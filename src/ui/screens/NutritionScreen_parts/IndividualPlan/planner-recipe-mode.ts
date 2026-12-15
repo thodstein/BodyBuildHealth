@@ -5512,6 +5512,66 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
     };
     _cleanDegenerateR();
 
+    // 1b. Гигиена §8.97: не более одного плотного носителя carb_slow >= 250г на приём (перенос в лёгкий приём)
+    const _relieveDenseStarchR = () => {
+      const _plateSoftLim = Math.round(
+        650 * Math.max(1, Math.min(1.6, (Number(args.athleteWeightKg) || 80) / 80)) * 1.25,
+      );
+      for (const m of outMeals as any[]) {
+        const coreIds = new Set<string>([
+          ...(((m as any).recipeAppliedData as any)?.ingredientIds || []),
+          ...(((m as any).recipeAppliedData2 as any)?.ingredientIds || []),
+        ]);
+        const dense = ((m.items || []) as any[])
+          .filter((it) => it.role === 'carb_slow' && (Number(it.amount) || 0) >= 250)
+          .sort(
+            (a, b) =>
+              (coreIds.has(b.id) || b._fixedGrams ? 1 : 0) - (coreIds.has(a.id) || a._fixedGrams ? 1 : 0) ||
+              (Number(b.amount) || 0) - (Number(a.amount) || 0),
+          );
+        if (dense.length <= 1) continue;
+        for (const sec of dense.slice(1)) {
+          if (sec._fixedGrams || coreIds.has(sec.id)) continue;
+          const curA = Number(sec.amount) || 0;
+          const cutG = Math.ceil((curA - 240) / 5) * 5;
+          if (cutG < 5 || curA - cutG < 15) continue;
+          const keepA = curA - cutG;
+          const movedPart = scaleItem(sec, cutG);
+          const recvs = (outMeals as any[])
+            .filter(
+              (r) =>
+                r !== m &&
+                !(r as any)._insulinWindow &&
+                !['preworkout', 'postworkout', 'intra', 'presleep'].includes(String((r as any).type || '')) &&
+                _solidOfMealR(r) + cutG <= _plateSoftLim &&
+                ((r.items || []) as any[]).filter((x) => x.role === 'carb_slow' && (Number(x.amount) || 0) >= 250)
+                  .length === 0,
+            )
+            .sort((a, b) => _solidOfMealR(a) - _solidOfMealR(b));
+          const host = recvs.find((r) => {
+            const same = ((r.items || []) as any[]).find((x) => x.id === sec.id && x.role === sec.role && !x._fixedGrams);
+            return !same || Number(same.amount || 0) + cutG < 250;
+          });
+          const mIdx = (m.items as any[]).indexOf(sec);
+          if (mIdx < 0) continue;
+          m.items[mIdx] = scaleItem(sec, keepA);
+          m.totals = totalsAfterGramChange(m);
+          if (host) {
+            const sameH = ((host.items || []) as any[]).findIndex(
+              (x) => x.id === sec.id && x.role === sec.role && !x._fixedGrams,
+            );
+            if (sameH >= 0) {
+              host.items[sameH] = scaleItem(host.items[sameH], Number(host.items[sameH].amount || 0) + cutG);
+            } else {
+              host.items = [...(host.items || []), movedPart];
+            }
+            host.totals = totalsAfterGramChange(host);
+          }
+        }
+      }
+    };
+    _relieveDenseStarchR();
+
     // 2. Жёсткий кап клетчатки min(85, args.fiberCapG) с сохранением углеводов
     const _fibTolR = _fibCapR <= 30 ? 0.02 : 0.3;
     const _enforceFibCapR = (): boolean => {
@@ -5572,6 +5632,7 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
         weightKg: args.athleteWeightKg,
         fiberCapG: _fibCapR,
         allowCoreScale: false,
+        singleDenseStarch: true,
       });
     }
 
@@ -5713,6 +5774,7 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
           weightKg: args.athleteWeightKg,
           fiberCapG: _fibCapR,
           allowCoreScale: false,
+          singleDenseStarch: true,
         });
         if (pol.applied) progressed = true;
       }
@@ -5726,6 +5788,7 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
         weightKg: args.athleteWeightKg,
         fiberCapG: _fibCapR,
         allowCoreScale: true,
+        singleDenseStarch: true,
       });
     }
     _cleanDegenerateR();
@@ -5736,6 +5799,7 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
         weightKg: args.athleteWeightKg,
         fiberCapG: _fibCapR,
         allowCoreScale: true,
+        singleDenseStarch: true,
       });
     }
     if (_fibNowR() > _fibCapR + _fibTolR) {
@@ -5746,7 +5810,148 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
           weightKg: args.athleteWeightKg,
           fiberCapG: _fibCapR,
           allowCoreScale: false,
+          singleDenseStarch: true,
         });
+      }
+    }
+    _relieveDenseStarchR();
+    if (_bilatDevR(sumDayTotals(outMeals)) > _canonR + 1e-9) {
+      polishDayBilateral(outMeals as any[], targets, {
+        tolPct: _canonR - 0.05,
+        weightKg: args.athleteWeightKg,
+        fiberCapG: _fibCapR,
+        allowCoreScale: true,
+        singleDenseStarch: true,
+      });
+    }
+    // Макро-нейтральное облегчение переполненных тарелок ПОСЛЕ сходимости (§8.98)
+    {
+      const _wsFin = Math.max(1, Math.min(1.6, (Number(args.athleteWeightKg) || 80) / 80));
+      const _softLimFin = Math.round(650 * _wsFin * 1.19); // ~967g for 100kg (<=970), ~774g for 80kg
+      const _preTotFin = sumDayTotals(outMeals as any);
+      applyPlateOverflowRelief(outMeals as any[], _preTotFin as any, Number(args.athleteWeightKg) || 80, notes);
+      for (const _donor of outMeals as any[]) {
+        if (
+          (_donor as any)._insulinWindow ||
+          ['preworkout', 'postworkout', 'intra', 'presleep'].includes(String((_donor as any).type || ''))
+        ) {
+          continue;
+        }
+        const _dSolid = _solidOfMealR(_donor);
+        if (_dSolid <= _softLimFin) continue;
+        const _coreD = new Set<string>([
+          ...(((_donor as any).recipeAppliedData as any)?.ingredientIds || []),
+          ...(((_donor as any).recipeAppliedData2 as any)?.ingredientIds || []),
+        ]);
+        const _candsD = ((_donor.items || []) as any[])
+          .filter((x) => (x.role === 'carb_slow' || x.role === 'carb_fast') && !x._fixedGrams && !_coreD.has(x.id) && (Number(x.amount) || 0) >= 80)
+          .sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0));
+        const _candD = _candsD[0];
+        if (!_candD) continue;
+        const _needCut = Math.min(Number(_candD.amount) - 40, Math.ceil((_dSolid - _softLimFin) / 5) * 5);
+        if (_needCut < 40) continue;
+        const _recvsD = (outMeals as any[])
+          .filter(
+            (r) =>
+              r !== _donor &&
+              !(r as any)._insulinWindow &&
+              !['preworkout', 'postworkout', 'intra', 'presleep'].includes(String((r as any).type || '')) &&
+              _solidOfMealR(r) + _needCut <= _softLimFin,
+          )
+          .sort((a, b) => _solidOfMealR(a) - _solidOfMealR(b));
+        const _hostD = _recvsD[0];
+        if (!_hostD) continue;
+        const _candIdx = (_donor.items as any[]).indexOf(_candD);
+        const _origAmt = Number(_candD.amount) || 0;
+        const _moved = scaleItem(_candD, _needCut);
+        _donor.items[_candIdx] = scaleItem(_candD, _origAmt - _needCut);
+        _donor.totals = totalsAfterGramChange(_donor);
+        const _sameIdx = (_hostD.items as any[]).findIndex((x) => x.id === _candD.id && x.role === _candD.role && !x._fixedGrams);
+        const _prevHostAmt = _sameIdx >= 0 ? Number(_hostD.items[_sameIdx].amount) || 0 : 0;
+        if (_sameIdx >= 0) {
+          _hostD.items[_sameIdx] = scaleItem(_hostD.items[_sameIdx], _prevHostAmt + _needCut);
+        } else {
+          _hostD.items = [...(_hostD.items || []), _moved];
+        }
+        _hostD.totals = totalsAfterGramChange(_hostD);
+        notes.push(
+          `🍽 «${String(_donor.label || _donor.type)}» облегчён: ${_candD.name} ${Math.round(_origAmt)} → ${Math.round(_origAmt - _needCut)} г ` +
+            `(перенос в «${String(_hostD.label || _hostD.type)}»${_prevHostAmt > 0 ? `: ${Math.round(_prevHostAmt)} → ${Math.round(_prevHostAmt + _needCut)} г` : ''}) — ` +
+            `тарелка ${Math.round(_dSolid)} → ${Math.round(_dSolid - _needCut)} г, калории дня те же`,
+        );
+      }
+      // §3I-гард после полировки/капа клетчатки на 8000+ ккал: удерживаем VitA ≥70% RDA
+      if ((targets?.kcal || 0) >= 8000) {
+        const RDA_VITA_P = args.sex === 'female' ? RDA_BASE.VitA.female : RDA_BASE.VitA.male;
+        const vitANowP = () =>
+          (outMeals as any[]).reduce(
+            (s: number, m: any) =>
+              s +
+              (m.items || []).reduce((ss: number, it: any) => {
+                const f = FOOD_DB.find((x: any) => x.id === it.id);
+                return ss + (f ? getMicroFromFood(f as any, 'VitA') * ((Number(it.amount) || 0) / 100) : 0);
+              }, 0),
+            0,
+          );
+        if (vitANowP() < RDA_VITA_P * 0.7) {
+          const carrotFd = ['carrot', 'sweet_potato', 'spinach']
+            .map((id) => FOOD_DB.find((x: any) => x.id === id && _foodAllowedForArgs(x)))
+            .find((x) => !!x && getMicroFromFood(x as any, 'VitA') > 0);
+          if (carrotFd) {
+            const existingM = (outMeals as any[]).find((m) => (m.items || []).some((i: any) => i.id === carrotFd.id));
+            if (existingM) {
+              const ii = (existingM.items as any[]).findIndex((i: any) => i.id === carrotFd.id);
+              const it0 = existingM.items[ii];
+              const per100 = getMicroFromFood(carrotFd as any, 'VitA');
+              const needG = Math.min(80, Math.max(15, Math.ceil(((RDA_VITA_P * 0.72 - vitANowP()) / per100) * 100 / 5) * 5));
+              if (_solidOfMealR(existingM) + needG <= 900) {
+                const cloneIt = { ...it0 };
+                delete cloneIt._fixedGrams;
+                const sc = scaleItem(cloneIt, (Number(it0.amount) || 0) + needG);
+                (sc as any)._fixedGrams = sc.amount;
+                existingM.items[ii] = sc;
+                existingM.totals = totalsAfterGramChange(existingM);
+              }
+            } else {
+              const hostM = (outMeals as any[])
+                .filter(
+                  (m) =>
+                    !(m as any)._insulinWindow &&
+                    !['presleep', 'preworkout', 'intra', 'postworkout'].includes(String(m.type || '')) &&
+                    _solidOfMealR(m) <= 865,
+                )
+                .sort((a, b) => _solidOfMealR(a) - _solidOfMealR(b))[0];
+              if (hostM) {
+                const per100 = getMicroFromFood(carrotFd as any, 'VitA');
+                const needG = Math.min(
+                  Math.max(15, Math.ceil(((RDA_VITA_P * 0.72 - vitANowP()) / per100) * 100 / 5) * 5),
+                  Math.max(0, 900 - _solidOfMealR(hostM)),
+                  60,
+                );
+                if (needG >= 10) {
+                  const newIt: any = scaleItem(
+                    {
+                      id: carrotFd.id,
+                      name: carrotFd.name,
+                      amount: 100,
+                      kcal: Math.round(4 * (carrotFd.protein || 0) + 9 * (carrotFd.fat || 0) + 4 * (carrotFd.carbs || 0)),
+                      p: carrotFd.protein || 0,
+                      f: carrotFd.fat || 0,
+                      c: carrotFd.carbs || 0,
+                      fiber: carrotFd.fiber || 0,
+                      role: 'veg',
+                    },
+                    needG,
+                  );
+                  newIt._fixedGrams = newIt.amount;
+                  newIt._microGap = true;
+                  hostM.items = [...(hostM.items || []), newIt];
+                  hostM.totals = totalsAfterGramChange(hostM);
+                }
+              }
+            }
+          }
+        }
       }
     }
   }

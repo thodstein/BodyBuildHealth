@@ -24437,9 +24437,11 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       });
     };
     const _resyncMps = () => {
+      let feed = 0;
       const mb = (meals as any[]).map((m: any) => {
         const pm = (m.items || []).reduce((s: number, i: any) => s + (i.p || 0), 0);
         const leu = (m.items || []).reduce((s: number, i: any) => s + (i.leucine_mg || 0), 0) / 1000;
+        if (pm >= 25) feed++;
         return {
           label: m.label || m.type,
           proteinG: Math.round(pm),
@@ -24448,8 +24450,8 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         };
       });
       (mpsSummary as any).meals = mb;
+      (mpsSummary as any).feedings = feed;
       (mpsSummary as any).avg_protein_per_meal_g = Math.round(totals.p / Math.max(1, (meals as any[]).length));
-      const feed = mb.filter((x: any) => (x.proteinG || 0) >= 25).length;
       (mpsSummary as any).avg_leucine_g = Math.round((totals.leucine_mg || 0) / Math.max(1, feed)) / 1000;
       (mpsSummary as any).fiberG = Math.round(totals.fiber);
       const iMps = notes.findIndex((n) => typeof n === 'string' && String(n).startsWith('Сводка MPS:'));
@@ -27286,6 +27288,21 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       // свои капы углеводов (§8.111/§8.113), а «средняя доля класса» для окна бессмысленна.
       const _win127 = (m: any): boolean =>
         !!m?._insulinWindow || ['preworkout', 'postworkout', 'intra', 'presleep'].includes(String(m?.type || ''));
+      const _hvCarbShareOk127 = (m: any): boolean => {
+        if ((input as any).noLastMile111 || (Number(input.goalCarbsG) || 0) < 1300) return true;
+        if (!['lunch', 'dinner'].includes(String(m?.type || ''))) return true;
+        const _items = (m?.items || []) as any[];
+        const _mk = _items.reduce((s, x) => s + (Number(x.kcal) || 0), 0);
+        if (_mk < 400) return true;
+        const _maxCk = Math.max(
+          0,
+          ..._items
+            .filter((x) => x.role === 'carb_slow' || x.role === 'carb_fast')
+            .map((x) => Number(x.kcal) || 0),
+        );
+        return _maxCk / _mk <= 0.71;
+      };
+      const _runIntraClass127 = () => {
       for (const cls of ['main', 'snack']) {
         for (let _p127 = 0; _p127 < 40; _p127++) {
           const list = meals.filter(
@@ -27307,38 +27324,18 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           const _splitOk127 = _extreme127;
           // Получатель: `{ m, carry }`. `carry` — «часть носителя едет УГЛЕВОДАМИ в СВОЙ
           // носитель получателя» (id не дублируется, второго крахмала на тарелке не появляется).
-          const _pick127 = (it: any): any => {
+          const _picks127 = (it: any): Array<{ m: any; carry: boolean }> => {
             const _empty127 = _pool127
               .filter((m: any) => _car127(m).length === 0)
               .sort((a: any, b: any) => _kcal127(a) - _kcal127(b));
-            // ─── E12 внутри §8.127 ────────────────────────────────────────────────
-            // В ОСНОВНЫХ приёмах один и тот же крахмальный носитель не может стоять в двух
-            // тарелках (E12 «анти-повтор», замок `planner-anti-repeat`). Замер до правки:
-            // §8.127 отдавала часть картофеля ужину с гречкой — картофель оказывался и в
-            // обеде (95 г), и в ужине (199 г), E12 падала.
-            // Поэтому в «занятый» мейн часть едет НЕ копией продукта, а углеводами 1:1 в его
-            // собственный носитель (картофель 100 → 130 г, а овсянка донора срезана): id не
-            // повторяется, гарнир на тарелке остаётся один, а тарелки выравниваются. Замер
-            // `small60/3/тр/авт`: без этого хода завтрак 680 ккал при доле 454 — ведро, и
-            // §8.127 не могла тронуть день вовсе.
             if (cls === 'main') {
               const empty = _empty127[0];
-              if (empty) return { m: empty, carry: false };
-              // Вне гейта E12 (3–4-приёмный legacy-день, не HV) замок «анти-повтор» не
-              // действует — там дробление в самый лёгкий мейн остаётся прежним (HEAD).
-              // Замер: на `small60/3/тр/авт` иначе день физически не выровнять — свободного
-              // мейна нет, а «углеводный» перенос ломает Б/Ж (картофель 10 Б/100 г против
-              // овсянки 13 Б/100 г при 2.3 г жира). HV-дни идут своим путём: дробление в
-              // мейн на `hugeCarb/4/тр` уводило канон 2.9 % → 8.7 %.
+              if (empty) return [{ m: empty, carry: false }];
               const _e12Loose127 = (Number((input as any).mealsCount) || 0) <= 4 && !_pickCtx.highVolumeDay;
               if (_e12Loose127) {
                 const light = [..._pool127].sort((a: any, b: any) => _kcal127(a) - _kcal127(b))[0];
-                return { m: light, carry: false };
+                return light ? [{ m: light, carry: false }] : [];
               }
-              // «Занятый» мейн: часть едет углеводами 1:1 в ЕГО носитель, но только если в этом
-              // носителе есть комната ≥ двух полов роли. Иначе перенос физически не состоится
-              // (`hugeCarb/5/тр/авт`: картофель обеда на капе — 61 г комнаты, и «часть» выходила
-              // 10 г < пола), и ниже пробуется ДРОБЛЕНИЕ.
               const _busyWithRoom = _pool127
                 .filter((m: any) => {
                   const c = _car127(m).sort((a: any, b: any) => (Number(b.amount) || 0) - (Number(a.amount) || 0))[0];
@@ -27348,29 +27345,39 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
                   return roomR >= 150;
                 })
                 .sort((a: any, b: any) => _kcal127(a) - _kcal127(b))[0];
-              if (_busyWithRoom) return { m: _busyWithRoom, carry: true };
+              if (_busyWithRoom) return [{ m: _busyWithRoom, carry: true }];
               if (_splitOk127) {
                 const room = _pool127
                   .filter((m: any) => _P127 - _solid127(m) >= 150)
                   .sort((a: any, b: any) => _kcal127(a) - _kcal127(b));
-                if (room.length > 0) return { m: room[0], carry: false };
+                if (room.length > 0) return [{ m: room[0], carry: false }];
               }
               const busy = _pool127
                 .filter((m: any) => _car127(m).length > 0)
                 .sort((a: any, b: any) => _kcal127(a) - _kcal127(b))[0];
-              return busy ? { m: busy, carry: true } : null;
+              return busy ? [{ m: busy, carry: true }] : [];
             }
+            const out: Array<{ m: any; carry: boolean }> = [];
+            const seenM = new Set<any>();
+            const pushM = (m: any) => {
+              if (m && !seenM.has(m)) {
+                seenM.add(m);
+                out.push({ m, carry: false });
+              }
+            };
             const same = _pool127.find((m: any) =>
               (m.items || []).some(
                 (x: any) => x.id === it.id && !x._fixedGrams && (x.role === 'carb_slow' || x.role === 'carb_fast'),
               ),
             );
-            if (same) return { m: same, carry: false };
-            if (_empty127.length > 0) return { m: _empty127[0], carry: false };
-            // Последний вариант — приём с другим носителем. Замер: без него вёдра не уходят
-            // вовсе (31/25 → 29/23), с ним — 31/25 → 7/6; цена — второй крахмал на некоторых
-            // тарелках («2+ носителя» 22 → 44), см. §8.127 в аудите.
-            return { m: [..._pool127].sort((a: any, b: any) => _kcal127(a) - _kcal127(b))[0], carry: false };
+            pushM(same);
+            for (const m of _empty127) pushM(m);
+            for (const m of [..._pool127].sort(
+              (a: any, b: any) => (_P127 - _solid127(a) >= 60 ? 0 : 1) - (_P127 - _solid127(b) >= 60 ? 0 : 1) || _kcal127(a) - _kcal127(b),
+            )) {
+              pushM(m);
+            }
+            return out;
           };
           const bBefore = _buck127(list, lim);
           const sBefore = _spread127(list);
@@ -27380,8 +27387,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             .filter((x: any) => (Number(x.amount) || 0) >= 2 * _floor127(String(x.role)))
             .sort((a: any, b: any) => (Number(b.amount) || 0) - (Number(a.amount) || 0));
           for (const it of cands) {
-            const pick = _pick127(it);
-            if (!pick) continue;
+            for (const pick of _picks127(it)) {
             const recv = pick.m;
             const a0 = Number(it.amount) || 0;
             const kPerG = (Number(it.kcal) || 0) / Math.max(1, a0);
@@ -27390,7 +27396,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             const kGoal = Math.min(_kcal127(donor) - sh, lim - _kcal127(recv), (_kcal127(donor) - _kcal127(recv)) / 2);
             let g = Math.floor(Math.min(kGoal / kPerG, a0 - _floor127(String(it.role)), gRoom) / 5) * 5;
             if (g < _floor127(String(it.role))) continue;
-            // «Занятый» мейн: часть едет углеводами 1:1 в ЕГО носитель (см. `_pick127`).
+            // «Занятый» мейн: часть едет углеводами 1:1 в ЕГО носитель (см. `_picks127`).
             const carryIt = pick.carry
               ? _car127(recv).sort((a: any, b: any) => (Number(b.amount) || 0) - (Number(a.amount) || 0))[0]
               : null;
@@ -27466,6 +27472,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             const bAfter = _buck127(list2, lim);
             const sAfter = _spread127(list2);
             if (
+              _hvCarbShareOk127(recv) &&
               (bAfter < bBefore || (bAfter === bBefore && sAfter < sBefore - 1e-9)) &&
               // Дробление не имеет права ухудшить сходимость: перенос граммов двигает Б/Ж
               // на десятые доли, а канон дня — 3 %.
@@ -27480,10 +27487,14 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             _restore127(donor, snapD);
             _restore127(recv, snapR);
             recalcMealTotals(meals as any[]);
+            }
+            if (accepted) break;
           }
           if (!accepted) break;
         }
       }
+      };
+      _runIntraClass127();
       // ─── §8.127-перекачка: ведро мейнов после §8.79 уходит перекусу ────────────────
       // Замер `c1500/6/отд/руч` (после капа §8.79 «≤8 основных приёмов»): мейны 2049/1112/1273
       // при доле 1478 (предел 1.35 × доли = 1995), а тарелки обеда 894 г и ужина 882 г при
@@ -27494,7 +27505,16 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       // держит оба предела; граммы переносятся (итоги дня те же), части — выше пола роли.
       // Приёмка: вёдер в классе донора стало меньше, в классе получателя — не больше,
       // сходимость дня не хуже 3 %.
-      if (_extreme127 && (input as any).carbCrossRelief127 !== false) {
+      const _isNotFoodR127 = (m: any): boolean => {
+        if (!/^snack/.test(String(m?.type || ''))) return false;
+        const _items = (m?.items || []) as any[];
+        const _carG = _items
+          .filter((x) => x.role === 'carb_slow' || x.role === 'carb_fast')
+          .reduce((s, x) => s + (Number(x.amount) || 0), 0);
+        const _pG = _items.reduce((s, x) => s + (Number(x.p) || 0), 0);
+        return _carG >= 100 && _pG < 20;
+      };
+      const _runCrossClass127 = (aggressive: boolean) => {
         const _clsNow = (cls: string | null) =>
           meals.filter(
             (m: any) => (m.items || []).length > 0 && (!cls || _cls127(String(m.type || '')) === cls) && !_win127(m),
@@ -27511,14 +27531,14 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             if (_kcal127(donor) <= lim + 1) continue;
             const other = _clsNow(cls === 'main' ? 'snack' : 'main');
             const oLim = _limNow(other);
-            const recv = [...other]
+            const _allRecvs = [...other]
               .filter((m: any) => _kcal127(m) < oLim - 1 && _P127 - _solid127(m) >= _floor127('carb_slow'))
-              // Получатель выбирается по КОМНАТЕ ТАРЕЛКИ, а не по лёгкости: следующий пас
-              // (§8.128 «не еда») добавляет перекусу белок и растит его тарелку — перекус,
-              // принявший перекачку «под завязку», уходил за 900 г (замер `c1500/6/отд/руч`:
-              // 843 г после приёма → 945 г после §8.128).
-              .sort((a: any, b: any) => _P127 - _solid127(b) - (_P127 - _solid127(a)) || _kcal127(a) - _kcal127(b))[0];
-            if (!recv) continue;
+              // Получатель выбирается по КОМНАТЕ ТАРЕЛКИ и запасу под лимит класса: следующий пас
+              // (§8.128 «не еда») добавляет перекусу белок и растит его тарелку — до §8.128 берём
+              // только [0], а после §8.128 + доводчика (`aggressive: true`) перебираем всех кандидатов.
+              .sort((a: any, b: any) => _P127 - _solid127(b) - (_P127 - _solid127(a)) || _kcal127(a) - _kcal127(b));
+            const recvs = aggressive ? _allRecvs : _allRecvs.slice(0, 1);
+            if (recvs.length === 0) continue;
             const bBeforeD = _buck127(list, lim);
             const bBeforeR = _buck127(other, oLim);
             const devB = _dev127();
@@ -27527,80 +27547,100 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
               .sort((a: any, b: any) => (Number(b.amount) || 0) - (Number(a.amount) || 0));
             let accepted = false;
             for (const it of cands) {
-              const a0 = Number(it.amount) || 0;
-              const kPerG = (Number(it.kcal) || 0) / Math.max(1, a0);
-              if (!(kPerG > 0)) continue;
-              const floorG = _floor127(String(it.role));
-              const gRoom = _P127 - _solid127(recv);
-              // Сколько граммов надо отдать, чтобы донор вернулся под предел доли класса:
-              // не меньше пола роли (иначе это обрезок) и не больше комнаты получателя.
-              const needG = Math.ceil((_kcal127(donor) - lim) / kPerG / 5) * 5;
-              const g = Math.floor(Math.min(Math.max(needG, floorG), a0 - floorG, gRoom) / 5) * 5;
-              if (g < floorG) continue;
-              const part = _scale127(it, g);
-              const snapD = (donor.items || []).map((x: any) => ({ ...x }));
-              const snapR = (recv.items || []).map((x: any) => ({ ...x }));
-              const _restoreX = (m: any, snap: any[]) => {
-                if (!Array.isArray(m.items)) m.items = [];
-                m.items.length = snap.length;
-                for (let _ri = 0; _ri < snap.length; _ri++) {
-                  if (!m.items[_ri]) m.items[_ri] = { ...snap[_ri] };
-                  else Object.assign(m.items[_ri], snap[_ri]);
+              for (const recv of recvs) {
+                const a0 = Number(it.amount) || 0;
+                const kPerG = (Number(it.kcal) || 0) / Math.max(1, a0);
+                if (!(kPerG > 0)) continue;
+                const floorG = _floor127(String(it.role));
+                const gRoom = _P127 - _solid127(recv);
+                // Сколько граммов надо отдать, чтобы донор вернулся под предел доли класса
+                // (в агрессивном пост-проходе учитываем снижение средней доли класса на k / list.length).
+                const needK = aggressive
+                  ? (_kcal127(donor) - lim) / Math.max(0.25, 1 - 1.35 / Math.max(2, list.length))
+                  : _kcal127(donor) - lim;
+                const needG = Math.ceil(needK / kPerG / 5) * 5;
+                const g = Math.floor(Math.min(Math.max(needG, floorG), a0 - floorG, gRoom) / 5) * 5;
+                if (g < floorG) continue;
+                const _wasNotFoodR = _isNotFoodR127(recv);
+                const part = _scale127(it, g);
+                const snapD = (donor.items || []).map((x: any) => ({ ...x }));
+                const snapR = (recv.items || []).map((x: any) => ({ ...x }));
+                const _restoreX = (m: any, snap: any[]) => {
+                  if (!Array.isArray(m.items)) m.items = [];
+                  m.items.length = snap.length;
+                  for (let _ri = 0; _ri < snap.length; _ri++) {
+                    if (!m.items[_ri]) m.items[_ri] = { ...snap[_ri] };
+                    else Object.assign(m.items[_ri], snap[_ri]);
+                  }
+                };
+                const kd = (a0 - g) / a0;
+                it.amount = a0 - g;
+                it.p = Math.round((Number(it.p) || 0) * kd * 10) / 10;
+                it.f = Math.round((Number(it.f) || 0) * kd * 10) / 10;
+                it.c = Math.round((Number(it.c) || 0) * kd * 10) / 10;
+                it.kcal = Math.round(4 * it.p + 9 * it.f + 4 * it.c);
+                it.fiber = Math.round((Number(it.fiber) || 0) * kd * 10) / 10;
+                it.leucine_mg = Math.round((Number(it.leucine_mg) || 0) * kd);
+                const same = (recv.items || []).find((x: any) => x.id === it.id && x.role === it.role && !x._fixedGrams);
+                if (same) {
+                  const b0 = Number(same.amount) || 0;
+                  const kb = (b0 + g) / Math.max(1, b0);
+                  same.amount = b0 + g;
+                  same.p = Math.round((Number(same.p) || 0) * kb * 10) / 10;
+                  same.f = Math.round((Number(same.f) || 0) * kb * 10) / 10;
+                  same.c = Math.round((Number(same.c) || 0) * kb * 10) / 10;
+                  same.kcal = Math.round(4 * same.p + 9 * same.f + 4 * same.c);
+                  same.fiber = Math.round((Number(same.fiber) || 0) * kb * 10) / 10;
+                  same.leucine_mg = Math.round((Number(same.leucine_mg) || 0) * kb);
+                } else {
+                  recv.items = [...(recv.items || []), part];
                 }
-              };
-              const kd = (a0 - g) / a0;
-              it.amount = a0 - g;
-              it.p = Math.round((Number(it.p) || 0) * kd * 10) / 10;
-              it.f = Math.round((Number(it.f) || 0) * kd * 10) / 10;
-              it.c = Math.round((Number(it.c) || 0) * kd * 10) / 10;
-              it.kcal = Math.round(4 * it.p + 9 * it.f + 4 * it.c);
-              it.fiber = Math.round((Number(it.fiber) || 0) * kd * 10) / 10;
-              it.leucine_mg = Math.round((Number(it.leucine_mg) || 0) * kd);
-              const same = (recv.items || []).find((x: any) => x.id === it.id && x.role === it.role && !x._fixedGrams);
-              if (same) {
-                const b0 = Number(same.amount) || 0;
-                const kb = (b0 + g) / Math.max(1, b0);
-                same.amount = b0 + g;
-                same.p = Math.round((Number(same.p) || 0) * kb * 10) / 10;
-                same.f = Math.round((Number(same.f) || 0) * kb * 10) / 10;
-                same.c = Math.round((Number(same.c) || 0) * kb * 10) / 10;
-                same.kcal = Math.round(4 * same.p + 9 * same.f + 4 * same.c);
-                same.fiber = Math.round((Number(same.fiber) || 0) * kb * 10) / 10;
-                same.leucine_mg = Math.round((Number(same.leucine_mg) || 0) * kb);
-              } else {
-                recv.items = [...(recv.items || []), part];
+                recalcMealTotals(meals as any[]);
+                const listA = _clsNow(cls);
+                const otherA = _clsNow(cls === 'main' ? 'snack' : 'main');
+                const okX =
+                  _hvCarbShareOk127(recv) &&
+                  (!aggressive || !_isNotFoodR127(recv) || _wasNotFoodR) &&
+                  _buck127(listA, _limNow(listA)) < bBeforeD &&
+                  _buck127(otherA, _limNow(otherA)) <= bBeforeR &&
+                  _solid127(donor) <= _P127 &&
+                  _solid127(recv) <= _P127 &&
+                  _dev127() <= Math.max(0.03, devB + 1e-9);
+                if (okX) {
+                  _bump127(donor, part, -1);
+                  _bump127(recv, part, +1);
+                  _split127++;
+                  accepted = true;
+                  _movedX = true;
+                  break;
+                }
+                _restoreX(donor, snapD);
+                _restoreX(recv, snapR);
+                recalcMealTotals(meals as any[]);
               }
-              recalcMealTotals(meals as any[]);
-              const listA = _clsNow(cls);
-              const otherA = _clsNow(cls === 'main' ? 'snack' : 'main');
-              const okX =
-                _buck127(listA, _limNow(listA)) < bBeforeD &&
-                _buck127(otherA, _limNow(otherA)) <= bBeforeR &&
-                _solid127(donor) <= _P127 &&
-                _solid127(recv) <= _P127 &&
-                _dev127() <= Math.max(0.03, devB + 1e-9);
-              if (okX) {
-                _bump127(donor, part, -1);
-                _bump127(recv, part, +1);
-                _split127++;
-                accepted = true;
-                _movedX = true;
-                break;
-              }
-              _restoreX(donor, snapD);
-              _restoreX(recv, snapR);
-              recalcMealTotals(meals as any[]);
+              if (accepted) break;
             }
             if (accepted) break;
           }
           if (!_movedX) break;
         }
+      };
+      if (_extreme127 && (input as any).carbCrossRelief127 !== false) {
+        _runCrossClass127(false);
       }
       if (_split127 > 0) {
         recalcDayTotals(meals as any[], totals);
         notes.push(
           `🍽️ Тарелки выровнены: ${_split127} перенос(ов) части носителя между приёмами — порции не обрезаны (обе части выше пола роли), итоги дня не изменились (§8.127).`,
         );
+      }
+      if (!(input as any).noLastMile111) {
+        (meals as any).__rebalanceBuckets127 = () => {
+          _runIntraClass127();
+          if (_extreme127 && (input as any).carbCrossRelief127 !== false) {
+            _runCrossClass127(true);
+          }
+        };
       }
     }
     // ─── §8.128 «не еда»: крахмальная тарелка без белка — гарнир, а не приём ───
@@ -27936,7 +27976,22 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
                   const g0 = Number(car.amount) || 0;
                   const kpgC = (Number(car.kcal) || 0) / Math.max(1, g0);
                   if (!(kpgC > 0)) continue;
-                  const gS = Math.floor(Math.min(kGive / kpgC, g0 - _floor128(String(car.role))) / 5) * 5;
+                  const cpgC = (Number(car.c) || 0) / Math.max(1, g0);
+                  const mTgtC = Number(liveMeal.target?.c) || 0;
+                  const mNowC = Number(liveMeal.totals?.c) || 0;
+                  const maxCutForSnackFloor =
+                    /^snack/.test(String(liveMeal.type || '')) &&
+                    !(liveMeal as any)._insulinWindow &&
+                    Number(input.goalCarbsG || 0) < 1100 &&
+                    mTgtC > 5 &&
+                    cpgC > 0 &&
+                    mNowC >= 0.6 * mTgtC - 0.5
+                      ? Math.max(0, (mNowC - (0.6 * mTgtC - 0.2)) / cpgC)
+                      : g0;
+                  const gS =
+                    Math.floor(
+                      Math.min(kGive / kpgC, g0 - _floor128(String(car.role)), maxCutForSnackFloor) / 5,
+                    ) * 5;
                   if (gS < 5) continue;
                   const alloc = _sinksForNeed128(liveMeal, liveDonMeal, gS, car);
                   if (alloc.length === 0) continue;
@@ -28262,7 +28317,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       };
       const _tok130 = __manualDay ? 2 : PLANNER_CONVERGENCE_PCT;
       const _devB130 = _dev130();
-      if (_devB130 > _tok130 + 1e-9) {
+      if (!(input as any).noLastMile111 && _devB130 > _tok130 + 1e-9) {
         const r130 = microTuneDay(meals as any[], _g130 as any, {
           tolPct: _tok130 - 0.1,
           weightKg: input.weightKg,
@@ -29009,16 +29064,10 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         }
       }
     }
-    // §8.116 «витрина не врёт» (ИСТИННО последняя точка): числа в нотах считаются по ФАКТУ
-    // финальной тарелки. Нота «📐 Белок N г при цели M г» печатается в середине конвейера
-    // (§8.91), а последняя миля §8.111, ремонт §8.114/§8.114b и финальные стадии
-    // §8.84/§8.72/§8.73/§8.132 меняют граммы белка ПОСЛЕ неё.
-    // Замер 168 авто после переноса: 3 дня несли ноту на промежуточном числе (89.5 → 92.1 г
-    // при цели 90), а 34 дня с финальным перебором >2 % оставались БЕЗ ноты — её снимали по
-    // промежуточному факту, а §8.84/§8.72/§8.73/§8.132 возвращали граммы. Поэтому одного
-    // пересчёта мало: если перебор >2 % есть по ФИНАЛУ, строка здесь и печатается, а если его
-    // нет — снимается. Правило одно: нота говорит про факт тарелки или её нет вовсе.
-    {
+    // §8.116 «витрина не врёт»: пересчёт финальных нот белка и MPS — вызывается ПОСЛЕ
+    // любых финальных правок граммов (последняя миля, кап клетчатки, гигиена порций).
+    const _refreshFinalProteinAndMpsNotes = () => {
+      _resyncMps();
       const _gp116 = Number(input.goalProteinG) || 0;
       const _i116 = notes.findIndex((n) => typeof n === 'string' && /^📐 Белок \d+ г при цели/.test(n));
       if (_gp116 > 0 && Number(totals.p) > _gp116 * 1.02) {
@@ -29027,15 +29076,31 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         if (_i116 >= 0) notes[_i116] = _txt116;
         else notes.push(_txt116);
       } else if (_i116 >= 0) {
-        // Перебора больше нет — нота «день выше вашей цифры» стала ложной.
         notes.splice(_i116, 1);
       }
-      // Строка «Белок по приёмам/равномерно» пересобирается по финалу: ремонт §8.114b,
-      // реанимация §8.115 и §8.132 перекладывают белок между приёмами ПОСЛЕ её последней
-      // сборки. Замер: список 26/9/16/10/19 при факте 21/6/9/16/1/10/19 (приём с 1 г белка
-      // выпал, и цифры не совпали с тарелками).
       _refreshProteinNote();
-    }
+      const _iAccF = notes.findIndex((n) => typeof n === 'string' && /Точность рациона:/.test(n));
+      if (_iAccF >= 0) {
+        const _gPf = Number(input.goalProteinG) || Number(adjustedProteinG) || 0;
+        const _gFf = Number(input.goalFatG) || 0;
+        const _gCf = Number(input.goalCarbsG) || 0;
+        const _dPf = _gPf > 0 ? Math.abs(Number(totals.p) - _gPf) / _gPf : 0;
+        const _dFf = _gFf > 0 ? Math.abs(Number(totals.f) - _gFf) / _gFf : 0;
+        const _dCf = _gCf > 0 ? Math.abs(Number(totals.c) - _gCf) / _gCf : 0;
+        const _mxF = Math.max(_dPf, _dFf, _dCf);
+        const _plF = `Б ${Math.round(_dPf * 100)}%`;
+        const _allF = `Б ${Math.round(_dPf * 100)}%, Ж ${Math.round(_dFf * 100)}%, У ${Math.round(_dCf * 100)}%`;
+        notes[_iAccF] =
+          _mxF <= 0.02
+            ? `🎯 Точность рациона: ${_plF}, Ж ${Math.round(Number(totals.f))}/${_gFf}г, У ${Math.round(Number(totals.c))}/${_gCf}г (отклонение ≤2%)`
+            : _mxF <= 0.03
+              ? `✓ Точность рациона: отклонение ≤3% (${_allF})`
+              : _mxF <= 0.05
+                ? `✓ Точность рациона: отклонение ≤5% (${_allF})`
+                : `⚠ Точность рациона: отклонение >5% (${_plF}, Ж ${Math.round(_dFf * 100)}%, У ${Math.round(_dCf * 100)}%) — проверьте пулы продуктов`;
+      }
+    };
+    _refreshFinalProteinAndMpsNotes();
     // ─── §8.134: ни один углеводный носитель не монополист (HV-день) ────────────
     // Жалоба владельца: «картофель в каждом приёме» на большом углеводном дне. Замок
     // `planner-hv-adequacy` (900У / 12 приёмов) держит «≤3 приёма на один носитель»;
@@ -29212,7 +29277,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
     // снова поднимали клетчатку: 4 ячейки матрицы выходили за safety-bound 85 г (max 88).
     const _fibCapFinal = Math.min(FIBER_HARD_CAP_G, Number((input as any).fiberCapG) || FIBER_HARD_CAP_G);
     const _strictLowFib = typeof (input as any).fiberCapG === 'number' && Number((input as any).fiberCapG) <= 30;
-    if (!__manualDay && Number(totals.fiber) > _fibCapFinal + 0.5) {
+    if (!__manualDay && !(input as any).noLastMile111 && Number(totals.fiber) > _fibCapFinal + 0.5) {
       const _canonFibF = __manualDay ? 2 : PLANNER_CONVERGENCE_PCT;
       const _axesF = () => ({
         k: _kcalEntered > 0 ? (Math.abs(totals.kcal - _kcalEntered) / _kcalEntered) * 100 : 0,
@@ -29451,7 +29516,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       }
       recalcMealTotals(meals as any[]);
       recalcDayTotals(meals, totals);
-      if (!__manualDay) {
+      if (!__manualDay && !(input as any).noLastMile111) {
         for (const _m of meals as any[]) {
           if (!['breakfast', 'lunch', 'dinner'].includes(String(_m?.type || ''))) continue;
           const _items = (_m.items || []) as any[];
@@ -29492,7 +29557,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           }
         }
       }
-      if (_bilatNow() > _canonFinal + 1e-9) {
+      if (!(input as any).noLastMile111 && _bilatNow() > _canonFinal + 1e-9) {
         const rFin = microTuneDay(meals as any[], _gFinal, {
           tolPct: _canonFinal - 0.1,
           weightKg: input.weightKg,
@@ -29519,6 +29584,53 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           }
         }
       }
+      if (!(input as any).noLastMile111 && starchDoubleStats(meals).small > 0) {
+        const _devBeforeSt = _bilatNow();
+        const _fibBeforeSt = Number(totals.fiber) || 0;
+        const _snapSt = JSON.parse(JSON.stringify(meals)) as any[];
+        const _stPost = consolidateStarchCarrier(meals, { budget: input.budget, weightKg: input.weightKg });
+        if (_stPost.removedItems > 0) {
+          recalcMealTotals(meals as any[]);
+          recalcDayTotals(meals, totals);
+          if (_bilatNow() > _canonFinal + 1e-9) {
+            const _rPolSt = _polishDayBilateral(meals as any[], _gFinal, {
+              tolPct: _canonFinal - 0.05,
+              weightKg: input.weightKg,
+              budget: input.budget,
+              fiberCapG: _fibCapFinal,
+            });
+            if (_rPolSt.applied) {
+              recalcMealTotals(meals as any[]);
+              recalcDayTotals(meals, totals);
+            }
+          }
+          if (
+            starchDoubleStats(meals).small > 0 ||
+            _bilatNow() > Math.max(_canonFinal, _devBeforeSt) + 0.05 ||
+            Number(totals.fiber) > Math.max(_fibCapFinal + 0.5, _fibBeforeSt + 0.1)
+          ) {
+            meals.splice(0, meals.length, ..._snapSt);
+            recalcMealTotals(meals as any[]);
+            recalcDayTotals(meals, totals);
+          }
+        }
+      }
+      if (!(input as any).noLastMile111 && typeof (meals as any).__rebalanceBuckets127 === 'function') {
+        const _fibBefore127 = Number(totals.fiber) || 0;
+        const _snap127F = JSON.parse(JSON.stringify(meals)) as any[];
+        (meals as any).__rebalanceBuckets127();
+        delete (meals as any).__rebalanceBuckets127;
+        mergeDuplicateItems(meals);
+        recalcMealTotals(meals as any[]);
+        recalcDayTotals(meals, totals);
+        if (Number(totals.fiber) > Math.max(_fibCapFinal + 0.5, _fibBefore127 + 0.1)) {
+          meals.splice(0, meals.length, ..._snap127F);
+          recalcMealTotals(meals as any[]);
+          recalcDayTotals(meals, totals);
+        }
+      } else {
+        delete (meals as any).__rebalanceBuckets127;
+      }
       _dayDevPctP4 =
         Math.round(
           Math.max(
@@ -29530,6 +29642,9 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         ) / 10;
     }
     refreshItemSodium(meals as any[], totals);
+    // Истинно последняя точка витрины: после финальной гигиены и двустороннего доводчика
+    // пересчитываем «📐 Белок», «Белок по приёмам» и «Сводка MPS» по факту финальных тарелок.
+    _refreshFinalProteinAndMpsNotes();
     // FIX button-audit (#1): итоговая витрина и ноты по A/E/K — по ПОЛНОМУ факту
     // (`micros` + `vitamins_100g`), а решения подбора уже приняты на каноническом читателе.
     // Без этого карточка дня показывала E 113 %, а нота рядом — «E 79 % — близко к дефициту».

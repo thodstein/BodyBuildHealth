@@ -6,17 +6,15 @@ import { getMicro } from '../../../../../core/nutrition-micros';
 import { FOOD_DB } from '../../../../../core/nutrition-database';
 
 describe('computeEnergyAvailability (#1 RED-S)', () => {
-  it('EA severe when deep deficit + heavy training (female) — было→стало: risk', () => {
-    // было→стало: severe больше не склоняется в risk — критический дефицит <20 ккал/кг
-    // FFM требует действия «+500-700 ккал», которое терялось в общей risk-ветке.
-    const r = computeEnergyAvailability(1500, 58, 49, true, 90, 'high', 'female');
+  it('EA severe when deep deficit + heavy training (female) — критический <20', () => {
+    const r = computeEnergyAvailability(1100, 58, 49, true, 90, 'high', 'female');
     expect(r.status).toBe('severe');
     expect(r.ea).toBeLessThan(20);
     expect(r.note).toContain('RED-S');
     expect(r.note).toContain('500-700');
   });
   it('EA risk (20..30 зона, не severe) — отдельная ветка действия +300-500', () => {
-    const r = computeEnergyAvailability(1700, 58, 49, true, 60, 'medium', 'female');
+    const r = computeEnergyAvailability(1450, 58, 49, true, 60, 'medium', 'female');
     expect(r.status).toBe('risk');
     expect(r.ea).toBeGreaterThanOrEqual(20);
     expect(r.ea).toBeLessThan(30);
@@ -33,9 +31,9 @@ describe('computeEnergyAvailability (#1 RED-S)', () => {
     expect(r.exerciseKcal).toBe(0);
     expect(r.ea).toBe(Math.round(2000 / 58));
   });
-  it('NaN intake не даёт ложное optimal', () => {
+  it('NaN intake не даёт ложное optimal (IOC 2023 unknown)', () => {
     const r = computeEnergyAvailability(NaN, 70, 58, false, 0, 'low', 'female');
-    expect(r.status).toBe('optimal');
+    expect(r.status).toBe('unknown');
     expect(r.ea).toBe(0);
     expect(r.note).toBeNull();
   });
@@ -47,13 +45,14 @@ describe('getCalciumTarget (#2 bones)', () => {
     expect(r.target).toBe(1200);
     expect(r.boneRisk).toBe(true);
   });
-  it('female amenorrhea (none + low bf) -> 1500', () => {
-    const r = getCalciumTarget('female', 15, 'none', 24);
-    expect(r.target).toBe(1500);
+  it('female amenorrhea (explicit hasAmenorrhea) -> 1500, none+lowBf -> 1200', () => {
+    expect(getCalciumTarget('female', 15, 'none', 24).target).toBe(1200);
+    expect(getCalciumTarget('female', 15, 'none', 24, true).target).toBe(1500);
   });
-  it('female menopause (age 52) -> 1500', () => {
+  it('female menopause (age 52) -> 1200 (IOM RDA 51+)', () => {
     const r = getCalciumTarget('female', 25, 'none', 52);
-    expect(r.target).toBe(1500);
+    expect(r.target).toBe(1200);
+    expect(r.boneRisk).toBe(true);
   });
   it('male -> 1000, no risk', () => {
     const r = getCalciumTarget('male', 12, 'none', 30);

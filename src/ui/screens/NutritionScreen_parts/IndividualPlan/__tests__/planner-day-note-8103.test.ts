@@ -3,11 +3,10 @@ import { buildDayPlan, type MealPlanInput } from '../meal-plan-engine';
 import { assembleRecipeDay, sumDayTotals, type PlanMealLike } from '../planner-recipe-mode';
 import { getRecipes } from '../../../../../engines/nutrition-periodization.engine';
 
-/** §8.91: канон дня — двусторонний по ккал/Ж/У + НЕДОБОР белка (белок — пол). */
+/** Двусторонний канон дня по всем 4 осям (КБЖУ) — совпадает с assembleRecipeDay. */
 const floorDev = (t: any, targets: any): number => {
   const d = (a: number, b: number) => (Math.abs(a - b) / Math.max(1, b)) * 100;
-  const pUnder = Math.max(0, (targets.p || 0) - (t.p || 0)) / Math.max(1, targets.p || 1) * 100;
-  return Math.max(d(t.kcal || 0, targets.kcal || 0), d(t.f || 0, targets.f || 0), d(t.c || 0, targets.c || 0), pUnder);
+  return Math.max(d(t.kcal || 0, targets.kcal || 0), d(t.p || 0, targets.p || 0), d(t.f || 0, targets.f || 0), d(t.c || 0, targets.c || 0));
 };
 
 // ─── §8.103: нота «День сведён к цели» говорит ПРАВДУ о финале ─────────────────

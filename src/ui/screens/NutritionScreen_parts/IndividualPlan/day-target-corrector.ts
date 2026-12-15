@@ -2684,6 +2684,7 @@ export function polishDayBilateral(
     fiberCapG?: number;
     nutCapG?: number;
     allowCoreScale?: boolean;
+    singleDenseStarch?: boolean;
   },
 ): { applied: boolean; deviationPct: number } {
   const _tolPct = opts?.tolPct ?? PLANNER_CONVERGENCE_PCT;
@@ -2774,6 +2775,16 @@ export function polishDayBilateral(
     return maxSt >= 100 && mp < 19.5;
   };
   const baseNotFoodPerMeal = meals.map((m) => hasNotFoodMeal(m));
+  const baseDenseStarchPerMeal = meals.map(
+    (m) => (m.items || []).filter((it) => it.role === 'carb_slow' && (Number(it.amount) || 0) >= 250).length,
+  );
+  const baseSnackCarbProtected = meals.map((m) => {
+    const t = String(m.type || '');
+    const tc = Number((m as any).target?.c) || 0;
+    if (!/^snack/.test(t) || (m as any)._insulinWindow || tc <= 5) return 0;
+    const cNow = (m.items || []).reduce((s, it) => s + (Number(it.c) || 0), 0);
+    return cNow >= 0.6 * tc - 0.5 ? 0.6 * tc - 0.45 : 0;
+  });
   const l1Err = (t: DayTargets) => {
     const k = safeTargets.kcal ? Math.abs(t.kcal - safeTargets.kcal) / safeTargets.kcal : 0;
     const p = safeTargets.p ? Math.abs(t.p - safeTargets.p) / safeTargets.p : 0;
@@ -2794,6 +2805,16 @@ export function polishDayBilateral(
       const bp = baseProtPerMeal[mi];
       const minMp = bp >= 25 ? 25 : bp >= 20 ? 20 : 0;
       if (mp < minMp - 0.1) return null;
+      if (baseSnackCarbProtected[mi] > 0) {
+        const mc = (m.items || []).reduce((s, it) => s + (Number(it.c) || 0), 0);
+        if (mc < baseSnackCarbProtected[mi]) return null;
+      }
+      if (opts?.singleDenseStarch) {
+        const denseNow = (m.items || []).filter(
+          (it) => it.role === 'carb_slow' && (Number(it.amount) || 0) >= 250,
+        ).length;
+        if (denseNow > Math.max(1, baseDenseStarchPerMeal[mi])) return null;
+      }
       if (!baseNotFoodPerMeal[mi] && hasNotFoodMeal(m)) return null;
     }
     const t = sumTotals(candMeals) as DayTargets;

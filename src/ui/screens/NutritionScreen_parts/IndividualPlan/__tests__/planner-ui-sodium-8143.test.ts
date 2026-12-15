@@ -145,7 +145,7 @@ describe('§8.143 п. 10 (ревью): частые UI-пересборки де
     const src = read('IndividualPlanContext.tsx');
     const i = src.indexOf('const applyTo = (plan: any)');
     expect(i, 'applyTo должен существовать').toBeGreaterThan(-1);
-    const body = src.slice(i, i + 1600);
+    const body = src.slice(i, i + 2400);
     expect(body).toMatch(/next\.totals\.na = m\.totals\.na/);
   });
 

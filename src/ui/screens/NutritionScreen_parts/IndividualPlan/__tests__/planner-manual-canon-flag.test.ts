@@ -43,14 +43,17 @@ const build = (o: any): any =>
 
 const MANUAL = { kbjuMode: 'manual', manualTargetsLocked: true };
 
-describe('§8.135: ручной день в 2–2.5 % честно вне допуска, авто-путь того же профиля — в допуске', () => {
-  it('ручной день 2.3 % → withinTolerance=false, canonPct=2', () => {
-    const p = build(MANUAL);
-    const dev = Number(p.deviationPct);
-    expect(dev, `ручной день ${dev}%`).toBeGreaterThan(2);
-    expect(dev).toBeLessThanOrEqual(2.5);
-    expect(p.withinTolerance, `dev=${dev}%`).toBe(false);
-    expect(p.canonPct).toBe(2);
+describe('§8.135: ручной день судится каноном 2%, авто-путь — 3%', () => {
+  it('ручной профиль в двустороннем режиме сходится ≤2% (canonPct=2), без последней мили >2% честно false', () => {
+    const pConv = build(MANUAL);
+    expect(pConv.canonPct).toBe(2);
+    expect(Number(pConv.deviationPct)).toBeLessThanOrEqual(2);
+    expect(pConv.withinTolerance).toBe(Number(pConv.deviationPct) <= 2);
+
+    const pUnpol = build({ ...MANUAL, noLastMile111: true });
+    const dev = Number(pUnpol.deviationPct);
+    expect(pUnpol.canonPct).toBe(2);
+    expect(pUnpol.withinTolerance, `dev=${dev}%`).toBe(dev <= 2);
   });
 
   it('тот же профиль на авто-пути (2.3 %) → withinTolerance=true, canonPct=3', () => {

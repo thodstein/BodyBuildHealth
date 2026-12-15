@@ -24,7 +24,7 @@ function baseInput(over: Partial<PeriodizationInput> = {}): PeriodizationInput {
     startDate: '2026-03-02', // понедельник
     horizonWeeks: 2,
     prepPlan: null,
-    base: { kcal: 3000, proteinG: 180, fatG: 75, carbsG: 350, waterMl: 3500, sodiumMg: 3500 },
+    base: { kcal: 3000, proteinG: 180, fatG: 75, carbsG: 401, waterMl: 3500, sodiumMg: 3500 },
     goal: 'cutting',
     carbPeriodization: 'none',
     isTrainingDayForOffset: TRAIN_MWF,
@@ -63,10 +63,10 @@ describe('Периодизация питания — general-режим', () =>
     expect(p.days[0].isTraining).toBe(true);
     expect(p.days[1].isTraining).toBe(false);
     expect(p.days[2].isTraining).toBe(true);
-    // Цели из базы (none → без модификаций).
+    // Цели из базы (none → без модификаций, 4*180+9*75+4*401=2999).
     expect(p.days[0].kcal).toBe(3000);
     expect(p.days[0].proteinG).toBe(180);
-    expect(p.days[0].carbsG).toBe(350);
+    expect(p.days[0].carbsG).toBe(401);
     expect(p.days[0].phaseLabel).toBe(PERIODIZATION_GOAL_RU.cutting);
   });
 
@@ -82,11 +82,13 @@ describe('Периодизация питания — general-режим', () =>
     expect(p2.weeks).toEqual(p.weeks);
   });
 
-  it('рефид: 7-й день (offset 6) — рефид с ×2.2 углеводов', () => {
+  it('рефид: 7-й день (offset 6) — рефид с kcal ×1.12, повышенными углями и согласованным Atwater', () => {
     const p = buildNutritionPeriodization(baseInput({ carbPeriodization: 'refeed', horizonWeeks: 1 }));
     const d6 = p.days[6];
     expect(d6.isRefeed).toBe(true);
-    expect(d6.carbsG).toBe(Math.round(350 * 2.2));
+    expect(d6.kcal).toBe(Math.round(3000 * 1.12));
+    expect(d6.carbsG).toBeGreaterThan(401);
+    expect(Math.abs(d6.kcal - (4 * d6.proteinG + 9 * d6.fatG + 4 * d6.carbsG)) / d6.kcal).toBeLessThanOrEqual(0.005);
     expect(p.summary.refeedDays).toBe(1);
   });
 
@@ -94,7 +96,7 @@ describe('Периодизация питания — general-режим', () =>
     const p = buildNutritionPeriodization(baseInput({ heavyTrainDay: 'Пн', horizonWeeks: 1 }));
     const mon = p.days[0];
     expect(mon.isHeavy).toBe(true);
-    expect(mon.carbsG).toBe(Math.round(350 * 1.25));
+    expect(mon.carbsG).toBeGreaterThan(401);
     expect(mon.kcal).toBe(Math.round(3000 * 1.05));
     // Вторник не тяжёлый.
     expect(p.days[1].isHeavy).toBe(false);
@@ -107,19 +109,21 @@ describe('Периодизация питания — general-режим', () =>
     expect(d.kcal).toBe(Math.round(3000 * 1.12));
   });
 
-  it('запланированный фастинг: kcal ≤ ×0.75, угли ≤ ×0.7 + метка isFast', () => {
+  it('запланированный фастинг: kcal ≤ ×0.75, угли согласованы по Atwater + метка isFast', () => {
     const p = buildNutritionPeriodization(baseInput({ horizonWeeks: 1, specialMeals: [{ date: '2026-03-04', type: 'fast' }] }));
     const d = p.days.find(x => x.date === '2026-03-04')!;
     expect(d.isFast).toBe(true);
     expect(d.kcal).toBe(Math.round(3000 * 0.75));
-    expect(d.carbsG).toBe(Math.round(350 * 0.7));
+    expect(Math.abs(d.kcal - (4 * d.proteinG + 9 * d.fatG + 4 * d.carbsG)) / d.kcal).toBeLessThanOrEqual(0.005);
   });
 
-  it('запланированный рефид: ×2.2 углеводов + метка', () => {
+  it('запланированный рефид: kcal ×1.12, угли повышены + Atwater-согласованность + метка', () => {
     const p = buildNutritionPeriodization(baseInput({ horizonWeeks: 1, specialMeals: [{ date: '2026-03-04', type: 'refeed' }] }));
     const d = p.days.find(x => x.date === '2026-03-04')!;
     expect(d.isRefeed).toBe(true);
-    expect(d.carbsG).toBe(Math.round(350 * 2.2));
+    expect(d.kcal).toBe(Math.round(3000 * 1.12));
+    expect(d.carbsG).toBeGreaterThan(401);
+    expect(Math.abs(d.kcal - (4 * d.proteinG + 9 * d.fatG + 4 * d.carbsG)) / d.kcal).toBeLessThanOrEqual(0.005);
   });
 
   it('диет-брейк-день: калории к поддержанию (TDEE) + метка isDietBreak', () => {
@@ -127,7 +131,7 @@ describe('Периодизация питания — general-режим', () =>
     const d = p.days.find(x => x.date === '2026-03-04')!;
     expect(d.isDietBreak).toBe(true);
     expect(d.kcal).toBe(3400);
-    expect(d.carbsG).toBe(Math.round(350 * 1.15));
+    expect(d.carbsG).toBeGreaterThan(401);
   });
 
   it('невалидная дата → пустая структура без исключения', () => {

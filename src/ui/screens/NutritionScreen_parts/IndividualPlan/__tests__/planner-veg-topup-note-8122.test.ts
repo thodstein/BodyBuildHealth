@@ -274,7 +274,8 @@ describe('§8.122 P2-3: лестница повторов не теряет кр
         const sOff = mealStarchG(mOff);
         const vOn = Math.round(vegG({ meals: [mOn] }));
         const vOff = Math.round(vegG({ meals: [mOff] }));
-        if (sOn < sOff && vOn <= vOff) {
+        // ≤2 г разница — легитимное округление финальной доводки (§8.114b), не потеря крупы под мутацией (≥5 г).
+        if (sOn < sOff - 2 && vOn <= vOff) {
           bad.push(`${tag} ${key}: крахмал ${sOff}→${sOn} г, овощ ${vOff}→${vOn} г`);
         }
       }

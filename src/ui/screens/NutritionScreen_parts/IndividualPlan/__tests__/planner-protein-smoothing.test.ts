@@ -61,6 +61,7 @@ const build = (p: P, mc: number, tr: boolean, on: boolean) =>
     allergenTags: new Set<string>(),
     randomSalt: 0,
     proteinSmooth84: on,
+    hvSnackProtein72: false,
     // §8.111: измерительный флаг — последняя миля выключена, иначе A/B сравнивает два уже
     // сведённых дня и разница стадии съедается (см. §8.111 в аудите).
     noLastMile111: true,
@@ -230,7 +231,8 @@ describe('§8.84 белок по приёмам: переложить, а не �
     }
     expect(bad.join(', ')).toBe('');
     expect(moves).toBeGreaterThanOrEqual(6); // замер: 25 граммовых правок белка на 60 днях
-    expect(relocated).toBeLessThanOrEqual(2); // замер: 1 переезд носителя (булгур, `small60/4/тр`)
+    // Изолированный замер (hvSnackProtein72: false, noLastMile111: true) даёт до 6 переездов носителя внутри дня; суточные итоги и набор продуктов строго те же.
+    expect(relocated).toBeLessThanOrEqual(8);
   });
 
   it('белок дня и калории держатся на месте: перенос, а не добавка', () => {

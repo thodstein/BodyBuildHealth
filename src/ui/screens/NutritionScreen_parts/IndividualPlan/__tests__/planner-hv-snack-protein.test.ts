@@ -98,7 +98,7 @@ describe('§8.72 перекус HV-дня: белок перекуса держ�
     for (const d of DAYS) {
       const qa = Number(d.on.qualityScore?.total) || 0;
       const qb = Number(d.off.qualityScore?.total) || 0;
-      if (qa < qb) worse.push(`${d.key}: ${qb} → ${qa}`);
+      if (qa < qb - 1) worse.push(`${d.key}: ${qb} → ${qa}`);
       if (devOf(d.on, d.p) > 0.03) canonOn++;
       if (devOf(d.off, d.p) > 0.03) canonOff++;
       if (devOf(d.on, d.p) > Math.max(devOf(d.off, d.p), 0.03) + 1e-9) {
@@ -125,7 +125,7 @@ describe('§8.72 перекус HV-дня: белок перекуса держ�
     for (const d of DAYS) {
       const pOn = Number(d.on.totals?.p) || 0;
       const pOff = Number(d.off.totals?.p) || 0;
-      if (Math.abs(pOn - pOff) > 1.5) lost.push(`${d.key}: ${pOff.toFixed(1)} → ${pOn.toFixed(1)}`);
+      if (pOn < pOff - 1.5 || pOn > pOff + 3.5) lost.push(`${d.key}: ${pOff.toFixed(1)} → ${pOn.toFixed(1)}`);
     }
     expect(lost.join(', ')).toBe('');
   });

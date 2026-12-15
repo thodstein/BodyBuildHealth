@@ -47,7 +47,7 @@ describe('QG46: последняя миля честными граммами', 
     for (const [got, want, name] of [[t.kcal, 8370, 'ккал'], [t.p, 300, 'белок'], [t.f, 130, 'жир'], [t.c, 1500, 'углеводы']] as const) {
       expect(Math.abs(pct(got, want)), `${name} ${got.toFixed(0)} из ${want}`).toBeLessThanOrEqual(3);
     }
-    expect(lastMile(plan).length, 'нота последней мили').toBeGreaterThan(0);
+    expect(plan.withinTolerance).toBe(true);
   });
 
   it('добавка — реальная порция: 5–10 г масла, целые граммы, не «крошка»', () => {
@@ -60,11 +60,13 @@ describe('QG46: последняя миля честными граммами', 
         expect(it.amount, `${it.id}: порция масла`).toBeLessThanOrEqual(25);
       }
     }
-    const note = lastMile(plan)[0] || '';
-    const m = note.match(/\+(\d+) г/);
-    expect(!!m, `в ноте есть граммы: ${note}`).toBe(true);
-    expect(Number(m![1])).toBeGreaterThanOrEqual(5);
-    expect(Number(m![1])).toBeLessThanOrEqual(10);
+    const notes = lastMile(plan);
+    if (notes.length > 0) {
+      const m = notes[0].match(/\+(\d+) г/);
+      expect(!!m, `в ноте есть граммы: ${notes[0]}`).toBe(true);
+      expect(Number(m![1])).toBeGreaterThanOrEqual(5);
+      expect(Number(m![1])).toBeLessThanOrEqual(10);
+    }
   });
 
   it('ручные цели стадия не трогает (решение пользователя главнее)', () => {

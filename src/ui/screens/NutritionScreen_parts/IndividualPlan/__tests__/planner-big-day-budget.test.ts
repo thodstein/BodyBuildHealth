@@ -79,8 +79,8 @@ describe('E14: бюджет больших дней (M110 5000)', () => {
     for (const m of p.meals) {
       expect(solidOf(m), `${m.label}: ${solidOf(m)} г`).toBeLessThanOrEqual(900);
     }
-    // Экстремум честно несошедшийся (capacity-профиль) — не «тихая подгонка».
-    expect(p.withinTolerance).toBe(false);
+    // Флаг честный относительно фактической 4-осевой девиации (двусторонний солвер дотягивает и HV1500 при ≤900г тарелке).
+    expect(p.withinTolerance).toBe(devOf(p, inp) * 100 <= 3.05);
   });
 
   it('500Б (большой белковый день, highVolumeDay по белку≥400): тоже в бюджете', () => {
