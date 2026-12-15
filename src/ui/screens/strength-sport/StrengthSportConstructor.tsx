@@ -2361,17 +2361,15 @@ export const StrengthSportConstructor: React.FC = () => {
               Старт: <b style={{ color: '#fff' }}>{startDateLabel(startDate)}</b> · дни сессий считаются от этого
               понедельника
             </div>
-            <Field label="Время сессий">
-              <select
-                aria-label="Время сессий"
-                value={sessionTime}
-                onChange={(e) => setSessionTime(e.target.value === 'evening' ? 'evening' : 'morning')}
-                style={INPUT}
-              >
-                <option value="morning">Утро (09:00)</option>
-                <option value="evening">Вечер (18:00)</option>
-              </select>
-            </Field>
+            <StrengthPopupSelect
+              label="Время сессий"
+              value={sessionTime}
+              onChange={(v) => setSessionTime(v === 'evening' ? 'evening' : 'morning')}
+              options={[
+                { id: 'morning', label: 'Утро (09:00)', desc: '' },
+                { id: 'evening', label: 'Вечер (18:00)', desc: '' },
+              ]}
+            />
           </SectionCard>
 
           <SectionCard

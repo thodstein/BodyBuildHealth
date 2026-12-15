@@ -286,12 +286,12 @@ export const ProgressBar: React.FC<{ value: number; max?: number; color?: string
     </div>
   );
 };
-export const ChipToggle: React.FC<{ active: boolean; onClick: () => void; children: React.ReactNode; disabled?: boolean; icon?: string }> = ({ active, onClick, children, disabled, icon }) => (
+export const ChipToggle: React.FC<{ active: boolean; onClick: () => void; children: React.ReactNode; disabled?: boolean; icon?: string; ariaLabel?: string }> = ({ active, onClick, children, disabled, icon, ariaLabel }) => (
   <button
     className="kit-chiptoggle"
     data-active={active}
     style={{ ...(active ? CHIP_ACTIVE : CHIP), opacity: disabled ? 0.38 : 1, display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: SF }}
-    onClick={onClick} disabled={disabled} aria-pressed={active}
+    onClick={onClick} disabled={disabled} aria-pressed={active} aria-label={ariaLabel}
   >
     {icon && <span style={{ fontSize: 12 }}>{icon}</span>}{children}
   </button>

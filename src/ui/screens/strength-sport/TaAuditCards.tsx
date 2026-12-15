@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
-import { SectionCard, Badge, InfoBanner, Highlight, TEXT_3 } from './StrengthUI';
+import { SectionCard, Badge, InfoBanner, Highlight, TEXT_3, ChipToggle } from './StrengthUI';
 import { buildMeetDayPlan } from '../../../engines/strength-sport/strength-sport-ta-meet-day.engine';
 import {
   wlAttemptSuccessNote,
@@ -447,19 +447,18 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                 <div key={lift} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                   <span>{label}:</span>
                   {[0, 1, 2].map((i) => (
-                    <label key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        aria-label={`${label} ${i + 1}-я`}
-                        checked={wins[i] === 1}
-                        onChange={(e) => {
-                          const next = [...wins];
-                          next[i] = e.target.checked ? 1 : 0;
-                          setWins(next);
-                        }}
-                      />
-                      <span style={{ fontSize: 10 }}>{i + 1}</span>
-                    </label>
+                    <ChipToggle
+                      key={i}
+                      active={wins[i] === 1}
+                      ariaLabel={`${label} ${i + 1}-я`}
+                      onClick={() => {
+                        const next = [...wins];
+                        next[i] = next[i] === 1 ? 0 : 1;
+                        setWins(next);
+                      }}
+                    >
+                      {i + 1}
+                    </ChipToggle>
                   ))}
                   <span style={{ fontSize: 10 }}>({wins.reduce((a, b) => a + b, 0)}/3)</span>
                 </div>
