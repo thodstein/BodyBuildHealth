@@ -92,6 +92,37 @@ describe('useSectionState — flush pending и частичная запись',
     expect(getProfile().settings.personal.age).toBe(30);
   });
 
+  it('повторный undo откатывает предыдущий шаг: снимок расходуется', () => {
+    const h1 = renderHook(() => useSectionState('personal'));
+    act(() => {
+      h1.result.current[1]({ age: 41 });
+    });
+    h1.unmount(); // первый снимок (age=30) + сохранение age=41
+    act(() => {
+      vi.advanceTimersByTime(300); // отпускаем троттлинг снимков
+    });
+    const h2 = renderHook(() => useSectionState('personal'));
+    act(() => {
+      h2.result.current[1]({ age: 42 });
+    });
+    h2.unmount(); // второй снимок (age=41) + сохранение age=42
+
+    expect(readSaved().settings.personal.age).toBe(42);
+    expect(getSnapshotsCount()).toBe(2);
+
+    act(() => {
+      expect(undoLastSnapshot()).toBe(true);
+    });
+    expect(getProfile().settings.personal.age).toBe(41);
+    expect(getSnapshotsCount()).toBe(1);
+
+    act(() => {
+      expect(undoLastSnapshot()).toBe(true);
+    });
+    expect(getProfile().settings.personal.age).toBe(30);
+    expect(getSnapshotsCount()).toBe(0);
+  });
+
   it('сбрасывает pending на pagehide и visibilitychange(hidden)', () => {
     const { result } = renderHook(() => useSectionState('personal'));
 

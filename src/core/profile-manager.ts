@@ -380,6 +380,13 @@ export function undoLastSnapshot(): boolean {
       role: last.role ?? cur.role,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
+    // Снимок израсходован: без удаления повторный undo возвращал бы то же
+    // состояние вместо шага назад по истории.
+    try {
+      localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snaps.slice(0, -1)));
+    } catch {
+      /* ignore */
+    }
     // Сравниваем со старым состоянием — инкрементим только реально изменённые секции
     const prevSettings = (cur.settings || {}) as any;
     const nextSettings = (last.settings || {}) as any;

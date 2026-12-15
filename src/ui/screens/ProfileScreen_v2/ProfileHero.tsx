@@ -148,13 +148,23 @@ const GOAL_LABELS: Record<string, string> = {
   health: 'Здоровье',
 };
 
+function hasStoredProfile(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && !!localStorage.getItem('he_profile_v2');
+  } catch {
+    return false;
+  }
+}
+
 export const ProfileHero: React.FC<{
   onSelectTab: (id: TabDef['id']) => void;
   /** Переход на самостоятельный экран/действие (Календарь, Заметки, Журнал, Тренер, еда, уведомления). */
   onNavigate?: (screen: string) => void;
 }> = ({ onSelectTab, onNavigate }) => {
   const profile = useProfileRefresh();
-  const settings = (profile.settings || {}) as any;
+  // Свежая установка: getProfile() отдаёт демо-дефолты (30 лет / 70 кг / 15% жира).
+  // Пока профиль ни разу не сохранён, hero не должен показывать их как введённые данные.
+  const settings = (hasStoredProfile() ? profile.settings || {} : {}) as any;
   const p = settings.personal || {};
   const tr = settings.training || {};
   const ph = settings.pharma || {};

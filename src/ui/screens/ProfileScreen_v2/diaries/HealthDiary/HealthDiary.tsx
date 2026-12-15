@@ -83,6 +83,12 @@ import type { DiaryWindowProps } from '../../DiaryWindow';
 const ACCENT = '#ec4899';
 const EDIT_DRAFT_KEY = 'he_draft_health_edit';
 const PAIN_MAX = PAIN_ZONES.length * 10;
+const PAIN_TIME_LABELS: Record<string, string> = { morning: 'утро', day: 'день', evening: 'вечер' };
+/** Время суток из id ('morning'/'day'/'evening') — по-русски; свободный текст показываем как есть. */
+function painTimeLabel(v: string | undefined): string {
+  if (!v) return '';
+  return PAIN_TIME_LABELS[v] || v;
+}
 
 const button: React.CSSProperties = { ...btnBase(ACCENT) };
 const card: React.CSSProperties = { ...glassSection };
@@ -130,7 +136,7 @@ function entryFields(entry: UnifiedHealthEntry): DiaryEntryLike {
     { label: 'Гемат', value: String(hemato), unit: '/8' },
     { label: 'Симптомы', value: String(Array.isArray(entry.symptoms) ? entry.symptoms.length : 0), unit: 'шт.' },
   ];
-  if (entry.pain?.timeOfDay) fields.push({ label: 'Время', value: entry.pain.timeOfDay, unit: '' });
+  if (entry.pain?.timeOfDay) fields.push({ label: 'Время', value: painTimeLabel(entry.pain.timeOfDay), unit: '' });
   if (entry.pain?.painType) fields.push({ label: 'Тип', value: entry.pain.painType, unit: '' });
   if (entry.pain?.triggers && entry.pain.triggers.length > 0)
     fields.push({ label: 'Триггеры', value: String(entry.pain.triggers.length), unit: '' });
@@ -1826,7 +1832,7 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
                       <td style={tableTd}>{row.acne?.totalScore || 0}/12</td>
                       <td style={tableTd}>{row.hemato?.totalScore || 0}/8</td>
                       <td style={tableTd}>{row.symptoms.length}</td>
-                      <td style={tableTd}>{row.pain?.timeOfDay || ''}</td>
+                      <td style={tableTd}>{painTimeLabel(row.pain?.timeOfDay)}</td>
                       <td style={tableTd}>{row.pain?.painType || ''}</td>
                       <td style={tableTd}>
                         {(row.pain?.triggers || [])
