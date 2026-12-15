@@ -24,11 +24,12 @@
  *  - arm_cycle: { cycleId } — именной цикл арм-библиотеки → ArmAutoConstructor (ставит cycId)
  *  - ss_cycle  : { cycleId } — интернет-цикл ТА/стронга → StrengthSportConstructor (ставит cycleId+режим)
  *  - combat_cycle: { cycleId } — именной цикл единоборств → CombatConstructor (ставит discipline/goal/level/weeks/days/patternId)
+ *  - combat_plan : { planId } — «← В план» после сессии единоборств → CombatConstructor (загрузка плана/варианта по id)
  */
 const KEY = 'he_planner_apply';
 type Listener = (payload: PlannerApply | null) => void;
 
-export type PlannerApplyKind = 'split' | 'pri' | 'weakpoints' | 'pm' | 'tempo' | 'tempo_rollback' | 'rir' | 'deload' | 'volume' | 'peak' | 'methodology' | 'program' | 'design' | 'macrocycle' | 'cardio' | 'annual_block' | 'limiter' | 'bb_nutrition' | 'arm_cycle' | 'ss_cycle' | 'combat_cycle' | 'cycle';
+export type PlannerApplyKind = 'split' | 'pri' | 'weakpoints' | 'pm' | 'tempo' | 'tempo_rollback' | 'rir' | 'deload' | 'volume' | 'peak' | 'methodology' | 'program' | 'design' | 'macrocycle' | 'cardio' | 'annual_block' | 'limiter' | 'bb_nutrition' | 'arm_cycle' | 'ss_cycle' | 'combat_cycle' | 'combat_plan' | 'cycle';
 
 export interface SplitPayload { cycle: string[][]; name?: string }
 export interface PmPayload { squat?: number; bench?: number; dead?: number; lift?: string; value?: number }
@@ -172,6 +173,8 @@ export interface ArmCyclePayload { cycleId: string }
 export interface SSCyclePayload { cycleId: string }
 /** Именной цикл единоборств из библиотеки → CombatConstructor (дисциплина/цель/уровень/недели/дни/паттерн). */
 export interface CombatCyclePayload { cycleId: string }
+/** G1: возврат к плану единоборств (баннер «← В план» в зоне выполнения). */
+export interface CombatPlanPayload { planId: string }
 /** СРЦ-цикл из «Периодизации» (rankCycles) → ПЛ-авто (выбор цикла + пересборка). */
 export interface CyclePayload { cycleId: string }
 
@@ -184,7 +187,7 @@ export interface LimiterPayload {
   limiterDayMap?: Record<string, number[]>;
 }
 
-export type PlannerApplyData = SplitPayload | PmPayload | WeakpointsPayload | PriPayload | TempoPayload | TempoRollbackPayload | RirPayload | DeloadPayload | VolumePayload | PeakPayload | MethodologyPayload | ProgramPayload | DesignPayload | MacrocyclePayload | CardioPayload | AnnualBlockPayload | LimiterPayload | BBNutritionPayload | ArmCyclePayload | SSCyclePayload | CombatCyclePayload | CyclePayload;
+export type PlannerApplyData = SplitPayload | PmPayload | WeakpointsPayload | PriPayload | TempoPayload | TempoRollbackPayload | RirPayload | DeloadPayload | VolumePayload | PeakPayload | MethodologyPayload | ProgramPayload | DesignPayload | MacrocyclePayload | CardioPayload | AnnualBlockPayload | LimiterPayload | BBNutritionPayload | ArmCyclePayload | SSCyclePayload | CombatCyclePayload | CombatPlanPayload | CyclePayload;
 
 /** Типобезопасная карта данных для публичного канала. */
 export interface PlannerApplyDataByKind {
@@ -210,6 +213,7 @@ export interface PlannerApplyDataByKind {
   arm_cycle: ArmCyclePayload;
   ss_cycle: SSCyclePayload;
   combat_cycle: CombatCyclePayload;
+  combat_plan: CombatPlanPayload;
   cycle: CyclePayload;
 }
 

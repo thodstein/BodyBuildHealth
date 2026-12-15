@@ -914,3 +914,113 @@ describe('комментарий к неделе', () => {
     expect(container.querySelector('[data-coach="week-comment-input"]')).not.toBeNull();
   });
 });
+
+describe('быстрое переключение атлета', () => {
+  /**
+   * Перезагрузка — единственный способ применить смену пространства, поэтому
+   * подменяем её на счётчик, а не на настоящий reload.
+   */
+  const withReloadSpy = (run: (reload: ReturnType<typeof vi.fn>) => void) => {
+    const reload = vi.fn();
+    const original = Object.getOwnPropertyDescriptor(window, 'location');
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...window.location, reload } });
+    try {
+      run(reload);
+    } finally {
+      if (original) Object.defineProperty(window, 'location', original);
+    }
+  };
+
+  /** «Тренер уже входил в данные этого атлета»: реестр знает его пространство. */
+  const openAthleteSpace = (athleteId: string, label: string) => {
+    const sid = athleteSpaceId(athleteId);
+    const reg = upsertSpace(emptyRegistry(), { id: sid, athleteId, label }).registry;
+    writeRegistryToStorage(reg);
+    _resetDataSpaceCache();
+    return sid;
+  };
+
+  const chips = (c: HTMLElement): HTMLElement[] =>
+    Array.from(c.querySelectorAll('[data-coach="switch-athlete"]')) as HTMLElement[];
+
+  it('показывает всех и помечает открытого; тап по другому выбирает его и входит в данные', () => {
+    seed(2);
+    // Открыто пространство первого, активен по умолчанию тоже первый.
+    const sidA = openAthleteSpace('a1', 'Атлет 1');
+    writeRegistryToStorage({ ...readRegistryFromStorage(), active: sidA });
+    _resetDataSpaceCache();
+
+    withReloadSpy(reload => {
+      const { container } = render(<ProfileCoachTab />);
+      expect(container.querySelector('[data-coach="switch"]')).not.toBeNull();
+
+      const list = chips(container);
+      expect(list).toHaveLength(2);
+      // data-space-id — тот же id, что у пространства в реестре (а не выдуманный)
+      expect(list.map(chip => chip.getAttribute('data-space-id'))).toEqual([sidA, athleteSpaceId('a2')]);
+
+      const a = container.querySelector('[data-coach="switch-athlete"][data-athlete-id="a1"]') as HTMLElement;
+      const b = container.querySelector('[data-coach="switch-athlete"][data-athlete-id="a2"]') as HTMLElement;
+      expect(a.getAttribute('aria-pressed')).toBe('true');
+      expect(a.getAttribute('data-open')).toBe('true');
+      expect(b.getAttribute('aria-pressed')).toBe('false');
+      expect(b.getAttribute('data-open')).toBe('false');
+      expect(reload).not.toHaveBeenCalled();
+
+      fireEvent.click(b);
+
+      // выбор записан в состояние режима и виден на карточке
+      expect(readCoachState(localStorage).activeAthleteId).toBe('a2');
+      expect(container.querySelector('[data-coach="athlete"][data-athlete-id="a2"]')?.getAttribute('data-active')).toBe(
+        'true',
+      );
+      expect(container.querySelector('[data-coach="athlete"][data-athlete-id="a1"]')?.getAttribute('data-active')).toBe(
+        'false',
+      );
+      // вошли в его данные штатным путём: реестр + перезагрузка
+      expect((JSON.parse(localStorage.getItem(DATA_SPACE_KEY) as string) as { active: string }).active).toBe(
+        athleteSpaceId('a2'),
+      );
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+    _resetDataSpaceCache();
+  });
+
+  it('тап по уже открытому атлету только выбирает: реестр не переписывается, перезагрузки нет', () => {
+    seed(2);
+    const sidA = openAthleteSpace('a1', 'Атлет 1');
+    writeRegistryToStorage({ ...readRegistryFromStorage(), active: sidA });
+    _resetDataSpaceCache();
+    // Выбран второй, но открыты данные первого — ровно тот случай, где тап
+    // по чипу не должен дёргать перезагрузку.
+    writeCoachState(localStorage, { ...readCoachState(localStorage), activeAthleteId: 'a2' });
+    const registryBefore = localStorage.getItem(DATA_SPACE_KEY);
+
+    withReloadSpy(reload => {
+      const { container } = render(<ProfileCoachTab />);
+      const a = container.querySelector('[data-coach="switch-athlete"][data-athlete-id="a1"]') as HTMLElement;
+      expect(a.getAttribute('data-open')).toBe('true');
+      expect(a.getAttribute('aria-pressed')).toBe('false');
+
+      fireEvent.click(a);
+
+      expect(readCoachState(localStorage).activeAthleteId).toBe('a1');
+      expect(container.querySelector('[data-coach="athlete"][data-athlete-id="a1"]')?.getAttribute('data-active')).toBe(
+        'true',
+      );
+      // реестр пространств не тронут: входить в данные не пришлось
+      expect(localStorage.getItem(DATA_SPACE_KEY)).toBe(registryBefore);
+      expect(reload).not.toHaveBeenCalled();
+    });
+    _resetDataSpaceCache();
+  });
+
+  it('архив в строку переключения не попадает', () => {
+    let s = seed(3);
+    s = setCoachAthleteStatus(s, 'a2', 'archived');
+    writeCoachState(localStorage, s);
+
+    const { container } = render(<ProfileCoachTab />);
+    expect(chips(container).map(chip => chip.getAttribute('data-athlete-id'))).toEqual(['a1', 'a3']);
+  });
+});

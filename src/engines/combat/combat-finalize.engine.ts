@@ -19,6 +19,7 @@ import { admitCombatExercise, HIGH_IMPACT_IDS } from './combat-selection';
 import { buildMealSchedule } from './combat-meal-schedule';
 import { weightCutNutritionForWeek } from './combat-weight-cut.engine';
 import { annotateCombatPct } from './combat-pct';
+import { snapCombatPlanWeights } from './combat-inventory';
 import { injectCombatTestWeek } from './combat-test-week';
 import { applyCombatReadiness } from './combat-readiness.engine';
 import { buildCombatWarmup } from './combat-warmup.engine';
@@ -536,6 +537,9 @@ export function finalizeCombatPlan(plan: CombatPlan): CombatPlan {
   plan.validation = { ok: errors.length === 0, warnings: uniq, errors };
   const already = new Set(plan.rationale.map((r) => r.replace(/^[⚠•]\s*/, '')));
   plan.rationale = [...plan.rationale, ...uniq.filter((w) => !already.has(w)).map((w) => `⚠ ${w}`)];
+  // G8: финальный снап всех весов (бэкоффы/DUP/readiness/пост-правки) под
+  // инвентарь — ДО %1RM, иначе pct/скорость считаются от недостижимого веса.
+  snapCombatPlanWeights(plan, plan.inputSnapshot?.equipmentInventory ?? null);
   // G2: %1RM от реального якоря — в самом конце, после инъекции теста и всех
   // правок веса. Старые планы без workMax/workMaxByExercise остаются в кг.
   annotateCombatPct(plan);

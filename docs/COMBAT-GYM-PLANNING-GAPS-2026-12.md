@@ -75,8 +75,8 @@
 | **G6** | Техника упражнений на экране/в печати | ✅ **PRO-9:** cue вынесен в `technique`, статус (делод/тапер/сгонка/щадящий) — отдельной строкой; печать per-set с весом/RIR/холдом и колонкой «Техника» | — |
 | **G7** | Тест-батарея в календаре плана | ✅ **PRO-9:** `combatTestBatterySchedule` (1ПМ/хват/CMJ/поле) по неделям плана, маркер `🧪 Тест` в календаре, `done` только по факту, будущее не «пропущено», нормативы не выдуманы | — |
 | **G8** | Модель оборудования и замены | ✅ **PRO-9:** карта `CB_EQUIPMENT` (83 id), единый `equipmentAllows` в отборе/fallback, штраф веса базы за «нет кабеля/саней» снят, шаг 2.5/2/1.25 + KB 8/16/24/32, замены по паттерну через `cbSwapCandidates` | — |
-| **G9** | Изометрии как холды end-to-end | `holdSeconds` доезжает до target set и текста «Холд Nс» в runtime, но в плеере нет поля секунд | Поле ввода/таймер секунд в плеере по `holdSeconds` |
-| **G10** | Deload-триггеры | Только ACWR-множитель и совет в тексте | ACWR>1.5 две недели / пропуски / HRV below → следующая неделя deload + сдвиг фазы |
+| **G9** | Изометрии как холды end-to-end | ✅ **PRO-10:** `holdSeconds` доезжает до `RuntimeTargetSet.holdSec`, в плеере поле «секунды удержания», запись `WorkoutSet.holdSec` во все пути, `⏱ Nс` в строке и round-trip дневника | — |
+| **G10** | Deload-триггеры | ✅ **PRO-10:** `evaluateCombatDeloadTriggers` (2×ACWR dangerous / HRV dangerous / ≥2 пропуска) → принудительный deload следующей недели + ATR-сдвиг фазы; пороги только существующие зоны; taper/postFight/inSeason/last защищены | — |
 | **G11** | В сезоне / post-fight | ✅ **PRO-9:** `seasonMode:'in_season'` (1–2 сессии, объём ≤40% бюджета, вес рабочих недель, RIR 1–2, тапер по дате боя сохраняется); неделя после боя (`fw+1`) — `deload/postFight` ≤40% пика; старые планы байт-в-байт | — |
 | **G12** | Карточка одной сессии для печати | ✅ **PRO-9:** `printCombatSessionPlan` + кнопка `cb-plan-print-sess`: разминка, построчные сеты, техника, отдых; печать всего плана не изменилась | — |
 
@@ -84,11 +84,11 @@
 
 | # | Функция | Сейчас |
 |---|---|---|
-| **G13** | Per-exercise прогрессия по факту | ✅ **PRO-9:** `combatFactProgress` (дневник, 28д) → верх диапазона при RIR≤2 даёт +шаг снаряда вместо +2%/2нед; гейты делод/тапер/сгонка/in-season/травма; факт не входит в id/снимок; rationale-строка |
-| **G14** | Симуляция боя (раунды/EMOM) | ✅ **PRO-9:** `combat-fight-sim` — раунды/EMOM из длительности кондиции (канон 3/1), UI/печать/XLSX; индивидуальный норматив не заявляется |
-| **G15** | VBT-прескрипция | ✅ **PRO-9:** VBT-вводы не возвращены; `targetVelocity` ставится только при реальном `pct` и калибруемом движении (профиль pro/VBT), бейдж в плане |
-| **G16** | Тренерский режим (несколько атлетов) | ⏸ Каркас уже есть (`coach-mode.engine`, `data-space` изоляция, program bundles); UI-поверхность выбора атлета — продуктовое решение, отдельная волна |
-| **G17** | Impact budget как метрика | ⏸ **Нет данных:** валидированной кумулятивной метрики ударной нагрузки нет; остаётся сводка `impactLoad` без порога |
+| **G13** | Per-exercise прогрессия по факту | ✅ **PRO-10:** `combatFactProgress` (дневник, 28д) → верх диапазона при RIR≤2 даёт +шаг снаряда; **первая сборка** использует probe→fact→rebuild; гейты делод/тапер/сгонка/in-season/травма/RTP/ACWR; факт не в id/снимке; 1ПМ-журнал |
+| **G14** | Симуляция боя (раунды/EMOM) | ✅ **PRO-10:** структурные раунды/EMOM, тумблер «Структурный бой», раунды ограничены длительностью сессии, плеер/печать/XLSX; `fightSim` в id только при включении |
+| **G15** | VBT-прескрипция | ✅ **PRO-10:** `targetVelocity` только при реальном pct и корректном per-lift профиле (row ≠ deadlift), плеер показывает `≈v` и `%1RM`; VBT-вводы в UI не возвращены |
+| **G16** | Тренерский режим (несколько атлетов) | ✅ **PRO-10:** чипы быстрого переключения атлета в `ProfileCoachTab` (открыть данные/PIN/seed по существующему `enterAthleteData`), active/open состояния; каркас `coach-mode`+`data-space` без новых моделей |
+| **G17** | Impact budget как метрика | ✅ **PRO-10 (личный ориентир):** пользователь задаёт `plyo-сетов/нед`; UI сравнивает с честным `impactLoad.perWeek` и пишет «задан вами, не медицинская норма»; валидированной метрики по-прежнему нет |
 
 ---
 
@@ -112,13 +112,14 @@
 11. G11 in-season/post-fight. ✅ PRO-9.
 12. G12 карточка сессии. ✅ PRO-9.
 
-**Волна D (P2):** G13–G15 ✅ PRO-9; G16 — каркас есть, UI выбора атлета в отдельной волне; G17 — без валидированной метрики (сводка без порога).
+**Волна D (P2):** G13–G15 ✅ PRO-9/PRO-10; G16 ✅ PRO-10 (быстрое переключение атлета); G17 ✅ PRO-10 как личный ориентир — валидированной метрики по-прежнему нет.
+**Волна E (полное доведение, PRO-10):** G9/G10 ✅; runtime-плеер (холды/разминка/техника/раунды/скорость) ✅; 1ПМ-журнал + профиль + первая сборка ✅; вариант программы/возврат в план/виджет ✅; инвентарь зала ✅.
 
 ---
 
 ## 5. Границы и честные «нет данных»
 
-- Валидированной кумулятивной метрики ударной нагрузки для единоборств нет — `impactLoad` остаётся сводкой без порогов.
+- Валидированной кумулятивной метрики ударной нагрузки для единоборств нет — `impactLoad` остаётся сводкой; «impact-бюджет» — только личный ориентир пользователя с подписью «не медицинская норма».
 - Генерация меню **продуктами** — в кодовой базе нет `generateMealPlan`; есть раскладка макросов по приёмам.
 - Живая проверка APK-экспорта на устройстве не выполнялась (только маркеры/CI).
 - PubMed в этом раунде частично 429; методические ссылки — из уже проверенных источников репозитория.
@@ -129,11 +130,12 @@
 
 | Проверка | Команда | Результат |
 |---|---|---|
-| Combat + user-program + combat-UI + календарь (P0 + волна C + G11–G15) | `node ./node_modules/vitest/vitest.mjs run src/engines/combat src/ui/screens/combat src/engines/user-program src/core/__tests__/pl-runtime-events.test.ts src/ui/screens/TrainingScreen_parts/__tests__/training-calendar-*.test.tsx src/ui/__tests__/training-widget-open.test.tsx src/ui/__tests__/planner-vbt-removed.test.ts --pool=forks --poolOptions.forks.maxForks=1` | **142 файла / 1800 тестов — passed**, 382 с |
+| Combat + user-program + combat-UI + календарь + coach (PRO-10 полное доведение) | `node ./node_modules/vitest/vitest.mjs run src/engines/combat src/ui/screens/combat src/engines/user-program src/core/__tests__/pl-runtime-events.test.ts src/ui/screens/TrainingScreen_parts/__tests__/training-calendar-*.test.tsx src/ui/__tests__/training-widget-open.test.tsx src/ui/__tests__/planner-vbt-removed.test.ts src/ui/screens/ProfileScreen_v2/__tests__/profile-coach-*.test.tsx --pool=forks --poolOptions.forks.maxForks=1` | **153 файла / 1948 тестов — passed**, 231 с, `vitest-exit=0` |
 | G3/G4 точечно (готовность, план vs факт, UI-карточки, регресс PRO-8) | тот же runner по `combat-readiness` (35), `combat-readiness-ui` (8), `combat-plan-fact` (20), `combat-plan-fact-card` (7), `combat-pct` (10), `combat-test-week` (18), `combat-start-session` (11), `combat-g2-ui-guards` (4) | **113 тестов — passed** |
 | Волна C точечно (G5–G8 + core-лок) | `vitest` по `combat-g5-warmup` (13), `combat-g6-technique` (16), `combat-g5-g6-ui-guards` (7), `combat-test-battery` (21), `training-calendar-test-battery` (5), `combat-equipment` (7), `combat-swap-pattern` (18), `pl-runtime-events` (7) | **94 теста — passed** |
 | G11/G12 + риск-фиксы точечно | `vitest` по `combat-g11-season` (27), `combat-g11-season-fight` (3), `combat-g12-session-print` (8), `combat-g12-ui-guards` (3), `combat-g5-warmup` (14), `combat-g6-technique` (17), `combat-equipment` (8), `combat-swap-pattern` (20), `combat-test-battery` (23), `training-calendar-test-battery` (6), `combat-mesocycle-guard` (4), `combat-pro4-taper-truth` (14), `combat-pro4-fight-week` (14) | **149 тестов — passed** |
 | P2 G13–G15 точечно | `vitest` по `combat-g13-progression` (24), `combat-g14-fight-sim` (17), `combat-g15-vbt` (21), `combat-pro4-builder-identity` (19), `combat-pro3-wave4` (6), `combat-pro-validation` (14), `planner-vbt-removed` (10) | **111 тестов — passed** |
+| PRO-10 полное доведение точечно | `vitest` по `combat-g10-deload-trigger`, `combat-g13-first-build`, `combat-test-persistence`, `combat-inventory`, `combat-gym-inventory-ui`, `program-runtime-combat`, `session-player-hold-log`, `execution-day-start`, `combat-return-plan`, `combat-start-session`, `profile-coach-switch-row`, `profile-coach-tab`, `combat-impact-budget`, `combat-1rm-journal`, `combat-plan-archive` | **146+ тестов — passed** |
 | G1/G2 точечно (pct, тест-неделя, UI-guards, запуск сессии) | тот же runner по `combat-pct` (10), `combat-test-week` (12), `combat-g2-ui-guards` (4), `combat-start-session.test.tsx` (9), `combat-pro8-gym-rules` (13) | **48 тестов — passed** |
 | Точечно PRO-8 (DUP-холды, зоны, изометрии, эксцентрика, автодобавка, аудит PRO-3, контракт холдов) | тот же runner по `combat-pro8-gym-rules` (13), `combat-hold-seconds` (11), `combat-pro3-audit-2026-10` (30), `combat-pro3-wave1` (16) | **70 тестов — passed** |
 | Матрица планов (135 конфигов × 3 режима DUP = 405 планов): дубли id в сессии, reps холда, вес автодобавок | `npx tsx pro8-matrix-clean.ts` (ad-hoc, temp) | **problems=0** |
@@ -152,5 +154,7 @@
 - Ревью G11/G12 нашло 5 P1; исправлено: тест-неделя не встаёт в in-season/post-fight, safety-предупреждение по шее при hard spar сохранено, сезонный режим восстанавливается при загрузке плана и сбрасывается при применении цикла, post-finalize пере-трим идёт по `weeks.some(inSeason)` (не по тексту rationale), G7 1ПМ считается только по `provenanceSource==='combat-test-week'`; добавлены `combat-g11-season-fight` (бой в середине плана без ложной ошибки) и badge «в сезоне» в печати сессии.
 - P2: G13 использует дневниковый факт как замену +2%/2нед, не суммируется с мезо-бампом, уважает RTP/ACWR; G14 включается тумблером «Структурный бой», раунды не превышают длительность сессии; G15 — target velocity только при реальном pct и корректном профиле движения (row ≠ deadlift), caveat виден в UI/печати; G16/G17 закрыты без фиктивных порогов.
 - **Type-check:** полный `tsc --noEmit` (cold, `-p tsconfig.json`) — exit 0; scoped-прогон по combat-файлам тоже 0. Промежуточный красный прогон был из-за чужого WIP `src/data/support-prices-verified.ts` (TS2739), к моменту финала файл исправлен внешней сессией.
+- **PRO-10 финальные P1-фиксы ревью:** G13 матчит русские имена дневника и не считает `rirMissing` за RIR≤2; G10 не накапливает делод (cooldown 3 нед, соседние/занятые недели, сохранённый `autoDeloadAppliedWeek`); профиль мержит `workMaxByExercise`, а не затирает; финальный `snapCombatPlanWeights` кладёт бэкоффы/DUP/readiness на шаг инвентаря; G17 memo зависит от бюджета; G16 PIN-отмена/сбой не меняют активного; G1-возврат из библиотечной программы даёт честный адрес, а не «соберите заново».
+- **Остаточные P3 (не блокеры):** кнопка инвентаря сохраняет только по нажатию (сборка берёт текущее состояние); архив коллизий пишется и на ручные правки (10 записей); `he_combat_session_origin_v1` пока пишется без читателя; `fightSim`-строка показывается на каждом дне недели; прогрессия гантелей по % может упираться в 2-кг шаг; уведомления/пуш-напоминания и реальный VBT-датчик вне кода. Исправлено: `pallof_*`/`deadbug` без VBT, legacy top-level холд в runtime, дата 1ПМ-журнала = день тестовой сессии, A/B-варианты с разным RIR имеют разные id, дубль cue в плеере убран.
 - Ad-hoc зонд `combat-gym-probe.ts` из середины раунда писался с битой кодировкой (сравнения русских `character` не срабатывают), его вывод «rest-heavy/repeat-week» не является дефектом движка — в §6 он не используется как доказательство.
 - Живая проверка APK на устройстве не выполнялась (по правилам репозитория сборка — только через workflow).

@@ -551,6 +551,12 @@ export const ProfileCoachTab: React.FC<{
   const active = coachActiveAthlete(state);
 
   /**
+   * Кого показываем в строке быстрого переключения: архив — не рабочий список,
+   * он живёт отдельным фильтром в карточках.
+   */
+  const switchableAthletes = state.athletes.filter(a => a.status !== 'archived');
+
+  /**
    * Пространства, у которых нет карточки атлета.
    *
    * Появляются от «Точно удалить»: карточка уходит, а данные на устройстве
@@ -1402,8 +1408,13 @@ export const ProfileCoachTab: React.FC<{
     }
   };
 
-  /** Войти в данные атлета: своё пространство профиля/дневников/планов. */
-  const enterAthleteData = (a: CoachAthlete) => {
+  /**
+   * Войти в данные атлета: своё пространство профиля/дневников/планов.
+   * `onEntered` выполняется только при состоявшемся входе (PIN принят, пространство
+   * активировано): отмена PIN и сбой активации не должны оставлять след — «выбран»
+   * без открытых данных был бы ложью интерфейса.
+   */
+  const enterAthleteData = (a: CoachAthlete, onEntered?: () => void) => {
     guardPin(`Войти в данные атлета «${a.name}». Это чужое пространство.`, () => {
       // Переносим введённое в карточку в пустой профиль атлета: имя, пол, возраст,
       // рост и вес тренер уже заполнял здесь — второй раз спрашивать незачем.
@@ -1419,9 +1430,28 @@ export const ProfileCoachTab: React.FC<{
         setFormError('Не удалось открыть данные атлета.');
         return;
       }
+      onEntered?.();
       auditEvent('space-entered', a.id);
       reloadToApplySpace();
     });
+  };
+
+  /**
+   * Один тап по чипу: выбрать атлета и, если его данные ещё не открыты, войти
+   * в них штатным путём (PIN → реестр → seed → перезагрузка). Уже открытое
+   * пространство не перезагружаем: выбор и так сохранён, а лишняя перезагрузка
+   * выглядела бы как «ничего не произошло».
+   *
+   * Выбор записывается ТОЛЬКО после состоявшегося входа: иначе отменённый PIN или
+   * сбой активации оставили бы «выбранным» атлета, чьи данные не открыты.
+   */
+  const switchToAthlete = (a: CoachAthlete) => {
+    const pick = () => apply(setActiveCoachAthlete(state, a.id));
+    if (spaceActiveId === athleteSpaceId(a.id)) {
+      pick();
+      return;
+    }
+    enterAthleteData(a, pick);
   };
 
   const attentionCount = state.athletes.filter(
@@ -1696,6 +1726,76 @@ export const ProfileCoachTab: React.FC<{
                 ) : null}
               </>
             )}
+          </div>
+        )}
+        {state.enabled && switchableAthletes.length > 0 && (
+          <div data-coach="switch" style={{ marginTop: 10 }}>
+            <div style={{ fontSize: 11, color: colors.textSubtle, marginBottom: 6, lineHeight: 1.4 }}>
+              Быстрое переключение: тап выбирает атлета и открывает его данные.
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                gap: 6,
+                overflowX: 'auto',
+                paddingBottom: 2,
+                WebkitOverflowScrolling: 'touch',
+              }}
+            >
+              {switchableAthletes.map(a => {
+                const isActive = state.activeAthleteId === a.id;
+                const isOpen = spaceActiveId === athleteSpaceId(a.id);
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    aria-label={`Атлет ${a.name}${isOpen ? ', данные открыты' : ''}`}
+                    data-coach="switch-athlete"
+                    data-athlete-id={a.id}
+                    data-space-id={athleteSpaceId(a.id)}
+                    data-active={isActive}
+                    data-open={isOpen}
+                    title={
+                      isOpen
+                        ? `Данные «${a.name}» уже открыты — тап только выберет его`
+                        : `Выбрать и открыть данные: ${a.name}`
+                    }
+                    onClick={() => switchToAthlete(a)}
+                    style={{
+                      minHeight: 44,
+                      flexShrink: 0,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '8px 12px',
+                      borderRadius: 999,
+                      cursor: 'pointer',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      whiteSpace: 'nowrap',
+                      border: `1px solid ${
+                        isOpen
+                          ? 'rgba(167,139,250,0.85)'
+                          : isActive
+                            ? withAlpha(ACCENT, '70')
+                            : 'rgba(255,255,255,0.12)'
+                      }`,
+                      background: isOpen
+                        ? 'rgba(167,139,250,0.18)'
+                        : isActive
+                          ? withAlpha(ACCENT, '1f')
+                          : 'rgba(255,255,255,0.04)',
+                      color: isActive || isOpen ? '#fff' : 'rgba(255,255,255,0.7)',
+                    }}
+                  >
+                    {isActive ? '✓ ' : ''}
+                    {a.name}
+                    {isOpen ? ' · данные открыты' : ''}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
         {state.enabled && onOpenTool && (

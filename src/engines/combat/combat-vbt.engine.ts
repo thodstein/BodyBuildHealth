@@ -28,7 +28,15 @@ export type CombatLiftId = string;
 const BALLISTIC_RE = /med_ball|sledge|battle_rope|box_jump|depth_jump|broad_jump|kb_swing|throw|slam/i;
 
 /** Изоляции на блоке/резинке и жим ногами: LVP базовых движений к ним не применим. */
-const NO_LVP_IDS = new Set<string>(['face_pull', 'band_pull_apart', 'straight_pull', 'leg_press']);
+const NO_LVP_IDS = new Set<string>([
+  'face_pull',
+  'band_pull_apart',
+  'straight_pull',
+  'leg_press',
+  'pallof_press',
+  'pallof_rotation_press',
+  'deadbug',
+]);
 
 export function isCombatLiftCalibrated(id: string | null | undefined): boolean {
   return mapCombatLift(id || '') !== null;

@@ -5,6 +5,7 @@
  */
 
 import type { CombatInput, CombatPlan } from './combat.types';
+import { cbExerciseName } from './combat-builder.engine';
 
 export interface DiaryTrendCB {
   group: string; // neck | grip | legs | push | pull | rotational
@@ -329,19 +330,22 @@ function parseCombatRepsRangeCB(reps: unknown): [number, number] | null {
  * Лучший сет дня: максимальные повторы при RIR<=2; если таких нет — максимальные
  * повторы. При равных повторах выигрывает больший вес (топ-сет, не бэкофф) —
  * `lastWeight` всегда относится к выбранному сету и служит якорем прогрессии.
+ * `rirMissing: true` — оценку не вводили (ноль-заполнитель): такой сет не
+ * считается RIR<=2 и не даёт topOfRange, но вес/повторы остаются якорем факта.
  */
 function bestFactSetCB(sets: any[]): { weight: number; reps: number; rir: number | null } | null {
-  const valid: { weight: number; reps: number; rir: number | null }[] = [];
+  const valid: { weight: number; reps: number; rir: number | null; rirMissing: boolean }[] = [];
   for (const s of sets) {
     const weight = Number(s?.weight ?? s?.weightKg) || 0;
     const reps = Number(s?.reps) || 0;
-    const rawRir = s?.rir;
-    const rir = rawRir == null ? null : Number(rawRir);
+    const rirMissing = (s as any)?.rirMissing === true;
+    const rawRir = (s as any)?.rir;
+    const rir = rirMissing ? null : rawRir == null ? null : Number(rawRir);
     if (weight <= 0 || reps <= 0) continue;
-    valid.push({ weight, reps, rir: rir != null && Number.isFinite(rir) ? rir : null });
+    valid.push({ weight, reps, rir: rir != null && Number.isFinite(rir) ? rir : null, rirMissing });
   }
   if (!valid.length) return null;
-  const atRir2 = valid.filter((s) => s.rir != null && s.rir <= 2);
+  const atRir2 = valid.filter((s) => !s.rirMissing && s.rir != null && s.rir <= 2);
   const pool = atRir2.length ? atRir2 : valid;
   pool.sort((a, b) => b.reps - a.reps || b.weight - a.weight);
   return pool[0];
@@ -359,14 +363,24 @@ export function combatFactProgress(
   const out: NonNullable<CombatInput['diaryFactProgress']> = {};
   if (!plan || !Array.isArray(plan.weeksData) || !Array.isArray(logs) || logs.length === 0) return out;
   // Диапазон повторов — первое вхождение упражнения в план (рабочий диапазон цикла).
+  // Ключ — канонический id плана, но матчим и по русскому имени: плеер пишет
+  // отображаемое имя («Жим лёжа»), а не id каталога.
   const ranges = new Map<string, [number, number]>();
+  const aliasToId = new Map<string, string>();
+  const norm = (v: unknown): string =>
+    String(v ?? '')
+      .trim()
+      .toLowerCase();
   for (const wk of plan.weeksData) {
     for (const sess of wk?.sessions || []) {
       for (const ex of sess?.exercises || []) {
-        const id = String(ex?.id || '').toLowerCase();
+        const rawId = String(ex?.id || '').trim();
+        const id = rawId.toLowerCase();
         if (!id || ranges.has(id)) continue;
         const range = parseCombatRepsRangeCB(ex?.reps);
-        if (range) ranges.set(id, range);
+        if (!range) continue;
+        ranges.set(id, range);
+        for (const alias of [id, norm(ex?.name), norm(cbExerciseName(rawId))]) if (alias) aliasToId.set(alias, id);
       }
     }
   }
@@ -378,7 +392,9 @@ export function combatFactProgress(
   // Последняя дата в окне 28д по каждому id; записи одной даты объединяем.
   const latest = new Map<string, { date: string; t: number; sets: any[] }>();
   for (const e of flat) {
-    const id = String(e.exerciseId || e.exerciseName || e.name || '').toLowerCase();
+    const rawId = norm(e.exerciseId);
+    const rawName = norm(e.exerciseName || e.name);
+    const id = (rawId && aliasToId.get(rawId)) || (rawName && aliasToId.get(rawName)) || '';
     if (!id || !ranges.has(id) || !Array.isArray(e.sets) || e.sets.length === 0) continue;
     const t = new Date(String(e.date || '')).getTime();
     if (!Number.isFinite(t) || now - t < 0 || now - t > 28 * dayMs) continue;

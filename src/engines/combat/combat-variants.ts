@@ -50,7 +50,8 @@ function num(v: any): number {
 }
 
 function planTotals(plan: CombatPlan): { sets: number; tonnage: number } {
-  let sets = 0, tonnage = 0;
+  let sets = 0,
+    tonnage = 0;
   for (const w of plan.weeksData || []) {
     sets += num(w.totalSets);
     tonnage += num((w as any).totalTonnage);
@@ -78,7 +79,12 @@ function compositionSignature(plan: CombatPlan): string {
   for (const w of plan.weeksData || []) {
     for (const sess of w.sessions || []) {
       for (const ex of sess.exercises || []) {
-        rows.push(`${w.week ?? '?'}.${sess.day ?? '?'}.${ex.id || '?'}`);
+        // RIR/вес/сеты входят в подпись: A/B, различающиеся только интенсивностью,
+        // больше не делят id (иначе второй молча вытеснял первый).
+        const setsSig = (ex.workSets || []).map((s: any) => `${s.weight}/${s.reps}/${s.rir}`).join(',');
+        rows.push(
+          `${w.week ?? '?'}.${sess.day ?? '?'}.${ex.id || '?'}:${ex.weight ?? 0}:${ex.rir ?? 0}:${ex.sets ?? 0}:${setsSig}`,
+        );
       }
     }
   }
@@ -139,13 +145,13 @@ export function saveCombatVariants(list: CombatVariant[]): boolean {
 /** Добавить/заменить вариант. Один и тот же id перезаписывается, кап 10. */
 export function addCombatVariant(plan: CombatPlan, name: string, now?: string): CombatVariant[] {
   const v = variantFromPlan(plan, name, now);
-  const list = loadCombatVariants().filter(x => x.id !== v.id);
+  const list = loadCombatVariants().filter((x) => x.id !== v.id);
   list.push(v);
   return saveCombatVariants(list) ? list : loadCombatVariants();
 }
 
 export function removeCombatVariant(id: string): CombatVariant[] {
-  const list = loadCombatVariants().filter(x => x.id !== id);
+  const list = loadCombatVariants().filter((x) => x.id !== id);
   saveCombatVariants(list);
   return list;
 }

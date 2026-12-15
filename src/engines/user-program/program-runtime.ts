@@ -18,7 +18,10 @@
  *  - строковые повторы без числа → `reps: 0` + исходный текст в `notes`;
  *  - `pctOf1RM` без веса → `weight: 0` + `%1RM N` в `notes`;
  *  - ПЛ accessory / отсутствующий рабочий максимум → `weight: 0` + `%1RM N` в `notes`;
- *  - `holdSeconds` уходит текстом `Холд Nс`.
+ *  - `holdSeconds` уходит текстом `Холд Nс` и структурным `holdSec` (1..600);
+ *  - `pctOf1RM` уходит целым `pct` (% от 1RM) при значении > 0;
+ *  - `velocityMs` уходит `targetVelocity` (0..5 м/с, 2 знака) — целевая скорость, не факт;
+ *  - `UserBlock.technique` — свободный текст техники (G6), `note` остаётся заметкой.
  */
 import type { ProgramDirection } from './user-program.types';
 import type {
@@ -44,6 +47,12 @@ export interface RuntimeTargetSet {
   technique?: string;
   tempo?: string;
   restSeconds?: number;
+  /** Изометрия: секунды удержания (1..600) из `UserSet.holdSeconds` (G9). */
+  holdSec?: number;
+  /** Целевая скорость штанги (VBT), м/с: 0 < v ≤ 5, 2 знака (G15). */
+  targetVelocity?: number;
+  /** Интенсивность в % от 1RM (целое 1..150) из `UserSet.pctOf1RM` при pct > 0 (G2). */
+  pct?: number;
 }
 
 export interface RuntimeExercise {
@@ -51,6 +60,8 @@ export interface RuntimeExercise {
   muscle: string;
   muscleGroup: string;
   notes: string;
+  /** Техника упражнения свободным текстом (`UserBlock.technique`, G6) — отдельно от заметки. */
+  technique?: string;
   targetSets: RuntimeTargetSet[];
   restSec: number;
   isBodyweight?: boolean;
@@ -58,6 +69,11 @@ export interface RuntimeExercise {
   warmupSets?: { load: number; reps: number }[];
   supersetGroup?: number;
   supersetSlot?: 0 | 1;
+}
+
+/** G14: формат боя недели (строка канона раундов/EMOM) — подпись дня в плеере. */
+export interface RuntimeDayFightSim {
+  line: string;
 }
 
 export interface RuntimeDay {
@@ -69,6 +85,12 @@ export interface RuntimeDay {
   /** Локальная ISO-дата дня публикуемой недели (`YYYY-MM-DD`). Календарь отдаёт
    *  ей приоритет над `startDate`-якорем, поэтому график профиля её не перебивает. */
   date?: string;
+  /** Разминка сессии (G5) из `UserSession.warmup` — готовая строка, не подходы. */
+  warmup?: string;
+  /** Заметка к тренировке (`UserSession.note`). */
+  note?: string;
+  /** G14: строка формата боя из `combatMeta.fightSimByWeek` (кондиция недели). */
+  fightSim?: RuntimeDayFightSim;
   exercises: RuntimeExercise[];
   durationMin?: number;
 }
@@ -216,6 +238,34 @@ function firstRestSec(sets: UserSet[]): number {
   return 0;
 }
 
+/* ───────────────────────── Нормализация полей подхода (G9/G15/G2) ───────────────────────── */
+
+/** Холд 1..600 с: 0/мусор — «холда нет», а не выдуманные секунды. */
+export const RUNTIME_HOLD_SEC_MIN = 1;
+export const RUNTIME_HOLD_SEC_MAX = 600;
+/** Верхняя граница целевой скорости VBT: выше — опечатка/не тот снаряд. */
+export const RUNTIME_TARGET_VELOCITY_MAX = 5;
+
+function holdSecOf(value: unknown): number | undefined {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < RUNTIME_HOLD_SEC_MIN) return undefined;
+  return Math.round(Math.min(RUNTIME_HOLD_SEC_MAX, n));
+}
+
+function targetVelocityOf(value: unknown): number | undefined {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0 || n > RUNTIME_TARGET_VELOCITY_MAX) return undefined;
+  return Math.round(n * 100) / 100;
+}
+
+/** Доля 1RM (0.75) → целые проценты (75). 0/мусор — цели нет. */
+function pctPercentOf(value: unknown): number | undefined {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return undefined;
+  const pct = Math.round(n * 100);
+  return pct >= 1 && pct <= 150 ? pct : undefined;
+}
+
 /* ───────────────────────── ББ/АРМ/COMBAT/HYBRID ───────────────────────── */
 
 function userSetToTargetSet(set: UserSet, pushNote: NoteSink): RuntimeTargetSet {
@@ -232,10 +282,18 @@ function userSetToTargetSet(set: UserSet, pushNote: NoteSink): RuntimeTargetSet 
 
   pushNote(set.note);
   const holdSeconds = Number(set.holdSeconds);
-  if (Number.isFinite(holdSeconds) && holdSeconds > 0) pushNote(`Холд ${holdSeconds}с`);
+  const holdSec = holdSecOf(holdSeconds);
+  if (holdSec != null) {
+    target.holdSec = holdSec;
+    // Совместимость: прежние потребители читают холд из текста заметки (значение плана как есть).
+    pushNote(`Холд ${holdSeconds}с`);
+  }
+  const targetVelocity = targetVelocityOf(set.velocityMs);
+  if (targetVelocity != null) target.targetVelocity = targetVelocity;
+  const pct = pctPercentOf(set.pctOf1RM);
+  if (pct != null) target.pct = pct;
   // %1RM без кг: вес не выдумываем, но помечаем, откуда он взялся бы.
-  const pct = Number(set.pctOf1RM);
-  if (weight <= 0 && Number.isFinite(pct) && pct > 0) pushNote(`%1RM ${Math.round(pct * 100)}`);
+  if (weight <= 0 && pct != null) pushNote(`%1RM ${pct}`);
 
   return target;
 }
@@ -268,6 +326,9 @@ function runtimeExerciseFromBlock(block: UserBlock): RuntimeExercise {
     targetSets,
     restSec: firstRestSec(sets),
   };
+  // G6: техника — отдельное поле, а не часть заметки: плеер показывает её своей строкой.
+  const technique = typeof block.technique === 'string' ? block.technique.trim() : '';
+  if (technique) exercise.technique = technique;
   // Явный флаг плана сильнее угадывания по имени: «Мёртвый жук», «Лодочка», «Щипок
   // блинов», изометрии шеи не подходили под регулярку, и плеер отказывался писать
   // подход с весом 0. Явный `false` не форсим — оставляем прежнюю эвристику.
@@ -353,7 +414,11 @@ function runtimeExercisesFromBlocks(blocks: UserBlock[]): RuntimeExercise[] {
   return exercises;
 }
 
-function runtimeDaysFromUserWeek(week: UserWeek, weekNumber: number): RuntimeDay[] {
+function runtimeDaysFromUserWeek(
+  week: UserWeek,
+  weekNumber: number,
+  opts: { fightSimLine?: string } = {},
+): RuntimeDay[] {
   return (week.sessions ?? []).map((session, index) => {
     const day: RuntimeDay = {
       label: dayLabel(weekNumber, session?.name, index),
@@ -362,6 +427,14 @@ function runtimeDaysFromUserWeek(week: UserWeek, weekNumber: number): RuntimeDay
     };
     const dow = validDayOfWeek(session?.dayOfWeek);
     if (dow != null) day.dayOfWeek = dow;
+    // G5: разминка сессии — готовая строка плана (не подходы), плеер показывает её до старта.
+    const warmup = typeof session?.warmup === 'string' ? session.warmup.trim() : '';
+    if (warmup) day.warmup = warmup;
+    const note = typeof session?.note === 'string' ? session.note.trim() : '';
+    if (note) day.note = note;
+    // G14: формат боя недели из combatMeta (переживает перепубликацию программы).
+    const fightSimLine = typeof opts.fightSimLine === 'string' ? opts.fightSimLine.trim() : '';
+    if (fightSimLine) day.fightSim = { line: fightSimLine };
     const estimated = Number(session?.estimatedMin);
     if (Number.isFinite(estimated) && estimated >= 1 && estimated <= 480) day.durationMin = estimated;
     return day;
@@ -518,6 +591,18 @@ function trackOf(direction: ProgramDirection | undefined): RuntimePayload['track
   return 'bb';
 }
 
+/**
+ * G14: строка формата боя недели из `combatMeta.fightSimByWeek`.
+ * Блок кондиции живёт в плане недели, а программа хранит уже готовую строку — поэтому
+ * перепубликация (программа → runtime) не теряет «Раунды/EMOM».
+ */
+function fightSimLineForWeek(program: UserProgram, week: number): string | undefined {
+  const byWeek = program.combat?.combatMeta?.fightSimByWeek;
+  if (!byWeek || typeof byWeek !== 'object') return undefined;
+  const line = (byWeek as Record<number, unknown>)[week];
+  return typeof line === 'string' && line.trim() ? line.trim() : undefined;
+}
+
 function resolveStartDate(opts: { startDate?: string; today?: string }): string {
   for (const candidate of [opts.startDate, opts.today]) {
     if (typeof candidate === 'string' && isIsoDate(candidate)) return candidate;
@@ -574,7 +659,9 @@ export function buildManualRuntimePayload(
     }
   } else {
     const bodyWeek = userWeeksOf(program)[week - 1];
-    days = bodyWeek ? runtimeDaysFromUserWeek(bodyWeek, week) : [];
+    // Формат боя — метаданные боевого направления: в ББ/АРМ/ПЛ поля нет.
+    const fightSimLine = direction === 'combat' ? fightSimLineForWeek(program, week) : undefined;
+    days = bodyWeek ? runtimeDaysFromUserWeek(bodyWeek, week, { fightSimLine }) : [];
   }
   if (days.length === 0) return { ok: false, reason: EMPTY_WEEK_REASON };
   // Неделя без единого подхода (пустой стартер) не должна затирать рабочий план

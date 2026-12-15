@@ -1020,7 +1020,7 @@ export function weightForCombatExercise(id: string, input: CombatInput, goal: st
   // дефект (squat/row/ohp/rdl/kb проседали ×0.85-0.9 просто из-за пустого тега).
   // Недоступное по снаряду упражнение теперь не попадает в пул (equipmentAllows),
   // а female/outside/injury-множители остаются выше.
-  return snapCombatWeightToEquipment(id, w, input.equipment);
+  return snapCombatWeightToEquipment(id, w, input.equipment, input.equipmentInventory);
 }
 
 /** Э2.2: разминочная лестница 40/60/75/85% (было 1 сет 50%). */
@@ -1194,6 +1194,60 @@ export function combatInSeasonRationaleLine(weeksData: CombatWeek[], weeklyBudge
   return `Режим в сезоне: ${sessionsN} ${sessWord}, ${volText}, вес рабочих недель, ${rirText}; %1RM не заявляем`;
 }
 
+/**
+ * G2/G13: значения тестовой недели из снимка плана — один канон для загрузки
+ * плана (гидратация стейта) и старта пересборки после remount. Только валидные
+ * положительные числа; мусор/строки не превращаются в 0 кг.
+ */
+export function combatTestPersistenceFromSnapshot(snapshot: any): {
+  testWeekEvery: number;
+  testWeekResults: Record<string, number>;
+  workMaxByExercise: Record<string, number>;
+} {
+  const snap = snapshot && typeof snapshot === 'object' ? snapshot : {};
+  const everyRaw = Number(snap.testWeekEvery);
+  const every = Number.isFinite(everyRaw) && everyRaw > 0 ? Math.round(everyRaw) : 0;
+  const numericMap = (raw: any): Record<string, number> => {
+    const out: Record<string, number> = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    for (const [k, v] of Object.entries(raw)) {
+      const n = Number(v);
+      if (typeof k === 'string' && k.trim() && Number.isFinite(n) && n > 0) out[k] = n;
+    }
+    return out;
+  };
+  return {
+    testWeekEvery: every,
+    testWeekResults: numericMap(snap.testWeekResults),
+    workMaxByExercise: numericMap(snap.workMaxByExercise),
+  };
+}
+
+/**
+ * G2: подтверждённые тестом максимумы вливаются в СУЩЕСТВУЮЩУЮ карту профиля
+ * (и текущее состояние визарда), а не заменяют её: чужие упражнения (incline и
+ * т.п.) остаются. Максимум — по каждому id; мусор/ноль отбрасываются.
+ */
+export function mergeCombatTestWorkMax(
+  existing: Record<string, number> | null | undefined,
+  patch: Record<string, number> | null | undefined,
+  state?: Record<string, number> | null | undefined,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  const apply = (src: Record<string, number> | null | undefined) => {
+    if (!src || typeof src !== 'object' || Array.isArray(src)) return;
+    for (const [k, v] of Object.entries(src)) {
+      const n = Number(v);
+      if (!k.trim() || !Number.isFinite(n) || n <= 0) continue;
+      out[k] = Math.max(out[k] || 0, n);
+    }
+  };
+  apply(existing);
+  apply(state);
+  apply(patch);
+  return out;
+}
+
 export function buildCombatPlan(input: CombatInput): CombatPlan {
   const weeks = clampWeeks(input.weeks);
   const daysPerWeek = clampDays(input.daysPerWeek);
@@ -1276,7 +1330,62 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
   // 8 нед и бое в 5-й «fight_week» иначе попадал на 8-ю (после боя), а недели 6-8
   // получали бы фазу весогонки, которой уже нет.
   const wcWeeks = taperCfg?.fightDate ? fightWeekIndex(taperCfg.fightDate, taperCfg.startDate, weeks) : weeks;
+  // G10: авто-делод из триггеров мониторинга. Кандидат обязан быть реально
+  // рабочей неделей И не соседствовать с делодом/тапером/после боя/сезоном:
+  // два делода подряд — не разгрузка, а дыра в цикле. Если запрошенная неделя
+  // занята, ищем ближайшую следующую подходящую; нет такой — делода нет.
+  const autoDeloadRequested = Number(input.autoDeloadWeek);
+  const autoDeloadAppliedRequested = Number(input.autoDeloadAppliedWeek);
+  const autoDeloadBasePhase = (wk: number): CombatPhase =>
+    phaseForCombatWeekATR(wk, weeks, goal, periodModelEarly as any) as CombatPhase;
+  const autoDeloadBlocked = (wk: number): boolean => {
+    if (wk < 1 || wk > weeks) return false;
+    const p = autoDeloadBasePhase(wk);
+    if (p === 'deload' || p === 'taper' || p === 'realization') return true;
+    if (postFightWeek != null && wk === postFightWeek) return true;
+    if (taperCfg?.fightDate && isTaperByFightDate(wk, weeks, taperCfg)) return true;
+    return inSeasonMode;
+  };
+  const autoDeloadAppliedValid =
+    Number.isInteger(autoDeloadAppliedRequested) &&
+    autoDeloadAppliedRequested >= 1 &&
+    autoDeloadAppliedRequested < weeks;
+  let autoDeloadWeek: number | null = null;
+  if (
+    autoDeloadAppliedValid &&
+    !inSeasonMode &&
+    !autoDeloadBlocked(autoDeloadAppliedRequested) &&
+    !autoDeloadBlocked(autoDeloadAppliedRequested - 1) &&
+    !autoDeloadBlocked(autoDeloadAppliedRequested + 1)
+  ) {
+    // Уже применённый делод сохраняем как есть: пересборка с теми же входами не
+    // назначает второй делод и не «переезжает» на соседнюю неделю. Если старый
+    // план конфликтует с натуральным делодом — ниже сработает обычный поиск.
+    autoDeloadWeek = autoDeloadAppliedRequested;
+  } else if (
+    Number.isInteger(autoDeloadRequested) &&
+    autoDeloadRequested >= 1 &&
+    autoDeloadRequested <= weeks &&
+    !inSeasonMode
+  ) {
+    for (let wk = autoDeloadRequested; wk < weeks; wk++) {
+      if (!autoDeloadBlocked(wk) && !autoDeloadBlocked(wk - 1) && !autoDeloadBlocked(wk + 1)) {
+        autoDeloadWeek = wk;
+        break;
+      }
+    }
+  }
+  const autoDeloadReasons = Array.isArray(input.autoDeloadReasons)
+    ? input.autoDeloadReasons
+        .filter((r): r is string => typeof r === 'string' && r.trim().length > 0)
+        .map((r) => r.trim())
+        .slice(0, 6)
+    : [];
   const rationale: string[] = [];
+  if (autoDeloadWeek != null)
+    rationale.push(
+      `Авто-делод нед ${autoDeloadWeek}: ${autoDeloadReasons.length ? autoDeloadReasons.join(' · ') : 'триггер мониторинга'} — фазы ATR после сдвинуты`,
+    );
   if (forceDowngraded)
     rationale.push(
       `Частота зала снижена ${origPatternId}→${pattern.id} из-за высокой внезальной ${outsideSessions}×/нед (sparring) — перегруз предотвращён`,
@@ -1395,10 +1504,23 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
   // G13: дневниковый факт по упражнению — верх диапазона при RIR<=2 заменяет
   // программную прогрессию (не суммируется); строка в rationale — один раз.
   const factProgress: NonNullable<CombatInput['diaryFactProgress']> = input.diaryFactProgress || {};
+  // G13: база до мезо-бампа — кап +6% меряется от неё, а не от уже поднятого мезоциклом веса.
+  const factBaseMap: NonNullable<CombatInput['diaryFactBase']> = input.diaryFactBase || {};
   const factLogged = new Set<string>();
   for (let w = 1; w <= weeks; w++) {
-    // ATR/linear/conjugate — единый источник
-    let phase: CombatPhase = phaseForCombatWeekATR(w, weeks, goal, periodModel as any) as CombatPhase;
+    // G10: форс-делод на триггерной неделе; после неё — сдвиг фаз ATR на неделю
+    // от БАЗОВОГО канона, но без второго делода и без потери реализации:
+    //  • натуральный делод после сдвига не дублируем — его фазу пропускаем;
+    //  • realization/taper оставляем на своих неделях, иначе цикл теряет тапер.
+    let phase: CombatPhase;
+    if (autoDeloadWeek != null && w === autoDeloadWeek) phase = 'deload';
+    else if (autoDeloadWeek != null && w > autoDeloadWeek && periodModel === 'atr_10') {
+      const baseW = autoDeloadBasePhase(w);
+      const prevW = autoDeloadBasePhase(w - 1);
+      if (baseW === 'realization' || baseW === 'taper') phase = baseW;
+      else if (prevW === 'deload') phase = baseW;
+      else phase = prevW;
+    } else phase = autoDeloadBasePhase(w);
     let deload = phase === 'deload';
     let taper = phase === 'taper' || phase === 'realization';
     // fightDate override: тапер к бою важнее ATR
@@ -1425,6 +1547,13 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
     if (inSeasonWeek) {
       if (phase === 'deload' || phase === 'taper' || phase === 'realization') phase = 'power';
       deload = false;
+      taper = false;
+    }
+    // G10: триггерная неделя остаётся делодом (элигибельность уже исключила
+    // тапер/после боя/сезон), флаги синхронны с фазой.
+    if (autoDeloadWeek != null && w === autoDeloadWeek) {
+      phase = 'deload';
+      deload = true;
       taper = false;
     }
     // нормализуем phase для отображения: realization → taper (совместимость), accumulation→gpp etc при linear? оставляем как есть для ATR, для linear маппим
@@ -1683,10 +1812,14 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
             const factLast = Number.isFinite(rawLast) && rawLast > 0 ? rawLast : pre;
             const eq = cbEquipmentOf(id);
             const step = eq === 'dumbbell' || eq === 'machine' || eq === 'cable' ? 2 : 2.5;
+            // G13: кап +6% — от базы ДО мезо-бампа (diaryFactBase); если базы нет,
+            // прежнее поведение — от текущего веса сборки.
+            const rawBase = Number(factBaseMap[id]);
+            const capBase = Number.isFinite(rawBase) && rawBase > 0 ? rawBase : pre;
             // Без второго округления: гантель/блок живут на шаге 2 кг, штанга — 2.5;
             // финальный snapCombatWeightToEquipment ниже остаётся единственным снапом.
-            let target = Math.min(factLast + step, roundWeightCB(pre * 1.06, pre < 20));
-            if (step !== 2) target = roundWeightCB(target, pre < 20);
+            let target = Math.min(factLast + step, roundWeightCB(capBase * 1.06, capBase < 20));
+            if (step !== 2) target = roundWeightCB(target, capBase < 20);
             weight = Math.max(target, pre, factLast);
             factPreWeight = pre;
             factApplied = true;
@@ -1741,7 +1874,7 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
         // G8: финальный шаг снаряда. Ставим ПОСЛЕ gentle/прогрессии/дневника/VBT:
         // 2.5-округление ниже ломало шаг гантелей (12.48 → 12.5) и гири (24 → 25).
         // Пустой список оборудования — snap возвращает вес как есть (легаси байт-в-байт).
-        weight = snapCombatWeightToEquipment(id, weight, input.equipment);
+        weight = snapCombatWeightToEquipment(id, weight, input.equipment, input.equipmentInventory);
         // G13: строка — фактическая дельта после капа и снапа снаряда (не всегда
         // +2.5: кап на лёгком весе даёт +0.5, гантель — +2). Считаем от веса до
         // прогрессии, один раз на упражнение.
@@ -1813,7 +1946,7 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
             isPrimary || isPower
               ? buildWarmupLadder(weight, tempo).map((ws) => ({
                   ...ws,
-                  weight: snapCombatWeightToEquipment(id, ws.weight, input.equipment),
+                  weight: snapCombatWeightToEquipment(id, ws.weight, input.equipment, input.equipmentInventory),
                 }))
               : [],
           tempo,
@@ -2646,11 +2779,23 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
   delete snap.diaryTrendCB;
   delete snap.diaryLastResultIndex;
   delete snap.diaryFactProgress;
+  delete snap.diaryFactBase;
   // PRO-6: false/undefined не должны менять снимок (и id) — поле живёт только
   // при включённом режиме, как и в combatPlanId.
   if (snap.lowImpactMode !== true) delete snap.lowImpactMode;
   // G14: структурный бой — только при включении; false не меняет снимок/id.
   if (snap.fightSim !== true) delete snap.fightSim;
+  // G10: авто-делод живёт в снимке/id только когда реально применён; reasons —
+  // текст для rationale (в id не входят). applied-маркер — вход пересборки, не план.
+  delete snap.autoDeloadAppliedWeek;
+  if (autoDeloadWeek == null) {
+    delete snap.autoDeloadWeek;
+    delete snap.autoDeloadReasons;
+  } else {
+    snap.autoDeloadWeek = autoDeloadWeek;
+    if (autoDeloadReasons.length) snap.autoDeloadReasons = autoDeloadReasons;
+    else delete snap.autoDeloadReasons;
+  }
   // G11: режим «в сезоне» — поля живут в снимке (и id) только при включённом
   // режиме; off/undefined — байт-в-байт прежний снимок старых планов.
   if (snap.seasonMode !== 'in_season') {
@@ -2851,6 +2996,9 @@ export function combatPlanId(input: any): string {
     // G14: структурный блок боя — ключ только при включении, id старых планов
     // не меняется.
     ...(input?.fightSim === true ? { fightSim: true } : {}),
+    // G8: инвентарь меняет шаг веса — в id только когда задан (старые планы
+    // без инвентаря сохраняют прежний id).
+    ...(input?.equipmentInventory ? { equipmentInventory: canonicalInputValue(input.equipmentInventory) } : {}),
     // G11: режим «в сезоне» — ключи только при явно включённом режиме, поэтому
     // id старых планов (без сезона) не меняется. inSeasonSessions — только если
     // задан; дефолт 2 и явная 2 дают разные id, как и прочие optional-входы.
@@ -2880,6 +3028,10 @@ export function combatPlanId(input: any): string {
     weightClass: input?.weightClass || null,
     // PRO-7: VBT-входы (скаляр, per-lift, история) — см. canonicalVbtInputs.
     ...(canonicalVbtInputs(input) ?? {}),
+    // G2/G10: новые опции входят в id только при явном значении — старые планы
+    // (без тестовой недели/авто-делода) сохраняют прежний id байт-в-байт.
+    ...(Number(input?.testWeekEvery) > 0 ? { testWeekEvery: Number(input.testWeekEvery) } : {}),
+    ...(Number(input?.autoDeloadWeek) > 0 ? { autoDeloadWeek: Number(input.autoDeloadWeek) } : {}),
   };
   return `cb_${fnv1a(JSON.stringify(stable))}`;
 }

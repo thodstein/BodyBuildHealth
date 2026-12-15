@@ -16,10 +16,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { addDaysIso, applyWidgetQueue, collectTraining, collectWorkout, resolveWorkoutPlan } from '../widget-sync';
-import { clearPlanDaySelection, writePlanDaySelection } from '../../../core/plan-day-selection';
+import { clearPlanDaySelection, readPlanDaySelection, writePlanDaySelection } from '../../../core/plan-day-selection';
 import { readActivePlanDay } from '../../../core/active-plan-day';
 import { localIsoDate } from '../../../core/local-date';
 import { writeActivePlanDay } from '../../../core/active-plan-day';
+import { publishCombatSession } from '../../screens/combat/combat-start-session';
+import { buildCombatPlan } from '../../../engines/combat/combat-builder.engine';
 import {
   applyReadinessToDay,
   evaluatePLReadiness,
@@ -310,5 +312,41 @@ describe('нативный виджет «Проведение»: скролля
     const manifest = read('android/app/src/main/AndroidManifest.xml');
     expect(manifest).toContain('WorkoutItemsWidgetService');
     expect(manifest).toContain('android.permission.BIND_REMOTEVIEWS');
+  });
+});
+
+describe('публикация плана единоборств: виджеты показывают день сессии', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    localStorage.clear();
+  });
+
+  it('plan-day-selection, «Тренировка» и «Проведение» = dayIdx публикации', () => {
+    const plan = buildCombatPlan({
+      discipline: 'mma',
+      goal: 'power',
+      level: 'intermediate',
+      weeks: 4,
+      daysPerWeek: 3,
+    } as any);
+    // Сессия не первого дня недели: виджет обязан взять выбор, а не «день 0».
+    const session = plan.weeksData[2]!.sessions[1] ?? plan.weeksData[2]!.sessions[0]!;
+    const today = localIsoDate();
+    const res = publishCombatSession(plan, 3, session.day, { startDate: today, today });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+
+    expect(readPlanDaySelection()).toMatchObject({ date: today, dayIndex: res.dayIdx });
+    const training = collectTraining();
+    const workout = collectWorkout();
+    expect(training.dayIndex).toBe(res.dayIdx);
+    expect(workout.dayIndex).toBe(res.dayIdx);
+    expect(training.planDays).toBe(plan.weeksData[2]!.sessions.length);
+    expect(workout.planDays).toBe(training.planDays);
+    // Тот же день отдаёт единый резолвер — иначе плеер и виджет разъедутся.
+    expect(resolveWorkoutPlan(today)?.dayIndex).toBe(res.dayIdx);
   });
 });

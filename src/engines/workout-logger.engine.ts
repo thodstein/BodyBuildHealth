@@ -33,6 +33,8 @@ export interface WorkoutSet {
   rpe: number;
   rir: number;
   velocityMs?: number;
+  /** G9: секунды удержания изометрии (1..600); `undefined` — холда не было. */
+  holdSec?: number;
   isPR: boolean;
   notes: string;
   plannedWeight?: number;
@@ -68,6 +70,17 @@ export interface WorkoutSet {
 /** Лимиты валидации подходов (guard от опечаток и повреждённых данных). */
 // maxRir = 10 — шкала RPE = 10 − RIR; logSet клампит RIR в те же границы.
 export const SET_LIMITS = { maxWeightKg: 500, maxReps: 100, maxRpe: 10, maxRir: 10 } as const;
+
+/** G9: границы холда (секунды). 0/мусор — «холда нет», >600 — опечатка. */
+export const HOLD_SEC_MIN = 1;
+export const HOLD_SEC_MAX = 600;
+
+/** G9: секунды удержания изометрии → целое 1..600 или `undefined` (холда нет). */
+export function normalizeHoldSec(value: unknown): number | undefined {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < HOLD_SEC_MIN) return undefined;
+  return Math.round(Math.min(HOLD_SEC_MAX, n));
+}
 
 export function localIsoDate(value: Date = new Date()): string {
   return localIsoDateCanon(value);
@@ -392,6 +405,8 @@ export function logSet(
   // выше — опечатка/не тот снаряд), иначе undefined.
   const rawVel = Number(set.velocityMs);
   const velocityMs = Number.isFinite(rawVel) && rawVel > 0 && rawVel <= 5 ? Math.round(rawVel * 100) / 100 : undefined;
+  // G9: холд изометрии — секунды 1..600; ноль/мусор не «удержание 0 секунд», а «нет».
+  const holdSec = normalizeHoldSec(set.holdSec);
   // id элемента виджет-очереди: JSON-терпимо (строка ограниченной длины), иначе
   // в подход уехало бы «undefined» или объект из битого элемента.
   const queueIdRaw = set.queueId;
@@ -449,6 +464,7 @@ export function logSet(
       rir,
       rirMissing: rirMissing ? true : undefined,
       velocityMs,
+      holdSec,
       isPR,
       notes: set.notes || '',
       techniqueScore: set.techniqueScore,
@@ -866,6 +882,8 @@ export function workoutLogToSession(log: WorkoutLog): WorkoutSession {
       rir: st.rir ?? 0,
       rirMissing: st.rirMissing === true ? true : undefined,
       velocityMs: undefined,
+      // G9: холд переживает журнал → сессию (зеркало localStorage для дневника).
+      holdSec: normalizeHoldSec(st.holdSec),
       isPR: false,
       notes: '',
       techniqueScore: st.techniqueScore,

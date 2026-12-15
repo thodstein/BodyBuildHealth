@@ -6,6 +6,13 @@
  */
 
 import { cbEquipmentOf } from './combat-equipment';
+import {
+  hasCombatWeightData,
+  normalizeCombatInventory,
+  platePairsToPlateWeights,
+  type CombatInventory,
+} from './combat-inventory';
+import { roundToAvailablePlates } from '../bb/bb-plates.engine';
 
 export type CombatWorkMax = Record<string, number>;
 export type CombatWorkMaxByExercise = Record<string, number>;
@@ -228,39 +235,65 @@ export function getCombatWorkMax(
   return null;
 }
 
+/** Канон гирь, когда своих весов не задали (G8: 8/16/24/32). */
+const KB_COMBAT_FALLBACK = [8, 16, 24, 32];
+
 /**
  * G8: шаг снаряда для СГЕНЕРИРОВАННЫХ весов. Применяется только когда список
- * оборудования задан явно; пустой/отсутствующий список — легаси-поведение
- * (байт-в-байт те же планы).
+ * оборудования или инвентарь заданы явно; пустой/отсутствующий список без
+ * инвентаря — легаси-поведение (байт-в-байт те же планы).
  *
- *  • штанга — 2.5 кг (канон билдера, roundWeightCB);
- *  • гантели/тренажёр/блоки — 2 кг: канона шага гантелей в репо нет, 2 кг —
- *    реальный шаг стоек (1.25 кг — это блин на гриф, а не гантель);
- *  • гиря — ближайшая из 8/16/24/32 кг (гирь 22.5/25 кг не бывает). Потолок
- *    32 кг осознанный: 40 кг снапнется в 32, а не в несуществующую/недоступную
- *    гирю (в зале по умолчанию стойка 8/16/24/32); вес выше 32 — повод вписать
- *    точный workMax, а не ждать 40 из эвристики;
+ *  • штанга — `roundToAvailablePlates` по инвентарю (гриф + блины): ближайший
+ *    реально достижимый вес. Гриф не задан или набора нет — прежний шаг 2.5 кг
+ *    (канон билдера, roundWeightCB): без грифа абсолютный вес не определить;
+ *  • гантели — ближайший вес из инвентаря (`dbSteps`), иначе 2 кг: канона шага
+ *    гантелей в репо нет, 2 кг — реальный шаг стоек (1.25 кг — это блин на
+ *    гриф, а не гантель);
+ *  • гиря — ближайшая из инвентаря (`kbWeights`), иначе 8/16/24/32 кг (гирь
+ *    22.5/25 кг не бывает). Потолок 32 кг осознанный: 40 кг снапнется в 32, а
+ *    не в несуществующую/недоступную гирю; вес выше 32 — повод вписать точный
+ *    workMax, а не ждать 40 из эвристики;
+ *  • тренажёр/блок — 2 кг;
  *  • резинки/свой вес/санки/прочее — без изменений (кг там не дробятся).
+ *
+ * Инвентарь — это «что физически есть в зале», не медицинская норма. Значения
+ * по умолчанию не подставляются: нет инвентаря — прежний снап по классу.
+ * Функция идемпотентна.
  */
-export function snapCombatWeightToEquipment(id: string, weight: number, equipment?: string[] | null): number {
+export function snapCombatWeightToEquipment(
+  id: string,
+  weight: number,
+  equipment?: string[] | null,
+  inventory?: CombatInventory | null,
+): number {
   if (typeof weight !== 'number' || !Number.isFinite(weight) || weight <= 0) return weight;
-  if (!Array.isArray(equipment) || equipment.length === 0) return weight;
+  const equipmentGiven = Array.isArray(equipment) && equipment.length > 0;
+  const inv = normalizeCombatInventory(inventory);
+  if (!equipmentGiven && !hasCombatWeightData(inv)) return weight;
   switch (cbEquipmentOf(id)) {
-    case 'barbell':
-      return Math.round(weight / 2.5) * 2.5;
+    case 'barbell': {
+      // Без грифа абсолютный вес неизвестен: блины без «нуля» дали бы недостижимый
+      // итог (50 кг из 10 кг при паре 25), поэтому остаёмся на легаси-шаге 2.5.
+      if (inv?.barWeight == null) return Math.round(weight / 2.5) * 2.5;
+      return roundToAvailablePlates(weight, platePairsToPlateWeights(inv.platePairs), inv.barWeight);
+    }
     case 'dumbbell':
+      return inv?.dbSteps?.length ? nearestCombatWeight(inv.dbSteps, weight) : Math.round(weight / 2) * 2;
+    case 'kettlebell':
+      return nearestCombatWeight(inv?.kbWeights?.length ? inv.kbWeights : KB_COMBAT_FALLBACK, weight);
     case 'machine':
     case 'cable':
       return Math.round(weight / 2) * 2;
-    case 'kettlebell': {
-      const kbWeights = [8, 16, 24, 32];
-      let best = kbWeights[0];
-      for (const kb of kbWeights) if (Math.abs(kb - weight) < Math.abs(best - weight)) best = kb;
-      return best;
-    }
     default:
       return weight;
   }
+}
+
+/** Ближайшее доступное значение; при равенстве — меньшее (список отсортирован). */
+function nearestCombatWeight(values: number[], weight: number): number {
+  let best = values[0];
+  for (const v of values) if (Math.abs(v - weight) < Math.abs(best - weight)) best = v;
+  return best;
 }
 
 export function weightForCombatExerciseResolved(

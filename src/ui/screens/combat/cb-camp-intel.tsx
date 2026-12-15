@@ -13,6 +13,7 @@ import { ruCount, RU_HALL_SETS } from '../../../engines/ru-plural';
 import { SectionCard, InfoBanner, Highlight, Badge } from './CombatUI';
 import type { CombatPlan } from '../../../engines/combat/combat.types';
 import { weightCutSafetyBanner } from '../../../engines/combat/combat-weight-cut.engine';
+import { combatImpactBudgetStatus } from '../../../engines/combat/combat-impact-budget';
 import { coreVolumeCheck } from '../../../engines/combat/combat-core.engine';
 import {
   conditioningBudgetCost,
@@ -52,7 +53,9 @@ export const CbCampIntelCard: React.FC<{
   outsideSessions?: number;
   /** Длительность поединка, мин. Нет в модели — берётся из снимка, если есть. */
   fightMinutes?: number | null;
-}> = ({ plan, acwr, outsideSessions, fightMinutes }) => {
+  /** G17: личный потолок плио-сетов/нед (не медицинская норма). */
+  impactBudget?: { plyoPerWeek: number | null } | null;
+}> = ({ plan, acwr, outsideSessions, fightMinutes, impactBudget }) => {
   const rows = useMemo(() => {
     const out: {
       key: string;
@@ -205,12 +208,15 @@ export const CbCampIntelCard: React.FC<{
     // валидированной кумулятивной метрики для единоборств не существует.
     const impact = plan?.impactLoad;
     if (impact) {
+      const budget = combatImpactBudgetStatus(plan, impactBudget);
       out.push({
         key: 'impact',
         icon: '🦶',
         title: 'Ударная нагрузка',
-        tone: 'ok',
-        body: `Ударных сетов ${impact.jumpSets} · плио ${impact.plyoSets} · hard spar ${impact.hardSparSessions}/нед · без порога (нет валидированной метрики)${impact.perWeek?.length ? ` · по неделям ${impact.perWeek.join('/')}` : ''}`,
+        tone: budget && budget.overWeeks.length > 0 ? 'warn' : 'ok',
+        body: budget
+          ? `Ударных сетов ${impact.jumpSets} · плио ${impact.plyoSets} · hard spar ${impact.hardSparSessions}/нед · ${budget.label}${budget.overWeeks.length ? ` · сверх личного ориентира: нед ${budget.overWeeks.join(', ')}` : ' · в личном ориентире'}`
+          : `Ударных сетов ${impact.jumpSets} · плио ${impact.plyoSets} · hard spar ${impact.hardSparSessions}/нед · без порога (нет валидированной метрики)${impact.perWeek?.length ? ` · по неделям ${impact.perWeek.join('/')}` : ''}`,
         dataCb: 'impact-load',
       });
     }
@@ -283,7 +289,7 @@ export const CbCampIntelCard: React.FC<{
     }
 
     return out;
-  }, [plan, acwr, outsideSessions, fightMinutes]);
+  }, [plan, acwr, outsideSessions, fightMinutes, impactBudget]);
 
   if (!rows.length) return null;
 

@@ -1,6 +1,6 @@
 import { db } from '../core/db';
 import type { StrengthLogEntry, WorkoutLog } from '../core/types';
-import { getISOWeekNumber, getISOWeekYear, loadSessions, saveSessions, deleteSession, workoutLogToSession, cleanLegacyExerciseName, type WorkoutSession } from './workout-logger.engine';
+import { getISOWeekNumber, getISOWeekYear, loadSessions, saveSessions, deleteSession, workoutLogToSession, cleanLegacyExerciseName, normalizeHoldSec, type WorkoutSession } from './workout-logger.engine';
 import { epley1RM } from './e1rm';
 import { toLocalIso } from './lms/cardio-date-utils.engine';
 
@@ -56,6 +56,8 @@ export function sessionToWorkoutLog(s: WorkoutSession): WorkoutLog {
         rir: st.rir,
         rpe: st.rpe,
         velocity: st.velocityMs,
+        // G9: холд изометрии переживает границу сессии и журнала (как и RIR-метка).
+        holdSec: normalizeHoldSec(st.holdSec),
         techniqueScore: st.techniqueScore,
         plannedWeight: st.plannedWeight,
         plannedReps: st.plannedReps,
@@ -343,6 +345,8 @@ export class StrengthDiary {
         rir: st.rir,
         rpe: st.rpe,
         velocity: st.velocityMs,
+        // G9: холд изометрии переживает границу сессии и журнала (как и RIR-метка).
+        holdSec: normalizeHoldSec(st.holdSec),
         techniqueScore: st.techniqueScore,
         plannedWeight: st.plannedWeight,
         plannedReps: st.plannedReps,

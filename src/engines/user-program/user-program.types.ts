@@ -144,6 +144,9 @@ export interface UserBlock {
   /** Обоснование выбора (почему это упражнение) — прозрачность для пользователя. */
   rationale?: string;
   note?: string;
+  /** G6: техника выполнения свободным текстом (cue плана) — отдельно от заметки/статуса.
+   *  Runtime кладёт её в `RuntimeExercise.technique`, `note` остаётся заметкой. */
+  technique?: string;
   armMetadata?: Record<string, unknown>;
   /** Характер упражнения (из BBPlan.character): 'тяж' | 'памп' | 'лёг' — дневник использует для раздела тяжёлых/лёгких подходов. */
   character?: 'тяж' | 'памп' | 'лёг';
@@ -386,6 +389,9 @@ export interface CombatProgramBody extends Omit<BBProgramBody, 'direction'> {
     lowImpactMode?: boolean;
     /** PRO-7: сводка ударной нагрузки исходного плана (без порогов). */
     impactLoad?: { plyoSets: number; jumpSets: number; hardSparSessions: number; perWeek: number[] } | null;
+    /** G14: формат боя по неделям (строка канона раундов/EMOM, `formatCombatFightSimLine`).
+     *  Живёт в программе, поэтому переживает перепубликацию в runtime (`RuntimeDay.fightSim`). */
+    fightSimByWeek?: Record<number, string>;
   };
 }
 

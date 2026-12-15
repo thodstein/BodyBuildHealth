@@ -234,6 +234,11 @@ describe('E6.6 — A/B в UI', () => {
     rerender(<CbVariants plan={p2} onRestore={onRestore} />);
     fireEvent.click(screen.getByLabelText('Вернуть Пять'));
     expect(onRestore).toHaveBeenCalled();
+    // G1: вариант отдаётся целиком (id/имя) — запуск и экспорт программы идут под ним,
+    // а не под id плана.
+    const restored = onRestore.mock.calls[0][0];
+    expect(restored).toMatchObject({ name: 'Пять' });
+    expect(restored.id).toBe(loadCombatVariants()[0].id);
   });
 
   it('варианты переживают перезагрузку (читаются из localStorage)', () => {

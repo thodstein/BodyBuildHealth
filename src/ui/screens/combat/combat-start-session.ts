@@ -15,6 +15,7 @@
  */
 import type { CombatPlan } from '../../../engines/combat/combat.types';
 import { combatPlanToUserProgram } from '../../../engines/combat/combat-integration.engine';
+import type { CombatProgramIdentityOptions } from '../../../engines/combat/combat-integration.engine';
 import { isCombatPlanBlocked } from '../../../engines/combat/combat-finalize.engine';
 import { buildManualRuntimePayload, type RuntimePayload } from '../../../engines/user-program/program-runtime';
 import { trySaveUserProgram } from '../../../engines/user-program/program-store';
@@ -26,16 +27,39 @@ import {
 import { PL_RUNTIME_KEY, notifyPlRuntimeSaved } from '../../../core/pl-runtime-events';
 import { todayPlanDate, writePlanDaySelection } from '../../../core/plan-day-selection';
 import { localIsoDate } from '../../../core/local-date';
+import { pushWorkoutAndTrainingWidgets } from '../SRCBBScreen_parts/session-player/widget-push';
+
+/**
+ * G1: откуда именно запущена сессия — чтобы после тренировки вернуть человека
+ * в тот же план/вариант, а не в «последний сохранённый». Ключ переживает
+ * перезагрузку и пишется рядом с публикацией (best-effort).
+ */
+export const COMBAT_SESSION_ORIGIN_KEY = 'he_combat_session_origin_v1';
+
+export interface CombatSessionOrigin {
+  /** Id программы, под которым она сохранена (id A/B-варианта или plan.id). */
+  planId: string;
+  week: number;
+  dayIndex: number;
+  dayLabel: string;
+  savedAt: number;
+}
 
 export interface CombatSessionRequest {
   week: number;
   day: number;
   plan?: CombatPlan;
+  /** G1: id A/B-варианта — программа сохраняется под ним, план не мутируется. */
+  programId?: string;
+  /** G1: имя варианта — человекочитаемый заголовок программы. */
+  title?: string;
 }
 
 export interface CombatSessionLaunch {
-  /** UserProgram из плана (`combatPlanToUserProgram`), meta.id = plan.id. */
+  /** UserProgram из плана (`combatPlanToUserProgram`), meta.id = plan.id или id варианта. */
   program: any;
+  /** Id, под которым программа сохраняется (уходит и в sidecar авто-перехода). */
+  programId: string;
   /** Payload ровно одной недели — то, что кладётся в `he_pl_runtime`. */
   runtime: RuntimePayload;
   /** 0-based индекс дня в `runtime.days`. */
@@ -50,6 +74,10 @@ export type CombatSessionPublish =
       week: number;
       dayIdx: number;
       serialized: string;
+      /** Программа сохранена под этим id (проверка sidecar/возврата). */
+      programId: string;
+      /** Откуда запущена сессия — для баннера «← В план» в зоне выполнения. */
+      origin: CombatSessionOrigin;
       /** День закреплён в `he_plan_day_selected`; false — плеер откроется на расчётном дне. */
       daySelected: boolean;
       /** Sidecar `he_pl_runtime_src` прочитан обратно и совпал; false — авто-переход недель не сработает. */
@@ -77,18 +105,26 @@ export function combatRuntimeDayIndex(days: Array<{ dayOfWeek?: number }>, day: 
 /**
  * Собрать запуск сессии без записи в хранилище: программа, payload одной недели
  * и индекс запрошенного дня. Ошибки — текстом для тоста (не бросаем).
+ * `identity` — id/имя A/B-варианта: план (`plan.id`) при этом не меняется.
  */
 export function buildCombatSessionLaunch(
   plan: CombatPlan,
   week: number,
   day: number,
   startDate: string = localIsoDate(),
+  identity: CombatProgramIdentityOptions = {},
 ): CombatSessionBuild {
   if (!plan || isCombatPlanBlocked(plan)) return { ok: false, reason: COMBAT_START_BLOCKED };
-  const program = combatPlanToUserProgram(plan);
+  const program = combatPlanToUserProgram(plan, identity);
   const built = buildManualRuntimePayload(program, { week, startDate });
   if (!built.ok) return { ok: false, reason: `⚠ Не отправлено: ${built.reason}` };
-  return { ok: true, program, runtime: built.payload, dayIdx: combatRuntimeDayIndex(built.payload.days, day) };
+  return {
+    ok: true,
+    program,
+    programId: String(program.meta.id),
+    runtime: built.payload,
+    dayIdx: combatRuntimeDayIndex(built.payload.days, day),
+  };
 }
 
 function defaultStorage(): Storage | null {
@@ -105,14 +141,25 @@ function defaultStorage(): Storage | null {
  * Сохранение в библиотеку — намеренно: программа из плана попадает в «Мои
  * программы» (как «✦ В программу»), а отказ формата/квоты останавливает запуск
  * с честным сообщением, а не с пустым плеером. `storage`/`today` — для тестов.
+ * `programId`/`title` — id и имя A/B-варианта: программа и sidecar живут под
+ * id варианта, а id плана и его сессий не переписываются.
  */
 export function publishCombatSession(
   plan: CombatPlan,
   week: number,
   day: number,
-  opts: { startDate?: string; today?: string; storage?: Storage | null } = {},
+  opts: {
+    startDate?: string;
+    today?: string;
+    storage?: Storage | null;
+    programId?: string;
+    title?: string;
+  } = {},
 ): CombatSessionPublish {
-  const built = buildCombatSessionLaunch(plan, week, day, opts.startDate ?? localIsoDate());
+  const built = buildCombatSessionLaunch(plan, week, day, opts.startDate ?? localIsoDate(), {
+    id: opts.programId,
+    title: opts.title,
+  });
   if (!built.ok) return built;
 
   const saved = trySaveUserProgram(built.program);
@@ -166,5 +213,35 @@ export function publishCombatSession(
   // Выбор дня пишется в общий ключ (свой storage у plan-day-selection):
   // null — квота/приватный режим, плеер откроется на расчётном дне.
   const daySelected = writePlanDaySelection(opts.today ?? todayPlanDate(), built.dayIdx) !== null;
-  return { ok: true, week: built.runtime.week, dayIdx: built.dayIdx, serialized, daySelected, sidecar };
+  // G1: откуда запущена сессия — id программы (варианта), неделя, день и его
+  // подпись. Запись best-effort: баннер возврата не должен валить запуск.
+  const origin: CombatSessionOrigin = {
+    planId: built.programId,
+    week: built.runtime.week,
+    dayIndex: built.dayIdx,
+    dayLabel: String(built.runtime.days[built.dayIdx]?.label || ''),
+    savedAt: Date.now(),
+  };
+  try {
+    store.setItem(COMBAT_SESSION_ORIGIN_KEY, JSON.stringify(origin));
+  } catch {
+    /* квота/приватный режим — вернёмся по sidecar-источнику */
+  }
+  // Детерминированная синхронизация виджетов: «Тренировка» и «Проведение»
+  // должны сразу показать опубликованный день, а не ждать фона/дашборда.
+  try {
+    pushWorkoutAndTrainingWidgets();
+  } catch {
+    /* web/TG — виджетов нет */
+  }
+  return {
+    ok: true,
+    week: built.runtime.week,
+    dayIdx: built.dayIdx,
+    serialized,
+    programId: built.programId,
+    origin,
+    daySelected,
+    sidecar,
+  };
 }

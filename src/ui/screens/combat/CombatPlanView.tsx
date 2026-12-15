@@ -28,6 +28,7 @@ import { AnnualCard } from './combat-annual-card';
 import { CampStrip } from './cb-camp-strip';
 import { CbCampCharts } from './cb-camp-charts';
 import { CbVariants } from './cb-variants';
+import type { CombatVariant } from '../../../engines/combat/combat-variants';
 import { CbCampMeasurementsCard } from './cb-camp-measurements';
 import { CbFightWeekCard } from './cb-fight-week';
 import { CbPlanFactCard } from './cb-plan-fact';
@@ -123,9 +124,11 @@ type Props = {
   annualCyclesHint?: number;
   onPrintAnnual?: () => void;
   onDownloadIcs?: () => void;
-  onExportProgram?: (p?: CombatPlan) => void;
-  /** G1: запуск сессии из плана — публикация недели и открытие плеера на дне. */
-  onStartSession?: (req: { week: number; day: number; plan?: CombatPlan }) => void;
+  onExportProgram?: (p?: CombatPlan, variant?: CombatVariant) => void;
+  /** G1: запуск сессии из плана — публикация недели и открытие плеера на дне.
+   *  Для показанного A/B-варианта передаётся его id/имя: программа сохраняется
+   *  под id варианта, а id самого плана не переписывается. */
+  onStartSession?: (req: { week: number; day: number; plan?: CombatPlan; programId?: string; title?: string }) => void;
   /** Э5.2: сборка/печать/загрузка планов блоков года. */
   onBuildPlans?: () => void;
   onPrintBlock?: (block: any) => void;
@@ -369,10 +372,10 @@ export const CombatPlanView: React.FC<Props> = ({
 }) => {
   const [expandedWeek, setExpandedWeek] = React.useState<number | null>(0);
   const [openSess, setOpenSess] = React.useState<Record<string, boolean>>({});
-  const [restored, setRestored] = React.useState<CombatPlan | null>(null);
+  const [restored, setRestored] = React.useState<CombatVariant | null>(null);
   /** PRO-7: раскладка КБЖУ — 4 или 5 приёмов (печать/xlsx остаются на 4). */
   const [mealCount, setMealCount] = React.useState<4 | 5>(4);
-  const shown = restored || plan;
+  const shown = restored?.plan || plan;
   // PRO-6 (BLOCKER): лист замены обязан проходить тот же admit-гейт, что и сборка,
   // иначе lowImpactMode обходится одним тапом. Контекст — из снимка показанного плана.
   const admitCtx = React.useMemo(() => {
@@ -907,8 +910,8 @@ export const CombatPlanView: React.FC<Props> = ({
       <CbCampCharts plan={shown} />
       <CbVariants
         plan={shown}
-        onRestore={(p) => {
-          setRestored(p);
+        onRestore={(variant) => {
+          setRestored(variant);
           setExpandedWeek(0);
           doMsg('↩ Вариант показан');
         }}
@@ -1310,7 +1313,16 @@ export const CombatPlanView: React.FC<Props> = ({
                           <button
                             className="cb-plan-start-sess"
                             data-cb="cb-plan-start"
-                            onClick={() => onStartSession?.({ week: wk.week, day: sess.day, plan: shown })}
+                            onClick={() =>
+                              onStartSession?.({
+                                week: wk.week,
+                                day: sess.day,
+                                plan: shown,
+                                // Показанный A/B-вариант: программа сохраняется под
+                                // его id, plan.id и id сессий остаются прежними.
+                                ...(restored ? { programId: restored.id, title: restored.name } : {}),
+                              })
+                            }
                             disabled={!onStartSession || blocked}
                             title={
                               blocked
@@ -1839,7 +1851,7 @@ export const CombatPlanView: React.FC<Props> = ({
               🖨 Печать
             </button>
             <button
-              onClick={() => onExportProgram?.(shown)}
+              onClick={() => onExportProgram?.(shown, restored ?? undefined)}
               style={{ ...BTN_PRIMARY, ...blockedDim }}
               disabled={blocked}
               title={blockedTitle}

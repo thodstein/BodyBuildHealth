@@ -62,7 +62,11 @@ describe('PRO-7 P0: lowImpactMode переживает загрузку', () => 
   it('source-guard: оба пути (сохранённый план и блок года) восстанавливают режим', () => {
     const src = CONSTRUCTOR();
     const restores = src.match(/setLowImpactMode\(\(p as any\)\?\.inputSnapshot\?\.lowImpactMode === true\)/g) || [];
-    expect(restores).toHaveLength(2);
+    // PRO-10: оба пути сведены в один loadCombatPlanIntoEditor (сохранённый план,
+    // блок года, возврат из плеера) — достаточно одного восстановления в нём.
+    expect(restores.length).toBeGreaterThanOrEqual(1);
+    expect(src).toContain('const loadCombatPlanIntoEditor');
+    expect((src.match(/loadCombatPlanIntoEditor\(/g) || []).length).toBeGreaterThanOrEqual(3);
   });
 });
 
@@ -70,9 +74,9 @@ describe('PRO-7 P1: экспортируется показанный план',
   it('PlanView передаёт `shown`, конструктор принимает план аргументом', () => {
     const view = PLANVIEW();
     const ctor = CONSTRUCTOR();
-    expect(view).toContain('onExportProgram?: (p?: CombatPlan) => void;');
-    expect(view).toContain('onExportProgram?.(shown)');
-    expect(ctor).toContain('const exportToUserProgram = (p?: CombatPlan) => {');
+    expect(view).toContain('onExportProgram?: (p?: CombatPlan, variant?: CombatVariant) => void;');
+    expect(view).toContain('onExportProgram?.(shown, restored ?? undefined)');
+    expect(ctor).toContain('const exportToUserProgram = (p?: CombatPlan, variant?: CombatVariant) => {');
     expect(ctor).toContain('const src = p || plan;');
     // onClick без обёртки передал бы event как план
     expect(ctor).toContain('onClick={() => exportToUserProgram()}');

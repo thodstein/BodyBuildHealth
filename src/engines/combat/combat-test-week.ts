@@ -160,10 +160,21 @@ function testExercisesForWeek(
   return out;
 }
 
-/** Ближайшая делод-неделя к цели (не тапер, не последняя, не сезон/после боя). */
-function nearestDeloadWeek(weeks: CombatWeek[], target: number, lastWeek: number): CombatWeek | null {
+/** Ближайшая делод-неделя к цели (не тапер, не последняя, не сезон/после боя,
+ *  не авто-делод: тест не ставится в неделю, которую форсировал G10). */
+function nearestDeloadWeek(
+  weeks: CombatWeek[],
+  target: number,
+  lastWeek: number,
+  autoDeloadWeek: number | null,
+): CombatWeek | null {
   const deloads = weeks.filter(
-    (w) => isDeloadWeek(w) && !isTaperWeek(w) && !isSeasonOrPostFight(w) && weekOf(w) !== lastWeek,
+    (w) =>
+      isDeloadWeek(w) &&
+      !isTaperWeek(w) &&
+      !isSeasonOrPostFight(w) &&
+      weekOf(w) !== lastWeek &&
+      weekOf(w) !== autoDeloadWeek,
   );
   if (deloads.length === 0) return null;
   let best = deloads[0];
@@ -175,8 +186,13 @@ function nearestDeloadWeek(weeks: CombatWeek[], target: number, lastWeek: number
   return best;
 }
 
-/** Последняя рабочая неделя перед тапером (и не последняя неделя, не сезон/после боя). */
-function lastWorkingWeekBeforeTaper(weeks: CombatWeek[], lastWeek: number): CombatWeek | null {
+/** Последняя рабочая неделя перед тапером (и не последняя неделя, не сезон/после
+ *  боя, не авто-делод). */
+function lastWorkingWeekBeforeTaper(
+  weeks: CombatWeek[],
+  lastWeek: number,
+  autoDeloadWeek: number | null,
+): CombatWeek | null {
   const taperStart = Math.min(...weeks.filter(isTaperWeek).map(weekOf));
   const working = weeks
     .filter(
@@ -185,6 +201,7 @@ function lastWorkingWeekBeforeTaper(weeks: CombatWeek[], lastWeek: number): Comb
         !isDeloadWeek(w) &&
         !isSeasonOrPostFight(w) &&
         weekOf(w) !== lastWeek &&
+        weekOf(w) !== autoDeloadWeek &&
         weekOf(w) < taperStart,
     )
     .sort((a, b) => weekOf(a) - weekOf(b));
@@ -223,13 +240,16 @@ export function injectCombatTestWeek(plan: CombatPlan, every?: number | null): C
   const results = snapshot?.testWeekResults;
   const lim = sessionLimitsForCombat(plan.level, !!snapshot?.peds?.length);
   const lastWeek = Math.max(...plan.weeksData.map(weekOf));
+  const autoWeekRaw = Number(plan.inputSnapshot?.autoDeloadWeek);
+  const autoWeek = Number.isInteger(autoWeekRaw) && autoWeekRaw >= 1 && autoWeekRaw <= lastWeek ? autoWeekRaw : null;
   const maxTestExercises = Math.min(MAX_TEST_EXERCISES, lim.maxExercises, lim.maxSets);
   const usedHosts = new Set<number>();
   let noHostNoted = false;
 
   for (const target of targets) {
     const host =
-      nearestDeloadWeek(plan.weeksData, target, lastWeek) || lastWorkingWeekBeforeTaper(plan.weeksData, lastWeek);
+      nearestDeloadWeek(plan.weeksData, target, lastWeek, autoWeek) ||
+      lastWorkingWeekBeforeTaper(plan.weeksData, lastWeek, autoWeek);
     if (!host) {
       // G11-review: сезон/после боя исключены как хозяева; если других недель нет —
       // честно говорим, что тест не добавлен, а не молчим.

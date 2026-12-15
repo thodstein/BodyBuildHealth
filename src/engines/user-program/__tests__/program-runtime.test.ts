@@ -192,6 +192,108 @@ describe('buildManualRuntimePayload — ББ', () => {
   });
 });
 
+describe('buildManualRuntimePayload — G9/G15/G2/G6 структурные поля', () => {
+  it('старый подход без новых полей остаётся точной формы { weight, reps, rir }', () => {
+    const program = bbProgram();
+    program.bb!.weeks[0].sessions[0].blocks = [makeBlock('b1', 'Жим лёжа', [{ reps: 8, rir: 2, weight: 100 }])];
+
+    const result = expectOk(buildManualRuntimePayload(program, { startDate: '2026-01-05' }));
+    const target = result.payload.days[0].exercises[0].targetSets[0];
+
+    // Аддитивный контракт: без hold/velocity/pct лишних ключей быть не должно.
+    expect(target).toEqual({ weight: 100, reps: 8, rir: 2 });
+  });
+
+  it('holdSeconds → holdSec 1..600 + прежний текст «Холд Nс»', () => {
+    const program = bbProgram();
+    program.bb!.weeks[0].sessions[0].blocks = [
+      makeBlock('b1', 'Планка', [
+        { reps: 1, rir: 2, weight: 0, holdSeconds: 45 },
+        { reps: 1, rir: 2, weight: 0, holdSeconds: 900 },
+        { reps: 1, rir: 2, weight: 0, holdSeconds: 0 },
+      ]),
+    ];
+
+    const result = expectOk(buildManualRuntimePayload(program, { startDate: '2026-01-05' }));
+    const exercise = result.payload.days[0].exercises[0];
+
+    expect(exercise.targetSets[0].holdSec).toBe(45);
+    expect(exercise.targetSets[1].holdSec).toBe(600);
+    expect(exercise.targetSets[2].holdSec).toBeUndefined();
+    expect(exercise.notes).toContain('Холд 45с');
+    expect(exercise.isBodyweight).toBe(true);
+  });
+
+  it('velocityMs → targetVelocity (2 знака), вне 0..5 — поля нет', () => {
+    const program = bbProgram();
+    program.bb!.weeks[0].sessions[0].blocks = [
+      makeBlock('b1', 'Жим лёжа', [
+        { reps: 5, rir: 2, weight: 100, velocityMs: 0.83 },
+        { reps: 5, rir: 2, weight: 100, velocityMs: 0 },
+        { reps: 5, rir: 2, weight: 100, velocityMs: 6 },
+      ]),
+    ];
+
+    const result = expectOk(buildManualRuntimePayload(program, { startDate: '2026-01-05' }));
+    const sets = result.payload.days[0].exercises[0].targetSets;
+
+    expect(sets[0].targetVelocity).toBe(0.83);
+    expect(sets[1].targetVelocity).toBeUndefined();
+    expect(sets[2].targetVelocity).toBeUndefined();
+  });
+
+  it('pctOf1RM → pct (% от 1RM); вес 0 сохраняет «%1RM N» в notes', () => {
+    const program = bbProgram();
+    program.bb!.weeks[0].sessions[0].blocks = [
+      makeBlock('b1', 'Жим лёжа', [{ reps: 5, rir: 2, weight: 80, pctOf1RM: 0.75 }]),
+      makeBlock('b2', 'Присед', [{ reps: 5, rir: 2, pctOf1RM: 0.7 }], { muscle: 'quads' }),
+    ];
+
+    const result = expectOk(buildManualRuntimePayload(program, { startDate: '2026-01-05' }));
+    const [bench, squat] = result.payload.days[0].exercises;
+
+    expect(bench.targetSets[0].pct).toBe(75);
+    // Вес известен — текст «%1RM» не дублируется (обратная совместимость).
+    expect(bench.notes).not.toContain('%1RM');
+    expect(squat.targetSets[0].pct).toBe(70);
+    expect(squat.targetSets[0].weight).toBe(0);
+    expect(squat.notes).toContain('%1RM 70');
+  });
+
+  it('UserBlock.technique → exercise.technique, note остаётся заметкой', () => {
+    const program = bbProgram();
+    program.bb!.weeks[0].sessions[0].blocks = [
+      makeBlock('b1', 'Жим лёжа', [{ reps: 8, rir: 2, weight: 100 }], {
+        technique: 'Лопатки сведены, ноги в пол',
+        note: 'тяжёлая неделя',
+      }),
+    ];
+
+    const result = expectOk(buildManualRuntimePayload(program, { startDate: '2026-01-05' }));
+    const exercise = result.payload.days[0].exercises[0];
+
+    expect(exercise.technique).toBe('Лопатки сведены, ноги в пол');
+    expect(exercise.notes).toContain('тяжёлая неделя');
+    expect(exercise.notes).not.toContain('Лопатки сведены');
+  });
+
+  it('session.warmup и session.note → day.warmup/day.note', () => {
+    const program = bbProgram();
+    program.bb!.weeks[0].sessions[0].blocks = [makeBlock('b1', 'Жим лёжа', [{ reps: 8, rir: 2, weight: 100 }])];
+    program.bb!.weeks[0].sessions[0].warmup = '3 мин пульс + мобилити плеч';
+    program.bb!.weeks[0].sessions[0].note = 'делод: RIR выше плана';
+
+    const result = expectOk(buildManualRuntimePayload(program, { startDate: '2026-01-05' }));
+    const day = result.payload.days[0];
+
+    expect(day.warmup).toBe('3 мин пульс + мобилити плеч');
+    expect(day.note).toBe('делод: RIR выше плана');
+    // Без данных полей нет — пустые строки не публикуются.
+    expect(result.payload.days[1].warmup).toBeUndefined();
+    expect(result.payload.days[1].note).toBeUndefined();
+  });
+});
+
 describe('buildManualRuntimePayload — дни недели и даты', () => {
   /** ББ-неделя из N сессий с заданным днём недели и рабочими блоками. */
   function bbWeekWithDays(dayOfWeeks: Array<number | undefined>): UserProgram {

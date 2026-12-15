@@ -16,7 +16,8 @@ import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 
 export const CbVariants: React.FC<{
   plan: CombatPlan;
-  onRestore: (plan: CombatPlan) => void;
+  /** G1: вариант целиком — id/имя нужны запуску и экспорту программы. */
+  onRestore: (variant: CombatVariant) => void;
   onMsg?: (m: string) => void;
 }> = ({ plan, onRestore, onMsg }) => {
   const [list, setList] = React.useState<CombatVariant[]>(() => { try { return loadCombatVariants(); } catch { return []; } });
@@ -75,7 +76,7 @@ export const CbVariants: React.FC<{
             <button
               data-cb="variant-restore"
               aria-label={`Вернуть ${v.name}`}
-              onClick={() => { onRestore(v.plan); onMsg?.(`↩ Вариант «${v.name}» восстановлен`); }}
+              onClick={() => { onRestore(v); onMsg?.(`↩ Вариант «${v.name}» восстановлен`); }}
               style={{ ...BTN_SMALL, minHeight: 44, padding: '8px 12px', fontSize: 12, background: 'rgba(168,85,247,0.16)', color: '#d8b4fe', border: '0.5px solid rgba(168,85,247,0.24)' }}
             >↩ Вернуть</button>
             <button

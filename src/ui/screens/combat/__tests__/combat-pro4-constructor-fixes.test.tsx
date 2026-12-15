@@ -139,6 +139,17 @@ describe('PRO-4: source-guard конструктора и карточки ин�
   it('баннер весогонки получает planWeeks', () => {
     expect(intel).toContain('weightCutSafetyBanner(wc ?? null, snap?.bodyweightKg, snap?.sex, plan?.weeks)');
   });
+
+  it('review P1: loadCombatPlanIntoEditor возвращает fightSim, инвентарь и тест-персист', () => {
+    expect(src).toContain('setFightSim((p as any)?.inputSnapshot?.fightSim === true)');
+    expect(src).toContain('normalizeCombatInventory(snap.equipmentInventory)');
+    expect(src).toContain('hydrateTestPersistenceFromPlan(p)');
+  });
+
+  it('review P1: повторный авто-делод не назначается в пределах 3 недель', () => {
+    expect(src).toContain('autoDeloadAppliedWeek');
+    expect(src).toContain('nextWeek <= prevAuto + 3');
+  });
 });
 
 describe('PRO-4: DOM — бой без старта плана не добавляется', () => {

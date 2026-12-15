@@ -8,6 +8,8 @@
 import React from 'react';
 import {
   buildCombatPlan,
+  combatTestPersistenceFromSnapshot,
+  mergeCombatTestWorkMax,
   cbExerciseName,
   cbTechniqueFor,
   resolveCombatSwapMeta,
@@ -37,6 +39,7 @@ import {
   removeCombatPlan,
   migrateAllCombatStorage,
 } from '../../../engines/combat/combat-storage';
+import { loadCombatVariants, type CombatVariant } from '../../../engines/combat/combat-variants';
 import {
   applyCombatMesocycle,
   combatMesocycleHash,
@@ -60,6 +63,13 @@ import { autoCombatCyclePhase } from '../../../engines/combat/combat-female-cycl
 import { parseHoldSeconds } from '../../../engines/combat/combat-core.engine';
 import { AnnualCard } from './combat-annual-card';
 import { CbCampIntelCard } from './cb-camp-intel';
+import { CbGymInventory, loadCombatInventory } from './cb-gym-inventory';
+import { normalizeCombatInventory } from '../../../engines/combat/combat-inventory';
+import {
+  clearCombatImpactBudget,
+  readCombatImpactBudget,
+  saveCombatImpactBudget,
+} from '../../../engines/combat/combat-impact-budget';
 import {
   buildCombatPrintHtml,
   downloadCombatCsv,
@@ -69,7 +79,7 @@ import {
 import { downloadCombatXlsx } from '../../../engines/combat/combat-xlsx.engine';
 import { buildCombatWarmup } from '../../../engines/combat/combat-warmup.engine';
 import { copyOrShareText, printHtmlApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
-import { trySaveUserProgram } from '../../../engines/user-program/program-store';
+import { getUserProgram, trySaveUserProgram } from '../../../engines/user-program/program-store';
 import type { CombatInput, CombatPlan } from '../../../engines/combat/combat.types';
 import { getCombat } from '../../../engines/combat/combat-volume';
 import { buildWeightCutProtocol } from '../../../engines/combat/combat-weight-cut.engine';
@@ -96,10 +106,22 @@ import {
 } from '../../../engines/combat/combat-integration.engine';
 import type { CombatNutritionPayload, CombatCardioPayload } from '../../../engines/combat/combat-integration.engine';
 import { combatTestWeekSuggestion } from '../../../engines/combat/combat-test-week';
-import { getPlannerApply, subscribePlannerApply } from '../TrainingScreen_parts/planner-bridge';
+import { evaluateCombatDeloadTriggers } from '../../../engines/combat/combat-deload-trigger';
+import { buildCombatPlanFact } from '../../../engines/combat/combat-plan-fact.engine';
+import { loadSessions } from '../../../engines/workout-logger.engine';
+import { addCombat1Rm, loadCombat1Rm } from '../../../engines/combat/combat-1rm-journal';
+import { getProfile, updateSection } from '../../../core/profile-manager';
+import { exerciseWorkMaxToMuscle } from '../../../engines/workmax-exercises';
+import { getPlannerApply, subscribePlannerApply, clearPlannerApply } from '../TrainingScreen_parts/planner-bridge';
 import { CB_STRICT_GROUPS, cbStrictGroupFor, admitCombatExercise } from '../../../engines/combat/combat-selection';
-import { getDiaryTrendCB, getDiaryTrendCBAsync } from '../../../engines/combat/combat-diary.engine';
-import { loadHrvHistory, hrvEwma, hrvGrade, hrvFromHistory } from '../../../engines/combat/combat-monitoring.engine';
+import { getDiaryTrendCB, getDiaryTrendCBAsync, combatFactProgress } from '../../../engines/combat/combat-diary.engine';
+import {
+  loadHrvHistory,
+  hrvEwma,
+  hrvGrade,
+  hrvFromHistory,
+  combatACWRHonest,
+} from '../../../engines/combat/combat-monitoring.engine';
 import {
   loadRtp,
   recordCombatCut,
@@ -369,6 +391,53 @@ function combatCompId(name: string, date: string, priority: string): string {
   }
   return `comp_${date.replace(/-/g, '')}_${h.toString(36)}`;
 }
+
+/** G10: AU сессии — тот же канон sRPE×мин, что у визарда/ACWR. */
+function combatSessionAU(s: any): number {
+  const load = Number(s?.load);
+  if (Number.isFinite(load) && load > 0) return load;
+  const rpe = Number(s?.sRPE ?? s?.rpe);
+  const dur = Number(s?.durationMin);
+  return Number.isFinite(rpe) && Number.isFinite(dur) && rpe > 0 && dur > 0 ? rpe * dur : 0;
+}
+
+/**
+ * G10: две последние оценки ACWR. Текущая зона — из визарда (`acwr.zone`),
+ * предыдущая — из того же дневника sRPE×мин. Одна текущая зона не выдаётся за
+ * «две подряд»: без ≥14 дней истории массив пуст — триггер честно молчит.
+ */
+function combatAcwrZoneHistory(currentZone?: string | null): string[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem('he_srpe_sessions') || localStorage.getItem('he_training_log') || '[]';
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    const daily: Record<string, number> = {};
+    for (const s of arr) {
+      const d = (s?.date || '').slice(0, 10);
+      if (d) daily[d] = (daily[d] || 0) + combatSessionAU(s);
+    }
+    const dates = Object.keys(daily).sort();
+    if (dates.length < 14) return [];
+    const series = dates.map((d) => daily[d]);
+    const prev = combatACWRHonest(series.slice(0, -7)).report?.zone;
+    const now = currentZone || combatACWRHonest(series).report?.zone;
+    return now && prev ? [prev, now] : [];
+  } catch {
+    return [];
+  }
+}
+
+/** G10: последний HRV-грейд канона monitoring; без 7+ замеров — пусто. */
+function combatHrvGrades(): string[] {
+  try {
+    const h = hrvFromHistory(loadHrvHistory());
+    if (!h) return [];
+    return [hrvGrade(h.last, h.mean, h.sd).grade];
+  } catch {
+    return [];
+  }
+}
 export const CombatConstructor: React.FC = () => {
   const {
     step,
@@ -520,6 +589,14 @@ export const CombatConstructor: React.FC = () => {
    *  Локальный стейт: в план попадает только при включении (иначе undefined —
    *  прежнее поведение и id). */
   const [lowImpactMode, setLowImpactMode] = React.useState(false);
+  /** G8: инвентарь зала (гриф/блины/гантели/гири) — только шаг веса, не норма.
+   *  Пусто — легаси-снап по снаряду; в план пишется только при задании. */
+  const [gymInventory, setGymInventory] = React.useState(() => loadCombatInventory());
+  /** G17: личный потолок ударной нагрузки; не входит в план/id (только отображение). */
+  const [impactBudget, setImpactBudget] = React.useState<number | null>(() => readCombatImpactBudget().plyoPerWeek);
+  const [impactBudgetInput, setImpactBudgetInput] = React.useState<string>(() =>
+    String(readCombatImpactBudget().plyoPerWeek ?? ''),
+  );
   /** G11: режим «в сезоне» — 1–2 силовые сессии, объём ≤40% бюджета. */
   const [seasonMode, setSeasonMode] = React.useState<'off' | 'in_season'>('off');
   const [inSeasonSessions, setInSeasonSessions] = React.useState<1 | 2>(2);
@@ -614,6 +691,12 @@ export const CombatConstructor: React.FC = () => {
       if (!payload) return;
       if (payload.kind === 'combat_cycle' && payload?.data?.cycleId) applyCombatCycle(String(payload.data.cycleId));
       else if (payload.kind === 'weakpoints' && payload?.data) applyWeakpointsCombat(payload.data);
+      else if (payload.kind === 'combat_plan' && payload?.data?.planId) {
+        // G1: возврат из зоны выполнения. Мост одноразовый: снимаем payload даже
+        // при ненайденном плане, иначе тост повторялся бы на каждом монтировании.
+        applyCombatPlan(String(payload.data.planId));
+        clearPlannerApply();
+      }
     };
     try {
       route(getPlannerApply());
@@ -682,10 +765,11 @@ export const CombatConstructor: React.FC = () => {
       const raw = localStorage.getItem('he_profile_v2');
       if (!raw) return;
       const p = JSON.parse(raw);
-      const personal = p.personal || {};
-      const training = p.training || p;
-      const lifestyle = p.lifestyle || {};
-      const health = p.health || {};
+      const settings = p.settings || {};
+      const personal = { ...(p.personal || {}), ...(settings.personal || {}) };
+      const training = { ...(p.training || p), ...(settings.training || {}) };
+      const lifestyle = { ...(p.lifestyle || {}), ...(settings.lifestyle || {}) };
+      const health = { ...(p.health || {}), ...(settings.health || {}) };
       if (training.level) setLevel(training.level);
       else if (personal.level) setLevel(personal.level);
       if (personal.sex) setSex(personal.sex === 'female' ? 'female' : 'male');
@@ -729,6 +813,73 @@ export const CombatConstructor: React.FC = () => {
       setMsg('✦ Профиль подтянут');
       setTimeout(() => setMsg(''), 2600);
     } catch {}
+  };
+
+  /** G2/G13: загрузка плана/пересборка после remount — подтверждённые тестовые
+   *  веса, шаг тест-недели и точные максимумы берём из снимка плана, иначе
+   *  состояние визарда снова просило бы «впишите вес». */
+  const hydrateTestPersistenceFromPlan = (p: CombatPlan | null) => {
+    const h = combatTestPersistenceFromSnapshot((p as any)?.inputSnapshot);
+    setTestWeekEvery(h.testWeekEvery);
+    setTestWeekResults(h.testWeekResults);
+    setWorkMaxByExercise(h.workMaxByExercise);
+  };
+
+  /** Э4.1 + G1: загрузка сохранённого плана в редактор — один путь для кнопки
+   *  «📂 Загрузить» и возврата из зоны выполнения (`combat_plan`). */
+  const loadCombatPlanIntoEditor = (p: CombatPlan, note = '📂 План загружен — правьте и сохраняйте') => {
+    setPlan(p);
+    hydrateTestPersistenceFromPlan(p);
+    // PRO-7: режим «без прыжков» — часть входа плана.
+    setLowImpactMode((p as any)?.inputSnapshot?.lowImpactMode === true);
+    // G14: структурный бой — часть входа; иначе пересборка молча снимет режим.
+    setFightSim((p as any)?.inputSnapshot?.fightSim === true);
+    // G8: инвентарь зала жил в снимке, но терялся при загрузке — редактор
+    // показывал другой зал и пересобирал веса с чужим шагом.
+    const snap: any = (p as any)?.inputSnapshot;
+    if (snap && snap.equipmentInventory != null) setGymInventory(normalizeCombatInventory(snap.equipmentInventory));
+    // G11: сезонный режим — часть входов плана; без восстановления пересборка
+    // молча вернула бы полный объём и новый id.
+    setSeasonMode((p as any)?.inputSnapshot?.seasonMode === 'in_season' ? 'in_season' : 'off');
+    setInSeasonSessions((p as any)?.inputSnapshot?.inSeasonSessions === 1 ? 1 : 2);
+    go('plan');
+    doMsg(note);
+  };
+
+  /** G1: возврат «← В план» после сессии — план ищем сначала среди сохранённых,
+   *  затем среди A/B-вариантов (id варианта живёт в программе и в origin). */
+  const applyCombatPlan = (planId: string): boolean => {
+    let found: CombatPlan | null = null;
+    try {
+      found = (loadCombatPlans().find((p) => p?.id === planId) as CombatPlan | undefined) ?? null;
+    } catch {
+      found = null;
+    }
+    if (!found) {
+      try {
+        found = loadCombatVariants().find((v) => v.id === planId)?.plan ?? null;
+      } catch {
+        found = null;
+      }
+    }
+    if (!found) {
+      // Программа боя, опубликованная из «Моих программ», не является планом
+      // конструктора: честно говорим, где её открыть, а не «соберите заново».
+      try {
+        if (getUserProgram(planId)) {
+          setMsg(`Программа «${planId}» — из библиотеки: откройте «Мои программы» в тренировке`);
+          setTimeout(() => setMsg(''), 3200);
+          return false;
+        }
+      } catch {
+        /* ниже общий текст */
+      }
+      setMsg(`⚠ План «${planId}» не найден — соберите его заново`);
+      setTimeout(() => setMsg(''), 2600);
+      return false;
+    }
+    loadCombatPlanIntoEditor(found, '↩ Возврат к плану единоборств');
+    return true;
   };
 
   /** P0-7/P1-29: профильные поля входа (жир/HRV/сон/фарма/предпочтения) —
@@ -869,6 +1020,22 @@ export const CombatConstructor: React.FC = () => {
     // VBT из UI и из снимка плана убран (решение 2026-09-27): новые планы больше
     // не несут velocityLossPct/vbtHistory/velocityLossPerLift. Движки и старые
     // планы их по-прежнему читают — обратная совместимость не сломана.
+    // G2/G13: при remount/загрузке плана состояние могло сброситься — подтверждённые
+    // тестовые веса берём из снимка плана, но не затираем непустые правки пользователя.
+    const persistedTest = combatTestPersistenceFromSnapshot((plan as any)?.inputSnapshot);
+    if (testWeekEvery <= 0 && persistedTest.testWeekEvery > 0) setTestWeekEvery(persistedTest.testWeekEvery);
+    if (!Object.keys(testWeekResults).length && Object.keys(persistedTest.testWeekResults).length)
+      setTestWeekResults(persistedTest.testWeekResults);
+    if (!Object.keys(workMaxByExercise).length && Object.keys(persistedTest.workMaxByExercise).length)
+      setWorkMaxByExercise(persistedTest.workMaxByExercise);
+    const effectiveTestWeekEvery =
+      overrides?.testWeekEvery ?? (testWeekEvery > 0 ? testWeekEvery : persistedTest.testWeekEvery);
+    const effectiveTestResults =
+      overrides?.testWeekResults ??
+      (Object.keys(testWeekResults).length ? testWeekResults : persistedTest.testWeekResults);
+    const effectiveWorkMaxByExercise =
+      overrides?.workMaxByExercise ??
+      (Object.keys(workMaxByExercise).length ? workMaxByExercise : persistedTest.workMaxByExercise);
     let input: CombatInput = {
       discipline,
       goal,
@@ -893,14 +1060,11 @@ export const CombatConstructor: React.FC = () => {
       sex,
       age,
       workMax: workMax as any,
-      workMaxByExercise: Object.keys(overrides?.workMaxByExercise ?? workMaxByExercise).length
-        ? ((overrides?.workMaxByExercise ?? workMaxByExercise) as any)
+      workMaxByExercise: Object.keys(effectiveWorkMaxByExercise).length
+        ? (effectiveWorkMaxByExercise as any)
         : undefined,
-      testWeekEvery:
-        (overrides?.testWeekEvery ?? testWeekEvery) > 0 ? (overrides?.testWeekEvery ?? testWeekEvery) : undefined,
-      testWeekResults: Object.keys(overrides?.testWeekResults ?? testWeekResults).length
-        ? (overrides?.testWeekResults ?? testWeekResults)
-        : undefined,
+      testWeekEvery: effectiveTestWeekEvery > 0 ? effectiveTestWeekEvery : undefined,
+      testWeekResults: Object.keys(effectiveTestResults).length ? effectiveTestResults : undefined,
       acwr: acwr as any,
       // G3: чек-ин читается в момент клика «Собрать»; вчерашний вернёт null.
       readiness: readCombatReadiness() ?? undefined,
@@ -910,6 +1074,9 @@ export const CombatConstructor: React.FC = () => {
       avoidAxialLoad: avoidAxialLoad as any,
       lowImpactMode: lowImpactMode || undefined,
       equipment,
+      // G8: инвентарь зала пишется в снимок/снап только когда задан; без него —
+      // прежние веса, снимок и id плана байт-в-байт.
+      ...(gymInventory ? { equipmentInventory: gymInventory } : {}),
       injuries,
       mobilityRestrictions: mobility as any,
       patternId: patternId || undefined,
@@ -943,17 +1110,66 @@ export const CombatConstructor: React.FC = () => {
         } catch {}
       if (trend && trend.length) (input as any).diaryTrendCB = trend;
     } catch {}
-    // P6: per-exercise индекс (лучший e1RM 28д) — мезоцикл читает покрытие, веса не меняет
-    // G13: факт по упражнению (верх диапазона при RIR<=2) — вход прогрессии веса.
+    // P6: per-exercise индекс (лучший e1RM 28д) — мезоцикл читает покрытие, веса не меняет.
+    // G13: сам факт (верх диапазона при RIR<=2) считается ПОСЛЕ мезо-резолюции по
+    // пробному плану — двухпроходная сборка ниже; здесь только сырые логи.
+    let diaryLogs: any[] = [];
     try {
-      const { combatLastResultIndex, combatFactProgress, loadDiaryLogsCBAsync } =
+      const { combatLastResultIndex, loadDiaryLogsCBAsync } =
         await import('../../../engines/combat/combat-diary.engine');
-      const logs = await loadDiaryLogsCBAsync();
-      const idx = combatLastResultIndex(logs || []);
+      diaryLogs = (await loadDiaryLogsCBAsync()) || [];
+      const idx = combatLastResultIndex(diaryLogs);
       if (idx && Object.keys(idx).length) (input as any).diaryLastResultIndex = idx;
-      const fact = combatFactProgress(plan, logs || []);
-      if (Object.keys(fact).length) input.diaryFactProgress = fact;
     } catch {}
+    // G10: авто-делод — только по факту истории (две оценки ACWR, последний HRV,
+    // пропуски этого плана). Нет истории → триггера нет, поле не пишется.
+    try {
+      let fact: ReturnType<typeof buildCombatPlanFact> | null = null;
+      if (plan) {
+        try {
+          fact = buildCombatPlanFact({
+            plan,
+            sessions: loadSessions(),
+            startDate: plan.inputSnapshot?.startDate ?? undefined,
+            today: localIsoDate(),
+          });
+        } catch {
+          fact = null;
+        }
+      }
+      const trig = evaluateCombatDeloadTriggers({
+        acwrZones: combatAcwrZoneHistory(acwr?.zone),
+        hrvGrades: combatHrvGrades(),
+        missedSessions: fact?.missed.length ?? 0,
+      });
+      if (plan && trig.trigger) {
+        const currentWeek =
+          fact?.weeks.find((w) => w.status === 'in-progress')?.week ??
+          fact?.weeks.find((w) => w.status === 'upcoming')?.week ??
+          fact?.weeks[fact.weeks.length - 1]?.week ??
+          null;
+        const nextWeek = currentWeek != null ? Math.min(plan.weeks, currentWeek + 1) : null;
+        const prevAutoRaw = Number((plan.inputSnapshot as any)?.autoDeloadWeek);
+        const prevAuto =
+          Number.isInteger(prevAutoRaw) && prevAutoRaw >= 1 && prevAutoRaw <= plan.weeks ? prevAutoRaw : null;
+        if (prevAuto != null && nextWeek != null && nextWeek <= prevAuto + 3) {
+          // G10: не назначаем второй делод в пределах 3 недель. Если пересборка
+          // идёт на той же/более ранней неделе — сохраняем уже применённый как есть
+          // (иначе два одинаковых клика дали бы другой план).
+          if (nextWeek <= prevAuto) {
+            input.autoDeloadWeek = prevAuto;
+            input.autoDeloadAppliedWeek = prevAuto;
+            input.autoDeloadReasons = trig.reasons;
+          }
+        } else if (nextWeek != null && nextWeek > 0) {
+          input.autoDeloadWeek = nextWeek;
+          input.autoDeloadReasons = trig.reasons;
+        }
+      }
+    } catch {}
+    // G13: база ДО мезо-бампа — кап +6% факта меряется от неё, не от уже
+    // прогрессированного мезоциклом веса.
+    const preMesoInput: CombatInput = { ...input } as CombatInput;
     // P0-6: кросс-мезо только для «нового» мезоцикла — повторная сборка с теми же
     // входами не бампает веса заново (было: 10 пересборов = +25 кг) и не смешивает дисциплины
     let mesoHash: string | null = null;
@@ -991,7 +1207,36 @@ export const CombatConstructor: React.FC = () => {
         mesoHash = combatMesocycleHash(input);
       } catch {}
     }
+    // G13: два прохода — пробный план по текущей конфигурации → дневниковый факт
+    // (верх диапазона при RIR<=2) → пересборка с фактом. Мезоцикл уже применён
+    // выше и второй раз не вызывается; без факта план тот же (id/байты прежние).
     let p = buildCombatPlan(input);
+    try {
+      const fact = combatFactProgress(p, diaryLogs);
+      if (Object.keys(fact).length) {
+        // База весов pre-meso — для капа факта. Пробный план до мезо уже честно
+        // знает вес каждого id (включая групповые workMax), поэтому берём его.
+        let factBase: Record<string, number> | undefined;
+        try {
+          const baseProbe = buildCombatPlan(preMesoInput);
+          const weights: Record<string, number> = {};
+          for (const wk of baseProbe.weeksData)
+            for (const sess of wk.sessions)
+              for (const ex of sess.exercises) {
+                if (!(ex.id in weights) && Number(ex.weight) > 0) weights[ex.id] = Number(ex.weight);
+              }
+          factBase = {};
+          for (const id of Object.keys(fact)) if (weights[id] > 0) factBase[id] = weights[id];
+        } catch {
+          factBase = undefined;
+        }
+        p = buildCombatPlan({
+          ...input,
+          diaryFactProgress: fact,
+          ...(factBase && Object.keys(factBase).length ? { diaryFactBase: factBase } : {}),
+        });
+      }
+    } catch {}
     p = finalizeCombatPlan(p);
     setPlan(p);
     // №1 hard-block: при errors план показываем (красный блок), но не сохраняем,
@@ -1115,6 +1360,7 @@ export const CombatConstructor: React.FC = () => {
       const prev = h[h.length - 1];
       const rest = h.slice(0, -1);
       setPlan(prev);
+      hydrateTestPersistenceFromPlan(prev);
       try {
         saveCombatPlan(prev);
       } catch {}
@@ -1277,7 +1523,7 @@ export const CombatConstructor: React.FC = () => {
               bodyweight: null,
               goalMult: copy.goal === 'weight_cut' ? 0.92 : copy.goal === 'maintenance' ? 0.95 : 1,
             });
-        ex.weight = w;
+        ex.weight = snapCombatWeightToEquipment(newId, w, snapAny?.equipment as any, gymInventory);
         // PRO-4 review: новое упражнение — новая лестница разминки.
         // P2-review: свой вес/0 кг — кг-лестница прежнего снаряда не остаётся;
         // иначе в карточке «Отжимания» висели бы 40/60/75 кг от жима лёжа.
@@ -1288,7 +1534,10 @@ export const CombatConstructor: React.FC = () => {
           if (warmup) {
             // шаг снаряда: гантели 2 кг, гиря 8/16/24/32, штанга 2.5 (P2-review)
             const eq = snapAny?.equipment as string[] | undefined;
-            ex.warmupSets = warmup.map((st) => ({ ...st, weight: snapCombatWeightToEquipment(newId, st.weight, eq) }));
+            ex.warmupSets = warmup.map((st) => ({
+              ...st,
+              weight: snapCombatWeightToEquipment(newId, st.weight, eq, gymInventory),
+            }));
           }
         }
         ex.tempo = tempoForCB(newId, ex.role === 'primary', ex.character as any);
@@ -1319,8 +1568,9 @@ export const CombatConstructor: React.FC = () => {
   };
 
   /** PRO-7: PlanView может прислать показанный вариант — экспортируем его,
-   *  а не скрытый live-план. Без аргумента — текущая сборка. */
-  const exportToUserProgram = (p?: CombatPlan) => {
+   *  а не скрытый live-план. Без аргумента — текущая сборка. G1: для варианта
+   *  программа сохраняется под его id/именем, plan.id не мутируется. */
+  const exportToUserProgram = (p?: CombatPlan, variant?: CombatVariant) => {
     const src = p || plan;
     if (!src) return;
     // Гейт внутри функции (оборона в глубину: кнопки disabled, но прямой вызов тоже блочится)
@@ -1331,7 +1581,7 @@ export const CombatConstructor: React.FC = () => {
     }
     // P0-5: полноценный UserProgram (direction:'combat' + недельная форма) —
     // раньше объект отбраковывался saveUserProgram, а тост врал
-    const prog = combatPlanToUserProgram(src);
+    const prog = combatPlanToUserProgram(src, { id: variant?.id, title: variant?.name });
     // trySaveUserProgram честно сообщает об отказе localStorage (квота/приватный режим):
     // раньше saveUserProgram глотал исключение, и тост «Экспортировано» врал.
     const saved = trySaveUserProgram(prog);
@@ -1351,8 +1601,9 @@ export const CombatConstructor: React.FC = () => {
   };
 
   /** G1: «▶ Выполнить» — публикация ровно этой недели и переход в плеер на этом дне.
-   *  Гейт канона — в обороне в глубину: кнопка disabled, но прямой вызов тоже блочится. */
-  const startSession = ({ week, day, plan: shownPlan }: CombatSessionRequest) => {
+   *  Гейт канона — в обороне в глубину: кнопка disabled, но прямой вызов тоже блочится.
+   *  Для показанного A/B-варианта программа публикуется под id варианта. */
+  const startSession = ({ week, day, plan: shownPlan, programId, title }: CombatSessionRequest) => {
     if (startBusyRef.current) return;
     const src = shownPlan || plan;
     if (!src) return;
@@ -1363,7 +1614,7 @@ export const CombatConstructor: React.FC = () => {
     }
     startBusyRef.current = true;
     try {
-      const res = publishCombatSession(src, week, day);
+      const res = publishCombatSession(src, week, day, { programId, title });
       if (!res.ok) {
         setMsg(res.reason);
         setTimeout(() => setMsg(''), 2600);
@@ -1554,6 +1805,7 @@ export const CombatConstructor: React.FC = () => {
         workMaxByExercise: Object.keys(workMaxByExercise).length ? (workMaxByExercise as any) : undefined,
         outsideLoad: outsideEnabled && !sparringEnabled ? outside : null,
         sparringLoad: yearSparringLoad,
+        equipmentInventory: gymInventory || undefined,
         acwr: acwr as any,
         peds: extra.peds,
         pedDoses: extra.pedDoses,
@@ -1597,17 +1849,10 @@ export const CombatConstructor: React.FC = () => {
     }
     try {
       const p = JSON.parse(JSON.stringify(b.plan)) as CombatPlan;
-      setPlan(p);
-      // PRO-7: режим «без прыжков» — часть входа плана; без восстановления
-      // тумблер показывал выключено, а следующий билд возвращал прыжки.
-      setLowImpactMode((p as any)?.inputSnapshot?.lowImpactMode === true);
-      // G11: сезонный режим — часть входов плана; без восстановления пересборка
-      // молча вернула бы полный объём и новый id.
-      setSeasonMode((p as any)?.inputSnapshot?.seasonMode === 'in_season' ? 'in_season' : 'off');
-      setInSeasonSessions((p as any)?.inputSnapshot?.inSeasonSessions === 1 ? 1 : 2);
-      setFightSim((p as any)?.inputSnapshot?.fightSim === true);
-      go('plan');
-      doMsg(`📂 План блока (нед ${b.startWeek}-${b.startWeek + b.weeks - 1}) загружен в конструктор`);
+      loadCombatPlanIntoEditor(
+        p,
+        `📂 План блока (нед ${b.startWeek}-${b.startWeek + b.weeks - 1}) загружен в конструктор`,
+      );
     } catch {
       doMsg('⚠ Не удалось загрузить план блока');
     }
@@ -1634,18 +1879,79 @@ export const CombatConstructor: React.FC = () => {
     () => !!plan?.weeksData?.some((w) => w.testWeek || w.sessions.some((s) => s.sessionTag === 'test')),
     [plan],
   );
+  // G2/G7: датированный журнал 1ПМ — читаемая история последних замеров.
+  const journal1rm = React.useMemo(() => loadCombat1Rm().slice(-5).reverse(), [plan, plansTick]);
   const applyTestSuggestion = () => {
     const patch = testSuggestion.patch;
     if (!Object.keys(patch).length) return;
-    const merged = { ...workMaxByExercise };
-    for (const [id, v] of Object.entries(patch)) merged[id] = Math.max(merged[id] || 0, Number(v) || 0);
+    // G2/G7: подтверждённый тест — в датированный журнал 1ПМ (история замеров),
+    // а точные максимумы — в профиль (settings.training), не только в этот план.
+    let profileTraining: any = {};
+    try {
+      profileTraining = (getProfile()?.settings as any)?.training || {};
+    } catch {}
+    const merged = mergeCombatTestWorkMax(profileTraining.workMaxByExercise, patch, workMaxByExercise);
+    // G2/G7: дата журнала — день тестовой сессии из плана (а не день нажатия).
+    let testDate = localIsoDate();
+    try {
+      const snap: any = plan?.inputSnapshot || {};
+      const testWk = plan?.weeksData?.find((w) => w.sessions?.some((s) => s.sessionTag === 'test'));
+      const testSess = testWk?.sessions.find((s) => s.sessionTag === 'test');
+      if (snap.startDate && testWk && testSess) {
+        const start = new Date(`${snap.startDate}T00:00:00`);
+        if (!Number.isNaN(start.getTime())) {
+          const monday = new Date(start);
+          monday.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+          const dt = new Date(monday);
+          dt.setDate(monday.getDate() + (Number(testWk.week || 1) - 1) * 7 + (Number(testSess.day || 1) - 1));
+          if (dt < start) dt.setDate(dt.getDate() + 7);
+          const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+          if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) testDate = iso;
+        }
+      }
+    } catch {
+      /* fallback — сегодня */
+    }
+    let journalFailed = 0;
+    for (const [id, v] of Object.entries(patch)) {
+      const weightKg = Number(v);
+      if (!(weightKg > 0)) continue;
+      try {
+        if (!addCombat1Rm({ date: testDate, exerciseId: id, weightKg, reps: 1, source: 'test_week' }))
+          journalFailed += 1;
+      } catch {
+        journalFailed += 1;
+      }
+    }
+    let profileFailed = false;
+    try {
+      updateSection('training', {
+        workMaxByExercise: merged,
+        workMax: exerciseWorkMaxToMuscle(merged, profileTraining.workMax || {}),
+      });
+    } catch {
+      profileFailed = true;
+    }
     // Факт теста живёт в снимке входа: пересборка не должна снова просить
     // «впишите вес» для уже подтверждённого упражнения.
     const results = { ...testWeekResults, ...patch };
     setWorkMaxByExercise(merged);
     setTestWeekResults(results);
-    doMsg(`🧪 Взято из теста: ${Object.keys(patch).length} упр. — пересобираю план`);
-    void build({ workMaxByExercise: merged, testWeekResults: results }).catch(() => {});
+    const persistWarning =
+      journalFailed || profileFailed
+        ? `⚠ Тест взят, но ${[journalFailed ? 'журнал 1ПМ не сохранён' : '', profileFailed ? 'профиль не обновлён' : '']
+            .filter(Boolean)
+            .join(' · ')}`
+        : null;
+    if (!persistWarning) doMsg(`🧪 Взято из теста: ${Object.keys(patch).length} упр. — пересобираю план`);
+    // Ошибку сохранения показываем ПОСЛЕ сборки — иначе её перекрыл бы тост «План собран».
+    void build({ workMaxByExercise: merged, testWeekResults: results })
+      .then(() => {
+        if (persistWarning) doMsg(persistWarning);
+      })
+      .catch(() => {
+        if (persistWarning) doMsg(persistWarning);
+      });
   };
   const diaryTrends = React.useMemo(() => {
     try {
@@ -2442,6 +2748,14 @@ export const CombatConstructor: React.FC = () => {
                       <b>{testSuggestion.pending.map((id) => cbExerciseName(id)).join(', ')}</b>
                     </div>
                   ) : null}
+                  {journal1rm.length ? (
+                    <div style={{ marginTop: 6, opacity: 0.9 }}>
+                      <b>Журнал 1ПМ:</b>{' '}
+                      {journal1rm
+                        .map((e) => `${cbExerciseName(e.exerciseId)} ${e.weightKg}кг×${e.reps} (${e.date})`)
+                        .join(' · ')}
+                    </div>
+                  ) : null}
                   {Object.keys(testSuggestion.patch).length ? (
                     <button
                       onClick={applyTestSuggestion}
@@ -2476,6 +2790,7 @@ export const CombatConstructor: React.FC = () => {
                 </div>
                 <div style={HINT_SM}>Пусто — доступно всё. Выбор фильтрует пул упражнений.</div>
               </Field>
+              <CbGymInventory value={gymInventory} onChange={setGymInventory} />
               <Divider />
               <Field label="Травмы — щадящий режим" hint="Снижает вес ×0.6 и повышает RIR, фильтрует опасные движения">
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -3658,8 +3973,55 @@ export const CombatConstructor: React.FC = () => {
             </InfoBanner>
           ))}
           <CbMesoCard prev={mesoPrev} nextInput={(plan.inputSnapshot as any) || {}} />
+          <Field
+            label="Личный impact-бюджет, плио-сетов/нед"
+            hint="Задаёте вы; это не медицинская норма и не порог движка"
+          >
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <input
+                type="number"
+                min={1}
+                max={200}
+                inputMode="numeric"
+                aria-label="Личный impact-бюджет, плио-сетов в неделю"
+                value={impactBudgetInput}
+                onChange={(e) => setImpactBudgetInput(e.target.value)}
+                style={{ ...INPUT, maxWidth: 140 }}
+                placeholder="не задан"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const v = Number(impactBudgetInput);
+                  const saved = saveCombatImpactBudget({
+                    plyoPerWeek: Number.isFinite(v) && v > 0 ? v : null,
+                  });
+                  setImpactBudget(saved?.plyoPerWeek ?? null);
+                  setMsg(saved?.plyoPerWeek ? 'Личный impact-бюджет сохранён' : 'Личный impact-бюджет очищен');
+                  setTimeout(() => setMsg(''), 2200);
+                }}
+                style={{ ...BTN_SMALL, minHeight: 44 }}
+              >
+                Сохранить
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearCombatImpactBudget();
+                  setImpactBudget(null);
+                  setImpactBudgetInput('');
+                  setMsg('Личный impact-бюджет очищен');
+                  setTimeout(() => setMsg(''), 2200);
+                }}
+                style={{ ...BTN_SMALL, minHeight: 44 }}
+              >
+                Очистить
+              </button>
+            </div>
+          </Field>
           <CbCampIntelCard
             plan={plan}
+            impactBudget={{ plyoPerWeek: impactBudget }}
             acwr={acwr as any}
             outsideSessions={(() => {
               const snap: any = plan.inputSnapshot || {};
@@ -3740,22 +4102,7 @@ export const CombatConstructor: React.FC = () => {
                   <span style={{ fontSize: 12, color: '#fff', flex: 1, minWidth: 140 }}>
                     {sp.discipline} · {sp.weeks} нед · {sp.patternId} · {sp.validation?.ok ? '✅' : '⚠'}
                   </span>
-                  <button
-                    data-cb="plan-load"
-                    style={BTN}
-                    onClick={() => {
-                      const p = sp as CombatPlan;
-                      setPlan(p);
-                      // PRO-7: восстановить lowImpactMode из снимка загруженного плана
-                      setLowImpactMode((p as any)?.inputSnapshot?.lowImpactMode === true);
-                      // G11: сезонный режим — часть входов плана; без восстановления пересборка
-                      // молча вернула бы полный объём и новый id.
-                      setSeasonMode((p as any)?.inputSnapshot?.seasonMode === 'in_season' ? 'in_season' : 'off');
-                      setInSeasonSessions((p as any)?.inputSnapshot?.inSeasonSessions === 1 ? 1 : 2);
-                      go('plan');
-                      doMsg('📂 План загружен — правьте и сохраняйте');
-                    }}
-                  >
+                  <button data-cb="plan-load" style={BTN} onClick={() => loadCombatPlanIntoEditor(sp as CombatPlan)}>
                     📂 Загрузить
                   </button>
                   <button

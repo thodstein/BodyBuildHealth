@@ -21,6 +21,10 @@ export interface CombatInput {
   sex?: 'male' | 'female';
   age?: number;
   equipment?: string[];
+  /** G8: инвентарь зала (гриф/блины/гантели/гири/резинки) — шаг веса, не
+   *  медицинская норма. `null`/undefined — прежний снап по классу снаряда и
+   *  прежний id плана; в снимок/id попадает только при заданном инвентаре. */
+  equipmentInventory?: import('./combat-inventory').CombatInventory | null;
   injuries?: any[];
   mobilityRestrictions?: string[];
   favoriteExercises?: string[];
@@ -43,12 +47,24 @@ export interface CombatInput {
   /** G2: фактический вес, вписанный в тестовую сессию (id → кг). Позволяет
    *  пересобрать план, не теряя уже введённый тест. */
   testWeekResults?: Record<string, number>;
+  /** G10: неделя авто-делода (1..weeks) из триггеров мониторинга (ACWR/HRV/
+   *  пропуски). Форсирует делод и сдвиг фаз ATR после неё; без поля план
+   *  байт-в-байт прежний. */
+  autoDeloadWeek?: number;
+  /** G10: причины авто-делода — только для строки rationale, не нормативы. */
+  autoDeloadReasons?: string[];
+  /** G10: неделя авто-делода, уже применённая в прошлом плане. Пересборка
+   *  сохраняет её как есть и не назначает новый делод в пределах 3 недель. */
+  autoDeloadAppliedWeek?: number;
   /** G13: дневниковый факт по упражнению (верх диапазона при RIR<=2) — вход
    *  прогрессии; в снимок/id не попадает (как diaryTrendCB). */
   diaryFactProgress?: Record<
     string,
     { lastWeight: number; lastReps: number; lastRir: number; date: string; topOfRange: boolean }
   >;
+  /** G13: база веса ДО мезо-бампа (id → кг) — чтобы кап +6% факта считался от
+   *  исходной базы, а не от уже прогрессированного мезоциклом веса. */
+  diaryFactBase?: Record<string, number>;
   /** G14: структурный блок «раунды/EMOM» в кондиции (без новых нормативов). */
   fightSim?: boolean;
   dupMode?: 'off' | 'power_endurance' | 'heavy_light' | 'conjugate';

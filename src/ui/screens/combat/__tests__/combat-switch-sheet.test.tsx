@@ -341,7 +341,7 @@ describe('P2-review: своп на свой вес не оставляет кг-
 
   it('source-guard: ветка «вес ≤0 → warmupSets=[]» и снап rescaled-лестницы', () => {
     expect(SRC).toMatch(/if \(!\(w > 0\)\) \{\s*ex\.warmupSets = \[\];/);
-    expect(SRC).toMatch(/snapCombatWeightToEquipment\(newId, st\.weight, eq\)/);
+    expect(SRC).toMatch(/snapCombatWeightToEquipment\(newId, st\.weight, eq(, gymInventory)?\)/);
   });
 
   it('DOM: замена жима на «Отжимания от пола» → 0 кг и пустая разминка', async () => {

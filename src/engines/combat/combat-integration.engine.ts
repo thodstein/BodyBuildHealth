@@ -5,11 +5,30 @@
 import type { CombatPlan } from './combat.types';
 import { cbSessionTagName, combatCue, combatStatus } from './combat-builder.engine';
 import { formatCombatWarmup } from './combat-warmup.engine';
+import { formatCombatFightSimLine } from './combat-fight-sim.engine';
 import { COMBAT_PCT_MAX, COMBAT_PCT_MIN } from './combat-pct';
 import type { SparringLoad } from './combat-sparring.engine';
-import { weightCutNutritionForWeek, weightCutFiberForWeek, weightCutOrsProtocol, combatWeightCutToMealInput } from './combat-weight-cut.engine';
+import {
+  weightCutNutritionForWeek,
+  weightCutFiberForWeek,
+  weightCutOrsProtocol,
+  combatWeightCutToMealInput,
+} from './combat-weight-cut.engine';
 
-export function combatToNutritionPayload(plan: CombatPlan): { kcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null; fiberG: number | null; waterMl: number | null; sodiumMg: number | null; weeklyTrainingKcal?: number | null; note: string; weighInType?: string; orsMmol?: number; mealInput?: any } {
+export function combatToNutritionPayload(plan: CombatPlan): {
+  kcal: number | null;
+  proteinG: number | null;
+  carbsG: number | null;
+  fatG: number | null;
+  fiberG: number | null;
+  waterMl: number | null;
+  sodiumMg: number | null;
+  weeklyTrainingKcal?: number | null;
+  note: string;
+  weighInType?: string;
+  orsMmol?: number;
+  mealInput?: any;
+} {
   const snap: any = plan.inputSnapshot || {};
   const rawBw = Number(snap.bodyweightKg ?? snap.bodyweight);
   const bw = Number.isFinite(rawBw) && rawBw > 30 ? rawBw : null;
@@ -19,8 +38,14 @@ export function combatToNutritionPayload(plan: CombatPlan): { kcal: number | nul
   // а payload уходит в IndividualPlanContext и применяет macros пользователю.
   if (bw == null) {
     return {
-      kcal: null, proteinG: null, carbsG: null, fatG: null, fiberG: null,
-      waterMl: null, sodiumMg: null, weeklyTrainingKcal: null,
+      kcal: null,
+      proteinG: null,
+      carbsG: null,
+      fatG: null,
+      fiberG: null,
+      waterMl: null,
+      sodiumMg: null,
+      weeklyTrainingKcal: null,
       note: 'Укажите вес тела в антропометрии — КБЖУ моста не рассчитаны',
     };
   }
@@ -58,13 +83,19 @@ export function combatToNutritionPayload(plan: CombatPlan): { kcal: number | nul
   // (конвенция проекта «kcal из формулы макросов»), а недельный расход вынесен
   // в отдельное честное поле и в note (плюс TDEE — как и была обещана строка).
   const weeklyTrainingKcal = Math.round(avgSets * 38);
-  const protein = Math.round(bw * ((plan.goal === 'weight_cut') ? 2.3 : 2.0));
-  const carbs = Math.round(bw * ((plan.goal === 'weight_cut') ? 3 : 5));
+  const protein = Math.round(bw * (plan.goal === 'weight_cut' ? 2.3 : 2.0));
+  const carbs = Math.round(bw * (plan.goal === 'weight_cut' ? 3 : 5));
   const fat = Math.round(bw * (sex === 'female' ? 0.8 : 0.6));
   const kcal = protein * 4 + carbs * 4 + fat * 9;
   return {
-    kcal, proteinG: protein, carbsG: carbs, fatG: fat, fiberG: 28,
-    waterMl: Math.round(bw * 35), sodiumMg: 5000, weeklyTrainingKcal,
+    kcal,
+    proteinG: protein,
+    carbsG: carbs,
+    fatG: fat,
+    fiberG: 28,
+    waterMl: Math.round(bw * 35),
+    sodiumMg: 5000,
+    weeklyTrainingKcal,
     note: `Оценка под план ${plan.discipline} avg ${Math.round(avgSets)} сетов/нед · расход зала ~${weeklyTrainingKcal} ккал/нед — прибавь к своему TDEE; дневная цель ${kcal} ккал = P${protein}/C${carbs}/F${fat} (Atwater)`,
   };
 }
@@ -81,36 +112,67 @@ function outsideSessionsPerWeek(plan: CombatPlan): number {
   return clamp(sparring.hardSparSessions) + clamp(sparring.techSparSessions) + clamp(sparring.wrestlingSessions);
 }
 
-export function combatToCardioPayload(plan: CombatPlan): { zone2MinPerWeek: number; hiitSessions: number; totalConditioningMin: number; outsideLoad: number | null; needsAerobicMaintenance: boolean } | null {
+export function combatToCardioPayload(
+  plan: CombatPlan,
+): {
+  zone2MinPerWeek: number;
+  hiitSessions: number;
+  totalConditioningMin: number;
+  outsideLoad: number | null;
+  needsAerobicMaintenance: boolean;
+} | null {
   const cond = (plan as any).conditioning as { sessions: any[][] } | null | undefined;
   const snapOutside = (plan.inputSnapshot as any)?.outsideLoad;
-  const snapLoad = typeof snapOutside === 'number' ? snapOutside
-    : snapOutside && typeof snapOutside === 'object'
-      ? Math.round((snapOutside.sessionsPerWeek || 0) * (snapOutside.avgDurationMin || 0) * (snapOutside.avgSRPE || 0))
-      : null;
+  const snapLoad =
+    typeof snapOutside === 'number'
+      ? snapOutside
+      : snapOutside && typeof snapOutside === 'object'
+        ? Math.round(
+            (snapOutside.sessionsPerWeek || 0) * (snapOutside.avgDurationMin || 0) * (snapOutside.avgSRPE || 0),
+          )
+        : null;
   const outsideLoad = (plan as any).outsideMetrics?.weeklyLoad ?? snapLoad ?? null;
   if (!cond) {
     // даже без кондиции — даём maintenance Zone2 если высокая внезальная (P0-2)
     const outsideSessions = outsideSessionsPerWeek(plan);
-    if (outsideSessions >= 5) return { zone2MinPerWeek: 30, hiitSessions: 0, totalConditioningMin: 30, outsideLoad, needsAerobicMaintenance: true };
+    if (outsideSessions >= 5)
+      return {
+        zone2MinPerWeek: 30,
+        hiitSessions: 0,
+        totalConditioningMin: 30,
+        outsideLoad,
+        needsAerobicMaintenance: true,
+      };
     return null;
   }
-  let zone2 = 0; let hiit = 0; let total = 0;
-  for (const week of cond.sessions) for (const s of (week as any[])) {
-    if ((s as any).modality === 'aerobic') zone2 += (s as any).durationMin || 0;
-    if ((s as any).modality === 'alactic' || (s as any).modality === 'lactic') hiit += 1;
-    total += (s as any).durationMin || 0;
-  }
+  let zone2 = 0;
+  let hiit = 0;
+  let total = 0;
+  for (const week of cond.sessions)
+    for (const s of week as any[]) {
+      if ((s as any).modality === 'aerobic') zone2 += (s as any).durationMin || 0;
+      if ((s as any).modality === 'alactic' || (s as any).modality === 'lactic') hiit += 1;
+      total += (s as any).durationMin || 0;
+    }
   const weeks = (plan as any).weeks || 1;
   const outsideSessions = outsideSessionsPerWeek(plan);
-  return { zone2MinPerWeek: Math.round(zone2 / weeks), hiitSessions: Math.round(hiit / weeks), totalConditioningMin: Math.round(total / weeks), outsideLoad, needsAerobicMaintenance: outsideSessions >= 5 };
+  return {
+    zone2MinPerWeek: Math.round(zone2 / weeks),
+    hiitSessions: Math.round(hiit / weeks),
+    totalConditioningMin: Math.round(total / weeks),
+    outsideLoad,
+    needsAerobicMaintenance: outsideSessions >= 5,
+  };
 }
 
 // ── P2: типизированные исходящие (тот же канал localStorage + he-combat-updated,
 // потребители: IndividualPlanContext слушает he-combat-updated, CardioConstructor читает payload) ──
 /** Питание → IndividualPlanContext (слушатель `he-combat-updated`, ключ `he_combat_nutrition_payload`). */
 export type CombatNutritionPayload = ReturnType<typeof combatToNutritionPayload> & {
-  planId: string; bodyweight: number; discipline: string; goal: string;
+  planId: string;
+  bodyweight: number;
+  discipline: string;
+  goal: string;
 };
 /** Кардио → CardioConstructor (читает `he_combat_cardio_payload`, кнопка «Применить Zone2»). */
 export type CombatCardioPayload = NonNullable<ReturnType<typeof combatToCardioPayload>> & {
@@ -132,13 +194,51 @@ function combatPhaseToUserPhase(p: string): UserPhase {
   return 'accumulation';
 }
 
-export function combatPlanToUserProgram(plan: CombatPlan): any {
+/**
+ * G14: формат боя по неделям из уже посчитанных кондиционных сессий.
+ * Строка — канон `formatCombatFightSimLine`; разные форматы недели склеиваются « · ».
+ * Пустая мапа не пишется в combatMeta: старые планы остаются байт-в-байт.
+ */
+function combatFightSimByWeek(plan: CombatPlan): Record<number, string> {
+  const byWeek: Record<number, string> = {};
+  const conditioning = (plan as any).conditioning as { sessions?: any[][] } | null | undefined;
+  const sessions = Array.isArray(conditioning?.sessions) ? (conditioning!.sessions as any[][]) : [];
+  sessions.forEach((week, index) => {
+    const lines: string[] = [];
+    for (const session of week || []) {
+      const line = formatCombatFightSimLine(session?.fightSim);
+      if (line && !lines.includes(line)) lines.push(line);
+    }
+    if (lines.length > 0) byWeek[index + 1] = lines.join(' · ');
+  });
+  return byWeek;
+}
+
+/**
+ * G1: идентичность программы для запуска/экспорта. Опции нужны, когда план
+ * показан как сохранённый A/B-вариант: программа должна лечь в библиотеку под
+ * id варианта, а сам план (`plan.id`, id сессий/блоков) не мутируется.
+ * Пустые opts — прежнее поведение (id/title из плана).
+ */
+export interface CombatProgramIdentityOptions {
+  id?: string;
+  title?: string;
+}
+
+export function combatPlanToUserProgram(plan: CombatPlan, opts: CombatProgramIdentityOptions = {}): any {
   const snap: any = plan.inputSnapshot || {};
-  const weeks = (plan.weeksData || []).map(w => ({
+  // G14: строка формата боя по неделям — метаданные программы, а не UI-состояние.
+  const fightSimByWeek = combatFightSimByWeek(plan);
+  const variantTitle = typeof opts.title === 'string' ? opts.title.trim() : '';
+  const programId = typeof opts.id === 'string' && opts.id.trim() ? opts.id.trim() : plan.id;
+  const programTitle = variantTitle
+    ? `Единоборства ${plan.discipline} · ${variantTitle}`
+    : `Единоборства ${plan.discipline} ${plan.weeks}нед`;
+  const weeks = (plan.weeksData || []).map((w) => ({
     week: w.week,
     phase: combatPhaseToUserPhase(w.phase),
     deload: !!w.deload,
-    sessions: (w.sessions || []).map(s => {
+    sessions: (w.sessions || []).map((s) => {
       const tag = String(s.sessionTag || '');
       // G5: разминка сессии — готовая строка для UserSession.warmup (поле уже
       // существует в типе ручной программы), без отдельных блоков/сетов.
@@ -156,26 +256,36 @@ export function combatPlanToUserProgram(plan: CombatPlan): any {
         // ставил дни подряд от startDate и терял расписание программы.
         dayOfWeek: Math.max(0, Math.min(6, (s.day || 1) - 1)),
         blocks: (s.exercises || []).map((e, ei) => {
-          const sets = (e.workSets || []).map(st => {
+          const sets = (e.workSets || []).map((st) => {
             // G2: pct из плана дублирует кг (weight остаётся). Store валидирует
             // pctOf1RM в 0.3..1.1 — вне границ процент не публикуем, а не ломаем
             // программу; сет всё равно несёт кг.
             const pct = typeof st.pct === 'number' && Number.isFinite(st.pct) ? Math.round(st.pct) : null;
             const pctValid = pct != null && pct >= COMBAT_PCT_MIN && pct <= COMBAT_PCT_MAX;
+            // G15: целевая скорость — только осмысленный диапазон VBT (0 < v ≤ 5),
+            // иначе undefined: выдуманный ориентир хуже его отсутствия.
+            const rawVelocity = Number(st.targetVelocity);
+            const targetVelocity =
+              Number.isFinite(rawVelocity) && rawVelocity > 0 && rawVelocity <= 5
+                ? Math.round(rawVelocity * 100) / 100
+                : undefined;
             return {
               reps: st.reps,
               rir: st.rir,
               weight: st.weight,
               ...(st.tempo ? { tempo: st.tempo } : {}),
               ...(st.restSeconds != null ? { restSec: st.restSeconds } : {}),
-              ...(st.holdSeconds != null ? { holdSeconds: st.holdSeconds } : {}),
+              ...((st.holdSeconds ?? (e as any).holdSeconds) != null
+                ? { holdSeconds: st.holdSeconds ?? (e as any).holdSeconds }
+                : {}),
               ...(pctValid ? { pctOf1RM: (pct as number) / 100, weightMode: 'pct' as const } : {}),
+              ...(targetVelocity != null ? { velocityMs: targetVelocity } : {}),
             };
           });
           // План сам знает, где вес 0 — это своё тело: regex по имени не ловил
           // deadbug/лодочку/изометрии шеи, и плеер не давал завершить сессию.
-          const bodyweight = sets.length > 0 && sets.every(st => Number(st.weight) <= 0);
-          const warmupSets = (e.warmupSets || []).map(wu => ({ load: wu.weight, reps: wu.reps }));
+          const bodyweight = sets.length > 0 && sets.every((st) => Number(st.weight) <= 0);
+          const warmupSets = (e.warmupSets || []).map((wu) => ({ load: wu.weight, reps: wu.reps }));
           // G6: техника и статус — в одной заметке, но из разных полей (не теряем ни то, ни другое).
           const cue = combatCue(e);
           const status = combatStatus(e);
@@ -186,6 +296,9 @@ export function combatPlanToUserProgram(plan: CombatPlan): any {
             muscle: e.group,
             role: e.role,
             character: e.character,
+            // G6: техника — отдельным полем (`UserBlock.technique` → runtime `technique`),
+            // note остаётся «cue · status» для прежних потребителей.
+            ...(cue ? { technique: cue } : {}),
             note: [cue, status].filter(Boolean).join(' · ') || undefined,
             sets,
             ...(bodyweight ? { isBodyweight: true } : {}),
@@ -198,13 +311,17 @@ export function combatPlanToUserProgram(plan: CombatPlan): any {
   const firstWeek = plan.weeksData?.[0];
   const daysPerWeek = Math.max(1, Math.min(7, firstWeek?.sessions?.length || snap.daysPerWeek || 3));
   const microcycleTemplate = {
-    daySlots: (firstWeek?.sessions || []).map((s, i) => ({ day: i + 1, label: s.sessionTag || `День ${i + 1}`, muscles: [] })),
+    daySlots: (firstWeek?.sessions || []).map((s, i) => ({
+      day: i + 1,
+      label: s.sessionTag || `День ${i + 1}`,
+      muscles: [],
+    })),
   };
   const now = new Date().toISOString();
   return {
     meta: {
-      id: plan.id,
-      title: `Единоборства ${plan.discipline} ${plan.weeks}нед`,
+      id: programId,
+      title: programTitle,
       author: 'BioStack',
       goal: plan.goal,
       level: plan.level,
@@ -232,6 +349,8 @@ export function combatPlanToUserProgram(plan: CombatPlan): any {
         weeks: plan.weeks,
         lowImpactMode: snap.lowImpactMode === true,
         impactLoad: plan.impactLoad ?? null,
+        // G14: строка формата боя по неделям — переживает перепубликацию в runtime.
+        ...(Object.keys(fightSimByWeek).length > 0 ? { fightSimByWeek } : {}),
       },
     },
   };

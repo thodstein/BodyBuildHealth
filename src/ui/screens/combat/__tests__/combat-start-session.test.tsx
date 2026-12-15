@@ -12,9 +12,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { CombatPlanView } from '../CombatPlanView';
-import { buildCombatSessionLaunch, publishCombatSession } from '../combat-start-session';
+import { buildCombatSessionLaunch, publishCombatSession, COMBAT_SESSION_ORIGIN_KEY } from '../combat-start-session';
 import { buildCombatPlan } from '../../../../engines/combat/combat-builder.engine';
 import type { CombatPlan } from '../../../../engines/combat/combat.types';
+import { loadCombatVariants, variantFromPlan } from '../../../../engines/combat/combat-variants';
+import { getUserProgram } from '../../../../engines/user-program/program-store';
 import { PL_RUNTIME_KEY } from '../../../../core/pl-runtime-events';
 import { PLAN_DAY_SELECTION_KEY, readPlanDaySelection } from '../../../../core/plan-day-selection';
 import { PL_RUNTIME_SRC_KEY, readPlanRuntimeSource } from '../../../../engines/user-program/plan-auto-advance';
@@ -101,6 +103,28 @@ describe('G1 CombatPlanView: «▶ Выполнить»', () => {
       expect(container.querySelector(`.${cls}`), cls).not.toBeNull();
     }
   });
+
+  it('G1 восстановленный вариант: «Выполнить» и «В программу» несут id/имя варианта', () => {
+    const onStartSession = vi.fn();
+    const onExportProgram = vi.fn();
+    renderPlanView({ onStartSession, onExportProgram });
+    fireEvent.change(screen.getByLabelText('Название варианта'), { target: { value: 'Вариант X' } });
+    fireEvent.click(screen.getByText('💾 Сохранить вариант'));
+    const variant = loadCombatVariants()[0]!;
+    expect(variant).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Вернуть Вариант X'));
+    expect(screen.getByText(/Показан сохранённый вариант/)).toBeTruthy();
+
+    const first = PLAN.weeksData[0]!.sessions[0]!;
+    fireEvent.click(screen.getByRole('button', { name: /Выполнить/ }));
+    expect(onStartSession).toHaveBeenCalledWith(
+      expect.objectContaining({ week: 1, day: first.day, programId: variant.id, title: 'Вариант X' }),
+    );
+
+    fireEvent.click(screen.getByText('✦ В программу'));
+    expect(onExportProgram).toHaveBeenCalled();
+    expect(onExportProgram.mock.calls[0]![1]).toMatchObject({ id: variant.id, name: 'Вариант X' });
+  });
 });
 
 describe('G1 buildCombatSessionLaunch', () => {
@@ -140,6 +164,21 @@ describe('G1 buildCombatSessionLaunch', () => {
     if (res.ok) return;
     expect(res.reason).toContain('Запуск заблокирован');
   });
+
+  it('G1 A/B-вариант: meta.id варианта, id сессий/блоков — от plan.id, план не мутирован', () => {
+    const variant = variantFromPlan(PLAN, 'Вариант A');
+    expect(variant.plan).toBe(PLAN);
+    const session = PLAN.weeksData[0]!.sessions[0]!;
+    const res = buildCombatSessionLaunch(PLAN, 1, session.day, '2026-01-05', { id: variant.id, title: variant.name });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(PLAN.id).toBe(variant.plan.id);
+    expect(res.programId).toBe(variant.id);
+    expect(res.program.meta.id).toBe(variant.id);
+    expect(res.program.meta.title).toContain('Вариант A');
+    expect(res.program.combat.weeks[0].sessions[0].id).toBe(`cbs_${PLAN.id}_1_${session.day}`);
+    expect(res.program.combat.weeks[0].sessions[0].blocks[0].id).toBe(`cbb_${PLAN.id}_1_${session.day}_0`);
+  });
 });
 
 describe('G1 publishCombatSession', () => {
@@ -163,6 +202,31 @@ describe('G1 publishCombatSession', () => {
     const source = readPlanRuntimeSource();
     expect(source).toMatchObject({ programId: PLAN.id, week: 1, startDate: '2026-01-05', enabled: true });
     expect(source?.token).toBeTruthy();
+  });
+
+  it('G1 A/B-вариант: программа под id варианта, plan.id не переписан, sidecar/origin = вариант', () => {
+    const variant = variantFromPlan(PLAN, 'Вариант A');
+    const requested = PLAN.weeksData[0]!.sessions[1]!;
+    const res = publishCombatSession(PLAN, 1, requested.day, {
+      startDate: '2026-01-05',
+      today: '2026-01-05',
+      programId: variant.id,
+      title: variant.name,
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    // План — источник, а не программа: его id и id сессий не переписаны.
+    expect(PLAN.id).toBe(variant.plan.id);
+    expect(res.programId).toBe(variant.id);
+    expect(getUserProgram(variant.id)).not.toBeNull();
+    expect(getUserProgram(PLAN.id)).toBeNull();
+    const source = readPlanRuntimeSource();
+    expect(source).toMatchObject({ programId: variant.id, week: 1, startDate: '2026-01-05' });
+    // Origin: откуда вернуться в план — id варианта, неделя и день.
+    expect(res.origin).toMatchObject({ planId: variant.id, week: 1, dayIndex: res.dayIdx });
+    expect(res.origin.dayLabel).toBeTruthy();
+    const storedOrigin = JSON.parse(localStorage.getItem(COMBAT_SESSION_ORIGIN_KEY) || 'null');
+    expect(storedOrigin).toMatchObject({ planId: variant.id, week: 1, dayIndex: res.dayIdx });
   });
 
   it('выбор дня не записался — ok:true, daySelected:false, рантайм и sidecar на месте', () => {

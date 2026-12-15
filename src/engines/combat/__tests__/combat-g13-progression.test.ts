@@ -134,6 +134,59 @@ describe('G13 · combatFactProgress — верх диапазона при RIR<=
     expect(prog.bench_bar).toMatchObject({ lastWeight: 100, lastReps: 8, topOfRange: true });
   });
 
+  it('матчит русское имя игрока («Жим лёжа») к id плана bench_bar', () => {
+    const logs = [{ date: recentDate, exerciseId: 'Жим лёжа', sets: [{ weight: 100, reps: 8, rir: 2 }] }];
+    expect(combatFactProgress(planWithRange('bench_bar', '5-8'), logs).bench_bar).toMatchObject({
+      lastWeight: 100,
+      lastReps: 8,
+      topOfRange: true,
+    });
+    const byName = [{ date: recentDate, exerciseName: 'Жим лёжа', sets: [{ weight: 100, reps: 8, rir: 2 }] }];
+    expect(combatFactProgress(planWithRange('bench_bar', '5-8'), byName).bench_bar).toMatchObject({
+      topOfRange: true,
+      lastWeight: 100,
+    });
+  });
+
+  it('rirMissing=true не даёт topOfRange, но вес/повторы остаются якорем факта', () => {
+    const prog = combatFactProgress(planWithRange('bench_bar', '5-8'), [
+      { date: recentDate, exerciseId: 'bench_bar', sets: [{ weight: 100, reps: 8, rir: 2, rirMissing: true }] },
+    ]);
+    expect(prog.bench_bar).toMatchObject({
+      lastWeight: 100,
+      lastReps: 8,
+      lastRir: -1,
+      topOfRange: false,
+    });
+    const missingPlan = build({ diaryFactProgress: prog as any });
+    expect(exerciseOf(missingPlan, 'bench_bar', 1)?.weight).toBe(100); // шага нет
+    const okPlan = build({ diaryFactProgress: factMap('bench_bar') as any });
+    expect(exerciseOf(okPlan, 'bench_bar', 1)?.weight).toBe(102.5); // RIR2 → шаг
+  });
+
+  it('G13 кап +6% — от pre-meso базы: 100 + факт 105 после мезо-бампа ≤106%, не 107.5', () => {
+    const baseInput: CombatInput = {
+      ...base,
+      workMaxByExercise: { bench_bar: 100 } as any,
+      diaryFactProgress: undefined,
+    } as CombatInput;
+    const prev = buildCombatPlan(baseInput);
+    const meso = applyCombatMesocycle(prev, baseInput) as CombatInput;
+    expect((meso as any).workMaxByExercise?.bench_bar).toBe(102.5);
+    const facts = factMap('bench_bar', { lastWeight: 105, lastReps: 10 }) as any;
+    const capped = buildCombatPlan({
+      ...meso,
+      diaryFactProgress: facts,
+      diaryFactBase: { bench_bar: 100 },
+    } as CombatInput);
+    const cappedWeight = exerciseOf(capped, 'bench_bar', 1)?.weight;
+    expect(cappedWeight).toBeLessThanOrEqual(106);
+    expect(cappedWeight).toBe(105);
+    // без pre-meso базы кап считается от 102.5 и даёт 107.5 — регресс-маркер
+    const uncapped = buildCombatPlan({ ...meso, diaryFactProgress: facts } as CombatInput);
+    expect(exerciseOf(uncapped, 'bench_bar', 1)?.weight).toBe(107.5);
+  });
+
   it('нет плана/логов/диапазона — {}', () => {
     const logs = [{ date: recentDate, exerciseId: 'bench_bar', sets: [{ weight: 100, reps: 8, rir: 2 }] }];
     expect(combatFactProgress(null, logs)).toEqual({});

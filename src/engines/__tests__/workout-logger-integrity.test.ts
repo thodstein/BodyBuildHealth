@@ -15,7 +15,9 @@ import {
   loadSessions,
   logSet,
   startSession,
+  workoutLogToSession,
 } from '../workout-logger.engine';
+import { sessionToWorkoutLog } from '../strength-diary.engine';
 
 const fresh = () =>
   addExerciseToSession(startSession('Upper', 1), {
@@ -62,6 +64,37 @@ describe('finishSession — идемпотентность и длительно
     const mm = String(startMin % 60).padStart(2, '0');
     const finished = finishSession({ ...fresh(), startTime: `${hh}:${mm}` }, '');
     expect(finished.durationMin).toBeLessThanOrEqual(360);
+  });
+});
+
+describe('G9: холд подхода — нормализация и round-trip', () => {
+  it('holdSec 1..600 нормализуется, пишется в живую сессию и историю', () => {
+    const logged = logSet(fresh(), 0, { ...setOf(1, 0, 1), bodyweight: true, holdSec: 45 });
+    expect(logged.success).toBe(true);
+    expect(logged.session.exercises[0].sets[0].holdSec).toBe(45);
+
+    const finished = finishSession(logged.session, '');
+    expect(loadSessions()[0].exercises[0].sets[0].holdSec).toBe(45);
+  });
+
+  it('холд вне 1..600 (0/900/пусто) не превращается в выдуманные секунды', () => {
+    const zero = logSet(fresh(), 0, { ...setOf(1, 80, 8), holdSec: 0 });
+    expect(zero.session.exercises[0].sets[0].holdSec).toBeUndefined();
+
+    const huge = logSet(fresh(), 0, { ...setOf(1, 80, 8), holdSec: 900 });
+    expect(huge.session.exercises[0].sets[0].holdSec).toBe(600);
+
+    const blank = logSet(fresh(), 0, { ...setOf(1, 80, 8), holdSec: undefined });
+    expect(blank.session.exercises[0].sets[0].holdSec).toBeUndefined();
+  });
+
+  it('сессия → журнал → сессия сохраняет holdSec (дневник не теряет изометрию)', () => {
+    const logged = logSet(fresh(), 0, { ...setOf(1, 0, 1), bodyweight: true, holdSec: 20 }).session;
+    const workoutLog = sessionToWorkoutLog(logged);
+    expect(workoutLog.exercises[0].sets[0].holdSec).toBe(20);
+
+    const mirrored = workoutLogToSession(workoutLog);
+    expect(mirrored.exercises[0].sets[0].holdSec).toBe(20);
   });
 });
 
