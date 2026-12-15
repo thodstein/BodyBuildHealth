@@ -112,9 +112,7 @@ function outsideSessionsPerWeek(plan: CombatPlan): number {
   return clamp(sparring.hardSparSessions) + clamp(sparring.techSparSessions) + clamp(sparring.wrestlingSessions);
 }
 
-export function combatToCardioPayload(
-  plan: CombatPlan,
-): {
+export function combatToCardioPayload(plan: CombatPlan): {
   zone2MinPerWeek: number;
   hiitSessions: number;
   totalConditioningMin: number;
@@ -199,6 +197,22 @@ function combatPhaseToUserPhase(p: string): UserPhase {
  * Строка — канон `formatCombatFightSimLine`; разные форматы недели склеиваются « · ».
  * Пустая мапа не пишется в combatMeta: старые планы остаются байт-в-байт.
  */
+/** G14: дни недели (0=Пн), к которым относится fightSim-строка (suggestedDays). */
+function combatFightSimDaysByWeek(plan: CombatPlan): Record<number, number[]> {
+  const out: Record<number, number[]> = {};
+  const conditioning = (plan as any).conditioning as { sessions?: any[][] } | null | undefined;
+  const sessions = Array.isArray(conditioning?.sessions) ? (conditioning!.sessions as any[][]) : [];
+  sessions.forEach((week, index) => {
+    const days = new Set<number>();
+    for (const session of week || []) {
+      if (!session?.fightSim) continue;
+      for (const d of session.suggestedDays || []) if (Number.isInteger(d) && d >= 0 && d <= 6) days.add(d);
+    }
+    if (days.size > 0) out[index + 1] = [...days].sort((a, b) => a - b);
+  });
+  return out;
+}
+
 function combatFightSimByWeek(plan: CombatPlan): Record<number, string> {
   const byWeek: Record<number, string> = {};
   const conditioning = (plan as any).conditioning as { sessions?: any[][] } | null | undefined;
@@ -229,6 +243,7 @@ export function combatPlanToUserProgram(plan: CombatPlan, opts: CombatProgramIde
   const snap: any = plan.inputSnapshot || {};
   // G14: строка формата боя по неделям — метаданные программы, а не UI-состояние.
   const fightSimByWeek = combatFightSimByWeek(plan);
+  const fightSimDaysByWeek = combatFightSimDaysByWeek(plan);
   const variantTitle = typeof opts.title === 'string' ? opts.title.trim() : '';
   const programId = typeof opts.id === 'string' && opts.id.trim() ? opts.id.trim() : plan.id;
   const programTitle = variantTitle
@@ -351,6 +366,7 @@ export function combatPlanToUserProgram(plan: CombatPlan, opts: CombatProgramIde
         impactLoad: plan.impactLoad ?? null,
         // G14: строка формата боя по неделям — переживает перепубликацию в runtime.
         ...(Object.keys(fightSimByWeek).length > 0 ? { fightSimByWeek } : {}),
+        ...(Object.keys(fightSimDaysByWeek).length > 0 ? { fightSimDaysByWeek } : {}),
       },
     },
   };

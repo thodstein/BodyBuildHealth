@@ -392,6 +392,8 @@ export interface CombatProgramBody extends Omit<BBProgramBody, 'direction'> {
     /** G14: формат боя по неделям (строка канона раундов/EMOM, `formatCombatFightSimLine`).
      *  Живёт в программе, поэтому переживает перепубликацию в runtime (`RuntimeDay.fightSim`). */
     fightSimByWeek?: Record<number, string>;
+    /** G14: дни недели (0=Пн), к которым относится строка боя; пусто = вся неделя. */
+    fightSimDaysByWeek?: Record<number, number[]>;
   };
 }
 

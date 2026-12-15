@@ -417,7 +417,7 @@ function runtimeExercisesFromBlocks(blocks: UserBlock[]): RuntimeExercise[] {
 function runtimeDaysFromUserWeek(
   week: UserWeek,
   weekNumber: number,
-  opts: { fightSimLine?: string } = {},
+  opts: { fightSimLine?: string; fightSimDays?: number[] } = {},
 ): RuntimeDay[] {
   return (week.sessions ?? []).map((session, index) => {
     const day: RuntimeDay = {
@@ -434,7 +434,11 @@ function runtimeDaysFromUserWeek(
     if (note) day.note = note;
     // G14: формат боя недели из combatMeta (переживает перепубликацию программы).
     const fightSimLine = typeof opts.fightSimLine === 'string' ? opts.fightSimLine.trim() : '';
-    if (fightSimLine) day.fightSim = { line: fightSimLine };
+    const fightDays = Array.isArray(opts.fightSimDays) ? opts.fightSimDays : [];
+    // G14: если известны дни кондиции — формат боя показываем только в эти дни,
+    // а не на каждом силовом дне недели.
+    const fightDayOk = fightDays.length === 0 || (dow != null && fightDays.includes(dow));
+    if (fightSimLine && fightDayOk) day.fightSim = { line: fightSimLine };
     const estimated = Number(session?.estimatedMin);
     if (Number.isFinite(estimated) && estimated >= 1 && estimated <= 480) day.durationMin = estimated;
     return day;
@@ -603,6 +607,13 @@ function fightSimLineForWeek(program: UserProgram, week: number): string | undef
   return typeof line === 'string' && line.trim() ? line.trim() : undefined;
 }
 
+function fightSimDaysForWeek(program: UserProgram, week: number): number[] | undefined {
+  const byWeek = program.combat?.combatMeta?.fightSimDaysByWeek;
+  if (!byWeek || typeof byWeek !== 'object') return undefined;
+  const days = (byWeek as Record<number, unknown>)[week];
+  return Array.isArray(days) ? days.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6) : undefined;
+}
+
 function resolveStartDate(opts: { startDate?: string; today?: string }): string {
   for (const candidate of [opts.startDate, opts.today]) {
     if (typeof candidate === 'string' && isIsoDate(candidate)) return candidate;
@@ -661,7 +672,8 @@ export function buildManualRuntimePayload(
     const bodyWeek = userWeeksOf(program)[week - 1];
     // Формат боя — метаданные боевого направления: в ББ/АРМ/ПЛ поля нет.
     const fightSimLine = direction === 'combat' ? fightSimLineForWeek(program, week) : undefined;
-    days = bodyWeek ? runtimeDaysFromUserWeek(bodyWeek, week, { fightSimLine }) : [];
+    const fightSimDays = direction === 'combat' ? fightSimDaysForWeek(program, week) : undefined;
+    days = bodyWeek ? runtimeDaysFromUserWeek(bodyWeek, week, { fightSimLine, fightSimDays }) : [];
   }
   if (days.length === 0) return { ok: false, reason: EMPTY_WEEK_REASON };
   // Неделя без единого подхода (пустой стартер) не должна затирать рабочий план
