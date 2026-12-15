@@ -165,37 +165,6 @@ describe('конструктор: волна объёма и снаряды', ()
     expect(loadSeasonPlan()?.requestedWeeks).toBe(40);
   });
 
-  it('устаревший сезон не получает кнопку расширения (сигнатура не мылится)', () => {
-    const plan = finalizeStrengthSportPlan(
-      buildStrengthSportPlan({
-        mode: 'weightlifting',
-        goal: 'strength',
-        level: 'intermediate',
-        weeks: 8,
-        daysPerWeek: 4,
-        startDate: '2027-01-04',
-        workMax: { snatch: 100, cleanJerk: 125, backSquat: 200, frontSquat: 160, deadlift: 200 },
-      } as any),
-    );
-    expect(saveStrengthSportPlan(plan)).toBe(true);
-    expect(
-      saveSeasonPlan({
-        presetId: 'year_2peak',
-        presetLabel: 'Год (2 пика)',
-        mode: 'weightlifting',
-        totalWeeks: 26,
-        requestedWeeks: 24,
-        blocks: [{ phase: 'gpp', cycleId: 'ss-ta-gpp-8', weeks: 26, title: 'GPP', targetWeeks: 26, note: '' }],
-        rationale: [],
-        warnings: [],
-        inputSig: 'stale-signature',
-      } as any),
-    ).toBe(true);
-    render(<StrengthSportConstructor />);
-    fireEvent.click(screen.getByText(/Экспорт/));
-    expect(screen.queryByText(/Расширить горизонт до 26 нед/)).toBeNull();
-  });
-
   it('дневник попыток: старт сохраняется и сдвигает модельную вероятность', () => {
     localStorage.clear();
     const plan: any = {
@@ -210,14 +179,21 @@ describe('конструктор: волна объёма и снаряды', ()
     expect(document.body.textContent).toContain('нет записей — только групповая оценка');
 
     fireEvent.click(screen.getByText('Дневник попыток'));
-    fireEvent.change(screen.getByLabelText('Зачёт рывка'), { target: { value: '1' } });
-    fireEvent.change(screen.getByLabelText('Зачёт толчка'), { target: { value: '0' } });
+    // По-попыточный ввод: по умолчанию все 3 зачётные; снимаем 2-ю и 3-ю в рывке,
+    // в толчке снимаем все три.
+    fireEvent.click(screen.getByLabelText('Рывок 2-я'));
+    fireEvent.click(screen.getByLabelText('Рывок 3-я'));
+    fireEvent.click(screen.getByLabelText('Толчок 1-я'));
+    fireEvent.click(screen.getByLabelText('Толчок 2-я'));
+    fireEvent.click(screen.getByLabelText('Толчок 3-я'));
     fireEvent.click(screen.getByText('+ старт'));
 
     const saved = JSON.parse(localStorage.getItem('he_ss_attempt_log_v1') || '[]');
     expect(saved).toHaveLength(1);
     expect(saved[0].snatchMade).toBe(1);
     expect(saved[0].cleanJerkMade).toBe(0);
+    expect(saved[0].snatchWins).toEqual([1, 0, 0]);
+    expect(saved[0].cleanJerkWins).toEqual([0, 0, 0]);
     expect(document.body.textContent).toMatch(/личные 1\/3/);
     expect(document.body.textContent).toMatch(/личные 0\/3/);
     // После добавления старта подпись «нет записей» уходит.

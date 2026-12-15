@@ -91,8 +91,19 @@ export interface AttemptLogEntry {
   snatchMade: number;
   /** Зачётные попытки из 3 в толчке. */
   cleanJerkMade: number;
+  /** Детализация по попыткам (1/0, длина 3): opener / 2-я / 3-я. */
+  snatchWins?: number[];
+  cleanJerkWins?: number[];
   /** Симуляция (mock): по умолчанию не идёт в статистику, пока не поправят. */
   simulated?: boolean;
+}
+
+/** 3 элемента по 0/1; undefined, если массив не передан. */
+function normalizeWins(w: unknown): number[] | undefined {
+  if (!Array.isArray(w)) return undefined;
+  const arr = w.slice(0, 3).map((v) => (Number(v) > 0 ? 1 : 0));
+  while (arr.length < 3) arr.push(0);
+  return arr;
 }
 
 export const ATTEMPT_LOG_KEY = 'he_ss_attempt_log_v1';
@@ -113,11 +124,15 @@ function isIsoDate(s: unknown): s is string {
 /** Нормализовать запись: дата обязательна, счётчики клэмпятся 0..3, simulated только true. */
 function normalizeEntry(x: any): AttemptLogEntry | null {
   if (!x || !isIsoDate(x.date)) return null;
+  const snatchWins = normalizeWins(x.snatchWins);
+  const cleanJerkWins = normalizeWins(x.cleanJerkWins);
   const entry: AttemptLogEntry = {
     date: x.date,
-    snatchMade: clampMade(x.snatchMade),
-    cleanJerkMade: clampMade(x.cleanJerkMade),
+    snatchMade: snatchWins ? snatchWins.reduce((a, b) => a + b, 0) : clampMade(x.snatchMade),
+    cleanJerkMade: cleanJerkWins ? cleanJerkWins.reduce((a, b) => a + b, 0) : clampMade(x.cleanJerkMade),
   };
+  if (snatchWins) entry.snatchWins = snatchWins;
+  if (cleanJerkWins) entry.cleanJerkWins = cleanJerkWins;
   if (x.simulated === true) entry.simulated = true;
   return entry;
 }
@@ -153,7 +168,14 @@ export function saveAttemptLog(list: AttemptLogEntry[]): boolean {
 /** Добавить старт (дата, зачёт в рывке/толчке из 3, признак симуляции) и сохранить. */
 export function pushAttemptEntry(
   list: AttemptLogEntry[],
-  entry: { date: string; snatchMade: number; cleanJerkMade: number; simulated?: boolean },
+  entry: {
+    date: string;
+    snatchMade: number;
+    cleanJerkMade: number;
+    simulated?: boolean;
+    snatchWins?: number[];
+    cleanJerkWins?: number[];
+  },
 ): AttemptLogEntry[] {
   const base = normalizeList(list);
   const added = normalizeEntry(entry);
@@ -239,6 +261,11 @@ export interface AttemptLogStats {
   snatchMade: number;
   cleanJerkAttempts: number;
   cleanJerkMade: number;
+  /** Детализация по номеру попытки (только из записей с wins). */
+  byAttempt: {
+    snatch: Array<{ attempt: 1 | 2 | 3; attempts: number; made: number }>;
+    cleanJerk: Array<{ attempt: 1 | 2 | 3; attempts: number; made: number }>;
+  };
 }
 
 export function attemptLogStats(log: AttemptLogEntry[], opts?: { includeSimulated?: boolean }): AttemptLogStats {
@@ -247,6 +274,28 @@ export function attemptLogStats(log: AttemptLogEntry[], opts?: { includeSimulate
   const cjMade = list.reduce((a, e) => a + clampMade(e.cleanJerkMade), 0);
   const attempts = list.length * 6;
   const made = snatchMade + cjMade;
+  const byAttempt = {
+    snatch: [0, 1, 2].map((i) => {
+      let a = 0;
+      let m = 0;
+      for (const e of list) {
+        if (!e.snatchWins) continue;
+        a += 1;
+        m += e.snatchWins[i] ? 1 : 0;
+      }
+      return { attempt: (i + 1) as 1 | 2 | 3, attempts: a, made: m };
+    }),
+    cleanJerk: [0, 1, 2].map((i) => {
+      let a = 0;
+      let m = 0;
+      for (const e of list) {
+        if (!e.cleanJerkWins) continue;
+        a += 1;
+        m += e.cleanJerkWins[i] ? 1 : 0;
+      }
+      return { attempt: (i + 1) as 1 | 2 | 3, attempts: a, made: m };
+    }),
+  };
   return {
     meets: list.length,
     attempts,
@@ -256,6 +305,7 @@ export function attemptLogStats(log: AttemptLogEntry[], opts?: { includeSimulate
     snatchMade,
     cleanJerkAttempts: list.length * 3,
     cleanJerkMade: cjMade,
+    byAttempt,
   };
 }
 
@@ -317,6 +367,32 @@ export function attemptLiftProbability(
       : attemptsN === 0
         ? `групповая ${Math.round(prior * 100)}% (личных попыток нет)`
         : `личные ${madeN}/${attemptsN} + группа ${Math.round(prior * 100)}% → ${Math.round(p * 100)}%`,
+  };
+}
+
+/** Постериор для конкретной попытки (opener/2-я/3-я): приор из Table 6. */
+export function attemptNumberProbability(
+  groupRows: Array<{ attempt: 1 | 2 | 3; snatch: number; cleanJerk: number }> | null | undefined,
+  stats: AttemptLogStats,
+  lift: 'snatch' | 'cleanJerk',
+  attempt: 1 | 2 | 3,
+): { p: number; prior: number; attempts: number; made: number; label: string } {
+  const row = Array.isArray(groupRows) ? groupRows.find((r) => r.attempt === attempt) : undefined;
+  const prior = row ? Math.max(0, Math.min(100, Number(row[lift]))) / 100 : 0.5;
+  const cell = stats.byAttempt[lift].find((c) => c.attempt === attempt);
+  const attempts = cell?.attempts || 0;
+  const made = cell?.made || 0;
+  const k = ATTEMPT_PRIOR_STRENGTH;
+  const p = (made + prior * k) / (attempts + k);
+  return {
+    p: Math.round(p * 1000) / 1000,
+    prior: Math.round(prior * 1000) / 1000,
+    attempts,
+    made,
+    label:
+      attempts === 0
+        ? `${attempt}-я: группа ${Math.round(prior * 100)}% (личных нет)`
+        : `${attempt}-я: личные ${made}/${attempts} + группа ${Math.round(prior * 100)}% → ${Math.round(p * 100)}%`,
   };
 }
 

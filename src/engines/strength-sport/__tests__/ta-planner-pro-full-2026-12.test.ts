@@ -12,7 +12,12 @@ import {
 import { mastersInfo } from '../strength-sport-ta-masters.engine';
 import { femaleLutealWeeks, femalePhasePlan, femaleScreen } from '../strength-sport-ta-female.engine';
 import { simulateContest } from '../strength-sport-contest-simulator.engine';
-import { betaQuantile } from '../strength-sport-attempt-log.engine';
+import {
+  attemptLogStats,
+  attemptNumberProbability,
+  betaQuantile,
+  pushAttemptEntry,
+} from '../strength-sport-attempt-log.engine';
 import { basePmFor, variantPmFactor } from '../strength-sport-pool.engine';
 import { applyVolumeWave } from '../strength-sport-volume-wave.engine';
 import {
@@ -486,6 +491,57 @@ describe('персональная вероятность попытки: дне
     expect(loadAttemptLog().length).toBe(24);
     saveAttemptLog([]);
     expect(loadAttemptLog()).toEqual([]);
+  });
+});
+
+describe('дневник попыток: детализация по номеру попытки', () => {
+  it('wins нормализуются, счётчики выводятся из них, byAttempt считает по номерам', () => {
+    localStorage.clear();
+    const list = pushAttemptEntry([], {
+      date: '2026-03-01',
+      snatchMade: 2,
+      cleanJerkMade: 1,
+      snatchWins: [1, 1, 0],
+      cleanJerkWins: [1, 0, 0],
+    } as any);
+    expect(list[0].snatchMade).toBe(2);
+    expect(list[0].cleanJerkMade).toBe(1);
+    expect(list[0].snatchWins).toEqual([1, 1, 0]);
+    const st = attemptLogStats(list);
+    expect(st.byAttempt.snatch).toEqual([
+      { attempt: 1, attempts: 1, made: 1 },
+      { attempt: 2, attempts: 1, made: 1 },
+      { attempt: 3, attempts: 1, made: 0 },
+    ]);
+    expect(st.byAttempt.cleanJerk[0]).toEqual({ attempt: 1, attempts: 1, made: 1 });
+  });
+
+  it('старые записи без wins не попадают в byAttempt', () => {
+    const st = attemptLogStats([{ date: '2026-01-01', snatchMade: 3, cleanJerkMade: 3 }]);
+    expect(st.byAttempt.snatch.every((c) => c.attempts === 0)).toBe(true);
+    expect(st.snatchMade).toBe(3);
+  });
+
+  it('постериор по номеру попытки сдвигается от группы к личным данным', () => {
+    const rows = WL_ATTEMPT_SUCCESS_BY_CLASS.male.MW;
+    const empty = attemptLogStats([]);
+    const prior3 = attemptNumberProbability(rows, empty, 'snatch', 3);
+    expect(prior3.attempts).toBe(0);
+    expect(prior3.p).toBeCloseTo(63.9 / 100, 2);
+
+    const made3 = pushAttemptEntry([], {
+      date: '2026-03-01',
+      snatchMade: 3,
+      cleanJerkMade: 0,
+      snatchWins: [1, 1, 1],
+      cleanJerkWins: [0, 0, 0],
+    } as any);
+    const st = attemptLogStats(made3);
+    const good3 = attemptNumberProbability(rows, st, 'snatch', 3);
+    expect(good3.p).toBeGreaterThan(prior3.p);
+    const badCj = attemptNumberProbability(rows, st, 'cleanJerk', 3);
+    expect(badCj.p).toBeLessThan(50.9 / 100 + 0.001);
+    expect(badCj.label).toMatch(/личные 0\/1/);
   });
 });
 

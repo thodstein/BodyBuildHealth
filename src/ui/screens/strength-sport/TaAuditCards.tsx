@@ -14,6 +14,7 @@ import {
 import {
   attemptLiftProbability,
   attemptLogStats,
+  attemptNumberProbability,
   exportAttemptLog,
   importAttemptLog,
   loadAttemptLog,
@@ -72,8 +73,8 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
   const auto = plan.autoregulation;
   // Дневник попыток: личная статистика обновляет групповую априорку (модель).
   const [attemptLog, setAttemptLog] = React.useState<AttemptLogEntry[]>(() => loadAttemptLog());
-  const [snMade, setSnMade] = React.useState(3);
-  const [cjMade, setCjMade] = React.useState(3);
+  const [snatchWins, setSnatchWins] = React.useState<number[]>([1, 1, 1]);
+  const [cjWins, setCjWins] = React.useState<number[]>([1, 1, 1]);
   const [exportFallback, setExportFallback] = React.useState<string | null>(null);
   const [importError, setImportError] = React.useState<string | null>(null);
   const [mockHint, setMockHint] = React.useState(false);
@@ -100,10 +101,13 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
   const snHasData = !!groupRows || attemptStats.snatchAttempts > 0;
   const cjHasData = !!groupRows || attemptStats.cleanJerkAttempts > 0;
   const addAttemptMeet = () => {
+    const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
     const next = pushAttemptEntry(attemptLog, {
       date: localIsoDate(new Date()),
-      snatchMade: snMade,
-      cleanJerkMade: cjMade,
+      snatchMade: sum(snatchWins),
+      cleanJerkMade: sum(cjWins),
+      snatchWins,
+      cleanJerkWins: cjWins,
     });
     setAttemptLog(next);
     setMockHint(false);
@@ -114,7 +118,10 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
   };
   const cycleEntry = (index: number, field: 'snatchMade' | 'cleanJerkMade') => {
     const cur = attemptLog[index]?.[field] ?? 0;
-    const patch = field === 'snatchMade' ? { snatchMade: (cur + 1) % 4 } : { cleanJerkMade: (cur + 1) % 4 };
+    const n = (cur + 1) % 4;
+    const wins = [n >= 1 ? 1 : 0, n >= 2 ? 1 : 0, n >= 3 ? 1 : 0];
+    const patch =
+      field === 'snatchMade' ? { snatchMade: n, snatchWins: wins } : { cleanJerkMade: n, cleanJerkWins: wins };
     setAttemptLog(updateAttemptEntry(attemptLog, index, patch));
   };
   const deleteEntry = (index: number) => {
@@ -163,8 +170,8 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
     setImportError('нет доступа к буферу обмена — импорт из JSON не выполнен');
   };
   const takeMockAttempts = () => {
-    setSnMade(3);
-    setCjMade(3);
+    setSnatchWins([1, 1, 1]);
+    setCjWins([1, 1, 1]);
     setMockHint(true);
   };
   // В карточке — последние 5 стартов с реальными индексами дневника.
@@ -419,37 +426,44 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
             )}
           </div>
           {cjHasData && <div style={{ fontSize: 10, color: TEXT_3 }}>{cjProb.label}</div>}
+          {attemptStats.byAttempt.snatch.some((c) => c.attempts > 0) && (
+            <div style={{ fontSize: 10, color: TEXT_3 }}>
+              По попыткам (модель): рывок{' '}
+              {([1, 2, 3] as const)
+                .map((a) => attemptNumberProbability(groupRows, attemptStats, 'snatch', a))
+                .map((x) => `${x.label.split(':')[0]} ${Math.round(x.p * 100)}%`)
+                .join(' · ')}
+            </div>
+          )}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <label style={{ color: TEXT_3 }}>
-              Рывок зачёт{' '}
-              <select
-                aria-label="Зачёт рывка"
-                value={snMade}
-                onChange={(e) => setSnMade(Number(e.target.value))}
-                style={{ padding: '4px 6px', borderRadius: 8 }}
-              >
-                {[0, 1, 2, 3].map((n) => (
-                  <option key={n} value={n}>
-                    {n}/3
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label style={{ color: TEXT_3 }}>
-              Толчок зачёт{' '}
-              <select
-                aria-label="Зачёт толчка"
-                value={cjMade}
-                onChange={(e) => setCjMade(Number(e.target.value))}
-                style={{ padding: '4px 6px', borderRadius: 8 }}
-              >
-                {[0, 1, 2, 3].map((n) => (
-                  <option key={n} value={n}>
-                    {n}/3
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', color: TEXT_3 }}>
+              {(
+                [
+                  ['snatch', 'Рывок', snatchWins, setSnatchWins],
+                  ['cleanJerk', 'Толчок', cjWins, setCjWins],
+                ] as const
+              ).map(([lift, label, wins, setWins]) => (
+                <div key={lift} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                  <span>{label}:</span>
+                  {[0, 1, 2].map((i) => (
+                    <label key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        aria-label={`${label} ${i + 1}-я`}
+                        checked={wins[i] === 1}
+                        onChange={(e) => {
+                          const next = [...wins];
+                          next[i] = e.target.checked ? 1 : 0;
+                          setWins(next);
+                        }}
+                      />
+                      <span style={{ fontSize: 10 }}>{i + 1}</span>
+                    </label>
+                  ))}
+                  <span style={{ fontSize: 10 }}>({wins.reduce((a, b) => a + b, 0)}/3)</span>
+                </div>
+              ))}
+            </div>
             <button onClick={addAttemptMeet} style={actionBtnStyle}>
               + старт
             </button>
