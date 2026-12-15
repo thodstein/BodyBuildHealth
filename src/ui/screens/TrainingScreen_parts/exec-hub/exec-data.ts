@@ -7,6 +7,7 @@
  * их можно проверять без рендера, и они не тянут за собой хранилище.
  */
 import { parseLocalIsoDate, isIsoDate } from '../../../../core/local-date';
+import { epley1RM } from '../../../../engines/e1rm';
 import { mondayIndex } from '../../../../engines/training-day.engine';
 import { WEEKDAY_LABELS_RU } from '../../../../engines/training-heat.engine';
 
@@ -177,7 +178,8 @@ export interface DaySummary {
 }
 
 export function daySummary(args: {
-  rows: Array<{ sets: number; reps: number; weight: number }>;
+  /** `volume` — точный тоннаж упражнения по всем `targetSets` (`planExerciseRows`). */
+  rows: Array<{ sets: number; reps: number; weight: number; volume?: number }>;
   durationMin?: number | null;
   intensity?: unknown;
 }): DaySummary {
@@ -187,8 +189,18 @@ export function daySummary(args: {
   let hasWeight = false;
   for (const row of rows) {
     sets += Math.max(0, Math.round(Number(row?.sets) || 0));
-    if (Number(row?.weight) > 0) hasWeight = true;
-    volume += (Number(row?.sets) || 0) * (Number(row?.reps) || 0) * (Number(row?.weight) || 0);
+    // Точный тоннаж по targetSets главнее «первый подход × подходы»: пирамида
+    // 10×60 + 8×80 + 6×100 — это 1840 кг, а не 10×60×3 = 1800; и вес первого
+    // подхода 0 больше не прячет веса следующих.
+    const exact = Number(row?.volume);
+    const rowVolume =
+      Number.isFinite(exact) && exact > 0
+        ? exact
+        : (Number(row?.sets) || 0) * (Number(row?.reps) || 0) * (Number(row?.weight) || 0);
+    if (rowVolume > 0) {
+      hasWeight = true;
+      volume += rowVolume;
+    }
   }
   const fromPlan = Number(args.durationMin) > 0 ? Math.round(Number(args.durationMin)) : null;
   return {
@@ -205,22 +217,65 @@ export function daySummary(args: {
 }
 
 /**
- * Даты, закрытые вручную в календаре тренировок («✓ Отм.», ключ `he_cal_manual`).
+ * Даты, закрытые вручную в календаре тренировок («✓ Отм.»).
  *
- * Ключ общий с `TrainingCalendarTab` (там он остаётся владельцем записи, и
- * трогать тот экран нельзя): читаем только для того, чтобы хаб проведения и
- * карта не объявляли «пропущенным» день, который человек уже закрыл. Объём
- * такого дня неизвестен — поэтому это ФАКТ без подходов, а не выдуманные кг.
+ * Реализация живёт в `core/calendar-marks.ts` — там же ключ и событие
+ * `he-cal-manual-changed`. Здесь реэкспорт, чтобы хаб импортировал один модуль
+ * `exec-data` и не тянул лишние зависимости.
  */
-export function readManualDoneDates(): Set<string> {
-  try {
-    const raw = localStorage.getItem('he_cal_manual');
-    const parsed = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(parsed)) return new Set();
-    return new Set(parsed.filter((value): value is string => typeof value === 'string' && isIsoDate(value)));
-  } catch {
-    return new Set();
+export { readManualDoneDates } from '../../../../core/calendar-marks';
+
+/** Последняя известная работа по упражнению из журнала (без кэша сессии). */
+export interface ExerciseLastInfo {
+  bestE1RM: number;
+  lastDate: string;
+  sessions: number;
+  volume: number;
+}
+
+/**
+ * Прогресс по упражнениям из ЖУРНАЛА (`he_workout_log_v2`), а не из кэша,
+ * который пишется только после завершения сессии. До первой тренировки блок
+ * «Прогресс по упражнениям дня» показывал «Нет данных», хотя импортированная
+ * история уже была.
+ *
+ * e1RM — канонический Epley (`engines/e1rm`), объём — вес×повторы по подходам.
+ */
+export function buildLastInfoFromSessions(items: unknown): Map<string, ExerciseLastInfo> {
+  const map = new Map<string, ExerciseLastInfo>();
+  const list = Array.isArray(items) ? (items as any[]) : [];
+  const nameKey = (name: unknown) =>
+    String(name ?? '')
+      .trim()
+      .toLowerCase();
+  for (const session of list) {
+    const date = typeof session?.date === 'string' ? session.date.slice(0, 10) : '';
+    if (!isIsoDate(date)) continue;
+    const exercises = Array.isArray(session?.exercises) ? session.exercises : [];
+    for (const exercise of exercises) {
+      const key = nameKey(exercise?.exerciseName ?? exercise?.name);
+      if (!key) continue;
+      const sets = Array.isArray(exercise?.sets) ? exercise.sets : [];
+      let best = 0;
+      let volume = 0;
+      for (const set of sets) {
+        const weight = Number(set?.weightKg ?? set?.weight) || 0;
+        const reps = Number(set?.reps) || 0;
+        if (weight <= 0 || reps <= 0) continue;
+        volume += weight * reps;
+        best = Math.max(best, epley1RM(weight, reps));
+      }
+      const prev = map.get(key);
+      map.set(key, {
+        bestE1RM: Math.max(prev?.bestE1RM ?? 0, best),
+        // Журнал может быть неотсортированным: дата — максимум, а не «последняя запись».
+        lastDate: !prev?.lastDate || date > prev.lastDate ? date : prev.lastDate,
+        sessions: (prev?.sessions ?? 0) + 1,
+        volume: (prev?.volume ?? 0) + volume,
+      });
+    }
   }
+  return map;
 }
 
 /** Человеческая подпись статуса дня тепловой карты. */ export function heatStatusLabel(status: string): string {

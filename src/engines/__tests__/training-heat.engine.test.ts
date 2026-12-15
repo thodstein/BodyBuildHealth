@@ -129,6 +129,46 @@ describe('строки упражнений', () => {
     expect(rows[0].reps).toBe(0);
     expect(planRowsTotals(rows).volume).toBe(0);
   });
+
+  it('пирамида: тоннаж по КАЖДОМУ подходу, а не «первый × N»', () => {
+    // Раньше 10×60 / 8×80 / 6×100 давало 3×10×60 = 1800-«по первому» (или 1440
+    // при среднем) вместо честных 1840.
+    const rows = planExerciseRows({
+      exercises: [
+        {
+          name: 'Жим',
+          targetSets: [
+            { weight: 60, reps: 10 },
+            { weight: 80, reps: 8 },
+            { weight: 100, reps: 6 },
+          ],
+        },
+      ],
+    });
+    expect(rows[0].sets).toBe(3);
+    expect(rows[0].volume).toBe(600 + 640 + 600);
+    expect(rows[0].repsLabel).toBe('10/8/6');
+    expect(rows[0].weightLabel).toBe('60–100 кг');
+    expect(rows[0].repsUniform).toBe(false);
+    expect(planRowsTotals(rows).volume).toBe(1840);
+  });
+
+  it('одинаковые подходы дают «4×8» и один вес', () => {
+    const rows = planExerciseRows({
+      exercises: [
+        {
+          name: 'Тяга',
+          targetSets: [
+            { weight: 80, reps: 8 },
+            { weight: 80, reps: 8 },
+          ],
+        },
+      ],
+    });
+    expect(rows[0].repsUniform).toBe(true);
+    expect(rows[0].repsLabel).toBe('8');
+    expect(rows[0].weightLabel).toBe('80 кг');
+  });
 });
 
 describe('день с числовым `sets` — не пустой слот', () => {
@@ -306,6 +346,32 @@ describe('месячная тепловая карта', () => {
     expect(heat.doneSessions).toBe(2);
     expect(heat.missedSessions).toBe(1);
     expect(heat.compliance).toBe(67);
+  });
+
+  it('метрика интенсивности: подходы и тоннаж дают разные цвета', () => {
+    // День A: 10 подходов по 20 кг = 200 кг. День B: 2 подхода по 150 кг = 300 кг.
+    // По подходам максимум — A, по тоннажу — B.
+    const actuals = new Map<string, SessionActual>([
+      ['2026-12-07', actual('2026-12-07', 10, 200)],
+      ['2026-12-09', actual('2026-12-09', 2, 300)],
+    ]);
+    const bySets = buildMonthHeat({ year: 2026, month: 11, sessions, actualByDate: actuals, today: TODAY });
+    const byVolume = buildMonthHeat({
+      year: 2026,
+      month: 11,
+      sessions,
+      actualByDate: actuals,
+      today: TODAY,
+      intensityBy: 'volume',
+    });
+    const setsA = bySets.cells.find((cell) => cell.date === '2026-12-07')!;
+    const setsB = bySets.cells.find((cell) => cell.date === '2026-12-09')!;
+    const volA = byVolume.cells.find((cell) => cell.date === '2026-12-07')!;
+    const volB = byVolume.cells.find((cell) => cell.date === '2026-12-09')!;
+    expect(setsA.intensity).toBe(4);
+    expect(setsB.intensity).toBe(1);
+    expect(volA.intensity).toBe(3);
+    expect(volB.intensity).toBe(4);
   });
 
   it('день недели агрегируется по фактическим сессиям', () => {

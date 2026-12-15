@@ -54,11 +54,14 @@ export const ExecPlanDayChips = React.memo(function ExecPlanDayChips({
   active,
   onPick,
   dates,
+  fixed,
 }: {
   days: PlanDayChipLike[];
   active: number;
   onPick: (index: number) => void;
   dates?: (string | null)[];
+  /** День закреплён на конкретную дату (не повторяется по графику). */
+  fixed?: boolean[];
 }) {
   return (
     <div aria-label="Выбор дня плана" role="group" style={strip}>
@@ -66,17 +69,22 @@ export const ExecPlanDayChips = React.memo(function ExecPlanDayChips({
         const isActive = index === active;
         const label = day?.label || `День ${index + 1}`;
         const date = shortDate(dates?.[index] ?? null);
+        const isFixed = fixed?.[index] === true;
         return (
           <button
             key={index}
             type="button"
             aria-pressed={isActive}
             aria-label={`Выбрать день плана: ${label}`}
+            title={isFixed ? 'День закреплён на конкретную дату и не повторяется' : undefined}
             onClick={() => onPick(index)}
             style={isActive ? EXEC_CHIP_ACTIVE : EXEC_CHIP}
           >
             <span style={dayCaption(isActive)}>День {index + 1}</span>
-            <span style={dayTitle}>{label}</span>
+            <span style={dayTitle}>
+              {isFixed ? '📌 ' : ''}
+              {label}
+            </span>
             {date ? <span style={dayMeta}>{date}</span> : null}
           </button>
         );

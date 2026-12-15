@@ -96,6 +96,9 @@ export interface ExecSessionBlocksProps {
    * должно быть видно, а не выглядеть как «пропущено всего 3 за всю историю».
    */
   missedWindowLabel?: string;
+  /** Список ещё ограничен окном — можно догрузить всю историю плана. */
+  missedLimited?: boolean;
+  onShowAllMissed?: () => void;
 }
 
 /**
@@ -119,6 +122,8 @@ export const ExecSessionBlocks = React.memo(function ExecSessionBlocks({
   onToggleMissed,
   onPickSession,
   missedWindowLabel,
+  missedLimited,
+  onShowAllMissed,
 }: ExecSessionBlocksProps) {
   const current = buckets.current;
   const next = buckets.next;
@@ -196,6 +201,16 @@ export const ExecSessionBlocks = React.memo(function ExecSessionBlocks({
               </li>
             ))}
           </ul>
+        ) : null}
+        {missedLimited && onShowAllMissed && missed.length > 0 ? (
+          <button
+            type="button"
+            data-act="bucket-missed-all"
+            onClick={onShowAllMissed}
+            style={{ ...missedItem, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.10)' }}
+          >
+            Показать всю историю плана
+          </button>
         ) : null}
       </div>
 

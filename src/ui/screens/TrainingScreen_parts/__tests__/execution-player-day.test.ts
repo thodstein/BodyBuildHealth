@@ -37,4 +37,23 @@ describe('playerDayFromMicro', () => {
     expect(bench.restSec).toBe(120);
     expect(bench.targetSets).toHaveLength(25);
   });
+
+  it('диапазон повторов строкой → нижняя граница, а restSeconds плана → restSec', () => {
+    // Микроцикл пишет «8-12» и `restSeconds`: Number('8-12') || 0 открывал плеер
+    // с нулём повторов, а отсутствие restSec молча давало дефолтные 90 с.
+    const out = playerDayFromMicro({
+      day: 'Пн',
+      exercises: [
+        { name: 'Жим', muscleGroup: 'chest', sets: 2, weight: 60, reps: '8-12', rir: 2, restSeconds: 150 },
+        { name: 'Тяга', muscleGroup: 'back', sets: 1, weight: 0, reps: '6–10', rir: 3, restSeconds: 0 },
+      ],
+    });
+    const bench = out.exercises[0] as any;
+    const row = out.exercises[1] as any;
+    expect(bench.targetSets[0].reps).toBe(8);
+    expect(bench.restSec).toBe(150);
+    expect(row.targetSets[0].reps).toBe(6);
+    // Нулевой отдых в плане — «не задан», а не 20 с.
+    expect(row.restSec).toBeUndefined();
+  });
 });

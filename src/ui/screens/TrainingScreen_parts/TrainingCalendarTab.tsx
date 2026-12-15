@@ -19,6 +19,7 @@ import { localIsoDate } from './diary-shared';
 import { onPlRuntimeSaved } from '../../../core/pl-runtime-events';
 import { mondayIndex, planDatesForIndexes, planDayHasContent } from '../../../engines/training-day.engine';
 import { shiftIsoDate, isIsoDate } from '../../../core/local-date';
+import { readManualDoneDates, writeManualDoneDates } from '../../../core/calendar-marks';
 import { getProfile } from '../../../core/profile-manager';
 import { onAnyProfileChangeCrossTab } from '../../../core/profile-events';
 import { saveCsvApk, saveTextFileApk } from '../../../core/apk-share';
@@ -77,18 +78,13 @@ const STATUS_LABELS: Record<string, string> = {
   none: '',
 };
 
-const MANUAL_FLAG_KEY = 'he_cal_manual';
-
-/** Ручные отметки дат из localStorage (Set ISO-дат).
- *  Битого JSON/не-массива/мусорных элементов не боимся: только валидные ISO. */
+/**
+ * Ручные отметки дат (Set ISO-дат). Источник — `core/calendar-marks.ts`:
+ * тот же ключ читает хаб проведения, поэтому день, закрытый здесь «✓ Отм.»,
+ * не показывается там как «пропущенный».
+ */
 export function readManualFlags(): Set<string> {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(MANUAL_FLAG_KEY) || '[]');
-    if (!Array.isArray(parsed)) return new Set<string>();
-    return new Set(parsed.filter((value): value is string => typeof value === 'string' && isIsoDate(value)));
-  } catch {
-    return new Set<string>();
-  }
+  return readManualDoneDates();
 }
 
 /** Виртуальный лог ручной отметки (пустая тренировка-маркер для календаря). */
@@ -516,14 +512,24 @@ export const TrainingCalendarTab: React.FC = () => {
       const next = new Set(prev);
       if (next.has(date)) next.delete(date);
       else next.add(date);
-      try {
-        localStorage.setItem(MANUAL_FLAG_KEY, JSON.stringify([...next]));
-      } catch {
-        // Квота/private mode: отметка остаётся в памяти на сессию, но не роняет экран.
-      }
       return next;
     });
   }, []);
+
+  // Запись — в эффекте, а не внутри updater-а: под StrictMode updater
+  // вызывается дважды, и запись/событие `he-cal-manual-changed` дублировались.
+  // Первый проход после монтирования пропускаем: там ещё нечего сохранять.
+  const marksHydrated = useRef(false);
+  useEffect(() => {
+    if (!marksHydrated.current) {
+      marksHydrated.current = true;
+      return;
+    }
+    // Единый путь записи: модуль нормализует даты и шлёт `he-cal-manual-changed`,
+    // поэтому хаб проведения обновляется сразу.
+    const written = writeManualDoneDates(flaggedDates);
+    if (!written) setToast('Не удалось сохранить отметку — локальное хранилище недоступно');
+  }, [flaggedDates]);
 
   // После смены ручного флага синхронизируем historyWorkouts: добавляем
   // виртуальный лог с маркером `manual` и убираем его при снятии отметки, иначе

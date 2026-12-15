@@ -14796,3 +14796,12 @@ html.app-native .manual-constructor [data-manual-backup] button {
     transform: none !important;
   }
 }
+
+/* --- 122. EXEC FAB SAFE AREA - «+» не накрывает карточки зон ---
+ * На APK 412 dp плавающая «+» (56x56, x 340-396, y 737-793) ложилась на правый
+ * нижний угол последней карточки зоны: тап «в шеврон» открывал speed-dial.
+ * Резервируем высоту FAB над нижней навигацией. Только hero: на внутренних
+ * экранах модуля FAB скрыт (см. onFabHiddenChange в App/TrainingScreen). */
+html.app-native .tp-herobody {
+  padding-bottom: calc(var(--nav-height, 76px) + env(safe-area-inset-bottom) + 84px) !important;
+}

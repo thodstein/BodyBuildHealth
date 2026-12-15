@@ -68,11 +68,13 @@ function safeCachedProgress(name: string): CachedProgress | null {
 /** «4×8 · 80 кг · RIR 2 · 90 с» — только реальные числа плана. */
 function metaText(row: PlanExerciseRow): string {
   const parts: string[] = [];
-  if (row.sets > 0 && row.reps > 0) parts.push(`${row.sets}×${row.reps}`);
+  // Пирамида (10/8/6) не превращается в «3×10»: показываем все подходы.
+  if (row.sets > 0 && row.repsUniform && row.reps > 0) parts.push(`${row.sets}×${row.reps}`);
+  else if (row.sets > 0 && row.reps > 0) parts.push(`${row.sets} подх. · ${row.repsLabel}`);
   else if (row.sets > 0) parts.push(`${row.sets} подх.`);
-  // «в/т» — это утверждение про собственный вес, а его знает только движение с
+  // «в/т» — утверждение про собственный вес, а его знает только движение с
   // BW-паттерном. Здесь вес плана просто неизвестен: пишем «вес —».
-  parts.push(row.weight > 0 ? `${row.weight} кг` : 'вес —');
+  parts.push(row.weightLabel || 'вес —');
   parts.push(`RIR ${row.rir ?? '—'}`);
   parts.push(row.restSec > 0 ? `${row.restSec} с` : 'отдых —');
   return parts.join(' · ');
@@ -82,15 +84,27 @@ export const ExecDayPlan = React.memo(function ExecDayPlan({
   rows,
   progressRev,
   emptyText,
+  lastInfo,
 }: {
   rows: PlanExerciseRow[];
   /** Счётчик изменений журнала: обновляет подсказки «прошлый раз» после сессии. */
   progressRev: number;
   emptyText?: string;
+  /** Прогресс из журнала (есть до первой завершённой сессии, в отличие от кэша). */
+  lastInfo?: Map<string, { bestE1RM: number; lastDate: string }>;
 }) {
   const items = React.useMemo(
-    () => (Array.isArray(rows) ? rows.map((row) => ({ row, prev: safeCachedProgress(row.name) })) : []),
-    [rows, progressRev],
+    () =>
+      Array.isArray(rows)
+        ? rows.map((row) => {
+            const fromJournal = lastInfo?.get(row.name.trim().toLowerCase());
+            const prev = fromJournal
+              ? { bestE1RM: fromJournal.bestE1RM, lastDate: fromJournal.lastDate }
+              : safeCachedProgress(row.name);
+            return { row, prev };
+          })
+        : [],
+    [rows, progressRev, lastInfo],
   );
 
   if (items.length === 0) {

@@ -34,10 +34,23 @@ export type HeatDayStatus = 'done' | 'partial' | 'missed' | 'planned' | 'today' 
 export interface PlanExerciseRow {
   name: string;
   sets: number;
+  /** Повторы первого подхода (совместимость); для UI — `repsLabel`. */
   reps: number;
+  /** Вес первого подхода; для UI — `weightLabel`. */
   weight: number;
   rir: number | null;
   restSec: number;
+  /**
+   * Точный тоннаж плана: сумма `weight × reps` по КАЖДОМУ подходу
+   * (`targetSets`), а не «средний вес × число подходов». 0 — вес неизвестен.
+   */
+  volume: number;
+  /** Все подходы с одинаковыми повторами. */
+  repsUniform: boolean;
+  /** «8» или «10/8/6» — хвост подписи «4×8». */
+  repsLabel: string;
+  /** «80 кг», «60–100 кг» или пусто, если веса в плане нет. */
+  weightLabel: string;
 }
 
 /** Факт по дате: агрегировано из журнала тренировок. */
@@ -262,6 +275,11 @@ export function parseReps(value: unknown): number {
  * держат `sets/reps/weight` прямо в упражнении, и это тоже принимается.
  * Плановый RIR без значения остаётся `null` — «RIR 2 по умолчанию» превращал
  * отсутствующие данные в рекомендацию.
+ *
+ * Тоннаж считается по КАЖДОМУ подходу (`targetSets[i]`), а не «средним×N»:
+ * пирамида 10×60 / 8×80 / 6×100 — это 1840 кг, а не 1440. Поля `reps`/`weight`
+ * оставлены первым подходом для совместимости, а для UI есть `repsLabel`/
+ * `weightLabel` (диапазон или список).
  */
 export function planExerciseRows(day: PlanDayLike | null | undefined): PlanExerciseRow[] {
   const raw = Array.isArray(day?.exercises) ? (day!.exercises as any[]) : [];
@@ -269,33 +287,68 @@ export function planExerciseRows(day: PlanDayLike | null | undefined): PlanExerc
   for (const exercise of raw) {
     if (!exercise || typeof exercise !== 'object') continue;
     const targets = Array.isArray(exercise.targetSets) ? exercise.targetSets : [];
-    const first = targets[0] ?? {};
     const legacySets = int(exercise.sets, 0, 40, 0);
     const sets = targets.length > 0 ? targets.length : legacySets;
-    const reps = parseReps(first.reps ?? exercise.reps);
-    const weight = num(first.weight ?? exercise.weight);
-    const rawRir = first.rir ?? exercise.rir;
-    const rirNum = Number(rawRir);
-    const rir = rawRir == null || rawRir === '' || !Number.isFinite(rirNum) ? null : int(rirNum, 0, 10, 0);
+
+    const readRir = (value: unknown): number | null => {
+      const n = Number(value);
+      return value == null || value === '' || !Number.isFinite(n) ? null : int(n, 0, 10, 0);
+    };
+
+    // Подходы плана: либо из targetSets (по одному на подход), либо legacy —
+    // одинаковые sets/reps/weight, повторённые N раз.
+    const detail: Array<{ weight: number; reps: number; rir: number | null }> =
+      targets.length > 0
+        ? targets.map((set: any) => ({
+            weight: num(set?.weight),
+            reps: parseReps(set?.reps),
+            rir: readRir(set?.rir),
+          }))
+        : Array.from({ length: legacySets }, () => ({
+            weight: num(exercise.weight),
+            reps: parseReps(exercise.reps),
+            rir: readRir(exercise.rir),
+          }));
+
+    const first = detail[0] ?? { weight: 0, reps: 0, rir: null };
+    const repsList = detail.map((set) => set.reps);
+    const weightList = detail.map((set) => set.weight);
+    const repsUniform = repsList.every((value) => value === repsList[0]);
+    const weightsPositive = weightList.filter((value) => value > 0);
+    const weightUniform = weightsPositive.length > 0 && weightsPositive.every((value) => value === weightsPositive[0]);
+
+    const volume = detail.reduce((sum, set) => sum + (set.weight > 0 ? set.weight * set.reps : 0), 0);
+
     rows.push({
       name: String(exercise.name ?? exercise.exerciseName ?? 'Упражнение'),
       sets,
-      reps,
-      weight,
-      rir,
+      reps: first.reps,
+      weight: first.weight,
+      rir: first.rir,
       restSec: int(exercise.restSec, 0, 3600, 0),
+      volume,
+      repsUniform,
+      // «4×8» рисует вызывающий; здесь — только хвост: «8» или «10/8/6».
+      repsLabel: repsUniform ? String(first.reps) : repsList.join('/'),
+      // «80 кг», «60–100 кг» или пусто (вес плана неизвестен).
+      weightLabel:
+        weightsPositive.length === 0
+          ? ''
+          : weightUniform
+            ? `${weightsPositive[0]} кг`
+            : `${Math.min(...weightsPositive)}–${Math.max(...weightsPositive)} кг`,
     });
   }
   return rows;
 }
 
-/** Сумма подходов/тоннажа по строкам плана (тоннаж — только при известном весе). */
+/** Сумма подходов/тоннажа по строкам плана (тоннаж уже посчитан по каждому подходу). */
 export function planRowsTotals(rows: PlanExerciseRow[]): { sets: number; volume: number } {
   let sets = 0;
   let volume = 0;
   for (const row of rows) {
     sets += row.sets;
-    volume += row.sets * row.reps * row.weight;
+    volume += row.volume > 0 ? row.volume : row.sets * row.reps * row.weight;
   }
   return { sets, volume };
 }
@@ -646,10 +699,14 @@ function cellForDate(args: {
   };
 }
 
-/** Второй проход: интенсивность относительно максимума подходов в периоде. */
-function withIntensity(cells: HeatCell[]): HeatCell[] {
-  const maxSets = cells.reduce((max, cell) => Math.max(max, cell.actualSets), 0);
-  return cells.map((cell) => ({ ...cell, intensity: intensityBucket(cell.actualSets, maxSets) }));
+/** Чем измеряется интенсивность ячейки: подходы или тоннаж. */
+export type HeatMetric = 'sets' | 'volume';
+
+/** Второй проход: интенсивность относительно максимума периода. */
+function withIntensity(cells: HeatCell[], metric: HeatMetric = 'sets'): HeatCell[] {
+  const valueOf = (cell: HeatCell) => (metric === 'volume' ? cell.actualVolume : cell.actualSets);
+  const maxSets = cells.reduce((max, cell) => Math.max(max, valueOf(cell)), 0);
+  return cells.map((cell) => ({ ...cell, intensity: intensityBucket(valueOf(cell), maxSets) }));
 }
 
 /**
@@ -737,6 +794,8 @@ export function buildMonthHeat(args: {
   sessions: PlanSessionInfo[];
   actualByDate?: Map<string, SessionActual> | null;
   today?: string;
+  /** Чем мерить интенсивность: подходы (по умолчанию) или тоннаж. */
+  intensityBy?: HeatMetric;
 }): MonthHeat {
   const year = Math.trunc(Number(args.year));
   const month = Math.trunc(Number(args.month));
@@ -763,7 +822,7 @@ export function buildMonthHeat(args: {
       }),
     );
   }
-  const cells = withIntensity(raw);
+  const cells = withIntensity(raw, args.intensityBy ?? 'sets');
   for (const cell of cells) {
     currentWeek.push(cell);
     if (currentWeek.length === 7) {
@@ -793,6 +852,8 @@ export function buildWeekHeat(args: {
   sessions: PlanSessionInfo[];
   actualByDate?: Map<string, SessionActual> | null;
   today?: string;
+  /** Чем мерить интенсивность: подходы (по умолчанию) или тоннаж. */
+  intensityBy?: HeatMetric;
 }): WeekHeat {
   const today = isIsoDate(args.today) ? String(args.today) : localIsoDate();
   const weekStart = mondayOfIso(String(args.weekStart ?? '')) ?? mondayOfIso(today) ?? today;
@@ -811,6 +872,6 @@ export function buildWeekHeat(args: {
       }),
     );
   }
-  const cells = withIntensity(raw);
+  const cells = withIntensity(raw, args.intensityBy ?? 'sets');
   return { weekStart, cells, ...summarizeCubes(cells) };
 }

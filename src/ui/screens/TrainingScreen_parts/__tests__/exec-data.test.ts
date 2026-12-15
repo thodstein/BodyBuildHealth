@@ -214,6 +214,15 @@ describe('daySummary: сводка дня не выдумывает числа',
     expect(summary.exercises).toBe(2);
   });
 
+  it('точный volume упражнения (targetSets) важнее «первый подход × подходы»', () => {
+    // Пирамида 10×60 + 8×80 + 6×100 = 1840, а не 10×60×3 = 1800.
+    const pyramid = daySummary({ rows: [{ sets: 3, reps: 10, weight: 60, volume: 1840 }] });
+    expect(pyramid.volume).toBe(1840);
+    // Первый подход с весом 0 не прячет вес остальных подходов.
+    const zeroFirst = daySummary({ rows: [{ sets: 2, reps: 10, weight: 0, volume: 800 }] });
+    expect(zeroFirst.volume).toBe(800);
+  });
+
   it('нулевой день — 0 минут, а не «~5 мин»', () => {
     // Пустой день не должен обещать тренировку, которой в плане нет.
     const summary = daySummary({ rows: [] });

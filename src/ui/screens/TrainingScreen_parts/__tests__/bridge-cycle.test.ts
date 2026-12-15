@@ -14,12 +14,23 @@ import { applyToPlanner, getPlannerApply, clearPlannerApply } from '../planner-b
 const readSrc = (...parts: string[]) => readFileSync(resolve(process.cwd(), ...parts), 'utf8');
 
 beforeEach(() => {
-  try { localStorage.clear(); window.dispatchEvent(new CustomEvent('planner-apply', { detail: null })); } catch { /* ignore */ }
+  try {
+    localStorage.clear();
+    window.dispatchEvent(new CustomEvent('planner-apply', { detail: null }));
+  } catch {
+    /* ignore */
+  }
 });
 
 describe('мост kind cycle', () => {
   it('applyToPlanner пишет типизированный payload (cycleId/source/target/ts)', () => {
-    applyToPlanner({ kind: 'cycle', label: 'Цикл ПЛ: Силовой цикл 1', data: { cycleId: 'cycle-01' }, source: 'intellectual', targetCycleId: 'cycle-01' });
+    applyToPlanner({
+      kind: 'cycle',
+      label: 'Цикл ПЛ: Силовой цикл 1',
+      data: { cycleId: 'cycle-01' },
+      source: 'intellectual',
+      targetCycleId: 'cycle-01',
+    });
     const p = getPlannerApply();
     expect(p).toBeTruthy();
     expect(p!.kind).toBe('cycle');
@@ -34,7 +45,9 @@ describe('мост kind cycle', () => {
   it('дизайнер отправляет cycle + переключает трек ПЛ (вместо as any)', () => {
     const designer = readSrc('src/ui/screens/TrainingScreen_parts/PeriodizationDesignerTab.tsx');
     expect(designer).toContain("kind: 'cycle'");
-    expect(designer).not.toContain("kind: 'cycle', label: 'Цикл ПЛ: '+r.cycle.meta.title, data: { cycleId: r.cycle.meta.id } } as any");
+    expect(designer).not.toContain(
+      "kind: 'cycle', label: 'Цикл ПЛ: '+r.cycle.meta.title, data: { cycleId: r.cycle.meta.id } } as any",
+    );
     expect(designer).toContain("setPlanningTrack('pl')");
     expect(designer).toContain("new CustomEvent('planning-track-open', { detail: 'pl' })");
   });
@@ -48,7 +61,10 @@ describe('мост kind cycle', () => {
 
   it('kind зарегистрирован в типе канала (без as any)', () => {
     const bridge = readSrc('src/ui/screens/TrainingScreen_parts/planner-bridge.ts');
-    expect(bridge).toContain("'combat_cycle' | 'cycle'");
+    // Формат союза менялся (добавились combat_*), поэтому проверяем наличие
+    // обоих kind'ов и payload-типа, а не точную конкатенацию строки.
+    expect(bridge).toContain("'combat_cycle'");
+    expect(bridge).toContain("'cycle'");
     expect(bridge).toContain('cycle: CyclePayload');
   });
 });

@@ -40,7 +40,7 @@ import {
   todayPlanDate,
   writePlanDaySelection,
 } from '../../../core/plan-day-selection';
-import { localIsoDate, mondayOfIso, shiftIsoDate } from '../../../core/local-date';
+import { isIsoDate, localIsoDate, mondayOfIso, shiftIsoDate } from '../../../core/local-date';
 import { onPlRuntimeSaved } from '../../../core/pl-runtime-events';
 import { onAnyProfileChangeCrossTab } from '../../../core/profile-events';
 import { ruCount, RU_APPROACHES, RU_SESSIONS, RU_SETS, RU_TRAININGS, RU_WEEKS } from '../../../engines/ru-plural';
@@ -55,14 +55,22 @@ import {
   PLAN_WINDOW_BACK_DAYS,
   planExerciseRows,
   planRowsTotals,
+  parseReps,
+  type HeatCell,
+  type HeatMetric,
   type PlanExerciseRow,
   type PlanSessionInfo,
-  type HeatCell,
 } from '../../../engines/training-heat.engine';
+import { CALENDAR_MARKS_EVENT } from '../../../core/calendar-marks';
+import { saveCsvApk } from '../../../core/apk-share';
+import { toastStore } from '../../../core/toast';
 import {
+  buildLastInfoFromSessions,
   daySummary,
   estimateMinutes,
+  humanDate,
   microDayForHeat,
+  monthTitle,
   readExecScale,
   readManualDoneDates,
   shiftMonth,
@@ -70,6 +78,8 @@ import {
   type ExecScale,
 } from './exec-hub/exec-data';
 import { ExecScaleSwitch } from './exec-hub/ExecScaleSwitch';
+import { ExecOtherPlanCard } from './exec-hub/ExecOtherPlanCard';
+import { readCardioPlanSummary, readCombatPlanSummary } from './exec-hub/other-plans';
 import { ExecMicroDayChips, ExecPlanDayChips } from './exec-hub/ExecDayChips';
 import { ExecDayPlan } from './exec-hub/ExecDayPlan';
 import { ExecSessionBlocks } from './exec-hub/ExecSessionBlocks';
@@ -86,7 +96,9 @@ export const playerDayFromMicro = (day: any): PlayerDay => {
     // планового веса/повторов открывается с нулями, игрок тут же видит, что данных нет.
     const sets = Math.min(40, Math.max(0, Math.round(Number(ex?.sets)) || 0));
     const weight = Math.max(0, Number(ex?.weight) || 0);
-    const reps = Math.max(0, Math.round(Number(ex?.reps)) || 0);
+    // Микроцикл пишет повторы строкой-диапазоном («8-12»): `Number('8-12') || 0`
+    // открывало плеер с нулём повторов, хотя карточка дня показывает «8-12».
+    const reps = parseReps(ex?.reps);
     const rir = ex?.rir == null ? 2 : Math.max(0, Math.min(6, Math.round(Number(ex.rir))));
     // Вес 0 сам по себе не делает упражнение «своим весом»: план, не знающий веса штанги,
     // не должен превращать жим в BW-подход с тоннажем 0.
@@ -97,7 +109,12 @@ export const playerDayFromMicro = (day: any): PlayerDay => {
       muscleGroup: String(ex?.muscleGroup || ex?.group || 'other'),
       targetSets,
       isBodyweight: isBWExercise(ex),
-      restSec: Number(ex?.restSec) > 0 ? Math.max(20, Math.round(Number(ex.restSec))) : undefined,
+      // План микроцикла называет поле `restSeconds`, план-плеер — `restSec`:
+      // без второго имени отдых молча падал на дефолтные 90 с.
+      restSec:
+        Number(ex?.restSec ?? ex?.restSeconds) > 0
+          ? Math.max(20, Math.round(Number(ex?.restSec ?? ex?.restSeconds)))
+          : undefined,
       // Разминка-активатор: не рабочий подход, плеер не должен её логировать.
       ...(ex?.warmupActivator === true ? { warmupActivator: true } : {}),
       ...(typeof ex?.notes === 'string' && ex.notes ? { notes: String(ex.notes).slice(0, 200) } : {}),
@@ -110,7 +127,6 @@ export const playerDayFromMicro = (day: any): PlayerDay => {
   return { label: String(day?.day || day?.label || 'День'), exercises };
 };
 
-type RuntimeLogEntry = { sets: { weight: number; reps: number; rpe: number; rir: number }[]; completed: boolean };
 type PlRuntime = { days: PlayerDay[]; focus: string; week: number; track: string; startDate?: string };
 
 /** Пустой объект прогрева со стабильной identity — без расчёта и без лишних рендеров. */
@@ -157,24 +173,18 @@ interface Props {
   setRuntimeDay: React.Dispatch<React.SetStateAction<number>>;
   runtimeExIdx: number;
   setRuntimeExIdx: React.Dispatch<React.SetStateAction<number>>;
-  runtimeLogs: Record<string, RuntimeLogEntry>;
-  setRuntimeLogs: React.Dispatch<React.SetStateAction<Record<string, RuntimeLogEntry>>>;
   runtimeStarted: boolean;
   setRuntimeStarted: React.Dispatch<React.SetStateAction<boolean>>;
   plRuntime: PlRuntime | null;
   plRunOpen: boolean;
   setPlRunOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  runtimeSetW: number;
-  setRuntimeSetW: React.Dispatch<React.SetStateAction<number>>;
-  runtimeSetR: number;
-  setRuntimeSetR: React.Dispatch<React.SetStateAction<number>>;
-  runtimeSetRP: number;
-  setRuntimeSetRP: React.Dispatch<React.SetStateAction<number>>;
-  runtimeSetRI: number;
-  setRuntimeSetRI: React.Dispatch<React.SetStateAction<number>>;
   diary: StrengthDiary;
   onRefresh: () => void;
   onGoToTimers?: (settings?: { work: number; rest: number; rounds: number }) => void;
+  /** Открыть конструктор «чужого» плана (единоборства) из карточки хаба. */
+  onOpenPlanner?: () => void;
+  /** Открыть кардио-цикл из карточки хаба. */
+  onOpenCardio?: () => void;
 }
 
 /**
@@ -198,24 +208,16 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
     setRuntimeDay,
     runtimeExIdx,
     setRuntimeExIdx,
-    runtimeLogs: _runtimeLogs,
-    setRuntimeLogs,
     runtimeStarted,
     setRuntimeStarted,
     plRuntime: _plRuntime,
     plRunOpen,
     setPlRunOpen,
-    runtimeSetW: _runtimeSetW,
-    setRuntimeSetW: _setRuntimeSetW,
-    runtimeSetR: _runtimeSetR,
-    setRuntimeSetR: _setRuntimeSetR,
-    runtimeSetRP: _runtimeSetRP,
-    setRuntimeSetRP: _setRuntimeSetRP,
-    runtimeSetRI: _runtimeSetRI,
-    setRuntimeSetRI: _setRuntimeSetRI,
     diary,
     onRefresh: loadDiaryStats,
     onGoToTimers,
+    onOpenPlanner,
+    onOpenCardio,
   } = p;
   const plRuntime =
     _plRuntime && !Array.isArray(_plRuntime) && Array.isArray((_plRuntime as any).days) ? _plRuntime : null;
@@ -359,6 +361,12 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
       return null;
     }
   }, [liveRev]);
+  /**
+   * Прогресс по упражнениям из ЖУРНАЛА: кэш `getCachedProgressForExercise`
+   * пишется только после завершения сессии, поэтому до первой тренировки блок
+   * «Прогресс по упражнениям дня» был пуст даже при импортированной истории.
+   */
+  const journalProgress = React.useMemo(() => buildLastInfoFromSessions(loadSessions()), [factRev]);
   const liveSessionActive = !!liveSummary;
   /** Журнал: синхронные сессии + IDB-мерж (если движок дневника умеет). */
   React.useEffect(() => {
@@ -452,7 +460,12 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
       today: todayIso,
     });
   }, [planDays, plRuntime, trainingSettings, microDaysForHeat, microWeekdaysKnown, actualByDate, todayIso]);
-  const buckets = React.useMemo(() => classifyPlanSessions(planSessions, todayIso), [planSessions, todayIso]);
+  /**
+   * «Показать все» для пропущенных: окно блоков ограничено 4 неделями, иначе
+   * годовалый план давал бы сотни строк. По запросу считаем широкий диапазон —
+   * от старта плана (но не глубже двух лет) до сегодня.
+   */
+  const [missedAll, setMissedAll] = React.useState(false);
   const hasPlan = planDays.length > 0;
   /** Окно «пропущено» — не молчаливая обрезка: подпись называет границу. */
   const missedWindowLabel = React.useMemo(() => {
@@ -462,6 +475,22 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
   // ── Масштаб карты и её курсоры ────────────────────────────────────────
   const [scale, setScale] = React.useState<ExecScale>(readExecScale);
   const changeScale = React.useCallback((next: ExecScale) => setScale(writeExecScale(next)), []);
+  /** Метрика интенсивности карты: подходы или тоннаж (запоминаем выбор). */
+  const [heatMetric, setHeatMetric] = React.useState<HeatMetric>(() => {
+    try {
+      return localStorage.getItem('he_heat_metric_v1') === 'volume' ? 'volume' : 'sets';
+    } catch {
+      return 'sets';
+    }
+  });
+  const changeHeatMetric = React.useCallback((next: HeatMetric) => {
+    setHeatMetric(next);
+    try {
+      localStorage.setItem('he_heat_metric_v1', next);
+    } catch {
+      /* приватный режим — выбор живёт до перезапуска */
+    }
+  }, []);
   const [monthCursor, setMonthCursor] = React.useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
@@ -471,6 +500,14 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
   const nextMonth = React.useCallback(() => setMonthCursor((c) => shiftMonth(c.year, c.month, 1)), []);
   const prevWeek = React.useCallback(() => setWeekStart((start) => shiftIsoDate(start, -7)), []);
   const nextWeek = React.useCallback(() => setWeekStart((start) => shiftIsoDate(start, 7)), []);
+  /** Возврат к текущему периоду — чтобы после листания не искать «сегодня». */
+  const todayMonth = React.useCallback(() => {
+    const now = new Date();
+    setMonthCursor({ year: now.getFullYear(), month: now.getMonth() });
+  }, []);
+  const todayWeek = React.useCallback(() => {
+    setWeekStart(mondayOfIso(localIsoDate()) ?? localIsoDate());
+  }, []);
   /**
    * Вхождения дней плана на произвольный диапазон дат — для карт месяца/недели.
    * План повторяется, поэтому карту нельзя строить по «первым датам» дней:
@@ -496,6 +533,47 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
     },
     [plRuntime, trainingSettings, actualByDate, todayIso, planDays, microDaysForHeat, microWeekdaysKnown],
   );
+  /**
+   * «Показать все» для пропущенных: окно блоков ограничено 4 неделями, иначе
+   * годовалый план давал бы сотни строк. По запросу считаем широкий диапазон —
+   * от старта плана (но не глубже двух лет) до сегодня.
+   */
+  const widePlanSessions = React.useMemo<PlanSessionInfo[] | null>(() => {
+    if (!missedAll) return null;
+    // «Не глубже двух лет» — реальный клэмп, а не только слова в комментарии:
+    // годовалый/пятилетний startDate иначе дал бы тысячи пропущенных строк.
+    const floor = shiftIsoDate(todayIso, -730);
+    const from =
+      plRuntime?.startDate && isIsoDate(plRuntime.startDate) && plRuntime.startDate > floor
+        ? plRuntime.startDate
+        : floor;
+    return heatSessionsFor(from, todayIso);
+  }, [missedAll, plRuntime, heatSessionsFor, todayIso]);
+  const buckets = React.useMemo(
+    () => classifyPlanSessions(widePlanSessions ?? planSessions, todayIso),
+    [widePlanSessions, planSessions, todayIso],
+  );
+  /**
+   * План единоборств: хаб знал только ПЛ/ББ и микроцикл, поэтому человек с
+   * планом боя видел «Плана нет». Показываем его сводку отдельной карточкой
+   * и НЕ смешиваем с плеером (у единоборств свой экран проведения).
+   *
+   * Гейт — только по ОПУБЛИКОВАННОМУ плану ПЛ/ББ (`he_pl_runtime`): авто-
+   * сгенерированный микроцикл есть почти у всех и не должен прятать карточку
+   * боевого/кардио-плана.
+   */
+  const combatPlan = React.useMemo(
+    () => (planDays.length === 0 ? readCombatPlanSummary(todayIso, trainingSettings, actualByDate) : null),
+    [planDays.length, todayIso, trainingSettings, actualByDate, factRev],
+  );
+  /**
+   * Кардио-цикл: своё хранилище (`he_cardio_cycles`) и свой якорь `startDate`,
+   * поэтому даты считает родной `cardioSessionsForDate`, а не догадка.
+   */
+  const cardioPlan = React.useMemo(
+    () => (planDays.length === 0 ? readCardioPlanSummary(todayIso) : null),
+    [planDays.length, todayIso, factRev],
+  );
   // Карты считаются только для выбранного масштаба: месяц — это ~40 ячеек.
   // Диапазон вхождений берём ровно по карте: иначе при листании месяцев план
   // «пропадал» бы за пределами окна блоков.
@@ -510,8 +588,9 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
       sessions,
       actualByDate,
       today: todayIso,
+      intensityBy: heatMetric,
     });
-  }, [scale, monthCursor, heatSessionsFor, actualByDate, todayIso]);
+  }, [scale, monthCursor, heatSessionsFor, actualByDate, todayIso, heatMetric]);
   const weekHeat = React.useMemo(() => {
     if (scale !== 'week') return null;
     const sessions = heatSessionsFor(weekStart, shiftIsoDate(weekStart, 6));
@@ -542,6 +621,34 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
     },
     [changeScale, hasPlan, choosePlanDay, setRuntimeDay],
   );
+  /**
+   * Экспорт месяца в CSV: дата, план, план-подходы, факт-подходы, тоннаж, статус.
+   * Файл уходит через APK-безопасный путь (`saveCsvApk`: Documents + Share),
+   * а не `<a download>` — в WebView он терялся молча.
+   */
+  const exportMonthCsv = React.useCallback(async () => {
+    const heat = monthHeat;
+    if (!heat) return;
+    const header = 'date;plan;plan_sets;actual_sets;actual_volume_kg;status';
+    const rows = heat.cells.map((cell) =>
+      [
+        cell.date,
+        cell.planLabel.replace(/;/g, ','),
+        cell.planSets,
+        cell.actualSets,
+        cell.actualVolume,
+        cell.status,
+      ].join(';'),
+    );
+    const csv = `\uFEFF${[header, ...rows].join('\n')}`;
+    const name = `training-heat-${heat.year}-${String(heat.month + 1).padStart(2, '0')}.csv`;
+    try {
+      const outcome = await saveCsvApk(name, csv);
+      if (outcome === 'failed') toastStore.error('Не удалось сохранить CSV');
+    } catch {
+      toastStore.error('Не удалось сохранить CSV');
+    }
+  }, [monthHeat]);
   const [missedOpen, setMissedOpen] = React.useState(false);
   const toggleMissed = React.useCallback(() => setMissedOpen((open) => !open), []);
   /** Сегодняшний день ВНУТРИ микроцикла: план и микроцикл — разные источники дат. */
@@ -643,9 +750,8 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
       }
     } catch {}
     setRuntimeStarted(true);
-    setRuntimeLogs({});
     setRuntimeExIdx(0);
-  }, [microDay, execWarmupMode, execWarmupDone, buildWarmupFor, setRuntimeStarted, setRuntimeLogs, setRuntimeExIdx]);
+  }, [microDay, execWarmupMode, execWarmupDone, buildWarmupFor, setRuntimeStarted, setRuntimeExIdx]);
   /**
    * Открыть проведение, не стирая записанное: док не должен сбрасывать подходы.
    * Живую сессию продолжаем тем же путём — `setRuntimeStarted` не трогает
@@ -690,18 +796,28 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
       refreshWeekCount();
     };
     const onStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key === 'he_workout_log_v2' || event.key === 'he_workout_active_v1') {
+      if (
+        event.key === null ||
+        event.key === 'he_workout_log_v2' ||
+        event.key === 'he_workout_active_v1' ||
+        event.key === 'he_cal_manual'
+      ) {
         onSaved();
         return;
       }
       if (event.key === 'he_pl_runtime') setFactRev((v) => v + 1);
     };
+    /** Ручная отметка в календаре этого же окна — обновляем блоки и карту сразу. */
+    const onMarks = () => setFactRev((v) => v + 1);
     window.addEventListener('he-workout-live-update', onLive);
     // Движок сам сообщает о записи/очистке живой сессии (`saveActiveSession`,
     // `clearActiveSession`) — так сессия, стартованная с нативного виджета (без
     // `he-workout-live-update`), тоже появляется в блоке «Сейчас» и в полосе
     // «Идёт тренировка», а не только после перемонтирования.
     window.addEventListener('he-active-session-changed', onLive);
+    // Ручная отметка календаря — тот же факт, что и записанная сессия: без
+    // подписки хаб держал бы старую картину до переключения вкладки.
+    window.addEventListener(CALENDAR_MARKS_EVENT, onMarks);
     window.addEventListener('he-workout-close', onSaved);
     window.addEventListener('he-workout-finished', onSaved);
     window.addEventListener('storage', onStorage);
@@ -710,6 +826,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
     return () => {
       window.removeEventListener('he-workout-live-update', onLive);
       window.removeEventListener('he-active-session-changed', onLive);
+      window.removeEventListener(CALENDAR_MARKS_EVENT, onMarks);
       window.removeEventListener('he-workout-close', onSaved);
       window.removeEventListener('he-workout-finished', onSaved);
       window.removeEventListener('storage', onStorage);
@@ -784,6 +901,14 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
     }
     return planDays.map((_, index) => byDay.get(index) ?? null);
   }, [planSessions, planDays, todayIso]);
+  /**
+   * День закреплён на конкретную дату в payload (не повторяется по графику) —
+   * подсказка на чипе, чтобы «пропал понедельник» не выглядел багом.
+   */
+  const planChipsFixed = React.useMemo(
+    () => planDays.map((day: any) => typeof day?.date === 'string' && isIsoDate(String(day.date).slice(0, 10))),
+    [planDays],
+  );
   const planSummaryText = React.useMemo(
     () =>
       [
@@ -812,6 +937,15 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
     planDays.length,
     RU_TRAININGS,
   )}`;
+  /**
+   * Вежливая сводка для скринридера: смена дня/масштаба объявляется текстом,
+   * а не только перерисовкой (фокус при этом не перехватывается).
+   */
+  const liveAnnounce = React.useMemo(() => {
+    if (scale === 'month' && monthHeat) return `Карта месяца ${monthTitle(monthHeat.year, monthHeat.month)}`;
+    if (scale === 'week' && weekHeat) return `Карта недели с ${humanDate(weekHeat.weekStart)}`;
+    return `${planDayLabel}: ${planDaySummary.exercises} упр., ${planDaySummary.sets} подх.`;
+  }, [scale, monthHeat, weekHeat, planDayLabel, planDaySummary]);
   const microDayCtaSubtitle = liveSummary
     ? `● Идёт · ${liveSummary.focus} · ${liveSummary.setsDone} подх. · ${liveSummary.progressPct}%`
     : [
@@ -835,7 +969,30 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
               onToggleMissed={toggleMissed}
               onPickSession={pickSessionDay}
               missedWindowLabel={missedWindowLabel}
+              missedLimited={!missedAll}
+              onShowAllMissed={() => setMissedAll(true)}
             />
+            {combatPlan && onOpenPlanner ? <ExecOtherPlanCard summary={combatPlan} onOpen={onOpenPlanner} /> : null}
+            {cardioPlan && onOpenCardio ? <ExecOtherPlanCard summary={cardioPlan} onOpen={onOpenCardio} /> : null}
+            {/* Скринридер: сводка выбранного дня/карты, без перехвата фокуса. */}
+            <div
+              aria-live="polite"
+              aria-atomic="true"
+              data-exec-live
+              style={{
+                position: 'absolute',
+                width: 1,
+                height: 1,
+                margin: -1,
+                padding: 0,
+                overflow: 'hidden',
+                clip: 'rect(0 0 0 0)',
+                whiteSpace: 'nowrap',
+                border: 0,
+              }}
+            >
+              {liveAnnounce}
+            </div>
             {/* ── Месяц · неделя · день ── */}
             {/* Идущая тренировка не должна «исчезать» при переходе на карту:
                 плеер живёт в панели «День», поэтому на месяце/неделе оставляем
@@ -876,10 +1033,25 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
             ) : null}
             <ExecScaleSwitch value={scale} onChange={changeScale} />
             {scale === 'month' && monthHeat ? (
-              <ExecMonthHeat heat={monthHeat} onPrev={prevMonth} onNext={nextMonth} onPickDate={pickHeatDate} />
+              <ExecMonthHeat
+                heat={monthHeat}
+                onPrev={prevMonth}
+                onNext={nextMonth}
+                onPickDate={pickHeatDate}
+                onToday={todayMonth}
+                metric={heatMetric}
+                onMetricChange={changeHeatMetric}
+                onExport={() => void exportMonthCsv()}
+              />
             ) : null}
             {scale === 'week' && weekHeat ? (
-              <ExecWeekHeat heat={weekHeat} onPrev={prevWeek} onNext={nextWeek} onPickDate={pickHeatDate} />
+              <ExecWeekHeat
+                heat={weekHeat}
+                onPrev={prevWeek}
+                onNext={nextWeek}
+                onPickDate={pickHeatDate}
+                onToday={todayWeek}
+              />
             ) : null}
             {/* Подробный день: прячем display-ом, а не размонтированием — SessionPlayer
                 не должен терять сессию, пока человек смотрит карту месяца. */}
@@ -893,6 +1065,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                   active={planDay}
                   onPick={choosePlanDay}
                   dates={planChipsDates}
+                  fixed={planChipsFixed}
                 />
               )}
               {hasPlan ? (
@@ -981,6 +1154,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                         <ExecDayPlan
                           rows={planDayRows}
                           progressRev={factRev}
+                          lastInfo={journalProgress}
                           emptyText="В этом дне плана нет упражнений — выберите другой день"
                         />
                       )}
@@ -1426,21 +1600,53 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                                 } catch {
                                   cached = null;
                                 }
+                                // Журнал главнее кэша: он есть до первой завершённой сессии.
+                                const fromJournal = journalProgress.get(
+                                  String(exercise.name || exercise.id || '')
+                                    .trim()
+                                    .toLowerCase(),
+                                );
                                 if (!cached) {
+                                  if (!fromJournal) {
+                                    return (
+                                      <div
+                                        key={index}
+                                        style={{
+                                          padding: 8,
+                                          borderRadius: 8,
+                                          background: 'rgba(255,255,255,0.03)',
+                                          border: '1px solid rgba(255,255,255,0.06)',
+                                        }}
+                                      >
+                                        <div
+                                          style={{ fontSize: 10, fontWeight: 600, color: EXEC_TEXT, marginBottom: 4 }}
+                                        >
+                                          {exercise.name || exercise.id}
+                                        </div>
+                                        <div style={{ fontSize: 10, color: EXEC_MUTED }}>Нет данных</div>
+                                      </div>
+                                    );
+                                  }
                                   return (
                                     <div
                                       key={index}
                                       style={{
                                         padding: 8,
                                         borderRadius: 8,
-                                        background: 'rgba(255,255,255,0.03)',
-                                        border: '1px solid rgba(255,255,255,0.06)',
+                                        background: 'rgba(var(--train-accent-rgb,0,230,138),0.05)',
+                                        border: '1px solid rgba(var(--train-accent-rgb,0,230,138),0.14)',
                                       }}
                                     >
-                                      <div style={{ fontSize: 10, fontWeight: 600, color: EXEC_TEXT, marginBottom: 4 }}>
+                                      <div style={{ fontSize: 10, fontWeight: 600, color: EXEC_TEXT, marginBottom: 3 }}>
                                         {exercise.name || exercise.id}
                                       </div>
-                                      <div style={{ fontSize: 10, color: EXEC_MUTED }}>Нет данных</div>
+                                      <div style={{ fontSize: 10, color: EXEC_TEXT }}>
+                                        1RM {fromJournal.bestE1RM} кг · {fromJournal.lastDate}
+                                      </div>
+                                      <div style={{ fontSize: 10, color: EXEC_MUTED, marginTop: 2 }}>
+                                        {ruCount(fromJournal.sessions, RU_SESSIONS)} ·{' '}
+                                        {fromJournal.volume.toLocaleString()} кг
+                                      </div>
                                     </div>
                                   );
                                 }

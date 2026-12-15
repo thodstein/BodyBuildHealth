@@ -266,6 +266,72 @@ describe('ExecutionZone: масштаб месяц/неделя/день', () =>
     await waitFor(() => expect(container.querySelector('[data-act="back-to-session"]')).not.toBeNull());
   });
 
+  it('метрика интенсивности переключается и запоминается', () => {
+    const { container } = render(<Harness runtime={runtime()} />);
+    fireEvent.click(container.querySelector('[data-scale="month"]') as HTMLElement);
+    const volume = container.querySelector('[data-heat-metric="volume"]') as HTMLElement;
+    expect(volume.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(volume);
+    expect(volume.getAttribute('aria-pressed')).toBe('true');
+    expect(localStorage.getItem('he_heat_metric_v1')).toBe('volume');
+    expect((container.querySelector('[data-heat-metric="sets"]') as HTMLElement).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+  });
+
+  it('«Сегодня» возвращает курсор месяца, экспорт доступен', () => {
+    const { container } = render(<Harness runtime={runtime()} />);
+    fireEvent.click(container.querySelector('[data-scale="month"]') as HTMLElement);
+    const panel = () => container.querySelector('[data-heat-panel="month"]') as HTMLElement;
+    const current = panel().textContent;
+    fireEvent.click(container.querySelector('[data-act="heat-prev"]') as HTMLElement);
+    expect(panel().textContent).not.toBe(current);
+    fireEvent.click(container.querySelector('[data-act="heat-today"]') as HTMLElement);
+    expect(panel().textContent).toBe(current);
+    expect(container.querySelector('[data-act="heat-export"]')).not.toBeNull();
+  });
+
+  it('«Показать всю историю плана» снимает ограничение окна', () => {
+    const { container } = render(<Harness runtime={runtime()} />);
+    const all = container.querySelector('[data-act="bucket-missed-all"]') as HTMLElement;
+    expect(all).not.toBeNull();
+    fireEvent.click(all);
+    expect(container.querySelector('[data-act="bucket-missed-all"]')).toBeNull();
+  });
+
+  it('сводка дня объявляется скринридеру (aria-live, без перехвата фокуса)', () => {
+    const { container } = render(<Harness runtime={runtime()} />);
+    const live = container.querySelector('[data-exec-live]') as HTMLElement;
+    expect(live).not.toBeNull();
+    expect(live.getAttribute('aria-live')).toBe('polite');
+    expect(live.textContent).toContain('День 1');
+    // Смена масштаба меняет текст объявления, а не молчит.
+    fireEvent.click(container.querySelector('[data-scale="month"]') as HTMLElement);
+    expect(live.textContent).toContain('Карта месяца');
+  });
+
+  it('карта месяца: один tab-стоп и навигация стрелками', () => {
+    const { container } = render(<Harness runtime={runtime()} />);
+    fireEvent.click(container.querySelector('[data-scale="month"]') as HTMLElement);
+    // Ровинг: 31 ячейка не должна быть 31 остановкой табуляции.
+    expect(container.querySelectorAll('[data-heat="month"][tabindex="0"]').length).toBe(1);
+    const first = container.querySelector('[data-heat="month"][tabindex="0"]') as HTMLElement;
+    act(() => first.focus());
+    act(() => {
+      fireEvent.keyDown(first, { key: 'ArrowRight' });
+    });
+    expect(document.activeElement).not.toBe(first);
+    expect(document.activeElement?.getAttribute('data-heat')).toBe('month');
+
+    // Листание месяца не должно оставлять сетку без tab-стопа: в пустом месяце
+    // фокусировать нечего, но возврат в месяц с планом обязан вернуть ровно один
+    // tab-стоп (фокус-дата прошлого месяца в новой сетке не существует).
+    fireEvent.click(container.querySelector('[data-act="heat-prev"]') as HTMLElement);
+    expect(container.querySelectorAll('[data-heat="month"][tabindex="0"]').length).toBe(0);
+    fireEvent.click(container.querySelector('[data-act="heat-next"]') as HTMLElement);
+    expect(container.querySelectorAll('[data-heat="month"][tabindex="0"]').length).toBe(1);
+  });
+
   it('месяц показывает легенду интенсивности', () => {
     const { container } = render(<Harness runtime={runtime()} />);
     fireEvent.click(container.querySelector('[data-scale="month"]') as HTMLElement);

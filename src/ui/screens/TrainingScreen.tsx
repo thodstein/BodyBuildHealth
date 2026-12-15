@@ -300,6 +300,10 @@ export const TrainingScreen: React.FC<{
     setZone('planner');
     setPage('constructor');
   }, []);
+  /** Вход в конструктор единоборств из карточки хаба (стабильная ссылка для memo). */
+  const openCombatPlanner = useCallback(() => openConstructor('combat'), [openConstructor]);
+  /** Вход в кардио-цикл из карточки хаба. */
+  const openCardioPlanner = useCallback(() => openConstructor('cardio'), [openConstructor]);
   // Пока пользователь выбирает трек (ПЛ/ББ/…), прогреваем чанки авто-конструкторов:
   // они по 0.6 МБ и раньше грузились уже по нажатию «ББ-авто» (≈0.9 с на 4× CPU).
   useEffect(() => {
@@ -587,9 +591,6 @@ export const TrainingScreen: React.FC<{
     writeRuntimeDay(runtimeDay);
   }, [runtimeDay]);
   const [runtimeExIdx, setRuntimeExIdx] = useState(0);
-  const [runtimeLogs, setRuntimeLogs] = useState<
-    Record<string, { sets: { weight: number; reps: number; rpe: number; rir: number }[]; completed: boolean }>
-  >({});
   const [runtimeStarted, setRuntimeStarted] = useState(false);
   const safeParsePlRuntime = (
     raw: string | null,
@@ -743,10 +744,6 @@ export const TrainingScreen: React.FC<{
       setTab(initialSubTab as TrainingTab);
     }
   }, [initialSubTab]);
-  const [runtimeSetW, setRuntimeSetW] = useState(80);
-  const [runtimeSetR, setRuntimeSetR] = useState(8);
-  const [runtimeSetRP, setRuntimeSetRP] = useState(7);
-  const [runtimeSetRI, setRuntimeSetRI] = useState(2);
 
   const generatePlan = useCallback(
     (overrideSplitType?: string) => {
@@ -2318,24 +2315,16 @@ export const TrainingScreen: React.FC<{
                 setRuntimeDay={setRuntimeDay}
                 runtimeExIdx={runtimeExIdx}
                 setRuntimeExIdx={setRuntimeExIdx}
-                runtimeLogs={runtimeLogs}
-                setRuntimeLogs={setRuntimeLogs}
                 runtimeStarted={runtimeStarted}
                 setRuntimeStarted={setRuntimeStarted}
                 plRuntime={plRuntime}
                 plRunOpen={plRunOpen}
                 setPlRunOpen={setPlRunOpen}
-                runtimeSetW={runtimeSetW}
-                setRuntimeSetW={setRuntimeSetW}
-                runtimeSetR={runtimeSetR}
-                setRuntimeSetR={setRuntimeSetR}
-                runtimeSetRP={runtimeSetRP}
-                setRuntimeSetRP={setRuntimeSetRP}
-                runtimeSetRI={runtimeSetRI}
-                setRuntimeSetRI={setRuntimeSetRI}
                 diary={diary}
                 onRefresh={loadDiaryStats}
                 onGoToTimers={goToTimers}
+                onOpenPlanner={openCombatPlanner}
+                onOpenCardio={openCardioPlanner}
               />
             )}
 

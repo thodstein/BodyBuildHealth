@@ -12,7 +12,7 @@
  * период подписан «нет тренировок», а не нулевым графиком без пояснения.
  */
 import React from 'react';
-import type { HeatCell, MonthHeat, WeekHeat } from '../../../../engines/training-heat.engine';
+import type { HeatCell, HeatMetric, MonthHeat, WeekHeat } from '../../../../engines/training-heat.engine';
 import { WEEKDAY_LABELS_RU } from '../../../../engines/training-heat.engine';
 import { parseLocalIsoDate, shiftIsoDate } from '../../../../core/local-date';
 import { ruCount, RU_SESSIONS } from '../../../../engines/ru-plural';
@@ -37,6 +37,57 @@ const headerRow: React.CSSProperties = {
 };
 
 const title: React.CSSProperties = { fontSize: 12, fontWeight: 800, color: EXEC_TEXT };
+
+/** «Сегодня» — компактная кнопка в шапке карты (44 px по норме). */
+const EXEC_TODAY_BTN: React.CSSProperties = {
+  minHeight: 44,
+  padding: '0 10px',
+  borderRadius: 10,
+  border: '1px solid rgba(255,255,255,0.12)',
+  background: 'rgba(255,255,255,0.05)',
+  color: EXEC_TEXT,
+  fontSize: 10,
+  fontWeight: 800,
+  cursor: 'pointer',
+  whiteSpace: 'nowrap',
+};
+
+/** Переключатель метрики интенсивности (подходы ↔ тоннаж). */
+const metricBtn = (active: boolean): React.CSSProperties => ({
+  minHeight: 44,
+  padding: '0 10px',
+  borderRadius: 10,
+  border: active ? '1px solid rgba(var(--train-accent-rgb, 0,230,138),0.4)' : '1px solid rgba(255,255,255,0.1)',
+  background: active ? 'rgba(var(--train-accent-rgb, 0,230,138),0.14)' : 'rgba(255,255,255,0.04)',
+  color: active ? 'var(--accent)' : EXEC_MUTED,
+  fontSize: 10,
+  fontWeight: 800,
+  cursor: 'pointer',
+  whiteSpace: 'nowrap',
+});
+
+/** Легенда палитры: одна и та же для недели и месяца. */
+function HeatLegend() {
+  return (
+    <div
+      data-heat-legend
+      role="group"
+      aria-label="Интенсивность: 0 — тренировки не было, 4 — максимум за период"
+      style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 6, fontSize: 9, color: EXEC_FAINT }}
+    >
+      <span>меньше</span>
+      {EXEC_HEAT_BG.map((background, index) => (
+        <span
+          key={index}
+          aria-hidden="true"
+          style={{ width: 14, height: 10, borderRadius: 3, background, border: '1px solid rgba(255,255,255,0.10)' }}
+        />
+      ))}
+      <span>больше</span>
+      <span style={{ marginLeft: 'auto' }}>0 — без тренировки</span>
+    </div>
+  );
+}
 
 const summaryLine: React.CSSProperties = {
   display: 'flex',
@@ -80,12 +131,16 @@ const weekdayRow: React.CSSProperties = {
 };
 
 function cellStyle(cell: HeatCell): React.CSSProperties {
+  // «Сегодня» выделяем рамкой, а не только цветом цифры: на плотной сетке
+  // цвет терялся.
+  const isToday = cell.isToday;
   return {
     minHeight: 44,
     minWidth: 0,
     borderRadius: 8,
     background: EXEC_HEAT_BG[cell.intensity] ?? EXEC_HEAT_BG[0],
     border: EXEC_HEAT_BORDER[cell.intensity] ?? EXEC_HEAT_BORDER[0],
+    boxShadow: isToday ? `inset 0 0 0 2px ${EXEC_ACCENT}` : undefined,
     color: cell.isToday ? EXEC_ACCENT : EXEC_TEXT,
     fontWeight: cell.isToday ? 900 : 700,
     fontSize: 10,
@@ -114,12 +169,26 @@ const HeatCellButton = React.memo(function HeatCellButton({
   cell,
   kind,
   onPick,
+  tabIndex,
+  onFocus,
+  onKeyDown,
 }: {
   cell: HeatCell;
   kind: 'month' | 'week';
   onPick: (cell: HeatCell) => void;
+  /** Ровинг-фокус: в сетке только одна ячейка является tab-стопом. */
+  tabIndex?: number;
+  onFocus?: () => void;
+  onKeyDown?: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
 }) {
   const day = parseLocalIsoDate(cell.date);
+  // Ячейка без плана не открывает день: раньше она выглядела кликабельной и
+  // тап молча не делал ничего (ложный affordance).
+  const pickable = cell.hasPlan && cell.planDayIndex != null;
+  const base = cellStyle(cell);
+  const style: React.CSSProperties = pickable
+    ? base
+    : { ...base, cursor: 'default', opacity: cell.actualSets > 0 ? 1 : 0.72 };
   return (
     <button
       type="button"
@@ -127,9 +196,15 @@ const HeatCellButton = React.memo(function HeatCellButton({
       data-date={cell.date}
       data-intensity={cell.intensity}
       data-status={cell.status}
+      data-pickable={pickable ? 'true' : 'false'}
       aria-label={cellAria(cell)}
-      onClick={() => onPick(cell)}
-      style={cellStyle(cell)}
+      aria-disabled={pickable ? undefined : true}
+      disabled={!pickable}
+      tabIndex={pickable ? tabIndex : -1}
+      onFocus={onFocus}
+      onKeyDown={onKeyDown}
+      onClick={() => pickable && onPick(cell)}
+      style={style}
     >
       <span>{day ? day.getDate() : ''}</span>
       <span style={{ fontSize: 7, color: cell.isToday ? EXEC_ACCENT : EXEC_FAINT, lineHeight: 1 }}>
@@ -161,11 +236,13 @@ export const ExecWeekHeat = React.memo(function ExecWeekHeat({
   onPrev,
   onNext,
   onPickDate,
+  onToday,
 }: {
   heat: WeekHeat;
   onPrev: () => void;
   onNext: () => void;
   onPickDate: (cell: HeatCell) => void;
+  onToday: () => void;
 }) {
   return (
     <section data-scale-panel="week" data-heat-panel="week" aria-label="Карта недели" style={EXEC_CARD}>
@@ -176,6 +253,9 @@ export const ExecWeekHeat = React.memo(function ExecWeekHeat({
         <span style={title}>
           {humanDate(heat.weekStart)} — {humanDate(shiftIsoDate(heat.weekStart, 6))}
         </span>
+        <button type="button" data-act="heat-today" onClick={onToday} style={EXEC_TODAY_BTN}>
+          Сегодня
+        </button>
         <button type="button" data-act="heat-next" aria-label="Следующая неделя" onClick={onNext} style={EXEC_NAV_BTN}>
           ›
         </button>
@@ -193,6 +273,7 @@ export const ExecWeekHeat = React.memo(function ExecWeekHeat({
         ))}
       </div>
       <HeatSummary heat={heat} period="неделю" />
+      <HeatLegend />
     </section>
   );
 });
@@ -202,21 +283,122 @@ export const ExecMonthHeat = React.memo(function ExecMonthHeat({
   onPrev,
   onNext,
   onPickDate,
+  onToday,
+  metric,
+  onMetricChange,
+  onExport,
 }: {
   heat: MonthHeat;
   onPrev: () => void;
   onNext: () => void;
   onPickDate: (cell: HeatCell) => void;
+  onToday: () => void;
+  metric: HeatMetric;
+  onMetricChange: (metric: HeatMetric) => void;
+  onExport: () => void;
 }) {
+  /**
+   * Доступность сетки: ОДИН tab-стоп на карту (иначе 31 остановка подряд),
+   * дальше — стрелки/Home/End, как в MesoHeatmap. Фокус держит `focusDate`,
+   * чтобы после перерисовки (смена метрики) он оставался на месте.
+   */
+  const pickables = React.useMemo(
+    () => heat.cells.filter((cell) => cell.hasPlan && cell.planDayIndex != null),
+    [heat.cells],
+  );
+  const [focusDate, setFocusDate] = React.useState<string | null>(null);
+  const gridRef = React.useRef<HTMLElement | null>(null);
+  /**
+   * Активная ячейка обязана существовать в ТЕКУЩЕЙ сетке: после листания
+   * месяца `focusDate` указывал на дату прошлого месяца, и ни одна ячейка не
+   * получала `tabIndex=0` — сетка выпадала из табуляции. Поэтому дата
+   * проверяется по текущим pickable-ячейкам, иначе берётся «сегодня»/первая.
+   */
+  const activeDate = React.useMemo(() => {
+    if (focusDate && pickables.some((cell) => cell.date === focusDate)) return focusDate;
+    return pickables.find((cell) => cell.isToday)?.date ?? pickables[0]?.date ?? null;
+  }, [focusDate, pickables]);
+
+  const focusByDate = (date: string | null) => {
+    if (!date) return;
+    setFocusDate(date);
+    const el = gridRef.current?.querySelector<HTMLButtonElement>(`[data-heat="month"][data-date="${date}"]`);
+    el?.focus();
+  };
+
+  /** Шаг по дням в нужную сторону, пропуская дни без плана. */
+  const stepDate = (from: string | null, delta: number): string | null => {
+    if (!from) return pickables[0]?.date ?? null;
+    const index = heat.cells.findIndex((cell) => cell.date === from);
+    if (index < 0) return pickables[0]?.date ?? null;
+    for (let i = index + delta; i >= 0 && i < heat.cells.length; i += delta) {
+      const cell = heat.cells[i];
+      if (cell.hasPlan && cell.planDayIndex != null) return cell.date;
+    }
+    return null;
+  };
+
+  const onCellKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    const from = event.currentTarget.getAttribute('data-date');
+    const resolve: Record<string, () => string | null> = {
+      ArrowRight: () => stepDate(from, 1),
+      ArrowLeft: () => stepDate(from, -1),
+      ArrowDown: () => stepDate(from, 7),
+      ArrowUp: () => stepDate(from, -7),
+      Home: () => pickables[0]?.date ?? null,
+      End: () => pickables[pickables.length - 1]?.date ?? null,
+    };
+    const next = resolve[event.key];
+    if (!next) return;
+    event.preventDefault();
+    focusByDate(next());
+  };
+
   return (
-    <section data-scale-panel="month" data-heat-panel="month" aria-label="Карта месяца" style={EXEC_CARD}>
+    <section ref={gridRef} data-scale-panel="month" data-heat-panel="month" aria-label="Карта месяца" style={EXEC_CARD}>
       <div style={headerRow}>
         <button type="button" data-act="heat-prev" aria-label="Предыдущий месяц" onClick={onPrev} style={EXEC_NAV_BTN}>
           ‹
         </button>
         <span style={title}>{monthTitle(heat.year, heat.month)}</span>
+        <button type="button" data-act="heat-today" onClick={onToday} style={EXEC_TODAY_BTN}>
+          Сегодня
+        </button>
         <button type="button" data-act="heat-next" aria-label="Следующий месяц" onClick={onNext} style={EXEC_NAV_BTN}>
           ›
+        </button>
+      </div>
+      {/* Метрика интенсивности и экспорт периода: одни и те же данные, разный
+          взгляд — по подходам или по тоннажу. */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6, flexWrap: 'wrap' }}>
+        <div role="group" aria-label="Метрика интенсивности" style={{ display: 'flex', gap: 4 }}>
+          <button
+            type="button"
+            data-heat-metric="sets"
+            aria-pressed={metric === 'sets'}
+            onClick={() => onMetricChange('sets')}
+            style={metricBtn(metric === 'sets')}
+          >
+            подходы
+          </button>
+          <button
+            type="button"
+            data-heat-metric="volume"
+            aria-pressed={metric === 'volume'}
+            onClick={() => onMetricChange('volume')}
+            style={metricBtn(metric === 'volume')}
+          >
+            тоннаж
+          </button>
+        </div>
+        <button
+          type="button"
+          data-act="heat-export"
+          onClick={onExport}
+          aria-label="Экспорт месяца в CSV"
+          style={{ ...EXEC_TODAY_BTN, marginLeft: 'auto' }}
+        >
+          CSV
         </button>
       </div>
       <div style={weekdayHeaderRow}>
@@ -230,7 +412,15 @@ export const ExecMonthHeat = React.memo(function ExecMonthHeat({
         <div key={weekIndex} style={gridRow}>
           {week.map((cell, cellIndex) =>
             cell ? (
-              <HeatCellButton key={cell.date} cell={cell} kind="month" onPick={onPickDate} />
+              <HeatCellButton
+                key={cell.date}
+                cell={cell}
+                kind="month"
+                onPick={onPickDate}
+                tabIndex={cell.date === activeDate ? 0 : -1}
+                onFocus={() => setFocusDate(cell.date)}
+                onKeyDown={onCellKeyDown}
+              />
             ) : (
               // День соседнего месяца не рисуем: тренировка чужого месяца в сетке
               // читалась бы как своя.
@@ -240,25 +430,8 @@ export const ExecMonthHeat = React.memo(function ExecMonthHeat({
         </div>
       ))}
       <HeatSummary heat={heat} period="месяц" />
-      {/* Легенда: цвет ячейки = подходы относительно самого объёмного дня
-          месяца. Без неё 0 и 4 различались только на глаз. */}
-      <div
-        data-heat-legend
-        role="group"
-        aria-label="Интенсивность: 0 — тренировки не было, 4 — максимум подходов за месяц"
-        style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 6, fontSize: 9, color: EXEC_FAINT }}
-      >
-        <span>меньше</span>
-        {EXEC_HEAT_BG.map((background, index) => (
-          <span
-            key={index}
-            aria-hidden="true"
-            style={{ width: 14, height: 10, borderRadius: 3, background, border: '1px solid rgba(255,255,255,0.10)' }}
-          />
-        ))}
-        <span>больше</span>
-        <span style={{ marginLeft: 'auto' }}>0 — без тренировки</span>
-      </div>
+      {/* Легенда палитры общая для недели и месяца (см. HeatLegend). */}
+      <HeatLegend />
       {/* «Как проходит понедельник»: агрегат только по факту, план сюда не подмешиваем. */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginTop: 8 }} data-heat-weekdays>
         {heat.weekday.map((row) => (
