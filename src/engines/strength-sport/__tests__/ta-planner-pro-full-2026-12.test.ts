@@ -12,6 +12,7 @@ import {
 import { mastersInfo } from '../strength-sport-ta-masters.engine';
 import { femaleLutealWeeks, femalePhasePlan, femaleScreen } from '../strength-sport-ta-female.engine';
 import { simulateContest } from '../strength-sport-contest-simulator.engine';
+import { platesFor, platesLabel } from '../strength-sport-plates.engine';
 import {
   attemptLogStats,
   attemptNumberProbability,
@@ -542,6 +543,54 @@ describe('дневник попыток: детализация по номер�
     const badCj = attemptNumberProbability(rows, st, 'cleanJerk', 3);
     expect(badCj.p).toBeLessThan(50.9 / 100 + 0.001);
     expect(badCj.label).toMatch(/личные 0\/1/);
+  });
+});
+
+describe('диски на штангу (IWF: гриф 20/15, замки 2×2.5)', () => {
+  it('102 кг: 25+10+2.5+1 на сторону, точная загрузка', () => {
+    const r = platesFor(102, { sex: 'male' });
+    expect(r.barKg).toBe(20);
+    expect(r.collarsKg).toBe(5);
+    expect(r.perSide.map((p) => [p.kg, p.count])).toEqual([
+      [25, 1],
+      [10, 1],
+      [2.5, 1],
+      [1, 1],
+    ]);
+    expect(r.loadedKg).toBe(102);
+    expect(r.remainderKg).toBe(0);
+    expect(platesLabel(r)).toBe('25+10+2.5+1');
+  });
+
+  it('женский гриф 15 кг и 50 кг: 15 на сторону', () => {
+    const r = platesFor(50, { sex: 'female' });
+    expect(r.barKg).toBe(15);
+    expect(platesLabel(r)).toBe('15');
+    expect(r.loadedKg).toBe(50);
+  });
+
+  it('пустой гриф и вес меньше грифа — честные заметки', () => {
+    const empty = platesFor(20, { sex: 'male' });
+    expect(empty.perSide).toEqual([]);
+    expect(empty.loadedKg).toBe(20);
+    expect(empty.remainderKg).toBe(0);
+    expect(empty.note).toMatch(/пустой гриф/);
+    const light = platesFor(10, { sex: 'male' });
+    expect(light.remainderKg).toBe(-10);
+    expect(light.note).toMatch(/меньше грифа/);
+  });
+
+  it('вес между грифом и грифом+замки: считаем без замков', () => {
+    const r = platesFor(21, { sex: 'male' });
+    expect(r.collarsKg).toBe(0);
+    expect(platesLabel(r)).toBe('0.5');
+    expect(r.loadedKg).toBe(21);
+  });
+
+  it('не раскладывается точно — остаток и предупреждение', () => {
+    const r = platesFor(100.25);
+    expect(r.remainderKg).toBe(0.5);
+    expect(r.note).toMatch(/не раскладывается/);
   });
 });
 

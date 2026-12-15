@@ -224,6 +224,25 @@ describe('конструктор: волна объёма и снаряды', ()
     expect(src).toContain('blockWeeks');
   });
 
+  it('карточка старта показывает диски на штангу по попыткам', () => {
+    const plan: any = {
+      inputSnapshot: { sex: 'male', bodyweight: 85 },
+      workMax: {},
+      weeksData: [],
+      ratioWarnings: [],
+      validation: { ok: true, warnings: [], errors: [] },
+      wlMeetPlan: {
+        strategy: 'balanced',
+        snatch: { opener: 95, second: 100, third: 105, target: 105 },
+        cleanJerk: { opener: 120, second: 125, third: 130, target: 130 },
+      },
+    };
+    render(<TaAuditCards plan={plan} />);
+    fireEvent.click(screen.getByText('Соревновательный день'));
+    expect(document.body.textContent).toContain('Диски на сторону');
+    expect(document.body.textContent).toMatch(/рывок 95кг: 25\+10/);
+  });
+
   it('progHash не содержит volumeWavePct (волна — форма объёма, не новый мезо)', () => {
     const src = readFileSync('src/ui/screens/strength-sport/StrengthSportConstructor.tsx', 'utf8');
     const start = src.indexOf('const progHash = progHashOf({');

@@ -25,6 +25,7 @@ import {
   type AttemptLogEntry,
 } from '../../../engines/strength-sport/strength-sport-attempt-log.engine';
 import { localIsoDate } from '../../../core/local-date';
+import { platesFor, platesLabel } from '../../../engines/strength-sport/strength-sport-plates.engine';
 import { TaGamxCard } from './TaGamxCard';
 import { TaStrongmanMockCard } from './TaStrongmanMockCard';
 
@@ -623,6 +624,25 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
             ))}
             <div style={{ color: TEXT_3 }}>
               Окно попытки: {meetDay.attemptWindowMin ?? '—'} мин (оценка) · два подряд — 2 мин.
+            </div>
+            <div style={{ color: TEXT_3 }}>
+              Диски на сторону (гриф {platesFor(meet.snatch.opener, { sex: (plan.inputSnapshot as any)?.sex }).barKg}{' '}
+              кг, замки 2×2.5):{' '}
+              {(
+                [
+                  ['рывок', meet.snatch.opener],
+                  ['рывок-2', meet.snatch.second],
+                  ['рывок-3', meet.snatch.third],
+                  ['толчок', meet.cleanJerk.opener],
+                  ['толчок-2', meet.cleanJerk.second],
+                  ['толчок-3', meet.cleanJerk.third],
+                ] as Array<[string, number]>
+              )
+                .map(([label, kg]) => {
+                  const r = platesFor(kg, { sex: (plan.inputSnapshot as any)?.sex });
+                  return `${label} ${kg}кг: ${platesLabel(r)}${r.remainderKg ? ' ⚠' : ''}`;
+                })
+                .join(' · ')}
             </div>
             <div style={{ color: TEXT_3 }}>
               {wlAttemptSuccessNote({
