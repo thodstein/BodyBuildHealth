@@ -35,6 +35,8 @@ import {
 import { buildConditioningRationale } from '../../../engines/strength-sport/strength-sport-conditioning';
 import { moveAnnualBlock } from '../../../engines/strength-sport/strength-sport-annual';
 import { activeSeasonBlockForDate } from '../../../engines/strength-sport/strength-sport-season-planner.engine';
+import { exerciseWhy } from '../../../engines/strength-sport/strength-sport-exercise-why';
+import { taMethodologyRows } from '../../../engines/strength-sport/strength-sport-ta-methodology';
 import {
   BTN,
   BTN_PRIMARY,
@@ -183,6 +185,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       return null;
     }
   }, [annual]);
+  const methodology = taMethodologyRows(plan.mode);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {seasonNow && (
@@ -385,6 +388,48 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             ))}
           </div>
         ) : null}
+      </SectionCard>
+
+      <SectionCard
+        icon="📚"
+        title={
+          plan.mode === 'strongman'
+            ? 'Методика тренинга стронга'
+            : plan.mode === 'hybrid'
+              ? 'Методика тренинга ТА и стронга'
+              : 'Методика тренинга тяжёлой атлетики'
+        }
+        subtitle="Что, зачем и почему в плане · источники"
+        collapsible
+        defaultOpen={false}
+        summary={`${methodology.length} принципов · что/зачем/почему`}
+      >
+        <div data-ss="methodology" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {methodology.map((r) => (
+            <div
+              key={r.id}
+              data-ss={`methodology-${r.id}`}
+              style={{
+                background: 'rgba(255,255,255,0.04)',
+                border: '0.5px solid rgba(255,255,255,0.08)',
+                borderRadius: 8,
+                padding: '8px 10px',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 12.5,
+                  fontWeight: 800,
+                  color: plan.mode === 'strongman' ? ACCENT_STRONG : ACCENT,
+                }}
+              >
+                {r.title}
+              </div>
+              <div style={{ fontSize: 11.5, color: '#fff', lineHeight: 1.5 }}>{r.body}</div>
+              <div style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.4, marginTop: 2 }}>Источник: {r.source}</div>
+            </div>
+          ))}
+        </div>
       </SectionCard>
 
       <SectionCard
@@ -1170,6 +1215,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           {sess.exercises.map((ex, exIdx) => {
                             const exKey = `${dayKey}-${exIdx}`;
                             const exOpen = !collapsedEx.has(exKey);
+                            const why = exerciseWhy(ex.id);
                             const dist = (ex.workSets[0] as any)?.distanceM;
                             const cap = (ex.workSets[0] as any)?.timeCapS;
                             return (
@@ -1356,6 +1402,19 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                     ▼
                                   </span>
                                 </button>
+                                {why && (
+                                  <div
+                                    data-ss="ex-why-short"
+                                    style={{ fontSize: 11, color: TEXT_2, lineHeight: 1.4, marginTop: 6 }}
+                                  >
+                                    <span
+                                      style={{ color: mode === 'strongman' ? ACCENT_STRONG : ACCENT, fontWeight: 700 }}
+                                    >
+                                      Что:{' '}
+                                    </span>
+                                    {why.what}
+                                  </div>
+                                )}
                                 {exOpen && (
                                   <>
                                     <div
@@ -1474,6 +1533,40 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         }}
                                       >
                                         {ex.comment}
+                                      </div>
+                                    )}
+                                    {why && (
+                                      <div
+                                        data-ss="ex-why"
+                                        style={{
+                                          fontSize: 11,
+                                          color: '#fff',
+                                          background: 'rgba(255,255,255,0.04)',
+                                          border: '0.5px solid rgba(255,255,255,0.08)',
+                                          borderRadius: 8,
+                                          padding: '8px 10px',
+                                          lineHeight: 1.45,
+                                          marginTop: 8,
+                                        }}
+                                      >
+                                        <div>
+                                          <b>Что развивает:</b> {why.what}
+                                        </div>
+                                        <div>
+                                          <b>Зачем в плане:</b> {why.why}
+                                        </div>
+                                        <div>
+                                          <b>Техника:</b> {why.technique}
+                                        </div>
+                                        <div style={{ color: '#fca5a5' }}>
+                                          <b>Ошибка:</b> {why.mistakes}
+                                        </div>
+                                        <div>
+                                          <b>Порядок в сессии:</b> {why.order} · <b>Прогрессия:</b> {why.progression}
+                                        </div>
+                                        <div style={{ fontSize: 10, color: TEXT_3, marginTop: 2 }}>
+                                          Источник: {why.source}
+                                        </div>
                                       </div>
                                     )}
                                     {ex.warmupSets && ex.warmupSets.length > 0 && (

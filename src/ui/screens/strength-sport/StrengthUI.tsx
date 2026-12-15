@@ -391,20 +391,51 @@ const popCardBtn = (active: boolean, accent: string): React.CSSProperties => ({
   color: active ? accent : '#fff',
 });
 
+/**
+ * a11y попапов SS (паритет с BB-Auto `useInlineDialogA11y`): Escape закрывает диалог,
+ * фокус возвращается на элемент, открывший его. document — только внутри эффекта.
+ */
+function useSsDialogA11y(
+  open: boolean,
+  onClose: () => void,
+  opts?: { returnFocusRef?: React.RefObject<HTMLElement | null>; dialogRef?: React.RefObject<HTMLElement | null> },
+) {
+  const closeRef = React.useRef(onClose);
+  closeRef.current = onClose;
+  const prevRef = React.useRef<HTMLElement | null>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    prevRef.current = document.activeElement as HTMLElement | null;
+    if (opts?.dialogRef?.current) opts.dialogRef.current.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      const target = opts?.returnFocusRef?.current || prevRef.current;
+      if (target && typeof target.focus === 'function') target.focus();
+    };
+  }, [open]);
+}
+
 export const StrengthPopupSelect: React.FC<{ label: string; value: string | undefined; options: { id: string; label: string; desc?: string }[]; onChange: (v: string) => void; strong?: boolean }> = ({ label, value, options, onChange, strong }) => {
   const [open, setOpen] = React.useState(false);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const dialogRef = React.useRef<HTMLDivElement>(null);
+  useSsDialogA11y(open, () => setOpen(false), { returnFocusRef: triggerRef, dialogRef });
   const sel = options.find(o => o.id === (value ?? ''));
   const accent = strong ? ACCENT_STRONG : ACCENT;
   return (
     <>
-      <button onClick={() => setOpen(true)} style={popCardBtn(!!value, accent)} aria-haspopup="dialog" aria-label={label}>
+      <button ref={triggerRef} onClick={() => setOpen(true)} style={popCardBtn(!!value, accent)} aria-haspopup="dialog" aria-label={label}>
         <div style={popLabelStyle}>{label}</div>
         <div style={{ fontSize: 12, color: value ? accent : '#fff', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>{sel ? sel.label : 'Выбрать…'}</div>
       </button>
       {open && (
         <div className="ss-apk-backdrop" style={POP_OVERLAY} onClick={() => setOpen(false)} role="presentation">
           <style>{SS_POP_ANIM}</style>
-          <div className="ss-apk-sheet" onClick={e => e.stopPropagation()} style={POP_SHEET} role="dialog" aria-modal="true" aria-label={label}>
+          <div ref={dialogRef} tabIndex={-1} className="ss-apk-sheet" onClick={e => e.stopPropagation()} style={POP_SHEET} role="dialog" aria-modal="true" aria-label={label}>
             <div style={POP_BAR(accent)} />
             <div style={POP_BODY}>
               <div style={POP_TITLE(accent)}>{label}</div>
@@ -439,12 +470,14 @@ export const StrengthPopupSelect: React.FC<{ label: string; value: string | unde
 
 export const StrengthPopupNumber: React.FC<{ label: string; value: number; min?: number; max?: number; step?: number; suffix?: string; onChange: (v: number) => void; strong?: boolean }> = ({ label, value, min, max, step = 1, suffix = '', onChange, strong }) => {
   const [open, setOpen] = React.useState(false);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  useSsDialogA11y(open, () => setOpen(false), { returnFocusRef: triggerRef });
   const [edit, setEdit] = React.useState(String(value));
   const accent = strong ? ACCENT_STRONG : ACCENT;
   React.useEffect(() => { if (!open) setEdit(String(value)); }, [value, open]);
   return (
     <>
-      <button onClick={() => { setEdit(String(value)); setOpen(true); }} style={popCardBtn(true, accent)} aria-haspopup="dialog" aria-label={`${label}: ${value}${suffix ? ' ' + suffix : ''}`}>
+      <button ref={triggerRef} onClick={() => { setEdit(String(value)); setOpen(true); }} style={popCardBtn(true, accent)} aria-haspopup="dialog" aria-label={`${label}: ${value}${suffix ? ' ' + suffix : ''}`}>
         <div style={popLabelStyle}>{label}</div>
         <div style={{ fontSize: 14, color: accent, overflowWrap: 'anywhere', wordBreak: 'break-word', fontVariantNumeric: 'tabular-nums' }}>{value}{suffix ? ` ${suffix}` : ''}</div>
       </button>

@@ -9,6 +9,8 @@ import { basePmFor } from './strength-sport-pool.engine';
 import { CONTEST_FORMAT_RU } from './strength-sport-contest.types';
 import { isIsoDate, localIsoDate, parseLocalIsoDate } from '../../core/local-date';
 import { sessionDateFor } from './strength-sport-ta-dates.engine';
+import { exerciseWhy } from './strength-sport-exercise-why';
+import { taMethodologyRows, type TaMethodologyMode } from './strength-sport-ta-methodology';
 
 function escHtml(s: string): string {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -285,7 +287,7 @@ function buildMedleySection(plan: StrengthSportPlan): string {
     )
     .map(
       ({ w, e }) =>
-        `<tr><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">Н${w.week} · ${escHtml(w.phase)}${(w as any).taper ? ' · taper' : ''}</td><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">${escHtml(e.name)} ${e.weight}кг ${(e.workSets[0] as any)?.distanceM || 20}м cap ${(e.workSets[0] as any)?.timeCapS || 60}с · 90с переход ${(e.comment || '').includes('Contest') ? ' · Contest' : ''} ${contestImplements ? `· implements ${escHtml(contestImplements.join('→'))}` : ''} ${(plan.inputSnapshot as any)?.contest?.events?.find((ev: any) => ev.id === e.id)?.heightCm ? `· ${(plan.inputSnapshot as any).contest.events.find((ev: any) => ev.id === e.id).heightCm}см` : ''}</td><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">${escHtml(e.comment || '')}</td></tr>`,
+        `<tr><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">Н${w.week} · ${escHtml(w.phase)}${(w as any).taper ? ' · taper' : ''}</td><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">${escHtml(e.name)} ${e.weight}кг ${(e.workSets[0] as any)?.distanceM || 20}м cap ${(e.workSets[0] as any)?.timeCapS || 60}с · 90с переход ${(e.comment || '').includes('Contest') ? ' · Contest' : ''} ${contestImplements ? `· implements ${escHtml(contestImplements.join('→'))}` : ''} ${(plan.inputSnapshot as any)?.contest?.events?.find((ev: any) => ev.id === e.id)?.heightCm ? `· ${escHtml(String((plan.inputSnapshot as any).contest.events.find((ev: any) => ev.id === e.id).heightCm))}см` : ''}</td><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">${escHtml(e.comment || '')}</td></tr>`,
     )
     .join('');
   if (!rows) return '';
@@ -346,7 +348,8 @@ function buildStrongmanAttemptsSection(plan: StrengthSportPlan): string {
         if (f === 'reps_60s' || f === 'reps_75s' || f === 'ladder' || f === 'loading_race') return 'reps' as const;
         return undefined;
       })();
-      const attemptPlan = hasAnyMax && Number.isFinite(pm) && pm > 0 ? buildSMEventPlan(id, pm, strategy, fmtForEngine) : null;
+      const attemptPlan =
+        hasAnyMax && Number.isFinite(pm) && pm > 0 ? buildSMEventPlan(id, pm, strategy, fmtForEngine) : null;
       // Движок попыток (2026-12) помечает ивенты без кг-попыток (повторы/медли/
       // высота) через attemptsApplicable/formatLines. Поля читаем опционально:
       // в более старой версии движка их нет — тогда печатаем цепочку как раньше.
@@ -381,6 +384,61 @@ function buildStrongmanAttemptsSection(plan: StrengthSportPlan): string {
   return `<section style="margin:12px 0"><h3 style="font-size:15px;font-weight:800;margin:0 0 4px;letter-spacing:-0.01em">🏗️ Стронг: попытки по ивентам</h3><p style="font-size:10px;color:#6b7280;margin:0 0 8px">Попытки — проекция от ПМ (${escHtml(strategy)}), не результат и не гарантия; не введённый ПМ ивента движок берёт по фолбэку (родственное движение/дефолт), регламент — из карточки контеста.</p><table style="width:100%;border-collapse:collapse"><tr>${th('Ивент')}${th('Регламент')}${th('Попытки (проекция от ПМ)')}</tr>${rows}</table></section>`;
 }
 
+/**
+ * Секция печати «что / зачем / почему» по уникальным упражнениям плана
+ * (порядок первого появления). Все динамические строки — только через escHtml.
+ * Нет ни одного упражнения с описанием — пустая строка (секция не печатается).
+ */
+export function buildExerciseWhySection(plan: StrengthSportPlan): string {
+  const seen = new Set<string>();
+  const items: string[] = [];
+  for (const wk of plan.weeksData || []) {
+    for (const sess of wk.sessions || []) {
+      for (const ex of sess.exercises || []) {
+        const id = String(ex?.id || '').trim();
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        const w = exerciseWhy(id);
+        if (!w) continue;
+        const name = escHtml(ex.name || w.name);
+        items.push(
+          `<div style="margin:8px 0;padding:10px 12px;border:1px solid #e5e7eb;border-radius:10px;background:#fff">` +
+            `<div style="font-size:13px;font-weight:800;margin-bottom:4px">${name}</div>` +
+            `<div style="font-size:11px;margin:2px 0"><b>Что развивает:</b> ${escHtml(w.what)}</div>` +
+            `<div style="font-size:11px;margin:2px 0"><b>Зачем в плане:</b> ${escHtml(w.why)}</div>` +
+            `<div style="font-size:11px;margin:2px 0"><b>Техника:</b> ${escHtml(w.technique)}</div>` +
+            `<div style="font-size:11px;margin:2px 0"><b>Ошибка:</b> ${escHtml(w.mistakes)}</div>` +
+            `<div style="font-size:11px;margin:2px 0"><b>Порядок в сессии:</b> ${escHtml(w.order)} · <b>Прогрессия:</b> ${escHtml(w.progression)}</div>` +
+            `<div style="font-size:10px;margin:2px 0;color:#6b7280"><b>Источник:</b> ${escHtml(w.source)}</div>` +
+            `</div>`,
+        );
+      }
+    }
+  }
+  if (!items.length) return '';
+  return `<section style="margin:12px 0"><h3 style="font-size:15px;font-weight:800;margin:0 0 8px;letter-spacing:-0.01em">Что / зачем / почему: упражнения плана</h3>${items.join('')}</section>`;
+}
+
+/**
+ * Секция печати «Методика тренинга: что, зачем, почему» по режиму плана
+ * (strongman-строка — только для стронга/гибрида). Все строки — через escHtml.
+ */
+export function buildMethodologySection(mode: string): string {
+  const rows = taMethodologyRows(mode as TaMethodologyMode);
+  if (!rows.length) return '';
+  const items = rows
+    .map(
+      (r) =>
+        `<div style="margin:8px 0;padding:10px 12px;border:1px solid #e5e7eb;border-radius:10px;background:#fff">` +
+        `<div style="font-size:13px;font-weight:800;margin-bottom:4px">${escHtml(r.title)}</div>` +
+        `<div style="font-size:11px;margin:2px 0;line-height:1.5">${escHtml(r.body)}</div>` +
+        `<div style="font-size:10px;margin:2px 0;color:#6b7280"><b>Источник:</b> ${escHtml(r.source)}</div>` +
+        `</div>`,
+    )
+    .join('');
+  return `<section style="margin:12px 0"><h3 style="font-size:15px;font-weight:800;margin:0 0 8px;letter-spacing:-0.01em">Методика тренинга: что, зачем, почему</h3>${items}</section>`;
+}
+
 export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
   const title = `Стронг+ТА ${escHtml(plan.mode)} ${plan.weeks}нед ${escHtml(plan.level)}`;
   const rows = strengthExportRows(plan);
@@ -397,9 +455,9 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
     if (snap.cycleId)
       extra += `<p style="font-size:11px;margin:4px 0"><b>Интернет-цикл:</b> ${escHtml(snap.cycleId)} · ${escHtml(snap.cycleMode || 'faithful')}${snap.cycleMode === 'adapt' ? ' (с гардами ACWR/VBT)' : ' (дословно)'}</p>`;
     if (snap.contest?.events?.length)
-      extra += `<p style="font-size:11px;margin:4px 0"><b>Контест:</b> ${snap.contest.events.map((e: any) => escHtml(String(e.id))).join(' + ')}${snap.contest.name ? ` · ${escHtml(snap.contest.name)}` : ''} · ${snap.contestStrategy || 'balanced'}</p>`;
+      extra += `<p style="font-size:11px;margin:4px 0"><b>Контест:</b> ${snap.contest.events.map((e: any) => escHtml(String(e.id))).join(' + ')}${snap.contest.name ? ` · ${escHtml(snap.contest.name)}` : ''} · ${escHtml(String(snap.contestStrategy || 'balanced'))}</p>`;
     if (snap.weightCutProtocolSS)
-      extra += `<p style="font-size:11px;margin:4px 0"><b>Весогонка ТА:</b> ${snap.weightCutProtocolSS.targetLossKg}кг · вода ${snap.weightCutProtocolSS.waterMode} · Na ${snap.weightCutProtocolSS.sodiumMode}</p>`;
+      extra += `<p style="font-size:11px;margin:4px 0"><b>Весогонка ТА:</b> ${escHtml(String(snap.weightCutProtocolSS.targetLossKg))}кг · вода ${escHtml(String(snap.weightCutProtocolSS.waterMode ?? ''))} · Na ${escHtml(String(snap.weightCutProtocolSS.sodiumMode ?? ''))}</p>`;
     if (snap.weakPoints && snap.weakPoints.length)
       extra += `<p style="font-size:11px;margin:4px 0"><b>Слабые лифты:</b> ${escHtml(snap.weakPoints.join(', '))} · объём ×1.15</p>`;
     if (Array.isArray(snap.peds) && snap.peds.length)
@@ -422,20 +480,22 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
           { bodyweight: snap.bodyweight, sex: snap.sex },
         );
         if (meet)
-          extra += `<p style="font-size:11px;margin:4px 0"><b>Попытки:</b> рывок ${meet.snatch.opener}/${meet.snatch.second}/${meet.snatch.third} · толчок ${meet.cleanJerk.opener}/${meet.cleanJerk.second}/${meet.cleanJerk.third} · тотал ${meet.total}кг ${meet.sinclair ? `· Sinclair ${meet.sinclair}` : ''}${meet.entryRuleWarning ? ` · ⚠ ${meet.entryRuleWarning}` : ''}</p>`;
+          extra += `<p style="font-size:11px;margin:4px 0"><b>Попытки:</b> рывок ${meet.snatch.opener}/${meet.snatch.second}/${meet.snatch.third} · толчок ${meet.cleanJerk.opener}/${meet.cleanJerk.second}/${meet.cleanJerk.third} · тотал ${meet.total}кг ${meet.sinclair ? `· Sinclair ${meet.sinclair}` : ''}${meet.entryRuleWarning ? ` · ⚠ ${escHtml(String(meet.entryRuleWarning))}` : ''}</p>`;
       } catch {}
     }
   } catch {}
   const medleySection = buildMedleySection(plan);
   const smAttemptsSection = buildStrongmanAttemptsSection(plan);
   const proSection = buildStrengthProSection((plan as any).inputSnapshot);
+  const methodologySection = buildMethodologySection(plan.mode);
+  const whySection = buildExerciseWhySection(plan);
   const gantt = buildPhaseGantt(plan);
   const headerHtml = buildPrintHeader(plan);
   // P1 (аудит 2026-10): rationale несёт пользовательский текст моста (слабые
   // точки, имя контеста). В HTML он обязан быть экранирован — иначе `<script>`
   // в имени точки исполнялся при печати плана.
   const summary = `<div style="margin:10px 0;padding:12px 14px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;font-size:12px;line-height:1.55;color:#1f2937"><b>${title}</b> · ${plan.weeksData.map((w) => `Н${w.week}:${escHtml(w.phase)}${(w as any).taper ? ' taper' : ''}${w.deload ? ' дел' : ''} ${w.totalSets}сет`).join(' | ')}<br/>Бюджет: ${escHtml(plan.rationale.join(' | '))}</div>`;
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;padding:20px;max-width:1020px;margin:0 auto;color:#111;line-height:1.45} table{border-collapse:collapse;width:100%} table tr:nth-child(even) td{background:#f8fafc} @media print{body{padding:0;max-width:none} header{break-inside:avoid} section.gantt{break-inside:avoid} table{break-inside:auto} tr{break-inside:avoid}}</style></head><body>${headerHtml}${gantt}${extra}${smAttemptsSection}${proSection}${medleySection}${summary}<table>${header}${body}</table><script>window.onload=()=> setTimeout(()=> window.print(), 300)</script></body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;padding:20px;max-width:1020px;margin:0 auto;color:#111;line-height:1.45} table{border-collapse:collapse;width:100%} table tr:nth-child(even) td{background:#f8fafc} @media print{body{padding:0;max-width:none} header{break-inside:avoid} section.gantt{break-inside:avoid} table{break-inside:auto} tr{break-inside:avoid}}</style></head><body>${headerHtml}${gantt}${extra}${smAttemptsSection}${proSection}${medleySection}${methodologySection}${whySection}${summary}<table>${header}${body}</table><script>window.onload=()=> setTimeout(()=> window.print(), 300)</script></body></html>`;
 }
 
 export function downloadStrengthCsv(plan: StrengthSportPlan) {

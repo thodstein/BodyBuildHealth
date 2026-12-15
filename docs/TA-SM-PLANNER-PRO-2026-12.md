@@ -379,6 +379,38 @@ RCT фазовой периодизации различий не дал (D'Souz
 с a11y-атрибутами, `BTN_SMALL.minHeight: 44`, `CHIP` 44px. Полный разбор и план — в
 `docs/TA-PLANNER-BB-AUTO-PARITY-2026-12.md`.
 
+## 9ж. Контент-слой: «что/зачем/почему» упражнений и методика ТА (2026-12-15)
+
+Паритет с BB-Auto по контенту (`bb-exercise-instructions.engine.ts` + показ в плане): у ТА/стронга не было
+описаний упражнений и методики, а 14 из 99 id циклов — без техники. Добавлено:
+
+- **`strength-sport-exercise-why.ts`** — на все 99 id (`SS_EX_META` + `SS_CYCLES`): `what` (что развивает),
+  `why` (зачем в плане), `technique` (100% покрытие, 14 добитых id), `mistakes` (типовая ошибка),
+  `order` (место в сессии), `progression` (логика прогрессии), `family`/`familyLabel` (8 семейств:
+  classic / pull / deadlift / squat / press / accessory / conditioning / strongman),
+  `source` (Everett/Catalyst 2013; Zecchin 2023 PMID 36728004; IWF TCRR 2025; Winwood 2018/2026; EVENT_META;
+  для подсобки/кондиции/становой — честное «без выдуманных нормативов»). Классификация — явными наборами
+  (без подстрочных regex): `front_squat_clean_grip` → squat, `face_pull`/`pullup` → press, `leg_press`/`calf_raise`/
+  `hanging_leg_raise` → accessory, `deadlift`/`sumo_dl`/`rdl`/`good_morning` → deadlift.
+  `exerciseWhy(id)` → `null` для неизвестного id.
+- **`strength-sport-ta-methodology.ts`** — 9 принципов с источниками: фазы/блоки, интенсивность и коридоры
+  весов, объём и волна, варианты классики, RIR/авторегуляция, тейпер, попытки и старт IWF, женщины/мастера/
+  юниоры, стронг-ивенты (строка стронга — только для `strongman`/`hybrid`). Все числа — из проверенных
+  `docs/TA-PLANNER-AUDIT-2026-11.md` §6, `docs/TA-SM-PLANNER-PRO-2026-12.md` §2–4, §9–10 и кода движка
+  (`strength-sport-builder.engine.ts`, `strength-sport-taper.engine.ts`, `strength-sport-pool.engine.ts`);
+  новых медицинских чисел нет.
+- **UI `StrengthSportPlanView.tsx`** — строка «Что: …» под заголовком упражнения (`data-ss="ex-why-short"`),
+  полный блок в раскрытой карточке (`data-ss="ex-why"`): что развивает / зачем в плане / техника / ошибка /
+  порядок + прогрессия / источник; сворачиваемая карточка методики (`data-ss="methodology"`, режим и заголовок —
+  по `plan.mode`) сразу после «Сводки плана».
+- **Печать `strength-sport-export.ts`** — `buildExerciseWhySection(plan)` и `buildMethodologySection(mode)`
+  в `buildStrengthPrintHtml` с экранированием `escHtml` (+ закрыты оставшиеся неэкранированные интерполяции
+  `extra`/medley); CSV/XLSX (16 колонок) не изменены.
+- **Паритет с BB-Auto по процессу** — a11y попапов (`useSsDialogA11y`: Escape + возврат фокуса на триггер,
+  фокус в диалог Select), guard `ss-a11y-dialogs.test.ts` и jsdom-тест `ss-popup-a11y.test.tsx`;
+  wiring-guard `ss-wiring.test.ts`; SSR-смок `ss-smoke.test.tsx`.
+  Подробный контент-анализ — `docs/TA-CONTENT-METHODOLOGY-2026-12.md`; план — `docs/TA-PLANNER-BB-AUTO-PARITY-2026-12.md`.
+
 ## 10. Источники
 
 - IWF TCRR 2025 (§§1.1.2, 1.2, 6.4, 6.6), категории с 01.08.2026, Sinclair 2025-2028 — уже зафиксированы в
