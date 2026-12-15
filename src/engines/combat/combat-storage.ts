@@ -72,7 +72,7 @@ function weeksSignature(weeks: any): string {
   );
 }
 
-export function saveCombatPlan(plan: CombatPlan): void {
+export function saveCombatPlan(plan: CombatPlan, opts: { archive?: boolean } = {}): void {
   try {
     try {
       localStorage.setItem(KEY, JSON.stringify(plan));
@@ -94,10 +94,11 @@ export function saveCombatPlan(plan: CombatPlan): void {
     if (idx >= 0) {
       // Коллизия id (readiness/дневниковый факт/testWeekEvery не в id): не
       // выбрасываем старую версию молча — кладём в bounded-архив, если
-      // содержимое недель реально другое.
+      // содержимое недель реально другое. Ручные правки (archive:false) архив
+      // не засоряют — они не «другая сборка».
       try {
         const prev = list[idx];
-        if (prev && weeksSignature(prev.weeksData) !== weeksSignature(plan.weeksData)) {
+        if (opts.archive !== false && prev && weeksSignature(prev.weeksData) !== weeksSignature(plan.weeksData)) {
           let archive: any[] = [];
           try {
             const raw = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || '[]');

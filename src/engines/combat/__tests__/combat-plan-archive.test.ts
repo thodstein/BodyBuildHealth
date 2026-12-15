@@ -50,6 +50,13 @@ describe('combat-storage: архив коллизии id', () => {
     expect(JSON.parse(localStorage.getItem('he_combat_plan_archive_v1') || '[]')).toEqual([]);
   });
 
+  it('ручная правка (archive:false) архив не засоряет', () => {
+    saveCombatPlan(mk(10));
+    saveCombatPlan(mk(20), { archive: false });
+    expect(JSON.parse(localStorage.getItem('he_combat_plan_archive_v1') || '[]')).toEqual([]);
+    expect(loadCombatPlans()[0].weeksData[0].totalSets).toBe(20);
+  });
+
   it('архив ограничен 10 записями', () => {
     for (let i = 0; i < 15; i++) saveCombatPlan(mk(i + 1));
     const archive = JSON.parse(localStorage.getItem('he_combat_plan_archive_v1') || '[]');

@@ -1362,7 +1362,7 @@ export const CombatConstructor: React.FC = () => {
       setPlan(prev);
       hydrateTestPersistenceFromPlan(prev);
       try {
-        saveCombatPlan(prev);
+        saveCombatPlan(prev, { archive: false });
       } catch {}
       setMsg('↩ Отменено');
       setTimeout(() => setMsg(''), 1800);
@@ -1437,7 +1437,7 @@ export const CombatConstructor: React.FC = () => {
       recomputeImpactLoad(copy);
       // PRO-4: validation — по факту плана, иначе экспортные гейты остаются от сборки.
       copy.validation = validateCombatPlan(copy);
-      saveCombatPlan(copy);
+      saveCombatPlan(copy, { archive: false });
       return copy;
     });
   };
@@ -1459,7 +1459,7 @@ export const CombatConstructor: React.FC = () => {
       recomputeWeekAgg(copy.weeksData[wkIdx]);
       recomputeImpactLoad(copy);
       copy.validation = validateCombatPlan(copy);
-      saveCombatPlan(copy);
+      saveCombatPlan(copy, { archive: false });
       return copy;
     });
   };
@@ -1560,7 +1560,7 @@ export const CombatConstructor: React.FC = () => {
       recomputeWeekAgg(copy.weeksData[wkIdx]);
       recomputeImpactLoad(copy);
       copy.validation = validateCombatPlan(copy);
-      saveCombatPlan(copy);
+      saveCombatPlan(copy, { archive: false });
       setMsg(`↻ Заменено: ${newId}`);
       setTimeout(() => setMsg(''), 1800);
       return copy;

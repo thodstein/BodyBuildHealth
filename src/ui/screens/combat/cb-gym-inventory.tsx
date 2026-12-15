@@ -68,15 +68,31 @@ export const CbGymInventory: React.FC<{
   const [kbText, setKbText] = React.useState(() => formatCombatWeightList(value?.kbWeights));
   const [bandsText, setBandsText] = React.useState(() => formatCombatWeightList(value?.bands));
   const [status, setStatus] = React.useState(() => describeSaved(value));
+  const mountedRef = React.useRef(false);
+
+  const draftInventory = (): CombatInventory => ({
+    barWeight: textNumber(barText),
+    platePairs: parseCombatPlatePairsText(platesText) ?? undefined,
+    dbSteps: parseCombatWeightListText(dbText) ?? undefined,
+    kbWeights: parseCombatWeightListText(kbText) ?? undefined,
+    bands: parseCombatWeightListText(bandsText) ?? undefined,
+  });
+
+  // P3: введённый инвентарь применяется сразу (без «забыл нажать Сохранить»):
+  // иначе сборка шла со старым значением, а карточка показывала новый ввод.
+  React.useEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true;
+      return;
+    }
+    const saved = saveCombatInventory(draftInventory());
+    onChange(saved);
+    setStatus(describeSaved(saved));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [barText, platesText, dbText, kbText, bandsText]);
 
   const save = () => {
-    const saved = saveCombatInventory({
-      barWeight: textNumber(barText),
-      platePairs: parseCombatPlatePairsText(platesText) ?? undefined,
-      dbSteps: parseCombatWeightListText(dbText) ?? undefined,
-      kbWeights: parseCombatWeightListText(kbText) ?? undefined,
-      bands: parseCombatWeightListText(bandsText) ?? undefined,
-    });
+    const saved = saveCombatInventory(draftInventory());
     onChange(saved);
     setStatus(describeSaved(saved));
   };
