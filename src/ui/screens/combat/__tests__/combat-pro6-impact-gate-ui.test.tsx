@@ -54,7 +54,10 @@ describe('PRO-6 impact-gate: source-guard', () => {
     expect(CONSTRUCTOR).toContain('lowImpactMode: snap.lowImpactMode');
     expect(CONSTRUCTOR).toContain('Упражнение недоступно при текущих ограничениях');
     // три правки (updateEx/moveEx/swapEx) пересчитывают сводку перед валидацией/сохранением
-    const calls = CONSTRUCTOR.match(/recomputeImpactLoad\(copy\);[\s\S]{0,220}?saveCombatPlan\(copy\);/g) || [];
+    const calls =
+      CONSTRUCTOR.match(
+        /recomputeImpactLoad\(copy\);[\s\S]{0,220}?saveCombatPlan\(copy(?:, \{ archive: false \})?\);/g,
+      ) || [];
     expect(calls.length).toBeGreaterThanOrEqual(3);
   });
 
