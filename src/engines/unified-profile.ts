@@ -5,7 +5,11 @@
  */
 import type { UnifiedSettings, UserProfile, PharmaSubstanceEntry } from '../core/types';
 import { getDefaultSettings } from '../core/types';
-import { getProfile as getOldProfile, updateProfile as saveProfile } from '../core/profile-manager';
+import {
+  getProfile as getOldProfile,
+  updateProfile as saveProfile,
+  getFreshInstallSettings,
+} from '../core/profile-manager';
 
 /* ── Старые ключи для миграции ── */
 const LEGACY_KEYS = {
@@ -32,7 +36,64 @@ function merge<T extends Record<string, any>>(a: T, b: Partial<T>): T {
 }
 
 function parseLocal<T>(key: string, fallback: T): T {
-  try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; }
+  try {
+    return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+const SETTINGS_SECTION_KEYS = [
+  'personal',
+  'training',
+  'pharma',
+  'health',
+  'nutrition',
+  'lifestyle',
+  'system',
+  'goals',
+  'labs',
+  'symptoms',
+] as const;
+
+function emptyUnifiedSettings(): UnifiedSettings {
+  return {
+    personal: {} as any,
+    training: {} as any,
+    pharma: {} as any,
+    health: {} as any,
+    nutrition: {} as any,
+    lifestyle: {} as any,
+    system: {} as any,
+    goals: {} as any,
+    labs: {} as any,
+    symptoms: {} as any,
+  };
+}
+
+/** Убирает undefined-поля, появившиеся от `o.x ?? s.x` при отсутствии источника. */
+function stripUndefinedFields(value: any): any {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  for (const key of Object.keys(value)) {
+    if (value[key] === undefined) delete value[key];
+    else stripUndefinedFields(value[key]);
+  }
+  return value;
+}
+
+/** Сырые settings из he_profile_v2 без seeded-дефолтов чтения; null — реального профиля нет. */
+function readStoredSettingsRaw(): Record<string, any> | null {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('he_profile_v2') : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const settings = (parsed as any).settings;
+    if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return null;
+    return settings as Record<string, any>;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -40,11 +101,36 @@ function parseLocal<T>(key: string, fallback: T): T {
  * в единую UnifiedSettings. Запускается один раз при getSettings().
  */
 export function migrateToUnified(): UnifiedSettings {
-  const s = getDefaultSettings();
+  const rawSettings = readStoredSettingsRaw();
+  const s = emptyUnifiedSettings();
+  if (rawSettings) {
+    // Есть реальный he_profile_v2 — переносим его секции как есть (без демо-дефолтов).
+    for (const sec of SETTINGS_SECTION_KEYS) {
+      const val = rawSettings[sec];
+      if (val && typeof val === 'object' && !Array.isArray(val)) {
+        (s as any)[sec] = JSON.parse(JSON.stringify(val));
+      }
+    }
+  } else {
+    // Свежая установка: только реальные поля карточки тренера (activeSpaceSeed),
+    // без seeded-демо-дефолтов (30 лет / 70 кг / 15% / демо-ПМ).
+    const fresh = getFreshInstallSettings();
+    if (fresh.personal) Object.assign(s.personal as any, JSON.parse(JSON.stringify(fresh.personal)));
+  }
 
-  // 1. Старый профиль (he_profile_v2 / he_profile)
-  const old = getOldProfile();
-  const o: any = old.settings || {};
+  // 1. Старый профиль (he_profile_v2): читаем только реально сохранённые поля.
+  const old = rawSettings ? getOldProfile() : null;
+  const proxiedOld: any = old?.settings || {};
+  const o: any = rawSettings
+    ? new Proxy(proxiedOld, {
+        get(target, prop) {
+          const v = target[prop as any];
+          if (v !== undefined) return v;
+          if (typeof prop === 'string' && prop in rawSettings) return rawSettings[prop];
+          return undefined;
+        },
+      })
+    : {};
 
   // personal
   s.personal.age = o.age ?? s.personal.age;
@@ -81,10 +167,16 @@ export function migrateToUnified(): UnifiedSettings {
   s.health.injuries = o.injuries ?? s.health.injuries;
   // health.contraindications — маппинг из old calcData
   if (o.excludedSupplements) {
-    s.health.excludedSupplements = String(o.excludedSupplements).split(',').map((x: string) => x.trim()).filter(Boolean);
+    s.health.excludedSupplements = String(o.excludedSupplements)
+      .split(',')
+      .map((x: string) => x.trim())
+      .filter(Boolean);
   }
   if (o.excludedMeds) {
-    s.health.excludedMeds = String(o.excludedMeds).split(',').map((x: string) => x.trim()).filter(Boolean);
+    s.health.excludedMeds = String(o.excludedMeds)
+      .split(',')
+      .map((x: string) => x.trim())
+      .filter(Boolean);
   }
   s.health.drugAllergies = o.allergyNotes ?? s.health.drugAllergies;
 
@@ -107,7 +199,6 @@ export function migrateToUnified(): UnifiedSettings {
 
   // lifestyle (из плоских)
   s.lifestyle.sleepHours = o.sleepHours ?? o.baselineSleepHours ?? s.lifestyle.sleepHours;
-  s.lifestyle.sleepQuality = 'fair';
   s.lifestyle.chronotype = o.chronotype ?? s.lifestyle.chronotype;
   s.lifestyle.stressLevel = o.stressLevel ?? o.baselineStressLevel ?? s.lifestyle.stressLevel;
   s.lifestyle.fatigueLevel = o.fatigueLevel ?? s.lifestyle.fatigueLevel;
@@ -154,11 +245,12 @@ export function migrateToUnified(): UnifiedSettings {
   if (tp.pmSquat) s.training.pmSquat = tp.pmSquat;
   if (tp.pmBench) s.training.pmBench = tp.pmBench;
   if (tp.pmDead) s.training.pmDeadlift = tp.pmDead;
-  if (tp.workMax) s.training.workMax = merge(s.training.workMax, tp.workMax);
+  if (tp.workMax) s.training.workMax = merge(s.training.workMax || ({} as any), tp.workMax);
   if (tp.onCourse !== undefined) s.pharma.phase = tp.onCourse ? 'course' : 'baseline';
   if (tp.courseIntensity) {
-    if (tp.courseIntensity === 'heavy') s.pharma.yearsOnGear = Math.max(s.pharma.yearsOnGear, 5);
-    else if (tp.courseIntensity === 'moderate') s.pharma.yearsOnGear = Math.max(s.pharma.yearsOnGear, 2);
+    const years = Number(s.pharma.yearsOnGear) || 0;
+    if (tp.courseIntensity === 'heavy') s.pharma.yearsOnGear = Math.max(years, 5);
+    else if (tp.courseIntensity === 'moderate') s.pharma.yearsOnGear = Math.max(years, 2);
   }
   if (tp.pharmaCoursesCount) s.pharma.totalCycles = tp.pharmaCoursesCount;
   if (tp.monthsSinceLastCourse) s.pharma.monthsSinceLastCourse = tp.monthsSinceLastCourse;
@@ -179,8 +271,10 @@ export function migrateToUnified(): UnifiedSettings {
     s.health.headaches = ac.neuro.headaches ?? s.health.headaches;
     s.health.weatherDependent = ac.neuro.weatherDependent ?? s.health.weatherDependent;
     if (ac.neuro.sleepQuality) {
-      s.lifestyle.sleepQuality = (ac.neuro.sleepQuality === 'good' || ac.neuro.sleepQuality === 'fair' || ac.neuro.sleepQuality === 'poor')
-        ? ac.neuro.sleepQuality : 'fair';
+      s.lifestyle.sleepQuality =
+        ac.neuro.sleepQuality === 'good' || ac.neuro.sleepQuality === 'fair' || ac.neuro.sleepQuality === 'poor'
+          ? ac.neuro.sleepQuality
+          : 'fair';
     }
   }
   if (ac.oda) {
@@ -229,7 +323,7 @@ export function migrateToUnified(): UnifiedSettings {
     s.health.cramps = !!ac.dental.cramps;
   }
   if (ac.contraindications) {
-    const c = s.health.contraindications;
+    const c: any = (s.health.contraindications ||= {} as any);
     c.diabetes = !!ac.contraindications.hasDiabetes || c.diabetes;
     c.cvd = !!ac.contraindications.hasCVD || c.cvd;
     c.thrombophilia = !!ac.contraindications.hasThrombophilia || c.thrombophilia;
@@ -256,33 +350,70 @@ export function migrateToUnified(): UnifiedSettings {
   if (bs.experience) s.training.level = bs.experience;
   if (bs.healthConditions?.length) {
     for (const hc of bs.healthConditions) {
-      if (hc === 'liver') s.health.chronicConditions = [...new Set([...s.health.chronicConditions, 'liver'])];
-      if (hc === 'kidney') s.health.chronicConditions = [...new Set([...s.health.chronicConditions, 'kidney'])];
-      if (hc === 'heart' || hc === 'cardio') s.health.chronicConditions = [...new Set([...s.health.chronicConditions, 'heart'])];
-      if (hc === 'thyroid') s.health.chronicConditions = [...new Set([...s.health.chronicConditions, 'thyroid'])];
-      if (hc === 'diabetes') { s.health.contraindications.diabetes = true; }
-      if (hc === 'autoimmune') s.health.chronicConditions = [...new Set([...s.health.chronicConditions, 'autoimmune'])];
+      if (hc === 'liver') s.health.chronicConditions = [...new Set([...(s.health.chronicConditions || []), 'liver'])];
+      if (hc === 'kidney') s.health.chronicConditions = [...new Set([...(s.health.chronicConditions || []), 'kidney'])];
+      if (hc === 'heart' || hc === 'cardio')
+        s.health.chronicConditions = [...new Set([...(s.health.chronicConditions || []), 'heart'])];
+      if (hc === 'thyroid')
+        s.health.chronicConditions = [...new Set([...(s.health.chronicConditions || []), 'thyroid'])];
+      if (hc === 'diabetes') {
+        const c: any = (s.health.contraindications ||= {} as any);
+        c.diabetes = true;
+      }
+      if (hc === 'autoimmune')
+        s.health.chronicConditions = [...new Set([...(s.health.chronicConditions || []), 'autoimmune'])];
     }
   }
 
   // 5. Nutrition Planner localStorage keys (he_food_allergens, he_health_issues, he_preferred_foods, he_excluded_foods, he_diet_preferences, he_manual_*, he_kbju_mode, he_bb_category, he_peak_week, he_life_stage, he_surplus_pct, he_evening_low_carb, he_variety_strictness, he_specificity, he_intolerances, he_taste_profile, he_excluded_categories, he_preferred_by_meal, he_nutrition_notes, he_locked_foods, he_planner_histamine)
   const safeArray = (k: string): any[] => {
-    try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return Array.isArray(v) ? v.filter((x: any) => typeof x === 'string') : []; } catch { return []; }
+    try {
+      const v = JSON.parse(localStorage.getItem(k) || 'null');
+      return Array.isArray(v) ? v.filter((x: any) => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
   };
-  const safeObj = (k: string): any => { try { return JSON.parse(localStorage.getItem(k) || 'null') || {}; } catch { return {}; } };
-  const safeNum = (k: string): number | undefined => { try { const v = localStorage.getItem(k); if (v === null) return undefined; const n = Number(v); return Number.isFinite(n) ? n : undefined; } catch { return undefined; } };
-  const safeStr = (k: string): string | undefined => { try { return localStorage.getItem(k) || undefined; } catch { return undefined; } };
+  const safeObj = (k: string): any => {
+    try {
+      return JSON.parse(localStorage.getItem(k) || 'null') || {};
+    } catch {
+      return {};
+    }
+  };
+  const safeNum = (k: string): number | undefined => {
+    try {
+      const v = localStorage.getItem(k);
+      if (v === null) return undefined;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const safeStr = (k: string): string | undefined => {
+    try {
+      return localStorage.getItem(k) || undefined;
+    } catch {
+      return undefined;
+    }
+  };
 
   const foodAllergens = safeArray('he_food_allergens');
-  if (foodAllergens.length) s.nutrition.foodAllergies = Array.from(new Set([...s.nutrition.foodAllergies, ...foodAllergens]));
+  if (foodAllergens.length)
+    s.nutrition.foodAllergies = Array.from(new Set([...(s.nutrition.foodAllergies || []), ...foodAllergens]));
   const healthIssues = safeArray('he_health_issues');
-  if (healthIssues.length) s.health.chronicConditions = Array.from(new Set([...s.health.chronicConditions, ...healthIssues]));
+  if (healthIssues.length)
+    s.health.chronicConditions = Array.from(new Set([...(s.health.chronicConditions || []), ...healthIssues]));
   const excludedFoods = safeArray('he_excluded_foods');
-  if (excludedFoods.length) s.nutrition.excludedFoods = Array.from(new Set([...s.nutrition.excludedFoods, ...excludedFoods]));
+  if (excludedFoods.length)
+    s.nutrition.excludedFoods = Array.from(new Set([...(s.nutrition.excludedFoods || []), ...excludedFoods]));
   const preferredFoods = safeArray('he_preferred_foods');
-  if (preferredFoods.length) s.nutrition.preferredFoods = Array.from(new Set([...s.nutrition.preferredFoods, ...preferredFoods]));
+  if (preferredFoods.length)
+    s.nutrition.preferredFoods = Array.from(new Set([...(s.nutrition.preferredFoods || []), ...preferredFoods]));
   const dietPrefs = safeArray('he_diet_preferences');
-  if (dietPrefs.length) s.nutrition.tasteProfile = Array.from(new Set([...(s.nutrition.tasteProfile || []), ...dietPrefs]));
+  if (dietPrefs.length)
+    s.nutrition.tasteProfile = Array.from(new Set([...(s.nutrition.tasteProfile || []), ...dietPrefs]));
 
   const manualKcal = safeNum('he_manual_kcal');
   const manualP = safeNum('he_manual_p');
@@ -306,7 +437,15 @@ export function migrateToUnified(): UnifiedSettings {
   const kbjuMode = safeStr('he_kbju_mode');
   // Ручные цели КБЖУ присутствуют → не даём явному 'auto' из старых сохранений
   // заглушить ручной режим (иначе manualTargets молча игнорируются планировщиком).
-  const _hasManualTargets = !!(s.nutrition.manualTargets && ([s.nutrition.manualTargets.kcal, s.nutrition.manualTargets.protein, s.nutrition.manualTargets.fat, s.nutrition.manualTargets.carbs].some((x: any) => typeof x === 'number' && x > 0)));
+  const _hasManualTargets = !!(
+    s.nutrition.manualTargets &&
+    [
+      s.nutrition.manualTargets.kcal,
+      s.nutrition.manualTargets.protein,
+      s.nutrition.manualTargets.fat,
+      s.nutrition.manualTargets.carbs,
+    ].some((x: any) => typeof x === 'number' && x > 0)
+  );
   if (kbjuMode === 'profile') s.nutrition.kbjuMode = 'profile';
   else if (_hasManualTargets) s.nutrition.kbjuMode = 'manual';
   else if (kbjuMode === 'auto' || kbjuMode === 'manual') s.nutrition.kbjuMode = kbjuMode;
@@ -323,17 +462,23 @@ export function migrateToUnified(): UnifiedSettings {
   const specificity = safeStr('he_specificity');
   if (specificity === 'generic' || specificity === 'specific') s.nutrition.specificity = specificity;
   const intolerances = safeArray('he_intolerances');
-  if (intolerances.length) s.nutrition.foodIntolerances = Array.from(new Set([...s.nutrition.foodIntolerances, ...intolerances]));
+  if (intolerances.length)
+    s.nutrition.foodIntolerances = Array.from(new Set([...(s.nutrition.foodIntolerances || []), ...intolerances]));
   const tasteProfile = safeArray('he_taste_profile');
-  if (tasteProfile.length) s.nutrition.tasteProfile = Array.from(new Set([...(s.nutrition.tasteProfile || []), ...tasteProfile]));
+  if (tasteProfile.length)
+    s.nutrition.tasteProfile = Array.from(new Set([...(s.nutrition.tasteProfile || []), ...tasteProfile]));
   const excludedCategories = safeArray('he_excluded_categories');
-  if (excludedCategories.length) s.nutrition.excludedCategories = Array.from(new Set([...(s.nutrition.excludedCategories || []), ...excludedCategories]));
+  if (excludedCategories.length)
+    s.nutrition.excludedCategories = Array.from(
+      new Set([...(s.nutrition.excludedCategories || []), ...excludedCategories]),
+    );
   const preferredByMeal = safeObj('he_preferred_by_meal');
   if (Object.keys(preferredByMeal).length) s.nutrition.preferredByMeal = preferredByMeal;
   const dietNotes = safeStr('he_nutrition_notes');
   if (dietNotes) s.nutrition.dietNotes = dietNotes;
   const lockedFoods = safeArray('he_locked_foods');
-  if (lockedFoods.length) s.nutrition.lockedFoods = Array.from(new Set([...(s.nutrition.lockedFoods || []), ...lockedFoods]));
+  if (lockedFoods.length)
+    s.nutrition.lockedFoods = Array.from(new Set([...(s.nutrition.lockedFoods || []), ...lockedFoods]));
 
   const histamine = safeStr('he_planner_histamine');
   if (histamine === 'true' || histamine === '1') s.nutrition.histamineSensitive = true;
@@ -348,7 +493,7 @@ export function migrateToUnified(): UnifiedSettings {
   const lifeStage = safeStr('he_life_stage');
   if (lifeStage) s.goals.lifeStage = lifeStage;
 
-  return s;
+  return stripUndefinedFields(s) as UnifiedSettings;
 }
 
 function mapTimeSinceOld(v: string): UnifiedSettings['pharma']['timeSinceLastCycle'] {
@@ -377,30 +522,84 @@ export function getSettings(): UnifiedSettings {
     saveProfile(prof as UserProfile);
     localStorage.setItem(MIGRATED_FLAG, '1');
     // Удаляем старые хранилища
-    try { localStorage.removeItem(LEGACY_KEYS.training); } catch {}
-    try { localStorage.removeItem(LEGACY_KEYS.autocalc); } catch {}
-    try { localStorage.removeItem(LEGACY_KEYS.biostack); } catch {}
+    try {
+      localStorage.removeItem(LEGACY_KEYS.training);
+    } catch {}
+    try {
+      localStorage.removeItem(LEGACY_KEYS.autocalc);
+    } catch {}
+    try {
+      localStorage.removeItem(LEGACY_KEYS.biostack);
+    } catch {}
     // Удаляем мигрированные Nutrition Planner keys
     const NUTRITION_KEYS_TO_DELETE = [
-      'he_food_allergens', 'he_health_issues', 'he_preferred_foods', 'he_excluded_foods',
-      'he_diet_preferences', 'he_manual_kcal', 'he_manual_p', 'he_manual_f', 'he_manual_c',
-      'he_manual_g_per_kg', 'he_kbju_mode', 'he_evening_low_carb', 'he_surplus_pct',
-      'he_variety_strictness', 'he_specificity', 'he_intolerances', 'he_taste_profile',
-      'he_excluded_categories', 'he_preferred_by_meal', 'he_nutrition_notes', 'he_locked_foods',
-      'he_planner_histamine', 'he_bb_category', 'he_peak_week', 'he_peak_show_day', 'he_life_stage',
+      'he_food_allergens',
+      'he_health_issues',
+      'he_preferred_foods',
+      'he_excluded_foods',
+      'he_diet_preferences',
+      'he_manual_kcal',
+      'he_manual_p',
+      'he_manual_f',
+      'he_manual_c',
+      'he_manual_g_per_kg',
+      'he_kbju_mode',
+      'he_evening_low_carb',
+      'he_surplus_pct',
+      'he_variety_strictness',
+      'he_specificity',
+      'he_intolerances',
+      'he_taste_profile',
+      'he_excluded_categories',
+      'he_preferred_by_meal',
+      'he_nutrition_notes',
+      'he_locked_foods',
+      'he_planner_histamine',
+      'he_bb_category',
+      'he_peak_week',
+      'he_peak_show_day',
+      'he_life_stage',
       'he_contraindications',
     ];
     for (const k of NUTRITION_KEYS_TO_DELETE) {
-      try { localStorage.removeItem(k); } catch {}
+      try {
+        localStorage.removeItem(k);
+      } catch {}
     }
     return unified;
   }
+  // Флаг миграции стоит, но реального he_profile_v2 нет/он повреждён (частичный
+  // restore, старая версия) — не отдаём seeded-демо-дефолты (30 лет / 70 кг / 15%)
+  // как настройки пользователя. Возвращаем честные пустые секции + seed тренера.
+  const rawSettings = readStoredSettingsRaw();
+  if (!rawSettings) {
+    const honest = emptyUnifiedSettings();
+    const fresh = getFreshInstallSettings();
+    if (fresh.personal) Object.assign(honest.personal as any, JSON.parse(JSON.stringify(fresh.personal)));
+    return honest;
+  }
   const old = getOldProfile();
-  return (old.settings as UnifiedSettings) || getDefaultSettings();
+  return (old.settings as UnifiedSettings) || (honestUnifiedFromRaw(rawSettings) as UnifiedSettings);
+}
+
+function honestUnifiedFromRaw(rawSettings: Record<string, any>): UnifiedSettings {
+  const s = emptyUnifiedSettings();
+  for (const sec of SETTINGS_SECTION_KEYS) {
+    const val = rawSettings[sec];
+    if (val && typeof val === 'object' && !Array.isArray(val)) {
+      (s as any)[sec] = JSON.parse(JSON.stringify(val));
+    }
+  }
+  return s;
 }
 
 /** Сохранить изменения в единых настройках (частичный patch). */
-export function updateSettings(patch: Partial<UnifiedSettings>, name?: string, role?: string, id?: string): UnifiedSettings {
+export function updateSettings(
+  patch: Partial<UnifiedSettings>,
+  name?: string,
+  role?: string,
+  id?: string,
+): UnifiedSettings {
   const current = getSettings();
   const merged = { ...current };
   for (const section of Object.keys(patch) as (keyof UnifiedSettings)[]) {

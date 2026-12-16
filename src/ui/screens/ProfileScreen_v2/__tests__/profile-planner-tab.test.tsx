@@ -580,3 +580,55 @@ describe('время, хранение и аппаратная «назад»', 
     expect(readCoachPlanner(localStorage).items).toHaveLength(1);
   });
 });
+
+describe('поиск по всем дням', () => {
+  it('находит задачу другого дня из выбранного дня, показывает подсказку и дату, сброс возвращает день', () => {
+    const otherDay = shiftIsoDate(today, 5);
+    let s = emptyCoachPlanner();
+    s = addCoachTask(s, { title: 'Задача сегодня', date: today }, { id: 'a' }).store;
+    s = addCoachTask(s, { title: 'Уникальная задача другого дня', date: otherDay }, { id: 'b' }).store;
+    writeCoachPlanner(localStorage, s);
+
+    const { container } = render(<ProfilePlannerTab />);
+    expect(items(container)).toHaveLength(1);
+    expect(items(container)[0].textContent).toContain('Задача сегодня');
+
+    const todayHuman = new Date(`${today}T00:00:00`).toLocaleDateString('ru-RU', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'long',
+    });
+    const scopeHeading = (): string => container.querySelector('[data-planner="scope-label"]')?.textContent ?? '';
+    expect(scopeHeading()).toBe(todayHuman);
+
+    fireEvent.change(container.querySelector('[data-planner="search"]') as HTMLInputElement, {
+      target: { value: 'Уникальная' },
+    });
+    expect(items(container)).toHaveLength(1);
+    expect(items(container)[0].textContent).toContain('Уникальная задача другого дня');
+    expect(container.querySelector('[data-planner="task-date"]')?.textContent).toContain(otherDay.slice(8, 10));
+    expect(scopeHeading()).toBe('Поиск по всем дням');
+
+    const hint = container.querySelector('[data-planner-search="all"]') as HTMLElement | null;
+    expect(hint).not.toBeNull();
+    expect(hint?.textContent).toContain('Поиск по всем дням: 1');
+    expect(hint?.textContent).toContain('все дни');
+
+    // Чип «День» остаётся дневным счётчиком и не выдаёт себя за глобальную выдачу.
+    const dayChip = container.querySelector('[data-planner="smart-chip"][data-smart="all"]') as HTMLElement;
+    expect(dayChip.getAttribute('data-count')).toBe('1');
+    expect(dayChip.getAttribute('data-count-scope')).toBe('day');
+    expect(dayChip.getAttribute('data-global-search')).toBe('true');
+    expect(dayChip.getAttribute('aria-label')).toContain('в выбранном дне');
+
+    const clear = container.querySelector('[data-planner="search-clear"]') as HTMLButtonElement;
+    expect(parseInt(clear.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
+    fireEvent.click(clear);
+    expect((container.querySelector('[data-planner="search"]') as HTMLInputElement).value).toBe('');
+    expect(container.querySelector('[data-planner-search="all"]')).toBeNull();
+    expect(scopeHeading()).toBe(todayHuman);
+    expect(dayChip.getAttribute('data-global-search')).toBeNull();
+    expect(items(container)).toHaveLength(1);
+    expect(items(container)[0].textContent).toContain('Задача сегодня');
+  });
+});

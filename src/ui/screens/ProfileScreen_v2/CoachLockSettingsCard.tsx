@@ -39,9 +39,12 @@ const ACCENT = '#22d3ee';
 interface Props {
   settings: CoachLockSettings;
   audit: CoachAuditStore;
-  onChange: (next: CoachLockSettings) => void;
+  /** Возвращает true, только если настройка реально сохранилась в хранилище. */
+  onChange: (next: CoachLockSettings) => boolean;
   onEvent: (kind: 'pin-enabled' | 'pin-disabled') => void;
 }
+
+const SAVE_ERROR_TEXT = 'Не хватило места в хранилище — настройка доступа не сохранена. Освободите место и повторите.';
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
@@ -186,7 +189,11 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
         setError(pinPolicyErrorText(res.error));
         return;
       }
-      onChange(res.settings);
+      if (!onChange(res.settings)) {
+        // Форму не сбрасываем и в журнал не пишем: PIN не сохранён.
+        setError(SAVE_ERROR_TEXT);
+        return;
+      }
       onEvent('pin-enabled');
       reset();
     } finally {
@@ -203,7 +210,10 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
         setError('PIN не подошёл — выключение отменено.');
         return;
       }
-      onChange(disableCoachLock(settings, { now: new Date().toISOString() }));
+      if (!onChange(disableCoachLock(settings, { now: new Date().toISOString() }))) {
+        setError(SAVE_ERROR_TEXT);
+        return;
+      }
       onEvent('pin-disabled');
       reset();
     } finally {
@@ -212,13 +222,20 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
   };
 
   const changeAutoLock = (value: number) => {
+    setError(null);
     const next = { ...settings, autoLockMin: clampAutoLock(value), updatedAt: new Date().toISOString() };
-    onChange(next);
+    if (!onChange(next)) setError(SAVE_ERROR_TEXT);
   };
 
   const changeSpaceExit = (value: number) => {
+    setError(null);
     const next = { ...settings, autoExitSpaceMin: clampAutoLock(value), updatedAt: new Date().toISOString() };
-    onChange(next);
+    if (!onChange(next)) setError(SAVE_ERROR_TEXT);
+  };
+
+  const toggleBiometry = () => {
+    setError(null);
+    if (!onChange(setCoachLockBiometry(settings, !settings.biometry))) setError(SAVE_ERROR_TEXT);
   };
 
   return (
@@ -264,65 +281,92 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
 
       {settings.enabled && (
         <div style={{ marginTop: 10 }}>
-          <label style={labelStyle} htmlFor="coach-auto-lock">
+          <div id="coach-auto-lock-label" style={labelStyle}>
             Выходить без действий
-          </label>
-          <select
-            id="coach-auto-lock"
+          </div>
+          <div
+            role="group"
+            aria-labelledby="coach-auto-lock-label"
             data-coach="lock-auto"
-            value={settings.autoLockMin}
-            onChange={(e) => changeAutoLock(Number(e.target.value))}
-            style={{ ...inputStyle, letterSpacing: 0, fontSize: 12.5, appearance: 'none' }}
+            style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
           >
-            {AUTO_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+            {AUTO_OPTIONS.map((o) => {
+              const active = settings.autoLockMin === o.value;
+              return (
+                <button
+                  key={o.value}
+                  type="button"
+                  data-coach="lock-auto-option"
+                  data-value={String(o.value)}
+                  aria-pressed={active}
+                  onClick={() => changeAutoLock(o.value)}
+                  style={{ ...btn(active ? 'primary' : 'ghost'), minHeight: 44, padding: '6px 10px', fontSize: 11.5 }}
+                >
+                  {o.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
       {settings.enabled && bioAvailable && (
-        <label
+        <button
+          type="button"
+          role="switch"
+          aria-checked={settings.biometry}
+          data-coach="lock-biometry"
+          onClick={toggleBiometry}
           style={{
             marginTop: 10,
             display: 'flex',
             alignItems: 'center',
             gap: 8,
+            width: '100%',
+            minHeight: 44,
+            padding: '8px 10px',
+            borderRadius: 12,
+            border: `1px solid ${settings.biometry ? withAlpha(ACCENT, '80') : 'rgba(255,255,255,0.12)'}`,
+            background: settings.biometry ? withAlpha(ACCENT, '22') : 'rgba(255,255,255,0.04)',
+            color: 'rgba(255,255,255,0.88)',
             fontSize: 12,
-            color: 'rgba(255,255,255,0.82)',
+            fontWeight: 700,
             cursor: 'pointer',
+            textAlign: 'left',
           }}
         >
-          <input
-            type="checkbox"
-            data-coach="lock-biometry"
-            checked={settings.biometry}
-            onChange={(e) => onChange(setCoachLockBiometry(settings, e.target.checked))}
-            style={{ width: 18, height: 18 }}
-          />
+          <span aria-hidden="true">{settings.biometry ? '✓' : '○'}</span>
           Разблокировать отпечатком или Face
-        </label>
+        </button>
       )}
 
       <div style={{ marginTop: 10 }}>
-        <label style={labelStyle} htmlFor="coach-space-exit">
+        <div id="coach-space-exit-label" style={labelStyle}>
           Возвращать к своим данным из данных атлета
-        </label>
-        <select
-          id="coach-space-exit"
+        </div>
+        <div
+          role="group"
+          aria-labelledby="coach-space-exit-label"
           data-coach="space-exit"
-          value={settings.autoExitSpaceMin}
-          onChange={(e) => changeSpaceExit(Number(e.target.value))}
-          style={{ ...inputStyle, letterSpacing: 0, fontSize: 12.5, appearance: 'none' }}
+          style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
         >
-          {SPACE_EXIT_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+          {SPACE_EXIT_OPTIONS.map((o) => {
+            const active = settings.autoExitSpaceMin === o.value;
+            return (
+              <button
+                key={o.value}
+                type="button"
+                data-coach="space-exit-option"
+                data-value={String(o.value)}
+                aria-pressed={active}
+                onClick={() => changeSpaceExit(o.value)}
+                style={{ ...btn(active ? 'primary' : 'ghost'), minHeight: 44, padding: '6px 10px', fontSize: 11.5 }}
+              >
+                {o.label}
+              </button>
+            );
+          })}
+        </div>
         <div style={{ marginTop: 4, fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.45 }}>
           Работает и без PIN: телефон вернули владельцу — чужие дневники не остаются на экране.
         </div>

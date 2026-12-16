@@ -65,7 +65,7 @@ function nextId(items: CoachLabOrder[], now: string): string {
   const base = `l_${now.replace(/[^0-9]/g, '').slice(0, 14)}`;
   let id = base;
   let i = 1;
-  while (items.some(t => t.id === id)) id = `${base}_${++i}`;
+  while (items.some((t) => t.id === id)) id = `${base}_${++i}`;
   return id;
 }
 
@@ -139,16 +139,85 @@ export function readCoachLabOrders(
   }
 }
 
+/**
+ * Запись с честным результатом: `false` — хранилище не приняло данные
+ * (квота/приватный режим), проверить запись чтением не удалось или
+ * прочитанное значение не совпало. Прежнее значение при этом по возможности
+ * восстанавливается; если прочитать его не удалось, ключ снимается, чтобы не
+ * оставить частично записанный мусор.
+ */
+export function writeCoachLabOrdersChecked(
+  storage:
+    | {
+        getItem?: (k: string) => string | null;
+        setItem?: (k: string, v: string) => void;
+        removeItem?: (k: string) => void;
+      }
+    | null
+    | undefined,
+  store: CoachLabOrdersStore,
+): boolean {
+  if (!storage || typeof storage.setItem !== 'function') return false;
+  const setItem = storage.setItem.bind(storage);
+  const getItem = typeof storage.getItem === 'function' ? storage.getItem.bind(storage) : null;
+  const removeItem = typeof storage.removeItem === 'function' ? storage.removeItem.bind(storage) : null;
+  const payload = serializeCoachLabOrders(store);
+  let prev: string | null = null;
+  let prevKnown = false;
+  if (getItem) {
+    try {
+      prev = getItem(COACH_LAB_ORDERS_KEY) ?? null;
+      prevKnown = true;
+    } catch {
+      prevKnown = false;
+    }
+  }
+  const restorePrevious = () => {
+    try {
+      if (!prevKnown) {
+        removeItem?.(COACH_LAB_ORDERS_KEY);
+        return;
+      }
+      let cur: string | null | undefined;
+      try {
+        cur = getItem ? (getItem(COACH_LAB_ORDERS_KEY) ?? null) : undefined;
+      } catch {
+        cur = undefined;
+      }
+      if (cur === prev) return;
+      if (prev === null) removeItem?.(COACH_LAB_ORDERS_KEY);
+      else setItem(COACH_LAB_ORDERS_KEY, prev);
+    } catch {
+      /* восстановление — best-effort: вернуть false всё равно обязаны */
+    }
+  };
+  try {
+    setItem(COACH_LAB_ORDERS_KEY, payload);
+  } catch {
+    restorePrevious();
+    return false;
+  }
+  if (!getItem) return false;
+  let after: string | null;
+  try {
+    after = getItem(COACH_LAB_ORDERS_KEY) ?? null;
+  } catch {
+    restorePrevious();
+    return false;
+  }
+  if (after !== payload) {
+    restorePrevious();
+    return false;
+  }
+  return true;
+}
+
 export function writeCoachLabOrders(
   storage: { setItem: (k: string, v: string) => void } | null | undefined,
   store: CoachLabOrdersStore,
 ): void {
-  if (!storage) return;
-  try {
-    storage.setItem(COACH_LAB_ORDERS_KEY, serializeCoachLabOrders(store));
-  } catch {
-    /* квота: вызывающий увидит неизменённый store по факту перечитывания */
-  }
+  // Совместимая обёртка: старые вызовы не знают про квоту.
+  writeCoachLabOrdersChecked(storage, store);
 }
 
 /** Назначить анализы. Открытые назначения не схлопываем: два раза — два срока. */
@@ -183,14 +252,12 @@ export function updateCoachLabOrder(
   patch: { markers?: unknown; dueDate?: string; comment?: string },
   opts: { now?: string } = {},
 ): CoachLabOrderResult {
-  const idx = store.items.findIndex(t => t.id === id);
+  const idx = store.items.findIndex((t) => t.id === id);
   if (idx < 0) return { store, order: null, error: 'markers' };
   const prev = store.items[idx];
   const markers = patch.markers === undefined ? prev.markers : cleanMarkers(patch.markers);
   if (!markers.length) return { store, order: null, error: 'markers' };
-  const dueDate = patch.dueDate === undefined
-    ? prev.dueDate
-    : (isIsoDate(patch.dueDate) ? patch.dueDate : '');
+  const dueDate = patch.dueDate === undefined ? prev.dueDate : isIsoDate(patch.dueDate) ? patch.dueDate : '';
   const items = [...store.items];
   const order: CoachLabOrder = {
     ...prev,
@@ -209,7 +276,7 @@ export function toggleCoachLabOrderDone(
   id: string,
   opts: { now?: string } = {},
 ): CoachLabOrdersStore {
-  const idx = store.items.findIndex(t => t.id === id);
+  const idx = store.items.findIndex((t) => t.id === id);
   if (idx < 0) return store;
   const now = opts.now ?? new Date().toISOString();
   const items = [...store.items];
@@ -218,14 +285,14 @@ export function toggleCoachLabOrderDone(
 }
 
 export function removeCoachLabOrder(store: CoachLabOrdersStore, id: string): CoachLabOrdersStore {
-  const items = store.items.filter(t => t.id !== id);
+  const items = store.items.filter((t) => t.id !== id);
   return items.length === store.items.length ? store : { version: 1, items };
 }
 
 /** Открытые — первыми и по сроку; без даты — после них. */
 export function listCoachLabOrders(store: CoachLabOrdersStore, athleteId: string): CoachLabOrder[] {
   return store.items
-    .filter(o => o.athleteId === athleteId)
+    .filter((o) => o.athleteId === athleteId)
     .sort((a, b) => {
       if (!!a.doneAt !== !!b.doneAt) return a.doneAt ? 1 : -1;
       if (a.dueDate !== b.dueDate) {
@@ -238,7 +305,7 @@ export function listCoachLabOrders(store: CoachLabOrdersStore, athleteId: string
 }
 
 export function countOpenLabOrders(store: CoachLabOrdersStore, athleteId: string): number {
-  return store.items.filter(o => o.athleteId === athleteId && !o.doneAt).length;
+  return store.items.filter((o) => o.athleteId === athleteId && !o.doneAt).length;
 }
 
 /** Коды маркеров, которые ещё ждут результата (для подсветки в дневнике анализов). */
@@ -282,9 +349,9 @@ export function autoCloseLabOrdersFromImport(
   if (!codes.size) return store;
   const now = opts.now ?? new Date().toISOString();
   let changed = false;
-  const items = store.items.map(o => {
+  const items = store.items.map((o) => {
     if (o.athleteId !== athleteId || o.doneAt) return o;
-    const all = o.markers.every(m => codes.has(m.code.toUpperCase()));
+    const all = o.markers.every((m) => codes.has(m.code.toUpperCase()));
     if (!all) return o;
     changed = true;
     return { ...o, doneAt: now, updatedAt: now };

@@ -14,8 +14,14 @@ import {
   normalizeWeightEntry,
   type WeightEntry,
 } from '../../../../../engines/profile-store';
-import { migrateWeightPhotosFromLocalStorage } from '../../../../../engines/weight-photo-store';
-import { updateSection } from '../../../../../core/profile-manager';
+import {
+  migrateWeightPhotosFromLocalStorage,
+  getAllWeightPhotosSnapshot,
+  clearAllWeightPhotos,
+  restoreWeightPhotos,
+  type WeightPhotoRecord,
+} from '../../../../../engines/weight-photo-store';
+import { getFreshInstallSettings, updateSection } from '../../../../../core/profile-manager';
 import { strengthDiary } from '../../../../../engines/strength-diary.engine';
 import { generateInsights, type DiarySession, type DiarySet } from '../../../../../engines/diary-insights.engine';
 import { ruCount, RU_ENTRIES } from '../../../../../engines/ru-plural';
@@ -312,6 +318,53 @@ const loadTraining = async (): Promise<TrainingState> => {
 const pointsFor = (rows: WeightEntry[], field: Field): { date: string; value: number }[] =>
   rows.map((r) => ({ date: r.date, value: Number(r[field]) })).filter((x) => Number.isFinite(x.value));
 
+interface ProfilePersonalSnapshot {
+  height?: number;
+  sex?: 'male' | 'female';
+  name?: string;
+}
+
+/**
+ * Личные поля профиля: канон he_profile_v2 ({ settings: { personal } }),
+ * legacy-плоский personal; на свежей установке в пространстве атлета
+ * he_profile_v2 ещё нет — берём seed карточки тренера (getFreshInstallSettings).
+ */
+function readProfilePersonal(): ProfilePersonalSnapshot {
+  let height: number | undefined;
+  let sex: 'male' | 'female' | undefined;
+  let name: string | undefined;
+  try {
+    const unifiedRaw = localStorage.getItem('he_profile_v2');
+    if (unifiedRaw) {
+      const unified = JSON.parse(unifiedRaw);
+      const personal = unified?.settings?.personal ?? unified?.personal;
+      const h = Number(personal?.height);
+      if (Number.isFinite(h) && h > 0) height = h;
+      if (personal?.sex === 'female' || personal?.sex === 'male') sex = personal.sex;
+      const n = personal?.name ?? unified?.name;
+      if (typeof n === 'string' && n.trim()) name = n.trim();
+    }
+  } catch {
+    /* ignore */
+  }
+  if (!height || !sex || !name) {
+    try {
+      const fresh = getFreshInstallSettings()?.personal as unknown as Record<string, unknown> | undefined;
+      if (fresh) {
+        if (!height) {
+          const fh = Number(fresh.height);
+          if (Number.isFinite(fh) && fh > 0) height = fh;
+        }
+        if (!sex && (fresh.sex === 'female' || fresh.sex === 'male')) sex = fresh.sex;
+        if (!name && typeof fresh.name === 'string' && fresh.name.trim()) name = fresh.name.trim();
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  return { height, sex, name };
+}
+
 export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDataChange }) => {
   const [rows, setRows] = useState<WeightEntry[]>([]);
   const [modal, setModal] = useState(false);
@@ -321,7 +374,7 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Partial<WeightEntry>>({});
-  const [undo, setUndo] = useState<WeightEntry[] | null>(null);
+  const [undo, setUndo] = useState<{ rows: WeightEntry[]; photos?: WeightPhotoRecord[] } | null>(null);
   const [viewPhoto, setViewPhoto] = useState<{ src: string; date: string } | null>(null);
   const [training, setTraining] = useState<TrainingState | null>(null);
   const [goal, setGoal] = useState(goals?.weightKg || 0);
@@ -394,30 +447,23 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
       setGoal(goals?.weightKg || 0);
     }
     try {
-      // Приоритет: UnifiedSettings (he_profile_v2) → legacy he_training_profile.
-      const unifiedRaw = localStorage.getItem('he_profile_v2');
-      let height: number | undefined;
-      let sex: 'male' | 'female' | undefined;
-      if (unifiedRaw) {
-        const unified = JSON.parse(unifiedRaw as string);
-        // Канон хранения — { settings: { personal: … } }; плоский personal
-        // оставлен для старых/ручных копий профиля.
-        const personal = unified?.settings?.personal ?? unified?.personal;
-        const h = personal?.height;
-        const hNum = typeof h === 'number' ? h : typeof h === 'string' ? Number(h) : NaN;
-        if (Number.isFinite(hNum) && hNum > 0) height = hNum;
-        const s = personal?.sex;
-        if (s === 'female' || s === 'male') sex = s;
-      }
-      if (!height) {
+      // Приоритет: UnifiedSettings (he_profile_v2) → seed свежего пространства атлета → legacy he_training_profile.
+      const { height: seedHeight, sex: seedSex } = readProfilePersonal();
+      let height = seedHeight;
+      let sex = seedSex;
+      if (!height || !sex) {
         const raw = localStorage.getItem('he_training_profile');
         if (raw) {
           const profile = JSON.parse(raw as string);
-          const h2 = profile.bodyHeightCm;
-          const h2Num = typeof h2 === 'number' ? h2 : typeof h2 === 'string' ? Number(h2) : NaN;
-          if (Number.isFinite(h2Num)) height = h2Num;
-          const s2 = profile.sex;
-          if (s2 === 'female' || s2 === 'male') sex = s2;
+          if (!height) {
+            const h2 = profile.bodyHeightCm;
+            const h2Num = typeof h2 === 'number' ? h2 : typeof h2 === 'string' ? Number(h2) : NaN;
+            if (Number.isFinite(h2Num)) height = h2Num;
+          }
+          if (!sex) {
+            const s2 = profile.sex;
+            if (s2 === 'female' || s2 === 'male') sex = s2;
+          }
         }
       }
       if (height) setProfileHeight(height);
@@ -458,7 +504,7 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
       cancelled = true;
     };
   }, [open]);
-  const commit = async (next: WeightEntry[], remember = true) => {
+  const commit = async (next: WeightEntry[], remember = true): Promise<boolean> => {
     // Дедупликация по дате: последняя запись на дату выигрывает.
     // Нормализация до state — чтобы NaN/невалидные не попадали в таблицу.
     const byDate = new Map<string, WeightEntry>();
@@ -468,15 +514,18 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
     }
     const ordered = [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date));
     const prevRows = rows;
-    if (remember) setUndo(prevRows);
     setRows(ordered);
     try {
       await saveWeightLog(ordered);
+      // undo появляется только после реальной записи
+      if (remember) setUndo({ rows: prevRows });
       setArchiveRows(getWeightLogArchived());
       onDataChange?.();
+      return true;
     } catch {
       setRows(prevRows);
       (window as any).showToast?.('⚠️ Не удалось сохранить (хранилище переполнено)');
+      return false;
     }
   };
   /** Удалить ВСЕ фото из лога (photos раздувают localStorage). */
@@ -486,7 +535,38 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
       return;
     }
     if (!window.confirm('Удалить ВСЕ фото из всех записей веса? Это освободит место в хранилище.')) return;
-    await commit(rows.map((r) => (r.photos && r.photos.length ? { ...r, photos: undefined } : r)));
+    let photosSnap: WeightPhotoRecord[] = [];
+    try {
+      const snapshot = await getAllWeightPhotosSnapshot();
+      if (snapshot === null) throw new Error('weight photos unavailable');
+      photosSnap = snapshot;
+      await clearAllWeightPhotos();
+    } catch {
+      if (photosSnap.length > 0) {
+        try {
+          await restoreWeightPhotos(photosSnap);
+        } catch {
+          /* ignore */
+        }
+      }
+      (window as any).showToast?.('⚠️ Не удалось удалить фото (хранилище недоступно)');
+      return;
+    }
+    const prevRows = rows;
+    const next = rows.map((r) => (r.photos && r.photos.length ? { ...r, photos: undefined } : r));
+    const ok = await commit(next);
+    if (!ok) {
+      // commit уже вернул строки; возвращаем удалённые фото из снимка
+      try {
+        await restoreWeightPhotos(photosSnap);
+      } catch {
+        (window as any).showToast?.('⚠️ Не удалось восстановить фото');
+      }
+      return;
+    }
+    // Undo этого действия обязан вернуть и фото (включая архивные даты),
+    // поэтому храним снимок рядом со строками.
+    setUndo({ rows: prevRows, photos: photosSnap });
     (window as any).showToast?.('🖼 Все фото удалены');
   };
   /** Импорт фото из архива в основные записи (по совпадающим датам, если фото нет). */
@@ -508,7 +588,8 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
       (window as any).showToast?.('Нет совпадающих дат с фото в архиве');
       return;
     }
-    await commit(next);
+    const ok = await commit(next);
+    if (!ok) return;
     (window as any).showToast?.('📥 Фото импортированы из архива');
   };
   const quickAdd = async () => {
@@ -520,7 +601,8 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
     const next = rows.some((r) => r.date === today)
       ? rows.map((r) => (r.date === today ? { ...r, weight: w, timeOfDay: quickTod } : r))
       : [{ date: today, weight: w, timeOfDay: quickTod }, ...rows];
-    await commit(next);
+    const ok = await commit(next);
+    if (!ok) return;
     setQuickW('');
     (window as any).showToast?.(`✅ Вес записан (${quickTod === 'morning' ? 'утро' : 'вечер'})`);
   };
@@ -731,15 +813,9 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
     }
     setGoal(freshGoal);
     try {
-      const raw = localStorage.getItem('he_profile_v2');
-      if (raw) {
-        const unified = JSON.parse(raw);
-        // Канон хранения — { settings: { personal: … } }; плоский personal — legacy.
-        const personal = unified?.settings?.personal ?? unified?.personal;
-        const h = Number(personal?.height);
-        if (Number.isFinite(h) && h > 0) setProfileHeight(h);
-        if (personal?.sex === 'female' || personal?.sex === 'male') setProfileSex(personal.sex);
-      }
+      const { height, sex } = readProfilePersonal();
+      if (height) setProfileHeight(height);
+      if (sex) setProfileSex(sex);
     } catch {
       /* ignore */
     }
@@ -933,7 +1009,8 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
         return;
       }
       const merged = [...rows, ...imported];
-      await commit(merged);
+      const ok = await commit(merged);
+      if (!ok) return;
       (window as any).showToast?.(`📥 Импортировано: ${ruCount(imported.length, RU_ENTRIES)}`);
     } catch {
       (window as any).showToast?.('⚠️ Ошибка чтения CSV');
@@ -956,7 +1033,8 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
       date: newDate,
       weight: Number(draft.weight),
     } as WeightEntry;
-    await commit(rows.filter((r) => r.date !== editing && r.date !== newDate).concat([merged]));
+    const ok = await commit(rows.filter((r) => r.date !== editing && r.date !== newDate).concat([merged]));
+    if (!ok) return; // черновик и режим редактирования остаются открытыми
     setDraft({});
     setEditing(null);
   };
@@ -1143,10 +1221,19 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
         onToday={() => setModal(true)}
         undoActive={!!undo}
         onUndo={() => {
-          if (undo) {
-            commit(undo, false);
+          if (!undo) return;
+          const snapshot = undo;
+          void commit(snapshot.rows, false).then(async (ok) => {
+            if (!ok) return;
+            if (snapshot.photos) {
+              try {
+                await restoreWeightPhotos(snapshot.photos);
+              } catch {
+                (window as any).showToast?.('⚠️ Не удалось восстановить фото');
+              }
+            }
             setUndo(null);
-          }
+          });
         }}
         exportActions={[
           { label: '📥 CSV-файл', onClick: doExportCsv },
@@ -1161,7 +1248,7 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
           {
             label: '🗑 Очистить дневник',
             onClick: () => {
-              if (rows.length && confirm('Очистить весь дневник?')) commit([]);
+              if (rows.length && confirm('Очистить весь дневник?')) void commit([]);
             },
             danger: true,
           },
@@ -2375,7 +2462,7 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                             </button>{' '}
                             <button
                               style={{ ...btn, color: c.red }}
-                              onClick={() => commit(rows.filter((r) => r.date !== row.date))}
+                              onClick={() => void commit(rows.filter((r) => r.date !== row.date))}
                             >
                               Удалить
                             </button>
@@ -2394,7 +2481,9 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
       <AddBodyMeasurementsModal
         open={modal}
         onClose={() => setModal(false)}
-        onSave={(x) => commit([x as WeightEntry, ...rows.filter((r) => r.date !== x.date)])}
+        onSave={(x) => {
+          void commit([x as WeightEntry, ...rows.filter((r) => r.date !== x.date)]);
+        }}
       />
       {viewPhoto && (
         <div

@@ -2,7 +2,7 @@
  * profile-store.test.ts — тесты канонического хранилища веса/замеров.
  * getWeightLog/saveWeightLog/архив/миграция/нормализация.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   getWeightLog,
   saveWeightLog,
@@ -99,7 +99,7 @@ describe('saveWeightLog — дедуп, сортировка, архив', () =>
       { date: '2026-01-01', weight: 82 },
       { date: '', weight: 90 },
       { date: '2026-01-02', weight: NaN },
-      (null as unknown) as WeightEntry,
+      null as unknown as WeightEntry,
     ]);
     const log = getWeightLog();
     expect(log).toHaveLength(1);
@@ -167,7 +167,10 @@ describe('getWeightLogArchived — нормализация', () => {
 describe('migrateWeightLogLegacy — слияние без потерь', () => {
   it('legacy-запись без веса не затирает канонический вес/замеры, но дополняет пустые поля', async () => {
     localStorage.setItem(KEY, JSON.stringify([{ date: '2026-01-01', weight: 82, waistCm: 79 }]));
-    localStorage.setItem('he_measurements', JSON.stringify([{ date: '2026-01-01', weightKg: 0, waistCm: 85, chestCm: 102 }]));
+    localStorage.setItem(
+      'he_measurements',
+      JSON.stringify([{ date: '2026-01-01', weightKg: 0, waistCm: 85, chestCm: 102 }]),
+    );
     await migrateWeightLogLegacy();
     const log = getWeightLog();
     expect(log).toHaveLength(1);
@@ -202,13 +205,12 @@ describe('migrateWeightLogLegacy — слияние без потерь', () => 
     localStorage.setItem('he_measurements', JSON.stringify([{ date: '2026-01-01', weightKg: 81, waistCm: 80 }]));
     localStorage.setItem(
       'he_body_comp',
-      JSON.stringify([{ date: '2026-01-02', weightKg: 82, bodyFatPercent: 15, measurements: { chestCm: 100, armCm: 37 } }]),
+      JSON.stringify([
+        { date: '2026-01-02', weightKg: 82, bodyFatPercent: 15, measurements: { chestCm: 100, armCm: 37 } },
+      ]),
     );
     localStorage.setItem('he_weight_log_entries', JSON.stringify([{ date: '2026-01-03', weight: 83 }]));
-    localStorage.setItem(
-      'he_nutrition_v2',
-      JSON.stringify({ weightHistory: [{ date: '2026-01-04', kg: 84 }] }),
-    );
+    localStorage.setItem('he_nutrition_v2', JSON.stringify({ weightHistory: [{ date: '2026-01-04', kg: 84 }] }));
     await migrateWeightLogLegacy();
     const log = getWeightLog();
     expect(log).toHaveLength(4);
@@ -236,6 +238,37 @@ describe('migrateWeightLogLegacy — слияние без потерь', () => 
   });
 });
 
+describe('saveWeightLog — квота не теряет фото', () => {
+  it('quota-ошибка localStorage оставляет старые фото и не пишет новые', async () => {
+    const oldPhoto = 'data:image/jpeg;base64,OLD';
+    localStorage.setItem(KEY, JSON.stringify([{ date: '2020-01-01', weight: 80 }]));
+    memoryStore.set('2020-01-01', { photos: [oldPhoto], updatedAt: Date.now() });
+    const origSetItem = localStorage.setItem.bind(localStorage);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === KEY) throw new Error('QuotaExceededError');
+      origSetItem(key, value);
+    });
+    try {
+      await expect(
+        saveWeightLog([{ date: '2026-01-01', weight: 81, photos: ['data:image/jpeg;base64,NEW'] }]),
+      ).rejects.toThrow();
+      expect(memoryStore.get('2020-01-01')?.photos).toEqual([oldPhoto]);
+      expect(memoryStore.has('2026-01-01')).toBe(false);
+      expect(JSON.parse(localStorage.getItem(KEY) || '[]')).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('успешная запись удаляет фото дат, ушедших из лога', async () => {
+    const oldPhoto = 'data:image/jpeg;base64,OLD';
+    memoryStore.set('2020-01-01', { photos: [oldPhoto], updatedAt: Date.now() });
+    await saveWeightLog([{ date: '2026-01-01', weight: 81 }]);
+    expect(memoryStore.has('2020-01-01')).toBe(false);
+    expect(getWeightLog()).toHaveLength(1);
+  });
+});
+
 describe('deprecated-обёртки measurements', () => {
   it('getMeasurementsLog извлекает замеры из лога (включая плечи)', () => {
     localStorage.setItem(
@@ -254,7 +287,17 @@ describe('deprecated-обёртки measurements', () => {
   it('saveMeasurementsLog мержит в существующие записи', async () => {
     localStorage.setItem(KEY, JSON.stringify([{ date: '2026-01-01', weight: 82, waistCm: 80 }]));
     await saveMeasurementsLog([
-      { date: '2026-01-01', waistCm: 79, chestCm: 100, hipCm: 0, bicepCm: 0, thighCm: 0, neckCm: 0, forearmCm: 0, bodyFat: 0 },
+      {
+        date: '2026-01-01',
+        waistCm: 79,
+        chestCm: 100,
+        hipCm: 0,
+        bicepCm: 0,
+        thighCm: 0,
+        neckCm: 0,
+        forearmCm: 0,
+        bodyFat: 0,
+      },
     ]);
     const log = getWeightLog();
     expect(log[0].weight).toBe(82);

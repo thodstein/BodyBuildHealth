@@ -306,4 +306,39 @@ describe('напоминания', () => {
     expect(planCoachReminders(tasks, { today: TODAY })).toHaveLength(20);
     expect(planCoachReminders(tasks, { today: TODAY, max: 3 })).toHaveLength(3);
   });
+
+  it('now отсекает уже прошедшие сегодняшние времена, включая границу', () => {
+    const now = new Date(2026, 10, 4, 18, 0, 0, 0).getTime();
+    const items = planCoachReminders(
+      [
+        task({ title: 'Прошло', date: TODAY, time: '17:59' }),
+        task({ title: 'Ровно сейчас', date: TODAY, time: '18:00' }),
+        task({ title: 'Позже сегодня', date: TODAY, time: '18:01' }),
+        task({ title: 'Завтра', date: '2026-11-05', time: '07:00' }),
+      ],
+      { today: TODAY, now },
+    );
+    expect(items.map((i) => i.body)).toEqual(['Позже сегодня', 'Завтра']);
+  });
+
+  it('без now поведение прежнее: время сегодня не зависит от реальных часов', () => {
+    const items = planCoachReminders([task({ title: 'Сегодня рано', date: TODAY, time: '00:05' })], {
+      today: TODAY,
+    });
+    expect(items.map((i) => i.body)).toEqual(['Сегодня рано']);
+  });
+
+  it('потолок max считается по оставшимся будущим напоминаниям', () => {
+    const now = new Date(2026, 10, 4, 10, 0, 0, 0).getTime();
+    const items = planCoachReminders(
+      [
+        task({ title: '08:00', date: TODAY, time: '08:00' }),
+        task({ title: '09:00', date: TODAY, time: '09:00' }),
+        task({ title: '11:00', date: TODAY, time: '11:00' }),
+        task({ title: '12:00', date: TODAY, time: '12:00' }),
+      ],
+      { today: TODAY, now, max: 2 },
+    );
+    expect(items.map((i) => i.body)).toEqual(['11:00', '12:00']);
+  });
 });

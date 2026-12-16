@@ -355,9 +355,10 @@ describe('связь с атлетами', () => {
 
     const { container } = render(<ProfileNotesTab />);
     expect(container.querySelector('[data-note-id="n1"]')?.textContent).toContain('Иван');
-    const filter = container.querySelector('[data-notes="filter"]') as HTMLSelectElement;
+    const filter = container.querySelector('[data-notes="filter"]') as HTMLButtonElement;
     expect(filter).not.toBeNull();
-    fireEvent.change(filter, { target: { value: 'none' } });
+    fireEvent.click(filter);
+    fireEvent.click(container.querySelector('[data-notes="filter-option"][data-value="none"]') as HTMLElement);
     expect(items(container)).toHaveLength(1);
     expect(items(container)[0].getAttribute('data-note-id')).toBe('n2');
   });
@@ -378,7 +379,7 @@ describe('связь с атлетами', () => {
     writeCoachNotes(localStorage, notes);
 
     const { container } = render(<ProfileNotesTab initialAthleteId="a2" />);
-    expect((container.querySelector('[data-notes="filter"]') as HTMLSelectElement).value).toBe('a2');
+    expect((container.querySelector('[data-notes="filter"]') as HTMLButtonElement).value).toBe('a2');
     expect(items(container)).toHaveLength(1);
     expect(items(container)[0].getAttribute('data-note-id')).toBe('n2');
   });
@@ -397,11 +398,12 @@ describe('связь с атлетами', () => {
     writeCoachNotes(localStorage, notes);
     const { container } = render(<ProfileNotesTab />);
     fireEvent.click(container.querySelector('[data-notes="edit"]') as HTMLElement);
-    const sel = container.querySelector('[data-notes="athlete"]') as HTMLSelectElement;
+    const sel = container.querySelector('[data-notes="athlete"]') as HTMLButtonElement;
     expect(sel).not.toBeNull();
     expect(sel.value).toBe('ghost');
     expect(sel.textContent).toContain('атлет удалён');
-    fireEvent.change(sel, { target: { value: '' } });
+    fireEvent.click(sel);
+    fireEvent.click(container.querySelector('[data-notes="athlete-option"][data-value=""]') as HTMLElement);
     save(container);
     const saved = readCoachNotes(localStorage).items[0];
     expect(saved.athleteId ?? null).toBeNull();
@@ -414,9 +416,13 @@ describe('связь с атлетами', () => {
     coach = addCoachAthlete(coach, { name: 'Иван' }, { id: 'a1' }).state;
     writeCoachState(localStorage, coach);
     fireEvent(window, new Event('focus'));
-    const filter = container.querySelector('[data-notes="filter"]') as HTMLSelectElement;
+    const filter = container.querySelector('[data-notes="filter"]') as HTMLButtonElement;
     expect(filter).not.toBeNull();
-    expect(Array.from(filter.options).map((o) => o.value)).toContain('a1');
+    fireEvent.click(filter);
+    const optionValues = Array.from(container.querySelectorAll('[data-notes="filter-option"]')).map((el) =>
+      el.getAttribute('data-value'),
+    );
+    expect(optionValues).toContain('a1');
   });
 
   it('у атлета без заметок пустота объясняет фильтр, а не поиск', () => {
@@ -429,9 +435,8 @@ describe('связь с атлетами', () => {
     writeCoachNotes(localStorage, notes);
 
     const { container } = render(<ProfileNotesTab />);
-    fireEvent.change(container.querySelector('[data-notes="filter"]') as HTMLSelectElement, {
-      target: { value: 'a2' },
-    });
+    fireEvent.click(container.querySelector('[data-notes="filter"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-notes="filter-option"][data-value="a2"]') as HTMLElement);
     expect(items(container)).toHaveLength(0);
     expect(container.querySelector('[data-notes="empty"]')?.textContent).toContain(
       'У выбранного атлета заметок пока нет',
@@ -586,12 +591,14 @@ describe('теги, сортировка и метаданные вложени�
     // По умолчанию — сначала изменённые (n2 новее).
     expect(order()).toEqual(['n2', 'n1']);
 
-    const sort = container.querySelector('[data-notes="sort"]') as HTMLSelectElement;
-    fireEvent.change(sort, { target: { value: 'title' } });
+    fireEvent.click(container.querySelector('[data-notes="sort-option"][data-sort="title"]') as HTMLElement);
     expect(order()).toEqual(['n1', 'n2']);
     expect(localStorage.getItem('he_coach_notes_sort')).toBe('title');
+    expect(container.querySelector('[data-notes="sort-option"][data-sort="title"]')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
 
-    fireEvent.change(sort, { target: { value: 'created' } });
+    fireEvent.click(container.querySelector('[data-notes="sort-option"][data-sort="created"]') as HTMLElement);
     expect(order()).toEqual(['n2', 'n1']);
     expect(localStorage.getItem('he_coach_notes_sort')).toBe('created');
   });
@@ -600,8 +607,40 @@ describe('теги, сортировка и метаданные вложени�
     seedTags();
     localStorage.setItem('he_coach_notes_sort', 'title');
     const { container } = render(<ProfileNotesTab />);
-    expect((container.querySelector('[data-notes="sort"]') as HTMLSelectElement).value).toBe('title');
+    expect(container.querySelector('[data-notes="sort-option"][data-sort="title"]')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
     expect(items(container)[0].getAttribute('data-note-id')).toBe('n1');
+  });
+
+  it('нет нативных select и checkbox: сортировка и фильтр — кнопки, закрепление — switch', () => {
+    let coach = setCoachEnabled(emptyCoachState(), true);
+    coach = addCoachAthlete(coach, { name: 'Иван' }, { id: 'a1' }).state;
+    writeCoachState(localStorage, coach);
+    const { container } = render(<ProfileNotesTab />);
+    expect(container.querySelector('select')).toBeNull();
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+
+    const sortGroup = container.querySelector('[data-notes="sort"]') as HTMLElement;
+    expect(sortGroup.getAttribute('role')).toBe('group');
+    expect(sortGroup.getAttribute('aria-label')).toBe('Сортировка заметок');
+    fireEvent.click(container.querySelector('[data-notes="sort-option"][data-sort="title"]') as HTMLElement);
+    expect(container.querySelector('[data-notes="sort-option"][data-sort="title"]')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+
+    const filter = container.querySelector('[data-notes="filter"]') as HTMLElement;
+    expect(filter.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(filter);
+    expect(filter.getAttribute('aria-expanded')).toBe('true');
+    expect(container.querySelectorAll('[data-notes="filter-option"]').length).toBeGreaterThanOrEqual(3);
+
+    openNew(container);
+    const pinned = container.querySelector('[data-notes="pinned"]') as HTMLElement;
+    expect(pinned.getAttribute('role')).toBe('switch');
+    expect(pinned.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(pinned);
+    expect(pinned.getAttribute('aria-checked')).toBe('true');
   });
 
   it('аппаратная «назад» закрывает редактор заметки', () => {

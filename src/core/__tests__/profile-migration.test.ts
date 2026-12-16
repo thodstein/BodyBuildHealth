@@ -10,10 +10,18 @@ const localStorageMock = (() => {
   let store: Record<string, string> = {};
   return {
     getItem: (key: string) => store[key] || null,
-    setItem: (key: string, value: string) => { store[key] = String(value); },
-    removeItem: (key: string) => { delete store[key]; },
-    clear: () => { store = {}; },
-    get length() { return Object.keys(store).length; },
+    setItem: (key: string, value: string) => {
+      store[key] = String(value);
+    },
+    removeItem: (key: string) => {
+      delete store[key];
+    },
+    clear: () => {
+      store = {};
+    },
+    get length() {
+      return Object.keys(store).length;
+    },
     key: (i: number) => Object.keys(store)[i] ?? null,
   };
 })();
@@ -25,16 +33,31 @@ describe('Profile Migration', () => {
   });
 
   it('1. Мигрирует he_training_profile → UnifiedSettings', async () => {
-    localStorage.setItem('he_training_profile', JSON.stringify({
-      bodyWeight: 85, goal: 'bulk', level: 'intermediate', daysPerWeek: 5,
-      recovery: 8, fatigue: 2, sleepHours: 7.5, stressLevel: 4,
-      weakPoints: ['chest', 'biceps'], equipment: ['barbell', 'dumbbell'],
-      pmSquat: 180, pmBench: 130, pmDead: 200,
-      workMax: { chest: 100, back: 110 },
-      onCourse: true, courseIntensity: 'moderate',
-      pharmaCoursesCount: 3, monthsSinceLastCourse: 6, totalYearsOnPharma: 4,
-      trainingYears: 6,
-    }));
+    localStorage.setItem(
+      'he_training_profile',
+      JSON.stringify({
+        bodyWeight: 85,
+        goal: 'bulk',
+        level: 'intermediate',
+        daysPerWeek: 5,
+        recovery: 8,
+        fatigue: 2,
+        sleepHours: 7.5,
+        stressLevel: 4,
+        weakPoints: ['chest', 'biceps'],
+        equipment: ['barbell', 'dumbbell'],
+        pmSquat: 180,
+        pmBench: 130,
+        pmDead: 200,
+        workMax: { chest: 100, back: 110 },
+        onCourse: true,
+        courseIntensity: 'moderate',
+        pharmaCoursesCount: 3,
+        monthsSinceLastCourse: 6,
+        totalYearsOnPharma: 4,
+        trainingYears: 6,
+      }),
+    );
     const { getSettings } = await import('../../engines/unified-profile');
     const s = getSettings();
     expect(s.personal.weight).toBe(85);
@@ -59,18 +82,36 @@ describe('Profile Migration', () => {
   });
 
   it('2. Мигрирует he_autocalc_state (neuro, cardio, gi, psych)', async () => {
-    localStorage.setItem('he_autocalc_state', JSON.stringify({
-      profile: { age: 30, weight: 80, height: 180, sex: 'male' },
-      neuro: { dopamineScore: 4, serotoninScore: 3, aggressionScore: 5, memoryIssues: true, focusIssues: false },
-      cardio: { bpStage: 'prehypertension', hctElevation: 'mild', heartRate: 78, ldlElevation: 'high', hdlLow: true, previousCVD: false, familyCVD: true, triglycerides: 'normal' },
-      gi: { bloating: true, heartburn: false, constipation: false, diarrhea: false },
-      psych: { fearOfLoss: 4, mirrorObsession: 5, apathyOffCycle: 2 },
-      oda: { jointPain: 'mild', ligamentIssues: false, backPain: true },
-      epicrisis: { pastGyno: true, pastLibidoDrop: false, pastHctSpike: false, pastLiverIssues: false, pastKidneyIssues: false },
-      toxicLoad: { hazardousWork: false, regularNSAIDs: true },
-      dental: { bleedingGums: false, looseTeeth: false, cramps: true },
-      contraindications: { hasDiabetes: true, hasCVD: false, hasThrombophilia: false },
-    }));
+    localStorage.setItem(
+      'he_autocalc_state',
+      JSON.stringify({
+        profile: { age: 30, weight: 80, height: 180, sex: 'male' },
+        neuro: { dopamineScore: 4, serotoninScore: 3, aggressionScore: 5, memoryIssues: true, focusIssues: false },
+        cardio: {
+          bpStage: 'prehypertension',
+          hctElevation: 'mild',
+          heartRate: 78,
+          ldlElevation: 'high',
+          hdlLow: true,
+          previousCVD: false,
+          familyCVD: true,
+          triglycerides: 'normal',
+        },
+        gi: { bloating: true, heartburn: false, constipation: false, diarrhea: false },
+        psych: { fearOfLoss: 4, mirrorObsession: 5, apathyOffCycle: 2 },
+        oda: { jointPain: 'mild', ligamentIssues: false, backPain: true },
+        epicrisis: {
+          pastGyno: true,
+          pastLibidoDrop: false,
+          pastHctSpike: false,
+          pastLiverIssues: false,
+          pastKidneyIssues: false,
+        },
+        toxicLoad: { hazardousWork: false, regularNSAIDs: true },
+        dental: { bleedingGums: false, looseTeeth: false, cramps: true },
+        contraindications: { hasDiabetes: true, hasCVD: false, hasThrombophilia: false },
+      }),
+    );
     const { getSettings } = await import('../../engines/unified-profile');
     const s = getSettings();
     expect(s.health.dopamineScore).toBe(4);
@@ -151,10 +192,13 @@ describe('Profile Migration', () => {
   });
 
   it('8. Мигрирует he_preferred_by_meal → nutrition.preferredByMeal', async () => {
-    localStorage.setItem('he_preferred_by_meal', JSON.stringify({
-      breakfast: ['oatmeal', 'egg_whole'],
-      lunch: ['chicken_breast', 'rice_white'],
-    }));
+    localStorage.setItem(
+      'he_preferred_by_meal',
+      JSON.stringify({
+        breakfast: ['oatmeal', 'egg_whole'],
+        lunch: ['chicken_breast', 'rice_white'],
+      }),
+    );
     const { getSettings } = await import('../../engines/unified-profile');
     const s = getSettings();
     expect(s.nutrition.preferredByMeal).toEqual({
@@ -191,17 +235,22 @@ describe('Profile Migration', () => {
     const { getSettings } = await import('../../engines/unified-profile');
     const s = getSettings();
     expect(s).toBeDefined();
-    expect(s.personal.age).toBeGreaterThan(0);
+    // Повреждённый legacy-ключ не должен выдумывать демо-возраст: секции честно пустые.
+    expect(s.personal).toBeTypeOf('object');
+    expect(s.personal.age).toBeUndefined();
   });
 
   it('12. Мигрирует he_contraindications → profile (legacy compat)', async () => {
-    localStorage.setItem('he_contraindications', JSON.stringify({
-      chronicConditions: ['asthma', 'thyroid'],
-      foodAllergies: ['nuts'],
-      foodIntolerances: ['lactose'],
-      excludedFoods: ['fast_food'],
-      allergyNotes: 'аспирин',
-    }));
+    localStorage.setItem(
+      'he_contraindications',
+      JSON.stringify({
+        chronicConditions: ['asthma', 'thyroid'],
+        foodAllergies: ['nuts'],
+        foodIntolerances: ['lactose'],
+        excludedFoods: ['fast_food'],
+        allergyNotes: 'аспирин',
+      }),
+    );
     const { getContraindications } = await import('../../core/contraindications');
     const data = getContraindications();
     expect(data.chronicConditions).toContain('asthma');

@@ -44,7 +44,7 @@ import {
   markCoachAssignmentIssued,
   readCoachAssignments,
   removeCoachAssignment,
-  writeCoachAssignments,
+  writeCoachAssignmentsChecked,
   type CoachAssignmentTemplate,
   type CoachAssignmentsStore,
 } from '../../../engines/coach/coach-assignment-library.engine';
@@ -56,7 +56,7 @@ import {
   readCoachLabOrders,
   removeCoachLabOrder,
   toggleCoachLabOrderDone,
-  writeCoachLabOrders,
+  writeCoachLabOrdersChecked,
   type CoachLabOrdersStore,
 } from '../../../engines/coach/coach-lab-order.engine';
 import {
@@ -276,9 +276,13 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
     let alive = true;
     void (async () => {
       try {
-        const { readCourseRows } = await import('../../../engines/coach/coach-course-store');
-        const rows = await readCourseRows(athleteSpaceId(athlete.id));
-        const plan = planFromCourseRows(rows);
+        const { readCourseRowsChecked } = await import('../../../engines/coach/coach-course-store');
+        const read = await readCourseRowsChecked(athleteSpaceId(athlete.id));
+        if (!read.ok) {
+          if (alive) setAthleteCourse(null);
+          return;
+        }
+        const plan = planFromCourseRows(read.rows);
         if (!plan.items.length && !plan.startDate) {
           if (alive) setAthleteCourse(null);
           return;
@@ -326,9 +330,13 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
     return rows.slice(0, 60);
   }, [labQuery]);
 
-  const refreshOrders = (store: CoachLabOrdersStore) => {
-    writeCoachLabOrders(ls(), store);
+  const refreshOrders = (store: CoachLabOrdersStore): boolean => {
+    if (!writeCoachLabOrdersChecked(ls(), store)) {
+      setError('Не хватило места в хранилище — назначение анализов не сохранено. Освободите место и повторите.');
+      return false;
+    }
     setOrders(store);
+    return true;
   };
 
   /* ─────────── назначение питания / БАДов ─────────── */
@@ -346,9 +354,13 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
     if (kind === 'course') {
       setBusy(true);
       try {
-        const { readCourseRows } = await import('../../../engines/coach/coach-course-store');
-        const rows = await readCourseRows(spaceId);
-        const plan = planFromCourseRows(rows);
+        const { readCourseRowsChecked } = await import('../../../engines/coach/coach-course-store');
+        const read = await readCourseRowsChecked(spaceId);
+        if (!read.ok) {
+          setError('Не удалось прочитать курс атлета — база не открылась.');
+          return;
+        }
+        const plan = planFromCourseRows(read.rows);
         if (!plan.items.length) {
           setError(`У «${athlete.name}» в приложении нет курса — соберите его здесь и сохраните шаблоном.`);
           return;
@@ -383,7 +395,10 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
       setError(coachAssignmentErrorText(res.error));
       return;
     }
-    writeCoachAssignments(storage, res.store);
+    if (!writeCoachAssignmentsChecked(storage, res.store)) {
+      setError('Не хватило места в хранилище — шаблон не сохранён. Освободите место и повторите.');
+      return;
+    }
     setLibrary(res.store);
     onAudit?.('assignment-saved', athlete.id);
     setNotice(`«${res.template.name}» — в библиотеке. Теперь можно выдать другому атлету.`);
@@ -456,7 +471,10 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
       setError(coachAssignmentErrorText(res.error));
       return;
     }
-    writeCoachAssignments(storage, res.store);
+    if (!writeCoachAssignmentsChecked(storage, res.store)) {
+      setError('Не хватило места в хранилище — шаблон не сохранён. Освободите место и повторите.');
+      return;
+    }
     setLibrary(res.store);
     onAudit?.('assignment-saved', athlete.id);
     setNotice(`«${res.template.name}» — в библиотеке. Выдайте её атлетам кнопкой «Выдать».`);
@@ -490,6 +508,10 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
     let ok = 0;
     let failed = 0;
     let storeError = '';
+    /** Хотя бы у одного атлета прежние данные могли остаться затронутыми. */
+    let partial = false;
+    /** Откат курса после сбоя выдачи не подтверждён. */
+    let courseRollbackFailed = false;
     const reg = readRegistryFromStorage();
     let nextReg = reg;
     for (const a of chosen) {
@@ -505,10 +527,15 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
         // записи, иначе атлет увидит «курс с датой», но без препаратов.
         try {
           courseStoreMod = await import('../../../engines/coach/coach-course-store');
-          // Запоминаем прежние строки тренера: если выдача бандла упадёт,
-          // вернём их, чтобы не оставить частично обновлённый курс.
-          const before = await courseStoreMod.readCourseRows(sid);
-          prevCoachRows = before.filter(
+          // Прежние строки нужны для отката. Если прочитать их не удалось,
+          // выдачу не начинаем: иначе откат сотрёт прошлый курс тренера.
+          const before = await courseStoreMod.readCourseRowsChecked(sid);
+          if (!before.ok) {
+            storeError = courseStoreMod.coachCourseStoreErrorText(before.error);
+            failed++;
+            continue;
+          }
+          prevCoachRows = before.rows.filter(
             (row) => typeof row.id === 'string' && row.id.startsWith(COACH_COURSE_ID_PREFIX),
           );
           const written = await courseStoreMod.writeCoachCourse(sid, courseRowsFor(plan));
@@ -524,16 +551,21 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
       }
       const r = applyAssignmentBundle(storage, sid, issuing.template.bundle, { mode: 'replace' });
       if (r.error) {
+        if (r.rolledBack === false) partial = true;
         if (kind === 'course' && courseStoreMod) {
           // Откат: возвращаем прежние строки курса тренера (транзакция writeCoachCourse
           // снимает новые coach_course_* и пишет старые; строки атлета не тронуты).
           try {
             const rolled = await courseStoreMod.writeCoachCourse(sid, prevCoachRows as never);
             if (!rolled.ok) {
-              storeError = courseStoreMod.coachCourseStoreErrorText(rolled.error);
+              partial = true;
+              courseRollbackFailed = true;
+              storeError = 'Не удалось вернуть прежний курс после сбоя выдачи.';
             }
           } catch {
-            /* откат не удался — сообщение об ошибке выдачи уже будет показано */
+            partial = true;
+            courseRollbackFailed = true;
+            storeError = 'Не удалось вернуть прежний курс после сбоя выдачи.';
           }
         }
         failed++;
@@ -544,10 +576,14 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
       nextReg = upsertSpace(nextReg, { id: sid, athleteId: a.id, label: a.name }).registry;
     }
     if (nextReg !== reg) writeRegistryToStorage(nextReg);
+    let counterError = false;
     if (ok > 0) {
       const next = markCoachAssignmentIssued(library, issuing.template.id);
-      writeCoachAssignments(storage, next);
-      setLibrary(next);
+      if (writeCoachAssignmentsChecked(storage, next)) {
+        setLibrary(next);
+      } else {
+        counterError = true;
+      }
       if (kind === 'course') setCourseRev((v) => v + 1);
     }
     const names =
@@ -556,7 +592,19 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
         .map((a) => a.name)
         .join(', ') + (chosen.length > 3 ? ` и ещё ${chosen.length - 3}` : '');
     if (failed) {
-      setError(`${storeError ? `${storeError} ` : ''}Выдано: ${ok ? names : 'никому'}, не удалось: ${failed}.`);
+      const partialText = partial
+        ? courseRollbackFailed
+          ? ' Прежний курс вернуть не удалось — проверьте курс у этих атлетов.'
+          : ' Часть данных могла остаться изменённой — проверьте назначение у этих атлетов.'
+        : '';
+      setError(
+        `${storeError ? `${storeError} ` : ''}Выдано: ${ok ? names : 'никому'}, не удалось: ${failed}.${partialText}` +
+          `${counterError ? ' Счётчик выдачи не сохранён — не хватило места в хранилище.' : ''}`,
+      );
+    } else if (counterError) {
+      setError(
+        `«${issuing.template.name}» выдано: ${names}, но счётчик выдачи не сохранён — не хватило места в хранилище.`,
+      );
     } else {
       setNotice(`«${issuing.template.name}» выдано: ${names}. Заменило прежнее назначение.`);
     }
@@ -620,7 +668,10 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
         setError(coachAssignmentErrorText(res.error));
         return;
       }
-      writeCoachAssignments(ls(), res.store);
+      if (!writeCoachAssignmentsChecked(ls(), res.store)) {
+        setError('Не хватило места в хранилище — шаблон не сохранён. Освободите место и повторите.');
+        return;
+      }
       setLibrary(res.store);
       setPanel(res.template.kind);
       onAudit?.('assignment-imported');
@@ -655,7 +706,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
       setError(coachLabOrderErrorText(res.error));
       return;
     }
-    refreshOrders(res.store);
+    if (!refreshOrders(res.store)) return;
     onAudit?.('lab-order-created', athlete.id);
     setLabCodes([]);
     setLabComment('');
@@ -665,10 +716,13 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
     setLabDue('');
   };
 
-  const toggleOrder = (id: string) => refreshOrders(toggleCoachLabOrderDone(orders, id));
+  const toggleOrder = (id: string) => {
+    refreshOrders(toggleCoachLabOrderDone(orders, id));
+  };
   const removeOrder = (id: string) => {
-    refreshOrders(removeCoachLabOrder(orders, id));
+    if (!refreshOrders(removeCoachLabOrder(orders, id))) return;
     setNotice(null);
+    setConfirmLabDeleteId(null);
   };
 
   /* ─────────── лист назначения ─────────── */
@@ -1196,7 +1250,13 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                                 return;
                               }
                               const next = removeCoachAssignment(library, t.id);
-                              writeCoachAssignments(ls(), next);
+                              if (!writeCoachAssignmentsChecked(ls(), next)) {
+                                setNotice(null);
+                                setError(
+                                  'Не хватило места в хранилище — шаблон не удалён. Освободите место и повторите.',
+                                );
+                                return;
+                              }
                               setLibrary(next);
                               setConfirmDeleteTemplate(null);
                               onAudit?.('assignment-deleted');
@@ -1466,7 +1526,6 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                                 setNotice('Нажмите ✕ ещё раз, чтобы удалить назначение анализов.');
                                 return;
                               }
-                              setConfirmLabDeleteId(null);
                               removeOrder(o.id);
                             }}
                             style={{

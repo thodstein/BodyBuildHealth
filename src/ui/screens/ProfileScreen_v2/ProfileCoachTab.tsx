@@ -21,6 +21,7 @@ import { colors, withAlpha } from './ui';
 import {
   COACH_SECTIONS,
   COACH_STATUS_LABELS,
+  COACH_STORE_KEY,
   addCoachAthlete,
   coachActiveAthlete,
   coachStatusCounts,
@@ -28,12 +29,13 @@ import {
   readCoachState,
   removeCoachAthlete,
   selectAllCoachSections,
+  serializeCoachState,
   setActiveCoachAthlete,
   setCoachAthleteStatus,
   setCoachEnabled,
   toggleCoachSection,
   updateCoachAthlete,
-  writeCoachState,
+  writeCoachStateChecked,
   type CoachAthlete,
   type CoachAthleteStatus,
   type CoachSectionId,
@@ -56,7 +58,7 @@ import {
   readCoachPrograms,
   removeCoachProgram,
   renameCoachProgram,
-  writeCoachPrograms,
+  writeCoachProgramsChecked,
   type CoachProgramsStore,
   type CoachProgramTemplate,
 } from '../../../engines/coach/coach-program-library.engine';
@@ -96,16 +98,17 @@ import {
   type CoachAuditStore,
 } from '../../../engines/coach/coach-audit.engine';
 import {
+  COACH_LOCK_KEY,
   isCoachUnlocked,
   readCoachLock,
   readUnlockedAt,
   verifyCoachPin,
-  writeCoachLock,
   writeUnlockedAt,
   type CoachLockSettings,
 } from '../../../engines/coach/coach-lock.engine';
 import { authenticateWithBiometrics, isBiometricAvailable } from '../../../core/native-bridge';
 import {
+  COACH_NOTES_KEY,
   addCoachNote,
   countLiveCoachNotes,
   countNotesForAthlete,
@@ -119,18 +122,24 @@ import {
 } from '../../../engines/coach/coach-notes.engine';
 import { deleteAllNoteMedia } from '../../../engines/note-media-store';
 import {
+  COACH_PLANNER_KEY,
   emptyCoachPlanner,
   readCoachPlanner,
-  writeCoachPlanner,
+  writeCoachPlannerChecked,
   type CoachPlannerStore,
 } from '../../../engines/coach/coach-planner.engine';
 import {
+  COACH_LOG_KEY,
   emptyCoachLog,
   readCoachLog,
-  writeCoachLog,
+  writeCoachLogChecked,
   type CoachLogStore,
 } from '../../../engines/coach/coach-athlete-log.engine';
-import { emptyCoachLabOrders, writeCoachLabOrders } from '../../../engines/coach/coach-lab-order.engine';
+import {
+  COACH_LAB_ORDERS_KEY,
+  emptyCoachLabOrders,
+  writeCoachLabOrdersChecked,
+} from '../../../engines/coach/coach-lab-order.engine';
 import { listLiveSpaceTokens, removeSpaceToken } from '../../../core/space-tokens';
 import {
   HOME_SPACE_ID,
@@ -209,6 +218,42 @@ const plural = (n: number, one: string, few: string, many: string): string => {
   if (b >= 2 && b <= 4) return few;
   return many;
 };
+
+const STORAGE_ERROR_TEXT = 'Не хватило места в хранилище — изменения не сохранены. Освободите место и повторите.';
+
+/**
+ * После «Забыть всех атлетов» снимаем устаревшие напоминания о заметках/задачах
+ * и напоминания тренера (диапазон 730000+), затем пересобираем расписание по
+ * уже пустым хранилищам. При выключенном мастере снимаем всё через
+ * `cancelAllUserNotifications` — иначе старые id могли бы сработать.
+ */
+async function resyncCoachNotificationsAfterForget(): Promise<void> {
+  try {
+    const mod = await import('../../../core/notifications');
+    const master = typeof mod.isMasterNotificationsEnabled === 'function' ? mod.isMasterNotificationsEnabled() : false;
+    if (!master) {
+      if (typeof mod.cancelAllUserNotifications === 'function') await mod.cancelAllUserNotifications();
+      return;
+    }
+    if (typeof mod.cancelDueNotifications === 'function') await mod.cancelDueNotifications();
+    try {
+      const bridge = await import('../../../core/native-bridge');
+      const coachIds = Array.isArray(mod.COACH_REMINDER_IDS)
+        ? [...mod.COACH_REMINDER_IDS]
+        : Array.from({ length: 50 }, (_, i) => 730_000 + i);
+      await bridge.cancelScheduledReminders(coachIds);
+    } catch {
+      /* web/среда без плагина — напоминаний тренера в системе нет */
+    }
+    if (typeof mod.syncDueNotifications === 'function') {
+      await mod.syncDueNotifications();
+    } else if (typeof mod.queueDueNotificationSync === 'function') {
+      mod.queueDueNotificationSync();
+    }
+  } catch {
+    /* уведомления не должны отменять уже состоявшееся «забыли всех» */
+  }
+}
 
 interface AthleteForm {
   name: string;
@@ -320,6 +365,8 @@ export const ProfileCoachTab: React.FC<{
   const [form, setForm] = useState<AthleteForm>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  /** Ошибка записи состояния режима/настроек — показывается, только если запись не прошла. */
+  const [stateError, setStateError] = useState<string | null>(null);
   /**
    * Сколько записей в базе IndexedDB каждого атлета. `undefined` — ещё не
    * спрашивали, `null` — спросить не удалось (тогда цифру не показываем вовсе).
@@ -396,8 +443,50 @@ export const ProfileCoachTab: React.FC<{
     setAudit(next);
   };
 
-  const applyLock = (next: CoachLockSettings) => {
-    writeCoachLock(ls(), next);
+  const applyLock = (next: CoachLockSettings): boolean => {
+    const storage = ls();
+    const payload = JSON.stringify(next);
+    let prevRaw: string | null = null;
+    let prevKnown = false;
+    if (storage && typeof storage.getItem === 'function') {
+      try {
+        prevRaw = storage.getItem(COACH_LOCK_KEY) ?? null;
+        prevKnown = true;
+      } catch {
+        prevKnown = false;
+      }
+    }
+    let ok = false;
+    if (storage && typeof storage.setItem === 'function') {
+      try {
+        storage.setItem(COACH_LOCK_KEY, payload);
+        ok = typeof storage.getItem === 'function' ? storage.getItem(COACH_LOCK_KEY) === payload : false;
+      } catch {
+        ok = false;
+      }
+    }
+    if (!ok) {
+      // Частичная запись (если хранилище успело что-то изменить) — вернуть прежнее.
+      try {
+        if (!prevKnown) {
+          if (storage && typeof storage.removeItem === 'function') storage.removeItem(COACH_LOCK_KEY);
+        } else if (storage && typeof storage.getItem === 'function') {
+          const cur = storage.getItem(COACH_LOCK_KEY);
+          if (cur !== prevRaw) {
+            if (prevRaw === null) {
+              if (typeof storage.removeItem === 'function') storage.removeItem(COACH_LOCK_KEY);
+            } else {
+              storage.setItem(COACH_LOCK_KEY, prevRaw);
+            }
+          }
+        }
+      } catch {
+        /* восстановление — best-effort */
+      }
+      setStateError('Не хватило места в хранилище — настройки доступа не сохранены. Освободите место и повторите.');
+      return false;
+    }
+    setStateError(null);
     setLock(next);
     if (!next.enabled) {
       writeUnlockedAt(ss(), null);
@@ -411,6 +500,7 @@ export const ProfileCoachTab: React.FC<{
       setUnlocked(true);
       lastBumpRef.current = 0;
     }
+    return true;
   };
 
   const tryUnlock = async () => {
@@ -526,9 +616,14 @@ export const ProfileCoachTab: React.FC<{
     return map;
   }, [log.items]);
 
-  const apply = (next: CoachState) => {
-    writeCoachState(ls(), next);
+  const apply = (next: CoachState, opts: { silent?: boolean } = {}): boolean => {
+    if (!writeCoachStateChecked(ls(), next)) {
+      if (!opts.silent) setStateError(STORAGE_ERROR_TEXT);
+      return false;
+    }
+    setStateError(null);
     setState(next);
+    return true;
   };
 
   // Пространство данных читаем один раз на рендер экрана (переключение всё равно
@@ -752,7 +847,10 @@ export const ProfileCoachTab: React.FC<{
       setProgramError(coachProgramErrorText(res.error));
       return;
     }
-    writeCoachPrograms(storage, res.store);
+    if (!writeCoachProgramsChecked(storage, res.store)) {
+      setProgramError('Не хватило места в хранилище — программа не сохранена. Освободите место и повторите.');
+      return;
+    }
     setPrograms(res.store);
     auditEvent('program-saved', athlete.id);
     setProgramNotice(`«${res.template.name}» — в «Моих программах». Теперь её можно выдать другому атлету.`);
@@ -813,6 +911,8 @@ export const ProfileCoachTab: React.FC<{
     if (!chosen.length) return;
     let ok = 0;
     let failed = 0;
+    /** Хотя бы у одного атлета откат после сбоя записи не подтверждён. */
+    let rollbackFailed = false;
     const reg = readRegistryFromStorage();
     let nextReg = reg;
     for (const a of chosen) {
@@ -820,6 +920,7 @@ export const ProfileCoachTab: React.FC<{
       const r = applyProgramBundle(storage, sid, issue.bundle, { mode: 'replace' });
       if (r.error) {
         failed++;
+        if (r.rolledBack === false) rollbackFailed = true;
         continue;
       }
       ok++;
@@ -830,10 +931,15 @@ export const ProfileCoachTab: React.FC<{
       writeRegistryToStorage(nextReg);
       setRegistryRev((v) => v + 1);
     }
+    let counterError = false;
     if (issue.templateId && ok > 0) {
       const next = markCoachProgramIssued(programs, issue.templateId);
-      writeCoachPrograms(storage, next);
-      setPrograms(next);
+      if (writeCoachProgramsChecked(storage, next)) {
+        setPrograms(next);
+      } else {
+        counterError = true;
+        setProgramError('Не удалось сохранить счётчик выдачи: не хватило места в хранилище.');
+      }
     }
     setIssueConfirm(false);
     const names =
@@ -842,14 +948,19 @@ export const ProfileCoachTab: React.FC<{
         .map((a) => a.name)
         .join(', ') + (chosen.length > 3 ? ` и ещё ${chosen.length - 3}` : '');
     if (failed) {
+      const tail = rollbackFailed
+        ? ' Прежние программы восстановить не удалось — проверьте программы этих атлетов.'
+        : ' Прежние программы неудавшихся атлетов сохранены.';
       setIssueDone(
-        `Выдано: ${ok ? names : 'никому'} · не удалось: ${failed}. Повторите для неудавшихся — данные не тронуты.`,
+        `Выдано: ${ok ? names : 'никому'} · не удалось: ${failed}.${tail}${counterError ? ' Счётчик выдачи не сохранён.' : ''}`,
       );
       return;
     }
     setIssue(null);
     setIssuePick(new Set());
-    setIssueDone(`Готово: программа выдана — ${names}. Атлет увидит её, когда откроет свои данные.`);
+    setIssueDone(
+      `Готово: программа выдана — ${names}.${counterError ? ' Счётчик выдачи в библиотеке не сохранён.' : ''} Атлет увидит её, когда откроет свои данные.`,
+    );
   };
 
   /**
@@ -913,7 +1024,10 @@ export const ProfileCoachTab: React.FC<{
         setProgramError(coachProgramErrorText(res.error));
         return;
       }
-      writeCoachPrograms(ls(), res.store);
+      if (!writeCoachProgramsChecked(ls(), res.store)) {
+        setProgramError('Не хватило места в хранилище — программа не добавлена. Освободите место и повторите.');
+        return;
+      }
       setPrograms(res.store);
       auditEvent('program-imported');
       setProgramNotice(`«${res.template.name}» — в «Моих программах». Проверьте и выдайте, когда будете готовы.`);
@@ -1024,7 +1138,10 @@ export const ProfileCoachTab: React.FC<{
         setCopyError('Не удалось создать карточку для копии.');
         return;
       }
-      apply(created.state);
+      if (!apply(created.state, { silent: true })) {
+        setCopyError(STORAGE_ERROR_TEXT);
+        return;
+      }
       const sid = athleteSpaceId(created.athlete.id);
       const written = applyAthleteCopyKeys(storage, sid, copy);
       let records = 0;
@@ -1056,13 +1173,19 @@ export const ProfileCoachTab: React.FC<{
 
   const saveProgramRename = (id: string) => {
     const storage = ls();
-    if (!storage) return;
+    if (!storage) {
+      setProgramError('Хранилище недоступно — переименовать программу нельзя.');
+      return;
+    }
     const res = renameCoachProgram(programs, id, renameValue);
     if (res.error) {
       setProgramError(coachProgramErrorText(res.error));
       return;
     }
-    writeCoachPrograms(storage, res.store);
+    if (!writeCoachProgramsChecked(storage, res.store)) {
+      setProgramError('Не хватило места в хранилище — новое название не сохранено. Освободите место и повторите.');
+      return;
+    }
     setPrograms(res.store);
     setRenameProgramId(null);
     setRenameValue('');
@@ -1071,9 +1194,15 @@ export const ProfileCoachTab: React.FC<{
 
   const deleteProgram = (id: string) => {
     const storage = ls();
-    if (!storage) return;
+    if (!storage) {
+      setProgramError('Хранилище недоступно — удалить программу нельзя.');
+      return;
+    }
     const next = removeCoachProgram(programs, id);
-    writeCoachPrograms(storage, next);
+    if (!writeCoachProgramsChecked(storage, next)) {
+      setProgramError('Не хватило места в хранилище — программа не удалена. Освободите место и повторите.');
+      return;
+    }
     setPrograms(next);
     setConfirmProgramDelete(null);
     if (issue?.templateId === id) {
@@ -1089,8 +1218,8 @@ export const ProfileCoachTab: React.FC<{
    * счётчик, а у атлетов оставался прежний набор (и новые разделы не
    * применялись бы к тем, кого уже ведут).
    */
-  const applySections = (next: CoachState, sections: CoachSectionId[]) => {
-    apply({
+  const applySections = (next: CoachState, sections: CoachSectionId[]): boolean => {
+    return apply({
       ...next,
       sections,
       athletes: next.athletes.map((a) => ({ ...a, sections: [...sections] })),
@@ -1099,7 +1228,7 @@ export const ProfileCoachTab: React.FC<{
 
   const toggleEnabled = () => {
     const next = setCoachEnabled(state, !state.enabled);
-    applySections(next, next.sections);
+    if (!applySections(next, next.sections)) return;
     // Выключили режим, находясь в данных атлета — оставаться там нельзя: полоса
     // «Данные атлета» пропадает, и чужие данные выглядят как свои. Возвращаем
     // в домашнее пространство, как и любое другое переключение.
@@ -1145,19 +1274,21 @@ export const ProfileCoachTab: React.FC<{
       startedAt: form.startedAt.trim() || undefined,
     };
     if (editingId) {
-      apply(
-        updateCoachAthlete(state, editingId, {
-          name: form.name,
-          sex: form.sex,
-          age: form.age,
-          weightKg: form.weightKg,
-          heightCm: form.heightCm,
-          direction: form.direction,
-          goal: form.goal,
-          note: form.note,
-          ...extras,
-        }),
-      );
+      const next = updateCoachAthlete(state, editingId, {
+        name: form.name,
+        sex: form.sex,
+        age: form.age,
+        weightKg: form.weightKg,
+        heightCm: form.heightCm,
+        direction: form.direction,
+        goal: form.goal,
+        note: form.note,
+        ...extras,
+      });
+      if (!apply(next, { silent: true })) {
+        setFormError(STORAGE_ERROR_TEXT);
+        return;
+      }
       // Переименовали атлета — имя в его пространстве данных должно обновиться
       // тоже: иначе полоса «Данные атлета: <старое имя>» и список «Сменить»
       // показывали бы прежнее имя, пока тренер не войдёт в данные заново.
@@ -1181,7 +1312,10 @@ export const ProfileCoachTab: React.FC<{
       setFormError('Имя обязательно.');
       return;
     }
-    apply(res.state);
+    if (!apply(res.state, { silent: true })) {
+      setFormError(STORAGE_ERROR_TEXT);
+      return;
+    }
     if (res.athlete) auditEvent('athlete-added', res.athlete.id);
     setForm(EMPTY_FORM);
     setFormError(null);
@@ -1253,7 +1387,7 @@ export const ProfileCoachTab: React.FC<{
    */
   const confirmCardDelete = async (id: string) => {
     const sid = athleteSpaceId(id);
-    apply(removeCoachAthlete(state, id));
+    if (!apply(removeCoachAthlete(state, id))) return;
     auditEvent('athlete-removed', id);
     setConfirmDeleteId(null);
     if (editingId === id) cancelEdit();
@@ -1290,6 +1424,9 @@ export const ProfileCoachTab: React.FC<{
 
   /** Удаление карточки вместе с данными атлета (профиль/дневники/анализы). */
   const deleteWithData = (a: CoachAthlete) => {
+    // Сначала снимаем карточку: если запись состояния не прошла (квота),
+    // данные атлета ещё не тронуты и удаление можно безопасно повторить.
+    if (!apply(removeCoachAthlete(state, a.id))) return;
     const sid = athleteSpaceId(a.id);
     // Чистим по префиксу пространства, а не по наличию записи в реестре: «осиротевшие»
     // ключи (атлет входил, но реестр уже переписывали) тоже должны уйти.
@@ -1302,7 +1439,6 @@ export const ProfileCoachTab: React.FC<{
     // Облачная копия: базы IndexedDB удаляются целиком, и надгробий у их записей
     // нет — просим синхронизацию убрать пространство из облака (если она включена).
     requestSpacePurge([sid]);
-    apply(removeCoachAthlete(state, a.id));
     auditEvent('athlete-data-deleted', a.id);
     setConfirmDeleteId(null);
     if (editingId === a.id) cancelEdit();
@@ -1393,70 +1529,162 @@ export const ProfileCoachTab: React.FC<{
       return;
     }
     setForgetBusy(true);
+    setForgetError(null);
     const wasInAthleteSpace = spaceActiveId !== HOME_SPACE_ID;
+    const storage = ls();
+    if (!storage) {
+      setForgetBusy(false);
+      setForgetError('Хранилище недоступно — удалить данные атлетов нельзя.');
+      return;
+    }
+    // Бэкап записей тренера ДО любых изменений: если хранилище откажет на
+    // заметках/задачах/журнале/назначениях/состоянии, вернём их и не тронем
+    // пространства атлетов.
+    const backupKeys = [
+      COACH_NOTES_KEY,
+      COACH_PLANNER_KEY,
+      COACH_LOG_KEY,
+      COACH_LAB_ORDERS_KEY,
+      COACH_STORE_KEY,
+    ] as const;
+    const backups: Record<string, string | null> = {};
+    try {
+      for (const key of backupKeys) backups[key] = storage.getItem(key);
+    } catch {
+      setForgetBusy(false);
+      setForgetError('Не удалось прочитать записи тренера перед удалением — данные атлетов не тронуты.');
+      return;
+    }
+    const restoreKeys = (keys: readonly string[]): boolean => {
+      let ok = true;
+      for (const key of keys) {
+        const prev = key in backups ? backups[key] : null;
+        try {
+          const cur = storage.getItem(key);
+          if (cur === prev) continue;
+          if (prev === null) {
+            if (typeof storage.removeItem === 'function') storage.removeItem(key);
+          } else {
+            storage.setItem(key, prev);
+          }
+          if (storage.getItem(key) !== prev) ok = false;
+        } catch {
+          ok = false;
+        }
+      }
+      return ok;
+    };
+
+    const clearedState: CoachState = { ...state, athletes: [], activeAthleteId: null };
+    const stateProbeRaw = backups[COACH_STORE_KEY] ?? serializeCoachState(state);
+    const steps: { key: string; label: string; write: () => boolean }[] = [
+      { key: COACH_NOTES_KEY, label: 'заметки', write: () => writeCoachNotesChecked(storage, emptyCoachNotes()) },
+      {
+        key: COACH_PLANNER_KEY,
+        label: 'задачи',
+        write: () => writeCoachPlannerChecked(storage, emptyCoachPlanner()),
+      },
+      { key: COACH_LOG_KEY, label: 'журнал', write: () => writeCoachLogChecked(storage, emptyCoachLog()) },
+      // Назначения анализов привязаны к карточкам атлетов.
+      {
+        key: COACH_LAB_ORDERS_KEY,
+        label: 'назначения анализов',
+        write: () => writeCoachLabOrdersChecked(storage, emptyCoachLabOrders()),
+      },
+      {
+        key: COACH_STORE_KEY,
+        label: 'карточки атлетов',
+        // Пробная запись текущего значения: проверяем, что ключ вообще пишется,
+        // но не очищаем карточки до удаления пространств атлетов.
+        write: () => {
+          try {
+            storage.setItem(COACH_STORE_KEY, stateProbeRaw);
+            return typeof storage.getItem !== 'function' || storage.getItem(COACH_STORE_KEY) === stateProbeRaw;
+          } catch {
+            return false;
+          }
+        },
+      },
+    ];
+    const writtenKeys: string[] = [];
+    let failedStep: { key: string; label: string } | null = null;
+    for (const step of steps) {
+      if (!step.write()) {
+        failedStep = step;
+        break;
+      }
+      writtenKeys.push(step.key);
+    }
+    if (failedStep) {
+      // Проверяем и сам упавший ключ: писатель мог успеть записать часть до
+      // ошибки; restoreKeys пропустит ключи, значение которых не изменилось.
+      const restored = restoreKeys([...writtenKeys, failedStep.key]);
+      setForgetBusy(false);
+      setForgetError(
+        restored
+          ? `Не хватило места в хранилище: не удалось очистить ${failedStep.label}. Данные атлетов не тронуты — освободите место и повторите.`
+          : `Не хватило места в хранилище: не удалось очистить ${failedStep.label}, и прежние записи тренера восстановить полностью не удалось. Пространства атлетов не удалялись; освободите место и проверьте заметки, задачи и журнал.`,
+      );
+      return;
+    }
+
+    // Пространства и базы атлетов удаляем только после того, как пустые записи
+    // тренера уже успешно записаны.
     try {
       const { forgetAllAthletes } = await import('../../../core/data-backup');
       await forgetAllAthletes();
-      const storage = ls();
-      if (!writeCoachNotesChecked(storage, emptyCoachNotes())) {
-        // Заметки остались — их файлы трогать нельзя, иначе живые заметки
-        // ссылались бы на удалённые байты.
-        setForgetBusy(false);
-        setForgetError('Не хватило места в хранилище: заметки и их вложения не тронуты. Освободите место и повторите.');
-        return;
-      }
-      // Заметки стёрты — их фото/аудио тоже не должны остаться на телефоне.
-      await deleteAllNoteMedia();
-      writeCoachPlanner(storage, emptyCoachPlanner());
-      writeCoachLog(storage, emptyCoachLog());
-      // Назначения анализов привязаны к карточкам атлетов, а токены удалённых
-      // пространств — к их облачным копиям: после «забыли всех» они не должны
-      // оставаться живыми. Токены подключённых к тренеру пространств сохраняем.
-      writeCoachLabOrders(storage, emptyCoachLabOrders());
-      // Пишущие функции проглатывают квоту: проверяем факт чтением, иначе UI
-      // отчитается об удалении, а задачи/журнал/анализы останутся на устройстве.
-      const leftovers: string[] = [];
-      try {
-        if (readCoachPlanner(storage).items.length > 0) leftovers.push('задачи');
-        if (readCoachLog(storage).items.length > 0) leftovers.push('журнал');
-        const rawOrders = storage?.getItem('he_coach_lab_orders');
-        if (rawOrders) {
-          const parsed = JSON.parse(rawOrders) as { items?: unknown[] };
-          if (Array.isArray(parsed?.items) && parsed.items.length > 0) leftovers.push('назначения анализов');
-        }
-      } catch {
-        leftovers.push('часть данных');
-      }
-      if (leftovers.length > 0) {
-        setForgetBusy(false);
-        setForgetError(
-          `Не хватило места в хранилище: не удалены ${leftovers.join(', ')}. Освободите место и повторите.`,
-        );
-        return;
-      }
-      const remainingSpaceIds = new Set(readRegistryFromStorage().spaces.map((s) => s.id));
-      for (const rec of listLiveSpaceTokens()) {
-        if (!remainingSpaceIds.has(rec.spaceId)) removeSpaceToken(rec.spaceId);
-      }
-      apply({ ...state, athletes: [], activeAthleteId: null });
-      setSpaceDbRecords({});
-      setConfirmOrphanId(null);
-      setConfirmForgetAll(false);
-      setForgetBusy(false);
-      // Блок остаётся на экране с итогом: иначе он просто исчезает вместе с
-      // последней карточкой, и человек не видит, что операция состоялась.
-      setForgetDone(true);
-      auditEvent('athletes-forgotten');
-      setRegistryRev((v) => v + 1);
-      // Если открыты данные атлета — в памяти остались его дневники:
-      // возвращаемся домой, как при любом переключении.
-      if (wasInAthleteSpace) {
-        activateHomeSpace();
-        reloadToApplySpace();
-      }
     } catch {
+      const restored = restoreKeys(steps.map((s) => s.key));
       setForgetBusy(false);
-      setForgetError('Не удалось удалить данные атлетов — попробуйте ещё раз.');
+      setForgetError(
+        restored
+          ? 'Не удалось завершить удаление данных атлетов. Записи тренера восстановлены; проверьте список и повторите.'
+          : 'Не удалось завершить удаление данных атлетов, и прежние записи тренера восстановить полностью не удалось. Проверьте заметки, задачи и журнал и повторите.',
+      );
+      return;
+    }
+
+    // Файлы заметок удаляем только после того, как заметки действительно забыты:
+    // при откате выше вложения должны были остаться на месте.
+    try {
+      await deleteAllNoteMedia();
+    } catch {
+      /* файлы без заметок не показываются; само «забыли» уже состоялось */
+    }
+    const remainingSpaceIds = new Set(readRegistryFromStorage().spaces.map((s) => s.id));
+    for (const rec of listLiveSpaceTokens()) {
+      if (!remainingSpaceIds.has(rec.spaceId)) removeSpaceToken(rec.spaceId);
+    }
+    // Снимаем устаревшие напоминания о заметках/задачах и напоминания тренера,
+    // затем пересобираем расписание по уже пустым хранилищам.
+    await resyncCoachNotificationsAfterForget();
+    // Карточки очищаем после удаления пространств (пробная запись выше уже
+    // проверила, что ключ пишется). Если запись всё же не прошла — не врём
+    // «готово»: пространства удалены, но карточки остались.
+    if (!writeCoachStateChecked(storage, clearedState)) {
+      setForgetBusy(false);
+      setForgetError(
+        'Данные атлетов удалены, но карточки атлетов не удалось очистить: не хватило места в хранилище. Освободите место и повторите «Забыть всех».',
+      );
+      setRegistryRev((v) => v + 1);
+      return;
+    }
+    setState(clearedState);
+    setStateError(null);
+    setSpaceDbRecords({});
+    setConfirmOrphanId(null);
+    setConfirmForgetAll(false);
+    setForgetBusy(false);
+    // Блок остаётся на экране с итогом: иначе он просто исчезает вместе с
+    // последней карточкой, и человек не видит, что операция состоялась.
+    setForgetDone(true);
+    auditEvent('athletes-forgotten');
+    setRegistryRev((v) => v + 1);
+    // Если открыты данные атлета — в памяти остались его дневники:
+    // возвращаемся домой, как при любом переключении.
+    if (wasInAthleteSpace) {
+      activateHomeSpace();
+      reloadToApplySpace();
     }
   };
 
@@ -1577,7 +1805,7 @@ export const ProfileCoachTab: React.FC<{
   );
 
   const changeStatus = (athlete: CoachAthlete, status: CoachAthleteStatus) => {
-    apply(setCoachAthleteStatus(state, athlete.id, status));
+    if (!apply(setCoachAthleteStatus(state, athlete.id, status))) return;
     auditEvent('athlete-status', athlete.id);
   };
 
@@ -1694,6 +1922,22 @@ export const ProfileCoachTab: React.FC<{
 
   return (
     <div className="pf-coach" data-coach="root" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {stateError && (
+        <div
+          data-coach="state-error"
+          role="alert"
+          style={{
+            ...cardStyle,
+            borderColor: 'rgba(239,68,68,0.45)',
+            background: 'rgba(239,68,68,0.10)',
+            fontSize: 12,
+            color: colors.danger,
+            lineHeight: 1.45,
+          }}
+        >
+          {stateError}
+        </div>
+      )}
       {/* Переключатель режима */}
       <div style={{ ...cardStyle, borderColor: withAlpha(ACCENT, state.enabled ? '66' : '1f') }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -2014,7 +2258,9 @@ export const ProfileCoachTab: React.FC<{
             settings={lock}
             audit={audit}
             onChange={applyLock}
-            onEvent={(kind) => auditEvent(kind)}
+            onEvent={(kind) => {
+              auditEvent(kind);
+            }}
           />
 
           {/* Телефон атлета: отдельный код на пространство и подключение по коду. */}

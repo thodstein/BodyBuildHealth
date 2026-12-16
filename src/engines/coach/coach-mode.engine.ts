@@ -262,17 +262,78 @@ export function readCoachState(storage: { getItem: (k: string) => string | null 
   }
 }
 
-/** Сохранить состояние; квота/ошибка хранилища не роняет профиль. */
-export function writeCoachState(
-  storage: { setItem?: (k: string, v: string) => void } | null | undefined,
+/**
+ * Сохранить состояние с честным результатом: `false` — хранилище не приняло
+ * данные (квота/приватный режим), проверить запись чтением не удалось или
+ * прочитанное значение не совпало. Прежнее значение при этом по возможности
+ * восстанавливается; если прочитать его не удалось, ключ снимается, чтобы не
+ * оставить частично записанный мусор.
+ */
+export function writeCoachStateChecked(
+  storage:
+    | {
+        getItem?: (k: string) => string | null;
+        setItem?: (k: string, v: string) => void;
+        removeItem?: (k: string) => void;
+      }
+    | null
+    | undefined,
   state: CoachState,
-): CoachState {
-  if (storage && typeof storage.setItem === 'function') {
+): boolean {
+  if (!storage || typeof storage.setItem !== 'function') return false;
+  const setItem = storage.setItem.bind(storage);
+  const getItem = typeof storage.getItem === 'function' ? storage.getItem.bind(storage) : null;
+  const removeItem = typeof storage.removeItem === 'function' ? storage.removeItem.bind(storage) : null;
+  const payload = serializeCoachState(state);
+  let prev: string | null = null;
+  let prevKnown = false;
+  if (getItem) {
     try {
-      storage.setItem(COACH_STORE_KEY, serializeCoachState(state));
+      prev = getItem(COACH_STORE_KEY) ?? null;
+      prevKnown = true;
     } catch {
-      /* ignore quota */
+      prevKnown = false;
     }
+  }
+  const restorePrevious = () => {
+    try {
+      if (!prevKnown) {
+        // Прежнее значение неизвестно (чтение не удалось) — best-effort снимаем
+        // ключ, а не оставляем возможную частичную запись.
+        removeItem?.(COACH_STORE_KEY);
+        return;
+      }
+      let cur: string | null | undefined;
+      try {
+        cur = getItem ? (getItem(COACH_STORE_KEY) ?? null) : undefined;
+      } catch {
+        cur = undefined;
+      }
+      if (cur === prev) return;
+      if (prev === null) removeItem?.(COACH_STORE_KEY);
+      else setItem(COACH_STORE_KEY, prev);
+    } catch {
+      /* восстановление — best-effort: вернуть false всё равно обязаны */
+    }
+  };
+  try {
+    setItem(COACH_STORE_KEY, payload);
+  } catch {
+    restorePrevious();
+    return false;
+  }
+  // Без чтения проверить запись нельзя — true не обещаем.
+  if (!getItem) return false;
+  let after: string | null;
+  try {
+    after = getItem(COACH_STORE_KEY) ?? null;
+  } catch {
+    restorePrevious();
+    return false;
+  }
+  if (after !== payload) {
+    restorePrevious();
+    return false;
   }
   // Угловая кнопка и hero профиля живут вне вкладки тренера: без события они
   // узнали бы о включении режима только после перемонтирования экрана.
@@ -283,6 +344,16 @@ export function writeCoachState(
   } catch {
     /* среда без CustomEvent (редкие WebView) — событие необязательно */
   }
+  return true;
+}
+
+/** Сохранить состояние; квота/ошибка хранилища не роняет профиль. */
+export function writeCoachState(
+  storage: { setItem?: (k: string, v: string) => void } | null | undefined,
+  state: CoachState,
+): CoachState {
+  // Совместимая обёртка: старые вызовы получают state и не знают про квоту.
+  writeCoachStateChecked(storage, state);
   return state;
 }
 

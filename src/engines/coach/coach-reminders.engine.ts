@@ -52,17 +52,83 @@ export function readCoachReminderSettings(
   }
 }
 
+/**
+ * Запись с проверкой чтением: true только если хранилище приняло ровно то,
+ * что записали. При частичной записи прежнее значение восстанавливается
+ * best-effort; если прочитать его не удалось, ключ снимается.
+ */
+export function writeCoachReminderSettingsChecked(
+  storage:
+    | {
+        getItem?: (k: string) => string | null;
+        setItem?: (k: string, v: string) => void;
+        removeItem?: (k: string) => void;
+      }
+    | null
+    | undefined,
+  settings: CoachReminderSettings,
+): boolean {
+  if (!storage || typeof storage.setItem !== 'function') return false;
+  const setItem = storage.setItem.bind(storage);
+  const getItem = typeof storage.getItem === 'function' ? storage.getItem.bind(storage) : null;
+  const removeItem = typeof storage.removeItem === 'function' ? storage.removeItem.bind(storage) : null;
+  const payload = JSON.stringify(settings);
+  let prev: string | null = null;
+  let prevKnown = false;
+  if (getItem) {
+    try {
+      prev = getItem(COACH_REMINDERS_KEY) ?? null;
+      prevKnown = true;
+    } catch {
+      prevKnown = false;
+    }
+  }
+  const restorePrevious = () => {
+    try {
+      if (!prevKnown) {
+        removeItem?.(COACH_REMINDERS_KEY);
+        return;
+      }
+      let cur: string | null | undefined;
+      try {
+        cur = getItem ? (getItem(COACH_REMINDERS_KEY) ?? null) : undefined;
+      } catch {
+        cur = undefined;
+      }
+      if (cur === prev) return;
+      if (prev === null) removeItem?.(COACH_REMINDERS_KEY);
+      else setItem(COACH_REMINDERS_KEY, prev);
+    } catch {
+      /* восстановление — best-effort */
+    }
+  };
+  try {
+    setItem(COACH_REMINDERS_KEY, payload);
+  } catch {
+    restorePrevious();
+    return false;
+  }
+  if (!getItem) return false;
+  let after: string | null;
+  try {
+    after = getItem(COACH_REMINDERS_KEY) ?? null;
+  } catch {
+    restorePrevious();
+    return false;
+  }
+  if (after !== payload) {
+    restorePrevious();
+    return false;
+  }
+  return true;
+}
+
+/** Совместимая обёртка: старые вызовы не знают про квоту и проверку чтением. */
 export function writeCoachReminderSettings(
   storage: { setItem?: (k: string, v: string) => void } | null | undefined,
   settings: CoachReminderSettings,
 ): CoachReminderSettings {
-  if (storage && typeof storage.setItem === 'function') {
-    try {
-      storage.setItem(COACH_REMINDERS_KEY, JSON.stringify(settings));
-    } catch {
-      /* ignore quota */
-    }
-  }
+  writeCoachReminderSettingsChecked(storage, settings);
   return settings;
 }
 

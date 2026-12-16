@@ -28,28 +28,28 @@ export const WEIGHT_LOG_KEY = KEYS.weight;
 export interface WeightEntry {
   date: string;
   weight: number;
-  bodyFat?: number;       // % жира
-  waistCm?: number;       // талия, см
-  chestCm?: number;       // грудь, см
-  hipCm?: number;         // бедра, см
-  shoulderCm?: number;    // плечи, см
-  bicepCm?: number;       // бицепс, см (среднее/общее)
-  bicepLeftCm?: number;   // бицепс левый, см
-  bicepRightCm?: number;  // бицепс правый, см
-  thighCm?: number;       // бедро, см (среднее/общее)
-  thighLeftCm?: number;   // бедро левое, см
-  thighRightCm?: number;  // бедро правое, см
-  calfCm?: number;        // икры, см (среднее/общее)
-  calfLeftCm?: number;    // икра левая, см
-  calfRightCm?: number;   // икра правая, см
-  neckCm?: number;        // шея, см
-  forearmCm?: number;     // предплечье, см (среднее/общее)
+  bodyFat?: number; // % жира
+  waistCm?: number; // талия, см
+  chestCm?: number; // грудь, см
+  hipCm?: number; // бедра, см
+  shoulderCm?: number; // плечи, см
+  bicepCm?: number; // бицепс, см (среднее/общее)
+  bicepLeftCm?: number; // бицепс левый, см
+  bicepRightCm?: number; // бицепс правый, см
+  thighCm?: number; // бедро, см (среднее/общее)
+  thighLeftCm?: number; // бедро левое, см
+  thighRightCm?: number; // бедро правое, см
+  calfCm?: number; // икры, см (среднее/общее)
+  calfLeftCm?: number; // икра левая, см
+  calfRightCm?: number; // икра правая, см
+  neckCm?: number; // шея, см
+  forearmCm?: number; // предплечье, см (среднее/общее)
   forearmLeftCm?: number; // предплечье левое, см
-  forearmRightCm?: number;// предплечье правое, см
-  muscleMass?: number;    // мышечная масса, кг
-  waterMass?: number;     // вода, %
-  notes?: string;         // заметка
-  photos?: string[];      // base64/dataURL фото
+  forearmRightCm?: number; // предплечье правое, см
+  muscleMass?: number; // мышечная масса, кг
+  waterMass?: number; // вода, %
+  notes?: string; // заметка
+  photos?: string[]; // base64/dataURL фото
   timeOfDay?: 'morning' | 'evening'; // время суток замера (макс 5, до 2Мб каждое)
 }
 
@@ -101,7 +101,9 @@ export function getWeightLog(): WeightEntry[] {
   try {
     const raw = JSON.parse(localStorage.getItem(KEYS.weight) || '[]');
     return Array.isArray(raw) ? raw.map(normalizeWeightEntry).filter((e): e is WeightEntry => e !== null) : [];
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }
 
 /** Асинхронная версия: подгружает фото из IndexedDB. */
@@ -139,25 +141,46 @@ export async function saveWeightLog(log: WeightEntry[]): Promise<void> {
       const arcByDate = new Map<string, WeightEntry>();
       for (const e of [...archive, ...overflow]) if (e && e.date) arcByDate.set(e.date, e);
       localStorage.setItem(KEYS.weightArchive, JSON.stringify([...arcByDate.values()]));
-    } catch { /* quota — silent */ }
-  }
-
-  // Сохраняем фото в IndexedDB, в localStorage — записи БЕЗ фото
-  const datesToKeep = new Set(trimmed.map(e => e.date));
-  for (const entry of trimmed) {
-    if (entry.photos && entry.photos.length > 0) {
-      await saveWeightPhotos(entry.date, entry.photos);
+    } catch {
+      /* quota — silent */
     }
   }
-  // Удаляем фото для дат, которых больше нет в trimmed (старше 365 дней)
-  await cleanupOldWeightPhotos(datesToKeep);
 
-  // Записываем в localStorage записи БЕЗ фото
-  const forStorage = trimmed.map(e => {
+  // Сначала фиксируем канонические записи в localStorage: при quota-ошибке
+  // IndexedDB не трогаем, старые фото остаются на месте.
+  const forStorage = trimmed.map((e) => {
     const { photos, ...rest } = e;
     return rest;
   });
+  const prevRaw = localStorage.getItem(KEYS.weight);
+  const datesToKeep = new Set(trimmed.map((e) => e.date));
   localStorage.setItem(KEYS.weight, JSON.stringify(forStorage));
+
+  try {
+    // Фото новых/обновлённых записей — после успешной записи метаданных.
+    for (const entry of trimmed) {
+      if (entry.photos && entry.photos.length > 0) {
+        await saveWeightPhotos(entry.date, entry.photos);
+      }
+    }
+  } catch (err) {
+    // Метаданные уже записались, но фото — нет: возвращаем прежний лог,
+    // старые фото ещё не удалены (cleanup идёт последним).
+    try {
+      if (prevRaw === null) localStorage.removeItem(KEYS.weight);
+      else localStorage.setItem(KEYS.weight, prevRaw);
+    } catch {
+      /* ignore */
+    }
+    throw err;
+  }
+  // Удаляем фото для дат, которых больше нет в trimmed (старше 365 дней/удалены).
+  // Метаданные уже зафиксированы: сбой уборки оставляет лишь осиротевшие фото.
+  try {
+    await cleanupOldWeightPhotos(datesToKeep);
+  } catch {
+    /* ignore */
+  }
 }
 
 /** Записи старше 365 дней, вынесенные из основного лога (без фото-раздувания). */
@@ -165,7 +188,9 @@ export function getWeightLogArchived(): WeightEntry[] {
   try {
     const raw = JSON.parse(localStorage.getItem(KEYS.weightArchive) || '[]');
     return Array.isArray(raw) ? raw.map(normalizeWeightEntry).filter((e): e is WeightEntry => e !== null) : [];
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -188,9 +213,11 @@ export function saveWeightLogSync(log: WeightEntry[]): void {
       const arcByDate = new Map<string, WeightEntry>();
       for (const e of [...archive, ...overflow]) if (e && e.date) arcByDate.set(e.date, e);
       localStorage.setItem(KEYS.weightArchive, JSON.stringify([...arcByDate.values()]));
-    } catch { /* quota — silent */ }
+    } catch {
+      /* quota — silent */
+    }
   }
-  const forStorage = trimmed.map(e => {
+  const forStorage = trimmed.map((e) => {
     const { photos, ...rest } = e;
     return rest;
   });
@@ -255,7 +282,9 @@ export async function migrateWeightLogLegacy(): Promise<void> {
         }
         localStorage.removeItem('he_measurements');
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
 
     // 2) he_body_comp (BodyCompEntry: weightKg, bodyFatPercent, measurements{...})
     try {
@@ -280,7 +309,9 @@ export async function migrateWeightLogLegacy(): Promise<void> {
         }
         localStorage.removeItem('he_body_comp');
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
 
     // 3) he_weight_log_entries ({date, weight}) — зеркало из планировщика питания
     try {
@@ -291,7 +322,9 @@ export async function migrateWeightLogLegacy(): Promise<void> {
           merge(e.date, { weight: Number(e.weight) });
         }
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
 
     // 4) he_nutrition_v2.weightHistory ({date, kg})
     try {
@@ -303,11 +336,13 @@ export async function migrateWeightLogLegacy(): Promise<void> {
           merge(e.date, { weight: Number(e.kg) });
         }
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
 
     const merged = [...byDate.entries()]
       .map(([date, e]) => ({ date, ...e }) as WeightEntry)
-      .filter(e => Number.isFinite(e.weight))
+      .filter((e) => Number.isFinite(e.weight))
       .sort((a, b) => b.date.localeCompare(a.date));
     // Сохраняем не только при появлении новых записей, но и при изменении полей
     // существующих (legacy-замеры на даты канонических записей).
@@ -315,22 +350,41 @@ export async function migrateWeightLogLegacy(): Promise<void> {
       saveWeightLog(merged);
     }
     localStorage.setItem(KEYS.weightMigrated, '1');
-  } catch { /* quota/parse — silent, повторится при следующем открытии */ }
+  } catch {
+    /* quota/parse — silent, повторится при следующем открытии */
+  }
 }
 
 /* ── DEPRECATED: measurements log merged into weight log ── */
 export interface MeasurementEntry {
-  date: string; waistCm: number; chestCm: number; hipCm: number; shoulderCm: number;
-  bicepCm: number; thighCm: number; neckCm: number; forearmCm: number; bodyFat: number;
+  date: string;
+  waistCm: number;
+  chestCm: number;
+  hipCm: number;
+  shoulderCm: number;
+  bicepCm: number;
+  thighCm: number;
+  neckCm: number;
+  forearmCm: number;
+  bodyFat: number;
 }
 /** @deprecated Use getWeightLog() instead. Returns measurements extracted from weight log. */
 export function getMeasurementsLog(): MeasurementEntry[] {
   const weightLog = getWeightLog();
   return weightLog
-    .filter(e => e.waistCm !== undefined || e.chestCm !== undefined || e.hipCm !== undefined ||
-                 e.bicepCm !== undefined || e.thighCm !== undefined || e.neckCm !== undefined ||
-                 e.forearmCm !== undefined || e.shoulderCm !== undefined || e.bodyFat !== undefined)
-    .map(e => ({
+    .filter(
+      (e) =>
+        e.waistCm !== undefined ||
+        e.chestCm !== undefined ||
+        e.hipCm !== undefined ||
+        e.bicepCm !== undefined ||
+        e.thighCm !== undefined ||
+        e.neckCm !== undefined ||
+        e.forearmCm !== undefined ||
+        e.shoulderCm !== undefined ||
+        e.bodyFat !== undefined,
+    )
+    .map((e) => ({
       date: e.date,
       waistCm: e.waistCm || 0,
       chestCm: e.chestCm || 0,
@@ -346,7 +400,7 @@ export function getMeasurementsLog(): MeasurementEntry[] {
 /** @deprecated Use saveWeightLog() instead. Merges measurements into weight log. */
 export async function saveMeasurementsLog(log: MeasurementEntry[]): Promise<void> {
   const weightLog = getWeightLog();
-  const byDate = new Map(weightLog.map(e => [e.date, e]));
+  const byDate = new Map(weightLog.map((e) => [e.date, e]));
   for (const m of log) {
     const existing = byDate.get(m.date);
     if (!existing) continue;
@@ -364,4 +418,3 @@ export async function saveMeasurementsLog(log: MeasurementEntry[]): Promise<void
   }
   await saveWeightLog([...byDate.values()]);
 }
-

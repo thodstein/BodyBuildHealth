@@ -53,16 +53,39 @@ vi.mock('../../../../core/pharma-database', () => ({
 const courseStore = vi.hoisted(() => ({
   rows: new Map<string, Record<string, unknown>[]>(),
   writes: [] as { spaceId: string; rows: Record<string, unknown>[] }[],
+  writeCalls: 0,
+  /** Номер вызова writeCoachCourse (с 1), который должен вернуть ошибку. */
+  failWriteAt: null as number | null,
+  /** Ошибка чтения: null — чтение успешно. */
+  readError: null as 'db' | 'read' | null,
 }));
 
 vi.mock('../../../../engines/coach/coach-course-store', () => ({
-  readCourseRows: vi.fn(async (spaceId: string) => courseStore.rows.get(spaceId) ?? []),
+  readCourseRows: vi.fn(async (spaceId: string) => {
+    if (courseStore.readError) return [];
+    return courseStore.rows.get(spaceId) ?? [];
+  }),
+  readCourseRowsChecked: vi.fn(async (spaceId: string) => {
+    if (courseStore.readError) return { ok: false, rows: [], error: courseStore.readError };
+    return { ok: true, rows: courseStore.rows.get(spaceId) ?? [], error: null };
+  }),
   writeCoachCourse: vi.fn(async (spaceId: string, rows: Record<string, unknown>[]) => {
+    courseStore.writeCalls += 1;
     courseStore.writes.push({ spaceId, rows });
+    if (courseStore.failWriteAt === courseStore.writeCalls) {
+      return { ok: false, written: 0, removed: 0, error: 'write' };
+    }
     courseStore.rows.set(spaceId, rows);
     return { ok: true, written: rows.length, removed: 0, error: null };
   }),
-  coachCourseStoreErrorText: () => '',
+  coachCourseStoreErrorText: (error: string | null) =>
+    error === 'db'
+      ? 'Не удалось открыть базу атлета — курс не записан.'
+      : error === 'read'
+        ? 'Не удалось прочитать прежний курс атлета — выдача отменена.'
+        : error === 'write'
+          ? 'База атлета не приняла запись — курс не выдан.'
+          : '',
 }));
 
 const PLANS = 'he_saved_nutrition_plans';
@@ -84,12 +107,34 @@ const planJson = JSON.stringify([
   { id: 1, name: 'База 2500', date: '2026-11-10', dayPlan: { totals: { kcal: 2500 } } },
 ]);
 
+/** Подменяет только localStorage.setItem: чтение/остальное идёт в настоящий. */
+function installThrowingStorage(shouldThrow: (key: string) => boolean) {
+  const real = window.localStorage;
+  const fake = {
+    getItem: (key: string) => real.getItem(key),
+    setItem: (key: string, value: string) => {
+      if (shouldThrow(key)) throw new Error('QuotaExceededError');
+      real.setItem(key, value);
+    },
+    removeItem: (key: string) => real.removeItem(key),
+    clear: () => real.clear(),
+    key: (i: number) => real.key(i),
+    get length() {
+      return real.length;
+    },
+  } as unknown as Storage;
+  return vi.spyOn(globalThis, 'localStorage', 'get').mockReturnValue(fake);
+}
+
 beforeEach(() => {
   share.saved.length = 0;
   share.printed.length = 0;
   share.copied.length = 0;
   courseStore.rows.clear();
   courseStore.writes.length = 0;
+  courseStore.writeCalls = 0;
+  courseStore.failWriteAt = null;
+  courseStore.readError = null;
   try {
     localStorage.clear();
   } catch {
@@ -365,6 +410,125 @@ describe('курс', () => {
       expect(text).toContain('Тестостерон энантат 500 мг');
       expect(text).toContain('Старт: 20.11.2026');
     });
+  });
+
+  it('«Взять у атлета» при сбое чтения базы честно говорит об ошибке, а не «нет курса»', async () => {
+    const { container } = render(<CoachAssignmentsCard athletes={athletes()} activeAthleteId="a1" />);
+    await openCourseTab(container);
+    courseStore.readError = 'db';
+    fireEvent.click(container.querySelector('[data-coach="assign-take"]') as HTMLElement);
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="assign-error"]')?.textContent).toContain(
+        'Не удалось прочитать курс атлета',
+      ),
+    );
+    expect(readCoachAssignments(localStorage).items).toHaveLength(0);
+  });
+
+  it('если прежний курс не прочитался — выдача прерывается до записи в базу', async () => {
+    const onAudit = vi.fn();
+    const { container } = render(<CoachAssignmentsCard athletes={athletes()} activeAthleteId="a1" onAudit={onAudit} />);
+    await openCourseTab(container);
+    addCourseItem(container);
+    fireEvent.click(container.querySelector('[data-coach="assign-course-save"]') as HTMLElement);
+
+    courseStore.readError = 'read';
+    fireEvent.click(container.querySelector('[data-coach="assign-issue"]') as HTMLElement);
+    fireEvent.click((container.querySelectorAll('[data-coach="assign-pick"] input') as NodeListOf<HTMLElement>)[1]);
+    fireEvent.click(container.querySelector('[data-coach="assign-issue-confirm"]') as HTMLElement);
+
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="assign-error"]')?.textContent).toContain(
+        'Не удалось прочитать прежний курс атлета',
+      ),
+    );
+    expect(courseStore.writeCalls).toBe(0);
+    expect(courseStore.writes).toHaveLength(0);
+    expect(readCoachAssignments(localStorage).items[0].issuedCount).toBe(0);
+    expect(onAudit).not.toHaveBeenCalledWith('course-issued', 'a2');
+  });
+
+  it('сбой выдачи после записи курса возвращает прежние строки тренера', async () => {
+    const to = athleteSpaceId('a2');
+    const prevRows = [
+      {
+        id: 'coach_course_1',
+        substanceId: 'old_sub',
+        doseValue: 100,
+        doseUnit: 'мг',
+        frequency: 1,
+        startWeek: 1,
+        endWeek: 4,
+      },
+    ];
+    courseStore.rows.set(to, prevRows);
+    const onAudit = vi.fn();
+    const { container } = render(<CoachAssignmentsCard athletes={athletes()} activeAthleteId="a1" onAudit={onAudit} />);
+    await openCourseTab(container);
+    addCourseItem(container);
+    fireEvent.click(container.querySelector('[data-coach="assign-course-save"]') as HTMLElement);
+
+    fireEvent.click(container.querySelector('[data-coach="assign-issue"]') as HTMLElement);
+    fireEvent.click((container.querySelectorAll('[data-coach="assign-pick"] input') as NodeListOf<HTMLElement>)[1]);
+    const spy = installThrowingStorage((key) => key === toPhysicalKey(to, 'he_course_start_date'));
+    try {
+      fireEvent.click(container.querySelector('[data-coach="assign-issue-confirm"]') as HTMLElement);
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="assign-error"]')?.textContent).toContain('не удалось: 1'),
+      );
+      const err = container.querySelector('[data-coach="assign-error"]')?.textContent ?? '';
+      expect(err).not.toContain('Прежний курс вернуть не удалось');
+    } finally {
+      spy.mockRestore();
+    }
+    expect(courseStore.writeCalls).toBe(2);
+    expect(courseStore.writes[1].rows).toEqual(prevRows);
+    expect(courseStore.rows.get(to)).toEqual(prevRows);
+    expect(readCoachAssignments(localStorage).items[0].issuedCount).toBe(0);
+    expect(onAudit).not.toHaveBeenCalledWith('course-issued', 'a2');
+  });
+
+  it('если откат курса не удался — сообщение честно говорит о частичном состоянии', async () => {
+    const to = athleteSpaceId('a2');
+    const prevRows = [
+      {
+        id: 'coach_course_1',
+        substanceId: 'old_sub',
+        doseValue: 100,
+        doseUnit: 'мг',
+        frequency: 1,
+        startWeek: 1,
+        endWeek: 4,
+      },
+    ];
+    courseStore.rows.set(to, prevRows);
+    const onAudit = vi.fn();
+    const { container } = render(<CoachAssignmentsCard athletes={athletes()} activeAthleteId="a1" onAudit={onAudit} />);
+    await openCourseTab(container);
+    addCourseItem(container);
+    fireEvent.click(container.querySelector('[data-coach="assign-course-save"]') as HTMLElement);
+
+    fireEvent.click(container.querySelector('[data-coach="assign-issue"]') as HTMLElement);
+    fireEvent.click((container.querySelectorAll('[data-coach="assign-pick"] input') as NodeListOf<HTMLElement>)[1]);
+    const spy = installThrowingStorage((key) => key === toPhysicalKey(to, 'he_course_start_date'));
+    courseStore.failWriteAt = 2; // первая запись (новый курс) — успешна, откат — нет
+    try {
+      fireEvent.click(container.querySelector('[data-coach="assign-issue-confirm"]') as HTMLElement);
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="assign-error"]')?.textContent).toContain(
+          'Не удалось вернуть прежний курс',
+        ),
+      );
+      const err = container.querySelector('[data-coach="assign-error"]')?.textContent ?? '';
+      expect(err).toContain('не удалось: 1');
+      expect(err).toContain('Прежний курс вернуть не удалось');
+      expect(container.querySelector('[data-coach="assign-notice"]')).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(courseStore.writeCalls).toBe(2);
+    expect(readCoachAssignments(localStorage).items[0].issuedCount).toBe(0);
+    expect(onAudit).not.toHaveBeenCalledWith('course-issued', 'a2');
   });
 });
 

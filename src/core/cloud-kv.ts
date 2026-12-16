@@ -155,11 +155,19 @@ let transport: KvTransport | null = null;
 let started = false;
 let flushing = false;
 let lifecycleAttached = false;
-/** Поколение синка: stopKvSync увеличивает его, чтобы завершившиеся pull/flush не воскрешали статус. */
+/** Поколение синка: stopKvSync/initKvSync увеличивают его, чтобы старые pull/flush/IDB/purge не трогали новое состояние. */
 let syncGeneration = 0;
 
 let idbBusy = false;
 let idbEnabled = false;
+
+/**
+ * Владелец текущего in-flight прогона (symbol-токен): старый прогон после
+ * stop/перелинковки не должен сбрасывать флаги/мету нового поколения.
+ */
+let activeFlushRun: object | null = null;
+let activePullRun: object | null = null;
+let activeIdbPushRun: object | null = null;
 
 /** Адаптер IndexedDB — тесты подставляют фейковый. */
 export interface IdbAdapter {
@@ -211,10 +219,13 @@ const dirty = new Set<string>();
 
 /** IndexedDB: kvKey (idb:<store>:<id>) → { sig, ts, deleted? } — последняя известная сигнатура и время. */
 let idbMeta = new Map<string, { sig: string; ts: number; deleted?: boolean }>();
+/** В idbMeta есть изменения, ещё не записанные в localStorage (нужно при stop/re-init). */
+let idbMetaDirty = false;
 
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let metaTimer: ReturnType<typeof setTimeout> | null = null;
 let pullInterval: ReturnType<typeof setInterval> | null = null;
+let pullTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
 
 let reloadFn: () => void = () => {
   try {
@@ -313,17 +324,24 @@ export function clearLinkedTgToken(): void {
  */
 export function stopKvSync(): void {
   syncGeneration++;
+  // Сначала сохраняем отложенную мету (mtime в localStorage/IDB). Иначе правка,
+  // отмеченная dirty незадолго до stop (<300мс debounce), потеряет mtime:
+  // re-link loadMeta прочитает старую мету и pull затрёт локальные данные.
+  flushPendingMetaWrites();
   started = false;
   flushing = false;
+  activeFlushRun = null;
   token = '';
   transport = null;
   clearLinkedTgToken();
   dirty.clear();
   pulling = false;
+  activePullRun = null;
   applyingRemote = false;
   dirtyDuringPull.clear();
   idbEnabled = false;
   idbBusy = false;
+  activeIdbPushRun = null;
   if (flushTimer != null) {
     clearTimeout(flushTimer);
     flushTimer = null;
@@ -335,6 +353,10 @@ export function stopKvSync(): void {
   if (pullInterval != null) {
     clearInterval(pullInterval);
     pullInterval = null;
+  }
+  if (pullTimeoutTimer != null) {
+    clearTimeout(pullTimeoutTimer);
+    pullTimeoutTimer = null;
   }
   state = { status: 'off' };
   listeners.forEach((l) => {
@@ -361,6 +383,40 @@ export async function initKvSync(
     idbAdapter?: IdbAdapter;
   },
 ): Promise<KvSyncState> {
+  // Прямой повторный init (без stop) — это новый прогон: увеличиваем поколение
+  // и снимаем старые in-flight флаги/таймеры, иначе старый pull/flush/IDB/purge
+  // успеет дописать строки, мету или сбросить флаги уже нового прогона.
+  syncGeneration++;
+  const gen = syncGeneration;
+  flushPendingMetaWrites();
+  started = false;
+  flushing = false;
+  activeFlushRun = null;
+  token = '';
+  transport = null;
+  pulling = false;
+  activePullRun = null;
+  applyingRemote = false;
+  dirtyDuringPull.clear();
+  idbEnabled = false;
+  idbBusy = false;
+  activeIdbPushRun = null;
+  if (flushTimer != null) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  if (metaTimer != null) {
+    clearTimeout(metaTimer);
+    metaTimer = null;
+  }
+  if (pullInterval != null) {
+    clearInterval(pullInterval);
+    pullInterval = null;
+  }
+  if (pullTimeoutTimer != null) {
+    clearTimeout(pullTimeoutTimer);
+    pullTimeoutTimer = null;
+  }
   const hasEnv = !!(SUPABASE_URL && SUPABASE_ANON);
   if (!opts?.transport && !hasEnv) {
     setState({ status: 'off', error: undefined });
@@ -375,6 +431,12 @@ export async function initKvSync(
     setState({ status: 'off', error: undefined });
     return state;
   }
+  const bailOff = (): KvSyncState => {
+    // stopKvSync уже перевёл состояние в off (и, возможно, запустил новый синк) —
+    // старый init не имеет права трогать ни состояние, ни таймеры.
+    if (gen === syncGeneration) setState({ status: 'off', error: undefined });
+    return { status: 'off' };
+  };
   installHook();
   // «Удалил данные атлета» должно унести и облачную копию: локальная очистка
   // просит об этом через крошечный канал (space-purge), чтобы экран профиля не
@@ -383,32 +445,38 @@ export async function initKvSync(
     await purgeSpacesFromCloud(ids);
   });
   try {
-    token = opts?.token || (identity ? await deriveSyncToken(identity) : '');
-    if (!token) {
+    const nextToken = opts?.token || (identity ? await deriveSyncToken(identity) : '');
+    if (gen !== syncGeneration) return bailOff();
+    if (!nextToken) {
       setState({ status: 'off', error: undefined });
       return state;
     }
+    token = nextToken;
     if (opts?.transport) {
       transport = opts.transport;
     } else {
       transport = new SupabaseKvTransport();
     }
   } catch (e) {
+    if (gen !== syncGeneration) return bailOff();
     setState({ status: 'error', error: (e as Error)?.message || 'kv init failed' });
     return state;
   }
   loadMeta();
   loadIdbMeta();
+  if (gen !== syncGeneration) return bailOff();
   started = true;
   // Отложенные удаления из облака (сеть была недоступна в момент удаления) —
   // доводим до конца до pull, чтобы уборка не «воскресла» обратно.
   await flushPendingPurges();
+  if (gen !== syncGeneration) return bailOff();
   const flushDelay = opts?.flushDelayMs ?? FLUSH_DELAY_MS;
   setFlushDelay(flushDelay);
   if (opts?.reloadFn) reloadFn = opts.reloadFn;
   if (opts?.idbAdapter) idbAdapter = opts.idbAdapter;
   idbEnabled = true;
   await pullWithTimeout();
+  if (gen !== syncGeneration) return bailOff();
   void flush();
   attachLifecycle(opts?.pullIntervalMs ?? PULL_INTERVAL_MS);
   setState({ status: 'idle', lastPullAt: state.lastPullAt, error: undefined });
@@ -449,7 +517,9 @@ export function touchKvKeys(keys: string[]): void {
 
 /** Принудительная синхронизация (кнопка в шапке): выгрузка локального + загрузка из облака. */
 export async function syncKvNow(): Promise<number> {
+  const gen = syncGeneration;
   await flush();
+  if (gen !== syncGeneration) return 0;
   return pullKvNow();
 }
 
@@ -524,6 +594,7 @@ export function _resetKvForTests(): void {
   syncGeneration++;
   started = false;
   flushing = false;
+  activeFlushRun = null;
   token = '';
   transport = null;
   dirty.clear();
@@ -532,12 +603,15 @@ export function _resetKvForTests(): void {
   skewMs = 0;
   idbAdapter = defaultIdbAdapter;
   idbBusy = false;
+  activeIdbPushRun = null;
   idbEnabled = false;
   idbMeta = new Map();
+  idbMetaDirty = false;
   state = { status: 'off' };
   setSpacePurgeHandler(null);
   applyingRemote = false;
   pulling = false;
+  activePullRun = null;
   spacePullCursor = 0;
   dirtyDuringPull.clear();
   reloadFn = () => {
@@ -558,6 +632,10 @@ export function _resetKvForTests(): void {
   if (pullInterval != null) {
     clearInterval(pullInterval);
     pullInterval = null;
+  }
+  if (pullTimeoutTimer != null) {
+    clearTimeout(pullTimeoutTimer);
+    pullTimeoutTimer = null;
   }
   if (installed && typeof localStorage !== 'undefined') {
     try {
@@ -874,6 +952,16 @@ function writeMetaNow(): void {
   }
 }
 
+/** Дописать отложенную мету (mtime LS/IDB) до stop или прямого re-init. */
+function flushPendingMetaWrites(): void {
+  if (metaTimer != null) {
+    writeMetaNow();
+    clearTimeout(metaTimer);
+    metaTimer = null;
+  }
+  if (idbMetaDirty) persistIdbMeta();
+}
+
 function loadMeta(): void {
   if (typeof localStorage === 'undefined') return;
   try {
@@ -930,7 +1018,10 @@ function parseIdbKvKey(k: string): { store: string; id: string; space: string } 
 }
 
 function loadIdbMeta(): void {
-  if (typeof localStorage === 'undefined') return;
+  if (typeof localStorage === 'undefined') {
+    idbMetaDirty = false;
+    return;
+  }
   try {
     const raw = localStorage.getItem(IDB_META_KEY);
     if (raw) {
@@ -940,6 +1031,7 @@ function loadIdbMeta(): void {
   } catch {
     idbMeta = new Map();
   }
+  idbMetaDirty = false;
 }
 
 function persistIdbMeta(): void {
@@ -947,6 +1039,7 @@ function persistIdbMeta(): void {
   try {
     const data = JSON.stringify(Object.fromEntries(idbMeta));
     origSetItem ? origSetItem(IDB_META_KEY, data) : localStorage.setItem(IDB_META_KEY, data);
+    idbMetaDirty = false;
   } catch {
     /* quota — не критично */
   }
@@ -955,17 +1048,25 @@ function persistIdbMeta(): void {
 /** Выгрузка изменённых/новых записей IndexedDB и удалений. */
 async function pushIdb(): Promise<void> {
   if (!started || !transport || !token || !idbEnabled || idbBusy) return;
+  const gen = syncGeneration;
+  const run = {};
+  const activeTransport = transport;
+  const adapter = idbAdapter;
+  activeIdbPushRun = run;
   idbBusy = true;
+  const isCurrent = () => gen === syncGeneration && activeIdbPushRun === run;
   let changed = false;
   try {
     const localKeys = new Set<string>();
     for (const store of IDB_STORES) {
+      if (!isCurrent()) return;
       let recs: any[] = [];
       try {
-        recs = await idbAdapter.getAll(store);
+        recs = await adapter.getAll(store);
       } catch {
         continue;
       }
+      if (!isCurrent()) return;
       for (const rec of recs) {
         const id = rec?.id;
         if (id == null) continue;
@@ -985,45 +1086,61 @@ async function pushIdb(): Promise<void> {
           value: c,
           updated_at: ts,
         }));
-        await transport.replaceKey(rows);
+        if (!isCurrent()) return;
+        await activeTransport.replaceKey(rows);
+        if (!isCurrent()) return;
         idbMeta.set(kvKey, { sig, ts: Date.parse(ts) });
+        idbMetaDirty = true;
         changed = true;
       }
     }
     // локальные удаления → удалить в облаке
-    for (const [kvKey, meta] of idbMeta) {
+    for (const [kvKey] of idbMeta) {
+      if (!isCurrent()) return;
       if (localKeys.has(kvKey)) continue;
       const parsed = parseIdbKvKey(kvKey);
       if (!parsed) {
         idbMeta.delete(kvKey);
+        idbMetaDirty = true;
         continue;
       }
       // Чужие пространства не трогаем: их записи не наши — удалять их из облака нельзя.
       if (parsed.space !== currentSpaceId()) continue;
       let localRec: any;
       try {
-        localRec = await idbAdapter.get(parsed.store, parsed.id);
+        localRec = await adapter.get(parsed.store, parsed.id);
       } catch {
         localRec = undefined;
       }
+      if (!isCurrent()) return;
       if (localRec) continue; // запись есть, просто цикл начался до неё — не трогаем
-      await transport.removeKey(tokenOfSyncKey(kvKey), kvKey);
+      await activeTransport.removeKey(tokenOfSyncKey(kvKey), kvKey);
+      if (!isCurrent()) return;
       idbMeta.delete(kvKey);
+      idbMetaDirty = true;
       changed = true;
     }
   } catch (e) {
-    setState({ status: 'error', error: (e as Error)?.message || 'idb push failed' });
+    if (isCurrent()) setState({ status: 'error', error: (e as Error)?.message || 'idb push failed' });
   } finally {
-    idbBusy = false;
-    if (changed) persistIdbMeta();
+    if (gen === syncGeneration && activeIdbPushRun === run) {
+      activeIdbPushRun = null;
+      idbBusy = false;
+      if (changed) persistIdbMeta();
+    }
   }
 }
 
 /** Применение удалённых записей IndexedDB (LWW по сигнатуре). */
-async function pullIdb(byKey: Map<string, KvRow[]>): Promise<number> {
-  if (!started || !idbEnabled) return 0;
+async function pullIdb(byKey: Map<string, KvRow[]>, isCurrent: () => boolean): Promise<number> {
+  if (!started || !idbEnabled || !isCurrent()) return 0;
+  const adapter = idbAdapter;
   let applied = 0;
   let metaChanged = false;
+  const markMetaChanged = () => {
+    metaChanged = true;
+    idbMetaDirty = true;
+  };
   const remoteKeys = new Set<string>();
   const activeSpace = currentSpaceId();
   // Записи ЧУЖИХ пространств (дома): кладём в базу именно того пространства, чтобы
@@ -1059,7 +1176,7 @@ async function pullIdb(byKey: Map<string, KvRow[]>): Promise<number> {
       if (prev && prev.sig === remoteSig) {
         if (prev.ts < remoteTs) {
           idbMeta.set(k, { sig: prev.sig, ts: remoteTs });
-          metaChanged = true;
+          markMetaChanged();
         }
         continue;
       }
@@ -1074,31 +1191,34 @@ async function pullIdb(byKey: Map<string, KvRow[]>): Promise<number> {
       continue;
     }
     remoteKeys.add(k);
-    const localRec = await idbAdapter.get(parsed.store, String(rec.id));
+    const localRec = await adapter.get(parsed.store, String(rec.id));
+    if (!isCurrent()) return applied;
     if (!localRec) {
       if (prev && prev.deleted) continue; // локально удалена — не воскрешаем
       if (prev) {
         // новая локальная правка-удаление: помечаем, выгрузку удаления сделает pushIdb
         idbMeta.set(k, { sig: prev.sig, ts: prev.ts, deleted: true });
-        metaChanged = true;
+        markMetaChanged();
         continue;
       }
-      await idbAdapter.put(parsed.store, rec);
+      await adapter.put(parsed.store, rec);
+      if (!isCurrent()) return applied;
       idbMeta.set(k, { sig: remoteSig, ts: remoteTs });
       applied++;
-      metaChanged = true;
+      markMetaChanged();
     } else {
       const localSig = stableStringify(localRec);
       if (prev && prev.sig === localSig) {
         // локально не менялось с последней синхронизации — принимаем удалённую версию
         if (localSig !== remoteSig) {
-          await idbAdapter.put(parsed.store, rec);
+          await adapter.put(parsed.store, rec);
+          if (!isCurrent()) return applied;
           idbMeta.set(k, { sig: remoteSig, ts: remoteTs });
           applied++;
-          metaChanged = true;
+          markMetaChanged();
         } else {
           idbMeta.set(k, { sig: localSig, ts: Math.max(prev.ts, remoteTs) });
-          metaChanged = true;
+          markMetaChanged();
         }
       }
       // prev отсутствует или localSig !== prev.sig → локальная версия побеждает (pushIdb)
@@ -1106,18 +1226,21 @@ async function pullIdb(byKey: Map<string, KvRow[]>): Promise<number> {
   }
   // Дозапись в базы других пространств — одним заходом на пространство.
   for (const [spaceId, bucket] of foreign) {
+    if (!isCurrent()) return applied;
     try {
       const written = await putSpaceRecords(spaceId, bucket.records);
+      if (!isCurrent()) return applied;
       if (written == null) continue; // базу не открыли — локальное состояние не трогаем
       for (const m of bucket.meta) idbMeta.set(m.key, { sig: m.sig, ts: m.ts });
       applied += written;
-      metaChanged = true;
+      markMetaChanged();
     } catch {
       /* кэш для сводок — не критично: данные придут при открытии пространства */
     }
   }
   // удаления в облаке: локально не менялось → применяем
   for (const [kvKey, meta] of idbMeta) {
+    if (!isCurrent()) return applied;
     if (remoteKeys.has(kvKey)) continue;
     const parsed = parseIdbKvKey(kvKey);
     if (!parsed) continue;
@@ -1125,19 +1248,22 @@ async function pullIdb(byKey: Map<string, KvRow[]>): Promise<number> {
     // токена приходит не каждый цикл (ротация по кругу), и «нет строки» там
     // означало бы «удалено» только для активного пространства.
     if (parsed.space !== currentSpaceId()) continue;
-    const localRec = await idbAdapter.get(parsed.store, parsed.id);
+    const localRec = await adapter.get(parsed.store, parsed.id);
+    if (!isCurrent()) return applied;
     if (!localRec) {
       idbMeta.delete(kvKey);
-      metaChanged = true;
+      markMetaChanged();
       continue;
     }
     if (stableStringify(localRec) === meta.sig) {
-      await idbAdapter.delete(parsed.store, parsed.id);
+      await adapter.delete(parsed.store, parsed.id);
+      if (!isCurrent()) return applied;
       idbMeta.delete(kvKey);
       applied++;
-      metaChanged = true;
+      markMetaChanged();
     }
   }
+  if (!isCurrent()) return applied;
   if (metaChanged) persistIdbMeta();
   return applied;
 }
@@ -1148,15 +1274,20 @@ async function flush(): Promise<void> {
   const keys = Array.from(dirty);
   if (!keys.length) return;
   const gen = syncGeneration;
+  const run = {};
+  const activeTransport = transport;
+  activeFlushRun = run;
+  const isCurrent = () => gen === syncGeneration && activeFlushRun === run;
   flushing = true;
   setState({ status: 'syncing' });
   try {
     for (const k of keys) {
+      if (!isCurrent()) return;
       const t = tokenOfSyncKey(k);
       const v = localStorage.getItem(k);
       if (v === null) {
-        await transport.removeKey(t, k);
-        if (gen !== syncGeneration) return;
+        await activeTransport.removeKey(t, k);
+        if (!isCurrent()) return;
         mtimes.delete(k);
       } else {
         const ts = new Date(mtimes.get(k) || serverNowMs()).toISOString();
@@ -1169,20 +1300,24 @@ async function flush(): Promise<void> {
           value: c,
           updated_at: ts,
         }));
-        await transport.replaceKey(rows);
-        if (gen !== syncGeneration) return;
+        if (!isCurrent()) return;
+        await activeTransport.replaceKey(rows);
+        if (!isCurrent()) return;
       }
       dirty.delete(k);
     }
+    if (!isCurrent()) return;
     writeMetaNow();
-    if (gen !== syncGeneration) return;
     setState({ status: 'idle', lastSyncAt: Date.now(), error: undefined });
     await pushIdb();
   } catch (e) {
-    if (gen !== syncGeneration) return;
+    if (!isCurrent()) return;
     setState({ status: 'error', error: (e as Error)?.message || 'sync error' });
   } finally {
-    flushing = false;
+    if (gen === syncGeneration && activeFlushRun === run) {
+      activeFlushRun = null;
+      flushing = false;
+    }
   }
 }
 
@@ -1220,30 +1355,39 @@ function tokensToPull(): string[] {
 async function pull(opts?: { reload?: boolean }): Promise<number> {
   if (!transport || !token) return 0;
   const gen = syncGeneration;
+  const run = {};
+  const activeTransport = transport;
+  activePullRun = run;
+  const isCurrent = () => gen === syncGeneration && activePullRun === run;
   const rows: KvRow[] = [];
   pulling = true;
+  let pullError: string | null = null;
   try {
     for (const t of tokensToPull()) {
+      if (!isCurrent()) return 0;
       // onServerNow калибрует skewMs ДО обработки строк (часы сервера — источник правды)
-      await transport.pull(
+      await activeTransport.pull(
         t,
-        (r) => rows.push(...r),
+        (r) => {
+          if (isCurrent()) rows.push(...r);
+        },
         (serverNow) => {
-          skewMs = serverNow - Date.now();
+          if (isCurrent()) skewMs = serverNow - Date.now();
         },
       );
-      if (gen !== syncGeneration) return 0;
+      if (!isCurrent()) return 0;
     }
   } catch (e) {
-    pulling = false;
-    dirtyDuringPull.clear();
-    if (gen !== syncGeneration) return 0;
-    setState({ status: 'error', error: (e as Error)?.message || 'pull failed' });
-    return 0;
-  } finally {
-    pulling = false;
+    pullError = (e as Error)?.message || 'pull failed';
   }
-  if (gen !== syncGeneration) return 0;
+  if (!isCurrent()) return 0;
+  pulling = false;
+  if (pullError) {
+    activePullRun = null;
+    dirtyDuringPull.clear();
+    setState({ status: 'error', error: pullError });
+    return 0;
+  }
 
   const reloadNeeded = handleRevokedSpaces(rows);
 
@@ -1275,6 +1419,7 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
   applyingRemote = true;
   try {
     for (const [k, keyRows] of ordered) {
+      if (!isCurrent()) return 0;
       if (k.startsWith(IDB_KV_PREFIX)) continue; // IndexedDB-записи обрабатывает pullIdb
       // Домашние ключи (без префикса пространства) нельзя писать, находясь в
       // пространстве атлета: шов превратил бы `he_profile_v2` тренера в профиль
@@ -1372,21 +1517,27 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
       }
     }
   } finally {
-    applyingRemote = false;
-    dirtyDuringPull.clear();
+    if (isCurrent()) {
+      applyingRemote = false;
+      dirtyDuringPull.clear();
+    }
   }
+  if (!isCurrent()) return 0;
   reconcileLocalKeys(byKey);
+  if (!isCurrent()) return 0;
   writeMetaNow();
-  applied += await pullIdb(byKey);
-  if (gen !== syncGeneration) return 0;
+  if (!isCurrent()) return 0;
+  applied += await pullIdb(byKey, isCurrent);
+  if (!isCurrent()) return 0;
   setState({ status: 'idle', lastPullAt: Date.now(), error: undefined });
   // выгрузка локальных правок IndexedDB (изменения анализов/курса/дневника без LS-триггера)
   await pushIdb();
-  if (gen !== syncGeneration) return applied;
+  if (!isCurrent()) return applied;
   if (reloadNeeded) {
     // Данные, которые были открыты на экране, только что удалены (доступ отозван):
     // ждать пользователя нельзя — в памяти остались бы чужие дневники.
     setTimeout(() => {
+      if (gen !== syncGeneration) return;
       try {
         reloadFn();
       } catch {
@@ -1399,6 +1550,7 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
     // без авто-перезагрузки: данные уже записаны локально, ждём пользователя
     setState({ ...state, pendingUpdate: { applied, at: Date.now() } });
   }
+  if (isCurrent()) activePullRun = null;
   return applied;
 }
 
@@ -1449,7 +1601,10 @@ function wipeRevokedSpace(spaceId: string): void {
     }
   }
   for (const k of Array.from(idbMeta.keys())) {
-    if (prefixes.some((p) => k.startsWith(p))) idbMeta.delete(k);
+    if (prefixes.some((p) => k.startsWith(p))) {
+      idbMeta.delete(k);
+      idbMetaDirty = true;
+    }
   }
   writeMetaNow();
   persistIdbMeta();
@@ -1463,17 +1618,25 @@ function spacePrefixes(spaceId: string): string[] {
 }
 
 /** Резервный путь, если транспорт не умеет удалять по префиксу: тянем строки и удаляем по одной. */
-async function removeByPrefixFallback(targetToken: string, prefix: string): Promise<void> {
+async function removeByPrefixFallback(
+  targetToken: string,
+  prefix: string,
+  isCurrent: () => boolean = () => true,
+): Promise<void> {
   if (!transport || !token) return;
+  const activeTransport = transport;
   const keys = new Set<string>();
-  await transport.pull(targetToken, (rows) => {
+  await activeTransport.pull(targetToken, (rows) => {
+    if (!isCurrent()) return;
     for (const r of rows) if (r.key.startsWith(prefix)) keys.add(r.key);
   });
+  if (!isCurrent()) return;
   let n = 0;
   for (const k of keys) {
+    if (!isCurrent()) return;
     // Ограничение: удаление не должно превращаться в тысячи запросов на телефоне.
     if (n++ >= 500) break;
-    await transport.removeKey(targetToken, k);
+    await activeTransport.removeKey(targetToken, k);
   }
 }
 
@@ -1507,21 +1670,27 @@ export async function purgeSpacesFromCloud(spaceIds: readonly string[]): Promise
  */
 export async function flushPendingPurges(): Promise<number> {
   if (!started || !transport || !token) return 0;
+  const gen = syncGeneration;
   const pending = readPendingPurges();
   if (!pending.length) return 0;
   const left: PendingPurge[] = [];
   let purged = 0;
   for (const item of pending) {
-    if (await purgeOneSpace(item.spaceId, item.token)) purged++;
+    if (gen !== syncGeneration) return purged;
+    if (await purgeOneSpace(item.spaceId, item.token, gen)) purged++;
     else left.push(item);
+    if (gen !== syncGeneration) return purged;
   }
+  if (gen !== syncGeneration) return purged;
   writePendingPurges(left);
   return purged;
 }
 
 /** Убрать одно пространство из облака. `false` — получилось не всё, повторим. */
-async function purgeOneSpace(spaceId: string, knownToken?: string): Promise<boolean> {
+async function purgeOneSpace(spaceId: string, knownToken?: string, gen: number = syncGeneration): Promise<boolean> {
   if (!transport || !token) return false;
+  const activeTransport = transport;
+  const isCurrent = () => gen === syncGeneration;
   const rec = spaceTokenRecord(spaceId);
   const prefixes = spacePrefixes(spaceId);
   // Свой токен — всегда, токен пространства — если он есть. Старые копии под
@@ -1534,24 +1703,29 @@ async function purgeOneSpace(spaceId: string, knownToken?: string): Promise<bool
   let ok = true;
   for (const t of tokens) {
     for (const prefix of prefixes) {
+      if (!isCurrent()) return false;
       try {
-        if (transport.removePrefix) await transport.removePrefix(t, prefix);
-        else await removeByPrefixFallback(t, prefix);
+        if (activeTransport.removePrefix) await activeTransport.removePrefix(t, prefix);
+        else await removeByPrefixFallback(t, prefix, isCurrent);
       } catch {
+        if (!isCurrent()) return false;
         // Транспорт не справился — пробуем по одной строке (и молчим: локальные
         // данные уже удалены, это «догоняющая» уборка).
         try {
-          await removeByPrefixFallback(t, prefix);
+          await removeByPrefixFallback(t, prefix, isCurrent);
         } catch {
           ok = false;
         }
       }
+      if (!isCurrent()) return false;
     }
   }
   if (spaceToken) {
+    if (!isCurrent()) return false;
     // Маркер пишем ПОСЛЕ очистки: он не попадает под префиксы пространства,
     // поэтому переживает её и доходит до телефона атлета.
     if (!(await writeRevokedMarker(spaceToken, spaceId))) ok = false;
+    if (!isCurrent()) return false;
   }
   // Метаданные (mtime/dirty/сигнатуры IndexedDB) этого пространства больше не нужны:
   // иначе при следующем pull мы считали бы удалённые ключи «локально изменёнными».
@@ -1567,6 +1741,7 @@ async function purgeOneSpace(spaceId: string, knownToken?: string): Promise<bool
   for (const k of Array.from(idbMeta.keys())) {
     if (!hit(k)) continue;
     idbMeta.delete(k);
+    idbMetaDirty = true;
     idbChanged = true;
   }
   if (metaChanged) persistMeta();
@@ -1872,16 +2047,18 @@ function reconcileLocalKeys(remoteByKey: Map<string, KvRow[]>): void {
 
 async function pullWithTimeout(): Promise<void> {
   if (!transport || !token) return;
-  let timedOut = false;
   const timer = setTimeout(() => {
-    timedOut = true;
+    /* таймаут не рвёт запрос, но таймер не должен пережить stop/restart */
   }, PULL_TIMEOUT_MS);
+  pullTimeoutTimer = timer;
   try {
     await pull(); // стартовый pull: reload не нужен — приложение ещё не отрисовано
   } catch {
     /* ошибка обработана внутри pull */
+  } finally {
+    clearTimeout(timer);
+    if (pullTimeoutTimer === timer) pullTimeoutTimer = null;
   }
-  if (!timedOut) clearTimeout(timer);
 }
 
 function keepAliveFlush(): void {

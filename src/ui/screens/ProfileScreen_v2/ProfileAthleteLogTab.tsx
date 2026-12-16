@@ -12,7 +12,7 @@
  *  • нормативов, % от ПМ и прогнозов нет: в приложении нет справочника для
  *    произвольных упражнений, а придумывать числа — враньё.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
 import { localIsoDate } from '../../../core/local-date';
@@ -115,6 +115,121 @@ const ERROR_TEXT: Record<string, string> = {
   limit: `Лимит ${COACH_LOG_MAX} записей. Удалите старые — журнал не стирает их сам.`,
 };
 
+interface ListboxNav {
+  activeIndex: number;
+  optionRefs: React.MutableRefObject<Array<HTMLButtonElement | null>>;
+  setActive: (index: number) => void;
+  select: (index: number) => void;
+  onKeyDown: (event: React.KeyboardEvent) => void;
+}
+
+/**
+ * Клавиатура для кастомного listbox (нативный select в APK-WebView неудобен):
+ * стрелки/Home/End двигают активный пункт, Enter/Space выбирают его, Escape и
+ * клик/тап снаружи закрывают список, а фокус возвращается на триггер.
+ */
+function useListboxNav({
+  open,
+  setOpen,
+  optionCount,
+  selectedIndex,
+  onSelect,
+  wrapRef,
+  triggerRef,
+}: {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  optionCount: number;
+  selectedIndex: number;
+  onSelect: (index: number) => void;
+  wrapRef: React.RefObject<HTMLDivElement | null>;
+  triggerRef: React.RefObject<HTMLButtonElement | null>;
+}): ListboxNav {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    setActiveIndex(selectedIndex >= 0 && selectedIndex < optionCount ? selectedIndex : 0);
+  }, [open, selectedIndex, optionCount]);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeAndFocus = () => {
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      closeAndFocus();
+    };
+    const onOutside = (event: Event) => {
+      const wrap = wrapRef.current;
+      const target = event.target as Node | null;
+      if (wrap && target && wrap.contains(target)) return;
+      setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onOutside);
+    document.addEventListener('click', onOutside);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onOutside);
+      document.removeEventListener('click', onOutside);
+    };
+  }, [open, setOpen, triggerRef, wrapRef]);
+
+  const moveActive = (next: number) => {
+    if (optionCount <= 0) return;
+    const clamped = Math.max(0, Math.min(optionCount - 1, next));
+    setActiveIndex(clamped);
+    const el = optionRefs.current[clamped];
+    if (el && typeof el.focus === 'function') el.focus();
+  };
+
+  const select = (index: number) => {
+    if (index < 0 || index >= optionCount) return;
+    onSelect(index);
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (!open) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        if (optionCount <= 0) return;
+        event.preventDefault();
+        setOpen(true);
+      }
+      return;
+    }
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      moveActive(activeIndex + 1);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      moveActive(activeIndex - 1);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      moveActive(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      moveActive(optionCount - 1);
+    } else if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+      event.preventDefault();
+      const idx = activeIndex >= 0 && activeIndex < optionCount ? activeIndex : selectedIndex >= 0 ? selectedIndex : 0;
+      select(idx);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      setOpen(false);
+      triggerRef.current?.focus();
+    }
+  };
+
+  return { activeIndex, optionRefs, setActive: setActiveIndex, select, onKeyDown };
+}
+
 export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenCoach?: () => void }> = ({
   initialAthleteId,
   onOpenCoach,
@@ -137,6 +252,8 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   /** id редактируемой записи; null — форма создаёт новую. */
   const [editingId, setEditingId] = useState<string | null>(null);
+  /** Раскрытый список атлетов (нативный select в APK-WebView неудобен). */
+  const [athleteOpen, setAthleteOpen] = useState(false);
   /** Сколько записей списка показано (пагинация «Показать ещё»). */
   const [visibleCount, setVisibleCount] = useState(LOG_PAGE_SIZE);
 
@@ -179,6 +296,34 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
     setRpe('');
     setNote('');
   };
+
+  const chooseAthlete = (nextId: string) => {
+    setAthleteOpen(false);
+    if (nextId === athleteId) return;
+    setAthleteId(nextId);
+    // Черновик правки принадлежал прошлому атлету — не тащим его в
+    // форму нового атлета.
+    setConfirmDeleteId(null);
+    setError(null);
+    setEditingId(null);
+    resetForm();
+    setVisibleCount(LOG_PAGE_SIZE);
+  };
+
+  const athleteWrapRef = useRef<HTMLDivElement | null>(null);
+  const athleteTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const athleteListbox = useListboxNav({
+    open: athleteOpen,
+    setOpen: setAthleteOpen,
+    optionCount: athletes.length,
+    selectedIndex: athletes.findIndex((a) => a.id === athleteId),
+    onSelect: (index) => {
+      const athlete = athletes[index];
+      if (athlete) chooseAthlete(athlete.id);
+    },
+    wrapRef: athleteWrapRef,
+    triggerRef: athleteTriggerRef,
+  });
 
   const apply = (next: CoachLogStore): boolean => {
     if (!writeCoachLogChecked(ls(), next)) {
@@ -319,29 +464,90 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
         <label style={label('Атлет')} htmlFor="log-athlete">
           Атлет
         </label>
-        <select
-          id="log-athlete"
-          value={athleteId}
-          onChange={(e) => {
-            setAthleteId(e.target.value);
-            // Черновик правки принадлежал прошлому атлету — не тащим его в
-            // форму нового атлета.
-            setConfirmDeleteId(null);
-            setError(null);
-            setEditingId(null);
-            resetForm();
-            setVisibleCount(LOG_PAGE_SIZE);
-          }}
-          aria-label="Атлет журнала"
-          data-log="athlete"
-          style={inputStyle}
-        >
-          {athletes.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
+        <div ref={athleteWrapRef} onKeyDown={athleteListbox.onKeyDown}>
+          <button
+            ref={athleteTriggerRef}
+            type="button"
+            id="log-athlete"
+            value={athleteId}
+            aria-label="Атлет журнала"
+            aria-haspopup="listbox"
+            aria-expanded={athleteOpen}
+            aria-controls={athleteOpen ? 'log-athlete-list' : undefined}
+            data-log="athlete"
+            onClick={() => setAthleteOpen((o) => !o)}
+            style={{
+              ...inputStyle,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              cursor: 'pointer',
+              textAlign: 'left',
+            }}
+          >
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{athleteName}</span>
+            <span aria-hidden="true" style={{ fontSize: 10, color: colors.textSubtle }}>
+              {athleteOpen ? '▴' : '▾'}
+            </span>
+          </button>
+          {athleteOpen && (
+            <div
+              id="log-athlete-list"
+              role="listbox"
+              aria-label="Атлет журнала"
+              style={{
+                marginTop: 6,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+                maxHeight: 240,
+                overflowY: 'auto',
+                padding: 4,
+                borderRadius: 12,
+                border: '1px solid rgba(255,255,255,0.12)',
+                background: colors.bgSolid,
+              }}
+            >
+              {athletes.map((a, index) => {
+                const active = a.id === athleteId;
+                const highlighted = index === athleteListbox.activeIndex;
+                return (
+                  <button
+                    key={a.id}
+                    ref={(el) => {
+                      athleteListbox.optionRefs.current[index] = el;
+                    }}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    tabIndex={highlighted ? 0 : -1}
+                    data-log="athlete-option"
+                    data-value={a.id}
+                    data-active={highlighted ? 'true' : undefined}
+                    onFocus={() => athleteListbox.setActive(index)}
+                    onClick={() => athleteListbox.select(index)}
+                    style={{
+                      minHeight: 44,
+                      textAlign: 'left',
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      border: `1px solid ${active ? withAlpha(VIOLET, '66') : 'transparent'}`,
+                      background: active ? withAlpha(VIOLET, '20') : 'rgba(255,255,255,0.03)',
+                      color: '#fff',
+                      fontSize: 12.5,
+                      fontWeight: active ? 800 : 600,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {a.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
 
         {summary && (
           <div
@@ -467,16 +673,39 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                   id="log-exercise"
                   value={exercise}
                   onChange={(e) => setExercise(e.target.value)}
-                  list="log-exercises"
+                  autoComplete="off"
                   placeholder="Присед, жим лёжа, тяга…"
                   data-log="exercise"
                   style={inputStyle}
                 />
-                <datalist id="log-exercises">
-                  {exercises.map((x) => (
-                    <option key={x} value={x} />
-                  ))}
-                </datalist>
+                {exercises.length > 0 && (
+                  <div
+                    data-log="exercise-suggestions"
+                    style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}
+                  >
+                    {exercises.slice(0, 8).map((x) => (
+                      <button
+                        key={x}
+                        type="button"
+                        data-log="exercise-suggestion"
+                        onClick={() => setExercise(x)}
+                        style={{
+                          minHeight: 44,
+                          padding: '4px 10px',
+                          borderRadius: 999,
+                          border: '1px solid rgba(255,255,255,0.14)',
+                          background: exercise === x ? withAlpha(VIOLET, '26') : 'rgba(255,255,255,0.04)',
+                          color: exercise === x ? '#fff' : colors.textMuted,
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {x}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               <div>
                 <label style={label('Подходы')} htmlFor="log-sets">

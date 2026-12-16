@@ -7,6 +7,14 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { ProfileHero } from '../screens/ProfileScreen_v2/ProfileHero';
+import { localIsoDate, shiftIsoDate } from '../../core/local-date';
+import {
+  addCoachTask,
+  completeCoachTask,
+  emptyCoachPlanner,
+  writeCoachPlanner,
+} from '../../engines/coach/coach-planner.engine';
+import { addCoachNote, emptyCoachNotes, trashCoachNote, writeCoachNotes } from '../../engines/coach/coach-notes.engine';
 
 beforeEach(() => {
   try {
@@ -68,6 +76,16 @@ describe('ProfileHero — компактная главная', () => {
     const { resetAppPlatformCache } = await import('../../core/app-platform');
     const { _resetProfileModuleStateForTests } = await import('../../core/profile-manager');
     resetAppPlatformCache();
+    // Настоящий аккордеон открывается на событие; здесь его замещаем, чтобы
+    // openUserSection остановил ретраи и не оставил таймеры после теста.
+    const section = document.createElement('div');
+    section.id = 'profile-section-1-1';
+    section.setAttribute('data-open', 'false');
+    let scrollCalls = 0;
+    section.scrollIntoView = () => {
+      scrollCalls += 1;
+    };
+    document.body.appendChild(section);
     try {
       localStorage.setItem(
         'he_profile_v2',
@@ -79,7 +97,10 @@ describe('ProfileHero — компактная главная', () => {
         }),
       );
       const opened: string[] = [];
-      const onOpen = (e: Event) => opened.push(String((e as CustomEvent).detail));
+      const onOpen = (e: Event) => {
+        opened.push(String((e as CustomEvent).detail));
+        section.setAttribute('data-open', 'true');
+      };
       window.addEventListener('profile-accordion-open', onOpen);
       _resetProfileModuleStateForTests();
       const { container, unmount } = render(<ProfileHero onSelectTab={() => {}} />);
@@ -87,11 +108,100 @@ describe('ProfileHero — компактная главная', () => {
       expect(cta).not.toBeNull();
       fireEvent.click(cta as HTMLElement);
       await waitFor(() => expect(opened).toContain('profile-section-1-1'), { timeout: 1500 });
+      // Второй заход ретрая видит data-open=true и больше не планирует таймер.
+      await waitFor(() => expect(scrollCalls).toBeGreaterThanOrEqual(2), { timeout: 1500 });
       window.removeEventListener('profile-accordion-open', onOpen);
       unmount();
     } finally {
+      section.remove();
       delete (window as unknown as { Capacitor?: unknown }).Capacitor;
       await resetAppPlatformCache();
+    }
+  });
+
+  it('без задач и заметок бейджи на плитках не показываются и ничего не ломают', async () => {
+    const { container } = render(<ProfileHero onSelectTab={() => {}} onNavigate={() => {}} />);
+    await waitFor(() => {
+      expect(container.querySelectorAll('[data-quick-badge]')).toHaveLength(0);
+      expect(container.querySelectorAll('.pf-quick-link')).toHaveLength(6);
+      expect(container.querySelector('.profile-hero-cta')).toBeNull();
+    });
+    const calendarTile = container.querySelector('.pf-quick-link[data-quick="calendar"]') as HTMLElement;
+    const notesTile = container.querySelector('.pf-quick-link[data-quick="notes"]') as HTMLElement;
+    expect(calendarTile.getAttribute('aria-label')).not.toContain('Задач на сегодня');
+    expect(notesTile.getAttribute('aria-label')).not.toContain('Заметок к сроку');
+  });
+
+  it('плитка календаря считает незакрытые задачи на сегодня, плитка заметок — просроченные/сегодняшние', async () => {
+    const today = localIsoDate();
+    let planner = emptyCoachPlanner();
+    planner = addCoachTask(planner, { title: 'Сегодня 1', date: today }, { id: 't1' }).store;
+    planner = addCoachTask(planner, { title: 'Сегодня 2', date: today }, { id: 't2' }).store;
+    planner = addCoachTask(planner, { title: 'Сделано', date: today }, { id: 't3' }).store;
+    planner = completeCoachTask(planner, 't3');
+    planner = addCoachTask(planner, { title: 'Завтра', date: shiftIsoDate(today, 1) }, { id: 't4' }).store;
+    writeCoachPlanner(localStorage, planner);
+
+    let notes = emptyCoachNotes();
+    notes = addCoachNote(notes, { title: 'Срок сегодня', dueAt: today }, { id: 'n1' }).store;
+    notes = addCoachNote(notes, { title: 'Просрочена', dueAt: shiftIsoDate(today, -1) }, { id: 'n2' }).store;
+    notes = addCoachNote(notes, { title: 'Будущая', dueAt: shiftIsoDate(today, 1) }, { id: 'n3' }).store;
+    notes = addCoachNote(notes, { title: 'В корзине', dueAt: today }, { id: 'n4' }).store;
+    notes = trashCoachNote(notes, 'n4');
+    writeCoachNotes(localStorage, notes);
+
+    const { container } = render(<ProfileHero onSelectTab={() => {}} onNavigate={() => {}} />);
+    await waitFor(() => expect(container.querySelector('[data-quick-badge="calendar"]')?.textContent).toBe('2'));
+    const notesBadge = container.querySelector('[data-quick-badge="notes"]');
+    expect(notesBadge?.textContent).toBe('2');
+    expect(notesBadge?.getAttribute('aria-hidden')).toBe('true');
+
+    const calendarTile = container.querySelector('.pf-quick-link[data-quick="calendar"]') as HTMLElement;
+    expect(calendarTile.getAttribute('aria-label')).toContain('Календарь');
+    expect(calendarTile.getAttribute('aria-label')).toContain('Задач на сегодня: 2');
+    expect(parseInt(calendarTile.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
+    const notesTile = container.querySelector('.pf-quick-link[data-quick="notes"]') as HTMLElement;
+    expect(notesTile.getAttribute('aria-label')).toContain('Заметок к сроку: 2');
+    expect(container.querySelector('[data-quick-badge="journal"]')).toBeNull();
+  });
+
+  it('возврат к экрану обновляет счётчики на плитках (visibilitychange/focus)', async () => {
+    const today = localIsoDate();
+    let planner = emptyCoachPlanner();
+    planner = addCoachTask(planner, { title: 'Сегодня 1', date: today }, { id: 't1' }).store;
+    writeCoachPlanner(localStorage, planner);
+
+    const { container } = render(<ProfileHero onSelectTab={() => {}} onNavigate={() => {}} />);
+    await waitFor(() => expect(container.querySelector('[data-quick-badge="calendar"]')?.textContent).toBe('1'));
+
+    // Пока экран в фоне, данные изменились (например, день перевалил за полночь).
+    let next = addCoachTask(planner, { title: 'Сегодня 2', date: today }, { id: 't2' }).store;
+    next = addCoachTask(next, { title: 'Сегодня 3', date: today }, { id: 't3' }).store;
+    writeCoachPlanner(localStorage, next);
+    let notes = emptyCoachNotes();
+    notes = addCoachNote(notes, { title: 'Срок сегодня', dueAt: today }, { id: 'n1' }).store;
+    writeCoachNotes(localStorage, notes);
+
+    const desc = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+    let state: DocumentVisibilityState = 'hidden';
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+      // Скрытая вкладка не пересчитывает.
+      expect(container.querySelector('[data-quick-badge="calendar"]')?.textContent).toBe('1');
+
+      state = 'visible';
+      document.dispatchEvent(new Event('visibilitychange'));
+      await waitFor(() => expect(container.querySelector('[data-quick-badge="calendar"]')?.textContent).toBe('3'));
+      await waitFor(() => expect(container.querySelector('[data-quick-badge="notes"]')?.textContent).toBe('1'));
+      const calendarTile = container.querySelector('.pf-quick-link[data-quick="calendar"]') as HTMLElement;
+      expect(calendarTile.getAttribute('aria-label')).toContain('Задач на сегодня: 3');
+      expect(container.querySelector('.pf-quick-link[data-quick="notes"]')?.getAttribute('aria-label')).toContain(
+        'Заметок к сроку: 1',
+      );
+    } finally {
+      if (desc) Object.defineProperty(document, 'visibilityState', desc);
+      else delete (document as unknown as { visibilityState?: DocumentVisibilityState }).visibilityState;
     }
   });
 });

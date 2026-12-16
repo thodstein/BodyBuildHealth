@@ -6,16 +6,33 @@ import { labStorageCode } from './lab-storage-code';
 const DB_NAME = 'HealthEngineDB_v3';
 const DB_VERSION = 7;
 
-export const STORES = ['users',
-  'profile', 'readiness_log', 'risk_log', 'fertility_log', 'settings',
-  'labs_log', 'diagnostics_log', 'phase_schedule', 'diary', 'articles',
-  'gamification', 'marketplace_cart', 'food_diary', 'sync_queue',
-  'course_log', 'doctor_notes', 'progress_photos', 'injuries_log',
-  'training_log', 'workout_log', 'food_cache',
-  'cardio_sessions'
+export const STORES = [
+  'users',
+  'profile',
+  'readiness_log',
+  'risk_log',
+  'fertility_log',
+  'settings',
+  'labs_log',
+  'diagnostics_log',
+  'phase_schedule',
+  'diary',
+  'articles',
+  'gamification',
+  'marketplace_cart',
+  'food_diary',
+  'sync_queue',
+  'course_log',
+  'doctor_notes',
+  'progress_photos',
+  'injuries_log',
+  'training_log',
+  'workout_log',
+  'food_cache',
+  'cardio_sessions',
 ] as const;
 
-type StoreNames = typeof STORES[number] | string;
+type StoreNames = (typeof STORES)[number] | string;
 
 /**
  * Открытие БД на живых телефонах. Прежний код режал старт одним окном в 5с
@@ -76,7 +93,10 @@ const INDEXES: Record<string, { name: string; keyPath: string }[]> = {
   fertility_log: [{ name: 'date', keyPath: 'date' }],
   diagnostics_log: [{ name: 'date', keyPath: 'date' }],
   gamification: [{ name: 'date', keyPath: 'date' }],
-  training_log: [{ name: 'date', keyPath: 'date' }, { name: 'exerciseId', keyPath: 'exerciseId' }],
+  training_log: [
+    { name: 'date', keyPath: 'date' },
+    { name: 'exerciseId', keyPath: 'exerciseId' },
+  ],
   workout_log: [{ name: 'date', keyPath: 'date' }],
   cardio_sessions: [{ name: 'date', keyPath: 'date' }],
 };
@@ -108,7 +128,7 @@ export function dbNameFor(spaceId: string): string {
 
 /** Создать недостающие сторы/индексы. Одинаково для всех пространств. */
 function applySchema(d: IDBDatabase, e: IDBVersionChangeEvent): void {
-  STORES.forEach(s => {
+  STORES.forEach((s) => {
     let store: IDBObjectStore;
     if (!d.objectStoreNames.contains(s)) {
       store = d.createObjectStore(s, { keyPath: 'id' });
@@ -117,7 +137,7 @@ function applySchema(d: IDBDatabase, e: IDBVersionChangeEvent): void {
     }
     const indexes = INDEXES[s];
     if (indexes) {
-      indexes.forEach(idx => {
+      indexes.forEach((idx) => {
         if (!store.indexNames.contains(idx.name)) {
           store.createIndex(idx.name, idx.keyPath);
         }
@@ -134,7 +154,7 @@ function applySchema(d: IDBDatabase, e: IDBVersionChangeEvent): void {
  * `create=false` — если базы нет, вернуть `null` и не создавать пустую.
  */
 export function openSpaceDb(spaceId: string, create: boolean): Promise<IDBDatabase | null> {
-  return new Promise<IDBDatabase | null>(resolve => {
+  return new Promise<IDBDatabase | null>((resolve) => {
     let req: IDBOpenDBRequest;
     try {
       req = indexedDB.open(dbNameFor(spaceId), DB_VERSION);
@@ -148,7 +168,7 @@ export function openSpaceDb(spaceId: string, create: boolean): Promise<IDBDataba
       settled = true;
       resolve(v);
     };
-    req.onupgradeneeded = e => {
+    req.onupgradeneeded = (e) => {
       if (!create) {
         // Базы не было. Открытие без версии создало бы пустую — прерываем.
         try {
@@ -176,13 +196,13 @@ export async function readSpaceStores(spaceId: string): Promise<Record<string, a
   const database = await openSpaceDb(spaceId, false);
   if (!database) return out;
   try {
-    const names = STORES.filter(s => database.objectStoreNames.contains(s));
+    const names = STORES.filter((s) => database.objectStoreNames.contains(s));
     if (!names.length) return out;
     const tx = database.transaction(names, 'readonly');
     await Promise.all(
       names.map(
-        s =>
-          new Promise<void>(res => {
+        (s) =>
+          new Promise<void>((res) => {
             try {
               const r = tx.objectStore(s).getAll();
               r.onsuccess = () => {
@@ -216,14 +236,11 @@ export async function readSpaceStores(spaceId: string): Promise<Record<string, a
  * Заменить содержимое базы пространства (восстановление бэкапа). Пишем именно
  * в базу этого пространства: иначе данные атлета оказались бы в базе другого.
  */
-export async function writeSpaceStores(
-  spaceId: string,
-  stores: Record<string, any[]>,
-): Promise<void> {
+export async function writeSpaceStores(spaceId: string, stores: Record<string, any[]>): Promise<void> {
   const database = await openSpaceDb(spaceId, true);
   if (!database) return;
   try {
-    const names = STORES.filter(s => database.objectStoreNames.contains(s));
+    const names = STORES.filter((s) => database.objectStoreNames.contains(s));
     if (!names.length) return;
     const tx = database.transaction(names, 'readwrite');
     for (const s of names) {
@@ -241,7 +258,7 @@ export async function writeSpaceStores(
         /* ignore */
       }
     }
-    await new Promise<void>(res => {
+    await new Promise<void>((res) => {
       tx.oncomplete = () => res();
       tx.onerror = () => res();
       tx.onabort = () => res();
@@ -271,19 +288,14 @@ export async function writeSpaceStores(
  * при первом входе в пространство её сочтут удалённой локально и удалят в
  * облаке).
  */
-export async function putSpaceRecords(
-  spaceId: string,
-  records: Record<string, any[]>,
-): Promise<number | null> {
-  const hasAny = Object.values(records).some(list => Array.isArray(list) && list.length > 0);
+export async function putSpaceRecords(spaceId: string, records: Record<string, any[]>): Promise<number | null> {
+  const hasAny = Object.values(records).some((list) => Array.isArray(list) && list.length > 0);
   if (!hasAny) return 0;
   const database = await openSpaceDb(spaceId, true);
   if (!database) return null;
   let written = 0;
   try {
-    const names = STORES.filter(
-      s => (records[s]?.length ?? 0) > 0 && database.objectStoreNames.contains(s),
-    );
+    const names = STORES.filter((s) => (records[s]?.length ?? 0) > 0 && database.objectStoreNames.contains(s));
     if (!names.length) return 0;
     const tx = database.transaction(names, 'readwrite');
     for (const s of names) {
@@ -302,7 +314,7 @@ export async function putSpaceRecords(
         /* ignore */
       }
     }
-    await new Promise<void>(res => {
+    await new Promise<void>((res) => {
       tx.oncomplete = () => res();
       tx.onerror = () => res();
       tx.onabort = () => res();
@@ -374,7 +386,7 @@ class HealthDB {
         clearTimeout(timer);
         done(fn);
       };
-      r.onupgradeneeded = e => {
+      r.onupgradeneeded = (e) => {
         try {
           applySchema((e.target as IDBOpenDBRequest).result, e);
         } catch {
@@ -512,38 +524,60 @@ export const db = new HealthDB();
  * остались бы на диске после «всё удалено».
  */
 export async function deleteSpaceDatabases(spaceIds: readonly string[]): Promise<void> {
-  const ids = (spaceIds || []).filter(id => id && id !== 'home');
+  const ids = (spaceIds || []).filter((id) => id && id !== 'home');
   if (!ids.length) return;
   // Закрываем соединение только если удаляем базу ТЕКУЩЕГО пространства:
   // закрывать рабочую базу из-за чужого атлета незачем (и это ломало бы запись).
   const current = currentSpaceId();
+  const failures: string[] = [];
   if (ids.includes(current)) {
     try {
       db.close();
-    } catch {
-      /* ignore */
+    } catch (e) {
+      failures.push(`close ${dbNameFor(current)}: ${describeError(e)}`);
     }
   }
   // Фото веса живут в отдельной базе (по одной на пространство): без её удаления
   // «удалил его данные» оставило бы фотографии на диске.
-  await Promise.all(ids.map(id => closeWeightPhotoDb(id).catch(() => undefined)));
   await Promise.all(
-    ids.flatMap(id =>
-      [dbNameFor(id), weightPhotoDbNameFor(id)].map(
-        name =>
-          new Promise<void>(resolve => {
-            try {
-              const req = indexedDB.deleteDatabase(name);
-              req.onsuccess = () => resolve();
-              req.onerror = () => resolve();
-              req.onblocked = () => resolve(); // другое окно держит базу — не подвешиваем UI
-            } catch {
-              resolve();
-            }
-          }),
+    ids.map((id) =>
+      closeWeightPhotoDb(id).catch((e: unknown) => {
+        failures.push(`close ${weightPhotoDbNameFor(id)}: ${describeError(e)}`);
+      }),
+    ),
+  );
+  // Ошибку/блокировку deleteDatabase больше не выдаём за успех: вызывающий
+  // должен знать, что база могла остаться на диске (иначе «удалено» — неправда).
+  await Promise.all(
+    ids.flatMap((id) =>
+      [dbNameFor(id), weightPhotoDbNameFor(id)].map((name) =>
+        deleteSpaceDatabase(name).catch((e: unknown) => {
+          failures.push(`${name}: ${describeError(e)}`);
+        }),
       ),
     ),
   );
+  if (failures.length) {
+    throw new Error(`Не удалось удалить базы пространств: ${failures.join('; ')}`);
+  }
+}
+
+/** Удалить одну базу IndexedDB; onerror/onblocked — отказ, а не успех. */
+function deleteSpaceDatabase(name: string): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    let req: IDBOpenDBRequest;
+    try {
+      req = indexedDB.deleteDatabase(name);
+    } catch {
+      // Совместимость: если API удаления недоступен (среда без IndexedDB),
+      // удалять на диске нечего. Прикладные ошибки приходят через onerror.
+      resolve();
+      return;
+    }
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error ?? new Error(`deleteDatabase(${name}) failed`));
+    req.onblocked = () => reject(new Error(`deleteDatabase(${name}) blocked`));
+  });
 }
 
 /**
@@ -551,7 +585,7 @@ export async function deleteSpaceDatabases(spaceIds: readonly string[]): Promise
  * пустую, поэтому апгрейд прерывается), `null` — посчитать не удалось.
  */
 function countDbRecords(dbName: string): Promise<number | null> {
-  return new Promise<number | null>(resolve => {
+  return new Promise<number | null>((resolve) => {
     let settled = false;
     const done = (v: number | null) => {
       if (settled) return;
@@ -685,7 +719,7 @@ export async function listSpaceDatabaseIds(): Promise<string[] | null> {
  */
 export async function deleteWeightPhotoDatabase(spaceId: string): Promise<void> {
   await closeWeightPhotoDb(spaceId).catch(() => undefined);
-  await new Promise<void>(resolve => {
+  await new Promise<void>((resolve) => {
     try {
       const req = indexedDB.deleteDatabase(weightPhotoDbNameFor(spaceId));
       req.onsuccess = () => resolve();
@@ -700,10 +734,10 @@ export async function deleteWeightPhotoDatabase(spaceId: string): Promise<void> 
 /**
  * Удалить базы ВСЕХ пространств (аварийный сброс). Синхронная: вызывается из
  * обработчиков кнопок, где ждать нечего.
- */export function deleteAllDatabasesSync(): void {
+ */ export function deleteAllDatabasesSync(): void {
   let spaces: string[] = [];
   try {
-    spaces = parseRegistry(localStorage.getItem(DATA_SPACE_KEY)).spaces.map(s => s.id);
+    spaces = parseRegistry(localStorage.getItem(DATA_SPACE_KEY)).spaces.map((s) => s.id);
   } catch {
     spaces = []; // реестр недоступен — хотя бы домашнюю базу
   }

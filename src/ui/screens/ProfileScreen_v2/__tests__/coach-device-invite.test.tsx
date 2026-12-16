@@ -52,12 +52,13 @@ vi.mock('../../../../core/apk-share', () => ({
 }));
 
 /** Удаление базы пространства: «отключиться» обязано унести и её, а не только ключи. */
-const dbCalls = vi.hoisted(() => ({ deleted: [] as string[][] }));
+const dbCalls = vi.hoisted(() => ({ deleted: [] as string[][], failWith: null as Error | null }));
 vi.mock('../../../../core/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../core/db')>();
   return {
     ...actual,
     deleteSpaceDatabases: vi.fn(async (ids: readonly string[]) => {
+      if (dbCalls.failWith) throw dbCalls.failWith;
       dbCalls.deleted.push([...ids]);
     }),
   };
@@ -113,6 +114,7 @@ beforeEach(() => {
   _resetDataSpaceCache();
   _resetSpaceTokensCache();
   dbCalls.deleted = [];
+  dbCalls.failWith = null;
   kv.migrate.mockClear();
   kv.rotate.mockClear();
   kv.purge.mockClear();
@@ -205,13 +207,21 @@ describe('тренер: код для телефона атлета', () => {
     const spaces = readRegistryFromStorage().spaces;
 
     const { container, rerender } = render(<CoachDeviceInviteCard spaces={spaces} onAudit={() => {}} />);
-    const select = () => container.querySelector('[data-coach="device-invite-space"]') as HTMLSelectElement;
-    fireEvent.change(select(), { target: { value: SID2 } });
-    expect(select().value).toBe(SID2);
+    expect(container.querySelector('select')).toBeNull();
+    const trigger = () => container.querySelector('[data-coach="device-invite-space"]') as HTMLButtonElement;
+    expect(trigger().getAttribute('aria-haspopup')).toBe('listbox');
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(trigger());
+    expect(trigger().getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(
+      container.querySelector(`[data-coach="device-invite-space-option"][data-value="${SID2}"]`) as HTMLElement,
+    );
+    expect(trigger().value).toBe(SID2);
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
 
     // Пётра убрали из реестра — выбор обязан вернуться на существующее пространство.
     rerender(<CoachDeviceInviteCard spaces={spaces.filter((s) => s.id !== SID2)} onAudit={() => {}} />);
-    expect(select().value).toBe(SID);
+    expect(trigger().value).toBe(SID);
   });
 });
 
@@ -360,6 +370,63 @@ describe('атлет: подключение по коду', () => {
     // База пространства — тоже копия данных тренера: уходит вместе с ключами.
     await waitFor(() => expect(dbCalls.deleted.flat()).toContain(SID), { timeout: 10_000 });
     restore();
+  });
+
+  it('сбой удаления базы оставляет пространство подключённым, ошибка честная, повтор работает', async () => {
+    const token = 'tk_' + '7'.repeat(48);
+    const code = encodeSpaceInvite({
+      spaceId: SID,
+      token,
+      role: 'athlete',
+      label: 'Иван',
+      createdAt: '2026-11-06T10:00:00.000Z',
+    });
+    const { joinSpaceByInvite } = await import('../../../../core/space-invite');
+    joinSpaceByInvite(code);
+    _resetDataSpaceCache();
+    localStorage.setItem(`he_ath_${SID}__he_note`, 'заметка');
+    const spaces = readRegistryFromStorage().spaces;
+    const { restore } = stubReload();
+    const audit = vi.fn();
+    dbCalls.failWith = new Error('deleteDatabase blocked');
+    try {
+      const { container } = render(<CoachDeviceInviteCard spaces={spaces} onAudit={audit} />);
+      const leaveBtn = () => container.querySelector('[data-coach="device-leave"]') as HTMLElement;
+      fireEvent.click(leaveBtn());
+      fireEvent.click(leaveBtn());
+
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="device-invite-error"]')?.textContent).toContain(
+          'Не удалось удалить данные тренера',
+        ),
+      );
+      // Пока база не удалена, пространство/токен/ключи остаются — отключение можно повторить.
+      expect(spaceTokenRecord(SID)?.revokedAt).toBeFalsy();
+      expect(spaceTokenFor(SID)).toBe(token);
+      expect(readRegistryFromStorage().spaces.some((s) => s.id === SID)).toBe(true);
+      expect(localStorage.getItem(`he_ath_${SID}__he_note`)).toBe('заметка');
+      expect(container.querySelector('[data-coach="device-joined"]')?.textContent).toContain('Иван');
+      expect(container.querySelector('[data-coach="device-invite-notice"]')?.textContent ?? '').not.toContain(
+        'удалены',
+      );
+      expect(audit).not.toHaveBeenCalledWith('space-left');
+
+      // Повтор после сбоя проходит: только теперь ключи/токен убираются.
+      dbCalls.failWith = null;
+      fireEvent.click(leaveBtn());
+      fireEvent.click(leaveBtn());
+      await waitFor(() => expect(spaceTokenRecord(SID)?.revokedAt).toBeTruthy());
+      expect(spaceTokenFor(SID)).toBeNull();
+      expect(localStorage.getItem(`he_ath_${SID}__he_note`)).toBeNull();
+      expect(readRegistryFromStorage().spaces.some((s) => s.id === SID)).toBe(false);
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="device-invite-notice"]')?.textContent).toContain('удалены'),
+      );
+      expect(audit).toHaveBeenCalledWith('space-left');
+      expect(dbCalls.deleted.flat()).toContain(SID);
+    } finally {
+      restore();
+    }
   });
 });
 

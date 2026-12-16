@@ -942,11 +942,13 @@ describe('фильтры не врут про пустой день', () => {
     fireEvent.change(container.querySelector('[data-planner="search"]') as HTMLInputElement, {
       target: { value: 'Задача' },
     });
-    expect(container.querySelector('[data-planner="search-scope"]')?.textContent).toContain('по выбранному дню');
-    expect(items(container)).toHaveLength(1);
+    expect(container.querySelector('[data-planner="search-scope"]')?.textContent).toContain('по всем дням');
+    expect(container.querySelector('[data-planner-search="all"]')).not.toBeNull();
+    expect(items(container)).toHaveLength(2);
 
     fireEvent.click(container.querySelector('[data-planner="smart-chip"][data-smart="next7"]') as HTMLElement);
     expect(container.querySelector('[data-planner="search-scope"]')?.textContent).toContain('внутри списка');
+    expect(container.querySelector('[data-planner-search="all"]')).toBeNull();
     expect(items(container)).toHaveLength(2);
   });
 

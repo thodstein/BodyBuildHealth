@@ -220,6 +220,90 @@ describe('выдача программы атлету', () => {
     const r = applyProgramBundle(makeStorage(), 'asp_c2', makeBundle({}));
     expect(r.error).toBe('empty');
   });
+
+  it('квота на записи: старые ключи атлета целы, ошибка storage и rolledBack', () => {
+    const sid = 'asp_q1';
+    const plKey = toPhysicalKey(sid, PL);
+    const designKey = toPhysicalKey(sid, DESIGN);
+    const bbKey = toPhysicalKey(sid, BB);
+    const map = new Map<string, string>([
+      [plKey, '{"old":true}'],
+      [designKey, '[{"oldDesign":true}]'],
+      [bbKey, '{"oldBB":true}'],
+    ]);
+    const storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      removeItem: (k: string) => {
+        map.delete(k);
+      },
+      setItem: (k: string, v: string) => {
+        if (k === designKey) throw new Error('QuotaExceededError');
+        map.set(k, v);
+      },
+    };
+    const bundle = makeBundle({
+      [PL]: '{"new":true}',
+      [DESIGN]: '[{"newDesign":true}]',
+    });
+    const r = applyProgramBundle(storage, sid, bundle, { mode: 'replace' });
+    expect(r).toMatchObject({ error: 'storage', rolledBack: true, written: 0, removed: 0 });
+    // PL успел перезаписаться до падения на DESIGN — откат вернул старое.
+    expect(map.get(plKey)).toBe('{"old":true}');
+    expect(map.get(designKey)).toBe('[{"oldDesign":true}]');
+    expect(map.get(bbKey)).toBe('{"oldBB":true}');
+  });
+
+  it('сбой при снятии устаревшего ключа не оставляет частичной замены', () => {
+    const sid = 'asp_q2';
+    const plKey = toPhysicalKey(sid, PL);
+    const bbKey = toPhysicalKey(sid, BB);
+    const map = new Map<string, string>([
+      [plKey, '{"old":true}'],
+      [bbKey, '{"oldBB":true}'],
+    ]);
+    const storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      removeItem: (k: string) => {
+        if (k === bbKey) throw new Error('QuotaExceededError');
+        map.delete(k);
+      },
+      setItem: (k: string, v: string) => {
+        map.set(k, v);
+      },
+    };
+    const r = applyProgramBundle(storage, sid, makeBundle({ [PL]: '{"new":true}' }));
+    expect(r).toMatchObject({ error: 'storage', rolledBack: true });
+    expect(map.get(plKey)).toBe('{"old":true}');
+    expect(map.get(bbKey)).toBe('{"oldBB":true}');
+  });
+
+  it('если откат тоже не удался, это видно по rolledBack: false', () => {
+    const sid = 'asp_q3';
+    const plKey = toPhysicalKey(sid, PL);
+    const designKey = toPhysicalKey(sid, DESIGN);
+    const map = new Map<string, string>([
+      [plKey, '{"old":true}'],
+      [designKey, '[{"oldDesign":true}]'],
+    ]);
+    const storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      removeItem: (k: string) => {
+        map.delete(k);
+      },
+      setItem: (k: string, v: string) => {
+        if (k === designKey) {
+          map.set(k, v);
+          throw new Error('QuotaExceededError');
+        }
+        map.set(k, v);
+      },
+    };
+    const r = applyProgramBundle(storage, sid, makeBundle({ [PL]: '{"new":true}', [DESIGN]: '[{"newDesign":true}]' }), {
+      mode: 'replace',
+    });
+    expect(r.error).toBe('storage');
+    expect(r.rolledBack).toBe(false);
+  });
 });
 
 describe('библиотека программ тренера', () => {

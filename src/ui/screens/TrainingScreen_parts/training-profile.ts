@@ -4,9 +4,9 @@
  * recovery/fatigue, дней/нед, вес тела), переиспользуемый ПЛ/ББ/ручным конструктором/калькуляторами.
  * Хранится в localStorage('he_training_profile').
  */
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { localIsoDate } from '../../../core/local-date';
-import { getProfile, updateProfile } from '../../../core/profile-manager';
+import { getProfile, updateProfile, hasStoredProfile, getFreshInstallSettings } from '../../../core/profile-manager';
 
 const KEY = 'he_training_profile';
 
@@ -16,10 +16,10 @@ export interface TrainingProfile {
   level: string;
   trainingYears: number;
   daysPerWeek: number;
-  recovery: number;     // 1-10
-  fatigue: number;      // 1-10
+  recovery: number; // 1-10
+  fatigue: number; // 1-10
   sleepHours: number;
-  stressLevel: number;  // 1-10
+  stressLevel: number; // 1-10
   weakPoints: string[];
   equipment: string[];
   favoriteExercises: string[];
@@ -42,7 +42,15 @@ export interface TrainingProfile {
   pharmaCoursesCount: number;
   monthsSinceLastCourse: number;
   totalYearsOnPharma: number;
-  injuries: { muscle: string; from: string; to?: string; weightPct?: number; volumePct?: number; repsCap?: number; exclude?: boolean }[];
+  injuries: {
+    muscle: string;
+    from: string;
+    to?: string;
+    weightPct?: number;
+    volumePct?: number;
+    repsCap?: number;
+    exclude?: boolean;
+  }[];
   /** Ограничения мобильности (биомеханика): shoulder/hip/ankle/lower_back/wrist.
    *  Упражнения с ограниченным движением заменяются на безопасные альтернативы. */
   mobilityRestrictions?: string[];
@@ -84,8 +92,21 @@ export const DEFAULT_PROFILE: TrainingProfile = {
   pmSquat: 120,
   pmBench: 100,
   pmDead: 140,
-  workMax: { chest: 100, back: 110, legs: 140, shoulders: 60, arms: 50, core: 60,
-    quads: 140, hamstrings: 90, biceps: 50, triceps: 60, glutes: 160, calves: 120, abs: 60 },
+  workMax: {
+    chest: 100,
+    back: 110,
+    legs: 140,
+    shoulders: 60,
+    arms: 50,
+    core: 60,
+    quads: 140,
+    hamstrings: 90,
+    biceps: 50,
+    triceps: 60,
+    glutes: 160,
+    calves: 120,
+    abs: 60,
+  },
   loadStrategy: 'double_progression',
   planMode: 'generic_split' as const,
   bbCycleId: '',
@@ -104,12 +125,21 @@ export function loadTrainingProfile(): TrainingProfile {
   // Legacy-снапшот читаем ДО веток: в нём лежат поля, которых нет в UnifiedSettings
   // (bbPeds/onCourse/planMode/injuries — их писал только saveTrainingProfile).
   let legacy: any = null;
-  try { legacy = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* ignore */ }
-  // Сначала пытаемся прочитать из UnifiedSettings (новый путь)
+  try {
+    legacy = JSON.parse(localStorage.getItem(KEY) || 'null');
+  } catch {
+    /* ignore */
+  }
+  // Сначала пытаемся прочитать из UnifiedSettings (новый путь).
+  // На свежей установке he_profile_v2 ещё не сохранён — getProfile() отдаёт
+  // seeded-демо-дефолты для движков; их нельзя показывать/писать как введённые,
+  // поэтому используем только реальный профиль (плюс seed карточки тренера).
+  const hasStored = hasStoredProfile();
+  const freshSeed = !hasStored ? ((getFreshInstallSettings().personal || {}) as any) : null;
   try {
     const prof = getProfile();
     const s = (prof.settings || {}) as any;
-    if (s.training) {
+    if (hasStored && s.training) {
       // Маппинг из UnifiedSettings → TrainingProfile (для backward-compat legacy consumer'ов)
       return {
         ...DEFAULT_PROFILE,
@@ -148,12 +178,18 @@ export function loadTrainingProfile(): TrainingProfile {
         planMode: (s.training as any).planMode ?? legacy?.planMode ?? DEFAULT_PROFILE.planMode,
         bbCycleId: (s.training as any).bbCycleId ?? legacy?.bbCycleId ?? DEFAULT_PROFILE.bbCycleId,
         onCourse: (s.training as any).onCourse ?? legacy?.onCourse ?? DEFAULT_PROFILE.onCourse,
-        courseIntensity: (s.training as any).courseIntensity ?? legacy?.courseIntensity ?? DEFAULT_PROFILE.courseIntensity,
+        courseIntensity:
+          (s.training as any).courseIntensity ?? legacy?.courseIntensity ?? DEFAULT_PROFILE.courseIntensity,
         trainingFocus: (s.training as any).trainingFocus ?? legacy?.trainingFocus,
-        bbPeds: Array.isArray((s.training as any).bbPeds) ? (s.training as any).bbPeds : (legacy?.bbPeds ?? DEFAULT_PROFILE.bbPeds),
-        pedDoses: (s.training as any).pedDoses && typeof (s.training as any).pedDoses === 'object'
-          ? (s.training as any).pedDoses
-          : (legacy?.pedDoses && typeof legacy.pedDoses === 'object' ? legacy.pedDoses : undefined),
+        bbPeds: Array.isArray((s.training as any).bbPeds)
+          ? (s.training as any).bbPeds
+          : (legacy?.bbPeds ?? DEFAULT_PROFILE.bbPeds),
+        pedDoses:
+          (s.training as any).pedDoses && typeof (s.training as any).pedDoses === 'object'
+            ? (s.training as any).pedDoses
+            : legacy?.pedDoses && typeof legacy.pedDoses === 'object'
+              ? legacy.pedDoses
+              : undefined,
         // Травмы: явные записи BB-Auto (UnifiedSettings + legacy-ключ) приоритетнее
         // выведенных из профиля «Здоровье». Раньше health.injuries игнорировался,
         // и травма из профиля не влияла на план.
@@ -164,9 +200,13 @@ export function loadTrainingProfile(): TrainingProfile {
         ),
       };
     }
-  } catch { /* fallback к legacy */ }
-  // Fallback — старый путь через localStorage
-  if (legacy) return { ...DEFAULT_PROFILE, ...legacy, workMax: { ...DEFAULT_PROFILE.workMax, ...(legacy.workMax || {}) } };
+  } catch {
+    /* fallback к legacy */
+  }
+  // Fallback — старый путь через localStorage (+ seed веса из пространства атлета)
+  if (legacy)
+    return { ...DEFAULT_PROFILE, ...legacy, workMax: { ...DEFAULT_PROFILE.workMax, ...(legacy.workMax || {}) } };
+  if (freshSeed && freshSeed.weight) return { ...DEFAULT_PROFILE, bodyWeight: freshSeed.weight };
   return { ...DEFAULT_PROFILE };
 }
 
@@ -176,21 +216,55 @@ export function loadTrainingProfile(): TrainingProfile {
  *  Без русских ключей конверсия молча возвращала [] (BB-07 не работал). */
 const HEALTH_LOCATION_TO_MUSCLE: Record<string, string> = {
   // англ.
-  knee: 'quads', knees: 'quads', quad: 'quads', quads: 'quads',
-  hamstring: 'hamstrings', hamstrings: 'hamstrings',
-  hip: 'glutes', glutes: 'glutes', ankle: 'calves', calf: 'calves', calves: 'calves',
-  shoulder: 'shoulders', shoulders: 'shoulders', elbow: 'triceps', wrist: 'forearms',
-  lower_back: 'lower_back', lowerback: 'lower_back', back: 'lower_back',
-  neck: 'traps', traps: 'traps', chest: 'chest', pec: 'chest',
-  biceps: 'biceps', triceps: 'triceps', adductor: 'adductors', groin: 'adductors',
-  abs: 'abs', core: 'abs',
+  knee: 'quads',
+  knees: 'quads',
+  quad: 'quads',
+  quads: 'quads',
+  hamstring: 'hamstrings',
+  hamstrings: 'hamstrings',
+  hip: 'glutes',
+  glutes: 'glutes',
+  ankle: 'calves',
+  calf: 'calves',
+  calves: 'calves',
+  shoulder: 'shoulders',
+  shoulders: 'shoulders',
+  elbow: 'triceps',
+  wrist: 'forearms',
+  lower_back: 'lower_back',
+  lowerback: 'lower_back',
+  back: 'lower_back',
+  neck: 'traps',
+  traps: 'traps',
+  chest: 'chest',
+  pec: 'chest',
+  biceps: 'biceps',
+  triceps: 'triceps',
+  adductor: 'adductors',
+  groin: 'adductors',
+  abs: 'abs',
+  core: 'abs',
   // рус. (INJURY_LOCATIONS, после нормализации: lowercase + '_')
-  'плечо': 'shoulders', 'локоть': 'triceps', 'запястье': 'forearms', 'кисть': 'forearms',
-  'грудной_отдел': 'chest', 'поясница': 'lower_back', 'тазобедренный': 'glutes',
-  'колено': 'quads', 'голеностоп': 'calves', 'стопа': 'calves',
-  'шея': 'traps', 'предплечье': 'forearms', 'бицепс': 'biceps', 'трицепс': 'triceps',
-  'дельта': 'shoulders', 'трапеция': 'traps', 'широчайшие': 'back', 'пресс': 'abs',
-  'квадрицепс': 'quads', 'бицепс_бедра': 'hamstrings',
+  плечо: 'shoulders',
+  локоть: 'triceps',
+  запястье: 'forearms',
+  кисть: 'forearms',
+  грудной_отдел: 'chest',
+  поясница: 'lower_back',
+  тазобедренный: 'glutes',
+  колено: 'quads',
+  голеностоп: 'calves',
+  стопа: 'calves',
+  шея: 'traps',
+  предплечье: 'forearms',
+  бицепс: 'biceps',
+  трицепс: 'triceps',
+  дельта: 'shoulders',
+  трапеция: 'traps',
+  широчайшие: 'back',
+  пресс: 'abs',
+  квадрицепс: 'quads',
+  бицепс_бедра: 'hamstrings',
 };
 
 /** Травмы профиля «Здоровье» → Injury-формат BB (мягкая разгрузка, тяжёлые — исключение). */
@@ -200,7 +274,9 @@ function healthInjuriesToTraining(list: unknown): TrainingProfile['injuries'] {
   for (const raw of list) {
     if (!raw || typeof raw !== 'object') continue;
     const r = raw as any;
-    const locRaw = String(r.location || r.muscle || '').toLowerCase().trim();
+    const locRaw = String(r.location || r.muscle || '')
+      .toLowerCase()
+      .trim();
     const loc = locRaw.replace(/\s+/g, '_');
     const muscle = HEALTH_LOCATION_TO_MUSCLE[loc];
     if (!muscle) continue;
@@ -233,57 +309,116 @@ function mergeInjuries(...lists: TrainingProfile['injuries'][]): TrainingProfile
   return out;
 }
 
-export function saveTrainingProfile(p: TrainingProfile): void {
-  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* ignore */ }
+/**
+ * На свежей установке вызовы вида `saveTrainingProfile({ ...loadTrainingProfile(), patch })`
+ * несут в объекте весь DEFAULT_PROFILE (вес 80 / ПМ 120-100-140 / сон 7). Если
+ * поле равно дефолту, его не пишем: после перезагрузки чтение всё равно даст
+ * то же значение по умолчанию, а в he_profile_v2 не появятся «введённые» демо-числа.
+ */
+function stripUnchangedDefaults(p: TrainingProfile): TrainingProfile {
+  const out: any = { ...p };
+  const def = DEFAULT_PROFILE;
+  if (out.bodyWeight === def.bodyWeight) delete out.bodyWeight;
+  if (out.goal === def.goal) delete out.goal;
+  if (out.level === def.level) delete out.level;
+  if (out.trainingYears === def.trainingYears) delete out.trainingYears;
+  if (out.daysPerWeek === def.daysPerWeek) delete out.daysPerWeek;
+  if (out.recovery === def.recovery) delete out.recovery;
+  if (out.fatigue === def.fatigue) delete out.fatigue;
+  if (out.sleepHours === def.sleepHours) delete out.sleepHours;
+  if (out.stressLevel === def.stressLevel) delete out.stressLevel;
+  if (out.pmSquat === def.pmSquat) delete out.pmSquat;
+  if (out.pmBench === def.pmBench) delete out.pmBench;
+  if (out.pmDead === def.pmDead) delete out.pmDead;
+  if (out.loadStrategy === def.loadStrategy) delete out.loadStrategy;
+  if (out.planMode === def.planMode) delete out.planMode;
+  if (out.courseIntensity === def.courseIntensity) delete out.courseIntensity;
+  if (out.platePreset === def.platePreset) delete out.platePreset;
+  if (out.avoidAxialLoad === def.avoidAxialLoad) delete out.avoidAxialLoad;
+  if (out.onCourse === def.onCourse) delete out.onCourse;
+  if (JSON.stringify(out.workMax) === JSON.stringify(def.workMax)) delete out.workMax;
+  if (JSON.stringify(out.equipment) === JSON.stringify(def.equipment)) delete out.equipment;
+  for (const k of [
+    'weakPoints',
+    'favoriteExercises',
+    'excludedExercises',
+    'mobilityRestrictions',
+    'bbPeds',
+    'injuries',
+  ]) {
+    if (Array.isArray(out[k]) && out[k].length === 0) delete out[k];
+  }
+  return out as TrainingProfile;
+}
+
+export function saveTrainingProfile(p: TrainingProfile): boolean {
+  // Свежая установка: не тащим дефолтные числа/списки в хранилище.
+  const src: TrainingProfile = hasStoredProfile() ? p : stripUnchangedDefaults(p);
+  let legacyOk = false;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(src));
+    legacyOk = true;
+  } catch {
+    /* ignore */
+  }
   // P1-fix (Aug 5): Sync в UnifiedSettings через updateProfile (а не напрямую через localStorage)
   // — чтобы сработали sectionVersions, notifyAll, useDataLink, useProfileSection.
   try {
-    const cur = getProfile();
-    const next: any = JSON.parse(JSON.stringify(cur.settings || {}));
+    // Свежая установка: getProfile() для чтения отдаёт seeded-демо-дефолты
+    // (30 лет / 70 кг / 15% жира / демо-ПМ) — их нельзя утаскивать в первую
+    // запись. База — пустые настройки + реальные поля карточки тренера.
+    const cur = hasStoredProfile() ? getProfile() : null;
+    const next: any = JSON.parse(JSON.stringify(cur ? cur.settings || {} : getFreshInstallSettings()));
     if (!next.personal) next.personal = {};
     if (!next.training) next.training = {};
     if (!next.lifestyle) next.lifestyle = {};
     if (!next.pharma) next.pharma = {};
-    if (p.bodyWeight) next.personal.weight = p.bodyWeight;
-    if (p.goal) next.training.primaryGoal = p.goal as any;
-    if (p.trainingFocus) next.training.trainingFocus = p.trainingFocus;
-    if (p.level) next.training.level = p.level as any;
-    if (p.trainingYears !== undefined) next.training.experience = p.trainingYears;
-    if (p.daysPerWeek) next.training.daysPerWeek = p.daysPerWeek;
-    if (p.recovery) next.training.recovery = p.recovery;
-    if (p.fatigue !== undefined) next.lifestyle.fatigueLevel = p.fatigue;
-    if (p.sleepHours) next.lifestyle.sleepHours = p.sleepHours;
-    if (p.stressLevel) next.lifestyle.stressLevel = p.stressLevel;
-    if (p.weakPoints) next.training.weakPoints = p.weakPoints;
-    (next.training as any).favoriteExercises = p.favoriteExercises ?? [];
-    (next.training as any).excludedExercises = p.excludedExercises ?? [];
-    if (p.avoidAxialLoad !== undefined) (next.training as any).avoidAxialLoad = p.avoidAxialLoad;
-    if (p.equipment) next.training.equipment = p.equipment;
+    if (src.bodyWeight) next.personal.weight = src.bodyWeight;
+    if (src.goal) next.training.primaryGoal = src.goal as any;
+    if (src.trainingFocus) next.training.trainingFocus = src.trainingFocus;
+    if (src.level) next.training.level = src.level as any;
+    if (src.trainingYears !== undefined) next.training.experience = src.trainingYears;
+    if (src.daysPerWeek) next.training.daysPerWeek = src.daysPerWeek;
+    if (src.recovery) next.training.recovery = src.recovery;
+    if (src.fatigue !== undefined) next.lifestyle.fatigueLevel = src.fatigue;
+    if (src.sleepHours) next.lifestyle.sleepHours = src.sleepHours;
+    if (src.stressLevel) next.lifestyle.stressLevel = src.stressLevel;
+    if (src.weakPoints) next.training.weakPoints = src.weakPoints;
+    if (src.favoriteExercises !== undefined) (next.training as any).favoriteExercises = src.favoriteExercises;
+    if (src.excludedExercises !== undefined) (next.training as any).excludedExercises = src.excludedExercises;
+    if (src.avoidAxialLoad !== undefined) (next.training as any).avoidAxialLoad = src.avoidAxialLoad;
+    if (src.equipment) next.training.equipment = src.equipment;
     // Аудит 2026-11: persist полей BB-режима (раньше жили только в legacy-ключе
     // и терялись при чтении UnifiedSettings после F5).
-    if (p.planMode) (next.training as any).planMode = p.planMode;
-    if (p.bbCycleId !== undefined) (next.training as any).bbCycleId = p.bbCycleId;
-    (next.training as any).onCourse = !!p.onCourse;
-    (next.training as any).bbPeds = p.bbPeds ?? [];
-    if (p.pedDoses && typeof p.pedDoses === 'object') (next.training as any).pedDoses = p.pedDoses;
-    if (p.courseIntensity) (next.training as any).courseIntensity = p.courseIntensity;
-    if (p.injuries) (next.training as any).injuries = p.injuries;
-    if (p.loadStrategy) (next.training as any).loadStrategy = p.loadStrategy;
-    if (p.bodyweightCapability) (next.training as any).bodyweightCapability = p.bodyweightCapability;
-    (next.training as any).mobilityRestrictions = p.mobilityRestrictions ?? [];
+    if (src.planMode) (next.training as any).planMode = src.planMode;
+    if (src.bbCycleId !== undefined) (next.training as any).bbCycleId = src.bbCycleId;
+    if (src.onCourse !== undefined) (next.training as any).onCourse = !!src.onCourse;
+    if (src.bbPeds !== undefined) (next.training as any).bbPeds = src.bbPeds;
+    if (src.pedDoses && typeof src.pedDoses === 'object') (next.training as any).pedDoses = src.pedDoses;
+    if (src.courseIntensity) (next.training as any).courseIntensity = src.courseIntensity;
+    if (src.injuries) (next.training as any).injuries = src.injuries;
+    if (src.loadStrategy) (next.training as any).loadStrategy = src.loadStrategy;
+    if (src.bodyweightCapability) (next.training as any).bodyweightCapability = src.bodyweightCapability;
+    if (src.mobilityRestrictions !== undefined) (next.training as any).mobilityRestrictions = src.mobilityRestrictions;
     // Аудит 2026-11 (BB-22): параметры шага «Параметры» пишем явно — иначе
     // очистка поля (% жира) оставляла старое значение в профиле навсегда.
-    (next.training as any).platePreset = p.platePreset ?? 'standard';
-    (next.training as any).targetBodyFat = Number.isFinite(p.targetBodyFat) ? p.targetBodyFat : undefined;
-    if (p.pmSquat) next.training.pmSquat = p.pmSquat;
-    if (p.pmBench) next.training.pmBench = p.pmBench;
-    if (p.pmDead) next.training.pmDeadlift = p.pmDead;
-    if (p.workMax) next.training.workMax = { ...(next.training.workMax || {}), ...p.workMax };
-    if (p.pharmaCoursesCount) next.pharma.totalCycles = p.pharmaCoursesCount;
-    if (p.monthsSinceLastCourse) next.pharma.monthsSinceLastCourse = p.monthsSinceLastCourse;
-    if (p.totalYearsOnPharma) next.pharma.yearsOnGear = p.totalYearsOnPharma;
+    if (src.platePreset !== undefined) (next.training as any).platePreset = src.platePreset ?? 'standard';
+    if (src.targetBodyFat !== undefined || hasStoredProfile()) {
+      (next.training as any).targetBodyFat = Number.isFinite(src.targetBodyFat) ? src.targetBodyFat : undefined;
+    }
+    if (src.pmSquat) next.training.pmSquat = src.pmSquat;
+    if (src.pmBench) next.training.pmBench = src.pmBench;
+    if (src.pmDead) next.training.pmDeadlift = src.pmDead;
+    if (src.workMax) next.training.workMax = { ...(next.training.workMax || {}), ...src.workMax };
+    if (src.pharmaCoursesCount) next.pharma.totalCycles = src.pharmaCoursesCount;
+    if (src.monthsSinceLastCourse) next.pharma.monthsSinceLastCourse = src.monthsSinceLastCourse;
+    if (src.totalYearsOnPharma) next.pharma.yearsOnGear = src.totalYearsOnPharma;
     updateProfile({ settings: next });
-  } catch { /* silent */ }
+    return legacyOk;
+  } catch {
+    /* silent */
+    return false;
+  }
 }
 
 /**
@@ -295,7 +430,9 @@ export function saveTrainingProfile(p: TrainingProfile): void {
  * Дефолт профиля — `false`, поэтому `false` здесь НЕ означает «фаза off»: фазу
  * off выражает пустой список препаратов (и прямой `onCourse:false` в движке).
  */
-export function explicitOnCourseFor(prof: { onCourse?: boolean; bbPeds?: string[] } | null | undefined): boolean | undefined {
+export function explicitOnCourseFor(
+  prof: { onCourse?: boolean; bbPeds?: string[] } | null | undefined,
+): boolean | undefined {
   if (!prof) return undefined;
   if (Array.isArray(prof.bbPeds) && prof.bbPeds.length > 0) return undefined;
   return prof.onCourse === true ? true : undefined;
@@ -304,9 +441,26 @@ export function explicitOnCourseFor(prof: { onCourse?: boolean; bbPeds?: string[
 /** Хук: [profile, update]. update(patch) сливает patch и сохраняет. */
 export function useTrainingProfile(): [TrainingProfile, (patch: Partial<TrainingProfile>) => void] {
   const [profile, setProfile] = useState<TrainingProfile>(() => loadTrainingProfile());
-  useEffect(() => { saveTrainingProfile(profile); }, [profile]);
+  // Не сохраняем на монтировании: loadTrainingProfile() для чтения отдаёт
+  // DEFAULT_PROFILE (демо-ПМ/вес/сон), и автосейв первого рендера утаскивал бы
+  // эти числа в he_profile_v2 как введённые пользователем. Пишем только когда
+  // профиль реально изменили (update создаёт новый объект).
+  const lastSavedRef = useRef<TrainingProfile | null>(null);
+  useEffect(() => {
+    if (lastSavedRef.current === null) {
+      lastSavedRef.current = profile;
+      return;
+    }
+    if (lastSavedRef.current === profile) return;
+    saveTrainingProfile(profile);
+    lastSavedRef.current = profile;
+  }, [profile]);
   const update = useCallback((patch: Partial<TrainingProfile>) => {
-    setProfile(prev => ({ ...prev, ...patch, workMax: patch.workMax ? { ...prev.workMax, ...patch.workMax } : prev.workMax }));
+    setProfile((prev) => ({
+      ...prev,
+      ...patch,
+      workMax: patch.workMax ? { ...prev.workMax, ...patch.workMax } : prev.workMax,
+    }));
   }, []);
   return [profile, update];
 }

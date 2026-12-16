@@ -473,12 +473,14 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   /**
    * Рабочая область: выбранный день или умный список (TickTick smart list).
    * Умный список заменяет день, пока его не сбросят кликом по дате.
+   * Поиск в режиме «День» идёт по всем дням, а не только по выбранной дате.
    */
+  const globalSearch = smart === 'all' && query.trim().length > 0;
   const scopeTasks = useMemo(() => {
     const base = filterCoachTasks(store, {
       smart: smart === 'all' ? undefined : smart,
-      from: smart === 'all' ? selected : undefined,
-      to: smart === 'all' ? selected : undefined,
+      from: smart === 'all' && !globalSearch ? selected : undefined,
+      to: smart === 'all' && !globalSearch ? selected : undefined,
       list: filterList,
       priority: filterPriority,
       tags: filterTags,
@@ -487,14 +489,28 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       today,
     }).filter(matchesAthleteFilter);
     return sortBy === 'smart' ? base : sortCoachTasksBy(base, sortBy);
-  }, [store, smart, selected, filterList, filterPriority, filterTags, query, showDone, sortBy, today, athleteFilter]);
+  }, [
+    store,
+    smart,
+    selected,
+    filterList,
+    filterPriority,
+    filterTags,
+    query,
+    showDone,
+    sortBy,
+    today,
+    athleteFilter,
+    globalSearch,
+  ]);
   const listChipCounts = useMemo(() => {
-    // Счётчик списка — по текущему дню/умному списку, а не по всем дням:
-    // иначе цифра на чипе не совпадает с тем, что видно после нажатия.
+    // Счётчик списка — по текущему дню/умному списку (а при поиске по всем
+    // дням — по всей выдаче), иначе цифра на чипе не совпадает с тем, что
+    // видно после нажатия.
     const base = filterCoachTasks(store, {
       smart: smart === 'all' ? undefined : smart,
-      from: smart === 'all' ? selected : undefined,
-      to: smart === 'all' ? selected : undefined,
+      from: smart === 'all' && !globalSearch ? selected : undefined,
+      to: smart === 'all' && !globalSearch ? selected : undefined,
       priority: filterPriority,
       tags: filterTags,
       query,
@@ -504,14 +520,14 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     const out = { all: base.length, inbox: 0, training: 0, health: 0, work: 0, personal: 0 };
     for (const t of base) out[coachTaskList(t)] += 1;
     return out;
-  }, [store, smart, selected, filterPriority, filterTags, query, showDone, today, athleteFilter]);
+  }, [store, smart, selected, filterPriority, filterTags, query, showDone, today, athleteFilter, globalSearch]);
   // Прогресс не должен зависеть от «скрыть сделанные»: иначе две закрытые
   // задачи дают «0/5 сделано». Считаем по тем же фильтрам, но со всеми.
   const scopeProgress = useMemo(() => {
     const all = filterCoachTasks(store, {
       smart: smart === 'all' ? undefined : smart,
-      from: smart === 'all' ? selected : undefined,
-      to: smart === 'all' ? selected : undefined,
+      from: smart === 'all' && !globalSearch ? selected : undefined,
+      to: smart === 'all' && !globalSearch ? selected : undefined,
       list: filterList,
       priority: filterPriority,
       tags: filterTags,
@@ -520,19 +536,19 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       today,
     }).filter(matchesAthleteFilter);
     return { done: all.filter((t) => t.done).length, total: all.length };
-  }, [store, smart, selected, filterList, filterPriority, filterTags, query, today, athleteFilter]);
+  }, [store, smart, selected, filterList, filterPriority, filterTags, query, today, athleteFilter, globalSearch]);
   // Сколько задач в этой области прячет именно фильтр (а не «сделано»):
   // пустой экран не должен притворяться «на этот день задач нет».
   const unfilteredTotal = useMemo(
     () =>
       filterCoachTasks(store, {
         smart: smart === 'all' ? undefined : smart,
-        from: smart === 'all' ? selected : undefined,
-        to: smart === 'all' ? selected : undefined,
+        from: smart === 'all' && !globalSearch ? selected : undefined,
+        to: smart === 'all' && !globalSearch ? selected : undefined,
         includeDone: true,
         today,
       }).filter(matchesAthleteFilter).length,
-    [store, smart, selected, today, athleteFilter],
+    [store, smart, selected, today, athleteFilter, globalSearch],
   );
   const filtersActive =
     filterList !== 'all' ||
@@ -547,13 +563,13 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const allTags = useMemo(() => {
     const base = filterCoachTasks(store, {
       smart: smart === 'all' ? undefined : smart,
-      from: smart === 'all' ? selected : undefined,
-      to: smart === 'all' ? selected : undefined,
+      from: smart === 'all' && !globalSearch ? selected : undefined,
+      to: smart === 'all' && !globalSearch ? selected : undefined,
       includeDone: smart === 'done' ? true : showDone,
       today,
     }).filter(matchesAthleteFilter);
     return collectCoachTags({ version: 1, items: base }, { includeDone: true });
-  }, [store, smart, selected, showDone, today, athleteFilter]);
+  }, [store, smart, selected, showDone, today, athleteFilter, globalSearch]);
   // Активный тег может исчезнуть из видимого дня — тогда его чип с нулём
   // всё равно показываем, иначе фильтр «залипает» без кнопки сброса.
   const tagChips = useMemo(() => {
@@ -604,8 +620,11 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     };
   }, [title, today]);
   const quickHints = useMemo(() => (title.trim() ? coachQuickAddHints(quick, today) : []), [quick, title, today]);
-  const scopeLabel =
-    smart === 'all' ? fmtHuman(selected) : (COACH_SMART_LISTS.find((s) => s.id === smart)?.label ?? 'Все');
+  const scopeLabel = globalSearch
+    ? 'Поиск по всем дням'
+    : smart === 'all'
+      ? fmtHuman(selected)
+      : (COACH_SMART_LISTS.find((s) => s.id === smart)?.label ?? 'Все');
   const detailTask = detailId ? (store.items.find((t) => t.id === detailId) ?? null) : null;
   // Границы ручного порядка: на первом/последнем месте кнопка честно выключается,
   // а не делает вид, что что-то сдвинула.
@@ -1138,14 +1157,15 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             {t.title}
           </div>
           {(smart !== 'all' ||
+            globalSearch ||
             coachTaskList(t) !== 'inbox' ||
             coachTaskRepeat(t) !== 'none' ||
             tags.length > 0 ||
             sub.total > 0 ||
             t.reminder) && (
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 5 }}>
-              {/* В умном списке строки из разных дней — дата обязана быть видна. */}
-              {smart !== 'all' && (
+              {/* В умном списке и в поиске по всем дням строки из разных дней — дата обязана быть видна. */}
+              {(smart !== 'all' || globalSearch) && (
                 <span
                   data-planner="task-date"
                   title={fmtHuman(t.date)}
@@ -1527,17 +1547,30 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }} data-planner="smart-lists">
           {COACH_SMART_LISTS.map((s) => {
             const active = smart === s.id;
+            const dayChip = s.id === 'all';
+            const chipCount = smartCounts[s.id];
             return (
               <button
                 key={s.id}
                 type="button"
                 onClick={() => selectSmart(s.id)}
                 aria-pressed={active}
-                title={s.id === 'all' ? 'Задачи выбранного дня' : s.hint}
+                aria-label={dayChip ? `День: задач в выбранном дне — ${chipCount}` : undefined}
+                title={
+                  dayChip
+                    ? globalSearch
+                      ? 'Задачи выбранного дня (сейчас поиск идёт по всем дням)'
+                      : 'Задачи выбранного дня'
+                    : s.hint
+                }
                 data-planner="smart-chip"
                 data-smart={s.id}
                 data-active={active}
-                data-count={smartCounts[s.id]}
+                data-count={chipCount}
+                // Счётчик «Дня» всегда дневной, даже во время глобального
+                // поиска: он не притворяется числом результатов по всем дням.
+                data-count-scope={dayChip ? 'day' : 'smart'}
+                data-global-search={dayChip && globalSearch ? 'true' : undefined}
                 style={{
                   minHeight: 36,
                   padding: '6px 11px',
@@ -1550,10 +1583,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                   color: active ? '#fff' : colors.textMuted,
                 }}
               >
-                {s.id === 'all' ? 'День' : s.label}
-                <span style={{ opacity: 0.6, marginLeft: 5, fontVariantNumeric: 'tabular-nums' }}>
-                  {smartCounts[s.id]}
-                </span>
+                {dayChip ? 'День' : s.label}
+                <span style={{ opacity: 0.6, marginLeft: 5, fontVariantNumeric: 'tabular-nums' }}>{chipCount}</span>
               </button>
             );
           })}
@@ -1789,7 +1820,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 4, lineHeight: 1.45 }}
           >
             {smart === 'all'
-              ? `Поиск идёт по выбранному дню — ${fmtHuman(selected)}; другие дни не затрагиваются.`
+              ? 'Поиск идёт по всем дням — выбранный день не ограничивает выдачу.'
               : `Поиск идёт внутри списка «${scopeLabel}».`}
           </div>
         )}
@@ -1996,6 +2027,39 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             {smart === 'all' && dayAgenda.length > 0 ? ` · ${dayAgenda.length} из приложения` : ''}
           </div>
         </div>
+
+        {globalSearch && (
+          <div
+            data-planner="search-all"
+            data-planner-search="all"
+            role="status"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flexWrap: 'wrap',
+              marginTop: 8,
+              padding: '6px 10px',
+              borderRadius: 10,
+              border: `1px solid ${withAlpha(BLUE, '3d')}`,
+              background: withAlpha(BLUE, '12'),
+              fontSize: 11.5,
+              color: colors.textMuted,
+            }}
+          >
+            <span style={{ flex: '1 1 auto', minWidth: 0, lineHeight: 1.45 }}>
+              Поиск по всем дням: {scopeTasks.length} — показаны все дни.
+            </span>
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              data-planner="search-clear"
+              style={{ ...btn('ghost'), minHeight: 44, padding: '6px 12px', fontSize: 11.5 }}
+            >
+              Сбросить поиск
+            </button>
+          </div>
+        )}
 
         {error === PLANNER_STORAGE_FAIL && (
           <div

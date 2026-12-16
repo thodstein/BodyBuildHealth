@@ -2,6 +2,30 @@ import type { ComprehensiveReport, ReportMetric, SupportScheduleSection } from '
 import { labValueLabelHtml } from '../core/lab-value-label';
 import type { LabBound } from '../core/lab-bound';
 
+const HTML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+function escapeHtml(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  return String(value).replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch]);
+}
+
+/**
+ * В src печатного отчёта допускаем только встроенные data:image base64 (png/jpeg/webp/gif):
+ * внешние URL, javascript: и data:text/html отклоняем. Остаток значения всё равно
+ * экранируется escapeHtml при вставке в атрибут.
+ */
+function safeReportImageSrc(value: unknown): string {
+  const raw = String(value ?? '').trim();
+  if (!/^data:image\/(?:png|jpe?g|webp|gif);base64,\S/i.test(raw)) return '';
+  return raw;
+}
+
 export function generateComprehensiveReportHTML(report: ComprehensiveReport): string {
   const { meta, sections, support, userNotes, recommendations, photos, trends } = report;
 
@@ -13,8 +37,16 @@ export function generateComprehensiveReportHTML(report: ComprehensiveReport): st
     }
     if (!status || status === 'info') return '<span style="color:#94a3b8;font-size:10px;">—</span>';
     const map: Record<string, string> = { normal: 'НОРМА', warning: 'ВНИМАНИЕ', critical: 'КРИТИЧНО', info: 'ИНФО' };
-    const colorMap: Record<string, string> = { normal: '#22c55e', warning: '#f59e0b', critical: '#ef4444', info: '#94a3b8' };
-    return `<span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;background:${colorMap[status]}22;color:${colorMap[status]};border:1px solid ${colorMap[status]}44;">${map[status]}</span>`;
+    const colorMap: Record<string, string> = {
+      normal: '#22c55e',
+      warning: '#f59e0b',
+      critical: '#ef4444',
+      info: '#94a3b8',
+    };
+    if (!Object.prototype.hasOwnProperty.call(map, status) || !Object.prototype.hasOwnProperty.call(colorMap, status)) {
+      return '<span style="color:#94a3b8;font-size:10px;">—</span>';
+    }
+    return `<span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;background:${colorMap[status]}22;color:${colorMap[status]};border:1px solid ${colorMap[status]}44;">${escapeHtml(map[status])}</span>`;
   };
 
   const formatVal = (v: number | string | null | undefined): string => {
@@ -28,7 +60,7 @@ export function generateComprehensiveReportHTML(report: ComprehensiveReport): st
   const formatLabVal = (v: number | string | null | undefined, bound?: LabBound): string => {
     const text = formatVal(v);
     if (text === '—') return text;
-    return labValueLabelHtml(text, bound);
+    return labValueLabelHtml(escapeHtml(text), bound);
   };
 
   const deltaStr = (m: ReportMetric) => {
@@ -38,8 +70,9 @@ export function generateComprehensiveReportHTML(report: ComprehensiveReport): st
     if (m.bound || m.prevBound) return '—';
     if (m.delta === undefined || m.delta === null) return '';
     const sign = m.delta > 0 ? '+' : '';
-    const pct = m.deltaPct !== undefined && m.deltaPct !== null ? ` (${m.deltaPct > 0 ? '+' : ''}${m.deltaPct.toFixed(1)}%)` : '';
-    return `${sign}${formatVal(m.delta)}${m.unit ? ` ${m.unit}` : ''}${pct}`;
+    const pct =
+      m.deltaPct !== undefined && m.deltaPct !== null ? ` (${m.deltaPct > 0 ? '+' : ''}${m.deltaPct.toFixed(1)}%)` : '';
+    return escapeHtml(`${sign}${formatVal(m.delta)}${m.unit ? ` ${m.unit}` : ''}${pct}`);
   };
 
   const deltaArrow = (m: ReportMetric) => {
@@ -49,31 +82,39 @@ export function generateComprehensiveReportHTML(report: ComprehensiveReport): st
     return '';
   };
 
-  const sectionsHTML = sections.map(section => {
-    const unprovenBound = section.metrics.filter(m => m.unproven === 'bound').length;
-    const unprovenNorm = section.metrics.filter(m => m.unproven === 'no_norm').length;
-    const unprovenTotal = unprovenBound + unprovenNorm;
-    // Проход 154: «запись без вывода» не исчезает из отчёта — под таблицей
-    // печатается счётчик с причиной, иначе «—» в статусе читается как «норма».
-    const unprovenNote = unprovenTotal > 0
-      ? `<div data-lab-unproven="${unprovenTotal}" style="font-size:9pt;color:#64748b;margin-top:4pt;">Без вывода: ${[
-          unprovenBound > 0 ? `${unprovenBound} — граница бланка не доказывает сторону` : '',
-          unprovenNorm > 0 ? `${unprovenNorm} — норма для маркера не найдена` : '',
-        ].filter(Boolean).join('; ')}</div>`
-      : '';
-    const metricsHTML = section.metrics.map(m => `
+  const sectionsHTML = sections
+    .map((section) => {
+      const unprovenBound = section.metrics.filter((m) => m.unproven === 'bound').length;
+      const unprovenNorm = section.metrics.filter((m) => m.unproven === 'no_norm').length;
+      const unprovenTotal = unprovenBound + unprovenNorm;
+      // Проход 154: «запись без вывода» не исчезает из отчёта — под таблицей
+      // печатается счётчик с причиной, иначе «—» в статусе читается как «норма».
+      const unprovenNote =
+        unprovenTotal > 0
+          ? `<div data-lab-unproven="${escapeHtml(unprovenTotal)}" style="font-size:9pt;color:#64748b;margin-top:4pt;">Без вывода: ${[
+              unprovenBound > 0 ? `${escapeHtml(unprovenBound)} — граница бланка не доказывает сторону` : '',
+              unprovenNorm > 0 ? `${escapeHtml(unprovenNorm)} — норма для маркера не найдена` : '',
+            ]
+              .filter(Boolean)
+              .join('; ')}</div>`
+          : '';
+      const metricsHTML = section.metrics
+        .map(
+          (m) => `
       <tr>
-        <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;">${m.label}</td>
+        <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;">${escapeHtml(m.label)}</td>
         <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${formatLabVal(m.prev, m.prevBound)}</td>
         <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;font-weight:600;">${formatLabVal(m.current, m.bound)}${deltaArrow(m)}</td>
         <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${deltaStr(m)}</td>
         <td style="padding:4px 8px;border:1px solid #ddd;text-align:center;">${statusBadge(m.status, m.unproven)}</td>
       </tr>
-    `).join('');
+    `,
+        )
+        .join('');
 
-    return `
+      return `
       <div style="margin-bottom:16pt;page-break-inside:avoid;">
-        <h2 style="font-size:13pt;border-left:3px solid #00e68a;padding-left:8px;margin:12pt 0 6pt;">${section.icon} ${section.title}</h2>
+        <h2 style="font-size:13pt;border-left:3px solid #00e68a;padding-left:8px;margin:12pt 0 6pt;">${escapeHtml(section.icon)} ${escapeHtml(section.title)}</h2>
         <table style="width:100%;border-collapse:collapse;">
           <thead>
             <tr style="background:#f0f0f0;">
@@ -89,20 +130,27 @@ export function generateComprehensiveReportHTML(report: ComprehensiveReport): st
         ${unprovenNote}
       </div>
     `;
-  }).join('');
+    })
+    .join('');
 
-  const courseTable = support.course.substances.map(s => `
+  const courseTable = support.course.substances
+    .map(
+      (s) => `
     <tr>
-      <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;">${s.name}</td>
-      <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${s.className || '—'}</td>
-      <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${s.doseDisplay}</td>
+      <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;">${escapeHtml(s.name)}</td>
+      <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${escapeHtml(s.className || '—')}</td>
+      <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${escapeHtml(s.doseDisplay)}</td>
       <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${s.route === 'inject' ? 'Инъекция' : 'Орально'}</td>
-      <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${s.frequency}</td>
-      <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${s.startWeek}-${s.endWeek}</td>
+      <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${escapeHtml(s.frequency)}</td>
+      <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${escapeHtml(s.startWeek)}-${escapeHtml(s.endWeek)}</td>
     </tr>
-  `).join('');
+  `,
+    )
+    .join('');
 
-  const supplementsTable = support.supplements.length > 0 ? `
+  const supplementsTable =
+    support.supplements.length > 0
+      ? `
     <h3 style="font-size:11pt;color:#666;margin:8pt 0 4pt;">💊 БАДы (${support.supplements.length})</h3>
     <table style="width:100%;border-collapse:collapse;">
       <thead><tr style="background:#fafafa;">
@@ -111,45 +159,69 @@ export function generateComprehensiveReportHTML(report: ComprehensiveReport): st
         <th style="border:1px solid #ddd;padding:3px 6px;font-size:9pt;">Доза</th>
         <th style="border:1px solid #ddd;padding:3px 6px;font-size:9pt;">Источник</th>
       </tr></thead>
-      <tbody>${support.supplements.map(s => `
+      <tbody>${support.supplements
+        .map(
+          (s) => `
         <tr>
-          <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;">${s.id}</td>
-          <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;">${s.name}</td>
-          <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${s.doseMg > 0 ? `${s.doseMg} ${s.unit}` : '—'}</td>
-          <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${s.source}</td>
+          <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;">${escapeHtml(s.id)}</td>
+          <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;">${escapeHtml(s.name)}</td>
+          <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${escapeHtml(s.doseMg > 0 ? `${s.doseMg} ${s.unit}` : '—')}</td>
+          <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${escapeHtml(s.source)}</td>
         </tr>
-      `).join('')}</tbody>
+      `,
+        )
+        .join('')}</tbody>
     </table>
-  ` : '';
+  `
+      : '';
 
-  const monitoringHTML = support.monitoring.map(m => `
+  const monitoringHTML = support.monitoring
+    .map(
+      (m) => `
     <tr>
-      <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;">${m.marker}</td>
-      <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;">${m.when}</td>
-      <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;">${m.targetRange || '—'}</td>
+      <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;">${escapeHtml(m.marker)}</td>
+      <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;">${escapeHtml(m.when)}</td>
+      <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;">${escapeHtml(m.targetRange || '—')}</td>
     </tr>
-  `).join('');
+  `,
+    )
+    .join('');
 
-  const recommendationsHTML = recommendations.map(r => {
-    const color = r.priority === 'critical' ? '#ef4444' : r.priority === 'warning' ? '#f59e0b' : '#3b82f6';
-    return `<div style="margin:4pt 0;padding:4pt 8pt;border-left:3px solid ${color};background:${color}11;font-size:10pt;">[${r.priority.toUpperCase()}] <b>${r.section}:</b> ${r.text}</div>`;
-  }).join('');
+  const recommendationsHTML = recommendations
+    .map((r) => {
+      const color = r.priority === 'critical' ? '#ef4444' : r.priority === 'warning' ? '#f59e0b' : '#3b82f6';
+      const priority = escapeHtml(String(r.priority ?? '').toUpperCase());
+      return `<div style="margin:4pt 0;padding:4pt 8pt;border-left:3px solid ${color};background:${color}11;font-size:10pt;">[${priority}] <b>${escapeHtml(r.section)}:</b> ${escapeHtml(r.text)}</div>`;
+    })
+    .join('');
 
-  const photosHTML = photos && photos.length > 0 ? `
+  const photosHTML =
+    photos && photos.length > 0
+      ? `
     <div style="margin-bottom:16pt;page-break-inside:avoid;">
       <h2 style="font-size:13pt;border-left:3px solid #ec4899;padding-left:8px;margin:12pt 0 6pt;">📸 Фото прогресса</h2>
       <div style="display:flex;flex-wrap:wrap;gap:8pt;">
-        ${photos.map(p => `
+        ${photos
+          .map((p) => {
+            // В отчёт печатаем только реальные data:image base64 — внешние URL,
+            // javascript: и data:text/html в src не допускаем даже экранированными.
+            const src = safeReportImageSrc(p.dataUrl);
+            if (!src) return '';
+            return `
           <div style="width:45%;">
-            <img src="${p.dataUrl}" style="width:100%;border-radius:6px;border:1px solid #ccc;" />
-            <div style="font-size:9pt;color:#666;margin-top:2px;">${p.date} ${p.label || ''}</div>
+            <img src="${escapeHtml(src)}" style="width:100%;border-radius:6px;border:1px solid #ccc;" />
+            <div style="font-size:9pt;color:#666;margin-top:2px;">${escapeHtml(p.date)} ${escapeHtml(p.label || '')}</div>
           </div>
-        `).join('')}
+        `;
+          })
+          .join('')}
       </div>
     </div>
-  ` : '';
+  `
+      : '';
 
-  const trendsHTML = trends ? `
+  const trendsHTML = trends
+    ? `
     <div style="margin-bottom:16pt;page-break-inside:avoid;">
       <h2 style="font-size:13pt;border-left:3px solid #06b6d4;padding-left:8px;margin:12pt 0 6pt;">📈 Тренды по неделям</h2>
       <table style="width:100%;border-collapse:collapse;">
@@ -161,46 +233,53 @@ export function generateComprehensiveReportHTML(report: ComprehensiveReport): st
           <th style="border:1px solid #ddd;padding:4px 8px;font-size:9pt;text-align:center;">Риск</th>
         </tr></thead>
         <tbody>
-          ${trends.weightWeekly.map((w, i) => `
+          ${trends.weightWeekly
+            .map(
+              (w, i) => `
             <tr>
-              <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;font-weight:600;">${w.week}</td>
-              <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${w.kg ? w.kg.toFixed(1) : '—'}</td>
-              <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${trends.hrvWeekly[i]?.avg ? Math.round(trends.hrvWeekly[i].avg) : '—'}</td>
-              <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${trends.volumeWeekly[i]?.tonnes ? trends.volumeWeekly[i].tonnes.toFixed(1) : '—'}</td>
-              <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${trends.riskWeekly[i]?.score ? Math.round(trends.riskWeekly[i].score) : '—'}</td>
+              <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;font-weight:600;">${escapeHtml(w.week)}</td>
+              <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${escapeHtml(w.kg ? w.kg.toFixed(1) : '—')}</td>
+              <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${escapeHtml(trends.hrvWeekly[i]?.avg ? Math.round(trends.hrvWeekly[i].avg) : '—')}</td>
+              <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${escapeHtml(trends.volumeWeekly[i]?.tonnes ? trends.volumeWeekly[i].tonnes.toFixed(1) : '—')}</td>
+              <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${escapeHtml(trends.riskWeekly[i]?.score ? Math.round(trends.riskWeekly[i].score) : '—')}</td>
             </tr>
-          `).join('')}
+          `,
+            )
+            .join('')}
         </tbody>
       </table>
     </div>
-  ` : '';
+  `
+    : '';
 
-  const pedRiskHTML = report.pedRisk ? `
+  const pedRiskHTML = report.pedRisk
+    ? `
     <div style="margin-bottom:16pt;page-break-inside:avoid;">
       <h2 style="font-size:13pt;border-left:3px solid #f97316;padding-left:8px;margin:12pt 0 6pt;">🛡️ Риск-оценка PED</h2>
       <table style="width:100%;border-collapse:collapse;">
         <tr>
           <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;"><b>Риск до поддержки</b></td>
-          <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${report.pedRisk.riskBefore} баллов</td>
+          <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${escapeHtml(report.pedRisk.riskBefore)} баллов</td>
         </tr>
         <tr>
           <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;"><b>Риск после поддержки</b></td>
-          <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${report.pedRisk.riskAfter} баллов</td>
+          <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${escapeHtml(report.pedRisk.riskAfter)} баллов</td>
         </tr>
         <tr>
           <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;"><b>Снижение риска</b></td>
-          <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${report.pedRisk.riskBefore > 0 ? Math.round((1 - report.pedRisk.riskAfter / report.pedRisk.riskBefore) * 100) : 0}%</td>
+          <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${escapeHtml(report.pedRisk.riskBefore > 0 ? Math.round((1 - report.pedRisk.riskAfter / report.pedRisk.riskBefore) * 100) : 0)}%</td>
         </tr>
       </table>
-      ${report.pedRisk.subs && report.pedRisk.subs.length > 0 ? `<div style="margin-top:6pt;font-size:10pt;color:#666;"><b>Активные БАД:</b> ${report.pedRisk.subs.join(', ')}</div>` : ''}
+      ${report.pedRisk.subs && report.pedRisk.subs.length > 0 ? `<div style="margin-top:6pt;font-size:10pt;color:#666;"><b>Активные БАД:</b> ${escapeHtml(report.pedRisk.subs.join(', '))}</div>` : ''}
     </div>
-  ` : '';
+  `
+    : '';
 
   return `<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Health Report — ${meta.userName}</title>
+  <title>Health Report — ${escapeHtml(meta.userName)}</title>
   <style>
     @page { size: A4; margin: 15mm; }
     body { font-family: Georgia, 'Times New Roman', serif; font-size: 11pt; line-height: 1.4; color: #111; max-width: 850px; margin: 0 auto; padding: 20px; }
@@ -216,34 +295,38 @@ export function generateComprehensiveReportHTML(report: ComprehensiveReport): st
   </style>
 </head>
 <body>
-  <h1>📊 Комплексный отчёт | ${meta.type === 'weekly' ? 'Неделя' : 'Месяц'} | ${meta.dateFrom} — ${meta.dateTo}</h1>
+  <h1>📊 Комплексный отчёт | ${meta.type === 'weekly' ? 'Неделя' : 'Месяц'} | ${escapeHtml(meta.dateFrom)} — ${escapeHtml(meta.dateTo)}</h1>
   <div style="margin-bottom:12px;font-size:10pt;color:#666;">
-    <b>Пациент:</b> ${meta.userName} | <b>Возраст:</b> ${meta.age || '—'} | <b>Пол:</b> ${meta.sex === 'male' ? '♂' : meta.sex === 'female' ? '♀' : '—'} |
+    <b>Пациент:</b> ${escapeHtml(meta.userName)} | <b>Возраст:</b> ${escapeHtml(meta.age || '—')} | <b>Пол:</b> ${meta.sex === 'male' ? '♂' : meta.sex === 'female' ? '♀' : '—'} |
     <b>Период:</b> ${meta.period === 'mass' ? 'Набор' : meta.period === 'cut' ? 'Сушка' : 'Поддержание'} |
-    ${meta.courseWeek ? `<b>Курс:</b> Неделя ${meta.courseWeek}${meta.coursePhase ? ` (${meta.coursePhase})` : ''}` : ''}
+    ${meta.courseWeek ? `<b>Курс:</b> Неделя ${escapeHtml(meta.courseWeek)}${meta.coursePhase ? ` (${escapeHtml(meta.coursePhase)})` : ''}` : ''}
   </div>
 
   ${sectionsHTML}
 
   <div style="margin-bottom:16pt;page-break-inside:avoid;">
     <h2 style="font-size:13pt;border-left:3px solid #f59e0b;padding-left:8px;margin:12pt 0 6pt;">💉 Курс ААС</h2>
-    ${support.course.isActive ? `
-      <div style="font-size:10pt;margin-bottom:6pt;"><b>Старт:</b> ${support.course.startDate} | <b>Неделя:</b> ${support.course.weekCurrent} из ${support.course.weekTotal} | <b>Фаза:</b> ${support.course.phase}</div>
+    ${
+      support.course.isActive
+        ? `
+      <div style="font-size:10pt;margin-bottom:6pt;"><b>Старт:</b> ${escapeHtml(support.course.startDate)} | <b>Неделя:</b> ${escapeHtml(support.course.weekCurrent)} из ${escapeHtml(support.course.weekTotal)} | <b>Фаза:</b> ${escapeHtml(support.course.phase)}</div>
       <table style="width:100%;border-collapse:collapse;">
         <thead><tr style="background:#f0f0f0;"><th style="border:1px solid #ddd;padding:4px 8px;">Вещество</th><th style="border:1px solid #ddd;padding:4px 8px;">Класс</th><th style="border:1px solid #ddd;padding:4px 8px;">Доза</th><th style="border:1px solid #ddd;padding:4px 8px;">Путь</th><th style="border:1px solid #ddd;padding:4px 8px;">Кратность</th><th style="border:1px solid #ddd;padding:4px 8px;">Недели</th></tr></thead>
         <tbody>${courseTable}</tbody>
       </table>
-    ` : '<div style="font-size:10pt;color:#666;">Курс не активен</div>'}
+    `
+        : '<div style="font-size:10pt;color:#666;">Курс не активен</div>'
+    }
   </div>
 
   <div style="margin-bottom:16pt;page-break-inside:avoid;">
     <h2 style="font-size:13pt;border-left:3px solid #00e68a;padding-left:8px;margin:12pt 0 6pt;">💊 Поддержка</h2>
     ${supplementsTable}
     <div style="margin-top:8pt;font-size:10pt;">
-      <b>Лекарства:</b> ${support.medications.map(m => `${m.name} ${m.doseMg}${m.unit} ${m.frequency}`).join('; ') || 'Нет'}
+      <b>Лекарства:</b> ${support.medications.map((m) => escapeHtml(`${m.name} ${m.doseMg}${m.unit} ${m.frequency}`)).join('; ') || 'Нет'}
     </div>
     <div style="margin-top:8pt;font-size:10pt;">
-      <b>Нагрузка:</b> ${support.pillBurden.totalSubstances} веществ, ~${support.pillBurden.pillsPerDay} таб/день (${support.pillBurden.morning}+${support.pillBurden.afternoon}+${support.pillBurden.evening}) | ${support.pillBurden.feasibility}
+      <b>Нагрузка:</b> ${escapeHtml(support.pillBurden.totalSubstances)} веществ, ~${escapeHtml(support.pillBurden.pillsPerDay)} таб/день (${escapeHtml(support.pillBurden.morning)}+${escapeHtml(support.pillBurden.afternoon)}+${escapeHtml(support.pillBurden.evening)}) | ${escapeHtml(support.pillBurden.feasibility)}
     </div>
   </div>
 
@@ -266,11 +349,11 @@ export function generateComprehensiveReportHTML(report: ComprehensiveReport): st
 
   <div style="margin-bottom:16pt;page-break-inside:avoid;">
     <h2 style="font-size:13pt;border-left:3px solid #8b5cf6;padding-left:8px;margin:12pt 0 6pt;">📝 Дополнительные сведения</h2>
-    <div class="notes-box">${userNotes || 'Запишите всё, что считаете важным для врача: стресс, изменения сна, диеты, побочные эффекты, вопросы...'}</div>
+    <div class="notes-box">${userNotes ? escapeHtml(userNotes) : 'Запишите всё, что считаете важным для врача: стресс, изменения сна, диеты, побочные эффекты, вопросы...'}</div>
   </div>
 
   <div class="footer">
-    Сформировано автоматически | ${new Date().toLocaleString('ru-RU')} | Health Engine TZ v2 | Для передачи курирующему врачу
+    Сформировано автоматически | ${escapeHtml(new Date().toLocaleString('ru-RU'))} | Health Engine TZ v2 | Для передачи курирующему врачу
   </div>
 
   <div class="no-print" style="margin-top:12pt;padding:8pt;background:#f5f5f5;border-radius:8px;font-size:9pt;color:#666;">

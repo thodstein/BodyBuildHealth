@@ -190,6 +190,8 @@ export interface ProgramApplyResult {
   written: number;
   removed: number;
   error: 'empty' | 'invalid' | 'storage' | null;
+  /** При ошибке записи: true — прежние значения восстановлены (данные атлета не изменились). */
+  rolledBack?: boolean;
 }
 
 /**
@@ -213,33 +215,59 @@ export function applyProgramBundle(
   }
   const bundle = parsed.bundle;
   const mode = opts.mode ?? 'replace';
-  let removed = 0;
-  if (mode === 'replace') {
-    for (const key of PROGRAM_KEYS) {
-      if (bundle.keys[key]) continue;
+  const newKeys = PROGRAM_KEYS.filter((key) => !!bundle.keys[key]);
+  const staleKeys = mode === 'replace' ? PROGRAM_KEYS.filter((key) => !bundle.keys[key]) : [];
+  const affectedKeys = mode === 'replace' ? PROGRAM_KEYS : newKeys;
+
+  // Бэкап всех затрагиваемых ключей ДО записи: если хранилище откажет на
+  // середине (квота), вернём прежние значения, а не оставим полу-программу.
+  const backups: { key: string; prev: string | null }[] = [];
+  try {
+    for (const key of affectedKeys) {
       const physical = toPhysicalKey(spaceId, key);
+      backups.push({ key: physical, prev: storage.getItem(physical) });
+    }
+  } catch {
+    return { written: 0, removed: 0, error: 'storage', rolledBack: true };
+  }
+  const restoreBackups = (): boolean => {
+    let ok = true;
+    for (const { key, prev } of backups) {
       try {
+        const cur = storage.getItem(key);
+        if (cur === prev) continue;
+        if (prev === null) storage.removeItem(key);
+        else storage.setItem(key, prev);
+        if (storage.getItem(key) !== prev) ok = false;
+      } catch {
+        ok = false;
+      }
+    }
+    return ok;
+  };
+
+  let written = 0;
+  let removed = 0;
+  try {
+    // Сначала пишем новые ключи, и только потом снимаем устаревшие: при сбое
+    // записи старые ключи ещё на месте, и откат не оставляет «дыр».
+    for (const key of newKeys) {
+      storage.setItem(toPhysicalKey(spaceId, key), bundle.keys[key] as string);
+      written++;
+    }
+    if (mode === 'replace') {
+      for (const key of staleKeys) {
+        const physical = toPhysicalKey(spaceId, key);
         if (storage.getItem(physical) !== null) {
           storage.removeItem(physical);
           removed++;
         }
-      } catch {
-        return { written: 0, removed, error: 'storage' };
       }
     }
-  }
-  let written = 0;
-  for (const key of PROGRAM_KEYS) {
-    const raw = bundle.keys[key];
-    if (!raw) continue;
-    try {
-      storage.setItem(toPhysicalKey(spaceId, key), raw);
-      written++;
-    } catch {
-      // Частичная запись честно сообщается как ошибка: тренер повторит или
-      // выберет другого атлета, а не будет думать, что всё хорошо.
-      return { written, removed, error: 'storage' };
-    }
+  } catch {
+    const rolledBack = restoreBackups();
+    if (rolledBack) return { written: 0, removed: 0, error: 'storage', rolledBack: true };
+    return { written, removed, error: 'storage', rolledBack: false };
   }
   return { written, removed, error: null };
 }

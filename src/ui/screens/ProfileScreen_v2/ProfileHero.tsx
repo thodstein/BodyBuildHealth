@@ -23,6 +23,7 @@ import {
 } from '../../../core/profile-manager';
 import { onAnyProfileChange } from '../../../core/profile-events';
 import { isNativeApp } from '../../../core/app-platform';
+import { localIsoDate } from '../../../core/local-date';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
 import { coachSummary, readCoachState } from '../../../engines/coach/coach-mode.engine';
@@ -34,6 +35,14 @@ const coachDescForHero = (): string => {
     return coachSummary(readCoachState(typeof localStorage !== 'undefined' ? localStorage : null));
   } catch {
     return 'Атлеты, программы, неделя и напоминания';
+  }
+};
+
+const safeLocalStorage = (): Storage | null => {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
   }
 };
 
@@ -290,6 +299,73 @@ export const ProfileHero: React.FC<{
     refresh();
     const unsub = onAnyProfileChange(refresh);
     return unsub;
+  }, []);
+
+  // Живые счётчики на плитках: незакрытые задачи на сегодня и заметки со
+  // сроком (сегодня/просроченные). Движки грузим динамически, чтобы не
+  // утяжелять hero-чанк. Любая ошибка загрузки/чтения обнуляет счётчик —
+  // старые цифры после сбоя не должны висеть как актуальные.
+  const [todayTasksCount, setTodayTasksCount] = useState(0);
+  const [dueNotesCount, setDueNotesCount] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    // Номер последнего запроса: поздний ответ/ошибка не перетирают свежий.
+    let requestId = 0;
+    const refresh = async () => {
+      const id = (requestId += 1);
+      try {
+        const [plannerMod, notesMod] = await Promise.all([
+          import('../../../engines/coach/coach-planner.engine'),
+          import('../../../engines/coach/coach-notes.engine'),
+        ]);
+        if (!alive || id !== requestId) return;
+        const today = localIsoDate();
+        const storage = safeLocalStorage();
+        let plannerCount = 0;
+        let notesCount = 0;
+        try {
+          const store = plannerMod.readCoachPlanner(storage);
+          plannerCount = store.items.filter((t) => t.date === today && !t.done).length;
+        } catch {
+          plannerCount = 0;
+        }
+        try {
+          const store = notesMod.readCoachNotes(storage);
+          notesCount = store.items.filter(
+            (n) => !notesMod.isCoachNoteDeleted(n) && typeof n.dueAt === 'string' && n.dueAt <= today,
+          ).length;
+        } catch {
+          notesCount = 0;
+        }
+        if (!alive || id !== requestId) return;
+        setTodayTasksCount(plannerCount);
+        setDueNotesCount(notesCount);
+      } catch {
+        if (!alive || id !== requestId) return;
+        setTodayTasksCount(0);
+        setDueNotesCount(0);
+      }
+    };
+    void refresh();
+    const onRefresh = () => {
+      void refresh();
+    };
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') onRefresh();
+    };
+    window.addEventListener('storage', onRefresh);
+    window.addEventListener('focus', onRefresh);
+    window.addEventListener('he-coach-mode', onRefresh);
+    document.addEventListener('visibilitychange', onVisibility);
+    const unsubProfile = onAnyProfileChange(onRefresh);
+    return () => {
+      alive = false;
+      window.removeEventListener('storage', onRefresh);
+      window.removeEventListener('focus', onRefresh);
+      window.removeEventListener('he-coach-mode', onRefresh);
+      document.removeEventListener('visibilitychange', onVisibility);
+      unsubProfile();
+    };
   }, []);
 
   const sexIcon = p.sex === 'female' ? '♀' : p.sex === 'male' ? '♂' : '';
@@ -749,6 +825,15 @@ export const ProfileHero: React.FC<{
             >
               {QUICK_LINKS.map((q) => {
                 const desc = q.id === 'coach' ? coachDesc : q.desc;
+                const badgeCount = q.id === 'calendar' ? todayTasksCount : q.id === 'notes' ? dueNotesCount : 0;
+                // Счётчик входит в доступное имя: бейдж aria-hidden, поэтому
+                // без этого скринридер не узнал бы о задачах/заметках со сроком.
+                const badgeAria =
+                  q.id === 'calendar' && todayTasksCount > 0
+                    ? ` · Задач на сегодня: ${todayTasksCount}`
+                    : q.id === 'notes' && dueNotesCount > 0
+                      ? ` · Заметок к сроку: ${dueNotesCount}`
+                      : '';
                 return (
                   <button
                     key={q.id}
@@ -757,9 +842,10 @@ export const ProfileHero: React.FC<{
                     data-quick={q.id}
                     disabled={!onNavigate}
                     onClick={() => onNavigate?.(q.screen)}
-                    aria-label={`${q.label}: ${desc}`}
+                    aria-label={`${q.label}: ${desc}${badgeAria}`}
                     title={`${q.label}: ${desc}`}
                     style={{
+                      position: 'relative',
                       display: 'flex',
                       alignItems: 'center',
                       gap: 6,
@@ -809,6 +895,35 @@ export const ProfileHero: React.FC<{
                     >
                       {q.tileLabel}
                     </span>
+                    {badgeCount > 0 && (
+                      <span
+                        aria-hidden="true"
+                        data-quick-badge={q.id}
+                        data-count={badgeCount}
+                        style={{
+                          position: 'absolute',
+                          top: 3,
+                          right: 4,
+                          minWidth: 14,
+                          height: 14,
+                          padding: '0 4px',
+                          boxSizing: 'border-box',
+                          borderRadius: 999,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: 8,
+                          fontWeight: 900,
+                          lineHeight: 1,
+                          fontVariantNumeric: 'tabular-nums',
+                          color: '#0a0a0a',
+                          background: q.color,
+                          border: '1px solid rgba(0,0,0,0.35)',
+                        }}
+                      >
+                        {badgeCount > 99 ? '99+' : badgeCount}
+                      </span>
+                    )}
                   </button>
                 );
               })}

@@ -11,10 +11,7 @@
  *  • лимиты технические (50 шаблонов, 3 МБ на всю библиотеку) и объясняются в UI;
  *  • парсер терпимый: битый шаблон пропускается, остальные остаются.
  */
-import {
-  normalizeProgramBundle,
-  type CoachProgramBundle,
-} from './coach-program-bundle.engine';
+import { normalizeProgramBundle, type CoachProgramBundle } from './coach-program-bundle.engine';
 
 /** Данные устройства: библиотека принадлежит тренеру, а не атлету. */
 export const COACH_PROGRAMS_KEY = 'he_coach_programs';
@@ -62,7 +59,7 @@ function nextProgramId(items: CoachProgramTemplate[], now: string): string {
   const base = `p_${now.replace(/[^0-9]/g, '').slice(0, 14)}`;
   let id = base;
   let i = 1;
-  while (items.some(t => t.id === id)) id = `${base}_${++i}`;
+  while (items.some((t) => t.id === id)) id = `${base}_${++i}`;
   return id;
 }
 
@@ -119,13 +116,85 @@ export function readCoachPrograms(
   }
 }
 
-export function writeCoachPrograms(storage: { setItem: (k: string, v: string) => void } | null | undefined, store: CoachProgramsStore): void {
-  if (!storage) return;
-  try {
-    storage.setItem(COACH_PROGRAMS_KEY, serializeCoachPrograms(store));
-  } catch {
-    /* квота: вызывающий увидит неизменённый store по факту перечитывания */
+/**
+ * Запись с честным результатом: `false` — хранилище не приняло данные
+ * (квота/приватный режим), проверить запись чтением не удалось или
+ * прочитанное значение не совпало. Прежнее значение при этом по возможности
+ * восстанавливается; если прочитать его не удалось, ключ снимается, чтобы не
+ * оставить частично записанный мусор.
+ */
+export function writeCoachProgramsChecked(
+  storage:
+    | {
+        getItem?: (k: string) => string | null;
+        setItem?: (k: string, v: string) => void;
+        removeItem?: (k: string) => void;
+      }
+    | null
+    | undefined,
+  store: CoachProgramsStore,
+): boolean {
+  if (!storage || typeof storage.setItem !== 'function') return false;
+  const setItem = storage.setItem.bind(storage);
+  const getItem = typeof storage.getItem === 'function' ? storage.getItem.bind(storage) : null;
+  const removeItem = typeof storage.removeItem === 'function' ? storage.removeItem.bind(storage) : null;
+  const payload = serializeCoachPrograms(store);
+  let prev: string | null = null;
+  let prevKnown = false;
+  if (getItem) {
+    try {
+      prev = getItem(COACH_PROGRAMS_KEY) ?? null;
+      prevKnown = true;
+    } catch {
+      prevKnown = false;
+    }
   }
+  const restorePrevious = () => {
+    try {
+      if (!prevKnown) {
+        removeItem?.(COACH_PROGRAMS_KEY);
+        return;
+      }
+      let cur: string | null | undefined;
+      try {
+        cur = getItem ? (getItem(COACH_PROGRAMS_KEY) ?? null) : undefined;
+      } catch {
+        cur = undefined;
+      }
+      if (cur === prev) return;
+      if (prev === null) removeItem?.(COACH_PROGRAMS_KEY);
+      else setItem(COACH_PROGRAMS_KEY, prev);
+    } catch {
+      /* восстановление — best-effort: вернуть false всё равно обязаны */
+    }
+  };
+  try {
+    setItem(COACH_PROGRAMS_KEY, payload);
+  } catch {
+    restorePrevious();
+    return false;
+  }
+  if (!getItem) return false;
+  let after: string | null;
+  try {
+    after = getItem(COACH_PROGRAMS_KEY) ?? null;
+  } catch {
+    restorePrevious();
+    return false;
+  }
+  if (after !== payload) {
+    restorePrevious();
+    return false;
+  }
+  return true;
+}
+
+export function writeCoachPrograms(
+  storage: { setItem: (k: string, v: string) => void } | null | undefined,
+  store: CoachProgramsStore,
+): void {
+  // Совместимая обёртка: старые вызовы не знают про квоту.
+  writeCoachProgramsChecked(storage, store);
 }
 
 /** Сохранить программу как шаблон. */
@@ -137,7 +206,7 @@ export function addCoachProgram(
   const name = clean(input.name, PROGRAM_NAME_MAX);
   if (!name) return { store, template: null, error: 'name' };
   if (store.items.length >= COACH_PROGRAMS_MAX) return { store, template: null, error: 'limit' };
-  if (store.items.some(t => t.name.toLowerCase() === name.toLowerCase())) {
+  if (store.items.some((t) => t.name.toLowerCase() === name.toLowerCase())) {
     return { store, template: null, error: 'duplicate' };
   }
   const bundle = normalizeProgramBundle(input.bundle).bundle;
@@ -169,10 +238,10 @@ export function renameCoachProgram(
 ): CoachProgramResult {
   const cleanName = clean(name, PROGRAM_NAME_MAX);
   if (!cleanName) return { store, template: null, error: 'name' };
-  if (store.items.some(t => t.id !== id && t.name.toLowerCase() === cleanName.toLowerCase())) {
+  if (store.items.some((t) => t.id !== id && t.name.toLowerCase() === cleanName.toLowerCase())) {
     return { store, template: null, error: 'duplicate' };
   }
-  const idx = store.items.findIndex(t => t.id === id);
+  const idx = store.items.findIndex((t) => t.id === id);
   if (idx < 0) return { store, template: null, error: 'empty' };
   const items = [...store.items];
   const template = { ...items[idx], name: cleanName, updatedAt: opts.now ?? new Date().toISOString() };
@@ -181,7 +250,7 @@ export function renameCoachProgram(
 }
 
 export function removeCoachProgram(store: CoachProgramsStore, id: string): CoachProgramsStore {
-  const items = store.items.filter(t => t.id !== id);
+  const items = store.items.filter((t) => t.id !== id);
   return items.length === store.items.length ? store : { version: 1, items };
 }
 
@@ -191,7 +260,7 @@ export function markCoachProgramIssued(
   id: string,
   opts: { now?: string } = {},
 ): CoachProgramsStore {
-  const idx = store.items.findIndex(t => t.id === id);
+  const idx = store.items.findIndex((t) => t.id === id);
   if (idx < 0) return store;
   const now = opts.now ?? new Date().toISOString();
   const items = [...store.items];
@@ -200,7 +269,7 @@ export function markCoachProgramIssued(
 }
 
 export function findCoachProgram(store: CoachProgramsStore, id: string): CoachProgramTemplate | null {
-  return store.items.find(t => t.id === id) ?? null;
+  return store.items.find((t) => t.id === id) ?? null;
 }
 
 export function coachProgramErrorText(error: CoachProgramError): string {

@@ -260,6 +260,93 @@ describe('выдача назначения', () => {
     expect(all).not.toContain(PROFILE);
     expect(all).not.toContain('he_labs_log');
   });
+
+  it('квота на записи: старые ключи атлета целы, ошибка storage и rolledBack', () => {
+    const sid = 'asp_quota1';
+    const plansKey = toPhysicalKey(sid, PLANS);
+    const activeKey = toPhysicalKey(sid, ACTIVE_PLAN);
+    const targetsKey = toPhysicalKey(sid, TARGETS);
+    const map = new Map<string, string>([
+      [plansKey, '[{"old":1}]'],
+      [activeKey, '[{"oldActive":1}]'],
+      [targetsKey, '{"old":true}'],
+    ]);
+    const storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      removeItem: (k: string) => {
+        map.delete(k);
+      },
+      setItem: (k: string, v: string) => {
+        if (k === activeKey) throw new Error('QuotaExceededError');
+        map.set(k, v);
+      },
+    };
+    const bundle = makeBundle('nutrition', {
+      [PLANS]: '[{"new":1}]',
+      [ACTIVE_PLAN]: '[{"newActive":1}]',
+    });
+    const res = applyAssignmentBundle(storage, sid, bundle, { mode: 'replace' });
+    expect(res).toMatchObject({ error: 'storage', rolledBack: true, written: 0, removed: 0 });
+    // PLANS успел перезаписаться до падения на ACTIVE_PLAN — откат вернул старое.
+    expect(map.get(plansKey)).toBe('[{"old":1}]');
+    expect(map.get(activeKey)).toBe('[{"oldActive":1}]');
+    expect(map.get(targetsKey)).toBe('{"old":true}');
+  });
+
+  it('сбой при снятии устаревшего ключа не оставляет частичной замены', () => {
+    const sid = 'asp_quota2';
+    const plansKey = toPhysicalKey(sid, PLANS);
+    const targetsKey = toPhysicalKey(sid, TARGETS);
+    const map = new Map<string, string>([
+      [plansKey, '[{"old":1}]'],
+      [targetsKey, '{"old":true}'],
+    ]);
+    const storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      removeItem: (k: string) => {
+        if (k === targetsKey) throw new Error('QuotaExceededError');
+        map.delete(k);
+      },
+      setItem: (k: string, v: string) => {
+        map.set(k, v);
+      },
+    };
+    const res = applyAssignmentBundle(storage, sid, makeBundle('nutrition', { [PLANS]: '[{"new":1}]' }));
+    expect(res).toMatchObject({ error: 'storage', rolledBack: true });
+    expect(map.get(plansKey)).toBe('[{"old":1}]');
+    expect(map.get(targetsKey)).toBe('{"old":true}');
+  });
+
+  it('если откат тоже не удался, это видно по rolledBack: false', () => {
+    const sid = 'asp_quota3';
+    const plansKey = toPhysicalKey(sid, PLANS);
+    const activeKey = toPhysicalKey(sid, ACTIVE_PLAN);
+    const map = new Map<string, string>([
+      [plansKey, '[{"old":1}]'],
+      [activeKey, '[{"oldActive":1}]'],
+    ]);
+    const storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      removeItem: (k: string) => {
+        map.delete(k);
+      },
+      setItem: (k: string, v: string) => {
+        // Любая запись в новый активный план падает, включая восстановление.
+        if (k === activeKey) {
+          map.set(k, v);
+          throw new Error('QuotaExceededError');
+        }
+        map.set(k, v);
+      },
+    };
+    const bundle = makeBundle('nutrition', {
+      [PLANS]: '[{"new":1}]',
+      [ACTIVE_PLAN]: '[{"newActive":1}]',
+    });
+    const res = applyAssignmentBundle(storage, sid, bundle, { mode: 'replace' });
+    expect(res.error).toBe('storage');
+    expect(res.rolledBack).toBe(false);
+  });
 });
 
 describe('курс как тип назначения', () => {

@@ -5,6 +5,7 @@
  */
 import React, { useState, useEffect } from 'react';
 import { getWeightLog, saveWeightLog, WEIGHT_LOG_KEY } from '../../../engines/profile-store';
+import type { WeightPhotoRecord } from '../../../engines/weight-photo-store';
 import { readDiaryEntries, saveDiaryEntries } from '../../../engines/diary-storage';
 import { useProfileRefresh } from '../../../core/profile-manager';
 import { AccordionSection, colors } from './ui';
@@ -179,19 +180,31 @@ interface BuiltInDiaryRow {
 function loadDiary<T>(key: string): T[] {
   return readDiaryEntries<T>(key);
 }
-function saveDiary<T>(key: string, data: T[]): void {
-  let ok: unknown;
+function saveDiary<T>(key: string, data: T[], silent = false): boolean {
+  let ok: unknown = false;
   try {
     ok = saveDiaryEntries<T>(key, data);
   } catch {
     ok = false;
   }
   if (ok === false) {
-    try {
-      (window as any).showToast?.('⚠ Не удалось сохранить запись: недостаточно места на устройстве');
-    } catch {
-      /* ignore */
+    if (!silent) {
+      try {
+        (window as any).showToast?.('⚠ Не удалось сохранить запись: недостаточно места на устройстве');
+      } catch {
+        /* ignore */
+      }
     }
+    return false;
+  }
+  return true;
+}
+
+function toastWeightSaveError(): void {
+  try {
+    (window as any).showToast?.('⚠ Не удалось сохранить вес: недостаточно места на устройстве');
+  } catch {
+    /* ignore */
   }
 }
 
@@ -526,6 +539,16 @@ export const ProfileDiariesTab: React.FC<{
   const [searchQuery, setSearchQuery] = useState('');
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [undoQueue, setUndoQueue] = useState<UndoAction[]>([]);
+  /** Поколение операций с фото/дневниками: undo-восстановление фото
+   *  прерывается, если после него начался новый сброс или новое undo. */
+  const resetPhotoGeneration = React.useRef(0);
+  /** Очередь операций с фото (сброс/undo), чтобы они не перемешивались. */
+  const photoOpChain = React.useRef<Promise<void>>(Promise.resolve());
+  const enqueuePhotoOp = (op: () => Promise<void>): Promise<void> => {
+    const next = photoOpChain.current.then(op, op);
+    photoOpChain.current = next.catch(() => {});
+    return next;
+  };
 
   useEffect(() => {
     if (!activeDiary && !quickAddOpen) return;
@@ -613,6 +636,35 @@ export const ProfileDiariesTab: React.FC<{
     if (!top) return;
     top.undo();
     dismissTopUndoAction();
+  };
+
+  /**
+   * Честное сохранение веса: состояние, undo и шаг рутинга меняются только
+   * после успешной записи. При ошибке — тост и прежнее состояние без undo.
+   */
+  const commitWeightSave = async (entry: any): Promise<boolean> => {
+    const prev = getWeightLog() || [];
+    const replaced = prev.some((x) => x.date === entry.date);
+    const updated = [...prev.filter((x) => x.date !== entry.date), entry].sort((a, b) => a.date.localeCompare(b.date));
+    const routineAtWeight = routine?.step === 'weight';
+    const label = routineAtWeight
+      ? routineUndoLabel('вес записан')
+      : replaced
+        ? 'Запись веса обновлена'
+        : 'Запись веса добавлена';
+    try {
+      await saveWeightLog(updated);
+    } catch {
+      toastWeightSaveError();
+      return false;
+    }
+    setWeights(updated);
+    pushUndo(label, () => {
+      setWeights(prev);
+      void saveWeightLog(prev).catch(() => toastWeightSaveError());
+    });
+    if (routineAtWeight) advanceRoutine();
+    return true;
   };
 
   const setAddXxxOpenForKey = (key: DiaryKey) => {
@@ -891,7 +943,7 @@ export const ProfileDiariesTab: React.FC<{
 
   const importAllDiaries = (file: File) => {
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const raw = JSON.parse(String(reader.result || ''));
         const validation = validateDiaryImport(raw);
@@ -938,15 +990,16 @@ export const ProfileDiariesTab: React.FC<{
           saveDiary(HEMATO_DIARY_KEY, diaries[HEMATO_DIARY_KEY]);
           setHematoEntries(diaries[HEMATO_DIARY_KEY] as HematoEntry[]);
         }
+        let weightImportFailed = false;
         if (diaries[WEIGHT_LOG_KEY] && Array.isArray(diaries[WEIGHT_LOG_KEY])) {
-          void saveWeightLog(diaries[WEIGHT_LOG_KEY] as WeightEntry[]).catch(() => {
-            try {
-              (window as any).showToast?.('⚠ Не удалось сохранить вес: недостаточно места на устройстве');
-            } catch {
-              /* ignore */
-            }
-          });
-          setWeights(diaries[WEIGHT_LOG_KEY] as WeightEntry[]);
+          const importedWeights = diaries[WEIGHT_LOG_KEY] as WeightEntry[];
+          try {
+            await saveWeightLog(importedWeights);
+            setWeights(importedWeights);
+          } catch {
+            weightImportFailed = true;
+            toastWeightSaveError();
+          }
         }
         if (diaries['he_cardio_sessions'] && Array.isArray(diaries['he_cardio_sessions'])) {
           try {
@@ -987,7 +1040,7 @@ export const ProfileDiariesTab: React.FC<{
               };
           saveGoals(newGoals);
         }
-        if ((window as any).showToast) (window as any).showToast('📥 Дневники импортированы');
+        if (!weightImportFailed && (window as any).showToast) (window as any).showToast('📥 Дневники импортированы');
       } catch (e) {
         if ((window as any).showToast)
           (window as any).showToast('❌ Ошибка импорта: ' + (e instanceof Error ? e.message : 'неверный формат'));
@@ -2150,9 +2203,15 @@ export const ProfileDiariesTab: React.FC<{
                 📥 Импорт
               </button>
               <button
-                onClick={() => {
+                onClick={async () => {
                   if (!confirm('Удалить ВСЕ записи ВСЕХ встроенных дневников?')) return;
-                  const archiveRaw = localStorage.getItem('he_weight_log_archive');
+                  const generation = ++resetPhotoGeneration.current;
+                  let archiveRaw: string | null = null;
+                  try {
+                    archiveRaw = localStorage.getItem('he_weight_log_archive');
+                  } catch {
+                    archiveRaw = null;
+                  }
                   const archiveEntries = loadDiary<any>('he_weight_log_archive');
                   const snap = {
                     [SLEEP_DIARY_KEY]: [...sleepEntries] as any[],
@@ -2169,7 +2228,7 @@ export const ProfileDiariesTab: React.FC<{
                     he_injection_schedule: [...loadDiary<any>('he_injection_schedule')],
                   };
                   const total = Object.values(snap).reduce((s, a) => s + a.length, 0) + archiveEntries.length;
-                  [
+                  const resetKeys = [
                     SLEEP_DIARY_KEY,
                     BP_DIARY_KEY,
                     INJECTION_DIARY_KEY,
@@ -2182,14 +2241,105 @@ export const ProfileDiariesTab: React.FC<{
                     WEIGHT_LOG_KEY,
                     'he_cardio_sessions',
                     'he_injection_schedule',
-                  ].forEach((k) => saveDiary(k, []));
+                  ];
+                  const rawSnap: Record<string, string | null> = {};
+                  for (const k of [...resetKeys, 'he_weight_log_archive']) {
+                    try {
+                      rawSnap[k] = localStorage.getItem(k);
+                    } catch {
+                      rawSnap[k] = null;
+                    }
+                  }
+                  const restoreRaw = () => {
+                    for (const [k, v] of Object.entries(rawSnap)) {
+                      try {
+                        if (v === null) localStorage.removeItem(k);
+                        else localStorage.setItem(k, v);
+                      } catch {
+                        /* ignore */
+                      }
+                    }
+                  };
+                  const toastResetFailed = () => {
+                    try {
+                      (window as any).showToast?.(
+                        '⚠ Не удалось сбросить дневники: недостаточно места на устройстве — данные не тронуты',
+                      );
+                    } catch {
+                      /* ignore */
+                    }
+                  };
+                  // Незавершённое восстановление undo должно завершиться/отмениться
+                  // до снимка и очистки (поколение выше уже отменило его).
+                  await photoOpChain.current.catch(() => {});
+                  if (resetPhotoGeneration.current !== generation) return;
+                  // Фото веса — в IndexedDB; снимок читаем до записей, чистим после них.
+                  let loadedPhotoStore: typeof import('../../../engines/weight-photo-store') | null = null;
+                  let photosSnap: WeightPhotoRecord[] = [];
                   try {
-                    localStorage.removeItem('he_weight_log_archive');
-                  } catch {}
-                  // Фото веса — в IndexedDB; чистим через динамический импорт, чтобы не тянуть граф вкладки.
-                  void import('../../../engines/weight-photo-store')
-                    .then(({ clearAllWeightPhotos }) => clearAllWeightPhotos())
-                    .catch(() => {});
+                    const mod = await import('../../../engines/weight-photo-store');
+                    loadedPhotoStore = mod;
+                    const snapshot = await mod.getAllWeightPhotosSnapshot();
+                    if (snapshot === null) throw new Error('weight photos unavailable');
+                    photosSnap = snapshot;
+                  } catch {
+                    try {
+                      (window as any).showToast?.('⚠ Не удалось очистить фото веса — дневники не тронуты');
+                    } catch {
+                      /* ignore */
+                    }
+                    return;
+                  }
+                  if (!loadedPhotoStore) return;
+                  const storeModule = loadedPhotoStore;
+                  if (resetPhotoGeneration.current !== generation) return;
+                  let failed = false;
+                  for (const k of resetKeys) {
+                    if (!saveDiary(k, [], true)) {
+                      failed = true;
+                      break;
+                    }
+                  }
+                  if (!failed) {
+                    try {
+                      localStorage.removeItem('he_weight_log_archive');
+                      if (localStorage.getItem('he_weight_log_archive') !== null) failed = true;
+                    } catch {
+                      failed = true;
+                    }
+                  }
+                  if (failed) {
+                    restoreRaw();
+                    toastResetFailed();
+                    return;
+                  }
+                  // Фото удаляем только после успешных записей дневников.
+                  let photoClearFailed = false;
+                  try {
+                    await enqueuePhotoOp(async () => {
+                      if (resetPhotoGeneration.current !== generation) return;
+                      await storeModule.clearAllWeightPhotos();
+                    });
+                  } catch {
+                    photoClearFailed = true;
+                  }
+                  if (photoClearFailed) {
+                    restoreRaw();
+                    if (resetPhotoGeneration.current === generation) {
+                      try {
+                        await enqueuePhotoOp(() => storeModule.restoreWeightPhotos(photosSnap));
+                      } catch {
+                        /* ignore */
+                      }
+                    }
+                    try {
+                      (window as any).showToast?.('⚠ Не удалось очистить фото веса — дневники не тронуты');
+                    } catch {
+                      /* ignore */
+                    }
+                    return;
+                  }
+                  if (resetPhotoGeneration.current !== generation) return;
                   setSleepEntries([]);
                   setBpEntries([]);
                   setInjectionEntries([]);
@@ -2202,22 +2352,39 @@ export const ProfileDiariesTab: React.FC<{
                   setWeights([]);
                   setCardioLog([]);
                   pushUndo(`🧹 Очищены все встроенные дневники (${total})`, () => {
-                    setSleepEntries(snap[SLEEP_DIARY_KEY] as SleepEntry[]);
-                    setBpEntries(snap[BP_DIARY_KEY] as BPEntry[]);
-                    setInjectionEntries(snap[INJECTION_DIARY_KEY] as InjectionEntry[]);
-                    setSymptomEntries(snap[SYMPTOMS_DIARY_KEY] as SymptomEntry[]);
-                    setPainEntries(snap[PAIN_DIARY_KEY] as PainEntry[]);
-                    setNeuroEntries(snap[NEURO_DIARY_KEY] as NeuroEntry[]);
-                    setAcneEntries(snap[ACNE_DIARY_KEY] as AcneEntry[]);
-                    setHematoEntries(snap[HEMATO_DIARY_KEY] as HematoEntry[]);
-                    setHealthEntries(snap[HEALTH_DIARY_KEY] as UnifiedHealthEntry[]);
-                    setWeights(snap[WEIGHT_LOG_KEY] as ReturnType<typeof getWeightLog>);
-                    setCardioLog(snap['he_cardio_sessions'] as ReturnType<typeof loadCardioLog>);
-                    Object.entries(snap).forEach(([k, v]) => saveDiary(k, v as any[]));
-                    try {
-                      if (archiveRaw !== null) localStorage.setItem('he_weight_log_archive', archiveRaw);
-                    } catch {}
-                    setCardioLog(loadCardioLog());
+                    void (async () => {
+                      const undoGeneration = ++resetPhotoGeneration.current;
+                      setSleepEntries(snap[SLEEP_DIARY_KEY] as SleepEntry[]);
+                      setBpEntries(snap[BP_DIARY_KEY] as BPEntry[]);
+                      setInjectionEntries(snap[INJECTION_DIARY_KEY] as InjectionEntry[]);
+                      setSymptomEntries(snap[SYMPTOMS_DIARY_KEY] as SymptomEntry[]);
+                      setPainEntries(snap[PAIN_DIARY_KEY] as PainEntry[]);
+                      setNeuroEntries(snap[NEURO_DIARY_KEY] as NeuroEntry[]);
+                      setAcneEntries(snap[ACNE_DIARY_KEY] as AcneEntry[]);
+                      setHematoEntries(snap[HEMATO_DIARY_KEY] as HematoEntry[]);
+                      setHealthEntries(snap[HEALTH_DIARY_KEY] as UnifiedHealthEntry[]);
+                      setWeights(snap[WEIGHT_LOG_KEY] as ReturnType<typeof getWeightLog>);
+                      setCardioLog(snap['he_cardio_sessions'] as ReturnType<typeof loadCardioLog>);
+                      Object.entries(snap).forEach(([k, v]) => saveDiary(k, v as any[]));
+                      try {
+                        if (archiveRaw !== null) localStorage.setItem('he_weight_log_archive', archiveRaw);
+                      } catch {}
+                      setCardioLog(loadCardioLog());
+                      try {
+                        await enqueuePhotoOp(async () => {
+                          if (resetPhotoGeneration.current !== undoGeneration) return;
+                          await storeModule.restoreWeightPhotos(photosSnap);
+                        });
+                      } catch {
+                        if (resetPhotoGeneration.current === undoGeneration) {
+                          try {
+                            (window as any).showToast?.('⚠ Не удалось восстановить фото веса');
+                          } catch {
+                            /* ignore */
+                          }
+                        }
+                      }
+                    })();
                   });
                 }}
                 className="pf-data-btn"
@@ -2314,39 +2481,7 @@ export const ProfileDiariesTab: React.FC<{
               open={addBodyMeasurementsOpen}
               onClose={() => setAddBodyMeasurementsOpen(false)}
               onSave={(e) => {
-                const prev = getWeightLog() || [];
-                const replaced = prev.some((x) => x.date === e.date);
-                const updated = [...prev.filter((x) => x.date !== e.date), e].sort((a, b) =>
-                  a.date.localeCompare(b.date),
-                );
-                setWeights(updated);
-                void saveWeightLog(updated).catch(() => {
-                  setWeights(prev);
-                  try {
-                    (window as any).showToast?.('⚠ Не удалось сохранить вес: недостаточно места на устройстве');
-                  } catch {
-                    /* ignore */
-                  }
-                  return;
-                });
-                pushUndo(
-                  routine?.step === 'weight'
-                    ? routineUndoLabel('вес записан')
-                    : replaced
-                      ? 'Запись веса обновлена'
-                      : 'Запись веса добавлена',
-                  () => {
-                    setWeights(prev);
-                    void saveWeightLog(prev).catch(() => {
-                      try {
-                        (window as any).showToast?.('⚠ Не удалось сохранить вес: недостаточно места на устройстве');
-                      } catch {
-                        /* ignore */
-                      }
-                    });
-                  },
-                );
-                if (routine?.step === 'weight') advanceRoutine();
+                void commitWeightSave(e).catch(() => toastWeightSaveError());
               }}
             />
           )}
@@ -2355,39 +2490,7 @@ export const ProfileDiariesTab: React.FC<{
               open={addWeightOpen}
               onClose={() => setAddWeightOpen(false)}
               onSave={(e) => {
-                const prev = getWeightLog() || [];
-                const replaced = prev.some((x) => x.date === e.date);
-                const updated = [...prev.filter((x) => x.date !== e.date), e].sort((a, b) =>
-                  a.date.localeCompare(b.date),
-                );
-                setWeights(updated);
-                void saveWeightLog(updated).catch(() => {
-                  setWeights(prev);
-                  try {
-                    (window as any).showToast?.('⚠ Не удалось сохранить вес: недостаточно места на устройстве');
-                  } catch {
-                    /* ignore */
-                  }
-                  return;
-                });
-                pushUndo(
-                  routine?.step === 'weight'
-                    ? routineUndoLabel('вес записан')
-                    : replaced
-                      ? 'Запись веса обновлена'
-                      : 'Запись веса добавлена',
-                  () => {
-                    setWeights(prev);
-                    void saveWeightLog(prev).catch(() => {
-                      try {
-                        (window as any).showToast?.('⚠ Не удалось сохранить вес: недостаточно места на устройстве');
-                      } catch {
-                        /* ignore */
-                      }
-                    });
-                  },
-                );
-                if (routine?.step === 'weight') advanceRoutine();
+                void commitWeightSave(e).catch(() => toastWeightSaveError());
               }}
             />
           )}

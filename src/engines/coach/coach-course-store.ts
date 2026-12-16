@@ -21,7 +21,15 @@
 import { loadDb } from '../../core/lazy-db';
 import { COACH_COURSE_ID_PREFIX, type CoachCourseRow } from './coach-course.engine';
 
-export type CoachCourseStoreError = 'db' | 'write' | null;
+export type CoachCourseStoreError = 'db' | 'read' | 'write' | null;
+
+export type CoachCourseReadError = 'db' | 'read';
+
+export interface CoachCourseRowsResult {
+  ok: boolean;
+  rows: Record<string, unknown>[];
+  error: CoachCourseReadError | null;
+}
 
 export interface CoachCourseWriteResult {
   ok: boolean;
@@ -34,40 +42,66 @@ export interface CoachCourseWriteResult {
 
 const STORE = 'course_log';
 
-const isCoachRow = (value: unknown): boolean =>
-  typeof value === 'string' && value.startsWith(COACH_COURSE_ID_PREFIX);
+const isCoachRow = (value: unknown): boolean => typeof value === 'string' && value.startsWith(COACH_COURSE_ID_PREFIX);
 
 /**
- * Прочитать курс атлета (все строки `course_log` его пространства).
- * Ошибки не бросают: нет базы — значит нет и курса.
+ * Прочитать курс атлета с честным результатом: ошибка открытия базы (`db`)
+ * или чтения (`read`) отличается от «курса ещё нет» (`ok: true, rows: []`).
  */
-export async function readCourseRows(spaceId: string): Promise<Record<string, unknown>[]> {
-  if (!spaceId) return [];
+export async function readCourseRowsChecked(spaceId: string): Promise<CoachCourseRowsResult> {
+  if (!spaceId) return { ok: false, rows: [], error: 'db' };
+  let database: IDBDatabase | null;
   try {
     const db = await loadDb();
-    const database = await db.openSpaceDb(spaceId, false);
-    if (!database) return [];
-    try {
-      if (!database.objectStoreNames.contains(STORE)) return [];
-      return await new Promise<Record<string, unknown>[]>((resolve, reject) => {
-        const tx = database.transaction([STORE], 'readonly');
+    database = await db.openSpaceDb(spaceId, false);
+  } catch {
+    return { ok: false, rows: [], error: 'db' };
+  }
+  // Базы ещё нет — это не ошибка: у атлета просто нет курса.
+  if (!database) return { ok: true, rows: [], error: null };
+  try {
+    if (!database.objectStoreNames.contains(STORE)) return { ok: true, rows: [], error: null };
+    const rows = await new Promise<Record<string, unknown>[]>((resolve, reject) => {
+      let settled = false;
+      const done = (value?: Record<string, unknown>[], error?: unknown) => {
+        if (settled) return;
+        settled = true;
+        if (error !== undefined) reject(error);
+        else resolve(value ?? []);
+      };
+      try {
+        const tx = database!.transaction([STORE], 'readonly');
+        tx.onabort = () => done(undefined, new Error('read aborted'));
+        tx.onerror = () => done(undefined, new Error('read error'));
         const req = tx.objectStore(STORE).getAll();
         req.onsuccess = () => {
-          const rows = Array.isArray(req.result) ? req.result : [];
-          resolve(rows.filter((r: unknown) => !!r && typeof r === 'object') as Record<string, unknown>[]);
+          const list = Array.isArray(req.result) ? req.result : [];
+          done(list.filter((r: unknown) => !!r && typeof r === 'object') as Record<string, unknown>[]);
         };
-        req.onerror = () => reject(req.error);
-      });
-    } finally {
-      try {
-        database.close();
-      } catch {
-        /* закрытие не влияет на результат */
+        req.onerror = () => done(undefined, req.error ?? new Error('read error'));
+      } catch (err) {
+        done(undefined, err);
       }
-    }
+    });
+    return { ok: true, rows, error: null };
   } catch {
-    return [];
+    return { ok: false, rows: [], error: 'read' };
+  } finally {
+    try {
+      database.close();
+    } catch {
+      /* закрытие не влияет на результат */
+    }
   }
+}
+
+/**
+ * Старая обёртка: только строки или пустой список. Для мест, где ошибка
+ * чтения должна отличаться от «курса нет», используется `readCourseRowsChecked`.
+ */
+export async function readCourseRows(spaceId: string): Promise<Record<string, unknown>[]> {
+  const res = await readCourseRowsChecked(spaceId);
+  return res.ok ? res.rows : [];
 }
 
 /**
@@ -96,7 +130,7 @@ export async function writeCoachCourse(
   const opened = database;
   try {
     if (!opened.objectStoreNames.contains(STORE)) return fail('write');
-    return await new Promise<CoachCourseWriteResult>(resolve => {
+    return await new Promise<CoachCourseWriteResult>((resolve) => {
       let removed = 0;
       let written = 0;
       let settled = false;
@@ -160,6 +194,8 @@ export function coachCourseStoreErrorText(error: CoachCourseStoreError): string 
   switch (error) {
     case 'db':
       return 'Не удалось открыть базу атлета — курс не записан.';
+    case 'read':
+      return 'Не удалось прочитать прежний курс атлета — выдача отменена.';
     case 'write':
       return 'База атлета не приняла запись — курс не выдан.';
     default:

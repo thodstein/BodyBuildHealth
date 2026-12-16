@@ -25,10 +25,18 @@ const localStorageMock = (() => {
   let store: Record<string, string> = {};
   return {
     getItem: (key: string) => store[key] || null,
-    setItem: (key: string, value: string) => { store[key] = String(value); },
-    removeItem: (key: string) => { delete store[key]; },
-    clear: () => { store = {}; },
-    get length() { return Object.keys(store).length; },
+    setItem: (key: string, value: string) => {
+      store[key] = String(value);
+    },
+    removeItem: (key: string) => {
+      delete store[key];
+    },
+    clear: () => {
+      store = {};
+    },
+    get length() {
+      return Object.keys(store).length;
+    },
     key: (i: number) => Object.keys(store)[i] ?? null,
   };
 })();
@@ -40,27 +48,46 @@ describe('Profile v2 E2E scenarios', () => {
   });
 
   describe('First-time user (empty localStorage)', () => {
-    it('1. getSettings без MIGRATED_FLAG → возвращает default + устанавливает флаг', async () => {
+    it('1. getSettings без MIGRATED_FLAG → честные пустые секции (без демо-дефолтов) + флаг', async () => {
       const { getSettings } = await import('../../engines/unified-profile');
       const s = getSettings();
-      // Все default поля должны быть заполнены
-      expect(s.personal.age).toBe(30);
-      expect(s.personal.weight).toBe(70);
-      expect(s.training.primaryGoal).toBe('hypertrophy');
-      expect(s.lifestyle.sleepHours).toBe(7);
+      // Свежая установка: демо-числа (30 лет / 70 кг / 15% / демо-ПМ) не
+      // подставляются как введённые пользователем данные.
+      expect(s.personal).toBeTypeOf('object');
+      expect(s.training).toBeTypeOf('object');
+      expect(s.personal.age).toBeUndefined();
+      expect(s.personal.weight).toBeUndefined();
+      expect(s.training.primaryGoal).toBeUndefined();
+      expect(s.lifestyle.sleepHours).toBeUndefined();
       // MIGRATED_FLAG должен быть установлен
       expect(localStorageMock.getItem('he_profile_migrated_v2')).toBe('1');
+      const stored = JSON.parse(localStorageMock.getItem('he_profile_v2') || '{}');
+      expect(stored.settings?.personal?.age).toBeUndefined();
+      expect(stored.settings?.personal?.weight).toBeUndefined();
     });
   });
 
   describe('Legacy user with old data', () => {
     it('2. he_training_profile → UnifiedSettings + удаление legacy ключа', async () => {
-      localStorageMock.setItem('he_training_profile', JSON.stringify({
-        bodyWeight: 90, goal: 'cut', level: 'advanced', daysPerWeek: 5,
-        pmSquat: 200, pmBench: 140, pmDead: 250, sleepHours: 8, stressLevel: 3,
-        weakPoints: ['chest', 'biceps'], equipment: ['barbell', 'dumbbell'],
-        pharmaCoursesCount: 2, monthsSinceLastCourse: 12, totalYearsOnPharma: 3,
-      }));
+      localStorageMock.setItem(
+        'he_training_profile',
+        JSON.stringify({
+          bodyWeight: 90,
+          goal: 'cut',
+          level: 'advanced',
+          daysPerWeek: 5,
+          pmSquat: 200,
+          pmBench: 140,
+          pmDead: 250,
+          sleepHours: 8,
+          stressLevel: 3,
+          weakPoints: ['chest', 'biceps'],
+          equipment: ['barbell', 'dumbbell'],
+          pharmaCoursesCount: 2,
+          monthsSinceLastCourse: 12,
+          totalYearsOnPharma: 3,
+        }),
+      );
       const { getSettings } = await import('../../engines/unified-profile');
       const s = getSettings();
       expect(s.personal.weight).toBe(90);
@@ -74,16 +101,19 @@ describe('Profile v2 E2E scenarios', () => {
     });
 
     it('3. he_autocalc_state → UnifiedSettings.health.* + удаление legacy', async () => {
-      localStorageMock.setItem('he_autocalc_state', JSON.stringify({
-        neuro: { dopamineScore: 5, memoryIssues: true, focusIssues: false },
-        cardio: { bpStage: 'hypertension1', hctElevation: 'mild', heartRate: 85 },
-        gi: { bloating: true, heartburn: false },
-        psych: { fearOfLoss: 4, mirrorObsession: 5 },
-        epicrisis: { pastGyno: true, pastLibidoDrop: false },
-        toxicLoad: { hazardousWork: false, regularNSAIDs: true },
-        dental: { bleedingGums: true },
-        contraindications: { hasDiabetes: true, hasCVD: false },
-      }));
+      localStorageMock.setItem(
+        'he_autocalc_state',
+        JSON.stringify({
+          neuro: { dopamineScore: 5, memoryIssues: true, focusIssues: false },
+          cardio: { bpStage: 'hypertension1', hctElevation: 'mild', heartRate: 85 },
+          gi: { bloating: true, heartburn: false },
+          psych: { fearOfLoss: 4, mirrorObsession: 5 },
+          epicrisis: { pastGyno: true, pastLibidoDrop: false },
+          toxicLoad: { hazardousWork: false, regularNSAIDs: true },
+          dental: { bleedingGums: true },
+          contraindications: { hasDiabetes: true, hasCVD: false },
+        }),
+      );
       const { getSettings } = await import('../../engines/unified-profile');
       const s = getSettings();
       expect(s.health.dopamineScore).toBe(5);
@@ -156,15 +186,25 @@ describe('Profile v2 E2E scenarios', () => {
 
     it('8. Полный сценарий: все ключи разом → корректный merged UnifiedSettings', async () => {
       // Заполняем ВСЕ legacy ключи
-      localStorageMock.setItem('he_training_profile', JSON.stringify({
-        bodyWeight: 85, goal: 'bulk', pmSquat: 200, daysPerWeek: 4,
-        sleepHours: 7.5, stressLevel: 4,
-        weakPoints: ['chest'],
-      }));
-      localStorageMock.setItem('he_autocalc_state', JSON.stringify({
-        cardio: { heartRate: 75 },
-        neuro: { dopamineScore: 4 },
-      }));
+      localStorageMock.setItem(
+        'he_training_profile',
+        JSON.stringify({
+          bodyWeight: 85,
+          goal: 'bulk',
+          pmSquat: 200,
+          daysPerWeek: 4,
+          sleepHours: 7.5,
+          stressLevel: 4,
+          weakPoints: ['chest'],
+        }),
+      );
+      localStorageMock.setItem(
+        'he_autocalc_state',
+        JSON.stringify({
+          cardio: { heartRate: 75 },
+          neuro: { dopamineScore: 4 },
+        }),
+      );
       localStorageMock.setItem('he_food_allergens', JSON.stringify(['lactose']));
       localStorageMock.setItem('he_health_issues', JSON.stringify(['asthma']));
       localStorageMock.setItem('he_preferred_foods', JSON.stringify(['chicken_breast']));
@@ -178,10 +218,10 @@ describe('Profile v2 E2E scenarios', () => {
       localStorageMock.setItem('he_surplus_pct', '15');
       localStorageMock.setItem('he_specificity', 'specific');
       localStorageMock.setItem('he_variety_strictness', 'high');
-      localStorageMock.setItem('he_intolerances', JSON.stringify({lactose: true}));
-      localStorageMock.setItem('he_taste_profile', JSON.stringify({spicy: 2, sweet: 1}));
+      localStorageMock.setItem('he_intolerances', JSON.stringify({ lactose: true }));
+      localStorageMock.setItem('he_taste_profile', JSON.stringify({ spicy: 2, sweet: 1 }));
       localStorageMock.setItem('he_excluded_categories', JSON.stringify(['fast_food']));
-      localStorageMock.setItem('he_preferred_by_meal', JSON.stringify({breakfast: ['oatmeal']}));
+      localStorageMock.setItem('he_preferred_by_meal', JSON.stringify({ breakfast: ['oatmeal'] }));
       localStorageMock.setItem('he_nutrition_notes', 'my notes');
       localStorageMock.setItem('he_locked_foods', JSON.stringify(['chicken_breast']));
       localStorageMock.setItem('he_planner_histamine', 'true');
@@ -189,11 +229,14 @@ describe('Profile v2 E2E scenarios', () => {
       localStorageMock.setItem('he_peak_week', 'true');
       localStorageMock.setItem('he_peak_show_day', '2026-12-15');
       localStorageMock.setItem('he_life_stage', 'cut');
-      localStorageMock.setItem('he_contraindications', JSON.stringify({
-        chronicConditions: ['asthma'],
-        foodAllergies: ['lactose'],
-        allergyNotes: 'аспирин',
-      }));
+      localStorageMock.setItem(
+        'he_contraindications',
+        JSON.stringify({
+          chronicConditions: ['asthma'],
+          foodAllergies: ['lactose'],
+          allergyNotes: 'аспирин',
+        }),
+      );
       const { getSettings } = await import('../../engines/unified-profile');
       const s = getSettings();
       // Проверяем что все поля корректно мигрированы
@@ -310,8 +353,13 @@ describe('Profile v2 E2E scenarios', () => {
     it('16. saveTrainingProfile → запись в UnifiedSettings через updateProfile', async () => {
       const tpm = await import('../../ui/screens/TrainingScreen_parts/training-profile');
       tpm.saveTrainingProfile({
-        bodyWeight: 90, goal: 'cut', level: 'advanced', daysPerWeek: 5,
-        pmSquat: 200, pmBench: 140, pmDead: 250,
+        bodyWeight: 90,
+        goal: 'cut',
+        level: 'advanced',
+        daysPerWeek: 5,
+        pmSquat: 200,
+        pmBench: 140,
+        pmDead: 250,
       } as any);
       const { getProfile } = await import('../profile-manager');
       const p = getProfile();
@@ -325,7 +373,18 @@ describe('Profile v2 E2E scenarios', () => {
       updateProfile({
         settings: {
           personal: { age: 30, sex: 'male', height: 180, weight: 82, bodyFat: 14, bloodType: 'I+' },
-          training: { primaryGoal: 'bulk', level: 'intermediate', pmSquat: 180, pmBench: 120, pmDeadlift: 200, workMax: {}, equipment: [], recovery: 7, motivation: 7, doms: 3 },
+          training: {
+            primaryGoal: 'bulk',
+            level: 'intermediate',
+            pmSquat: 180,
+            pmBench: 120,
+            pmDeadlift: 200,
+            workMax: {},
+            equipment: [],
+            recovery: 7,
+            motivation: 7,
+            doms: 3,
+          },
         } as any,
       });
       const tpm = await import('../../ui/screens/TrainingScreen_parts/training-profile');
@@ -339,9 +398,15 @@ describe('Profile v2 E2E scenarios', () => {
 
   describe('Use data integrity (no lost data after migration)', () => {
     it('18. Мигрированные значения доступны через profile.settings (а не через мёртвые ключи)', async () => {
-      localStorageMock.setItem('he_training_profile', JSON.stringify({
-        bodyWeight: 88, goal: 'recomp', level: 'enhanced', pmSquat: 220,
-      }));
+      localStorageMock.setItem(
+        'he_training_profile',
+        JSON.stringify({
+          bodyWeight: 88,
+          goal: 'recomp',
+          level: 'enhanced',
+          pmSquat: 220,
+        }),
+      );
       const { getSettings } = await import('../../engines/unified-profile');
       const s = getSettings();
       // Чтение через UnifiedSettings напрямую (а не через proxy с мёртвого ключа)
@@ -354,9 +419,14 @@ describe('Profile v2 E2E scenarios', () => {
     });
 
     it('19. После миграции saveTrainingProfile дописывает ТОЛЬКО новые поля, не затирая мигрированные', async () => {
-      localStorageMock.setItem('he_training_profile', JSON.stringify({
-        bodyWeight: 85, goal: 'bulk', level: 'intermediate',
-      }));
+      localStorageMock.setItem(
+        'he_training_profile',
+        JSON.stringify({
+          bodyWeight: 85,
+          goal: 'bulk',
+          level: 'intermediate',
+        }),
+      );
       const { getSettings } = await import('../../engines/unified-profile');
       getSettings(); // trigger migration
       // Загружаем через модуль training-profile
@@ -390,8 +460,7 @@ describe('Profile v2 E2E scenarios', () => {
   describe('ProfileScreen_v2 UI integrity', () => {
     it('21. Module exports ProfileScreen_v2 + 4 tab components', async () => {
       const isComponent = (x: unknown): boolean =>
-        typeof x === 'function' ||
-        (!!x && typeof x === 'object' && !!(x as { $$typeof?: unknown }).$$typeof);
+        typeof x === 'function' || (!!x && typeof x === 'object' && !!(x as { $$typeof?: unknown }).$$typeof);
       const v2 = await import('../../ui/screens/ProfileScreen_v2/ProfileScreen_v2');
       const userTab = await import('../../ui/screens/ProfileScreen_v2/ProfileUserTab');
       const trainingTab = await import('../../ui/screens/ProfileScreen_v2/ProfileTrainingTab');
@@ -408,8 +477,7 @@ describe('Profile v2 E2E scenarios', () => {
 
     it('22. Все 6 section-компонентов Пользователя экспортируются', async () => {
       const isComponent = (x: unknown): boolean =>
-        typeof x === 'function' ||
-        (!!x && typeof x === 'object' && !!(x as { $$typeof?: unknown }).$$typeof);
+        typeof x === 'function' || (!!x && typeof x === 'object' && !!(x as { $$typeof?: unknown }).$$typeof);
       const personal = await import('../../ui/screens/ProfileScreen_v2/sections/UserPersonalSection');
       const health = await import('../../ui/screens/ProfileScreen_v2/sections/UserHealthSection');
       const diet = await import('../../ui/screens/ProfileScreen_v2/sections/UserDietSection');
@@ -476,6 +544,3 @@ describe('Profile v2 E2E scenarios', () => {
     }, 30000);
   });
 });
-
-
-

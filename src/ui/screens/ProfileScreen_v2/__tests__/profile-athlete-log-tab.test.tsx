@@ -246,7 +246,8 @@ describe('список и удаление', () => {
     expect(items(container)).toHaveLength(1);
     expect(items(container)[0].textContent).toContain('Присед');
 
-    fireEvent.change(container.querySelector('[data-log="athlete"]') as HTMLSelectElement, { target: { value: 'a2' } });
+    fireEvent.click(container.querySelector('[data-log="athlete"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-log="athlete-option"][data-value="a2"]') as HTMLElement);
     expect(items(container)).toHaveLength(1);
     expect(items(container)[0].textContent).toContain('Жим');
   });
@@ -254,10 +255,10 @@ describe('список и удаление', () => {
   it('пришли из карточки — атлет уже выбран; удалённый — не подставляем', () => {
     seedAthletes();
     const { container } = render(<ProfileAthleteLogTab initialAthleteId="a2" />);
-    expect((container.querySelector('[data-log="athlete"]') as HTMLSelectElement).value).toBe('a2');
+    expect((container.querySelector('[data-log="athlete"]') as HTMLButtonElement).value).toBe('a2');
     cleanup();
     const { container: ghost } = render(<ProfileAthleteLogTab initialAthleteId="ghost" />);
-    expect((ghost.querySelector('[data-log="athlete"]') as HTMLSelectElement).value).toBe('a1');
+    expect((ghost.querySelector('[data-log="athlete"]') as HTMLButtonElement).value).toBe('a1');
   });
 
   it('кнопка удаления — тап-таргет не меньше 44px', () => {
@@ -276,9 +277,8 @@ describe('список и удаление', () => {
     expect(container.querySelector('[data-log="form-title"]')?.textContent).toContain('Правка записи');
     set(container, 'note', 'старый черновик');
 
-    fireEvent.change(container.querySelector('[data-log="athlete"]') as HTMLSelectElement, {
-      target: { value: 'a2' },
-    });
+    fireEvent.click(container.querySelector('[data-log="athlete"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-log="athlete-option"][data-value="a2"]') as HTMLElement);
     expect(container.querySelector('[data-log="form-title"]')?.textContent).toContain('Новая запись');
     expect((container.querySelector('[data-log="exercise"]') as HTMLInputElement).value).toBe('');
     expect((container.querySelector('[data-log="weight"]') as HTMLInputElement).value).toBe('');
@@ -295,15 +295,74 @@ describe('список и удаление', () => {
   it('новый атлет из другого экрана появляется в списке после возврата фокуса', () => {
     seedAthletes();
     const { container } = render(<ProfileAthleteLogTab />);
-    const options = () =>
-      Array.from((container.querySelector('[data-log="athlete"]') as HTMLSelectElement).options).map((o) => o.value);
-    expect(options()).toEqual(['a1', 'a2']);
+    const optionValues = () =>
+      Array.from(container.querySelectorAll('[data-log="athlete-option"]')).map((el) => el.getAttribute('data-value'));
+    fireEvent.click(container.querySelector('[data-log="athlete"]') as HTMLElement);
+    expect(optionValues()).toEqual(['a1', 'a2']);
 
     let state = readCoachState(localStorage);
     state = addCoachAthlete(state, { name: 'Анна' }, { id: 'a3' }).state;
     writeCoachState(localStorage, state);
     fireEvent(window, new Event('focus'));
-    expect(options()).toContain('a3');
+    expect(optionValues()).toContain('a3');
+  });
+
+  it('нет нативных select и datalist: атлет — кнопка со списком, подсказки упражнений — чипы', () => {
+    seedAthletes();
+    const { container } = render(<ProfileAthleteLogTab />);
+    expect(container.querySelector('select')).toBeNull();
+    expect(container.querySelector('datalist')).toBeNull();
+
+    const trigger = container.querySelector('[data-log="athlete"]') as HTMLButtonElement;
+    expect(trigger.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(container.querySelectorAll('[data-log="athlete-option"]')).toHaveLength(2);
+    fireEvent.click(container.querySelector('[data-log="athlete-option"][data-value="a2"]') as HTMLElement);
+    expect(trigger.value).toBe('a2');
+
+    addLift(container, 'Присед', '3', '5', '100');
+    const suggestion = container.querySelector('[data-log="exercise-suggestion"]') as HTMLElement;
+    expect(suggestion).not.toBeNull();
+    expect(suggestion.textContent).toBe('Присед');
+    expect(suggestion.style.minHeight).toBe('44px');
+    fireEvent.click(suggestion);
+    expect((container.querySelector('[data-log="exercise"]') as HTMLInputElement).value).toBe('Присед');
+  });
+
+  it('атлет выбирается с клавиатуры, Escape и клик снаружи закрывают список', () => {
+    seedAthletes();
+    const { container } = render(<ProfileAthleteLogTab />);
+    const trigger = container.querySelector('[data-log="athlete"]') as HTMLButtonElement;
+    trigger.focus();
+    fireEvent.click(trigger);
+    const options = container.querySelectorAll('[data-log="athlete-option"]');
+    expect(options).toHaveLength(2);
+    expect((options[0] as HTMLElement).style.minHeight).toBe('44px');
+
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    const active = container.querySelector('[data-log="athlete-option"][data-value="a2"]') as HTMLElement;
+    expect(active.getAttribute('data-active')).toBe('true');
+    expect(document.activeElement).toBe(active);
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(trigger.value).toBe('a2');
+    expect(document.activeElement).toBe(trigger);
+
+    fireEvent.click(trigger);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.value).toBe('a2');
+
+    fireEvent.click(trigger);
+    fireEvent.pointerDown(document.body);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(trigger);
+    fireEvent.click(document.body);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('старые записи доступны по «Показать ещё», а не обрезаны на 50 навсегда', () => {

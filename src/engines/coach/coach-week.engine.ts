@@ -233,13 +233,15 @@ function reminderTimeOf(task: CoachTask): string | null {
  * Правила:
  *  • только незакрытые задачи, у которых есть время (`reminder` или `time`);
  *  • только сегодня и будущее (прошлое напоминать бессмысленно);
+ *  • если передан `now`, сегодняшние времена, которые уже наступили
+ *    (`atMs <= now`), пропускаются — ставить напоминание в прошлом нельзя;
  *  • один и тот же день+время+заголовок — одно напоминание (иначе телефон
  *    покажет два одинаковых);
  *  • не больше `max` (технический лимит ОС/плагина, а не «норма»).
  */
 export function planCoachReminders(
   tasks: readonly CoachTask[],
-  opts: { today: string; max?: number },
+  opts: { today: string; max?: number; now?: number },
 ): PlannedCoachReminder[] {
   const max = Math.max(1, Math.min(40, Math.trunc(opts.max ?? 20)));
   const out: PlannedCoachReminder[] = [];
@@ -261,6 +263,7 @@ export function planCoachReminders(
     const minute = Number(m[2]);
     const atMs = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute, 0, 0).getTime();
     if (!Number.isFinite(atMs)) continue;
+    if (opts.now !== undefined && atMs <= opts.now) continue;
     const key = `${task.date}:${time}:${task.title.trim().toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);

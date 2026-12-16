@@ -25,7 +25,7 @@ export function weightPhotoDbNameFor(spaceId: string): string {
 // Проверка тестового окружения во время выполнения (не при загрузке модуля)
 // Vitest устанавливает process.env.VITEST = 'true'
 const isTestEnv = () =>
-  typeof process !== 'undefined' && process.env?.VITEST === 'true' ||
+  (typeof process !== 'undefined' && process.env?.VITEST === 'true') ||
   typeof indexedDB === 'undefined' ||
   typeof window === 'undefined';
 
@@ -140,6 +140,22 @@ export async function listWeightPhotosFor(spaceId: string): Promise<WeightPhotoR
     });
   } catch {
     return null;
+  }
+}
+
+/**
+ * Снимок всех фото ТЕКУЩЕГО пространства для undo «Сбросить всё».
+ * `null` — базу прочитать не удалось (тогда сброс без снимка рискует потерять фото).
+ */
+export async function getAllWeightPhotosSnapshot(): Promise<WeightPhotoRecord[] | null> {
+  return listWeightPhotosFor(currentSpaceId());
+}
+
+/** Восстановить фото из снимка (перезапись по датам). */
+export async function restoreWeightPhotos(snapshot: WeightPhotoRecord[]): Promise<void> {
+  for (const rec of snapshot) {
+    if (!rec || typeof rec.date !== 'string' || !Array.isArray(rec.photos)) continue;
+    await saveWeightPhotos(rec.date, rec.photos);
   }
 }
 

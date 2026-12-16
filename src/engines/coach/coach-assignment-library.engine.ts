@@ -62,7 +62,7 @@ function nextId(items: CoachAssignmentTemplate[], now: string): string {
   const base = `a_${now.replace(/[^0-9]/g, '').slice(0, 14)}`;
   let id = base;
   let i = 1;
-  while (items.some(t => t.id === id)) id = `${base}_${++i}`;
+  while (items.some((t) => t.id === id)) id = `${base}_${++i}`;
   return id;
 }
 
@@ -122,16 +122,85 @@ export function readCoachAssignments(
   }
 }
 
+/**
+ * Запись с честным результатом: `false` — хранилище не приняло данные
+ * (квота/приватный режим), проверить запись чтением не удалось или
+ * прочитанное значение не совпало. Прежнее значение при этом по возможности
+ * восстанавливается; если прочитать его не удалось, ключ снимается, чтобы не
+ * оставить частично записанный мусор.
+ */
+export function writeCoachAssignmentsChecked(
+  storage:
+    | {
+        getItem?: (k: string) => string | null;
+        setItem?: (k: string, v: string) => void;
+        removeItem?: (k: string) => void;
+      }
+    | null
+    | undefined,
+  store: CoachAssignmentsStore,
+): boolean {
+  if (!storage || typeof storage.setItem !== 'function') return false;
+  const setItem = storage.setItem.bind(storage);
+  const getItem = typeof storage.getItem === 'function' ? storage.getItem.bind(storage) : null;
+  const removeItem = typeof storage.removeItem === 'function' ? storage.removeItem.bind(storage) : null;
+  const payload = serializeCoachAssignments(store);
+  let prev: string | null = null;
+  let prevKnown = false;
+  if (getItem) {
+    try {
+      prev = getItem(COACH_ASSIGNMENTS_KEY) ?? null;
+      prevKnown = true;
+    } catch {
+      prevKnown = false;
+    }
+  }
+  const restorePrevious = () => {
+    try {
+      if (!prevKnown) {
+        removeItem?.(COACH_ASSIGNMENTS_KEY);
+        return;
+      }
+      let cur: string | null | undefined;
+      try {
+        cur = getItem ? (getItem(COACH_ASSIGNMENTS_KEY) ?? null) : undefined;
+      } catch {
+        cur = undefined;
+      }
+      if (cur === prev) return;
+      if (prev === null) removeItem?.(COACH_ASSIGNMENTS_KEY);
+      else setItem(COACH_ASSIGNMENTS_KEY, prev);
+    } catch {
+      /* восстановление — best-effort: вернуть false всё равно обязаны */
+    }
+  };
+  try {
+    setItem(COACH_ASSIGNMENTS_KEY, payload);
+  } catch {
+    restorePrevious();
+    return false;
+  }
+  if (!getItem) return false;
+  let after: string | null;
+  try {
+    after = getItem(COACH_ASSIGNMENTS_KEY) ?? null;
+  } catch {
+    restorePrevious();
+    return false;
+  }
+  if (after !== payload) {
+    restorePrevious();
+    return false;
+  }
+  return true;
+}
+
 export function writeCoachAssignments(
   storage: { setItem: (k: string, v: string) => void } | null | undefined,
   store: CoachAssignmentsStore,
 ): void {
-  if (!storage) return;
-  try {
-    storage.setItem(COACH_ASSIGNMENTS_KEY, serializeCoachAssignments(store));
-  } catch {
-    /* квота: вызывающий увидит неизменённый store по факту перечитывания */
-  }
+  // Совместимая обёртка: старые вызовы не знают про квоту.
+  writeCoachAssignmentsChecked(storage, store);
 }
 
 /** Сохранить назначение как шаблон. Имя уникально внутри своего типа. */
@@ -145,7 +214,7 @@ export function addCoachAssignment(
   if (store.items.length >= COACH_ASSIGNMENTS_MAX) return { store, template: null, error: 'limit' };
   const bundle = normalizeAssignmentBundle(input.bundle).bundle;
   if (!bundle) return { store, template: null, error: 'empty' };
-  if (store.items.some(t => t.kind === bundle.assignmentKind && t.name.toLowerCase() === name.toLowerCase())) {
+  if (store.items.some((t) => t.kind === bundle.assignmentKind && t.name.toLowerCase() === name.toLowerCase())) {
     return { store, template: null, error: 'duplicate' };
   }
   const now = opts.now ?? new Date().toISOString();
@@ -176,10 +245,10 @@ export function renameCoachAssignment(
 ): CoachAssignmentResult {
   const cleanName = clean(name, ASSIGNMENT_NAME_MAX);
   if (!cleanName) return { store, template: null, error: 'name' };
-  const idx = store.items.findIndex(t => t.id === id);
+  const idx = store.items.findIndex((t) => t.id === id);
   if (idx < 0) return { store, template: null, error: 'empty' };
   const kind = store.items[idx].kind;
-  if (store.items.some(t => t.id !== id && t.kind === kind && t.name.toLowerCase() === cleanName.toLowerCase())) {
+  if (store.items.some((t) => t.id !== id && t.kind === kind && t.name.toLowerCase() === cleanName.toLowerCase())) {
     return { store, template: null, error: 'duplicate' };
   }
   const items = [...store.items];
@@ -189,7 +258,7 @@ export function renameCoachAssignment(
 }
 
 export function removeCoachAssignment(store: CoachAssignmentsStore, id: string): CoachAssignmentsStore {
-  const items = store.items.filter(t => t.id !== id);
+  const items = store.items.filter((t) => t.id !== id);
   return items.length === store.items.length ? store : { version: 1, items };
 }
 
@@ -199,7 +268,7 @@ export function markCoachAssignmentIssued(
   id: string,
   opts: { now?: string } = {},
 ): CoachAssignmentsStore {
-  const idx = store.items.findIndex(t => t.id === id);
+  const idx = store.items.findIndex((t) => t.id === id);
   if (idx < 0) return store;
   const now = opts.now ?? new Date().toISOString();
   const items = [...store.items];
@@ -208,12 +277,12 @@ export function markCoachAssignmentIssued(
 }
 
 export function findCoachAssignment(store: CoachAssignmentsStore, id: string): CoachAssignmentTemplate | null {
-  return store.items.find(t => t.id === id) ?? null;
+  return store.items.find((t) => t.id === id) ?? null;
 }
 
 /** Только шаблоны нужного типа — переключатель в интерфейсе не должен листать чужие. */
 export function filterCoachAssignments(store: CoachAssignmentsStore, kind: AssignmentKind): CoachAssignmentTemplate[] {
-  return store.items.filter(t => t.kind === kind);
+  return store.items.filter((t) => t.kind === kind);
 }
 
 export function coachAssignmentErrorText(error: CoachAssignmentError): string {

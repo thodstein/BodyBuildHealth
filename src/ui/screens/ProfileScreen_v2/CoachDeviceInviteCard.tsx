@@ -112,6 +112,8 @@ const hint: React.CSSProperties = { fontSize: 11, color: colors.textSubtle, line
 
 export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled = true }: Props) {
   const [selected, setSelected] = useState<string>('');
+  /** Раскрытый список пространств (нативный select в APK-WebView неудобен). */
+  const [spaceOpen, setSpaceOpen] = useState(false);
   const [rev, setRev] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -119,6 +121,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
   const [confirmRotate, setConfirmRotate] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const [confirmLeaveId, setConfirmLeaveId] = useState<string | null>(null);
+  const [leavingId, setLeavingId] = useState<string | null>(null);
   const [joinCode, setJoinCode] = useState('');
   const [joinError, setJoinError] = useState<string | null>(null);
   const [joinBusy, setJoinBusy] = useState(false);
@@ -309,6 +312,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
   };
 
   const leave = async (id: string) => {
+    if (leavingId) return;
     if (confirmLeaveId !== id) {
       // Отключение удаляет данные тренера с этого телефона — в два нажатия.
       setConfirmLeaveId(id);
@@ -317,19 +321,28 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
       return;
     }
     setConfirmLeaveId(null);
-    const wasActive = leaveJoinedSpace(id);
-    onAudit('space-left');
-    bump();
-    onChanged?.();
-    // Ключи уже стёрты, но база IndexedDB — тоже копия данных тренера (дневник,
-    // анализы, тренировки). Без этого «удалено с этого телефона» было бы
-    // неправдой, а база висела бы на диске невидимой.
+    setError(null);
+    setNotice(null);
+    setLeavingId(id);
+    // Сначала удаляем базу IndexedDB (дневник, анализы, тренировки): пока её
+    // удаление не подтверждено, пространство/токен остаются. Иначе при сбое
+    // «Отключиться» исчезает из списка, а база висит на диске — и повторить
+    // удаление уже нечем.
     try {
       const mod = await import('../../../core/db');
       await mod.deleteSpaceDatabases([id]);
     } catch {
-      /* базу удалить не вышло: настройки уже чисты, повторная попытка — при следующем «отключиться» */
+      setLeavingId(null);
+      setError(
+        'Не удалось удалить данные тренера с этого телефона. Подключение сохранено — попробуйте отключиться ещё раз.',
+      );
+      return;
     }
+    const wasActive = leaveJoinedSpace(id);
+    setLeavingId(null);
+    onAudit('space-left');
+    bump();
+    onChanged?.();
     if (wasActive) reloadToApplySpace();
     else setNotice('Отключено. Данные тренера удалены с этого телефона.');
   };
@@ -369,27 +382,99 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
           </div>
         ) : (
           <>
-            <div style={{ marginTop: 10 }}>
-              <label htmlFor="coach-invite-space" style={{ ...hint, display: 'block', marginBottom: 4 }}>
+            <div
+              style={{ marginTop: 10 }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setSpaceOpen(false);
+              }}
+            >
+              <div id="coach-invite-space-label" style={{ ...hint, display: 'block', marginBottom: 4 }}>
                 Пространство атлета
-              </label>
-              <select
+              </div>
+              <button
+                type="button"
                 id="coach-invite-space"
-                data-coach="device-invite-space"
                 value={spaceId}
-                onChange={(e) => {
-                  setSelected(e.target.value);
-                  clearMessages();
+                aria-labelledby="coach-invite-space-label"
+                aria-haspopup="listbox"
+                aria-expanded={spaceOpen}
+                aria-controls={spaceOpen ? 'coach-invite-space-list' : undefined}
+                data-coach="device-invite-space"
+                onClick={() => setSpaceOpen((o) => !o)}
+                style={{
+                  ...inputStyle,
+                  fontSize: 12.5,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  textAlign: 'left',
+                  cursor: 'pointer',
                 }}
-                style={{ ...inputStyle, fontSize: 12.5, appearance: 'none' }}
               >
-                {athleteSpaces.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
-                    {s.lastOpenedAt ? ' · открывался' : ' · ещё не открывался'}
-                  </option>
-                ))}
-              </select>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {space
+                    ? `${space.label}${space.lastOpenedAt ? ' · открывался' : ' · ещё не открывался'}`
+                    : 'Выберите пространство'}
+                </span>
+                <span aria-hidden="true" style={{ fontSize: 10, color: colors.textSubtle }}>
+                  {spaceOpen ? '▴' : '▾'}
+                </span>
+              </button>
+              {spaceOpen && (
+                <div
+                  id="coach-invite-space-list"
+                  role="listbox"
+                  aria-label="Пространство атлета"
+                  style={{
+                    marginTop: 6,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 4,
+                    maxHeight: 240,
+                    overflowY: 'auto',
+                    padding: 4,
+                    borderRadius: 12,
+                    border: '1px solid rgba(255,255,255,0.12)',
+                    background: colors.bgSolid,
+                  }}
+                >
+                  {athleteSpaces.map((s) => {
+                    const active = s.id === spaceId;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        data-coach="device-invite-space-option"
+                        data-value={s.id}
+                        onClick={() => {
+                          setSelected(s.id);
+                          setSpaceOpen(false);
+                          clearMessages();
+                        }}
+                        style={{
+                          minHeight: 44,
+                          textAlign: 'left',
+                          padding: '8px 10px',
+                          borderRadius: 10,
+                          border: `1px solid ${active ? 'rgba(34,211,238,0.5)' : 'transparent'}`,
+                          background: active ? 'rgba(34,211,238,0.16)' : 'rgba(255,255,255,0.03)',
+                          color: '#fff',
+                          fontSize: 12.5,
+                          fontWeight: active ? 800 : 600,
+                          cursor: 'pointer',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {s.label}
+                        {s.lastOpenedAt ? ' · открывался' : ' · ещё не открывался'}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {!record || !migrated ? (
@@ -491,10 +576,16 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
                   type="button"
                   data-coach="device-leave"
                   data-confirming={confirmLeaveId === s.id}
+                  disabled={leavingId === s.id}
                   onClick={() => void leave(s.id)}
-                  style={{ ...btn(confirmLeaveId === s.id ? 'danger' : 'ghost'), minHeight: 44, fontSize: 11 }}
+                  style={{
+                    ...btn(confirmLeaveId === s.id ? 'danger' : 'ghost'),
+                    minHeight: 44,
+                    fontSize: 11,
+                    opacity: leavingId === s.id ? 0.6 : 1,
+                  }}
                 >
-                  {confirmLeaveId === s.id ? 'Точно отключиться?' : 'Отключиться'}
+                  {leavingId === s.id ? 'Отключаем…' : confirmLeaveId === s.id ? 'Точно отключиться?' : 'Отключиться'}
                 </button>
               </div>
             ))}

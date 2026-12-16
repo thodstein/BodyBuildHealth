@@ -60,6 +60,25 @@ const seedAthletes = (n = 1) => {
   writeCoachState(localStorage, s);
 };
 
+/** Подменяет только localStorage.setItem: читает/пишет остальное в настоящий. */
+function installThrowingStorage(shouldThrow: (key: string) => boolean) {
+  const real = window.localStorage;
+  const fake = {
+    getItem: (key: string) => real.getItem(key),
+    setItem: (key: string, value: string) => {
+      if (shouldThrow(key)) throw new Error('QuotaExceededError');
+      real.setItem(key, value);
+    },
+    removeItem: (key: string) => real.removeItem(key),
+    clear: () => real.clear(),
+    key: (i: number) => real.key(i),
+    get length() {
+      return real.length;
+    },
+  } as unknown as Storage;
+  return vi.spyOn(globalThis, 'localStorage', 'get').mockReturnValue(fake);
+}
+
 beforeEach(() => {
   try {
     localStorage.clear();
@@ -117,6 +136,34 @@ describe('PIN по желанию', () => {
     expect(container.querySelector('[data-coach="lock-disable-open"]')).not.toBeNull();
   });
 
+  it('если запись PIN не прошла — форма остаётся с введённым кодом, журнал не пишется', async () => {
+    seedAthletes(1);
+    const { container } = render(<ProfileCoachTab />);
+    fireEvent.click(container.querySelector('[data-coach="lock-enable-open"]') as HTMLElement);
+    fireEvent.change(container.querySelector('[data-coach="lock-pin"]') as HTMLElement, { target: { value: '2468' } });
+    fireEvent.change(container.querySelector('[data-coach="lock-pin-confirm"]') as HTMLElement, {
+      target: { value: '2468' },
+    });
+    const spy = installThrowingStorage((key) => key === COACH_LOCK_KEY);
+    try {
+      fireEvent.click(container.querySelector('[data-coach="lock-enable-save"]') as HTMLElement);
+      await waitFor(
+        () => expect(container.querySelector('[data-coach="lock-error"]')?.textContent).toContain('Не хватило места'),
+        { timeout: 10_000 },
+      );
+      // Форму не сбросили: PIN и подтверждение на месте, режим ввода открыт.
+      expect(container.querySelector('[data-coach="lock-enable"]')).not.toBeNull();
+      expect((container.querySelector('[data-coach="lock-pin"]') as HTMLInputElement).value).toBe('2468');
+      expect((container.querySelector('[data-coach="lock-pin-confirm"]') as HTMLInputElement).value).toBe('2468');
+      // Состояние и журнал не изменились.
+      expect(readCoachLock(localStorage).enabled).toBe(false);
+      expect(readCoachAudit(localStorage).items.map((e) => e.kind)).not.toContain('pin-enabled');
+      expect(container.querySelector('[data-coach="state-error"]')?.textContent).toContain('Не хватило места');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('после включения PIN сессия не блокируется при активности, а без неё — блокируется', async () => {
     seedAthletes(1);
     // Подменяем только Date и интервалы: PBKDF2 и waitFor работают на настоящих таймерах.
@@ -139,9 +186,7 @@ describe('PIN по желанию', () => {
       expect(container.querySelector('[data-coach="locked"]')).toBeNull();
 
       // Автовыход через минуту: интервал проверяет сессию каждые 30 с.
-      fireEvent.change(container.querySelector('[data-coach="lock-auto"]') as HTMLElement, {
-        target: { value: '1' },
-      });
+      fireEvent.click(container.querySelector('[data-coach="lock-auto-option"][data-value="1"]') as HTMLElement);
       expect(readCoachLock(localStorage).autoLockMin).toBe(1);
 
       // Без действий 30 с — сессия ещё открыта (раньше таймер локировал сразу).
@@ -256,8 +301,53 @@ describe('PIN по желанию', () => {
     sessionStorage.setItem(COACH_UNLOCK_KEY, new Date().toISOString());
 
     const { container } = render(<ProfileCoachTab />);
-    fireEvent.change(container.querySelector('[data-coach="lock-auto"]') as HTMLElement, { target: { value: '5' } });
+    fireEvent.click(container.querySelector('[data-coach="lock-auto-option"][data-value="5"]') as HTMLElement);
     expect(readCoachLock(localStorage).autoLockMin).toBe(5);
+    expect(
+      container.querySelector('[data-coach="lock-auto-option"][data-value="5"]')?.getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+
+  it('нет нативных select и checkbox: автовыход и возврат — группы кнопок, биометрия — switch', async () => {
+    seedAthletes(1);
+    const { settings } = await createCoachLock('1357', { salt: 'fixed', autoLockMin: 15 });
+    writeCoachLock(localStorage, settings!);
+    sessionStorage.setItem(COACH_UNLOCK_KEY, new Date().toISOString());
+
+    const { container } = render(<ProfileCoachTab />);
+    const card = container.querySelector('[data-coach="lock-card"]') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card.querySelector('select')).toBeNull();
+    expect(card.querySelector('input[type="checkbox"]')).toBeNull();
+
+    const auto = container.querySelector('[data-coach="lock-auto"]') as HTMLElement;
+    expect(auto.getAttribute('role')).toBe('group');
+    expect(auto.querySelectorAll('[data-coach="lock-auto-option"]')).toHaveLength(6);
+    fireEvent.click(auto.querySelector('[data-coach="lock-auto-option"][data-value="5"]') as HTMLElement);
+    expect(readCoachLock(localStorage).autoLockMin).toBe(5);
+    expect(auto.querySelector('[data-coach="lock-auto-option"][data-value="5"]')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+
+    const exit = container.querySelector('[data-coach="space-exit"]') as HTMLElement;
+    expect(exit.getAttribute('role')).toBe('group');
+    expect(exit.querySelectorAll('[data-coach="space-exit-option"]').length).toBe(5);
+    fireEvent.click(exit.querySelector('[data-coach="space-exit-option"][data-value="5"]') as HTMLElement);
+    expect(readCoachLock(localStorage).autoExitSpaceMin).toBe(5);
+    expect(exit.querySelector('[data-coach="space-exit-option"][data-value="5"]')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+
+    const bio = await waitFor(() => {
+      const el = container.querySelector('[data-coach="lock-biometry"]') as HTMLElement | null;
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    expect(bio.getAttribute('role')).toBe('switch');
+    const before = readCoachLock(localStorage).biometry;
+    fireEvent.click(bio);
+    expect(bio.getAttribute('aria-checked')).toBe(String(!before));
+    expect(readCoachLock(localStorage).biometry).toBe(!before);
   });
 
   it('вход в чужие данные просит PIN до переключения, а не после', async () => {

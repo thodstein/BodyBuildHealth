@@ -3,7 +3,7 @@
  * миграция legacy, мерж записи здоровья при quick-add.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import {
   ROUTINE_STEPS,
   routineNextStep,
@@ -151,7 +151,7 @@ describe('ProfileDiariesTab — рутинг с ЧСС в АД', () => {
     expect(Number(bp[0].hr)).toBeGreaterThan(0);
   });
 
-  it('утренний рутинг: сон → АД (утро) → вес → здоровье', () => {
+  it('утренний рутинг: сон → АД (утро) → вес → здоровье', async () => {
     render(<ProfileDiariesTab />);
     fireEvent.click(screen.getByText(/Утренний лог: сон → АД \(с ЧСС\) → вес → здоровье/));
     expect(screen.getByText('Запись сна')).toBeTruthy();
@@ -162,8 +162,9 @@ describe('ProfileDiariesTab — рутинг с ЧСС в АД', () => {
     // Шаг веса
     expect(screen.getByText('Вес и замеры тела')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
-    // Шаг здоровья
-    expect(screen.getByText('Запись здоровья')).toBeTruthy();
+    // Шаг здоровья: вес сохраняется асинхронно (saveWeightLog), рутинг
+    // продвигается только после успешной записи.
+    await waitFor(() => expect(screen.getByText('Запись здоровья')).toBeTruthy());
     fireEvent.click(screen.getByRole('tab', { name: /Нейро/ }));
     fireEvent.click(screen.getByRole('button', { name: /Тревожность/ }));
     fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
