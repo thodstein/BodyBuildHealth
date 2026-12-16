@@ -10,7 +10,13 @@ import { rirDriftForPhaseWeek, phaseRepShift, warmupPyramidFor } from './manual-
 
 export function applyPhaseModulation(
   weeks: UserWeek[],
-  opts: { goal: string; level: string; deloadFreq?: number; weeksTotal: number; trainingFocus?: 'strength'|'hypertrophy'|'endurance' },
+  opts: {
+    goal: string;
+    level: string;
+    deloadFreq?: number;
+    weeksTotal: number;
+    trainingFocus?: 'strength' | 'hypertrophy' | 'endurance';
+  },
 ): UserWeek[] {
   const { goal, deloadFreq, weeksTotal, trainingFocus } = opts;
   const actualWeeks = Math.max(1, weeksTotal);
@@ -18,7 +24,9 @@ export function applyPhaseModulation(
   const dist = distributePhases(actualWeeks, deloadEvery, goal);
   const phaseWeekMap: Record<string, number> = {};
   const phaseTotals: Record<string, number> = { accumulation: 0, intensification: 0, deload: 0, peaking: 0 };
-  for (const pd of dist) { phaseTotals[pd.phase] = (phaseTotals[pd.phase] || 0) + (pd.weeks?.length || 0); }
+  for (const pd of dist) {
+    phaseTotals[pd.phase] = (phaseTotals[pd.phase] || 0) + (pd.weeks?.length || 0);
+  }
 
   return weeks.map((w) => {
     const weekNum = w.week;
@@ -38,7 +46,7 @@ export function applyPhaseModulation(
     // rawReps может быть "8-12" или число — применяем shift
     const repsWithShift = (() => {
       if (typeof rawReps === 'string' && rawReps.includes('-')) {
-        const [a,b] = rawReps.split('-').map(n => parseInt(n,10));
+        const [a, b] = rawReps.split('-').map((n) => parseInt(n, 10));
         const na = Math.max(1, a + shift);
         const nb = Math.max(na, b + shift);
         return `${na}-${nb}`;
@@ -52,39 +60,65 @@ export function applyPhaseModulation(
     const sessions = (w.sessions ?? []).map((s) => {
       // session phaseOverride (DUP внутри недели) — если задано, переопределяет rir/tempo для этой сессии
       const sessPhase = (s as any).phaseOverride || pd.phase;
-      const sessCfg = sessPhase !== pd.phase ? ((PHASE_CONFIGS as any)[sessPhase] || cfg) : cfg;
+      const sessCfg = sessPhase !== pd.phase ? (PHASE_CONFIGS as any)[sessPhase] || cfg : cfg;
       const sessTempoBase = sessCfg.tempo || baseTempo;
       const blocks = (s.blocks ?? []).map((b) => {
         const isCompound = b.type === 'compound';
-        const rirAdj = Math.max(0, Math.min(5, sessPhase !== pd.phase ? getRirForWeek(weekNum, actualWeeks, focus as any, sessPhase as any, phaseWeek) : rir));
-        // per-exercise tempo override (из bb-tempo-rest)
-        const exTempo = exerciseTempoOverride(b.exerciseName) || sessTempoBase || baseTempo;
+        // Фазовый темп — только fallback: явный темп блока/сета пользователь задал сам,
+        // и применение фазы не должно его перезаписывать.
+        const phaseTempo = exerciseTempoOverride(b.exerciseName) || sessTempoBase || baseTempo;
+        const rirAdj = Math.max(
+          0,
+          Math.min(
+            5,
+            sessPhase !== pd.phase
+              ? getRirForWeek(weekNum, actualWeeks, focus as any, sessPhase as any, phaseWeek)
+              : rir,
+          ),
+        );
+        // per-exercise tempo override (из bb-tempo-rest) / существующий tempoSpec блока.
+        const blockTempo = typeof b.tempoSpec === 'string' && b.tempoSpec.trim() ? b.tempoSpec : phaseTempo;
         // warmup пирамида для compound тяж
-        const warmupSets = (isCompound && b.character === 'тяж' && b.sets?.[0]?.weight) ? warmupPyramidFor(b.sets[0].weight as number) : b.warmupSets;
+        const warmupSets =
+          isCompound && b.character === 'тяж' && b.sets?.[0]?.weight
+            ? warmupPyramidFor(b.sets[0].weight as number)
+            : b.warmupSets;
         const sets = (b.sets ?? []).map((st) => {
           const useNumericReps = typeof st.reps === 'number' && st.reps > 0;
           // reps с учётом shift (если статический numeric — не трогаем, если из фазы — берём repsWithShift)
           const nextReps = useNumericReps ? st.reps : repsWithShift;
+          const setTempo = typeof st.tempo === 'string' && st.tempo.trim() ? st.tempo : blockTempo;
+          // Раньше `Math.max(90, st.restSec ?? …)` поднимал явные 60/0 до 90 и затирал
+          // пользовательский отдых. Пол 90с оставляем только для сгенерированного
+          // дефолта компаунда; явный числовой restSec сохраняем как задан.
+          const explicitRest = typeof st.restSec === 'number' && Number.isFinite(st.restSec) ? st.restSec : undefined;
+          const compoundDefaultRest = b.character === 'тяж' ? 180 : b.character === 'памп' ? 60 : 120;
+          const restSec = explicitRest ?? (isCompound ? Math.max(90, compoundDefaultRest) : 90);
           return {
             ...st,
             rir: rirAdj,
-            tempo: exTempo || st.tempo || baseTempo,
+            tempo: setTempo,
             reps: nextReps,
-            restSec: isCompound
-              ? Math.max(90, st.restSec ?? (b.character === 'тяж' ? 180 : b.character === 'памп' ? 60 : 120))
-              : (st.restSec ?? 90),
+            restSec,
           };
         });
         const firstReps = sets[0]?.reps;
-        const repsRange: [number, number] = (typeof firstReps === 'number' && firstReps > 0)
-          ? [firstReps, firstReps]
-          : (typeof firstReps === 'string' && (firstReps as string).includes('-')
-            ? [parseInt((firstReps as string).split('-')[0]) || 8, parseInt((firstReps as string).split('-')[1] || (firstReps as string).split('-')[0]) || 12]
-            : [parseInt(String(repsWithShift).split('-')[0]) || 8, parseInt(String(repsWithShift).split('-')[1] || String(repsWithShift).split('-')[0]) || 12]);
+        const repsRange: [number, number] =
+          typeof firstReps === 'number' && firstReps > 0
+            ? [firstReps, firstReps]
+            : typeof firstReps === 'string' && (firstReps as string).includes('-')
+              ? [
+                  parseInt((firstReps as string).split('-')[0]) || 8,
+                  parseInt((firstReps as string).split('-')[1] || (firstReps as string).split('-')[0]) || 12,
+                ]
+              : [
+                  parseInt(String(repsWithShift).split('-')[0]) || 8,
+                  parseInt(String(repsWithShift).split('-')[1] || String(repsWithShift).split('-')[0]) || 12,
+                ];
         return {
           ...b,
           repsRange,
-          tempoSpec: exTempo || baseTempo,
+          tempoSpec: blockTempo,
           warmupSets,
           sets,
         };

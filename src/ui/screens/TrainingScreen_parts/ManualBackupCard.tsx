@@ -16,7 +16,6 @@ import React, { useRef, useState } from 'react';
 import { saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { localIsoDate } from '../../../core/local-date';
 import { RU_POINTS, RU_PROGRAMS, ruCount } from '../../../engines/ru-plural';
-import { isUserProgramShape } from '../../../engines/user-program/program-store';
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
 import { isCheckpoint, parseCheckpoint } from './checkpoints';
 import { useConfirmDialog } from './ConfirmDialog';
@@ -25,16 +24,25 @@ import {
   MANUAL_BACKUP_FILE_MAX_BYTES,
   MANUAL_BACKUP_TOTAL_MAX_BYTES,
   USER_PROGRAMS_KEY,
+  backupProgramsForPreview,
   collectManualBackup,
   manualBackupKeyLabel,
   manualBackupMb,
   parseManualBackup,
+  removedProgramsForPreview,
   restoreManualBackup,
+  storedProgramsForPreview,
   type ManualBackup,
 } from './manual-backup';
 import { ACCENT, ACCENT_BORDER, BTN, BTN_PRIMARY, CARD, DIM, DIM_STRONG, HINT_SM, ONE_LINE } from './ManualUI';
 
-type Status = { tone: 'ok' | 'error' | 'info'; text: string };
+export type ManualBackupStatus = { tone: 'ok' | 'error' | 'info'; text: string };
+export interface ManualBackupCardProps {
+  onRestored: (ok: boolean) => void;
+  /** Controlled-статус (поднят в ProgramManagerPanel): переживает размонтирование карточки. */
+  status?: ManualBackupStatus | null;
+  onStatusChange?: (status: ManualBackupStatus | null) => void;
+}
 
 /** «1 битая программа», «2 битые программы», «5 битых программ». */
 const RU_DROPPED_PROGRAMS = ['битая программа', 'битые программы', 'битых программ'] as const;
@@ -47,32 +55,18 @@ function localStore(): Storage | null {
   }
 }
 
-/** Только валидные программы: битые записи в статусе не считаем. */
+/** Только валидные программы (легаси нормализуется общим помощником): битые не считаем. */
 function validPrograms(backup: ManualBackup): UserProgram[] {
-  try {
-    const parsed = JSON.parse(backup.keys[USER_PROGRAMS_KEY] ?? '[]');
-    return Array.isArray(parsed) ? parsed.filter((item) => isUserProgramShape(item)) : [];
-  } catch {
-    return [];
-  }
+  return backupProgramsForPreview(backup);
 }
 
 function countPrograms(backup: ManualBackup): number {
   return validPrograms(backup).length;
 }
 
-/** id и названия программ, которые уже лежат в хранилище. */
+/** id и названия программ, которые уже лежат в хранилище (легаси — через миграцию). */
 function storedPrograms(storage: Storage): Array<{ id: string; title: string }> {
-  try {
-    const parsed = JSON.parse(storage.getItem(USER_PROGRAMS_KEY) ?? '[]');
-    return Array.isArray(parsed)
-      ? parsed
-          .filter((item) => isUserProgramShape(item))
-          .map((item) => ({ id: String(item.meta.id), title: String(item.meta.title || 'Без названия') }))
-      : [];
-  } catch {
-    return [];
-  }
+  return storedProgramsForPreview(storage);
 }
 
 /**
@@ -80,8 +74,7 @@ function storedPrograms(storage: Storage): Array<{ id: string; title: string }> 
  * `he_user_programs` целиком, поэтому такие программы будут УДАЛЕНЫ.
  */
 function removedPrograms(backup: ManualBackup, storage: Storage): Array<{ id: string; title: string }> {
-  const incoming = new Set(validPrograms(backup).map((program) => String(program.meta.id)));
-  return storedPrograms(storage).filter((program) => !incoming.has(program.id));
+  return removedProgramsForPreview(backup, storage);
 }
 
 /** Дата бэкапа для предпросмотра; пустая/битая — честное «не указана». */
@@ -136,11 +129,21 @@ function errorText(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
 }
 
-export const ManualBackupCard: React.FC<{ onRestored: (ok: boolean) => void }> = ({ onRestored }) => {
+export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
+  onRestored,
+  status: statusProp,
+  onStatusChange,
+}) => {
   const { confirm } = useConfirmDialog();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<Status | null>(null);
+  const [innerStatus, setInnerStatus] = useState<ManualBackupStatus | null>(null);
+  const controlled = statusProp !== undefined || onStatusChange !== undefined;
+  const status = controlled ? (statusProp ?? null) : innerStatus;
+  const setStatus = (next: ManualBackupStatus | null) => {
+    if (!controlled) setInnerStatus(next);
+    onStatusChange?.(next);
+  };
   // Свёрнута по умолчанию: описание бэкапа — 3 строки, а обе кнопки живут и в
   // свёрнутой строке (⬇/⬆ 44px). Раскрытие — клик по заголовку.
   const [open, setOpen] = useState(false);

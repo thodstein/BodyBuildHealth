@@ -26,8 +26,11 @@ import {
   MANUAL_BACKUP_VERSION,
   PL_RUNTIME_SRC_KEY,
   USER_PROGRAMS_KEY,
+  backupProgramsForPreview,
   collectManualBackup,
+  normalizeProgramsForBackup,
   parseManualBackup,
+  removedProgramsForPreview,
   restoreManualBackup,
   type ManualBackup,
 } from '../manual-backup';
@@ -242,6 +245,49 @@ describe('collectManualBackup — состав бэкапа', () => {
     const storage = new FakeStorage();
     storage.setItem(USER_PROGRAMS_KEY, JSON.stringify([{ meta: { id: 'broken' } }]));
     expect(collectManualBackup(storage)).toBeNull();
+  });
+
+  it('легаси-программа без новых meta-полей мигрируется, а не считается битой', () => {
+    const legacy = makeProgram('legacy_prog');
+    const legacyMeta = legacy.meta as any;
+    delete legacyMeta.daysPerWeek;
+    delete legacyMeta.weeks;
+    delete legacyMeta.author;
+    delete legacyMeta.source;
+    const storage = new FakeStorage();
+    storage.setItem(USER_PROGRAMS_KEY, JSON.stringify([legacy]));
+
+    const backup = collectManualBackup(storage);
+    expect(backup).not.toBeNull();
+    expect(backup!.droppedPrograms).toBe(0);
+    const kept = JSON.parse(backup!.keys[USER_PROGRAMS_KEY]);
+    expect(kept).toHaveLength(1);
+    expect(kept[0].meta.id).toBe('legacy_prog');
+    expect(Number.isInteger(kept[0].meta.daysPerWeek)).toBe(true);
+    expect(Number.isInteger(kept[0].meta.weeks)).toBe(true);
+    expect(backupProgramsForPreview(backup!).map((p) => p.meta.id)).toEqual(['legacy_prog']);
+    expect(parseManualBackup(JSON.stringify(backup)).error).toBeNull();
+
+    const normalized = normalizeProgramsForBackup(JSON.stringify([legacy]));
+    expect(normalized?.programs).toHaveLength(1);
+    expect(normalized?.dropped).toBe(0);
+  });
+
+  it('превью удаляемых программ видит легаси-программу в хранилище, отсутствующую в файле', () => {
+    const legacy = makeProgram('legacy_stored');
+    const legacyMeta = legacy.meta as any;
+    delete legacyMeta.daysPerWeek;
+    delete legacyMeta.weeks;
+    delete legacyMeta.author;
+    delete legacyMeta.source;
+    const storage = new FakeStorage();
+    storage.setItem(USER_PROGRAMS_KEY, JSON.stringify([legacy]));
+
+    const other = makeProgram('other_in_file');
+    const parsed = parseManualBackup(backupFile({ [USER_PROGRAMS_KEY]: JSON.stringify([other]) }));
+    expect(parsed.error).toBeNull();
+    const removed = removedProgramsForPreview(parsed.backup!, storage);
+    expect(removed.map((item) => item.id)).toContain('legacy_stored');
   });
 
   it('getItem по программам бросил — это не «нет программ», а ошибка чтения', () => {

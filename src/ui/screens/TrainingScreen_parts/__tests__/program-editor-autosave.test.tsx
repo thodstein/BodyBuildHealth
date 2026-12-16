@@ -93,7 +93,9 @@ describe('ProgramEditor: автосохранение', () => {
     act(() => {
       vi.advanceTimersByTime(10_000);
     });
-    expect(saveSpy).toHaveBeenCalledWith('Автосохранение');
+    // Автосохранение не добавляет заметку-ревизию («Автосохранение» вытесняло ручные).
+    expect(saveSpy).toHaveBeenCalledTimes(1);
+    expect(saveSpy.mock.calls[0][0]).toBeUndefined();
   });
 });
 

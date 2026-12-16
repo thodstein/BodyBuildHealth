@@ -5,13 +5,24 @@
  * Extracted from ProgramEditorView.tsx to eliminate the 14-branch if/else chain.
  */
 import type { PlannerApply } from './planner-bridge';
-import type { UserProgram, UserWeek, UserBlock, PLProgramBody, PLExercise, PLSet } from '../../../engines/user-program/user-program.types';
+import type {
+  UserProgram,
+  UserWeek,
+  UserBlock,
+  PLProgramBody,
+  PLExercise,
+  PLSet,
+} from '../../../engines/user-program/user-program.types';
 import { newId } from '../../../engines/user-program/user-program.types';
 import type { TrainingProfile } from './training-profile';
 import { loadTrainingProfile, saveTrainingProfile } from './training-profile';
 import { cloneFromCycle, cloneFromLibrary, createBlank } from '../../../engines/user-program/program-store';
 import { cycleTemplateToFullProgram } from '../../../engines/bb/cycle-to-plan';
-import { designerToUserWeeks, applyDesignPhasesToWeeks, linkDesignToProgram } from '../../../engines/periodization/designer-to-program';
+import {
+  designerToUserWeeks,
+  applyDesignPhasesToWeeks,
+  linkDesignToProgram,
+} from '../../../engines/periodization/designer-to-program';
 import { macrocycleToBBProgram } from '../../../engines/lms/macrocycle-to-bb';
 import type { MacrocycleDesign } from '../../../engines/periodization-designer.engine';
 import type { Macrocycle } from '../../../engines/lms/macrocycle.engine';
@@ -19,19 +30,17 @@ import { DESIGNER_PHASE_VISUAL } from './phase-visual-tokens';
 import { clampRir } from '../../../engines/bb/bb-utils';
 import { diagnoseWeakPoint, type Lift, type WeakPoint } from '../../../engines/lms/weakpoint-pl';
 import { EXERCISE_CATALOG } from '../../../core/exercise-catalog';
-import {
-  importProgramIntoAnnualBlock,
-} from '../../../engines/annual-training/block-builders.engine';
+import { importProgramIntoAnnualBlock } from '../../../engines/annual-training/block-builders.engine';
 import type { AnnualTrainingPlan } from '../../../engines/annual-training/annual-training.types';
 import {
-  loadAnnualTrainingPlan, saveAnnualTrainingPlan,
+  loadAnnualTrainingPlan,
+  saveAnnualTrainingPlan,
 } from '../../../engines/annual-training/annual-training-storage';
-import {
-  loadCardioCycles, loadActiveCardioCycle, cardioToNutritionPayload,
-} from '../../../engines/lms/cardio.engine';
+import { loadCardioCycles, loadActiveCardioCycle, cardioToNutritionPayload } from '../../../engines/lms/cardio.engine';
 import { loadCardioLog } from '../../../engines/lms/cardio-diary.engine';
 import { publishCardioKcalContract } from '../../../engines/lms/cardio-nutrition-contract.engine';
 import { parseTempoCanon } from '../../../engines/tempo-canon.engine';
+import { normMuscle } from '../../../engines/volume-landmarks.engine';
 import { ruAdjCount, ruCount, RU_ADJ_WORKING, RU_BLOCKS, RU_SETS } from '../../../engines/ru-plural';
 
 export interface BridgeCtx {
@@ -59,10 +68,21 @@ const splitHandler: Handler = (payload, { program: p, dir, update, showToast }) 
   if (dir !== 'bb' || !p.bb) return;
   const cycle: string[][] = payload.data.cycle ?? [];
   const weeks: UserWeek[] = Array.from({ length: Math.max(1, p.meta.weeks || 4) }, (_, wi) => ({
-    week: wi + 1, phase: 'accumulation' as const, deload: false,
+    week: wi + 1,
+    phase: 'accumulation' as const,
+    deload: false,
     sessions: cycle.map((groups, si) => ({
-      id: newId('ses'), name: (payload.data.name ?? 'День') + ' ' + (si + 1), focus: groups.join('/'),
-      blocks: groups.map((g) => ({ id: newId('blk'), type: 'compound' as const, exerciseName: '', muscle: g, role: 'primary' as const, sets: [{ reps: 8, rir: 2, weight: 0, restSec: 120 }] })),
+      id: newId('ses'),
+      name: (payload.data.name ?? 'День') + ' ' + (si + 1),
+      focus: groups.join('/'),
+      blocks: groups.map((g) => ({
+        id: newId('blk'),
+        type: 'compound' as const,
+        exerciseName: '',
+        muscle: g,
+        role: 'primary' as const,
+        sets: [{ reps: 8, rir: 2, weight: 0, restSec: 120 }],
+      })),
     })),
   }));
   update({ bb: { ...p.bb, microcycleTemplate: { daySlots: [] }, weeks } });
@@ -76,17 +96,21 @@ const splitHandler: Handler = (payload, { program: p, dir, update, showToast }) 
 function namedPLExercises(weeks: NonNullable<PLProgramBody['customWeeks']> | undefined): number {
   if (!weeks?.length) return 0;
   let n = 0;
-  for (const w of weeks) for (const d of w.days ?? []) for (const e of d.exercises ?? []) {
-    if (typeof e?.name === 'string' && e.name.trim().length > 0) n++;
-  }
+  for (const w of weeks)
+    for (const d of w.days ?? [])
+      for (const e of d.exercises ?? []) {
+        if (typeof e?.name === 'string' && e.name.trim().length > 0) n++;
+      }
   return n;
 }
 function namedBBBlocks(weeks: { sessions?: { blocks?: { exerciseName?: string }[] }[] }[] | undefined): number {
   if (!weeks?.length) return 0;
   let n = 0;
-  for (const w of weeks) for (const s of w.sessions ?? []) for (const b of s.blocks ?? []) {
-    if (typeof b?.exerciseName === 'string' && b.exerciseName.trim().length > 0) n++;
-  }
+  for (const w of weeks)
+    for (const s of w.sessions ?? [])
+      for (const b of s.blocks ?? []) {
+        if (typeof b?.exerciseName === 'string' && b.exerciseName.trim().length > 0) n++;
+      }
   return n;
 }
 
@@ -95,9 +119,11 @@ function namedBBBlocks(weeks: { sessions?: { blocks?: { exerciseName?: string }[
 function plWeeklySets(weeks: NonNullable<PLProgramBody['customWeeks']>): number {
   if (!weeks.length) return 0;
   let total = 0;
-  for (const w of weeks) for (const d of w.days ?? []) for (const e of d.exercises ?? []) {
-    for (const st of e.sets ?? []) total += Math.max(0, Number(st.sets) || 0);
-  }
+  for (const w of weeks)
+    for (const d of w.days ?? [])
+      for (const e of d.exercises ?? []) {
+        for (const st of e.sets ?? []) total += Math.max(0, Number(st.sets) || 0);
+      }
   return total / weeks.length;
 }
 
@@ -109,19 +135,22 @@ function plVolumeMult(weeks: NonNullable<PLProgramBody['customWeeks']>, target: 
 }
 
 /** ПЛ-неделя: объём ×mult и сдвиг RIR. Вес в PL — это % от 1RM (PLSet.pct), поэтому
- *  для делода режется именно pct, а не абсолютный вес. Возвращает 0, если менять нечего. */function applyPriToPLWeeks(
+ *  для делода режется именно pct, а не абсолютный вес. Возвращает 0, если менять нечего. */ function applyPriToPLWeeks(
   weeks: NonNullable<PLProgramBody['customWeeks']>,
   mult: number,
   rirShift: number,
   opts?: { deload?: boolean },
 ): { weeks: NonNullable<PLProgramBody['customWeeks']>; touched: number } {
   let touched = 0;
-  const out = weeks.map(w => {
-    const days = (w.days ?? []).map(d => ({
+  const out = weeks.map((w) => {
+    // Уже делод-неделя — протокол применён (флаг/фаза/deloadApplied), второй раз не режем.
+    if (opts?.deload && (w.deload || w.phase === 'deload' || w.deloadApplied)) return w;
+    if (opts?.deload) touched++;
+    const days = (w.days ?? []).map((d) => ({
       ...d,
-      exercises: (d.exercises ?? []).map(e => ({
+      exercises: (d.exercises ?? []).map((e) => ({
         ...e,
-        sets: (e.sets ?? []).map(st => {
+        sets: (e.sets ?? []).map((st) => {
           const count = opts?.deload
             ? Math.max(1, Math.ceil((Number(st.sets) || 1) * 0.6))
             : Math.max(1, Math.round((Number(st.sets) || 1) * mult));
@@ -137,7 +166,7 @@ function plVolumeMult(weeks: NonNullable<PLProgramBody['customWeeks']>, target: 
         }),
       })),
     }));
-    return opts?.deload ? { ...w, phase: 'deload' as const, deload: true, days } : { ...w, days };
+    return opts?.deload ? { ...w, phase: 'deload' as const, deload: true, deloadApplied: true, days } : { ...w, days };
   });
   return { weeks: out, touched };
 }
@@ -153,32 +182,42 @@ const priHandler: Handler = (payload, { program: p, update, showToast }) => {
   if (p.bb && namedBBBlocks(p.bb.weeks) > 0) {
     const perMuscle: Record<string, number> = {};
     if (absTarget != null) {
-      const nonDeload = p.bb.weeks.filter(w => !w.deload);
+      const nonDeload = p.bb.weeks.filter((w) => !w.deload);
       const srcWeeks = nonDeload.length > 0 ? nonDeload : p.bb.weeks;
       const denom = Math.max(1, srcWeeks.length);
-      for (const w of srcWeeks) for (const s of w.sessions) for (const b of s.blocks) {
-        perMuscle[b.muscle] = (perMuscle[b.muscle] ?? 0) + (b.sets?.length ?? 0);
-      }
+      for (const w of srcWeeks)
+        for (const s of w.sessions)
+          for (const b of s.blocks) {
+            perMuscle[b.muscle] = (perMuscle[b.muscle] ?? 0) + (b.sets?.length ?? 0);
+          }
       for (const m of Object.keys(perMuscle)) perMuscle[m] = perMuscle[m] / denom;
     }
-    const factorOf = (muscle: string) => absTarget != null
-      ? ((perMuscle[muscle] ?? 0) > 0 ? Math.min(1, absTarget / perMuscle[muscle]) : 1)
-      : mult;
-    const weeks = p.bb.weeks.map(w => ((absTarget != null && w.deload) ? w : {
-      ...w,
-      sessions: w.sessions.map(s => ({
-        ...s,
-        blocks: s.blocks.map(b => {
-          const sourceSets = b.sets ?? [];
-          const targetCount = Math.max(1, Math.round(sourceSets.length * factorOf(b.muscle)));
-          const sets = Array.from({ length: targetCount }, (_, index) => {
-            const source = sourceSets[index % Math.max(1, sourceSets.length)] ?? { reps: 8, rir: 2, weight: 0, restSec: 90 };
-            return { ...source, rir: clampRir((source.rir ?? 2) + rirShift) };
-          });
-          return { ...b, sets };
-        }),
-      })),
-    }));
+    const factorOf = (muscle: string) =>
+      absTarget != null ? ((perMuscle[muscle] ?? 0) > 0 ? Math.min(1, absTarget / perMuscle[muscle]) : 1) : mult;
+    const weeks = p.bb.weeks.map((w) =>
+      absTarget != null && w.deload
+        ? w
+        : {
+            ...w,
+            sessions: w.sessions.map((s) => ({
+              ...s,
+              blocks: s.blocks.map((b) => {
+                const sourceSets = b.sets ?? [];
+                const targetCount = Math.max(1, Math.round(sourceSets.length * factorOf(b.muscle)));
+                const sets = Array.from({ length: targetCount }, (_, index) => {
+                  const source = sourceSets[index % Math.max(1, sourceSets.length)] ?? {
+                    reps: 8,
+                    rir: 2,
+                    weight: 0,
+                    restSec: 90,
+                  };
+                  return { ...source, rir: clampRir((source.rir ?? 2) + rirShift) };
+                });
+                return { ...b, sets };
+              }),
+            })),
+          },
+    );
     update({ bb: { ...p.bb, weeks } });
     scopes.push('ББ');
   }
@@ -192,11 +231,19 @@ const priHandler: Handler = (payload, { program: p, update, showToast }) => {
     scopes.push('ПЛ');
   }
   if (scopes.length === 0) {
-    showToast('⚠ Коррекция не применена: в программе нет изменяемых тренировок (нужна собранная программа ББ или ПЛ с customWeeks).', 'warning');
+    showToast(
+      '⚠ Коррекция не применена: в программе нет изменяемых тренировок (нужна собранная программа ББ или ПЛ с customWeeks).',
+      'warning',
+    );
     return;
   }
-  showToast('🔗 Готовность применена (' + scopes.join(' + ') + '): ' + payload.label
-    + (absTarget != null ? ' · цель ≤ ' + absTarget + ' сет/мышцу/нед' : ''));
+  showToast(
+    '🔗 Готовность применена (' +
+      scopes.join(' + ') +
+      '): ' +
+      payload.label +
+      (absTarget != null ? ' · цель ≤ ' + absTarget + ' сет/мышцу/нед' : ''),
+  );
 };
 
 /** ПЛ-упражнение каталога СРЦ → lift ручной программы (custom PL). */
@@ -226,13 +273,16 @@ function appendDiagnosticsToPL(
   protocolMap?: Record<string, { pct?: number; reps?: number; sets?: number; rir?: number }>,
   skippedOut?: string[],
 ): PLProgramBody | null {
-  const diagNames = Object.values(diagnosticExerciseMap ?? {}).flatMap(list =>
-    Array.isArray(list) ? list.filter((n): n is string => typeof n === 'string') : []);
-  const wpPairs = (plWeakPoints ?? []).filter(x => x && typeof x.lift === 'string' && typeof x.weakPoint === 'string');
+  const diagNames = Object.values(diagnosticExerciseMap ?? {}).flatMap((list) =>
+    Array.isArray(list) ? list.filter((n): n is string => typeof n === 'string') : [],
+  );
+  const wpPairs = (plWeakPoints ?? []).filter(
+    (x) => x && typeof x.lift === 'string' && typeof x.weakPoint === 'string',
+  );
   if (diagNames.length === 0 && wpPairs.length === 0) return null;
   if (!pl.customWeeks || pl.customWeeks.length === 0) return null;
 
-  const weeks = pl.customWeeks.map(w => ({ ...w, days: w.days.map(d => ({ ...d, exercises: [...d.exercises] })) }));
+  const weeks = pl.customWeeks.map((w) => ({ ...w, days: w.days.map((d) => ({ ...d, exercises: [...d.exercises] })) }));
   const firstWeek = weeks[0];
   const dayCount = firstWeek.days.length;
   if (dayCount === 0) return null;
@@ -244,7 +294,7 @@ function appendDiagnosticsToPL(
   const pushExercise = (dayIdx: number, name: string, sets: PLSet[], muscle: string) => {
     const target = weeks[0].days[dayIdx];
     if (!target) return;
-    if (target.exercises.some(e => e.name.toLowerCase() === name.toLowerCase())) return;
+    if (target.exercises.some((e) => e.name.toLowerCase() === name.toLowerCase())) return;
     target.exercises.push({ name, lift: plLiftOf(name, 'accessory'), muscle, sets });
   };
 
@@ -255,14 +305,16 @@ function appendDiagnosticsToPL(
   // Валидация имени: вставляем только то, что резолвится в каталоге/LMS
   // (иначе prescription в дневнике не сможет найти упражнение) — нераспознанные
   // пропускаются, счётчик возвращается в поле skippedNames.
-  const isUni = (n: string) => /гантел|одной рук|выпад|болгарск|одной ног|одна ног|single|unilateral|сплит/i.test(n ?? '');
+  const isUni = (n: string) =>
+    /гантел|одной рук|выпад|болгарск|одной ног|одна ног|single|unilateral|сплит/i.test(n ?? '');
   const knownName = (n: string): boolean => {
     if (!n) return false;
     const clean = n.replace(/\s*\(слабая:.*\)\s*$/, '');
-    return EXERCISE_CATALOG.some(e => e.name.toLowerCase() === clean.toLowerCase());
+    return EXERCISE_CATALOG.some((e) => e.name.toLowerCase() === clean.toLowerCase());
   };
-  const protoMap: Record<string, { pct?: number; reps?: number; sets?: number; rir?: number }> =
-    (protocolMap && typeof protocolMap === 'object' ? protocolMap : {}) as Record<string, { pct?: number; reps?: number; sets?: number; rir?: number }>;
+  const protoMap: Record<string, { pct?: number; reps?: number; sets?: number; rir?: number }> = (
+    protocolMap && typeof protocolMap === 'object' ? protocolMap : {}
+  ) as Record<string, { pct?: number; reps?: number; sets?: number; rir?: number }>;
   const skippedNames: string[] = [];
   const cleanProto = (name: string): { pct: number; reps: number; sets: number; rir: number } => {
     const raw = protoMap[name];
@@ -280,8 +332,13 @@ function appendDiagnosticsToPL(
     const names = Array.isArray(list) ? list.filter((n): n is string => typeof n === 'string') : [];
     const configuredDays = (diagnosticDayMap?.[key] ?? []).filter((d): d is number => typeof d === 'number');
     names.forEach((name, index) => {
-      if (!knownName(name)) { skippedNames.push(name); if (skippedOut) skippedOut.push(name); return; }
-      const dayIdx = configuredDays.length > 0 ? dayOf(configuredDays[index % configuredDays.length]) : dayOf(undefined);
+      if (!knownName(name)) {
+        skippedNames.push(name);
+        if (skippedOut) skippedOut.push(name);
+        return;
+      }
+      const dayIdx =
+        configuredDays.length > 0 ? dayOf(configuredDays[index % configuredDays.length]) : dayOf(undefined);
       const bonus = weakSide && isUni(name) ? 1 : 0;
       const label = bonus ? `${name} (слабая: ${weakSide === 'left' ? 'левая' : 'правая'})` : name;
       const pr = cleanProto(name);
@@ -296,9 +353,19 @@ function appendDiagnosticsToPL(
     const names = diag.assistance.slice(0, 2);
     if (names.length === 0) continue;
     const days = (wp.days ?? []).filter((d): d is number => typeof d === 'number');
-    pushExercise(days.length > 0 ? dayOf(days[0]) : dayOf(undefined), names[0], [{ pct: diag.intensityPct, reps: 8, sets: 3, rir: 2 }], muscle);
+    pushExercise(
+      days.length > 0 ? dayOf(days[0]) : dayOf(undefined),
+      names[0],
+      [{ pct: diag.intensityPct, reps: 8, sets: 3, rir: 2 }],
+      muscle,
+    );
     if (names[1]) {
-      pushExercise(days.length > 1 ? dayOf(days[1]) : dayOf(undefined), names[1], [{ pct: 0.6, reps: 12, sets: 3, rir: 3 }], muscle);
+      pushExercise(
+        days.length > 1 ? dayOf(days[1]) : dayOf(undefined),
+        names[1],
+        [{ pct: 0.6, reps: 12, sets: 3, rir: 3 }],
+        muscle,
+      );
     }
   }
 
@@ -306,15 +373,26 @@ function appendDiagnosticsToPL(
 }
 
 const LIFT_GROUP_RU: Partial<Record<Lift, string>> = {
-  bench: 'chest', squat: 'legs', deadlift: 'back', ohp: 'shoulders', row: 'back', pulldown: 'back', incline_press: 'chest',
+  bench: 'chest',
+  squat: 'legs',
+  deadlift: 'back',
+  ohp: 'shoulders',
+  row: 'back',
+  pulldown: 'back',
+  incline_press: 'chest',
 };
 
 const weakpointsHandler: Handler = (payload, { program: p, onChange, showToast, tprofile }) => {
   const groups: string[] = payload.data.groups ?? [];
-  const plWeakPoints: { lift: string; weakPoint: string; days?: number[] }[] = Array.isArray(payload.data.plWeakPoints) ? payload.data.plWeakPoints : [];
+  const plWeakPoints: { lift: string; weakPoint: string; days?: number[] }[] = Array.isArray(payload.data.plWeakPoints)
+    ? payload.data.plWeakPoints
+    : [];
   const diagnosticExerciseMap: Record<string, string[]> = payload.data.diagnosticExerciseMap ?? {};
   const diagnosticDayMap: Record<string, number[]> = payload.data.diagnosticDayMap ?? {};
-  const diagnosticWeakSide: 'left' | 'right' | null = payload.data.diagnosticWeakSide === 'left' || payload.data.diagnosticWeakSide === 'right' ? payload.data.diagnosticWeakSide : null;
+  const diagnosticWeakSide: 'left' | 'right' | null =
+    payload.data.diagnosticWeakSide === 'left' || payload.data.diagnosticWeakSide === 'right'
+      ? payload.data.diagnosticWeakSide
+      : null;
   const redBlocked = payload.data.redBlocked === true;
   const hasDiagnostics = plWeakPoints.length > 0 || Object.keys(diagnosticExerciseMap).length > 0;
   let next = { ...p };
@@ -328,16 +406,33 @@ const weakpointsHandler: Handler = (payload, { program: p, onChange, showToast, 
       skippedDiagnostics = true;
       skipReason = '⛔ red-flag стоп — к врачу (вставка заблокирована)';
     } else if (hasDiagnostics) {
-      const rawProtoMap: unknown = (payload as { data?: { diagnosticProtocolMap?: unknown } }).data?.diagnosticProtocolMap;
+      const rawProtoMap: unknown = (payload as { data?: { diagnosticProtocolMap?: unknown } }).data
+        ?.diagnosticProtocolMap;
       const diagnosticProtocolMap = (rawProtoMap && typeof rawProtoMap === 'object' ? rawProtoMap : undefined) as
-        | Record<string, { pct?: number; reps?: number; sets?: number; rir?: number }> | undefined;
+        Record<string, { pct?: number; reps?: number; sets?: number; rir?: number }> | undefined;
       const skippedOut: string[] = [];
-      const extended = appendDiagnosticsToPL(plBody, plWeakPoints, diagnosticExerciseMap, diagnosticDayMap, diagnosticWeakSide, diagnosticProtocolMap, skippedOut);
+      const extended = appendDiagnosticsToPL(
+        plBody,
+        plWeakPoints,
+        diagnosticExerciseMap,
+        diagnosticDayMap,
+        diagnosticWeakSide,
+        diagnosticProtocolMap,
+        skippedOut,
+      );
       if (extended) {
         next = { ...next, pl: extended };
-        if (skippedOut.length) showToast('🔗 Слабые группы: ' + (groups.join(', ') || 'нет') + ' · пропущены нераспознанные: ' + skippedOut.slice(0, 5).join(', '));
+        if (skippedOut.length)
+          showToast(
+            '🔗 Слабые группы: ' +
+              (groups.join(', ') || 'нет') +
+              ' · пропущены нераспознанные: ' +
+              skippedOut.slice(0, 5).join(', '),
+          );
+      } else {
+        skippedDiagnostics = true;
+        skipReason = 'диагностические упражнения пропущены (программа из каталога циклов, не custom)';
       }
-      else { skippedDiagnostics = true; skipReason = 'диагностические упражнения пропущены (программа из каталога циклов, не custom)'; }
     }
   }
   onChange(next);
@@ -351,15 +446,31 @@ const weakpointsHandler: Handler = (payload, { program: p, onChange, showToast, 
 function appendLimiterToPL(
   pl: PLProgramBody,
   limiterMap: Record<string, string[]>,
-  protocolMap: Record<string, { protocol: { sets: number; reps: number; pct: number; rir: number; tempo?: string; rest?: string; holdSec?: number; note?: string }; category: string }>,
+  protocolMap: Record<
+    string,
+    {
+      protocol: {
+        sets: number;
+        reps: number;
+        pct: number;
+        rir: number;
+        tempo?: string;
+        rest?: string;
+        holdSec?: number;
+        note?: string;
+      };
+      category: string;
+    }
+  >,
   dayMap: Record<string, number[]>,
 ): PLProgramBody | null {
-  const allNames = Object.values(limiterMap ?? {}).flatMap(list =>
-    Array.isArray(list) ? list.filter((n): n is string => typeof n === 'string') : []);
+  const allNames = Object.values(limiterMap ?? {}).flatMap((list) =>
+    Array.isArray(list) ? list.filter((n): n is string => typeof n === 'string') : [],
+  );
   if (allNames.length === 0) return null;
   if (!pl.customWeeks || pl.customWeeks.length === 0) return null;
 
-  const weeks = pl.customWeeks.map(w => ({ ...w, days: w.days.map(d => ({ ...d, exercises: [...d.exercises] })) }));
+  const weeks = pl.customWeeks.map((w) => ({ ...w, days: w.days.map((d) => ({ ...d, exercises: [...d.exercises] })) }));
   const firstWeek = weeks[0];
   const dayCount = firstWeek.days.length;
   if (dayCount === 0) return null;
@@ -376,10 +487,11 @@ function appendLimiterToPL(
     const p = spec?.protocol ?? { sets: 3, reps: 10, pct: 0.6, rir: 2 };
     const configuredDays = (dayMap?.[key] ?? []).filter((d): d is number => typeof d === 'number');
     names.forEach((name, index) => {
-      const dayIdx = configuredDays.length > 0 ? dayOf(configuredDays[index % configuredDays.length]) : dayOf(undefined);
+      const dayIdx =
+        configuredDays.length > 0 ? dayOf(configuredDays[index % configuredDays.length]) : dayOf(undefined);
       const target = weeks[0].days[dayIdx];
       if (!target) return;
-      if (target.exercises.some(e => e.name.toLowerCase() === name.toLowerCase())) return;
+      if (target.exercises.some((e) => e.name.toLowerCase() === name.toLowerCase())) return;
       const reps = p.holdSec ? 1 : Math.max(1, p.reps);
       target.exercises.push({
         name,
@@ -394,7 +506,22 @@ function appendLimiterToPL(
 
 const limiterHandler: Handler = (payload, { program: p, onChange, showToast }) => {
   const limiterExerciseMap: Record<string, string[]> = payload.data?.limiterExerciseMap ?? {};
-  const limiterProtocolMap: Record<string, { protocol: { sets: number; reps: number; pct: number; rir: number; tempo?: string; rest?: string; holdSec?: number; note?: string }; category: string }> = payload.data?.limiterProtocolMap ?? {};
+  const limiterProtocolMap: Record<
+    string,
+    {
+      protocol: {
+        sets: number;
+        reps: number;
+        pct: number;
+        rir: number;
+        tempo?: string;
+        rest?: string;
+        holdSec?: number;
+        note?: string;
+      };
+      category: string;
+    }
+  > = payload.data?.limiterProtocolMap ?? {};
   const limiterDayMap: Record<string, number[]> = payload.data?.limiterDayMap ?? {};
   const total = Object.values(limiterExerciseMap).reduce((s, n) => s + n.length, 0);
   let skipped = false;
@@ -403,7 +530,11 @@ const limiterHandler: Handler = (payload, { program: p, onChange, showToast }) =
     if (extended) onChange({ ...p, pl: extended });
     else skipped = true;
   }
-  showToast(skipped ? '⚠ Лимитирующие факторы: упражнения пропущены (программа из каталога циклов, не custom)' : `🔗 Лимитирующие факторы: добавлено упражнений — ${total}`);
+  showToast(
+    skipped
+      ? '⚠ Лимитирующие факторы: упражнения пропущены (программа из каталога циклов, не custom)'
+      : `🔗 Лимитирующие факторы: добавлено упражнений — ${total}`,
+  );
 };
 
 const pmHandler: Handler = (payload, { program: p, onChange, showToast }) => {
@@ -419,7 +550,18 @@ const pmHandler: Handler = (payload, { program: p, onChange, showToast }) => {
     else if (d.lift === 'dead') pmPatch.pmDead = d.value;
   }
   saveTrainingProfile({ ...prof, ...pmPatch });
-  if (p.pl) onChange({ ...p, pl: { ...p.pl, workMax: { squat: pmPatch.pmSquat ?? p.pl.workMax.squat, bench: pmPatch.pmBench ?? p.pl.workMax.bench, dead: pmPatch.pmDead ?? p.pl.workMax.dead } } });
+  if (p.pl)
+    onChange({
+      ...p,
+      pl: {
+        ...p.pl,
+        workMax: {
+          squat: pmPatch.pmSquat ?? p.pl.workMax.squat,
+          bench: pmPatch.pmBench ?? p.pl.workMax.bench,
+          dead: pmPatch.pmDead ?? p.pl.workMax.dead,
+        },
+      },
+    });
   showToast('🔗 ПМ применён: ' + payload.label);
 };
 
@@ -458,7 +600,9 @@ const tempoHandler: Handler = (payload, { program: p, update, showToast }) => {
     showToast('🔗 Темп: мост только для ББ-плана — не применён');
     return;
   }
-  const rawLabel = payload.data.label ?? [payload.data.eccentric, payload.data.bottomPause, payload.data.concentric, payload.data.topPause].join('-');
+  const rawLabel =
+    payload.data.label ??
+    [payload.data.eccentric, payload.data.bottomPause, payload.data.concentric, payload.data.topPause].join('-');
   const parsed = parseTempoCanon(String(rawLabel ?? ''));
   if (!parsed) {
     showToast('⚠ Темп не применён: битая нотация «' + String(rawLabel ?? '') + '»');
@@ -471,9 +615,16 @@ const tempoHandler: Handler = (payload, { program: p, update, showToast }) => {
   try {
     const prevWeeks = JSON.parse(JSON.stringify(p.bb.weeks)) as unknown[];
     let count = 0;
-    for (const w of p.bb.weeks) for (const s of (w as any).sessions ?? []) for (const b of (s as any).blocks ?? []) count += ((b as any).sets ?? []).length;
-    localStorage.setItem(TEMPO_PREV_KEY, JSON.stringify({ ts: Date.now(), programId: p.meta.id, weeks: prevWeeks, count } satisfies TempoPrevSnapshot));
-  } catch { /* ignore */ }
+    for (const w of p.bb.weeks)
+      for (const s of (w as any).sessions ?? [])
+        for (const b of (s as any).blocks ?? []) count += ((b as any).sets ?? []).length;
+    localStorage.setItem(
+      TEMPO_PREV_KEY,
+      JSON.stringify({ ts: Date.now(), programId: p.meta.id, weeks: prevWeeks, count } satisfies TempoPrevSnapshot),
+    );
+  } catch {
+    /* ignore */
+  }
   let applied = 0;
   const weeks = p.bb.weeks.map((w) => {
     if (mode === 'skip_deload' && (w as any).deload) return w;
@@ -492,7 +643,14 @@ const tempoHandler: Handler = (payload, { program: p, update, showToast }) => {
     };
   });
   update({ bb: { ...p.bb, weeks } });
-  const modeSuffix = mode === 'all' ? '' : mode === 'compound' ? ' (только база)' : mode === 'isolation' ? ' (только изоляция)' : ' (кроме делоада)';
+  const modeSuffix =
+    mode === 'all'
+      ? ''
+      : mode === 'compound'
+        ? ' (только база)'
+        : mode === 'isolation'
+          ? ' (только изоляция)'
+          : ' (кроме делоада)';
   showToast(`🔗 Темп применён: ${notation}${modeSuffix} · сетов ${applied}`);
 };
 
@@ -518,7 +676,16 @@ const tempoRollbackHandler: Handler = (payload, { program: p, update, showToast 
 const rirHandler: Handler = (payload, { program: p, update, showToast }) => {
   if (!p.bb) return;
   const rirShift: number = payload.data.rirShift ?? 0;
-  const weeks = p.bb.weeks.map((w) => ({ ...w, sessions: w.sessions.map((s) => ({ ...s, blocks: s.blocks.map((b) => ({ ...b, sets: (b.sets ?? []).map((st) => ({ ...st, rir: clampRir((st.rir ?? 2) + rirShift) })) })) })) }));
+  const weeks = p.bb.weeks.map((w) => ({
+    ...w,
+    sessions: w.sessions.map((s) => ({
+      ...s,
+      blocks: s.blocks.map((b) => ({
+        ...b,
+        sets: (b.sets ?? []).map((st) => ({ ...st, rir: clampRir((st.rir ?? 2) + rirShift) })),
+      })),
+    })),
+  }));
   update({ bb: { ...p.bb, weeks } });
   showToast('🔗 RIR-сдвиг: ' + payload.label);
 };
@@ -526,6 +693,45 @@ const rirHandler: Handler = (payload, { program: p, update, showToast }) => {
 /** Легаси-канал «MRV-кап» удалён (аудит волны 4): карточки MRV/мезо/прогрессии шлют
  *  `pri` с `volumeSets`, а тот же расчёт делает priHandler — и на ББ, и на ПЛ.
  *  Устаревший payload с `kind:'mrv'` теперь честно попадает в «не применима». */
+
+/** Применить делод-протокол к выбранным ББ-неделям. Уже делод-недели пропускаем:
+ *  повторный вызов моста не должен резать подходы/вес второй раз. */
+function applyDeloadToBbWeeks(
+  weeks: UserWeek[],
+  targetWeeks: number[],
+): { weeks: UserWeek[]; touched: number; skippedAlready: number } {
+  let skippedAlready = 0;
+  const out = weeks.map((w) => {
+    if (!targetWeeks.includes(w.week)) return w;
+    if (w.deload || w.phase === 'deload' || w.deloadApplied) {
+      skippedAlready++;
+      return w;
+    }
+    return {
+      ...w,
+      phase: 'deload' as const,
+      deload: true,
+      deloadApplied: true,
+      sessions: w.sessions.map((s) => ({
+        ...s,
+        blocks: s.blocks.map((b) => {
+          const sourceSets = b.sets ?? [];
+          const count = Math.max(1, Math.ceil(sourceSets.length * 0.6));
+          return {
+            ...b,
+            sets: Array.from({ length: count }, (_, index) => {
+              const st = sourceSets[index] ??
+                sourceSets[sourceSets.length - 1] ?? { reps: 8, rir: 2, weight: 0, restSec: 90 };
+              return { ...st, rir: 4, weight: st.weight ? Math.round(st.weight * 0.6) : st.weight };
+            }),
+          };
+        }),
+      })),
+    };
+  });
+  const touched = out.filter((w, i) => w !== weeks[i]).length;
+  return { weeks: out, touched, skippedAlready };
+}
 
 const deloadHandler: Handler = (payload, { program: p, update, showToast }) => {
   const deloadWeeks: number[] = Array.isArray(payload.data.weeks)
@@ -540,60 +746,122 @@ const deloadHandler: Handler = (payload, { program: p, update, showToast }) => {
     notes.push('ББ: недели не выбраны (weeks=[]) — делод к ББ не применён');
   }
   if (p.bb && namedBBBlocks(p.bb.weeks) > 0 && deloadWeeks.length > 0) {
-    const weeks = p.bb.weeks.map(w => {
-      if (!deloadWeeks.includes(w.week) || w.deload) return w;
-      return {
-        ...w,
-        phase: 'deload' as const,
-        deload: true,
-        sessions: w.sessions.map(s => ({
-          ...s,
-          blocks: s.blocks.map(b => {
-            const sourceSets = b.sets ?? [];
-            const count = Math.max(1, Math.ceil(sourceSets.length * 0.6));
-            return {
-              ...b,
-              sets: Array.from({ length: count }, (_, index) => {
-                const st = sourceSets[index] ?? sourceSets[sourceSets.length - 1] ?? { reps: 8, rir: 2, weight: 0, restSec: 90 };
-                return { ...st, rir: 4, weight: st.weight ? Math.round(st.weight * 0.6) : st.weight };
-              }),
-            };
-          }),
-        })),
-      };
-    });
-    const touched = weeks.filter((w, i) => w !== p.bb!.weeks[i]).length;
+    const { weeks, touched, skippedAlready } = applyDeloadToBbWeeks(p.bb.weeks, deloadWeeks);
     if (touched > 0) {
       update({ bb: { ...p.bb, weeks } });
       scopes.push('ББ');
+      if (skippedAlready > 0) notes.push(`ББ: ${skippedAlready} нед уже в делоде — пропущены`);
     } else {
-      notes.push('ББ: указанные недели не найдены в плане — делод к ББ не применён');
+      notes.push(
+        skippedAlready > 0
+          ? 'ББ: указанные недели уже в делоде — повторно не применён'
+          : 'ББ: указанные недели не найдены в плане — делод к ББ не применён',
+      );
+    }
+  }
+  if (p.hybrid && namedBBBlocks(p.hybrid.bbWeeks) > 0 && deloadWeeks.length === 0) {
+    notes.push('Hybrid: недели не выбраны (weeks=[]) — делод не применён');
+  }
+  if (p.hybrid && namedBBBlocks(p.hybrid.bbWeeks) > 0 && deloadWeeks.length > 0) {
+    const { weeks, touched, skippedAlready } = applyDeloadToBbWeeks(p.hybrid.bbWeeks, deloadWeeks);
+    if (touched > 0) {
+      update({
+        hybrid: { ...p.hybrid, bbWeeks: weeks, weeksOverride: weeks.length },
+        meta: { ...p.meta, weeks: weeks.length },
+      });
+      scopes.push('Hybrid');
+      if (skippedAlready > 0) notes.push(`Hybrid: ${skippedAlready} нед уже в делоде — пропущены`);
+    } else {
+      notes.push(
+        skippedAlready > 0
+          ? 'Hybrid: указанные недели уже в делоде — повторно не применён'
+          : 'Hybrid: указанные недели не найдены в плане — делод не применён',
+      );
     }
   }
   // P0-было: `if (!p.bb) return;` — для ПЛ-моста не было ни применения, ни ответа.
   // Теперь: недели из weeks[] помечаются deload/срезаются по объёму и % от 1RM.
+  // Пустой weeks[] для ПЛ — как для ББ: недели не выбраны → no-op (нельзя делодить все).
   if (namedPLExercises(p.pl?.customWeeks) > 0) {
-    const src = p.pl!.customWeeks!;
-    const isTarget = (wk: number) => !deloadWeeks.length || deloadWeeks.includes(wk);
-    // P0-фикс: правим ровно те недели, которые отдаём в update (раньше deload-флаг терялся).
-    let touched = 0;
-    const weeks = src.map(w => {
-      if (!isTarget(w.week)) return w;
-      const r = applyPriToPLWeeks([w], 1, 0, { deload: true });
-      touched += r.touched;
-      return r.weeks[0];
-    });
-    if (touched > 0) {
-      update({ pl: { ...p.pl!, customWeeks: weeks } });
-      scopes.push('ПЛ');
+    if (deloadWeeks.length === 0) {
+      notes.push('ПЛ: недели не выбраны (weeks=[]) — делод к ПЛ не применён');
+    } else {
+      const src = p.pl!.customWeeks!;
+      const isTarget = (wk: number) => deloadWeeks.includes(wk);
+      // P0-фикс: правим ровно те недели, которые отдаём в update (раньше deload-флаг терялся).
+      let touched = 0;
+      let skippedAlready = 0;
+      const weeks = src.map((w) => {
+        if (!isTarget(w.week)) return w;
+        if (w.deload || w.phase === 'deload' || w.deloadApplied) {
+          skippedAlready++;
+          return w;
+        }
+        const r = applyPriToPLWeeks([w], 1, 0, { deload: true });
+        touched += r.touched;
+        return r.weeks[0];
+      });
+      if (touched > 0) {
+        update({ pl: { ...p.pl!, customWeeks: weeks } });
+        scopes.push('ПЛ');
+        if (skippedAlready > 0) notes.push(`ПЛ: ${skippedAlready} нед уже в делоде — пропущены`);
+      } else if (skippedAlready > 0) {
+        notes.push('ПЛ: указанные недели уже в делоде — повторно не применён');
+      }
     }
   }
   if (scopes.length === 0) {
-    showToast('⚠ Делод не применён: ' + (notes.length ? notes.join('; ') : 'нет собранной программы. Соберите программу ББ или ПЛ с customWeeks — иначе менять нечего.'), 'warning');
+    showToast(
+      '⚠ Делод не применён: ' +
+        (notes.length
+          ? notes.join('; ')
+          : 'нет собранной программы. Соберите программу ББ или ПЛ с customWeeks — иначе менять нечего.'),
+      'warning',
+    );
     return;
   }
-  showToast('🔗 Делод-недели (' + scopes.join(' + ') + '): ' + payload.label + (notes.length ? ' · ' + notes.join('; ') : ''));
+  showToast(
+    '🔗 Делод-недели (' + scopes.join(' + ') + '): ' + payload.label + (notes.length ? ' · ' + notes.join('; ') : ''),
+  );
 };
+
+/** Группы, для которых в каталоге есть упражнения; синонимы мышц → группа каталога. */
+const CATALOG_GROUP_BY_MUSCLE: Record<string, string> = {
+  chest: 'chest',
+  back: 'back',
+  legs: 'legs',
+  quads: 'legs',
+  hamstrings: 'legs',
+  glutes: 'legs',
+  shoulders: 'shoulders',
+  delt_front: 'shoulders',
+  delt_mid: 'shoulders',
+  delt_rear: 'shoulders',
+  arms: 'arms',
+  biceps: 'arms',
+  triceps: 'arms',
+  forearms: 'arms',
+  core: 'core',
+  abs: 'core',
+  calves: 'calves',
+  traps: 'back',
+};
+
+/** Осмысленное каталожное упражнение под мышцу (иначе блок без имени не пройдёт валидацию и выпадет из рантайма). */
+function catalogExerciseNameForMuscle(muscle: string): string | undefined {
+  const raw = (muscle || '').trim().toLowerCase();
+  if (!raw) return undefined;
+  let normalized = raw;
+  try {
+    normalized = normMuscle(raw);
+  } catch {
+    /* fallback на raw */
+  }
+  const group = CATALOG_GROUP_BY_MUSCLE[normalized] ?? CATALOG_GROUP_BY_MUSCLE[raw];
+  if (!group) return undefined;
+  const ex = EXERCISE_CATALOG.find((e) => e.group === group && typeof e.name === 'string' && e.name.trim());
+  return ex?.name?.trim();
+}
 
 const volumeHandler: Handler = (payload, { program: p, update, showToast }) => {
   if (!p.bb) return;
@@ -612,8 +880,16 @@ const volumeHandler: Handler = (payload, { program: p, update, showToast }) => {
         const remainder = count % sessionCount;
         const sessionSets = perSession + (sessionIndex < remainder ? 1 : 0);
         if (sessionSets > 0) {
-          blocks.push({ id: newId('blk'), type: 'accessory' as const, exerciseName: '', muscle: mu, role: 'accessory' as const,
-            sets: Array.from({ length: sessionSets }, () => ({ reps: 10, rir: 2, weight: 0, restSec: 90 })) });
+          const exerciseName = catalogExerciseNameForMuscle(mu);
+          if (!exerciseName) continue;
+          blocks.push({
+            id: newId('blk'),
+            type: 'accessory' as const,
+            exerciseName,
+            muscle: mu,
+            role: 'accessory' as const,
+            sets: Array.from({ length: sessionSets }, () => ({ reps: 10, rir: 2, weight: 0, restSec: 90 })),
+          });
         }
       }
       return { ...s, blocks: [...s.blocks, ...blocks] };
@@ -628,40 +904,59 @@ const peakHandler: Handler = (payload, { program: p, update, showToast }) => {
   // Аудит P1: PeakingPanel «🛠 Применить taper» приходит и вне ручного ББ-редактора
   // (в ПЛ-авто bb-программы нет вовсе) — раньше был тихий return: кнопка живая,
   // эффекта ноль. Теперь честное сообщение вместо молчания.
-  if (!p.bb) { showToast('⚠ Тапер ББ применяется в ручном конструкторе (ББ-редактор) — здесь план не изменён. ПЛ-тапер — вкладка «🏁 Соревнования».'); return; }
+  if (!p.bb) {
+    showToast(
+      '⚠ Тапер ББ применяется в ручном конструкторе (ББ-редактор) — здесь план не изменён. ПЛ-тапер — вкладка «🏁 Соревнования».',
+    );
+    return;
+  }
   // volumeMult — множитель объёма (сокращение сетов), rirTarget — целевой RIR для пиковой недели
   const volumeMult: number = Math.max(0.25, Math.min(1, Number(payload.data.volumeMult ?? 0.5)));
   const rirTarget: number = Math.max(0, Math.min(5, Number(payload.data.rirTarget ?? 2)));
-  const weeks = p.bb.weeks.map((w, wi) => wi === p.bb!.weeks.length - 1
-    ? {
-        ...w,
-        phase: 'peaking' as const,
-        sessions: w.sessions.map((s) => ({
-          ...s,
-          blocks: s.blocks.map((b) => {
-            const count = Math.max(1, Math.round((b.sets ?? []).length * volumeMult));
-            return {
-              ...b,
-              sets: Array.from({ length: count }, (_, i) => {
-                const src = (b.sets ?? [])[i] ?? { reps: 5, rir: 2, weight: 0, restSec: 90 };
-                return { ...src, rir: rirTarget };
-              }),
-            };
-          }),
-        })),
-      }
-    : w);
+  const weeks = p.bb.weeks.map((w, wi) => {
+    if (wi !== p.bb!.weeks.length - 1) return w;
+    // Пик не может нести конфликтующий флаг deload (phase='peaking' + deload=true);
+    // смена фазы сбрасывает deload (как withPhaseFlags(w, { phase: 'peaking' })).
+    const phaseFlags = { phase: 'peaking' as const, deload: false };
+    // Повторный вызов taper не должен резать подходы ещё раз.
+    if ((w as any).taperApplied === true) return { ...w, ...phaseFlags };
+    const next: UserWeek = {
+      ...w,
+      ...phaseFlags,
+      sessions: w.sessions.map((s) => ({
+        ...s,
+        blocks: s.blocks.map((b) => {
+          const sourceSets = b.sets ?? [];
+          if (sourceSets.length === 0) return b;
+          const count = Math.max(1, Math.round(sourceSets.length * volumeMult));
+          return {
+            ...b,
+            sets: Array.from({ length: count }, (_, i) => {
+              const src = sourceSets[i] ?? { reps: 5, rir: 2, weight: 0, restSec: 90 };
+              return { ...src, rir: rirTarget };
+            }),
+          };
+        }),
+      })),
+    };
+    (next as any).taperApplied = true;
+    return next;
+  });
   // PRO-план хаба «Периодизация и Тапер»: мост несёт showDate/дозу trial/трек/пик-неделю —
   // приёмник сохраняет их в meta.notes (тренерские заметки в PDF/CSV) + revisions. Без extras — как было.
   const extraLines: string[] = [];
-  if (typeof payload.data.showDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(payload.data.showDate)) extraLines.push(`Шоу/старт: ${payload.data.showDate}`);
-  if (Number.isFinite(Number(payload.data.carbDoseGPerKg)) && Number(payload.data.carbDoseGPerKg) > 0) extraLines.push(`Доза trial: ${Number(payload.data.carbDoseGPerKg)} г/кг`);
-  if (payload.data.postShowTrack === 'recovery' || payload.data.postShowTrack === 'reverse') extraLines.push(`Post-show трек: ${payload.data.postShowTrack}`);
-  if (typeof payload.data.peakCycleId === 'string' && payload.data.peakCycleId) extraLines.push(`Пик-цикл: ${payload.data.peakCycleId}`);
+  if (typeof payload.data.showDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(payload.data.showDate))
+    extraLines.push(`Шоу/старт: ${payload.data.showDate}`);
+  if (Number.isFinite(Number(payload.data.carbDoseGPerKg)) && Number(payload.data.carbDoseGPerKg) > 0)
+    extraLines.push(`Доза trial: ${Number(payload.data.carbDoseGPerKg)} г/кг`);
+  if (payload.data.postShowTrack === 'recovery' || payload.data.postShowTrack === 'reverse')
+    extraLines.push(`Post-show трек: ${payload.data.postShowTrack}`);
+  if (typeof payload.data.peakCycleId === 'string' && payload.data.peakCycleId)
+    extraLines.push(`Пик-цикл: ${payload.data.peakCycleId}`);
   if (extraLines.length > 0) {
     const stamp = `🏁 Пик (${extraLines.join(' · ')})`;
     const prevNotes = typeof p.meta.notes === 'string' ? p.meta.notes : '';
-    const notes = prevNotes.includes(stamp) ? prevNotes : (prevNotes ? prevNotes + '\n' + stamp : stamp);
+    const notes = prevNotes.includes(stamp) ? prevNotes : prevNotes ? prevNotes + '\n' + stamp : stamp;
     const revisions = [...(p.meta.revisions ?? []), { ts: new Date().toISOString(), note: stamp }].slice(-50);
     update({ bb: { ...p.bb, weeks }, meta: { ...p.meta, notes, revisions } });
   } else {
@@ -686,7 +981,14 @@ const methodologyHandler: Handler = (payload, { program: p, update, showToast })
     showToast('📚 Карточка-подсказка (стратегия прогрессии не менялась): ' + payload.label);
     return;
   }
-  const prog = { ...(p.bb.progression ?? { loadStrategy: 'double_progression' as const, deloadProtocol: 'pump', intensityTechniques: ['none'] }), loadStrategy: methodName as import('../../../engines/user-program/user-program.types').LoadStrategy };
+  const prog = {
+    ...(p.bb.progression ?? {
+      loadStrategy: 'double_progression' as const,
+      deloadProtocol: 'pump',
+      intensityTechniques: ['none'],
+    }),
+    loadStrategy: methodName as import('../../../engines/user-program/user-program.types').LoadStrategy,
+  };
   update({ bb: { ...p.bb, progression: prog } });
   showToast('🔗 Методика прогрессии: ' + payload.label);
 };
@@ -695,7 +997,7 @@ const programHandler: Handler = (payload, { onChange, showToast }) => {
   try {
     // Готовая UserProgram из «Сборки цикла» Годового планировщика.
     const direct = payload.data.program as UserProgram | undefined;
-     if (direct && direct.meta && (direct.bb || direct.pl || direct.hybrid || direct.arm)) {
+    if (direct && direct.meta && (direct.bb || direct.pl || direct.hybrid || direct.arm)) {
       onChange(direct);
       showToast('🔗 Собранный цикл загружен: ' + payload.label);
       return;
@@ -709,9 +1011,15 @@ const programHandler: Handler = (payload, { onChange, showToast }) => {
       const fullProg = cycleTemplateToFullProgram(payload.data);
       if (fullProg) cloned = cloneFromLibrary(fullProg);
     }
-    if (cloned) { onChange(cloned); showToast('🔗 Программа загружена: ' + payload.label); }
-    else { showToast('⚠ Программа не найдена: ' + payload.label); }
-  } catch { showToast('⚠ Не удалось загрузить программу: ' + payload.label); }
+    if (cloned) {
+      onChange(cloned);
+      showToast('🔗 Программа загружена: ' + payload.label);
+    } else {
+      showToast('⚠ Программа не найдена: ' + payload.label);
+    }
+  } catch {
+    showToast('⚠ Не удалось загрузить программу: ' + payload.label);
+  }
 };
 
 const designHandler: Handler = (payload, { program: p, dir, update, onChange, showToast, tprofile }) => {
@@ -726,9 +1034,22 @@ const designHandler: Handler = (payload, { program: p, dir, update, onChange, sh
       const linked = linkDesignToProgram(p, design);
       update({ bb: { ...p.bb, weeks: remapped }, meta: linked.meta });
       // MC-10 FIX: detailed toast with stats
-      const phaseCounts = design.blocks.reduce((acc, b) => { acc[b.phaseKey] = (acc[b.phaseKey] || 0) + 1; return acc; }, {} as Record<string, number>);
-      const phaseSummary = Object.entries(phaseCounts).map(([phase, count]) => `${DESIGNER_PHASE_VISUAL[phase as keyof typeof DESIGNER_PHASE_VISUAL]?.label || phase}: ${count}`).join(', ');
-      showToast(`🔗 Фазы дизайнера применены: ${design.totalWeeks} нед, ${ruCount(design.blocks.length, RU_BLOCKS)} (${phaseSummary}) · 🎨 привязан`);
+      const phaseCounts = design.blocks.reduce(
+        (acc, b) => {
+          acc[b.phaseKey] = (acc[b.phaseKey] || 0) + 1;
+          return acc;
+        },
+        {} as Record<string, number>,
+      );
+      const phaseSummary = Object.entries(phaseCounts)
+        .map(
+          ([phase, count]) =>
+            `${DESIGNER_PHASE_VISUAL[phase as keyof typeof DESIGNER_PHASE_VISUAL]?.label || phase}: ${count}`,
+        )
+        .join(', ');
+      showToast(
+        `🔗 Фазы дизайнера применены: ${design.totalWeeks} нед, ${ruCount(design.blocks.length, RU_BLOCKS)} (${phaseSummary}) · 🎨 привязан`,
+      );
     } else {
       const weeks = designerToUserWeeks(design, {
         fillExercises,
@@ -746,16 +1067,36 @@ const designHandler: Handler = (payload, { program: p, dir, update, onChange, sh
       const blank = createBlank('bb');
       const newProg: UserProgram = {
         ...blank,
-        meta: { ...blank.meta, title: design.name + ' (дизайн)', weeks: design.totalWeeks, goal: design.sport === 'powerlifting' ? 'powerlifting' : 'hypertrophy' },
+        meta: {
+          ...blank.meta,
+          title: design.name + ' (дизайн)',
+          weeks: design.totalWeeks,
+          goal: design.sport === 'powerlifting' ? 'powerlifting' : 'hypertrophy',
+        },
         bb: { ...blank.bb!, weeks },
       };
       onChange(linkDesignToProgram(newProg, design));
       // MC-10 FIX: detailed toast with stats
-      const phaseCounts = design.blocks.reduce((acc, b) => { acc[b.phaseKey] = (acc[b.phaseKey] || 0) + 1; return acc; }, {} as Record<string, number>);
-      const phaseSummary = Object.entries(phaseCounts).map(([phase, count]) => `${DESIGNER_PHASE_VISUAL[phase as keyof typeof DESIGNER_PHASE_VISUAL]?.label || phase}: ${count}`).join(', ');
-      showToast(`🔗 Дизайн применён как новая программа: ${design.totalWeeks} нед, ${ruCount(design.blocks.length, RU_BLOCKS)} (${phaseSummary})${fillExercises ? ' + упражнения' : ''}`);
+      const phaseCounts = design.blocks.reduce(
+        (acc, b) => {
+          acc[b.phaseKey] = (acc[b.phaseKey] || 0) + 1;
+          return acc;
+        },
+        {} as Record<string, number>,
+      );
+      const phaseSummary = Object.entries(phaseCounts)
+        .map(
+          ([phase, count]) =>
+            `${DESIGNER_PHASE_VISUAL[phase as keyof typeof DESIGNER_PHASE_VISUAL]?.label || phase}: ${count}`,
+        )
+        .join(', ');
+      showToast(
+        `🔗 Дизайн применён как новая программа: ${design.totalWeeks} нед, ${ruCount(design.blocks.length, RU_BLOCKS)} (${phaseSummary})${fillExercises ? ' + упражнения' : ''}`,
+      );
     }
-  } catch (e) { showToast('⚠ Не удалось применить дизайн: ' + (e as Error)?.message); }
+  } catch (e) {
+    showToast('⚠ Не удалось применить дизайн: ' + (e as Error)?.message);
+  }
 };
 
 const macrocycleHandler: Handler = (payload, { program: p, onChange, showToast, tprofile, recovery }) => {
@@ -778,7 +1119,9 @@ const macrocycleHandler: Handler = (payload, { program: p, onChange, showToast, 
     });
     onChange(newProg);
     showToast('🔗 Макроцикл применён как ББ-программа: ' + payload.label);
-  } catch (e) { showToast('⚠ Не удалось применить макроцикл: ' + (e as Error)?.message); }
+  } catch (e) {
+    showToast('⚠ Не удалось применить макроцикл: ' + (e as Error)?.message);
+  }
 };
 
 /* ─── Годовой план: блок → ручной редактор (и обратно при сохранении) ─────── */
@@ -795,11 +1138,17 @@ export function getPendingAnnualBlock(): { blockKey: string; ts: number; program
       ts: Number(v.ts),
       ...(typeof v.programId === 'string' ? { programId: v.programId } : {}),
     };
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 export function clearPendingAnnualBlock(): void {
-  try { localStorage.removeItem(ANNUAL_BLOCK_PENDING_KEY); } catch { /* ignore */ }
+  try {
+    localStorage.removeItem(ANNUAL_BLOCK_PENDING_KEY);
+  } catch {
+    /* ignore */
+  }
 }
 
 /**
@@ -813,7 +1162,7 @@ export function completeAnnualBlockImport(program: UserProgram): boolean {
   try {
     const plan: AnnualTrainingPlan | null = loadAnnualTrainingPlan();
     if (!plan) return false;
-    const target = plan.blocks.find(b => b.ref.blockKey === pending.blockKey);
+    const target = plan.blocks.find((b) => b.ref.blockKey === pending.blockKey);
     if (!target) return false;
     if (pending.programId && pending.programId !== program.meta.id) return false;
     const next = importProgramIntoAnnualBlock(plan, pending.blockKey, program);
@@ -821,9 +1170,11 @@ export function completeAnnualBlockImport(program: UserProgram): boolean {
     const saved = saveAnnualTrainingPlan(next);
     const persisted = loadAnnualTrainingPlan();
     if (!persisted || persisted.updatedAt !== saved.updatedAt) return false;
-    window.dispatchEvent(new CustomEvent('he-annual-training-plan-updated', {
-      detail: { planId: next.id, blockKey: pending.blockKey, status: next.status },
-    }));
+    window.dispatchEvent(
+      new CustomEvent('he-annual-training-plan-updated', {
+        detail: { planId: next.id, blockKey: pending.blockKey, status: next.status },
+      }),
+    );
     return true;
   } finally {
     clearPendingAnnualBlock();
@@ -837,13 +1188,22 @@ const annualBlockHandler: Handler = (payload, { onChange, showToast }) => {
     if (prog && (prog.bb || prog.pl || prog.hybrid || prog.arm)) {
       onChange(prog);
       try {
-        localStorage.setItem(ANNUAL_BLOCK_PENDING_KEY, JSON.stringify({ blockKey: payload.data.blockKey, programId: prog.meta.id, ts: Date.now() }));
-      } catch { /* ignore */ }
-      showToast('🔗 Блок годового плана открыт в редакторе — после правок сохраните программу, изменения вернутся в блок');
+        localStorage.setItem(
+          ANNUAL_BLOCK_PENDING_KEY,
+          JSON.stringify({ blockKey: payload.data.blockKey, programId: prog.meta.id, ts: Date.now() }),
+        );
+      } catch {
+        /* ignore */
+      }
+      showToast(
+        '🔗 Блок годового плана открыт в редакторе — после правок сохраните программу, изменения вернутся в блок',
+      );
       return;
     }
     showToast('⚠ Блок не собран — сначала соберите его в годовой панели («⚙️ Собрать блок»)');
-  } catch (e) { showToast('⚠ Не удалось открыть блок: ' + (e as Error)?.message); }
+  } catch (e) {
+    showToast('⚠ Не удалось открыть блок: ' + (e as Error)?.message);
+  }
 };
 
 /**
@@ -860,7 +1220,19 @@ export const BB_NUTRITION_NOTE_KEY = 'he_bb_nutrition_note';
  * Пишет заметку в localStorage (he_bb_nutrition_note) + копирует текст в буфер.
  */
 const bbNutritionHandler: Handler = (payload, { showToast }) => {
-  const d = payload.data as { kcal?: number; proteinG?: number; trainDays?: number[]; heavyDays?: number[]; insulinIU?: number; insulinCarbsG?: number; weeklySets?: number; splitId?: string; weightKg?: number; sex?: 'male' | 'female'; goal?: string };
+  const d = payload.data as {
+    kcal?: number;
+    proteinG?: number;
+    trainDays?: number[];
+    heavyDays?: number[];
+    insulinIU?: number;
+    insulinCarbsG?: number;
+    weeklySets?: number;
+    splitId?: string;
+    weightKg?: number;
+    sex?: 'male' | 'female';
+    goal?: string;
+  };
   const kcal = typeof d?.kcal === 'number' ? d.kcal : undefined;
   const proteinG = typeof d?.proteinG === 'number' ? d.proteinG : undefined;
   const trainDays = Array.isArray(d?.trainDays) ? d.trainDays : [];
@@ -869,26 +1241,68 @@ const bbNutritionHandler: Handler = (payload, { showToast }) => {
   const insulinCarbsG = typeof d?.insulinCarbsG === 'number' && d.insulinCarbsG > 0 ? d.insulinCarbsG : undefined;
   const weeklySets = typeof d?.weeklySets === 'number' ? d.weeklySets : undefined;
   const trainDaysLabel = trainDays.length
-    ? `Трен-дни: ${trainDays.map(day => ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][day - 1] ?? day).join(', ')} — углеводы выше в трен-дни, ниже в отдых.`
+    ? `Трен-дни: ${trainDays.map((day) => ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][day - 1] ?? day).join(', ')} — углеводы выше в трен-дни, ниже в отдых.`
     : '';
-  const goalLabelMap: Record<string, string> = { mass: 'масса', hypertrophy: 'гипертрофия', cut: 'сушка', recomp: 'рекомпозиция', maintenance: 'поддержание', strength_mass: 'сила+масса', strength: 'сила' };
-  const basisLabel = (typeof d?.weightKg === 'number' && d.weightKg > 0)
-    ? `Основа расчёта: вес ${d.weightKg} кг · цель ${d.goal ? (goalLabelMap[d.goal] || d.goal) : '—'} · ${d.sex === 'female' ? 'жен' : d.sex === 'male' ? 'муж' : 'пол не указан'} (ориентир; уточните в планировщике).`
+  const goalLabelMap: Record<string, string> = {
+    mass: 'масса',
+    hypertrophy: 'гипертрофия',
+    cut: 'сушка',
+    recomp: 'рекомпозиция',
+    maintenance: 'поддержание',
+    strength_mass: 'сила+масса',
+    strength: 'сила',
+  };
+  const basisLabel =
+    typeof d?.weightKg === 'number' && d.weightKg > 0
+      ? `Основа расчёта: вес ${d.weightKg} кг · цель ${d.goal ? goalLabelMap[d.goal] || d.goal : '—'} · ${d.sex === 'female' ? 'жен' : d.sex === 'male' ? 'муж' : 'пол не указан'} (ориентир; уточните в планировщике).`
+      : '';
+  const insulinLabel = insulinCarbsG
+    ? `Окно инсулина (${insulinIU ?? '?'} МЕ): ≥${insulinCarbsG} г быстрых углеводов в трен-день.`
     : '';
-  const insulinLabel = insulinCarbsG ? `Окно инсулина (${insulinIU ?? '?'} МЕ): ≥${insulinCarbsG} г быстрых углеводов в трен-день.` : '';
   const kcalLabel = kcal ? `Целевой калораж: ~${kcal} ккал/день.` : '';
   const proteinLabel = proteinG ? `Белок: ~${proteinG} г/день.` : '';
   const volumeLabel = weeklySets ? `Недельный объём: ${ruAdjCount(weeklySets, RU_ADJ_WORKING, RU_SETS)}.` : '';
-  const text = ['🍽 Питание для ББ-плана:', kcalLabel, proteinLabel, volumeLabel, trainDaysLabel, insulinLabel, basisLabel].filter(Boolean).join('\n');
+  const text = [
+    '🍽 Питание для ББ-плана:',
+    kcalLabel,
+    proteinLabel,
+    volumeLabel,
+    trainDaysLabel,
+    insulinLabel,
+    basisLabel,
+  ]
+    .filter(Boolean)
+    .join('\n');
   try {
-    localStorage.setItem(BB_NUTRITION_NOTE_KEY, JSON.stringify({
-      kcal, proteinG, trainDays, heavyDays, insulinIU, insulinCarbsG, weeklySets, splitId: d?.splitId,
-      weightKg: d?.weightKg, sex: d?.sex, goal: d?.goal,
-      text, updatedAt: new Date().toISOString(),
-    }));
-  } catch { /* ignore */ }
-  try { navigator.clipboard?.writeText(text) } catch { /* ignore */ }
-  showToast(`🍽 ББ-план передан в питание: ${kcalLabel ? '~' + kcal + ' ккал · ' : ''}${proteinG ? proteinG + ' г белка · ' : ''}${trainDays.length ? trainDays.length + ' трен-дня/нед' : 'сплит'} (в буфер)`);
+    localStorage.setItem(
+      BB_NUTRITION_NOTE_KEY,
+      JSON.stringify({
+        kcal,
+        proteinG,
+        trainDays,
+        heavyDays,
+        insulinIU,
+        insulinCarbsG,
+        weeklySets,
+        splitId: d?.splitId,
+        weightKg: d?.weightKg,
+        sex: d?.sex,
+        goal: d?.goal,
+        text,
+        updatedAt: new Date().toISOString(),
+      }),
+    );
+  } catch {
+    /* ignore */
+  }
+  try {
+    navigator.clipboard?.writeText(text);
+  } catch {
+    /* ignore */
+  }
+  showToast(
+    `🍽 ББ-план передан в питание: ${kcalLabel ? '~' + kcal + ' ккал · ' : ''}${proteinG ? proteinG + ' г белка · ' : ''}${trainDays.length ? trainDays.length + ' трен-дня/нед' : 'сплит'} (в буфер)`,
+  );
 };
 
 /**
@@ -899,16 +1313,23 @@ const bbNutritionHandler: Handler = (payload, { showToast }) => {
 const cardioHandler: Handler = (payload, { showToast }) => {
   const cycleId = typeof payload.data?.cycleId === 'string' ? payload.data.cycleId : undefined;
   try {
-    const cycle = cycleId
-      ? loadCardioCycles().find(c => c.id === cycleId)
-      : loadActiveCardioCycle();
-    if (!cycle) { showToast('⚠ Кардио-цикл не найден — соберите его в кардио-конструкторе'); return; }
+    const cycle = cycleId ? loadCardioCycles().find((c) => c.id === cycleId) : loadActiveCardioCycle();
+    if (!cycle) {
+      showToast('⚠ Кардио-цикл не найден — соберите его в кардио-конструкторе');
+      return;
+    }
     const p = cardioToNutritionPayload(cycle, loadCardioLog());
     // Контракт (weeklyKcal/todayKcal/confidence/include) — единственная запись,
     // которую читает питание. Раньше писались только два числа, и ключ был мёртв.
     const contract = publishCardioKcalContract(cycle);
-    try { navigator.clipboard?.writeText(contract.text) } catch { /* ignore */ }
-    showToast(`🍽 Расход кардио передан в питание: ~${p.avgKcalPerWeek} ккал/нед · сегодня ${p.todayMinutes} мин${p.todayKcal > 0 ? ' · ' + p.todayKcal + ' ккал' : ''} · уверенность ${Math.round(contract.confidence * 100)}% (в буфер)`);
+    try {
+      navigator.clipboard?.writeText(contract.text);
+    } catch {
+      /* ignore */
+    }
+    showToast(
+      `🍽 Расход кардио передан в питание: ~${p.avgKcalPerWeek} ккал/нед · сегодня ${p.todayMinutes} мин${p.todayKcal > 0 ? ' · ' + p.todayKcal + ' ккал' : ''} · уверенность ${Math.round(contract.confidence * 100)}% (в буфер)`,
+    );
   } catch (e) {
     showToast('⚠ Ошибка передачи в питание: ' + (e as Error)?.message);
   }

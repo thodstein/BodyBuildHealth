@@ -60,7 +60,15 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
                   ...s,
                   blocks: s.blocks.map((b) => ({
                     ...b,
-                    sets: (b.sets ?? []).map((st) => ({ ...st, technique: key === 'none' ? undefined : key })),
+                    sets: (b.sets ?? []).map((st) => {
+                      const nextSet = {
+                        ...st,
+                        technique: key === 'none' ? undefined : key,
+                        techniques: key === 'none' ? [] : [key],
+                      };
+                      if (key === 'none') delete nextSet.technique;
+                      return nextSet;
+                    }),
                   })),
                 })),
               }

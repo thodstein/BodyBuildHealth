@@ -15,8 +15,24 @@ import { GROUP_RU } from './program-types';
 import { CARD, ACCENT, IN, SMALL, DIM, DIM_STRONG, BTN } from './training-ui';
 import { EditorPopupSelect } from './EditorPopup';
 
-const LIFT_LABEL: Record<string, string> = { squat: '🦵 Присед', bench: '💪 Жим', deadlift: '🏋 Тяга', other: '⚙ Другое' };
-const LIFT_COLOR: Record<string, string> = { squat: '#f59e0b', bench: '#00e68a', deadlift: '#a78bfa', other: '#60a5fa' };
+const LIFT_LABEL: Record<string, string> = {
+  squat: '🦵 Присед',
+  bench: '💪 Жим',
+  deadlift: '🏋 Тяга',
+  other: '⚙ Другое',
+};
+const LIFT_COLOR: Record<string, string> = {
+  squat: '#f59e0b',
+  bench: '#00e68a',
+  deadlift: '#a78bfa',
+  other: '#60a5fa',
+};
+
+const HYBRID_MAX_WEEKS = 16;
+const clampHybridWeeks = (value: number): number => {
+  if (!Number.isFinite(value)) return 8;
+  return Math.max(1, Math.min(HYBRID_MAX_WEEKS, Math.round(value)));
+};
 
 function fmtHeavy(ex: LMSPlanExercise): string {
   const sets = ex.workSets.reduce((s: number, w: LMSWorkSet) => s + w.sets, 0);
@@ -30,37 +46,45 @@ export const HybridPlanPanel: React.FC<{
   onSave: (note?: string, override?: UserProgram) => boolean | void;
 }> = ({ program, onChange, onSave }) => {
   // PL cycles = powerlifting direction OR strength period.
-  const plCycles = useMemo(() => LMS_CYCLES.filter(c => c.meta.direction === 'powerlifting' || c.meta.period === 'strength'), []);
+  const plCycles = useMemo(
+    () => LMS_CYCLES.filter((c) => c.meta.direction === 'powerlifting' || c.meta.period === 'strength'),
+    [],
+  );
   const initial = program.hybrid;
+  const initialWeeks = clampHybridWeeks(program.meta.weeks || initial?.weeksOverride || plCycles[0]?.meta.weeks || 8);
   const [cycleId, setCycleId] = useState<string>(initial?.plRef?.sourceCycleId || plCycles[0]?.meta.id || '');
-  const [squat, setSquat] = useState(initial?.workMax?.squat || 120);
-  const [bench, setBench] = useState(initial?.workMax?.bench || 100);
-  const [dead, setDead] = useState(initial?.workMax?.deadlift || 140);
-  const [weeks, setWeeks] = useState<number>(initial?.weeksOverride || plCycles[0]?.meta.weeks || 8);
-  const [level, setLevel] = useState(initial?.level || program.meta.level || 'intermediate');
+  const [squat, setSquat] = useState(initial?.workMax?.squat ?? 120);
+  const [bench, setBench] = useState(initial?.workMax?.bench ?? 100);
+  const [dead, setDead] = useState(initial?.workMax?.deadlift ?? 140);
+  const [weeks, setWeeks] = useState<number>(initialWeeks);
+  const [weeksDraft, setWeeksDraft] = useState<string>(String(initialWeeks));
+  const [level, setLevel] = useState(program.meta.level || initial?.level || 'intermediate');
   const [built, setBuilt] = useState<HybridPlan | null>(null);
   const [sourceConsent, setSourceConsent] = useState(false);
   const [buildError, setBuildError] = useState('');
   const [notes, setNotes] = useState(initial?.notes || '');
-  const sourceCycle = useMemo(() => plCycles.find(c => c.meta.id === cycleId), [plCycles, cycleId]);
+  const sourceCycle = useMemo(() => plCycles.find((c) => c.meta.id === cycleId), [plCycles, cycleId]);
   const sourceWeeks = sourceCycle?.meta.weeks ?? weeks;
   const sourceLengthChanged = sourceCycle ? weeks !== sourceWeeks : false;
 
-  // При изменении props (program) — синхронизируем с локальным state (только если external changed)
+  // Синхронизация с props: не только смена id, но и внешние правки hybrid/meta
+  // (Параметры, undo, макрос) — иначе apply вернул бы устаревшие значения.
   useEffect(() => {
-    if (initial) {
-      setCycleId(initial.plRef?.sourceCycleId || plCycles[0]?.meta.id || '');
-      setSquat(initial.workMax?.squat || 120);
-      setBench(initial.workMax?.bench || 100);
-      setDead(initial.workMax?.deadlift || 140);
-      setWeeks(initial.weeksOverride || plCycles[0]?.meta.weeks || 8);
-      setLevel(initial.level || program.meta.level || 'intermediate');
-      setSourceConsent(false);
-      setBuilt(null);
-      setBuildError('');
-      setNotes(initial.notes || '');
-    }
-  }, [program.meta.id]);
+    const next = program.hybrid;
+    if (!next) return;
+    setCycleId(next.plRef?.sourceCycleId || plCycles[0]?.meta.id || '');
+    setSquat(next.workMax?.squat ?? 120);
+    setBench(next.workMax?.bench ?? 100);
+    setDead(next.workMax?.deadlift ?? 140);
+    const syncedWeeks = clampHybridWeeks(program.meta.weeks || next.weeksOverride || plCycles[0]?.meta.weeks || 8);
+    setWeeks(syncedWeeks);
+    setWeeksDraft(String(syncedWeeks));
+    setLevel(program.meta.level || next.level || 'intermediate');
+    setNotes(next.notes || '');
+    setSourceConsent(false);
+    setBuilt(null);
+    setBuildError('');
+  }, [program.meta.id, program.hybrid, program.meta.weeks, program.meta.level, plCycles]);
 
   const build = () => {
     try {
@@ -77,7 +101,17 @@ export const HybridPlanPanel: React.FC<{
         forearms: Math.round(dead * 0.25),
         abs: 40,
       };
-      setBuilt(buildHybridPlan({ cycleId, pmMap: { squat, bench, dead }, weeks, sourceChangeConsent: sourceConsent, level, equipment: ['barbell', 'dumbbell', 'cable', 'machine'], workMax: derivedWm }));
+      setBuilt(
+        buildHybridPlan({
+          cycleId,
+          pmMap: { squat, bench, dead },
+          weeks,
+          sourceChangeConsent: sourceConsent,
+          level,
+          equipment: ['barbell', 'dumbbell', 'cable', 'machine'],
+          workMax: derivedWm,
+        }),
+      );
       setBuildError('');
     } catch (err) {
       setBuilt(null);
@@ -88,9 +122,18 @@ export const HybridPlanPanel: React.FC<{
   // Применить собранный план к program.hybrid
   const apply = () => {
     if (!built) return;
+    // sessionIndices — фактические дни ПЛ-цикла (не пустой массив: иначе шапка «0 ПЛ»).
+    const heavyDayIndices = (built.heavyWeeks[0]?.days ?? []).map((_, i) => i);
+    const dayIndices = (built.daysByWeek[0] ?? []).map((d) => d.dayIdx);
+    const sessionIndices = heavyDayIndices.length ? heavyDayIndices : dayIndices.length ? dayIndices : [0];
+    const parsedDraft = parseInt(weeksDraft, 10);
+    const safeWeeks = clampHybridWeeks(Number.isFinite(parsedDraft) ? parsedDraft : weeks);
+    setWeeks(safeWeeks);
+    setWeeksDraft(String(safeWeeks));
+    const actualWeeks = built.daysByWeek.length || safeWeeks;
     const newHybrid: HybridProgramBody = {
       direction: 'hybrid',
-      plRef: { sourceCycleId: built.cycle.meta.id, sessionIndices: [] },
+      plRef: { sourceCycleId: built.cycle.meta.id, sessionIndices },
       bbWeeks: built.daysByWeek.map((days, wi) => ({
         week: wi + 1,
         phase: 'accumulation' as const,
@@ -106,16 +149,17 @@ export const HybridPlanPanel: React.FC<{
               exerciseName: e.name,
               muscle: (d.mainLift === 'squat' ? 'quads' : d.mainLift === 'bench' ? 'chest' : 'back') as any,
               role: 'primary' as const,
-              sets: e.workSets.length > 0
-                ? e.workSets.flatMap((ws) =>
-                    Array.from({ length: Math.max(1, Number(ws.sets) || 1) }, () => ({
-                      reps: ws.reps || 5,
-                      rir: e.rir,
-                      weight: ws.weight || 0,
-                      restSec: 180,
-                    })),
-                  )
-                : [{ reps: 5, rir: e.rir, weight: 0, restSec: 180 }],
+              sets:
+                e.workSets.length > 0
+                  ? e.workSets.flatMap((ws) =>
+                      Array.from({ length: Math.max(1, Number(ws.sets) || 1) }, () => ({
+                        reps: ws.reps || 5,
+                        rir: e.rir,
+                        weight: ws.weight || 0,
+                        restSec: 180,
+                      })),
+                    )
+                  : [{ reps: 5, rir: e.rir, weight: 0, restSec: 180 }],
             })),
             ...d.accessories.map((a, ai) => ({
               id: 'blk_h_' + wi + '_' + di + '_a' + ai,
@@ -123,31 +167,32 @@ export const HybridPlanPanel: React.FC<{
               exerciseName: a.name,
               muscle: a.muscle as any,
               role: 'accessory' as const,
-              sets: Array.isArray(a.workSets) && a.workSets.length > 0
-                ? a.workSets.map((ws) => ({
-                    reps: ws.reps || 10,
-                    rir: ws.rir ?? a.rir,
-                    weight: ws.weight || 0,
-                    restSec: ws.restSeconds ?? 90,
-                  }))
-                : Array.from({ length: Math.max(1, a.sets || 3) }, () => ({
-                    reps: 10,
-                    rir: a.rir,
-                    weight: 0,
-                    restSec: 90,
-                  })),
+              sets:
+                Array.isArray(a.workSets) && a.workSets.length > 0
+                  ? a.workSets.map((ws) => ({
+                      reps: ws.reps || 10,
+                      rir: ws.rir ?? a.rir,
+                      weight: ws.weight || 0,
+                      restSec: ws.restSeconds ?? 90,
+                    }))
+                  : Array.from({ length: Math.max(1, a.sets || 3) }, () => ({
+                      reps: 10,
+                      rir: a.rir,
+                      weight: 0,
+                      restSec: 90,
+                    })),
             })),
           ],
         })),
       })),
       workMax: { squat, bench, deadlift: dead },
       level,
-      weeksOverride: weeks,
+      weeksOverride: actualWeeks,
       notes,
     };
     const updatedProgram: UserProgram = {
       ...program,
-      meta: { ...program.meta, level, weeks: built.daysByWeek.length },
+      meta: { ...program.meta, level, weeks: actualWeeks },
       hybrid: newHybrid,
     };
     onChange(newHybrid);
@@ -157,20 +202,29 @@ export const HybridPlanPanel: React.FC<{
   return (
     <div className="train-hybrid" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ fontSize: 13, fontWeight: 800, color: '#3b82f6' }}>⚡ Powerbuilder (сила + масса)</div>
-      <div style={{ fontSize: 11, color: DIM }}>Проф. ПЛ-цикл (тяжёлые присед/жим/тяга, immutable) + ББ-аксессуары на мышцы-антагонисты после каждого тяжёлого дня.</div>
+      <div style={{ fontSize: 11, color: DIM }}>
+        Проф. ПЛ-цикл (тяжёлые присед/жим/тяга, immutable) + ББ-аксессуары на мышцы-антагонисты после каждого тяжёлого
+        дня.
+      </div>
 
-      <div className="manual-hybrid-form" style={{ ...CARD, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div
+        className="manual-hybrid-form"
+        style={{ ...CARD, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}
+      >
         <label style={{ ...SMALL, display: 'flex', flexDirection: 'column', gap: 4 }}>
           ПЛ-цикл (источник силы)
           <EditorPopupSelect
             value={cycleId}
-            options={plCycles.map(c => ({ id: c.meta.id, label: `${c.meta.title} · ${c.meta.sessionsPerWeek}д/нед · ${c.meta.weeks}нед · ${c.meta.level}` }))}
-            onChange={v => {
+            options={plCycles.map((c) => ({
+              id: c.meta.id,
+              label: `${c.meta.title} · ${c.meta.sessionsPerWeek}д/нед · ${c.meta.weeks}нед · ${c.meta.level}`,
+            }))}
+            onChange={(v) => {
               setCycleId(v);
               setSourceConsent(false);
               setBuilt(null);
               setBuildError('');
-              const c = LMS_CYCLES.find(x => x.meta.id === v);
+              const c = LMS_CYCLES.find((x) => x.meta.id === v);
               if (c) setWeeks(c.meta.weeks);
             }}
             ariaLabel="ПЛ-цикл (источник силы)"
@@ -178,67 +232,172 @@ export const HybridPlanPanel: React.FC<{
           />
         </label>
         <div style={{ display: 'flex', gap: 6 }}>
-          {([['Присед', squat, setSquat], ['Жим', bench, setBench], ['Тяга', dead, setDead]] as const).map(([lbl, v, set]) => (
-            <label key={lbl} style={{ ...SMALL, flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>{lbl} PM (кг)<input type="number" style={IN} value={v} onChange={e => { set(parseFloat(e.target.value) || 0); setBuilt(null); }} /></label>
+          {(
+            [
+              ['Присед', squat, setSquat],
+              ['Жим', bench, setBench],
+              ['Тяга', dead, setDead],
+            ] as const
+          ).map(([lbl, v, set]) => (
+            <label key={lbl} style={{ ...SMALL, flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+              {lbl} PM (кг)
+              <input
+                type="number"
+                style={IN}
+                value={v}
+                onChange={(e) => {
+                  set(parseFloat(e.target.value) || 0);
+                  setBuilt(null);
+                }}
+              />
+            </label>
           ))}
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <label style={{ ...SMALL, flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>Недель<input type="number" style={IN} value={weeks} min={1} max={16} onChange={e => { setWeeks(parseInt(e.target.value) || 1); setSourceConsent(false); setBuilt(null); setBuildError(''); }} /></label>
-          <label style={{ ...SMALL, flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>Уровень
-          <EditorPopupSelect
-            value={level}
-            options={[
-              { id: 'beginner', label: 'Новичок' }, { id: 'intermediate', label: 'Средний' },
-              { id: 'advanced', label: 'Опытный' }, { id: 'enhanced', label: 'Enhanced' },
-            ]}
-            onChange={v => { setLevel(v); setBuilt(null); }}
-            ariaLabel="Уровень подготовки"
-            title="Уровень подготовки"
-          />
-        </label>
+          <label style={{ ...SMALL, flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            Недель
+            <input
+              type="number"
+              style={IN}
+              value={weeksDraft}
+              min={1}
+              max={HYBRID_MAX_WEEKS}
+              onChange={(e) => {
+                setWeeksDraft(e.target.value);
+                setWeeks(clampHybridWeeks(parseInt(e.target.value, 10)));
+                setSourceConsent(false);
+                setBuilt(null);
+                setBuildError('');
+              }}
+              onBlur={() => {
+                const clamped = clampHybridWeeks(parseInt(weeksDraft, 10));
+                setWeeks(clamped);
+                setWeeksDraft(String(clamped));
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }
+              }}
+            />
+          </label>
+          <label style={{ ...SMALL, flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            Уровень
+            <EditorPopupSelect
+              value={level}
+              options={[
+                { id: 'beginner', label: 'Новичок' },
+                { id: 'intermediate', label: 'Средний' },
+                { id: 'advanced', label: 'Опытный' },
+                { id: 'enhanced', label: 'Enhanced' },
+              ]}
+              onChange={(v) => {
+                setLevel(v);
+                setBuilt(null);
+              }}
+              ariaLabel="Уровень подготовки"
+              title="Уровень подготовки"
+            />
+          </label>
         </div>
         {sourceLengthChanged && (
-          <div role="status" style={{ ...SMALL, padding: 8, border: '1px solid rgba(245,158,11,0.45)', borderRadius: 8, color: '#fff' }}>
+          <div
+            role="status"
+            style={{ ...SMALL, padding: 8, border: '1px solid rgba(245,158,11,0.45)', borderRadius: 8, color: '#fff' }}
+          >
             Длина исходного цикла изменится: {sourceWeeks} → {weeks} нед. Оригинал останется неизменным.
             {sourceConsent ? (
               ' ✅ Согласие получено.'
             ) : (
-              <button type="button" style={{ ...BTN, marginTop: 6, width: '100%' }} onClick={() => setSourceConsent(true)}>
+              <button
+                type="button"
+                style={{ ...BTN, marginTop: 6, width: '100%' }}
+                onClick={() => setSourceConsent(true)}
+              >
                 Разрешить изменение длины
               </button>
             )}
           </div>
         )}
-        {buildError && <div role="alert" style={{ ...SMALL, color: '#fff', border: '1px solid rgba(239,68,68,0.5)', borderRadius: 8, padding: 8 }}>{buildError}</div>}
+        {buildError && (
+          <div
+            role="alert"
+            style={{ ...SMALL, color: '#fff', border: '1px solid rgba(239,68,68,0.5)', borderRadius: 8, padding: 8 }}
+          >
+            {buildError}
+          </div>
+        )}
         <div style={{ display: 'flex', gap: 6 }}>
-          <button style={{ ...BTN, flex: 1 }} onClick={build}>🔧 Собрать powerbuilder-план</button>
-          {built && <button style={{ ...BTN, flex: 1, background: '#3b82f6' }} onClick={apply}>💾 Применить к программе</button>}
+          <button style={{ ...BTN, flex: 1 }} onClick={build}>
+            🔧 Собрать powerbuilder-план
+          </button>
+          {built && (
+            <button style={{ ...BTN, flex: 1, background: '#3b82f6' }} onClick={apply}>
+              💾 Применить к программе
+            </button>
+          )}
         </div>
         <label style={{ ...SMALL, display: 'flex', flexDirection: 'column', gap: 2 }}>
           Заметки
-          <textarea style={{ ...IN, minHeight: 50, resize: 'vertical' }} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Акценты, адаптации под восстановление" />
+          <textarea
+            style={{ ...IN, minHeight: 50, resize: 'vertical' }}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Акценты, адаптации под восстановление"
+          />
         </label>
       </div>
 
       {built && (
-        <div className="manual-hybrid-result" style={{ ...CARD, padding: 10, background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#3b82f6', marginBottom: 4 }}>📋 {built.cycle.meta.title}</div>
+        <div
+          className="manual-hybrid-result"
+          style={{
+            ...CARD,
+            padding: 10,
+            background: 'rgba(59,130,246,0.05)',
+            border: '1px solid rgba(59,130,246,0.2)',
+          }}
+        >
+          <div style={{ fontSize: 11, fontWeight: 700, color: '#3b82f6', marginBottom: 4 }}>
+            📋 {built.cycle.meta.title}
+          </div>
           <div style={{ fontSize: 11, color: DIM, marginBottom: 8, lineHeight: 1.4 }}>{built.rationale}</div>
           {built.daysByWeek.map((days, wi) => (
             <div key={wi} style={{ marginBottom: 10 }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: DIM_STRONG, marginBottom: 4 }}>Неделя {built.heavyWeeks[wi].week}</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: DIM_STRONG, marginBottom: 4 }}>
+                Неделя {built.heavyWeeks[wi].week}
+              </div>
               {days.map((d: HybridDay, di) => (
-                <div key={di} style={{ padding: 8, borderRadius: 8, background: 'rgba(255,255,255,0.02)', marginBottom: 6, borderLeft: `3px solid ${LIFT_COLOR[d.mainLift]}` }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: LIFT_COLOR[d.mainLift], marginBottom: 4 }}>{LIFT_LABEL[d.mainLift]} — день {d.dayIdx + 1}</div>
+                <div
+                  key={di}
+                  style={{
+                    padding: 8,
+                    borderRadius: 8,
+                    background: 'rgba(255,255,255,0.02)',
+                    marginBottom: 6,
+                    borderLeft: `3px solid ${LIFT_COLOR[d.mainLift]}`,
+                  }}
+                >
+                  <div style={{ fontSize: 12, fontWeight: 700, color: LIFT_COLOR[d.mainLift], marginBottom: 4 }}>
+                    {LIFT_LABEL[d.mainLift]} — день {d.dayIdx + 1}
+                  </div>
                   <div style={{ fontSize: 11, color: '#fff', marginBottom: 2 }}>🏋 Сила (цикл):</div>
                   {d.heavy.exercises.map((ex, ei) => (
-                    <div key={ei} style={{ fontSize: 11, color: DIM_STRONG, padding: '2px 0 2px 8px' }}><b>{ex.name}</b> — {fmtHeavy(ex)}</div>
+                    <div key={ei} style={{ fontSize: 11, color: DIM_STRONG, padding: '2px 0 2px 8px' }}>
+                      <b>{ex.name}</b> — {fmtHeavy(ex)}
+                    </div>
                   ))}
                   {d.accessories.length > 0 && (
                     <>
-                      <div style={{ fontSize: 11, color: ACCENT, marginTop: 4, marginBottom: 2 }}>💪 Масса (аксессуары):</div>
+                      <div style={{ fontSize: 11, color: ACCENT, marginTop: 4, marginBottom: 2 }}>
+                        💪 Масса (аксессуары):
+                      </div>
                       {d.accessories.map((a, ai) => (
-                        <div key={ai} style={{ fontSize: 11, color: '#fff', padding: '2px 0 2px 8px' }}><b>{a.name}</b> — {a.sets}×{a.workSets[0]?.reps} @{a.workSets[0]?.weight}кг RIR{a.rir} <span style={{ opacity: 0.6 }}>({GROUP_RU[a.muscle] || a.muscle})</span></div>
+                        <div key={ai} style={{ fontSize: 11, color: '#fff', padding: '2px 0 2px 8px' }}>
+                          <b>{a.name}</b> — {a.sets}×{a.workSets[0]?.reps} @{a.workSets[0]?.weight}кг RIR{a.rir}{' '}
+                          <span style={{ opacity: 0.6 }}>({GROUP_RU[a.muscle] || a.muscle})</span>
+                        </div>
                       ))}
                     </>
                   )}

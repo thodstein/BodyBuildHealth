@@ -37,7 +37,7 @@ interface ImportSummary {
 
 /** Потеря формата CSV/XLSX: что не переносится и почему это видно пользователю. */
 interface ImportLoss {
-  key: 'supersets' | 'block-type' | 'roles' | 'direction' | 'error-rows';
+  key: 'supersets' | 'block-type' | 'roles' | 'direction' | 'error-rows' | 'set-extras' | 'schedule-notes';
   text: string;
 }
 
@@ -122,6 +122,18 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
           text:
             'Направление программы не переносится: любая программа из CSV/XLSX сохраняется как ББ-программа — ' +
             'ПЛ, армрестлинг, единоборства и гибрид не читаются (исходное направление в файле: нет данных).',
+        },
+        {
+          key: 'set-extras',
+          text:
+            'Холд (секунды удержания), тип подхода (AMRAP/EMOM/кластер) и мульти-техники в CSV/XLSX не передаются — ' +
+            'в файле для них нет колонок (сколько было в программе: нет данных).',
+        },
+        {
+          key: 'schedule-notes',
+          text:
+            'Расписание по дням недели (экспорт его не пишет), заметки недели/сессии и фокус дня в CSV/XLSX не ' +
+            'переносятся — в 18-колоночном формате для них нет полей (нет данных).',
         },
       ];
       if (blocks > 0) {

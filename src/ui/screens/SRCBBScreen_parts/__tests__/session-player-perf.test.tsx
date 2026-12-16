@@ -195,9 +195,9 @@ describe('SessionPlayer — изолированные таймеры', () => {
 
     expect(restWrites(keys).length).toBeGreaterThan(0);
     expect(restWrites(keys).length).toBeLessThanOrEqual(3);
-    // Счётчик при этом реально идёт: 180с (compound, грудь) − 10с = 02:50.
+    // Счётчик реально идёт: отдых из плана (`restSec: 90`) важнее пресета − 10с = 01:20.
     const strip = container.querySelector('[data-session="rest-strip"]');
-    expect(strip?.textContent).toContain('02:50');
+    expect(strip?.textContent).toContain('01:20');
     unmount();
   });
 

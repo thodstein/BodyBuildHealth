@@ -11,10 +11,25 @@ import { getVolumeLandmarks } from '../volume-landmarks.engine';
 // ── DUP ───────────────────────────────────────────────────────────────
 export type DupPreset = 'heavy_light' | 'strength_hypertrophy' | 'full_dup' | 'none';
 
-export const DUP_PRESETS: Record<DupPreset, { label: string; description: string; characters: Array<'тяж'|'памп'|'лёг'> }> = {
-  heavy_light: { label: 'Тяж/Лёг', description: 'Чётные дни тяж (RIR1), нечётные лёг (RIR3) — для начинающих-средних', characters: ['тяж','лёг'] },
-  strength_hypertrophy: { label: 'Сила/Гипертрофия', description: 'День 1-2 тяж 3-5×RIR1, день 3-4 памп 10-15×RIR3', characters: ['тяж','тяж','памп','памп'] },
-  full_dup: { label: 'Full DUP', description: 'Тяж/Средний/Лёг ротация (RIR 1/2/3) — для продвинутых', characters: ['тяж','памп','лёг','тяж','памп'] },
+export const DUP_PRESETS: Record<
+  DupPreset,
+  { label: string; description: string; characters: Array<'тяж' | 'памп' | 'лёг'> }
+> = {
+  heavy_light: {
+    label: 'Тяж/Лёг',
+    description: 'Чётные дни тяж (RIR1), нечётные лёг (RIR3) — для начинающих-средних',
+    characters: ['тяж', 'лёг'],
+  },
+  strength_hypertrophy: {
+    label: 'Сила/Гипертрофия',
+    description: 'День 1-2 тяж 3-5×RIR1, день 3-4 памп 10-15×RIR3',
+    characters: ['тяж', 'тяж', 'памп', 'памп'],
+  },
+  full_dup: {
+    label: 'Full DUP',
+    description: 'Тяж/Средний/Лёг ротация (RIR 1/2/3) — для продвинутых',
+    characters: ['тяж', 'памп', 'лёг', 'тяж', 'памп'],
+  },
   none: { label: 'Без DUP', description: 'Все сессии по фазе недели', characters: [] },
 };
 
@@ -28,7 +43,7 @@ export function applyDUPToProgram(
   if (preset === 'none') return program;
   const cfg = DUP_PRESETS[preset];
   if (!cfg || cfg.characters.length === 0) return program;
-  const weeks = (program.bb?.weeks ?? (program.hybrid?.bbWeeks as UserWeek[] | undefined));
+  const weeks = program.bb?.weeks ?? (program.hybrid?.bbWeeks as UserWeek[] | undefined);
   if (!weeks) return program;
   const cloned = JSON.parse(JSON.stringify(weeks)) as UserWeek[];
   for (const w of cloned) {
@@ -68,15 +83,15 @@ export interface SpecializationConfig {
 
 /** Рекомендуемые доноры по цели (из bb-specialization-registry). Упрощённый мап. */
 const DONOR_MAP: Record<string, string[]> = {
-  chest: ['triceps','shoulders'],
-  chest_upper: ['triceps','shoulders'],
-  back: ['biceps','rear_delt'],
+  chest: ['triceps', 'shoulders'],
+  chest_upper: ['triceps', 'shoulders'],
+  back: ['biceps', 'rear_delt'],
   back_width: ['biceps'],
-  quads: ['hamstrings','glutes'],
+  quads: ['hamstrings', 'glutes'],
   hamstrings: ['quads'],
   glutes: ['quads'],
-  shoulders: ['chest','back'],
-  delt_mid: ['chest','shoulders'],
+  shoulders: ['chest', 'back'],
+  delt_mid: ['chest', 'shoulders'],
   delt_rear: ['back'],
   biceps: ['back'],
   triceps: ['chest'],
@@ -86,10 +101,10 @@ export function suggestDonorsForTargets(targets: string[]): string[] {
   const set = new Set<string>();
   for (const t of targets) {
     const donors = DONOR_MAP[t] || [];
-    donors.forEach(d => set.add(d));
+    donors.forEach((d) => set.add(d));
   }
   // Убираем сами таргеты из доноров
-  targets.forEach(t => set.delete(t));
+  targets.forEach((t) => set.delete(t));
   return Array.from(set).slice(0, 2);
 }
 
@@ -101,11 +116,11 @@ export function applySpecializationToProgram(
   toWeek: number,
   level: string,
 ): UserProgram {
-  const targets = (spec.targets || []).map(s => s.toLowerCase());
+  const targets = (spec.targets || []).map((s) => s.toLowerCase());
   if (targets.length === 0) return program;
   const donors = spec.donorMuscles ?? suggestDonorsForTargets(targets);
   const floorMult = spec.floorMult ?? 1.0;
-  const weeks = (program.bb?.weeks ?? (program.hybrid?.bbWeeks as UserWeek[] | undefined));
+  const weeks = program.bb?.weeks ?? (program.hybrid?.bbWeeks as UserWeek[] | undefined);
   if (!weeks) return program;
   const cloned = JSON.parse(JSON.stringify(weeks)) as UserWeek[];
   for (const w of cloned) {
@@ -130,7 +145,7 @@ export function applySpecializationToProgram(
       }
       // Затем цели: добавить объём если ниже MAV
       for (const target of targets) {
-        const hasTarget = s.blocks.some(b => (b.muscle || '').toLowerCase() === target);
+        const hasTarget = s.blocks.some((b) => (b.muscle || '').toLowerCase() === target);
         // Если мышца-цель уже в сессии — добавим 1 сет к каждому её блоку (до +2 per session)
         if (hasTarget) {
           for (const b of s.blocks) {
@@ -140,7 +155,7 @@ export function applySpecializationToProgram(
             // Не добавлять если уже на MRV
             if (b.sets.length >= 5) continue; // per-exercise cap 5 (натурал)
             if (b.sets.length < lm.mav) {
-              const tmpl = b.sets[b.sets.length - 1] ?? { reps: 10, rir: 1, weight: 0 } as any;
+              const tmpl = b.sets[b.sets.length - 1] ?? ({ reps: 10, rir: 1, weight: 0 } as any);
               b.sets.push({ ...tmpl });
               b.comment = b.comment ? `${b.comment} · 🔥 Спец-объём` : '🔥 Спец-объём';
             }
@@ -164,11 +179,8 @@ export interface TaperOpts {
   rirAddLast?: number; // +2 финал
 }
 
-export function applyTaperToProgram(
-  program: UserProgram,
-  opts: TaperOpts,
-): UserProgram {
-  const weeks = (program.bb?.weeks ?? (program.hybrid?.bbWeeks as UserWeek[] | undefined));
+export function applyTaperToProgram(program: UserProgram, opts: TaperOpts): UserProgram {
+  const weeks = program.bb?.weeks ?? (program.hybrid?.bbWeeks as UserWeek[] | undefined);
   if (!weeks || weeks.length < 4) return program;
   const total = weeks.length;
   const taperWeeks = Math.max(1, Math.min(opts.weeks, 3));
@@ -179,21 +191,42 @@ export function applyTaperToProgram(
     const isLast = i === cloned.length - 1;
     const isPreLast = i === cloned.length - 2;
     if (i < total - taperWeeks) continue;
+    if ((w as any).taperApplied === true) {
+      // Повторный taper не режет подходы второй раз; флаги пиковой недели держим согласованными.
+      if (isLast) {
+        w.phase = 'peaking';
+        w.deload = false;
+      }
+      continue;
+    }
     const volMult = isLast ? (opts.volumeMultLast ?? 0.45) : isPreLast ? 0.65 : 0.85;
     const rirAdd = isLast ? (opts.rirAddLast ?? 2) : isPreLast ? 1 : 0;
+    if (isLast) {
+      // Пик не может нести конфликтующий deload-флаг (phase='peaking' + deload=true).
+      w.phase = 'peaking';
+      w.deload = false;
+      w.note = (w.note ? w.note + ' · ' : '') + 'Пик-неделя';
+    } else {
+      w.note = (w.note ? w.note + ' · ' : '') + 'Taper';
+    }
     for (const s of w.sessions) {
       for (const b of s.blocks) {
-        const newLen = Math.max(1, Math.round(b.sets.length * volMult));
-        b.sets = b.sets.slice(0, newLen);
-        while (b.sets.length < newLen) b.sets.push({ ...b.sets[0] });
+        const sourceSets = b.sets ?? [];
+        if (sourceSets.length === 0) continue; // пустой блок: не добавляем {} и не режем
+        const newLen = Math.max(1, Math.round(sourceSets.length * volMult));
+        b.sets = sourceSets.slice(0, newLen);
+        while (b.sets.length < newLen) {
+          const template = b.sets[0] ?? sourceSets[0];
+          if (!template) break;
+          b.sets.push({ ...template });
+        }
         for (const st of b.sets) {
           if (typeof st.rir === 'number') st.rir = Math.min(5, st.rir + rirAdd);
         }
         b.comment = b.comment ? `${b.comment} · 📉 Taper` : '📉 Taper';
       }
     }
-    if (isLast) { w.phase = 'peaking'; w.note = (w.note ? w.note + ' · ' : '') + 'Пик-неделя'; }
-    else { w.note = (w.note ? w.note + ' · ' : '') + 'Taper'; }
+    (w as any).taperApplied = true;
   }
   const newProg: UserProgram = JSON.parse(JSON.stringify(program));
   if (newProg.bb) newProg.bb.weeks = cloned as UserWeek[];
@@ -203,16 +236,15 @@ export function applyTaperToProgram(
 
 // ── Block inheritance (base → custom) ──────────────────────────────
 /** Клонировать неделю с переиспользованием base движений, кроме переопределённых. */
-export function inheritWeekBlocks(
-  baseWeek: UserWeek,
-  customWeek: Partial<UserWeek> & { week: number },
-): UserWeek {
+export function inheritWeekBlocks(baseWeek: UserWeek, customWeek: Partial<UserWeek> & { week: number }): UserWeek {
   // Если customWeek.sessions заданы — используем их, иначе base
   if (customWeek.sessions && customWeek.sessions.length > 0) {
     // Мержим блоки: для каждой сессии base — если custom имеет сессию с тем же dayOfWeek — берём custom.blocks, иначе base.blocks
-    const baseByDow = new Map<number, typeof baseWeek.sessions[0]>();
-    baseWeek.sessions.forEach(s => { if (s.dayOfWeek != null) baseByDow.set(s.dayOfWeek, s); });
-    const mergedSessions = customWeek.sessions.map(cs => {
+    const baseByDow = new Map<number, (typeof baseWeek.sessions)[0]>();
+    baseWeek.sessions.forEach((s) => {
+      if (s.dayOfWeek != null) baseByDow.set(s.dayOfWeek, s);
+    });
+    const mergedSessions = customWeek.sessions.map((cs) => {
       if (cs.dayOfWeek != null && baseByDow.has(cs.dayOfWeek) && (!cs.blocks || cs.blocks.length === 0)) {
         // Пустая custom сессия — наследуем base
         const base = baseByDow.get(cs.dayOfWeek)!;
@@ -228,10 +260,10 @@ export function inheritWeekBlocks(
 /** Cycle length 5-9: пересчитать dayOfWeek для недели по календарю (неделя 1 = понедельник). */
 export function recalcDayOfWeekForCycleLength(
   program: UserProgram,
-  cycleLength: 5|6|7|8|9,
+  cycleLength: 5 | 6 | 7 | 8 | 9,
   startDay: number = 0, // 0=Пн
 ): UserProgram {
-  const weeks = (program.bb?.weeks ?? (program.hybrid?.bbWeeks as UserWeek[] | undefined));
+  const weeks = program.bb?.weeks ?? (program.hybrid?.bbWeeks as UserWeek[] | undefined);
   if (!weeks) return program;
   const cloned = JSON.parse(JSON.stringify(weeks)) as UserWeek[];
   let globalDay = 0;

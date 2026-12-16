@@ -6,7 +6,7 @@
  *             WeakPointChips, Chip, BBConstraintsPanel
  * Constants: WEAK_OPTS, EQUIPMENT_OPTS, LOAD_STRATEGY_OPTS, DELOAD_PROTOCOL_OPTS, INTENSITY_TECHNIQUE_OPTS
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { SET_TEMPLATES, GROUP_RU, ALL_GROUPS } from './program-types';
 import {
   ACCENT,
@@ -63,6 +63,7 @@ import {
   parseRepsInput,
   isRepsInputComplete,
   resizeTrainingSessions,
+  resizeTrainingSessionsTail,
   rirFloorForWeeks,
   rirForWeekIndex,
   sessionDayOfWeek,
@@ -139,6 +140,10 @@ export const MAX_WEEKS_PER_PROGRAM = 52;
 /** Лимит упражнений в одном дне — тот же, что в validateProgram (DAY_CAP_EXCEEDED).
  *  Сверх лимита программа не сохраняется, поэтому добавление ограничиваем в UI. */
 export const MAX_BLOCKS_PER_DAY = 10;
+
+/** Уменьшение числа тренировок удаляет с ХВОСТА — единый источник в
+ *  `program-editor-logic.ts`; реэкспорт сохраняет импорт из этого модуля. */
+export { resizeTrainingSessionsTail };
 const DAY_COLORS = ['#f59e0b', '#3b82f6', '#22c55e', '#a78bfa', '#ef4444', '#06b6d4', '#ec4899'];
 
 /** Delete/Enter-хоткеи не должны перехватывать ввод в полях и contentEditable. */
@@ -1131,6 +1136,13 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
   }, [body.weeks.length]);
   // Переключение недели/режима размонтирует BlockList — снимаем флаг раскрытого
   // блока, иначе Delete продолжил бы считаться «удалением упражнения».
+  const weeksShapeSig = body.weeks.map((w) => `${w.week}:${(w.sessions ?? []).map((s) => s.id).join(',')}`).join('|');
+  React.useEffect(() => {
+    // Структурное изменение недель (перестановка/удаление/добавление): индексные
+    // заметка/овал-метрика больше не указывают на прежнюю неделю.
+    setNoteWeekIdx(null);
+    setVolWeekIdx(null);
+  }, [weeksShapeSig]);
   React.useEffect(() => {
     setBlockExpanded(false);
   }, [expandedWeekIdx, showAllWeeks]);
@@ -1187,7 +1199,7 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
         if (!ok) return;
       }
     }
-    const sessions = resizeTrainingSessions(week.sessions, count, week.deload || week.phase === 'deload');
+    const sessions = resizeTrainingSessionsTail(week.sessions, count, week.deload || week.phase === 'deload');
     setWeeks(current.weeks.map((w, index) => (index === wi ? { ...w, sessions } : w)));
   };
   // U4/F4: confirm-диалог при удалении недели — ConfirmDialog вместо window.confirm
@@ -1245,14 +1257,21 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
     const [moved] = arr.splice(from, 1);
     arr.splice(to, 0, moved);
     setWeeks(arr.map((w, i) => ({ ...w, week: i + 1 })));
+    // Раскрытие следует за перемещённой неделей, а не за старым индексом.
+    setExpandedWeekIdx((cur) => {
+      if (cur === from) return to;
+      if (cur == null || cur < 0) return cur;
+      if (from < to && cur > from && cur <= to) return cur - 1;
+      if (to < from && cur >= to && cur < from) return cur + 1;
+      return cur;
+    });
   };
   // Touch-фолбэк: long-press на ручке «☰» перетаскивает неделю (desktop — HTML5 DnD выше).
   const weekCardRefs = React.useRef<(HTMLDivElement | null)[]>([]);
   const weekTouch = useTouchReorder(weekCardRefs, moveWeek);
 
-  /** Метрики для выбранной недели — мемоизированы по хэшу выбранной недели (не всей программы). */
+  /** Метрики для выбранной недели — пересчёт по ссылке недели/уровню (без JSON.stringify программы). */
   const selectedWeek = volWeekIdx != null ? body.weeks[volWeekIdx] : null;
-  const selectedWeekHash = selectedWeek ? JSON.stringify(selectedWeek) : '';
   const volMetrics = useMemo(() => {
     if (selectedWeek == null) return null;
     if ((selectedWeek.sessions ?? []).length === 0) return null;
@@ -1261,7 +1280,7 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
     } catch {
       return null;
     }
-  }, [selectedWeekHash, level]);
+  }, [selectedWeek, level]);
 
   const liveQuality = useMemo(() => {
     if (body.weeks.length === 0) return null;
@@ -1286,18 +1305,31 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
     } catch {
       return null;
     }
-  }, [JSON.stringify(body.weeks), level]);
+  }, [body.weeks, level]);
 
   // Keyboard shortcuts for week navigation (проф-удобство)
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isEditableKeyboardTarget(e.target)) return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+      const key = (e.key || '').toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyD' || key === 'd' || key === 'в')) {
         if (expandedWeekIdx >= 0 && expandedWeekIdx < body.weeks.length) {
           e.preventDefault();
           cloneWeek(expandedWeekIdx);
         }
       } else if (e.key === 'Delete' && !blockExpanded && expandedWeekIdx >= 0 && body.weeks.length > 1) {
+        // Delete принадлежит блоку, если событие/фокус внутри карточки упражнения:
+        // неделя не должна удаляться по Delete после клика по блоку/полю.
+        const eventTarget = e.target as HTMLElement | null;
+        const activeEl = document.activeElement as HTMLElement | null;
+        if (
+          eventTarget?.closest?.('.bb-block-row, .bb-block-list, .bb-set-editor') ||
+          (activeEl &&
+            activeEl !== document.body &&
+            activeEl.closest?.('.bb-block-row, .bb-block-list, .bb-set-editor'))
+        ) {
+          return;
+        }
         // Delete при открытом упражнении принадлежит BlockList: здесь неделю не трогаем,
         // иначе один keydown удалял и упражнение, и неделю.
         if (!e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -1850,24 +1882,20 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
             ref={(el) => {
               weekCardRefs.current[wi] = el;
             }}
-            draggable
-            onDragStart={(e) => {
-              weekDragRef.current = wi;
-              e.dataTransfer.effectAllowed = 'move';
-              e.dataTransfer.setData('text/plain', String(wi));
-            }}
             onDragOver={(e) => {
+              const types = Array.from(e.dataTransfer?.types ?? []);
+              if (types.includes('application/x-block-index')) return;
               e.preventDefault();
-              e.dataTransfer.dropEffect = 'move';
+              if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
             }}
             onDrop={(e) => {
+              const types = Array.from(e.dataTransfer?.types ?? []);
+              // Перетаскивание блока упражнения не должно переставлять недели.
+              if (types.includes('application/x-block-index')) return;
               e.preventDefault();
               const from = weekDragRef.current;
               weekDragRef.current = null;
               if (from != null) moveWeek(from, wi);
-            }}
-            onDragEnd={() => {
-              weekDragRef.current = null;
             }}
             style={{
               ...CARD,
@@ -1896,6 +1924,18 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
                 tabIndex={0}
                 aria-label={`Перетащить неделю ${w.week}`}
                 title="Перетащите или ↑/↓ — изменить порядок недель"
+                draggable
+                onDragStart={(e) => {
+                  weekDragRef.current = wi;
+                  if (e.dataTransfer) {
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('application/x-week-index', String(wi));
+                    e.dataTransfer.setData('text/plain', String(wi));
+                  }
+                }}
+                onDragEnd={() => {
+                  weekDragRef.current = null;
+                }}
                 onKeyDown={(event) => {
                   if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
                     event.preventDefault();
@@ -2465,6 +2505,13 @@ const SessionList: React.FC<{
   const { confirm } = useConfirmDialog();
   const [noteOpenIdx, setNoteOpenIdx] = useState<number | null>(null);
   const [copyOpenIdx, setCopyOpenIdx] = useState<number | null>(null);
+  const sessionsShapeSig = sessions.map((s) => s.id).join('|');
+  React.useEffect(() => {
+    // Удаление/перестановка/копия дня сдвигает индексы — закрываем поповеры,
+    // иначе заметка/копия открывались бы поверх чужого дня.
+    setNoteOpenIdx(null);
+    setCopyOpenIdx(null);
+  }, [sessionsShapeSig]);
   const atSessionLimit = sessions.length >= MAX_SESSIONS_PER_WEEK;
   const addSession = () => {
     if (atSessionLimit) return;
@@ -3531,6 +3578,22 @@ const BlockList: React.FC<{
     },
     [],
   );
+  // Порядок/состав блоков изменился (drag/▲▼/удаление/вставка/перенос):
+  // индексные состояния закрываем, а выбранные id пруним по актуальным блокам.
+  const blockIdsKey = blocks.map((b) => b.id).join('|');
+  React.useEffect(() => {
+    const ids = new Set(blocks.map((b) => b.id));
+    setSelected((prev) => {
+      const next = new Set([...prev].filter((id) => ids.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [blockIdsKey]);
+  React.useEffect(() => {
+    setExpandedBlock(null);
+    onExpandedChangeRef.current?.(false);
+    setSubstFor(null);
+    setMovePicker(null);
+  }, [blockIdsKey]);
   // Список блоков стал короче (удаление/перенос) — stale-индекс раскрытия не должен жить.
   React.useEffect(() => {
     if (expandedBlock != null && expandedBlock >= blocks.length) {
@@ -3584,10 +3647,11 @@ const BlockList: React.FC<{
     const onKey = (e: KeyboardEvent) => {
       if (isEditableKeyboardTarget(e.target)) return;
       if (expandedBlock == null) return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+      const key = (e.key || '').toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyC' || key === 'c' || key === 'с')) {
         e.preventDefault();
         copyBlock(expandedBlock);
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+      } else if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyV' || key === 'v' || key === 'м')) {
         e.preventDefault();
         pasteBlock();
       } else if (e.key === 'Delete') {
@@ -3610,6 +3674,11 @@ const BlockList: React.FC<{
   const [overIdx, setOverIdx] = useState<number | null>(null);
 
   const onTouchStart = (bi: number) => (e: React.TouchEvent) => {
+    const targetEl = e.target as HTMLElement | null;
+    // Долгий тач из интерактивных полей/кнопок не должен вооружать drag блока.
+    if (targetEl?.closest?.('input, textarea, select, button, a, [contenteditable="true"]')) {
+      return;
+    }
     touchSrcRef.current = bi;
     const t = e.touches[0];
     touchStartPosRef.current = { x: t.clientX, y: t.clientY };
@@ -3718,7 +3787,7 @@ const BlockList: React.FC<{
         .editor-exercise-card .editor-exercise-heading { flex-direction: column; align-items: flex-start !important; gap: 4px !important; }
       }
       .bb-block-expand {
-        display: none;
+        display: inline-flex;
         margin-left: auto; padding: 5px 8px; border-radius: 6px;
         border: 1px solid var(--accent-line, rgba(0,230,138,0.45));
         background: transparent; color: var(--accent, #00e68a);
@@ -4454,13 +4523,18 @@ const BlockList: React.FC<{
           draggable
           onDragStart={(e) => {
             dragSrcRef.current = bi;
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', String(bi));
+            // Блок не должен всплывать в week-drag (иначе дроп на неделю переставит недели).
+            e.stopPropagation();
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('application/x-block-index', String(bi));
+              e.dataTransfer.setData('text/plain', String(bi));
+            }
             setOverIdx(bi);
           }}
           onDragOver={(e) => {
             e.preventDefault();
-            e.dataTransfer.dropEffect = 'move';
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
             if (overIdx !== bi) setOverIdx(bi);
           }}
           onDragLeave={() => {
@@ -4468,6 +4542,7 @@ const BlockList: React.FC<{
           }}
           onDrop={(e) => {
             e.preventDefault();
+            e.stopPropagation();
             const src = dragSrcRef.current;
             dragSrcRef.current = null;
             setOverIdx(null);
@@ -5111,6 +5186,66 @@ const BlockList: React.FC<{
   );
 };
 
+/** Десятичный числовой черновик: «12.» не сбрасывается в 0, коммит на blur/Enter
+ *  (или сразу при валидном числе, чтобы степперы/метрики видели значение). */
+const DecimalInput: React.FC<{
+  value: number | undefined;
+  onChange: (value: number) => void;
+  ariaLabel?: string;
+  title?: string;
+  placeholder?: string;
+  style?: React.CSSProperties;
+}> = ({ value, onChange, ariaLabel, title, placeholder, style }) => {
+  const [draft, setDraft] = useState(value != null ? String(value) : '');
+  useEffect(() => {
+    setDraft(value != null ? String(value) : '');
+  }, [value]);
+  const commit = () => {
+    const t = draft.trim().replace(',', '.');
+    if (t === '' || t === '.' || t === '-') {
+      const fallback = value ?? 0;
+      onChange(fallback);
+      setDraft(value != null ? String(fallback) : '');
+      return;
+    }
+    const n = Number(t);
+    if (!Number.isFinite(n)) {
+      setDraft(value != null ? String(value) : '');
+      return;
+    }
+    onChange(n);
+    setDraft(String(n));
+  };
+  return (
+    <input
+      type="number"
+      inputMode="decimal"
+      step="any"
+      style={style}
+      value={draft}
+      aria-label={ariaLabel}
+      title={title}
+      placeholder={placeholder}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        const t = raw.trim().replace(',', '.');
+        if (t !== '' && /^\d*[.,]?\d*$/.test(raw.trim())) {
+          const n = Number(t);
+          if (Number.isFinite(n)) onChange(n);
+        }
+      }}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+      }}
+    />
+  );
+};
+
 const SetEditor: React.FC<{
   sets: UserSet[];
   onChange: (s: UserSet[]) => void;
@@ -5180,11 +5315,22 @@ const SetEditor: React.FC<{
   };
   const toggleTechnique = (i: number, tech: IntensityTechnique) => {
     const s = sets[i];
-    const current = s.techniques || [];
-    const updated = current.includes(tech) ? current.filter((t) => t !== tech) : [...current, tech];
-    upd(i, { techniques: updated });
+    // Синхронизируем оба поля: singular `technique` (из BulkApplyCard/импорта) и
+    // массив `techniques`. Удалённая техника исчезает из обоих; пусто → undefined (не 'none').
+    const base = Array.from(
+      new Set([
+        ...((s.techniques ?? []) as IntensityTechnique[]),
+        ...(s.technique && s.technique !== 'none' ? [s.technique] : []),
+      ]),
+    );
+    const updated = base.includes(tech) ? base.filter((t) => t !== tech) : [...base, tech];
+    const patch: Partial<UserSet> = { techniques: updated };
+    if (updated.length > 0) patch.technique = updated[0];
+    else patch.technique = undefined;
+    upd(i, patch);
   };
-  const hasTechnique = (s: UserSet, tech: IntensityTechnique) => (s.techniques || []).includes(tech);
+  const hasTechnique = (s: UserSet, tech: IntensityTechnique) =>
+    (s.techniques || []).includes(tech) || s.technique === tech;
   // Enter → next input (Excel-like)
   const handleEnterNext = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
@@ -5612,13 +5758,12 @@ const SetEditor: React.FC<{
               data-label="Вес, кг"
               style={{ display: 'flex', alignItems: 'center', gap: 2 }}
             >
-              <input
-                type="number"
+              <DecimalInput
                 style={{ ...IN, padding: '4px 6px', fontSize: 11, width: 46, minHeight: 44, textAlign: 'center' }}
                 value={s.weight ?? 0}
-                onChange={(e) => upd(i, { weight: parseFloat(e.target.value) || 0, weightMode: 'kg' } as any)}
+                onChange={(v) => upd(i, { weight: v, weightMode: 'kg' } as any)}
                 title="вес (кг)"
-                aria-label={`Вес подхода ${i + 1} в килограммах`}
+                ariaLabel={`Вес подхода ${i + 1} в килограммах`}
                 placeholder="кг"
               />
               <div
@@ -5824,6 +5969,8 @@ const SetEditor: React.FC<{
                   <button
                     key={tech}
                     type="button"
+                    data-technique={tech}
+                    aria-pressed={active}
                     title={titleMap[tech]}
                     onClick={() => toggleTechnique(i, tech)}
                     style={{
@@ -5856,11 +6003,10 @@ const SetEditor: React.FC<{
               }}
             >
               <span style={{ fontSize: 11, color: '#f59e0b', fontWeight: 700 }}>↓ Дроп:</span>
-              <input
-                type="number"
+              <DecimalInput
                 style={{ ...IN, padding: '3px 4px', fontSize: 11, width: 40, minHeight: 44 }}
                 value={s.dropWeight ?? 0}
-                onChange={(e) => upd(i, { dropWeight: parseFloat(e.target.value) || 0 })}
+                onChange={(v) => upd(i, { dropWeight: v })}
                 placeholder="вес"
               />
               <span style={{ fontSize: 11, color: DIM }}>×</span>
@@ -6036,6 +6182,53 @@ const PHASE_OPTS: Array<{ id: PLWeek['phase']; label: string }> = [
   { id: 'peaking', label: 'Пик' },
 ];
 
+/** Строковый черновик %1RM: коммит/кламп по blur/Enter, а не на каждый символ
+ *  (иначе ввод «75» превращался в 7→30→305→110). */
+const PLPctInput: React.FC<{
+  value: number;
+  label: string;
+  style?: React.CSSProperties;
+  onCommit: (pct: number) => void;
+}> = ({ value, label, style, onCommit }) => {
+  const [draft, setDraft] = useState(String(Math.round(value * 100)));
+  useEffect(() => {
+    setDraft(String(Math.round(value * 100)));
+  }, [value]);
+  const commit = () => {
+    const trimmed = draft.trim();
+    if (!/^\d+(?:[.,]\d+)?$/.test(trimmed)) {
+      setDraft(String(Math.round(value * 100)));
+      return;
+    }
+    const num = Number(trimmed.replace(',', '.'));
+    if (!Number.isFinite(num)) {
+      setDraft(String(Math.round(value * 100)));
+      return;
+    }
+    const pct = Math.max(0.3, Math.min(1.1, num / 100));
+    setDraft(String(Math.round(pct * 100)));
+    if (Math.abs(pct - value) > 1e-9) onCommit(pct);
+  };
+  return (
+    <input
+      aria-label={label}
+      type="number"
+      style={style}
+      value={draft}
+      min={30}
+      max={110}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+      }}
+    />
+  );
+};
+
 const PLSetEditor: React.FC<{
   sets: PLSet[];
   lift: PLExercise['lift'];
@@ -6056,18 +6249,11 @@ const PLSetEditor: React.FC<{
           <div key={i} style={{ background: 'rgba(167,139,250,0.10)', borderRadius: 8, padding: '6px 8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 10, color: DIM, fontWeight: 700 }}>%1RM</span>
-              <input
-                aria-label="Процент от 1ПМ"
-                type="number"
+              <PLPctInput
+                value={s.pct}
+                label="Процент от 1ПМ"
                 style={{ ...IN, padding: '5px 7px', fontSize: 11, width: 56, minHeight: 44 }}
-                value={Math.round(s.pct * 100)}
-                min={30}
-                max={110}
-                onChange={(e) => {
-                  if (e.target.value.trim() === '') return;
-                  const value = Number(e.target.value);
-                  if (Number.isFinite(value)) updSet(i, { pct: Math.max(0.3, Math.min(1.1, value / 100)) });
-                }}
+                onCommit={(pct) => updSet(i, { pct })}
               />
               {w != null && <span style={{ fontSize: 10, color: '#a78bfa', fontWeight: 700 }}>→ {w}кг</span>}
               <span style={{ fontSize: 10, color: DIM }}>×</span>
@@ -6198,7 +6384,22 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
     });
     setExpandedWeek(n - 1);
   };
-  const removeWeek = (wi: number) => {
+  const removeWeek = async (wi: number) => {
+    const week = bodyRef.current.customWeeks?.[wi];
+    if (!week) return;
+    const days = week.days?.length ?? 0;
+    const exercises = (week.days ?? []).reduce((n, d) => n + (d.exercises?.length ?? 0), 0);
+    const sets = (week.days ?? []).reduce(
+      (n, d) => n + (d.exercises ?? []).reduce((m, e) => m + (e.sets?.length ?? 0), 0),
+      0,
+    );
+    const ok = await confirm({
+      title: `Удалить неделю ${week.week}?`,
+      message: `Будет потеряно: ${days} дн., ${exercises} упр., ${sets} подх. Это нельзя отменить.`,
+      confirmLabel: 'Удалить',
+      danger: true,
+    });
+    if (!ok) return;
     const weeks = bodyRef.current.customWeeks?.filter((_, i) => i !== wi).map((w, i) => ({ ...w, week: i + 1 })) ?? [];
     set({
       customWeeks: weeks,
@@ -6280,7 +6481,19 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
       schedule: buildPlSchedule(weeks),
     });
   };
-  const removeDay = (wi: number, di: number) => {
+  const removeDay = async (wi: number, di: number) => {
+    const week = bodyRef.current.customWeeks?.[wi];
+    const day = week?.days?.[di];
+    if (!week || !day) return;
+    const exercises = day.exercises?.length ?? 0;
+    const sets = (day.exercises ?? []).reduce((m, e) => m + (e.sets?.length ?? 0), 0);
+    const ok = await confirm({
+      title: `Удалить день «${day.name || 'День'}»?`,
+      message: `Будет потеряно: ${exercises} упр., ${sets} подх. Это нельзя отменить.`,
+      confirmLabel: 'Удалить',
+      danger: true,
+    });
+    if (!ok) return;
     const weeks = (bodyRef.current.customWeeks ?? []).map((w, i) =>
       i === wi ? { ...w, days: w.days.filter((_, j) => j !== di) } : w,
     );
@@ -6341,7 +6554,16 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
     );
     set({ customWeeks: weeks });
   };
-  const removeExercise = (wi: number, di: number, ei: number) => {
+  const removeExercise = async (wi: number, di: number, ei: number) => {
+    const ex = bodyRef.current.customWeeks?.[wi]?.days?.[di]?.exercises?.[ei];
+    if (!ex) return;
+    const ok = await confirm({
+      title: `Удалить упражнение «${ex.name || '—'}»?`,
+      message: `Будет потеряно ${ruCount(ex.sets?.length ?? 0, RU_SETS)}. Это нельзя отменить.`,
+      confirmLabel: 'Удалить',
+      danger: true,
+    });
+    if (!ok) return;
     const weeks = (bodyRef.current.customWeeks ?? []).map((w, i) =>
       i === wi
         ? {
@@ -6483,13 +6705,10 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
               {(['squat', 'bench', 'dead'] as const).map((k) => (
                 <label key={k} style={{ flex: 1, fontSize: 10, color: DIM }}>
                   {k === 'squat' ? 'Присед' : k === 'bench' ? 'Жим' : 'Тяга'}
-                  <input
-                    type="number"
+                  <DecimalInput
                     style={IN}
-                    value={body.workMax[k] ?? ''}
-                    onChange={(e) =>
-                      set({ workMax: { ...body.workMax, [k]: parseFloat(e.target.value) || undefined } })
-                    }
+                    value={body.workMax[k]}
+                    onChange={(v) => set({ workMax: { ...body.workMax, [k]: v } })}
                   />
                 </label>
               ))}
@@ -6604,11 +6823,10 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
               style={{ flex: 1, fontSize: 11, color: DIM, display: 'flex', flexDirection: 'column', gap: 3 }}
             >
               {k === 'squat' ? 'Присед' : k === 'bench' ? 'Жим' : 'Тяга'}
-              <input
-                type="number"
+              <DecimalInput
                 style={{ ...IN, minHeight: 44 }}
-                value={body.workMax[k] ?? ''}
-                onChange={(e) => set({ workMax: { ...body.workMax, [k]: parseFloat(e.target.value) || undefined } })}
+                value={body.workMax[k]}
+                onChange={(v) => set({ workMax: { ...body.workMax, [k]: v } })}
                 placeholder="кг"
               />
             </label>
@@ -6943,6 +7161,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                         {d.exercises.length} упр. · {TRAINING_DAY_NAMES[d.dayOfWeek ?? di % 7]}
                       </span>
                       <button
+                        aria-label={`Удалить день ${d.name || di + 1}`}
                         style={{
                           ...ICON_CARD_BTN,
                           width: 'auto',
@@ -7021,6 +7240,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                             buttonStyle={{ flex: '0 0 110px' }}
                           />
                           <button
+                            aria-label={`Удалить упражнение ${ei + 1}`}
                             style={{
                               ...ICON_CARD_BTN,
                               width: 36,

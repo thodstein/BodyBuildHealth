@@ -135,7 +135,9 @@ import {
 } from './ManualUI';
 import { ManualLibraryGallery } from './ManualLibraryGallery';
 import { ManualImportCard, type ManualImportStatus } from './ManualImportCard';
-import { ManualBackupCard } from './ManualBackupCard';
+import { ManualBackupCard, type ManualBackupStatus } from './ManualBackupCard';
+import { useAndroidBackHandler } from '../../../core/use-android-back';
+import { setConstructorExitGuard } from './constructor-exit-guard';
 import { buildProgramIcs, downloadIcs } from './ManualExport';
 import { EditorPopupSelect } from './EditorPopup';
 import { GROUP_RU } from './program-types';
@@ -229,6 +231,54 @@ export function checkImportedProgram(
   if (blocking) return { ok: false, reason: blocking.message };
   return { ok: true, program: value };
 }
+
+/** Числовой черновик поля: пусто/не число → последнее валидное значение, иначе clamp. */
+function clampIntInput(raw: string, min: number, max: number, fallback: number): number {
+  const text = String(raw ?? '').trim();
+  if (!text) return fallback;
+  const n = Number(text);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+/** Асинхронная сборка быстрого шаблона: результат принимается, только если
+ *  запрос всё ещё последний (пользователь не ушёл в другую программу/шаблон). */
+export function isLatestQuickTemplateRequest(requestId: number, latestId: number): boolean {
+  return requestId === latestId;
+}
+
+/** Общий тост ручного конструктора: fixed поверх контента, виден в списке,
+ *  редакторе и шаге «Итог» (раньше рендерился только в конце списка). */
+const ManualToast: React.FC<{ text: string }> = ({ text }) => (
+  <div
+    role="status"
+    aria-live="polite"
+    data-manual-toast="1"
+    style={{
+      position: 'fixed',
+      left: '50%',
+      transform: 'translateX(-50%)',
+      width: 'calc(100% - 32px)',
+      maxWidth: 480,
+      bottom: 'calc(var(--nav-height, 68px) + 16px)',
+      zIndex: 1500,
+      pointerEvents: 'none',
+      padding: '10px 14px',
+      borderRadius: 12,
+      background: 'rgba(16,18,26,0.94)',
+      border: '1px solid rgba(0,230,138,0.4)',
+      color: ACCENT,
+      fontSize: 12,
+      fontWeight: 700,
+      lineHeight: 1.4,
+      textAlign: 'center',
+      boxShadow: '0 10px 30px rgba(0,0,0,0.45)',
+      overflowWrap: 'anywhere',
+    }}
+  >
+    {text}
+  </div>
+);
 
 const btn: React.CSSProperties = { ...BTN, flex: 1, minWidth: 0 };
 const ghostBtn: React.CSSProperties = { ...BTN_GHOST, flex: 1, minWidth: 0 };
@@ -558,18 +608,23 @@ const ManualQuickTile: React.FC<{
   recommended: boolean;
   levelLabel: string;
   onApply: () => void;
-}> = ({ tpl, recommended, levelLabel, onApply }) => (
+  disabled?: boolean;
+  busy?: boolean;
+}> = ({ tpl, recommended, levelLabel, onApply, disabled = false, busy = false }) => (
   <button
     type="button"
     className="editor-chip manual-quick-tile"
     data-quick-tpl={tpl.id}
     onClick={onApply}
+    disabled={disabled}
+    aria-busy={busy ? 'true' : undefined}
     title={tpl.title + ' · ' + tpl.desc}
     aria-label={tpl.title + ' — ' + tpl.days + ' дн/нед, ' + levelLabel}
     style={{
       padding: '7px 9px',
       borderRadius: 10,
-      cursor: 'pointer',
+      cursor: disabled ? 'wait' : 'pointer',
+      opacity: disabled ? 0.55 : 1,
       textAlign: 'left',
       background: recommended ? tpl.color + '18' : tpl.color + '08',
       border: recommended ? '2px solid ' + tpl.color : '1px solid ' + tpl.color + '25',
@@ -748,8 +803,13 @@ export const ProgramManagerPanel: React.FC = () => {
   const [programs, setPrograms] = useState<UserProgram[]>(() => loadUserPrograms());
   const [editing, setEditing] = useState<UserProgram | null>(null);
   const [pendingAutoFill, setPendingAutoFill] = useState(false);
+  const [editorDirty, setEditorDirty] = useState(false);
   const [pickerOpen, setPickerOpen] = useState<'bb' | 'pl' | null>(null);
   const [toast, setToast] = useState('');
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const quickReqRef = useRef(0);
+  const quickBusyRef = useRef<string | null>(null);
+  const [quickTemplateBusy, setQuickTemplateBusy] = useState<string | null>(null);
   // UNIFIED: режимы standard/pro объединены — все инструменты доступны всем.
   // Legacy ключ he_manual_mode читается для миграции, но новый UI не показывает переключатель.
   const [manualMode, setManualMode] = useState<ManualMode>(() => {
@@ -828,9 +888,17 @@ export const ProgramManagerPanel: React.FC = () => {
   // размонтируется вместе со своей карточкой, а статус должен остаться виден
   // в обычной ветке (карточка получает его через status/onStatusChange).
   const [manualImportStatus, setManualImportStatus] = useState<ManualImportStatus | null>(null);
+  const [manualBackupStatus, setManualBackupStatus] = useState<ManualBackupStatus | null>(null);
   const [icsHour, setIcsHour] = useState(9);
   const [icsDur, setIcsDur] = useState(75);
+  const [icsHourDraft, setIcsHourDraft] = useState('9');
+  const [icsDurDraft, setIcsDurDraft] = useState('75');
   const [exportBusy, setExportBusy] = useState<string | null>(null);
+  const stepOverrideNonceRef = useRef(0);
+  const [stepOverride, setStepOverride] = useState<{
+    step: 'profile' | 'params' | 'weeks';
+    nonce: number;
+  } | null>(null);
 
   // Последовательные шаги конструктора. Создание/открытие программы
   // автоматически переводит на шаг «Редактор», сохранение на «Итог» — обратно в выбор.
@@ -841,23 +909,26 @@ export const ProgramManagerPanel: React.FC = () => {
   useEffect(() => {
     if (!editing) setMstep('choose');
   }, [editing]);
-
-  const renderMstepNav = () => (
-    <ManualStepper
-      steps={MSTEP_LIST.map((s) => ({ id: s, label: MSTEP_LABELS[s] }))}
-      active={mstep}
-      onChange={(id) => {
-        if ((id === 'editor' || id === 'final') && !editing) return;
-        setMstep(id as MStep);
-      }}
-      disabledIds={!editing ? new Set(['editor', 'final']) : undefined}
-    />
-  );
+  // Замена открытой программы внутри редактора (импорт/библиотека/undo другого id)
+  // снимает авто-заполнение: оно относилось к прежней программе.
+  const editingIdRef = useRef<string | null>(editing?.meta.id ?? null);
+  useEffect(() => {
+    const id = editing?.meta.id ?? null;
+    const prev = editingIdRef.current;
+    editingIdRef.current = id;
+    if (prev && id && prev !== id) setPendingAutoFill(false);
+  }, [editing?.meta.id]);
+  const goToEditorAtStep = useCallback((step: 'profile' | 'params' | 'weeks') => {
+    stepOverrideNonceRef.current += 1;
+    setStepOverride({ step, nonce: stepOverrideNonceRef.current });
+    setMstep('editor');
+  }, []);
 
   // Высота закреплённой шапки (карточка + шаги) нужна редактору:
   // scroll-margin-top карточек = высота шапки + 12px (styles.css), иначе
   // фокус/скроллIntoView прячет карточку ПОД закреплённой шапкой.
   const stickyHeadRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const [stickyHeadH, setStickyHeadH] = useState(0);
   useEffect(() => {
     const el = stickyHeadRef.current;
@@ -872,6 +943,25 @@ export const ProgramManagerPanel: React.FC = () => {
     ro.observe(el);
     return () => ro.disconnect();
   }, [mstep, editing?.meta.id, programs.length]);
+
+  // Смена шага/программы — возвращаем прокрутку конструктора наверх:
+  // скроллер живёт на .tp-cbody окна конструктора, а не на самом документе.
+  useEffect(() => {
+    try {
+      const root = rootRef.current;
+      if (!root) return;
+      const scroller = root.closest('.tp-cbody') as HTMLElement | null;
+      if (scroller && typeof scroller.scrollTo === 'function') {
+        if (scroller.scrollTop > 0) scroller.scrollTo({ top: 0 });
+        return;
+      }
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function' && (window.scrollY || 0) > 0) {
+        window.scrollTo({ top: 0 });
+      }
+    } catch {
+      /* нет DOM/scroll API (jsdom) — не критично */
+    }
+  }, [mstep, editing?.meta.id]);
 
   // F3.1: Undo/Redo history через useProgramUndo hook (извлечено из inline-кода)
   const { pushSnapshot } = useProgramUndo(editing, setEditing);
@@ -893,6 +983,15 @@ export const ProgramManagerPanel: React.FC = () => {
   const [sortBy, setSortBy] = useState<'updated' | 'title' | 'days'>('updated');
   // P2-5: сравнение двух программ
   const [compareIds, setCompareIds] = useState<string[]>([]);
+  // Выбранные для сравнения id живут, пока программа есть в списке
+  // (удаление, восстановление бэкапа, импорт не должны оставлять «мёртвый» id).
+  useEffect(() => {
+    setCompareIds((prev) => {
+      const alive = new Set(programs.map((p) => p.meta.id));
+      const next = prev.filter((id) => alive.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [programs]);
   // bulk-selection:start — режим выбора: массовое удаление/экспорт и выбранные id.
   // Чекбоксы — кнопки с aria-pressed: `<input type="checkbox">` в APK запрещён.
   const [bulkMode, setBulkMode] = useState(false);
@@ -909,8 +1008,32 @@ export const ProgramManagerPanel: React.FC = () => {
 
   const refresh = useCallback(() => setPrograms(loadUserPrograms()), []);
   const flash = useCallback((m: string) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
     setToast(m);
-    setTimeout(() => setToast(''), 2200);
+    toastTimerRef.current = setTimeout(() => {
+      toastTimerRef.current = null;
+      setToast('');
+    }, 2200);
+  }, []);
+  // Размонтирование не оставляет таймер тоста (иначе setState после unmount).
+  useEffect(
+    () => () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+    },
+    [],
+  );
+  const invalidateQuickTemplateRequest = useCallback(() => {
+    quickReqRef.current += 1;
+    if (quickBusyRef.current !== null) {
+      quickBusyRef.current = null;
+      setQuickTemplateBusy(null);
+    }
   }, []);
   const reportExport = useCallback(
     (outcome: ApkShareOutcome, okMessage: string) => {
@@ -923,43 +1046,85 @@ export const ProgramManagerPanel: React.FC = () => {
   );
 
   const closeEditor = useCallback(() => {
+    invalidateQuickTemplateRequest();
     setEditing(null);
     setPendingAutoFill(false);
+    setEditorDirty(false);
+    setStepOverride(null);
     setMstep('choose');
     refresh();
-  }, [refresh]);
+  }, [refresh, invalidateQuickTemplateRequest]);
 
   // ── Контекстное меню строки программы ──────────────────────────────────────
   // Открывается шевроном (⋯) или долгим нажатием на строку: 5 иконок-действий
   // остаются, но на узком экране их можно не искать по одной. Никаких window.confirm
   // и <select>: удаление идёт через useConfirmDialog, как и раньше.
   const [progMenuId, setProgMenuId] = useState<string | null>(null);
+  const progMenuRef = useRef<HTMLDivElement | null>(null);
+  const progMenuBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const progPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const progPressStartRef = useRef<{ x: number; y: number } | null>(null);
+  const closeProgMenu = useCallback(
+    (restoreFocus = false) => {
+      if (restoreFocus && progMenuId) {
+        try {
+          progMenuBtnRefs.current[progMenuId]?.focus?.();
+        } catch {
+          /* фокус недоступен */
+        }
+      }
+      setProgMenuId(null);
+    },
+    [progMenuId],
+  );
   const cancelProgLongPress = useCallback(() => {
     if (progPressTimer.current) {
       clearTimeout(progPressTimer.current);
       progPressTimer.current = null;
     }
+    progPressStartRef.current = null;
   }, []);
   const startProgLongPress = useCallback(
-    (id: string) => {
+    (id: string, x: number, y: number) => {
       cancelProgLongPress();
+      progPressStartRef.current = { x: Number.isFinite(x) ? x : 0, y: Number.isFinite(y) ? y : 0 };
       progPressTimer.current = setTimeout(() => {
         progPressTimer.current = null;
+        progPressStartRef.current = null;
         setProgMenuId(id);
       }, PROG_MENU_LONG_PRESS_MS);
     },
     [cancelProgLongPress],
   );
-  // Тап мимо строки и Escape закрывают меню — иначе оно «залипает» над списком.
+  // Длинный тап отменяется только при заметном смещении (> 8px), а не от 1px дрожания пальца.
+  const moveProgLongPress = useCallback(
+    (x: number, y: number) => {
+      const start = progPressStartRef.current;
+      if (!start) return;
+      const dx = Number.isFinite(x) ? x - start.x : 0;
+      const dy = Number.isFinite(y) ? y - start.y : 0;
+      if (Math.hypot(dx, dy) > 8) cancelProgLongPress();
+    },
+    [cancelProgLongPress],
+  );
+  // Тап вне панели меню (включая другую строку) и Escape закрывают меню —
+  // иначе оно «залипает» над списком. Триггер и фон открытой строки не закрывают
+  // на pointerdown: клик по триггеру сам переключает меню.
   useEffect(() => {
     if (!progMenuId) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setProgMenuId(null);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeProgMenu(true);
+      }
     };
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target?.closest('.manual-prog-row')) return;
+      if (!target) return;
+      if (progMenuRef.current?.contains(target)) return;
+      if (target.closest('[data-manual-prog-menu]')) return;
+      const row = target.closest('.manual-prog-row') as HTMLElement | null;
+      if (target === row && row?.getAttribute('data-prog-row-id') === progMenuId) return;
       setProgMenuId(null);
     };
     document.addEventListener('keydown', onKeyDown);
@@ -968,9 +1133,71 @@ export const ProgramManagerPanel: React.FC = () => {
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('pointerdown', onPointerDown);
     };
+  }, [progMenuId, closeProgMenu]);
+  // Открытое меню: фокус на первый пункт (клавиатура/TalkBack сразу в меню).
+  useEffect(() => {
+    if (!progMenuId) return;
+    const first = progMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]');
+    try {
+      first?.focus?.();
+    } catch {
+      /* фокус недоступен */
+    }
   }, [progMenuId]);
+  useAndroidBackHandler(Boolean(progMenuId), () => closeProgMenu(true));
   // Размонтирование панели не должно оставлять висящий таймер долгого нажатия.
   useEffect(() => () => cancelProgLongPress(), [cancelProgLongPress]);
+
+  // Выход из редактора: подтверждение только при несохранённых правках.
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
+  const editorDirtyRef = useRef(editorDirty);
+  editorDirtyRef.current = editorDirty;
+  const editingOpen = Boolean(editing);
+  const exitEditorWithConfirm = useCallback(async (): Promise<boolean> => {
+    if (editingRef.current && editorDirtyRef.current) {
+      const ok = await confirm({
+        title: 'Несохранённые изменения',
+        message: 'Есть несохранённые изменения. Выйти из редактора без сохранения?',
+        confirmLabel: 'Выйти',
+        cancelLabel: 'Остаться',
+        danger: true,
+      });
+      if (!ok) return false;
+    }
+    if (editingRef.current) closeEditor();
+    return true;
+  }, [confirm, closeEditor]);
+  // Верхняя панель конструктора (TrainingScreen) спрашивает guard перед закрытием.
+  useEffect(() => {
+    if (!editingOpen) {
+      setConstructorExitGuard(null);
+      return;
+    }
+    setConstructorExitGuard(() => exitEditorWithConfirm());
+    return () => setConstructorExitGuard(null);
+  }, [editingOpen, exitEditorWithConfirm]);
+  // APK системная «назад» в редакторе: тот же сценарий подтверждения, без выхода со вкладки.
+  useAndroidBackHandler(editingOpen, () => {
+    void exitEditorWithConfirm();
+  });
+
+  const renderMstepNav = () => (
+    <ManualStepper
+      steps={MSTEP_LIST.map((s) => ({ id: s, label: MSTEP_LABELS[s] }))}
+      active={mstep}
+      onChange={(id) => {
+        if ((id === 'editor' || id === 'final') && !editing) return;
+        if (id === 'choose' && editing) {
+          void exitEditorWithConfirm();
+          return;
+        }
+        if (id === 'final') setPendingAutoFill(false);
+        setMstep(id as MStep);
+      }}
+      disabledIds={!editing ? new Set(['editor', 'final']) : undefined}
+    />
+  );
 
   // P2.1: визард создания ББ-программы (5 шагов: направление → цель → уровень → дни/нед → preview → save)
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -1028,6 +1255,9 @@ export const ProgramManagerPanel: React.FC = () => {
   const startCreate = (dir: 'bb' | 'pl' | 'hybrid' | 'arm') => {
     // Быстрые CTA и визард используют один auto-fill путь. Это не даёт
     // стандартному режиму терять trainingFocus и recovery-метрики профиля.
+    invalidateQuickTemplateRequest();
+    setEditorDirty(false);
+    setStepOverride(null);
     const p = createBlank(dir);
     p.meta.title =
       dir === 'bb'
@@ -1069,6 +1299,9 @@ export const ProgramManagerPanel: React.FC = () => {
     setEditing(p);
   };
   const finishWizard = (autoFill = false) => {
+    invalidateQuickTemplateRequest();
+    setEditorDirty(false);
+    setStepOverride(null);
     const p = createBlank(wizardDir);
     p.meta.title =
       wizardDir === 'bb'
@@ -1248,7 +1481,11 @@ export const ProgramManagerPanel: React.FC = () => {
   };
 
   const startCloneLibrary = (program: FullProgram) => {
+    invalidateQuickTemplateRequest();
     const p = cloneFromLibrary(program);
+    setPendingAutoFill(false);
+    setEditorDirty(false);
+    setStepOverride(null);
     setEditing(p);
     setPickerOpen(null);
     flash('🔗 Программа клонирована (' + program.weeks.length + ' нед)');
@@ -1260,6 +1497,10 @@ export const ProgramManagerPanel: React.FC = () => {
       flash('⚠ Цикл не найден');
       return;
     }
+    invalidateQuickTemplateRequest();
+    setPendingAutoFill(false);
+    setEditorDirty(false);
+    setStepOverride(null);
     setEditing(p);
     setPickerOpen(null);
     flash('🔗 ПЛ-цикл подключён (immutable, оверлей редактируем)');
@@ -1267,6 +1508,10 @@ export const ProgramManagerPanel: React.FC = () => {
 
   const openExisting = (id: string) => {
     const p = programs.find((x) => x.meta.id === id) ?? null;
+    invalidateQuickTemplateRequest();
+    setPendingAutoFill(false);
+    setEditorDirty(false);
+    setStepOverride(null);
     setEditing(p);
   };
 
@@ -1317,7 +1562,13 @@ export const ProgramManagerPanel: React.FC = () => {
       /* приватный режим — чистить нечего */
     }
     refresh();
-    if (editing?.meta.id === id) setEditing(null);
+    if (editing?.meta.id === id) {
+      invalidateQuickTemplateRequest();
+      setEditing(null);
+      setPendingAutoFill(false);
+      setEditorDirty(false);
+      setStepOverride(null);
+    }
     flash('🗑 Удалено');
   };
 
@@ -1332,28 +1583,63 @@ export const ProgramManagerPanel: React.FC = () => {
         const text = await file.text();
         // Excel/Windows-редакторы часто пишут BOM: JSON.parse('\uFEFF{...}') падает.
         const data = JSON.parse(text.replace(/^\uFEFF/, ''));
-        const candidate: unknown = Array.isArray(data) ? (data as unknown[])[0] : data;
-        const checked = checkImportedProgram(candidate);
-        if (!checked.ok) {
-          flash('⚠ Импорт отклонён: ' + checked.reason);
-          return;
-        }
-        const prog = checked.program;
-        if (programs.some((p) => p.meta.id === prog.meta.id)) {
-          prog.meta.id = prog.meta.id + '_' + Date.now().toString(36);
-        }
-        const imported = trySaveUserProgram(prog, 'Импорт JSON');
-        if (!imported.ok) {
-          flash(
-            imported.reason === 'invalid'
-              ? '⚠ Импорт не сохранён: неверный формат программы'
-              : '⚠ Импорт не сохранён: нет места в хранилище',
-          );
-          return;
+        const isSingle = !Array.isArray(data);
+        const candidates: unknown[] = Array.isArray(data) ? data : [data];
+        if (candidates.length === 0) throw new Error('пустой список программ');
+        const existingIds = new Set(programs.map((p) => p.meta.id));
+        let savedCount = 0;
+        let invalidCount = 0;
+        let failedCount = 0;
+        let duplicates = 0;
+        let firstSaved: UserProgram | null = null;
+        let firstInvalidReason = '';
+        for (const candidate of candidates) {
+          const checked = checkImportedProgram(candidate);
+          if (!checked.ok) {
+            invalidCount += 1;
+            if (!firstInvalidReason) firstInvalidReason = checked.reason;
+            continue;
+          }
+          const prog = checked.program;
+          if (existingIds.has(prog.meta.id)) {
+            duplicates += 1;
+            continue;
+          }
+          const imported = trySaveUserProgram(prog, 'Импорт JSON');
+          if (!imported.ok) {
+            failedCount += 1;
+            continue;
+          }
+          existingIds.add(prog.meta.id);
+          savedCount += 1;
+          if (!firstSaved) {
+            firstSaved = imported.programs.find((p) => p.meta.id === prog.meta.id) ?? prog;
+          }
         }
         refresh();
-        flash('📥 Импортировано: ' + prog.meta.title);
-        setEditing(prog as any);
+        if (savedCount === 0) {
+          if (invalidCount > 0) flash('⚠ Импорт отклонён: ' + firstInvalidReason);
+          else if (failedCount > 0) flash('⚠ Импорт не сохранён: нет места в хранилище');
+          else if (duplicates > 0) flash(`⚠ Импорт пропущен: дубликаты id — ${duplicates}`);
+          else flash('⚠ Импорт отклонён: неверный формат программы');
+          return;
+        }
+        const rejected = invalidCount + failedCount;
+        const baseMsg =
+          rejected > 0
+            ? `⚠ Импортировано ${savedCount}, отклонено ${rejected}` +
+              (failedCount > 0 ? ' · нет места в хранилище' : ' · неверный формат или ошибки валидации')
+            : isSingle && firstSaved
+              ? '📥 Импортировано: ' + firstSaved.meta.title
+              : `📥 Импортировано: ${savedCount} новых программ`;
+        flash(baseMsg + (duplicates > 0 ? ` · пропущено дубликатов: ${duplicates}` : ''));
+        if (isSingle && firstSaved) {
+          invalidateQuickTemplateRequest();
+          setPendingAutoFill(false);
+          setEditorDirty(false);
+          setStepOverride(null);
+          setEditing(firstSaved);
+        }
       } catch (err) {
         flash('⚠ Ошибка импорта: ' + (err as Error)?.message);
       }
@@ -1400,7 +1686,29 @@ export const ProgramManagerPanel: React.FC = () => {
       );
       return false;
     }
+    let savedRecord = saved.programs.find((p) => p.meta.id === target.meta.id);
+    if (!savedRecord) {
+      try {
+        savedRecord = loadUserPrograms().find((p) => p.meta.id === target.meta.id);
+      } catch {
+        savedRecord = undefined;
+      }
+    }
     if (override) setEditing(override);
+    if (savedRecord) {
+      const syncedId = savedRecord.meta.id;
+      const syncedRevisions = savedRecord.meta.revisions;
+      const syncedUpdatedAt = savedRecord.meta.updatedAt;
+      // Функционально: не затираем текущие правки пользователя (например, onChange
+      // HybridPlanPanel), синхронизируем только мета-поля сохранённой копии.
+      setEditing((prev) => {
+        if (!prev || prev.meta.id !== syncedId) return prev;
+        return {
+          ...prev,
+          meta: { ...prev.meta, revisions: syncedRevisions, updatedAt: syncedUpdatedAt },
+        };
+      });
+    }
     refresh();
     // Годовой план: если программа открыта из блока (he_annual_block_pending) —
     // вернуть изменения в блок годового плана.
@@ -1775,11 +2083,11 @@ export const ProgramManagerPanel: React.FC = () => {
               code === 'DAYS_MISMATCH' ||
               code === 'NO_DELOAD'
             )
-              return { label: 'К параметрам →', action: () => setMstep('editor') };
+              return { label: 'К параметрам →', action: () => goToEditorAtStep('params') };
             if (code === 'NO_WEEKS' || code === 'NO_EXERCISES' || code === 'MRV_EXCEED')
-              return { label: 'К неделям →', action: () => setMstep('editor') };
+              return { label: 'К неделям →', action: () => goToEditorAtStep('weeks') };
             if (code.startsWith('HYBRID') || code === 'NO_CYCLE')
-              return { label: 'Настроить →', action: () => setMstep('editor') };
+              return { label: 'Настроить →', action: () => goToEditorAtStep('weeks') };
             return null;
           };
           return (
@@ -1875,26 +2183,26 @@ export const ProgramManagerPanel: React.FC = () => {
                 ok: hasTitle,
                 label: 'Название',
                 hint: hasTitle ? '✓' : 'Укажите название',
-                go: () => setMstep('editor'),
+                go: () => goToEditorAtStep('params'),
               },
               {
                 ok: hasWeeks && !hasEmpty,
                 warn: hasEmpty,
                 label: 'Наполнение',
                 hint: !hasWeeks ? 'Нет недель' : hasEmpty ? 'Есть пустые тренировки' : 'Все тренировки заполнены',
-                go: () => setMstep('editor'),
+                go: () => goToEditorAtStep('weeks'),
               },
               {
                 ok: volumeOk,
                 label: 'Объём',
                 hint: q ? `${q.score}/100 ${q.grade}` : 'Нет данных',
-                go: () => setMstep('editor'),
+                go: () => goToEditorAtStep('weeks'),
               },
               {
                 ok: hasDeload,
                 label: 'Делод',
                 hint: hasDeload ? 'Есть' : 'Рекомендуется для ' + p.meta.weeks + ' нед',
-                go: () => setMstep('editor'),
+                go: () => goToEditorAtStep('weeks'),
               },
               {
                 ok: daysOk,
@@ -1902,7 +2210,7 @@ export const ProgramManagerPanel: React.FC = () => {
                 hint: daysOk
                   ? '✓ ' + p.meta.daysPerWeek + 'д/нед'
                   : '⚠ ' + p.meta.daysPerWeek + 'д/нед ↔ ' + (p.bb?.weeks[0]?.sessions.length ?? 0),
-                go: () => setMstep('editor'),
+                go: () => goToEditorAtStep('params'),
               },
             ];
             const okCnt = checks.filter((c) => (c as any).ok).length;
@@ -2030,7 +2338,7 @@ export const ProgramManagerPanel: React.FC = () => {
                 borderColor: 'rgba(239,68,68,0.22)',
                 color: '#ef4444',
               }}
-              onClick={() => setEditing(null)}
+              onClick={closeEditor}
             >
               ✕ К списку без сохр.
             </button>
@@ -2045,10 +2353,17 @@ export const ProgramManagerPanel: React.FC = () => {
                 ⏰ Час{' '}
                 <input
                   type="number"
-                  value={icsHour}
+                  inputMode="numeric"
+                  aria-label="Час начала тренировки"
+                  value={icsHourDraft}
                   min={6}
                   max={22}
-                  onChange={(e) => setIcsHour(Math.max(6, Math.min(22, Number(e.target.value) || 9)))}
+                  onChange={(e) => setIcsHourDraft(e.target.value)}
+                  onBlur={() => {
+                    const v = clampIntInput(icsHourDraft, 6, 22, icsHour);
+                    setIcsHour(v);
+                    setIcsHourDraft(String(v));
+                  }}
                   style={{
                     width: 50,
                     padding: '4px 6px',
@@ -2065,11 +2380,18 @@ export const ProgramManagerPanel: React.FC = () => {
                 ⏱ Мин{' '}
                 <input
                   type="number"
-                  value={icsDur}
+                  inputMode="numeric"
+                  aria-label="Длительность тренировки, минут"
+                  value={icsDurDraft}
                   min={30}
                   max={180}
                   step={15}
-                  onChange={(e) => setIcsDur(Math.max(30, Math.min(180, Number(e.target.value) || 75)))}
+                  onChange={(e) => setIcsDurDraft(e.target.value)}
+                  onBlur={() => {
+                    const v = clampIntInput(icsDurDraft, 30, 180, icsDur);
+                    setIcsDur(v);
+                    setIcsDurDraft(String(v));
+                  }}
                   style={{
                     width: 60,
                     padding: '4px 6px',
@@ -2136,9 +2458,15 @@ export const ProgramManagerPanel: React.FC = () => {
                     flash('⚠ Цикл не найден — календарь собрать не из чего');
                     return;
                   }
+                  const hour = clampIntInput(icsHourDraft, 6, 22, icsHour);
+                  const duration = clampIntInput(icsDurDraft, 30, 180, icsDur);
+                  setIcsHour(hour);
+                  setIcsDur(duration);
+                  setIcsHourDraft(String(hour));
+                  setIcsDurDraft(String(duration));
                   setExportBusy('ics');
                   try {
-                    const ics = buildProgramIcs(p, undefined, { startHour: icsHour, durationMin: icsDur });
+                    const ics = buildProgramIcs(p, undefined, { startHour: hour, durationMin: duration });
                     const outcome = await downloadIcs(
                       (p.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.ics',
                       ics,
@@ -2167,7 +2495,7 @@ export const ProgramManagerPanel: React.FC = () => {
     const _mstepLabel = MSTEP_LABELS[mstep];
     if (mstep === 'final') {
       return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div ref={rootRef} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <ManualStickyTop innerRef={stickyHeadRef}>
             <ManualHeader
               title={`✋ Ручной конструктор — ${editing.meta.title || 'Программа'}`}
@@ -2184,11 +2512,13 @@ export const ProgramManagerPanel: React.FC = () => {
             {renderMstepNav()}
           </ManualStickyTop>
           {renderFinalStep()}
+          {toast && <ManualToast text={toast} />}
         </div>
       );
     }
     return (
       <div
+        ref={rootRef}
         style={{
           display: 'flex',
           flexDirection: 'column',
@@ -2217,11 +2547,19 @@ export const ProgramManagerPanel: React.FC = () => {
           onReplace={setEditing}
           onSave={commit}
           onBack={closeEditor}
-          onNext={() => setMstep('final')}
+          onNext={() => {
+            setPendingAutoFill(false);
+            setMstep('final');
+          }}
           mode={manualMode}
           onMode={setManualMode}
           autoFillOnMount={pendingAutoFill}
+          onAutoFillDone={() => setPendingAutoFill(false)}
+          onDirtyChange={setEditorDirty}
+          stepOverride={stepOverride}
+          onStepOverrideApplied={() => setStepOverride(null)}
         />
+        {toast && <ManualToast text={toast} />}
       </div>
     );
   }
@@ -2318,6 +2656,18 @@ export const ProgramManagerPanel: React.FC = () => {
   // Для ПЛ — подбирается LMS-цикл под уровень/дни, заполняется customWeeks.
   // Для Powerbuilder — и то и другое.
   const applyQuickTemplate = async (tpl: (typeof QUICK_TEMPLATES)[0]) => {
+    // Двойной тап по плиткам не запускает две сборки параллельно.
+    if (quickBusyRef.current) return;
+    const reqId = quickReqRef.current + 1;
+    quickReqRef.current = reqId;
+    quickBusyRef.current = tpl.id;
+    setQuickTemplateBusy(tpl.id);
+    const openTemplateProgram = (program: UserProgram) => {
+      setPendingAutoFill(false);
+      setEditorDirty(false);
+      setStepOverride(null);
+      setEditing(program);
+    };
     const prof = loadTrainingProfile();
     try {
       if (tpl.dir === 'bb') {
@@ -2330,13 +2680,17 @@ export const ProgramManagerPanel: React.FC = () => {
           weeks: tpl.weeks,
           prof,
         });
-        setEditing(userProg);
+        // Пока шла сборка, пользователь мог открыть другую программу/шаблон —
+        // поздний результат не должен перетирать его выбор.
+        if (!isLatestQuickTemplateRequest(reqId, quickReqRef.current)) return;
+        openTemplateProgram(userProg);
         const totalEx =
           userProg.bb?.weeks?.reduce((s, w) => s + w.sessions.reduce((ss, sess) => ss + sess.blocks.length, 0), 0) ?? 0;
         flash('🚀 ' + tpl.title + ' — готово: ' + userProg.bb?.weeks.length + ' нед, ' + totalEx + ' упр');
         return;
       }
       if (tpl.dir === 'pl') {
+        if (!isLatestQuickTemplateRequest(reqId, quickReqRef.current)) return;
         const sessCount = tpl.days;
         let foundCycle = LMS_CYCLES.find(
           (c) => c.meta.level === tpl.level && Math.abs(c.meta.sessionsPerWeek - sessCount) <= 1,
@@ -2361,7 +2715,7 @@ export const ProgramManagerPanel: React.FC = () => {
             foundCycle.meta.sessionsPerWeek +
             'д/нед). Процентки неизменны — ваш оверлей.';
         }
-        setEditing(p);
+        openTemplateProgram(p);
         flash('🏆 ' + tpl.title + (foundCycle ? ' — цикл «' + foundCycle.meta.title + '»' : ' — цикл не подобран'));
         return;
       }
@@ -2386,6 +2740,7 @@ export const ProgramManagerPanel: React.FC = () => {
             weeks: tpl.weeks,
             prof,
           });
+          if (!isLatestQuickTemplateRequest(reqId, quickReqRef.current)) return;
           if (p.hybrid) {
             p.hybrid.plRef = {
               sourceCycleId: foundCycle?.meta.id ?? '',
@@ -2397,7 +2752,8 @@ export const ProgramManagerPanel: React.FC = () => {
         } catch {
           /* ignore, останется пустой hybrid скелет */
         }
-        setEditing(p);
+        if (!isLatestQuickTemplateRequest(reqId, quickReqRef.current)) return;
+        openTemplateProgram(p);
         flash(
           '⚡ ' +
             tpl.title +
@@ -2406,6 +2762,7 @@ export const ProgramManagerPanel: React.FC = () => {
         return;
       }
     } catch (err) {
+      if (!isLatestQuickTemplateRequest(reqId, quickReqRef.current)) return;
       // Fallback: пустой скелет с тем же мета
       const p = createBlank(tpl.dir);
       p.meta.title = tpl.title;
@@ -2413,14 +2770,19 @@ export const ProgramManagerPanel: React.FC = () => {
       p.meta.level = tpl.level;
       p.meta.daysPerWeek = tpl.days;
       p.meta.weeks = tpl.weeks;
-      setEditing(p);
+      openTemplateProgram(p);
       flash('⚠ ' + tpl.title + ' — заполните упражнения в редакторе (авто-сборка не удалась)');
+    } finally {
+      if (isLatestQuickTemplateRequest(reqId, quickReqRef.current)) {
+        quickBusyRef.current = null;
+        setQuickTemplateBusy(null);
+      }
     }
   };
 
   if (programs.length === 0) {
     return (
-      <div className="manual-constructor" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div ref={rootRef} className="manual-constructor" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <ManualStickyTop innerRef={stickyHeadRef}>
           <ManualHeader
             title="✋ Ручной конструктор"
@@ -2589,6 +2951,8 @@ export const ProgramManagerPanel: React.FC = () => {
                     recommended={isRecommended(tpl)}
                     levelLabel={LEVEL_OPTS.find((l) => l.id === tpl.level)?.label ?? tpl.level}
                     onApply={() => void applyQuickTemplate(tpl)}
+                    disabled={quickTemplateBusy !== null}
+                    busy={quickTemplateBusy === tpl.id}
                   />
                 ))}
               </div>
@@ -2601,7 +2965,11 @@ export const ProgramManagerPanel: React.FC = () => {
           status={manualImportStatus}
           onStatusChange={setManualImportStatus}
         />
-        <ManualBackupCard onRestored={handleManualBackupRestored} />
+        <ManualBackupCard
+          onRestored={handleManualBackupRestored}
+          status={manualBackupStatus}
+          onStatusChange={setManualBackupStatus}
+        />
 
         <div className="manual-load" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ fontSize: 10, color: DIM, textTransform: 'uppercase', letterSpacing: 0.3, fontWeight: 700 }}>
@@ -2661,27 +3029,29 @@ export const ProgramManagerPanel: React.FC = () => {
           </div>
         </div>
 
-        {toast && <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, padding: '4px 0' }}>{toast}</div>}
+        {toast && <ManualToast text={toast} />}
 
         {/* P2.1: Визард создания программы (модал для пустого состояния) */}
-        <ManualProgramWizard
-          open={wizardOpen}
-          step={wizardStep}
-          direction={wizardDir}
-          goal={wizardGoal}
-          level={wizardLevel}
-          days={wizardDays}
-          weeks={wizardWeeks}
-          pro={manualMode === 'pro'}
-          onClose={() => setWizardOpen(false)}
-          onStep={setWizardStep}
-          onDirection={setWizardDirection}
-          onGoal={setWizardGoal}
-          onLevel={setWizardLevel}
-          onDays={setWizardDays}
-          onWeeks={setWizardWeeks}
-          onCreate={finishWizard}
-        />
+        {wizardOpen && (
+          <ManualProgramWizard
+            open={wizardOpen}
+            step={wizardStep}
+            direction={wizardDir}
+            goal={wizardGoal}
+            level={wizardLevel}
+            days={wizardDays}
+            weeks={wizardWeeks}
+            pro={manualMode === 'pro'}
+            onClose={() => setWizardOpen(false)}
+            onStep={setWizardStep}
+            onDirection={setWizardDirection}
+            onGoal={setWizardGoal}
+            onLevel={setWizardLevel}
+            onDays={setWizardDays}
+            onWeeks={setWizardWeeks}
+            onCreate={finishWizard}
+          />
+        )}
 
         {/* Пикеры: Библиотека ББ / LMS-цикл — единая галерея (один модал вместо дубля bb/pl) */}
         {pickerOpen && (
@@ -2716,7 +3086,7 @@ export const ProgramManagerPanel: React.FC = () => {
   // bulk-selection:end
 
   return (
-    <div className="manual-constructor" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div ref={rootRef} className="manual-constructor" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <ManualStickyTop innerRef={stickyHeadRef}>
         <ManualHeader
           title="✋ Ручной конструктор"
@@ -2819,6 +3189,8 @@ export const ProgramManagerPanel: React.FC = () => {
                     recommended={isRecommended(tpl)}
                     levelLabel={LEVEL_OPTS.find((l) => l.id === tpl.level)?.label ?? tpl.level}
                     onApply={() => void applyQuickTemplate(tpl)}
+                    disabled={quickTemplateBusy !== null}
+                    busy={quickTemplateBusy === tpl.id}
                   />
                 ))}
               </div>
@@ -2869,6 +3241,29 @@ export const ProgramManagerPanel: React.FC = () => {
             </span>
             <span style={MANUAL_ACTION_LABEL}>ПЛ-циклы</span>
           </button>
+          <button
+            type="button"
+            className="manual-action-btn"
+            data-manual-action="wizard"
+            style={{
+              ...MANUAL_ACTION_BTN,
+              minHeight: 44,
+              background: 'rgba(255,255,255,0.04)',
+              border: '1px dashed rgba(167,139,250,0.35)',
+              color: '#a78bfa',
+              boxShadow: 'none',
+            }}
+            title="Визард: программа по цели и уровню за 30 секунд"
+            onClick={() => {
+              setWizardOpen(true);
+              setWizardStep(1);
+            }}
+          >
+            <span aria-hidden style={{ fontSize: 14, lineHeight: 1 }}>
+              🪄
+            </span>
+            <span style={MANUAL_ACTION_LABEL}>Визард</span>
+          </button>
         </div>
       </div>
 
@@ -2877,7 +3272,11 @@ export const ProgramManagerPanel: React.FC = () => {
         status={manualImportStatus}
         onStatusChange={setManualImportStatus}
       />
-      <ManualBackupCard onRestored={handleManualBackupRestored} />
+      <ManualBackupCard
+        onRestored={handleManualBackupRestored}
+        status={manualBackupStatus}
+        onStatusChange={setManualBackupStatus}
+      />
 
       {/* Saved list */}
       <div className="constructor-surface manual-prog-list" style={{ ...CARD, padding: 10 }}>
@@ -2963,12 +3362,16 @@ export const ProgramManagerPanel: React.FC = () => {
                   try {
                     // BOM из Windows/Excel перед JSON.parse: снимаем, иначе «неверный формат».
                     const imported = JSON.parse(String(reader.result ?? '').replace(/^\uFEFF/, ''));
-                    if (!Array.isArray(imported)) throw new Error('Not an array');
+                    // Единый импорт: принимает и массив программ (экспорт всех),
+                    // и одиночный объект (экспорт одной программы из «Итога»).
+                    const candidates: unknown[] = Array.isArray(imported) ? imported : [imported];
+                    if (candidates.length === 0) throw new Error('empty');
                     let added = 0;
                     let invalid = 0;
                     let failed = 0;
+                    let duplicates = 0;
                     const importedIds = new Set(programs.map((program) => program.meta.id));
-                    for (const p of imported) {
+                    for (const p of candidates) {
                       // Форма + блокирующие ошибки: битую программу не пишем,
                       // иначе она всплывёт в списке и «сломает» сохранение.
                       const checked = checkImportedProgram(p);
@@ -2977,7 +3380,10 @@ export const ProgramManagerPanel: React.FC = () => {
                         continue;
                       }
                       const prog = checked.program;
-                      if (importedIds.has(prog.meta.id)) continue;
+                      if (importedIds.has(prog.meta.id)) {
+                        duplicates += 1;
+                        continue;
+                      }
                       const saved = trySaveUserProgram(prog, 'Импорт JSON');
                       if (!saved.ok) {
                         failed += 1;
@@ -2988,11 +3394,12 @@ export const ProgramManagerPanel: React.FC = () => {
                     }
                     refresh();
                     const rejected = invalid + failed;
+                    const dupNote = duplicates > 0 ? ` · пропущено дубликатов: ${duplicates}` : '';
                     flash(
-                      rejected > 0
+                      (rejected > 0
                         ? `⚠ Импортировано ${added}, отклонено ${rejected}` +
-                            (failed > 0 ? ' · нет места в хранилище' : ' · неверный формат или ошибки валидации')
-                        : '📥 Импортировано: ' + added + ' новых программ',
+                          (failed > 0 ? ' · нет места в хранилище' : ' · неверный формат или ошибки валидации')
+                        : '📥 Импортировано: ' + added + ' новых программ') + dupNote,
                     );
                   } catch {
                     flash('⚠ Ошибка: неверный формат JSON');
@@ -3380,15 +3787,16 @@ export const ProgramManagerPanel: React.FC = () => {
               <div
                 className="manual-prog-row"
                 data-dir={p.meta.direction}
+                data-prog-row-id={p.meta.id}
                 onPointerDown={(e) => {
                   // Кнопки строки живут своей жизнью: долгий тап на них не перехватываем.
                   if ((e.target as HTMLElement).closest('button')) return;
-                  startProgLongPress(p.meta.id);
+                  startProgLongPress(p.meta.id, e.clientX, e.clientY);
                 }}
                 onPointerUp={cancelProgLongPress}
                 onPointerCancel={cancelProgLongPress}
                 onPointerLeave={cancelProgLongPress}
-                onPointerMove={cancelProgLongPress}
+                onPointerMove={(e) => moveProgLongPress(e.clientX, e.clientY)}
                 onContextMenu={(e) => e.preventDefault()}
                 style={{
                   display: 'grid',
@@ -3523,6 +3931,9 @@ export const ProgramManagerPanel: React.FC = () => {
                     type="button"
                     className="manual-prog-menu-btn"
                     data-manual-prog-menu={p.meta.id}
+                    ref={(el) => {
+                      progMenuBtnRefs.current[p.meta.id] = el;
+                    }}
                     aria-haspopup="menu"
                     aria-expanded={progMenuId === p.meta.id}
                     aria-controls={`prog-menu-${p.meta.id}`}
@@ -3632,10 +4043,34 @@ export const ProgramManagerPanel: React.FC = () => {
                 {progMenuId === p.meta.id && (
                   <div
                     id={`prog-menu-${p.meta.id}`}
+                    ref={progMenuRef}
                     className="manual-prog-menu"
                     role="menu"
                     aria-label={`Действия с программой «${p.meta.title}»`}
                     data-manual-prog-menu-panel={p.meta.id}
+                    onKeyDown={(e) => {
+                      const panel = e.currentTarget;
+                      const items = Array.from(panel.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+                      if (!items.length) return;
+                      const activeIdx = items.indexOf(document.activeElement as HTMLElement);
+                      if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        items[(activeIdx + 1 + items.length) % items.length]?.focus();
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        items[(activeIdx - 1 + items.length) % items.length]?.focus();
+                      } else if (e.key === 'Home') {
+                        e.preventDefault();
+                        items[0]?.focus();
+                      } else if (e.key === 'End') {
+                        e.preventDefault();
+                        items[items.length - 1]?.focus();
+                      } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        closeProgMenu(true);
+                      }
+                    }}
                     style={{
                       gridColumn: '1 / -1',
                       display: 'flex',
@@ -3816,7 +4251,7 @@ export const ProgramManagerPanel: React.FC = () => {
         </TrainingModal>
       )}
 
-      {toast && <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, padding: '4px 0' }}>{toast}</div>}
+      {toast && <ManualToast text={toast} />}
     </div>
   );
 };

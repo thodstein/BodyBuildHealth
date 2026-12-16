@@ -45,7 +45,15 @@ export interface AutoDraftOptions {
   peds?: string[];
   pedDoses?: Record<string, number>;
   courseIntensity?: string;
-  injuries?: { muscle: string; from?: string; to?: string; exclude?: boolean; volumePct?: number; weightPct?: number; repsCap?: number }[];
+  injuries?: {
+    muscle: string;
+    from?: string;
+    to?: string;
+    exclude?: boolean;
+    volumePct?: number;
+    weightPct?: number;
+    repsCap?: number;
+  }[];
   /**
    * Цель объёма (mev/mav/mrv). Аудит 2026-10: было захардкожено 'mav' внутри
    * `autodraftBBPlan` — вызывающий не мог передать выбор пользователя. Теперь
@@ -95,17 +103,27 @@ export function suggestExercisesForGroup(
   favoriteIds: string[] = [],
   excludeIds: string[] = [],
   mobilityRestrictions: string[] = [],
-  trainingFocus?: 'strength'|'hypertrophy'|'endurance',
+  trainingFocus?: 'strength' | 'hypertrophy' | 'endurance',
 ): SelectedExercise[] {
   // PRO-подбор (ANGLE diversity + strict groups + lengthened bias + mobility)
   try {
     const res = suggestExercisesPro({
-      group, level, count, equipment, weakZones, injuryProfile,
-      avoidAxialLoad, favoriteIds, excludeIds,
-      mobilityRestrictions, trainingFocus,
+      group,
+      level,
+      count,
+      equipment,
+      weakZones,
+      injuryProfile,
+      avoidAxialLoad,
+      favoriteIds,
+      excludeIds,
+      mobilityRestrictions,
+      trainingFocus,
     });
     if (res && res.length) return res as SelectedExercise[];
-  } catch { /* fallback */ }
+  } catch {
+    /* fallback */
+  }
   const pool: Exercise[] = getExercisesByGroup(group);
   if (pool.length === 0) return [];
   const wantCompound = count >= 2;
@@ -153,12 +171,17 @@ export function suggestExercisesForGroup(
     return (pool as Exercise[])
       .filter((ex) => !avoidAxialLoad || !isAxialLoadExercise(ex as any))
       .slice(0, count)
-      .map((e) => ({ ...(e as any), selectionScore: 0, rationale: [] } as SelectedExercise));
+      .map((e) => ({ ...(e as any), selectionScore: 0, rationale: [] }) as SelectedExercise);
   }
 }
 
 const GROUP_WORKMAX: Record<string, number> = {
-  chest: 90, back: 110, legs: 130, shoulders: 55, arms: 35, core: 20,
+  chest: 90,
+  back: 110,
+  legs: 130,
+  shoulders: 55,
+  arms: 35,
+  core: 20,
 };
 function defaultWorkMax(): Record<string, number> {
   return { ...GROUP_WORKMAX };
@@ -172,7 +195,8 @@ export function autodraftBBPlan(opts: AutoDraftOptions): BBPlan {
   // autodraft передавал в билдер только флаг onCourse, и пептиды/дозы терялись.
   const volumeRegime = volumeRegimeOf({ peds: opts.peds, pedDoses: opts.pedDoses, onCourse: opts.onCourse });
   const onCourse = volumeRegime === 'course';
-  const patternId = opts.splitPattern ?? (
+  const patternId =
+    opts.splitPattern ??
     (() => {
       try {
         const best = selectBestBBSplit({
@@ -184,13 +208,22 @@ export function autodraftBBPlan(opts: AutoDraftOptions): BBPlan {
           sex: opts.sex,
           focusGroup: opts.focusGroup,
         });
-        return best?.pattern.id ?? (opts.daysPerWeek <= 3 ? 'fullbody_3' : opts.daysPerWeek <= 4 ? 'upper_lower_4' : 'ppl_6');
+        return (
+          best?.pattern.id ?? (opts.daysPerWeek <= 3 ? 'fullbody_3' : opts.daysPerWeek <= 4 ? 'upper_lower_4' : 'ppl_6')
+        );
       } catch {
         return opts.daysPerWeek <= 3 ? 'fullbody_3' : opts.daysPerWeek <= 4 ? 'upper_lower_4' : 'ppl_6';
       }
-    })()
-  );
-  const injuries: Injury[] = (opts.injuries ?? []).map((inj) => ({ muscle: inj.muscle, from: inj.from ?? localIsoDate(), to: inj.to, weightPct: inj.weightPct, volumePct: inj.volumePct, repsCap: inj.repsCap, exclude: inj.exclude }));
+    })();
+  const injuries: Injury[] = (opts.injuries ?? []).map((inj) => ({
+    muscle: inj.muscle,
+    from: inj.from ?? localIsoDate(),
+    to: inj.to,
+    weightPct: inj.weightPct,
+    volumePct: inj.volumePct,
+    repsCap: inj.repsCap,
+    exclude: inj.exclude,
+  }));
   const requestedWeeks = Math.max(1, Math.min(opts.weeks, 52));
   const buildWeeks = Math.min(requestedWeeks, 16);
   const input: BBBuilderInput = {
@@ -233,15 +266,23 @@ export function autodraftBBPlan(opts: AutoDraftOptions): BBPlan {
   let pedAdapt: PEDAdaptation | undefined;
   // PED-адаптация строится из РЕАЛЬНЫХ препаратов; флаг onCourse без списка
   // сохраняет прежний контракт «AAS по умолчанию».
-  const pedsForAdapt = (opts.peds && opts.peds.length > 0 ? opts.peds : (onCourse ? ['AAS'] : [])) as PED[];
+  const pedsForAdapt = (opts.peds && opts.peds.length > 0 ? opts.peds : onCourse ? ['AAS'] : []) as PED[];
   if (pedsForAdapt.length > 0) {
-    pedAdapt = adaptForPEDs(pedsForAdapt, defaultWorkMax(), opts.pedDoses, (opts.courseIntensity ?? 'moderate') as CourseIntensity);
+    pedAdapt = adaptForPEDs(
+      pedsForAdapt,
+      defaultWorkMax(),
+      opts.pedDoses,
+      (opts.courseIntensity ?? 'moderate') as CourseIntensity,
+    );
   }
   try {
     const plan = buildBBPlan(input, pedAdapt);
     // Циклическое расширение для >16 нед (без молчаливой обрезки) — +0.5%/нед прогрессия, deload без прогрессии
     if (requestedWeeks > buildWeeks && plan.weeks && plan.weeks.length === buildWeeks) {
-      const base = plan.weeks;
+      // Снимок базового цикла до push: base не должен алиасить мутируемый plan.weeks,
+      // иначе индекс (w-1) % base.length меняется после каждого добавления и все
+      // недели >16 копируют неделю 1 (теряя цикл фаз/делодов).
+      const base = plan.weeks.slice();
       for (let w = buildWeeks + 1; w <= requestedWeeks; w++) {
         const src = base[(w - 1) % base.length];
         if (!src) continue;
@@ -270,7 +311,9 @@ export function autodraftBBPlan(opts: AutoDraftOptions): BBPlan {
     }
     return plan;
   } catch (e) {
-    throw new Error(`autodraftBBPlan: не удалось собрать план (${opts.level}/${opts.daysPerWeek}d/${opts.weeks}w): ${(e as Error)?.message ?? e}`);
+    throw new Error(
+      `autodraftBBPlan: не удалось собрать план (${opts.level}/${opts.daysPerWeek}d/${opts.weeks}w): ${(e as Error)?.message ?? e}`,
+    );
   }
 }
 

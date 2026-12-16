@@ -5,7 +5,7 @@
  * экспорт одного микроцикла, защита от формул (csvEscape), per-set details (kg/pct/velocity, tempo, superset).
  */
 
-import type { Phase, UserProgram, UserWeek } from '../user-program/user-program.types';
+import type { Phase, PLWeek, UserProgram, UserWeek } from '../user-program/user-program.types';
 import { getReferencedCycle } from '../user-program/program-store';
 import { lmsCycleToSchedule, expandCycleWeeks } from '../lms/lms-to-pl';
 import type { SRCycleTemplate } from '../../data/lms-cycles/lms-types';
@@ -41,6 +41,32 @@ function programWeeks(program: UserProgram): UserWeek[] {
     program.combat?.weeks ??
     program.hybrid?.bbWeeks ??
     []) as UserWeek[];
+}
+
+/** Заметка блока: редактор пишет `b.note`, старые/BB-планы — `b.comment`. */
+function blockNote(block: { note?: unknown; comment?: unknown } | null | undefined): string {
+  if (typeof block?.note === 'string' && block.note.trim().length > 0) return block.note;
+  if (typeof block?.comment === 'string' && block.comment.trim().length > 0) return block.comment;
+  return '';
+}
+
+/** Эффективный список техник сета: `technique` + `techniques[]`, без дублей и 'none'. */
+function effectiveSetTechniques(set: { technique?: unknown; techniques?: unknown } | null | undefined): string[] {
+  if (!set || typeof set !== 'object') return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (value: unknown) => {
+    if (typeof value !== 'string') return;
+    const trimmed = value.trim();
+    if (!trimmed || trimmed === 'none') return;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(trimmed);
+  };
+  add(set.technique);
+  if (Array.isArray(set.techniques)) for (const t of set.techniques) add(t);
+  return out;
 }
 
 function escHtml(s: string): string {
@@ -117,12 +143,20 @@ function lmsWeeksAsUserWeeks(program: UserProgram): UserWeek[] {
   return weeks;
 }
 
-/** Недели для табличных экспортов: ББ/ARM/HYBRID, затем custom-PL, затем LMS-цикл. */
+/** Недели для табличных экспортов: ББ/ARM/HYBRID, затем custom-PL (только без LMS-ссылки),
+ *  затем LMS-цикл. У LMS-программы customWeeks — устаревший скелет/оверлей и не должен
+ *  подменять недели цикла (та же логика, что в validateProgram/syncProgramMetaWithBody). */
 function tableWeeks(program: UserProgram): UserWeek[] {
   const weeks = programWeeks(program);
   if (weeks.length > 0) return weeks;
-  if (program.pl?.customWeeks?.length) return [];
-  return lmsWeeksAsUserWeeks(program);
+  if (program.pl?.sourceCycleId) return lmsWeeksAsUserWeeks(program);
+  return [];
+}
+
+/** Custom-ПЛ недели для fallback-веток CSV/XLSX/HTML: только когда нет LMS-ссылки. */
+function customPlWeeks(program: UserProgram): PLWeek[] {
+  if (program.pl?.sourceCycleId) return [];
+  return program.pl?.customWeeks ?? [];
 }
 
 /**
@@ -201,9 +235,10 @@ export function buildProgramCsv(program: UserProgram, opts?: { week?: number }):
   ];
   const lines: string[] = [headers.map(escCsv).join(',')];
   const weeks = exportTableWeeks(program, opts?.week);
-  // fallback PL customWeeks
-  if (weeks.length === 0 && program.pl?.customWeeks?.length) {
-    for (const w of program.pl.customWeeks) {
+  // fallback PL customWeeks (только свой цикл без sourceCycleId)
+  const fallbackPlWeeks = customPlWeeks(program);
+  if (weeks.length === 0 && fallbackPlWeeks.length) {
+    for (const w of fallbackPlWeeks) {
       if (opts?.week && w.week !== opts.week) continue;
       const exportWeek = opts?.week ? 1 : w.week;
       for (const [dayIndex, d] of w.days.entries()) {
@@ -262,8 +297,8 @@ export function buildProgramCsv(program: UserProgram, opts?: { week?: number }):
               st.tempo || b.tempoSpec || '',
               st.restSec ?? '',
               b.supersetWith ? 'да' : '',
-              st.technique || '',
-              b.comment || '',
+              effectiveSetTechniques(st).join('/'),
+              blockNote(b),
               sessionIndex + 1,
               '',
             ]
@@ -312,8 +347,9 @@ export function buildProgramXlsx(program: UserProgram, level?: string, opts?: { 
   ];
   const rows: (string | number)[][] = [headers];
   const weeks = exportTableWeeks(program, opts?.week);
-  if (weeks.length === 0 && program.pl?.customWeeks?.length) {
-    for (const w of program.pl.customWeeks) {
+  const fallbackPlWeeks = customPlWeeks(program);
+  if (weeks.length === 0 && fallbackPlWeeks.length) {
+    for (const w of fallbackPlWeeks) {
       if (opts?.week && w.week !== opts.week) continue;
       const exportWeek = opts?.week ? 1 : w.week;
       for (const [dayIndex, d] of w.days.entries())
@@ -364,8 +400,8 @@ export function buildProgramXlsx(program: UserProgram, level?: string, opts?: { 
               st.tempo || b.tempoSpec || '',
               st.restSec ?? '',
               b.supersetWith ? 'да' : '',
-              st.technique || '',
-              b.comment || '',
+              effectiveSetTechniques(st).join('/'),
+              blockNote(b),
               sessionIndex + 1,
               '',
             ]);
@@ -528,11 +564,19 @@ export function buildProgramPrintHtmlFile(program: UserProgram, level?: string, 
                   const pctStr =
                     typeof (st as any).pctOf1RM === 'number' ? ` ${pctToPercent((st as any).pctOf1RM)}%` : '';
                   const velStr = typeof (st as any).velocityMs === 'number' ? ` ${(st as any).velocityMs}м/с` : '';
-                  return `${st.reps}×${wStr}${pctStr}${velStr} RIR${st.rir}${st.tempo ? ` ${st.tempo}` : ''}${st.technique && st.technique !== 'none' ? ` [${st.technique}]` : ''}`;
+                  const tech = effectiveSetTechniques(st as any);
+                  const techStr = tech.length ? ` [${tech.join(', ')}]` : '';
+                  const holdSec = Number((st as any).holdSeconds);
+                  const holdStr = Number.isFinite(holdSec) && holdSec > 0 ? ` [холд ${holdSec}с]` : '';
+                  const setKind =
+                    typeof (st as any).setKind === 'string' && (st as any).setKind !== 'normal'
+                      ? ` [${(st as any).setKind}]`
+                      : '';
+                  return `${st.reps}×${wStr}${pctStr}${velStr} RIR${st.rir}${st.tempo ? ` ${st.tempo}` : ''}${techStr}${holdStr}${setKind}`;
                 })
                 .join(' | ');
               const sup = b.supersetWith ? ' ⊕' : '';
-              return `<tr><td>${escHtml(b.exerciseName)}${sup}</td><td>${escHtml(b.muscle)}</td><td>${b.sets.length}</td><td>${escHtml(setsStr)}</td><td>${escHtml(b.comment || '')}</td></tr>`;
+              return `<tr><td>${escHtml(b.exerciseName)}${sup}</td><td>${escHtml(b.muscle)}</td><td>${b.sets.length}</td><td>${escHtml(setsStr)}</td><td>${escHtml(blockNote(b))}</td></tr>`;
             })
             .join('');
           return `<h4>${escHtml(s.name)} ${s.focus ? `<span style="color:#6b7280">(${escHtml(s.focus)})</span>` : ''} ${(s as any).character ? `<span style="font-size:11px;background:#f3f4f6;padding:2px 6px;border-radius:4px">${escHtml(String((s as any).character))}</span>` : ''}</h4>
@@ -546,7 +590,7 @@ export function buildProgramPrintHtmlFile(program: UserProgram, level?: string, 
     })
     .join('');
 
-  const fallbackPlWeeks = (program.pl?.customWeeks ?? []).filter((w) => !opts?.week || w.week === opts.week);
+  const fallbackPlWeeks = customPlWeeks(program).filter((w) => !opts?.week || w.week === opts.week);
   const fallbackPl =
     !weeks.length && fallbackPlWeeks.length
       ? fallbackPlWeeks

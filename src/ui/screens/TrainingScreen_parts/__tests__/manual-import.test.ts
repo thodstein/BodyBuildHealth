@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { readFileSync } from 'node:fs';
 import * as XLSX from 'xlsx';
-import { render } from '@testing-library/react';
+import { fireEvent, render, waitFor } from '@testing-library/react';
 import { buildProgramCsv, buildProgramXlsx } from '../../../../engines/manual-constructor/manual-export-pro.engine';
 import { loadUserPrograms, trySaveUserProgram } from '../../../../engines/user-program/program-store';
 import type {
@@ -964,13 +964,13 @@ describe('краевые случаи импорта: имена, %1RM, неде
     }
   });
 
-  it('%1RM: 0 и 250 — ошибка диапазона 1–200', () => {
-    for (const pct of ['0', '250']) {
+  it('%1RM: 0 и 160 — ошибка диапазона 1–150', () => {
+    for (const pct of ['0', '160']) {
       const result = parseProgramCsv([HEADER, csvRow({ pct })].join('\n'));
       expect(result.ok, `pct=${pct}`).toBe(false);
       if (!result.ok) {
         expect(result.error).toContain('Строка 2');
-        expect(result.error).toContain('1–200');
+        expect(result.error).toContain('1–150');
       }
     }
   });
@@ -1074,6 +1074,82 @@ describe('краевые случаи импорта: имена, %1RM, неде
       expect(result.error).toContain('Строка 2');
       expect(result.error).toContain('«Повт»');
     }
+  });
+
+  it('схемы повторов редактора (5/3/1+, AMRAP-2, 12+AMRAP, 8-10+, 15 + 5×3) — строкой и round-trip', () => {
+    const schemes = ['5/3/1+', 'AMRAP-2', '12+AMRAP', '8-10+', '15 + 5×3'];
+    const csv = [HEADER, ...schemes.map((reps, index) => csvRow({ exercise: `Упражнение ${index + 1}`, reps }))].join(
+      '\n',
+    );
+
+    const result = parseProgramCsv(csv);
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+    const blocks = result.program.bb!.weeks[0].sessions[0].blocks;
+    expect(blocks.map((block) => block.sets[0].reps)).toEqual(schemes);
+
+    const roundtrip = parseProgramCsv(buildProgramCsv(result.program));
+    expect(roundtrip.ok, roundtrip.ok ? '' : roundtrip.error).toBe(true);
+    if (!roundtrip.ok) return;
+    expect(roundtrip.program.bb!.weeks[0].sessions[0].blocks.map((block) => block.sets[0].reps)).toEqual(schemes);
+  });
+
+  it('RIR >5 — ошибка строки (0–5, как в рантайме/редакторе)', () => {
+    const bad = parseProgramCsv([HEADER, csvRow({ rir: '6' })].join('\n'));
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) {
+      expect(bad.error).toContain('Строка 2');
+      expect(bad.error).toContain('RIR');
+      expect(bad.error).toContain('0–5');
+    }
+    const ok = parseProgramCsv([HEADER, csvRow({ rir: '5' })].join('\n'));
+    expect(ok.ok, ok.ok ? '' : ok.error).toBe(true);
+    if (ok.ok) expect(ok.program.bb!.weeks[0].sessions[0].blocks[0].sets[0].rir).toBe(5);
+  });
+
+  it('мульти-техники через / разбираются в technique + techniques[] и переживают экспорт', () => {
+    const result = parseProgramCsv([HEADER, csvRow({ technique: 'rest_pause/drop_set' })].join('\n'));
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+    const set = result.program.bb!.weeks[0].sessions[0].blocks[0].sets[0];
+    expect(set.technique).toBe('rest_pause');
+    expect(set.techniques).toEqual(['rest_pause', 'drop_set']);
+    expect(buildProgramCsv(result.program)).toContain('rest_pause/drop_set');
+  });
+
+  it('делод-неделя помечается deloadApplied, колонка «День недели» переносит dayOfWeek', () => {
+    const csv = [
+      `${HEADER},День недели`,
+      `${csvRow({ phase: 'deload', day: 'День 1', exercise: 'Приседания' })},2`,
+    ].join('\n');
+
+    const result = parseProgramCsv(csv);
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+    const week = result.program.bb!.weeks[0];
+    expect(week.phase).toBe('deload');
+    expect(week.deload).toBe(true);
+    expect(week.deloadApplied).toBe(true);
+    expect(week.sessions[0].dayOfWeek).toBe(2);
+  });
+
+  it('комментарий к упражнению пишется и в note (редактор), и в comment (совместимость)', () => {
+    const result = parseProgramCsv(
+      [
+        HEADER,
+        csvRow({ comment: 'Лопатки сведены, ноги в пол' }),
+        csvRow({ exercise: 'Приседания', comment: '' }),
+      ].join('\n'),
+    );
+
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+    const [press, squat] = result.program.bb!.weeks[0].sessions[0].blocks;
+
+    expect(press.comment).toBe('Лопатки сведены, ноги в пол');
+    expect(press.note).toBe('Лопатки сведены, ноги в пол');
+    expect(squat.comment).toBeUndefined();
+    expect(squat.note).toBeUndefined();
   });
 
   it('«Infinity»/«1e309» в числовых ячейках — ошибка строки, не неконечное значение', () => {
@@ -1196,6 +1272,21 @@ describe('ManualImportCard — APK-safe разметка', () => {
     expect(code).not.toMatch(/<select[\s>]/);
     expect(code).not.toMatch(/type=["']checkbox["']/);
     expect(code).toContain('minHeight: 44');
+  });
+
+  it('успешный импорт показывает потерю холда/setKind/мульти-техник', async () => {
+    localStorage.clear();
+    const { container } = render(createElement(ManualImportCard, { onImported: () => undefined }));
+    const input = container.querySelector('input[data-manual-import-input]') as HTMLInputElement;
+    const csv = [HEADER, csvRow({ comment: 'заметка' })].join('\n');
+    const file = { name: 'plan.csv', size: csv.length, type: 'text/csv', text: async () => csv };
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    fireEvent.change(input);
+
+    await waitFor(() => expect(container.querySelector('[data-import-status="ok"]')).not.toBeNull());
+    const loss = container.querySelector('[data-import-loss="set-extras"]');
+    expect(loss?.textContent).toContain('Холд');
+    expect(loss?.textContent).toContain('нет данных');
   });
 });
 

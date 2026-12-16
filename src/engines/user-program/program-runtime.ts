@@ -33,7 +33,8 @@ import type {
   UserSet,
   UserWeek,
 } from './user-program.types';
-import { getProgramBlockingIssue } from './program-store';
+import { getProgramBlockingIssue, isCatalogBodyweightExerciseName } from './program-store';
+import { isBodyweightExercise } from '../movement-pattern';
 import { expandCycleWeeks, lmsCycleToSchedule } from '../lms/lms-to-pl';
 import { getCycleById } from '../../data/lms-cycles/lms-cycle-index';
 import { isIsoDate, localIsoDate } from '../../core/local-date';
@@ -45,6 +46,10 @@ export interface RuntimeTargetSet {
   reps: number;
   rir: number;
   technique?: string;
+  /** Эффективный список техник сета (union `techniques` и `technique`, без дублей). */
+  techniques?: string[];
+  /** Тип подхода (AMRAP/EMOM/кластер/дроп-сет) — не теряем при публикации. */
+  setKind?: UserSet['setKind'];
   tempo?: string;
   restSeconds?: number;
   /** Изометрия: секунды удержания (1..600) из `UserSet.holdSeconds` (G9). */
@@ -53,6 +58,8 @@ export interface RuntimeTargetSet {
   targetVelocity?: number;
   /** Интенсивность в % от 1RM (целое 1..150) из `UserSet.pctOf1RM` при pct > 0 (G2). */
   pct?: number;
+  /** AMRAP-цель: reps — нижняя граница/0, фактическое число повторений вводит пользователь. */
+  amrap?: boolean;
 }
 
 export interface RuntimeExercise {
@@ -63,10 +70,20 @@ export interface RuntimeExercise {
   /** Техника упражнения свободным текстом (`UserBlock.technique`, G6) — отдельно от заметки. */
   technique?: string;
   targetSets: RuntimeTargetSet[];
-  restSec: number;
+  /** Явный отдых упражнения из `UserSet.restSec` (0 — «без отдыха»); не задан — плеер берёт 90. */
+  restSec?: number;
   isBodyweight?: boolean;
   /** Разминка плана (из `UserBlock.warmupSets`) — не рабочие подходы, плеер их не логирует. */
   warmupSets?: { load: number; reps: number }[];
+  /** Разминочный активатор (`UserBlock.warmupActivator`) — не рабочий подход/объём. */
+  warmupActivator?: boolean;
+  /** Опциональные подходы «при наличии сил» (`UserBlock.optional`). */
+  optional?: boolean;
+  /** Унилатеральная работа слабой стороны первой. */
+  side?: 'left' | 'right';
+  unilateral?: boolean;
+  /** D-1: правило прогрессии из плана. */
+  progressionRule?: string;
   supersetGroup?: number;
   supersetSlot?: 0 | 1;
 }
@@ -182,14 +199,11 @@ function parseReps(reps: unknown): { reps: number; note?: string } {
   return { reps: Number(match[0]), note };
 }
 
-const BODYWEIGHT_NAME_RE =
-  /подтяг|отжим|брус|планк|пресс|скруч|подъ[её]м ног|pull.?up|chin.?up|dip|push.?up|plank|crunch/i;
-
 /** Свой вес: все подходы без отягощения и название — тело-упражнение. */
 function looksBodyweight(name: string, sets: RuntimeTargetSet[]): boolean {
   if (sets.length === 0) return false;
   if (!sets.every((set) => set.weight === 0)) return false;
-  return BODYWEIGHT_NAME_RE.test(name);
+  return isBodyweightExercise({ name });
 }
 
 /** `Нед W · Имя` (имя ≤28 символов), без имени — `Нед W · День N`. */
@@ -230,12 +244,40 @@ function assignDayDates(days: RuntimeDay[], _startDate: string): void {
   for (const day of days) delete day.date;
 }
 
-function firstRestSec(sets: UserSet[]): number {
+/** Явный отдых сета: конечное неотрицательное число (в т.ч. 0 — «без отдыха»). */
+function validRestSec(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+/**
+ * Первый явно заданный отдых подходов упражнения.
+ * `undefined` — отдых не задан (плеер применит свой дефолт 90 с); явный 0 сохраняется.
+ */
+function firstRestSec(sets: UserSet[]): number | undefined {
   for (const set of sets) {
-    const value = Number(set?.restSec);
-    if (Number.isFinite(value) && value > 0) return value;
+    const value = validRestSec(set?.restSec);
+    if (value !== undefined) return value;
   }
-  return 0;
+  return undefined;
+}
+
+/**
+ * Эффективный список интенсив-техник сета: `techniques[]` (редактор) + `technique`
+ * (singular/legacy), без пустых значений, 'none' и дублей. Первая — `target.technique`.
+ */
+function techniquesOfSet(set: UserSet): string[] {
+  const out: string[] = [];
+  const push = (value: unknown): void => {
+    if (typeof value !== 'string') return;
+    const tech = value.trim();
+    if (!tech || tech === 'none' || out.includes(tech)) return;
+    out.push(tech);
+  };
+  if (Array.isArray(set?.techniques)) {
+    for (const tech of set.techniques) push(tech);
+  }
+  push(set?.technique);
+  return out;
 }
 
 /* ───────────────────────── Нормализация полей подхода (G9/G15/G2) ───────────────────────── */
@@ -275,10 +317,20 @@ function userSetToTargetSet(set: UserSet, pushNote: NoteSink): RuntimeTargetSet 
   if (parsedReps.note) pushNote(parsedReps.note);
 
   const target: RuntimeTargetSet = { weight, reps: parsedReps.reps, rir: clampRir(set.rir) };
-  if (set.technique && set.technique !== 'none') target.technique = set.technique;
+  const techniques = techniquesOfSet(set);
+  if (techniques.length > 0) {
+    target.technique = techniques[0];
+    target.techniques = techniques;
+  }
+  if (typeof set.setKind === 'string' && set.setKind) target.setKind = set.setKind;
+  const amrap = set.setKind === 'amrap' || (typeof set.reps === 'string' && /amrap|max/i.test(set.reps));
+  if (amrap) {
+    target.amrap = true;
+    if (!target.setKind) target.setKind = 'amrap';
+  }
   if (typeof set.tempo === 'string' && set.tempo.trim()) target.tempo = set.tempo;
-  const restSeconds = Number(set.restSec);
-  if (Number.isFinite(restSeconds) && restSeconds > 0) target.restSeconds = restSeconds;
+  const restSeconds = validRestSec(set.restSec);
+  if (restSeconds !== undefined) target.restSeconds = restSeconds;
 
   pushNote(set.note);
   const holdSeconds = Number(set.holdSeconds);
@@ -308,7 +360,9 @@ function runtimeExerciseFromBlock(block: UserBlock): RuntimeExercise {
   pushNote(block.comment);
   pushNote(block.rationale);
 
-  const sets = Array.isArray(block.sets) ? block.sets : [];
+  const sets = (Array.isArray(block.sets) ? block.sets : []).filter(
+    (set): set is UserSet => !!set && typeof set === 'object' && !Array.isArray(set),
+  );
   const targetSets = sets.map((set) => {
     const target = userSetToTargetSet(set, pushNote);
     // Темп может жить только на блоке (`tempoSpec`) — переносим в подход.
@@ -318,13 +372,14 @@ function runtimeExerciseFromBlock(block: UserBlock): RuntimeExercise {
     return target;
   });
 
+  const restSec = firstRestSec(sets);
   const exercise: RuntimeExercise = {
     name,
     muscle: String(block.muscle ?? ''),
     muscleGroup: humanGroup(block.muscle),
     notes: notes.join('; '),
     targetSets,
-    restSec: firstRestSec(sets),
+    ...(restSec !== undefined ? { restSec } : {}),
   };
   // G6: техника — отдельное поле, а не часть заметки: плеер показывает её своей строкой.
   const technique = typeof block.technique === 'string' ? block.technique.trim() : '';
@@ -332,12 +387,21 @@ function runtimeExerciseFromBlock(block: UserBlock): RuntimeExercise {
   // Явный флаг плана сильнее угадывания по имени: «Мёртвый жук», «Лодочка», «Щипок
   // блинов», изометрии шеи не подходили под регулярку, и плеер отказывался писать
   // подход с весом 0. Явный `false` не форсим — оставляем прежнюю эвристику.
-  if (block.isBodyweight === true) exercise.isBodyweight = true;
+  const catalogBodyweight = isCatalogBodyweightExerciseName(name);
+  if (block.isBodyweight === true || catalogBodyweight) exercise.isBodyweight = true;
   else if (looksBodyweight(name, targetSets)) exercise.isBodyweight = true;
   const warmupSets = (Array.isArray(block.warmupSets) ? block.warmupSets : [])
     .map((set) => ({ load: Number(set?.load), reps: Number(set?.reps) }))
     .filter((set) => Number.isFinite(set.load) && set.load >= 0 && Number.isFinite(set.reps) && set.reps > 0);
   if (warmupSets.length > 0) exercise.warmupSets = warmupSets;
+  // Разминочный активатор не должен логироваться/считаться рабочим подходом.
+  if (block.warmupActivator === true) exercise.warmupActivator = true;
+  if (block.optional === true) exercise.optional = true;
+  if (block.side === 'left' || block.side === 'right') exercise.side = block.side;
+  if (block.unilateral === true) exercise.unilateral = true;
+  if (typeof block.progressionRule === 'string' && block.progressionRule.trim()) {
+    exercise.progressionRule = block.progressionRule;
+  }
   return exercise;
 }
 
@@ -394,20 +458,21 @@ function assignSupersets(blocks: UserBlock[], slots: RuntimeExercise[]): void {
   }
 }
 
+function setHasWork(set: UserSet | undefined): boolean {
+  if (!set || typeof set !== 'object') return false;
+  if (typeof set.weight === 'number' && set.weight > 0) return true;
+  if (set.pctOf1RM != null || set.velocityMs != null || set.holdSeconds != null) return true;
+  if (techniquesOfSet(set).length > 0) return true;
+  return typeof set.setKind === 'string' && set.setKind !== 'normal';
+}
+
 function runtimeExercisesFromBlocks(blocks: UserBlock[]): RuntimeExercise[] {
   // Пустые блоки-заготовки (resizeTrainingSessions/авто-черновик) не публикуем:
   // иначе в плеер уходило упражнение без имени. Осмысленный безымянный блок
-  // (вес/%1RM/скорость/техника — legacy/ПЛ) сохраняем: данные не теряются.
+  // (вес/%1RM/скорость/техника/setKind — legacy/ПЛ) сохраняем: данные не теряются.
   const safeBlocks = (Array.isArray(blocks) ? blocks : []).filter((block) => {
     if (String(block?.exerciseName ?? '').trim()) return true;
-    return (Array.isArray(block?.sets) ? block.sets : []).some(
-      (set) =>
-        (typeof set?.weight === 'number' && set.weight > 0) ||
-        set?.pctOf1RM != null ||
-        set?.velocityMs != null ||
-        !!set?.technique ||
-        !!set?.techniques?.length,
-    );
+    return (Array.isArray(block?.sets) ? block.sets : []).some((set) => setHasWork(set));
   });
   const exercises = safeBlocks.map((block) => runtimeExerciseFromBlock(block));
   assignSupersets(safeBlocks, exercises);
@@ -485,7 +550,6 @@ function runtimeExerciseFromPl(
     muscleGroup: humanGroup(muscle),
     notes: notes.join('; '),
     targetSets,
-    restSec: 0,
   };
   if (looksBodyweight(name, targetSets)) exercise.isBodyweight = true;
   return exercise;
@@ -553,7 +617,6 @@ function runtimeDaysFromLmsCycle(program: UserProgram, weekNumber: number): Runt
           muscleGroup: humanGroup(muscle),
           notes: notes.join('; '),
           targetSets,
-          restSec: 0,
         };
         if (looksBodyweight(name, targetSets)) exercise.isBodyweight = true;
         return exercise;
@@ -568,11 +631,17 @@ function runtimeDaysFromLmsCycle(program: UserProgram, weekNumber: number): Runt
 
 function userWeeksOf(program: UserProgram): UserWeek[] {
   const direction = program.meta?.direction;
-  if (direction === 'arm') return program.arm?.weeks ?? [];
-  if (direction === 'combat') return program.combat?.weeks ?? [];
-  if (direction === 'hybrid') return program.hybrid?.bbWeeks ?? [];
+  if (direction === 'arm') return Array.isArray(program.arm?.weeks) ? program.arm.weeks : [];
+  if (direction === 'combat') return Array.isArray(program.combat?.weeks) ? program.combat.weeks : [];
+  if (direction === 'hybrid') return Array.isArray(program.hybrid?.bbWeeks) ? program.hybrid.bbWeeks : [];
   if (direction === 'pl') return [];
-  return program.bb?.weeks ?? [];
+  return Array.isArray(program.bb?.weeks) ? program.bb.weeks : [];
+}
+
+/** Неделя по номеру `week`, с фолбэком на позицию `weeks[week - 1]` (legacy без поля). */
+function pickWeek<T extends { week?: number }>(weeks: T[], week: number): T | undefined {
+  const found = weeks.find((item) => Number(item?.week) === week);
+  return found ?? weeks[week - 1];
 }
 
 function lmsWeeksCount(cycleId: string): number {
@@ -665,21 +734,23 @@ export function buildManualRuntimePayload(
       // Неделя цикла — ровно выбранная, а не `activeWeek`: иначе кнопка «неделя N» врёт.
       days = runtimeDaysFromLmsCycle(program, week);
     } else {
-      const customWeek = pl.customWeeks?.[week - 1];
+      const customWeek = pickWeek(Array.isArray(pl.customWeeks) ? pl.customWeeks : [], week);
       days = customWeek ? runtimeDaysFromPlWeek(customWeek, week, pl.workMax) : [];
     }
   } else {
-    const bodyWeek = userWeeksOf(program)[week - 1];
+    const bodyWeek = pickWeek(userWeeksOf(program), week);
     // Формат боя — метаданные боевого направления: в ББ/АРМ/ПЛ поля нет.
     const fightSimLine = direction === 'combat' ? fightSimLineForWeek(program, week) : undefined;
     const fightSimDays = direction === 'combat' ? fightSimDaysForWeek(program, week) : undefined;
     days = bodyWeek ? runtimeDaysFromUserWeek(bodyWeek, week, { fightSimLine, fightSimDays }) : [];
   }
   if (days.length === 0) return { ok: false, reason: EMPTY_WEEK_REASON };
-  // Неделя без единого подхода (пустой стартер) не должна затирать рабочий план
-  // в he_pl_runtime: календарь и плеер получат «пустую тренировку», а прежний
-  // план не восстановить (undo для runtime нет).
-  const hasWork = days.some((day) => day.exercises.some((exercise) => exercise.targetSets.length > 0));
+  // Неделя без единого рабочего подхода (пустой стартер/один разминочный активатор)
+  // не должна затирать рабочий план в he_pl_runtime: календарь и плеер получат
+  // «пустую тренировку», а прежний план не восстановить (undo для runtime нет).
+  const hasWork = days.some((day) =>
+    day.exercises.some((exercise) => !exercise.warmupActivator && exercise.targetSets.length > 0),
+  );
   if (!hasWork) return { ok: false, reason: NO_SETS_REASON };
 
   const requestedStart = resolveStartDate(opts);

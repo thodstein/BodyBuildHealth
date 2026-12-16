@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createBlank } from '../program-store';
 import { PL_RUNTIME_KEY } from '../../../core/pl-runtime-events';
-import { pickPlanDayIndex } from '../../training-day.engine';
+import { pickPlanDayIndex, planDatesForIndexes } from '../../training-day.engine';
 import {
   PL_RUNTIME_SRC_KEY,
   readPlanRuntimeSource,
@@ -200,6 +200,43 @@ describe('syncPlanWeek', () => {
     writePlanRuntimeSource({ programId: program.meta.id, week: 1, startDate: '2026-01-05', enabled: true });
     fresh({ exercises: [], startedWithoutSets: true, savedAt: Date.now() });
     expect(syncPlanWeek({ today: '2026-01-12', getProgram: () => program }).reason).toBe('session-active');
+  });
+
+  it('программа сокращена ниже опубликованной недели — пересобирает на последнюю доступную без сдвига в прошлое', () => {
+    const program = multiWeekProgram(8);
+    writePlanRuntimeSource({ programId: program.meta.id, week: 8, startDate: '2026-01-05', enabled: true });
+    // Программу сократили до 6 недель уже после публикации недели 8.
+    program.bb!.weeks = program.bb!.weeks.slice(0, 6);
+    program.meta.weeks = 6;
+
+    const result = syncPlanWeek({ today: '2026-01-05', getProgram: () => program });
+
+    expect(result).toEqual({ advanced: true, week: 6 });
+    const payload = JSON.parse(localStorage.getItem(PL_RUNTIME_KEY) || '{}');
+    expect(payload.week).toBe(6);
+    // Якорь не сдвигается на 2 недели назад: неделя 6 стартует с source.startDate (сегодня),
+    // а не с даты, которая уже в прошлом — иначе все дни выглядели бы пропущенными.
+    expect(payload.startDate).toBe('2026-01-05');
+    expect(payload.days[0].exercises[0].targetSets[0].weight).toBe(130);
+    expect(readPlanRuntimeSource()).toMatchObject({ week: 6, startDate: '2026-01-05', enabled: true });
+  });
+
+  it('после сокращения программы при более поздней дате якорь не остаётся в прошлом (дни не missed)', () => {
+    const program = multiWeekProgram(8);
+    writePlanRuntimeSource({ programId: program.meta.id, week: 8, startDate: '2026-01-05', enabled: true });
+    program.bb!.weeks = program.bb!.weeks.slice(0, 6);
+    program.meta.weeks = 6;
+
+    expect(syncPlanWeek({ today: '2026-01-12', getProgram: () => program })).toEqual({ advanced: true, week: 6 });
+    const payload = JSON.parse(localStorage.getItem(PL_RUNTIME_KEY) || '{}');
+    expect(payload.startDate).toBe('2026-01-12');
+    const dates = planDatesForIndexes({
+      planDays: payload.days.length,
+      startDate: payload.startDate,
+      planDayOfWeeks: payload.days.map((day: { dayOfWeek?: number }) => day.dayOfWeek),
+    });
+    expect(dates).not.toBeNull();
+    expect(dates!.every((date) => date >= '2026-01-12')).toBe(true);
   });
 
   it('после авто-перехода дата → день плана ведёт на контент новой недели', () => {

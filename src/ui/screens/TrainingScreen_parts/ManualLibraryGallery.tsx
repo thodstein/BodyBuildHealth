@@ -405,8 +405,15 @@ export const ManualLibraryGallery: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Табы */}
-      <div className="lib-seg" role="tablist" aria-label="Разделы библиотеки" style={{ display: 'flex', gap: 6 }}>
+      {/* Табы: на телефоне переносятся в 2–3 колонки, а не распирают модалку по ширине.
+          Раньше шесть табов с flex:1 и длинными подписями («ТА·Стронг», «Единоборства»)
+          давали горизонтальный скролл/обрезку на 360–411dp. */}
+      <div
+        className="lib-seg"
+        role="tablist"
+        aria-label="Разделы библиотеки"
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(104px, 1fr))', gap: 6 }}
+      >
         {(
           [
             { id: 'bb', label: `💪 ББ (${filteredBB.length})` },
@@ -426,18 +433,23 @@ export const ManualLibraryGallery: React.FC<Props> = ({
             onClick={() => {
               setTab(t.id as Tab);
               setExpandedId(null);
+              // Сравнение живёт в рамках одного раздела: иначе выбранные ББ-шаблоны
+              // оставались «2/2» на вкладке ПЛ и карточка сравнения не рисовалась.
+              setCompareIds([]);
             }}
             style={{
-              flex: 1,
-              padding: '8px 12px',
+              padding: '8px 6px',
               borderRadius: 10,
-              fontSize: 12,
+              fontSize: 11,
+              lineHeight: 1.15,
               fontWeight: tab === t.id ? 800 : 600,
               cursor: 'pointer',
               border: tab === t.id ? '2px solid #00e68a' : '1px solid rgba(255,255,255,0.08)',
               background: tab === t.id ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
               color: tab === t.id ? '#00e68a' : '#fff',
               minHeight: 44,
+              whiteSpace: 'normal',
+              minWidth: 0,
             }}
           >
             {t.label}
@@ -1003,6 +1015,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
                   <button
                     className="lib-icon"
                     onClick={() => toggleCompare(c.meta.id)}
+                    title="Сравнить"
                     style={{
                       padding: '4px 8px',
                       borderRadius: 6,

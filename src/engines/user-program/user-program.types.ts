@@ -166,6 +166,15 @@ export interface UserBlock {
   angleClass?: string;
   /** Длина мышцы в упражнении (lengthened bias). */
   isLengthened?: boolean;
+  /** Разминочный активатор из BBPlan.warmupActivator: не рабочий подход и не входит в объём. */
+  warmupActivator?: boolean;
+  /** Опциональные сеты «при наличии сил» (⚡) из BBPlan.optional. */
+  optional?: boolean;
+  /** Сторона для унилатеральной добивки слабой стороны первой. */
+  side?: 'left' | 'right';
+  unilateral?: boolean;
+  /** D-1: правило прогрессии упражнения из BBPlan.progressionRule. */
+  progressionRule?: string;
 }
 
 export interface UserSession {

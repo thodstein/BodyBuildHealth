@@ -94,13 +94,22 @@ export function useProgramUndo(current: UserProgram | null, setCurrent: (p: User
     }
   }, [setCurrent]);
 
-  // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y
+  // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y (раскладка-независимо по e.code; RU key — фолбэк)
   useEffect(() => {
     if (!current) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return;
-      const isUndo = e.key === 'z' && !e.shiftKey;
-      const isRedo = (e.key === 'z' && e.shiftKey) || e.key === 'y';
+      const t = e.target as HTMLElement | null;
+      // В полях ввода работает нативный undo поля, а не история программы.
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) {
+        return;
+      }
+      const key = (e.key || '').toLowerCase();
+      const code = e.code || '';
+      const isZ = code === 'KeyZ' || key === 'z' || key === 'я';
+      const isY = code === 'KeyY' || key === 'y' || key === 'н';
+      const isUndo = isZ && !e.shiftKey;
+      const isRedo = (isZ && e.shiftKey) || isY;
       if (!isUndo && !isRedo) return;
       if (handledKeyEvents.has(e)) return;
       handledKeyEvents.add(e);

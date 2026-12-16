@@ -82,12 +82,15 @@ type ColKey =
   | 'technique'
   | 'comment'
   | 'session'
-  | 'block';
+  | 'block'
+  | 'dayOfWeek';
 
 const HEADER_ALIASES: Record<string, ColKey> = {
   неделя: 'week',
   фаза: 'phase',
   день: 'day',
+  'день недели': 'dayOfWeek',
+  'день недели (0-6)': 'dayOfWeek',
   упражнение: 'exercise',
   группа: 'muscle',
   сеты: 'sets',
@@ -186,7 +189,7 @@ interface RowData {
   exercise: string;
   muscle: string;
   sets: number;
-  /** Число повторений, диапазон строкой («8-10») или 'AMRAP'. */
+  /** Число повторений, диапазон/схема строкой («8-10», «5/3/1+», «AMRAP-2»). */
   reps: number | string;
   rir?: number;
   weight?: number;
@@ -195,7 +198,9 @@ interface RowData {
   tempo?: string;
   rest?: number;
   technique?: IntensityTechnique;
+  techniques?: IntensityTechnique[];
   comment?: string;
+  dayOfWeek?: number;
   /** 1-based маркер сессии из колонки «Сессия»; нет колонки/ячейки — undefined. */
   session?: number;
   /** В «Сессии» текст, а не индекс: не ошибка, строка идёт легаси-раном. */
@@ -301,16 +306,16 @@ function parseDataRow(
     if (typeof repsNumber === 'number' && Number.isInteger(repsNumber) && repsNumber >= 1) {
       reps = repsNumber;
     } else {
-      // Диапазон «8-10»/«8–10» — штатная запись для гипертрофии: UserSet.reps
-      // допускает строку, сохраняем как есть (с приведением к дефису).
-      const range = parseRepsRange(repsRaw);
-      if (!range) {
+      // Диапазон/схема редактора («8-10», «5/3/1+», «AMRAP-2», «12+AMRAP», «15 + 5×3»):
+      // UserSet.reps допускает строку — сохраняем смысл строкой, не теряя в число.
+      const scheme = parseRepsScheme(repsRaw);
+      if (!scheme) {
         errors.push(
-          `Строка ${line}: «Повт» — ожидается число повторений, диапазон (8-10) или AMRAP, получено «${show(repsRaw)}».`,
+          `Строка ${line}: «Повт» — ожидается число повторений, диапазон/схема (8-10, 5/3/1+, AMRAP-2) или AMRAP, получено «${show(repsRaw)}».`,
         );
         return null;
       }
-      reps = range;
+      reps = scheme;
     }
   }
 
@@ -350,7 +355,7 @@ function parseDataRow(
     return value;
   };
 
-  const rir = numberField('rir', 'RIR', (v) => v >= 0 && v <= 10, 'число 0–10');
+  const rir = numberField('rir', 'RIR', (v) => v >= 0 && v <= 5, 'число 0–5');
   if (rir === false) return null;
 
   const weight = numberField('weight', 'кг', (v) => v >= 0, 'число ≥ 0');
@@ -361,7 +366,7 @@ function parseDataRow(
   if (pctCell) {
     const value = readNumber(pctCell);
     if (typeof value !== 'number' || !Number.isFinite(value)) {
-      errors.push(`Строка ${line}: «%1RM» — ожидаются проценты 1–200 (например 75), получено «${show(pctCell)}».`);
+      errors.push(`Строка ${line}: «%1RM» — ожидаются проценты 1–150 (например 75), получено «${show(pctCell)}».`);
       return null;
     }
     if (value > 0 && value < 1) {
@@ -370,8 +375,8 @@ function parseDataRow(
       errors.push(`Строка ${line}: «%1RM» — укажите проценты (75), а не долю (0.75), получено «${show(pctCell)}».`);
       return null;
     }
-    if (value < 1 || value > 200) {
-      errors.push(`Строка ${line}: «%1RM» — ожидаются проценты 1–200 (например 75), получено «${show(pctCell)}».`);
+    if (value < 1 || value > 150) {
+      errors.push(`Строка ${line}: «%1RM» — ожидаются проценты 1–150 (например 75), получено «${show(pctCell)}».`);
       return null;
     }
     pctPercent = value;
@@ -404,8 +409,39 @@ function parseDataRow(
     }
   }
 
-  const techniqueRaw = cell('technique').toLowerCase().replace(/\s+/g, '_');
-  const technique = TECHNIQUES.has(techniqueRaw) ? (techniqueRaw as IntensityTechnique) : undefined;
+  let dayOfWeek: number | undefined;
+  const dayOfWeekRaw = cell('dayOfWeek');
+  if (dayOfWeekRaw) {
+    const dow = readNumber(dayOfWeekRaw);
+    if (typeof dow !== 'number' || !Number.isInteger(dow) || dow < 0 || dow > 6) {
+      errors.push(`Строка ${line}: «День недели» — ожидается целое 0–6, получено «${show(dayOfWeekRaw)}».`);
+      return null;
+    }
+    dayOfWeek = dow;
+  }
+
+  const techniqueCell = cell('technique');
+  let technique: IntensityTechnique | undefined;
+  let techniques: IntensityTechnique[] | undefined;
+  if (techniqueCell) {
+    // Экспорт пишет мульти-техники через `/` (`rest_pause/drop_set`); понимаем и запятую.
+    const tokens = techniqueCell
+      .split(/\s*[/,;]\s*/)
+      .map((token) => token.trim().toLowerCase().replace(/\s+/g, '_'))
+      .filter(Boolean);
+    const known: IntensityTechnique[] = [];
+    for (const token of tokens) {
+      if (TECHNIQUES.has(token) && !known.includes(token as IntensityTechnique)) {
+        known.push(token as IntensityTechnique);
+      }
+    }
+    if (known.length === 1 && tokens.length === 1) {
+      technique = known[0];
+    } else if (known.length > 0) {
+      techniques = known;
+      technique = known[0];
+    }
+  }
 
   return {
     week,
@@ -423,7 +459,9 @@ function parseDataRow(
     tempo: cell('tempo') || undefined,
     rest: rest === undefined ? undefined : rest,
     technique,
+    techniques,
     comment: cell('comment') || undefined,
+    dayOfWeek,
     session,
     sessionText: sessionText || undefined,
     block: cell('block') || undefined,
@@ -493,18 +531,23 @@ function buildProgram(rows: RowData[], opts?: ParseProgramOptions, hasSessionCol
     daysPerWeek = Math.max(daysPerWeek, dayEntries.length);
     const sessions: UserSession[] = dayEntries.map(({ day: dayName, lines }, index) => {
       const name = dayName || `День ${index + 1}`;
+      const dayOfWeek = lines.map((line) => line.dayOfWeek).find((value) => value !== undefined);
       return {
         id: newId('ses'),
         name,
         focus: '',
+        ...(dayOfWeek !== undefined ? { dayOfWeek } : {}),
         blocks: buildBlocks(lines, weekNumber, name, errors),
       };
     });
     const allLines = dayEntries.flatMap((entry) => entry.lines);
+    const deload = allLines.some((line) => line.deload);
     weeks.push({
       week: weekNumber,
       phase: allLines[0]?.phase ?? 'accumulation',
-      deload: allLines.some((line) => line.deload),
+      deload,
+      // В файле записаны уже итоговые подходы делод-недели — повторно протокол не режем.
+      ...(deload ? { deloadApplied: true } : {}),
       sessions,
     });
   }
@@ -600,6 +643,9 @@ function buildBlocks(lines: RowData[], weekNumber: number, dayName: string, erro
 
     for (const chunk of chunks) {
       const setRows = chunk.length === 1 && declared > 1 ? Array.from({ length: declared }, () => chunk[0]) : chunk;
+      // Колонка «Комментарий» — это заметка к упражнению из редактора (`b.note`).
+      // Пишем в оба поля: редактор читает `note`, экспорт/старые потребители — `comment`.
+      const comment = chunk.map((row) => row.comment).find(Boolean);
       blocks.push({
         id: newId('blk'),
         // В CSV/XLSX нет типа и роли блока — нейтральный «аксессуар», не выдумываем базу.
@@ -608,7 +654,8 @@ function buildBlocks(lines: RowData[], weekNumber: number, dayName: string, erro
         exerciseName: run[0].exercise,
         muscle: run[0].muscle,
         sets: setRows.map(rowToSet),
-        comment: chunk.map((row) => row.comment).find(Boolean),
+        comment,
+        ...(comment ? { note: comment } : {}),
       });
     }
   }
@@ -626,6 +673,7 @@ function rowToSet(row: RowData): UserSet {
   if (row.tempo) set.tempo = row.tempo;
   if (row.rest !== undefined) set.restSec = row.rest;
   if (row.technique) set.technique = row.technique;
+  if (row.techniques?.length) set.techniques = [...row.techniques];
   if (row.weight !== undefined) set.weightMode = 'kg';
   else if (row.pct !== undefined) set.weightMode = 'pct';
   else if (row.velocity !== undefined) set.weightMode = 'velocity';
@@ -749,14 +797,28 @@ function readNumber(raw: string): number | null {
   return Number.isFinite(value) ? value : NaN;
 }
 
-/** Диапазон повторений «8-10»/«8–10» → каноническое «8-10»; иначе undefined. */
-function parseRepsRange(raw: string): string | undefined {
-  const match = cleanCell(raw).match(/^(\d{1,3})\s*[-–—]\s*(\d{1,3})$/);
-  if (!match) return undefined;
-  const min = Number(match[1]);
-  const max = Number(match[2]);
-  if (min < 1 || max < min) return undefined;
-  return `${min}-${max}`;
+/**
+ * Диапазон/схема повторов из CSV: «8-10»/«8–10» → «8-10»; схемы редактора
+ * (`5/3/1+`, `AMRAP-2`, `12+AMRAP`, `8-10+`, `15 + 5×3`) сохраняются строкой.
+ */
+function parseRepsScheme(raw: string): string | undefined {
+  const text = cleanCell(raw);
+  if (!text) return undefined;
+  const range = text.match(/^(\d{1,3})\s*[-–—]\s*(\d{1,3})$/);
+  if (range) {
+    const min = Number(range[1]);
+    const max = Number(range[2]);
+    if (min < 1 || max < min) return undefined;
+    return `${min}-${max}`;
+  }
+  if (/^amrap$/i.test(text)) return 'AMRAP';
+  if (/^amrap(?:[-–—/].+)?$/i.test(text)) return text;
+  // Числовая запись, которую readNumber отверг (0/дробь/1e309) — не схема повторов.
+  if (/^[-+]?(?:\d+[.,]?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(text)) return undefined;
+  if (/\d/.test(text) && /^[\d\s+\-–—/×xX*.,()A-Za-zА-Яа-яЁё]+$/.test(text) && !/^[-+]/.test(text)) {
+    return text;
+  }
+  return undefined;
 }
 
 function show(raw: string): string {

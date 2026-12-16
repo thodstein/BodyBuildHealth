@@ -4,7 +4,7 @@
  *
  * Extracted to enable isolated testing and reduce ProgramManagerPanel size.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { getAllPrograms } from '../../../engines/complete-program-library.engine';
 import { cycleTemplateToFullProgram } from '../../../engines/bb/cycle-to-plan';
 import { newId } from '../../../engines/user-program/user-program.types';
@@ -18,7 +18,15 @@ import { HybridPlanPanel } from './HybridPlanPanel';
 import { MacrocyclePanel } from '../SRCBBScreen_parts/MacrocyclePanel';
 import { MethodologyEncyclopedia } from './MethodologyEncyclopedia';
 import { BbContextPanel } from './program-editor-context-panels';
-import { BBEditor, ArmEditor, PLEditor, BBConstraintsPanel, TRAINING_DAY_NAMES } from './ProgramEditorComponents';
+import {
+  BBEditor,
+  ArmEditor,
+  PLEditor,
+  BBConstraintsPanel,
+  TRAINING_DAY_NAMES,
+  resizeTrainingSessionsTail,
+  MAX_BLOCKS_PER_DAY,
+} from './ProgramEditorComponents';
 import {
   PlanDiagnosticsPanel,
   InteractiveVolumePanel,
@@ -154,6 +162,8 @@ import {
   syncProgramMetaWithBody,
   resizeProgramWeeks,
   weeksWithContentBeyond,
+  withPhaseFlags,
+  applyDeloadProtocol,
   MAX_PROGRAM_WEEKS,
 } from './program-editor-logic';
 import { DAY_TEMPLATES } from './ProgramEditorComponents';
@@ -161,6 +171,7 @@ import { BulkApplyCard } from './BulkApplyCard';
 import { useEditorToast } from './EditorToast';
 import { TrainingModal } from './TrainingModal';
 import { useProgramUndo } from './hooks/useProgramUndo';
+import { loadHistory, saveHistory, UNDO_HISTORY_KEY } from './hooks/program-undo-history';
 import { useConfirmDialog } from './ConfirmDialog';
 import { ProgramTimeline } from './ProgramTimeline';
 import { RirWaveChart, QualityScorePanel, PlanStatsPanel } from './ProgramEditorPanels2';
@@ -193,6 +204,31 @@ export const GOAL_OPTS_HYBRID = CENTRAL_GOAL_HYBRID2;
 function goalLabelOf(id: string): string {
   return centralGoalLabelOf2(id);
 }
+/** Опции целей с дефолтными id направлений (powerlifting/powerbuilding), которых
+ *  нет в центральных списках, + текущее значение, чтобы селект не показывал «—». */
+function goalOptionsFor(direction: string, current: string): Array<{ id: string; label: string }> {
+  const base =
+    direction === 'pl'
+      ? GOAL_OPTS_PL
+      : direction === 'hybrid'
+        ? GOAL_OPTS_HYBRID
+        : direction === 'bb'
+          ? GOAL_OPTS_BB
+          : GOAL_OPTS_BB;
+  const extra: Array<{ id: string; label: string }> = [];
+  if (direction === 'pl' && !base.some((o) => o.id === 'powerlifting')) {
+    extra.push({ id: 'powerlifting', label: 'Сила (ПЛ)' });
+  }
+  if (direction === 'hybrid') {
+    if (!base.some((o) => o.id === 'powerbuilding')) extra.push({ id: 'powerbuilding', label: 'Powerbuilding' });
+    if (!base.some((o) => o.id === 'strength_mass')) extra.push({ id: 'strength_mass', label: 'Сила+Масса' });
+  }
+  const all = [...base, ...extra];
+  if (current && !all.some((o) => o.id === current)) {
+    all.push({ id: current, label: goalLabelOf(current) });
+  }
+  return all.map((o) => ({ id: o.id, label: o.label }));
+}
 const LEVEL_OPTS = [
   { id: 'beginner', label: 'Новичок' },
   { id: 'intermediate', label: 'Средний' },
@@ -207,6 +243,117 @@ const SOURCE_LABEL: Record<string, string> = {
   cloned_cycle: 'клон цикла',
   from_build: 'из сборки',
 };
+
+/* P0: baseline «последнего сохранения» переживает размонтирование ProgramEditor
+ * (переход на шаг «Итог» и обратно). Ключ — id программы; createdAt отличает
+ * новый инстанс с тем же id (пересоздание/тесты), чтобы не тащить чужой baseline.
+ * Хранится именно JSON baseline: возврат программы с тем же id через Undo
+ * создаёт новый объект-снимок, но не должен подменять baseline грязным снимком. */
+const lastSavedPrograms = new Map<string, { createdAt: string; json: string }>();
+
+function safeProgramJson(p: UserProgram): string {
+  try {
+    return JSON.stringify(p);
+  } catch {
+    return '';
+  }
+}
+
+/** JSON без волатильных полей сохранения (updatedAt/revisions): позволяет
+ *  узнать, что текущее состояние уже записано в хранилище вне редактора. */
+function canonicalProgramJson(p: UserProgram): string {
+  try {
+    const parsed = JSON.parse(JSON.stringify(p)) as UserProgram;
+    if (parsed?.meta) {
+      delete (parsed.meta as { updatedAt?: unknown }).updatedAt;
+      delete (parsed.meta as { revisions?: unknown }).revisions;
+    }
+    return JSON.stringify(parsed);
+  } catch {
+    return safeProgramJson(p);
+  }
+}
+
+function baselineIdentity(p: UserProgram): string {
+  return String(p.meta.createdAt ?? '');
+}
+
+/** Baseline для (пере)монтирования: из map, если это тот же инстанс программы
+ *  (тот же объект состояния родителя при возврате с «Итога») либо текущий JSON;
+ *  внешнее сохранение (Итог/панель) распознаётся по хранилищу. */
+function readSavedBaseline(p: UserProgram): string {
+  const currentJson = safeProgramJson(p);
+  const entry = lastSavedPrograms.get(p.meta.id);
+  if (entry && entry.createdAt === baselineIdentity(p)) {
+    if (entry.json !== currentJson) {
+      try {
+        const stored = loadUserPrograms().find((x) => x.meta.id === p.meta.id);
+        if (stored && canonicalProgramJson(stored) === canonicalProgramJson(p)) {
+          entry.json = currentJson;
+          return currentJson;
+        }
+      } catch {
+        /* хранилище недоступно — держим прежний baseline */
+      }
+    }
+    return entry.json;
+  }
+  lastSavedPrograms.set(p.meta.id, {
+    createdAt: baselineIdentity(p),
+    json: currentJson,
+  });
+  return currentJson;
+}
+
+function rememberSavedBaseline(p: UserProgram, json?: string): void {
+  const value = json ?? safeProgramJson(p);
+  lastSavedPrograms.set(p.meta.id, {
+    createdAt: baselineIdentity(p),
+    json: value,
+  });
+}
+
+/** Сравнение текущей программы с baseline «последнего сохранения».
+ *  Ошибка сериализации трактуется как «есть несохранённые изменения». */
+function programDiffersFromBaseline(program: UserProgram, baseline: string | null): boolean {
+  try {
+    return JSON.stringify(program) !== baseline;
+  } catch {
+    return true;
+  }
+}
+
+/** Базовая раскладка клавиши: e.code не зависит от RU/EN раскладки, key — фолбэк. */
+function keyMatches(e: KeyboardEvent, code: string, ...keys: string[]): boolean {
+  if (e.code === code) return true;
+  const key = (e.key || '').toLowerCase();
+  return keys.some((k) => k.toLowerCase() === key);
+}
+
+/**
+ * Если два состояния программы отличаются ровно одним строковым полем —
+ * возвращает путь этого поля (для коалесцирования undo-снапшотов при наборе
+ * текста). `undefined` — изменений нет, `null` — изменение структурное/несколько.
+ */
+function singleStringEditPath(a: unknown, b: unknown, prefix = ''): string | null | undefined {
+  if (a === b) return undefined;
+  if (typeof a === 'string' && typeof b === 'string') return prefix;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) || Array.isArray(b)) {
+    return null;
+  }
+  const aObj = a as Record<string, unknown>;
+  const bObj = b as Record<string, unknown>;
+  const keys = new Set([...Object.keys(aObj), ...Object.keys(bObj)]);
+  let found: string | null | undefined = undefined;
+  for (const key of keys) {
+    const sub = singleStringEditPath(aObj[key], bObj[key], prefix ? `${prefix}.${key}` : key);
+    if (sub === undefined) continue;
+    if (sub === null) return null;
+    if (found !== undefined) return null;
+    found = sub;
+  }
+  return found;
+}
 
 /** Авто-черновик умеет собирать только ББ/ПЛ/Hybrid (см. auto-fill-draft.ts):
  *  для АРМ и единоборств кнопка должна быть недоступна с честной подсказкой,
@@ -567,6 +714,14 @@ export interface ProgramEditorProps {
   mode: ManualMode;
   onMode: (m: ManualMode) => void;
   autoFillOnMount?: boolean;
+  /** Ровно один раз после завершения авто-заполнения на монтировании (успех/отказ). */
+  onAutoFillDone?: () => void;
+  /** Уведомление об изменении состояния «есть несохранённые правки». */
+  onDirtyChange?: (dirty: boolean) => void;
+  /** Внешний запрос переключить внутренний шаг (по смене nonce). */
+  stepOverride?: { step: 'profile' | 'params' | 'weeks'; nonce: number } | null;
+  /** Вызывается после применения stepOverride, чтобы родитель сбросил его. */
+  onStepOverrideApplied?: () => void;
 }
 
 export const ProgramEditor: React.FC<ProgramEditorProps> = ({
@@ -579,6 +734,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   mode,
   onMode,
   autoFillOnMount = false,
+  onAutoFillDone,
+  onDirtyChange,
+  stepOverride = null,
+  onStepOverrideApplied,
 }) => {
   const dir = program.meta.direction;
   /** PL-программа, привязанная к LMS-циклу: недели задаёт цикл, а не пользователь. */
@@ -592,6 +751,37 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   const isPro = true;
   void mode;
   void onMode;
+  const programRef = useRef(program);
+  programRef.current = program;
+  // Живость инстанса редактора: после unmount/смены программы in-flight
+  // авто-заполнение не должно применять результат к чужому состоянию.
+  const mountedRef = useRef(true);
+  useLayoutEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const programSessionRef = useRef(0);
+  // Baseline «последнего сохранения»: на ремонте берём из module-map (шаг «Итог»
+  // размонтирует редактор), при смене id — baseline новой программы.
+  const lastSavedRef = useRef<string | null>(null);
+  const lastProgramIdRef = useRef<string>(program.meta.id);
+  if (lastSavedRef.current === null) {
+    lastSavedRef.current = readSavedBaseline(program);
+    lastProgramIdRef.current = program.meta.id;
+  } else if (lastProgramIdRef.current !== program.meta.id) {
+    lastProgramIdRef.current = program.meta.id;
+    programSessionRef.current += 1;
+    lastSavedRef.current = readSavedBaseline(program);
+  }
+  const [isDirty, setIsDirty] = useState<boolean>(() => programDiffersFromBaseline(program, lastSavedRef.current));
+  const [saveError, setSaveError] = useState<string | null>(null);
+  // Строковый черновик поля «Недель»: клампим/коммитим по blur/Enter, а не на каждый символ.
+  const [weeksDraft, setWeeksDraft] = useState<string>(() => String(program.meta.weeks));
+  // Серия быстрых правок одного текстового поля (title/notes/note/…) коалесцируется:
+  // один снапшот «до серии» на 500 мс, а не полный JSON программы на каждый символ.
+  const lastEditKindRef = useRef<{ key: string; at: number } | null>(null);
   // P4: Undo/Redo — snapshot перед каждым onChange, чтобы Ctrl+Z работал из редактора
   // Undo/redo — это ЗАМЕНА состояния, а не правка: идти через onChange нельзя,
   // иначе onChange пушит снапшот отменяемого состояния обратно в историю и
@@ -602,25 +792,45 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   });
   const onChangeWithUndo = useCallback(
     (p: UserProgram) => {
+      const now = Date.now();
+      const cur = programRef.current;
+      let textPath: string | null = null;
+      if (cur.meta.id === p.meta.id) {
+        const result = singleStringEditPath(cur, p);
+        if (typeof result === 'string') textPath = result;
+      }
+      const last = lastEditKindRef.current;
+      const coalesce = textPath != null && last != null && last.key === textPath && now - last.at < 500;
+      if (coalesce) {
+        lastEditKindRef.current = { key: textPath!, at: now };
+        // Снапшот «до серии» уже в истории — не просим родителя пушить ещё раз.
+        (onReplace ?? onChange)(p);
+        return;
+      }
       pushSnapshot(p);
+      lastEditKindRef.current = textPath != null ? { key: textPath, at: now } : null;
       onChange(p);
     },
-    [onChange, pushSnapshot],
+    [onChange, onReplace, pushSnapshot],
   );
   const update = useCallback(
     (patch: Partial<UserProgram>) => {
-      const next = { ...program, ...patch };
+      const cur = programRef.current;
+      const next = { ...cur, ...patch };
       // Недели правятся внутри BB/PLEditor — meta.weeks/daysPerWeek обязаны следовать за телом,
       // иначе «Недель» в параметрах, max недели выполнения и инструменты живут старым числом.
       // updateMeta не трогаем: ручной ввод числа недель в «Параметрах» должен работать.
       const bodyChanged = 'bb' in patch || 'arm' in patch || 'combat' in patch || 'pl' in patch || 'hybrid' in patch;
       onChangeWithUndo(bodyChanged ? syncProgramMetaWithBody(next) : next);
     },
-    [program, onChangeWithUndo],
+    [onChangeWithUndo],
   );
   const updateMeta = useCallback(
-    (patch: Partial<UserProgram['meta']>) => onChangeWithUndo({ ...program, meta: { ...program.meta, ...patch } }),
-    [program, onChangeWithUndo],
+    (patch: Partial<UserProgram['meta']>) => {
+      const cur = programRef.current;
+      return onChangeWithUndo({ ...cur, meta: { ...cur.meta, ...patch } });
+    },
+    [onChangeWithUndo],
   );
   const linked = useDataLink();
   const labAdjust = useMemo(() => labTrainingAdjust(linked.labAnalysis ?? null), [linked.labAnalysis]);
@@ -642,6 +852,8 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     (m: string, variant?: import('./EditorToast').ToastVariant) => showToastRaw(m, variant),
     [showToastRaw],
   );
+  // F4: ConfirmDialog replaces window.confirm (доступен и загрузчикам программ ниже)
+  const { confirm, confirmChoice } = useConfirmDialog();
 
   // Карточка «🗓 Неделя — расписание» (BB): попап смены/назначения дня недели
   const [schedulePick, setSchedulePick] = useState<SchedulePick | null>(null);
@@ -708,12 +920,6 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     });
     return unsub;
   }, []);
-  // A3: wizard auto-fill is requested through a typed prop, not a window event.
-  useEffect(() => {
-    if (!autoFillOnMount) return;
-    const timer = window.setTimeout(() => autoFillDraft(), 0);
-    return () => window.clearTimeout(timer);
-  }, [autoFillOnMount]);
   const applyBridgePayload = useCallback(
     (payload: PlannerApply) => {
       // P0-3: dispatch table replaces 14-branch if/else chain
@@ -833,6 +1039,20 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       /* jsdom и т.п. — scroll API может отсутствовать */
     }
   }, []);
+  // Внешний запрос шага (панель/APK): срабатывает на смену nonce.
+  const lastStepOverrideNonceRef = useRef<number | null>(null);
+  const onStepOverrideAppliedRef = useRef(onStepOverrideApplied);
+  onStepOverrideAppliedRef.current = onStepOverrideApplied;
+  useEffect(() => {
+    if (!stepOverride) return;
+    if (lastStepOverrideNonceRef.current === stepOverride.nonce) return;
+    lastStepOverrideNonceRef.current = stepOverride.nonce;
+    if ((editorSteps as string[]).includes(stepOverride.step)) {
+      setEstep(stepOverride.step);
+      scrollEditorTop();
+    }
+    onStepOverrideAppliedRef.current?.();
+  }, [stepOverride, editorSteps, scrollEditorTop]);
   // Компактная панель действий: её высоту отдаём в CSS (--editor-compact-h),
   // чтобы scroll-margin-top карточек учитывал не только шапку, но и панель.
   const compactBarRef = useRef<HTMLDivElement | null>(null);
@@ -869,11 +1089,31 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       scrollEditorTop();
     }
   }, [editorSteps, estepIdx, scrollEditorTop]);
-  // Клавиатурная навигация по внутренним шагам (←/→); не перехватывает ввод в полях
+  // Клавиатурная навигация по внутренним шагам (←/→); не перехватывает ввод в полях,
+  // фокус на интерактивных элементах/в диалоге и уже обработанные события (e.defaultPrevented).
   useEffect(() => {
+    const INTERACTIVE_SELECTOR =
+      'button, a, input, select, textarea, [role="button"], [role="option"], [role="tab"], [role="dialog"], [contenteditable="true"]';
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable))
+      if (
+        t &&
+        (t.tagName === 'INPUT' ||
+          t.tagName === 'SELECT' ||
+          t.tagName === 'TEXTAREA' ||
+          t.isContentEditable ||
+          (typeof t.closest === 'function' && t.closest(INTERACTIVE_SELECTOR)))
+      )
+        return;
+      const active = document.activeElement as HTMLElement | null;
+      if (
+        active &&
+        active !== document.body &&
+        typeof active.closest === 'function' &&
+        active.closest(INTERACTIVE_SELECTOR)
+      )
         return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
@@ -903,24 +1143,113 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   // Блокирующие ошибки (commit() не сохранит программу) — показываем их в шаге «Недели»,
   // иначе пользователь видит только флеш на 2.2с и не понимает, почему сохранение не прошло.
   const blockingIssues = useMemo(() => programIssues.filter((i) => i.level === 'error'), [programIssues]);
-  const loadIntoEditor = (p: UserProgram) => {
-    onChange(p);
+  /** Сбросить локальное UI-состояние, завязанное на структуру прошлой программы. */
+  const resetLocalUiForProgram = useCallback((nextProgram: UserProgram) => {
+    setShowTableView(false);
+    setShowMore(false);
     setEditorLibOpen(null);
-    showToast('📥 Загружено: ' + p.meta.title);
+    setProfileModalOpen(false);
+    setCardioView(null);
+    setSchedulePick(null);
+    setDesignLinkId('');
+    setBridgeApply(null);
+    setProAccAnalysis(false);
+    setProAccFeedback(false);
+    setProAccTools(false);
+    setShowHints(false);
+    setShowFeedbackAdv(false);
+    setShowToolsAdv(false);
+    setSaveError(null);
+    setExecWeek(1);
+    setExecStartDate(localIsoDate());
+    setMacroLevel(nextProgram.meta.level);
+    setMacroGoal(
+      nextProgram.meta.goal === 'powerlifting'
+        ? 'powerlifting'
+        : nextProgram.meta.goal === 'hypertrophy' || nextProgram.meta.goal === 'bodybuilding'
+          ? 'bodybuilding'
+          : nextProgram.meta.goal === 'powerbuilding' || nextProgram.meta.goal === 'strength_mass'
+            ? 'bodybuilding'
+            : 'general',
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const isDirtyNow = useCallback((): boolean => {
+    return programDiffersFromBaseline(programRef.current, lastSavedRef.current);
+  }, []);
+
+  /** Спросить подтверждение, если текущая программа содержит несохранённые правки. */
+  const confirmReplaceIfDirty = useCallback(async (): Promise<boolean> => {
+    if (!isDirtyNow()) return true;
+    return confirm({
+      title: 'Загрузить другую программу?',
+      message: 'Текущие несохранённые правки будут заменены.',
+      confirmLabel: 'Загрузить',
+      cancelLabel: 'Отмена',
+      danger: true,
+    });
+  }, [confirm, isDirtyNow]);
+
+  /** Заменить редактируемую программу: подтверждение → undo-перенос → onChange → сброс UI. */
+  const replaceProgram = useCallback(
+    (next: UserProgram, toastMessage: string) => {
+      const prev = programRef.current;
+      if (prev.meta.id !== next.meta.id) {
+        // Сессия программы меняется сразу: in-flight авто-заполнение старой
+        // программы не должно дождаться ре-рендера и примениться к новой.
+        programSessionRef.current += 1;
+        // Undo после замены: старый снапшот кладём в историю НОВОГО id первым шагом,
+        // иначе «↩» читал бы пустую историю нового id и не возвращал прошлую программу.
+        // Замену ставим через onReplace (без пуша в историю старого id — она остаётся чистой).
+        try {
+          const storage = localStorage;
+          const nextKey = `${UNDO_HISTORY_KEY}:${next.meta.id}`;
+          const prevJson = safeProgramJson(prev);
+          const hist = loadHistory(storage, nextKey);
+          if (hist.past[hist.past.length - 1] !== prevJson) hist.past.push(prevJson);
+          hist.future = [];
+          saveHistory(storage, hist, nextKey);
+        } catch {
+          /* хранилище недоступно — история просто не перенесётся */
+        }
+        (onReplace ?? onChange)(next);
+      } else {
+        pushSnapshot(next);
+        onChange(next);
+      }
+      lastEditKindRef.current = null;
+      resetLocalUiForProgram(next);
+      setEditorLibOpen(null);
+      showToast(toastMessage);
+    },
+    [onChange, onReplace, pushSnapshot, resetLocalUiForProgram, showToast],
+  );
+
+  const loadIntoEditor = async (p: UserProgram) => {
+    if (!(await confirmReplaceIfDirty())) return;
+    replaceProgram(p, '📥 Загружено: ' + p.meta.title);
   };
-  const loadCycleIntoEditor = (cycleId: string) => {
-    const p = cloneFromCycle(cycleId);
-    if (!p) {
+  const loadCycleIntoEditor = async (cycleId: string, weeksOverride?: number) => {
+    const loaded = cloneFromCycle(cycleId);
+    if (!loaded) {
       showToast('⚠ Цикл не найден');
       return;
     }
-    onChange(p);
-    setEditorLibOpen(null);
-    showToast('📥 Загружен ПЛ-цикл: ' + (p.meta?.title ?? cycleId));
+    const p: UserProgram =
+      weeksOverride != null && Number.isFinite(weeksOverride)
+        ? {
+            ...loaded,
+            meta: { ...loaded.meta, weeks: Math.max(1, Math.min(MAX_PROGRAM_WEEKS, Math.round(weeksOverride))) },
+          }
+        : loaded;
+    if (!(await confirmReplaceIfDirty())) return;
+    replaceProgram(p, '📥 Загружен ПЛ-цикл: ' + (p.meta?.title ?? cycleId));
   };
 
-  const applyWholeMacrocycle = (source: Macrocycle | BBMacrocycle) => {
+  const applyWholeMacrocycle = async (source: Macrocycle | BBMacrocycle) => {
     try {
+      if (!(await confirmReplaceIfDirty())) return;
       const personal = linked.profile?.settings?.personal;
       const lifestyle = linked.profile?.settings?.lifestyle;
       const bodyFat = personal?.bodyFat;
@@ -941,11 +1270,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       const generated = macrocycleToBBProgram(source, options);
       if (dir === 'hybrid' && program.hybrid && generated.bb) {
         update({ hybrid: { ...program.hybrid, bbWeeks: generated.bb.weeks } });
+        setEditorLibOpen(null);
       } else {
-        onChange(generated);
+        replaceProgram(generated, `🗓 Макроцикл применён: ${source.totalWeeks} нед.`);
       }
-      setEditorLibOpen(null);
-      showToast(`🗓 Макроцикл применён: ${source.totalWeeks} нед.`);
     } catch (error) {
       showToast('⚠ Не удалось применить макроцикл: ' + (error as Error)?.message, 'error');
     }
@@ -959,66 +1287,67 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   // встроенная библиотека, а не `he_user_programs`. Перечитываем после save.
   const storagePrograms = useMemo(() => loadUserPrograms(), [program.meta.id, saveTick]);
   const removeRev = (revIdx: number) => {
+    // Удаляем ревизию в хранилище, но состояние редактора обновляем от ТЕКУЩЕЙ
+    // in-memory программы (несохранённые правки не должны затираться версией из storage).
     const updated = deleteRevision(program.meta.id, revIdx);
-    if (updated) onChange(updated);
+    if (!updated) return;
+    const cur = programRef.current;
+    const remaining = (cur.meta.revisions ?? []).filter((_, i) => i !== revIdx);
+    onChangeWithUndo({ ...cur, meta: { ...cur.meta, revisions: remaining } });
+    setSaveTick((value) => value + 1);
   };
 
   // U5: автосохранение каждые 30 секунд + индикатор «● изменено»
   // P0: programRef гарантирует что interval читает актуальное значение program,
   // исключая race condition между onSave и обновлением lastSavedRef.
-  const [isDirty, setIsDirty] = useState(false);
-  const lastSavedRef = useRef<string>(JSON.stringify(program));
-  const programRef = useRef(program);
-  programRef.current = program;
   // Родитель передаёт новый onSave на каждый рендер (commit — обычная функция),
   // поэтому держим его в ref: интервал автосохранения заводится один раз и не
   // перевзводится, пока пользователь непрерывно редактирует программу.
   const onSaveRef = useRef(onSave);
   onSaveRef.current = onSave;
-  // Debounced isDirty — избегаем JSON.stringify на каждый keystroke для 52-нед программ (~80KB)
-  useEffect(() => {
-    const t = setTimeout(() => {
-      try {
-        const current = JSON.stringify(program);
-        setIsDirty(current !== lastSavedRef.current);
-      } catch {
-        setIsDirty(true);
-      }
-    }, 300);
-    return () => clearTimeout(t);
+  // Синхронная грязность в layout-фазе: правка + мгновенный верхний выход
+  // (TrainingScreen «← К выбору»/APK back) не должны ждать дебаунса индикатора.
+  // Ошибка сериализации → считается грязным состоянием.
+  const onDirtyChangeRef = useRef(onDirtyChange);
+  onDirtyChangeRef.current = onDirtyChange;
+  useLayoutEffect(() => {
+    const dirty = programDiffersFromBaseline(program, lastSavedRef.current);
+    setIsDirty(dirty);
+    onDirtyChangeRef.current?.(dirty);
   }, [program]);
+  // Внешняя смена числа недель/программы синхронизирует черновик поля «Недель».
   useEffect(() => {
-    const timer = setInterval(() => {
-      const current = JSON.stringify(programRef.current);
-      if (current !== lastSavedRef.current) {
-        const saved = onSaveRef.current('Автосохранение');
-        if (saved !== false) {
-          // onSave может синхронно вызвать обновление родительского состояния.
-          // Не помечаем более новую правку сохранённой.
-          const latest = JSON.stringify(programRef.current);
-          if (latest === current) {
-            lastSavedRef.current = current;
-            setIsDirty(false);
-          }
-          setSaveTick((value) => value + 1);
-        }
+    setWeeksDraft(String(program.meta.weeks));
+  }, [program.meta.weeks, program.meta.id]);
+  // Смена id программы внутри того же инстанса: пересчитать грязность и сбросить UI.
+  useEffect(() => {
+    setSaveError(null);
+    setIsDirty(isDirtyNow());
+    setIsAutoFilling(false);
+    resetLocalUiForProgram(programRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [program.meta.id]);
+  // Сброс коалесцирования undo при уходе фокуса и Ctrl+Z.
+  useEffect(() => {
+    const resetCoalesce = () => {
+      lastEditKindRef.current = null;
+    };
+    const onKeyCapture = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && (keyMatches(e, 'KeyZ', 'z', 'я') || keyMatches(e, 'KeyY', 'y', 'н'))) {
+        resetCoalesce();
       }
-    }, UI_METRICS.autosaveMs);
-    return () => clearInterval(timer);
+    };
+    window.addEventListener('focusout', resetCoalesce, true);
+    window.addEventListener('keydown', onKeyCapture, true);
+    return () => {
+      window.removeEventListener('focusout', resetCoalesce, true);
+      window.removeEventListener('keydown', onKeyCapture, true);
+    };
   }, []);
-  // F4: ConfirmDialog replaces window.confirm
-  const { confirm, confirmChoice } = useConfirmDialog();
   // U4: подтверждение выхода без сохранения
   const safeBack = async () => {
-    // `isDirty` дебаунсится на 300 мс: правка + мгновенный «←» в это окно
-    // уходили без диалога и теряли изменения. Грязность считаем синхронно по ref.
-    let dirtyNow = true;
-    try {
-      dirtyNow = JSON.stringify(programRef.current) !== lastSavedRef.current;
-    } catch {
-      dirtyNow = true;
-    }
-    if (!dirtyNow) {
+    // Грязность считаем синхронно по ref: правка + мгновенный «←» не теряются.
+    if (!isDirtyNow()) {
       onBack();
       return;
     }
@@ -1041,20 +1370,78 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   // U5: при ручном сохранении — обновляем baseline
   const handleSave = useCallback(
     (note?: string, override?: UserProgram): boolean => {
-      if (onSave(note, override) !== false) {
-        lastSavedRef.current = JSON.stringify(override ?? program);
-        setIsDirty(false);
-        setSaveTick((value) => value + 1);
-        return true;
+      const target = override ?? programRef.current;
+      // Локальная валидация: блокирующая ошибка не уходит в onSave молча.
+      try {
+        const blocking = validateProgram(target).find((issue) => issue.level === 'error');
+        if (blocking) {
+          setSaveError('Не сохранено: ' + blocking.message);
+          return false;
+        }
+      } catch {
+        /* валидатор упал — решение за родителем */
       }
-      return false;
+      if (onSave(note, override) === false) {
+        setSaveError('Не сохранено: проверьте ошибки валидации или свободное место в хранилище');
+        return false;
+      }
+      // meta.revisions/updatedAt из сохранённого результата возвращаем в локальное
+      // состояние (история правок видит заметку; следующий сейв не перетирает её).
+      // При override (например, HybridPlanPanel.apply) базой берём именно override:
+      // programRef.current ещё хранит старый объект до ре-рендера родителя.
+      let savedProgram: UserProgram = target;
+      let needsReplace = Boolean(override);
+      try {
+        const stored = loadUserPrograms().find((p) => p.meta.id === target.meta.id);
+        const base = override ?? programRef.current;
+        if (stored && base.meta.id === target.meta.id) {
+          const baseRevs = JSON.stringify(base.meta.revisions ?? []);
+          const storedRevs = JSON.stringify(stored.meta.revisions ?? []);
+          if (stored.meta.updatedAt !== base.meta.updatedAt || storedRevs !== baseRevs) {
+            savedProgram = {
+              ...base,
+              meta: { ...base.meta, revisions: stored.meta.revisions, updatedAt: stored.meta.updatedAt },
+            };
+            needsReplace = true;
+          }
+        }
+      } catch {
+        /* хранилище недоступно — baseline по in-memory цели */
+      }
+      programRef.current = savedProgram;
+      if (needsReplace) (onReplace ?? onChange)(savedProgram);
+      const savedJson = safeProgramJson(savedProgram);
+      lastSavedRef.current = savedJson;
+      rememberSavedBaseline(savedProgram, savedJson);
+      lastEditKindRef.current = null;
+      setSaveError(null);
+      setIsDirty(false);
+      onDirtyChangeRef.current?.(false);
+      setSaveTick((value) => value + 1);
+      return true;
     },
-    [program, onSave],
+    [onReplace, onChange, onSave],
   );
-  // Ctrl+S — быстрое сохранение (как в BB-авто)
+  const handleSaveRef = useRef(handleSave);
+  handleSaveRef.current = handleSave;
+  // Автосохранение без note: не плодит ревизию «Автосохранение» и не вытесняет ручные.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      try {
+        const current = safeProgramJson(programRef.current);
+        if (current !== lastSavedRef.current) {
+          handleSaveRef.current();
+        }
+      } catch {
+        /* ignore */
+      }
+    }, UI_METRICS.autosaveMs);
+    return () => clearInterval(timer);
+  }, []);
+  // Ctrl+S — быстрое сохранение (раскладка-независимо по e.code)
   useEffect(() => {
     const onSaveKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+      if ((e.ctrlKey || e.metaKey) && keyMatches(e, 'KeyS', 's', 'ы')) {
         e.preventDefault();
         if (handleSave('Ручная правка (Ctrl+S)')) {
           setSavedFlash(true);
@@ -1071,8 +1458,15 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   // с реальными упражнениями и весами, а не пустую заготовку.
   // Читает единый профиль тренированности (equipment, weakPoints, avoidAxialLoad,
   // workMax, onCourse, favoriteExercises, excludedExercises) + лаб. коррекцию.
-  const hasProgramContent = useCallback(() => programHasContent(program), [program]);
   const autoFillDraft = useCallback(async () => {
+    if (!mountedRef.current) return;
+    const baseProgram = programRef.current;
+    const baseId = baseProgram.meta.id;
+    const baseSession = programSessionRef.current;
+    // In-flight авто-заполнение принадлежит конкретному инстансу/сессии программы:
+    // после unmount или замены программы его результат не применяем.
+    const isAlive = () =>
+      mountedRef.current && programSessionRef.current === baseSession && programRef.current.meta.id === baseId;
     if (!autoFillSupported) {
       showToast(
         '⚠ Авто-сборка поддерживает ББ, ПЛ и Hybrid — для АРМ и единоборств заполните упражнения вручную',
@@ -1081,7 +1475,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       return;
     }
     // Защита от случайной потери данных: если программа уже заполнена — спросить подтверждение
-    if (hasProgramContent()) {
+    if (programHasContent(baseProgram)) {
       const ok = await confirm({
         title: 'Перезаписать программу?',
         message: 'Авто-сборка заменит текущие недели и упражнения. Несохранённые правки будут потеряны. Продолжить?',
@@ -1089,15 +1483,18 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
         cancelLabel: 'Отмена',
         danger: true,
       });
-      if (!ok) return;
+      if (!ok || !isAlive()) return;
     }
     const prof = tprofile;
-    const days = Math.max(2, Math.min(7, program.meta.daysPerWeek || 4));
-    updateMeta({ title: '[Черновик] ' + (program.meta.title || 'Моя программа') });
+    const days = Math.max(2, Math.min(7, baseProgram.meta.daysPerWeek || 4));
+    const draftTitle = '[Черновик] ' + (baseProgram.meta.title || 'Моя программа');
     const profData = linked.profile?.settings?.personal;
     const lifeData = linked.profile?.settings?.lifestyle;
+    // Патчи из авто-сборки копим и применяем ОДИН раз к актуальному состоянию:
+    // устаревшее замыкание `program` больше не перетирает title и правки пользователя.
+    const patches: Partial<UserProgram>[] = [];
     const ctx: AutoFillCtx = {
-      program,
+      program: { ...baseProgram, meta: { ...baseProgram.meta, title: draftTitle } },
       prof,
       days,
       bodyFat: profData?.bodyFat,
@@ -1109,27 +1506,117 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       sleepHours: lifeData?.sleepHours,
       stressLevel: lifeData?.stressLevel,
       labMrvMultiplier: labAdjust.mrvMultiplier,
-      update,
-      showToast,
+      update: (patch) => {
+        if (!isAlive()) return;
+        patches.push(patch);
+      },
+      showToast: (message) => {
+        if (isAlive()) showToast(message);
+      },
     };
+    if (!isAlive()) return;
     setIsAutoFilling(true);
     try {
       // Сборка BB-плана (~240 мс) идёт в воркере — спиннер продолжает крутиться.
       await autoFillDraftDispatchAsync(ctx);
+      if (!isAlive()) return;
+      const latest = programRef.current;
+      if (latest.meta.id !== baseId) return;
+      // Не затираем правки, сделанные пользователем, пока крутился воркер:
+      // заголовок и тело применяем, только если они не менялись с момента старта.
+      const titleUnchanged = latest.meta.title === baseProgram.meta.title;
+      let next: UserProgram = {
+        ...latest,
+        meta: { ...latest.meta, ...(titleUnchanged ? { title: draftTitle } : {}) },
+      };
+      let bodyChanged = false;
+      for (const patch of patches) {
+        const applied: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(patch)) {
+          if (key === 'meta') continue;
+          const latestVal = (latest as unknown as Record<string, unknown>)[key];
+          const baseVal = (baseProgram as unknown as Record<string, unknown>)[key];
+          if (latestVal === baseVal) {
+            applied[key] = value;
+            if (key === 'bb' || key === 'arm' || key === 'combat' || key === 'pl' || key === 'hybrid') {
+              bodyChanged = true;
+            }
+          }
+        }
+        next = { ...next, ...(applied as Partial<UserProgram>) };
+      }
+      if (!isAlive()) return;
+      onChangeWithUndo(bodyChanged ? syncProgramMetaWithBody(next) : next);
     } finally {
-      setIsAutoFilling(false);
+      if (mountedRef.current && programSessionRef.current === baseSession) setIsAutoFilling(false);
     }
-  }, [
-    program,
-    tprofile,
-    linked.profile,
-    labAdjust.mrvMultiplier,
-    update,
-    showToast,
-    hasProgramContent,
-    confirm,
-    autoFillSupported,
-  ]);
+  }, [tprofile, linked.profile, labAdjust.mrvMultiplier, showToast, confirm, autoFillSupported, onChangeWithUndo]);
+  // A3: wizard auto-fill через типизированный проп; onAutoFillDone — ровно один раз
+  // после завершения (успех/отказ/unsupported/отмена при unmount), чтобы панель сняла флаг.
+  const autoFillDraftRef = useRef(autoFillDraft);
+  autoFillDraftRef.current = autoFillDraft;
+  const onAutoFillDoneRef = useRef(onAutoFillDone);
+  onAutoFillDoneRef.current = onAutoFillDone;
+  useEffect(() => {
+    if (!autoFillOnMount) return;
+    let reported = false;
+    const reportDone = () => {
+      if (reported) return;
+      reported = true;
+      onAutoFillDoneRef.current?.();
+    };
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          await autoFillDraftRef.current();
+        } finally {
+          reportDone();
+        }
+      })();
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      reportDone();
+    };
+  }, [autoFillOnMount]);
+
+  const commitWeeksDraft = useCallback(
+    async (raw: string) => {
+      const cur = programRef.current;
+      const text = String(raw ?? '').trim();
+      if (!/^\d+$/.test(text)) {
+        setWeeksDraft(String(cur.meta.weeks));
+        return;
+      }
+      const v = Math.max(1, Math.min(MAX_PROGRAM_WEEKS, Number(text)));
+      setWeeksDraft(String(v));
+      if (v === cur.meta.weeks) return;
+      const startId = cur.meta.id;
+      const startWeeks = cur.meta.weeks;
+      if (v < cur.meta.weeks) {
+        const contentWeeks = weeksWithContentBeyond(cur, v);
+        if (contentWeeks > 0) {
+          const ok = await confirm({
+            title: `Сократить до ${ruCount(v, RU_WEEKS)}?`,
+            message: `В ${ruCount(contentWeeks, RU_WEEKS)} после этой есть упражнения — они будут удалены. Продолжить?`,
+            confirmLabel: 'Удалить',
+            danger: true,
+          });
+          const latest = programRef.current;
+          // Пока диалог был открыт, программу могли изменить/заменить — не откатываем
+          // уже новое число недель к устаревшему результату confirm.
+          if (!ok || latest.meta.id !== startId || latest.meta.weeks !== startWeeks) {
+            setWeeksDraft(String(programRef.current.meta.weeks));
+            return;
+          }
+        }
+      }
+      const latest = programRef.current;
+      if (latest.meta.id !== startId) return;
+      onChangeWithUndo(resizeProgramWeeks(latest, v));
+    },
+    [confirm, onChangeWithUndo],
+  );
 
   // «🚚 К выполнению» — единый движок `program-runtime.ts`: неделя обязательна (включая
   // LMS-цикл), строковые повторы не выдумываются, суперсеты и длительность доходят до
@@ -1146,18 +1633,18 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     setExecWeek((week) => clampExecWeek(week, execWeeks));
   }, [execWeeks]);
   const sendToExecution = useCallback(() => {
-    // Публикация кладёт в sidecar id программы: если она ещё не сохранена,
-    // авто-переход не найдёт её и молча не сработает. Сохраняем до публикации.
-    if (onSave('Публикация в выполнение') === false) {
-      showToast('⚠ Программа не сохранена — публикация отменена', 'warning');
-      return;
-    }
+    // Сначала валидируем payload (битый план не сохраняем и не публикуем),
+    // затем сохраняем через handleSave — baseline/индикатор и автосейв синхронны.
     const built = buildManualRuntimePayload(program, {
       week: execWeek,
       startDate: execStartDate || undefined,
     });
     if (!built.ok) {
       showToast('⚠ Не отправлено: ' + built.reason, 'warning');
+      return;
+    }
+    if (!handleSave('Публикация в выполнение')) {
+      showToast('⚠ Программа не сохранена — публикация отменена', 'warning');
       return;
     }
     const payload = built.payload;
@@ -1215,7 +1702,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     showToast(
       `🚚 Неделя ${built.week} из ${built.weeks} — в выполнении${built.weeks > 1 ? ' · дальше недели сменятся сами' : ''}`,
     );
-  }, [program, showToast, execWeek, execStartDate, onSave]);
+  }, [program, showToast, execWeek, execStartDate, handleSave]);
 
   /** 🖨 PDF-печать программы — print-friendly окно с таблицами */
   const [exportBusy, setExportBusy] = useState<string | null>(null);
@@ -1363,6 +1850,47 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
           ⋯
         </button>
       </div>
+      {/* Ошибка сохранения — видна в любом шаге редактора (не только родительский тост) */}
+      {saveError && (
+        <div
+          className="editor-save-error"
+          role="alert"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '8px 10px',
+            borderRadius: 10,
+            background: 'rgba(239,68,68,0.12)',
+            border: '1px solid rgba(239,68,68,0.4)',
+            color: '#fecaca',
+            fontSize: 11,
+            fontWeight: 700,
+            lineHeight: 1.35,
+            flexWrap: 'wrap',
+          }}
+        >
+          <span role="status" aria-live="polite" style={{ flex: '1 1 180px' }}>
+            ⚠ {saveError}
+          </span>
+          <button
+            type="button"
+            aria-label="Скрыть ошибку сохранения"
+            onClick={() => setSaveError(null)}
+            style={{
+              border: 'none',
+              background: 'transparent',
+              color: '#fecaca',
+              cursor: 'pointer',
+              fontSize: 12,
+              minWidth: 32,
+              minHeight: 32,
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
       {/* Быстрые действия — в потоке: контекст | вид | история | экспорт | неделя → выполнение */}
       <div
         className="editor-topbar-shell"
@@ -2362,13 +2890,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             onLevelChange={setMacroLevel}
             onGoalChange={setMacroGoal}
             storageKey={dir === 'bb' ? 'he_bb_macro' : 'he_pl_macro'}
-            onApplyCycle={(cycleId, weeks) => {
+            onApplyCycle={async (cycleId, weeks) => {
               if (dir === 'pl') {
-                // PL: загрузить LMS-цикл + установить weeks
-                loadCycleIntoEditor(cycleId);
-                updateMeta({ weeks });
-                setEditorLibOpen(null);
-                showToast('🗓 ПЛ-цикл применён: ' + cycleId + ' (' + weeks + ' нед)');
+                // PL: загрузить LMS-цикл + установить weeks одним переходом (без stale updateMeta)
+                await loadCycleIntoEditor(cycleId, weeks);
               } else if (dir === 'bb') {
                 // BB: применить макроцикл как ББ-программу (macrocycleToBBProgram)
                 // MC-1 FIX: read both he_bb_macro and he_pl_macro
@@ -2404,9 +2929,8 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                         stressLevel: mLifeData?.stressLevel,
                         labMrvMultiplier: labAdjust.mrvMultiplier,
                       });
-                      onChange(newProg);
-                      setEditorLibOpen(null);
-                      showToast('🗓 Годовой план ББ создан: ' + macro.totalWeeks + ' нед, 4 фазы');
+                      if (!(await confirmReplaceIfDirty())) return;
+                      replaceProgram(newProg, '🗓 Годовой план ББ создан: ' + macro.totalWeeks + ' нед, 4 фазы');
                     }
                   }
                 } catch (e) {
@@ -3019,6 +3543,11 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   (prof.favoriteExercises ?? []) as any,
                   (prof.excludedExercises ?? []) as any,
                 );
+                const targetSession = w0.sessions[targetIdx];
+                if (!targetSession || (targetSession.blocks?.length ?? 0) >= MAX_BLOCKS_PER_DAY) {
+                  showToast('⚠ В дне уже максимум упражнений (10) — программа не сохранится', 'warning');
+                  return;
+                }
                 const w = (prof.workMax ?? ({} as any))[muscle] ?? 40;
                 const sets = makeSetsFromTemplate(muscleAwareSets(muscle, program.meta.level) as any, w);
                 const nb: any = {
@@ -3045,7 +3574,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                     ),
                   },
                 };
-                onChange(updated);
+                onChangeWithUndo(updated);
                 showToast(
                   '➕ ' + (GROUP_RU[muscle] ?? muscle) + ` → день ${targetIdx + 1} · ` + (exs[0]?.name ?? 'упражнение'),
                 );
@@ -3094,7 +3623,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                     ),
                   },
                 };
-                onChange(updated);
+                onChangeWithUndo(updated);
                 showToast('➖ ' + (GROUP_RU[muscle] ?? muscle) + ` → день ${targetIdx + 1} · −1 сет`);
               };
               return (
@@ -3213,7 +3742,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                     }
                     const updated = w.map((week) => ({
                       ...week,
-                      sessions: resizeTrainingSessions(week.sessions, expected, week.deload),
+                      sessions: resizeTrainingSessionsTail(week.sessions, expected, week.deload),
                     }));
                     update({ bb: { ...program.bb!, weeks: updated as any } });
                     showToast('✓ Выровнено: ' + expected + 'д/нед');
@@ -3641,9 +4170,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                     <button
                       key={String(pr.id ?? pr.name)}
                       onClick={() => {
-                        const cloned = cloneFromLibrary(pr as any);
-                        onChange(cloned);
-                        showToast('📥 ' + pr.name + ' — клонировано');
+                        void (async () => {
+                          if (!(await confirmReplaceIfDirty())) return;
+                          replaceProgram(cloneFromLibrary(pr as any), '📥 ' + pr.name + ' — клонировано');
+                        })();
                       }}
                       style={{
                         ...CARD_BTN,
@@ -4341,14 +4871,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
               <EditorPopupSelect
                 value={program.meta.goal}
-                options={(program.meta.direction === 'pl'
-                  ? GOAL_OPTS_PL
-                  : program.meta.direction === 'bb'
-                    ? GOAL_OPTS_BB
-                    : program.meta.direction === 'hybrid'
-                      ? GOAL_OPTS_HYBRID
-                      : GOAL_OPTS_BB
-                ).map((o) => ({ id: o.id, label: o.label }))}
+                options={goalOptionsFor(dir, program.meta.goal)}
                 onChange={(v) => updateMeta({ goal: v })}
                 ariaLabel="Цель программы"
                 title="Цель программы"
@@ -4436,7 +4959,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                     const newMeta = { ...program.meta, daysPerWeek: v };
                     let newProgram: UserProgram = { ...program, meta: newMeta };
                     const resize = (weeks: UserWeek[]) =>
-                      weeks.map((w) => ({ ...w, sessions: resizeTrainingSessions(w.sessions, v, w.deload) }));
+                      weeks.map((w) => ({
+                        ...w,
+                        sessions: resizeTrainingSessionsTail(w.sessions, v, w.deload),
+                      }));
                     if (program.bb)
                       newProgram = { ...newProgram, bb: { ...program.bb, weeks: resize(program.bb.weeks) } };
                     if (program.arm)
@@ -4502,7 +5028,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   type="number"
                   inputMode="numeric"
                   style={{ ...IN, ...(plCycleLocked ? { opacity: 0.55, cursor: 'not-allowed' } : {}) }}
-                  value={program.meta.weeks}
+                  value={weeksDraft}
                   min={1}
                   max={MAX_PROGRAM_WEEKS}
                   disabled={plCycleLocked}
@@ -4511,26 +5037,15 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                       ? 'Длину задаёт LMS-цикл — выберите «свой цикл», чтобы менять недели'
                       : 'Число недель программы'
                   }
-                  onChange={async (e) => {
-                    const parsed = Number(e.target.value);
-                    if (!Number.isFinite(parsed)) return;
-                    const v = Math.max(1, Math.min(MAX_PROGRAM_WEEKS, Math.round(parsed)));
-                    if (v < program.meta.weeks) {
-                      const contentWeeks = weeksWithContentBeyond(program, v);
-                      if (contentWeeks > 0) {
-                        const ok = await confirm({
-                          title: `Сократить до ${ruCount(v, RU_WEEKS)}?`,
-                          message: `В ${ruCount(contentWeeks, RU_WEEKS)} после этой есть упражнения — они будут удалены. Продолжить?`,
-                          confirmLabel: 'Удалить',
-                          danger: true,
-                        });
-                        if (!ok) {
-                          e.target.value = String(program.meta.weeks);
-                          return;
-                        }
-                      }
+                  onChange={(e) => setWeeksDraft(e.target.value)}
+                  onBlur={(e) => {
+                    void commitWeeksDraft(e.target.value);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      e.currentTarget.blur();
                     }
-                    onChangeWithUndo(resizeProgramWeeks(program, v));
                   }}
                 />
               </label>
@@ -4682,7 +5197,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>📝 Заметки тренера</span>
             <span style={{ fontSize: 10, color: DIM }}>Видно в PDF и при отправке к выполнению</span>
           </div>
-          <ProgramNotes program={program} onChange={onChange} />
+          <ProgramNotes program={program} onChange={onChangeWithUndo} />
 
           {isPro && (
             <>
@@ -4698,11 +5213,23 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   if (dir !== 'bb' || !program.bb) return;
                   const weeks = program.bb.weeks.map((w) => {
                     const phase = phases.find((p) => Array.isArray(p.weeks) && p.weeks.includes(w.week));
-                    return {
-                      ...w,
-                      phase: (phase?.phase || w.phase) as any,
-                      deload: phase?.phase === 'deload' ? true : w.deload,
-                    };
+                    if (!phase) return w;
+                    const phaseFlags = withPhaseFlags(w, { phase: phase.phase as any });
+                    const wasDeload = w.deload || w.phase === 'deload';
+                    let next: UserWeek = { ...w, ...phaseFlags };
+                    // Переход в deload применяет протокол ровно один раз (deloadApplied);
+                    // снятие фазы deload только снимает флаг, объём не откатываем.
+                    if (!wasDeload && phaseFlags.deload === true && !w.deloadApplied) {
+                      next = {
+                        ...next,
+                        deloadApplied: true,
+                        sessions: (next.sessions ?? []).map((s) => ({
+                          ...s,
+                          blocks: applyDeloadProtocol(s.blocks ?? []),
+                        })),
+                      };
+                    }
+                    return next;
                   });
                   update({ bb: { ...program.bb!, weeks } });
                   showToast('📈 Периодизация применена: ' + phases.map((p) => p.phase).join(' → '));
@@ -4760,12 +5287,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
         <TrainingModal title="📚 Библиотека — программы, циклы, шаблоны" onClose={() => setEditorLibOpen(null)} wide>
           <ManualLibraryDrawer
             onSelectBB={(pr) => {
-              loadIntoEditor(cloneFromLibrary(pr));
-              setEditorLibOpen(null);
+              void loadIntoEditor(cloneFromLibrary(pr));
             }}
             onSelectPL={(cycleId) => {
-              loadCycleIntoEditor(cycleId);
-              setEditorLibOpen(null);
+              void loadCycleIntoEditor(cycleId);
             }}
             onAddTemplate={(idx) => {
               try {
@@ -4845,7 +5370,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                     <div key={favId} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                       <button
                         onClick={() => {
-                          loadIntoEditor(cloneFromLibrary(pr));
+                          void loadIntoEditor(cloneFromLibrary(pr));
                         }}
                         style={{
                           flex: 1,
@@ -4891,7 +5416,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               {plCycleList.map((c) => (
                 <button
                   key={c.meta.id}
-                  onClick={() => loadCycleIntoEditor(c.meta.id)}
+                  onClick={() => {
+                    void loadCycleIntoEditor(c.meta.id);
+                  }}
                   style={{
                     textAlign: 'left',
                     padding: '10px 12px',
@@ -4993,10 +5520,20 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
           );
         })()}
       {estep === 'weeks' && !showTableView && dir === 'bb' && program.bb && (
-        <BBEditor body={program.bb} level={program.meta.level} onChange={(bb) => update({ bb })} />
+        <BBEditor
+          key={program.meta.id}
+          body={program.bb}
+          level={program.meta.level}
+          onChange={(bb) => update({ bb })}
+        />
       )}
       {estep === 'weeks' && !showTableView && dir === 'arm' && program.arm && (
-        <ArmEditor body={program.arm} level={program.meta.level} onChange={(arm) => update({ arm })} />
+        <ArmEditor
+          key={program.meta.id}
+          body={program.arm}
+          level={program.meta.level}
+          onChange={(arm) => update({ arm })}
+        />
       )}
       {estep === 'weeks' && !showTableView && dir === 'combat' && program.combat && (
         <ArmEditor
@@ -5006,7 +5543,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
         />
       )}
       {estep === 'weeks' && !showTableView && dir === 'pl' && program.pl && (
-        <PLEditor body={program.pl} onChange={(pl) => update({ pl })} />
+        <PLEditor key={program.meta.id} body={program.pl} onChange={(pl) => update({ pl })} />
       )}
       {estep === 'weeks' && !showTableView && dir === 'hybrid' && program.hybrid && (
         <>
@@ -5143,7 +5680,12 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               </div>
             );
           })()}
-          <HybridPlanPanel program={program} onChange={(hybrid) => update({ hybrid })} onSave={handleSave} />
+          <HybridPlanPanel
+            key={program.meta.id}
+            program={program}
+            onChange={(hybrid) => update({ hybrid })}
+            onSave={handleSave}
+          />
         </>
       )}
 

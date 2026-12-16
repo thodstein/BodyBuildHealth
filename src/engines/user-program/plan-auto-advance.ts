@@ -251,12 +251,27 @@ export function syncPlanWeek(
   if (weeks <= 0) return { advanced: false, week: source.week, reason: 'no-weeks' };
   const today = isoDay(opts.today ?? localIsoDate()) ?? localIsoDate();
   const elapsed = weekDueOn(source.startDate, today) - 1;
-  const due = Math.min(weeks, source.week + Math.max(0, elapsed));
-  if (due <= source.week) return { advanced: false, week: source.week, reason: 'actual' };
+  // Программу могли сократить ниже уже опубликованной недели (было 8 из 12 — стало 6):
+  // раньше `due <= source.week` возвращал «actual» и в he_pl_runtime навсегда оставался
+  // старый payload недели 8. Клэмпим опубликованную неделю к актуальной последней и
+  // пересобираем (якорь сдвигается на её дату, как при обычном авто-переходе).
+  const clampedToShorter = source.week > weeks;
+  const due = clampedToShorter ? weeks : Math.min(weeks, source.week + Math.max(0, elapsed));
+  if (!clampedToShorter && due <= source.week) return { advanced: false, week: source.week, reason: 'actual' };
 
   // Якорь сдвигается вместе с неделей: календарь рисует контент новой недели
   // на её собственных датах, а не на датах первой.
-  const startDate = shiftIsoDate(source.startDate, 7 * (due - source.week));
+  let startDate: string;
+  if (due > source.week) {
+    startDate = shiftIsoDate(source.startDate, 7 * (due - source.week));
+  } else if (due < source.week) {
+    // Программу сократили ниже опубликованной недели: сдвиг назад поставил бы
+    // неделю 6 на даты раньше сегодня и дни выглядели бы пропущенными. Якорь —
+    // source.startDate (или сегодня, если он уже в прошлом), без отрицательного сдвига.
+    startDate = source.startDate < today ? today : source.startDate;
+  } else {
+    startDate = source.startDate;
+  }
   let built: RuntimeBuild;
   try {
     built = buildManualRuntimePayload(program, { week: due, startDate });

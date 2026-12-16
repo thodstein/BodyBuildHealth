@@ -3,12 +3,18 @@ import { createBlank } from '../../../../engines/user-program/program-store';
 import { linkDesignToProgram, designFingerprint } from '../../../../engines/periodization/designer-to-program';
 import {
   applyBridgePayloadDispatch,
-  completeAnnualBlockImport, getPendingAnnualBlock, ANNUAL_BLOCK_PENDING_KEY, CARDIO_KCAL_NOTE_KEY,
+  completeAnnualBlockImport,
+  getPendingAnnualBlock,
+  ANNUAL_BLOCK_PENDING_KEY,
+  CARDIO_KCAL_NOTE_KEY,
   type BridgeCtx,
 } from '../planner-bridge-handlers';
 import type { PlannerApply } from '../planner-bridge';
 import { annualPlanFromMacro, buildAnnualBlock } from '../../../../engines/annual-training/block-builders.engine';
-import { saveAnnualTrainingPlan, loadAnnualTrainingPlan } from '../../../../engines/annual-training/annual-training-storage';
+import {
+  saveAnnualTrainingPlan,
+  loadAnnualTrainingPlan,
+} from '../../../../engines/annual-training/annual-training-storage';
 import type { Macrocycle } from '../../../../engines/lms/macrocycle.engine';
 import { LMS_CYCLES } from '../../../../data/lms-cycles/lms-cycle-index';
 import { buildCardioCycle, saveCardioCycle, setActiveCardioCycle } from '../../../../engines/lms/cardio.engine';
@@ -29,15 +35,23 @@ function context(dir: string, update = vi.fn()): BridgeCtx {
 }
 
 function seedBlock(ctx: BridgeCtx): void {
-  ctx.program.bb!.weeks = [{
-    week: 1,
-    phase: 'accumulation',
-    deload: false,
-    sessions: [{
-      id: 'session-1', name: 'День 1', focus: '',
-      blocks: [{ id: 'block-1', type: 'compound', exerciseName: 'Жим', muscle: 'chest', role: 'primary', sets: [] }],
-    }],
-  } as any];
+  ctx.program.bb!.weeks = [
+    {
+      week: 1,
+      phase: 'accumulation',
+      deload: false,
+      sessions: [
+        {
+          id: 'session-1',
+          name: 'День 1',
+          focus: '',
+          blocks: [
+            { id: 'block-1', type: 'compound', exerciseName: 'Жим', muscle: 'chest', role: 'primary', sets: [] },
+          ],
+        },
+      ],
+    } as any,
+  ];
 }
 
 describe('planner bridge handlers', () => {
@@ -89,7 +103,12 @@ describe('planner bridge handlers', () => {
     const update = vi.fn();
     const ctx = context('bb', update);
     seedBlock(ctx);
-    ctx.program.bb!.weeks[0].sessions[0].blocks[0].sets = Array.from({ length: 8 }, () => ({ reps: 8, rir: 2, weight: 100, restSec: 120 }));
+    ctx.program.bb!.weeks[0].sessions[0].blocks[0].sets = Array.from({ length: 8 }, () => ({
+      reps: 8,
+      rir: 2,
+      weight: 100,
+      restSec: 120,
+    }));
     applyBridgePayloadDispatch(payload('pri', { volumeMult: 1, rirShift: 0, volumeSets: 4 }), ctx);
     const patch = update.mock.calls[0][0];
     expect(patch.bb.weeks[0].sessions[0].blocks[0].sets).toHaveLength(4);
@@ -100,7 +119,12 @@ describe('planner bridge handlers', () => {
     const update = vi.fn();
     const ctx = context('bb', update);
     seedBlock(ctx);
-    ctx.program.bb!.weeks[0].sessions[0].blocks[0].sets = Array.from({ length: 8 }, () => ({ reps: 8, rir: 2, weight: 100, restSec: 120 }));
+    ctx.program.bb!.weeks[0].sessions[0].blocks[0].sets = Array.from({ length: 8 }, () => ({
+      reps: 8,
+      rir: 2,
+      weight: 100,
+      restSec: 120,
+    }));
     ctx.program.bb!.weeks[0].deload = true;
     applyBridgePayloadDispatch(payload('pri', { volumeMult: 1, rirShift: 0, volumeSets: 2 }), ctx);
     const patch = update.mock.calls[0][0];
@@ -128,7 +152,8 @@ describe('planner bridge handlers', () => {
     expect(String(ctx.showToast.mock.calls.at(-1)?.[0] ?? '')).toContain('не применима');
   });
 
-  it('deload applies both volume and intensity reduction', () => {    const update = vi.fn();
+  it('deload applies both volume and intensity reduction', () => {
+    const update = vi.fn();
     const ctx = context('bb', update);
     seedBlock(ctx);
     ctx.program.bb!.weeks[0].sessions[0].blocks[0].sets = [
@@ -149,13 +174,20 @@ describe('planner bridge handlers', () => {
   // ── E1: pri/deload больше не «успешный тост в никуда» для ПЛ-программы ──
   function seedPLWeeks(ctx: BridgeCtx, weeks = 2) {
     ctx.program.pl = {
-      direction: 'pl', sourceCycleId: null, schedule: [], weakPoints: [],
+      direction: 'pl',
+      sourceCycleId: null,
+      schedule: [],
+      weakPoints: [],
       customWeeks: Array.from({ length: weeks }, (_, i) => ({
-        week: i + 1, phase: 'accumulation' as const, deload: false,
-        days: [{
-          name: 'День 1',
-          exercises: [{ name: 'Жим лёжа', lift: 'bench' as const, sets: [{ pct: 0.75, reps: 5, sets: 4, rir: 2 }] }],
-        }],
+        week: i + 1,
+        phase: 'accumulation' as const,
+        deload: false,
+        days: [
+          {
+            name: 'День 1',
+            exercises: [{ name: 'Жим лёжа', lift: 'bench' as const, sets: [{ pct: 0.75, reps: 5, sets: 4, rir: 2 }] }],
+          },
+        ],
       })),
     } as any;
   }
@@ -167,9 +199,9 @@ describe('planner bridge handlers', () => {
     applyBridgePayloadDispatch(payload('pri', { volumeMult: 0.5, rirShift: 1 }), ctx);
     expect(update).toHaveBeenCalled();
     const sets = update.mock.calls[0][0].pl.customWeeks[0].days[0].exercises[0].sets[0];
-    expect(sets.sets).toBe(2);      // 4 → 2
-    expect(sets.rir).toBe(3);        // 2 + 1
-    expect(sets.pct).toBe(0.75);     // вес не трогаем — в PL это % от 1RM
+    expect(sets.sets).toBe(2); // 4 → 2
+    expect(sets.rir).toBe(3); // 2 + 1
+    expect(sets.pct).toBe(0.75); // вес не трогаем — в PL это % от 1RM
     expect(ctx.showToast).toHaveBeenCalledWith(expect.stringContaining('ПЛ'));
   });
 
@@ -182,7 +214,7 @@ describe('planner bridge handlers', () => {
     expect(patch.pl.customWeeks[0].deload).toBe(true);
     expect(patch.pl.customWeeks[0].phase).toBe('deload');
     const st = patch.pl.customWeeks[0].days[0].exercises[0].sets[0];
-    expect(st.sets).toBe(3);         // ceil(4×0.6)
+    expect(st.sets).toBe(3); // ceil(4×0.6)
     expect(st.pct).toBeCloseTo(0.45, 2); // 0.75 × 0.6
     expect(st.rir).toBeGreaterThanOrEqual(3);
     // вторая неделя не тронута
@@ -217,23 +249,24 @@ describe('planner bridge handlers', () => {
     ];
     applyBridgePayloadDispatch(payload('pri', { volumeMult: 0.5, rirShift: 0 }), ctx);
     // update вызывается по одному патчу на направление (частичные патчи мержатся приёмником)
-    const merged: any = Object.assign({}, ...update.mock.calls.map(c => c[0]));
+    const merged: any = Object.assign({}, ...update.mock.calls.map((c) => c[0]));
     expect(merged.bb.weeks[0].sessions[0].blocks[0].sets).toHaveLength(1);
     expect(merged.pl.customWeeks[0].days[0].exercises[0].sets[0].sets).toBe(2);
     expect(ctx.showToast).toHaveBeenCalledWith(expect.stringContaining('ББ + ПЛ'));
   });
 
-  it('E1 deload с пустым weeks[] не заявляет «ББ» (было: update + ложный успех без изменений)', () => {
+  it('E1 deload с пустым weeks[] — no-op и для ББ, и для ПЛ (все недели не трогаем)', () => {
     const update = vi.fn();
     const ctx = context('bb', update);
     seedBlock(ctx);
     seedPLWeeks(ctx);
-    // Хаб шлёт weeks: [] — конкретные недели не выбраны. Для ББ это не «все недели» и не «успех».
+    // Хаб шлёт weeks: [] — конкретные недели не выбраны. Пустой список не должен
+    // делодить всю программу (ни ББ, ни ПЛ).
     applyBridgePayloadDispatch(payload('deload', { weeks: [], volumeMult: 0.5, rirShift: 1 }), ctx);
-    const merged: any = Object.assign({}, ...update.mock.calls.map(c => c[0]));
-    expect(merged.bb).toBeUndefined();                       // ББ не тронут
-    expect(merged.pl?.customWeeks?.[0]?.deload).toBe(true);  // ПЛ применился
+    expect(update).not.toHaveBeenCalled();
+    expect(ctx.program.pl!.customWeeks![0].deload).toBe(false);
     const toast = String(ctx.showToast.mock.calls.at(-1)?.[0] ?? '');
+    expect(toast).toContain('ББ');
     expect(toast).toContain('ПЛ');
     expect(toast).not.toContain('(ББ + ПЛ)');
     expect(toast).toContain('недели не выбраны');
@@ -243,7 +276,12 @@ describe('planner bridge handlers', () => {
     const update = vi.fn();
     const ctx = context('bb', update);
     seedBlock(ctx);
-    ctx.program.bb!.weeks[0].sessions[0].blocks[0].sets = Array.from({ length: 4 }, () => ({ reps: 8, rir: 2, weight: 100, restSec: 120 }));
+    ctx.program.bb!.weeks[0].sessions[0].blocks[0].sets = Array.from({ length: 4 }, () => ({
+      reps: 8,
+      rir: 2,
+      weight: 100,
+      restSec: 120,
+    }));
     applyBridgePayloadDispatch(payload('pri', { volumeMult: 1, rirShift: 0, volumeSets: 12 }), ctx);
     const patch = update.mock.calls[0][0];
     expect(patch.bb.weeks[0].sessions[0].blocks[0].sets).toHaveLength(4);
@@ -254,7 +292,12 @@ describe('planner bridge handlers', () => {
     const update = vi.fn();
     const ctx = context('bb', update);
     seedBlock(ctx);
-    ctx.program.bb!.weeks[0].sessions[0].blocks[0].sets = Array.from({ length: 8 }, () => ({ reps: 8, rir: 2, weight: 100, restSec: 120 }));
+    ctx.program.bb!.weeks[0].sessions[0].blocks[0].sets = Array.from({ length: 8 }, () => ({
+      reps: 8,
+      rir: 2,
+      weight: 100,
+      restSec: 120,
+    }));
     applyBridgePayloadDispatch(payload('pri', { volumeMult: 0.5, rirShift: 0, volumeSets: 0 }), ctx);
     const patch = update.mock.calls[0][0];
     expect(patch.bb.weeks[0].sessions[0].blocks[0].sets).toHaveLength(4);
@@ -280,7 +323,10 @@ describe('planner bridge handlers', () => {
     seedBlock(ctx);
     ctx.program.bb!.weeks.push({ ...ctx.program.bb!.weeks[0], week: 2 });
     ctx.program.bb!.weeks[1].sessions[0].blocks[0].sets = Array.from({ length: 4 }, () => ({
-      reps: 3, rir: 2, weight: 140, restSec: 180,
+      reps: 3,
+      rir: 2,
+      weight: 140,
+      restSec: 180,
     }));
     applyBridgePayloadDispatch(payload('peak', { volumeMult: 0.5, rirTarget: 1 }), ctx);
     const patch = update.mock.calls[0][0];
@@ -311,7 +357,9 @@ describe('planner bridge handlers', () => {
     const update = vi.fn();
     const ctx = context('bb', update);
     seedBlock(ctx);
-    expect(() => applyBridgePayloadDispatch(payload('methodology', { methodName: 'double_progression' }), ctx)).not.toThrow();
+    expect(() =>
+      applyBridgePayloadDispatch(payload('methodology', { methodName: 'double_progression' }), ctx),
+    ).not.toThrow();
     expect(update.mock.calls[0][0].bb.progression.loadStrategy).toBe('double_progression');
     expect(() => applyBridgePayloadDispatch(payload('volume', { sets: null as any }), ctx)).not.toThrow();
   });
@@ -349,12 +397,15 @@ describe('planner bridge handlers', () => {
   it('weakpoints + диагностика: упражнения попадают в custom-ПЛ неделю 1', () => {
     const ctx = context('pl');
     ctx.program = createBlank('pl');
-    applyBridgePayloadDispatch(payload('weakpoints', {
-      groups: ['chest'],
-      plWeakPoints: [{ lift: 'bench', weakPoint: 'lockout', days: [1] }],
-      diagnosticExerciseMap: { 'bench|barpath|forward_drift': ['Жим узким хватом'] },
-      diagnosticDayMap: { 'bench|barpath|forward_drift': [3] },
-    }), ctx);
+    applyBridgePayloadDispatch(
+      payload('weakpoints', {
+        groups: ['chest'],
+        plWeakPoints: [{ lift: 'bench', weakPoint: 'lockout', days: [1] }],
+        diagnosticExerciseMap: { 'bench|barpath|forward_drift': ['Жим узким хватом'] },
+        diagnosticDayMap: { 'bench|barpath|forward_drift': [3] },
+      }),
+      ctx,
+    );
     const applied = ctx.onChange.mock.calls[0][0];
     expect(applied.pl.weakPoints).toEqual(['chest']);
     const week1 = applied.pl.customWeeks[0];
@@ -372,10 +423,13 @@ describe('planner bridge handlers', () => {
     prog.pl!.sourceCycleId = 'cycle-01';
     prog.pl!.customWeeks = undefined as any;
     ctx.program = prog;
-    applyBridgePayloadDispatch(payload('weakpoints', {
-      groups: ['back'],
-      diagnosticExerciseMap: { 'bench|barpath|forward_drift': ['Жим узким хватом'] },
-    }), ctx);
+    applyBridgePayloadDispatch(
+      payload('weakpoints', {
+        groups: ['back'],
+        diagnosticExerciseMap: { 'bench|barpath|forward_drift': ['Жим узким хватом'] },
+      }),
+      ctx,
+    );
     const applied = ctx.onChange.mock.calls[0][0];
     expect(applied.pl.weakPoints).toEqual(['back']);
     expect(applied.pl.customWeeks).toBeUndefined();
@@ -385,10 +439,13 @@ describe('planner bridge handlers', () => {
   it('валидация имён: несуществующие в каталоге пропускаются с тостом (без сырых строк в плане)', () => {
     const ctx = context('pl');
     ctx.program = createBlank('pl');
-    applyBridgePayloadDispatch(payload('weakpoints', {
-      groups: ['chest'],
-      diagnosticExerciseMap: { 'bench|lockout': ['Жим с паузой', 'Фейковое упражнение XYZ', 'планка-самолифт'] },
-    }), ctx);
+    applyBridgePayloadDispatch(
+      payload('weakpoints', {
+        groups: ['chest'],
+        diagnosticExerciseMap: { 'bench|lockout': ['Жим с паузой', 'Фейковое упражнение XYZ', 'планка-самолифт'] },
+      }),
+      ctx,
+    );
     const applied = ctx.onChange.mock.calls[0][0];
     const names = applied.pl.customWeeks[0].days.flatMap((d: any) => d.exercises.map((e: any) => e.name));
     expect(names).toContain('Жим с паузой');
@@ -397,7 +454,8 @@ describe('planner bridge handlers', () => {
     expect(ctx.showToast).toHaveBeenCalledWith(expect.stringContaining('пропущены нераспознанные'));
   });
 
-  it('weakpoints без диагностики сохраняет прежнее поведение (только группы)', () => {    const ctx = context('pl');
+  it('weakpoints без диагностики сохраняет прежнее поведение (только группы)', () => {
+    const ctx = context('pl');
     ctx.program = createBlank('pl');
     applyBridgePayloadDispatch(payload('weakpoints', { groups: ['legs'] }), ctx);
     const applied = ctx.onChange.mock.calls[0][0];
@@ -408,13 +466,18 @@ describe('planner bridge handlers', () => {
   it('P5: diagnosticProtocolMap — вставляется показанный протокол, не фикс', () => {
     const ctx = context('pl');
     ctx.program = createBlank('pl');
-    applyBridgePayloadDispatch(payload('weakpoints', {
-      groups: ['chest'],
-      diagnosticExerciseMap: { 'bench|lockout': ['Жим с паузой'] },
-      diagnosticProtocolMap: { 'Жим с паузой': { pct: 0.7, reps: 8, sets: 4, rir: 1 } },
-    }), ctx);
+    applyBridgePayloadDispatch(
+      payload('weakpoints', {
+        groups: ['chest'],
+        diagnosticExerciseMap: { 'bench|lockout': ['Жим с паузой'] },
+        diagnosticProtocolMap: { 'Жим с паузой': { pct: 0.7, reps: 8, sets: 4, rir: 1 } },
+      }),
+      ctx,
+    );
     const applied = ctx.onChange.mock.calls[0][0];
-    const ex = applied.pl.customWeeks[0].days.flatMap((d: any) => d.exercises).find((e: any) => e.name === 'Жим с паузой');
+    const ex = applied.pl.customWeeks[0].days
+      .flatMap((d: any) => d.exercises)
+      .find((e: any) => e.name === 'Жим с паузой');
     expect(ex).toBeTruthy();
     expect(ex.sets[0]).toMatchObject({ pct: 0.7, reps: 8, sets: 4, rir: 1 });
   });
@@ -422,13 +485,18 @@ describe('planner bridge handlers', () => {
   it('P5: битая protocol-карта и мусорные числа — fallback 3×10@60% RIR2', () => {
     const ctx = context('pl');
     ctx.program = createBlank('pl');
-    applyBridgePayloadDispatch(payload('weakpoints', {
-      groups: [],
-      diagnosticExerciseMap: { 'bench|lockout': ['Жим узким хватом'] },
-      diagnosticProtocolMap: { 'Жим узким хватом': { pct: NaN, reps: 999, sets: -2, rir: 'x' } },
-    }), ctx);
+    applyBridgePayloadDispatch(
+      payload('weakpoints', {
+        groups: [],
+        diagnosticExerciseMap: { 'bench|lockout': ['Жим узким хватом'] },
+        diagnosticProtocolMap: { 'Жим узким хватом': { pct: NaN, reps: 999, sets: -2, rir: 'x' } },
+      }),
+      ctx,
+    );
     const applied = ctx.onChange.mock.calls[0][0];
-    const ex = applied.pl.customWeeks[0].days.flatMap((d: any) => d.exercises).find((e: any) => e.name === 'Жим узким хватом');
+    const ex = applied.pl.customWeeks[0].days
+      .flatMap((d: any) => d.exercises)
+      .find((e: any) => e.name === 'Жим узким хватом');
     expect(ex).toBeTruthy();
     // NaN→дефолт, выход за границы→кламп (reps ≤30, sets ≥1): ничего не бросает
     expect(ex.sets[0]).toMatchObject({ pct: 0.6, reps: 30, sets: 1, rir: 2 });
@@ -437,24 +505,32 @@ describe('planner bridge handlers', () => {
   it('P2/P4: weakSide +1 унилатеральному, redBlocked стопает вставку', () => {
     const ctx = context('pl');
     ctx.program = createBlank('pl');
-    applyBridgePayloadDispatch(payload('weakpoints', {
-      groups: [],
-      diagnosticExerciseMap: { 'bench|barpath|asymmetric': ['Жим гантелей лёжа'] },
-      diagnosticWeakSide: 'right',
-    }), ctx);
+    applyBridgePayloadDispatch(
+      payload('weakpoints', {
+        groups: [],
+        diagnosticExerciseMap: { 'bench|barpath|asymmetric': ['Жим гантелей лёжа'] },
+        diagnosticWeakSide: 'right',
+      }),
+      ctx,
+    );
     const applied = ctx.onChange.mock.calls[0][0];
-    const ex = applied.pl.customWeeks[0].days.flatMap((d: any) => d.exercises).find((e: any) => String(e.name).startsWith('Жим гантелей лёжа'));
+    const ex = applied.pl.customWeeks[0].days
+      .flatMap((d: any) => d.exercises)
+      .find((e: any) => String(e.name).startsWith('Жим гантелей лёжа'));
     expect(ex).toBeTruthy();
     expect(ex.name).toContain('правая');
     expect(ex.sets[0].sets).toBe(4);
 
     const ctx2 = context('pl');
     ctx2.program = createBlank('pl');
-    applyBridgePayloadDispatch(payload('weakpoints', {
-      groups: ['chest'],
-      diagnosticExerciseMap: { 'bench|lockout': ['Жим с паузой'] },
-      redBlocked: true,
-    }), ctx2);
+    applyBridgePayloadDispatch(
+      payload('weakpoints', {
+        groups: ['chest'],
+        diagnosticExerciseMap: { 'bench|lockout': ['Жим с паузой'] },
+        redBlocked: true,
+      }),
+      ctx2,
+    );
     const applied2 = ctx2.onChange.mock.calls[0][0];
     const names2 = applied2.pl.customWeeks[0].days.flatMap((d: any) => d.exercises.map((e: any) => e.name));
     expect(names2).not.toContain('Стоп-упражнение');
@@ -463,12 +539,19 @@ describe('planner bridge handlers', () => {
 });
 
 describe('annual_block bridge (блок года → редактор → обратно)', () => {
-  beforeEach(() => { try { localStorage.clear(); } catch { /* ignore */ } });
+  beforeEach(() => {
+    try {
+      localStorage.clear();
+    } catch {
+      /* ignore */
+    }
+  });
 
   const CYCLE_ID = LMS_CYCLES[0]?.meta.id ?? 'cycle-01';
   const macro: Macrocycle = {
     blocks: [{ phase: 'endurance', weeks: 6, weekOffset: 1, kind: 'SRC', cycleId: CYCLE_ID, description: 'Тест' }],
-    totalWeeks: 6, rationale: [],
+    totalWeeks: 6,
+    rationale: [],
   };
 
   it('annual_block с программой: загружает в редактор и ставит pending-ссылку', () => {
@@ -530,7 +613,10 @@ describe('annual_block bridge (блок года → редактор → обр
     const plan = annualPlanFromMacro(macro);
     const built = buildAnnualBlock(plan.blocks[0], plan, macro, { daysPerWeek: 4 });
     saveAnnualTrainingPlan({ ...plan, blocks: [built] });
-    localStorage.setItem(ANNUAL_BLOCK_PENDING_KEY, JSON.stringify({ blockKey: built.ref.blockKey, programId: 'other-program', ts: Date.now() }));
+    localStorage.setItem(
+      ANNUAL_BLOCK_PENDING_KEY,
+      JSON.stringify({ blockKey: built.ref.blockKey, programId: 'other-program', ts: Date.now() }),
+    );
     const prog = createBlank('bb');
     prog.meta.title = 'Не та программа';
     expect(completeAnnualBlockImport(prog)).toBe(false);
@@ -554,7 +640,9 @@ describe('planner bridge — cardio/design/limiter handlers', () => {
       localStorage.removeItem(CYCLE_KEY);
       localStorage.removeItem(ACTIVE_KEY);
       localStorage.removeItem(CARDIO_KCAL_NOTE_KEY);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   });
 
   it('cardio: активный цикл → заметка в localStorage + toast с ккал/нед', () => {
@@ -590,8 +678,13 @@ describe('planner bridge — cardio/design/limiter handlers', () => {
     const ctx = context('bb', update);
     seedBlock(ctx);
     const design = {
-      id: 'design-1', name: 'Мой макроцикл', totalWeeks: 8, sport: 'bodybuilding', goal: 'hypertrophy',
-      createdAt: '2026-08-18', updatedAt: '2026-08-18',
+      id: 'design-1',
+      name: 'Мой макроцикл',
+      totalWeeks: 8,
+      sport: 'bodybuilding',
+      goal: 'hypertrophy',
+      createdAt: '2026-08-18',
+      updatedAt: '2026-08-18',
       blocks: [
         { id: 'b1', phaseKey: 'accumulation_hypertrophy', startWeek: 1, endWeek: 4, notes: '' },
         { id: 'b2', phaseKey: 'peaking', startWeek: 5, endWeek: 8, notes: '' },
@@ -610,11 +703,14 @@ describe('planner bridge — cardio/design/limiter handlers', () => {
     const ctx = context('bb');
     (ctx.program as any).bb = undefined;
     const design = {
-      id: 'design-2', name: 'Год', totalWeeks: 52, sport: 'bodybuilding', goal: 'hypertrophy',
-      createdAt: '2026-08-18', updatedAt: '2026-08-18',
-      blocks: [
-        { id: 'b1', phaseKey: 'accumulation_hypertrophy', startWeek: 1, endWeek: 52, notes: '' },
-      ],
+      id: 'design-2',
+      name: 'Год',
+      totalWeeks: 52,
+      sport: 'bodybuilding',
+      goal: 'hypertrophy',
+      createdAt: '2026-08-18',
+      updatedAt: '2026-08-18',
+      blocks: [{ id: 'b1', phaseKey: 'accumulation_hypertrophy', startWeek: 1, endWeek: 52, notes: '' }],
     } as any;
     expect(applyBridgePayloadDispatch(payload('design', { design, fillExercises: false }), ctx)).toBe(true);
     const created = ctx.onChange.mock.calls[0][0];
@@ -624,10 +720,22 @@ describe('planner bridge — cardio/design/limiter handlers', () => {
 
   it('limiter: добавляет выбранные упражнения с категорийным протоколом в custom-ПЛ', () => {
     const onChange = vi.fn();
-    const ctx: BridgeCtx = { program: createBlank('pl'), dir: 'pl', update: vi.fn(), onChange, showToast: vi.fn(), tprofile: {} as BridgeCtx['tprofile'] };
+    const ctx: BridgeCtx = {
+      program: createBlank('pl'),
+      dir: 'pl',
+      update: vi.fn(),
+      onChange,
+      showToast: vi.fn(),
+      tprofile: {} as BridgeCtx['tprofile'],
+    };
     const limiterData = {
       limiterExerciseMap: { 'squat|speed_strength|speed_squat_start': ['Присед на ящик (box squat)'] },
-      limiterProtocolMap: { 'squat|speed_strength|speed_squat_start': { protocol: { sets: 8, reps: 2, pct: 0.55, rir: 3 }, category: 'speed_strength' } },
+      limiterProtocolMap: {
+        'squat|speed_strength|speed_squat_start': {
+          protocol: { sets: 8, reps: 2, pct: 0.55, rir: 3 },
+          category: 'speed_strength',
+        },
+      },
       limiterDayMap: { 'squat|speed_strength|speed_squat_start': [1] },
     };
     expect(applyBridgePayloadDispatch(payload('limiter', limiterData), ctx)).toBe(true);
@@ -640,11 +748,23 @@ describe('planner bridge — cardio/design/limiter handlers', () => {
   });
 
   it('limiter: без customWeeks — предупреждение, без падения', () => {
-    const ctx: BridgeCtx = { program: createBlank('pl'), dir: 'pl', update: vi.fn(), onChange: vi.fn(), showToast: vi.fn(), tprofile: {} as BridgeCtx['tprofile'] };
+    const ctx: BridgeCtx = {
+      program: createBlank('pl'),
+      dir: 'pl',
+      update: vi.fn(),
+      onChange: vi.fn(),
+      showToast: vi.fn(),
+      tprofile: {} as BridgeCtx['tprofile'],
+    };
     (ctx.program as any).pl = { ...ctx.program.pl, customWeeks: [] };
     const limiterData = {
       limiterExerciseMap: { 'squat|speed_strength|speed_squat_start': ['Присед на ящик (box squat)'] },
-      limiterProtocolMap: { 'squat|speed_strength|speed_squat_start': { protocol: { sets: 8, reps: 2, pct: 0.55, rir: 3 }, category: 'speed_strength' } },
+      limiterProtocolMap: {
+        'squat|speed_strength|speed_squat_start': {
+          protocol: { sets: 8, reps: 2, pct: 0.55, rir: 3 },
+          category: 'speed_strength',
+        },
+      },
     };
     expect(() => applyBridgePayloadDispatch(payload('limiter', limiterData), ctx)).not.toThrow();
     expect(ctx.showToast).toHaveBeenCalledWith(expect.stringContaining('пропущены'));
@@ -652,10 +772,24 @@ describe('planner bridge — cardio/design/limiter handlers', () => {
 
   it('limiter: повторная отправка не дублирует упражнение в дне (dedup)', () => {
     const onChange = vi.fn();
-    const ctx: BridgeCtx = { program: createBlank('pl'), dir: 'pl', update: vi.fn(), onChange, showToast: vi.fn(), tprofile: {} as BridgeCtx['tprofile'] };
+    const ctx: BridgeCtx = {
+      program: createBlank('pl'),
+      dir: 'pl',
+      update: vi.fn(),
+      onChange,
+      showToast: vi.fn(),
+      tprofile: {} as BridgeCtx['tprofile'],
+    };
     const limiterData = {
-      limiterExerciseMap: { 'squat|speed_strength|speed_squat_start': ['Присед на ящик (box squat)', 'Присед на ящик (box squat)'] },
-      limiterProtocolMap: { 'squat|speed_strength|speed_squat_start': { protocol: { sets: 8, reps: 2, pct: 0.55, rir: 3 }, category: 'speed_strength' } },
+      limiterExerciseMap: {
+        'squat|speed_strength|speed_squat_start': ['Присед на ящик (box squat)', 'Присед на ящик (box squat)'],
+      },
+      limiterProtocolMap: {
+        'squat|speed_strength|speed_squat_start': {
+          protocol: { sets: 8, reps: 2, pct: 0.55, rir: 3 },
+          category: 'speed_strength',
+        },
+      },
       limiterDayMap: { 'squat|speed_strength|speed_squat_start': [1, 1] },
     };
     applyBridgePayloadDispatch(payload('limiter', limiterData), ctx);
@@ -667,15 +801,26 @@ describe('planner bridge — cardio/design/limiter handlers', () => {
 
 describe('planner bridge bb_nutrition handler (ББ-план → питание, Фаза 4.25)', () => {
   const NKEY = 'he_bb_nutrition_note';
-  beforeEach(() => { try { localStorage.removeItem(NKEY); } catch { /* ignore */ } });
+  beforeEach(() => {
+    try {
+      localStorage.removeItem(NKEY);
+    } catch {
+      /* ignore */
+    }
+  });
 
   it('bb_nutrition: пишет заметку калоража/белка/трен-дней/объёма + toast', () => {
     const ctx = context('bb');
-    expect(applyBridgePayloadDispatch(payload('bb_nutrition', { kcal: 2900, proteinG: 180, trainDays: [1,3,5], weeklySets: 44, splitId: 'ppl_6' }), ctx)).toBe(true);
+    expect(
+      applyBridgePayloadDispatch(
+        payload('bb_nutrition', { kcal: 2900, proteinG: 180, trainDays: [1, 3, 5], weeklySets: 44, splitId: 'ppl_6' }),
+        ctx,
+      ),
+    ).toBe(true);
     expect(ctx.showToast).toHaveBeenCalledWith(expect.stringContaining('передан в питание'));
     const note = JSON.parse(localStorage.getItem(NKEY) ?? 'null');
     expect(note?.kcal).toBe(2900);
-    expect(note?.trainDays).toEqual([1,3,5]);
+    expect(note?.trainDays).toEqual([1, 3, 5]);
     expect(note?.weeklySets).toBe(44);
     expect(note?.text).toContain('ккал/день');
   });

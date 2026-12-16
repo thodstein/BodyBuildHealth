@@ -127,6 +127,17 @@ export function copyPlDayToWeek(weeks: PLWeek[], fromWeekIdx: number, dayIdx: nu
   return weeks.map((week, index) => (index === toWeekIdx ? { ...week, days: [...(week.days ?? []), copy] } : week));
 }
 
+/**
+ * Уменьшение числа тренировок удаляет с ХВОСТА (как обещает confirm): первая
+ * пустая/делод-сессия больше не вылетает вместо последней. Рост — через движок.
+ * Единственный источник для редактора и чек-листа качества.
+ */
+export function resizeTrainingSessionsTail(sessions: UserSession[], target: number, deload = false): UserSession[] {
+  const count = Math.max(1, Math.min(7, Math.round(target)));
+  if (sessions.length > count) return sessions.slice(0, count);
+  return resizeTrainingSessions(sessions, count, deload);
+}
+
 /** Resize a week's session list without replacing existing user content. */
 export function resizeTrainingSessions(sessions: UserSession[], target: number, deload = false): UserSession[] {
   const count = Math.max(1, Math.min(7, Math.round(target)));
@@ -288,11 +299,17 @@ export function cloneBlocksWithNewIds(blocks: UserBlock[]): UserBlock[] {
  * Свести phase/flag недели к одному источнику правды: `deload` ⇔ `phase === 'deload'`.
  * Явный патч флага главнее фазы (тумблер), смена фазы на deload включает флаг,
  * смена фазы с deload на другую — снимает.
+ *
+ * Патч, не трогающий phase/deload (заметка, настройки блока и т.п.), не сбрасывает
+ * deload у легаси/импортированной недели (`phase:'accumulation', deload:true`) —
+ * состояние нормализуется, а не теряется.
  */
 export function withPhaseFlags(
   current: Pick<UserWeek, 'phase' | 'deload'>,
   patch: { phase?: Phase; deload?: boolean },
 ): { phase: Phase; deload: boolean } {
+  const touchesFlags = patch.phase !== undefined || patch.deload !== undefined;
+  if (!touchesFlags) return normalizeWeekPhaseFlags(current);
   let phase = (patch.phase ?? current.phase) as Phase;
   if (patch.deload === true) phase = 'deload';
   else if (patch.deload === false && phase === 'deload') phase = 'accumulation';

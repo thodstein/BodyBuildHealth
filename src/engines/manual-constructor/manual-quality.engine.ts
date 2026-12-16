@@ -9,6 +9,115 @@ import { analyzeManualVolume } from './manual-volume.engine';
 import { checkSessionCap, rirProfileCheck } from '../quality-score-v2.engine';
 import { volumeRegimeOf } from '../bb/bb-ped-profile';
 import { peptideMrvMultOf } from '../bb/bb-ped-adaptation.engine';
+import { getCycleById } from '../../data/lms-cycles/lms-cycle-index';
+import { expandCycleWeeks } from '../lms/lms-to-pl';
+
+/** LMS-группы («ПР», «ЖМ», «ТГ»…) → мышечные ключи, у которых есть BB-ориентиры MEV/MAV/MRV. */
+const LMS_GROUP_TO_MUSCLE: Record<string, string> = {
+  жм: 'chest',
+  жим: 'chest',
+  грудь: 'chest',
+  пр: 'legs',
+  ноги: 'legs',
+  тг: 'back',
+  тяга: 'back',
+  спина: 'back',
+  плечи: 'shoulders',
+  руки: 'arms',
+};
+
+const KNOWN_QUALITY_MUSCLES = new Set([
+  'chest',
+  'back',
+  'legs',
+  'shoulders',
+  'arms',
+  'core',
+  'quads',
+  'hamstrings',
+  'glutes',
+  'calves',
+  'biceps',
+  'triceps',
+  'traps',
+  'forearms',
+]);
+
+function lmsGroupToMuscle(group: string): string | undefined {
+  const g = (group || '').trim().toLowerCase();
+  if (!g) return undefined;
+  if (LMS_GROUP_TO_MUSCLE[g]) return LMS_GROUP_TO_MUSCLE[g];
+  return KNOWN_QUALITY_MUSCLES.has(g) ? g : undefined;
+}
+
+/** Недельная карта подходов по мышцам (week → muscle → sets) → muscle → массив по неделям. */
+function transposeWeeklySets(perWeek: Array<Record<string, number>>): Record<string, number[]> {
+  const out: Record<string, number[]> = {};
+  if (perWeek.length === 0) return out;
+  const muscles = new Set<string>();
+  for (const wk of perWeek) for (const mu of Object.keys(wk)) muscles.add(mu);
+  for (const mu of muscles) out[mu] = perWeek.map((wk) => wk[mu] || 0);
+  return out;
+}
+
+/** Подходы по мышцам из custom-ПЛ недель (для среднего и пика). */
+function plWeeklySetsByMuscle(
+  weeks: Array<{
+    days?: Array<{ exercises?: Array<{ muscle?: string; lift?: string; sets?: Array<{ sets?: number }> }> }>;
+  }>,
+): Record<string, number[]> {
+  // PLExercise.muscle опционален: у приседания/жима/тяги без явной мышцы
+  // восстанавливаем группу по lift (как в экспорте/UI), иначе объём выпадал.
+  const liftMuscle: Record<string, string> = { squat: 'legs', bench: 'chest', dead: 'back' };
+  const perWeek: Array<Record<string, number>> = [];
+  for (const w of weeks) {
+    const weekSets: Record<string, number> = {};
+    for (const d of w.days ?? []) {
+      for (const ex of d.exercises ?? []) {
+        const lifted = (ex.lift || '').toLowerCase();
+        const mu = (ex.muscle || '').toLowerCase() || liftMuscle[lifted] || '';
+        if (!mu) continue;
+        const total = (ex.sets ?? []).reduce((s, st) => s + (Number(st?.sets) || 1), 0);
+        if (total > 0) weekSets[mu] = (weekSets[mu] || 0) + total;
+      }
+    }
+    perWeek.push(weekSets);
+  }
+  return transposeWeeklySets(perWeek);
+}
+
+/**
+ * Недели LMS-цикла (sourceCycleId без customWeeks) → подходы по мышцам.
+ * Группы цикла (ПР/ЖМ/ТГ/ОФП…) маппятся в BB-мышцы; ОФП/неизвестные не оцениваем.
+ * null — данных для честной оценки нет (цикл не найден / нет размеченных мышц).
+ */
+function lmsWeeklySetsByMuscle(cycleId: string): Record<string, number[]> | null {
+  try {
+    const cycle = getCycleById(cycleId);
+    if (!cycle) return null;
+    const expanded = expandCycleWeeks(cycle);
+    if (expanded.length === 0) return null;
+    const declared = Math.max(1, cycle.meta?.weeks || expanded.length);
+    const totalWeeks = Math.max(1, Math.min(52, Math.min(declared, expanded.length)));
+    const perWeek: Array<Record<string, number>> = [];
+    for (let wi = 0; wi < totalWeeks; wi++) {
+      const weekSets: Record<string, number> = {};
+      for (const day of expanded[wi] ?? []) {
+        for (const ex of day.exercises ?? []) {
+          const mu = lmsGroupToMuscle(ex.group ?? '');
+          if (!mu) continue;
+          const total = (ex.sets ?? []).reduce((s, st) => s + Math.max(1, Number(st?.sets) || 1), 0);
+          if (total > 0) weekSets[mu] = (weekSets[mu] || 0) + total;
+        }
+      }
+      perWeek.push(weekSets);
+    }
+    const out = transposeWeeklySets(perWeek);
+    return Object.keys(out).length > 0 ? out : null;
+  } catch {
+    return null;
+  }
+}
 
 export interface PlanQualityResult {
   score: number;
@@ -103,15 +212,25 @@ export function computePlanQualityFor(
     }
   }
 
-  // PL custom: если BB-тела нет
+  // PL без BB-тела: customWeeks или LMS-цикл (sourceCycleId без customWeeks).
+  // Раньше avgSetsByMuscle для PL не заполнялся (0) → каждая мышца получала ложный
+  // «критический недогруз», а LMS-цикл вообще оценивался по пустым нулям.
+  const isPlWithoutBb = !hasPro && !directWeeks;
+  // PLProgramBody: sourceCycleId !== null = LMS-цикл (customWeeks там лишь оверлей/скелет);
+  // custom-ПЛ — только когда sourceCycleId === null.
+  const isLmsPl = isPlWithoutBb && !!program.pl?.sourceCycleId;
+  let plMuscles: Record<string, number[]> | null = null;
+  if (isPlWithoutBb && !isLmsPl && program.pl?.customWeeks?.length) {
+    plMuscles = plWeeklySetsByMuscle(program.pl.customWeeks);
+  } else if (isLmsPl && program.pl?.sourceCycleId) {
+    plMuscles = lmsWeeklySetsByMuscle(program.pl.sourceCycleId);
+  }
+  // LMS без разметки под BB-ориентиры — честное «не оценено» без ложного недогруза.
+  const lmsNotEvaluated = isLmsPl && (!plMuscles || Object.keys(plMuscles).length === 0);
+
   const peakSetsByMuscle: Record<string, number> = {};
   const avgSetsByMuscle: Record<string, number> = {};
-  if (!hasPro) {
-    for (const [mu, weeks] of Object.entries(weeklySetsByMuscle)) {
-      peakSetsByMuscle[mu] = Math.max(...weeks, 0);
-      avgSetsByMuscle[mu] = weeks.length ? Math.round(weeks.reduce((a, b) => a + b, 0) / weeks.length) : 0;
-    }
-  } else {
+  if (hasPro) {
     // PRO: per-head + effective
     for (const k of new Set([...Object.keys(peakEffective), ...Object.keys(peakDirect)])) {
       // aggregate 'shoulders' пропускаем если есть per-head дельты
@@ -122,28 +241,18 @@ export function computePlanQualityFor(
       peakSetsByMuscle[k] = Math.round(peakEffective[k] || peakDirect[k] || 0);
       avgSetsByMuscle[k] = Math.round(avgEffective[k] || 0);
     }
+  } else if (plMuscles && Object.keys(plMuscles).length > 0) {
+    for (const [mu, weeks] of Object.entries(plMuscles)) {
+      peakSetsByMuscle[mu] = Math.max(...weeks, 0);
+      avgSetsByMuscle[mu] = weeks.length ? Math.round(weeks.reduce((a, b) => a + b, 0) / weeks.length) : 0;
+    }
+  } else if (!lmsNotEvaluated) {
+    for (const [mu, weeks] of Object.entries(weeklySetsByMuscle)) {
+      peakSetsByMuscle[mu] = Math.max(...weeks, 0);
+      avgSetsByMuscle[mu] = weeks.length ? Math.round(weeks.reduce((a, b) => a + b, 0) / weeks.length) : 0;
+    }
   }
   const setsByMuscle: Record<string, number> = peakSetsByMuscle;
-  if (!hasPro && Object.values(setsByMuscle).every((v) => v === 0) && program.pl?.customWeeks) {
-    for (const m of BASE_MUSCLES) weeklySetsByMuscle[m] = [];
-    for (const w of program.pl.customWeeks) {
-      const weekSets: Record<string, number> = {};
-      for (const d of w.days ?? []) {
-        for (const ex of d.exercises ?? []) {
-          const mu = (ex.muscle || ex.lift || '').toLowerCase();
-          if (!mu) continue;
-          weekSets[mu] = (weekSets[mu] || 0) + (ex.sets?.reduce((s, st) => s + (st.sets || 1), 0) || 0);
-        }
-      }
-      for (const [mu, sets] of Object.entries(weekSets)) {
-        if (!weeklySetsByMuscle[mu]) weeklySetsByMuscle[mu] = [];
-        weeklySetsByMuscle[mu].push(sets);
-      }
-    }
-    for (const [mu, weeks] of Object.entries(weeklySetsByMuscle)) {
-      setsByMuscle[mu] = Math.max(...weeks, 0);
-    }
-  }
 
   const perMuscle: PlanQualityResult['perMuscle'] = [];
   const issues: string[] = [];
@@ -156,7 +265,9 @@ export function computePlanQualityFor(
   const labMult = opts?.labMult ?? 1;
   const division =
     opts?.division || (program.meta.direction === 'pl' ? 'pl' : program.meta.direction === 'bb' ? 'bb' : undefined);
-  const isPL = division === 'pl' || (!division && !!program.pl?.customWeeks && !program.bb && !program.arm);
+  const isPL =
+    division === 'pl' ||
+    (!division && (!!program.pl?.customWeeks || !!program.pl?.sourceCycleId) && !program.bb && !program.arm);
 
   for (const [muscle, peak] of Object.entries(setsByMuscle)) {
     const lm = getVolumeLandmarks(level, muscle);
@@ -252,7 +363,10 @@ export function computePlanQualityFor(
       /* V2 — advisory, не роняем базовый скор */
     }
   }
-  if (perMuscle.length === 0) {
+  if (lmsNotEvaluated) {
+    issues.push('ℹ PL-цикл LMS: объём не оценён — нет мышечной разметки под BB-ориентиры (без штрафа)');
+  }
+  if (perMuscle.length === 0 && !lmsNotEvaluated) {
     issues.push('⚠ Программа пуста — добавьте упражнения');
     totalScore = 0;
   }

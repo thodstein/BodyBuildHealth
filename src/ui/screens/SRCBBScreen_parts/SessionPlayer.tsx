@@ -155,7 +155,7 @@ import {
   timerAnimationStyle,
 } from './session-player/player-constants';
 import { formatPlates, tempoText } from './session-player/player-format';
-import { planIsBodyweight } from './session-player/plan-guards';
+import { planIsBodyweight, resolveRestSeconds } from './session-player/plan-guards';
 import { clearRestTimerKeyFor, loadResumeDraft } from './session-player/resume-draft';
 import { withoutSetNumber } from './session-player/session-totals';
 
@@ -241,12 +241,40 @@ const ROW: React.CSSProperties = {
   borderBottom: '1px solid rgba(255,255,255,0.04)',
 };
 
+/** Отдых из плана: явный 0 — «без отдыха», отсутствующее/битое значение — дефолт (90 с). */
+export function planRestSec(value: unknown, fallback = 90): number {
+  return validPlanRestSec(value) ?? fallback;
+}
+
+function validPlanRestSec(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+/** AMRAP-цель подхода: reps — нижняя граница/0, фактические повторы вводит пользователь. */
+export function isAmrapTarget(
+  target: { reps?: number; setKind?: string; amrap?: boolean } | null | undefined,
+): boolean {
+  if (!target) return false;
+  return target.amrap === true || target.setKind === 'amrap';
+}
+
+/** Подпись цели повторов: для AMRAP не показываем обманный «0». */
+export function targetRepsLabel(
+  target: { reps?: number; setKind?: string; amrap?: boolean } | null | undefined,
+): string {
+  return isAmrapTarget(target) ? 'AMRAP' : String(target?.reps ?? 0);
+}
+
 export interface PlayerSet {
   weight: number;
   reps: number;
   rir: number;
   tempo?: string | TempoPhase;
   technique?: string;
+  /** Тип подхода (amrap/emom/…) из runtime; не теряем при показе и логировании. */
+  setKind?: string;
+  /** AMRAP-цель: reps — нижняя граница/0; фактические повторы вводит пользователь. */
+  amrap?: boolean;
   /** Плановый отдых конкретного подхода (сек) из he_pl_runtime v2. */
   restSeconds?: number;
   /** G9: секунды удержания изометрии (1..600) — поле «секунды удержания» в плеере. */
@@ -638,6 +666,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
   const [restEndAt, setRestEndAt] = useState<number>(0);
   const [restPausedSec, setRestPausedSec] = useState<number>(0);
   const [restTotalSec, setRestTotalSec] = useState<number>(0);
+  // Индекс подхода, к которому относится текущий/последний отдых: горячая клавиша «r»
+  // и восстановление после kill не должны откатываться на restSeconds первого подхода.
+  const timerSetIdxRef = useRef<number>(-1);
   // Баннер «сигнал отдыха не сработает»: проверяется на входе в основную часть.
   // dismiss скрывает его до конца сессии (ref, а не state — чтобы эффект проверки
   // не показывал его заново после каждого ре-рендера).
@@ -915,21 +946,20 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
     window.speechSynthesis.speak(utterance);
   };
 
-  const currentRestSec = useMemo(() => {
-    const base =
-      timerExIdx >= 0 && day?.exercises[timerExIdx]?.restSec
-        ? day.exercises[timerExIdx].restSec
-        : timerPreset === 'custom'
-          ? customRestSec
-          : 90;
-    return base + restAddSec;
-  }, [timerExIdx, day, timerPreset, customRestSec, restAddSec]);
-
   /**
    * Завершение отдыха: side-effects (вибро/звук/голос/история) — один раз,
    * state родителя меняется только здесь (а не каждую секунду).
    */
   const completeRest = () => {
+    const restDuration = restTotalSec;
+    // Явный 0/отсутствующий отдых: не звучим, не вибрируем и не пишем историю.
+    if (!(restDuration > 0)) {
+      setTimerRunning(false);
+      setRestEndAt(0);
+      setRestPausedSec(0);
+      void cancelLocalNotification(REST_NOTIFICATION_ID);
+      return;
+    }
     setTimerRunning(false);
     setRestEndAt(0);
     setRestPausedSec(0);
@@ -970,10 +1000,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
       }
     // Голосовое уведомление
     if (timerSoundSettings.voice) speakRestComplete(timerExIdx);
-    // Запись в историю отдыха
+    // Запись в историю отдыха: фактическая длительность этого отдыха (restTotalSec),
+    // а не restSec упражнения/текущего пресета — у подхода свой restSeconds.
     if (timerExIdx >= 0 && day?.exercises[timerExIdx]) {
       const ex = day.exercises[timerExIdx];
-      const restDuration = day.exercises[timerExIdx]?.restSec || currentRestSec;
       setRestHistory((prev) => [
         ...prev,
         {
@@ -1021,17 +1051,20 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
 
   const getRestTime = useCallback(
     (ei: number, si?: number): number => {
-      if (timerPreset === 'custom') return customRestSec;
       const ex = day?.exercises[ei];
       if (!ex) return 90;
       const canonMuscle = normalizeBBMuscle(ex.muscle || ex.muscleGroup || '');
       const isCompound = ['chest', 'back', 'quads', 'hamstrings', 'shoulders', 'legs', 'glutes'].includes(canonMuscle);
-      if (timerPreset === 'compound') return isCompound ? 180 : 90;
-      if (timerPreset === 'isolation') return isCompound ? 120 : 60;
-      if (timerPreset === 'pump') return 45;
-      const setRest = si != null ? ex.targetSets?.[si]?.restSeconds : ex.targetSets?.[0]?.restSeconds;
-      if (Number.isFinite(setRest) && (setRest as number) > 0) return setRest as number;
-      return ex.restSec || 90;
+      // План главнее пресета (см. resolveRestSeconds): ручной планировщик задаёт
+      // restSeconds подхода / restSec упражнения — они должны работать по умолчанию,
+      // а «Силовой/Изоляция/Пампинг» — фолбэк, когда план отдых не указал.
+      return resolveRestSeconds({
+        preset: timerPreset,
+        customRestSec,
+        setRestSeconds: si != null ? ex.targetSets?.[si]?.restSeconds : ex.targetSets?.[0]?.restSeconds,
+        exerciseRestSec: ex.restSec,
+        isCompound,
+      });
     },
     [day, timerPreset, customRestSec],
   );
@@ -1080,6 +1113,19 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
     );
   }, []);
 
+  /** Остановить отдых (пропуск/явный ноль): гасим таймер, уведомление и виджет. */
+  const skipRestTimer = useCallback(() => {
+    setTimerRunning(false);
+    setRestEndAt(0);
+    setRestPausedSec(0);
+    setTimerExIdx(-1);
+    timerSetIdxRef.current = -1;
+    // Пропущенный отдых не должен «догонять» уведомлением в фоне.
+    void cancelLocalNotification(REST_NOTIFICATION_ID);
+    // И не должен продолжать тикать на homescreen-таймере.
+    void widgetTimerCommand('reset', 0);
+  }, []);
+
   const startRestTimer = useCallback(
     (ei: number, si?: number) => {
       // В режиме суперсета или круга проверяем границы КОНКРЕТНОЙ суперсет-группы (P1-22:
@@ -1098,6 +1144,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
             const rest = circuitMode ? 0 : getSupersetRestTime();
             if (rest > 0) {
               const endAt = Date.now() + rest * 1000;
+              timerSetIdxRef.current = si ?? -1;
               setTimerExIdx(ei);
               setRestTotalSec(rest);
               setRestPausedSec(rest);
@@ -1106,13 +1153,26 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               // Уведомление об окончании отдыха — в фоне (APK); web/TG — no-op.
               scheduleRestNotification(endAt);
               void widgetTimerCommand('preset', rest);
+            } else {
+              // Круг без отдыха: явный 0 не должен оставлять прошлый таймер/сигнал.
+              setRestTotalSec(0);
+              skipRestTimer();
             }
             return;
           }
         }
       }
       const rest = getRestTime(ei, si);
+      if (!(rest > 0)) {
+        // Явный отдых 0 (restSeconds подхода / restSec упражнения / custom=0):
+        // таймер не стартует, уведомление не ставится, история не пишется.
+        setRestAddSec(0);
+        setRestTotalSec(0);
+        skipRestTimer();
+        return;
+      }
       const endAt = Date.now() + rest * 1000;
+      timerSetIdxRef.current = si ?? -1;
       setTimerExIdx(ei);
       setRestAddSec(0);
       setRestTotalSec(rest);
@@ -1128,19 +1188,17 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
         /* web/TG no-op */
       }
     },
-    [day, getRestTime, supersetMode, circuitMode, supersetExercises, getSupersetRestTime, scheduleRestNotification],
+    [
+      day,
+      getRestTime,
+      supersetMode,
+      circuitMode,
+      supersetExercises,
+      getSupersetRestTime,
+      scheduleRestNotification,
+      skipRestTimer,
+    ],
   );
-
-  const skipRestTimer = useCallback(() => {
-    setTimerRunning(false);
-    setRestEndAt(0);
-    setRestPausedSec(0);
-    setTimerExIdx(-1);
-    // Пропущенный отдых не должен «догонять» уведомлением в фоне.
-    void cancelLocalNotification(REST_NOTIFICATION_ID);
-    // И не должен продолжать тикать на homescreen-таймере.
-    void widgetTimerCommand('reset', 0);
-  }, []);
 
   /** «+15с» из нижней панели: продлеваем конец/длительность без тика. */
   const addRest15 = useCallback(() => {
@@ -1251,6 +1309,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
     setRestPausedSec(0);
     setRestTotalSec(0);
     setTimerExIdx(-1);
+    timerSetIdxRef.current = -1;
     setSessionPaused(false);
     setInterExPausedSec(0);
     void cancelLocalNotification(REST_NOTIFICATION_ID);
@@ -1910,7 +1969,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
       if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         if (timerRunning) skipRestTimer();
-        else if (timerExIdx >= 0) startRestTimer(timerExIdx);
+        else if (timerExIdx >= 0)
+          startRestTimer(timerExIdx, timerSetIdxRef.current >= 0 ? timerSetIdxRef.current : undefined);
       }
     };
     window.addEventListener('keydown', handler);
@@ -1970,6 +2030,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
           remainingSec,
           running: timerRunning,
           timerExIdx,
+          timerSetIdx: timerSetIdxRef.current,
+          totalSec: restTotalSec,
           restAddSec,
           savedAt: Date.now(),
         }),
@@ -2215,6 +2277,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
             ...(draft.reps != null ? { reps: draft.reps } : {}),
           }
         : a0Raw;
+    // Цель AMRAP не имеет численного плана: 0 — не «ноль повторов», а маркер
+    // «сделай максимум». Лог без фактических повторов не пишем (без выдуманных чисел).
+    if (isAmrapTarget(t) && !(Number(a0.reps) > 0)) {
+      setLogError({ key: keyFor(ei, si), msg: 'AMRAP: укажите фактические повторы подхода' });
+      return false;
+    }
     // RPE пишем только измеренный: явно введённый или пересчитанный из ВВЕДЁННОГО RIR.
     // За ввод считаем `actual` (или явный override), а не `vals`: там лежит ещё и
     // подсказка из прошлой тренировки, и плановый RIR — прескрипция, а не факт.
@@ -2369,9 +2437,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
         return { ...prev, [String(ei)]: { completed: Math.min(completed + 1, total), total } };
       });
     }
-    // авто-старт таймера отдыха после подхода
+    // авто-старт таймера отдыха после подхода (отдых берём у ЭТОГО подхода)
     if (autoStartRest) {
-      startRestTimer(ei);
+      startRestTimer(ei, si);
     }
     return true;
   };
@@ -2791,12 +2859,16 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
           const savedAt = Number(t.savedAt) || 0;
           const elapsedSec = t.running && savedAt > 0 ? Math.max(0, (Date.now() - savedAt) / 1000) : 0;
           const remaining = t.running ? Math.max(0, storedRemaining - elapsedSec) : storedRemaining;
-          // Полная длительность — для прогресс-бара; в старом формате её нет,
-          // поэтому берём остаток (бар начнётся с 0, но цифры честные).
-          setRestTotalSec(Math.max(1, Math.round(storedRemaining)));
+          // Полная длительность — для прогресс-бара и истории отдыха; в старом
+          // формате её нет, поэтому берём остаток (бар начнётся с 0, но цифры честные).
+          const storedTotal = Number(t.totalSec);
+          setRestTotalSec(
+            Number.isFinite(storedTotal) && storedTotal > 0 ? storedTotal : Math.max(1, Math.round(storedRemaining)),
+          );
           setRestPausedSec(Math.round(remaining));
           setRestAddSec(typeof t.restAddSec === 'number' ? t.restAddSec : 0);
           setTimerExIdx(typeof t.timerExIdx === 'number' ? t.timerExIdx : -1);
+          timerSetIdxRef.current = typeof t.timerSetIdx === 'number' ? t.timerSetIdx : -1;
           if (t.running && remaining > 0) {
             const endAt = Date.now() + remaining * 1000;
             setRestEndAt(endAt);
@@ -2829,6 +2901,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
           setRestEndAt(endAt);
           setRestTotalSec(rc.totalSec || remaining);
           setTimerExIdx(rc.timerExIdx);
+          timerSetIdxRef.current = -1;
           setRestAddSec(rc.restAddSec);
           setTimerRunning(true);
           // Сигнал 8801 сняли на pause/finish до kill — ставим заново.
@@ -2844,6 +2917,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
         setRestPausedSec(rc.pausedSec);
         setRestTotalSec(rc.totalSec || rc.pausedSec);
         setTimerExIdx(rc.timerExIdx);
+        timerSetIdxRef.current = -1;
         setRestAddSec(rc.restAddSec);
         setRestEndAt(0);
         setTimerRunning(false);
@@ -2930,6 +3004,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
       setRestPausedSec(0);
       setRestTotalSec(0);
       setTimerExIdx(-1);
+      timerSetIdxRef.current = -1;
       setRestAddSec(0);
       setSessionTimerRunning(false);
       setSessionClock({ baseSec: 0, runningSince: null });
@@ -4239,7 +4314,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               const totalSets = work.reduce((s, ex) => s + ex.targetSets.length, 0);
               // Оценка времени, а не факт: отдых без restSec — тот же дефолт 90 с, что и у
               // таймера отдыха, иначе подпись «~N мин» обещала бы не то, что покажет таймер.
-              const avgRest = work.length ? work.reduce((s, ex) => s + (ex.restSec || 90), 0) / work.length : 90;
+              const avgRest = work.length
+                ? work.reduce((s, ex) => s + planRestSec(ex.restSec, 90), 0) / work.length
+                : 90;
               const estMin = Math.round((totalSets * (45 + avgRest) + 300) / 60); // 45с на подход + отдых + 5 мин разминка
               return (
                 <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
@@ -4301,7 +4378,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 (s, ex) => s + ex.targetSets.reduce((ss, st) => ss + (st.weight || 0) * (st.reps || 0), 0),
                 0,
               );
-              const knownRest = work.map((ex) => Number(ex.restSec)).filter((n) => Number.isFinite(n) && n > 0);
+              const knownRest = work
+                .map((ex) => validPlanRestSec(ex.restSec))
+                .filter((n): n is number => n !== undefined);
               // План без restSec не получает «~90с»: незаданный отдых не выдумываем.
               const avgRest =
                 knownRest.length > 0 ? Math.round(knownRest.reduce((a, b) => a + b, 0) / knownRest.length) : null;
@@ -4331,7 +4410,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       {day.exercises.map((ex, ei) => {
                         const setsStr = ex.targetSets
                           .map(
-                            (s, si) => (si === 0 ? '' : si === ex.targetSets.length - 1 ? ' × ' : ' · ') + `${s.reps}`,
+                            (s, si) =>
+                              (si === 0 ? '' : si === ex.targetSets.length - 1 ? ' × ' : ' · ') + targetRepsLabel(s),
                           )
                           .join('');
                         const firstW = ex.targetSets[0]?.weight;
@@ -4394,7 +4474,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             </div>
                             <div style={{ fontSize: 10, color: '#fff', whiteSpace: 'nowrap' }}>RIR {rirStr ?? '—'}</div>
                             <div style={{ fontSize: 10, color: '#fff', whiteSpace: 'nowrap' }}>
-                              {Number(ex.restSec) > 0 ? `~${ex.restSec}с` : 'отдых —'}
+                              {validPlanRestSec(ex.restSec) !== undefined ? `~${ex.restSec}с` : 'отдых —'}
                             </div>
                           </div>
                         );
@@ -6129,7 +6209,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     const w = t0.weight === tLast.weight ? `${t0.weight}` : `${t0.weight}–${tLast.weight}`;
                     return (
                       <div data-pl="ex-summary" style={{ fontSize: 10, color: '#fff', opacity: 0.72, marginTop: 3 }}>
-                        цель {ex.targetSets.length}×{t0.reps} · {w} кг
+                        цель {ex.targetSets.length}×{targetRepsLabel(t0)} · {w} кг
                       </div>
                     );
                   })()}
@@ -6319,7 +6399,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     >
                       <span style={{ color: '#fff', fontSize: 11, width: 52 }}>Сет {si + 1}</span>
                       <span style={{ color: '#fff', fontSize: 11, width: 90 }}>
-                        цель {t.weight}кг×{t.reps}@RIR{t.rir}
+                        цель {t.weight}кг×{targetRepsLabel(t)}@RIR{t.rir}
                       </span>
                       {/* G2: %1RM — цель плана, кг не пересчитываем; G15: целевая скорость (не факт). */}
                       {t.pct != null && (
@@ -6767,7 +6847,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           >
                             {logged ? '✓' : 'OK'}
                           </button>
-                          {!logged && (
+                          {!logged && !isAmrapTarget(t) && (
                             <button
                               style={{
                                 ...BTN_GHOST,
@@ -7044,27 +7124,29 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             if (a.rpe <= 7 && a.reps >= t.reps) {
                               return (
                                 <span style={{ color: '#22c55e' }}>
-                                  ✅ цель достигнута легко → след. сет {a.weight + inc}кг×{t.reps} (или +1-2 повт)
+                                  ✅ цель достигнута легко → след. сет {a.weight + inc}кг×{targetRepsLabel(t)} (или +1-2
+                                  повт)
                                 </span>
                               );
                             }
                             if (a.rpe >= 9) {
                               return (
                                 <span style={{ color: '#ef4444' }}>
-                                  ⚠ слишком тяжело → держи {a.weight}кг, добери повторы до {t.reps}
+                                  ⚠ слишком тяжело → держи {a.weight}кг, добери повторы до {targetRepsLabel(t)}
                                 </span>
                               );
                             }
                             if (a.reps < t.reps) {
                               return (
                                 <span style={{ color: '#f59e0b' }}>
-                                  🔄 недобор повт → повтори {a.weight}кг, цель {t.reps}
+                                  🔄 недобор повт → повтори {a.weight}кг, цель {targetRepsLabel(t)}
                                 </span>
                               );
                             }
                             return (
                               <span style={{ color: '#fff' }}>
-                                ➡ держи {a.weight}кг×{t.reps}, следующая неделя +{a.weight >= 40 ? 2.5 : 1}кг
+                                ➡ держи {a.weight}кг×{targetRepsLabel(t)}, следующая неделя +{a.weight >= 40 ? 2.5 : 1}
+                                кг
                               </span>
                             );
                           })()}
@@ -7143,7 +7225,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         <div key={k} style={{ ...ROW, gap: 8, alignItems: 'center', opacity: 0.82 }}>
                           <span style={{ color: 'var(--text-faint)', fontSize: 11, width: 52 }}>Сет {si + 1}</span>
                           <span style={{ color: '#fff', fontSize: 11, flex: 1, minWidth: 0 }}>
-                            {t.weight} кг × {t.reps} · RIR {t.rir}
+                            {t.weight} кг × {targetRepsLabel(t)} · RIR {t.rir}
                           </span>
                           <button
                             type="button"

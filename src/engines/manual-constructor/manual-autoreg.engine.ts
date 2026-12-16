@@ -9,8 +9,22 @@
 
 import type { UserProgram, UserWeek } from '../user-program/user-program.types';
 import type { WorkoutLog } from '../../core/types';
-import { toDailyLoads, acuteChronicRatio, weeklyMonotony, fitnessFatigue, type TrainingSession, type ACWRResult, type MonotonyResult } from '../pro/training-load.engine';
-import { autoRegulate, sessionAutoRegulate, shouldTrainToday, type AutoRegInput, type AutoRegOutput } from '../pro/autoregulation-pro.engine';
+import {
+  toDailyLoads,
+  acuteChronicRatio,
+  weeklyMonotony,
+  fitnessFatigue,
+  type TrainingSession,
+  type ACWRResult,
+  type MonotonyResult,
+} from '../pro/training-load.engine';
+import {
+  autoRegulate,
+  sessionAutoRegulate,
+  shouldTrainToday,
+  type AutoRegInput,
+  type AutoRegOutput,
+} from '../pro/autoregulation-pro.engine';
 import { buildDiaryAutoreg, type DiaryAutoregResult } from '../pro/diary-autoreg.engine';
 
 /** Готовность из профиля: 0-100, HRV ratio, sleepScore. */
@@ -30,7 +44,12 @@ export interface ReadinessSignals {
 export function analyzeTrainingLoad(
   sessions: TrainingSession[],
   referenceDate?: string,
-): { dailyLoads: ReturnType<typeof toDailyLoads>; acwr: ACWRResult; monotony: MonotonyResult; banister: ReturnType<typeof fitnessFatigue> } {
+): {
+  dailyLoads: ReturnType<typeof toDailyLoads>;
+  acwr: ACWRResult;
+  monotony: MonotonyResult;
+  banister: ReturnType<typeof fitnessFatigue>;
+} {
   const dailyLoads = toDailyLoads(sessions);
   const acwr = acuteChronicRatio(dailyLoads, referenceDate);
   const monotony = weeklyMonotony(dailyLoads, referenceDate);
@@ -45,7 +64,16 @@ export function buildAutoRegInput(
   opts?: { plannedTopSetPct?: number; plannedRIR?: number },
 ): AutoRegInput {
   const hrvRatio = signals.hrvMs && signals.hrvBaseline ? signals.hrvMs / signals.hrvBaseline : undefined;
-  const sleepScore = signals.sleepQuality != null ? Math.round((signals.sleepQuality / 10) * 100) : (signals.sleepHours != null ? (signals.sleepHours >= 7 ? 80 : signals.sleepHours >= 6 ? 60 : 40) : undefined);
+  const sleepScore =
+    signals.sleepQuality != null
+      ? Math.round((signals.sleepQuality / 10) * 100)
+      : signals.sleepHours != null
+        ? signals.sleepHours >= 7
+          ? 80
+          : signals.sleepHours >= 6
+            ? 60
+            : 40
+        : undefined;
   return {
     readiness: signals.readiness ?? 70,
     acwr,
@@ -76,15 +104,15 @@ export function applyAutoregToManualProgram(
   toWeek: number,
   autoreg: AutoRegOutput,
 ): UserProgram {
-  const weeks = (program.bb?.weeks ?? (program.hybrid?.bbWeeks as UserWeek[] | undefined));
+  const weeks = program.bb?.weeks ?? (program.hybrid?.bbWeeks as UserWeek[] | undefined);
   if (!weeks) return program;
   const clonedWeeks = JSON.parse(JSON.stringify(weeks)) as UserWeek[];
   for (const w of clonedWeeks) {
     if (w.week < fromWeek || w.week > toWeek) continue;
-    const isDeload = !!w.deload || w.phase === 'deload';
-    if (autoreg.deload && !isDeload) {
-      // Если deload триггер — помечаем неделю как deload (но не меняем фазу насильно, только объём)
-    }
+    const isDeload = !!w.deload || w.phase === 'deload' || !!w.deloadApplied;
+    // Делод-неделя уже прошла протокол (флаг/фаза/deloadApplied) — повторный вызов
+    // не должен второй раз резать подходы и масштабировать веса.
+    if (autoreg.deload && isDeload) continue;
     for (const s of w.sessions) {
       for (const b of s.blocks) {
         // Объём: корректируем кол-во сетов
@@ -113,9 +141,12 @@ export function applyAutoregToManualProgram(
         }
       }
     }
-    // Deload неделя: снижаем RIR дополнительно если deload=true
-    if (autoreg.deload && !isDeload) {
+    // Deload неделя: как в insertDeloadWeek/planner-bridge-handlers — ставим все три
+    // маркера, чтобы фаза/бейдж совпадали и повторный вызов не применил протокол снова.
+    if (autoreg.deload) {
+      w.phase = 'deload';
       w.deload = true;
+      w.deloadApplied = true;
       if (w.note) w.note += ' · Deload по ACWR/усталости';
       else w.note = 'Deload по ACWR/усталости — объём снижен';
     }
@@ -131,18 +162,20 @@ export function buildManualDiaryFeedback(
   program: UserProgram,
   historyWorkouts: WorkoutLog[],
 ): DiaryAutoregResult | null {
-  const weeks = (program.bb?.weeks ?? (program.hybrid?.bbWeeks as any[]) ?? []);
+  const weeks = program.bb?.weeks ?? (program.hybrid?.bbWeeks as any[]) ?? [];
   if (weeks.length === 0) return null;
   // Собираем план-упражнения из первой недели (для matching)
   const firstWeek = weeks[0] as UserWeek;
-  const planned = firstWeek.sessions.flatMap(s => s.blocks.map(b => ({
-    name: b.exerciseName,
-    plannedWeight: (b.sets[0]?.weight as number) || 0,
-    plannedReps: typeof b.sets[0]?.reps === 'number' ? b.sets[0].reps as number : 8,
-    plannedSets: b.sets.length,
-    plannedRir: (b.sets[0]?.rir as number) ?? 2,
-    isMain: b.type === 'compound',
-  })));
+  const planned = firstWeek.sessions.flatMap((s) =>
+    s.blocks.map((b) => ({
+      name: b.exerciseName,
+      plannedWeight: (b.sets[0]?.weight as number) || 0,
+      plannedReps: typeof b.sets[0]?.reps === 'number' ? (b.sets[0].reps as number) : 8,
+      plannedSets: b.sets.length,
+      plannedRir: (b.sets[0]?.rir as number) ?? 2,
+      isMain: b.type === 'compound',
+    })),
+  );
   return buildDiaryAutoreg({ historyWorkouts, plannedExercises: planned });
 }
 
@@ -153,7 +186,7 @@ export function applyDiaryFeedbackToProgram(
   fromWeek: number,
   toWeek: number,
 ): UserProgram {
-  const weeks = (program.bb?.weeks ?? (program.hybrid?.bbWeeks as any[]) ?? []);
+  const weeks = program.bb?.weeks ?? (program.hybrid?.bbWeeks as any[]) ?? [];
   if (weeks.length === 0) return program;
   const clonedWeeks = JSON.parse(JSON.stringify(weeks)) as UserWeek[];
   for (const w of clonedWeeks) {
@@ -175,7 +208,8 @@ export function applyDiaryFeedbackToProgram(
             while (b.sets.length < adj.adjustedSets) b.sets.push({ ...tmpl });
           }
         }
-        if (adj.note && !b.comment?.includes('Diary')) b.comment = b.comment ? `${b.comment} · 📓 ${adj.note}` : `📓 ${adj.note}`;
+        if (adj.note && !b.comment?.includes('Diary'))
+          b.comment = b.comment ? `${b.comment} · 📓 ${adj.note}` : `📓 ${adj.note}`;
       }
     }
   }
@@ -197,15 +231,32 @@ export function suggestDeload(
   monotony: MonotonyResult,
   signals: ReadinessSignals,
   plateauWarnings: string[] = [],
-): { shouldDeload: boolean; reason: string; severity: 'info'|'warning'|'error' } {
+): { shouldDeload: boolean; reason: string; severity: 'info' | 'warning' | 'error' } {
   const reasons: string[] = [];
-  let severity: 'info'|'warning'|'error' = 'info';
-  if (acwr.zone === 'dangerous') { reasons.push(`ACWR ${acwr.ratio} dangerous`); severity = 'error'; }
-  else if (acwr.zone === 'caution') { reasons.push(`ACWR ${acwr.ratio} caution`); severity = 'warning'; }
-  if (monotony.monotony > 2) { reasons.push(`Monotony ${monotony.monotony} >2`); severity = severity === 'info' ? 'warning' : severity; }
-  if ((signals.fatigue ?? 0) > 75) { reasons.push(`Fatigue ${signals.fatigue}>75`); severity = 'error'; }
-  if ((signals.lastVelocityLossPct ?? 0) > 40) { reasons.push(`VLoss ${signals.lastVelocityLossPct}% >40`); severity = 'error'; }
-  if (plateauWarnings.length > 0) { reasons.push(`${plateauWarnings.length} плато`); severity = severity === 'info' ? 'warning' : severity; }
+  let severity: 'info' | 'warning' | 'error' = 'info';
+  if (acwr.zone === 'dangerous') {
+    reasons.push(`ACWR ${acwr.ratio} dangerous`);
+    severity = 'error';
+  } else if (acwr.zone === 'caution') {
+    reasons.push(`ACWR ${acwr.ratio} caution`);
+    severity = 'warning';
+  }
+  if (monotony.monotony > 2) {
+    reasons.push(`Monotony ${monotony.monotony} >2`);
+    severity = severity === 'info' ? 'warning' : severity;
+  }
+  if ((signals.fatigue ?? 0) > 75) {
+    reasons.push(`Fatigue ${signals.fatigue}>75`);
+    severity = 'error';
+  }
+  if ((signals.lastVelocityLossPct ?? 0) > 40) {
+    reasons.push(`VLoss ${signals.lastVelocityLossPct}% >40`);
+    severity = 'error';
+  }
+  if (plateauWarnings.length > 0) {
+    reasons.push(`${plateauWarnings.length} плато`);
+    severity = severity === 'info' ? 'warning' : severity;
+  }
   const shouldDeload = reasons.length > 0 && (severity !== 'info' || reasons.length >= 2);
   const reason = shouldDeload ? reasons.join(' · ') : 'Сигналов к делоду нет (ACWR optimal, monotony норма)';
   return { shouldDeload, reason, severity };
@@ -213,15 +264,16 @@ export function suggestDeload(
 
 /** Вставить deload неделю после указанной недели (клонирует предыдущую с volume×0.5/RIR+2). */
 export function insertDeloadWeek(program: UserProgram, afterWeek: number): UserProgram {
-  const weeks = (program.bb?.weeks ?? (program.hybrid?.bbWeeks as any[]) ?? []);
+  const weeks = program.bb?.weeks ?? (program.hybrid?.bbWeeks as any[]) ?? [];
   const clonedWeeks = JSON.parse(JSON.stringify(weeks)) as UserWeek[];
-  const idx = clonedWeeks.findIndex(w => w.week === afterWeek);
+  const idx = clonedWeeks.findIndex((w) => w.week === afterWeek);
   if (idx < 0) return program;
   const src = clonedWeeks[idx];
   const deloadWeek: UserWeek = JSON.parse(JSON.stringify(src));
   deloadWeek.week = afterWeek + 1;
   deloadWeek.phase = 'deload';
   deloadWeek.deload = true;
+  deloadWeek.deloadApplied = true;
   deloadWeek.note = 'Deload (авто-рекомендация)';
   for (const s of deloadWeek.sessions) {
     for (const b of s.blocks) {
@@ -245,6 +297,9 @@ export function insertDeloadWeek(program: UserProgram, afterWeek: number): UserP
     newProg.meta.weeks = clonedWeeks.length;
   } else if (newProg.hybrid) {
     (newProg.hybrid as any).bbWeeks = clonedWeeks;
+    // Длина hybrid-плана = bbWeeks; без синхронизации validateProgram блокирует
+    // сохранение ошибкой HYBRID_WEEKS_MISMATCH.
+    (newProg.hybrid as any).weeksOverride = clonedWeeks.length;
     newProg.meta.weeks = clonedWeeks.length;
   }
   return newProg;

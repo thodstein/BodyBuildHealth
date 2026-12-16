@@ -47,10 +47,24 @@ interface Props {
 }
 
 export const ManualProgramWizard: React.FC<Props> = ({
-  open, embedded = false, step, direction, goal, level, days, weeks, pro,
-  onClose, onStep, onDirection, onGoal, onLevel, onDays, onWeeks, onCreate,
+  open,
+  embedded = false,
+  step,
+  direction,
+  goal,
+  level,
+  days,
+  weeks,
+  pro,
+  onClose,
+  onStep,
+  onDirection,
+  onGoal,
+  onLevel,
+  onDays,
+  onWeeks,
+  onCreate,
 }) => {
-  if (!open) return null;
   // Сжатие 5→3: старые 4|5 мапятся на 3 (Превью) для совместимости с сохранённым wizardStep
   const effStep: WizardStep = (step >= 3 ? 3 : step) as WizardStep;
   const STEP_TITLES = ['Тип', 'Параметры', 'Превью'] as const;
@@ -71,10 +85,15 @@ export const ManualProgramWizard: React.FC<Props> = ({
   // ББ/Powerbuilder: превью = полная сборка плана (~240 мс). Считаем в воркере,
   // иначе переход на шаг «Превью» замирал на четверть секунды (на телефоне —
   // заметно больше). `null` = превью не нужно, `loading` = считаем.
-  const [asyncPreview, setAsyncPreview] = useState<any>(() => (cheapPreview === undefined ? { kind: 'loading' } : null));
+  const [asyncPreview, setAsyncPreview] = useState<any>(() =>
+    cheapPreview === undefined ? { kind: 'loading' } : null,
+  );
 
   useEffect(() => {
-    if (cheapPreview !== undefined) { setAsyncPreview(null); return; }
+    if (cheapPreview !== undefined) {
+      setAsyncPreview(null);
+      return;
+    }
     let cancelled = false;
     setAsyncPreview({ kind: 'loading' });
     void (async () => {
@@ -83,102 +102,335 @@ export const ManualProgramWizard: React.FC<Props> = ({
         if (direction === 'bb') {
           const prog = await buildBBUserProgramFromProfileAsync({ title: 'Превью', goal, level, days, weeks, prof });
           let quality: ReturnType<typeof computePlanQualityFor> | null = null;
-          try { quality = computePlanQualityFor(prog, level); } catch {}
+          try {
+            quality = computePlanQualityFor(prog, level);
+          } catch {}
           if (cancelled) return;
           const w1 = prog.bb?.weeks[0];
-          const totalEx = prog.bb?.weeks.reduce((s, w) => s + w.sessions.reduce((ss, se) => ss + se.blocks.length, 0), 0) ?? 0;
+          const totalEx =
+            prog.bb?.weeks.reduce((s, w) => s + w.sessions.reduce((ss, se) => ss + se.blocks.length, 0), 0) ?? 0;
           const perMuscle = quality?.perMuscle.slice(0, 6) ?? [];
           setAsyncPreview({ kind: 'bb', prog, quality, w1, totalEx, perMuscle });
           return;
         }
         // hybrid
-        const bbProg = await buildBBUserProgramFromProfileAsync({ title: 'Превью hybrid', goal: 'hypertrophy', level, days: Math.max(1, days - 2), weeks, prof });
+        const bbProg = await buildBBUserProgramFromProfileAsync({
+          title: 'Превью hybrid',
+          goal: 'hypertrophy',
+          level,
+          days: Math.max(1, days - 2),
+          weeks,
+          prof,
+        });
         if (cancelled) return;
-        setAsyncPreview({ kind: 'hybrid', bbProg, info: `ПЛ ${Math.max(2, Math.min(4, days))}д + ББ ${Math.max(1, days - 2)}д` });
+        setAsyncPreview({
+          kind: 'hybrid',
+          bbProg,
+          info: `ПЛ ${Math.max(2, Math.min(4, days))}д + ББ ${Math.max(1, days - 2)}д`,
+        });
       } catch {
         if (!cancelled) setAsyncPreview({ kind: 'error' });
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [cheapPreview, direction, goal, level, days, weeks]);
+
+  // Черновики числовых полей: не клампим на каждом нажатии (иначе «12» / «45»
+  // не набрать — первый символ сразу превращался в минимум). Валидное значение
+  // применяем по мере ввода, остальное — по blur/при сохранении.
+  const [daysDraft, setDaysDraft] = useState(String(days));
+  const [weeksDraft, setWeeksDraft] = useState(String(weeks));
+  useEffect(() => setDaysDraft(String(days)), [days]);
+  useEffect(() => setWeeksDraft(String(weeks)), [weeks]);
+
+  if (!open) return null;
+
+  const commitDays = () => {
+    const raw = daysDraft.trim();
+    const n = Number(raw);
+    const v = raw !== '' && Number.isFinite(n) ? Math.max(2, Math.min(6, Math.round(n))) : days;
+    setDaysDraft(String(v));
+    if (v !== days) onDays(v);
+  };
+  const commitWeeks = () => {
+    const raw = weeksDraft.trim();
+    const n = Number(raw);
+    const v = raw !== '' && Number.isFinite(n) ? Math.max(4, Math.min(24, Math.round(n))) : weeks;
+    setWeeksDraft(String(v));
+    if (v !== weeks) onWeeks(v);
+  };
 
   const preview = cheapPreview === undefined ? asyncPreview : cheapPreview;
 
   const content = (
     <div className="manual-wizard" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {/* Stepper — 3 шага вместо 5 (Тип → Параметры → Превью), без потери контроля */}
-      <div className="manual-wiz-steps" style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 2, overflowX: 'auto' }}>
-        {([1,2,3] as WizardStep[]).map(s => {
+      <div
+        className="manual-wiz-steps"
+        style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 2, overflowX: 'auto' }}
+      >
+        {([1, 2, 3] as WizardStep[]).map((s) => {
           const active = s === effStep;
           const done = s < effStep;
           return (
             <div key={s} style={{ flex: 1, minWidth: 44, display: 'flex', alignItems: 'center', gap: 4 }}>
-              <div style={{ width: 22, height: 22, borderRadius: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, background: active ? '#a78bfa' : done ? '#22c55e' : 'rgba(255,255,255,0.08)', color: '#fff', border: active ? '2px solid #a78bfa' : '1px solid rgba(255,255,255,0.08)' }}>{done ? '✓' : s}</div>
-              <div style={{ fontSize: 10, color: active ? '#a78bfa' : done ? '#22c55e' : '#fff', fontWeight: active ? 700 : 400, whiteSpace: 'nowrap' }}>{STEP_TITLES[s-1]}</div>
-              {s < 3 && <div style={{ flex: 1, height: 2, background: s < effStep ? '#22c55e' : 'rgba(255,255,255,0.08)', borderRadius: 1, marginLeft: 4 }} />}
+              <div
+                style={{
+                  width: 22,
+                  height: 22,
+                  borderRadius: 11,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 10,
+                  fontWeight: 800,
+                  background: active ? '#a78bfa' : done ? '#22c55e' : 'rgba(255,255,255,0.08)',
+                  color: '#fff',
+                  border: active ? '2px solid #a78bfa' : '1px solid rgba(255,255,255,0.08)',
+                }}
+              >
+                {done ? '✓' : s}
+              </div>
+              <div
+                style={{
+                  fontSize: 10,
+                  color: active ? '#a78bfa' : done ? '#22c55e' : '#fff',
+                  fontWeight: active ? 700 : 400,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {STEP_TITLES[s - 1]}
+              </div>
+              {s < 3 && (
+                <div
+                  style={{
+                    flex: 1,
+                    height: 2,
+                    background: s < effStep ? '#22c55e' : 'rgba(255,255,255,0.08)',
+                    borderRadius: 1,
+                    marginLeft: 4,
+                  }}
+                />
+              )}
             </div>
           );
         })}
       </div>
-      {effStep === 1 && <div className="manual-wiz-dir" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ fontSize: 12, color: '#fff', fontWeight: 800 }}>Шаг 1 из 3: что вы тренируете?</div>
-        <div style={{ fontSize: 10, color: DIM }}>Выберите основной тип программы. Его можно будет редактировать после создания.</div>
-        <div style={{ display: 'flex', gap: 6 }}>
-          {DIRECTIONS.map(([id, label, defaultGoal]) => <button key={id} data-active={direction === id ? 'true' : 'false'} onClick={() => onDirection(id, defaultGoal)} style={{ ...BTN, flex: 1, minHeight: 44, background: direction === id ? 'linear-gradient(135deg,#a78bfa,#7c3aed)' : '#7c3aed20', color: direction === id ? '#fff' : '#a78bfa' }}>{label}</button>)}
+      {effStep === 1 && (
+        <div className="manual-wiz-dir" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ fontSize: 12, color: '#fff', fontWeight: 800 }}>Шаг 1 из 3: что вы тренируете?</div>
+          <div style={{ fontSize: 10, color: DIM }}>
+            Выберите основной тип программы. Его можно будет редактировать после создания.
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}>
+            {DIRECTIONS.map(([id, label, defaultGoal]) => (
+              <button
+                key={id}
+                data-active={direction === id ? 'true' : 'false'}
+                onClick={() => onDirection(id, defaultGoal)}
+                style={{
+                  ...BTN,
+                  minWidth: 0,
+                  minHeight: 44,
+                  padding: '8px 6px',
+                  fontSize: 11,
+                  lineHeight: 1.15,
+                  whiteSpace: 'normal',
+                  background: direction === id ? 'linear-gradient(135deg,#a78bfa,#7c3aed)' : '#7c3aed20',
+                  color: direction === id ? '#fff' : '#a78bfa',
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>}
-      {effStep === 2 && <div className="manual-wiz-params" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ fontSize: 12, color: '#fff', fontWeight: 800 }}>Шаг 2 из 3: параметры</div>
-        <div style={{ fontSize: 10, color: DIM, marginBottom: 2 }}>Цель, уровень и формат — всё в одном шаге (было 3 шага). {direction === 'pl' ? 'Для ПЛ цель фиксирована.' : ''}</div>
-        <EditorPopupSelect
-          value={goal}
-          options={[
-            { id: 'hypertrophy', label: '💪 Мышечная масса' }, { id: 'cut', label: '✂️ Сушка' },
-            { id: 'recomp', label: '🔁 Рекомпозиция' }, { id: 'maintenance', label: '⚖ Поддержание' },
-            { id: 'strength_mass', label: '🎯 Сила + Масса' }, { id: 'athletic', label: '🏅 Атлетизм' },
-          ]}
-          onChange={onGoal}
-          disabled={direction === 'pl'}
-          ariaLabel="Цель программы"
-          title="Цель программы"
-        />
-        <EditorPopupSelect
-          value={level}
-          options={LEVELS.map(([id, label]) => ({ id, label }))}
-          onChange={onLevel}
-          ariaLabel="Уровень подготовки"
-          title="Уровень подготовки"
-        />
-        <div style={{ display: 'flex', gap: 6 }}>
-          <label style={{ ...SMALL, flex: 1, display: 'flex', flexDirection: 'column' }}>Дней/нед<input type="number" style={IN} min={2} max={6} value={days} onChange={e => { const v = Number(e.target.value); if (Number.isFinite(v)) onDays(Math.max(2, Math.min(6, Math.round(v)))); }} aria-label="Дней в неделю" inputMode="numeric" /></label>
-          <label style={{ ...SMALL, flex: 1, display: 'flex', flexDirection: 'column' }}>Недель<input type="number" style={IN} min={4} max={24} value={weeks} onChange={e => { const v = Number(e.target.value); if (Number.isFinite(v)) onWeeks(Math.max(4, Math.min(24, Math.round(v)))); }} aria-label="Недель в программе" inputMode="numeric" /></label>
+      )}
+      {effStep === 2 && (
+        <div className="manual-wiz-params" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ fontSize: 12, color: '#fff', fontWeight: 800 }}>Шаг 2 из 3: параметры</div>
+          <div style={{ fontSize: 10, color: DIM, marginBottom: 2 }}>
+            Цель, уровень и формат — всё в одном шаге (было 3 шага).{' '}
+            {direction === 'pl' ? 'Для ПЛ цель фиксирована.' : ''}
+          </div>
+          <EditorPopupSelect
+            value={goal}
+            options={[
+              { id: 'hypertrophy', label: '💪 Мышечная масса' },
+              { id: 'cut', label: '✂️ Сушка' },
+              { id: 'recomp', label: '🔁 Рекомпозиция' },
+              { id: 'maintenance', label: '⚖ Поддержание' },
+              { id: 'strength_mass', label: '🎯 Сила + Масса' },
+              { id: 'athletic', label: '🏅 Атлетизм' },
+            ]}
+            onChange={onGoal}
+            disabled={direction === 'pl'}
+            ariaLabel="Цель программы"
+            title="Цель программы"
+          />
+          <EditorPopupSelect
+            value={level}
+            options={LEVELS.map(([id, label]) => ({ id, label }))}
+            onChange={onLevel}
+            ariaLabel="Уровень подготовки"
+            title="Уровень подготовки"
+          />
+          <div style={{ display: 'flex', gap: 6 }}>
+            <label style={{ ...SMALL, flex: 1, display: 'flex', flexDirection: 'column' }}>
+              Дней/нед
+              <input
+                type="number"
+                style={IN}
+                min={2}
+                max={6}
+                value={daysDraft}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setDaysDraft(raw);
+                  const v = Number(raw);
+                  if (raw.trim() !== '' && Number.isFinite(v) && v >= 2 && v <= 6 && Math.round(v) === v) onDays(v);
+                }}
+                onBlur={commitDays}
+                aria-label="Дней в неделю"
+                inputMode="numeric"
+              />
+            </label>
+            <label style={{ ...SMALL, flex: 1, display: 'flex', flexDirection: 'column' }}>
+              Недель
+              <input
+                type="number"
+                style={IN}
+                min={4}
+                max={24}
+                value={weeksDraft}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setWeeksDraft(raw);
+                  const v = Number(raw);
+                  if (raw.trim() !== '' && Number.isFinite(v) && v >= 4 && v <= 24 && Math.round(v) === v) onWeeks(v);
+                }}
+                onBlur={commitWeeks}
+                aria-label="Недель в программе"
+                inputMode="numeric"
+              />
+            </label>
+          </div>
+          <div
+            className="constructor-surface constructor-surface--tinted manual-wiz-summary"
+            style={{
+              ...CARD,
+              padding: 8,
+              background: 'rgba(167,139,250,0.06)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 2,
+            }}
+          >
+            <div style={{ fontSize: 11, color: '#fff' }}>
+              📋{' '}
+              <b>
+                {direction === 'bb'
+                  ? 'Бодибилдинг'
+                  : direction === 'pl'
+                    ? 'Пауэрлифтинг'
+                    : direction === 'arm'
+                      ? 'Арм'
+                      : 'Powerbuilder'}
+              </b>{' '}
+              · {goal} · {level} · {days}д × {weeks} нед
+            </div>
+            <div style={{ fontSize: 10, color: DIM, lineHeight: 1.45 }}>
+              {pro
+                ? 'Далее — превью качественной программы (неделя-1 + балл качества).'
+                : '💡 Рекомендуем «⚡ Создать и заполнить» — качественная программа в 1 клик.'}
+            </div>
+          </div>
         </div>
-        <div className="constructor-surface constructor-surface--tinted manual-wiz-summary" style={{ ...CARD, padding: 8, background: 'rgba(167,139,250,0.06)', display: 'flex', flexDirection: 'column', gap: 2 }}>
-           <div style={{ fontSize: 11, color: '#fff' }}>📋 <b>{direction === 'bb' ? 'Бодибилдинг' : direction === 'pl' ? 'Пауэрлифтинг' : direction === 'arm' ? 'Арм' : 'Powerbuilder'}</b> · {goal} · {level} · {days}д × {weeks} нед</div>
-          <div style={{ fontSize: 10, color: DIM, lineHeight: 1.45 }}>{pro ? 'Далее — превью качественной программы (неделя-1 + балл качества).' : '💡 Рекомендуем «⚡ Создать и заполнить» — качественная программа в 1 клик.'}</div>
-        </div>
-      </div>}
+      )}
       {effStep === 3 && (
         <div className="manual-wiz-preview" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ fontSize: 12, color: '#fff', fontWeight: 800 }}>Шаг 3 из 3: превью — как будет выглядеть программа</div>
+          <div style={{ fontSize: 12, color: '#fff', fontWeight: 800 }}>
+            Шаг 3 из 3: превью — как будет выглядеть программа
+          </div>
           {!preview ? null : (preview as any).kind === 'loading' ? (
             <InfoBanner tone="info">⏳ Собираем превью — план считается в фоне, интерфейс не замирает.</InfoBanner>
           ) : (preview as any).kind === 'error' ? (
-            <InfoBanner tone="warn">⚠ Не удалось собрать превью — проверьте профиль (оборудование/уровень) и попробуйте снова. Можно создать пустой каркас.</InfoBanner>
+            <InfoBanner tone="warn">
+              ⚠ Не удалось собрать превью — проверьте профиль (оборудование/уровень) и попробуйте снова. Можно создать
+              пустой каркас.
+            </InfoBanner>
           ) : (preview as any).kind === 'bb' ? (
             <>
-              <div style={{ ...CARD, padding: 10, borderLeft: '3px solid #00e68a', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div
+                style={{
+                  ...CARD,
+                  padding: 10,
+                  borderLeft: '3px solid #00e68a',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#00e68a' }}>💪 ББ · {days}д/нед × {weeks} нед</span>
-                  {(preview as any).quality && <span style={{ fontSize: 11, fontWeight: 800, color: (preview as any).quality.score >= 75 ? '#22c55e' : (preview as any).quality.score >= 50 ? '#f59e0b' : '#ef4444' }}>{(preview as any).quality.score}/100 {(preview as any).quality.grade}</span>}
-                  <span style={{ fontSize: 10, color: DIM, marginLeft: 'auto' }}>{(preview as any).totalEx} упр. всего</span>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#00e68a' }}>
+                    💪 ББ · {days}д/нед × {weeks} нед
+                  </span>
+                  {(preview as any).quality && (
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color:
+                          (preview as any).quality.score >= 75
+                            ? '#22c55e'
+                            : (preview as any).quality.score >= 50
+                              ? '#f59e0b'
+                              : '#ef4444',
+                      }}
+                    >
+                      {(preview as any).quality.score}/100 {(preview as any).quality.grade}
+                    </span>
+                  )}
+                  <span style={{ fontSize: 10, color: DIM, marginLeft: 'auto' }}>
+                    {(preview as any).totalEx} упр. всего
+                  </span>
                 </div>
-                {(preview as any).quality && <ProgressBar value={(preview as any).quality.score} max={100} color={(preview as any).quality.score >= 75 ? '#22c55e' : (preview as any).quality.score >= 50 ? '#f59e0b' : '#ef4444'} height={6} />}
+                {(preview as any).quality && (
+                  <ProgressBar
+                    value={(preview as any).quality.score}
+                    max={100}
+                    color={
+                      (preview as any).quality.score >= 75
+                        ? '#22c55e'
+                        : (preview as any).quality.score >= 50
+                          ? '#f59e0b'
+                          : '#ef4444'
+                    }
+                    height={6}
+                  />
+                )}
                 {(preview as any).w1 && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                     {(preview as any).w1.sessions.map((s: any, si: number) => (
-                      <div key={si} style={{ fontSize: 10, color: '#fff', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 8, padding: '6px 8px' }}>
-                        <b style={{ color: '#00e68a' }}>{s.name || `День ${si + 1}`}</b> · {s.blocks.slice(0, 2).map((b: any) => b.exerciseName).join(' · ')}{s.blocks.length > 2 ? ` +${s.blocks.length - 2}` : ''} · {s.blocks.length} упр.
+                      <div
+                        key={si}
+                        style={{
+                          fontSize: 10,
+                          color: '#fff',
+                          background: 'rgba(255,255,255,0.04)',
+                          border: '1px solid rgba(255,255,255,0.06)',
+                          borderRadius: 8,
+                          padding: '6px 8px',
+                        }}
+                      >
+                        <b style={{ color: '#00e68a' }}>{s.name || `День ${si + 1}`}</b> ·{' '}
+                        {s.blocks
+                          .slice(0, 2)
+                          .map((b: any) => b.exerciseName)
+                          .join(' · ')}
+                        {s.blocks.length > 2 ? ` +${s.blocks.length - 2}` : ''} · {s.blocks.length} упр.
                       </div>
                     ))}
                   </div>
@@ -187,40 +439,121 @@ export const ManualProgramWizard: React.FC<Props> = ({
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                     {(preview as any).quality.perMuscle.slice(0, 6).map((pm: any) => {
                       const pct = pm.mrv ? Math.round((pm.peakSets / pm.mrv) * 100) : 0;
-                      const clr = pct > 100 ? '#ef4444' : pct >= 80 ? '#f59e0b' : pm.status === 'low' ? '#3b82f6' : '#22c55e';
-                      return <span key={pm.muscle} style={{ fontSize: 10, fontWeight: 700, color: clr, background: clr + '14', border: `1px solid ${clr}30`, borderRadius: 6, padding: '2px 6px' }}>{pm.muscle} {pm.peakSets}/{pm.mrv}</span>;
+                      const clr =
+                        pct > 100 ? '#ef4444' : pct >= 80 ? '#f59e0b' : pm.status === 'low' ? '#3b82f6' : '#22c55e';
+                      return (
+                        <span
+                          key={pm.muscle}
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 700,
+                            color: clr,
+                            background: clr + '14',
+                            border: `1px solid ${clr}30`,
+                            borderRadius: 6,
+                            padding: '2px 6px',
+                          }}
+                        >
+                          {pm.muscle} {pm.peakSets}/{pm.mrv}
+                        </span>
+                      );
                     })}
                   </div>
                 )}
-                <div style={{ fontSize: 10, color: DIM }}>На основе профиля: уровень {level}, оборудование и слабые группы учтены. Веса по workMax.</div>
+                <div style={{ fontSize: 10, color: DIM }}>
+                  На основе профиля: уровень {level}, оборудование и слабые группы учтены. Веса по workMax.
+                </div>
               </div>
             </>
-           ) : (preview as any).kind === 'arm' ? (
-             <div style={{ ...CARD, padding: 10, borderLeft: '3px solid #f59e0b' }}>
-               <div style={{ fontSize: 12, fontWeight: 800, color: '#f59e0b' }}>💪 Арм · {(preview as any).info}</div>
-               <div style={{ fontSize: 10, color: DIM, marginTop: 4 }}>Создаётся редактируемый ARM-каркас с неделями, сессиями и armMetadata. После создания можно перенести готовый годовой ARM-блок.</div>
-             </div>
-           ) : (preview as any).kind === 'pl' ? (
+          ) : (preview as any).kind === 'arm' ? (
+            <div style={{ ...CARD, padding: 10, borderLeft: '3px solid #f59e0b' }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#f59e0b' }}>💪 Арм · {(preview as any).info}</div>
+              <div style={{ fontSize: 10, color: DIM, marginTop: 4 }}>
+                Создаётся редактируемый ARM-каркас с неделями, сессиями и armMetadata. После создания можно перенести
+                готовый годовой ARM-блок.
+              </div>
+            </div>
+          ) : (preview as any).kind === 'pl' ? (
             <div style={{ ...CARD, padding: 10, borderLeft: '3px solid #a78bfa' }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: '#a78bfa' }}>🏆 ПЛ · {(preview as any).info}</div>
-              <div style={{ fontSize: 10, color: DIM, marginTop: 4 }}>В превью: будет подобран LMS-цикл под уровень/дни + ваш оверлей (ПМ, заметки). Процентки цикла immutable.</div>
+              <div style={{ fontSize: 10, color: DIM, marginTop: 4 }}>
+                В превью: будет подобран LMS-цикл под уровень/дни + ваш оверлей (ПМ, заметки). Процентки цикла
+                immutable.
+              </div>
             </div>
           ) : (
             <div style={{ ...CARD, padding: 10, borderLeft: '3px solid #3b82f6' }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#3b82f6' }}>⚡ Powerbuilder · {(preview as any).info}</div>
-              <div style={{ fontSize: 10, color: DIM, marginTop: 4 }}>ПЛ-цикл + ББ-недели. ББ-часть показана в превью выше, ПЛ — после создания.</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#3b82f6' }}>
+                ⚡ Powerbuilder · {(preview as any).info}
+              </div>
+              <div style={{ fontSize: 10, color: DIM, marginTop: 4 }}>
+                ПЛ-цикл + ББ-недели. ББ-часть показана в превью выше, ПЛ — после создания.
+              </div>
             </div>
           )}
-          <InfoBanner tone="info">💡 Это превью авто-сборки. После создания вы сможете вручную править каждое упражнение, сеты и RIR.</InfoBanner>
+          <InfoBanner tone="info">
+            💡 Это превью авто-сборки. После создания вы сможете вручную править каждое упражнение, сеты и RIR.
+          </InfoBanner>
         </div>
       )}
       <div className="manual-wiz-nav" style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-        {effStep > 1 && <button style={{ ...BTN_GHOST, flex: 1, minHeight: 44 }} onClick={() => onStep(Math.max(1, effStep - 1) as WizardStep)}>← Назад</button>}
-        {effStep < 3 && <button style={{ ...BTN, flex: 1, minHeight: 44 }} onClick={() => onStep((effStep + 1) as WizardStep)}>Далее →</button>}
-        {effStep === 3 && <button style={{ ...BTN_GHOST, flex: 1, minHeight: 44, minWidth: 140 }} onClick={() => onCreate(false)} title="Создать пустую структуру">📄 Пустой каркас</button>}
-        {effStep === 3 && <button style={{ ...BTN, flex: 1, minHeight: 44, minWidth: 160, background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800 }} onClick={() => onCreate(true)}>⚡ Создать и заполнить</button>}
+        {effStep > 1 && (
+          <button
+            style={{ ...BTN_GHOST, flex: 1, minHeight: 44 }}
+            onClick={() => onStep(Math.max(1, effStep - 1) as WizardStep)}
+          >
+            ← Назад
+          </button>
+        )}
+        {effStep < 3 && (
+          <button style={{ ...BTN, flex: 1, minHeight: 44 }} onClick={() => onStep((effStep + 1) as WizardStep)}>
+            Далее →
+          </button>
+        )}
+        {effStep === 3 && (
+          <button
+            style={{ ...BTN_GHOST, flex: 1, minHeight: 44, minWidth: 140 }}
+            onClick={() => onCreate(false)}
+            title="Создать пустую структуру"
+          >
+            📄 Пустой каркас
+          </button>
+        )}
+        {effStep === 3 && (
+          <button
+            style={{
+              ...BTN,
+              flex: 1,
+              minHeight: 44,
+              minWidth: 160,
+              background: 'linear-gradient(135deg,#00e68a,#00c853)',
+              color: '#000',
+              fontWeight: 800,
+            }}
+            onClick={() => onCreate(true)}
+          >
+            ⚡ Создать и заполнить
+          </button>
+        )}
       </div>
     </div>
   );
-  return embedded ? <div className="constructor-surface constructor-surface--info" style={{ ...CARD, padding: 10, borderLeft: '3px solid #a78bfa' }}><div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}><span style={{ fontSize: 12, fontWeight: 800, color: '#a78bfa' }}>🪄 Визард — шаг {effStep} из 3</span><button style={{ ...BTN_GHOST, minHeight: 44 }} onClick={onClose}>Отмена</button></div>{content}</div> : <TrainingModal title={`🪄 Визард — шаг ${effStep} из 3`} onClose={onClose}>{content}</TrainingModal>;
+  return embedded ? (
+    <div
+      className="constructor-surface constructor-surface--info"
+      style={{ ...CARD, padding: 10, borderLeft: '3px solid #a78bfa' }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+        <span style={{ fontSize: 12, fontWeight: 800, color: '#a78bfa' }}>🪄 Визард — шаг {effStep} из 3</span>
+        <button style={{ ...BTN_GHOST, minHeight: 44 }} onClick={onClose}>
+          Отмена
+        </button>
+      </div>
+      {content}
+    </div>
+  ) : (
+    <TrainingModal title={`🪄 Визард — шаг ${effStep} из 3`} onClose={onClose}>
+      {content}
+    </TrainingModal>
+  );
 };

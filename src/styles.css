@@ -639,6 +639,7 @@ button.editor-schedule-cell {
    .tp-cbody (окно конструктора) padding 12px, поэтому растягиваем её полями
    -12px/12px, а сверху добавляем «заплатку» тенью (см. box-shadow). */
 .manual-sticky-top {
+  position: -webkit-sticky;
   position: sticky;
   top: 0;
   z-index: 40;
@@ -659,6 +660,7 @@ button.editor-schedule-cell {
    сохранение всегда под рукой, а ряд экспорта прокручивается ниже.
    Полоса непрозрачная — контент проезжает ПОД ней, не сквозь. */
 .manual-constructor--editor .editor-compactbar {
+  position: -webkit-sticky;
   position: sticky;
   top: var(--manual-sticky-h, 0px);
   z-index: 35;
@@ -6915,6 +6917,36 @@ html:not([data-theme='light']):not([data-apk-theme='light']) textarea::placehold
   .manual-constructor [data-manual-backup='open'] {
     padding: 10px;
     gap: 8px;
+  }
+}
+
+/* Строка сохранённой программы на узком экране: инлайн-сетка
+   `minmax(0, 1fr) auto` отдавала ~236px кнопкам действий и обрезала метрики
+   (в режиме массового выбора — ещё сильнее). Переводим строку в одну колонку:
+   шапка → метрики (переносятся) → действия (переносятся). !important нужен,
+   потому что grid-template-columns/areas заданы инлайн-стилем в JSX. */
+@media (max-width: 560px) {
+  .manual-constructor .manual-prog-row {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-areas: 'head' 'metrics' 'actions' !important;
+    align-items: stretch !important;
+  }
+  .manual-constructor .manual-prog-row .manual-prog-head {
+    grid-area: head !important;
+  }
+  .manual-constructor .manual-prog-row .manual-prog-metrics {
+    grid-area: metrics !important;
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+    white-space: normal !important;
+    min-width: 0 !important;
+  }
+  .manual-constructor .manual-prog-row .manual-prog-actions {
+    grid-area: actions !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-start !important;
+    margin-top: 4px !important;
+    min-width: 0 !important;
   }
 }
 

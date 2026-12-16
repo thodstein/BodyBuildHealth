@@ -28,7 +28,8 @@ import { CHECKPOINTS_KEY, isCheckpoint, sanitizeCheckpoints, trimCheckpoints } f
 import { UNDO_HISTORY_KEY, notifyEditorHistoryChanged } from './hooks/program-undo-history';
 import { PL_RUNTIME_KEY, notifyPlRuntimeSaved } from '../../../core/pl-runtime-events';
 import { PL_RUNTIME_SRC_KEY } from '../../../engines/user-program/plan-auto-advance';
-import { isUserProgramShape } from '../../../engines/user-program/program-store';
+import { isUserProgramShape, normalizeUserProgram } from '../../../engines/user-program/program-store';
+import type { UserProgram } from '../../../engines/user-program/user-program.types';
 
 export const MANUAL_BACKUP_KIND = 'manual-planner-backup';
 export const MANUAL_BACKUP_VERSION = 1;
@@ -205,8 +206,12 @@ export function collectManualBackup(
   return backup;
 }
 
-/** Оставить валидные программы; `null` — ни одной валидной записи. */
-function filterUserPrograms(raw: string): { value: string; dropped: number } | null {
+/**
+ * Программы из JSON для бэкапа: легаси-записи (без части meta-полей) мигрируются
+ * тем же нормализатором, что `loadUserPrograms`; битые отбрасываются.
+ * `null` — не массив / ни одной валидной записи. Экспортируется для превью-карточки.
+ */
+export function normalizeProgramsForBackup(raw: string): { programs: UserProgram[]; dropped: number } | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -214,9 +219,61 @@ function filterUserPrograms(raw: string): { value: string; dropped: number } | n
     return null;
   }
   if (!Array.isArray(parsed)) return null;
-  const valid = parsed.filter(isUserProgramShape);
-  if (valid.length === 0) return null;
-  return { value: JSON.stringify(valid), dropped: parsed.length - valid.length };
+  const programs: UserProgram[] = [];
+  for (const item of parsed) {
+    if (isUserProgramShape(item)) {
+      programs.push(item as UserProgram);
+      continue;
+    }
+    const normalized = normalizeUserProgram(item);
+    if (normalized) programs.push(normalized);
+  }
+  if (programs.length === 0) return null;
+  return { programs, dropped: parsed.length - programs.length };
+}
+
+/** Оставить валидные программы; `null` — ни одной валидной записи. */
+function filterUserPrograms(raw: string): { value: string; dropped: number } | null {
+  const prepared = normalizeProgramsForBackup(raw);
+  if (!prepared) return null;
+  return { value: JSON.stringify(prepared.programs), dropped: prepared.dropped };
+}
+
+/** Валидные программы из файла бэкапа (для превью ManualBackupCard). */
+export function backupProgramsForPreview(backup: ManualBackup): UserProgram[] {
+  return normalizeProgramsForBackup(backup.keys[USER_PROGRAMS_KEY] ?? '[]')?.programs ?? [];
+}
+
+/** Программы, которые уже лежат в хранилище (нормализованные, для превью удаления). */
+export function storedProgramsForPreview(
+  storage: Pick<Storage, 'getItem'> | ManualBackupReadStorage,
+): Array<{ id: string; title: string }> {
+  try {
+    const raw = storage.getItem(USER_PROGRAMS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const out: Array<{ id: string; title: string }> = [];
+    for (const item of parsed) {
+      // Легаси-запись без части meta-полей `loadUserPrograms` нормально мигрирует —
+      // значит и предпросмотр удаления обязан её видеть, а не считать битой.
+      const normalized = isUserProgramShape(item) ? (item as UserProgram) : normalizeUserProgram(item);
+      if (!normalized) continue;
+      out.push({ id: String(normalized.meta.id), title: String(normalized.meta.title || 'Без названия') });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/** Программы, которых нет в файле: restore перезапишет массив, значит они будут удалены. */
+export function removedProgramsForPreview(
+  backup: ManualBackup,
+  storage: Pick<Storage, 'getItem'> | ManualBackupReadStorage,
+): Array<{ id: string; title: string }> {
+  const incoming = new Set(backupProgramsForPreview(backup).map((program) => String(program.meta.id)));
+  return storedProgramsForPreview(storage).filter((program) => !incoming.has(program.id));
 }
 
 export interface ManualBackupParseResult {
@@ -224,26 +281,44 @@ export interface ManualBackupParseResult {
   error: string | null;
 }
 
-/** `he_user_programs`: массив ≤30, каждый элемент — валидная UserProgram. */
-function validatePrograms(raw: string): string | null {
+/** `he_user_programs`: массив ≤30, каждый элемент — валидная (в т.ч. мигрированная легаси) UserProgram. */
+function validatePrograms(raw: string): { error: string | null; value: string } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return 'Программы в бэкапе повреждены: he_user_programs — не JSON.';
+    return { error: 'Программы в бэкапе повреждены: he_user_programs — не JSON.', value: '' };
   }
-  if (!Array.isArray(parsed)) return 'Программы в бэкапе повреждены: ожидался массив программ.';
+  if (!Array.isArray(parsed)) {
+    return { error: 'Программы в бэкапе повреждены: ожидался массив программ.', value: '' };
+  }
   // Пустой массив — валидный JSON, но восстановление стёрло бы все программы.
-  if (parsed.length === 0) return 'В бэкапе нет программ — восстанавливать нечего (текущие данные не тронуты).';
+  if (parsed.length === 0) {
+    return { error: 'В бэкапе нет программ — восстанавливать нечего (текущие данные не тронуты).', value: '' };
+  }
   if (parsed.length > MANUAL_BACKUP_MAX_PROGRAMS) {
-    return `В бэкапе ${parsed.length} программ — больше ${MANUAL_BACKUP_MAX_PROGRAMS}. Удалите лишние программы из файла и повторите.`;
+    return {
+      error: `В бэкапе ${parsed.length} программ — больше ${MANUAL_BACKUP_MAX_PROGRAMS}. Удалите лишние программы из файла и повторите.`,
+      value: '',
+    };
   }
+  const programs: UserProgram[] = [];
   for (let i = 0; i < parsed.length; i += 1) {
-    if (!isUserProgramShape(parsed[i])) {
-      return `Программа №${i + 1} повреждена — восстановление отменено, текущие данные не тронуты.`;
+    const item = parsed[i];
+    if (isUserProgramShape(item)) {
+      programs.push(item as UserProgram);
+      continue;
     }
+    const normalized = normalizeUserProgram(item);
+    if (!normalized) {
+      return {
+        error: `Программа №${i + 1} повреждена — восстановление отменено, текущие данные не тронуты.`,
+        value: '',
+      };
+    }
+    programs.push(normalized);
   }
-  return null;
+  return { error: null, value: JSON.stringify(programs) };
 }
 
 interface PreparedCheckpointValue {
@@ -341,8 +416,10 @@ export function parseManualBackup(text: string): ManualBackupParseResult {
   if (!programsRaw) {
     return { backup: null, error: 'В бэкапе нет программ (he_user_programs) — восстанавливать нечего.' };
   }
-  const programsError = validatePrograms(programsRaw);
-  if (programsError) return { backup: null, error: programsError };
+  const programsCheck = validatePrograms(programsRaw);
+  if (programsCheck.error) return { backup: null, error: programsCheck.error };
+  // Легаси-записи в файле нормализованы как при загрузке: превью и restore видят один состав.
+  keys[USER_PROGRAMS_KEY] = programsCheck.value;
 
   return {
     backup: {

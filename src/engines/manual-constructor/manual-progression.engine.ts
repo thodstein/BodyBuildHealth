@@ -24,7 +24,7 @@ export interface TwoForTwoState {
 export function checkTwoForTwo(targetReps: number, history: Array<{ reps: number }>): boolean {
   if (history.length < 2) return false;
   const last2 = history.slice(-2);
-  return last2.every(h => h.reps >= targetReps + 2);
+  return last2.every((h) => h.reps >= targetReps + 2);
 }
 
 export interface BulkProgressOpts {
@@ -75,8 +75,11 @@ export function bulkProgressWeeks(
 
   for (const w of clonedWeeks) {
     if (w.week < fromWeek || w.week > toWeek) continue;
-    if (skipDeload && isDeloadWeek(w)) { deloadSkipped++; continue; }
-    const prevWeek = clonedWeeks.find(pw => pw.week === w.week - 1);
+    if (skipDeload && isDeloadWeek(w)) {
+      deloadSkipped++;
+      continue;
+    }
+    const prevWeek = clonedWeeks.find((pw) => pw.week === w.week - 1);
     const prevIsDeload = prevWeek ? isDeloadWeek(prevWeek) : false;
     if (prevIsDeload) {
       // Сброс базы — не прогрессируем веса от заниженной deload (как в bb-builder prescribeLoad)
@@ -88,33 +91,73 @@ export function bulkProgressWeeks(
     for (const s of w.sessions) {
       for (const b of s.blocks) {
         const isCompound = b.type === 'compound' || b.type === 'power_main';
-        const exType = isCompound ? 'compound' : (opts.exTypeByMuscle?.[b.muscle] || (b.type === 'isolation' ? 'isolation' : 'accessory'));
+        const exType = isCompound
+          ? 'compound'
+          : opts.exTypeByMuscle?.[b.muscle] || (b.type === 'isolation' ? 'isolation' : 'accessory');
         const role = b.role || (isCompound ? 'primary' : 'accessory');
-        // Берём последний сет как базу для прогрессии (как в bb-builder)
-        if (!b.sets || b.sets.length === 0) continue;
-        const baseSet = b.sets[b.sets.length - 1];
-        const curWeight = typeof baseSet.weight === 'number' ? baseSet.weight : 0;
-        if (curWeight <= 0) continue; // bodyweight — не прогрессируем вес
-        const curReps = typeof baseSet.reps === 'number' ? baseSet.reps : parseInt(String(baseSet.reps), 10) || 8;
-        const curRir = typeof baseSet.rir === 'number' ? baseSet.rir : 2;
-        const maxW = opts.workMax?.[b.muscle] || curWeight * 1.5 + 20; // fallback
-        const prescr = prescribeLoad(opts.strategy, curWeight, curReps, curRir, maxW, w.week, opts.totalWeeks, phase, exType, role as any);
-        // Применяем ко всем сетам блока
-        for (const st of b.sets) {
-          // repCap логика уже внутри prescribeLoad — здесь просто применяем nextWeight/nextReps/nextRIR
-          if (typeof st.weight === 'number') st.weight = prescr.nextWeight;
-          // nextReps только если double_progression и reps < repCap — иначе оставляем план
-          if (opts.strategy === 'double_progression') {
-            if (curReps < (exType === 'isolation' ? 15 : 12)) {
-              if (typeof st.reps === 'number') st.reps = prescr.nextReps;
-            } else {
-              // weight jump — reps сбрасывается к repCap-4
-              if (typeof st.reps === 'number') st.reps = prescr.nextReps;
-            }
+        const sourceSets = b.sets ?? [];
+        if (sourceSets.length === 0) continue;
+        const positiveWeights = sourceSets
+          .map((st) => (typeof st.weight === 'number' ? st.weight : 0))
+          .filter((weight) => weight > 0);
+        const topWeight = positiveWeights[positiveWeights.length - 1] ?? 0;
+        const maxW = opts.workMax?.[b.muscle] || (topWeight > 0 ? topWeight * 1.5 + 20 : 0); // fallback
+        // Прогрессируем каждый сет от его собственных reps/weight/pct/rir: пирамиды и
+        // бэкофф-схемы (10×60 / 8×80 / 6×100) сохраняют гетерогенность, а смешанный
+        // блок (кг + %1RM + bodyweight) обрабатывается по сетам, а не целиком по topWeight.
+        let progressedSets = 0;
+        for (const st of sourceSets) {
+          const setWeight = typeof st.weight === 'number' ? st.weight : 0;
+          const pct =
+            typeof st.pctOf1RM === 'number' && Number.isFinite(st.pctOf1RM) && st.pctOf1RM > 0 ? st.pctOf1RM : 0;
+          const hasKg = setWeight > 0;
+          const usesPct = !hasKg && pct > 0;
+          const rawReps = typeof st.reps === 'number' ? st.reps : parseInt(String(st.reps), 10);
+          const setReps = Number.isFinite(rawReps) && rawReps > 0 ? rawReps : 8;
+          const setRir = typeof st.rir === 'number' ? st.rir : 2;
+          const before = { weight: st.weight, pct: st.pctOf1RM, reps: st.reps, rir: st.rir };
+          const prescr = prescribeLoad(
+            opts.strategy,
+            hasKg ? setWeight : usesPct ? pct * 100 : 0,
+            setReps,
+            setRir,
+            maxW,
+            w.week,
+            opts.totalWeeks,
+            phase,
+            exType,
+            role as any,
+          );
+          let nextWeight: number | null = null;
+          let nextPct: number | null = null;
+          if (hasKg) {
+            nextWeight = prescr.nextWeight;
+          } else if (usesPct) {
+            // PL %1RM-режим: прогрессируем процент, кг не выдумываем.
+            const candidate = Math.round((prescr.nextWeight / 100) * 10000) / 10000;
+            nextPct = Number.isFinite(candidate) && candidate > 0 ? Math.min(1.5, candidate) : pct;
+          } else if (prescr.nextWeight > 0) {
+            // Bodyweight: «весовой» шаг prescribeLoad (повторы у капа) без кг не применяем —
+            // иначе сет получил бы выдуманный вес или откат повторений.
+            continue;
+          }
+          if (hasKg && typeof st.weight === 'number' && nextWeight != null) st.weight = nextWeight;
+          if (usesPct && nextPct != null) st.pctOf1RM = nextPct;
+          if (opts.strategy === 'double_progression' && typeof st.reps === 'number') {
+            // Bodyweight: только рост повторений (откат reps бывает лишь при весовом шаге).
+            if (hasKg || usesPct || prescr.nextReps >= setReps) st.reps = prescr.nextReps;
           }
           if (typeof st.rir === 'number') st.rir = prescr.nextRIR;
+          if (
+            st.weight !== before.weight ||
+            st.pctOf1RM !== before.pct ||
+            st.reps !== before.reps ||
+            st.rir !== before.rir
+          ) {
+            progressedSets++;
+          }
         }
-        changedBlocks++;
+        if (progressedSets > 0) changedBlocks++;
       }
     }
   }
@@ -180,8 +223,8 @@ export function suggestWeightFromVelocity(
   } catch {
     suggested = Math.round((e1RM / (1 + target.reps / 30)) * 10) / 10;
   }
-  const note = `VBT ${velocityMs} м/с @ ${currentWeight}кг → e1RM ${e1RM}кг (${Math.round(pct1RM*100)}% ) → ${Math.round(suggested*10)/10}кг @ ${target.reps}×RIR${target.rir}`;
-  return { e1RM, pct1RM, suggested: Math.round(suggested*10)/10, note };
+  const note = `VBT ${velocityMs} м/с @ ${currentWeight}кг → e1RM ${e1RM}кг (${Math.round(pct1RM * 100)}% ) → ${Math.round(suggested * 10) / 10}кг @ ${target.reps}×RIR${target.rir}`;
+  return { e1RM, pct1RM, suggested: Math.round(suggested * 10) / 10, note };
 }
 
 /** Групповой прогресс: применить к выделенному диапазону недель и вернуть diff-отчёт. */
@@ -193,12 +236,16 @@ export function diffBulkProgress(
   const bWeeks = before.bb?.weeks ?? (before.hybrid?.bbWeeks as any[]) ?? [];
   const aWeeks = after.bb?.weeks ?? (after.hybrid?.bbWeeks as any[]) ?? [];
   for (let i = 0; i < Math.min(bWeeks.length, aWeeks.length); i++) {
-    const bw = bWeeks[i] as UserWeek, aw = aWeeks[i] as UserWeek;
+    const bw = bWeeks[i] as UserWeek,
+      aw = aWeeks[i] as UserWeek;
     for (let si = 0; si < Math.min(bw.sessions.length, aw.sessions.length); si++) {
-      const bs = bw.sessions[si], as = aw.sessions[si];
+      const bs = bw.sessions[si],
+        as = aw.sessions[si];
       for (let bi = 0; bi < Math.min(bs.blocks.length, as.blocks.length); bi++) {
-        const bb = bs.blocks[bi], ab = as.blocks[bi];
-        const bSet = bb.sets[0], aSet = ab.sets[0];
+        const bb = bs.blocks[bi],
+          ab = as.blocks[bi];
+        const bSet = bb.sets[0],
+          aSet = ab.sets[0];
         if (!bSet || !aSet) continue;
         const bStr = `${bSet.weight ?? 0}кг×${bSet.reps} RIR${bSet.rir}`;
         const aStr = `${aSet.weight ?? 0}кг×${aSet.reps} RIR${aSet.rir}`;

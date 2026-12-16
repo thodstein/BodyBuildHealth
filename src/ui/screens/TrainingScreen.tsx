@@ -182,6 +182,7 @@ import { isNativeApp } from '../../core/app-platform';
 import { getWorkoutStats, getLastSession, getSessionsInWeek } from '../../engines/workout-logger.engine';
 import { InfoErrorBoundary } from '../components/InfoErrorBoundary';
 import { subscribePlannerApply, setPlannerSource } from './TrainingScreen_parts/planner-bridge';
+import { requestConstructorExit } from './TrainingScreen_parts/constructor-exit-guard';
 import { shouldNavigateOnStorageEvent } from './TrainingScreen_parts/bb-auto-nav';
 import { getCycleById, normalizeCycleDirection } from '../../data/lms-cycles/lms-cycle-index';
 import { saveTrainingProfile, loadTrainingProfile } from './TrainingScreen_parts/training-profile';
@@ -1692,7 +1693,9 @@ export const TrainingScreen: React.FC<{
                 className="tp-cback"
                 onClick={() => {
                   hapticImpact('light');
-                  setPage('planning');
+                  void requestConstructorExit().then((ok) => {
+                    if (ok) setPage('planning');
+                  });
                 }}
                 style={{
                   padding: '10px 14px',
@@ -1785,8 +1788,12 @@ export const TrainingScreen: React.FC<{
                 className="tp-cclose"
                 onClick={() => {
                   hapticImpact('light');
-                  setPage('hero');
-                  setZone(null);
+                  void requestConstructorExit().then((ok) => {
+                    if (ok) {
+                      setPage('hero');
+                      setZone(null);
+                    }
+                  });
                 }}
                 style={{
                   padding: '10px 12px',
