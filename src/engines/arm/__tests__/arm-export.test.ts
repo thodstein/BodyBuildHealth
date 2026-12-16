@@ -9,6 +9,7 @@ import {
   ArmPlanExportBlockedError,
   buildArmPrintHtml,
   buildArmIcs,
+  buildArmPlanCsv,
   isArmPlanExportBlocked,
 } from '../arm-export.engine';
 
@@ -173,7 +174,7 @@ describe('arm-export', () => {
     expect(html).toContain('window.onload=()=>window.print()');
   });
 
-  it('blocked-план не экспортируется ни в print, ни в ICS', () => {
+  it('blocked-план не экспортируется ни в print, ни в ICS, ни в CSV', () => {
     const blocked = {
       ...plan,
       validation: {
@@ -188,6 +189,7 @@ describe('arm-export', () => {
     expect(armPlanExportBlockReasons(blocked)).toEqual(['Ось humerus high']);
     expect(() => buildArmPrintHtml(blocked)).toThrow(ArmPlanExportBlockedError);
     expect(() => buildArmIcs(blocked)).toThrow(/Экспорт арм-плана заблокирован/);
+    expect(() => buildArmPlanCsv(blocked)).toThrow(ArmPlanExportBlockedError);
   });
 
   it('warning- и legacy-invalid-планы экспортируются', () => {
@@ -198,6 +200,7 @@ describe('arm-export', () => {
     expect(isArmPlanExportBlocked(warning)).toBe(false);
     expect(buildArmPrintHtml(warning)).toContain(plan.pattern.name);
     expect(buildArmIcs(warning)).toContain('BEGIN:VCALENDAR');
+    expect(buildArmPlanCsv(warning)).toContain('Неделя');
   });
 
   it('MRV-overflow без safety-blocked не блокирует экспорт, структурная ошибка — блокирует', () => {

@@ -41,7 +41,10 @@ describe('ARM annual: перенос workMax между блоками', () => {
     const arms = out.plan.blocks.filter((b) => b.ref.kind === 'ARM' && b.result?.armPlan);
     expect(arms.length).toBeGreaterThanOrEqual(2);
     const secondWm = ((arms[1].result!.armPlan as any)?.inputSnapshot?.workMax || {}) as Record<string, number>;
-    expect(secondWm.wrist_flexors).toBeGreaterThan(0);
+    // auto-перенос downstream: база 80 + факт прошлого блока, кап +15%/блок.
+    expect(secondWm.wrist_flexors).toBeGreaterThanOrEqual(80);
+    expect(secondWm.wrist_flexors).toBeLessThanOrEqual(80 * 1.15 + 1e-9);
+    expect((arms[1].config as any).workMaxAuto).toBe(true);
   });
 
   it('discipline из конфига доезжает до ARM-блока (иначе армлифтер получал армрестлинг)', () => {
@@ -161,7 +164,8 @@ describe('ARM annual: перенос workMax между блоками', () => {
     const arms = first.plan.blocks.filter((b) => b.ref.kind === 'ARM');
     expect(arms.length).toBeGreaterThanOrEqual(2);
     const oldWm = ((arms[1].result!.armPlan as any)?.inputSnapshot?.workMax || {}) as Record<string, number>;
-    expect(oldWm.wrist_flexors).toBeGreaterThan(0);
+    expect(oldWm.wrist_flexors).toBeGreaterThanOrEqual(80);
+    expect(oldWm.wrist_flexors).toBeLessThanOrEqual(92);
 
     // Максимум upstream вырос: блок stale (как после syncAnnualPlan). Один вызов
     // «Собрать год» должен пересобрать и downstream — без второго клика.
@@ -180,10 +184,12 @@ describe('ARM annual: перенос workMax между блоками', () => {
     expect(second.plan.blocks.some((b) => b.status === 'stale')).toBe(false);
     expect(second.failed).toBe(0);
     const newWm = ((nextArms[1].result!.armPlan as any)?.inputSnapshot?.workMax || {}) as Record<string, number>;
-    // Свежий перенос из пересобранного upstream, а не старый результат.
+    // Свежий перенос из пересобранного upstream (прогрессия от факта, кап +15%/блок).
     expect(newWm.wrist_flexors).toBeGreaterThan(oldWm.wrist_flexors!);
-    expect(newWm.wrist_flexors).toBeCloseTo(100, 0);
-    expect((nextArms[1].config.workMax as any)?.wrist_flexors).toBeCloseTo(100, 0);
+    expect(newWm.wrist_flexors).toBeGreaterThanOrEqual(100);
+    expect(newWm.wrist_flexors).toBeLessThanOrEqual(115);
+    const nextCfgWm = (nextArms[1].config.workMax || {}) as Record<string, number>;
+    expect(nextCfgWm.wrist_flexors).toBeCloseTo(newWm.wrist_flexors!, 5);
     expect((nextArms[1].config as any).workMaxAuto).toBe(true);
   });
 
@@ -213,9 +219,53 @@ describe('ARM annual: перенос workMax между блоками', () => {
     const nextArms = second.plan.blocks.filter((b) => b.ref.kind === 'ARM');
     expect(nextArms.every((b) => b.status === 'built')).toBe(true);
     expect(second.plan.blocks.some((b) => b.status === 'stale')).toBe(false);
+    const middleWm = ((nextArms[1].result!.armPlan as any)?.inputSnapshot?.workMax || {}) as Record<string, number>;
     const tailWm = ((nextArms[2].result!.armPlan as any)?.inputSnapshot?.workMax || {}) as Record<string, number>;
     expect(tailWm.wrist_flexors).toBeGreaterThan(oldTailWm.wrist_flexors!);
-    expect(tailWm.wrist_flexors).toBeCloseTo(100, 0);
+    // Цепочка: не убывает и каждый прыжок ограничен капом +15%/блок (шаг 0.5 кг).
+    const chain = nextArms
+      .slice(0, 3)
+      .map((b) => Number((b.result!.armPlan as any)?.inputSnapshot?.workMax?.wrist_flexors ?? 0));
+    expect(chain[0]).toBe(100);
+    for (let i = 1; i < chain.length; i++) {
+      expect(chain[i]).toBeGreaterThanOrEqual(chain[i - 1]);
+      expect(chain[i]).toBeLessThanOrEqual(chain[i - 1] * 1.15 + 0.5);
+    }
+    expect(middleWm.wrist_flexors).toBeGreaterThanOrEqual(100);
+    expect(middleWm.wrist_flexors).toBeLessThanOrEqual(115);
+    expect(tailWm.wrist_flexors).toBeGreaterThanOrEqual(middleWm.wrist_flexors!);
+    expect((nextArms[1].config as any).workMaxAuto).toBe(true);
+    expect((nextArms[2].config as any).workMaxAuto).toBe(true);
+  });
+
+  it('повторная сборка не компаундит прогрессию (идемпотентность), sync не метит auto-блоки stale', () => {
+    const macro = buildArmMacrocycle({ totalWeeks: 24 });
+    const plan = annualPlanFromMacro(macro);
+    plan.blocks[0].config = { ...plan.blocks[0].config, workMax: { wrist_flexors: 80 } };
+    const first = buildAnnualPlan(plan, macro, { rebuild: 'all', level: 'intermediate' });
+    const second = buildAnnualPlan(first.plan, macro, { rebuild: 'all', level: 'intermediate' });
+    expect(first.failed).toBe(0);
+    expect(second.failed).toBe(0);
+    const wmOf = (p: typeof first.plan) =>
+      p.blocks
+        .filter((b) => b.ref.kind === 'ARM' && b.result?.armPlan)
+        .map(
+          (b) =>
+            Number(
+              (((b.result!.armPlan as any)?.inputSnapshot?.workMax || {}) as Record<string, number>).wrist_flexors,
+            ) || 0,
+        );
+    const w1 = wmOf(first.plan);
+    const w2 = wmOf(second.plan);
+    expect(w1.length).toBeGreaterThanOrEqual(3);
+    expect(w2).toEqual(w1);
+    expect(w1[w1.length - 1]).toBeGreaterThan(w1[0]);
+    for (let i = 1; i < w1.length; i++) {
+      expect(w1[i]).toBeGreaterThanOrEqual(w1[i - 1]);
+      expect(w1[i]).toBeLessThanOrEqual(w1[i - 1] * 1.15 + 0.5);
+    }
+    const synced = syncAnnualPlan(first.plan, macro);
+    expect(synced.blocks.filter((b) => b.ref.kind === 'ARM').every((b) => b.status === 'built')).toBe(true);
   });
 
   it('дисциплина не наследуется от первого ARM-блока: missing config → armwrestling', () => {
@@ -260,7 +310,10 @@ describe('ARM annual: перенос workMax между блоками', () => {
     );
     expect(auto.status).toBe('built');
     const autoWm = (auto.result!.armPlan as any).inputSnapshot.workMax as Record<string, number>;
-    expect(autoWm.wrist_flexors).toBeGreaterThan(50);
+    // Прошлый блок был явным 100: auto берёт свежую прогрессию (100…115), не старые 50.
+    expect(autoWm.wrist_flexors).toBeGreaterThanOrEqual(100);
+    expect(autoWm.wrist_flexors).toBeLessThanOrEqual(115);
+    expect(((auto.config.workMax || {}) as Record<string, number>).wrist_flexors).toBeCloseTo(autoWm.wrist_flexors, 5);
 
     const explicit = buildAnnualBlock(
       { ...second, config: { ...second.config, workMax: { wrist_flexors: 50 } } as any },
@@ -282,7 +335,10 @@ describe('ARM annual: перенос workMax между блоками', () => {
     const arms = out.plan.blocks.filter((b) => b.ref.kind === 'ARM' && b.result?.armPlan);
     expect(arms.length).toBeGreaterThanOrEqual(2);
     const wm2 = ((arms[1].result!.armPlan as any)?.inputSnapshot?.workMax || {}) as Record<string, number>;
-    expect(wm2.wrist_flexors).toBeGreaterThan(0);
+    expect(wm2.wrist_flexors).toBeGreaterThanOrEqual(100);
+    expect(wm2.wrist_flexors).toBeLessThanOrEqual(115);
+    expect((arms[1].config as any).workMaxAuto).toBe(true);
+    expect(((arms[1].config.workMax || {}) as Record<string, number>).wrist_flexors).toBeCloseTo(wm2.wrist_flexors, 5);
   });
 
   it('сборка → sync не помечает ARM-блок stale', () => {
@@ -309,5 +365,33 @@ describe('ARM annual: перенос workMax между блоками', () => {
     expect(synced.blocks[0].status).toBe('built');
     expect(synced.blocks[0].ref.weightClass).toBe('85');
     expect(syncAnnualPlan(synced, macro).blocks[0].status).toBe('built');
+  });
+});
+
+describe('ARM annual: канонизация явного workMax', () => {
+  it('legacy-алиас явного workMax перебивает наследованный канонический ключ', () => {
+    const macro = buildArmMacrocycle({ totalWeeks: 24 });
+    const plan = annualPlanFromMacro(macro);
+    plan.blocks[0].config = { ...plan.blocks[0].config, workMax: { wrist_flexors: 80 } };
+    const built = buildAnnualPlan(plan, macro, { rebuild: 'all', level: 'intermediate' });
+    const arms = built.plan.blocks.filter((b) => b.ref.kind === 'ARM');
+    expect(arms.length).toBeGreaterThanOrEqual(2);
+    const updated = {
+      ...built.plan,
+      blocks: built.plan.blocks.map((b) =>
+        b.ref.blockKey === arms[1].ref.blockKey
+          ? {
+              ...b,
+              status: 'stale' as const,
+              config: { ...b.config, workMax: { wrist: 70 } as any, workMaxAuto: undefined },
+            }
+          : b,
+      ),
+    };
+    const out = buildAnnualPlan(updated, macro, { level: 'intermediate', rebuild: 'all', sync: false });
+    const second = out.plan.blocks.filter((b) => b.ref.kind === 'ARM')[1];
+    const wm = ((second.result!.armPlan as any)?.inputSnapshot?.workMax || {}) as Record<string, number>;
+    expect(wm.wrist_flexors).toBe(70);
+    expect(wm.wrist).toBeUndefined();
   });
 });

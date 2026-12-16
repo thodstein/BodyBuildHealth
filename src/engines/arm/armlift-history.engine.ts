@@ -26,6 +26,7 @@ export interface ArmliftRetestResult {
 }
 
 import { localIsoDate } from '../../core/local-date';
+import { armConsentGranted } from './arm-consent';
 
 const HISTORY_KEY = 'he_armlifting_diag_history';
 const HISTORY_CAP = 12;
@@ -36,6 +37,7 @@ function num(v: unknown): number | null {
 }
 
 export function saveDiagSnapshot(s: ArmliftDiagSnapshot): ArmliftDiagSnapshot[] {
+  if (!armConsentGranted()) return [];
   // 26.10.2026: локальная дата (UTC давал «вчера» в вечерние часы UTC+X)
   const next = [...loadDiagHistory(), { ...s, date: s.date || localIsoDate() }].slice(-HISTORY_CAP);
   try { localStorage.setItem(HISTORY_KEY, JSON.stringify(next)); } catch { /* noop */ }
@@ -47,6 +49,7 @@ export function clearDiagHistory(): void {
 }
 
 export function loadDiagHistory(): ArmliftDiagSnapshot[] {
+  if (!armConsentGranted()) return [];
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(HISTORY_KEY) : null;
     const arr = raw ? JSON.parse(raw) : [];

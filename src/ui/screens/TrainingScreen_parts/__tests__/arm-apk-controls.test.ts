@@ -4,8 +4,9 @@
  * Держит контракт ARM-UI под APK: никаких голых `<select>` и нативных
  * checkbox (только kit-контролы AdSheetSelect/AdSwitch/AdChip/AdBtn),
  * никаких `window.confirm`, тач-цели kit-контролов ≥44px. Экспортные
- * `a.download`/`window.open` здесь не запрещаются: это отдельный путь
- * выгрузки (arm-export), а не слой контролов.
+ * действия идут только через `core/apk-share` (`printHtmlApk`, `saveTextFileApk`,
+ * `saveBlobApk`, `copyOrShareText`) — `a.download`/`window.open`/`navigator.clipboard`
+ * в ARM UI запрещены: в Capacitor WebView они молча теряют файл/попап.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -26,16 +27,6 @@ const HUB_FILES = readdirSync(DIR)
   .filter((f) => /^arm-hub-.*\.tsx$/.test(f))
   .sort();
 const ARM_UI_FILES = [...BASE_FILES, ...HUB_FILES];
-
-/**
- * Единственное легаси-исключение: consent-чекбокс в хабе армлифтинга
- * (файл вне зоны W6). Allowlist по числу не скрывает новые нарушения:
- * любой лишний нативный checkbox в этом же файле или в другом ARM-файле
- * уронит guard.
- */
-const LEGACY_NATIVE_CHECKBOX: Record<string, number> = {
-  'ArmliftingDiagnosticsHub.tsx': 1,
-};
 
 const stripComments = (text: string): string =>
   text
@@ -108,14 +99,13 @@ function cssMinHeight(css: string, needle: string): number | null {
 }
 
 describe('APK-контролы ARM (source-guard)', () => {
-  it('нет голых <select> и нативных checkbox (кроме узкого легаси-исключения)', () => {
+  it('нет голых <select> и нативных checkbox', () => {
     for (const { file, code } of SOURCES) {
       expect(code, `${file}: голый <select>`).not.toMatch(/<select\b/);
     }
     for (const file of ARM_UI_FILES) {
-      const allowed = LEGACY_NATIVE_CHECKBOX[file] ?? 0;
       const found = nativeCheckboxCount(file);
-      expect(found, `${file}: нативный checkbox (${found}, допустимо ${allowed})`).toBeLessThanOrEqual(allowed);
+      expect(found, `${file}: нативный checkbox (${found})`).toBe(0);
     }
   });
 
@@ -123,6 +113,21 @@ describe('APK-контролы ARM (source-guard)', () => {
     for (const { file, code } of SOURCES) {
       expect(code, `${file}: window.confirm`).not.toMatch(/window\.confirm\s*\(/);
     }
+  });
+
+  it('экспорт/буфер обмена идут через core/apk-share: нет a.download, window.open, navigator.clipboard', () => {
+    const files = [...BASE_FILES, ...HUB_FILES, 'arm-annotations-panel.tsx', 'arm-rulebook-panel.tsx'];
+    for (const file of files) {
+      const code = stripComments(readFileSync(resolve(DIR, file), 'utf8'));
+      expect(code, `${file}: a.download`).not.toMatch(/\ba\.download\b|\.download\s*=|\bdocument\.createElement\(['"]a['"]\)/);
+      expect(code, `${file}: window.open`).not.toMatch(/window\.open\s*\(/);
+      expect(code, `${file}: navigator.clipboard`).not.toMatch(/navigator\.clipboard/);
+    }
+    for (const file of ['ArmAutoConstructor.tsx', 'ArmDiagnosticsHub.tsx', 'ArmliftingDiagnosticsHub.tsx']) {
+      const src = readFileSync(resolve(DIR, file), 'utf8');
+      expect(src, `${file}: core/apk-share`).toContain('core/apk-share');
+    }
+    expect(SOURCES.find((x) => x.file === 'ArmliftingDiagnosticsHub.tsx')!.code).not.toMatch(/nativeCheckbox|type="checkbox"/);
   });
 
   it('kit: AdCheck удалён, AdSwitch/AdSheetSelect несут a11y-атрибуты', () => {

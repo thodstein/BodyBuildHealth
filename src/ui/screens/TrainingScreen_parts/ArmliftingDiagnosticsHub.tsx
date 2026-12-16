@@ -22,6 +22,7 @@ import {
 import { buildArmliftingHtml, buildArmliftingCsv } from '../../../engines/arm/armlifting-diagnostics.engine';
 import { buildArmliftIcs } from '../../../engines/arm/armlift-ics.engine';
 import { printHtmlApk, shareOutcomeLabel, saveTextFileApk, saveCsvApk } from '../../../core/apk-share';
+import { ARM_CONSENT_KEY, armConsentGranted, clearArmHealthStorage } from '../../../engines/arm/arm-consent';
 import { armliftClassFor, armliftClassLine } from '../../../engines/arm/armlift-weight-class.engine';
 import { loadPlatformLog, planLastManStanding } from '../../../engines/arm/arm-platform.engine';
 import {
@@ -151,9 +152,34 @@ function LiftNum({
 
 const STORAGE_KEY = 'he_armlifting_diag_v1';
 /** Аудит 2026-11: явный отзыв согласия переживает перезагрузку, не перезаписывая сами данные. */
-const CONSENT_KEY = 'he_armlifting_consent_v1';
+// Consent общий с ArmDiagnosticsHub и health-store движков (arm-platform/SRPE/armlift-history).
+const CONSENT_KEY = ARM_CONSENT_KEY;
 /** PRO-5: диагностика движений — отдельный ключ, замеры не трогаем. */
 const DIAG_KEY = 'he_armlifting_diag2_v1';
+/**
+ * Явное согласие на локальное хранение данных здоровья (паритет с ArmDiagnosticsHub):
+ * читаем/пишем только при marker '1'; '0' — отказ, отсутствие marker — нет согласия.
+ */
+const LEGACY_CONSENT_KEY = 'he_armlifting_consent_v1';
+function armliftConsentGranted(): boolean {
+  try {
+    if (armConsentGranted()) return true;
+    // Одноразовая миграция старого маркера армлифтинг-хаба на общий ключ:
+    // согласие не теряется, скрытые данные не удаляются.
+    if (
+      typeof localStorage !== 'undefined' &&
+      localStorage.getItem(LEGACY_CONSENT_KEY) === '1' &&
+      localStorage.getItem(ARM_CONSENT_KEY) == null
+    ) {
+      localStorage.setItem(ARM_CONSENT_KEY, '1');
+      localStorage.removeItem(LEGACY_CONSENT_KEY);
+      return true;
+    }
+  } catch {
+    /* noop */
+  }
+  return armConsentGranted();
+}
 type DiagTab = 'pomost' | 'diag' | 'corr';
 type DiagState = {
   implement: string;
@@ -245,8 +271,8 @@ const DEFAULT_DIAG: DiagState = {
 };
 function loadDiag(): DiagState {
   try {
-    // Отзыв согласия — диагностические данные здоровья (боль, зоны) не читаем.
-    if (typeof localStorage !== 'undefined' && localStorage.getItem(CONSENT_KEY) === '0') {
+    // Без явного согласия ('1') диагностические данные здоровья (боль, зоны) не читаем.
+    if (!armliftConsentGranted()) {
       return { ...DEFAULT_DIAG };
     }
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(DIAG_KEY) : null;
@@ -377,14 +403,10 @@ const ARM_HUB_KEY = 'he_arm_diagnostics_hub_v4';
 
 function loadState(): LiftState {
   const pick = (j: any, k: string, fb: string): string => (j && typeof j[k] === 'string' ? (j as any)[k] : fb);
-  try {
-    // 28.11.2026 (review): отзыв согласия (CONSENT_KEY='0') означает, что сохранённые
-    // данные здоровья не должны даже читаться — иначе после reload замеры снова на экране.
-    if (typeof localStorage !== 'undefined' && localStorage.getItem(CONSENT_KEY) === '0') {
-      return { ...DEFAULT_STATE, consent: false };
-    }
-  } catch {
-    /* noop */
+  // Явное согласие ('1') обязательно: без него (и при отказе '0') сохранённые
+  // данные здоровья не читаются — после reload замеры не всплывают.
+  if (!armliftConsentGranted()) {
+    return { ...DEFAULT_STATE, consent: false };
   }
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
@@ -403,6 +425,7 @@ function loadState(): LiftState {
             excalKg: g('excalKg'),
             sex: g('sex') === 'female' ? 'female' : 'male',
             bwKg: g('bwKg') || '80',
+            consent: true,
           };
           if (seeded.rtKg || seeded.axleKg || seeded.pinchSec || seeded.excalKg) return seeded;
         }
@@ -411,7 +434,7 @@ function loadState(): LiftState {
       }
     }
     const j = raw ? JSON.parse(raw) : {};
-    if (!j || typeof j !== 'object') return DEFAULT_STATE;
+    if (!j || typeof j !== 'object') return { ...DEFAULT_STATE, consent: true };
     return {
       ...DEFAULT_STATE,
       rtKg: pick(j, 'rtKg', ''),
@@ -440,14 +463,7 @@ function loadState(): LiftState {
       age: pick(j, 'age', ''),
       gripKg: pick(j, 'gripKg', ''),
       schemaVersion: typeof (j as any).schemaVersion === 'number' ? (j as any).schemaVersion : 1,
-      consent: (() => {
-        try {
-          if (localStorage.getItem(CONSENT_KEY) === '0') return false;
-        } catch {
-          /* noop */
-        }
-        return (j as any).consent === true;
-      })(),
+      consent: true,
       annualStartWeek: (() => {
         const v = pick(j, 'annualStartWeek', '1');
         const n = parseInt(v, 10);
@@ -455,7 +471,7 @@ function loadState(): LiftState {
       })(),
     };
   } catch {
-    return DEFAULT_STATE;
+    return { ...DEFAULT_STATE, consent: true };
   }
 }
 
@@ -470,7 +486,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
   // Паритет с ТА/стронгом: ⭐ предпочитаемое упражнение коррекции (первым в мост/план).
   const [armliftPrefCorr, setArmliftPrefCorrState] = useState<string>(() => {
     try {
-      return localStorage.getItem('he_armlift_preferred_corr_v1') || '';
+      return armliftConsentGranted() ? localStorage.getItem('he_armlift_preferred_corr_v1') || '' : '';
     } catch {
       return '';
     }
@@ -479,7 +495,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
     setArmliftPrefCorrState((prev) => {
       const next = prev === id ? '' : id;
       try {
-        if (next) localStorage.setItem('he_armlift_preferred_corr_v1', next);
+        if (next && armliftConsentGranted()) localStorage.setItem('he_armlift_preferred_corr_v1', next);
         else localStorage.removeItem('he_armlift_preferred_corr_v1');
       } catch {
         /* noop */
@@ -510,7 +526,8 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
     // Аудит 2026-11: без согласия данные здоровья (боль/замеры) не пишутся.
     const consent = consentOverride ?? state.consent;
     try {
-      if (consent && typeof localStorage !== 'undefined') localStorage.setItem(DIAG_KEY, JSON.stringify(d));
+      if (consent && armliftConsentGranted() && typeof localStorage !== 'undefined')
+        localStorage.setItem(DIAG_KEY, JSON.stringify(d));
     } catch {
       /* noop */
     }
@@ -528,14 +545,33 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
 
   const save = (s: LiftState) => {
     setState(s);
-    // Аудит 2026-11: без consent персональные данные (замеры/возраст/вес) не пишутся —
-    // состояние живёт в памяти; отзыв согласия фиксируем отдельным маркером, чтобы он
-    // пережил перезагрузку и старый JSON с consent:true не включил запись обратно.
+    // Аудит 2026-11 + consent 2026-12: без явного согласия ('1') персональные данные
+    // (замеры/возраст/вес) не пишутся — состояние живёт в памяти. Отказ ('0')
+    // фиксирует отдельный changeConsent, чтобы он пережил перезагрузку.
+    try {
+      if (typeof localStorage !== 'undefined' && s.consent) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+        localStorage.setItem(CONSENT_KEY, '1');
+      }
+    } catch {
+      /* noop */
+    }
+  };
+  const set = (patch: Partial<LiftState>) => save({ ...state, ...patch });
+  /** Явное согласие: '1' включает запись, '0' фиксирует отказ (переживает reload). */
+  const changeConsent = (next: boolean) => {
     try {
       if (typeof localStorage !== 'undefined') {
-        if (s.consent) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
-          localStorage.removeItem(CONSENT_KEY);
+        if (next) {
+          // Согласие после отказа/без marker: старые скрытые данные удаляем явно
+          // (не воскрешаем); ниже сохраняются только текущие in-memory значения.
+          if (!armliftConsentGranted()) {
+            // Общий marker: чистим ВСЕ ARM health-ключи обоих хаба/стора,
+            // чтобы скрытые данные не всплыли после смены '0'→'1'.
+            clearArmHealthStorage();
+            localStorage.removeItem(LEGACY_CONSENT_KEY);
+          }
+          localStorage.setItem(CONSENT_KEY, '1');
         } else {
           localStorage.setItem(CONSENT_KEY, '0');
         }
@@ -543,8 +579,18 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
     } catch {
       /* noop */
     }
+    if (next) {
+      save({ ...state, consent: true });
+      saveDiag({ ...diag }, true);
+    } else {
+      // Отзыв согласия очищает in-memory health-значения: иначе повторное
+      // согласие без wipe записало бы старые данные обратно (review 2026-12-16).
+      setState({ ...DEFAULT_STATE, consent: false });
+      setDiag({ ...DEFAULT_DIAG, faultIds: [], painZones: [], rulesChecks: [] });
+      setArmliftPrefCorrState('');
+    }
+    setHistTick((x) => x + 1);
   };
-  const set = (patch: Partial<LiftState>) => save({ ...state, ...patch });
 
   const report = useMemo(
     () =>
@@ -600,11 +646,12 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
 
   const trend = useMemo(() => {
     try {
-      return liftTrendFromLog(loadPlatformLog());
+      return armliftConsentGranted() ? liftTrendFromLog(loadPlatformLog()) : [];
     } catch {
       return [];
     }
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.consent, histTick]);
   /** Справочная оценка общей силы хвата (Jamar), не снаряды. */
   const gripNorm = useMemo(() => {
     const g = f(state.gripKg);
@@ -692,17 +739,19 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
       trendDeltaPct: tr ? tr.deltaPct : null,
       gripFreqPerWeek: sessions28d != null ? Math.round((sessions28d / 4) * 10) / 10 : null,
     };
-  }, [trend, diag.implement]);
+  }, [trend, diag.implement, state.consent]);
   /** D14: системная нагрузка из sRPE (пусто — null, без ложных флагов). */
   const acwr = useMemo(() => {
     try {
+      if (!armliftConsentGranted()) return null;
       const sess = loadSRPESessions();
       if (!sess.length) return null;
       return acuteChronicRatio(toDailyLoads(sess as any));
     } catch {
       return null;
     }
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.consent, histTick]);
   /** D13: измеренная мобильность — до причины (TDZ-порядок). */
   const mobility = useMemo(
     () =>
@@ -872,15 +921,16 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
   /** D15: история диагнозов списком (обновляется после моста). */
   const diagHistory = useMemo(() => {
     try {
-      return loadDiagHistory();
+      // Без явного согласия ('1') скрытая история здоровья не читается.
+      return armliftConsentGranted() ? loadDiagHistory() : [];
     } catch {
       return [];
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [histTick]);
+  }, [histTick, state.consent]);
   /** D11 E4 / D12 E7: перетест против прошлого снапшота + история. */
   const retests = useMemo(() => {
-    const prev = lastSnapshotFor(diag.implement);
+    const prev = armliftConsentGranted() ? lastSnapshotFor(diag.implement) : null;
     if (!prev)
       return {
         prev: null as null | { date: string },
@@ -916,7 +966,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
       due: list.length === 0 && weeks >= 4 ? `Прошло ${weeks} нед с замера ${prev.date} — пора перетест` : null,
       reliabilityWarnings,
     };
-  }, [diag.implement, diag.pinchHoldSec, diag.farmerHoldSec, state.cocLevel, state.silverSec]);
+  }, [diag.implement, diag.pinchHoldSec, diag.farmerHoldSec, state.cocLevel, state.silverSec, state.consent, histTick]);
   const diagFaults = useMemo(() => faultsFor(diag.implement), [diag.implement]);
   const diagFailures = useMemo(() => failuresFor(diag.implement), [diag.implement]);
   const moveChain = useMemo(() => movementFor(diag.implement), [diag.implement]);
@@ -1232,6 +1282,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
 
   // ROUND-10: ICS спец-блока (паритет с ТА/стронгом — у армлифтинга календаря не было)
   const handleExportIcs = async () => {
+    if (!requireConsent()) return;
     try {
       const ics = buildArmliftIcs(specBlock, { implement: diag.implement, title: 'Армлифтинг спец-блок' });
       if (!ics) {
@@ -1252,6 +1303,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
 
   // ROUND-10: годовой overlay спец-блока (паритет со стронгом/ТА — односторонний ключ)
   const handleSaveAnnual = () => {
+    if (!requireConsent()) return;
     try {
       const weeks = buildArmliftAnnualOverlay(specBlock, {
         startWeek: parseInt(state.annualStartWeek) || 1,
@@ -1270,7 +1322,8 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
       );
       setTimeout(() => setToast(''), 2500);
     } catch {
-      /* noop */
+      setToast('⚠ Не удалось сохранить годовой overlay');
+      setTimeout(() => setToast(''), 2500);
     }
   };
 
@@ -1330,7 +1383,8 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
         return;
       }
       // Аудит 2026-11: частичный JSON мержим с defaults — без этого падали handSpanCm.trim()/painZones.length.
-      const nextState = safeLiftState(j.state);
+      // Согласие — локальное решение: профиль не может включить запись данных здоровья.
+      const nextState = { ...safeLiftState(j.state), consent: state.consent };
       save(nextState);
       saveDiag(safeDiagState(j.diag), nextState.consent);
       setToast('✓ Профиль импортирован');
@@ -1350,7 +1404,8 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
       setToast(shareOutcomeLabel(o));
       setTimeout(() => setToast(''), 2500);
     } catch {
-      /* noop */
+      setToast('⚠ Не удалось напечатать отчёт');
+      setTimeout(() => setToast(''), 2500);
     }
   };
 
@@ -1374,15 +1429,21 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
   })();
   const wipeStoredHealth = () => {
     try {
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(DIAG_KEY);
-      localStorage.removeItem('he_armlifting_diag_history');
+      clearArmHealthStorage();
       localStorage.removeItem(CONSENT_KEY);
-      setToast('✓ Сохранённые данные здоровья удалены');
-      setTimeout(() => setToast(''), 2500);
+      localStorage.removeItem(LEGACY_CONSENT_KEY);
     } catch {
       /* noop */
     }
+    // Сброс in-memory: иначе видимые значения остаются до перезагрузки и могут
+    // воскреснуть при следующем сохранении после повторного согласия.
+    setState({ ...DEFAULT_STATE, consent: false });
+    setDiag({ ...DEFAULT_DIAG, faultIds: [], painZones: [], rulesChecks: [] });
+    setArmliftPrefCorrState('');
+    setHistTick((x) => x + 1);
+    setPlanNonce((x) => x + 1);
+    setToast('✓ Сохранённые данные здоровья удалены');
+    setTimeout(() => setToast(''), 2500);
   };
 
   return (
@@ -2805,6 +2866,37 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
           )}
         </AdSec>
       </AdCard>
+      {/* Согласие: данные здоровья хранятся на устройстве только после явного согласия ('1'). */}
+      <AdCard>
+        <div data-arm="lift-consent" data-on={state.consent ? 'true' : 'false'}>
+          <div style={{ fontSize: 12, lineHeight: 1.45 }}>
+            {state.consent
+              ? '🔒 Замеры, диагностика движений и история сохраняются только на этом устройстве.'
+              : 'Замеры и диагностика движений — данные здоровья. Они хранятся локально только с вашего согласия. Пока его нет, хаб работает в памяти и ничего не записывает.'}
+          </div>
+          <div className="ad-chips" style={{ marginTop: 8 }}>
+            <AdChip
+              active={state.consent}
+              tone={state.consent ? 'green' : undefined}
+              data-arm="lift-consent-toggle"
+              aria-label="Согласие на хранение данных здоровья"
+              onClick={() => changeConsent(!state.consent)}
+            >
+              {state.consent ? '✓ Согласие дано — выключить' : 'Дать согласие на локальное хранение'}
+            </AdChip>
+            {state.consent && (
+              <AdBtn
+                variant="danger"
+                data-arm="lift-consent-wipe"
+                aria-label="Удалить сохранённые данные здоровья"
+                onClick={wipeStoredHealth}
+              >
+                🗑 Удалить сохранённые данные
+              </AdBtn>
+            )}
+          </div>
+        </div>
+      </AdCard>
       {/* Аудит 2026-11: без согласия — предложение удалить ранее сохранённое (не удаляем молча). */}
       {!state.consent && hasStoredHealth && (
         <AdBanner tone="warn" hook="lift-consent-offer">
@@ -2852,19 +2944,6 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
         <AdBtn variant="ghost" data-arm="export-print" onClick={handlePrint}>
           🖨 Печать
         </AdBtn>
-        <label
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            fontSize: 12,
-            color: '#fff',
-            minHeight: 44,
-          }}
-        >
-          <input type="checkbox" checked={state.consent} onChange={(e) => set({ consent: e.target.checked })} />
-          Согласие на хранение данных здоровья
-        </label>
         <AdBtn variant="ghost" data-arm="export-profile" onClick={handleExportProfile}>
           📤 Профиль JSON
         </AdBtn>
@@ -2881,7 +2960,12 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
             type="file"
             accept="application/json"
             style={{ display: 'none' }}
-            onChange={(e) => handleImportProfile(e.target.files?.[0] ?? null)}
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              // Сброс значения: повторный выбор того же файла должен снова дать change.
+              e.target.value = '';
+              void handleImportProfile(file);
+            }}
           />
         </label>
       </div>

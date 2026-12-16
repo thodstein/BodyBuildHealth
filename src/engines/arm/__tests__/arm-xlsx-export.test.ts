@@ -427,21 +427,24 @@ describe('downloadArmXlsx: .xlsx → HTML-XLS → false', () => {
     }
   });
 
-  it('гейт экспорта: safety-blocked план бросает ArmPlanExportBlockedError (и engine, и download)', async () => {
+  it('гейт экспорта: safety-blocked план бросает ArmPlanExportBlockedError (buffer, html и download)', async () => {
     const plan: any = makePlan();
     plan.validation = { status: 'blocked', blocked: ['Острая боль — тренировка запрещена'], errors: [] };
     expect(() => buildArmXlsxBuffer(plan)).toThrow(ArmPlanExportBlockedError);
+    expect(() => buildArmXlsxHtml(plan)).toThrow(ArmPlanExportBlockedError);
     await expect(downloadArmXlsx(plan)).rejects.toThrow(ArmPlanExportBlockedError);
   });
 
-  it('ошибки validation (errors[]) тоже блокируют XLSX, MRV-overflow — нет', () => {
+  it('ошибки validation (errors[]) тоже блокируют XLSX/HTML, MRV-overflow — нет', () => {
     const planErr: any = makePlan();
     planErr.validation = { status: 'ok', blocked: [], errors: ['Структурная ошибка'] };
     expect(() => buildArmXlsxBuffer(planErr)).toThrow(ArmPlanExportBlockedError);
+    expect(() => buildArmXlsxHtml(planErr)).toThrow(ArmPlanExportBlockedError);
 
     const planMrv: any = makePlan();
     planMrv.validation = { status: 'blocked', blocked: [], errors: [] };
     expect(() => buildArmXlsxBuffer(planMrv)).not.toThrow();
+    expect(() => buildArmXlsxHtml(planMrv)).not.toThrow();
   });
 
   it('неизвестный/устаревший exerciseId падает на поиск по имени каталога (как UI/print)', () => {

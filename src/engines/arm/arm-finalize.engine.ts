@@ -703,6 +703,11 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
     const totals: Record<string, number> = {};
     for (const sess of wk.sessions)
       for (const ex of sess.exercises) totals[ex.muscle] = (totals[ex.muscle] || 0) + ex.sets;
+    // Доноры, снятые tradeoff-режимом из-за косвенной нагрузки: не добиваем
+    // их прямые сеты обратно до MEV (иначе режим «снять до MEV» был no-op).
+    const tradeoffIndirect = new Set<string>(
+      Array.isArray((wk as any).__armTradeoffIndirectDonors) ? (wk as any).__armTradeoffIndirectDonors : [],
+    );
     // Сухожильный бюджет недели — та же модель, что в arm-tendon-budget:
     // лимит уровня применяется ТОЛЬКО к кондиционированию (изометрия/холды/HSR),
     // а спортивные сеты (стол/пронация/кисть) в него не входят. Старый гард
@@ -717,6 +722,7 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
     const pendingSecond: Array<{ mus: string; need: number }> = [];
     for (const mus of ARM_MUSCLES) {
       if (tendonBudgetExceeded && isArmTendonMuscle(mus)) continue;
+      if (tradeoffIndirect.has(mus)) continue;
       const lm = getArmLandmarks(level, mus);
       const target = Number(plan.volumeTargets?.[mus]?.targetSets ?? 0);
       const mrv = Number(plan.mrvByMuscle?.[mus] ?? lm.mrv);
@@ -1100,9 +1106,11 @@ export function finalizeArmPlan(plan: ArmPlan, opts?: { level?: string; tableRat
   try {
     const sched = plan.specializationSchedule;
     const hasTradeoff = !!(sched?.active && sched.blocks?.some((b: any) => b.tradeoff));
-    if (hasTradeoff && !(plan as any)._tradeoffApplied) {
+    if (hasTradeoff && !(plan as any)._tradeoffRationaleAdded) {
       applyArmTradeoffToPlan(plan, sched as any, level);
-      (plan as any)._tradeoffApplied = true;
+      // Флаг _tradeoffApplied выставляет движок только при реальном снятии;
+      // строка rationale — один раз на план (контракт существующих тестов).
+      (plan as any)._tradeoffRationaleAdded = true;
       plan.rationale.push(
         `Донорское перераспределение: снятие прямых изоляций доноров до MEV в блоке(ах) специализации.`,
       );

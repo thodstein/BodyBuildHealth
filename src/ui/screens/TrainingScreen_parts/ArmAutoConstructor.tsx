@@ -117,6 +117,8 @@ import { ArmTechniqueCard } from './ArmTechniqueCard';
 import { ArmGripCard } from './ArmGripCard';
 import { ArmHeatmap } from './ArmHeatmap';
 import { useDataLink } from '../../../core/data-link';
+import { printHtmlApk, shareOutcomeLabel, saveTextFileApk, saveCsvApk, copyOrShareText } from '../../../core/apk-share';
+import { labTrainingAdjust, type SerumLabTrainingSignals } from './lab-training-adjust';
 import { armBuilderProfilePatch, armProfileSnapshot } from '../../../engines/arm/arm-profile.adapter';
 import { applyArmMobilityToProfile, clearArmMobilityFromProfile } from '../../../engines/arm/arm-mobility.engine';
 import { subscribePlannerApply, getPlannerApply } from './planner-bridge';
@@ -1269,6 +1271,34 @@ export function ArmAutoConstructor() {
   const [msg, setMsg] = useState<string>('');
   const linked: any = useDataLink();
   const profileSnapshot = useMemo(() => armProfileSnapshot(linked?.profile), [linked?.profile]);
+  // BB parity: лабораторная коррекция MRV (+ сывороточные пороги из профиля) и питание.
+  const serumLabSignals = useMemo<SerumLabTrainingSignals>(() => {
+    const labs = (linked?.profile?.settings as any)?.labs || {};
+    const numOrNull = (v: unknown) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    };
+    return {
+      hematocritPct: numOrNull(labs.hematocrit ?? labs.hct),
+      ferritinNgMl: numOrNull(labs.ferritin),
+      glucoseMmol: numOrNull(labs.glucose),
+      homaIr: numOrNull(labs.homaIr ?? labs.homa_ir),
+      sodiumMmol: numOrNull(labs.sodium ?? labs.na),
+      potassiumMmol: numOrNull(labs.potassium ?? labs.k),
+      estradiolPgMl: numOrNull(labs.estradiol ?? labs.e2),
+    };
+  }, [linked?.profile]);
+  const labAdjust = useMemo(
+    () => labTrainingAdjust(linked?.labAnalysis ?? null, serumLabSignals),
+    [linked?.labAnalysis, serumLabSignals],
+  );
+  const linkedNutrition = (linked?.profile?.settings as any)?.nutrition;
+  const linkedProteinPerKg = Number(linkedNutrition?.proteinPerKg);
+  const linkedCalorieSurplus = Number(linkedNutrition?.calorieSurplus);
+  const profileNutritionInputs = {
+    proteinPerKg: Number.isFinite(linkedProteinPerKg) && linkedProteinPerKg > 0 ? linkedProteinPerKg : undefined,
+    calorieSurplus: Number.isFinite(linkedCalorieSurplus) ? linkedCalorieSurplus : undefined,
+  };
   const [pedDoses, setPedDoses] = useState<Record<string, number>>({});
   const [courseIntensity, setCourseIntensity] = useState<'mild' | 'moderate' | 'heavy'>('moderate');
   const [showPed, setShowPed] = useState(false);
@@ -1558,6 +1588,11 @@ export function ArmAutoConstructor() {
     // «ротация на резине» получали ~0.7×BW килограммами. Теперь масса тела
     // в workMax не подставляется: без явного максимума вес = «по RIR».
     for (const [k, v] of Object.entries(workMaxEdit)) {
+      // Пустая строка — явная очистка: она важнее значения из профиля.
+      if (String(v).trim() === '') {
+        delete wm[k];
+        continue;
+      }
       const n = parseFloat(v);
       if (Number.isFinite(n) && n > 0) wm[k] = n;
     }
@@ -2334,6 +2369,14 @@ export function ArmAutoConstructor() {
       str('calPriority', setTopCalPrio, true);
       str('calSeries', setTopCalSeries, true);
       setTopGripPhase(typeof snap.gripPhase === 'string' && snap.gripPhase ? snap.gripPhase : 'auto');
+      // TOP-матчап/CNS/кросс-мезо: восстанавливаем из ключей ArmBuilderInput.
+      setTopOpp(typeof snap.oppStyle === 'string' && snap.oppStyle ? snap.oppStyle : 'unknown');
+      setTopOppHand(typeof snap.oppHand === 'string' && snap.oppHand ? snap.oppHand : 'unknown');
+      numStr('weightDeltaKg', setTopWD, { reset: true });
+      numStr('heavyGripThisWeek', setTopHeavy, { reset: true, keepZero: true });
+      numStr('hoursSinceHeavyPull', setTopPullH, { reset: true });
+      setTopContinuity(!!snap.previousPlan);
+      setStrictDays(snap.strictDays === true);
       if (snap.gripImplement) setProPlatImpl(String(snap.gripImplement) as any);
       if (snap.arm === 'left' || snap.arm === 'right' || snap.arm === 'both') setProArm(snap.arm);
       if (snap.paraClass) setProPara(String(snap.paraClass) as WafParaClass);
@@ -2479,6 +2522,63 @@ export function ArmAutoConstructor() {
       restoreBench('sideKg', setProBenchSide);
       restoreBench('cupHoldSec', setProBenchCupHold);
       restoreBench('cocLevel', setProBenchCoc, true);
+      const medSnap = Array.isArray(snap.medleyAttempts) ? (snap.medleyAttempts as any[]) : [];
+      const nextMedKg = ['', '', ''];
+      const nextMedOk = [true, true, true];
+      for (const a of medSnap) {
+        if (!a || typeof a !== 'object') continue;
+        const idx = Number((a as any).eventIdx);
+        if (!Number.isInteger(idx) || idx < 0 || idx >= nextMedKg.length) continue;
+        const w = Number((a as any).weightKg);
+        if (Number.isFinite(w) && w > 0) nextMedKg[idx] = String(w);
+        nextMedOk[idx] = (a as any).success !== false;
+      }
+      setMedAttKg(nextMedKg);
+      setMedAttOk(nextMedOk);
+      // Калибровочная форма: берём последний замер из снапшота, иначе дефолты.
+      const calSnap =
+        Array.isArray(snap.calibration) && snap.calibration.length
+          ? (snap.calibration[snap.calibration.length - 1] as any)
+          : null;
+      if (calSnap && typeof calSnap === 'object') {
+        const calWeight = Number(calSnap.weightKg);
+        const calRepsN = Number(calSnap.reps);
+        const calRirN = Number(calSnap.rir);
+        const calHoldN = Number(calSnap.holdSec);
+        const calCocN = Number(calSnap.cocLevel);
+        setCalEx((typeof calSnap.exercise === 'string' ? calSnap.exercise : 'wrist_curl') as ArmCalibrationExercise);
+        setCalW(Number.isFinite(calWeight) && calWeight > 0 ? String(calWeight) : '');
+        setCalReps(Number.isFinite(calRepsN) && calRepsN > 0 ? String(calRepsN) : '6');
+        setCalRir(calSnap.rir != null && Number.isFinite(calRirN) ? String(calRirN) : '2');
+        setCalHold(Number.isFinite(calHoldN) && calHoldN > 0 ? String(calHoldN) : '15');
+        setCalCoc(calSnap.cocLevel != null && Number.isFinite(calCocN) ? String(calCocN) : '2');
+      } else {
+        setCalEx('wrist_curl');
+        setCalW('');
+        setCalReps('6');
+        setCalRir('2');
+        setCalHold('15');
+        setCalCoc('2');
+      }
+      // sRPE — дневник (не вход плана), proElbow — вход (elbowPain или diary).
+      setProSrpe('');
+      let elbowSnap = '';
+      if (snap.elbowPain != null && snap.elbowPain !== '') {
+        const ep = Number(snap.elbowPain);
+        if (Number.isFinite(ep) && ep > 0) elbowSnap = String(ep);
+      } else if (Array.isArray(snap.diary)) {
+        for (let i = snap.diary.length - 1; i >= 0; i--) {
+          const d = snap.diary[i] as any;
+          if (d && d.elbowPain != null && d.elbowPain !== '') {
+            const ep = Number(d.elbowPain);
+            if (Number.isFinite(ep) && ep > 0) {
+              elbowSnap = String(ep);
+              break;
+            }
+          }
+        }
+      }
+      setProElbow(elbowSnap);
     } catch {
       /* тихо */
     }
@@ -2564,6 +2664,7 @@ export function ArmAutoConstructor() {
         legsAnchor: legsAnchor || undefined,
         rotationMode: rotMode || undefined,
         intensityTechniques: intensityT || undefined,
+        ...(strictDays ? { strictDays: true } : {}),
         checkins: checkins.length ? checkins : undefined,
         readinessStatus:
           pro7Readiness?.status === 'red' || pro7Readiness?.status === 'yellow' || pro7Readiness?.status === 'green'
@@ -2580,6 +2681,10 @@ export function ArmAutoConstructor() {
         // P0-3: явные блоки специализации (цели/доноры по неделям) — только когда заданы.
         specializationSchedule: specialization && specBlocks.length ? specBlocksToSchedule(specBlocks) : undefined,
         workMax: armWorkMax,
+        // BB parity: лабораторный множитель MRV/предупреждения и питание из data-link.
+        labMrvMultiplier: labAdjust.mrvMultiplier,
+        labWarnings: labAdjust.warnings,
+        ...profileNutritionInputs,
         // Аудит 2026-11: калибровочная неделя 1 и тестовая неделя каждые N нед.
         calibrationPending: calPending || undefined,
         testWeekEvery: parseFloat(testEvery) > 0 ? parseFloat(testEvery) : undefined,
@@ -2614,6 +2719,7 @@ export function ArmAutoConstructor() {
           proSpar === 'off'
             ? undefined
             : { intensityPct: Number(proSpar) as any, partnerDeltaKg: parseFloat(proSparDelta) || 0 },
+        elbowPain: parseFloat(proElbow) > 0 ? parseFloat(proElbow) : undefined,
         // P0-1: живой sRPE-дневник + ручные сигналы (ACWR/CNS/боль работают в сборке).
         diary: (() => {
           try {
@@ -3544,13 +3650,22 @@ export function ArmAutoConstructor() {
 
           <AdSec
             title="💉 На курсе (PED)"
-            hint="TendonCap 1.2× (сухожилия медленнее); recovery/HRV, сон, стресс — уже в бюджете. Lab/nutrition-множители движок поддерживает, но UI их пока не передаёт."
+            hint={`TendonCap 1.2× (сухожилия медленнее); recovery/HRV, сон, стресс — уже в бюджете. Лаб-множитель MRV: ×${labAdjust.mrvMultiplier.toFixed(2)}${labAdjust.warnings.length ? ` · предупреждений: ${labAdjust.warnings.length}` : ''}.`}
             collapsible
             defaultOpen={false}
             summary={summPed}
             status={showPed ? 'ok' : undefined}
           >
             <AdSwitch checked={showPed} onChange={setShowPed} label="💉 На курсе (PED)" />
+            {(labAdjust.mrvMultiplier < 1 || labAdjust.warnings.length > 0) && (
+              <div className="ad-tip" data-arm="lab-adjust">
+                🧪 Лаборатория: MRV ×{labAdjust.mrvMultiplier.toFixed(2)}
+                {labAdjust.intensityNote ? ` · ${labAdjust.intensityNote}` : ''}
+                {labAdjust.warnings.map((w, i) => (
+                  <div key={i}>• {w}</div>
+                ))}
+              </div>
+            )}
             {showPed && (
               <>
                 <div>
@@ -5627,7 +5742,16 @@ export function ArmAutoConstructor() {
                             className="ad-chip"
                             data-arm="checkin-remove"
                             aria-label={`Убрать чек-ин недели ${c.week}`}
-                            onClick={() => setCheckins(removeArmCheckin(c.id))}
+                            onClick={() => {
+                              const next = removeArmCheckin(c.id);
+                              if (!next) {
+                                flash(
+                                  '⚠ чек-ин не удалён: нужно согласие на хранение замеров или хранилище недоступно',
+                                );
+                                return;
+                              }
+                              setCheckins(next);
+                            }}
                           >
                             ✕
                           </button>
@@ -6044,8 +6168,9 @@ export function ArmAutoConstructor() {
                   <AdBtn
                     variant="primary"
                     disabled={exportBlocked}
-                    onClick={() => {
+                    onClick={async () => {
                       try {
+                        assertArmPlanExportable(viewPlan);
                         let diag: any = null;
                         try {
                           const raw = localStorage.getItem('he_arm_last_diagnostics');
@@ -6086,11 +6211,8 @@ export function ArmAutoConstructor() {
                           },
                           proSummary,
                         );
-                        const w = window.open('', '_blank');
-                        if (w) {
-                          w.document.write(html);
-                          w.document.close();
-                        } else flash('⚠ Всплывающие окна заблокированы');
+                        const out = await printHtmlApk(html, `arm-plan-${localIsoDate()}.html`);
+                        flash(shareOutcomeLabel(out));
                       } catch (e) {
                         flashExportError(e, `⚠ Печать: ${(e as any)?.message || e}`);
                       }
@@ -6103,20 +6225,15 @@ export function ArmAutoConstructor() {
                     variant="ghost"
                     disabled={exportBlocked}
                     style={{ minHeight: 48 }}
-                    onClick={() => {
+                    onClick={async () => {
                       try {
+                        assertArmPlanExportable(viewPlan);
                         // P1-7 было→стало: .ics ставил события от сегодня; движок уже
                         // принимает второй аргумент — передаём дату начала плана.
                         const icsStart = /^\d{4}-\d{2}-\d{2}$/.test(planStartDate) ? planStartDate : undefined;
                         const ics = buildArmIcs(viewPlan, icsStart);
-
-                        const blob = new Blob([ics], { type: 'text/calendar' });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = 'arm-plan.ics';
-                        a.click();
-                        URL.revokeObjectURL(url);
+                        const out = await saveTextFileApk('arm-plan.ics', ics, 'text/calendar;charset=utf-8');
+                        flash(shareOutcomeLabel(out));
                       } catch (e) {
                         flashExportError(e, `⚠ ICS: ${(e as any)?.message || e}`);
                       }
@@ -6128,17 +6245,12 @@ export function ArmAutoConstructor() {
                     variant="ghost"
                     disabled={exportBlocked}
                     data-arm="export-csv"
-                    onClick={() => {
+                    onClick={async () => {
                       try {
+                        assertArmPlanExportable(viewPlan);
                         const csv = buildArmPlanCsv(viewPlan);
-                        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = 'arm-plan.csv';
-                        a.click();
-                        URL.revokeObjectURL(url);
-                        flash('✅ CSV плана выгружен');
+                        const out = await saveCsvApk('arm-plan.csv', csv);
+                        flash(shareOutcomeLabel(out));
                       } catch (e: any) {
                         flashExportError(e, `⚠ CSV: ${e?.message || e}`);
                       }
@@ -6169,7 +6281,7 @@ export function ArmAutoConstructor() {
                   <AdBtn
                     variant="ghost"
                     disabled={exportBlocked}
-                    onClick={() => {
+                    onClick={async () => {
                       const tot = (viewPlan.weeks || []).reduce(
                         (a: number, w: any) =>
                           a +
@@ -6226,26 +6338,14 @@ export function ArmAutoConstructor() {
                       const almSummaryLines = readArmliftMovementPack();
                       if (almSummaryLines.length) lines.push(`🏋️ Движение: ${almSummaryLines.join(' · ')}`);
                       const txt = lines.join('\n');
-                      const done = () => flash('✅ Сводка скопирована');
-                      const fallback = () => {
-                        try {
-                          const ta = document.createElement('textarea');
-                          ta.value = txt;
-                          document.body.appendChild(ta);
-                          ta.select();
-                          (document as any).execCommand('copy');
-                          document.body.removeChild(ta);
-                          done();
-                        } catch {
-                          flash('⚠ Не удалось скопировать');
-                        }
-                      };
                       try {
-                        const nav: any = navigator as any;
-                        if (nav?.clipboard?.writeText) nav.clipboard.writeText(txt).then(done, fallback);
-                        else fallback();
-                      } catch {
-                        fallback();
+                        assertArmPlanExportable(viewPlan);
+                        const out = await copyOrShareText(txt, 'Сводка арм-плана');
+                        if (out === 'copied') flash('✅ Сводка скопирована');
+                        else if (out === 'shared') flash('📤 Сводка отправлена');
+                        else flash('⚠ Не удалось скопировать');
+                      } catch (e) {
+                        flashExportError(e, '⚠ Не удалось скопировать');
                       }
                     }}
                     style={{ minHeight: 48 }}
@@ -6356,16 +6456,15 @@ export function ArmAutoConstructor() {
                             disabled={exportBlocked}
                             aria-label={`Скачать ${v.name} JSON`}
                             style={{ minWidth: 48, minHeight: 48 }}
-                            onClick={() => {
+                            onClick={async () => {
                               try {
                                 assertArmPlanExportable(v.plan ?? viewPlan);
-                                const blob = new Blob([JSON.stringify(v, null, 2)], { type: 'application/json' });
-                                const url = URL.createObjectURL(blob);
-                                const a = document.createElement('a');
-                                a.href = url;
-                                a.download = `arm-plan-${v.id}.json`;
-                                a.click();
-                                URL.revokeObjectURL(url);
+                                const out = await saveTextFileApk(
+                                  `arm-plan-${v.id}.json`,
+                                  JSON.stringify(v, null, 2),
+                                  'application/json;charset=utf-8',
+                                );
+                                flash(shareOutcomeLabel(out));
                               } catch (e) {
                                 flashExportError(e, '⚠ Не удалось скачать');
                               }
@@ -6721,6 +6820,9 @@ export function ArmAutoConstructor() {
                       technique,
                       gripFocus,
                       workMax: armWorkMax,
+                      labMrvMultiplier: labAdjust.mrvMultiplier,
+                      labWarnings: labAdjust.warnings,
+                      ...profileNutritionInputs,
                       weakPoints,
                       focusGroup: specialization ? focusGroup || undefined : undefined,
                       specialization,
@@ -6824,6 +6926,13 @@ export function ArmAutoConstructor() {
                         level,
                         technique,
                         gripFocus,
+                        labMrvMultiplier: labAdjust.mrvMultiplier,
+                        labWarnings: labAdjust.warnings,
+                        ...profileNutritionInputs,
+                        // Даты старта/старта — как в превью: persisted-блок без них терял
+                        // losing-gate/дату-якорь (review 2026-12-16).
+                        planStartWeek: planStartDate || undefined,
+                        competitionDate: proDate || undefined,
                         weakPoints,
                         focusGroup: specialization ? focusGroup || undefined : undefined,
                         specialization,

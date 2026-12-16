@@ -68,6 +68,7 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
   it('D11/D12: перетест из истории + спец 6 нед', () => {
     try { localStorage.clear(); } catch { /* noop */ }
     try {
+      localStorage.setItem('he_arm_consent_v1', '1');
       localStorage.setItem('he_armlifting_diag_history', JSON.stringify([
         { date: '2026-08-01', implement: 'rolling_thunder', weakLink: 'fingers', cause: 'volume', pinchHoldSec: 10 },
       ]));
@@ -108,6 +109,7 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
   it('D16: релевантные тесты и перетест-due', () => {
     try { localStorage.clear(); } catch { /* noop */ }
     try {
+      localStorage.setItem('he_arm_consent_v1', '1');
       localStorage.setItem('he_armlifting_diag_history', JSON.stringify([
         { date: '2026-01-01', implement: 'rolling_thunder', weakLink: 'fingers', cause: 'volume' },
       ]));
@@ -135,6 +137,7 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
   it('D19: протокол тестов и дельта истории', () => {
     try { localStorage.clear(); } catch { /* noop */ }
     try {
+      localStorage.setItem('he_arm_consent_v1', '1');
       localStorage.setItem('he_armlifting_diag_history', JSON.stringify([
         { date: '2026-08-01', implement: 'rolling_thunder', weakLink: 'fingers', cause: 'volume' },
         { date: '2026-09-01', implement: 'rolling_thunder', weakLink: 'fingers', cause: 'endurance' },

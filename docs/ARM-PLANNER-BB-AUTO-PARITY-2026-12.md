@@ -9,10 +9,10 @@
 | Метрика | BB-Auto | ARM (до волны → после) | Комментарий |
 |---|---|---|---|
 | Engine-модулей (.ts, без index) | 154 | 145 → **148** | +3 parity-модуля (why, methodology, xlsx) |
-| Engine-тестов (файлов) | 338 | 127 → **132** | +5 файлов (content, xlsx, xlsx-native, consistency, consent-stores) |
-| UI-тестов TrainingScreen_parts | 54 (`bb-*`) | 36 → **40** (`arm-*`) | +apk-controls, +a11y-dialogs, +wiring, +ui-parity |
+| Engine-тестов (файлов) | 338 | 126 → **132** | +6 файлов: content, xlsx, xlsx-native, consistency, consent-stores, tradeoff |
+| UI-тестов TrainingScreen_parts | 54 (`bb-*`) | 36 → **41** (`arm-*`) | +apk-controls, +a11y-dialogs, +wiring, +ui-parity, +constructor-top |
 | Доков-аудитов | 27 (`BB-*`) | 13 → **14** (`ARM-*`) | добавлен этот документ |
-| Content-layer «что/зачем/почему» | `bb-exercise-instructions` | закрыто этой волной | `arm-exercise-why.ts` (94/94 id) + `arm-methodology.ts` (10 принципов) |
+| Content-layer «что/зачем/почему» | `bb-exercise-instructions` | закрыто этой волной | `arm-exercise-why.ts` (94/94 id) + `arm-methodology.ts` (13 принципов) |
 | XLSX-экспорт | есть (TA/combat/BB) | закрыто этой волной | `arm-xlsx-export.ts`, кнопка `data-arm="export-xlsx"` |
 | APK-controls / a11y guard | `bb-auto-apk-controls`, `bb-a11y-dialogs` | закрыто этой волной | `arm-apk-controls.test.ts`, `arm-a11y-dialogs.test.tsx`, `arm-wiring.test.ts` |
 | Worker/async build | `bb-build-async` + worker | нет (только yield в годовой сборке) | осознанный следующий шаг |
@@ -32,7 +32,7 @@
 
 Статус: **закрыто** = исправлено и покрыто тестом этой волной; **осознанно** = зафиксировано как ограничение с обоснованием.
 
-| # | Баг | Где | Приоритет | Статус |
+| # | Баг | Где | Приоритет | Статус (волна 1 / волна 2 2026-12-16) |
 |---|---|---|---|---|
 | 1 | Restore формы теряет `workMax`, `bench`, калибровку — после reload план пересобирается без введённых максимумов | `ArmAutoConstructor.tsx` restoreUiFromSnapshot | P1 | **закрыто**: restore `workMax`/`bench` (включая `cupHoldSec`/`cocLevel`, поля добавлены) |
 | 2 | UI-гейт экспорта блокирует MRV-overflow (движок разрешает) и не проверяет `validation.errors[]`; print/ICS могут бросить `ArmPlanExportBlockedError` без catch | `ArmAutoConstructor.tsx` exportBlocked; `arm-export.engine.ts` | P1 | **закрыто**: `armPlanExportBlockReasons`, `assertArmPlanExportable` + `flashExportError` catch во всех обработчиках |
@@ -43,7 +43,7 @@
 | 7 | `arm-report` MRV-overflow усредняет по плану как «Пик»; table-порог `<0.4` vs validator `<0.3` | `arm-report.engine.ts` | P2 | **закрыто**: пиковая рабочая неделя (без deload/taper/peaking) с номером недели; порог `<30%` |
 | 8 | Изометрия с внешним весом получает 0 кг в builder, но сохраняет кг в MEV-floor/инъекции | `arm-builder.engine.ts` loadMode/hasExternalLoad | P2 | **закрыто**: `isometric` считается external (bodyweight/band — по-прежнему 0) |
 | 9 | Годовой `buildArmBlock` теряет `progressionStyle/peaks/calibration/bicepsEmphasis/rotationMode/...` | `arm-annual.ts` | P1 | **закрыто**: pass-through config/opts → `buildArmPlan`; годовой UI передаёт поля |
-| 10 | Мульти-блочный `workMaxAuto` наследует стартовый snapshot workMax → прогрессия между блоками стоит | `arm-annual.ts`, `block-builders.engine.ts` | P1 | **осознанно**: `workMaxAuto` нельзя отличить от явного snapshot без правки shared `block-builders`; прогрессия поверх snapshot ломает контракт transfer-тестов (двойной счёт weekLoadMult). Инференс работает только для ключей без snapshot; включение auto-прогрессии — отдельная задача с явным флагом в `block-builders` |
+| 10 | Мульти-блочный `workMaxAuto` наследует стартовый snapshot workMax → прогрессия между блоками стоит | `arm-annual.ts`, `block-builders.engine.ts` | P1 | **закрыто (волна 2)**: `progressedArmWorkMaxFromPlan` — инференс от фактических весов последней рабочей недели с капом +15%/блок (эвристика, без авто-снижения); explicit workMax остаётся точным; `nextArmWorkMax` и `block-builders` (auto-режим) используют прогрессию; тесты `arm-annual-workmax`/`arm-annual-transfer` |
 | 11 | `zz-pro5-dbg.test.tsx` — отладочный тест без assertions | ARM UI tests | P2 | **закрыто**: файл удалён |
 | 12 | `derivedTable` хардкодит `total=4`; `ensureMevFloor` пропускает мышцы с 0 сетов | `ArmDiagnosticsHub.tsx`, `arm-finalize.engine.ts` | P2 | **частично**: `derivedTable` отдаёт фактические `table/total` (регресс-тест); `ensureMevFloor` для 0 сетов — прежнее поведение (не добавляет мышцу без слота в сплите), не менялось |
 
@@ -76,8 +76,8 @@
 
 ## 5. План (воркстримы)
 
-- [x] W1 Content: `arm-exercise-why.ts` (94/94 id), `arm-methodology.ts` (10 принципов
-  с PMID/DOI/уровнями), `arm-content-methodology.test.ts` (12 тестов). UI plan-view/print —
+- [x] W1 Content: `arm-exercise-why.ts` (94/94 id), `arm-methodology.ts` (13 принципов
+  с PMID/DOI/уровнями), `arm-content-methodology.test.ts` (11 тестов). UI plan-view/print —
   в W3.
 - [x] W2 Export: `arm-xlsx-export.ts` (`buildArmXlsxBuffer`, `buildArmXlsxHtml`,
   `downloadArmXlsx`, formula-injection guard, листы «План»/«Упражнения»/«Методика»),
@@ -132,6 +132,80 @@
   одной недели не подменяет sport другой).
 - **arm-annual**: пустой `config.workMax = {}` не глушит `opts.workMax`;
   `competitionDateIso` читается из config.
+
+### 5.3. Волна 2 «до топ-уровня» (2026-12-16)
+
+- **Годовая прогрессия `workMaxAuto`** (`arm-annual.ts`, `block-builders.engine.ts`):
+  `progressedArmWorkMaxFromPlan` считает максимум от фактических весов последней
+  рабочей недели (те же фильтры: без изометрии/AMRAP/синглов), кап роста
+  +15%/блок — Safety-эвристика; без авто-снижения. Явный (не-auto) `workMax`
+  остаётся точным; `nextArmWorkMax` для превью года использует прогрессию.
+- **APK-экспорт конструктора** (`ArmAutoConstructor.tsx`): печать/ICS/CSV/JSON/копирование
+  переведены на `core/apk-share` (`printHtmlApk`, `saveTextFileApk`, `saveCsvApk`,
+  `copyOrShareText`); guard `arm-apk-controls.test.ts` удалил легаси-allowlist
+  нативного checkbox и запрещает `a.download`/`window.open`/`navigator.clipboard`
+  в ARM UI.
+- **Конструктор**: restore TOP/matchup/CNS/cross-meso, `strictDays`, medley-попыток,
+  формы калибровки, `elbowPain`; очистка поля workMax теперь перебивает профиль;
+  пустой ввод заметки в аннотациях больше не даёт ложную ошибку; `arm-rulebook-panel`
+  синхронизирует пол из асинхронного профиля; lab/nutrition-множители BB-паритета
+  (`labTrainingAdjust`: `labMrvMultiplier`/`labWarnings`, `calorieSurplus`/`proteinPerKg`)
+  проведены в сборку, годовой config и `arm-annual.ts`.
+- **Хаб армлифтинга** (`ArmliftingDiagnosticsHub.tsx`): явное согласие `'1'` на
+  чтение/запись, wipe сбрасывает in-memory state/diag/prefs, импорт сбрасывает
+  input, нативный checkbox заменён на kit-`AdChip`, ICS/annual гейтятся согласием.
+- **A11y `AdSheetSelect`**: Tab/Shift+Tab focus-trap, Android hardware back,
+  `aria-labelledby` на видимый заголовок, начальный фокус на выбранной опции;
+  возврат фокуса на триггер сохранён.
+- **Движковые фиксы**: каталогная изометрия в builder — `isStatic`, `[1,1]`,
+  `holdSeconds`, `technique:'isometric'`, внешняя — с кг, band/bodyweight — 0;
+  `arm-tradeoff` — точный съём/перенос сетов, проверка косвенной нагрузки, капы
+  и `sets === workSets.length`, идемпотентность; `removeArmCheckin` — no-op при
+  отказе/сбое; `buildArmXlsxHtml` и CSV под тем же гейтом экспорта.
+- **Исследования**: `arm-methodology.ts` 10 → 13 принципов — переломы плеча/локтя
+  и возврат в спорт (Karadeniz 2022 PMID 34981137, Şahbat 2023 PMID 37278079,
+  Fares & Abboud 2023 PMID 37407215), подростковый медиаэпикондилярный риск
+  (Park 2026 PMID 43114372), dose-response объём/частота (Pelland 2025 PMID 41343037);
+  `docs/ARM-PLANNER-RESEARCH-2026-12.md` §6; пороги движка не менялись.
+- **Тесты**: `arm-tradeoff.test.ts`, `arm-constructor-top-2026-12.test.tsx`,
+  `armlifting-consent-2026-12.test.tsx` + расширения существующих.
+
+### 5.4. Правки по risk-review волны 2 (2026-12-16)
+
+- **`arm-tradeoff` + `finalizeArmPlan`**: донор, снятый из-за косвенной нагрузки
+  (`remove_direct_when_indirect_covers_floor`), помечается на неделе
+  (`__armTradeoffIndirectDonors`), и `ensureMevFloor` не добивает его обратно до
+  MEV; `_tradeoffApplied` ставится только при реальном изменении (идемпотентность),
+  строка rationale — один раз (`_tradeoffRationaleAdded`); интеграционный тест
+  через `finalizeArmPlan`.
+- **`block-builders` ARM**: явный `config.workMax` канонизируется как в
+  `nextArmWorkMax` (exact-ключ важнее legacy-алиаса) — `wrist:70` перебивает
+  наследованный `wrist_flexors:80`; тест в `arm-annual-transfer.test.ts`.
+- **Persisted годовой план**: `setAnnualBlockConfig` получает `planStartWeek` и
+  `competitionDate` (как превью) — persisted-блок больше не теряет даты/losing-gate;
+  source-guard тест.
+- **Хаб армлифтинга**: consent унифицирован на общий `he_arm_consent_v1`
+  (`armConsentGranted()`), поэтому `loadPlatformLog`/`loadSRPESessions`/история
+  читаются по тому же согласию; отзыв согласия очищает in-memory state/diag/prefs,
+  повторное согласие без wipe удаляет старые скрытые ключи и не воскрешает данные;
+  `armlift-history.engine.ts` получил собственный consent-гейт на чтение/запись.
+- **`removeArmCheckin`**: `null` при отказе/сбое хранилища (сырые записи не
+  отдаются, UI показывает «не удалено»); тесты обновлены.
+- **`AdSheetSelect`**: Tab/Shift+Tab-трап обрабатывает фокус на контейнере
+  диалога (не выпускает в фон).
+- **Методика**: формулировка подростковой метки выровнена с кодом (хаб 14–15;
+  примечание humerus-чеклиста — 14–17).
+- **Общий consent-слой**: `arm-consent.ts` экспортирует `clearArmHealthStorage()`
+  (единый список ARM health-ключей обоих хабов и store-модулей) — wipe и повторное
+  согласие после отказа чистят весь набор, смена marker `'0'→'1'` в одном хабе не
+  открывает скрытые ключи другого; старый `he_armlifting_consent_v1='1'` одноразово
+  мигрирует на общий `he_arm_consent_v1` без потери данных.
+- **Армлифтинг-хаб, добор**: `loadSRPESessions()` (ACWR) читается только при
+  согласии; мемо `trend`/`acwr` зависят от согласия и `histTick`; pref-ключ
+  читается/пишется только при согласии.
+- **`arm-tradeoff`, край**: донор помечается при `cov.known && targetDirect < MEV`
+  и без фактического снятия сетов (direct 4, target 5) — MEV-floor его не добивает.
+- **`arm-a11y-dialogs`**: тест Tab/Shift+Tab с фокусом на контейнере диалога.
 
 ## 6. Осознанные границы
 

@@ -12,6 +12,7 @@ import './arm-design.css';
 import { isNativeApp } from '../../../core/app-platform';
 import { ensureArmApkStyles } from './arm-apk-loader';
 import { haptics } from '../../../core/native-bridge';
+import { useAndroidBackHandler } from '../../../core/use-android-back';
 
 function buzz(): void {
   try {
@@ -236,6 +237,14 @@ export function AdSwitch({
 
 export type AdSheetOption = { id: string; label: string; desc?: string };
 
+const SHEET_FOCUSABLE_SELECTOR =
+  'button:not([disabled]):not([tabindex="-1"]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const sheetFocusableIn = (root: HTMLElement): HTMLElement[] =>
+  Array.from(root.querySelectorAll<HTMLElement>(SHEET_FOCUSABLE_SELECTOR)).filter(
+    (el) => !el.hasAttribute('hidden') && el.getAttribute('aria-hidden') !== 'true',
+  );
+
 export function AdSheetSelect({
   label,
   value,
@@ -251,16 +260,46 @@ export function AdSheetSelect({
 }) {
   const [open, setOpen] = React.useState(false);
   const cur = options.find((o) => o.id === value);
+  const titleId = React.useId();
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const dialogRef = React.useRef<HTMLDivElement>(null);
-  const firstOptionRef = React.useRef<HTMLButtonElement>(null);
+  const initialOptionRef = React.useRef<HTMLButtonElement>(null);
+  const selectedIndex = options.findIndex((o) => o.id === value);
+  const focusIndex = selectedIndex >= 0 ? selectedIndex : options.length > 0 ? 0 : -1;
+  useAndroidBackHandler(open, () => setOpen(false));
   React.useEffect(() => {
     if (!open) return;
-    // Фокус внутрь шита (первая опция, иначе сам диалог), Escape закрывает,
-    // а закрытие любым путём возвращает фокус на триггер (паритет с BB/ТА).
-    (firstOptionRef.current ?? dialogRef.current)?.focus();
+    // Фокус внутрь шита (выбранная опция, иначе первая, иначе сам диалог),
+    // Escape/Tab-трап не выпускают фокус из диалога, а закрытие любым путём
+    // (включая Android back) возвращает фокус на триггер (паритет с BB/ТА).
+    (initialOptionRef.current ?? dialogRef.current)?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setOpen(false);
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusable = sheetFocusableIn(dialog);
+      if (focusable.length === 0) {
+        e.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const inside = active instanceof Node && dialog.contains(active);
+      const onDialog = active === dialog;
+      if (e.shiftKey && (active === first || onDialog || !inside)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || onDialog || !inside)) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => {
@@ -298,17 +337,18 @@ export function AdSheetSelect({
             role="dialog"
             aria-modal="true"
             aria-label={label}
+            aria-labelledby={titleId}
             tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
             style={{ width: '88%', maxWidth: 420, maxHeight: '78vh', borderRadius: 16, background: '#18181b', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 20px 60px rgba(0,0,0,0.6)', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', animation: 'adPopSheetUp 0.22s ease' }}
           >
             <div style={{ height: 3, flexShrink: 0, background: 'linear-gradient(90deg, var(--ad-acc, #00e68a), var(--ad-acc, #00e68a))' }} />
             <div style={{ padding: '14px 16px', overflowY: 'auto', maxHeight: 'calc(78vh - 3px)' }}>
-              <div className="ad-sheet-title" style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 700, color: 'var(--ad-acc, #00e68a)', letterSpacing: 0 }}>{label}</div>
+              <div id={titleId} className="ad-sheet-title" style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 700, color: 'var(--ad-acc, #00e68a)', letterSpacing: 0 }}>{label}</div>
               {options.map((o, i) => (
                 <button
                   key={o.id}
-                  ref={i === 0 ? firstOptionRef : undefined}
+                  ref={i === focusIndex ? initialOptionRef : undefined}
                   type="button"
                   className="ad-sheet-opt"
                   data-active={o.id === value}

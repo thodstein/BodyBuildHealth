@@ -29,12 +29,13 @@ describe('PRO-6 M8: карта боли', () => {
   it('битые зоны в сторе отфильтровываются (whitelist)', () => {
     try { localStorage.clear(); } catch { /* noop */ }
     try {
+      // Consent 2026-12: явное согласие '1' нужно, чтобы прочитать сохранённые зоны.
+      localStorage.setItem('he_arm_consent_v1', '1');
       localStorage.setItem('he_armlifting_diag2_v1', JSON.stringify({ implement: 'rolling_thunder', painZones: ['thumb', 'zzz'] }));
     } catch { /* noop */ }
     const { unmount } = render(<ArmliftingDiagnosticsHub />);
     fireEvent.change(screen.getByLabelText(/RT кг/), { target: { value: '100' } });
-    // Consent-гейт 2026-11: сохранённые зоны не уходят в мост без согласия.
-    fireEvent.click(screen.getByLabelText(/Согласие на хранение данных здоровья/));
+    // Consent-гейт 2026-11: с явным согласием сохранённые зоны уходят в мост.
     fireEvent.click(screen.getByText(/В Арм-конструктор/));
     const lift = (getPlannerApply()?.data as any)?.armLifting;
     expect(lift?.diagPainZones).toEqual(['thumb']);

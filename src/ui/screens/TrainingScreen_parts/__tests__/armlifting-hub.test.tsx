@@ -21,6 +21,8 @@ describe('W-AL UI: хаб армлифтинга', () => {
   it('ROUND-10: годовой overlay спец-блока — кнопка есть, клик кладёт недели года или честно пусто', async () => {
     try { localStorage.clear(); } catch { /* noop */ }
     render(<ArmliftingDiagnosticsHub />);
+    // Consent 2026-12: годовой overlay — health-данные, без явного согласия заблокирован.
+    fireEvent.click(screen.getByRole('button', { name: 'Согласие на хранение данных здоровья' }));
     const annual = document.body.querySelector('[data-arm="lift-annual"]');
     expect(annual).not.toBeNull();
     const btn = Array.from(annual!.querySelectorAll('button')).find((b) => /В годовой план/.test(b.textContent || ''))!;
@@ -30,6 +32,8 @@ describe('W-AL UI: хаб армлифтинга', () => {
   it('ROUND-10: ICS спец-блока — кнопка есть, клик даёт честный ответ (календарь/пусто)', async () => {
     try { localStorage.clear(); } catch { /* noop */ }
     render(<ArmliftingDiagnosticsHub />);
+    // Consent 2026-12: .ics — health-данные, без явного согласия заблокирован.
+    fireEvent.click(screen.getByRole('button', { name: 'Согласие на хранение данных здоровья' }));
     const btn = document.body.querySelector('[data-arm="lift-export-ics"]');
     expect(btn).not.toBeNull();
     fireEvent.click(btn!);
@@ -111,6 +115,7 @@ describe('W-AL UI: хаб армлифтинга', () => {
   it('W6: сид из арм-хаба при первом входе (своего ключа нет)', () => {
     try { localStorage.clear(); } catch { /* noop */ }
     try {
+      localStorage.setItem('he_arm_consent_v1', '1');
       localStorage.setItem('he_arm_diagnostics_hub_v4', JSON.stringify({ rtKg: '77', axleKg: '', pinchSec: '', excalKg: '', sex: 'male', bwKg: '90' }));
     } catch { /* noop */ }
     render(<ArmliftingDiagnosticsHub />);
@@ -119,6 +124,7 @@ describe('W-AL UI: хаб армлифтинга', () => {
   it('W6: свой ввод приоритетнее сида (свой ключ есть — чужое не затирает)', () => {
     try { localStorage.clear(); } catch { /* noop */ }
     try {
+      localStorage.setItem('he_arm_consent_v1', '1');
       localStorage.setItem('he_arm_diagnostics_hub_v4', JSON.stringify({ rtKg: '77', sex: 'male', bwKg: '90' }));
       localStorage.setItem('he_armlifting_diag_v1', JSON.stringify({ rtKg: '60', sex: 'male' }));
     } catch { /* noop */ }
@@ -141,7 +147,7 @@ describe('W-AL UI: хаб армлифтинга', () => {
     render(<ArmliftingDiagnosticsHub />);
     fireEvent.change(screen.getByLabelText(/RT кг/), { target: { value: '80' } });
     // Аудит 2026-11: без согласия health-payload не уходит — явно даём его в тесте.
-    fireEvent.click(screen.getByLabelText(/Согласие на хранение данных здоровья/));
+    fireEvent.click(screen.getByRole('button', { name: 'Согласие на хранение данных здоровья' }));
     fireEvent.click(screen.getByText(/В Арм-конструктор/));
     expect(document.body.textContent).toContain('армлифтинг');
     expect(localStorage.getItem('he_training_planning_track')).toBe('arm');

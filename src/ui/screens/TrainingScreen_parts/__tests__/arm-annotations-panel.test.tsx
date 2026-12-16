@@ -4,7 +4,7 @@
  * Панель берёт упражнения из плана, пишет заметку/видео в localStorage,
  * показывает привязку (неделя/сессия/упражнение) и отдаёт строки для печати.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 import { ArmAnnotationsPanel } from '../arm-annotations-panel';
@@ -67,5 +67,19 @@ describe('ArmAnnotationsPanel', () => {
     fireEvent.click(screen.getByText('💬 Добавить заметку'));
     fireEvent.click(screen.getByText('🎬 Привязать видео'));
     expect(loadArmAnnotations()).toEqual([]);
+  });
+
+  it('пустой ввод при согласии — тихий no-op без ложной ошибки «Не сохранено»', () => {
+    const { container } = render(<ArmAnnotationsPanel plan={PLAN} lines={[]} />);
+    const setSpy = vi.spyOn(localStorage, 'setItem');
+    try {
+      fireEvent.click(screen.getByText('💬 Добавить заметку'));
+      fireEvent.click(screen.getByText('🎬 Привязать видео'));
+      expect(container.querySelector("[data-arm='annotations-error']")).toBeNull();
+      expect(setSpy.mock.calls.some(([key]) => key === 'he_arm_annotations_v1')).toBe(false);
+      expect(loadArmAnnotations()).toEqual([]);
+    } finally {
+      setSpy.mockRestore();
+    }
   });
 });

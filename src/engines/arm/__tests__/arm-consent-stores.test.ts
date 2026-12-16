@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { loadArmCheckins, saveArmCheckin, removeArmCheckin } from '../arm-weekly-checkin.engine';
 import { loadArmAnnotations, saveArmAnnotations, addArmAnnotation } from '../arm-annotations.engine';
+import { saveDiagSnapshot, loadDiagHistory } from '../armlift-history.engine';
 
 const CONSENT_KEY = 'he_arm_consent_v1';
 
@@ -87,12 +88,37 @@ describe('ARM consent: check-ins и аннотации требуют явное
     expect(saveArmAnnotations(list)).toBeNull();
   });
 
-  it('removeArmCheckin без согласия ничего не удаляет (возвращает [])', () => {
+  it('removeArmCheckin без согласия — null (сырые записи не отдаются), данные не удалены', () => {
     localStorage.setItem(CONSENT_KEY, '1');
-    saveArmCheckin({ id: 'c5', week: 1, dateIso: '2026-12-05', weightKg: 78 });
+    const saved = saveArmCheckin({ id: 'c5', week: 1, dateIso: '2026-12-05', weightKg: 78 });
+    expect(saved.length).toBe(1);
     localStorage.setItem(CONSENT_KEY, '0');
-    expect(removeArmCheckin('c5')).toEqual([]);
+    expect(removeArmCheckin('c5')).toBeNull();
+    expect(localStorage.getItem('he_arm_checkins_v1')).not.toBeNull();
     localStorage.setItem(CONSENT_KEY, '1');
     expect(loadArmCheckins().length).toBe(1);
+  });
+
+  it('removeArmCheckin при сбое хранилища — null (не удалено)', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    const saved = saveArmCheckin({ id: 'c6', week: 2, dateIso: '2026-12-08', weightKg: 78 });
+    expect(saved.length).toBe(1);
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    expect(removeArmCheckin('c6')).toBeNull();
+  });
+
+  it('armlift-history: прямой вызов без согласия не читает и не пишет', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    saveDiagSnapshot({ date: '2026-12-10', implement: 'rolling_thunder', weakLink: 'fingers', cause: 'volume' });
+    expect(loadDiagHistory().length).toBe(1);
+    localStorage.setItem(CONSENT_KEY, '0');
+    expect(loadDiagHistory()).toEqual([]);
+    expect(
+      saveDiagSnapshot({ date: '2026-12-11', implement: 'hub', weakLink: 'thumb', cause: 'volume' }),
+    ).toEqual([]);
+    localStorage.setItem(CONSENT_KEY, '1');
+    expect(loadDiagHistory().length).toBe(1);
   });
 });

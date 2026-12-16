@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildArmPlan } from '../arm-builder.engine';
 import { finalizeArmPlan } from '../arm-finalize.engine';
-import { workMaxFromArmPlan, armPlanToUserWeeks, buildArmBlock, nextArmWorkMax } from '../arm-annual';
+import {
+  workMaxFromArmPlan,
+  progressedArmWorkMaxFromPlan,
+  armPlanToUserWeeks,
+  buildArmBlock,
+  nextArmWorkMax,
+} from '../arm-annual';
 
 describe('workMaxFromArmPlan (годовая автосборка)', () => {
   it('восстанавливает максимум из рабочего веса последней рабочей недели', () => {
@@ -27,10 +33,12 @@ describe('workMaxFromArmPlan (годовая автосборка)', () => {
 
   it('без весов и без плана — пусто, без исключения', () => {
     expect(workMaxFromArmPlan(null)).toEqual({});
+    expect(progressedArmWorkMaxFromPlan(null)).toEqual({});
     const plan: any = {
       weeks: [{ week: 1, sessions: [{ exercises: [{ muscle: 'wrist_flexors', workSets: [{ weight: 0 }] }] }] }],
     };
     expect(workMaxFromArmPlan(plan)).toEqual({});
+    expect(progressedArmWorkMaxFromPlan(plan)).toEqual({});
   });
 
   it('явный workMax блока не завышается инференсом (синглы/weekLoad)', () => {
@@ -148,11 +156,10 @@ describe('workMaxFromArmPlan (годовая автосборка)', () => {
     expect(workMaxFromArmPlan(plan)).toEqual({ wrist_flexors: 100 });
   });
 
-  it('auto-перенос НЕ компаундит прогрессию: явный snapshot остаётся точным (review 2026-12)', () => {
-    // Осознанное ограничение: auto-флаг живёт в block-builders (shared, вне зоны
-    // правок arm-annual); прогрессия поверх snapshot ломала бы transfer-контракт
-    // (downstream после upstream=80 ждёт ровно 80, а не 80×weekLoadMult).
-    // См. комментарий у workMaxFromArmPlan в arm-annual.ts.
+  it('auto-перенос прогрессирует от факта прошлого блока, но не выше +15%/блок', () => {
+    // Мульти-блочная годовая сборка (parity #10): auto-наследование берёт
+    // прогрессию от фактических весов последней рабочей недели прошлого блока
+    // с безопасным капом +15%/блок. Явный snapshot остаётся точным.
     const level = 'intermediate';
     const first = buildArmBlock(
       { blockKey: 'arm-a', weeks: 4, phase: 'base' },
@@ -165,9 +172,15 @@ describe('workMaxFromArmPlan (годовая автосборка)', () => {
       } as any,
       { level },
     );
-    const inherited = workMaxFromArmPlan(first.armPlan);
-    expect(inherited.wrist_flexors).toBe(80);
+    // Явный максимум в плане не переписывается инференсом.
+    expect(workMaxFromArmPlan(first.armPlan)).toEqual({ wrist_flexors: 80 });
+    const progressed = progressedArmWorkMaxFromPlan(first.armPlan);
+    expect(progressed.wrist_flexors).toBeGreaterThan(80);
+    expect(progressed.wrist_flexors).toBeLessThanOrEqual(80 * 1.15 + 1e-9);
+    // nextArmWorkMax по умолчанию использует прогрессию прошлого блока.
+    expect(nextArmWorkMax(first.armPlan, {})).toEqual(progressed);
 
+    // Downstream с workMax из переноса (явный в config) держит его точно.
     const second = buildArmBlock(
       { blockKey: 'arm-b', weeks: 4, phase: 'strength' },
       {
@@ -175,13 +188,14 @@ describe('workMaxFromArmPlan (годовая автосборка)', () => {
         level,
         goal: 'strength',
         technique: 'balanced',
-        workMax: inherited,
+        workMax: progressed,
       } as any,
       { level },
     );
     const wm = (second.armPlan as any)?.inputSnapshot?.workMax || {};
-    expect(wm.wrist_flexors).toBe(80);
-    // Явный workMax downstream-блока тоже остаётся точным.
+    expect(wm.wrist_flexors).toBe(progressed.wrist_flexors);
+
+    // Явный workMax downstream-блока остаётся точным даже при высоком факте прошлого.
     const explicit = buildArmBlock(
       { blockKey: 'arm-c', weeks: 4, phase: 'strength' },
       {
@@ -194,6 +208,163 @@ describe('workMaxFromArmPlan (годовая автосборка)', () => {
       { level },
     );
     expect((explicit.armPlan as any)?.inputSnapshot?.workMax?.wrist_flexors).toBe(65);
+  });
+
+  it('progressed: кап +15%/блок ограничивает высокий факт; опция maxGrowthPct и база без snapshot', () => {
+    const plan: any = {
+      inputSnapshot: { workMax: { wrist_flexors: 100 } },
+      weeks: [
+        {
+          week: 1,
+          sessions: [
+            { exercises: [{ muscle: 'wrist_flexors', character: 'тяж', workSets: [{ weight: 110, reps: 5 }] }] },
+          ],
+        },
+      ],
+    };
+    // Явный snapshot остаётся точным.
+    expect(workMaxFromArmPlan(plan)).toEqual({ wrist_flexors: 100 });
+    const prog = progressedArmWorkMaxFromPlan(plan);
+    expect(prog.wrist_flexors).toBeGreaterThan(100);
+    expect(prog.wrist_flexors).toBeLessThanOrEqual(115);
+    // Явный maxGrowthPct сужает кап.
+    const tight = progressedArmWorkMaxFromPlan(plan, { maxGrowthPct: 5 });
+    expect(tight.wrist_flexors).toBeGreaterThan(100);
+    expect(tight.wrist_flexors).toBeLessThanOrEqual(105);
+    // Базы нет (snapshot отсутствует) — берётся фактический кандидат: 110 / 0.82 → 134.
+    const noSnap: any = { weeks: plan.weeks };
+    expect(progressedArmWorkMaxFromPlan(noSnap).wrist_flexors).toBeCloseTo(134, 1);
+  });
+
+  it('progressed: факт ниже базы не опускает максимум (авто-делода нет)', () => {
+    const plan: any = {
+      inputSnapshot: { workMax: { wrist_flexors: 100 } },
+      weeks: [
+        {
+          week: 1,
+          sessions: [
+            { exercises: [{ muscle: 'wrist_flexors', character: 'тяж', workSets: [{ weight: 65, reps: 6 }] }] },
+          ],
+        },
+      ],
+    };
+    expect(progressedArmWorkMaxFromPlan(plan).wrist_flexors).toBe(100);
+  });
+
+  it('progressed: ключи без пригодных весов сохраняют базу (фильтры как у инференса)', () => {
+    const plan: any = {
+      inputSnapshot: { workMax: { wrist_flexors: 100, pronators: 60, supinators: 50 } },
+      weeks: [
+        {
+          week: 1,
+          sessions: [
+            {
+              exercises: [
+                {
+                  muscle: 'wrist_flexors',
+                  character: 'тяж',
+                  loadMode: 'isometric',
+                  workSets: [{ weight: 110, reps: 5 }],
+                },
+                {
+                  muscle: 'wrist_flexors',
+                  character: 'тяж',
+                  workSets: [
+                    { weight: 120, reps: 'AMRAP' },
+                    { weight: 110, reps: 1 },
+                  ],
+                },
+                {
+                  muscle: 'pronators',
+                  character: 'памп',
+                  workSets: [{ weight: 60, reps: 15, technique: 'stress_single' }],
+                },
+                {
+                  muscle: 'supinators',
+                  character: 'техник',
+                  workSets: [{ weight: 0, reps: 10 }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    expect(progressedArmWorkMaxFromPlan(plan)).toEqual({
+      wrist_flexors: 100,
+      pronators: 60,
+      supinators: 50,
+    });
+  });
+
+  it('progressed: берёт последнюю рабочую неделю, а не deload/peaking', () => {
+    const plan: any = {
+      inputSnapshot: { workMax: { wrist_flexors: 100 } },
+      weeks: [
+        {
+          week: 1,
+          phase: 'accumulation',
+          sessions: [
+            { exercises: [{ muscle: 'wrist_flexors', character: 'тяж', workSets: [{ weight: 110, reps: 5 }] }] },
+          ],
+        },
+        {
+          week: 2,
+          phase: 'deload',
+          deload: true,
+          sessions: [
+            { exercises: [{ muscle: 'wrist_flexors', character: 'тяж', workSets: [{ weight: 70, reps: 5 }] }] },
+          ],
+        },
+        {
+          week: 3,
+          phase: 'peaking',
+          sessions: [
+            { exercises: [{ muscle: 'wrist_flexors', character: 'тяж', workSets: [{ weight: 60, reps: 5 }] }] },
+          ],
+        },
+      ],
+    };
+    // Рабочая неделя 1 даёт кандидат 134 → кап 115; deload/peaking игнорируются.
+    expect(progressedArmWorkMaxFromPlan(plan).wrist_flexors).toBe(115);
+  });
+
+  it('progressed: legacy-алиас канонизируется в мышцу, без дубля ключей', () => {
+    const plan: any = {
+      inputSnapshot: { workMax: { wrist: 80 } },
+      weeks: [
+        {
+          week: 1,
+          sessions: [
+            { exercises: [{ muscle: 'wrist_flexors', character: 'тяж', workSets: [{ weight: 66, reps: 6 }] }] },
+          ],
+        },
+      ],
+    };
+    const prog = progressedArmWorkMaxFromPlan(plan);
+    expect(prog.wrist).toBeUndefined();
+    expect(prog.wrist_flexors).toBeGreaterThan(80);
+    expect(prog.wrist_flexors).toBeLessThanOrEqual(92);
+  });
+
+  it('nextArmWorkMax: явные положительные значения важнее прогрессии, алиасы канонизируются', () => {
+    const plan: any = {
+      inputSnapshot: { workMax: { wrist_flexors: 100, pronators: 60 } },
+      weeks: [
+        {
+          week: 1,
+          sessions: [
+            { exercises: [{ muscle: 'wrist_flexors', character: 'тяж', workSets: [{ weight: 110, reps: 5 }] }] },
+          ],
+        },
+      ],
+    };
+    const inherited = progressedArmWorkMaxFromPlan(plan);
+    expect(nextArmWorkMax(plan)).toEqual(inherited);
+    const merged = nextArmWorkMax(plan, { wrist: 70, pronators: 65, chest: 200, grip_pinch: 0 } as any);
+    expect(merged).toEqual({ ...inherited, wrist_flexors: 70, pronators: 65 });
+    expect(merged.chest).toBeUndefined();
+    expect(merged.grip_pinch).toBeUndefined();
   });
 });
 

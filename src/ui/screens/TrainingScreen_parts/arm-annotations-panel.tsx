@@ -60,6 +60,19 @@ export const ArmAnnotationsPanel: React.FC<{ plan: any; lines: string[]; onChang
       text: note,
       videoRef: video,
     });
+    // Пустой ввод движок возвращает как копию списка (no-op): это не ошибка
+    // сохранения и не повод показывать «включите согласие» при наличии согласия.
+    const noOp =
+      next.length === list.length &&
+      next.every(
+        (a, i) =>
+          list[i] &&
+          a.id === list[i].id &&
+          a.text === list[i].text &&
+          a.videoRef === list[i].videoRef &&
+          a.kind === list[i].kind,
+      );
+    if (noOp) return;
     // saveArmAnnotations отдаёт null без согласия/при сбое хранилища — не врём «добавлено».
     const saved = saveArmAnnotations(next);
     if (saved == null || !saved.some((a) => a.id === next[next.length - 1].id)) {

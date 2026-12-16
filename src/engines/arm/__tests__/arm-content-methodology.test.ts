@@ -28,6 +28,11 @@ const EXPECTED_SOURCES = [
   'PMID 43091336',
   'PMID 43108098',
   'PMID 40030076',
+  'PMID 34981137',
+  'PMID 37278079',
+  'PMID 37407215',
+  'PMID 43114372',
+  'PMID 41343037',
 ];
 
 const PLACEHOLDER_RE = /\b(?:TODO|FIXME|TBD|placeholder|lorem)\b|заглушк|заполнить позже/i;
@@ -111,9 +116,9 @@ describe('armExerciseWhy: полнота контент-слоя по катал
 });
 
 describe('ARM_METHODOLOGY_PRINCIPLES: методика и доказательные источники', () => {
-  it('9–11 принципов, уникальные id, непустые поля, валидный уровень', () => {
-    expect(ARM_METHODOLOGY_PRINCIPLES.length).toBeGreaterThanOrEqual(9);
-    expect(ARM_METHODOLOGY_PRINCIPLES.length).toBeLessThanOrEqual(11);
+  it('13–15 принципов, уникальные id, непустые поля, валидный уровень', () => {
+    expect(ARM_METHODOLOGY_PRINCIPLES.length).toBeGreaterThanOrEqual(13);
+    expect(ARM_METHODOLOGY_PRINCIPLES.length).toBeLessThanOrEqual(15);
     const ids = ARM_METHODOLOGY_PRINCIPLES.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const p of ARM_METHODOLOGY_PRINCIPLES) {
@@ -144,6 +149,16 @@ describe('ARM_METHODOLOGY_PRINCIPLES: методика и доказательн
     expect(allText).toContain('er:ir');
     expect(allText).toContain('сухожил');
     expect(allText).toContain('сгибател');
+  });
+
+  it('новые принципы волны 2: перелом/возврат, подростки, dose-response — id, уровни, ключевые факты', () => {
+    const byId = new Map(ARM_METHODOLOGY_PRINCIPLES.map((p) => [p.id, p]));
+    expect(byId.get('humeral-fracture-return')?.level).toBe('observational');
+    expect(byId.get('youth-medial-epicondyle')?.level).toBe('observational');
+    expect(byId.get('dose-response-pelland')?.level).toBe('SR/MA');
+    expect(byId.get('humeral-fracture-return')?.text.toLowerCase()).toContain('врач');
+    expect(byId.get('youth-medial-epicondyle')?.text.toLowerCase()).toContain('epicondyle');
+    expect(byId.get('dose-response-pelland')?.text).toContain('posterior probability');
   });
 
   it('эвристика 12/16/18/22 явно помечена как практика/эвристика', () => {

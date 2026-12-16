@@ -531,6 +531,7 @@ describe('PRO-5 D11 E4 / D12 E7: перетест и история', () => {
   it('снапшоты: запись/чтение/последний по снаряду', () => {
     try {
       localStorage.clear();
+      localStorage.setItem('he_arm_consent_v1', '1');
     } catch {
       /* noop */
     }
@@ -751,6 +752,7 @@ describe('PRO-5 D15: слабейший в диагностику, размин�
   it('очистка истории работает', () => {
     try {
       localStorage.clear();
+      localStorage.setItem('he_arm_consent_v1', '1');
     } catch {
       /* noop */
     }

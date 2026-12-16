@@ -33,7 +33,7 @@ describe('PRO-4 UI: хаб армлифтинга', () => {
     expect((screen.getByLabelText(/Вес тела кг/) as HTMLInputElement).value).toBe('85');
     fireEvent.change(screen.getByLabelText(/RT кг/), { target: { value: '100' } });
     // Аудит 2026-11: без согласия данные здоровья в мост не уходят.
-    fireEvent.click(screen.getByLabelText(/Согласие на хранение данных здоровья/));
+    fireEvent.click(screen.getByRole('button', { name: 'Согласие на хранение данных здоровья' }));
     fireEvent.click(screen.getByLabelText(/Применить в Арм-конструктор/));
     const raw = localStorage.getItem('he_planner_apply') || '';
     expect(raw).toContain('weightClass');

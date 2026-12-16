@@ -45,6 +45,11 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
   const [wafAge, setWafAge] = React.useState(String(ageYears && ageYears > 0 ? ageYears : ''));
   const [wafSex, setWafSex] = React.useState<ArmSex>(sex === 'female' ? 'female' : 'male');
   const [wafArm, setWafArm] = React.useState<ArmSide>('right');
+  const sexTouchedRef = React.useRef(false);
+  const pickWafSex = (value: ArmSex) => {
+    sexTouchedRef.current = true;
+    setWafSex(value);
+  };
 
   // Профиль может прийти позже первого рендера (useDataLink грузится асинхронно):
   // заполняем пустые поля, но не затираем уже введённое вручную.
@@ -54,6 +59,10 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
   React.useEffect(() => {
     if (ageYears && ageYears > 0) setWafAge((prev) => (prev.trim() === '' ? String(ageYears) : prev));
   }, [ageYears]);
+  React.useEffect(() => {
+    if (sexTouchedRef.current) return;
+    if (sex === 'female' || sex === 'male') setWafSex(sex);
+  }, [sex]);
 
   const [impl, setImpl] = React.useState<ArmliftingUsaImplement>('apollon_axle');
   const [startKg, setStartKg] = React.useState('');
@@ -198,8 +207,8 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
       <AdGrid cols="2">
         <AdField label="Пол">
           <div className="ad-chips">
-            <AdChip active={wafSex === 'male'} onClick={() => setWafSex('male')}>М</AdChip>
-            <AdChip active={wafSex === 'female'} onClick={() => setWafSex('female')}>Ж</AdChip>
+            <AdChip active={wafSex === 'male'} onClick={() => pickWafSex('male')}>М</AdChip>
+            <AdChip active={wafSex === 'female'} onClick={() => pickWafSex('female')}>Ж</AdChip>
           </div>
         </AdField>
         <AdField label="Рабочая рука">

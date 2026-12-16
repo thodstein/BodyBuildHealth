@@ -81,4 +81,17 @@ describe('ArmRulebookPanel — армрестлинг', () => {
     const sec = container.querySelector("[data-arm='rulebook-waf']")!;
     expect(sec.textContent).toMatch(/Senior Women/);
   });
+
+  it('пол из профиля синхронизируется, если пришёл после первого рендера', () => {
+    const { container, rerender } = render(<ArmRulebookPanel discipline="armwrestling" weightKg={45} ageYears={28} />);
+    rerender(<ArmRulebookPanel discipline="armwrestling" weightKg={45} ageYears={28} sex="female" />);
+    expect(container.querySelector("[data-arm='rulebook-waf']")!.textContent).toMatch(/Senior Women/);
+  });
+
+  it('ручной выбор пола не затирается поздно пришедшим профилем', () => {
+    const { container, rerender } = render(<ArmRulebookPanel discipline="armwrestling" weightKg={45} ageYears={28} />);
+    fireEvent.click(screen.getByText('Ж'));
+    rerender(<ArmRulebookPanel discipline="armwrestling" weightKg={45} ageYears={28} sex="male" />);
+    expect(container.querySelector("[data-arm='rulebook-waf']")!.textContent).toMatch(/Senior Women/);
+  });
 });

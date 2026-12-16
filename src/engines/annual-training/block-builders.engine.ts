@@ -50,7 +50,13 @@ import { makeEmptySessionsForWeek } from '../periodization/designer-to-program';
 import { autodraftBBPlan } from '../manual-constructor/manual-draft.engine';
 import type { BBPlan } from '../bb/bb-builder.engine';
 import { applyPeakWeekOverlayToBBPlan, type BBContestPrepConfig } from '../bb/bb-contest-prep.engine';
-import { buildArmBlock as buildArmBlockInternal, workMaxFromArmPlan } from '../arm/arm-annual';
+import {
+  buildArmBlock as buildArmBlockInternal,
+  workMaxFromArmPlan,
+  progressedArmWorkMaxFromPlan,
+  canonicalArmWorkMaxKey,
+  isArmWorkMaxKey,
+} from '../arm/arm-annual';
 import type { ArmMacrocycle, ArmMacroBlock } from '../arm/arm-macrocycle.engine';
 import { buildPrepCycle } from '../bb/bb-prep-cycle.engine';
 import { buildPLTaperCurve, type TaperMode, type TaperWeightGoal } from '../lms/lms-taper.engine';
@@ -1003,12 +1009,38 @@ export function buildAnnualBlock(
             ? [...plan.blocks.slice(0, idx)].reverse().find((b) => b.ref.kind === 'ARM' && b.result?.armPlan)
             : undefined;
         const prevArm = (opts as any).prevArmPlan || prev?.result?.armPlan;
-        const inherited = prevArm ? workMaxFromArmPlan(prevArm as any) : {};
         // workMaxAuto: значение в config получено автопереносом; при пересборке
-        // оно не должно фиксировать старые веса — берём свежий inherited.
+        // оно не должно фиксировать старые веса — берём свежий перенос с
+        // прогрессией от факта прошлого блока (кап +15%/блок). Обычный перенос
+        // без auto остаётся точным (snapshot/инференс без роста).
         const autoInherit = !!(state.config as any).workMaxAuto;
-        const explicit = autoInherit ? {} : (state.config as any).workMax || {};
-        const mergedWorkMax = { ...inherited, ...explicit };
+        const inherited = prevArm
+          ? autoInherit
+            ? progressedArmWorkMaxFromPlan(prevArm as any)
+            : workMaxFromArmPlan(prevArm as any)
+          : {};
+        // Явный workMax канонизируем как nextArmWorkMax: exact-ключ важнее
+        // legacy-алиаса (иначе explicit wrist:70 не перебивает inherited wrist_flexors:80,
+        // и превью года расходится с buildAnnualPlan).
+        const explicitRaw = autoInherit ? {} : (state.config as any).workMax || {};
+        const explicitClean: Record<string, number> = {};
+        const exactExplicit = new Set<string>();
+        for (const [k, v] of Object.entries(explicitRaw)) {
+          const n = Number(v);
+          if (!(n > 0) || !isArmWorkMaxKey(k)) continue;
+          const ck = canonicalArmWorkMaxKey(k);
+          if (k === ck) {
+            explicitClean[ck] = n;
+            exactExplicit.add(ck);
+          }
+        }
+        for (const [k, v] of Object.entries(explicitRaw)) {
+          const n = Number(v);
+          if (!(n > 0) || !isArmWorkMaxKey(k)) continue;
+          const ck = canonicalArmWorkMaxKey(k);
+          if (k !== ck && !exactExplicit.has(ck)) explicitClean[ck] = n;
+        }
+        const mergedWorkMax = { ...inherited, ...explicitClean };
         if (autoInherit && Object.keys(mergedWorkMax).length) {
           nextConfig = { ...state.config, workMax: mergedWorkMax };
         } else if (autoInherit) {
@@ -1143,9 +1175,14 @@ export function buildAnnualPlan(
         toBuild = {
           ...state,
           // workMaxAuto — перенос вычислен, а не задан пользователем: при
-          // пересборке он должен обновиться от свежего prevArmPlan, а не
-          // зафиксировать старые веса в config.
-          config: { ...state.config, workMax: workMaxFromArmPlan(prevArmPlan as any), workMaxAuto: true },
+          // пересборке он должен обновиться от свежего prevArmPlan (прогрессия
+          // от факта прошлого блока, кап +15%/блок), а не зафиксировать старые
+          // веса в config.
+          config: {
+            ...state.config,
+            workMax: progressedArmWorkMaxFromPlan(prevArmPlan as any),
+            workMaxAuto: true,
+          },
         };
       }
       // prevArmPlan — последовательный: при rebuild:'all' buildAnnualBlock не должен

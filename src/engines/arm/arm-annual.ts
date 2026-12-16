@@ -20,20 +20,58 @@ import { createBlank } from '../user-program/program-store';
  * предыдущего (годовая автосборка, §5 P2). Явный workMax в конфиге важнее.
  * Берём только weight>0: резина/свой вес не становятся «максимумом».
  *
- * 28.11.2026 (BB-auto parity review): прогрессию auto-наследования от фактических
- * весов последней недели (кап роста +15%/блок) осознанно НЕ включаем здесь:
- *  - `workMaxAuto`-наследование вызывает эту функцию из `annual-training/block-builders`
- *    (buildAnnualBlock/buildAnnualPlan) БЕЗ флага auto; отличить auto-перенос от
- *    явного snapshot можно только правкой shared-файла вне зоны этого изменения;
- *  - инференс поверх явного `inputSnapshot.workMax` ломает существующий контракт
- *    transfer-тестов: после upstream=100 downstream ждёт ровно 100 (closeTo(...,0)),
- *    а рабочий вес последней недели уже содержит внутриблочный weekLoadMult/шаг
- *    прогрессии — это не новый максимум, а следствие прогрессии (двойной счёт);
- *  - без явного snapshot инференс уже работает (см. тест «без явного максимума…»).
- * Поэтому явный snapshot.workMax остаётся точным, инференс — только для ключей без
- * него. Включать auto-прогрессию нужно явным флагом в block-builders вместе с
- * обновлением контракта arm-annual-transfer.
+ * 2026-12-16 (мульти-блочный workMaxAuto, parity #10): auto-наследование
+ * прогрессирует от факта прошлого блока — `progressedArmWorkMaxFromPlan`.
+ * `workMaxFromArmPlan` остаётся точным контрактом для явного snapshot:
+ *  - ключи из `inputSnapshot.workMax` не завышаются инференсом (weekLoadMult/
+ *    синглы 0.92× уже внутри блочного веса — это не новый максимум);
+ *  - инференс работает только для ключей, которых в snapshot нет.
+ * Auto-прогрессия включается флагом `workMaxAuto` в `annual-training/block-builders`
+ * и не ломает явный transfer-контракт (downstream с явным workMax = ровно он).
  */
+
+/** Доля рабочего веса от максимума по характеру дня (как arm-builder:
+ *  тяж 82%, техника 60%, памп 68%, лёгкое 65%). */
+function armCharacterPct(character: unknown): number {
+  const ch = String(character || '');
+  return ch.includes('тяж') ? 0.82 : ch.includes('техник') ? 0.6 : ch.includes('памп') ? 0.68 : 0.65;
+}
+
+/** Инференс максимумов по фактическим весам последней рабочей недели плана
+ *  (не deload/taper/peaking). Фильтры пригодности подходов общие для
+ *  `workMaxFromArmPlan` и `progressedArmWorkMaxFromPlan`. Ключи канонические. */
+function inferArmWorkMaxFromLastWorkingWeek(plan: ArmPlan | null | undefined): Record<string, number> {
+  const out: Record<string, number> = {};
+  try {
+    const weeks = Array.isArray(plan?.weeks) ? plan!.weeks : [];
+    if (!weeks.length) return out;
+    const working = weeks.filter((w) => !w.deload && !w.taper && w.phase !== 'peaking');
+    const wk = working[working.length - 1] || weeks[weeks.length - 1];
+    for (const sess of wk.sessions || []) {
+      for (const ex of sess.exercises || []) {
+        const key = canonicalArmWorkMaxKey(ex.muscle);
+        // Изометрические/статические упражнения и синглы не годятся для обратного
+        // расчёта максимума: pct дня/техника другие, получится завышение на 10–15%
+        // (review 2026-12).
+        if ((ex as any).loadMode === 'isometric' || (ex as any).isStatic) continue;
+        const usable = (ex.workSets || []).filter(
+          (ws) =>
+            (ws.reps == null || (String(ws.reps).toUpperCase() !== 'AMRAP' && Number(ws.reps) > 1)) &&
+            ws.technique !== 'stress_single' &&
+            ws.technique !== 'isometric',
+        );
+        const top = Math.max(0, ...usable.map((ws) => Number(ws.weight) || 0));
+        if (!(top > 0)) continue;
+        const inferred = Math.round((top / armCharacterPct((ex as any).character)) * 2) / 2;
+        out[key] = Math.max(out[key] || 0, inferred);
+      }
+    }
+  } catch {
+    /* автосборка не должна ломать блок */
+  }
+  return out;
+}
+
 export function workMaxFromArmPlan(plan: ArmPlan | null | undefined): Record<string, number> {
   const out: Record<string, number> = {};
   try {
@@ -56,31 +94,52 @@ export function workMaxFromArmPlan(plan: ArmPlan | null | undefined): Record<str
       const key = canonicalArmWorkMaxKey(k);
       if (k !== key && !exactKeys.has(key)) out[key] = v;
     }
-    const weeks = Array.isArray(plan?.weeks) ? plan!.weeks : [];
-    if (!weeks.length) return out;
-    const working = weeks.filter((w) => !w.deload && !w.taper && w.phase !== 'peaking');
-    const wk = working[working.length - 1] || weeks[weeks.length - 1];
-    for (const sess of wk.sessions || []) {
-      for (const ex of sess.exercises || []) {
-        const key = canonicalArmWorkMaxKey(ex.muscle);
-        if (Number(out[key]) > 0) continue;
-        // Изометрические/статические упражнения и синглы не годятся для обратного
-        // расчёта максимума: pct дня/техника другие, получится завышение на 10–15%
-        // (review 2026-12).
-        if ((ex as any).loadMode === 'isometric' || (ex as any).isStatic) continue;
-        const usable = (ex.workSets || []).filter(
-          (ws) =>
-            (ws.reps == null || (String(ws.reps).toUpperCase() !== 'AMRAP' && Number(ws.reps) > 1)) &&
-            ws.technique !== 'stress_single' &&
-            ws.technique !== 'isometric',
-        );
-        const top = Math.max(0, ...usable.map((ws) => Number(ws.weight) || 0));
-        if (!(top > 0)) continue;
-        // Восстанавливаем максимум из рабочего веса по характеру дня (как
-        // arm-builder: тяж 82%, техника 60%, памп 68%, лёгкое 65%).
-        const ch = String((ex as any).character || '');
-        const pct = ch.includes('тяж') ? 0.82 : ch.includes('техник') ? 0.6 : ch.includes('памп') ? 0.68 : 0.65;
-        out[key] = Math.max(out[key] || 0, Math.round((top / pct) * 2) / 2);
+    const inferred = inferArmWorkMaxFromLastWorkingWeek(plan);
+    for (const [key, v] of Object.entries(inferred)) {
+      if (Number(out[key]) > 0) continue;
+      out[key] = v;
+    }
+  } catch {
+    /* автосборка не должна ломать блок */
+  }
+  return out;
+}
+
+/**
+ * workMax для auto-наследуемого следующего ARM-блока (мульти-блочная годовая
+ * сборка): база — `workMaxFromArmPlan` (явный snapshot + инференс недостающих
+ * ключей), затем прогрессия от фактических весов последней рабочей недели
+ * предыдущего блока.
+ *
+ * Кап роста +15%/блок (`maxGrowthPct`, 15 по умолчанию) — безопасная эвристика
+ * практики, а не доказанная норма: фактические веса — реальные данные атлета,
+ * кап лишь не даёт одному блоку утащить максимум следующего больше чем на 15%
+ * (weekLoadMult/техника/памп). Ключи ARM-мышц (канонические) без пригодных
+ * рабочих весов сохраняют базу. Никогда не опускаем значение ниже базы: если
+ * факт ниже базы, остаётся база (авто-делода нет). Расчёт идёт только от
+ * прошлого плана и не зависит от downstream-конфига, поэтому повторная сборка
+ * идемпотентна (не компаундит прогрессию дважды).
+ */
+export function progressedArmWorkMaxFromPlan(
+  plan: ArmPlan | null | undefined,
+  opts?: { maxGrowthPct?: number },
+): Record<string, number> {
+  const baseline = workMaxFromArmPlan(plan);
+  const out: Record<string, number> = { ...baseline };
+  try {
+    const actuals = inferArmWorkMaxFromLastWorkingWeek(plan);
+    const rawPct = opts?.maxGrowthPct;
+    const growthPct = typeof rawPct === 'number' && Number.isFinite(rawPct) ? rawPct : 15;
+    for (const [key, actual] of Object.entries(actuals)) {
+      if (!isArmWorkMaxKey(key) || !(actual > 0)) continue;
+      const base = Number(baseline[key]) || 0;
+      if (base > 0) {
+        // Шаг 0.5 кг — как у весов/инференса максимума.
+        const cap = Math.round(base * (1 + growthPct / 100) * 2) / 2;
+        // Факт ниже базы → остаётся база (не авто-делод); выше капа → кап.
+        out[key] = Math.max(base, Math.min(actual, cap));
+      } else {
+        out[key] = actual;
       }
     }
   } catch {
@@ -131,15 +190,16 @@ export function armWorkMaxOnly(workMax: Record<string, number> | null | undefine
 
 /**
  * workMax для следующего ARM-блока годовой сборки: явный workMax профиля
- * важнее, без него — перенос максимумов из предыдущего собранного блока
- * (тот же гейт, что у buildAnnualPlan §5 P2). Чистая функция: превью
+ * важнее, без него — прогрессия от предыдущего собранного блока
+ * (`progressedArmWorkMaxFromPlan`: база прошлого блока + фактический рост
+ * последней рабочей недели, кап +15%/блок). Чистая функция: превью
  * «Собрать год» и persisted-план считают перенос одинаково.
  */
 export function nextArmWorkMax(
   prevPlan: ArmPlan | null | undefined,
   explicit?: Record<string, number> | null,
 ): Record<string, number> {
-  const inherited = workMaxFromArmPlan(prevPlan);
+  const inherited = prevPlan ? progressedArmWorkMaxFromPlan(prevPlan) : {};
   const given = explicit || {};
   // Паритет с buildAnnualBlock: per-key merge, явные положительные значения
   // важнее наследования; чужие (BB) ключи и нули не переносятся, алиасы
@@ -437,6 +497,12 @@ export function buildArmBlock(
     shoulderPriority: config.shoulderPriority ?? opts?.shoulderPriority,
     bench: config.bench ?? opts?.bench,
     diary: config.diary ?? opts?.diary,
+    // 2026-12-16 (топ-волна 2): BB-паритет lab/nutrition — годовой блок тоже
+    // уважает labMrvMultiplier/labWarnings и нутри-множители; config важнее opts.
+    labMrvMultiplier: (config as any).labMrvMultiplier ?? (opts as any)?.labMrvMultiplier,
+    labWarnings: (config as any).labWarnings ?? (opts as any)?.labWarnings,
+    calorieSurplus: (config as any).calorieSurplus ?? (opts as any)?.calorieSurplus,
+    proteinPerKg: (config as any).proteinPerKg ?? (opts as any)?.proteinPerKg,
   } as ArmBuilderInput;
 
   let plan: any = buildArmPlan(input);

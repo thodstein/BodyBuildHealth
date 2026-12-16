@@ -232,6 +232,7 @@ function excelTable(rows: (string | number)[][]): string {
 
 /** HTML-XLS фолбэк (на случай сбоя бинарного XLSX): три таблицы, BOM добавляет downloadArmXlsx. */
 export function buildArmXlsxHtml(plan: ArmPlan): string {
+  assertArmPlanExportable(plan);
   const title = `Арм-план ${escHtml(plan?.pattern?.name || plan?.pattern?.id || '')} · ${plan?.weeks?.length ?? 0} нед — ${new Date().toLocaleDateString('ru-RU')}`;
   return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><style>table{border-collapse:collapse} td{vertical-align:top}</style></head><body><h2 style="font-family:Arial">${title}</h2><h3>План</h3>${excelTable(buildPlanRows(plan))}<h3>Упражнения</h3>${excelTable(buildExerciseRows(plan))}<h3>Методика</h3>${excelTable(buildMethodologyRows())}<p style="font-size:9px;color:#6b7280">BodyBuildHealth · ARM · ${escHtml(plan?.pattern?.id || 'plan')} · ${plan?.weeks?.length ?? 0} нед</p></body></html>`;
 }

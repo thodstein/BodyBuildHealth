@@ -1399,7 +1399,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
             ? protocolReps
             : [Math.min(protocolReps[0], injuryRepsCap), Math.min(protocolReps[1], injuryRepsCap)];
         // PRO-PLAN double progression: повторы растут внутри блока (не в синглах/RFD).
-        const repsFinal: [number, number] =
+        let repsFinal: [number, number] =
           repsShift > 0 && !wantSingles && !rfdSpeed
             ? [Math.min(15, reps[0] + repsShift), Math.min(15, reps[1] + repsShift)]
             : reps;
@@ -1450,6 +1450,24 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
         usedInSession.add(exTpl.id);
         usedIdsGlobal.add(exTpl.id);
         const loadMode = loadModeForExercise(exTpl);
+        // Статика (iso/hold в id/паттерне или явные поля каталога): билдер
+        // обязан ставить тот же контракт, что MEV-floor/applyArmEdits, иначе
+        // tendon-бюджет считает изометрию спортом, а печать/ICS обещают динамику.
+        const exIdLow = String(exTpl.id || '').toLowerCase();
+        const exMpLow = String(exTpl.movementPattern || '').toLowerCase();
+        const isIsoExercise =
+          /iso|hold/i.test(exIdLow) ||
+          /iso|hold/i.test(exMpLow) ||
+          !!(exTpl as any).isStatic ||
+          Number((exTpl as any).holdSeconds) > 0;
+        if (isIsoExercise) repsFinal = [1, 1];
+        const isoHoldSeconds = isIsoExercise
+          ? mus === 'grip_support' || mus === 'grip_pinch' || mus === 'grip_crush'
+            ? effCh === 'техника'
+              ? 15
+              : 10
+            : 10
+          : undefined;
 
         const sgTpl = (exTpl.substitutionGroup || '').toString();
         // Аудит 2026-11: band ≠ стол. Стол — это спортивная специфика (пронация/
@@ -1540,7 +1558,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
           if (weekW > 0 && wgt <= weekW && weekW <= maxKg) wgt = weekW;
         }
         for (let s = 0; s < sets; s++) {
-          const repVal = repsFinal[0] + Math.floor(rng() * (repsFinal[1] - repsFinal[0] + 1));
+          const repVal = isIsoExercise ? 1 : repsFinal[0] + Math.floor(rng() * (repsFinal[1] - repsFinal[0] + 1));
           workSets.push({
             reps: repVal,
             rir,
@@ -1557,18 +1575,20 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
                     ? 120
                     : 90,
             tempo: tempoForKind,
-            technique:
-              mus === 'side_pressure' && effCh === 'тяж'
+            technique: isIsoExercise
+              ? 'isometric'
+              : mus === 'side_pressure' && effCh === 'тяж'
                 ? 'none'
                 : effCh === 'техника'
                   ? 'isometric'
                   : kind === 'stress'
                     ? 'stress_single'
                     : 'none',
-            holdSeconds:
-              exTpl.substitutionGroup === 'grip_support' ||
-              exTpl.substitutionGroup === 'grip_pinch' ||
-              exTpl.substitutionGroup === 'grip_crush'
+            holdSeconds: isIsoExercise
+              ? isoHoldSeconds
+              : exTpl.substitutionGroup === 'grip_support' ||
+                  exTpl.substitutionGroup === 'grip_pinch' ||
+                  exTpl.substitutionGroup === 'grip_crush'
                 ? effCh === 'техника'
                   ? 15
                   : 10
@@ -1606,6 +1626,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
             (input as any).intensityTechniques === true &&
             goal === 'hypertrophy' &&
             effCh === 'памп' &&
+            !isIsoExercise &&
             String(exTpl.type) === 'isolation' &&
             !isDeload &&
             sets >= 2 &&
@@ -1657,7 +1678,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
           workSets,
           workingAngle: angle,
           isTable: !!isTable,
-          isStatic: false,
+          isStatic: isIsoExercise,
           tempoSpec: workSets[0]?.tempo,
           restSeconds: workSets[0]?.restSeconds,
           movementPattern: exTpl.movementPattern,
@@ -1670,11 +1691,13 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
           holdSeconds:
             gripShow === 'over'
               ? 12
-              : mus === 'grip_support' || mus === 'grip_pinch' || mus === 'grip_crush'
-                ? effCh === 'техника'
-                  ? 15
-                  : 10
-                : undefined,
+              : isIsoExercise
+                ? isoHoldSeconds
+                : mus === 'grip_support' || mus === 'grip_pinch' || mus === 'grip_crush'
+                  ? effCh === 'техника'
+                    ? 15
+                    : 10
+                  : undefined,
           ...(warmupSets && warmupSets.length ? { warmupSets } : {}),
           comment:
             (rfdSpeed

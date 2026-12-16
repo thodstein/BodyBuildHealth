@@ -167,12 +167,78 @@ describe('arm-builder: вес внешней изометрии согласов
     const bandEx = findEx(plan, 'table_pushdown_iso');
     expect(bandEx).toBeTruthy();
     expect(bandEx.loadMode).toBe('band');
+    expect(bandEx.isStatic).toBe(true);
+    expect(bandEx.repsRange).toEqual([1, 1]);
     expect(bandEx.workSets.every((ws: any) => !(Number(ws.weight) > 0))).toBe(true);
+    expect(
+      bandEx.workSets.every(
+        (ws: any) => ws.reps === 1 && ws.technique === 'isometric' && Number(ws.holdSeconds) > 0,
+      ),
+    ).toBe(true);
+    expect(bandEx.sets).toBe(bandEx.workSets.length);
 
     const bwEx = findEx(plan, 'bodyweight_dead_hang');
     expect(bwEx).toBeTruthy();
     expect(bwEx.loadMode).toBe('bodyweight');
     expect(bwEx.workSets.every((ws: any) => !(Number(ws.weight) > 0))).toBe(true);
+  });
+
+  it('каталожная изометрия в плане: статика/reps [1,1]/hold/isometric и conditioning-сеты', () => {
+    const isoPlan = buildArmPlan({
+      ...BASE,
+      workMax: { side_pressure: 40, wrist_extensors: 50, grip_support: 80 },
+      favoriteExercises: ['side_hold_iso_pulley'],
+    } as any);
+    const isoEx = findEx(isoPlan, 'side_hold_iso_pulley');
+    expect(isoEx).toBeTruthy();
+    expect(isoEx.isStatic).toBe(true);
+    expect(isoEx.repsRange).toEqual([1, 1]);
+    expect(Number(isoEx.holdSeconds)).toBeGreaterThan(0);
+    expect(isoEx.sets).toBe(isoEx.workSets.length);
+    for (const ws of isoEx.workSets) {
+      expect(ws.reps).toBe(1);
+      expect(ws.technique).toBe('isometric');
+      expect(Number(ws.holdSeconds)).toBeGreaterThan(0);
+    }
+
+    const gripPlan = buildArmPlan({
+      discipline: 'armlifting',
+      patternId: 'grip_3_support',
+      level: 'intermediate',
+      goal: 'strength',
+      technique: 'balanced',
+      weeks: 4,
+      equipment: ['band', 'cable', 'dumbbell', 'barbell', 'grip_tool'],
+      workMax: { wrist_extensors: 50, risers: 30, grip_pinch: 40, grip_support: 80, grip_crush: 60, wrist_flexors: 40 },
+      favoriteExercises: ['kingsmove_hold_iso', 'rising_hold_iso'],
+    } as any);
+    const bandIso = findEx(gripPlan, 'kingsmove_hold_iso');
+    expect(bandIso).toBeTruthy();
+    expect(bandIso.loadMode).toBe('band');
+    expect(bandIso.isStatic).toBe(true);
+    expect(bandIso.repsRange).toEqual([1, 1]);
+    expect(bandIso.sets).toBe(bandIso.workSets.length);
+    expect(
+      bandIso.workSets.every(
+        (ws: any) =>
+          ws.reps === 1 &&
+          ws.technique === 'isometric' &&
+          Number(ws.holdSeconds) > 0 &&
+          !(Number(ws.weight) > 0),
+      ),
+    ).toBe(true);
+
+    const week = gripPlan.weeks.find((w: any) =>
+      w.sessions.some((s: any) => s.exercises.some((e: any) => e.exerciseId === 'kingsmove_hold_iso')),
+    );
+    expect(week).toBeTruthy();
+    const exs = week!.sessions.flatMap((s: any) => s.exercises);
+    const tendonIsoSets = exs
+      .filter((e: any) => ['kingsmove_hold_iso', 'rising_hold_iso'].includes(String(e.exerciseId || '')))
+      .reduce((a: number, e: any) => a + Number(e.sets || 0), 0);
+    expect(tendonIsoSets).toBeGreaterThan(0);
+    const budget = armTendonBudgetFor(exs as any, 'intermediate');
+    expect(budget.conditioningSets).toBeGreaterThanOrEqual(tendonIsoSets);
   });
 });
 

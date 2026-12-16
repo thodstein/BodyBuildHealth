@@ -122,7 +122,7 @@ import { OrthoScreenCard } from './OrthoScreenCard';
 import { erIrVerdict } from '../../../engines/arm/arm-shoulder-erir.engine';
 import type { ArmPoseSummary } from '../../../engines/cv/pose-angles.engine';
 import { hasArmPoseSummaryCore } from '../../../engines/cv/pose-angles.engine';
-import { ARM_CONSENT_KEY } from '../../../engines/arm/arm-consent';
+import { ARM_CONSENT_KEY, clearArmHealthStorage } from '../../../engines/arm/arm-consent';
 
 const STORAGE_KEY = 'he_arm_diagnostics_hub_v4';
 
@@ -196,28 +196,9 @@ function loadP1State(): Record<string, any> {
 
 /** Явный сброс: ключи тестовых замеров (v4, P1, TIQ, матчап, red-flags, сценарии, чек-ины, заметки). */
 function clearArmHealthKeys(): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.removeItem(STORAGE_KEY);
-    localStorage.removeItem(P1_KEY);
-    localStorage.removeItem(TIQ_KEY);
-    localStorage.removeItem(MU_KEY);
-    for (const key of [
-      'he_arm_force_trials',
-      'he_arm_measure_history',
-      'he_arm_platform_log',
-      'he_arm_asymmetry_hist',
-      'he_arm_humerus_checks',
-      'he_arm_diag_redflags',
-      'he_arm_diag_scenarios',
-      'he_arm_checkins_v1',
-      'he_arm_annotations_v1',
-    ]) {
-      localStorage.removeItem(key);
-    }
-  } catch {
-    /* noop */
-  }
+  // Единый список ARM health-ключей (включая армлифтинг-хаб): смена согласия
+  // в одном хабе не открывает скрытые данные другого.
+  clearArmHealthStorage();
 }
 
 type ArmDiagState = {

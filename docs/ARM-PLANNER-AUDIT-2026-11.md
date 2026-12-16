@@ -821,16 +821,107 @@ contest-prep, BFR) осознанно не копируется.
 
 - **Полный `type-check`**: красный только из-за чужого WIP
   `ProfileScreen_v2/CoachAssignmentsCard.tsx`; не трогали.
-- **`workMaxAuto` между блоками года**: осознанно не включили auto-прогрессию —
-  флаг живёт в shared `annual-training/block-builders.engine.ts`, а прогрессия
-  поверх явного `inputSnapshot.workMax` ломает контракт transfer-тестов (двойной
-  счёт weekLoadMult). Инференс работает для ключей без snapshot; включение —
-  отдельная задача с явным флагом в `block-builders`.
+- **`workMaxAuto` между блоками года**: закрыто волной 2 — см. §14
+  (`progressedArmWorkMaxFromPlan`, кап +15%/блок от фактических весов; explicit — точно).
 - **`ensureMevFloor`** по-прежнему не добивает мышцы с 0 сетов (нет слота в сплите) —
-  поведение не меняли.
-- **`AdSheetSelect`**: есть начальный фокус/Escape/возврат фокуса, но нет полного
-  focus-trap внутри модалки (Tab может уйти в фон).
-- **APK/CDP smoke**: в этой волне эмулятор не пересобирался; UI-изменения покрыты
-  jsdom-тестами и `verify:apk-design`.
-- Релизный APK/iOS, коммит и пуш не выполнялись (волна не закоммичена — в дереве
-  также чужой WIP).
+  поведение не меняли (осознанный остаток, см. §14.3).
+- **`AdSheetSelect`**: focus-trap добавлен волной 2 — см. §14 (Tab/Shift+Tab,
+  Android back, `aria-labelledby`, начальный фокус на выбранной опции).
+- **APK/CDP smoke**: в волне 1 эмулятор не пересобирался; UI-изменения покрыты
+  jsdom-тестами и `verify:apk-design`; волна 2 — см. §14.3.
+- Волна 1 закоммичена (`b68341970`), волна 2 — незакоммиченные правки в дереве
+  (рядом чужой WIP); пуш/релиз не выполнялись.
+
+## 14. Волна «топ-уровень» 2 (2026-12-16)
+
+Волна 1 паритета закоммичена `b68341970`; волна 2 — незакоммиченные правки в
+рабочем дереве (рядом чужой WIP, не трогали; пуш/релиз не выполнялись).
+Разведка — два `explore` (движки и UI/APK), источники — `evidence_literature`/
+`evidence_citation` (Crossref/OpenAlex/Europe PMC; PubMed периодически 429).
+
+### 14.1. Что сделано
+
+- **Годовая прогрессия `workMaxAuto`** (`arm-annual.ts`, `block-builders.engine.ts`):
+  `progressedArmWorkMaxFromPlan` инферит максимум от фактических весов последней
+  рабочей недели (фильтры как раньше: без изометрии/AMRAP/синглов), кап роста
+  +15%/блок (эвристика), без авто-снижения; явный не-auto `workMax` остаётся
+  точным. `nextArmWorkMax` использует прогрессию для превью года. Явный
+  `config.workMax` в `block-builders` канонизируется (exact-ключ важнее алиаса:
+  `wrist:70` перебивает наследованный `wrist_flexors:80`). Persisted-блок года
+  получает `planStartWeek`/`competitionDate` как превью.
+- **Конструктор/экспорт** (`ArmAutoConstructor.tsx`): печать/.ics/.csv/копирование/
+  JSON-вариант переведены на `core/apk-share` (`printHtmlApk`, `saveTextFileApk`,
+  `saveCsvApk`, `copyOrShareText`, `shareOutcomeLabel`) с прежним export-гейтом;
+  restore добавлены TOP/matchup/CNS/cross-meso, `strictDays`, medley-попытки,
+  форма калибровки, `elbowPain` и persisted `strictDays`; очистка поля workMax
+  перебивает профиль; lab/nutrition-множители BB-паритета
+  (`labTrainingAdjust` → `labMrvMultiplier`/`labWarnings`, `calorieSurplus`/
+  `proteinPerKg`) идут в сборку, годовой config и `arm-annual.ts`; чек-ин-removal
+  показывает честное «не удалено» при `null`.
+- **Армлифтинг-хаб** (`ArmliftingDiagnosticsHub.tsx`): consent унифицирован на
+  общий `he_arm_consent_v1` (`arm-consent.ts`), старый `he_armlifting_consent_v1`
+  мигрирует одноразово без потери данных; `clearArmHealthStorage()` (единый список
+  health-ключей обоих хабов) вызывается на wipe и повторном согласии после отказа;
+  отзыв согласия без wipe очищает in-memory state/diag/prefs; `loadSRPESessions`
+  (ACWR) и pref-ключ читаются/пишутся только при согласии, мемо `trend`/`acwr`
+  зависят от consent/histTick; нативный checkbox заменён на `AdChip`; ICS/annual
+  гейтятся согласием; импорт сбрасывает `value` файлового input.
+- **A11y `AdSheetSelect`** (`arm-design-system.tsx`): полный Tab/Shift+Tab-трап
+  (включая фокус на контейнере диалога), Android hardware back через
+  `useAndroidBackHandler`, `aria-labelledby` на видимый заголовок, начальный
+  фокус на выбранной опции (иначе первая/контейнер), возврат фокуса на триггер;
+  `.ad-sheet-done` minHeight 44.
+- **Движки**: каталогная изометрия в builder — `isStatic:true`, `repsRange:[1,1]`,
+  `holdSeconds`, `workSets` с `reps:1`/`technique:'isometric'` (внешняя — с кг,
+  band/bodyweight — 0, drop-set отключён); `arm-tradeoff` — снятие до пола/MEV,
+  проверка косвенной нагрузки (`aggregateArmVolume` + fallback `weeklyVolume`),
+  перенос ровно снятого с учётом MRV/per-exercise cap/лимита сессии, синхронизация
+  `sets === workSets.length`, `__armTradeoffIndirectDonors` + пропуск в
+  `ensureMevFloor` (снятый донор не возвращается MEV-floor), идемпотентность
+  (`_tradeoffApplied` только при изменении, rationale один раз); `removeArmCheckin`
+  → `null` при отказе/сбое (сырые записи не отдаются); `buildArmXlsxHtml` под
+  `assertArmPlanExportable`; `armlift-history.engine.ts` получил consent-гейт.
+- **Исследования/методика** (`arm-methodology.ts`, `docs/ARM-PLANNER-RESEARCH-2026-12.md` §6):
+  3 новых принципа (10 → 13): переломы плеча/локтя и возврат в спорт (Karadeniz 2022
+  PMID 34981137, Şahbat 2023 PMID 37278079, Fares & Abboud 2023 PMID 37407215),
+  подростковый медиаэпикондилярный риск (Park 2026 PMID 43114372), доза–ответ
+  объём/частота (Pelland 2025 PMID 41343037); уровни/числа по абстрактам, teen-метка
+  и red-flags помечены практикой; пороги движка не менялись.
+- **Guard** (`arm-apk-controls.test.ts`): удалён легаси-allowlist нативного checkbox,
+  запрещены `a.download`/`window.open`/`navigator.clipboard` в ARM UI, требуется
+  `core/apk-share` у экспортных хабов/конструктора.
+
+### 14.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `vitest src/engines/arm` | **133 файла / 1725 тестов, 0 падений** |
+| `vitest annual-training + pose-angles` | **8 файлов / 142 теста, 0 падений** |
+| `vitest arm-* + arm-apk-pack + macrocycle-panel-*` | **43 файла / 354 теста, 0 падений** |
+| точечно по правкам review (финальный набор) | **261 тест, 0 падений** (+ наборы 64 и 69 в процессе) |
+| полный `npm run type-check` (после всех правок) | **2 чужие ошибки** в `ProfileScreen_v2/SyncLinkSection.tsx(207)` (файл изменён другим коммитом `c540dcff9`, нами не тронут); в ARM-файлах — **0** |
+| `npm run verify:apk-design` | **OK** |
+| `git diff --check` (ARM/docs) | **0** |
+| reviewer (read-only) | 1-й проход: P1/P2 (tradeoff-режим no-op в finalize, утечка `removeArmCheckin`, алиасы workMax, даты года, consent-ключи) → исправлено; 2-й проход подтвердил основные фиксы и нашёл остатки consent (SRPE без гейта, cross-hub resurrection, legacy-ключ, край tradeoff) → исправлено и покрыто тестами |
+| verifier (read-only) | **PASS**: скоуп/`git diff --check`/`verify:apk-design` OK; точечно 9 файлов / 95 тестов (в т.ч. `arm-tradeoff` 12, `arm-annual-transfer` 16, `arm-constructor-top` 7, `armlifting-consent` 9, `arm-a11y-dialogs` 11, `arm-apk-controls` 8); логи полных сьютов и `type-check` совпали; ключевые фиксы сверены по коду/докам |
+
+### 14.3. Остаток и риски (после волны 2)
+
+- **Полный `type-check`**: 2 ошибки только в чужом `SyncLinkSection.tsx` (другой
+  воркстрим); ARM-файлы — 0 ошибок.
+- **Осознанные/неблокирующие остатки review**: `strictDays` фильтрует список
+  сплитов, а `best`/сборка без явного выбора берут нефильтрованные
+  (небольшой UX-раздрай); restore не восстанавливает `sparring`/`forSpecialization`
+  и не помнит явно очищенный workMax после загрузки варианта; `labWarnings` едут
+  в снимок, но не выводятся строкой предупреждений плана; у `AdSheetSelect` нет
+  `inert`/scroll-lock фона; `__armTradeoffIndirectDonors` — служебное поле на
+  неделе (сериализуется в снапшот).
+- **Более крупные следующие шаги**: worker/async-сборка года (паритет с BB
+  `bb-build-async`); readiness/return-to-load auto-apply (сейчас только
+  `red → deload` первой недели, остальное — рекомендации); `ensureMevFloor` для
+  мышц с 0 сетов (осознанно не включали); ARM-часть `MacrocyclePanel` (нативные
+  `select`/checkbox, кнопки 24–32px, hex), дублирующий локальный kit конструктора,
+  safe-area, raw-hex токены; ленивый импорт `xlsx`; «В годовой план» в
+  армлифтинг-хабе — ручной снапшот; APK debug + CDP smoke волны 2.
+- **Коммит**: волна 1 закоммичена (`b68341970`), волна 2 не закоммичена — по
+  отдельной просьбе. В дереве остаётся чужой WIP.

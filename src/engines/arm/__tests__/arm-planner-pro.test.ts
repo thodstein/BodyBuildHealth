@@ -296,8 +296,15 @@ describe('arm-planner PRO: P0 — факт дневника, разминка, �
     expect(hot.rationale.some((l: string) => /Локальная перегрузка дневника/.test(l))).toBe(true);
   });
   it('P1-9: drop-set только при opt-in (гипертрофия, памп-изоляция)', () => {
-    const off = buildArmPlan({ ...BASE, goal: 'hypertrophy', weeks: 4 } as any);
-    const on = buildArmPlan({ ...BASE, goal: 'hypertrophy', weeks: 4, intensityTechniques: true } as any);
+    const base = {
+      ...BASE,
+      goal: 'hypertrophy',
+      weeks: 4,
+      workMax: { ...BASE.workMax, biceps_long: 50 },
+      favoriteExercises: ['preacher_curl_db'],
+    } as any;
+    const off = buildArmPlan(base);
+    const on = buildArmPlan({ ...base, intensityTechniques: true });
     const dropCount = (plan: any) =>
       plan.weeks
         .flatMap((w: any) => w.sessions)

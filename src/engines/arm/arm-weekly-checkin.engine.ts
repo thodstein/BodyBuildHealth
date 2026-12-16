@@ -40,9 +40,8 @@ function cleanEntry(raw: any): ArmWeeklyCheckin | null {
   };
 }
 
-export function loadArmCheckins(): ArmWeeklyCheckin[] {
-  // Явное согласие (`he_arm_consent_v1='1'`), как у остальных health-store хаба.
-  if (!armConsentGranted()) return [];
+/** Сырое чтение чек-инов без consent-гейта (внутреннее: load гейтит, remove — no-op). */
+function loadArmCheckinsRaw(): ArmWeeklyCheckin[] {
   try {
     if (typeof localStorage === 'undefined') return [];
     const raw = localStorage.getItem(ARM_CHECKIN_KEY);
@@ -54,8 +53,16 @@ export function loadArmCheckins(): ArmWeeklyCheckin[] {
   } catch { return []; }
 }
 
-/** Upsert по неделе (повторный чек-ин недели заменяет старый), кап 26, порядок — новейшие. */
-/** [] = не сохранено (нет согласия или хранилище недоступно). */
+export function loadArmCheckins(): ArmWeeklyCheckin[] {
+  // Явное согласие (`he_arm_consent_v1='1'`), как у остальных health-store хаба.
+  if (!armConsentGranted()) return [];
+  return loadArmCheckinsRaw();
+}
+
+/**
+ * Upsert по неделе (повторный чек-ин недели заменяет старый), кап 26, порядок — новейшие.
+ * [] = не сохранено (нет согласия или хранилище недоступно).
+ */
 export function saveArmCheckin(entry: ArmWeeklyCheckin): ArmWeeklyCheckin[] {
   if (!armConsentGranted()) return [];
   try {
@@ -71,15 +78,19 @@ export function saveArmCheckin(entry: ArmWeeklyCheckin): ArmWeeklyCheckin[] {
   return next;
 }
 
-export function removeArmCheckin(id: string): ArmWeeklyCheckin[] {
-  if (!armConsentGranted()) return [];
+/**
+ * Удалить чек-ин. `null` = не удалено (нет согласия или сбой хранилища) —
+ * без согласия сырые записи не отдаются наружу; иначе новый список.
+ */
+export function removeArmCheckin(id: string): ArmWeeklyCheckin[] | null {
+  if (!armConsentGranted()) return null;
   const prev = loadArmCheckins();
   const next = prev.filter((c) => c.id !== id);
   try {
-    if (typeof localStorage === 'undefined') return prev;
+    if (typeof localStorage === 'undefined') return null;
     localStorage.setItem(ARM_CHECKIN_KEY, JSON.stringify(next));
   } catch {
-    return prev;
+    return null;
   }
   return next;
 }
