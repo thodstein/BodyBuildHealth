@@ -970,6 +970,11 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   const lastSavedRef = useRef<string>(JSON.stringify(program));
   const programRef = useRef(program);
   programRef.current = program;
+  // Родитель передаёт новый onSave на каждый рендер (commit — обычная функция),
+  // поэтому держим его в ref: интервал автосохранения заводится один раз и не
+  // перевзводится, пока пользователь непрерывно редактирует программу.
+  const onSaveRef = useRef(onSave);
+  onSaveRef.current = onSave;
   // Debounced isDirty — избегаем JSON.stringify на каждый keystroke для 52-нед программ (~80KB)
   useEffect(() => {
     const t = setTimeout(() => {
@@ -986,7 +991,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     const timer = setInterval(() => {
       const current = JSON.stringify(programRef.current);
       if (current !== lastSavedRef.current) {
-        const saved = onSave('Автосохранение');
+        const saved = onSaveRef.current('Автосохранение');
         if (saved !== false) {
           // onSave может синхронно вызвать обновление родительского состояния.
           // Не помечаем более новую правку сохранённой.
@@ -1000,27 +1005,38 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       }
     }, UI_METRICS.autosaveMs);
     return () => clearInterval(timer);
-  }, [onSave]);
+  }, []);
   // F4: ConfirmDialog replaces window.confirm
-  const { confirm } = useConfirmDialog();
+  const { confirm, confirmChoice } = useConfirmDialog();
   // U4: подтверждение выхода без сохранения
   const safeBack = async () => {
-    if (!isDirty) {
+    // `isDirty` дебаунсится на 300 мс: правка + мгновенный «←» в это окно
+    // уходили без диалога и теряли изменения. Грязность считаем синхронно по ref.
+    let dirtyNow = true;
+    try {
+      dirtyNow = JSON.stringify(programRef.current) !== lastSavedRef.current;
+    } catch {
+      dirtyNow = true;
+    }
+    if (!dirtyNow) {
       onBack();
       return;
     }
-    const ok = await confirm({
+    const choice = await confirmChoice({
       title: 'Несохранённые изменения',
       message: 'Есть несохранённые изменения. Выйти без сохранения?',
       confirmLabel: 'Выйти',
       cancelLabel: 'Сохранить',
       danger: true,
     });
-    if (ok) {
+    if (choice === 'confirm') {
+      // «Выйти» — выйти без сохранения.
       onBack();
-    } else {
+    } else if (choice === 'cancel') {
+      // «Сохранить» — сохранить и выйти, только если запись прошла.
       if (handleSave('Ручная правка')) onBack();
     }
+    // 'dismiss' (клик по фону / Android back) — остаёмся в редакторе, не сохраняем.
   };
   // U5: при ручном сохранении — обновляем baseline
   const handleSave = useCallback(

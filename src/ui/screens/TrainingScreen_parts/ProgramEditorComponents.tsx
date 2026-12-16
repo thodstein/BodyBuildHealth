@@ -42,6 +42,8 @@ import type {
   PLSet,
 } from '../../../engines/user-program/user-program.types';
 import { newId } from '../../../engines/user-program/user-program.types';
+import type { Exercise } from '../../../core/types';
+import { detectLift } from '../../../engines/lms/lms-to-pl';
 import {
   muscleAwareSets,
   makeSetsFromTemplate,
@@ -101,6 +103,7 @@ import { tempoFor, TEMPO_BY_CHARACTER, REST_BY_CHARACTER, tutForSet } from '../.
 import { RIR_MATRIX } from '../../../engines/rir-matrix.engine';
 import { periodLabelRu } from '../../../data/lms-cycles/period-labels';
 import { EXERCISE_CATALOG } from '../../../core/exercise-catalog';
+import { trueMuscleOf } from '../../../engines/movement-pattern';
 import {
   VolumeMiniBar,
   ScoreBadge,
@@ -611,6 +614,159 @@ export function isUserBlockClipboardShape(value: unknown): value is UserBlock {
 
 export function normalizeProgramDayOfWeek(value: number, fallback = 0): number {
   return Number.isFinite(value) ? Math.max(0, Math.min(6, Math.round(value))) : fallback;
+}
+
+/**
+ * Дисциплина ПЛ-упражнения каталога (`lift` определяет, из какого ПМ считается вес по %1RM).
+ * Используем канонический `detectLift` (lms-to-pl/quality-hub): он отличает
+ * соревновательные движения и отсекает варианты вроде «Жим ногами»/«Жим гантелей»,
+ * которым нельзя брать вес от чужого ПМ. Не опознано однозначно — 'accessory'
+ * (вес вводится вручную, не из workMax).
+ */
+export function plLiftForCatalogExercise(exercise: Pick<Exercise, 'name' | 'group'>): PLExercise['lift'] {
+  return detectLift(exercise.name, exercise.group) ?? 'accessory';
+}
+
+/** Применить ротацию ПЛ-упражнения к альтернативе каталога: имя, дисциплина и мышца. */
+export function applyPlRotationAlternative(
+  exercise: PLExercise,
+  alternative: Pick<Exercise, 'name' | 'group'>,
+): PLExercise {
+  return {
+    ...exercise,
+    name: alternative.name,
+    lift: plLiftForCatalogExercise(alternative),
+    muscle: alternative.group || exercise.muscle,
+  };
+}
+
+/**
+ * Ключи травм ↔ мышцы блока: в профиле травма может быть записана PRO-ключом
+ * (`quads`), а блок — каталог-группой (`legs`), и наоборот. Раскрываем оба
+ * направления по каталогу (`group` ↔ `trueMuscleOf`), чтобы исключённая травма
+ * не обходилась точным сравнением строк.
+ */
+export function expandInjuredMuscles(injuredMuscles: Set<string>): Set<string> {
+  const out = new Set<string>();
+  for (const raw of injuredMuscles ?? []) {
+    const key = String(raw ?? '')
+      .trim()
+      .toLowerCase();
+    if (key) out.add(key);
+  }
+  if (out.size === 0) return out;
+  for (const ex of EXERCISE_CATALOG) {
+    const group = String(ex.group ?? '')
+      .trim()
+      .toLowerCase();
+    const trueMuscle = String(trueMuscleOf(ex) ?? '')
+      .trim()
+      .toLowerCase();
+    if ((group && out.has(group)) || (trueMuscle && out.has(trueMuscle))) {
+      if (group) out.add(group);
+      if (trueMuscle) out.add(trueMuscle);
+    }
+  }
+  return out;
+}
+
+/**
+ * Множители нагрузки замены: `weightPct` — доля веса, `volumePct` — доля
+ * подходов. Обычная замена (1/1) возвращает исходный массив без изменений;
+ * фолбэк «уменьшенная нагрузка» (0.6/0.5) реально снижает вес и число подходов,
+ * как обещает reason движка.
+ */
+export function applySubstitutionLoad<T extends { weight?: number }>(
+  sets: T[],
+  result: Pick<SubstitutionResult, 'weightPct' | 'volumePct'>,
+): T[] {
+  const weightPct = Number.isFinite(result?.weightPct) && result.weightPct > 0 ? result.weightPct : 1;
+  const volumePct = Number.isFinite(result?.volumePct) && result.volumePct > 0 ? result.volumePct : 1;
+  if (weightPct === 1 && volumePct === 1) return sets;
+  const count = Math.max(1, Math.round(sets.length * volumePct));
+  return sets
+    .slice(0, count)
+    .map((set) =>
+      weightPct !== 1 && typeof set.weight === 'number' && set.weight > 0
+        ? { ...set, weight: Math.max(0, Math.round(set.weight * weightPct)) }
+        : set,
+    );
+}
+
+/**
+ * Кандидаты замены блока ББ-дня.
+ * При реальной травме мышцы блока (с раскрытием `quads` ↔ `legs` и фильтром
+ * кандидатов по травмированным группам) — безопасные замены `findSubstitutions`.
+ * Без травмы `findSubstitutions` возвращает только само упражнение (no-op для кнопки),
+ * поэтому берём ротацию `findRotationAlternatives` без исходного и без травмированных групп.
+ */
+export function blockSubstitutionCandidates(
+  exerciseName: string,
+  muscle: string,
+  injuredMuscles: Set<string>,
+): SubstitutionResult[] {
+  const expanded = expandInjuredMuscles(injuredMuscles);
+  const original = EXERCISE_CATALOG.find((e) => e.name === exerciseName || e.id === exerciseName);
+  const isOriginal = (result: SubstitutionResult) =>
+    result.exercise.name === exerciseName ||
+    result.exercise.id === exerciseName ||
+    (!!original && result.exercise.id === original.id);
+  const touchesInjury = (result: SubstitutionResult): boolean => {
+    if (expanded.size === 0) return false;
+    const group = String(result.exercise.group ?? '')
+      .trim()
+      .toLowerCase();
+    const trueMuscle = String(trueMuscleOf(result.exercise) ?? '')
+      .trim()
+      .toLowerCase();
+    return (!!group && expanded.has(group)) || (!!trueMuscle && expanded.has(trueMuscle));
+  };
+
+  const blockMuscles = new Set<string>();
+  const muscleKey = String(muscle ?? '')
+    .trim()
+    .toLowerCase();
+  if (muscleKey) blockMuscles.add(muscleKey);
+  if (original) {
+    const group = String(original.group ?? '')
+      .trim()
+      .toLowerCase();
+    if (group) blockMuscles.add(group);
+    const trueMuscle = String(trueMuscleOf(original) ?? '')
+      .trim()
+      .toLowerCase();
+    if (trueMuscle) blockMuscles.add(trueMuscle);
+  }
+  const injuredHere = Array.from(blockMuscles).some((m) => expanded.has(m));
+  if (injuredHere) {
+    // `findSubstitutions` ждёт injuredMuscles.has(muscleGroup) — передаём
+    // раскрытый набор, чтобы сработал прямой травматический путь движка.
+    const safe = findSubstitutions(exerciseName, muscle, expanded);
+    const alternatives = safe.filter((result) => !isOriginal(result) && !touchesInjury(result));
+    if (alternatives.length > 0) return alternatives.slice(0, 4);
+    // Честный фолбэк движка на исходное упражнение (множители нагрузки
+    // применяет `applySubst`). Травмирующие кандидаты (например изоляция той же
+    // группы, которую шаг 4 движка не фильтрует) не предлагаем.
+    const sameExercise = safe.find((result) => isOriginal(result));
+    if (sameExercise) return [sameExercise];
+    if (original) {
+      return [
+        {
+          exercise: original,
+          confidence: 'low',
+          reason:
+            'Не найдена безопасная замена — упражнение выполняется с уменьшенным весом (60%) и объёмом (50%). Рекомендуется консультация с тренером',
+          weightPct: 0.6,
+          volumePct: 0.5,
+          repsMin: 12,
+          repsMax: 15,
+        },
+      ];
+    }
+    return [];
+  }
+
+  return findRotationAlternatives(exerciseName, 4).filter((result) => !isOriginal(result) && !touchesInjury(result));
 }
 
 /**
@@ -3388,10 +3544,21 @@ const BlockList: React.FC<{
     if (!b || !b.exerciseName) return [];
     const prof = loadTrainingProfile();
     const injured = new Set((prof.injuries ?? []).filter((i) => i.exclude).map((i) => i.muscle));
-    return findSubstitutions(b.exerciseName, b.muscle, injured).slice(0, 4);
+    return blockSubstitutionCandidates(b.exerciseName, b.muscle, injured);
   }, [substFor, blocks]);
-  const applySubst = (bi: number, name: string, muscle: string) => {
-    updateBlock(bi, { exerciseName: name, muscle: muscle || blocks[bi].muscle });
+  const applySubst = (bi: number, result: SubstitutionResult) => {
+    const block = blocks[bi];
+    if (!block) return;
+    const name = result.exercise.name;
+    const muscle = result.exercise.group || block.muscle;
+    // Обычная замена (1/1) подходы и веса не трогает. Фолбэк «уменьшенная
+    // нагрузка» (например 0.6/0.5) реально применяет множители движка.
+    const sets = applySubstitutionLoad(block.sets, result);
+    updateBlock(bi, {
+      exerciseName: name,
+      muscle,
+      ...(sets !== block.sets ? { sets } : {}),
+    });
     setSubstFor(null);
   };
   const moveBlock = (bi: number, dir: -1 | 1) => {
@@ -4869,7 +5036,7 @@ const BlockList: React.FC<{
                 {substResults.map((r, ri) => (
                   <button
                     key={ri}
-                    onClick={() => applySubst(bi, r.exercise.name, r.exercise.group || b.muscle)}
+                    onClick={() => applySubst(bi, r)}
                     style={{
                       display: 'block',
                       width: '100%',
@@ -6048,6 +6215,9 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
     const cloned: PLWeek = {
       week: weeks.length + 1,
       ...withPhaseFlags(src, {}),
+      // Делод-протокол уже применён к исходной неделе — копия не должна повторно
+      // урезать подходы при повторном переключении deload (`deloadApplied`).
+      ...(src.deloadApplied != null ? { deloadApplied: src.deloadApplied } : {}),
       days: src.days.map((d) => ({
         name: d.name,
         dayOfWeek: d.dayOfWeek,
@@ -6821,7 +6991,10 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                               updateExercise(wi, di, ei, {
                                 name: selected.name,
                                 muscle: selected.group || ex.muscle,
-                                lift: ex.lift,
+                                // Дисциплина выбранного упражнения, а не старая:
+                                // иначе «присед» → «жим лёжа» продолжал считать
+                                // вес по 1ПМ приседа (plSetWeight/workMax).
+                                lift: plLiftForCatalogExercise(selected),
                               })
                             }
                           />
@@ -7020,7 +7193,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                                 days: w.days.map((d: any) => ({
                                   ...d,
                                   exercises: d.exercises.map((e: any) =>
-                                    e.name === name ? { ...e, name: s.exercise.name } : e,
+                                    e.name === name ? applyPlRotationAlternative(e, s.exercise) : e,
                                   ),
                                 })),
                               }));

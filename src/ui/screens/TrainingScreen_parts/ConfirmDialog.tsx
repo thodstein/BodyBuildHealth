@@ -6,7 +6,16 @@
  *   const ok = await confirm({ title: 'Удалить?', message: 'Будет потеряно N элементов', confirmLabel: 'Удалить', danger: true });
  *   if (ok) doDelete();
  */
-import React, { useState, useCallback, useMemo, useRef, createContext, useContext, type ReactNode } from 'react';
+import React, {
+  useState,
+  useCallback,
+  useMemo,
+  useRef,
+  useEffect,
+  createContext,
+  useContext,
+  type ReactNode,
+} from 'react';
 import { ACCENT, BTN, BTN_GHOST } from './training-ui';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 
@@ -18,41 +27,67 @@ interface ConfirmOptions {
   danger?: boolean;
 }
 
+export type ConfirmChoice = 'confirm' | 'cancel' | 'dismiss';
+
 interface ConfirmDialogState {
   open: boolean;
   options: ConfirmOptions;
-  resolve: ((ok: boolean) => void) | null;
+  resolve: ((choice: ConfirmChoice) => void) | null;
 }
 
-const ConfirmDialogContext = createContext<{ confirm: (opts: ConfirmOptions) => Promise<boolean> } | null>(null);
+interface ConfirmDialogApi {
+  confirm: (opts: ConfirmOptions) => Promise<boolean>;
+  confirmChoice: (opts: ConfirmOptions) => Promise<ConfirmChoice>;
+}
+
+const ConfirmDialogContext = createContext<ConfirmDialogApi | null>(null);
 
 export const ConfirmDialogProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [state, setState] = useState<ConfirmDialogState>({ open: false, options: { message: '' }, resolve: null });
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const pendingRef = useRef<((choice: ConfirmChoice) => void) | null>(null);
 
-  const confirm = useCallback((opts: ConfirmOptions): Promise<boolean> => {
-    return new Promise<boolean>((resolve) => {
+  const confirmChoice = useCallback((opts: ConfirmOptions): Promise<ConfirmChoice> => {
+    return new Promise<ConfirmChoice>((resolve) => {
+      // Повторный вызов при уже открытом диалоге: прежний промис не должен
+      // «зависнуть» навсегда — закрываем его как dismiss.
+      pendingRef.current?.('dismiss');
+      pendingRef.current = resolve;
       setState({ open: true, options: opts, resolve });
     });
   }, []);
 
+  // Размонтирование провайдера с открытым диалогом: ожидающий промис не виснет.
+  useEffect(
+    () => () => {
+      pendingRef.current?.('dismiss');
+      pendingRef.current = null;
+    },
+    [],
+  );
+
+  const confirm = useCallback(
+    (opts: ConfirmOptions): Promise<boolean> => confirmChoice(opts).then((choice) => choice === 'confirm'),
+    [confirmChoice],
+  );
+
   // Раньше value создавался инлайн: каждый показ/скрытие диалога
   // перерисовывал всех потребителей `confirm()` (12 мест).
-  const contextValue = useMemo(() => ({ confirm }), [confirm]);
+  const contextValue = useMemo(() => ({ confirm, confirmChoice }), [confirm, confirmChoice]);
 
-  const handleClose = (ok: boolean) => {
-    state.resolve?.(ok);
+  const handleClose = (choice: ConfirmChoice) => {
+    // pendingRef — тот же resolve, что в state: резолвим один раз и чистим оба.
+    if (pendingRef.current === state.resolve) pendingRef.current = null;
+    state.resolve?.(choice);
     setState({ open: false, options: { message: '' }, resolve: null });
   };
 
-  // АПК: системная «назад» = «Отмена» в диалоге.
-  useAndroidBackHandler(state.open, () => handleClose(false));
+  // АПК: системная «назад» закрывает диалог (dismiss, а не выбор пользователя).
+  useAndroidBackHandler(state.open, () => handleClose('dismiss'));
 
   const danger = state.options.danger;
   const confirmColor = danger ? '#ef4444' : ACCENT;
-  const confirmBg = danger
-    ? 'linear-gradient(135deg,#ef4444,#dc2626)'
-    : 'linear-gradient(135deg,#00e68a,#00c8a0)';
+  const confirmBg = danger ? 'linear-gradient(135deg,#ef4444,#dc2626)' : 'linear-gradient(135deg,#00e68a,#00c8a0)';
 
   return (
     <ConfirmDialogContext.Provider value={contextValue}>
@@ -60,24 +95,38 @@ export const ConfirmDialogProvider: React.FC<{ children: ReactNode }> = ({ child
       {state.open && (
         <div
           className="train-confirm"
-          onClick={(e) => { if (e.target === e.currentTarget) handleClose(false); }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) handleClose('dismiss');
+          }}
           style={{
-            position: 'fixed', inset: 0, zIndex: 10000,
-            background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
+            position: 'fixed',
+            inset: 0,
+            zIndex: 10000,
+            background: 'rgba(0,0,0,0.7)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
           }}
         >
           <div
             className="train-confirm-card"
             style={{
-              background: 'rgba(26,28,38,0.95)', backdropFilter: 'blur(20px) saturate(160%)',
-              border: `1px solid ${confirmColor}44`, borderRadius: 16, padding: 20,
-              maxWidth: 360, width: '100%', boxShadow: `0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px ${confirmColor}22`,
+              background: 'rgba(26,28,38,0.95)',
+              backdropFilter: 'blur(20px) saturate(160%)',
+              border: `1px solid ${confirmColor}44`,
+              borderRadius: 16,
+              padding: 20,
+              maxWidth: 360,
+              width: '100%',
+              boxShadow: `0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px ${confirmColor}22`,
             }}
           >
             {state.options.title && (
               <div style={{ fontSize: 14, fontWeight: 800, color: confirmColor, marginBottom: 8 }}>
-                {danger ? '⚠ ' : ''}{state.options.title}
+                {danger ? '⚠ ' : ''}
+                {state.options.title}
               </div>
             )}
             <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.5, marginBottom: 16 }}>
@@ -86,14 +135,14 @@ export const ConfirmDialogProvider: React.FC<{ children: ReactNode }> = ({ child
             <div style={{ display: 'flex', gap: 8 }}>
               <button
                 ref={cancelRef}
-                onClick={() => handleClose(false)}
+                onClick={() => handleClose('cancel')}
                 style={{ ...BTN_GHOST, flex: 1, borderColor: 'rgba(255,255,255,0.15)', color: '#fff' }}
               >
                 {state.options.cancelLabel || 'Отмена'}
               </button>
               <button
                 autoFocus
-                onClick={() => handleClose(true)}
+                onClick={() => handleClose('confirm')}
                 style={{ ...BTN, flex: 1, background: confirmBg, color: danger ? '#fff' : '#06281c' }}
               >
                 {state.options.confirmLabel || 'OK'}
@@ -106,13 +155,16 @@ export const ConfirmDialogProvider: React.FC<{ children: ReactNode }> = ({ child
   );
 };
 
-export function useConfirmDialog(): { confirm: (opts: ConfirmOptions) => Promise<boolean> } {
+const fallbackConfirmChoice = (opts: ConfirmOptions): Promise<ConfirmChoice> =>
+  Promise.resolve(window.confirm(opts.message) ? 'confirm' : 'cancel');
+const fallbackConfirm = (opts: ConfirmOptions): Promise<boolean> => Promise.resolve(window.confirm(opts.message));
+const FALLBACK_API: ConfirmDialogApi = { confirm: fallbackConfirm, confirmChoice: fallbackConfirmChoice };
+
+export function useConfirmDialog(): ConfirmDialogApi {
   const ctx = useContext(ConfirmDialogContext);
   if (!ctx) {
     // Fallback to window.confirm if provider is not mounted (e.g., in tests)
-    return {
-      confirm: (opts: ConfirmOptions) => Promise.resolve(window.confirm(opts.message)),
-    };
+    return FALLBACK_API;
   }
   return ctx;
 }
