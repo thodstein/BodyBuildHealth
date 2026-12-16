@@ -1,5 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { formatDate } from '../../../core/utils/date-utils';
+import { localIsoDate } from '../../../core/local-date';
+import { findFoodById } from '../../../core/nutrition-database';
+import { computeEwmaWeightTrend, estimateAdaptiveTdee } from './IndividualPlan/planner-adaptive-tdee.engine';
 import { readDiaryV2 } from './diary-storage-v2';
 import { Line } from 'react-chartjs-2';
 import { ModernHero, modernCardBg } from './nutrition-modern-kit';
@@ -18,7 +20,7 @@ import {
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler, BarElement);
 
-type ChartRange = 7 | 14 | 30;
+type ChartRange = 7 | 14 | 30 | 90;
 
 interface DailyLog {
   date: string;
@@ -133,6 +135,14 @@ export const NutritionCharts: React.FC<{
     }
   }, [range, weightRev]);
 
+  const diarySnapshot = useMemo(() => {
+    try {
+      return readDiaryV2();
+    } catch {
+      return {};
+    }
+  }, [weightRev, dailyLogs]);
+
   const realDailyData = useMemo<DailyLog[]>(() => {
     const days = range;
     const today = new Date();
@@ -140,7 +150,7 @@ export const NutritionCharts: React.FC<{
     for (let i = days - 1; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(d.getDate() - i);
-      const dateStr = formatDate(d);
+      const dateStr = localIsoDate(d);
       const dayLabel = d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
       let dayKcal = 0,
         dayProtein = 0,
@@ -154,20 +164,17 @@ export const NutritionCharts: React.FC<{
           dayCarbs += e.c || 0;
         });
       } else {
-        try {
-          const diary = readDiaryV2();
-          const dayData = diary[dateStr];
-          if (dayData?.meals) {
-            Object.values(dayData.meals)
-              .flat()
-              .forEach((m: any) => {
-                dayKcal += m.kcal || 0;
-                dayProtein += m.p || 0;
-                dayFat += m.f || 0;
-                dayCarbs += m.c || 0;
-              });
-          }
-        } catch {}
+        const dayData = diarySnapshot[dateStr];
+        if (dayData?.meals) {
+          Object.values(dayData.meals)
+            .flat()
+            .forEach((m: any) => {
+              dayKcal += m.kcal || 0;
+              dayProtein += m.p || 0;
+              dayFat += m.f || 0;
+              dayCarbs += m.c || 0;
+            });
+        }
       }
       result.push({
         date: dayLabel,
@@ -179,7 +186,7 @@ export const NutritionCharts: React.FC<{
       } as any);
     }
     return result;
-  }, [range, dailyLogs]);
+  }, [range, dailyLogs, diarySnapshot]);
 
   // FIX button-audit: средние Б/Ж/У — реальные из дневника по дням с записями.
   // Раньше жиры считались как 30% ккал, углеводы — остатком; это были выдуманные числа.
@@ -203,35 +210,121 @@ export const NutritionCharts: React.FC<{
   const avgFat = realAvgFat ?? 0;
   const avgCarbs = realAvgCarbs ?? 0;
 
+  const weightByDate = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const w of weightLog) {
+      if (w?.date && Number.isFinite(w.weight) && w.weight > 0) map.set(w.date, w.weight);
+    }
+    return map;
+  }, [weightLog]);
+
+  const ewmaTrendMap = useMemo(() => {
+    const points = computeEwmaWeightTrend(
+      weightLog
+        .filter((w) => w?.date && Number.isFinite(w.weight) && w.weight > 0)
+        .map((w) => ({ date: w.date, weightKg: w.weight })),
+    );
+    const map = new Map<string, number>();
+    for (const pt of points) map.set(pt.date, Math.round(pt.trendKg * 100) / 100);
+    return map;
+  }, [weightLog]);
+
   const weightData = useMemo(() => {
-    const today = new Date();
-    return realDailyData.map((_, i) => {
-      const d = new Date(today);
-      d.setDate(d.getDate() - (range - 1 - i));
-      const found = weightLog.find((w) => w.date === formatDate(d));
-      return found ? found.weight : null;
-    });
-  }, [range, realDailyData, weightLog]);
+    return realDailyData.map((d: any) => weightByDate.get(d._dateStr) ?? null);
+  }, [realDailyData, weightByDate]);
+
+  const ewmaWeightData = useMemo(() => {
+    return realDailyData.map((d: any) => ewmaTrendMap.get(d._dateStr) ?? null);
+  }, [realDailyData, ewmaTrendMap]);
 
   const hasRealData = hasRecords;
   const daysWithData = daysWithRecords.length;
   const hasWeightData = weightData.some((d) => d !== null);
+  const hasEwmaData = ewmaWeightData.some((d) => d !== null);
 
   const diaryMap = useMemo(() => {
+    const m = new Map<string, number>();
+    Object.entries(diarySnapshot).forEach(([date, day]: any) => {
+      const tot = Object.values(day?.meals || {})
+        .flat()
+        .reduce((s: number, it: any) => s + (it.kcal || 0), 0);
+      if (tot > 0) m.set(date, Math.round(tot));
+    });
+    return m;
+  }, [diarySnapshot]);
+
+  const adaptiveEstimate = useMemo(() => {
     try {
-      const diary = readDiaryV2();
-      const m = new Map<string, number>();
-      Object.entries(diary).forEach(([date, day]: any) => {
-        const tot = Object.values(day.meals || {})
-          .flat()
-          .reduce((s: number, it: any) => s + (it.kcal || 0), 0);
-        if (tot > 0) m.set(date, Math.round(tot));
+      const intakeDays = Array.from(diaryMap.entries()).map(([date, kcal]) => ({ date, kcal }));
+      const weightPts = weightLog
+        .filter((w) => w?.date && Number.isFinite(w.weight) && w.weight > 0)
+        .map((w) => ({ date: w.date, weightKg: w.weight }));
+      if (intakeDays.length < 4 && weightPts.length < 2) return null;
+      return estimateAdaptiveTdee({
+        weightLog: weightPts,
+        intakeDays,
+        expectedTargetKcal: targets?.kcal || 2500,
+        formulaPriorTdee: targets?.kcal || 2500,
+        goal: 'maintenance',
+        windowDays: Math.min(28, range),
       });
-      return m;
     } catch {
-      return new Map<string, number>();
+      return null;
     }
-  }, [realDailyData]);
+  }, [diaryMap, weightLog, targets?.kcal, range]);
+
+  const extrasSummary = useMemo(() => {
+    let fiberSum = 0;
+    let naSum = 0;
+    let kSum = 0;
+    let nutrientDays = 0;
+    for (const d of realDailyData as any[]) {
+      const dayData = diarySnapshot[d._dateStr];
+      if (!dayData?.meals) continue;
+      let dayFiber = 0;
+      let dayNa = 0;
+      let dayK = 0;
+      let hasAny = false;
+      Object.values(dayData.meals)
+        .flat()
+        .forEach((m: any) => {
+          hasAny = true;
+          const grams = Number(m?.qty) || Number(m?.amount) || 100;
+          const db = m?.foodId || m?.id ? findFoodById(m.foodId || m.id) : undefined;
+          const micros = m?.micros || {};
+          const dbMicros = (db?.micros || {}) as Record<string, number>;
+          dayFiber += Number(m?.fiber) || Number(micros.fiber_g) || (db?.fiber ? (db.fiber * grams) / 100 : 0);
+          dayNa +=
+            Number(micros.sodium_mg) ||
+            Number(micros.Na) ||
+            ((Number(dbMicros.Na ?? dbMicros.sodium_mg) || 0) * grams) / 100;
+          dayK +=
+            Number(micros.potassium_mg) ||
+            Number(micros.K) ||
+            ((Number(dbMicros.K ?? dbMicros.potassium_mg) || 0) * grams) / 100;
+        });
+      if (hasAny) {
+        fiberSum += dayFiber;
+        naSum += dayNa;
+        kSum += dayK;
+        nutrientDays += 1;
+      }
+    }
+    let waterAvgMl = 0;
+    try {
+      const dateSet = new Set(realDailyData.map((d: any) => d._dateStr));
+      const wRaw = JSON.parse(localStorage.getItem('he_water_log') || '[]');
+      const rows = Array.isArray(wRaw) ? wRaw.filter((r: any) => dateSet.has(r?.date) && Number(r?.amountMl) > 0) : [];
+      if (rows.length > 0) {
+        waterAvgMl = Math.round(rows.reduce((s: number, r: any) => s + Number(r.amountMl), 0) / rows.length);
+      }
+    } catch {}
+    return {
+      avgFiber: nutrientDays > 0 ? Math.round((fiberSum / nutrientDays) * 10) / 10 : 0,
+      naKRatio: kSum > 0 ? Math.round((naSum / kSum) * 100) / 100 : null,
+      waterAvgMl,
+    };
+  }, [realDailyData, diarySnapshot]);
 
   const chartData = useMemo(() => {
     const labels = realDailyData.map((d) => d.date);
@@ -322,6 +415,21 @@ export const NutritionCharts: React.FC<{
               tension: 0.35,
               yAxisID: 'y1',
               borderWidth: 1.8,
+            },
+          ]
+        : []),
+      ...(hasEwmaData
+        ? [
+            {
+              label: 'Тренд веса (EWMA)',
+              data: ewmaWeightData,
+              borderColor: '#a78bfa',
+              backgroundColor: 'transparent',
+              pointRadius: 0,
+              fill: false,
+              tension: 0.4,
+              yAxisID: 'y1',
+              borderWidth: 2.2,
             },
           ]
         : []),
@@ -552,12 +660,13 @@ export const NutritionCharts: React.FC<{
               border: '1px solid rgba(255,255,255,0.04)',
             }}
           >
-            {([7, 14, 30] as ChartRange[]).map((r) => (
+            {([7, 14, 30, 90] as ChartRange[]).map((r) => (
               <button
                 key={r}
                 onClick={() => setRange(r)}
                 style={{
-                  padding: '7px 14px',
+                  padding: '7px 12px',
+                  minHeight: 44,
                   borderRadius: 9,
                   fontSize: 11,
                   cursor: 'pointer',
@@ -672,7 +781,7 @@ export const NutritionCharts: React.FC<{
           {hasWeightData && (
             <span
               style={{
-                fontSize: 9,
+                fontSize: 10,
                 padding: '4px 8px',
                 borderRadius: 999,
                 background: 'rgba(244,114,182,0.08)',
@@ -683,6 +792,76 @@ export const NutritionCharts: React.FC<{
               ● Вес
             </span>
           )}
+          {hasEwmaData && (
+            <span
+              style={{
+                fontSize: 10,
+                padding: '4px 8px',
+                borderRadius: 999,
+                background: 'rgba(167,139,250,0.10)',
+                color: '#c4b5fd',
+                border: '1px solid rgba(167,139,250,0.22)',
+              }}
+            >
+              — Тренд EWMA
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* MacroFactor-grade Adaptive TDEE, EWMA Weight & Hydration/Fiber/Na:K Trends */}
+      <div style={{ ...cardBg }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>🧠 Адаптивный TDEE и тренды</div>
+          <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>
+            {adaptiveEstimate?.hasEnoughData
+              ? `уверенность ${Math.round(adaptiveEstimate.confidence * 100)}%`
+              : `${range} дн`}
+          </span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginBottom: 8 }}>
+          <div style={{ background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.16)', borderRadius: 10, padding: '8px 10px' }}>
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>Расход TDEE vs Приём</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: '#00e68a', marginTop: 2 }}>
+              {adaptiveEstimate ? adaptiveEstimate.estimatedTdee : targetKcal} / {hasRealData ? avgKcal : '—'} ккал
+            </div>
+          </div>
+          <div style={{ background: 'rgba(167,139,250,0.08)', border: '1px solid rgba(167,139,250,0.18)', borderRadius: 10, padding: '8px 10px' }}>
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>Тренд веса (EWMA)</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: '#c4b5fd', marginTop: 2 }}>
+              {adaptiveEstimate?.trendWeightKg != null
+                ? `${adaptiveEstimate.trendWeightKg} кг`
+                : weightLog.length > 0
+                  ? `${weightLog[weightLog.length - 1].weight} кг`
+                  : '—'}
+              {adaptiveEstimate?.weeklyDeltaKg != null && (
+                <span style={{ fontSize: 10, marginLeft: 4, color: 'rgba(255,255,255,0.7)' }}>
+                  ({adaptiveEstimate.weeklyDeltaKg > 0 ? '+' : ''}
+                  {adaptiveEstimate.weeklyDeltaKg} кг/нед)
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+          <div style={{ background: 'rgba(59,130,246,0.08)', borderRadius: 8, padding: '6px 8px', textAlign: 'center' }}>
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>💧 Вода</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#93c5fd', marginTop: 2 }}>
+              {extrasSummary.waterAvgMl > 0 ? `${extrasSummary.waterAvgMl} мл/д` : '—'}
+            </div>
+          </div>
+          <div style={{ background: 'rgba(34,197,94,0.08)', borderRadius: 8, padding: '6px 8px', textAlign: 'center' }}>
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>🌾 Клетчатка</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#86efac', marginTop: 2 }}>
+              {extrasSummary.avgFiber > 0 ? `${extrasSummary.avgFiber} г/д` : '—'}
+            </div>
+          </div>
+          <div style={{ background: 'rgba(245,158,11,0.08)', borderRadius: 8, padding: '6px 8px', textAlign: 'center' }}>
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>⚖️ Na:K</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#fcd34d', marginTop: 2 }}>
+              {extrasSummary.naKRatio !== null ? extrasSummary.naKRatio.toFixed(2) : '—'}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1289,7 +1468,7 @@ export const NutritionCharts: React.FC<{
             const startOfMonth = new Date(calMonth.y, calMonth.m, 1);
             const startDay = startOfMonth.getDay() || 7;
             const daysInMonth = new Date(calMonth.y, calMonth.m + 1, 0).getDate();
-            const todayStr = formatDate(new Date());
+            const todayStr = localIsoDate(new Date());
             const cells: React.ReactNode[] = [];
             for (let i = 1; i < startDay; i++) cells.push(<div key={`pad-${i}`} />);
             for (let d = 1; d <= daysInMonth; d++) {

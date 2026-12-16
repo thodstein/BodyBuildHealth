@@ -134,9 +134,10 @@ export function calcKbjuMatchScore(food: FoodItem, target: KbjuTarget, currentKb
     if (primaryGapMatch) macroScore += 10;
   }
 
-  // Kcal efficiency: how many kcal does it cost to fill macros?
-  const macroPerKcal = (food.protein + food.fat + food.carbs) / Math.max(1, food.kcal);
-  const kcalScore = Math.round(Math.min(25, macroPerKcal * 25));
+  // Macro efficiency: share of calories coming from usable protein+carbs+fat (max ~1.0 at Atwater balance)
+  const macroKcalSum = food.protein * 4 + food.fat * 9 + food.carbs * 4;
+  const macroEfficiency = Math.min(1, macroKcalSum / Math.max(1, food.kcal));
+  const kcalScore = Math.round(macroEfficiency * 25);
 
   // Quality bonus
   const bbQ = food.bb_quality_score || calcBBQualityScore(food);
@@ -193,13 +194,13 @@ export function scoreFoodsForKBJU(
     .map(f => calcKbjuMatchScore(f, target, currentKbju));
 
   if (filter) {
-    if (filter.diaasMin !== undefined) results = results.filter(r => (r.diaas || 0) >= (filter.diaasMin || 0));
-    if (filter.giMax !== undefined) results = results.filter(r => r.gi <= (filter.giMax || 100));
-    if (filter.pralMin !== undefined) results = results.filter(r => (r.pral ?? 0) >= (filter.pralMin || -100));
-    if (filter.pralMax !== undefined) results = results.filter(r => (r.pral ?? 0) <= (filter.pralMax || 100));
-    if (filter.fiberMin !== undefined) results = results.filter(r => r.fiber >= (filter.fiberMin || 0));
-    if (filter.bbQualityMin !== undefined) results = results.filter(r => (r.bbQuality || 0) >= (filter.bbQualityMin || 0));
-    if (filter.aminoScoreMin !== undefined) results = results.filter(r => (r.aminoScore || 0) >= (filter.aminoScoreMin || 0));
+    if (filter.diaasMin !== undefined) results = results.filter(r => (r.diaas || 0) >= (filter.diaasMin ?? 0));
+    if (filter.giMax !== undefined) results = results.filter(r => r.gi <= (filter.giMax ?? 100));
+    if (filter.pralMin !== undefined) results = results.filter(r => (r.pral ?? 0) >= (filter.pralMin ?? -100));
+    if (filter.pralMax !== undefined) results = results.filter(r => (r.pral ?? 0) <= (filter.pralMax ?? 100));
+    if (filter.fiberMin !== undefined) results = results.filter(r => r.fiber >= (filter.fiberMin ?? 0));
+    if (filter.bbQualityMin !== undefined) results = results.filter(r => (r.bbQuality || 0) >= (filter.bbQualityMin ?? 0));
+    if (filter.aminoScoreMin !== undefined) results = results.filter(r => (r.aminoScore || 0) >= (filter.aminoScoreMin ?? 0));
     if (filter.tierMin) {
       const tierRank: Record<string, number> = { basic: 1, mid: 2, max: 3 };
       const minRank = tierRank[filter.tierMin] || 0;

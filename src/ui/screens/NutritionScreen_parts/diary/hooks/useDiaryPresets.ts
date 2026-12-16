@@ -145,6 +145,32 @@ export function useDiaryPresets({
     [diaryData, selectedDate, saveDiary, showToast],
   );
 
+  const deleteMealPreset = useCallback(
+    (index: number) => {
+      const upd = mealPresets.filter((_, i) => i !== index);
+      if (!persistPresets(safeSet, 'he_meal_presets', upd)) {
+        showToast(DIARY_SAVE_FAILED_TOAST);
+        return;
+      }
+      setMealPresets(upd);
+      showToast('🗑 Набор удалён');
+    },
+    [mealPresets, safeSet, showToast],
+  );
+
+  const deleteDayPreset = useCallback(
+    (index: number) => {
+      const upd = dayPresets.filter((_, i) => i !== index);
+      if (!persistPresets(safeSet, 'he_day_presets', upd)) {
+        showToast(DIARY_SAVE_FAILED_TOAST);
+        return;
+      }
+      setDayPresets(upd);
+      showToast('🗑 Шаблон дня удалён');
+    },
+    [dayPresets, safeSet, showToast],
+  );
+
   return {
     dayPresets,
     mealPresets,
@@ -161,5 +187,7 @@ export function useDiaryPresets({
     saveDayPreset,
     confirmSaveDayPreset,
     loadDayPreset,
+    deleteMealPreset,
+    deleteDayPreset,
   };
 }

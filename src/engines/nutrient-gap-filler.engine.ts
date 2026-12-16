@@ -67,8 +67,8 @@ const NUTRIENT_TARGETS: NutrientTarget[] = [
   { nutrient: 'potassium', label: 'Калий', target: 3500, unit: 'мг', field: 'electrolytes_100g.potassium_mg', field100: 'potassium_mg' },
   { nutrient: 'magnesium', label: 'Магний', target: 400, unit: 'мг', field: 'electrolytes_100g.magnesium_mg', field100: 'magnesium_mg' },
   { nutrient: 'calcium', label: 'Кальций', target: 1000, unit: 'мг', field: 'electrolytes_100g.calcium_mg', field100: 'calcium_mg' },
-  { nutrient: 'sodium', label: 'Натрий', target: 2000, unit: 'мг', field: 'electrolytes_100g.sodium_mg', field100: 'sodium_mg' },
-  { nutrient: 'phosphorus', label: 'Фосфор', target: 1000, unit: 'мг', field: 'electrolytes_100g.phosphorus_mg', field100: 'phosphorus_mg' },
+  // Натрий не включаем как «дефицит для восполнения» (ориентир — верхний лимит ≤2300 мг).
+  { nutrient: 'phosphorus', label: 'Фосфор', target: 700, unit: 'мг', field: 'electrolytes_100g.phosphorus_mg', field100: 'phosphorus_mg' },
   { nutrient: 'zinc', label: 'Цинк', target: 15, unit: 'мг', field: 'trace_elements_100g.zinc_mg', field100: 'zinc_mg' },
   { nutrient: 'iron', label: 'Железо', target: 18, unit: 'мг', field: 'trace_elements_100g.iron_total_mg', field100: 'iron_total_mg' },
   { nutrient: 'selenium', label: 'Селен', target: 55, unit: 'мкг', field: 'trace_elements_100g.selenium_mcg', field100: 'selenium_mcg' },
@@ -192,9 +192,15 @@ function customFoodToFoodItem(entry: CustomFoodEntry): FoodItem {
 export function analyzeNutrientGaps(
   products: { foodId: string; weightGrams: number }[],
 ): NutrientGapResult {
+  const allFoods: FoodItem[] = [
+    ...FOOD_DB,
+    ...loadCustomFoods().map(customFoodToFoodItem),
+  ];
+  const foodById = new Map<string, FoodItem>(allFoods.map((f) => [f.id, f]));
+
   const entries = products
     .map(p => {
-      const food = FOOD_DB.find(f => f.id === p.foodId);
+      const food = foodById.get(p.foodId);
       return food ? { food, weightGrams: p.weightGrams } : null;
     })
     .filter((e): e is { food: FoodItem; weightGrams: number } => e !== null);
@@ -204,11 +210,6 @@ export function analyzeNutrientGaps(
   let deficits = 0;
   let marginal = 0;
   let ok = 0;
-
-  const allFoods: FoodItem[] = [
-    ...FOOD_DB,
-    ...loadCustomFoods().map(customFoodToFoodItem),
-  ];
 
   for (const target of NUTRIENT_TARGETS) {
     let total = 0;
@@ -323,35 +324,55 @@ export function findBestCombo(
   const deficits = gapResult.gaps.filter(g => g.deficit > 0 && g.percentCovered < 50);
   if (deficits.length === 0) return [];
 
+  const targetByNutrient = new Map<string, NutrientTarget>(
+    NUTRIENT_TARGETS.map((t) => [t.nutrient, t]),
+  );
+
   const allFoods: { food: FoodItem; isCustom: boolean }[] = [
     ...FOOD_DB.map(f => ({ food: f, isCustom: false })),
     ...loadCustomFoods().map(e => ({ food: customFoodToFoodItem(e), isCustom: true })),
   ];
 
+  // Предфильтрация топ-40 кандидатов по покрытию дефицитов в реалистичной порции (до 300 г / доза БАД)
+  // убирает O(N^3) перебор 1,353^3 (~2.4 млрд итераций).
+  const scoredCandidates = allFoods
+    .map((entry) => {
+      const capG = entry.food.category === 'supplement' ? (SUPP_DOSE[entry.food.id] ?? DEFAULT_SUPP_GRAMS) : 300;
+      const covered: string[] = [];
+      let totalFrac = 0;
+      for (const gap of deficits) {
+        const tgt = targetByNutrient.get(gap.nutrient);
+        if (!tgt) continue;
+        const per100 = getNutrientValue(entry.food, tgt);
+        if (per100 <= 0) continue;
+        const delivered = (per100 * capG) / 100;
+        const frac = Math.min(1, gap.deficit > 0 ? delivered / gap.deficit : 0);
+        if (frac >= 0.1) {
+          covered.push(gap.nutrient);
+          totalFrac += frac;
+        }
+      }
+      return { entry, capG, covered, totalFrac };
+    })
+    .filter((c) => c.covered.length > 0)
+    .sort((a, b) => b.totalFrac * 100 - b.entry.food.kcal * (b.capG / 100) - (a.totalFrac * 100 - a.entry.food.kcal * (a.capG / 100)));
+
+  const topPool = scoredCandidates.slice(0, 35);
   const combos: NutrientCombo[] = [];
 
-  for (const foodA of allFoods) {
-    const nutrientsA: string[] = [];
-    const gramsA: Record<string, number> = {};
-
-    for (const gap of deficits) {
-      const per100 = getNutrientValue(foodA.food, NUTRIENT_TARGETS.find(t => t.nutrient === gap.nutrient)!);
-      if (per100 <= 0) continue;
-      const g = (gap.deficit / per100) * 100;
-      if (g > 30000) continue;
-      nutrientsA.push(gap.nutrient);
-      gramsA[gap.nutrient] = g;
+  for (const candA of topPool) {
+    const foodA = candA.entry;
+    const nutrientsA = candA.covered;
+    // Порция: покрываем ключевой нутриент, но не более 300 г для еды и дозы для БАД
+    const reqGramsA: number[] = [];
+    for (const n of nutrientsA) {
+      const gap = deficits.find((g) => g.nutrient === n)!;
+      const tgt = targetByNutrient.get(n)!;
+      const per100 = getNutrientValue(foodA.food, tgt);
+      if (per100 > 0) reqGramsA.push(Math.min(candA.capG, (gap.deficit / per100) * 100));
     }
-
-    if (nutrientsA.length === 0) continue;
-
-    const gramsForA = Object.keys(gramsA).length > 0
-      ? Math.max(...Object.values(gramsA))
-      : 100;
-    const cappedA = foodA.food.category === 'supplement'
-      ? Math.min(gramsForA, SUPP_DOSE[foodA.food.id] ?? DEFAULT_SUPP_GRAMS)
-      : gramsForA;
-    const kcalA = Math.round(foodA.food.kcal * cappedA / 100);
+    const cappedA = Math.max(1, Math.min(candA.capG, reqGramsA.length > 0 ? Math.max(...reqGramsA) : 100));
+    const kcalA = Math.round((foodA.food.kcal * cappedA) / 100);
 
     const combo1: NutrientCombo = {
       items: [{
@@ -360,53 +381,41 @@ export function findBestCombo(
         category: foodA.food.category,
         grams: Math.round(cappedA),
         kcal: kcalA,
-        coversNutrients: [...new Set(nutrientsA)],
+        coversNutrients: nutrientsA,
       }],
       totalKcal: kcalA,
       totalGrams: Math.round(cappedA),
-      coveredNutrients: [...new Set(nutrientsA)],
-      allNutrientsCovered: new Set(nutrientsA).size >= deficits.length,
+      coveredNutrients: nutrientsA,
+      allNutrientsCovered: nutrientsA.length >= deficits.length,
     };
     combos.push(combo1);
 
     if (combo1.allNutrientsCovered || maxItems < 2) continue;
-
-    const remainingA = deficits.filter(g => !nutrientsA.includes(g.nutrient));
+    const setA = new Set(nutrientsA);
+    const remainingA = deficits.filter(g => !setA.has(g.nutrient));
     if (remainingA.length === 0) continue;
 
-    for (const foodB of allFoods) {
+    for (const candB of topPool) {
+      const foodB = candB.entry;
       if (foodB.food.id === foodA.food.id) continue;
-      const nutrientsB: string[] = [];
-
-      for (const gap of remainingA) {
-        const per100 = getNutrientValue(foodB.food, NUTRIENT_TARGETS.find(t => t.nutrient === gap.nutrient)!);
-        if (per100 <= 0) continue;
-        const g = (gap.deficit / per100) * 100;
-        if (g > 30000) continue;
-        nutrientsB.push(gap.nutrient);
-      }
-
+      const nutrientsB = candB.covered.filter((n) => !setA.has(n));
       if (nutrientsB.length === 0) continue;
 
-      const gramsBraw = nutrientsB.length > 0 ? 150 : 100;
-      const gramsB = foodB.food.category === 'supplement'
-        ? Math.min(gramsBraw, SUPP_DOSE[foodB.food.id] ?? DEFAULT_SUPP_GRAMS)
-        : gramsBraw;
-      const kcalB = Math.round(foodB.food.kcal * gramsB / 100);
-
+      const reqGramsB: number[] = [];
+      for (const n of nutrientsB) {
+        const gap = remainingA.find((g) => g.nutrient === n)!;
+        const tgt = targetByNutrient.get(n)!;
+        const per100 = getNutrientValue(foodB.food, tgt);
+        if (per100 > 0) reqGramsB.push(Math.min(candB.capG, (gap.deficit / per100) * 100));
+      }
+      const gramsB = Math.max(1, Math.min(candB.capG, reqGramsB.length > 0 ? Math.max(...reqGramsB) : 100));
+      const kcalB = Math.round((foodB.food.kcal * gramsB) / 100);
       const allCovered = [...new Set([...nutrientsA, ...nutrientsB])];
+
       const combo2: NutrientCombo = {
         items: [
-          {
-            foodId: foodA.food.id, name: foodA.food.name,
-            category: foodA.food.category, grams: Math.round(cappedA), kcal: kcalA,
-            coversNutrients: [...new Set(nutrientsA)],
-          },
-          {
-            foodId: foodB.food.id, name: foodB.food.name,
-            category: foodB.food.category, grams: Math.round(gramsB), kcal: kcalB,
-            coversNutrients: [...new Set(nutrientsB)],
-          },
+          { foodId: foodA.food.id, name: foodA.food.name, category: foodA.food.category, grams: Math.round(cappedA), kcal: kcalA, coversNutrients: nutrientsA },
+          { foodId: foodB.food.id, name: foodB.food.name, category: foodB.food.category, grams: Math.round(gramsB), kcal: kcalB, coversNutrients: nutrientsB },
         ],
         totalKcal: kcalA + kcalB,
         totalGrams: Math.round(cappedA + gramsB),
@@ -416,36 +425,32 @@ export function findBestCombo(
       combos.push(combo2);
 
       if (combo2.allNutrientsCovered || maxItems < 3) continue;
-
-      const remainingB = remainingA.filter(g => !nutrientsB.includes(g.nutrient));
+      const setAB = new Set(allCovered);
+      const remainingB = remainingA.filter(g => !setAB.has(g.nutrient));
       if (remainingB.length === 0) continue;
 
-      for (const foodC of allFoods) {
+      for (const candC of topPool) {
+        const foodC = candC.entry;
         if (foodC.food.id === foodA.food.id || foodC.food.id === foodB.food.id) continue;
-        const nutrientsC: string[] = [];
-
-        for (const gap of remainingB) {
-          const per100 = getNutrientValue(foodC.food, NUTRIENT_TARGETS.find(t => t.nutrient === gap.nutrient)!);
-          if (per100 <= 0) continue;
-          const g = (gap.deficit / per100) * 100;
-          if (g > 30000) continue;
-          nutrientsC.push(gap.nutrient);
-        }
-
+        const nutrientsC = candC.covered.filter((n) => !setAB.has(n));
         if (nutrientsC.length === 0) continue;
 
-        const gramsCraw = 100;
-        const gramsC = foodC.food.category === 'supplement'
-          ? Math.min(gramsCraw, SUPP_DOSE[foodC.food.id] ?? DEFAULT_SUPP_GRAMS)
-          : gramsCraw;
-        const kcalC = Math.round(foodC.food.kcal * gramsC / 100);
-        const all3 = [...new Set([...nutrientsA, ...nutrientsB, ...nutrientsC])];
+        const reqGramsC: number[] = [];
+        for (const n of nutrientsC) {
+          const gap = remainingB.find((g) => g.nutrient === n)!;
+          const tgt = targetByNutrient.get(n)!;
+          const per100 = getNutrientValue(foodC.food, tgt);
+          if (per100 > 0) reqGramsC.push(Math.min(candC.capG, (gap.deficit / per100) * 100));
+        }
+        const gramsC = Math.max(1, Math.min(candC.capG, reqGramsC.length > 0 ? Math.max(...reqGramsC) : 100));
+        const kcalC = Math.round((foodC.food.kcal * gramsC) / 100);
+        const all3 = [...new Set([...allCovered, ...nutrientsC])];
 
         combos.push({
           items: [
-            { foodId: foodA.food.id, name: foodA.food.name, category: foodA.food.category, grams: Math.round(cappedA), kcal: kcalA, coversNutrients: [...new Set(nutrientsA)] },
-            { foodId: foodB.food.id, name: foodB.food.name, category: foodB.food.category, grams: Math.round(gramsB), kcal: kcalB, coversNutrients: [...new Set(nutrientsB)] },
-            { foodId: foodC.food.id, name: foodC.food.name, category: foodC.food.category, grams: Math.round(gramsC), kcal: kcalC, coversNutrients: [...new Set(nutrientsC)] },
+            { foodId: foodA.food.id, name: foodA.food.name, category: foodA.food.category, grams: Math.round(cappedA), kcal: kcalA, coversNutrients: nutrientsA },
+            { foodId: foodB.food.id, name: foodB.food.name, category: foodB.food.category, grams: Math.round(gramsB), kcal: kcalB, coversNutrients: nutrientsB },
+            { foodId: foodC.food.id, name: foodC.food.name, category: foodC.food.category, grams: Math.round(gramsC), kcal: kcalC, coversNutrients: nutrientsC },
           ],
           totalKcal: kcalA + kcalB + kcalC,
           totalGrams: Math.round(cappedA + gramsB + gramsC),

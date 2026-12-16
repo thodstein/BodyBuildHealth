@@ -43,7 +43,7 @@ export function computeHydration(input: HydrationInput): HydrationResult {
   const sodiumHigh = na > NA_TARGET;
   const potassiumLow = k < K_TARGET;
   const magnesiumLow = mg < MG_TARGET;
-  const kNaRatio = na > 0 ? Math.round((k / na) * 10) / 10 : (k > 0 ? Infinity : 0);
+  const kNaRatio = na > 0 ? Math.round((k / na) * 10) / 10 : 0;
   const status: HydrationResult['status'] = (sodiumHigh || potassiumLow || magnesiumLow) ? 'attention' : 'ok';
 
   const issues: string[] = [];

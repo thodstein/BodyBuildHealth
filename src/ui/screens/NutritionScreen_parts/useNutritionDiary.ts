@@ -3,7 +3,7 @@
  * Centralizes all diary logic with React state, localStorage sync, and error handling.
  */
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { localIsoDate } from '../../../core/local-date';
 import {
   readDiaryV2,
@@ -58,13 +58,19 @@ export function useNutritionDiary(options: UseNutritionDiaryOptions = {}): UseNu
   const { initialDate = localIsoDate(), autoSave = true } = options;
   
   const [diary, setDiary] = useState<DiaryData>(() => readDiaryV2());
+  const diaryRef = useRef<DiaryData>(diary);
+  diaryRef.current = diary;
   const [currentDate, setCurrentDate] = useState(initialDate);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
   // Sync from localStorage on mount and storage events
   useEffect(() => {
-    const loadData = () => setDiary(readDiaryV2());
+    const loadData = () => {
+      const fresh = readDiaryV2();
+      diaryRef.current = fresh;
+      setDiary(fresh);
+    };
     loadData();
     
     const handler = (e: StorageEvent) => {
@@ -87,72 +93,73 @@ export function useNutritionDiary(options: UseNutritionDiaryOptions = {}): UseNu
       setError(null);
     } catch (e) {
       if (e instanceof StorageQuotaError) {
-        setError('Хранилище переполнено. Данные старше 90 дней будут удалены автоматически.');
+        setError('Хранилище переполнено. Экспортируйте данные и очистите старые записи.');
       } else {
         setError('Ошибка сохранения дневника');
       }
     }
   }, [autoSave]);
   
-  // Actions
+  // Actions (compute next from diaryRef.current synchronously so consecutive
+  // updates in the same React batch AND synchronous localStorage reads see it)
   const addEntry = useCallback((mealType: string, item: DiaryMealItem) => {
     setError(null);
-    setDiary((prev) => {
-      const next = { ...prev };
-      if (!next[currentDate]) next[currentDate] = { meals: {} };
-      if (!next[currentDate].meals[mealType]) next[currentDate].meals[mealType] = [];
-      next[currentDate].meals[mealType] = [...next[currentDate].meals[mealType], item];
-      saveDiary(next);
-      return next;
-    });
+    const next = { ...diaryRef.current };
+    if (!next[currentDate]) next[currentDate] = { meals: {} };
+    else next[currentDate] = { ...next[currentDate], meals: { ...next[currentDate].meals } };
+    if (!next[currentDate].meals[mealType]) next[currentDate].meals[mealType] = [];
+    next[currentDate].meals[mealType] = [...next[currentDate].meals[mealType], item];
+    diaryRef.current = next;
+    setDiary(next);
+    saveDiary(next);
   }, [currentDate, saveDiary]);
   
   const removeEntry = useCallback((mealType: string, index: number) => {
     setError(null);
-    setDiary((prev) => {
-      const next = { ...prev };
-      if (!next[currentDate]?.meals[mealType]) return prev;
-      next[currentDate] = { ...next[currentDate] };
-      next[currentDate].meals = { ...next[currentDate].meals };
-      next[currentDate].meals[mealType] = [...next[currentDate].meals[mealType]];
-      next[currentDate].meals[mealType].splice(index, 1);
-      if (next[currentDate].meals[mealType].length === 0) {
-        delete next[currentDate].meals[mealType];
-      }
-      if (Object.keys(next[currentDate].meals).length === 0) {
-        delete next[currentDate];
-      }
-      saveDiary(next);
-      return next;
-    });
+    const prev = diaryRef.current;
+    if (!prev[currentDate]?.meals[mealType]) return;
+    const next = { ...prev };
+    next[currentDate] = { ...next[currentDate] };
+    next[currentDate].meals = { ...next[currentDate].meals };
+    next[currentDate].meals[mealType] = [...next[currentDate].meals[mealType]];
+    next[currentDate].meals[mealType].splice(index, 1);
+    if (next[currentDate].meals[mealType].length === 0) {
+      delete next[currentDate].meals[mealType];
+    }
+    if (Object.keys(next[currentDate].meals).length === 0) {
+      delete next[currentDate];
+    }
+    diaryRef.current = next;
+    setDiary(next);
+    saveDiary(next);
   }, [currentDate, saveDiary]);
   
   const updateEntry = useCallback((mealType: string, index: number, item: DiaryMealItem) => {
     setError(null);
-    setDiary((prev) => {
-      const next = { ...prev };
-      if (!next[currentDate]?.meals[mealType]?.[index]) return prev;
-      next[currentDate] = { ...next[currentDate] };
-      next[currentDate].meals = { ...next[currentDate].meals };
-      next[currentDate].meals[mealType] = [...next[currentDate].meals[mealType]];
-      next[currentDate].meals[mealType][index] = item;
-      saveDiary(next);
-      return next;
-    });
+    const prev = diaryRef.current;
+    if (!prev[currentDate]?.meals[mealType]?.[index]) return;
+    const next = { ...prev };
+    next[currentDate] = { ...next[currentDate] };
+    next[currentDate].meals = { ...next[currentDate].meals };
+    next[currentDate].meals[mealType] = [...next[currentDate].meals[mealType]];
+    next[currentDate].meals[mealType][index] = item;
+    diaryRef.current = next;
+    setDiary(next);
+    saveDiary(next);
   }, [currentDate, saveDiary]);
   
   const clearDay = useCallback(() => {
     setError(null);
-    setDiary((prev) => {
-      const next = { ...prev };
-      delete next[currentDate];
-      saveDiary(next);
-      return next;
-    });
+    const next = { ...diaryRef.current };
+    delete next[currentDate];
+    diaryRef.current = next;
+    setDiary(next);
+    saveDiary(next);
   }, [currentDate, saveDiary]);
   
   const clearAll = useCallback(() => {
     setError(null);
+    diaryRef.current = {};
     setDiary({});
     try {
       clearDiaryV2();
@@ -163,7 +170,9 @@ export function useNutritionDiary(options: UseNutritionDiaryOptions = {}): UseNu
   
   const recalculateDay = useCallback(() => {
     // Force re-read from localStorage (useful after external changes)
-    setDiary(readDiaryV2());
+    const fresh = readDiaryV2();
+    diaryRef.current = fresh;
+    setDiary(fresh);
   }, []);
   
   return {
@@ -238,16 +247,24 @@ export function useRecentFoods(diary: DiaryData, topN: number = 10): DiaryMealIt
 
 export function useFrequentFoods(diary: DiaryData, topN: number = 10): DiaryMealItem[] {
   return useMemo(() => {
-    const counts = new Map<string, { item: DiaryMealItem; count: number }>();
-    for (const day of Object.values(diary)) {
+    const counts = new Map<string, { item: DiaryMealItem; count: number; lastDate: string }>();
+    const sortedDates = Object.keys(diary || {}).sort();
+    for (const date of sortedDates) {
+      const day = diary[date];
+      if (!day?.meals || typeof day.meals !== 'object') continue;
       for (const items of Object.values(day.meals)) {
+        if (!Array.isArray(items)) continue;
         for (const item of items) {
           const key = item.name;
           const existing = counts.get(key);
           if (existing) {
             existing.count++;
+            if (date >= existing.lastDate) {
+              existing.item = item;
+              existing.lastDate = date;
+            }
           } else {
-            counts.set(key, { item, count: 1 });
+            counts.set(key, { item, count: 1, lastDate: date });
           }
         }
       }

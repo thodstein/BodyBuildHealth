@@ -139,12 +139,11 @@ export function calcNutritionV2(input: NutritionV2Input): NutritionV2Output {
   else if (input.goal === 'bulk') carbMinFromVolume *= 1.2;
   else if (input.goal === 'health') carbMinFromVolume *= 0.9;
   const trainingCarbFloor = Math.round(input.weightKg * carbMinFromVolume);
-  // Raise carb floor if training demands more (but don't exceed calorie budget)
-  carbsG = Math.max(carbsG, Math.min(trainingCarbFloor, Math.max(carbFloorG, Math.round((targetKcal - proteinKcal - fatKcal) / 4))));
+  // Raise carb floor if training demands more (capped at calorie budget / 3.5 to fit carb-first allocation)
+  const carbBudgetCap = Math.max(carbFloorG, Math.round((targetKcal - proteinKcal - fatKcal) / 3.5));
+  carbsG = Math.max(carbsG, Math.min(trainingCarbFloor, carbBudgetCap));
 
   // kcal from macros — should be close to targetKcal (B2 fix: one unified pathway)
-  // Audit-fix: ниже убран повторный пересчёт carbsG (дублировал строку выше и
-  // затирал поднятый тренировочный карб-флор) — carbsG остаётся как рассчитан.
   let kcal = proteinKcal + fatKcal + carbsG * 4;
 
   // Safety bounds (B12 fix)
@@ -155,8 +154,8 @@ export function calcNutritionV2(input: NutritionV2Input): NutritionV2Output {
   }
   const maxKcal = Math.round(tdee * 1.25);  // B12: not more than +25% of maintenance even for bulk
   if (kcal > maxKcal) {
-    kcal = maxKcal;
     carbsG = Math.max(carbFloorG, Math.round((maxKcal - proteinKcal - fatKcal) / 4));
+    kcal = Math.max(maxKcal, proteinKcal + fatKcal + carbsG * 4);
   }
 
   // Refeed recommendation (B7 fix)

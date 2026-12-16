@@ -1,10 +1,37 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { derivePAL } from '../../../core/data-link';
 import { calcNutrition } from '../../../engines/nutrition.engine';
 import { MICRONUTRIENT_TARGETS } from '../../../core/constants';
+import { localIsoDate } from '../../../core/local-date';
 import { nutritionMultipliers } from '../../../engines/risk-engine-v7-core';
 import type { UserProfile } from '../../../core/types';
 import { ModernHero, modernCardBg } from './nutrition-modern-kit';
+
+const WATER_LOG_KEY = 'he_water_log';
+
+function readTodayWaterMl(todayIso: string): number {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WATER_LOG_KEY) || '[]');
+    if (!Array.isArray(raw)) return 0;
+    const row = raw.find((r: any) => r?.date === todayIso);
+    return Math.max(0, Math.round(Number(row?.amountMl) || 0));
+  } catch {
+    return 0;
+  }
+}
+
+function writeTodayWaterMl(todayIso: string, nextMl: number): void {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WATER_LOG_KEY) || '[]');
+    const log = Array.isArray(raw) ? raw : [];
+    const clamped = Math.max(0, Math.min(10000, Math.round(nextMl)));
+    const next = log.some((r: any) => r?.date === todayIso)
+      ? log.map((r: any) => (r?.date === todayIso ? { ...r, amountMl: clamped } : r))
+      : [...log, { date: todayIso, amountMl: clamped }];
+    localStorage.setItem(WATER_LOG_KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event('he-water-updated'));
+  } catch {}
+}
 
 const NUTRITION_FACTOR_LABELS: Record<string, { label: string; desc: string; good: boolean }> = {
   renal_protein: { label: '🫘 Белок → Почки', desc: 'Слишком высокий белок усиливает нагрузку при почечных рисках', good: false },
@@ -22,53 +49,188 @@ export const NutritionOverview: React.FC<{
   avgDailyFat: number;
   avgDailyCarbs: number;
   microsIntake?: Record<string, number>;
-}> = ({ profile, avgDailyKcal, avgDailyProtein, avgDailyFat, avgDailyCarbs, microsIntake = {} }) => {
-  const s = profile?.settings;
-  const pal = profile ? derivePAL(s?.workoutsPerWeek, s?.avgWorkoutMinutes) : 1.55;
+  todayKcal?: number;
+  todayProtein?: number;
+  todayFat?: number;
+  todayCarbs?: number;
+  targets?: { kcal: number; protein: number; fats: number; carbs: number };
+}> = ({
+  profile,
+  avgDailyKcal,
+  avgDailyProtein,
+  avgDailyFat,
+  avgDailyCarbs,
+  microsIntake = {},
+  todayKcal,
+  todayProtein,
+  todayFat,
+  todayCarbs,
+  targets: linkedTargets,
+}) => {
+  const s: any = profile?.settings;
+  const p = s?.personal || {};
+  const tr = s?.training || {};
+  const nut = s?.nutrition || {};
+  const pal = profile
+    ? derivePAL(tr.daysPerWeek ?? s?.workoutsPerWeek, tr.minutesPerSession ?? s?.avgWorkoutMinutes)
+    : 1.55;
+  const effectiveGoal = tr.primaryGoal ?? s?.primaryGoal ?? s?.goal ?? 'health';
+
+  const todayIso = localIsoDate();
+  const [waterMl, setWaterMl] = useState<number>(() => readTodayWaterMl(todayIso));
+
+  useEffect(() => {
+    const syncWater = () => setWaterMl(readTodayWaterMl(localIsoDate()));
+    window.addEventListener('he-water-updated', syncWater);
+    window.addEventListener('storage', syncWater);
+    return () => {
+      window.removeEventListener('he-water-updated', syncWater);
+      window.removeEventListener('storage', syncWater);
+    };
+  }, []);
+
+  const addWater = (deltaMl: number) => {
+    const today = localIsoDate();
+    const next = Math.max(0, waterMl + deltaMl);
+    setWaterMl(next);
+    writeTodayWaterMl(today, next);
+  };
 
   const nutritionTargets = useMemo(() => {
     if (!profile) return null;
     return calcNutrition({
-      weightKg: s?.weight ?? 80,
-      heightCm: s?.height ?? 180,
-      age: s?.age ?? 30,
-      sex: s?.sex ?? 'male',
+      weightKg: Number(p.weight ?? s?.weight) || 80,
+      heightCm: Number(p.height ?? s?.height) || 180,
+      age: Number(p.age ?? s?.age) || 30,
+      sex: p.sex ?? s?.sex ?? 'male',
       pal,
-      goal: s?.primaryGoal ?? s?.goal ?? 'health',
-      bodyFatPercent: s?.bodyFat,
+      goal: effectiveGoal,
+      bodyFatPercent: p.bodyFat ?? s?.bodyFat,
     });
-  }, [profile, pal]);
+  }, [profile, pal, effectiveGoal, p.weight, p.height, p.age, p.sex, p.bodyFat, s]);
+
+  const effectiveTargets = linkedTargets || nutritionTargets;
 
   const v7Factors = useMemo(() => {
     if (!profile) return {};
     return nutritionMultipliers({
-      proteinGPerKg: s?.proteinPerKg ?? 1.8,
-      fiberG: s?.fiberG ?? 25,
-      omega3G: s?.omega3G ?? 1.5,
-      sodiumG: s?.sodiumG ?? 3.5,
-      potassiumG: s?.potassiumG ?? 3.0,
+      proteinGPerKg: nut.proteinTargetPerKg ?? s?.proteinPerKg ?? 1.8,
+      fiberG: nut.fiberTargetG ?? s?.fiberG ?? 25,
+      omega3G: nut.omega3G ?? s?.omega3G ?? 1.5,
+      sodiumG: nut.sodiumG ?? s?.sodiumG ?? 3.5,
+      potassiumG: nut.potassiumG ?? s?.potassiumG ?? 3.0,
     });
-  }, [profile]);
+  }, [profile, nut, s]);
 
-  const pctKcal = nutritionTargets ? Math.min(150, Math.round((avgDailyKcal / nutritionTargets.kcal) * 100)) : 0;
-  const pctProtein = nutritionTargets ? Math.min(150, Math.round((avgDailyProtein / nutritionTargets.protein) * 100)) : 0;
-  const pctFat = nutritionTargets ? Math.min(150, Math.round((avgDailyFat / nutritionTargets.fats) * 100)) : 0;
-  const pctCarbs = nutritionTargets ? Math.min(150, Math.round((avgDailyCarbs / nutritionTargets.carbs) * 100)) : 0;
-
-  const goalInfo = s?.primaryGoal ? ({
+  const goalInfo = effectiveGoal ? ({
     bulk: 'Масса', cut: 'Сушка', maintenance: 'Поддержание',
     strength: 'Сила', hypertrophy: 'Гипертрофия', recomposition: 'Рекомпозиция',
     health: 'Здоровье', rehab: 'Реабилитация', fitness: 'Фитнес',
     endurance: 'Выносливость',
-  } as Record<string, string>)[s.primaryGoal as string] || s.primaryGoal : '';
+  } as Record<string, string>)[effectiveGoal as string] || effectiveGoal : '';
+
+  const waterTargetMl = Math.round((nutritionTargets?.water ?? 2.5) * 1000);
+  const waterPct = waterTargetMl > 0 ? Math.min(150, Math.round((waterMl / waterTargetMl) * 100)) : 0;
 
   return (
     <div className="nutrition-overview">
-      <ModernHero icon="📊" title="Обзор" subtitle="Сводка питания — средние КБЖУ, цели и прогресс." />
+      <ModernHero icon="📊" title="Обзор" subtitle="Сводка питания — сегодня, средние КБЖУ, вода и цели." />
+
+      {/* Live Today + Quick Water Card */}
+      <div className="card" style={{ ...modernCardBg, marginBottom: 12, padding: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+          <h3 style={{ margin: 0, fontSize: 14 }}>⚡ Сегодня</h3>
+          <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{todayIso}</span>
+        </div>
+        {typeof todayKcal === 'number' && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 10 }}>
+            {[
+              { l: 'Ккал', v: Math.round(todayKcal), t: effectiveTargets?.kcal ?? 0, c: '#22c55e' },
+              { l: 'Белки', v: Math.round(todayProtein || 0), t: effectiveTargets?.protein ?? 0, c: '#3b82f6' },
+              { l: 'Жиры', v: Math.round(todayFat || 0), t: effectiveTargets?.fats ?? 0, c: '#f97316' },
+              { l: 'Угл.', v: Math.round(todayCarbs || 0), t: effectiveTargets?.carbs ?? 0, c: '#a855f7' },
+            ].map((it) => (
+              <div key={it.l} style={{ background: '#18181b', borderRadius: 10, padding: '8px 6px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.06)' }}>
+                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>{it.l}</div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: it.c }}>{it.v}</div>
+                {it.t > 0 && <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>/ {Math.round(it.t)}</div>}
+              </div>
+            ))}
+          </div>
+        )}
+        <div style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.18)', borderRadius: 12, padding: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#93c5fd' }}>💧 Вода сегодня: {waterMl} / {waterTargetMl} мл ({waterPct}%)</span>
+          </div>
+          <div style={{ background: 'rgba(255,255,255,0.08)', borderRadius: 4, height: 6, marginBottom: 8, overflow: 'hidden' }}>
+            <div style={{ width: `${Math.min(100, waterPct)}%`, height: '100%', background: '#3b82f6', borderRadius: 4, transition: 'width 0.25s' }} />
+          </div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button
+              type="button"
+              onClick={() => addWater(250)}
+              aria-label="Добавить 250 мл воды"
+              style={{
+                flex: 1,
+                minHeight: 44,
+                borderRadius: 10,
+                border: '1px solid rgba(59,130,246,0.28)',
+                background: 'rgba(59,130,246,0.14)',
+                color: '#93c5fd',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              +250 мл
+            </button>
+            <button
+              type="button"
+              onClick={() => addWater(500)}
+              aria-label="Добавить 500 мл воды"
+              style={{
+                flex: 1,
+                minHeight: 44,
+                borderRadius: 10,
+                border: '1px solid rgba(0,230,138,0.28)',
+                background: 'rgba(0,230,138,0.12)',
+                color: '#00e68a',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              +500 мл
+            </button>
+            {waterMl > 0 && (
+              <button
+                type="button"
+                onClick={() => addWater(-250)}
+                aria-label="Убавить 250 мл воды"
+                style={{
+                  minWidth: 44,
+                  minHeight: 44,
+                  padding: '0 10px',
+                  borderRadius: 10,
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  background: 'rgba(255,255,255,0.04)',
+                  color: 'rgba(255,255,255,0.75)',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                −250
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* Main Macros Card */}
       <div className="card" style={{ marginBottom: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <h3 style={{ margin: 0 }}>📊 КБЖУ — {goalInfo}</h3>
+          <h3 style={{ margin: 0 }}>📊 Среднее КБЖУ — {goalInfo}</h3>
           <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 6, background: 'rgba(0,230,138,0.1)', color: '#00e68a', fontWeight: 600 }}>
             PAL: {pal.toFixed(2)}
           </span>
@@ -82,10 +244,10 @@ export const NutritionOverview: React.FC<{
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
           {[
-            { label: 'Калории', val: avgDailyKcal, target: nutritionTargets?.kcal ?? 0, unit: 'ккал', color: '#22c55e' },
-            { label: 'Белки', val: avgDailyProtein, target: nutritionTargets?.protein ?? 0, unit: 'г', color: '#3b82f6' },
-            { label: 'Жиры', val: avgDailyFat, target: nutritionTargets?.fats ?? 0, unit: 'г', color: '#f97316' },
-            { label: 'Углеводы', val: avgDailyCarbs, target: nutritionTargets?.carbs ?? 0, unit: 'г', color: '#a855f7' },
+            { label: 'Калории', val: avgDailyKcal, target: effectiveTargets?.kcal ?? 0, unit: 'ккал', color: '#22c55e' },
+            { label: 'Белки', val: avgDailyProtein, target: effectiveTargets?.protein ?? 0, unit: 'г', color: '#3b82f6' },
+            { label: 'Жиры', val: avgDailyFat, target: effectiveTargets?.fats ?? 0, unit: 'г', color: '#f97316' },
+            { label: 'Углеводы', val: avgDailyCarbs, target: effectiveTargets?.carbs ?? 0, unit: 'г', color: '#a855f7' },
           ].map(m => {
             const pct = m.target > 0 ? Math.min(200, Math.round((m.val / m.target) * 100)) : 0;
             const status = pct < 80 ? '⬇️' : pct > 110 ? '⬆️' : '✅';
@@ -93,15 +255,15 @@ export const NutritionOverview: React.FC<{
               <div key={m.label} style={{ background: '#18181b', padding: 12, borderRadius: 12, border: '1px solid rgba(255,255,255,0.06)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                   <span style={{ fontSize: 12, fontWeight: 600 }}>{m.label}</span>
-                  <span style={{ fontSize: 10 }}>{status}</span>
+                  <span style={{ fontSize: 11 }}>{status}</span>
                 </div>
                 <div style={{ fontSize: 18, fontWeight: 700, color: m.color }}>
-                  {Math.round(m.val)} <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--text-dim)' }}>/ {m.target} {m.unit}</span>
+                  {Math.round(m.val)} <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--text-dim)' }}>/ {Math.round(m.target)} {m.unit}</span>
                 </div>
                 <div style={{ background: 'rgba(255,255,255,0.1)', borderRadius: 3, height: 4, marginTop: 4, overflow: 'hidden' }}>
                   <div style={{ width: `${Math.min(100, pct)}%`, height: '100%', background: m.color, borderRadius: 3 }} />
                 </div>
-                <div style={{ fontSize: 9, color: 'var(--text-dim)', marginTop: 2 }}>{pct}% от цели</div>
+                <div style={{ fontSize: 10, color: 'var(--text-dim)', marginTop: 2 }}>{pct}% от цели</div>
               </div>
             );
           })}
@@ -127,14 +289,14 @@ export const NutritionOverview: React.FC<{
             )}
 
             {/* Macro targets vs actual (enhanced display) */}
-            {nutritionTargets && avgDailyKcal > 0 && (
+            {effectiveTargets && avgDailyKcal > 0 && (
               <div style={{ marginTop: 10, borderTop: '1px solid var(--border)', paddingTop: 8 }}>
                 <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 6 }}>🎯 Цели vs Факт</div>
                 {[
-                  { l: 'Ккал', a: avgDailyKcal, t: nutritionTargets.kcal, u: 'ккал', c: '#22c55e' },
-                  { l: 'Белки', a: avgDailyProtein, t: nutritionTargets.protein, u: 'г', c: '#3b82f6' },
-                  { l: 'Жиры', a: avgDailyFat, t: nutritionTargets.fats, u: 'г', c: '#f97316' },
-                  { l: 'Углев.', a: avgDailyCarbs, t: nutritionTargets.carbs, u: 'г', c: '#a855f7' },
+                  { l: 'Ккал', a: avgDailyKcal, t: effectiveTargets.kcal, u: 'ккал', c: '#22c55e' },
+                  { l: 'Белки', a: avgDailyProtein, t: effectiveTargets.protein, u: 'г', c: '#3b82f6' },
+                  { l: 'Жиры', a: avgDailyFat, t: effectiveTargets.fats, u: 'г', c: '#f97316' },
+                  { l: 'Углев.', a: avgDailyCarbs, t: effectiveTargets.carbs, u: 'г', c: '#a855f7' },
                 ].map(m => {
                   const pct = m.t > 0 ? Math.min(150, Math.round((m.a / m.t) * 100)) : 0;
                   const color = pct >= 85 && pct <= 115 ? '#22c55e' : pct < 85 ? '#ff9100' : '#ef4444';
@@ -145,8 +307,8 @@ export const NutritionOverview: React.FC<{
                         <div style={{ width: `${Math.min(100, pct)}%`, height: '100%', background: m.c, borderRadius: 3 }} />
                         <div style={{ position: 'absolute', left: '85%', top: 0, bottom: 0, width: 1, background: 'rgba(255,255,255,0.3)' }} />
                       </div>
-                      <span style={{ color, fontWeight: 600, minWidth: 40, textAlign: 'right' }}>{Math.round(m.a)}/{m.t}{m.u}</span>
-                      <span style={{ color, fontSize: 9, minWidth: 24, textAlign: 'right' }}>{pct}%</span>
+                      <span style={{ color, fontWeight: 600, minWidth: 40, textAlign: 'right' }}>{Math.round(m.a)}/{Math.round(m.t)}{m.u}</span>
+                      <span style={{ color, fontSize: 10, minWidth: 28, textAlign: 'right' }}>{pct}%</span>
                     </div>
                   );
                 })}
@@ -166,9 +328,20 @@ export const NutritionOverview: React.FC<{
                     const tag = microMap[key] || key;
                     const intake = microsIntake[tag] || 0;
                     const pct = target.amount > 0 ? Math.min(200, Math.round((intake / target.amount) * 100)) : 0;
-                    const color = pct < 50 ? '#ef4444' : pct < 80 ? '#ff9100' : '#22c55e';
+                    const color =
+                      key === 'Sodium'
+                        ? pct > 100
+                          ? '#ef4444'
+                          : pct > 80
+                            ? '#ff9100'
+                            : '#22c55e'
+                        : pct < 50
+                          ? '#ef4444'
+                          : pct < 80
+                            ? '#ff9100'
+                            : '#22c55e';
                     return (
-                      <div key={key} style={{ background: 'var(--bg-secondary)', padding: '4px 6px', borderRadius: 4, fontSize: 9 }}>
+                      <div key={key} style={{ background: 'var(--bg-secondary)', padding: '5px 6px', borderRadius: 4, fontSize: 10 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                           <span style={{ fontWeight: 600 }}>{key === 'Omega3_EPA_DHA' ? 'O3' : key}</span>
                           <span style={{ color }}>{pct}%</span>
@@ -177,7 +350,7 @@ export const NutritionOverview: React.FC<{
                           <div style={{ width: `${Math.min(100, pct)}%`, height: '100%', background: color, borderRadius: 2 }} />
                         </div>
                         <div style={{ color: 'var(--text-dim)', marginTop: 1 }}>
-                          {intake}/{target.amount}{target.unit}
+                          {Math.round(intake * 10) / 10}/{target.amount}{target.unit}
                         </div>
                       </div>
                     );
@@ -234,12 +407,12 @@ export const NutritionOverview: React.FC<{
           <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 6 }}>Текущие параметры питания (Профиль → V7 Параметры):</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 4, fontSize: 11 }}>
             {[
-              { label: 'Белок', val: s?.proteinPerKg ?? 1.8, unit: 'г/кг' },
-              { label: 'Клетчатка', val: s?.fiberG ?? 25, unit: 'г' },
-              { label: 'Омега-3', val: s?.omega3G ?? 1.5, unit: 'г' },
-              { label: 'Натрий', val: s?.sodiumG ?? 3.5, unit: 'г' },
-              { label: 'Калий', val: s?.potassiumG ?? 3.0, unit: 'г' },
-              { label: 'Вода', val: s?.dailyWaterLiters ?? 2.5, unit: 'л' },
+              { label: 'Белок', val: nut.proteinTargetPerKg ?? s?.proteinPerKg ?? 1.8, unit: 'г/кг' },
+              { label: 'Клетчатка', val: nut.fiberTargetG ?? s?.fiberG ?? 25, unit: 'г' },
+              { label: 'Омега-3', val: nut.omega3G ?? s?.omega3G ?? 1.5, unit: 'г' },
+              { label: 'Натрий', val: nut.sodiumG ?? s?.sodiumG ?? 3.5, unit: 'г' },
+              { label: 'Калий', val: nut.potassiumG ?? s?.potassiumG ?? 3.0, unit: 'г' },
+              { label: 'Вода', val: nut.dailyWaterLiters ?? s?.dailyWaterLiters ?? 2.5, unit: 'л' },
             ].map(p => (
               <div key={p.label} style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: 'var(--text-dim)' }}>{p.label}:</span>
@@ -255,7 +428,7 @@ export const NutritionOverview: React.FC<{
           Рекомендуемые шаблоны приёмов пищи на основе вашей цели ({goalInfo || 'не указана'})
         </p>
         {(() => {
-          const goal = s?.primaryGoal || s?.goal || 'health';
+          const goal = effectiveGoal || 'health';
           const mealTemplates: Record<string, { name: string; meals: { time: string; name: string; kcal: number; protein: number; desc: string }[] }> = {
             bulk: { name: 'Набор массы', meals: [
               { time: '07:00', name: 'Завтрак', kcal: 700, protein: 40, desc: 'Овсянка + яйца + банан + арахисовая паста' },

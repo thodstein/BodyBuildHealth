@@ -32,6 +32,7 @@ import { useCustomFoods } from './hooks/useCustomFoods';
 import { clampItemGrams } from './portion-limits';
 import { readFavIds, servingQtyGrams, toggleFavorite } from './food-favorites';
 import { per100Food } from './food-basis';
+import { copyOrShareText } from '../../../../core/apk-share';
 
 interface AddFoodPanelProps {
   foodSearch: string;
@@ -112,6 +113,12 @@ interface AddFoodPanelProps {
   below?: React.ReactNode;
   /** Избранное изменилось — попросить дневник перечитать список. */
   onFavoritesChanged?: () => void;
+  /** Удалить пресет приёма пищи. */
+  onDeleteMealPreset?: (idx: number) => void;
+  /** Открыть ручное заполнение карточки этикетки (без фото). */
+  onOpenLabelManual?: () => void;
+  /** Показать уведомление в дневнике. */
+  onToast?: (msg: string) => void;
 }
 
 const fmt = (v: number) => Math.round((v || 0) * 10) / 10;
@@ -195,6 +202,9 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
   onClearQueue,
   below,
   onFavoritesChanged,
+  onDeleteMealPreset,
+  onOpenLabelManual,
+  onToast,
 }) => {
   // АПК: системная камера/галерея вместо сырого file-input (в WebView он
   // открывается через раз). Перехват клика по плитке «Фото».
@@ -446,20 +456,28 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
    */
   const [rawTextOpen, setRawTextOpen] = useState<boolean | null>(null);
   const [quickTab, setQuickTab] = useState<'fav' | 'recent' | 'last' | 'presets'>('fav');
+  const lastAddedSortDiary = () => {
+    const diary = readDiaryV2();
+    const dates = Object.keys(diary || {}).sort();
+    const all: any[] = [];
+    for (const date of dates) {
+      const meals = (diary as any)[date]?.meals;
+      if (!meals || typeof meals !== 'object') continue;
+      Object.values(meals).forEach((items: any) => {
+        if (Array.isArray(items)) items.forEach((it) => all.push(it));
+      });
+    }
+    const seen = new Map<string, any>();
+    for (let i = all.length - 1; i >= 0 && seen.size < 8; i--) {
+      const it = all[i];
+      const key = (it.foodId || it.name || '').toLowerCase();
+      if (key && !seen.has(key)) seen.set(key, it);
+    }
+    return [...seen.values()];
+  };
   const [lastAdded, setLastAdded] = useState<any[]>(() => {
     try {
-      const diary = readDiaryV2();
-      const all: any[] = [];
-      Object.values(diary as any).forEach((day: any) => {
-        Object.values(day.meals || {}).forEach((items: any) => (items as any[]).forEach((it) => all.push(it)));
-      });
-      const seen = new Map<string, any>();
-      for (let i = all.length - 1; i >= 0 && seen.size < 8; i--) {
-        const it = all[i];
-        const key = (it.foodId || it.name || '').toLowerCase();
-        if (key && !seen.has(key)) seen.set(key, it);
-      }
-      return [...seen.values()];
+      return lastAddedSortDiary();
     } catch {
       return [];
     }
@@ -681,13 +699,28 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
 
   const saveEdit = () => {
     if (editingIdx < 0 || !onEditParsedItem) return;
+    const orig = parsedItems[editingIdx];
+    const nextQty = clampItemGrams(editQty);
+    const oldQty = Number(orig?.qty) || 100;
+    const ratio = oldQty > 0 ? nextQty / oldQty : 1;
+    let nextMicros: Record<string, number> | undefined = orig?.micros ? { ...orig.micros } : undefined;
+    if (nextMicros && ratio !== 1) {
+      const scaled: Record<string, number> = {};
+      for (const [k, v] of Object.entries(nextMicros)) {
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          scaled[k] = Math.round(v * ratio * 100) / 100;
+        }
+      }
+      nextMicros = scaled;
+    }
     onEditParsedItem(editingIdx, {
       name: editName || 'Блюдо',
-      qty: clampItemGrams(editQty),
+      qty: nextQty,
       kcal: Math.max(0, editKcal),
       p: Math.max(0, editP),
       f: Math.max(0, editF),
       c: Math.max(0, editC),
+      ...(nextMicros ? { micros: nextMicros } : {}),
     });
     setEditingIdx(-1);
   };
@@ -1081,8 +1114,8 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               className="nd-queued-undo"
               style={{
                 flexShrink: 0,
-                width: 32,
-                height: 32,
+                width: 44,
+                height: 44,
                 borderRadius: 8,
                 border: '1px solid rgba(255,255,255,0.14)',
                 background: 'rgba(255,255,255,0.06)',
@@ -1118,7 +1151,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                 fontSize: 10,
                 fontWeight: 800,
                 cursor: 'pointer',
-                minHeight: 32,
+                minHeight: 44,
               }}
             >
               {parsedItems.length} поз. ↓
@@ -1185,8 +1218,8 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                   aria-label="Очистить очередь"
                   title="Очистить очередь"
                   style={{
-                    width: 32,
-                    height: 32,
+                    width: 44,
+                    height: 44,
                     borderRadius: 9,
                     border: '1px solid rgba(239,68,68,0.25)',
                     background: 'rgba(239,68,68,0.10)',
@@ -1257,6 +1290,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                             </label>
                             <input
                               type="number"
+                              inputMode="decimal"
                               value={x.v}
                               onChange={(e) => x.f(Number.parseFloat(e.target.value) || 0)}
                               aria-label={x.l}
@@ -1629,7 +1663,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                   background: 'rgba(239,68,68,0.1)',
                   color: '#ef4444',
                   fontSize: 10,
-                  minHeight: 32,
+                  minHeight: 44,
                 }}
               >
                 ✕
@@ -2008,12 +2042,12 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                       {onDirectAdd && (
                         <button
                           onClick={() => directAddNow(f)}
-                          title={`Сразу в ${mealType || 'дневник'} 100г`}
+                          title={`Сразу в ${mealType || 'дневник'} ${defaultPortionG(f)}г`}
                           aria-label="Сразу в дневник"
                           className="nd-addnow"
                           style={nowBtnStyle}
                         >
-                          ⚡ 100г
+                          ⚡ {defaultPortionG(f)}г
                         </button>
                       )}
                       {favButton(f)}
@@ -2161,12 +2195,12 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                           {onDirectAdd && (
                             <button
                               onClick={() => directAddNow(retailToFoodItem(p))}
-                              title={`Сразу в ${mealType || 'дневник'} 100г`}
+                              title={`Сразу в ${mealType || 'дневник'} ${defaultPortionG(retailToFoodItem(p))}г`}
                               aria-label="Сразу в дневник"
                               className="nd-addnow"
                               style={nowBtnStyle}
                             >
-                              ⚡ 100г
+                              ⚡ {defaultPortionG(retailToFoodItem(p))}г
                             </button>
                           )}
                           {favButton(retailToFoodItem(p) as any)}
@@ -2309,6 +2343,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                         {onDirectAdd && (
                           <button
                             onClick={() => directAddNow(f)}
+                            title={`Сразу в ${mealType || 'дневник'} ${defaultPortionG(f)}г`}
                             aria-label="Сразу в дневник"
                             className="nd-addnow"
                             style={{
@@ -2317,7 +2352,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                               color: '#fff',
                             }}
                           >
-                            ⚡ 100г
+                            ⚡ {defaultPortionG(f)}г
                           </button>
                         )}
                         {favButton(f)}
@@ -2451,6 +2486,25 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
             )}
           </div>
         )}
+
+        <LabelNutritionPanel
+          open={labelOpen}
+          loading={labelLoading}
+          progress={labelProgress}
+          hint={labelHint}
+          error={labelError}
+          draft={labelDraft}
+          rawText={labelRawText}
+          barcodeLoading={labelBarcodeLoading}
+          onCamera={onLabelCamera}
+          onGallery={onLabelGallery}
+          onClose={onCloseLabelScan}
+          onFieldChange={onLabelFieldChange}
+          onSaveToBase={onLabelSaveToBase}
+          onAddToDiary={onLabelAddToDiary}
+          onScanBarcode={onLabelBarcodeScan}
+          onManualDraft={onOpenLabelManual}
+        />
 
         {/* ── Инструменты и быстрые действия (когда поиск пуст) ── */}
         {!hasQuery && (
@@ -2669,24 +2723,6 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               <span style={{ color: '#c4b5fd', fontSize: 16, flexShrink: 0 }}>→</span>
             </button>
 
-            <LabelNutritionPanel
-              open={labelOpen}
-              loading={labelLoading}
-              progress={labelProgress}
-              hint={labelHint}
-              error={labelError}
-              draft={labelDraft}
-              rawText={labelRawText}
-              barcodeLoading={labelBarcodeLoading}
-              onCamera={onLabelCamera}
-              onGallery={onLabelGallery}
-              onClose={onCloseLabelScan}
-              onFieldChange={onLabelFieldChange}
-              onSaveToBase={onLabelSaveToBase}
-              onAddToDiary={onLabelAddToDiary}
-              onScanBarcode={onLabelBarcodeScan}
-            />
-
             {/* Популярные запросы — чтобы пустой поиск не был пустым экраном */}
             {history.length === 0 && (
               <div className="nd-popular" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -2745,11 +2781,13 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                   }}
                   aria-label="Очистить историю"
                   style={{
-                    fontSize: 10,
-                    color: 'rgba(255,255,255,0.4)',
+                    fontSize: 11,
+                    color: 'rgba(255,255,255,0.5)',
                     background: 'none',
                     border: 'none',
                     cursor: 'pointer',
+                    minWidth: 44,
+                    minHeight: 44,
                   }}
                 >
                   ✕
@@ -3160,9 +3198,38 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                             </div>
                             <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)' }}>
                               {p.items?.length || 0} продуктов •{' '}
-                              {p.items?.reduce((s: any, it: any) => s + (it.kcal || 0), 0) || 0} ккал
+                              {Math.round(
+                                p.items?.reduce(
+                                  (s: number, it: any) =>
+                                    s + (Number(it.kcal) || 0) * ((Number(it.qty) || 100) / 100),
+                                  0,
+                                ) || 0,
+                              )}{' '}
+                              ккал
                             </div>
                           </div>
+                          {onDeleteMealPreset && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteMealPreset(i)}
+                              aria-label={`Удалить набор ${p.name}`}
+                              title="Удалить набор"
+                              className="nd-presetdel"
+                              style={{
+                                width: 44,
+                                height: 44,
+                                borderRadius: 10,
+                                border: '1px solid rgba(239,68,68,0.2)',
+                                background: 'rgba(239,68,68,0.08)',
+                                color: '#f87171',
+                                fontSize: 12,
+                                cursor: 'pointer',
+                                flexShrink: 0,
+                              }}
+                            >
+                              🗑
+                            </button>
+                          )}
                           <button
                             onClick={() => onAddPreset(p.items)}
                             aria-label="Добавить набор"
@@ -3258,12 +3325,11 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
             </pre>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <button
-                onClick={() => {
-                  try {
-                    void navigator.clipboard?.writeText(ocrText);
-                  } catch {
-                    /* нет буфера */
-                  }
+                onClick={async () => {
+                  const outcome = await copyOrShareText(ocrText, 'Текст OCR');
+                  if (outcome === 'copied') onToast?.('📋 Текст OCR скопирован');
+                  else if (outcome === 'shared') onToast?.('📋 Текст OCR отправлен');
+                  else onToast?.('❌ Не удалось скопировать текст');
                 }}
                 aria-label="Копировать текст"
                 style={{
@@ -3401,6 +3467,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                   </label>
                   <input
                     type="number"
+                    inputMode="decimal"
                     value={x.v}
                     onChange={(e) => onCustomFoodFieldChange(x.f, e.target.value)}
                     aria-label={x.l}
@@ -3420,26 +3487,80 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                 </div>
               ))}
             </div>
-            <button
-              onClick={onAddCustomFood}
-              aria-label="Добавить свою еду"
-              className="nd-cfood-add"
-              style={{
-                width: '100%',
-                marginTop: 8,
-                padding: '10px',
-                borderRadius: 10,
-                border: 'none',
-                cursor: 'pointer',
-                background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
-                color: '#000',
-                fontWeight: 700,
-                fontSize: 12,
-                minHeight: 48,
-              }}
-            >
-              + Добавить
-            </button>
+            {(() => {
+              const pVal = parseFloat(String(customFoodP || 0).replace(',', '.')) || 0;
+              const fVal = parseFloat(String(customFoodF || 0).replace(',', '.')) || 0;
+              const cVal = parseFloat(String(customFoodC || 0).replace(',', '.')) || 0;
+              const autoKcal = Math.round(pVal * 4 + fVal * 9 + cVal * 4);
+              const rawKcal = parseFloat(String(customFoodKcal || '').replace(',', '.'));
+              const effectiveKcal = Number.isFinite(rawKcal) && rawKcal > 0 ? Math.round(rawKcal) : autoKcal;
+              return (
+                <>
+                  {(!Number.isFinite(rawKcal) || rawKcal <= 0) && autoKcal > 0 && (
+                    <div style={{ fontSize: 10, color: '#93c5fd', marginTop: 6 }}>
+                      Расчёт по БЖУ: <b>{autoKcal} ккал</b> на 100 г
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                    <button
+                      onClick={onAddCustomFood}
+                      aria-label="Добавить свою еду"
+                      className="nd-cfood-add"
+                      style={{
+                        flex: 1,
+                        padding: '10px',
+                        borderRadius: 10,
+                        border: 'none',
+                        cursor: 'pointer',
+                        background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                        color: '#000',
+                        fontWeight: 700,
+                        fontSize: 12,
+                        minHeight: 48,
+                      }}
+                    >
+                      + Добавить
+                    </button>
+                    {onDirectAdd && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!customFoodName.trim() && effectiveKcal <= 0) return;
+                          onDirectAdd(
+                            {
+                              id: `custom-quick-${Date.now()}`,
+                              name: customFoodName.trim() || 'Своя еда',
+                              kcal: effectiveKcal,
+                              protein: pVal,
+                              fat: fVal,
+                              carbs: cVal,
+                              category: 'custom',
+                            } as FoodItemLike,
+                            100,
+                          );
+                        }}
+                        aria-label="Сразу в дневник 100г"
+                        className="nd-cfood-direct"
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 10,
+                          border: '1px solid rgba(59,130,246,0.28)',
+                          cursor: 'pointer',
+                          background: 'rgba(59,130,246,0.14)',
+                          color: '#93c5fd',
+                          fontWeight: 700,
+                          fontSize: 12,
+                          minHeight: 48,
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        ⚡ Сразу
+                      </button>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
           </div>
         )}
       </div>

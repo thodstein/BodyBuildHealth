@@ -676,6 +676,8 @@ async function searchCacheByName(query: string): Promise<OFFProduct[]> {
 export function offMicrosToDiary(micros?: OFFProduct['micros']): Record<string, number> | undefined {
   if (!micros) return undefined;
   const map: Array<[string, number | undefined]> = [
+    ['saturated_fat_g', micros.saturatedFat],
+    ['sugar_g', micros.sugars],
     ['sodium_mg', micros.sodium],
     ['potassium_mg', micros.potassium],
     ['magnesium_mg', micros.magnesium],

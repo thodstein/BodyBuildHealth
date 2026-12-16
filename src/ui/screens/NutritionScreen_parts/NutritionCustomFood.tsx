@@ -10,7 +10,6 @@ import {
 } from '../../../engines/meal-custom-food';
 import type { FoodItem } from '../../../core/nutrition-database';
 import { DIARY_SAVE_FAILED_TOAST } from './diary/diary-save-toast';
-import { CustomProducts } from './CustomProducts';
 
 const CATEGORIES: { value: string; label: string }[] = [
   { value: 'protein', label: 'Белки' },
@@ -74,6 +73,31 @@ export const NutritionCustomFood: React.FC = () => {
   const [showMicros, setShowMicros] = useState(false);
 
   useEffect(() => {
+    try {
+      const legacyRaw = localStorage.getItem('he_custom_products');
+      if (legacyRaw) {
+        const legacyList = JSON.parse(legacyRaw);
+        if (Array.isArray(legacyList) && legacyList.length > 0) {
+          for (const item of legacyList) {
+            if (!item?.name) continue;
+            saveOrUpdateCustomFood({
+              id: `legacy_${String(item.id || item.name).replace(/\W+/g, '_')}`,
+              name: String(item.name),
+              kcal: Number(item.kcal) || 0,
+              protein: Number(item.protein ?? item.p) || 0,
+              fat: Number(item.fat ?? item.f) || 0,
+              carbs: Number(item.carbs ?? item.c) || 0,
+              fiber: Number(item.fiber) || 0,
+              category: 'other',
+              servingSize: '100 г',
+              source: 'manual',
+              description: 'Перенесено из прежней версии',
+            });
+          }
+        }
+        localStorage.removeItem('he_custom_products');
+      }
+    } catch {}
     setCustomFoods(loadCustomFoods());
     setTargets(loadCustomTargets());
   }, []);
@@ -170,13 +194,13 @@ export const NutritionCustomFood: React.FC = () => {
         } catch {}
         return;
       }
-      // FIX button-audit: раньше кнопка молча сохраняла цифры, которые нигде не читаются —
-      // пользователь ждал, что цели применятся к дневнику/плану. Говорим честно, где живут
-      // реальные цели (карточка «КБЖУ» планировщика / профиль).
+      try {
+        window.dispatchEvent(new Event('he:custom-targets-changed'));
+      } catch {}
       try {
         (window as any).showToast?.(
-          '💾 Цели сохранены как ваша справка. Рацион считает по целям из «КБЖУ» планировщика (или профиля).',
-          'info',
+          '💾 Свои цели КБЖУ сохранены.',
+          'success',
         );
       } catch {}
     }
@@ -194,10 +218,12 @@ export const NutritionCustomFood: React.FC = () => {
               background: 'var(--bg-secondary)',
               border: '1px solid var(--border)',
               borderRadius: 8,
-              padding: '4px 10px',
+              padding: '6px 12px',
+              minHeight: 44,
               cursor: 'pointer',
               color: 'var(--text)',
               fontSize: 11,
+              fontWeight: 600,
             }}
           >
             {showTargets ? 'Скрыть' : 'Настроить'}
@@ -688,11 +714,14 @@ export const NutritionCustomFood: React.FC = () => {
                   style={{
                     background: 'rgba(239,68,68,0.1)',
                     border: '1px solid rgba(239,68,68,0.3)',
-                    borderRadius: 6,
-                    padding: '4px 8px',
+                    borderRadius: 8,
+                    padding: '6px 12px',
+                    minHeight: 44,
+                    minWidth: 44,
                     cursor: 'pointer',
                     color: '#ef4444',
-                    fontSize: 10,
+                    fontSize: 11,
+                    fontWeight: 600,
                   }}
                 >
                   Удалить
@@ -702,32 +731,6 @@ export const NutritionCustomFood: React.FC = () => {
           </div>
         )}
       </div>
-      {/* FIX button-audit: CustomProducts («📝 Свои продукты», store he_custom_products)
-          раньше не монтировался ни на одном экране, хотя стили .nut-customproducts уже
-          есть в styles-native.css. Компонент самодостаточен (свой state + localStorage,
-          без пропсов) и не ломает layout, поэтому показываем его свёрнутым legacy-блоком,
-          а не удаляем: в store могли остаться продукты старых версий. Поиск/дневник этот
-          store не читают — об этом честно сказано в подписи блока. */}
-      <details className="nut-customfood-legacy" style={{ marginTop: 12 }}>
-        <summary
-          style={{
-            cursor: 'pointer',
-            fontSize: 12,
-            fontWeight: 700,
-            color: 'var(--text-dim)',
-            padding: '10px 2px',
-            minHeight: 44,
-            boxSizing: 'border-box',
-          }}
-        >
-          📝 Старые свои продукты (legacy)
-        </summary>
-        <div style={{ fontSize: 10, color: 'var(--text-dim)', margin: '0 2px 8px', lineHeight: 1.4 }}>
-          Список из прежней версии приложения. Он хранится только здесь: поиск и дневник его не используют — новые
-          продукты добавляйте в «🍎 Свои продукты» выше.
-        </div>
-        <CustomProducts />
-      </details>
     </div>
   );
 };

@@ -66,9 +66,13 @@ import {
   CartStore,
   CartItemEnhanced,
 } from '../../core/nutrition-utils';
-import { NutritionCustomFood } from './NutritionScreen_parts/NutritionCustomFood';
+const NutritionCustomFood = lazy(() =>
+  import('./NutritionScreen_parts/NutritionCustomFood').then((m) => ({ default: m.NutritionCustomFood })),
+);
 import { NutritionOverview } from './NutritionScreen_parts/NutritionOverview';
-import { ProductUsefulnessPlanner } from './NutritionScreen_parts/ProductUsefulnessPlanner';
+const ProductUsefulnessPlanner = lazy(() =>
+  import('./NutritionScreen_parts/ProductUsefulnessPlanner').then((m) => ({ default: m.ProductUsefulnessPlanner })),
+);
 import { ProgressTracker } from './NutritionScreen_parts/ProgressTracker';
 import { NutriAdvisor } from './NutritionScreen_parts/NutriAdvisor';
 import { MealVisualizer } from './NutritionScreen_parts/MealVisualizer';
@@ -80,7 +84,9 @@ import { BarcodeScanner } from '../components/BarcodeScanner';
 import { NativeIcon } from '../native/NativeIcons';
 import { MetabolicHub } from './Shared/MetabolicHub';
 import { ProteinKidneyPanel } from './NutritionScreen_parts/ProteinKidneyPanel';
-import { RecipesTabModern } from './NutritionScreen_parts/RecipesTabModern';
+const RecipesTabModern = lazy(() =>
+  import('./NutritionScreen_parts/RecipesTabModern').then((m) => ({ default: m.RecipesTabModern })),
+);
 import { ModernHero, ModernPill, ModernSearch, modernCardBg } from './NutritionScreen_parts/nutrition-modern-kit';
 
 const NutritionCharts = lazy(() =>
@@ -89,6 +95,7 @@ const NutritionCharts = lazy(() =>
 import { generateNutritionReport, NutritionReport } from '../../engines/nutrition-report.engine';
 import { isNativeApp } from '../../core/app-platform';
 import { getNutritionV2Data } from '../../core/nutrition-v2-data';
+import { loadCustomTargets } from '../../engines/meal-custom-food';
 import { getQualityLabel } from '../../engines/nutrition-quality.engine';
 import { getMicroTargets } from './NutritionScreen_parts/IndividualPlan/planner-micro-coverage';
 import { matchesSelectedAllergen } from './NutritionScreen_parts/IndividualPlan/planner-restrictions';
@@ -102,6 +109,10 @@ interface DiaryEntry {
   f: number;
   c: number;
   date?: string;
+  foodId?: string;
+  qty?: number;
+  fiber?: number;
+  micros?: Record<string, number>;
 }
 type NutritionPage = 'hero' | 'tabs';
 type NutritionSection = 'diary' | 'planning' | 'ration' | 'kitchen' | 'analysis' | 'overview' | 'analytics' | 'all';
@@ -2411,67 +2422,6 @@ const RestaurantTab: React.FC = () => {
     </div>
   );
 };
-const TravelGuide: React.FC = () => {
-  const [travelAdvice] = React.useState<any[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('travel_workouts') || '[]');
-    } catch {
-      return [];
-    }
-  });
-  return (
-    <>
-      <div style={{ fontSize: 12, fontWeight: 600, color: '#fff', marginBottom: 6 }}>✈ Питание в дороге</div>
-      {travelAdvice.length > 0 ? (
-        travelAdvice.map((a, i) => (
-          <div key={i} style={{ fontSize: 9, color: '#fff', marginBottom: 4 }}>
-            {a}
-          </div>
-        ))
-      ) : (
-        <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.8)', padding: 10 }}>Нет сохранённых советов.</div>
-      )}
-      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginTop: 6 }}>
-        🥜 Берите с собой: орехи, протеиновые батончики, сухофрукты
-        <br />
-        🍗 В ресторане: выбирайте белковую основу, просите соус отдельно
-        <br />
-        💧 В самолёте: пейте больше воды, ограничьте алкоголь
-      </div>
-    </>
-  );
-};
-
-const SleepGuide: React.FC = () => {
-  const sleepStacks = useMemo(() => {
-    try {
-      return JSON.parse(localStorage.getItem('sleep_stacks') || '[]');
-    } catch {
-      return [];
-    }
-  }, []);
-  return (
-    <>
-      <div style={{ fontSize: 12, fontWeight: 600, color: '#fff', marginBottom: 6 }}>💤 Сон и восстановление</div>
-      {sleepStacks.length > 0 ? (
-        sleepStacks.map((s: any, i: number) => (
-          <div key={i} style={{ fontSize: 9, color: '#fff', marginBottom: 4 }}>
-            {s}
-          </div>
-        ))
-      ) : (
-        <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.8)', padding: 10 }}>Нет сохранённых стеков.</div>
-      )}
-      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginTop: 6 }}>
-        🌙 Последний приём за 2-3 ч до сна
-        <br />
-        🥛 Казеин/творог 30г на ночь ↓ катаболизм
-        <br />? Магний 400-600 мг + глицинат улучшают качество сна
-      </div>
-    </>
-  );
-};
-
 // FIX button-audit: полный отчёт за неделю/месяц сравнивал СУММУ калорий периода
 // с ДНЕВНЫМ TDEE (или вес×33) → движок выдавал «+11 кг/нед». Дневной TDEE считаем
 // тем же calcNutrition, что и планировщик, а период — × дни с записями (мин. 1).
@@ -2576,6 +2526,7 @@ const ReportsTab: React.FC<{
   });
   const [reportEditMode, setReportEditMode] = React.useState(false);
   const [reportEditText, setReportEditText] = React.useState('');
+  const [archiveNotice, setArchiveNotice] = React.useState<{ text: string; ok: boolean } | null>(null);
   // FIX button-audit + NUT-33: кэш отчёта живёт под своим ключом
   // `he_nutrition_report_current_ui`, планировщик больше не затирает его своим
   // `he_nutrition_report_current`. Дополнительно отчёт привязан к периоду
@@ -2793,6 +2744,7 @@ const ReportsTab: React.FC<{
                 p: i.p || 0,
                 f: i.f || 0,
                 c: i.c || 0,
+                micros: i.micros,
               })),
               totals: {
                 kcal: (items || []).reduce((s: number, i: any) => s + (i.kcal || 0), 0),
@@ -2812,6 +2764,7 @@ const ReportsTab: React.FC<{
                   p: i.p || 0,
                   f: i.f || 0,
                   c: i.c || 0,
+                  micros: i.micros,
                 })),
                 totals,
               },
@@ -3921,10 +3874,11 @@ const ReportsTab: React.FC<{
                     try {
                       const edited = reportEditMode ? JSON.parse(reportEditText) : fullReport;
                       saveReportToArchive(edited);
+                      setArchiveNotice({ text: '✅ Отчёт сохранён в архив', ok: true });
                     } catch (e) {
                       const msg = 'Ошибка сохранения: ' + e;
                       if (typeof (window as any).showToast === 'function') (window as any).showToast(msg, 'error');
-                      else alert(msg);
+                      else setArchiveNotice({ text: msg, ok: false });
                     }
                   }}
                   style={{
@@ -3943,6 +3897,21 @@ const ReportsTab: React.FC<{
                   📥 Сохранить в архив
                 </button>
               </div>
+              {archiveNotice && (
+                <div
+                  role="status"
+                  style={{
+                    fontSize: 11,
+                    padding: '8px 10px',
+                    borderRadius: 8,
+                    background: archiveNotice.ok ? 'rgba(0,230,138,0.1)' : 'rgba(239,68,68,0.1)',
+                    border: `1px solid ${archiveNotice.ok ? 'rgba(0,230,138,0.25)' : 'rgba(239,68,68,0.25)'}`,
+                    color: archiveNotice.ok ? '#00e68a' : '#f87171',
+                  }}
+                >
+                  {archiveNotice.text}
+                </div>
+              )}
               {reportEditMode && (
                 <textarea
                   value={reportEditText}
@@ -5234,7 +5203,18 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
           Object.values(d.meals || {})
             .flat()
             .forEach((m: any) => {
-              const entry = { name: m.name, kcal: m.kcal, p: m.p, f: m.f, c: m.c, date };
+              const entry: DiaryEntry = {
+                name: m.name,
+                kcal: m.kcal,
+                p: m.p,
+                f: m.f,
+                c: m.c,
+                date,
+                foodId: m.foodId || m.id,
+                qty: m.qty,
+                fiber: m.fiber,
+                micros: m.micros,
+              };
               allEntries.push(entry);
               dayEntries.push(entry);
             });
@@ -5270,7 +5250,18 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
           Object.values(d.meals || {})
             .flat()
             .forEach((m: any) => {
-              const entry = { name: m.name, kcal: m.kcal, p: m.p, f: m.f, c: m.c, date };
+              const entry: DiaryEntry = {
+                name: m.name,
+                kcal: m.kcal,
+                p: m.p,
+                f: m.f,
+                c: m.c,
+                date,
+                foodId: m.foodId || m.id,
+                qty: m.qty,
+                fiber: m.fiber,
+                micros: m.micros,
+              };
               allEntries.push(entry);
               dayEntries.push(entry);
             });
@@ -5288,23 +5279,28 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
   useEffect(() => onDiaryChangeV2(() => reloadDiary()), []);
 
   // Полночь/возврат в приложение: «сегодня» в hero переключается на новый день
-  // без перезапуска, и итоги перечитываются.
+  // без перезапуска, а внешние изменения (виджет/дневник) подхватываются по событиям.
   useEffect(() => {
-    const syncDay = () => {
+    const checkMidnightOnly = () => {
       const now = localIsoDate();
       setTodayIso((prev) => (prev === now ? prev : now));
-      // Дневник мог измениться из виджета/другого экрана — «съедено сегодня»
-      // должно совпадать с тем, что реально в хранилище.
+    };
+    const onVisibleOrFocus = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      checkMidnightOnly();
       reloadDiary();
     };
-    syncDay();
-    const id = window.setInterval(syncDay, 60_000);
-    document.addEventListener('visibilitychange', syncDay);
-    window.addEventListener('focus', syncDay);
+    const onDiaryEvt = () => reloadDiary();
+    onVisibleOrFocus();
+    const id = window.setInterval(checkMidnightOnly, 60_000);
+    window.addEventListener('he-diary-updated', onDiaryEvt);
+    document.addEventListener('visibilitychange', onVisibleOrFocus);
+    window.addEventListener('focus', onVisibleOrFocus);
     return () => {
       window.clearInterval(id);
-      document.removeEventListener('visibilitychange', syncDay);
-      window.removeEventListener('focus', syncDay);
+      window.removeEventListener('he-diary-updated', onDiaryEvt);
+      document.removeEventListener('visibilitychange', onVisibleOrFocus);
+      window.removeEventListener('focus', onVisibleOrFocus);
     };
   }, []);
 
@@ -5435,22 +5431,36 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
   }, [tab]);
 
   const [planTargetsSnapshot, setPlanTargetsSnapshot] = useState<PlanKbjuTargets | null>(() => readPlanTargets());
+  const [customTargetsSnapshot, setCustomTargetsSnapshot] = useState(() => loadCustomTargets());
   useEffect(() => {
-    const read = () => setPlanTargetsSnapshot(readPlanTargets());
+    const read = () => {
+      setPlanTargetsSnapshot(readPlanTargets());
+      setCustomTargetsSnapshot(loadCustomTargets());
+    };
     window.addEventListener(PLAN_TARGETS_EVENT, read as EventListener);
+    window.addEventListener('he:custom-targets-changed', read as EventListener);
     window.addEventListener('storage', read);
     window.addEventListener('focus', read);
     return () => {
       window.removeEventListener(PLAN_TARGETS_EVENT, read as EventListener);
+      window.removeEventListener('he:custom-targets-changed', read as EventListener);
       window.removeEventListener('storage', read);
       window.removeEventListener('focus', read);
     };
   }, []);
 
-  // Единый источник целей: сначала ФАКТИЧЕСКИЕ цели Плана (ручное КБЖУ / цель /
-  // фаза / профицит / ББ-заметка), иначе — профильный расчёт (План не настраивался).
+  // Единый источник целей: сначала ФАКТИЧЕСКИЕ цели Плана, иначе пользовательские цели
+  // (custom_targets_v1), иначе — профильный расчёт.
   const macroTargets = useMemo(() => {
     if (planTargetsSnapshot) return planTargetsSnapshot;
+    if (customTargetsSnapshot && customTargetsSnapshot.kcal > 0) {
+      return {
+        kcal: Math.round(customTargetsSnapshot.kcal),
+        protein: Math.round(customTargetsSnapshot.protein),
+        fats: Math.round(customTargetsSnapshot.fat),
+        carbs: Math.round(customTargetsSnapshot.carbs),
+      };
+    }
     const s: any = linked.profile?.settings;
     const p = s?.personal;
     const tr = s?.training;
@@ -5470,13 +5480,13 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
     } catch {
       return { kcal: 2500, protein: 160, fats: 70, carbs: 300 };
     }
-  }, [linked.profile, planTargetsSnapshot]);
+  }, [linked.profile, planTargetsSnapshot, customTargetsSnapshot]);
 
   // B2: Build meal visualizer items from saved day plan or today's diary
   const visualizerItems = useMemo(() => {
     try {
       // Try day plan first
-      const planRaw = localStorage.getItem('he_plan_day');
+      const planRaw = localStorage.getItem('he_day_plan');
       if (planRaw) {
         const plan = JSON.parse(planRaw);
         if (plan?.meals) {
@@ -5607,7 +5617,9 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
       case 'recipes':
         return (
           <InfoErrorBoundary label="Рецепты">
-            <RecipesTab />
+            <Suspense fallback={<div style={{ padding: 16, fontSize: 11, opacity: 0.7 }}>Загрузка…</div>}>
+              <RecipesTab />
+            </Suspense>
           </InfoErrorBoundary>
         );
       case 'reports':
@@ -5619,7 +5631,9 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
       case 'customfood':
         return (
           <InfoErrorBoundary label="Свои продукты">
-            <NutritionCustomFood />
+            <Suspense fallback={<div style={{ padding: 16, fontSize: 11, opacity: 0.7 }}>Загрузка…</div>}>
+              <NutritionCustomFood />
+            </Suspense>
           </InfoErrorBoundary>
         );
       case 'overview':
@@ -5632,6 +5646,11 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
               avgDailyFat={avgDailyFat}
               avgDailyCarbs={avgDailyCarbs}
               microsIntake={avgDailyMicros}
+              todayKcal={(dailyLogs[todayIso] || []).reduce((s, e) => s + (e.kcal || 0), 0)}
+              todayProtein={(dailyLogs[todayIso] || []).reduce((s, e) => s + (e.p || 0), 0)}
+              todayFat={(dailyLogs[todayIso] || []).reduce((s, e) => s + (e.f || 0), 0)}
+              todayCarbs={(dailyLogs[todayIso] || []).reduce((s, e) => s + (e.c || 0), 0)}
+              targets={macroTargets}
             />
           </InfoErrorBoundary>
         );
@@ -5674,7 +5693,9 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
       case 'usefulness':
         return (
           <InfoErrorBoundary label="Полезность">
-            <ProductUsefulnessPlanner />
+            <Suspense fallback={<div style={{ padding: 16, fontSize: 11, opacity: 0.7 }}>Загрузка…</div>}>
+              <ProductUsefulnessPlanner />
+            </Suspense>
           </InfoErrorBoundary>
         );
       case 'metabolic':
@@ -6035,6 +6056,59 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
             </button>
           )}
         </div>
+        <div
+          className="nutrition-quick-tabs"
+          role="tablist"
+          aria-label="Быстрое переключение вкладок питания"
+          style={{
+            display: 'flex',
+            gap: 6,
+            padding: '0 8px 8px',
+            overflowX: 'auto',
+            scrollbarWidth: 'none',
+          }}
+        >
+          {(
+            [
+              { id: 'overview', label: '📊 Обзор', section: 'overview' },
+              { id: 'diary', label: '📝 Дневник', section: 'diary' },
+              { id: 'mealplan', label: '🥗 План', section: 'ration' },
+              { id: 'charts', label: '📈 Графики', section: 'analytics' },
+              { id: 'reports', label: '📋 Отчёты', section: 'analytics' },
+              { id: 'recipes', label: '🍳 Рецепты', section: 'kitchen' },
+            ] as const
+          ).map((q) => {
+            const active = tab === q.id;
+            return (
+              <button
+                key={q.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className="nutrition-quick-tab"
+                onClick={() => {
+                  setTab(q.id);
+                  setNutritionSection(q.section);
+                }}
+                style={{
+                  padding: '8px 12px',
+                  minHeight: 44,
+                  borderRadius: 12,
+                  border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.08)',
+                  background: active ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
+                  color: active ? '#00e68a' : 'rgba(255,255,255,0.82)',
+                  fontSize: 12,
+                  fontWeight: active ? 800 : 600,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}
+              >
+                {q.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
       {/* Меню питания — ВНЕ .nutrition-tabs-head: backdrop-filter шапки
           превращал position:fixed в containing block, и выдвижная панель
@@ -6268,7 +6342,7 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                 heightCm: p.height || 175,
                 age: p.age || 30,
                 sex: p.sex || 'male',
-                pal: 1.55,
+                pal: derivePAL(tr?.daysPerWeek, tr?.minutesPerSession),
                 goal: engineGoal,
                 bodyFatPercent: p.bodyFat,
               });

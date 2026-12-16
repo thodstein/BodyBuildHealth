@@ -30,6 +30,7 @@ interface Props {
   onSaveToBase: () => void;
   onAddToDiary: () => void;
   onScanBarcode: () => void;
+  onManualDraft?: () => void;
 }
 
 const inputStyle: React.CSSProperties = {
@@ -87,9 +88,10 @@ export const LabelNutritionPanel: React.FC<Props> = ({
   onSaveToBase,
   onAddToDiary,
   onScanBarcode,
+  onManualDraft,
 }) => {
   if (!open) return null;
-  const pct = Math.max(0, Math.min(100, Math.round(progress)));
+  const pct = Math.max(0, Math.min(100, Math.round(progress <= 1 ? progress * 100 : progress)));
   return (
     <div
       className="nd-label-panel"
@@ -200,10 +202,53 @@ export const LabelNutritionPanel: React.FC<Props> = ({
                 color: '#fca5a5',
                 fontSize: 11,
                 lineHeight: 1.4,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
               }}
             >
-              {error}
+              <span>{error}</span>
+              {onManualDraft && (
+                <button
+                  type="button"
+                  onClick={onManualDraft}
+                  style={{
+                    minHeight: 44,
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    border: '1px solid rgba(255,255,255,0.18)',
+                    background: 'rgba(255,255,255,0.08)',
+                    color: '#fff',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ✏️ Заполнить вручную
+                </button>
+              )}
             </div>
+          )}
+          {rawText && (
+            <details
+              className="nd-label-raw"
+              style={{
+                marginTop: 8,
+                padding: '8px 10px',
+                borderRadius: 10,
+                background: '#202023',
+                border: '1px solid rgba(255,255,255,0.06)',
+                color: 'rgba(255,255,255,0.6)',
+                fontSize: 11,
+              }}
+            >
+              <summary style={{ cursor: 'pointer', color: 'rgba(255,255,255,0.8)' }}>
+                Распознанный текст (для проверки)
+              </summary>
+              <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginTop: 6, maxHeight: 140, overflowY: 'auto' }}>
+                {rawText.slice(0, 1800)}
+              </pre>
+            </details>
           )}
         </>
       )}

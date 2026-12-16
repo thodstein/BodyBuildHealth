@@ -17,35 +17,64 @@ const FOOD_COLORS: Record<string, string> = {
 
 export const MealVisualizer: React.FC<VisualizerProps> = ({ items, maxItems = 6 }) => {
   const display = items.slice(0, maxItems);
-  const totalW = display.reduce((s, i) => s + i.weightG, 1);
+  const totalW = display.reduce((s, i) => s + (i.weightG || 0), 0) || 1;
 
   return (
-    <div className="nut-visualizer" style={{ marginTop: 8, textAlign: 'center' }}>
-      <ModernHero icon="🍽️" title="Визуализатор" subtitle="Наглядная тарелка — баланс белков, жиров и углеводов." />
-      <div style={{ fontSize: 8, fontWeight: 600, color: 'rgba(255,255,255,0.8)', marginBottom: 4 }}>🍽 Визуализатор блюда</div>
-      <div style={{ display: 'flex', height: 12, borderRadius: 6, overflow: 'hidden', background: 'rgba(255,255,255,0.03)' }}>
-        {display.map((item, i) => {
-          const pct = item.weightG / totalW * 100;
-          const food = findFoodById(item.id);
-          const color = FOOD_COLORS[item.id] || `hsl(${i * 60}, 60%, 50%)`;
-          const bb = food?.bb_quality_score;
-          const opacity = bb && bb >= 6 ? 1 : bb && bb >= 4 ? 0.6 : 0.35;
-          return <div key={item.id + i} title={`${item.name} (${item.weightG}г)`} style={{ width: `${pct}%`, height: '100%', background: color, opacity, borderRight: i < display.length - 1 ? '1px solid rgba(0,0,0,0.2)' : 'none' }} />;
-        })}
-      </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, marginTop: 4, justifyContent: 'center' }}>
-        {display.map((item, i) => {
-          const food = findFoodById(item.id);
-          const bb = food?.bb_quality_score;
-          const color = FOOD_COLORS[item.id] || `hsl(${i * 60}, 60%, 50%)`;
-          return (
-            <div key={item.id + '_l' + i} style={{ display: 'flex', alignItems: 'center', gap: 2, fontSize: 6, color: 'rgba(255,255,255,0.8)' }}>
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: color, opacity: bb && bb >= 6 ? 1 : 0.5 }} />
-              {item.weightG}г
-            </div>
-          );
-        })}
-      </div>
+    <div className="nut-visualizer" style={{ marginTop: 8 }}>
+      <ModernHero icon="🍽️" title="Визуализатор" subtitle="Наглядная тарелка — баланс продуктов в граммах и качестве." />
+      {display.length === 0 ? (
+        <div style={{ ...modernCardBg, padding: 16, textAlign: 'center', fontSize: 12, color: 'rgba(255,255,255,0.65)' }}>
+          Пока нет данных за сегодня — добавьте продукты в дневник или соберите день в планировщике.
+        </div>
+      ) : (
+        <div style={{ ...modernCardBg, padding: 12 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginBottom: 8 }}>
+            🍽 Визуализатор блюда ({Math.round(totalW)} г)
+          </div>
+          <div style={{ display: 'flex', height: 16, borderRadius: 8, overflow: 'hidden', background: 'rgba(255,255,255,0.06)' }}>
+            {display.map((item, i) => {
+              const pct = (item.weightG / totalW) * 100;
+              const food = findFoodById(item.id);
+              const color = FOOD_COLORS[item.id] || `hsl(${(i * 57) % 360}, 65%, 52%)`;
+              const bb = food?.bb_quality_score;
+              const opacity = bb && bb >= 6 ? 1 : bb && bb >= 4 ? 0.78 : 0.6;
+              return (
+                <div
+                  key={item.id + i}
+                  title={`${item.name} (${item.weightG}г)`}
+                  style={{
+                    width: `${pct}%`,
+                    height: '100%',
+                    background: color,
+                    opacity,
+                    borderRight: i < display.length - 1 ? '1px solid rgba(0,0,0,0.25)' : 'none',
+                  }}
+                />
+              );
+            })}
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+            {display.map((item, i) => {
+              const food = findFoodById(item.id);
+              const bb = food?.bb_quality_score;
+              const color = FOOD_COLORS[item.id] || `hsl(${(i * 57) % 360}, 65%, 52%)`;
+              const pct = Math.round((item.weightG / totalW) * 100);
+              return (
+                <div
+                  key={item.id + '_l' + i}
+                  style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'rgba(255,255,255,0.85)' }}
+                >
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: color, opacity: bb && bb >= 6 ? 1 : 0.7, flexShrink: 0 }} />
+                  <span>{item.name}</span>
+                  <span style={{ color: 'rgba(255,255,255,0.55)' }}>
+                    {item.weightG}г ({pct}%)
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

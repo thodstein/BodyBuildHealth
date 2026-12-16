@@ -18,7 +18,7 @@ const QUARANTINE_KEY = 'nutrition_diary_v2_quarantine';
 const diaryListeners = new Set<(data: DiaryData) => void>();
 
 // Validation helpers
-function isValidMealItem(item: unknown): item is DiaryMealItem {
+export function isValidMealItem(item: unknown): item is DiaryMealItem {
   if (typeof item !== 'object' || item === null) return false;
   const m = item as Record<string, unknown>;
   return (
@@ -30,7 +30,11 @@ function isValidMealItem(item: unknown): item is DiaryMealItem {
     Number.isFinite(m['kcal'] as number) &&
     Number.isFinite(m['p'] as number) &&
     Number.isFinite(m['f'] as number) &&
-    Number.isFinite(m['c'] as number)
+    Number.isFinite(m['c'] as number) &&
+    (m['kcal'] as number) >= 0 &&
+    (m['p'] as number) >= 0 &&
+    (m['f'] as number) >= 0 &&
+    (m['c'] as number) >= 0
   );
 }
 
@@ -201,6 +205,11 @@ export function writeDiaryV2(data: DiaryData): void {
       console.error('[DiaryStorage] Listener error:', error);
     }
   });
+  try {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('he-diary-updated'));
+    }
+  } catch {}
 }
 
 // Migrate from legacy storage systems
@@ -212,11 +221,10 @@ function migrateFromLegacy(): DiaryData {
       const parsed = JSON.parse(raw);
       if (isValidData(parsed)) {
         console.log(`[DiaryStorage] Migrated data from ${key}`);
-        // FIX button-audit: legacy-ключ удалялся ДО записи v2 — при quota
-        // (теперь честный throw) catch ниже оставлял без обеих копий.
-        writeDiaryV2(parsed);
+        const migrated = migrateV1ToV2(parsed);
+        writeDiaryV2(migrated);
         localStorage.removeItem(key); // Remove legacy data
-        return parsed;
+        return migrated;
       }
     } catch {
       // Ignore parse errors for legacy data
@@ -272,6 +280,11 @@ export function clearDiaryV2(): void {
       console.error('[DiaryStorage] Listener error:', error);
     }
   });
+  try {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('he-diary-updated'));
+    }
+  } catch {}
 }
 
 // Export/Import
@@ -283,10 +296,14 @@ export function exportDiaryJSON(): string {
 export function importDiaryJSON(json: string): { success: boolean; error?: string } {
   try {
     const parsed = JSON.parse(json);
-    if (!isValidData(parsed)) return { success: false, error: 'Invalid data format' };
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { success: false, error: 'Invalid data format' };
+    }
+    const { __version: _version, ...dataWithoutVersion } = parsed as Record<string, unknown>;
+    if (!isValidData(dataWithoutVersion)) return { success: false, error: 'Invalid data format' };
     const data = readDiaryV2();
     const merged: DiaryData = { ...data };
-    for (const [date, incomingDay] of Object.entries(parsed as DiaryData)) {
+    for (const [date, incomingDay] of Object.entries(dataWithoutVersion as DiaryData)) {
       const existing = merged[date];
       if (!existing) {
         merged[date] = incomingDay;

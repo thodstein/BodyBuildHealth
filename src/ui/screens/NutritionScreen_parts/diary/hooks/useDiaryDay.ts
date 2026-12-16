@@ -7,6 +7,8 @@ import { formatDate, parseDateOnly } from '../../../../../core/utils/date-utils'
 import { resolveFavorites } from '../food-favorites';
 import { readSelectedDiaryDate, setSelectedDiaryDate } from '../diary-selected-date';
 
+const EMPTY_MEALS: Record<string, any[]> = {};
+
 export function useDiaryDay({ diaryData, refreshKey }: { diaryData: Record<string, any>; refreshKey: number }) {
   // FIX (аудит NUT-37): дата переживает переход на «Кухню»/«Избранное» —
   // рецепт попадёт в тот день, который пользователь видел в дневнике.
@@ -55,7 +57,7 @@ export function useDiaryDay({ diaryData, refreshKey }: { diaryData: Record<strin
     [weekStart],
   );
 
-  const dayMeals = diaryData[selectedDate]?.meals || {};
+  const dayMeals = diaryData[selectedDate]?.meals || EMPTY_MEALS;
 
   const dayTotals = useMemo(() => {
     try {

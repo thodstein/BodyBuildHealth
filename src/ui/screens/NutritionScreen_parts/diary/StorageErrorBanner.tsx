@@ -26,8 +26,9 @@ export const StorageErrorBanner: React.FC<StorageErrorBannerProps> = ({
   const [showDetails, setShowDetails] = useState(false);
 
   useEffect(() => {
+    if (!error) return;
     setStorageInfo(getStorageInfo());
-  }, []);
+  }, [error]);
 
   if (!error) return null;
 

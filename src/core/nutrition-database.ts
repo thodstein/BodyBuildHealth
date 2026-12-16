@@ -18275,7 +18275,8 @@ export { RATION_TIERS };
     const isGlutenFree = typeof f.isGlutenFree === 'boolean' ? f.isGlutenFree : !hasGluten;
     const isDairyFree = typeof f.isDairyFree === 'boolean' ? f.isDairyFree : !hasDairy;
     const dietTags: string[] = [];
-    if (['protein', 'fat', 'veg_fruit'].includes(cat) || f.carbs < 10) dietTags.push('keto');
+    const netCarbs100 = Math.max(0, (Number(f.carbs) || 0) - (Number(f.fiber) || 0));
+    if (netCarbs100 <= 10 && (!['carb', 'grain'].includes(cat) || netCarbs100 <= 6)) dietTags.push('keto');
     if (!hasGluten && !['grain', 'carb'].includes(cat)) dietTags.push('paleo');
     if (!isMeatOrFish || hasFish) dietTags.push('mediterranean');
     FOOD_ALLERGEN_DIET[f.id] = {

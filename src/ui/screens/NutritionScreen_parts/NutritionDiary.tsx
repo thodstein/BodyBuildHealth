@@ -157,6 +157,7 @@ export const NutritionDiary: React.FC<{
     labelRawText,
     labelBarcodeLoading,
     openLabelScan,
+    openManualDraft,
     closeLabelScan,
     handleLabelCamera,
     handleLabelGallery,
@@ -222,7 +223,14 @@ export const NutritionDiary: React.FC<{
     saveDayPreset,
     confirmSaveDayPreset,
     loadDayPreset,
+    deleteMealPreset,
+    deleteDayPreset,
   } = useDiaryPresets({ diaryData, selectedDate, saveDiary, showToast, safeSet, extractQty });
+
+  const [editQtyText, setEditQtyText] = useState('');
+  React.useEffect(() => {
+    setEditQtyText(editItem ? String(editQty) : '');
+  }, [editItem, editQty]);
 
   const microLabels: Record<string, { name: string; unit: string; target: number }> = {
     sodium_mg: { name: 'Натрий', unit: 'мг', target: 2300 },
@@ -265,24 +273,54 @@ export const NutritionDiary: React.FC<{
     if (labelOpen && tab !== 'add') setTab('add');
   }, [labelOpen, tab]);
 
+  const [clearDiaryConfirmOpen, setClearDiaryConfirmOpen] = useState(false);
+
   // Системная «назад» на Android: сначала закрываем вложенные слои листа
   // (штрихкод → упаковка → текст), и только потом сам лист. Без этого
   // «назад» из добавления еды выбрасывала на главную вкладку.
-  useAndroidBackHandler(tab === 'add', () => {
-    if (showBarcode) {
-      setShowBarcode(false);
-      return;
-    }
-    if (labelOpen) {
-      closeLabelScan();
-      return;
-    }
-    if (showOCR) {
-      setShowOCR(false);
-      return;
-    }
-    closeAddSheet();
-  });
+  useAndroidBackHandler(
+    tab === 'add' ||
+      !!editItem ||
+      !!presetDialog ||
+      dayPresetDialogOpen ||
+      clearDayConfirmOpen ||
+      clearDiaryConfirmOpen,
+    () => {
+      if (clearDiaryConfirmOpen) {
+        setClearDiaryConfirmOpen(false);
+        return;
+      }
+      if (clearDayConfirmOpen) {
+        setClearDayConfirmOpen(false);
+        return;
+      }
+      if (dayPresetDialogOpen) {
+        setDayPresetDialogOpen(false);
+        return;
+      }
+      if (presetDialog) {
+        setPresetDialog(null);
+        return;
+      }
+      if (editItem) {
+        setEditItem(null);
+        return;
+      }
+      if (showBarcode) {
+        setShowBarcode(false);
+        return;
+      }
+      if (labelOpen) {
+        closeLabelScan();
+        return;
+      }
+      if (showOCR) {
+        setShowOCR(false);
+        return;
+      }
+      closeAddSheet();
+    },
+  );
 
   // Web/десктоп: Esc закрывает лист так же, как ✕.
   React.useEffect(() => {
@@ -361,7 +399,6 @@ export const NutritionDiary: React.FC<{
   // (очередь/OCR/поиск еды — useDiaryQueue)
 
   // (операции дня/правка/копирование/настроение — useDiaryDayOps)
-  const [clearDiaryConfirmOpen, setClearDiaryConfirmOpen] = useState(false);
   const confirmClearDiary = useCallback(() => {
     // FIX button-audit: очистка писала в localStorage напрямую и закрывала диалог
     // даже при quota-ошибке — «Дневник очищен» звучал при живых данных. Теперь
@@ -493,7 +530,7 @@ export const NutritionDiary: React.FC<{
             position: 'fixed',
             left: '50%',
             transform: 'translateX(-50%)',
-            bottom: 16,
+            bottom: 74,
             zIndex: 1000,
             display: 'flex',
             alignItems: 'center',
@@ -511,8 +548,8 @@ export const NutritionDiary: React.FC<{
           <button
             onClick={() => undoDelete()}
             style={{
-              minHeight: 36,
-              padding: '6px 10px',
+              minHeight: 44,
+              padding: '6px 12px',
               borderRadius: 8,
               border: 'none',
               background: '#00e68a',
@@ -528,8 +565,8 @@ export const NutritionDiary: React.FC<{
             onClick={dismissUndoDelete}
             aria-label="Скрыть отмену"
             style={{
-              width: 36,
-              height: 36,
+              width: 44,
+              height: 44,
               borderRadius: 8,
               border: '1px solid rgba(255,255,255,0.1)',
               background: 'transparent',
@@ -934,6 +971,9 @@ export const NutritionDiary: React.FC<{
               favoriteFoods={favoriteFoods}
               mealPresets={mealPresets}
               onAddPreset={addPresetItems}
+              onDeleteMealPreset={deleteMealPreset}
+              onOpenLabelManual={openManualDraft}
+              onToast={showToast}
               showCustomFood={showCustomFood}
               onToggleCustomFood={() => setShowCustomFood(!showCustomFood)}
               customFoodName={customFoodName}
@@ -957,6 +997,8 @@ export const NutritionDiary: React.FC<{
                   {/* FatSecret-уровень: частые продукты 1-клик */}
                   <FrequentFoodsPanel
                     diary={diaryData}
+                    defaultMealType={mealType || 'Перекус'}
+                    mealTypes={allMealTypes}
                     onAddFood={(food, mealType) => {
                       // FIX button-audit: «добавлено» — только после подтверждённой
                       // записи; на провале панель не закрываем и не врём тостом.
@@ -1302,23 +1344,44 @@ export const NutritionDiary: React.FC<{
             {dayPresets.length > 0 && (
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
                 {dayPresets.slice(0, 6).map((p: any, i: number) => (
-                  <button
-                    key={i}
-                    onClick={() => loadDayPreset(p)}
-                    className="nd-daypreset"
-                    style={{
-                      padding: '10px 14px',
-                      borderRadius: 10,
-                      fontSize: 12,
-                      cursor: 'pointer',
-                      minHeight: 44,
-                      background: 'rgba(245,158,11,0.08)',
-                      border: '1px solid rgba(245,158,11,0.15)',
-                      color: '#f59e0b',
-                    }}
-                  >
-                    📦 {p.name}
-                  </button>
+                  <div key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <button
+                      onClick={() => loadDayPreset(p)}
+                      className="nd-daypreset"
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: 10,
+                        fontSize: 12,
+                        cursor: 'pointer',
+                        minHeight: 44,
+                        background: 'rgba(245,158,11,0.08)',
+                        border: '1px solid rgba(245,158,11,0.15)',
+                        color: '#f59e0b',
+                      }}
+                    >
+                      📦 {p.name}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteDayPreset(i)}
+                      aria-label={`Удалить пресет дня ${p.name}`}
+                      title="Удалить пресет"
+                      className="nd-daypreset-del"
+                      style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: 10,
+                        border: '1px solid rgba(239,68,68,0.2)',
+                        background: 'rgba(239,68,68,0.08)',
+                        color: '#f87171',
+                        fontSize: 12,
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                      }}
+                    >
+                      🗑
+                    </button>
+                  </div>
                 ))}
               </div>
             )}
@@ -1420,7 +1483,7 @@ export const NutritionDiary: React.FC<{
                 const items = Array.isArray(raw) ? raw : [];
                 return {
                   foods: items.map((i: any) => {
-                    const grams = parseInt(i.qty ?? i.amount) || 100;
+                    const grams = parseFloat(String(i.qty ?? i.amount ?? 100).replace(',', '.')) || 100;
                     // FIX button-audit: карточка получала fiber: 0 на каждую запись —
                     // «Качество питания» писало «0 г клетчатки» и нулевое качество
                     // углеводов, хотя шкала выше показывала реальные 30 г. Берём
@@ -1572,10 +1635,20 @@ export const NutritionDiary: React.FC<{
               <div style={{ flex: 1, textAlign: 'center' }}>
                 <input
                   type="number"
-                  value={editQty}
+                  inputMode="decimal"
+                  value={editQtyText}
                   onChange={(e) => {
-                    const raw = parseFloat(e.target.value);
-                    setEditQty(Number.isFinite(raw) ? clampItemGrams(Math.round(raw)) : 10);
+                    const txt = e.target.value;
+                    setEditQtyText(txt);
+                    const raw = parseFloat(txt.replace(',', '.'));
+                    if (Number.isFinite(raw) && raw > 0) {
+                      setEditQty(clampItemGrams(Math.round(raw)));
+                    }
+                  }}
+                  onBlur={() => {
+                    const clamped = clampItemGrams(Math.round(parseFloat(editQtyText.replace(',', '.')) || editQty || 10));
+                    setEditQty(clamped);
+                    setEditQtyText(String(clamped));
                   }}
                   aria-label="Количество, грамм"
                   style={{
@@ -1807,7 +1880,9 @@ export const NutritionDiary: React.FC<{
               accept=".json"
               style={{ display: 'none' }}
               onChange={(e) => {
-                const file = e.target.files?.[0];
+                const inputEl = e.currentTarget;
+                const file = inputEl.files?.[0];
+                inputEl.value = '';
                 if (file) {
                   const reader = new FileReader();
                   reader.onload = (ev) => {
@@ -1825,6 +1900,7 @@ export const NutritionDiary: React.FC<{
                     if (result.success) {
                       setDiaryData(readDiaryV2());
                       bumpRefresh();
+                      showToast('✅ Импорт дневника завершён');
                     } else {
                       setStorageError('Ошибка импорта: ' + result.error);
                     }
@@ -1874,12 +1950,16 @@ export const NutritionDiary: React.FC<{
         </button>
         <div className="nd-data-meta" style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', textAlign: 'center' }}>
           {Object.keys(diaryData).length} дн. в дневнике · данные только локально
-          {process.env.NODE_ENV === 'development' && (
-            <span>
-              {' '}
-              · {getStorageInfo().daysStored} дн. · {getStorageInfo().estimatedSizeKB.toFixed(1)} KB
-            </span>
-          )}
+          {process.env.NODE_ENV === 'development' &&
+            (() => {
+              const info = getStorageInfo();
+              return (
+                <span>
+                  {' '}
+                  · {info.daysStored} дн. · {info.estimatedSizeKB.toFixed(1)} KB
+                </span>
+              );
+            })()}
         </div>
       </DiarySection>
       {/* Modern popups */}

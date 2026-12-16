@@ -326,6 +326,31 @@ export function useLabelScan({ showToast, onAddToQueue }: Options) {
     setError('');
   }, []);
 
+  const openManualDraft = useCallback(() => {
+    requestRef.current += 1;
+    setOpen(true);
+    setLoading(false);
+    setProgress(0);
+    setHint('');
+    setError('');
+    setSavedId(null);
+    setRawText('');
+    setDraft({
+      name: '',
+      kcal: 0,
+      p: 0,
+      f: 0,
+      c: 0,
+      fiber: 0,
+      barcode: '',
+      confidence: 100,
+      basis: '100g',
+      warnings: [],
+      micros: {},
+      savedToBase: false,
+    });
+  }, []);
+
   return {
     labelOpen: open,
     labelLoading: loading,
@@ -339,6 +364,7 @@ export function useLabelScan({ showToast, onAddToQueue }: Options) {
       setOpen(true);
       setError('');
     },
+    openManualDraft,
     closeLabelScan: handleClose,
     handleLabelCamera: () => {
       void handlePick('camera');

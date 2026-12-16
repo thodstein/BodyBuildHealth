@@ -292,7 +292,7 @@ export function parseNutritionLabel(text: string): ParsedNutritionLabel | null {
 
   const calories = findCalories(normalized, basis);
   const macros = parseMacros(lines);
-  const fiber = findFiber(normalized);
+  let fiber = findFiber(normalized);
 
   let kcal = calories.kcal;
   let protein = macros.p;
@@ -310,6 +310,7 @@ export function parseNutritionLabel(text: string): ParsedNutritionLabel | null {
     protein *= factor;
     fat *= factor;
     carbs *= factor;
+    fiber *= factor;
   }
 
   if (kcal <= 0 && (protein > 0 || fat > 0 || carbs > 0)) {
@@ -325,7 +326,9 @@ export function parseNutritionLabel(text: string): ParsedNutritionLabel | null {
   for (const line of lines) {
     const parsed = parseMicroLine(line);
     for (const [key, value] of Object.entries(parsed)) {
-      if (typeof value === 'number' && Number.isFinite(value) && value > 0) micros[key] = value;
+      if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+        micros[key] = round1(value * factor);
+      }
     }
   }
   if (fiber > 0) micros.fiber_g = round1(fiber);

@@ -47,6 +47,12 @@ export const RecipesTabModern: React.FC = () => {
   const [timeMax, setTimeMax] = useState(60);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [planPicker, setPlanPicker] = useState<{ name: string; idx: number } | null>(null);
+  const [diaryPicker, setDiaryPicker] = useState<{
+    raw: any;
+    custom: boolean;
+    meal: string;
+    servings: number;
+  } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [showRecipeModal, setShowRecipeModal] = useState(false);
   // Рецепт, который правим в модалке; null — создание нового.
@@ -251,7 +257,18 @@ export const RecipesTabModern: React.FC = () => {
    * Добавляет рецепт в дневник одной записью: название блюда, общее КБЖУ и
    * состав (КБЖУ каждого продукта). Работает и для базы, и для «Моих рецептов».
    */
-  const addRecipeToDiary = (raw: any, custom = false, servings = 1) => {
+  const mealRuForRecipe = (rawMeal?: string) =>
+    rawMeal === 'breakfast'
+      ? 'Завтрак'
+      : rawMeal === 'lunch'
+        ? 'Обед'
+        : rawMeal === 'dinner'
+          ? 'Ужин'
+          : rawMeal === 'snack'
+            ? 'Перекус'
+            : 'Приём пищи';
+
+  const addRecipeToDiary = (raw: any, custom = false, servings = 1, mealOverride?: string) => {
     try {
       const recipe = custom ? customRecipeToRecipe(raw) : raw;
       const entry = buildRecipeDiaryEntry(recipe as any, { servings, custom });
@@ -260,16 +277,7 @@ export const RecipesTabModern: React.FC = () => {
       const date = readSelectedDiaryDate();
       const data = readDiaryV2();
       if (!data[date]) data[date] = { meals: {} };
-      const meal =
-        raw?.meal === 'breakfast'
-          ? 'Завтрак'
-          : raw?.meal === 'lunch'
-            ? 'Обед'
-            : raw?.meal === 'dinner'
-              ? 'Ужин'
-              : raw?.meal === 'snack'
-                ? 'Перекус'
-                : 'Приём пищи';
+      const meal = mealOverride || mealRuForRecipe(raw?.meal);
       if (!data[date].meals[meal]) data[date].meals[meal] = [];
       const factor = weight / 100;
       data[date].meals[meal].push({
@@ -598,7 +606,14 @@ export const RecipesTabModern: React.FC = () => {
                       {favorite ? '★' : '☆'}
                     </button>
                     <button
-                      onClick={() => addRecipeToDiary(r, true)}
+                      onClick={() =>
+                        setDiaryPicker({
+                          raw: r,
+                          custom: true,
+                          meal: mealRuForRecipe(r.meal),
+                          servings: 1,
+                        })
+                      }
                       aria-label={`Добавить рецепт ${r.name} в дневник`}
                       title="В дневник (с продуктами и КБЖУ)"
                       style={{
@@ -1609,7 +1624,14 @@ export const RecipesTabModern: React.FC = () => {
                     📋 В список плана
                   </button>
                   <button
-                    onClick={() => addRecipeToDiary(r, false)}
+                    onClick={() =>
+                      setDiaryPicker({
+                        raw: r,
+                        custom: false,
+                        meal: mealRuForRecipe(r.meal),
+                        servings: 1,
+                      })
+                    }
                     aria-label={`Добавить рецепт ${r.name} в дневник`}
                     title="Добавить блюдо целиком: название, КБЖУ и продукты"
                     style={{
@@ -1882,6 +1904,135 @@ export const RecipesTabModern: React.FC = () => {
           }}
         >
           {toast}
+        </div>
+      )}
+
+      {diaryPicker && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Добавить рецепт в дневник"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDiaryPicker(null);
+          }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            background: 'rgba(0,0,0,0.72)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: 360,
+              padding: 18,
+              borderRadius: 18,
+              background: '#18181b',
+              border: '1px solid rgba(0,230,138,0.25)',
+              boxShadow: '0 16px 48px rgba(0,0,0,0.5)',
+            }}
+          >
+            <div style={{ fontSize: 15, fontWeight: 800, color: '#fff', marginBottom: 4 }}>
+              🍲 {diaryPicker.raw?.name || 'Рецепт'}
+            </div>
+            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', marginBottom: 12 }}>
+              Выберите приём пищи и количество порций
+            </div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.75)', marginBottom: 6 }}>
+              Приём пищи
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6, marginBottom: 12 }}>
+              {['Завтрак', 'Обед', 'Ужин', 'Перекус'].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setDiaryPicker((prev) => (prev ? { ...prev, meal: m } : null))}
+                  style={{
+                    minHeight: 44,
+                    borderRadius: 10,
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    border: diaryPicker.meal === m ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.08)',
+                    background: diaryPicker.meal === m ? 'rgba(0,230,138,0.16)' : '#202023',
+                    color: diaryPicker.meal === m ? '#00e68a' : '#fff',
+                  }}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.75)', marginBottom: 6 }}>
+              Порций
+            </div>
+            <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
+              {[0.5, 1, 1.5, 2].map((sv) => (
+                <button
+                  key={sv}
+                  type="button"
+                  onClick={() => setDiaryPicker((prev) => (prev ? { ...prev, servings: sv } : null))}
+                  style={{
+                    flex: 1,
+                    minHeight: 44,
+                    borderRadius: 10,
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    border: diaryPicker.servings === sv ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.08)',
+                    background: diaryPicker.servings === sv ? 'rgba(0,230,138,0.16)' : '#202023',
+                    color: diaryPicker.servings === sv ? '#00e68a' : '#fff',
+                  }}
+                >
+                  ×{sv}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => setDiaryPicker(null)}
+                style={{
+                  flex: 1,
+                  minHeight: 44,
+                  borderRadius: 10,
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  background: '#202023',
+                  color: 'rgba(255,255,255,0.8)',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const picked = diaryPicker;
+                  setDiaryPicker(null);
+                  addRecipeToDiary(picked.raw, picked.custom, picked.servings, picked.meal);
+                }}
+                style={{
+                  flex: 2,
+                  minHeight: 44,
+                  borderRadius: 10,
+                  border: 'none',
+                  background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                  color: '#000',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                ✓ Добавить в дневник
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

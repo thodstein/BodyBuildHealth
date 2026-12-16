@@ -46,7 +46,7 @@ export const MacroSummary: React.FC<MacroSummaryProps> = ({ dayTotals, targets, 
     },
   ];
 
-  const remainingKcal = t.kcal - dayTotals.kcal;
+  const remainingKcal = Math.round(t.kcal - dayTotals.kcal);
   const isOverKcal = remainingKcal < 0;
   const kcalPct = t.kcal > 0 ? Math.min(100, Math.round((dayTotals.kcal / t.kcal) * 100)) : 0;
   const r = 14;
@@ -93,7 +93,7 @@ export const MacroSummary: React.FC<MacroSummaryProps> = ({ dayTotals, targets, 
                   {m.icon} {m.l}
                 </span>
                 <span style={{ fontSize: 9, color: isOver ? '#ef4444' : 'rgba(255,255,255,0.5)', fontWeight: 600 }}>
-                  {pct}%
+                  {rawPct}%
                 </span>
               </div>
               <div style={{ fontSize: 18, fontWeight: 800, color: '#fff', lineHeight: 1, letterSpacing: -0.5 }}>
@@ -190,7 +190,7 @@ export const MacroSummary: React.FC<MacroSummaryProps> = ({ dayTotals, targets, 
             {isOverKcal ? `Перебор ${Math.abs(remainingKcal)} ккал` : `Осталось ${remainingKcal} ккал`}
           </span>
           <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)' }}>
-            {isOverKcal ? '˃ цель' : `${Math.round((remainingKcal / t.kcal) * 100)}% от цели`}
+            {isOverKcal ? '˃ цель' : t.kcal > 0 ? `${Math.round((remainingKcal / t.kcal) * 100)}% от цели` : 'Цель не задана'}
           </span>
         </div>
         <div style={{ position: 'relative', width: 36, height: 36, flexShrink: 0 }}>

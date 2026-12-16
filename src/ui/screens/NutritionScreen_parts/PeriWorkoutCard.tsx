@@ -44,7 +44,10 @@ export const PeriWorkoutCard: React.FC = () => {
   // Вес — из тех же данных, что читает планировщик (personal.weight), иначе бюджет
   // окна считался от другого числа и карточка с рационом расходились.
   const bw = linked.profile?.settings?.personal?.weight || (linked.profile?.settings as any)?.weight || 80;
-  const goal = linked.profile?.settings?.primaryGoal || 'strength';
+  const goal =
+    linked.profile?.settings?.training?.primaryGoal ||
+    linked.profile?.settings?.primaryGoal ||
+    'strength';
   const training = linked.profile?.settings?.training;
   const pharma = linked.profile?.settings?.pharma;
   const [overrideVol, setOverrideVol] = useState<number>(0);

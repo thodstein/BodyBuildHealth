@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { FOOD_DB } from '../../../../../core/nutrition-database';
 import { fillMissingMicros, quantityToGrams } from '../../../../../engines/nutrition-ocr-parser';
 import { addFiberMicros } from '../../../../../core/nutrition-micros';
@@ -8,6 +8,10 @@ import { DIARY_SAVE_FAILED_TOAST } from '../diary-save-toast';
 
 /** Снимок приёма на момент копирования: от выбранной даты больше не зависит. */
 type CopyBuffer = { sourceDate: string; meal: string; items: any[] };
+type CopiedDayBuffer = { sourceDate: string; meals: Record<string, any[]> };
+type UndoSnapshot =
+  | { kind: 'item'; date: string; meal: string; idx: number; item: any; label: string }
+  | { kind: 'day'; date: string; day: any; label: string };
 
 export function useDiaryDayOps({
   diaryData,
@@ -25,7 +29,12 @@ export function useDiaryDayOps({
   const [editItem, setEditItem] = useState<{ meal: string; idx: number; item: any } | null>(null);
   const [editQty, setEditQty] = useState(100);
   // FIX (аудит NUT-36): снимок последнего удаления для «↩ Вернуть».
-  const [undoDeleteState, setUndoDeleteState] = useState<{ date: string; day: any; label: string } | null>(null);
+  const [undoDeleteState, setUndoDeleteState] = useState<UndoSnapshot | null>(null);
+  useEffect(() => {
+    if (!undoDeleteState) return;
+    const t = setTimeout(() => setUndoDeleteState(null), 6000);
+    return () => clearTimeout(t);
+  }, [undoDeleteState]);
   const [copySource, setCopySourceState] = useState<string | null>(null);
   // FIX button-audit: «Копировать приём» запоминало только имя приёма, а вставка
   // читала приём из ТЕКУЩЕГО дня — после смены даты копировался приём дня-получателя.
@@ -36,7 +45,8 @@ export function useDiaryDayOps({
     setCopySourceState(meal);
     if (!meal) setCopyBuffer(null);
   }, []);
-  const [copiedDay, setCopiedDay] = useState<string | null>(null);
+  const [copiedDayBuffer, setCopiedDayBuffer] = useState<CopiedDayBuffer | null>(null);
+  const copiedDay = copiedDayBuffer?.sourceDate ?? null;
   const [clearDayConfirmOpen, setClearDayConfirmOpen] = useState(false);
   const [foodPatterns, setFoodPatterns] = useState<Record<string, string[]>>(() => {
     try {
@@ -65,15 +75,16 @@ export function useDiaryDayOps({
       const data = { ...diaryData };
       const day = data[selectedDate];
       if (!day?.meals?.[meal]) return;
-      // FIX (аудит NUT-36): снимок удаляемой записи — для «↩ Вернуть» без перезагрузки.
       const _removed = day.meals[meal][idx];
-      const _undoSnapshot = {
+      if (!_removed) return;
+      const _undoSnapshot: UndoSnapshot = {
+        kind: 'item',
         date: selectedDate,
-        day: JSON.parse(JSON.stringify(day)),
+        meal,
+        idx,
+        item: JSON.parse(JSON.stringify(_removed)),
         label: String(_removed?.name || 'запись'),
       };
-      // FIX button-audit: shallow-копия дня мутировала diaryData на месте —
-      // при провале записи удаление всё равно было видно до перезагрузки.
       const meals = {
         ...day.meals,
         [meal]: day.meals[meal].filter((_: any, i: number) => i !== idx),
@@ -93,7 +104,21 @@ export function useDiaryDayOps({
 
   const undoDelete = useCallback(() => {
     if (!undoDeleteState) return false;
-    const data = { ...diaryData, [undoDeleteState.date]: undoDeleteState.day };
+    const data = { ...diaryData };
+    if (undoDeleteState.kind === 'day') {
+      data[undoDeleteState.date] = undoDeleteState.day;
+    } else {
+      const curDay = data[undoDeleteState.date]
+        ? { ...data[undoDeleteState.date], meals: { ...(data[undoDeleteState.date].meals || {}) } }
+        : { meals: {} as Record<string, any[]> };
+      const list = Array.isArray(curDay.meals[undoDeleteState.meal])
+        ? [...curDay.meals[undoDeleteState.meal]]
+        : [];
+      const insertAt = Math.max(0, Math.min(undoDeleteState.idx, list.length));
+      list.splice(insertAt, 0, undoDeleteState.item);
+      curDay.meals[undoDeleteState.meal] = list;
+      data[undoDeleteState.date] = curDay;
+    }
     if (saveDiary(data) === false) {
       showToast(DIARY_SAVE_FAILED_TOAST);
       return false;
@@ -111,15 +136,17 @@ export function useDiaryDayOps({
   }, [diaryData, selectedDate]);
 
   const confirmClearDay = useCallback(() => {
+    const prevDay = diaryData[selectedDate] ? JSON.parse(JSON.stringify(diaryData[selectedDate])) : null;
     const data = { ...diaryData };
     delete data[selectedDate];
-    // FIX button-audit: не закрываем подтверждение и не врём «очищено», если
-    // запись не удалась — иначе день выглядит пустым только в памяти.
     if (saveDiary(data) === false) {
       showToast(DIARY_SAVE_FAILED_TOAST);
       return;
     }
     setClearDayConfirmOpen(false);
+    if (prevDay) {
+      setUndoDeleteState({ kind: 'day', date: selectedDate, day: prevDay, label: `День ${selectedDate}` });
+    }
     showToast('🗑 День очищен');
   }, [diaryData, selectedDate, saveDiary, showToast]);
 
@@ -210,17 +237,18 @@ export function useDiaryDayOps({
   );
 
   const copyDay = useCallback(() => {
-    if (!diaryData[selectedDate]?.meals) {
+    const meals = diaryData[selectedDate]?.meals;
+    if (!meals || Object.keys(meals).length === 0) {
       showToast('❌ День пуст');
       return;
     }
-    setCopiedDay(selectedDate);
+    setCopiedDayBuffer({ sourceDate: selectedDate, meals: JSON.parse(JSON.stringify(meals)) });
     showToast(`📋 День ${selectedDate} скопирован — выберите дату и Вставить`);
   }, [diaryData, selectedDate, showToast]);
 
   const pasteDay = useCallback(
     (targetDate: string) => {
-      if (!copiedDay || !diaryData[copiedDay]) {
+      if (!copiedDayBuffer) {
         showToast('❌ Буфер пуст — скопируйте день сначала');
         return;
       }
@@ -228,29 +256,26 @@ export function useDiaryDayOps({
         (n: number, items: any) => n + (Array.isArray(items) ? items.length : 0),
         0,
       );
-      // FIX button-audit: кнопка подписана датой-источником («Вставить 11-28»),
-      // но перезаписывает ВЫБРАННЫЙ день. Если в цели уже есть еда — спрашиваем
-      // с обеими датами, иначе повторное нажатие молча стирало новые записи.
       if (targetItems > 0) {
         const ok =
           typeof window === 'undefined' || typeof window.confirm !== 'function'
             ? true
             : window.confirm(
-                `В дне ${targetDate} уже есть записи (${targetItems} поз.). Заменить его копией дня ${copiedDay}?`,
+                `В дне ${targetDate} уже есть записи (${targetItems} поз.). Заменить его копией дня ${copiedDayBuffer.sourceDate}?`,
               );
         if (!ok) return;
       }
       const data = { ...diaryData };
-      data[targetDate] = { meals: JSON.parse(JSON.stringify(diaryData[copiedDay].meals)) };
-      // FIX button-audit: буфер дня чистим только после подтверждённой записи.
+      data[targetDate] = { meals: JSON.parse(JSON.stringify(copiedDayBuffer.meals)) };
       if (saveDiary(data) === false) {
         showToast(DIARY_SAVE_FAILED_TOAST);
         return;
       }
-      setCopiedDay(null);
-      showToast(`✅ День ${copiedDay} → ${targetDate}`);
+      const srcDate = copiedDayBuffer.sourceDate;
+      setCopiedDayBuffer(null);
+      showToast(`✅ День ${srcDate} → ${targetDate}`);
     },
-    [copiedDay, diaryData, saveDiary, showToast],
+    [copiedDayBuffer, diaryData, saveDiary, showToast],
   );
 
   /**

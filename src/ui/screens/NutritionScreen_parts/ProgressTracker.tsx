@@ -79,7 +79,7 @@ export const ProgressTracker: React.FC = () => {
   };
 
   const profile = getProfile();
-  const startWeight = profile?.settings?.weight || 80;
+  const startWeight = (profile?.settings as any)?.personal?.weight || profile?.settings?.weight || 80;
 
   const maxW = Math.max(...entries.map((e) => e.weight), startWeight);
   const minW = Math.min(...entries.map((e) => e.weight), startWeight);
@@ -90,7 +90,7 @@ export const ProgressTracker: React.FC = () => {
   return (
     <div className="nut-progress" style={{ paddingBottom: 12 }}>
       <ModernHero icon="📈" title="Прогресс" subtitle="Отслеживание динамики веса, измерений и достижений." />
-      <div style={{ fontSize: 11, fontWeight: 700, color: '#8b5cf6', marginBottom: 8 }}>📈 Трекер прогресса</div>
+      <div style={{ fontSize: 12, fontWeight: 700, color: '#8b5cf6', marginBottom: 8 }}>📈 Трекер прогресса</div>
 
       {/* Input */}
       <div
@@ -102,18 +102,21 @@ export const ProgressTracker: React.FC = () => {
           marginBottom: 8,
         }}
       >
-        <div style={{ display: 'flex', gap: 4, marginBottom: 4 }}>
+        <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
           <input
             value={weightInput}
             onChange={(e) => setWeightInput(e.target.value)}
             type="number"
+            inputMode="decimal"
             step="0.1"
             placeholder="Вес (кг)"
+            aria-label="Вес в кг"
             style={{
               flex: 1,
-              padding: '6px 10px',
+              minHeight: 44,
+              padding: '8px 10px',
               borderRadius: 8,
-              fontSize: 10,
+              fontSize: 13,
               background: '#202023',
               border: '1px solid rgba(255,255,255,0.06)',
               color: '#fff',
@@ -124,13 +127,16 @@ export const ProgressTracker: React.FC = () => {
             value={fatInput}
             onChange={(e) => setFatInput(e.target.value)}
             type="number"
+            inputMode="decimal"
             step="0.1"
             placeholder="%жира"
+            aria-label="Процент жира"
             style={{
-              width: 70,
-              padding: '6px 10px',
+              width: 82,
+              minHeight: 44,
+              padding: '8px 10px',
               borderRadius: 8,
-              fontSize: 10,
+              fontSize: 13,
               background: '#202023',
               border: '1px solid rgba(255,255,255,0.06)',
               color: '#fff',
@@ -139,10 +145,13 @@ export const ProgressTracker: React.FC = () => {
           />
           <button
             onClick={addEntry}
+            aria-label="Сохранить измерение веса"
             style={{
-              padding: '6px 12px',
+              minWidth: 44,
+              minHeight: 44,
+              padding: '8px 14px',
               borderRadius: 8,
-              fontSize: 10,
+              fontSize: 14,
               fontWeight: 700,
               cursor: 'pointer',
               background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
@@ -153,7 +162,7 @@ export const ProgressTracker: React.FC = () => {
             ✓
           </button>
         </div>
-        <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.9)' }}>
+        <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.85)' }}>
           {entries.length > 0
             ? `Последняя запись: ${entries[entries.length - 1].date} — ${entries[entries.length - 1].weight} кг`
             : 'Нет записей'}

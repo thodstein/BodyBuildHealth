@@ -1,5 +1,5 @@
 import { FOOD_DB } from '../core/nutrition-database';
-import { getMicro } from '../core/nutrition-micros';
+import { getMicro, getSatFatGrams, getOmega3Grams, getMicroRda } from '../core/nutrition-micros';
 
 interface MealItem {
   name: string;
@@ -89,9 +89,9 @@ export function calcMealQuality(items: MealItem[]): QualityScore {
       } else {
         wholeFoodKcal += item.kcal;
       }
-      // P0-fix: масштабируем жиры порцией + без фейкового деления на 1000 (getMicro уже в граммах)
-      totalSatFat += getMicro(food, 'SatFat') * factor;
-      totalOmega3 += getMicro(food, 'Omega3') * factor;
+      // P0-fix: нормализуем насыщенные жиры (г) и омега-3 (г) из getSatFatGrams/getOmega3Grams
+      totalSatFat += getSatFatGrams(food) * factor;
+      totalOmega3 += getOmega3Grams(food) * factor;
     } else {
       // FIX (аудит NUT-18): скан/кастом/рецепт вне FOOD_DB — берём СОХРАНЁННЫЕ микро
       // (они уже на порцию), иначе качество реального дня падало до нуля.
@@ -103,17 +103,22 @@ export function calcMealQuality(items: MealItem[]): QualityScore {
         const v = Number(stored[tgtKey]);
         if (Number.isFinite(v) && v > 0) microTotals[tgtKey] = (microTotals[tgtKey] || 0) + v;
       }
-      totalSatFat += Number(stored['SatFat']) || 0;
-      totalOmega3 += Number(stored['Omega3']) || 0;
+      totalSatFat += Number(stored['SatFat'] ?? stored['saturated_fat_g']) || 0;
+      const storedO3 = Number(stored['Omega3'] ?? stored['omega_3_mg']) || 0;
+      totalOmega3 += stored['omega_3_mg'] && !stored['Omega3'] ? storedO3 / 1000 : storedO3;
       if (item.category === 'fast_food') processedKcal += item.kcal;
       else wholeFoodKcal += item.kcal;
     }
   }
 
-  // Breakdown scoring
-  // P0-fix: считаем покрытие именно по TARGET-микронутриентам, а не по любым ключам micros (Cholesterol/OleicAcid раздували счёт)
-  const coveredTargets = Object.keys(MICRO_TARGETS).filter((k) => (microTotals[k] || 0) > 0).length;
-  const microDensity = Math.min(30, Math.round((coveredTargets / Object.keys(MICRO_TARGETS).length) * 30));
+  // Breakdown scoring: %RDA-взвешенное покрытие по целевым микронутриентам (макс 30)
+  const targetEntries = Object.entries(MICRO_TARGETS);
+  const rdaCoverageSum = targetEntries.reduce((sum, [k, tgt]) => {
+    const rda = getMicroRda(k, 'male') || tgt.target;
+    const actual = microTotals[k] || 0;
+    return sum + Math.min(1, rda > 0 ? actual / rda : 0);
+  }, 0);
+  const microDensity = Math.min(30, Math.round((rdaCoverageSum / targetEntries.length) * 30));
 
   const pPct = totalKcal > 0 ? ((totalP * 4) / totalKcal) * 100 : 0;
   const fPct = totalKcal > 0 ? ((totalF * 9) / totalKcal) * 100 : 0;
@@ -125,28 +130,41 @@ export function calcMealQuality(items: MealItem[]): QualityScore {
   macroBalance = Math.max(0, macroBalance);
 
   const fiber = Math.min(15, Math.round((totalFiber / 30) * 15));
-  // P0-fix: totalSatFat уже в граммах (getMicro*Factor), деление на 1000 было ошибкой единиц (всегда ~0) → fatQuality всегда 15
   const totalSatFatG = totalSatFat;
   const fatQuality =
-    totalOmega3 > 1
+    totalOmega3 >= 1.6
       ? 15
-      : totalOmega3 > 0.5
-        ? 10
-        : Math.min(15, Math.round((1 - totalSatFatG / Math.max(1, totalF)) * 15));
+      : totalOmega3 >= 0.8
+        ? Math.min(15, 10 + Math.round((1 - Math.min(1, totalSatFatG / Math.max(1, totalF))) * 5))
+        : Math.min(15, Math.round((1 - Math.min(1, totalSatFatG / Math.max(1, totalF))) * 15));
   const wholeFoodPct = totalKcal > 0 ? wholeFoodKcal / totalKcal : 0.5;
   const wholeFoods = Math.min(20, Math.round(wholeFoodPct * 20));
 
   // Micro deficiencies
   const microDeficiencies: QualityScore['microDeficiencies'] = [];
-  for (const [key, tgt] of Object.entries(MICRO_TARGETS)) {
+  for (const [key, tgt] of targetEntries) {
+    const rda = getMicroRda(key, 'male') || tgt.target;
     const current = microTotals[key] || 0;
-    if (current < tgt.target * 0.7) {
-      microDeficiencies.push({ nutrient: tgt.label, current: Math.round(current), target: tgt.target, unit: tgt.unit });
+    if (current < rda * 0.7) {
+      microDeficiencies.push({ nutrient: tgt.label, current: Math.round(current), target: rda, unit: tgt.unit });
     }
   }
 
-  // Glycemic load estimate
-  const glycemicLoad = totalC > 100 ? Math.round(totalC * 0.15) : Math.round(totalC * 0.12);
+  // Real GI-based Glycemic Load across items using net carbs
+  let computedGL = 0;
+  for (const item of items) {
+    const _rawAmt = item.amount ?? item.qty ?? 100;
+    const _amtNum = typeof _rawAmt === 'string' ? parseFloat(_rawAmt) || 100 : (_rawAmt as number);
+    const _foodId = typeof item.foodId === 'string' ? item.foodId.trim() : '';
+    const food =
+      (_foodId ? foodDBCache.get(_foodId) : undefined) ||
+      (item.id ? foodDBCache.get(item.id) : undefined) ||
+      foodDBCache.get((item.name || '').toLowerCase());
+    const netC = Math.max(0, (item.c || 0) - ((food?.fiber || 0) * _amtNum) / 100);
+    const gi = food?.gi ?? (item.category === 'veg_fruit' ? 35 : item.category === 'dairy' ? 30 : 45);
+    computedGL += (gi * netC) / 100;
+  }
+  const glycemicLoad = Math.round(computedGL);
 
   const total = microDensity + macroBalance + fiber + fatQuality + wholeFoods;
 

@@ -38,7 +38,7 @@ const GI_DEFAULTS: Record<string, number> = {
 };
 
 export function calculateHGI(input: HGIFoodInput): HGIResult {
-  const gi = input.gi || GI_DEFAULTS['other'] || 50;
+  const gi = input.gi ?? GI_DEFAULTS['other'] ?? 50;
   const fiber = input.fiber || 0;
   const protein = input.protein || 0;
   const fat = input.fat || 0;
@@ -101,7 +101,7 @@ export function calculateMealHGI(input: HGIMealInput): HGIResult {
   // Weighted GI
   const totalCarbGrams = input.foods.reduce((s, f) => s + Math.max(0, f.carbs - (f.fiber || 0)), 0);
   const weightedGI = totalCarbGrams > 0
-    ? input.foods.reduce((s, f) => s + (f.gi || GI_DEFAULTS['other']) * Math.max(0, f.carbs - (f.fiber || 0)), 0) / totalCarbGrams
+    ? input.foods.reduce((s, f) => s + (f.gi ?? GI_DEFAULTS['other']) * Math.max(0, f.carbs - (f.fiber || 0)), 0) / totalCarbGrams
     : 0;
 
   const result = calculateHGI({
@@ -115,7 +115,9 @@ export function calculateMealHGI(input: HGIMealInput): HGIResult {
   });
 
   // Override recommendations for meals
-  if (totalProtein / totalKcal * 4 < 0.15) result.recommendations.push('Мало белка в приёме — добавьте мясо/рыбу/яйца');
+  if (totalKcal > 0 && (totalProtein / totalKcal) * 4 < 0.15) {
+    result.recommendations.push('Мало белка в приёме — добавьте мясо/рыбу/яйца');
+  }
   if (totalFiber < 5) result.recommendations.push('Добавьте овощи для клетчатки');
 
   return result;

@@ -185,9 +185,10 @@ const MICRO_LABELS: Record<string, string> = {
   Cholesterol: 'Холестерин',
 };
 
-import { FOOD_DB } from '../core/nutrition-database';
+import { FOOD_DB, type FoodItem } from '../core/nutrition-database';
 import { ruCount, RU_MEALS } from './ru-plural';
-import { getMicro } from '../core/nutrition-micros';
+import { getMicro, getSatFatGrams, getOmega3Grams, getMicroUpperLimit } from '../core/nutrition-micros';
+import { customFoodToFoodItem, loadCustomFoods } from './meal-custom-food';
 
 // Sodium estimation by food category (mg per 100g typical)
 const NA_BY_CATEGORY: Record<string, number> = {
@@ -283,61 +284,65 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
     c: targets.carbs > 0 ? Math.round((_avgCPeriod / targets.carbs) * 100) : 0,
   };
 
+  const allFoodCatalog: FoodItem[] = [...FOOD_DB, ...loadCustomFoods().map((c) => customFoodToFoodItem(c) as FoodItem)];
+  const resolveFood = (it: { id?: string; name?: string }) =>
+    allFoodCatalog.find((f) => (it.id && f.id === it.id) || (it.name && f.name === it.name));
+
   // ─── 3. Micros from all food items ───
-  // P0-fix: используем getMicro чтобы тянуть K/Na/Se/Zn и т.д. из electrolytes_100g/trace_elements_100g/vitamins_100g,
-  // а не только из food.micros (там для 30+ продуктов данные лежат в alt-полях). Раньше микро-дефициты и PRAL были занижены.
   const microTotals: Record<string, number> = {};
   const microFoods: Record<string, Set<string>> = {};
   allItems.forEach((item) => {
-    const food = FOOD_DB.find((f) => f.id === item.id || f.name === item.name);
-    if (!food) return;
-    const ratio = item.amount / 100;
+    const food = resolveFood(item);
+    const ratio = (item.amount || 0) / 100;
+    const itemMicros = (item as any).micros as Record<string, number> | undefined;
     for (const tgtKey of Object.keys(microTargetMap)) {
-      // Fiber/Cholesterol имеют особые источники (food.fiber, micros.Cholesterol) — отдельно
       if (tgtKey === 'Fiber') {
-        const v = food.fiber || 0;
+        const v = food?.fiber || (itemMicros?.fiber_g ? (itemMicros.fiber_g / Math.max(0.01, ratio)) : 0);
         if (v > 0) {
           microTotals[tgtKey] = (microTotals[tgtKey] || 0) + v * ratio;
           if (!microFoods[tgtKey]) microFoods[tgtKey] = new Set();
-          microFoods[tgtKey].add(food.name);
+          microFoods[tgtKey].add(food?.name || item.name);
         }
         continue;
       }
-      if (tgtKey === 'Cholesterol') {
-        const v = getMicro(food, 'Cholesterol');
-        if (v > 0) {
-          microTotals[tgtKey] = (microTotals[tgtKey] || 0) + v * ratio;
+      if (tgtKey === 'Omega3') {
+        const vG = food ? getOmega3Grams(food) * ratio : Number(itemMicros?.Omega3 ?? 0);
+        if (vG > 0) {
+          microTotals[tgtKey] = (microTotals[tgtKey] || 0) + vG;
           if (!microFoods[tgtKey]) microFoods[tgtKey] = new Set();
-          microFoods[tgtKey].add(food.name);
+          microFoods[tgtKey].add(food?.name || item.name);
         }
         continue;
       }
-      const v = getMicro(food, tgtKey);
+      const v = food ? getMicro(food, tgtKey) * ratio : Number(itemMicros?.[tgtKey] ?? 0);
       if (v > 0) {
-        microTotals[tgtKey] = (microTotals[tgtKey] || 0) + v * ratio;
+        microTotals[tgtKey] = (microTotals[tgtKey] || 0) + v;
         if (!microFoods[tgtKey]) microFoods[tgtKey] = new Set();
-        microFoods[tgtKey].add(food.name);
+        microFoods[tgtKey].add(food?.name || item.name);
       }
     }
-    // Также собираем P для PRAL (не в MICRO_TARGETS, но нужен для кислотной нагрузки)
-    const pVal = getMicro(food, 'P') || (food.micros?.P as number) || 0;
-    // fallback: если getMicro не знает P, пробуем напрямую micros.P
+    const pVal = food ? (getMicro(food, 'P') || (food.micros?.P as number) || 0) : 0;
     if (pVal > 0) {
-      // храним отдельно для PRAL, но также через microTotals['P'] чтобы не терять
       microTotals['P'] = (microTotals['P'] || 0) + pVal * ratio;
     }
   });
-  // NOTE: Omega3 is already collected via getMicro loop above — no duplicate block needed
 
   const micros: Record<
     string,
     { actual: number; target: number; pct: number; status: 'ok' | 'low' | 'critical'; foods: string[] }
   > = {};
   const microDeficiencies: string[] = [];
-  Object.entries(microTargetMap).forEach(([k, target]) => {
-    // FIX (аудит NUT-02): totals — сумма периода, target — дневная норма. Для недели/месяца
-    // показываем среднее за день, иначе каждый витамин выглядел «в 7 раз выше нормы».
+  Object.entries(microTargetMap).forEach(([k, rawTarget]) => {
+    const target = Number(rawTarget) > 0 ? Number(rawTarget) : 1;
     const actual = Math.round(((microTotals[k] || 0) / _perDay) * 10) / 10;
+    const ul = k === 'Cholesterol' ? (getMicroUpperLimit('Cholesterol') ?? target) : undefined;
+    if (ul !== undefined) {
+      const pct = Math.round((actual / ul) * 100);
+      const status: 'ok' | 'low' | 'critical' = actual > ul * 1.3 ? 'critical' : actual > ul ? 'low' : 'ok';
+      micros[k] = { actual, target: ul, pct, status, foods: [...(microFoods[k] || [])] };
+      if (status !== 'ok') microDeficiencies.push(`${MICRO_LABELS[k] || k}: ${actual} > лимита ${ul} (${pct}%)`);
+      return;
+    }
     const pct = Math.round((actual / target) * 100);
     const status: 'ok' | 'low' | 'critical' = pct >= 80 ? 'ok' : pct >= 50 ? 'low' : 'critical';
     micros[k] = { actual, target, pct, status, foods: [...(microFoods[k] || [])] };
@@ -345,12 +350,10 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
   });
 
   // ─── 4. Weight dynamics ───
-  const kcalDiff = totals.kcal - effectiveTDEE;
-  // FIX button-audit: при периоде (неделя/месяц) kcalDiff — дефицит ЗА ПЕРИОД; делим на число
-  // дней, иначе недельная динамика завышалась ровно в days раз («+11 кг/нед»).
   const _days = Number(periodDays) > 0 ? Math.round(Number(periodDays)) : 1;
-  const _kcalDiffDay = kcalDiff / _days;
-  const weeklyKg = Math.round((((kcalDiff / _days) * 7) / 7700) * 100) / 100;
+  const kcalDiffTotal = totals.kcal - effectiveTDEE * _days;
+  const _kcalDiffDay = kcalDiffTotal / _days;
+  const weeklyKg = Math.round(((_kcalDiffDay * 7) / 7700) * 100) / 100;
   const direction: 'loss' | 'gain' | 'maintenance' = weeklyKg < -0.1 ? 'loss' : weeklyKg > 0.1 ? 'gain' : 'maintenance';
   const weightDynamicsBasic = {
     weeklyKg: Math.abs(weeklyKg),
@@ -548,11 +551,15 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
     const k = getMicro(food, 'K');
     if (k > 0) kMg += k * ratio;
   });
-  const naKRatio = kMg > 0 ? estimatedNaMg / kMg : 3;
+  const naKRatio = kMg > 0 ? estimatedNaMg / kMg : 0;
   const targetNaKRatio = 0.75; // ideal Na/K < 1
   let naKStatus: 'ok' | 'high' | 'low' = 'ok';
   if (naKRatio > 1.5) naKStatus = 'high';
   else if (naKRatio > 1.0) naKStatus = 'low'; // borderline
+  const elecRisk = riskAnalysis.find((r) => r.system === 'Электролиты');
+  if (elecRisk) {
+    elecRisk.score = kMg === 0 && estimatedNaMg === 0 ? 1 : naKStatus === 'high' ? 5 : naKStatus === 'low' ? 4 : 2;
+  }
   const naKRecommendations: string[] = [];
   if (naKRatio > 1.5)
     naKRecommendations.push(
@@ -672,10 +679,13 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
   let omega3G = 0;
   let omega6G = 0;
   allItems.forEach((item) => {
-    const food = FOOD_DB.find((f) => f.id === item.id || f.name === item.name);
-    const ratio = item.amount / 100;
+    const food = resolveFood(item);
+    const ratio = (item.amount || 0) / 100;
     const itemFatG = item.f || (food ? food.fat * ratio : 0);
-    if (itemFatG > 0) {
+    const realSat = food ? getSatFatGrams(food) * ratio : 0;
+    if (realSat > 0) {
+      satG += realSat;
+    } else if (itemFatG > 0) {
       const satFrac =
         food?.category === 'dairy'
           ? 0.6
@@ -686,21 +696,26 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
               : SAT_FRACTION_BY_CATEGORY[food?.category || 'other'] || 0.3;
       satG += itemFatG * satFrac;
     }
-    // FIX (аудит NUT-11): FOOD_DB.micros.Omega3 хранится в МГ, а поле отчёта — граммы.
-    // Раньше мг писались как граммы (200 г лосося = «50 г»), а ω-6/ω-3 уходило в 0:1.
-    if (food?.micros?.Omega3 !== undefined) {
-      omega3G += ((food.micros.Omega3 as number) * ratio) / 1000;
+    if (food) {
+      omega3G += getOmega3Grams(food) * ratio;
+    } else if ((item as any).micros?.Omega3) {
+      omega3G += Number((item as any).micros.Omega3) || 0;
     }
-    // Omega6 estimate
-    if (food && food.fat > 0) {
+    const realOmega6Mg = (food?.macro_100g as any)?.omega_6_mg;
+    if (typeof realOmega6Mg === 'number' && realOmega6Mg > 0) {
+      omega6G += (realOmega6Mg * ratio) / 1000;
+    } else if (food && food.fat > 0) {
       const fatG = food.fat * ratio;
       omega6G += (OMEGA6_PER_100G_FAT[food.category || 'other'] || 1.0) * (fatG / 100);
     }
   });
-  const totalFatG = totals.f;
-  const satPct = totalFatG > 0 ? Math.round((satG / totalFatG) * 100) : 0;
+  const totalFatDay = totals.f / _perDay;
+  const satDayG = satG / _perDay;
+  const omega3DayG = omega3G / _perDay;
+  const omega6DayG = omega6G / _perDay;
+  const satPct = totalFatDay > 0 ? Math.round((satDayG / totalFatDay) * 100) : 0;
   const targetSatPct = 35; // saturated fat <35% of total fat (≈10% of calories at 30% fat diet)
-  const omega6to3ratio = omega3G > 0.1 ? Math.round((omega6G / omega3G) * 10) / 10 : (null as number | null);
+  const omega6to3ratio = omega3DayG > 0.1 ? Math.round((omega6DayG / omega3DayG) * 10) / 10 : (null as number | null);
   let fatQualityStatus: 'ok' | 'fair' | 'high' = satPct <= targetSatPct ? 'ok' : satPct <= 45 ? 'fair' : 'high';
   const fatRecs: string[] = [];
   if (satPct > targetSatPct)
@@ -708,9 +723,9 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
       `Насыщенные жиры ${satPct}% от всех жиров (цель <${targetSatPct}%). Уменьшите: сливочное масло, жирное мясо, сыр.`,
     );
   if (satPct <= targetSatPct) fatRecs.push('Насыщенные жиры в норме.');
-  if (omega3G < 1.6)
+  if (omega3DayG < 1.6)
     fatRecs.push(
-      `Омега-3: ${omega3G.toFixed(1)}г/день. Норма 1.6-3г. Добавьте: лосось, скумбрия, льняное масло, рыбий жир.`,
+      `Омега-3: ${omega3DayG.toFixed(1)}г/день. Норма 1.6-3г. Добавьте: лосось, скумбрия, льняное масло, рыбий жир.`,
     );
   if (omega6to3ratio !== null && omega6to3ratio > 6)
     fatRecs.push(
@@ -722,11 +737,11 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
       `Жиры ${Math.round(fatPct)}% калорий — ниже 20%. Риск дефицита жирорастворимых витаминов. Минимум 0.8г/кг.`,
     );
   const fatQuality = {
-    satG: Math.round(satG * 10) / 10,
-    unsatG: Math.round((totalFatG - satG) * 10) / 10,
+    satG: Math.round(satDayG * 10) / 10,
+    unsatG: Math.round(Math.max(0, totalFatDay - satDayG) * 10) / 10,
     satPct,
     targetSatPct,
-    omega3G: Math.round(omega3G * 100) / 100,
+    omega3G: Math.round(omega3DayG * 100) / 100,
     omega6to3ratio,
     status: fatQualityStatus,
     recommendation: fatRecs.join(' '),
@@ -841,18 +856,19 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
   // ─── 16. Calcium/Magnesium ratio ───
   const caMg = microTotals['Ca'] || 0;
   const mgMg = microTotals['Mg'] || 0;
-  const caMgRatio = mgMg > 0 ? caMg / mgMg : 3;
+  const caMgRatio = mgMg > 0 ? caMg / mgMg : 0;
   const targetCaMgRatio = 2.5;
-  let caMgStatus = caMgRatio >= 1.5 && caMgRatio <= 3.5 ? 'ok' : caMgRatio > 3.5 ? 'high_ca' : 'low_ca';
+  const caMgKnown = mgMg > 0;
+  let caMgStatus = !caMgKnown ? 'low_ca' : caMgRatio >= 1.5 && caMgRatio <= 3.5 ? 'ok' : caMgRatio > 3.5 ? 'high_ca' : 'low_ca';
   const caMgRecs: string[] = [];
-  if (caMgRatio > 3.5)
+  if (!caMgKnown) caMgRecs.push('Нет данных по магнию — добавьте орехи, зелень, бобовые.');
+  else if (caMgRatio > 3.5)
     caMgRecs.push(
       `Ca/Mg = ${caMgRatio.toFixed(1)} (>3.5). Избыток Ca блокирует Mg. Добавьте Mg: орехи, семена, гречка, шпинат.`,
     );
   else if (caMgRatio < 1.5) caMgRecs.push(`Ca/Mg = ${caMgRatio.toFixed(1)} — низкое соотношение.`);
   else caMgRecs.push(`Ca/Mg = ${caMgRatio.toFixed(1)} — оптимально (1.5-3.5).`);
   const calciumMagnesium = {
-    // FIX (аудит NUT-02): абсолютные Ca/Mg — среднее за день; отношение не зависит от периода.
     caMg: Math.round((caMg / _perDay) * 10) / 10,
     mgMg: Math.round((mgMg / _perDay) * 10) / 10,
     ratio: Math.round(caMgRatio * 10) / 10,
@@ -862,16 +878,14 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
   };
 
   // ── 17. PRAL (Potential Renal Acid Load, Remer & Manz 1995) ──
-  // PRAL (mEq/день) = 0.4888×белок(г) + 0.1623×P(мэкв) − 0.8634×K(мэкв) − 0.3202×Ca(мэкв) − 0.4832×Mg(мэкв)
-  // минералы в мэкв: P/31, K/39.1, Ca/20.04, Mg/12.15. Положительный = закисление.
-  // FIX (аудит NUT-02): PRAL — дневная величина; для периода берём средний день.
+  // PRAL (mEq/день) = 0.49×белок(г) + 0.0366×P(мг) − 0.021×K(мг) − 0.026×Mg(мг) − 0.013×Ca(мг).
   const pralProtein = (totals.p || 0) / _perDay;
-  const pralP = (microTotals['P'] || 0) / _perDay / 31;
-  const pralK = (microTotals['K'] || 0) / _perDay / 39.1;
-  const pralCa = (microTotals['Ca'] || 0) / _perDay / 20.04;
-  const pralMg = (microTotals['Mg'] || 0) / _perDay / 12.15;
+  const pralP = (microTotals['P'] || 0) / _perDay;
+  const pralK = (microTotals['K'] || 0) / _perDay;
+  const pralCa = (microTotals['Ca'] || 0) / _perDay;
+  const pralMg = (microTotals['Mg'] || 0) / _perDay;
   const pralMEq =
-    Math.round((0.4888 * pralProtein + 0.1623 * pralP - 0.8634 * pralK - 0.3202 * pralCa - 0.4832 * pralMg) * 10) / 10;
+    Math.round((0.49 * pralProtein + 0.0366 * pralP - 0.021 * pralK - 0.026 * pralMg - 0.013 * pralCa) * 10) / 10;
   let pralStatus: 'ok' | 'mild' | 'moderate' | 'high' = 'ok';
   if (pralMEq > 60) pralStatus = 'high';
   else if (pralMEq > 30) pralStatus = 'moderate';
@@ -896,10 +910,8 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
   if (fiberStatus === 'critical') gradePenalties++;
   if (naKStatus === 'high') gradePenalties++;
   if (evennessScore < 50) gradePenalties++;
-  // FIX (аудит NUT-12): один порог на весь отчёт — 35 % жира (≈10 % ккал при 30 % жира).
-  // Раньше оценка/UI краснели с 15 %, хотя движок называл те же 15–35 % нормой.
   if (satPct > targetSatPct) gradePenalties += 0.5;
-  if (totalGL > 120) gradePenalties += 0.5;
+  if (_glDay > 120) gradePenalties += 0.5;
   if (omega6to3ratio !== null && omega6to3ratio > 8) gradePenalties += 0.5;
   if (pralMEq > 60) gradePenalties += 0.5;
 
@@ -959,9 +971,11 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
   }
   if (naKStatus === 'high') recommendations.push(`🧂 ${sodiumPotassium.recommendation}`);
   if (evennessScore < 60) recommendations.push(`⏱ ${proteinTiming.recommendation}`);
-  if (totalGL > 120) recommendations.push(`🍚 ${glycemicLoad.recommendation}`);
+  if (_glDay > 120) recommendations.push(`🍚 ${glycemicLoad.recommendation}`);
   if (satPct > targetSatPct) recommendations.push(`🥓 ${fatQuality.recommendation}`);
-  if (longestGap > 5 || !hasPostWorkout) recommendations.push(`🕐 ${mealTiming.recommendation}`);
+  if (timingKnown && (longestGap > 5 || (!!workoutTime && !hasPostWorkout))) {
+    recommendations.push(`🕐 ${mealTiming.recommendation}`);
+  }
   if (fiberStatus !== 'ok') recommendations.push(`🥬 ${fiberAnalysis.recommendation}`);
   if (pralStatus === 'moderate' || pralStatus === 'high') recommendations.push(`🦴 ${pral.recommendation}`);
   recommendations.push(`🏷 Основная рекомендация: ${overallGradeLabel}`);

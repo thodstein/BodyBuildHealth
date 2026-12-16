@@ -15,7 +15,7 @@ import { type DiaryItem, type FoodItemLike } from '../../types';
 import { readProgramRestrictions, summarizeImportChecks } from '../diary-import-guards';
 import { useLabelScan } from './useLabelScan';
 import { buildRecipeDiaryEntry, recipeMicros, scaleDiaryRecipeMeta } from '../recipe-to-diary';
-import { clampItemGrams, MIN_ITEM_GRAMS } from '../portion-limits';
+import { clampItemGrams, MAX_ITEM_GRAMS, MIN_ITEM_GRAMS } from '../portion-limits';
 import { DIARY_SAVE_FAILED_TOAST } from '../diary-save-toast';
 import type { Recipe } from '../../../../../engines/nutrition-periodization.engine';
 import type { CustomFoodEntry } from '../../../../../engines/meal-custom-food';
@@ -90,7 +90,7 @@ export function useDiaryQueue({
 
   const addFoodFromDB = useCallback(
     (food: FoodItemLike, qty = 100) => {
-      const grams = Math.max(MIN_ITEM_GRAMS, Math.min(2000, Math.round(Number(qty) || 100)));
+      const grams = Math.max(MIN_ITEM_GRAMS, Math.min(MAX_ITEM_GRAMS, Math.round(Number(qty) || 100)));
       setParsedItems((prev) => [
         ...prev,
         {
@@ -229,7 +229,7 @@ export function useDiaryQueue({
   const handleBarcodeProduct = useCallback(
     (product: OFFProduct, grams = 100) => {
       setShowBarcode(false);
-      const qty = Math.max(1, Math.min(2000, Math.round(Number(grams) || 100)));
+      const qty = Math.max(MIN_ITEM_GRAMS, Math.min(MAX_ITEM_GRAMS, Math.round(Number(grams) || 100)));
       const item = productToFoodItem(product);
       // Сканер уже кладёт в shared-базу, но очередь — вторая точка входа
       // (страховка: продукт из кэша/поиска тоже должен расходиться по устройствам).
@@ -304,7 +304,7 @@ export function useDiaryQueue({
             // что у nutrition-ocr-parser при разборе текста.
             const catalogFood = findFood(item.name) as any;
             const grams = item.qtyGrams ?? (item.qty ? quantityToGrams(item.qty, catalogFood) : 100);
-            const qty = Math.max(10, Math.round(grams || 100));
+            const qty = Math.max(MIN_ITEM_GRAMS, Math.round(grams || 100));
             let result: DiaryItem = {
               name: item.name || m.mealType || 'Блюдо',
               kcal: Math.round(item.kcal) || 0,
@@ -537,7 +537,7 @@ export function useDiaryQueue({
         if (requestId === ocrRequestRef.current) setOcrFileLoading(false);
       }
     },
-    [convertOCRItems, usdaFoods],
+    [convertOCRItems, usdaFoods, parsedItems.length],
   );
 
   const handleOCR = useCallback(() => {
@@ -577,7 +577,7 @@ export function useDiaryQueue({
       const day = data[selectedDate]
         ? { ...data[selectedDate], meals: { ...(data[selectedDate].meals || {}) } }
         : { meals: {} as Record<string, any[]> };
-      const mt = mealType || 'Приём пищи';
+      const mt = mealType || 'Перекус';
       day.meals[mt] = [...(day.meals[mt] || [])];
       items.forEach((item) => {
         const q = Number(item.qty) || 100;

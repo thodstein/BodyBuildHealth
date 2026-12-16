@@ -11,20 +11,27 @@ interface FrequentFoodsPanelProps {
   diary: Record<string, any>;
   onAddFood: (food: DiaryMealItem, mealType: string) => void;
   maxItems?: number;
+  defaultMealType?: string;
+  mealTypes?: string[];
 }
 
-type MealType = 'Завтрак' | 'Обед' | 'Ужин' | 'Перекус' | 'До тренировки' | 'После тренировки';
-
-const MEAL_TYPES: MealType[] = ['Завтрак', 'Обед', 'Ужин', 'Перекус', 'До тренировки', 'После тренировки'];
+const DEFAULT_MEAL_TYPES: string[] = ['Завтрак', 'Обед', 'Ужин', 'Перекус', 'До тренировки', 'После тренировки'];
 
 export const FrequentFoodsPanel: React.FC<FrequentFoodsPanelProps> = ({
   diary,
   onAddFood,
   maxItems = 10,
+  defaultMealType = 'Перекус',
+  mealTypes,
 }) => {
-  const [selectedMealType, setSelectedMealType] = useState<MealType>('Перекус');
+  const availableTypes = mealTypes && mealTypes.length > 0 ? mealTypes : DEFAULT_MEAL_TYPES;
+  const [selectedMealType, setSelectedMealType] = useState<string>(defaultMealType || 'Перекус');
   const [showAll, setShowAll] = useState(false);
   const [collapsed, setCollapsed] = useState(true);
+
+  React.useEffect(() => {
+    if (defaultMealType) setSelectedMealType(defaultMealType);
+  }, [defaultMealType]);
   
   const frequentFoods = useFrequentFoods(diary, showAll ? 50 : maxItems);
   
@@ -57,7 +64,7 @@ export const FrequentFoodsPanel: React.FC<FrequentFoodsPanelProps> = ({
           style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, cursor: 'pointer' }}>
           <span style={{ width: 28, height: 28, borderRadius: 9, background: 'linear-gradient(135deg,#00e68a,#00c8a0)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, boxShadow: '0 2px 8px rgba(0,230,138,0.25)' }}>⚡</span>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', letterSpacing: -0.2, display: 'flex', alignItems: 'center', gap: 6 }}>Быстрое добавление <span style={{ fontSize: 9, background: 'rgba(0,230,138,0.12)', color: '#00e68a', padding: '2px 6px', borderRadius: 999, border: '1px solid rgba(0,230,138,0.18)' }}>{frequentFoods.length}</span></div>
+            <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', letterSpacing: -0.2, display: 'flex', alignItems: 'center', gap: 6 }}>Частые продукты <span style={{ fontSize: 9, background: 'rgba(0,230,138,0.12)', color: '#00e68a', padding: '2px 6px', borderRadius: 999, border: '1px solid rgba(0,230,138,0.18)' }}>{frequentFoods.length}</span></div>
             <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)' }}>{collapsed ? 'Нажми чтобы развернуть' : `${frequentFoods.length} частых • ${selectedMealType}`} • тап = 1-клик в {selectedMealType}</div>
           </div>
         </div>
@@ -75,7 +82,7 @@ export const FrequentFoodsPanel: React.FC<FrequentFoodsPanelProps> = ({
       {!collapsed && (
         <>
       <div className="nd-freqchips" style={{ display: 'flex', gap: 6, flexWrap: 'nowrap', overflowX: 'auto', paddingBottom: 4 }}>
-        {MEAL_TYPES.map(type => {
+        {availableTypes.map(type => {
           const isActive = selectedMealType === type;
           const icon = type === 'Завтрак' ? '🌅' : type === 'Обед' ? '☀️' : type === 'Ужин' ? '🌙' : type === 'Перекус' ? '🍿' : type.includes('тренировки') ? '💪' : '🍽';
           return (

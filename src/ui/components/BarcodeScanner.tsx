@@ -10,6 +10,7 @@ import {
   type BarcodeLookupHit,
 } from '../../engines/barcode-lookup.engine';
 import { isCapacitorNative } from '../../core/app-platform';
+import { saveOrUpdateCustomFood } from '../../engines/meal-custom-food';
 
 interface Props {
   /** `grams` — порция из карточки (по умолчанию 100 г), чтобы вызывающий её не угадывал. */
@@ -91,17 +92,23 @@ export function buildCustomBarcodeProduct(input: {
   p: string;
   f: string;
   c: string;
+  fiber?: string;
 }): OFFProduct {
   const digits = String(input.barcode || '').replace(/\D/g, '');
+  const protein = parseNumberField(input.p, 0);
+  const fat = parseNumberField(input.f, 0);
+  const carbs = parseNumberField(input.c, 0);
+  const parsedKcal = parseNumberField(input.kcal, 0);
+  const autoKcal = Math.round(protein * 4 + fat * 9 + carbs * 4);
   return {
     id: digits || `custom_${Date.now()}`,
     barcode: digits,
     name: input.name.trim(),
-    kcal: Math.round(parseNumberField(input.kcal, 0)),
-    protein: parseNumberField(input.p, 0),
-    fat: parseNumberField(input.f, 0),
-    carbs: parseNumberField(input.c, 0),
-    fiber: 0,
+    kcal: Math.round(parsedKcal > 0 ? parsedKcal : autoKcal),
+    protein,
+    fat,
+    carbs,
+    fiber: parseNumberField(input.fiber || '', 0),
     servingSize: '100 г',
     cachedAt: Date.now(),
   } as OFFProduct;
@@ -121,18 +128,34 @@ const ModernCreateFood: React.FC<{
   const [p, setP] = useState('');
   const [f, setF] = useState('');
   const [c, setC] = useState('');
+  const [fiber, setFiber] = useState('');
   const [saving, setSaving] = useState(false);
-  // Публиковать продукт без КБЖУ нельзя: прежние дефолты 100/5/5/10 навсегда
-  // клали в общую базу выдуманные цифры, и корректные данные OFF уже не
-  // перезаписывали запись (ignore-duplicates).
   const kcalValue = parseNumberField(kcal, 0);
-  const canSave = name.trim().length >= 2 && kcalValue > 0;
+  const macroKcal = Math.round(
+    parseNumberField(p, 0) * 4 + parseNumberField(f, 0) * 9 + parseNumberField(c, 0) * 4,
+  );
+  const effectiveKcal = kcalValue > 0 ? kcalValue : macroKcal;
+  const canSave = name.trim().length >= 2 && effectiveKcal > 0;
   const handleSave = async () => {
     if (!canSave) return;
     setSaving(true);
-    const prod = buildCustomBarcodeProduct({ barcode, name, kcal, p, f, c });
-    // Без калорийности в общую базу и кэш не пишем: нули там навсегда заслонят
-    // настоящие данные из OFF.
+    const prod = buildCustomBarcodeProduct({ barcode, name, kcal, p, f, c, fiber });
+    if (prod.kcal > 0) {
+      try {
+        saveOrUpdateCustomFood({
+          id: prod.id,
+          name: prod.name,
+          barcode: prod.barcode || undefined,
+          kcal: prod.kcal,
+          protein: prod.protein,
+          fat: prod.fat,
+          carbs: prod.carbs,
+          fiber: prod.fiber || 0,
+          servingSize: prod.servingSize || '100 г',
+          category: 'other',
+        });
+      } catch {}
+    }
     if (prod.barcode && prod.kcal > 0) {
       try {
         await saveToCache(prod);
@@ -269,12 +292,13 @@ const ModernCreateFood: React.FC<{
           minHeight: 48,
         }}
       />
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 6, marginBottom: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, marginBottom: 10 }}>
         {[
-          { l: 'Ккал', v: kcal, s: setKcal, ph: '100' },
+          { l: 'Ккал', v: kcal, s: setKcal, ph: effectiveKcal > 0 ? String(effectiveKcal) : '100' },
           { l: 'Б', v: p, s: setP, ph: '5' },
           { l: 'Ж', v: f, s: setF, ph: '5' },
           { l: 'У', v: c, s: setC, ph: '10' },
+          { l: 'Клетч.', v: fiber, s: setFiber, ph: '0' },
         ].map((x) => (
           <div key={x.l}>
             <div
@@ -290,6 +314,7 @@ const ModernCreateFood: React.FC<{
             </div>
             <input
               type="number"
+              inputMode="decimal"
               value={x.v}
               onChange={(e) => x.s(e.target.value)}
               placeholder={x.ph}
@@ -754,11 +779,11 @@ export const BarcodeScanner: React.FC<Props> = ({
     [mode, startScanner, stopScanner],
   );
 
-  /** Граммы из поля порции: 1..2000, пусто/мусор → 100. */
+  /** Граммы из поля порции: 1..5000, пусто/мусор → 100. */
   const gramsValue = useCallback(() => {
     const n = Math.round(Number(String(portionGrams).replace(',', '.')));
     if (!Number.isFinite(n) || n <= 0) return 100;
-    return Math.max(1, Math.min(2000, n));
+    return Math.max(1, Math.min(5000, n));
   }, [portionGrams]);
 
   /** «＋ В очередь»: продукт уходит родителю с граммами, модалка НЕ закрывается. */
@@ -963,7 +988,7 @@ export const BarcodeScanner: React.FC<Props> = ({
               type="number"
               inputMode="numeric"
               min={1}
-              max={2000}
+              max={5000}
               step={10}
               value={portionGrams}
               onChange={(e) => setPortionGrams(e.target.value)}

@@ -84,11 +84,9 @@ export const DayMealsList: React.FC<DayMealsListProps> = ({
             ↩ Как вчера
           </button>
         )}
-        {isNativeApp() && (
-          <button className="day-empty-cta" onClick={onImportFromPlan} aria-label="Импорт из плана">
-            📥 Импорт из плана
-          </button>
-        )}
+        <button className="day-empty-cta" onClick={onImportFromPlan} aria-label="Импорт из плана">
+          📥 Импорт из плана
+        </button>
         <div style={{ display:'flex', gap:6, justifyContent:'center', flexWrap:'wrap' }}>
           <span style={{ fontSize:9, padding:'4px 8px', borderRadius:8, background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.06)', color:'rgba(255,255,255,0.6)' }}>🔍 Поиск</span>
           <span style={{ fontSize:9, padding:'4px 8px', borderRadius:8, background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.06)', color:'rgba(255,255,255,0.6)' }}>📱 Штрихкод</span>

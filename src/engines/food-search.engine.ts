@@ -116,31 +116,87 @@ export function normalizeFoodQuery(query: string): string {
     .replace(/\s+/g, ' ');
 }
 
-/** Допуск на опечатку: 3 символа и меньше — только точное/префиксное совпадение. */
+/** Допуск на опечатку: 3 символа и меньше — без опечаток, 4–5 — 1, 6+ — 2. */
 function fuzzyTolerance(word: string): number {
   if (word.length <= 3) return 0;
-  if (word.length <= 6) return 1;
+  if (word.length <= 5) return 1;
   return 2;
 }
 
-/** Расстояние Левенштейна с ранним выходом за пределы max. */
+const EN_TO_RU_MAP: Record<string, string> = {
+  q: 'й', w: 'ц', e: 'у', r: 'к', t: 'е', y: 'н', u: 'г', i: 'ш', o: 'щ', p: 'з',
+  a: 'ф', s: 'ы', d: 'в', f: 'а', g: 'п', h: 'р', j: 'о', k: 'л', l: 'д',
+  z: 'я', x: 'ч', c: 'с', v: 'м', b: 'и', n: 'т', m: 'ь',
+  '[': 'х', ']': 'ъ', ';': 'ж', "'": 'э', ',': 'б', '.': 'ю', '`': 'ё',
+};
+
+export function flipEnToRuLayout(raw: string): string {
+  const lower = String(raw || '').toLowerCase();
+  let changed = false;
+  let out = '';
+  for (const ch of lower) {
+    const mapped = EN_TO_RU_MAP[ch];
+    if (mapped) {
+      out += mapped;
+      changed = true;
+    } else {
+      out += ch;
+    }
+  }
+  return changed ? out : '';
+}
+
+/** Оптимальное расстояние Дамерау-Левенштейна (транспозиция соседних = 1) с порогом max. */
 function levenshteinWithin(a: string, b: string, max: number): boolean {
   if (Math.abs(a.length - b.length) > max) return false;
-  const prev = new Array<number>(b.length + 1);
-  const curr = new Array<number>(b.length + 1);
-  for (let j = 0; j <= b.length; j += 1) prev[j] = j;
-  for (let i = 1; i <= a.length; i += 1) {
-    curr[0] = i;
-    let rowMin = curr[0];
-    for (let j = 1; j <= b.length; j += 1) {
+  const rows = a.length + 1;
+  const cols = b.length + 1;
+  const d: number[][] = Array.from({ length: rows }, () => new Array<number>(cols).fill(0));
+  for (let i = 0; i < rows; i += 1) d[i][0] = i;
+  for (let j = 0; j < cols; j += 1) d[0][j] = j;
+  for (let i = 1; i < rows; i += 1) {
+    let rowMin = d[i][0];
+    for (let j = 1; j < cols; j += 1) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
-      if (curr[j] < rowMin) rowMin = curr[j];
+      let val = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        val = Math.min(val, d[i - 2][j - 2] + 1);
+      }
+      d[i][j] = val;
+      if (val < rowMin) rowMin = val;
     }
     if (rowMin > max) return false;
-    for (let j = 0; j <= b.length; j += 1) prev[j] = curr[j];
   }
-  return prev[b.length] <= max;
+  return d[a.length][b.length] <= max;
+}
+
+function matchSingleToken(q: string, nameWords: readonly string[]): { score: number; reason: FoodMatchReason } | null {
+  if (nameWords.some((w) => w.startsWith(q))) return { score: 2, reason: 'tokens' };
+  if (q.length >= 2 && nameWords.some((w) => w.includes(q))) return { score: 3, reason: 'tokens' };
+
+  const aliases = synonymsFor(q);
+  if (
+    aliases.size > 0 &&
+    nameWords.some((w) => {
+      for (const alias of aliases) {
+        if (w === alias || w.startsWith(alias)) return true;
+      }
+      return false;
+    })
+  ) {
+    return { score: 4, reason: 'synonym' };
+  }
+
+  const stems = genericStemsFor(q);
+  if (stems.length > 0 && nameWords.some((w) => stems.some((stem) => w === stem || w.startsWith(stem)))) {
+    return { score: 4, reason: 'synonym' };
+  }
+
+  const tolerance = fuzzyTolerance(q);
+  if (tolerance > 0 && nameWords.some((w) => levenshteinWithin(q, w, tolerance))) {
+    return { score: 5, reason: 'fuzzy' };
+  }
+  return null;
 }
 
 function matchName(
@@ -153,46 +209,19 @@ function matchName(
   const nameWords = nameNorm.split(' ');
 
   if (nameNorm === queryNorm) return { score: 0, reason: 'exact' };
-  // Префикс имени на границе слова: «хлеб» → «Хлеб ржаной», но не «Хлебцы».
   if (nameNorm.startsWith(`${queryNorm} `)) return { score: 1, reason: 'prefix' };
 
-  if (queryWords.every((q) => nameWords.some((w) => w.startsWith(q)))) {
-    return { score: 2, reason: 'tokens' };
+  let worstScore = 0;
+  let worstReason: FoodMatchReason = 'tokens';
+  for (const q of queryWords) {
+    const tokenHit = matchSingleToken(q, nameWords);
+    if (!tokenHit) return null;
+    if (tokenHit.score > worstScore) {
+      worstScore = tokenHit.score;
+      worstReason = tokenHit.reason;
+    }
   }
-
-  if (queryWords.every((q) => q.length >= 2 && nameWords.some((w) => w.includes(q)))) {
-    return { score: 3, reason: 'tokens' };
-  }
-
-  const synonymHit = queryWords.every((q) => {
-    const aliases = synonymsFor(q);
-    if (aliases.size === 0) return false;
-    return nameWords.some((w) => {
-      for (const alias of aliases) {
-        if (w === alias || w.startsWith(alias)) return true;
-      }
-      return false;
-    });
-  });
-  if (synonymHit) return { score: 4, reason: 'synonym' };
-
-  // Обобщающее слово раскрывается только от запроса к названию: «мясо» → говядина/курица,
-  // но не «говядина» → курица. Score тот же 4, чтобы конкретные совпадения были выше.
-  const genericHit = queryWords.every((q) => {
-    const stems = genericStemsFor(q);
-    if (stems.length === 0) return false;
-    return nameWords.some((w) => stems.some((stem) => w === stem || w.startsWith(stem)));
-  });
-  if (genericHit) return { score: 4, reason: 'synonym' };
-
-  const fuzzyHit = queryWords.every((q) => {
-    const tolerance = fuzzyTolerance(q);
-    if (tolerance === 0) return false;
-    return nameWords.some((w) => levenshteinWithin(q, w, tolerance));
-  });
-  if (fuzzyHit) return { score: 5, reason: 'fuzzy' };
-
-  return null;
+  return { score: worstScore, reason: worstReason };
 }
 
 /**
@@ -204,20 +233,27 @@ export function searchLocalFoods<T extends SearchableFood>(
   query: string,
   limit: number = DEFAULT_LIMIT,
 ): FoodMatch<T>[] {
-  const queryNorm = normalizeFoodQuery(query);
-  if (queryNorm.length < 2) return [];
-  const queryWords = queryNorm.split(' ');
   const max = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : DEFAULT_LIMIT;
+  const runSearch = (qStr: string, scorePenalty: number): FoodMatch<T>[] => {
+    const queryNorm = normalizeFoodQuery(qStr);
+    if (queryNorm.length < 2) return [];
+    const queryWords = queryNorm.split(' ');
+    const found: FoodMatch<T>[] = [];
+    for (const item of items) {
+      if (!item || typeof item.name !== 'string') continue;
+      const byName = matchName(item.name, queryNorm, queryWords);
+      const byBrand = byName || !item.brand ? null : matchName(item.brand, queryNorm, queryWords);
+      const hit = byName ?? byBrand;
+      if (!hit) continue;
+      found.push({ item, score: hit.score + scorePenalty, reason: scorePenalty > 0 ? 'fuzzy' : hit.reason });
+    }
+    return found;
+  };
 
-  const matches: FoodMatch<T>[] = [];
-  for (const item of items) {
-    if (!item || typeof item.name !== 'string') continue;
-    // Бренд ищем тем же матчером, но ранжируем по названию продукта.
-    const byName = matchName(item.name, queryNorm, queryWords);
-    const byBrand = byName || !item.brand ? null : matchName(item.brand, queryNorm, queryWords);
-    const hit = byName ?? byBrand;
-    if (!hit) continue;
-    matches.push({ item, score: hit.score, reason: hit.reason });
+  let matches = runSearch(query, 0);
+  if (matches.length === 0 && /[a-z]/i.test(query)) {
+    const ruFixed = flipEnToRuLayout(query);
+    if (ruFixed) matches = runSearch(ruFixed, 4);
   }
 
   matches.sort((a, b) => {

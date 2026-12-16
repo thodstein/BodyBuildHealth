@@ -8,6 +8,7 @@
  * канонический источник: micros → alt-поля.
  */
 import type { FoodItem } from './nutrition-database';
+import { NUTRIENT_LIMITS_V2 } from '../engines/support-limits';
 
 type AnyRec = Record<string, number> | undefined;
 
@@ -20,22 +21,108 @@ const ALT_KEYS: Record<string, string[]> = {
   Se: ['selenium_mcg', 'Se'],
   K: ['potassium_mg', 'K'],
   Na: ['sodium_mg', 'Na'],
+  P: ['phosphorus_mg', 'Phosphorus', 'P'],
+  Cu: ['copper_mg', 'Copper', 'Cu'],
+  Mn: ['manganese_mg', 'Manganese', 'Mn'],
+  Cr: ['chromium_mcg', 'Chromium', 'Cr'],
   VitC: ['vitamin_c_mg', 'VitC', 'vitC'],
   VitD: ['vitamin_d_mcg', 'VitD', 'vitD'],
-  VitB12: ['vitamin_b12_mcg', 'VitB12'],
+  VitB1: ['vitamin_b1_mg', 'Thiamin', 'VitB1'],
+  VitB2: ['vitamin_b2_mg', 'VitB2', 'Riboflavin'],
+  VitB3: ['vitamin_b3_mg', 'VitB3', 'Niacin'],
+  VitB5: ['vitamin_b5_mg', 'PantothenicAcid', 'VitB5'],
   VitB6: ['vitamin_b6_mg', 'VitB6'],
+  VitB7: ['vitamin_b7_mcg', 'Biotin', 'VitB7'],
   VitB9: ['vitamin_b9_mcg', 'folate_mcg', 'VitB9', 'Folate'],
+  VitB12: ['vitamin_b12_mcg', 'VitB12'],
   VitA: ['vitamin_a_mcg', 'VitA'],
   VitE: ['vitamin_e_mg', 'VitE'],
   VitK: ['vitamin_k_mcg', 'VitK'],
-  VitB2: ['vitamin_b2_mg', 'VitB2', 'Riboflavin'],
-  VitB3: ['vitamin_b3_mg', 'VitB3', 'Niacin'],
   Iodine: ['iodine_mcg', 'I', 'Iodine'],
   Omega3: ['omega_3_mg', 'Omega3'],
-  SatFat: ['saturated_fat_g', 'saturated_fat_mg', 'SatFat'],
+  SatFat: ['fats_saturated', 'saturated_fat_g', 'SatFat'],
   Cholesterol: ['cholesterol_mg', 'Cholesterol'],
   Fiber: ['fiber_g', 'Fiber'],
 };
+
+const OMEGA3_GRAM_LITERAL_IDS = new Set([
+  'salmon',
+  'nuts_mix',
+  'seeds',
+  'supp_hemp_protein',
+  'fastfood_maki_salmon',
+  'fastfood_poke',
+]);
+
+/** Насыщенные жиры (г / 100 г): единая нормализация без смешивания г и мг. */
+export function getSatFatGrams(food: FoodItem): number {
+  const m = food.micros as AnyRec;
+  const mg = food.macro_100g as AnyRec;
+  const satG = mg?.fats_saturated ?? m?.saturated_fat_g ?? m?.SatFat;
+  if (typeof satG === 'number' && Number.isFinite(satG) && satG > 0) return satG;
+  const satMg = mg?.saturated_fat_mg ?? m?.saturated_fat_mg;
+  if (typeof satMg === 'number' && Number.isFinite(satMg) && satMg > 0) return satMg / 1000;
+  return 0;
+}
+
+/** Омега-3 (г / 100 г): приводит FOOD_DB мг и 6 позиций с граммами к единой шкале (г). */
+export function getOmega3Grams(food: FoodItem): number {
+  const m = food.micros as AnyRec;
+  const mg = food.macro_100g as AnyRec;
+  const raw = m?.Omega3 ?? mg?.omega_3_mg ?? m?.omega_3_mg;
+  if (!(typeof raw === 'number' && Number.isFinite(raw) && raw > 0)) return 0;
+  if (OMEGA3_GRAM_LITERAL_IDS.has(food.id) && raw <= 25) return raw;
+  return raw / 1000;
+}
+
+/** Дневная норма (RDA) с учётом пола (напр., железо: М 8 мг, Ж 18 мг). */
+export function getMicroRda(key: string, sex: 'male' | 'female' | 'other' = 'male'): number | undefined {
+  if (key === 'Fe') return sex === 'female' ? 18 : 8;
+  const BASE_RDA: Record<string, number> = {
+    Ca: 1000,
+    Mg: sex === 'female' ? 320 : 400,
+    Zn: sex === 'female' ? 8 : 11,
+    Se: 55,
+    K: 3500,
+    P: 700,
+    VitC: 90,
+    VitD: 15,
+    VitE: 15,
+    VitA: sex === 'female' ? 700 : 900,
+    VitK: sex === 'female' ? 90 : 120,
+    VitB1: 1.2,
+    VitB2: 1.3,
+    VitB3: 16,
+    VitB5: 5,
+    VitB6: 1.3,
+    VitB9: 400,
+    VitB12: 2.4,
+    Iodine: 150,
+    Omega3: 1.6,
+    Fiber: sex === 'female' ? 25 : 35,
+  };
+  return BASE_RDA[key];
+}
+
+/** Верхний предел / Safe Level из единого реестра NUTRIENT_LIMITS_V2 (если применимо). */
+export function getMicroUpperLimit(key: string): number | undefined {
+  const LIMIT_KEY_MAP: Record<string, string> = {
+    VitA: 'vitamin_a',
+    VitC: 'vitamin_c',
+    VitE: 'vitamin_e',
+    VitB6: 'vitamin_b6',
+    Zn: 'zinc',
+    Se: 'selenium',
+    Ca: 'calcium',
+    Fe: 'iron',
+    Iodine: 'iodine',
+  };
+  if (key === 'Na' || key === 'Sodium') return 2300;
+  if (key === 'Cholesterol') return 300;
+  if (key === 'VitD') return 100; // 4000 IU = 100 mcg
+  const mapped = LIMIT_KEY_MAP[key];
+  return mapped && NUTRIENT_LIMITS_V2[mapped] ? NUTRIENT_LIMITS_V2[mapped].value : undefined;
+}
 
 /**
  * Канонический ключ микронутриента по любому алиасу (`iron_mg` → `Fe`,

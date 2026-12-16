@@ -20,7 +20,7 @@
  * @module nutrition-tracker-engine
  */
 
-import { localIsoDate, localIsoDateOffset } from '../core/local-date';
+import { localIsoDate, localIsoDateOffset, parseLocalIsoDate } from '../core/local-date';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Types
@@ -139,17 +139,20 @@ export function loadFoodLog(): FoodEntry[] {
 
 function saveFoodLog(entries: FoodEntry[]) {
   entries.sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time));
-  try { localStorage.setItem(FOOD_KEY, JSON.stringify(entries.slice(-1000))); } catch {}
+  try { localStorage.setItem(FOOD_KEY, JSON.stringify(entries.slice(0, 1000))); } catch {}
 }
 
 export function addFood(entry: Omit<FoodEntry, 'id'>): FoodEntry[] {
-  if (!isFinite(entry.kcal) || entry.kcal < 0) entry.kcal = 0;
-  if (!isFinite(entry.protein) || entry.protein < 0) entry.protein = 0;
-  if (!isFinite(entry.fat) || entry.fat < 0) entry.fat = 0;
-  if (!isFinite(entry.carbs) || entry.carbs < 0) entry.carbs = 0;
-  if (!isFinite(entry.amount) || entry.amount < 0) entry.amount = 100;
+  const safe: Omit<FoodEntry, 'id'> = {
+    ...entry,
+    kcal: isFinite(entry.kcal) && entry.kcal >= 0 ? entry.kcal : 0,
+    protein: isFinite(entry.protein) && entry.protein >= 0 ? entry.protein : 0,
+    fat: isFinite(entry.fat) && entry.fat >= 0 ? entry.fat : 0,
+    carbs: isFinite(entry.carbs) && entry.carbs >= 0 ? entry.carbs : 0,
+    amount: isFinite(entry.amount) && entry.amount >= 0 ? entry.amount : 100,
+  };
   const entries = loadFoodLog();
-  entries.push({ ...entry, id: 'food_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) });
+  entries.push({ ...safe, id: 'food_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) });
   saveFoodLog(entries);
   return entries;
 }
@@ -276,7 +279,7 @@ export function getNutritionStats(targets?: MacroTargets): NutritionStats | null
   let streak = 0;
   const allFood = loadFoodLog();
   const dates = [...new Set(allFood.map(f => f.date))].sort().reverse();
-  const todayDate = new Date(today);
+  const todayDate = parseLocalIsoDate(today) ?? new Date();
   for (let i = 0; i < dates.length; i++) {
     const expected = new Date(todayDate);
     expected.setDate(expected.getDate() - i);

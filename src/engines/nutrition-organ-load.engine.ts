@@ -122,10 +122,13 @@ export function calcOrganLoad(input: OrganLoadInput): OrganLoadResult {
   const num = (v: number | undefined, fallback: number): number =>
     typeof v === 'number' && Number.isFinite(v) ? v : fallback;
 
-  const bw = num(input.bodyWeightKg, 70) || 70;
-  const ht = num(input.heightCm, 175);
+  const pos = (v: number | undefined, fallback: number): number =>
+    typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : fallback;
+
+  const bw = pos(input.bodyWeightKg, 70);
+  const ht = pos(input.heightCm, 175);
   const bmi = calcBMI(bw, ht);
-  const lbm = num(input.leanMassKg, bw * 0.75);
+  const lbm = pos(input.leanMassKg, bw * 0.75);
   const p = num(input.proteinG, 0);
   const f = num(input.fatG, 0);
   const sf = num(input.satFatG, f * 0.3);
@@ -263,11 +266,11 @@ export function calcOrganLoad(input: OrganLoadInput): OrganLoadResult {
   // 7. ADIPOSE (Анаболическая)
   // ════════════════════════════════════
   const bfEst = Math.max(5, Math.min(35, (bmi - 18) * 1.2)); // BMI → BF% estimate
-  const lbmEst = bw * (1 - bfEst / 100);
-  const tdeeEst   = Math.round(lbmEst * 30 + (bw - lbmEst) * 8 + trainH * 200); // LBM-aware TDEE
-  const surplus   = totalKcal - tdeeEst;
+  const lbmEst = Math.max(25, input.leanMassKg && input.leanMassKg > 0 ? lbm : bw * (1 - bfEst / 100));
+  const tdeeEst = Math.max(800, Math.round(lbmEst * 30 + Math.max(0, bw - lbmEst) * 8 + trainH * 200)); // LBM-aware TDEE
+  const surplus = totalKcal - tdeeEst;
   const storageRH = surplus > 0 ? +(surplus / 184.8).toFixed(2) : 0;   // г жира/ч: surplus(kcal/day) / 7700(kcal/kg) * 1000(g/kg) / 24(h)
-  const adScore   = clamp(surplus <= 0 ? 0 : (surplus / (tdeeEst * 0.005)) * (bmi > 30 ? 1.3 : 1), 0, 100);
+  const adScore = clamp(surplus <= 0 ? 0 : (surplus / Math.max(1, tdeeEst * 0.005)) * (bmi > 30 ? 1.3 : 1), 0, 100);
 
   let adAdvice = 'Энергобаланс в норме или дефицит.';
   if (surplus > 500) adAdvice = `Профицит +${Math.round(surplus)} ккал — активный липогенез (~${storageRH} г жира/ч). Контролируйте композицию тела каждые 2 нед.`;
