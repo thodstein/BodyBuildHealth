@@ -6,10 +6,16 @@
  * показывать «сохранено», когда запись не легла (invalid / нет места).
  *
  * После успешного парса статус показывает ОДНУ сводку (программ, недель,
- * сессий, подходов) и явный список потерь формата: суперсеты и тип блока в
- * CSV/XLSX не передаются. Числа берутся только из распарсенной программы —
- * чего парсер не сообщает (сколько в файле было суперсетов), помечается как
- * «нет данных», а не выдумывается.
+ * сессий, подходов) и явный список потерь формата: направление программы
+ * (всегда ББ), роли/тип блоков (всегда «аксессуар») и суперсеты в CSV/XLSX не
+ * передаются. Числа берутся только из распарсенной программы — чего парсер не
+ * сообщает (сколько в файле было суперсетов), помечается как «нет данных», а не
+ * выдумывается.
+ *
+ * Статус можно поднять в родителя (`status` + `onStatusChange`): карточка
+ * размонтируется при переходе пустой ветки в список программ, и без этого
+ * отчёт импорта терялся бы. Без новых пропов работает как раньше (внутренний
+ * state).
  */
 import React, { useRef, useState } from 'react';
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
@@ -31,16 +37,34 @@ interface ImportSummary {
 
 /** Потеря формата CSV/XLSX: что не переносится и почему это видно пользователю. */
 interface ImportLoss {
-  key: 'supersets' | 'block-type' | 'error-rows';
+  key: 'supersets' | 'block-type' | 'roles' | 'direction' | 'error-rows';
   text: string;
 }
 
-type Status = { tone: 'ok'; summary: ImportSummary; losses: ImportLoss[] } | { tone: 'error'; text: string };
+export type ManualImportStatus =
+  { tone: 'ok'; summary: ImportSummary; losses: ImportLoss[] } | { tone: 'error'; text: string };
 
-export const ManualImportCard: React.FC<{ onImported: (program: UserProgram) => void }> = ({ onImported }) => {
+interface ManualImportCardProps {
+  onImported: (program: UserProgram) => void;
+  /** Controlled-статус (поднят в ProgramManagerPanel): переживает размонтирование карточки. */
+  status?: ManualImportStatus | null;
+  onStatusChange?: (status: ManualImportStatus | null) => void;
+}
+
+export const ManualImportCard: React.FC<ManualImportCardProps> = ({
+  onImported,
+  status: statusProp,
+  onStatusChange,
+}) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<Status | null>(null);
+  const [innerStatus, setInnerStatus] = useState<ManualImportStatus | null>(null);
+  const controlled = statusProp !== undefined || onStatusChange !== undefined;
+  const status = controlled ? (statusProp ?? null) : innerStatus;
+  const setStatus = (next: ManualImportStatus | null) => {
+    if (!controlled) setInnerStatus(next);
+    onStatusChange?.(next);
+  };
   // Свёрнута по умолчанию: карточка нужна раз в жизни, а на первом экране держала
   // ~120px описания формата. Кнопка «📂» остаётся доступной и в свёрнутой строке.
   const [open, setOpen] = useState(false);
@@ -86,16 +110,30 @@ export const ManualImportCard: React.FC<{ onImported: (program: UserProgram) => 
       );
       // Потери формата показываются одним списком; чисел не выдумываем: парсер
       // не сообщает, сколько в файле было суперсетов, — это «нет данных».
+      // Направление в файле не выводится (`manual-import.ts`: meta.direction и
+      // body.direction всегда 'bb'), тип/роль блока — всегда accessory.
       const losses: ImportLoss[] = [
         {
           key: 'supersets',
           text: 'Суперсеты не переносятся — связь блоков в CSV/XLSX не читается (сколько их было в файле: нет данных).',
+        },
+        {
+          key: 'direction',
+          text:
+            'Направление программы не переносится: любая программа из CSV/XLSX сохраняется как ББ-программа — ' +
+            'ПЛ, армрестлинг, единоборства и гибрид не читаются (исходное направление в файле: нет данных).',
         },
       ];
       if (blocks > 0) {
         losses.push({
           key: 'block-type',
           text: `Тип блока не переносится: ${ruCount(blocks, RU_BLOCKS)} → «аксессуар».`,
+        });
+        losses.push({
+          key: 'roles',
+          text:
+            `Роль блока не переносится: основной/аксессуар в CSV/XLSX не читается — ` +
+            `все ${ruCount(blocks, RU_BLOCKS)} → «аксессуар» (сколько было основными в файле: нет данных).`,
         });
       }
       const errorRows = 0; // успешный парс ошибок строк не содержит: они отменяют импорт
@@ -277,8 +315,8 @@ export const ManualImportCard: React.FC<{ onImported: (program: UserProgram) => 
 
       {open && (
         <div style={{ fontSize: 10, color: DIM, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
-          Программа сохранится в «Мои программы». Суперсеты и тип блока в CSV/XLSX не передаются — после импорта их
-          можно проставить в редакторе.
+          Программа сохранится в «Мои программы». Направление (импортируется как ББ-программа), роли и тип блоков
+          («аксессуар») и суперсеты в CSV/XLSX не передаются — после импорта проверьте программу в редакторе.
         </div>
       )}
     </section>

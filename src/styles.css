@@ -6855,6 +6855,15 @@ html:not([data-theme='light']):not([data-apk-theme='light']) textarea::placehold
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* Глобальный «анти-nowrap» для `.training-screen button` (секция 3 styles.css)
+     с `!important` переносил заголовок «Как работает ручной конструктор» в 4
+     строки: строка онбординга в web росла до 64 dp против 54 dp в APK. Возвращаем
+     норму точечно — только для свёрнутой строки онбординга. */
+  .manual-constructor .manual-onboard[data-manual-onboard='collapsed'] > div.manual-onboard-row button span {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
   .manual-constructor .manual-onboard[data-manual-onboard='expanded'] {
     padding: 10px;
   }

@@ -134,7 +134,7 @@ import {
   ONE_LINE,
 } from './ManualUI';
 import { ManualLibraryGallery } from './ManualLibraryGallery';
-import { ManualImportCard } from './ManualImportCard';
+import { ManualImportCard, type ManualImportStatus } from './ManualImportCard';
 import { ManualBackupCard } from './ManualBackupCard';
 import { buildProgramIcs, downloadIcs } from './ManualExport';
 import { EditorPopupSelect } from './EditorPopup';
@@ -824,6 +824,10 @@ export const ProgramManagerPanel: React.FC = () => {
     } catch {}
   }, [quickTplCollapsed]);
   const [emptyQuickExpanded, setEmptyQuickExpanded] = useState(false);
+  // Отчёт импорта CSV/XLSX поднят сюда: после первого импорта empty-state
+  // размонтируется вместе со своей карточкой, а статус должен остаться виден
+  // в обычной ветке (карточка получает его через status/onStatusChange).
+  const [manualImportStatus, setManualImportStatus] = useState<ManualImportStatus | null>(null);
   const [icsHour, setIcsHour] = useState(9);
   const [icsDur, setIcsDur] = useState(75);
   const [exportBusy, setExportBusy] = useState<string | null>(null);
@@ -2592,7 +2596,11 @@ export const ProgramManagerPanel: React.FC = () => {
           );
         })()}
 
-        <ManualImportCard onImported={handleManualImport} />
+        <ManualImportCard
+          onImported={handleManualImport}
+          status={manualImportStatus}
+          onStatusChange={setManualImportStatus}
+        />
         <ManualBackupCard onRestored={handleManualBackupRestored} />
 
         <div className="manual-load" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -2864,7 +2872,11 @@ export const ProgramManagerPanel: React.FC = () => {
         </div>
       </div>
 
-      <ManualImportCard onImported={handleManualImport} />
+      <ManualImportCard
+        onImported={handleManualImport}
+        status={manualImportStatus}
+        onStatusChange={setManualImportStatus}
+      />
       <ManualBackupCard onRestored={handleManualBackupRestored} />
 
       {/* Saved list */}

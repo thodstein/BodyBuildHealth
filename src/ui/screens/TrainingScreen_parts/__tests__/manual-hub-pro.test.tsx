@@ -86,6 +86,16 @@ describe('импорт CSV: что перенеслось и что потеря
     expect(losses.some((text) => text.includes('Тип блока не переносится'))).toBe(true);
     // Тип блока известен по распарсенным блокам — 2 блока.
     expect(losses.some((text) => text.includes('2 блока'))).toBe(true);
+    // Парсер всегда пишет direction: 'bb' и type/role: 'accessory' — потери
+    // направления и ролей тоже видны отдельными пунктами.
+    const directionLoss = status.querySelector('[data-import-loss="direction"]');
+    expect(directionLoss?.textContent).toContain('Направление программы не переносится');
+    expect(directionLoss?.textContent).toContain('ББ-программа');
+    expect(directionLoss?.textContent).toContain('нет данных');
+    const rolesLoss = status.querySelector('[data-import-loss="roles"]');
+    expect(rolesLoss?.textContent).toContain('Роль блока не переносится');
+    expect(rolesLoss?.textContent).toContain('аксессуар');
+    expect(rolesLoss?.textContent).toContain('нет данных');
     expect(onImported).toHaveBeenCalledTimes(1);
   });
 

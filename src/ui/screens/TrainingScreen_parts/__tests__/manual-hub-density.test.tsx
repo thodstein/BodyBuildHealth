@@ -191,4 +191,18 @@ describe('структурный сторож CSS (не поведение: ма
     const unscoped = preludes.filter((sel) => !sel.startsWith('html.app-native'));
     expect(unscoped, 'селекторы без html.app-native в секции MANUAL DENSITY').toEqual([]);
   });
+
+  it('styles.css: свёрнутая строка онбординга удерживает nowrap (web = APK 54 dp)', () => {
+    // Секция 3 styles.css (`.training-screen button { white-space: normal !important }`)
+    // переносила заголовок онбординга в 4 строки: строка росла 44 → 54, карточка
+    // 54 → 64 dp в web против 54 dp в APK. Точечный override обязан быть.
+    const css = readFileSync('src/styles.css', 'utf8');
+    const rule = css.match(
+      /\.manual-constructor \.manual-onboard\[data-manual-onboard='collapsed'\] > div\.manual-onboard-row button span\s*\{([^}]*)\}/,
+    );
+    expect(rule, 'нет nowrap-override для свёрнутой строки онбординга').toBeTruthy();
+    expect(rule![1]).toMatch(/white-space:\s*nowrap\s*!important/);
+    expect(rule![1]).toMatch(/overflow:\s*hidden\s*!important/);
+    expect(rule![1]).toMatch(/text-overflow:\s*ellipsis\s*!important/);
+  });
 });
