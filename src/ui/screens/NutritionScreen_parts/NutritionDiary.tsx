@@ -15,7 +15,7 @@ import { useDiarySearch } from './diary/hooks/useDiarySearch';
 import { useDiaryMealTypes } from './diary/hooks/useDiaryMealTypes';
 import { useDiaryQueue } from './diary/hooks/useDiaryQueue';
 import { useDiaryDay } from './diary/hooks/useDiaryDay';
-import { useDiaryDayOps } from './diary/hooks/useDiaryDayOps';
+import { useDiaryDayOps, type DiaryConfirmRequest } from './diary/hooks/useDiaryDayOps';
 import { useDiaryPresets } from './diary/hooks/useDiaryPresets';
 
 // Extracted components
@@ -114,6 +114,10 @@ export const NutritionDiary: React.FC<{
     favoriteFoods,
     recentFoods,
   } = useDiaryDay({ diaryData, refreshKey });
+  const [pendingConfirm, setPendingConfirm] = useState<DiaryConfirmRequest | null>(null);
+  const requestConfirm = useCallback((req: DiaryConfirmRequest) => {
+    setPendingConfirm(req);
+  }, []);
   const isToday = selectedDate === localIsoDate();
   const {
     ocrText,
@@ -174,6 +178,7 @@ export const NutritionDiary: React.FC<{
     showToast,
     bumpRefresh,
     setShowBarcode,
+    requestConfirm,
   });
   const {
     editItem,
@@ -206,7 +211,7 @@ export const NutritionDiary: React.FC<{
     saveTriggers,
     importFromPlan,
     fillDayMicros,
-  } = useDiaryDayOps({ diaryData, selectedDate, saveDiary, showToast, safeSet });
+  } = useDiaryDayOps({ diaryData, selectedDate, saveDiary, showToast, safeSet, requestConfirm });
   const {
     dayPresets,
     mealPresets,
@@ -284,8 +289,13 @@ export const NutritionDiary: React.FC<{
       !!presetDialog ||
       dayPresetDialogOpen ||
       clearDayConfirmOpen ||
-      clearDiaryConfirmOpen,
+      clearDiaryConfirmOpen ||
+      !!pendingConfirm,
     () => {
+      if (pendingConfirm) {
+        setPendingConfirm(null);
+        return;
+      }
       if (clearDiaryConfirmOpen) {
         setClearDiaryConfirmOpen(false);
         return;
@@ -696,9 +706,9 @@ export const NutritionDiary: React.FC<{
             <span style={{ fontSize: 13, fontWeight: 800, letterSpacing: -0.2 }}>{t.label}</span>
             <span
               style={{
-                fontSize: 8,
+                fontSize: 10,
                 fontWeight: 600,
-                color: tab === t.key ? t.color + 'b0' : 'rgba(255,255,255,0.35)',
+                color: tab === t.key ? t.color + 'b0' : 'rgba(255,255,255,0.45)',
                 textTransform: 'uppercase',
                 letterSpacing: 0.5,
               }}
@@ -1166,7 +1176,7 @@ export const NutritionDiary: React.FC<{
                           key={key}
                           style={{ padding: '4px 6px', borderRadius: 7, background: 'rgba(255,255,255,0.04)' }}
                         >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 8 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
                             <span style={{ color: 'rgba(255,255,255,0.75)' }}>{info.name}</span>
                             <span style={{ color: pct >= 80 ? '#22c55e' : '#f59e0b', fontWeight: 700 }}>
                               {Math.round(value * 10) / 10} {info.unit}
@@ -1184,7 +1194,7 @@ export const NutritionDiary: React.FC<{
                               }}
                             />
                           </div>
-                          <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>
+                          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.48)', marginTop: 2 }}>
                             {pct}% от ориентира
                           </div>
                         </div>
@@ -1887,23 +1897,27 @@ export const NutritionDiary: React.FC<{
                   const reader = new FileReader();
                   reader.onload = (ev) => {
                     const json = ev.target?.result as string;
+                    const applyImport = () => {
+                      const result = importDiaryJSON(json);
+                      if (result.success) {
+                        setDiaryData(readDiaryV2());
+                        bumpRefresh();
+                        showToast('✅ Импорт дневника завершён');
+                      } else {
+                        setStorageError('Ошибка импорта: ' + result.error);
+                      }
+                    };
                     // FIX (аудит NUT-29): повторный импорт молча удваивал дневник.
-                    if (
-                      Object.keys(diaryData).length > 0 &&
-                      !window.confirm(
-                        `В дневнике уже ${Object.keys(diaryData).length} дн. Импорт ДОБАВИТ записи к существующим (возможны дубликаты). Продолжить?`,
-                      )
-                    ) {
+                    if (Object.keys(diaryData).length > 0) {
+                      requestConfirm({
+                        title: 'Импорт дневника JSON',
+                        body: `В дневнике уже ${Object.keys(diaryData).length} дн. Импорт ДОБАВИТ записи к существующим (возможны дубликаты). Продолжить?`,
+                        confirmLabel: 'Импортировать',
+                        onConfirm: applyImport,
+                      });
                       return;
                     }
-                    const result = importDiaryJSON(json);
-                    if (result.success) {
-                      setDiaryData(readDiaryV2());
-                      bumpRefresh();
-                      showToast('✅ Импорт дневника завершён');
-                    } else {
-                      setStorageError('Ошибка импорта: ' + result.error);
-                    }
+                    applyImport();
                   };
                   reader.readAsText(file);
                 }
@@ -2398,6 +2412,96 @@ export const NutritionDiary: React.FC<{
                 }}
               >
                 🗑 Удалить всё
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {pendingConfirm && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-label={pendingConfirm.title}
+          className="nd-confirm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPendingConfirm(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setPendingConfirm(null);
+          }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            background: 'rgba(0,0,0,0.75)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <div
+            className="nd-confirm-sheet"
+            style={{
+              width: '100%',
+              maxWidth: 360,
+              padding: 20,
+              borderRadius: 20,
+              background: 'linear-gradient(135deg, #1a1c26 0%, #18181b 100%)',
+              border: '1px solid rgba(251,191,36,0.28)',
+              boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+              backdropFilter: 'blur(20px)',
+            }}
+          >
+            <div style={{ fontSize: 14, fontWeight: 800, color: pendingConfirm.danger ? '#ef4444' : '#fbbf24', marginBottom: 8 }}>
+              {pendingConfirm.title}
+            </div>
+            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.78)', lineHeight: 1.5, marginBottom: 16 }}>
+              {pendingConfirm.body}
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => setPendingConfirm(null)}
+                className="nd-confirm-cancel"
+                style={{
+                  flex: 1,
+                  padding: '11px',
+                  borderRadius: 12,
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  background: 'rgba(255,255,255,0.04)',
+                  color: '#fff',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  minHeight: 48,
+                }}
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = pendingConfirm.onConfirm;
+                  setPendingConfirm(null);
+                  fn();
+                }}
+                className="nd-confirm-go"
+                style={{
+                  flex: 1,
+                  padding: '11px',
+                  borderRadius: 12,
+                  border: 'none',
+                  background: pendingConfirm.danger
+                    ? 'linear-gradient(135deg,#ef4444,#dc2626)'
+                    : 'linear-gradient(135deg,#00e68a,#00b8d4)',
+                  color: pendingConfirm.danger ? '#fff' : '#0b0e14',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  minHeight: 48,
+                }}
+              >
+                {pendingConfirm.confirmLabel || 'Продолжить'}
               </button>
             </div>
           </div>

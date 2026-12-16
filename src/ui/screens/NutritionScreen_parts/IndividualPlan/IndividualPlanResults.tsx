@@ -1239,7 +1239,7 @@ export const IndividualPlanResults: React.FC = () => {
                           >
                             <div
                               style={{
-                                fontSize: 8,
+                                fontSize: 10,
                                 color: 'rgba(255,255,255,0.55)',
                                 fontWeight: 700,
                                 letterSpacing: '0.3px',
@@ -1576,13 +1576,13 @@ export const IndividualPlanResults: React.FC = () => {
                     </span>
                     <span
                       style={{
-                        fontSize: 8,
+                        fontSize: 10,
                         fontWeight: 700,
                         color: isSelected
-                          ? 'rgba(0,0,0,0.55)'
+                          ? 'rgba(0,0,0,0.65)'
                           : isTrain
                             ? 'rgba(34,197,94,0.9)'
-                            : 'rgba(255,255,255,0.36)',
+                            : 'rgba(255,255,255,0.42)',
                         letterSpacing: '0.3px',
                       }}
                     >
@@ -1783,7 +1783,7 @@ export const IndividualPlanResults: React.FC = () => {
                   padding: '6px',
                   borderRadius: 8,
                   cursor: 'pointer',
-                  fontSize: 8,
+                  fontSize: 10,
                   fontWeight: 600,
                   width: '100%',
                   background: planView === 'calendar' ? 'rgba(139,92,246,0.15)' : '#202023',
@@ -2005,7 +2005,7 @@ export const IndividualPlanResults: React.FC = () => {
                     }}
                   >
                     <div
-                      style={{ fontSize: 8, color: 'rgba(255,255,255,0.55)', fontWeight: 600, letterSpacing: '0.2px' }}
+                      style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', fontWeight: 600, letterSpacing: '0.2px' }}
                     >
                       {lab}
                     </div>

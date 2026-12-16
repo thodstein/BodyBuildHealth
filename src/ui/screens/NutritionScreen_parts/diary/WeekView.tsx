@@ -520,7 +520,7 @@ export const WeekView: React.FC<WeekViewProps> = ({
                     {isToday && (
                       <span
                         style={{
-                          fontSize: 8,
+                          fontSize: 10,
                           color: '#00e68a',
                           background: 'rgba(0,230,138,0.12)',
                           padding: '2px 6px',
@@ -535,7 +535,7 @@ export const WeekView: React.FC<WeekViewProps> = ({
                     {isSelected && !isToday && (
                       <span
                         style={{
-                          fontSize: 8,
+                          fontSize: 10,
                           color: '#a78bfa',
                           background: 'rgba(167,139,250,0.12)',
                           padding: '2px 6px',
@@ -550,8 +550,8 @@ export const WeekView: React.FC<WeekViewProps> = ({
                     {d.meals === 0 && (
                       <span
                         style={{
-                          fontSize: 8,
-                          color: 'rgba(255,255,255,0.3)',
+                          fontSize: 10,
+                          color: 'rgba(255,255,255,0.35)',
                           background: 'rgba(255,255,255,0.04)',
                           padding: '2px 6px',
                           borderRadius: 999,

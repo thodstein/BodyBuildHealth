@@ -420,7 +420,7 @@ export const RecipesTabModern: React.FC = () => {
             >
               <div
                 style={{
-                  fontSize: 8,
+                  fontSize: 10,
                   color: 'rgba(255,255,255,0.55)',
                   letterSpacing: 0.3,
                   textTransform: 'uppercase',
@@ -430,7 +430,7 @@ export const RecipesTabModern: React.FC = () => {
                 {s.k}
               </div>
               <div style={{ fontSize: 18, fontWeight: 800, color: s.col, marginTop: 2 }}>{s.v}</div>
-              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)' }}>{s.sub}</div>
+              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)' }}>{s.sub}</div>
             </div>
           ))}
         </div>
@@ -570,7 +570,7 @@ export const RecipesTabModern: React.FC = () => {
                               style={{
                                 padding: '2px 6px',
                                 borderRadius: 999,
-                                fontSize: 8,
+                                fontSize: 10,
                                 background: 'rgba(255,255,255,0.04)',
                                 color: 'rgba(255,255,255,0.65)',
                                 border: '1px solid rgba(255,255,255,0.06)',
@@ -580,7 +580,7 @@ export const RecipesTabModern: React.FC = () => {
                             </span>
                           ))}{' '}
                           {r.ingredients.length > 4 && (
-                            <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.4)' }}>
+                            <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>
                               +{r.ingredients.length - 4}
                             </span>
                           )}
@@ -725,9 +725,9 @@ export const RecipesTabModern: React.FC = () => {
         <div style={{ marginTop: 10 }}>
           <div
             style={{
-              fontSize: 8,
+              fontSize: 10,
               fontWeight: 700,
-              color: 'rgba(255,255,255,0.45)',
+              color: 'rgba(255,255,255,0.5)',
               letterSpacing: 0.6,
               textTransform: 'uppercase',
               marginBottom: 6,
@@ -747,9 +747,9 @@ export const RecipesTabModern: React.FC = () => {
         <div style={{ marginTop: 10 }}>
           <div
             style={{
-              fontSize: 8,
+              fontSize: 10,
               fontWeight: 700,
-              color: 'rgba(255,255,255,0.45)',
+              color: 'rgba(255,255,255,0.5)',
               letterSpacing: 0.6,
               textTransform: 'uppercase',
               marginBottom: 6,
@@ -782,37 +782,52 @@ export const RecipesTabModern: React.FC = () => {
         </div>
 
         <div style={{ marginTop: 10, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <span
               style={{
-                fontSize: 8,
+                fontSize: 10,
                 fontWeight: 700,
-                color: 'rgba(255,255,255,0.45)',
+                color: 'rgba(255,255,255,0.5)',
                 letterSpacing: 0.6,
                 textTransform: 'uppercase',
               }}
             >
               Сортировка
             </span>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              style={{
-                padding: '6px 10px',
-                minHeight: 44,
-                borderRadius: 8,
-                background: '#202023',
-                border: '1px solid rgba(255,255,255,0.07)',
-                color: '#fff',
-                fontSize: 11,
-                outline: 'none',
-              }}
-            >
-              <option value="usefulness">💚 По полезности</option>
-              <option value="protein">🥩 По белку</option>
-              <option value="kcal">🔥 По калориям</option>
-              <option value="prep">⏱ По времени</option>
-            </select>
+            <div role="radiogroup" aria-label="Сортировка рецептов" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {(
+                [
+                  { id: 'usefulness', label: '💚 Полезность' },
+                  { id: 'protein', label: '🥩 По белку' },
+                  { id: 'kcal', label: '🔥 По калориям' },
+                  { id: 'prep', label: '⏱ По времени' },
+                ] as const
+              ).map((opt) => {
+                const active = sortBy === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setSortBy(opt.id as any)}
+                    style={{
+                      padding: '6px 10px',
+                      minHeight: 44,
+                      borderRadius: 8,
+                      background: active ? 'rgba(0,230,138,0.14)' : '#202023',
+                      border: active ? '1px solid rgba(0,230,138,0.35)' : '1px solid rgba(255,255,255,0.07)',
+                      color: active ? '#00e68a' : 'rgba(255,255,255,0.8)',
+                      fontSize: 12,
+                      fontWeight: active ? 700 : 500,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <button
             onClick={() => setShowAdvanced(!showAdvanced)}
@@ -894,7 +909,7 @@ export const RecipesTabModern: React.FC = () => {
             <div>
               <div
                 style={{
-                  fontSize: 8,
+                  fontSize: 10,
                   fontWeight: 700,
                   color: 'rgba(255,255,255,0.5)',
                   letterSpacing: 0.4,
@@ -929,7 +944,7 @@ export const RecipesTabModern: React.FC = () => {
             <div>
               <div
                 style={{
-                  fontSize: 8,
+                  fontSize: 10,
                   fontWeight: 700,
                   color: 'rgba(255,255,255,0.5)',
                   letterSpacing: 0.4,
@@ -974,7 +989,7 @@ export const RecipesTabModern: React.FC = () => {
             <div>
               <div
                 style={{
-                  fontSize: 8,
+                  fontSize: 10,
                   fontWeight: 700,
                   color: 'rgba(255,255,255,0.5)',
                   letterSpacing: 0.4,
@@ -1026,7 +1041,7 @@ export const RecipesTabModern: React.FC = () => {
           📚 Коллекции BB{' '}
           <span
             style={{
-              fontSize: 8,
+              fontSize: 10,
               padding: '2px 6px',
               borderRadius: 999,
               background: 'rgba(0,230,138,0.10)',
@@ -1074,17 +1089,17 @@ export const RecipesTabModern: React.FC = () => {
                   <span
                     style={{
                       marginLeft: 'auto',
-                      fontSize: 8,
+                      fontSize: 10,
                       padding: '2px 6px',
                       borderRadius: 999,
                       background: 'rgba(255,255,255,0.06)',
-                      color: 'rgba(255,255,255,0.5)',
+                      color: 'rgba(255,255,255,0.55)',
                     }}
                   >
                     {recs.length} рец.
                   </span>
                 </div>
-                <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)' }}>
+                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>
                   {col.desc} • {totalKcal} ккал • Б{totalP}г
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
@@ -1092,7 +1107,7 @@ export const RecipesTabModern: React.FC = () => {
                     <span
                       key={r.name}
                       style={{
-                        fontSize: 8,
+                        fontSize: 10,
                         padding: '2px 6px',
                         borderRadius: 999,
                         background: 'rgba(255,255,255,0.04)',
@@ -1218,7 +1233,7 @@ export const RecipesTabModern: React.FC = () => {
                 <div style={{ position: 'absolute', top: 8, left: 8, display: 'flex', gap: 4 }}>
                   <span
                     style={{
-                      fontSize: 7,
+                      fontSize: 10,
                       fontWeight: 700,
                       padding: '3px 6px',
                       borderRadius: 999,
@@ -1232,7 +1247,7 @@ export const RecipesTabModern: React.FC = () => {
                   {r.batchFriendly && (
                     <span
                       style={{
-                        fontSize: 7,
+                        fontSize: 10,
                         fontWeight: 700,
                         padding: '3px 6px',
                         borderRadius: 999,
@@ -1276,7 +1291,7 @@ export const RecipesTabModern: React.FC = () => {
                   {flavorIcon(r.flavorProfile) && (
                     <span
                       style={{
-                        fontSize: 9,
+                        fontSize: 10,
                         padding: '3px 6px',
                         borderRadius: 999,
                         background: 'rgba(255,255,255,0.06)',
@@ -1289,7 +1304,7 @@ export const RecipesTabModern: React.FC = () => {
                   {isBB && (
                     <span
                       style={{
-                        fontSize: 7,
+                        fontSize: 10,
                         fontWeight: 800,
                         padding: '3px 6px',
                         borderRadius: 999,
@@ -1306,11 +1321,11 @@ export const RecipesTabModern: React.FC = () => {
                     position: 'absolute',
                     bottom: 8,
                     right: 8,
-                    fontSize: 8,
+                    fontSize: 10,
                     padding: '2px 6px',
                     borderRadius: 999,
                     background: 'rgba(0,0,0,0.35)',
-                    color: 'rgba(255,255,255,0.7)',
+                    color: 'rgba(255,255,255,0.75)',
                     border: '1px solid rgba(255,255,255,0.08)',
                   }}
                 >
@@ -1336,7 +1351,7 @@ export const RecipesTabModern: React.FC = () => {
                   </span>
                   <span
                     style={{
-                      fontSize: 8,
+                      fontSize: 10,
                       fontWeight: 700,
                       padding: '3px 7px',
                       borderRadius: 999,
@@ -1350,7 +1365,7 @@ export const RecipesTabModern: React.FC = () => {
                   {r.batchFriendly && (
                     <span
                       style={{
-                        fontSize: 7,
+                        fontSize: 10,
                         fontWeight: 700,
                         padding: '3px 6px',
                         borderRadius: 999,
@@ -1365,7 +1380,7 @@ export const RecipesTabModern: React.FC = () => {
                   {isMass && (
                     <span
                       style={{
-                        fontSize: 7,
+                        fontSize: 10,
                         fontWeight: 700,
                         padding: '3px 6px',
                         borderRadius: 999,
@@ -1380,7 +1395,7 @@ export const RecipesTabModern: React.FC = () => {
                   {isCut && (
                     <span
                       style={{
-                        fontSize: 7,
+                        fontSize: 10,
                         fontWeight: 700,
                         padding: '3px 6px',
                         borderRadius: 999,
@@ -1466,9 +1481,9 @@ export const RecipesTabModern: React.FC = () => {
                     >
                       <div
                         style={{
-                          fontSize: 7,
+                          fontSize: 10,
                           fontWeight: 700,
-                          color: 'rgba(255,255,255,0.45)',
+                          color: 'rgba(255,255,255,0.5)',
                           letterSpacing: 0.4,
                           textTransform: 'uppercase',
                         }}
@@ -1477,7 +1492,7 @@ export const RecipesTabModern: React.FC = () => {
                       </div>
                       <div style={{ fontSize: 13, fontWeight: 800, color: b.col }}>
                         {b.v}
-                        <span style={{ fontSize: 8, fontWeight: 600, opacity: 0.7 }}>{b.sub || ''}</span>
+                        <span style={{ fontSize: 10, fontWeight: 600, opacity: 0.7 }}>{b.sub || ''}</span>
                       </div>
                     </div>
                   ))}
@@ -1508,9 +1523,9 @@ export const RecipesTabModern: React.FC = () => {
                   </div>
                   <span
                     style={{
-                      fontSize: 8,
+                      fontSize: 10,
                       fontWeight: 700,
-                      color: proteinPct >= 30 ? '#00e68a' : 'rgba(255,255,255,0.5)',
+                      color: proteinPct >= 30 ? '#00e68a' : 'rgba(255,255,255,0.55)',
                     }}
                   >
                     {proteinPct.toFixed(0)}% белка
@@ -1547,7 +1562,7 @@ export const RecipesTabModern: React.FC = () => {
                           style={{
                             padding: '2px 7px',
                             borderRadius: 999,
-                            fontSize: 8,
+                            fontSize: 10,
                             fontWeight: 600,
                             background: bg,
                             color: col,
@@ -1559,7 +1574,7 @@ export const RecipesTabModern: React.FC = () => {
                       );
                     })}
                     {r.tags.length > 5 && (
-                      <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.35)' }}>+{r.tags.length - 5}</span>
+                      <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>+{r.tags.length - 5}</span>
                     )}
                   </div>
                 )}
@@ -1572,7 +1587,7 @@ export const RecipesTabModern: React.FC = () => {
                         style={{
                           padding: '3px 7px',
                           borderRadius: 999,
-                          fontSize: 8,
+                          fontSize: 10,
                           background: 'rgba(255,255,255,0.03)',
                           border: '1px solid rgba(255,255,255,0.05)',
                           color: 'rgba(255,255,255,0.7)',
@@ -1582,7 +1597,7 @@ export const RecipesTabModern: React.FC = () => {
                       </span>
                     ))}
                     {!isExpanded && r.ingredients.length > 3 && (
-                      <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.35)', alignSelf: 'center' }}>
+                      <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', alignSelf: 'center' }}>
                         +{r.ingredients.length - 3}
                       </span>
                     )}
@@ -1674,12 +1689,12 @@ export const RecipesTabModern: React.FC = () => {
                       📝 Приготовление{' '}
                       <span
                         style={{
-                          fontSize: 8,
+                          fontSize: 10,
                           fontWeight: 600,
                           padding: '2px 6px',
                           borderRadius: 999,
                           background: 'rgba(255,255,255,0.04)',
-                          color: 'rgba(255,255,255,0.5)',
+                          color: 'rgba(255,255,255,0.55)',
                         }}
                       >
                         {r.instructions.length} шагов

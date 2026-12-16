@@ -380,23 +380,43 @@ export const AddToBaseModal: React.FC<Props> = ({ open, initial, onClose, onSave
                 style={inputStyle}
               />
             </div>
-            <div>
-              <label style={labelStyle} htmlFor="nd-base-cat">
+            <div style={{ gridColumn: '1 / -1' }}>
+              <span id="nd-base-cat-label" style={labelStyle}>
                 Категория
-              </label>
-              <select
+              </span>
+              <div
                 id="nd-base-cat"
-                value={form.category}
-                onChange={(e) => set('category', e.target.value)}
+                role="radiogroup"
                 aria-label="Категория"
-                style={inputStyle}
+                aria-labelledby="nd-base-cat-label"
+                style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}
               >
-                {CATEGORIES.map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
+                {CATEGORIES.map((c) => {
+                  const active = form.category === c.value;
+                  return (
+                    <button
+                      key={c.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => set('category', c.value)}
+                      style={{
+                        minHeight: 44,
+                        padding: '8px 12px',
+                        borderRadius: 10,
+                        border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.1)',
+                        background: active ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
+                        color: active ? '#00e68a' : 'rgba(255,255,255,0.8)',
+                        fontSize: 12,
+                        fontWeight: active ? 700 : 500,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {c.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 

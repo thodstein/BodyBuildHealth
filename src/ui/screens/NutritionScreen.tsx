@@ -3709,7 +3709,7 @@ const ReportsTab: React.FC<{
                   </strong>{' '}
                   — {fullReport.overallGradeLabel}
                 </span>
-                <span style={{ color: 'rgba(255,255,255,0.8)', fontSize: 8 }}>
+                <span style={{ color: 'rgba(255,255,255,0.8)', fontSize: 10 }}>
                   {fullReport.generatedAt.slice(0, 10)}
                 </span>
               </div>
@@ -3788,7 +3788,7 @@ const ReportsTab: React.FC<{
                     </div>
                   </div>
                 </div>
-                <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.7)', lineHeight: 1.4 }}>
+                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.7)', lineHeight: 1.4 }}>
                   {fullReport.weightDynamicsBasic.explanation}
                 </div>
                 {fullReport.weightDynamicsEnhanced.factors.length > 0 && (
@@ -4221,7 +4221,7 @@ const ReportsTab: React.FC<{
                       background: 'rgba(99,102,241,0.06)',
                       borderRadius: 6,
                       padding: '3px 6px',
-                      fontSize: 8,
+                      fontSize: 10,
                       color: '#fff',
                     }}
                   >
@@ -4232,7 +4232,7 @@ const ReportsTab: React.FC<{
                       background: 'rgba(99,102,241,0.06)',
                       borderRadius: 6,
                       padding: '3px 6px',
-                      fontSize: 8,
+                      fontSize: 10,
                       color:
                         fullReport.mealTiming.longestGapHours == null
                           ? 'rgba(255,255,255,0.5)'
@@ -4256,7 +4256,7 @@ const ReportsTab: React.FC<{
                             : 'rgba(239,68,68,0.06)',
                       borderRadius: 6,
                       padding: '3px 6px',
-                      fontSize: 8,
+                      fontSize: 10,
                       color:
                         fullReport.mealTiming.hasPreWorkout == null
                           ? 'rgba(255,255,255,0.5)'
@@ -4281,7 +4281,7 @@ const ReportsTab: React.FC<{
                             : 'rgba(239,68,68,0.06)',
                       borderRadius: 6,
                       padding: '3px 6px',
-                      fontSize: 8,
+                      fontSize: 10,
                       color:
                         fullReport.mealTiming.hasPostWorkout == null
                           ? 'rgba(255,255,255,0.5)'
@@ -4472,7 +4472,7 @@ const ReportsTab: React.FC<{
                     style={{
                       display: 'flex',
                       justifyContent: 'space-between',
-                      fontSize: 8,
+                      fontSize: 10,
                       padding: '2px 0',
                       borderBottom: '1px solid rgba(255,255,255,0.03)',
                     }}
@@ -4494,7 +4494,7 @@ const ReportsTab: React.FC<{
                     style={{
                       display: 'flex',
                       justifyContent: 'space-between',
-                      fontSize: 8,
+                      fontSize: 10,
                       padding: '2px 0',
                       borderBottom: '1px solid rgba(255,255,255,0.03)',
                     }}
@@ -5024,8 +5024,8 @@ const ReportsTab: React.FC<{
                 <div style={{ fontSize: 15, fontWeight: 800, color: s.c }}>{s.v}</div>
                 {typeof s.g === 'number' && (
                   <>
-                    <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)' }}>из {s.g}</div>
-                    <div style={{ fontSize: 8, fontWeight: 700, color: s.p >= 100 ? s.c : 'rgba(255,255,255,0.55)' }}>
+                    <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>из {s.g}</div>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: s.p >= 100 ? s.c : 'rgba(255,255,255,0.6)' }}>
                       {s.p}%
                     </div>
                   </>
@@ -5069,8 +5069,8 @@ const ReportsTab: React.FC<{
                     display: 'flex',
                     justifyContent: 'space-between',
                     marginTop: 4,
-                    fontSize: 8,
-                    color: 'rgba(255,255,255,0.5)',
+                    fontSize: 10,
+                    color: 'rgba(255,255,255,0.55)',
                   }}
                 >
                   <span>
@@ -5132,7 +5132,7 @@ const ReportsTab: React.FC<{
                 >
                   <div>
                     <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>{ql.emoji} Качество рациона</div>
-                    <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.8)' }}>
+                    <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.8)' }}>
                       Клетчатка: {nv2.qualityBreakdown.fiber}/15 · Микро: {nv2.qualityBreakdown.microDensity}/30
                     </div>
                   </div>
@@ -5181,7 +5181,7 @@ const ReportsTab: React.FC<{
                       display: 'flex',
                       justifyContent: 'space-between',
                       padding: '2px 0',
-                      fontSize: 8,
+                      fontSize: 10,
                       color: 'rgba(255,255,255,0.85)',
                     }}
                   >

@@ -20,6 +20,8 @@ import { DIARY_SAVE_FAILED_TOAST } from '../diary-save-toast';
 import type { Recipe } from '../../../../../engines/nutrition-periodization.engine';
 import type { CustomFoodEntry } from '../../../../../engines/meal-custom-food';
 
+import type { DiaryConfirmFn } from './useDiaryDayOps';
+
 /**
  * Штрихкод продукта из выдачи: явное поле `barcode` (его теперь отдаёт
  * productToFoodItem), иначе id, если он сам является GTIN. Без этого быстрый
@@ -61,6 +63,7 @@ export function useDiaryQueue({
   showToast,
   bumpRefresh,
   setShowBarcode,
+  requestConfirm,
 }: {
   diaryData: Record<string, any>;
   selectedDate: string;
@@ -70,6 +73,7 @@ export function useDiaryQueue({
   showToast: (msg: string) => void;
   bumpRefresh: () => void;
   setShowBarcode: (v: boolean) => void;
+  requestConfirm?: DiaryConfirmFn;
 }) {
   const [ocrText, setOcrText] = useState('');
   const [parsedItems, setParsedItems] = useState<DiaryItem[]>([]);
@@ -462,18 +466,24 @@ export function useDiaryQueue({
         if (result.meals.length > 0) {
           const converted = convertOCRItems(result.meals, usdaFoods);
           if (converted.length > 0) {
+            const applyOcrQueue = () => {
+              setParsedItems(converted);
+              setOcrError('');
+              setOcrHint(
+                `Распознано позиций: ${converted.length}. Проверьте очередь — тап по названию для правки. Сырой текст ниже.`,
+              );
+            };
             // FIX (аудит NUT-20): новый разбор заменяет очередь молча — спрашиваем.
-            if (
-              parsedItems.length > 0 &&
-              !window.confirm(`В очереди уже ${parsedItems.length} поз. Заменить их новым разбором?`)
-            ) {
+            if (parsedItems.length > 0 && requestConfirm) {
+              requestConfirm({
+                title: 'Заменить очередь?',
+                body: `В очереди уже ${parsedItems.length} поз. Заменить их новым разбором?`,
+                confirmLabel: 'Заменить',
+                onConfirm: applyOcrQueue,
+              });
               return;
             }
-            setParsedItems(converted);
-            setOcrError('');
-            setOcrHint(
-              `Распознано позиций: ${converted.length}. Проверьте очередь — тап по названию для правки. Сырой текст ниже.`,
-            );
+            applyOcrQueue();
           } else {
             setOcrError(
               'Строки распознаны, но пищевые позиции не найдены. Попробуйте более чёткий снимок экрана MyFitnessPal/FatSecret или вставьте текст через «Текст».',
@@ -494,20 +504,26 @@ export function useDiaryQueue({
           if (vision.ok && vision.meals.length > 0) {
             const converted = convertOCRItems(vision.meals, usdaFoods);
             if (converted.length > 0) {
-              if (
-                parsedItems.length > 0 &&
-                !window.confirm(`В очереди уже ${parsedItems.length} поз. Заменить их новым разбором?`)
-              ) {
+              const applyVisionQueue = () => {
+                setParsedItems(converted);
+                setOcrError('');
+                setOcrHint(
+                  (vision.mode === 'label'
+                    ? `🏷 AI прочитал упаковку: ${converted.length} поз. на 100 г — укажите съеденную граммовку.`
+                    : `🍽 AI-распознавание: ${converted.length} поз. Проверьте очередь — вес и состав правятся тапом.`) +
+                    (vision.warnings.length ? ` ${vision.warnings[0]}` : ''),
+                );
+              };
+              if (parsedItems.length > 0 && requestConfirm) {
+                requestConfirm({
+                  title: 'Заменить очередь?',
+                  body: `В очереди уже ${parsedItems.length} поз. Заменить их новым разбором?`,
+                  confirmLabel: 'Заменить',
+                  onConfirm: applyVisionQueue,
+                });
                 return;
               }
-              setParsedItems(converted);
-              setOcrError('');
-              setOcrHint(
-                (vision.mode === 'label'
-                  ? `🏷 AI прочитал упаковку: ${converted.length} поз. на 100 г — укажите съеденную граммовку.`
-                  : `🍽 AI-распознавание: ${converted.length} поз. Проверьте очередь — вес и состав правятся тапом.`) +
-                  (vision.warnings.length ? ` ${vision.warnings[0]}` : ''),
-              );
+              applyVisionQueue();
               return;
             }
           }
@@ -537,7 +553,7 @@ export function useDiaryQueue({
         if (requestId === ocrRequestRef.current) setOcrFileLoading(false);
       }
     },
-    [convertOCRItems, usdaFoods, parsedItems.length],
+    [convertOCRItems, usdaFoods, parsedItems.length, requestConfirm],
   );
 
   const handleOCR = useCallback(() => {
@@ -549,23 +565,29 @@ export function useDiaryQueue({
       if (converted.length === 0)
         setOcrError('Не удалось найти продукты. Пример: «Курица 200 г» или «Курица 200 г 330 ккал Б:35 Ж:7 У:0».');
       else {
-        if (
-          parsedItems.length > 0 &&
-          !window.confirm(`В очереди уже ${parsedItems.length} поз. Заменить их новым разбором?`)
-        ) {
+        const applyTextOcrQueue = () => {
+          setParsedItems(converted);
+          if (converted.length <= 2 && ocrText.split(/\r?\n/).filter((l) => l.trim().length > 2).length > 4) {
+            setOcrHint(
+              '💡 Распознано мало позиций для такого объёма текста. Проверьте, весь ли скриншот был распознан, или добавьте недостающие продукты вручную.',
+            );
+          }
+        };
+        if (parsedItems.length > 0 && requestConfirm) {
+          requestConfirm({
+            title: 'Заменить очередь?',
+            body: `В очереди уже ${parsedItems.length} поз. Заменить их новым разбором?`,
+            confirmLabel: 'Заменить',
+            onConfirm: applyTextOcrQueue,
+          });
           return;
         }
-        setParsedItems(converted);
-        if (converted.length <= 2 && ocrText.split(/\r?\n/).filter((l) => l.trim().length > 2).length > 4) {
-          setOcrHint(
-            '💡 Распознано мало позиций для такого объёма текста. Проверьте, весь ли скриншот был распознан, или добавьте недостающие продукты вручную.',
-          );
-        }
+        applyTextOcrQueue();
       }
     } catch (e) {
       setOcrError('' + (e instanceof Error ? e.message : String(e)));
     }
-  }, [ocrText, convertOCRItems, parsedItems]);
+  }, [ocrText, convertOCRItems, parsedItems, requestConfirm]);
 
   const saveItemsToDiary = useCallback(
     (items: DiaryItem[]): boolean => {

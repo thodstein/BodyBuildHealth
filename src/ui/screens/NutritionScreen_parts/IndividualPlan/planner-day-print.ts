@@ -95,6 +95,10 @@ ${mood}
  * Теперь честный `boolean`.
  */
 export function printDayReport(html: string): boolean {
+  if (isCapacitorNative()) {
+    void saveTextFile('plan-report.html', html);
+    return true;
+  }
   try {
     const w = window.open('', '_blank', 'width=820,height=900');
     if (!w) return false; // попап заблокирован браузером
@@ -198,6 +202,10 @@ ${notesHtml}
 
 /** Скачивание HTML-файла через Blob (jsdom-safe). */
 export function downloadCoachExport(html: string, filename: string): boolean {
+  if (isCapacitorNative()) {
+    void saveTextFile(filename, html);
+    return true;
+  }
   try {
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -418,6 +426,10 @@ ${sorted.length === 0 ? '<p style="font-size:12px;color:#888">Нет приём�
 }
 /** FIX B24: честный `boolean` (см. printDayReport). */
 export function printMealTimeline(html: string): boolean {
+  if (isCapacitorNative()) {
+    void saveTextFile('meal-timeline.html', html);
+    return true;
+  }
   try {
     const w = window.open('', '_blank', 'width=820,height=900');
     if (!w) return false;

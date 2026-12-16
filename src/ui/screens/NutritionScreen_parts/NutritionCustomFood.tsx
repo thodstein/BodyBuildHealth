@@ -516,19 +516,39 @@ export const NutritionCustomFood: React.FC = () => {
                   style={inputStyle}
                 />
               </div>
-              <div>
-                <label style={labelStyle}>Категория</label>
-                <select
-                  value={newFood.category || 'protein'}
-                  onChange={(e) => setNewFood({ ...newFood, category: e.target.value as FoodItem['category'] })}
-                  style={inputStyle}
+              <div style={{ gridColumn: '1 / -1' }}>
+                <span style={labelStyle}>Категория</span>
+                <div
+                  role="radiogroup"
+                  aria-label="Категория продукта"
+                  style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}
                 >
-                  {CATEGORIES.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
+                  {CATEGORIES.map((c) => {
+                    const active = (newFood.category || 'protein') === c.value;
+                    return (
+                      <button
+                        key={c.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setNewFood({ ...newFood, category: c.value as FoodItem['category'] })}
+                        style={{
+                          minHeight: 44,
+                          padding: '8px 12px',
+                          borderRadius: 10,
+                          border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.1)',
+                          background: active ? 'rgba(0,230,138,0.14)' : '#202023',
+                          color: active ? '#00e68a' : 'rgba(255,255,255,0.8)',
+                          fontSize: 12,
+                          fontWeight: active ? 700 : 500,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {c.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 

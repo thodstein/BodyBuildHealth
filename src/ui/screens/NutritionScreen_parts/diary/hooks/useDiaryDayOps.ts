@@ -6,6 +6,15 @@ import { mergeMealsFromPrevious, previousDateKey } from '../diary-quick-repeat';
 import { withDiaryItemQty } from '../diary-item-qty';
 import { DIARY_SAVE_FAILED_TOAST } from '../diary-save-toast';
 
+export interface DiaryConfirmRequest {
+  title: string;
+  body: string;
+  confirmLabel?: string;
+  danger?: boolean;
+  onConfirm: () => void;
+}
+export type DiaryConfirmFn = (req: DiaryConfirmRequest) => void;
+
 /** Снимок приёма на момент копирования: от выбранной даты больше не зависит. */
 type CopyBuffer = { sourceDate: string; meal: string; items: any[] };
 type CopiedDayBuffer = { sourceDate: string; meals: Record<string, any[]> };
@@ -19,12 +28,14 @@ export function useDiaryDayOps({
   saveDiary,
   showToast,
   safeSet,
+  requestConfirm,
 }: {
   diaryData: Record<string, any>;
   selectedDate: string;
   saveDiary: (data: any) => boolean;
   showToast: (msg: string) => void;
   safeSet: (key: string, data: any) => void;
+  requestConfirm?: DiaryConfirmFn;
 }) {
   const [editItem, setEditItem] = useState<{ meal: string; idx: number; item: any } | null>(null);
   const [editQty, setEditQty] = useState(100);
@@ -204,36 +215,41 @@ export function useDiaryDayOps({
         showToast('❌ Буфер пуст — скопируйте приём сначала');
         return;
       }
-      const data = { ...diaryData };
-      // Копируем день и meals, чтобы не мутировать объект из diaryData на месте.
-      const day = data[targetDate]
-        ? { ...data[targetDate], meals: { ...(data[targetDate].meals || {}) } }
-        : { meals: {} };
-      const _prevItems = Array.isArray(day.meals[copyBuffer.meal]) ? day.meals[copyBuffer.meal] : [];
+      const applyPaste = () => {
+        const data = { ...diaryData };
+        // Копируем день и meals, чтобы не мутировать объект из diaryData на месте.
+        const day = data[targetDate]
+          ? { ...data[targetDate], meals: { ...(data[targetDate].meals || {}) } }
+          : { meals: {} };
+        day.meals[copyBuffer.meal] = JSON.parse(JSON.stringify(copyBuffer.items));
+        data[targetDate] = day;
+        // FIX button-audit: буфер чистим только после подтверждённой записи —
+        // иначе провал quota оставлял пользователя без копии приёма.
+        if (saveDiary(data) === false) {
+          showToast(DIARY_SAVE_FAILED_TOAST);
+          return;
+        }
+        setCopyBuffer(null);
+        setCopySourceState(null);
+        showToast(`✅ Вставлено в ${targetDate}`);
+      };
+      const _prevItems = Array.isArray(diaryData[targetDate]?.meals?.[copyBuffer.meal])
+        ? diaryData[targetDate].meals[copyBuffer.meal]
+        : [];
       // FIX button-audit (ревью-2): вставка молча ЗАМЕНЯЛА приём в целевом дне. Спрашиваем,
       // если там уже что-то есть; «Отмена» оставляет день нетронутым.
-      if (_prevItems.length > 0) {
-        const ok =
-          typeof window === 'undefined' || typeof window.confirm !== 'function'
-            ? true
-            : window.confirm(
-                `В «${copyBuffer.meal}» за ${targetDate} уже есть ${_prevItems.length} поз. Заменить их копией из ${copyBuffer.sourceDate ?? 'дня-источника'}?`,
-              );
-        if (!ok) return;
-      }
-      day.meals[copyBuffer.meal] = JSON.parse(JSON.stringify(copyBuffer.items));
-      data[targetDate] = day;
-      // FIX button-audit: буфер чистим только после подтверждённой записи —
-      // иначе провал quota оставлял пользователя без копии приёма.
-      if (saveDiary(data) === false) {
-        showToast(DIARY_SAVE_FAILED_TOAST);
+      if (_prevItems.length > 0 && requestConfirm) {
+        requestConfirm({
+          title: 'Заменить приём пищи?',
+          body: `В «${copyBuffer.meal}» за ${targetDate} уже есть ${_prevItems.length} поз. Заменить их копией из ${copyBuffer.sourceDate ?? 'дня-источника'}?`,
+          confirmLabel: 'Заменить',
+          onConfirm: applyPaste,
+        });
         return;
       }
-      setCopyBuffer(null);
-      setCopySourceState(null);
-      showToast(`✅ Вставлено в ${targetDate}`);
+      applyPaste();
     },
-    [copyBuffer, diaryData, saveDiary, showToast],
+    [copyBuffer, diaryData, requestConfirm, saveDiary, showToast],
   );
 
   const copyDay = useCallback(() => {
@@ -252,30 +268,33 @@ export function useDiaryDayOps({
         showToast('❌ Буфер пуст — скопируйте день сначала');
         return;
       }
+      const applyPasteDay = () => {
+        const data = { ...diaryData };
+        data[targetDate] = { meals: JSON.parse(JSON.stringify(copiedDayBuffer.meals)) };
+        if (saveDiary(data) === false) {
+          showToast(DIARY_SAVE_FAILED_TOAST);
+          return;
+        }
+        const srcDate = copiedDayBuffer.sourceDate;
+        setCopiedDayBuffer(null);
+        showToast(`✅ День ${srcDate} → ${targetDate}`);
+      };
       const targetItems = Object.values(diaryData[targetDate]?.meals || {}).reduce(
         (n: number, items: any) => n + (Array.isArray(items) ? items.length : 0),
         0,
       );
-      if (targetItems > 0) {
-        const ok =
-          typeof window === 'undefined' || typeof window.confirm !== 'function'
-            ? true
-            : window.confirm(
-                `В дне ${targetDate} уже есть записи (${targetItems} поз.). Заменить его копией дня ${copiedDayBuffer.sourceDate}?`,
-              );
-        if (!ok) return;
-      }
-      const data = { ...diaryData };
-      data[targetDate] = { meals: JSON.parse(JSON.stringify(copiedDayBuffer.meals)) };
-      if (saveDiary(data) === false) {
-        showToast(DIARY_SAVE_FAILED_TOAST);
+      if (targetItems > 0 && requestConfirm) {
+        requestConfirm({
+          title: 'Заменить день?',
+          body: `В дне ${targetDate} уже есть записи (${targetItems} поз.). Заменить его копией дня ${copiedDayBuffer.sourceDate}?`,
+          confirmLabel: 'Заменить',
+          onConfirm: applyPasteDay,
+        });
         return;
       }
-      const srcDate = copiedDayBuffer.sourceDate;
-      setCopiedDayBuffer(null);
-      showToast(`✅ День ${srcDate} → ${targetDate}`);
+      applyPasteDay();
     },
-    [copiedDayBuffer, diaryData, saveDiary, showToast],
+    [copiedDayBuffer, diaryData, requestConfirm, saveDiary, showToast],
   );
 
   /**
@@ -346,57 +365,63 @@ export function useDiaryDayOps({
         showToast('❌ План пуст — нет приёмов');
         return;
       }
-      const data = { ...diaryData };
+      const applyPlanImport = () => {
+        const data = { ...diaryData };
+        // FIX button-audit: план дописывался в объект дня из diaryData на месте —
+        // при провале записи импорт всё равно оставался видимым в памяти.
+        const day = data[selectedDate]
+          ? { ...data[selectedDate], meals: { ...(data[selectedDate].meals || {}) } }
+          : { meals: {} as Record<string, any[]> };
+        meals.forEach((m: any) => {
+          const label = m.label || 'Приём пищи';
+          day.meals[label] = [...(day.meals[label] || [])];
+          (Array.isArray(m.items) ? m.items : []).forEach((it: any) => {
+            // Позиции плана приходят без микросов: клетчатку берём из каталога,
+            // остальные микро импорт плана не дополняет (это его прежнее поведение).
+            const planFoodId = it.id || it.foodId;
+            const planFood =
+              (planFoodId ? FOOD_DB.find((f) => f.id === planFoodId) : undefined) ||
+              FOOD_DB.find((f) => f.name.toLowerCase() === String(it.name || '').toLowerCase());
+            day.meals[label].push({
+              name: it.name,
+              qty: Number(it.amount) || 100,
+              kcal: it.kcal || 0,
+              p: it.p || 0,
+              f: it.f || 0,
+              c: it.c || 0,
+              category: it.category,
+              foodId: it.id || it.foodId,
+              micros: addFiberMicros(it.micros, planFood as any, Number(it.amount) || 100),
+            });
+          });
+        });
+        data[selectedDate] = day;
+        if (saveDiary(data) === false) {
+          showToast(DIARY_SAVE_FAILED_TOAST);
+          return;
+        }
+        showToast('✅ Импортировано из плана');
+      };
       // FIX (аудит NUT-07): повторное «Из плана» молча удваивало день. Спрашиваем, если
       // в выбранном дне уже есть записи; отмена не трогает данные.
-      const _existingCount = Object.values(data[selectedDate]?.meals || {}).reduce(
+      const _existingCount = Object.values(diaryData[selectedDate]?.meals || {}).reduce(
         (s: number, arr: any) => s + (Array.isArray(arr) ? arr.length : 0),
         0,
       );
-      if (
-        _existingCount > 0 &&
-        !window.confirm(`В дневнике уже ${_existingCount} записей. Импорт плана добавит их поверх — продолжить?`)
-      ) {
-        return;
-      }
-      // FIX button-audit: план дописывался в объект дня из diaryData на месте —
-      // при провале записи импорт всё равно оставался видимым в памяти.
-      const day = data[selectedDate]
-        ? { ...data[selectedDate], meals: { ...(data[selectedDate].meals || {}) } }
-        : { meals: {} as Record<string, any[]> };
-      meals.forEach((m: any) => {
-        const label = m.label || 'Приём пищи';
-        day.meals[label] = [...(day.meals[label] || [])];
-        (Array.isArray(m.items) ? m.items : []).forEach((it: any) => {
-          // Позиции плана приходят без микросов: клетчатку берём из каталога,
-          // остальные микро импорт плана не дополняет (это его прежнее поведение).
-          const planFoodId = it.id || it.foodId;
-          const planFood =
-            (planFoodId ? FOOD_DB.find((f) => f.id === planFoodId) : undefined) ||
-            FOOD_DB.find((f) => f.name.toLowerCase() === String(it.name || '').toLowerCase());
-          day.meals[label].push({
-            name: it.name,
-            qty: Number(it.amount) || 100,
-            kcal: it.kcal || 0,
-            p: it.p || 0,
-            f: it.f || 0,
-            c: it.c || 0,
-            category: it.category,
-            foodId: it.id || it.foodId,
-            micros: addFiberMicros(it.micros, planFood as any, Number(it.amount) || 100),
-          });
+      if (_existingCount > 0 && requestConfirm) {
+        requestConfirm({
+          title: 'Импорт из плана',
+          body: `В дневнике уже ${_existingCount} записей. Импорт плана добавит их поверх — продолжить?`,
+          confirmLabel: 'Добавить',
+          onConfirm: applyPlanImport,
         });
-      });
-      data[selectedDate] = day;
-      if (saveDiary(data) === false) {
-        showToast(DIARY_SAVE_FAILED_TOAST);
         return;
       }
-      showToast('✅ Импортировано из плана');
+      applyPlanImport();
     } catch {
       showToast('❌ Ошибка импорта плана');
     }
-  }, [diaryData, selectedDate, saveDiary, showToast]);
+  }, [diaryData, requestConfirm, selectedDate, saveDiary, showToast]);
 
   const fillDayMicros = useCallback(() => {
     const data = { ...diaryData };
