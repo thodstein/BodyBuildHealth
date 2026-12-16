@@ -1,11 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BTN, BTN_GHOST, CARD, DIM, IN, SMALL } from './training-ui';
 import { TrainingModal } from './TrainingModal';
 import { EditorPopupSelect } from './EditorPopup';
 import { buildBBUserProgramFromProfileAsync } from './auto-fill-draft';
 import { loadTrainingProfile } from './training-profile';
 import { computePlanQualityFor } from '../../../engines/manual-constructor';
+import { SPLIT_PATTERNS } from '../../../engines/bb/bb-split-patterns';
 import { ProgressBar, InfoBanner } from './ManualUI';
+import {
+  hybridDaySplit,
+  isSplitPatternCompatible,
+  resolveSplitPatternForPlan,
+  splitOptionsFor,
+} from './manual-plan-params';
 
 export type WizardDirection = 'bb' | 'pl' | 'hybrid' | 'arm';
 /** Единый конструктор: визард сжат с 5 до 3 шагов без потери контроля
@@ -26,6 +33,32 @@ const LEVELS = [
   ['enhanced', 'Enhanced'],
 ] as const;
 
+/** ББ-параметры визарда (паритет с ББ-авто): '' = авто-подбор движка. */
+const BB_FOCUS_OPTIONS = [
+  { id: '', label: '🤖 Авто' },
+  { id: 'strength', label: '💪 Сила' },
+  { id: 'hypertrophy', label: '🏋 Масса' },
+  { id: 'endurance', label: '🏃 Выносливость' },
+];
+const BB_LOAD_OPTIONS = [
+  { id: '', label: '🤖 Авто' },
+  { id: 'double_progression', label: '🔄 Double progression' },
+  { id: 'linear', label: '📈 Linear' },
+  { id: 'wave', label: '🌊 Wave' },
+  { id: 'rpe_based', label: '🎯 RPE-based' },
+];
+const BB_VOLUME_OPTIONS = [
+  { id: '', label: '🤖 Авто' },
+  { id: 'mev', label: 'MEV — минимум' },
+  { id: 'mav', label: 'MAV — оптимум' },
+  { id: 'mrv', label: 'MRV — максимум' },
+];
+const bbFocusRu = (v: string): string =>
+  ({ strength: 'Сила', hypertrophy: 'Масса', endurance: 'Выносливость' })[v] ?? v;
+const bbLoadRu = (v: string): string =>
+  ({ double_progression: 'Double progression', linear: 'Linear', wave: 'Wave', rpe_based: 'RPE-based' })[v] ?? v;
+const bbVolumeRu = (v: string): string => ({ mev: 'MEV', mav: 'MAV', mrv: 'MRV' })[v] ?? v;
+
 interface Props {
   open: boolean;
   embedded?: boolean;
@@ -36,6 +69,15 @@ interface Props {
   days: number;
   weeks: number;
   pro: boolean;
+  /** ББ-параметры (паритет с ББ-авто); '' = авто-подбор. */
+  splitPattern?: string;
+  onSplitPattern?: (v: string) => void;
+  trainingFocus?: string;
+  onTrainingFocus?: (v: string) => void;
+  loadStrategy?: string;
+  onLoadStrategy?: (v: string) => void;
+  volumeGoal?: string;
+  onVolumeGoal?: (v: string) => void;
   onClose: () => void;
   onStep: (step: WizardStep) => void;
   onDirection: (direction: WizardDirection, defaultGoal: string) => void;
@@ -56,6 +98,14 @@ export const ManualProgramWizard: React.FC<Props> = ({
   days,
   weeks,
   pro,
+  splitPattern = '',
+  onSplitPattern,
+  trainingFocus = '',
+  onTrainingFocus,
+  loadStrategy = '',
+  onLoadStrategy,
+  volumeGoal = '',
+  onVolumeGoal,
   onClose,
   onStep,
   onDirection,
@@ -68,6 +118,24 @@ export const ManualProgramWizard: React.FC<Props> = ({
   // Сжатие 5→3: старые 4|5 мапятся на 3 (Превью) для совместимости с сохранённым wizardStep
   const effStep: WizardStep = (step >= 3 ? 3 : step) as WizardStep;
   const STEP_TITLES = ['Тип', 'Параметры', 'Превью'] as const;
+
+  // Сплит: только совместимые с днями/уровнем паттерны. Несовместимый
+  // splitPattern (например, после смены дней) сбрасываем через onSplitPattern('')
+  // и не показываем выбранным, чтобы он не ушёл в сборку.
+  const splitOptions = useMemo(() => splitOptionsFor(days, level), [days, level]);
+  const splitCompatible = !splitPattern || isSplitPatternCompatible(splitPattern, days, level);
+  const effectiveSplitPattern = splitCompatible ? splitPattern : '';
+  const lastSplitResetRef = useRef('');
+  useEffect(() => {
+    if (!open || !splitPattern || splitCompatible) {
+      lastSplitResetRef.current = '';
+      return;
+    }
+    const resetKey = `${splitPattern}|${days}|${level}`;
+    if (lastSplitResetRef.current === resetKey) return;
+    lastSplitResetRef.current = resetKey;
+    onSplitPattern?.('');
+  }, [open, splitPattern, days, level, splitCompatible, onSplitPattern]);
 
   // ARM/ПЛ — превью без сборки плана (миллисекунды): считаем синхронно.
   const cheapPreview = useMemo(() => {
@@ -99,8 +167,28 @@ export const ManualProgramWizard: React.FC<Props> = ({
     void (async () => {
       try {
         const prof = loadTrainingProfile();
+        const sp = hybridDaySplit(days);
+        const bbDaysOrDays = direction === 'hybrid' ? sp.bbDays : days;
+        // ББ-параметры (сплит/фокус/прогрессия/объём): пустые = авто, не передаём.
+        // Сплит пропускаем через resolveSplitPatternForPlan: несовместимый с днями/
+        // уровнем не уходит в движок (иначе движок молча меняет дни).
+        // Spread через any: поля расширяет D1 в BBUserProgramOptions (auto-fill-draft.ts).
+        const bbExtras: Record<string, unknown> = {};
+        const safeSplit = resolveSplitPatternForPlan(splitPattern, bbDaysOrDays, level);
+        if (safeSplit) bbExtras.splitPattern = safeSplit;
+        if (trainingFocus) bbExtras.trainingFocus = trainingFocus;
+        if (loadStrategy) bbExtras.loadStrategy = loadStrategy;
+        if (volumeGoal) bbExtras.volumeGoal = volumeGoal;
         if (direction === 'bb') {
-          const prog = await buildBBUserProgramFromProfileAsync({ title: 'Превью', goal, level, days, weeks, prof });
+          const prog = await buildBBUserProgramFromProfileAsync({
+            title: 'Превью',
+            goal,
+            level,
+            days,
+            weeks,
+            prof,
+            ...bbExtras,
+          } as any);
           let quality: ReturnType<typeof computePlanQualityFor> | null = null;
           try {
             quality = computePlanQualityFor(prog, level);
@@ -118,15 +206,17 @@ export const ManualProgramWizard: React.FC<Props> = ({
           title: 'Превью hybrid',
           goal: 'hypertrophy',
           level,
-          days: Math.max(1, days - 2),
+          days: sp.bbDays,
           weeks,
           prof,
-        });
+          ...bbExtras,
+        } as any);
         if (cancelled) return;
+        const actualBbDays = bbProg?.meta?.daysPerWeek ?? sp.bbDays;
         setAsyncPreview({
           kind: 'hybrid',
           bbProg,
-          info: `ПЛ ${Math.max(2, Math.min(4, days))}д + ББ ${Math.max(1, days - 2)}д`,
+          info: `ПЛ ${sp.plDays}д + ББ ${actualBbDays}д`,
         });
       } catch {
         if (!cancelled) setAsyncPreview({ kind: 'error' });
@@ -135,7 +225,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
     return () => {
       cancelled = true;
     };
-  }, [cheapPreview, direction, goal, level, days, weeks]);
+  }, [cheapPreview, direction, goal, level, days, weeks, splitPattern, trainingFocus, loadStrategy, volumeGoal]);
 
   // Черновики числовых полей: не клампим на каждом нажатии (иначе «12» / «45»
   // не набрать — первый символ сразу превращался в минимум). Валидное значение
@@ -317,6 +407,49 @@ export const ManualProgramWizard: React.FC<Props> = ({
               />
             </label>
           </div>
+          {(direction === 'bb' || direction === 'hybrid') && (
+            <div
+              className="manual-wiz-bb-params"
+              style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}
+            >
+              <EditorPopupSelect
+                value={effectiveSplitPattern}
+                options={splitOptions}
+                onChange={(v) => onSplitPattern?.(v)}
+                ariaLabel="Сплит программы"
+                title="Сплит программы"
+                buttonStyle={{ width: '100%' }}
+              />
+              <EditorPopupSelect
+                value={trainingFocus}
+                options={BB_FOCUS_OPTIONS}
+                onChange={(v) => onTrainingFocus?.(v)}
+                ariaLabel="Фокус тренировки"
+                title="Фокус тренировки"
+                buttonStyle={{ width: '100%' }}
+              />
+              {direction === 'bb' && (
+                <>
+                  <EditorPopupSelect
+                    value={loadStrategy}
+                    options={BB_LOAD_OPTIONS}
+                    onChange={(v) => onLoadStrategy?.(v)}
+                    ariaLabel="Стратегия прогрессии"
+                    title="Стратегия прогрессии"
+                    buttonStyle={{ width: '100%' }}
+                  />
+                  <EditorPopupSelect
+                    value={volumeGoal}
+                    options={BB_VOLUME_OPTIONS}
+                    onChange={(v) => onVolumeGoal?.(v)}
+                    ariaLabel="Цель объёма"
+                    title="Цель объёма"
+                    buttonStyle={{ width: '100%' }}
+                  />
+                </>
+              )}
+            </div>
+          )}
           <div
             className="constructor-surface constructor-surface--tinted manual-wiz-summary"
             style={{
@@ -341,6 +474,22 @@ export const ManualProgramWizard: React.FC<Props> = ({
               </b>{' '}
               · {goal} · {level} · {days}д × {weeks} нед
             </div>
+            {(effectiveSplitPattern || trainingFocus || loadStrategy || volumeGoal) && (
+              <div
+                className="manual-wiz-bb-summary"
+                style={{ fontSize: 10, color: '#a78bfa', display: 'flex', flexWrap: 'wrap', gap: 4 }}
+              >
+                {effectiveSplitPattern && (
+                  <span>
+                    🧩 Сплит:{' '}
+                    {SPLIT_PATTERNS.find((p) => p.id === effectiveSplitPattern)?.name ?? effectiveSplitPattern}
+                  </span>
+                )}
+                {trainingFocus && <span>🎯 Фокус: {bbFocusRu(trainingFocus)}</span>}
+                {loadStrategy && <span>📈 Прогрессия: {bbLoadRu(loadStrategy)}</span>}
+                {volumeGoal && <span>📊 Объём: {bbVolumeRu(volumeGoal)}</span>}
+              </div>
+            )}
             <div style={{ fontSize: 10, color: DIM, lineHeight: 1.45 }}>
               {pro
                 ? 'Далее — превью качественной программы (неделя-1 + балл качества).'
@@ -375,7 +524,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 12, fontWeight: 800, color: '#00e68a' }}>
-                    💪 ББ · {days}д/нед × {weeks} нед
+                    💪 ББ · {(preview as any).prog?.meta?.daysPerWeek ?? days}д/нед × {weeks} нед
                   </span>
                   {(preview as any).quality && (
                     <span
@@ -458,6 +607,22 @@ export const ManualProgramWizard: React.FC<Props> = ({
                         </span>
                       );
                     })}
+                  </div>
+                )}
+                {(effectiveSplitPattern || trainingFocus || loadStrategy || volumeGoal) && (
+                  <div
+                    className="manual-wiz-preview-bb-params"
+                    style={{ fontSize: 10, color: '#a78bfa', display: 'flex', flexWrap: 'wrap', gap: 4 }}
+                  >
+                    {effectiveSplitPattern && (
+                      <span>
+                        🧩 Сплит:{' '}
+                        {SPLIT_PATTERNS.find((p) => p.id === effectiveSplitPattern)?.name ?? effectiveSplitPattern}
+                      </span>
+                    )}
+                    {trainingFocus && <span>🎯 Фокус: {bbFocusRu(trainingFocus)}</span>}
+                    {loadStrategy && <span>📈 Прогрессия: {bbLoadRu(loadStrategy)}</span>}
+                    {volumeGoal && <span>📊 Объём: {bbVolumeRu(volumeGoal)}</span>}
                   </div>
                 )}
                 <div style={{ fontSize: 10, color: DIM }}>

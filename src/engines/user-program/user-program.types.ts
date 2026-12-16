@@ -373,6 +373,12 @@ export interface ProgramMeta {
   notes?: string;
   /** Training focus (Schoenfeld 2021, Roberts 2022): 'strength' | 'hypertrophy' | 'endurance'. */
   trainingFocus?: 'strength' | 'hypertrophy' | 'endurance';
+  /** Выбранный сплит-паттерн BB-авто (id из SPLIT_PATTERNS); пусто — авто-подбор движком. */
+  splitPattern?: string;
+  /** Стратегия прогрессии нагрузки (double_progression/linear/wave/rpe_based), как в BB-авто. */
+  loadStrategy?: string;
+  /** Целевой объём (mev/mav/mrv), как в BB-авто. */
+  volumeGoal?: 'mev' | 'mav' | 'mrv';
   /** Связь с дизайном периодизации (периодизационный дизайнер): id + имя + хэш содержимого.
    *  Хэш меняется при правке дизайна — по нему UI определяет «дизайн изменён» (stale). */
   designRef?: { id: string; name: string; hash: string };

@@ -1,8 +1,10 @@
 /**
- * ProgramQuickTemplates.tsx — пресеты быстрого старта для стандартного режима.
+ * ProgramQuickTemplates.tsx — пресеты быстрого старта для ручного конструктора.
  *
- * F4.1 (lite): вынесено из ProgramManagerPanel.tsx для снижения монолита
- * (1670+ строк). Внутри — только данные + рендер + хелпер, без бизнес-логики.
+ * F4.1 (lite): вынесено из ProgramManagerPanel.tsx для снижения монолита.
+ * Единый источник QUICK_TEMPLATES для пустого хаба и списка программ:
+ * ББ-шаблоны покрывают цели/уровни/дни/семейства сплитов (id из SPLIT_PATTERNS),
+ * ПЛ-шаблоны подбирают только силовые LMS-циклы, гибрид — powerbuilder.
  */
 import React from 'react';
 import { DIM_STRONG, DIM } from './training-ui';
@@ -18,24 +20,305 @@ export interface QuickTemplate {
   days: number;
   weeks: number;
   color: string;
+  /** Сплит-паттерн ББ-движка — id из SPLIT_PATTERNS (пусто = авто-подбор). */
+  splitPattern?: string;
+  /** Training focus ББ (RIR/reps/tempo), как в ББ-авто. */
+  trainingFocus?: 'strength' | 'hypertrophy' | 'endurance';
+  /** Стратегия прогрессии нагрузки (double_progression|linear|wave|rpe_based). */
+  loadStrategy?: string;
+  /** Целевой объём мезоцикла (MEV/MAV/MRV). */
+  volumeGoal?: 'mev' | 'mav' | 'mrv';
 }
 
 export const QUICK_TEMPLATES: QuickTemplate[] = [
-  { id: 'mass3', title: 'Масса 3д/нед', icon: '💪', desc: 'Full Body, 8 нед, новичок', dir: 'bb', goal: 'hypertrophy', level: 'beginner', days: 3, weeks: 8, color: '#22c55e' },
-  { id: 'mass4', title: 'Масса 4д/нед', icon: '🏋️', desc: 'Upper/Lower, 12 нед, средний', dir: 'bb', goal: 'hypertrophy', level: 'intermediate', days: 4, weeks: 12, color: '#00e68a' },
-  { id: 'strength4', title: 'Сила 4д/нед', icon: '🏆', desc: 'ПЛ-база, 12 нед, средний', dir: 'pl', goal: 'powerlifting', level: 'intermediate', days: 4, weeks: 12, color: '#a78bfa' },
-  { id: 'mass5', title: 'Масса 5д/нед', icon: '🔥', desc: 'Bro split, 16 нед, опытный', dir: 'bb', goal: 'hypertrophy', level: 'advanced', days: 5, weeks: 16, color: '#f59e0b' },
-  { id: 'cut4', title: 'Сушка 4д/нед', icon: '✂️', desc: 'Upper/Lower, 8 нед, средний', dir: 'bb', goal: 'cut', level: 'intermediate', days: 4, weeks: 8, color: '#3b82f6' },
-  { id: 'powerbuilding4', title: 'Powerbuilder 4д/нед', icon: '⚡', desc: 'ПЛ+ББ гибрид, 12 нед', dir: 'hybrid', goal: 'strength_mass', level: 'intermediate', days: 4, weeks: 12, color: '#ec4899' },
+  // ── Базовые ББ/ПЛ/гибрид (id сохранены: на них опираются тесты и привычный UI) ──
+  {
+    id: 'mass3',
+    title: 'Масса 3д/нед',
+    icon: '💪',
+    desc: 'Full Body, 8 нед, новичок',
+    dir: 'bb',
+    goal: 'hypertrophy',
+    level: 'beginner',
+    days: 3,
+    weeks: 8,
+    color: '#22c55e',
+    splitPattern: 'fullbody_3',
+    trainingFocus: 'hypertrophy',
+    loadStrategy: 'double_progression',
+    volumeGoal: 'mav',
+  },
+  {
+    id: 'mass4',
+    title: 'Масса 4д/нед',
+    icon: '🏋️',
+    desc: 'Upper/Lower, 12 нед, средний',
+    dir: 'bb',
+    goal: 'hypertrophy',
+    level: 'intermediate',
+    days: 4,
+    weeks: 12,
+    color: '#00e68a',
+    splitPattern: 'upper_lower_4',
+    trainingFocus: 'hypertrophy',
+    loadStrategy: 'linear',
+    volumeGoal: 'mav',
+  },
+  {
+    id: 'strength4',
+    title: 'Сила 4д/нед',
+    icon: '🏆',
+    desc: 'ПЛ-база, 12 нед, средний',
+    dir: 'pl',
+    goal: 'powerlifting',
+    level: 'intermediate',
+    days: 4,
+    weeks: 12,
+    color: '#a78bfa',
+  },
+  {
+    id: 'mass5',
+    title: 'Масса 5д/нед',
+    icon: '🔥',
+    desc: 'Bro split, 16 нед, опытный',
+    dir: 'bb',
+    goal: 'hypertrophy',
+    level: 'advanced',
+    days: 5,
+    weeks: 16,
+    color: '#f59e0b',
+    splitPattern: 'bro_5',
+    trainingFocus: 'hypertrophy',
+    loadStrategy: 'double_progression',
+    volumeGoal: 'mrv',
+  },
+  {
+    id: 'cut4',
+    title: 'Сушка 4д/нед',
+    icon: '✂️',
+    desc: 'Upper/Lower, 8 нед, средний',
+    dir: 'bb',
+    goal: 'cut',
+    level: 'intermediate',
+    days: 4,
+    weeks: 8,
+    color: '#3b82f6',
+    splitPattern: 'upper_lower_3',
+    trainingFocus: 'hypertrophy',
+    loadStrategy: 'double_progression',
+    volumeGoal: 'mev',
+  },
+  {
+    id: 'powerbuilding4',
+    title: 'Powerbuilder 4д/нед',
+    icon: '⚡',
+    desc: 'ПЛ+ББ гибрид, 12 нед',
+    dir: 'hybrid',
+    goal: 'strength_mass',
+    level: 'intermediate',
+    days: 4,
+    weeks: 12,
+    color: '#ec4899',
+  },
+  // ── ББ: гипертрофия (6д PPL, PHUL) ──
+  {
+    id: 'mass6',
+    title: 'Масса 6д/нед',
+    icon: '🔥',
+    desc: 'PPL×2, 12 нед, опытный',
+    dir: 'bb',
+    goal: 'hypertrophy',
+    level: 'advanced',
+    days: 6,
+    weeks: 12,
+    color: '#f97316',
+    splitPattern: 'ppl_6',
+    trainingFocus: 'hypertrophy',
+    loadStrategy: 'wave',
+    volumeGoal: 'mrv',
+  },
+  {
+    id: 'mass4_phul',
+    title: 'PHUL 4д/нед',
+    icon: '🏋️',
+    desc: 'Power+Hypertrophy, 12 нед, средний',
+    dir: 'bb',
+    goal: 'hypertrophy',
+    level: 'intermediate',
+    days: 4,
+    weeks: 12,
+    color: '#10b981',
+    splitPattern: 'phul_4',
+    trainingFocus: 'hypertrophy',
+    loadStrategy: 'double_progression',
+    volumeGoal: 'mav',
+  },
+  // ── ББ: сушка (3д новичок) ──
+  {
+    id: 'cut3',
+    title: 'Сушка 3д/нед',
+    icon: '✂️',
+    desc: 'Upper/Lower, 8 нед, новичок',
+    dir: 'bb',
+    goal: 'cut',
+    level: 'beginner',
+    days: 3,
+    weeks: 8,
+    color: '#0ea5e9',
+    splitPattern: 'upper_lower_rest_3',
+    trainingFocus: 'hypertrophy',
+    loadStrategy: 'double_progression',
+    volumeGoal: 'mev',
+  },
+  // ── ББ: сила / сила+масса ──
+  {
+    id: 'strength3',
+    title: 'Сила 3д/нед (ББ)',
+    icon: '💪',
+    desc: 'Full Body, 8 нед, новичок',
+    dir: 'bb',
+    goal: 'strength',
+    level: 'beginner',
+    days: 3,
+    weeks: 8,
+    color: '#22c55e',
+    splitPattern: 'fullbody_3',
+    trainingFocus: 'strength',
+    loadStrategy: 'linear',
+    volumeGoal: 'mav',
+  },
+  {
+    id: 'strength4_bb',
+    title: 'Сила 4д/нед (ББ)',
+    icon: '🏋️',
+    desc: 'PHUL, 12 нед, средний',
+    dir: 'bb',
+    goal: 'strength',
+    level: 'intermediate',
+    days: 4,
+    weeks: 12,
+    color: '#14b8a6',
+    splitPattern: 'phul_4',
+    trainingFocus: 'strength',
+    loadStrategy: 'wave',
+    volumeGoal: 'mav',
+  },
+  {
+    id: 'strength_mass4',
+    title: 'Сила+масса 4д/нед',
+    icon: '⚖️',
+    desc: 'Upper/Lower, 12 нед, средний',
+    dir: 'bb',
+    goal: 'strength_mass',
+    level: 'intermediate',
+    days: 4,
+    weeks: 12,
+    color: '#eab308',
+    splitPattern: 'upper_lower_4',
+    trainingFocus: 'strength',
+    loadStrategy: 'linear',
+    volumeGoal: 'mav',
+  },
+  {
+    id: 'strength_mass5',
+    title: 'Сила+масса 5д/нед',
+    icon: '⚖️',
+    desc: 'Upper/Lower, 12 нед, опытный',
+    dir: 'bb',
+    goal: 'strength_mass',
+    level: 'advanced',
+    days: 5,
+    weeks: 12,
+    color: '#f97316',
+    splitPattern: 'upper_lower_5',
+    trainingFocus: 'strength',
+    loadStrategy: 'wave',
+    volumeGoal: 'mrv',
+  },
+  // ── ББ: атлетизм / рекомпозиция ──
+  {
+    id: 'athletic4',
+    title: 'Атлетизм 4д/нед',
+    icon: '🏃',
+    desc: 'Торс/Конечности, 8 нед, средний',
+    dir: 'bb',
+    goal: 'athletic',
+    level: 'intermediate',
+    days: 4,
+    weeks: 8,
+    color: '#06b6d4',
+    splitPattern: 'torso_limb_4',
+    trainingFocus: 'endurance',
+    loadStrategy: 'rpe_based',
+    volumeGoal: 'mav',
+  },
+  {
+    id: 'recomp4',
+    title: 'Рекомпозиция 4д/нед',
+    icon: '🔁',
+    desc: 'PPL, 10 нед, средний',
+    dir: 'bb',
+    goal: 'recomp',
+    level: 'intermediate',
+    days: 4,
+    weeks: 10,
+    color: '#8b5cf6',
+    splitPattern: 'push_pull_legs_4',
+    trainingFocus: 'hypertrophy',
+    loadStrategy: 'double_progression',
+    volumeGoal: 'mev',
+  },
+  // ── ПЛ: только силовые LMS-циклы (3д новичок / 4д средний / 5д опытный) ──
+  {
+    id: 'pl3',
+    title: 'ПЛ-база 3д/нед',
+    icon: '🏋️',
+    desc: 'ПЛ-цикл, 12 нед, новичок',
+    dir: 'pl',
+    goal: 'powerlifting',
+    level: 'beginner',
+    days: 3,
+    weeks: 12,
+    color: '#a78bfa',
+  },
+  {
+    id: 'pl5',
+    title: 'ПЛ-база 5д/нед',
+    icon: '🏆',
+    desc: 'ПЛ-цикл, 12 нед, опытный',
+    dir: 'pl',
+    goal: 'powerlifting',
+    level: 'advanced',
+    days: 5,
+    weeks: 12,
+    color: '#7c3aed',
+  },
+  // ── Гибрид: powerbuilder ──
+  {
+    id: 'powerbuilding5',
+    title: 'Powerbuilder 5д/нед',
+    icon: '⚡',
+    desc: 'ПЛ+ББ гибрид, 12 нед, опытный',
+    dir: 'hybrid',
+    goal: 'strength_mass',
+    level: 'advanced',
+    days: 5,
+    weeks: 12,
+    color: '#db2777',
+  },
 ];
 
 export const QuickTemplatesGrid: React.FC<{
   onApply: (tpl: QuickTemplate) => void;
 }> = ({ onApply }) => (
-  <div className="train-quicktpl" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 6 }}>
-    {QUICK_TEMPLATES.map(tpl => (
+  <div
+    className="train-quicktpl"
+    style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 6 }}
+  >
+    {QUICK_TEMPLATES.map((tpl) => (
       <button
         key={tpl.id}
+        data-quick-tpl={tpl.id}
         onClick={() => onApply(tpl)}
         style={{
           padding: '10px 8px',

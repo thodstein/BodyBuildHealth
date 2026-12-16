@@ -1,0 +1,137 @@
+/**
+ * manual-quick-templates-wizard.test.tsx — хелперы быстрых шаблонов и визарда:
+ *  - wizardMetaPatchFor: сплит/фокус — для bb/hybrid, прогрессия/объём — только bb,
+ *    PL/arm не получают чужих meta-полей; пустые/невалидные значения игнорируются;
+ *  - buildBBSkeleton: валидный splitPattern задаёт schedule/sessionTag/name,
+ *    несовместимый с днями — авто-подбор как раньше;
+ *  - состояния ББ-параметров визарда сбрасываются при смене направления,
+ *    закрытии и повторном открытии.
+ */
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { ProgramManagerPanelWithProvider, buildBBSkeleton, wizardMetaPatchFor } from '../ProgramManagerPanel';
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  localStorage.clear();
+});
+
+describe('wizardMetaPatchFor: meta-поля по направлению', () => {
+  const all = {
+    splitPattern: 'fullbody_3',
+    trainingFocus: 'strength',
+    loadStrategy: 'wave',
+    volumeGoal: 'mrv',
+  };
+
+  it('bb пишет все четыре параметра', () => {
+    expect(wizardMetaPatchFor('bb', all)).toEqual({
+      splitPattern: 'fullbody_3',
+      trainingFocus: 'strength',
+      loadStrategy: 'wave',
+      volumeGoal: 'mrv',
+    });
+  });
+
+  it('hybrid пишет только splitPattern и trainingFocus', () => {
+    expect(wizardMetaPatchFor('hybrid', all)).toEqual({
+      splitPattern: 'fullbody_3',
+      trainingFocus: 'strength',
+    });
+  });
+
+  it('pl/arm не получают ББ-параметров', () => {
+    expect(wizardMetaPatchFor('pl', all)).toEqual({});
+    expect(wizardMetaPatchFor('arm', all)).toEqual({});
+  });
+
+  it('пустые и невалидные значения не пишутся', () => {
+    expect(
+      wizardMetaPatchFor('bb', { splitPattern: '  ', trainingFocus: 'nope', loadStrategy: 'x', volumeGoal: 'max' }),
+    ).toEqual({});
+    expect(wizardMetaPatchFor('hybrid', { splitPattern: 'phul_4', loadStrategy: 'wave', volumeGoal: 'mrv' })).toEqual({
+      splitPattern: 'phul_4',
+    });
+  });
+});
+
+describe('buildBBSkeleton: явный splitPattern', () => {
+  it('совместимый splitPattern задаёт sessionTag в focus и name', () => {
+    const weeks = buildBBSkeleton(4, 2, 'upper_lower_4');
+    expect(weeks).toHaveLength(2);
+    expect(weeks[0].sessions).toHaveLength(4);
+    expect(weeks[0].sessions.map((s) => s.name)).toEqual(['Upper', 'Lower', 'Upper', 'Lower']);
+    expect(weeks[0].sessions.map((s) => s.focus)).toEqual(['Upper', 'Lower', 'Upper', 'Lower']);
+    expect(weeks[0].sessions.map((s) => s.dayOfWeek)).toEqual([0, 1, 3, 4]);
+    expect(weeks[0].sessions.every((s) => s.blocks.length === 0)).toBe(true);
+    expect(weeks[1].sessions.map((s) => s.name)).toEqual(['Upper', 'Lower', 'Upper', 'Lower']);
+  });
+
+  it('несовместимый с днями splitPattern игнорируется — авто-подбор как раньше', () => {
+    const weeks = buildBBSkeleton(4, 1, 'ppl_6');
+    expect(weeks[0].sessions).toHaveLength(4);
+    expect(weeks[0].sessions.map((s) => s.name)).toEqual(['День 1', 'День 2', 'День 3', 'День 4']);
+    expect(weeks[0].sessions.map((s) => s.focus)).toEqual(['Upper', 'Lower', 'Upper', 'Lower']);
+  });
+});
+
+describe('визард: состояния ББ-параметров сбрасываются', () => {
+  it('смена направления и закрытие/повторное открытие очищают сплит/фокус/прогрессию/объём', async () => {
+    const { container } = render(<ProgramManagerPanelWithProvider />);
+    clickWizard(container);
+    expect(await screen.findByText(/Визард — шаг 1 из 3/)).toBeInTheDocument();
+
+    // Шаг 2 (ББ): выбираем сплит и стратегию прогрессии.
+    fireEvent.click(screen.getByText('Далее →'));
+    selectOption('Сплит программы', /Верх\/Низ 4×\/нед · 4д\/7дн/);
+    selectOption('Стратегия прогрессии', /Wave/);
+    const summary = container.querySelector('.manual-wiz-bb-summary');
+    expect(summary?.textContent).toContain('Верх/Низ 4×/нед');
+    expect(summary?.textContent).toContain('Wave');
+
+    // Меняем направление на ПЛ и обратно на ББ — ББ-параметры сброшены.
+    fireEvent.click(screen.getByText('← Назад'));
+    fireEvent.click(screen.getByRole('button', { name: /Пауэрлифтинг/ }));
+    fireEvent.click(screen.getByText('Далее →'));
+    expect(screen.queryByLabelText('Сплит программы')).toBeNull();
+    fireEvent.click(screen.getByText('← Назад'));
+    fireEvent.click(screen.getByRole('button', { name: /Бодибилдинг/ }));
+    fireEvent.click(screen.getByText('Далее →'));
+    expect(screen.getByLabelText('Сплит программы').textContent).toContain('Авто');
+    expect(screen.getByLabelText('Фокус тренировки').textContent).toContain('Авто');
+    expect(screen.getByLabelText('Стратегия прогрессии').textContent).toContain('Авто');
+    expect(screen.getByLabelText('Цель объёма').textContent).toContain('Авто');
+    expect(container.querySelector('.manual-wiz-bb-summary')).toBeNull();
+
+    // Выбираем снова и закрываем через «Отмена» — после повторного открытия пусто.
+    selectOption('Сплит программы', /Верх\/Низ 4×\/нед · 4д\/7дн/);
+    selectOption('Стратегия прогрессии', /Wave/);
+    expect(container.querySelector('.manual-wiz-bb-summary')?.textContent).toContain('Wave');
+    fireEvent.click(screen.getByLabelText('Закрыть окно'));
+    expect(screen.queryByText(/Визард — шаг 1 из 3/)).toBeNull();
+
+    clickWizard(container);
+    expect(await screen.findByText(/Визард — шаг 1 из 3/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Далее →'));
+    expect(screen.getByLabelText('Сплит программы').textContent).toContain('Авто');
+    expect(screen.getByLabelText('Стратегия прогрессии').textContent).toContain('Авто');
+    expect(container.querySelector('.manual-wiz-bb-summary')).toBeNull();
+  });
+});
+
+function clickWizard(container: HTMLElement) {
+  const btn = container.querySelector('[data-manual-action="wizard"]') as HTMLElement | null;
+  expect(btn, 'нет кнопки Визард').toBeTruthy();
+  fireEvent.click(btn!);
+}
+
+function selectOption(label: string, optionName: RegExp) {
+  fireEvent.click(screen.getByLabelText(label));
+  fireEvent.click(screen.getByRole('option', { name: optionName }));
+}

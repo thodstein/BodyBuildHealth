@@ -211,11 +211,54 @@
   (Присед/Жим/Тяга), PL LMS печатает ВСЕ недели цикла с фазами (раньше — одна `activeWeek`).
 - **Типы:** `UserWeek.taperApplied`, `HybridProgramBody.plInBbWeeks`.
 
-## 4. Что осталось (бэклог)
+## 4. Третья волна: наполнение ≥ ББ-авто (2026-12-17)
 
-- **Чужие ошибки дерева:** полный `npm run type-check` красный только на постороннем файле
-  (`NutritionScreen.tsx`: `fiber` в `DiaryMealItem` — ветка питания); `touch-reorder-a11y.test.tsx` падает и на
-  HEAD (логика раскрытия после перемещения недели — не наша зона).
+Цель — ручной планировщик не беднее ББ-авто по контенту и параметрам сборки.
+- **Библиотека:** `buildManualLibraryPrograms()` в `ProgramManagerPanel` = `getAllPrograms() + WOMENS_PROGRAMS +
+  CUSTOM_PROGRAMS + originalPrograms + BB-циклы` (`getCyclesByDirection('bodybuilding')` без `embed-` через
+  `cycleTemplateToFullProgram`, дедуп по id) — ровно как `bbLibraryPrograms` в `BbAutoConstructor`. ПЛ-вкладка
+  галереи и выбор цикла в ПЛ-шаблонах/авто-заполнении ограничены силовыми LMS-циклами
+  (`normalizeCycleDirection === 'strength'`), ББ-циклы больше не выдаются за ПЛ. `cloneFromCycle` для
+  bodybuilding-цикла возвращает редактируемую ББ-программу (`cloneFromLibrary(cycleTemplateToFullProgram(cycle))`).
+- **Быстрые шаблоны:** единый список в `ProgramQuickTemplates.tsx` расширен с 6 до 18 (локальный дубль в
+  `ProgramManagerPanel` удалён): 13 ББ (цели hypertrophy/strength/strength_mass/cut/athletic/recomp × уровни
+  beginner/intermediate/advanced × 3/4/5/6 дней × сплиты FullBody/Upper-Lower/PPL/Bro/PHUL/Torso-Limbs), 3 ПЛ
+  (3/4/5 дней) и 2 гибрида; у каждого ББ-шаблона валидный `splitPattern` из `SPLIT_PATTERNS`, `trainingFocus`,
+  `loadStrategy`, `volumeGoal`, которые уходят в сборку.
+- **Авто-заполнение (`auto-fill-draft.ts`):** `BBUserProgramOptions`/`bbDraftOptions` пробрасывают в
+  `autodraftBBPlan` `splitPattern`, `trainingFocus`, `loadStrategy`, `volumeGoal`, `peds: prof.bbPeds`,
+  `pedDoses`, `courseIntensity`, `injuries` (+ `planStartWeek` только при травмах), `focusGroup`/`specialization`
+  — результат при пустом профиле не меняется. Добавлены `getStrengthLmsCycles`/`pickStrengthLmsCycle`.
+- **Визард (`ManualProgramWizard`):** новые опциональные параметры для ББ/hybrid — «Сплит» (Авто + `SPLIT_PATTERNS`),
+  «Фокус», «Прогрессия», «Объём»; значения пишутся в `ProgramMeta.splitPattern/trainingFocus/loadStrategy/volumeGoal`
+  и используются превью-сборкой.
+- **Редактор (`ProgramEditorView`):** на шаге параметров ББ/hybrid — те же селекты (сплит/фокус/прогрессия/объём)
+  через `updateMeta`, в шапке — бейдж выбранного сплита/фокуса; значения сохраняются и читаются авто-заполнением.
+- **Типы:** `ProgramMeta.splitPattern?`, `ProgramMeta.loadStrategy?`, `ProgramMeta.volumeGoal?`.
+- **Тесты паритета:** `manual-bb-content-parity.test.ts` (библиотека ⊇ bbLibraryPrograms, ≥12 шаблонов, валидные
+  сплиты, покрытие целей/уровней/дней, ПЛ-шаблоны → только силовые циклы, проброс опций в авто-заполнение),
+  `program-store-cycle-clone.test.ts`, `manual-wizard-params.test.tsx`, `editor-meta-params.test.tsx`,
+  `editor-library-parity.test.tsx`, `manual-quick-templates-wizard.test.tsx`.
+- **Добор по review волны 3 (8 находок):**
+  - hybrid quick-template синхронизирует `weeksOverride`/`meta.weeks`/`meta.daysPerWeek` (проходит `validateProgram`
+    без blocking `HYBRID_WEEKS_MISMATCH`), дни гибрида — через общую `hybridDaySplit` (`manual-plan-params.ts`);
+  - `pickStrengthLmsCycle` (`manual-library-sources.ts`) маппит UI-уровни на шкалу LMS (novice/II-KMS/KMS-MS/…),
+    приоритет — точное число дней, затем ближайшие недели; PL quick-template/авто-заполнение берут
+    `meta.daysPerWeek`/`meta.weeks`/`schedule` из выбранного цикла; сценарий/`meta` согласованы;
+  - гибридное авто-заполнение пробрасывает `splitPattern` (через `resolveSplitPatternForPlan`), `trainingFocus`,
+    `loadStrategy`, `volumeGoal`; селекты сплита в редакторе и визарде — только совместимые с днями/уровнем
+    (`splitOptionsFor`), несовместимый ранее записанный сплит показывается с предупреждением; `buildBBSkeleton`
+    учитывает выбранный сплит; параметры визарда сбрасываются при открытии/закрытии/смене направления и пишутся в
+    meta только для релевантных направлений;
+  - `applyBBDraft` сохраняет цель (`cut`/`strength_mass`, `mapGoal` больше не превращает `cut` в `bodybuilding`) и
+    ставит `bb.progression.loadStrategy` из `meta`/нормализованного профиля; библиотека (`buildManualLibraryPrograms`)
+    строго без `direction === 'strength'`, редактор/дровер/панель циклов используют общие фильтры (BB-циклы — только в
+    ББ-пикерах, ПЛ-пикеры без `cycle-bb-*`), тост загрузки цикла зависит от направления.
+
+## 5. Что осталось (бэклог)
+
+- **Вне зоны:** `touch-reorder-a11y.test.tsx` падает и на HEAD (логика раскрытия после перемещения недели — не наша
+  зона). Полный `npm run type-check` на финале — exit 0.
 - **Undo-коалесцинг числовых правок:** текстовые серии коалесцируются; ввод веса/повторов по цифрам пока даёт
   отдельные шаги (снапшоты уже без двойной сериализации и без пере-парсинга неизменных сводок истории).
 - **Diff ревизий** считает подходы по названию упражнения суммарно по неделям; веса/RIR/блоки без названия в
@@ -223,17 +266,20 @@
 - **CSV/XLSX:** `UserBlock.technique` (отдельный cue) и `Session.focus` осознанно не переносятся (в редакторе cue
   пишется в `b.note`); поля перечислены в отчёте импорта (`block-extras`/`schedule-notes`). Новые колонки
   опциональны — схема файла вариативна по составу (импорт читает по заголовку).
-- **Гибрид:** `program-counts` для separate-hybrid берёт `max(bbWeeks.length, cycle.weeks)` без `weeksOverride`;
-  ПР-группа цикла в hybrid-объёме маппится в `quads` (как у embedded), тогда как чистый PL LMS считает `legs`
-  (композит) — осознанно для совместимости ключей; ОФП/СФП цикла не оцениваются.
-- **`QualityChecklistCard.tsx`** содержит и чужие незакоммиченные правки параллельной сессии, и нашу строку
-  `resizeTrainingSessionsTail`.
+- **Гибрид:** ПР-группа цикла в hybrid-объёме маппится в `quads` (как у embedded), тогда как чистый PL LMS
+  считает `legs` (композит) — осознанно для совместимости ключей; ОФП/СФП цикла не оцениваются.
+- **`QualityChecklistCard.tsx`** содержит и чужие правки параллельной сессии (они вошли в коммит волны 2), и нашу
+  строку `resizeTrainingSessionsTail` + проп `quality`.
 - **`ProgramHistoryCard`:** для rare-ветки «top уже равен prevJson, но есть future» очистка future идёт через
   `saveHistory` без `pastAt` — метки прошлых шагов на этом пути могут стать `null` (fallback на `updatedAt`).
+- **Ручной планировщик vs ББ-авто (наполнение):** библиотека/шаблоны/авто-заполнение/визард/редактор доведены до
+  паритета по контенту и параметрам (сплиты, фокус, прогрессия, объём, PED-профиль, BB-циклы). Вне ручного
+  планировщика остаются специфичные PRO-инструменты ББ-авто (DUP-оверлей, MEV-калибровка, prep-season, travel-адаптация,
+  execution-corrections, калибровка весов, отчёты качества v2) — это отдельные экраны ББ-авто, не «наполнение».
 - **PDF-печать PL LMS:** фазы берутся из `sourcePhases`/`phases`/`deloadWeeks`/`period` — как в HTML-экспорте, без
   отдельных per-muscle сводок.
 
-## 5. Как проверять
+## 6. Как проверять
 
 ```
 node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run <файлы> \
@@ -253,4 +299,8 @@ npm run type-check   # сейчас в дереве только чужая ош
   в файлах итерации — 0;
 - web Playwright (412×915, dev server, 2026-12-17): главная → Тренинг → Планировщик → Ручной открывается за 0.8 с;
   `.manual-sticky-top` `top 86→86` при `scrollTop 0→248`; «новый ПЛ» → редактор: `.editor-compactbar` `top 304`
-  под шапкой, `scrollHeight 1443 > 841`; `pageerror` — 0.
+  под шапкой, `scrollHeight 1443 > 841`; `pageerror` — 0;
+- третья волна (наполнение, с добором по review): целевой vitest **140 файлов / 1507 тестов — `EXIT=0`**;
+  `npm run type-check` — exit 0 (0 ошибок); `prettier --check` — чисто; `verify:apk-design` — OK; `git diff --check`
+  — чисто; web Playwright: в визарде шага 2 видны новые селекты «Сплит программы», «Фокус тренировки», «Стратегия
+  прогрессии», «Цель объёма» (по умолчанию «Авто»), `pageerror` — 0.

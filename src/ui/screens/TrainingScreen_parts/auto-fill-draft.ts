@@ -9,9 +9,15 @@ import { newId } from '../../../engines/user-program/user-program.types';
 import { autodraftBBPlan, applyPhaseModulation } from '../../../engines/manual-constructor';
 import { autodraftBBPlanAsync } from '../../../engines/bb/bb-build-async';
 import { createFromBuild } from '../../../engines/user-program/program-store';
-import { LMS_CYCLES } from '../../../data/lms-cycles/lms-cycle-index';
+import { normalizeCycleDirection } from '../../../data/lms-cycles/lms-cycle-index';
+import type { SRCycleTemplate } from '../../../data/lms-cycles/lms-types';
+import { localIsoDate } from '../../../core/local-date';
 import { rankCycles } from '../../../engines/lms/lms-selector.engine';
 import type { TrainingProfile } from './training-profile';
+import { getStrengthLmsCycles, pickStrengthLmsCycle } from './manual-library-sources';
+import { hybridDaySplit, resolveSplitPatternForPlan } from './manual-plan-params';
+
+export { getStrengthLmsCycles, pickStrengthLmsCycle };
 
 export interface AutoFillCtx {
   program: UserProgram;
@@ -35,6 +41,19 @@ export interface BBUserProgramOptions {
   weeks: number;
   prof: TrainingProfile;
   trainingFocus?: import('../../../engines/bb/bb-goal-types').BBTrainingFocus;
+  /** Сплит-паттерн ББ-движка (id из SPLIT_PATTERNS); пусто — авто-подбор. */
+  splitPattern?: string;
+  /** Стратегия прогрессии нагрузки (double_progression|linear|wave|rpe_based). */
+  loadStrategy?: string;
+  /** Целевой объём мезоцикла (mev/mav/mrv). */
+  volumeGoal?: 'mev' | 'mav' | 'mrv';
+  /** Классы препаратов (паритет с ББ-авто: пептиды ≠ курс). */
+  peds?: string[];
+  pedDoses?: Record<string, number>;
+  courseIntensity?: string;
+  planStartWeek?: string;
+  focusGroup?: string;
+  specialization?: boolean;
   bodyFat?: number;
   leanMass?: number;
   hrvMs?: number;
@@ -45,7 +64,31 @@ export interface BBUserProgramOptions {
 
 /** Вход авто-черновика (общий для синхронной и воркерной сборки). */
 function bbDraftOptions(options: BBUserProgramOptions) {
-  const { goal, level, days, weeks, prof, trainingFocus, bodyFat, leanMass, hrvMs, sleepHours, stressLevel, labMrvMultiplier } = options;
+  const {
+    goal,
+    level,
+    days,
+    weeks,
+    prof,
+    trainingFocus,
+    splitPattern,
+    loadStrategy,
+    volumeGoal,
+    peds,
+    pedDoses,
+    courseIntensity,
+    planStartWeek,
+    focusGroup,
+    specialization,
+    bodyFat,
+    leanMass,
+    hrvMs,
+    sleepHours,
+    stressLevel,
+    labMrvMultiplier,
+  } = options;
+  const profPeds = Array.isArray(prof.bbPeds) && prof.bbPeds.length > 0 ? prof.bbPeds : undefined;
+  const profPedDoses = prof.pedDoses && Object.keys(prof.pedDoses).length > 0 ? prof.pedDoses : undefined;
   return {
     level,
     goal,
@@ -58,9 +101,17 @@ function bbDraftOptions(options: BBUserProgramOptions) {
     excludedExercises: prof.excludedExercises ?? [],
     workMax: prof.workMax ?? {},
     onCourse: prof.onCourse ?? false,
-    courseIntensity: prof.courseIntensity ?? 'moderate',
+    courseIntensity: courseIntensity ?? prof.courseIntensity ?? 'moderate',
     injuries: prof.injuries ?? [],
     trainingFocus,
+    splitPattern,
+    loadStrategy,
+    volumeGoal,
+    peds: peds ?? profPeds,
+    pedDoses: pedDoses ?? profPedDoses,
+    planStartWeek,
+    focusGroup,
+    specialization,
     bodyFat,
     leanMass,
     hrvMs,
@@ -72,7 +123,7 @@ function bbDraftOptions(options: BBUserProgramOptions) {
 
 /** Пост-обработка готового BB-плана → UserProgram (одинакова для sync и worker). */
 function finishBBUserProgram(bbPlan: any, options: BBUserProgramOptions): UserProgram {
-  const { title, goal, level, days, weeks, prof, trainingFocus } = options;
+  const { title, goal, level, days, weeks, prof, trainingFocus, splitPattern, loadStrategy, volumeGoal } = options;
   const userProgram = createFromBuild(bbPlan, {
     title,
     goal,
@@ -81,14 +132,21 @@ function finishBBUserProgram(bbPlan: any, options: BBUserProgramOptions): UserPr
     equipment: prof.equipment ?? [],
   });
   userProgram.meta.title = title;
+  // Цель программы не теряем: createFromBuild канонизирует goal по-своему,
+  // а cut/strength_mass должны остаться теми, что выбрал пользователь.
+  if (goal) userProgram.meta.goal = goal;
   userProgram.meta.weeks = weeks;
   userProgram.meta.daysPerWeek = days;
   if (trainingFocus) userProgram.meta.trainingFocus = trainingFocus;
+  if (splitPattern) userProgram.meta.splitPattern = splitPattern;
+  if (loadStrategy) userProgram.meta.loadStrategy = loadStrategy;
+  if (volumeGoal) userProgram.meta.volumeGoal = volumeGoal;
   if (userProgram.bb && userProgram.bb.weeks.length >= 4) {
     userProgram.bb.weeks = applyPhaseModulation(userProgram.bb.weeks, {
       goal,
       level,
       weeksTotal: weeks,
+      ...(trainingFocus ? { trainingFocus } : {}),
     });
   }
   return userProgram;
@@ -107,39 +165,84 @@ export async function buildBBUserProgramFromProfileAsync(options: BBUserProgramO
   return finishBBUserProgram(await autodraftBBPlanAsync(bbDraftOptions(options)), options);
 }
 
+const VALID_LOAD_STRATEGIES = new Set(['double_progression', 'linear', 'wave', 'rpe_based']);
+
+/** Legacy-значения стратегий профиля/старых программ → валидные для ProgramProgression. */
+const LEGACY_LOAD_STRATEGY_ALIASES: Record<string, string> = {
+  top_set_backoff: 'double_progression',
+  dynamic_double: 'double_progression',
+  rep_goal: 'double_progression',
+  step_loading: 'linear',
+};
+
+function normalizeLoadStrategy(value: unknown): string | undefined {
+  const strategy = typeof value === 'string' ? value.trim() : '';
+  if (VALID_LOAD_STRATEGIES.has(strategy)) return strategy;
+  return LEGACY_LOAD_STRATEGY_ALIASES[strategy];
+}
+
+/** Стратегия прогрессии: выбранная в meta → профиль (legacy нормализуется) → double_progression. */
+function resolveLoadStrategy(metaValue: unknown, profValue: unknown): string {
+  return normalizeLoadStrategy(metaValue) ?? normalizeLoadStrategy(profValue) ?? 'double_progression';
+}
+
 /** Вход авто-черновика ББ из контекста редактора (общий для sync и worker). */
 function bbDraftOptionsFromCtx(ctx: AutoFillCtx): BBUserProgramOptions {
   const { program, prof, days, bodyFat, leanMass, hrvMs, sleepHours, stressLevel, labMrvMultiplier } = ctx;
+  const meta = program.meta;
+  const injuries = Array.isArray(prof.injuries) ? prof.injuries : [];
+  const peds = Array.isArray(prof.bbPeds) && prof.bbPeds.length > 0 ? prof.bbPeds : undefined;
+  const pedDoses = prof.pedDoses && Object.keys(prof.pedDoses).length > 0 ? prof.pedDoses : undefined;
   return {
-    title: '[Черновик] ' + (program.meta.title || 'Моя программа'),
-    goal: program.meta.goal,
-    level: program.meta.level,
+    title: '[Черновик] ' + (meta.title || 'Моя программа'),
+    // Legacy 'bodybuilding' движок читает как hypertrophy — для авто-заполнения это cut.
+    goal: meta.goal === 'bodybuilding' ? 'cut' : meta.goal,
+    level: meta.level,
     days,
-    weeks: Math.max(1, program.meta.weeks || 4),
+    weeks: Math.max(1, meta.weeks || 4),
     prof,
-    trainingFocus: program.meta.trainingFocus,
-    bodyFat, leanMass, hrvMs, sleepHours, stressLevel, labMrvMultiplier,
+    trainingFocus: meta.trainingFocus,
+    splitPattern: meta.splitPattern || undefined,
+    loadStrategy: resolveLoadStrategy(meta.loadStrategy, prof.loadStrategy),
+    volumeGoal: meta.volumeGoal,
+    peds,
+    pedDoses,
+    courseIntensity: prof.courseIntensity,
+    planStartWeek: injuries.length > 0 ? localIsoDate() : undefined,
+    bodyFat,
+    leanMass,
+    hrvMs,
+    sleepHours,
+    stressLevel,
+    labMrvMultiplier,
   };
 }
 
 /** Записать готовый ББ-черновик в программу (общая часть sync/async). */
 function applyBBDraft(ctx: AutoFillCtx, userProg: UserProgram): boolean {
-  const { prof, update } = ctx;
+  const { prof, program, update } = ctx;
+  if (program.meta.goal) userProg.meta.goal = program.meta.goal;
   if (userProg.bb) {
     userProg.bb.constraints = {
       equipment: (prof.equipment ?? []) as string[],
       avoidAxialLoad: prof.avoidAxialLoad ?? false,
-      injuries: (prof.injuries ?? []).map((inj) => ({ muscle: inj.muscle, grade: inj.exclude ? 'excluded' : 'graded' })),
+      injuries: (prof.injuries ?? []).map((inj) => ({
+        muscle: inj.muscle,
+        grade: inj.exclude ? 'excluded' : 'graded',
+      })),
       favoriteExercises: (prof.favoriteExercises ?? []) as string[],
       excludedExercises: (prof.excludedExercises ?? []) as string[],
     };
     userProg.bb.progression = {
-      loadStrategy: (prof.loadStrategy ?? 'double_progression') as ProgramProgression['loadStrategy'],
+      loadStrategy: resolveLoadStrategy(
+        program.meta.loadStrategy,
+        prof.loadStrategy,
+      ) as ProgramProgression['loadStrategy'],
       deloadProtocol: 'pump',
       intensityTechniques: ['none'],
     };
   }
-  update({ bb: userProg.bb });
+  update({ meta: userProg.meta, bb: userProg.bb });
   return true;
 }
 
@@ -150,15 +253,30 @@ function applyBBFallbackDraft(ctx: AutoFillCtx, err: unknown): boolean {
   console.error('autodraftBBPlan failed:', err);
   showToast('⚠ Авто-сборка не удалась: ' + (err as Error)?.message + ' — создана заготовка, заполните вручную');
   const weeks: UserWeek[] = Array.from({ length: Math.max(1, program.meta.weeks || 4) }, (_, wi) => ({
-    week: wi + 1, phase: 'accumulation' as const, deload: false,
+    week: wi + 1,
+    phase: 'accumulation' as const,
+    deload: false,
     sessions: Array.from({ length: days }, (_, si) => ({
-      id: newId('ses'), name: 'День ' + (si + 1), focus: '',
+      id: newId('ses'),
+      name: 'День ' + (si + 1),
+      focus: '',
       blocks: [
-        { id: newId('blk'), type: 'compound' as const, exerciseName: '', muscle: '', role: 'primary' as const,
-          sets: [{ reps: 8, rir: 2, weight: 0, restSec: 120 }] },
-        { id: newId('blk'), type: 'accessory' as const, exerciseName: '',
-          muscle: '', role: 'accessory' as const,
-          sets: [{ reps: 12, rir: 2, weight: 0, restSec: 90 }] },
+        {
+          id: newId('blk'),
+          type: 'compound' as const,
+          exerciseName: '',
+          muscle: '',
+          role: 'primary' as const,
+          sets: [{ reps: 8, rir: 2, weight: 0, restSec: 120 }],
+        },
+        {
+          id: newId('blk'),
+          type: 'accessory' as const,
+          exerciseName: '',
+          muscle: '',
+          role: 'accessory' as const,
+          sets: [{ reps: 12, rir: 2, weight: 0, restSec: 90 }],
+        },
       ],
     })),
   }));
@@ -188,7 +306,7 @@ export async function autoFillBBDraftAsync(ctx: AutoFillCtx): Promise<boolean> {
 
 /** Map PL manual goal → UserGoal for LMS selector (speed/new). */
 function plGoalToUserGoal(goal: string): import('../../../engines/lms/lms-selector.engine').UserGoal {
-  const g = (goal||'').toLowerCase();
+  const g = (goal || '').toLowerCase();
   if (g === 'pl_endurance' || g === 'endurance') return 'endurance';
   if (g === 'pl_speed' || g === 'speed') return 'speed';
   if (g === 'pl_peaking' || g === 'peaking' || g === 'peak') return 'peak';
@@ -202,28 +320,34 @@ export function autoFillPLDraft(ctx: AutoFillCtx): boolean {
   if (!program.pl) return false;
   const sessCount = Math.max(2, Math.min(6, days));
   // rankCycles с учётом цели — speed получит strength/mixed/endurance блок (Verkhoshansky speed block)
-  let foundCycle: typeof LMS_CYCLES[0] | undefined;
+  let foundCycle: SRCycleTemplate | undefined;
   try {
     const goal = plGoalToUserGoal(program.meta.goal);
-    const ranked = rankCycles({ goal, level: program.meta.level as any, daysPerWeek: sessCount, direction: 'powerlifting', mode: 'natural' });
-    foundCycle = ranked[0]?.cycle;
-  } catch { /* fallback */ }
-  if (!foundCycle) {
-    foundCycle = LMS_CYCLES.find(c =>
-      c.meta.level === program.meta.level &&
-      Math.abs(c.meta.sessionsPerWeek - sessCount) <= 1
-    );
+    const ranked = rankCycles({
+      goal,
+      level: program.meta.level as any,
+      daysPerWeek: sessCount,
+      direction: 'powerlifting',
+      mode: 'natural',
+    });
+    const top = ranked[0]?.cycle;
+    // ПЛ-путь не должен подставить ББ-цикл (cycle-bb-*) даже при высоком score.
+    if (top && normalizeCycleDirection(top.meta.direction) === 'strength') foundCycle = top;
+  } catch {
+    /* fallback */
   }
   if (!foundCycle) {
-    foundCycle = LMS_CYCLES.find(c =>
-      Math.abs(c.meta.sessionsPerWeek - sessCount) <= 1
-    );
+    foundCycle = pickStrengthLmsCycle(program.meta.level, sessCount, program.meta.weeks || undefined);
   }
+  // Дни/недели/расписание честно берём из выбранного цикла (как cloneFromCycle),
+  // а не из входа: иначе meta.daysPerWeek и schedule расходятся с рантаймом.
+  const cycleDays = foundCycle ? foundCycle.meta.sessionsPerWeek : sessCount;
   update({
+    ...(foundCycle ? { meta: { ...program.meta, daysPerWeek: cycleDays, weeks: foundCycle.meta.weeks } } : {}),
     pl: {
       ...program.pl,
       sourceCycleId: foundCycle ? foundCycle.meta.id : program.pl.sourceCycleId,
-      schedule: Array.from({ length: sessCount }, (_, i) => ({ sessionIdx: i, dayOfWeek: i })),
+      schedule: Array.from({ length: cycleDays }, (_, i) => ({ sessionIdx: i, dayOfWeek: i })),
       workMax: { squat: prof.pmSquat, bench: prof.pmBench, dead: prof.pmDead },
       weakPoints: (prof.weakPoints ?? []) as string[],
       notes: foundCycle
@@ -236,14 +360,23 @@ export function autoFillPLDraft(ctx: AutoFillCtx): boolean {
 }
 
 /** Hybrid: ПЛ-цикл из LMS + ББ-недели. Общая запись результата для sync/async. */
-function applyHybridDraft(ctx: AutoFillCtx, bbWeeks: UserWeek[], foundCycle: typeof LMS_CYCLES[0] | undefined, bbDays: number): boolean {
+function applyHybridDraft(
+  ctx: AutoFillCtx,
+  bbWeeks: UserWeek[],
+  foundCycle: SRCycleTemplate | undefined,
+  bbDays: number,
+): boolean {
   const { program, prof, update, showToast } = ctx;
   if (!program.hybrid) return false;
   update({
     hybrid: {
       ...program.hybrid,
-      plRef: { sourceCycleId: foundCycle?.meta.id ?? '', sessionIndices: foundCycle ? Array.from({ length: foundCycle.meta.sessionsPerWeek }, (_, i) => i) : [] },
+      plRef: {
+        sourceCycleId: foundCycle?.meta.id ?? '',
+        sessionIndices: foundCycle ? Array.from({ length: foundCycle.meta.sessionsPerWeek }, (_, i) => i) : [],
+      },
       bbWeeks,
+      ...(bbWeeks.length > 0 ? { weeksOverride: bbWeeks.length } : {}),
       workMax: { squat: prof.pmSquat ?? 120, bench: prof.pmBench ?? 100, deadlift: prof.pmDead ?? 140 },
     },
   });
@@ -251,69 +384,97 @@ function applyHybridDraft(ctx: AutoFillCtx, bbWeeks: UserWeek[], foundCycle: typ
   return Boolean(foundCycle && bbWeeks.length > 0);
 }
 
+/** Общие опции ББ-части гибрида (sync/async): те же параметры, что у превью визарда. */
+function hybridBBOptions(ctx: AutoFillCtx, bbDays: number): BBUserProgramOptions {
+  const { program, prof, bodyFat, leanMass, hrvMs, sleepHours, stressLevel, labMrvMultiplier } = ctx;
+  const meta = program.meta;
+  // Маппинг ПБ-цели гибрида → ББ-цель для bb-части (powerbuilding blend: Helms/Israetel)
+  const hybGoal = (meta.goal || '').toLowerCase();
+  const bbGoalForHybrid =
+    hybGoal === 'pb_strength'
+      ? 'strength_mass'
+      : hybGoal === 'pb_mass'
+        ? 'hypertrophy'
+        : hybGoal === 'pb_peaking'
+          ? 'strength_mass'
+          : 'hypertrophy';
+  return {
+    title: 'hybrid-bb',
+    goal: bbGoalForHybrid,
+    level: meta.level,
+    days: bbDays,
+    weeks: Math.max(1, meta.weeks || 4),
+    prof,
+    // Несовместимый с днями сплит не передаём — иначе движок молча меняет дни.
+    splitPattern: resolveSplitPatternForPlan(meta.splitPattern, bbDays, meta.level),
+    trainingFocus: meta.trainingFocus,
+    loadStrategy: normalizeLoadStrategy(meta.loadStrategy),
+    volumeGoal: meta.volumeGoal,
+    bodyFat,
+    leanMass,
+    hrvMs,
+    sleepHours,
+    stressLevel,
+    labMrvMultiplier,
+  };
+}
+
 /** Hybrid direction: PL from LMS + BB from bb-builder. */
 export function autoFillHybridDraft(ctx: AutoFillCtx): boolean {
-  const { program, prof, days, bodyFat, leanMass, hrvMs, sleepHours, stressLevel, labMrvMultiplier } = ctx;
+  const { program, days } = ctx;
   if (!program.hybrid) return false;
-  const sessCount = Math.max(2, Math.min(4, days));
-  let foundCycle = LMS_CYCLES.find(c => c.meta.level === program.meta.level && Math.abs(c.meta.sessionsPerWeek - sessCount) <= 1);
-  if (!foundCycle) foundCycle = LMS_CYCLES.find(c => Math.abs(c.meta.sessionsPerWeek - sessCount) <= 1);
-  const bbDays = Math.max(1, days - sessCount);
-  // Маппинг ПБ-цели гибрида → ББ-цель для bb-части (powerbuilding blend: Helms/Israetel)
-  const hybGoal = (program.meta.goal || '').toLowerCase();
-  const bbGoalForHybrid = hybGoal === 'pb_strength' ? 'strength_mass' : hybGoal === 'pb_mass' ? 'hypertrophy' : hybGoal === 'pb_peaking' ? 'strength_mass' : 'hypertrophy';
+  const { plDays, bbDays } = hybridDaySplit(days);
+  const foundCycle = pickStrengthLmsCycle(program.meta.level, plDays, program.meta.weeks || undefined);
   let bbWeeks: UserWeek[] = [];
   try {
-    const bbUserProg = buildBBUserProgramFromProfile({
-      title: 'hybrid-bb', goal: bbGoalForHybrid, level: program.meta.level,
-      days: bbDays, weeks: Math.max(1, program.meta.weeks || 4), prof,
-      trainingFocus: program.meta.trainingFocus,
-      bodyFat, leanMass, hrvMs, sleepHours, stressLevel, labMrvMultiplier,
-    });
+    const bbUserProg = buildBBUserProgramFromProfile(hybridBBOptions(ctx, bbDays));
     bbWeeks = bbUserProg.bb?.weeks ?? [];
-  } catch { bbWeeks = []; }
+  } catch {
+    bbWeeks = [];
+  }
   return applyHybridDraft(ctx, bbWeeks, foundCycle, bbDays);
 }
 
 /** То же, но ББ-часть (полная сборка плана) идёт в воркере. */
 export async function autoFillHybridDraftAsync(ctx: AutoFillCtx): Promise<boolean> {
-  const { program, prof, days, bodyFat, leanMass, hrvMs, sleepHours, stressLevel, labMrvMultiplier } = ctx;
+  const { program, days } = ctx;
   if (!program.hybrid) return false;
-  const sessCount = Math.max(2, Math.min(4, days));
-  let foundCycle = LMS_CYCLES.find(c => c.meta.level === program.meta.level && Math.abs(c.meta.sessionsPerWeek - sessCount) <= 1);
-  if (!foundCycle) foundCycle = LMS_CYCLES.find(c => Math.abs(c.meta.sessionsPerWeek - sessCount) <= 1);
-  const bbDays = Math.max(1, days - sessCount);
-  const hybGoal = (program.meta.goal || '').toLowerCase();
-  const bbGoalForHybrid = hybGoal === 'pb_strength' ? 'strength_mass' : hybGoal === 'pb_mass' ? 'hypertrophy' : hybGoal === 'pb_peaking' ? 'strength_mass' : 'hypertrophy';
+  const { plDays, bbDays } = hybridDaySplit(days);
+  const foundCycle = pickStrengthLmsCycle(program.meta.level, plDays, program.meta.weeks || undefined);
   let bbWeeks: UserWeek[] = [];
   try {
-    const bbUserProg = await buildBBUserProgramFromProfileAsync({
-      title: 'hybrid-bb', goal: bbGoalForHybrid, level: program.meta.level,
-      days: bbDays, weeks: Math.max(1, program.meta.weeks || 4), prof,
-      trainingFocus: program.meta.trainingFocus,
-      bodyFat, leanMass, hrvMs, sleepHours, stressLevel, labMrvMultiplier,
-    });
+    const bbUserProg = await buildBBUserProgramFromProfileAsync(hybridBBOptions(ctx, bbDays));
     bbWeeks = bbUserProg.bb?.weeks ?? [];
-  } catch { bbWeeks = []; }
+  } catch {
+    bbWeeks = [];
+  }
   return applyHybridDraft(ctx, bbWeeks, foundCycle, bbDays);
 }
 
 /** Dispatcher: calls the appropriate direction handler based on program.meta.direction. */
 export function autoFillDraftDispatch(ctx: AutoFillCtx): void {
   const dir = ctx.program.meta.direction;
-  const success = dir === 'bb' ? autoFillBBDraft(ctx)
-    : dir === 'pl' ? autoFillPLDraft(ctx)
-    : dir === 'hybrid' ? autoFillHybridDraft(ctx)
-    : false;
+  const success =
+    dir === 'bb'
+      ? autoFillBBDraft(ctx)
+      : dir === 'pl'
+        ? autoFillPLDraft(ctx)
+        : dir === 'hybrid'
+          ? autoFillHybridDraft(ctx)
+          : false;
   if (success) ctx.showToast('⚡ Черновик создан из профиля — заполните упражнения и ПМ');
 }
 
 /** Как `autoFillDraftDispatch`, но ББ-сборка считается в воркере (без фриза UI). */
 export async function autoFillDraftDispatchAsync(ctx: AutoFillCtx): Promise<void> {
   const dir = ctx.program.meta.direction;
-  const success = dir === 'bb' ? await autoFillBBDraftAsync(ctx)
-    : dir === 'pl' ? autoFillPLDraft(ctx)
-    : dir === 'hybrid' ? await autoFillHybridDraftAsync(ctx)
-    : false;
+  const success =
+    dir === 'bb'
+      ? await autoFillBBDraftAsync(ctx)
+      : dir === 'pl'
+        ? autoFillPLDraft(ctx)
+        : dir === 'hybrid'
+          ? await autoFillHybridDraftAsync(ctx)
+          : false;
   if (success) ctx.showToast('⚡ Черновик создан из профиля — заполните упражнения и ПМ');
 }

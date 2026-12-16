@@ -5,7 +5,7 @@
  * Extracted to enable isolated testing and reduce ProgramManagerPanel size.
  */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { getAllPrograms } from '../../../engines/complete-program-library.engine';
+import { getAllPrograms, type FullProgram } from '../../../engines/complete-program-library.engine';
 import { cycleTemplateToFullProgram } from '../../../engines/bb/cycle-to-plan';
 import { newId } from '../../../engines/user-program/user-program.types';
 import type {
@@ -124,10 +124,11 @@ import { suggestFeeders } from '../../../engines/bb/bb-autocoach.engine';
 import { useDataLink } from '../../../core/data-link';
 import { localIsoDate } from '../../../core/local-date';
 import { notifyPlRuntimeSaved, PL_RUNTIME_KEY } from '../../../core/pl-runtime-events';
-import { WOMENS_PROGRAMS, CUSTOM_PROGRAMS } from './programs-data';
 import { useOriginalPrograms } from './useOriginalPrograms';
-import { LMS_CYCLES, getCycleById } from '../../../data/lms-cycles/lms-cycle-index';
+import { getCycleById } from '../../../data/lms-cycles/lms-cycle-index';
 import type { SRCycleTemplate } from '../../../data/lms-cycles/lms-types';
+import { buildManualLibraryPrograms, getStrengthLmsCycles } from './manual-library-sources';
+import { isSplitPatternCompatible, splitOptionsFor } from './manual-plan-params';
 import { lmsCycleToSchedule } from '../../../engines/lms/lms-to-pl';
 import { hybridPlEmbeddedInBbWeeks } from '../../../engines/manual-constructor/hybrid-export.shared';
 import { programCounts } from './program-counts';
@@ -239,6 +240,28 @@ const LEVEL_OPTS = [
   { id: 'advanced', label: 'Опытный' },
   { id: 'enhanced', label: 'Enhanced' },
 ];
+/** ББ-параметры редактора (паритет с ББ-авто): '' = авто-подбор движка. */
+const BB_META_FOCUS_OPTS = [
+  { id: '', label: '🤖 Авто' },
+  { id: 'strength', label: '💪 Сила' },
+  { id: 'hypertrophy', label: '🏋 Масса' },
+  { id: 'endurance', label: '🏃 Выносливость' },
+];
+const BB_META_LOAD_OPTS = [
+  { id: '', label: '🤖 Авто' },
+  { id: 'double_progression', label: '🔄 Double progression' },
+  { id: 'linear', label: '📈 Linear' },
+  { id: 'wave', label: '🌊 Wave' },
+  { id: 'rpe_based', label: '🎯 RPE-based' },
+];
+const BB_META_VOLUME_OPTS = [
+  { id: '', label: '🤖 Авто' },
+  { id: 'mev', label: 'MEV — минимум' },
+  { id: 'mav', label: 'MAV — оптимум' },
+  { id: 'mrv', label: 'MRV — максимум' },
+];
+const bbFocusLabelRu = (v: string): string =>
+  (({ strength: 'Сила', hypertrophy: 'Масса', endurance: 'Выносливость' }) as Record<string, string>)[v] ?? v;
 const DIR_COLOR: Record<string, string> = { bb: '#00e68a', pl: '#a78bfa', hybrid: '#3b82f6', combat: '#f97316' };
 const DIR_LABEL: Record<string, string> = { bb: 'ББ', pl: 'ПЛ', hybrid: 'Hybrid', combat: '🥊 Единоборства' };
 const SOURCE_LABEL: Record<string, string> = {
@@ -383,6 +406,17 @@ function singleStringEditPath(a: unknown, b: unknown, prefix = ''): string | nul
     found = sub;
   }
   return found;
+}
+
+/** Библиотека ББ-пикеров редактора: паритет с хабом/ББ-авто — BB-циклы LMS
+ *  добавлены, программы направления `strength` исключены. */
+export function editorLibraryPrograms(originalPrograms: FullProgram[] = []): FullProgram[] {
+  return buildManualLibraryPrograms(originalPrograms);
+}
+
+/** ПЛ-пикеры редактора: только силовые LMS-циклы (без ББ-циклов `cycle-bb-*`). */
+export function editorPlCycleList(): SRCycleTemplate[] {
+  return getStrengthLmsCycles();
 }
 
 /** Авто-черновик умеет собирать только ББ/ПЛ/Hybrid (см. auto-fill-draft.ts):
@@ -1057,6 +1091,14 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     },
     [onChangeWithUndo],
   );
+  /** ББ-параметры (сплит/фокус/прогрессия/объём): '' = авто → поле сбрасывается,
+   *  остальные поля meta сохраняются (spread в updateMeta). */
+  const updateBBMeta = useCallback(
+    (key: 'splitPattern' | 'trainingFocus' | 'loadStrategy' | 'volumeGoal', value: string) => {
+      updateMeta({ [key]: value || undefined } as Partial<UserProgram['meta']>);
+    },
+    [updateMeta],
+  );
   const linked = useDataLink();
   const labAdjust = useMemo(() => labTrainingAdjust(linked.labAnalysis ?? null), [linked.labAnalysis]);
   const [tprofile, updateTProfile] = useTrainingProfile();
@@ -1401,11 +1443,25 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   // остаётся в потоке: два ряда кнопок вместе с шапкой съедали бы экран.
   // Развёрнутая сетка «⋯ Ещё» — тоже вне шапки.
   const originalPrograms = useOriginalPrograms();
-  const libraryPrograms = useMemo(
-    () => [...getAllPrograms(), ...WOMENS_PROGRAMS, ...CUSTOM_PROGRAMS, ...originalPrograms],
-    [originalPrograms],
-  );
-  const plCycleList = useMemo(() => LMS_CYCLES, []);
+  const libraryPrograms = useMemo(() => editorLibraryPrograms(originalPrograms), [originalPrograms]);
+  const plCycleList = useMemo(() => editorPlCycleList(), []);
+  // Сплит ББ/hybrid: только совместимые с днями/уровнем паттерны + текущий
+  // несовместимый (явно помечен, meta не удаляем молча).
+  const metaSplitReason = useMemo(() => {
+    const cur = program.meta.splitPattern;
+    if (!cur || isSplitPatternCompatible(cur, program.meta.daysPerWeek, program.meta.level)) return '';
+    const pat = SPLIT_PATTERNS.find((p) => p.id === cur);
+    if (!pat) return `неизвестный сплит`;
+    if (pat.sessionsPerRotation !== program.meta.daysPerWeek) return `не для ${program.meta.daysPerWeek} дн`;
+    return `не для уровня ${program.meta.level}`;
+  }, [program.meta.splitPattern, program.meta.daysPerWeek, program.meta.level]);
+  const metaSplitOptions = useMemo(() => {
+    const opts = splitOptionsFor(program.meta.daysPerWeek, program.meta.level);
+    const cur = program.meta.splitPattern?.trim();
+    if (!cur || opts.some((o) => o.id === cur)) return opts;
+    const name = SPLIT_PATTERNS.find((p) => p.id === cur)?.name ?? cur;
+    return [...opts, { id: cur, label: `⚠ ${name} (${metaSplitReason || 'несовместим'})` }];
+  }, [program.meta.daysPerWeek, program.meta.level, program.meta.splitPattern, metaSplitReason]);
   // Блокирующие ошибки (commit() не сохранит программу) — показываем их в шаге «Недели»,
   // иначе пользователь видит только флеш на 2.2с и не понимает, почему сохранение не прошло.
   const blockingIssues = useMemo(() => programIssues.filter((i) => i.level === 'error'), [programIssues]);
@@ -2232,6 +2288,26 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
           {LEVEL_OPTS.find((l) => l.id === program.meta.level)?.label ?? program.meta.level} ·{' '}
           {program.meta.daysPerWeek}д × {program.meta.weeks}н
         </span>
+        {(dir === 'bb' || dir === 'hybrid') && (program.meta.splitPattern || program.meta.trainingFocus) && (
+          <span
+            data-bb-meta-summary=""
+            title="Выбранный сплит / фокус ББ"
+            style={{
+              fontSize: 10,
+              color: '#a78bfa',
+              fontWeight: 700,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {[
+              program.meta.splitPattern &&
+                `🧩 ${SPLIT_PATTERNS.find((p) => p.id === program.meta.splitPattern)?.name ?? program.meta.splitPattern}`,
+              program.meta.trainingFocus && `🎯 ${bbFocusLabelRu(program.meta.trainingFocus)}`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        )}
         <div
           style={{
             display: 'flex',
@@ -5348,6 +5424,63 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 />
               </label>
             </div>
+            {(dir === 'bb' || dir === 'hybrid') && (
+              <div
+                className="editor-bb-params"
+                style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}
+              >
+                <EditorPopupSelect
+                  value={program.meta.splitPattern ?? ''}
+                  options={metaSplitOptions}
+                  onChange={(v) => updateBBMeta('splitPattern', v)}
+                  ariaLabel="Сплит программы"
+                  title="Сплит программы"
+                  buttonStyle={{ width: '100%' }}
+                />
+                <EditorPopupSelect
+                  value={program.meta.trainingFocus ?? ''}
+                  options={BB_META_FOCUS_OPTS}
+                  onChange={(v) => updateBBMeta('trainingFocus', v)}
+                  ariaLabel="Фокус тренировки"
+                  title="Фокус тренировки"
+                  buttonStyle={{ width: '100%' }}
+                />
+                <EditorPopupSelect
+                  value={program.meta.loadStrategy ?? ''}
+                  options={BB_META_LOAD_OPTS}
+                  onChange={(v) => updateBBMeta('loadStrategy', v)}
+                  ariaLabel="Стратегия прогрессии"
+                  title="Стратегия прогрессии"
+                  buttonStyle={{ width: '100%' }}
+                />
+                <EditorPopupSelect
+                  value={program.meta.volumeGoal ?? ''}
+                  options={BB_META_VOLUME_OPTS}
+                  onChange={(v) => updateBBMeta('volumeGoal', v)}
+                  ariaLabel="Цель объёма"
+                  title="Цель объёма"
+                  buttonStyle={{ width: '100%' }}
+                />
+              </div>
+            )}
+            {metaSplitReason && (
+              <div
+                data-split-incompatible=""
+                style={{
+                  fontSize: 10,
+                  color: '#f59e0b',
+                  lineHeight: 1.45,
+                  background: 'rgba(245,158,11,0.08)',
+                  border: '1px solid rgba(245,158,11,0.22)',
+                  borderRadius: 8,
+                  padding: '6px 8px',
+                }}
+              >
+                ⚠ Сплит «
+                {SPLIT_PATTERNS.find((p) => p.id === program.meta.splitPattern)?.name ?? program.meta.splitPattern} » —{' '}
+                {metaSplitReason}. Выберите совместимый сплит или «Авто»: авто-сборка его проигнорирует.
+              </div>
+            )}
           </div>
           <div style={{ fontSize: 10, color: DIM, display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 2 }}>
             <span style={{ color: program.meta.daysPerWeek < 3 || program.meta.daysPerWeek > 6 ? '#f59e0b' : DIM }}>

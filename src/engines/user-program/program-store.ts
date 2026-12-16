@@ -14,7 +14,8 @@
  */
 import type { FullProgram, ProgramWeek, ProgramDay } from '../complete-program-library.engine';
 import { ruCount, RU_SESSIONS, RU_WEEKS } from '../ru-plural';
-import { getCycleById } from '../../data/lms-cycles/lms-cycle-index';
+import { getCycleById, normalizeCycleDirection } from '../../data/lms-cycles/lms-cycle-index';
+import { cycleTemplateToFullProgram } from '../bb/cycle-to-plan';
 import { resolveCatalogId } from '../../data/lms-cycles/exercise-alias-map';
 import { EXERCISE_CATALOG } from '../../core/exercise-catalog';
 import { isBodyweightExercise, trueMuscleOf } from '../movement-pattern';
@@ -1446,10 +1447,14 @@ function microcycleFromLibrary(program: FullProgram): MicrocycleTemplate {
   };
 }
 
-/** Клонировать ПЛ-цикл (LMS) → ссылка + пустой оверлей. Цикл immutable. */
+/** Клонировать ПЛ-цикл (LMS) → ссылка + пустой оверлей. Цикл immutable.
+ *  ББ-цикл LMS — редактируемая ББ-программа (как в библиотеке ББ-авто). */
 export function cloneFromCycle(cycleId: string): UserProgram | null {
   const cycle = getCycleById(cycleId);
   if (!cycle) return null;
+  if (normalizeCycleDirection(cycle.meta.direction) === 'bodybuilding') {
+    return cloneFromLibrary(cycleTemplateToFullProgram(cycle));
+  }
   const meta = baseMeta({
     title: cycle.meta.title + ' (моя копия)',
     author: 'LMS/PROF',
@@ -1555,11 +1560,12 @@ export function createFromBuild(
   return { meta, bb: body };
 }
 
-/** Маппинг ББ-целей визарда → канонические цели UserProgram. */
+/** Маппинг ББ-целей визарда → канонические цели UserProgram.
+ *  `cut` сохраняем как `cut`: иначе повторное авто-заполнение читает legacy
+ *  `bodybuilding` как hypertrophy и превращает сушку в набор. */
 function mapGoal(g?: string): string {
   if (!g) return 'hypertrophy';
   if (g === 'strength_mass') return 'strength';
-  if (g === 'cut') return 'bodybuilding';
   return g;
 }
 

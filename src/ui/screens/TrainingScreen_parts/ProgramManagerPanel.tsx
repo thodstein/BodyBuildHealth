@@ -16,13 +16,11 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { localIsoDate } from '../../../core/local-date';
-import { getAllPrograms } from '../../../engines/complete-program-library.engine';
 import type { FullProgram } from '../../../engines/complete-program-library.engine';
-import { cycleTemplateToFullProgram } from '../../../engines/bb/cycle-to-plan';
 import { SPLIT_PATTERNS } from '../../../engines/bb/bb-split-patterns';
-import { WOMENS_PROGRAMS, CUSTOM_PROGRAMS } from './programs-data';
 import { useOriginalPrograms } from './useOriginalPrograms';
-import { LMS_CYCLES } from '../../../data/lms-cycles/lms-cycle-index';
+import { buildManualLibraryPrograms } from './manual-library-sources';
+import { hybridDaySplit, resolveSplitPatternForPlan } from './manual-plan-params';
 import { getReferencedCycle } from '../../../engines/user-program/program-store';
 import { removeCheckpointsForProgram } from './checkpoints';
 import { clearHistoryFor } from './hooks/program-undo-history';
@@ -43,6 +41,7 @@ import {
 } from '../../../engines/user-program/program-store';
 import type {
   UserProgram,
+  ProgramMeta,
   BBProgramBody,
   ArmProgramBody,
   PLProgramBody,
@@ -87,7 +86,7 @@ import {
   CheckinGuardPanel,
   BiomechanicsPanel,
 } from './ProGuardPanels';
-import { QuickTemplate, QuickTemplatesGrid } from './ProgramQuickTemplates';
+import { QUICK_TEMPLATES, type QuickTemplate } from './ProgramQuickTemplates';
 import { ProPanelsGroup } from './ProPanelSection';
 import { MesoHeatmap } from './MesoHeatmap';
 import { ProgramNotes, ProgramMetricsCSV, RecoveryBadge, ProgramStrengthScore } from './ProgramExtras';
@@ -98,7 +97,7 @@ import { plLmsScheduleDays, suggestExercisesForGroup } from '../../../engines/ma
 import { tempoFor } from '../../../engines/bb/bb-tempo-rest';
 import { INTENSITY_TECHNIQUES, type IntensityTechnique } from '../../../engines/bb/bb-autocoach.engine';
 import { RIR_MATRIX } from '../../../engines/rir-matrix.engine';
-import { loadTrainingProfile } from './training-profile';
+import { loadTrainingProfile, type TrainingProfile } from './training-profile';
 import { TrainingProfileCard } from './TrainingProfileCard';
 import { subscribePlannerApply, clearPlannerApply, type PlannerApply } from './planner-bridge';
 import { completeAnnualBlockImport } from './planner-bridge-handlers';
@@ -155,7 +154,7 @@ import { EXERCISE_CATALOG } from '../../../core/exercise-catalog';
 import type { Exercise } from '../../../core/types';
 import { detectLift } from '../../../engines/lms/lms-to-pl';
 import { ManualProgramWizard, type WizardStep, type WizardDirection } from './ManualProgramWizard';
-import { buildBBUserProgramFromProfileAsync } from './auto-fill-draft';
+import { buildBBUserProgramFromProfileAsync, getStrengthLmsCycles, pickStrengthLmsCycle } from './auto-fill-draft';
 import { applyPlDeloadProtocol, sessionDayOfWeek } from './program-editor-logic';
 import { periodLabelRu } from '../../../data/lms-cycles/period-labels';
 import { MANUAL_STORAGE_KEYS } from '../../../engines/manual-constructor/manual-storage';
@@ -676,20 +675,10 @@ const ManualOnboarding: React.FC<ManualOnboardingProps> = ({
   );
 };
 
-type ManualQuickTpl = {
-  id: string;
-  title: string;
-  icon: string;
-  desc: string;
-  days: number;
-  level: string;
-  color: string;
-};
-
 /** Плитка быстрого старта: название одной строкой + метрики одной строкой.
- *  Длинный desc не рендерится (он в title) — иначе 6 плиток снова дают стену текста. */
+ *  Длинный desc не рендерится (он в title) — иначе плитки снова дают стену текста. */
 const ManualQuickTile: React.FC<{
-  tpl: ManualQuickTpl;
+  tpl: QuickTemplate;
   recommended: boolean;
   levelLabel: string;
   onApply: () => void;
@@ -882,6 +871,176 @@ const ManualCreateRow: React.FC<{ onNew: (dir: 'bb' | 'pl' | 'hybrid' | 'arm') =
     </button>
   </div>
 );
+
+/** Полный каталог ББ-программ ручной библиотеки — единый источник
+ *  (`manual-library-sources`: ББ-авто + BB-циклы без embed-, без strength).
+ *  Реэкспорт сохраняет существующие импорты из ProgramManagerPanel. */
+export { buildManualLibraryPrograms };
+
+export interface WizardMetaParams {
+  splitPattern?: string;
+  trainingFocus?: string;
+  loadStrategy?: string;
+  volumeGoal?: string;
+}
+
+const WIZARD_TRAINING_FOCUS_VALUES = new Set(['strength', 'hypertrophy', 'endurance']);
+const WIZARD_LOAD_STRATEGY_VALUES = new Set(['double_progression', 'linear', 'wave', 'rpe_based']);
+const WIZARD_VOLUME_GOAL_VALUES = new Set(['mev', 'mav', 'mrv']);
+
+/**
+ * Какие ББ-параметры визарда писать в ProgramMeta для направления:
+ * сплит/фокус — для bb/hybrid; стратегия/объём — только для bb;
+ * PL/arm не получают чужих полей. Пустые/невалидные значения не пишутся.
+ */
+export function wizardMetaPatchFor(
+  dir: WizardDirection,
+  params: WizardMetaParams,
+): Pick<ProgramMeta, 'splitPattern' | 'trainingFocus' | 'loadStrategy' | 'volumeGoal'> {
+  const patch: Pick<ProgramMeta, 'splitPattern' | 'trainingFocus' | 'loadStrategy' | 'volumeGoal'> = {};
+  if (dir === 'bb' || dir === 'hybrid') {
+    const split = (params.splitPattern ?? '').trim();
+    if (split) patch.splitPattern = split;
+    const focus = (params.trainingFocus ?? '').trim();
+    if (WIZARD_TRAINING_FOCUS_VALUES.has(focus)) patch.trainingFocus = focus as ProgramMeta['trainingFocus'];
+  }
+  if (dir === 'bb') {
+    const strategy = (params.loadStrategy ?? '').trim();
+    if (WIZARD_LOAD_STRATEGY_VALUES.has(strategy)) patch.loadStrategy = strategy;
+    const volume = (params.volumeGoal ?? '').trim();
+    if (WIZARD_VOLUME_GOAL_VALUES.has(volume)) patch.volumeGoal = volume as ProgramMeta['volumeGoal'];
+  }
+  return patch;
+}
+
+/** Заготовка ББ-недель со структурой из SPLIT_PATTERNS (дни/фокусы; блоки пустые).
+ *  Явный splitPattern используется, только если он совместим с числом дней. */
+export function buildBBSkeleton(days: number, weeks: number, splitPattern?: string): UserWeek[] {
+  const resolvedSplit = resolveSplitPatternForPlan(splitPattern, days);
+  const explicitPattern = resolvedSplit
+    ? SPLIT_PATTERNS.find((pp) => pp.id === resolvedSplit && pp.schedule.some((d) => d.kind === 'тренировка'))
+    : undefined;
+  const pattern =
+    explicitPattern ??
+    SPLIT_PATTERNS.find((pp) => pp.sessionsPerRotation === days && pp.schedule.some((d) => d.kind === 'тренировка')) ??
+    [...SPLIT_PATTERNS].sort(
+      (a, b) => Math.abs(a.sessionsPerRotation - days) - Math.abs(b.sessionsPerRotation - days),
+    )[0] ??
+    SPLIT_PATTERNS[0];
+  if (!pattern) return [];
+  const sessions: UserSession[] = pattern.schedule
+    .map((d, di) => ({ d, di }))
+    .filter((x) => x.d.kind === 'тренировка')
+    .map((x, si) => ({
+      id: newId('ses'),
+      name: explicitPattern ? (x.d.sessionTag ?? 'День ' + (si + 1)) : 'День ' + (si + 1),
+      dayOfWeek: x.di,
+      focus: x.d.sessionTag ?? '',
+      blocks: [],
+    }));
+  return Array.from({ length: weeks }, (_, wi) => ({
+    week: wi + 1,
+    phase: 'accumulation' as const,
+    deload: false,
+    sessions: sessions.map((s) => ({ ...s, id: newId('ses') })),
+  }));
+}
+
+/**
+ * Собрать программу из быстрого шаблона (общая логика applyQuickTemplate и тестов):
+ * ББ — сборка в воркере, ПЛ — силовой LMS-цикл, hybrid — ПЛ-цикл + ББ-недели.
+ * meta.daysPerWeek/weeks/weeksOverride согласованы с телом (для ПЛ — с циклом).
+ */
+export async function buildQuickTemplateProgram(tpl: QuickTemplate, prof: TrainingProfile): Promise<UserProgram> {
+  if (tpl.dir === 'bb') {
+    return buildBBUserProgramFromProfileAsync({
+      title: tpl.title,
+      goal: tpl.goal,
+      level: tpl.level,
+      days: tpl.days,
+      weeks: tpl.weeks,
+      prof,
+      splitPattern: tpl.splitPattern,
+      trainingFocus: tpl.trainingFocus,
+      loadStrategy: tpl.loadStrategy,
+      volumeGoal: tpl.volumeGoal,
+    });
+  }
+  if (tpl.dir === 'pl') {
+    const foundCycle = pickStrengthLmsCycle(tpl.level, tpl.days, tpl.weeks);
+    const p = createBlank('pl');
+    p.meta.title = tpl.title;
+    p.meta.goal = 'powerlifting';
+    p.meta.level = tpl.level;
+    // Дни/недели/расписание — из выбранного цикла (как cloneFromCycle).
+    const cycleDays = foundCycle ? foundCycle.meta.sessionsPerWeek : tpl.days;
+    p.meta.daysPerWeek = cycleDays;
+    p.meta.weeks = foundCycle ? foundCycle.meta.weeks : tpl.weeks;
+    if (p.pl && foundCycle) {
+      p.pl.sourceCycleId = foundCycle.meta.id;
+      p.pl.schedule = Array.from({ length: cycleDays }, (_, i) => ({ sessionIdx: i, dayOfWeek: i }));
+      p.pl.workMax = { squat: prof.pmSquat, bench: prof.pmBench, dead: prof.pmDead };
+      p.pl.notes =
+        'Цикл: ' +
+        foundCycle.meta.title +
+        ' (' +
+        foundCycle.meta.weeks +
+        ' нед, ' +
+        foundCycle.meta.sessionsPerWeek +
+        'д/нед). Процентки неизменны — ваш оверлей.';
+    }
+    return p;
+  }
+  // hybrid (powerbuilder): ПЛ-цикл + ББ-недели по общей формуле hybridDaySplit.
+  const p = createBlank('hybrid');
+  p.meta.title = tpl.title;
+  p.meta.goal = tpl.goal || 'strength_mass';
+  p.meta.level = tpl.level;
+  p.meta.daysPerWeek = tpl.days;
+  p.meta.weeks = tpl.weeks;
+  const { plDays, bbDays } = hybridDaySplit(tpl.days);
+  const foundCycle = pickStrengthLmsCycle(tpl.level, plDays, tpl.weeks);
+  let bbWeeks: UserWeek[] = [];
+  try {
+    const bbUserProg = await buildBBUserProgramFromProfileAsync({
+      title: 'hybrid-bb',
+      goal: 'hypertrophy',
+      level: tpl.level,
+      days: bbDays,
+      weeks: tpl.weeks,
+      prof,
+      splitPattern: resolveSplitPatternForPlan(tpl.splitPattern, bbDays, tpl.level),
+      trainingFocus: tpl.trainingFocus,
+      loadStrategy: tpl.loadStrategy,
+      volumeGoal: tpl.volumeGoal,
+    });
+    bbWeeks = bbUserProg.bb?.weeks ?? [];
+  } catch {
+    bbWeeks = [];
+  }
+  if (p.hybrid) {
+    p.hybrid.plRef = {
+      sourceCycleId: foundCycle?.meta.id ?? '',
+      sessionIndices: foundCycle ? Array.from({ length: foundCycle.meta.sessionsPerWeek }, (_, i) => i) : [],
+    };
+    p.hybrid.bbWeeks = bbWeeks;
+    p.hybrid.workMax = { squat: prof.pmSquat ?? 120, bench: prof.pmBench ?? 100, deadlift: prof.pmDead ?? 140 };
+    p.hybrid.level = tpl.level;
+    if (bbWeeks.length > 0) {
+      // weeksOverride — второй источник длины в validateProgram: без синка
+      // HYBRID_WEEKS_MISMATCH блокирует сохранение.
+      p.hybrid.weeksOverride = bbWeeks.length;
+      p.meta.weeks = bbWeeks.length;
+      // Всего дней = ПЛ-сессии цикла + ББ-дни (как считает шапка редактора «X ПЛ + Y ББ = Z»).
+      const plSessions = foundCycle?.meta.sessionsPerWeek ?? 0;
+      p.meta.daysPerWeek = Math.max(1, Math.min(7, plSessions + bbDays));
+    } else {
+      p.hybrid.weeksOverride = tpl.weeks;
+      p.meta.weeks = tpl.weeks;
+    }
+  }
+  return p;
+}
 
 export const ProgramManagerPanel: React.FC = () => {
   const { confirm } = useConfirmDialog();
@@ -1290,34 +1449,24 @@ export const ProgramManagerPanel: React.FC = () => {
   const [wizardLevel, setWizardLevel] = useState('intermediate');
   const [wizardDays, setWizardDays] = useState(4);
   const [wizardWeeks, setWizardWeeks] = useState(8);
-  // P0-2: заготовка со структурой из SPLIT_PATTERNS — вместо пустой программы.
-  // Дни недели и фокусы берутся из расписания сплита (тяж/памп), блоки пустые — заполняются вручную.
-  const buildBBSkeleton = (days: number, weeks: number): UserWeek[] => {
-    const pattern =
-      SPLIT_PATTERNS.find(
-        (pp) => pp.sessionsPerRotation === days && pp.schedule.some((d) => d.kind === 'тренировка'),
-      ) ??
-      [...SPLIT_PATTERNS].sort(
-        (a, b) => Math.abs(a.sessionsPerRotation - days) - Math.abs(b.sessionsPerRotation - days),
-      )[0] ??
-      SPLIT_PATTERNS[0];
-    if (!pattern) return [];
-    const sessions: UserSession[] = pattern.schedule
-      .map((d, di) => ({ d, di }))
-      .filter((x) => x.d.kind === 'тренировка')
-      .map((x, si) => ({
-        id: newId('ses'),
-        name: 'День ' + (si + 1),
-        dayOfWeek: x.di,
-        focus: x.d.sessionTag ?? '',
-        blocks: [],
-      }));
-    return Array.from({ length: weeks }, (_, wi) => ({
-      week: wi + 1,
-      phase: 'accumulation' as const,
-      deload: false,
-      sessions: sessions.map((s) => ({ ...s, id: newId('ses') })),
-    }));
+  // ББ-параметры визарда (паритет с ББ-авто); '' = авто-подбор движка.
+  const [wizardSplitPattern, setWizardSplitPattern] = useState('');
+  const [wizardTrainingFocus, setWizardTrainingFocus] = useState('');
+  const [wizardLoadStrategy, setWizardLoadStrategy] = useState('');
+  const [wizardVolumeGoal, setWizardVolumeGoal] = useState('');
+  const resetWizardMeta = () => {
+    setWizardSplitPattern('');
+    setWizardTrainingFocus('');
+    setWizardLoadStrategy('');
+    setWizardVolumeGoal('');
+  };
+  const openWizard = () => {
+    resetWizardMeta();
+    setWizardOpen(true);
+  };
+  const closeWizard = () => {
+    resetWizardMeta();
+    setWizardOpen(false);
   };
   const buildArmSkeleton = (days: number, weeks: number): UserWeek[] => {
     const tags = ['TableHeavy', 'GripHeavy', 'Support', 'Technique', 'Strength'];
@@ -1399,6 +1548,17 @@ export const ProgramManagerPanel: React.FC = () => {
     p.meta.level = wizardLevel;
     p.meta.daysPerWeek = wizardDays;
     p.meta.weeks = wizardWeeks;
+    // ББ-параметры визарда: пусто = авто; для PL/arm поля не пишутся,
+    // для hybrid — только сплит/фокус (без прогрессии/объёма).
+    Object.assign(
+      p.meta,
+      wizardMetaPatchFor(wizardDir, {
+        splitPattern: wizardSplitPattern,
+        trainingFocus: wizardTrainingFocus,
+        loadStrategy: wizardLoadStrategy,
+        volumeGoal: wizardVolumeGoal,
+      }),
+    );
     // Быстрый скелет без авто-сборки: заполняем структуру по выбранным дням/неделям, чтобы не было рассинхрона meta ↔ weeks
     if (wizardDir === 'arm' && p.arm) {
       p.arm.weeks = buildArmSkeleton(wizardDays, wizardWeeks);
@@ -1410,7 +1570,7 @@ export const ProgramManagerPanel: React.FC = () => {
     }
     if (!autoFill) {
       if (wizardDir === 'bb' && p.bb) {
-        p.bb.weeks = buildBBSkeleton(wizardDays, wizardWeeks);
+        p.bb.weeks = buildBBSkeleton(wizardDays, wizardWeeks, wizardSplitPattern);
       } else if (wizardDir === 'pl' && p.pl) {
         // PL-скелет goal-aware: выносливость 65%×10, сила 75%×5, скорость 60%×3, пик 85%×3
         const lifts: Array<'squat' | 'bench' | 'dead'> = ['squat', 'bench', 'dead'];
@@ -1459,17 +1619,18 @@ export const ProgramManagerPanel: React.FC = () => {
         );
         p.pl.schedule = Array.from({ length: wizardDays }, (_, i) => ({ sessionIdx: i, dayOfWeek: i % 7 }));
       } else if (wizardDir === 'hybrid' && p.hybrid) {
-        p.hybrid.bbWeeks = buildBBSkeleton(Math.max(1, wizardDays - 2), wizardWeeks);
+        p.hybrid.bbWeeks = buildBBSkeleton(hybridDaySplit(wizardDays).bbDays, wizardWeeks, wizardSplitPattern);
         p.hybrid.weeksOverride = wizardWeeks;
       }
     }
-    setWizardOpen(false);
+    closeWizard();
     setPendingAutoFill(autoFill && wizardDir !== 'arm');
     setEditing(p);
   };
   const setWizardDirection = (direction: WizardDirection, defaultGoal: string) => {
     setWizardDir(direction);
     setWizardGoal(defaultGoal);
+    resetWizardMeta();
   };
 
   // P2.4: экспорт программы в текст (для копирования)
@@ -1586,7 +1747,11 @@ export const ProgramManagerPanel: React.FC = () => {
     setStepOverride(null);
     setEditing(p);
     setPickerOpen(null);
-    flash('🔗 ПЛ-цикл подключён (immutable, оверлей редактируем)');
+    flash(
+      p.meta.direction === 'bb'
+        ? '📥 ББ-цикл загружен (редактируемая копия)'
+        : '🔗 ПЛ-цикл подключён (immutable, оверлей редактируем)',
+    );
   };
 
   const openExisting = (id: string) => {
@@ -1815,13 +1980,12 @@ export const ProgramManagerPanel: React.FC = () => {
     return true;
   };
 
-  // Полный каталог программ: библиотека + женские + авторские. Используется в обоих ветках UI.
+  // Полный каталог программ: библиотека + женские + авторские + ББ-циклы LMS
+  // (паритет с ББ-авто). Используется в обоих ветках UI.
   const originalPrograms = useOriginalPrograms();
-  const allLibraryPrograms = useMemo(
-    () => [...getAllPrograms(), ...WOMENS_PROGRAMS, ...CUSTOM_PROGRAMS, ...originalPrograms],
-    [originalPrograms],
-  );
-  const plCycles = useMemo(() => LMS_CYCLES, []);
+  const allLibraryPrograms = useMemo(() => buildManualLibraryPrograms(originalPrograms), [originalPrograms]);
+  // Только силовые LMS-циклы: ББ-циклы живут в ББ-вкладке как редактируемые программы.
+  const plCycles = useMemo(() => getStrengthLmsCycles(), []);
 
   // P2.6: фильтрация + сортировка (мемо: ввод в поиск не пересчитывает тяжёлые метрики строк)
   const filteredPrograms = useMemo(() => {
@@ -2672,97 +2836,12 @@ export const ProgramManagerPanel: React.FC = () => {
   }
 
   // P3 — Empty-state: если ни одной программы, показать яркий CTA (5 крупных кнопок)
-  // P15: Шаблоны быстрого старта для стандартного режима (без профиля/движков)
-  const QUICK_TEMPLATES: Array<{
-    id: string;
-    title: string;
-    icon: string;
-    desc: string;
-    dir: 'bb' | 'pl' | 'hybrid';
-    goal: string;
-    level: string;
-    days: number;
-    weeks: number;
-    color: string;
-  }> = [
-    {
-      id: 'mass3',
-      title: 'Масса 3д/нед',
-      icon: '💪',
-      desc: 'Full Body, 8 нед, новичок',
-      dir: 'bb',
-      goal: 'hypertrophy',
-      level: 'beginner',
-      days: 3,
-      weeks: 8,
-      color: '#22c55e',
-    },
-    {
-      id: 'mass4',
-      title: 'Масса 4д/нед',
-      icon: '🏋️',
-      desc: 'Upper/Lower, 12 нед, средний',
-      dir: 'bb',
-      goal: 'hypertrophy',
-      level: 'intermediate',
-      days: 4,
-      weeks: 12,
-      color: '#00e68a',
-    },
-    {
-      id: 'strength4',
-      title: 'Сила 4д/нед',
-      icon: '🏆',
-      desc: 'ПЛ-база, 12 нед, средний',
-      dir: 'pl',
-      goal: 'powerlifting',
-      level: 'intermediate',
-      days: 4,
-      weeks: 12,
-      color: '#a78bfa',
-    },
-    {
-      id: 'mass5',
-      title: 'Масса 5д/нед',
-      icon: '🔥',
-      desc: 'Bro split, 16 нед, опытный',
-      dir: 'bb',
-      goal: 'hypertrophy',
-      level: 'advanced',
-      days: 5,
-      weeks: 16,
-      color: '#f59e0b',
-    },
-    {
-      id: 'cut4',
-      title: 'Сушка 4д/нед',
-      icon: '✂️',
-      desc: 'Upper/Lower, 8 нед, средний',
-      dir: 'bb',
-      goal: 'cut',
-      level: 'intermediate',
-      days: 4,
-      weeks: 8,
-      color: '#3b82f6',
-    },
-    {
-      id: 'powerbuilding4',
-      title: 'Powerbuilder 4д/нед',
-      icon: '⚡',
-      desc: 'ПЛ+ББ гибрид, 12 нед',
-      dir: 'hybrid',
-      goal: 'strength_mass',
-      level: 'intermediate',
-      days: 4,
-      weeks: 12,
-      color: '#ec4899',
-    },
-  ];
+  // P15: Шаблоны быстрого старта — единый список из ProgramQuickTemplates.tsx.
   // Применить быстрый шаблон: создать UserProgram с реальным контентом (не пустышку).
   // Для ББ — autodraftBBPlan генерирует недели/сессии/блоки/упражнения с весами.
-  // Для ПЛ — подбирается LMS-цикл под уровень/дни, заполняется customWeeks.
+  // Для ПЛ — подбирается силовой LMS-цикл под уровень/дни, заполняется customWeeks.
   // Для Powerbuilder — и то и другое.
-  const applyQuickTemplate = async (tpl: (typeof QUICK_TEMPLATES)[0]) => {
+  const applyQuickTemplate = async (tpl: QuickTemplate) => {
     // Двойной тап по плиткам не запускает две сборки параллельно.
     if (quickBusyRef.current) return;
     const reqId = quickReqRef.current + 1;
@@ -2777,96 +2856,28 @@ export const ProgramManagerPanel: React.FC = () => {
     };
     const prof = loadTrainingProfile();
     try {
+      const program = await buildQuickTemplateProgram(tpl, prof);
+      // Пока шла сборка, пользователь мог открыть другую программу/шаблон —
+      // поздний результат не должен перетирать его выбор.
+      if (!isLatestQuickTemplateRequest(reqId, quickReqRef.current)) return;
+      openTemplateProgram(program);
       if (tpl.dir === 'bb') {
-        // Сборка плана (~240 мс) — в воркере, чтобы тап по шаблону не морозил экран.
-        const userProg = await buildBBUserProgramFromProfileAsync({
-          title: tpl.title,
-          goal: tpl.goal,
-          level: tpl.level,
-          days: tpl.days,
-          weeks: tpl.weeks,
-          prof,
-        });
-        // Пока шла сборка, пользователь мог открыть другую программу/шаблон —
-        // поздний результат не должен перетирать его выбор.
-        if (!isLatestQuickTemplateRequest(reqId, quickReqRef.current)) return;
-        openTemplateProgram(userProg);
         const totalEx =
-          userProg.bb?.weeks?.reduce((s, w) => s + w.sessions.reduce((ss, sess) => ss + sess.blocks.length, 0), 0) ?? 0;
-        flash('🚀 ' + tpl.title + ' — готово: ' + userProg.bb?.weeks.length + ' нед, ' + totalEx + ' упр');
-        return;
-      }
-      if (tpl.dir === 'pl') {
-        if (!isLatestQuickTemplateRequest(reqId, quickReqRef.current)) return;
-        const sessCount = tpl.days;
-        let foundCycle = LMS_CYCLES.find(
-          (c) => c.meta.level === tpl.level && Math.abs(c.meta.sessionsPerWeek - sessCount) <= 1,
-        );
-        if (!foundCycle) foundCycle = LMS_CYCLES.find((c) => Math.abs(c.meta.sessionsPerWeek - sessCount) <= 1);
-        const p = createBlank('pl');
-        p.meta.title = tpl.title;
-        p.meta.goal = 'powerlifting';
-        p.meta.level = tpl.level;
-        p.meta.daysPerWeek = tpl.days;
-        p.meta.weeks = tpl.weeks;
-        if (p.pl && foundCycle) {
-          p.pl.sourceCycleId = foundCycle.meta.id;
-          p.pl.schedule = Array.from({ length: sessCount }, (_, i) => ({ sessionIdx: i, dayOfWeek: i }));
-          p.pl.workMax = { squat: prof.pmSquat, bench: prof.pmBench, dead: prof.pmDead };
-          p.pl.notes =
-            'Цикл: ' +
-            foundCycle.meta.title +
-            ' (' +
-            foundCycle.meta.weeks +
-            ' нед, ' +
-            foundCycle.meta.sessionsPerWeek +
-            'д/нед). Процентки неизменны — ваш оверлей.';
-        }
-        openTemplateProgram(p);
-        flash('🏆 ' + tpl.title + (foundCycle ? ' — цикл «' + foundCycle.meta.title + '»' : ' — цикл не подобран'));
-        return;
-      }
-      if (tpl.dir === 'hybrid') {
-        const p = createBlank('hybrid');
-        p.meta.title = tpl.title;
-        p.meta.goal = 'strength_mass';
-        p.meta.level = tpl.level;
-        p.meta.daysPerWeek = tpl.days;
-        p.meta.weeks = tpl.weeks;
-        const sessCount = Math.max(2, Math.min(4, tpl.days));
-        const bbDays = Math.max(1, tpl.days - sessCount);
-        const foundCycle =
-          LMS_CYCLES.find((c) => c.meta.level === tpl.level && Math.abs(c.meta.sessionsPerWeek - sessCount) <= 1) ??
-          LMS_CYCLES.find((c) => Math.abs(c.meta.sessionsPerWeek - sessCount) <= 1);
-        try {
-          const bbUserProg = await buildBBUserProgramFromProfileAsync({
-            title: 'hybrid-bb',
-            goal: 'hypertrophy',
-            level: tpl.level,
-            days: bbDays,
-            weeks: tpl.weeks,
-            prof,
-          });
-          if (!isLatestQuickTemplateRequest(reqId, quickReqRef.current)) return;
-          if (p.hybrid) {
-            p.hybrid.plRef = {
-              sourceCycleId: foundCycle?.meta.id ?? '',
-              sessionIndices: foundCycle ? Array.from({ length: foundCycle.meta.sessionsPerWeek }, (_, i) => i) : [],
-            };
-            p.hybrid.bbWeeks = bbUserProg.bb?.weeks ?? [];
-            p.hybrid.workMax = { squat: prof.pmSquat ?? 120, bench: prof.pmBench ?? 100, deadlift: prof.pmDead ?? 140 };
-          }
-        } catch {
-          /* ignore, останется пустой hybrid скелет */
-        }
-        if (!isLatestQuickTemplateRequest(reqId, quickReqRef.current)) return;
-        openTemplateProgram(p);
+          program.bb?.weeks?.reduce((s, w) => s + w.sessions.reduce((ss, sess) => ss + sess.blocks.length, 0), 0) ?? 0;
+        flash('🚀 ' + tpl.title + ' — готово: ' + program.bb?.weeks.length + ' нед, ' + totalEx + ' упр');
+      } else if (tpl.dir === 'pl') {
+        const cycleId = program.pl?.sourceCycleId || '';
+        const cycle = cycleId ? getStrengthLmsCycles().find((c) => c.meta.id === cycleId) : undefined;
+        flash('🏆 ' + tpl.title + (cycle ? ' — цикл «' + cycle.meta.title + '»' : ' — цикл не подобран'));
+      } else {
+        const cycleId = program.hybrid?.plRef?.sourceCycleId || '';
+        const cycle = cycleId ? getStrengthLmsCycles().find((c) => c.meta.id === cycleId) : undefined;
+        const bbDays = hybridDaySplit(tpl.days).bbDays;
         flash(
           '⚡ ' +
             tpl.title +
-            (foundCycle ? ' — ПЛ «' + foundCycle.meta.title + '» + ББ ' + bbDays + 'д/нед' : ' — цикл не подобран'),
+            (cycle ? ' — ПЛ «' + cycle.meta.title + '» + ББ ' + bbDays + 'д/нед' : ' — цикл не подобран'),
         );
-        return;
       }
     } catch (err) {
       if (!isLatestQuickTemplateRequest(reqId, quickReqRef.current)) return;
@@ -2973,7 +2984,7 @@ export const ProgramManagerPanel: React.FC = () => {
               }}
               title="Визард: программа по цели и уровню за 30 секунд"
               onClick={() => {
-                setWizardOpen(true);
+                openWizard();
                 setWizardStep(1);
               }}
             >
@@ -3149,13 +3160,21 @@ export const ProgramManagerPanel: React.FC = () => {
             days={wizardDays}
             weeks={wizardWeeks}
             pro={manualMode === 'pro'}
-            onClose={() => setWizardOpen(false)}
+            onClose={closeWizard}
             onStep={setWizardStep}
             onDirection={setWizardDirection}
             onGoal={setWizardGoal}
             onLevel={setWizardLevel}
             onDays={setWizardDays}
             onWeeks={setWizardWeeks}
+            splitPattern={wizardSplitPattern}
+            onSplitPattern={setWizardSplitPattern}
+            trainingFocus={wizardTrainingFocus}
+            onTrainingFocus={setWizardTrainingFocus}
+            loadStrategy={wizardLoadStrategy}
+            onLoadStrategy={setWizardLoadStrategy}
+            volumeGoal={wizardVolumeGoal}
+            onVolumeGoal={setWizardVolumeGoal}
             onCreate={finishWizard}
           />
         )}
@@ -3362,7 +3381,7 @@ export const ProgramManagerPanel: React.FC = () => {
             }}
             title="Визард: программа по цели и уровню за 30 секунд"
             onClick={() => {
-              setWizardOpen(true);
+              openWizard();
               setWizardStep(1);
             }}
           >
@@ -4274,13 +4293,21 @@ export const ProgramManagerPanel: React.FC = () => {
           days={wizardDays}
           weeks={wizardWeeks}
           pro={manualMode === 'pro'}
-          onClose={() => setWizardOpen(false)}
+          onClose={closeWizard}
           onStep={setWizardStep}
           onDirection={setWizardDirection}
           onGoal={setWizardGoal}
           onLevel={setWizardLevel}
           onDays={setWizardDays}
           onWeeks={setWizardWeeks}
+          splitPattern={wizardSplitPattern}
+          onSplitPattern={setWizardSplitPattern}
+          trainingFocus={wizardTrainingFocus}
+          onTrainingFocus={setWizardTrainingFocus}
+          loadStrategy={wizardLoadStrategy}
+          onLoadStrategy={setWizardLoadStrategy}
+          volumeGoal={wizardVolumeGoal}
+          onVolumeGoal={setWizardVolumeGoal}
           onCreate={finishWizard}
         />
       )}
