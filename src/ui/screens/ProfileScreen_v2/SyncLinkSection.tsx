@@ -197,12 +197,15 @@ export const SyncLinkSection: React.FC = () => {
       // одновременно пройти проверку row.used=false и получить один токен.
       // JS-клиент резолвит { data, error }, а не бросает исключение.
       try {
-        const claim = await client
+        const claim = (await client
           .from('link_codes')
           .update({ used: true })
           .eq('code', c)
           .eq('used', false)
-          .select('code');
+          .select('code')) as unknown as {
+          error?: { message?: string } | null;
+          data?: unknown;
+        };
         if (claim?.error) throw new Error(claim.error.message || 'ошибка обновления кода');
         const claimedRows = Array.isArray(claim?.data) ? claim.data : claim?.data ? [claim.data] : [];
         if (claimedRows.length === 0) throw new Error('код уже использован');
