@@ -275,8 +275,8 @@ describe('P0-6: «Сезон 2 пика» — только стронг', () => 
     const first = render(<StrengthSportConstructor />);
     await openExport(first.container);
     expect(screen.queryByRole('button', { name: /Сезон 2 пика/ })).toBeNull();
-    expect(screen.queryByText(/Сезон 2 пика/)).toBeNull();
     expect(first.container.querySelector('[data-ss="season-hint"]')?.textContent || '').toContain('Два пика');
+    expect(first.container.querySelector('[data-ss="season-hint-flow"]')?.textContent || '').toContain('Сезон 2 пика');
     first.unmount();
 
     localStorage.clear();

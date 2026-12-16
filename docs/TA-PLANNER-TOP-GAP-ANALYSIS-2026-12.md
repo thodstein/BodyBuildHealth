@@ -542,6 +542,30 @@ Bosquet 2007; Helms (делод 45–50%); McNulty 2020; D'Souza 2026.
 файлам зоны и доку. Полный `npm run type-check` в общем worktree падает только на чужих незакоммиченных файлах
 других сессий (`metabolic-hub.engine.ts`, `ProteinKidneyPanel.tsx` и др. вне `strength-sport`) — в нашей зоне ошибок 0.
 
+### Волна 3 — P2 и паритет наполнения с BB-Auto (2026-12-17, коммит `2d974a37f` + следующий проход)
+
+- **P2-1 Напоминания:** `strength-sport-reminders.engine.ts` (окно 21 д, сессии 09:00/18:00, старт 09:00, взвешивание ТА 07:00
+  только для `weightlifting`/`same_day_2h`, ID вне зарезервированных core, native — ленивый `@capacitor/local-notifications`,
+  web — `preview`, ошибки/отказ разрешения не бросают) + `StrengthRemindersCard.tsx`.
+- **P2-2 Календарь:** `StrengthCalendarCard.tsx` — офлайн-недели/сессии/даты/старт + `.ics` (существующий `downloadStrengthIcs`).
+- **P2-3 Worker-сборка:** `strength-sport-build-worker-handler.ts`, `strength-sport-build.worker.ts`,
+  `strength-sport-build-async.ts` (паритет с BB; sync-fallback в jsdom/при ошибке/таймауте; `SS_WORKER_STORAGE_KEYS=['he_hrv_log']`;
+  в конструкторе параметрическая сборка → `await buildStrengthPlanAsync(input).plan`); паритет handler↔sync на 144 комбинациях.
+- **P2-5 Чистка/поза:** удалён мёртвый стаб `strength-sport-builder-sets.engine.ts`; `grip`/`sm-carry-path` помечены
+  `@experimental`; `POSE_STATUS_NOTE` («ориентир, не диагноз»); grep-guard `ta-deadcode-honesty-2026-12`.
+- **P2-6 Библиотека планов:** `strength-sport-plan-library.engine.ts` (`list/rename/delete/formatSummary`) +
+  `StrengthPlansLibraryCard.tsx` (загрузка/переименование/удаление, смонтирована в шаге export), e2e-тесты.
+- **P2-7/P2-11/P2-12 Честность:** `season-hint-flow` (один поток сезона), `ped-honesty-note` (только MRV-множитель; дозы —
+  нет данных), `SM_SIMULATOR_NOTE` в карточке симулятора стронга и в печати (`data-print="sim-note"`).
+- **Паритет наполнения с BB-Auto:** `strength-sport-exercise-instructions.engine.ts` — инструкции по **99 id** (union
+  `SS_EX_META` 87 + 12 why-only: шаги из `SS_TECHNIQUE`/`exercise-why`, cue/ошибки из `cue-library`, альтернативы из
+  `SS_EX_META`, evidence `expert`/`heuristic`, generic с «нет данных каталога»), карточка `StrengthTechniqueCard.tsx`
+  (переключение упражнений плана, копирование); engine-файлов зоны 157 (BB-Auto 154), UI-карточек 20, тестовых файлов
+  зоны 199 (engine 149 / UI 50) — **199 файлов / 2316 тестов pass** (до волны 3: 190 / 2235).
+- **Не делалось в волне 3:** Playwright-скрипт `e2e/ta-planner-smoke.mjs` (e2e-каталог остаётся BB/nutrition); i18n
+  (BB-Auto тоже RU-only — паритет не требует); P2-10 (anti-scope) и официальные данные федераций/Robi/BVDG/рекорды —
+  «нет данных».
+
 По итогам независимого ревью дополнительно закрыты: черновик ввода веса в MeetDay (коммит по blur/Enter, шаг 1 кг,
 сброс декларации ≤30 с на новый подход/режим), XLSX-водяной знак (бинарный + HTML-XLS), demo-гейт «пакета тренеру»,
 централизованный placeholder-ПМ (`usedPlaceholderKeysForPlan`; после инъекций поле пересчитывается, custom/CSV id не

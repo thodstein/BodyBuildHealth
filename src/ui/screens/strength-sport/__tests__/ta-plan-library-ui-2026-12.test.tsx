@@ -1,0 +1,154 @@
+/**
+ * ta-plan-library-ui-2026-12.test.tsx — P2-6 UI: карточка сохранённых планов.
+ * Список/загрузка/переименование/удаление/пустой стор; без <select>/checkbox.
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, screen, fireEvent, within } from '@testing-library/react';
+import React from 'react';
+import { StrengthPlansLibraryCard } from '../StrengthPlansLibraryCard';
+import { saveStrengthSportPlan } from '../../../../engines/strength-sport/strength-sport-storage';
+
+const LIST_KEY = 'he_strength_sport_plans_v1';
+const PLAN_KEY = 'he_strength_sport_plan_v1';
+
+function mkPlan(id: string, over: any = {}): any {
+  const mode = over.mode ?? 'weightlifting';
+  const weeks = over.weeks ?? 4;
+  const level = over.level ?? 'intermediate';
+  const workMax = over.workMax ?? { snatch: 80, cleanJerk: 100 };
+  return {
+    id,
+    mode,
+    goal: 'strength',
+    level,
+    weeks,
+    patternId: '',
+    weeksData: [],
+    workMax,
+    rationale: [],
+    inputSnapshot: {
+      mode,
+      goal: 'strength',
+      level,
+      weeks,
+      daysPerWeek: 3,
+      workMax,
+      ...(over.snapshot ?? {}),
+    },
+  };
+}
+
+describe('P2-6 UI: StrengthPlansLibraryCard', () => {
+  let store: Record<string, string> = {};
+  let orig: any;
+
+  beforeEach(() => {
+    orig = (globalThis as any).localStorage;
+    store = {};
+    (globalThis as any).localStorage = {
+      getItem: (k: string) => store[k] ?? null,
+      setItem: (k: string, v: string) => {
+        store[k] = String(v);
+      },
+      removeItem: (k: string) => delete store[k],
+    } as any;
+  });
+
+  afterEach(() => {
+    (globalThis as any).localStorage = orig;
+  });
+
+  const seed = () => {
+    expect(saveStrengthSportPlan(mkPlan('plan-a', { mode: 'weightlifting', weeks: 4 }))).toBe(true);
+    expect(saveStrengthSportPlan(mkPlan('plan-b', { mode: 'strongman', weeks: 6, workMax: { yokeWalk: 220 } }))).toBe(
+      true,
+    );
+  };
+
+  const openCard = () => {
+    fireEvent.click(screen.getByRole('button', { name: /Сохранённые планы/i }));
+  };
+
+  it('открывается, показывает 2 плана, «Загрузить» у первого отдаёт план этого id', () => {
+    seed();
+    const onLoad = vi.fn();
+    const { container } = render(<StrengthPlansLibraryCard onLoad={onLoad} />);
+    openCard();
+    const items = container.querySelectorAll('[data-ss="library-item"]');
+    expect(items.length).toBe(2);
+    expect(items[0].textContent || '').toContain('Текущий');
+    expect(items[0].textContent || '').toContain('ТА/стронг');
+    expect(items[1].textContent || '').toContain('ТА/стронг');
+
+    fireEvent.click(within(items[0] as HTMLElement).getByRole('button', { name: 'Загрузить' }));
+    expect(onLoad).toHaveBeenCalledTimes(1);
+    expect(onLoad.mock.calls[0][0].id).toBe('plan-b');
+    expect(Array.isArray(onLoad.mock.calls[0][0].weeksData)).toBe(true);
+
+    expect(container.querySelector('select')).toBeNull();
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+  });
+
+  it('переименование: inline input + «Сохранить имя» обновляют localStorage и статус', () => {
+    seed();
+    const { container } = render(<StrengthPlansLibraryCard />);
+    openCard();
+    const first = container.querySelector('[data-ss="library-item"]') as HTMLElement;
+    fireEvent.click(within(first).getByRole('button', { name: 'Переименовать' }));
+
+    const input = screen.getByLabelText('Название плана') as HTMLInputElement;
+    expect(input.maxLength).toBe(80);
+    fireEvent.change(input, { target: { value: 'Мой план' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить имя' }));
+
+    const stored = JSON.parse(store[LIST_KEY]);
+    expect(stored.find((p: any) => p.id === 'plan-b').name).toBe('Мой план');
+    expect(JSON.parse(store[PLAN_KEY]).name).toBe('Мой план');
+    const status = container.querySelector('[data-ss="library-status"]');
+    expect(status?.textContent).toContain('Имя сохранено');
+    const renamed = container.querySelector('[data-ss="library-item"]') as HTMLElement;
+    expect(renamed.textContent || '').toContain('Мой план');
+
+    // Пустое имя → «Не сохранено», имя не меняется.
+    fireEvent.click(within(renamed).getByRole('button', { name: 'Переименовать' }));
+    const input2 = screen.getByLabelText('Название плана') as HTMLInputElement;
+    fireEvent.change(input2, { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить имя' }));
+    expect(container.querySelector('[data-ss="library-status"]')?.textContent).toContain('Не сохранено');
+    expect(JSON.parse(store[LIST_KEY]).find((p: any) => p.id === 'plan-b').name).toBe('Мой план');
+  });
+
+  it('удаление текущего плана: список стал 1, честное сообщение', () => {
+    seed();
+    const { container } = render(<StrengthPlansLibraryCard />);
+    openCard();
+    const first = container.querySelector('[data-ss="library-item"]') as HTMLElement;
+    fireEvent.click(within(first).getByRole('button', { name: 'Удалить' }));
+
+    const items = container.querySelectorAll('[data-ss="library-item"]');
+    expect(items.length).toBe(1);
+    expect(container.querySelector('[data-ss="library-status"]')?.textContent).toContain(
+      'Текущий план удалён из списка',
+    );
+    expect(JSON.parse(store[LIST_KEY]).map((p: any) => p.id)).toEqual(['plan-a']);
+    expect(store[PLAN_KEY]).toBeUndefined();
+  });
+
+  it('пустой стор: «Сохранённых планов нет — соберите план в конструкторе», без select/checkbox', () => {
+    const { container } = render(<StrengthPlansLibraryCard />);
+    openCard();
+    expect(container.querySelectorAll('[data-ss="library-item"]').length).toBe(0);
+    expect(container.textContent).toContain('Сохранённых планов нет — соберите план в конструкторе');
+    expect(container.querySelector('select')).toBeNull();
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+  });
+
+  it('без onLoad «Загрузить» не падает и сообщает статус', () => {
+    seed();
+    const { container } = render(<StrengthPlansLibraryCard />);
+    openCard();
+    const first = container.querySelector('[data-ss="library-item"]') as HTMLElement;
+    fireEvent.click(within(first).getByRole('button', { name: 'Загрузить' }));
+    expect(container.querySelector('[data-ss="library-status"]')?.textContent).toBeTruthy();
+  });
+});

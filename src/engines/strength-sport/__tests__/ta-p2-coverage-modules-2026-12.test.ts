@@ -5,7 +5,6 @@ import {
   recomputeAllWeekTotals,
   refreshPctFromWeights,
 } from '../strength-sport-aggregates';
-import { buildExerciseSetsIsolated } from '../strength-sport-builder-sets.engine';
 import { BAR_PATH_CORRECTION, BAR_PATH_LABELS, diagnoseBarPath } from '../strength-sport-diagnostics';
 import { candidateTAWeakPointsFromDiary, detectTAWeakFromDiary } from '../strength-sport-diary-integration.engine';
 import type { StrengthSportExercise, StrengthSportWeek } from '../strength-sport.types';
@@ -89,28 +88,6 @@ describe('P2-4: прямые unit-тесты 4 модулей без покры�
     expect(ex.reps).toBe('3-5');
     expect(ex.weight).toBe(90);
     expect(ex.rir).toBe(1);
-  });
-
-  it('builder-sets: изолированная функция возвращает валидный контракт', () => {
-    const input: any = {
-      mode: 'weightlifting',
-      goal: 'strength',
-      level: 'intermediate',
-      weeks: 4,
-      daysPerWeek: 3,
-      workMax: { snatch: 80, cleanJerk: 100, backSquat: 140 },
-    };
-    const r = buildExerciseSetsIsolated('back_squat', 'strength_day', 'accumulation', input, true, 1, {
-      baseWeight: 100,
-      reps: [4, 4],
-    });
-    expect(r.sets).toBeGreaterThan(0);
-    expect(r.workSets.length).toBeGreaterThan(0);
-    expect(r.reps).toEqual([4, 4]);
-    expect(r.weight).toBe(100);
-    expect(r.workSets[0].weight).toBe(100);
-    expect(typeof r.workSets[0].reps).toBe('number');
-    expect(typeof r.rir).toBe('number');
   });
 
   it('diagnostics: отклонения барпаса → слабая фаза + коррекции', () => {

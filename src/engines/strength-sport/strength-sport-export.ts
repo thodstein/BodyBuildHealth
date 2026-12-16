@@ -7,6 +7,7 @@ import { buildWLMeetPlan } from './strength-sport-attempts.engine';
 import { buildSMEventPlan, SM_EVENT_LABEL, type SMStrategy } from './strength-sport-strongman-attempts.engine';
 import { basePmFor } from './strength-sport-pool.engine';
 import { CONTEST_FORMAT_RU } from './strength-sport-contest.types';
+import { SM_SIMULATOR_NOTE } from './strength-sport-contest-simulator.engine';
 import { isIsoDate, localIsoDate, parseLocalIsoDate } from '../../core/local-date';
 import { sessionDateFor } from './strength-sport-ta-dates.engine';
 import { exerciseWhy } from './strength-sport-exercise-why';
@@ -469,6 +470,8 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
   let extra = '';
   try {
     const snap: any = plan.inputSnapshot || {};
+    if (plan.mode === 'strongman')
+      extra += `<p data-print="sim-note" style="font-size:11px;margin:4px 0"><b>Симулятор стронга:</b> ${escHtml(SM_SIMULATOR_NOTE)}</p>`;
     if (snap.cycleId)
       extra += `<p style="font-size:11px;margin:4px 0"><b>Интернет-цикл:</b> ${escHtml(snap.cycleId)} · ${escHtml(snap.cycleMode || 'faithful')}${snap.cycleMode === 'adapt' ? ' (с гардами ACWR/VBT)' : ' (дословно)'}</p>`;
     if (snap.contest?.events?.length)

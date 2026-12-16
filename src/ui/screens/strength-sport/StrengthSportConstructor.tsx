@@ -7,6 +7,8 @@ import { ruCount, RU_BLOCKS, RU_EVENTS } from '../../../engines/ru-plural';
 import { useStrengthSportWizard, type StrengthSportStep } from './useStrengthSportWizard';
 import { StrengthSportPlanView } from './StrengthSportPlanView';
 import { buildStrengthSportPlan } from '../../../engines/strength-sport/strength-sport-builder.engine';
+import { buildStrengthPlanAsync } from '../../../engines/strength-sport/strength-sport-build-async';
+import { SM_SIMULATOR_NOTE } from '../../../engines/strength-sport/strength-sport-contest-simulator.engine';
 import {
   finalizeStrengthSportPlan,
   buildStrengthSportReport,
@@ -182,6 +184,7 @@ import {
 import { TaAuditCards } from './TaAuditCards';
 import { TaReferencePanel } from './TaReferencePanel';
 import { StrengthPelvicFloorCard } from './StrengthPelvicFloorCard';
+import { StrengthPlansLibraryCard } from './StrengthPlansLibraryCard';
 import { mastersInfo } from '../../../engines/strength-sport/strength-sport-ta-masters.engine';
 import {
   BTN as T_BTN,
@@ -1004,7 +1007,7 @@ export const StrengthSportConstructor: React.FC = () => {
             sex,
           });
         } else {
-          p = buildStrengthSportPlan(input);
+          p = (await buildStrengthPlanAsync(input)).plan;
         }
       }
       setBuildStage('Финализируем объёмы…');
@@ -4556,8 +4559,16 @@ export const StrengthSportConstructor: React.FC = () => {
                 <div style={{ fontSize: 10, color: '#f59e0b' }}>
                   Оценено ивентов: {contestSim.events.filter((e) => e.hasData).length} из {contestSim.events.length}
                 </div>
+                <div data-ss="sim-heuristic" style={{ fontSize: 10, color: '#f59e0b', lineHeight: 1.45 }}>
+                  {SM_SIMULATOR_NOTE}
+                </div>
               </div>
             )}
+            <div data-ss="ped-honesty-note" style={{ fontSize: 10, color: '#fff', opacity: 0.7, lineHeight: 1.45 }}>
+              {
+                'PED-адаптация: применяется только множитель MRV по веществам профиля (ped-adaptation; экспертный уровень); дозы не назначаются — нет данных.'
+              }
+            </div>
           </SectionCard>
 
           <SectionCard
@@ -4725,6 +4736,14 @@ export const StrengthSportConstructor: React.FC = () => {
 
       {step === 'export' && (
         <div className="ss-pane" data-pane="export" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <StrengthPlansLibraryCard
+            onLoad={(loaded) => {
+              setPlan(loaded);
+              const ok = saveStrengthSportPlan(loaded);
+              setMsg(ok ? 'План загружен из библиотеки' : '⚠ Загружен, но не сохранён (квота)');
+              clearMsgLater(2400);
+            }}
+          />
           {!plan && !annual && (
             <>
               <SectionCard icon="📤" title="Пока пусто" subtitle="Соберите план — откроются файлы, печать и год">
@@ -4956,6 +4975,11 @@ export const StrengthSportConstructor: React.FC = () => {
                       Два пика: «Год из циклов» или «Профессиональный сезон»
                     </span>
                   )}
+                </div>
+                <div data-ss="season-hint-flow" style={{ fontSize: 11, color: '#fff', opacity: 0.75, lineHeight: 1.4 }}>
+                  {
+                    'Сезон — один поток: «Год из циклов» / «Профессиональный сезон» / «Сезон из 2–3 стартов»; «Сезон 2 пика» — быстрый стронг-вариант.'
+                  }
                 </div>
                 {annual && (
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

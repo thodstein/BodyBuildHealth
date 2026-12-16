@@ -1,0 +1,282 @@
+/**
+ * ta-reminders-2026-12.test.ts — P2: движок напоминаний ТА/стронга
+ * (buildSSReminderPlan / syncSSReminders / cancelSSReminders / tracked ids).
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { StrengthSportPlan } from '../strength-sport.types';
+import { buildStrengthSportPlan } from '../strength-sport-builder.engine';
+import {
+  SS_REMINDER_IDS_KEY,
+  SS_REMINDER_ID_BASE,
+  buildSSReminderPlan,
+  syncSSReminders,
+  cancelSSReminders,
+  loadTrackedSSReminderIds,
+  type SSReminderDeps,
+} from '../strength-sport-reminders.engine';
+
+const NOW = new Date('2027-01-01T00:00:00');
+const HORIZON_MS = 21 * 86_400_000;
+
+function makePlan(mode: 'weightlifting' | 'strongman' = 'weightlifting'): StrengthSportPlan {
+  return buildStrengthSportPlan({
+    mode,
+    goal: 'strength',
+    level: 'intermediate',
+    weeks: 2,
+    daysPerWeek: 3,
+    startDate: '2027-01-04',
+    competitionDate: '2027-01-20',
+    workMax: { snatch: 80, cleanJerk: 100, backSquat: 140, deadlift: 180 },
+  } as any);
+}
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  localStorage.clear();
+});
+
+describe('buildSSReminderPlan', () => {
+  it('ТА: сессии + старт + взвешивание в окне, atISO/сортировка/id в диапазоне', () => {
+    const plan = makePlan('weightlifting');
+    const list = buildSSReminderPlan(plan, { now: NOW });
+    expect(list.length).toBeGreaterThan(0);
+
+    for (const r of list) {
+      const at = new Date(r.atISO).getTime();
+      expect(Number.isFinite(at)).toBe(true);
+      expect(at).toBeGreaterThanOrEqual(NOW.getTime());
+      expect(at).toBeLessThanOrEqual(NOW.getTime() + HORIZON_MS);
+      expect(r.atISO).toMatch(/^\d{4}-\d{2}-\d{2}T(07|09|18):00:00$/);
+    }
+
+    const ats = list.map((r) => r.atISO);
+    expect([...ats].sort()).toEqual(ats);
+
+    const ids = list.map((r) => r.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.every((id) => id >= 640_000 && id < 640_200)).toBe(true);
+    expect(ids).toEqual(list.map((_, i) => SS_REMINDER_ID_BASE + i));
+
+    expect(list.some((r) => r.kind === 'session')).toBe(true);
+    const comp = list.find((r) => r.kind === 'competition');
+    expect(comp).toBeTruthy();
+    expect(comp!.dateISO).toBe('2027-01-20');
+    expect(comp!.atISO).toBe('2027-01-20T09:00:00');
+    expect(comp!.title).toContain('Старт');
+    expect(comp!.body).toContain('условное');
+
+    const weigh = list.find((r) => r.kind === 'weigh_in');
+    expect(weigh).toBeTruthy();
+    expect(weigh!.dateISO).toBe('2027-01-20');
+    expect(weigh!.atISO).toBe('2027-01-20T07:00:00');
+    expect(weigh!.title).toContain('Взвешивание');
+    expect(weigh!.body).toContain('условное');
+
+    const sess = list.find((r) => r.kind === 'session')!;
+    expect(sess.title).toMatch(/^Тренировка: /);
+    expect(sess.body).toMatch(/^Неделя \d+ · .+ · \d+ упр\.$/);
+  });
+
+  it('стронг: старт есть, взвешивания нет (правила стронга не заданы)', () => {
+    const plan = makePlan('strongman');
+    const list = buildSSReminderPlan(plan, { now: NOW });
+    expect(list.some((r) => r.kind === 'competition')).toBe(true);
+    expect(list.some((r) => r.kind === 'weigh_in')).toBe(false);
+  });
+
+  it('прошедшие сессии не включаются: now=2027-01-10 → меньше напоминаний', () => {
+    const plan = makePlan('weightlifting');
+    const early = buildSSReminderPlan(plan, { now: NOW });
+    const lateNow = new Date('2027-01-10T00:00:00');
+    const late = buildSSReminderPlan(plan, { now: lateNow });
+    expect(late.length).toBeLessThan(early.length);
+    expect(late.length).toBeGreaterThan(0);
+    expect(late.every((r) => new Date(r.atISO).getTime() >= lateNow.getTime())).toBe(true);
+    expect(late.every((r) => r.dateISO >= '2027-01-10')).toBe(true);
+    expect(late.some((r) => r.kind === 'session')).toBe(true);
+    expect(late.some((r) => r.kind === 'competition')).toBe(true);
+    expect(late.some((r) => r.kind === 'weigh_in')).toBe(true);
+  });
+
+  it('maxItems ограничивает список и сохраняет детерминированные id', () => {
+    const plan = makePlan('weightlifting');
+    const all = buildSSReminderPlan(plan, { now: NOW });
+    expect(all.length).toBeGreaterThan(3);
+    const two = buildSSReminderPlan(plan, { now: NOW, maxItems: 2 });
+    expect(two.length).toBe(2);
+    expect(two.map((r) => r.id)).toEqual([640_000, 640_001]);
+    expect(two.map((r) => r.atISO)).toEqual(all.slice(0, 2).map((r) => r.atISO));
+    expect(buildSSReminderPlan(plan, { now: NOW, maxItems: 0 })).toEqual([]);
+    expect(buildSSReminderPlan(null, { now: NOW })).toEqual([]);
+    // Горизонт 0: в момент now событий нет.
+    expect(buildSSReminderPlan(plan, { now: NOW, horizonDays: 0 })).toEqual([]);
+  });
+});
+
+describe('syncSSReminders', () => {
+  it('fake schedule ok → scheduled, ids сохранены, cancel получил прежние ids', async () => {
+    const plan = makePlan('weightlifting');
+    const expected = buildSSReminderPlan(plan, { now: NOW });
+    localStorage.setItem(SS_REMINDER_IDS_KEY, JSON.stringify([640_150, 640_151]));
+    const cancel = vi.fn(async () => {});
+    const schedule = vi.fn(async () => ({ ok: true }));
+
+    const res = await syncSSReminders(plan, { now: NOW }, { isNative: () => false, cancel, schedule });
+
+    expect(res.status).toBe('scheduled');
+    expect(res.scheduled).toBe(expected.length);
+    expect(res.ids).toEqual(expected.map((r) => r.id));
+    expect(res.reminders.length).toBe(expected.length);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledWith([640_150, 640_151]);
+    expect(schedule).toHaveBeenCalledTimes(1);
+
+    const items = schedule.mock.calls[0][0] as Array<{ id: number; at: Date; title: string; body: string }>;
+    expect(items.length).toBe(expected.length);
+    expect(items[0].id).toBe(res.ids[0]);
+    expect(items[0].at).toBeInstanceOf(Date);
+    expect(items[0].at.getTime()).toBe(new Date(expected[0].atISO).getTime());
+    expect(items[0].title).toBe(expected[0].title);
+    expect(items[0].body).toBe(expected[0].body);
+
+    expect(loadTrackedSSReminderIds()).toEqual(res.ids);
+    expect(JSON.parse(localStorage.getItem(SS_REMINDER_IDS_KEY)!)).toEqual(res.ids);
+  });
+
+  it('повторный sync отменяет прежние tracked ids и сохраняет новые', async () => {
+    const plan = makePlan('weightlifting');
+    const cancel = vi.fn(async () => {});
+    const schedule = vi.fn(async () => ({ ok: true }));
+    const deps: SSReminderDeps = { isNative: () => false, cancel, schedule };
+
+    const first = await syncSSReminders(plan, { now: NOW }, deps);
+    expect(first.status).toBe('scheduled');
+    expect(cancel).not.toHaveBeenCalled();
+    expect(loadTrackedSSReminderIds()).toEqual(first.ids);
+
+    const second = await syncSSReminders(plan, { now: NOW }, deps);
+    expect(second.status).toBe('scheduled');
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledWith(first.ids);
+    expect(loadTrackedSSReminderIds()).toEqual(second.ids);
+    expect(second.scheduled).toBe(second.ids.length);
+  });
+
+  it('permission denied (getCapability denied) → denied, schedule не вызван', async () => {
+    const plan = makePlan('weightlifting');
+    localStorage.setItem(SS_REMINDER_IDS_KEY, JSON.stringify([640_100]));
+    const schedule = vi.fn(async () => ({ ok: true }));
+    const res = await syncSSReminders(
+      plan,
+      { now: NOW },
+      { schedule, getCapability: async () => ({ permission: 'denied' as const }) },
+    );
+    expect(res.status).toBe('denied');
+    expect(res.scheduled).toBe(0);
+    expect(res.note).toMatch(/Разрешение/);
+    expect(schedule).not.toHaveBeenCalled();
+    // прежние tracked ids не перезаписаны
+    expect(loadTrackedSSReminderIds()).toEqual([640_100]);
+  });
+
+  it('requestPermission denied → denied, schedule не вызван', async () => {
+    const plan = makePlan('weightlifting');
+    const schedule = vi.fn(async () => ({ ok: true }));
+    const requestPermission = vi.fn(async () => 'denied' as const);
+    const res = await syncSSReminders(
+      plan,
+      { now: NOW },
+      {
+        schedule,
+        getCapability: async () => ({ permission: 'prompt' as const }),
+        requestPermission,
+      },
+    );
+    expect(res.status).toBe('denied');
+    expect(res.scheduled).toBe(0);
+    expect(requestPermission).toHaveBeenCalledTimes(1);
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
+  it('schedule вернул {ok:false} → error, ids не сохранены', async () => {
+    const plan = makePlan('weightlifting');
+    const schedule = vi.fn(async () => ({ ok: false, error: 'нет разрешения' }));
+    const res = await syncSSReminders(plan, { now: NOW }, { schedule });
+    expect(res.status).toBe('error');
+    expect(res.scheduled).toBe(0);
+    expect(res.note).toContain('нет разрешения');
+    expect(localStorage.getItem(SS_REMINDER_IDS_KEY)).toBeNull();
+  });
+
+  it('schedule бросил → error, ids не сохранены', async () => {
+    const plan = makePlan('weightlifting');
+    const schedule = vi.fn(async () => {
+      throw new Error('plugin crash');
+    });
+    const res = await syncSSReminders(plan, { now: NOW }, { schedule });
+    expect(res.status).toBe('error');
+    expect(res.scheduled).toBe(0);
+    expect(res.note).toContain('plugin crash');
+    expect(localStorage.getItem(SS_REMINDER_IDS_KEY)).toBeNull();
+  });
+
+  it('без deps в jsdom (не native) → preview, scheduled 0, note про APK/web/.ics', async () => {
+    const plan = makePlan('weightlifting');
+    const res = await syncSSReminders(plan, { now: NOW });
+    expect(res.status).toBe('preview');
+    expect(res.scheduled).toBe(0);
+    expect(res.ids.length).toBeGreaterThan(0);
+    expect(res.note).toMatch(/APK/);
+    expect(res.note).toMatch(/веб|web/i);
+    expect(res.note).toMatch(/\.ics/);
+    expect(res.reminders.length).toBeGreaterThan(0);
+    expect(localStorage.getItem(SS_REMINDER_IDS_KEY)).toBeNull();
+  });
+
+  it('пустой план → preview/scheduled 0', async () => {
+    const res = await syncSSReminders(null, { now: NOW });
+    expect(res.status).toBe('preview');
+    expect(res.scheduled).toBe(0);
+    expect(res.ids).toEqual([]);
+    expect(res.reminders).toEqual([]);
+  });
+
+  it('план без будущих напоминаний → preview/scheduled 0, note про горизонт', async () => {
+    const res = await syncSSReminders(makePlan('weightlifting'), { now: new Date('2027-06-01T00:00:00') });
+    expect(res.status).toBe('preview');
+    expect(res.scheduled).toBe(0);
+    expect(res.note).toContain('Нет будущих');
+  });
+});
+
+describe('cancelSSReminders / loadTrackedSSReminderIds', () => {
+  it('cancel вызывает cancel с tracked ids и очищает ключ', async () => {
+    localStorage.setItem(SS_REMINDER_IDS_KEY, JSON.stringify([640_000, 640_001, 640_002]));
+    expect(loadTrackedSSReminderIds()).toEqual([640_000, 640_001, 640_002]);
+    const cancel = vi.fn(async () => {});
+    const res = await cancelSSReminders({ cancel });
+    expect(cancel).toHaveBeenCalledWith([640_000, 640_001, 640_002]);
+    expect(res.cancelled).toBe(3);
+    expect(localStorage.getItem(SS_REMINDER_IDS_KEY)).toBeNull();
+    expect(loadTrackedSSReminderIds()).toEqual([]);
+  });
+
+  it('без tracked ids → cancelled 0, cancel не вызван', async () => {
+    const cancel = vi.fn(async () => {});
+    const res = await cancelSSReminders({ cancel });
+    expect(res.cancelled).toBe(0);
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
+  it('битый JSON/чужие id → пустой список, не бросает', () => {
+    localStorage.setItem(SS_REMINDER_IDS_KEY, '{not json');
+    expect(loadTrackedSSReminderIds()).toEqual([]);
+    localStorage.setItem(SS_REMINDER_IDS_KEY, JSON.stringify([41000, 690000, 730000, 'x']));
+    expect(loadTrackedSSReminderIds()).toEqual([]);
+  });
+});

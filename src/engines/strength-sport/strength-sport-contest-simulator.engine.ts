@@ -19,6 +19,10 @@
 import type { StrongmanContest, SMContestEvent } from './strength-sport-contest.types';
 import type { StrengthSportWorkMax } from './strength-sport.types';
 
+/** Честная пометка симулятора стронга для UI/печати: эвристика, не прогноз и не официальные очки. */
+export const SM_SIMULATOR_NOTE =
+  'эвристика/не прогноз: очки и место — ориентировочная оценка приложения, не официальные очки федерации и не гарантия результата; при отсутствии данных — «нет данных».';
+
 export interface ContestSimEvent {
   id: string;
   weight?: number;

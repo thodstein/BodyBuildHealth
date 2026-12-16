@@ -1,0 +1,214 @@
+/**
+ * StrengthTechniqueCard.tsx — карточка техники упражнения ТА/стронга (паритет с BB-Auto).
+ * Пошаговая техника, cue, ошибки, альтернативы, инвентарь и источник — из методических
+ * записей репозитория (SS_TECHNIQUE / exercise-why / cue-library), без выдуманных PMID.
+ * Только kit-контролы (чипы/SectionCard), без нативных селектов/чекбоксов, тапы ≥44px.
+ */
+import React from 'react';
+import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
+import {
+  formatExerciseInstruction,
+  getExerciseInstructions,
+  isKnownInstructionId,
+  type SSExerciseInstruction,
+} from '../../../engines/strength-sport/strength-sport-exercise-instructions.engine';
+import { evidenceTagText } from '../../../engines/strength-sport/strength-sport-evidence';
+import { SectionCard, Badge, InfoBanner, TEXT_3, CHIP, CHIP_ACTIVE, BTN_SMALL } from './StrengthUI';
+
+export interface StrengthTechniqueCardProps {
+  plan?: StrengthSportPlan | null;
+  exerciseId?: string;
+  exerciseName?: string;
+}
+
+interface PlanExerciseItem {
+  id: string;
+  name: string;
+}
+
+const MAX_PLAN_EXERCISES = 24;
+const LABEL_STYLE: React.CSSProperties = {
+  fontSize: 11,
+  fontWeight: 700,
+  textTransform: 'uppercase',
+  letterSpacing: 0.5,
+  color: '#fff',
+};
+
+function collectPlanExercises(plan?: StrengthSportPlan | null): PlanExerciseItem[] {
+  const out: PlanExerciseItem[] = [];
+  const seen = new Set<string>();
+  for (const wk of plan?.weeksData || []) {
+    for (const sess of wk?.sessions || []) {
+      for (const ex of sess?.exercises || []) {
+        const id = String(ex?.id ?? '').trim();
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        const fallbackName = getExerciseInstructions(id)?.name || id;
+        out.push({ id, name: String(ex?.name ?? '').trim() || fallbackName });
+      }
+    }
+  }
+  return out.slice(0, MAX_PLAN_EXERCISES);
+}
+
+function resolveFixedInstruction(exerciseId?: string, exerciseName?: string): SSExerciseInstruction | null {
+  const exId = typeof exerciseId === 'string' ? exerciseId.trim() : '';
+  const exName = typeof exerciseName === 'string' ? exerciseName.trim() : '';
+  if (!exId && !exName) return null;
+  let instr = getExerciseInstructions(exId || exName);
+  if (!instr) return null;
+  if (exId && exName && !isKnownInstructionId(exId) && instr.source === 'generic') {
+    const byName = getExerciseInstructions(exName);
+    if (byName && byName.source !== 'generic') return byName;
+    instr = { ...instr, name: exName };
+  }
+  return instr;
+}
+
+function resolvePlanInstruction(item: PlanExerciseItem): SSExerciseInstruction | null {
+  const instr = getExerciseInstructions(item.id);
+  if (!instr) return null;
+  if (instr.source === 'generic' && item.name && item.name !== item.id) {
+    return { ...instr, name: item.name };
+  }
+  return instr;
+}
+
+export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ plan, exerciseId, exerciseName }) => {
+  const fixed = resolveFixedInstruction(exerciseId, exerciseName);
+  const items = React.useMemo(() => collectPlanExercises(plan), [plan]);
+  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [copied, setCopied] = React.useState(false);
+
+  const activeItem = items.find((it) => it.id === selectedId) || items[0] || null;
+  const instr = fixed || (activeItem ? resolvePlanInstruction(activeItem) : getExerciseInstructions('snatch'));
+
+  React.useEffect(() => {
+    setCopied(false);
+  }, [instr?.exerciseId]);
+
+  const handleCopy = () => {
+    if (!instr) return;
+    try {
+      const p = navigator.clipboard?.writeText(formatExerciseInstruction(instr));
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+      setCopied(true);
+    } catch {
+      /* no-op */
+    }
+  };
+
+  const summary = instr?.name || 'Выберите упражнение плана';
+
+  return (
+    <div data-ss="technique-card">
+      <SectionCard
+        icon="📐"
+        title="Техника упражнения"
+        subtitle="пошагово · cue · ошибки · альтернативы"
+        collapsible
+        defaultOpen={false}
+        summary={summary}
+      >
+        {!fixed && items.length > 0 && (
+          <div
+            data-ss="technique-picker"
+            role="group"
+            aria-label="Выбор упражнения плана"
+            style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+          >
+            {items.map((it) => {
+              const active = activeItem?.id === it.id;
+              return (
+                <button
+                  key={it.id}
+                  type="button"
+                  data-ss-ex-id={it.id}
+                  aria-pressed={active}
+                  onClick={() => setSelectedId(it.id)}
+                  style={active ? CHIP_ACTIVE : CHIP}
+                >
+                  {it.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {!fixed && items.length === 0 && (
+          <div style={{ fontSize: 11, color: TEXT_3 }}>В плане нет упражнений — показан общий ориентир по рывку.</div>
+        )}
+        {instr && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <div data-ss="technique-name" style={{ fontSize: 15, fontWeight: 800, color: '#fff' }}>
+                {instr.name}
+              </div>
+              <Badge>{instr.pattern}</Badge>
+            </div>
+            {instr.source === 'generic' && <InfoBanner tone="warn">{instr.sourceNote}</InfoBanner>}
+
+            <div data-ss="technique-steps" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div style={LABEL_STYLE}>Техника</div>
+              <ol style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                {instr.steps.map((step, i) => (
+                  <li key={i} style={{ fontSize: 13, color: '#fff', lineHeight: 1.45 }}>
+                    {step}
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div data-ss="technique-cues" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div style={LABEL_STYLE}>Cue</div>
+              {instr.cues.map((cue, i) => (
+                <div key={i} style={{ fontSize: 13, color: '#fff', lineHeight: 1.45 }}>
+                  → {cue}
+                </div>
+              ))}
+            </div>
+
+            <div data-ss="technique-mistakes" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div style={LABEL_STYLE}>Ошибки</div>
+              {instr.mistakes.map((mistake, i) => (
+                <div key={i} style={{ fontSize: 13, color: '#fff', lineHeight: 1.45 }}>
+                  ⚠ {mistake}
+                </div>
+              ))}
+            </div>
+
+            {instr.alternatives.length > 0 && (
+              <div data-ss="technique-alts" style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                Альтернативы: {instr.alternatives.join(', ')}
+              </div>
+            )}
+            {instr.equipment.length > 0 && (
+              <div data-ss="technique-equipment" style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                Инвентарь: {instr.equipment.join('; ')}
+              </div>
+            )}
+            {instr.safety && instr.safety.length > 0 && (
+              <div data-ss="technique-safety" style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                {instr.safety.join(' ')}
+              </div>
+            )}
+
+            <div data-ss="technique-source" style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.45 }}>
+              Источник: {instr.sourceNote} · {evidenceTagText(instr.evidence)}
+            </div>
+
+            <div>
+              <button
+                type="button"
+                onClick={handleCopy}
+                style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
+              >
+                {copied ? 'Скопировано' : 'Копировать технику'}
+              </button>
+            </div>
+          </div>
+        )}
+      </SectionCard>
+    </div>
+  );
+};

@@ -79,6 +79,9 @@ import { StrengthSessionRunner } from './StrengthSessionRunner';
 import { StrengthMeetDay } from './StrengthMeetDay';
 import { StrengthTrendsCard } from './StrengthTrendsCard';
 import { StrengthCueLibraryCard } from './StrengthCueLibraryCard';
+import { StrengthCalendarCard } from './StrengthCalendarCard';
+import { StrengthRemindersCard } from './StrengthRemindersCard';
+import { StrengthTechniqueCard } from './StrengthTechniqueCard';
 import { ruCount, RU_SESSIONS, RU_SETS, RU_BLOCKS, RU_EVENTS, RU_EVENT_DAYS } from '../../../engines/ru-plural';
 
 const SESSION_TAG_RU: Record<string, string> = {
@@ -2403,6 +2406,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       </div>
       <StrengthTrendsCard plan={plan} />
       <StrengthCueLibraryCard />
+      <StrengthCalendarCard plan={plan} />
+      <StrengthRemindersCard plan={plan} />
+      <StrengthTechniqueCard plan={plan} />
       {msg && (
         <InfoBanner tone="ok">
           <Highlight>{msg}</Highlight>

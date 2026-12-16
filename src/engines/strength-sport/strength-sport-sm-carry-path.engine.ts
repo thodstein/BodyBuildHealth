@@ -13,6 +13,8 @@
  *
  * Чистый движок. Тип BarPoint — структурный (не импортируем video-движок,
  * чтобы не тянуть провайдеры; diagnoseCarrySway используется read-only).
+ *
+ * @experimental: используется только тестами/движком, UI не импортирует.
  */
 
 import { diagnoseCarrySway } from './strength-sport-video.engine';
@@ -94,7 +96,9 @@ export function classifyCarryPath(m: SMCarryPathMetrics | null): SMCarryPathResu
   }
   const freqBad = m.swayFreqHz != null && (m.swayFreqHz < 0.8 || m.swayFreqHz > 3.0);
   if (freqBad) {
-    lines.push(`Частота качаний ${m.swayFreqHz}Гц вне [0.8,3.0] (Hindle stride rate ~1.62Гц): рваный темп — держи каденс коротким шагом`);
+    lines.push(
+      `Частота качаний ${m.swayFreqHz}Гц вне [0.8,3.0] (Hindle stride rate ~1.62Гц): рваный темп — держи каденс коротким шагом`,
+    );
   }
   // Боб — info, cutoff нет
   lines.push(`Вертикальный боб ${m.yBounce}см (ориентир, cutoff нет — гаси коротким шагом, Hindle)`);

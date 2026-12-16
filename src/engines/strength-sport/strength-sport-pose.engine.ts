@@ -12,6 +12,10 @@ import { EVIDENCE_POSE } from './strength-sport-evidence';
 /** Тег доказательности позы/углов: валидационные малые выборки, ориентир/тренд, не диагноз. */
 export const POSE_EVIDENCE = EVIDENCE_POSE;
 
+/** Честная пометка статуса позы для UI/печати: видео-оценка — эксперимент, не диагноз. */
+export const POSE_STATUS_NOTE =
+  'Эксперимент: оценка углов по видео — ориентир, не диагноз; on-device/офлайн, без сети; проверьте с тренером';
+
 export interface Landmark {
   x: number;
   y: number;
