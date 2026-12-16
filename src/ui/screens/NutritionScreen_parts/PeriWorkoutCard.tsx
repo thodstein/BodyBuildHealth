@@ -520,9 +520,9 @@ export const PeriWorkoutCard: React.FC = () => {
               <span
                 style={{
                   display: 'block',
-                  fontSize: 8,
+                  fontSize: 10,
                   fontWeight: 700,
-                  color: 'rgba(255,255,255,0.45)',
+                  color: 'rgba(255,255,255,0.55)',
                   letterSpacing: 0.4,
                   textTransform: 'uppercase',
                 }}
@@ -563,9 +563,9 @@ export const PeriWorkoutCard: React.FC = () => {
                 <span
                   style={{
                     display: 'block',
-                    fontSize: 8,
+                    fontSize: 10,
                     fontWeight: 700,
-                    color: 'rgba(255,255,255,0.45)',
+                    color: 'rgba(255,255,255,0.55)',
                     letterSpacing: 0.4,
                     textTransform: 'uppercase',
                   }}
@@ -612,9 +612,9 @@ export const PeriWorkoutCard: React.FC = () => {
                 <span
                   style={{
                     display: 'block',
-                    fontSize: 8,
+                    fontSize: 10,
                     fontWeight: 700,
-                    color: 'rgba(255,255,255,0.45)',
+                    color: 'rgba(255,255,255,0.55)',
                     letterSpacing: 0.4,
                     textTransform: 'uppercase',
                   }}

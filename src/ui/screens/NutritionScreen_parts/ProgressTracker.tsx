@@ -1,7 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { getProfile } from '../../../core/profile-manager';
+import { getWeightLog } from '../../../engines/profile-store';
 import { localIsoDate } from '../../../core/local-date';
-import { ModernHero, modernCardBg } from './nutrition-modern-kit';
+import { ModernHero } from './nutrition-modern-kit';
 
 interface WeightEntry {
   date: string;
@@ -10,6 +11,46 @@ interface WeightEntry {
 }
 
 const N = 12;
+
+function readMergedWeightEntries(): WeightEntry[] {
+  const map = new Map<string, WeightEntry>();
+  try {
+    const rawLog = getWeightLog();
+    if (Array.isArray(rawLog)) {
+      for (const row of rawLog as any[]) {
+        const w = Number(row?.weight);
+        if (typeof row?.date === 'string' && row.date && Number.isFinite(w) && w > 0) {
+          const bf = Number(row?.bodyFat);
+          map.set(row.date, {
+            date: row.date,
+            weight: w,
+            ...(Number.isFinite(bf) && bf > 0 ? { fatPct: bf } : {}),
+          });
+        }
+      }
+    }
+  } catch {}
+  try {
+    const rawProg = JSON.parse(localStorage.getItem('he_progress_entries') || '[]');
+    if (Array.isArray(rawProg)) {
+      for (const row of rawProg) {
+        const w = Number(row?.weight);
+        if (typeof row?.date === 'string' && row.date && Number.isFinite(w) && w > 0) {
+          const prev = map.get(row.date);
+          const fp = Number(row?.fatPct);
+          map.set(row.date, {
+            date: row.date,
+            weight: w,
+            fatPct: Number.isFinite(fp) && fp > 0 ? fp : prev?.fatPct,
+          });
+        }
+      }
+    }
+  } catch {}
+  return Array.from(map.values())
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-N);
+}
 
 /** Канонический журнал веса: `he_weight_log` = { date, weight }[] (его читают график и планировщик). */
 const WEIGHT_LOG_KEY = 'he_weight_log';
@@ -43,49 +84,55 @@ const writeWeightLog = (date: string, weight: number, bodyFat?: number) => {
 };
 
 export const ProgressTracker: React.FC = () => {
-  const [entries, setEntries] = useState<WeightEntry[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('he_progress_entries') || '[]');
-    } catch {
-      return [];
-    }
-  });
+  const [entries, setEntries] = useState<WeightEntry[]>(() => readMergedWeightEntries());
   const [weightInput, setWeightInput] = useState('');
   const [fatInput, setFatInput] = useState('');
+
+  useEffect(() => {
+    const sync = () => setEntries(readMergedWeightEntries());
+    window.addEventListener('he-weight-updated', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('he-weight-updated', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
 
   const addEntry = () => {
     if (!weightInput) return;
     const weight = parseFloat(weightInput);
-    if (!Number.isFinite(weight)) return;
-    // Локальная дата: UTC-дата писала утренний вес во вчерашний день.
+    if (!Number.isFinite(weight) || weight <= 0) return;
+    const parsedFat = fatInput ? parseFloat(fatInput) : NaN;
+    const validFat = Number.isFinite(parsedFat) && parsedFat > 0 && parsedFat < 80 ? parsedFat : undefined;
     const today = localIsoDate();
     const copy = [...entries];
     const existing = copy.findIndex((e) => e.date === today);
     if (existing >= 0)
-      copy[existing] = { date: today, weight, fatPct: fatInput ? parseFloat(fatInput) : copy[existing].fatPct };
-    else copy.push({ date: today, weight, fatPct: fatInput ? parseFloat(fatInput) : undefined });
+      copy[existing] = { date: today, weight, fatPct: validFat ?? copy[existing].fatPct };
+    else copy.push({ date: today, weight, fatPct: validFat });
     copy.sort((a, b) => a.date.localeCompare(b.date));
     const latest = copy.slice(-N);
     setEntries(latest);
     try {
       localStorage.setItem('he_progress_entries', JSON.stringify(latest));
     } catch {}
-    // FIX button-audit: трекер писал только в he_progress_entries, который никто
-    // не читает, — дублируем в канонический he_weight_log для графика и планировщика.
-    const _fat = fatInput ? parseFloat(fatInput) : undefined;
-    writeWeightLog(today, weight, Number.isFinite(_fat as number) ? (_fat as number) : undefined);
+    writeWeightLog(today, weight, validFat);
     setWeightInput('');
     setFatInput('');
   };
 
   const profile = getProfile();
-  const startWeight = (profile?.settings as any)?.personal?.weight || profile?.settings?.weight || 80;
+  const startWeight = Number((profile?.settings as any)?.personal?.weight || profile?.settings?.weight) || 80;
 
-  const maxW = Math.max(...entries.map((e) => e.weight), startWeight);
-  const minW = Math.min(...entries.map((e) => e.weight), startWeight);
+  const validWeights = entries.map((e) => e.weight).filter((w) => Number.isFinite(w));
+  const maxW = Math.max(...validWeights, startWeight);
+  const minW = Math.min(...validWeights, startWeight);
   const range = maxW - minW || 1;
 
-  const barH = (w: number): number => Math.max(10, ((w - minW + 0.5) / (range + 1)) * 80);
+  const barH = (w: number): number => {
+    const pct = ((w - minW + 0.5) / (range + 1)) * 80;
+    return Number.isFinite(pct) ? Math.max(10, Math.min(100, pct)) : 10;
+  };
 
   return (
     <div className="nut-progress" style={{ paddingBottom: 12 }}>
@@ -180,7 +227,7 @@ export const ProgressTracker: React.FC = () => {
             marginBottom: 8,
           }}
         >
-          <div style={{ fontSize: 9, fontWeight: 600, color: '#00e68a', marginBottom: 4 }}>📊 Динамика веса</div>
+          <div style={{ fontSize: 10, fontWeight: 600, color: '#00e68a', marginBottom: 4 }}>📊 Динамика веса</div>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 100, padding: '4px 0' }}>
             {entries.map((e, i) => (
               <div
@@ -208,7 +255,7 @@ export const ProgressTracker: React.FC = () => {
                 />
                 <span
                   style={{
-                    fontSize: 6,
+                    fontSize: 10,
                     color: 'rgba(255,255,255,0.9)',
                     marginTop: 2,
                     writingMode: 'vertical-lr' as any,
@@ -223,15 +270,15 @@ export const ProgressTracker: React.FC = () => {
             style={{
               display: 'flex',
               justifyContent: 'space-between',
-              fontSize: 6,
-              color: 'rgba(255,255,255,0.2)',
+              fontSize: 10,
+              color: 'rgba(255,255,255,0.45)',
               marginTop: 4,
             }}
           >
             <span>{entries[0].date.slice(5)}</span>
             <span>{entries[entries.length - 1].date.slice(5)}</span>
           </div>
-          <div style={{ marginTop: 4, display: 'flex', gap: 8, fontSize: 7, color: 'rgba(255,255,255,0.75)' }}>
+          <div style={{ marginTop: 4, display: 'flex', gap: 8, fontSize: 10, color: 'rgba(255,255,255,0.8)' }}>
             <span>
               Старт: <b>{entries[0].weight} кг</b>
             </span>
@@ -260,7 +307,7 @@ export const ProgressTracker: React.FC = () => {
           border: '1px solid rgba(255,255,255,0.04)',
         }}
       >
-        <div style={{ fontSize: 9, fontWeight: 600, color: '#8b5cf6', marginBottom: 4 }}>🎯 Умные показатели</div>
+        <div style={{ fontSize: 10, fontWeight: 600, color: '#8b5cf6', marginBottom: 4 }}>🎯 Умные показатели</div>
         {(() => {
           try {
             const report = JSON.parse(localStorage.getItem('he_nutrition_report_current') || 'null');
@@ -273,13 +320,13 @@ export const ProgressTracker: React.FC = () => {
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
-                        fontSize: 7,
+                        fontSize: 10,
                         padding: '3px 6px',
                         borderRadius: 4,
                         background: 'rgba(255,255,255,0.02)',
                       }}
                     >
-                      <span style={{ color: 'rgba(255,255,255,0.7)' }}>{r.system}</span>
+                      <span style={{ color: 'rgba(255,255,255,0.75)' }}>{r.system}</span>
                       <span
                         style={{
                           fontWeight: 600,
@@ -296,18 +343,18 @@ export const ProgressTracker: React.FC = () => {
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
-                        fontSize: 7,
+                        fontSize: 10,
                         padding: '3px 6px',
                         borderRadius: 4,
                         background: 'rgba(255,255,255,0.02)',
                       }}
                     >
-                      <span style={{ color: 'rgba(255,255,255,0.7)' }}>⭐ Качество продуктов</span>
+                      <span style={{ color: 'rgba(255,255,255,0.75)' }}>⭐ Качество продуктов</span>
                       <span style={{ fontWeight: 600, color: '#00e68a' }}>{report.foodQualityScore.toFixed(1)}</span>
                     </div>
                   )}
                   {report.microDeficiencies?.length > 0 && (
-                    <div style={{ fontSize: 7, color: '#f59e0b' }}>
+                    <div style={{ fontSize: 10, color: '#f59e0b' }}>
                       ⚠️ Дефициты: {report.microDeficiencies.join(', ')}
                     </div>
                   )}
@@ -316,7 +363,7 @@ export const ProgressTracker: React.FC = () => {
             }
           } catch {}
           return (
-            <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.9)', textAlign: 'center', padding: 8 }}>
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.9)', textAlign: 'center', padding: 8 }}>
               Нет данных. Сгенерируйте отчёт в Планировщике питания → Отчёт
             </div>
           );

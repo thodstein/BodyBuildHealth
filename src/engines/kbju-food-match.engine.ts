@@ -134,10 +134,14 @@ export function calcKbjuMatchScore(food: FoodItem, target: KbjuTarget, currentKb
     if (primaryGapMatch) macroScore += 10;
   }
 
-  // Macro efficiency: share of calories coming from usable protein+carbs+fat (max ~1.0 at Atwater balance)
-  const macroKcalSum = food.protein * 4 + food.fat * 9 + food.carbs * 4;
-  const macroEfficiency = Math.min(1, macroKcalSum / Math.max(1, food.kcal));
-  const kcalScore = Math.round(macroEfficiency * 25);
+  // Caloric-distribution alignment with remaining macro gap (L1 overlap in [0, 1])
+  const gapKcalTotal = remaining.protein * 4 + remaining.fat * 9 + remaining.carbs * 4 || 1;
+  const foodKcalTotal = Math.max(1, food.kcal);
+  const alignedKcalRatio =
+    Math.min((food.protein * 4) / foodKcalTotal, (remaining.protein * 4) / gapKcalTotal) +
+    Math.min((food.fat * 9) / foodKcalTotal, (remaining.fat * 9) / gapKcalTotal) +
+    Math.min((food.carbs * 4) / foodKcalTotal, (remaining.carbs * 4) / gapKcalTotal);
+  const kcalScore = Math.round(Math.min(1, alignedKcalRatio) * 25);
 
   // Quality bonus
   const bbQ = food.bb_quality_score || calcBBQualityScore(food);

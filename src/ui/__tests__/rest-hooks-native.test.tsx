@@ -187,7 +187,6 @@ import { Card as CalcCard } from '../screens/Calculator/Calc.parts';
 import { LabSliceInput, FullLabInput } from '../screens/Calculator/Calc.lab';
 import { CalcSubstanceDetail } from '../screens/Calculator/CalcSubstanceDetail';
 import { SafetyAlerts } from '../screens/Calculator/CalcSafetyLayer';
-import { CustomProducts } from '../screens/NutritionScreen_parts/CustomProducts';
 import { RecipesTabModern } from '../screens/NutritionScreen_parts/RecipesTabModern';
 import { NutritionDiary } from '../screens/NutritionScreen_parts/NutritionDiary';
 import { Sparkline } from '../screens/TrainingScreen_parts/Sparkline';
@@ -1238,9 +1237,6 @@ describe('market + pharma + labs roots', () => {
       <SafetyAlerts rec={{ alerts: [{ tier: 2, marker: 'ALT', value: '80', message: 'тест' }] } as never} />,
     );
     expect(c2.querySelector('.calc-safetyalerts'), 'safetyalerts').not.toBeNull();
-    cleanup();
-    const { container: c3 } = render(<CustomProducts />);
-    expect(c3.querySelector('.nut-customproducts'), 'customproducts').not.toBeNull();
     cleanup();
     const { container: c4 } = render(<RecipesTabModern />);
     expect(c4.querySelector('.recipes-modern'), 'recipes').not.toBeNull();

@@ -222,7 +222,7 @@ const Sparkline: React.FC<{ data: number[]; color: string; height?: number; labe
         <span style={{ width: 6, height: 6, borderRadius: 4, background: color, boxShadow: `0 0 6px ${color}80` }} />{' '}
         {label}
       </div>
-      <svg width={w} height={h} style={{ overflow: 'visible', display: 'block', margin: '0 auto' }}>
+      <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ overflow: 'visible', display: 'block', margin: '0 auto' }}>
         <defs>
           <linearGradient id={`grad-${color.replace('#', '')}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={color} stopOpacity={0.22} />
@@ -262,7 +262,7 @@ const Sparkline: React.FC<{ data: number[]; color: string; height?: number; labe
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 2 }}>
         <span style={{ fontSize: 12, fontWeight: 800, color }}>
           {avg}
-          <span style={{ fontSize: 8, fontWeight: 600, color: 'rgba(255,255,255,0.5)' }}>{unit}</span>
+          <span style={{ fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.55)' }}>{unit}</span>
         </span>
         {trend !== 0 && (
           <span
@@ -332,7 +332,7 @@ const FoodFrequencyChart: React.FC<{
           📊
         </div>
         <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: 11, fontWeight: 600 }}>Ещё нет статистики</div>
-        <div style={{ color: 'rgba(255,255,255,0.35)', fontSize: 9, marginTop: 4 }}>
+        <div style={{ color: 'rgba(255,255,255,0.45)', fontSize: 10, marginTop: 4 }}>
           Запиши минимум 2 разных продукта — покажем топ
         </div>
       </div>
@@ -369,12 +369,12 @@ const FoodFrequencyChart: React.FC<{
         </span>
         <div>
           <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', letterSpacing: -0.2 }}>Топ продуктов</div>
-          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)' }}>30 дней • частота</div>
+          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>30 дней • частота</div>
         </div>
         <span
           style={{
             marginLeft: 'auto',
-            fontSize: 9,
+            fontSize: 10,
             padding: '3px 8px',
             borderRadius: 999,
             background: 'rgba(139,92,246,0.12)',
@@ -616,7 +616,7 @@ const MacroMiniGauge: React.FC<{ actual: number; target: number; label: string; 
         <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', fontWeight: 600 }}>{label}</span>
         <span style={{ fontSize: 11, fontWeight: 800, color: barColor, fontVariantNumeric: 'tabular-nums' }}>
           {Math.round(actual)}
-          <span style={{ fontSize: 8, fontWeight: 400, color: 'rgba(255,255,255,0.35)' }}>
+          <span style={{ fontSize: 10, fontWeight: 400, color: 'rgba(255,255,255,0.45)' }}>
             /{target}
             {unit}
           </span>
@@ -635,7 +635,7 @@ const MacroMiniGauge: React.FC<{ actual: number; target: number; label: string; 
           }}
         />
       </div>
-      <div style={{ fontSize: 9, color: barColor, fontWeight: 700, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
+      <div style={{ fontSize: 10, color: barColor, fontWeight: 700, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
         {pct}% от цели
       </div>
     </div>
@@ -704,7 +704,7 @@ export const NutritionDiaryCharts: React.FC<Props> = ({
             ⚖️
           </span>
           <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', letterSpacing: -0.2 }}>Баланс дня</div>
-          <span style={{ marginLeft: 'auto', fontSize: 9, color: 'rgba(255,255,255,0.45)' }}>факт / цель</span>
+          <span style={{ marginLeft: 'auto', fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>факт / цель</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
           <DonutChart protein={dayTotals.p} fat={dayTotals.f} carbs={dayTotals.c} size={92} />
@@ -740,7 +740,7 @@ export const NutritionDiaryCharts: React.FC<Props> = ({
             📉
           </span>
           <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', letterSpacing: -0.2 }}>Динамика недели</div>
-          <span style={{ marginLeft: 'auto', fontSize: 9, color: 'rgba(255,255,255,0.45)' }}>среднее · тренд</span>
+          <span style={{ marginLeft: 'auto', fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>среднее · тренд</span>
         </div>
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <Sparkline data={weeklyKcal} color="#00e68a" label="Ккал • 7 дн" unit="" />

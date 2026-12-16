@@ -6,8 +6,23 @@
  */
 
 import { FOOD_DB, calcBBQualityScore, type FoodItem } from '../core/nutrition-database';
-import { getMicro } from "../core/nutrition-micros";
+import { getMicro, getOmega3Grams } from "../core/nutrition-micros";
 import { localIsoDate } from '../core/local-date';
+import { loadCustomFoods, customFoodToFoodItem } from './meal-custom-food';
+
+function getV2CatalogFoods(): FoodItem[] {
+  const custom = loadCustomFoods().map(customFoodToFoodItem);
+  if (custom.length === 0) return FOOD_DB;
+  const seen = new Set(FOOD_DB.map((f) => f.id));
+  return [...FOOD_DB, ...custom.filter((c) => !seen.has(c.id))];
+}
+
+function findV2Food(id: string): FoodItem | undefined {
+  const hit = FOOD_DB.find((f) => f.id === id);
+  if (hit) return hit;
+  const custom = loadCustomFoods().find((c) => c.id === id);
+  return custom ? customFoodToFoodItem(custom) : undefined;
+}
 
 // ═══════════════════════════════════════════════════════════════════
 // 1. TYPES
@@ -405,6 +420,15 @@ function applyTimingModifiers(score: number, f: FoodItem, p: UserDietProfile, ti
   }
 
   switch (timing) {
+    case 'pre_workout': {
+      const carbs = f.carbs || 0;
+      const fat = f.fat || 0;
+      const slow = f.gastro_tags?.gastric_emptying_speed === 'SLOW';
+      if (carbs >= 15 && fat <= 10 && f.gi >= 45) { score += 1.5; ff.push({ text: 'Энергия перед тренировкой', impact: 1.5, icon: '✅' }); }
+      if (fat > 18) { score -= 2.0; ff.push({ text: 'Жиры >18г замедляют ЖКТ до тренировки', impact: -2.0, icon: '⚠️' }); }
+      if (slow) { score -= 1.5; ff.push({ text: 'Медленное опорожнение до тренировки', impact: -1.5, icon: '⚠️' }); }
+      break;
+    }
     case 'before_bed':
       if (leucine > 1500 && insulinIdx < 50) { score += 3.0; ff.push({ text: 'Лейцин + низкий ИИ перед сном', impact: 3.0, icon: '✅' }); }
       if (insulinIdx > 80) { score -= 4.0; ff.push({ text: 'Высокий ИИ перед сном', impact: -4.0, icon: '🚨' }); }
@@ -481,12 +505,100 @@ export function calculateOverallScore(
 // 8. SCORE ALL PRODUCTS + COMPARE
 // ═══════════════════════════════════════════════════════════════════
 
+export function deriveV2ProfileFromDataLink(profile: any, course?: any[]): UserDietProfile {
+  const base = getDefaultProfile();
+  const s = (profile?.settings || profile || {}) as any;
+  const p = s.personal || {};
+  const labsSum = s.labs?.summary || s.labs || {};
+  const pharmaCfg = s.pharma || {};
+  const courseList = Array.isArray(course) ? course : [];
+  const courseText = courseList.map((c: any) => `${c?.class || ''} ${c?.name || ''} ${c?.type || ''}`.toLowerCase()).join(' ');
+
+  const sex: 'male' | 'female' = p.sex === 'female' ? 'female' : 'male';
+  const weightKg = Number(p.weight ?? s.weight) > 0 ? Number(p.weight ?? s.weight) : base.weightKg;
+  const rawBf = Number(p.bodyFatPct ?? p.bodyFat ?? s.bodyFatPct);
+  const bodyFatPct = Number.isFinite(rawBf) && rawBf >= 3 && rawBf <= 60 ? rawBf : sex === 'female' ? 22 : 15;
+  const lbm = Math.round((weightKg * (100 - bodyFatPct) / 100) * 10) / 10;
+
+  const rawGoal = String(s.goals?.primaryGoal || s.primaryGoal || pharmaCfg.phase || '');
+  let phase: Phase = 'LEAN_MASS';
+  if (/cut|суш|defic/i.test(rawGoal)) phase = 'EXTREME_CUT';
+  else if (/peak|пик/i.test(rawGoal)) phase = 'PEAK_WEEK';
+  else if (/pct|пкт/i.test(rawGoal)) phase = 'POST_CYCLE';
+  else if (/bridge|мост/i.test(rawGoal)) phase = 'MOST';
+  else if (/health|здоров|rehab|maint/i.test(rawGoal)) phase = 'HEALTH';
+
+  const pickNum = (...keys: string[]): number | undefined => {
+    for (const k of keys) {
+      const v = Number(labsSum?.[k]);
+      if (Number.isFinite(v) && v > 0) return v;
+    }
+    return undefined;
+  };
+
+  return {
+    sex,
+    weightKg,
+    bodyFatPct,
+    lbm,
+    discipline: s.training?.discipline === 'powerlifting' ? 'powerlifting' : 'bodybuilding',
+    phase,
+    histamineSensitive: Boolean(
+      s.nutrition?.histamineSensitive ||
+      (Array.isArray(s.nutrition?.foodAllergies) && s.nutrition.foodAllergies.some((a: string) => /hist|гист/i.test(a))),
+    ),
+    labs: {
+      hematocrit: pickNum('HCT', 'hematocrit', 'hct'),
+      hemoglobin: pickNum('HGB', 'hemoglobin', 'hgb'),
+      hdl: pickNum('HDL', 'hdl'),
+      ldl: pickNum('LDL', 'ldl'),
+      alt: pickNum('ALT', 'alt'),
+      ast: pickNum('AST', 'ast'),
+      urea: pickNum('UREA', 'urea'),
+      creatinine: pickNum('CR', 'creatinine', 'cr'),
+      estradiol: pickNum('E2', 'estradiol', 'e2'),
+      prolactin: pickNum('PRL', 'prolactin', 'prl'),
+      testosterone: pickNum('TT', 'TEST', 'testosterone'),
+      tsh: pickNum('TSH', 'tsh'),
+      crp: pickNum('CRP', 'crp'),
+      ferritin: pickNum('FERRITIN', 'ferritin'),
+      homocysteine: pickNum('HOMOCYSTEINE', 'homocysteine'),
+      gfr: pickNum('EGFR', 'gfr', 'egfr'),
+      bilirubin_total: pickNum('BILIRUBIN', 'bilirubin_total'),
+      uric_acid: pickNum('URIC_ACID', 'uric_acid'),
+      glucose_fasting: pickNum('GLUCOSE', 'glucose_fasting', 'glucose'),
+      insulin_fasting: pickNum('INSULIN', 'insulin_fasting', 'insulin'),
+      homa_ir: pickNum('HOMA_IR', 'homa_ir'),
+    },
+    pharma: {
+      AAS_ORAL: Boolean(
+        pharmaCfg.hasOralAAS ||
+        /орал|оксандролон|станозолол|метан|туринабол|оксиметолон|stanozolol|oxandrolone|methandienone|turinabol|oxymetholone/.test(courseText),
+      ),
+      AAS_INJECTABLE: Boolean(pharmaCfg.hasAAS || courseList.some((c: any) => c?.class === 'aas' || c?.type === 'ААС')),
+      HGH: Boolean(pharmaCfg.hasGH || /hgh|соматроп|гр/.test(courseText)),
+      DIURETICS: Boolean(pharmaCfg.hasDiuretics || /диурет|фуросем|спиронолакт|torasemid/.test(courseText)),
+      STIMULATORS: Boolean(pharmaCfg.hasStimulants || /кофеин|клен|эфедр|stim/.test(courseText)),
+      INSULIN_USE: Boolean(pharmaCfg.hasInsulin || /инсулин/.test(courseText)),
+      SARMS_PROHORMONES: Boolean(pharmaCfg.hasSarms || /sarm|сарм|rad-140|ostarine|lgd/.test(courseText)),
+      PCT_MEDS: Boolean(pharmaCfg.hasPct || phase === 'POST_CYCLE' || /кломид|тамоксиф|пкт|анастроз/.test(courseText)),
+      LIVER_SUPPORT: Boolean(pharmaCfg.hasLiverSupport),
+      GUT_SUPPORT: Boolean(pharmaCfg.hasGutSupport),
+      DETOX_SUPPORT: Boolean(pharmaCfg.hasDetoxSupport),
+      FIBER_SUPPLEMENT: Boolean(pharmaCfg.hasFiber),
+      DIGESTIVE_ENZYMES: Boolean(pharmaCfg.hasEnzymes),
+      VIT_MIN_SUPPLEMENT: Boolean(pharmaCfg.hasVitMin),
+      OMEGA3_SUPPLEMENT: Boolean(pharmaCfg.hasOmega3),
+    },
+  };
+}
+
 export function scoreAllProductsV2(
   profile: UserDietProfile,
   category?: FoodItem['category'],
   timing?: MealTiming,
 ): { food: FoodItem; score: V2ScoreResult }[] {
-  let foods = FOOD_DB;
+  let foods = getV2CatalogFoods();
   if (category) foods = foods.filter(f => f.category === category);
   return foods
     .map(food => {
@@ -501,7 +613,7 @@ export function scoreAllProductsV2(
 
 export function compareProductsV2(ids: string[], profile: UserDietProfile): { food: FoodItem; score: V2ScoreResult }[] {
   return ids
-    .map(id => FOOD_DB.find(f => f.id === id))
+    .map(id => findV2Food(id))
     .filter((f): f is FoodItem => !!f)
     .map(food => ({ food, score: calculateOverallScore(food, profile) }))
     .sort((a, b) => b.score.total - a.score.total);
@@ -518,7 +630,7 @@ export function calcMealScoreV2(
 ): MealScoreV2 {
   const entries = products
     .map(p => {
-      const food = FOOD_DB.find(f => f.id === p.foodId);
+      const food = findV2Food(p.foodId);
       if (!food) return null;
       const score = calculateOverallScore(food, profile, timing);
       const weightG = safeWeight(p.weightGrams);
@@ -544,26 +656,24 @@ export function calcMealScoreV2(
     return acc;
   }, { kcal: 0, protein: 0, fat: 0, carbs: 0, fiber: 0 });
 
-  // Modifiers for the meal
+  // Синергетические модификаторы уровня ПРИЁМА (взвешенные без двойного штрафа за каждый продукт)
   const modifiers: { name: string; value: number }[] = [];
   const leucineTotal = entries.reduce((s, e) => s + (e.food.amino_acid_profile_100g?.leucine_mg ?? (e.food.protein || 0) * 75) * e.weightG / 100, 0);
   if (leucineTotal >= 3000) modifiers.push({ name: 'Лейциновый триггер (mTOR)', value: 1.5 });
   const avgEnzyme = entries.reduce((s, e) => s + (e.food.gastro_tags?.enzyme_demand_score ?? 3) * e.weightG, 0) / totalW;
-  if (avgEnzyme > 7) modifiers.push({ name: 'Высокая ферментная нагрузка', value: -2.0 });
-  // P0-fix: убраны фейковые fallback K=200/Na=100 — они маскировали отсутствие данных и искажали модификатор «Эстрадиоловый отёк».
-  // Теперь считаем только по продуктам с реальными данными; если данных нет — модификатор не применяется (не штрафуем вслепую).
+  if (avgEnzyme > 7) modifiers.push({ name: 'Высокая ферментная нагрузка', value: -1.5 });
   const knaEntries = entries.filter(e => getMicro(e.food, 'K') > 0 && getMicro(e.food, 'Na') > 0);
   const knaTotalW = knaEntries.reduce((s, e) => s + e.weightG, 0);
   const kna = knaTotalW > 0 ? knaEntries.reduce((s, e) => s + (getMicro(e.food, 'K') / Math.max(getMicro(e.food, 'Na'), 1)) * e.weightG, 0) / knaTotalW : 99;
-  if ((profile.labs.estradiol ?? 0) > 180 && knaTotalW > 0 && kna < 2) modifiers.push({ name: 'Эстрадиоловый отёк', value: -2.5 });
-  const hasHighAthero = entries.some(e => e.food.metabolic_flags?.atherogenic_potential === 'HIGH');
-  if ((profile.pharma.AAS_ORAL || (profile.labs.ldl ?? 0) > 4.2) && hasHighAthero) modifiers.push({ name: 'Липидный/ААС конфликт', value: -3.5 });
+  if ((profile.labs.estradiol ?? 0) > 180 && knaTotalW > 0 && kna < 2) modifiers.push({ name: 'Эстрадиоловый отёк', value: -1.5 });
+  const atheroWeight = entries.reduce((s, e) => s + (e.food.metabolic_flags?.atherogenic_potential === 'HIGH' ? e.weightG : 0), 0);
+  if ((profile.pharma.AAS_ORAL || (profile.labs.ldl ?? 0) > 4.2) && atheroWeight > totalW * 0.25) modifiers.push({ name: 'Липидный/ААС конфликт', value: -1.5 });
   const avgSugar = entries.reduce((s, e) => s + (e.food.macro_100g?.carbs_sugar ?? 0) * e.weightG, 0) / totalW;
-  if (avgSugar > 15) modifiers.push({ name: 'Высокий сахар', value: -2.0 });
+  if (avgSugar > 15) modifiers.push({ name: 'Высокий сахар', value: -1.5 });
   const avgFiber = entries.reduce((s, e) => s + e.food.fiber * e.weightG, 0) / totalW;
-  if (avgFiber < 2) modifiers.push({ name: 'Дефицит клетчатки', value: -1.0 });
-  const hasNegInsSens = entries.some(e => e.food.metabolic_flags?.insulin_sensitivity_impact === 'NEGATIVE');
-  if (hasNegInsSens) modifiers.push({ name: 'Инсулиновый стресс', value: -2.0 });
+  if (avgFiber < 2 && macros.carbs > 25) modifiers.push({ name: 'Дефицит клетчатки', value: -0.8 });
+  const negInsWeight = entries.reduce((s, e) => s + (e.food.metabolic_flags?.insulin_sensitivity_impact === 'NEGATIVE' ? e.weightG : 0), 0);
+  if (negInsWeight > totalW * 0.25) modifiers.push({ name: 'Инсулиновый стресс', value: -1.0 });
 
   const modSum = modifiers.reduce((s, m) => s + m.value, 0);
   const compositeScore = clamp(composite + modSum, 1.0, 10.0);
@@ -669,7 +779,7 @@ export function calcDIAAS(f: FoodItem): { diaas: number; limitingAA: string; sco
 }
 
 export function calcMealDIAAS(products: { foodId: string; weightGrams: number }[]): { diaas: number; limitingAA: string; reliable: boolean } {
-  const entries = products.map(p => ({ f: FOOD_DB.find(x => x.id === p.foodId), w: safeWeight(p.weightGrams) })).filter(e => e.f && e.w > 0);
+  const entries = products.map(p => ({ f: findV2Food(p.foodId), w: safeWeight(p.weightGrams) })).filter(e => e.f && e.w > 0);
   const totalW = entries.reduce((s, e) => s + e.w, 0);
   if (totalW === 0) return { diaas: 0, limitingAA: '—', reliable: false };
 
@@ -732,7 +842,7 @@ export function analyzeDailyDiet(
 
   // Helper: total of a field
   const sumF = (fn: (f: FoodItem) => number) => allProducts.reduce((s, p) => {
-    const f = FOOD_DB.find(x => x.id === p.foodId);
+    const f = findV2Food(p.foodId);
     return s + (f ? fn(f) * p.weightGrams / 100 : 0);
   }, 0);
 
@@ -812,9 +922,9 @@ export function analyzeDailyDiet(
   const pralWarning = pralTotal > 100 ? 'Закисление' : pralTotal < -10 ? 'Защелачивание' : null;
 
   // Omega
-  const o3 = sumF(f => getMicro(f, 'Omega3'));
+  const o3 = sumF(f => getOmega3Grams(f) * 1000);
   const o6 = sumF(f => f.macro_100g?.omega_6_mg ?? 0);
-  const omegaRatio = o3 > 0 ? o6 / o3 : 30;
+  const omegaRatio = o3 > 0 ? o6 / o3 : o6 > 0 ? 30 : 0;
   const omegaThreshold = profile.pharma.OMEGA3_SUPPLEMENT ? 8 : 5;
   const omegaWarning = omegaRatio > omegaThreshold ? `Омега-6/Омега-3: ${omegaRatio.toFixed(1)}:1 (норма <${omegaThreshold}:1)` : null;
 
@@ -847,7 +957,7 @@ export function analyzeDailyDiet(
     : null;
 
   // ── Phase 2: DIAAS ──
-  const allFoods = allProducts.map(p => { const f = FOOD_DB.find(x => x.id === p.foodId); return f ? { f, w: p.weightGrams } : null; }).filter(Boolean) as { f: FoodItem; w: number }[];
+  const allFoods = allProducts.map(p => { const f = findV2Food(p.foodId); return f ? { f, w: p.weightGrams } : null; }).filter(Boolean) as { f: FoodItem; w: number }[];
   const totalProtein = allFoods.reduce((s, e) => s + e.f.protein * e.w / 100, 0);
   let diaas = 0;
   let diaasLimitingAA = '—';
@@ -856,9 +966,18 @@ export function analyzeDailyDiet(
     const mealDiaas = calcMealDIAAS(allProducts.map(p => ({ foodId: p.foodId, weightGrams: p.weightGrams })));
     diaas = mealDiaas.diaas;
     diaasLimitingAA = mealDiaas.limitingAA;
-    if (diaas < 0.75) diaasWarning = `Низкий DIAAS (${diaas.toFixed(2)}) — неполноценный белок. Лимитирующая АК: ${diaasLimitingAA}`;
-    else if (diaas >= 1.0) diaasWarning = `✅ Полноценный белок (DIAAS ${diaas.toFixed(2)})`;
-    else diaasWarning = `DIAAS ${diaas.toFixed(2)} — допустимо, лимитирует ${diaasLimitingAA}`;
+    const hasAnimal = allFoods.some(e => e.f.category === 'protein' || e.f.category === 'dairy');
+    if (!mealDiaas.reliable) {
+      diaasWarning = diaas > 0
+        ? `DIAAS ~${diaas.toFixed(2)} (профиль АК неполный${hasAnimal ? ', животный белок учтён' : ''})`
+        : hasAnimal ? 'Животный белок (подробный профиль АК не заполнен)' : null;
+    } else if (diaas < 0.75) {
+      diaasWarning = `Низкий DIAAS (${diaas.toFixed(2)}) — неполноценный белок. Лимитирующая АК: ${diaasLimitingAA}`;
+    } else if (diaas >= 1.0) {
+      diaasWarning = `✅ Полноценный белок (DIAAS ${diaas.toFixed(2)})`;
+    } else {
+      diaasWarning = `DIAAS ${diaas.toFixed(2)} — допустимо, лимитирует ${diaasLimitingAA}`;
+    }
   }
 
   // ── Phase 2: Antinutrients ──

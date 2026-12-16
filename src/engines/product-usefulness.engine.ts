@@ -1,5 +1,14 @@
 import { FOOD_DB } from '../core/nutrition-database';
 import type { FoodItem } from '../core/nutrition-database';
+import { getMicro, getOmega3Grams } from '../core/nutrition-micros';
+import { loadCustomFoods, customFoodToFoodItem } from './meal-custom-food';
+
+export function getUsefulnessCatalogFoods(): FoodItem[] {
+  const custom = loadCustomFoods().map(customFoodToFoodItem);
+  if (custom.length === 0) return FOOD_DB;
+  const seen = new Set(FOOD_DB.map((f) => f.id));
+  return [...FOOD_DB, ...custom.filter((c) => !seen.has(c.id))];
+}
 
 export interface UsefulnessOptions {
   goal?: string;
@@ -71,10 +80,9 @@ const ESTIMATED_PRICES: Record<string, number> = {
 };
 
 function countMicrosPresent(food: FoodItem): number {
-  if (!food.micros) return 0;
   return Object.entries(MICRO_RDA).filter(([key, rda]) => {
-    const val = food.micros?.[key];
-    return val != null && val > 0 && val >= rda * 0.05;
+    const val = key === 'Omega3' ? getOmega3Grams(food) * 1000 : getMicro(food, key);
+    return Number.isFinite(val) && val > 0 && val >= rda * 0.05;
   }).length;
 }
 
@@ -116,14 +124,20 @@ export function calcProductUsefulness(
   const tierScoreMap: Record<string, number> = { basic: 5, mid: 12, max: 20 };
   const tierScore = tierScoreMap[food.tier || 'basic'] || 5;
 
-  // Amino acid score (leucine + BCAA)
-  const leu = food.micros?.Leucine || 0;
-  const ile = food.micros?.Isoleucine || 0;
-  const val = food.micros?.Valine || 0;
+  // Amino acid score (leucine + BCAA): micros.* (г/100г) или amino_acid_profile_100g (мг/100г)
+  const leu = Number.isFinite(food.micros?.Leucine)
+    ? Number(food.micros!.Leucine)
+    : ((food.amino_acid_profile_100g?.leucine_mg ?? 0) / 1000);
+  const ile = Number.isFinite(food.micros?.Isoleucine)
+    ? Number(food.micros!.Isoleucine)
+    : ((food.amino_acid_profile_100g?.isoleucine_mg ?? 0) / 1000);
+  const val = Number.isFinite(food.micros?.Valine)
+    ? Number(food.micros!.Valine)
+    : ((food.amino_acid_profile_100g?.valine_mg ?? 0) / 1000);
   const leuScore = Math.min(15, Math.round(leu * 5));          // 3g/100g = 15 pts
   const bcaaTotal = leu + ile + val;
   const bcaaScore = Math.min(10, Math.round(bcaaTotal * 2));   // 5g/100g = 10 pts
-  const aminoScore = leuScore + bcaaScore;
+  const aminoScore = Number.isFinite(leuScore + bcaaScore) ? Math.min(25, leuScore + bcaaScore) : 0;
 
   const goal = opts.goal ? getEffectiveGoal(opts.goal) : 'maintenance';
   const bestFor = food.bestFor || [];
@@ -194,9 +208,10 @@ export function scoreAllProducts(
   opts: UsefulnessOptions & { category?: string }
 ): { food: FoodItem; score: UsefulnessScore }[] {
   try {
+    const pool = getUsefulnessCatalogFoods();
     const filtered = opts.category && opts.category !== 'all'
-      ? FOOD_DB.filter(f => f.category === opts.category)
-      : FOOD_DB;
+      ? pool.filter(f => f.category === opts.category)
+      : pool;
     return filtered.map(food => {
       try {
         return { food, score: calcProductUsefulness(food, opts) };
@@ -218,8 +233,9 @@ export function compareProducts(
   ids: string[],
   opts: UsefulnessOptions
 ): { food: FoodItem; score: UsefulnessScore }[] {
+  const pool = getUsefulnessCatalogFoods();
   return ids.map(id => {
-    const food = FOOD_DB.find(f => f.id === id);
+    const food = pool.find(f => f.id === id);
     if (!food) return null;
     return { food, score: calcProductUsefulness(food, opts) };
   }).filter(Boolean) as { food: FoodItem; score: UsefulnessScore }[];
@@ -275,8 +291,9 @@ export function calcMealScore(
   const microTotals: Record<string, number> = {};
   const productScores: MealScore['productScores'] = [];
 
+  const pool = getUsefulnessCatalogFoods();
   for (const mp of products) {
-    const food = FOOD_DB.find(f => f.id === mp.foodId);
+    const food = pool.find(f => f.id === mp.foodId);
     if (!food) continue;
     const ratio = mp.weightGrams / 100;
     totalWeight += mp.weightGrams;
@@ -286,12 +303,10 @@ export function calcMealScore(
     totalCarbs += (food.carbs || 0) * ratio;
     totalFiber += (food.fiber || 0) * ratio;
 
-    if (food.micros) {
-      for (const [key, val] of Object.entries(food.micros)) {
-        if (val != null) {
-          const nv = key === 'Omega3' && val < 100 ? val * 1000 : val;
-          microTotals[key] = (microTotals[key] || 0) + nv * ratio;
-        }
+    for (const key of Object.keys(MICRO_RDA)) {
+      const val = key === 'Omega3' ? getOmega3Grams(food) * 1000 : getMicro(food, key);
+      if (Number.isFinite(val) && val > 0) {
+        microTotals[key] = (microTotals[key] || 0) + val * ratio;
       }
     }
 

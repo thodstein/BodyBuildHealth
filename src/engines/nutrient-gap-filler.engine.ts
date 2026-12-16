@@ -191,6 +191,7 @@ function customFoodToFoodItem(entry: CustomFoodEntry): FoodItem {
 
 export function analyzeNutrientGaps(
   products: { foodId: string; weightGrams: number }[],
+  options?: { sex?: 'male' | 'female' },
 ): NutrientGapResult {
   const allFoods: FoodItem[] = [
     ...FOOD_DB,
@@ -211,7 +212,14 @@ export function analyzeNutrientGaps(
   let marginal = 0;
   let ok = 0;
 
-  for (const target of NUTRIENT_TARGETS) {
+  for (const baseTarget of NUTRIENT_TARGETS) {
+    const targetVal =
+      options?.sex && baseTarget.nutrient === 'iron'
+        ? options.sex === 'female' ? 18 : 8
+        : options?.sex && baseTarget.nutrient === 'zinc'
+          ? options.sex === 'female' ? 8 : 11
+          : baseTarget.target;
+    const target = targetVal === baseTarget.target ? baseTarget : { ...baseTarget, target: targetVal };
     let total = 0;
     for (const e of entries) {
       total += getNutrientValue(e.food, target) * e.weightGrams / 100;

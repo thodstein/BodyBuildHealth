@@ -341,51 +341,57 @@ export const RESTRICTED: { item: string; note: string; source?: string }[] = [
 ];
 
 /** Fallback-оценки качества (используются, только если продукт не найден в FOOD_DB). Живой скор — из базы. */
-export const QUALITY_PROTEINS = [
-  { name: 'Куриная грудка', score: 9 }, { name: 'Куриное бедро (без кожи)', score: 7 }, { name: 'Филе индейки', score: 9 },
-  { name: 'Яйца куриные (целые)', score: 10 }, { name: 'Яйца перепелиные', score: 10 }, { name: 'Говядина постная (вырезка)', score: 8 },
-  { name: 'Говяжий фарш 5%', score: 8 }, { name: 'Свинина вырезка', score: 7 }, { name: 'Лосось дикий', score: 10 },
-  { name: 'Сёмга атлантическая', score: 9 }, { name: 'Тунец (свежий)', score: 8 }, { name: 'Тунец (к/к в соку)', score: 7 },
-  { name: 'Треска', score: 8 }, { name: 'Минтай', score: 7 }, { name: 'Палтус', score: 8 },
-  { name: 'Креветки', score: 8 }, { name: 'Кальмары', score: 7 }, { name: 'Мидии', score: 8 },
-  { name: 'Говяжья печень', score: 10 }, { name: 'Куриная печень', score: 9 }, { name: 'Творог 5%', score: 8 },
-  { name: 'Творог обезжир.', score: 7 }, { name: 'Греческий йогурт', score: 8 }, { name: 'Протеин сывороточный изолят', score: 10 },
-  { name: 'Протеин сывороточный концентрат', score: 9 }, { name: 'Казеин (мицеллярный)', score: 10 },
-  { name: 'Говядина сушеная (джерки)', score: 6 }, { name: 'Тофу', score: 7 }, { name: 'Темпе', score: 8 },
+export interface QualityRefItem {
+  name: string;
+  score: number;
+  foodId?: string;
+}
+
+export const QUALITY_PROTEINS: QualityRefItem[] = [
+  { name: 'Куриная грудка', score: 9, foodId: 'chicken_breast' }, { name: 'Куриное бедро (без кожи)', score: 7, foodId: 'chicken_thigh_skinless' }, { name: 'Филе индейки', score: 9, foodId: 'turkey_breast' },
+  { name: 'Яйца куриные (целые)', score: 10, foodId: 'egg_whole' }, { name: 'Яйца перепелиные', score: 10, foodId: 'egg_quail' }, { name: 'Говядина постная (вырезка)', score: 8, foodId: 'beef_lean' },
+  { name: 'Говяжий фарш 5%', score: 8, foodId: 'beef_ground_lean' }, { name: 'Свинина вырезка', score: 7 }, { name: 'Лосось дикий', score: 10, foodId: 'salmon' },
+  { name: 'Сёмга атлантическая', score: 9, foodId: 'salmon_atlantic' }, { name: 'Тунец (свежий)', score: 8, foodId: 'tuna_fresh' }, { name: 'Тунец (к/к в соку)', score: 7, foodId: 'tuna_canned' },
+  { name: 'Треска', score: 8, foodId: 'cod' }, { name: 'Минтай', score: 7, foodId: 'pollock' }, { name: 'Палтус', score: 8 },
+  { name: 'Креветки', score: 8, foodId: 'shrimp' }, { name: 'Кальмары', score: 7, foodId: 'squid' }, { name: 'Мидии', score: 8, foodId: 'mussels' },
+  { name: 'Говяжья печень', score: 10, foodId: 'beef_liver' }, { name: 'Куриная печень', score: 9, foodId: 'poultry_chicken_liver' }, { name: 'Творог 5%', score: 8, foodId: 'cottage_cheese_5' },
+  { name: 'Творог обезжир.', score: 7, foodId: 'cottage_cheese_0' }, { name: 'Греческий йогурт', score: 8, foodId: 'greek_yogurt' }, { name: 'Протеин сывороточный изолят', score: 10, foodId: 'whey_isolate' },
+  { name: 'Протеин сывороточный концентрат', score: 9, foodId: 'whey_concentrate' }, { name: 'Казеин (мицеллярный)', score: 10, foodId: 'casein_micellar' },
+  { name: 'Говядина сушеная (джерки)', score: 6, foodId: 'snack_jerky_beef' }, { name: 'Тофу', score: 7, foodId: 'tofu' }, { name: 'Темпе', score: 8, foodId: 'tempeh' },
 ];
 
-export const QUALITY_CARBS = [
-  { name: 'Рис белый длиннозёрный', score: 8 }, { name: 'Рис басмати', score: 8 }, { name: 'Гречка (ядрица)', score: 9 },
-  { name: 'Гречка зелёная (сырая)', score: 10 }, { name: 'Овсянка (долгая варка)', score: 9 }, { name: 'Овсянка быстрого пригот.', score: 6 },
-  { name: 'Картофель запечённый (охлаждённый)', score: 8 }, { name: 'Картофель варёный горячий', score: 7 },
-  { name: 'Батат (сладкий картофель)', score: 9 }, { name: 'Макароны из твёрдой пшеницы', score: 8 },
-  { name: 'Цельнозерновые макароны', score: 7 }, { name: 'Хлеб цельнозерновой', score: 7 }, { name: 'Хлеб ржаной', score: 8 },
-  { name: 'Киноа', score: 10 }, { name: 'Булгур', score: 8 }, { name: 'Кускус (цельнозерновой)', score: 7 },
-  { name: 'Перловка', score: 8 }, { name: 'Ячка (ячневая крупа)', score: 7 }, { name: 'Полба', score: 8 },
-  { name: 'Нут', score: 9 }, { name: 'Чечевица (красная/зелёная)', score: 9 }, { name: 'Фасоль красная', score: 8 },
-  { name: 'Горох колотый', score: 7 }, { name: 'Кукуруза (варёная)', score: 6 }, { name: 'Рисовые хлебцы', score: 5 },
-  { name: 'Рис дикий', score: 8 },
+export const QUALITY_CARBS: QualityRefItem[] = [
+  { name: 'Рис белый длиннозёрный', score: 8, foodId: 'rice_white' }, { name: 'Рис басмати', score: 8, foodId: 'rice_basmati' }, { name: 'Гречка (ядрица)', score: 9, foodId: 'buckwheat' },
+  { name: 'Гречка зелёная (сырая)', score: 10, foodId: 'buckwheat' }, { name: 'Овсянка (долгая варка)', score: 9, foodId: 'oats' }, { name: 'Овсянка быстрого пригот.', score: 6, foodId: 'oats_instant' },
+  { name: 'Картофель запечённый (охлаждённый)', score: 8, foodId: 'potato_baked' }, { name: 'Картофель варёный горячий', score: 7, foodId: 'potato_boiled' },
+  { name: 'Батат (сладкий картофель)', score: 9, foodId: 'sweet_potato' }, { name: 'Макароны из твёрдой пшеницы', score: 8, foodId: 'pasta_durum' },
+  { name: 'Цельнозерновые макароны', score: 7, foodId: 'pasta_wholewheat' }, { name: 'Хлеб цельнозерновой', score: 7, foodId: 'whole_grain_bread' }, { name: 'Хлеб ржаной', score: 8, foodId: 'bread_rye' },
+  { name: 'Киноа', score: 10, foodId: 'quinoa' }, { name: 'Булгур', score: 8, foodId: 'bulgur' }, { name: 'Кускус (цельнозерновой)', score: 7, foodId: 'couscous' },
+  { name: 'Перловка', score: 8, foodId: 'cereal_pearl_barley' }, { name: 'Ячка (ячневая крупа)', score: 7, foodId: 'barley' }, { name: 'Полба', score: 8 },
+  { name: 'Нут', score: 9, foodId: 'chickpeas' }, { name: 'Чечевица (красная/зелёная)', score: 9, foodId: 'lentils' }, { name: 'Фасоль красная', score: 8 },
+  { name: 'Горох колотый', score: 7, foodId: 'peas_green' }, { name: 'Кукуруза (варёная)', score: 6 }, { name: 'Рисовые хлебцы', score: 5, foodId: 'rice_cakes' },
+  { name: 'Рис дикий', score: 8, foodId: 'rice_wild' },
 ];
 
-export const QUALITY_FATS = [
-  { name: 'Оливковое масло Extra Virgin', score: 10 }, { name: 'Оливковое масло рафинированное', score: 7 },
-  { name: 'Авокадо (фрукт)', score: 10 }, { name: 'Кокосовое масло (нераф.)', score: 7 }, { name: 'Масло MCT', score: 8 },
-  { name: 'Грецкие орехи', score: 8 }, { name: 'Миндаль (сырой)', score: 9 }, { name: 'Кешью (сырой)', score: 7 },
-  { name: 'Макадамия', score: 9 }, { name: 'Фундук', score: 8 }, { name: 'Фисташки (без соли)', score: 7 },
-  { name: 'Семена тыквы', score: 8 }, { name: 'Семена подсолнечника', score: 5 }, { name: 'Льняное масло', score: 8 },
-  { name: 'Чиа', score: 8 }, { name: 'Конопляное масло', score: 9 }, { name: 'Рыбий жир (EPA/DHA)', score: 10 },
-  { name: 'Яичный желток', score: 8 }, { name: 'Красная икра', score: 9 }, { name: 'Топлёное масло (гхи)', score: 7 },
-  { name: 'Сливочное масло (трав. откорм)', score: 6 }, { name: 'Кокосовый урбеч', score: 7 },
-  { name: 'Масло авокадо', score: 9 },
+export const QUALITY_FATS: QualityRefItem[] = [
+  { name: 'Оливковое масло Extra Virgin', score: 10, foodId: 'olive_oil' }, { name: 'Оливковое масло рафинированное', score: 7, foodId: 'olive_oil' },
+  { name: 'Авокадо (фрукт)', score: 10, foodId: 'avocado' }, { name: 'Кокосовое масло (нераф.)', score: 7, foodId: 'coconut_oil' }, { name: 'Масло MCT', score: 8, foodId: 'oil_mct' },
+  { name: 'Грецкие орехи', score: 8, foodId: 'walnuts' }, { name: 'Миндаль (сырой)', score: 9, foodId: 'almonds' }, { name: 'Кешью (сырой)', score: 7, foodId: 'cashew' },
+  { name: 'Макадамия', score: 9, foodId: 'macadamia' }, { name: 'Фундук', score: 8, foodId: 'hazelnuts' }, { name: 'Фисташки (без соли)', score: 7, foodId: 'pistachios' },
+  { name: 'Семена тыквы', score: 8, foodId: 'pumpkin_seeds' }, { name: 'Семена подсолнечника', score: 5, foodId: 'sunflower_seeds' }, { name: 'Льняное масло', score: 8, foodId: 'flaxseed_oil' },
+  { name: 'Чиа', score: 8, foodId: 'chia_seeds' }, { name: 'Конопляное масло', score: 9, foodId: 'oil_hemp' }, { name: 'Рыбий жир (EPA/DHA)', score: 10, foodId: 'fish_oil' },
+  { name: 'Яичный желток', score: 8, foodId: 'egg_yolk_cooked' }, { name: 'Красная икра', score: 9, foodId: 'red_caviar' }, { name: 'Топлёное масло (гхи)', score: 7, foodId: 'ghee' },
+  { name: 'Сливочное масло (трав. откорм)', score: 6, foodId: 'butter' }, { name: 'Кокосовый урбеч', score: 7, foodId: 'coconut_urbec' },
+  { name: 'Масло авокадо', score: 9, foodId: 'avocado_oil' },
 ];
 
-export const QUALITY_VEGGIES = [
-  { name: 'Брокколи', score: 10 }, { name: 'Шпинат', score: 10 }, { name: 'Цветная капуста', score: 8 },
-  { name: 'Брюссельская капуста', score: 9 }, { name: 'Спаржа', score: 9 }, { name: 'Кабачок', score: 7 },
-  { name: 'Перец болгарский (красный)', score: 10 }, { name: 'Перец болгарский (жёлтый)', score: 9 },
-  { name: 'Помидоры', score: 8 }, { name: 'Огурцы', score: 7 }, { name: 'Сельдерей', score: 7 },
-  { name: 'Морковь', score: 8 }, { name: 'Свёкла', score: 8 }, { name: 'Лук репчатый', score: 7 },
-  { name: 'Чеснок', score: 10 }, { name: 'Имбирь', score: 10 },
+export const QUALITY_VEGGIES: QualityRefItem[] = [
+  { name: 'Брокколи', score: 10, foodId: 'broccoli' }, { name: 'Шпинат', score: 10, foodId: 'spinach' }, { name: 'Цветная капуста', score: 8, foodId: 'cauliflower' },
+  { name: 'Брюссельская капуста', score: 9, foodId: 'brussels_sprouts' }, { name: 'Спаржа', score: 9, foodId: 'asparagus' }, { name: 'Кабачок', score: 7, foodId: 'zucchini' },
+  { name: 'Перец болгарский (красный)', score: 10, foodId: 'pepper' }, { name: 'Перец болгарский (жёлтый)', score: 9, foodId: 'pepper' },
+  { name: 'Помидоры', score: 8, foodId: 'tomato' }, { name: 'Огурцы', score: 7, foodId: 'cucumber' }, { name: 'Сельдерей', score: 7, foodId: 'celery' },
+  { name: 'Морковь', score: 8, foodId: 'carrot' }, { name: 'Свёкла', score: 8, foodId: 'beetroot' }, { name: 'Лук репчатый', score: 7, foodId: 'onion' },
+  { name: 'Чеснок', score: 10, foodId: 'garlic' }, { name: 'Имбирь', score: 10, foodId: 'ginger_root' },
 ];
 
 /** Ориентиры микронутриентов (EFSA DRV / IOM RDA + UL). Не назначение — сверяться с анализами и врачом. */

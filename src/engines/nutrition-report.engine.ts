@@ -162,7 +162,7 @@ const MICRO_TARGETS: Record<string, number> = {
   Cholesterol: 300,
 };
 
-const MICRO_LABELS: Record<string, string> = {
+export const MICRO_LABELS: Record<string, string> = {
   Ca: 'Кальций',
   Fe: 'Железо',
   Mg: 'Магний',

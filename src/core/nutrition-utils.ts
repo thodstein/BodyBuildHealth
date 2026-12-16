@@ -22,20 +22,28 @@ export const CAT_MAP_EMOJI: Record<string, string> = {
   other: '📦',
 };
 
-export function addToCart(item: { name: string; kcal: number; amount?: number; category?: string }): boolean {
-  // FIX button-audit: возвращаем результат записи — вызывающая сторона раньше показывала
-  // «✅ в корзине» даже когда setItem падал по квоте или store не находился.
+export function addToCart(item: {
+  name: string;
+  kcal: number;
+  amount?: number;
+  category?: string;
+  protein?: number;
+  fat?: number;
+  carbs?: number;
+}): boolean {
+  // FIX button-audit: возвращаем результат записи и при создании дефолтного списка
+  // используем именно новый id, а не carts[0].id; диспатчим he-cart-updated для живого UI.
   try {
-    const storeId = localStorage.getItem('he_active_store_id') || '';
-    const carts: CartStore[] = JSON.parse(localStorage.getItem('he_nutrition_carts') || '[]');
-    if (!storeId || !carts.find((s) => s.id === storeId)) {
+    let activeId = localStorage.getItem('he_active_store_id') || '';
+    const raw = JSON.parse(localStorage.getItem('he_nutrition_carts') || '[]');
+    const carts: CartStore[] = Array.isArray(raw) ? raw : [];
+    if (!activeId || !carts.find((s) => s.id === activeId)) {
       const id = 'store_' + Date.now();
-      carts.push({ id, name: 'Основной список', notes: '', sortOrder: 0, items: [] });
+      carts.push({ id, name: 'Основной список', notes: '', sortOrder: carts.length, items: [] });
       localStorage.setItem('he_active_store_id', id);
+      activeId = id;
     }
-    const si = carts.findIndex(
-      (s) => s.id === (storeId && carts.find((ss) => ss.id === storeId) ? storeId : carts[0].id),
-    );
+    const si = carts.findIndex((s) => s.id === activeId);
     if (si >= 0) {
       carts[si].items.push({
         id: 'ci_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
@@ -45,8 +53,15 @@ export function addToCart(item: { name: string; kcal: number; amount?: number; c
         category: item.category ?? 'other',
         price: 0,
         note: '',
+        checked: false,
+        ...(typeof item.protein === 'number' ? { protein: item.protein } : {}),
+        ...(typeof item.fat === 'number' ? { fat: item.fat } : {}),
+        ...(typeof item.carbs === 'number' ? { carbs: item.carbs } : {}),
       });
       localStorage.setItem('he_nutrition_carts', JSON.stringify(carts));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('he-cart-updated'));
+      }
       return true;
     }
     return false;
@@ -63,6 +78,10 @@ export interface CartItemEnhanced {
   category: string;
   price: number;
   note: string;
+  checked?: boolean;
+  protein?: number;
+  fat?: number;
+  carbs?: number;
 }
 export interface CartStore {
   id: string;

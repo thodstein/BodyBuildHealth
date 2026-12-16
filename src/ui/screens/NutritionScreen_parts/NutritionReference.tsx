@@ -17,16 +17,18 @@ import {
   GI_ROWS,
   DIAAS_TIERS,
   SOURCES_FOOTER,
+  type QualityRefItem,
   type ReferenceRule,
 } from './nutrition-reference-data';
 
 const scoreColor = (s: number) => s >= 9 ? '#22c55e' : s >= 7 ? '#f59e0b' : s >= 5 ? '#f97316' : '#ef4444';
 
-/** Живой скор из FOOD_DB по совпадению имени; null — показать fallback. */
-function liveScoreFor(name: string): number | null {
-  const q = name.toLowerCase().replace(/\(.*\)/, '').trim();
+/** Живой скор из FOOD_DB по foodId или совпадению имени; null — показать fallback. */
+function liveScoreFor(item: QualityRefItem): number | null {
+  const byId = item.foodId ? FOOD_DB.find(f => f.id === item.foodId) : undefined;
+  const q = item.name.toLowerCase().replace(/\(.*\)/, '').trim();
   const tokens = q.split(/[\s,]+/).filter(t => t.length > 2);
-  const hit = FOOD_DB.find(f => {
+  const hit = byId ?? FOOD_DB.find(f => {
     const n = f.name.toLowerCase();
     if (n === q || n.includes(q) || (q.length > 4 && n.includes(q.slice(0, 8)))) return true;
     const overlap = tokens.filter(t => n.includes(t)).length;
@@ -72,12 +74,13 @@ export const NutritionReference: React.FC = () => {
     ...[...QUALITY_PROTEINS, ...QUALITY_CARBS, ...QUALITY_FATS, ...QUALITY_VEGGIES].map((q, i) => ({ kind: '⭐', title: q.name, body: `Оценка качества: ${q.score}/10`, id: `q${i}` })),
     ...RDA_ROWS.map((r, i) => ({ kind: '🧪', title: r.nutrient, body: `RDA: ${r.rda}. UL: ${r.ul}. ${r.note}`, id: `rda${i}` })),
     ...GI_ROWS.map((r, i) => ({ kind: '📊', title: r.food, body: `ГИ ${r.gi}. ${r.note}`, id: `gi${i}` })),
+    ...DIAAS_TIERS.map((t, i) => ({ kind: '🧬', title: `DIAAS ${t.tier}`, body: `${t.examples}. ${t.note}`, id: `diaas${i}` })),
     ...NUTRI_ADVISOR_FAQ.map((f, i) => ({ kind: '🧑‍⚕️', title: f.q, body: f.a, id: `faq${i}` })),
   ], []);
 
-  const filtered = search.trim().length >= 2
+  const filtered = search.trim().length >= 1
     ? allSearchable.filter(item => {
-        const q = search.toLowerCase();
+        const q = search.toLowerCase().trim();
         return item.title.toLowerCase().includes(q) || item.body.toLowerCase().includes(q);
       })
     : null;
@@ -91,7 +94,7 @@ export const NutritionReference: React.FC = () => {
       ]} />
 
       {/* Единственный поиск (дубль удалён) — липкий, как положено топ-уровню */}
-      <div data-ref="search" style={{ ...modernCardBg, padding: 12, position: 'static', top: 0, zIndex: 5 }}>
+      <div data-ref="search" style={{ ...modernCardBg, padding: 12, position: 'sticky', top: 0, zIndex: 5, background: '#18181b' }}>
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
@@ -160,10 +163,21 @@ export const NutritionReference: React.FC = () => {
         {Object.entries(RECOMMENDED_FOODS).map(([cat, { items, color, bg }]) => (
           <div key={cat} style={{ marginBottom: 6 }}>
             <div style={{ fontSize: 12, fontWeight: 700, color, marginBottom: 4, letterSpacing: 0.3 }}>{cat}</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
-              {items.map((item, j) => (
-                <span key={j} style={{ padding: '3px 8px', borderRadius: 12, fontSize: 10, background: bg, color, border: `1px solid ${color}20`, whiteSpace: 'nowrap' }}>{item}</span>
-              ))}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {items.map((item, j) => {
+                const q = item.replace(/\s*\(.*?\)/g, '').split('/')[0].trim();
+                return (
+                  <button
+                    type="button"
+                    key={j}
+                    onClick={() => setSearch(q)}
+                    aria-label={`Найти в справочнике: ${item}`}
+                    style={{ padding: '6px 10px', minHeight: 44, borderRadius: 12, fontSize: 11, fontWeight: 600, background: bg, color, border: `1px solid ${color}30`, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                  >
+                    🔍 {item}
+                  </button>
+                );
+              })}
             </div>
           </div>
         ))}
@@ -229,10 +243,10 @@ export const NutritionReference: React.FC = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', marginBottom: 1 }}>
                   <span style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>{p.pair}</span>
                   <span style={{ fontSize: 10, fontWeight: 700, color: typeColor, background: typeColor + '12', padding: '2px 6px', borderRadius: 6, whiteSpace: 'nowrap' }}>{p.effect}</span>
-                  {p.inV2 && <span style={{ fontSize: 9, color: '#00e68a', border: '1px solid rgba(0,230,138,0.3)', padding: '2px 6px', borderRadius: 6 }}>учтено в v2-скоринге</span>}
+                  {p.inV2 && <span style={{ fontSize: 10, color: '#00e68a', border: '1px solid rgba(0,230,138,0.3)', padding: '2px 6px', borderRadius: 6 }}>учтено в v2-скоринге</span>}
                 </div>
                 <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>{p.note}</div>
-                {p.source && <div style={{ fontSize: 9, color: '#fff', marginTop: 2 }}>Источник: {p.source}</div>}
+                {p.source && <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>Источник: {p.source}</div>}
               </div>
             </div>
           );
@@ -246,7 +260,7 @@ export const NutritionReference: React.FC = () => {
             <div>
               <span style={{ fontWeight: 600, color: '#ef4444' }}>{w.item}</span>
               <span style={{ color: '#fff', marginLeft: 2 }}>— {w.note}</span>
-              {w.source && <div style={{ fontSize: 9, marginTop: 2 }}>Источник: {w.source}</div>}
+              {w.source && <div style={{ fontSize: 10, marginTop: 2 }}>Источник: {w.source}</div>}
             </div>
           </div>
         ))}
@@ -271,7 +285,7 @@ const SectionCard: React.FC<{ title: string; isOpen: boolean; onToggle: () => vo
     <button onClick={onToggle} aria-expanded={isOpen} aria-label={title} style={{ width: '100%', minHeight: 44, padding: '10px 12px', cursor: 'pointer', background: isOpen ? `${color || '#00e68a'}10` : 'rgba(255,255,255,0.02)', border: '1px solid transparent', borderRadius: 10, color: color || '#fff', fontWeight: 700, fontSize: 13, textAlign: 'left', display: 'flex', alignItems: 'center', gap: 8 }}>
       <span style={{ width: 22, height: 22, borderRadius: 8, background: isOpen ? (color || '#00e68a') + '18' : 'rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, transition: 'transform 0.2s', transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)', color: isOpen ? (color || '#00e68a') : '#fff' }}>›</span>
       {title}
-      <span style={{ marginLeft: 'auto', fontSize: 9, padding: '2px 6px', borderRadius: 999, background: isOpen ? (color || '#00e68a') + '14' : 'rgba(255,255,255,0.04)', color: isOpen ? (color || '#00e68a') : '#fff', border: `1px solid ${isOpen ? (color || '#00e68a') + '20' : 'rgba(255,255,255,0.06)'}` }}>{isOpen ? '▲' : '▼'}</span>
+      <span style={{ marginLeft: 'auto', fontSize: 10, padding: '2px 6px', borderRadius: 999, background: isOpen ? (color || '#00e68a') + '14' : 'rgba(255,255,255,0.04)', color: isOpen ? (color || '#00e68a') : '#fff', border: `1px solid ${isOpen ? (color || '#00e68a') + '20' : 'rgba(255,255,255,0.06)'}` }}>{isOpen ? '▲' : '▼'}</span>
     </button>
     {isOpen && <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>{children}</div>}
   </div>
@@ -284,7 +298,7 @@ const RuleItem: React.FC<{ rule: ReferenceRule }> = ({ rule }) => {
       <button onClick={() => setExpanded(!expanded)} aria-expanded={expanded} aria-label={rule.title} style={{ width: '100%', minHeight: 44, padding: '10px 12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, background: expanded ? `${rule.color}12` : 'transparent', border: 'none', color: '#fff', textAlign: 'left', fontSize: 12, fontWeight: 600 }}>
         <span style={{ width: 24, height: 24, borderRadius: 8, background: expanded ? rule.color + '20' : 'rgba(255,255,255,0.06)', color: expanded ? rule.color : '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: 10, transition: 'transform 0.2s', transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)', border: `1px solid ${expanded ? rule.color + '30' : 'rgba(255,255,255,0.06)'}` }}>›</span>
         <span style={{ flex: 1 }}>{rule.title}</span>
-        <span style={{ fontSize: 8, padding: '2px 6px', borderRadius: 999, background: expanded ? rule.color + '14' : 'rgba(255,255,255,0.04)', color: expanded ? rule.color : '#fff', border: `1px solid ${expanded ? rule.color + '20' : 'rgba(255,255,255,0.06)'}` }}>{expanded ? 'Свернуть' : 'Подробнее'}</span>
+        <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 999, background: expanded ? rule.color + '14' : 'rgba(255,255,255,0.04)', color: expanded ? rule.color : '#fff', border: `1px solid ${expanded ? rule.color + '20' : 'rgba(255,255,255,0.06)'}` }}>{expanded ? 'Свернуть' : 'Подробнее'}</span>
       </button>
       {expanded && (
         <div style={{ padding: '10px 12px 12px 44px', fontSize: 11, color: '#fff', lineHeight: 1.6, borderTop: `1px solid ${rule.color}12`, background: 'rgba(0,0,0,0.12)' }}>
@@ -304,24 +318,24 @@ const FaqItem: React.FC<{ icon: string; q: string; a: string }> = ({ icon, q, a 
       <button onClick={() => setExpanded(!expanded)} aria-expanded={expanded} aria-label={q} style={{ width: '100%', minHeight: 44, padding: '10px 12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, background: 'transparent', border: 'none', color: '#fff', textAlign: 'left', fontSize: 12, fontWeight: 600 }}>
         <span style={{ flexShrink: 0 }}>{icon}</span>
         <span style={{ flex: 1 }}>{q}</span>
-        <span style={{ fontSize: 9, color: '#fff' }}>{expanded ? '▲' : '▼'}</span>
+        <span style={{ fontSize: 10, color: '#fff' }}>{expanded ? '▲' : '▼'}</span>
       </button>
       {expanded && <div style={{ padding: '0 12px 10px 34px', fontSize: 11, color: '#fff', lineHeight: 1.6 }}>{a}</div>}
     </div>
   );
 };
 
-const ScoreSection: React.FC<{ label: string; color: string; items: { name: string; score: number }[] }> = ({ label, color, items }) => (
+const ScoreSection: React.FC<{ label: string; color: string; items: QualityRefItem[] }> = ({ label, color, items }) => (
   <>
     <h5 style={{ margin: '6px 0 4px', fontSize: 12, color, letterSpacing: 0.3 }}>{label}</h5>
     {items.map((p, j) => {
-      const live = liveScoreFor(p.name);
+      const live = liveScoreFor(p);
       const shown = live ?? p.score;
       return (
         <div key={j} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.03)', fontVariantNumeric: 'tabular-nums' }}>
-          <div style={{ minWidth: 44, height: 20, borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', background: scoreColor(shown) + '15', color: scoreColor(shown), fontWeight: 800, fontSize: 10 }}>{shown}/10</div>
+          <div style={{ minWidth: 44, height: 22, borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', background: scoreColor(shown) + '15', color: scoreColor(shown), fontWeight: 800, fontSize: 10 }}>{shown}/10</div>
           <span style={{ fontSize: 11, fontWeight: 600, color: '#fff' }}>{p.name}</span>
-          {live != null && <span style={{ fontSize: 9, color: '#00e68a' }}>· из базы</span>}
+          {live != null && <span style={{ fontSize: 10, color: '#00e68a' }}>· из базы</span>}
         </div>
       );
     })}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { HeroImg } from '../HeroImg';
 import { FOOD_DB } from '../../core/nutrition-database';
+import { getProfile } from '../../core/profile-manager';
 import { useDataLink, derivePAL } from '../../core/data-link';
 import { getRecipes, calculateUserRecipeUsefulness } from '../../engines/nutrition-periodization.engine';
 import { calcNutrition } from '../../engines/nutrition.engine';
@@ -8,15 +9,18 @@ import { calcNutritionV2 } from '../../engines/nutrition-v2.engine';
 import { NutritionDiary } from './NutritionScreen_parts/NutritionDiary';
 import { searchByName as searchOFF, productToFoodItem } from '../../engines/openfoodfacts.engine';
 import { localIsoDate, parseLocalIsoDate } from '../../core/local-date';
-import { addFiberMicros, canonicalMicroKey } from '../../core/nutrition-micros';
+import { addFiberMicros, canonicalMicroKey, getMicro } from '../../core/nutrition-micros';
 import { readProgramRestrictions, summarizeImportChecks } from './NutritionScreen_parts/diary/diary-import-guards';
 import {
   addFavorite,
   removeFavorite,
   resolveFavorites,
+  servingQtyGrams,
   type FavFood,
 } from './NutritionScreen_parts/diary/food-favorites';
-import { readUserRecipes } from './NutritionScreen_parts/diary/user-recipes';
+import { RU_DELI_FOODS } from '../../data/ru-deli-foods';
+import { FIBER_FOODS } from '../../data/fiber-foods';
+import { readUserRecipes, readFavoriteRecipeNames, recipeKey } from './NutritionScreen_parts/diary/user-recipes';
 import { readSelectedDiaryDate, selectedDateLabel } from './NutritionScreen_parts/diary/diary-selected-date';
 import {
   buildRecipeDiaryEntry,
@@ -82,10 +86,11 @@ import { ModernHero, ModernPill, ModernSearch, modernCardBg } from './NutritionS
 const NutritionCharts = lazy(() =>
   import('./NutritionScreen_parts/NutritionCharts').then((m) => ({ default: m.NutritionCharts })),
 );
-import { generateNutritionReport, NutritionReport } from '../../engines/nutrition-report.engine';
+import { generateNutritionReport, MICRO_LABELS, NutritionReport } from '../../engines/nutrition-report.engine';
+import { shareOrCopyText, printPlanHtml } from './NutritionScreen_parts/IndividualPlan/planner-day-print';
 import { isNativeApp } from '../../core/app-platform';
 import { getNutritionV2Data } from '../../core/nutrition-v2-data';
-import { loadCustomTargets } from '../../engines/meal-custom-food';
+import { loadCustomFoods, customFoodToFoodItem, loadCustomTargets } from '../../engines/meal-custom-food';
 import { getQualityLabel } from '../../engines/nutrition-quality.engine';
 import { getMicroTargets } from './NutritionScreen_parts/IndividualPlan/planner-micro-coverage';
 import { matchesSelectedAllergen } from './NutritionScreen_parts/IndividualPlan/planner-restrictions';
@@ -284,23 +289,34 @@ const CartTab: React.FC = () => {
   const [storeNotes, setStoreNotes] = useState<Record<string, string>>({});
   const [newStoreName, setNewStoreName] = useState('');
   const [showNewStore, setShowNewStore] = useState(false);
+  const [cartNotice, setCartNotice] = useState<{ text: string; ok: boolean } | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [confirmDeleteStoreId, setConfirmDeleteStoreId] = useState<string | null>(null);
+
+  const rerender = React.useCallback(() => setRefresh((n) => n + 1), []);
+  useEffect(() => {
+    window.addEventListener('he-cart-updated', rerender);
+    return () => window.removeEventListener('he-cart-updated', rerender);
+  }, [rerender]);
 
   const carts = useMemo(() => getCarts(), [refresh]);
   const activeId = getActiveStoreId();
-  let activeStore = carts.find((s) => s.id === activeId);
-  if (!activeStore && carts.length > 0) {
-    activeStore = carts[0];
-    setActiveStoreId(carts[0].id);
-  }
-  const activeIdx = activeStore ? carts.findIndex((s) => s.id === activeStore!.id) : -1;
+  const activeStore = carts.find((s) => s.id === activeId) || carts[0];
+  useEffect(() => {
+    if (carts.length > 0 && (!activeId || !carts.some((s) => s.id === activeId))) {
+      setActiveStoreId(carts[0].id);
+    }
+  }, [carts, activeId]);
+  const activeIdx = activeStore ? carts.findIndex((s) => s.id === activeStore.id) : -1;
 
-  const rerender = () => setRefresh((n) => n + 1);
   const updateCarts = (newCarts: CartStore[]) => {
     saveCarts(newCarts);
     rerender();
   };
   const switchStore = (id: string) => {
     setActiveStoreId(id);
+    setConfirmClear(false);
+    setConfirmDeleteStoreId(null);
     rerender();
   };
   const addStore = () => {
@@ -310,20 +326,34 @@ const CartTab: React.FC = () => {
     setActiveStoreId(nc.id);
     setNewStoreName('');
     setShowNewStore(false);
+    setCartNotice({ text: `✅ Список «${name}» создан`, ok: true });
   };
   const deleteStore = (id: string) => {
     const filtered = carts.filter((s) => s.id !== id);
     updateCarts(filtered);
     if (getActiveStoreId() === id && filtered.length > 0) setActiveStoreId(filtered[0].id);
+    setConfirmDeleteStoreId(null);
   };
   const renameStore = (id: string, name: string) => {
-    updateCarts(carts.map((s) => (s.id === id ? { ...s, name } : s)));
+    updateCarts(carts.map((s) => (s.id === id ? { ...s, name: name.trim() || s.name } : s)));
   };
   const duplicateStore = (id: string) => {
     const src = carts.find((s) => s.id === id);
     if (!src) return;
-    const dup: CartStore = { ...src, id: 'store_' + Date.now(), name: src.name + ' (копия)', sortOrder: carts.length };
+    const baseTs = Date.now();
+    const dup: CartStore = {
+      ...src,
+      id: 'store_' + baseTs,
+      name: src.name + ' (копия)',
+      sortOrder: carts.length,
+      items: (src.items || []).map((it, idx) => ({
+        ...it,
+        id: `ci_${baseTs}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+      })),
+    };
     updateCarts([...carts, dup]);
+    setActiveStoreId(dup.id);
+    setCartNotice({ text: `📋 Создана копия «${dup.name}»`, ok: true });
   };
   const updateStoreNotes = (id: string, notes: string) => {
     updateCarts(carts.map((s) => (s.id === id ? { ...s, notes } : s)));
@@ -334,20 +364,33 @@ const CartTab: React.FC = () => {
     newCarts[activeIdx] = { ...newCarts[activeIdx], items: newCarts[activeIdx].items.filter((i) => i.id !== itemId) };
     updateCarts(newCarts);
   };
+  const toggleItemChecked = (itemId: string) => {
+    if (activeIdx < 0) return;
+    const newCarts = [...carts];
+    newCarts[activeIdx] = {
+      ...newCarts[activeIdx],
+      items: newCarts[activeIdx].items.map((i) => (i.id === itemId ? { ...i, checked: !i.checked } : i)),
+    };
+    updateCarts(newCarts);
+  };
   const updateQty = (itemId: string, delta: number) => {
     if (activeIdx < 0) return;
     const newCarts = [...carts];
     newCarts[activeIdx] = {
       ...newCarts[activeIdx],
-      items: newCarts[activeIdx].items.map((i) =>
-        i.id === itemId
-          ? {
-              ...i,
-              amount: Math.max(10, i.amount + delta),
-              kcal: Math.round((i.kcal * Math.max(10, i.amount + delta)) / Math.max(1, i.amount)),
-            }
-          : i,
-      ),
+      items: newCarts[activeIdx].items.map((i) => {
+        if (i.id !== itemId) return i;
+        const nextAmount = Math.max(10, i.amount + delta);
+        const ratio = nextAmount / Math.max(1, i.amount);
+        return {
+          ...i,
+          amount: nextAmount,
+          kcal: Math.round(i.kcal * ratio),
+          ...(typeof i.protein === 'number' ? { protein: Math.round(i.protein * ratio * 10) / 10 } : {}),
+          ...(typeof i.fat === 'number' ? { fat: Math.round(i.fat * ratio * 10) / 10 } : {}),
+          ...(typeof i.carbs === 'number' ? { carbs: Math.round(i.carbs * ratio * 10) / 10 } : {}),
+        };
+      }),
     };
     updateCarts(newCarts);
   };
@@ -356,7 +399,8 @@ const CartTab: React.FC = () => {
   };
   const confirmPrice = (itemId: string) => {
     if (activeIdx < 0) return;
-    const price = parseFloat(editingPrice[itemId] || '0') || 0;
+    const raw = parseFloat(editingPrice[itemId] || '0');
+    const price = Number.isFinite(raw) ? Math.max(0, raw) : 0;
     const newCarts = [...carts];
     newCarts[activeIdx] = {
       ...newCarts[activeIdx],
@@ -378,11 +422,145 @@ const CartTab: React.FC = () => {
     const newCarts = [...carts];
     newCarts[activeIdx] = { ...newCarts[activeIdx], items: [] };
     updateCarts(newCarts);
+    setConfirmClear(false);
+    setCartNotice({ text: '🗑 Список очищен', ok: true });
+  };
+  const importFromPlan = () => {
+    try {
+      const mealSources: any[] = [];
+      for (const k of ['he_day_plan', 'he_three_day_plan', 'he_week_plan']) {
+        const rawPlan = JSON.parse(localStorage.getItem(k) || 'null');
+        if (rawPlan && Array.isArray(rawPlan.meals)) mealSources.push(...rawPlan.meals);
+        else if (rawPlan && Array.isArray(rawPlan.days)) {
+          rawPlan.days.forEach((d: any) => {
+            if (Array.isArray(d?.meals)) mealSources.push(...d.meals);
+          });
+        }
+        if (mealSources.length > 0) break;
+      }
+      if (mealSources.length === 0) {
+        const saved = JSON.parse(localStorage.getItem('he_saved_nutrition_plans') || '[]');
+        const first = Array.isArray(saved) ? saved[0] : null;
+        if (first && Array.isArray(first.meals)) mealSources.push(...first.meals);
+        else if (first && Array.isArray(first.days)) {
+          first.days.forEach((d: any) => {
+            if (Array.isArray(d?.meals)) mealSources.push(...d.meals);
+          });
+        }
+      }
+      const agg = new Map<string, { name: string; amount: number; kcal: number; protein: number; fat: number; carbs: number; category: string }>();
+      mealSources.forEach((m: any) => {
+        const list = Array.isArray(m?.items) ? m.items : [];
+        list.forEach((it: any) => {
+          const name = String(it?.name || '').trim();
+          if (!name) return;
+          const amount = Math.max(1, Number(it?.amount) || 100);
+          const dbFood = FOOD_DB.find((f) => f.id === it?.id || f.name.toLowerCase() === name.toLowerCase());
+          const ratio = amount / 100;
+          const kcal = Number(it?.kcal) || (dbFood ? Math.round(dbFood.kcal * ratio) : 0);
+          const protein = Number(it?.p ?? it?.protein) || (dbFood ? Math.round(dbFood.protein * ratio * 10) / 10 : 0);
+          const fat = Number(it?.f ?? it?.fat) || (dbFood ? Math.round(dbFood.fat * ratio * 10) / 10 : 0);
+          const carbs = Number(it?.c ?? it?.carbs) || (dbFood ? Math.round(dbFood.carbs * ratio * 10) / 10 : 0);
+          const cat = dbFood?.category || String(it?.category || 'other');
+          const key = name.toLowerCase();
+          const prev = agg.get(key);
+          if (prev) {
+            prev.amount += amount;
+            prev.kcal += kcal;
+            prev.protein = Math.round((prev.protein + protein) * 10) / 10;
+            prev.fat = Math.round((prev.fat + fat) * 10) / 10;
+            prev.carbs = Math.round((prev.carbs + carbs) * 10) / 10;
+          } else {
+            agg.set(key, { name, amount, kcal, protein, fat, carbs, category: cat });
+          }
+        });
+      });
+      if (agg.size === 0) {
+        setCartNotice({ text: '⚠ Активный план питания не найден — сначала сгенерируйте план', ok: false });
+        return;
+      }
+      let nextCarts = [...carts];
+      let targetIdx = activeIdx;
+      if (targetIdx < 0) {
+        const nc: CartStore = { id: 'store_' + Date.now(), name: 'Список из плана', notes: '', sortOrder: 0, items: [] };
+        nextCarts = [nc];
+        targetIdx = 0;
+        setActiveStoreId(nc.id);
+      }
+      const existingNames = new Set(nextCarts[targetIdx].items.map((x) => x.name.toLowerCase()));
+      let added = 0;
+      const newItems = [...nextCarts[targetIdx].items];
+      const ts = Date.now();
+      Array.from(agg.values()).forEach((row, idx) => {
+        if (existingNames.has(row.name.toLowerCase())) return;
+        newItems.push({
+          id: `ci_${ts}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+          name: row.name,
+          kcal: Math.round(row.kcal),
+          amount: Math.round(row.amount),
+          category: row.category,
+          price: 0,
+          note: 'Из плана',
+          checked: false,
+          protein: row.protein,
+          fat: row.fat,
+          carbs: row.carbs,
+        });
+        added++;
+      });
+      nextCarts[targetIdx] = { ...nextCarts[targetIdx], items: newItems };
+      updateCarts(nextCarts);
+      setCartNotice({
+        text: added > 0 ? `✅ Добавлено из плана: ${added} позиций` : 'ℹ Все позиции плана уже есть в списке',
+        ok: added > 0,
+      });
+    } catch {
+      setCartNotice({ text: '⚠ Не удалось загрузить продукты из плана', ok: false });
+    }
+  };
+  const exportCart = async () => {
+    if (!activeStore || items.length === 0) {
+      setCartNotice({ text: 'Список пуст — нечего отправлять', ok: false });
+      return;
+    }
+    const lines = [
+      `🛒 ${activeStore.name} (${items.length} поз. · ${Math.round(totalKcal)} ккал · ${totalPrice.toFixed(0)}₽)`,
+      `Б ${Math.round(macroTotals.p)}г · Ж ${Math.round(macroTotals.f)}г · У ${Math.round(macroTotals.c)}г`,
+      '',
+      ...items.map(
+        (it) =>
+          `${it.checked ? '☑' : '☐'} ${it.name} — ${it.amount}г (${Math.round(it.kcal)} ккал${it.price ? `, ${it.price}₽` : ''}${it.note ? ` · ${it.note}` : ''})`,
+      ),
+    ];
+    const ok = await shareOrCopyText(activeStore.name, lines.join('\n'));
+    setCartNotice({ text: ok ? '📋 Список скопирован / отправлен' : '⚠ Не удалось скопировать список', ok });
   };
 
   const items = activeStore?.items || [];
   const totalKcal = items.reduce((s, i) => s + (i.kcal || 0), 0);
   const totalPrice = items.reduce((s, i) => s + (i.price || 0), 0);
+  const checkedCount = items.filter((i) => !!i.checked).length;
+  const macroTotals = useMemo(() => {
+    return items.reduce(
+      (acc, i) => {
+        if (typeof i.protein === 'number' || typeof i.fat === 'number' || typeof i.carbs === 'number') {
+          acc.p += i.protein || 0;
+          acc.f += i.fat || 0;
+          acc.c += i.carbs || 0;
+        } else {
+          const db = FOOD_DB.find((f) => f.name.toLowerCase() === String(i.name || '').toLowerCase());
+          if (db) {
+            const r = (i.amount || 100) / 100;
+            acc.p += db.protein * r;
+            acc.f += db.fat * r;
+            acc.c += db.carbs * r;
+          }
+        }
+        return acc;
+      },
+      { p: 0, f: 0, c: 0 },
+    );
+  }, [items]);
   const groups: Record<string, CartItemEnhanced[]> = {};
   (items || []).forEach((item) => {
     const cat = item.category || 'other';
@@ -443,28 +621,36 @@ const CartTab: React.FC = () => {
             }}
           />
           <button
+            type="button"
             onClick={addStore}
             style={{
               padding: '10px 14px',
+              minHeight: 44,
               borderRadius: 10,
               border: 'none',
               background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
               color: '#000',
               fontWeight: 700,
+              fontSize: 12,
               cursor: 'pointer',
             }}
           >
             Создать
           </button>
           <button
+            type="button"
+            aria-label="Отменить создание магазина"
             onClick={() => setShowNewStore(false)}
             style={{
               padding: '10px 12px',
+              minWidth: 44,
+              minHeight: 44,
               borderRadius: 10,
               border: '1px solid rgba(255,255,255,0.07)',
               background: '#202023',
-              color: 'rgba(255,255,255,0.6)',
+              color: 'rgba(255,255,255,0.7)',
               cursor: 'pointer',
+              fontSize: 12,
             }}
           >
             ✕
@@ -476,7 +662,7 @@ const CartTab: React.FC = () => {
           style={{
             fontSize: 10,
             fontWeight: 700,
-            color: 'rgba(255,255,255,0.45)',
+            color: 'rgba(255,255,255,0.55)',
             letterSpacing: 0.6,
             textTransform: 'uppercase',
             marginBottom: 8,
@@ -486,10 +672,11 @@ const CartTab: React.FC = () => {
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {carts.length === 0 ? (
-            <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>Нет списков — создай первый</span>
+            <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>Нет списков — создай первый</span>
           ) : (
             carts.map((s) => {
               const isActive = s.id === (activeStore?.id || '');
+              const confirmingDelete = confirmDeleteStoreId === s.id;
               return (
                 <div
                   key={s.id}
@@ -497,7 +684,7 @@ const CartTab: React.FC = () => {
                     display: 'flex',
                     alignItems: 'center',
                     gap: 6,
-                    padding: '6px 6px 6px 12px',
+                    padding: '4px 6px 4px 12px',
                     borderRadius: 999,
                     background: isActive ? 'rgba(0,230,138,0.10)' : '#202023',
                     border: isActive ? '1px solid rgba(0,230,138,0.22)' : '1px solid rgba(255,255,255,0.06)',
@@ -510,37 +697,38 @@ const CartTab: React.FC = () => {
                     style={{
                       fontSize: 12,
                       fontWeight: isActive ? 700 : 500,
-                      color: isActive ? '#00e68a' : 'rgba(255,255,255,0.75)',
+                      color: isActive ? '#00e68a' : 'rgba(255,255,255,0.8)',
                     }}
                   >
                     {s.name}
                   </span>
                   <span
                     style={{
-                      fontSize: 9,
-                      padding: '2px 6px',
+                      fontSize: 10,
+                      padding: '2px 7px',
                       borderRadius: 999,
                       background: 'rgba(255,255,255,0.06)',
-                      color: 'rgba(255,255,255,0.6)',
+                      color: 'rgba(255,255,255,0.7)',
                     }}
                   >
                     {s.items.length}
                   </span>
                   <button
+                    type="button"
                     aria-label="Дублировать список"
                     onClick={(e) => {
                       e.stopPropagation();
                       duplicateStore(s.id);
                     }}
                     style={{
-                      width: 32,
-                      height: 32,
+                      minWidth: 44,
+                      minHeight: 44,
                       borderRadius: 999,
                       border: 'none',
                       background: 'rgba(255,255,255,0.06)',
-                      color: 'rgba(255,255,255,0.6)',
+                      color: 'rgba(255,255,255,0.75)',
                       cursor: 'pointer',
-                      fontSize: 12,
+                      fontSize: 13,
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -550,26 +738,30 @@ const CartTab: React.FC = () => {
                   </button>
                   {carts.length > 1 && (
                     <button
-                      aria-label="Удалить список"
+                      type="button"
+                      aria-label={confirmingDelete ? 'Подтвердить удаление списка' : 'Удалить список'}
                       onClick={(e) => {
                         e.stopPropagation();
-                        deleteStore(s.id);
+                        if (confirmingDelete) deleteStore(s.id);
+                        else setConfirmDeleteStoreId(s.id);
                       }}
                       style={{
-                        width: 32,
-                        height: 32,
+                        minWidth: 44,
+                        minHeight: 44,
+                        padding: confirmingDelete ? '0 10px' : undefined,
                         borderRadius: 999,
-                        border: 'none',
-                        background: 'rgba(239,68,68,0.10)',
-                        color: '#ef4444',
+                        border: confirmingDelete ? '1px solid rgba(239,68,68,0.4)' : 'none',
+                        background: confirmingDelete ? 'rgba(239,68,68,0.22)' : 'rgba(239,68,68,0.10)',
+                        color: '#f87171',
                         cursor: 'pointer',
-                        fontSize: 12,
+                        fontSize: confirmingDelete ? 11 : 13,
+                        fontWeight: 700,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
-                      ✕
+                      {confirmingDelete ? 'Удалить?' : '✕'}
                     </button>
                   )}
                 </div>
@@ -617,7 +809,7 @@ const CartTab: React.FC = () => {
             />
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginTop: 10 }}>
               {[
-                { k: 'Позиций', v: items.length, col: '#00e68a', bg: 'rgba(0,230,138,0.08)' },
+                { k: 'Позиций', v: `${checkedCount}/${items.length}`, col: '#00e68a', bg: 'rgba(0,230,138,0.08)' },
                 { k: 'Ккал', v: Math.round(totalKcal), col: '#a78bfa', bg: 'rgba(167,139,250,0.08)' },
                 { k: 'Сумма', v: `${totalPrice.toFixed(0)}₽`, col: '#f59e0b', bg: 'rgba(245,158,11,0.08)' },
               ].map((s) => (
@@ -633,8 +825,8 @@ const CartTab: React.FC = () => {
                 >
                   <div
                     style={{
-                      fontSize: 9,
-                      color: 'rgba(255,255,255,0.5)',
+                      fontSize: 10,
+                      color: 'rgba(255,255,255,0.6)',
                       letterSpacing: 0.4,
                       textTransform: 'uppercase',
                       fontWeight: 600,
@@ -646,15 +838,37 @@ const CartTab: React.FC = () => {
                 </div>
               ))}
             </div>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 8,
+                marginTop: 8,
+                padding: '6px 10px',
+                borderRadius: 10,
+                background: '#202023',
+                fontSize: 10,
+                color: 'rgba(255,255,255,0.75)',
+              }}
+            >
+              <span>
+                Б <strong style={{ color: '#60a5fa' }}>{Math.round(macroTotals.p)}г</strong> · Ж{' '}
+                <strong style={{ color: '#fbbf24' }}>{Math.round(macroTotals.f)}г</strong> · У{' '}
+                <strong style={{ color: '#fb923c' }}>{Math.round(macroTotals.c)}г</strong>
+              </span>
+              <span style={{ color: '#00e68a', fontWeight: 700 }}>Куплено: {checkedCount}/{items.length}</span>
+            </div>
             <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
               <button
-                onClick={clearStore}
+                type="button"
+                onClick={importFromPlan}
                 style={{
-                  padding: '12px',
+                  padding: '10px 12px',
                   borderRadius: 12,
-                  border: '1px solid rgba(239,68,68,0.18)',
-                  background: 'rgba(239,68,68,0.08)',
-                  color: '#ef4444',
+                  border: '1px solid rgba(0,230,138,0.22)',
+                  background: 'rgba(0,230,138,0.08)',
+                  color: '#00e68a',
                   cursor: 'pointer',
                   fontSize: 12,
                   fontWeight: 700,
@@ -665,12 +879,34 @@ const CartTab: React.FC = () => {
                   gap: 6,
                 }}
               >
-                ✕ Очистить
+                📥 Из плана
               </button>
               <button
+                type="button"
+                onClick={exportCart}
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  border: '1px solid rgba(96,165,250,0.22)',
+                  background: 'rgba(96,165,250,0.08)',
+                  color: '#60a5fa',
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  minHeight: 44,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                📤 Поделиться
+              </button>
+              <button
+                type="button"
                 onClick={() => duplicateStore(activeStore.id)}
                 style={{
-                  padding: '12px',
+                  padding: '10px 12px',
                   borderRadius: 12,
                   border: '1px solid rgba(139,92,246,0.18)',
                   background: 'rgba(139,92,246,0.08)',
@@ -687,7 +923,68 @@ const CartTab: React.FC = () => {
               >
                 ⎘ Дублировать
               </button>
+              {confirmClear ? (
+                <button
+                  type="button"
+                  onClick={clearStore}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 12,
+                    border: '1px solid rgba(239,68,68,0.45)',
+                    background: 'rgba(239,68,68,0.18)',
+                    color: '#f87171',
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    minHeight: 44,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                  }}
+                >
+                  ✓ Точно очистить?
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(true)}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 12,
+                    border: '1px solid rgba(239,68,68,0.18)',
+                    background: 'rgba(239,68,68,0.08)',
+                    color: '#ef4444',
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    minHeight: 44,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                  }}
+                >
+                  ✕ Очистить
+                </button>
+              )}
             </div>
+            {cartNotice && (
+              <div
+                role="status"
+                style={{
+                  marginTop: 8,
+                  padding: '8px 10px',
+                  borderRadius: 10,
+                  fontSize: 11,
+                  background: cartNotice.ok ? 'rgba(0,230,138,0.10)' : 'rgba(245,158,11,0.10)',
+                  border: `1px solid ${cartNotice.ok ? 'rgba(0,230,138,0.25)' : 'rgba(245,158,11,0.25)'}`,
+                  color: cartNotice.ok ? '#00e68a' : '#fbbf24',
+                }}
+              >
+                {cartNotice.text}
+              </div>
+            )}
             <textarea
               value={storeNotes[activeStore.id] ?? activeStore.notes ?? ''}
               onChange={(e) => {
@@ -740,16 +1037,16 @@ const CartTab: React.FC = () => {
                     </span>
                     <span
                       style={{
-                        fontSize: 9,
+                        fontSize: 10,
                         padding: '2px 6px',
                         borderRadius: 999,
                         background: 'rgba(255,255,255,0.06)',
-                        color: 'rgba(255,255,255,0.5)',
+                        color: 'rgba(255,255,255,0.65)',
                       }}
                     >
                       {catItems.length}
                     </span>
-                    <span style={{ marginLeft: 'auto', fontSize: 9, fontWeight: 700, color: '#f59e0b' }}>
+                    <span style={{ marginLeft: 'auto', fontSize: 10, fontWeight: 700, color: '#f59e0b' }}>
                       {catItems.reduce((s, i) => s + (i.price || 0), 0).toFixed(0)}₽
                     </span>
                   </div>
@@ -760,17 +1057,55 @@ const CartTab: React.FC = () => {
                         style={{
                           padding: '10px 12px',
                           borderRadius: 14,
-                          background: 'linear-gradient(135deg, #202023 0%, #1e1e22 100%)',
-                          border: '1px solid rgba(255,255,255,0.05)',
+                          background: item.checked
+                            ? 'rgba(0,230,138,0.04)'
+                            : 'linear-gradient(135deg, #202023 0%, #1e1e22 100%)',
+                          border: item.checked
+                            ? '1px solid rgba(0,230,138,0.18)'
+                            : '1px solid rgba(255,255,255,0.05)',
                           boxShadow: '0 2px 10px rgba(0,0,0,0.12)',
                           display: 'flex',
                           flexDirection: 'column',
                           gap: 8,
+                          opacity: item.checked ? 0.72 : 1,
                         }}
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={!!item.checked}
+                            aria-label={item.checked ? `Куплено: ${item.name}` : `Отметить куплено: ${item.name}`}
+                            onClick={() => toggleItemChecked(item.id)}
+                            style={{
+                              width: 44,
+                              height: 44,
+                              borderRadius: 12,
+                              border: item.checked ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.14)',
+                              background: item.checked ? 'rgba(0,230,138,0.18)' : 'rgba(255,255,255,0.04)',
+                              color: item.checked ? '#00e68a' : 'rgba(255,255,255,0.55)',
+                              cursor: 'pointer',
+                              fontSize: 16,
+                              fontWeight: 800,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {item.checked ? '✓' : '○'}
+                          </button>
                           <div style={{ flex: 1 }}>
-                            <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>{item.name}</div>
+                            <div
+                              style={{
+                                fontSize: 12,
+                                fontWeight: 700,
+                                color: '#fff',
+                                textDecoration: item.checked ? 'line-through' : 'none',
+                              }}
+                            >
+                              {item.name}
+                            </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
                               <button
                                 aria-label="Уменьшить количество"
@@ -912,16 +1247,6 @@ const CartTab: React.FC = () => {
 };
 const ReferenceTab: React.FC = () => (
   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-    <ModernHero
-      icon="📖"
-      title="Справочник питания"
-      subtitle="Твоя база знаний по нутрициологии — от БЖУ до микронутриентов. Быстрый доступ к проверенной инфо."
-      stats={[
-        { k: 'Разделов', v: '12+', sub: 'тем', col: '#00e68a', bg: 'rgba(0,230,138,0.08)' },
-        { k: 'Источники', v: 'ISSN·EFSA', sub: '2026', col: '#60a5fa', bg: 'rgba(96,165,250,0.08)' },
-        { k: 'Обновлено', v: '2026', sub: 'год', col: '#a78bfa', bg: 'rgba(167,139,250,0.08)' },
-      ]}
-    />
     <div style={{ ...modernCardBg, padding: 12 }}>
       <Suspense fallback={<div style={{ padding: 16, fontSize: 11, opacity: 0.7 }}>Загрузка…</div>}>
         <NutritionReference />
@@ -945,8 +1270,19 @@ const CATEGORY_LABELS: Record<string, string> = {
 const CatalogTab: React.FC = () => {
   const [catSearch, setCatSearch] = React.useState('');
   const [catFilter, setCatFilter] = React.useState('all');
+  const [catDiet, setCatDiet] = React.useState<'all' | 'high_protein' | 'low_gi' | 'high_fiber' | 'lactose_free'>('all');
+  const [catSort, setCatSort] = React.useState<'default' | 'kcal' | 'protein' | 'quality' | 'gi'>('default');
   const [showExclusive, setShowExclusive] = React.useState(false);
   const [catExpanded, setCatExpanded] = React.useState<string | null>(null);
+  const [catNotice, setCatNotice] = React.useState<{ text: string; ok: boolean } | null>(null);
+  const [onlineForceSeq, setOnlineForceSeq] = React.useState(0);
+  const [favIds, setFavIds] = React.useState<Set<string>>(() => {
+    try {
+      return new Set(resolveFavorites().map((f) => String(f.id)));
+    } catch {
+      return new Set();
+    }
+  });
   const [usdaFoods, setUsdaFoods] = React.useState<
     Array<{
       id: string;
@@ -966,7 +1302,7 @@ const CatalogTab: React.FC = () => {
     let ok = true;
     import('../../data/usda-foods')
       .then((m) => {
-        if (ok && m.USDA_FOODS) setUsdaFoods(m.USDA_FOODS.slice(0, 2000));
+        if (ok && Array.isArray(m.USDA_FOODS)) setUsdaFoods(m.USDA_FOODS);
       })
       .catch(() => {});
     return () => {
@@ -974,34 +1310,57 @@ const CatalogTab: React.FC = () => {
     };
   }, []);
 
-  const allFoods = React.useMemo(
-    () => [
+  const allFoods = React.useMemo(() => {
+    const customMapped = (() => {
+      try {
+        return loadCustomFoods().map((c) => customFoodToFoodItem(c));
+      } catch {
+        return [];
+      }
+    })();
+    const usdaMapped = usdaFoods.map((f) => ({
+      ...f,
+      category: f.category || 'other',
+      tier: f.tier || 'standard',
+      fiber: f.fiber || 0,
+      gi: 0,
+      servingSize: '100g',
+      allergens: [],
+      isVegetarian: false,
+      isVegan: false,
+      isGlutenFree: false,
+      isDairyFree: false,
+      dietTags: [] as string[],
+      description: f.description || '',
+      micros: {},
+    }));
+    const rawPool: any[] = [
       ...(FOOD_DB as any[]),
-      ...usdaFoods.map((f) => ({
-        ...f,
-        category: f.category || 'other',
-        tier: f.tier || 'standard',
-        fiber: f.fiber || 0,
-        gi: 0,
-        servingSize: '100g',
-        allergens: [],
-        isVegetarian: false,
-        isVegan: false,
-        isGlutenFree: false,
-        isDairyFree: false,
-        dietTags: [] as string[],
-        description: f.description || '',
-        micros: {},
-      })),
-    ],
-    [usdaFoods],
-  );
+      ...(RU_DELI_FOODS as any[]),
+      ...(FIBER_FOODS as any[]),
+      ...customMapped,
+      ...usdaMapped,
+    ];
+    const seenIds = new Set<string>();
+    const seenNames = new Set<string>();
+    const out: any[] = [];
+    for (const item of rawPool) {
+      if (!item || !item.name) continue;
+      const idKey = String(item.id || item.name);
+      const nameKey = String(item.name).toLowerCase().replace(/\s+/g, ' ').trim();
+      if (seenIds.has(idKey) || seenNames.has(nameKey)) continue;
+      seenIds.add(idKey);
+      seenNames.add(nameKey);
+      out.push(item);
+    }
+    return out;
+  }, [usdaFoods]);
 
   const categories = React.useMemo(
     () => [...new Set(allFoods.map((f) => f.category).filter(Boolean) as string[])],
     [allFoods],
   );
-  const addFav = (food: {
+  const toggleFav = (food: {
     id: string;
     name: string;
     kcal: number;
@@ -1009,21 +1368,74 @@ const CatalogTab: React.FC = () => {
     fat: number;
     carbs: number;
     category?: string;
-    // FIX (аудит NUT-38): порция упаковки едет в снимок избранного — виджет
-    // не должен добавлять порошок/батончик порцией 100 г.
+    fiber?: number;
+    micros?: Record<string, number>;
     servingSize?: string;
     defaultPortion?: number;
   }) => {
-    addFavorite({
-      id: String(food.id || food.name),
+    const fid = String(food.id || food.name);
+    if (favIds.has(fid)) {
+      removeFavorite(fid);
+      setFavIds((prev) => {
+        const next = new Set(prev);
+        next.delete(fid);
+        return next;
+      });
+      setCatNotice({ text: `Убрано из избранного: ${food.name}`, ok: true });
+    } else {
+      addFavorite({
+        id: fid,
+        name: food.name,
+        kcal: food.kcal,
+        protein: food.protein,
+        fat: food.fat,
+        carbs: food.carbs,
+        category: food.category,
+        fiber: food.fiber,
+        micros: food.micros,
+        servingSize: food.servingSize,
+        defaultPortion: food.defaultPortion,
+      });
+      setFavIds((prev) => new Set(prev).add(fid));
+      setCatNotice({ text: `⭐ В избранном: ${food.name}`, ok: true });
+    }
+  };
+  const addCatalogToDiary = (food: any) => {
+    try {
+      const qty = servingQtyGrams(food) || Number(food.defaultPortion) || 100;
+      const ratio = qty / 100;
+      addMealEntryV2(localIsoDate(), 'Обед', {
+        foodId: String(food.id || food.name),
+        name: food.name,
+        kcal: Math.round((Number(food.kcal) || 0) * ratio),
+        p: Math.round((Number(food.protein) || 0) * ratio * 10) / 10,
+        f: Math.round((Number(food.fat) || 0) * ratio * 10) / 10,
+        c: Math.round((Number(food.carbs) || 0) * ratio * 10) / 10,
+        qty,
+        category: food.category,
+        micros: addFiberMicros(food.micros, food as any, qty),
+      });
+      window.dispatchEvent(new Event('he-diary-updated'));
+      setCatNotice({ text: `✅ Добавлено в дневник (Обед): ${food.name} (${qty}г)`, ok: true });
+    } catch {
+      setCatNotice({ text: '⚠ Не удалось добавить в дневник', ok: false });
+    }
+  };
+  const addCatalogToCart = (food: any) => {
+    const qty = servingQtyGrams(food) || 100;
+    const ratio = qty / 100;
+    const ok = addToCart({
       name: food.name,
-      kcal: food.kcal,
-      protein: food.protein,
-      fat: food.fat,
-      carbs: food.carbs,
-      category: food.category,
-      servingSize: food.servingSize,
-      defaultPortion: food.defaultPortion,
+      kcal: Math.round((Number(food.kcal) || 0) * ratio),
+      amount: qty,
+      category: food.category || 'other',
+      protein: Math.round((Number(food.protein) || 0) * ratio * 10) / 10,
+      fat: Math.round((Number(food.fat) || 0) * ratio * 10) / 10,
+      carbs: Math.round((Number(food.carbs) || 0) * ratio * 10) / 10,
+    });
+    setCatNotice({
+      text: ok ? `🛒 В корзине: ${food.name} (${qty}г)` : '⚠ Не удалось добавить в корзину',
+      ok,
     });
   };
   const filtered = React.useMemo(() => {
@@ -1031,71 +1443,79 @@ const CatalogTab: React.FC = () => {
     let result = allFoods;
     if (catFilter !== 'all') result = result.filter((f: any) => f.category === catFilter);
     if (showExclusive) result = result.filter((f: any) => f.tier === 'max');
+    if (catDiet === 'high_protein') result = result.filter((f: any) => (Number(f.protein) || 0) >= 15);
+    else if (catDiet === 'low_gi') result = result.filter((f: any) => (Number(f.gi) || 0) > 0 && Number(f.gi) <= 45);
+    else if (catDiet === 'high_fiber') result = result.filter((f: any) => (Number(f.fiber) || 0) >= 4);
+    else if (catDiet === 'lactose_free')
+      result = result.filter(
+        (f: any) => f.isDairyFree || !Array.isArray(f.allergens) || !f.allergens.includes('dairy'),
+      );
     if (q) {
       const norm = (s: string) => (s || '').toLowerCase().replace(/ё/g, 'е');
       result = result.filter(
         (f: any) => norm(f.name).includes(q) || norm(f.description).includes(q) || norm(f.category).includes(q),
       );
     }
+    if (catSort === 'kcal') result = [...result].sort((a: any, b: any) => (a.kcal || 0) - (b.kcal || 0));
+    else if (catSort === 'protein') result = [...result].sort((a: any, b: any) => (b.protein || 0) - (a.protein || 0));
+    else if (catSort === 'quality')
+      result = [...result].sort((a: any, b: any) => (b.bb_quality_score || 0) - (a.bb_quality_score || 0));
+    else if (catSort === 'gi') result = [...result].sort((a: any, b: any) => (a.gi || 999) - (b.gi || 999));
     return result.slice(0, 120);
-  }, [catFilter, catSearch, showExclusive, allFoods]);
+  }, [catFilter, catDiet, catSort, catSearch, showExclusive, allFoods]);
   const [catInternet, setCatInternet] = React.useState<any[]>([]);
   const [catSearching, setCatSearching] = React.useState(false);
   const [catRetail, setCatRetail] = React.useState<RetailProduct[]>([]);
   const [catSearchingRetail, setCatSearchingRetail] = React.useState(false);
   React.useEffect(() => {
     const q = catSearch.trim();
-    if (!q || q.length < 3) {
-      setCatInternet([]);
-      return;
-    }
-    if (filtered.length >= 6) {
-      setCatInternet([]);
-      return;
-    }
-    let cancelled = false;
-    setCatSearching(true);
-    searchOFF(q, 8)
-      .then((res) => {
-        if (cancelled) return;
-        const mapped = res
-          .map(productToFoodItem as any)
-          .filter((f: any) => f && f.kcal > 0)
-          .slice(0, 6);
-        setCatInternet(mapped);
-      })
-      .catch(() => {
-        if (!cancelled) setCatInternet([]);
-      })
-      .finally(() => {
-        if (!cancelled) setCatSearching(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [catSearch]);
-  React.useEffect(() => {
-    const q = catSearch.trim();
-    if (!q || q.length < 3 || filtered.length >= 6) {
-      setCatRetail([]);
+    const forced = onlineForceSeq > 0;
+    if (!q || q.length < (forced ? 2 : 3) || (!forced && filtered.length >= 6)) {
+      if (!forced) {
+        setCatInternet([]);
+        setCatRetail([]);
+      }
       return;
     }
     let cancelled = false;
-    setCatSearchingRetail(true);
-    searchRetailProducts(q, RETAIL_RESULT_LIMIT)
-      .then((res) => {
-        if (!cancelled) setCatRetail(res.available ? res.items.slice(0, RETAIL_RESULT_LIMIT) : []);
-      })
-      .catch(() => {
-        if (!cancelled) setCatRetail([]);
-      })
-      .finally(() => {
-        if (!cancelled) setCatSearchingRetail(false);
-      });
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      if (cancelled || controller.signal.aborted) return;
+      setCatSearching(true);
+      setCatSearchingRetail(true);
+      searchOFF(q, 8)
+        .then((res) => {
+          if (cancelled || controller.signal.aborted) return;
+          const mapped = res
+            .map(productToFoodItem as any)
+            .filter((f: any) => f && f.kcal > 0)
+            .slice(0, 6);
+          setCatInternet(mapped);
+        })
+        .catch(() => {
+          if (!cancelled) setCatInternet([]);
+        })
+        .finally(() => {
+          if (!cancelled) setCatSearching(false);
+        });
+      searchRetailProducts(q, RETAIL_RESULT_LIMIT)
+        .then((res) => {
+          if (!cancelled && !controller.signal.aborted)
+            setCatRetail(res.available ? res.items.slice(0, RETAIL_RESULT_LIMIT) : []);
+        })
+        .catch(() => {
+          if (!cancelled) setCatRetail([]);
+        })
+        .finally(() => {
+          if (!cancelled) setCatSearchingRetail(false);
+        });
+    }, forced ? 0 : 450);
     return () => {
       cancelled = true;
+      controller.abort();
+      window.clearTimeout(timer);
     };
-  }, [catSearch]);
+  }, [catSearch, onlineForceSeq]);
   const toggleExpanded = (id: string) => setCatExpanded((prev) => (prev === id ? null : id));
   const exclusiveCount = allFoods.filter((f: any) => f.tier === 'max').length;
   return (
@@ -1103,7 +1523,7 @@ const CatalogTab: React.FC = () => {
       <ModernHero
         icon="📦"
         title="Каталог продуктов"
-        subtitle="База FOOD_DB + USDA — с BB-оценкой, фильтрами по категориям и tier. Все для точного плана."
+        subtitle="FOOD_DB + Гастрономия РФ + Клетчатка + USDA + Свои — с BB-оценкой, фильтрами, сортировкой и поиском онлайн."
         count={allFoods.length}
         stats={[
           { k: 'Всего', v: allFoods.length, sub: 'позиций', col: '#00e68a', bg: 'rgba(0,230,138,0.08)' },
@@ -1112,13 +1532,52 @@ const CatalogTab: React.FC = () => {
         ]}
       />
       <div style={{ ...modernCardBg, padding: 12 }}>
-        <ModernSearch value={catSearch} onChange={setCatSearch} placeholder="Поиск по названию, описанию, категории…" />
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <ModernSearch value={catSearch} onChange={setCatSearch} placeholder="Поиск по названию, описанию, категории…" />
+          </div>
+          <button
+            type="button"
+            disabled={catSearch.trim().length < 2}
+            onClick={() => setOnlineForceSeq((n) => n + 1)}
+            style={{
+              padding: '10px 14px',
+              minHeight: 44,
+              borderRadius: 12,
+              border: '1px solid rgba(96,165,250,0.3)',
+              background: catSearch.trim().length >= 2 ? 'rgba(96,165,250,0.14)' : 'rgba(255,255,255,0.04)',
+              color: catSearch.trim().length >= 2 ? '#60a5fa' : 'rgba(255,255,255,0.4)',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: catSearch.trim().length >= 2 ? 'pointer' : 'not-allowed',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            🔍 Найти онлайн
+          </button>
+        </div>
+        {catNotice && (
+          <div
+            role="status"
+            style={{
+              marginTop: 8,
+              padding: '8px 10px',
+              borderRadius: 10,
+              fontSize: 11,
+              background: catNotice.ok ? 'rgba(0,230,138,0.10)' : 'rgba(245,158,11,0.10)',
+              border: `1px solid ${catNotice.ok ? 'rgba(0,230,138,0.25)' : 'rgba(245,158,11,0.25)'}`,
+              color: catNotice.ok ? '#00e68a' : '#fbbf24',
+            }}
+          >
+            {catNotice.text}
+          </div>
+        )}
         <div style={{ marginTop: 10 }}>
           <div
             style={{
               fontSize: 10,
               fontWeight: 700,
-              color: 'rgba(255,255,255,0.45)',
+              color: 'rgba(255,255,255,0.55)',
               letterSpacing: 0.6,
               textTransform: 'uppercase',
               marginBottom: 6,
@@ -1157,7 +1616,47 @@ const CatalogTab: React.FC = () => {
             >{`⭐ Exclusive (${exclusiveCount})`}</ModernPill>
           </div>
         </div>
-        {catFilter !== 'all' && !showExclusive && (
+        <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', fontWeight: 700 }}>Фильтр:</span>
+            {[
+              { id: 'all', l: 'Все' },
+              { id: 'high_protein', l: '🥩 Белок ≥15г' },
+              { id: 'low_gi', l: '📉 Низкий ГИ ≤45' },
+              { id: 'high_fiber', l: '🌾 Клетчатка ≥4г' },
+              { id: 'lactose_free', l: '🥛 Без лактозы' },
+            ].map((d) => (
+              <ModernPill
+                key={d.id}
+                active={catDiet === d.id}
+                onClick={() => setCatDiet(d.id as any)}
+                accent="#60a5fa"
+              >
+                {d.l}
+              </ModernPill>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', fontWeight: 700 }}>Сортировка:</span>
+            {[
+              { id: 'default', l: 'По умолчанию' },
+              { id: 'protein', l: 'Белок ↓' },
+              { id: 'kcal', l: 'Ккал ↑' },
+              { id: 'quality', l: 'BB-оценка ↓' },
+              { id: 'gi', l: 'ГИ ↑' },
+            ].map((s) => (
+              <ModernPill
+                key={s.id}
+                active={catSort === s.id}
+                onClick={() => setCatSort(s.id as any)}
+                accent="#fbbf24"
+              >
+                {s.l}
+              </ModernPill>
+            ))}
+          </div>
+        </div>
+        {(catFilter !== 'all' || catDiet !== 'all') && !showExclusive && (
           <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div
               style={{
@@ -1170,15 +1669,17 @@ const CatalogTab: React.FC = () => {
                 border: '1px solid rgba(0,230,138,0.18)',
               }}
             >
-              🔍 {CATEGORY_LABELS[catFilter] || catFilter} — {filtered.length} из {allFoods.length}
+              🔍 {CATEGORY_LABELS[catFilter] || (catFilter === 'all' ? 'Каталог' : catFilter)} — {filtered.length} из{' '}
+              {allFoods.length}
             </div>
-            <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>{showExclusive ? 'Exclusive' : ''}</span>
+            <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>{showExclusive ? 'Exclusive' : ''}</span>
           </div>
         )}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 8 }}>
         {filtered.map((f) => {
           const isExpanded = catExpanded === f.id;
+          const isFav = favIds.has(String(f.id || f.name));
           const bbScore = (f as any).bb_quality_score;
           const scoreCol = bbScore
             ? bbScore >= 7
@@ -1186,7 +1687,7 @@ const CatalogTab: React.FC = () => {
               : bbScore >= 5
                 ? '#f59e0b'
                 : '#ef4444'
-            : 'rgba(255,255,255,0.2)';
+            : 'rgba(255,255,255,0.25)';
           return (
             <div
               key={f.id}
@@ -1214,7 +1715,7 @@ const CatalogTab: React.FC = () => {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        fontSize: 10,
+                        fontSize: 11,
                       }}
                     >
                       {f.category === 'protein'
@@ -1237,7 +1738,7 @@ const CatalogTab: React.FC = () => {
                     {bbScore !== undefined && (
                       <span
                         style={{
-                          fontSize: 9,
+                          fontSize: 10,
                           fontWeight: 800,
                           padding: '2px 6px',
                           borderRadius: 999,
@@ -1252,8 +1753,8 @@ const CatalogTab: React.FC = () => {
                   </div>
                   <div
                     style={{
-                      fontSize: 9,
-                      color: 'rgba(255,255,255,0.45)',
+                      fontSize: 10,
+                      color: 'rgba(255,255,255,0.55)',
                       marginTop: 3,
                       letterSpacing: 0.2,
                       textTransform: 'uppercase',
@@ -1263,6 +1764,7 @@ const CatalogTab: React.FC = () => {
                   </div>
                 </div>
                 <button
+                  type="button"
                   onClick={() => toggleExpanded(f.id)}
                   aria-label={isExpanded ? 'Свернуть детали' : 'Развернуть детали'}
                   title={isExpanded ? 'Свернуть' : 'Подробнее'}
@@ -1272,7 +1774,7 @@ const CatalogTab: React.FC = () => {
                     borderRadius: 12,
                     border: '1px solid rgba(255,255,255,0.07)',
                     background: isExpanded ? 'rgba(0,230,138,0.10)' : 'rgba(255,255,255,0.04)',
-                    color: isExpanded ? '#00e68a' : 'rgba(255,255,255,0.5)',
+                    color: isExpanded ? '#00e68a' : 'rgba(255,255,255,0.65)',
                     cursor: 'pointer',
                     fontSize: 12,
                     display: 'flex',
@@ -1303,9 +1805,9 @@ const CatalogTab: React.FC = () => {
                   >
                     <div
                       style={{
-                        fontSize: 9,
+                        fontSize: 10,
                         fontWeight: 700,
-                        color: 'rgba(255,255,255,0.45)',
+                        color: 'rgba(255,255,255,0.55)',
                         letterSpacing: 0.3,
                         textTransform: 'uppercase',
                       }}
@@ -1318,52 +1820,79 @@ const CatalogTab: React.FC = () => {
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    addFav(f);
+                    addCatalogToDiary(f);
                   }}
                   style={{
-                    flex: 1,
-                    padding: '12px 8px',
+                    flex: 1.3,
+                    padding: '10px 8px',
                     borderRadius: 12,
-                    border: '1px solid rgba(139,92,246,0.18)',
-                    background: 'rgba(139,92,246,0.08)',
-                    color: '#a78bfa',
-                    cursor: 'pointer',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    minHeight: 44,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 6,
-                  }}
-                >
-                  ⭐ В избранное
-                </button>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    addToCart({ name: f.name, kcal: f.kcal, amount: 100, category: f.category });
-                  }}
-                  style={{
-                    flex: 1,
-                    padding: '12px 8px',
-                    borderRadius: 12,
-                    border: '1px solid rgba(0,230,138,0.18)',
-                    background: 'rgba(0,230,138,0.08)',
+                    border: '1px solid rgba(0,230,138,0.28)',
+                    background: 'rgba(0,230,138,0.12)',
                     color: '#00e68a',
                     cursor: 'pointer',
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: 700,
                     minHeight: 44,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: 6,
+                    gap: 4,
                   }}
                 >
-                  🛒 В корзину
+                  ＋ В дневник
+                </button>
+                <button
+                  type="button"
+                  aria-label="Добавить в корзину"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    addCatalogToCart(f);
+                  }}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 12,
+                    border: '1px solid rgba(96,165,250,0.22)',
+                    background: 'rgba(96,165,250,0.08)',
+                    color: '#60a5fa',
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    minWidth: 44,
+                    minHeight: 44,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  🛒
+                </button>
+                <button
+                  type="button"
+                  aria-label={isFav ? 'Убрать из избранного' : 'В избранное'}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleFav(f);
+                  }}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 12,
+                    border: isFav ? '1px solid rgba(251,191,36,0.4)' : '1px solid rgba(139,92,246,0.22)',
+                    background: isFav ? 'rgba(251,191,36,0.14)' : 'rgba(139,92,246,0.08)',
+                    color: isFav ? '#fbbf24' : '#a78bfa',
+                    cursor: 'pointer',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    minWidth: 44,
+                    minHeight: 44,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {isFav ? '⭐' : '☆'}
                 </button>
               </div>
               {isExpanded &&
@@ -1376,9 +1905,21 @@ const CatalogTab: React.FC = () => {
                   const bio = (f as any).bioactive_compounds_100g || {};
                   const gt = (f as any).gastro_tags || {};
                   const mf = (f as any).metabolic_flags || {};
-                  const sc = (f as any).specific_compounds_100g || {};
-                  const row = (items: any[], color = 'rgba(255,255,255,0.7)') => (
-                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 4, fontSize: 10, color }}>
+                  const satFat = m.fats_saturated ?? (getMicro(f, 'SatFat') || undefined);
+                  const omega3 = m.omega_3_mg ?? (getMicro(f, 'Omega3') || undefined);
+                  const chol = m.cholesterol_mg ?? (getMicro(f, 'Cholesterol') || undefined);
+                  const naVal = el.sodium_mg ?? (getMicro(f, 'Na') || undefined);
+                  const kVal = el.potassium_mg ?? (getMicro(f, 'K') || undefined);
+                  const mgVal = el.magnesium_mg ?? (getMicro(f, 'Mg') || undefined);
+                  const caVal = el.calcium_mg ?? (getMicro(f, 'Ca') || undefined);
+                  const vitA = vit.vitamin_a_mcg ?? (getMicro(f, 'VitA') || undefined);
+                  const vitC = vit.vitamin_c_mg ?? (getMicro(f, 'VitC') || undefined);
+                  const vitD = vit.vitamin_d_mcg ?? (getMicro(f, 'VitD') || undefined);
+                  const feVal = tr.iron_total_mg ?? (getMicro(f, 'Fe') || undefined);
+                  const znVal = tr.zinc_mg ?? (getMicro(f, 'Zn') || undefined);
+                  const seVal = tr.selenium_mcg ?? (getMicro(f, 'Se') || undefined);
+                  const row = (items: any[], color = 'rgba(255,255,255,0.75)') => (
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4, fontSize: 10, color }}>
                       {items.filter(Boolean).map((it: any, i: number) => (
                         <span key={i}>{typeof it === 'string' ? it : it}</span>
                       ))}
@@ -1397,7 +1938,7 @@ const CatalogTab: React.FC = () => {
                       }}
                     >
                       {f.description && (
-                        <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.65)', lineHeight: 1.4 }}>
+                        <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.7)', lineHeight: 1.4 }}>
                           {f.description}
                         </div>
                       )}
@@ -1408,9 +1949,9 @@ const CatalogTab: React.FC = () => {
                         <span>⚡ Клетчатка: {f.fiber ?? '—'}г</span>
                         {m.proteins_animal !== undefined && <span>🥩 Жив.белок: {m.proteins_animal}г</span>}
                         {m.proteins_plant !== undefined && <span>🌱 Раст.белок: {m.proteins_plant}г</span>}
-                        {m.fats_saturated !== undefined && <span>🧈 Насыщ: {m.fats_saturated}г</span>}
-                        {m.omega_3_mg !== undefined && <span>🐟 Омега-3: {m.omega_3_mg}мг</span>}
-                        {m.cholesterol_mg !== undefined && <span>🫀 Хол: {m.cholesterol_mg}мг</span>}
+                        {satFat !== undefined && <span>🧈 Насыщ: {satFat}г</span>}
+                        {omega3 !== undefined && <span>🐟 Омега-3: {omega3}мг</span>}
+                        {chol !== undefined && <span>🫀 Хол: {chol}мг</span>}
                       </div>
                       {aa.leucine_mg !== undefined &&
                         row(
@@ -1424,54 +1965,55 @@ const CatalogTab: React.FC = () => {
                           ],
                           '#a78bfa',
                         )}
-                      {el.sodium_mg !== undefined &&
+                      {(naVal !== undefined || kVal !== undefined || mgVal !== undefined || caVal !== undefined) &&
                         row(
                           [
                             <span key="a" style={{ color: '#60a5fa' }}>
                               ⚡ Эл:
                             </span>,
-                            <span key="b">Na {el.sodium_mg}мг</span>,
-                            el.potassium_mg !== undefined && <span key="c">• K {el.potassium_mg}мг</span>,
-                            el.magnesium_mg !== undefined && <span key="d">• Mg {el.magnesium_mg}мг</span>,
+                            naVal !== undefined && <span key="b">Na {naVal}мг</span>,
+                            kVal !== undefined && <span key="c">• K {kVal}мг</span>,
+                            mgVal !== undefined && <span key="d">• Mg {mgVal}мг</span>,
+                            caVal !== undefined && <span key="e">• Ca {caVal}мг</span>,
                           ],
                           '#60a5fa',
                         )}
-                      {vit.vitamin_a_mcg !== undefined &&
+                      {(vitA !== undefined || vitC !== undefined || vitD !== undefined) &&
                         row(
                           [
                             <span key="a" style={{ color: '#f97316' }}>
                               💊 Вит:
                             </span>,
-                            <span key="b">A {vit.vitamin_a_mcg}мкг</span>,
-                            vit.vitamin_c_mg !== undefined && <span key="c">• C {vit.vitamin_c_mg}мг</span>,
-                            vit.vitamin_d_mcg !== undefined && <span key="d">• D {vit.vitamin_d_mcg}мкг</span>,
+                            vitA !== undefined && <span key="b">A {vitA}мкг</span>,
+                            vitC !== undefined && <span key="c">• C {vitC}мг</span>,
+                            vitD !== undefined && <span key="d">• D {vitD}мкг</span>,
                           ],
                           '#f97316',
                         )}
-                      {tr.iron_total_mg !== undefined &&
+                      {(feVal !== undefined || znVal !== undefined || seVal !== undefined) &&
                         row(
                           [
                             <span key="a" style={{ color: '#22c55e' }}>
                               ⚙️ Микро:
                             </span>,
-                            <span key="b">Fe {tr.iron_total_mg}мг</span>,
-                            tr.zinc_mg !== undefined && <span key="c">• Zn {tr.zinc_mg}мг</span>,
-                            tr.selenium_mcg !== undefined && <span key="d">• Se {tr.selenium_mcg}мкг</span>,
+                            feVal !== undefined && <span key="b">Fe {feVal}мг</span>,
+                            znVal !== undefined && <span key="c">• Zn {znVal}мг</span>,
+                            seVal !== undefined && <span key="d">• Se {seVal}мкг</span>,
                           ],
                           '#22c55e',
                         )}
                       {bio.creatine_mg !== undefined && (
-                        <div style={{ fontSize: 9, color: '#a78bfa' }}>
+                        <div style={{ fontSize: 10, color: '#a78bfa' }}>
                           🧪 креатин {bio.creatine_mg}мг{' '}
-                          {bio.beta_alanine_mg !== undefined ? `• β-ала {bio.beta_alanine_mg}мг` : ''}{' '}
-                          {bio.taurine_mg !== undefined ? `• тау {bio.taurine_mg}мг` : ''}
+                          {bio.beta_alanine_mg !== undefined ? `• β-ала ${bio.beta_alanine_mg}мг` : ''}{' '}
+                          {bio.taurine_mg !== undefined ? `• тау ${bio.taurine_mg}мг` : ''}
                         </div>
                       )}
-                      {(gt.fodmap_group || mf.atherogenic_potential) && (
+                      {(gt.fodmap_group || mf.atherogenic_potential || mf.anabolic_potential) && (
                         <div
                           style={{
-                            fontSize: 9,
-                            color: 'rgba(255,255,255,0.5)',
+                            fontSize: 10,
+                            color: 'rgba(255,255,255,0.6)',
                             display: 'flex',
                             gap: 6,
                             flexWrap: 'wrap',
@@ -1548,6 +2090,7 @@ const CatalogTab: React.FC = () => {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 8 }}>
             {catInternet.map((f) => {
               const isExpanded = catExpanded === f.id;
+              const isFav = favIds.has(String(f.id || f.name));
               return (
                 <div
                   key={f.id}
@@ -1575,20 +2118,20 @@ const CatalogTab: React.FC = () => {
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            fontSize: 10,
+                            fontSize: 11,
                           }}
                         >
                           🌐
                         </span>
                         <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.2 }}>{f.name}</span>
                       </div>
-                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', marginTop: 3 }}>
+                      <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', marginTop: 3 }}>
                         {f.brand || 'Интернет'} • {f.servingSize || '100г'}
                       </div>
                     </div>
                     <span
                       style={{
-                        fontSize: 8,
+                        fontSize: 10,
                         fontWeight: 800,
                         padding: '2px 6px',
                         borderRadius: 999,
@@ -1619,9 +2162,9 @@ const CatalogTab: React.FC = () => {
                       >
                         <div
                           style={{
-                            fontSize: 9,
+                            fontSize: 10,
                             fontWeight: 700,
-                            color: 'rgba(255,255,255,0.45)',
+                            color: 'rgba(255,255,255,0.55)',
                             letterSpacing: 0.3,
                             textTransform: 'uppercase',
                           }}
@@ -1634,48 +2177,70 @@ const CatalogTab: React.FC = () => {
                   </div>
                   <div style={{ display: 'flex', gap: 6 }}>
                     <button
-                      onClick={() => addFav(f)}
+                      type="button"
+                      onClick={() => addCatalogToDiary(f)}
                       style={{
-                        flex: 1,
-                        padding: '12px 8px',
+                        flex: 1.3,
+                        padding: '10px 8px',
                         borderRadius: 12,
-                        border: '1px solid rgba(59,130,246,0.18)',
-                        background: 'rgba(59,130,246,0.08)',
+                        border: '1px solid rgba(0,230,138,0.28)',
+                        background: 'rgba(0,230,138,0.12)',
+                        color: '#00e68a',
+                        cursor: 'pointer',
+                        fontSize: 11,
+                        fontWeight: 700,
+                        minHeight: 44,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      ＋ В дневник
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Добавить в корзину"
+                      onClick={() => addCatalogToCart(f)}
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: 12,
+                        border: '1px solid rgba(96,165,250,0.22)',
+                        background: 'rgba(96,165,250,0.08)',
                         color: '#60a5fa',
                         cursor: 'pointer',
                         fontSize: 12,
                         fontWeight: 700,
+                        minWidth: 44,
                         minHeight: 44,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 6,
                       }}
                     >
-                      ⭐ В избранное
+                      🛒
                     </button>
                     <button
-                      onClick={() =>
-                        addToCart({ name: f.name, kcal: f.kcal, amount: 100, category: f.category } as any)
-                      }
+                      type="button"
+                      aria-label={isFav ? 'Убрать из избранного' : 'В избранное'}
+                      onClick={() => toggleFav(f)}
                       style={{
-                        flex: 1,
-                        padding: '12px 8px',
+                        padding: '10px 12px',
                         borderRadius: 12,
-                        border: '1px solid rgba(0,230,138,0.18)',
-                        background: 'rgba(0,230,138,0.08)',
-                        color: '#00e68a',
+                        border: isFav ? '1px solid rgba(251,191,36,0.4)' : '1px solid rgba(59,130,246,0.22)',
+                        background: isFav ? 'rgba(251,191,36,0.14)' : 'rgba(59,130,246,0.08)',
+                        color: isFav ? '#fbbf24' : '#60a5fa',
                         cursor: 'pointer',
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: 700,
+                        minWidth: 44,
                         minHeight: 44,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 6,
                       }}
                     >
-                      🛒 В корзину
+                      {isFav ? '⭐' : '☆'}
                     </button>
                   </div>
                 </div>
@@ -1701,7 +2266,7 @@ const CatalogTab: React.FC = () => {
             {catRetail.length > 0 && (
               <span
                 style={{
-                  fontSize: 9,
+                  fontSize: 10,
                   padding: '2px 6px',
                   borderRadius: 999,
                   background: 'rgba(0,230,138,0.12)',
@@ -1720,6 +2285,9 @@ const CatalogTab: React.FC = () => {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 8 }}>
             {catRetail.map((p) => {
               const meta = RETAIL_CHAINS[p.source];
+              const retailId = `retail:${p.source}:${p.id}`;
+              const isFav = favIds.has(retailId);
+              const retailFood = retailToFoodItem(p) as any;
               return (
                 <div
                   key={`${p.source}-${p.id}`}
@@ -1739,7 +2307,7 @@ const CatalogTab: React.FC = () => {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <span
                           style={{
-                            fontSize: 9,
+                            fontSize: 10,
                             fontWeight: 700,
                             padding: '3px 7px',
                             borderRadius: 999,
@@ -1753,13 +2321,13 @@ const CatalogTab: React.FC = () => {
                         </span>
                         <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.2 }}>{p.name}</span>
                       </div>
-                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', marginTop: 3 }}>
+                      <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', marginTop: 3 }}>
                         {[p.brand, p.weight].filter(Boolean).join(' • ') || meta.label} • на 100 г
                       </div>
                     </div>
                     <span
                       style={{
-                        fontSize: 8,
+                        fontSize: 10,
                         fontWeight: 800,
                         padding: '2px 6px',
                         borderRadius: 999,
@@ -1790,9 +2358,9 @@ const CatalogTab: React.FC = () => {
                       >
                         <div
                           style={{
-                            fontSize: 9,
+                            fontSize: 10,
                             fontWeight: 700,
-                            color: 'rgba(255,255,255,0.45)',
+                            color: 'rgba(255,255,255,0.55)',
                             letterSpacing: 0.3,
                             textTransform: 'uppercase',
                           }}
@@ -1803,38 +2371,85 @@ const CatalogTab: React.FC = () => {
                       </div>
                     ))}
                   </div>
-                  <button
-                    onClick={() =>
-                      addFav({
-                        id: `retail:${p.source}:${p.id}`,
-                        name: p.name,
-                        kcal: p.kcal,
-                        protein: p.protein,
-                        fat: p.fat,
-                        carbs: p.carbs,
-                        servingSize: (p as any).servingSize,
-                        defaultPortion: (p as any).defaultPortion,
-                      })
-                    }
-                    style={{
-                      width: '100%',
-                      padding: '12px 8px',
-                      borderRadius: 12,
-                      border: '1px solid rgba(0,230,138,0.18)',
-                      background: 'rgba(0,230,138,0.08)',
-                      color: '#00e68a',
-                      cursor: 'pointer',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      minHeight: 44,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    ⭐ В избранное
-                  </button>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button
+                      type="button"
+                      onClick={() => addCatalogToDiary({ ...retailFood, id: retailId, name: p.name })}
+                      style={{
+                        flex: 1.3,
+                        padding: '10px 8px',
+                        borderRadius: 12,
+                        border: '1px solid rgba(0,230,138,0.28)',
+                        background: 'rgba(0,230,138,0.12)',
+                        color: '#00e68a',
+                        cursor: 'pointer',
+                        fontSize: 11,
+                        fontWeight: 700,
+                        minHeight: 44,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      ＋ В дневник
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Добавить в корзину"
+                      onClick={() => addCatalogToCart({ ...retailFood, id: retailId, name: p.name })}
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: 12,
+                        border: '1px solid rgba(96,165,250,0.22)',
+                        background: 'rgba(96,165,250,0.08)',
+                        color: '#60a5fa',
+                        cursor: 'pointer',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        minWidth: 44,
+                        minHeight: 44,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      🛒
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={isFav ? 'Убрать из избранного' : 'В избранное'}
+                      onClick={() =>
+                        toggleFav({
+                          id: retailId,
+                          name: p.name,
+                          kcal: p.kcal,
+                          protein: p.protein,
+                          fat: p.fat,
+                          carbs: p.carbs,
+                          servingSize: (p as any).servingSize,
+                          defaultPortion: (p as any).defaultPortion,
+                        })
+                      }
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: 12,
+                        border: isFav ? '1px solid rgba(251,191,36,0.4)' : '1px solid rgba(0,230,138,0.18)',
+                        background: isFav ? 'rgba(251,191,36,0.14)' : 'rgba(0,230,138,0.08)',
+                        color: isFav ? '#fbbf24' : '#00e68a',
+                        cursor: 'pointer',
+                        fontSize: 13,
+                        fontWeight: 700,
+                        minWidth: 44,
+                        minHeight: 44,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {isFav ? '⭐' : '☆'}
+                    </button>
+                  </div>
                 </div>
               );
             })}
@@ -1948,11 +2563,58 @@ const RestaurantTab: React.FC = () => {
   // из servingSize (220 г бургера, 350 г рамена), а не 100 г. Считаем фактор порции.
   const servingG = (food: any): number => {
     const s = String(food?.servingSize || '');
-    const m = s.match(/\((\d+(?:[.,]\d+)?)\s*г\)/) || s.match(/^(\d+(?:[.,]\d+)?)\s*г/);
+    const m = s.match(/\((\d+(?:[.,]\d+)?)\s*(?:г|гр|мл)\)/i) || s.match(/^(\d+(?:[.,]\d+)?)\s*(?:г|гр|мл)/i);
     const n = m ? Number(m[1].replace(',', '.')) : NaN;
     return Number.isFinite(n) && n > 0 && n <= 2000 ? n : 100;
   };
   const portionFactor = (food: any, portion: number | undefined): number => (servingG(food) * (portion || 1)) / 100;
+  const addRestaurantDishToDiary = (food: any, portion: number | undefined) => {
+    try {
+      const factor = portionFactor(food, portion);
+      const qty = Math.max(10, Math.round(servingG(food) * (portion || 1)));
+      const targetDate = readSelectedDiaryDate();
+      addMealEntryV2(targetDate, 'Обед', {
+        foodId: String(food.id || food.name),
+        name: food.name,
+        kcal: Math.round(food.kcal * factor),
+        p: Math.round(food.protein * factor * 10) / 10,
+        f: Math.round(food.fat * factor * 10) / 10,
+        c: Math.round(food.carbs * factor * 10) / 10,
+        qty,
+        category: 'fast_food',
+      });
+      window.dispatchEvent(new Event('he-diary-updated'));
+      showRtToast(`✅ ${food.name} (${qty}г) → в дневник`);
+    } catch {
+      showRtToast('⚠ Не удалось добавить блюдо в дневник', 'error');
+    }
+  };
+  const addSelectedComboToDiary = () => {
+    const selected = restaurantDishes.filter((f) => portions[f.id] !== undefined);
+    if (selected.length === 0) return;
+    try {
+      const targetDate = readSelectedDiaryDate();
+      selected.forEach((food) => {
+        const portion = portions[food.id] || 1;
+        const factor = portionFactor(food, portion);
+        const qty = Math.max(10, Math.round(servingG(food) * portion));
+        addMealEntryV2(targetDate, 'Обед', {
+          foodId: String(food.id || food.name),
+          name: food.name,
+          kcal: Math.round(food.kcal * factor),
+          p: Math.round(food.protein * factor * 10) / 10,
+          f: Math.round(food.fat * factor * 10) / 10,
+          c: Math.round(food.carbs * factor * 10) / 10,
+          qty,
+          category: 'fast_food',
+        });
+      });
+      window.dispatchEvent(new Event('he-diary-updated'));
+      showRtToast(`✅ В дневник добавлено блюд: ${selected.length}`);
+    } catch {
+      showRtToast('⚠ Не удалось добавить выбранные блюда', 'error');
+    }
+  };
   const totals = useMemo(() => {
     // FIX (аудит NUT-35): итог считается по ВСЕМ выбранным блюдам, а не только по
     // тем, что остались в текущем фильтре кухни/поиска.
@@ -2044,7 +2706,7 @@ const RestaurantTab: React.FC = () => {
             <div style={{ fontSize: 11, fontWeight: 700, color: '#00e68a' }}>📊 КБЖУ выбранных блюд</div>
             <span
               style={{
-                fontSize: 8,
+                fontSize: 10,
                 padding: '3px 7px',
                 borderRadius: 999,
                 background: 'rgba(0,230,138,0.10)',
@@ -2075,8 +2737,8 @@ const RestaurantTab: React.FC = () => {
               >
                 <div
                   style={{
-                    fontSize: 9,
-                    color: 'rgba(255,255,255,0.5)',
+                    fontSize: 10,
+                    color: 'rgba(255,255,255,0.6)',
                     letterSpacing: 0.4,
                     textTransform: 'uppercase',
                     fontWeight: 600,
@@ -2086,21 +2748,44 @@ const RestaurantTab: React.FC = () => {
                 </div>
                 <div style={{ fontSize: 16, fontWeight: 800, color: s.c }}>
                   {s.v}
-                  <span style={{ fontSize: 9, fontWeight: 400, color: 'rgba(255,255,255,0.5)' }}> {s.u}</span>
+                  <span style={{ fontSize: 10, fontWeight: 400, color: 'rgba(255,255,255,0.6)' }}> {s.u}</span>
                 </div>
               </div>
             ))}
           </div>
-          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', marginTop: 6, textAlign: 'center' }}>
+          <button
+            type="button"
+            onClick={addSelectedComboToDiary}
+            style={{
+              width: '100%',
+              marginTop: 8,
+              padding: '10px 12px',
+              borderRadius: 12,
+              border: '1px solid rgba(0,230,138,0.28)',
+              background: 'rgba(0,230,138,0.12)',
+              color: '#00e68a',
+              cursor: 'pointer',
+              fontSize: 12,
+              fontWeight: 700,
+              minHeight: 44,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+            }}
+          >
+            ＋ Все выбранные в дневник ({totals.count})
+          </button>
+          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', marginTop: 6, textAlign: 'center' }}>
             Считается только то, где ты нажал порцию (0.5/1/1.5/2) — не все отфильтрованные
           </div>
         </div>
       ) : (
         <div style={{ ...modernCardBg, padding: 12, textAlign: 'center', border: '1px dashed rgba(255,255,255,0.08)' }}>
-          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
+          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
             Выбери порцию у блюда — и здесь появится сводка КБЖУ выбранных
           </div>
-          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', marginTop: 4 }}>
+          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)', marginTop: 4 }}>
             Нажми 0.5 / 1 / 1.5 / 2 на карточке блюда
           </div>
         </div>
@@ -2142,11 +2827,11 @@ const RestaurantTab: React.FC = () => {
           <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>🍽 Блюда ресторанов</div>
           <span
             style={{
-              fontSize: 9,
+              fontSize: 10,
               padding: '3px 7px',
               borderRadius: 999,
               background: 'rgba(255,255,255,0.06)',
-              color: 'rgba(255,255,255,0.5)',
+              color: 'rgba(255,255,255,0.65)',
               border: '1px solid rgba(255,255,255,0.06)',
             }}
           >
@@ -2154,7 +2839,7 @@ const RestaurantTab: React.FC = () => {
           </span>
         </div>
         {filtered.length === 0 ? (
-          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)', textAlign: 'center', padding: 24 }}>
+          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', textAlign: 'center', padding: 24 }}>
             Нет блюд по выбранному фильтру.
           </div>
         ) : (
@@ -2170,6 +2855,8 @@ const RestaurantTab: React.FC = () => {
             {filtered.map((food) => {
               const portion = portions[food.id] || 0;
               const isSelected = portion !== 0 && portions[food.id] !== undefined;
+              const factor = portionFactor(food, portion);
+              const weightG = Math.max(10, Math.round(servingG(food) * (portion || 1)));
               return (
                 <div
                   key={food.id}
@@ -2204,18 +2891,19 @@ const RestaurantTab: React.FC = () => {
                     </span>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.2 }}>{food.name}</div>
-                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', marginTop: 2 }}>
+                      <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>
                         {food.servingSize || '100г'} • {detectCuisine(food.name)}{' '}
-                        {isSelected && <span style={{ color: '#00e68a', fontWeight: 600 }}>• выбрано ×{portion}</span>}
+                        {isSelected && <span style={{ color: '#00e68a', fontWeight: 600 }}>• выбрано ×{portion} ({weightG}г)</span>}
                       </div>
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                    <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', fontWeight: 600 }}>Порция:</span>
+                    <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', fontWeight: 600 }}>Порция:</span>
                     <div style={{ display: 'flex', gap: 4 }}>
                       {[0.5, 1, 1.5, 2].map((p) => (
                         <button
                           key={p}
+                          type="button"
                           onClick={() => setPortions((pp) => ({ ...pp, [food.id]: p }))}
                           aria-label={`Порция ${p}`}
                           aria-pressed={(portions[food.id] || 0) === p}
@@ -2242,6 +2930,7 @@ const RestaurantTab: React.FC = () => {
                     </div>
                     {isSelected && (
                       <button
+                        type="button"
                         onClick={() =>
                           setPortions((pp) => {
                             const n = { ...pp };
@@ -2279,7 +2968,7 @@ const RestaurantTab: React.FC = () => {
                         border: '1px solid rgba(255,255,255,0.04)',
                       }}
                     >
-                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', letterSpacing: 0.3 }}>ККАЛ</div>
+                      <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', letterSpacing: 0.3 }}>ККАЛ</div>
                       <div
                         style={{
                           fontSize: 13,
@@ -2287,7 +2976,7 @@ const RestaurantTab: React.FC = () => {
                           color: isSelected ? '#00e68a' : 'rgba(255,255,255,0.7)',
                         }}
                       >
-                        {Math.round(food.kcal * portionFactor(food, portion))}
+                        {Math.round(food.kcal * factor)}
                       </div>
                     </div>
                     <div
@@ -2299,9 +2988,9 @@ const RestaurantTab: React.FC = () => {
                         border: '1px solid rgba(96,165,250,0.08)',
                       }}
                     >
-                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>Б</div>
+                      <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>Б</div>
                       <div style={{ fontSize: 13, fontWeight: 700, color: '#60a5fa' }}>
-                        {Math.round(food.protein * portionFactor(food, portion))}
+                        {Math.round(food.protein * factor)}
                       </div>
                     </div>
                     <div
@@ -2313,9 +3002,9 @@ const RestaurantTab: React.FC = () => {
                         border: '1px solid rgba(251,191,36,0.08)',
                       }}
                     >
-                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>Ж</div>
+                      <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>Ж</div>
                       <div style={{ fontSize: 13, fontWeight: 700, color: '#fbbf24' }}>
-                        {Math.round(food.fat * portionFactor(food, portion))}
+                        {Math.round(food.fat * factor)}
                       </div>
                     </div>
                     <div
@@ -2327,41 +3016,70 @@ const RestaurantTab: React.FC = () => {
                         border: '1px solid rgba(251,146,60,0.08)',
                       }}
                     >
-                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>У</div>
+                      <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>У</div>
                       <div style={{ fontSize: 13, fontWeight: 700, color: '#fb923c' }}>
-                        {Math.round(food.carbs * portionFactor(food, portion))}
+                        {Math.round(food.carbs * factor)}
                       </div>
                     </div>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                  <div style={{ display: 'flex', gap: 6 }}>
                     <button
-                      onClick={() =>
-                        addToCart({
-                          name: food.name,
-                          amount: Math.round(servingG(food) * (portion || 1)),
-                          kcal: Math.round(food.kcal * portionFactor(food, portion)),
-                          category: 'fast_food',
-                        })
-                      }
+                      type="button"
+                      onClick={() => addRestaurantDishToDiary(food, portion)}
                       style={{
-                        padding: '12px 8px',
+                        flex: 1.2,
+                        padding: '10px 8px',
                         borderRadius: 12,
-                        border: '1px solid rgba(0,230,138,0.18)',
-                        background: 'rgba(0,230,138,0.08)',
+                        border: '1px solid rgba(0,230,138,0.28)',
+                        background: 'rgba(0,230,138,0.12)',
                         color: '#00e68a',
                         cursor: 'pointer',
-                        fontSize: 12,
+                        fontSize: 11,
                         fontWeight: 700,
                         minHeight: 44,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 6,
+                        gap: 4,
                       }}
                     >
-                      🛒 В корзину
+                      ＋ В дневник
                     </button>
                     <button
+                      type="button"
+                      aria-label="В корзину"
+                      onClick={() => {
+                        const ok = addToCart({
+                          name: food.name,
+                          amount: weightG,
+                          kcal: Math.round(food.kcal * factor),
+                          category: 'fast_food',
+                          protein: Math.round(food.protein * factor * 10) / 10,
+                          fat: Math.round(food.fat * factor * 10) / 10,
+                          carbs: Math.round(food.carbs * factor * 10) / 10,
+                        });
+                        showRtToast(ok ? `🛒 ${food.name} (${weightG}г) в корзине` : '⚠ Не удалось добавить в корзину', ok ? 'ok' : 'error');
+                      }}
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: 12,
+                        border: '1px solid rgba(96,165,250,0.22)',
+                        background: 'rgba(96,165,250,0.08)',
+                        color: '#60a5fa',
+                        cursor: 'pointer',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        minWidth: 44,
+                        minHeight: 44,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      🛒
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => {
                         try {
                           const rawItems = localStorage.getItem('he_quick_plan_items');
@@ -2370,37 +3088,36 @@ const RestaurantTab: React.FC = () => {
                           planItems.push({
                             name: food.name,
                             id: food.id,
-                            amount: Math.round((portion || 1) * 100),
-                            kcal: Math.round(food.kcal * (portion || 1)),
-                            p: Math.round(food.protein * (portion || 1)),
-                            f: Math.round(food.fat * (portion || 1)),
-                            c: Math.round(food.carbs * (portion || 1)),
+                            amount: weightG,
+                            kcal: Math.round(food.kcal * factor),
+                            p: Math.round(food.protein * factor * 10) / 10,
+                            f: Math.round(food.fat * factor * 10) / 10,
+                            c: Math.round(food.carbs * factor * 10) / 10,
                           });
                           localStorage.setItem('he_quick_plan_items', JSON.stringify(planItems));
-                          // FIX button-audit: пишем в буфер «Из плана», а не в «🥗 План» —
-                          // прежний тост «✅ В план» обещал то, чего вкладка не показывает.
-                          showRtToast('→ список полезности (видно в «Из плана»)');
+                          showRtToast(`→ список полезности (${weightG}г, видно в «Из плана»)`);
                         } catch {
                           showRtToast('⚠ Не удалось сохранить в список полезности', 'error');
                         }
                       }}
                       style={{
-                        padding: '12px 8px',
+                        flex: 1,
+                        padding: '10px 8px',
                         borderRadius: 12,
                         border: '1px solid rgba(139,92,246,0.18)',
                         background: 'rgba(139,92,246,0.08)',
                         color: '#a78bfa',
                         cursor: 'pointer',
-                        fontSize: 12,
+                        fontSize: 11,
                         fontWeight: 700,
                         minHeight: 44,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 6,
+                        gap: 4,
                       }}
                     >
-                      📋 В список полезности
+                      📋 В список
                     </button>
                   </div>
                 </div>
@@ -2517,6 +3234,7 @@ const ReportsTab: React.FC<{
   const [reportEditMode, setReportEditMode] = React.useState(false);
   const [reportEditText, setReportEditText] = React.useState('');
   const [archiveNotice, setArchiveNotice] = React.useState<{ text: string; ok: boolean } | null>(null);
+  const [confirmClearArchive, setConfirmClearArchive] = React.useState(false);
   // FIX button-audit + NUT-33: кэш отчёта живёт под своим ключом
   // `he_nutrition_report_current_ui`, планировщик больше не затирает его своим
   // `he_nutrition_report_current`. Дополнительно отчёт привязан к периоду
@@ -2622,13 +3340,10 @@ const ReportsTab: React.FC<{
     daysWithRecords,
     periodWindow.periodDays,
   );
-  // FIX button-audit: totals за неделю/месяц — сумма всех дней, а TDEE дневной.
-  // Периодная норма = дневной TDEE × дни с записями (минимум 1), иначе
-  // totals.kcal − дневной TDEE давал «+11 кг/нед». useMemo — calcNutrition
-  // тянет trend/адаптацию из localStorage, нельзя звать на каждый рендер.
+  // FIX button-audit: generateNutritionReport уже умножает userTDEE на periodDays внутри себя
+  // (effectiveTDEE * _days), поэтому передаём строго ДНЕВНОЙ reportPerDayTdeeKcal.
   const reportPerDayTdeeKcal = React.useMemo(() => reportPerDayTdee(profile, reportWeight), [profile, reportWeight]);
   const reportDaysWithData = Math.max(1, daysWithRecords);
-  const reportPeriodTdee = reportPerDayTdeeKcal * reportDaysWithData;
   const shiftReportPeriod = (dir: number) => {
     const d = parseLocalIsoDate(safeReportDate) ?? new Date();
     if (reportMode === 'week') d.setDate(d.getDate() + dir * 7);
@@ -2719,6 +3434,14 @@ const ReportsTab: React.FC<{
   // остаётся доступной и при уже показанном отчёте, и всегда считает текущий
   // выбранный период (а не тот, за который лежал кэш).
   const generateFullReportForPeriod = () => {
+    if (!Array.isArray(data) || data.length === 0) {
+      const msg = 'Нет записей за выбранный период — отчёт не создан';
+      try {
+        (window as any).showToast?.(msg, 'warning');
+      } catch {}
+      setArchiveNotice({ text: msg, ok: false });
+      return;
+    }
     try {
       const meals =
         reportMode === 'day' && dayData
@@ -2726,8 +3449,6 @@ const ReportsTab: React.FC<{
               label,
               items: (items || []).map((i: any) => ({
                 name: i.name,
-                // FIX (аудит NUT-03): дневник хранит `foodId`/`qty`, а не `id`/`amount`.
-                // Раньше всем позициям подставлялись пустой id и 100 г → нули по микро/клетчатке.
                 id: i.foodId || i.id || '',
                 amount: Number(i.qty) || Number(i.amount) || 100,
                 kcal: i.kcal || 0,
@@ -2759,17 +3480,16 @@ const ReportsTab: React.FC<{
                 totals,
               },
             ];
-      // FIX button-audit: периодная норма вместо дневной + вода из дневника.
       const periodWater = readReportWater(periodWindow.from, periodWindow.to);
       const rep = generateNutritionReport({
         meals,
         totals,
         targets: targets || { kcal: 2500, protein: 160, fats: 70, carbs: 300 },
         userWeight: reportWeight,
-        userTDEE: reportPeriodTdee,
+        userTDEE: reportPerDayTdeeKcal,
         periodDays: reportDaysWithData,
         waterMl: periodWater.avgMl,
-        // FIX (аудит NUT-24): параметры отчёта — из профиля, а не хардкод.
+        workoutTime: (profile?.settings?.training as any)?.workoutTime || undefined,
         healthIssues: ((profile?.settings?.health as any)?.chronicConditions as string[]) || [],
         planType: profile?.settings?.nutrition?.dietType || 'classic',
         variety:
@@ -2786,20 +3506,21 @@ const ReportsTab: React.FC<{
         goal: profile?.settings?.goals?.primaryGoal || 'maintenance',
       });
       (rep as any).waterTracked = periodWater;
-      // FIX button-audit: маркер периода, за который построен отчёт.
       (rep as any).periodKey = nutritionReportPeriodKey(safeReportDate, reportMode);
       setFullReport(rep);
       setReportEditText(JSON.stringify(rep, null, 2));
       setReportEditMode(false);
+      setArchiveNotice({ text: '✅ Отчёт сформирован и сохранён в архив', ok: true });
       try {
         localStorage.setItem('he_nutrition_report_current_ui', JSON.stringify(rep));
       } catch {}
       saveReportToArchive(rep);
     } catch {
-      // FIX (аудит NUT-32): ошибка генерации больше не глотается молча.
+      const msg = '⚠ Не удалось построить отчёт — попробуйте ещё раз';
       try {
-        (window as any).showToast?.('⚠ Не удалось построить отчёт — попробуйте ещё раз', 'warning');
+        (window as any).showToast?.(msg, 'warning');
       } catch {}
+      setArchiveNotice({ text: msg, ok: false });
     }
   };
   const curTab = reportSubTab;
@@ -2911,6 +3632,7 @@ const ReportsTab: React.FC<{
                 onClick={generateFullReportForPeriod}
                 style={{
                   padding: '10px 24px',
+                  minHeight: 44,
                   borderRadius: 12,
                   border: 'none',
                   cursor: 'pointer',
@@ -2923,7 +3645,7 @@ const ReportsTab: React.FC<{
               >
                 📊 Сгенерировать полный отчёт
               </button>
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.9)', marginTop: 8 }}>
+              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.9)', marginTop: 8 }}>
                 Отчёт будет сохранён в архив и профиль
               </div>
             </div>
@@ -3077,28 +3799,27 @@ const ReportsTab: React.FC<{
               </div>
 
               {/* Micros */}
-              <div style={{ padding: '6px 10px', borderRadius: 8, background: '#202023' }}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 4 }}>🧬 Микронутриенты</div>
+              <div style={{ padding: '8px 10px', borderRadius: 8, background: '#202023' }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#fff', marginBottom: 4 }}>🧬 Микронутриенты</div>
                 {fullReport.microDeficiencies.length > 0 && (
-                  <div style={{ fontSize: 8, color: '#f59e0b', marginBottom: 4 }}>
+                  <div style={{ fontSize: 10, color: '#f59e0b', marginBottom: 4 }}>
                     ⚠ {fullReport.microDeficiencies.length} дефицитов
                   </div>
                 )}
-                <div style={{ maxHeight: 100, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <div style={{ maxHeight: 160, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
                   {Object.entries(fullReport.micros)
-                    .slice(0, 15)
                     .map(([k, v]) => (
                       <div
                         key={k}
                         style={{
                           display: 'flex',
                           justifyContent: 'space-between',
-                          fontSize: 8,
-                          padding: '1px 0',
-                          borderBottom: '1px solid rgba(255,255,255,0.03)',
+                          fontSize: 10,
+                          padding: '2px 0',
+                          borderBottom: '1px solid rgba(255,255,255,0.04)',
                         }}
                       >
-                        <span style={{ color: 'rgba(255,255,255,0.85)' }}>{k}</span>
+                        <span style={{ color: 'rgba(255,255,255,0.88)' }}>{MICRO_LABELS[k] || k}</span>
                         <span
                           style={{
                             color: v.status === 'ok' ? '#00e68a' : v.status === 'low' ? '#f59e0b' : '#ef4444',
@@ -3111,7 +3832,7 @@ const ReportsTab: React.FC<{
                     ))}
                 </div>
                 {fullReport.microDeficiencies.length > 0 && (
-                  <div style={{ fontSize: 9, color: '#f59e0b', marginTop: 4, lineHeight: 1.4 }}>
+                  <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 4, lineHeight: 1.4 }}>
                     Рекомендации: {fullReport.microDeficiencies.slice(0, 3).join('; ')}
                   </div>
                 )}
@@ -3332,7 +4053,7 @@ const ReportsTab: React.FC<{
                         color: fullReport.proteinTiming.maxGapHours > 5 ? '#f59e0b' : '#00e68a',
                       }}
                     >
-                      {fullReport.proteinTiming.maxGapHours}С‡
+                      {fullReport.proteinTiming.maxGapHours}ч
                     </div>
                   </div>
                 </div>
@@ -3708,10 +4429,37 @@ const ReportsTab: React.FC<{
                     </div>
                   </div>
                 </div>
-                <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)', lineHeight: 1.4 }}>
+                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)', lineHeight: 1.4 }}>
                   {fullReport.calciumMagnesium.recommendation}
                 </div>
               </div>
+
+              {/* PRAL */}
+              {fullReport.pral && (
+                <div style={{ padding: '6px 10px', borderRadius: 8, background: '#202023' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                    <span style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>🍋 Кислотная нагрузка (PRAL)</span>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 700,
+                        color:
+                          fullReport.pral.status === 'ok'
+                            ? '#00e68a'
+                            : fullReport.pral.status === 'mild'
+                              ? '#fbbf24'
+                              : '#ef4444',
+                      }}
+                    >
+                      {fullReport.pral.mEq > 0 ? `+${fullReport.pral.mEq}` : fullReport.pral.mEq} мЭкв (норма ≤{' '}
+                      {fullReport.pral.targetMEq})
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)', lineHeight: 1.4 }}>
+                    {fullReport.pral.recommendation}
+                  </div>
+                </div>
+              )}
 
               {/* Plan decisions */}
               <div style={{ padding: '6px 10px', borderRadius: 8, background: '#202023' }}>
@@ -3830,15 +4578,13 @@ const ReportsTab: React.FC<{
                             (fullReport as any)?.periodKey || nutritionReportPeriodKey(safeReportDate, reportMode);
                         }
                         localStorage.setItem('he_nutrition_report_current_ui', JSON.stringify(_parsed));
-                        // FIX (ревью): экран обязан показать отредактированный отчёт
-                        // сразу, а не старый до смены периода/перезагрузки.
                         setFullReport(_parsed);
                         setReportEditText(JSON.stringify(_parsed, null, 2));
+                        setArchiveNotice({ text: '✅ Правки отчёта сохранены', ok: true });
                       } catch {
-                        (window as any).showToast?.(
-                          'JSON отчёта некорректен или нет места — правки не сохранены',
-                          'error',
-                        );
+                        const errMsg = 'JSON отчёта некорректен или неполный — правки не сохранены';
+                        (window as any).showToast?.(errMsg, 'error');
+                        setArchiveNotice({ text: `⚠ ${errMsg}`, ok: false });
                         return;
                       }
                     }
@@ -3868,7 +4614,7 @@ const ReportsTab: React.FC<{
                     } catch (e) {
                       const msg = 'Ошибка сохранения: ' + e;
                       if (typeof (window as any).showToast === 'function') (window as any).showToast(msg, 'error');
-                      else setArchiveNotice({ text: msg, ok: false });
+                      setArchiveNotice({ text: msg, ok: false });
                     }
                   }}
                   style={{
@@ -3885,6 +4631,78 @@ const ReportsTab: React.FC<{
                   }}
                 >
                   📥 Сохранить в архив
+                </button>
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const summaryText = [
+                      `📊 Отчёт питания (${fullReport.generatedAt.slice(0, 10)})`,
+                      `Оценка: ${fullReport.overallGrade} — ${fullReport.overallGradeLabel}`,
+                      `КБЖУ: Ккал ${fullReport.kbjuPct.kcal}% · Б ${fullReport.kbjuPct.p}% · Ж ${fullReport.kbjuPct.f}% · У ${fullReport.kbjuPct.c}%`,
+                      `Динамика веса: ${fullReport.weightDynamicsBasic.explanation}`,
+                      fullReport.pral ? `PRAL: ${fullReport.pral.mEq} мЭкв (${fullReport.pral.recommendation})` : '',
+                      fullReport.microDeficiencies.length > 0
+                        ? `Дефициты: ${fullReport.microDeficiencies.slice(0, 5).join('; ')}`
+                        : 'Дефициты микронутриентов: нет',
+                      ...fullReport.recommendations.slice(0, 5).map((r) => `• ${r}`),
+                    ]
+                      .filter(Boolean)
+                      .join('\n');
+                    const ok = await shareOrCopyText('Отчёт о питании', summaryText);
+                    setArchiveNotice({
+                      text: ok ? '📋 Отчёт скопирован / отправлен' : '⚠ Не удалось скопировать отчёт',
+                      ok,
+                    });
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: '10px',
+                    borderRadius: 10,
+                    cursor: 'pointer',
+                    minHeight: 44,
+                    border: '1px solid rgba(255,255,255,0.12)',
+                    background: 'rgba(255,255,255,0.05)',
+                    color: '#e4e4e7',
+                    fontSize: 11,
+                    fontWeight: 700,
+                  }}
+                >
+                  📋 Копировать
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const escH = (v: unknown) =>
+                      String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    const microRows = Object.entries(fullReport.micros)
+                      .map(
+                        ([k, v]) =>
+                          `<tr><td>${escH(MICRO_LABELS[k] || k)}</td><td>${v.actual}/${v.target}</td><td>${v.pct}%</td></tr>`,
+                      )
+                      .join('');
+                    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Отчёт о питании</title><style>body{font-family:system-ui,sans-serif;margin:24px;color:#111}table{border-collapse:collapse;width:100%;margin-top:8px}td,th{border:1px solid #ddd;padding:6px;font-size:12px;text-align:left}</style></head><body><h1>📊 Отчёт о питании (${escH(fullReport.generatedAt.slice(0, 10))})</h1><p><b>Оценка:</b> ${escH(fullReport.overallGrade)} — ${escH(fullReport.overallGradeLabel)}</p><p><b>КБЖУ:</b> Ккал ${fullReport.kbjuPct.kcal}% · Белки ${fullReport.kbjuPct.p}% · Жиры ${fullReport.kbjuPct.f}% · Углеводы ${fullReport.kbjuPct.c}%</p><p><b>Динамика веса:</b> ${escH(fullReport.weightDynamicsBasic.explanation)}</p>${fullReport.pral ? `<p><b>PRAL:</b> ${fullReport.pral.mEq} мЭкв — ${escH(fullReport.pral.recommendation)}</p>` : ''}<h2>Микронутриенты</h2><table><tr><th>Нутриент</th><th>Факт / Цель</th><th>%</th></tr>${microRows}</table><h2>Рекомендации</h2><ul>${fullReport.recommendations.map((r) => `<li>${escH(r)}</li>`).join('')}</ul></body></html>`;
+                    const ok = await printPlanHtml('Отчёт о питании', html);
+                    setArchiveNotice({
+                      text: ok ? '🖨️ Подготовлено к печати / PDF' : '⚠ Печать недоступна в текущем окружении',
+                      ok,
+                    });
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: '10px',
+                    borderRadius: 10,
+                    cursor: 'pointer',
+                    minHeight: 44,
+                    border: '1px solid rgba(139,92,246,0.3)',
+                    background: 'rgba(139,92,246,0.08)',
+                    color: '#a78bfa',
+                    fontSize: 11,
+                    fontWeight: 700,
+                  }}
+                >
+                  🖨️ Печать / PDF
                 </button>
               </div>
               {archiveNotice && (
@@ -4021,30 +4839,73 @@ const ReportsTab: React.FC<{
             </div>
           )}
           {(archiveReports.length > 0 || profileReportHistory.length > 0) && (
-            <button
-              onClick={() => {
-                setArchiveReports([]);
-                setProfileReportHistory([]);
-                localStorage.removeItem('he_nutrition_report_archive');
-                localStorage.removeItem('he_nutrition_report_current_ui');
-                localStorage.removeItem('he_profile_nutrition_reports');
-              }}
-              style={{
-                marginTop: 8,
-                width: '100%',
-                padding: '10px',
-                borderRadius: 10,
-                fontSize: 11,
-                fontWeight: 700,
-                cursor: 'pointer',
-                minHeight: 44,
-                border: '1px solid rgba(239,68,68,0.2)',
-                background: 'rgba(239,68,68,0.06)',
-                color: '#ef4444',
-              }}
-            >
-              🗑 Очистить архив
-            </button>
+            confirmClearArchive ? (
+              <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setArchiveReports([]);
+                    setProfileReportHistory([]);
+                    localStorage.removeItem('he_nutrition_report_archive');
+                    localStorage.removeItem('he_nutrition_report_current_ui');
+                    localStorage.removeItem('he_profile_nutrition_reports');
+                    setConfirmClearArchive(false);
+                    setArchiveNotice({ text: '🗑 Архив отчётов очищен', ok: true });
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: '10px',
+                    borderRadius: 10,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    minHeight: 44,
+                    border: '1px solid rgba(239,68,68,0.45)',
+                    background: 'rgba(239,68,68,0.16)',
+                    color: '#f87171',
+                  }}
+                >
+                  ✓ Подтвердить удаление
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearArchive(false)}
+                  style={{
+                    padding: '10px 14px',
+                    borderRadius: 10,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    minHeight: 44,
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    background: '#202023',
+                    color: '#e4e4e7',
+                  }}
+                >
+                  Отмена
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmClearArchive(true)}
+                style={{
+                  marginTop: 8,
+                  width: '100%',
+                  padding: '10px',
+                  borderRadius: 10,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  minHeight: 44,
+                  border: '1px solid rgba(239,68,68,0.2)',
+                  background: 'rgba(239,68,68,0.06)',
+                  color: '#ef4444',
+                }}
+              >
+                🗑 Очистить архив
+              </button>
+            )
           )}
         </div>
       )}
@@ -4054,75 +4915,10 @@ const ReportsTab: React.FC<{
           {tabButtons}
           <div style={labelSec}>📊 Обзор питания</div>
           {periodSelector}
-          {/* Generate + save button */}
+          {/* Generate + save button (single canonical path via generateFullReportForPeriod) */}
           <button
-            onClick={() => {
-              // FIX (аудит NUT-25): на пустом периоде отчёт не создаём — иначе в архив
-              // попадал D-отчёт с «критическим дефицитом воды» и нулями.
-              if (!Array.isArray(data) || data.length === 0) {
-                (window as any).showToast?.('Нет записей за выбранный период — отчёт не создан', 'warning');
-                return;
-              }
-              try {
-                const meals = [
-                  {
-                    label: reportMode === 'day' ? 'День' : reportMode === 'week' ? 'Неделя' : 'Месяц',
-                    items: data.map((i: any) => ({
-                      name: i.name,
-                      id: i.foodId || i.id || '',
-                      amount: Number(i.qty) || Number(i.amount) || 100,
-                      kcal: i.kcal || 0,
-                      p: i.p || 0,
-                      f: i.f || 0,
-                      c: i.c || 0,
-                    })),
-                    totals,
-                  },
-                ];
-                // FIX button-audit: периодная норма вместо дневной + вода из дневника.
-                const periodWater = readReportWater(periodWindow.from, periodWindow.to);
-                const rep = generateNutritionReport({
-                  meals,
-                  totals,
-                  targets: targets || { kcal: 2500, protein: 160, fats: 70, carbs: 300 },
-                  userWeight: reportWeight,
-                  userTDEE: reportPeriodTdee,
-                  periodDays: reportDaysWithData,
-                  waterMl: periodWater.avgMl,
-                  // FIX (аудит NUT-24): параметры отчёта — из профиля, а не хардкод.
-                  healthIssues: ((profile?.settings?.health as any)?.chronicConditions as string[]) || [],
-                  planType: profile?.settings?.nutrition?.dietType || 'classic',
-                  variety:
-                    (profile?.settings?.nutrition as any)?.varietyStrictness === 'high'
-                      ? 'max'
-                      : (profile?.settings?.nutrition as any)?.varietyStrictness === 'low'
-                        ? 'minimal'
-                        : 'medium',
-                  budget: (profile?.settings?.nutrition as any)?.budget || 'medium',
-                  allergens: reportAllergens,
-                  microTargets: reportMicroTargets,
-                  allergenMatcher: (food: any, allergenId: string) =>
-                    matchesSelectedAllergen(food, allergenId, FOOD_DB),
-                  cyclingMode: (profile?.settings?.training as any)?.carbPeriodization || 'none',
-                  goal: profile?.settings?.goals?.primaryGoal || 'maintenance',
-                });
-                (rep as any).waterTracked = periodWater;
-                // FIX button-audit: маркер периода, за который построен отчёт.
-                (rep as any).periodKey = nutritionReportPeriodKey(safeReportDate, reportMode);
-                setFullReport(rep);
-                setReportEditText(JSON.stringify(rep, null, 2));
-                setReportEditMode(false);
-                try {
-                  localStorage.setItem('he_nutrition_report_current_ui', JSON.stringify(rep));
-                } catch {}
-                saveReportToArchive(rep);
-              } catch {
-                // FIX (аудит NUT-32): ошибка генерации из «Обзора» — видимая.
-                try {
-                  (window as any).showToast?.('⚠ Не удалось построить отчёт — попробуйте ещё раз', 'warning');
-                } catch {}
-              }
-            }}
+            type="button"
+            onClick={() => generateFullReportForPeriod()}
             style={{
               width: '100%',
               padding: '12px',
@@ -4139,6 +4935,22 @@ const ReportsTab: React.FC<{
           >
             📄 Сгенерировать и сохранить отчёт
           </button>
+          {archiveNotice && (
+            <div
+              role="status"
+              style={{
+                fontSize: 11,
+                padding: '8px 10px',
+                borderRadius: 8,
+                marginBottom: 8,
+                background: archiveNotice.ok ? 'rgba(0,230,138,0.1)' : 'rgba(239,68,68,0.1)',
+                border: `1px solid ${archiveNotice.ok ? 'rgba(0,230,138,0.25)' : 'rgba(239,68,68,0.25)'}`,
+                color: archiveNotice.ok ? '#00e68a' : '#f87171',
+              }}
+            >
+              {archiveNotice.text}
+            </div>
+          )}
           {reportMode === 'week' && (
             <div style={{ display: 'flex', gap: 2, marginBottom: 8 }}>
               {Array.from({ length: 7 }, (_, i) => {
@@ -4389,105 +5201,220 @@ const ReportsTab: React.FC<{
 };
 
 const InfoTab: React.FC = () => {
+  const initProf = useMemo(() => {
+    const p = getProfile()?.settings as any;
+    const pers = p?.personal || {};
+    return {
+      weight: Number(pers.weight ?? p?.weight) || 80,
+      height: Number(pers.height ?? p?.height) || 178,
+      age: Number(pers.age ?? p?.age) || 30,
+      sex: (pers.sex === 'female' ? 'female' : 'male') as 'male' | 'female',
+      bf: Number(pers.bodyFatPct ?? pers.bodyFat) || (pers.sex === 'female' ? 22 : 15),
+    };
+  }, []);
+
+  const [openIdx, setOpenIdx] = useState<number | null>(0);
+  // Калькулятор 1: BMR/TDEE Comparator
+  const [cWeight, setCWeight] = useState(String(initProf.weight));
+  const [cHeight, setCHeight] = useState(String(initProf.height));
+  const [cAge, setCAge] = useState(String(initProf.age));
+  const [cSex, setCSex] = useState<'male' | 'female'>(initProf.sex);
+  const [cBf, setCBf] = useState(String(initProf.bf));
+  const [cPal, setCPal] = useState(1.55);
+  // Калькулятор 2: Peri-Workout & Leucine
+  const [periInt, setPeriInt] = useState<'low' | 'med' | 'high'>('med');
+  // Калькулятор 3: GL & II Estimator
+  const [glCarbs, setGlCarbs] = useState('60');
+  const [glGi, setGlGi] = useState('55');
+  // Калькулятор 4: Electrolytes K:Na & Carb-Load
+  const [elK, setElK] = useState('4200');
+  const [elNa, setElNa] = useState('2000');
+
+  const wN = Math.max(40, Math.min(200, parseFloat(cWeight) || initProf.weight));
+  const hN = Math.max(130, Math.min(220, parseFloat(cHeight) || initProf.height));
+  const aN = Math.max(16, Math.min(90, parseFloat(cAge) || initProf.age));
+  const bfN = Math.max(4, Math.min(55, parseFloat(cBf) || initProf.bf));
+  const lbmN = wN * (1 - bfN / 100);
+  const bmrMifflin = Math.round(10 * wN + 6.25 * hN - 5 * aN + (cSex === 'male' ? 5 : -161));
+  const bmrKatch = Math.round(370 + 21.6 * lbmN);
+  const bmrCunn = Math.round(500 + 22 * lbmN);
+
+  const glC = Math.max(0, parseFloat(glCarbs) || 0);
+  const glG = Math.max(0, Math.min(110, parseFloat(glGi) || 0));
+  const glVal = Math.round((glC * glG / 100) * 10) / 10;
+  const glCat = glVal >= 20 ? { label: 'Высокая (≥20)', col: '#ef4444' } : glVal >= 11 ? { label: 'Средняя (11–19)', col: '#f59e0b' } : { label: 'Низкая (≤10)', col: '#22c55e' };
+
+  const kMg = Math.max(0, parseFloat(elK) || 0);
+  const naMg = Math.max(100, parseFloat(elNa) || 1);
+  const knaRatio = Math.round((kMg / naMg) * 100) / 100;
+  const carbLoadMin = Math.round(wN * 6);
+  const carbLoadMax = Math.round(wN * 8);
+
+  const periPreC = Math.round(wN * (periInt === 'high' ? 1.0 : periInt === 'med' ? 0.7 : 0.4));
+  const periPostC = Math.round(wN * (periInt === 'high' ? 1.2 : periInt === 'med' ? 0.8 : 0.4));
+  const periProtMeal = Math.round(wN * 0.4);
+
+  const navTab = (tab: string) => {
+    try {
+      window.dispatchEvent(new CustomEvent('he-nut-nav', { detail: { tab } }));
+    } catch {}
+  };
+
   const sections = [
     {
-      title: '🎯 Расчёт КБЖУ — формула Миффлина-Сан-Жеора',
-      body: 'BMR (базовый обмен):\n• Мужчины: 10×вес(кг) + 6.25×рост(см) − 5×возраст − 161 + 166\n• Женщины: 10×вес(кг) + 6.25×рост(см) − 5×возраст − 161\n\nTDEE = BMR × PAL (уровень активности). PAL рассчитывается как 1.2 + тренировки/нед × 0.075 + бонус за длительность >60 мин.\n\nЦелевые ккал: набор массы +10-15%, сушка −20%, поддержание = TDEE. Белок: 1.8-2.5 г/кг. Жиры: 0.8-1.2 г/кг. Остаток — углеводы.',
+      title: '🎯 Расчёт КБЖУ и BMR (Миффлин, Катч-МакАрдл, Каннингем)',
+      body: '• Миффлин–Сан-Жеор: 10×вес + 6.25×рост − 5×возраст (+5 М / −161 Ж)\n• Катч-МакАрдл / Каннингем (по LBM при известном % жира): 370 + 21.6×LBM / 500 + 22×LBM\n• TDEE = BMR × PAL (обычно 1.2–1.9 в зависимости от шагов и тренировок)\n• Белок: 1.6–2.2 г/кг (0.4–0.55 г/кг на приём); жиры ≥0.7–1.0 г/кг; остаток — углеводы.',
     },
     {
-      title: '🥗 Как работает генерация плана питания',
-      body: '1) Определяются целевые КБЖУ по вашим параметрам\n2) Выбираются приёмы пищи (3-5 в день) с учётом тренировок и предпочтений\n3) Для каждого приёма подбираются продукты из FOOD_DB (500+ продуктов) по категориям: белки, углеводы, жиры, овощи\n4) Алгоритм учитывает: аллергены, проблемы здоровья, предпочтения (веган, без глютена, без молочки), бюджет, разнообразие\n5) Проверяется DIAAS (усвояемость белка), PRAL (кислотная нагрузка), mTOR-стимуляция, гликемическая нагрузка\n6) Применяется v2-движок: BB Quality Score (1-10) + Overall Dietary Score с учётом фазы и фармакологии',
+      title: '🥗 Генерация плана и v2-скоринг',
+      body: '• План подбирается из FOOD_DB + ваших продуктов по КБЖУ, аллергенам, бюджету и профилю здоровья\n• Учитываются DIAAS белка, PRAL, mTOR/лейцин (1.8–2.5 г порог), ГН и взаимодействия с курсом препаратов\n• Переход к «Справочнику» и «Нутрициологу» открывает живые разборы под ваши анализы.',
     },
     {
-      title: '🔄 Циклирование и специальные режимы',
-      body: '• Циклирование углеводов: высокоуглеводные дни в дни тренировок, низкоуглеводные — в дни отдыха. Автоматическая привязка к дням из профиля\n• Ленивый день: минимум готовки, простые блюда (tier=basic), 1 продукт на приём, 85% калорий\n• Читмил: запланированное отклонение от диеты с контролем калорий\n• Углеводная загрузка: повышенные углеводы перед соревнованиями/тяжёлыми тренировками\n• Компенсация: автоматическая корректировка калорий при переедании\n• Адаптация метаболизма: при длительном дефиците калорий алгоритм снижает TDEE на 5-15%',
+      title: '🔄 Периодизация, рефиды и тайминг',
+      body: '• Рабочее окно белка вокруг тренировки — 4–6 ч; главное — суточная сумма белка\n• Углеводное циклирование: больше углеводов в тренировочные дни, ниже в дни отдыха\n• Электролиты: ориентир K:Na ≥ 2.0 (калий 3500–4700 мг, натрий ~1500–2500 мг по спортивной нагрузке).',
     },
     {
-      title: '⏱ Тайминг и распределение нутриентов',
-      body: '• Белок: равномерно 20-40 г каждые 3-4 часа для максимальной стимуляции MPS. Быстрый белок (сыворотка) — после тренировки, медленный (казеин) — перед сном\n• Углеводы: основная масса вокруг тренировки (до и после). Предтренировочный приём за 1.5-2 часа\n• Жиры: равномерно в течение дня. Омега-3 не менее 1.6 г/день. Насыщенные жиры <15% от общих калорий\n• Вода: 30-40 мл/кг + 500-1000 мл за час тренировки',
-    },
-    {
-      title: '🧬 v2 Скоринг: BB Quality + Overall Dietary',
-      body: 'BB Quality Score (1-10): статический рейтинг продукта для бодибилдинга. Учитывает: белок/100 ккал, лейцин, аминокислотный профиль, клетчатку, гликемический индекс, насыщенные жиры, натрий.\n\nOverall Dietary Score: динамический рейтинг с учётом:\n• Фазы (набор/сушка/ПКТ/мост)\n• Фармакологии (ААС оральные/инъекционные, HGH, инсулин, диуретики, стимуляторы)\n• Лабораторных данных (гематокрит, ЛПНП, ЛПВП, АЛТ, АСТ, СРБ, эстрадиол, пролактин, тестостерон, глюкоза, инсулин, HOMA-IR)\n• Тайминга приёма\n\nВключите в ⚙️ Настройки → вкладка v2.',
-    },
-    {
-      title: '🍳 Компоновщик приёмов',
-      body: 'После генерации плана вкладка «Компоновщик» позволяет:\n• Заменить любой продукт на аналогичный (кнопка «🔄» на карточке)\n• Изменить количество продукта (кнопка «✏️»)\n• Удалить продукт из приёма\n• Добавить рецепт в приём целиком\n\nВсе изменения сохраняются в текущем плане. Дни недели переключаются кнопками Пн-Вс.',
-    },
-    {
-      title: '📊 DailyDietDashboard — анализ рациона',
-      body: '7 прогресс-баров в реальном времени:\n• mTOR-активация: достаточно ли лейцина для стимуляции синтеза белка\n• ЖКТ-нагрузка: FODMAP, клетчатка, ферментная нагрузка\n• PRAL (кислотная нагрузка): баланс кислых/щелочных продуктов\n• Аммиак-риск: избыток белка без достаточного выведения\n• Омега-баланс: соотношение Омега-6/Омега-3\n• Электролиты: Na/K/Mg баланс\n• Инсулин-риск: гликемическая нагрузка + HOMA-IR',
-    },
-    {
-      title: '📋 Отчёт о питании',
-      body: 'Полный отчёт включает:\n• КБЖУ факт vs цель с процентным отклонением\n• Микронутриенты vs RDA (витамины, минералы)\n• Качество продуктов: средний tier, лучшие позиции\n• Водный баланс: выпито vs норма (мл/кг)\n• Натрий/Калий: соотношение, рекомендации\n• Тайминг белка: равномерность, максимальный разрыв между приёмами\n• Гликемическая нагрузка: общая ГН, средний GI, максимум на приём\n• Качество жиров: % насыщенных, Омега-3, соотношение Ом-6/3\n• Клетчатка: факт vs 25-35 г норма\n• Итоговая оценка: A (>85%), B (>70%), C (>55%), D (<55%)',
-    },
-    {
-      title: '🛒 Корзина с магазинами',
-      body: '• Поддержка нескольких магазинов (добавление, переименование, удаление)\n• Каждый продукт в корзине сохраняет: название, количество, категорию, цену, заметку, магазин\n• Итоговая сумма и калорийность по каждому магазину\n• Активный магазин сохраняется между сессиями\n• Кнопка «В корзину» доступна в каталоге и на карточках продуктов',
-    },
-    {
-      title: '🩺 Здоровье — интеграция с планировщиком',
-      body: 'Вкладка «Здоровье» (внутри Планировщика):\n• Ввод 8+ маркеров крови (гематокрит, гемоглобин, ЛПВП, ЛПНП, АЛТ, АСТ, СРБ, тестостерон) с цветовой индикацией\n• 8 предустановленных проблем здоровья: отёки, непереносимость лактозы/глютена, диабет, гипертония, ЖКТ, подагра, камни в почках\n• При выборе проблемы — автоматическое исключение конфликтующих продуктов из плана\n• Список аллергенов: лактоза, глютен, орехи, яйца, соя, морепродукты, гистамин, сульфиты\n• Данные синхронизируются с v2-движком скоринга',
-    },
-    {
-      title: '⚡ Быстрые пресеты настроек',
-      body: '🥩 Мясной — высокий белок, стандартные жиры\n🥬 Вегетарианский — растительные источники белка, без мяса/рыбы\n🫒 Средиземноморский — оливковое масло, рыба, овощи, орехи\n🥑 Кето — <50 г углеводов, высокие жиры\n🍚 High Carb — повышенные углеводы для массонабора\n💰 Бюджетный — недорогие продукты (курица, гречка, яйца)\n💪 Массонаборный — профицит 15%, белок 2.2 г/кг, частые приёмы\n🔥 Жиросжигающий — дефицит 20%, белок 2.5 г/кг, клетчатка 35 г',
+      title: '🩺 Белок, почки и клинические модули',
+      body: '• При высокой мышечной массе / приёме креатина креатинин может быть ложно повышен — используйте цистатин C (CKD-EPI Cr-CysC)\n• Все расчёты — самонаблюдение и планирование; при СКФ <60 или стойкой протеинурии обратитесь к врачу.',
     },
   ];
+  const calcInputSt: React.CSSProperties = {
+    width: '100%', minHeight: 44, padding: '8px 10px', borderRadius: 10, fontSize: 12,
+    background: '#18181b', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', boxSizing: 'border-box',
+  };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <ModernHero icon="ℹ️" title="Инфо" subtitle="Полезная информация о питании, гиде и советах." />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ padding: 14, ...modernCardBg }}>
-          <div style={labelSec}>ℹ️ Как работает приложение</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {sections.map((s, i) => {
-              const icon = s.title.split(' ')[0];
-              const titleText = s.title.slice(icon.length + 1);
-              const colors = ['#22c55e', '#3b82f6', '#f59e0b', '#a78bfa', '#f97316', '#06b6d4', '#ef4444', '#8b5cf6'];
-              const col = colors[i % colors.length];
-              return (
-                <div
-                  key={i}
+      <ModernHero icon="ℹ️" title="Инфо и калькуляторы" subtitle="Научная база, 4 быстрых калькулятора с автозаполнением из профиля и переходы в инструменты питания." />
+
+      {/* Быстрые переходы */}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {[
+          { tab: 'diary', label: '📓 Дневник' },
+          { tab: 'individual', label: '🥗 План КБЖУ' },
+          { tab: 'metabolic', label: '🔥 Метаболизм' },
+          { tab: 'kidney', label: '🫘 Почки/белок' },
+          { tab: 'usefulness', label: '🧮 Полезность' },
+          { tab: 'reference', label: '📖 Справочник' },
+        ].map(b => (
+          <button type="button" key={b.tab} onClick={() => navTab(b.tab)} style={{
+            padding: '8px 12px', minHeight: 44, borderRadius: 10, cursor: 'pointer', fontSize: 11, fontWeight: 700,
+            background: 'rgba(0,230,138,0.1)', border: '1px solid rgba(0,230,138,0.25)', color: '#00e68a',
+          }}>{b.label} →</button>
+        ))}
+      </div>
+
+      {/* 4 интерактивных калькулятора */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 8 }}>
+        {/* 1. BMR/TDEE Comparator */}
+        <div style={{ ...modernCardBg, padding: 12 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#00e68a', marginBottom: 8 }}>🔥 BMR / TDEE компаратор</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }}>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Вес (кг)<input type="number" value={cWeight} onChange={e => setCWeight(e.target.value)} style={calcInputSt} /></label>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Рост (см)<input type="number" value={cHeight} onChange={e => setCHeight(e.target.value)} style={calcInputSt} /></label>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Возраст<input type="number" value={cAge} onChange={e => setCAge(e.target.value)} style={calcInputSt} /></label>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Жир (%)<input type="number" value={cBf} onChange={e => setCBf(e.target.value)} style={calcInputSt} /></label>
+          </div>
+          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 8 }}>
+            {(['male', 'female'] as const).map(sx => (
+              <button type="button" key={sx} onClick={() => setCSex(sx)} style={{
+                padding: '6px 10px', minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: 700,
+                background: cSex === sx ? 'rgba(0,230,138,0.18)' : '#202023',
+                border: cSex === sx ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.08)',
+                color: cSex === sx ? '#00e68a' : '#fff',
+              }}>{sx === 'male' ? '♂ М' : '♀ Ж'}</button>
+            ))}
+            {[1.35, 1.55, 1.75].map(m => (
+              <button type="button" key={m} onClick={() => setCPal(m)} style={{
+                padding: '6px 10px', minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: 700,
+                background: cPal === m ? 'rgba(96,165,250,0.18)' : '#202023',
+                border: cPal === m ? '1px solid #60a5fa' : '1px solid rgba(255,255,255,0.08)',
+                color: cPal === m ? '#60a5fa' : '#fff',
+              }}>×{m}</button>
+            ))}
+          </div>
+          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.6, background: '#202023', padding: 8, borderRadius: 10 }}>
+            <div>Миффлин: <b>{bmrMifflin}</b> BMR · <b style={{ color: '#00e68a' }}>{Math.round(bmrMifflin * cPal)}</b> ккал</div>
+            <div>Катч-МакАрдл: <b>{bmrKatch}</b> BMR · <b style={{ color: '#60a5fa' }}>{Math.round(bmrKatch * cPal)}</b> ккал</div>
+            <div>Каннингем: <b>{bmrCunn}</b> BMR · <b style={{ color: '#a78bfa' }}>{Math.round(bmrCunn * cPal)}</b> ккал</div>
+          </div>
+        </div>
+
+        {/* 2. Peri-Workout & Leucine */}
+        <div style={{ ...modernCardBg, padding: 12 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#f97316', marginBottom: 8 }}>⏱ Пери-тренировка и лейцин</div>
+          <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+            {([['low', 'Лёгкая'], ['med', 'Средняя'], ['high', 'Тяжёлая']] as const).map(([id, lbl]) => (
+              <button type="button" key={id} onClick={() => setPeriInt(id)} style={{
+                flex: 1, minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: 700,
+                background: periInt === id ? 'rgba(249,115,22,0.18)' : '#202023',
+                border: periInt === id ? '1px solid #f97316' : '1px solid rgba(255,255,255,0.08)',
+                color: periInt === id ? '#f97316' : '#fff',
+              }}>{lbl}</button>
+            ))}
+          </div>
+          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.65, background: '#202023', padding: 8, borderRadius: 10 }}>
+            <div>До тренировки (за 1.5–2ч): <b>{periPreC} г У</b> + <b>{periProtMeal} г Б</b></div>
+            <div>После тренировки: <b>{periPostC} г У</b> + <b>{periProtMeal} г Б</b></div>
+            <div>Лейцин-порог на приём: <b>1.8–2.5 г</b> (~{Math.round(periProtMeal * 0.08 * 10) / 10} г из {periProtMeal} г Б)</div>
+          </div>
+        </div>
+
+        {/* 3. GL & GI Estimator */}
+        <div style={{ ...modernCardBg, padding: 12 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#3b82f6', marginBottom: 8 }}>🍚 Оценка ГН (Glycemic Load)</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Дост. угл (г)<input type="number" value={glCarbs} onChange={e => setGlCarbs(e.target.value)} style={calcInputSt} /></label>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>ГИ (0–100)<input type="number" value={glGi} onChange={e => setGlGi(e.target.value)} style={calcInputSt} /></label>
+          </div>
+          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.6, background: '#202023', padding: 8, borderRadius: 10 }}>
+            <div>Гликемическая нагрузка приёма: <b style={{ color: glCat.col }}>{glVal}</b></div>
+            <div>Уровень: <b style={{ color: glCat.col }}>{glCat.label}</b></div>
+          </div>
+        </div>
+
+        {/* 4. Electrolyte K:Na & Carb-Load */}
+        <div style={{ ...modernCardBg, padding: 12 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#a78bfa', marginBottom: 8 }}>⚡ Электролиты K:Na и карблоад</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Калий (мг)<input type="number" value={elK} onChange={e => setElK(e.target.value)} style={calcInputSt} /></label>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Натрий (мг)<input type="number" value={elNa} onChange={e => setElNa(e.target.value)} style={calcInputSt} /></label>
+          </div>
+          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.6, background: '#202023', padding: 8, borderRadius: 10 }}>
+            <div>K:Na соотношение: <b style={{ color: knaRatio >= 2 ? '#22c55e' : '#f59e0b' }}>{knaRatio}:1</b> {knaRatio >= 2 ? '(норма ≥2:1)' : '(ниже 2:1)'}</div>
+            <div>Углеводная загрузка (6–8 г/кг): <b>{carbLoadMin}–{carbLoadMax} г/сут</b></div>
+          </div>
+        </div>
+      </div>
+
+      {/* Коллапсируемый научный гид */}
+      <div style={{ padding: 14, ...modernCardBg }}>
+        <div style={labelSec}>ℹ️ Как работает приложение</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {sections.map((s, i) => {
+            const isOpen = openIdx === i;
+            return (
+              <div key={i} style={{ borderRadius: 12, background: '#202023', border: '1px solid rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpenIdx(isOpen ? null : i)}
                   style={{
-                    padding: 12,
-                    borderRadius: 14,
-                    background: '#202023',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                    display: 'flex',
-                    gap: 10,
-                    alignItems: 'flex-start',
+                    width: '100%', minHeight: 44, padding: '10px 12px', background: 'transparent', border: 'none',
+                    color: '#fff', fontSize: 12, fontWeight: 700, textAlign: 'left', cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
                   }}
                 >
-                  <span
-                    style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: 10,
-                      background: col + '18',
-                      border: `1px solid ${col}30`,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: 14,
-                      flexShrink: 0,
-                    }}
-                  >
-                    {icon}
-                  </span>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: '#fff', marginBottom: 4 }}>{titleText}</div>
-                    <div
-                      style={{ fontSize: 9, color: 'rgba(255,255,255,0.75)', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}
-                    >
-                      {s.body}
-                    </div>
+                  <span>{s.title}</span>
+                  <span style={{ fontSize: 10, color: '#00e68a' }}>{isOpen ? '▲' : '▼'}</span>
+                </button>
+                {isOpen && (
+                  <div style={{ padding: '0 12px 12px', fontSize: 11, color: 'rgba(255,255,255,0.82)', lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
+                    {s.body}
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
@@ -4496,19 +5423,33 @@ const InfoTab: React.FC = () => {
 
 const FavoritesTab: React.FC = () => {
   const [favTab, setFavTab] = useState<'products' | 'recipes' | 'plans' | 'stacks'>('products');
+  const [favSearch, setFavSearch] = useState('');
+  const [favNotice, setFavNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const [favs, setFavs] = useState<FavFood[]>(() => resolveFavorites());
   const removeFav = (id: string) => {
     removeFavorite(id);
     setFavs((prev) => prev.filter((f) => f.id !== id));
   };
-  // Рецепты из обеих баз (Кухня + планировщик): раньше вкладка показывала только
-  // `he_recipes`, поэтому рецепт, созданный в планировщике, сюда не попадал.
-  // Перечитываем при переключении вкладки — рецепт могли создать только что.
-  const myRecipes = useMemo<any[]>(() => readUserRecipes(), [favTab]);
-  // FIX button-audit: вкладка читала he_my_plans (планы фарма-поддержки), а
-  // планировщик питания пишет в he_saved_nutrition_plans — сохранённый рацион
-  // здесь не появлялся никогда. Планы питания первыми, старый ключ — фолбэк.
-  // Ккал/дни лежат внутри dayPlan/threeDayPlan/weekPlan — вытаскиваем в поля карточки.
+  const myRecipes = useMemo<any[]>(() => {
+    const userList = readUserRecipes().map((r) => ({ ...r, _isCatalog: false }));
+    try {
+      const starredKeys = new Set(readFavoriteRecipeNames().map((n) => recipeKey(n)));
+      const seen = new Set(userList.map((r) => recipeKey(r.name || '')));
+      const catalogFavs = (getRecipes() as any[])
+        .filter((r) => r?.name && starredKeys.has(recipeKey(r.name)) && !seen.has(recipeKey(r.name)))
+        .map((r) => ({
+          ...r,
+          kcal: r.kcal ?? r.totalMacros?.kcal ?? 0,
+          protein: r.protein ?? r.totalMacros?.protein ?? 0,
+          fat: r.fat ?? r.totalMacros?.fat ?? 0,
+          carbs: r.carbs ?? r.totalMacros?.carbs ?? 0,
+          _isCatalog: true,
+        }));
+      return [...userList, ...catalogFavs];
+    } catch {
+      return userList;
+    }
+  }, [favTab]);
   const savedPlans = useMemo<any[]>(() => {
     const readArr = (key: string): any[] => {
       try {
@@ -4520,7 +5461,12 @@ const FavoritesTab: React.FC = () => {
     };
     const nutritionPlans = readArr('he_saved_nutrition_plans').map((p: any) => ({
       ...p,
-      kcal: Number(p?.dayPlan?.totals?.kcal) || Number(p?.kcal) || 0,
+      kcal:
+        Number(p?.dayPlan?.totals?.kcal) ||
+        Number(p?.threeDayPlan?.days?.[0]?.totals?.kcal) ||
+        Number(p?.weekPlan?.days?.[0]?.totals?.kcal) ||
+        Number(p?.kcal) ||
+        0,
       days: Array.isArray(p?.weekPlan?.days)
         ? p.weekPlan.days.length
         : Array.isArray(p?.threeDayPlan?.days)
@@ -4531,14 +5477,12 @@ const FavoritesTab: React.FC = () => {
     }));
     return nutritionPlans.length > 0 ? nutritionPlans : readArr('he_my_plans');
   }, [favTab]);
-  // FIX (аудит NUT-30): карточки планов были мёртвыми — «сохранённый план»
-  // нельзя было перенести в дневник. Переносим приёмы в выбранную дату.
-  // Повторный тап по непустому дню требует подтверждения (защита от дублей).
   const [pendingPlanKey, setPendingPlanKey] = useState<string | null>(null);
   const applySavedPlan = (plan: any) => {
-    const planDay = plan?.dayPlan || plan;
+    const planDay = plan?.dayPlan || plan?.threeDayPlan?.days?.[0] || plan?.weekPlan?.days?.[0] || plan;
     const meals = Array.isArray(planDay?.meals) ? planDay.meals : [];
     if (meals.length === 0) {
+      setFavNotice({ text: 'В этом плане нет приёмов для переноса', ok: false });
       (window as any).showToast?.('В этом плане нет приёмов для переноса', 'warning');
       return;
     }
@@ -4556,6 +5500,10 @@ const FavoritesTab: React.FC = () => {
       Object.values(existingDay.meals || {}).some((list: any) => Array.isArray(list) && list.length > 0);
     if (hasEntries && pendingPlanKey !== planKey) {
       setPendingPlanKey(planKey);
+      setFavNotice({
+        text: 'В дне уже есть записи — нажмите «＋ В дневник» ещё раз, чтобы добавить план',
+        ok: false,
+      });
       (window as any).showToast?.(
         'В дне уже есть записи — нажмите «＋ В дневник» ещё раз, чтобы добавить план',
         'warning',
@@ -4563,22 +5511,17 @@ const FavoritesTab: React.FC = () => {
       return;
     }
     setPendingPlanKey(null);
-    // Пишем день ОДНИМ write: иначе квота посреди цикла оставляла половину плана.
     const nextMeals: Record<string, any[]> = { ...(existingDay?.meals || {}) };
     let added = 0;
     for (const meal of meals) {
       const label = String(meal?.label || 'Приём пищи').slice(0, 32);
       for (const item of Array.isArray(meal?.items) ? meal.items : []) {
         const name = String(item?.name || '').trim();
-        // Без названия/ккал позицию не переносим: иначе валидатор дневника
-        // отклонит всю запись и пользователь увидит ложную «ошибку квоты».
         if (!name || !Number.isFinite(Number(item?.kcal))) continue;
         const rawQty = Number(item?.amount);
         const qty = Number.isFinite(rawQty) && rawQty > 0 ? Math.max(1, Math.min(2000, Math.round(rawQty))) : 100;
         const factor = qty / 100;
         const food = item?.id ? FOOD_DB.find((f: any) => f.id === String(item.id)) : undefined;
-        // Микро/клетчатка — из FOOD_DB продукта, масштаб на порцию. Без этого
-        // перенесённый план давал ложные дефициты в отчётах/качестве.
         const per100: Record<string, number> = {};
         for (const [key, value] of Object.entries((food as any)?.micros || {})) {
           const n = Number(value);
@@ -4612,17 +5555,21 @@ const FavoritesTab: React.FC = () => {
       }
     }
     if (added === 0) {
+      setFavNotice({ text: 'В этом плане нет позиций для переноса', ok: false });
       (window as any).showToast?.('В этом плане нет позиций для переноса', 'warning');
       return;
     }
     try {
       data[targetDate] = { ...(existingDay || {}), meals: nextMeals };
       writeDiaryV2(data);
+      window.dispatchEvent(new Event('he-diary-updated'));
     } catch {
+      setFavNotice({ text: '❌ Не удалось перенести план в дневник', ok: false });
       (window as any).showToast?.('❌ Не удалось перенести план в дневник', 'warning');
       return;
     }
     const dateNote = targetDate !== localIsoDate() ? ` · ${selectedDateLabel(targetDate)}` : '';
+    setFavNotice({ text: `✅ ${added} поз. добавлено в дневник${dateNote}`, ok: true });
     (window as any).showToast?.(`＋ ${added} поз. → дневник${dateNote}`);
   };
   const [savedStacks] = useState<any[]>(() => {
@@ -4632,11 +5579,34 @@ const FavoritesTab: React.FC = () => {
       return [];
     }
   });
-  // Быстрый путь из «Избранного» в дневник: блюдо целиком (состав + микро),
-  // а не одна строка с итогом. Приём берём из рецепта, по умолчанию — обед.
+  const addFavoriteFoodToDiary = (f: FavFood) => {
+    try {
+      const qty = servingQtyGrams(f) || 100;
+      const factor = qty / 100;
+      const targetDate = readSelectedDiaryDate();
+      addMealEntryV2(targetDate, 'Обед', {
+        foodId: f.id,
+        name: f.name,
+        qty,
+        kcal: Math.round((Number(f.kcal) || 0) * factor),
+        p: Math.round((Number(f.protein) || 0) * factor * 10) / 10,
+        f: Math.round((Number(f.fat) || 0) * factor * 10) / 10,
+        c: Math.round((Number(f.carbs) || 0) * factor * 10) / 10,
+        category: f.category || 'other',
+        ...(f.fiber ? { fiber: Math.round(f.fiber * factor * 10) / 10 } : {}),
+        ...(f.micros ? { micros: f.micros } : {}),
+      });
+      window.dispatchEvent(new Event('he-diary-updated'));
+      setFavNotice({ text: `✅ ${f.name} (${qty}г) → дневник`, ok: true });
+      (window as any).showToast?.(`✅ ${f.name} → Дневник`);
+    } catch {
+      setFavNotice({ text: '⚠ Не удалось добавить в дневник', ok: false });
+    }
+  };
   const addFavoriteRecipeToDiary = (raw: any) => {
     try {
-      const entry = buildRecipeDiaryEntry(customRecipeToRecipe(raw), { custom: true });
+      const isCustom = !raw?._isCatalog;
+      const entry = buildRecipeDiaryEntry(isCustom ? customRecipeToRecipe(raw) : raw, { custom: isCustom });
       const weight = Math.max(10, Math.round(Number(entry.qty) || 100));
       const factor = weight / 100;
       const meal =
@@ -4649,7 +5619,6 @@ const FavoritesTab: React.FC = () => {
               : raw?.meal === 'lunch'
                 ? 'Обед'
                 : 'Приём пищи';
-      // FIX (аудит NUT-37): блюдо из «Избранного» тоже идёт в выбранный день.
       const targetDate = readSelectedDiaryDate();
       addMealEntryV2(targetDate, meal, {
         name: entry.name,
@@ -4662,14 +5631,14 @@ const FavoritesTab: React.FC = () => {
         micros: recipeMicros(entry.recipe?.components || []),
         recipe: entry.recipe,
       });
+      window.dispatchEvent(new Event('he-diary-updated'));
+      const dateNote = targetDate !== localIsoDate() ? ` · ${selectedDateLabel(targetDate)}` : '';
+      setFavNotice({ text: `🍲 ${entry.name} → Дневник (${meal})${dateNote}`, ok: true });
       try {
-        const dateNote = targetDate !== localIsoDate() ? ` · ${selectedDateLabel(targetDate)}` : '';
         (window as any).showToast?.(`🍲 ${entry.name} → Дневник (${meal})${dateNote}`);
-      } catch {
-        /* экран без тост-хоста */
-      }
+      } catch {}
     } catch {
-      /* рецепт без состава — молча не ломаем экран */
+      setFavNotice({ text: '⚠ Рецепт без состава — не удалось добавить', ok: false });
     }
   };
   const catLabels: Record<string, string> = {
@@ -4683,14 +5652,28 @@ const FavoritesTab: React.FC = () => {
     supplement: '💊 Добавки',
     other: '📦 Прочее',
   };
+  const normQ = favSearch.toLowerCase().replace(/ё/g, 'е').trim();
+  const visibleFavs = normQ
+    ? favs.filter((f) => (f.name || '').toLowerCase().replace(/ё/g, 'е').includes(normQ))
+    : favs;
+  const visibleRecipes = normQ
+    ? myRecipes.filter((r) => String(r.name || '').toLowerCase().replace(/ё/g, 'е').includes(normQ))
+    : myRecipes;
+  const visiblePlans = normQ
+    ? savedPlans.filter((p) => String(p.name || p.date || '').toLowerCase().replace(/ё/g, 'е').includes(normQ))
+    : savedPlans;
+  const visibleStacks = normQ
+    ? savedStacks.filter((s) => JSON.stringify(s).toLowerCase().replace(/ё/g, 'е').includes(normQ))
+    : savedStacks;
   const groups: Record<string, FavFood[]> = {};
-  favs.forEach((f) => {
+  visibleFavs.forEach((f) => {
     const g = (f.category && catLabels[f.category]) || '📦 Прочее';
     if (!groups[g]) groups[g] = [];
     groups[g].push(f);
   });
   const pill = (t: string, icon: string, label: string) => (
     <button
+      type="button"
       onClick={() => setFavTab(t as any)}
       aria-pressed={favTab === t}
       style={{
@@ -4714,21 +5697,37 @@ const FavoritesTab: React.FC = () => {
       <ModernHero
         icon="⭐"
         title="Избранное"
-        subtitle="Твои сохранённые продукты и блюда — быстрый доступ к любимому."
+        subtitle="Твои сохранённые продукты, рецепты и планы — быстрый перенос в дневник и корзину."
       />
+      <ModernSearch value={favSearch} onChange={setFavSearch} placeholder="Поиск по избранному…" />
+      {favNotice && (
+        <div
+          role="status"
+          style={{
+            padding: '8px 10px',
+            borderRadius: 10,
+            fontSize: 11,
+            background: favNotice.ok ? 'rgba(0,230,138,0.10)' : 'rgba(245,158,11,0.10)',
+            border: `1px solid ${favNotice.ok ? 'rgba(0,230,138,0.25)' : 'rgba(245,158,11,0.25)'}`,
+            color: favNotice.ok ? '#00e68a' : '#fbbf24',
+          }}
+        >
+          {favNotice.text}
+        </div>
+      )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 12 }}>
-        <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap', padding: '4px 0' }}>
-          {pill('products', '⭐', 'Продукты')}
-          {pill('recipes', '🍳', 'Рецепты')}
-          {pill('plans', '📋', 'Планы')}
-          {pill('stacks', '🧩', 'Стеки')}
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', padding: '4px 0' }}>
+          {pill('products', '⭐', `Продукты (${visibleFavs.length})`)}
+          {pill('recipes', '🍳', `Рецепты (${visibleRecipes.length})`)}
+          {pill('plans', '📋', `Планы (${visiblePlans.length})`)}
+          {pill('stacks', '🧩', `Стеки (${visibleStacks.length})`)}
         </div>
         {favTab === 'products' && (
           <div style={{ padding: 14, ...modernCardBg }}>
-            <div style={labelSec}>⭐ Избранные продукты ({favs.length}/100)</div>
-            {favs.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: 16, color: 'rgba(255,255,255,0.8)', fontSize: 10 }}>
-                Нет избранных. Добавляйте из каталога ⭐.
+            <div style={labelSec}>⭐ Избранные продукты ({visibleFavs.length}/100)</div>
+            {visibleFavs.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: 16, color: 'rgba(255,255,255,0.8)', fontSize: 11 }}>
+                {favs.length === 0 ? 'Нет избранных. Добавляйте из каталога ⭐.' : 'По запросу ничего не найдено.'}
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -4736,10 +5735,10 @@ const FavoritesTab: React.FC = () => {
                   <div key={cat}>
                     <div
                       style={{
-                        fontSize: 9,
+                        fontSize: 10,
                         fontWeight: 700,
                         color: '#f97316',
-                        marginBottom: 2,
+                        marginBottom: 4,
                         padding: '2px 0',
                         borderBottom: '1px solid rgba(249,115,22,0.08)',
                         display: 'flex',
@@ -4748,7 +5747,7 @@ const FavoritesTab: React.FC = () => {
                       }}
                     >
                       {cat}{' '}
-                      <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', fontWeight: 400 }}>
+                      <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.85)', fontWeight: 400 }}>
                         ({items.length})
                       </span>
                     </div>
@@ -4759,6 +5758,7 @@ const FavoritesTab: React.FC = () => {
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
+                          gap: 8,
                           padding: '8px 10px',
                           borderRadius: 14,
                           background: 'linear-gradient(135deg, #202023 0%, #1e1e22 100%)',
@@ -4767,25 +5767,56 @@ const FavoritesTab: React.FC = () => {
                           boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
                         }}
                       >
-                        <div>
-                          <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>{f.name}</div>
-                          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', overflowWrap: 'anywhere' }}>{f.name}</div>
+                          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', marginTop: 2 }}>
                             {f.kcal}ккал • Б{f.protein} Ж{f.fat} У{f.carbs}
                           </div>
                         </div>
-                        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
                           <button
+                            type="button"
+                            onClick={() => addFavoriteFoodToDiary(f)}
+                            aria-label={`Добавить ${f.name} в дневник`}
+                            style={{
+                              minHeight: 44,
+                              padding: '0 10px',
+                              borderRadius: 10,
+                              fontSize: 10,
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                              background: 'rgba(0,230,138,0.12)',
+                              border: '1px solid rgba(0,230,138,0.28)',
+                              color: '#00e68a',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            ＋ В дневник
+                          </button>
+                          <button
+                            type="button"
                             aria-label="В корзину"
-                            onClick={() => addToCart({ name: f.name, kcal: f.kcal, amount: 100, category: f.category })}
+                            onClick={() => {
+                              const ok = addToCart({
+                                name: f.name,
+                                kcal: f.kcal,
+                                amount: servingQtyGrams(f) || 100,
+                                category: f.category,
+                                protein: f.protein,
+                                fat: f.fat,
+                                carbs: f.carbs,
+                              });
+                              setFavNotice({ text: ok ? `🛒 ${f.name} в корзине` : '⚠ Ошибка корзины', ok });
+                            }}
                             style={{
                               width: 44,
                               height: 44,
                               borderRadius: 10,
                               fontSize: 14,
                               cursor: 'pointer',
-                              background: 'rgba(0,230,138,0.12)',
-                              border: '1px solid rgba(0,230,138,0.2)',
-                              color: '#00e68a',
+                              background: 'rgba(96,165,250,0.12)',
+                              border: '1px solid rgba(96,165,250,0.2)',
+                              color: '#60a5fa',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -4794,6 +5825,7 @@ const FavoritesTab: React.FC = () => {
                             🛒
                           </button>
                           <button
+                            type="button"
                             aria-label="Убрать из избранного"
                             onClick={() => removeFav(f.id)}
                             style={{
@@ -4823,13 +5855,13 @@ const FavoritesTab: React.FC = () => {
         )}
         {favTab === 'recipes' && (
           <div style={{ padding: 14, ...modernCardBg }}>
-            <div style={labelSec}>🍳 Сохранённые рецепты ({myRecipes.length})</div>
-            {myRecipes.length === 0 ? (
+            <div style={labelSec}>🍳 Избранные и свои рецепты ({visibleRecipes.length})</div>
+            {visibleRecipes.length === 0 ? (
               <div style={{ textAlign: 'center', padding: 16, color: 'rgba(255,255,255,0.8)', fontSize: 11 }}>
-                Нет рецептов. Создайте в 🍳 Рецепты.
+                Нет рецептов. Создайте или отметьте ★ в 🍳 Рецепты.
               </div>
             ) : (
-              myRecipes.slice(0, 50).map((r, i) => (
+              visibleRecipes.slice(0, 50).map((r, i) => (
                 <div
                   key={i}
                   style={{
@@ -4845,9 +5877,10 @@ const FavoritesTab: React.FC = () => {
                 >
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 11, fontWeight: 600, color: '#fff', overflowWrap: 'anywhere' }}>
+                      {r._isCatalog ? '★ ' : ''}
                       {r.name || 'Рецепт'}
                     </div>
-                    <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.8)' }}>
+                    <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.8)' }}>
                       Ккал: {r.kcal || '—'} • Б{r.protein || 0} Ж{r.fat || 0} У{r.carbs || 0}
                       {r.ingredients?.length ? ` • ${r.ingredients.length} прод.` : ''}
                     </div>
@@ -4879,76 +5912,77 @@ const FavoritesTab: React.FC = () => {
         )}
         {favTab === 'plans' && (
           <div style={{ padding: 14, ...modernCardBg }}>
-            <div style={labelSec}>📋 Сохранённые планы ({savedPlans.length})</div>
-            {savedPlans.length === 0 ? (
+            <div style={labelSec}>📋 Сохранённые планы ({visiblePlans.length})</div>
+            {visiblePlans.length === 0 ? (
               <div style={{ textAlign: 'center', padding: 16, color: 'rgba(255,255,255,0.8)', fontSize: 11 }}>
                 Нет планов. Сохраните в 🥗 План.
               </div>
             ) : (
-              savedPlans.slice(0, 30).map((p, i) => (
-                <div
-                  key={i}
-                  style={{
-                    padding: '8px 10px',
-                    borderRadius: 10,
-                    background: 'linear-gradient(135deg, #202023 0%, #1e1e22 100%)',
-                    border: '1px solid rgba(255,255,255,0.04)',
-                    marginBottom: 4,
-                  }}
-                >
-                  <div style={{ fontSize: 11, fontWeight: 600, color: '#fff' }}>
-                    {p.name || p.date || `План ${i + 1}`}
+              visiblePlans.slice(0, 30).map((p, i) => {
+                const firstDayMeals = (p.dayPlan || p.threeDayPlan?.days?.[0] || p.weekPlan?.days?.[0] || p)?.meals;
+                return (
+                  <div
+                    key={i}
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      background: 'linear-gradient(135deg, #202023 0%, #1e1e22 100%)',
+                      border: '1px solid rgba(255,255,255,0.04)',
+                      marginBottom: 4,
+                    }}
+                  >
+                    <div style={{ fontSize: 11, fontWeight: 600, color: '#fff' }}>
+                      {p.name || p.date || `План ${i + 1}`}
+                    </div>
+                    <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.8)' }}>
+                      {[
+                        p.name && p.date ? p.date : '',
+                        p.kcal ? `${Math.round(p.kcal)} ккал` : '',
+                        p.days ? `${p.days} дн.` : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || '—'}
+                    </div>
+                    {Array.isArray(firstDayMeals) && firstDayMeals.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => applySavedPlan(p)}
+                        style={{
+                          marginTop: 6,
+                          minHeight: 44,
+                          padding: '6px 12px',
+                          borderRadius: 8,
+                          border: '1px solid rgba(0,230,138,0.25)',
+                          background: 'rgba(0,230,138,0.08)',
+                          color: '#00e68a',
+                          fontSize: 11,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        ＋ В дневник
+                      </button>
+                    )}
                   </div>
-                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.8)' }}>
-                    {[
-                      p.name && p.date ? p.date : '',
-                      p.kcal ? `${Math.round(p.kcal)} ккал` : '',
-                      p.days ? `${p.days} дн.` : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' · ') || '—'}
-                  </div>
-                  {Array.isArray((p.dayPlan || p)?.meals) && ((p.dayPlan || p).meals as any[]).length > 0 && (
-                    <button
-                      onClick={() => applySavedPlan(p)}
-                      style={{
-                        marginTop: 6,
-                        // 44 px — ключевое действие (WCAG 2.5.8 / правило репозитория).
-                        minHeight: 44,
-                        padding: '6px 10px',
-                        borderRadius: 8,
-                        border: '1px solid rgba(0,230,138,0.25)',
-                        background: 'rgba(0,230,138,0.08)',
-                        color: '#00e68a',
-                        fontSize: 10,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      ＋ В дневник
-                    </button>
-                  )}
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         )}
         {favTab === 'stacks' && (
           <div style={{ padding: 14, ...modernCardBg }}>
-            <div style={labelSec}>🧩 Сохранённые стеки ({savedStacks.length})</div>
-            {/* FIX (аудит NUT-30): честная подпись — карточки не «мёртвые кнопки»:
-                применение стеков живёт в разделе Бады → Каталог стеков. */}
-            {savedStacks.length > 0 && (
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)', marginBottom: 6, lineHeight: 1.4 }}>
+            <div style={labelSec}>🧩 Сохранённые стеки ({visibleStacks.length})</div>
+            {visibleStacks.length > 0 && (
+              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', marginBottom: 6, lineHeight: 1.4 }}>
                 Наборы, сохранённые из каталога Бадов. Включить стек можно в «Бады → Каталог стеков».
               </div>
             )}
-            {savedStacks.length === 0 ? (
+            {visibleStacks.length === 0 ? (
               <div style={{ textAlign: 'center', padding: 16, color: 'rgba(255,255,255,0.8)', fontSize: 11 }}>
                 Нет стеков. Сохраните в Бады → Готовые стеки.
               </div>
             ) : (
-              savedStacks.map((ids, i) => (
+              visibleStacks.map((ids, i) => (
                 <div
                   key={i}
                   style={{
@@ -4980,7 +6014,8 @@ const NutritionHeroStats: React.FC<{
   targetKcal: number;
   targetProtein: number;
   dishes: number;
-}> = ({ kcal, protein, targetKcal, targetProtein, dishes }) => {
+  waterMl?: number;
+}> = ({ kcal, protein, targetKcal, targetProtein, dishes, waterMl = 0 }) => {
   const kcalPct = targetKcal > 0 ? Math.min(100, Math.round((kcal / targetKcal) * 100)) : 0;
   const pPct = targetProtein > 0 ? Math.min(100, Math.round((protein / targetProtein) * 100)) : 0;
   const bar = (pct: number) => (
@@ -5005,11 +6040,52 @@ const NutritionHeroStats: React.FC<{
         {bar(pPct)}
       </div>
       <div className="nutrition-hero-stat">
-        <span className="nutrition-hero-stat-v">{dishes}</span>
-        <span className="nutrition-hero-stat-l">блюд сегодня</span>
+        <span className="nutrition-hero-stat-v">
+          {dishes}
+          {waterMl > 0 ? ` · ${Math.round(waterMl / 100) / 10}л` : ''}
+        </span>
+        <span className="nutrition-hero-stat-l">{waterMl > 0 ? 'блюд · вода' : 'блюд сегодня'}</span>
       </div>
     </div>
   );
+};
+
+const NUTRITION_NAV_ALIASES: Record<string, { tab: ActiveTab; section: NutritionSection }> = {
+  diary: { tab: 'diary', section: 'diary' },
+  charts: { tab: 'charts', section: 'analytics' },
+  reports: { tab: 'reports', section: 'analytics' },
+  mealplan: { tab: 'mealplan', section: 'ration' },
+  individual: { tab: 'mealplan', section: 'ration' },
+  plan: { tab: 'mealplan', section: 'ration' },
+  favorites: { tab: 'favorites', section: 'ration' },
+  cart: { tab: 'cart', section: 'ration' },
+  peak: { tab: 'peak', section: 'ration' },
+  peak_week: { tab: 'peak', section: 'ration' },
+  taper: { tab: 'peak', section: 'ration' },
+  catalog: { tab: 'catalog', section: 'kitchen' },
+  recipes: { tab: 'recipes', section: 'kitchen' },
+  restaurant: { tab: 'restaurant', section: 'kitchen' },
+  customfood: { tab: 'customfood', section: 'kitchen' },
+  custom_food: { tab: 'customfood', section: 'kitchen' },
+  reference: { tab: 'reference', section: 'analysis' },
+  info: { tab: 'info', section: 'analysis' },
+  usefulness: { tab: 'usefulness', section: 'analysis' },
+  metabolic: { tab: 'metabolic', section: 'analysis' },
+  proteinkidney: { tab: 'proteinkidney', section: 'analysis' },
+  protein_kidney: { tab: 'proteinkidney', section: 'analysis' },
+  kidney: { tab: 'proteinkidney', section: 'analysis' },
+  planreport: { tab: 'planreport', section: 'analysis' },
+  plan_report: { tab: 'planreport', section: 'analysis' },
+  organload: { tab: 'organload', section: 'analysis' },
+  organ_load: { tab: 'organload', section: 'analysis' },
+  periodization: { tab: 'periodization', section: 'analysis' },
+  overview: { tab: 'overview', section: 'overview' },
+  progress: { tab: 'progress', section: 'all' },
+  nutria: { tab: 'nutria', section: 'all' },
+  advisor: { tab: 'nutria', section: 'all' },
+  visualize: { tab: 'visualize', section: 'all' },
+  achievements: { tab: 'achievements', section: 'all' },
+  quests: { tab: 'quests', section: 'all' },
 };
 
 export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab }) => {
@@ -5216,17 +6292,28 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
     } catch {}
   }, []);
 
-  useEffect(() => {
-    if (initialSubTab === 'diary') {
-      setTab('diary');
+  const navigateToNutritionTab = React.useCallback((rawTarget: unknown) => {
+    const rawKey = String(rawTarget || '').trim();
+    if (!rawKey) return;
+    if (rawKey === 'peri') {
+      try {
+        localStorage.setItem('he_plan_active_tab', 'peri');
+      } catch {}
+      setTab('mealplan');
       setPage('tabs');
-      setNutritionSection('diary');
-    } else if (initialSubTab === 'reports') {
-      setTab('reports');
-      setPage('tabs');
-      setNutritionSection('analytics');
+      setNutritionSection('ration');
+      return;
     }
-  }, [initialSubTab]);
+    const resolved = NUTRITION_NAV_ALIASES[rawKey];
+    if (!resolved) return;
+    setTab(resolved.tab);
+    setPage('tabs');
+    setNutritionSection(resolved.section);
+  }, []);
+
+  useEffect(() => {
+    if (initialSubTab) navigateToNutritionTab(initialSubTab);
+  }, [initialSubTab, navigateToNutritionTab]);
 
   // B3: Reload diary data from localStorage when NutritionDiary reports changes
   const reloadDiary = () => {
@@ -5313,28 +6400,25 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
   // Мост из глубины плана на верхние табы (напр. «🏁 Настроить тапер» в Настройках → топ-таб Тапер).
   // Поднятие провайдера разорвало прямой setPlanTab('peak') — событие чинит навигацию без связности.
   useEffect(() => {
-    const handler = (e: Event) => {
+    const onOpenTab = (e: Event) => {
       try {
-        let tab = (e as CustomEvent<string>).detail as ActiveTab;
-        if (!tab) return;
-        // Пери-воркаут переехал подвкладкой в планировщик (Настройки → План → Пери-воркаут):
-        // старые диплинки открывают «Мой рацион» с уже выставленной подвкладкой.
-        if ((tab as string) === 'peri') {
-          try {
-            localStorage.setItem('he_plan_active_tab', 'peri');
-          } catch {}
-          tab = 'mealplan';
-        }
-        setTab(tab);
-        setPage('tabs');
-        if (tab === 'peak') setNutritionSection('ration');
-        else if (tab === 'planreport' || tab === 'organload' || tab === 'periodization' || tab === 'proteinkidney')
-          setNutritionSection('analysis');
+        navigateToNutritionTab((e as CustomEvent<string>).detail);
       } catch {}
     };
-    window.addEventListener('nutrition-open-tab', handler as EventListener);
-    return () => window.removeEventListener('nutrition-open-tab', handler as EventListener);
-  }, []);
+    const onNutNav = (e: Event) => {
+      try {
+        const detail = (e as CustomEvent<any>).detail;
+        const targetTab = typeof detail === 'string' ? detail : detail?.tab;
+        if (targetTab) navigateToNutritionTab(targetTab);
+      } catch {}
+    };
+    window.addEventListener('nutrition-open-tab', onOpenTab as EventListener);
+    window.addEventListener('he-nut-nav', onNutNav as EventListener);
+    return () => {
+      window.removeEventListener('nutrition-open-tab', onOpenTab as EventListener);
+      window.removeEventListener('he-nut-nav', onNutNav as EventListener);
+    };
+  }, [navigateToNutritionTab]);
 
   // Daily aggregates: group food entries by date for correct weekly averages and charts
   const dailyAggregates = useMemo(() => {
@@ -5455,8 +6539,12 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
     const p = s?.personal;
     const tr = s?.training;
     if (!p?.weight) return { kcal: 2500, protein: 160, fats: 70, carbs: 300 };
-    const pal = derivePAL(tr?.daysPerWeek, tr?.minutesPerSession);
-    const goal = tr?.primaryGoal || 'maintenance';
+    const steps = Number(s?.lifestyle?.dailySteps ?? tr?.dailySteps) || 0;
+    const pal = Math.min(
+      1.9,
+      derivePAL(tr?.daysPerWeek, tr?.minutesPerSession) + (steps >= 12000 ? 0.08 : steps >= 8000 ? 0.04 : 0),
+    );
+    const goal = s?.goals?.primaryGoal || s?.lifestyle?.goal || tr?.primaryGoal || 'maintenance';
     try {
       const t = calcNutrition({
         weightKg: p.weight,
@@ -5471,6 +6559,67 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
       return { kcal: 2500, protein: 160, fats: 70, carbs: 300 };
     }
   }, [linked.profile, planTargetsSnapshot, customTargetsSnapshot]);
+
+  const todayWaterMl = useMemo(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('he_water_log') || '[]');
+      if (!Array.isArray(raw)) return 0;
+      const row = raw.find((w: any) => w?.date === todayIso);
+      return Number(row?.amountMl) || 0;
+    } catch {
+      return 0;
+    }
+  }, [todayIso, foodEntries]);
+
+  const v2AdjustmentChips = useMemo(() => {
+    if (tab !== 'mealplan') return [] as string[];
+    const nv2 = getNutritionV2Data();
+    const s: any = linked.profile?.settings;
+    let v2Result: { adjustment: number } | null = null;
+    if (s) {
+      const p = s.personal || {};
+      const tr = s.training || {};
+      const rawGoal = s?.goals?.primaryGoal || s?.lifestyle?.goal || tr.primaryGoal || 'maintenance';
+      const engineGoal =
+        (
+          {
+            mass: 'bulk',
+            strength: 'strength',
+            fat_loss: 'cut',
+            cutting: 'cut',
+            maintenance: 'maintenance',
+            recomposition: 'recomp',
+          } as any
+        )[rawGoal] || 'maintenance';
+      const steps = Number(s?.lifestyle?.dailySteps ?? tr?.dailySteps) || 0;
+      const pal = Math.min(
+        1.9,
+        derivePAL(tr?.daysPerWeek, tr?.minutesPerSession) + (steps >= 12000 ? 0.08 : steps >= 8000 ? 0.04 : 0),
+      );
+      try {
+        v2Result = calcNutritionV2({
+          weightKg: p.weight || 80,
+          heightCm: p.height || 175,
+          age: p.age || 30,
+          sex: p.sex || 'male',
+          pal,
+          goal: engineGoal,
+          bodyFatPercent: p.bodyFat,
+        });
+      } catch {
+        v2Result = null;
+      }
+    }
+    const active: string[] = [];
+    if (nv2.lazyDayActive) active.push('🛋 Ленивый день');
+    if (nv2.cravingMode) active.push('🍬 Хочу сладкое');
+    if (nv2.compensationActive) active.push(`⚖ Компенсация ${nv2.compensationRemaining}ккал`);
+    if (nv2.hungryLevel > 7) active.push('🔴 Высокий голод');
+    if (nv2.metabolicAdaptation > 0) active.push(`📉 Адаптация -${Math.round(nv2.metabolicAdaptation * 100)}%`);
+    if (v2Result && v2Result.adjustment !== 0)
+      active.push(`📊 TDEE корр. ${v2Result.adjustment > 0 ? '+' : ''}${v2Result.adjustment}ккал`);
+    return active;
+  }, [tab, linked.profile, foodEntries]);
 
   // B2: Build meal visualizer items from saved day plan or today's diary
   const visualizerItems = useMemo(() => {
@@ -5528,11 +6677,17 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
               weight={(linked.profile?.settings as any)?.personal?.weight}
               age={(linked.profile?.settings as any)?.personal?.age}
               sex={(linked.profile?.settings as any)?.personal?.sex}
-              goal={(linked.profile?.settings as any)?.goals?.primaryGoal || 'maintenance'}
+              goal={
+                (linked.profile?.settings as any)?.goals?.primaryGoal ||
+                (linked.profile?.settings as any)?.lifestyle?.goal ||
+                (linked.profile?.settings as any)?.training?.primaryGoal ||
+                'maintenance'
+              }
               activityLevel={(() => {
                 // FIX (аудит NUT-17): карточка качества судилась по «maintain/moderate» для всех.
-                const st = (linked.profile?.settings as any)?.training;
-                const steps = Number(st?.dailySteps) || 0;
+                const settingsAny = linked.profile?.settings as any;
+                const st = settingsAny?.training;
+                const steps = Number(settingsAny?.lifestyle?.dailySteps ?? st?.dailySteps) || 0;
                 const days = Number(st?.daysPerWeek) || 0;
                 return steps >= 10000 || days >= 5 ? 'high' : steps >= 5000 || days >= 3 ? 'moderate' : 'low';
               })()}
@@ -5804,10 +6959,48 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
           </h1>
           <p
             className="nutrition-hero-sub"
-            style={{ fontSize: 11, color: '#fff', margin: '0 0 14px', textShadow: '0 1px 8px rgba(0,0,0,0.8)' }}
+            style={{ fontSize: 11, color: '#fff', margin: '0 0 10px', textShadow: '0 1px 8px rgba(0,0,0,0.8)' }}
           >
             Рекомендации и составление рациона под указанные параметры
           </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="nutrition-hero-quick-btn"
+              onClick={() => {
+                setPage('tabs');
+                setNutritionSection('diary');
+                setTab('diary');
+              }}
+              style={{
+                minHeight: 44,
+                padding: '8px 14px',
+                borderRadius: 12,
+                border: '1px solid rgba(0,230,138,0.35)',
+                background: 'rgba(0,230,138,0.16)',
+                color: '#00e68a',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+                backdropFilter: 'blur(6px)',
+              }}
+            >
+              ＋ Записать приём
+            </button>
+            {!isNativeApp() && (
+              <span
+                style={{
+                  fontSize: 11,
+                  color: 'rgba(255,255,255,0.88)',
+                  textShadow: '0 1px 6px rgba(0,0,0,0.85)',
+                  fontWeight: 600,
+                }}
+              >
+                Сегодня: {Math.round(todayKcal)}/{macroTargets.kcal} ккал | Б {Math.round(todayProtein)}/{macroTargets.protein}г
+                {todayWaterMl > 0 ? ` | 💧 ${todayWaterMl} мл` : ''}
+              </span>
+            )}
+          </div>
           {isNativeApp() && (
             <NutritionHeroStats
               kcal={todayKcal}
@@ -5815,6 +7008,7 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
               targetKcal={macroTargets.kcal}
               targetProtein={macroTargets.protein}
               dishes={todayEntries.length}
+              waterMl={todayWaterMl}
             />
           )}
           <div className="nutrition-hero-cards" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -5896,7 +7090,7 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                   >
                     {card.title}
                   </div>
-                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.8)' }}>{card.desc}</div>
+                  <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.85)' }}>{card.desc}</div>
                 </div>
                 <span style={{ color: card.color, fontSize: 16, opacity: 0.5 }}>→</span>
               </button>
@@ -6243,9 +7437,6 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                 </div>
               </div>
             ))}
-            {/* FIX button-audit: CustomProducts.tsx нигде не смонтирован, его
-                store he_custom_products никто не читает — подключать нечего:
-                «свои продукты» открывает чип customfood (NutritionCustomFood). */}
             <div style={{ marginTop: 4 }}>
               <div
                 style={{
@@ -6307,79 +7498,35 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
       )}
 
       {/* V2 adjustments bar — shows on mealplan tab */}
-      {tab === 'mealplan' &&
-        (function () {
-          const nv2 = getNutritionV2Data();
-          const s: any = linked.profile?.settings;
-          const v2Result = (() => {
-            if (!s) return null;
-            const p = s.personal || {};
-            const tr = s.training || {};
-            try {
-              const engineGoal =
-                (
-                  {
-                    mass: 'bulk',
-                    strength: 'strength',
-                    fat_loss: 'cut',
-                    cutting: 'cut',
-                    maintenance: 'maintenance',
-                    recomposition: 'recomp',
-                  } as any
-                )[tr.primaryGoal || 'maintenance'] || 'maintenance';
-              return calcNutritionV2({
-                weightKg: p.weight || 80,
-                heightCm: p.height || 175,
-                age: p.age || 30,
-                sex: p.sex || 'male',
-                pal: derivePAL(tr?.daysPerWeek, tr?.minutesPerSession),
-                goal: engineGoal,
-                bodyFatPercent: p.bodyFat,
-              });
-            } catch {
-              return null;
-            }
-          })();
-          const active: string[] = [];
-          if (nv2.lazyDayActive) active.push('🛋 Ленивый день');
-          if (nv2.cravingMode) active.push('🍬 Хочу сладкое');
-          if (nv2.compensationActive) active.push(`⚖ Компенсация ${nv2.compensationRemaining}ккал`);
-          if (nv2.hungryLevel > 7) active.push('🔴 Высокий голод');
-          if (nv2.metabolicAdaptation > 0) active.push(`📉 Адаптация -${Math.round(nv2.metabolicAdaptation * 100)}%`);
-          if (v2Result && v2Result.adjustment !== 0)
-            active.push(`📊 TDEE корр. ${v2Result.adjustment > 0 ? '+' : ''}${v2Result.adjustment}ккал`);
-
-          if (active.length === 0) return null;
-          return (
-            <div
+      {tab === 'mealplan' && v2AdjustmentChips.length > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            gap: 4,
+            padding: '4px 8px',
+            overflowX: 'auto',
+            scrollbarWidth: 'none',
+            flexShrink: 0,
+          }}
+        >
+          {v2AdjustmentChips.map((a, i) => (
+            <span
+              key={i}
               style={{
-                display: 'flex',
-                gap: 3,
                 padding: '4px 8px',
-                overflowX: 'auto',
-                scrollbarWidth: 'none',
-                flexShrink: 0,
+                borderRadius: 6,
+                fontSize: 10,
+                background: 'rgba(var(--nut-accent-rgb, 0,230,138),0.1)',
+                color: 'var(--nut-accent, #00e68a)',
+                border: '1px solid rgba(var(--nut-accent-rgb, 0,230,138),0.2)',
+                whiteSpace: 'nowrap',
               }}
             >
-              {active.map((a, i) => (
-                <span
-                  key={i}
-                  style={{
-                    padding: '4px 8px',
-                    borderRadius: 6,
-                    fontSize: 9,
-                    background: 'rgba(var(--nut-accent-rgb, 0,230,138),0.1)',
-                    color: 'var(--nut-accent, #00e68a)',
-                    border: '1px solid rgba(var(--nut-accent-rgb, 0,230,138),0.2)',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {a}
-                </span>
-              ))}
-            </div>
-          );
-        })()}
+              {a}
+            </span>
+          ))}
+        </div>
+      )}
 
       <div
         className="nutrition-tabs-body"

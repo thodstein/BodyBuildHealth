@@ -33,7 +33,7 @@ export const ModernHero: React.FC<{ icon: string; title: string; subtitle: strin
         <div style={{ fontSize:18, fontWeight:800, color:'#fff', letterSpacing:-0.4, display:'flex', alignItems:'center', gap:8 }}>
           <span style={{ width:36, height:36, borderRadius:10, background:`linear-gradient(135deg, ${NUT_ACC}, var(--accent-2, #00c8a0))`, display:'flex', alignItems:'center', justifyContent:'center', color:'var(--accent-contrast, #000)', boxShadow:`0 4px 12px ${nutA(0.25)}` }}>{HERO_ICONS[icon] ? <NativeIcon name={HERO_ICONS[icon]} size={18} /> : icon}</span>
           {title}
-          {count !== undefined && <span style={{ fontSize:9, fontWeight:700, padding:'3px 7px', borderRadius:999, background: nutA(0.14), color: NUT_ACC, border:`1px solid ${nutA(0.25)}` }}>{count}</span>}
+          {count !== undefined && <span style={{ fontSize:10, fontWeight:700, padding:'3px 7px', borderRadius:999, background: nutA(0.14), color: NUT_ACC, border:`1px solid ${nutA(0.25)}` }}>{count}</span>}
         </div>
         <div style={{ fontSize:11, color:'#fff', marginTop:4, lineHeight:1.4, maxWidth:480 }}>{subtitle}</div>
       </div>
@@ -43,9 +43,9 @@ export const ModernHero: React.FC<{ icon: string; title: string; subtitle: strin
       <div style={{ display:'grid', gridTemplateColumns:`repeat(${stats.length},1fr)`, gap:8, marginTop:12 }}>
         {stats.map(s => (
           <div key={s.k} style={{ background:s.bg, border:`1px solid ${s.col}18`, borderRadius:12, padding:'8px 10px', textAlign:'center' as const }}>
-            <div style={{ fontSize:8, color:'#fff', letterSpacing:0.3, textTransform:'uppercase' as const, fontWeight:600 }}>{s.k}</div>
+            <div style={{ fontSize:10, color:'#fff', letterSpacing:0.3, textTransform:'uppercase' as const, fontWeight:600 }}>{s.k}</div>
             <div style={{ fontSize:18, fontWeight:800, color:s.col, marginTop:2 }}>{s.v}</div>
-            <div style={{ fontSize:8, color:'#fff' }}>{s.sub}</div>
+            <div style={{ fontSize:10, color:'#fff' }}>{s.sub}</div>
           </div>
         ))}
       </div>
@@ -55,7 +55,8 @@ export const ModernHero: React.FC<{ icon: string; title: string; subtitle: strin
 
 export const ModernPill: React.FC<{ active: boolean; onClick: () => void; children: React.ReactNode; accent?: string }> = ({ active, onClick, children, accent }) => (
   <button onClick={onClick} className="modern-pill" data-active={active} style={{
-    padding:'6px 12px', borderRadius:999, fontSize:11, cursor:'pointer', fontWeight: active ? 700 : 500, whiteSpace:'nowrap' as const, transition:'all 0.15s',
+    padding:'8px 12px', minHeight:44, borderRadius:999, fontSize:11, cursor:'pointer', fontWeight: active ? 700 : 500, whiteSpace:'nowrap' as const, transition:'all 0.15s',
+    display:'inline-flex', alignItems:'center', justifyContent:'center',
     border: active ? `1px solid ${accent || NUT_ACC}` : '1px solid rgba(255,255,255,0.07)',
     background: active ? (accent ? `${accent}18` : `linear-gradient(135deg, ${nutA(0.18)}, ${nutA(0.12)})`) : '#202023',
     color: active ? (accent || NUT_ACC) : '#fff',
@@ -65,8 +66,8 @@ export const ModernPill: React.FC<{ active: boolean; onClick: () => void; childr
 
 export const ModernSearch: React.FC<{ value: string; onChange: (v:string)=>void; placeholder: string }> = ({ value, onChange, placeholder }) => (
   <div className="modern-search" style={{ position:'relative' }}>
-    <span style={{ position:'absolute', left:12, top:'50%', transform:'translateY(-50%)', display:'inline-flex', color:'rgba(255,255,255,0.35)' }}><NativeIcon name="search" size={13} /></span>
-    <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} style={{ ...modernInputStyle, paddingLeft:36, paddingRight: value ? 36 : 14, background:'#202023' }} />
-    {value && <button onClick={() => onChange('')} style={{ position:'absolute', right:10, top:'50%', transform:'translateY(-50%)', width:22, height:22, borderRadius:999, border:'1px solid rgba(255,255,255,0.08)', background:'rgba(255,255,255,0.06)', color:'rgba(255,255,255,0.6)', cursor:'pointer', fontSize:10 }}>✕</button>}
+    <span style={{ position:'absolute', left:12, top:'50%', transform:'translateY(-50%)', display:'inline-flex', color:'rgba(255,255,255,0.45)' }}><NativeIcon name="search" size={14} /></span>
+    <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} style={{ ...modernInputStyle, minHeight:44, paddingLeft:36, paddingRight: value ? 46 : 14, background:'#202023' }} />
+    {value && <button type="button" onClick={() => onChange('')} aria-label="Очистить поиск" style={{ position:'absolute', right:2, top:'50%', transform:'translateY(-50%)', minWidth:44, minHeight:44, borderRadius:999, border:'none', background:'transparent', color:'rgba(255,255,255,0.8)', cursor:'pointer', fontSize:13, fontWeight:700, display:'flex', alignItems:'center', justifyContent:'center' }}>✕</button>}
   </div>
 );
