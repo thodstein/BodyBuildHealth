@@ -26,6 +26,11 @@ import {
   type SessionActual,
 } from '../training-heat.engine';
 import { localIsoDate, shiftIsoDate } from '../../core/local-date';
+import {
+  buildActualMapFromWorkoutLogs,
+  buildPlannedMapFromBridgeSessions,
+  generateTrainingCalendar,
+} from '../training-calendar.engine';
 
 const TODAY = '2026-12-13'; // воскресенье
 const training4 = { daysPerWeek: 4, schedule: null } as any;
@@ -455,6 +460,24 @@ describe('факт из журнала', () => {
     expect(map.get('2026-12-07')?.volume).toBe(3000);
   });
 
+  it('ручная отметка из журнала (cal_man_ / split=manual / manual) сохраняет флаг manual', () => {
+    const map = actualByDateFromWorkouts([
+      { id: 'cal_man_2026-12-09', date: '2026-12-09', split: 'manual', exercises: [] },
+      { date: '2026-12-10', manual: true, exercises: [] },
+    ]);
+    expect(map.get('2026-12-09')?.manual).toBe(true);
+    expect(map.get('2026-12-10')?.manual).toBe(true);
+    // Без флага manual день плана с sets=0 считался бы «пропущенным».
+    const sessions = buildPlanSessions({
+      days: [day('Д1', 'Жим', 2)],
+      startDate: '2026-12-07',
+      training: null,
+      actualByDate: map,
+      today: '2026-12-13',
+    });
+    expect(sessions.find((s) => s.date === '2026-12-09')?.status).toBe('done');
+  });
+
   it('мусор на входе — пустая карта, а не падение', () => {
     expect(actualByDateFromWorkouts(null).size).toBe(0);
     expect(actualByDateFromWorkouts('nope').size).toBe(0);
@@ -507,6 +530,23 @@ describe('ручные отметки календаря', () => {
     expect(heat.compliance).toBe(0);
   });
 
+  it('пустой слот без содержания не попадает в корзину done, даже если в дату была тренировка', () => {
+    const emptySlot = {
+      dayIndex: 0,
+      date: '2026-12-10',
+      label: 'Отдых',
+      exerciseCount: 0,
+      sets: 0,
+      volume: 0,
+      durationMin: null,
+      exercises: [],
+      actual: { date: '2026-12-10', sets: 4, volume: 2000, durationMin: 60, exercises: 1 },
+      status: 'done',
+      hasContent: false,
+    } as any;
+    expect(classifyPlanSessions([emptySlot], '2026-12-13').done).toHaveLength(0);
+  });
+
   it('день недели считает ручную отметку сессией, но не подходами', () => {
     const cells = buildWeekHeat({
       weekStart: '2026-12-07',
@@ -520,6 +560,140 @@ describe('ручные отметки календаря', () => {
     expect(thursday.sessions).toBe(1);
     expect(thursday.sets).toBe(0);
     expect(thursday.intensity).toBe(0);
+  });
+});
+
+describe('единый compliance: хаб ↔ календарь', () => {
+  const DATE = '2026-12-10';
+  const RANGE = { start: '2026-12-01', end: '2026-12-31' } as const;
+  const plannedExercise = {
+    name: 'Присед',
+    // 4 подхода × (25 кг × 4 повтора) = 400 кг тоннажа.
+    targetSets: Array.from({ length: 4 }, () => ({ weight: 25, reps: 4 })),
+  };
+
+  const calendarDay = (actualSets: number, actualVolume: number) => {
+    const planned = buildPlannedMapFromBridgeSessions(
+      [
+        {
+          date: DATE,
+          focus: 'Низ',
+          exercises: [{ exerciseName: 'Присед' }],
+          totalSets: 4,
+          totalVolume: 400,
+        },
+      ],
+      RANGE.start,
+      RANGE.end,
+    );
+    const actual = buildActualMapFromWorkoutLogs(
+      [
+        {
+          date: DATE,
+          duration: 60,
+          exercises: [
+            {
+              exerciseName: 'Присед',
+              sets: Array.from({ length: actualSets }, () => ({})),
+              totalVolume: actualVolume,
+            },
+          ],
+        },
+      ],
+      RANGE.start,
+      RANGE.end,
+    );
+    return generateTrainingCalendar(2026, 11, planned, actual)
+      .weeks.flat()
+      .find((day) => day.date === DATE);
+  };
+
+  const hubSession = (actualSets: number, actualVolume: number) => {
+    const sessions = buildPlanSessions({
+      days: [{ date: DATE, label: 'Низ', exercises: [plannedExercise] }],
+      startDate: '2026-12-07',
+      training: null,
+      actualByDate: new Map([
+        [DATE, { date: DATE, sets: actualSets, volume: actualVolume, durationMin: 60, exercises: 1 }],
+      ]),
+      today: '2026-12-13',
+    });
+    return sessions.find((session) => session.date === DATE)!;
+  };
+
+  it('все подходы при половине тоннажа — done в обоих движках (подходы важнее тоннажа)', () => {
+    // Старый календарь смотрел на тоннаж (50 % → partial), хаб — на подходы (100 % → done).
+    const hub = hubSession(4, 200);
+    const calendar = calendarDay(4, 200);
+    expect(hub.sets).toBe(4);
+    expect(hub.volume).toBe(400);
+    expect(hub.status).toBe('done');
+    expect(calendar?.status).toBe('done');
+    expect(calendar?.compliance).toBe(100);
+  });
+
+  it('половина подходов при полном тоннаже — partial в обоих движках', () => {
+    // Старый календарь давал 100 % по тоннажу (done), хаб — 50 % по подходам (partial).
+    const hub = hubSession(2, 400);
+    const calendar = calendarDay(2, 400);
+    expect(hub.status).toBe('partial');
+    expect(calendar?.status).toBe('partial');
+    expect(calendar?.compliance).toBe(50);
+  });
+
+  it('агрегат compliance совпадает при частичном дне: partial в знаменателе, не в числителе', () => {
+    const actualDay: SessionActual = { date: DATE, sets: 2, volume: 400, durationMin: 60, exercises: 1 };
+    const sessions = buildPlanSessions({
+      days: [{ date: DATE, label: 'Низ', exercises: [plannedExercise] }],
+      startDate: '2026-12-07',
+      training: null,
+      actualByDate: new Map([[DATE, actualDay]]),
+      today: '2026-12-13',
+    });
+    const heatMonth = buildMonthHeat({
+      year: 2026,
+      month: 11,
+      sessions,
+      actualByDate: new Map([[DATE, actualDay]]),
+      today: '2026-12-13',
+    });
+    const planned = buildPlannedMapFromBridgeSessions(
+      [
+        {
+          date: DATE,
+          focus: 'Низ',
+          exercises: [{ exerciseName: 'Присед' }],
+          totalSets: 4,
+          totalVolume: 400,
+        },
+      ],
+      RANGE.start,
+      RANGE.end,
+    );
+    const actualMap = buildActualMapFromWorkoutLogs(
+      [
+        {
+          date: DATE,
+          duration: 60,
+          exercises: [
+            {
+              exerciseName: 'Присед',
+              sets: Array.from({ length: 2 }, () => ({})),
+              totalVolume: 400,
+            },
+          ],
+        },
+      ],
+      RANGE.start,
+      RANGE.end,
+    );
+    const cal = generateTrainingCalendar(2026, 11, planned, actualMap);
+    // Частичный день не «выполнен»: 0 из 1 наступившего дня у обоих движков.
+    expect(heatMonth.doneSessions).toBe(0);
+    expect(heatMonth.compliance).toBe(0);
+    expect(cal.compliance).toBe(0);
+    const weekSummary = cal.weekSummaries.find((week) => week.days.some((day) => day.date === DATE));
+    expect(weekSummary?.compliance).toBe(0);
   });
 });
 

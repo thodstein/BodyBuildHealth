@@ -39,7 +39,7 @@ const completedPast = () =>
       {
         date: '2026-12-10',
         duration: 60,
-        exercises: [{ exerciseName: 'Присед', sets: [{}], totalVolume: 300 }],
+        exercises: [{ exerciseName: 'Присед', sets: [{}, {}, {}], totalVolume: 300 }],
       },
     ],
     RANGE.start,

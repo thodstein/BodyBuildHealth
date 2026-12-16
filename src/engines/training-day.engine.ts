@@ -190,12 +190,14 @@ function normalizePlanWeekdays(values: unknown, planDays: number): number[] | nu
 export function planDayHasContent(day: { exercises?: unknown } | null | undefined): boolean {
   const exercises = Array.isArray(day?.exercises) ? day!.exercises : [];
   return (exercises as any[]).some((exercise) => {
-    const sets = Array.isArray(exercise?.targetSets)
-      ? exercise.targetSets
-      : Array.isArray(exercise?.sets)
-        ? exercise.sets
-        : [];
-    return sets.length > 0;
+    if (!exercise || typeof exercise !== 'object') return false;
+    if (Array.isArray(exercise.targetSets) && exercise.targetSets.length > 0) return true;
+    if (Array.isArray(exercise.sets) && exercise.sets.length > 0) return true;
+    // Legacy-микроцикл хранит число подходов числом (`sets: 4`), а не массивом:
+    // без этого день с 4×8 считался «пустым слотом».
+    if (exercise.sets == null || typeof exercise.sets === 'boolean') return false;
+    const numericSets = Number(exercise.sets);
+    return Number.isFinite(numericSets) && numericSets > 0;
   });
 }
 

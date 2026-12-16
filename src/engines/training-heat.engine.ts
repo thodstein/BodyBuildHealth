@@ -26,6 +26,7 @@ import {
   planDatesForIndexes,
   type TrainingSettingsLike,
 } from './training-day.engine';
+import { calcCompliance, complianceStatus } from './training-compliance.engine';
 
 /** Статус календарного дня относительно плана и факта. */
 export type HeatDayStatus = 'done' | 'partial' | 'missed' | 'planned' | 'today' | 'rest';
@@ -176,6 +177,10 @@ export const WEEKDAY_LABELS_RU = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'
 
 /** Сырая тренировка из журнала: `WorkoutSession`, `ActiveSession` или `WorkoutLog`. */
 export interface RawWorkoutLike {
+  id?: unknown;
+  /** Ручная отметка календаря (`manualVirtualLog`): факт без объёма. */
+  manual?: unknown;
+  split?: unknown;
   date?: unknown;
   totalSets?: unknown;
   totalVolume?: unknown;
@@ -199,6 +204,12 @@ export function actualByDateFromWorkouts(items: unknown): Map<string, SessionAct
   for (const item of list) {
     const date = typeof item?.date === 'string' ? item.date.slice(0, 10) : '';
     if (!isIsoDate(date)) continue;
+    // Ручная отметка — подтверждение факта без объёма: без флага `manual`
+    // агрегат давал sets=0/volume=0, и плановый день становился «пропущенным».
+    const manual =
+      item?.manual === true ||
+      item?.split === 'manual' ||
+      (typeof item?.id === 'string' && item.id.startsWith('cal_man_'));
     const exercises = Array.isArray(item?.exercises) ? (item!.exercises as any[]) : [];
     let sets = num(item?.totalSets);
     let volume = num(item?.totalVolume);
@@ -225,6 +236,7 @@ export function actualByDateFromWorkouts(items: unknown): Map<string, SessionAct
       // затирает первую (поле публичное, хоть UI его пока и не показывает).
       durationMin: Math.round((num(item?.durationMin) || num(item?.duration) || 0) + (prev?.durationMin ?? 0)),
       exercises: exercises.length + (prev?.exercises ?? 0),
+      ...(manual || prev?.manual ? { manual: true } : {}),
     });
   }
   return map;
@@ -286,8 +298,12 @@ export function planExerciseRows(day: PlanDayLike | null | undefined): PlanExerc
   const rows: PlanExerciseRow[] = [];
   for (const exercise of raw) {
     if (!exercise || typeof exercise !== 'object') continue;
-    const targets = Array.isArray(exercise.targetSets) ? exercise.targetSets : [];
-    const legacySets = int(exercise.sets, 0, 40, 0);
+    // `sets` массивом — тоже форма подходов (старые payload'ы), как и
+    // `targetSets`; числовой `sets` разворачивается в N одинаковых подходов ниже.
+    const targetSets = Array.isArray(exercise.targetSets) ? exercise.targetSets : [];
+    const legacySetList = Array.isArray(exercise.sets) ? exercise.sets : [];
+    const targets = targetSets.length > 0 ? targetSets : legacySetList;
+    const legacySets = legacySetList.length > 0 ? 0 : int(exercise.sets, 0, 40, 0);
     const sets = targets.length > 0 ? targets.length : legacySets;
 
     const readRir = (value: unknown): number | null => {
@@ -300,12 +316,12 @@ export function planExerciseRows(day: PlanDayLike | null | undefined): PlanExerc
     const detail: Array<{ weight: number; reps: number; rir: number | null }> =
       targets.length > 0
         ? targets.map((set: any) => ({
-            weight: num(set?.weight),
+            weight: num(set?.weight ?? set?.weightKg),
             reps: parseReps(set?.reps),
             rir: readRir(set?.rir),
           }))
         : Array.from({ length: legacySets }, () => ({
-            weight: num(exercise.weight),
+            weight: num(exercise.weight ?? exercise.weightKg),
             reps: parseReps(exercise.reps),
             rir: readRir(exercise.rir),
           }));
@@ -455,9 +471,9 @@ export function planSessionsForRange(args: PlanRangeArgs): PlanSessionInfo[] {
   const definitions = days.map((day, index) => {
     const rows = planExerciseRows(day);
     const totals = planRowsTotals(rows);
-    // Числовой `sets` в микроцикле/legacy-payload'е — это тоже содержание:
-    // `planDayHasContent` принимает только массивы, и день с 4×8 превращался
-    // в «пустой слот».
+    // Числовой `sets` в микроцикле/legacy-payload'е — это тоже содержание
+    // (`planDayHasContent` теперь понимает и его; фолбэк по totals.sets остаётся
+    // для форм, которые канон не распознал).
     const planned = planDayHasContent(day as any) || totals.sets > 0;
     const durationRaw = Number(day?.durationMin);
     return {
@@ -596,8 +612,7 @@ export function heatStatus(args: {
   const { planned, hasActual, date, today } = args;
   if (hasActual) {
     if (!planned) return 'done';
-    const compliance = args.compliance == null ? 100 : Math.max(0, Math.min(100, args.compliance));
-    return compliance >= 80 ? 'done' : compliance >= 30 ? 'partial' : 'missed';
+    return complianceStatus(args.compliance == null ? 100 : args.compliance);
   }
   if (planned) {
     if (date === today) return 'today';
@@ -607,11 +622,8 @@ export function heatStatus(args: {
 }
 
 function complianceOf(planned: { sets: number; volume: number }, actual: SessionActual | null): number {
-  if (!actual) return 0;
-  // Ручная отметка — подтверждение факта без объёма: 100 %, а не «0 из плана».
-  if (actual.manual) return 100;
-  if (planned.sets > 0) return Math.max(0, Math.min(100, Math.round((actual.sets / planned.sets) * 100)));
-  return actual.sets > 0 ? 100 : 0;
+  // Единый канон с календарём (`training-compliance.engine`): подходы, затем тоннаж.
+  return calcCompliance(planned, actual);
 }
 
 /** Раскладка дней плана на «сейчас / пропущено / следующая». */
@@ -629,8 +641,10 @@ export function classifyPlanSessions(sessions: PlanSessionInfo[], todayIso?: str
     current,
     missed: past.filter((session) => session.status === 'missed').sort((a, b) => byDate(b, a)),
     next: future[0] ?? null,
+    // Пустой слот («отдых») не является «днём плана», даже если в эту дату была
+    // тренировка: как и в `current`/`next`/`undated`, нужен `hasContent`.
     done: past
-      .filter((session) => session.status === 'done' || session.status === 'partial')
+      .filter((session) => session.hasContent && (session.status === 'done' || session.status === 'partial'))
       .sort((a, b) => byDate(b, a)),
     undated: undated.filter((session) => session.hasContent),
   };
@@ -754,6 +768,7 @@ function summarizeCubes(cells: HeatCell[]): {
 } {
   let plannedSessions = 0;
   let doneSessions = 0;
+  let partialSessions = 0;
   let missedSessions = 0;
   let actualSessions = 0;
   let totalSets = 0;
@@ -762,15 +777,18 @@ function summarizeCubes(cells: HeatCell[]): {
     if (cell.hasPlan) plannedSessions += 1;
     if (cell.actualSets > 0 || cell.manualDone) actualSessions += 1;
     // «Выполнено» — только по ПЛАНОВЫМ дням: внеплановая тренировка не должна
-    // закрывать пропущенный понедельник в числителе compliance.
-    if (cell.hasPlan && (cell.status === 'done' || cell.status === 'partial')) doneSessions += 1;
+    // закрывать пропущенный понедельник в числителе compliance. Частичный день
+    // (`partial`) входит в знаменатель, но не в числитель — тот же агрегат,
+    // что у календаря (`generateTrainingCalendar`/`buildWeekSummaries`).
+    if (cell.hasPlan && cell.status === 'done') doneSessions += 1;
+    if (cell.hasPlan && cell.status === 'partial') partialSessions += 1;
     if (cell.status === 'missed') missedSessions += 1;
     totalSets += cell.actualSets;
     totalVolume += cell.actualVolume;
   }
-  // Знаменатель compliance — наступившие дни (пропущенные + закрытые): сегодня
-  // и будущее не должны понижать процент до конца дня.
-  const due = doneSessions + missedSessions;
+  // Знаменатель compliance — наступившие дни (пропущенные + частичные + закрытые):
+  // сегодня и будущее не должны понижать процент до конца дня.
+  const due = doneSessions + partialSessions + missedSessions;
   return {
     plannedSessions,
     doneSessions,

@@ -741,6 +741,25 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
   const [progressOpen, setProgressOpen] = React.useState(false);
   const [warmupOpen, setWarmupOpen] = React.useState(false);
   const [execWarmupDone, setExecWarmupDone] = React.useState<Record<string, boolean>>({});
+  // Ключи отметок разминки — индексы пунктов (`ew_0_1`), одинаковые у всех дней:
+  // при смене дня, недели или микроцикла галочки прошлого дня засчитывались
+  // новому и искажали `warmupPct` и качество разминки в `upsertWarmupLog`.
+  // Ключ — стабильные поля дня/недели/упражнений, а не identity объекта:
+  // родитель может пересоздавать микроцикл на каждый рендер.
+  const warmupDayKey = `${selectedWeek}|${safeRuntimeDay}|${String(microDay?.day ?? microDay?.label ?? '')}|${(Array.isArray(
+    microDay?.exercises,
+  )
+    ? microDay.exercises
+    : []
+  )
+    .map(
+      (exercise: any) =>
+        `${String(exercise?.name ?? '')}:${String(exercise?.sets ?? '')}:${String(exercise?.weight ?? '')}`,
+    )
+    .join('|')}`;
+  React.useEffect(() => {
+    setExecWarmupDone((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+  }, [warmupDayKey]);
   const [execWarmupMode, setExecWarmupMode] = React.useState<WarmupMode>(() => {
     try {
       const v = localStorage.getItem('he_warmup_mode');

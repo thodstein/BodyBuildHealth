@@ -18,6 +18,7 @@ import type { WorkoutLog } from '../../../core/types';
 import { localIsoDate } from './diary-shared';
 import { onPlRuntimeSaved } from '../../../core/pl-runtime-events';
 import { mondayIndex, planDatesForIndexes, planDayHasContent } from '../../../engines/training-day.engine';
+import { parseReps, planExerciseRows, planRowsTotals } from '../../../engines/training-heat.engine';
 import { shiftIsoDate, isIsoDate } from '../../../core/local-date';
 import { readManualDoneDates, writeManualDoneDates } from '../../../core/calendar-marks';
 import { getProfile } from '../../../core/profile-manager';
@@ -130,23 +131,15 @@ function resolvePlannedDate(day: any, startDate?: unknown): string | null {
   return date < start ? shiftIsoDate(date, 7) : date;
 }
 
-/** Объём и число подходов дня плана — только из реальных targetSets, без «3000/15». */
-function summarizeTargetSets(exercises: unknown): { totalVolume: number; totalSets: number } {
-  const list = Array.isArray(exercises) ? exercises : [];
-  let totalVolume = 0;
-  let totalSets = 0;
-  for (const exercise of list as any[]) {
-    const sets = Array.isArray(exercise?.targetSets)
-      ? exercise.targetSets
-      : Array.isArray(exercise?.sets)
-        ? exercise.sets
-        : [];
-    for (const set of sets as any[]) {
-      totalVolume += (Number(set?.weight ?? set?.weightKg) || 0) * (Number(set?.reps) || 0);
-      totalSets += 1;
-    }
-  }
-  return { totalVolume, totalSets };
+/**
+ * Объём и число подходов дня плана — канон `planExerciseRows`/`planRowsTotals`:
+ * targetSets, legacy-массив sets, числовой `sets`, диапазоны повторов «8-12»
+ * (нижняя граница через `parseReps`), без выдуманных «3000/15».
+ */
+export function summarizeTargetSets(exercises: unknown): { totalVolume: number; totalSets: number } {
+  const rows = planExerciseRows({ exercises: Array.isArray(exercises) ? exercises : [] });
+  const totals = planRowsTotals(rows);
+  return { totalVolume: totals.volume, totalSets: totals.sets };
 }
 
 export function runtimeDaysToBridgeSessions(runtime: any) {
@@ -184,7 +177,26 @@ export function runtimeDaysToBridgeSessions(runtime: any) {
     if (!date) return;
     const exercises = Array.isArray(day.exercises) ? day.exercises : [];
     const bridgeExercises = exercises.map((exercise: any, exerciseIndex: number) => {
-      const sets = Array.isArray(exercise.targetSets) ? exercise.targetSets : [];
+      // Пустой `targetSets: []` не должен прятать непустой legacy-массив `sets`
+      // (канон `planExerciseRows`: берём первый НЕПУСТОЙ источник подходов).
+      const targetSets = Array.isArray(exercise.targetSets) ? exercise.targetSets : [];
+      const legacySetList = Array.isArray(exercise.sets) ? exercise.sets : [];
+      const explicitSets = targetSets.length > 0 ? targetSets : legacySetList;
+      // Legacy-микроцикл хранит число подходов числом (`sets: 4`) и параметры
+      // на упражнении: разворачиваем в N подходов, чтобы день с содержанием
+      // (его теперь принимает `planDayHasContent`) не давал пустую сессию.
+      const legacyCount =
+        legacySetList.length > 0 ? 0 : Math.max(0, Math.min(40, Math.trunc(Number(exercise.sets)) || 0));
+      const sets: any[] =
+        explicitSets.length > 0
+          ? explicitSets
+          : legacyCount > 0
+            ? Array.from({ length: legacyCount }, () => ({
+                weight: exercise.weight,
+                reps: exercise.reps,
+                rir: exercise.rir,
+              }))
+            : [];
       const bridgeSets = sets.map((set: any, setIndex: number) => {
         // Плановый подход без RIR не получает выдуманных «RIR 0 / RPE 10»:
         // раньше `Number(undefined) || 0` писал «до отказа» там, где плана не было.
@@ -194,16 +206,19 @@ export function runtimeDaysToBridgeSessions(runtime: any) {
         // раньше клэмпился только RPE и `rir: 15` давал пару `{ rir: 15, rpe: 0 }` —
         // «до отказа» рядом с RIR 15 в одном подходе.
         const rirClamped = hasRir ? Math.max(0, Math.min(10, Math.round(rirNum))) : null;
+        // Диапазон «8-12» даёт нижнюю границу плана (канон `parseReps`), а не 0.
+        const reps = parseReps(set?.reps);
         return {
           setNumber: setIndex + 1,
           weightKg: Number(set.weight) || 0,
-          reps: Number(set.reps) || 0,
+          reps,
           rpe: rirClamped == null ? undefined : Math.max(0, Math.min(10, 10 - rirClamped)),
           rir: rirClamped ?? undefined,
           isPR: false,
           notes: '',
           plannedWeight: set.weight == null || !Number.isFinite(Number(set.weight)) ? undefined : Number(set.weight),
-          plannedReps: set.reps == null || !Number.isFinite(Number(set.reps)) ? undefined : Number(set.reps),
+          // Нечисловые повторы («до отказа») не превращаются в выдуманный 0.
+          plannedReps: reps > 0 ? reps : undefined,
           plannedRir: rirClamped ?? undefined,
         };
       });

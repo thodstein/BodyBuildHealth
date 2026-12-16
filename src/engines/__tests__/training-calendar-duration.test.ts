@@ -34,7 +34,7 @@ describe('training calendar planned duration', () => {
     expect(actual.get('2026-09-25')?.duration).toBe(0);
 
     const month = generateTrainingCalendar(2026, 8, planned, actual);
-    const day = month.weeks.flat().find(item => item.date === '2026-09-25');
+    const day = month.weeks.flat().find((item) => item.date === '2026-09-25');
     expect(day?.plannedDuration).toBe(75);
     expect(day?.actualDuration).toBe(0);
   });
@@ -48,7 +48,7 @@ describe('training calendar planned duration', () => {
       [{ date: '2026-09-25', focus: 'SRC', exercises: 3 }],
       [{ date: '2026-09-25', completed: true, duration: 65, volume: 400 }],
     );
-    const day = month.weeks.flat().find(item => item.date === '2026-09-25');
+    const day = month.weeks.flat().find((item) => item.date === '2026-09-25');
 
     expect(day?.actualCompleted).toBe(true);
     expect(day?.status).toBe('done');
@@ -62,7 +62,7 @@ describe('training calendar planned duration', () => {
       [{ date: '2026-09-25', focus: 'SRC', exercises: 3, duration: 90 }],
       [{ date: '2026-09-25', completed: true, duration: 40, volume: 400 }],
     );
-    const day = month.weeks.flat().find(item => item.date === '2026-09-25');
+    const day = month.weeks.flat().find((item) => item.date === '2026-09-25');
 
     expect(day?.compliance).toBe(44);
     expect(day?.status).toBe('partial');
@@ -75,13 +75,19 @@ describe('training calendar planned duration', () => {
       '2026-09-30',
     );
     const actual = buildActualMapFromWorkoutLogs(
-      [{ date: '2026-09-25', duration: 65, exercises: [{ exerciseName: 'Присед', sets: [{}], totalVolume: 400 }] }],
+      [
+        {
+          date: '2026-09-25',
+          duration: 65,
+          exercises: [{ exerciseName: 'Присед', sets: [{}, {}, {}, {}], totalVolume: 400 }],
+        },
+      ],
       '2026-09-01',
       '2026-09-30',
     );
     const day = generateTrainingCalendar(2026, 8, planned, actual)
       .weeks.flat()
-      .find(item => item.date === '2026-09-25');
+      .find((item) => item.date === '2026-09-25');
 
     expect(planned.get('2026-09-25')?.duration).toBeUndefined();
     expect(day?.actualCompleted).toBe(true);

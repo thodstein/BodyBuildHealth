@@ -15,6 +15,7 @@
 // сегодня, ключи ячеек календаря, окна недели/месяца). UTC-версия в вечернее
 // время UTC+3…+12 сдвигала всё на «вчера».
 import { localIsoDate, localIsoDateOffset } from '../core/local-date';
+import { calcCompliance, complianceStatus } from './training-compliance.engine';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Types
@@ -336,20 +337,10 @@ export function generateTrainingCalendar(
     let status: CalendarDay['status'] = 'none';
     let compliance = 0;
     if (isTraining && actual) {
-      if (actual.manual) {
-        // Ручная отметка: факт тренировки подтверждён, но объём не вводился.
-        // Закрываем день как выполненный и не подставляем выдуманные килограммы.
-        compliance = 100;
-        status = 'done';
-      } else {
-        compliance =
-          planned!.volume > 0
-            ? Math.round(Math.min(100, (actual.volume / planned!.volume) * 100))
-            : actual.sets > 0
-              ? 100
-              : 0;
-        status = compliance >= 80 ? 'done' : compliance >= 30 ? 'partial' : 'missed';
-      }
+      // Единый канон с хабом (`training-compliance.engine`): ручная отметка →
+      // 100, далее подходы, затем тоннаж; статус по тем же порогам 80/30.
+      compliance = calcCompliance({ sets: planned?.sets ?? 0, volume: planned?.volume ?? 0 }, actual);
+      status = complianceStatus(compliance);
       if (status === 'done') totalCompleted++;
       totalVol += actual.volume;
     } else if (isTraining && isPast) {
