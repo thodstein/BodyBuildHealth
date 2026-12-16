@@ -111,3 +111,6 @@ export * from './arm-test-week.engine';
 export * from './arm-technique-curriculum.engine';
 export * from './arm-tendon-budget.engine';
 export * from './arm-indirect-rebalance.engine';
+// Волна 5 (parity BB-Auto): пересчёт остатка мезоцикла по факту + цепочка действий диагностики
+export * from './arm-replan.engine';
+export * from './arm-diag-next-actions.engine';

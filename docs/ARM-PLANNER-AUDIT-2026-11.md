@@ -1029,3 +1029,95 @@ contest-prep, BFR) осознанно не копируется.
   `proClearDays` из снапшота.
 - **Коммит**: волна 3 не закоммичена — по отдельной просьбе. В дереве рядом
   остаётся чужой WIP.
+
+## 16. Волны 4–5 «топ-уровень»: consent хаба, mixed workMax, контент, plan-fact, replan/next-actions (2026-12-17)
+
+Волна 3 закоммичена `0a88e4e6c`, волна 4 — `b2f38c704` (39 файлов), волна 5 —
+отдельным коммитом после проверок (ARM-файлы + docs; чужой WIP не трогали, пуша/релиза нет).
+
+### 16.1. Что сделано
+
+- **Consent/экспорт `ArmDiagnosticsHub`** (`ArmDiagnosticsHub.tsx`, `arm-consent.ts`,
+  `armlift-annual-bridge.engine.ts`): все загрузчики (v4/v3/v2, P1, TIQ, MU,
+  `armPrefCorr`, humerus-ось) читают только при явном `'1'`; live revoke→re-grant
+  сбрасывает in-memory state и чистит общий набор health-ключей
+  (`clearArmHealthStorage` расширен legacy v2/v3, `he_arm_last_*`,
+  `he_arm_ortho_*`, `armlifting_corrections`, старым consent-ключом; plan-ключи
+  не удаляются — это тренировочные данные, а не замеры); wipe сбрасывает
+  `armPrefCorr/trackCycles/poseSummary/hasInjectPrev`; HTML/CSV/ICS/print/apply —
+  за `requireConsent()`; `armlift-annual-bridge` получил внутренний consent-гейт.
+- **Mixed workMax** (`arm-build-worker-handler.ts`, `block-builders.engine.ts`,
+  `annual-training.types.ts`, `ArmAutoConstructor.tsx`): handler отдаёт
+  `workMaxSource: 'profile'|'prev'|'mixed'|'none'` и `workMaxExplicit`;
+  `block-builders` в auto-режиме берёт явные ключи из `workMaxExplicit`, а
+  унаследованные обновляет из прошлого блока; конструктор персистит
+  `workMaxAuto` для prev/mixed и `workMaxExplicit` для mixed + подпись строки.
+- **Конструктор UX**: restore `returnToLoadDays`/`returnToLoadPain`, `AdSwitch`
+  `readinessAutoApply` (+snapshot/restore/честный текст), opt-in чипы
+  `mevFloorZeroMuscles` (+snapshot/restore, aria-label «MEV-floor: …»), quota-тосты
+  карт (`onSaveError`), ленивый `import(...arm-xlsx-export)` по клику XLSX,
+  consent-гейт 13 диагностических ключей (in-memory работает, запись — с '1').
+- **Контент-паритет** (`arm-exercise-why.ts`, `arm-export.engine.ts`,
+  `arm-xlsx-export.ts`, `arm-rulebook-panel.tsx`, `arm-pro-integration.engine.ts`):
+  `cues` (2–5 детерминированных из каталога, без разрыва десятичных/версий),
+  `tempo/peak/stretch` из флагов, `progression` (практика); вывод в план-вью
+  (details, дедуп tempo), print и XLSX («Техника (cues)», «Темп/пауза»); секция
+  «📚 Методика» в rulebook-панели (13 принципов); исправлен warmup-kind:
+  tendon-fuel `tableSession` и дефолтный `gripFocus` больше не сигналы дня
+  (armlifting/hybrid→grip, `tableDay`→table, иначе heavy).
+- **Plan↔fact глубина** (`arm-plan-feedback.engine.ts`, `arm-set-feedback.engine.ts`,
+  `arm-constructor` UI): `armPlanCompliance` + `tonnageKg`, `avgRir`,
+  `adherencePct`, `unmatchedSessions`; новый движок per-exercise RIR/RPE
+  отклонений (RIR-канон через `core/rir-honesty.measuredSetRir`: legacy
+  `rir:0` без RPE → null, `{rir:0,rpe:7}`→3, `rirMissing`→null); UI-блоки
+  `plan-fact-depth` и `set-feedback` (behind→missed→ahead, до 4 строк + summary).
+- **Волна 5 движки**: `arm-replan.engine.ts` — `replanArmMesoFromFact` (заморозка
+  недель < fromWeek, детерминированная коррекция остатка по фактам, капы
+  workMax/return-to-load, `sets===workSets`, без мутации входа) + `armReplanLines`;
+  `arm-diag-next-actions.engine.ts` — приоритетная цепочка действий диагностики
+  (red flags → return-to-load/pain → readiness/ACWR через существующие пороги →
+  отчёт/аудит/валидация → data gaps) + summary + target tabs; экспорт из index;
+  `ArmAutoConstructor` выводит depth/set-feedback + тест `arm-plan-fact-ui-2026-12`.
+- **Правки reviewer волны 4**: RIR-канон и тесты, warmup-маппинг, deps
+  `consent/healthEpoch` для L/R-истории и humerus-опасности + сброс тиков,
+  переприменение return-to-load капов после инъекций коррекций в хабе, cues
+  без осколков, `ArmDiarySetFact.rirMissing`, per-key clear health-ключей,
+  дедуп tempo в UI, xlsx tempo fallback; тесты-фикстуры согласия для
+  `armlift-annual-bridge`/`arm-bridge-ortho`/`armlifting-pro6-intake`/`arm-top-w10`.
+
+### 16.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `vitest src/engines/arm` | **139 файлов / 1818 тестов, 0 падений** |
+| `vitest annual-training + pose-angles` | **8 файлов / 143 теста, 0 падений** |
+| `vitest arm-* + arm-apk-pack + macrocycle-panel-*` | **46 файлов / 398 тестов, 0 падений** |
+| полный `npm run type-check` (волна 5) | `EXIT=2`: **1 чужая ошибка** в untracked WIP `NutritionScreen_parts/IndividualPlan/ReverseDietCard.tsx(73,16)` (`accent` prop); в ARM-файлах — **0** (первый прогон оборвался без диагностики, перезапуск — чистый) |
+| `npm run verify:apk-design` | **OK** |
+| `git diff --check` (ARM/docs) | **0** |
+| reviewer (волна 4, read-only) | **fix first** (RIR/RPE honesty, warmup-kind, stale in-memory L/R+humerus, hub inject caps, cues decimals) → всё исправлено и покрыто тестами |
+| verifier (волны 4–5, read-only) | **PARTIAL→PASS по существу**: shell-инструмент у него был запрещён, но статическая сверка/логи/доки/скоуп совпали; замечание по размещению UI волны 5 в доке исправлено |
+| APK debug сборка | `npm run build:native` + `gradlew assembleDebug` — **BUILD SUCCESSFUL in 47s** (APK 137.3 МБ) |
+| APK smoke (эмулятор `bbh_api36`, headless) | install/launch OK (COLD, 6.3с); CDP: открыт ARM-конструктор → шаг «4 Сплит и цикл» → «⚡ Собрать план»: **18 строк ex-why, 18 cues** (пример «🧠 Техника: Ремень через проксимальную фалангу…»), **0 JS-исключений**; logcat без FATAL/Uncaught/TypeError (только штатные предупреждения GoTrue/Chromium) |
+
+### 16.3. Остаток и риски (после волн 4–5)
+
+- **Полный `type-check`**: ARM-файлы чистые; единственная ошибка — чужая
+  untracked `ReverseDietCard.tsx` (nutrition WIP).
+- **Ещё не сделано из паритет-скана**: UI-подключение `arm-replan` и
+  `arm-diag-next-actions` (движки+тесты готовы); undo/redo, bulk-edit недели,
+  propagate правок, поиск/фильтры замены упражнений; журнал плана N шагов,
+  история/эффект диагностики; персональная MEV-калибровка; wearable-синк;
+  план quality-score/weekly report; адаптивный тейпер; pain-monitor 24/48ч;
+  многонедельные корректирующие блоки; пикер сохранённых ARM-программ; углубление
+  autocoach/PED/split-контента; JSON-бэкап плана; остаточные raw-hex/BB-контролы
+  `MacrocyclePanel` вне ARM-секции; `arm-grip` hold→1RM (эвристика);
+  WAF Para/70+ (нужен официальный источник); «В годовой план» в армлифтинг-хабе
+  (ручной снапшот); ленивый xlsx внутри движка (в UI уже ленивый).
+- **Мелкие риски**: React `act(...)` предупреждение в одном UI-тесте
+  (`ArmAutoConstructor:1305`) — прогон зелёный; `arm-replan` для
+  `reason:'time'|'equipment'` только добавляет rationale (без перестройки
+  расписания/оборудования без входов конструктора); `reason:'pain'` применяет
+  капы только при наличии `inputSnapshot.returnToLoad`.
+- **Коммит**: волны 3–4 закоммичены (`0a88e4e6c`, `b2f38c704`), волна 5 —
+  отдельным коммитом; пуш/релиз не выполнялись. В дереве рядом остаётся чужой WIP.

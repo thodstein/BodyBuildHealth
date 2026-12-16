@@ -58,6 +58,7 @@ import { ARM_CYCLE_LIBRARY, fitCycleToWeeks, getArmCycle } from '../../../engine
 import { rankArmCycles } from '../../../engines/arm/arm-cycle-selector.engine';
 import { planArmPeaks } from '../../../engines/arm/arm-periodization.engine';
 import { armFactFeedback, armPlanCompliance } from '../../../engines/arm/arm-plan-feedback.engine';
+import { armSetFeedbackFromFacts, armSetFeedbackSummary } from '../../../engines/arm/arm-set-feedback.engine';
 import { loadHubDiarySessions } from '../../../engines/hub-diary.engine';
 import { localIsoDate } from '../../../core/local-date';
 import { GRIP_IMPLEMENTS, type ArmImplement } from '../../../engines/arm/arm-grip.engine';
@@ -3214,6 +3215,33 @@ export function ArmAutoConstructor() {
       return null;
     }
   }, [viewPlan, diarySessions, planStartDate]);
+  // Wave 5: per-exercise разбор «план ↔ факт» (сеты/RIR/RPE) — те же план, дневник и week1.
+  const setFeedback = useMemo(() => {
+    try {
+      if (!viewPlan) return [];
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('he_arm_plan_built_at') : null;
+      const week1 = /^\d{4}-\d{2}-\d{2}$/.test(planStartDate)
+        ? planStartDate
+        : raw && /^\d{4}-\d{2}-\d{2}$/.test(raw)
+          ? raw
+          : localIsoDate();
+      return armSetFeedbackFromFacts({
+        plan: viewPlan,
+        facts: diarySessions as any,
+        week1Iso: week1,
+        todayIso: localIsoDate(),
+      });
+    } catch {
+      return [];
+    }
+  }, [viewPlan, diarySessions, planStartDate]);
+  const setFeedbackTop = useMemo(() => {
+    const priority: Record<string, number> = { behind: 0, missed: 1, ahead: 2 };
+    return setFeedback
+      .filter((r) => r.status !== 'on_track' && r.status !== 'no_data')
+      .sort((a, b) => (priority[a.status] ?? 9) - (priority[b.status] ?? 9))
+      .slice(0, 4);
+  }, [setFeedback]);
   // Паритет ББ/ТА: аудит покрытия 12 мёртвых точек прямо в конструкторе.
   const planAudit = useMemo(() => {
     try {
@@ -6041,6 +6069,48 @@ export function ArmAutoConstructor() {
                     Дневник пуст или нет рабочих весов — факт появится после первых записей.
                   </div>
                 )}
+                {compliance && (
+                  <div
+                    className="ad-muted"
+                    data-arm="plan-fact-depth"
+                    style={{ fontVariantNumeric: 'tabular-nums', fontSize: 11, marginTop: 6 }}
+                  >
+                    Тоннаж: {Math.round(Number(compliance.tonnageKg) || 0)} кг · Ср. RIR: {compliance.avgRir ?? '—'} ·
+                    Adherence: {compliance.adherencePct ?? '—'}% · Вне плана: {compliance.unmatchedSessions ?? 0}
+                  </div>
+                )}
+                <div data-arm="set-feedback" style={{ marginTop: 6 }}>
+                  {setFeedbackTop.length > 0 ? (
+                    <div className="ad-list">
+                      {setFeedbackTop.map((r, i) => (
+                        <div
+                          key={`${r.week}-${r.exerciseName}-${i}`}
+                          className="ad-finding"
+                          data-status={r.status}
+                          data-level={
+                            r.status === 'behind' || r.status === 'missed'
+                              ? 'bad'
+                              : r.status === 'ahead'
+                                ? 'ok'
+                                : 'warn'
+                          }
+                          style={{ fontVariantNumeric: 'tabular-nums' }}
+                        >
+                          Н{r.week} · {r.exerciseName}: {r.suggestion}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="ad-muted" data-arm="set-feedback-empty" style={{ fontSize: 11 }}>
+                      Пока нет данных по сетам/RIR — заполните дневник
+                    </div>
+                  )}
+                  {setFeedback.length > 0 && (
+                    <div className="ad-muted" data-arm="set-feedback-summary" style={{ fontSize: 10.5 }}>
+                      {armSetFeedbackSummary(setFeedback).join(' ')}
+                    </div>
+                  )}
+                </div>
               </AdSec>
             </div>
             {/* Паритет ББ/ТА: аудит покрытия 12 мёртвых точек (+ добивка в 1 клик). */}

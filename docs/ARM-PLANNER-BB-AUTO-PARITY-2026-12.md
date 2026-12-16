@@ -239,6 +239,56 @@
 - **Проверки**: движки 135/1754, annual 8/142, UI 44/375, `verify:apk-design` OK;
   reviewer: 1-й проход fix-first → фиксы → 2-й проход **Ship** (без блокеров).
 
+### 5.6. Волны 4–5 «топ-уровень» (2026-12-17)
+
+**Волна 4** (закоммичена `b2f38c704`):
+- **Consent/приватность `ArmDiagnosticsHub`**: все загрузчики (v4/v3/v2, P1, TIQ,
+  matchup, `armPrefCorr`, humerus-ось) читают только при явном `'1'`; live
+  revoke→re-grant сбрасывает in-memory state и чистит общий набор health-ключей
+  (`clearArmHealthStorage`, расширен legacy v2/v3, `he_arm_last_*`, `he_arm_ortho_*`,
+  `armlifting_corrections`, старый consent-ключ; plan-ключи не удаляются — это
+  тренировочные данные, не замеры); wipe сбрасывает `armPrefCorr/trackCycles/
+  poseSummary/hasInjectPrev`; HTML/CSV/ICS/print/apply — через `requireConsent()`;
+  `armlift-annual-bridge.engine.ts` получил внутренний consent-гейт.
+- **Mixed workMax**: handler отдаёт `workMaxSource: 'profile'|'prev'|'mixed'|'none'`
+  и `workMaxExplicit`; `block-builders` в auto-режиме берёт явные ключи из
+  `workMaxExplicit`, а унаследованные обновляет из прошлого блока; конструктор
+  персистит `workMaxAuto` для prev/mixed и `workMaxExplicit` для mixed + подпись.
+- **Конструктор**: restore `returnToLoadDays`/`returnToLoadPain`, `AdSwitch`
+  `readinessAutoApply` (+snapshot/restore/честный текст), opt-in чипы
+  `mevFloorZeroMuscles` (+snapshot/restore), quota-тосты карт (`onSaveError`),
+  ленивый `import('../../../engines/arm/arm-xlsx-export')` по клику XLSX,
+  consent-гейт 13 диагностических ключей (in-memory работает, запись — с '1').
+- **Контент-паритет**: `arm-exercise-why` → детерминированные `cues` (2–5 из
+  `technique/comments` каталога), `tempo/peak/stretch` из флагов, `progression`
+  (практика); вывод в план-вью (details), print и XLSX («Техника (cues)»,
+  «Темп/пауза»); секция «📚 Методика» в `arm-rulebook-panel` (13 принципов);
+  исправлен warmup-kind: `tableSession` (tendon-fuel) и дефолтный `gripFocus`
+  больше не сигналы дня — armlifting/hybrid→grip, `tableDay`→table, иначе heavy.
+- **Plan↔fact глубина**: `armPlanCompliance` + `tonnageKg`, `avgRir`, `adherencePct`,
+  `unmatchedSessions`; новый `arm-set-feedback.engine.ts` (per-exercise
+  RIR/RPE-отклонения, статусы ahead/on_track/behind/missed/no_data, подсказки
+  практика; RIR-канон через `core/rir-honesty.measuredSetRir`); движки/поля
+  закоммичены в волне 4, UI-блоки `plan-fact-depth` и `set-feedback` — в волне 5.
+- **Правки reviewer волны 4**: RIR-канон (legacy `rir:0` без RPE → null,
+  `{rir:0,rpe:7}`→3, `rirMissing`→null), warmup-маппинг, deps `consent/healthEpoch`
+  для L/R-истории и humerus-опасности + сброс тиков, переприменение return-to-load
+  капов после инъекций коррекций в хабе, cues не рвут десятичные/версии,
+  `ArmDiarySetFact.rirMissing`, per-key clear health-ключей, дедуп tempo в UI,
+  xlsx tempo fallback.
+
+**Волна 5** (закоммичена отдельным коммитом после проверок; см. §16 аудита):
+- `arm-replan.engine.ts` — `replanArmMesoFromFact` (заморозка недель < fromWeek,
+  детерминированная коррекция остатка по фактам через `armSetFeedbackFromFacts`,
+  капы workMax/return-to-load, `sets===workSets`, без мутации входа) + `armReplanLines`.
+- `arm-diag-next-actions.engine.ts` — приоритетная цепочка действий диагностики
+  (red flags → return-to-load/pain → readiness/ACWR через существующие пороги →
+  отчёт/аудит/валидация → data gaps), `armDiagNextActionsSummary`,
+  `ARM_DIAG_TARGET_TABS`; экспорт из `arm/index.ts`.
+- `ArmAutoConstructor.tsx` — UI-блоки `plan-fact-depth` (тоннаж, ср. RIR,
+  Adherence, вне плана) и `set-feedback` (per-exercise подсказки behind→missed→ahead,
+  до 4 строк + summary) + тест `arm-plan-fact-ui-2026-12.test.tsx`.
+
 ## 6. Осознанные границы
 
 - SFR/персональный SFR, female-layer, contest-prep вода/натрий/углеводы, BFR/DC/методы BB —
