@@ -11,7 +11,9 @@ import {
   UNDO_HISTORY_KEY,
   emptyHistory,
   loadHistory,
+  loadHistoryTimes,
   pushSnapshot,
+  pushSnapshotCurrent,
   redoStep,
   saveHistory,
   undoStep,
@@ -153,6 +155,139 @@ describe('program-undo-history', () => {
 
     expect(storage.setCalls).toBe(2);
     expect(saved.past).toEqual(['b', 'c']);
+    expect(loadHistory(storage)).toEqual(saved);
+  });
+
+  it('saveHistory без pastAt не пишет поле pastAt в JSON (старый формат)', () => {
+    const storage = createStorage();
+
+    const saved = saveHistory(storage, { past: ['a'], future: [] });
+
+    expect(saved).toEqual({ past: ['a'], future: [] });
+    const raw = JSON.parse(storage.data.get(UNDO_HISTORY_KEY)!);
+    expect(raw).toEqual({ past: ['a'], future: [] });
+    expect('pastAt' in raw).toBe(false);
+    expect(loadHistoryTimes(storage)).toEqual([null]);
+  });
+
+  it('saveHistory нормализует pastAt под длину past (недостающие → null, лишние отбрасываются)', () => {
+    const storage = createStorage();
+    const first = '2026-12-17T10:00:00.000Z';
+    const second = '2026-12-17T10:01:00.000Z';
+
+    saveHistory(storage, { past: ['a', 'b', 'c'], future: [] }, UNDO_HISTORY_KEY, [first]);
+    expect(loadHistoryTimes(storage)).toEqual([first, null, null]);
+
+    saveHistory(storage, { past: ['a'], future: [] }, UNDO_HISTORY_KEY, [first, second]);
+    expect(loadHistoryTimes(storage)).toEqual([first]);
+  });
+
+  it('pushSnapshotCurrent пишет ISO-метку пуша, не меняя форму loadHistory', () => {
+    const storage = createStorage();
+    const now = '2026-12-17T10:00:00.000Z';
+
+    pushSnapshotCurrent(storage, 'A', UNDO_HISTORY_KEY, now);
+
+    expect(loadHistory(storage)).toEqual({ past: ['A'], future: [] });
+    expect(loadHistoryTimes(storage)).toEqual([now]);
+    expect(JSON.parse(storage.data.get(UNDO_HISTORY_KEY)!).pastAt).toEqual([now]);
+  });
+
+  it('pushSnapshot ставит ISO-метку времени пуша', () => {
+    const storage = createStorage();
+
+    pushSnapshot(storage, 'A', 'B');
+
+    const times = loadHistoryTimes(storage);
+    expect(times).toHaveLength(1);
+    expect(typeof times[0]).toBe('string');
+    expect(Number.isNaN(Date.parse(times[0] as string))).toBe(false);
+  });
+
+  it('дедуп по вершине past не перезаписывает метку уже лежащего снапшота', () => {
+    const storage = createStorage();
+    const first = '2026-12-17T10:00:00.000Z';
+    const later = '2026-12-17T10:05:00.000Z';
+
+    pushSnapshotCurrent(storage, 'A', UNDO_HISTORY_KEY, first);
+    pushSnapshotCurrent(storage, 'A', UNDO_HISTORY_KEY, later);
+
+    expect(loadHistory(storage).past).toEqual(['A']);
+    expect(loadHistoryTimes(storage)).toEqual([first]);
+  });
+
+  it('undoStep снимает метку вместе со снапшотом, redoStep добавляет метку повторного применения', () => {
+    const storage = createStorage();
+    const t1 = '2026-12-17T10:00:00.000Z';
+    const t2 = '2026-12-17T10:01:00.000Z';
+    const t3 = '2026-12-17T10:02:00.000Z';
+    pushSnapshotCurrent(storage, 'A', UNDO_HISTORY_KEY, t1);
+    pushSnapshotCurrent(storage, 'B', UNDO_HISTORY_KEY, t2);
+    expect(loadHistoryTimes(storage)).toEqual([t1, t2]);
+
+    expect(undoStep(storage, 'C')).toBe('B');
+    expect(loadHistory(storage).past).toEqual(['A']);
+    expect(loadHistory(storage).future).toEqual(['C']);
+    expect(loadHistoryTimes(storage)).toEqual([t1]);
+
+    expect(redoStep(storage, 'B', UNDO_HISTORY_KEY, t3)).toBe('C');
+    expect(loadHistory(storage).past).toEqual(['A', 'B']);
+    expect(loadHistory(storage).future).toEqual([]);
+    expect(loadHistoryTimes(storage)).toEqual([t1, t3]);
+  });
+
+  it('легаси-запись без pastAt: loadHistoryTimes даёт null-метки длины past, loadHistory не меняется', () => {
+    const storage = createStorage();
+    storage.data.set(UNDO_HISTORY_KEY, JSON.stringify({ past: ['A', 'B'], future: ['C'] }));
+
+    expect(loadHistory(storage)).toEqual({ past: ['A', 'B'], future: ['C'] });
+    expect(loadHistoryTimes(storage)).toEqual([null, null]);
+  });
+
+  it('недостающие/битые метки pastAt → null, битый JSON → []', () => {
+    const storage = createStorage();
+    const good = '2026-12-17T10:00:00.000Z';
+
+    storage.data.set(
+      UNDO_HISTORY_KEY,
+      JSON.stringify({ past: ['A', 'B', 'C'], future: [], pastAt: [good, 42, 'not-a-date'] }),
+    );
+    expect(loadHistoryTimes(storage)).toEqual([good, null, null]);
+
+    storage.data.set(UNDO_HISTORY_KEY, JSON.stringify({ past: ['A', 'B'], future: [], pastAt: [good] }));
+    expect(loadHistoryTimes(storage)).toEqual([good, null]);
+
+    storage.data.set(UNDO_HISTORY_KEY, 'not-json');
+    expect(loadHistoryTimes(storage)).toEqual([]);
+  });
+
+  it('обрезка > MAX_HISTORY синхронно режет past и pastAt', () => {
+    const storage = createStorage();
+    for (let i = 0; i < MAX_HISTORY + 10; i += 1) {
+      const now = new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString();
+      pushSnapshotCurrent(storage, `{"v":${i}}`, UNDO_HISTORY_KEY, now);
+    }
+
+    const hist = loadHistory(storage);
+    const times = loadHistoryTimes(storage);
+    expect(hist.past).toHaveLength(MAX_HISTORY);
+    expect(hist.past[0]).toBe('{"v":10}');
+    expect(times).toHaveLength(MAX_HISTORY);
+    expect(times[0]).toBe(new Date(Date.UTC(2026, 0, 1, 0, 10)).toISOString());
+    expect(times[MAX_HISTORY - 1]).toBe(new Date(Date.UTC(2026, 0, 1, 0, MAX_HISTORY + 9)).toISOString());
+  });
+
+  it('saveHistory при QuotaExceeded сдвигает pastAt вместе с past', () => {
+    const storage = createStorage();
+    const times = ['2026-12-17T10:00:00.000Z', '2026-12-17T10:01:00.000Z', '2026-12-17T10:02:00.000Z'];
+    storage.failSets = 1;
+
+    const saved = saveHistory(storage, { past: ['a', 'b', 'c'], future: [] }, UNDO_HISTORY_KEY, times);
+
+    expect(saved.past).toEqual(['b', 'c']);
+    const loadedTimes = loadHistoryTimes(storage);
+    expect(loadedTimes).toEqual([times[1], times[2]]);
+    expect(loadedTimes).toHaveLength(saved.past.length);
     expect(loadHistory(storage)).toEqual(saved);
   });
 });

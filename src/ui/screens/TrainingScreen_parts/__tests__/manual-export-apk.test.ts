@@ -22,6 +22,7 @@ import { buildPrintedProgramHtml, buildQrWindowHtml } from '../ProgramEditorView
 import { resetAppPlatformCache } from '../../../../core/app-platform';
 import { saveTextFileApk } from '../../../../core/apk-share';
 import { parseProgramCsv, parseProgramXlsx } from '../manual-import';
+import { getCycleById } from '../../../../data/lms-cycles/lms-cycle-index';
 import { loadUserPrograms, createBlank, saveUserProgram } from '../../../../engines/user-program/program-store';
 import { ProgramManagerPanelWithProvider } from '../ProgramManagerPanel';
 import type { UserProgram, UserWeek } from '../../../../engines/user-program/user-program.types';
@@ -320,6 +321,41 @@ describe('PL из LMS-цикла: CSV/XLSX/HTML не пустые', () => {
     expect(csv.trim().split('\n')).toHaveLength(1);
     expect(buildProgramPrintHtmlFile(lmsPlProgram('missing-cycle'))).toContain('Нет недель');
   });
+
+  it('JSON для тренера добавляет развёрнутые недели LMS-цикла, не меняя pl', () => {
+    const cycle = getCycleById('cycle-01');
+    expect(cycle).toBeTruthy();
+    const json = JSON.parse(buildProgramJsonForCoach(lmsPlProgram()));
+
+    expect(json.meta.id).toBe('pl_lms');
+    expect(json.pl.sourceCycleId).toBe('cycle-01');
+    expect(json.weeks).toHaveLength(cycle!.meta.weeks);
+    expect(json.weeks.length).toBeGreaterThan(1);
+    expect(JSON.stringify(json.weeks)).toContain('Присед');
+  });
+});
+
+describe('QR payload: недели и FNV-1a hash', () => {
+  it('PL LMS: weeks = число недель цикла (а не 0), custom-PL сохраняет fallback', () => {
+    const cycle = getCycleById('cycle-01');
+    expect(cycle).toBeTruthy();
+    expect(JSON.parse(buildProgramQrPayload(lmsPlProgram())).weeks).toBe(cycle!.meta.weeks);
+    expect(JSON.parse(buildProgramQrPayload(customPlProgram())).weeks).toBe(1);
+  });
+
+  it('hash — детерминированный FNV-1a hex и различает программы одинаковой длины JSON', () => {
+    const a = bbProgram();
+    a.meta.title = 'aaa';
+    const b = bbProgram();
+    b.meta.title = 'aab';
+    expect(JSON.stringify(a).length).toBe(JSON.stringify(b).length);
+
+    const pa = JSON.parse(buildProgramQrPayload(a));
+    const pb = JSON.parse(buildProgramQrPayload(b));
+    expect(pa.hash).toMatch(/^[0-9a-f]{8}$/);
+    expect(pa.hash).not.toBe(pb.hash);
+    expect(buildProgramQrPayload(a)).toBe(buildProgramQrPayload(a));
+  });
 });
 
 describe('combat: CSV/XLSX/HTML/JSON не пустые', () => {
@@ -461,6 +497,53 @@ describe('HTML/XSS', () => {
     // Каждый подход — своя строка: 1-й 8@100 RIR2, 2-й 6@110 RIR1.
     expect(html).toContain('<td>1</td><td>8</td><td>2</td><td>100 кг</td>');
     expect(html).toContain('<td>2</td><td>6</td><td>1</td><td>110 кг</td>');
+  });
+
+  it('печать custom-ПЛ: упражнения без имени печатаются подписью по лифту, а не пропускаются', () => {
+    const program = createBlank('pl');
+    program.meta.id = 'pl-print-unnamed';
+    program.meta.title = 'ПЛ печать';
+    const html = buildPrintedProgramHtml(program);
+    // createBlank('pl') создаёт дни с упражнениями без name (только lift squat/bench/dead).
+    expect(program.pl!.customWeeks![0].days[0].exercises[0].name).toBe('');
+    expect(html).toContain('<tr><td>Присед</td>');
+    expect(html).toContain('<td>Жим</td>');
+    expect(html).toContain('<td>Тяга</td>');
+    expect(html).toContain('75%');
+  });
+
+  it('печать PL LMS: в PDF попадают ВСЕ недели цикла, а не только activeWeek', () => {
+    const program = createBlank('pl');
+    program.meta.id = 'pl-print-lms';
+    program.pl!.sourceCycleId = 'cycle-01';
+    const cycle = getCycleById('cycle-01')!;
+    expect(cycle.meta.weeks).toBeGreaterThan(1);
+    const html = buildPrintedProgramHtml(program);
+    expect(html).toContain('Неделя 1');
+    expect(html).toContain(`Неделя ${cycle.meta.weeks} `);
+    expect(html).toContain('Присед');
+  });
+
+  it('HTML не печатает RIRundefined, если у подхода нет RIR', () => {
+    const program = bbProgram();
+    program.bb!.weeks[0].sessions[0].blocks[0].sets[1] = {
+      reps: 6,
+      weight: 110,
+    } as unknown as UserWeek['sessions'][number]['blocks'][number]['sets'][number];
+    const html = buildProgramPrintHtmlFile(program);
+    expect(html).not.toContain('RIRundefined');
+    expect(html).toContain('RIR2');
+    expect(html).toContain('6×110кг');
+  });
+
+  it('HTML печатает заметки тренера: экранирует теги и сохраняет перенос строки', () => {
+    const program = bbProgram();
+    program.meta.notes = 'Первая строка\n<b>вторая</b> & "кавычки"';
+    const html = buildProgramPrintHtmlFile(program);
+    expect(html).toContain('Заметки:');
+    expect(html).toContain('Первая строка\n&lt;b&gt;вторая&lt;/b&gt; &amp; &quot;кавычки&quot;');
+    expect(html).not.toContain('<b>вторая</b>');
+    expect(html).toContain('white-space:pre-wrap');
   });
 });
 

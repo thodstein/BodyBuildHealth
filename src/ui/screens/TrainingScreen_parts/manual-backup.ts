@@ -13,9 +13,11 @@
  *  • значения — только строки; лимиты считаются в UTF-16 байтах (`length * 2`),
  *    как квоту считает localStorage: 4 МБ на значение и 8 МБ на весь бэкап.
  *    Массив программ не режем по 4 МБ — бэкап без него бесполезен;
- *  • restore атомарен: сначала снимаем снапшот allowlisted-ключей и проверяем
- *    свободное место, и только потом пишем. Ошибка записи → откат к снапшоту;
- *    сироты (чекпоинты/рантайм/история), которых нет в бэкапе, удаляются;
+ *  • restore атомарен: сначала снимаем снапшот allowlisted-ключей, проверяем
+ *    свободное место, удаляем сирот (чекпоинты/рантайм/история, которых нет
+ *    в бэкапе) ДО записи — чтобы освободить место для preflight, — и только
+ *    потом пишем. Ошибка записи → откат к снапшоту: возвращаем и записанные
+ *    ключи, и удалённых сирот; не удалось откатить — `rolledBack=false`;
  *  • программы проверяются `isUserProgramShape`: битые записи не блокируют
  *    бэкап, в файл попадает только валидное подмножество (`droppedPrograms`),
  *    иначе «успех» перезапишет рабочие программы мусором;
@@ -47,9 +49,12 @@ export const MANUAL_BACKUP_VALUE_MAX_BYTES = 4 * 1024 * 1024;
 export const MANUAL_BACKUP_TOTAL_MAX_BYTES = 8 * 1024 * 1024;
 /** Максимум программ в одном бэкапе — как лимит хранилища (`he_user_programs`). */
 export const MANUAL_BACKUP_MAX_PROGRAMS = 30;
-/** Файл бэкапа больше 8 МБ (== TOTAL) не читаем: `file.text()` на нём подвешивает APK-WebView.
- *  Гейт должен совпадать с экспортным бюджетом, иначе собственный бэкап не импортируется. */
-export const MANUAL_BACKUP_FILE_MAX_BYTES = MANUAL_BACKUP_TOTAL_MAX_BYTES;
+/** Файл бэкапа больше 16 МБ не читаем: `file.text()` на нём подвешивает APK-WebView.
+ *  Это запас поверх бюджета значений: лимит 8 МБ считается в UTF-16 байтах
+ *  (`length * 2`), а UTF-8 файла для кириллицы/иероглифов и JSON-экранирования
+ *  может быть в 1,5–2 раза больше. Реальные лимиты значений проверяет
+ *  `parseManualBackup`, гейт файла — только защита от гигантских файлов. */
+export const MANUAL_BACKUP_FILE_MAX_BYTES = MANUAL_BACKUP_TOTAL_MAX_BYTES * 2;
 /** Оценка квоты localStorage в UTF-16 байтах: ~5 млн символов, как в Chromium. */
 export const MANUAL_BACKUP_STORAGE_LIMIT_BYTES = 10 * 1024 * 1024;
 
@@ -440,7 +445,7 @@ export interface ManualBackupRestoreResult {
   restored: string[];
   /** Ключи, которые не записаны (чужой формат/ошибка, при откате — все). */
   skipped: string[];
-  /** Сироты, удалённые после успешной записи (история/чекпоинты/план недели). */
+  /** Сироты, удалённые до записи (история/чекпоинты/план недели), которых нет в бэкапе. */
   removed: string[];
   /** Точки, выброшенные при восстановлении: битый json, >20 на программу или >1 МБ. */
   droppedCheckpoints: number;
@@ -479,6 +484,17 @@ function takeSnapshot(
   }
 }
 
+/** Сирота — allowlisted-ключ не из бэкапа: чекпоинты, рантайм недели или undo-история. */
+function isOrphanKey(key: string, backupKeys: ReadonlySet<string>): boolean {
+  if (backupKeys.has(key)) return false;
+  return (
+    key === CHECKPOINTS_KEY ||
+    key === PL_RUNTIME_KEY ||
+    key === PL_RUNTIME_SRC_KEY ||
+    key.startsWith(MANUAL_BACKUP_HISTORY_PREFIX)
+  );
+}
+
 interface StorageUsage {
   usedBytes: number;
   /** Байты allowlisted-ключей, которые restore перезапишет или удалит как сирот. */
@@ -498,13 +514,7 @@ function readStorageUsage(storage: ManualBackupWriteStorage, backupKeys: Readonl
       const bytes = manualBackupBytes(key) + manualBackupBytes(storage.getItem(key) ?? '');
       usedBytes += bytes;
       if (!isManualBackupKeyAllowed(key)) continue;
-      const orphan =
-        !backupKeys.has(key) &&
-        (key === CHECKPOINTS_KEY ||
-          key === PL_RUNTIME_KEY ||
-          key === PL_RUNTIME_SRC_KEY ||
-          key.startsWith(MANUAL_BACKUP_HISTORY_PREFIX));
-      if (backupKeys.has(key) || orphan) reclaimableBytes += bytes;
+      if (backupKeys.has(key) || isOrphanKey(key, backupKeys)) reclaimableBytes += bytes;
     }
     return { usedBytes, reclaimableBytes };
   } catch {
@@ -512,14 +522,17 @@ function readStorageUsage(storage: ManualBackupWriteStorage, backupKeys: Readonl
   }
 }
 
-/** Вернуть записанные ключи к снапшоту; ключи, которых не было, удалить. */
-function rollbackWritten(
+/** Вернуть ключи, которых коснулся restore (записанные + удалённые сироты), к снапшоту;
+ *  ключи, которых в снапшоте не было, удалить. `false` — хоть один ключ вернуть не удалось. */
+function rollbackTouched(
   storage: ManualBackupWriteStorage,
   snapshot: Map<string, string | null>,
   written: readonly string[],
+  removedOrphans: readonly string[],
 ): boolean {
   let ok = true;
-  for (const key of [...written].reverse()) {
+  const touched = [...written].reverse().concat([...removedOrphans].reverse());
+  for (const key of touched) {
     try {
       if (snapshot.has(key)) {
         const previous = snapshot.get(key);
@@ -535,42 +548,44 @@ function rollbackWritten(
   return ok;
 }
 
+/** Перечислить сирот без удаления: allowlisted-ключи, которых нет в бэкапе.
+ *  Хранилище без перечисления даёт только три известных ключа (историю не найти). */
+function listOrphanKeys(storage: ManualBackupWriteStorage, backupKeys: ReadonlySet<string>): string[] {
+  const candidates: string[] = [];
+  try {
+    if (typeof storage.key !== 'function' || typeof storage.length !== 'number') {
+      for (const key of [CHECKPOINTS_KEY, PL_RUNTIME_KEY, PL_RUNTIME_SRC_KEY]) {
+        if (isOrphanKey(key, backupKeys) && storage.getItem(key) !== null) candidates.push(key);
+      }
+      return candidates;
+    }
+    const len = storage.length;
+    for (let i = 0; i < len; i += 1) {
+      const key = storage.key(i);
+      if (typeof key !== 'string' || !isManualBackupKeyAllowed(key) || !isOrphanKey(key, backupKeys)) continue;
+      candidates.push(key);
+    }
+  } catch {
+    /* хранилище не перечисляется — сирот не трогаем */
+  }
+  return candidates;
+}
+
 /**
- * Удалить сирот после успешного restore: контрольные точки, undo-историю и
- * sidecar/рантайм недели, которых нет в бэкапе. Иначе «чистое» восстановление
- * оставляет чужие точки/план и `syncPlanWeek` выкидывает sidecar как `replaced`.
+ * Удалить сирот (best effort) и вернуть те, что реально удалось удалить.
+ * Вызывается ДО записи бэкапа: preflight рассчитывает на освобождённое ими
+ * место, иначе первый `setItem` у квоты падал раньше уборки. Снапшот уже
+ * содержит их значения — при ошибке записи `rollbackTouched` вернёт их.
  */
 function removeOrphans(storage: ManualBackupWriteStorage, backupKeys: ReadonlySet<string>): string[] {
   const removed: string[] = [];
-  try {
-    const len = typeof storage.length === 'number' ? storage.length : 0;
-    if (typeof storage.key !== 'function') {
-      for (const key of [CHECKPOINTS_KEY, PL_RUNTIME_KEY, PL_RUNTIME_SRC_KEY]) {
-        if (backupKeys.has(key)) continue;
-        storage.removeItem(key);
-        removed.push(key);
-      }
-      return removed;
-    }
-    const orphans: string[] = [];
-    for (let i = 0; i < len; i += 1) {
-      const key = storage.key(i);
-      if (typeof key !== 'string' || backupKeys.has(key) || !isManualBackupKeyAllowed(key)) continue;
-      if (
-        key === CHECKPOINTS_KEY ||
-        key === PL_RUNTIME_KEY ||
-        key === PL_RUNTIME_SRC_KEY ||
-        key.startsWith(MANUAL_BACKUP_HISTORY_PREFIX)
-      ) {
-        orphans.push(key);
-      }
-    }
-    for (const key of orphans) {
+  for (const key of listOrphanKeys(storage, backupKeys)) {
+    try {
       storage.removeItem(key);
       removed.push(key);
+    } catch {
+      /* не удалось удалить сироту — попробуем остальные */
     }
-  } catch {
-    /* уборка сирот — best effort: восстановленные данные уже записаны */
   }
   return removed;
 }
@@ -589,9 +604,9 @@ function prepareRestoredCheckpoints(raw: string): PreparedCheckpointValue {
 
 /**
  * Записать значения бэкапа атомарно: снапшот → preflight по свободному месту →
- * запись; ошибка `setItem` откатывает уже записанное и возвращает `rolledBack`.
- * Точки с битым `json` и точки сверх лимита 20/1 МБ отбрасываются и считаются
- * в `droppedCheckpoints`.
+ * удаление сирот (освобождает место) → запись; ошибка `setItem` откатывает
+ * записанное и возвращает удалённых сирот. Точки с битым `json` и точки сверх
+ * лимита 20/1 МБ отбрасываются и считаются в `droppedCheckpoints`.
  */
 export function restoreManualBackup(
   backup: ManualBackup,
@@ -647,10 +662,14 @@ export function restoreManualBackup(
   }
 
   const backupKeys = new Set(entries.map(([key]) => key));
-  const snapshot = takeSnapshot(
-    storage,
-    entries.map(([key]) => key),
-  );
+  // Снапшот включает и сирот: перечисляемые ключи снимаются целиком, а для
+  // хранилища без перечисления добавляем три известных ключа-сироты.
+  const snapshot = takeSnapshot(storage, [
+    ...entries.map(([key]) => key),
+    CHECKPOINTS_KEY,
+    PL_RUNTIME_KEY,
+    PL_RUNTIME_SRC_KEY,
+  ]);
   if (!snapshot) {
     return {
       restored: [],
@@ -682,6 +701,11 @@ export function restoreManualBackup(
     }
   }
 
+  // Сирот удаляем ДО записи: preflight рассчитывает на освобождённое ими место,
+  // иначе первый setItem у квоты падает раньше уборки. Снапшот уже содержит их
+  // значения — при ошибке записи откат вернёт и записанное, и сирот.
+  const removedOrphans = removeOrphans(storage, backupKeys);
+
   const restored: string[] = [];
   const written: string[] = [];
   let error: string | null = null;
@@ -698,12 +722,12 @@ export function restoreManualBackup(
   }
 
   if (error) {
-    const rolledBack = rollbackWritten(storage, snapshot, written);
+    const rolledBack = rollbackTouched(storage, snapshot, written, removedOrphans);
     const persisted: string[] = rolledBack ? [] : restored;
     return {
       restored: persisted,
       skipped: Object.keys(backup.keys).filter((key) => !persisted.includes(key)),
-      removed: [],
+      removed: rolledBack ? [] : removedOrphans,
       droppedCheckpoints,
       error: rolledBack
         ? `${error} Изменения откачены — текущие данные остались как были.`
@@ -712,7 +736,7 @@ export function restoreManualBackup(
     };
   }
 
-  const removed = removeOrphans(storage, backupKeys);
+  const removed = removedOrphans;
   notifyEditorHistoryChanged();
   if (
     restored.includes(PL_RUNTIME_KEY) ||

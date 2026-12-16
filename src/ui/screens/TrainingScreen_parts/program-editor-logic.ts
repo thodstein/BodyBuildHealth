@@ -22,6 +22,10 @@ import { muscleAwareSets, makeSetsFromTemplate, suggestExercisesForGroup } from 
 
 export const TRAINING_DAY_ORDER = [0, 2, 4, 1, 3, 5, 6] as const;
 
+/** Лимит упражнений в одном дне — тот же, что в validateProgram (DAY_CAP_EXCEEDED).
+ *  Сверх лимита программа не сохраняется, поэтому добавление ограничиваем и здесь. */
+export const MAX_BLOCKS_PER_DAY = 10;
+
 export function trainingDayForIndex(index: number): number {
   return TRAINING_DAY_ORDER[
     ((index % TRAINING_DAY_ORDER.length) + TRAINING_DAY_ORDER.length) % TRAINING_DAY_ORDER.length
@@ -207,8 +211,8 @@ export function addWeakToWeekLogic(opts: AddWeakToWeekOptions): UserWeek[] {
   );
   if (recs.length === 0) return weeks;
 
-  const makeBlocks = (): UserBlock[] =>
-    recs.slice(0, maxExercisesPerWeek).map((r) => ({
+  const makeBlocks = (count: number): UserBlock[] =>
+    recs.slice(0, count).map((r) => ({
       id: newId('blk'),
       type: 'accessory' as const,
       exerciseName: r.name,
@@ -217,16 +221,26 @@ export function addWeakToWeekLogic(opts: AddWeakToWeekOptions): UserWeek[] {
       sets: makeSetsFromTemplate(muscleAwareSets(muscle, level), (workMax as Record<string, number>)[muscle] ?? 40),
     }));
 
-  return weeks.map((w) =>
-    w.deload || w.phase === 'deload'
-      ? w
-      : {
-          ...w,
-          sessions: w.sessions.map((s, si) =>
-            si === sessionIndex ? { ...s, blocks: [...s.blocks, ...makeBlocks()] } : s,
-          ),
-        },
-  );
+  let changed = false;
+  const next = weeks.map((w) => {
+    if (w.deload || w.phase === 'deload') return w;
+    const session = w.sessions?.[sessionIndex];
+    if (!session) return w;
+    const existing = session.blocks?.length ?? 0;
+    const room = Math.max(0, MAX_BLOCKS_PER_DAY - existing);
+    if (room <= 0) return w;
+    const wanted = Number.isFinite(maxExercisesPerWeek) ? Math.max(0, Math.floor(maxExercisesPerWeek)) : 0;
+    const addCount = Math.min(wanted, recs.length, room);
+    if (addCount <= 0) return w;
+    changed = true;
+    return {
+      ...w,
+      sessions: w.sessions.map((s, si) =>
+        si === sessionIndex ? { ...s, blocks: [...(s.blocks ?? []), ...makeBlocks(addCount)] } : s,
+      ),
+    };
+  });
+  return changed ? next : weeks;
 }
 
 /**

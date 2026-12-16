@@ -10,7 +10,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
 import { isUserProgramShape } from '../../../engines/user-program/program-store';
 import { historyKeyFor } from './hooks/useProgramUndo';
-import { EDITOR_HISTORY_EVENT, MAX_HISTORY, loadHistory } from './hooks/program-undo-history';
+import { EDITOR_HISTORY_EVENT, MAX_HISTORY, loadHistoryWithTimes } from './hooks/program-undo-history';
 import {
   MAX_CHECKPOINT_TITLE,
   loadCheckpointsWithMeta,
@@ -27,6 +27,9 @@ export interface ProgramHistoryItem {
   /** Индекс снапшота в past (для стабильного key). */
   index: number;
   title: string;
+  /** Реальное время правки (ISO-метка пуша снапшота в undo-историю);
+   *  null — легаси-запись без метки, тогда UI падает на updatedAt. */
+  at: string | null;
   updatedAt: string;
   weeks: number;
   sessions: number;
@@ -43,6 +46,51 @@ export function parseHistorySnapshot(json: string): UserProgram | null {
   }
 }
 
+interface HistorySnapshotSummary {
+  title: string;
+  updatedAt: string;
+  weeks: number;
+  sessions: number;
+}
+
+/** Кэш разбора снапшотов по их JSON-строке: на каждое событие истории карточка
+ *  перечитывает past, но 50 полных снапшотов 52-недельной программы каждый раз
+ *  JSON.parse'ить нельзя. Ключ — сам json, он иммутабелен. */
+const MAX_SNAPSHOT_CACHE = 120;
+const snapshotSummaryCache = new Map<string, HistorySnapshotSummary | null>();
+
+/** Сброс кэша снапшотов (тесты). */
+export function clearHistorySnapshotCacheForTests(): void {
+  snapshotSummaryCache.clear();
+}
+
+function summarizeHistorySnapshot(json: string): HistorySnapshotSummary | null {
+  if (snapshotSummaryCache.has(json)) {
+    const cached = snapshotSummaryCache.get(json) ?? null;
+    // LRU: свежеиспользованная запись уходит в конец Map.
+    snapshotSummaryCache.delete(json);
+    snapshotSummaryCache.set(json, cached);
+    return cached;
+  }
+  const saved = parseHistorySnapshot(json);
+  let summary: HistorySnapshotSummary | null = null;
+  if (saved) {
+    const counts = programCounts(saved);
+    summary = {
+      title: saved.meta?.title || '—',
+      updatedAt: saved.meta?.updatedAt || '',
+      weeks: counts.weeks,
+      sessions: counts.sessions,
+    };
+  }
+  snapshotSummaryCache.set(json, summary);
+  if (snapshotSummaryCache.size > MAX_SNAPSHOT_CACHE) {
+    const oldest = snapshotSummaryCache.keys().next().value;
+    if (oldest !== undefined) snapshotSummaryCache.delete(oldest);
+  }
+  return summary;
+}
+
 /** Последние снапшоты программы (свежие первыми), максимум `limit` (по умолчанию MAX_HISTORY). */
 export function readProgramHistory(program: UserProgram, limit = MAX_HISTORY): ProgramHistoryItem[] {
   let storage: Storage | null = null;
@@ -52,23 +100,33 @@ export function readProgramHistory(program: UserProgram, limit = MAX_HISTORY): P
     storage = null;
   }
   if (!storage) return [];
-  const hist = loadHistory(storage, historyKeyFor(program));
+  const { history: hist, pastAt: times } = loadHistoryWithTimes(storage, historyKeyFor(program));
   const items: ProgramHistoryItem[] = [];
   for (let index = hist.past.length - 1; index >= 0 && items.length < limit; index -= 1) {
     const json = hist.past[index];
-    const saved = parseHistorySnapshot(json);
-    if (!saved) continue; // битый снапшот — пропускаем
-    const counts = programCounts(saved);
+    const summary = summarizeHistorySnapshot(json);
+    if (!summary) continue; // битый снапшот — пропускаем
     items.push({
       index,
-      title: saved.meta?.title || '—',
-      updatedAt: saved.meta?.updatedAt || '',
-      weeks: counts.weeks,
-      sessions: counts.sessions,
+      title: summary.title,
+      at: times[index] ?? null,
+      updatedAt: summary.updatedAt,
+      weeks: summary.weeks,
+      sessions: summary.sessions,
       json,
     });
   }
   return items;
+}
+
+/** История правок отличается от контрольной точки наличием updatedAt. */
+function isHistoryItem(item: ProgramHistoryItem | ProgramCheckpoint): item is ProgramHistoryItem {
+  return 'updatedAt' in item;
+}
+
+/** Время правки; для легаси-истории без метки — updatedAt снапшота. */
+function historyItemDate(item: ProgramHistoryItem): string {
+  return item.at || item.updatedAt;
 }
 
 function historyDate(iso: string): string {
@@ -90,43 +148,46 @@ export const ProgramHistoryCard: React.FC<{
   onRestore: (program: UserProgram) => void;
 }> = ({ program, onRestore }) => {
   const { confirm } = useConfirmDialog();
-  const [nonce, setNonce] = useState(0);
+  const [historyNonce, setHistoryNonce] = useState(0);
+  const [pointsNonce, setPointsNonce] = useState(0);
   const [title, setTitle] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const items = useMemo(
     () => readProgramHistory(program),
     // updatedAt меняется после каждого сохранения/восстановления.
-    [program.meta.id, program.meta.updatedAt, nonce],
+    [program.meta.id, program.meta.updatedAt, historyNonce],
   );
   const pointsState = useMemo(
     () => loadCheckpointsWithMeta(program.meta.id),
-    // updatedAt меняется после каждого сохранения/восстановления.
-    [program.meta.id, nonce],
+    // Точки не меняются от правок/undo — только от операций с точками и смены программы.
+    [program.meta.id, pointsNonce],
   );
   const points = pointsState.points;
   // История пишется из useProgramUndo (в т.ч. Ctrl+Z в другом инстансе) —
   // без события список оставался снимком на момент монтирования.
   useEffect(() => {
-    const bump = () => setNonce((value) => value + 1);
-    window.addEventListener(EDITOR_HISTORY_EVENT, bump);
-    return () => window.removeEventListener(EDITOR_HISTORY_EVENT, bump);
+    const bumpHistory = () => setHistoryNonce((value) => value + 1);
+    window.addEventListener(EDITOR_HISTORY_EVENT, bumpHistory);
+    return () => window.removeEventListener(EDITOR_HISTORY_EVENT, bumpHistory);
   }, []);
 
   const restore = async (item: ProgramHistoryItem | ProgramCheckpoint) => {
-    const date = 'at' in item ? historyDate(item.at) : historyDate(item.updatedAt);
+    const date = isHistoryItem(item) ? historyDate(historyItemDate(item)) : historyDate(item.at);
     const ok = await confirm({
       title: 'Восстановить версию?',
       message: `${date} · ${item.weeks} нед · ${item.sessions} тренировок. Текущая версия останется в истории.`,
       confirmLabel: 'Восстановить',
     });
     if (!ok) return;
-    const snapshot = 'at' in item ? parseCheckpoint(item) : parseHistorySnapshot(item.json);
+    const snapshot = isHistoryItem(item) ? parseHistorySnapshot(item.json) : parseCheckpoint(item);
     if (!snapshot) {
       setMsg('Снапшот повреждён — восстановление отменено.');
       return;
     }
     onRestore(snapshot);
-    setNonce((value) => value + 1);
+    setHistoryNonce((value) => value + 1);
+    // Восстановление точки — операция с точками; историю тоже перечитываем.
+    if (!isHistoryItem(item)) setPointsNonce((value) => value + 1);
   };
 
   const addPoint = () => {
@@ -147,7 +208,7 @@ export const ProgramHistoryCard: React.FC<{
         ? `Контрольная точка сохранена; старых точек удалено из-за лимита 20/1 МБ: ${result.dropped}.`
         : 'Контрольная точка сохранена.',
     );
-    setNonce((value) => value + 1);
+    setPointsNonce((value) => value + 1);
   };
 
   const deletePoint = async (point: ProgramCheckpoint) => {
@@ -158,7 +219,7 @@ export const ProgramHistoryCard: React.FC<{
       danger: true,
     });
     if (!ok) return;
-    if (removeCheckpoint(point.id)) setNonce((value) => value + 1);
+    if (removeCheckpoint(point.id)) setPointsNonce((value) => value + 1);
     else setMsg('Не удалось удалить точку: хранилище недоступно.');
   };
 
@@ -311,11 +372,11 @@ export const ProgramHistoryCard: React.FC<{
                   whiteSpace: 'nowrap',
                 }}
               >
-                {historyDate(item.updatedAt)} · {item.weeks} нед · {item.sessions} дн
+                {historyDate(historyItemDate(item))} · {item.weeks} нед · {item.sessions} дн
               </span>
               <button
                 type="button"
-                aria-label={`Восстановить версию от ${historyDate(item.updatedAt)}`}
+                aria-label={`Восстановить версию от ${historyDate(historyItemDate(item))}`}
                 title="Восстановить эту версию"
                 onClick={() => void restore(item)}
                 style={{

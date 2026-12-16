@@ -126,7 +126,11 @@ import { localIsoDate } from '../../../core/local-date';
 import { notifyPlRuntimeSaved, PL_RUNTIME_KEY } from '../../../core/pl-runtime-events';
 import { WOMENS_PROGRAMS, CUSTOM_PROGRAMS } from './programs-data';
 import { useOriginalPrograms } from './useOriginalPrograms';
-import { LMS_CYCLES } from '../../../data/lms-cycles/lms-cycle-index';
+import { LMS_CYCLES, getCycleById } from '../../../data/lms-cycles/lms-cycle-index';
+import type { SRCycleTemplate } from '../../../data/lms-cycles/lms-types';
+import { lmsCycleToSchedule } from '../../../engines/lms/lms-to-pl';
+import { hybridPlEmbeddedInBbWeeks } from '../../../engines/manual-constructor/hybrid-export.shared';
+import { programCounts } from './program-counts';
 import {
   getReferencedCycle,
   userWeekToBBPlan,
@@ -143,7 +147,6 @@ import { writePlanRuntimeSource, runtimeToken } from '../../../engines/user-prog
 import {
   autodraftBBPlan,
   applyPhaseModulation,
-  plLmsScheduleDays,
   computePlanQualityFor,
   muscleAwareSets,
   makeSetsFromTemplate,
@@ -171,7 +174,8 @@ import { BulkApplyCard } from './BulkApplyCard';
 import { useEditorToast } from './EditorToast';
 import { TrainingModal } from './TrainingModal';
 import { useProgramUndo } from './hooks/useProgramUndo';
-import { loadHistory, saveHistory, UNDO_HISTORY_KEY } from './hooks/program-undo-history';
+import { useProgramValidation } from './hooks/useProgramValidation';
+import { loadHistory, pushSnapshotCurrent, saveHistory, UNDO_HISTORY_KEY } from './hooks/program-undo-history';
 import { useConfirmDialog } from './ConfirmDialog';
 import { ProgramTimeline } from './ProgramTimeline';
 import { RirWaveChart, QualityScorePanel, PlanStatsPanel } from './ProgramEditorPanels2';
@@ -280,8 +284,9 @@ function baselineIdentity(p: UserProgram): string {
 
 /** Baseline для (пере)монтирования: из map, если это тот же инстанс программы
  *  (тот же объект состояния родителя при возврате с «Итога») либо текущий JSON;
- *  внешнее сохранение (Итог/панель) распознаётся по хранилищу. */
-function readSavedBaseline(p: UserProgram): string {
+ *  внешнее сохранение (Итог/панель) распознаётся по хранилищу.
+ *  sameAsCurrent позволяет не сериализовать программу второй раз ради isDirty. */
+function readSavedBaseline(p: UserProgram): { json: string; sameAsCurrent: boolean } {
   const currentJson = safeProgramJson(p);
   const entry = lastSavedPrograms.get(p.meta.id);
   if (entry && entry.createdAt === baselineIdentity(p)) {
@@ -290,19 +295,19 @@ function readSavedBaseline(p: UserProgram): string {
         const stored = loadUserPrograms().find((x) => x.meta.id === p.meta.id);
         if (stored && canonicalProgramJson(stored) === canonicalProgramJson(p)) {
           entry.json = currentJson;
-          return currentJson;
+          return { json: currentJson, sameAsCurrent: true };
         }
       } catch {
         /* хранилище недоступно — держим прежний baseline */
       }
     }
-    return entry.json;
+    return { json: entry.json, sameAsCurrent: entry.json === currentJson };
   }
   lastSavedPrograms.set(p.meta.id, {
     createdAt: baselineIdentity(p),
     json: currentJson,
   });
-  return currentJson;
+  return { json: currentJson, sameAsCurrent: true };
 }
 
 function rememberSavedBaseline(p: UserProgram, json?: string): void {
@@ -321,6 +326,31 @@ function programDiffersFromBaseline(program: UserProgram, baseline: string | nul
   } catch {
     return true;
   }
+}
+
+/** Структурное равенство в семантике JSON.stringify (undefined-поля игнорируются).
+ *  Быстрый путь для isDirty: на 52-недельной программе не сериализует всё дерево
+ *  на каждый символ, а выходит на первом же отличии (обычно meta.title / одна неделя). */
+function programsEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!programsEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  const aObj = a as Record<string, unknown>;
+  const bObj = b as Record<string, unknown>;
+  const aKeys = Object.keys(aObj).filter((k) => aObj[k] !== undefined);
+  const bKeys = Object.keys(bObj).filter((k) => bObj[k] !== undefined);
+  if (aKeys.length !== bKeys.length) return false;
+  for (const key of aKeys) {
+    if (!Object.prototype.hasOwnProperty.call(bObj, key)) return false;
+    if (!programsEqual(aObj[key], bObj[key])) return false;
+  }
+  return true;
 }
 
 /** Базовая раскладка клавиши: e.code не зависит от RU/EN раскладки, key — фолбэк. */
@@ -555,6 +585,14 @@ export function buildQrWindowHtml(title: string, payload: string, qrDataUrl = ''
 
 /** HTML печатной версии программы. Все пользовательские строки экранируются,
  *  combat печатается как BB, подходы — отдельными строками с RIR и весом. */
+/** Понятная подпись для ПЛ-упражнения без имени (стартер/визард хранят только `lift`). */
+const PL_LIFT_LABEL: Record<string, string> = {
+  squat: 'Присед',
+  bench: 'Жим',
+  dead: 'Тяга',
+  accessory: 'Аксессуар',
+};
+
 export function buildPrintedProgramHtml(program: UserProgram): string {
   const safeTitle = escapeHtml(program.meta.title);
   const html: string[] = [];
@@ -625,11 +663,13 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
             `<table><thead><tr><th colspan="6">${escapeHtml(d.name)}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>%1RM</th><th>Повт</th><th>Сетов</th><th>RIR</th></tr></thead><tbody>`,
           );
           for (const ex of d.exercises) {
-            if (!ex.name) continue;
+            // Стартовые/визард-упражнения ПЛ могут быть без имени (только `lift`):
+            // печатаем подпись по лифту, а не пропускаем строку (PDF был пустым).
+            const exLabel = ex.name || PL_LIFT_LABEL[ex.lift] || ex.lift || '—';
             const groups = ex.sets.length ? ex.sets : [null];
             groups.forEach((st, si) => {
               html.push(
-                `<tr><td>${si === 0 ? escapeHtml(ex.name) : ''}</td><td>${si === 0 ? escapeHtml(ex.muscle || ex.lift || '') : ''}</td><td>${st && typeof st.pct === 'number' ? fmtPct(st.pct) + '%' : '-'}</td><td>${escapeHtml(st?.reps ?? '-')}</td><td>${escapeHtml(st?.sets ?? '-')}</td><td>${escapeHtml(st?.rir ?? '-')}</td></tr>`,
+                `<tr><td>${si === 0 ? escapeHtml(exLabel) : ''}</td><td>${si === 0 ? escapeHtml(ex.muscle || ex.lift || '') : ''}</td><td>${st && typeof st.pct === 'number' ? fmtPct(st.pct) + '%' : '-'}</td><td>${escapeHtml(st?.reps ?? '-')}</td><td>${escapeHtml(st?.sets ?? '-')}</td><td>${escapeHtml(st?.rir ?? '-')}</td></tr>`,
               );
             });
           }
@@ -637,25 +677,50 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
         }
       }
     } else {
-      // LMS-цикл — расписание через plLmsScheduleDays
-      const plDays = plLmsScheduleDays(program);
-      html.push(`<h2>ПЛ-цикл: ${escapeHtml(program.pl.sourceCycleId)}</h2>`);
+      // LMS-цикл: печатаем ВСЕ недели цикла. Раньше plLmsScheduleDays брал только
+      // activeWeek ?? 1 — 12-недельный цикл в PDF был одной неделей без номера.
+      const cycle = getReferencedCycle(program);
+      const cycleId = program.pl.sourceCycleId;
+      const dowBySession: Record<number, number> = {};
+      for (const s of program.pl.schedule ?? []) dowBySession[s.sessionIdx] = s.dayOfWeek;
+      const totalWeeks = Math.max(1, Math.min(52, cycle?.meta.weeks ?? program.meta.weeks ?? 4));
+      html.push(`<h2>ПЛ-цикл: ${escapeHtml(cycle?.meta.title || String(cycleId))}</h2>`);
       html.push(
         `<div class="meta">ПМ: присед ${program.pl.workMax?.squat ?? '-'} · жим ${program.pl.workMax?.bench ?? '-'} · тяга ${program.pl.workMax?.dead ?? '-'} кг</div>`,
       );
-      for (const pd of plDays) {
+      const phaseBlocks = cycle?.meta.sourcePhases?.length ? cycle.meta.sourcePhases : cycle?.meta.phases;
+      for (let weekNumber = 1; weekNumber <= totalWeeks; weekNumber++) {
+        const weekDays = cycleId ? lmsCycleToSchedule(cycleId, program.pl.workMax ?? {}, dowBySession, weekNumber) : [];
+        if (weekDays.length === 0) break;
+        const block = phaseBlocks?.find((b) => weekNumber >= b.weekStart && weekNumber <= b.weekEnd);
+        const deload = block?.phase === 'deload' || cycle?.meta.deloadWeeks?.includes(weekNumber) === true;
+        const phaseLabel =
+          block?.phase === 'build'
+            ? 'intensification'
+            : block?.phase === 'peak'
+              ? 'peaking'
+              : block?.phase === 'deload' || deload
+                ? 'deload'
+                : cycle?.meta.period === 'peak'
+                  ? 'peaking'
+                  : 'accumulation';
         html.push(
-          `<table><thead><tr><th colspan="7">${escapeHtml(pd.label)}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>%1RM</th><th>Повт</th><th>Сетов</th><th>RIR</th><th>Вес</th></tr></thead><tbody>`,
+          `<h2>Неделя ${weekNumber} <span class="phase" style="background:${deload ? '#f59e0b20' : '#a78bfa20'};color:${deload ? '#f59e0b' : '#a78bfa'}">${escapeHtml(phaseLabel)}${deload ? ' · делод' : ''}</span></h2>`,
         );
-        for (const ex of pd.exercises as any[]) {
-          const groups = Array.isArray(ex.sets) && ex.sets.length ? ex.sets : [null];
-          groups.forEach((st: any, si: number) => {
-            html.push(
-              `<tr><td>${si === 0 ? escapeHtml(ex.name) : ''}</td><td>${si === 0 ? escapeHtml(ex.muscleGroup || '') : ''}</td><td>${typeof st?.pct === 'number' && st.pct > 0 ? fmtPct(st.pct) + '%' : '-'}</td><td>${escapeHtml(st?.reps ?? '-')}</td><td>${escapeHtml(st?.sets ?? '-')}</td><td>${escapeHtml(st?.rir ?? '-')}</td><td>${typeof st?.weight === 'number' && st.weight > 0 ? escapeHtml(st.weight) + ' кг' : '-'}</td></tr>`,
-            );
-          });
+        for (const pd of weekDays) {
+          html.push(
+            `<table><thead><tr><th colspan="7">${escapeHtml(pd.label)}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>%1RM</th><th>Повт</th><th>Сетов</th><th>RIR</th><th>Вес</th></tr></thead><tbody>`,
+          );
+          for (const ex of pd.exercises as any[]) {
+            const groups = Array.isArray(ex.sets) && ex.sets.length ? ex.sets : [null];
+            groups.forEach((st: any, si: number) => {
+              html.push(
+                `<tr><td>${si === 0 ? escapeHtml(ex.name) : ''}</td><td>${si === 0 ? escapeHtml(ex.muscleGroup || '') : ''}</td><td>${typeof st?.pct === 'number' && st.pct > 0 ? fmtPct(st.pct) + '%' : '-'}</td><td>${escapeHtml(st?.reps ?? '-')}</td><td>${escapeHtml(st?.sets ?? '-')}</td><td>${escapeHtml(st?.rir ?? '-')}</td><td>${typeof st?.weight === 'number' && st.weight > 0 ? escapeHtml(st.weight) + ' кг' : '-'}</td></tr>`,
+              );
+            });
+          }
+          html.push('</tbody></table>');
         }
-        html.push('</tbody></table>');
       }
     }
     if (program.pl.notes) html.push(`<p>${escapeHtml(program.pl.notes)}</p>`);
@@ -702,6 +767,128 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
 
 /** Попап карточки «🗓 Неделя — расписание»: перенос существующей сессии или назначение на свободный день. */
 type SchedulePick = { kind: 'move'; sessionIdx: number; day: number } | { kind: 'assign'; day: number };
+
+/**
+ * Есть ли в LMS-цикле неделя-разгрузка/пик (для «Что дальше?» — без выдуманных
+ * чисел: только авторская разметка sourcePhases/phases, deloadWeeks, period).
+ */
+function cycleHasDeloadMark(cycle: SRCycleTemplate): boolean {
+  if (cycle.meta.deloadWeeks?.length) return true;
+  const blocks = cycle.meta.sourcePhases?.length ? cycle.meta.sourcePhases : cycle.meta.phases;
+  if (blocks?.some((b) => b.phase === 'deload')) return true;
+  return cycle.meta.period === 'peak';
+}
+
+function cycleHasExercises(cycle: SRCycleTemplate): boolean {
+  const dayLists: Array<Array<{ exercises?: Array<unknown> }>> = [
+    cycle.week1 ?? [],
+    ...(cycle.weeks ?? []).map((days) => days ?? []),
+  ];
+  return dayLists.some((days) => days.some((d) => (d?.exercises ?? []).length > 0));
+}
+
+export interface EditorGuideInfo {
+  weeks: number;
+  sessions: number;
+  sessionsPerWeek: number;
+  /** Длина для проверки делода (реальные недели или meta.weeks). */
+  totalWeeks: number;
+  hasWeeks: boolean;
+  hasEmptySession: boolean;
+  daysMismatch: boolean;
+  hasDeload: boolean;
+  needDeload: boolean;
+}
+
+/**
+ * «Что дальше?» — сводка состояния программы для любого направления.
+ * Раньше брались только program.bb/arm weeks: PL (LMS/свой), hybrid и combat
+ * показывали «0 нед» и советовали «Создайте недели» на полной программе.
+ * PL-LMS берёт недели/сессии/делод из цикла (`getCycleById`), hybrid — bbWeeks
+ * и (для формы 2 без embedded) цикл `plRef.sourceCycleId`; daysMismatch для
+ * PL/hybrid не показываем — у них своя структура дней (не выдумываем).
+ */
+export function buildEditorGuide(program: UserProgram): EditorGuideInfo {
+  const dir = program.meta.direction;
+  const counts = programCounts(program);
+  const bbLikeWeeks = program.bb?.weeks ?? program.arm?.weeks ?? program.combat?.weeks;
+  const hybrid = program.hybrid;
+  const isHybrid = !!hybrid && (dir === 'hybrid' || (!bbLikeWeeks && !program.pl));
+  const isPl = !isHybrid && (dir === 'pl' || (!bbLikeWeeks && !!program.pl));
+  let weeks = counts.weeks;
+  let sessions = counts.sessions;
+  let sessionsPerWeek = program.meta.daysPerWeek || 1;
+  let hasEmptySession = false;
+  let daysMismatch = false;
+  let hasDeload = false;
+
+  if (isHybrid && hybrid) {
+    const bbWeeks = Array.isArray(hybrid.bbWeeks) ? hybrid.bbWeeks : [];
+    const cycleId = hybrid.plRef?.sourceCycleId;
+    const cycle = cycleId ? getCycleById(cycleId) : undefined;
+    // bbWeeks пусты, но есть валидный цикл — программа не пустая: недели/сессии из цикла.
+    if (weeks === 0 && cycle) {
+      const cycleWeeks = Math.max(1, Math.min(52, hybrid.weeksOverride ?? cycle.meta.weeks ?? program.meta.weeks ?? 1));
+      weeks = cycleWeeks;
+      sessions = (cycle.meta.sessionsPerWeek || 0) * cycleWeeks;
+    }
+    const embedded = hybridPlEmbeddedInBbWeeks(hybrid);
+    hasEmptySession = bbWeeks.some((w) =>
+      (w.sessions ?? []).some((s) => !(s.blocks ?? []).some((b) => b.exerciseName?.trim())),
+    );
+    if (!embedded && cycle && !cycleHasExercises(cycle)) hasEmptySession = true;
+    hasDeload =
+      bbWeeks.some((w) => w.deload || w.phase === 'deload') || (!embedded && !!cycle && cycleHasDeloadMark(cycle));
+    const bbFirst = bbWeeks[0]?.sessions?.length ?? 0;
+    const cycleSpw = !embedded ? (cycle?.meta.sessionsPerWeek ?? 0) : 0;
+    sessionsPerWeek = embedded
+      ? bbFirst || program.meta.daysPerWeek || 1
+      : bbFirst + cycleSpw || program.meta.daysPerWeek || 1;
+  } else if (isPl) {
+    const cycleId = program.pl?.sourceCycleId;
+    const cycle = cycleId ? getCycleById(cycleId) : undefined;
+    if (cycle) {
+      hasDeload = cycleHasDeloadMark(cycle);
+      hasEmptySession = !cycleHasExercises(cycle);
+      sessionsPerWeek = cycle.meta.sessionsPerWeek || program.meta.daysPerWeek || 1;
+      if (weeks === 0) {
+        weeks = Math.max(1, cycle.meta.weeks || program.meta.weeks || 1);
+        sessions = sessionsPerWeek * weeks;
+      }
+    } else {
+      const customWeeks = program.pl?.customWeeks ?? [];
+      hasDeload = customWeeks.some((w) => w.deload || w.phase === 'deload');
+      hasEmptySession = customWeeks.some((w) => {
+        const days = w.days ?? [];
+        return days.length === 0 || days.some((d) => (d.exercises ?? []).length === 0);
+      });
+      sessionsPerWeek = customWeeks[0]?.days?.length || program.meta.daysPerWeek || 1;
+    }
+  } else {
+    const guideWeeks = bbLikeWeeks ?? [];
+    hasEmptySession = guideWeeks.some((w) =>
+      (w.sessions ?? []).some((s) => !(s.blocks ?? []).some((b) => b.exerciseName?.trim())),
+    );
+    daysMismatch = !!(guideWeeks[0] && (guideWeeks[0].sessions ?? []).length !== program.meta.daysPerWeek);
+    hasDeload = guideWeeks.some((w) => w.deload || w.phase === 'deload');
+    sessionsPerWeek = guideWeeks[0]?.sessions?.length || program.meta.daysPerWeek || 1;
+  }
+
+  const hasWeeks = weeks > 0;
+  const totalWeeks = hasWeeks ? Math.max(weeks, program.meta.weeks || 0) : 0;
+  const needDeload = hasWeeks && totalWeeks >= 6 && !hasDeload;
+  return {
+    weeks,
+    sessions,
+    sessionsPerWeek,
+    totalWeeks,
+    hasWeeks,
+    hasEmptySession,
+    daysMismatch,
+    hasDeload,
+    needDeload,
+  };
+}
 
 export interface ProgramEditorProps {
   program: UserProgram;
@@ -766,16 +953,54 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   // Baseline «последнего сохранения»: на ремонте берём из module-map (шаг «Итог»
   // размонтирует редактор), при смене id — baseline новой программы.
   const lastSavedRef = useRef<string | null>(null);
+  // Объект baseline для быстрого структурного сравнения (без JSON.stringify на каждый рендер).
+  // null — baseline есть только строкой (редкий случай: remount с несохранёнными правками).
+  const baselineProgramRef = useRef<UserProgram | null>(null);
+  const baselineParsedRef = useRef<UserProgram | null | undefined>(undefined);
   const lastProgramIdRef = useRef<string>(program.meta.id);
   if (lastSavedRef.current === null) {
-    lastSavedRef.current = readSavedBaseline(program);
+    const baseline = readSavedBaseline(program);
+    lastSavedRef.current = baseline.json;
+    baselineProgramRef.current = baseline.sameAsCurrent ? program : null;
+    baselineParsedRef.current = baseline.sameAsCurrent ? program : undefined;
     lastProgramIdRef.current = program.meta.id;
   } else if (lastProgramIdRef.current !== program.meta.id) {
     lastProgramIdRef.current = program.meta.id;
     programSessionRef.current += 1;
-    lastSavedRef.current = readSavedBaseline(program);
+    const baseline = readSavedBaseline(program);
+    lastSavedRef.current = baseline.json;
+    baselineProgramRef.current = baseline.sameAsCurrent ? program : null;
+    baselineParsedRef.current = baseline.sameAsCurrent ? program : undefined;
   }
-  const [isDirty, setIsDirty] = useState<boolean>(() => programDiffersFromBaseline(program, lastSavedRef.current));
+  const isProgramDirty = useCallback((p: UserProgram): boolean => {
+    let base = baselineProgramRef.current;
+    if (!base) {
+      if (baselineParsedRef.current === undefined) {
+        try {
+          baselineParsedRef.current = lastSavedRef.current ? (JSON.parse(lastSavedRef.current) as UserProgram) : null;
+        } catch {
+          baselineParsedRef.current = null;
+        }
+      }
+      base = baselineParsedRef.current;
+    }
+    if (base) {
+      if (p === base) return false;
+      const equal = programsEqual(p, base);
+      // Содержимое совпало с baseline — запоминаем текущий объект, чтобы следующие
+      // правки сравнивались по ссылкам на неизменённые поддеревья.
+      if (equal) {
+        baselineProgramRef.current = p;
+        baselineParsedRef.current = p;
+        return false;
+      }
+      return true;
+    }
+    return programDiffersFromBaseline(p, lastSavedRef.current);
+  }, []);
+  const [isDirty, setIsDirty] = useState<boolean>(() =>
+    baselineProgramRef.current === program ? false : programDiffersFromBaseline(program, lastSavedRef.current),
+  );
   const [saveError, setSaveError] = useState<string | null>(null);
   // Строковый черновик поля «Недель»: клампим/коммитим по blur/Enter, а не на каждый символ.
   const [weeksDraft, setWeeksDraft] = useState<string>(() => String(program.meta.weeks));
@@ -1024,6 +1249,47 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   }, [estep, program.meta.id]);
   const estepIdx = editorSteps.indexOf(estep);
   const isLastEditorStep = estepIdx >= editorSteps.length - 1;
+  // Валидация для отображения: в шаге «Недели» — синхронно и свежо (там блокирующие
+  // ошибки и баннер «Не сохранится»), в остальных шагах — дебаунс 280 мс, чтобы
+  // ввод в полях 52-недельной программы не запускал полный обход на каждый символ.
+  // Сохранение («Сохранить», Ctrl+S, «К вып.») всё равно валидирует цель синхронно.
+  const {
+    issues: programIssues,
+    flush: flushValidation,
+    record: recordValidation,
+  } = useProgramValidation(program, {
+    immediate: estep === 'weeks',
+    delayMs: 280,
+  });
+  // Один расчёт качества на рендер шага «Недели» для панели качества, чек-листа,
+  // «Статистики плана» и «Что дальше» (раньше computePlanQualityFor вызывался
+  // дважды в JSX + ещё в QualityScorePanel/QualityChecklistCard; сам движок кэширует
+  // недели, но и повторные вызовы в рендере убираем).
+  const qualityUi = useMemo(() => {
+    if (estep !== 'weeks') return null;
+    const direction = program.meta.direction;
+    if (direction !== 'bb' && direction !== 'pl' && direction !== 'hybrid') return null;
+    if (direction === 'bb' && !program.bb) return null;
+    if (direction === 'pl' && !program.pl) return null;
+    if (direction === 'hybrid' && !program.hybrid) return null;
+    try {
+      return computePlanQualityFor(program, program.meta.level, {
+        onCourse: explicitOnCourseFor(tprofile),
+        peds: tprofile.bbPeds,
+        pedDoses: tprofile.pedDoses,
+        courseIntensity: tprofile.courseIntensity ?? 'moderate',
+        labMult: labAdjust.mrvMultiplier,
+        trainingYears: tprofile.trainingYears,
+      });
+    } catch {
+      return null;
+    }
+  }, [estep, program, tprofile, labAdjust.mrvMultiplier]);
+  /** «Что дальше?» на шаге «Недели» — для любого направления (не только ББ). */
+  const editorGuide = useMemo(() => {
+    if (estep !== 'weeks') return null;
+    return buildEditorGuide(program);
+  }, [estep, program]);
   // При переключении внутреннего шага — скролл контента наверх. Шапка
   // конструктора закреплена (.manual-sticky-top), а сама прокрутка живёт на
   // .tp-cbody окна конструктора — поэтому сначала ищем именно её.
@@ -1077,12 +1343,15 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     setShowMore((v) => !v);
   }, [showMore, scrollEditorTop]);
   const goNextStep = useCallback(() => {
-    if (isLastEditorStep) onNext?.();
-    else {
+    if (isLastEditorStep) {
+      // Переход на «Итог»: свежая валидация синхронно, без ожидания дебаунса.
+      flushValidation();
+      onNext?.();
+    } else {
       setEstep(editorSteps[estepIdx + 1]);
       scrollEditorTop();
     }
-  }, [onNext, editorSteps, estepIdx, isLastEditorStep, scrollEditorTop]);
+  }, [onNext, editorSteps, estepIdx, isLastEditorStep, scrollEditorTop, flushValidation]);
   const goPrevStep = useCallback(() => {
     if (estepIdx > 0) {
       setEstep(editorSteps[estepIdx - 1]);
@@ -1137,9 +1406,6 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     [originalPrograms],
   );
   const plCycleList = useMemo(() => LMS_CYCLES, []);
-  // Валидация программы: раньше вызывалась прямо в JSX и пересчитывалась на
-  // каждый символ в полях заметок. Зависимость — только сама программа.
-  const programIssues = useMemo(() => validateProgram(program), [program]);
   // Блокирующие ошибки (commit() не сохранит программу) — показываем их в шаге «Недели»,
   // иначе пользователь видит только флеш на 2.2с и не понимает, почему сохранение не прошло.
   const blockingIssues = useMemo(() => programIssues.filter((i) => i.level === 'error'), [programIssues]);
@@ -1176,8 +1442,8 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   }, []);
 
   const isDirtyNow = useCallback((): boolean => {
-    return programDiffersFromBaseline(programRef.current, lastSavedRef.current);
-  }, []);
+    return isProgramDirty(programRef.current);
+  }, [isProgramDirty]);
 
   /** Спросить подтверждение, если текущая программа содержит несохранённые правки. */
   const confirmReplaceIfDirty = useCallback(async (): Promise<boolean> => {
@@ -1207,9 +1473,13 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
           const nextKey = `${UNDO_HISTORY_KEY}:${next.meta.id}`;
           const prevJson = safeProgramJson(prev);
           const hist = loadHistory(storage, nextKey);
-          if (hist.past[hist.past.length - 1] !== prevJson) hist.past.push(prevJson);
-          hist.future = [];
-          saveHistory(storage, hist, nextKey);
+          if (hist.past[hist.past.length - 1] !== prevJson) {
+            // pushSnapshotCurrent ставит и метку времени правки (pastAt).
+            pushSnapshotCurrent(storage, prevJson, nextKey);
+          } else if (hist.future.length > 0) {
+            hist.future = [];
+            saveHistory(storage, hist, nextKey);
+          }
         } catch {
           /* хранилище недоступно — история просто не перенесётся */
         }
@@ -1289,11 +1559,48 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   const removeRev = (revIdx: number) => {
     // Удаляем ревизию в хранилище, но состояние редактора обновляем от ТЕКУЩЕЙ
     // in-memory программы (несохранённые правки не должны затираться версией из storage).
-    const updated = deleteRevision(program.meta.id, revIdx);
-    if (!updated) return;
+    // Сверяем по {ts, note}: индекс in-memory после undo/восстановления может
+    // не совпадать с индексом в сохранённой копии.
+    const rev = revisions[revIdx];
+    let updated: UserProgram | null = null;
+    try {
+      updated = deleteRevision(program.meta.id, revIdx, rev ? { ts: rev.ts, note: rev.note } : undefined);
+    } catch {
+      updated = null;
+    }
+    if (!updated) {
+      showToast('⚠ Не удалось удалить ревизию: она уже изменилась или хранилище недоступно');
+      return;
+    }
     const cur = programRef.current;
-    const remaining = (cur.meta.revisions ?? []).filter((_, i) => i !== revIdx);
-    onChangeWithUndo({ ...cur, meta: { ...cur.meta, revisions: remaining } });
+    const nextRevisions = updated.meta.revisions ?? [];
+    const nextProgram: UserProgram = {
+      ...cur,
+      meta: { ...cur.meta, revisions: nextRevisions, updatedAt: updated.meta.updatedAt },
+    };
+    // Baseline «последнего сохранения»: хранилище уже без этой ревизии. Снимаем
+    // ту же ревизию с baseline, чтобы удаление на сохранённой программе не давало
+    // ложного dirty, а другие несохранённые правки оставались грязными.
+    let base: UserProgram | null | undefined = baselineProgramRef.current ?? baselineParsedRef.current;
+    if (base === undefined && lastSavedRef.current) {
+      try {
+        base = JSON.parse(lastSavedRef.current) as UserProgram;
+      } catch {
+        base = null;
+      }
+    }
+    if (!base) base = updated;
+    const nextBase: UserProgram = {
+      ...base,
+      meta: { ...base.meta, revisions: nextRevisions, updatedAt: updated.meta.updatedAt },
+    };
+    const nextBaseJson = safeProgramJson(nextBase);
+    lastSavedRef.current = nextBaseJson;
+    baselineProgramRef.current = nextBase;
+    baselineParsedRef.current = nextBase;
+    rememberSavedBaseline(nextBase, nextBaseJson);
+    programRef.current = nextProgram;
+    onChangeWithUndo(nextProgram);
     setSaveTick((value) => value + 1);
   };
 
@@ -1311,10 +1618,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   const onDirtyChangeRef = useRef(onDirtyChange);
   onDirtyChangeRef.current = onDirtyChange;
   useLayoutEffect(() => {
-    const dirty = programDiffersFromBaseline(program, lastSavedRef.current);
+    const dirty = isProgramDirty(program);
     setIsDirty(dirty);
     onDirtyChangeRef.current?.(dirty);
-  }, [program]);
+  }, [program, isProgramDirty]);
   // Внешняя смена числа недель/программы синхронизирует черновик поля «Недель».
   useEffect(() => {
     setWeeksDraft(String(program.meta.weeks));
@@ -1371,13 +1678,17 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   const handleSave = useCallback(
     (note?: string, override?: UserProgram): boolean => {
       const target = override ?? programRef.current;
-      // Локальная валидация: блокирующая ошибка не уходит в onSave молча.
+      // Локальная синхронная валидация: блокирующая ошибка не уходит в onSave молча,
+      // независимо от дебаунса визуальных бейджей. Актуализируем и отображаемые issues.
       try {
-        const blocking = validateProgram(target).find((issue) => issue.level === 'error');
+        const issues = validateProgram(target);
+        const blocking = issues.find((issue) => issue.level === 'error');
         if (blocking) {
+          if (target === programRef.current) recordValidation(target, issues);
           setSaveError('Не сохранено: ' + blocking.message);
           return false;
         }
+        if (target === programRef.current) recordValidation(target, issues);
       } catch {
         /* валидатор упал — решение за родителем */
       }
@@ -1412,6 +1723,8 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       if (needsReplace) (onReplace ?? onChange)(savedProgram);
       const savedJson = safeProgramJson(savedProgram);
       lastSavedRef.current = savedJson;
+      baselineProgramRef.current = savedProgram;
+      baselineParsedRef.current = savedProgram;
       rememberSavedBaseline(savedProgram, savedJson);
       lastEditKindRef.current = null;
       setSaveError(null);
@@ -1420,7 +1733,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       setSaveTick((value) => value + 1);
       return true;
     },
-    [onReplace, onChange, onSave],
+    [onReplace, onChange, onSave, recordValidation],
   );
   const handleSaveRef = useRef(handleSave);
   handleSaveRef.current = handleSave;
@@ -1428,8 +1741,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   useEffect(() => {
     const timer = setInterval(() => {
       try {
-        const current = safeProgramJson(programRef.current);
-        if (current !== lastSavedRef.current) {
+        if (isProgramDirty(programRef.current)) {
           handleSaveRef.current();
         }
       } catch {
@@ -1437,7 +1749,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       }
     }, UI_METRICS.autosaveMs);
     return () => clearInterval(timer);
-  }, []);
+  }, [isProgramDirty]);
   // Ctrl+S — быстрое сохранение (раскладка-независимо по e.code)
   useEffect(() => {
     const onSaveKey = (e: KeyboardEvent) => {
@@ -3503,198 +3815,188 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             level={program.meta.level}
             tprofile={tprofile}
             labMrvMult={labAdjust.mrvMultiplier}
+            quality={qualityUi}
           />
           {/* Compact фикс объёма — 1 клик, доступен всем (standard тоже) — недобор и перегруз */}
           {(() => {
-            try {
-              const q = computePlanQualityFor(program, program.meta.level, {
-                onCourse: explicitOnCourseFor(tprofile),
-                peds: tprofile.bbPeds,
-                pedDoses: tprofile.pedDoses,
-                courseIntensity: tprofile.courseIntensity ?? 'moderate',
-                labMult: labAdjust.mrvMultiplier,
-              });
-              const lows = q.perMuscle.filter((m) => m.status === 'low').slice(0, 2);
-              const overs = q.perMuscle.filter((m) => m.status === 'over').slice(0, 2);
-              if (lows.length === 0 && overs.length === 0) return null;
-              const prof = loadTrainingProfile();
-              const addFor = (muscle: string) => {
-                if (!program.bb?.weeks[0]?.sessions?.length) return;
-                const w0 = program.bb.weeks[0] as any;
-                let targetIdx = 0;
-                let minSets = Infinity;
-                for (let i = 0; i < w0.sessions.length; i++) {
-                  const cnt = (w0.sessions[i].blocks as any[])
-                    .filter((b: any) => b.muscle === muscle)
-                    .reduce((s: number, b: any) => s + (b.sets?.length || 0), 0);
-                  if (cnt < minSets) {
-                    minSets = cnt;
-                    targetIdx = i;
-                  }
+            const q = qualityUi;
+            if (!q) return null;
+            const lows = q.perMuscle.filter((m) => m.status === 'low').slice(0, 2);
+            const overs = q.perMuscle.filter((m) => m.status === 'over').slice(0, 2);
+            if (lows.length === 0 && overs.length === 0) return null;
+            const prof = loadTrainingProfile();
+            const addFor = (muscle: string) => {
+              if (!program.bb?.weeks[0]?.sessions?.length) return;
+              const w0 = program.bb.weeks[0] as any;
+              let targetIdx = 0;
+              let minSets = Infinity;
+              for (let i = 0; i < w0.sessions.length; i++) {
+                const cnt = (w0.sessions[i].blocks as any[])
+                  .filter((b: any) => b.muscle === muscle)
+                  .reduce((s: number, b: any) => s + (b.sets?.length || 0), 0);
+                if (cnt < minSets) {
+                  minSets = cnt;
+                  targetIdx = i;
                 }
-                const exs = suggestExercisesForGroup(
-                  muscle,
-                  program.meta.level,
-                  1,
-                  (prof.equipment ?? []) as any,
-                  [],
-                  [],
-                  (prof as any).avoidAxialLoad ?? false,
-                  (prof.favoriteExercises ?? []) as any,
-                  (prof.excludedExercises ?? []) as any,
-                );
-                const targetSession = w0.sessions[targetIdx];
-                if (!targetSession || (targetSession.blocks?.length ?? 0) >= MAX_BLOCKS_PER_DAY) {
-                  showToast('⚠ В дне уже максимум упражнений (10) — программа не сохранится', 'warning');
-                  return;
-                }
-                const w = (prof.workMax ?? ({} as any))[muscle] ?? 40;
-                const sets = makeSetsFromTemplate(muscleAwareSets(muscle, program.meta.level) as any, w);
-                const nb: any = {
-                  id: newId('blk'),
-                  type: 'accessory' as const,
-                  exerciseName: exs[0]?.name ?? '',
-                  muscle,
-                  role: 'accessory' as const,
-                  sets: sets.length ? sets : [{ reps: 10, rir: 2, weight: w, restSec: 90 }],
-                };
-                const updated: any = {
-                  ...program,
-                  bb: {
-                    ...program.bb!,
-                    weeks: (program.bb!.weeks as any).map((wk: any, wi: number) =>
-                      wi === 0
-                        ? {
-                            ...wk,
-                            sessions: wk.sessions.map((s: any, si: number) =>
-                              si === targetIdx ? { ...s, blocks: [...s.blocks, nb] } : s,
-                            ),
-                          }
-                        : wk,
-                    ),
-                  },
-                };
-                onChangeWithUndo(updated);
-                showToast(
-                  '➕ ' + (GROUP_RU[muscle] ?? muscle) + ` → день ${targetIdx + 1} · ` + (exs[0]?.name ?? 'упражнение'),
-                );
-              };
-              const removeFor = (muscle: string) => {
-                if (!program.bb?.weeks[0]?.sessions?.length) return;
-                const w0 = program.bb.weeks[0] as any;
-                let targetIdx = -1;
-                let maxSets = 0;
-                for (let i = 0; i < w0.sessions.length; i++) {
-                  const cnt = (w0.sessions[i].blocks as any[])
-                    .filter((b: any) => b.muscle === muscle)
-                    .reduce((s: number, b: any) => s + (b.sets?.length || 0), 0);
-                  if (cnt > maxSets) {
-                    maxSets = cnt;
-                    targetIdx = i;
-                  }
-                }
-                if (targetIdx < 0 || maxSets === 0) return;
-                const s0 = w0.sessions[targetIdx];
-                const idx = [...s0.blocks]
-                  .map((b: any, i: number) => ({ b, i }))
-                  .filter((x: any) => x.b.muscle === muscle)
-                  .pop()?.i;
-                if (idx == null) return;
-                const blk = s0.blocks[idx];
-                let newBlocks;
-                if (blk.sets.length > 1)
-                  newBlocks = s0.blocks.map((b: any, i: number) =>
-                    i === idx ? { ...b, sets: b.sets.slice(0, -1) } : b,
-                  );
-                else newBlocks = s0.blocks.filter((_: any, i: number) => i !== idx);
-                const updated: any = {
-                  ...program,
-                  bb: {
-                    ...program.bb!,
-                    weeks: program.bb!.weeks.map((wk: any, wi: number) =>
-                      wi === 0
-                        ? {
-                            ...wk,
-                            sessions: wk.sessions.map((s: any, si: number) =>
-                              si === targetIdx ? { ...s, blocks: newBlocks } : s,
-                            ),
-                          }
-                        : wk,
-                    ),
-                  },
-                };
-                onChangeWithUndo(updated);
-                showToast('➖ ' + (GROUP_RU[muscle] ?? muscle) + ` → день ${targetIdx + 1} · −1 сет`);
-              };
-              return (
-                <div
-                  className="editor-volfix"
-                  style={{
-                    ...CARD,
-                    padding: 10,
-                    borderLeft: `3px solid ${overs.length ? '#ef4444' : '#3b82f6'}`,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 6,
-                  }}
-                >
-                  <div style={{ fontSize: 11, fontWeight: 800, color: overs.length ? '#ef4444' : '#3b82f6' }}>
-                    {overs.length ? '⚠ Быстрый фикс объёма' : '⬇ Быстрый фикс объёма'} — 1 клик
-                  </div>
-                  {lows.length > 0 && (
-                    <>
-                      <div style={{ fontSize: 10, color: DIM }}>Недобор до MEV:</div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                        {lows.map((l) => (
-                          <button
-                            key={l.muscle}
-                            onClick={() => addFor(l.muscle)}
-                            style={{
-                              ...BTN_GHOST,
-                              padding: '6px 10px',
-                              fontSize: 11,
-                              minHeight: 36,
-                              borderColor: 'rgba(59,130,246,0.3)',
-                              color: '#60a5fa',
-                            }}
-                          >
-                            + {GROUP_RU[l.muscle] ?? l.muscle} ({l.avgSets}/{l.mev})
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                  {overs.length > 0 && (
-                    <>
-                      <div style={{ fontSize: 10, color: DIM, marginTop: lows.length ? 4 : 0 }}>Перегруз &gt; MRV:</div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                        {overs.map((o) => (
-                          <button
-                            key={o.muscle}
-                            onClick={() => removeFor(o.muscle)}
-                            style={{
-                              ...BTN_GHOST,
-                              padding: '6px 10px',
-                              fontSize: 11,
-                              minHeight: 36,
-                              borderColor: 'rgba(239,68,68,0.3)',
-                              color: '#ef4444',
-                            }}
-                          >
-                            − {GROUP_RU[o.muscle] ?? o.muscle} ({o.peakSets}/{o.mrv})
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                  <div style={{ fontSize: 10, color: DIM, fontStyle: 'italic' }}>
-                    Оценка: {q.score}/100 {q.grade} · стандарт — без тренеров
-                  </div>
-                </div>
+              }
+              const exs = suggestExercisesForGroup(
+                muscle,
+                program.meta.level,
+                1,
+                (prof.equipment ?? []) as any,
+                [],
+                [],
+                (prof as any).avoidAxialLoad ?? false,
+                (prof.favoriteExercises ?? []) as any,
+                (prof.excludedExercises ?? []) as any,
               );
-            } catch {
-              return null;
-            }
+              const targetSession = w0.sessions[targetIdx];
+              if (!targetSession || (targetSession.blocks?.length ?? 0) >= MAX_BLOCKS_PER_DAY) {
+                showToast('⚠ В дне уже максимум упражнений (10) — программа не сохранится', 'warning');
+                return;
+              }
+              const w = (prof.workMax ?? ({} as any))[muscle] ?? 40;
+              const sets = makeSetsFromTemplate(muscleAwareSets(muscle, program.meta.level) as any, w);
+              const nb: any = {
+                id: newId('blk'),
+                type: 'accessory' as const,
+                exerciseName: exs[0]?.name ?? '',
+                muscle,
+                role: 'accessory' as const,
+                sets: sets.length ? sets : [{ reps: 10, rir: 2, weight: w, restSec: 90 }],
+              };
+              const updated: any = {
+                ...program,
+                bb: {
+                  ...program.bb!,
+                  weeks: (program.bb!.weeks as any).map((wk: any, wi: number) =>
+                    wi === 0
+                      ? {
+                          ...wk,
+                          sessions: wk.sessions.map((s: any, si: number) =>
+                            si === targetIdx ? { ...s, blocks: [...s.blocks, nb] } : s,
+                          ),
+                        }
+                      : wk,
+                  ),
+                },
+              };
+              onChangeWithUndo(updated);
+              showToast(
+                '➕ ' + (GROUP_RU[muscle] ?? muscle) + ` → день ${targetIdx + 1} · ` + (exs[0]?.name ?? 'упражнение'),
+              );
+            };
+            const removeFor = (muscle: string) => {
+              if (!program.bb?.weeks[0]?.sessions?.length) return;
+              const w0 = program.bb.weeks[0] as any;
+              let targetIdx = -1;
+              let maxSets = 0;
+              for (let i = 0; i < w0.sessions.length; i++) {
+                const cnt = (w0.sessions[i].blocks as any[])
+                  .filter((b: any) => b.muscle === muscle)
+                  .reduce((s: number, b: any) => s + (b.sets?.length || 0), 0);
+                if (cnt > maxSets) {
+                  maxSets = cnt;
+                  targetIdx = i;
+                }
+              }
+              if (targetIdx < 0 || maxSets === 0) return;
+              const s0 = w0.sessions[targetIdx];
+              const idx = [...s0.blocks]
+                .map((b: any, i: number) => ({ b, i }))
+                .filter((x: any) => x.b.muscle === muscle)
+                .pop()?.i;
+              if (idx == null) return;
+              const blk = s0.blocks[idx];
+              let newBlocks;
+              if (blk.sets.length > 1)
+                newBlocks = s0.blocks.map((b: any, i: number) => (i === idx ? { ...b, sets: b.sets.slice(0, -1) } : b));
+              else newBlocks = s0.blocks.filter((_: any, i: number) => i !== idx);
+              const updated: any = {
+                ...program,
+                bb: {
+                  ...program.bb!,
+                  weeks: program.bb!.weeks.map((wk: any, wi: number) =>
+                    wi === 0
+                      ? {
+                          ...wk,
+                          sessions: wk.sessions.map((s: any, si: number) =>
+                            si === targetIdx ? { ...s, blocks: newBlocks } : s,
+                          ),
+                        }
+                      : wk,
+                  ),
+                },
+              };
+              onChangeWithUndo(updated);
+              showToast('➖ ' + (GROUP_RU[muscle] ?? muscle) + ` → день ${targetIdx + 1} · −1 сет`);
+            };
+            return (
+              <div
+                className="editor-volfix"
+                style={{
+                  ...CARD,
+                  padding: 10,
+                  borderLeft: `3px solid ${overs.length ? '#ef4444' : '#3b82f6'}`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                <div style={{ fontSize: 11, fontWeight: 800, color: overs.length ? '#ef4444' : '#3b82f6' }}>
+                  {overs.length ? '⚠ Быстрый фикс объёма' : '⬇ Быстрый фикс объёма'} — 1 клик
+                </div>
+                {lows.length > 0 && (
+                  <>
+                    <div style={{ fontSize: 10, color: DIM }}>Недобор до MEV:</div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {lows.map((l) => (
+                        <button
+                          key={l.muscle}
+                          onClick={() => addFor(l.muscle)}
+                          style={{
+                            ...BTN_GHOST,
+                            padding: '6px 10px',
+                            fontSize: 11,
+                            minHeight: 36,
+                            borderColor: 'rgba(59,130,246,0.3)',
+                            color: '#60a5fa',
+                          }}
+                        >
+                          + {GROUP_RU[l.muscle] ?? l.muscle} ({l.avgSets}/{l.mev})
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {overs.length > 0 && (
+                  <>
+                    <div style={{ fontSize: 10, color: DIM, marginTop: lows.length ? 4 : 0 }}>Перегруз &gt; MRV:</div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {overs.map((o) => (
+                        <button
+                          key={o.muscle}
+                          onClick={() => removeFor(o.muscle)}
+                          style={{
+                            ...BTN_GHOST,
+                            padding: '6px 10px',
+                            fontSize: 11,
+                            minHeight: 36,
+                            borderColor: 'rgba(239,68,68,0.3)',
+                            color: '#ef4444',
+                          }}
+                        >
+                          − {GROUP_RU[o.muscle] ?? o.muscle} ({o.peakSets}/{o.mrv})
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                <div style={{ fontSize: 10, color: DIM, fontStyle: 'italic' }}>
+                  Оценка: {q.score}/100 {q.grade} · стандарт — без тренеров
+                </div>
+              </div>
+            );
           })()}
           {/* Подсказка несовпадения meta.daysPerWeek vs неделя */}
           {(() => {
@@ -3759,6 +4061,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             showToast={showToast}
             tprofile={tprofile}
             labMrv={labAdjust.mrvMultiplier}
+            quality={qualityUi}
           />
         </>
       )}
@@ -3769,6 +4072,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             level={program.meta.level}
             tprofile={tprofile}
             labMrvMult={labAdjust.mrvMultiplier}
+            quality={qualityUi}
           />
           <QualityChecklistCard
             program={program}
@@ -3776,6 +4080,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             showToast={showToast}
             tprofile={tprofile}
             labMrv={labAdjust.mrvMultiplier}
+            quality={qualityUi}
           />
         </>
       )}
@@ -3786,6 +4091,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             level={program.meta.level}
             tprofile={tprofile}
             labMrvMult={labAdjust.mrvMultiplier}
+            quality={qualityUi}
           />
           <QualityChecklistCard
             program={program}
@@ -3793,6 +4099,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             showToast={showToast}
             tprofile={tprofile}
             labMrv={labAdjust.mrvMultiplier}
+            quality={qualityUi}
           />
         </>
       )}
@@ -3825,34 +4132,22 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               1 клик до качества
             </span>
             <span style={{ marginLeft: 'auto', fontSize: 10, color: DIM }}>
-              {(program.bb?.weeks ?? program.arm?.weeks ?? []).length} нед ·{' '}
-              {(program.bb?.weeks ?? program.arm?.weeks)?.[0]?.sessions.length ?? program.meta.daysPerWeek} дн
+              {(editorGuide ?? buildEditorGuide(program)).weeks} нед ·{' '}
+              {(editorGuide ?? buildEditorGuide(program)).sessionsPerWeek} дн
             </span>
           </div>
           {(() => {
             const titleOk = !!(program.meta.title && program.meta.title.trim().length >= 3);
-            const guideWeeks = program.bb?.weeks ?? program.arm?.weeks ?? [];
-            const hasWeeks = guideWeeks.length > 0;
-            const hasEmptySession = !!guideWeeks.some((w) =>
-              w.sessions.some((s) => !(s.blocks ?? []).some((b) => b.exerciseName?.trim())),
-            );
-            const daysMismatch = !!(guideWeeks[0] && guideWeeks[0].sessions.length !== program.meta.daysPerWeek);
-            let q: any = null;
-            if (dir === 'bb') {
-              try {
-                q = computePlanQualityFor(program, program.meta.level, {
-                  onCourse: explicitOnCourseFor(tprofile),
-                  peds: tprofile.bbPeds,
-                  pedDoses: tprofile.pedDoses,
-                  courseIntensity: tprofile.courseIntensity ?? 'moderate',
-                  labMult: labAdjust.mrvMultiplier,
-                });
-              } catch {}
-            }
+            const g = editorGuide ?? buildEditorGuide(program);
+            const guideWeeks = program.bb?.weeks ?? program.arm?.weeks ?? program.combat?.weeks ?? [];
+            const hasWeeks = g.hasWeeks;
+            const hasEmptySession = g.hasEmptySession;
+            const daysMismatch = g.daysMismatch;
+            const q: any = dir === 'bb' ? qualityUi : null;
             const lows = q?.perMuscle?.filter((m: any) => m.status === 'low') ?? [];
             const overs = q?.perMuscle?.filter((m: any) => m.status === 'over') ?? [];
-            const hasDeload = !!guideWeeks.some((w) => w.deload);
-            const needDeload = program.meta.weeks >= 6 && !hasDeload;
+            const hasDeload = g.hasDeload;
+            const needDeload = g.needDeload;
             let step: {
               icon: string;
               title: string;
@@ -3911,11 +4206,18 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                           weeks: program.arm.weeks.map((w) => ({ ...w, sessions: w.sessions.slice(0, ndays) })),
                         },
                       });
-                    } else {
+                    } else if (dir === 'combat' && program.combat) {
+                      update({
+                        combat: {
+                          ...program.combat,
+                          weeks: program.combat.weeks.map((w) => ({ ...w, sessions: w.sessions.slice(0, ndays) })),
+                        },
+                      });
+                    } else if (program.bb) {
                       update({
                         bb: {
-                          ...program.bb!,
-                          weeks: program.bb!.weeks.map((w) => ({ ...w, sessions: w.sessions.slice(0, ndays) })),
+                          ...program.bb,
+                          weeks: program.bb.weeks.map((w) => ({ ...w, sessions: w.sessions.slice(0, ndays) })),
                         },
                       });
                     }
@@ -4020,7 +4322,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               step = {
                 icon: '🔄',
                 title: 'Добавьте делод',
-                desc: `${program.meta.weeks} нед без делода — каждая 4-я нед −30% объёма.`,
+                desc: `${g.totalWeeks} нед без делода — каждая 4-я нед −30% объёма.`,
                 color: '#f59e0b',
                 btn: 'К неделям',
                 action: () => {},
@@ -4032,7 +4334,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 desc: `Score ${q?.score ?? '—'}/100 ${q?.grade ?? ''} · можно сохранять.`,
                 color: '#22c55e',
                 btn: 'Далее: Итог →',
-                action: () => onNext?.(),
+                action: () => {
+                  flushValidation();
+                  onNext?.();
+                },
               };
             return (
               <div
@@ -4341,27 +4646,19 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
         </div>
       )}
 
-      {/* PRO: Quality live над неделями (всегда виден, как MesoHeatmap) + RIR wave collapsed */}
-      {estep === 'weeks' && ((dir === 'bb' && program.bb) || (dir === 'hybrid' && program.hybrid?.bbWeeks)) && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <QualityScorePanel
-            program={program}
-            level={program.meta.level}
-            tprofile={tprofile}
-            labMrvMult={labAdjust.mrvMultiplier}
-          />
-          {program.meta.weeks >= 4 && (
-            <details style={{ ...CARD, padding: 10 }}>
-              <summary style={{ fontSize: 11, fontWeight: 800, color: ACCENT, cursor: 'pointer' }}>
-                📉 RIR-волна (ожидаемая vs факт) — свернуто
-              </summary>
-              <div style={{ marginTop: 8 }}>
-                <RirWaveChart program={program} />
-              </div>
-            </details>
-          )}
-        </div>
-      )}
+      {/* RIR wave collapsed (Quality live уже показан выше — без дубля панели в дереве) */}
+      {estep === 'weeks' &&
+        program.meta.weeks >= 4 &&
+        ((dir === 'bb' && program.bb) || (dir === 'hybrid' && program.hybrid?.bbWeeks)) && (
+          <details style={{ ...CARD, padding: 10 }}>
+            <summary style={{ fontSize: 11, fontWeight: 800, color: ACCENT, cursor: 'pointer' }}>
+              📉 RIR-волна (ожидаемая vs факт) — свернуто
+            </summary>
+            <div style={{ marginTop: 8 }}>
+              <RirWaveChart program={program} />
+            </div>
+          </details>
+        )}
 
       {/* Единый конструктор: Pro-аккордеоны внутри «Недели» — прогрессивное раскрытие без перегрузки.
           Раньше это были отдельные шаги analysis/feedback/tools (6 пилюль), теперь — 3 коллапса внутри weeks.
@@ -4522,6 +4819,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                     level={program.meta.level}
                     tprofile={tprofile}
                     labMrvMult={labAdjust.mrvMultiplier}
+                    quality={qualityUi}
                   />
                 </div>
               </div>

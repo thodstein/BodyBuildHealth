@@ -111,7 +111,7 @@ describe('P2-1: таймер отдыха читает сохранённые н
     expect(src).toContain('useState<number>(timerSettingsSaved.customRest)');
     // Prettier может перенести generic-вызов на новую строку — не завязываемся на одну.
     expect(src).toMatch(
-      /useState<'compound' \| 'isolation' \| 'pump' \| 'custom'>\(\s*timerSettingsSaved\.preset,?\s*\)/,
+      /useState<'plan' \| 'compound' \| 'isolation' \| 'pump' \| 'custom'>\(\s*timerSettingsSaved\.preset,?\s*\)/,
     );
     expect(src).toContain('useState<boolean>(timerSettingsSaved.autoStart)');
   });
@@ -126,6 +126,8 @@ describe('P2-1: таймер отдыха читает сохранённые н
     const idx = src.lastIndexOf("'he_timer_settings'");
     expect(idx).toBeGreaterThan(-1);
     const fn = src.slice(idx, idx + 600);
+    expect(fn).toContain('preset: timerPreset');
+    expect(fn).toContain('presetPicked: timerPresetPicked');
     expect(fn).toContain('customRest: customRestSec');
     expect(fn).toContain('autoStart: autoStartRest');
   });

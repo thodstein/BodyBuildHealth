@@ -1,8 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { render } from '@testing-library/react';
 import { createBlank } from '../../../../engines/user-program/program-store';
 import { historyKeyFor } from '../hooks/useProgramUndo';
-import { MAX_HISTORY, pushSnapshot } from '../hooks/program-undo-history';
-import { parseHistorySnapshot, readProgramHistory } from '../ProgramHistoryCard';
+import {
+  MAX_HISTORY,
+  loadHistory,
+  loadHistoryTimes,
+  pushSnapshot,
+  pushSnapshotCurrent,
+} from '../hooks/program-undo-history';
+import { ProgramHistoryCard, parseHistorySnapshot, readProgramHistory } from '../ProgramHistoryCard';
 import { computeStorageUsage } from '../ProgramStorageCard';
 import {
   CHECKPOINTS_KEY,
@@ -77,6 +85,101 @@ describe('ProgramHistoryCard — чтение снапшотов', () => {
     expect(items).toHaveLength(MAX_HISTORY);
     expect(items[0].title).toBe('Версия 59');
     expect(items[MAX_HISTORY - 1].title).toBe('Версия 10');
+  });
+
+  it('at берётся из метки времени пуша (pastAt), а не из meta.updatedAt', () => {
+    const program = createBlank('bb');
+    program.meta.title = 'Версия';
+    program.meta.updatedAt = '2026-12-01T10:00:00.000Z';
+    const key = historyKeyFor(program);
+    const now = '2026-12-17T10:00:00.000Z';
+
+    pushSnapshotCurrent(localStorage, JSON.stringify(program), key, now);
+
+    const items = readProgramHistory(program);
+    expect(items).toHaveLength(1);
+    expect(items[0].at).toBe(now);
+    expect(items[0].updatedAt).toBe('2026-12-01T10:00:00.000Z');
+  });
+
+  it('легаси-запись без pastAt → at === null, loadHistory не изменился', () => {
+    const program = createBlank('bb');
+    program.meta.title = 'Старая версия';
+    program.meta.updatedAt = '2026-12-01T10:00:00.000Z';
+    const key = historyKeyFor(program);
+    const json = JSON.stringify(program);
+    localStorage.setItem(key, JSON.stringify({ past: [json], future: [] }));
+
+    const items = readProgramHistory(program);
+    expect(items).toHaveLength(1);
+    expect(items[0].at).toBeNull();
+    expect(items[0].updatedAt).toBe('2026-12-01T10:00:00.000Z');
+    expect(loadHistoryTimes(localStorage, key)).toEqual([null]);
+    expect(loadHistory(localStorage, key)).toEqual({ past: [json], future: [] });
+  });
+
+  it('элементы идут свежими первыми, at выровнен по индексам past', () => {
+    const program = createBlank('bb');
+    const key = historyKeyFor(program);
+    const times = ['2026-12-17T10:00:00.000Z', '2026-12-17T10:05:00.000Z', '2026-12-17T11:30:00.000Z'];
+    times.forEach((time, index) => {
+      const snapshot = JSON.parse(JSON.stringify(program));
+      snapshot.meta.title = `Версия ${index}`;
+      pushSnapshotCurrent(localStorage, JSON.stringify(snapshot), key, time);
+    });
+
+    const items = readProgramHistory(program);
+    expect(items.map((item) => item.title)).toEqual(['Версия 2', 'Версия 1', 'Версия 0']);
+    expect(items.map((item) => item.at)).toEqual([times[2], times[1], times[0]]);
+    expect(items.map((item) => item.index)).toEqual([2, 1, 0]);
+  });
+
+  it('недостающие/битые метки pastAt → at === null без сдвига индексов', () => {
+    const program = createBlank('bb');
+    program.meta.title = 'Версия 0';
+    const key = historyKeyFor(program);
+    const second = JSON.parse(JSON.stringify(program));
+    second.meta.title = 'Версия 1';
+    const firstAt = '2026-12-17T10:00:00.000Z';
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        past: [JSON.stringify(program), JSON.stringify(second)],
+        future: [],
+        pastAt: [firstAt, 'not-a-date'],
+      }),
+    );
+
+    const items = readProgramHistory(program);
+    expect(items.map((item) => item.title)).toEqual(['Версия 1', 'Версия 0']);
+    expect(items.map((item) => item.at)).toEqual([null, firstAt]);
+  });
+
+  it('карточка показывает разные даты правок из at, а не одинаковый meta.updatedAt', () => {
+    const program = createBlank('bb');
+    program.meta.title = 'Общая';
+    program.meta.updatedAt = '2026-12-01T10:00:00.000Z';
+    const key = historyKeyFor(program);
+    const times = ['2026-12-17T10:00:00.000Z', '2026-12-17T11:00:00.000Z', '2026-12-17T12:00:00.000Z'];
+    times.forEach((time, index) => {
+      const snapshot = JSON.parse(JSON.stringify(program));
+      snapshot.meta.title = `Версия ${index}`;
+      pushSnapshotCurrent(localStorage, JSON.stringify(snapshot), key, time);
+    });
+
+    const { container } = render(createElement(ProgramHistoryCard, { program, onRestore: () => undefined }));
+    const labels = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[aria-label^="Восстановить версию от"]'),
+    ).map((button) => button.getAttribute('aria-label'));
+    expect(labels).toHaveLength(3);
+    expect(new Set(labels).size).toBe(3);
+    const legacyDate = new Date(program.meta.updatedAt).toLocaleString('ru-RU', {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    expect(labels.some((label) => label?.includes(legacyDate))).toBe(false);
   });
 });
 

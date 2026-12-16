@@ -294,7 +294,9 @@ describe('11. удаление ревизии не затирает несохр
     await waitFor(() =>
       expect(loadUserPrograms().find((p) => p.meta.id === 'bug11-rev')?.meta.revisions).toHaveLength(2),
     );
-    await waitFor(() => expect(getProgram().meta.revisions).toHaveLength(1));
+    const storedRevs = loadUserPrograms().find((p) => p.meta.id === 'bug11-rev')?.meta.revisions;
+    await waitFor(() => expect(getProgram().meta.revisions).toEqual(storedRevs));
+    expect(getProgram().meta.revisions?.map((r) => r.note)).toEqual(['rev1', 'seed']);
     expect(getProgram().meta.title).toBe('Несохранённая правка');
     expect(loadUserPrograms().find((p) => p.meta.id === 'bug11-rev')?.meta.revisions).toHaveLength(2);
   });

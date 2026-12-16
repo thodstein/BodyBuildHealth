@@ -6,11 +6,13 @@
  * показывать «сохранено», когда запись не легла (invalid / нет места).
  *
  * После успешного парса статус показывает ОДНУ сводку (программ, недель,
- * сессий, подходов) и явный список потерь формата: направление программы
- * (всегда ББ), роли/тип блоков (всегда «аксессуар») и суперсеты в CSV/XLSX не
- * передаются. Числа берутся только из распарсенной программы — чего парсер не
- * сообщает (сколько в файле было суперсетов), помечается как «нет данных», а не
- * выдумывается.
+ * сессий, подходов) и явный список потерь формата: туда попадает только то, что
+ * действительно не переносится (направление, роли/тип блоков, суперсеты, заметка
+ * подхода и доп. параметры техник, поля вне таблицы и meta). Холд, тип сета,
+ * мульти-техники, заметки недели/сессии, dayOfWeek и deloadApplied переносятся и
+ * потерями не считаются. Числа берутся только из распарсенной программы — чего
+ * парсер не сообщает (сколько в файле было суперсетов), помечается как «нет
+ * данных», а не выдумывается.
  *
  * Статус можно поднять в родителя (`status` + `onStatusChange`): карточка
  * размонтируется при переходе пустой ветки в список программ, и без этого
@@ -22,6 +24,7 @@ import type { UserProgram } from '../../../engines/user-program/user-program.typ
 import { trySaveUserProgram } from '../../../engines/user-program/program-store';
 import { ruCount, RU_APPROACHES, RU_BLOCKS, RU_PROGRAMS, RU_SESSIONS, RU_WEEKS } from '../../../engines/ru-plural';
 import { parseProgramCsv, parseProgramXlsx } from './manual-import';
+import { cleanupEvictedPrograms } from './eviction-cleanup';
 import { ACCENT, ACCENT_BORDER, BTN_PRIMARY, CARD, DIM, HINT_SM, ONE_LINE } from './ManualUI';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -37,7 +40,16 @@ interface ImportSummary {
 
 /** Потеря формата CSV/XLSX: что не переносится и почему это видно пользователю. */
 interface ImportLoss {
-  key: 'supersets' | 'block-type' | 'roles' | 'direction' | 'error-rows' | 'set-extras' | 'schedule-notes';
+  key:
+    | 'supersets'
+    | 'block-type'
+    | 'roles'
+    | 'direction'
+    | 'error-rows'
+    | 'set-extras'
+    | 'block-extras'
+    | 'schedule-notes'
+    | 'evicted';
   text: string;
 }
 
@@ -99,6 +111,10 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
         });
         return;
       }
+      // Лимит 30 мог вытеснить старую программу: чистим её историю/точки,
+      // чтобы сироты не занимали квоту, и честно сообщаем об этом.
+      const evictedIds = saved.evictedIds ?? [];
+      if (evictedIds.length) cleanupEvictedPrograms(evictedIds);
 
       const weeks = parsed.program.bb?.weeks ?? [];
       const sessions = weeks.reduce((sum, week) => sum + week.sessions.length, 0);
@@ -126,14 +142,21 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
         {
           key: 'set-extras',
           text:
-            'Холд (секунды удержания), тип подхода (AMRAP/EMOM/кластер) и мульти-техники в CSV/XLSX не передаются — ' +
-            'в файле для них нет колонок (сколько было в программе: нет данных).',
+            'Заметка подхода и доп. параметры техник (вес/повторы дропа, мини-сеты, пауза) в CSV/XLSX не ' +
+            'передаются — колонок для них нет (сколько было в программе: нет данных).',
+        },
+        {
+          key: 'block-extras',
+          text:
+            'Отдельная техника блока (cue), обоснование, характер и правило прогрессии ' +
+            'в CSV/XLSX не передаются (сколько было в программе: нет данных).',
         },
         {
           key: 'schedule-notes',
           text:
-            'Расписание по дням недели (экспорт его не пишет), заметки недели/сессии и фокус дня в CSV/XLSX не ' +
-            'переносятся — в 18-колоночном формате для них нет полей (нет данных).',
+            'Фокус дня, флаги сессии/недели (phaseOverride, character, taperApplied) и метаданные программы ' +
+            '(цель, уровень, автор, заметки тренера, расписание/schedule, микроцикл) в CSV/XLSX не переносятся — ' +
+            'импорт собирает ББ-программу с дефолтами (нет данных).',
         },
       ];
       if (blocks > 0) {
@@ -151,6 +174,12 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
       const errorRows = 0; // успешный парс ошибок строк не содержит: они отменяют импорт
       if (errorRows > 0) {
         losses.push({ key: 'error-rows', text: `Строки с ошибками: ${errorRows}` });
+      }
+      if (evictedIds.length > 0) {
+        losses.push({
+          key: 'evicted',
+          text: `Вытеснено старых программ из-за лимита 30: ${evictedIds.length} — их история правок и контрольные точки очищены.`,
+        });
       }
       setStatus({
         tone: 'ok',
@@ -328,7 +357,8 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
       {open && (
         <div style={{ fontSize: 10, color: DIM, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
           Программа сохранится в «Мои программы». Направление (импортируется как ББ-программа), роли и тип блоков
-          («аксессуар») и суперсеты в CSV/XLSX не передаются — после импорта проверьте программу в редакторе.
+          («аксессуар»), суперсеты и часть полей вне таблицы в CSV/XLSX не передаются — после импорта проверьте
+          программу в редакторе.
         </div>
       )}
     </section>

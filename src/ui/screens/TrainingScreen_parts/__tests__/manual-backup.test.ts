@@ -4,9 +4,9 @@
  * + undo-история.
  *
  * Гейты: round-trip, чужой/старый файл, битые программы/чекпоинты, лимиты в
- * UTF-16 байтах (4 МБ на значение, 8 МБ на бэкап, 5 МБ файл), атомарный restore
- * с откатом по квоте, preflight свободного места, удаление сирот, APK-сохранение
- * через `saveTextFileApk` и честные статусы карточки.
+ * UTF-16 байтах (4 МБ на значение, 8 МБ на бэкап, 16 МБ файл), атомарный restore
+ * с откатом по квоте, preflight свободного места, удаление сирот до записи,
+ * APK-сохранение через `saveTextFileApk` и честные статусы карточки.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
@@ -28,6 +28,7 @@ import {
   USER_PROGRAMS_KEY,
   backupProgramsForPreview,
   collectManualBackup,
+  manualBackupBytes,
   normalizeProgramsForBackup,
   parseManualBackup,
   removedProgramsForPreview,
@@ -46,6 +47,20 @@ class FakeStorage {
   readonly map = new Map<string, string>();
   readonly failOn = new Set<string>();
   readonly throwOnGet = new Set<string>();
+  /** Если задано — как localStorage бросает QuotaExceeded при превышении (UTF-16 байты). */
+  quotaBytes: number | null = null;
+
+  private usedBytes(replacingKey?: string, replacingValue?: string): number {
+    let used = 0;
+    for (const [key, value] of this.map) {
+      if (key === replacingKey) continue;
+      used += manualBackupBytes(key) + manualBackupBytes(value);
+    }
+    if (replacingKey !== undefined && replacingValue !== undefined) {
+      used += manualBackupBytes(replacingKey) + manualBackupBytes(replacingValue);
+    }
+    return used;
+  }
 
   get length(): number {
     return this.map.size;
@@ -62,6 +77,9 @@ class FakeStorage {
 
   setItem(key: string, value: string): void {
     if (this.failOn.has(key)) throw new Error('QuotaExceededError');
+    if (this.quotaBytes != null && this.usedBytes(key, value) > this.quotaBytes) {
+      throw new Error('QuotaExceededError');
+    }
     this.map.set(key, value);
   }
 
@@ -462,6 +480,39 @@ describe('parseManualBackup — формат, allowlist и битые данны
   });
 });
 
+describe('гейт размера файла — запас поверх UTF-16 бюджета значений', () => {
+  it('лимит файла вдвое больше бюджета: UTF-8 кириллицы и JSON-экранирование не режутся', () => {
+    expect(MANUAL_BACKUP_FILE_MAX_BYTES).toBeGreaterThanOrEqual(MANUAL_BACKUP_TOTAL_MAX_BYTES * 2);
+  });
+
+  it('валидный кириллический бэкап у потолка бюджета проходит parse и file-гейт карточки', () => {
+    const program = makeProgram();
+    program.bb!.weeks[0].sessions[0].blocks[0].comment = '';
+    const emptyLen = JSON.stringify([program]).length;
+    const maxChars = Math.floor(MANUAL_BACKUP_TOTAL_MAX_BYTES / 2) - emptyLen;
+    expect(maxChars).toBeGreaterThan(4_000_000);
+    program.bb!.weeks[0].sessions[0].blocks[0].comment = 'я'.repeat(maxChars);
+    const programsValue = JSON.stringify([program]);
+    expect(manualBackupBytes(programsValue)).toBeLessThanOrEqual(MANUAL_BACKUP_TOTAL_MAX_BYTES);
+    expect(manualBackupBytes(programsValue)).toBeGreaterThan(MANUAL_BACKUP_TOTAL_MAX_BYTES - 16);
+
+    const backup: ManualBackup = {
+      app: 'bodybuildhealth',
+      kind: MANUAL_BACKUP_KIND,
+      version: MANUAL_BACKUP_VERSION,
+      createdAt: '2026-12-04T00:00:00.000Z',
+      keys: { [USER_PROGRAMS_KEY]: programsValue },
+      droppedPrograms: 0,
+    };
+    // Как в handleDownload: файл пишется pretty-JSON в UTF-8.
+    const text = JSON.stringify(backup, null, 2);
+    expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(MANUAL_BACKUP_FILE_MAX_BYTES);
+    const parsed = parseManualBackup(text);
+    expect(parsed.error).toBeNull();
+    expect(parsed.backup).not.toBeNull();
+  });
+});
+
 describe('restoreManualBackup — атомарная запись и честные ошибки', () => {
   it('квота: откат записанного к снапшоту, error + rolledBack', () => {
     const source = new FakeStorage();
@@ -483,6 +534,89 @@ describe('restoreManualBackup — атомарная запись и честн�
     expect(target.getItem(USER_PROGRAMS_KEY)).toBe('старые программы');
     expect(target.getItem(CHECKPOINTS_KEY)).toBe('старые точки');
     expect(target.getItem(PL_RUNTIME_KEY)).toBe('старый рантайм');
+  });
+
+  it('сирота освобождает место ДО записи: restore проходит при квоте, хватающей только без сироты', () => {
+    const source = new FakeStorage();
+    source.setItem(USER_PROGRAMS_KEY, JSON.stringify([makeProgram()]));
+    const backup = collectManualBackup(source)!;
+
+    const target = new FakeStorage();
+    const orphanKey = historyKey('old');
+    const orphanValue = 'h'.repeat(20_000);
+    target.setItem(orphanKey, orphanValue);
+    const backupStorageBytes = Object.entries(backup.keys).reduce(
+      (sum, [key, value]) => sum + manualBackupBytes(key) + manualBackupBytes(value),
+      0,
+    );
+    const limitBytes = backupStorageBytes + 64;
+    target.quotaBytes = limitBytes;
+    // С сиротой квота не пройдёт: запись до её удаления упала бы QuotaExceeded.
+    expect(manualBackupBytes(orphanKey) + manualBackupBytes(orphanValue) + backupStorageBytes).toBeGreaterThan(
+      limitBytes,
+    );
+
+    const result = restoreManualBackup(backup, target, { limitBytes });
+
+    expect(result.error).toBeNull();
+    expect(result.rolledBack).toBe(false);
+    expect(result.removed).toContain(orphanKey);
+    expect(target.map.has(orphanKey)).toBe(false);
+    expect(target.getItem(USER_PROGRAMS_KEY)).toBe(backup.keys[USER_PROGRAMS_KEY]);
+  });
+
+  it('ошибка записи на втором ключе: откат возвращает и записанное, и удалённую сироту', () => {
+    const backup: ManualBackup = {
+      app: 'bodybuildhealth',
+      kind: MANUAL_BACKUP_KIND,
+      version: MANUAL_BACKUP_VERSION,
+      createdAt: '',
+      droppedPrograms: 0,
+      keys: {
+        [USER_PROGRAMS_KEY]: JSON.stringify([makeProgram()]),
+        [CHECKPOINTS_KEY]: '[]',
+      },
+    };
+    const target = new FakeStorage();
+    const orphanKey = historyKey('old');
+    target.setItem(orphanKey, '{"past":["старое"],"future":[]}');
+    target.setItem(USER_PROGRAMS_KEY, 'старые программы');
+    target.setItem(CHECKPOINTS_KEY, 'старые точки');
+    target.failOn.add(CHECKPOINTS_KEY); // второй ключ бэкапа
+    const before = Object.fromEntries(target.map);
+
+    const result = restoreManualBackup(backup, target);
+
+    expect(result.error).not.toBeNull();
+    expect(result.error).toContain('откачены');
+    expect(result.rolledBack).toBe(true);
+    expect(result.restored).toEqual([]);
+    expect(result.removed).toEqual([]);
+    expect(Object.fromEntries(target.map)).toEqual(before);
+    expect(target.getItem(orphanKey)).toBe('{"past":["старое"],"future":[]}');
+    expect(target.getItem(USER_PROGRAMS_KEY)).toBe('старые программы');
+    expect(target.getItem(CHECKPOINTS_KEY)).toBe('старые точки');
+  });
+
+  it('успешный restore удаляет сирот и возвращает их в removed', () => {
+    const backup: ManualBackup = {
+      app: 'bodybuildhealth',
+      kind: MANUAL_BACKUP_KIND,
+      version: MANUAL_BACKUP_VERSION,
+      createdAt: '',
+      droppedPrograms: 0,
+      keys: { [USER_PROGRAMS_KEY]: JSON.stringify([makeProgram()]) },
+    };
+    const target = new FakeStorage();
+    target.setItem(historyKey('orphan'), '{"past":[],"future":[]}');
+    target.setItem(PL_RUNTIME_KEY, '{"days":[]}');
+
+    const result = restoreManualBackup(backup, target);
+
+    expect(result.error).toBeNull();
+    expect(result.removed).toEqual(expect.arrayContaining([historyKey('orphan'), PL_RUNTIME_KEY]));
+    expect(target.getItem(historyKey('orphan'))).toBeNull();
+    expect(target.getItem(PL_RUNTIME_KEY)).toBeNull();
   });
 
   it('preflight: не хватает свободного места — ошибка до первой записи', () => {

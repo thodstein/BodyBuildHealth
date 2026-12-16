@@ -31,19 +31,16 @@ function validRestSeconds(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
-export type RestTimerPreset = 'compound' | 'isolation' | 'pump' | 'custom';
+export type RestTimerPreset = 'plan' | 'compound' | 'isolation' | 'pump' | 'custom';
 
 /**
  * Сколько отдыхать между подходами/упражнениями.
  *
- * ПЛАН ГЛАВНЕЕ ПРЕСЕТА: ручной планировщик задаёт `restSeconds` подхода или
- * `restSec` упражнения — раньше эти значения были недостижимы, потому что
- * пресет по умолчанию (`compound`) возвращал 180/90 раньше проверки плана.
- * Теперь:
- *  1) `custom` — явный ручной таймер пользователя (перекрывает всё);
- *  2) отдых конкретного подхода (`restSeconds`) → упражнения (`restSec`), включая 0;
- *  3) только если план отдых не задал — пресеты «Силовой / Изоляция / Пампинг»,
- *     иначе нейтральные 90 с.
+ * Режим по умолчанию — `plan`: ручной планировщик задаёт `restSeconds` подхода
+ * или `restSec` упражнения (включая явный 0), а если план отдых не указал —
+ * фолбэк как у дефолтного `compound`: 180 с для базовых мышц, 90 с для остальных.
+ * Явно выбранный пользователем пресет «Силовой / Изоляция / Пампинг» перекрывает
+ * план (ручной выбор главнее), `custom` — явный ручной таймер, перекрывает всё.
  */
 export function resolveRestSeconds(input: {
   preset: RestTimerPreset;
@@ -53,12 +50,14 @@ export function resolveRestSeconds(input: {
   isCompound: boolean;
 }): number {
   if (input.preset === 'custom') return input.customRestSec;
+  if (input.preset === 'compound') return input.isCompound ? 180 : 90;
+  if (input.preset === 'isolation') return input.isCompound ? 120 : 60;
+  if (input.preset === 'pump') return 45;
   const fromSet = validRestSeconds(input.setRestSeconds);
   if (fromSet !== undefined) return fromSet;
   const fromExercise = validRestSeconds(input.exerciseRestSec);
   if (fromExercise !== undefined) return fromExercise;
-  if (input.preset === 'compound') return input.isCompound ? 180 : 90;
-  if (input.preset === 'isolation') return input.isCompound ? 120 : 60;
-  if (input.preset === 'pump') return 45;
-  return 90;
+  // План отдых не задал — фолбэк как у прежнего дефолта `compound`, чтобы
+  // программы без restSec не меняли поведение.
+  return input.isCompound ? 180 : 90;
 }

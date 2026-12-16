@@ -168,7 +168,7 @@ export function computePlanQualityFor(
   try {
     // ARM/COMBAT-программы считаем по тем же неделям, что и ББ: структура UserWeek одна,
     // иначе quality/budget считались бы по пустым данным.
-    if (program.bb || program.arm || program.combat || program.hybrid?.bbWeeks) {
+    if (program.bb || program.arm || program.combat || program.hybrid) {
       const ana = analyzeManualVolume(program, level, {
         onCourse: opts?.onCourse,
         peds: opts?.peds,
@@ -381,8 +381,11 @@ export function computePlanQualityFor(
  * Session-кап по фактическим сессиям + RIR-профиль из блоков. Чистая, без стора.
  */
 function qualityV2ForBBProgram(program: UserProgram, level: string): { sessionCaps: string[]; rir: string[] } {
-  const weeks: Array<{ sessions?: Array<{ blocks?: Array<{ muscle?: string; sets?: Array<{ rir?: number }> }> }> }> =
-    (program.bb?.weeks as any) || (program.hybrid?.bbWeeks as any) || [];
+  const weeks: Array<{
+    sessions?: Array<{
+      blocks?: Array<{ muscle?: string; sets?: Array<{ rir?: number }>; warmupActivator?: boolean }>;
+    }>;
+  }> = (program.bb?.weeks as any) || (program.hybrid?.bbWeeks as any) || [];
   const sessionCaps: string[] = [];
   const seenCap = new Set<string>();
   let rirSum = 0;
@@ -393,6 +396,8 @@ function qualityV2ForBBProgram(program: UserProgram, level: string): { sessionCa
     for (const s of w.sessions || []) {
       const perMuscle: Record<string, number> = {};
       for (const b of s.blocks || []) {
+        // Разминочный активатор — не рабочий подход: не входит ни в сессионный кап, ни в RIR-профиль.
+        if (b.warmupActivator === true) continue;
         const mu = (b.muscle || '').toLowerCase();
         if (!mu) continue;
         const n = b.sets?.length || 0;

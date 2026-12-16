@@ -9,8 +9,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { LMS_CYCLES } from '../../../data/lms-cycles/lms-cycle-index';
 import { buildHybridPlan, type HybridPlan, type HybridDay } from '../../../engines/bb/hybrid-plan.engine';
-import type { LMSPlanExercise, LMSWorkSet } from '../../../engines/lms/lms-builder.engine';
-import type { UserProgram, HybridProgramBody } from '../../../engines/user-program/user-program.types';
+import type { LMSPlanExercise, LMSPlanWeek, LMSWorkSet } from '../../../engines/lms/lms-builder.engine';
+import type { UserProgram, HybridProgramBody, Phase } from '../../../engines/user-program/user-program.types';
 import { GROUP_RU } from './program-types';
 import { CARD, ACCENT, IN, SMALL, DIM, DIM_STRONG, BTN } from './training-ui';
 import { EditorPopupSelect } from './EditorPopup';
@@ -40,6 +40,19 @@ function fmtHeavy(ex: LMSPlanExercise): string {
   return `${sets}×${top?.reps ?? '?'} @${Math.round(top?.weight ?? 0)}кг (${Math.round((top?.pct ?? 0) * 100)}%) RIR${ex.rir}`;
 }
 
+/** Фаза BB-недели из недели LMS-цикла (без применения делод-протокола −30%/RIR+2). */
+function phaseFromHeavyWeek(heavyWeek?: LMSPlanWeek): { phase: Phase; deload: boolean } {
+  if (!heavyWeek) return { phase: 'accumulation', deload: false };
+  if (heavyWeek.deload === true || heavyWeek.sourcePhase === 'deload') {
+    return { phase: 'deload', deload: true };
+  }
+  if (heavyWeek.taperWeek || heavyWeek.sourcePhase === 'peak' || heavyWeek.meetWeek) {
+    return { phase: 'peaking', deload: false };
+  }
+  if (heavyWeek.sourcePhase === 'build') return { phase: 'intensification', deload: false };
+  return { phase: 'accumulation', deload: false };
+}
+
 export const HybridPlanPanel: React.FC<{
   program: UserProgram;
   onChange: (hybrid: HybridProgramBody) => void;
@@ -62,6 +75,7 @@ export const HybridPlanPanel: React.FC<{
   const [built, setBuilt] = useState<HybridPlan | null>(null);
   const [sourceConsent, setSourceConsent] = useState(false);
   const [buildError, setBuildError] = useState('');
+  const [applyError, setApplyError] = useState('');
   const [notes, setNotes] = useState(initial?.notes || '');
   const sourceCycle = useMemo(() => plCycles.find((c) => c.meta.id === cycleId), [plCycles, cycleId]);
   const sourceWeeks = sourceCycle?.meta.weeks ?? weeks;
@@ -84,6 +98,7 @@ export const HybridPlanPanel: React.FC<{
     setSourceConsent(false);
     setBuilt(null);
     setBuildError('');
+    setApplyError('');
   }, [program.meta.id, program.hybrid, program.meta.weeks, program.meta.level, plCycles]);
 
   const build = () => {
@@ -101,17 +116,21 @@ export const HybridPlanPanel: React.FC<{
         forearms: Math.round(dead * 0.25),
         abs: 40,
       };
-      setBuilt(
-        buildHybridPlan({
-          cycleId,
-          pmMap: { squat, bench, dead },
-          weeks,
-          sourceChangeConsent: sourceConsent,
-          level,
-          equipment: ['barbell', 'dumbbell', 'cable', 'machine'],
-          workMax: derivedWm,
-        }),
-      );
+      const next = buildHybridPlan({
+        cycleId,
+        pmMap: { squat, bench, dead },
+        weeks,
+        sourceChangeConsent: sourceConsent,
+        level,
+        equipment: ['barbell', 'dumbbell', 'cable', 'machine'],
+        workMax: derivedWm,
+      });
+      if (!next) {
+        setBuilt(null);
+        setBuildError('Не удалось собрать план: цикл не найден или параметры некорректны');
+        return;
+      }
+      setBuilt(next);
       setBuildError('');
     } catch (err) {
       setBuilt(null);
@@ -136,8 +155,7 @@ export const HybridPlanPanel: React.FC<{
       plRef: { sourceCycleId: built.cycle.meta.id, sessionIndices },
       bbWeeks: built.daysByWeek.map((days, wi) => ({
         week: wi + 1,
-        phase: 'accumulation' as const,
-        deload: false,
+        ...phaseFromHeavyWeek(built.heavyWeeks[wi]),
         sessions: days.map((d, di) => ({
           id: 'ses_h_' + wi + '_' + di,
           name: `${LIFT_LABEL[d.mainLift] || 'День'} ${di + 1}`,
@@ -189,14 +207,22 @@ export const HybridPlanPanel: React.FC<{
       level,
       weeksOverride: actualWeeks,
       notes,
+      plInBbWeeks: true,
     };
     const updatedProgram: UserProgram = {
       ...program,
       meta: { ...program.meta, level, weeks: actualWeeks },
       hybrid: newHybrid,
     };
+    // Сначала сохраняем override: при отказе не трогаем состояние редактора и
+    // undo-историю (иначе onChange записывал бы фантомный шаг отмены).
+    const saved = onSave('Hybrid powerbuilder-план', updatedProgram);
+    if (saved === false) {
+      setApplyError('Не удалось сохранить план: проверьте ошибки валидации или свободное место в хранилище.');
+      return;
+    }
     onChange(newHybrid);
-    onSave('Hybrid powerbuilder-план', updatedProgram);
+    setApplyError('');
   };
 
   return (
@@ -326,6 +352,15 @@ export const HybridPlanPanel: React.FC<{
             style={{ ...SMALL, color: '#fff', border: '1px solid rgba(239,68,68,0.5)', borderRadius: 8, padding: 8 }}
           >
             {buildError}
+          </div>
+        )}
+        {applyError && (
+          <div
+            role="alert"
+            data-testid="hybrid-apply-error"
+            style={{ ...SMALL, color: '#fff', border: '1px solid rgba(239,68,68,0.5)', borderRadius: 8, padding: 8 }}
+          >
+            {applyError}
           </div>
         )}
         <div style={{ display: 'flex', gap: 6 }}>

@@ -26,11 +26,12 @@ import { LMS_CYCLES } from '../../../data/lms-cycles/lms-cycle-index';
 import { getReferencedCycle } from '../../../engines/user-program/program-store';
 import { removeCheckpointsForProgram } from './checkpoints';
 import { clearHistoryFor } from './hooks/program-undo-history';
+import { cleanupEvictedPrograms, evictedNote } from './eviction-cleanup';
 import {
   loadUserPrograms,
   saveUserProgram,
   trySaveUserProgram,
-  deleteUserProgram,
+  deleteUserProgramChecked,
   deleteRevision,
   cloneFromLibrary,
   cloneFromCycle,
@@ -60,7 +61,7 @@ import { ExerciseLabPicker } from './ExerciseLabPicker';
 import { BbProgramLibraryPicker } from './BbProgramLibraryPicker';
 import { BbContextPanel } from './program-editor-context-panels';
 import { BBEditor, PLEditor, BBConstraintsPanel, TRAINING_DAY_NAMES } from './ProgramEditorComponents';
-import { ProgramEditor } from './ProgramEditorView';
+import { ProgramEditor, buildEditorGuide } from './ProgramEditorView';
 import { ConfirmDialogProvider, useConfirmDialog } from './ConfirmDialog';
 import { TrainingModal } from './TrainingModal';
 import { useProgramUndo } from './hooks/useProgramUndo';
@@ -239,6 +240,90 @@ function clampIntInput(raw: string, min: number, max: number, fallback: number):
   const n = Number(text);
   if (!Number.isFinite(n)) return fallback;
   return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+/** Безопасное базовое имя файла экспорта из названия программы (без расширения).
+ *  Кириллица и читаемые символы сохраняются; эмодзи/пунктуация вырезаются.
+ *  Если после очистки ничего не осталось («🔥🔥», «!!!», пробелы) — 'program',
+ *  иначе получился бы скрытый файл '.json'/'.ics'. */
+export function programExportBaseName(title?: string): string {
+  const cleaned = (title || '').replace(/[^\wа-яА-ЯёЁ -]/g, '').trim();
+  return cleaned || 'program';
+}
+
+/** Производные данные строки списка программ: качество плана, валидация,
+ *  заполненность дней и дата обновления. Тяжёлые проходы по неделям — один раз
+ *  на программу при изменении `programs`, а не на каждый рендер панели. */
+type ProgramRowMetrics = {
+  quality: ReturnType<typeof computePlanQualityFor> | null;
+  qualityColor: string;
+  validation: { errs: number; warns: number; title: string } | null;
+  fill: { filled: number; total: number; pct: number; full: boolean; color: string } | null;
+  updatedTitle: string;
+};
+
+function computeRowMetrics(p: UserProgram): ProgramRowMetrics {
+  const quality = (() => {
+    try {
+      return computePlanQualityFor(p, p.meta.level);
+    } catch {
+      return null;
+    }
+  })();
+  const qualityColor = quality ? (quality.score >= 75 ? '#22c55e' : quality.score >= 50 ? '#f59e0b' : '#ef4444') : '';
+  const validation = (() => {
+    const issues = validateProgram(p);
+    const errs = issues.filter((i) => i.level === 'error').length;
+    const warns = issues.filter((i) => i.level === 'warning').length;
+    if (errs === 0 && warns === 0) return null;
+    return {
+      errs,
+      warns,
+      title: issues
+        .filter((i) => i.level === 'error' || i.level === 'warning')
+        .slice(0, 5)
+        .map((i) => i.message)
+        .join('\n'),
+    };
+  })();
+  const fill = (() => {
+    let total = 0;
+    let filled = 0;
+    if (p.bb?.weeks?.length) {
+      total = p.bb.weeks.reduce((s, w) => s + w.sessions.length, 0);
+      filled = p.bb.weeks.reduce(
+        (s, w) => s + w.sessions.filter((se) => (se.blocks ?? []).some((b) => b.exerciseName)).length,
+        0,
+      );
+    } else if (p.pl?.customWeeks?.length) {
+      total = p.pl.customWeeks.reduce((s, w) => s + w.days.length, 0);
+      filled = p.pl.customWeeks.reduce(
+        (s, w) => s + w.days.filter((d) => (d.exercises ?? []).some((e) => e.name)).length,
+        0,
+      );
+    } else if (p.hybrid?.bbWeeks?.length) {
+      total = p.hybrid.bbWeeks.reduce((s, w) => s + (w.sessions ?? []).length, 0);
+      filled = p.hybrid.bbWeeks.reduce(
+        (s, w) => s + (w.sessions ?? []).filter((se) => (se.blocks ?? []).some((b) => b.exerciseName)).length,
+        0,
+      );
+    }
+    if (total <= 0) return null;
+    const pct = Math.round((filled / total) * 100);
+    const full = filled >= total;
+    const color = full ? '#00e68a' : filled > 0 ? '#f59e0b' : '#ef4444';
+    return { filled, total, pct, full, color };
+  })();
+  const updatedTitle = p.meta.updatedAt
+    ? new Date(p.meta.updatedAt).toLocaleString('ru-RU', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '';
+  return { quality, qualityColor, validation, fill, updatedTitle };
 }
 
 /** Асинхронная сборка быстрого шаблона: результат принимается, только если
@@ -1107,9 +1192,9 @@ export const ProgramManagerPanel: React.FC = () => {
     },
     [cancelProgLongPress],
   );
-  // Тап вне панели меню (включая другую строку) и Escape закрывают меню —
-  // иначе оно «залипает» над списком. Триггер и фон открытой строки не закрывают
-  // на pointerdown: клик по триггеру сам переключает меню.
+  // Тап вне панели меню (включая ту же и другие строки) и Escape закрывают меню —
+  // иначе оно «залипает» над списком. Только кнопка-триггер не закрывает на
+  // pointerdown: клик по ней сам переключает меню.
   useEffect(() => {
     if (!progMenuId) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1123,8 +1208,6 @@ export const ProgramManagerPanel: React.FC = () => {
       if (!target) return;
       if (progMenuRef.current?.contains(target)) return;
       if (target.closest('[data-manual-prog-menu]')) return;
-      const row = target.closest('.manual-prog-row') as HTMLElement | null;
-      if (target === row && row?.getAttribute('data-prog-row-id') === progMenuId) return;
       setProgMenuId(null);
     };
     document.addEventListener('keydown', onKeyDown);
@@ -1525,8 +1608,13 @@ export const ProgramManagerPanel: React.FC = () => {
     clone.meta.updatedAt = new Date().toISOString();
     clone.meta.revisions = [{ ts: new Date().toISOString(), note: 'Клон «' + p.meta.title + '»' }];
     const cloned = trySaveUserProgram(clone, 'Клонирование');
+    if (cloned.ok) cleanupEvictedPrograms(cloned.evictedIds);
     refresh();
-    flash(cloned.ok ? '📋 Клонировано: ' + clone.meta.title : '⚠ Клон не сохранён: нет места в хранилище');
+    flash(
+      cloned.ok
+        ? '📋 Клонировано: ' + clone.meta.title + evictedNote(cloned.evictedIds)
+        : '⚠ Клон не сохранён: нет места в хранилище',
+    );
   };
 
   /** Сравнение двух программ: третий выбор вытесняет самый старый из пары. */
@@ -1545,10 +1633,11 @@ export const ProgramManagerPanel: React.FC = () => {
       danger: true,
     });
     if (!ok) return;
-    const remaining = deleteUserProgram(id);
-    if (programStillExists(remaining, id)) {
-      // Запись не легла — программа осталась в хранилище. Чистка чекпоинтов и
-      // undo-истории здесь уничтожила бы данные живой программы.
+    const res = deleteUserProgramChecked(id);
+    if (!res.ok || programStillExists(res.programs, id)) {
+      // Запись не легла (или битый raw не удалось забэкапить) — программа осталась
+      // в хранилище. Чистка чекпоинтов и undo-истории здесь уничтожила бы данные
+      // живой программы.
       refresh();
       flash('⚠ Не удалось удалить программу: хранилище недоступно');
       return;
@@ -1593,6 +1682,7 @@ export const ProgramManagerPanel: React.FC = () => {
         let duplicates = 0;
         let firstSaved: UserProgram | null = null;
         let firstInvalidReason = '';
+        const evicted: string[] = [];
         for (const candidate of candidates) {
           const checked = checkImportedProgram(candidate);
           if (!checked.ok) {
@@ -1610,12 +1700,14 @@ export const ProgramManagerPanel: React.FC = () => {
             failedCount += 1;
             continue;
           }
+          if (imported.evictedIds?.length) evicted.push(...imported.evictedIds);
           existingIds.add(prog.meta.id);
           savedCount += 1;
           if (!firstSaved) {
             firstSaved = imported.programs.find((p) => p.meta.id === prog.meta.id) ?? prog;
           }
         }
+        if (evicted.length) cleanupEvictedPrograms(evicted);
         refresh();
         if (savedCount === 0) {
           if (invalidCount > 0) flash('⚠ Импорт отклонён: ' + firstInvalidReason);
@@ -1632,7 +1724,7 @@ export const ProgramManagerPanel: React.FC = () => {
             : isSingle && firstSaved
               ? '📥 Импортировано: ' + firstSaved.meta.title
               : `📥 Импортировано: ${savedCount} новых программ`;
-        flash(baseMsg + (duplicates > 0 ? ` · пропущено дубликатов: ${duplicates}` : ''));
+        flash(baseMsg + (duplicates > 0 ? ` · пропущено дубликатов: ${duplicates}` : '') + evictedNote(evicted));
         if (isSingle && firstSaved) {
           invalidateQuickTemplateRequest();
           setPendingAutoFill(false);
@@ -1686,6 +1778,9 @@ export const ProgramManagerPanel: React.FC = () => {
       );
       return false;
     }
+    // Лимит 30: вытесненные старые программы не должны оставлять сирот
+    // (история правок и контрольные точки занимают квоту).
+    if (saved.evictedIds?.length) cleanupEvictedPrograms(saved.evictedIds);
     let savedRecord = saved.programs.find((p) => p.meta.id === target.meta.id);
     if (!savedRecord) {
       try {
@@ -1713,9 +1808,9 @@ export const ProgramManagerPanel: React.FC = () => {
     // Годовой план: если программа открыта из блока (he_annual_block_pending) —
     // вернуть изменения в блок годового плана.
     if (completeAnnualBlockImport(target)) {
-      flash('✅ Сохранено · ↩ Блок годового плана обновлён');
+      flash('✅ Сохранено · ↩ Блок годового плана обновлён' + evictedNote(saved.evictedIds));
     } else {
-      flash('✅ Сохранено');
+      flash('✅ Сохранено' + evictedNote(saved.evictedIds));
     }
     return true;
   };
@@ -1728,8 +1823,8 @@ export const ProgramManagerPanel: React.FC = () => {
   );
   const plCycles = useMemo(() => LMS_CYCLES, []);
 
-  // P2.6: фильтрация + сортировка
-  const filteredPrograms = useCallback(() => {
+  // P2.6: фильтрация + сортировка (мемо: ввод в поиск не пересчитывает тяжёлые метрики строк)
+  const filteredPrograms = useMemo(() => {
     let result = programs;
     // Поиск по title
     if (search.trim()) {
@@ -1748,6 +1843,15 @@ export const ProgramManagerPanel: React.FC = () => {
     return sorted;
   }, [programs, search, filterDir, sortBy]);
 
+  // Тяжёлые метрики строк (качество плана, валидация, заполненность): считаем
+  // по Map на массив programs, а не на каждый рендер панели (поиск/фильтр/тост/
+  // режим выбора/сравнение не меняют programs).
+  const rowMetrics = useMemo(() => {
+    const map = new Map<string, ProgramRowMetrics>();
+    for (const p of programs) map.set(p.meta.id, computeRowMetrics(p));
+    return map;
+  }, [programs]);
+
   // bulk-selection:start — действия пачкой над выбранными программами.
   const toggleBulkProgram = useCallback((id: string) => {
     setBulkSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -1758,7 +1862,7 @@ export const ProgramManagerPanel: React.FC = () => {
   }, []);
   /** «Выбрать все» — только видимые (после поиска/фильтра) программы. */
   const toggleBulkAll = useCallback(() => {
-    const visible = filteredPrograms().map((p) => p.meta.id);
+    const visible = filteredPrograms.map((p) => p.meta.id);
     setBulkSelected((prev) => (visible.length > 0 && visible.every((id) => prev.includes(id)) ? [] : visible));
   }, [filteredPrograms]);
 
@@ -1777,8 +1881,8 @@ export const ProgramManagerPanel: React.FC = () => {
     const failed: string[] = [];
     let removed = 0;
     for (const target of targets) {
-      const remaining = deleteUserProgram(target.meta.id);
-      if (programStillExists(remaining, target.meta.id)) {
+      const res = deleteUserProgramChecked(target.meta.id);
+      if (!res.ok || programStillExists(res.programs, target.meta.id)) {
         failed.push(target.meta.id);
         continue;
       }
@@ -1823,13 +1927,24 @@ export const ProgramManagerPanel: React.FC = () => {
   // bulk-selection:end
 
   // ── Шаг 3 «Итог»: сводка, валидация, метрики и финальное сохранение ──
-  const renderFinalStep = () => {
-    if (!editing) return null;
+  // Тяжёлые расчёты «Итога» — в мемо по [editing, mstep]: ввод в контролируемые
+  // поля (час/длительность ICS) не пересчитывает план. Пока шаг не открыт
+  // (например, идёт правка в редакторе), мемо возвращает null без расчётов.
+  const finalSummary = useMemo(() => {
+    if (!editing || mstep !== 'final') return null;
     const p = editing;
     const dir = p.meta.direction;
     const issues = validateProgram(p);
     const errCount = issues.filter((i) => i.level === 'error').length;
     const warnCount = issues.filter((i) => i.level === 'warning').length;
+    // Качество плана — один раз: используется и в бейдже сводки, и в чек-листе.
+    let quality: ReturnType<typeof computePlanQualityFor> | null = null;
+    let qualityThrew = false;
+    try {
+      quality = computePlanQualityFor(p, p.meta.level);
+    } catch {
+      qualityThrew = true;
+    }
     // Метрики BB-плана (пиковая неделя): объём/тяж-памп/RIR/перегруз по MRV.
     const bbMetrics =
       dir === 'bb' && p.bb?.weeks?.length
@@ -1850,19 +1965,34 @@ export const ProgramManagerPanel: React.FC = () => {
             }
           })()
         : null;
+    const combatWeeks = dir === 'combat' ? p.combat?.weeks : undefined;
     const totalExercises =
       dir === 'bb' && p.bb?.weeks
         ? p.bb.weeks.reduce((s, w) => s + w.sessions.reduce((ss, sess) => ss + sess.blocks.length, 0), 0)
-        : dir === 'pl' && p.pl
-          ? p.pl.schedule.length
-          : dir === 'arm' && p.arm
-            ? p.arm.weeks.reduce((s, w) => s + w.sessions.reduce((ss, sess) => ss + sess.blocks.length, 0), 0)
-            : (p.hybrid?.bbWeeks ?? []).reduce(
-                (s, w) => s + (w.sessions ?? []).reduce((ss, sess) => ss + (sess.blocks ?? []).length, 0),
-                0,
-              );
+        : combatWeeks
+          ? combatWeeks.reduce(
+              (s, w) => s + (w.sessions ?? []).reduce((ss, sess) => ss + (sess.blocks?.length ?? 0), 0),
+              0,
+            )
+          : dir === 'pl' && p.pl
+            ? p.pl.schedule.length
+            : dir === 'arm' && p.arm
+              ? p.arm.weeks.reduce((s, w) => s + w.sessions.reduce((ss, sess) => ss + sess.blocks.length, 0), 0)
+              : (p.hybrid?.bbWeeks ?? []).reduce(
+                  (s, w) => s + (w.sessions ?? []).reduce((ss, sess) => ss + (sess.blocks ?? []).length, 0),
+                  0,
+                );
     const overMrv = (bbMetrics?.perMuscle ?? []).filter((m) => m.status === 'exceeding_mrv').length;
     const belowMev = (bbMetrics?.perMuscle ?? []).filter((m) => m.status === 'below_mev').length;
+    return { issues, errCount, warnCount, quality, qualityThrew, bbMetrics, totalExercises, overMrv, belowMev };
+  }, [editing, mstep]);
+
+  const renderFinalStep = () => {
+    if (!editing || !finalSummary) return null;
+    const p = editing;
+    const dir = p.meta.direction;
+    const { issues, errCount, warnCount, quality, qualityThrew, bbMetrics, totalExercises, overMrv, belowMev } =
+      finalSummary;
     return (
       <div className="manual-constructor manual-final" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {/* Сводка программы */}
@@ -1871,14 +2001,7 @@ export const ProgramManagerPanel: React.FC = () => {
             style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}
           >
             <span style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>{p.meta.title}</span>
-            {(() => {
-              try {
-                const q = computePlanQualityFor(p, p.meta.level);
-                return <ScoreBadge score={q.score} grade={q.grade} />;
-              } catch {
-                return null;
-              }
-            })()}
+            {quality && <ScoreBadge score={quality.score} grade={quality.grade} />}
             <span style={{ fontSize: 11, fontWeight: 700, color: DIR_COLOR[dir] }}>
               {dir === 'bb' ? '💪 ' : dir === 'pl' ? '🏆 ' : '⚡ '}
               {DIR_LABEL[dir]} · {SOURCE_LABEL[p.meta.source] ?? p.meta.source}
@@ -2153,29 +2276,16 @@ export const ProgramManagerPanel: React.FC = () => {
 
         {/* Чек-лист качества — что нужно для качественного итога (видно всем, 1 клик — вернуться в Редактор) */}
         {(() => {
+          if (qualityThrew) return null;
           try {
-            const q = computePlanQualityFor(p, p.meta.level);
+            const q = quality;
             const hasTitle = !!(p.meta.title && p.meta.title.trim().length >= 3);
-            const hasWeeks =
-              (p.bb?.weeks.length ?? 0) >= 1 ||
-              (p.pl?.customWeeks?.length ?? 0) >= 1 ||
-              !!p.pl?.sourceCycleId ||
-              (p.hybrid?.bbWeeks?.length ?? 0) >= 1;
-            const hasEmpty = (() => {
-              if (p.bb)
-                return p.bb.weeks.some((w) =>
-                  w.sessions.some((s) => !(s.blocks ?? []).some((b) => b.exerciseName?.trim())),
-                );
-              if (p.pl?.customWeeks)
-                return p.pl.customWeeks.some((w) =>
-                  w.days.some((d) => !(d.exercises ?? []).some((e) => e.name?.trim())),
-                );
-              return false;
-            })();
-            const hasDeload =
-              p.meta.weeks < 6 ||
-              (p.bb?.weeks.some((w) => w.deload) ?? false) ||
-              (p.pl?.customWeeks?.some((w) => w.deload) ?? false);
+            // Сводка по направлению — тот же источник, что «Что дальше?» в редакторе:
+            // bb/arm/combat weeks, hybrid.bbWeeks (+ цикл), pl customWeeks/sourceCycleId.
+            const guide = buildEditorGuide(p);
+            const hasWeeks = guide.hasWeeks;
+            const hasEmpty = guide.hasEmptySession;
+            const hasDeload = p.meta.weeks < 6 || guide.hasDeload;
             const daysOk = !p.bb || (p.bb.weeks[0]?.sessions.length ?? 0) === p.meta.daysPerWeek;
             const volumeOk = q ? q.perMuscle.every((m) => m.status === 'ok' || m.status === 'high') : true;
             const checks = [
@@ -2433,7 +2543,7 @@ export const ProgramManagerPanel: React.FC = () => {
                   try {
                     const json = JSON.stringify(p, null, 2);
                     const outcome = await saveTextFileApk(
-                      (p.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.json',
+                      programExportBaseName(p.meta.title) + '.json',
                       json,
                       'application/json;charset=utf-8',
                     );
@@ -2467,10 +2577,7 @@ export const ProgramManagerPanel: React.FC = () => {
                   setExportBusy('ics');
                   try {
                     const ics = buildProgramIcs(p, undefined, { startHour: hour, durationMin: duration });
-                    const outcome = await downloadIcs(
-                      (p.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.ics',
-                      ics,
-                    );
+                    const outcome = await downloadIcs(programExportBaseName(p.meta.title) + '.ics', ics);
                     reportExport(outcome, '📅 ICS сохранён');
                   } catch {
                     flash('⚠ Не удалось собрать ICS');
@@ -3080,7 +3187,7 @@ export const ProgramManagerPanel: React.FC = () => {
   }
 
   // bulk-selection:start — счётчики режима выбора для шапки списка.
-  const visiblePrograms = filteredPrograms();
+  const visiblePrograms = filteredPrograms;
   const allVisibleSelected =
     visiblePrograms.length > 0 && visiblePrograms.every((p) => bulkSelected.includes(p.meta.id));
   // bulk-selection:end
@@ -3291,8 +3398,8 @@ export const ProgramManagerPanel: React.FC = () => {
               flex: 1,
             }}
           >
-            Сохранённые ({filteredPrograms().length}
-            {filteredPrograms().length !== programs.length ? ` из ${programs.length}` : ''})
+            Сохранённые ({filteredPrograms.length}
+            {filteredPrograms.length !== programs.length ? ` из ${programs.length}` : ''})
           </span>
           {/* bulk-selection:start — вход в режим выбора (чекбоксы у строк). */}
           <button
@@ -3370,6 +3477,7 @@ export const ProgramManagerPanel: React.FC = () => {
                     let invalid = 0;
                     let failed = 0;
                     let duplicates = 0;
+                    const evicted: string[] = [];
                     const importedIds = new Set(programs.map((program) => program.meta.id));
                     for (const p of candidates) {
                       // Форма + блокирующие ошибки: битую программу не пишем,
@@ -3389,9 +3497,11 @@ export const ProgramManagerPanel: React.FC = () => {
                         failed += 1;
                         continue;
                       }
+                      if (saved.evictedIds?.length) evicted.push(...saved.evictedIds);
                       importedIds.add(prog.meta.id);
                       added++;
                     }
+                    if (evicted.length) cleanupEvictedPrograms(evicted);
                     refresh();
                     const rejected = invalid + failed;
                     const dupNote = duplicates > 0 ? ` · пропущено дубликатов: ${duplicates}` : '';
@@ -3399,7 +3509,9 @@ export const ProgramManagerPanel: React.FC = () => {
                       (rejected > 0
                         ? `⚠ Импортировано ${added}, отклонено ${rejected}` +
                           (failed > 0 ? ' · нет места в хранилище' : ' · неверный формат или ошибки валидации')
-                        : '📥 Импортировано: ' + added + ' новых программ') + dupNote,
+                        : '📥 Импортировано: ' + added + ' новых программ') +
+                        dupNote +
+                        evictedNote(evicted),
                     );
                   } catch {
                     flash('⚠ Ошибка: неверный формат JSON');
@@ -3575,7 +3687,7 @@ export const ProgramManagerPanel: React.FC = () => {
             )}
           </div>
         )}
-        {filteredPrograms().length === 0 && programs.length > 0 && (
+        {filteredPrograms.length === 0 && programs.length > 0 && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 0' }}>
             <span style={{ fontSize: 11, color: DIM }}>Ничего не найдено по фильтру.</span>
             <button
@@ -3592,7 +3704,7 @@ export const ProgramManagerPanel: React.FC = () => {
         )}
         {/* bulk-selection:start — чекбокс-кнопка (aria-pressed, без input[checkbox])
             у каждой строки; сама строка manual-prog-row не меняется. */}
-        {filteredPrograms().map((p) => {
+        {filteredPrograms.map((p) => {
           const dc = DIR_COLOR[p.meta.direction];
           const goalLabel = goalLabelOf(p.meta.goal);
           const levelLabel = LEVEL_OPTS.find((l) => l.id === p.meta.level)?.label ?? p.meta.level;
@@ -3647,74 +3759,17 @@ export const ProgramManagerPanel: React.FC = () => {
             textAlign: 'left',
             cursor: 'pointer',
           };
-          const quality = (() => {
-            try {
-              return computePlanQualityFor(p, p.meta.level);
-            } catch {
-              return null;
-            }
-          })();
-          const qualityColor = quality
-            ? quality.score >= 75
-              ? '#22c55e'
-              : quality.score >= 50
-                ? '#f59e0b'
-                : '#ef4444'
-            : '';
-          const validation = (() => {
-            const issues = validateProgram(p);
-            const errs = issues.filter((i) => i.level === 'error').length;
-            const warns = issues.filter((i) => i.level === 'warning').length;
-            if (errs === 0 && warns === 0) return null;
-            return {
-              errs,
-              warns,
-              title: issues
-                .filter((i) => i.level === 'error' || i.level === 'warning')
-                .slice(0, 5)
-                .map((i) => i.message)
-                .join('\n'),
-            };
-          })();
+          // Тяжёлые метрики строки (качество/валидация/заполненность) — из мемо по
+          // programs: поиск/фильтр/тост/режим выбора не пересчитывают их заново.
           // Заполненность дней — только процентом, полный текст в title: раньше это был
           // двухстрочный блок «Заполнено: 3 из 12 дн.» + полоса на всю карточку.
-          const fill = (() => {
-            let total = 0;
-            let filled = 0;
-            if (p.bb?.weeks?.length) {
-              total = p.bb.weeks.reduce((s, w) => s + w.sessions.length, 0);
-              filled = p.bb.weeks.reduce(
-                (s, w) => s + w.sessions.filter((se) => (se.blocks ?? []).some((b) => b.exerciseName)).length,
-                0,
-              );
-            } else if (p.pl?.customWeeks?.length) {
-              total = p.pl.customWeeks.reduce((s, w) => s + w.days.length, 0);
-              filled = p.pl.customWeeks.reduce(
-                (s, w) => s + w.days.filter((d) => (d.exercises ?? []).some((e) => e.name)).length,
-                0,
-              );
-            } else if (p.hybrid?.bbWeeks?.length) {
-              total = p.hybrid.bbWeeks.reduce((s, w) => s + (w.sessions ?? []).length, 0);
-              filled = p.hybrid.bbWeeks.reduce(
-                (s, w) => s + (w.sessions ?? []).filter((se) => (se.blocks ?? []).some((b) => b.exerciseName)).length,
-                0,
-              );
-            }
-            if (total <= 0) return null;
-            const pct = Math.round((filled / total) * 100);
-            const full = filled >= total;
-            const color = full ? '#00e68a' : filled > 0 ? '#f59e0b' : '#ef4444';
-            return { filled, total, pct, full, color };
-          })();
-          const updatedTitle = p.meta.updatedAt
-            ? new Date(p.meta.updatedAt).toLocaleString('ru-RU', {
-                day: '2-digit',
-                month: '2-digit',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-              })
-            : '';
+          const { quality, qualityColor, validation, fill, updatedTitle } = rowMetrics.get(p.meta.id) ?? {
+            quality: null,
+            qualityColor: '',
+            validation: null,
+            fill: null,
+            updatedTitle: '',
+          };
           // Пункты контекстного меню строки — те же действия, что у пяти иконок:
           // порядок и формулировки совпадают, чтобы меню не стало «вторым UI».
           const progMenuActions: Array<{

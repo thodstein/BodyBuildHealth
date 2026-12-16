@@ -156,49 +156,101 @@
 - `ManualBackupCard` переведён на нормализованные helpers `manual-backup.ts` (легаси-программы видны в
   предпросмотре удаления).
 
-## 3. Что осталось (бэклог до топ-уровня)
+## 3. Вторая волна: экспорт/история/перф/бэкап/таймер (2026-12-17)
 
-- **Перф на 52-недельных программах:** `validateProgram` и `computePlanQualityFor` пересчитываются на каждое
-  редактирование; часть `JSON.stringify` убрана из зависимостей рендера, но полный дебаунс/ленивая
-  валидация по раскрытым неделям не сделаны.
-- **CSV/XLSX round-trip:** не все поля переносятся (заметки недели/сессии, warmup/cooldown, `holdSeconds`,
-  `setKind`, техника блока, `daysPerWeek` и часть meta); часть потерь уже раскрывается в отчёте импорта, но
-  полный round-trip формата — отдельная задача (риск сломать 18-колоночный контракт).
-- **`taperApplied`** хранится динамическим полем — добавить опциональное поле в `UserWeek`/`UserBlock` типы.
-- **`addWeakToWeekLogic`** (слабые точки → неделя) не проверяет лимит 10 блоков/день (прямые add-пути —
-  проверяют).
-- **`ProgramRevisionsDiff`** всегда загружает одну запись из хранилища и не показывает diff между ревизиями.
-- **`HybridPlanPanel`**: `buildHybridPlan` при `null` (неизвестный id цикла) молчит — добавить сообщение.
-- **Контекстное меню строки:** pointerdown по той же строке не закрывает меню (совместимость с существующим
-  тестом); можно уточнить UX.
-- **`manual-export-pro`:** новые колонки (`holdSeconds`/`setKind`) добавлялись только в HTML, не в CSV/XLSX.
-- **`SessionPlayer`:** пресеты «Силовой/Изоляция/Пампинг» теперь фолбэк для упражнений без планового отдыха;
-  если продукт хочет явное «перекрывать план пресетом по нажатию» — нужен отдельный флаг «пользователь выбрал
-  пресет вручную».
-- **Чек-лист качества** после правок параллельной сессии (`QualityChecklistCard.tsx`) содержит и её WIP, и
-  нашу строку `resizeTrainingSessionsTail`.
-- **Повторный review не проверялся вторым проходом** после добора 15 находок — изменения покрыты тестами
-  (`manual-hub-review-fixes`, `session-player-set-rest`, `manual-engines-review-fixes`,
-  `program-store-corrupt-backup` и др.) и полным целевым прогоном.
+После коммита `bc503b1b1` (первая волна) проведён ещё один сквозной проход по бэклогу и закрыты находки:
+- **История ревизий:** `ProgramRevisions.tsx` переписан — список `meta.revisions` (новые сверху) и честный diff
+  live-программы с последней сохранённой версией (BB/arm/combat/hybrid/PL custom); при отсутствии сохранённой —
+  «Сохранённой версии для сравнения пока нет», при совпадении — «Изменений нет». Раньше фильтр по `meta.id`
+  всегда давал 0–1 запись и diff не строился.
+- **Гибрид:** `HybridPlanPanel` — ошибка `role="alert"` при `buildHybridPlan === null`; фазы/делод недель из
+  `heavyWeeks` LMS-цикла (не хардкод `accumulation`); `plInBbWeeks: true`; откат `onChange` при `onSave === false`.
+  Экспорт: `hybrid-export.shared.ts` (`hybridPlEmbeddedInBbWeeks`, `hybridPlDowBySession`); ICS не дублирует цикл
+  у embedded-гибрида и ставит ПЛ-дни на свободные дни у separate-гибрида; custom-ПЛ ICS уважает `schedule`
+  (Пн/Ср/Пт, явный `dayOfWeek` главнее); CSV/XLSX/HTML объединяют ББ- и ПЛ-недели; coach-JSON получил `weeks`,
+  HTML печатает `meta.notes`, QR — `weeks` по `tableWeeks` и FNV-1a `hash`.
+- **Лимит блоков:** `addWeakToWeekLogic` учитывает `MAX_BLOCKS_PER_DAY = 10` (константа в `program-editor-logic.ts`,
+  реэкспорт из `ProgramEditorComponents`) — день с 8 блоками получает не более 2 новых, с 10 — не меняется.
+- **Контекстное меню:** pointerdown по той же строке (вне панели и вне триггера) закрывает меню.
+- **Перф 52-недельных программ:** `hooks/useProgramValidation.ts` — дебаунс визуальной валидации 280 мс
+  (`immediate` для шага «Недели», `flush()`/`record()` при сохранении/переходе на «Итог»); недельный кэш
+  `analyzeManualVolume` (`WeakMap<UserWeek>` + bounded кэш по сигнатуре, ловит in-place мутации); `liveQuality`
+  дебаунс 250 мс, `SessionList` в `React.memo`, dirty-детект структурным сравнением без `JSON.stringify` на
+  каждый ввод; `ProgramManagerPanel` — `filteredPrograms` memo, `rowMetrics` Map по `programs`, `finalSummary`
+  memo для «Итога», один `computePlanQualityFor` на шаг. Замеры: 6 быстрых правок — `validate/quality/analyze`
+  6/6/6 → 0/0/0 в серии и 1/1/1 после дебаунса; замена одной недели из 52 — 1040 → ≤40 indirect-вызовов; ввод в
+  поиск панели — 6 `validateProgram` → 0; на «Итоге» — 3 `quality` на 1 `validate` → ≤2; ввод «Час начала» — 0/0.
+- **CSV/XLSX round-trip:** в конец таблицы (только при наличии данных) добавлены колонки: день недели, заметка
+  недели, заметка сессии, разминка/заминка, длительность, холд с, тип сета, режим веса, «делод применён», «свой
+  вес»; ПЛ fallback переносит `ex.note`; импорт читает новые колонки по заголовку, 18 базовых колонок и старые
+  файлы совместимы; `ManualImportCard` показывает честный список оставшихся потерь (`set-extras`, `block-extras`,
+  `schedule-notes`).
+- **Undo/история:** `pushSnapshotCurrent` (дедуп без повторной сериализации); в JSON истории добавлено
+  опциональное `pastAt` (реальные ISO-метки правок, синхронно с `past` при обрезке/квоте/undo/redo),
+  `loadHistoryTimes`/`loadHistoryWithTimes`; `ProgramHistoryCard` показывает и подтверждает дату фактической
+  правки (легаси без `pastAt` → fallback на `meta.updatedAt`); LRU-кэш разбора снапшотов и раздельные
+  `historyNonce`/`pointsNonce`; `program-counts` считает PL-LMS и separate-hybrid по циклу (не «0 нед»).
+- **Лимит 30:** `trySaveUserProgram` возвращает `evictedIds`; `eviction-cleanup.ts` удаляет историю и контрольные
+  точки вытесненных программ; `ProgramManagerPanel` (commit/клон/импорт JSON/список) и `ManualImportCard` вызывают
+  очистку и сообщают в тосте/отчёте.
+- **Ревизии:** `deleteRevision` делает бэкап битого raw (`he_user_programs_backup_corrupt`), умеет искать запись по
+  `{ts, note}`; редактор передаёт `match` и тостит, если ревизия уже изменилась; замена программы пишет undo-снапшот
+  через `pushSnapshotCurrent` (с меткой времени).
+- **Бэкап:** `restoreManualBackup` удаляет сирот ДО записи (после preflight), откат восстанавливает и удалённых
+  сирот; `MANUAL_BACKUP_FILE_MAX_BYTES = 2 × TOTAL` (16 МБ) согласован с UTF-16-бюджетом; `ProgramMetricsCSV` —
+  корректное CSV-экранирование/анти-формулы, `8-12` не превращается в `812`, APK-safe сохранение.
+- **Таймер отдыха:** пресет `📋 План` по умолчанию; миграция старого `{preset:'compound'}` без `presetPicked` →
+  `plan`; ручные пресеты «Силовой/Изоляция/Пампинг» перекрывают план, custom — всегда своё значение; подсказка о
+  перекрытии; `resolveRestSeconds` и `pl-phase4-persistence-guard` обновлены.
+- **Объём/качество:** `warmupActivator` исключён из `analyzeManualVolume`/`computeWeekBase` и V2-пути качества
+  (сигнатура кэша включает флаг); hybrid формы (2) учитывает ПЛ-объём цикла в объёме/качестве (embedded не
+  дублирует); `buildEditorGuide` — «Что дальше?» и счётчики для PL LMS/custom, hybrid, combat.
+- **Библиотека:** фильтр цели только на ББ/ПЛ (селект скрыт и не считается активным на арм/ТА/кардио/боях),
+  авто-раскрытие фильтров при переносе на вкладку, избранное не «загорается» при отказе localStorage.
+- **Печать PDF (`buildPrintedProgramHtml`):** custom-ПЛ печатает упражнения без имени подписью по лифту
+  (Присед/Жим/Тяга), PL LMS печатает ВСЕ недели цикла с фазами (раньше — одна `activeWeek`).
+- **Типы:** `UserWeek.taperApplied`, `HybridProgramBody.plInBbWeeks`.
 
-## 4. Как проверять
+## 4. Что осталось (бэклог)
+
+- **Чужие ошибки дерева:** полный `npm run type-check` красный только на постороннем файле
+  (`NutritionScreen.tsx`: `fiber` в `DiaryMealItem` — ветка питания); `touch-reorder-a11y.test.tsx` падает и на
+  HEAD (логика раскрытия после перемещения недели — не наша зона).
+- **Undo-коалесцинг числовых правок:** текстовые серии коалесцируются; ввод веса/повторов по цифрам пока даёт
+  отдельные шаги (снапшоты уже без двойной сериализации и без пере-парсинга неизменных сводок истории).
+- **Diff ревизий** считает подходы по названию упражнения суммарно по неделям; веса/RIR/блоки без названия в
+  сводку diff не входят (сам diff честный, но не построчный).
+- **CSV/XLSX:** `UserBlock.technique` (отдельный cue) и `Session.focus` осознанно не переносятся (в редакторе cue
+  пишется в `b.note`); поля перечислены в отчёте импорта (`block-extras`/`schedule-notes`). Новые колонки
+  опциональны — схема файла вариативна по составу (импорт читает по заголовку).
+- **Гибрид:** `program-counts` для separate-hybrid берёт `max(bbWeeks.length, cycle.weeks)` без `weeksOverride`;
+  ПР-группа цикла в hybrid-объёме маппится в `quads` (как у embedded), тогда как чистый PL LMS считает `legs`
+  (композит) — осознанно для совместимости ключей; ОФП/СФП цикла не оцениваются.
+- **`QualityChecklistCard.tsx`** содержит и чужие незакоммиченные правки параллельной сессии, и нашу строку
+  `resizeTrainingSessionsTail`.
+- **`ProgramHistoryCard`:** для rare-ветки «top уже равен prevJson, но есть future» очистка future идёт через
+  `saveHistory` без `pastAt` — метки прошлых шагов на этом пути могут стать `null` (fallback на `updatedAt`).
+- **PDF-печать PL LMS:** фазы берутся из `sourcePhases`/`phases`/`deloadWeeks`/`period` — как в HTML-экспорте, без
+  отдельных per-muscle сводок.
+
+## 5. Как проверять
 
 ```
 node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run <файлы> \
   --pool=forks --poolOptions.forks.maxForks=1 --poolOptions.forks.minForks=1
 npm run verify:apk-design
-npm run type-check   # в дереве сейчас чужие ошибки nutrition-ветки (ProteinKidneyPanel/metabolic-hub)
+npm run type-check   # сейчас в дереве только чужая ошибка NutritionScreen.tsx (fiber)
 ```
 
-**Результаты финальной проверки (2026-12-17):**
-- целевой vitest (110 файлов): `Test Files 110 passed (110)`, `Tests 1265 passed (1265)`, exit 0;
-- `npm run verify:apk-design`: `[check-apk-markers] OK`;
+**Результаты проверок (2026-12-17):**
+- первая волна: целевой vitest 110 файлов / 1265 тестов — зелёный; замеры липкой шапки web 412×915 и APK (CDP):
+  `.manual-sticky-top` `top` не меняется при прокрутке (86→86 web, 134→134 APK), `.editor-compactbar` под шапкой;
+- вторая волна: целевой vitest 128 файлов / 1429 тестов — `EXIT=0` (`Test Files 128 passed`, `Tests 1429 passed`);
+  после финальной правки PDF-печати `manual-export-apk.test.ts` — 28 passed (добавлены 2 теста);
+- `npm run verify:apk-design`: `[check-apk-markers] OK: all APK design markers in place.`;
 - `prettier --check` по всем изменённым файлам итерации: `All matched files use Prettier code style!`;
-- `type-check`: 9 ошибок только в чужих файлах nutrition (`ProteinKidneyPanel.tsx`, `metabolic-hub.engine.ts`),
+- `npm run type-check`: 1 ошибка только в чужом `src/ui/screens/NutritionScreen.tsx` (`fiber` в `DiaryMealItem`);
   в файлах итерации — 0;
-- web Playwright 412×915: хаб — `.manual-sticky-top` `top` 86→86 при scroll 0→244; редактор — шапка
-  `top` 86 и `.editor-compactbar` `top` 286 неизменны при scroll 0→500; модалка библиотеки —
-  `aria-modal="true"`, шапка `position: sticky`, табы `display: grid` без горизонтального переполнения;
-  pageerror — 0;
-- APK-эмулятор (собранный debug APK, CDP): `.manual-sticky-top` `top` 134→134 при scroll 0→305 (12dp от
-  верха скроллера), `.tp-cbar` вне скроллера.
+- web Playwright (412×915, dev server, 2026-12-17): главная → Тренинг → Планировщик → Ручной открывается за 0.8 с;
+  `.manual-sticky-top` `top 86→86` при `scrollTop 0→248`; «новый ПЛ» → редактор: `.editor-compactbar` `top 304`
+  под шапкой, `scrollHeight 1443 > 841`; `pageerror` — 0.

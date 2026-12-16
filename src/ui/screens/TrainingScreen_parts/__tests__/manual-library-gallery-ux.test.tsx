@@ -6,7 +6,7 @@
  * а выбранные для сравнения ББ-шаблоны оставались «2/2» на вкладке ПЛ и
  * карточка сравнения не рисовалась (comparePL.length = 1).
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ManualLibraryGallery } from '../ManualLibraryGallery';
 import { getAllPrograms } from '../../../../engines/complete-program-library.engine';
@@ -54,5 +54,47 @@ describe('ManualLibraryGallery: табы и сравнение', () => {
     // На ПЛ сравнение начинается заново с 0 и не путается с ББ-id.
     fireEvent.click(screen.getAllByTitle('Сравнить')[0]);
     expect(screen.getByText(/Сравнение: 1\/2/)).toBeTruthy();
+  });
+
+  it('активный поиск переносится на другую вкладку — панель фильтров раскрывается сама', () => {
+    renderGallery();
+    const toggle = screen.getByRole('button', { name: /Показать фильтры|Скрыть фильтры/ });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.change(screen.getByPlaceholderText(/Поиск по названию/), { target: { value: 'Масса' } });
+    fireEvent.click(screen.getByRole('tab', { name: /ПЛ \(/ }));
+    // Иначе вкладка выглядит пустой, хотя виной скрытый поиск.
+    expect(screen.getByRole('button', { name: /Показать фильтры|Скрыть фильтры/ }).getAttribute('aria-expanded')).toBe(
+      'true',
+    );
+  });
+
+  it('фильтр цели скрыт и не считается активным на вкладках без цели (арм/ТА/кардио/единоборства)', () => {
+    renderGallery();
+    fireEvent.click(screen.getByRole('button', { name: 'Показать фильтры' }));
+    expect(screen.getByLabelText('Цель программы')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Цель программы'));
+    fireEvent.click(screen.getByRole('option', { name: /Сила/ }));
+    expect(screen.getByRole('button', { name: /Скрыть фильтры/ }).textContent).toContain('· 1 акт.');
+    fireEvent.click(screen.getByRole('tab', { name: /Арм \(/ }));
+    expect(screen.queryByLabelText('Цель программы')).toBeNull();
+    expect(screen.getByRole('button', { name: /Скрыть фильтры/ }).textContent).not.toContain('акт.');
+    // Возврат на ББ — цель всё ещё выбрана и снова видна.
+    fireEvent.click(screen.getByRole('tab', { name: /ББ \(/ }));
+    expect(screen.getByLabelText('Цель программы')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Скрыть фильтры/ }).textContent).toContain('· 1 акт.');
+  });
+
+  it('при отказе localStorage звезда избранного не загорается — честное сообщение', () => {
+    renderGallery();
+    const original = window.localStorage.setItem.bind(window.localStorage);
+    const spy = vi.spyOn(window.localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key.includes('fav')) throw new Error('QuotaExceededError');
+      original(key, value);
+    });
+    const fav = screen.getAllByTitle('В избранное')[0];
+    fireEvent.click(fav);
+    expect(fav.getAttribute('title')).toBe('В избранное');
+    expect(screen.getByRole('status').textContent).toContain('Не удалось сохранить избранное');
+    spy.mockRestore();
   });
 });

@@ -4,6 +4,10 @@
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
 import { getReferencedCycle } from '../../../engines/user-program/program-store';
 import { lmsCycleToSchedule } from '../../../engines/lms/lms-to-pl';
+import {
+  hybridPlDowBySession,
+  hybridPlEmbeddedInBbWeeks,
+} from '../../../engines/manual-constructor/hybrid-export.shared';
 import { getCycleById } from '../../../data/lms-cycles/lms-cycle-index';
 import { isNativeApp } from '../../../core/app-platform';
 import { saveTextFileApk, type ApkShareOutcome } from '../../../core/apk-share';
@@ -176,17 +180,18 @@ export function buildProgramIcs(
   const addLmsWeeks = (
     cycleId: string,
     workMax: { squat?: number; bench?: number; dead?: number },
-    dowBySession: Record<number, number>,
+    dowBySession: Record<number, number> | ((weekNumber: number) => Record<number, number>),
     totalWeeks: number,
     phaseLabel: string,
     uidPrefix = '',
   ) => {
     for (let weekNumber = 1; weekNumber <= totalWeeks; weekNumber++) {
-      const days = lmsCycleToSchedule(cycleId, workMax, dowBySession, weekNumber);
+      const dow = typeof dowBySession === 'function' ? dowBySession(weekNumber) : dowBySession;
+      const days = lmsCycleToSchedule(cycleId, workMax, dow, weekNumber);
       if (days.length === 0) break;
       const sessions = days.map((day, di) => ({
         name: day.dowLabel ? `${day.label} (${day.dowLabel})` : day.label,
-        dayOfWeek: dowBySession[di] ?? di,
+        dayOfWeek: dow[di] ?? di,
         focus: '',
         blocks: day.exercises.map((e) => ({
           exerciseName: e.name,
@@ -218,10 +223,19 @@ export function buildProgramIcs(
     for (const s of program.pl.schedule ?? []) dowBySession[s.sessionIdx] = s.dayOfWeek;
     addLmsWeeks(cycleId, program.pl.workMax ?? {}, dowBySession, totalWeeks, cycle?.meta.period ?? 'цикл');
   } else if (program.pl?.customWeeks?.length) {
+    // Расписание ПЛ-программы задаёт день недели сессии по индексу (`schedule`):
+    // у дней стартера/пустого custom-цикла своего `dayOfWeek` нет, и раньше
+    // календарь ставил их подряд Пн/Вт/Ср вместо Пн/Ср/Пт.
+    const plDowBySession = new Map<number, number>();
+    for (const s of program.pl.schedule ?? []) {
+      if (Number.isInteger(s.sessionIdx) && Number.isInteger(s.dayOfWeek) && s.dayOfWeek >= 0 && s.dayOfWeek <= 6) {
+        plDowBySession.set(s.sessionIdx, s.dayOfWeek);
+      }
+    }
     for (const w of program.pl.customWeeks) {
       const sess = w.days.map((d, di) => ({
         name: d.name,
-        dayOfWeek: (d as any).dayOfWeek ?? di,
+        dayOfWeek: (d as any).dayOfWeek ?? plDowBySession.get(di) ?? di,
         focus: '',
         blocks: d.exercises.map((e) => ({
           exerciseName: e.name,
@@ -246,23 +260,31 @@ export function buildProgramIcs(
       addWeek(w.week, w.sessions as any, w.phase);
     }
   } else if (program.hybrid && (program.hybrid.bbWeeks?.length || program.hybrid.plRef?.sourceCycleId)) {
-    // Гибрид = BB-часть + PL-часть. Без PL-ссылки экспортируем только bbWeeks
-    // (прежнее поведение). С plRef.sourceCycleId дополнительно разворачиваем
-    // LMS-цикл: getReferencedCycle читает только pl.sourceCycleId, поэтому
-    // гибридную ссылку резолвим напрямую.
+    // Гибрид = BB-часть + PL-часть. Если bbWeeks уже содержат развёрнутые
+    // тяжёлые ПЛ-дни (HybridPlanPanel.apply), LMS-цикл ПОВТОРНО не разворачиваем —
+    // иначе каждая тренировка попадала в календарь дважды. Если bbWeeks — только
+    // ББ-часть (авто-заполнение), добавляем недели цикла на свободные дни недели.
     for (const w of program.hybrid.bbWeeks ?? []) {
       addWeek(w.week, w.sessions as any, w.phase, 'bb-');
     }
     const cycleId = program.hybrid.plRef?.sourceCycleId;
-    if (cycleId) {
+    if (cycleId && !hybridPlEmbeddedInBbWeeks(program.hybrid)) {
       const cycle = getCycleById(cycleId);
-      const totalWeeks = Math.max(1, Math.min(52, cycle?.meta.weeks ?? program.meta.weeks ?? 4));
+      const totalWeeks = Math.max(
+        1,
+        Math.min(52, program.hybrid.weeksOverride ?? cycle?.meta.weeks ?? program.meta.weeks ?? 4),
+      );
       const wm = program.hybrid.workMax;
       // hybrid.workMax называет становую «deadlift», lmsCycleToSchedule ждёт «dead».
       addLmsWeeks(
         cycleId,
         { squat: wm?.squat, bench: wm?.bench, dead: wm?.deadlift },
-        {},
+        (weekNumber) =>
+          hybridPlDowBySession(
+            program.hybrid!,
+            cycle?.meta.sessionsPerWeek ?? program.meta.daysPerWeek ?? 3,
+            weekNumber,
+          ),
         totalWeeks,
         cycle?.meta.period ?? 'цикл',
         'pl-',

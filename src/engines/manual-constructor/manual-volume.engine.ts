@@ -15,7 +15,11 @@ import {
   computeBBWeeklyBudget,
   IGNORE_BUDGET_MUSCLES,
 } from '../bb/bb-volume.engine';
-import type { UserProgram, UserWeek, UserSession, UserBlock } from '../user-program/user-program.types';
+import type { UserProgram, UserWeek, UserSession, UserBlock, UserSet, Phase } from '../user-program/user-program.types';
+import type { SRCycleTemplate } from '../../data/lms-cycles/lms-types';
+import { getCycleById } from '../../data/lms-cycles/lms-cycle-index';
+import { lmsCycleToSchedule } from '../lms/lms-to-pl';
+import { hybridPlDowBySession, hybridPlEmbeddedInBbWeeks } from './hybrid-export.shared';
 
 /** Какие мышцы считаем per-head (не агрегатом). */
 const PER_HEAD_MUSCLES = new Set([
@@ -47,6 +51,8 @@ function normMuscle(m: string): string {
 function contributionForBlock(
   block: UserBlock,
 ): Array<{ muscle: string; effective: number; direct: number; coeff: number }> {
+  // Разминочный активатор — не рабочий подход: не входит ни в объём, ни в caps/бюджет.
+  if (block.warmupActivator === true) return [];
   const sets = block.sets?.length || 0;
   if (!sets) return [];
   const directRaw = normMuscle(block.muscle || 'other');
@@ -120,6 +126,283 @@ export interface ManualVolumeAnalysis {
 }
 
 /**
+ * Кэш «сырого» вклада одной недели (не зависит от level/опций, кроме per-exercise cap,
+ * который проверяется уже на агрегации). Ключ — объект недели (редактор заменяет недели
+ * иммутабельно, поэтому 51 из 52 недель переиспользуют кэш) + сигнатура содержимого:
+ * она ловит и in-place мутации (push/mutation полей), которые иначе дали бы устаревший результат.
+ */
+interface ManualVolumeWeekBase {
+  sig: string;
+  sessions: ManualVolumeWeek['sessions'];
+  totals: Record<string, { direct: number; effective: number }>;
+  budgetEntries: Array<[string, { direct: number; effective: number }]>;
+  weekTotalEffective: number;
+  blockSets: Array<{ exercise: string; muscle: string; sets: number }>;
+}
+
+const weekBaseByObject = new WeakMap<UserWeek, ManualVolumeWeekBase>();
+/** Bounded-кэш по сигнатуре: переживает клонирование недель (например, validateProgram
+ *  с фильтром warmup-активаторов создаёт новые объекты недель с тем же содержимым). */
+const WEEK_SIG_CACHE_LIMIT = 512;
+const weekBaseBySig = new Map<string, ManualVolumeWeekBase>();
+
+function appendSigField(parts: string[], value: unknown): void {
+  const s = value == null ? '' : String(value);
+  parts.push(String(s.length), ':', s, '|');
+}
+
+function weekBaseSignature(w: UserWeek): string {
+  const parts: string[] = [];
+  const sessions = w.sessions ?? [];
+  parts.push(String(sessions.length), '|');
+  for (const s of sessions) {
+    appendSigField(parts, s?.name);
+    const blocks = s?.blocks ?? [];
+    parts.push(String(blocks.length), '|');
+    for (const b of blocks) {
+      appendSigField(parts, b?.muscle);
+      appendSigField(parts, b?.type);
+      appendSigField(parts, b?.exerciseName);
+      parts.push(String(b?.sets?.length ?? 0), '|');
+      // Флаг активатора влияет на вклад блока (исключается из объёма) — обязан ломать кэш.
+      parts.push(b?.warmupActivator === true ? 'w' : '-', '|');
+    }
+  }
+  return parts.join('');
+}
+
+function computeWeekBase(w: UserWeek): ManualVolumeWeekBase {
+  const sessions: ManualVolumeWeek['sessions'] = [];
+  const totals: Record<string, { direct: number; effective: number }> = {};
+  const blockSets: Array<{ exercise: string; muscle: string; sets: number }> = [];
+  const weekSessions = w.sessions ?? [];
+  for (let si = 0; si < weekSessions.length; si++) {
+    const s = weekSessions[si];
+    let sessDirect = 0;
+    let sessEffective = 0;
+    let exerciseCount = 0;
+    for (const b of s.blocks ?? []) {
+      if (b.warmupActivator === true) continue;
+      exerciseCount++;
+      const contribs = contributionForBlock(b);
+      for (const c of contribs) {
+        if (!totals[c.muscle]) totals[c.muscle] = { direct: 0, effective: 0 };
+        if (c.coeff === 1) {
+          totals[c.muscle].direct += c.direct;
+          totals[c.muscle].effective += c.effective;
+        } else {
+          totals[c.muscle].effective += c.effective;
+        }
+      }
+      const directSets = b.sets?.length || 0;
+      sessDirect += directSets;
+      sessEffective += directSets;
+      if (directSets > 0) blockSets.push({ exercise: b.exerciseName, muscle: b.muscle, sets: directSets });
+    }
+    sessions.push({
+      sessionIdx: si,
+      name: s.name,
+      directSets: sessDirect,
+      effectiveSets: sessEffective,
+      exerciseCount,
+    });
+  }
+  const budgetEntries: Array<[string, { direct: number; effective: number }]> = [];
+  let weekTotalEffective = 0;
+  for (const [mu, val] of Object.entries(totals)) {
+    if (IGNORE_BUDGET_MUSCLES.has(mu)) continue;
+    weekTotalEffective += val.effective;
+    budgetEntries.push([mu, val]);
+  }
+  return { sig: '', sessions, totals, budgetEntries, weekTotalEffective, blockSets };
+}
+
+function getWeekBase(w: UserWeek): ManualVolumeWeekBase {
+  const sig = weekBaseSignature(w);
+  const byObject = weekBaseByObject.get(w);
+  if (byObject && byObject.sig === sig) return byObject;
+  let base = weekBaseBySig.get(sig);
+  if (!base) {
+    base = computeWeekBase(w);
+    base.sig = sig;
+    if (weekBaseBySig.size >= WEEK_SIG_CACHE_LIMIT) {
+      const oldest = weekBaseBySig.keys().next().value;
+      if (oldest !== undefined) weekBaseBySig.delete(oldest);
+    }
+    weekBaseBySig.set(sig, base);
+  }
+  weekBaseByObject.set(w, base);
+  return base;
+}
+
+/** LMS-группа цикла (ПР/ЖМ/ТГ…) → мышечный ключ BB-ориентиров (ЖМ→грудь,
+ *  ПР→квадрицепсы как тяжёлый squat в embedded-hybrid, ТГ→спина; вторичные
+ *  бицепс бедра/ягодицы добавляет indirect по имени упражнения). */
+const LMS_GROUP_TO_MUSCLE: Record<string, string> = {
+  жм: 'chest',
+  жим: 'chest',
+  грудь: 'chest',
+  // ПР в PL-циклах — приседания/жим ногами; вклад в бицепс бедра/ягодицы
+  // добавляют indirect-коэффициенты по имени упражнения (bb-volume).
+  пр: 'quads',
+  ноги: 'quads',
+  тг: 'back',
+  тяга: 'back',
+  спина: 'back',
+  плечи: 'shoulders',
+  руки: 'arms',
+};
+const KNOWN_VOLUME_MUSCLES = new Set([
+  'chest',
+  'back',
+  'legs',
+  'shoulders',
+  'arms',
+  'core',
+  'quads',
+  'hamstrings',
+  'glutes',
+  'calves',
+  'biceps',
+  'triceps',
+  'traps',
+  'forearms',
+]);
+
+function lmsGroupToVolumeMuscle(group: string): string | undefined {
+  const g = (group || '').trim().toLowerCase();
+  if (!g) return undefined;
+  if (LMS_GROUP_TO_MUSCLE[g]) return LMS_GROUP_TO_MUSCLE[g];
+  return KNOWN_VOLUME_MUSCLES.has(g) ? g : undefined;
+}
+
+/** Фаза недели LMS-цикла по авторской разметке (sourcePhases/phases) или period. */
+function lmsWeekPhase(cycle: SRCycleTemplate, weekNumber: number): { phase: Phase; deload: boolean } {
+  const blocks = cycle.meta.sourcePhases?.length ? cycle.meta.sourcePhases : cycle.meta.phases;
+  const block = blocks?.find((b) => weekNumber >= b.weekStart && weekNumber <= b.weekEnd);
+  let phase: Phase = 'accumulation';
+  if (block?.phase === 'deload') phase = 'deload';
+  else if (block?.phase === 'peak') phase = 'peaking';
+  else if (block?.phase === 'build') phase = 'intensification';
+  else if (block?.phase === 'base') phase = 'accumulation';
+  else if (cycle.meta.deloadWeeks?.includes(weekNumber)) phase = 'deload';
+  else if (cycle.meta.period === 'peak') phase = 'peaking';
+  const deload = phase === 'deload' || cycle.meta.deloadWeeks?.includes(weekNumber) === true;
+  return { phase, deload };
+}
+
+/**
+ * Развёрнутые недели LMS-цикла в форме UserWeek для объёма hybrid формы (2).
+ * Подходы/имена/группы берёт из `lmsCycleToSchedule`, маппит группы в BB-мышцы;
+ * упражнения без BB-ориентира (ОФП/СФП) пропускаются, чтобы не создавать
+ * выдуманные мышечные ключи в бюджете.
+ */
+function lmsCycleToVolumeWeeks(
+  cycleId: string,
+  cycle: SRCycleTemplate,
+  workMax: { squat?: number; bench?: number; dead?: number },
+  dowBySession: Record<number, number> | ((weekNumber: number) => Record<number, number>),
+  totalWeeks: number,
+): UserWeek[] {
+  if (totalWeeks < 1) return [];
+  const weeks: UserWeek[] = [];
+  for (let weekNumber = 1; weekNumber <= totalWeeks; weekNumber++) {
+    const dow = typeof dowBySession === 'function' ? dowBySession(weekNumber) : dowBySession;
+    const days = lmsCycleToSchedule(cycleId, workMax, dow, weekNumber);
+    if (days.length === 0) break;
+    const { phase, deload } = lmsWeekPhase(cycle, weekNumber);
+    const sessions: UserSession[] = [];
+    for (let di = 0; di < days.length; di++) {
+      const day = days[di];
+      const blocks: UserBlock[] = [];
+      for (let ei = 0; ei < day.exercises.length; ei++) {
+        const e = day.exercises[ei];
+        const muscle = lmsGroupToVolumeMuscle(e.muscleGroup);
+        if (!muscle) continue;
+        const sets: UserSet[] = e.sets.flatMap((set) =>
+          Array.from({ length: Math.max(1, Number(set.sets) || 1) }, () => {
+            const out: UserSet = { reps: set.reps, rir: set.rir };
+            if (set.weight > 0) out.weight = set.weight;
+            if (set.pct > 0) out.pctOf1RM = set.pct;
+            return out;
+          }),
+        );
+        if (sets.length === 0) continue;
+        blocks.push({
+          id: `lms-w${weekNumber}-d${di}-b${ei}`,
+          type: 'compound',
+          exerciseName: e.name,
+          muscle,
+          role: 'primary',
+          sets,
+        });
+      }
+      if (blocks.length === 0) continue;
+      sessions.push({
+        id: `lms-w${weekNumber}-d${di}`,
+        name: day.dowLabel ? `${day.label} (${day.dowLabel})` : day.label,
+        dayOfWeek: dow[di] ?? di,
+        focus: '',
+        blocks,
+      });
+    }
+    if (sessions.length === 0) continue;
+    weeks.push({ week: weekNumber, phase, deload, sessions });
+  }
+  return weeks;
+}
+
+/**
+ * Недели hybrid для анализа объёма:
+ *  - форма (1) (embedded, `plInBbWeeks`/старый focus-признак): только bbWeeks,
+ *    тяжёлые ПЛ-дни уже внутри — цикл не разворачиваем повторно;
+ *  - форма (2) (`bbWeeks` — только ББ-дни, сила в `plRef.sourceCycleId`):
+ *    объединяем по номеру недели bbWeeks + синтезированные недели LMS-цикла
+ *    (как в экспорте/`manual-export-pro.engine.ts`), иначе объём/качество
+ *    игнорировали 3 тяжёлых ПЛ-дня и показывали ложный недобор.
+ */
+function hybridWeeksForVolume(program: UserProgram): UserWeek[] {
+  const hybrid = program.hybrid;
+  if (!hybrid) return [];
+  const bbWeeks = Array.isArray(hybrid.bbWeeks) ? hybrid.bbWeeks : [];
+  if (hybridPlEmbeddedInBbWeeks(hybrid)) return bbWeeks;
+  const cycleId = hybrid.plRef?.sourceCycleId;
+  if (!cycleId) return bbWeeks;
+  const cycle = getCycleById(cycleId);
+  if (!cycle) return bbWeeks;
+  const declared = Math.max(1, cycle.meta.weeks || program.meta.weeks || 4);
+  const totalWeeks = Math.max(1, Math.min(52, hybrid.weeksOverride ?? declared));
+  const wm = hybrid.workMax;
+  const plWeeks = lmsCycleToVolumeWeeks(
+    cycleId,
+    cycle,
+    { squat: wm?.squat, bench: wm?.bench, dead: wm?.deadlift },
+    (weekNumber) =>
+      hybridPlDowBySession(hybrid, cycle.meta.sessionsPerWeek ?? program.meta.daysPerWeek ?? 3, weekNumber),
+    totalWeeks,
+  );
+  if (plWeeks.length === 0) return bbWeeks;
+
+  const bbByWeek = new Map<number, UserWeek>();
+  for (const week of bbWeeks) bbByWeek.set(week.week, week);
+  const plByWeek = new Map<number, UserWeek>();
+  for (const week of plWeeks) plByWeek.set(week.week, week);
+  const weekNumbers = [...new Set([...bbByWeek.keys(), ...plByWeek.keys()])].sort((a, b) => a - b);
+  return weekNumbers.map((weekNumber) => {
+    const bb = bbByWeek.get(weekNumber);
+    const pl = plByWeek.get(weekNumber);
+    const metaWeek = pl ?? bb;
+    return {
+      week: weekNumber,
+      phase: metaWeek?.phase ?? 'accumulation',
+      deload: metaWeek?.deload ?? false,
+      ...(bb?.note !== undefined ? { note: bb.note } : {}),
+      sessions: [...(bb?.sessions ?? []), ...(pl?.sessions ?? [])],
+    };
+  });
+}
+
+/**
  * Главный анализатор объёма ручного плана.
  * Считает effective (direct + indirect) per-head, чекает капы.
  */
@@ -146,7 +429,7 @@ export function analyzeManualVolume(
     program.bb?.weeks ??
     program.arm?.weeks ??
     program.combat?.weeks ??
-    (program.hybrid?.bbWeeks as UserWeek[] | undefined) ??
+    (program.hybrid ? hybridWeeksForVolume(program) : undefined) ??
     [];
   const weeklyBudget = computeBBWeeklyBudget({
     onCourse: opts?.onCourse,
@@ -184,83 +467,52 @@ export function analyzeManualVolume(
   const perExerciseCaps: ManualVolumeAnalysis['perExerciseCaps'] = [];
 
   for (const w of weeksSrc) {
-    const totals: Record<string, { direct: number; effective: number }> = {};
-    const sessions: ManualVolumeWeek['sessions'] = [];
-    let weekTotalEffective = 0;
-    for (let si = 0; si < (w.sessions?.length ?? 0); si++) {
-      const s = w.sessions[si];
-      let sessDirect = 0;
-      let sessEffective = 0;
-      for (const b of s.blocks ?? []) {
-        const contribs = contributionForBlock(b);
-        for (const c of contribs) {
-          if (!totals[c.muscle]) totals[c.muscle] = { direct: 0, effective: 0 };
-          if (c.coeff === 1) {
-            totals[c.muscle].direct += c.direct;
-            totals[c.muscle].effective += c.effective;
-          } else {
-            // indirect: только effective
-            if (!totals[c.muscle]) totals[c.muscle] = { direct: 0, effective: 0 };
-            totals[c.muscle].effective += c.effective;
-          }
-        }
-        const directSets = b.sets?.length || 0;
-        sessDirect += directSets;
-        // indirect для сессии: сумма effective по всем contributes / direct? приближённо sessEffective = direct + indirect
-        // Для простоты: считаем sessEffective как сумма effective всех contributes где coeff===1 + 0.4*остальных
-        // Но contributionForBlock уже отдаёт effective, так что sessEffective += sum(c.effective) где direct muscle? Для сессии общий — берём direct + 0.3* indirect условно
-        // Более точно: sessEffective = directSets + сумма indirect effective*0.2 — но для капа сессии используем directSets (как в BB: maxWorkingSets считает direct)
-        sessEffective += directSets; // капа считаем по direct (как BB)
-        // per-exercise cap
-        const cap = perExerciseCap(level, b.muscle, opts?.trainingYears);
-        if (directSets > cap) {
-          perExerciseCaps.push({ exercise: b.exerciseName, muscle: b.muscle, sets: directSets, cap, week: w.week });
-          // не пушим issue здесь — соберём после цикла weeks
-        }
-      }
-      sessions.push({
-        sessionIdx: si,
-        name: s.name,
-        directSets: sessDirect,
-        effectiveSets: sessEffective,
-        exerciseCount: s.blocks.length,
-      });
+    const base = getWeekBase(w);
+    const sessions = base.sessions.map((s) => ({ ...s }));
+    for (const s of base.sessions) {
       // session cap check
-      if (sessDirect > sessionLimits.maxWorkingSets) {
+      if (s.directSets > sessionLimits.maxWorkingSets) {
         issues.push({
           level: 'warning',
           code: 'SESSION_SETS_EXCEED',
-          message: `Нед ${w.week} ${s.name}: ${sessDirect} сетов > лимита ${sessionLimits.maxWorkingSets}`,
+          message: `Нед ${w.week} ${s.name}: ${s.directSets} сетов > лимита ${sessionLimits.maxWorkingSets}`,
           week: w.week,
         });
       }
-      if (s.blocks.length > sessionLimits.maxExercises) {
+      if (s.exerciseCount > sessionLimits.maxExercises) {
         issues.push({
           level: 'warning',
           code: 'SESSION_EX_EXCEED',
-          message: `Нед ${w.week} ${s.name}: ${s.blocks.length} упр > лимита ${sessionLimits.maxExercises}`,
+          message: `Нед ${w.week} ${s.name}: ${s.exerciseCount} упр > лимита ${sessionLimits.maxExercises}`,
           week: w.week,
         });
       }
     }
     // weekly budget: сумма effective по muscles вне IGNORE
-    for (const [mu, val] of Object.entries(totals)) {
-      if (IGNORE_BUDGET_MUSCLES.has(mu)) continue;
-      weekTotalEffective += val.effective;
+    for (const [mu, val] of base.budgetEntries) {
       sumEffective[mu] = (sumEffective[mu] || 0) + val.effective;
       sumDirect[mu] = (sumDirect[mu] || 0) + val.direct;
       peakEffective[mu] = Math.max(peakEffective[mu] || 0, val.effective);
       peakDirect[mu] = Math.max(peakDirect[mu] || 0, val.direct);
     }
     // недельный бюджет — общий кап (warning)
-    if (weekTotalEffective > weeklyBudget) {
+    if (base.weekTotalEffective > weeklyBudget) {
       issues.push({
         level: 'warning',
         code: 'WEEKLY_BUDGET_EXCEED',
-        message: `Нед ${w.week}: effective ${Math.round(weekTotalEffective)} > недельного бюджета ${weeklyBudget}`,
+        message: `Нед ${w.week}: effective ${Math.round(base.weekTotalEffective)} > недельного бюджета ${weeklyBudget}`,
         week: w.week,
       });
     }
+    // per-exercise cap зависит от level/trainingYears — проверяем на агрегации по кэшу блока
+    for (const b of base.blockSets) {
+      const cap = perExerciseCap(level, b.muscle, opts?.trainingYears);
+      if (b.sets > cap) {
+        perExerciseCaps.push({ exercise: b.exercise, muscle: b.muscle, sets: b.sets, cap, week: w.week });
+      }
+    }
+    const totals: Record<string, { direct: number; effective: number }> = {};
+    for (const [mu, val] of Object.entries(base.totals)) totals[mu] = { ...val };
     weeks.push({ week: w.week, phase: w.phase, deload: !!w.deload, sessions, totals });
   }
 

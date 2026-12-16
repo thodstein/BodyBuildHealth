@@ -143,6 +143,234 @@ function makeProgram(): UserProgram {
   };
 }
 
+/** Программа со всеми расширенными полями редактора для round-trip CSV/XLSX. */
+function makeFeatureRichProgram(): UserProgram {
+  const program = makeProgram();
+  program.meta = { ...program.meta, id: 'prog_roundtrip', title: 'Все фичи', weeks: 2, daysPerWeek: 2 };
+  program.bb = {
+    ...program.bb!,
+    weeks: [
+      {
+        week: 1,
+        phase: 'accumulation',
+        deload: false,
+        note: 'Неделя 1: объёмная, следим за техникой',
+        sessions: [
+          {
+            id: 'ses_rt_1',
+            name: 'День 1: Жим',
+            dayOfWeek: 0,
+            focus: 'Грудь / трицепс',
+            note: 'Заметка к тренировке: разминка плеч',
+            warmup: '10 мин дорожка + суставная',
+            cooldown: '5 мин растяжка',
+            estimatedMin: 65,
+            blocks: [
+              {
+                id: 'blk_rt_1',
+                type: 'compound',
+                role: 'primary',
+                exerciseName: 'Жим штанги лёжа',
+                muscle: 'chest',
+                note: 'Лопатки сведены, ноги в пол',
+                sets: [
+                  {
+                    reps: 8,
+                    rir: 2,
+                    weight: 100,
+                    tempo: '3-1-1-0',
+                    restSec: 150,
+                    technique: 'rest_pause',
+                    techniques: ['rest_pause', 'drop_set'],
+                    weightMode: 'kg',
+                    setKind: 'normal',
+                  },
+                  { reps: 1, rir: 3, weight: 0, holdSeconds: 45, setKind: 'amrap', weightMode: 'kg' },
+                ],
+              },
+              {
+                id: 'blk_rt_2',
+                type: 'isolation',
+                role: 'accessory',
+                exerciseName: 'Разводка гантелей',
+                muscle: 'chest',
+                comment: 'Комментарий из BB-плана',
+                sets: [{ reps: 12, rir: 3, weight: 20, weightMode: 'kg' }],
+              },
+              {
+                id: 'blk_rt_3',
+                type: 'compound',
+                role: 'primary',
+                exerciseName: 'Подтягивания',
+                muscle: 'back',
+                isBodyweight: true,
+                note: 'Свой вес',
+                sets: [{ reps: 10, rir: 2, weight: 0, setKind: 'emom', weightMode: 'kg' }],
+              },
+              {
+                id: 'blk_rt_4',
+                type: 'compound',
+                role: 'primary',
+                exerciseName: 'Приседания',
+                muscle: 'quads',
+                note: 'Глубина',
+                sets: [
+                  {
+                    reps: 5,
+                    rir: 2,
+                    weight: 120,
+                    pctOf1RM: 0.725,
+                    weightMode: 'pct',
+                    restSec: 180,
+                    setKind: 'cluster',
+                  },
+                  { reps: 3, rir: 1, weight: 130, velocityMs: 0.55, weightMode: 'velocity', setKind: 'dropset' },
+                  { reps: '8-10', rir: 2, weight: 80, weightMode: 'kg', setKind: 'myo', technique: 'myo_reps' },
+                ],
+              },
+            ],
+          },
+          {
+            id: 'ses_rt_2',
+            name: 'День 2: Ноги',
+            dayOfWeek: 3,
+            focus: '',
+            note: 'Ноги: контроль колена',
+            estimatedMin: 50,
+            blocks: [
+              {
+                id: 'blk_rt_5',
+                type: 'compound',
+                role: 'primary',
+                exerciseName: 'Румынская тяга',
+                muscle: 'hamstrings',
+                sets: [{ reps: 8, rir: 2, weight: 90, weightMode: 'kg' }],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        week: 2,
+        phase: 'deload',
+        deload: true,
+        deloadApplied: true,
+        note: 'Разгрузка недели',
+        sessions: [
+          {
+            id: 'ses_rt_3',
+            name: 'День 1: Разгрузка',
+            dayOfWeek: 0,
+            focus: '',
+            note: 'Лёгкая тренировка',
+            warmup: 'дорожка 5 мин',
+            cooldown: 'дыхание',
+            estimatedMin: 35,
+            blocks: [
+              {
+                id: 'blk_rt_6',
+                type: 'accessory',
+                role: 'accessory',
+                exerciseName: 'Приседания',
+                muscle: 'quads',
+                sets: [{ reps: 6, rir: 4, weight: 80, weightMode: 'kg' }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  return program;
+}
+
+function expectFeatureRich(program: UserProgram): void {
+  const weeks = program.bb!.weeks;
+  expect(weeks.map((week) => week.week)).toEqual([1, 2]);
+  const w1 = weeks[0];
+  expect(w1.note).toBe('Неделя 1: объёмная, следим за техникой');
+  expect(w1.deload).toBe(false);
+  expect(w1.deloadApplied).toBeUndefined();
+
+  const s1 = w1.sessions[0];
+  expect(s1.name).toBe('День 1: Жим');
+  expect(s1.dayOfWeek).toBe(0);
+  expect(s1.note).toBe('Заметка к тренировке: разминка плеч');
+  expect(s1.warmup).toBe('10 мин дорожка + суставная');
+  expect(s1.cooldown).toBe('5 мин растяжка');
+  expect(s1.estimatedMin).toBe(65);
+
+  const [press, fly, pullup, squat] = s1.blocks;
+  expect(press.exerciseName).toBe('Жим штанги лёжа');
+  expect(press.note).toBe('Лопатки сведены, ноги в пол');
+  expect(press.comment).toBe('Лопатки сведены, ноги в пол');
+  expect(press.sets).toHaveLength(2);
+  expect(press.sets[0]).toMatchObject({
+    reps: 8,
+    rir: 2,
+    weight: 100,
+    tempo: '3-1-1-0',
+    restSec: 150,
+    technique: 'rest_pause',
+    techniques: ['rest_pause', 'drop_set'],
+    weightMode: 'kg',
+    setKind: 'normal',
+  });
+  expect(press.sets[1]).toMatchObject({
+    reps: 1,
+    rir: 3,
+    weight: 0,
+    holdSeconds: 45,
+    setKind: 'amrap',
+    weightMode: 'kg',
+  });
+  expect(press.sets[1].technique).toBeUndefined();
+  expect(press.sets[1].techniques).toBeUndefined();
+
+  expect(fly.comment).toBe('Комментарий из BB-плана');
+  expect(fly.note).toBe('Комментарий из BB-плана');
+  expect(pullup.isBodyweight).toBe(true);
+  expect(pullup.note).toBe('Свой вес');
+  expect(pullup.sets[0]).toMatchObject({ setKind: 'emom', weight: 0, weightMode: 'kg' });
+  expect(squat.sets[0]).toMatchObject({
+    weight: 120,
+    pctOf1RM: 0.725,
+    weightMode: 'pct',
+    restSec: 180,
+    setKind: 'cluster',
+  });
+  expect(squat.sets[1]).toMatchObject({
+    velocityMs: 0.55,
+    weightMode: 'velocity',
+    setKind: 'dropset',
+    weight: 130,
+  });
+  expect(squat.sets[2]).toMatchObject({
+    reps: '8-10',
+    weightMode: 'kg',
+    setKind: 'myo',
+    technique: 'myo_reps',
+  });
+
+  const s2 = w1.sessions[1];
+  expect(s2.dayOfWeek).toBe(3);
+  expect(s2.note).toBe('Ноги: контроль колена');
+  expect(s2.estimatedMin).toBe(50);
+  expect(s2.warmup).toBeUndefined();
+
+  const w2 = weeks[1];
+  expect(w2.phase).toBe('deload');
+  expect(w2.deload).toBe(true);
+  expect(w2.deloadApplied).toBe(true);
+  expect(w2.note).toBe('Разгрузка недели');
+  const s3 = w2.sessions[0];
+  expect(s3.dayOfWeek).toBe(0);
+  expect(s3.note).toBe('Лёгкая тренировка');
+  expect(s3.warmup).toBe('дорожка 5 мин');
+  expect(s3.cooldown).toBe('дыхание');
+  expect(s3.estimatedMin).toBe(35);
+}
+
 /** Неделя из трёх сессий, где «День 1» встречается дважды (не подряд). */
 function makeDuplicateDayProgram(): UserProgram {
   const block = (id: string, exerciseName: string, muscle: string, sets: UserBlock['sets']): UserBlock => ({
@@ -443,6 +671,180 @@ describe('parseProgramCsv — round-trip с buildProgramCsv', () => {
     const saved = trySaveUserProgram(result.program, 'Импорт CSV/XLSX');
     expect(saved.ok).toBe(true);
     expect(loadUserPrograms()).toHaveLength(1);
+  });
+});
+
+describe('расширенный round-trip CSV/XLSX (холд, setKind, техники, заметки, делод, день недели)', () => {
+  const EXTENDED_HEADER = [
+    'Неделя',
+    'Фаза',
+    'День',
+    'Упражнение',
+    'Группа',
+    'Сеты',
+    'Повт',
+    'RIR',
+    'кг',
+    '%1RM',
+    'Скорость м/с',
+    'Темп',
+    'Отдых с',
+    'Суперсет',
+    'Техника',
+    'Комментарий',
+    'Сессия',
+    'Блок',
+  ];
+
+  it('CSV: все расширенные поля совпадают после импорта и повторного экспорта', () => {
+    const source = makeFeatureRichProgram();
+    const csv = buildProgramCsv(source);
+    const header = csv.split('\n')[0];
+    expect(header.split(',')).toEqual([
+      ...EXTENDED_HEADER,
+      'День недели',
+      'Заметка недели',
+      'Заметка сессии',
+      'Разминка сессии',
+      'Заминка сессии',
+      'Длительность мин',
+      'Холд с',
+      'Тип сета',
+      'Режим веса',
+      'Делод применён',
+      'Свой вес',
+    ]);
+
+    const parsed = parseProgramCsv(csv, { title: 'Фичи CSV' });
+    expect(parsed.ok, parsed.ok ? '' : parsed.error).toBe(true);
+    if (!parsed.ok) return;
+    expectFeatureRich(parsed.program);
+
+    // После импорта программа снова экспортируется тем же набором данных.
+    const again = parseProgramCsv(buildProgramCsv(parsed.program));
+    expect(again.ok, again.ok ? '' : again.error).toBe(true);
+    if (again.ok) expectFeatureRich(again.program);
+  });
+
+  it('XLSX: все расширенные поля совпадают после импорта и повторного экспорта', () => {
+    const source = makeFeatureRichProgram();
+    const exported = buildProgramXlsx(source);
+    const bytes = exported instanceof Uint8Array ? exported : new Uint8Array(exported as unknown as ArrayBuffer);
+    const parsed = parseProgramXlsx(bytes, { title: 'Фичи XLSX' });
+    expect(parsed.ok, parsed.ok ? '' : parsed.error).toBe(true);
+    if (!parsed.ok) return;
+    expectFeatureRich(parsed.program);
+
+    const reExported = buildProgramXlsx(parsed.program);
+    const reBytes =
+      reExported instanceof Uint8Array ? reExported : new Uint8Array(reExported as unknown as ArrayBuffer);
+    const again = parseProgramXlsx(reBytes);
+    expect(again.ok, again.ok ? '' : again.error).toBe(true);
+    if (again.ok) expectFeatureRich(again.program);
+  });
+
+  it('старый 18-колоночный экспорт не получает новых колонок без данных', () => {
+    const csv = buildProgramCsv(makeProgram());
+    expect(csv.split('\n')[0].split(',')).toHaveLength(18);
+    expect(csv.split('\n')[0].endsWith(',Сессия,Блок')).toBe(true);
+  });
+
+  describe('warmupActivator — разминочный активатор блока', () => {
+    function programWithActivator(withActivator: boolean): UserProgram {
+      const program = makeProgram();
+      program.meta.weeks = 1;
+      const session = program.bb!.weeks[0].sessions[0];
+      program.bb!.weeks = [
+        {
+          ...program.bb!.weeks[0],
+          sessions: [
+            {
+              ...session,
+              blocks: [
+                {
+                  id: 'blk_act',
+                  type: 'accessory',
+                  exerciseName: 'Разминка плеч',
+                  muscle: 'shoulders',
+                  role: 'accessory',
+                  sets: [
+                    { reps: 15, rir: 4, weight: 20 },
+                    { reps: 15, rir: 4, weight: 20 },
+                  ],
+                  ...(withActivator ? { warmupActivator: true } : {}),
+                },
+              ],
+            },
+          ],
+        },
+      ];
+      return program;
+    }
+
+    it('CSV: колонка только при наличии, «да» пишется на все подходы блока и читается обратно', () => {
+      const csv = buildProgramCsv(programWithActivator(true));
+      const lines = csv.trim().split('\n');
+      expect(lines[0].split(',')).toHaveLength(19);
+      expect(lines[0].endsWith(',Разминочный активатор')).toBe(true);
+      expect(lines.slice(1)).toHaveLength(2);
+      expect(lines.slice(1).every((line) => line.endsWith(',да'))).toBe(true);
+
+      const parsed = parseProgramCsv(csv);
+      expect(parsed.ok, parsed.ok ? '' : parsed.error).toBe(true);
+      if (!parsed.ok) return;
+      const block = parsed.program.bb!.weeks[0].sessions[0].blocks[0];
+      expect(block.warmupActivator).toBe(true);
+
+      const plain = buildProgramCsv(programWithActivator(false));
+      expect(plain.split('\n')[0].split(',')).toHaveLength(18);
+      expect(plain).not.toContain('Разминочный активатор');
+    });
+
+    it('XLSX: активатор сохраняется round-trip, без активатора колонки нет', () => {
+      const exported = buildProgramXlsx(programWithActivator(true));
+      const bytes = exported instanceof Uint8Array ? exported : new Uint8Array(exported as unknown as ArrayBuffer);
+      const parsed = parseProgramXlsx(bytes);
+      expect(parsed.ok, parsed.ok ? '' : parsed.error).toBe(true);
+      if (!parsed.ok) return;
+      expect(parsed.program.bb!.weeks[0].sessions[0].blocks[0].warmupActivator).toBe(true);
+
+      const plain = buildProgramXlsx(programWithActivator(false));
+      const plainBytes = plain instanceof Uint8Array ? plain : new Uint8Array(plain as unknown as ArrayBuffer);
+      const wb = XLSX.read(plainBytes, { type: 'array' });
+      const rows = XLSX.utils.sheet_to_json<string[]>(wb.Sheets['Программа'], { header: 1 });
+      expect(rows[0]).toHaveLength(18);
+      expect(rows[0]).not.toContain('Разминочный активатор');
+    });
+
+    it('читает колонку по алиасу «Активатор» (да/true/1/yes)', () => {
+      for (const value of ['да', 'true', '1', 'yes']) {
+        const csv = [`${HEADER},Активатор`, `${csvRow({ exercise: 'Разминка плеч' })},${value}`].join('\n');
+        const result = parseProgramCsv(csv);
+        expect(result.ok, `${value}: ${result.ok ? '' : result.error}`).toBe(true);
+        if (!result.ok) continue;
+        expect(result.program.bb!.weeks[0].sessions[0].blocks[0].warmupActivator).toBe(true);
+      }
+    });
+  });
+
+  it('новые опциональные колонки: битые значения — ошибка строки с номером и колонкой', () => {
+    const header = `${HEADER},Холд с,Тип сета,Режим веса,Делод применён,Свой вес,Длительность мин`;
+    const cases = [
+      { cells: '0,,,,,', label: 'Холд с' },
+      { cells: ',foobar,,,,', label: 'Тип сета' },
+      { cells: ',,max,,,,', label: 'Режим веса' },
+      { cells: ',,,может,,', label: 'Делод применён' },
+      { cells: ',,,,ага,', label: 'Свой вес' },
+      { cells: ',,,,,0', label: 'Длительность мин' },
+    ];
+    for (const { cells, label } of cases) {
+      const result = parseProgramCsv([header, `${csvRow({})},${cells}`].join('\n'));
+      expect(result.ok, label).toBe(false);
+      if (!result.ok) {
+        expect(result.error).toContain('Строка 2');
+        expect(result.error).toContain(`«${label}»`);
+      }
+    }
   });
 });
 
@@ -1274,7 +1676,7 @@ describe('ManualImportCard — APK-safe разметка', () => {
     expect(code).toContain('minHeight: 44');
   });
 
-  it('успешный импорт показывает потерю холда/setKind/мульти-техник', async () => {
+  it('успешный импорт не считает перенесённые холд/setKind/мульти-техники потерей', async () => {
     localStorage.clear();
     const { container } = render(createElement(ManualImportCard, { onImported: () => undefined }));
     const input = container.querySelector('input[data-manual-import-input]') as HTMLInputElement;
@@ -1284,9 +1686,18 @@ describe('ManualImportCard — APK-safe разметка', () => {
     fireEvent.change(input);
 
     await waitFor(() => expect(container.querySelector('[data-import-status="ok"]')).not.toBeNull());
-    const loss = container.querySelector('[data-import-loss="set-extras"]');
-    expect(loss?.textContent).toContain('Холд');
-    expect(loss?.textContent).toContain('нет данных');
+    const lossesText = container.querySelector('[data-import-losses]')?.textContent ?? '';
+    expect(lossesText).not.toContain('Холд');
+    expect(lossesText).not.toContain('мульти-техники');
+    expect(lossesText).not.toContain('Расписание по дням недели');
+    const setLoss = container.querySelector('[data-import-loss="set-extras"]');
+    expect(setLoss?.textContent).toContain('Заметка подхода');
+    expect(setLoss?.textContent).toContain('нет данных');
+    expect(container.querySelector('[data-import-loss="block-extras"]')?.textContent).toContain('нет данных');
+    expect(container.querySelector('[data-import-loss="block-extras"]')?.textContent).not.toContain(
+      'разминочные подходы',
+    );
+    expect(container.querySelector('[data-import-loss="schedule-notes"]')?.textContent).toContain('микроцикл');
   });
 });
 

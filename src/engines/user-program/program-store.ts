@@ -288,6 +288,9 @@ export interface SaveUserProgramResult {
   ok: boolean;
   reason?: 'invalid' | 'storage';
   programs: UserProgram[];
+  /** id программ, вытесненных из хранилища лимитом 30 (только когда список непуст).
+   *  Слой движка не чистит их историю/чекпоинты — это делает UI по этому списку. */
+  evictedIds?: string[];
 }
 
 /**
@@ -318,14 +321,21 @@ export function trySaveUserProgram(program: UserProgram, note?: string): SaveUse
   const idx = all.findIndex((p) => p.meta.id === updated.meta.id);
   if (idx >= 0) all[idx] = updated;
   else all.unshift(updated);
-  // Потолок 30 — по свежести: `all.slice(0,30)` по порядку массива выбрасывал
-  // программу, открытую на 31-м месте, даже если её только что сохранили.
-  const capped = [...all]
+  // Потолок 30 — по свежести, но сохранённая программа не вытесняет сама себя:
+  // даже если у 30 старых записей updatedAt в будущем, fresh остаётся в списке,
+  // а вылетает самая старая из остальных.
+  const others = all
+    .filter((p) => p.meta.id !== updated.meta.id)
     .sort((a, b) => String(b.meta.updatedAt || '').localeCompare(String(a.meta.updatedAt || '')))
-    .slice(0, MAX_PROGRAMS);
+    .slice(0, MAX_PROGRAMS - 1);
+  const capped = [updated, ...others];
+  const keptIds = new Set(capped.map((p) => p.meta.id));
+  const evictedIds = Array.from(new Set(all.map((p) => p.meta.id))).filter(
+    (id) => id !== updated.meta.id && !keptIds.has(id),
+  );
   try {
     localStorage.setItem(KEY, JSON.stringify(capped));
-    return { ok: true, programs: capped };
+    return evictedIds.length ? { ok: true, programs: capped, evictedIds } : { ok: true, programs: capped };
   } catch {
     // Возвращаем ПЕРСИСТЕНТНОЕ состояние: `updated` в `all` уже вставлен, но запись
     // не легла — отдавать его как «сохранённое» нельзя (этим и лечим ложный успех).
@@ -375,33 +385,61 @@ function notifyEditorHistoryChangedLocal(): void {
   }
 }
 
-export function deleteUserProgram(id: string): UserProgram[] {
+export interface DeleteUserProgramResult {
+  /** true — удаление реально применено к хранилищу (или программы уже не было). */
+  ok: boolean;
+  /** Фактическое состояние списка программ после операции. */
+  programs: UserProgram[];
+}
+
+/**
+ * Удалить программу с явным результатом. `ok: false` — удаление НЕ применено
+ * (битый raw не удалось забэкапить или запись не легла): вызывающий не должен
+ * чистить историю/точки и показывать «Удалено», иначе данные живой (битой)
+ * записи будут потеряны.
+ */
+export function deleteUserProgramChecked(id: string): DeleteUserProgramResult {
   const stored = readStoredPrograms();
-  if (stored.corrupt && !backupCorruptPrograms(stored.raw)) return loadUserPrograms();
+  if (stored.corrupt && !backupCorruptPrograms(stored.raw)) return { ok: false, programs: loadUserPrograms() };
   const all = stored.programs.filter((p) => p.meta.id !== id);
   try {
     localStorage.setItem(KEY, JSON.stringify(all));
   } catch {
     // Запись не легла — программа осталась в хранилище. Возвращаем реальное
     // состояние, чтобы UI не показывал «Удалено» и не терял runtime-план.
-    return loadUserPrograms();
+    return { ok: false, programs: loadUserPrograms() };
   }
   clearRuntimeForDeletedProgram(id);
   notifyEditorHistoryChangedLocal();
-  return all;
+  return { ok: true, programs: all };
 }
 
-/** Удалить одну запись из meta.revisions (по индексу). Пересохраняет программу без неё.
+export function deleteUserProgram(id: string): UserProgram[] {
+  return deleteUserProgramChecked(id).programs;
+}
+
+/** Удалить одну запись из meta.revisions (по индексу или по совпадению `match`).
+ *  Пересохраняет программу без неё. Если передан `match` — ищет ревизию в
+ *  сохранённой программе по `ts`+`note` (индекс мог разойтись с in-memory после
+ *  undo/восстановления); не нашли — ничего не удаляем и возвращаем null.
  *  При ошибке записи возвращает null: ревизия остаётся и в хранилище, и в UI —
  *  молча терять её нельзя (вызывающий не применяет null). */
-export function deleteRevision(id: string, revIdx: number): UserProgram | null {
-  const all = loadUserPrograms();
+export function deleteRevision(id: string, revIdx: number, match?: { ts: string; note: string }): UserProgram | null {
+  const stored = readStoredPrograms();
+  if (stored.corrupt && !backupCorruptPrograms(stored.raw)) return null;
+  const all = stored.programs;
   const idx = all.findIndex((p) => p.meta.id === id);
   if (idx < 0) return null;
   const prog = all[idx];
   const revs = (prog.meta.revisions ?? []).slice();
-  if (revIdx < 0 || revIdx >= revs.length) return prog;
-  revs.splice(revIdx, 1);
+  if (match) {
+    const matchIdx = revs.findIndex((rev) => rev?.ts === match.ts && rev?.note === match.note);
+    if (matchIdx < 0) return null;
+    revs.splice(matchIdx, 1);
+  } else {
+    if (revIdx < 0 || revIdx >= revs.length) return prog;
+    revs.splice(revIdx, 1);
+  }
   const updated: UserProgram = { ...prog, meta: { ...prog.meta, revisions: revs } };
   all[idx] = updated;
   try {

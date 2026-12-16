@@ -304,6 +304,7 @@ describe('applyTaperToProgram — флаги, идемпотентность, п
       week: n,
       phase: deload ? 'deload' : 'accumulation',
       deload,
+      ...(deload ? { deloadApplied: true } : {}),
       sessions: [
         {
           id: `s${n}`,
@@ -360,6 +361,7 @@ describe('applyTaperToProgram — флаги, идемпотентность, п
     const last = out.bb!.weeks[3];
     expect(last.phase).toBe('peaking');
     expect(last.deload).toBe(false);
+    expect(last.deloadApplied).toBeUndefined();
     expect(last.sessions[0].blocks[0].sets).toHaveLength(2);
     expect(last.sessions[0].blocks[0].sets[0].rir).toBe(4);
     const empty = last.sessions[0].blocks[1];
@@ -373,7 +375,20 @@ describe('applyTaperToProgram — флаги, идемпотентность, п
       volumeMultLast: 0.5,
       rirAddLast: 2,
     });
-    const twice = applyTaperToProgram(once, { weeks: 2, mode: 'classic', volumeMultLast: 0.5, rirAddLast: 2 });
+    // Повторный проход должен снять deloadApplied, даже если он снова оказался на неделе.
+    const onceWithDeloadFlag: UserProgram = {
+      ...once,
+      bb: {
+        ...once.bb!,
+        weeks: once.bb!.weeks.map((w, index) => (index === 3 ? { ...w, deloadApplied: true } : w)),
+      },
+    };
+    const twice = applyTaperToProgram(onceWithDeloadFlag, {
+      weeks: 2,
+      mode: 'classic',
+      volumeMultLast: 0.5,
+      rirAddLast: 2,
+    });
     const last1 = once.bb!.weeks[3];
     const last2 = twice.bb!.weeks[3];
     expect(last1.sessions[0].blocks[0].sets).toHaveLength(2);
@@ -382,6 +397,9 @@ describe('applyTaperToProgram — флаги, идемпотентность, п
     expect(last2.sessions[0].blocks[1].sets).toEqual([]);
     expect((last1 as any).taperApplied).toBe(true);
     expect((last2 as any).taperApplied).toBe(true);
+    expect(last2.deloadApplied).toBeUndefined();
+    expect(last2.phase).toBe('peaking');
+    expect(last2.deload).toBe(false);
   });
 });
 

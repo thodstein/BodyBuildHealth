@@ -52,6 +52,7 @@ import {
 } from '../../../engines/manual-constructor';
 import { loadTrainingProfile } from './training-profile';
 import {
+  MAX_BLOCKS_PER_DAY,
   addWeakToWeekLogic,
   applyDeloadProtocol,
   applyPlDeloadProtocol,
@@ -137,9 +138,9 @@ export const TRAINING_DAY_NAMES = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб
 
 /** Потолок длительности программы — та же граница, что в `validateProgram` (BAD_WEEKS) и `isUserProgramShape`. */
 export const MAX_WEEKS_PER_PROGRAM = 52;
-/** Лимит упражнений в одном дне — тот же, что в validateProgram (DAY_CAP_EXCEEDED).
- *  Сверх лимита программа не сохраняется, поэтому добавление ограничиваем в UI. */
-export const MAX_BLOCKS_PER_DAY = 10;
+/** Лимит упражнений в одном дне — единый источник в `program-editor-logic.ts`;
+ *  реэкспорт сохраняет импорт из этого модуля. */
+export { MAX_BLOCKS_PER_DAY };
 
 /** Уменьшение числа тренировок удаляет с ХВОСТА — единый источник в
  *  `program-editor-logic.ts`; реэкспорт сохраняет импорт из этого модуля. */
@@ -1079,6 +1080,32 @@ function useTouchReorder(
   };
 }
 
+/** Качество live-блока BBEditor: считается по body; вынесено для стартового значения и таймера. */
+function computeBBLiveQuality(body: BBProgramBody, level: string): ReturnType<typeof computePlanQualityFor> | null {
+  if (body.weeks.length === 0) return null;
+  try {
+    const tmpProg = {
+      meta: {
+        id: 'tmp',
+        title: 'tmp',
+        author: '',
+        goal: 'hypertrophy',
+        level,
+        daysPerWeek: body.weeks[0]?.sessions.length ?? 3,
+        weeks: body.weeks.length,
+        direction: 'bb' as const,
+        createdAt: '',
+        updatedAt: '',
+        source: 'custom' as const,
+      },
+      bb: body,
+    } as any;
+    return computePlanQualityFor(tmpProg, level);
+  } catch {
+    return null;
+  }
+}
+
 const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => void; level: string }> = ({
   body,
   onChange,
@@ -1270,6 +1297,43 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
   const weekCardRefs = React.useRef<(HTMLDivElement | null)[]>([]);
   const weekTouch = useTouchReorder(weekCardRefs, moveWeek);
 
+  // Стабильные колбэки и weekTargets для мемоизированного SessionList: новые ссылки
+  // на каждый рендер BBEditor сводили бы memo на нет.
+  const updateWeekRef = React.useRef(updateWeek);
+  updateWeekRef.current = updateWeek;
+  const copySessionIntoWeekRef = React.useRef(copySessionIntoWeek);
+  copySessionIntoWeekRef.current = copySessionIntoWeek;
+  const sessionHandlersRef = React.useRef(
+    new Map<
+      number,
+      { onChange: (sessions: UserSession[]) => void; onCopyToWeek: (si: number, targetWeekIdx: number) => void }
+    >(),
+  );
+  const sessionHandlersFor = (wi: number) => {
+    let handlers = sessionHandlersRef.current.get(wi);
+    if (!handlers) {
+      handlers = {
+        onChange: (sessions) => updateWeekRef.current(wi, { sessions }),
+        onCopyToWeek: (si, targetWeekIdx) => copySessionIntoWeekRef.current(wi, si, targetWeekIdx),
+      };
+      sessionHandlersRef.current.set(wi, handlers);
+    }
+    return handlers;
+  };
+  const weeksTargetsSig = useMemo(
+    () => body.weeks.map((w) => `${w.week}:${w.deload ? 1 : 0}:${(w.sessions ?? []).length}`).join('|'),
+    [body.weeks],
+  );
+  const weekTargetsByWeek = useMemo(() => {
+    const all = body.weeks.map((other, oi) => ({
+      index: oi,
+      label: `Н${other.week}${other.deload ? ' · делод' : ''}`,
+      disabled: (other.sessions ?? []).length >= MAX_SESSIONS_PER_WEEK,
+    }));
+    return all.map((_, wi) => all.filter((target) => target.index !== wi));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weeksTargetsSig, body.weeks.length]);
+
   /** Метрики для выбранной недели — пересчёт по ссылке недели/уровню (без JSON.stringify программы). */
   const selectedWeek = volWeekIdx != null ? body.weeks[volWeekIdx] : null;
   const volMetrics = useMemo(() => {
@@ -1282,29 +1346,33 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
     }
   }, [selectedWeek, level]);
 
-  const liveQuality = useMemo(() => {
-    if (body.weeks.length === 0) return null;
-    try {
-      const tmpProg = {
-        meta: {
-          id: 'tmp',
-          title: 'tmp',
-          author: '',
-          goal: 'hypertrophy',
-          level,
-          daysPerWeek: body.weeks[0]?.sessions.length ?? 3,
-          weeks: body.weeks.length,
-          direction: 'bb' as const,
-          createdAt: '',
-          updatedAt: '',
-          source: 'custom' as const,
-        },
-        bb: body,
-      } as any;
-      return computePlanQualityFor(tmpProg, level);
-    } catch {
-      return null;
+  // Live-качество пересчитывается с дебаунсом 250 мс: на 52-недельной программе
+  // каждая правка недели меняла body.weeks и запускала полный обход всех недель.
+  const [liveQuality, setLiveQuality] = React.useState<ReturnType<typeof computePlanQualityFor> | null>(() =>
+    computeBBLiveQuality(body, level),
+  );
+  const liveQualityTimerRef = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    if (liveQualityTimerRef.current != null) {
+      window.clearTimeout(liveQualityTimerRef.current);
+      liveQualityTimerRef.current = null;
     }
+    if (body.weeks.length === 0) {
+      setLiveQuality(null);
+      return;
+    }
+    const targetBody = body;
+    const targetLevel = level;
+    liveQualityTimerRef.current = window.setTimeout(() => {
+      liveQualityTimerRef.current = null;
+      setLiveQuality(computeBBLiveQuality(targetBody, targetLevel));
+    }, 250);
+    return () => {
+      if (liveQualityTimerRef.current != null) {
+        window.clearTimeout(liveQualityTimerRef.current);
+        liveQualityTimerRef.current = null;
+      }
+    };
   }, [body.weeks, level]);
 
   // Keyboard shortcuts for week navigation (проф-удобство)
@@ -2330,16 +2398,10 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
                   phase={w.phase}
                   boardMode={boardMode}
                   level={level}
-                  weekTargets={body.weeks
-                    .map((other, oi) => ({
-                      index: oi,
-                      label: `Н${other.week}${other.deload ? ' · делод' : ''}`,
-                      disabled: other.sessions.length >= MAX_SESSIONS_PER_WEEK,
-                    }))
-                    .filter((target) => target.index !== wi)}
-                  onCopyToWeek={(si, toWi) => copySessionIntoWeek(wi, si, toWi)}
+                  weekTargets={weekTargetsByWeek[wi]}
+                  onCopyToWeek={sessionHandlersFor(wi).onCopyToWeek}
                   onBlockExpandChange={setBlockExpanded}
-                  onChange={(sessions) => updateWeek(wi, { sessions })}
+                  onChange={sessionHandlersFor(wi).onChange}
                 />
               </div>
             )}
@@ -2490,7 +2552,7 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
   );
 };
 
-const SessionList: React.FC<{
+const SessionListInner: React.FC<{
   sessions: UserSession[];
   phase?: UserWeek['phase'];
   boardMode?: boolean;
@@ -3292,6 +3354,10 @@ const SessionList: React.FC<{
     </div>
   );
 };
+
+/** Мемоизирован: на 52-недельной программе правка заметки/поля недели не должна
+ *  перерисовывать сотни инпутов открытого дня (sessions-ссылка у неизменённого дня та же). */
+const SessionList = React.memo(SessionListInner);
 
 const BlockList: React.FC<{
   blocks: UserBlock[];

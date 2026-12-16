@@ -8,13 +8,7 @@
  */
 import { useCallback, useEffect, useRef } from 'react';
 import type { UserProgram } from '../../../../engines/user-program/user-program.types';
-import {
-  type HistoryStorage,
-  pushSnapshot as pushHistorySnapshot,
-  redoStep,
-  undoStep,
-  UNDO_HISTORY_KEY,
-} from './program-undo-history';
+import { type HistoryStorage, pushSnapshotCurrent, redoStep, undoStep, UNDO_HISTORY_KEY } from './program-undo-history';
 
 const NOOP_STORAGE: HistoryStorage = {
   getItem: () => null,
@@ -43,6 +37,30 @@ export function historyKeyFor(program: UserProgram): string {
   return `${UNDO_HISTORY_KEY}:${program.meta.id}`;
 }
 
+/** Структурное равенство в семантике JSON (undefined-поля игнорируются): позволяет
+ *  не сериализовать 52-недельную программу второй раз только ради сравнения «до/после». */
+function sameProgramContent(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!sameProgramContent(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  const aObj = a as Record<string, unknown>;
+  const bObj = b as Record<string, unknown>;
+  const aKeys = Object.keys(aObj).filter((k) => aObj[k] !== undefined);
+  const bKeys = Object.keys(bObj).filter((k) => bObj[k] !== undefined);
+  if (aKeys.length !== bKeys.length) return false;
+  for (const key of aKeys) {
+    if (!Object.prototype.hasOwnProperty.call(bObj, key)) return false;
+    if (!sameProgramContent(aObj[key], bObj[key])) return false;
+  }
+  return true;
+}
+
 /**
  * @param current — текущая программа (для snapshot перед изменением)
  * @param setCurrent — функция установки новой программы (setEditing)
@@ -54,9 +72,10 @@ export function useProgramUndo(current: UserProgram | null, setCurrent: (p: User
 
   const pushSnapshot = useCallback((next: UserProgram) => {
     const cur = currentRef.current;
-    if (!cur) return;
+    if (!cur || cur === next) return;
     try {
-      pushHistorySnapshot(resolveStorage(), JSON.stringify(cur), JSON.stringify(next), historyKeyFor(cur));
+      if (sameProgramContent(cur, next)) return;
+      pushSnapshotCurrent(resolveStorage(), JSON.stringify(cur), historyKeyFor(cur));
     } catch {
       /* ignore */
     }

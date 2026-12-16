@@ -237,6 +237,7 @@ describe('bridge peak — флаги deload и идемпотентность ta
     expect(week.phase).toBe('peaking');
     expect(week.deload).toBe(false);
     expect(week.taperApplied).toBe(true);
+    expect(week.deloadApplied).toBeUndefined();
     expect(week.sessions[0].blocks[0].sets).toHaveLength(2);
     expect(week.sessions[0].blocks[0].sets.every((s: any) => s.rir === 1)).toBe(true);
     expect(week.sessions[0].blocks[1].sets).toEqual([]);
@@ -248,6 +249,7 @@ describe('bridge peak — флаги deload и идемпотентность ta
     const week2 = patch2.bb.weeks[0];
     expect(week2.phase).toBe('peaking');
     expect(week2.deload).toBe(false);
+    expect(week2.deloadApplied).toBeUndefined();
     expect(week2.sessions[0].blocks[0].sets).toHaveLength(2);
     expect(week2.sessions[0].blocks[1].sets).toEqual([]);
   });

@@ -6,6 +6,7 @@
  * Каждая функция — 30-50 строк, без избыточной сложности.
  */
 import React, { useState, useMemo } from 'react';
+import { saveCsvApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { localIsoDate } from '../../../core/local-date';
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
 import { GROUP_RU } from './program-types';
@@ -55,29 +56,49 @@ export const ProgramNotes: React.FC<{
 };
 
 // ═══════════ F3.2: Экспорт метрик в CSV ═══════════
-export const ProgramMetricsCSV: React.FC<{ program: UserProgram; dir: string; onToast?: (m: string) => void }> = ({ program, dir, onToast }) => {
+/** CSV-ячейка: кавычки/запятые/переводы строк экранируются, формулы = + - @ — апострофом. */
+function csvCell(v: unknown): string {
+  let s = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+export const ProgramMetricsCSV: React.FC<{ program: UserProgram; dir: string; onToast?: (m: string) => void }> = ({
+  program,
+  dir,
+  onToast,
+}) => {
   const buildCSV = () => {
     if (dir !== 'bb' || !program.bb) return null;
-    const lines: string[] = ['Неделя,День,Упражнение,Группа,Сеты,Повторения,RIR,Вес,Темп,Отдых,Характер'];
+    const lines: string[] = [
+      ['Неделя', 'День', 'Упражнение', 'Группа', 'Сеты', 'Повторения', 'RIR', 'Вес', 'Темп', 'Отдых', 'Характер']
+        .map(csvCell)
+        .join(','),
+    ];
     for (const w of program.bb.weeks ?? []) {
       for (const s of w.sessions ?? []) {
         for (const b of s.blocks ?? []) {
           if (!b.exerciseName) continue;
           for (const set of b.sets ?? []) {
-            const reps = typeof set.reps === 'number' ? set.reps : String(set.reps).replace(/[^0-9]/g, '');
-            lines.push([
-              w.week,
-              s.name || `День ${s.dayOfWeek ?? ''}`,
-              b.exerciseName,
-              GROUP_RU[b.muscle] ?? b.muscle,
-              1,
-              reps,
-              set.rir ?? '',
-              set.weight ?? '',
-              set.tempo || b.tempoSpec || '',
-              set.restSec ?? '',
-              b.character || (b.role === 'primary' ? 'тяж' : 'памп'),
-            ].join(','));
+            // Диапазон «8-12» и «AMRAP» сохраняем как есть: прежний strip цифр давал «812».
+            const reps = typeof set.reps === 'number' ? set.reps : String(set.reps ?? '').trim();
+            lines.push(
+              [
+                w.week,
+                s.name || `День ${s.dayOfWeek ?? ''}`,
+                b.exerciseName,
+                GROUP_RU[b.muscle] ?? b.muscle,
+                1,
+                reps,
+                set.rir ?? '',
+                set.weight ?? '',
+                set.tempo || b.tempoSpec || '',
+                set.restSec ?? '',
+                b.character || (b.role === 'primary' ? 'тяж' : 'памп'),
+              ]
+                .map(csvCell)
+                .join(','),
+            );
           }
         }
       }
@@ -85,22 +106,45 @@ export const ProgramMetricsCSV: React.FC<{ program: UserProgram; dir: string; on
     return lines.join('\n');
   };
 
-  const download = () => {
+  const download = async () => {
     const csv = buildCSV();
-    if (!csv) { onToast?.('⚠ Нет данных для экспорта'); return; }
+    if (!csv) {
+      onToast?.('⚠ Нет данных для экспорта');
+      return;
+    }
     try {
-      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = `bodybuildhealth-program-${program.meta.title || 'export'}-${localIsoDate()}.csv`;
-      a.click(); URL.revokeObjectURL(url);
-      onToast?.('📥 CSV скачан');
-    } catch (e) { onToast?.('❌ Ошибка экспорта: ' + (e as Error).message); }
+      // APK-безопасное сохранение: saveCsvApk (native — Documents+Share, web — <a download>).
+      const outcome = await saveCsvApk(
+        `bodybuildhealth-program-${program.meta.title || 'export'}-${localIsoDate()}.csv`,
+        csv,
+      );
+      if (outcome === 'failed') {
+        onToast?.('❌ Не удалось сохранить CSV');
+        return;
+      }
+      onToast?.(`📥 CSV: ${shareOutcomeLabel(outcome)}`);
+    } catch (e) {
+      onToast?.('❌ Ошибка экспорта: ' + (e as Error).message);
+    }
   };
 
   return (
     <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-      <button className="extra-csv" style={{ ...BTN_GHOST, padding: '8px 14px', fontSize: 11, minHeight: 38, color: '#06b6d4', borderColor: 'rgba(6,182,212,0.3)' }} onClick={download} title="Скачать все сеты в CSV (Excel)">📊 CSV</button>
+      <button
+        className="extra-csv"
+        style={{
+          ...BTN_GHOST,
+          padding: '8px 14px',
+          fontSize: 11,
+          minHeight: 38,
+          color: '#06b6d4',
+          borderColor: 'rgba(6,182,212,0.3)',
+        }}
+        onClick={() => void download()}
+        title="Скачать все сеты в CSV (Excel)"
+      >
+        📊 CSV
+      </button>
     </div>
   );
 };
@@ -121,8 +165,22 @@ export const RecoveryBadge: React.FC<{ onApplyAutoDeload?: () => void }> = ({ on
 
   if (!data) return null;
   const { acwr, today } = data;
-  const acwrColor = acwr.zone === 'dangerous' ? '#ef4444' : acwr.zone === 'caution' ? '#f59e0b' : acwr.zone === 'undertrained' ? '#3b82f6' : '#22c55e';
-  const acwrLabel = acwr.zone === 'dangerous' ? 'опасно' : acwr.zone === 'caution' ? 'осторожно' : acwr.zone === 'undertrained' ? 'недотрен' : 'оптимум';
+  const acwrColor =
+    acwr.zone === 'dangerous'
+      ? '#ef4444'
+      : acwr.zone === 'caution'
+        ? '#f59e0b'
+        : acwr.zone === 'undertrained'
+          ? '#3b82f6'
+          : '#22c55e';
+  const acwrLabel =
+    acwr.zone === 'dangerous'
+      ? 'опасно'
+      : acwr.zone === 'caution'
+        ? 'осторожно'
+        : acwr.zone === 'undertrained'
+          ? 'недотрен'
+          : 'оптимум';
   const todayLabel = today == null ? '—' : today < 50 ? '🟥 низкая' : today < 70 ? '🟧 средняя' : '🟢 хорошая';
 
   const showAutoDeleload = acwr.zone === 'dangerous' || (today != null && today < 50);
@@ -143,7 +201,9 @@ export const RecoveryBadge: React.FC<{ onApplyAutoDeload?: () => void }> = ({ on
         fontWeight: 700,
       }}
     >
-      <span style={{ color: acwrColor }}>🛡 ACWR {acwr.ratio.toFixed(2)} · {acwrLabel}</span>
+      <span style={{ color: acwrColor }}>
+        🛡 ACWR {acwr.ratio.toFixed(2)} · {acwrLabel}
+      </span>
       <span style={{ color: DIM }}>·</span>
       <span>Готовность: {todayLabel}</span>
       {showAutoDeleload && onApplyAutoDeload && (
@@ -176,25 +236,40 @@ export const ProgramStrengthScore: React.FC<{ program: UserProgram; dir: string 
   const score = useMemo(() => {
     if (dir !== 'bb' || !program.bb || program.bb.weeks.length === 0) return null;
     const weeks = program.bb.weeks;
-    const totalSets = weeks.reduce((s, w) => s + w.sessions.reduce((s2, ses) => s2 + ses.blocks.reduce((s3, b) => s3 + (b.sets?.length || 0), 0), 0), 0);
+    const totalSets = weeks.reduce(
+      (s, w) => s + w.sessions.reduce((s2, ses) => s2 + ses.blocks.reduce((s3, b) => s3 + (b.sets?.length || 0), 0), 0),
+      0,
+    );
     const totalBlocks = weeks.reduce((s, w) => s + w.sessions.reduce((s2, ses) => s2 + ses.blocks.length, 0), 0);
     const totalSessions = weeks.reduce((s, w) => s + w.sessions.length, 0);
     const uniqueMuscles = new Set<string>();
-    weeks.forEach(w => w.sessions.forEach(s => s.blocks.forEach(b => b.muscle && uniqueMuscles.add(b.muscle))));
-    const deloadCount = weeks.filter(w => w.deload).length;
+    weeks.forEach((w) => w.sessions.forEach((s) => s.blocks.forEach((b) => b.muscle && uniqueMuscles.add(b.muscle))));
+    const deloadCount = weeks.filter((w) => w.deload).length;
 
     // 5-факторная модель
     const volumeScore = Math.min(100, Math.round((totalSets / (weeks.length * 18)) * 100)); // 18 сетов/нед = 100%
     const diversityScore = Math.min(100, Math.round((uniqueMuscles.size / 6) * 100));
     const sessionsScore = Math.min(100, Math.round((totalSessions / (weeks.length * 4)) * 100)); // 4 сессии/нед = 100%
     const exercisesScore = Math.min(100, Math.round((totalBlocks / (totalSessions * 4)) * 100)); // 4 упр/сессию = 100%
-    const periodizationScore = deloadCount > 0 ? 100 : Math.round((1 - (1 / weeks.length)) * 100);
+    const periodizationScore = deloadCount > 0 ? 100 : Math.round((1 - 1 / weeks.length) * 100);
 
     const overall = Math.round(
-      (volumeScore * 0.25) + (diversityScore * 0.15) + (sessionsScore * 0.20) +
-      (exercisesScore * 0.20) + (periodizationScore * 0.20)
+      volumeScore * 0.25 +
+        diversityScore * 0.15 +
+        sessionsScore * 0.2 +
+        exercisesScore * 0.2 +
+        periodizationScore * 0.2,
     );
-    return { volumeScore, diversityScore, sessionsScore, exercisesScore, periodizationScore, overall, deloadCount, totalSets };
+    return {
+      volumeScore,
+      diversityScore,
+      sessionsScore,
+      exercisesScore,
+      periodizationScore,
+      overall,
+      deloadCount,
+      totalSets,
+    };
   }, [program, dir]);
 
   if (!score) return null;
@@ -224,7 +299,9 @@ const FactorBar: React.FC<{ label: string; v: number; hint: string }> = ({ label
       <span style={{ color: v >= 75 ? '#22c55e' : v >= 50 ? '#f59e0b' : '#ef4444', fontWeight: 700 }}>{v}</span>
     </div>
     <div style={{ height: 3, background: 'rgba(255,255,255,0.06)', borderRadius: 2, marginTop: 2, overflow: 'hidden' }}>
-      <div style={{ width: `${v}%`, height: '100%', background: v >= 75 ? '#22c55e' : v >= 50 ? '#f59e0b' : '#ef4444' }} />
+      <div
+        style={{ width: `${v}%`, height: '100%', background: v >= 75 ? '#22c55e' : v >= 50 ? '#f59e0b' : '#ef4444' }}
+      />
     </div>
     <div style={{ fontSize: 9, color: DIM, marginTop: 1 }}>{hint}</div>
   </div>

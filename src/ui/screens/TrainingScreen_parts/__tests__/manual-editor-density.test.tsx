@@ -151,12 +151,33 @@ describe('Строка программы: контекстное меню де�
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(row.querySelector('[role="menu"]')).toBeNull();
 
-    // Тап внутри строки меню не закрывает, тап вне — закрывает.
+    // pointerdown по триггеру не закрывает (клик сам переключает), по той же строке — закрывает.
     fireEvent.click(trigger!);
     expect(row.querySelector('[role="menu"]')).toBeTruthy();
-    fireEvent.pointerDown(row);
+    fireEvent.pointerDown(trigger!);
+    expect(row.querySelector('[role="menu"]')).toBeTruthy();
+    fireEvent.pointerDown(row.querySelector('[data-manual-prog-title]') as HTMLElement);
+    expect(row.querySelector('[role="menu"]')).toBeNull();
+
+    fireEvent.click(trigger!);
     expect(row.querySelector('[role="menu"]')).toBeTruthy();
     fireEvent.pointerDown(document.body);
+    expect(row.querySelector('[role="menu"]')).toBeNull();
+  });
+
+  it('pointerdown по заголовку той же строки закрывает меню; триггер открывает/переключает', () => {
+    const { row } = seedAndRender();
+    const trigger = row.querySelector('[data-manual-prog-menu]') as HTMLElement;
+    const title = row.querySelector('[data-manual-prog-title]') as HTMLElement;
+
+    fireEvent.click(trigger);
+    expect(row.querySelector('[role="menu"]')).toBeTruthy();
+    fireEvent.click(trigger);
+    expect(row.querySelector('[role="menu"]')).toBeNull();
+
+    fireEvent.click(trigger);
+    expect(row.querySelector('[role="menu"]')).toBeTruthy();
+    fireEvent.pointerDown(title);
     expect(row.querySelector('[role="menu"]')).toBeNull();
   });
 

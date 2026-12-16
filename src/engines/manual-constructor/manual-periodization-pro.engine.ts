@@ -191,12 +191,15 @@ export function applyTaperToProgram(program: UserProgram, opts: TaperOpts): User
     const isLast = i === cloned.length - 1;
     const isPreLast = i === cloned.length - 2;
     if (i < total - taperWeeks) continue;
-    if ((w as any).taperApplied === true) {
+    if (w.taperApplied === true) {
       // Повторный taper не режет подходы второй раз; флаги пиковой недели держим согласованными.
       if (isLast) {
         w.phase = 'peaking';
         w.deload = false;
       }
+      // Тейпер/пик — уже не делод: снимаем deloadApplied, чтобы повторное включение
+      // делода не считало протокол применённым к другой фазе.
+      delete w.deloadApplied;
       continue;
     }
     const volMult = isLast ? (opts.volumeMultLast ?? 0.45) : isPreLast ? 0.65 : 0.85;
@@ -226,7 +229,8 @@ export function applyTaperToProgram(program: UserProgram, opts: TaperOpts): User
         b.comment = b.comment ? `${b.comment} · 📉 Taper` : '📉 Taper';
       }
     }
-    (w as any).taperApplied = true;
+    w.taperApplied = true;
+    delete w.deloadApplied;
   }
   const newProg: UserProgram = JSON.parse(JSON.stringify(program));
   if (newProg.bb) newProg.bb.weeks = cloned as UserWeek[];

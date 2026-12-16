@@ -587,23 +587,37 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
   // символ/тик) — лишняя синхронная работа; настройки не меняются без перезапуска
   // состояния таймера (свои setState ниже).
   const timerSettingsSaved = React.useMemo<{
-    preset: 'compound' | 'isolation' | 'pump' | 'custom';
+    preset: 'plan' | 'compound' | 'isolation' | 'pump' | 'custom';
+    presetPicked: boolean;
     customRest: number;
     autoStart: boolean;
   }>(() => {
     try {
       const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem('he_timer_settings');
       const parsed = raw ? JSON.parse(raw) : null;
-      const preset: 'compound' | 'isolation' | 'pump' | 'custom' =
-        parsed?.preset === 'isolation' || parsed?.preset === 'pump' || parsed?.preset === 'custom'
-          ? parsed.preset
-          : 'compound';
+      const storedPreset = parsed?.preset;
+      const validPreset =
+        storedPreset === 'plan' ||
+        storedPreset === 'compound' ||
+        storedPreset === 'isolation' ||
+        storedPreset === 'pump' ||
+        storedPreset === 'custom';
+      const storedPicked = parsed?.presetPicked === true;
+      // Миграция старого дефолта: `compound` без явного выбора (presetPicked !== true)
+      // — это прежний дефолт, а не выбор пользователя → трактуем как `plan`.
+      // Остальные явные пресеты (isolation/pump/custom) без флага оставляем как есть.
+      const preset: 'plan' | 'compound' | 'isolation' | 'pump' | 'custom' = !validPreset
+        ? 'plan'
+        : storedPreset === 'compound' && !storedPicked
+          ? 'plan'
+          : storedPreset;
+      const presetPicked = validPreset && (storedPicked || (storedPreset !== 'compound' && storedPreset !== 'plan'));
       const n = Number(parsed?.customRest);
       const customRest = Number.isFinite(n) ? Math.max(30, Math.min(300, Math.round(n))) : 90;
       const autoStart = typeof parsed?.autoStart === 'boolean' ? parsed.autoStart : true;
-      return { preset, customRest, autoStart };
+      return { preset, presetPicked, customRest, autoStart };
     } catch {
-      return { preset: 'compound' as const, customRest: 90, autoStart: true };
+      return { preset: 'plan' as const, presetPicked: false, customRest: 90, autoStart: true };
     }
   }, []);
   const [autoStartRest, setAutoStartRest] = useState<boolean>(timerSettingsSaved.autoStart);
@@ -657,9 +671,17 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
   // момент конца/паузу и полную длительность; цифры тикают в листовых компонентах.
   const [timerRunning, setTimerRunning] = useState<boolean>(false);
   const [timerExIdx, setTimerExIdx] = useState<number>(-1);
-  const [timerPreset, setTimerPreset] = useState<'compound' | 'isolation' | 'pump' | 'custom'>(
+  const [timerPreset, setTimerPreset] = useState<'plan' | 'compound' | 'isolation' | 'pump' | 'custom'>(
     timerSettingsSaved.preset,
   );
+  // Признак явного выбора пресета: отличает миграцию старого дефолта `compound`
+  // от осознанно выбранного «Силового» (сохраняется в he_timer_settings).
+  const [timerPresetPicked, setTimerPresetPicked] = useState<boolean>(timerSettingsSaved.presetPicked);
+  const pickTimerPreset = (preset: 'plan' | 'compound' | 'isolation' | 'pump' | 'custom') => {
+    hapticImpact('light');
+    setTimerPreset(preset);
+    setTimerPresetPicked(true);
+  };
   const [customRestSec, setCustomRestSec] = useState<number>(timerSettingsSaved.customRest);
   // Ручная добавка к отдыху («+15с» в зале) — план-цель не переписываем.
   const [restAddSec, setRestAddSec] = useState<number>(0);
@@ -794,12 +816,13 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
         'he_timer_settings',
         JSON.stringify({
           preset: timerPreset,
+          presetPicked: timerPresetPicked,
           customRest: customRestSec,
           autoStart: autoStartRest,
         }),
       );
     } catch {}
-  }, [timerPreset, customRestSec, autoStartRest]);
+  }, [timerPreset, timerPresetPicked, customRestSec, autoStartRest]);
 
   const plannedDay = days[dayIdx] || days[0];
   // 🌅 Фаза 6, п.6: утренний чек-ин меняет ТОЛЬКО сегодняшнюю сессию
@@ -1055,9 +1078,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
       if (!ex) return 90;
       const canonMuscle = normalizeBBMuscle(ex.muscle || ex.muscleGroup || '');
       const isCompound = ['chest', 'back', 'quads', 'hamstrings', 'shoulders', 'legs', 'glutes'].includes(canonMuscle);
-      // План главнее пресета (см. resolveRestSeconds): ручной планировщик задаёт
-      // restSeconds подхода / restSec упражнения — они должны работать по умолчанию,
-      // а «Силовой/Изоляция/Пампинг» — фолбэк, когда план отдых не указал.
+      // Режим по умолчанию `plan` берёт restSeconds подхода / restSec упражнения,
+      // а без планового отдыха падает в фолбэк 180/90. Явный выбор «Силовой/
+      // Изоляция/Пампинг» перекрывает план, `custom` перекрывает всё (см. resolveRestSeconds).
       return resolveRestSeconds({
         preset: timerPreset,
         customRestSec,
@@ -5773,6 +5796,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 </div>
               );
             }
+            // Есть ли у упражнения/сета плановый отдых — для подсказки, что явный
+            // пресет перекрывает план (в режиме `plan` он бы взялся из плана).
+            const hasPlanRest =
+              typeof ex.restSec === 'number' || (ex.targetSets ?? []).some((s) => typeof s.restSeconds === 'number');
             return (
               <div
                 key={ei}
@@ -7442,19 +7469,37 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   >
                     Таймер
                   </span>
-                  {(['compound', 'isolation', 'pump'] as const).map((p) => {
+                  {(['plan', 'compound', 'isolation', 'pump'] as const).map((p) => {
                     const active = timerPreset === p;
+                    const label =
+                      p === 'plan'
+                        ? '📋 План'
+                        : p === 'compound'
+                          ? '🏋️ Силовой'
+                          : p === 'isolation'
+                            ? '🎯 Изоляция'
+                            : '⚡ Пампинг';
+                    const aria =
+                      p === 'plan'
+                        ? 'Таймер отдыха: по плану'
+                        : p === 'compound'
+                          ? 'Таймер отдыха: силовой пресет'
+                          : p === 'isolation'
+                            ? 'Таймер отдыха: изоляция'
+                            : 'Таймер отдыха: пампинг';
                     return (
                       <button
                         key={p}
                         type="button"
+                        data-session="timer-preset"
+                        data-preset={p}
                         aria-pressed={active}
-                        onClick={() => {
-                          hapticImpact('light');
-                          setTimerPreset(p);
-                        }}
+                        aria-label={aria}
+                        title={p !== 'plan' && hasPlanRest ? 'Пресет перекрывает отдых из плана' : undefined}
+                        onClick={() => pickTimerPreset(p)}
                         style={{
                           padding: '4px 10px',
+                          minHeight: 44,
                           borderRadius: 20,
                           fontSize: 10,
                           fontWeight: 700,
@@ -7468,19 +7513,21 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           transition: 'all 0.2s',
                         }}
                       >
-                        {p === 'compound' ? '🏋️ Силовой' : p === 'isolation' ? '🎯 Изоляция' : '⚡ Пампинг'}
+                        {label}
                       </button>
                     );
                   })}
                   <button
                     type="button"
+                    data-session="timer-preset"
+                    data-preset="custom"
                     aria-pressed={timerPreset === 'custom'}
-                    onClick={() => {
-                      hapticImpact('light');
-                      setTimerPreset('custom');
-                    }}
+                    aria-label="Таймер отдыха: свой"
+                    title={hasPlanRest ? 'Свой таймер перекрывает отдых из плана' : undefined}
+                    onClick={() => pickTimerPreset('custom')}
                     style={{
                       padding: '4px 10px',
+                      minHeight: 44,
                       borderRadius: 20,
                       fontSize: 10,
                       fontWeight: 700,
@@ -7499,6 +7546,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   >
                     ⏱ {customRestSec}с
                   </button>
+                  {timerPreset !== 'plan' && hasPlanRest && (
+                    <span
+                      data-session="rest-preset-note"
+                      style={{ fontSize: 8, color: '#fff', opacity: 0.55, letterSpacing: 0.2 }}
+                    >
+                      перекрывает план
+                    </span>
+                  )}
                   {timerPreset === 'custom' && (
                     <input
                       style={{ ...IN, width: 52, fontSize: 10, padding: '4px 6px', borderRadius: 8 }}

@@ -918,10 +918,13 @@ const peakHandler: Handler = (payload, { program: p, update, showToast }) => {
     // Пик не может нести конфликтующий флаг deload (phase='peaking' + deload=true);
     // смена фазы сбрасывает deload (как withPhaseFlags(w, { phase: 'peaking' })).
     const phaseFlags = { phase: 'peaking' as const, deload: false };
+    // Пик/тейпер снимает deloadApplied: неделя уже не делод, протокол не применён.
+    const base: UserWeek = { ...w };
+    delete base.deloadApplied;
     // Повторный вызов taper не должен резать подходы ещё раз.
-    if ((w as any).taperApplied === true) return { ...w, ...phaseFlags };
+    if (w.taperApplied === true) return { ...base, ...phaseFlags };
     const next: UserWeek = {
-      ...w,
+      ...base,
       ...phaseFlags,
       sessions: w.sessions.map((s) => ({
         ...s,
@@ -939,7 +942,7 @@ const peakHandler: Handler = (payload, { program: p, update, showToast }) => {
         }),
       })),
     };
-    (next as any).taperApplied = true;
+    next.taperApplied = true;
     return next;
   });
   // PRO-план хаба «Периодизация и Тапер»: мост несёт showDate/дозу trial/трек/пик-неделю —

@@ -242,6 +242,67 @@ describe('program-editor-logic', () => {
       });
       expect(result[0].sessions[0].blocks.length).toBe(0);
     });
+
+    it('учитывает лимит MAX_BLOCKS_PER_DAY: 8 блоков + 4 → добавляет только 2', () => {
+      const week = makeWeek(1, false, 2);
+      week.sessions[0].blocks = Array.from({ length: 8 }, (_, i) => ({
+        id: `existing-${i}`,
+        type: 'accessory' as const,
+        exerciseName: `Упражнение ${i}`,
+        muscle: 'chest',
+        role: 'accessory' as const,
+        sets: [{ reps: 10, rir: 2, weight: 20, restSec: 60 }],
+      }));
+      const weeks = [week];
+      const result = addWeakToWeekLogic({
+        weeks,
+        muscle: 'chest',
+        level: 'intermediate',
+        profile: makeProfile(),
+        maxExercisesPerWeek: 4,
+        sessionIndex: 0,
+      });
+      expect(result).not.toBe(weeks);
+      expect(result[0].sessions[0].blocks).toHaveLength(10);
+      expect(result[0].sessions[1].blocks).toHaveLength(0);
+      expect(allBlockIdsUnique(result)).toBe(true);
+    });
+
+    it('день с 10 блоками не меняется', () => {
+      const week = makeWeek(1, false);
+      week.sessions[0].blocks = Array.from({ length: 10 }, (_, i) => ({
+        id: `full-${i}`,
+        type: 'accessory' as const,
+        exerciseName: `Упражнение ${i}`,
+        muscle: 'chest',
+        role: 'accessory' as const,
+        sets: [{ reps: 10, rir: 2, weight: 20, restSec: 60 }],
+      }));
+      const weeks = [week];
+      const result = addWeakToWeekLogic({
+        weeks,
+        muscle: 'chest',
+        level: 'intermediate',
+        profile: makeProfile(),
+        maxExercisesPerWeek: 4,
+        sessionIndex: 0,
+      });
+      expect(result).toBe(weeks);
+      expect(result[0].sessions[0].blocks).toHaveLength(10);
+    });
+
+    it('пустой день получает запрошенное число блоков, как раньше', () => {
+      const weeks = [makeWeek(1, false)];
+      const result = addWeakToWeekLogic({
+        weeks,
+        muscle: 'chest',
+        level: 'intermediate',
+        profile: makeProfile(),
+        maxExercisesPerWeek: 4,
+      });
+      expect(result[0].sessions[0].blocks).toHaveLength(4);
+      expect(allBlockIdsUnique(result)).toBe(true);
+    });
   });
 
   describe('calcW', () => {

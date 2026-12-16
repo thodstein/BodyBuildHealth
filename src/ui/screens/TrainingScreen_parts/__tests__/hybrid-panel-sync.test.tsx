@@ -12,9 +12,8 @@ import type { UserProgram, HybridProgramBody } from '../../../../engines/user-pr
 
 const PL_CYCLES = LMS_CYCLES.filter((c) => c.meta.direction === 'powerlifting' || c.meta.period === 'strength');
 
-function makeHybrid(): UserProgram {
+function makeHybrid(cycle = PL_CYCLES[0]): UserProgram {
   const p = createBlank('hybrid');
-  const cycle = PL_CYCLES[0];
   p.meta.id = 'hybrid-sync';
   p.meta.title = 'Hybrid';
   p.meta.weeks = cycle.meta.weeks;
@@ -88,6 +87,7 @@ describe('24. HybridPlanPanel', () => {
     expect(hybrid.level).toBe(extLevel);
     expect(hybrid.weeksOverride).toBe(extWeeks);
     expect(hybrid.notes).toBe('заметка');
+    expect(hybrid.plInBbWeeks).toBe(true);
     expect(onSave).toHaveBeenCalled();
     const override = onSave.mock.calls.at(-1)?.[1] as UserProgram;
     expect(override.meta.level).toBe(extLevel);
@@ -101,5 +101,78 @@ describe('24. HybridPlanPanel', () => {
     fireEvent.change(input, { target: { value: '812' } });
     fireEvent.blur(input);
     await waitFor(() => expect(input.value).toBe('16'));
+  });
+
+  it('неизвестный цикл: buildHybridPlan возвращает null → ошибка, apply не предлагается', () => {
+    const initial = makeHybrid();
+    initial.hybrid!.plRef = { sourceCycleId: 'no-such-cycle', sessionIndices: [0, 1] };
+    const { container } = render(<HybridPlanPanel program={initial} onChange={() => undefined} onSave={() => true} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Собрать powerbuilder-план/ }));
+
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Не удалось собрать план: цикл не найден или параметры некорректны');
+    expect(container.querySelector('.manual-hybrid-result')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Применить к программе/ })).toBeNull();
+  });
+
+  it('apply берёт фазу из heavyWeeks: deload-неделя цикла → phase deload/deload true, не всё accumulation', async () => {
+    const deloadCycle = PL_CYCLES.find((c) => (c.meta.deloadWeeks?.length ?? 0) > 0);
+    expect(deloadCycle, 'нет PL-цикла с deloadWeeks').toBeTruthy();
+    const initial = makeHybrid(deloadCycle!);
+    const onChange = vi.fn();
+    const onSave = vi.fn(() => true);
+    render(<HybridPlanPanel program={initial} onChange={onChange} onSave={onSave} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Собрать powerbuilder-план/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Применить к программе/ }));
+
+    const hybrid = onChange.mock.calls.at(-1)?.[0] as HybridProgramBody;
+    for (const weekNo of deloadCycle!.meta.deloadWeeks ?? []) {
+      expect(hybrid.bbWeeks[weekNo - 1]?.phase, `неделя ${weekNo}`).toBe('deload');
+      expect(hybrid.bbWeeks[weekNo - 1]?.deload, `неделя ${weekNo}`).toBe(true);
+      expect(hybrid.bbWeeks[weekNo - 1]?.deloadApplied, `неделя ${weekNo}`).toBeUndefined();
+    }
+    expect(hybrid.bbWeeks.some((w) => w.phase !== 'accumulation')).toBe(true);
+    expect(hybrid.plInBbWeeks).toBe(true);
+  });
+
+  it('apply: onSave=false не вызывает onChange (без фантомного undo) и показывает role=alert', async () => {
+    const initial = makeHybrid();
+    const onChange = vi.fn();
+    const onSave = vi.fn(() => false);
+    render(<HybridPlanPanel program={initial} onChange={onChange} onSave={onSave} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Собрать powerbuilder-план/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Применить к программе/ }));
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Не удалось сохранить план');
+  });
+
+  it('apply: onSave=true — сначала onSave, затем onChange с новым hybrid, ошибки нет', async () => {
+    const initial = makeHybrid();
+    const order: string[] = [];
+    const onChange = vi.fn(() => {
+      order.push('change');
+    });
+    const onSave = vi.fn(() => {
+      order.push('save');
+      return true;
+    });
+    render(<HybridPlanPanel program={initial} onChange={onChange} onSave={onSave} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Собрать powerbuilder-план/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Применить к программе/ }));
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(order).toEqual(['save', 'change']);
+    const hybrid = onChange.mock.calls[0]?.[0] as HybridProgramBody;
+    expect(hybrid.plInBbWeeks).toBe(true);
+    expect(hybrid.plRef.sourceCycleId).toBe(PL_CYCLES[0].meta.id);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

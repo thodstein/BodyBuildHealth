@@ -6,6 +6,14 @@
  *   Неделя, Фаза, День, Упражнение, Группа, Сеты, Повт, RIR, кг, %1RM,
  *   Скорость м/с (XLSX: «м/с»), Темп, Отдых с, Суперсет, Техника, Комментарий, Сессия, Блок
  *
+ * Базовые 18 колонок — исторический контракт. Экспорт добавляет в конец
+ * опциональные колонки, только если в данных есть соответствующее поле:
+ *   День недели, Заметка недели, Заметка сессии, Разминка сессии, Заминка сессии,
+ *   Длительность мин, Холд с, Тип сета, Режим веса, Делод применён, Свой вес,
+ *   Разминочный активатор.
+ * Импорт ищет колонки по заголовку (порядок не важен) и читает их опционально:
+ * старые 18-колоночные файлы продолжают читаться без изменений.
+ *
  * «Сессия» — 1-based индекс сессии внутри недели (для ПЛ — индекс дня). Колонка
  * необязательна: по ней строки группируются в сессии, поэтому два подряд идущих
  * одинаковых «День» (в том числе пустые) остаются разными сессиями. Пустая
@@ -19,18 +27,22 @@
  * — прежняя логика: одна строка = один подход. Старые файлы без колонки читаются
  * так же, как раньше.
  *
- * Что восстанавливается однозначно: недели/фазы/делод, дни, упражнения, группа
- * мышц, число подходов, повторы, RIR, вес, %1RM, скорость, темп, отдых, техника,
- * комментарий. Чего в формате нет — НЕ придумываем: тип/роль блока (в CSV их нет,
- * поэтому accessory/accessory), автор/цель/уровень (дефолты meta), связь
- * суперсета (экспорт пишет только флаг «да», без id партнёра).
+ * Что восстанавливается однозначно: недели/фазы/делод (включая deloadApplied из
+ * колонки «Делод применён»), дни/день недели, упражнения, группа мышц, число
+ * подходов, повторы, RIR, вес, %1RM, скорость, темп, отдых, техника (включая
+ * мульти-техники через `/`), холд, тип сета, режим веса, заметка/комментарий
+ * блока, заметки/разминка/заминка/длительность сессии, заметка недели,
+ * собственный вес и флаг разминочного активатора блока. Чего в формате нет — НЕ придумываем: тип/роль блока
+ * (в CSV их нет, поэтому accessory/accessory), автор/цель/уровень (дефолты meta),
+ * связь суперсета (экспорт пишет только флаг «да», без id партнёра), фокус дня.
  *
  * ПЛ-экспорт (одна строка на упражнение, «Сеты»=N) читается в компактной форме:
  * строка разворачивается в N одинаковых подходов — ровно то, что записано в файле.
  * Направление программы из CSV/XLSX не выводится, поэтому результат — ББ-программа.
  *
- * Пустые числовые ячейки остаются пустыми (вес/RIR/%1RM/скорость/отдых): «2 по
- * умолчанию» было бы выдуманным значением, а потребители и так читают `rir ?? 2`.
+ * Пустые числовые ячейки остаются пустыми (вес/RIR/%1RM/скорость/отдых/холд):
+ * «2 по умолчанию» было бы выдуманным значением, а потребители и так читают
+ * `rir ?? 2`.
  *
  * Краевые случаи проверяются явно, а не теряются молча: пустое «Упражнение» —
  * ошибка строки (иначе подходы частично заполненной ПЛ-программы исчезали без
@@ -83,7 +95,18 @@ type ColKey =
   | 'comment'
   | 'session'
   | 'block'
-  | 'dayOfWeek';
+  | 'dayOfWeek'
+  | 'holdSeconds'
+  | 'setKind'
+  | 'weightMode'
+  | 'weekNote'
+  | 'sessionNote'
+  | 'sessionWarmup'
+  | 'sessionCooldown'
+  | 'sessionMin'
+  | 'deloadApplied'
+  | 'bodyweight'
+  | 'warmupActivator';
 
 const HEADER_ALIASES: Record<string, ColKey> = {
   неделя: 'week',
@@ -109,6 +132,28 @@ const HEADER_ALIASES: Record<string, ColKey> = {
   комментарий: 'comment',
   сессия: 'session',
   блок: 'block',
+  // Опциональные колонки расширенного round-trip (в старых файлах их нет).
+  'холд с': 'holdSeconds',
+  холд: 'holdSeconds',
+  'удержание с': 'holdSeconds',
+  'тип сета': 'setKind',
+  'тип подхода': 'setKind',
+  'режим веса': 'weightMode',
+  'заметка недели': 'weekNote',
+  'заметка сессии': 'sessionNote',
+  'заметка дня': 'sessionNote',
+  'разминка сессии': 'sessionWarmup',
+  разминка: 'sessionWarmup',
+  'заминка сессии': 'sessionCooldown',
+  заминка: 'sessionCooldown',
+  'длительность мин': 'sessionMin',
+  длительность: 'sessionMin',
+  'делод применён': 'deloadApplied',
+  'делод применен': 'deloadApplied',
+  'свой вес': 'bodyweight',
+  'разминочный активатор': 'warmupActivator',
+  warmupactivator: 'warmupActivator',
+  активатор: 'warmupActivator',
 };
 
 const REQUIRED_COLUMNS: Array<{ key: ColKey; label: string }> = [
@@ -130,6 +175,12 @@ const TECHNIQUES: ReadonlySet<string> = new Set([
   'negative',
   'twenty_ones',
 ]);
+
+const SET_KINDS = ['normal', 'amrap', 'emom', 'cluster', 'dropset', 'myo'] as const;
+type SetKind = (typeof SET_KINDS)[number];
+
+const WEIGHT_MODES = ['kg', 'pct', 'rpe', 'velocity'] as const;
+type WeightMode = (typeof WEIGHT_MODES)[number];
 
 const MAX_REPORTED_ERRORS = 5;
 const MAX_SETS_PER_ROW = 30;
@@ -201,6 +252,17 @@ interface RowData {
   techniques?: IntensityTechnique[];
   comment?: string;
   dayOfWeek?: number;
+  holdSeconds?: number;
+  setKind?: SetKind;
+  weightMode?: WeightMode;
+  weekNote?: string;
+  sessionNote?: string;
+  sessionWarmup?: string;
+  sessionCooldown?: string;
+  sessionMin?: number;
+  deloadApplied?: boolean;
+  bodyweight?: boolean;
+  warmupActivator?: boolean;
   /** 1-based маркер сессии из колонки «Сессия»; нет колонки/ячейки — undefined. */
   session?: number;
   /** В «Сессии» текст, а не индекс: не ошибка, строка идёт легаси-раном. */
@@ -234,7 +296,7 @@ function tableToProgram(rows: string[][], opts?: ParseProgramOptions): ParseProg
   if (!parsed.length) {
     return fail('В файле нет строк с упражнениями — проверьте, что это экспорт программы, а не пустой шаблон.');
   }
-  return buildProgram(parsed, opts, header.cols.session !== undefined);
+  return buildProgram(parsed, opts, header.cols.session !== undefined, header.cols.deloadApplied !== undefined);
 }
 
 function locateHeader(
@@ -420,6 +482,57 @@ function parseDataRow(
     dayOfWeek = dow;
   }
 
+  const holdSeconds = numberField('holdSeconds', 'Холд с', (v) => v >= 1 && v <= 600, 'число 1–600');
+  if (holdSeconds === false) return null;
+
+  const setKindRaw = cell('setKind');
+  let setKind: SetKind | undefined;
+  if (setKindRaw) {
+    const normalized = setKindRaw.toLowerCase();
+    if (!(SET_KINDS as readonly string[]).includes(normalized)) {
+      errors.push(`Строка ${line}: «Тип сета» — ожидается ${SET_KINDS.join('/')}, получено «${show(setKindRaw)}».`);
+      return null;
+    }
+    setKind = normalized as SetKind;
+  }
+
+  const weightModeRaw = cell('weightMode');
+  let weightMode: WeightMode | undefined;
+  if (weightModeRaw) {
+    const normalized = weightModeRaw.toLowerCase();
+    if (!(WEIGHT_MODES as readonly string[]).includes(normalized)) {
+      errors.push(
+        `Строка ${line}: «Режим веса» — ожидается ${WEIGHT_MODES.join('/')}, получено «${show(weightModeRaw)}».`,
+      );
+      return null;
+    }
+    weightMode = normalized as WeightMode;
+  }
+
+  const sessionMin = numberField(
+    'sessionMin',
+    'Длительность мин',
+    (v) => Number.isInteger(v) && v > 0 && v <= 480,
+    'целое 1–480',
+  );
+  if (sessionMin === false) return null;
+
+  const readTriStateBool = (key: ColKey, label: string): boolean | undefined | null => {
+    const raw = cell(key);
+    if (!raw) return undefined;
+    const normalized = raw.toLowerCase();
+    if (['да', 'true', '1', 'yes'].includes(normalized)) return true;
+    if (['нет', 'false', '0', 'no'].includes(normalized)) return false;
+    errors.push(`Строка ${line}: «${label}» — ожидается «да» или «нет», получено «${show(raw)}».`);
+    return null;
+  };
+  const deloadAppliedField = readTriStateBool('deloadApplied', 'Делод применён');
+  if (deloadAppliedField === null) return null;
+  const bodyweightField = readTriStateBool('bodyweight', 'Свой вес');
+  if (bodyweightField === null) return null;
+  const warmupActivatorField = readTriStateBool('warmupActivator', 'Разминочный активатор');
+  if (warmupActivatorField === null) return null;
+
   const techniqueCell = cell('technique');
   let technique: IntensityTechnique | undefined;
   let techniques: IntensityTechnique[] | undefined;
@@ -462,6 +575,17 @@ function parseDataRow(
     techniques,
     comment: cell('comment') || undefined,
     dayOfWeek,
+    holdSeconds: holdSeconds === undefined ? undefined : holdSeconds,
+    setKind,
+    weightMode,
+    weekNote: cell('weekNote') || undefined,
+    sessionNote: cell('sessionNote') || undefined,
+    sessionWarmup: cell('sessionWarmup') || undefined,
+    sessionCooldown: cell('sessionCooldown') || undefined,
+    sessionMin: sessionMin === undefined ? undefined : sessionMin,
+    deloadApplied: deloadAppliedField === undefined ? undefined : deloadAppliedField,
+    bodyweight: bodyweightField === undefined ? undefined : bodyweightField,
+    warmupActivator: warmupActivatorField === undefined ? undefined : warmupActivatorField,
     session,
     sessionText: sessionText || undefined,
     block: cell('block') || undefined,
@@ -469,7 +593,12 @@ function parseDataRow(
   };
 }
 
-function buildProgram(rows: RowData[], opts?: ParseProgramOptions, hasSessionColumn = false): ParseProgramResult {
+function buildProgram(
+  rows: RowData[],
+  opts?: ParseProgramOptions,
+  hasSessionColumn = false,
+  hasDeloadAppliedColumn = false,
+): ParseProgramResult {
   const errors: string[] = [];
 
   // Дни внутри недели. Новый формат пишет «Сессия» (1-based индекс в неделе):
@@ -532,22 +661,39 @@ function buildProgram(rows: RowData[], opts?: ParseProgramOptions, hasSessionCol
     const sessions: UserSession[] = dayEntries.map(({ day: dayName, lines }, index) => {
       const name = dayName || `День ${index + 1}`;
       const dayOfWeek = lines.map((line) => line.dayOfWeek).find((value) => value !== undefined);
+      const note = lines.map((line) => line.sessionNote).find((value) => value !== undefined);
+      const warmup = lines.map((line) => line.sessionWarmup).find((value) => value !== undefined);
+      const cooldown = lines.map((line) => line.sessionCooldown).find((value) => value !== undefined);
+      const estimatedMin = lines.map((line) => line.sessionMin).find((value) => value !== undefined);
       return {
         id: newId('ses'),
         name,
         focus: '',
         ...(dayOfWeek !== undefined ? { dayOfWeek } : {}),
+        ...(note !== undefined ? { note } : {}),
+        ...(warmup !== undefined ? { warmup } : {}),
+        ...(cooldown !== undefined ? { cooldown } : {}),
+        ...(estimatedMin !== undefined ? { estimatedMin } : {}),
         blocks: buildBlocks(lines, weekNumber, name, errors),
       };
     });
     const allLines = dayEntries.flatMap((entry) => entry.lines);
     const deload = allLines.some((line) => line.deload);
+    const weekNote = allLines.map((line) => line.weekNote).find((value) => value !== undefined);
+    let deloadApplied: boolean | undefined;
+    if (hasDeloadAppliedColumn) {
+      deloadApplied = allLines.map((line) => line.deloadApplied).find((value) => value !== undefined);
+    } else if (deload) {
+      // Старый файл без колонки: в нём записаны уже итоговые подходы делод-недели —
+      // повторно протокол не режем.
+      deloadApplied = true;
+    }
     weeks.push({
       week: weekNumber,
       phase: allLines[0]?.phase ?? 'accumulation',
       deload,
-      // В файле записаны уже итоговые подходы делод-недели — повторно протокол не режем.
-      ...(deload ? { deloadApplied: true } : {}),
+      ...(deloadApplied !== undefined ? { deloadApplied } : {}),
+      ...(weekNote !== undefined ? { note: weekNote } : {}),
       sessions,
     });
   }
@@ -646,6 +792,8 @@ function buildBlocks(lines: RowData[], weekNumber: number, dayName: string, erro
       // Колонка «Комментарий» — это заметка к упражнению из редактора (`b.note`).
       // Пишем в оба поля: редактор читает `note`, экспорт/старые потребители — `comment`.
       const comment = chunk.map((row) => row.comment).find(Boolean);
+      const bodyweight = chunk.map((row) => row.bodyweight).find((value) => value !== undefined);
+      const warmupActivator = chunk.map((row) => row.warmupActivator).find((value) => value !== undefined);
       blocks.push({
         id: newId('blk'),
         // В CSV/XLSX нет типа и роли блока — нейтральный «аксессуар», не выдумываем базу.
@@ -656,6 +804,8 @@ function buildBlocks(lines: RowData[], weekNumber: number, dayName: string, erro
         sets: setRows.map(rowToSet),
         comment,
         ...(comment ? { note: comment } : {}),
+        ...(bodyweight !== undefined ? { isBodyweight: bodyweight } : {}),
+        ...(warmupActivator !== undefined ? { warmupActivator } : {}),
       });
     }
   }
@@ -674,7 +824,10 @@ function rowToSet(row: RowData): UserSet {
   if (row.rest !== undefined) set.restSec = row.rest;
   if (row.technique) set.technique = row.technique;
   if (row.techniques?.length) set.techniques = [...row.techniques];
-  if (row.weight !== undefined) set.weightMode = 'kg';
+  if (row.holdSeconds !== undefined) set.holdSeconds = row.holdSeconds;
+  if (row.setKind) set.setKind = row.setKind;
+  if (row.weightMode) set.weightMode = row.weightMode;
+  else if (row.weight !== undefined) set.weightMode = 'kg';
   else if (row.pct !== undefined) set.weightMode = 'pct';
   else if (row.velocity !== undefined) set.weightMode = 'velocity';
   return set;

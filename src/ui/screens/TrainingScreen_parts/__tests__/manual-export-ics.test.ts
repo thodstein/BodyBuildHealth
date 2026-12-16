@@ -251,6 +251,142 @@ describe('ManualExport ICS', () => {
     expect(uidsOf(ics).every((uid) => uid.includes('-bb-w'))).toBe(true);
   });
 
+  it('custom-ПЛ: дни без своего dayOfWeek ставятся по расписанию schedule (Пн/Ср/Пт), а не подряд', () => {
+    const program = createBlank('pl');
+    program.meta.id = 'pl-custom-schedule';
+    expect(program.pl!.sourceCycleId).toBeNull();
+    const starts = startsOf(buildProgramIcs(program, '2026-01-05'));
+    expect(starts.length).toBe(3);
+    // 2026-01-05 — понедельник; schedule = 0,2,4 → Пн/Ср/Пт.
+    expect(starts.map((d) => d.getDate())).toEqual([5, 7, 9]);
+    // Явный день у дня недели главнее расписания.
+    program.pl!.customWeeks![0].days[1].dayOfWeek = 3;
+    const explicit = startsOf(buildProgramIcs(program, '2026-01-05'));
+    expect(explicit.map((d) => d.getDate())).toEqual([5, 8, 9]);
+  });
+
+  it('hybrid: bbWeeks уже с тяжёлыми ПЛ-днями (plInBbWeeks) — цикл не разворачивается повторно', () => {
+    const program = createBlank('hybrid');
+    program.meta.id = 'hybrid-embedded';
+    const bb = createBlank('bb');
+    const week = bb.bb!.weeks[0];
+    week.sessions = [week.sessions[0]];
+    week.sessions[0].focus = 'squat';
+    program.hybrid!.bbWeeks = [week];
+    program.hybrid!.plRef = { sourceCycleId: 'cycle-01', sessionIndices: [0] };
+    program.hybrid!.plInBbWeeks = true;
+
+    const ics = buildProgramIcs(program);
+
+    expect(events(ics).length).toBe(1);
+    expect(uidsOf(ics).every((uid) => uid.includes('-bb-w'))).toBe(true);
+    expect(uidsOf(ics).some((uid) => uid.includes('-pl-w'))).toBe(false);
+  });
+
+  it('hybrid: старый сохранённый (без флага) с focus-лифтом тоже не дублирует цикл', () => {
+    const program = createBlank('hybrid');
+    program.meta.id = 'hybrid-legacy-embedded';
+    const bb = createBlank('bb');
+    const week = bb.bb!.weeks[0];
+    week.sessions = [week.sessions[0]];
+    week.sessions[0].focus = 'bench';
+    program.hybrid!.bbWeeks = [week];
+    program.hybrid!.plRef = { sourceCycleId: 'cycle-01', sessionIndices: [0, 1] };
+
+    const ics = buildProgramIcs(program);
+
+    expect(uidsOf(ics).some((uid) => uid.includes('-pl-w'))).toBe(false);
+    expect(events(ics).length).toBe(1);
+  });
+
+  it('hybrid: bbWeeks — только ББ-дни → ПЛ-цикл ставится на свободные дни недели', () => {
+    const program = createBlank('hybrid');
+    program.meta.id = 'hybrid-separate';
+    program.hybrid!.weeksOverride = 1;
+    program.hybrid!.plInBbWeeks = false;
+    const bb = createBlank('bb');
+    const bbWeek = bb.bb!.weeks[0];
+    const day = bbWeek.sessions[0];
+    day.dayOfWeek = 0;
+    day.focus = 'Грудь';
+    program.hybrid!.bbWeeks = [{ ...bbWeek, sessions: [day] }];
+    program.hybrid!.plRef = { sourceCycleId: 'cycle-01', sessionIndices: [0, 1, 2] };
+    const cycle = getCycleById('cycle-01')!;
+    const plDays = cycle.meta.sessionsPerWeek;
+
+    const ics = buildProgramIcs(program, '2026-01-05');
+
+    expect(events(ics).length).toBe(1 + plDays);
+    const starts = startsOf(ics);
+    // ББ-день — понедельник 5 января; ПЛ-дни — на свободные дни (не 5-е) и без наложений.
+    expect(starts[0].getDate()).toBe(5);
+    const plDates = starts.slice(1).map((d) => d.getDate());
+    expect(plDates).not.toContain(5);
+    expect(new Set(plDates).size).toBe(plDays);
+  });
+
+  it('hybrid: свободные дни ПЛ считаются по-недельно (ББ-дни недели 2 не сдвигают ПЛ недели 1)', () => {
+    const program = createBlank('hybrid');
+    program.meta.id = 'hybrid-separate-per-week';
+    program.hybrid!.weeksOverride = 2;
+    program.hybrid!.plInBbWeeks = false;
+    program.hybrid!.plRef = { sourceCycleId: 'cycle-01', sessionIndices: [0, 1, 2] };
+    const cycle = getCycleById('cycle-01')!;
+    const mkDay = (id: string, dow: number) => ({
+      id,
+      name: `ББ ${dow}`,
+      focus: 'chest',
+      dayOfWeek: dow,
+      blocks: [
+        {
+          id: `${id}_b`,
+          type: 'compound' as const,
+          exerciseName: 'Жим штанги лёжа',
+          muscle: 'chest',
+          role: 'primary' as const,
+          sets: [{ reps: 8, rir: 2, weight: 100 }],
+        },
+      ],
+    });
+    program.hybrid!.bbWeeks = [
+      {
+        week: 1,
+        phase: 'accumulation',
+        deload: false,
+        sessions: [mkDay('w1d0', 0)],
+      },
+      {
+        week: 2,
+        phase: 'accumulation',
+        deload: false,
+        sessions: [1, 2, 3, 4, 5, 6].map((dow) => mkDay(`w2d${dow}`, dow)),
+      },
+    ];
+
+    const ics = buildProgramIcs(program, '2026-01-05');
+    const dateOf = (chunk: string): Date => {
+      const line = chunk.split('\r\n').find((l) => l.startsWith('DTSTART:'))!;
+      const m = /^DTSTART:(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(line)!;
+      return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
+    };
+    const plEvents = events(ics).filter((chunk) => chunk.includes('-pl-w'));
+    const plW1 = plEvents.filter((chunk) => chunk.includes('-pl-w1-')).map((chunk) => dateOf(chunk).getDate());
+    const plW2 = plEvents.filter((chunk) => chunk.includes('-pl-w2-')).map((chunk) => dateOf(chunk).getDate());
+    expect(plW1).toHaveLength(cycle.meta.sessionsPerWeek);
+    expect(plW2).toHaveLength(cycle.meta.sessionsPerWeek);
+    // Нед 1: ББ на дне 0 (5 января), ПЛ — на свободных днях, не на 0.
+    expect(plW1.every((date) => date >= 6 && date <= 11)).toBe(true);
+    // Нед 2: ББ на днях 1..6 (13..18 января), ПЛ — на свободном дне 0 (12 января).
+    expect(plW2.every((date) => date === 12)).toBe(true);
+
+    const bbDates = events(ics)
+      .filter((chunk) => chunk.includes('-bb-w'))
+      .map((chunk) => dateOf(chunk).getDate());
+    expect(bbDates).toContain(5);
+    expect(bbDates).toEqual(expect.arrayContaining([13, 14, 15, 16, 17, 18]));
+    expect([...plW1, ...plW2].some((date) => bbDates.includes(date))).toBe(false);
+  });
+
   it('не оставляет сырой CR внутри свойств', () => {
     const program = blankBb();
     program.meta.title = 'Строка\r\nс переносом';

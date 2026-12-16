@@ -7,8 +7,10 @@
 
 import type { Phase, PLWeek, UserProgram, UserWeek } from '../user-program/user-program.types';
 import { getReferencedCycle } from '../user-program/program-store';
+import { getCycleById } from '../../data/lms-cycles/lms-cycle-index';
 import { lmsCycleToSchedule, expandCycleWeeks } from '../lms/lms-to-pl';
 import type { SRCycleTemplate } from '../../data/lms-cycles/lms-types';
+import { hybridPlDowBySession, hybridPlEmbeddedInBbWeeks } from './hybrid-export.shared';
 import { analyzeManualVolume } from './manual-volume.engine';
 import { getVolumeLandmarks } from '../volume-landmarks.engine';
 import { isNativeApp } from '../../core/app-platform';
@@ -94,23 +96,22 @@ function lmsWeekPhase(cycle: SRCycleTemplate, weekNumber: number): { phase: Phas
 }
 
 /**
- * ПЛ-программа, привязанная к LMS-циклу: недели берём из самого цикла.
- * Без этого CSV/XLSX/HTML содержали только заголовок (пустой оверлей), хотя
- * ICS уже разворачивал цикл — экспорт «молча» терял всю программу.
+ * Развёртывание LMS-цикла в `UserWeek[]`: подходы/веса считает
+ * `lmsCycleToSchedule`, фаза/делод — `lmsWeekPhase`. Общий помощник для
+ * PL-программы (`pl.sourceCycleId`) и ПЛ-половины hybrid формы (2).
  */
-function lmsWeeksAsUserWeeks(program: UserProgram): UserWeek[] {
-  const cycleId = program.pl?.sourceCycleId;
-  if (!cycleId) return [];
-  const cycle = getReferencedCycle(program);
-  if (!cycle) return [];
-  const available = expandCycleWeeks(cycle).length;
-  const declared = Math.max(1, cycle.meta.weeks || program.meta.weeks || 4);
-  const totalWeeks = Math.max(1, Math.min(52, available > 0 ? Math.min(declared, available) : declared));
-  const dowBySession: Record<number, number> = {};
-  for (const s of program.pl?.schedule ?? []) dowBySession[s.sessionIdx] = s.dayOfWeek;
+function lmsCycleUserWeeks(
+  cycleId: string,
+  cycle: SRCycleTemplate | undefined,
+  workMax: { squat?: number; bench?: number; dead?: number },
+  dowBySession: Record<number, number> | ((weekNumber: number) => Record<number, number>),
+  totalWeeks: number,
+): UserWeek[] {
+  if (!cycle || totalWeeks < 1) return [];
   const weeks: UserWeek[] = [];
   for (let weekNumber = 1; weekNumber <= totalWeeks; weekNumber++) {
-    const days = lmsCycleToSchedule(cycleId, program.pl?.workMax ?? {}, dowBySession, weekNumber);
+    const dow = typeof dowBySession === 'function' ? dowBySession(weekNumber) : dowBySession;
+    const days = lmsCycleToSchedule(cycleId, workMax, dow, weekNumber);
     if (days.length === 0) break;
     const { phase, deload } = lmsWeekPhase(cycle, weekNumber);
     weeks.push({
@@ -120,7 +121,7 @@ function lmsWeeksAsUserWeeks(program: UserProgram): UserWeek[] {
       sessions: days.map((day, di) => ({
         id: `lms-w${weekNumber}-d${di}`,
         name: day.dowLabel ? `${day.label} (${day.dowLabel})` : day.label,
-        dayOfWeek: dowBySession[di] ?? di,
+        dayOfWeek: dow[di] ?? di,
         focus: '',
         blocks: day.exercises.map((e, ei) => ({
           id: `lms-w${weekNumber}-d${di}-b${ei}`,
@@ -143,10 +144,80 @@ function lmsWeeksAsUserWeeks(program: UserProgram): UserWeek[] {
   return weeks;
 }
 
-/** Недели для табличных экспортов: ББ/ARM/HYBRID, затем custom-PL (только без LMS-ссылки),
- *  затем LMS-цикл. У LMS-программы customWeeks — устаревший скелет/оверлей и не должен
- *  подменять недели цикла (та же логика, что в validateProgram/syncProgramMetaWithBody). */
+/**
+ * ПЛ-программа, привязанная к LMS-циклу: недели берём из самого цикла.
+ * Без этого CSV/XLSX/HTML содержали только заголовок (пустой оверлей), хотя
+ * ICS уже разворачивал цикл — экспорт «молча» терял всю программу.
+ */
+function lmsWeeksAsUserWeeks(program: UserProgram): UserWeek[] {
+  const cycleId = program.pl?.sourceCycleId;
+  if (!cycleId) return [];
+  const cycle = getReferencedCycle(program);
+  if (!cycle) return [];
+  const available = expandCycleWeeks(cycle).length;
+  const declared = Math.max(1, cycle.meta.weeks || program.meta.weeks || 4);
+  const totalWeeks = Math.max(1, Math.min(52, available > 0 ? Math.min(declared, available) : declared));
+  const dowBySession: Record<number, number> = {};
+  for (const s of program.pl?.schedule ?? []) dowBySession[s.sessionIdx] = s.dayOfWeek;
+  return lmsCycleUserWeeks(cycleId, cycle, program.pl?.workMax ?? {}, dowBySession, totalWeeks);
+}
+
+/**
+ * Hybrid-программа формы (2): `bbWeeks` несут только ББ-дни, сила живёт в
+ * `plRef.sourceCycleId`. Экспорт обязан объединить обе половины по номеру
+ * недели: `sessions = [...bb, ...pl]`; `phase/deload` — из цикла (если неделя
+ * цикла есть), иначе из bb; `note` — из bb. Для embedded-гибрида (`plInBbWeeks`
+ * или старый признак по `focus`) возвращаются только `bbWeeks`, как раньше.
+ */
+function hybridMergedUserWeeks(program: UserProgram): UserWeek[] {
+  const hybrid = program.hybrid;
+  if (!hybrid) return [];
+  const bbWeeks = Array.isArray(hybrid.bbWeeks) ? hybrid.bbWeeks : [];
+  if (hybridPlEmbeddedInBbWeeks(hybrid)) return bbWeeks;
+  const cycleId = hybrid.plRef?.sourceCycleId;
+  if (!cycleId) return bbWeeks;
+  const cycle = getCycleById(cycleId);
+  if (!cycle) return bbWeeks;
+  const totalWeeks = Math.max(1, Math.min(52, hybrid.weeksOverride ?? cycle.meta.weeks ?? program.meta.weeks ?? 4));
+  const wm = hybrid.workMax;
+  // hybrid.workMax называет становую «deadlift», lmsCycleToSchedule ждёт «dead».
+  const plWeeks = lmsCycleUserWeeks(
+    cycleId,
+    cycle,
+    { squat: wm?.squat, bench: wm?.bench, dead: wm?.deadlift },
+    (weekNumber) =>
+      hybridPlDowBySession(hybrid, cycle.meta.sessionsPerWeek ?? program.meta.daysPerWeek ?? 3, weekNumber),
+    totalWeeks,
+  );
+  if (plWeeks.length === 0) return bbWeeks;
+
+  const bbByWeek = new Map<number, UserWeek>();
+  for (const week of bbWeeks) bbByWeek.set(week.week, week);
+  const plByWeek = new Map<number, UserWeek>();
+  for (const week of plWeeks) plByWeek.set(week.week, week);
+  const weekNumbers = [...new Set([...bbByWeek.keys(), ...plByWeek.keys()])].sort((a, b) => a - b);
+  return weekNumbers.map((weekNumber) => {
+    const bb = bbByWeek.get(weekNumber);
+    const pl = plByWeek.get(weekNumber);
+    const phaseWeek = pl ?? bb;
+    return {
+      week: weekNumber,
+      phase: phaseWeek?.phase ?? 'accumulation',
+      deload: phaseWeek?.deload ?? false,
+      ...(bb?.note !== undefined ? { note: bb.note } : {}),
+      sessions: [...(bb?.sessions ?? []), ...(pl?.sessions ?? [])],
+    };
+  });
+}
+
+/** Недели для табличных экспортов: ББ/ARM/COMBAT/EMBEDDED-HYBRID, затем merged-hybrid,
+ *  затем custom-PL (только без LMS-ссылки), затем LMS-цикл. У LMS-программы customWeeks —
+ *  устаревший скелет/оверлей и не должен подменять недели цикла (та же логика, что в
+ *  validateProgram/syncProgramMetaWithBody). */
 function tableWeeks(program: UserProgram): UserWeek[] {
+  if (program.hybrid && !program.bb && !program.arm && !program.combat) {
+    return hybridMergedUserWeeks(program);
+  }
   const weeks = programWeeks(program);
   if (weeks.length > 0) return weeks;
   if (program.pl?.sourceCycleId) return lmsWeeksAsUserWeeks(program);
@@ -206,74 +277,61 @@ function saveTextWeb(filename: string, text: string, mime: string, bom = false):
 }
 
 /**
- * CSV строки программы: Неделя, День, Упражнение, Группа, Сеты×Повт, RIR, кг, %1RM, tempo, rest, superset.
- *
- * «Сессия» — 1-based индекс сессии внутри недели (для ПЛ — индекс дня).
- * «Блок» — только для компактных ПЛ-строк: 1-based индекс упражнения внутри дня.
- * ББ-строки (одна строка = подход) оставляют «Блок» пустым.
+ * Колонки табличного экспорта. Первые 18 — исторический контракт CSV/XLSX
+ * (порядок и названия не меняются). Дополнительные колонки добавляются в конец
+ * и только когда в выгружаемых данных есть соответствующее поле: старые
+ * 18-колоночные файлы и тесты остаются совместимыми, а импорт читает новые
+ * колонки опционально (по заголовку).
  */
-export function buildProgramCsv(program: UserProgram, opts?: { week?: number }): string {
-  const headers = [
-    'Неделя',
-    'Фаза',
-    'День',
-    'Упражнение',
-    'Группа',
-    'Сеты',
-    'Повт',
-    'RIR',
-    'кг',
-    '%1RM',
-    'Скорость м/с',
-    'Темп',
-    'Отдых с',
-    'Суперсет',
-    'Техника',
-    'Комментарий',
-    'Сессия',
-    'Блок',
-  ];
-  const lines: string[] = [headers.map(escCsv).join(',')];
-  const weeks = exportTableWeeks(program, opts?.week);
-  // fallback PL customWeeks (только свой цикл без sourceCycleId)
-  const fallbackPlWeeks = customPlWeeks(program);
-  if (weeks.length === 0 && fallbackPlWeeks.length) {
-    for (const w of fallbackPlWeeks) {
-      if (opts?.week && w.week !== opts.week) continue;
-      const exportWeek = opts?.week ? 1 : w.week;
-      for (const [dayIndex, d] of w.days.entries()) {
-        for (const [exerciseIndex, ex] of d.exercises.entries()) {
-          for (const st of ex.sets) {
-            lines.push(
-              [
-                exportWeek,
-                w.phase + (w.deload ? ' (deload)' : ''),
-                d.name,
-                ex.name,
-                ex.muscle || ex.lift,
-                st.sets,
-                st.reps,
-                st.rir ?? '',
-                '',
-                typeof st.pct === 'number' ? pctToPercent(st.pct) : '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                dayIndex + 1,
-                exerciseIndex + 1,
-              ]
-                .map(escCsv)
-                .join(','),
-            );
-          }
-        }
-      }
-    }
-    return lines.join('\n');
-  }
+interface ExportColumn {
+  key: string;
+  header: string;
+  /** Заголовок для XLSX, если отличается от CSV («Скорость м/с» ↔ «м/с»). */
+  xlsxHeader?: string;
+  width: number;
+}
+
+const BASE_EXPORT_COLUMNS: ExportColumn[] = [
+  { key: 'week', header: 'Неделя', width: 7 },
+  { key: 'phase', header: 'Фаза', width: 14 },
+  { key: 'day', header: 'День', width: 14 },
+  { key: 'exercise', header: 'Упражнение', width: 24 },
+  { key: 'muscle', header: 'Группа', width: 12 },
+  { key: 'sets', header: 'Сеты', width: 5 },
+  { key: 'reps', header: 'Повт', width: 6 },
+  { key: 'rir', header: 'RIR', width: 5 },
+  { key: 'weight', header: 'кг', width: 6 },
+  { key: 'pct', header: '%1RM', width: 6 },
+  { key: 'velocity', header: 'Скорость м/с', xlsxHeader: 'м/с', width: 6 },
+  { key: 'tempo', header: 'Темп', width: 8 },
+  { key: 'rest', header: 'Отдых с', width: 7 },
+  { key: 'superset', header: 'Суперсет', width: 8 },
+  { key: 'technique', header: 'Техника', width: 10 },
+  { key: 'comment', header: 'Комментарий', width: 24 },
+  { key: 'session', header: 'Сессия', width: 7 },
+  { key: 'block', header: 'Блок', width: 6 },
+];
+
+const OPTIONAL_EXPORT_COLUMNS: ExportColumn[] = [
+  { key: 'dayOfWeek', header: 'День недели', width: 10 },
+  { key: 'weekNote', header: 'Заметка недели', width: 24 },
+  { key: 'sessionNote', header: 'Заметка сессии', width: 24 },
+  { key: 'sessionWarmup', header: 'Разминка сессии', width: 24 },
+  { key: 'sessionCooldown', header: 'Заминка сессии', width: 24 },
+  { key: 'sessionMin', header: 'Длительность мин', width: 10 },
+  { key: 'holdSeconds', header: 'Холд с', width: 7 },
+  { key: 'setKind', header: 'Тип сета', width: 10 },
+  { key: 'weightMode', header: 'Режим веса', width: 10 },
+  { key: 'deloadApplied', header: 'Делод применён', width: 10 },
+  { key: 'isBodyweight', header: 'Свой вес', width: 8 },
+  { key: 'warmupActivator', header: 'Разминочный активатор', width: 10 },
+];
+
+type TableRow = Record<string, string | number>;
+
+/** Строка таблицы в форме, независимой от финального набора колонок. */
+function bbTableRows(weeks: UserWeek[]): TableRow[] {
+  const rows: TableRow[] = [];
   for (const w of weeks) {
     for (const [sessionIndex, s] of w.sessions.entries()) {
       for (const b of s.blocks) {
@@ -281,33 +339,131 @@ export function buildProgramCsv(program: UserProgram, opts?: { week?: number }):
         for (const st of b.sets) {
           const pct = typeof (st as any).pctOf1RM === 'number' ? pctToPercent((st as any).pctOf1RM) : '';
           const vel = typeof (st as any).velocityMs === 'number' ? (st as any).velocityMs : '';
-          lines.push(
-            [
-              w.week,
-              w.phase + (w.deload ? ' (deload)' : ''),
-              s.name,
-              b.exerciseName,
-              b.muscle,
-              b.sets.length,
-              st.reps,
-              st.rir,
-              typeof st.weight === 'number' ? st.weight : '',
-              pct,
-              vel,
-              st.tempo || b.tempoSpec || '',
-              st.restSec ?? '',
-              b.supersetWith ? 'да' : '',
-              effectiveSetTechniques(st).join('/'),
-              blockNote(b),
-              sessionIndex + 1,
-              '',
-            ]
-              .map(escCsv)
-              .join(','),
-          );
+          const hold =
+            typeof st.holdSeconds === 'number' && Number.isFinite(st.holdSeconds) && st.holdSeconds > 0
+              ? st.holdSeconds
+              : '';
+          rows.push({
+            week: w.week,
+            phase: w.phase + (w.deload ? ' (deload)' : ''),
+            day: s.name,
+            exercise: b.exerciseName,
+            muscle: b.muscle,
+            sets: b.sets.length,
+            reps: st.reps,
+            rir: typeof st.rir === 'number' ? st.rir : '',
+            weight: typeof st.weight === 'number' ? st.weight : '',
+            pct,
+            velocity: vel,
+            tempo: st.tempo || b.tempoSpec || '',
+            rest: st.restSec ?? '',
+            superset: b.supersetWith ? 'да' : '',
+            technique: effectiveSetTechniques(st).join('/'),
+            comment: blockNote(b),
+            session: sessionIndex + 1,
+            block: '',
+            dayOfWeek: typeof s.dayOfWeek === 'number' ? s.dayOfWeek : '',
+            weekNote: typeof w.note === 'string' ? w.note : '',
+            sessionNote: typeof s.note === 'string' ? s.note : '',
+            sessionWarmup: typeof s.warmup === 'string' ? s.warmup : '',
+            sessionCooldown: typeof s.cooldown === 'string' ? s.cooldown : '',
+            sessionMin: typeof s.estimatedMin === 'number' && Number.isFinite(s.estimatedMin) ? s.estimatedMin : '',
+            holdSeconds: hold,
+            setKind: typeof st.setKind === 'string' && st.setKind ? st.setKind : '',
+            weightMode: typeof st.weightMode === 'string' && st.weightMode ? st.weightMode : '',
+            deloadApplied: w.deloadApplied === true ? 'да' : w.deloadApplied === false ? 'нет' : '',
+            isBodyweight: b.isBodyweight === true ? 'да' : b.isBodyweight === false ? 'нет' : '',
+            warmupActivator: b.warmupActivator === true ? 'да' : '',
+          });
         }
       }
     }
+  }
+  return rows;
+}
+
+/** Строки fallback-ПЛ (customWeeks): одна строка = `sets` подходов упражнения. */
+function plTableRows(weeks: PLWeek[], opts?: { week?: number }): TableRow[] {
+  const rows: TableRow[] = [];
+  for (const w of weeks) {
+    if (opts?.week && w.week !== opts.week) continue;
+    const exportWeek = opts?.week ? 1 : w.week;
+    for (const [dayIndex, d] of w.days.entries()) {
+      for (const [exerciseIndex, ex] of d.exercises.entries()) {
+        for (const st of ex.sets) {
+          rows.push({
+            week: exportWeek,
+            phase: w.phase + (w.deload ? ' (deload)' : ''),
+            day: d.name,
+            exercise: ex.name,
+            muscle: ex.muscle || ex.lift,
+            sets: st.sets,
+            reps: st.reps,
+            rir: st.rir ?? '',
+            weight: '',
+            pct: typeof st.pct === 'number' ? pctToPercent(st.pct) : '',
+            velocity: '',
+            tempo: '',
+            rest: '',
+            superset: '',
+            technique: '',
+            comment: ex.note ?? '',
+            session: dayIndex + 1,
+            block: exerciseIndex + 1,
+            dayOfWeek: typeof d.dayOfWeek === 'number' ? d.dayOfWeek : '',
+            weekNote: '',
+            sessionNote: '',
+            sessionWarmup: '',
+            sessionCooldown: '',
+            sessionMin: '',
+            holdSeconds: '',
+            setKind: '',
+            weightMode: '',
+            deloadApplied: w.deloadApplied === true ? 'да' : w.deloadApplied === false ? 'нет' : '',
+            isBodyweight: '',
+          });
+        }
+      }
+    }
+  }
+  return rows;
+}
+
+/**
+ * Общая таблица для CSV/XLSX: базовые 18 колонок + опциональные (только если
+ * в строках есть значение). Опциональная колонка пишется в конец, поэтому
+ * позиции базовых колонок неизменны.
+ */
+function buildProgramTable(
+  program: UserProgram,
+  opts?: { week?: number },
+): { columns: ExportColumn[]; rows: TableRow[] } {
+  const weeks = exportTableWeeks(program, opts?.week);
+  const fallbackPlWeeks = customPlWeeks(program);
+  const rows = weeks.length === 0 && fallbackPlWeeks.length ? plTableRows(fallbackPlWeeks, opts) : bbTableRows(weeks);
+  const activeOptional = OPTIONAL_EXPORT_COLUMNS.filter((col) =>
+    rows.some((row) => {
+      const value = row[col.key];
+      return value !== undefined && value !== null && value !== '';
+    }),
+  );
+  return { columns: [...BASE_EXPORT_COLUMNS, ...activeOptional], rows };
+}
+
+/**
+ * CSV строки программы: Неделя, Фаза, День, Упражнение, Группа, Сеты, Повт, RIR, кг, %1RM,
+ * Скорость м/с, Темп, Отдых с, Суперсет, Техника, Комментарий, Сессия, Блок (+ опциональные
+ * колонки холда/setKind/режима веса/дня недели/заметок/делода/собственного веса в конце).
+ *
+ * «Сессия» — 1-based индекс сессии внутри недели (для ПЛ — индекс дня).
+ * «Блок» — только для компактных ПЛ-строк: 1-based индекс упражнения внутри дня.
+ * ББ-строки (одна строка = подход) оставляют «Блок» пустым.
+ */
+export function buildProgramCsv(program: UserProgram, opts?: { week?: number }): string {
+  const { columns, rows } = buildProgramTable(program, opts);
+  const lines: string[] = [columns.map((col) => escCsv(col.header)).join(',')];
+  for (const row of rows) {
+    lines.push(columns.map((col) => escCsv(row[col.key] ?? '')).join(','));
   }
   return lines.join('\n');
 }
@@ -325,111 +481,14 @@ export async function downloadCsv(filename: string, csv: string): Promise<ApkSha
 
 /** XLSX (настоящий бинарник через xlsx lib). Лист "Программа" + лист "Сводка объёма". */
 export function buildProgramXlsx(program: UserProgram, level?: string, opts?: { week?: number }): Uint8Array {
-  const headers = [
-    'Неделя',
-    'Фаза',
-    'День',
-    'Упражнение',
-    'Группа',
-    'Сеты',
-    'Повт',
-    'RIR',
-    'кг',
-    '%1RM',
-    'м/с',
-    'Темп',
-    'Отдых с',
-    'Суперсет',
-    'Техника',
-    'Комментарий',
-    'Сессия',
-    'Блок',
+  const { columns, rows: tableRows } = buildProgramTable(program, opts);
+  const rows: (string | number)[][] = [
+    columns.map((col) => col.xlsxHeader ?? col.header),
+    ...tableRows.map((row) => columns.map((col) => row[col.key] ?? '')),
   ];
-  const rows: (string | number)[][] = [headers];
-  const weeks = exportTableWeeks(program, opts?.week);
-  const fallbackPlWeeks = customPlWeeks(program);
-  if (weeks.length === 0 && fallbackPlWeeks.length) {
-    for (const w of fallbackPlWeeks) {
-      if (opts?.week && w.week !== opts.week) continue;
-      const exportWeek = opts?.week ? 1 : w.week;
-      for (const [dayIndex, d] of w.days.entries())
-        for (const [exerciseIndex, ex] of d.exercises.entries())
-          for (const st of ex.sets) {
-            rows.push([
-              exportWeek,
-              w.phase + (w.deload ? ' (deload)' : ''),
-              d.name,
-              ex.name,
-              ex.muscle || ex.lift,
-              st.sets,
-              st.reps,
-              st.rir ?? '',
-              '',
-              typeof st.pct === 'number' ? pctToPercent(st.pct) : '',
-              '',
-              '',
-              '',
-              '',
-              '',
-              '',
-              dayIndex + 1,
-              exerciseIndex + 1,
-            ]);
-          }
-    }
-  } else {
-    for (const w of weeks)
-      for (const [sessionIndex, s] of w.sessions.entries())
-        for (const b of s.blocks) {
-          if (!b.exerciseName) continue;
-          for (const st of b.sets) {
-            const pct = typeof (st as any).pctOf1RM === 'number' ? pctToPercent((st as any).pctOf1RM) : '';
-            const vel = typeof (st as any).velocityMs === 'number' ? (st as any).velocityMs : '';
-            rows.push([
-              w.week,
-              w.phase + (w.deload ? ' (deload)' : ''),
-              s.name,
-              b.exerciseName,
-              b.muscle,
-              b.sets.length,
-              st.reps as any,
-              st.rir,
-              typeof st.weight === 'number' ? st.weight : '',
-              pct,
-              vel,
-              st.tempo || b.tempoSpec || '',
-              st.restSec ?? '',
-              b.supersetWith ? 'да' : '',
-              effectiveSetTechniques(st).join('/'),
-              blockNote(b),
-              sessionIndex + 1,
-              '',
-            ]);
-          }
-        }
-  }
   const ws = XLSX.utils.aoa_to_sheet(rows);
-  // Ширины колонок
-  ws['!cols'] = [
-    { wch: 7 },
-    { wch: 14 },
-    { wch: 14 },
-    { wch: 24 },
-    { wch: 12 },
-    { wch: 5 },
-    { wch: 6 },
-    { wch: 5 },
-    { wch: 6 },
-    { wch: 6 },
-    { wch: 6 },
-    { wch: 8 },
-    { wch: 7 },
-    { wch: 8 },
-    { wch: 10 },
-    { wch: 24 },
-    { wch: 7 },
-    { wch: 6 },
-  ];
+  // Ширины колонок (в порядке columns; опциональные — в конце)
+  ws['!cols'] = columns.map((col) => ({ wch: col.width }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Программа');
   // Лист сводки объёма
@@ -490,6 +549,8 @@ export function buildProgramJsonForCoach(program: UserProgram, level?: string): 
   }
   const payload = {
     meta: program.meta,
+    /** Развёрнутые недели любого направления (bb/arm/combat/PL LMS/hybrid merged). */
+    weeks: exportTableWeeks(program),
     bb: program.bb
       ? { weeks: program.bb.weeks, progression: program.bb.progression, constraints: program.bb.constraints }
       : undefined,
@@ -572,7 +633,8 @@ export function buildProgramPrintHtmlFile(program: UserProgram, level?: string, 
                     typeof (st as any).setKind === 'string' && (st as any).setKind !== 'normal'
                       ? ` [${(st as any).setKind}]`
                       : '';
-                  return `${st.reps}×${wStr}${pctStr}${velStr} RIR${st.rir}${st.tempo ? ` ${st.tempo}` : ''}${techStr}${holdStr}${setKind}`;
+                  const rirStr = typeof st.rir === 'number' && Number.isFinite(st.rir) ? ` RIR${st.rir}` : '';
+                  return `${st.reps}×${wStr}${pctStr}${velStr}${rirStr}${st.tempo ? ` ${st.tempo}` : ''}${techStr}${holdStr}${setKind}`;
                 })
                 .join(' | ');
               const sup = b.supersetWith ? ' ⊕' : '';
@@ -614,6 +676,11 @@ export function buildProgramPrintHtmlFile(program: UserProgram, level?: string, 
           .join('')
       : '';
 
+  const metaNotes =
+    typeof program.meta.notes === 'string' && program.meta.notes.trim()
+      ? `<div class="meta" style="white-space:pre-wrap"><strong>Заметки:</strong> ${escHtml(program.meta.notes)}</div>`
+      : '';
+
   return `<!doctype html><html><head><meta charset="utf-8"><title>${title} — печать</title><style>
     body{font-family:Inter,system-ui,Arial,sans-serif;max-width:900px;margin:0 auto;padding:16px;color:#111}
     h1{font-size:20px;margin:0 0 8px}
@@ -623,6 +690,7 @@ export function buildProgramPrintHtmlFile(program: UserProgram, level?: string, 
     </style></head><body>
     <h1>${title}</h1>
     <div class="meta">${escHtml(program.meta.goal)} · ${escHtml(program.meta.level)} · ${program.meta.daysPerWeek}д/нед · ${program.meta.weeks}нед · ${escHtml(program.meta.direction)} ${program.meta.cycleLength ? `· cycle ${program.meta.cycleLength}д` : ''} ${program.meta.specialization?.length ? `· спец ${escHtml(program.meta.specialization.join(','))}` : ''}</div>
+    ${metaNotes}
     ${volRows ? `<h3>Сводка объёма (effective, пик/нед)</h3><table border="1" cellpadding="4" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:#f9fafb"><th>Мышца</th><th>Пик</th><th>MEV/MAV/MRV</th><th></th></tr></thead><tbody>${volRows}</tbody></table>` : ''}
     ${weeksHtml || fallbackPl || '<p>Нет недель</p>'}
     <footer style="margin-top:18px;font-size:11px;color:#9ca3af">Сгенерировано BodyBuildHealth · ${new Date().toLocaleString('ru-RU')}</footer>
@@ -635,21 +703,28 @@ export async function downloadHtml(filename: string, html: string): Promise<ApkS
   return saveTextWeb(name, html, 'text/html;charset=utf-8', true);
 }
 
-/** QR payload: минимальный JSON для импорта (id + title + weeks hash). Для реального QR — передать в qrcode lib. */
+/** Детерминированный FNV-1a 32-bit hex (проверка целостности payload QR). */
+function fnv1aHex(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+/** QR payload: минимальный JSON для импорта (id + title + weeks + hash). Для реального QR — передать в qrcode lib. */
 export function buildProgramQrPayload(program: UserProgram): string {
+  const serialized = JSON.stringify(program);
+  const tableWeekCount = tableWeeks(program).length;
   const payload = {
     v: 1,
     id: program.meta.id,
     title: program.meta.title,
-    weeks:
-      program.bb?.weeks?.length ??
-      program.arm?.weeks?.length ??
-      program.combat?.weeks?.length ??
-      program.pl?.customWeeks?.length ??
-      program.hybrid?.bbWeeks?.length ??
-      0,
+    // Для custom-PL UserWeek нет — оставляем счётчик его customWeeks.
+    weeks: tableWeekCount > 0 ? tableWeekCount : (program.pl?.customWeeks?.length ?? 0),
     direction: program.meta.direction,
-    hash: String(JSON.stringify(program).length % 100000), // cheap hash, для проверки целостности
+    hash: fnv1aHex(serialized),
   };
   return JSON.stringify(payload);
 }

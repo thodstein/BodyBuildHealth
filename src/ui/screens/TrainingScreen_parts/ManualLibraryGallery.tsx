@@ -219,23 +219,25 @@ export const ManualLibraryGallery: React.FC<Props> = ({
     }
   });
 
-  const toggleBbFav = (id: string) => {
-    setBbFavs((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      try {
-        localStorage.setItem(MANUAL_STORAGE_KEYS.PROGRAM_FAV, JSON.stringify(next));
-      } catch {}
+  // Запись избранного — вне state-апдейтера и с проверкой результата: при квоте/приватном
+  // режиме звезда не должна «загораться» и молча теряться после перезагрузки.
+  const toggleFav = (current: string[], id: string, storageKey: string): string[] | null => {
+    const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
       return next;
-    });
+    } catch {
+      setBridgeMsg('⚠ Не удалось сохранить избранное — локальное хранилище недоступно');
+      return null;
+    }
+  };
+  const toggleBbFav = (id: string) => {
+    const next = toggleFav(bbFavs, id, MANUAL_STORAGE_KEYS.PROGRAM_FAV);
+    if (next) setBbFavs(next);
   };
   const togglePlFav = (id: string) => {
-    setPlFavs((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      try {
-        localStorage.setItem(MANUAL_STORAGE_KEYS.CYCLE_FAV, JSON.stringify(next));
-      } catch {}
-      return next;
-    });
+    const next = toggleFav(plFavs, id, MANUAL_STORAGE_KEYS.CYCLE_FAV);
+    if (next) setPlFavs(next);
   };
 
   const filteredBB = useMemo(() => {
@@ -262,9 +264,11 @@ export const ManualLibraryGallery: React.FC<Props> = ({
     if (level !== 'all') arr = arr.filter((c: any) => plCycleMatchesLevel(c.meta.level, level));
     arr = arr.filter((c: any) => matchesDays(c.meta.sessionsPerWeek, days));
     if (favOnly) arr = arr.filter((c: any) => plFavs.includes(c.meta.id));
-    if (tab === 'pl' && goal !== 'all') arr = arr.filter((c: any) => plCycleMatchesGoal(c.meta.period, goal));
+    // Цель применяется к ПЛ всегда: иначе счётчик на вкладке ПЛ и сам список
+    // менялись при переключении вкладок (фильтр действовал только на активной).
+    if (goal !== 'all') arr = arr.filter((c: any) => plCycleMatchesGoal(c.meta.period, goal));
     return arr as SRCycleTemplate[];
-  }, [plCycles, search, level, days, favOnly, plFavs, tab, goal]);
+  }, [plCycles, search, level, days, favOnly, plFavs, goal]);
 
   const filteredArm = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -376,6 +380,17 @@ export const ManualLibraryGallery: React.FC<Props> = ({
     .map((id) => (plCycles as any[]).find((c: any) => c.meta.id === id))
     .filter(Boolean) as SRCycleTemplate[];
 
+  // Цель (ББ/ПЛ-шкала) не применима к арм/ТА/кардио/единоборствам: на этих
+  // вкладках прячем селект и не считаем цель активным фильтром, иначе счётчик
+  // «акт.» и список расходились. Значение сохраняется и вернётся на ББ/ПЛ.
+  const goalApplies = tab === 'bb' || tab === 'pl';
+  const activeFilterCount =
+    (search.trim() ? 1 : 0) +
+    (level !== 'all' ? 1 : 0) +
+    (goalApplies && goal !== 'all' ? 1 : 0) +
+    (days !== 'all' ? 1 : 0) +
+    (favOnly ? 1 : 0);
+
   return (
     <div className="train-manlib lib-manlib" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <ManualHeader
@@ -436,6 +451,18 @@ export const ManualLibraryGallery: React.FC<Props> = ({
               // Сравнение живёт в рамках одного раздела: иначе выбранные ББ-шаблоны
               // оставались «2/2» на вкладке ПЛ и карточка сравнения не рисовалась.
               setCompareIds([]);
+              // Активные фильтры переносятся на новую вкладку — раскрываем панель,
+              // иначе «пустая» вкладка без видимого поиска выглядит как баг.
+              const nextGoalApplies = t.id === 'bb' || t.id === 'pl';
+              if (
+                search.trim() ||
+                level !== 'all' ||
+                (nextGoalApplies && goal !== 'all') ||
+                days !== 'all' ||
+                favOnly
+              ) {
+                setShowFilters(true);
+              }
             }}
             style={{
               padding: '8px 6px',
@@ -458,51 +485,41 @@ export const ManualLibraryGallery: React.FC<Props> = ({
       </div>
 
       {/* Фильтры (сворачиваются — шаблоны должны быть видны сразу) */}
-      {(() => {
-        const activeFilters =
-          (search.trim() ? 1 : 0) +
-          (level !== 'all' ? 1 : 0) +
-          (goal !== 'all' ? 1 : 0) +
-          (days !== 'all' ? 1 : 0) +
-          (favOnly ? 1 : 0);
-        return (
-          <button
-            className="lib-filter-toggle"
-            aria-expanded={showFilters}
-            aria-label={showFilters ? 'Скрыть фильтры' : 'Показать фильтры'}
-            onClick={() => setShowFilters((v) => !v)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 8,
-              width: '100%',
-              padding: '10px 12px',
-              borderRadius: 10,
-              fontSize: 12,
-              fontWeight: 800,
-              cursor: 'pointer',
-              minHeight: 44,
-              border: '1px solid rgba(255,255,255,0.10)',
-              background: 'rgba(255,255,255,0.04)',
-              color: '#fff',
-            }}
-          >
-            <span>
-              {showFilters ? '▾' : '▸'} 🎛 Фильтры{activeFilters > 0 ? ` · ${activeFilters} акт.` : ''}
-            </span>
-            <span style={{ fontSize: 11, fontWeight: 600, color: '#00e68a' }}>
-              {filteredBB.length +
-                filteredPL.length +
-                filteredArm.length +
-                filteredSS.length +
-                filteredCardio.length +
-                filteredCombat.length}{' '}
-              показано
-            </span>
-          </button>
-        );
-      })()}
+      <button
+        className="lib-filter-toggle"
+        aria-expanded={showFilters}
+        aria-label={showFilters ? 'Скрыть фильтры' : 'Показать фильтры'}
+        onClick={() => setShowFilters((v) => !v)}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          width: '100%',
+          padding: '10px 12px',
+          borderRadius: 10,
+          fontSize: 12,
+          fontWeight: 800,
+          cursor: 'pointer',
+          minHeight: 44,
+          border: '1px solid rgba(255,255,255,0.10)',
+          background: 'rgba(255,255,255,0.04)',
+          color: '#fff',
+        }}
+      >
+        <span>
+          {showFilters ? '▾' : '▸'} 🎛 Фильтры{activeFilterCount > 0 ? ` · ${activeFilterCount} акт.` : ''}
+        </span>
+        <span style={{ fontSize: 11, fontWeight: 600, color: '#00e68a' }}>
+          {filteredBB.length +
+            filteredPL.length +
+            filteredArm.length +
+            filteredSS.length +
+            filteredCardio.length +
+            filteredCombat.length}{' '}
+          показано
+        </span>
+      </button>
       <div
         className="lib-filters"
         style={{ ...CARD, padding: 10, display: showFilters ? 'flex' : 'none', flexDirection: 'column', gap: 8 }}
@@ -538,20 +555,22 @@ export const ManualLibraryGallery: React.FC<Props> = ({
               fontSize: 12,
             }}
           />
-          <EditorPopupSelect
-            value={goal}
-            options={GOAL_OPTS_BB}
-            onChange={(v) => setGoal(v)}
-            ariaLabel="Цель программы"
-            title="Цель программы"
-            buttonStyle={{
-              background: 'rgba(255,255,255,0.06)',
-              border: '1px solid rgba(255,255,255,0.12)',
-              borderRadius: 10,
-              padding: '8px 10px',
-              fontSize: 12,
-            }}
-          />
+          {goalApplies && (
+            <EditorPopupSelect
+              value={goal}
+              options={GOAL_OPTS_BB}
+              onChange={(v) => setGoal(v)}
+              ariaLabel="Цель программы"
+              title="Цель программы"
+              buttonStyle={{
+                background: 'rgba(255,255,255,0.06)',
+                border: '1px solid rgba(255,255,255,0.12)',
+                borderRadius: 10,
+                padding: '8px 10px',
+                fontSize: 12,
+              }}
+            />
+          )}
           <EditorPopupSelect
             value={days}
             options={DAYS_OPTS}
@@ -583,7 +602,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
             ⭐ {favOnly ? 'Избранное' : 'Все'}
           </button>
         </div>
-        {(search || level !== 'all' || goal !== 'all' || days !== 'all' || favOnly) && (
+        {activeFilterCount > 0 && (
           <button
             onClick={() => {
               setSearch('');
@@ -685,6 +704,7 @@ export const ManualLibraryGallery: React.FC<Props> = ({
         !search &&
         !favOnly &&
         level === 'all' &&
+        goal === 'all' &&
         days === 'all' &&
         (recommendedPL as any[]).length > 0 && (
           <div className="lib-rec">
