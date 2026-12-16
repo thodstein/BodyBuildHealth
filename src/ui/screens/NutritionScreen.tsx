@@ -33,21 +33,11 @@ import {
 import {
   IndividualPlan,
   NutritionPlanScope,
+  PlanReportTab,
+  NutritionPeriodizationTab,
 } from './NutritionScreen_parts/IndividualPlan';
-const PlanReportTab = lazy(() =>
-  import('./NutritionScreen_parts/IndividualPlan').then((m) => ({ default: m.PlanReportTab })),
-);
-const NutritionPeriodizationTab = lazy(() =>
-  import('./NutritionScreen_parts/IndividualPlan').then((m) => ({ default: m.NutritionPeriodizationTab })),
-);
-const OrganLoadCalculator = lazy(() =>
-  import('./NutritionScreen_parts/IndividualPlan/OrganLoadCalculator').then((m) => ({
-    default: m.OrganLoadCalculator,
-  })),
-);
-const PeakWeekTab = lazy(() =>
-  import('./NutritionScreen_parts/IndividualPlan/PeakWeekTab').then((m) => ({ default: m.PeakWeekTab })),
-);
+import { OrganLoadCalculator } from './NutritionScreen_parts/IndividualPlan/OrganLoadCalculator';
+import { PeakWeekTab } from './NutritionScreen_parts/IndividualPlan/PeakWeekTab';
 import {
   readPlanTargets,
   PLAN_TARGETS_EVENT,

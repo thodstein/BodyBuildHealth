@@ -251,6 +251,7 @@ export interface ProteinKidneyResult {
   albuminuriaCategory: AlbuminuriaCategory;
   uacrMgMmol?: number;
   uacrMgG?: number;
+  upcrMgMmol?: number;
   albuminuriaSource: 'uacr' | 'microalbumin' | 'protein' | 'dipstick' | 'none';
 
   urineOsmolality?: number;
@@ -456,7 +457,8 @@ export function ckdEpi2021CrCys(creatinineUmolL: number, cystatinCMgL: number, a
   }
   const scr = creatinineUmolL / 88.4;
   const kappa = sex === 'female' ? 0.7 : 0.9;
-  const alpha = sex === 'female' ? -0.241 : -0.302;
+  // Inker et al., NEJM 2021 Table S7 (CKD-EPI 2021 Cr-CysC race-free)
+  const alpha = sex === 'female' ? -0.219 : -0.144;
   const s = cystatinCMgL / 0.8;
   const femaleFactor = sex === 'female' ? 0.963 : 1;
   return (
@@ -1225,6 +1227,7 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
 
   // ── Альбуминурия / протеинурия ───────────────────────────────────────────
   let uacrMgMmol = uacrInput;
+  let upcrMgMmol: number | undefined;
   let albuminuriaSource: 'uacr' | 'microalbumin' | 'protein' | 'dipstick' | 'none' = 'none';
   if (uacrMgMmol != null && uacrMgMmol >= 0) {
     albuminuriaSource = 'uacr';
@@ -1232,17 +1235,23 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
     uacrMgMmol = microalbuminMgL / urineCreatinineMmolL;
     albuminuriaSource = 'microalbumin';
   } else if (urineProteinGL != null && urineCreatinineMmolL != null && urineCreatinineMmolL > 0) {
-    uacrMgMmol = (urineProteinGL * 1000) / urineCreatinineMmolL;
+    upcrMgMmol = (urineProteinGL * 1000) / urineCreatinineMmolL;
     albuminuriaSource = 'protein';
   }
-  let albuminuriaCategory = classifyAlbuminuria(uacrMgMmol);
-  if (albuminuriaCategory === 'unknown' && proteinuriaScore != null) {
-    // По тест-полоске категорию A ставить нельзя (нет креатинина мочи),
-    // но сам факт протеинурии уже ограничивает потолок белка.
+  let albuminuriaCategory: AlbuminuriaCategory =
+    albuminuriaSource === 'protein' && upcrMgMmol != null
+      ? upcrMgMmol < 15
+        ? 'A1'
+        : upcrMgMmol <= 50
+          ? 'A2'
+          : 'A3'
+      : classifyAlbuminuria(uacrMgMmol);
+  if (albuminuriaCategory === 'unknown' && proteinuriaScore != null && uacrOk && upOk && microOk) {
+    // По тест-полоске без UACR/UPCR категорию KDIGO A1 ставить нельзя; но 1+ и выше ограничивают потолок (A2/A3).
     albuminuriaSource = 'dipstick';
     albuminuriaCategory = proteinuriaScore >= 3 ? 'A3' : proteinuriaScore >= 1 ? 'A2' : 'unknown';
   }
-  const hasProteinuriaData = albuminuriaSource !== 'none' || proteinuriaScore != null;
+  const hasProteinuriaData = (albuminuriaSource !== 'none' || proteinuriaScore != null) && uacrOk;
   const uacrMgG = uacrMgMmol != null ? r1(uacrMgMmol * UACR_MG_MMOL_TO_MG_G) : undefined;
 
   // ── Осмолярность мочи / вода ─────────────────────────────────────────────
@@ -1351,7 +1360,9 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
     );
   }
 
-  const hematuria = input.urineEryPerUl != null && input.urineEryPerUl > 3;
+  const urineEry = eryOk ? input.urineEryPerUl : undefined;
+  const urineLeu = leuOk ? input.urineLeuPerUl : undefined;
+  const hematuria = urineEry != null && urineEry > 3;
   if (hematuria && (albuminuriaCategory === 'A2' || albuminuriaCategory === 'A3' || (proteinuriaScore ?? 0) >= 1)) {
     addFlag(
       'hematuria_proteinuria',
@@ -1370,7 +1381,7 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
 
   const infectionSigns =
     (input.urineNitriteScore ?? 0) >= 1 &&
-    ((input.urineLeuPerUl ?? 0) > 10 || (input.urineLeuPerUl == null && (input.urineNitriteScore ?? 0) >= 1));
+    ((urineLeu ?? 0) > 10 || (urineLeu == null && (input.urineNitriteScore ?? 0) >= 1));
   if (infectionSigns) {
     addFlag(
       'uti',
@@ -1738,11 +1749,15 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
       p,
       50,
       p >= 26 ? '#ef4444' : p >= 16 ? '#f97316' : p > 0 ? '#eab308' : '#22c55e',
-      egfrSource === 'ckd-epi'
-        ? 'рассчитана по CKD-EPI 2021'
-        : egfrSource === 'measured'
-          ? 'из лаборатории'
-          : 'нужен креатинин',
+      egfrSource === 'ckd-epi-cr-cys'
+        ? 'рассчитана по CKD-EPI Cr+CysC'
+        : egfrSource === 'ckd-epi-cys'
+          ? 'рассчитана по CKD-EPI CysC'
+          : egfrSource === 'ckd-epi'
+            ? 'рассчитана по CKD-EPI 2021'
+            : egfrSource === 'measured'
+              ? 'из лаборатории'
+              : 'нужен креатинин или цистатин C',
     );
   }
   // Мочевина
@@ -1772,9 +1787,13 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
       p >= 35 ? '#ef4444' : p >= 16 ? '#f97316' : '#22c55e',
       uacrMgMmol != null
         ? `UACR ${r1(uacrMgMmol)} мг/ммоль`
-        : albuminuriaSource === 'dipstick'
-          ? 'по тест-полоске'
-          : 'нужен UACR/UPCR',
+        : upcrMgMmol != null
+          ? `UPCR ${r1(upcrMgMmol)} мг/ммоль`
+          : albuminuriaSource === 'dipstick'
+            ? proteinuriaScore === 0.5
+              ? 'тест-полоска: следы (повторите утром)'
+              : 'по тест-полоске'
+            : 'нужен UACR/UPCR',
     );
   }
   // Концентрация
@@ -2040,6 +2059,7 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
     albuminuriaCategory,
     uacrMgMmol: uacrMgMmol != null ? r1(uacrMgMmol) : undefined,
     uacrMgG,
+    upcrMgMmol: upcrMgMmol != null ? r1(upcrMgMmol) : undefined,
     albuminuriaSource,
 
     urineOsmolality: osm.value,

@@ -152,7 +152,7 @@ export function generateDrugCompatReportPure(input: DrugCompatInput): { interact
   const warnings: string[] = [];
   const meals = Array.isArray(input.dayPlan.meals) ? input.dayPlan.meals : [];
   const allItems = meals.flatMap((m: any) => Array.isArray(m?.items) ? m.items : []);
-  const allFoodNames = allItems.map((it: any) => ({ id: it.id, name: it.name?.toLowerCase() || '' })).join(' ');
+  const allFoodNames = allItems.map((it: any) => `${it.id || ''} ${it.name || ''}`.toLowerCase()).join(' ');
 
   injections.forEach(inj => {
     const t = inj.type?.toLowerCase() || '';

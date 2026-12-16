@@ -37,7 +37,7 @@ export const MhSection: React.FC<{
       )}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.3, textTransform: 'uppercase', color: accent }}>{title}</div>
-        {hint != null && <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', lineHeight: 1.35, marginTop: 1 }}>{hint}</div>}
+        {hint != null && <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', lineHeight: 1.35, marginTop: 1 }}>{hint}</div>}
       </div>
       {right}
     </div>
@@ -220,7 +220,7 @@ export const MhRename: React.FC<{
     )}
     <span style={{ flex: 1, minWidth: 0 }}>
       <span style={{ display: 'block', fontSize: compact ? 10 : 11, fontWeight: 700, lineHeight: 1.3 }}>{title}</span>
-      {desc != null && <span style={{ display: 'block', fontSize: 8, color: 'rgba(255,255,255,0.5)', marginTop: 1 }}>{desc}</span>}
+      {desc != null && <span style={{ display: 'block', fontSize: 10, color: 'rgba(255,255,255,0.55)', marginTop: 1 }}>{desc}</span>}
     </span>
     <span aria-hidden style={{
       width: 42, height: 25, borderRadius: 999, flexShrink: 0, position: 'relative', transition: 'background 0.18s ease',
@@ -256,9 +256,9 @@ export const MhTile: React.FC<{
         borderTopColor: edge, borderRightColor: edge, borderBottomColor: edge, borderLeftColor: accent,
         ...(onClick ? { width: '100%', textAlign: 'left', cursor: 'pointer' } : {}),
       }}>
-      <div style={{ fontSize: 9, fontWeight: 800, color: accent, letterSpacing: 0.4, textTransform: 'uppercase' }}>{label}</div>
+      <div style={{ fontSize: 10, fontWeight: 800, color: accent, letterSpacing: 0.4, textTransform: 'uppercase' }}>{label}</div>
       <div style={{ fontSize: 16, fontWeight: 900, color, lineHeight: 1.2 }}>{value}</div>
-      {sub != null && <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.62)', lineHeight: 1.35 }}>{sub}</div>}
+      {sub != null && <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', lineHeight: 1.35 }}>{sub}</div>}
     </Tag>
   );
 };
@@ -267,7 +267,7 @@ export const MhBar: React.FC<{ v: number; max: number; color: string; label?: st
   const pct = Math.max(4, Math.min(100, Math.round((v / Math.max(1, max)) * 100)));
   return (
     <div style={{ flex: 1 }}>
-      {label && <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.55)', marginBottom: 3, textTransform: 'uppercase', letterSpacing: 0.3 }}>{label}</div>}
+      {label && <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', marginBottom: 3, textTransform: 'uppercase', letterSpacing: 0.3 }}>{label}</div>}
       <div style={{ height: 10, borderRadius: 20, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.06)', overflow: 'hidden' }}>
         <div style={{ width: `${pct}%`, height: '100%', background: color, borderRadius: 20, transition: 'width 0.35s ease' }} />
       </div>

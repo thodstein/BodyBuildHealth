@@ -383,7 +383,7 @@ export const SODIUM_DAY_MG: Record<string, [number, number, number, number, numb
 };
 
 export const KNOWN_CONTRAINDICATIONS = [
-  'kidney', 'heart', 'hypertension', 'diabetes', 'pregnancy', 'lactation', 'pylorus', 'eating_disorder', 'bipolar', 'seizures', 'electrolyte',
+  'kidney', 'heart', 'hypertension', 'diabetes', 'pregnancy', 'lactation', 'pylorus', 'eating_disorder', 'bipolar', 'seizures', 'electrolyte', 'thyroid', 'liver', 'gi_disease', 'diuretic_use',
 ];
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -507,6 +507,10 @@ function hasContraindication(cfg: BBContestPrepConfig, id: string): boolean {
     bipolar: /bipolar|биполяр/,
     seizures: /seizure|обморок|судорог|syncope|epileps|эпилепс/,
     electrolyte: /electrolyte|электролит|гипонатрием|hyp[o]?natr/,
+    thyroid: /thyroid|щитовид|гипотир|гипертир|тирео/,
+    liver: /liver|hepatic|печен|цирроз|гепатит/,
+    gi_disease: /gi.?disease|жкт|крон|язва|ulcer|colit/,
+    diuretic_use: /diuretic|диуретик|фуросемид|торасемид|спиронолакт/,
   };
   const re = patterns[id];
   return re ? list.some(c => re.test(c)) : false;
@@ -583,7 +587,11 @@ export function validateBBContestPrepConfig(
   // ── Принудительные безопасные моды по противопоказаниям ──
   for (const id of KNOWN_CONTRAINDICATIONS) {
     if (!hasContraindication(cfg, id)) continue;
-    const labelMap: Record<string,string> = { kidney:'почки', heart:'сердце', hypertension:'гипертония', diabetes:'диабет', pregnancy:'беременность', lactation:'грудное вскармливание', pylorus:'стритоз', eating_disorder:'РПП', bipolar:'биполярное расстройство', seizures:'судороги', electrolyte:'электролиты' };
+    const labelMap: Record<string,string> = {
+      kidney:'почки', heart:'сердце', hypertension:'гипертония', diabetes:'диабет', pregnancy:'беременность',
+      lactation:'грудное вскармливание', pylorus:'пилоростеноз', eating_disorder:'РПП', bipolar:'биполярное расстройство',
+      seizures:'судороги', electrolyte:'электролиты', thyroid:'щитовидная железа', liver:'печень', gi_disease:'ЖКТ', diuretic_use:'диуретики',
+    };
     const label = labelMap[id] ?? id;
     warnings.push(`⚠ Противопоказание (${label}): агрессивные водные/натриевые манипуляции опасны.`);
     const canonWater = canonicalWaterStrategy(cfg.waterStrategy);
@@ -602,7 +610,10 @@ export function validateBBContestPrepConfig(
     }
   }
   // Диуретик — всегда force stable, даже без явных противопоказаний в списке
-  if (cfg.pedContext?.diuretic) {
+  if (cfg.pedContext?.diuretic || hasContraindication(cfg, 'diuretic_use')) {
+    if (hasContraindication(cfg, 'diuretic_use') && !cfg.pedContext?.diuretic) {
+      forced.pedContext = { ...(cfg.pedContext || {}), diuretic: true };
+    }
     if (canonicalWaterStrategy(cfg.waterStrategy) !== 'stable') {
       forced.waterStrategy = 'stable';
       warnings.push('⛔ Диуретик указан: водная стратегия принудительно «stable» — манипуляции с водой запрещены без врача.');
@@ -2540,6 +2551,10 @@ const PROFESSIONAL_REVIEW_CONDITIONS: Array<{ id: string; label: string; re: Reg
   { id: 'bipolar', label: 'биполярное расстройство', re: /bipolar|биполяр/ },
   { id: 'seizures', label: 'обмороки или судороги', re: /seizure|обморок|судорог|syncope|epileps|эпилепс/ },
   { id: 'electrolyte', label: 'нарушения электролитов', re: /electrolyte|электролит|гипонатрием|hyp[o]?natr/ },
+  { id: 'thyroid', label: 'болезни щитовидной железы', re: /thyroid|щитовид|гипотир|гипертир|тирео/ },
+  { id: 'liver', label: 'заболевания печени', re: /liver|hepatic|печен|цирроз|гепатит/ },
+  { id: 'gi_disease', label: 'заболевания ЖКТ', re: /gi.?disease|жкт|крон|язва|ulcer|colit/ },
+  { id: 'diuretic_use', label: 'приём диуретиков', re: /diuretic|диуретик|фуросемид|торасемид|спиронолакт/ },
 ];
 
 /** Какие условия требуют профессионального сопровождения (requiresReview). */

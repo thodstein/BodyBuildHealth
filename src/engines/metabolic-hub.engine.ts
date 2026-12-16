@@ -151,7 +151,30 @@ export function calcAdaptiveAdjustment(trendKgPerWeek:number, goal: 'cut'|'maint
 }
 
 function computeBMR(input: MetabolicInput){
-  return computeBMRBase(input as any);
+  return computeBMRBase({ ...input, isEnhanced: Boolean(input.onAAS) } as any);
+}
+
+/**
+ * Единая щитовидная + базовая поправка BMR для calcSteps и calcKBJU:
+ * предотвращает двойной штраф (-12% untreatedHypothyroid в computeBMRBase * lab thyroidMult).
+ */
+function computeEffectiveBmr(input: MetabolicInput) {
+  let labThyroidMult = 1;
+  if (typeof input.ft4 === 'number' && input.ft4 > 0) {
+    const ft4Delta = input.ft4 - 17;
+    labThyroidMult = clamp(1 + ft4Delta * 0.022, 0.88, 1.18);
+  } else if (typeof input.tsh === 'number' && input.tsh > 4.5) {
+    labThyroidMult = 0.95;
+  }
+  const bmrBase = computeBMR(input);
+  // computeBMRBase уже умножил на 0.88 при untreatedHypothyroid; не дублируем снижение повторно.
+  const effectiveLabMult =
+    (input as any).untreatedHypothyroid && labThyroidMult < 1
+      ? Math.min(1, labThyroidMult / 0.88)
+      : labThyroidMult;
+  const bmr = Math.round(bmrBase.bmr * effectiveLabMult);
+  const method = bmrBase.method + (effectiveLabMult !== 1 ? `+thyroid×${effectiveLabMult.toFixed(2)}` : '') as any;
+  return { bmr, lean: bmrBase.lean, method, allMethods: bmrBase.allMethods, thyroidMult: labThyroidMult, effectiveLabMult };
 }
 /**
  * AAS-мультипликатор — EXPERIMENTAL, не peer-reviewed!
@@ -306,7 +329,7 @@ export const IR_MARKERS_SHARED_INPUT_NOTE =
 
 // ——— Шаги ——— (MET-модель + персональный TEF + PRO NEAT — Levine 2002)
 export function calcSteps(input: MetabolicInput) {
-  const { bmr } = computeBMR(input);
+  const { bmr } = computeEffectiveBmr(input);
   const { palEff, palBase, trainAdd, cardioAdd } = getEffectivePal(input);
   const pregAdd = pregnancyAdd(input);
   const tdeeNat = Math.round(bmr * palEff) + pregAdd;
@@ -317,14 +340,21 @@ export function calcSteps(input: MetabolicInput) {
   const goalDelta = input.goal === 'cut' ? cutDelta : input.goal === 'bulk' ? bulkDelta : 0;
   const targetNat = tdeeNat + goalDelta;
   const targetAAS = tdeeAAS + goalDelta;
-  // MET шаги: 3.5 MET ходьба 4км/ч, 0.9 MET сидя
-  // kcalPerStep via MET: ккал = MET * weight * hours; шагов 1300/км ~ 0.77м/шаг для 175см
-  const strideM = 0.415 * (input.height/100); // шаг длина
-  const kcalPerStep = 0.04 * (input.weight / 70) * (input.height ? (input.height/175) : 1) * (strideM/0.73);
+  // MET шаги: ~0.04 ккал/шаг при 70 кг и длине шага 0.73 м (без двойного умножения на рост)
+  const strideM = input.height > 0 ? 0.415 * (input.height / 100) : 0.73;
+  const kcalPerStep = 0.04 * (input.weight / 70) * (strideM / 0.73);
   const kcalPerStepClamped = clamp(kcalPerStep, 0.025, 0.07);
   const sedentKcal = Math.round(bmr * 1.20);
-  const stepsNat = Math.round(clamp((targetNat - sedentKcal) / kcalPerStepClamped, 2500, 26000));
-  const stepsAAS = Math.round(clamp(stepsNat * (input.onAAS ? 0.92 : 1), 2500, 26000));
+  // Сушка требует большего NEAT (компенсация метаболической адаптации); набор — без лишних шагов сверх поддержания.
+  const baseStepsKcal = Math.max(80, tdeeNat - sedentKcal);
+  const neatGoalKcal =
+    input.goal === 'cut'
+      ? baseStepsKcal + Math.round(Math.min(180, Math.abs(cutDelta) * 0.2))
+      : input.goal === 'bulk'
+        ? Math.round(baseStepsKcal * 0.9)
+        : baseStepsKcal;
+  const stepsNat = Math.round(clamp(neatGoalKcal / kcalPerStepClamped, 3000, 22000));
+  const stepsAAS = Math.round(clamp(stepsNat * (input.onAAS ? 0.92 : 1), 3000, 22000));
   // TEF персональный если есть макросы, иначе 10% fallback
   let tefNat: number, tefAAS: number;
   if (input.proteinG && input.carbsG && input.fatG) {
@@ -349,7 +379,7 @@ export function calcSteps(input: MetabolicInput) {
   return {
     tdeeNat, tdeeAAS,
     targetNat, targetAAS,
-    stepsNat: Math.min(26000, stepsNat), stepsAAS: Math.min(26000, stepsAAS),
+    stepsNat: Math.min(22000, stepsNat), stepsAAS: Math.min(22000, stepsAAS),
     delta: stepsAAS - stepsNat,
     pal: Math.round(palEff*100)/100,
     kcalPerStep: Math.round(kcalPerStepClamped*1000)/1000,
@@ -400,19 +430,7 @@ export function balanceCarbsAndFat(p: {
 
 // TEF информативный: PAL уже включает ~10% TEF (FAO) — не суммируем повторно к TDEE, показываем для breakdown
 export function calcKBJU(input: MetabolicInput) {
-  // Thyroid-коррекция BMR: Kim 2014 — каждая 1 pmol FT4 ↑BMR ~8%, TSH>4.5 уже в HPA, здесь — FT4
-  let thyroidMult = 1;
-  if (typeof input.ft4 === 'number' && input.ft4 > 0) {
-    // FT4 норма 12-22 pmol, середина 17 → +0% ; <12 → −5..−12%, >22 → +6..+16%
-    const ft4Delta = input.ft4 - 17;
-    thyroidMult = clamp(1 + ft4Delta * 0.022, 0.88, 1.18); // 2.2% на 1 pmol (Kim  ≈8% на 1 SD)
-  } else if (typeof input.tsh === 'number' && input.tsh > 4.5) {
-    thyroidMult = 0.95; // гипотиреоз субклинический −5%
-  }
-  const bmrBase = computeBMR(input);
-  const bmr = Math.round(bmrBase.bmr * thyroidMult);
-  const lean = bmrBase.lean;
-  const method = bmrBase.method + (thyroidMult !== 1 ? `+thyroid×${thyroidMult.toFixed(2)}` : '') as any;
+  const { bmr, lean, method, allMethods, thyroidMult } = computeEffectiveBmr(input);
   const { palEff, palBase, trainAdd, cardioAdd } = getEffectivePal(input);
   let tdeeNat = Math.round(bmr * palEff);
   const mult = aasMult(input, 0.10);
@@ -499,11 +517,17 @@ export function calcKBJU(input: MetabolicInput) {
   // клетчатка 14г/1000ккал
   const fiberNat = Math.round(kcalNatFinal/1000*14);
   const fiberAAS = Math.round(kcalAASFinal/1000*14);
-  // train/rest periodization
-  const trainC = Math.round(cNat*0.55), restC = Math.round(cNat*0.75);
+  // train/rest periodization (макросы строго сходятся к суточной калорийности дня; в тренировочный день углеводов больше)
+  const periCarbG = Math.round(cNat * 0.55);
+  const trainKcal = Math.round(kcalNatFinal * 1.06);
+  const restKcal = Math.round(kcalNatFinal * 0.92);
+  const trainFat = Math.max(45, fNat - 8);
+  const restFat = fNat + 5;
+  const trainC = Math.max(60, Math.round((trainKcal - pNat * 4 - trainFat * 9) / 4));
+  const restC = Math.max(50, Math.round((restKcal - pNat * 4 - restFat * 9) / 4));
   const carbTiming = input.trainingDays && input.trainingDays>=4
-    ? `Train ${trainC}г (55% вокруг тренировки) · Rest ${restC}г · Утро 25% · Вечер 20%`
-    : `50% вокруг тренировки, 30% утро, 20% вечер — train ${trainC}г / rest ${restC}г`;
+    ? `${periCarbG}г вокруг тренировки (~55%) · Train ${trainC}г / Rest ${restC}г · Утро 25% · Вечер 20%`
+    : `50% вокруг тренировки, 30% утро, 20% вечер — Train ${trainC}г / Rest ${restC}г`;
   let adaptive: { trend:number; r2:number; adjustment:number; tdee:number; suggest:string } | null = null;
   if(input.weightHistory && input.weightHistory.length >=3){
     const trend = calcTrendFromHistory(input.weightHistory);
@@ -512,8 +536,8 @@ export function calcKBJU(input: MetabolicInput) {
     adaptive = { trend: Math.round(trend*100)/100, r2: conf.r2, adjustment, tdee: tdeeNat + adjustment, suggest };
   }
   const periodization = {
-    trainDay: { kcal: Math.round(kcalNatFinal*1.06), p: pNat, f: Math.max(45, fNat-8), c: trainC },
-    restDay: { kcal: Math.round(kcalNatFinal*0.92), p: pNat, f: fNat+5, c: restC },
+    trainDay: { kcal: trainKcal, p: pNat, f: trainFat, c: trainC },
+    restDay: { kcal: restKcal, p: pNat, f: restFat, c: restC },
   };
   const thyroidNote = thyroidMult !== 1 ? ` · щитовидка ×${thyroidMult.toFixed(2)}${input.ft4 ? ` FT4 ${input.ft4}` : ` TSH ${input.tsh}`}` : '';
   return {
@@ -528,7 +552,7 @@ export function calcKBJU(input: MetabolicInput) {
       nat: { gapKcal: balNat.gapKcal, note: balNat.note, targetKcal: tdeeNat },
       aas: { gapKcal: balAAS.gapKcal, note: balAAS.note, targetKcal: tdeeAAS },
     },
-    bmrSpread: bmrMethodSpread(bmrBase.allMethods),
+    bmrSpread: bmrMethodSpread(allMethods),
     note: input.onAAS ? `ААС EXP +${Math.round((mult-1)*100)}% белок ${protAAS}г/кг (+${aasProtAdd.toFixed(1)} EXP)${AAS_EXPERIMENTAL_NOTE}${lutealAdd? `, лютеин +${lutealAdd}`:''}${thyroidNote}${diaasMult > 1 ? ` · DIAAS ×${diaasMult.toFixed(2)} (${diaasSrc.label})` : ''} · TEF ${tefNat}ккал (инфо, в PAL уже)` : `Натурал: белок ${protNat}г/кг (LBM ${Math.round(lbmForProt)}кг)${diaasMult > 1 ? ` · DIAAS ×${diaasMult.toFixed(2)} ${diaasSrc.label}` : ''}, TEF ${tefNat}ккал (инфо), PAL ${palEff.toFixed(2)}${lutealAdd? `, лютеин +${lutealAdd}`:''}${thyroidNote} · ${PONTZER_FORMULA_NOTE}`
   };
 }
@@ -862,9 +886,9 @@ export function calcEnergyAvailability(input: { weight:number; bodyFat?:number; 
   const lean = input.lean ?? input.weight * (1 - bf/100);
   const ffm = lean;
   const intake = input.intakeKcal ?? 0;
-  // EEE Loucks: gross − RMR_во_время_упражнения (≈15% gross при 6 MET). 380→~320 net для ББ-сессии 60мин
-  const eeeGross = input.eeeKcal ?? ((input.trainingDays ?? 3) * 380);
-  const eee = input.eeeKcal != null ? Math.round(eeeGross * 0.85) : eeeGross; // net ≈85% gross
+  // EEE Loucks: gross − RMR_во_время_упражнения (≈15% gross при 6 MET). fallback: (sessions/нед × 380) / 7 × 0.85
+  const eeeGross = input.eeeKcal ?? (((input.trainingDays ?? 3) * 380) / 7);
+  const eee = Math.round(eeeGross * 0.85); // net ≈85% gross
   let ea: number|null = null;
   let zone: EAResult['zone']='unknown';
   let zoneLabel='Нет данных — введи ккал и EEE';
@@ -1272,15 +1296,18 @@ export function calcSodiumLoading(weightKg:number, days:number, sodiumGPerDay?:n
 }
 // ——— Body comp projection + sensitivity (theontho) ———
 export function calcBodyCompProjection(input:{ weight:number; height:number; bodyFat:number; years:number; mode:'hold_bf'|'hold_weight'|'hold_ffmi' }): Array<{ year:number; weight:number; bodyFat:number; ffmi:number }> {
-  const hM=input.height/100;
-  const ffm0=input.weight*(1-input.bodyFat/100);
-  const ffmi0=ffm0/(hM*hM)+6.1*(1.80-hM);
+  const safeHeight = input.height > 0 && Number.isFinite(input.height) ? input.height : 175;
+  const safeWeight = input.weight > 0 && Number.isFinite(input.weight) ? input.weight : 80;
+  const safeBf = clamp(Number.isFinite(input.bodyFat) ? input.bodyFat : 15, 3, 60);
+  const hM = safeHeight / 100;
+  const ffm0 = safeWeight * (1 - safeBf / 100);
+  const ffmi0 = ffm0 / (hM * hM) + 6.1 * (1.80 - hM);
   const out: Array<{year:number; weight:number; bodyFat:number; ffmi:number}>=[];
   for(let y=0;y<=input.years;y++){
     if(input.mode==='hold_ffmi'){
       const ffmi=ffmi0;
       const ffm=(ffmi -6.1*(1.80-hM))*hM*hM;
-      const bf=Math.max(5, Math.round((input.bodyFat - y*0.5)*10)/10);
+      const bf=Math.max(5, Math.round((safeBf - y*0.5)*10)/10);
       const weight=ffm/(1-bf/100);
       const wLow=Math.round(weight*0.95*10)/10, wHigh=Math.round(weight*1.05*10)/10;
       out.push({ year:y, weight:Math.round(weight*10)/10, bodyFat:bf, ffmi:Math.round(ffmi*10)/10, weightLow:wLow, weightHigh:wHigh, ffmiLow:Math.round((ffmi-0.6)*10)/10, ffmiHigh:Math.round((ffmi+0.6)*10)/10 } as any);
@@ -1290,8 +1317,8 @@ export function calcBodyCompProjection(input:{ weight:number; height:number; bod
     const ffmi = Math.min(ffmi0+prog, 26.2);
     const ffm = (ffmi -6.1*(1.80-hM)) * hM*hM;
     let weight:number, bf:number;
-    if(input.mode==='hold_bf'){ bf=input.bodyFat; weight=ffm/(1-bf/100); }
-    else { weight=input.weight; bf=Math.max(5, (1-ffm/weight)*100); }
+    if(input.mode==='hold_bf'){ bf=safeBf; weight=ffm/(1-bf/100); }
+    else { weight=safeWeight; bf=Math.max(5, (1-ffm/weight)*100); }
     const wLow=Math.round(weight*0.9*10)/10, wHigh=Math.round(weight*1.1*10)/10;
     out.push({ year:y, weight:Math.round(weight*10)/10, bodyFat:Math.round(bf*10)/10, ffmi:Math.round(ffmi*10)/10, weightLow:wLow, weightHigh:wHigh, ffmiLow:Math.round((ffmi-0.6)*10)/10, ffmiHigh:Math.round((ffmi+0.6)*10)/10 } as any);
   }
@@ -1385,8 +1412,21 @@ export function calcAdaptiveTDEEv3(params: {
   let intake = params.avgIntakeKcal;
   if (Array.isArray(params.intakeHistory) && params.intakeHistory.length >= 5) {
     const needDays = best.days || 14;
-    const lastN = (params.intakeHistory as any[]).slice(-needDays).filter((p: any) => typeof p.kcal === 'number' && p.kcal > 500 && p.kcal < 8000);
-    if (lastN.length >= Math.min(5, needDays - 1)) intake = Math.round(lastN.reduce((s: number, p: any) => s + p.kcal, 0) / lastN.length);
+    const winPts = pts.slice(-needDays);
+    const whStart = winPts[0]?.date;
+    const whEnd = winPts[winPts.length - 1]?.date;
+    const inWindow = (params.intakeHistory as any[]).filter(
+      (p: any) =>
+        p &&
+        typeof p.kcal === 'number' &&
+        p.kcal > 500 &&
+        p.kcal < 8000 &&
+        (!whStart || !whEnd || !p.date || (p.date >= whStart && p.date <= whEnd)),
+    );
+    const sample = inWindow.length >= Math.min(5, needDays - 1) ? inWindow : (params.intakeHistory as any[]).slice(-needDays).filter((p: any) => typeof p.kcal === 'number' && p.kcal > 500 && p.kcal < 8000);
+    if (sample.length >= Math.min(5, needDays - 1)) {
+      intake = Math.round(sample.reduce((s: number, p: any) => s + p.kcal, 0) / sample.length);
+    }
   }
   if (!intake) return null;
   const atKcal = best.trend < -0.15 ? estimateAdaptiveThermogenesis({ deficitKcal: Math.round(Math.abs(best.trend) * density / 7), weeksInDeficit: Math.round(best.days / 7) }) : 0;
@@ -1518,9 +1558,9 @@ export function calcProteinTimingPro(totalProteinG: number, weightKg: number, me
   const ceiling = aged ? 0.60 : 0.55;
   const preSleepG = weightKg >= 90 ? 40 : 35;
   const over = perMealGPerKg > ceiling;
-  const note = leucinePerMeal >= 2.2 && !over
+  const note = leucinePerMeal >= leucThreshold && !over
     ? `MPS ок PRO (${leucinePerMeal}г leuc DIAAS ${src.diaas}, ${perMealGPerKg}г/кг ≤${ceiling}) — ${src.label}`
-    : over ? `Перебор ${perMealGPerKg}г/кг >${ceiling} waste — ${mealsPerDay + 1} приёмов по ~${Math.round(totalProteinG / (mealsPerDay + 1))}г · ${src.label}` : `Мало leuc ${leucinePerMeal}г <2.5г — ${src.label}, бленд/сыворотка`;
+    : over ? `Перебор ${perMealGPerKg}г/кг >${ceiling} waste — ${mealsPerDay + 1} приёмов по ~${Math.round(totalProteinG / (mealsPerDay + 1))}г · ${src.label}` : `Мало leuc ${leucinePerMeal}г <${leucThreshold}г — ${src.label}, бленд/сыворотка`;
   return { perMeal, perMealGPerKg, leucinePerMeal, leucThreshold, ceiling, preSleepG, diaas: src.diaas, note };
 }
 

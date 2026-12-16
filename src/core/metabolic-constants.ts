@@ -211,7 +211,7 @@ export function computeBMR(input: { weight: number; height: number; age: number;
   // PRO-гарды Calorique DLW 2026 / Knuth 2021 / Endocrine 2024: бариатрия −12%, гипотиреоз −12%, этнос −5%
   if ((input as any).postBariatric) bmr = Math.round(bmr * 0.88);
   if ((input as any).untreatedHypothyroid) bmr = Math.round(bmr * 0.88);
-  else if ((input as any).ethnicity === 'african' || (input as any).ethnicity === 'east_asian') bmr = Math.round(bmr * 0.95);
+  if ((input as any).ethnicity === 'african' || (input as any).ethnicity === 'east_asian') bmr = Math.round(bmr * 0.95);
   return { bmr, lean: Math.round(lean * 10) / 10, method, allMethods };
 }
 
@@ -682,14 +682,13 @@ export function estimateLipidImpact(sfaG?: number, fiberG?: number, baseLdl?: nu
   const note = ldlDelta > 10 ? `SFA ${sfaG}г + fiber ${fiberG}г → LDL ${base+ldlDelta} (+${ldlDelta}) — снизь SFA <10% ккал` : `LDL ~${base+ldlDelta} (Δ ${ldlDelta>=0?'+':''}${ldlDelta})`;
   return { ldlDelta, note };
 }
-export function calcFLI(params: { bmi:number; waistCm:number; tgMgDl?:number; ggt?:number }): number | null {
+export function calcFLI(params: { bmi:number; waistCm?:number; tgMgDl?:number; ggt?:number }): number | null {
   // Bedogni BMC Gastro 2006 FLI: logit = 0.953*ln(TG)+0.139*BMI+0.718*ln(GGT)+0.053*waist -15.745
   const { bmi, waistCm, tgMgDl, ggt } = params;
-  if (!isFinite(bmi) || !isFinite(waistCm) || bmi<12 || waistCm<50) return null;
-  const tg = tgMgDl ?? 120; // если нет — средний
-  const ggtV = ggt ?? 25;
-  if (tg <= 0 || ggtV <= 0) return null;
-  const logit = 0.953 * Math.log(tg) + 0.139 * bmi + 0.718 * Math.log(ggtV) + 0.053 * waistCm - 15.745;
+  if (!isFinite(bmi) || typeof waistCm !== 'number' || !isFinite(waistCm) || bmi < 12 || waistCm < 50) return null;
+  if (typeof tgMgDl !== 'number' || !isFinite(tgMgDl) || tgMgDl <= 0) return null;
+  if (typeof ggt !== 'number' || !isFinite(ggt) || ggt <= 0) return null;
+  const logit = 0.953 * Math.log(tgMgDl) + 0.139 * bmi + 0.718 * Math.log(ggt) + 0.053 * waistCm - 15.745;
   const fli = (Math.exp(logit) / (1 + Math.exp(logit))) * 100;
   return clamp(Math.round(fli), 0, 100);
 }

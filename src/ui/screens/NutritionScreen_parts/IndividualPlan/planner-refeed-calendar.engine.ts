@@ -14,6 +14,7 @@ export interface RefeedCalendarInput {
   startDate: string;
   horizonWeeks: number;
   bodyFatPct?: number | null;
+  sex?: 'male' | 'female';
 }
 
 export interface RefeedWeek {
@@ -53,10 +54,15 @@ export function buildRefeedCalendar(input: RefeedCalendarInput): RefeedCalendar 
   }
 
   const bf = Number.isFinite(input.bodyFatPct as number) ? (input.bodyFatPct as number) : null;
-  // Частота рефидов: суше атлет — чаще (риск лептиновой адаптации); больше жира — реже.
-  const refeedEveryDays = bf == null ? 10 : bf < 10 ? 7 : bf < 15 ? 9 : bf < 20 ? 11 : 14;
+  const isF = input.sex === 'female';
+  // Частота рефидов: суше атлет — чаще (риск лептиновой адаптации); женский % жира калиброван +7-8% (essential fat 10-13% vs 3-5%).
+  const refeedEveryDays = bf == null
+    ? 10
+    : isF
+      ? (bf < 18 ? 7 : bf < 22 ? 9 : bf < 27 ? 11 : 14)
+      : (bf < 10 ? 7 : bf < 15 ? 9 : bf < 20 ? 11 : 14);
   // Диет-брейк: 1 неделя на поддержании каждые M недель (MATADOR-стиль); суше — чаще.
-  const breakEveryWeeks = bf != null && bf < 12 ? 8 : 10;
+  const breakEveryWeeks = bf != null && bf < (isF ? 20 : 12) ? 8 : 10;
 
   const weeks: RefeedWeek[] = [];
   let refeedCount = 0;

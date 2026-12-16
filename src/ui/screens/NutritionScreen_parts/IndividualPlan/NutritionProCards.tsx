@@ -94,7 +94,7 @@ export const NutritionProCards: React.FC = () => {
 
   const weeklyDays = (() => {
     const out: { date: string; kcal: number; proteinG: number }[] = [];
-    for (let i = 6; i >= 0; i--) {
+    for (let i = 13; i >= 0; i--) {
       const d = new Date();
       d.setDate(d.getDate() - i);
       const date = localIsoDate(d);
@@ -105,6 +105,9 @@ export const NutritionProCards: React.FC = () => {
     }
     return out;
   })();
+
+  const weeklyTargetKcal = Math.round((planTargets as any)?.kcal || effectiveKcal || (dayPlan as any)?.dayTargets?.kcal || 0);
+  const weeklyTargetProteinG = Math.round((planTargets as any)?.protein || effectiveP || (dayPlan as any)?.dayTargets?.p || 0);
 
   return (
     <div data-pro-cards="1">
@@ -137,14 +140,16 @@ export const NutritionProCards: React.FC = () => {
           />
         </div>
       )}
-      <RefeedCalendarCard goal={goal} startDate={localIsoDate(new Date())} bodyFatPct={bodyFatPct} />
+      <RefeedCalendarCard goal={goal} startDate={localIsoDate(new Date())} bodyFatPct={bodyFatPct} sex={sex} />
       {generated && dayPlan && weeklyDays.length > 0 && (
         <WeeklyReviewCard
           days={weeklyDays}
-          targetKcal={(dayPlan as any)?.dayTargets?.kcal || effectiveKcal || 0}
-          targetProteinG={(dayPlan as any)?.dayTargets?.p || effectiveP || 0}
+          targetKcal={weeklyTargetKcal}
+          targetProteinG={weeklyTargetProteinG}
           weightLog={weightLog}
           goal={goal}
+          formulaPriorTdee={(planTargets as any)?.tdee || undefined}
+          windowDays={14}
           onApplyKcalAdjust={applyKcalAdjust}
         />
       )}

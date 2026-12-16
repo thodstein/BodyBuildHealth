@@ -39,7 +39,7 @@ export const GlassCard: React.FC<{ title?: string; icon?: string; color?: string
 
 export const PillBtn: React.FC<{ active?: boolean; onClick: () => void; color?: string; children: React.ReactNode; style?: React.CSSProperties }> = ({ active, onClick, color, children, style }) => (
   <button onClick={onClick} className="plan-pill" data-active={active || false} style={{
-    padding: '8px 16px', borderRadius: 999, fontSize: 11, cursor: 'pointer', whiteSpace: 'nowrap', letterSpacing: '-0.15px', transition: 'all 0.2s cubic-bezier(0.16,1,0.3,1)',
+    minHeight: 44, padding: '8px 16px', borderRadius: 999, fontSize: 11, cursor: 'pointer', whiteSpace: 'nowrap', letterSpacing: '-0.15px', transition: 'all 0.2s cubic-bezier(0.16,1,0.3,1)',
     transform: active ? 'scale(1.02)' : 'scale(1)',
     fontWeight: active ? 800 : 600,
     background: active ? (color ? `linear-gradient(135deg, ${color}, ${color}dd)` : 'linear-gradient(135deg,#00e68a 0%, #00c8a0 45%, #00b894 100%)') : 'rgba(255,255,255,0.06)',

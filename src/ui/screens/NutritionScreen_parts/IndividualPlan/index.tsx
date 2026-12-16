@@ -12,6 +12,10 @@ import { usePlanCtx } from "./IndividualPlanContext";
 import type { PlannerMode } from "./types";
 import { NutritionPeriodizationCard } from "./NutritionPeriodizationCard";
 import { NutritionProCards } from "./NutritionProCards";
+import { RefeedCalendarCard } from "./RefeedCalendarCard";
+import { WeeklyReviewCard } from "./WeeklyReviewCard";
+import { shareOrCopyText, printPlanHtml, downloadCoachFile } from "./planner-day-print";
+import { readDiaryV2 } from "../diary-storage-v2";
 import { buildTrainSchedule, isTrainingDayFor } from "./planner-training-schedule";
 import { localIsoDate } from "./planner-date-utils";
 import { getWeightLog } from "../../../../engines/profile-store";
@@ -245,12 +249,63 @@ export const IndividualPlan: React.FC<{
   );
 };
 
+const buildDiaryAvgSyntheticDay = (daysWindow = 7) => {
+  try {
+    const diary = readDiaryV2();
+    const days: Array<{ date: string; entries: any[] }> = [];
+    for (let i = daysWindow - 1; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const iso = localIsoDate(d);
+      const entries = Array.isArray(diary)
+        ? diary.filter((x: any) => String(x?.date || x?.createdAt || '').startsWith(iso))
+        : Object.values(diary?.[iso]?.meals || {}).flatMap((m: any) => (Array.isArray(m) ? m : []));
+      if (entries.length > 0) days.push({ date: iso, entries });
+    }
+    if (days.length === 0) return null;
+    const invDays = 1 / days.length;
+    const itemMap = new Map<string, { name: string; id: string; amount: number; kcal: number; p: number; f: number; c: number; fiber: number }>();
+    for (const { entries } of days) {
+      for (const e of entries) {
+        const key = String(e.id || e.name || 'food');
+        const prev = itemMap.get(key) || { name: e.name || key, id: e.id || '', amount: 0, kcal: 0, p: 0, f: 0, c: 0, fiber: 0 };
+        prev.amount += (Number(e.grams ?? e.amount) || 100) * invDays;
+        prev.kcal += (Number(e.kcal) || 0) * invDays;
+        prev.p += (Number(e.p ?? e.protein) || 0) * invDays;
+        prev.f += (Number(e.f ?? e.fat) || 0) * invDays;
+        prev.c += (Number(e.c ?? e.carbs) || 0) * invDays;
+        prev.fiber += (Number(e.fiber) || 0) * invDays;
+        itemMap.set(key, prev);
+      }
+    }
+    const items = Array.from(itemMap.values());
+    const totals = items.reduce(
+      (s, it) => ({ kcal: s.kcal + it.kcal, p: s.p + it.p, f: s.f + it.f, c: s.c + it.c, fiber: s.fiber + it.fiber }),
+      { kcal: 0, p: 0, f: 0, c: 0, fiber: 0 },
+    );
+    return {
+      daysCount: days.length,
+      day: {
+        meals: [{ label: `Дневник (среднее за ${days.length} дн.)`, time: '12:00', items, totals }],
+        totals,
+      },
+    };
+  } catch {
+    return null;
+  }
+};
+
+const safeFmt = (v: unknown, digits = 0, fallback = '—'): string =>
+  typeof v === 'number' && Number.isFinite(v) ? (digits > 0 ? v.toFixed(digits) : String(Math.round(v))) : fallback;
+
 const ReportTab: React.FC = () => {
   const { generateFullNutritionReport, nutritionReport, plannerMode, dayPlan } = usePlanCtx();
   const [generated, setGenerated] = useState(false);
+  const [reportSource, setReportSource] = useState<'plan' | 'diary7'>('plan');
   const [microSearch, setMicroSearch] = useState('');
   const r = nutritionReport;
-  const card: React.CSSProperties = { padding:'8px 10px', borderRadius:8, background:'rgba(24,24,27,0.6)', border:'1px solid rgba(255,255,255,0.04)', marginBottom:6 };
+  const diaryAvg = React.useMemo(() => buildDiaryAvgSyntheticDay(7), [generated, reportSource]);
+  const card: React.CSSProperties = { padding:'10px 12px', borderRadius:10, background:'rgba(24,24,27,0.6)', border:'1px solid rgba(255,255,255,0.06)', marginBottom:8 };
   const gradeColor: Record<string,string> = { A:'#00e68a', B:'#8b5cf6', C:'#f59e0b', D:'#ef4444' };
   const pctColor = (pct: number): string => pct >= 85 && pct <= 115 ? '#22c55e' : pct >= 70 && pct <= 130 ? '#f59e0b' : '#ef4444';
   const barStyle = (pct: number): React.CSSProperties => ({
@@ -265,15 +320,72 @@ const ReportTab: React.FC = () => {
     background: ok ? 'rgba(0,230,138,0.06)' : 'rgba(239,68,68,0.06)',
     color: ok ? '#22c55e' : '#ef4444',
   });
+  const runReport = (src: 'plan' | 'diary7') => {
+    setReportSource(src);
+    if (src === 'diary7') {
+      const avg = buildDiaryAvgSyntheticDay(7);
+      if (avg) generateFullNutritionReport?.(avg.day, false);
+    } else {
+      generateFullNutritionReport?.(dayPlan || undefined, true);
+    }
+    setGenerated(true);
+  };
+  const copyReportText = () => {
+    if (!r) return;
+    const lines = [
+      `📊 Отчёт рациона · Оценка ${r.overallGrade} (${r.overallGradeLabel})`,
+      ...(r.kbjuPerMeal || []).map((m: any) => `• ${m.label}: ${safeFmt(m.kcal)} ккал · Б${safeFmt(m.p)} Ж${safeFmt(m.f)} У${safeFmt(m.c)}`),
+      r.pral ? `PRAL: ${safeFmt(r.pral.mEq, 1)} мэкв/день` : '',
+      r.recommendations?.length ? `Рекомендации:\n${r.recommendations.slice(0, 6).map((x: string) => `- ${x}`).join('\n')}` : '',
+    ].filter(Boolean);
+    void shareOrCopyText('Отчёт рациона', lines.join('\n')).then((ok) =>
+      (window as any).showToast?.(ok ? '📋 Отчёт скопирован' : '⚠ Буфер обмена недоступен', ok ? 'success' : 'error'),
+    );
+  };
+  const printReportPdf = () => {
+    if (!r) return;
+    const rows = (r.kbjuPerMeal || []).map((m: any) => `<tr><td>${m.label}</td><td>${safeFmt(m.kcal)}</td><td>${safeFmt(m.p)}/${safeFmt(m.f)}/${safeFmt(m.c)}</td></tr>`).join('');
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Отчёт рациона</title><style>body{font-family:system-ui;padding:24px;color:#111}h1{font-size:18px}table{border-collapse:collapse;width:100%;margin-top:8px}td,th{border:1px solid #ddd;padding:6px 8px;font-size:12px}th{background:#f5f5f5;text-align:left}</style></head><body><h1>📊 Отчёт рациона — ${r.overallGrade} (${r.overallGradeLabel})</h1><table><tr><th>Приём</th><th>Ккал</th><th>Б/Ж/У</th></tr>${rows}</table>${r.recommendations?.length ? `<h3>Рекомендации</h3><ul>${r.recommendations.map((x: string) => `<li>${x}</li>`).join('')}</ul>` : ''}</body></html>`;
+    void printPlanHtml('Отчёт рациона', html);
+  };
+  const exportReportJson = () => {
+    if (!r) return;
+    void downloadCoachFile(JSON.stringify(r, null, 2), `nutrition-report-${localIsoDate(new Date())}.json`).then((ok) =>
+      (window as any).showToast?.(ok ? '⬇ JSON отчёта выгружен' : '⚠ Не удалось выгрузить JSON', ok ? 'success' : 'error'),
+    );
+  };
   return (
     <div style={{ paddingBottom: 24 }}>
+      <div style={{ display:'flex', gap:6, marginBottom:8, flexWrap:'wrap' }}>
+        <button type="button" onClick={() => runReport('plan')} style={{
+          flex:1, minHeight:44, padding:'8px 12px', borderRadius:10, cursor:'pointer', fontSize:11, fontWeight:700,
+          background: reportSource === 'plan' ? 'rgba(0,230,138,0.18)' : 'rgba(255,255,255,0.05)',
+          border: reportSource === 'plan' ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.1)',
+          color: reportSource === 'plan' ? '#00e68a' : '#fff',
+        }}>📋 План на день</button>
+        <button type="button" onClick={() => runReport('diary7')} disabled={!diaryAvg} style={{
+          flex:1, minHeight:44, padding:'8px 12px', borderRadius:10, cursor: diaryAvg ? 'pointer' : 'not-allowed', fontSize:11, fontWeight:700,
+          background: reportSource === 'diary7' ? 'rgba(96,165,250,0.18)' : 'rgba(255,255,255,0.05)',
+          border: reportSource === 'diary7' ? '1px solid #60a5fa' : '1px solid rgba(255,255,255,0.1)',
+          color: reportSource === 'diary7' ? '#60a5fa' : 'rgba(255,255,255,0.45)',
+        }}>📓 Дневник 7д {diaryAvg ? `(${diaryAvg.daysCount}д)` : '(пусто)'}</button>
+      </div>
       {/* E7-фикс: явная передача dayPlan (раньше вызов без аргументов молча падал на ctx.dayPlan,
           а при пустом плане архивировал пустоту); явный флаг archive=true — пользовательское действие */}
-      <button onClick={() => { generateFullNutritionReport?.(dayPlan || undefined, true); setGenerated(true); }} style={{
-        padding:'8px 16px', borderRadius:8, cursor:'pointer', fontSize:10, fontWeight:700,
-        background:'linear-gradient(135deg,#00e68a,#00c8a0)', border:'none', color:'#000', marginBottom:8,
-      }}>📊 Сгенерировать отчёт</button>
-      {!r && generated && <div style={{ fontSize:9, color:'rgba(255,255,255,0.85)' }}>⚠️ Сначала создайте план на день.</div>}
+      <div style={{ display:'flex', gap:6, marginBottom:8, flexWrap:'wrap' }}>
+        <button type="button" onClick={() => runReport(reportSource)} style={{
+          flex:1, minHeight:44, padding:'10px 16px', borderRadius:10, cursor:'pointer', fontSize:11, fontWeight:800,
+          background:'linear-gradient(135deg,#00e68a,#00c8a0)', border:'none', color:'#000',
+        }}>📊 Сгенерировать отчёт</button>
+        {r && (
+          <>
+            <button type="button" onClick={copyReportText} style={{ minHeight:44, padding:'8px 12px', borderRadius:10, cursor:'pointer', fontSize:11, fontWeight:700, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff' }}>📋</button>
+            <button type="button" onClick={printReportPdf} style={{ minHeight:44, padding:'8px 12px', borderRadius:10, cursor:'pointer', fontSize:11, fontWeight:700, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff' }}>🖨 PDF</button>
+            <button type="button" onClick={exportReportJson} style={{ minHeight:44, padding:'8px 12px', borderRadius:10, cursor:'pointer', fontSize:11, fontWeight:700, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff' }}>⬇ JSON</button>
+          </>
+        )}
+      </div>
+      {!r && generated && <div style={{ fontSize:10, color:'rgba(255,255,255,0.85)' }}>⚠️ Сначала создайте план на день или заполните дневник за последние 7 дней.</div>}
       {r && <>
         <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:8 }}>
           <div style={{ width:40, height:40, borderRadius:'50%', display:'flex', alignItems:'center', justifyContent:'center',
@@ -282,17 +394,17 @@ const ReportTab: React.FC = () => {
           </div>
           <div>
             <div style={{ fontSize:11, fontWeight:700, color: gradeColor[r.overallGrade] || '#fff' }}>{r.overallGradeLabel}</div>
-            <div style={{ fontSize:10, color:'rgba(255,255,255,0.6)' }}>Общая оценка рациона</div>
+            <div style={{ fontSize:10, color:'rgba(255,255,255,0.6)' }}>Общая оценка рациона · {reportSource === 'diary7' ? 'среднее дневника 7д' : 'план на день'}</div>
           </div>
         </div>
 
         {/* KBJU per meal */}
         {r.kbjuPerMeal && r.kbjuPerMeal.length > 0 && <div style={card}>
-          <div style={{ fontSize:9, fontWeight:600, color:'#60a5fa', marginBottom:4 }}>🥗 КБЖУ по приёмам</div>
+          <div style={{ fontSize:10, fontWeight:700, color:'#60a5fa', marginBottom:4 }}>🥗 КБЖУ по приёмам</div>
           {r.kbjuPerMeal.map((m: any, i: number) => (
             <div key={i} style={{ display:'flex', justifyContent:'space-between', fontSize:10, padding:'2px 0', borderBottom:'1px solid rgba(255,255,255,0.03)' }}>
               <span style={{ fontWeight:600, color:'#fff' }}>{m.label}</span>
-              <span>{Math.round(m.kcal)} ккал · Б{m.p.toFixed(0)} Ж{m.f.toFixed(0)} У{m.c.toFixed(0)}</span>
+              <span>{safeFmt(m.kcal)} ккал · Б{safeFmt(m.p)} Ж{safeFmt(m.f)} У{safeFmt(m.c)}</span>
             </div>
           ))}
           <div style={{ fontSize:8, marginTop:4 }}>
@@ -330,8 +442,8 @@ const ReportTab: React.FC = () => {
           </div>
           <input value={microSearch} onChange={e => setMicroSearch(e.target.value)}
             placeholder="🔍 Поиск микронутриента..." style={{
-              width:'100%', padding:'6px 8px', borderRadius:6, border:'1px solid rgba(255,255,255,0.06)',
-              background:'rgba(255,255,255,0.03)', color:'#fff', fontSize:8, marginBottom:4, outline:'none',
+              width:'100%', padding:'8px 10px', minHeight:44, borderRadius:8, border:'1px solid rgba(255,255,255,0.08)',
+              background:'rgba(255,255,255,0.03)', color:'#fff', fontSize:11, marginBottom:4, outline:'none',
             }} />
           <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:2, fontSize:10, maxHeight:200, overflowY:'auto' }}>
             {Object.entries(r.micros)
@@ -676,23 +788,43 @@ export const PlanReportTab: React.FC = ReportTab;
 /** Периодизация питания как топ-таб (экспорт для NutritionScreen) — тот же движок, что в табе «План». */
 export const NutritionPeriodizationTab: React.FC = () => {
   const {
-    bbPrepPlan, effectiveKcal, effectiveP, effectiveF, effectiveC, waterCalc,
-    goal, carbPeriodization, linkToTraining, trainStart, trainEnd, trainingDays,
+    generated, dayPlan, bbPrepPlan, effectiveKcal, effectiveP, effectiveF, effectiveC, waterCalc,
+    goal, bodyFatPct, sex, applyKcalAdjust, planTargets,
+    carbPeriodization, linkToTraining, trainStart, trainEnd, trainingDays,
     trainScheduleType, trainPattern, heavyTrainDay, DAY_LABELS,
   } = usePlanCtx();
   const specialMeals = (() => {
     try {
       const raw = JSON.parse(localStorage.getItem('he_special_meals') || '[]');
       if (!Array.isArray(raw)) return [];
-      return raw.filter((m: any) => m && typeof m.date === 'string' && ['refeed', 'cheat_meal', 'fast'].includes(m.type))
-        .map((m: any) => ({ date: m.date, type: m.type as 'refeed' | 'cheat_meal' | 'fast' }));
+      return raw
+        .filter((m: any) => m && typeof m.date === 'string' && ['refeed', 'cheat_meal', 'fast', 'diet_break'].includes(m.type))
+        .map((m: any) => ({ date: m.date, type: m.type as 'refeed' | 'cheat_meal' | 'fast' | 'diet_break' }));
     } catch { return []; }
   })();
   const weightLog = (() => { try { return getWeightLog().map(e => ({ date: e.date, weightKg: e.weight })); } catch { return []; } })();
+  const weeklyDays = (() => {
+    try {
+      const diary = readDiaryV2();
+      const out: { date: string; kcal: number; proteinG: number }[] = [];
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const date = localIsoDate(d);
+        const entries = Array.isArray(diary)
+          ? diary.filter((x: any) => String(x?.date || x?.createdAt || '').startsWith(date))
+          : Object.values(diary?.[date]?.meals || {}).flatMap((m: any) => (Array.isArray(m) ? m : []));
+        const kcal = Math.round(entries.reduce((s: number, x: any) => s + (x.kcal || 0), 0));
+        const proteinG = Math.round(entries.reduce((s: number, x: any) => s + (x.p || x.protein || 0), 0));
+        if (kcal > 0) out.push({ date, kcal, proteinG });
+      }
+      return out;
+    } catch { return []; }
+  })();
   return (
-    <div style={{ paddingBottom: 24 }}>
+    <div style={{ paddingBottom: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
       {(!effectiveKcal || effectiveKcal <= 0) && (
-        <div style={{ fontSize: 11, color: '#fff', marginBottom: 8 }}>⚠️ Сначала создайте план — тогда появится периодизация вперёд.</div>
+        <div style={{ fontSize: 11, color: '#fff', marginBottom: 4 }}>⚠️ Сначала создайте план — тогда появится периодизация вперёд.</div>
       )}
       <NutritionPeriodizationCard
         prepPlan={bbPrepPlan}
@@ -710,9 +842,23 @@ export const NutritionPeriodizationTab: React.FC = () => {
         heavyTrainDay={heavyTrainDay}
         dayLabels={DAY_LABELS}
         todayIso={localIsoDate(new Date())}
+        maintenanceKcal={(planTargets as any)?.tdee || undefined}
         specialMeals={specialMeals}
         weightLog={weightLog}
       />
+      <RefeedCalendarCard goal={goal} startDate={localIsoDate(new Date())} bodyFatPct={bodyFatPct} sex={sex} />
+      {generated && dayPlan && weeklyDays.length > 0 && (
+        <WeeklyReviewCard
+          days={weeklyDays}
+          targetKcal={Math.round((planTargets as any)?.kcal || effectiveKcal || 0)}
+          targetProteinG={Math.round((planTargets as any)?.protein || effectiveP || 0)}
+          weightLog={weightLog}
+          goal={goal}
+          formulaPriorTdee={(planTargets as any)?.tdee || undefined}
+          windowDays={14}
+          onApplyKcalAdjust={applyKcalAdjust}
+        />
+      )}
     </div>
   );
 };

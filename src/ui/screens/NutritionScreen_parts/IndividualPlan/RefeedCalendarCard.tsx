@@ -8,19 +8,21 @@ import { GlassCard } from './ui';
 import { buildRefeedCalendar } from './planner-refeed-calendar.engine';
 import { shiftIsoDate } from '../../../../core/local-date';
 import { addSpecialMeals } from './planner-special-meals-store';
+import { printPlanHtml } from './planner-day-print';
 
 interface Props {
   goal: string;
   startDate: string;
   bodyFatPct?: number | null;
+  sex?: 'male' | 'female';
 }
 
 const HORIZONS = [4, 8, 12, 26];
-const chip = (color: string): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 999, fontSize: 9.5, fontWeight: 800, background: `${color}18`, border: `1px solid ${color}44`, color: '#fff' });
+const chip = (color: string): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 999, fontSize: 10, fontWeight: 800, background: `${color}18`, border: `1px solid ${color}44`, color: '#fff' });
 
-export const RefeedCalendarCard: React.FC<Props> = ({ goal, startDate, bodyFatPct }) => {
+export const RefeedCalendarCard: React.FC<Props> = ({ goal, startDate, bodyFatPct, sex }) => {
   const [horizon, setHorizon] = useState(8);
-  const cal = useMemo(() => buildRefeedCalendar({ goal, startDate, horizonWeeks: horizon, bodyFatPct }), [goal, startDate, horizon, bodyFatPct]);
+  const cal = useMemo(() => buildRefeedCalendar({ goal, startDate, horizonWeeks: horizon, bodyFatPct, sex }), [goal, startDate, horizon, bodyFatPct, sex]);
   if (cal.mode === 'none') return null;
 
   const addToCalendar = () => {
@@ -54,8 +56,7 @@ export const RefeedCalendarCard: React.FC<Props> = ({ goal, startDate, bodyFatPc
       <h1>🔁 Рефиды и диет-брейки (${cal.mode === 'cut' ? 'сушка' : 'рекомпозиция'})</h1>
       <table><thead><tr><th>Нед</th><th>Даты</th><th>План</th></tr></thead><tbody>${rows}</tbody></table>
       <p style="font-size:12px;color:#444">${cal.notes.join('<br>')}</p></body></html>`;
-      const w = window.open('', '_blank');
-      if (w) { w.document.write(html); w.document.close(); setTimeout(() => { try { w.print(); } catch {} }, 250); }
+      void printPlanHtml('Рефиды и диет-брейки', html);
     } catch { /* print недоступен */ }
   };
 

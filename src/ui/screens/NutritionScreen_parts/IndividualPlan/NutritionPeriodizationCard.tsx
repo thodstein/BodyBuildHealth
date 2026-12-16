@@ -12,6 +12,7 @@
 
 import React, { useCallback, useMemo, useState } from 'react';
 import { GlassCard } from './ui';
+import { printPlanHtml } from './planner-day-print';
 import type { GoalId, CarbPeriodization } from './types';
 import type { BBContestPrepPlan } from '../../../../engines/bb/bb-contest-prep.engine';
 import {
@@ -206,8 +207,7 @@ export const NutritionPeriodizationCard: React.FC<Props> = ({
       <tbody>${rows}</tbody></table>
       <p style="font-size:11px;color:#444;margin-top:12px">${p.notes.map(escHtml).join('<br>')}</p>
       </body></html>`;
-      const w = window.open('', '_blank');
-      if (w) { w.document.write(html); w.document.close(); setTimeout(() => { try { w.print(); } catch {} }, 250); }
+      void printPlanHtml('Периодизация питания', html);
     } catch { /* печать недоступна */ }
   };
 

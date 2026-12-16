@@ -24,6 +24,7 @@ import {
   type PeakDayVisual,
 } from '../../../engines/bb/bb-peak-pro.engine';
 import { scoreBBShowPrep, recommendBBShowConfig } from '../../../engines/bb/bb-show-coach.engine';
+import { db } from '../../../core/db';
 
 const CARD: React.CSSProperties = {
   padding: 12, borderRadius: 14,
@@ -329,7 +330,7 @@ function detectLatestProfileLabDate(): string {
     const raw = localStorage.getItem('he_profile_v2');
     if (raw) {
       const p = JSON.parse(raw);
-      const d = p?.settings?.labs?.lastLabDate || p?.settings?.labs?.date || p?.settings?.labs?.updatedAt;
+      const d = p?.settings?.labs?.lastEnteredDate || p?.settings?.labs?.lastLabDate || p?.settings?.labs?.date || p?.settings?.labs?.updatedAt;
       if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d)) return d.slice(0, 10);
     }
     const labsRaw = localStorage.getItem('he_labs_v1') || localStorage.getItem('he_lab_results');
@@ -350,6 +351,23 @@ function detectLatestProfileLabDate(): string {
 export const PrepLabsCard: React.FC<{ planId: string; showDate: string }> = ({ planId, showDate }) => {
   const [date, setDate] = useState(() => (planId ? (loadPrepLabsDate(planId) || detectLatestProfileLabDate()) : ''));
   useEffect(() => { setDate(planId ? (loadPrepLabsDate(planId) || detectLatestProfileLabDate()) : ''); }, [planId]);
+  useEffect(() => {
+    if (!planId) return;
+    const saved = loadPrepLabsDate(planId);
+    if (saved) return;
+    let alive = true;
+    void db.getAll<any>('labs_log').then((rows) => {
+      if (!alive || !Array.isArray(rows) || rows.length === 0) return;
+      const dates = rows
+        .map((r: any) => String(r?.date || r?.testDate || r?.createdAt || '').slice(0, 10))
+        .filter((s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s))
+        .sort();
+      if (dates.length === 0) return;
+      const latest = dates[dates.length - 1];
+      setDate((prev) => (!prev || latest > prev ? latest : prev));
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [planId]);
   const res = useMemo(() => prepLabCheckpoint(showDate, date || null), [showDate, date]);
   if (!planId || !showDate) return null;
   return (

@@ -16,6 +16,8 @@ import { calcWater, calcSteps, calcKBJU, calcBodyFat, calcCortisol, calcStressLo
 import { boerLeanBodyMass, bmrMethodLabel } from '../../../core/metabolic-constants';
 import { ACTIVITY_CATALOG_60, PROFESSION_PAL } from '../../../core/activity-catalog';
 import { getProfile, updateProfile } from '../../../core/profile-manager';
+import { db } from '../../../core/db';
+import { getWeightLog } from '../../../engines/profile-store';
 import { getNutritionV2Data } from '../../../core/nutrition-v2-data';
 import { readDiaryV2, onDiaryChangeV2 } from '../NutritionScreen_parts/diary-storage-v2';
 import { loadSRPESessions } from '../../../engines/pro/srpe-store';
@@ -136,6 +138,25 @@ const SNAP_BOOL: Record<string, [string, string]> = {
 
 /** Все лабы, которые хаб умеет подтягивать/помечать как ручные (ключи valuesRef и apply). */
 const LAB_KEYS = ['hct', 'hgb', 'ferritin', 'gfr', 'hdlMgDl', 'ast', 'alt', 'plt', 'tgMgDl2', 'glucoseMgDl', 'insulinMuMl', 'tsh', 'ft4'] as const;
+const SNAP_TO_LAB_KEY: Record<string, string> = {
+  hdlMgDl: 'hdl',
+  tgMgDl2: 'tg',
+  glucoseMgDl: 'glucose',
+  insulinMuMl: 'insulin',
+};
+function normalizeLabKey(k: string): string {
+  return SNAP_TO_LAB_KEY[k] || k;
+}
+function isMmolUnit(unit?: string): boolean {
+  const u = (unit || '').toLowerCase();
+  return u.includes('mmol') || u.includes('ммоль');
+}
+function toMgDl(code: 'glucose' | 'tg' | 'hdl', val: number, unit?: string): number {
+  const factor = code === 'glucose' ? 18.016 : code === 'tg' ? 88.57 : 38.67;
+  const threshold = code === 'glucose' ? 28 : code === 'tg' ? 22 : 8;
+  const shouldConvert = isMmolUnit(unit) || (!unit && val > 0 && val < threshold);
+  return shouldConvert ? Math.round(val * factor * 10) / 10 : val;
+}
 
 /**
  * Типовые профили для быстрого старта. Только данные — применение в `applyPreset`,
@@ -371,17 +392,28 @@ export const MetabolicHub: React.FC = () => {
     return ()=>{ clearInterval(id); window.removeEventListener('storage', onStorage); window.removeEventListener('focus', onFocus); };
   }, [refreshAcwr]);
 
-  // weightHistory для адаптивного TDEE — live из nutrition-v2-data
+  // weightHistory для адаптивного TDEE — канон he_weight_log (с фоллбэком на nutrition-v2)
   const refreshWeightHistory = useCallback(()=>{
-    try{ const wh = getNutritionV2Data().weightHistory || []; setWeightHistory(wh.slice(-30)); }catch{ setWeightHistory([]); }
+    try{
+      const log = getWeightLog() || [];
+      const wh = log
+        .filter((e: any) => e && typeof e.weight === 'number' && Number.isFinite(e.weight) && e.date)
+        .slice()
+        .sort((a: any, b: any) => String(a.date).localeCompare(String(b.date)))
+        .map((e: any) => ({ date: String(e.date).slice(0, 10), kg: Number(e.weight) }));
+      const resolved = wh.length > 0 ? wh : (getNutritionV2Data().weightHistory || []);
+      setWeightHistory(resolved.slice(-30));
+    }catch{ setWeightHistory([]); }
   }, []);
   useEffect(()=>{
     refreshWeightHistory();
     const id = setInterval(refreshWeightHistory, 8000);
-    const onStorage = (e: StorageEvent)=>{ if(e.key && e.key.includes('he_nutrition_v2')) refreshWeightHistory(); };
+    const onStorage = (e: StorageEvent)=>{ if(e.key && (e.key.includes('he_weight_log') || e.key.includes('he_nutrition_v2'))) refreshWeightHistory(); };
+    const onWeight = ()=>{ refreshWeightHistory(); };
     window.addEventListener('storage', onStorage);
+    window.addEventListener('he-weight-updated', onWeight);
     window.addEventListener('focus', refreshWeightHistory);
-    return ()=>{ clearInterval(id); window.removeEventListener('storage', onStorage); window.removeEventListener('focus', refreshWeightHistory); };
+    return ()=>{ clearInterval(id); window.removeEventListener('storage', onStorage); window.removeEventListener('he-weight-updated', onWeight); window.removeEventListener('focus', refreshWeightHistory); };
   }, [refreshWeightHistory]);
 
   // diary avg kcal 7д + intake-серия 28д — live из diary-storage-v2 (для Adaptive v3 и графика)
@@ -521,38 +553,54 @@ export const MetabolicHub: React.FC = () => {
     valuesRef.current = { hct, hgb, ferritin, gfr, hdl: hdlMgDl, ast, alt, plt, tg: tgMgDl2, glucose: glucoseMgDl, insulin: insulinMuMl, tsh, ft4 };
   }, [hct, hgb, ferritin, gfr, hdlMgDl, ast, alt, plt, tgMgDl2, glucoseMgDl, insulinMuMl, tsh, ft4]);
   const refreshLabs = useCallback(()=>{
-    try{
-      const p:any = getProfile()?.settings || {};
-      const labs = p.labs?.summary || {};
-      const pick = (...keys: string[]): number | undefined => {
+    const apply = (key: string, setter:(v:number)=>void, val?: number)=>{
+      if(val == null || !Number.isFinite(val)) return;
+      if(manualLabsRef.current[key]) return; // ручной ввод важнее профиля
+      if(valuesRef.current[key] == null) setter(val); // не затираем уже показанное (свежий ref)
+    };
+    const applyFromMap = (labs: Record<string, { value?: number; unit?: string }>)=>{
+      const pick = (...keys: string[]): { value: number; unit?: string } | undefined => {
         for(const k of keys){
-          const v = labs[k]?.value;
-          if(v != null && Number.isFinite(Number(v))) return Number(v);
+          const item = labs[k];
+          const v = item?.value;
+          if(v != null && Number.isFinite(Number(v))) return { value: Number(v), unit: item?.unit };
         }
         return undefined;
       };
-      const cur = valuesRef.current;
-      const apply = (key: string, setter:(v:number)=>void, val?: number)=>{
-        if(val == null) return;
-        if(manualLabsRef.current[key]) return; // ручной ввод важнее профиля
-        if(cur[key] == null) setter(val);      // не затираем уже показанное
+      const pickNum = (...keys: string[]): number | undefined => pick(...keys)?.value;
+      const pickConverted = (code: 'glucose' | 'tg' | 'hdl', ...keys: string[]): number | undefined => {
+        const hit = pick(...keys);
+        return hit ? toMgDl(code, hit.value, hit.unit) : undefined;
       };
-      apply('hct', setHct, pick('HCT','Hct','hematocrit','Гематокрит'));
-      apply('hgb', setHgb, pick('HGB','Hgb','hemoglobin','Гемоглобин'));
-      apply('ferritin', setFerritin, pick('FERRITIN','Ferritin','ферритин'));
-      // Проход 169: склад (`UnifiedSettings.labs.summary`) ключует по коду бланка —
-      // `EGFR`. Прежнее `eGFR` не находилось никогда, и СКФ в «Кровь» не подтягивалась.
-      apply('gfr', setGfr, pick('EGFR','eGFR','GFR','gfr'));
-      apply('hdl', setHdlMgDl, pick('HDL','hdl','HDLc','ЛПВП'));
-      apply('ast', setAst, pick('AST','ast','АСТ'));
-      apply('alt', setAlt, pick('ALT','alt','АЛТ'));
-      apply('plt', setPlt, pick('PLT','plt','platelets','Тромбоциты'));
-      apply('tg', setTgMgDl2, pick('TG','triglycerides','ТГ'));
-      apply('glucose', setGlucoseMgDl, pick('GLUCOSE','glucose','Глюкоза'));
-      apply('insulin', setInsulinMuMl, pick('INSULIN','insulin','Инсулин'));
-      apply('tsh', setTsh, pick('TSH','tsh'));
-      apply('ft4', setFt4, pick('FT4','ft4','Т4 свободный'));
+      apply('hct', setHct, pickNum('HCT','Hct','hematocrit','Гематокрит'));
+      apply('hgb', setHgb, pickNum('HGB','Hgb','hemoglobin','Гемоглобин'));
+      apply('ferritin', setFerritin, pickNum('FERRITIN','Ferritin','ферритин'));
+      apply('gfr', setGfr, pickNum('EGFR','eGFR','GFR','gfr'));
+      apply('hdl', setHdlMgDl, pickConverted('hdl', 'HDL','hdl','HDLc','ЛПВП'));
+      apply('ast', setAst, pickNum('AST','ast','АСТ'));
+      apply('alt', setAlt, pickNum('ALT','alt','АЛТ'));
+      apply('plt', setPlt, pickNum('PLT','plt','platelets','Тромбоциты'));
+      apply('tg', setTgMgDl2, pickConverted('tg', 'TG','triglycerides','ТГ'));
+      apply('glucose', setGlucoseMgDl, pickConverted('glucose', 'GLUCOSE','glucose','Глюкоза'));
+      apply('insulin', setInsulinMuMl, pickNum('INSULIN','insulin','Инсулин'));
+      apply('tsh', setTsh, pickNum('TSH','tsh'));
+      apply('ft4', setFt4, pickNum('FT4','ft4','Т4 свободный'));
+    };
+    try{
+      const p:any = getProfile()?.settings || {};
+      applyFromMap(p.labs?.summary || {});
     }catch{}
+    void db.getAll<any>('labs_log').then((rows)=>{
+      if(!Array.isArray(rows) || rows.length === 0) return;
+      const latest: Record<string, { value: number; unit?: string; ts: number }> = {};
+      for(const r of rows){
+        if(!r || typeof r.code !== 'string' || !Number.isFinite(Number(r.value))) continue;
+        const ts = Date.parse(r.date || r.createdAt || '') || 0;
+        const prev = latest[r.code];
+        if(!prev || ts >= prev.ts) latest[r.code] = { value: Number(r.value), unit: r.unit, ts };
+      }
+      applyFromMap(latest);
+    }).catch(()=>{});
   }, []);
   useEffect(()=>{
     refreshLabs();
@@ -683,10 +731,11 @@ export const MetabolicHub: React.FC = () => {
     if(typeof s.sodiumGPerDay==='number') setSodiumGPerDay(s.sodiumGPerDay);
     if(typeof s.projectionYears==='number') setProjectionYears(s.projectionYears);
     if(s.projectionMode) setProjectionMode(s.projectionMode);
-    if(opts?.markLabs) for(const k of LAB_KEYS) if(typeof s[k]==='number') manualLabsRef.current[k] = true;
+    if(opts?.markLabs) for(const k of LAB_KEYS) if(typeof s[k]==='number') manualLabsRef.current[normalizeLabKey(k)] = true;
+    if(typeof s.bodyFat==='number') bodyFatTouchedRef.current = true;
     // пометки «введено руками» сохраняются вместе со снапшотом — иначе таймер лаб
     // (раз в 8 с) возвращал значение из профиля и затирал ручной ввод
-    if(Array.isArray(s.manualLabs)) for(const k of s.manualLabs) if(typeof k==='string') manualLabsRef.current[k] = true;
+    if(Array.isArray(s.manualLabs)) for(const k of s.manualLabs) if(typeof k==='string') manualLabsRef.current[normalizeLabKey(k)] = true;
     // в снапшоте есть вес «до/после» — не перетираем его текущим весом из эффекта ниже
     if(typeof s.preKg==='number') sweatTouchedRef.current = true;
   },[]);
@@ -733,8 +782,21 @@ export const MetabolicHub: React.FC = () => {
       const sleepQMap:Record<string,number>={good:4, fair:3, poor:2};
       if(life.sleepQuality && sleepQMap[life.sleepQuality]) setSleepQuality(sleepQMap[life.sleepQuality]);
       if(typeof life.caffeineMg==='number') setCaffeineMg(Number(life.caffeineMg));
-      if(typeof life.alcoholG==='number') setAlcoholG(Number(life.alcoholG));
-      if(pers.menstrualPhase) setMenstrualPhase(pers.menstrualPhase);
+      if(typeof life.alcoholG==='number') {
+        setAlcoholG(Number(life.alcoholG));
+      } else if(typeof p.nutrition?.alcoholPerWeek==='number' && Number(p.nutrition.alcoholPerWeek) > 0) {
+        setAlcoholG(Math.round((Number(p.nutrition.alcoholPerWeek) * 14) / 7));
+      }
+      if(life.lastPeriodStart && pers.sex === 'female') {
+        const startMs = Date.parse(life.lastPeriodStart);
+        if(Number.isFinite(startMs)) {
+          const cycleLen = Math.max(21, Math.min(35, Number(life.cycleLengthDays) || 28));
+          const dayInCycle = (((Math.floor((Date.now() - startMs) / 86400000)) % cycleLen) + cycleLen) % cycleLen;
+          setMenstrualPhase(dayInCycle < Math.round(cycleLen / 2) ? 'follicular' : 'luteal');
+        }
+      } else if(pers.menstrualPhase) {
+        setMenstrualPhase(pers.menstrualPhase);
+      }
       const hctLab = labs['HCT'] || labs['Hct'] || labs['hematocrit'] || labs['Гематокрит'];
       if(hctLab?.value) setHct(Number(hctLab.value));
       const hgbLab = labs['HGB'] || labs['Hgb'] || labs['hemoglobin'];
@@ -745,6 +807,12 @@ export const MetabolicHub: React.FC = () => {
       if(gfrLab?.value) setGfr(Number(gfrLab.value));
       const tshLab = labs['TSH'] || labs['tsh'];
       if(tshLab?.value) setTsh(Number(tshLab.value));
+      const tgLab = labs['TG'] || labs['triglycerides'] || labs['ТГ'];
+      if(tgLab?.value != null && Number.isFinite(Number(tgLab.value))) setTgMgDl2(toMgDl('tg', Number(tgLab.value), tgLab.unit));
+      const hdlLab = labs['HDL'] || labs['hdl'] || labs['HDLc'] || labs['ЛПВП'];
+      if(hdlLab?.value != null && Number.isFinite(Number(hdlLab.value))) setHdlMgDl(toMgDl('hdl', Number(hdlLab.value), hdlLab.unit));
+      const glucLab = labs['GLUCOSE'] || labs['glucose'] || labs['Глюкоза'];
+      if(glucLab?.value != null && Number.isFinite(Number(glucLab.value))) setGlucoseMgDl(toMgDl('glucose', Number(glucLab.value), glucLab.unit));
       if(typeof life.dailyWaterLiters==='number'){ waterOriginRef.current = 'profile'; setWaterL(Number(life.dailyWaterLiters)); }
       if(typeof p.nutrition?.sodiumG==='number') setSodiumG(Number(p.nutrition.sodiumG));
       if(typeof p.nutrition?.potassiumG==='number') setPotassiumG(Number(p.nutrition.potassiumG));
@@ -806,7 +874,7 @@ export const MetabolicHub: React.FC = () => {
     : measuredBf.navy != null ? `Navy ${Number(measuredBf.navy.toFixed(1))}%`
     : 'Deurenberg';
 
-  const input: MetabolicInput = useMemo(()=> ({ weight,height,age,sex,bodyFat: bfForCalc, bodyFatAuthoritative: bodyFatTouchedRef.current,neck,waist,hip,steps,cardioMin,trainingDays,trainingHours: trainingDays*1.15, activityLevel: activityLevel as any, profession, goal, onAAS, aasDose, stress, sleepHours, sleepQuality, acwr, climate, humidity, standingHours, fidgetLevel, sweatRate: effectiveSweatMlPerH, sweatSodiumMgPerL: effectiveSweatNaMgPerL, weightHistory: weightHistory.length>=3 ? weightHistory : undefined, hct, hgb, ferritin, gfr, waterL, ironIntakeMg: undefined, alcoholG, alcoholDaysPerWeek: alcoholDays, caffeineMg, tsh, ft4, creatineUse, weeklyVolumeTons, menstrualPhase, targetWeight, fiberG, omega3G, skinfoldSum3, skinfoldSum4, biaResistanceOhm: biaResistance, glucoseMgDl, insulinMuMl, deficitKcal, weeksInDeficit, metHoursPerWeek, measuredRMR, leafScore, boneFlag, menstrualFlag, hdlMgDl, systolic, diastolic, ast, alt, plt, caffeineHoursSince, trimester: trimester || undefined, lactating: lactating === 'none' ? undefined : lactating, ethnicity, postBariatric, untreatedHypothyroid: untreatedHypo || undefined, acclimated, proteinSource } as any), [weight,height,age,sex,bfForCalc,neck,waist,hip,steps,cardioMin,trainingDays,activityLevel,profession,goal,onAAS,aasDose,stress,sleepHours,sleepQuality,acwr,climate,humidity,standingHours,fidgetLevel,effectiveSweatMlPerH,effectiveSweatNaMgPerL,weightHistory,hct,hgb,ferritin,gfr,waterL,alcoholG,alcoholDays,caffeineMg,tsh,ft4,glucoseMgDl,insulinMuMl,skinfoldSum3,skinfoldSum4,biaResistance,deficitKcal,weeksInDeficit,creatineUse,weeklyVolumeTons,menstrualPhase,targetWeight,fiberG,omega3G,metHoursPerWeek,measuredRMR,leafScore,boneFlag,menstrualFlag,hdlMgDl,systolic,diastolic,ast,alt,plt,caffeineHoursSince,trimester,lactating,ethnicity,postBariatric,untreatedHypo,acclimated,proteinSource]);
+  const input: MetabolicInput = useMemo(()=> ({ weight,height,age,sex,bodyFat: bfForCalc, bodyFatAuthoritative: bodyFatTouchedRef.current,neck,waist,hip,steps,cardioMin,trainingDays,trainingHours: trainingDays*1.15, activityLevel: activityLevel as any, profession, goal, onAAS, aasDose, stress, sleepHours, sleepQuality, acwr, climate, humidity, standingHours, fidgetLevel, sweatRate: effectiveSweatMlPerH, sweatSodiumMgPerL: effectiveSweatNaMgPerL, weightHistory: weightHistory.length>=3 ? weightHistory : undefined, hct, hgb, ferritin, gfr, waterL, ironIntakeMg, alcoholG, alcoholDaysPerWeek: alcoholDays, caffeineMg, tsh, ft4, creatineUse, weeklyVolumeTons, menstrualPhase, targetWeight, fiberG, omega3G, skinfoldSum3, skinfoldSum4, biaResistanceOhm: biaResistance, glucoseMgDl, insulinMuMl, deficitKcal, weeksInDeficit, metHoursPerWeek, measuredRMR, leafScore, boneFlag, menstrualFlag, hdlMgDl, systolic, diastolic, ast, alt, plt, caffeineHoursSince, trimester: trimester || undefined, lactating: lactating === 'none' ? undefined : lactating, ethnicity, postBariatric, untreatedHypothyroid: untreatedHypo || undefined, acclimated, proteinSource } as any), [weight,height,age,sex,bfForCalc,neck,waist,hip,steps,cardioMin,trainingDays,activityLevel,profession,goal,onAAS,aasDose,stress,sleepHours,sleepQuality,acwr,climate,humidity,standingHours,fidgetLevel,effectiveSweatMlPerH,effectiveSweatNaMgPerL,weightHistory,hct,hgb,ferritin,gfr,waterL,ironIntakeMg,alcoholG,alcoholDays,caffeineMg,tsh,ft4,glucoseMgDl,insulinMuMl,skinfoldSum3,skinfoldSum4,biaResistance,deficitKcal,weeksInDeficit,creatineUse,weeklyVolumeTons,menstrualPhase,targetWeight,fiberG,omega3G,metHoursPerWeek,measuredRMR,leafScore,boneFlag,menstrualFlag,hdlMgDl,systolic,diastolic,ast,alt,plt,caffeineHoursSince,trimester,lactating,ethnicity,postBariatric,untreatedHypo,acclimated,proteinSource]);
 
   const water = useMemo(()=> calcWater(input), [input]);
 const stepsCalc = useMemo(()=> calcSteps(input), [input]);
@@ -971,7 +1039,7 @@ const kbju = useMemo(()=> calcKBJU(input), [input]);
     });
   }, [goalV2, kbju, stepsCalc]);
   const pregAdd = useMemo(()=> pregnancyAdd({ weight, height, age, sex, trimester: trimester || undefined, lactating: lactating === 'none' ? null : lactating } as any), [weight, height, age, sex, trimester, lactating]);
-  const palPro = useMemo(()=> calcPALPro({ weight, height, age, sex, activityLevel: activityLevel as any, profession, metHoursPerWeek, standingHours, fidgetLevel, steps } as any), [weight, height, age, sex, activityLevel, profession, metHoursPerWeek, standingHours, fidgetLevel, steps]);
+  const palPro = useMemo(()=> calcPALPro({ weight, height, age, sex, activityLevel: activityLevel as any, profession, metHoursPerWeek, standingHours, fidgetLevel, steps, trainingDays, cardioMin, weeklyVolumeTons } as any), [weight, height, age, sex, activityLevel, profession, metHoursPerWeek, standingHours, fidgetLevel, steps, trainingDays, cardioMin, weeklyVolumeTons]);
   const oneAnswer = useMemo(()=>{
     // Аудит 2026-11: `calcSteps.tdeeNat` УЖЕ содержит беременность/лактацию (pregAdd),
     // поэтому в `buildOneAnswerPro` уходит база БЕЗ неё — иначе +340/+452 считались
@@ -1131,10 +1199,10 @@ const kbju = useMemo(()=> calcKBJU(input), [input]);
   const missing = useMemo(()=>{
     const out: Array<{ id:string; label:string; step:1|2|3|4; mode:Mode }> = [];
     if(bodyFat == null && fat.measured == null && fat.navy == null) out.push({ id:'bf', label:'% жира или замеры Navy (шея/талия)', step:1, mode:'fat' });
-    if(targetWeight == null) out.push({ id:'target', label:'целевой вес — без него нет срока цели', step:4, mode:'maintenance' });
+    if(targetWeight == null) out.push({ id:'target', label:'целевой вес — без него нет срока цели', step:1, mode:'maintenance' });
     if(metHoursPerWeek == null && !scheduleMetHours) out.push({ id:'met', label:'MET-часы/нед — честный PAL вместо догадки', step:2, mode:'steps' });
     if(weightHistory.length < 7) out.push({ id:'weights', label:`взвешивания: ${weightHistory.length}/7 для adaptive TDEE`, step:1, mode:'maintenance' });
-    if(diaryDays < 7) out.push({ id:'diary', label:`дневник питания: ${diaryDays}/7 дней`, step:3, mode:'ea' });
+    if(diaryDays < 7) out.push({ id:'diary', label:`дневник питания: ${diaryDays}/7 дней`, step:2, mode:'ea' });
     if(hct == null) out.push({ id:'hct', label:'гематокрит (ОАК) — шкала крови слепая', step:3, mode:'hematology' });
     if(ft4 == null && tsh == null) out.push({ id:'thyroid', label:'FT4 или TSH — поправка BMR', step:3, mode:'thyroid' });
     if(glucoseMgDl == null || insulinMuMl == null) out.push({ id:'homa', label:'глюкоза + инсулин — HOMA-IR', step:3, mode:'thyroid' });
@@ -1169,7 +1237,7 @@ const kbju = useMemo(()=> calcKBJU(input), [input]);
       const txt = `КБЖУ ${tgt.kcal}ккал Б${tgt.p} Ж${tgt.f} У${tgt.c} → ${profileWritten
         ? 'записано в профиль (Планировщик подхватит в режиме «КБЖУ — Ручной»)'
         : 'скопировано. Вставь в Планировщике (КБЖУ → Ручной)'}.`;
-      if(navigator.clipboard) navigator.clipboard.writeText(`${tgt.kcal} ${tgt.p} ${tgt.f} ${tgt.c}`).catch(()=>{});
+      void shareOrCopyText('КБЖУ — Метаболика', `${tgt.kcal} ${tgt.p} ${tgt.f} ${tgt.c}`);
       showToast(txt);
     }catch{
       showToast('⚠ Не удалось сохранить КБЖУ — скопируй вручную');
@@ -1482,9 +1550,8 @@ const kbju = useMemo(()=> calcKBJU(input), [input]);
           <div style={{ marginTop:8, padding:'8px 10px', borderRadius:10, background:'rgba(6,182,214,0.08)', border:'1px solid rgba(6,182,214,0.18)', fontSize:9, color:'#fff', lineHeight:1.4 }}>
             <b style={{color:'#06b6d4'}}>Пот {sweatV2.rateLPerH.toFixed(2)}л/ч{sweatV2.measured ? '' : ' (оценка)'} · потеря {sweatV2.totalLossMl}мл за {sweatHours}ч · Na {Math.round(sweatV2.elect.sodiumMg)}мг Cl {sweatV2.elect.chlorideMg} · {sweatV2.plan.note}</b>
             {sweatV2.plan.hyponatremiaRisk && <span style={{ display:'block', color:'#ef4444', marginTop:4 }}>⚠ Гипонатриемия риск (Hew-Butler) — не пей &gt;1л/ч plain water на 4ч+ без Na</span>}
-            <span style={{ display:'block', fontSize:8, color:'rgba(255,255,255,0.55)', marginTop:4 }}>Pre {sweatV2.plan.preMl}мл + During {sweatV2.plan.duringMlPerH}мл/ч + Post {sweatV2.plan.postMl}мл · бутылок 0.5л: {sweatV2.plan.bottles05} · {sweatV2.rangeNote}</span>
-            <div style={{ marginTop:6, fontSize:8, color:'rgba(255,255,255,0.45)' }}>BHI-рейтинг: {beverageV2.slice(0,3).map(b=>`${b.name} ×${b.score}`).join(' · ')}</div>
-            {sweatV2 && <div style={{ marginTop:6, fontSize:8, color:'#06b6d4', background:'rgba(6,182,214,0.06)', border:'1px solid rgba(6,182,214,0.12)', borderRadius:8, padding:'6px 8px' }}>PRO v2 {sweatV2.measured ? 'измеренный' : 'оценка ACSM'}: {sweatV2.rateLPerH.toFixed(2)} л/ч · {sweatV2.rangeNote} · BHI-топ: {beverageV2.slice(0,3).map(b=>`${b.name} BHI${b.bhi}`).join(' · ')}</div>}
+            <span style={{ display:'block', fontSize:10, color:'rgba(255,255,255,0.65)', marginTop:4 }}>Pre {sweatV2.plan.preMl}мл + During {sweatV2.plan.duringMlPerH}мл/ч + Post {sweatV2.plan.postMl}мл · бутылок 0.5л: {sweatV2.plan.bottles05} · {sweatV2.rangeNote}</span>
+            <div style={{ marginTop:6, fontSize:10, color:'#06b6d4', background:'rgba(6,182,214,0.06)', border:'1px solid rgba(6,182,214,0.12)', borderRadius:8, padding:'6px 8px' }}>PRO v2 {sweatV2.measured ? 'измеренный' : 'оценка ACSM'}: {sweatV2.rateLPerH.toFixed(2)} л/ч · {sweatV2.rangeNote} · BHI-топ: {beverageV2.slice(0,3).map(b=>`${b.name} BHI ${b.bhi ?? b.score}`).join(' · ')}</div>
           </div>
         ) : <div style={{ marginTop:8, fontSize:9, color:'rgba(255,255,255,0.45)', background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.06)', borderRadius:8, padding:'7px 10px' }}>Формула: (до − после + выпито)/часы. 1кг =1л пота. Тестируй в условиях гонки. Пока измерения нет, в воду идёт {effectiveSweatMlPerH} мл/ч (поле «Пот, мл/ч» из шага ② — по умолчанию среднее, это не замер).</div>}
         {/* Профили пота — вне карточки результата: без замера их тоже надо видеть/применять.
@@ -1779,7 +1846,7 @@ const kbju = useMemo(()=> calcKBJU(input), [input]);
           active={mode==='alcohol'} onClick={()=> go('alcohol')} />
         <MhTile label="Белок · DIAAS" accent="#84cc16"
           value={<>{proteinPro.perMeal} <span style={{ fontSize:10 }}>г/приём · {proteinPro.leucinePerMeal}г leuc</span></>}
-          sub={<>{proteinPro.leucinePerMeal>=2.2 ? '✓ порог MPS' : '⚠ ниже порога MPS'} · DIAAS {proteinPro.diaas}</>}
+          sub={<>{proteinPro.leucinePerMeal>=2.5 ? '✓ порог MPS' : '⚠ ниже порога MPS'} · DIAAS {proteinPro.diaas}</>}
           active={mode==='protein'} onClick={()=> go('protein')} />
         <MhTile label="Цель · Hall" accent="#eab308"
           value={<>{goalV2 ? `${goalV2.days} д` : '—'} <span style={{ fontSize:10 }}>{targetWeight ? `→ ${targetWeight}кг` : ''}</span></>}
@@ -2042,11 +2109,11 @@ const kbju = useMemo(()=> calcKBJU(input), [input]);
                 </div>
               </div>
               <div style={{ marginTop:8, height:8, borderRadius:20, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.06)', overflow:'hidden', position:'relative' }}>
-                <div style={{ position:'absolute', left:`${Math.min(100, Math.max(0, ( (onAAS? fat.ffmiNormAdj:fat.ffmiNorm)/28*100)))}%`, top:0, bottom:0, width:2, background:'#fff', opacity:0.9 }} />
-                <div style={{ width:`${Math.min(100, 25/28*100)}%`, height:'100%', background:'linear-gradient(90deg,#22c55e,#a78bfa)', opacity:0.55 }} />
-                <div style={{ position:'absolute', left:`${25/28*100}%`, top:0, bottom:0, width:1, background:'rgba(255,255,255,0.35)' }} />
+                <div style={{ position:'absolute', left:`${Math.min(100, Math.max(0, ( (onAAS? fat.ffmiNormAdj:fat.ffmiNorm)/29*100)))}%`, top:0, bottom:0, width:2, background:'#fff', opacity:0.9 }} />
+                <div style={{ width:`${Math.min(100, 26.2/29*100)}%`, height:'100%', background:'linear-gradient(90deg,#22c55e,#a78bfa)', opacity:0.55 }} />
+                <div style={{ position:'absolute', left:`${26.2/29*100}%`, top:0, bottom:0, width:1, background:'rgba(255,255,255,0.35)' }} />
               </div>
-              <div style={{ display:'flex', justifyContent:'space-between', fontSize:8, color:'rgba(255,255,255,0.45)', marginTop:2 }}><span>18</span><span>25 лимит нат</span><span>28</span></div>
+              <div style={{ display:'flex', justifyContent:'space-between', fontSize:10, color:'rgba(255,255,255,0.55)', marginTop:2 }}><span>18</span><span>26.2 лимит нат (Helms)</span><span>29</span></div>
               {fat.waistAdj && <div style={{ marginTop:8, padding:'8px 10px', borderRadius:8, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.18)', fontSize:10, color:'#fff' }}>Талия с осевой: {fat.waistAdj}см (коррекция +{fat.axialAdd}см) · {fat.note}</div>}
               <div style={{ marginTop:6, display:'flex', gap:6, fontSize:9 }}>
                 <span style={{ flex:1, padding:'6px 8px', borderRadius:8, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.06)', color:'#fff', textAlign:'center' }}>FFMI {fat.ffmi} → norm {fat.ffmiNorm}</span>
@@ -2106,7 +2173,13 @@ const kbju = useMemo(()=> calcKBJU(input), [input]);
                 <div style={{ flex:1, background:'rgba(239,68,68,0.55)' }} />
                 {hematology.hct!=null && <div style={{ position:'absolute', left:`${Math.min(100, Math.max(0, (hematology.hct-36)/(62-36)*100))}%`, top:0, bottom:0, width:2, background:'#fff', boxShadow:'0 0 6px rgba(255,255,255,0.8)' }} />}
               </div>
-              <div style={{ display:'flex', justifyContent:'space-between', fontSize:7, color:'rgba(255,255,255,0.45)', marginTop:2 }}><span>36</span><span>48 норма</span><span>51</span><span>54 стоп</span><span>62</span></div>
+              <div style={{ display:'flex', justifyContent:'space-between', fontSize:10, color:'rgba(255,255,255,0.55)', marginTop:2 }}>
+                <span>{sex==='female' ? '36' : '36'}</span>
+                <span>{sex==='female' ? '44' : '48 норма'}</span>
+                <span>{sex==='female' ? '48 ESC (ж)' : '51 вним'}</span>
+                <span>54 стоп</span>
+                <span>62</span>
+              </div>
               {hctHistory.length>=2 && (
                 <div style={{ marginTop:8, padding:'8px 10px', borderRadius:8, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.06)' }}>
                   <div style={{ fontSize:9, fontWeight:700, color:'rgba(255,255,255,0.55)', textTransform:'uppercase', letterSpacing:0.3, marginBottom:6 }}>
@@ -2152,12 +2225,12 @@ const kbju = useMemo(()=> calcKBJU(input), [input]);
                 <button onClick={()=> {
                   const payload={ hct: hematology.hct, waterTargetMl: hematology.waterTargetMl, ironRec: hematology.ironRec, donation: hematology.donation, donationReadyOn: donationGuard?.blocked ? donationGuard.readyOn : null, ts: Date.now(), source:'metabolic-hub-hematology' };
                   try{ localStorage.setItem('he_hematology_advice', JSON.stringify(payload)); window.dispatchEvent(new CustomEvent('he-hematology-advice', {detail: payload})); showToast(`Сохранено he_hematology_advice: HCT ${hematology.hct}% → ${hematology.zoneLabel}`); }catch{ showToast('Сохранено'); }
-                }} style={{ flex:1, padding:'8px 10px', borderRadius:8, border:'none', background:'linear-gradient(135deg,#ef4444,#dc2626)', color:'#fff', fontWeight:800, fontSize:10, cursor:'pointer' }}>💾 В планировщик (he_hematology_advice)</button>
+                }} className="mh-act" style={{ flex:1, minHeight:44, padding:'10px 12px', borderRadius:10, border:'none', background:'linear-gradient(135deg,#ef4444,#dc2626)', color:'#fff', fontWeight:800, fontSize:11, cursor:'pointer' }}>💾 В планировщик</button>
               </div>
               <div style={{ marginTop:6, display:'flex', gap:6 }}>
                 <button onClick={()=>{
                   try{
-                    const html=`<!doctype html><html><head><meta charset="utf-8"><title>Гематология — ${hematology.hct ?? '—'}%</title><style>body{font-family:system-ui;padding:24px;color:#111}h1{font-size:18px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:6px 8px;font-size:12px}th{background:#f5f5f5;text-align:left}.badge{padding:2px 6px;border-radius:6px;color:#fff;font-weight:700;font-size:11px}</style></head><body><h1>🩸 Гематокрит — сводка PRO</h1><p>Дата: ${new Date().toLocaleString('ru-RU')} · Вес ${weight}кг · Пол ${sex} · ААС ${onAAS? aasDose+'мг': 'нет'}</p><table><tr><th>Показатель</th><th>Значение</th></tr><tr><td>HCT</td><td><span class="badge" style="background:${hematology.color}">${hematology.hct ?? '—'}% — ${hematology.zoneLabel}</span></td></tr><tr><td>HGB (оценка)</td><td>${hematology.hgbEstimated ?? '—'} г/л</td></tr><tr><td>Вода цель</td><td>${hematology.waterTargetMl} мл (${hematology.mlPerKg} мл/кг) ${hematology.waterAdjMl? `+${hematology.waterAdjMl} к базе`:''} · факт ${waterL != null ? `${waterL}л${waterOriginRef.current === 'profile' ? ' (профиль)' : ''}` : 'не задано'}</td></tr><tr><td>Железо</td><td>${hematology.ironRecLabel}</td></tr><tr><td>Донация</td><td>${hematology.donation.text} k=${hematology.donation.k}</td></tr><tr><td>Вязкость</td><td>${hematology.viscosityFlag? '⚠ гипервязкость': viscosityNeedsWater ? 'нужна вода (HCT>51)' : 'OK'} · GFR ${gfr ?? '—'} ${hematology.gfrFlag? '⚠ &lt;60':''} · ферритин ${ferritin ?? '—'} ${hematology.ferritinFlag? '⚠ &lt;30':''}</td></tr><tr><td>Питание×гематология</td><td>×${hematology.nutritionMult} · PRAL ${hematology.pralNote}</td></tr></table><h3>Рекомендации</h3><ul>${hematology.recommendations.map(r=>`<li>${r}</li>`).join('')}</ul><p style="font-size:10px;color:#666">Источники: ESC 2023 эритроцитоз &gt;52% (м)/48% (ж), ASA флеботомия &gt;54%, lab-tier-recommendations, PROCEDURE_DB k0.30/0.45. Дисклеймер: не назначение — к гематологу + JAK2 при HCT&gt;52%.</p><script>window.print()</`+`script></body></html>`;
+                    const html=`<!doctype html><html><head><meta charset="utf-8"><title>Гематология — ${hematology.hct ?? '—'}%</title><style>body{font-family:system-ui;padding:24px;color:#111}h1{font-size:18px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:6px 8px;font-size:12px}th{background:#f5f5f5;text-align:left}.badge{padding:2px 6px;border-radius:6px;color:#fff;font-weight:700;font-size:11px}</style></head><body><h1>🩸 Гематокрит — сводка PRO</h1><p>Дата: ${new Date().toLocaleString('ru-RU')} · Вес ${weight}кг · Пол ${sex} · ААС ${onAAS? aasDose+'мг': 'нет'}</p><table><tr><th>Показатель</th><th>Значение</th></tr><tr><td>HCT</td><td><span class="badge" style="background:${hematology.color}">${hematology.hct ?? '—'}% — ${hematology.zoneLabel}</span></td></tr><tr><td>HGB (оценка)</td><td>${hematology.hgbEstimated ?? '—'} г/л</td></tr><tr><td>Вода цель</td><td>${hematology.waterTargetMl} мл (${hematology.mlPerKg} мл/кг) ${hematology.waterAdjMl? `+${hematology.waterAdjMl} к базе`:''} · факт ${waterL != null ? `${waterL}л${waterOriginRef.current === 'profile' ? ' (профиль)' : ''}` : 'не задано'}</td></tr><tr><td>Железо</td><td>${hematology.ironRecLabel}</td></tr><tr><td>Донация</td><td>${hematology.donation.text} k=${hematology.donation.k}</td></tr><tr><td>Вязкость</td><td>${hematology.viscosityFlag? '⚠ гипервязкость': viscosityNeedsWater ? 'нужна вода (HCT>51)' : 'OK'} · GFR ${gfr ?? '—'} ${hematology.gfrFlag? '⚠ &lt;60':''} · ферритин ${ferritin ?? '—'} ${hematology.ferritinFlag? '⚠ &lt;30':''}</td></tr><tr><td>Питание×гематология</td><td>×${hematology.nutritionMult} · PRAL ${hematology.pralNote}</td></tr></table><h3>Рекомендации</h3><ul>${hematology.recommendations.map(r=>`<li>${r}</li>`).join('')}</ul><p style="font-size:10px;color:#666">Источники: ESC 2023 эритроцитоз &gt;52% (м)/48% (ж), ASA флеботомия &gt;54%, lab-tier-recommendations, PROCEDURE_DB k0.30/0.45. Дисклеймер: не назначение — к гематологу + JAK2 при HCT&gt;52%.</p></body></html>`;
                     void printPlanHtml('Гематокрит — сводка PRO', html);
                   }catch{ showToast('Печать: открой HCT вкладку'); }
                 }} className="mh-act" style={{ flex:1, padding:'10px', minHeight:44, borderRadius:10, border:'1px solid rgba(255,255,255,0.08)', background:'rgba(255,255,255,0.03)', color:'#fff', fontWeight:700, fontSize:11, cursor:'pointer' }}>🖨 Печать / PDF</button>
@@ -2173,26 +2246,37 @@ const kbju = useMemo(()=> calcKBJU(input), [input]);
           )}
           {mode==='ea' && (
             <div>
+              {(()=>{
+                const isF = sex==='female';
+                const leaT = isF ? 30 : 25;
+                const optT = isF ? 45 : 35;
+                const redPct = (leaT / 60) * 100;
+                const warnPct = ((optT - leaT) / 60) * 100;
+                return (
+                <>
               <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
                 <div style={{ padding:14, borderRadius:12, background:`${ea.color}14`, border:`1px solid ${ea.color}33`, textAlign:'center' }}>
                   <div style={{ fontSize:10, color: ea.zone==='unknown'?'rgba(255,255,255,0.55)':ea.color }}>EA {ea.ea ?? '—'} ккал/кг FFM · {ea.zoneLabel}</div>
                   <div style={{ fontSize:26, fontWeight:900, color: ea.ea!=null ? ea.color : '#fff' }}>{ea.ea ?? '—'}<span style={{ fontSize:10, color:'#fff' }}> ккал/кгFFM</span></div>
-                  <div style={{ fontSize:9, color:'#fff' }}>FFM {ea.ffm}кг · EEE {ea.eee}ккал · пороги 30/45 (IOC RED-S)</div>
+                  <div style={{ fontSize:10, color:'#fff' }}>FFM {ea.ffm}кг · EEE {ea.eee}ккал · пороги {leaT}/{optT} (IOC RED-S)</div>
                 </div>
                 <div style={{ padding:10, borderRadius:10, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.06)', fontSize:10, color:'#fff', lineHeight:1.5 }}>
                   <b style={{ color: ea.color }}>{ea.zone==='low'?'🔴 LEA — риск RED-S': ea.zone==='reduced'?'🟡 Граница': ea.zone==='optimal'?'🟢 Оптимально':'—'}</b><br/>{ea.note}<br/>
-                  <span style={{ fontSize:9, color:'rgba(255,255,255,0.55)' }}>Формула: (EI − EEE)/FFM. EI {diaryAvgKcal ? `— дневник ${eaIntakeKcal}ккал (${diaryDays} дн)` : `— план ${eaIntakeKcal}ккал (дневника нет)`}, EEE = {weeklyEee.note} → {eeeDailyKcal}ккал/сут × 0.85 net (Loucks). Женщинам &lt;30 — аменорея/кость, &lt;45 — внимание.</span>
+                  <span style={{ fontSize:10, color:'rgba(255,255,255,0.65)' }}>Формула: (EI − EEE)/FFM. EI {diaryAvgKcal ? `— дневник ${eaIntakeKcal}ккал (${diaryDays} дн)` : `— план ${eaIntakeKcal}ккал (дневника нет)`}, EEE = {weeklyEee.note} → {eeeDailyKcal}ккал/сут × 0.85 net (Loucks). {isF ? 'Женщинам <30 — аменорея/кость, <45 — внимание.' : 'Мужчинам <25 — риск LEA/гормоны, <35 — граница.'}</span>
                 </div>
               </div>
-              <div style={{ marginTop:8, height:10, borderRadius:20, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.06)', overflow:'hidden', display:'flex' }}>
-                <div style={{ width:'40%', background:'rgba(239,68,68,0.55)' }} />
-                <div style={{ width:'20%', background:'rgba(245,158,11,0.55)' }} />
+              <div style={{ marginTop:8, height:10, borderRadius:20, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.06)', overflow:'hidden', display:'flex', position:'relative' }}>
+                <div style={{ width:`${redPct.toFixed(1)}%`, background:'rgba(239,68,68,0.55)' }} />
+                <div style={{ width:`${warnPct.toFixed(1)}%`, background:'rgba(245,158,11,0.55)' }} />
                 <div style={{ flex:1, background:'rgba(34,197,94,0.55)' }} />
-                {ea.ea!=null && <div style={{ position:'absolute', left:0, right:0, height:10, pointerEvents:'none' }}><div style={{ position:'absolute', left:`${Math.min(100, Math.max(0, (ea.ea/60)*100))}%`, top:0, bottom:0, width:2, background:'#fff' }} /></div>}
+                {ea.ea!=null && <div style={{ position:'absolute', left:`${Math.min(100, Math.max(0, (ea.ea/60)*100))}%`, top:0, bottom:0, width:2, background:'#fff', pointerEvents:'none' }} />}
               </div>
-              <div style={{ display:'flex', justifyContent:'space-between', fontSize:7, color:'rgba(255,255,255,0.45)', marginTop:2 }}><span>0 LEA</span><span>30</span><span>45 opt</span><span>60</span></div>
-              {goal==='health' && ea.zone==='low' && <div style={{ marginTop:8, padding:'8px 10px', borderRadius:8, background:'rgba(239,68,68,0.08)', border:'1px solid rgba(239,68,68,0.18)', fontSize:10, color:'#f87171' }}>⚠ Цель Здоровье + LEA &lt;30 — підвись ккал +300 или снизь EEE (убери 1 трен/кардио). Проверь ферритин/витамин D.</div>}
-              {ea.ea!=null && ea.ea < 20 && <div style={{ marginTop:6, padding:'8px 10px', borderRadius:8, background:'rgba(239,68,68,0.10)', border:'1px solid rgba(239,68,68,0.18)', fontSize:9, color:'#f87171' }}>🚨 PSMF: EA &lt;20 (Blackburn) → FFM loss неизбежен даже с 2.8г/кг белка. EA {ea.ea} — срочно +300ккал. {ea.ea <15 && 'EA <15 — критично!'}</div>}
+              <div style={{ display:'flex', justifyContent:'space-between', fontSize:10, color:'rgba(255,255,255,0.55)', marginTop:2 }}><span>0 LEA</span><span>{leaT}</span><span>{optT} opt</span><span>60</span></div>
+              {goal==='health' && ea.zone==='low' && <div style={{ marginTop:8, padding:'8px 10px', borderRadius:8, background:'rgba(239,68,68,0.08)', border:'1px solid rgba(239,68,68,0.18)', fontSize:10, color:'#f87171' }}>⚠ Цель Здоровье + LEA &lt;{leaT} — повысь ккал +300 или снизь EEE (убери 1 трен/кардио). Проверь ферритин/витамин D.</div>}
+              {ea.ea!=null && ea.ea < 20 && <div style={{ marginTop:6, padding:'8px 10px', borderRadius:8, background:'rgba(239,68,68,0.10)', border:'1px solid rgba(239,68,68,0.18)', fontSize:10, color:'#f87171' }}>🚨 PSMF: EA &lt;20 (Blackburn) → FFM loss неизбежен даже с 2.8г/кг белка. EA {ea.ea} — срочно +300ккал. {ea.ea <15 && 'EA <15 — критично!'}</div>}
+                </>
+                );
+              })()}
             </div>
           )}
           {mode==='alcohol' && (
@@ -2226,14 +2310,14 @@ const kbju = useMemo(()=> calcKBJU(input), [input]);
                 <div style={{ padding:14, borderRadius:12, background:'rgba(132,204,22,0.08)', border:'1px solid rgba(132,204,22,0.18)', textAlign:'center' }}>
                   <div style={{ fontSize:10, color:'#84cc16' }}>{proteinMeals} приема · {proteinPro.perMeal}г/приём · DIAAS {proteinPro.diaas}</div>
                   <div style={{ fontSize:26, fontWeight:900, color:'#84cc16' }}>{proteinPro.leucinePerMeal}<span style={{ fontSize:10 }}>г leuc</span></div>
-                  <div style={{ fontSize:9, color: proteinPro.leucinePerMeal>=2.2?'#22c55e':'#f59e0b' }}>{proteinPro.leucinePerMeal>=2.2?'✓ MPS порог 2.5г достигнут':'⚠ <2.5г — добавь прием'}</div>
+                  <div style={{ fontSize:10, color: proteinPro.leucinePerMeal>=2.5?'#22c55e':'#f59e0b' }}>{proteinPro.leucinePerMeal>=2.5?'✓ MPS порог 2.5г достигнут':'⚠ <2.5г — добавь прием'}</div>
                 </div>
                 <div style={{ padding:10, borderRadius:10, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.06)', fontSize:10, color:'#fff', lineHeight:1.5 }}>
                   <b style={{ color:'#84cc16' }}>Morton 2018 · Schoenfeld/Aragon · Res 2012 · DIAAS FAO:</b> {proteinPro.note}<br/>
-                  <span style={{ fontSize:9, color:'rgba(255,255,255,0.55)' }}>Всего {onAAS? kbju.aas.p:kbju.nat.p}г → {proteinMeals}×{proteinPro.perMeal}г ({proteinPro.perMealGPerKg}г/кг {proteinPro.perMealGPerKg>proteinPro.ceiling?`⚠>${proteinPro.ceiling}`: ''} · pre-sleep {proteinPro.preSleepG}г казеин +0.22кг LBM · Креатин {creatineUse?'да (1я нед +300мл)':'нет'}.</span>
+                  <span style={{ fontSize:10, color:'rgba(255,255,255,0.65)' }}>Всего {onAAS? kbju.aas.p:kbju.nat.p}г → {proteinMeals}×{proteinPro.perMeal}г ({proteinPro.perMealGPerKg}г/кг {proteinPro.perMealGPerKg>proteinPro.ceiling?`⚠>${proteinPro.ceiling}`: ''} · pre-sleep {proteinPro.preSleepG}г казеин +0.22кг LBM · Креатин {creatineUse?'да (1я нед +300мл)':'нет'}.</span>
                   <div style={{ marginTop:6, display:'flex', gap:6, flexWrap:'wrap' }}>
                     {([3,4,5,6] as const).map(n=>(
-                      <button key={n} onClick={()=> setProteinMeals(n)} style={{ padding:'6px 10px', borderRadius:8, border: proteinMeals===n?'1px solid #84cc16':'1px solid rgba(255,255,255,0.08)', background: proteinMeals===n?'rgba(132,204,22,0.12)':'rgba(255,255,255,0.03)', color:proteinMeals===n?'#84cc16':'#fff', fontSize:9, fontWeight:700, cursor:'pointer' }}>{n}×{Math.round((onAAS? kbju.aas.p:kbju.nat.p)/n)}г</button>
+                      <button key={n} type="button" onClick={()=> setProteinMeals(n)} style={{ padding:'8px 12px', minHeight:44, borderRadius:10, border: proteinMeals===n?'1px solid #84cc16':'1px solid rgba(255,255,255,0.08)', background: proteinMeals===n?'rgba(132,204,22,0.12)':'rgba(255,255,255,0.03)', color:proteinMeals===n?'#84cc16':'#fff', fontSize:10, fontWeight:700, cursor:'pointer' }}>{n}×{Math.round((onAAS? kbju.aas.p:kbju.nat.p)/n)}г</button>
                     ))}
                   </div>
                 </div>

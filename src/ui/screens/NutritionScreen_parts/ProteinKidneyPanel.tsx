@@ -22,7 +22,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePlanCtx } from './IndividualPlan/IndividualPlanContext';
 import { readPlanTargets } from './IndividualPlan/plan-targets-bridge';
-import { getProfile } from '../../../core/profile-manager';
+import { getProfile, updateProfile } from '../../../core/profile-manager';
+import { shareOrCopyText, downloadCoachFile } from './IndividualPlan/planner-day-print';
 import { db } from '../../../core/db';
 import { UACR_MG_MMOL_TO_MG_G } from '../../../core/constants';
 import {
@@ -305,17 +306,23 @@ export function mergeLatestLabs(
   return out;
 }
 
-/** Достаём значение из settings.labs.summary по списку алиасов. */
+/** Достаём значение из settings.labs.summary по списку алиасов (case-insensitive). */
 function pickLab(
   labs: Record<string, { value?: unknown; unit?: unknown }>,
   aliases: string[],
 ): { key: string; value: number; unit: string } | null {
+  const upperMap: Record<string, { rawKey: string; entry: { value?: unknown; unit?: unknown } }> = {};
+  for (const [k, entry] of Object.entries(labs || {})) {
+    const uk = String(k || '').trim().toUpperCase();
+    if (uk && !(uk in upperMap)) upperMap[uk] = { rawKey: k, entry };
+  }
   for (const key of aliases) {
-    const entry = labs[key];
-    if (!entry) continue;
-    const value = Number(entry.value);
+    const exact = labs[key];
+    const hit = exact ?? upperMap[key.toUpperCase()]?.entry;
+    if (!hit) continue;
+    const value = Number(hit.value);
     if (Number.isFinite(value)) {
-      const unit = String(entry.unit ?? '')
+      const unit = String(hit.unit ?? '')
         .toLowerCase()
         .replace(/мг/g, 'mg')
         .replace(/дл/g, 'dl')
@@ -457,13 +464,14 @@ const ScorePicker: React.FC<{
           onClick={() => onChange(undefined)}
           aria-label={`${label}: очистить`}
           style={{
-            minHeight: 30,
-            padding: '2px 10px',
-            borderRadius: 7,
+            minHeight: 44,
+            minWidth: 44,
+            padding: '4px 12px',
+            borderRadius: 8,
             cursor: 'pointer',
-            fontSize: 9,
+            fontSize: 10,
             background: 'transparent',
-            color: has ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.3)',
+            color: has ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.35)',
             border: '1px solid rgba(255,255,255,0.09)',
           }}
         >
@@ -578,6 +586,11 @@ export const ProteinKidneyPanel: React.FC = () => {
       }
     })();
     const waterL = Number(profile?.lifestyle?.dailyWaterLiters);
+    const contras: string[] = Array.isArray(profile?.health?.contraindications) ? profile.health.contraindications : [];
+    const bpStage = String(profile?.health?.bpStage || '').toLowerCase();
+    const hasAas = Array.isArray(profile?.pharma?.currentSubstances) && profile.pharma.currentSubstances.length > 0;
+    const sodG = Number(profile?.nutrition?.sodiumG);
+    const potG = Number(profile?.nutrition?.potassiumG);
 
     const base: PanelState = {
       weightKg: Number(ctx.weight) > 20 ? ctx.weight : 80,
@@ -591,7 +604,13 @@ export const ProteinKidneyPanel: React.FC = () => {
       bodyFatPct: Number(ctx.bodyFatPct) > 3 ? ctx.bodyFatPct : undefined,
       waterMlPerDay: Number.isFinite(waterL) && waterL > 0 ? Math.round(waterL * 1000) : undefined,
       creatineUse: false,
-      knownCkd: false,
+      knownCkd: contras.includes('kidney'),
+      aasUse: hasAas || undefined,
+      hypertension: contras.includes('hypertension') || bpStage === 'stage1' || bpStage === 'stage2' || undefined,
+      diabetes: contras.includes('diabetes') || undefined,
+      nsaidUse: profile?.health?.regularNSAIDs === true || undefined,
+      dietarySodiumG: Number.isFinite(sodG) && sodG > 0 ? sodG : undefined,
+      dietaryPotassiumG: Number.isFinite(potG) && potG > 0 ? potG : undefined,
     };
     if (!saved || typeof saved !== 'object') return base;
     // Сохранённый ввод пользователя важнее дефолтов контекста.
@@ -602,7 +621,9 @@ export const ProteinKidneyPanel: React.FC = () => {
   const pulledRef = useRef<Record<string, boolean>>({});
   const [history, setHistory] = useState<ProteinKidneySnapshot[]>(() => loadProteinKidneyHistory());
   const [showMethod, setShowMethod] = useState(false);
-  const [savedMsg, setSavedMsg] = useState('');
+  const [retestMsg, setRetestMsg] = useState('');
+  const [historyMsg, setHistoryMsg] = useState('');
+  const [applyCapMsg, setApplyCapMsg] = useState('');
   const [labsBusy, setLabsBusy] = useState(false);
   const [labsNotice, setLabsNotice] = useState<{ text: string; tone: 'ok' | 'warn' } | null>(null);
   const labsNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -883,56 +904,69 @@ export const ProteinKidneyPanel: React.FC = () => {
     const next = saveProteinKidneySnapshot(snapshot);
     const persisted = next.length > 0 && next[next.length - 1] === snapshot;
     if (!persisted) {
-      setSavedMsg('❌ Не удалось сохранить замер — хранилище переполнено или недоступно');
+      setHistoryMsg('❌ Не удалось сохранить замер — хранилище переполнено или недоступно');
       (window as any).showToast?.('❌ Замер не сохранён — хранилище переполнено или недоступно', 'error');
-      setTimeout(() => setSavedMsg(''), 3200);
+      setTimeout(() => setHistoryMsg(''), 3200);
       return;
     }
     setHistory(next);
-    setSavedMsg('Замер сохранён');
-    setTimeout(() => setSavedMsg(''), 2200);
+    setHistoryMsg('Замер сохранён');
+    setTimeout(() => setHistoryMsg(''), 2200);
   };
 
   const onClearHistory = () => {
     clearProteinKidneyHistory();
     setHistory([]);
-    setSavedMsg('История очищена');
-    setTimeout(() => setSavedMsg(''), 2200);
+    setHistoryMsg('История очищена');
+    setTimeout(() => setHistoryMsg(''), 2200);
   };
 
   const onCopySummary = async () => {
     const text = buildDoctorSummary(input, result);
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('no clipboard');
-      await navigator.clipboard.writeText(text);
-      setSavedMsg('Сводка для врача скопирована');
-    } catch {
-      setSavedMsg('Не удалось скопировать — буфер обмена недоступен');
-    }
-    setTimeout(() => setSavedMsg(''), 2600);
+    const ok = await shareOrCopyText('Сводка: белок и почки', text);
+    setRetestMsg(ok ? 'Сводка для врача скопирована' : 'Не удалось скопировать — буфер обмена недоступен');
+    setTimeout(() => setRetestMsg(''), 2600);
   };
 
-  const onDownloadIcs = () => {
+  const onDownloadIcs = async () => {
     try {
       const ics = buildRetestIcs(
         result.retest.date,
         'Пересдать анализы: белок и почки',
         `Что сдать: ${result.retest.items.join(', ')}. ${result.retest.reason}`,
       );
-      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `belok-pochki-${result.retest.date}.ics`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setSavedMsg('Файл календаря скачан');
+      const ok = await downloadCoachFile(ics, `belok-pochki-${result.retest.date}.ics`);
+      setRetestMsg(ok ? 'Файл календаря скачан' : 'Не удалось создать файл календаря');
     } catch {
-      setSavedMsg('Не удалось создать файл календаря');
+      setRetestMsg('Не удалось создать файл календаря');
     }
-    setTimeout(() => setSavedMsg(''), 2600);
+    setTimeout(() => setRetestMsg(''), 2600);
+  };
+
+  const applyCapToPlan = () => {
+    if (!result.toleranceAssessed || result.capGPerDay <= 0) return;
+    try {
+      const cur = getProfile();
+      const settings = { ...(cur?.settings || {}) } as any;
+      const nut = { ...(settings.nutrition || {}) } as any;
+      const base = readPlanTargets();
+      const prevMT = nut.manualTargets || {};
+      const kcal = Number(prevMT.kcal) > 0 ? Number(prevMT.kcal) : Math.round(Number(base?.kcal) || Number(ctx.effectiveKcal) || 2200);
+      const fat = Number(prevMT.fat) > 0 ? Number(prevMT.fat) : Math.round(Number(base?.fats) || Number(ctx.effectiveF) || 70);
+      const protein = Math.round(result.capGPerDay);
+      const remKcal = Math.max(0, kcal - protein * 4 - fat * 9);
+      const carbs = Math.max(20, Math.round(remKcal / 4));
+      nut.manualTargets = { kcal, protein, fat, carbs };
+      nut.kbjuMode = 'manual';
+      nut.proteinTargetPerKg = result.capGPerKg;
+      settings.nutrition = nut;
+      updateProfile({ settings } as any);
+      setApplyCapMsg(`Потолок белка ${protein} г/сут (${result.capGPerKg} г/кг) записан в план`);
+      (window as any).showToast?.(`✅ Потолок белка ${protein} г/сут применён к плану`, 'success');
+    } catch {
+      setApplyCapMsg('Не удалось записать потолок белка в профиль');
+    }
+    setTimeout(() => setApplyCapMsg(''), 3200);
   };
 
   const resetFromProfile = () => {
@@ -945,6 +979,18 @@ export const ProteinKidneyPanel: React.FC = () => {
         return 0;
       }
     })();
+    const profile = (() => {
+      try {
+        return (getProfile()?.settings as any) || {};
+      } catch {
+        return {};
+      }
+    })();
+    const contras: string[] = Array.isArray(profile?.health?.contraindications) ? profile.health.contraindications : [];
+    const bpStage = String(profile?.health?.bpStage || '').toLowerCase();
+    const hasAas = Array.isArray(profile?.pharma?.currentSubstances) && profile.pharma.currentSubstances.length > 0;
+    const sodG = Number(profile?.nutrition?.sodiumG);
+    const potG = Number(profile?.nutrition?.potassiumG);
     setState((s) => ({
       ...s,
       // Тело и цель — из живого контекста плана: сохранённый вес мог устареть.
@@ -956,6 +1002,13 @@ export const ProteinKidneyPanel: React.FC = () => {
       goal: goalFromCtx(ctx.goal),
       proteinGPerDay: planProtein > 0 ? Math.round(planProtein) : s.proteinGPerDay,
       mealsPerDay: Number(ctx.mealsCount) > 0 ? ctx.mealsCount : s.mealsPerDay,
+      knownCkd: contras.includes('kidney'),
+      aasUse: hasAas || s.aasUse,
+      hypertension: contras.includes('hypertension') || bpStage === 'stage1' || bpStage === 'stage2' || s.hypertension,
+      diabetes: contras.includes('diabetes') || s.diabetes,
+      nsaidUse: profile?.health?.regularNSAIDs === true || s.nsaidUse,
+      dietarySodiumG: Number.isFinite(sodG) && sodG > 0 ? sodG : s.dietarySodiumG,
+      dietaryPotassiumG: Number.isFinite(potG) && potG > 0 ? potG : s.dietaryPotassiumG,
       ...Object.fromEntries(LAB_KEYS.map((k) => [k, undefined])),
     }));
     // valuesRef обновится после рендера; подтягиваем на следующем тике.
@@ -1314,9 +1367,13 @@ export const ProteinKidneyPanel: React.FC = () => {
           <Pep color={result.egfrSource === 'measured' ? '#22c55e' : '#60a5fa'}>
             {result.egfrSource === 'measured'
               ? 'из лаборатории'
-              : result.egfrSource === 'ckd-epi'
-                ? 'CKD-EPI 2021'
-                : 'нет данных'}
+              : result.egfrSource === 'ckd-epi-cr-cys'
+                ? 'CKD-EPI 2021 Cr+CysC'
+                : result.egfrSource === 'ckd-epi-cys'
+                  ? 'CKD-EPI 2021 CysC'
+                  : result.egfrSource === 'ckd-epi'
+                    ? 'CKD-EPI 2021 Cr'
+                    : 'нет данных'}
           </Pep>
           {result.bunCreatinineRatio != null && (
             <Pep
@@ -1399,6 +1456,7 @@ export const ProteinKidneyPanel: React.FC = () => {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 8 }}>
           <Pep color="#22c55e">{`Белок мочи: ${ALBUMINURIA_LABEL[result.albuminuriaCategory]}`}</Pep>
           {result.uacrMgMmol != null && <Pep color="#60a5fa">{`UACR ${result.uacrMgMmol} мг/ммоль`}</Pep>}
+          {result.upcrMgMmol != null && <Pep color="#38bdf8">{`UPCR ${result.upcrMgMmol} мг/ммоль`}</Pep>}
           {result.urineOsmolality != null && (
             <Pep color="#a78bfa">{`≈${result.urineOsmolality} мОсм/кг (оценка по SG)`}</Pep>
           )}
@@ -1602,16 +1660,43 @@ export const ProteinKidneyPanel: React.FC = () => {
             </div>
           </div>
         )}
+        {result.toleranceAssessed && result.capGPerDay > 0 && (
+          <div style={{ marginTop: 8 }}>
+            <button
+              type="button"
+              onClick={applyCapToPlan}
+              style={{
+                width: '100%',
+                minHeight: 44,
+                padding: '10px 12px',
+                borderRadius: 10,
+                cursor: 'pointer',
+                fontSize: 11,
+                fontWeight: 800,
+                background: 'rgba(34,197,94,0.14)',
+                border: '1px solid rgba(34,197,94,0.35)',
+                color: '#4ade80',
+              }}
+            >
+              🥗 Применить потолок {result.capGPerDay} г в план питания
+            </button>
+            {applyCapMsg && (
+              <div role="status" aria-live="polite" style={{ fontSize: 10, color: '#4ade80', marginTop: 4 }}>
+                {applyCapMsg}
+              </div>
+            )}
+          </div>
+        )}
         <div
           style={{
             marginTop: 8,
             padding: '8px 10px',
             borderRadius: 10,
-            fontSize: 9,
+            fontSize: 10,
             lineHeight: 1.5,
             background: 'rgba(96,165,250,0.06)',
             border: '1px solid rgba(96,165,250,0.2)',
-            color: 'rgba(255,255,255,0.68)',
+            color: 'rgba(255,255,255,0.72)',
           }}
         >
           <strong style={{ color: '#60a5fa' }}>Откуда «потолок пользы».</strong> {result.benefitBasis}. Это не «белок
@@ -1651,7 +1736,7 @@ export const ProteinKidneyPanel: React.FC = () => {
           </div>
           <div style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>{result.retest.title}</div>
         </div>
-        <div style={{ fontSize: 9.5, color: 'rgba(255,255,255,0.68)', lineHeight: 1.45, marginTop: 7 }}>
+        <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.72)', lineHeight: 1.45, marginTop: 7 }}>
           {result.retest.reason}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 7 }}>
@@ -1664,7 +1749,7 @@ export const ProteinKidneyPanel: React.FC = () => {
         <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
           <button
             type="button"
-            onClick={onCopySummary}
+            onClick={() => void onCopySummary()}
             style={{
               flex: 1,
               minHeight: 44,
@@ -1681,7 +1766,7 @@ export const ProteinKidneyPanel: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={onDownloadIcs}
+            onClick={() => void onDownloadIcs()}
             style={{
               flex: 1,
               minHeight: 44,
@@ -1697,9 +1782,9 @@ export const ProteinKidneyPanel: React.FC = () => {
             В календарь (.ics)
           </button>
         </div>
-        {savedMsg && (
-          <div role="status" aria-live="polite" style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)', marginTop: 6 }}>
-            {savedMsg}
+        {retestMsg && (
+          <div role="status" aria-live="polite" style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)', marginTop: 6 }}>
+            {retestMsg}
           </div>
         )}
       </MhSection>
@@ -1948,7 +2033,7 @@ export const ProteinKidneyPanel: React.FC = () => {
             Очистить
           </button>
         </div>
-        {savedMsg && <div style={{ fontSize: 9, color: /Не удалось|не сохранён/.test(savedMsg) ? '#ef4444' : '#22c55e', marginTop: 6 }}>{savedMsg}</div>}
+        {historyMsg && <div role="status" aria-live="polite" style={{ fontSize: 10, color: /Не удалось|не сохранён/.test(historyMsg) ? '#ef4444' : '#22c55e', marginTop: 6 }}>{historyMsg}</div>}
 
         {history.length > 0 && (
           <div style={{ marginTop: 8 }}>

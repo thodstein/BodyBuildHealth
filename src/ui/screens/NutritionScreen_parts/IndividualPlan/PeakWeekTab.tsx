@@ -30,7 +30,7 @@ import {
   ShowSeriesCard,
   ShowCoachCard,
 } from '../../../../ui/components/contest-prep/PeakWeekProCard';
-import { shareOrCopyText } from './planner-day-print';
+import { shareOrCopyText, printPlanHtml, downloadCoachFile } from './planner-day-print';
 import { usePlanCtx } from './IndividualPlanContext';
 import { getProfile } from '../../../../core/profile-manager';
 import { ContestPrepConfigEditor } from '../../../../ui/components/contest-prep/ContestPrepConfigEditor';
@@ -123,7 +123,7 @@ const chip: React.CSSProperties = {
 
 export const PeakWeekTab: React.FC = () => {
   const ctx = usePlanCtx();
-  const { bbPrepConfig, setBBPrepConfig, applyBBPeakToPlan, weight, sex, bodyFatPct, bbCategory } = ctx;
+  const { bbPrepConfig, setBBPrepConfig, applyBBPeakToPlan, weight, sex, bbCategory, setPlanTab } = ctx;
 
   // PRO-3 Э12: план-первый черновик (единый контур чтения: план → легаси-конфиг → дефолт).
   const [draft, setDraft] = useState<BBContestPrepConfig>(() => {
@@ -134,6 +134,7 @@ export const PeakWeekTab: React.FC = () => {
     }
   });
   const [savedFlash, setSavedFlash] = useState(false);
+  const [appliedFlash, setAppliedFlash] = useState(false);
   const [patchFlash, setPatchFlash] = useState(false);
   // Э5: тик обновления персистентного чек-листа готовности.
   const [showTick, setShowTick] = useState(0);
@@ -177,18 +178,38 @@ export const PeakWeekTab: React.FC = () => {
       const p = getProfile();
       const s = (p.settings || {}) as any;
       const w = Number(s.personal?.weight) || weight || 80;
+      const h = Number(s.personal?.height) || 0;
       const sx: 'male' | 'female' = s.personal?.sex === 'female' ? 'female' : 'male';
       const cat = String((s as any)?.goals?.bbCategory || '');
       const known = (sx === 'female' ? FEMALE_CATS : MALE_CATS).find((c) => c === cat);
+      const isEnhanced = Array.isArray(s.pharma?.currentSubstances) && s.pharma.currentSubstances.length > 0;
+      const profileContras = Array.isArray(s.health?.contraindications)
+        ? s.health.contraindications.filter((x: unknown): x is string => typeof x === 'string')
+        : undefined;
+      let cycleDay: number | undefined;
+      if (sx === 'female' && typeof s.lifestyle?.lastPeriodStart === 'string') {
+        const ms = Date.parse(s.lifestyle.lastPeriodStart);
+        if (Number.isFinite(ms)) {
+          const cycleLen = Math.max(21, Math.min(35, Number(s.lifestyle?.cycleLengthDays) || 28));
+          cycleDay = ((((Math.floor((Date.now() - ms) / 86400000)) % cycleLen) + cycleLen) % cycleLen) + 1;
+        }
+      }
       patch({
         sex: sx,
         category: known ?? (sx === 'female' ? 'bikini' : 'mens_physique'),
         weightKg: Math.max(40, Math.min(200, w)),
+        heightCm: h > 120 ? Math.min(230, Math.round(h)) : undefined,
         bodyFatPct: Number(s.personal?.bodyFat) > 0 ? Number(s.personal?.bodyFat) : undefined,
+        enhanced: isEnhanced || draft.enhanced,
+        contraindications: profileContras?.length
+          ? Array.from(new Set([...(draft.contraindications || []), ...profileContras]))
+          : draft.contraindications,
+        cycleDay: cycleDay ?? draft.cycleDay,
         allergens: Array.isArray(s.nutrition?.foodAllergies)
           ? s.nutrition.foodAllergies.filter((x: unknown): x is string => typeof x === 'string')
           : undefined,
       });
+      (window as any).showToast?.('📋 Данные подтянуты из профиля', 'success');
     } catch {
       /* ignore */
     }
@@ -204,20 +225,30 @@ export const PeakWeekTab: React.FC = () => {
     if (!validation.ok) return;
     // PRO-3 Э1/Э4: prepWeeks не передаём (carry-over из плана), недели тапера — из черновика.
     const plan = saveContestPrepEverywhere(effDraft, { source: 'planner', taperWeeks: effDraft.weeksOut });
-    if (plan) applyBBPeakToPlan(effDraft);
+    if (plan) {
+      applyBBPeakToPlan(effDraft);
+      setShowTick((t) => t + 1);
+      setAppliedFlash(true);
+      window.setTimeout(() => setAppliedFlash(false), 2600);
+      (window as any).showToast?.(`🏁 Тапер-план ББ применён (${effDraft.showDate})`, 'success');
+    }
   };
   const saveToProfile = () => {
     if (!validation.ok) return;
     const plan = saveContestPrepEverywhere(effDraft, { source: 'planner', taperWeeks: effDraft.weeksOut });
     if (plan) {
       setBBPrepConfig(effDraft);
+      setShowTick((t) => t + 1);
       flash(() => {});
+      (window as any).showToast?.('💾 Конфиг тапера сохранён в профиль', 'success');
     }
   };
   const removePrep = () => {
     clearContestPrepEverywhere();
     setBBPrepConfig(null);
     setDraft(defaultConfig(sex, weight, bbCategory));
+    setShowTick((t) => t + 1);
+    setAppliedFlash(false);
     // FIX B7: раньше план на экране оставался с prep-целями до ручной регенерации —
     // пользователь «удалил преп», а калории/макросы не менялись. Перегенерируем сразу.
     try {
@@ -225,23 +256,10 @@ export const PeakWeekTab: React.FC = () => {
     } catch {
       /* ignore */
     }
+    (window as any).showToast?.('🗑 Тапер-режим снят, план обновлён', 'info');
   };
 
   const [copyFlash, setCopyFlash] = useState(false);
-  const fallbackCopy = (text: string) => {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    try {
-      document.execCommand('copy');
-      setCopyFlash(true);
-      window.setTimeout(() => setCopyFlash(false), 1800);
-    } catch {
-      /* ignore */
-    }
-    document.body.removeChild(ta);
-  };
   const copySummary = () => {
     if (!result) return;
     const cfg = result.config;
@@ -258,12 +276,14 @@ export const PeakWeekTab: React.FC = () => {
       ...(result.warnings.length ? ['— Предупреждения —', ...result.warnings] : []),
     ];
     const text = lines.join('\n');
-    // АПК: системный Share-диалог, иначе clipboard/execCommand как было.
     void shareOrCopyText('Тапер ББ — сводка', text).then((ok) => {
       if (ok) {
         setCopyFlash(true);
         window.setTimeout(() => setCopyFlash(false), 1800);
-      } else fallbackCopy(text);
+        (window as any).showToast?.('📋 Сводка скопирована', 'success');
+      } else {
+        (window as any).showToast?.('⚠ Буфер обмена недоступен', 'error');
+      }
     });
   };
 
@@ -395,30 +415,36 @@ export const PeakWeekTab: React.FC = () => {
 
       {result && (
         <div style={CARD}>
-          <div style={CARD_TITLE}>🗺 Гент-диаграмма фаз</div>
-          <div style={{ display: 'flex', gap: 2, height: 14, marginBottom: 6 }}>
-            {['preparation', 'final_preparation', 'taper', 'peak_week'].map((k) => {
-              const c = result.config as any;
-              const weeks = k === 'preparation' ? 8 : k === 'final_preparation' ? 2 : k === 'taper' ? c.weeksOut : 1;
-              const color =
-                k === 'preparation'
-                  ? '#3b82f6'
-                  : k === 'final_preparation'
-                    ? '#8b5cf6'
-                    : k === 'taper'
-                      ? '#f59e0b'
-                      : '#ec4899';
-              return (
-                <div key={k} title={k} style={{ flex: weeks, background: color, borderRadius: 3, opacity: 0.9 }} />
-              );
-            })}
-          </div>
-          <div style={{ display: 'flex', gap: 6, fontSize: 8, color: DIM }}>
-            <span style={{ color: '#3b82f6' }}>■ Подготовка</span>
-            <span style={{ color: '#8b5cf6' }}>■ Финал</span>
-            <span style={{ color: '#f59e0b' }}>■ Taper</span>
-            <span style={{ color: '#ec4899' }}>■ Пик</span>
-          </div>
+          <div style={CARD_TITLE}>🗺 Гант-диаграмма фаз</div>
+          {(() => {
+            const c = result.config;
+            const totalWeeks = Math.max(2, Math.ceil((daysToShow ?? 28) / 7));
+            const taperW = Math.max(1, Math.min(totalWeeks - 1, c.weeksOut || 3));
+            const peakW = 1;
+            const rem = Math.max(0, totalWeeks - taperW - peakW);
+            const finalW = Math.min(2, rem);
+            const prepW = Math.max(0, rem - finalW);
+            const phases = [
+              { k: 'preparation', label: `Подготовка ${prepW}н`, weeks: prepW, color: '#3b82f6' },
+              { k: 'final_preparation', label: `Финал ${finalW}н`, weeks: finalW, color: '#8b5cf6' },
+              { k: 'taper', label: `Taper ${taperW}н`, weeks: taperW, color: '#f59e0b' },
+              { k: 'peak_week', label: 'Пик 1н', weeks: peakW, color: '#ec4899' },
+            ].filter((p) => p.weeks > 0);
+            return (
+              <>
+                <div style={{ display: 'flex', gap: 2, height: 14, marginBottom: 6 }}>
+                  {phases.map((p) => (
+                    <div key={p.k} title={p.label} style={{ flex: p.weeks, background: p.color, borderRadius: 3, opacity: 0.9 }} />
+                  ))}
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 10, color: DIM }}>
+                  {phases.map((p) => (
+                    <span key={p.k} style={{ color: p.color }}>■ {p.label}</span>
+                  ))}
+                </div>
+              </>
+            );
+          })()}
         </div>
       )}
       {/* Чек-лист готовности (Э5: персистентный, he_prep_show_checklist) */}
@@ -772,6 +798,59 @@ export const PeakWeekTab: React.FC = () => {
           </button>
         )}
       </div>
+      {result && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => {
+              const cfg = result.config;
+              const html = `<!doctype html><html><head><meta charset="utf-8"><title>Тапер ББ — ${cfg.showDate}</title><style>body{font-family:system-ui;padding:24px;color:#111}h1{font-size:18px}table{border-collapse:collapse;width:100%;margin-top:8px}td,th{border:1px solid #ddd;padding:6px 8px;font-size:12px}th{background:#f5f5f5;text-align:left}</style></head><body><h1>🏁 Тапер ББ — ${CONTEST_CATEGORY_LABELS[cfg.category]}</h1><p>Шоу: ${cfg.showDate} · Вес: ${cfg.weightKg} кг · Тапер: ${cfg.weeksOut} нед</p><table><tr><th>День</th><th>Дата</th><th>Фаза</th><th>Ккал</th><th>Б/Ж/У</th><th>Вода</th><th>Na</th></tr>${result.peakWeek.map((d) => `<tr><td>${d.day === 7 ? 'Шоу' : `D-${7 - d.day}`}</td><td>${d.date}</td><td>${d.phaseLabel}</td><td>${d.kcal}</td><td>${d.proteinG}/${d.fatG}/${d.carbsG}</td><td>${d.waterLiters}л</td><td>${d.sodiumMg}мг</td></tr>`).join('')}</table></body></html>`;
+              void printPlanHtml(`Тапер ББ — ${cfg.showDate}`, html);
+            }}
+            style={BTN_GHOST}
+          >
+            🖨 Печать / PDF
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const showDt = result.config.showDate.replace(/-/g, '');
+              const nextDt = isoAddDays(result.config.showDate, 1).replace(/-/g, '');
+              const ics = [
+                'BEGIN:VCALENDAR',
+                'VERSION:2.0',
+                'PRODID:-//BodyBuildHealth//PeakWeek//RU',
+                'BEGIN:VEVENT',
+                `UID:peak-${result.config.showDate}@bbh`,
+                `DTSTART;VALUE=DATE:${showDt}`,
+                `DTEND;VALUE=DATE:${nextDt}`,
+                `SUMMARY:🏁 Шоу ББ (${CONTEST_CATEGORY_LABELS[result.config.category]})`,
+                `DESCRIPTION:Старт пик-недели: ${isoAddDays(result.config.showDate, -6)}`,
+                'END:VEVENT',
+                'END:VCALENDAR',
+              ].join('\r\n');
+              void downloadCoachFile(ics, `peak-week-${result.config.showDate}.ics`).then((ok) =>
+                (window as any).showToast?.(ok ? '📅 Календарь .ics готов' : '⚠ Не удалось сохранить .ics', ok ? 'success' : 'error'),
+              );
+            }}
+            style={BTN_GHOST}
+          >
+            📅 В календарь (.ics)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const payload = { exportedAt: new Date().toISOString(), config: result.config, taper: result.taper, peakWeek: result.peakWeek, showTimeline: result.showTimeline, warnings: result.warnings };
+              void downloadCoachFile(JSON.stringify(payload, null, 2), `peak-week-${result.config.showDate}.json`).then((ok) =>
+                (window as any).showToast?.(ok ? '⬇ JSON пик-недели выгружен' : '⚠ Ошибка выгрузки JSON', ok ? 'success' : 'error'),
+              );
+            }}
+            style={BTN_GHOST}
+          >
+            ⬇ JSON
+          </button>
+        </div>
+      )}
       <div style={{ display: 'flex', gap: 8 }}>
         <button
           disabled={!validation.ok}
@@ -795,7 +874,21 @@ export const PeakWeekTab: React.FC = () => {
           </button>
         )}
       </div>
-      <div style={{ fontSize: 9, color: DIM, textAlign: 'center', paddingBottom: 4 }}>
+      {appliedFlash && (
+        <button
+          type="button"
+          onClick={() => setPlanTab?.('plan')}
+          style={{
+            ...BTN_GHOST,
+            borderColor: 'rgba(34,197,94,0.45)',
+            background: 'rgba(34,197,94,0.14)',
+            color: '#4ade80',
+          }}
+        >
+          🥗 Открыть план питания →
+        </button>
+      )}
+      <div style={{ fontSize: 10, color: DIM, textAlign: 'center', paddingBottom: 4 }}>
         Применение накладывает протокол на план питания (вкладка «🥗 План») по реальной дате шоу и сохраняется в профиль
         — его же читает «🏆 Шоу ББ» и сборка ББ-плана.
       </div>

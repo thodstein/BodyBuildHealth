@@ -206,7 +206,7 @@ const SegGroup: React.FC<{
               {o.label}
             </span>
             {o.desc ? (
-              <span style={{ fontSize: 8.5, color: active ? 'rgba(255,255,255,0.7)' : DIM, lineHeight: 1.3, paddingLeft: 20 }}>
+              <span style={{ fontSize: 10, color: active ? 'rgba(255,255,255,0.75)' : DIM, lineHeight: 1.35, paddingLeft: 20 }}>
                 {o.desc}
               </span>
             ) : null}
@@ -226,8 +226,10 @@ const Stepper: React.FC<{
   step?: number;
   suffix?: string;
   accent: string;
+  unset?: boolean;
+  startVal?: number;
   onChange: (v: number) => void;
-}> = ({ label, icon, value, min, max, step = 1, suffix = '', accent, onChange }) => (
+}> = ({ label, icon, value, min, max, step = 1, suffix = '', accent, unset, startVal, onChange }) => (
   <div
     style={{
       padding: '8px 9px',
@@ -236,51 +238,51 @@ const Stepper: React.FC<{
       border: '1px solid rgba(255,255,255,0.08)',
     }}
   >
-    <div style={{ fontSize: 8, color: DIM, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
+    <div style={{ fontSize: 10, color: DIM, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
       {icon ? <span>{icon}</span> : null}
       {label}
     </div>
     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
       <button
         type="button"
-        onClick={() => onChange(value - step)}
-        disabled={value <= min}
+        onClick={() => onChange(unset ? min : value - step)}
+        disabled={unset || value <= min}
         aria-label={`${label} минус`}
         style={{
-          width: 38,
-          height: 38,
+          width: 44,
+          height: 44,
           borderRadius: 10,
-          cursor: value <= min ? 'default' : 'pointer',
+          cursor: unset || value <= min ? 'default' : 'pointer',
           fontSize: 16,
           fontWeight: 800,
           border: '1px solid rgba(255,255,255,0.12)',
           background: 'rgba(255,255,255,0.04)',
-          color: value <= min ? 'rgba(255,255,255,0.25)' : '#fff',
-          opacity: value <= min ? 0.5 : 1,
+          color: unset || value <= min ? 'rgba(255,255,255,0.25)' : '#fff',
+          opacity: unset || value <= min ? 0.5 : 1,
         }}
       >
         −
       </button>
       <span style={{ flex: 1, textAlign: 'center', fontSize: 16, fontWeight: 800, color: accent }}>
-        {Number.isInteger(step) ? value : value.toFixed(1)}
-        {suffix ? <span style={{ fontSize: 11, color: DIM, marginLeft: 2 }}>{suffix}</span> : null}
+        {unset ? '—' : Number.isInteger(step) ? value : value.toFixed(1)}
+        {!unset && suffix ? <span style={{ fontSize: 11, color: DIM, marginLeft: 2 }}>{suffix}</span> : null}
       </span>
       <button
         type="button"
-        onClick={() => onChange(value + step)}
-        disabled={value >= max}
+        onClick={() => onChange(unset && startVal != null ? startVal : value + step)}
+        disabled={!unset && value >= max}
         aria-label={`${label} плюс`}
         style={{
-          width: 38,
-          height: 38,
+          width: 44,
+          height: 44,
           borderRadius: 10,
-          cursor: value >= max ? 'default' : 'pointer',
+          cursor: !unset && value >= max ? 'default' : 'pointer',
           fontSize: 16,
           fontWeight: 800,
           border: '1px solid transparent',
           background: `linear-gradient(135deg, ${accent}, ${accent}cc)`,
           color: '#000',
-          opacity: value >= max ? 0.5 : 1,
+          opacity: !unset && value >= max ? 0.5 : 1,
         }}
       >
         +
@@ -305,10 +307,10 @@ const ToggleChip: React.FC<{ label: string; icon?: string; value: boolean; onCha
         display: 'inline-flex',
         alignItems: 'center',
         gap: 5,
-        padding: '7px 10px',
+        padding: '8px 12px',
         borderRadius: 999,
         cursor: 'pointer',
-        minHeight: 36,
+        minHeight: 44,
         fontSize: 10,
         fontWeight: 700,
         border: value ? `1px solid ${color}66` : '1px solid rgba(255,255,255,0.12)',
@@ -437,12 +439,14 @@ export const ContestPrepConfigEditor: React.FC<ContestPrepConfigEditorProps> = (
               label="% жира сейчас"
               icon="📏"
               value={draft.bodyFatPct ?? 0}
-              min={0}
+              min={3}
               max={60}
               step={0.5}
               suffix="%"
               accent="#60a5fa"
-              onChange={v => patch({ bodyFatPct: v > 0 ? v : undefined })}
+              unset={draft.bodyFatPct == null}
+              startVal={12}
+              onChange={v => patch({ bodyFatPct: v >= 3 ? v : undefined })}
             />
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -450,10 +454,12 @@ export const ContestPrepConfigEditor: React.FC<ContestPrepConfigEditorProps> = (
               label="Рост (для BSA/воды)"
               icon="📐"
               value={draft.heightCm ?? 0}
-              min={0}
+              min={120}
               max={230}
               suffix="см"
               accent="#38bdf8"
+              unset={draft.heightCm == null}
+              startVal={175}
               onChange={v => patch({ heightCm: v > 120 ? v : undefined })}
             />
             {draft.sex === 'female' && (
@@ -465,6 +471,8 @@ export const ContestPrepConfigEditor: React.FC<ContestPrepConfigEditorProps> = (
                 max={35}
                 suffix=""
                 accent="#ec4899"
+                unset={draft.cycleDay == null}
+                startVal={14}
                 onChange={v => patch({ cycleDay: v > 0 ? v : undefined })}
               />
             )}
@@ -497,6 +505,30 @@ export const ContestPrepConfigEditor: React.FC<ContestPrepConfigEditorProps> = (
             />
             <ToggleChip label="На курсе" icon="💉" value={draft.enhanced} onChange={v => patch({ enhanced: v })} />
           </div>
+          {draft.enhanced && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '8px 10px', borderRadius: 10, background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.18)' }}>
+              <ToggleChip
+                label="ГР (GH) — задержка воды"
+                icon="🧬"
+                value={(draft.pedContext?.ghIU ?? 0) > 0}
+                onChange={v => patch({ pedContext: { ...(draft.pedContext || {}), ghIU: v ? 4 : undefined } })}
+              />
+              <ToggleChip
+                label="Инсулин — риск гипогликемии"
+                icon="💉"
+                danger
+                value={(draft.pedContext?.insulinIU ?? 0) > 0}
+                onChange={v => patch({ pedContext: { ...(draft.pedContext || {}), insulinIU: v ? 10 : undefined } })}
+              />
+              <ToggleChip
+                label="Диуретики — хард-блок воды/Na"
+                icon="💊"
+                danger
+                value={draft.pedContext?.diuretic === true}
+                onChange={v => patch({ pedContext: { ...(draft.pedContext || {}), diuretic: v || undefined } })}
+              />
+            </div>
+          )}
         </div>
       </GlassCard>
 
@@ -575,35 +607,58 @@ export const ContestPrepConfigEditor: React.FC<ContestPrepConfigEditorProps> = (
             />
           </div>
           {(draft.waterStrategy !== 'stable' || draft.sodiumStrategy !== 'stable') && (
-            <label
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={draft.confirmedManipulation === true}
+              onClick={() => patch({ confirmedManipulation: draft.confirmedManipulation ? undefined : true })}
               style={{
                 display: 'flex',
-                gap: 8,
+                gap: 10,
                 alignItems: 'flex-start',
+                textAlign: 'left',
+                width: '100%',
+                minHeight: 44,
                 fontSize: 11,
                 color: '#fbbf24',
                 background: 'rgba(245,158,11,0.08)',
+                border: draft.confirmedManipulation === true ? '1px solid rgba(245,158,11,0.55)' : '1px solid rgba(245,158,11,0.22)',
                 padding: 10,
-                borderRadius: 8,
+                borderRadius: 10,
                 cursor: 'pointer',
               }}
             >
-              <input
-                type="checkbox"
-                checked={draft.confirmedManipulation === true}
-                onChange={e => patch({ confirmedManipulation: e.target.checked || undefined })}
-              />
+              <span
+                aria-hidden
+                style={{
+                  width: 20,
+                  height: 20,
+                  minWidth: 20,
+                  borderRadius: 6,
+                  marginTop: 1,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontWeight: 900,
+                  fontSize: 12,
+                  border: draft.confirmedManipulation === true ? '1px solid #fbbf24' : '1px solid rgba(251,191,36,0.45)',
+                  background: draft.confirmedManipulation === true ? '#fbbf24' : 'transparent',
+                  color: '#000',
+                }}
+              >
+                {draft.confirmedManipulation === true ? '✓' : ''}
+              </span>
               <span>
                 ⚠ Я понимаю: агрессивная модуляция воды/натрия допустима только при стабильном здоровье, без
                 противопоказаний; диуретики не назначаются; при симптомах нарушения электролитов — план остановить.
               </span>
-            </label>
+            </button>
           )}
         </div>
       </GlassCard>
 
       <GlassCard title="Специализация к соревнованиям" icon="⭐" color="#a855f7">
-        <div style={{ fontSize: 9, color: DIM, marginBottom: 8, lineHeight: 1.45 }}>
+        <div style={{ fontSize: 10, color: DIM, marginBottom: 8, lineHeight: 1.45 }}>
           Какую мышцу подтягиваем к старту: её объём щадится в тапере (режется мягче), а в памп-сессиях пик-недели она получает добивку.
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 6 }}>
@@ -615,11 +670,11 @@ export const ContestPrepConfigEditor: React.FC<ContestPrepConfigEditorProps> = (
                 type="button"
                 onClick={() => patch({ specialization: s })}
                 style={{
-                  padding: '7px 8px',
+                  padding: '8px 10px',
                   borderRadius: 10,
                   cursor: 'pointer',
-                  minHeight: 40,
-                  fontSize: 9.5,
+                  minHeight: 44,
+                  fontSize: 10,
                   fontWeight: active ? 800 : 600,
                   background: active ? 'linear-gradient(135deg, rgba(168,85,247,0.2), rgba(168,85,247,0.08))' : 'rgba(255,255,255,0.04)',
                   border: active ? '1px solid rgba(168,85,247,0.55)' : '1px solid rgba(255,255,255,0.09)',
@@ -637,7 +692,7 @@ export const ContestPrepConfigEditor: React.FC<ContestPrepConfigEditorProps> = (
       </GlassCard>
 
       <GlassCard title={`Соревнования (${competitions.length || 1})`} icon="🏁" color="#ef4444">
-        <div style={{ fontSize: 9, color: DIM, marginBottom: 8, lineHeight: 1.45 }}>
+        <div style={{ fontSize: 10, color: DIM, marginBottom: 8, lineHeight: 1.45 }}>
           Несколько стартов: тапер и пик-неделя строятся под <b style={{ color: '#fbbf24' }}>главное</b> (приоритет A или явный выбор). В годовом планировщике тапер накладывается на каждый блок подготовки.
         </div>
         {competitions.length === 0 ? (
@@ -661,13 +716,14 @@ export const ContestPrepConfigEditor: React.FC<ContestPrepConfigEditorProps> = (
                       type="button"
                       onClick={() => patch({ mainCompetitionId: isMain ? undefined : c.id })}
                       title={isMain ? 'Главное соревнование' : 'Сделать главным'}
+                      aria-label={isMain ? 'Главное соревнование' : 'Сделать главным'}
                       style={{
                         flexShrink: 0,
-                        width: 34,
-                        height: 34,
+                        width: 44,
+                        height: 44,
                         borderRadius: 10,
                         cursor: 'pointer',
-                        fontSize: 14,
+                        fontSize: 15,
                         border: isMain ? '1px solid rgba(251,191,36,0.6)' : '1px solid rgba(255,255,255,0.12)',
                         background: isMain ? 'rgba(251,191,36,0.2)' : 'rgba(255,255,255,0.03)',
                         color: isMain ? '#fbbf24' : 'rgba(255,255,255,0.35)',
@@ -683,9 +739,10 @@ export const ContestPrepConfigEditor: React.FC<ContestPrepConfigEditorProps> = (
                       style={{
                         flex: 1,
                         minWidth: 0,
-                        padding: '7px 9px',
+                        minHeight: 44,
+                        padding: '8px 10px',
                         borderRadius: 8,
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: 700,
                         border: '1px solid rgba(255,255,255,0.1)',
                         background: 'rgba(0,0,0,0.25)',
@@ -699,11 +756,11 @@ export const ContestPrepConfigEditor: React.FC<ContestPrepConfigEditorProps> = (
                       aria-label="Удалить соревнование"
                       style={{
                         flexShrink: 0,
-                        width: 34,
-                        height: 34,
+                        width: 44,
+                        height: 44,
                         borderRadius: 10,
                         cursor: 'pointer',
-                        fontSize: 13,
+                        fontSize: 14,
                         border: '1px solid rgba(239,68,68,0.3)',
                         background: 'rgba(239,68,68,0.08)',
                         color: '#f87171',
@@ -721,10 +778,10 @@ export const ContestPrepConfigEditor: React.FC<ContestPrepConfigEditorProps> = (
                         border: '1px solid rgba(255,255,255,0.09)',
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: 1,
+                        gap: 2,
                       }}
                     >
-                      <span style={{ fontSize: 8, color: DIM, textTransform: 'uppercase', letterSpacing: 0.4 }}>Дата (необязательно)</span>
+                      <span style={{ fontSize: 10, color: DIM, textTransform: 'uppercase', letterSpacing: 0.4 }}>Дата (необязательно)</span>
                       <input
                         type="date"
                         value={c.date ?? ''}
@@ -733,16 +790,17 @@ export const ContestPrepConfigEditor: React.FC<ContestPrepConfigEditorProps> = (
                           border: 'none',
                           background: 'transparent',
                           color: '#fbbf24',
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: 700,
                           outline: 'none',
                           fontFamily: 'inherit',
                           padding: 0,
+                          minHeight: 28,
                         }}
                       />
                     </div>
                     <div>
-                      <span style={{ fontSize: 8, color: DIM, textTransform: 'uppercase', letterSpacing: 0.4, display: 'block', marginBottom: 4 }}>Приоритет</span>
+                      <span style={{ fontSize: 10, color: DIM, textTransform: 'uppercase', letterSpacing: 0.4, display: 'block', marginBottom: 4 }}>Приоритет</span>
                       <div style={{ display: 'flex', gap: 5 }}>
                         {(['A', 'B', 'C'] as const).map(p => {
                           const active = (c.priority ?? 'B') === p;
@@ -755,11 +813,11 @@ export const ContestPrepConfigEditor: React.FC<ContestPrepConfigEditorProps> = (
                               onClick={() => patchCompetition(c.id, { priority: p })}
                               style={{
                                 flex: 1,
-                                padding: '6px 4px',
+                                padding: '8px 6px',
                                 borderRadius: 8,
                                 cursor: 'pointer',
-                                minHeight: 32,
-                                fontSize: 9.5,
+                                minHeight: 44,
+                                fontSize: 10,
                                 fontWeight: active ? 800 : 600,
                                 background: active ? `${color}22` : 'rgba(255,255,255,0.04)',
                                 border: active ? `1px solid ${color}66` : '1px solid rgba(255,255,255,0.09)',
