@@ -1,7 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { getProfile } from '../../../core/profile-manager';
 import { getWeightLog } from '../../../engines/profile-store';
 import { localIsoDate } from '../../../core/local-date';
+import { derivePAL } from '../../../core/data-link';
+import { calcNutrition } from '../../../engines/nutrition.engine';
+import { readDiaryV2 } from './diary-storage-v2';
+import { computeEwmaWeightTrend, estimateAdaptiveTdee } from './IndividualPlan/planner-adaptive-tdee.engine';
 import { ModernHero } from './nutrition-modern-kit';
 
 interface WeightEntry {
@@ -12,7 +16,7 @@ interface WeightEntry {
 
 const N = 12;
 
-function readMergedWeightEntries(): WeightEntry[] {
+function readAllWeightEntries(): WeightEntry[] {
   const map = new Map<string, WeightEntry>();
   try {
     const rawLog = getWeightLog();
@@ -47,9 +51,7 @@ function readMergedWeightEntries(): WeightEntry[] {
       }
     }
   } catch {}
-  return Array.from(map.values())
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(-N);
+  return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** Канонический журнал веса: `he_weight_log` = { date, weight }[] (его читают график и планировщик). */
@@ -84,12 +86,13 @@ const writeWeightLog = (date: string, weight: number, bodyFat?: number) => {
 };
 
 export const ProgressTracker: React.FC = () => {
-  const [entries, setEntries] = useState<WeightEntry[]>(() => readMergedWeightEntries());
+  const [allEntries, setAllEntries] = useState<WeightEntry[]>(() => readAllWeightEntries());
+  const entries = useMemo(() => allEntries.slice(-N), [allEntries]);
   const [weightInput, setWeightInput] = useState('');
   const [fatInput, setFatInput] = useState('');
 
   useEffect(() => {
-    const sync = () => setEntries(readMergedWeightEntries());
+    const sync = () => setAllEntries(readAllWeightEntries());
     window.addEventListener('he-weight-updated', sync);
     window.addEventListener('storage', sync);
     return () => {
@@ -105,16 +108,15 @@ export const ProgressTracker: React.FC = () => {
     const parsedFat = fatInput ? parseFloat(fatInput) : NaN;
     const validFat = Number.isFinite(parsedFat) && parsedFat > 0 && parsedFat < 80 ? parsedFat : undefined;
     const today = localIsoDate();
-    const copy = [...entries];
+    const copy = [...allEntries];
     const existing = copy.findIndex((e) => e.date === today);
     if (existing >= 0)
       copy[existing] = { date: today, weight, fatPct: validFat ?? copy[existing].fatPct };
     else copy.push({ date: today, weight, fatPct: validFat });
     copy.sort((a, b) => a.date.localeCompare(b.date));
-    const latest = copy.slice(-N);
-    setEntries(latest);
+    setAllEntries(copy);
     try {
-      localStorage.setItem('he_progress_entries', JSON.stringify(latest));
+      localStorage.setItem('he_progress_entries', JSON.stringify(copy.slice(-N)));
     } catch {}
     writeWeightLog(today, weight, validFat);
     setWeightInput('');
@@ -122,7 +124,68 @@ export const ProgressTracker: React.FC = () => {
   };
 
   const profile = getProfile();
-  const startWeight = Number((profile?.settings as any)?.personal?.weight || profile?.settings?.weight) || 80;
+  const profSettings: any = profile?.settings || {};
+  const pers: any = profSettings.personal || {};
+  const tr: any = profSettings.training || {};
+  const startWeight = Number(pers.weight ?? profSettings.weight) || 80;
+  const rawGoal = String(
+    profSettings?.goals?.primaryGoal ?? profSettings?.lifestyle?.goal ?? tr?.primaryGoal ?? profSettings?.goal ?? 'maintenance',
+  ).toLowerCase();
+  const isBulkGoal = ['bulk', 'mass', 'lean_bulk', 'hypertrophy', 'strength', 'surplus'].includes(rawGoal);
+  const isCutGoal = ['cut', 'cutting', 'fat_loss', 'mini_cut', 'deficit'].includes(rawGoal);
+
+  const deltaColor = (deltaKg: number): string => {
+    if (Math.abs(deltaKg) < 0.05) return 'rgba(255,255,255,0.75)';
+    if (isBulkGoal) return deltaKg > 0 ? '#22c55e' : '#f59e0b';
+    if (isCutGoal) return deltaKg < 0 ? '#22c55e' : '#f59e0b';
+    return Math.abs(deltaKg) <= 0.5 ? '#22c55e' : '#60a5fa';
+  };
+
+  const adaptiveSummary = useMemo(() => {
+    try {
+      const weightLog = allEntries.map((e) => ({ date: e.date, weightKg: e.weight }));
+      const ewma = computeEwmaWeightTrend(weightLog);
+      const diary = readDiaryV2();
+      const intakeDays: { date: string; kcal: number }[] = [];
+      for (const [date, day] of Object.entries(diary || {})) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(day as any)?.meals) continue;
+        let kcal = 0;
+        for (const items of Object.values((day as any).meals) as any[]) {
+          if (!Array.isArray(items)) continue;
+          for (const it of items) kcal += Number(it?.kcal) || 0;
+        }
+        if (kcal > 0) intakeDays.push({ date, kcal: Math.round(kcal) });
+      }
+      intakeDays.sort((a, b) => a.date.localeCompare(b.date));
+      const pal = derivePAL(tr?.daysPerWeek ?? profSettings?.workoutsPerWeek, tr?.minutesPerSession ?? profSettings?.avgWorkoutMinutes);
+      let priorTdee = 2400;
+      let expectedTargetKcal = 2400;
+      try {
+        const calc = calcNutrition({
+          weightKg: Number(pers.weight ?? profSettings.weight) || 80,
+          heightCm: Number(pers.height ?? profSettings.height) || 175,
+          age: Number(pers.age ?? profSettings.age) || 30,
+          sex: pers.sex ?? profSettings.sex ?? 'male',
+          pal,
+          goal: rawGoal,
+          bodyFatPercent: pers.bodyFat ?? profSettings.bodyFat,
+        });
+        priorTdee = calc.tdee;
+        expectedTargetKcal = calc.kcal;
+      } catch {}
+      const adaptive = estimateAdaptiveTdee({
+        weightLog,
+        intakeDays: intakeDays.slice(-28),
+        expectedTargetKcal,
+        formulaPriorTdee: priorTdee,
+        goal: rawGoal,
+      });
+      const lastEwma = ewma[ewma.length - 1] ?? null;
+      return { adaptive, lastEwma };
+    } catch {
+      return null;
+    }
+  }, [allEntries, pers.weight, pers.height, pers.age, pers.sex, pers.bodyFat, profSettings, tr, rawGoal]);
 
   const validWeights = entries.map((e) => e.weight).filter((w) => Number.isFinite(w));
   const maxW = Math.max(...validWeights, startWeight);
@@ -248,8 +311,8 @@ export const ProgressTracker: React.FC = () => {
                     maxWidth: 30,
                     height: `${barH(e.weight)}%`,
                     borderRadius: '4px 4px 0 0',
-                    background: e.weight > entries[Math.max(0, i - 1)].weight ? '#ef4444' : '#22c55e',
-                    opacity: 0.8,
+                    background: deltaColor(i === 0 ? 0 : e.weight - entries[i - 1].weight),
+                    opacity: 0.85,
                     transition: 'height 0.2s',
                   }}
                 />
@@ -284,16 +347,86 @@ export const ProgressTracker: React.FC = () => {
             </span>
             <span>
               Текущий:{' '}
-              <b style={{ color: entries[entries.length - 1].weight <= entries[0].weight ? '#22c55e' : '#ef4444' }}>
+              <b style={{ color: deltaColor(entries[entries.length - 1].weight - entries[0].weight) }}>
                 {entries[entries.length - 1].weight} кг
               </b>
             </span>
             <span>
               Δ:{' '}
-              <b style={{ color: entries[entries.length - 1].weight - entries[0].weight <= 0 ? '#22c55e' : '#ef4444' }}>
+              <b style={{ color: deltaColor(entries[entries.length - 1].weight - entries[0].weight) }}>
+                {entries[entries.length - 1].weight - entries[0].weight > 0 ? '+' : ''}
                 {(entries[entries.length - 1].weight - entries[0].weight).toFixed(1)} кг
               </b>
             </span>
+          </div>
+        </div>
+      )}
+
+      {/* Adaptive TDEE & EWMA Weight Trend (MacroFactor / Carbon style) */}
+      {adaptiveSummary && (adaptiveSummary.lastEwma || adaptiveSummary.adaptive.validLogDays > 0) && (
+        <div
+          className="nut-adaptive-tdee"
+          style={{
+            padding: '10px 12px',
+            borderRadius: 12,
+            background: 'rgba(24,24,27,0.6)',
+            border: '1px solid rgba(0,230,138,0.18)',
+            marginBottom: 8,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 6, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 11, fontWeight: 700, color: '#00e68a' }}>
+              🧠 Адаптивный TDEE и EWMA-тренд
+            </span>
+            <span
+              style={{
+                fontSize: 10,
+                padding: '2px 8px',
+                borderRadius: 999,
+                background: 'rgba(0,230,138,0.12)',
+                color: '#00e68a',
+                fontWeight: 700,
+              }}
+            >
+              Точность {Math.round(adaptiveSummary.adaptive.confidence * 100)}%
+            </span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 6 }}>
+            <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 8, padding: '6px 8px' }}>
+              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>EWMA-тренд</div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>
+                {adaptiveSummary.lastEwma ? `${adaptiveSummary.lastEwma.trendKg.toFixed(1)} кг` : '—'}
+              </div>
+              {adaptiveSummary.adaptive.dampenedSpikeCount > 0 && (
+                <div style={{ fontSize: 10, color: '#60a5fa' }}>
+                  сглажено скачков: {adaptiveSummary.adaptive.dampenedSpikeCount}
+                </div>
+              )}
+            </div>
+            <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 8, padding: '6px 8px' }}>
+              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>Адапт. TDEE</div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: '#00e68a' }}>
+                {adaptiveSummary.adaptive.estimatedTdee} ккал
+              </div>
+              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>
+                формула {adaptiveSummary.adaptive.formulaPriorTdee}
+              </div>
+            </div>
+            <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 8, padding: '6px 8px' }}>
+              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>Темп / нед</div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: '#a78bfa' }}>
+                {adaptiveSummary.adaptive.actualRatePctPerWeek != null
+                  ? `${adaptiveSummary.adaptive.actualRatePctPerWeek > 0 ? '+' : ''}${adaptiveSummary.adaptive.actualRatePctPerWeek}%`
+                  : '—'}
+              </div>
+              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>
+                цель {adaptiveSummary.adaptive.targetRatePctPerWeek > 0 ? '+' : ''}
+                {adaptiveSummary.adaptive.targetRatePctPerWeek}%
+              </div>
+            </div>
+          </div>
+          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.78)', lineHeight: 1.45 }}>
+            {adaptiveSummary.adaptive.rationale}
           </div>
         </div>
       )}

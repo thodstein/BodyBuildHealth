@@ -6560,6 +6560,17 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
     }
   }, [linked.profile, planTargetsSnapshot, customTargetsSnapshot]);
 
+  const [waterTick, setWaterTick] = useState(0);
+  useEffect(() => {
+    const onWater = () => setWaterTick((t) => t + 1);
+    window.addEventListener('he-water-updated', onWater);
+    window.addEventListener('storage', onWater);
+    return () => {
+      window.removeEventListener('he-water-updated', onWater);
+      window.removeEventListener('storage', onWater);
+    };
+  }, []);
+
   const todayWaterMl = useMemo(() => {
     try {
       const raw = JSON.parse(localStorage.getItem('he_water_log') || '[]');
@@ -6569,7 +6580,7 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
     } catch {
       return 0;
     }
-  }, [todayIso, foodEntries]);
+  }, [todayIso, foodEntries, waterTick]);
 
   const v2AdjustmentChips = useMemo(() => {
     if (tab !== 'mealplan') return [] as string[];

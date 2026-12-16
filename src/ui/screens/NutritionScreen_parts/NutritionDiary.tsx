@@ -1,8 +1,10 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { findFood, quantityToGrams } from '../../../engines/nutrition-ocr-parser';
 import { findFoodById } from '../../../core/nutrition-database';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { localIsoDate } from '../../../core/local-date';
+import { getProfile } from '../../../core/profile-manager';
+import { analyzeDailyMpsDistribution } from './diary/leucine-mps';
 import { copyOrShareText, saveTextFileApk, saveCsvApk, printHtmlApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { readDiaryV2, exportDiaryJSON, exportDiaryCSV, importDiaryJSON, getStorageInfo } from './diary-storage-v2';
 import { DIARY_SAVE_FAILED_TOAST } from './diary/diary-save-toast';
@@ -251,6 +253,64 @@ export const NutritionDiary: React.FC<{
     // а не одно число «30 г» для всех целей и калорий.
     fiber_g: { name: 'Клетчатка', unit: 'г', target: fiberTargetG(targets?.kcal || 2500) },
   };
+
+  const userProfileData = useMemo(() => {
+    try {
+      const p: any = getProfile()?.settings?.personal || {};
+      return {
+        weightKg: w || Number(p.weight) || weight,
+        age: a || Number(p.age) || age,
+      };
+    } catch {
+      return { weightKg: weight, age };
+    }
+  }, [w, a, weight, age]);
+
+  const mpsSummary = useMemo(
+    () => analyzeDailyMpsDistribution(dayMeals, userProfileData),
+    [dayMeals, userProfileData],
+  );
+
+  const readDateWater = useCallback((isoDate: string): number => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('he_water_log') || '[]');
+      if (!Array.isArray(raw)) return 0;
+      const row = raw.find((r: any) => r?.date === isoDate);
+      return Math.max(0, Math.round(Number(row?.amountMl) || 0));
+    } catch {
+      return 0;
+    }
+  }, []);
+
+  const [dayWaterMl, setDayWaterMl] = useState<number>(() => readDateWater(selectedDate));
+  useEffect(() => {
+    const sync = () => setDayWaterMl(readDateWater(selectedDate));
+    sync();
+    window.addEventListener('he-water-updated', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('he-water-updated', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, [selectedDate, readDateWater]);
+
+  const waterTargetMl = Math.round(Math.max(1500, userProfileData.weightKg * 35));
+  const addDayWater = useCallback(
+    (deltaMl: number) => {
+      const next = Math.max(0, Math.min(10000, dayWaterMl + deltaMl));
+      setDayWaterMl(next);
+      try {
+        const raw = JSON.parse(localStorage.getItem('he_water_log') || '[]');
+        const list = Array.isArray(raw) ? raw : [];
+        const updated = list.some((r: any) => r?.date === selectedDate)
+          ? list.map((r: any) => (r?.date === selectedDate ? { ...r, amountMl: next } : r))
+          : [...list, { date: selectedDate, amountMl: next }];
+        localStorage.setItem('he_water_log', JSON.stringify(updated));
+        window.dispatchEvent(new Event('he-water-updated'));
+      } catch {}
+    },
+    [dayWaterMl, selectedDate],
+  );
 
   // Состояние поиска/очереди/дня/пресетов — см. diary/hooks/* (разрез без смены поведения)
 
@@ -788,6 +848,128 @@ export const NutritionDiary: React.FC<{
         </div>
         <MacroSummary dayTotals={dayTotals} targets={targets} fiber={Number(dayMicros.fiber_g) || 0} />
       </div>
+
+      {tab === 'day' && (
+        <div
+          className="nd-day-quick-bio"
+          style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}
+        >
+          {/* Быстрый трекер воды за выбранный день */}
+          <div
+            className="nd-water-card"
+            style={{
+              padding: '10px 12px',
+              borderRadius: 14,
+              background: 'rgba(59,130,246,0.06)',
+              border: '1px solid rgba(59,130,246,0.16)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#93c5fd' }}>
+                💧 Вода ({shortRuDate(selectedDate)})
+              </span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
+                {dayWaterMl} / {waterTargetMl} мл ({Math.round((dayWaterMl / Math.max(1, waterTargetMl)) * 100)}%)
+              </span>
+            </div>
+            <div style={{ height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.08)', overflow: 'hidden', marginBottom: 8 }}>
+              <div
+                style={{
+                  height: '100%',
+                  width: `${Math.min(100, Math.round((dayWaterMl / Math.max(1, waterTargetMl)) * 100))}%`,
+                  background: '#3b82f6',
+                  borderRadius: 2,
+                  transition: 'width 0.25s',
+                }}
+              />
+            </div>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                type="button"
+                onClick={() => addDayWater(250)}
+                aria-label="Добавить 250 мл воды в дневник"
+                style={{
+                  flex: 1,
+                  minHeight: 44,
+                  borderRadius: 10,
+                  border: '1px solid rgba(59,130,246,0.28)',
+                  background: 'rgba(59,130,246,0.14)',
+                  color: '#93c5fd',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                +250 мл
+              </button>
+              <button
+                type="button"
+                onClick={() => addDayWater(500)}
+                aria-label="Добавить 500 мл воды в дневник"
+                style={{
+                  flex: 1,
+                  minHeight: 44,
+                  borderRadius: 10,
+                  border: '1px solid rgba(0,230,138,0.28)',
+                  background: 'rgba(0,230,138,0.12)',
+                  color: '#00e68a',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                +500 мл
+              </button>
+              {dayWaterMl > 0 && (
+                <button
+                  type="button"
+                  onClick={() => addDayWater(-250)}
+                  aria-label="Убавить 250 мл воды в дневник"
+                  style={{
+                    minWidth: 44,
+                    minHeight: 44,
+                    padding: '0 10px',
+                    borderRadius: 10,
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    background: 'rgba(255,255,255,0.04)',
+                    color: 'rgba(255,255,255,0.75)',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  −250
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Суточное анаболическое распределение белка (MPS / лейцин) */}
+          {mpsSummary.totalMeals > 0 && mpsSummary.totalProteinG > 0 && (
+            <div
+              className="nd-mps-summary"
+              style={{
+                padding: '9px 12px',
+                borderRadius: 14,
+                background: mpsSummary.grade === 'A' ? 'rgba(0,230,138,0.06)' : 'rgba(139,92,246,0.06)',
+                border: `1px solid ${mpsSummary.grade === 'A' ? 'rgba(0,230,138,0.18)' : 'rgba(139,92,246,0.18)'}`,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: mpsSummary.grade === 'A' ? '#00e68a' : '#c4b5fd' }}>
+                  🧬 Импульсы MPS: {mpsSummary.anabolicMeals}/{mpsSummary.targetAnabolicMeals} приёмов ≥ mTOR
+                </span>
+                <span style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.78)' }}>
+                  Равномерность {mpsSummary.evennessPct}% · Оценка {mpsSummary.grade}
+                </span>
+              </div>
+              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.7)', marginTop: 3, lineHeight: 1.4 }}>
+                {mpsSummary.tip}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Перехода «＋ Добавить еду» в середине экрана больше нет: он дублировал
           вкладку «Добавить» в nd-tabs и на телефоне занимал центр экрана.
@@ -1419,6 +1601,8 @@ export const NutritionDiary: React.FC<{
               onCancelCopy={() => setCopySource(null)}
               onRepeatYesterday={repeatPreviousDay}
               onAddFood={() => setTab('add')}
+              userWeightKg={userProfileData.weightKg}
+              userAge={userProfileData.age}
             />
           </DiarySection>
           <DiarySection

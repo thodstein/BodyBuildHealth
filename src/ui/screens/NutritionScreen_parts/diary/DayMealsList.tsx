@@ -20,12 +20,14 @@ interface DayMealsListProps {
   onRepeatYesterday?: () => void;
   /** Открыть полноэкранное добавление еды прямо из пустого дня. */
   onAddFood?: () => void;
+  userWeightKg?: number;
+  userAge?: number;
 }
 
 export const DayMealsList: React.FC<DayMealsListProps> = ({
   dayMeals, onEditItem, onDeleteItem, onCopyMeal, onSavePreset,
   onImportFromPlan, onClearDay, onFillMicros, selectedDate, copySource, onPasteMeal, onCancelCopy,
-  onRepeatYesterday, onAddFood,
+  onRepeatYesterday, onAddFood, userWeightKg, userAge,
 }) => {
   const mealNames = Object.keys(dayMeals);
   const hasData = mealNames.length > 0;
@@ -170,7 +172,8 @@ export const DayMealsList: React.FC<DayMealsListProps> = ({
       {/* Meal cards */}
       {mealNames.map(meal => (
         <MealCard key={meal} mealName={meal} items={dayMeals[meal]} 
-          onEditItem={onEditItem} onDeleteItem={onDeleteItem} onCopyMeal={onCopyMeal} onSavePreset={onSavePreset} />
+          onEditItem={onEditItem} onDeleteItem={onDeleteItem} onCopyMeal={onCopyMeal} onSavePreset={onSavePreset}
+          userWeightKg={userWeightKg} userAge={userAge} />
       ))}
     </div>
   );

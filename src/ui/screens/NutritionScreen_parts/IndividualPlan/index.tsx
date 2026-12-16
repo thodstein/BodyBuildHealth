@@ -13,6 +13,7 @@ import type { PlannerMode } from "./types";
 import { NutritionPeriodizationCard } from "./NutritionPeriodizationCard";
 import { NutritionProCards } from "./NutritionProCards";
 import { RefeedCalendarCard } from "./RefeedCalendarCard";
+import { ReverseDietCard } from "./ReverseDietCard";
 import { WeeklyReviewCard } from "./WeeklyReviewCard";
 import { shareOrCopyText, printPlanHtml, downloadCoachFile } from "./planner-day-print";
 import { readDiaryV2 } from "../diary-storage-v2";
@@ -789,7 +790,7 @@ export const PlanReportTab: React.FC = ReportTab;
 export const NutritionPeriodizationTab: React.FC = () => {
   const {
     generated, dayPlan, bbPrepPlan, effectiveKcal, effectiveP, effectiveF, effectiveC, waterCalc,
-    goal, bodyFatPct, sex, applyKcalAdjust, planTargets,
+    goal, weight, bodyFatPct, sex, applyKcalAdjust, planTargets,
     carbPeriodization, linkToTraining, trainStart, trainEnd, trainingDays,
     trainScheduleType, trainPattern, heavyTrainDay, DAY_LABELS,
   } = usePlanCtx();
@@ -847,6 +848,13 @@ export const NutritionPeriodizationTab: React.FC = () => {
         weightLog={weightLog}
       />
       <RefeedCalendarCard goal={goal} startDate={localIsoDate(new Date())} bodyFatPct={bodyFatPct} sex={sex} />
+      <ReverseDietCard
+        currentKcal={Math.round(effectiveKcal || (planTargets as any)?.kcal || 1800)}
+        maintenanceKcal={Math.round((planTargets as any)?.tdee || Math.max((effectiveKcal || 1800) + 400, 2300))}
+        weightKg={weight || 80}
+        bodyFatPct={bodyFatPct}
+        sex={sex}
+      />
       {generated && dayPlan && weeklyDays.length > 0 && (
         <WeeklyReviewCard
           days={weeklyDays}

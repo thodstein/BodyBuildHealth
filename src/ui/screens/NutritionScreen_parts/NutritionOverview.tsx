@@ -6,6 +6,7 @@ import { localIsoDate } from '../../../core/local-date';
 import { nutritionMultipliers } from '../../../engines/risk-engine-v7-core';
 import type { UserProfile } from '../../../core/types';
 import { ModernHero, modernCardBg } from './nutrition-modern-kit';
+import { computeEA } from './IndividualPlan/planner-ea.engine';
 
 const WATER_LOG_KEY = 'he_water_log';
 
@@ -132,6 +133,27 @@ export const NutritionOverview: React.FC<{
   const waterTargetMl = Math.round((nutritionTargets?.water ?? 2.5) * 1000);
   const waterPct = waterTargetMl > 0 ? Math.min(150, Math.round((waterMl / waterTargetMl) * 100)) : 0;
 
+  const eaStatus = useMemo(() => {
+    const kcalForEa = avgDailyKcal > 0 ? avgDailyKcal : todayKcal || 0;
+    if (!profile || kcalForEa <= 0) return null;
+    const weightKg = Number(p.weight ?? s?.weight) || 80;
+    const rawBf = Number(p.bodyFat ?? s?.bodyFat);
+    const hasBf = Number.isFinite(rawBf) && rawBf > 3 && rawBf < 60;
+    const sex = (p.sex ?? s?.sex) === 'female' ? 'female' : 'male';
+    const trainMinWeek = (Number(tr.daysPerWeek ?? s?.workoutsPerWeek) || 0) * (Number(tr.minutesPerSession ?? s?.avgWorkoutMinutes) || 60);
+    return computeEA({
+      intakeKcal: kcalForEa,
+      weightKg,
+      lbmKg: hasBf ? weightKg * (1 - rawBf / 100) : 0,
+      bodyFatPct: hasBf ? rawBf : undefined,
+      bodyFatEstimated: !hasBf,
+      isTrainingDay: trainMinWeek > 0,
+      trainDurationMin: Math.round(trainMinWeek / 7),
+      trainIntensity: 'medium',
+      sex,
+    });
+  }, [profile, avgDailyKcal, todayKcal, p.weight, p.bodyFat, p.sex, s, tr.daysPerWeek, tr.minutesPerSession]);
+
   return (
     <div className="nutrition-overview">
       <ModernHero icon="📊" title="Обзор" subtitle="Сводка питания — сегодня, средние КБЖУ, вода и цели." />
@@ -226,6 +248,61 @@ export const NutritionOverview: React.FC<{
           </div>
         </div>
       </div>
+
+      {/* Live IOC REDs 2023 Energy Availability Monitor */}
+      {eaStatus && eaStatus.status !== 'unknown' && (
+        <div
+          className="card"
+          data-ea-status={eaStatus.status}
+          style={{
+            ...modernCardBg,
+            marginBottom: 12,
+            padding: 12,
+            borderColor:
+              eaStatus.status === 'severe' || eaStatus.status === 'risk'
+                ? 'rgba(239,68,68,0.35)'
+                : eaStatus.status === 'reduced'
+                  ? 'rgba(245,158,11,0.3)'
+                  : 'rgba(0,230,138,0.22)',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>🛡️ Энергодоступность (IOC REDs 2023)</div>
+              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', marginTop: 2 }}>
+                EA: <b>{eaStatus.ea} ккал/кг FFM</b> · FFM {eaStatus.ffm} кг · Ср. нагрузка ~{eaStatus.eee} ккал/д
+              </div>
+            </div>
+            <span
+              style={{
+                padding: '4px 10px',
+                borderRadius: 999,
+                fontSize: 10,
+                fontWeight: 700,
+                background:
+                  eaStatus.status === 'severe' || eaStatus.status === 'risk'
+                    ? 'rgba(239,68,68,0.16)'
+                    : eaStatus.status === 'reduced'
+                      ? 'rgba(245,158,11,0.16)'
+                      : 'rgba(0,230,138,0.14)',
+                color:
+                  eaStatus.status === 'severe' || eaStatus.status === 'risk'
+                    ? '#f87171'
+                    : eaStatus.status === 'reduced'
+                      ? '#fbbf24'
+                      : '#00e68a',
+              }}
+            >
+              {eaStatus.zoneLabel}
+            </span>
+          </div>
+          {eaStatus.note && (
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.78)', lineHeight: 1.45, marginTop: 6, whiteSpace: 'pre-line' }}>
+              {eaStatus.note}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Main Macros Card */}
       <div className="card" style={{ marginBottom: 12 }}>
@@ -420,6 +497,8 @@ export const NutritionOverview: React.FC<{
               </div>
             ))}
           </div>
+        </div>
+      </div>
 
       {/* Meal Templates per Goal */}
       <div className="card" style={{ marginBottom: 12 }}>
@@ -480,14 +559,14 @@ export const NutritionOverview: React.FC<{
                   <div key={i} style={{ background: 'var(--bg-secondary)', padding: '8px 10px', borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ flex: 1 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ fontSize: 9, color: 'var(--text-dim)', background: 'rgba(0,230,138,0.1)', padding: '2px 6px', borderRadius: 4, fontWeight: 600 }}>{m.time}</span>
+                        <span style={{ fontSize: 10, color: 'var(--text-dim)', background: 'rgba(0,230,138,0.1)', padding: '2px 6px', borderRadius: 4, fontWeight: 600 }}>{m.time}</span>
                         <span style={{ fontSize: 11, fontWeight: 600 }}>{m.name}</span>
                       </div>
                       <div style={{ fontSize: 10, color: 'var(--text-dim)', marginTop: 2 }}>{m.desc}</div>
                     </div>
                     <div style={{ textAlign: 'right', minWidth: 80 }}>
                       <div style={{ fontSize: 11, fontWeight: 700, color: '#22c55e' }}>{m.kcal} ккал</div>
-                      <div style={{ fontSize: 9, color: '#3b82f6' }}>{m.protein}г белка</div>
+                      <div style={{ fontSize: 10, color: '#3b82f6' }}>{m.protein}г белка</div>
                     </div>
                   </div>
                 ))}
@@ -495,8 +574,6 @@ export const NutritionOverview: React.FC<{
             </div>
           );
         })()}
-      </div>
-        </div>
       </div>
     </div>
   );

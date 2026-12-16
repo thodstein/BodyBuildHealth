@@ -1,6 +1,7 @@
 import React from 'react';
 import { type DiaryItem } from '../types';
 import { RecipeComponentsList } from './RecipeComponentsList';
+import { analyzeMealMps } from './leucine-mps';
 
 interface MealCardProps {
   mealName: string;
@@ -9,13 +10,16 @@ interface MealCardProps {
   onDeleteItem: (meal: string, idx: number) => void;
   onCopyMeal: (meal: string) => void;
   onSavePreset: (meal: string, items: any[]) => void;
+  userWeightKg?: number;
+  userAge?: number;
 }
 
-export const MealCard: React.FC<MealCardProps> = ({ mealName, items, onEditItem, onDeleteItem, onCopyMeal, onSavePreset }) => {
+export const MealCard: React.FC<MealCardProps> = ({ mealName, items, onEditItem, onDeleteItem, onCopyMeal, onSavePreset, userWeightKg, userAge }) => {
   const mealKcal = items.reduce((s: number, i: any) => s + (i.kcal || 0), 0);
   const mealP = items.reduce((s: number, i: any) => s + (i.p || 0), 0);
   const mealF = items.reduce((s: number, i: any) => s + (i.f || 0), 0);
   const mealC = items.reduce((s: number, i: any) => s + (i.c || 0), 0);
+  const mps = analyzeMealMps(items, { weightKg: userWeightKg, age: userAge });
   const accent = (() => {
     const n = mealName.toLowerCase();
     if (n.includes('завтрак')) return { bg:'rgba(245,158,11,0.08)', border:'rgba(245,158,11,0.15)', color:'#f59e0b', dot:'#f59e0b' };
@@ -53,9 +57,33 @@ export const MealCard: React.FC<MealCardProps> = ({ mealName, items, onEditItem,
             <span style={{ color:'#f97316' }}>У{Math.round(mealC)}</span>
           </div>
           <span style={{ fontSize: 14, fontWeight: 800, color: accent.color }}>{Math.round(mealKcal)}</span>
-          <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>ккал</span>
+          <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>ккал</span>
         </div>
       </div>
+      {mealP > 0 && (
+        <div
+          className="nd-meal-mps"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            padding: '5px 12px',
+            background: mps.hitMps ? 'rgba(0,230,138,0.05)' : 'rgba(251,191,36,0.05)',
+            borderBottom: '1px solid rgba(255,255,255,0.04)',
+            fontSize: 10,
+          }}
+        >
+          <span style={{ fontWeight: 700, color: mps.hitMps ? '#00e68a' : '#fbbf24' }}>
+            {mps.hitMps
+              ? `🧬 mTOR ✓ · ${(mps.leucineMg / 1000).toFixed(1)} г лейцина`
+              : `⚡ ${(mps.leucineMg / 1000).toFixed(1)}/${(mps.leucineTargetMg / 1000).toFixed(1)} г лейц. · +${mps.proteinShortfallG}г Б до mTOR`}
+          </span>
+          <span style={{ color: 'rgba(255,255,255,0.55)', fontVariantNumeric: 'tabular-nums' }}>
+            Б {Math.round(mps.proteinG)}/{mps.proteinTargetG}г
+          </span>
+        </div>
+      )}
       
       <div className="nd-mealitems" style={{ padding: '4px 8px 8px' }}>
         {items.map((item: any, idx: number) => {
@@ -74,10 +102,10 @@ export const MealCard: React.FC<MealCardProps> = ({ mealName, items, onEditItem,
                 {/* Названия из сетей длинные — переносим целиком, а не режем «…» */}
                 <span style={{ fontWeight: 500, whiteSpace: 'normal', overflowWrap: 'anywhere', lineHeight: 1.3 }}>{item.name}</span>
                 {hasRecipe && (
-                  <span style={{ fontSize: 8, color: '#fbbf24', fontWeight: 700, background: 'rgba(245,158,11,0.12)', padding: '1px 5px', borderRadius: 4 }}>🍲 рецепт</span>
+                  <span style={{ fontSize: 10, color: '#fbbf24', fontWeight: 700, background: 'rgba(245,158,11,0.12)', padding: '1px 5px', borderRadius: 4 }}>🍲 рецепт</span>
                 )}
                 {typeof item.confidence === 'number' && item.confidence < 0.5 && (
-                  <span style={{ fontSize: 8, color: '#f59e0b', fontWeight: 700, background: 'rgba(245,158,11,0.12)', padding: '1px 5px', borderRadius: 4 }}>⚠</span>
+                  <span style={{ fontSize: 10, color: '#f59e0b', fontWeight: 700, background: 'rgba(245,158,11,0.12)', padding: '1px 5px', borderRadius: 4 }}>⚠</span>
                 )}
               </div>
               <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', flexShrink: 0 }}>

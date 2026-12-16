@@ -102,6 +102,18 @@ export const NutritionWeeklyComparison: React.FC<Props> = ({ diaryData, selected
           const curVal = (current as any)[m.key] || 0;
           const prevVal = (previous as any)[m.key] || 0;
           const delta = prevVal > 0 ? Math.round((curVal - prevVal) / prevVal * 100) : 0;
+          const deltaColor =
+            m.key === 'p'
+              ? delta > 0
+                ? '#22c55e'
+                : delta < -10
+                  ? '#f59e0b'
+                  : 'rgba(255,255,255,0.55)'
+              : Math.abs(curVal - m.target) < Math.abs(prevVal - m.target)
+                ? '#22c55e'
+                : Math.abs(curVal - m.target) > Math.abs(prevVal - m.target)
+                  ? '#f59e0b'
+                  : 'rgba(255,255,255,0.55)';
 
           return (
             <div key={m.key} style={{ padding: 8, borderRadius: 8, background: 'rgba(32,32,35,0.6)', border: '1px solid rgba(255,255,255,0.04)' }}>
@@ -113,7 +125,7 @@ export const NutritionWeeklyComparison: React.FC<Props> = ({ diaryData, selected
                 {prevVal > 0 && (
                   <span style={{
                     fontSize: 10, fontWeight: 600,
-                    color: delta > 0 ? '#ef4444' : delta < 0 ? '#22c55e' : 'rgba(255,255,255,0.5)',
+                    color: deltaColor,
                   }}>
                     {delta > 0 ? '↑' : delta < 0 ? '↓' : '→'}{Math.abs(delta)}%
                   </span>
