@@ -1,5 +1,12 @@
 import { buildDayPlan, type MealPlanInput, type DayPlanV2 } from './meal-plan-engine';
-import type { MealPlanWorkerRequest, MealPlanWorkerResponse } from './meal-plan-build.worker';
+import {
+  serializeMealPlanInput,
+  hydrateMealPlanInput,
+  type MealPlanWorkerRequest,
+  type MealPlanWorkerResponse,
+} from './meal-plan-worker-codec';
+
+export { serializeMealPlanInput, hydrateMealPlanInput };
 
 let _worker: Worker | null = null;
 let _seq = 1;
@@ -47,14 +54,6 @@ function getWorker(): Worker | null {
   }
 }
 
-function serializeInput(input: MealPlanInput): MealPlanWorkerRequest['input'] {
-  return {
-    ...input,
-    excludedIds: input.excludedIds ? Array.from(input.excludedIds) : [],
-    allergenTags: input.allergenTags ? Array.from(input.allergenTags) : [],
-  };
-}
-
 /**
  * Offloads buildDayPlan to a Web Worker in real browser environments,
  * with automatic synchronous fallback in Node/Vitest/SSR or on worker errors.
@@ -83,7 +82,7 @@ export async function buildDayPlanAsync(input: MealPlanInput): Promise<DayPlanV2
       },
     });
     try {
-      worker.postMessage({ id, input: serializeInput(input) } satisfies MealPlanWorkerRequest);
+      worker.postMessage({ id, input: serializeMealPlanInput(input) } satisfies MealPlanWorkerRequest);
     } catch {
       clearTimeout(timer);
       _pending.delete(id);

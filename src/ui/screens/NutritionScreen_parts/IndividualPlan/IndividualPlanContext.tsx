@@ -733,6 +733,20 @@ export interface PlanCtx {
   applyCombatNutrition: () => void;
   lifeStage: LifeStage;
   setLifeStage: (v: any) => void;
+  sportMode: 'strength' | 'hybrid' | 'endurance';
+  setSportMode: (v: 'strength' | 'hybrid' | 'endurance') => void;
+  gutTrainingWeeks: number;
+  setGutTrainingWeeks: (v: number) => void;
+  sweatRateLPerHr: number;
+  setSweatRateLPerHr: (v: number) => void;
+  twoADay: boolean;
+  setTwoADay: (v: boolean) => void;
+  glp1Mode: boolean;
+  setGlp1Mode: (v: boolean) => void;
+  irregularCycleOrOcp: boolean;
+  setIrregularCycleOrOcp: (v: boolean) => void;
+  contestPrepPeakOverride: boolean;
+  setContestPrepPeakOverride: (v: boolean) => void;
   householdActivity: string;
   setHouseholdActivity: (v: any) => void;
   customNotes: string;
@@ -778,6 +792,20 @@ const _DEFAULT_CTX: any = {
   redoStack: [],
   redoLast: () => {},
   canRedo: false,
+  sportMode: 'strength',
+  setSportMode: () => {},
+  gutTrainingWeeks: 0,
+  setGutTrainingWeeks: () => {},
+  sweatRateLPerHr: 0.8,
+  setSweatRateLPerHr: () => {},
+  twoADay: false,
+  setTwoADay: () => {},
+  glp1Mode: false,
+  setGlp1Mode: () => {},
+  irregularCycleOrOcp: false,
+  setIrregularCycleOrOcp: () => {},
+  contestPrepPeakOverride: false,
+  setContestPrepPeakOverride: () => {},
 };
 const PlanContext = createContext<PlanCtx>(_DEFAULT_CTX as PlanCtx);
 export const usePlanCtx = (): PlanCtx => useContext(PlanContext);
@@ -1246,6 +1274,90 @@ export const IndividualPlanProvider: React.FC<{
       updateSection('goals', { lifeStage });
     } catch {}
   }, [lifeStage]);
+  const [sportMode, setSportMode] = useState<'strength' | 'hybrid' | 'endurance'>(() => {
+    try {
+      const v = localStorage.getItem('he_sport_mode');
+      if (v === 'hybrid' || v === 'endurance' || v === 'strength') return v;
+    } catch {}
+    return 'strength';
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('he_sport_mode', sportMode);
+    } catch {}
+  }, [sportMode]);
+  const [gutTrainingWeeks, setGutTrainingWeeks] = useState<number>(() => {
+    try {
+      const n = Number(localStorage.getItem('he_gut_training_weeks'));
+      if (Number.isFinite(n) && n >= 0 && n <= 12) return n;
+    } catch {}
+    return 0;
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('he_gut_training_weeks', String(gutTrainingWeeks));
+    } catch {}
+  }, [gutTrainingWeeks]);
+  const [sweatRateLPerHr, setSweatRateLPerHr] = useState<number>(() => {
+    try {
+      const n = Number(localStorage.getItem('he_sweat_rate_lph'));
+      if (Number.isFinite(n) && n >= 0.4 && n <= 2.5) return n;
+    } catch {}
+    return 0.8;
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('he_sweat_rate_lph', String(sweatRateLPerHr));
+    } catch {}
+  }, [sweatRateLPerHr]);
+  const [twoADay, setTwoADay] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('he_two_a_day') === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('he_two_a_day', twoADay ? '1' : '0');
+    } catch {}
+  }, [twoADay]);
+  const [glp1Mode, setGlp1Mode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('he_glp1_mode') === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('he_glp1_mode', glp1Mode ? '1' : '0');
+    } catch {}
+  }, [glp1Mode]);
+  const [irregularCycleOrOcp, setIrregularCycleOrOcp] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('he_irregular_cycle_ocp') === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('he_irregular_cycle_ocp', irregularCycleOrOcp ? '1' : '0');
+    } catch {}
+  }, [irregularCycleOrOcp]);
+  const [contestPrepPeakOverride, setContestPrepPeakOverride] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('he_contest_prep_peak_override') === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('he_contest_prep_peak_override', contestPrepPeakOverride ? '1' : '0');
+    } catch {}
+  }, [contestPrepPeakOverride]);
   const [heavyTrainDay, setHeavyTrainDay] = useState<string>(
     typeof _pf.heavyTrainDay === 'string' && ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].includes(_pf.heavyTrainDay)
       ? _pf.heavyTrainDay
@@ -1696,6 +1808,8 @@ export const IndividualPlanProvider: React.FC<{
         },
         kbjuMode,
         lifeStage,
+        glp1Mode: plannerMode === 'pro' ? glp1Mode : false,
+        contestPrepPeakOverride: plannerMode === 'pro' ? contestPrepPeakOverride : false,
       });
     } catch {
       return { bmr: 0, tdee: 0, kcal: 2500, protein: 160, fats: 70, carbs: 300, adjustment: 0 };
@@ -1732,6 +1846,8 @@ export const IndividualPlanProvider: React.FC<{
     trainIntensity,
     surplusPct,
     lifeStage,
+    glp1Mode,
+    contestPrepPeakOverride,
   ]);
 
   // FIX: manual KBJU + kbjuMode теперь инициализируются из localStorage и персистятся.
@@ -6732,7 +6848,7 @@ export const IndividualPlanProvider: React.FC<{
           // в Pro, пользователь получает их обратно.
           const _isProMode = plannerMode === 'pro';
           const _isMinimalMode = plannerMode === 'minimal';
-          const buildOneDay = (offset: number): any => {
+          const buildOneDay = async (offset: number): Promise<any> => {
             // Эпик 1 + Wave 5: для многодневной генерации (3/7 дней) пересчитываем
             // циклирование ББ-плана по РЕАЛЬНОМУ дню недели каждого дня (todayDow + offset),
             // а не замораживаем результат «сегодня» на всю неделю. В manual-режиме locked=true.
@@ -6790,7 +6906,12 @@ export const IndividualPlanProvider: React.FC<{
               sex === 'female' && (!cyclePhase || cyclePhase === 'none') && _cyclePhaseEff !== 'none'
                 ? `📅 Фаза цикла рассчитана по календарю: ${CYCLE_PHASE_RU[_cyclePhaseEff]} (длина цикла ${_autoCycle.length} дн). Ручной выбор в настройках перекрывает.`
                 : undefined;
-            const _mp = sex === 'female' ? getMenstrualPhaseNutrition(_cyclePhaseEff) : null;
+            const _mp =
+              sex === 'female'
+                ? getMenstrualPhaseNutrition(_cyclePhaseEff, {
+                    irregularCycleOrOcp: _isProMode ? irregularCycleOrOcp : false,
+                  })
+                : null;
             if (_mp) {
               dayKcalMod *= _mp.kcalMod;
               dayCarbMod *= _mp.carbMod;
@@ -7152,6 +7273,10 @@ export const IndividualPlanProvider: React.FC<{
                       resolvePeriBudget({
                         bodyWeight: _bw,
                         goal,
+                        sportMode: _isProMode ? sportMode : 'strength',
+                        gutTrainingWeeks: _isProMode ? gutTrainingWeeks : 0,
+                        sweatRateLPerHr: _isProMode ? sweatRateLPerHr : undefined,
+                        twoADay: _isProMode ? twoADay : false,
                         stored: {
                           ..._stored,
                           tonnageKg: _pd.tonnageKg,
@@ -7163,7 +7288,17 @@ export const IndividualPlanProvider: React.FC<{
                     );
                   }
                 }
-                return periBudgetForEngine(resolvePeriBudget({ bodyWeight: _bw, goal, stored: _stored }));
+                return periBudgetForEngine(
+                  resolvePeriBudget({
+                    bodyWeight: _bw,
+                    goal,
+                    sportMode: _isProMode ? sportMode : 'strength',
+                    gutTrainingWeeks: _isProMode ? gutTrainingWeeks : 0,
+                    sweatRateLPerHr: _isProMode ? sweatRateLPerHr : undefined,
+                    twoADay: _isProMode ? twoADay : false,
+                    stored: _stored,
+                  }),
+                );
               })(),
               // Режим белка «мясо и рыба» (мягкий): обед/ужин предпочитают flesh-белок,
               // завтрак/перекусы остаются яйцами/творогом/сывороткой (MPS-типология).
@@ -7387,7 +7522,7 @@ export const IndividualPlanProvider: React.FC<{
             // Эпик-хвост: hungerLevel удалён из генерации полностью (множитель белка,
             // prefer-овощи и hungerNote были шумовым сигналом).
             const _redSNote: string | undefined = _ea.note || undefined;
-            const rawV2 = buildDayPlanV2(input);
+            const rawV2 = await buildDayPlanAsync(input);
             // D-28 П3: заметки спец-приёмов по дате (рефид/читмил/фастинг) — в proNotes плана.
             if (_isProMode && _specialNotes.length > 0 && rawV2 && Array.isArray(rawV2.notes)) {
               rawV2.notes = [...rawV2.notes, ..._specialNotes];
@@ -8009,16 +8144,16 @@ export const IndividualPlanProvider: React.FC<{
             weekDays: any[] = [],
             weekData: any = null;
           if (days < 7) {
-            d1 = buildOneDay(dayIdx);
+            d1 = await buildOneDay(dayIdx);
             setDayPlan(d1);
           }
           if (days === 3) {
             await maybeYield();
             if (_genSeqRef.current !== _mySeq) return false;
-            d2 = buildOneDay(1);
+            d2 = await buildOneDay(1);
             await maybeYield();
             if (_genSeqRef.current !== _mySeq) return false;
-            d3 = buildOneDay(2);
+            d3 = await buildOneDay(2);
             setThreeDayPlan({
               days: [d1, d2, d3],
               totals: (() => {
@@ -8047,7 +8182,7 @@ export const IndividualPlanProvider: React.FC<{
             for (let _i = 0; _i < 7; _i++) {
               await maybeYield();
               if (_genSeqRef.current !== _mySeq) return false;
-              _weekAcc.push(buildOneDay(_weekBase + _i));
+              _weekAcc.push(await buildOneDay(_weekBase + _i));
             }
             if (_genSeqRef.current !== _mySeq) return false;
             weekDays = _weekAcc;
@@ -8891,7 +9026,9 @@ export const IndividualPlanProvider: React.FC<{
             (cyclePhase as MenstrualPhase) && (cyclePhase as MenstrualPhase) !== 'none'
               ? (cyclePhase as MenstrualPhase)
               : autoCyclePhase().phase;
-          const _mp = _ph ? getMenstrualPhaseNutrition(_ph) : null;
+          const _mp = _ph
+            ? getMenstrualPhaseNutrition(_ph, { irregularCycleOrOcp: plannerMode === 'pro' ? irregularCycleOrOcp : false })
+            : null;
           if (_mp) {
             kcalMod *= _mp.kcalMod;
             carbMod *= _mp.carbMod;
@@ -8949,6 +9086,13 @@ export const IndividualPlanProvider: React.FC<{
     [
       sex,
       cyclePhase,
+      sportMode,
+      gutTrainingWeeks,
+      sweatRateLPerHr,
+      twoADay,
+      glp1Mode,
+      irregularCycleOrOcp,
+      contestPrepPeakOverride,
       bbCategory,
       bodyFatPct,
       goal,
@@ -9128,6 +9272,20 @@ export const IndividualPlanProvider: React.FC<{
       applyCombatNutrition,
       lifeStage,
       setLifeStage,
+      sportMode,
+      setSportMode,
+      gutTrainingWeeks,
+      setGutTrainingWeeks,
+      sweatRateLPerHr,
+      setSweatRateLPerHr,
+      twoADay,
+      setTwoADay,
+      glp1Mode,
+      setGlp1Mode,
+      irregularCycleOrOcp,
+      setIrregularCycleOrOcp,
+      contestPrepPeakOverride,
+      setContestPrepPeakOverride,
       wakeTime,
       setWakeTime,
       bedTime,
@@ -9423,6 +9581,13 @@ export const IndividualPlanProvider: React.FC<{
       sleepQuality,
       stressLevel,
       cyclePhase,
+      sportMode,
+      gutTrainingWeeks,
+      sweatRateLPerHr,
+      twoADay,
+      glp1Mode,
+      irregularCycleOrOcp,
+      contestPrepPeakOverride,
       weightAdaptMode,
       weightLogWeek,
       expectedLossKgWeek,

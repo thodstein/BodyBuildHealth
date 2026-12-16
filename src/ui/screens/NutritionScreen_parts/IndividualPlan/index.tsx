@@ -47,10 +47,22 @@ const TOAST_COLORS: Record<PlannerToast['type'], { bg: string; border: string; t
 /** Плавающие уведомления планировщика (забирают window.showToast из шины). */
 const PlannerToastHost: React.FC = () => {
   const [toasts, setToasts] = useState<PlannerToast[]>([]);
-  React.useEffect(() => subscribeToasts((t) => {
-    setToasts(prev => [...prev.slice(-3), t]);
-    setTimeout(() => setToasts(prev => prev.filter(x => x.id !== t.id)), 3200);
-  }), []);
+  React.useEffect(() => {
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const unsub = subscribeToasts((t) => {
+      setToasts(prev => [...prev.slice(-3), t]);
+      const id = setTimeout(() => {
+        timers.delete(id);
+        setToasts(prev => prev.filter(x => x.id !== t.id));
+      }, 3200);
+      timers.add(id);
+    });
+    return () => {
+      unsub();
+      timers.forEach((id) => clearTimeout(id));
+      timers.clear();
+    };
+  }, []);
   if (toasts.length === 0) return null;
   return (
     <div style={{ position: 'fixed', bottom: 84, left: '50%', transform: 'translateX(-50%)', zIndex: 2200, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', pointerEvents: 'none', width: 'min(92vw, 420px)' }}>

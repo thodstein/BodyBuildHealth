@@ -199,6 +199,20 @@ export const IndividualPlanSettings: React.FC = () => {
     setPlanTab,
     lifeStage,
     setLifeStage,
+    sportMode,
+    setSportMode,
+    gutTrainingWeeks,
+    setGutTrainingWeeks,
+    sweatRateLPerHr,
+    setSweatRateLPerHr,
+    twoADay,
+    setTwoADay,
+    glp1Mode,
+    setGlp1Mode,
+    irregularCycleOrOcp,
+    setIrregularCycleOrOcp,
+    contestPrepPeakOverride,
+    setContestPrepPeakOverride,
     weightAdaptMode,
     setWeightAdaptMode,
     expectedLossKgWeek,
@@ -2089,6 +2103,7 @@ export const IndividualPlanSettings: React.FC = () => {
                   { id: 'none', label: 'Нет' },
                   { id: 'pregnancy', label: 'Беременность' },
                   { id: 'lactation', label: 'Лактация' },
+                  { id: 'perimenopause', label: 'Перименопауза' },
                   { id: 'menopause', label: 'Менопауза' },
                   { id: 'contraception', label: 'Контрацепция' },
                 ]}
@@ -2147,6 +2162,133 @@ export const IndividualPlanSettings: React.FC = () => {
               🏁 Настроить тапер (пикинг к шоу)
             </button>
           )}
+        </GlassCard>
+      )}
+
+      {plannerMode === 'pro' && (
+        <GlassCard title="Клиника и выносливость" icon="🧬" color="#38bdf8">
+          <div data-clinical-endurance-card="1" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <PopupSelect
+              label="🏃 Профиль нагрузки"
+              value={sportMode}
+              options={[
+                { id: 'strength', label: 'Силовой (база)' },
+                { id: 'hybrid', label: 'Гибридный (кросс/игровые)' },
+                { id: 'endurance', label: 'Выносливость (60–120 г/ч)' },
+              ]}
+              onChange={(v) => setSportMode(v as 'strength' | 'hybrid' | 'endurance')}
+            />
+            {sportMode !== 'strength' && (
+              <>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                  <PopupNumber
+                    label="🥤 Тренировка ЖКТ (нед.)"
+                    value={gutTrainingWeeks}
+                    min={0}
+                    max={12}
+                    step={1}
+                    suffix="нед."
+                    onChange={setGutTrainingWeeks}
+                  />
+                  <PopupNumber
+                    label="💧 Потоотделение (л/ч)"
+                    value={sweatRateLPerHr}
+                    min={0.4}
+                    max={2.5}
+                    step={0.1}
+                    suffix="л/ч"
+                    onChange={setSweatRateLPerHr}
+                  />
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={twoADay}
+                  onClick={() => setTwoADay(!twoADay)}
+                  style={{
+                    width: '100%',
+                    padding: '6px 8px',
+                    minHeight: 36,
+                    borderRadius: 8,
+                    cursor: 'pointer',
+                    fontSize: 9,
+                    fontWeight: 600,
+                    textAlign: 'left',
+                    background: twoADay ? 'rgba(56,189,248,0.12)' : '#202023',
+                    border: `1px solid ${twoADay ? 'rgba(56,189,248,0.4)' : 'rgba(255,255,255,0.1)'}`,
+                    color: twoADay ? '#38bdf8' : 'rgba(255,255,255,0.65)',
+                  }}
+                >
+                  ⚡ 2 сессии в день (ускоренный гликоген): {twoADay ? 'ВКЛ' : 'ВЫКЛ'}
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={glp1Mode}
+              onClick={() => setGlp1Mode(!glp1Mode)}
+              style={{
+                width: '100%',
+                padding: '6px 8px',
+                minHeight: 36,
+                borderRadius: 8,
+                cursor: 'pointer',
+                fontSize: 9,
+                fontWeight: 600,
+                textAlign: 'left',
+                background: glp1Mode ? 'rgba(34,197,94,0.12)' : '#202023',
+                border: `1px solid ${glp1Mode ? 'rgba(34,197,94,0.38)' : 'rgba(255,255,255,0.1)'}`,
+                color: glp1Mode ? '#4ade80' : 'rgba(255,255,255,0.65)',
+              }}
+            >
+              💉 Режим GLP-1 (пероральный / без инъекций): {glp1Mode ? 'ВКЛ' : 'ВЫКЛ'}
+            </button>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={contestPrepPeakOverride}
+              onClick={() => setContestPrepPeakOverride(!contestPrepPeakOverride)}
+              style={{
+                width: '100%',
+                padding: '6px 8px',
+                minHeight: 36,
+                borderRadius: 8,
+                cursor: 'pointer',
+                fontSize: 9,
+                fontWeight: 600,
+                textAlign: 'left',
+                background: contestPrepPeakOverride ? 'rgba(245,158,11,0.12)' : '#202023',
+                border: `1px solid ${contestPrepPeakOverride ? 'rgba(245,158,11,0.38)' : 'rgba(255,255,255,0.1)'}`,
+                color: contestPrepPeakOverride ? '#fbbf24' : 'rgba(255,255,255,0.65)',
+              }}
+            >
+              🏆 Пик-неделя: снять порог RED-S: {contestPrepPeakOverride ? 'ВКЛ' : 'ВЫКЛ'}
+            </button>
+            {sex === 'female' && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={irregularCycleOrOcp}
+                onClick={() => setIrregularCycleOrOcp(!irregularCycleOrOcp)}
+                style={{
+                  width: '100%',
+                  padding: '6px 8px',
+                  minHeight: 36,
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  fontSize: 9,
+                  fontWeight: 600,
+                  textAlign: 'left',
+                  background: irregularCycleOrOcp ? 'rgba(244,114,182,0.12)' : '#202023',
+                  border: `1px solid ${irregularCycleOrOcp ? 'rgba(244,114,182,0.38)' : 'rgba(255,255,255,0.1)'}`,
+                  color: irregularCycleOrOcp ? '#f472b6' : 'rgba(255,255,255,0.65)',
+                }}
+              >
+                🌸 Нерегулярный цикл / КОК (без фаз): {irregularCycleOrOcp ? 'ВКЛ' : 'ВЫКЛ'}
+              </button>
+            )}
+          </div>
         </GlassCard>
       )}
 
