@@ -5,6 +5,7 @@
  */
 import React, { useState } from 'react';
 import { diagnoseArmWeakPoint } from '../../../engines/arm/arm-weakpoint.engine';
+import { armConsentGranted } from '../../../engines/arm/arm-consent';
 import { AdCard, AdChip, AdBtn, AdSec, AdSheetSelect } from './arm-design-system';
 
 const STORAGE_KEY = 'he_arm_technique_card_v1';
@@ -12,8 +13,12 @@ const STORAGE_KEY = 'he_arm_technique_card_v1';
 export function ArmTechniqueCard({ onApplyWeak }: { onApplyWeak?: (weak: string[]) => void }) {
   const [fails, setFails] = useState<Record<string, boolean>>(() => {
     try {
+      if (typeof localStorage === 'undefined' || !armConsentGranted()) return {};
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const j = JSON.parse(raw);
+        if (j && typeof j === 'object' && !Array.isArray(j)) return j;
+      }
     } catch {}
     return {};
   });
@@ -34,7 +39,9 @@ export function ArmTechniqueCard({ onApplyWeak }: { onApplyWeak?: (weak: string[
   const toggle = (k: string) => {
     const next = { ...fails, [k]: !fails[k] };
     setFails(next);
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {}
+    try {
+      if (armConsentGranted() && typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {}
   };
 
   const apply = () => {

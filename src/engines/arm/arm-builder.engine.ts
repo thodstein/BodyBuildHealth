@@ -2,7 +2,16 @@
  * arm-builder.engine.ts — ядро генерации арм-планов.
  * Зеркало bb-builder.engine.ts, упрощённая версия для арм-мышц.
  */
-import type { ArmBuilderInput, ArmPlan, ArmWeek, ArmSession, ArmExercise, ArmSet, ArmWorkingAngle } from './arm-types';
+import type {
+  ArmBuilderInput,
+  ArmPlan,
+  ArmWeek,
+  ArmSession,
+  ArmExercise,
+  ArmSet,
+  ArmWorkingAngle,
+  ArmReturnToLoadApply,
+} from './arm-types';
 import { ruCount, ruAdjCount, RU_ADJ_UNILATERAL, RU_SETS } from '../ru-plural';
 import { ARM_MUSCLES } from './arm-types';
 import { TAG_MUSCLES_ARM, ARM_MUSCLE_SIBLINGS } from './arm-day-types';
@@ -227,6 +236,173 @@ function loadModeForExercise(e: {
  */
 function hasExternalLoad(mode: ArmExercise['loadMode']): boolean {
   return mode === 'tool' || mode === 'external' || mode === 'isometric' || mode == null;
+}
+
+/**
+ * Публичный хелпер возврата к нагрузке для пост-инъекций (UI/хаб после
+ * finalizeArmPlan): те же caps веса/RIR/холда, что у билдера, по workMax из
+ * plan.inputSnapshot; метадата plan.returnToLoadApplied обновляется, rationale
+ * не трогаем (билдер уже добавил строку один раз). Идемпотентен.
+ */
+export function applyArmReturnToLoadCapsToPlan(plan: ArmPlan, apply: ArmReturnToLoadApply): void {
+  if (!plan || !Array.isArray(plan.weeks)) return;
+  const workMax = ((plan.inputSnapshot as any)?.workMax || {}) as Record<string, number>;
+  applyArmReturnToLoadCaps(plan.weeks, workMax, apply);
+  plan.returnToLoadApplied = { ...apply, applied: true };
+}
+
+/** workMax мышцы по тем же правилам ключей, что weightForMuscle: точный ключ,
+ *  затем legacy-алиасы (biceps_short/wrist/grip/pron/sup). Возвращает сырой максимум (кг). */
+function armWorkMaxForMuscle(muscle: string, workMax: Record<string, number>): number {
+  const low = String(muscle || '').toLowerCase();
+  let max = workMax[low];
+  if (max == null || Number(max) <= 0) {
+    if (low === 'biceps_long' && workMax['biceps_short'] != null) max = workMax['biceps_short'];
+    else if (workMax['wrist'] != null && low.includes('wrist')) max = workMax['wrist'];
+    else if (workMax['grip'] != null && low.includes('grip')) max = workMax['grip'];
+    else if (workMax['pron'] != null && low.includes('pron')) max = workMax['pron'];
+    else if (workMax['sup'] != null && low.includes('sup')) max = workMax['sup'];
+    else max = 0;
+  }
+  const value = Number(max);
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+/** Граница веса возврата к нагрузке: floor_to_0.5(workMax × %) — шаг весов 0.5 кг. */
+function armReturnLoadCapKg(workMax: Record<string, number>, muscle: string, maxLoadPct: number): number {
+  const max = armWorkMaxForMuscle(muscle, workMax);
+  if (!(max > 0)) return 0;
+  return Math.floor(((max * maxLoadPct) / 100) * 2 + 1e-9) / 2;
+}
+
+/**
+ * Возврат к нагрузке (практика/эвристика, не медицинское назначение): верхние
+ * границы веса/RIR/холда на ВСЕ недели (caps — потолок, делод/тейпер/пик тоже).
+ * bodyweight/band и 0-веса не трогаем; hold_max=0 обнуляет холд/внешний вес.
+ */
+export function applyArmReturnToLoadCaps(
+  planWeeks: ArmWeek[],
+  workMax: Record<string, number>,
+  rt: ArmReturnToLoadApply,
+): void {
+  const pctRaw = Number(rt.maxLoadPct);
+  const maxLoadPct = Number.isFinite(pctRaw) ? Math.max(0, Math.min(100, pctRaw)) : 100;
+  const rirRaw = Number(rt.minRir);
+  const minRir = Number.isFinite(rirRaw) ? Math.max(0, Math.min(5, rirRaw)) : 0;
+  const holdRaw = Number(rt.maxHoldSeconds);
+  const maxHold = Number.isFinite(holdRaw) ? Math.max(0, holdRaw) : Number.POSITIVE_INFINITY;
+  for (const wk of planWeeks) {
+    for (const sess of wk.sessions || []) {
+      for (const ex of sess.exercises || []) {
+        // Вес: только внешняя нагрузка (bodyweight/band/0 кг пропускаем).
+        const external = ex.loadMode !== 'bodyweight' && ex.loadMode !== 'band';
+        if (external) {
+          const baseMax = armWorkMaxForMuscle(ex.muscle, workMax);
+          const maxKg = armReturnLoadCapKg(workMax, ex.muscle, maxLoadPct);
+          const canCap = baseMax > 0 || maxLoadPct <= 0;
+          if (canCap) {
+            for (const ws of ex.workSets || []) {
+              const w = Number(ws.weight);
+              if (Number.isFinite(w) && w > maxKg) ws.weight = maxKg;
+            }
+            for (const wu of ex.warmupSets || []) {
+              const load = Number((wu as any).load);
+              if (Number.isFinite(load) && load > maxKg) (wu as any).load = maxKg;
+            }
+          }
+        }
+        // RIR: не ниже minRir — только там, где значение задано числом.
+        if (ex.rir != null && Number.isFinite(Number(ex.rir))) {
+          ex.rir = Math.min(5, Math.max(Number(ex.rir), minRir));
+        }
+        for (const ws of ex.workSets || []) {
+          if (ws.rir != null && Number.isFinite(Number(ws.rir))) {
+            ws.rir = Math.min(5, Math.max(Number(ws.rir), minRir));
+          }
+        }
+        // Холд: не дольше maxHoldSeconds (0 — без холда; статика остаётся статикой).
+        if (Number.isFinite(maxHold)) {
+          if (ex.holdSeconds != null && Number.isFinite(Number(ex.holdSeconds)) && Number(ex.holdSeconds) > maxHold) {
+            ex.holdSeconds = maxHold;
+          }
+          for (const ws of ex.workSets || []) {
+            if (ws.holdSeconds != null && Number.isFinite(Number(ws.holdSeconds)) && Number(ws.holdSeconds) > maxHold) {
+              ws.holdSeconds = maxHold;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+interface ArmYellowPracticeOutcome {
+  applied: boolean;
+  volumeMult: number;
+  reason: 'applied' | 'blocked' | 'no_removable';
+}
+
+/**
+ * Жёлтая готовность (opt-in readinessAutoApply): практика авторегуляции —
+ * только неделя 1: агрегатный срез объёма до цели ×0.85 (снимаем round(total×0.15)
+ * сетов, ≥1 сет на упражнение, sets===workSets.length, round-robin; замеры
+ * тест-недели не трогаем) + RIR+1 (кап 5). Если снять нечего (все по 1 сету) —
+ * applied:false, volumeMult 1. Числа — практика (arm-diary-autoreg: sRPE≥8 /
+ * velocity loss 20–29 → ×0.85, RIR+1), не медицинская норма.
+ */
+function applyArmYellowReadinessPractice(planWeeks: ArmWeek[]): ArmYellowPracticeOutcome {
+  const w1 = planWeeks[0];
+  if (!w1) return { applied: false, volumeMult: 0.85, reason: 'blocked' };
+  if (w1.deload || w1.taper || w1.phase === 'deload' || w1.phase === 'peaking') {
+    return { applied: false, volumeMult: 0.85, reason: 'blocked' };
+  }
+  const eligible: ArmExercise[] = [];
+  for (const sess of w1.sessions || []) {
+    for (const ex of sess.exercises || []) {
+      // Замеры тестовой недели не масштабируем (иначе калибровка врёт).
+      if (ex.provenanceSource === 'arm-test-week') continue;
+      eligible.push(ex);
+    }
+  }
+  const total = eligible.reduce((sum, ex) => {
+    const sets = Array.isArray(ex.workSets) ? ex.workSets.length : Math.max(0, Number(ex.sets) || 0);
+    return sum + sets;
+  }, 0);
+  if (total < 2) return { applied: false, volumeMult: 1, reason: 'no_removable' };
+  const targetRemove = Math.max(1, Math.round(total * 0.15));
+  let removed = 0;
+  // Round-robin: по одному сету с упражнений, где >1 сета; пол 1 сет на упражнение.
+  let progressed = true;
+  while (removed < targetRemove && progressed) {
+    progressed = false;
+    for (const ex of eligible) {
+      if (removed >= targetRemove) break;
+      if (Array.isArray(ex.workSets)) {
+        if (ex.workSets.length <= 1) continue;
+        ex.workSets = ex.workSets.slice(0, ex.workSets.length - 1);
+        ex.sets = ex.workSets.length;
+        removed++;
+        progressed = true;
+      } else if ((Number(ex.sets) || 0) > 1) {
+        ex.sets = Number(ex.sets) - 1;
+        removed++;
+        progressed = true;
+      }
+    }
+  }
+  if (removed <= 0) {
+    return { applied: false, volumeMult: 1, reason: 'no_removable' };
+  }
+  // RIR+1 (кап 5) — как раньше, для всех рабочих упражнений недели 1.
+  for (const ex of eligible) {
+    if (Array.isArray(ex.workSets)) ex.sets = ex.workSets.length;
+    if (Number.isFinite(Number(ex.rir))) ex.rir = Math.min(5, Number(ex.rir) + 1);
+    for (const ws of ex.workSets || []) {
+      if (Number.isFinite(Number(ws.rir))) ws.rir = Math.min(5, Number(ws.rir) + 1);
+    }
+  }
+  const actual = Math.round((Math.max(1, total - removed) / total) * 100) / 100;
+  return { applied: true, volumeMult: actual, reason: 'applied' };
 }
 
 /** P2: снаряд платформы → приоритетные упражнения (gripImplement теперь влияет на план). */
@@ -1957,6 +2133,33 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     }
   }
 
+  // Готовность жёлтая (opt-in readinessAutoApply): практика авторегуляции — только неделя 1.
+  // Красная готовность уже обработана выше (делод недели 1), поведение не меняется.
+  let readinessAdjustment: ArmPlan['readinessAdjustment'];
+  let readinessPracticeOutcome: ArmYellowPracticeOutcome | undefined;
+  if ((input as any).readinessAutoApply === true && readinessStatus === 'yellow') {
+    readinessPracticeOutcome = applyArmYellowReadinessPractice(planWeeks);
+    readinessAdjustment = {
+      status: 'yellow',
+      volumeMult: readinessPracticeOutcome.volumeMult,
+      rirShift: 1,
+      applied: readinessPracticeOutcome.applied,
+    };
+  }
+  // Возврат к нагрузке: верхние границы веса/RIR/холда на все недели (caps, не назначение).
+  let returnToLoadApplied: ArmPlan['returnToLoadApplied'];
+  const returnToLoadInput = (input as any).returnToLoad as ArmReturnToLoadApply | undefined;
+  if (returnToLoadInput && typeof returnToLoadInput === 'object') {
+    // Тот же публичный хелпер, что UI зовёт после пост-инъекций; workMax — уже
+    // смерженный (калибровка/PRO-патч), rationale добавим ниже один раз.
+    const capsCarrier = {
+      weeks: planWeeks,
+      inputSnapshot: { workMax: mergedWorkMax },
+    } as unknown as ArmPlan;
+    applyArmReturnToLoadCapsToPlan(capsCarrier, returnToLoadInput);
+    returnToLoadApplied = capsCarrier.returnToLoadApplied;
+  }
+
   // Rationale — расширено table 3/2/1 и tendon
   const rationale: string[] = [];
   rationale.push(`Дисциплина: ${discipline}, техника: ${technique}, цель: ${goal}, уровень: ${level}`);
@@ -2005,6 +2208,37 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   // P1-8 / P1-7 / P1-9 / P2-14: честные строки профессионального контура.
   if (readinessDeload)
     rationale.push('🩺 Готовность красная: первая неделя — разгрузка (60%, RIR+2) до восстановления.');
+  if (readinessAdjustment?.applied) {
+    rationale.push(
+      `Готовность жёлтая: неделя 1 — объём ×${readinessAdjustment.volumeMult} (цель 0.85, округление по сетам), RIR+1 (практика авторегуляции, не мед. норма).`,
+    );
+  } else if (readinessAdjustment && !readinessAdjustment.applied) {
+    if (readinessPracticeOutcome?.reason === 'no_removable') {
+      rationale.push(
+        'Готовность жёлтая: неделя 1 — все упражнения по 1 сету, объём не снизить; RIR+1 не применён (практика).',
+      );
+    } else {
+      rationale.push('Готовность жёлтая: неделя 1 уже делод/тейпер/пик — авторегуляция не применена (практика).');
+    }
+  }
+  if (returnToLoadApplied) {
+    let rtLine = `Возврат к нагрузке (${returnToLoadApplied.phase}): вес ≤ ${returnToLoadApplied.maxLoadPct}% workMax, RIR ≥ ${returnToLoadApplied.minRir}, холд ≤ ${returnToLoadApplied.maxHoldSeconds}с (практика/эвристика)`;
+    if (!returnToLoadApplied.allowed)
+      rtLine += '; фаза hold: нагрузка ограничена 0% — не медицинское назначение, при острой боли стоп/врач';
+    rationale.push(`${rtLine}.`);
+  }
+  // labWarnings уже учтены в labMrvMultiplier, но строки не должны теряться (дедуп).
+  if (Array.isArray(input.labWarnings)) {
+    const seenLab = new Set<string>();
+    for (const raw of input.labWarnings) {
+      const text = String(raw ?? '').trim();
+      if (!text) continue;
+      const line = `⚠ Лаб-коррекция: ${text}`;
+      if (seenLab.has(line) || rationale.includes(line)) continue;
+      seenLab.add(line);
+      rationale.push(line);
+    }
+  }
   if (checkinTrend && checkinTrend.weeks > 0) {
     rationale.push(`🗓 Чек-ин недели: ${checkinTrend.notes.join(' ')}`);
     if (checkinTrend.painWarn)
@@ -2220,5 +2454,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     blocks: planBlocks,
     progressionStyle,
     peakWindows: peaksRuntime.windows,
+    ...(readinessAdjustment ? { readinessAdjustment } : {}),
+    ...(returnToLoadApplied ? { returnToLoadApplied } : {}),
   };
 }

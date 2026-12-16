@@ -279,7 +279,7 @@ describe('MacrocyclePanel — сборка года по конструктор�
     await waitFor(() => expect(screen.getByText('⚙️ Блок: нед', { exact: false })).toBeTruthy());
     // Выбран первый блок (endurance): панель настроек показывает ПЛ-чип активным.
     const plChip = screen.getByText('ПЛ (СРЦ-цикл)');
-    expect(plChip.style.border).toContain('rgb(167, 139, 250)');
+    expect(plChip.style.border).toContain('var(--accent)');
   });
 
   it('✓ В ПЛ-авто: собранный PL-блок передаёт цикл через onApplyCycle', async () => {

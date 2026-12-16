@@ -416,16 +416,23 @@ export function HubP0Panel({ H }: { H: any }) {
       return [];
     }
   });
-  const toggleRed = (id: string) =>
-    setRedFlags((p) => {
-      const next = p.includes(id) ? p.filter((x) => x !== id) : [...p, id];
-      try {
-        saveRedFlags(next);
-      } catch {
-        /* noop */
+  const [redFlagsError, setRedFlagsError] = React.useState(false);
+  const toggleRed = (id: string) => {
+    const next = redFlags.includes(id) ? redFlags.filter((x) => x !== id) : [...redFlags, id];
+    try {
+      // [] = не сохранено (нет согласия/сбой хранилища); успешный пустой выбор возвращает [entry].
+      const saved = saveRedFlags(next);
+      if (!saved || saved.length === 0) {
+        setRedFlagsError(true);
+        return;
       }
-      return next;
-    });
+    } catch {
+      setRedFlagsError(true);
+      return;
+    }
+    setRedFlagsError(false);
+    setRedFlags(next);
+  };
   return (
     <>
       <AdSec
@@ -441,6 +448,11 @@ export function HubP0Panel({ H }: { H: any }) {
             </AdChip>
           ))}
         </div>
+        {redFlagsError && (
+          <div className="ad-tip" data-arm="redflags-save-error" role="status">
+            ⚠ Не сохранено: включите согласие на хранение замеров или хранилище недоступно
+          </div>
+        )}
         {redFlags.length > 0 ? (
           <AdBanner tone="bad">
             <b>🔴 Стоп: {redFlags.map((id) => RED_FLAGS.find((f) => f.id === id)?.label).join(', ')}</b>
@@ -701,11 +713,14 @@ function loadScenarios(consent: boolean): DiagScenario[] {
     return [];
   }
 }
-function saveScenarios(list: DiagScenario[], consent: boolean): void {
+function saveScenarios(list: DiagScenario[], consent: boolean): boolean {
   try {
-    if (consent && typeof localStorage !== 'undefined')
-      localStorage.setItem(SCEN_KEY, JSON.stringify(list.slice(0, 6)));
-  } catch {}
+    if (!consent || typeof localStorage === 'undefined') return false;
+    localStorage.setItem(SCEN_KEY, JSON.stringify(list.slice(0, 6)));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function HubScenarios({ H }: { H: any }) {
@@ -732,6 +747,7 @@ export function HubScenarios({ H }: { H: any }) {
     consent,
   } = H;
   const [scens, setScens] = React.useState<DiagScenario[]>(() => loadScenarios(!!consent));
+  const [scensError, setScensError] = React.useState(false);
   const take = () => {
     const d = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
@@ -784,11 +800,9 @@ export function HubScenarios({ H }: { H: any }) {
       // Движение схватки P1–P6 — в тот же снимок (только заполненное)
       ...(takeMovement(H) ? { movement: takeMovement(H) } : {}),
     };
-    setScens((p) => {
-      const n = [s, ...p].slice(0, 6);
-      saveScenarios(n, !!consent);
-      return n;
-    });
+    const nextScens = [s, ...scens].slice(0, 6);
+    setScens(nextScens);
+    setScensError(!saveScenarios(nextScens, !!consent));
   };
   const load = (s: DiagScenario) => {
     setState((prev: any) => ({ ...prev, ...s.fields, weakPoints: [...s.weakPoints] }));
@@ -822,12 +836,11 @@ export function HubScenarios({ H }: { H: any }) {
       /* noop */
     }
   };
-  const drop = (id: string) =>
-    setScens((p) => {
-      const n = p.filter((s) => s.id !== id);
-      saveScenarios(n, !!consent);
-      return n;
-    });
+  const drop = (id: string) => {
+    const nextScens = scens.filter((s) => s.id !== id);
+    setScens(nextScens);
+    setScensError(!saveScenarios(nextScens, !!consent));
+  };
   const deltaLine = (s: DiagScenario) => {
     const parts: string[] = [];
     const num = (a: string, b: string, label: string) => {
@@ -863,6 +876,11 @@ export function HubScenarios({ H }: { H: any }) {
             <span className="ad-muted">Сними замер — через недели сравнишь прогресс RT/Side/точек.</span>
           )}
         </div>
+        {scensError && (
+          <div className="ad-tip" data-arm="scenarios-save-error" role="status">
+            ⚠ Не сохранено: включите согласие на хранение замеров или хранилище недоступно
+          </div>
+        )}
         {scens.length > 0 && (
           <div className="ad-list">
             {scens.map((s) => (

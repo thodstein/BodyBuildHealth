@@ -22,6 +22,8 @@ import { periodLabelRu } from '../../../data/lms-cycles/period-labels';
 import { CARD, SMALL, H, IN, BTN, BTN_GHOST, BbCard } from '../TrainingScreen_parts/training-ui';
 import { PL_PHASE_VISUAL, BB_PHASE_VISUAL, COMPETITION_PRIORITY_VISUAL } from '../TrainingScreen_parts/phase-visual-tokens';
 import { PopupNumber, PopupSelect } from './TrainingPopups';
+import { printHtmlApk, copyOrShareText, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { SPLIT_PATTERNS } from '../../../engines/bb/bb-split-patterns';
 import { rankBBSplits } from '../../../engines/bb/bb-selector.engine';
 import { applyMacrocycleToBBPlan, type BBPlan } from '../../../engines/bb/bb-builder.engine';
@@ -320,8 +322,11 @@ export function diaryMacroStats(reference?: Date | string): DiaryMacroStats {
   };
 }
 
-const SEL: React.CSSProperties = { ...IN, minHeight: 44 };
-const LABEL: React.CSSProperties = { ...SMALL, fontSize: 11, margin: '4px 0 2px' };
+/** Фокусируемые элементы попапа параметра (Tab-ловушка). */
+const POPUP_FOCUSABLE_SELECTOR = 'button:not([disabled]):not([tabindex="-1"]), [href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const focusableInPopup = (root: HTMLElement): HTMLElement[] =>
+  Array.from(root.querySelectorAll<HTMLElement>(POPUP_FOCUSABLE_SELECTOR));
+const CONTROL_POPUP_TITLE_ID = 'macrocycle-control-popup-title';
 
 /** Заголовок секции годового планировщика (акцентная линия слева). */
 const SectionHead: React.FC<{ icon: string; title: string; right?: React.ReactNode }> = ({ icon, title, right }) => (
@@ -581,8 +586,11 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
     { cycleId: '', weeks: 0 },
   ]);  // Явное сохранение: кратковременный флеш «Сохранено» (автосохранение уже есть).
   const [macroSavedFlash, setMacroSavedFlash] = useState(false);
-  // Флеш «Сводка скопирована».
-  const [copyFlash, setCopyFlash] = useState(false);
+  const [macroSaveError, setMacroSaveError] = useState(false);
+  // Флеш «Сводка скопирована» / «Отправлено» (copyOrShareText outcome).
+  const [copyFlash, setCopyFlash] = useState<'copied' | 'shared' | null>(null);
+  // Честный исход печати/копирования/ICS (shareOutcomeLabel).
+  const [macroIoNote, setMacroIoNote] = useState<string | null>(null);
   // Статус «📦 Весь год → программа».
   const [yearNote, setYearNote] = useState<string | null>(null);
   // ➕ Кросс-направление: выбор «чужого» цикла в настройках блока (ПЛ←→ББ).
@@ -611,6 +619,13 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
   const [uiPrefs, setUiPrefs] = useState<MacrocycleUiPrefs>(loadUiPrefs);
   const [showUiPrefs, setShowUiPrefs] = useState(false);
   const [activePopup, setActivePopup] = useState<'level' | 'goal' | 'duration' | 'focus' | 'competition' | null>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const popupOpenerRef = useRef<HTMLElement | null>(null);
+  const popupWasOpenRef = useRef(false);
+  const openControlPopup = (kind: 'level' | 'goal' | 'duration' | 'focus', opener: HTMLElement | null) => {
+    popupOpenerRef.current = opener;
+    setActivePopup(kind);
+  };
   const isCompact = uiPrefs.density === 'compact';
   const isHighContrast = uiPrefs.contrast === 'high';
   const cardStyle = { ...CARD, padding: isCompact ? 8 : 12 };
@@ -687,6 +702,61 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
   useEffect(() => {
     try { localStorage.setItem(UI_PREFS_KEY, JSON.stringify(uiPrefs)); } catch { /* ignore */ }
   }, [uiPrefs]);
+  useAndroidBackHandler(activePopup !== null, () => setActivePopup(null));
+  // Escape закрывает попап параметра; Tab/Shift+Tab циклически ходят только внутри него.
+  useEffect(() => {
+    if (!activePopup) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setActivePopup(null);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const popup = popupRef.current;
+      if (!popup) return;
+      const focusable = focusableInPopup(popup);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        popup.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const inside = active instanceof Node && popup.contains(active);
+      if (event.shiftKey && (active === first || !inside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !inside)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activePopup]);
+  // Начальный фокус (опция/поле) + возврат фокуса на открывший контрол при закрытии.
+  useEffect(() => {
+    if (activePopup) {
+      popupWasOpenRef.current = true;
+      const popup = popupRef.current;
+      if (!popup) return;
+      const initial =
+        activePopup === 'duration'
+          ? popup.querySelector<HTMLElement>('input')
+          : popup.querySelector<HTMLElement>('.macrocycle-popup-options button.is-active') ??
+            popup.querySelector<HTMLElement>('.macrocycle-popup-options button');
+      (initial ?? focusableInPopup(popup)[0] ?? popup).focus();
+      return;
+    }
+    if (popupWasOpenRef.current) {
+      popupWasOpenRef.current = false;
+      const opener = popupOpenerRef.current;
+      popupOpenerRef.current = null;
+      if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
+    }
+  }, [activePopup]);
   useEffect(() => {
     if (isBB && bbMacro) {
       setTrainingFocus(bbMacro.trainingFocus);
@@ -1141,12 +1211,10 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
     }
   };
 
-  // 🖨 Печать сводки годового плана по блокам (окно печати → PDF).
-  const printAnnualPlan = () => {
+  // 🖨 Печать сводки годового плана по блокам (APK: .html в Documents + Share, web: окно печати).
+  const printAnnualPlan = async () => {
     const plan = annualPlan;
     if (!plan) { setAnnualStatusNote('⚠ Сначала постройте макроцикл'); return; }
-    const win = window.open('', '_blank', 'width=820,height=920');
-    if (!win) { setAnnualStatusNote('⚠ Блокировка всплывающих окон — разрешите окна для печати'); return; }
     // ❤️ Кардио-сводка года (Этап 4): если кардио-циклы собраны по блокам (he_annual_cardio_cycles).
     const specs = annualCardioSpecs(plan);
     const cardioMap = loadAnnualCardioCycles();
@@ -1158,10 +1226,13 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
       if (c) cycles[s.blockKey] = c;
     }
     const cardioText = annualCardioText(specs, cycles);
-    win.document.write(buildAnnualPrintHtml(plan, undefined, cardioText));
-    win.document.close();
-    win.focus();
-    win.print();
+    const html = buildAnnualPrintHtml(plan, undefined, cardioText);
+    try {
+      const outcome = await printHtmlApk(html, `macrocycle-year-${localIsoDate()}.html`);
+      setAnnualStatusNote(shareOutcomeLabel(outcome));
+    } catch {
+      setAnnualStatusNote('⚠ Не удалось напечатать сводку года');
+    }
   };
 
   // 📸 Снапшоты сборки года: сохранить/сравнить/восстановить.
@@ -1305,8 +1376,14 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
     }
   };
 
-  // 📋 Копировать текстовую сводку макроцикла (буфер обмена, фоллбэк execCommand).
-  const copyMacroSummary = () => {
+  /** Показать честный исход выдачи файла/текста (shareOutcomeLabel). */
+  const flashMacroIo = (note: string) => {
+    setMacroIoNote(note);
+    window.setTimeout(() => setMacroIoNote(null), 2500);
+  };
+
+  // 📋 Копировать текстовую сводку макроцикла (copyOrShareText: native Share, web clipboard/fallback).
+  const copyMacroSummary = async () => {
     const src = isBB ? bbMacro : macro;
     if (!src) return;
     const lines = buildMacroSummary(src);
@@ -1330,53 +1407,43 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
       }
     } catch { /* ignore */ }
     const text = lines.join('\n');
-    const done = () => { setCopyFlash(true); window.setTimeout(() => setCopyFlash(false), 2000); };
     try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        navigator.clipboard.writeText(text).then(done).catch(() => { /* fallback ниже */ });
-        return;
+      const outcome = await copyOrShareText(text, 'Макроцикл');
+      if (outcome === 'copied' || outcome === 'shared') {
+        setCopyFlash(outcome);
+        window.setTimeout(() => setCopyFlash(null), 2000);
+      } else {
+        setCopyFlash(null);
       }
-    } catch { /* fallback ниже */ }
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      done();
-    } catch { /* ignore */ }
+      flashMacroIo(shareOutcomeLabel(outcome));
+    } catch {
+      setCopyFlash(null);
+      flashMacroIo('⚠ Не удалось скопировать сводку');
+    }
   };
 
-  // 🖨 Печать макроцикла в новом окне (window.print).
-  const printMacro = () => {
-    const src = isBB ? bbMacro : macro;
-    if (!src) return;
-    const win = window.open('', '_blank', 'width=760,height=920');
-    if (!win) return;
-    win.document.write(buildMacroPrintHtml(src));
-    win.document.close();
-    win.focus();
-    win.print();
-  };
-
-  // 📅 Экспорт макроцикла в календарь (.ics).
-  const downloadIcs = () => {
+  // 🖨 Печать макроцикла (APK: .html в Documents + Share, web: окно печати).
+  const printMacro = async () => {
     const src = isBB ? bbMacro : macro;
     if (!src) return;
     try {
-      const blob = new Blob([buildMacroIcs(src)], { type: 'text/calendar;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'macrocycle.ics';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    } catch { /* ignore */ }
+      const outcome = await printHtmlApk(buildMacroPrintHtml(src), `macrocycle-${localIsoDate()}.html`);
+      flashMacroIo(shareOutcomeLabel(outcome));
+    } catch {
+      flashMacroIo('⚠ Не удалось напечатать макроцикл');
+    }
+  };
+
+  // 📅 Экспорт макроцикла в календарь (.ics): native — Documents + Share, web — скачивание.
+  const downloadIcs = async () => {
+    const src = isBB ? bbMacro : macro;
+    if (!src) return;
+    try {
+      const outcome = await saveTextFileApk('macrocycle.ics', buildMacroIcs(src), 'text/calendar;charset=utf-8');
+      flashMacroIo(shareOutcomeLabel(outcome));
+    } catch {
+      flashMacroIo('⚠ Не удалось сохранить календарь (.ics)');
+    }
   };
 
   // 📦 «Весь год в программу»: autodraftBBPlan (≤16 нед) → цикл недель до totalWeeks
@@ -1431,7 +1498,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
   }, [macro, bbMacro, selectedBlockIdx, isBB]);
 
   return (
-    <div className="macrocycle-panel" style={{ '--macro-card-border': isHighContrast ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.04)' } as React.CSSProperties}>
+    <div className="macrocycle-panel">
       {/* Параметры */}
       <div style={{ ...cardStyle, borderColor: isHighContrast ? 'rgba(255,255,255,0.14)' : 'var(--glass-border, rgba(255,255,255,0.09))' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -1442,44 +1509,52 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
         </div>
         {showUiPrefs && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 6, marginBottom: 8, padding: 8, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
-            <label style={LABEL}>Плотность
-              <select style={{ ...SEL, minHeight: 44, marginTop: 2 }} value={uiPrefs.density} onChange={e => setUiPrefs(prev => ({ ...prev, density: e.target.value as MacrocycleUiPrefs['density'] }))}>
-                <option value="comfortable">Комфортная</option>
-                <option value="compact">Компактная</option>
-              </select>
-            </label>
-            <label style={LABEL}>Контраст
-              <select style={{ ...SEL, minHeight: 44, marginTop: 2 }} value={uiPrefs.contrast} onChange={e => setUiPrefs(prev => ({ ...prev, contrast: e.target.value as MacrocycleUiPrefs['contrast'] }))}>
-                <option value="normal">Обычный</option>
-                <option value="high">Высокий</option>
-              </select>
-            </label>
-            <label style={{ ...LABEL, display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-              <input type="checkbox" checked={uiPrefs.showIcons} onChange={e => setUiPrefs(prev => ({ ...prev, showIcons: e.target.checked }))} /> Иконки фаз
-            </label>
+            <PopupSelect
+              label="Плотность"
+              value={uiPrefs.density}
+              hint="Плотность карточек и отступов годового плана"
+              options={[{ id: 'comfortable', label: 'Комфортная' }, { id: 'compact', label: 'Компактная' }]}
+              onChange={v => setUiPrefs(prev => ({ ...prev, density: v === 'compact' ? 'compact' : 'comfortable' }))}
+            />
+            <PopupSelect
+              label="Контраст"
+              value={uiPrefs.contrast}
+              hint="Контраст границ карточек годового плана"
+              options={[{ id: 'normal', label: 'Обычный' }, { id: 'high', label: 'Высокий' }]}
+              onChange={v => setUiPrefs(prev => ({ ...prev, contrast: v === 'high' ? 'high' : 'normal' }))}
+            />
+            <button type="button" role="switch" aria-checked={uiPrefs.showIcons} aria-label="Иконки фаз"
+              onClick={() => setUiPrefs(prev => ({ ...prev, showIcons: !prev.showIcons }))}
+              style={{ ...BTN_GHOST, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+                width: '100%', minHeight: 44, minWidth: 44, padding: '10px 12px', fontSize: 11, fontWeight: 700,
+                borderColor: uiPrefs.showIcons ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'rgba(255,255,255,0.12)',
+                color: uiPrefs.showIcons ? 'var(--accent)' : 'var(--text, #fff)' }}>
+              <span>Иконки фаз</span>
+              <span aria-hidden="true">{uiPrefs.showIcons ? '✓' : '○'}</span>
+            </button>
           </div>
         )}
         <div style={{ ...SMALL, marginBottom: 8 }}>{isBB
           ? 'Последовательность фаз ББ: гипертрофия → сила → contest prep → переход. Клик по блоку → применить макроцикл.'
           : 'Последовательность фаз ПЛ: выносливость → силовой → выход на пик → соревнования → переход. Клик по блоку → применить цикл.'}</div>
         <div className="macrocycle-control-cards">
-          <button type="button" className="macrocycle-control-card" onClick={() => setActivePopup('level')}>
+          <button type="button" className="macrocycle-control-card" onClick={event => openControlPopup('level', event.currentTarget)}>
             <span>🎓 Уровень спортсмена</span><strong>{levelLabel}</strong><small>Изменить</small>
           </button>
-          <button type="button" className="macrocycle-control-card" onClick={() => setActivePopup('goal')}>
+          <button type="button" className="macrocycle-control-card" onClick={event => openControlPopup('goal', event.currentTarget)}>
             <span>🎯 Направление</span><strong>{goalLabel}</strong><small>Изменить</small>
           </button>
-          <button type="button" className="macrocycle-control-card" onClick={() => setActivePopup('duration')}>
+          <button type="button" className="macrocycle-control-card" onClick={event => openControlPopup('duration', event.currentTarget)}>
             <span>🗓 Горизонт</span><strong>{ruCount(totalWeeks, RU_WEEKS)}</strong><small>Ввести значение</small>
           </button>
-          {isBB && <button type="button" className="macrocycle-control-card" onClick={() => setActivePopup('focus')}>
+          {isBB && <button type="button" className="macrocycle-control-card" onClick={event => openControlPopup('focus', event.currentTarget)}>
             <span>💪 Фокус ББ</span><strong>{focusLabel}</strong><small>Изменить</small>
           </button>}
         </div>
 {activePopup && (
-          <div className="macrocycle-control-popup" role="dialog" aria-label="Настройка параметра">
+          <div ref={popupRef} className="macrocycle-control-popup" role="dialog" aria-modal="true" aria-labelledby={CONTROL_POPUP_TITLE_ID} tabIndex={-1}>
             <div className="macrocycle-control-popup__header">
-              <strong>{activePopup === 'level' ? '🎓 Уровень спортсмена' : activePopup === 'goal' ? '🎯 Направление' : activePopup === 'duration' ? '🗓 Горизонт планирования' : '💪 Фокус ББ'}</strong>
+              <strong id={CONTROL_POPUP_TITLE_ID}>{activePopup === 'level' ? '🎓 Уровень спортсмена' : activePopup === 'goal' ? '🎯 Направление' : activePopup === 'duration' ? '🗓 Горизонт планирования' : '💪 Фокус ББ'}</strong>
               <button type="button" aria-label="Закрыть" onClick={() => setActivePopup(null)}>✕</button>
             </div>
             {activePopup === 'level' && <div className="macrocycle-popup-options">
@@ -1515,7 +1590,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
               }}>{option === 'powerlifting' ? 'Пауэрлифтинг' : option === 'bodybuilding' ? 'Бодибилдинг' : 'Общее'}</button>)}
             </div>}
             {activePopup === 'duration' && <label className="macrocycle-popup-input">Недель (12–104)
-              <input autoFocus type="number" min={12} max={104} value={totalWeeks} onChange={e => { const value = Number(e.target.value); if (Number.isFinite(value)) setTotalWeeks(Math.max(12, Math.min(104, Math.round(value)))); }} />
+              <input type="number" min={12} max={104} value={totalWeeks} onChange={e => { const value = Number(e.target.value); if (Number.isFinite(value)) setTotalWeeks(Math.max(12, Math.min(104, Math.round(value)))); }} />
               <button type="button" onClick={() => setActivePopup(null)}>Готово</button>
             </label>}
             {activePopup === 'focus' && <div className="macrocycle-popup-options">
@@ -1972,10 +2047,10 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                      <span style={{ display: 'flex', gap: 2 }}>
                        <button type="button" aria-label="Переместить блок влево" title="Переместить блок раньше"
                          onClick={() => moveBlock(-1)}
-                         style={{ minHeight: 44, minWidth: 40, borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.04)', color: '#fff', cursor: 'pointer', fontSize: 12 }}>◀</button>
+                         style={{ minHeight: 44, minWidth: 44, borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.04)', color: '#fff', cursor: 'pointer', fontSize: 12 }}>◀</button>
                        <button type="button" aria-label="Переместить блок вправо" title="Переместить блок позже"
                          onClick={() => moveBlock(1)}
-                         style={{ minHeight: 44, minWidth: 40, borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.04)', color: '#fff', cursor: 'pointer', fontSize: 12 }}>▶</button>
+                         style={{ minHeight: 44, minWidth: 44, borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.04)', color: '#fff', cursor: 'pointer', fontSize: 12 }}>▶</button>
                      </span>
                    )}
                  </span>
@@ -2277,7 +2352,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
               desc="Каждый блок года собирается СВОИМ конструктором: ПЛ-блоки — СРЦ-циклами, ББ-блоки — ББ-авто, ручные — в редакторе. Собранные блоки не пересобираются без изменений; правка макро помечает блок «устарел»."
               style={{ marginTop: 12, background: 'rgba(139,92,246,0.04)' }}>
               <div className="macrocycle-build-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}>
-                <button type="button" onClick={() => runAnnualBuild('all')} style={{ ...BTN_GHOST, width: '100%', fontSize: 11, padding: '9px 10px', minHeight: 44, border: '1px solid rgba(139,92,246,0.4)', color: '#a78bfa' }}
+                <button type="button" onClick={() => runAnnualBuild('all')} style={{ ...BTN_GHOST, width: '100%', fontSize: 11, padding: '9px 10px', minHeight: 44, border: '1px solid rgba(139,92,246,0.4)', color: 'var(--accent)' }}
                   title="Собрать все несобранные/устаревшие блоки их конструкторами">
                   📦 Собрать весь год
                 </button>
@@ -2285,7 +2360,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                   title="Собрать выбранный блок его конструктором">
                   ⚙️ Собрать блок
                 </button>
-                <button type="button" onClick={() => runAnnualBuild('stale')} style={{ ...BTN_GHOST, width: '100%', fontSize: 11, padding: '9px 10px', minHeight: 44, border: '1px solid rgba(251,191,36,0.4)', color: '#fbbf24' }}
+                <button type="button" onClick={() => runAnnualBuild('stale')} style={{ ...BTN_GHOST, width: '100%', fontSize: 11, padding: '9px 10px', minHeight: 44, border: '1px solid rgba(251,191,36,0.4)', color: 'var(--warning)' }}
                   title="Пересобрать только устаревшие/несобранные блоки, готовые не трогать">
                   📦 Собрать stale
                 </button>
@@ -2328,7 +2403,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                 const v = validateAnnualPlan(annualPlan);
                 if (v.warnings.length === 0) return null;
                 return (
-                  <div style={{ marginTop: 6, padding: '6px 8px', borderRadius: 8, fontSize: 10, lineHeight: 1.5, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: '#f87171' }}>
+                  <div style={{ marginTop: 6, padding: '6px 8px', borderRadius: 8, fontSize: 10, lineHeight: 1.5, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: 'var(--danger)' }}>
                     ⚠ Разметка года: {v.warnings.join('; ')}
                   </div>
                 );
@@ -2344,7 +2419,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                     {ds.acwr ? ` · ⚡ ACWR ${ds.acwr.ratio} — ${zone}` : ''}
                     {ds.lastSessionWeek != null && (
                       <button type="button" onClick={() => setCurrentWeekIdx(ds.lastSessionWeek!)}
-                        style={{ ...BTN_GHOST, marginLeft: 6, fontSize: 9, padding: '2px 6px', minHeight: 24 }}
+                        style={{ ...BTN_GHOST, marginLeft: 6, fontSize: 9, padding: '2px 6px', minHeight: 44 }}
                         title={`Перевести маркер на неделю последней сессии (${ds.lastSessionWeek})`}>
                         📍 по дневнику: нед {ds.lastSessionWeek}
                       </button>
@@ -2382,7 +2457,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                     const mb = bytes / 1024 / 1024;
                     const danger = mb > 4;
                     return (
-                      <div style={{ marginTop: 4, fontSize: 9, fontWeight: 700, color: danger ? '#f87171' : '#fff' }}
+                      <div style={{ marginTop: 4, fontSize: 9, fontWeight: 700, color: danger ? 'var(--danger)' : '#fff' }}
                         title="Компактная форма: без снапшотов BBPlan/program BB-блоков (восстанавливаются при передаче)">
                         🗄 План: {(mb * 1024).toFixed(0)} КБ (лимит ~5 МБ){danger ? ' — близко к лимиту, соберите блоки по отдельности' : ''}
                       </div>
@@ -2427,15 +2502,15 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                   {scenarioList.map(s => (
                     <div key={s.id} style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap', padding: '2px 0' }}>
                       <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>📸 {s.label}</span>
-                      <button type="button" onClick={() => compareScenario(s.id)} style={{ ...BTN_GHOST, fontSize: 9, padding: '2px 6px', minHeight: 26 }} title="Сравнить с текущим планом">⇄ Сравнить</button>
-                      <button type="button" onClick={() => restoreScenario(s.id)} style={{ ...BTN_GHOST, fontSize: 9, padding: '2px 6px', minHeight: 26 }} title="Восстановить этот снапшот">📥</button>
-                      <button type="button" onClick={() => dropScenario(s.id)} style={{ ...BTN_GHOST, fontSize: 9, padding: '2px 6px', minHeight: 26 }} title="Удалить снапшот">✕</button>
+                      <button type="button" onClick={() => compareScenario(s.id)} style={{ ...BTN_GHOST, fontSize: 9, padding: '2px 6px', minHeight: 44 }} title="Сравнить с текущим планом">⇄ Сравнить</button>
+                      <button type="button" onClick={() => restoreScenario(s.id)} style={{ ...BTN_GHOST, fontSize: 9, padding: '2px 6px', minHeight: 44, minWidth: 44 }} title="Восстановить этот снапшот">📥</button>
+                      <button type="button" onClick={() => dropScenario(s.id)} style={{ ...BTN_GHOST, fontSize: 9, padding: '2px 6px', minHeight: 44, minWidth: 44 }} title="Удалить снапшот">✕</button>
                     </div>
                   ))}
                   {scenarioNote && <div style={{ color: '#fff', marginTop: 2 }}>{scenarioNote}</div>}
                   {scenarioCompare && (
                     <div style={{ marginTop: 4, padding: 6, borderRadius: 8, background: 'rgba(139,92,246,0.06)', border: '1px solid rgba(139,92,246,0.2)' }} className="macrocycle-scenario-compare-detail">
-                      <div style={{ fontSize: 10, fontWeight: 800, color: '#a78bfa', marginBottom: 3 }}>⇄ {scenarioCompare.label} — блоки:</div>
+                      <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent)', marginBottom: 3 }}>⇄ {scenarioCompare.label} — блоки:</div>
                       {scenarioCompare.diffs.length === 0 && <div style={{ fontSize: 10, color: '#fff' }}>идентичны — изменений нет</div>}
                       {scenarioCompare.diffs.map(d => (
                         <div key={d.blockKey} style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
@@ -2470,12 +2545,12 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                 const templateBlocks = annualPlan.blocks.filter(x => x.ref.blockKey !== b.ref.blockKey && x.status === 'built' && x.result?.weeks?.length);
                 return (
                   <div style={{ marginTop: 6, padding: 8, borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(139,92,246,0.18)' }} className="macrocycle-annual-block-config">
-                    <div style={{ fontSize: 10, fontWeight: 800, color: '#c084fc', marginBottom: 4 }}>
+                    <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent)', marginBottom: 4 }}>
                       ⚙️ Блок: нед {b.ref.startWeek}–{b.ref.startWeek + b.ref.weeks - 1} · {b.ref.phase}
                       {recommended !== b.ref.kind && (
                         <button type="button" onClick={() => applyAnnualKind(b.ref.blockKey, recommended)}
-                          style={{ marginLeft: 6, padding: '2px 6px', borderRadius: 8, fontSize: 9, fontWeight: 700, minHeight: 24, cursor: 'pointer',
-                            border: '1px dashed rgba(34,197,94,0.4)', background: 'rgba(34,197,94,0.08)', color: '#22c55e' }}
+                          style={{ marginLeft: 6, padding: '2px 6px', borderRadius: 8, fontSize: 9, fontWeight: 700, minHeight: 44, cursor: 'pointer',
+                            border: '1px dashed rgba(34,197,94,0.4)', background: 'rgba(34,197,94,0.08)', color: 'var(--success)' }}
                           title="Рекомендуемый конструктор по фазе года">
                           💡 Рекомендуем: {recommended === 'PL' ? 'ПЛ' : recommended === 'BB' ? 'ББ' : 'ручной'}
                         </button>
@@ -2484,10 +2559,10 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
                       {kindOptions.map(k => (
                         <button key={k.id} type="button" onClick={() => applyAnnualKind(b.ref.blockKey, k.id)}
-                          style={{ padding: '4px 8px', borderRadius: 8, fontSize: 10, fontWeight: 700, minHeight: 32, cursor: 'pointer',
-                            border: b.ref.kind === k.id ? '1px solid #a78bfa' : '1px solid rgba(255,255,255,0.1)',
+                          style={{ padding: '4px 8px', borderRadius: 8, fontSize: 10, fontWeight: 700, minHeight: 44, cursor: 'pointer',
+                            border: b.ref.kind === k.id ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.1)',
                             background: b.ref.kind === k.id ? 'rgba(139,92,246,0.25)' : 'transparent',
-                            color: b.ref.kind === k.id ? '#c084fc' : '#fff' }}>
+                            color: b.ref.kind === k.id ? 'var(--accent)' : '#fff' }}>
                           {k.label}
                         </button>
                       ))}
@@ -2500,14 +2575,14 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                         {b.ref.kind !== 'BB' && (
                           <button type="button" onClick={() => setCrossPick({ key: b.ref.blockKey, kind: 'bb' })}
-                            style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 32, borderColor: 'rgba(52,211,153,0.35)', color: '#34d399' }}
+                            style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: 'rgba(52,211,153,0.35)', color: 'var(--success)' }}
                             title="Блок будет собран ББ-конструктором (масса/сушка)">
                             🏋️ ББ-цикл (масса/сушка)
                           </button>
                         )}
                         {b.ref.kind !== 'PL' && (
                           <button type="button" onClick={() => setCrossPick({ key: b.ref.blockKey, kind: 'pl' })}
-                            style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 32, borderColor: 'rgba(96,165,250,0.35)', color: '#60a5fa' }}
+                            style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: 'rgba(96,165,250,0.35)', color: 'var(--info)' }}
                             title="Выбрать ПЛ-цикл из каталога СРЦ">
                             🏋️ ПЛ-цикл из каталога
                           </button>
@@ -2520,7 +2595,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                               {([['mass', 'Масса'], ['cut', 'Сушка'], ['hypertrophy', 'Гипертрофия'], ['strength_mass', 'Сила+масса']] as [string, string][]).map(([goal, label]) => (
                                 <button key={goal} type="button" onClick={() => { applyAnnualCross(b.ref.blockKey, 'BB', { goal, cycleId: undefined, splitPattern: undefined }); setCrossPick(null); }}
-                                  style={{ padding: '5px 10px', borderRadius: 8, fontSize: 10, fontWeight: 700, minHeight: 32, cursor: 'pointer', border: '1px solid rgba(52,211,153,0.4)', background: 'rgba(52,211,153,0.1)', color: '#34d399' }}>
+                                  style={{ padding: '5px 10px', borderRadius: 8, fontSize: 10, fontWeight: 700, minHeight: 44, cursor: 'pointer', border: '1px solid rgba(52,211,153,0.4)', background: 'rgba(52,211,153,0.1)', color: 'var(--success)' }}>
                                   {label}
                                 </button>
                               ))}
@@ -2547,7 +2622,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                            onChange={v => applyAnnualConfig(b.ref.blockKey, { cycleId: v || undefined, cycleConsent: undefined })} />
                         <button type="button" aria-pressed={!!b.config.cycleConsent}
                           onClick={() => applyAnnualConfig(b.ref.blockKey, { cycleConsent: b.config.cycleConsent ? undefined : true })}
-                          style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 32, borderColor: b.config.cycleConsent ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.12)', color: b.config.cycleConsent ? '#22c55e' : '#fff' }}
+                          style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: b.config.cycleConsent ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.12)', color: b.config.cycleConsent ? 'var(--success)' : '#fff' }}
                           title="Разрешить производную подгонку длины цикла; исходный цикл останется неизменным">
                           {b.config.cycleConsent ? '✓ Изменение длины разрешено' : '⚠ Нужно согласие на длину цикла'}
                         </button>
@@ -2573,10 +2648,10 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                             options={[{ id: '', label: '— generic-план —', desc: '' }, ...ARM_CYCLE_LIBRARY.map(c => ({ id: c.id, label: c.name, desc: `${c.weeks} нед · ${c.daysPerWeek}×/нед` }))]}
                           onChange={v => applyAnnualConfig(b.ref.blockKey, { cycleId: v || undefined, cycleConsent: undefined })} />
                           {sugg && !cur && (
-                            <span style={{ fontSize: 10, color: '#22c55e' }}>
+                            <span style={{ fontSize: 10, color: 'var(--success)' }}>
                               💡 Совет: {sugg.note}{' '}
                               <button type="button" onClick={() => applyAnnualConfig(b.ref.blockKey, { cycleId: sugg!.cycleId })}
-                                style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 32, borderColor: 'rgba(34,197,94,0.4)', color: '#22c55e' }}>
+                                style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: 'rgba(34,197,94,0.4)', color: 'var(--success)' }}>
                                 Применить цикл
                               </button>
                             </span>
@@ -2612,7 +2687,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                           onChange={v => applyAnnualConfig(b.ref.blockKey, { hookCapSets: v > 0 ? Math.round(v) : undefined })} />
                         <button type="button" aria-pressed={!!b.config.rpeParity} aria-label="PRO-5 RIR-паритет"
                           onClick={() => applyAnnualConfig(b.ref.blockKey, { rpeParity: !b.config.rpeParity ? true : undefined })}
-                          style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 32, borderColor: b.config.rpeParity ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.12)', color: b.config.rpeParity ? '#22c55e' : '#fff' }}>
+                          style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: b.config.rpeParity ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.12)', color: b.config.rpeParity ? 'var(--success)' : '#fff' }}>
                           📊 RIR-паритет{b.config.rpeParity ? ' ✓' : ''}
                         </button>
                       </div>
@@ -2656,7 +2731,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                           onChange={v => applyAnnualConfig(b.ref.blockKey, { goal: v || undefined })} />
                         <button type="button" aria-pressed={!!b.config.peakWeek} aria-label="Пик-неделя"
                           onClick={() => applyAnnualConfig(b.ref.blockKey, { peakWeek: !b.config.peakWeek, peakConfig: !b.config.peakWeek ? b.config.peakConfig : undefined })}
-                          style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 32, borderColor: b.config.peakWeek ? 'rgba(245,158,11,0.45)' : 'rgba(255,255,255,0.12)', color: b.config.peakWeek ? '#f59e0b' : '#fff' }}>
+                          style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: b.config.peakWeek ? 'rgba(245,158,11,0.45)' : 'rgba(255,255,255,0.12)', color: b.config.peakWeek ? 'var(--warning)' : '#fff' }}>
                           🎭 Пик-неделя{b.config.peakWeek ? ' ✓' : ''}
                         </button>
                         <button type="button" aria-pressed={!!b.config.prep} aria-label="Prep-цикл"
@@ -2674,7 +2749,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                             applyAnnualConfig(b.ref.blockKey, { prep: { category: cat, showDate, accentMuscles: accent, minimalMuscles: minimal, minimalMode: minMode, taperWeeks: 3 } });
                             setAnnualStatusNote('🏁 Prep-цикл для блока включён (акценты/минимум из сохранённого Prep-цикла, дата = конец блока). Соберите блок.');
                           }}
-                          style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 32, borderColor: b.config.prep ? 'rgba(236,72,153,0.5)' : 'rgba(255,255,255,0.12)', color: b.config.prep ? '#ec4899' : '#fff' }}>
+                          style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: b.config.prep ? 'rgba(236,72,153,0.5)' : 'rgba(255,255,255,0.12)', color: b.config.prep ? '#ec4899' : '#fff' }}>
                           🏁 Prep-цикл{b.config.prep ? ' ✓' : ''}
                         </button>
                       </div>
@@ -2691,7 +2766,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                         <button type="button" aria-pressed={!!taperCfg?.enabled}
                           onClick={() => applyAnnualConfig(b.ref.blockKey, { taper: { ...(taperCfg ?? { weeks: 2, mode: 'classic' }), enabled: !taperCfg?.enabled } })}
-                          style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 32, borderColor: taperCfg?.enabled ? 'rgba(245,158,11,0.45)' : 'rgba(255,255,255,0.12)', color: taperCfg?.enabled ? '#f59e0b' : '#fff' }}>
+                          style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: taperCfg?.enabled ? 'rgba(245,158,11,0.45)' : 'rgba(255,255,255,0.12)', color: taperCfg?.enabled ? 'var(--warning)' : '#fff' }}>
                           📉 Taper внутри блока{taperCfg?.enabled ? ` (${taperCfg.weeks ?? 2} нед) ✓` : ''}
                         </button>
                         <div style={{ marginLeft: 'auto', display: 'flex', gap: 4, flexWrap: 'wrap' }}>
@@ -2735,7 +2810,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                                 setAnnualStatusNote('🚀 Блок передан в ББ-авто — откройте шаг «План»' + (b.config.peakWeek ? ' (пик-неделя предзаполнена в «🏁 Contest prep»)' : ''));
                               } catch { setAnnualStatusNote('⚠ Не удалось передать блок в ББ-авто'); }
                             }}
-                              style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 32 }}
+                              style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44 }}
                               title="Передать собранный BBPlan блока в ББ-авто (шаг «План»)">
                               🚀 В ББ-авто
                             </button>
@@ -2750,20 +2825,20 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                                 setAnnualStatusNote('⚠ Применение цикла недоступно в этом контексте');
                               }
                             }}
-                              style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 32 }}
+                              style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44 }}
                               title="Передать СРЦ-цикл блока в ПЛ-авто (построить план)">
                               ✓ В ПЛ-авто
                             </button>
                           )}
                           {b.ref.kind === 'BB' && (
                             <button type="button" onClick={() => importBbSavedIntoBlock(b.ref.blockKey)}
-                              style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 32 }}
+                              style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44 }}
                               title="Импортировать последний сохранённый план из ББ-авто (he_bb_plan_saved) в этот блок">
                               📥 Из ББ-авто
                             </button>
                           )}
                           <button type="button" onClick={() => runAnnualBuild('editor')}
-                            style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 32 }}
+                            style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44 }}
                             title="Открыть собранный блок в ручном конструкторе; после сохранения изменения вернутся в блок">
                             ✍ В редактор
                           </button>
@@ -2792,12 +2867,12 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
                               <button type="button" aria-pressed={!!taperCfg.mockMeet}
                                 onClick={() => applyAnnualConfig(b.ref.blockKey, { taper: { ...taperCfg, mockMeet: !taperCfg.mockMeet } })}
-                                style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 32, borderColor: taperCfg.mockMeet ? 'rgba(167,139,250,0.5)' : 'rgba(255,255,255,0.12)', color: taperCfg.mockMeet ? '#a78bfa' : '#fff' }}>
+                                style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: taperCfg.mockMeet ? 'rgba(167,139,250,0.5)' : 'rgba(255,255,255,0.12)', color: taperCfg.mockMeet ? 'var(--accent)' : '#fff' }}>
                                 🎯 Mock meet (прикиды){taperCfg.mockMeet ? ' ✓' : ''}
                               </button>
                               <button type="button" aria-pressed={!!taperCfg.postMeet}
                                 onClick={() => applyAnnualConfig(b.ref.blockKey, { taper: { ...taperCfg, postMeet: !taperCfg.postMeet } })}
-                                style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 32, borderColor: taperCfg.postMeet ? 'rgba(52,211,153,0.5)' : 'rgba(255,255,255,0.12)', color: taperCfg.postMeet ? '#34d399' : '#fff' }}>
+                                style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: taperCfg.postMeet ? 'rgba(52,211,153,0.5)' : 'rgba(255,255,255,0.12)', color: taperCfg.postMeet ? 'var(--success)' : '#fff' }}>
                                 🔄 Пост-старт{taperCfg.postMeet ? ' ✓' : ''}
                               </button>
                             </div>
@@ -2875,7 +2950,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                 <div role="status" style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, fontSize: 11, lineHeight: 1.5,
                   background: annualStatusNote.startsWith('⚠') ? 'rgba(245,158,11,0.08)' : 'rgba(0,230,138,0.08)',
                   border: `1px solid ${annualStatusNote.startsWith('⚠') ? 'rgba(245,158,11,0.3)' : 'rgba(0,230,138,0.25)'}`,
-                  color: annualStatusNote.startsWith('⚠') ? '#f59e0b' : '#00e68a' }}>
+                  color: annualStatusNote.startsWith('⚠') ? 'var(--warning)' : 'var(--accent)' }}>
                   {annualStatusNote}
                 </div>
               )}
@@ -2900,7 +2975,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontSize: 18 }}>📖</span>
                   <div>
-                    <div style={{ fontSize: 12, fontWeight: 800, color: '#00e68a', textTransform: 'uppercase', letterSpacing: 0.4 }}>Обоснование плана</div>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: 0.4 }}>Обоснование плана</div>
                     <div style={{ fontSize: 10, color: '#fff' }}>Тренерская логика года — почему он устроен именно так</div>
                   </div>
                 </div>
@@ -2938,7 +3013,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                   <div style={{ fontSize: 10, fontWeight: 800, color: '#fff', marginBottom: 4 }}>✅ Что учтено в расчёте</div>
                   {rationale.length > 0 ? rationale.map((r, i) => (
                     <div key={i} style={{ fontSize: 10, color: '#fff', lineHeight: 1.55, padding: '2px 0 2px 14px', position: 'relative' }}>
-                      <span style={{ position: 'absolute', left: 2, top: 4, color: '#00e68a', fontSize: 10 }}>▸</span>
+                      <span style={{ position: 'absolute', left: 2, top: 4, color: 'var(--accent)', fontSize: 10 }}>▸</span>
                       {r}
                     </div>
                   )) : (
@@ -3271,12 +3346,18 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
             <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
               <button
                 onClick={() => {
+                  setMacroSaveError(false);
                   try {
                     if (isBB && bbMacro) { localStorage.setItem(bbKey, serializeBbMacro(bbMacro)); }
                     else if (macro) { localStorage.setItem(plKey, serializeMacro(macro)); }
+                    else { throw new Error('no macro'); }
                     setMacroSavedFlash(true);
                     window.setTimeout(() => setMacroSavedFlash(false), 2000);
-                  } catch { /* ignore */ }
+                  } catch {
+                    setMacroSavedFlash(false);
+                    setMacroSaveError(true);
+                    window.setTimeout(() => setMacroSaveError(false), 3000);
+                  }
                 }}
                 style={{ ...BTN_GHOST, flex: 1, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
               >
@@ -3287,7 +3368,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                 style={{ ...BTN_GHOST, flex: 1, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
                 title="Скопировать текстовую сводку макроцикла"
               >
-                {copyFlash ? '✅ Сводка скопирована' : '📋 Сводка'}
+                {copyFlash === 'copied' ? '✅ Сводка скопирована' : copyFlash === 'shared' ? '📤 Отправлено' : '📋 Сводка'}
               </button>
               <button
                 data-pl="start-macro"
@@ -3308,6 +3389,12 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                 ▶️ Начать работу по циклу
               </button>
             </div>
+            {macroSaveError && (
+              <div role="alert" data-testid="macro-save-error" style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, fontSize: 11, lineHeight: 1.5,
+                background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)', color: 'var(--warning)' }}>
+                ⚠ Не сохранено: хранилище недоступно
+              </div>
+            )}
             <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
               <button onClick={printMacro} style={{ ...BTN_GHOST, flex: 1, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
                 title="Открыть макроцикл в окне печати">
@@ -3318,6 +3405,12 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                 📅 Календарь (.ics)
               </button>
             </div>
+            {macroIoNote && (
+              <div role="status" style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, fontSize: 11, lineHeight: 1.5,
+                background: 'var(--glass-bg, rgba(255,255,255,0.04))', border: '1px solid var(--glass-border, rgba(255,255,255,0.09))', color: 'var(--text, #fff)' }}>
+                {macroIoNote}
+              </div>
+            )}
             {isBB && (
               <>
                 <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
@@ -3410,10 +3503,13 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                         onChange={v => { setBuilderCategory(v); setBuilderPlan(null); setBuilderMsg(null); }}
                       />
                     </div>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, padding: '8px 10px', borderRadius: 8, background: 'rgba(245,158,11,0.05)', border: '1px solid rgba(245,158,11,0.25)', cursor: 'pointer', fontSize: 11, color: '#fff' }}>
-                      <input type="checkbox" checked={builderPeakWeek} onChange={e => { setBuilderPeakWeek(e.target.checked); setBuilderPlan(null); setBuilderMsg(null); }} style={{ width: 18, height: 18, accentColor: '#f59e0b' }} />
-                      🎭 Применить пик-неделю (тапер ББ) к последней неделе contest prep — вода/натрий/карбы/позы
-                    </label>
+                    <button type="button" role="switch" aria-checked={builderPeakWeek} aria-label="Применить пик-неделю (тапер ББ)"
+                      onClick={() => { setBuilderPeakWeek(v => !v); setBuilderPlan(null); setBuilderMsg(null); }}
+                      style={{ ...BTN_GHOST, display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 8, padding: '8px 10px', minHeight: 44, minWidth: 44, borderRadius: 8, textAlign: 'left', fontSize: 11, color: 'var(--text, #fff)',
+                        background: 'rgba(245,158,11,0.05)', border: '1px solid rgba(245,158,11,0.25)' }}>
+                      <span aria-hidden="true" style={{ flexShrink: 0, width: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 4, border: '1px solid rgba(245,158,11,0.5)', color: 'var(--warning)' }}>{builderPeakWeek ? '✓' : ''}</span>
+                      <span>🎭 Применить пик-неделю (тапер ББ) к последней неделе contest prep — вода/натрий/карбы/позы</span>
+                    </button>
                   </>
                 )}
                 <button type="button" onClick={() => { void buildCycleFromBuilder(); }} style={{ ...BTN, width: '100%', minHeight: 44, fontSize: 13 }}>

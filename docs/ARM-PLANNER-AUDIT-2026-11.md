@@ -925,3 +925,107 @@ contest-prep, BFR) осознанно не копируется.
   армлифтинг-хабе — ручной снапшот; APK debug + CDP smoke волны 2.
 - **Коммит**: волна 1 закоммичена (`b68341970`), волна 2 не закоммичена — по
   отдельной просьбе. В дереве остаётся чужой WIP.
+
+## 15. Волна 3 «топ-уровень»: async-год, readiness/RTL, MacrocyclePanel, consent-карты (2026-12-17)
+
+Волна 2 закоммичена `ce1516123`. Волна 3 — незакоммиченные правки в дереве; чужие WIP
+не трогали, пуша/релиза нет. Разведка — прежние `explore`-карты + точечное чтение
+(GitHub-код: `bb-build-async`/`bb-build-worker-handler`/`bb-build.worker`,
+`arm-readiness`/`arm-return-to-load`, `MacrocyclePanel`, карты и хаб).
+
+### 15.1. Что сделано
+
+- **Worker/async годовая сборка** (`arm-build-worker-handler.ts`, `arm-build.worker.ts`,
+  `arm-build-async.ts` + `arm-build-async.test.ts`): `runArmYearTask` повторяет
+  последовательный цикл `nextArmWorkMax` → `buildArmBlock` (per-block
+  `workMaxUsed/workMaxSource/warnings/taperApplied/armPlan`), worker-клиент
+  `buildArmYearAsync` с id/timeout 30с и **sync-fallback** при отсутствии Worker/
+  jsdom, ошибке/таймауте/DataCloneError; `ArmAutoConstructor` собирает год через
+  async-путь (busy/ошибки как раньше), синхронный результат эквивалентен.
+- **Конструктор UX** (`ArmAutoConstructor.tsx`): `strictDays` — дефолтный лучший
+  сплит/подсветка берутся из отфильтрованного `rankedShown` (явный выбор карточки
+  важнее); restore добавлены `sparring` (`proSpar/proSparDelta`),
+  `forSpecialization`, `clearedWorkMax` (+фолбэк по ключам профиля) — очищенный
+  workMax переживает reload/вариант; в годовые конфиги (превью + persisted) идут
+  `sparring`, `forMode`, `forSpecialization`, `readinessAutoApply`,
+  `returnToLoad`. **P0 review**: `returnToLoad` передаётся только при явно
+  введённых `proClearDays` (иначе `undefined`, дефолтный план не получает hold/0%);
+  карточка PRO-7 пишет «ограничения применены» / «введите дни без боли». После
+  hub-инъекций (`injectArmCorrections`/армлифтинг) капы повторно применяются через
+  `applyArmReturnToLoadCapsToPlan`.
+- **Движки**: `readinessAutoApply === true` + жёлтая готовность — агрегатное
+  снижение объёма недели 1 до цели ×0.85 (round-robin по сетам, ≥1 сет,
+  `sets === workSets.length`, test-week пропускается), RIR+1 (кап 5), в метаданных
+  фактический `volumeMult`, rationale честный («цель 0.85, округление по сетам»);
+  всё-1-сет или уже deload/taper → `applied:false`; красная готовность не менялась.
+  `returnToLoad` — капы весов по workMax (floor_to_0.5, bodyweight/band/0
+  пропускаются), пол RIR, кап холдов (включая 0) по фазам из
+  `arm-return-to-load.engine`, метаданные `returnToLoadApplied` + rationale
+  (практика/эвристика, hold — не мед. назначение); экспортирован
+  `applyArmReturnToLoadCapsToPlan(plan, apply)` (идемпотентный, без дубля rationale)
+  — используется builder'ом, финализатором и UI после инъекций. `labWarnings`
+  выводятся в rationale. `mevFloorZeroMuscles` — opt-in allowlist для 0-сет мышц
+  (по умолчанию поведение прежнее; шаблоны уважают `excludedExercises`, изометрия
+  получает `technique:'isometric'`). `arm-annual.ts` прокидывает
+  `readinessAutoApply`, `returnToLoad`, `mevFloorZeroMuscles`, `sparring`.
+- **MacrocyclePanel (ARM-хром)**: print/copy/ICS через `core/apk-share`
+  (`printHtmlApk`, `copyOrShareText`, `saveTextFileApk`, `shareOutcomeLabel`);
+  копирование честно различает `copied`/«Отправлено» (shared); сохранение макро-плана
+  показывает ошибку при quota вместо «Сохранено»; `density/contrast` →
+  `PopupSelect`, `showIcons` → `role="switch"` 44px; control-popup —
+  `aria-modal`/`aria-labelledby`, начальный фокус, Escape, Tab-трап, возврат
+  фокуса, Android back; ARM-кнопки/иконки ≥44px; удалена мёртвая CSS-переменная;
+  ARM/annual-секция без raw accent hex (остальной файл — отдельный остаток).
+- **Карты и хаб**: `ArmGripCard`/`ArmTechniqueCard` читают/пишут только при
+  `armConsentGranted()`, очищенные поля сохраняются (не воскресают), debounce
+  флашится при unmount; `he_arm_grip_card_v1`/`he_arm_technique_card_v1` добавлены
+  в `ARM_HEALTH_STORAGE_KEYS` (wipe/повторное согласие/кросс-хаб); `arm-hub-panels`
+  показывает честную ошибку сохранения red-flags (не рисует ложный «Стоп») и
+  сценариев; `arm-apk-controls.test.ts` расширен на annotations/rulebook/
+  video-tracker и проверяет consent-импорт в картах.
+- **Тесты**: новые `arm-build-async.test.ts`, `arm-readiness-rtl.test.ts`,
+  `arm-grip-tech-consent-2026-12.test.tsx`,
+  `macrocycle-panel-arm-chrome-2026-12.test.tsx` + расширения существующих
+  (`arm-constructor-top`, `arm-readiness-rtl`, `arm-pro7`, `arm-mev-topup`,
+  `arm-consistency`, `arm-hub-consent`, `armlifting-consent`, macrocycle-тесты,
+  `arm-audit-2026-10` source-guard'ы, `arm-wiring` → `buildArmYearAsync`).
+
+### 15.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `vitest src/engines/arm` | **135 файлов / 1754 теста, 0 падений** |
+| `vitest annual-training + pose-angles` | **8 файлов / 142 теста, 0 падений** |
+| `vitest arm-* + arm-apk-pack + macrocycle-panel-*` | **44 файла / 375 тестов, 0 падений** |
+| точечные прогоны воркеров/фиксов | W1 50/50; W2 151/151 + 191/191; W3 97/97 + 99/99; W4 109/109 + 45/45; follow-up W1 67/67; wiring 11/11 |
+| полный `npm run type-check` (после всех правок) | `EXIT=2`: **1 чужая ошибка** в WIP `src/engines/metabolic-hub.engine.ts(555,32)` (`Cannot find name 'bmrBase'`, другой воркстрим); в ARM-файлах — **0** |
+| `npm run verify:apk-design` | **OK** |
+| `git diff --check` (ARM/docs) | **0** |
+| reviewer (read-only, 2 прохода) | 1-й: **fix first** (P0 дефолтный `returnToLoad: hold` → 0 кг; P1 wipe-ключи карт; P1 капы после инъекций; P2 debounce/Macrocycle/годовые поля/округление readiness/MEV-allowlist) → всё исправлено и покрыто тестами; 2-й: **Ship**, блокеров нет, остались неблокирующие заметки |
+| verifier (read-only) | **PASS** (типчек был pending на момент его прогона): скоуп/`git diff --check`/`verify:apk-design` OK; точечно 11 файлов / 200 тестов; логи полных сьютов совпали; ключевые фиксы сверены; типчек подтверждён отдельно (`1` чужая ошибка `metabolic-hub.engine.ts`, ARM — `0`) |
+
+### 15.3. Остаток и риски (после волны 3)
+
+- **Полный `type-check`**: ARM-файлы чистые (`0`); единственная ошибка — чужая
+  WIP `src/engines/metabolic-hub.engine.ts(555,32)` (`bmrBase`, другой воркстрим).
+- **Неблокирующие заметки reviewer**: `proClearDays` не восстанавливается из
+  снапшота (после reload ограничения возврата к нагрузке не применятся, пока
+  пользователь снова не введёт дни); `readinessAutoApply: true` захардкожен в UI
+  без отдельного тумблера (баннер называет остальные сигналы рекомендациями);
+  фактический множитель жёлтой готовности в финализированном плане может слегка
+  отличаться от builder-этапа (MEV-floor/балансы добавляют сеты в неделю 1);
+  quota-сбой записи карт не показывает визуальный тост (значения остаются в
+  памяти); `workMaxSource` при смешанном профиле+наследовании помечается
+  `profile` (частичный rebuild может не обновить унаследованные ключи);
+  `arm-build-async.test.ts` проверяет handler на собственной копии цикла, не
+  реальный Vite worker/structured-clone; high-contrast в MacrocyclePanel меняет
+  только первую карточку; остальной файл `MacrocyclePanel` вне ARM-секции всё ещё
+  содержит raw hex и общие контролы BB.
+- **Следующие шаги (не входили в волну 3)**: APK debug + CDP smoke волны 3;
+  «В годовой план» в армлифтинг-хабе — ручной снапшот; `arm-grip.engine`
+  hold→1RM упрощён; WAF Para/70+ брекеты; `arm-video-tracker` без персиста;
+  ленивый импорт `xlsx`; ARM-часть `MacrocyclePanel` (остаточные hex/BB-контролы
+  вне ARM-секции); единый UI-тумблер readinessAutoApply; восстановление
+  `proClearDays` из снапшота.
+- **Коммит**: волна 3 не закоммичена — по отдельной просьбе. В дереве рядом
+  остаётся чужой WIP.

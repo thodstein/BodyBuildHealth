@@ -376,6 +376,10 @@ export function buildArmBlock(
     shoulderPriority?: ArmBuilderInput['shoulderPriority'];
     bench?: ArmBuilderInput['bench'];
     diary?: ArmBuilderInput['diary'];
+    readinessAutoApply?: ArmBuilderInput['readinessAutoApply'];
+    returnToLoad?: ArmBuilderInput['returnToLoad'];
+    mevFloorZeroMuscles?: ArmBuilderInput['mevFloorZeroMuscles'];
+    sparring?: ArmBuilderInput['sparring'];
   },
 ): ArmAnnualBuildResult {
   const weeks = Math.max(1, Math.min(52, block.weeks || 4));
@@ -494,6 +498,10 @@ export function buildArmBlock(
     legsAnchor: config.legsAnchor ?? opts?.legsAnchor,
     checkins: config.checkins ?? opts?.checkins,
     readinessStatus: config.readinessStatus ?? opts?.readinessStatus,
+    readinessAutoApply: config.readinessAutoApply ?? opts?.readinessAutoApply,
+    returnToLoad: config.returnToLoad ?? opts?.returnToLoad,
+    mevFloorZeroMuscles: config.mevFloorZeroMuscles ?? opts?.mevFloorZeroMuscles,
+    sparring: config.sparring ?? opts?.sparring,
     shoulderPriority: config.shoulderPriority ?? opts?.shoulderPriority,
     bench: config.bench ?? opts?.bench,
     diary: config.diary ?? opts?.diary,

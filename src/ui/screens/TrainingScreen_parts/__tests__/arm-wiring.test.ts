@@ -83,8 +83,13 @@ describe('ARM: гейт экспорта (arm-export)', () => {
 });
 
 describe('ARM: годовая сборка', () => {
-  it('конструктор собирает блоки buildArmBlock и пишет общий годовой план', () => {
-    expect(CTOR).toContain('buildArmBlock(');
+  it('конструктор собирает блоки года через buildArmYearAsync (worker+fallback) и пишет общий годовой план', () => {
+    expect(CTOR).toContain('buildArmYearAsync(');
+    const handler = readFileSync(
+      resolve(process.cwd(), 'src', 'engines', 'arm', 'arm-build-worker-handler.ts'),
+      'utf8',
+    );
+    expect(handler).toContain('buildArmBlock(');
     expect(CTOR).toContain('armYearBlocksToMacro(');
     expect(CTOR).toContain('annualPlanFromMacro(');
     expect(CTOR).toContain('saveAnnualTrainingPlan(');

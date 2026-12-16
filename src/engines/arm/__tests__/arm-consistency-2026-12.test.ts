@@ -171,9 +171,7 @@ describe('arm-builder: вес внешней изометрии согласов
     expect(bandEx.repsRange).toEqual([1, 1]);
     expect(bandEx.workSets.every((ws: any) => !(Number(ws.weight) > 0))).toBe(true);
     expect(
-      bandEx.workSets.every(
-        (ws: any) => ws.reps === 1 && ws.technique === 'isometric' && Number(ws.holdSeconds) > 0,
-      ),
+      bandEx.workSets.every((ws: any) => ws.reps === 1 && ws.technique === 'isometric' && Number(ws.holdSeconds) > 0),
     ).toBe(true);
     expect(bandEx.sets).toBe(bandEx.workSets.length);
 
@@ -221,10 +219,7 @@ describe('arm-builder: вес внешней изометрии согласов
     expect(
       bandIso.workSets.every(
         (ws: any) =>
-          ws.reps === 1 &&
-          ws.technique === 'isometric' &&
-          Number(ws.holdSeconds) > 0 &&
-          !(Number(ws.weight) > 0),
+          ws.reps === 1 && ws.technique === 'isometric' && Number(ws.holdSeconds) > 0 && !(Number(ws.weight) > 0),
       ),
     ).toBe(true);
 
@@ -347,6 +342,25 @@ describe('buildArmBlock: PRO-PLAN/PRO-5/калибровка доезжают в
   });
 });
 
+describe('arm-builder: labWarnings поверх labMrvMultiplier', () => {
+  it('строки labWarnings попадают в rationale с префиксом, дубли схлопываются', () => {
+    const plan = buildArmPlan({
+      discipline: 'armwrestling',
+      patternId: 'arm_4_upper_lower',
+      level: 'intermediate',
+      goal: 'strength',
+      technique: 'balanced',
+      weeks: 4,
+      labMrvMultiplier: 0.85,
+      labWarnings: ['Гематокрит 55', 'Гематокрит 55', '  ', 'Ферритин 15'],
+    } as any);
+    const labLines = plan.rationale.filter((l) => l.startsWith('⚠ Лаб-коррекция: '));
+    expect(labLines).toEqual(['⚠ Лаб-коррекция: Гематокрит 55', '⚠ Лаб-коррекция: Ферритин 15']);
+    // labMrvMultiplier по-прежнему применяется к бюджету (строка множителей).
+    expect(plan.rationale.some((l) => /lab×0\.85/.test(l))).toBe(true);
+  });
+});
+
 describe('arm-report: sport и conditioning пикуются независимо', () => {
   it('пик conditioning в одной неделе не подменяет пик sport другой недели', () => {
     const plan = synthPlan([
@@ -371,15 +385,37 @@ describe('buildArmBlock: пустой config.workMax не глушит opts.work
   });
 
   it('competitionDateIso в config доезжает в снимок', () => {
-    const res = buildArmBlock(
-      { blockKey: 'arm-cd', weeks: 4, phase: 'peaking' },
-      {
-        discipline: 'armwrestling',
-        level: 'intermediate',
-        technique: 'balanced',
-        competitionDateIso: '2027-03-01',
-      } as any,
-    );
+    const res = buildArmBlock({ blockKey: 'arm-cd', weeks: 4, phase: 'peaking' }, {
+      discipline: 'armwrestling',
+      level: 'intermediate',
+      technique: 'balanced',
+      competitionDateIso: '2027-03-01',
+    } as any);
     expect((res.armPlan as any)?.inputSnapshot?.competitionDateIso).toBe('2027-03-01');
+  });
+
+  it('sparring из config/opts доезжает до inputSnapshot (как forMode/forSpecialization/mevFloorZeroMuscles)', () => {
+    const fromCfg = buildArmBlock({ blockKey: 'arm-spar', weeks: 4, phase: 'base' }, {
+      discipline: 'armwrestling',
+      level: 'intermediate',
+      technique: 'balanced',
+      sparring: { intensityPct: 90, partnerDeltaKg: 5, sessionsThisWeek: 1 },
+    } as any);
+    expect((fromCfg.armPlan as any)?.inputSnapshot?.sparring).toEqual({
+      intensityPct: 90,
+      partnerDeltaKg: 5,
+      sessionsThisWeek: 1,
+    });
+
+    const fromOpts = buildArmBlock(
+      { blockKey: 'arm-spar-opt', weeks: 4, phase: 'base' },
+      { discipline: 'armwrestling', level: 'intermediate', technique: 'balanced' } as any,
+      { sparring: { intensityPct: 70, partnerDeltaKg: 2, sessionsThisWeek: 0 } },
+    );
+    expect((fromOpts.armPlan as any)?.inputSnapshot?.sparring).toEqual({
+      intensityPct: 70,
+      partnerDeltaKg: 2,
+      sessionsThisWeek: 0,
+    });
   });
 });

@@ -22,6 +22,9 @@ const BASE_FILES = [
   'ArmGripCard.tsx',
   'ArmTechniqueCard.tsx',
   'arm-design-system.tsx',
+  'arm-annotations-panel.tsx',
+  'arm-rulebook-panel.tsx',
+  'arm-video-tracker.tsx',
 ];
 const HUB_FILES = readdirSync(DIR)
   .filter((f) => /^arm-hub-.*\.tsx$/.test(f))
@@ -116,7 +119,7 @@ describe('APK-контролы ARM (source-guard)', () => {
   });
 
   it('экспорт/буфер обмена идут через core/apk-share: нет a.download, window.open, navigator.clipboard', () => {
-    const files = [...BASE_FILES, ...HUB_FILES, 'arm-annotations-panel.tsx', 'arm-rulebook-panel.tsx'];
+    const files = ARM_UI_FILES;
     for (const file of files) {
       const code = stripComments(readFileSync(resolve(DIR, file), 'utf8'));
       expect(code, `${file}: a.download`).not.toMatch(/\ba\.download\b|\.download\s*=|\bdocument\.createElement\(['"]a['"]\)/);
@@ -142,6 +145,17 @@ describe('APK-контролы ARM (source-guard)', () => {
     expect(KIT).toContain('aria-label={label}');
     expect(KIT).toContain('export function AdChip');
     expect(KIT).toContain('export function AdBtn');
+  });
+
+  it('карточки хвата/техники читают и пишут персист только через arm-consent', () => {
+    for (const file of ['ArmGripCard.tsx', 'ArmTechniqueCard.tsx']) {
+      const code = SOURCES.find((s) => s.file === file)!.code;
+      expect(code, `${file}: импорт armConsentGranted из arm-consent`).toMatch(
+        /import\s*\{[^}]*\barmConsentGranted\b[^}]*\}\s*from\s*['"][^'"]*engines\/arm\/arm-consent['"]/,
+      );
+      const calls = code.match(/armConsentGranted\s*\(/g) || [];
+      expect(calls.length, `${file}: чтение и запись гейтятся armConsentGranted()`).toBeGreaterThanOrEqual(2);
+    }
   });
 
   it('kit-контролы реально используются в ARM UI', () => {

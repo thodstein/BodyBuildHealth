@@ -48,6 +48,8 @@ export const ARM_HEALTH_STORAGE_KEYS = [
   'he_armlifting_diag_history',
   'he_armlift_preferred_corr_v1',
   'he_armlift_annual_sync_v1',
+  'he_arm_grip_card_v1',
+  'he_arm_technique_card_v1',
 ] as const;
 
 export function clearArmHealthStorage(): void {

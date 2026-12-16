@@ -8,7 +8,7 @@
  * DOM-контракты (классы .ad-*, data-arm хуки, строки, aria) сохранены.
  */
 import React, { useMemo, useState, useEffect } from 'react';
-import { buildArmPlan } from '../../../engines/arm/arm-builder.engine';
+import { applyArmReturnToLoadCapsToPlan, buildArmPlan } from '../../../engines/arm/arm-builder.engine';
 import { finalizeArmPlan } from '../../../engines/arm/arm-finalize.engine';
 import { rankArmSplits, armSplitReport } from '../../../engines/arm/arm-selector.engine';
 import { buildArmSchedule } from '../../../engines/arm/arm-specialization.engine';
@@ -70,14 +70,13 @@ import { planBilateralVolume } from '../../../engines/arm/arm-bilateral.engine';
 import { planWeightCut, weeksUntilStart } from '../../../engines/arm/arm-competition-prep.engine';
 import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
 import {
-  buildArmBlock,
   buildArmYearBlocks,
   armYearBlocksToMacro,
-  nextArmWorkMax,
   hasArmWorkMaxData,
   armWorkMaxOnly,
   isArmWorkMaxKey,
 } from '../../../engines/arm/arm-annual';
+import { buildArmYearAsync } from '../../../engines/arm/arm-build-async';
 import { syncArmExerciseWorkSets } from '../../../engines/arm/arm-sets-integrity.engine';
 import { loadArmAnnotations, armAnnotationLines } from '../../../engines/arm/arm-annotations.engine';
 import { ArmAnnotationsPanel } from './arm-annotations-panel';
@@ -1418,6 +1417,22 @@ export function ArmAutoConstructor() {
       return null;
     }
   }, [proPain, proClearDays, pro7Readiness, pro7Acwr]);
+  // 2026-12 P0: возврат-к-нагрузке применяется ТОЛЬКО когда пользователь реально
+  // ввёл «Безболевых дней». Пустое поле — не «0 дней» (hold, 0% нагрузки): иначе
+  // обычный план молча обнулял все веса. Пусто/нечисло → undefined (без caps).
+  const proClearDaysNum = Number(proClearDays.trim());
+  const hasReturnToLoadInput = proClearDays.trim() !== '' && Number.isFinite(proClearDaysNum) && proClearDaysNum >= 0;
+  // 2026-12: возврат-к-нагрузке — один вход для одиночного плана, года и блока.
+  const returnToLoadInput = useMemo(() => {
+    if (!pro7Return || !hasReturnToLoadInput) return undefined;
+    return {
+      phase: pro7Return.phase,
+      allowed: pro7Return.allowed,
+      maxLoadPct: pro7Return.maxLoadPct,
+      minRir: pro7Return.minRir,
+      maxHoldSeconds: pro7Return.maxHoldSeconds,
+    };
+  }, [pro7Return, hasReturnToLoadInput]);
   const [platformTick, setPlatformTick] = useState(0);
   const [annotationTick, setAnnotationTick] = useState(0);
   const annotationLines = useMemo(() => {
@@ -2190,7 +2205,6 @@ export function ArmAutoConstructor() {
     diagShoulderRisk,
   ]);
 
-  const best = useMemo(() => ranked[0]?.pattern, [ranked]);
   // P2-11: строгий фильтр сплитов по заявленной частоте (дней/нед).
   const rankedShown = useMemo(() => {
     if (!strictDays) return ranked;
@@ -2200,6 +2214,9 @@ export function ArmAutoConstructor() {
     );
     return exact.length ? exact : ranked;
   }, [ranked, strictDays, daysPerWeek]);
+  // strictDays-консистентность: «лучший» и подсветка идут по показанному списку —
+  // иначе «Только точная частота» показывала один сплит, а сборка брала другой.
+  const best = useMemo(() => rankedShown[0]?.pattern, [rankedShown]);
 
   const specPreview = useMemo(() => {
     return buildArmSchedule({ focusGroup: focusGroup || undefined, weakPoints, specialization, totalWeeks: weeks });
@@ -2342,6 +2359,9 @@ export function ArmAutoConstructor() {
   // gripImplement/даты) восстанавливались через setter(!!snap[key]) → `'no1'`
   // становился `true`, а даты/веса/ставки прогрессии вообще терялись. Теперь:
   // строки — строкой, числа — String(n), boolean-флаги — отдельным списком.
+  // Текущий снимок workMax профиля для stable-callback restore (без смены identity на рендер).
+  const profileWorkMaxRef = React.useRef<Record<string, number>>({});
+  profileWorkMaxRef.current = profileSnapshot.workMax || {};
   const restoreUiFromSnapshot = React.useCallback((snap: any) => {
     if (!snap || typeof snap !== 'object') return;
     try {
@@ -2380,6 +2400,14 @@ export function ArmAutoConstructor() {
       if (snap.gripImplement) setProPlatImpl(String(snap.gripImplement) as any);
       if (snap.arm === 'left' || snap.arm === 'right' || snap.arm === 'both') setProArm(snap.arm);
       if (snap.paraClass) setProPara(String(snap.paraClass) as WafParaClass);
+      // 2026-12: спарринг — тоже вход плана; без restore терялся при reload/варианте.
+      const sparSnap = snap.sparring && typeof snap.sparring === 'object' ? (snap.sparring as any) : null;
+      const sparPct = Number(sparSnap?.intensityPct);
+      setProSpar(sparSnap && (sparPct === 70 || sparPct === 90 || sparPct === 100) ? String(sparPct) : 'off');
+      const sparDelta = Number(sparSnap?.partnerDeltaKg);
+      setProSparDelta(
+        sparSnap && sparSnap.partnerDeltaKg != null && Number.isFinite(sparDelta) ? String(sparDelta) : '0',
+      );
       // Даты/веса/ставки, которые реально уходят в buildArmPlan: без них
       // «повторная сборка из варианта» теряла старт, L/R и прогрессию.
       str('planStartWeek', setPlanStartDate, true);
@@ -2432,6 +2460,12 @@ export function ArmAutoConstructor() {
       ] as Array<[string, (v: boolean) => void]>) {
         setter(snap[key] === true);
       }
+      const forSpec =
+        typeof snap.forSpecialization === 'string' &&
+        ['crush', 'support', 'pinch', 'open', 'wrist'].includes(snap.forSpecialization)
+          ? snap.forSpecialization
+          : 'support';
+      setCycForSpec(forSpec);
       // Ось humerus-2026 — тем же правилом (нет axisCheck = ось выключена).
       const ax = snap.axisCheck && typeof snap.axisCheck === 'object' ? (snap.axisCheck as any) : null;
       setCycAxisOn(!!ax);
@@ -2505,6 +2539,18 @@ export function ArmAutoConstructor() {
           const n = Number(v);
           if (Number.isFinite(n) && n > 0 && isArmWorkMaxKey(k)) nextWorkMax[k] = String(n);
         }
+      }
+      // 2026-12: явная очистка workMax переживает variant/reload. Старые снапшоты
+      // без clearedWorkMax: ключ профиля, которого нет в workMax снапшота, тоже
+      // считаем очищенным — иначе профиль воскрешает удалённый максимум.
+      if (Array.isArray(snap.clearedWorkMax)) {
+        for (const raw of snap.clearedWorkMax) {
+          const k = String(raw);
+          if (isArmWorkMaxKey(k)) nextWorkMax[k] = '';
+        }
+      }
+      for (const k of Object.keys(profileWorkMaxRef.current)) {
+        if (!wmSnap || !Object.prototype.hasOwnProperty.call(wmSnap, k)) nextWorkMax[k] = '';
       }
       setWorkMaxEdit(nextWorkMax);
       const benchSnap = snap.bench && typeof snap.bench === 'object' ? (snap.bench as Record<string, unknown>) : null;
@@ -2665,6 +2711,8 @@ export function ArmAutoConstructor() {
         rotationMode: rotMode || undefined,
         intensityTechniques: intensityT || undefined,
         ...(strictDays ? { strictDays: true } : {}),
+        readinessAutoApply: true,
+        returnToLoad: returnToLoadInput,
         checkins: checkins.length ? checkins : undefined,
         readinessStatus:
           pro7Readiness?.status === 'red' || pro7Readiness?.status === 'yellow' || pro7Readiness?.status === 'green'
@@ -2943,6 +2991,22 @@ export function ArmAutoConstructor() {
           }
         }
       } catch {}
+      // 2026-12 P1: инъекции (weak-point/armlifting) добавляют сеты после
+      // билдера — caps возврата к нагрузке применяем повторно (идемпотентно),
+      // чтобы инъецированные тяжёлые веса/длинные холды тоже были под потолком.
+      if (returnToLoadInput) applyArmReturnToLoadCapsToPlan(plan, returnToLoadInput);
+      // 2026-12: явная очистка workMax в снапшоте — restore не воскресит профиль.
+      try {
+        const clearedWorkMax = Object.keys(workMaxEdit).filter(
+          (k) => String(workMaxEdit[k] ?? '').trim() === '' && isArmWorkMaxKey(k),
+        );
+        plan.inputSnapshot = {
+          ...(plan.inputSnapshot && typeof plan.inputSnapshot === 'object' ? plan.inputSnapshot : {}),
+          clearedWorkMax,
+        };
+      } catch {
+        /* снимок не критичен для плана */
+      }
       plan = refreshArmPlanSnapshot(plan, level);
       setBuiltPlan(plan);
       const persisted = persistArmPlan(plan);
@@ -3255,7 +3319,7 @@ export function ArmAutoConstructor() {
               }}
             >
               <b style={{ fontSize: 20, fontWeight: 900, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
-                {ranked[0]?.score ?? 0}
+                {rankedShown[0]?.score ?? 0}
               </b>
               <span style={{ display: 'block', fontSize: 9, color: '#fff' }}>баллов</span>
             </div>
@@ -3401,7 +3465,7 @@ export function ArmAutoConstructor() {
               Далее: Атлет →
             </AdBtn>
             <div className="ad-muted">
-              Лучший сплит: <b>{best?.name || '—'}</b> ({ranked[0]?.score ?? 0} баллов)
+              Лучший сплит: <b>{best?.name || '—'}</b> ({rankedShown[0]?.score ?? 0} баллов)
             </div>
           </AdCta>
         </AdCard>
@@ -5036,8 +5100,8 @@ export function ArmAutoConstructor() {
               ← Назад
             </AdBtn>
             <div className="ad-muted">
-              Лучший сплит: <b>{best?.name || '—'}</b> ({ranked[0]?.score ?? 0} баллов) ·{' '}
-              {ranked[0]?.rationale.slice(0, 2).join(' · ')}
+              Лучший сплит: <b>{best?.name || '—'}</b> ({rankedShown[0]?.score ?? 0} баллов) ·{' '}
+              {rankedShown[0]?.rationale.slice(0, 2).join(' · ')}
             </div>
           </AdCta>
         </AdCard>
@@ -5622,6 +5686,9 @@ export function ArmAutoConstructor() {
                         ? `можно до ${pro7Return.maxLoadPct}%`
                         : `стоп — нагрузка не разрешена, до ${pro7Return.maxLoadPct}%`}{' '}
                       · RIR ≥ {pro7Return.minRir} · {pro7Return.recommendation}
+                      {returnToLoadInput
+                        ? ' · ограничения применены к плану'
+                        : ' · введите дни без боли, чтобы ограничения применялись к плану'}
                     </div>
                   )}
                   {!pro7Acwr && (
@@ -6803,17 +6870,20 @@ export function ArmAutoConstructor() {
                 try {
                   // yield кадра: тяжёлая сборка не фризит UI, видна busy-строка
                   await new Promise((r) => setTimeout(r, 30));
-                  // 01.12.2026: блоки года собираются ПОСЛЕДОВАТЕЛЬНО — workMax
-                  // следующего блока без явных данных профиля переносится из
-                  // предыдущего собранного (тот же гейт, что у buildAnnualPlan §5 P2).
-                  const res: any[] = [];
-                  let prevArmPlan: any = null;
-                  for (const b of yearBlocks as any[]) {
-                    // 26.10.2026 было→стало: год собирался БЕЗ травм/оборудования/мобильности
-                    // и цели — профиль с исключённым grip_support получал хватовые блоки,
-                    // «Масса предплечья» молча превращалась в strength (buildArmBlock берёт
-                    // цель из фазы). Теперь общий профиль-патч + goal/sex/daysPerWeek едут в блок.
-                    const cfg: any = {
+                  // 2026-12: год собирается вне главного потока (worker), с sync-fallback.
+                  // Сборка блоков — arm-build-worker-handler.ts: для каждого блока
+                  // buildArmBlock(...) последовательно; workMax следующего переносится
+                  // из предыдущего собранного (тот же гейт, что у buildAnnualPlan §5 P2).
+                  const configs = (yearBlocks as any[]).map((b: any) => ({
+                    blockKey: b.blockKey,
+                    weeks: b.weeks,
+                    phase: b.phase,
+                    priority: b.priority,
+                    cfg: {
+                      // 26.10.2026 было→стало: год собирался БЕЗ травм/оборудования/мобильности
+                      // и цели — профиль с исключённым grip_support получал хватовые блоки,
+                      // «Масса предплечья» молча превращалась в strength (buildArmBlock берёт
+                      // цель из фазы). Теперь общий профиль-патч + goal/sex/daysPerWeek едут в блок.
                       ...armBuilderProfilePatch(profileSnapshot),
                       discipline,
                       level,
@@ -6872,6 +6942,8 @@ export function ArmAutoConstructor() {
                         pro7Readiness?.status === 'green'
                           ? pro7Readiness.status
                           : undefined,
+                      readinessAutoApply: true,
+                      returnToLoad: returnToLoadInput,
                       shoulderPriority: diagShoulderRisk || undefined,
                       bench: benchInput,
                       equipment: profileSnapshot.equipment,
@@ -6881,26 +6953,15 @@ export function ArmAutoConstructor() {
                       competitionPriority: b.priority,
                       cycleId: yearSuggest ? b.suggestedCycleId : undefined,
                       cycleConsent: yearSuggest ? true : undefined,
-                    };
-                    const explicitWorkMax = (cfg.workMax || {}) as Record<string, number>;
-                    const wmForBlock = nextArmWorkMax(prevArmPlan, explicitWorkMax);
-                    const workMaxSource: 'profile' | 'prev' | 'none' = hasArmWorkMaxData(explicitWorkMax)
-                      ? 'profile'
-                      : hasArmWorkMaxData(wmForBlock)
-                        ? 'prev'
-                        : 'none';
-                    // Автоперенос помечаем: пересборка downstream возьмёт свежий
-                    // inherited, а не это материализованное значение (2026-12).
-                    cfg.workMax = wmForBlock;
-                    cfg.workMaxAuto = workMaxSource === 'prev' ? true : undefined;
-                    const built = buildArmBlock(
-                      { blockKey: b.blockKey, weeks: b.weeks, phase: b.phase },
-                      { ...cfg, workMax: wmForBlock },
-                      { level },
-                    );
-                    res.push({ ...built, workMaxUsed: wmForBlock, workMaxSource });
-                    prevArmPlan = built.armPlan;
-                  }
+                      sparring:
+                        proSpar === 'off'
+                          ? undefined
+                          : { intensityPct: Number(proSpar) as any, partnerDeltaKg: parseFloat(proSparDelta) || 0 },
+                      forMode: cycFor || undefined,
+                      forSpecialization: cycFor ? (cycForSpec as any) : undefined,
+                    } as any,
+                  }));
+                  const res: any[] = await buildArmYearAsync(configs, { level });
                   setYearBuilt(res);
                   const warns = res.reduce((a: number, r: any) => a + (r.warnings || []).length, 0);
                   // PRO-7 P0: тот же год уходит в ОБЩИЙ годовой план (annual-training),
@@ -6978,6 +7039,8 @@ export function ArmAutoConstructor() {
                           pro7Readiness?.status === 'green'
                             ? pro7Readiness.status
                             : undefined,
+                        readinessAutoApply: true,
+                        returnToLoad: returnToLoadInput,
                         shoulderPriority: diagShoulderRisk || undefined,
                         bench: benchInput,
                         equipment: profileSnapshot.equipment,
@@ -6990,6 +7053,12 @@ export function ArmAutoConstructor() {
                         competitionPriority: src.priority,
                         cycleId: yearSuggest ? src.suggestedCycleId : undefined,
                         cycleConsent: yearSuggest ? true : undefined,
+                        sparring:
+                          proSpar === 'off'
+                            ? undefined
+                            : { intensityPct: Number(proSpar) as any, partnerDeltaKg: parseFloat(proSparDelta) || 0 },
+                        forMode: cycFor || undefined,
+                        forSpecialization: cycFor ? (cycForSpec as any) : undefined,
                         // 01.12.2026: вычисленный перенос сериализуем в persisted-план;
                         // пустой workMax не пишем — он отключил бы штатный перенос
                         // buildAnnualPlan (§5 P2) для блоков без профильных максимумов.

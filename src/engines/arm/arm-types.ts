@@ -128,6 +128,16 @@ export interface ArmWorkingAngle {
   direction: ArmWorkingDirection;
 }
 
+/** Верхние границы возврата к нагрузке (результат resolveArmReturnToLoad, практика/эвристика;
+ *  не медицинское назначение). Применяются к плану при передаче в ArmBuilderInput.returnToLoad. */
+export interface ArmReturnToLoadApply {
+  phase: 'hold' | 'isometric' | 'low_load' | 'build' | 'return' | 'load';
+  allowed: boolean;
+  maxLoadPct: number;
+  minRir: number;
+  maxHoldSeconds: number;
+}
+
 export interface ArmBuilderInput {
   discipline: ArmDiscipline;
   patternId: string;
@@ -274,6 +284,13 @@ export interface ArmBuilderInput {
   rotationMode?: boolean;
   /** P1-8: готовность (из UI PRO-7) — red делает первую неделю разгрузочной. */
   readinessStatus?: 'green' | 'yellow' | 'red' | 'unknown';
+  /** Opt-in: жёлтая готовность применяет практику авторегуляции к неделе 1
+   *  (объём ×0.85, RIR+1; arm-diary-autoreg sRPE≥8/velocity loss 20–29 — практика, не мед. норма). */
+  readinessAutoApply?: boolean;
+  /** Возврат к нагрузке (resolveArmReturnToLoad): верхние границы веса/RIR/холда на все недели. */
+  returnToLoad?: ArmReturnToLoadApply;
+  /** Opt-in: канонические ARM-мышцы, для которых MEV-floor добивает 0-сетовые недели. */
+  mevFloorZeroMuscles?: string[];
   /** P1-9: интенсификационные техники гипертрофии (drop-set на памп-изоляции). */
   intensityTechniques?: boolean;
   /** P1-10: недельные чек-ины — боль ≥4 две недели → разгрузка, вес-тренд в rationale. */
@@ -483,6 +500,10 @@ export interface ArmPlan {
     recoveryWeek: number | null;
     skippedReason?: string;
   }>;
+  /** Применённая практика авторегуляции по жёлтой готовности (opt-in readinessAutoApply). */
+  readinessAdjustment?: { status: string; volumeMult: number; rirShift: number; applied: boolean };
+  /** Верхние границы возврата к нагрузке, применённые к плану (если передан returnToLoad). */
+  returnToLoadApplied?: ArmReturnToLoadApply & { applied: boolean };
 }
 
 export interface ArmValidationResult {

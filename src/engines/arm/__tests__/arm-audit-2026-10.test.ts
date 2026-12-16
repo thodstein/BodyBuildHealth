@@ -596,11 +596,13 @@ describe('UI-конструктор (source-guard)', () => {
   });
   it('годовые блоки несут профиль-патч + goal + sex', () => {
     expect(ui.text).toMatch(/\.\.\.armBuilderProfilePatch\(profileSnapshot\)/);
-    const yearIdx = ui.text.indexOf('const res: any[] = []');
+    const yearIdx = ui.text.indexOf('const configs = (yearBlocks');
     expect(yearIdx).toBeGreaterThan(0);
-    const yearSrc = ui.text.slice(yearIdx, yearIdx + 1600);
+    const yearSrc = ui.text.slice(yearIdx, yearIdx + 2400);
+    expect(yearSrc).toContain('...armBuilderProfilePatch(profileSnapshot)');
     expect(yearSrc).toContain('goal,');
     expect(yearSrc).toContain('sex: profileSnapshot.sex');
+    expect(ui.text.indexOf('buildArmYearAsync(')).toBeGreaterThan(yearIdx);
   });
   it('стартовый вес плоской пирамиды — отдельное поле (не результат лестницы)', () => {
     expect(ui.text).toContain('cycFlatW');
@@ -616,7 +618,7 @@ describe('UI-конструктор (source-guard)', () => {
   it('восстановление варианта несёт сплит/хват/PED/флаги цикла', () => {
     const idx = ui.text.indexOf('const restoreUiFromSnapshot');
     expect(idx).toBeGreaterThan(0);
-    const src = ui.text.slice(idx, idx + 4200);
+    const src = ui.text.slice(idx, idx + 6500);
     expect(src).toContain('setPatternId');
     expect(src).toContain('setGripFocus');
     expect(src).toContain('setPedDoses');

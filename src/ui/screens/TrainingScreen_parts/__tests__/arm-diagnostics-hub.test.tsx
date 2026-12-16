@@ -409,6 +409,7 @@ describe('ArmDiagnosticsHub PRO', () => {
   });
 
   it('P5: red-flags стоп + press-гейт новичка', () => {
+    localStorage.setItem('he_arm_consent_v1', '1');
     render(<ArmDiagnosticsHub />);
     fireEvent.click(screen.getByText('Острая боль'));
     expect(document.body.textContent).toContain('🔴 Стоп');

@@ -279,7 +279,7 @@ describe('MacrocyclePanel — слоты циклов на пик (карточ�
     expect(buildMacroPrintHtml(macro)).toContain('Макроцикл: 12 нед');
   });
 
-  it('«🖨 Печать макроцикла» открывает окно печати со сводкой', () => {
+  it('«🖨 Печать макроцикла» открывает окно печати со сводкой', async () => {
     const write = vi.fn();
     const close = vi.fn();
     const focus = vi.fn();
@@ -291,6 +291,7 @@ describe('MacrocyclePanel — слоты циклов на пик (карточ�
     render(<MacrocyclePanel level="advanced" goal="bodybuilding" onApplyCycle={() => {}} />);
 
     fireEvent.click(screen.getByText('🖨 Печать макроцикла'));
+    await waitFor(() => expect(screen.getByText('💾 Сохранено')).toBeTruthy());
     expect(openSpy).toHaveBeenCalled();
     expect(write.mock.calls[0][0]).toContain('Макроцикл: 12 нед');
     expect(close).toHaveBeenCalled();

@@ -2,9 +2,9 @@
  * arm-finalize.engine.ts — 12 пассов финализации арм-плана.
  * Зеркало bb-finalize.engine.ts.
  */
-import type { ArmPlan, ArmExercise } from './arm-types';
+import type { ArmPlan, ArmExercise, ArmReturnToLoadApply } from './arm-types';
 import { ARM_MUSCLES } from './arm-types';
-import { ruCount, RU_EXERCISES } from '../ru-plural';
+import { ruCount, RU_EXERCISES, RU_SETS } from '../ru-plural';
 import { getArmLandmarks } from './arm-volume-landmarks.engine';
 import { perExerciseCap, aggregateArmVolume, sessionLimitsForArm, armWeeklyVolumeFor } from './arm-volume.engine';
 import { getArmCycle } from './arm-cycle-library.engine';
@@ -20,7 +20,7 @@ import { isArmTendonMuscle } from './arm-tendon-sets.engine';
 import { applyArmTradeoffToPlan } from './arm-tradeoff.engine';
 import { ARM_MUSCLE_SG } from './arm-day-types';
 import { ARM_EXERCISES } from '../../core/exercise-catalog-arm';
-import { armEquipmentAllows } from './arm-builder.engine';
+import { armEquipmentAllows, applyArmReturnToLoadCapsToPlan } from './arm-builder.engine';
 import { hookVolumeOf, isHookVolumeExercise } from './arm-pro5-safety.engine';
 import { injectArmTestWeek } from './arm-test-week.engine';
 import { applyArmTechniqueCurriculum } from './arm-technique-curriculum.engine';
@@ -681,14 +681,48 @@ export function armIndirectOverflowWarnings(plan: ArmPlan, level: string): strin
  * замены в сессию, где есть место по лимиту. Делод/тейпер/пик не трогаются
  * (низкий объём там — цель, а не дефицит).
  */
+/** Дефолтный диапазон повторов для MEV-floor без донора в неделе — как repsFor
+ *  билдера для характера 'памп' (session character без донора = 'памп'). */
+function defaultArmMevRepsRange(muscle: string): [number, number] {
+  if (muscle === 'shoulder_stab') return [12, 20];
+  if (muscle === 'side_pressure') return [8, 12];
+  if (['grip_support', 'grip_pinch', 'grip_crush'].includes(muscle)) return [8, 12];
+  if (['wrist_flexors', 'pronators', 'supinators', 'risers'].includes(muscle)) return [12, 20];
+  return [10, 15];
+}
+
 function ensureMevFloor(plan: ArmPlan, level: string): void {
   if ((plan as any)._mevFloorApplied) return;
   (plan as any)._mevFloorApplied = true;
   const snap: any = plan.inputSnapshot || {};
   const restrictions: string[] = Array.isArray(snap.mobilityRestrictions) ? snap.mobilityRestrictions : [];
   const equipment: string[] = Array.isArray(snap.equipment) ? snap.equipment : [];
+  const excludedExercises = new Set<string>(
+    (Array.isArray(snap.excludedExercises) ? snap.excludedExercises : [])
+      .map((id: any) =>
+        String(id ?? '')
+          .trim()
+          .toLowerCase(),
+      )
+      .filter(Boolean),
+  );
   const injuries = snap.injuries;
+  // Opt-in allowlist 0-сетовых мышц (канонические ARM-мышцы): без поля — старое
+  // поведение (cur<=0 → skip), с полем — добиваем floor через фазу 2.
+  const zeroFloorAllow = new Set<string>(
+    Array.isArray(snap.mevFloorZeroMuscles)
+      ? snap.mevFloorZeroMuscles
+          .map((m: any) =>
+            String(m ?? '')
+              .trim()
+              .toLowerCase(),
+          )
+          .filter((m: string) => (ARM_MUSCLES as readonly string[]).includes(m))
+      : [],
+  );
   let addedSets = 0;
+  const zeroFloorAddedMuscles = new Set<string>();
+  let zeroFloorAddedSets = 0;
   // Мышцы, которым даже второй слот/расширение не дали добрать floor: честная
   // строка считается ПОСЛЕ всех объёмо-меняющих пассов (см. финал finalizeArmPlan),
   // иначе причина «канон сессии» врёт, когда срез сделал hook-кап/rebalance.
@@ -719,7 +753,7 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
     // Фаза 1 — расширяем существующие упражнения мышцы до per-exercise cap.
     // Кандидатов на второе упражнение собираем отдельно: слотов сессии мало
     // (канон 6 упражнений), поэтому в фазу 2 они пойдут по величине остатка.
-    const pendingSecond: Array<{ mus: string; need: number }> = [];
+    const pendingSecond: Array<{ mus: string; need: number; zeroStart: boolean }> = [];
     for (const mus of ARM_MUSCLES) {
       if (tendonBudgetExceeded && isArmTendonMuscle(mus)) continue;
       if (tradeoffIndirect.has(mus)) continue;
@@ -728,7 +762,9 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
       const mrv = Number(plan.mrvByMuscle?.[mus] ?? lm.mrv);
       const floor = Math.round(Math.min(lm.mev, target > 0 ? target : lm.mev, mrv) * scale);
       const cur = totals[mus] || 0;
-      if (floor <= 0 || cur <= 0 || cur >= floor) continue;
+      const zeroOptIn = cur === 0 && zeroFloorAllow.has(mus);
+      if (floor <= 0 || cur >= floor) continue;
+      if (cur <= 0 && !zeroOptIn) continue;
       if (armInjuryVolumeFactor(injuries, mus) <= 0) continue;
       // Травма — тот же множитель, что в enforceInputSafety: иначе «добивка до
       // MEV» возвращала бы травмированной мышце полный минимум.
@@ -764,7 +800,7 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
         }
         if (need <= 0) break;
       }
-      if (need > 0) pendingSecond.push({ mus, need });
+      if (need > 0) pendingSecond.push({ mus, need, zeroStart: zeroOptIn });
     }
     // 2) второе упражнение той же группы замены — в самую короткую сессию с местом.
     // Сначала мышцы с наибольшим остатком: слот упражнения — дефицитный ресурс,
@@ -774,7 +810,7 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
     pendingSecond.sort(
       (a, b) => b.need - a.need || ARM_MUSCLES.indexOf(a.mus as any) - ARM_MUSCLES.indexOf(b.mus as any),
     );
-    for (const { mus, need: pendingNeed } of pendingSecond) {
+    for (const { mus, need: pendingNeed, zeroStart } of pendingSecond) {
       let need = pendingNeed;
       const groups = ARM_MUSCLE_SG[mus] || [];
       // Частота ≥2 (аудит 2026-11, P0-3): сначала пробуем сессию, где мышцы ещё НЕТ —
@@ -800,6 +836,7 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
         // каждую неделю (12 недель → 7 разных молотов).
         const pool = ARM_EXERCISES.filter((e) => {
           if (usedHere.has(e.id)) return false;
+          if (excludedExercises.has(String(e.id || '').toLowerCase())) return false;
           const sg = String(e.substitutionGroup || '').toLowerCase();
           const mp = String(e.movementPattern || '').toLowerCase();
           if (!groups.some((g) => sg === g || sg.includes(g) || mp.includes(g))) return false;
@@ -829,7 +866,9 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
                 : 'tool';
         const external = mode === 'tool' || mode === 'isometric';
         const setsCount = sets;
-        const repsRange: [number, number] = tplIsIso ? [1, 1] : donor?.repsRange || [10, 15];
+        // Без донора в неделе (0-сетовая мышца из opt-in allowlist) — безопасный
+        // шаблон: характер 'памп', reps по builder-практике этой мышцы, вес 0.
+        const repsRange: [number, number] = tplIsIso ? [1, 1] : donor?.repsRange || defaultArmMevRepsRange(mus);
         const repsValue = tplIsIso ? 1 : repsRange[0];
         const holdSec = tplIsIso ? Number((donor as any)?.holdSeconds) || 10 : undefined;
         const workSets = Array.from({ length: setsCount }, () =>
@@ -838,9 +877,14 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
                 ...baseSet,
                 rir: Math.min(5, (Number(baseSet.rir) || 0) + 1),
                 weight: external ? baseSet.weight : 0,
-                ...(tplIsIso ? { reps: repsValue, holdSeconds: holdSec } : {}),
+                ...(tplIsIso ? { reps: repsValue, holdSeconds: holdSec, technique: 'isometric' as const } : {}),
               }
-            : { reps: repsValue, rir: 3, weight: 0, ...(tplIsIso ? { holdSeconds: holdSec } : {}) },
+            : {
+                reps: repsValue,
+                rir: 3,
+                weight: 0,
+                ...(tplIsIso ? { holdSeconds: holdSec, technique: 'isometric' as const } : {}),
+              },
         );
         // Тяжёлое упражнение с весом получает такую же разминочную рампу, как в
         // билдере: иначе добавка MEV ломает контракт «у всех тяжёлых есть разминка».
@@ -868,6 +912,10 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
         });
         totals[mus] += sets;
         addedSets += sets;
+        if (zeroStart) {
+          zeroFloorAddedMuscles.add(mus);
+          zeroFloorAddedSets += sets;
+        }
         need -= sets;
       }
     }
@@ -875,6 +923,11 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
   if (addedSets > 0) {
     plan.rationale.push(
       `MEV-floor: +${ruCount(addedSets, RU_EXERCISES)} — добор мышц, которым per-exercise cap не давал дойти до минимума (не в делоде/тейпере).`,
+    );
+  }
+  if (zeroFloorAddedSets > 0) {
+    plan.rationale.push(
+      `MEV-floor (opt-in 0-сетовые мышцы): ${Array.from(zeroFloorAddedMuscles).join(', ')} — +${ruCount(zeroFloorAddedSets, RU_SETS)} по явному allowlist mevFloorZeroMuscles (практика/эвристика, капы слота/сессии учтены).`,
     );
   }
 }
@@ -1163,6 +1216,17 @@ export function finalizeArmPlan(plan: ArmPlan, opts?: { level?: string; tableRat
   dedupeAngles(plan);
   injectTendonConditioning(plan, level);
   enforceInputSafety(plan);
+  // Возврат к нагрузке: финализатор добавляет упражнения (flex/ext, MEV-floor,
+  // тест-неделя) и переставляет холды — caps переприменяем идемпотентно, чтобы
+  // финальный план не нарушал вес/RIR/холд (без returnToLoad — no-op).
+  try {
+    const snapRt = (plan.inputSnapshot as any)?.returnToLoad as ArmReturnToLoadApply | undefined;
+    if (snapRt && typeof snapRt === 'object') {
+      applyArmReturnToLoadCapsToPlan(plan, snapRt);
+    }
+  } catch {
+    /* caps возврата уже применены билдером; финализатор не должен падать */
+  }
   // P1-6: эффективный объём (прямой+косвенный) в MRV-контроле — warning (идемпотентно).
   try {
     if (!(plan as any)._indirectChecked) {

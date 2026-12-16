@@ -207,6 +207,38 @@
   и без фактического снятия сетов (direct 4, target 5) — MEV-floor его не добивает.
 - **`arm-a11y-dialogs`**: тест Tab/Shift+Tab с фокусом на контейнере диалога.
 
+### 5.5. Волна 3 «топ-уровень» (2026-12-17)
+
+- **Worker/async год**: `arm-build-worker-handler.ts` (`runArmYearTask` — тот же
+  последовательный цикл `nextArmWorkMax` → `buildArmBlock`), `arm-build.worker.ts`,
+  `arm-build-async.ts` (`buildArmYearAsync`, timeout 30с, sync-fallback в
+  jsdom/без Worker/при ошибке/таймауте/DataCloneError) + `arm-build-async.test.ts`;
+  конструктор собирает год через async-путь, поведение синхронного пути
+  эквивалентно.
+- **Конструктор**: `strictDays` влияет на дефолтный выбор/подсветку сплита; restore
+  `sparring`/`forSpecialization`/`clearedWorkMax`; годовые конфиги несут
+  `sparring`/`forMode`/`forSpecialization`; `returnToLoad` передаётся только при
+  явно введённых `proClearDays` (P0 review — иначе дефолтный план получал hold 0%),
+  после hub-инъекций капы повторно применяются (`applyArmReturnToLoadCapsToPlan`).
+- **Движки**: жёлтая готовность (opt-in `readinessAutoApply`) — агрегатное снижение
+  объёма недели 1 к ×0.85 (round-robin по сетам, ≥1 сет, фактический `volumeMult`,
+  RIR+1 кап 5, практика `arm-diary-autoreg`), красная — без изменений; return-to-load
+  капы весов (floor_to_0.5, bodyweight/band/0 пропуск)/RIR/холдов по фазам +
+  метаданные/rationale, экспортированный идемпотентный helper; `labWarnings` в
+  rationale; opt-in `mevFloorZeroMuscles` (учитывает `excludedExercises`, iso
+  `technique:'isometric'`); год прокидывает новые поля и `sparring`.
+- **MacrocyclePanel ARM-хром**: экспорт через `core/apk-share`, честные copy
+  (`copied`/«Отправлено») и save (ошибка при quota) тосты, `PopupSelect`/`role=switch`
+  44px, control-popup a11y (aria-modal/labelledby/Escape/Tab-трап/return/Android back),
+  ARM-кнопки 44px, ARM-секция без raw accent hex.
+- **Карты/хаб**: `ArmGripCard`/`ArmTechniqueCard` — consent-гейт чтения/записи,
+  сохранение очищенных полей, flush debounce при unmount; ключи карт в
+  `clearArmHealthStorage()` (wipe/повторное согласие/кросс-хаб); честные ошибки
+  сохранения red-flags/сценариев; `arm-apk-controls` расширен на
+  annotations/rulebook/video-tracker + consent-импорт карт.
+- **Проверки**: движки 135/1754, annual 8/142, UI 44/375, `verify:apk-design` OK;
+  reviewer: 1-й проход fix-first → фиксы → 2-й проход **Ship** (без блокеров).
+
 ## 6. Осознанные границы
 
 - SFR/персональный SFR, female-layer, contest-prep вода/натрий/углеводы, BFR/DC/методы BB —

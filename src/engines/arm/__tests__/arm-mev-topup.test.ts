@@ -363,3 +363,138 @@ describe('MEV-floor фаза 2: band/bodyweight без веса, iso/hold — с
     ).toBe(true);
   });
 });
+
+describe('MEV-floor opt-in: 0-сетовые мышцы по allowlist mevFloorZeroMuscles', () => {
+  const ZERO_MUSCLE = 'ulnar_deviators';
+  const effectiveFloor = (plan: any, week: any, muscle: string): number => {
+    const lm = getArmLandmarks('intermediate', muscle);
+    const target = Number(plan.volumeTargets?.[muscle]?.targetSets ?? 0);
+    const mrv = Number(plan.mrvByMuscle?.[muscle] ?? lm.mrv);
+    const scaleRaw = Number(week.weekMult);
+    const scale = Number.isFinite(scaleRaw) && scaleRaw > 0 ? scaleRaw : 1;
+    return Math.round(Math.min(lm.mev, target > 0 ? target : lm.mev, mrv) * scale);
+  };
+
+  it('без allowlist 0-сетовая мышца остаётся 0 (поведение не меняется)', () => {
+    const plan: any = make();
+    expect(weekSets(plan, 1, ZERO_MUSCLE)).toBe(0);
+    expect(plan.weeks.every((wk: any) => weekSets(plan, wk.week, ZERO_MUSCLE) === 0)).toBe(true);
+    expect(
+      plan.weeks
+        .flatMap((wk: any) => wk.sessions)
+        .flatMap((s: any) => s.exercises)
+        .some((e: any) => e.provenanceSource === 'arm-finalize:mev-floor' && e.muscle === ZERO_MUSCLE),
+    ).toBe(false);
+    expect(plan.rationale.some((l: string) => l.includes('opt-in 0-сетовые мышцы'))).toBe(false);
+  });
+
+  it('с allowlist мышца получает ≥ min(floor, кап сессии) в рабочих неделях и держит инварианты', () => {
+    const plan: any = make({ mevFloorZeroMuscles: [ZERO_MUSCLE] });
+    const addedByWeek: Record<number, number> = {};
+    for (const wk of plan.weeks) {
+      const added = wk.sessions
+        .flatMap((s: any) => s.exercises)
+        .filter((e: any) => e.muscle === ZERO_MUSCLE && e.provenanceSource === 'arm-finalize:mev-floor');
+      addedByWeek[wk.week] = added.reduce((a: number, e: any) => a + e.sets, 0);
+    }
+    let checkedWeeks = 0;
+    for (const wk of plan.weeks) {
+      if (!activeWeek(wk)) {
+        expect(addedByWeek[wk.week], `Н${wk.week}: делод/тейпер/пик не добиваем`).toBe(0);
+        continue;
+      }
+      const floor = effectiveFloor(plan, wk, ZERO_MUSCLE);
+      const got = weekSets(plan, wk.week, ZERO_MUSCLE);
+      // В каждой рабочей неделе 0-сетовая мышца добивается в пределах floor;
+      // сессионные капы/слоты могут ограничить добор (проверяем отдельно ниже).
+      expect(floor, `Н${wk.week}: floor > 0`).toBeGreaterThan(0);
+      expect(addedByWeek[wk.week], `Н${wk.week}: добавка > 0`).toBeGreaterThan(0);
+      expect(addedByWeek[wk.week], `Н${wk.week}: добавка ≤ floor`).toBeLessThanOrEqual(floor);
+      expect(got, `Н${wk.week}: 0-сетовая мышца добита до floor (капы не связали)`).toBeGreaterThanOrEqual(floor);
+      checkedWeeks++;
+    }
+    expect(checkedWeeks).toBeGreaterThan(0);
+    expect(
+      plan.rationale.some((l: string) => l.includes('MEV-floor (opt-in 0-сетовые мышцы)') && l.includes(ZERO_MUSCLE)),
+    ).toBe(true);
+
+    // Новые упражнения — безопасный шаблон: только из каталога, вес 0,
+    // sets===workSets.length, происхождение то же.
+    const addedExs = plan.weeks
+      .flatMap((wk: any) => wk.sessions)
+      .flatMap((s: any) => s.exercises)
+      .filter((e: any) => e.muscle === ZERO_MUSCLE && e.provenanceSource === 'arm-finalize:mev-floor');
+    expect(addedExs.length).toBeGreaterThan(0);
+    for (const ex of addedExs) {
+      expect(ex.sets).toBe(ex.workSets.length);
+      expect(ex.sets).toBeGreaterThanOrEqual(1);
+      expect(ex.workSets.every((ws: any) => ws.weight === 0)).toBe(true);
+      expect(ex.loadMode).toBeTruthy();
+      expect(ex.repsRange[0]).toBeGreaterThan(0);
+      expect(ex.repsRange[1]).toBeGreaterThanOrEqual(ex.repsRange[0]);
+    }
+    // Инварианты плана: лимиты сессии/капы/MRV (общий helper MEV-floor теста).
+    checkInvariants(plan);
+  });
+
+  it('с allowlist уважает injury/equipment guard (нет безопасного шаблона — остаётся 0)', () => {
+    const injured: any = make({
+      mevFloorZeroMuscles: [ZERO_MUSCLE],
+      injuries: [{ muscle: ZERO_MUSCLE, exclude: true }],
+    });
+    expect(injured.weeks.every((wk: any) => weekSets(injured, wk.week, ZERO_MUSCLE) === 0)).toBe(true);
+
+    // С equipment только grip_tool ни одно упражнение ulnar_deviators не проходит фильтр.
+    const noEquip: any = make({
+      mevFloorZeroMuscles: [ZERO_MUSCLE],
+      equipment: ['grip_tool'],
+    });
+    expect(noEquip.weeks.every((wk: any) => weekSets(noEquip, wk.week, ZERO_MUSCLE) === 0)).toBe(true);
+  });
+
+  it('excludedExercises: исключённый из каталога шаблон не добавляется в MEV-floor', () => {
+    // ulnar_deviators: канонические id каталога — ulnar_dev и ulnar_dev_heavy.
+    const oneExcluded: any = make({
+      mevFloorZeroMuscles: [ZERO_MUSCLE],
+      excludedExercises: ['ulnar_dev_heavy'],
+    });
+    const addedOne = oneExcluded.weeks
+      .flatMap((wk: any) => wk.sessions)
+      .flatMap((s: any) => s.exercises)
+      .filter((e: any) => e.muscle === ZERO_MUSCLE && e.provenanceSource === 'arm-finalize:mev-floor');
+    expect(addedOne.length).toBeGreaterThan(0);
+    expect(addedOne.some((e: any) => e.exerciseId === 'ulnar_dev_heavy')).toBe(false);
+    expect(addedOne.some((e: any) => e.exerciseId === 'ulnar_dev')).toBe(true);
+
+    const allExcluded: any = make({
+      mevFloorZeroMuscles: [ZERO_MUSCLE],
+      excludedExercises: ['ulnar_dev', 'ulnar_dev_heavy'],
+    });
+    expect(allExcluded.weeks.every((wk: any) => weekSets(allExcluded, wk.week, ZERO_MUSCLE) === 0)).toBe(true);
+  });
+
+  it('MEV-floor iso/hold шаблон: workSets technique:"isometric", isStatic/holdSeconds/repsRange согласованы', () => {
+    // grip_crush в armwrestling не идёт в билдер (0 сетов), но allowlist его добивает;
+    // пул содержит iso-шаблон silver_bullet_hold (week 1 % 6 = 1).
+    const plan: any = make({ mevFloorZeroMuscles: ['grip_crush'] });
+    const added = plan.weeks
+      .flatMap((wk: any) => wk.sessions)
+      .flatMap((s: any) => s.exercises)
+      .filter((e: any) => e.muscle === 'grip_crush' && e.provenanceSource === 'arm-finalize:mev-floor');
+    expect(added.length).toBeGreaterThan(0);
+    const isoExs = added.filter((e: any) => e.isStatic === true || /iso|hold/i.test(String(e.exerciseId || '')));
+    expect(isoExs.length).toBeGreaterThan(0);
+    for (const ex of isoExs) {
+      expect(ex.isStatic).toBe(true);
+      expect(ex.repsRange).toEqual([1, 1]);
+      expect(Number(ex.holdSeconds)).toBeGreaterThan(0);
+      expect(ex.sets).toBe(ex.workSets.length);
+      for (const ws of ex.workSets) {
+        expect(ws.reps).toBe(1);
+        expect(ws.technique).toBe('isometric');
+        expect(Number(ws.holdSeconds)).toBeGreaterThan(0);
+      }
+    }
+    checkInvariants(plan);
+  });
+});

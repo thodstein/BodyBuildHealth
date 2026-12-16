@@ -37,7 +37,7 @@ vi.mock('../../../../core/data-link', async (importOriginal) => {
 });
 
 import { ArmAutoConstructor } from '../ArmAutoConstructor';
-import { buildArmPlan } from '../../../../engines/arm/arm-builder.engine';
+import { applyArmReturnToLoadCapsToPlan, buildArmPlan } from '../../../../engines/arm/arm-builder.engine';
 import { finalizeArmPlan } from '../../../../engines/arm/arm-finalize.engine';
 
 const SRC = fs.readFileSync(path.resolve(__dirname, '..', 'ArmAutoConstructor.tsx'), 'utf8');
@@ -317,5 +317,313 @@ describe('ARM constructor: persisted годовой блок сохраняет 
     const persisted = src.slice(at, at + 4500);
     expect(persisted).toContain('planStartWeek: planStartDate || undefined');
     expect(persisted).toContain('competitionDate: proDate || undefined');
+  });
+});
+
+function makeBasePlan(inputOverrides: Record<string, any> = {}) {
+  return finalizeArmPlan(
+    buildArmPlan({
+      discipline: 'armwrestling',
+      patternId: 'arm_4_upper_lower',
+      level: 'intermediate',
+      goal: 'strength',
+      technique: 'balanced',
+      weeks: 4,
+      ...inputOverrides,
+    } as any),
+    { level: 'intermediate' },
+  ) as any;
+}
+
+function seedSavedPlan(inputOverrides: Record<string, any> = {}) {
+  const base = makeBasePlan();
+  const saved = {
+    ...base,
+    inputSnapshot: {
+      ...base.inputSnapshot,
+      discipline: 'armwrestling',
+      level: 'intermediate',
+      goal: 'strength',
+      technique: 'balanced',
+      gripFocus: 'support',
+      daysPerWeek: 5,
+      weeks: 4,
+      patternId: undefined,
+      ...inputOverrides,
+    },
+  };
+  localStorage.setItem('he_arm_last_plan', JSON.stringify(saved));
+  return saved;
+}
+
+describe('ARM constructor: strictDays согласован с показанным списком', () => {
+  const firstSplitName = () =>
+    (document.querySelector('[data-arm="split-list"] .ad-split-name')?.textContent || '').trim();
+
+  it('strictDays переключает лучший/собираемый сплит на отфильтрованный', async () => {
+    seedSavedPlan({ strictDays: false });
+    render(<ArmAutoConstructor />);
+    fireEvent.click(screen.getByRole('button', { name: '4 Сплит и цикл' }));
+    expect(firstSplitName()).toContain('Rolling 3/1');
+
+    fireEvent.click(screen.getByRole('switch', { name: /Только точная частота/ }));
+    expect(firstSplitName()).toContain('Арм 5×/нед — PRO специализация');
+    fireEvent.click(screen.getByText('⚡ Собрать план'));
+    await screen.findByText(/План собран/, {}, { timeout: 60000 });
+    const plan = savedPlanFromStorage();
+    expect(plan.pattern.id).toBe('arm_5_specialized');
+    expect(plan.inputSnapshot.strictDays).toBe(true);
+    expect(plan.inputSnapshot.patternId).toBe('arm_5_specialized');
+  }, 60000);
+
+  it('явный выбор карточки важнее strictDays-лучшего', async () => {
+    seedSavedPlan({ strictDays: false });
+    render(<ArmAutoConstructor />);
+    fireEvent.click(screen.getByRole('button', { name: '4 Сплит и цикл' }));
+    fireEvent.click(screen.getByText(/Гибрид 4× —/));
+    fireEvent.click(screen.getByText('⚡ Собрать план'));
+    await screen.findByText(/План собран/, {}, { timeout: 60000 });
+    expect(savedPlanFromStorage().pattern.id).toBe('hybrid_4_arm_pl');
+  }, 60000);
+});
+
+describe('ARM constructor: restore спарринга и ФОР-домена', () => {
+  it('спарринг, партнёр Δ и forSpecialization восстанавливаются и пересобираются', async () => {
+    seedSavedPlan({
+      sparring: { intensityPct: 90, partnerDeltaKg: 5 },
+      forMode: true,
+      forSpecialization: 'pinch',
+    });
+    render(<ArmAutoConstructor />);
+    fireEvent.click(screen.getByRole('button', { name: '2 Атлет' }));
+    openSec(/PRO: старт WAF/);
+    expect(screen.getByRole('button', { name: '90% контроль' }).getAttribute('aria-pressed')).toBe('true');
+    expect((screen.getByLabelText(/Партнёр Δ/) as HTMLInputElement).value).toBe('5');
+
+    fireEvent.click(screen.getByRole('button', { name: '4 Сплит и цикл' }));
+    openSec(/Именной цикл/);
+    expect(screen.getByRole('switch', { name: /ФОР-7/ }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('button', { name: /ФОР-домен: Щипок/ })).toBeTruthy();
+    fireEvent.click(screen.getByText('⚡ Собрать план'));
+    await screen.findByText(/План собран/, {}, { timeout: 60000 });
+    const snap = savedPlanFromStorage().inputSnapshot;
+    expect(snap.sparring).toEqual({ intensityPct: 90, partnerDeltaKg: 5 });
+    expect(snap.forMode).toBe(true);
+    expect(snap.forSpecialization).toBe('pinch');
+  }, 60000);
+});
+
+describe('ARM constructor: очищенный workMax переживает reload', () => {
+  it('clearedWorkMax в снапшоте и restore не дают профилю воскресить максимум', async () => {
+    linkState.linked = {
+      profile: { settings: { training: { workMax: { wrist_flexors: 80, pronators: 60 } } } },
+      labAnalysis: null,
+    } as any;
+    const first = render(<ArmAutoConstructor />);
+    fireEvent.click(screen.getByRole('button', { name: '2 Атлет' }));
+    openSec(/Рабочие максимумы/);
+    const wrist = screen.getByLabelText(/Кисть \(кг\)/) as HTMLInputElement;
+    fireEvent.change(wrist, { target: { value: '80' } });
+    fireEvent.change(wrist, { target: { value: '' } });
+    await buildPlan(4);
+    const plan1 = savedPlanFromStorage();
+    expect(plan1.inputSnapshot.workMax.wrist_flexors).toBeUndefined();
+    expect(plan1.inputSnapshot.workMax.pronators).toBe(60);
+    expect(plan1.inputSnapshot.clearedWorkMax).toContain('wrist_flexors');
+
+    first.unmount();
+    render(<ArmAutoConstructor />);
+    fireEvent.click(screen.getByRole('button', { name: '2 Атлет' }));
+    openSec(/Рабочие максимумы/);
+    expect((screen.getByLabelText(/Кисть \(кг\)/) as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText(/Пронация \(кг\)/) as HTMLInputElement).value).toBe('60');
+    await buildPlan(4);
+    const plan2 = savedPlanFromStorage();
+    expect(plan2.inputSnapshot.workMax.wrist_flexors).toBeUndefined();
+    expect(plan2.inputSnapshot.workMax.pronators).toBe(60);
+    expect(plan2.inputSnapshot.clearedWorkMax).toContain('wrist_flexors');
+  }, 60000);
+
+  it('старый снапшот без clearedWorkMax: ключ профиля вне workMax снапшота считается очищенным', () => {
+    linkState.linked = {
+      profile: { settings: { training: { workMax: { wrist_flexors: 80, pronators: 60 } } } },
+      labAnalysis: null,
+    } as any;
+    const base = makeBasePlan({ workMax: { pronators: 60 } });
+    localStorage.setItem(
+      'he_arm_last_plan',
+      JSON.stringify({ ...base, inputSnapshot: { ...base.inputSnapshot, workMax: { pronators: 60 } } }),
+    );
+    render(<ArmAutoConstructor />);
+    fireEvent.click(screen.getByRole('button', { name: '2 Атлет' }));
+    openSec(/Рабочие максимумы/);
+    expect((screen.getByLabelText(/Кисть \(кг\)/) as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText(/Пронация \(кг\)/) as HTMLInputElement).value).toBe('60');
+  });
+});
+
+function positiveWeights(plan: any): number[] {
+  const out: number[] = [];
+  for (const wk of plan?.weeks || []) {
+    for (const sess of wk.sessions || []) {
+      for (const ex of sess.exercises || []) {
+        for (const ws of ex.workSets || []) {
+          const w = Number(ws.weight);
+          if (Number.isFinite(w) && w > 0) out.push(w);
+        }
+        for (const wu of ex.warmupSets || []) {
+          const load = Number((wu as any).load);
+          if (Number.isFinite(load) && load > 0) out.push(load);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+describe('ARM constructor: возврат к нагрузке только по явному вводу дней', () => {
+  it('по умолчанию: returnToLoad не уходит в план, веса положительные, нет caps/rationale', async () => {
+    linkState.linked = {
+      profile: {
+        settings: {
+          training: { workMax: { wrist_flexors: 80, pronators: 60, grip_support: 80 } },
+        },
+      },
+      labAnalysis: null,
+    } as any;
+    render(<ArmAutoConstructor />);
+    await buildPlan(4);
+    const plan = savedPlanFromStorage();
+    expect(plan.inputSnapshot.returnToLoad).toBeUndefined();
+    expect(plan.returnToLoadApplied).toBeUndefined();
+    expect((plan.rationale || []).join(' ')).not.toContain('Возврат к нагрузке');
+    expect(positiveWeights(plan).length).toBeGreaterThan(0);
+  }, 60000);
+
+  it('«Безболевых дней» включает caps: веса ≤ workMax×maxLoadPct, есть rationale и returnToLoadApplied', async () => {
+    linkState.linked = {
+      profile: {
+        settings: {
+          training: { workMax: { wrist_flexors: 80, pronators: 60, grip_support: 80 } },
+        },
+      },
+      labAnalysis: null,
+    } as any;
+    render(<ArmAutoConstructor />);
+    await buildPlan(4);
+    fireEvent.click(screen.getByRole('button', { name: '6 Веса и качество' }));
+    const daysInput = document.querySelector("[aria-label='Безболевых дней']") as HTMLInputElement;
+    expect(daysInput, 'поле Безболевых дней').not.toBeNull();
+    fireEvent.change(daysInput, { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: '4 Сплит и цикл' }));
+    fireEvent.click(screen.getByText('⚡ Собрать план'));
+    await waitFor(() => expect(savedPlanFromStorage().returnToLoadApplied).toBeTruthy(), { timeout: 60000 });
+
+    const plan = savedPlanFromStorage();
+    const rt = plan.inputSnapshot.returnToLoad;
+    expect(rt).toBeTruthy();
+    expect(Number(rt.maxLoadPct)).toBeGreaterThan(0);
+    expect(plan.returnToLoadApplied.applied).toBe(true);
+    expect(plan.returnToLoadApplied.maxLoadPct).toBe(rt.maxLoadPct);
+    expect((plan.rationale || []).join(' ')).toContain('Возврат к нагрузке');
+
+    const wm = plan.inputSnapshot.workMax || {};
+    const capFor = (muscle: string): number | null => {
+      const base = Number(wm[muscle]) || 0;
+      if (!(base > 0)) return null;
+      return Math.floor(((base * Number(rt.maxLoadPct)) / 100) * 2 + 1e-9) / 2;
+    };
+    let checked = 0;
+    for (const wk of plan.weeks || []) {
+      for (const sess of wk.sessions || []) {
+        for (const ex of sess.exercises || []) {
+          if (ex.loadMode === 'bodyweight' || ex.loadMode === 'band') continue;
+          const cap = capFor(ex.muscle);
+          if (cap == null) continue;
+          for (const ws of ex.workSets || []) {
+            expect(Number(ws.weight)).toBeLessThanOrEqual(cap + 1e-6);
+            checked++;
+          }
+          for (const wu of ex.warmupSets || []) {
+            expect(Number((wu as any).load)).toBeLessThanOrEqual(cap + 1e-6);
+            checked++;
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+    expect(positiveWeights(plan).length).toBeGreaterThan(0);
+  }, 60000);
+});
+
+describe('ARM constructor: post-injection caps и годовые поля', () => {
+  it('source-guard: caps возврата применяются после инъекций и до refresh', () => {
+    const handleIdx = SRC.indexOf('const handleBuild = () => {');
+    expect(handleIdx).toBeGreaterThan(0);
+    const injectIdx = SRC.indexOf('injectArmliftCorrections(plan', handleIdx);
+    const capsIdx = SRC.indexOf('applyArmReturnToLoadCapsToPlan(plan, returnToLoadInput)', handleIdx);
+    const clearIdx = SRC.indexOf('const clearedWorkMax = Object.keys(workMaxEdit)', handleIdx);
+    expect(injectIdx).toBeGreaterThan(handleIdx);
+    expect(capsIdx).toBeGreaterThan(injectIdx);
+    expect(clearIdx).toBeGreaterThan(capsIdx);
+    expect(SRC).toContain(
+      "import { applyArmReturnToLoadCapsToPlan, buildArmPlan } from '../../../engines/arm/arm-builder.engine';",
+    );
+  });
+
+  it('applyArmReturnToLoadCapsToPlan ограничивает инъецированный тяжёлый вес и длинный холд', () => {
+    const plan: any = {
+      weeks: [
+        {
+          week: 1,
+          phase: 'accumulation',
+          sessions: [
+            {
+              day: 1,
+              exercises: [
+                {
+                  id: 'inj',
+                  name: 'Injected heavy',
+                  muscle: 'wrist_flexors',
+                  loadMode: 'tool',
+                  sets: 1,
+                  rir: 1,
+                  workSets: [{ reps: 6, weight: 200, rir: 1, holdSeconds: 90 }],
+                  warmupSets: [{ reps: 10, load: 120 }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      inputSnapshot: { workMax: { wrist_flexors: 80 } },
+    };
+    const apply = { phase: 'isometric' as const, allowed: true, maxLoadPct: 25, minRir: 3, maxHoldSeconds: 20 };
+    applyArmReturnToLoadCapsToPlan(plan, apply);
+    const ex = plan.weeks[0].sessions[0].exercises[0];
+    expect(ex.workSets[0].weight).toBe(20);
+    expect(ex.workSets[0].rir).toBe(3);
+    expect(ex.workSets[0].holdSeconds).toBe(20);
+    expect(ex.warmupSets[0].load).toBe(20);
+    expect(plan.returnToLoadApplied).toEqual({ ...apply, applied: true });
+    // идемпотентность
+    applyArmReturnToLoadCapsToPlan(plan, apply);
+    expect(ex.workSets[0]).toEqual({ reps: 6, weight: 20, rir: 3, holdSeconds: 20 });
+  });
+
+  it('годовые превью и persisted-конфиг несут sparring/forMode/forSpecialization', () => {
+    const previewIdx = SRC.indexOf('const configs = (yearBlocks');
+    const persistedIdx = SRC.indexOf('plan = setAnnualBlockConfig(plan, targetKey, {');
+    expect(previewIdx).toBeGreaterThan(0);
+    expect(persistedIdx).toBeGreaterThan(previewIdx);
+    const persistEnd = SRC.indexOf('const outcome = buildAnnualPlan', persistedIdx);
+    const preview = SRC.slice(previewIdx, persistedIdx);
+    const persisted = SRC.slice(persistedIdx, persistEnd > persistedIdx ? persistEnd : persistedIdx + 6000);
+    for (const chunk of [preview, persisted]) {
+      expect(chunk).toContain("proSpar === 'off'");
+      expect(chunk).toContain('intensityPct: Number(proSpar)');
+      expect(chunk).toContain('forMode: cycFor || undefined');
+      expect(chunk).toContain('forSpecialization: cycFor ? (cycForSpec as any) : undefined');
+    }
   });
 });
