@@ -1,15 +1,22 @@
-import { UserRole, UserProfile, UnifiedSettings, getDefaultSettings } from "./types";
-import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
+import { UserRole, UserProfile, UnifiedSettings, getDefaultSettings } from './types';
+import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
 import { broadcastProfileChange } from './profile-events';
 import { activeSpaceSeed } from './data-space';
 
-const STORAGE_KEY = "he_profile_v2";
+const STORAGE_KEY = 'he_profile_v2';
 const MIGRATED_FLAG = 'he_profile_migrated_v2';
 const REMOVED_BIOSTACK_KEYS = [
-  'he_biostack_stacks_v2', 'he_biostack_active_idx', 'he_biostack_active',
-  'he_biostack_favorites', 'he_biostack_gate_cache', 'he_biostack_to_plan',
-  'he_biostack_compliance', 'he_biostack_start_date', 'he_biostack_tab',
-  'he_biostack_profile', 'he_biostack_reminders',
+  'he_biostack_stacks_v2',
+  'he_biostack_active_idx',
+  'he_biostack_active',
+  'he_biostack_favorites',
+  'he_biostack_gate_cache',
+  'he_biostack_to_plan',
+  'he_biostack_compliance',
+  'he_biostack_start_date',
+  'he_biostack_tab',
+  'he_biostack_profile',
+  'he_biostack_reminders',
 ];
 
 function cleanupRemovedBioStackStorage(): void {
@@ -36,90 +43,152 @@ const listeners: Set<ProfileListener> = new Set();
 /* ── Версионирование для granular подписок ── */
 let profileVersion = 0;
 const sectionVersions: Record<string, number> = {
-  personal: 0, training: 0, pharma: 0, health: 0,
-  nutrition: 0, lifestyle: 0, system: 0, goals: 0, labs: 0, symptoms: 0,
+  personal: 0,
+  training: 0,
+  pharma: 0,
+  health: 0,
+  nutrition: 0,
+  lifestyle: 0,
+  system: 0,
+  goals: 0,
+  labs: 0,
+  symptoms: 0,
 };
 
 export function onProfileChange(fn: ProfileListener): () => void {
   listeners.add(fn);
-  return () => { listeners.delete(fn); };
+  return () => {
+    listeners.delete(fn);
+  };
 }
 
 export function notifyAll(changedSections?: string[]) {
   profileVersion++;
-  listeners.forEach(fn => { try { fn(); } catch {} });
+  listeners.forEach((fn) => {
+    try {
+      fn();
+    } catch {}
+  });
   // Триггерим event-bus — модули с onProfileSectionChange/onAnyProfileChange получают сигнал
   // Если передан changedSections — используем его (точные данные).
   // Иначе собираем все секции, у которых version > 0 (накопительно с последнего сброса).
-  const changed = changedSections && changedSections.length > 0
-    ? changedSections
-    : (() => {
-        const list: string[] = [];
-        for (const sec of Object.keys(sectionVersions)) {
-          if (sectionVersions[sec] > 0) list.push(sec);
-        }
-        return list;
-      })();
-  try { broadcastProfileChange(changed); } catch {}
+  const changed =
+    changedSections && changedSections.length > 0
+      ? changedSections
+      : (() => {
+          const list: string[] = [];
+          for (const sec of Object.keys(sectionVersions)) {
+            if (sectionVersions[sec] > 0) list.push(sec);
+          }
+          return list;
+        })();
+  try {
+    broadcastProfileChange(changed);
+  } catch {}
 }
 
-export function getProfileVersion(): number { return profileVersion; }
+export function getProfileVersion(): number {
+  return profileVersion;
+}
 export function getSectionVersion(section: keyof UnifiedSettings): number {
   return sectionVersions[section] || 0;
 }
 
 /* ── Backward-compat: old flat paths → nested ── */
 const FLAT_TO_NESTED: Record<string, string[]> = {
-  age:['personal','age'], weight:['personal','weight'], height:['personal','height'],
-  sex:['personal','sex'], bodyFat:['personal','bodyFat'], bloodType:['personal','bloodType'],
-  emergencyName:['personal','emergencyName'], emergencyPhone:['personal','emergencyPhone'],
-  sportType:['training','sportType'], trainingExperience:['training','experience'],
-  trainingLevel:['training','level'], workoutsPerWeek:['training','daysPerWeek'],
-  avgWorkoutMinutes:['training','minutesPerSession'],
-  primaryGoal:['training','primaryGoal'], goal:['training','primaryGoal'],
-  weakPoints:['training','weakPoints'], pmSquat:['training','pmSquat'],
-  pmBench:['training','pmBench'], pmDead:['training','pmDeadlift'],
-  workMax:['training','workMax'], equipment:['training','equipment'],
-  recovery:['training','recovery'], motivation:['training','motivation'],
-  doms:['training','doms'],
-  phase:['pharma','phase'], courseStartDate:['pharma','courseStartDate'],
-  pharmaExperience:['pharma','experience'], totalCycles:['pharma','totalCycles'],
-  trainingCycleGoal:['pharma','trainingCycleType'], cycleWeeks:['pharma','trainingCycleWeeks'],
-  previousCycles:['pharma','previousCycles'], timeSinceLastCycle:['pharma','timeSinceLastCycle'],
-  yearsOnGear:['pharma','yearsOnGear'], monthsSinceLastCourse:['pharma','monthsSinceLastCourse'],
-  hcgEnabled:['pharma','hcgEnabled'], aiEnabled:['pharma','aiEnabled'],
-  chronicConditions:['health','chronicConditions'], genetics:['health','genetics'],
-  injuries:['health','injuries'], excludedSupplements:['health','excludedSupplements'],
-  excludedMeds:['health','excludedMeds'], allergyNotes:['health','drugAllergies'],
-  drugAllergies:['health','drugAllergies'],
-  dietType:['nutrition','dietType'], mealsPerDay:['nutrition','mealsPerDay'],
-  cookingSkill:['nutrition','cookingSkill'], foodAllergies:['nutrition','foodAllergies'],
-  foodIntolerances:['nutrition','foodIntolerances'], excludedFoods:['nutrition','excludedFoods'],
-  preferredFoods:['nutrition','preferredFoods'], proteinPerKg:['nutrition','proteinPerKg'],
-  fiberG:['nutrition','fiberG'], omega3G:['nutrition','omega3G'],
-  sodiumG:['nutrition','sodiumG'], potassiumG:['nutrition','potassiumG'],
-  alcoholPerWeek:['nutrition','alcoholPerWeek'], currentSupplements:['nutrition','currentSupplements'],
-  currentMedications:['nutrition','currentMedications'],
-  baselineSleepHours:['lifestyle','sleepHours'], sleepHours:['lifestyle','sleepHours'],
-  baselineSleepQuality:['lifestyle','sleepQuality'], sleepQuality:['lifestyle','sleepQuality'],
-  chronotype:['lifestyle','chronotype'], bedtime:['lifestyle','bedtime'],
-  wakeTime:['lifestyle','wakeTime'], baselineHrvRatio:['lifestyle','baselineHrvRatio'],
-  hrvRatio:['lifestyle','baselineHrvRatio'], fatigueLevel:['lifestyle','fatigueLevel'],
-  baselineStressLevel:['lifestyle','stressLevel'], stressLevel:['lifestyle','stressLevel'],
-  dailySteps:['lifestyle','dailySteps'], dailyWaterLiters:['lifestyle','dailyWaterLiters'],
-  smoke:['lifestyle','smoke'], activityLevel:['lifestyle','activityLevel'],
-  nightAwakenings:['lifestyle','nightAwakenings'],
-  mcRuns:['system','mcRuns'], forceNoLabsPenalty:['system','forceNoLabsPenalty'],
-  preferredUnits:['system','preferredUnits'], notificationsEnabled:['system','notificationsEnabled'],
-  privacyLevel:['system','privacyLevel'], nutritionFactor:['system','nutritionFactor'],
-  trainingFactor:['system','trainingFactor'], hasHIIT:['system','hasHIIT'],
-  volumeTonnes:['system','volumeTonnes'], lissMinutesPerWeek:['system','lissMinutesPerWeek'],
-  targetWeight:['system','targetWeight'],
-  targetBodyFat:['system','targetBodyFat'], email:['system','email'],
-  goalTimelineWeeks:['system','goalTimelineWeeks'], secondaryGoals:['system','secondaryGoals'],
+  age: ['personal', 'age'],
+  weight: ['personal', 'weight'],
+  height: ['personal', 'height'],
+  sex: ['personal', 'sex'],
+  bodyFat: ['personal', 'bodyFat'],
+  bloodType: ['personal', 'bloodType'],
+  emergencyName: ['personal', 'emergencyName'],
+  emergencyPhone: ['personal', 'emergencyPhone'],
+  sportType: ['training', 'sportType'],
+  trainingExperience: ['training', 'experience'],
+  trainingLevel: ['training', 'level'],
+  workoutsPerWeek: ['training', 'daysPerWeek'],
+  avgWorkoutMinutes: ['training', 'minutesPerSession'],
+  primaryGoal: ['training', 'primaryGoal'],
+  goal: ['training', 'primaryGoal'],
+  weakPoints: ['training', 'weakPoints'],
+  pmSquat: ['training', 'pmSquat'],
+  pmBench: ['training', 'pmBench'],
+  pmDead: ['training', 'pmDeadlift'],
+  workMax: ['training', 'workMax'],
+  equipment: ['training', 'equipment'],
+  recovery: ['training', 'recovery'],
+  motivation: ['training', 'motivation'],
+  doms: ['training', 'doms'],
+  phase: ['pharma', 'phase'],
+  courseStartDate: ['pharma', 'courseStartDate'],
+  pharmaExperience: ['pharma', 'experience'],
+  totalCycles: ['pharma', 'totalCycles'],
+  trainingCycleGoal: ['pharma', 'trainingCycleType'],
+  cycleWeeks: ['pharma', 'trainingCycleWeeks'],
+  previousCycles: ['pharma', 'previousCycles'],
+  timeSinceLastCycle: ['pharma', 'timeSinceLastCycle'],
+  yearsOnGear: ['pharma', 'yearsOnGear'],
+  monthsSinceLastCourse: ['pharma', 'monthsSinceLastCourse'],
+  hcgEnabled: ['pharma', 'hcgEnabled'],
+  aiEnabled: ['pharma', 'aiEnabled'],
+  chronicConditions: ['health', 'chronicConditions'],
+  genetics: ['health', 'genetics'],
+  injuries: ['health', 'injuries'],
+  excludedSupplements: ['health', 'excludedSupplements'],
+  excludedMeds: ['health', 'excludedMeds'],
+  allergyNotes: ['health', 'drugAllergies'],
+  drugAllergies: ['health', 'drugAllergies'],
+  dietType: ['nutrition', 'dietType'],
+  mealsPerDay: ['nutrition', 'mealsPerDay'],
+  cookingSkill: ['nutrition', 'cookingSkill'],
+  foodAllergies: ['nutrition', 'foodAllergies'],
+  foodIntolerances: ['nutrition', 'foodIntolerances'],
+  excludedFoods: ['nutrition', 'excludedFoods'],
+  preferredFoods: ['nutrition', 'preferredFoods'],
+  proteinPerKg: ['nutrition', 'proteinPerKg'],
+  fiberG: ['nutrition', 'fiberG'],
+  omega3G: ['nutrition', 'omega3G'],
+  sodiumG: ['nutrition', 'sodiumG'],
+  potassiumG: ['nutrition', 'potassiumG'],
+  alcoholPerWeek: ['nutrition', 'alcoholPerWeek'],
+  currentSupplements: ['nutrition', 'currentSupplements'],
+  currentMedications: ['nutrition', 'currentMedications'],
+  baselineSleepHours: ['lifestyle', 'sleepHours'],
+  sleepHours: ['lifestyle', 'sleepHours'],
+  baselineSleepQuality: ['lifestyle', 'sleepQuality'],
+  sleepQuality: ['lifestyle', 'sleepQuality'],
+  chronotype: ['lifestyle', 'chronotype'],
+  bedtime: ['lifestyle', 'bedtime'],
+  wakeTime: ['lifestyle', 'wakeTime'],
+  baselineHrvRatio: ['lifestyle', 'baselineHrvRatio'],
+  hrvRatio: ['lifestyle', 'baselineHrvRatio'],
+  fatigueLevel: ['lifestyle', 'fatigueLevel'],
+  baselineStressLevel: ['lifestyle', 'stressLevel'],
+  stressLevel: ['lifestyle', 'stressLevel'],
+  dailySteps: ['lifestyle', 'dailySteps'],
+  dailyWaterLiters: ['lifestyle', 'dailyWaterLiters'],
+  smoke: ['lifestyle', 'smoke'],
+  activityLevel: ['lifestyle', 'activityLevel'],
+  nightAwakenings: ['lifestyle', 'nightAwakenings'],
+  mcRuns: ['system', 'mcRuns'],
+  forceNoLabsPenalty: ['system', 'forceNoLabsPenalty'],
+  preferredUnits: ['system', 'preferredUnits'],
+  notificationsEnabled: ['system', 'notificationsEnabled'],
+  privacyLevel: ['system', 'privacyLevel'],
+  nutritionFactor: ['system', 'nutritionFactor'],
+  trainingFactor: ['system', 'trainingFactor'],
+  hasHIIT: ['system', 'hasHIIT'],
+  volumeTonnes: ['system', 'volumeTonnes'],
+  lissMinutesPerWeek: ['system', 'lissMinutesPerWeek'],
+  targetWeight: ['system', 'targetWeight'],
+  targetBodyFat: ['system', 'targetBodyFat'],
+  email: ['system', 'email'],
+  goalTimelineWeeks: ['system', 'goalTimelineWeeks'],
+  secondaryGoals: ['system', 'secondaryGoals'],
 };
 
-const NESTED_SECTIONS = ['personal','training','pharma','health','nutrition','lifestyle','system'] as const;
+const NESTED_SECTIONS = ['personal', 'training', 'pharma', 'health', 'nutrition', 'lifestyle', 'system'] as const;
 
 function makeSettingsProxy(s: UnifiedSettings): UnifiedSettings {
   for (const sec of NESTED_SECTIONS) {
@@ -140,7 +209,10 @@ function makeSettingsProxy(s: UnifiedSettings): UnifiedSettings {
       if (typeof prop === 'string' && FLAT_TO_NESTED[prop]) {
         const [section, field] = FLAT_TO_NESTED[prop];
         const sec = (target as any)[section];
-        if (sec !== undefined) { sec[field] = value; return true; }
+        if (sec !== undefined) {
+          sec[field] = value;
+          return true;
+        }
       }
       return Reflect.set(target, prop, value, receiver);
     },
@@ -152,7 +224,15 @@ function makeSettingsProxy(s: UnifiedSettings): UnifiedSettings {
  *  personal.bloodType — string) — normalize заменит их на [] и УНИЧТОЖИТ данные. */
 const ARRAY_FIELDS: Record<string, string[]> = {
   health: ['injuries', 'chronicConditions', 'excludedSupplements', 'excludedMeds'],
-  nutrition: ['foodAllergies', 'foodIntolerances', 'excludedFoods', 'preferredFoods', 'excludedCategories', 'lockedFoods', 'tasteProfile'],
+  nutrition: [
+    'foodAllergies',
+    'foodIntolerances',
+    'excludedFoods',
+    'preferredFoods',
+    'excludedCategories',
+    'lockedFoods',
+    'tasteProfile',
+  ],
   training: ['weakPoints', 'equipment', 'daysOfWeek'],
   symptoms: ['recent'],
 };
@@ -174,6 +254,15 @@ function normalizeArrayFields(settings: any): void {
   }
 }
 
+/** Есть ли реально сохранённый профиль (а не только seeded-дефолт для чтения). */
+export function hasStoredProfile(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && !!localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return false;
+  }
+}
+
 /* Читает профиль из localStorage с backward-compat proxy для settings. */
 export function getProfile(): UserProfile {
   try {
@@ -183,7 +272,9 @@ export function getProfile(): UserProfile {
     p.settings = makeSettingsProxy(p.settings);
     normalizeArrayFields(p.settings);
     return p;
-  } catch { return seededDefaultProfile(); }
+  } catch {
+    return seededDefaultProfile();
+  }
 }
 
 /**
@@ -209,6 +300,65 @@ function seededDefaultProfile(): UserProfile {
   } as UserProfile;
 }
 
+/**
+ * База для записи, когда he_profile_v2 ещё не сохранён: настройки пустые,
+ * чтобы первый ввод не утаскивал в хранилище демо-дефолты (30 лет / 70 кг / 15%).
+ * Данные карточки тренера (activeSpaceSeed) — реальный ввод, их сохраняем.
+ */
+function minimalWriteProfile(): UserProfile {
+  const base = seededDefaultProfile();
+  const minimal: UserProfile = { ...base, settings: {} as UnifiedSettings };
+  const seed = activeSpaceSeed();
+  if (seed) {
+    const personal: Record<string, any> = {};
+    if (seed.sex) personal.sex = seed.sex;
+    if (seed.age !== undefined) personal.age = seed.age;
+    if (seed.height !== undefined) personal.height = seed.height;
+    if (seed.weight !== undefined) personal.weight = seed.weight;
+    if (Object.keys(personal).length > 0) minimal.settings = { personal } as UnifiedSettings;
+  }
+  return minimal;
+}
+
+/**
+ * Стартовые секции для UI до первой записи he_profile_v2: только реальные поля
+ * карточки тренера (activeSpaceSeed), без seeded-демо-дефолтов. В домашнем
+ * пространстве это {} — честная пустая установка; в пространстве атлета — введённые
+ * тренером имя/пол/возраст/рост/вес.
+ */
+export function getFreshInstallSettings(): Partial<UnifiedSettings> {
+  const seed = activeSpaceSeed();
+  if (!seed) return {};
+  const personal: Record<string, any> = {};
+  if (seed.sex) personal.sex = seed.sex;
+  if (seed.age !== undefined) personal.age = seed.age;
+  if (seed.height !== undefined) personal.height = seed.height;
+  if (seed.weight !== undefined) personal.weight = seed.weight;
+  return Object.keys(personal).length > 0 ? ({ personal } as Partial<UnifiedSettings>) : {};
+}
+
+/** Сырой сохранённый профиль для записи; при отсутствии/битом JSON — пустая база. */
+function getWriteBaseProfile(): UserProfile {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const p = parsed as UserProfile;
+          if (!p.settings || typeof p.settings !== 'object' || Array.isArray(p.settings)) {
+            p.settings = {} as UnifiedSettings;
+          }
+          return p;
+        }
+      }
+    }
+  } catch {
+    /* битый JSON — честно начинаем с пустой базы, а не с демо-дефолтов */
+  }
+  return minimalWriteProfile();
+}
+
 /* ── Кэш парсинга профиля: один JSON.parse на все подписки за один notify ── */
 let parsedProfile: UserProfile | null = null;
 let parsedProfileVersion = -1;
@@ -225,7 +375,7 @@ function getCachedProfile(): UserProfile {
  * При первом сохранении после миграции (MIGRATED_FLAG есть) удаляет старые дублирующие хранилища.
  */
 export function updateProfile(ctx: Partial<UserProfile>): UserProfile {
-  const current = getProfile();
+  const current = getWriteBaseProfile();
   const updated = { ...current, ...ctx };
   // Если обновляются только настройки — инкрементим только их версию
   if (ctx.settings) {
@@ -245,7 +395,9 @@ export function updateProfile(ctx: Partial<UserProfile>): UserProfile {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
   } catch (e: any) {
     if (e?.name === 'QuotaExceededError' || e?.code === 22) {
-      try { clearSnapshots(); } catch {}
+      try {
+        clearSnapshots();
+      } catch {}
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
       } catch (e2: any) {
@@ -258,9 +410,15 @@ export function updateProfile(ctx: Partial<UserProfile>): UserProfile {
   }
   // При первом сохранении после миграции — зачистка старых хранилищ
   if (localStorage.getItem(MIGRATED_FLAG) && !localStorage.getItem('he_profile_cleanup_done')) {
-    try { localStorage.removeItem('he_training_profile'); } catch {}
-    try { localStorage.removeItem('he_autocalc_state'); } catch {}
-    try { localStorage.removeItem('he_biostack_profile'); } catch {}
+    try {
+      localStorage.removeItem('he_training_profile');
+    } catch {}
+    try {
+      localStorage.removeItem('he_autocalc_state');
+    } catch {}
+    try {
+      localStorage.removeItem('he_biostack_profile');
+    } catch {}
     localStorage.setItem('he_profile_cleanup_done', '1');
   }
   // Собираем список изменённых секций для broadcast
@@ -288,14 +446,14 @@ export function updateProfile(ctx: Partial<UserProfile>): UserProfile {
  */
 export function updateSection<K extends keyof UnifiedSettings>(
   section: K,
-  patch: Partial<UnifiedSettings[K]>
+  patch: Partial<UnifiedSettings[K]>,
 ): UserProfile {
-  const current = getProfile();
-  const currentSection = (current.settings as any)[section] || {};
+  const current = getWriteBaseProfile();
+  const currentSection = (current.settings as any)?.[section] || {};
   const updated = {
     ...current,
     settings: {
-      ...current.settings,
+      ...(current.settings || {}),
       [section]: { ...currentSection, ...patch },
     },
   };
@@ -305,10 +463,18 @@ export function updateSection<K extends keyof UnifiedSettings>(
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
   } catch (e: any) {
     if (e?.name === 'QuotaExceededError' || e?.code === 22) {
-      try { clearSnapshots(); } catch {}
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(updated)); }
-      catch (e2) { console.error('[updateSection] QuotaExceeded after clear:', e2); throw e2; }
-    } else { throw e; }
+      try {
+        clearSnapshots();
+      } catch {}
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      } catch (e2) {
+        console.error('[updateSection] QuotaExceeded after clear:', e2);
+        throw e2;
+      }
+    } else {
+      throw e;
+    }
   }
   notifyAll([section as string]);
   return updated;
@@ -330,7 +496,7 @@ const SNAPSHOTS_MAX = 10;
 
 export function pushSnapshot(): void {
   try {
-    const p = getProfile();
+    const p = getWriteBaseProfile();
     const snap: ProfileSnapshot = {
       version: profileVersion,
       timestamp: Date.now(),
@@ -349,13 +515,17 @@ export function pushSnapshot(): void {
 export function getSnapshots(): ProfileSnapshot[] {
   try {
     return JSON.parse(localStorage.getItem(SNAPSHOTS_KEY) || '[]');
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }
 
 /* Кэш количества снапшотов: чтение без JSON.parse на каждый notify (вызовы из UI-подписок). */
 let snapshotsCountDirty = true;
 let snapshotsCountCache = 0;
-function invalidateSnapshotsCountCache(): void { snapshotsCountDirty = true; }
+function invalidateSnapshotsCountCache(): void {
+  snapshotsCountDirty = true;
+}
 
 /** Количество сохранённых снапшотов (с кэшем — без парсинга на каждый вызов). */
 export function getSnapshotsCount(): number {
@@ -363,7 +533,9 @@ export function getSnapshotsCount(): number {
     snapshotsCountDirty = false;
     try {
       snapshotsCountCache = JSON.parse(localStorage.getItem(SNAPSHOTS_KEY) || '[]').length;
-    } catch { snapshotsCountCache = 0; }
+    } catch {
+      snapshotsCountCache = 0;
+    }
   }
   return snapshotsCountCache;
 }
@@ -395,14 +567,20 @@ export function undoLastSnapshot(): boolean {
         sectionVersions[sec]++;
       }
     }
-    notifyAll();
+    // Сначала инвалидируем кэш счётчика: подписчики notifyAll должны видеть
+    // уже после-undo количество снимков, а не значение до отката.
     invalidateSnapshotsCountCache();
+    notifyAll();
     return true;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 export function clearSnapshots(): void {
-  try { localStorage.removeItem(SNAPSHOTS_KEY); } catch {}
+  try {
+    localStorage.removeItem(SNAPSHOTS_KEY);
+  } catch {}
   invalidateSnapshotsCountCache();
 }
 
@@ -417,16 +595,16 @@ export function _resetProfileModuleStateForTests(): void {
 }
 
 export function setRole(role: UserRole): void {
-  const current = getProfile();
+  const current = getWriteBaseProfile();
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...current, role }));
   notifyAll();
 }
 
 function getDefaultProfile(): UserProfile {
   return {
-    name: "",
-    id: "",
-    role: "user",
+    name: '',
+    id: '',
+    role: 'user',
     settings: getDefaultSettings(),
   };
 }
@@ -437,23 +615,28 @@ export function useProfileRefresh(): UserProfile {
 }
 
 /* ── Кэш снапшотов секций: секция перерисовывается ТОЛЬКО при изменении своей версии ── */
-const sectionSnapshots: Record<string, { version: number; value: any }> = {};
+const sectionSnapshots: Record<string, { version: number; value: any; stored?: boolean }> = {};
 
 /**
  * Granularный хук: подписка на одну секцию настроек.
  * Перерендеривается ТОЛЬКО при изменении этой секции (сравнение по sectionVersions),
  * снапшот кэшируется по ссылке — соседние секции не перерисовываются.
+ * Исключение — переход «свежая установка → появился he_profile_v2»: до него
+ * секция читалась из seeded-дефолтов, после записи другой секции должна
+ * перечитаться из реального (пустого) профиля, иначе остаётся устаревшее 70 кг/30 лет.
  */
 export function useProfileSection<K extends keyof UnifiedSettings>(
-  section: K
+  section: K,
 ): [UnifiedSettings[K], (patch: Partial<UnifiedSettings[K]>) => void] {
   const getSnapshot = useCallback((): UnifiedSettings[K] => {
     const v = getSectionVersion(section);
+    const stored = hasStoredProfile();
     const cached = sectionSnapshots[section as string];
-    if (!cached || cached.version !== v) {
+    if (!cached || cached.version !== v || cached.stored !== stored) {
       const p = getCachedProfile();
       sectionSnapshots[section as string] = {
         version: v,
+        stored,
         value: ((p.settings as any)[section] || {}) as UnifiedSettings[K],
       };
     }
@@ -462,9 +645,12 @@ export function useProfileSection<K extends keyof UnifiedSettings>(
 
   const value = useSyncExternalStore(onProfileChange, getSnapshot);
 
-  const setter = useCallback((patch: Partial<UnifiedSettings[K]>) => {
-    updateSection(section, patch);
-  }, [section]);
+  const setter = useCallback(
+    (patch: Partial<UnifiedSettings[K]>) => {
+      updateSection(section, patch);
+    },
+    [section],
+  );
 
   return [value, setter];
 }
@@ -475,13 +661,16 @@ export function useProfileSection<K extends keyof UnifiedSettings>(
  */
 export function useProfileField<K extends keyof UnifiedSettings, F extends keyof UnifiedSettings[K]>(
   section: K,
-  field: F
+  field: F,
 ): [UnifiedSettings[K][F], (v: UnifiedSettings[K][F]) => void] {
   const [sectionValue] = useProfileSection(section);
   const value = (sectionValue as any)[field];
-  const setter = useCallback((v: UnifiedSettings[K][F]) => {
-    updateSection(section, { [field]: v } as any);
-  }, [section, field]);
+  const setter = useCallback(
+    (v: UnifiedSettings[K][F]) => {
+      updateSection(section, { [field]: v } as any);
+    },
+    [section, field],
+  );
   return [value, setter];
 }
 
@@ -498,28 +687,39 @@ export function useProfileAutoSave(delay = 500): {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFirstRef = useRef(true);
 
-  const scheduleSave = useCallback((next: UnifiedSettings) => {
-    // Skip первый save (initial state)
-    if (isFirstRef.current) {
-      isFirstRef.current = false;
-      return;
-    }
-    pending.current = next;
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      if (pending.current) {
-        try { pushSnapshot(); } catch {}
-        try { updateProfile({ settings: pending.current }); } catch {}
-        pending.current = null;
+  const scheduleSave = useCallback(
+    (next: UnifiedSettings) => {
+      // Skip первый save (initial state)
+      if (isFirstRef.current) {
+        isFirstRef.current = false;
+        return;
       }
-    }, delay);
-  }, [delay]);
+      pending.current = next;
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => {
+        if (pending.current) {
+          try {
+            pushSnapshot();
+          } catch {}
+          try {
+            updateProfile({ settings: pending.current });
+          } catch {}
+          pending.current = null;
+        }
+      }, delay);
+    },
+    [delay],
+  );
 
   const flush = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     if (pending.current) {
-      try { pushSnapshot(); } catch {}
-      try { updateProfile({ settings: pending.current }); } catch {}
+      try {
+        pushSnapshot();
+      } catch {}
+      try {
+        updateProfile({ settings: pending.current });
+      } catch {}
       pending.current = null;
     }
   }, []);
@@ -530,7 +730,9 @@ export function useProfileAutoSave(delay = 500): {
       if (timer.current) {
         clearTimeout(timer.current);
         if (pending.current) {
-          try { updateProfile({ settings: pending.current }); } catch {}
+          try {
+            updateProfile({ settings: pending.current });
+          } catch {}
         }
       }
     };

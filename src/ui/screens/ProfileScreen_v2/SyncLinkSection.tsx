@@ -18,19 +18,14 @@ import {
   getKvSyncState,
   getLinkedTgToken,
   saveLinkedTgToken,
-  clearLinkedTgToken,
+  stopKvSync,
   deriveSyncToken,
   syncKvNow,
   forcePushAllKv,
   isKvCloudConfigured,
 } from '../../../core/cloud-kv';
 import { getSyncIdentity } from '../../../core/app-platform';
-import {
-  generateLinkCode,
-  normalizeLinkCode,
-  isValidLinkCodeFormat,
-  LINK_CODE_TTL_MS,
-} from '../../../core/link-code';
+import { generateLinkCode, normalizeLinkCode, isValidLinkCodeFormat, LINK_CODE_TTL_MS } from '../../../core/link-code';
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
@@ -39,7 +34,9 @@ function tgUserId(): string | null {
   try {
     const u = (window as any)?.Telegram?.WebApp?.initDataUnsafe?.user;
     if (u && u.id !== undefined && u.id !== null) return String(u.id);
-  } catch { /* no-op */ }
+  } catch {
+    /* no-op */
+  }
   return null;
 }
 
@@ -60,16 +57,20 @@ function linkClient(tgToken?: string) {
 export function resolveLinkMode(): 'telegram' | 'native' | 'web' {
   try {
     if (isTelegramContext()) return 'telegram';
-  } catch { /* no-op */ }
+  } catch {
+    /* no-op */
+  }
   try {
     if (isCapacitorNative()) return 'native';
-  } catch { /* no-op */ }
+  } catch {
+    /* no-op */
+  }
   return 'web';
 }
 
 /** Человеческий текст состояния облака вместо сырого 'idle'/'error'. */
 function syncStatusText(s: ReturnType<typeof getKvSyncState>): string {
-  if (s.status === 'off') return 'облако выключено';
+  if (s.status === 'off') return 'облако выключено — локальный режим, данные только на этом телефоне';
   if (s.status === 'syncing') return 'синхронизирую…';
   if (s.status === 'error') return 'нет связи — изменения копятся в телефоне';
   if (s.lastSyncAt) {
@@ -93,9 +94,13 @@ export const SyncLinkSection: React.FC = () => {
   const [linked, setLinked] = useState(() => !!getLinkedTgToken());
 
   const syncStatus = syncState.status;
+  const cloudConfigured = isKvCloudConfigured();
+  const cloudActive = cloudConfigured && syncState.status !== 'off';
+  // Реальный токен привязки (а не только локальный флаг состояния).
+  const linkedNow = linked && !!getLinkedTgToken();
 
   useEffect(() => {
-    const off = onKvSyncStatus(s => setSyncState(s));
+    const off = onKvSyncStatus((s) => setSyncState(s));
     return off;
   }, []);
 
@@ -109,15 +114,15 @@ export const SyncLinkSection: React.FC = () => {
     setMode(resolveLinkMode());
   }, []);
 
-  if (!SUPABASE_URL || !SUPABASE_ANON) {
+  if (!cloudConfigured) {
     return (
       <div style={box} aria-label="Синхронизация ТГ и АПК">
         <div style={title}>🔗 Синхронизация ТГ ↔ АПК</div>
         <div style={sub}>Облако не настроено в ЭТОЙ сборке (нет Supabase-ключей) — поле ввода кода скрыто.</div>
         <div style={hint}>
-          Что делать: соберите АПК из того же окружения, что и ТГ-билд — в корне проекта должен быть .env
-          с VITE_SUPABASE_URL и VITE_SUPABASE_ANON_KEY, затем npm run build:native и cap sync.
-          В Telegram Mini App (где ключи есть) код создаётся как обычно.
+          Что делать: соберите АПК из того же окружения, что и ТГ-билд — в корне проекта должен быть .env с
+          VITE_SUPABASE_URL и VITE_SUPABASE_ANON_KEY, затем npm run build:native и cap sync. В Telegram Mini App (где
+          ключи есть) код создаётся как обычно.
         </div>
       </div>
     );
@@ -153,8 +158,14 @@ export const SyncLinkSection: React.FC = () => {
     if (!code) return;
     try {
       const client = linkClient();
-      await client.from('link_codes').delete().eq('code', code);
-    } catch { /* best-effort */ }
+      const { error } = await client.from('link_codes').delete().eq('code', code);
+      if (error) throw new Error(error.message || 'ошибка удаления кода');
+    } catch (e) {
+      // Не врём «код отозван», если Supabase вернул ошибку (RLS/сеть):
+      // код продолжает действовать до истечения TTL.
+      setMsg('Не удалось отозвать код: ' + ((e as Error).message || 'проверьте связь и попробуйте ещё раз'));
+      return;
+    }
     setCode('');
     setExpiresAt(0);
     setMsg('Код отозван.');
@@ -170,16 +181,31 @@ export const SyncLinkSection: React.FC = () => {
     setMsg(null);
     try {
       const client = linkClient();
-      const { data, error } = await client.from('link_codes').select('code,tg_token,expires_at,used').eq('code', c).limit(1);
+      const { data, error } = await client
+        .from('link_codes')
+        .select('code,tg_token,expires_at,used')
+        .eq('code', c)
+        .limit(1);
       if (error) throw new Error(error.message);
       const row = (data || [])[0] as any;
       if (!row) throw new Error('Код не найден — проверьте цифры или создайте новый в ТГ.');
       if (row.used) throw new Error('Код уже использован — создайте новый в ТГ.');
       if (Date.parse(row.expires_at) <= Date.now()) throw new Error('Код истёк — создайте новый в ТГ.');
       if (!row.tg_token || !String(row.tg_token).startsWith('tk_')) throw new Error('Битый код — создайте новый в ТГ.');
+      // One-time: гасим код ДО сохранения токена и проверяем ошибку Supabase
+      // (js-клиент резолвит { data, error }, а не бросает исключение).
+      try {
+        const del = await client.from('link_codes').delete().eq('code', c);
+        if (del?.error) {
+          const upd = await client.from('link_codes').update({ used: true }).eq('code', c);
+          if (upd?.error) {
+            throw new Error(del.error.message || upd.error.message || 'не удалось погасить код');
+          }
+        }
+      } catch (e) {
+        throw new Error('Не удалось подтвердить одноразовость кода: ' + ((e as Error).message || 'ошибка сети'));
+      }
       saveLinkedTgToken(String(row.tg_token));
-      // One-time: удаляем сразу после получения токена.
-      try { await client.from('link_codes').delete().eq('code', c); } catch { /* no-op */ }
       const ident = getSyncIdentity();
       await initKvSync(ident.id, { token: String(row.tg_token) });
       setLinked(true);
@@ -193,8 +219,9 @@ export const SyncLinkSection: React.FC = () => {
   };
 
   const unlink = () => {
-    clearLinkedTgToken();
+    stopKvSync();
     setLinked(false);
+    setSyncState(getKvSyncState());
     setMsg('Отвязано — дальше АПК работает локально.');
   };
 
@@ -224,9 +251,11 @@ export const SyncLinkSection: React.FC = () => {
     setMsg(null);
     try {
       const n = await forcePushAllKv();
-      setMsg(n > 0
-        ? `⬆️ Выгружено ключей: ${n}. Облако перезаписано данными этого телефона.`
-        : 'Выгружать нечего — локальных данных нет.');
+      setMsg(
+        n > 0
+          ? `⬆️ Выгружено ключей: ${n}. Облако перезаписано данными этого телефона.`
+          : 'Выгружать нечего — локальных данных нет.',
+      );
     } catch (e) {
       setMsg('Не получилось выгрузить: ' + (e as Error).message);
     } finally {
@@ -241,8 +270,16 @@ export const SyncLinkSection: React.FC = () => {
       <div style={title}>🔗 Синхронизация ТГ ↔ АПК</div>
       <div style={sub}>
         {mode === 'telegram' && 'Создайте код — введите его в АПК один раз. Логин и пароль не нужны.'}
-        {mode === 'native' && (linked ? `Привязано · облако: ${syncStatus}` : 'Введите код из Telegram — данные станут общими.')}
-        {mode === 'web' && (linked ? `Привязано · облако: ${syncStatus}` : 'Введите код из Telegram — этот браузер станет вторым устройством.')}
+        {mode !== 'telegram' &&
+          (cloudActive
+            ? linkedNow
+              ? `Привязано · облако: ${syncStatusText(syncState)}`
+              : `Облако подключено: ${syncStatusText(syncState)}`
+            : linkedNow
+              ? 'Привязано, но синхронизация выключена — локальный режим, данные только на этом телефоне.'
+              : mode === 'native'
+                ? 'Локальный режим: данные только на этом телефоне. Введите код из Telegram — данные станут общими.'
+                : 'Локальный режим: данные только на этом телефоне. Введите код из Telegram — этот браузер станет вторым устройством.')}
       </div>
 
       {mode === 'telegram' && (
@@ -256,25 +293,38 @@ export const SyncLinkSection: React.FC = () => {
               <div style={codeBox} role="status" aria-label={`Код привязки ${code}`}>
                 {code}
               </div>
-              <div style={hint}>⏳ Осталось {Math.floor(remainSec / 60)}:{String(remainSec % 60).padStart(2, '0')} · одноразовый</div>
+              <div style={hint}>
+                ⏳ Осталось {Math.floor(remainSec / 60)}:{String(remainSec % 60).padStart(2, '0')} · одноразовый
+              </div>
               <div style={{ display: 'flex', gap: 8 }}>
-                <button onClick={createCode} disabled={busy} style={btnGhost}>🔄 Новый код</button>
-                <button onClick={revokeCode} style={btnGhost}>✕ Отозвать</button>
+                <button onClick={createCode} disabled={busy} style={btnGhost}>
+                  🔄 Новый код
+                </button>
+                <button onClick={revokeCode} style={btnGhost}>
+                  ✕ Отозвать
+                </button>
               </div>
             </>
           )}
         </div>
       )}
 
-      {mode !== 'telegram' && !linked && (
+      {mode !== 'telegram' && !linkedNow && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={warnBox}>
-            ⚠️ Пока не привязано, данные живут только в этом телефоне. Удаление приложения или
-            сброс хранилища сотрёт их без возможности восстановить.
-          </div>
+          {cloudActive ? (
+            <div style={statusRow} role="status">
+              <span aria-hidden="true">☁️</span>
+              <span>{syncStatusText(syncState)}</span>
+            </div>
+          ) : (
+            <div style={warnBox}>
+              ⚠️ Пока не привязано, данные живут только в этом телефоне. Удаление приложения или сброс хранилища сотрёт
+              их без возможности восстановить.
+            </div>
+          )}
           <input
             value={input}
-            onChange={e => setInput(normalizeLinkCode(e.target.value))}
+            onChange={(e) => setInput(normalizeLinkCode(e.target.value))}
             placeholder="482-913"
             inputMode="numeric"
             maxLength={7}
@@ -284,27 +334,29 @@ export const SyncLinkSection: React.FC = () => {
           <button onClick={consumeCode} disabled={busy || !isValidLinkCodeFormat(normalizeLinkCode(input))} style={btn}>
             {busy ? '…' : '🔗 Привязать к Telegram'}
           </button>
-          <div style={hint}>После привязки: общий профиль, дневники и планы. Переустановка лечится повторным кодом.</div>
+          <div style={hint}>
+            После привязки: общий профиль, дневники и планы. Переустановка лечится повторным кодом.
+          </div>
         </div>
       )}
 
-      {mode !== 'telegram' && linked && (
+      {mode !== 'telegram' && linkedNow && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={hint}>✅ Привязано к ТГ-аккаунту · облако: {syncStatus}</div>
-          <button onClick={unlink} style={btnGhost}>✕ Отвязать</button>
+          <div style={hint}>✅ Привязано к ТГ-аккаунту · облако: {syncStatusText(syncState)}</div>
+          <button onClick={unlink} style={btnGhost}>
+            ✕ Отвязать
+          </button>
         </div>
       )}
 
-      {isKvCloudConfigured() && (
+      {cloudConfigured && (
         <div style={statusRow} role="status" aria-live="polite" aria-label="Состояние облака">
-          <span aria-hidden="true">
-            {syncStatus === 'error' ? '⚠️' : syncStatus === 'syncing' ? '⟳' : '☁️'}
-          </span>
+          <span aria-hidden="true">{syncStatus === 'error' ? '⚠️' : syncStatus === 'syncing' ? '⟳' : '☁️'}</span>
           <span>{syncStatusText(syncState)}</span>
         </div>
       )}
 
-      {isKvCloudConfigured() && (
+      {cloudConfigured && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <button
             onClick={syncNow}

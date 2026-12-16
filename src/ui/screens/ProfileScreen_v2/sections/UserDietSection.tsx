@@ -35,7 +35,11 @@ export function normalizeCookingSkill(v: unknown): string | undefined {
 export const UserDietSection: React.FC = React.memo(function UserDietSection() {
   const [nutrition, updateNutrition] = useSectionState('nutrition');
 
-  const toggle = (key: 'foodAllergies' | 'foodIntolerances' | 'excludedFoods' | 'preferredFoods' | 'tasteProfile' | 'excludedCategories', id: string) => {
+  const toggle = (
+    key:
+      'foodAllergies' | 'foodIntolerances' | 'excludedFoods' | 'preferredFoods' | 'tasteProfile' | 'excludedCategories',
+    id: string,
+  ) => {
     const arr = Array.isArray((nutrition as any)[key]) ? (nutrition as any)[key] : [];
     const next = arr.includes(id) ? arr.filter((x: string) => x !== id) : [...arr, id];
     updateNutrition({ [key]: next } as any);
@@ -55,7 +59,7 @@ export const UserDietSection: React.FC = React.memo(function UserDietSection() {
           value={nutrition.dietType}
           type="select"
           options={DIET_TYPES}
-          onChange={v => updateNutrition({ dietType: v as any })}
+          onChange={(v) => updateNutrition({ dietType: v as any })}
           placeholder="—"
         />
         {/* Число приёмов — АВТО (выбор пользователя убран): планировщик подбирает
@@ -68,14 +72,16 @@ export const UserDietSection: React.FC = React.memo(function UserDietSection() {
             {typeof nutrition.mealsPerDay === 'number' && nutrition.mealsPerDay > 0 ? nutrition.mealsPerDay : '—'}
             <span style={{ fontWeight: 400, fontSize: 9, marginLeft: 4 }}>· авто</span>
           </div>
-          <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>Подбирает планировщик по ёмкости тарелки</div>
+          <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>
+            Подбирает планировщик по ёмкости тарелки
+          </div>
         </div>
         <PopupValueEditor
           label="Навык готовки"
           value={normalizeCookingSkill(nutrition.cookingSkill)}
           type="select"
           options={COOKING_SKILLS}
-          onChange={v => updateNutrition({ cookingSkill: v as any })}
+          onChange={(v) => updateNutrition({ cookingSkill: v as any })}
           placeholder="—"
         />
       </FieldRow>
@@ -83,7 +89,7 @@ export const UserDietSection: React.FC = React.memo(function UserDietSection() {
       <div style={{ marginBottom: 16 }}>
         <GroupHeader icon={<NativeIcon name="alertTriangle" size={14} />} title="Аллергии" color={colors.danger} />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {ALLERGEN_LIST.map(a => (
+          {ALLERGEN_LIST.map((a) => (
             <BoolChip
               key={a.id}
               label={a.label}
@@ -96,9 +102,13 @@ export const UserDietSection: React.FC = React.memo(function UserDietSection() {
       </div>
 
       <div style={{ marginBottom: 16 }}>
-        <GroupHeader icon={<NativeIcon name="alertTriangle" size={14} />} title="Непереносимости" color={colors.warning} />
+        <GroupHeader
+          icon={<NativeIcon name="alertTriangle" size={14} />}
+          title="Непереносимости"
+          color={colors.warning}
+        />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {ALLERGEN_LIST.map(a => (
+          {ALLERGEN_LIST.map((a) => (
             <BoolChip
               key={a.id}
               label={a.label}
@@ -116,8 +126,10 @@ export const UserDietSection: React.FC = React.memo(function UserDietSection() {
           value={nutrition.proteinPerKg}
           unit="г/кг"
           type="number"
-          min={0.8} max={4} step={0.1}
-          onChange={v => updateNutrition({ proteinPerKg: v ?? 1.8 })}
+          min={0.8}
+          max={4}
+          step={0.1}
+          onChange={(v) => updateNutrition({ proteinPerKg: v ?? undefined })}
           placeholder="—"
         />
         <PopupValueEditor
@@ -125,8 +137,9 @@ export const UserDietSection: React.FC = React.memo(function UserDietSection() {
           value={nutrition.fiberG}
           unit="г/день"
           type="number"
-          min={10} max={80}
-          onChange={v => updateNutrition({ fiberG: v ?? 25 })}
+          min={10}
+          max={80}
+          onChange={(v) => updateNutrition({ fiberG: v ?? undefined })}
           placeholder="—"
         />
         <PopupValueEditor
@@ -134,8 +147,10 @@ export const UserDietSection: React.FC = React.memo(function UserDietSection() {
           value={nutrition.omega3G}
           unit="г/день"
           type="number"
-          min={0} max={10} step={0.1}
-          onChange={v => updateNutrition({ omega3G: v ?? 1.5 })}
+          min={0}
+          max={10}
+          step={0.1}
+          onChange={(v) => updateNutrition({ omega3G: v ?? undefined })}
           placeholder="—"
         />
         <PopupValueEditor
@@ -143,8 +158,10 @@ export const UserDietSection: React.FC = React.memo(function UserDietSection() {
           value={nutrition.sodiumG}
           unit="г/день"
           type="number"
-          min={0.5} max={10} step={0.1}
-          onChange={v => updateNutrition({ sodiumG: v ?? 3 })}
+          min={0.5}
+          max={10}
+          step={0.1}
+          onChange={(v) => updateNutrition({ sodiumG: v ?? undefined })}
           placeholder="—"
         />
         <PopupValueEditor
@@ -152,8 +169,10 @@ export const UserDietSection: React.FC = React.memo(function UserDietSection() {
           value={nutrition.potassiumG}
           unit="г/день"
           type="number"
-          min={0.5} max={10} step={0.1}
-          onChange={v => updateNutrition({ potassiumG: v ?? 3 })}
+          min={0.5}
+          max={10}
+          step={0.1}
+          onChange={(v) => updateNutrition({ potassiumG: v ?? undefined })}
           placeholder="—"
         />
         <PopupValueEditor
@@ -161,8 +180,9 @@ export const UserDietSection: React.FC = React.memo(function UserDietSection() {
           value={nutrition.alcoholPerWeek}
           unit="порций"
           type="number"
-          min={0} max={30}
-          onChange={v => updateNutrition({ alcoholPerWeek: v ?? undefined })}
+          min={0}
+          max={30}
+          onChange={(v) => updateNutrition({ alcoholPerWeek: v ?? undefined })}
           placeholder="—"
         />
       </FieldRow>
@@ -171,19 +191,37 @@ export const UserDietSection: React.FC = React.memo(function UserDietSection() {
         <BoolChip
           label="Гистамин-чувствительность"
           checked={nutrition.histamineSensitive}
-          onChange={v => updateNutrition({ histamineSensitive: v })}
+          onChange={(v) => updateNutrition({ histamineSensitive: v })}
           color={colors.warning}
         />
         <BoolChip
           label="Низкоуглеводный вечер"
           checked={!!nutrition.eveningLowCarb}
-          onChange={v => updateNutrition({ eveningLowCarb: v })}
+          onChange={(v) => updateNutrition({ eveningLowCarb: v })}
         />
       </div>
 
-      <div style={{ display: 'flex', gap: 10, marginTop: 12, padding: '11px 13px', borderRadius: 14, background: 'rgba(52,211,153,0.07)', border: '1px solid rgba(52,211,153,0.2)', fontSize: 11.5, color: 'rgba(255,255,255,0.75)', lineHeight: 1.5 }}>
-        <span aria-hidden="true" style={{ flexShrink: 0 }}>💡</span>
-        <span>БАДы и лекарства управляются в <b>Калькуляторе поддержки</b> (через <code>nutrition.currentSupplements/Medications</code>). Здесь хранятся общие предпочтения.</span>
+      <div
+        style={{
+          display: 'flex',
+          gap: 10,
+          marginTop: 12,
+          padding: '11px 13px',
+          borderRadius: 14,
+          background: 'rgba(52,211,153,0.07)',
+          border: '1px solid rgba(52,211,153,0.2)',
+          fontSize: 11.5,
+          color: 'rgba(255,255,255,0.75)',
+          lineHeight: 1.5,
+        }}
+      >
+        <span aria-hidden="true" style={{ flexShrink: 0 }}>
+          💡
+        </span>
+        <span>
+          БАДы и лекарства управляются в <b>Калькуляторе поддержки</b> (через{' '}
+          <code>nutrition.currentSupplements/Medications</code>). Здесь хранятся общие предпочтения.
+        </span>
       </div>
     </AccordionSection>
   );

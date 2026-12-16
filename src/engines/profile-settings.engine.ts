@@ -22,7 +22,7 @@ import { getWeightLog, saveWeightLogSync, type WeightEntry } from './profile-sto
 export interface DailyMetrics {
   date: string;
   sleepHours: number;
-  sleepQuality: number;     // 1-5
+  sleepQuality: number; // 1-5
   restingHR: number;
   hrvMs: number;
   weightKg: number;
@@ -58,8 +58,8 @@ export interface NutritionTargets {
 export interface BodyGoals {
   targetWeight: number;
   targetBodyFat: number;
-  deadline: string;       // ISO date
-  rate: number;           // kg/week
+  deadline: string; // ISO date
+  rate: number; // kg/week
   startWeight: number;
   startBodyFat: number;
 }
@@ -67,8 +67,13 @@ export interface BodyGoals {
 export interface MetricsHistory {
   dailyMetrics: DailyMetrics[];
   weeklyAverages: {
-    sleep: number; hrv: number; weight: number; water: number;
-    energy: number; soreness: number; stress: number;
+    sleep: number;
+    hrv: number;
+    weight: number;
+    water: number;
+    energy: number;
+    soreness: number;
+    stress: number;
   }[];
 }
 
@@ -79,12 +84,16 @@ export interface MetricsHistory {
 const METRICS_KEY = 'he_daily_metrics';
 
 export function loadMetrics(): DailyMetrics[] {
-  try { return JSON.parse(localStorage.getItem(METRICS_KEY) || '[]'); } catch { return []; }
+  try {
+    return JSON.parse(localStorage.getItem(METRICS_KEY) || '[]');
+  } catch {
+    return [];
+  }
 }
 
 export function saveMetric(metric: DailyMetrics): DailyMetrics[] {
   const metrics = loadMetrics();
-  const idx = metrics.findIndex(m => m.date === metric.date);
+  const idx = metrics.findIndex((m) => m.date === metric.date);
   if (idx >= 0) metrics[idx] = metric;
   else metrics.push(metric);
   metrics.sort((a, b) => a.date.localeCompare(b.date));
@@ -102,16 +111,32 @@ export function todayLocalIso(): string {
   return `${y}-${m}-${day}`;
 }
 
+/** Честная пустая метрика: ничего не выдумываем (0 = «нет данных»). */
+export function emptyDailyMetric(date: string): DailyMetrics {
+  return {
+    date,
+    sleepHours: 0,
+    sleepQuality: 0,
+    restingHR: 0,
+    hrvMs: 0,
+    weightKg: 0,
+    waterLiters: 0,
+    steps: 0,
+    subjectiveEnergy: 0,
+    subjectiveSoreness: 0,
+    subjectiveStress: 0,
+    notes: '',
+  };
+}
+
 export function getTodayMetric(): DailyMetrics {
   const today = todayLocalIso();
   const metrics = loadMetrics();
-  const existing = metrics.find(m => m.date === today);
+  const existing = metrics.find((m) => m.date === today);
   if (existing) return existing;
-  return {
-    date: today, sleepHours: 7, sleepQuality: 4, restingHR: 60, hrvMs: 45,
-    weightKg: 80, waterLiters: 2, steps: 5000,
-    subjectiveEnergy: 4, subjectiveSoreness: 2, subjectiveStress: 3, notes: '',
-  };
+  // Без записи чек-ина подтягиваем только реальные данные дневников профиля
+  // (вес/сон/пульс за сегодня); остальное остаётся 0, а не «7 ч / 80 кг / 5000 шагов».
+  return pullFromProfileDiaries(emptyDailyMetric(today));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -150,12 +175,12 @@ export function getMetricsHistory(): MetricsHistory {
 /** 7-day rolling averages */
 export function getRollingAverages(): { sleep: number; hrv: number; weight: number; water: number } {
   const metrics = loadMetrics().slice(-7);
-  if (!metrics.length) return { sleep: 7, hrv: 45, weight: 80, water: 2 };
+  if (!metrics.length) return { sleep: 0, hrv: 0, weight: 0, water: 0 };
   return {
-    sleep: Math.round(metrics.reduce((s, m) => s + m.sleepHours, 0) / metrics.length * 10) / 10,
+    sleep: Math.round((metrics.reduce((s, m) => s + m.sleepHours, 0) / metrics.length) * 10) / 10,
     hrv: Math.round(metrics.reduce((s, m) => s + m.hrvMs, 0) / metrics.length),
-    weight: Math.round(metrics.reduce((s, m) => s + m.weightKg, 0) / metrics.length * 10) / 10,
-    water: Math.round(metrics.reduce((s, m) => s + m.waterLiters, 0) / metrics.length * 10) / 10,
+    weight: Math.round((metrics.reduce((s, m) => s + m.weightKg, 0) / metrics.length) * 10) / 10,
+    water: Math.round((metrics.reduce((s, m) => s + m.waterLiters, 0) / metrics.length) * 10) / 10,
   };
 }
 
@@ -165,7 +190,10 @@ export function weightTrend(days: number = 7): number {
   if (metrics.length < 3) return 0;
 
   const n = metrics.length;
-  let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0;
+  let sumX = 0,
+    sumY = 0,
+    sumXY = 0,
+    sumX2 = 0;
   for (let i = 0; i < n; i++) {
     sumX += i;
     sumY += metrics[i].weightKg;
@@ -181,7 +209,7 @@ export function weightTrend(days: number = 7): number {
 export function goalProgress(currentWeight: number, goal: BodyGoals): number {
   const total = goal.startWeight - goal.targetWeight;
   if (Math.abs(total) < 0.1) return 100;
-  return Math.round(Math.min(100, Math.max(0, (goal.startWeight - currentWeight) / total * 100)));
+  return Math.round(Math.min(100, Math.max(0, ((goal.startWeight - currentWeight) / total) * 100)));
 }
 
 /** Estimated weeks to goal */
@@ -204,29 +232,38 @@ export function quickCheckin(data: Partial<DailyMetrics>): DailyMetrics {
 
 /** Get all-time stats */
 export function getAllTimeStats(): {
-  totalDays: number; bestSleep: number; bestHRV: number;
-  lowestWeight: number; highestWeight: number; longestStreak: number;
+  totalDays: number;
+  bestSleep: number;
+  bestHRV: number;
+  lowestWeight: number;
+  highestWeight: number;
+  longestStreak: number;
 } {
   const metrics = loadMetrics();
-  if (!metrics.length) return { totalDays: 0, bestSleep: 0, bestHRV: 0, lowestWeight: 0, highestWeight: 0, longestStreak: 0 };
+  if (!metrics.length)
+    return { totalDays: 0, bestSleep: 0, bestHRV: 0, lowestWeight: 0, highestWeight: 0, longestStreak: 0 };
 
-  let streak = 0, longestStreak = 0;
-  const sorted = metrics.map(m => m.date).sort();
+  let streak = 0,
+    longestStreak = 0;
+  const sorted = metrics.map((m) => m.date).sort();
   for (let i = 1; i < sorted.length; i++) {
     const prev = new Date(sorted[i - 1]);
     const curr = new Date(sorted[i]);
     const diff = (curr.getTime() - prev.getTime()) / 86400000;
     if (diff <= 1.1) streak++;
-    else { if (streak > longestStreak) longestStreak = streak; streak = 0; }
+    else {
+      if (streak > longestStreak) longestStreak = streak;
+      streak = 0;
+    }
   }
   if (streak > longestStreak) longestStreak = streak;
 
   return {
     totalDays: metrics.length,
-    bestSleep: metrics.length > 0 ? Math.max(...metrics.map(m => m.sleepHours)) : 0,
-    bestHRV: metrics.length > 0 ? Math.max(...metrics.map(m => m.hrvMs)) : 0,
-    lowestWeight: metrics.length > 0 ? Math.min(...metrics.map(m => m.weightKg)) : 0,
-    highestWeight: metrics.length > 0 ? Math.max(...metrics.map(m => m.weightKg)) : 0,
+    bestSleep: metrics.length > 0 ? Math.max(...metrics.map((m) => m.sleepHours)) : 0,
+    bestHRV: metrics.length > 0 ? Math.max(...metrics.map((m) => m.hrvMs)) : 0,
+    lowestWeight: metrics.length > 0 ? Math.min(...metrics.map((m) => m.weightKg)) : 0,
+    highestWeight: metrics.length > 0 ? Math.max(...metrics.map((m) => m.weightKg)) : 0,
     longestStreak,
   };
 }
@@ -245,7 +282,9 @@ function readDiaryEntries<T>(key: string): T[] {
   try {
     const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : [];
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }
 
 /** Подтянуть сегодняшние значения из дневников профиля (вес/сон/пульс).
@@ -254,14 +293,18 @@ export function pullFromProfileDiaries(m: DailyMetrics): DailyMetrics {
   const merged = { ...m };
   try {
     const today = m.date;
-    const weight = getWeightLog().find(e => e.date === today);
+    const weight = getWeightLog().find((e) => e.date === today);
     if (weight && weight.weight > 0) merged.weightKg = weight.weight;
-    const sleep = readDiaryEntries<{ date: string; hours?: number; quality?: number }>(SLEEP_DIARY_KEY).find(e => e.date === today);
+    const sleep = readDiaryEntries<{ date: string; hours?: number; quality?: number }>(SLEEP_DIARY_KEY).find(
+      (e) => e.date === today,
+    );
     if (sleep && typeof sleep.hours === 'number' && sleep.hours > 0) merged.sleepHours = sleep.hours;
     if (sleep && typeof sleep.quality === 'number' && sleep.quality > 0) merged.sleepQuality = sleep.quality;
-    const bp = readDiaryEntries<{ date: string; pulse?: number }>(BP_DIARY_KEY).find(e => e.date === today);
+    const bp = readDiaryEntries<{ date: string; pulse?: number }>(BP_DIARY_KEY).find((e) => e.date === today);
     if (bp && typeof bp.pulse === 'number' && bp.pulse > 0) merged.restingHR = bp.pulse;
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   return merged;
 }
 
@@ -272,17 +315,15 @@ export function pullFromProfileDiaries(m: DailyMetrics): DailyMetrics {
 export function syncHistoryFromProfileDiaries(): number {
   try {
     const metrics = loadMetrics();
-    const byDate = new Map(metrics.map(m => [m.date, m]));
+    const byDate = new Map(metrics.map((m) => [m.date, m]));
     const created = new Set<string>();
     const ensure = (date: string): DailyMetrics | null => {
       if (!date) return null;
       let m = byDate.get(date);
       if (!m) {
-        m = {
-          date, sleepHours: 7, sleepQuality: 4, restingHR: 60, hrvMs: 45,
-          weightKg: 80, waterLiters: 2, steps: 5000,
-          subjectiveEnergy: 4, subjectiveSoreness: 2, subjectiveStress: 3, notes: '',
-        };
+        // Новые записи из дневников: незаполненные поля — 0, а не выдуманные
+        // «нормы» (они попадали в отчёты и статистику как введённые данные).
+        m = emptyDailyMetric(date);
         byDate.set(date, m);
         created.add(date);
       }
@@ -294,22 +335,30 @@ export function syncHistoryFromProfileDiaries(): number {
       if (m && created.has(w.date)) m.weightKg = w.weight;
     }
     for (const s of readDiaryEntries<{ date?: string; hours?: number; quality?: number }>(SLEEP_DIARY_KEY)) {
+      const hasHours = typeof s.hours === 'number' && s.hours > 0;
+      const hasQuality = typeof s.quality === 'number' && s.quality > 0;
+      // Запись без измеряемых полей (заметка/пустой черновик) не должна
+      // создавать нулевую строку he_daily_metrics и раздувать totalDays/streak.
+      if (!hasHours && !hasQuality) continue;
       const m = ensure(s.date || '');
       if (m && created.has(s.date || '')) {
-        if (typeof s.hours === 'number' && s.hours > 0) m.sleepHours = s.hours;
-        if (typeof s.quality === 'number' && s.quality > 0) m.sleepQuality = s.quality;
+        if (hasHours) m.sleepHours = s.hours as number;
+        if (hasQuality) m.sleepQuality = s.quality as number;
       }
     }
     for (const b of readDiaryEntries<{ date?: string; pulse?: number }>(BP_DIARY_KEY)) {
+      if (!(typeof b.pulse === 'number' && b.pulse > 0)) continue;
       const m = ensure(b.date || '');
-      if (m && created.has(b.date || '') && typeof b.pulse === 'number' && b.pulse > 0) m.restingHR = b.pulse;
+      if (m && created.has(b.date || '')) m.restingHR = b.pulse as number;
     }
     if (created.size > 0) {
       const merged = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-365);
       localStorage.setItem(METRICS_KEY, JSON.stringify(merged));
     }
     return created.size;
-  } catch { return 0; }
+  } catch {
+    return 0;
+  }
 }
 
 /** Записать чек-ин в дневники профиля: вес → he_weight_log, сон → he_sleep_diary,
@@ -320,30 +369,32 @@ export function pushToProfileDiaries(m: DailyMetrics): { weight: boolean; sleep:
   try {
     if (m.weightKg > 0) {
       const log = getWeightLog();
-      const idx = log.findIndex(e => e.date === m.date);
-      const merged: WeightEntry = idx >= 0
-        ? { ...log[idx], weight: m.weightKg }
-        : { date: m.date, weight: m.weightKg };
+      const idx = log.findIndex((e) => e.date === m.date);
+      const merged: WeightEntry = idx >= 0 ? { ...log[idx], weight: m.weightKg } : { date: m.date, weight: m.weightKg };
       saveWeightLogSync([...log.filter((_, i) => i !== idx), merged]);
       out.weight = true;
     }
     if (m.sleepHours > 0) {
       const diary = readDiaryEntries<{ date: string; hours?: number; quality?: number }>(SLEEP_DIARY_KEY);
-      const idx = diary.findIndex(e => e && e.date === m.date);
+      const idx = diary.findIndex((e) => e && e.date === m.date);
       const entry = { ...(idx >= 0 ? diary[idx] : {}), date: m.date, hours: m.sleepHours };
       if (m.sleepQuality > 0) entry.quality = m.sleepQuality;
-      if (idx >= 0) diary[idx] = entry; else diary.push(entry);
+      if (idx >= 0) diary[idx] = entry;
+      else diary.push(entry);
       localStorage.setItem(SLEEP_DIARY_KEY, JSON.stringify(diary));
       out.sleep = true;
     }
     if (m.restingHR > 0) {
       const bp = readDiaryEntries<{ date: string; pulse?: number }>(BP_DIARY_KEY);
-      const idx = bp.findIndex(e => e && e.date === m.date);
+      const idx = bp.findIndex((e) => e && e.date === m.date);
       const entry = { ...(idx >= 0 ? bp[idx] : {}), date: m.date, pulse: m.restingHR };
-      if (idx >= 0) bp[idx] = entry; else bp.push(entry);
+      if (idx >= 0) bp[idx] = entry;
+      else bp.push(entry);
       localStorage.setItem(BP_DIARY_KEY, JSON.stringify(bp));
       out.bp = true;
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   return out;
 }

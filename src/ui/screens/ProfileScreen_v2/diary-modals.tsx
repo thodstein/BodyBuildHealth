@@ -18,6 +18,7 @@ import { todayIso } from './diary-helpers';
 import { getWeightLog } from '../../../engines/profile-store';
 import { readDiaryEntries as readDiaryEntriesFromStorage } from '../../../engines/diary-storage';
 import { INJECTION_ZONES, NEEDLE_GAUGES, TECHNIQUES } from '../../../engines/injection-diary.engine';
+import { useAndroidBackHandler } from '../../../core/use-android-back';
 
 export interface UndoAction {
   id: number;
@@ -856,6 +857,8 @@ export const DiaryModalShell: React.FC<{
   children: React.ReactNode;
 }> = ({ open, onClose, title, icon, color, subtitle, width = 420, onSubmit, footer, spark, stale, fill, children }) => {
   const cardRef = useRef<HTMLDivElement | null>(null);
+  // АПК: системная «назад» закрывает верхний слой (модалку), а не уводит из Профиля.
+  useAndroidBackHandler(open, onClose);
 
   useEffect(() => {
     if (!open) return;

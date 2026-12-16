@@ -421,4 +421,155 @@ describe('«Пользователь»: синхронизация целей, �
     expect(t.primaryGoal).toBe('bulk');
     expect(t.daysPerWeek).toBe(4);
   });
+
+  it('числовой 0 сохраняется и показывается, попап открывается с "0"', async () => {
+    render(<ProfileUserTab />);
+    openAccordion(/1\.3 Питание/);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Алкоголь в неделю: —$/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Алкоголь в неделю' });
+    fireEvent.change(within(dialog).getByRole('spinbutton'), { target: { value: '0' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
+    await flushDebounce();
+
+    expect(readSaved().settings.nutrition.alcoholPerWeek).toBe(0);
+    const zeroBtn = screen.getByRole('button', { name: /^Алкоголь в неделю: 0 порций$/ });
+    expect(zeroBtn.getAttribute('data-filled')).toBe('true');
+
+    fireEvent.click(zeroBtn);
+    const dialog2 = screen.getByRole('dialog', { name: 'Алкоголь в неделю' });
+    expect((within(dialog2).getByRole('spinbutton') as HTMLInputElement).value).toBe('0');
+    fireEvent.click(within(dialog2).getByRole('button', { name: 'Отмена' }));
+  });
+
+  it('очистка числовых полей не пишет выдуманные дефолты (питание/образ жизни/тренировки/фарма)', async () => {
+    const p = baseProfile();
+    p.settings.nutrition = { proteinPerKg: 2.2, fiberG: 30, omega3G: 2, sodiumG: 4, potassiumG: 3.5 };
+    p.settings.lifestyle = { sleepHours: 8, baselineHrvRatio: 1, dailyWaterLiters: 2.5, cycleLengthDays: 28 };
+    p.settings.pharma = { trainingCycleWeeks: 12 };
+    localStorage.setItem('he_profile_v2', JSON.stringify(p));
+    _resetProfileModuleStateForTests();
+
+    render(<ProfileUserTab />);
+
+    openAccordion(/1\.3 Питание/);
+    fireEvent.click(screen.getByRole('button', { name: /^Белок\/кг: 2\.2 г\/кг$/ }));
+    const dietDialog = screen.getByRole('dialog', { name: 'Белок/кг' });
+    fireEvent.change(within(dietDialog).getByRole('spinbutton'), { target: { value: '' } });
+    fireEvent.click(within(dietDialog).getByRole('button', { name: 'Сохранить' }));
+    await flushDebounce();
+
+    let saved = readSaved().settings;
+    expect(saved.nutrition.proteinPerKg).toBeUndefined();
+    expect('proteinPerKg' in saved.nutrition).toBe(false);
+    expect(saved.nutrition.fiberG).toBe(30);
+    expect(screen.getByRole('button', { name: /^Белок\/кг: —$/ })).toBeTruthy();
+
+    openAccordion(/1\.4 Образ жизни/);
+    fireEvent.click(screen.getByRole('button', { name: /^Сон: 8 часов$/ }));
+    const sleepDialog = screen.getByRole('dialog', { name: 'Сон' });
+    fireEvent.change(within(sleepDialog).getByRole('spinbutton'), { target: { value: '' } });
+    fireEvent.click(within(sleepDialog).getByRole('button', { name: 'Сохранить' }));
+    await flushDebounce();
+
+    saved = readSaved().settings;
+    expect(saved.lifestyle.sleepHours).toBeUndefined();
+    expect('sleepHours' in saved.lifestyle).toBe(false);
+    expect(saved.lifestyle.dailyWaterLiters).toBe(2.5);
+    expect(screen.getByRole('button', { name: /^Сон: —$/ })).toBeTruthy();
+
+    openAccordion(/2\.1 Профиль/);
+    fireEvent.click(screen.getByRole('button', { name: /^Дней в неделю: 4$/ }));
+    const daysDialog = screen.getByRole('dialog', { name: 'Дней в неделю' });
+    fireEvent.change(within(daysDialog).getByRole('spinbutton'), { target: { value: '' } });
+    fireEvent.click(within(daysDialog).getByRole('button', { name: 'Сохранить' }));
+    await flushDebounce();
+
+    saved = readSaved().settings;
+    expect(saved.training.daysPerWeek).toBeUndefined();
+    expect('daysPerWeek' in saved.training).toBe(false);
+    expect(saved.training.minutesPerSession).toBe(70);
+    expect(screen.getByRole('button', { name: /^Дней в неделю: —$/ })).toBeTruthy();
+
+    openAccordion(/1\.5 Курс/);
+    fireEvent.click(screen.getByRole('button', { name: /^Длительность цикла: 12 недель$/ }));
+    const weeksDialog = screen.getByRole('dialog', { name: 'Длительность цикла' });
+    fireEvent.change(within(weeksDialog).getByRole('spinbutton'), { target: { value: '' } });
+    fireEvent.click(within(weeksDialog).getByRole('button', { name: 'Сохранить' }));
+    await flushDebounce();
+
+    saved = readSaved().settings;
+    expect(saved.pharma.trainingCycleWeeks).toBeUndefined();
+    expect('trainingCycleWeeks' in saved.pharma).toBe(false);
+    expect(screen.getByRole('button', { name: /^Длительность цикла: —$/ })).toBeTruthy();
+  });
+
+  it('«Всего курсов» и «Прошлых курсов» зеркалируются, 0 сохраняется, очистка убирает оба', async () => {
+    const p = baseProfile();
+    p.settings.pharma = { totalCycles: 3, previousCycles: 2, trainingCycleWeeks: 12 };
+    localStorage.setItem('he_profile_v2', JSON.stringify(p));
+    _resetProfileModuleStateForTests();
+
+    render(<ProfileUserTab />);
+    openAccordion(/1\.5 Курс/);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Всего курсов: 3$/ }));
+    let dialog = screen.getByRole('dialog', { name: 'Всего курсов' });
+    fireEvent.change(within(dialog).getByRole('spinbutton'), { target: { value: '5' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
+    await flushDebounce();
+
+    let pharma = readSaved().settings.pharma;
+    expect(pharma.totalCycles).toBe(5);
+    expect(pharma.previousCycles).toBe(5);
+    expect(screen.getByRole('button', { name: /^Прошлых курсов: 5$/ })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Прошлых курсов: 5$/ }));
+    dialog = screen.getByRole('dialog', { name: 'Прошлых курсов' });
+    fireEvent.change(within(dialog).getByRole('spinbutton'), { target: { value: '0' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
+    await flushDebounce();
+
+    pharma = readSaved().settings.pharma;
+    expect(pharma.totalCycles).toBe(0);
+    expect(pharma.previousCycles).toBe(0);
+    expect(screen.getByRole('button', { name: /^Всего курсов: 0$/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Прошлых курсов: 0$/ })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Всего курсов: 0$/ }));
+    dialog = screen.getByRole('dialog', { name: 'Всего курсов' });
+    fireEvent.change(within(dialog).getByRole('spinbutton'), { target: { value: '' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
+    await flushDebounce();
+
+    pharma = readSaved().settings.pharma;
+    expect('totalCycles' in pharma).toBe(false);
+    expect('previousCycles' in pharma).toBe(false);
+    expect(pharma.trainingCycleWeeks).toBe(12);
+  });
+
+  it('«Время с последнего курса» сохраняет каноническое значение 1-3mo', async () => {
+    render(<ProfileUserTab />);
+    openAccordion(/1\.5 Курс/);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Время с последнего курса: —$/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Время с последнего курса' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '1-3 мес' }));
+
+    await flushDebounce();
+    expect(readSaved().settings.pharma.timeSinceLastCycle).toBe('1-3mo');
+  });
+
+  it('UserPersonalSection: имя в контактах сохраняется в profile.name', async () => {
+    render(<ProfileUserTab />);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Имя: Тест$/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Имя' });
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Алексей' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
+
+    expect(getProfile().name).toBe('Алексей');
+    expect(readSaved().name).toBe('Алексей');
+    expect(screen.getByRole('button', { name: /^Имя: Алексей$/ })).toBeTruthy();
+  });
 });

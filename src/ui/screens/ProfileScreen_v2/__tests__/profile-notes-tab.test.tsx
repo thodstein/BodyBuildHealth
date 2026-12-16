@@ -6,8 +6,9 @@
  * поднимает наверх, удаление — через подтверждение, привязка к атлету видна.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, fireEvent, cleanup } from '@testing-library/react';
+import { render, fireEvent, cleanup, act } from '@testing-library/react';
 import { ProfileNotesTab } from '../ProfileNotesTab';
+import { runBackInterceptors } from '../../../../core/native-bridge';
 import {
   addCoachNote,
   emptyCoachNotes,
@@ -390,6 +391,34 @@ describe('связь с атлетами', () => {
     expect(items(container)).toHaveLength(1);
   });
 
+  it('редактор честно показывает удалённого атлета и позволяет снять привязку', () => {
+    let notes = emptyCoachNotes();
+    notes = addCoachNote(notes, { title: 'Старая', athleteId: 'ghost' }, { id: 'n1' }).store;
+    writeCoachNotes(localStorage, notes);
+    const { container } = render(<ProfileNotesTab />);
+    fireEvent.click(container.querySelector('[data-notes="edit"]') as HTMLElement);
+    const sel = container.querySelector('[data-notes="athlete"]') as HTMLSelectElement;
+    expect(sel).not.toBeNull();
+    expect(sel.value).toBe('ghost');
+    expect(sel.textContent).toContain('атлет удалён');
+    fireEvent.change(sel, { target: { value: '' } });
+    save(container);
+    const saved = readCoachNotes(localStorage).items[0];
+    expect(saved.athleteId ?? null).toBeNull();
+  });
+
+  it('новый атлет появляется в фильтре после возврата фокуса', () => {
+    const { container } = render(<ProfileNotesTab />);
+    expect(container.querySelector('[data-notes="filter"]')).toBeNull();
+    let coach = setCoachEnabled(emptyCoachState(), true);
+    coach = addCoachAthlete(coach, { name: 'Иван' }, { id: 'a1' }).state;
+    writeCoachState(localStorage, coach);
+    fireEvent(window, new Event('focus'));
+    const filter = container.querySelector('[data-notes="filter"]') as HTMLSelectElement;
+    expect(filter).not.toBeNull();
+    expect(Array.from(filter.options).map((o) => o.value)).toContain('a1');
+  });
+
   it('у атлета без заметок пустота объясняет фильтр, а не поиск', () => {
     let coach = setCoachEnabled(emptyCoachState(), true);
     coach = addCoachAthlete(coach, { name: 'Иван' }, { id: 'a1' }).state;
@@ -573,6 +602,16 @@ describe('теги, сортировка и метаданные вложени�
     const { container } = render(<ProfileNotesTab />);
     expect((container.querySelector('[data-notes="sort"]') as HTMLSelectElement).value).toBe('title');
     expect(items(container)[0].getAttribute('data-note-id')).toBe('n1');
+  });
+
+  it('аппаратная «назад» закрывает редактор заметки', () => {
+    const { container } = render(<ProfileNotesTab />);
+    openNew(container);
+    expect(container.querySelector('[data-notes="editor"]')).not.toBeNull();
+    act(() => {
+      expect(runBackInterceptors()).toBe(true);
+    });
+    expect(container.querySelector('[data-notes="editor"]')).toBeNull();
   });
 
   it('в редакторе у вложения видны имя и размер', () => {

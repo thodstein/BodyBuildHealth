@@ -14805,3 +14805,62 @@ html.app-native .manual-constructor [data-manual-backup] button {
 html.app-native .tp-herobody {
   padding-bottom: calc(var(--nav-height, 76px) + env(safe-area-inset-bottom) + 84px) !important;
 }
+
+
+/* --- 123. PROFILE HERO COMPACT (2026-12) ---
+ * Компактная главная профиля: 4 раздела сеткой 2x2 и 6 быстрых переходов 3x2
+ * помещаются на экран телефона (360x640) без прокрутки. Перекрываем старые
+ * высокие отступы/мин-высоты .pf-hero-card и большой заголовок имени из §18/§91
+ * только внутри компактной раскладки. */
+html.app-native .pf-hero-nav.pf-hero-grid {
+  gap: 8px !important;
+}
+html.app-native .pf-hero-grid .pf-hero-card {
+  min-height: 58px !important;
+  padding: 8px 10px !important;
+  border-radius: 16px !important;
+  border-left-width: 1px !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32) !important;
+  gap: 8px !important;
+}
+html.app-native .pf-hero-grid .pf-hero-card:active {
+  transform: scale(0.98) !important;
+}
+html.app-native .pf-hero-profile .profile-hero-name {
+  font-size: 20px !important;
+  letter-spacing: -0.4px !important;
+}
+html.app-native .pf-hero-stats .pf-hero-cta {
+  min-height: 44px !important;
+  padding: 8px 12px !important;
+  font-size: 12px !important;
+}
+html.app-native .pf-quick-grid {
+  gap: 6px !important;
+}
+html.app-native .pf-quick-link {
+  min-height: 44px !important;
+  padding: 6px 7px !important;
+}
+html.app-native .pf-quick-link:active {
+  transform: scale(0.97) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.app-native .pf-quick-link:active {
+    transform: none !important;
+  }
+}
+
+/* Компактная главная профиля: единый владелец safe-area (#app / --app-safe-top),
+ * корень не прыгает вниз от старого top:max(env,24px), а старые «navy»-карточки
+ * профиля приводятся к тёмному стеклу новой раскладки. */
+html.app-native .profile-hero.pf-hero {
+  top: 0 !important;
+  overflow-y: hidden !important;
+}
+html.app-native .pf-hero-grid .pf-hero-card {
+  background: rgba(14, 14, 16, 0.66) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+}

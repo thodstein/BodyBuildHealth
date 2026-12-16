@@ -37,10 +37,7 @@ function makeStorage(seed: Record<string, string> = {}) {
   };
 }
 
-function makeBundle(
-  kind: 'nutrition' | 'supplements' | 'course',
-  keys: Record<string, string>,
-): CoachAssignmentBundle {
+function makeBundle(kind: 'nutrition' | 'supplements' | 'course', keys: Record<string, string>): CoachAssignmentBundle {
   return {
     app: 'bodybuildhealth',
     kind: ASSIGNMENT_BUNDLE_KIND,
@@ -52,6 +49,7 @@ function makeBundle(
 }
 
 const PLANS = 'he_saved_nutrition_plans';
+const ACTIVE_PLAN = 'he_nutrition_active_plan_v1';
 const TARGETS = 'he_plan_kbju_targets';
 const SUPPORT = 'he_support_plan_result';
 const EXTERNAL = 'he_support_external_subs';
@@ -63,15 +61,29 @@ describe('сбор назначения', () => {
     const sid = 'asp_a1';
     const storage = makeStorage({
       [toPhysicalKey(sid, PLANS)]: JSON.stringify([{ id: 1, name: 'База 2500' }]),
+      [toPhysicalKey(sid, ACTIVE_PLAN)]: JSON.stringify([{ id: 1, name: 'База 2500' }]),
       [toPhysicalKey(sid, TARGETS)]: JSON.stringify({ kcal: 2500, protein: 180, fats: 70, carbs: 280 }),
       [toPhysicalKey(sid, DIARY)]: JSON.stringify({ secret: 'съел всё' }),
       [toPhysicalKey(sid, PROFILE)]: JSON.stringify({ weight: 82 }),
     });
     const bundle = collectAssignmentBundle(storage, sid, 'nutrition', { createdAt: NOW });
-    expect(Object.keys(bundle.keys).sort()).toEqual([PLANS, TARGETS].sort());
+    expect(Object.keys(bundle.keys).sort()).toEqual([ACTIVE_PLAN, PLANS, TARGETS].sort());
     expect(JSON.stringify(bundle)).not.toContain('съел всё');
     expect(JSON.stringify(bundle)).not.toContain('"weight"');
     expect(bundle.sourceSpaceId).toBe(sid);
+  });
+
+  it('активный план питания v1 переносится при выдаче', () => {
+    const sid = 'asp_a1';
+    const plan = JSON.stringify([{ id: 7, name: 'Сушка', dayPlan: { totals: { kcal: 2100 } } }]);
+    const storage = makeStorage({ [toPhysicalKey(sid, ACTIVE_PLAN)]: plan });
+    const bundle = collectAssignmentBundle(storage, sid, 'nutrition', { createdAt: NOW });
+    expect(bundle.keys[ACTIVE_PLAN]).toBe(plan);
+    expect(describeAssignmentBundle(bundle).parts).toContain('Активный рацион');
+    const to = 'asp_a2';
+    const res = applyAssignmentBundle(storage, to, bundle);
+    expect(res).toMatchObject({ written: 1, error: null });
+    expect(storage.getItem(toPhysicalKey(to, ACTIVE_PLAN))).toBe(plan);
   });
 
   it('БАДы: берёт протокол и внешние добавки, дневник приёма остаётся', () => {
@@ -99,9 +111,7 @@ describe('сбор назначения', () => {
   });
 
   it('описание перечисляет разделы человеческими словами', () => {
-    const d = describeAssignmentBundle(
-      makeBundle('nutrition', { [PLANS]: '[{"id":1}]', [TARGETS]: '{"kcal":2500}' }),
-    );
+    const d = describeAssignmentBundle(makeBundle('nutrition', { [PLANS]: '[{"id":1}]', [TARGETS]: '{"kcal":2500}' }));
     expect(d.kind).toBe('nutrition');
     expect(d.keys).toBe(2);
     expect(d.parts).toContain('Сохранённые рационы');
@@ -113,9 +123,9 @@ describe('проверка файла назначения', () => {
   it('чужой/битый/другой версии — понятная причина', () => {
     expect(normalizeAssignmentBundle(null).error).toBe('not-object');
     expect(normalizeAssignmentBundle([]).error).toBe('not-object');
-    expect(
-      normalizeAssignmentBundle({ app: 'other', kind: ASSIGNMENT_BUNDLE_KIND, version: 1, keys: {} }).error,
-    ).toBe('kind');
+    expect(normalizeAssignmentBundle({ app: 'other', kind: ASSIGNMENT_BUNDLE_KIND, version: 1, keys: {} }).error).toBe(
+      'kind',
+    );
     expect(
       normalizeAssignmentBundle({
         app: 'bodybuildhealth',

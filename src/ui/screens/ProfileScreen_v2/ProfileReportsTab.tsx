@@ -6,10 +6,11 @@
  *    (открывают ИМЕННО страницы отчётов с кнопками генерации, а не главные страницы блоков).
  *  - «Архив отчётов» — сохранённые отчёты всех блоков из localStorage.
  */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { colors } from './ui';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
-import { ReportsScreen } from '../ReportsScreen';
+import { ReportsScreen, type ReportArchiveSnapshot } from '../ReportsScreen';
+import { useAndroidBackHandler } from '../../../core/use-android-back';
 
 /* ── Источники отчётов блоков (единый список для подвкладок) ── */
 
@@ -96,6 +97,26 @@ export interface StoredReport {
   [key: string]: unknown;
 }
 
+/** Достать компактный снимок отчёта из записи архива (опционально, старые записи без него). */
+export function readReportSnapshot(rep: StoredReport): ReportArchiveSnapshot | null {
+  const raw = rep.snapshot;
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    const text = raw.trim();
+    return text ? { text: raw } : null;
+  }
+  if (typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const text = typeof obj.text === 'string' ? obj.text : typeof obj.content === 'string' ? obj.content : '';
+  if (!text.trim()) return null;
+  return {
+    title: typeof obj.title === 'string' ? obj.title : undefined,
+    period: typeof obj.period === 'string' ? obj.period : undefined,
+    text,
+    truncated: obj.truncated === true,
+  };
+}
+
 /**
  * Календарная дата записи отчёта (YYYY-MM-DD): date → generatedAt → timestamp.
  * Архивы разных модулей хранят дату в разных полях; без fallback строка
@@ -175,6 +196,74 @@ export function readReportEntries(src: ReportSource): StoredReport[] {
   return list;
 }
 
+function removeEntryFromRaw(raw: string | null, identity: string): { changed: boolean; next: string | null } {
+  if (!raw) return { changed: false, next: null };
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      const filtered = parsed.filter((item) => {
+        if (!item || typeof item !== 'object') return true;
+        return reportEntryIdentity(item as StoredReport) !== identity;
+      });
+      if (filtered.length === parsed.length) return { changed: false, next: raw };
+      return { changed: true, next: filtered.length ? JSON.stringify(filtered) : null };
+    }
+    if (parsed && typeof parsed === 'object' && reportEntryIdentity(parsed as StoredReport) === identity) {
+      return { changed: true, next: null };
+    }
+    return { changed: false, next: raw };
+  } catch {
+    return { changed: false, next: raw };
+  }
+}
+
+/** Удалить конкретную запись отчёта из всех ключей её источника. */
+export function deleteReportEntry(src: ReportSource, rep: StoredReport): boolean {
+  const identity = reportEntryIdentity(rep);
+  if (!identity) return false;
+  const keys = Array.from(new Set([src.current, ...src.archiveKeys].filter(Boolean)));
+  let removed = false;
+  for (const key of keys) {
+    try {
+      const raw = localStorage.getItem(key);
+      const result = removeEntryFromRaw(raw, identity);
+      if (!result.changed) continue;
+      if (result.next === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, result.next);
+      // Успех фиксируем только после фактической записи (при квоте/запрете
+      // setItem ниже бросит, и мы честно вернём false, если ничего не удалилось).
+      removed = true;
+    } catch {
+      // Повреждённый/недоступный ключ пропускаем, остальные чистим.
+    }
+  }
+  return removed;
+}
+
+/**
+ * Очистить архив отчётов всех блоков (все ключи источников REPORT_SOURCES).
+ * Возвращает true, только если не осталось ни одного ключа с данными.
+ */
+export function clearReportArchive(): boolean {
+  const keys = new Set<string>();
+  for (const src of REPORT_SOURCES) {
+    if (src.current) keys.add(src.current);
+    for (const key of src.archiveKeys) {
+      if (key) keys.add(key);
+    }
+  }
+  let ok = true;
+  for (const key of keys) {
+    try {
+      localStorage.removeItem(key);
+      if (localStorage.getItem(key) !== null) ok = false;
+    } catch {
+      ok = false;
+    }
+  }
+  return ok;
+}
+
 export type ReportsView = 'comprehensive' | 'blocks' | 'archive';
 
 const VIEW_TABS: { id: ReportsView; label: string; icon: NativeIconName; color: string }[] = [
@@ -188,17 +277,82 @@ export const ProfileReportsTab: React.FC<{
   initialView?: ReportsView;
 }> = ({ onNavigate, initialView }) => {
   const [view, setView] = useState<ReportsView>(initialView || 'comprehensive');
+  const [archiveVersion, setArchiveVersion] = useState(0);
+  const [preview, setPreview] = useState<{
+    src: ReportSource;
+    rep: StoredReport;
+    key: string;
+    snapshot: ReportArchiveSnapshot;
+  } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [archiveMessage, setArchiveMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialView) setView(initialView);
   }, [initialView]);
 
-  const archiveEntries =
-    view === 'archive'
-      ? REPORT_SOURCES.flatMap((src) =>
-          readReportEntries(src).map((rep, i) => ({ src, rep, key: `${src.target}-${i}` })),
-        ).sort((a, b) => reportDateIso(b.rep).localeCompare(reportDateIso(a.rep)))
-      : [];
+  useEffect(() => {
+    setConfirmClear(false);
+  }, [view]);
+
+  const closePreview = useCallback(() => {
+    setPreview(null);
+    setConfirmDelete(false);
+  }, []);
+
+  useAndroidBackHandler(!!preview, closePreview);
+
+  useEffect(() => {
+    if (!preview) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closePreview();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [preview, closePreview]);
+
+  const archiveEntries = useMemo(
+    () =>
+      view === 'archive'
+        ? REPORT_SOURCES.flatMap((src) =>
+            readReportEntries(src).map((rep, i) => ({ src, rep, key: `${src.target}-${i}` })),
+          ).sort((a, b) => reportDateIso(b.rep).localeCompare(reportDateIso(a.rep)))
+        : [],
+    [view, archiveVersion],
+  );
+
+  const openArchiveEntry = useCallback(
+    (entry: { src: ReportSource; rep: StoredReport; key: string }) => {
+      const snapshot = readReportSnapshot(entry.rep);
+      if (!snapshot) {
+        onNavigate?.(entry.src.target);
+        return;
+      }
+      setArchiveMessage(null);
+      setConfirmDelete(false);
+      setPreview({ ...entry, snapshot });
+    },
+    [onNavigate],
+  );
+
+  const handleDeletePreview = useCallback(() => {
+    if (!preview) return;
+    const removed = deleteReportEntry(preview.src, preview.rep);
+    closePreview();
+    setArchiveVersion((v) => v + 1);
+    setArchiveMessage(removed ? 'Отчёт удалён из архива' : 'Не удалось удалить отчёт из архива');
+  }, [preview, closePreview]);
+
+  const handleClearArchive = useCallback(() => {
+    const ok = clearReportArchive();
+    setConfirmClear(false);
+    setArchiveVersion((v) => v + 1);
+    setArchiveMessage(ok ? 'Архив отчётов очищен' : 'Не удалось очистить архив отчётов');
+  }, []);
 
   return (
     <div className="profile-reports pf-reports" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -396,24 +550,117 @@ export const ProfileReportsTab: React.FC<{
         <div>
           <div
             style={{
-              fontSize: 14,
-              fontWeight: 800,
-              color: '#fff',
-              marginBottom: 3,
               display: 'flex',
               alignItems: 'center',
+              justifyContent: 'space-between',
               gap: 8,
-              letterSpacing: '-0.2px',
+              marginBottom: 3,
             }}
           >
-            <span style={{ display: 'inline-flex', color: colors.orange }}>
-              <NativeIcon name="inbox" size={15} />
-            </span>{' '}
-            Архив отчётов
+            <div
+              style={{
+                fontSize: 14,
+                fontWeight: 800,
+                color: '#fff',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                letterSpacing: '-0.2px',
+              }}
+            >
+              <span style={{ display: 'inline-flex', color: colors.orange }}>
+                <NativeIcon name="inbox" size={15} />
+              </span>{' '}
+              Архив отчётов
+            </div>
+            {archiveEntries.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setArchiveMessage(null);
+                  setConfirmClear(true);
+                }}
+                style={{
+                  minHeight: 44,
+                  padding: '6px 12px',
+                  borderRadius: 10,
+                  background: 'rgba(239,68,68,0.12)',
+                  border: '1px solid rgba(239,68,68,0.35)',
+                  color: '#fca5a5',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                Очистить архив
+              </button>
+            )}
           </div>
           <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginBottom: 12, lineHeight: 1.5 }}>
-            Сохранённые отчёты всех блоков. Каждый пункт ведёт к странице отчёта своего модуля.
+            Сохранённые отчёты всех блоков. Отчёты со снимком открываются для просмотра; остальные ведут к странице
+            отчёта своего модуля.
           </div>
+          {confirmClear && (
+            <div
+              role="group"
+              aria-label="Подтверждение очистки архива"
+              style={{
+                marginBottom: 12,
+                padding: 12,
+                borderRadius: 14,
+                background: 'rgba(239,68,68,0.08)',
+                border: '1px solid rgba(239,68,68,0.25)',
+              }}
+            >
+              <div style={{ fontSize: 12, color: '#fff', marginBottom: 10, lineHeight: 1.45 }}>
+                Удалить все сохранённые отчёты из архива? Это действие нельзя отменить.
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(false)}
+                  style={{
+                    flex: 1,
+                    minHeight: 44,
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    background: 'rgba(255,255,255,0.08)',
+                    border: '1px solid rgba(255,255,255,0.14)',
+                    color: '#fff',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Отмена
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClearArchive}
+                  style={{
+                    flex: 1,
+                    minHeight: 44,
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    background: colors.danger,
+                    border: 'none',
+                    color: '#fff',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Очистить
+                </button>
+              </div>
+            </div>
+          )}
+          {archiveMessage && (
+            <div role="status" style={{ fontSize: 11, color: 'rgba(255,255,255,0.65)', marginBottom: 10 }}>
+              {archiveMessage}
+            </div>
+          )}
           {archiveEntries.length === 0 ? (
             <div
               style={{
@@ -430,14 +677,17 @@ export const ProfileReportsTab: React.FC<{
             </div>
           ) : (
             <div role="list" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {archiveEntries.map(({ src, rep, key }) => {
+              {archiveEntries.map((entry) => {
+                const { src, rep, key } = entry;
                 const dateLabel = formatReportDate(rep);
+                const hasSnapshot = !!readReportSnapshot(rep);
                 return (
                   <button
                     key={key}
+                    type="button"
                     role="listitem"
-                    onClick={() => onNavigate?.(src.target)}
-                    aria-label={`Открыть архив: ${src.label}`}
+                    onClick={() => openArchiveEntry(entry)}
+                    aria-label={`Открыть архив: ${src.label}${dateLabel ? ` — ${dateLabel}` : ''}`}
                     className="profile-reports-item"
                     style={{
                       padding: '12px 14px',
@@ -460,12 +710,182 @@ export const ProfileReportsTab: React.FC<{
                       }}
                     >
                       {dateLabel || 'Архивный отчёт'}
+                      {hasSnapshot ? ' · 📄 снимок' : ''}
                     </div>
                   </button>
                 );
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {preview && (
+        <div
+          className="profile-report-preview-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closePreview();
+          }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 10000,
+            background: 'rgba(0,0,0,0.72)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={preview.snapshot.title || preview.src.label}
+            style={{
+              width: '100%',
+              maxWidth: 720,
+              maxHeight: '90vh',
+              display: 'flex',
+              flexDirection: 'column',
+              background: '#18181b',
+              border: '1px solid rgba(255,255,255,0.12)',
+              borderRadius: 18,
+              boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+              padding: 16,
+              boxSizing: 'border-box',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ color: '#fff', fontWeight: 800, fontSize: 14 }}>
+                  {preview.snapshot.title || preview.src.label}
+                </div>
+                <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: 11.5, marginTop: 4 }}>
+                  {[preview.snapshot.period, formatReportDate(preview.rep)].filter(Boolean).join(' · ') ||
+                    preview.src.label}
+                </div>
+              </div>
+            </div>
+            <div
+              style={{
+                marginTop: 12,
+                overflowY: 'auto',
+                flex: 1,
+                minHeight: 0,
+                background: 'rgba(255,255,255,0.03)',
+                border: '1px solid rgba(255,255,255,0.08)',
+                borderRadius: 12,
+                padding: 12,
+              }}
+            >
+              <pre
+                style={{
+                  margin: 0,
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                  fontFamily: 'inherit',
+                  fontSize: 11.5,
+                  lineHeight: 1.55,
+                  color: 'rgba(255,255,255,0.85)',
+                }}
+              >
+                {preview.snapshot.text}
+              </pre>
+              {preview.snapshot.truncated && (
+                <div style={{ marginTop: 8, fontSize: 10.5, color: 'rgba(255,255,255,0.5)' }}>
+                  Снимок сокращён для экономии памяти устройства.
+                </div>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              {confirmDelete ? (
+                <>
+                  <span
+                    style={{
+                      flex: 1,
+                      minWidth: 160,
+                      color: '#fca5a5',
+                      fontSize: 11.5,
+                      alignSelf: 'center',
+                    }}
+                  >
+                    Удалить отчёт из архива?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(false)}
+                    style={{
+                      minHeight: 44,
+                      padding: '8px 16px',
+                      borderRadius: 10,
+                      background: 'rgba(255,255,255,0.08)',
+                      border: '1px solid rgba(255,255,255,0.14)',
+                      color: '#fff',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Отмена
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDeletePreview}
+                    style={{
+                      minHeight: 44,
+                      padding: '8px 16px',
+                      borderRadius: 10,
+                      background: colors.danger,
+                      border: 'none',
+                      color: '#fff',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Удалить навсегда
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    style={{
+                      minHeight: 44,
+                      padding: '8px 16px',
+                      borderRadius: 10,
+                      background: 'rgba(239,68,68,0.16)',
+                      border: '1px solid rgba(239,68,68,0.4)',
+                      color: '#fca5a5',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Удалить
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closePreview}
+                    style={{
+                      minHeight: 44,
+                      padding: '8px 16px',
+                      borderRadius: 10,
+                      background: 'rgba(255,255,255,0.08)',
+                      border: '1px solid rgba(255,255,255,0.14)',
+                      color: '#fff',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Закрыть
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

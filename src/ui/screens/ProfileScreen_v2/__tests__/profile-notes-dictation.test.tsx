@@ -21,10 +21,7 @@ const h = vi.hoisted(() => ({
 vi.mock('../../../../engines/note-speech', () => ({
   speechSupportSync: () => ({ dictation: 'native', speak: 'none' }),
   speechSupport: async () => ({ dictation: 'native', speak: 'none' }),
-  startDictation: (opts: {
-    onError?: (message: string) => void;
-    onErrorCode?: (code: string) => void;
-  }) => {
+  startDictation: (opts: { onError?: (message: string) => void; onErrorCode?: (code: string) => void }) => {
     if (h.mode === 'hang') return new Promise(() => {});
     opts.onErrorCode?.('permission-blocked');
     opts.onError?.(
@@ -42,6 +39,7 @@ vi.mock('../../../../engines/note-speech', () => ({
 }));
 
 import { ProfileNotesTab } from '../ProfileNotesTab';
+import { runBackInterceptors } from '../../../../core/native-bridge';
 
 beforeEach(() => {
   h.mode = 'hang';
@@ -59,8 +57,7 @@ afterEach(() => {
 });
 
 const btn = (c: HTMLElement) => c.querySelector('[data-notes="dictate"]') as HTMLElement | null;
-const openEditor = (c: HTMLElement) =>
-  fireEvent.click(c.querySelector('[data-notes="new"]') as HTMLElement);
+const openEditor = (c: HTMLElement) => fireEvent.click(c.querySelector('[data-notes="new"]') as HTMLElement);
 
 describe('запуск диктовки', () => {
   it('тап виден сразу, зависший старт через 30 с сдаётся и кнопка оживает', async () => {
@@ -110,5 +107,21 @@ describe('запуск диктовки', () => {
     expect(settings?.textContent).toContain('Настройки микрофона');
     fireEvent.click(settings as HTMLElement);
     expect(h.settingsCalls).toBe(1);
+  });
+
+  it('аппаратная «назад» останавливает запуск диктовки, не закрывая редактор', async () => {
+    h.mode = 'hang';
+    const { container } = render(<ProfileNotesTab />);
+    await act(async () => {});
+    openEditor(container);
+    vi.useFakeTimers();
+    fireEvent.click(btn(container) as HTMLElement);
+    expect(btn(container)?.getAttribute('data-dictation')).toBe('starting');
+
+    act(() => {
+      expect(runBackInterceptors()).toBe(true);
+    });
+    expect(btn(container)?.getAttribute('data-dictation')).toBe('idle');
+    expect(container.querySelector('[data-notes="editor"]')).not.toBeNull();
   });
 });

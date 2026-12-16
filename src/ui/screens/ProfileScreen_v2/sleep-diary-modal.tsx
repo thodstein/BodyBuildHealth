@@ -107,7 +107,16 @@ export const AddSleepModal: React.FC<{ open: boolean; onClose: () => void; onSav
     (draft.stressLevel.trim() !== '' ? 1 : 0);
 
   const save = () => {
-    if (!draft.date || hoursInvalid || qualityInvalid || latencyInvalid || screenInvalid || stressInvalid) return;
+    if (
+      !draft.date ||
+      hoursInvalid ||
+      qualityInvalid ||
+      awakeningsInvalid ||
+      latencyInvalid ||
+      screenInvalid ||
+      stressInvalid
+    )
+      return;
     onSave({
       date: draft.date,
       hours: h,
@@ -127,7 +136,10 @@ export const AddSleepModal: React.FC<{ open: boolean; onClose: () => void; onSav
   };
 
   const spark = useMemo(
-    () => readDiaryEntries<{ hours?: number }>('he_sleep_diary').slice(-7).map((e) => (typeof e?.hours === 'number' ? e.hours : null)),
+    () =>
+      readDiaryEntries<{ hours?: number }>('he_sleep_diary')
+        .slice(-7)
+        .map((e) => (typeof e?.hours === 'number' ? e.hours : null)),
     [open],
   );
 
@@ -143,7 +155,12 @@ export const AddSleepModal: React.FC<{ open: boolean; onClose: () => void; onSav
       spark={{ data: spark, color: '#a78bfa' }}
       stale={lastRec ? { days: daysSince(lastRec.date) ?? 0 } : null}
       fill={{
-        current: (!hoursInvalid ? 1 : 0) + (!qualityInvalid ? 1 : 0) + (!awakeningsInvalid ? 1 : 0) + (draft.bedtime ? 1 : 0) + (draft.wakeTime ? 1 : 0),
+        current:
+          (!hoursInvalid ? 1 : 0) +
+          (!qualityInvalid ? 1 : 0) +
+          (!awakeningsInvalid ? 1 : 0) +
+          (draft.bedtime ? 1 : 0) +
+          (draft.wakeTime ? 1 : 0),
         total: 5,
       }}
     >
@@ -157,12 +174,17 @@ export const AddSleepModal: React.FC<{ open: boolean; onClose: () => void; onSav
       {hoursInvalid && <FormBanner tone="error">Часы сна: число от 0 до 24</FormBanner>}
       {!hoursInvalid && qualityInvalid && <FormBanner tone="error">Качество: оценка от 1 до 5</FormBanner>}
       {coherenceWarn && (
-        <FormBanner tone="warning">8+ часов сна с качеством «{SLEEP_QUALITY_LABEL[q - 1]}» — проверьте ввод (или зафиксируйте как есть)</FormBanner>
+        <FormBanner tone="warning">
+          8+ часов сна с качеством «{SLEEP_QUALITY_LABEL[q - 1]}» — проверьте ввод (или зафиксируйте как есть)
+        </FormBanner>
       )}
       {existing && (
         <FormBanner tone="warning">
           Запись за {existing.date} уже есть: {typeof existing.hours === 'number' ? `${existing.hours} ч` : 'данные'}
-          {typeof existing.quality === 'number' ? ` · качество ${SLEEP_QUALITY_LABEL[existing.quality - 1] || '—'}` : ''} — при сохранении будет заменена
+          {typeof existing.quality === 'number'
+            ? ` · качество ${SLEEP_QUALITY_LABEL[existing.quality - 1] || '—'}`
+            : ''}{' '}
+          — при сохранении будет заменена
         </FormBanner>
       )}
 
@@ -184,13 +206,18 @@ export const AddSleepModal: React.FC<{ open: boolean; onClose: () => void; onSav
             fontFamily: 'inherit',
             color: factorsOpen ? '#fff' : 'rgba(255,255,255,0.7)',
             border: `1px solid ${factorsOpen ? 'rgba(167,139,250,0.55)' : 'rgba(255,255,255,0.11)'}`,
-            background: factorsOpen ? 'linear-gradient(135deg, rgba(167,139,250,0.24), rgba(167,139,250,0.08))' : 'rgba(255,255,255,0.04)',
+            background: factorsOpen
+              ? 'linear-gradient(135deg, rgba(167,139,250,0.24), rgba(167,139,250,0.08))'
+              : 'rgba(255,255,255,0.04)',
             boxShadow: factorsOpen ? '0 4px 16px rgba(167,139,250,0.22)' : 'none',
             minHeight: 44,
             transition: 'all 0.15s',
           }}
         >
-          <span style={{ display: 'inline-flex', verticalAlign: '-2px', marginRight: 4 }}><NativeIcon name="flask" size={13} /></span>Факторы {factorsOpen ? '▾' : '▸'}
+          <span style={{ display: 'inline-flex', verticalAlign: '-2px', marginRight: 4 }}>
+            <NativeIcon name="flask" size={13} />
+          </span>
+          Факторы {factorsOpen ? '▾' : '▸'}
         </button>
         {factorCount > 0 && !factorsOpen && (
           <span
@@ -253,7 +280,16 @@ export const AddSleepModal: React.FC<{ open: boolean; onClose: () => void; onSav
             </div>
           </div>
           <div style={{ marginTop: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: colors.textMuted, fontWeight: 700, marginBottom: 6 }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                fontSize: 11,
+                color: colors.textMuted,
+                fontWeight: 700,
+                marginBottom: 6,
+              }}
+            >
               <span>Стресс за день</span>
               <span>{stress >= 1 && stress <= 10 ? `${stress}/10` : '—'}</span>
             </div>
@@ -273,19 +309,35 @@ export const AddSleepModal: React.FC<{ open: boolean; onClose: () => void; onSav
           </div>
           {latencyInvalid && <FormBanner tone="error">Засыпание: число минут от 0 до 300</FormBanner>}
           {!latencyInvalid && screenInvalid && <FormBanner tone="error">Экран: минуты от 0 до 1440</FormBanner>}
-          {!latencyInvalid && !screenInvalid && stressInvalid && <FormBanner tone="error">Стресс: оценка от 1 до 10</FormBanner>}
+          {!latencyInvalid && !screenInvalid && stressInvalid && (
+            <FormBanner tone="error">Стресс: оценка от 1 до 10</FormBanner>
+          )}
         </SectionCard>
       )}
 
       <SectionCard icon={<NativeIcon name="clock" size={16} />} title="Продолжительность" color="#a78bfa">
-        <StepperInput value={draft.hours} onChange={(v) => set('hours', v)} step={0.5} min={0} max={24} unit="ч" large invalid={hoursInvalid} />
+        <StepperInput
+          value={draft.hours}
+          onChange={(v) => set('hours', v)}
+          step={0.5}
+          min={0}
+          max={24}
+          unit="ч"
+          large
+          invalid={hoursInvalid}
+        />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 8 }}>
           <TextField label="Лёг спать" value={draft.bedtime} onChange={(v) => set('bedtime', v)} type="time" />
           <TextField label="Встал" value={draft.wakeTime} onChange={(v) => set('wakeTime', v)} type="time" />
         </div>
       </SectionCard>
 
-      <SectionCard icon={<NativeIcon name="moon" size={16} />} title="Качество" color="#a78bfa" badge={q >= 1 && q <= 5 ? SLEEP_QUALITY_LABEL[q - 1] : undefined}>
+      <SectionCard
+        icon={<NativeIcon name="moon" size={16} />}
+        title="Качество"
+        color="#a78bfa"
+        badge={q >= 1 && q <= 5 ? SLEEP_QUALITY_LABEL[q - 1] : undefined}
+      >
         <ScalePicker
           value={q >= 1 && q <= 5 ? q : 4}
           onChange={(v) => set('quality', String(v))}
@@ -311,6 +363,7 @@ export const AddSleepModal: React.FC<{ open: boolean; onClose: () => void; onSav
           step={1}
           invalid={awakeningsInvalid}
         />
+        {awakeningsInvalid && <FormBanner tone="error">Пробуждения: число от 0 до 20</FormBanner>}
         <textarea
           value={draft.notes}
           onChange={(e) => set('notes', e.target.value)}
@@ -321,7 +374,16 @@ export const AddSleepModal: React.FC<{ open: boolean; onClose: () => void; onSav
 
       {lastRec && (
         <div style={{ marginTop: 6 }}>
-          <RepeatLastChip label={`Повторить режим прошлой записи (${lastRec.date})`} onClick={() => setDraft((p) => ({ ...p, bedtime: lastRec.bedtime || p.bedtime, wakeTime: lastRec.wakeTime || p.wakeTime }))} />
+          <RepeatLastChip
+            label={`Повторить режим прошлой записи (${lastRec.date})`}
+            onClick={() =>
+              setDraft((p) => ({
+                ...p,
+                bedtime: lastRec.bedtime || p.bedtime,
+                wakeTime: lastRec.wakeTime || p.wakeTime,
+              }))
+            }
+          />
         </div>
       )}
     </DiaryModalShell>

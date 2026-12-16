@@ -9,12 +9,24 @@
  * Точка расширения: добавить таб → посчитать → вернуть строку.
  */
 
-import { getProfile } from '../../core/profile-manager';
-
 export type NavBadgeMap = Record<string, string>;
 
 /** Порог hero-CTA «Заполните профиль» (ProfileHero) — дот гаснет вместе с ним. */
 export const PROFILE_BADGE_THRESHOLD = 50;
+
+/** Сырые сохранённые settings (без seeded-дефолтов getProfile): нет ключа → null. */
+function readStoredProfileSettings(): unknown {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem('he_profile_v2');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { settings?: unknown } | null;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed.settings ?? null;
+  } catch {
+    return null;
+  }
+}
 
 function readDrugHighCount(): number {
   try {
@@ -55,9 +67,7 @@ export function profileCompleteness(settings: unknown): number {
       s.nutrition?.proteinPerKg,
       s.goals?.primaryGoal,
     ];
-    const filled = checks.filter(
-      (v) => v !== undefined && v !== null && v !== '',
-    ).length;
+    const filled = checks.filter((v) => v !== undefined && v !== null && v !== '').length;
     return Math.round((filled / checks.length) * 100);
   } catch {
     return 0;
@@ -66,8 +76,7 @@ export function profileCompleteness(settings: unknown): number {
 
 function readProfileBadge(): string {
   try {
-    const p = getProfile() as { settings?: unknown };
-    return profileCompleteness(p?.settings) < PROFILE_BADGE_THRESHOLD ? '!' : '';
+    return profileCompleteness(readStoredProfileSettings()) < PROFILE_BADGE_THRESHOLD ? '!' : '';
   } catch {
     return '';
   }

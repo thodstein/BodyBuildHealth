@@ -45,6 +45,28 @@ describe('WeightDiary — чтение профиля и цели', () => {
     expect(screen.getAllByText(/FFMI/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Цель 75/)).toBeTruthy();
   });
+
+  it('кнопка «Из профиля» читает вложенный settings.personal и свежую цель he_diary_goals', async () => {
+    localStorage.setItem('he_profile_v2', JSON.stringify({ settings: { personal: { height: 180, sex: 'male' } } }));
+    localStorage.setItem('he_diary_goals', JSON.stringify({ weightKg: 80, sleepHours: 8, systolicTarget: 120 }));
+    localStorage.setItem('he_weight_log', JSON.stringify([{ date: '2026-09-02', weight: 80, bodyFat: 15 }]));
+    render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
+    await waitFor(() => expect(screen.getAllByText('24.7').length).toBeGreaterThan(0));
+
+    // Профиль и цель изменились после открытия — кнопка обязана перечитать хранилище,
+    // а не взять устаревшие props/плоский personal.
+    localStorage.setItem('he_profile_v2', JSON.stringify({ settings: { personal: { height: 190, sex: 'female' } } }));
+    localStorage.setItem('he_diary_goals', JSON.stringify({ weightKg: 73, sleepHours: 8, systolicTarget: 120 }));
+
+    fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Из профиля/ }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Цель 73/)).toBeTruthy();
+      // BMI 80 / 1.9² = 22.2 — рост взят из вложенного settings.personal.
+      expect(screen.getAllByText('22.2').length).toBeGreaterThan(0);
+    });
+  });
 });
 
 describe('FfmiBmiTrend — разные шкалы FFMI и BMI', () => {

@@ -108,6 +108,19 @@ describe('ProfileSettingsTab phone section', () => {
     expect(document.querySelector('input[type="checkbox"]')).toBeNull();
   });
 
+  it('10. секции идут по порядку: 4.1 → 4.2 → 4.3 → 4.4 → 4.5', async () => {
+    setCapacitorNative();
+    await resetPlatform();
+    const { container } = render(<ProfileSettingsTab />);
+    const text = container.textContent || '';
+    const idx = (s: string) => text.indexOf(s);
+    expect(idx('4.1 Системные')).toBeGreaterThanOrEqual(0);
+    expect(idx('4.1 Системные')).toBeLessThan(idx('4.2 Экспорт / Импорт'));
+    expect(idx('4.2 Экспорт / Импорт')).toBeLessThan(idx('4.3 Сброс'));
+    expect(idx('4.3 Сброс')).toBeLessThan(idx('4.4 Телефон · APK'));
+    expect(idx('4.4 Телефон · APK')).toBeLessThan(idx('4.5 Синхронизация'));
+  });
+
   it('4. native → биометрия показывает проверку доступности', async () => {
     setCapacitorNative();
     await resetPlatform();

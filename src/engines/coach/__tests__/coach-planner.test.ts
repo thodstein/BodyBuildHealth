@@ -12,6 +12,8 @@
 import { describe, expect, it } from 'vitest';
 import { localIsoDate } from '../../../core/local-date';
 import {
+  COACH_PLANNER_DAMAGED_KEY,
+  COACH_PLANNER_KEY,
   COACH_PLANNER_MAX,
   addCoachTask,
   buildCoachMonthGrid,
@@ -31,6 +33,7 @@ import {
   upcomingCoachTasks,
   updateCoachTask,
   writeCoachPlanner,
+  writeCoachPlannerChecked,
   type CoachTask,
 } from '../coach-planner.engine';
 
@@ -70,9 +73,17 @@ describe('создание задачи', () => {
   });
 
   it('время проверяется: мусор → «на весь день», а не выдуманное 00:00', () => {
-    const r = addCoachTask(emptyCoachPlanner(), { title: 'X', date: '2026-11-04', time: '25:70' }, { id: 't1', now: NOW });
+    const r = addCoachTask(
+      emptyCoachPlanner(),
+      { title: 'X', date: '2026-11-04', time: '25:70' },
+      { id: 't1', now: NOW },
+    );
     expect(r.task?.time).toBeNull();
-    const ok = addCoachTask(emptyCoachPlanner(), { title: 'Y', date: '2026-11-04', time: '18:30' }, { id: 't2', now: NOW });
+    const ok = addCoachTask(
+      emptyCoachPlanner(),
+      { title: 'Y', date: '2026-11-04', time: '18:30' },
+      { id: 't2', now: NOW },
+    );
     expect(ok.task?.time).toBe('18:30');
   });
 
@@ -84,6 +95,23 @@ describe('создание задачи', () => {
     const r = addCoachTask(s, { title: 'Лишняя', date: '2026-11-04' }, { id: 'extra', now: NOW });
     expect(r.error).toBe('limit');
     expect(r.store).toBe(s);
+  });
+
+  it('авто-id не сталкивается после удаления в ту же секунду', () => {
+    let s = addCoachTask(emptyCoachPlanner(), { title: 'A', date: '2026-11-04' }, { now: NOW }).store;
+    s = addCoachTask(s, { title: 'B', date: '2026-11-04' }, { now: NOW }).store;
+    const firstId = s.items[0].id;
+    s = removeCoachTask(s, firstId);
+    const r = addCoachTask(s, { title: 'C', date: '2026-11-04' }, { now: NOW });
+    expect(r.error).toBeNull();
+    const ids = r.store.items.map((t) => t.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    // После разбора (он отбрасывает дубли id) обе живые задачи на месте.
+    expect(
+      parseCoachPlanner(serializeCoachPlanner(r.store))
+        .items.map((t) => t.title)
+        .sort(),
+    ).toEqual(['B', 'C']);
   });
 });
 
@@ -132,12 +160,12 @@ describe('выборки', () => {
   })();
 
   it('внутри дня сортировка по времени, «на весь день» — после', () => {
-    expect(tasksForDate(store, '2026-11-04').map(t => t.id)).toEqual(['t2', 't1', 't3']);
-    expect(sortCoachTasks(store.items).map(t => t.id)).toEqual(['t5', 't2', 't1', 't3', 't4']);
+    expect(tasksForDate(store, '2026-11-04').map((t) => t.id)).toEqual(['t2', 't1', 't3']);
+    expect(sortCoachTasks(store.items).map((t) => t.id)).toEqual(['t5', 't2', 't1', 't3', 't4']);
   });
 
   it('диапазон и счётчики по дням', () => {
-    expect(tasksInRange(store, '2026-11-04', '2026-11-05').map(t => t.id)).toEqual(['t2', 't1', 't3', 't4']);
+    expect(tasksInRange(store, '2026-11-04', '2026-11-05').map((t) => t.id)).toEqual(['t2', 't1', 't3', 't4']);
     expect(countTasksByDate(store, '2026-11-01', '2026-11-30')).toEqual({
       '2026-11-02': 1,
       '2026-11-04': 3,
@@ -146,13 +174,18 @@ describe('выборки', () => {
   });
 
   it('предстоящие — с даты, без выполненных по умолчанию', () => {
-    expect(upcomingCoachTasks(store, { from: '2026-11-04' }).map(t => t.id)).toEqual(['t1', 't3', 't4']);
-    expect(upcomingCoachTasks(store, { from: '2026-11-04', includeDone: true }).map(t => t.id)).toEqual(['t2', 't1', 't3', 't4']);
-    expect(upcomingCoachTasks(store, { from: '2026-11-04', limit: 1 }).map(t => t.id)).toEqual(['t1']);
+    expect(upcomingCoachTasks(store, { from: '2026-11-04' }).map((t) => t.id)).toEqual(['t1', 't3', 't4']);
+    expect(upcomingCoachTasks(store, { from: '2026-11-04', includeDone: true }).map((t) => t.id)).toEqual([
+      't2',
+      't1',
+      't3',
+      't4',
+    ]);
+    expect(upcomingCoachTasks(store, { from: '2026-11-04', limit: 1 }).map((t) => t.id)).toEqual(['t1']);
   });
 
   it('просроченные не сгорают', () => {
-    expect(overdueCoachTasks(store, '2026-11-04').map(t => t.id)).toEqual(['t5']);
+    expect(overdueCoachTasks(store, '2026-11-04').map((t) => t.id)).toEqual(['t5']);
   });
 });
 
@@ -164,17 +197,17 @@ describe('календарная сетка', () => {
     expect(grid[0][6].iso).toBe('2026-11-01');
     expect(grid[0][6].inMonth).toBe(true);
     expect(grid[0][0].inMonth).toBe(false);
-    const inMonth = grid.flat().filter(c => c.inMonth);
+    const inMonth = grid.flat().filter((c) => c.inMonth);
     expect(inMonth).toHaveLength(30);
     expect(inMonth[0].iso).toBe('2026-11-01');
     expect(inMonth[29].iso).toBe('2026-11-30');
-    expect(grid.flat().find(c => c.isToday)?.iso).toBe('2026-11-04');
-    expect(grid.flat().find(c => c.isToday)?.weekday).toBe(2); // среда
+    expect(grid.flat().find((c) => c.isToday)?.iso).toBe('2026-11-04');
+    expect(grid.flat().find((c) => c.isToday)?.weekday).toBe(2); // среда
   });
 
   it('все ячейки идут подряд по дню (нет пропусков на переходе месяцев)', () => {
     const grid = buildCoachMonthGrid(2026, 10, '2026-11-04');
-    const isos = grid.flat().map(c => c.iso);
+    const isos = grid.flat().map((c) => c.iso);
     for (let i = 1; i < isos.length; i++) {
       const prev = new Date(`${isos[i - 1]}T00:00:00`);
       const cur = new Date(`${isos[i]}T00:00:00`);
@@ -183,9 +216,13 @@ describe('календарная сетка', () => {
   });
 
   it('февраль 2024 (високосный) — 29 дней, февраль 2026 — 28', () => {
-    const leap = buildCoachMonthGrid(2024, 1, '2024-02-10').flat().filter(c => c.inMonth);
+    const leap = buildCoachMonthGrid(2024, 1, '2024-02-10')
+      .flat()
+      .filter((c) => c.inMonth);
     expect(leap).toHaveLength(29);
-    const plain = buildCoachMonthGrid(2026, 1, '2026-02-10').flat().filter(c => c.inMonth);
+    const plain = buildCoachMonthGrid(2026, 1, '2026-02-10')
+      .flat()
+      .filter((c) => c.inMonth);
     expect(plain).toHaveLength(28);
   });
 
@@ -208,12 +245,24 @@ describe('календарная сетка', () => {
 describe('хранение и терпимость', () => {
   it('roundtrip; недоступное хранилище не роняет', () => {
     const map = new Map<string, string>();
-    const storage = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v); } };
+    const storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        map.set(k, v);
+      },
+    };
     const s = addCoachTask(emptyCoachPlanner(), { title: 'X', date: '2026-11-04' }, { id: 't1', now: NOW }).store;
     writeCoachPlanner(storage, s);
     expect(readCoachPlanner(storage).items[0].title).toBe('X');
     expect(readCoachPlanner(null).items).toEqual([]);
-    const throwing = { getItem: () => { throw new Error('boom'); }, setItem: () => { throw new Error('quota'); } };
+    const throwing = {
+      getItem: () => {
+        throw new Error('boom');
+      },
+      setItem: () => {
+        throw new Error('quota');
+      },
+    };
     expect(readCoachPlanner(throwing).items).toEqual([]);
     expect(() => writeCoachPlanner(throwing, s)).not.toThrow();
   });
@@ -231,13 +280,60 @@ describe('хранение и терпимость', () => {
         { title: 'Без id', date: '2026-11-04' },
       ],
     });
-    expect(parseCoachPlanner(raw).items.map(t => t.title)).toEqual(['A']);
+    expect(parseCoachPlanner(raw).items.map((t) => t.title)).toEqual(['A']);
   });
 
   it('сериализация сохраняет время и привязку к атлету', () => {
-    let s = addCoachTask(emptyCoachPlanner(), { title: 'X', date: '2026-11-04', time: '08:15', athleteId: 'a1' }, { id: 't1', now: NOW }).store;
+    let s = addCoachTask(
+      emptyCoachPlanner(),
+      { title: 'X', date: '2026-11-04', time: '08:15', athleteId: 'a1' },
+      { id: 't1', now: NOW },
+    ).store;
     s = toggleCoachTaskDone(s, 't1');
     const round = parseCoachPlanner(serializeCoachPlanner(s));
     expect(round.items[0]).toMatchObject({ time: '08:15', athleteId: 'a1', done: true });
+  });
+
+  it('writeCoachPlannerChecked: квота → false, повреждённый raw копируется перед перезаписью', () => {
+    const map = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        map.set(k, v);
+      },
+    };
+    const s = addCoachTask(emptyCoachPlanner(), { title: 'X', date: '2026-11-04' }, { id: 't1', now: NOW }).store;
+    expect(writeCoachPlannerChecked(storage, s)).toBe(true);
+    expect(readCoachPlanner(storage).items[0].title).toBe('X');
+
+    const corrupt = '{ это не json';
+    map.set(COACH_PLANNER_KEY, corrupt);
+    expect(writeCoachPlannerChecked(storage, s)).toBe(true);
+    expect(map.get(COACH_PLANNER_DAMAGED_KEY)).toBe(corrupt);
+    expect(readCoachPlanner(storage).items[0].title).toBe('X');
+
+    const refusing = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string) => {
+        if (k === COACH_PLANNER_KEY) throw new Error('QuotaExceededError');
+        map.set(k, '');
+      },
+    };
+    expect(writeCoachPlannerChecked(refusing, s)).toBe(false);
+  });
+
+  it('writeCoachPlannerChecked не затирает повреждённые данные, если копию не удалось сохранить', () => {
+    const corrupt = '{ битые данные';
+    const map = new Map<string, string>([[COACH_PLANNER_KEY, corrupt]]);
+    const refusingBackup = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        if (k === COACH_PLANNER_DAMAGED_KEY) throw new Error('QuotaExceededError');
+        map.set(k, v);
+      },
+    };
+    const s = addCoachTask(emptyCoachPlanner(), { title: 'X', date: '2026-11-04' }, { id: 't1', now: NOW }).store;
+    expect(writeCoachPlannerChecked(refusingBackup, s)).toBe(false);
+    expect(map.get(COACH_PLANNER_KEY)).toBe(corrupt);
   });
 });

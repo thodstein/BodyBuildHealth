@@ -1,15 +1,26 @@
 /**
- * ProfileHero — главный экран Профиля.
- * Hero на весь экран, без стекла: картинка полностью видна, градиент только снизу 30%.
- * Вкладки внизу как в БАД-поддержке — с небольшой тенью.
+ * ProfileHero — главный экран Профиля (компактная версия, помещается на телефон).
  *
- * «Режим тренера», «Календарь», «Заметки» и «Журнал» — самостоятельные
- * экраны. В профиле они доступны блоком «Быстрые переходы»: каждая кнопка
- * ведёт сразу в конкретный экран/действие, а не на заглушку.
+ * Композиция сверху вниз (высота ~420–470px на 360×640):
+ *  1) строка профиля: аватар + имя + краткая мета + undo;
+ *  2) стеклянная полоса: заполнение профиля, ИМТ/жир, CTA «Дозаполнить»;
+ *  3) 4 раздела сеткой 2×2 (Пользователь / Дневники / Отчёты / Настройки);
+ *  4) «Быстрые переходы» сеткой 3×2 (Календарь, Заметки, Журнал, Режим
+ *     тренера, Приём пищи, Уведомления).
+ *
+ * Hero-картинка остаётся фоном; контент прижат к низу над нижней навигацией,
+ * а при очень маленьком экране/ландшафте прокручивается (overflow-y:auto).
+ * Режим тренера, Календарь, Заметки и Журнал — самостоятельные экраны.
  */
 import React, { useEffect, useState } from 'react';
 import { HeroImg } from '../../HeroImg';
-import { useProfileRefresh, getSnapshotsCount, undoLastSnapshot } from '../../../core/profile-manager';
+import {
+  useProfileRefresh,
+  getSnapshotsCount,
+  undoLastSnapshot,
+  hasStoredProfile,
+  getFreshInstallSettings,
+} from '../../../core/profile-manager';
 import { onAnyProfileChange } from '../../../core/profile-events';
 import { isNativeApp } from '../../../core/app-platform';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
@@ -36,22 +47,10 @@ interface TabDef {
 
 /** Основные разделы профиля. Инструменты тренера — отдельные экраны. */
 const TABS: TabDef[] = [
-  {
-    id: 'user',
-    icon: 'user',
-    label: 'Пользователь',
-    desc: 'Имя, параметры, образ жизни, курс, цели',
-    color: colors.primary,
-  },
+  { id: 'user', icon: 'user', label: 'Пользователь', desc: 'Параметры, здоровье, цели', color: colors.primary },
   { id: 'diaries', icon: 'notebook', label: 'Дневники', desc: 'Сон, давление, вес, замеры', color: colors.orange },
-  { id: 'reports', icon: 'chart', label: 'Отчёты', desc: 'Комплексный отчёт для врача/тренера', color: colors.blue },
-  {
-    id: 'settings',
-    icon: 'sliders',
-    label: 'Настройки',
-    desc: 'Единицы, уведомления, экспорт данных',
-    color: colors.purple,
-  },
+  { id: 'reports', icon: 'chart', label: 'Отчёты', desc: 'Для врача и тренера', color: colors.blue },
+  { id: 'settings', icon: 'sliders', label: 'Настройки', desc: 'Уведомления, данные, APK', color: colors.purple },
 ];
 
 interface QuickLinkDef {
@@ -60,6 +59,8 @@ interface QuickLinkDef {
   screen: string;
   icon: NativeIconName;
   label: string;
+  /** Короткая подпись на плитке (полная остаётся в aria-label). */
+  tileLabel: string;
   desc: string;
   color: string;
 }
@@ -71,6 +72,7 @@ const QUICK_LINKS: QuickLinkDef[] = [
     screen: 'planner',
     icon: 'clock',
     label: 'Календарь',
+    tileLabel: 'Календарь',
     desc: 'Задачи и события: тренировки, инъекции, БАДы, еда, анализы, взвешивание',
     color: '#60a5fa',
   },
@@ -79,6 +81,7 @@ const QUICK_LINKS: QuickLinkDef[] = [
     screen: 'notes',
     icon: 'file',
     label: 'Заметки',
+    tileLabel: 'Заметки',
     desc: 'Списки, сроки, теги, фото и голосовые заметки',
     color: '#f59e0b',
   },
@@ -87,6 +90,7 @@ const QUICK_LINKS: QuickLinkDef[] = [
     screen: 'athlete-log',
     icon: 'activity',
     label: 'Журнал',
+    tileLabel: 'Журнал',
     desc: 'Подходы, вес тела и итоги по атлетам',
     color: '#a78bfa',
   },
@@ -95,6 +99,7 @@ const QUICK_LINKS: QuickLinkDef[] = [
     screen: 'coach',
     icon: 'award',
     label: 'Режим тренера',
+    tileLabel: 'Режим тренера',
     desc: '',
     color: COACH_COLOR,
   },
@@ -103,6 +108,7 @@ const QUICK_LINKS: QuickLinkDef[] = [
     screen: 'add-meal',
     icon: 'bowl',
     label: 'Записать приём пищи',
+    tileLabel: 'Приём пищи',
     desc: 'Дневник питания — сразу к добавлению еды',
     color: colors.primary,
   },
@@ -111,30 +117,75 @@ const QUICK_LINKS: QuickLinkDef[] = [
     screen: 'notifications',
     icon: 'bell',
     label: 'Уведомления',
+    tileLabel: 'Уведомления',
     desc: 'Напоминания и их параметры: время, дни, разрешения',
     color: colors.blue,
   },
 ];
 
-function calcCompleteness(s: any): number {
-  if (!s) return 0;
-  const checks = [
-    s.personal?.age,
-    s.personal?.sex,
-    s.personal?.height,
-    s.personal?.weight,
-    s.training?.primaryGoal,
-    s.training?.level,
-    s.training?.daysPerWeek,
-    s.lifestyle?.sleepHours,
-    s.lifestyle?.stressLevel,
-    s.health?.bpStage,
-    s.nutrition?.dietType,
-    s.nutrition?.proteinPerKg,
-    s.goals?.primaryGoal,
-  ];
-  const filled = checks.filter((v) => v !== undefined && v !== null && v !== '').length;
-  return Math.round((filled / checks.length) * 100);
+/** Проверки заполнения профиля в порядке важности + раздел-аккордеон вкладки «Пользователь». */
+const COMPLETENESS_CHECKS: Array<{ pick: (s: any) => unknown; section: string }> = [
+  { pick: (s) => s.personal?.age, section: 'profile-section-1-1' },
+  { pick: (s) => s.personal?.sex, section: 'profile-section-1-1' },
+  { pick: (s) => s.personal?.height, section: 'profile-section-1-1' },
+  { pick: (s) => s.personal?.weight, section: 'profile-section-1-1' },
+  { pick: (s) => s.training?.primaryGoal, section: 'profile-section-1-7' },
+  { pick: (s) => s.training?.level, section: 'profile-section-1-7' },
+  { pick: (s) => s.training?.daysPerWeek, section: 'profile-section-1-7' },
+  { pick: (s) => s.lifestyle?.sleepHours, section: 'profile-section-1-4' },
+  { pick: (s) => s.lifestyle?.stressLevel, section: 'profile-section-1-4' },
+  { pick: (s) => s.health?.bpStage, section: 'profile-section-1-2' },
+  { pick: (s) => s.nutrition?.dietType, section: 'profile-section-1-3' },
+  { pick: (s) => s.nutrition?.proteinPerKg, section: 'profile-section-1-3' },
+  { pick: (s) => s.goals?.primaryGoal, section: 'profile-section-1-6' },
+];
+
+function calcGap(s: any): { percent: number; filled: number; firstSection?: string } {
+  if (!s) return { percent: 0, filled: 0, firstSection: COMPLETENESS_CHECKS[0].section };
+  let filled = 0;
+  let firstSection: string | undefined;
+  for (const check of COMPLETENESS_CHECKS) {
+    const v = check.pick(s);
+    if (v !== undefined && v !== null && v !== '') filled += 1;
+    else if (!firstSection) firstSection = check.section;
+  }
+  return {
+    percent: Math.round((filled / COMPLETENESS_CHECKS.length) * 100),
+    filled,
+    firstSection,
+  };
+}
+
+/** Открывает нужный аккордеон на вкладке «Пользователь» (ленивый чанк мог ещё не смонтироваться). */
+function openUserSection(section: string | undefined): void {
+  if (!section || typeof window === 'undefined') return;
+  let tries = 0;
+  const attempt = () => {
+    tries += 1;
+    try {
+      const el = document.getElementById(section);
+      if (el && el.getAttribute('data-open') === 'true') {
+        try {
+          el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        } catch {
+          /* старый WebView */
+        }
+        return;
+      }
+      window.dispatchEvent(new CustomEvent('profile-accordion-open', { detail: section }));
+      if (el) {
+        try {
+          el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        } catch {
+          /* ignore */
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+    if (tries < 8) window.setTimeout(attempt, 180);
+  };
+  window.setTimeout(attempt, 140);
 }
 
 const GOAL_LABELS: Record<string, string> = {
@@ -145,16 +196,9 @@ const GOAL_LABELS: Record<string, string> = {
   hypertrophy: 'Гипертрофия',
   rehab: 'Реабилитация',
   recomposition: 'Рекомпозиция',
+  recomp: 'Рекомпозиция',
   health: 'Здоровье',
 };
-
-function hasStoredProfile(): boolean {
-  try {
-    return typeof localStorage !== 'undefined' && !!localStorage.getItem('he_profile_v2');
-  } catch {
-    return false;
-  }
-}
 
 export const ProfileHero: React.FC<{
   onSelectTab: (id: TabDef['id']) => void;
@@ -163,8 +207,9 @@ export const ProfileHero: React.FC<{
 }> = ({ onSelectTab, onNavigate }) => {
   const profile = useProfileRefresh();
   // Свежая установка: getProfile() отдаёт демо-дефолты (30 лет / 70 кг / 15% жира).
-  // Пока профиль ни разу не сохранён, hero не должен показывать их как введённые данные.
-  const settings = (hasStoredProfile() ? profile.settings || {} : {}) as any;
+  // Пока профиль ни разу не сохранён, hero не должен показывать их как введённые
+  // данные — только реальные поля карточки тренера из активного пространства атлета.
+  const settings = (hasStoredProfile() ? profile.settings || {} : getFreshInstallSettings()) as any;
   const p = settings.personal || {};
   const tr = settings.training || {};
   const ph = settings.pharma || {};
@@ -172,7 +217,54 @@ export const ProfileHero: React.FC<{
   const COMPLETENESS_FIELDS = 13;
 
   const [completeness, setCompleteness] = useState(0);
+  const [filledCount, setFilledCount] = useState(0);
+  const [firstMissingSection, setFirstMissingSection] = useState<string | undefined>(undefined);
   const [undoAvailable, setUndoAvailable] = useState(false);
+  const [syncLabel, setSyncLabel] = useState('Авто-сохранение · данные на устройстве');
+
+  // Честный статус облачной синхронизации: не пишем «данные на устройстве»,
+  // когда Kv-синк реально включён и синхронизирует.
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    let alive = true;
+    void import('../../../core/cloud-kv')
+      .then((m) => {
+        if (!alive) return;
+        off = m.onKvSyncStatus((s) => {
+          try {
+            // Облако активно, если синк реально запущен (idle/syncing) и
+            // настроено — не только по APK-коду привязки: в Telegram токен
+            // выводится из tg-идентичности без getLinkedTgToken().
+            const cloudOn = m.isKvCloudConfigured() && m.isKvSyncEnabled();
+            if (s.status === 'syncing') {
+              setSyncLabel('Авто-сохранение · синхронизация…');
+            } else if (s.status === 'error') {
+              setSyncLabel('Авто-сохранение · облако недоступно, данные на устройстве');
+            } else if (s.status === 'idle' && cloudOn) {
+              const at = s.lastSyncAt ? new Date(s.lastSyncAt) : null;
+              const hhmm =
+                at && !Number.isNaN(at.getTime())
+                  ? `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
+                  : '';
+              setSyncLabel(
+                hhmm ? `Авто-сохранение · облако синхронизировано ${hhmm}` : 'Авто-сохранение · облако подключено',
+              );
+            } else {
+              setSyncLabel('Авто-сохранение · данные на устройстве');
+            }
+          } catch {
+            /* ignore */
+          }
+        });
+      })
+      .catch(() => {
+        /* облако — необязательный слой */
+      });
+    return () => {
+      alive = false;
+      if (off) off();
+    };
+  }, []);
   // Подпись карточки тренера должна меняться сразу после включения режима:
   // иначе человек включает его на вкладке, возвращается в hero и видит «Выключен».
   const [coachDesc, setCoachDesc] = useState<string>(coachDescForHero);
@@ -187,7 +279,10 @@ export const ProfileHero: React.FC<{
   }, []);
 
   useEffect(() => {
-    setCompleteness(calcCompleteness(settings));
+    const gap = calcGap(settings);
+    setCompleteness(gap.percent);
+    setFilledCount(gap.filled);
+    setFirstMissingSection(gap.firstSection);
   }, [settings]);
 
   useEffect(() => {
@@ -207,7 +302,7 @@ export const ProfileHero: React.FC<{
   const goalLabel = goalCode ? GOAL_LABELS[goalCode] || goalCode : '';
 
   const phaseBadge = ph.phase === 'course' ? { label: 'КУРС', color: colors.warning } : null;
-  const filled = Math.round((completeness / 100) * COMPLETENESS_FIELDS);
+  const filled = filledCount;
   const initials =
     (profile.name || 'П')
       .split(/\s+/)
@@ -223,6 +318,7 @@ export const ProfileHero: React.FC<{
     <div
       className="profile-hero pf-hero"
       data-complete={filled}
+      data-hero-layout="compact"
       style={{ position: 'fixed', inset: 0, zIndex: 100, display: 'flex', flexDirection: 'column' }}
     >
       <HeroImg
@@ -247,7 +343,7 @@ export const ProfileHero: React.FC<{
           position: 'absolute',
           inset: 0,
           background:
-            'linear-gradient(transparent 52%, rgba(0,0,0,0.22) 68%, rgba(0,0,0,0.62) 84%, rgba(0,0,0,0.86) 100%)',
+            'linear-gradient(transparent 26%, rgba(0,0,0,0.28) 48%, rgba(0,0,0,0.72) 74%, rgba(0,0,0,0.9) 100%)',
         }}
       />
       <div
@@ -256,485 +352,480 @@ export const ProfileHero: React.FC<{
           position: 'relative',
           zIndex: 2,
           flex: 1,
+          minHeight: 0,
           display: 'flex',
           flexDirection: 'column',
-          justifyContent: 'flex-end',
-          padding: 'calc(12px + env(safe-area-inset-top,0px)) 14px calc(64px + env(safe-area-inset-bottom,0px))',
-          gap: 12,
+          justifyContent: 'flex-start',
+          // APK-шелл уже резервирует --app-safe-top (max(env, tg, 32px)); на
+          // web/TG переменной нет — работает fallback env(safe-area-inset-top).
+          padding:
+            'calc(var(--app-safe-top, env(safe-area-inset-top, 0px)) + 8px) 12px calc(var(--nav-height, 68px) + max(env(safe-area-inset-bottom, 0px), 8px) + 10px)',
+          gap: 8,
           overflowY: 'auto',
+          scrollbarWidth: 'none',
         }}
       >
-        {/* ── Профиль-карта: аватар + имя + бейджи ── */}
-        <div className="pf-hero-profile" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div
-            aria-hidden="true"
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 18,
-              flexShrink: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 20,
-              fontWeight: 900,
-              letterSpacing: '-0.5px',
-              color: '#06231a',
-              background: 'linear-gradient(135deg, var(--profile-accent, #34d399), #22c55e)',
-              border: '1px solid rgba(255,255,255,0.25)',
-              boxShadow: '0 8px 24px rgba(52,211,153,0.35), inset 0 1px 0 rgba(255,255,255,0.4)',
-            }}
-          >
-            {initials}
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '3px 9px',
-                borderRadius: 20,
-                background: 'rgba(0,0,0,0.45)',
-                border: '1px solid rgba(52,211,153,0.3)',
-                backdropFilter: 'blur(8px)',
-                WebkitBackdropFilter: 'blur(8px)',
-                color: 'var(--profile-accent, #34d399)',
-                fontSize: 9,
-                fontWeight: 800,
-                letterSpacing: '1.2px',
-              }}
-            >
-              <span
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: 6,
-                  background: 'var(--profile-accent, #34d399)',
-                  boxShadow: '0 0 10px rgba(52,211,153,0.8)',
-                  display: 'inline-block',
-                }}
-              />{' '}
-              ПРОФИЛЬ
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
-              <span
-                className="profile-hero-name"
-                style={{
-                  fontSize: 24,
-                  fontWeight: 900,
-                  color: '#fff',
-                  textShadow: '0 2px 14px rgba(0,0,0,0.9)',
-                  letterSpacing: '-0.6px',
-                  lineHeight: 1,
-                }}
-              >
-                {profile.name || 'Профиль'}
-              </span>
-              {sexIcon && <span style={{ fontSize: 16, color: 'var(--profile-accent, #34d399)' }}>{sexIcon}</span>}
-              {phaseBadge && (
-                <span
-                  style={{
-                    fontSize: 9,
-                    fontWeight: 800,
-                    padding: '4px 9px',
-                    borderRadius: 20,
-                    background: 'linear-gradient(135deg,#f59e0b,#f97316)',
-                    color: '#0a0a0a',
-                    boxShadow: '0 4px 14px rgba(245,158,11,0.4)',
-                  }}
-                >
-                  {phaseBadge.label}
-                </span>
-              )}
-              {undoAvailable && (
-                <button
-                  onClick={() => {
-                    undoLastSnapshot();
-                    setUndoAvailable(getSnapshotsCount() > 0);
-                  }}
-                  title="Отменить последнее изменение"
-                  aria-label="Отменить последнее изменение"
-                  style={{
-                    marginLeft: 'auto',
-                    background: 'rgba(0,0,0,0.45)',
-                    border: '1px solid rgba(59,130,246,0.4)',
-                    backdropFilter: 'blur(8px)',
-                    WebkitBackdropFilter: 'blur(8px)',
-                    color: '#fff',
-                    padding: '10px 14px',
-                    borderRadius: 10,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    minHeight: 44,
-                    minWidth: 44,
-                    flexShrink: 0,
-                  }}
-                >
-                  ↩
-                </button>
-              )}
-            </div>
-            {(parts.length > 0 || goalLabel) && (
-              <div
-                style={{
-                  fontSize: 12,
-                  color: 'rgba(255,255,255,0.92)',
-                  marginTop: 5,
-                  textShadow: '0 1px 8px rgba(0,0,0,0.8)',
-                  lineHeight: 1.4,
-                  fontWeight: 500,
-                }}
-              >
-                {parts.join(' · ')}
-                {parts.length > 0 && goalLabel ? ' · ' : ''}
-                {goalLabel}
-              </div>
-            )}
-          </div>
-        </div>
-        {/* ── Стекло: прогресс + быстрые статы ── */}
+        {/* marginTop:auto прижимает контент к низу на высоком экране, а при
+            переполнении (ландшафт/большой шрифт) прокрутка начинается с
+            самого верха — шапка профиля не обрезается. */}
         <div
-          className="pf-hero-glass"
-          style={{
-            borderRadius: 18,
-            padding: '12px 14px',
-            background: 'rgba(14,14,16,0.62)',
-            border: '1px solid rgba(255,255,255,0.12)',
-            backdropFilter: 'blur(20px) saturate(160%)',
-            WebkitBackdropFilter: 'blur(20px) saturate(160%)',
-            boxShadow: '0 12px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08)',
-          }}
+          className="pf-hero-stack"
+          data-hero-stack="1"
+          style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div
-                style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 6 }}
-              >
-                <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '1px', color: 'rgba(255,255,255,0.6)' }}>
-                  ЗАПОЛНЕНИЕ
-                </span>
-                <span style={{ fontSize: 13, color: '#fff', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
-                  {completeness}%
-                </span>
-              </div>
-              <div
-                role="progressbar"
-                aria-valuenow={completeness}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label={`Профиль заполнен на ${completeness}%`}
-                className="profile-hero-progress"
-                style={{
-                  height: 8,
-                  borderRadius: 99,
-                  background: 'rgba(255,255,255,0.08)',
-                  overflow: 'hidden',
-                  boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.4)',
-                }}
-              >
-                <div
-                  style={{
-                    width: `${completeness}%`,
-                    height: '100%',
-                    borderRadius: 99,
-                    background: `linear-gradient(90deg, ${barColor}, ${barColor}cc)`,
-                    boxShadow: `0 0 12px ${barColor}66`,
-                    transition: 'width 0.4s cubic-bezier(0.2,0.9,0.3,1)',
-                  }}
-                />
-              </div>
-            </div>
-            {(bmi || p.bodyFat) && (
-              <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                {bmi && (
-                  <div
-                    style={{
-                      textAlign: 'center',
-                      padding: '6px 12px',
-                      borderRadius: 12,
-                      background: 'rgba(255,255,255,0.05)',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                    }}
-                  >
-                    <div style={{ fontSize: 15, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
-                      {bmi}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 8.5,
-                        fontWeight: 700,
-                        letterSpacing: '0.8px',
-                        color: 'rgba(255,255,255,0.55)',
-                      }}
-                    >
-                      ИМТ
-                    </div>
-                  </div>
-                )}
-                {typeof p.bodyFat === 'number' && p.bodyFat > 0 && (
-                  <div
-                    style={{
-                      textAlign: 'center',
-                      padding: '6px 12px',
-                      borderRadius: 12,
-                      background: 'rgba(255,255,255,0.05)',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                    }}
-                  >
-                    <div style={{ fontSize: 15, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
-                      {p.bodyFat}%
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 8.5,
-                        fontWeight: 700,
-                        letterSpacing: '0.8px',
-                        color: 'rgba(255,255,255,0.55)',
-                      }}
-                    >
-                      ЖИР
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-          {filled < 8 && (
+          {/* ── 1. Компактная строка профиля ── */}
+          <div className="pf-hero-profile" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div
+              aria-hidden="true"
               style={{
-                fontSize: 11,
-                color: 'rgba(255,255,255,0.85)',
-                textAlign: 'left',
-                marginTop: 8,
-                lineHeight: 1.4,
+                width: 44,
+                height: 44,
+                borderRadius: 14,
+                flexShrink: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 16,
+                fontWeight: 900,
+                letterSpacing: '-0.4px',
+                color: '#06231a',
+                background: 'linear-gradient(135deg, var(--profile-accent, #34d399), #22c55e)',
+                border: '1px solid rgba(255,255,255,0.25)',
+                boxShadow: '0 6px 18px rgba(52,211,153,0.3), inset 0 1px 0 rgba(255,255,255,0.4)',
               }}
             >
-              {filled === 0
-                ? '👋 Заполните основное в карточке «Пользователь»'
-                : `Заполнено ${filled}/${COMPLETENESS_FIELDS} ключевых полей — продолжите ниже.`}
+              {initials}
             </div>
-          )}
-          {isNativeApp() && filled < COMPLETENESS_FIELDS && (
-            <div className="pf-hero-cta-row" style={{ display: 'flex', justifyContent: 'stretch', marginTop: 10 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                <span
+                  className="profile-hero-name"
+                  style={{
+                    fontSize: 20,
+                    fontWeight: 900,
+                    color: '#fff',
+                    textShadow: '0 2px 12px rgba(0,0,0,0.85)',
+                    letterSpacing: '-0.4px',
+                    lineHeight: 1.1,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {profile.name || 'Профиль'}
+                </span>
+                {sexIcon && (
+                  <span style={{ fontSize: 14, color: 'var(--profile-accent, #34d399)', flexShrink: 0 }}>
+                    {sexIcon}
+                  </span>
+                )}
+                {phaseBadge && (
+                  <span
+                    style={{
+                      fontSize: 8.5,
+                      fontWeight: 800,
+                      padding: '2px 7px',
+                      borderRadius: 999,
+                      background: 'linear-gradient(135deg,#f59e0b,#f97316)',
+                      color: '#0a0a0a',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {phaseBadge.label}
+                  </span>
+                )}
+              </div>
+              <div
+                style={{
+                  fontSize: 11,
+                  color: 'rgba(255,255,255,0.82)',
+                  marginTop: 3,
+                  textShadow: '0 1px 6px rgba(0,0,0,0.75)',
+                  lineHeight: 1.25,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {parts.length > 0 || goalLabel
+                  ? [parts.join(' · '), goalLabel].filter(Boolean).join(' · ')
+                  : 'Заполните профиль, чтобы видеть сводку'}
+              </div>
+            </div>
+            {undoAvailable && (
               <button
                 type="button"
-                onClick={() => onSelectTab('user')}
+                onClick={() => {
+                  undoLastSnapshot();
+                  setUndoAvailable(getSnapshotsCount() > 0);
+                }}
+                title="Отменить последнее изменение"
+                aria-label="Отменить последнее изменение"
+                style={{
+                  background: 'rgba(0,0,0,0.45)',
+                  border: '1px solid rgba(59,130,246,0.4)',
+                  backdropFilter: 'blur(8px)',
+                  WebkitBackdropFilter: 'blur(8px)',
+                  color: '#fff',
+                  padding: '8px 12px',
+                  borderRadius: 12,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  minHeight: 44,
+                  minWidth: 44,
+                  flexShrink: 0,
+                }}
+              >
+                ↩
+              </button>
+            )}
+          </div>
+
+          {/* ── 2. Полоса прогресса + метрики (+ CTA дозаполнения) ── */}
+          <div
+            className="pf-hero-glass pf-hero-stats"
+            style={{
+              borderRadius: 16,
+              padding: '8px 10px',
+              background: 'rgba(14,14,16,0.66)',
+              border: '1px solid rgba(255,255,255,0.12)',
+              backdropFilter: 'blur(18px) saturate(160%)',
+              WebkitBackdropFilter: 'blur(18px) saturate(160%)',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.08)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'baseline',
+                    justifyContent: 'space-between',
+                    marginBottom: 4,
+                  }}
+                >
+                  <span
+                    style={{ fontSize: 9, fontWeight: 800, letterSpacing: '0.9px', color: 'rgba(255,255,255,0.62)' }}
+                  >
+                    ЗАПОЛНЕНИЕ
+                  </span>
+                  <span style={{ fontSize: 12, color: '#fff', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                    {completeness}%
+                    <span style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.5)' }}>
+                      {' '}
+                      · {filled}/{COMPLETENESS_FIELDS}
+                    </span>
+                  </span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-valuenow={completeness}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label={`Профиль заполнен на ${completeness}%`}
+                  className="profile-hero-progress"
+                  style={{
+                    height: 6,
+                    borderRadius: 99,
+                    background: 'rgba(255,255,255,0.08)',
+                    overflow: 'hidden',
+                    boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.4)',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${completeness}%`,
+                      height: '100%',
+                      borderRadius: 99,
+                      background: `linear-gradient(90deg, ${barColor}, ${barColor}cc)`,
+                      transition: 'width 0.4s cubic-bezier(0.2,0.9,0.3,1)',
+                    }}
+                  />
+                </div>
+              </div>
+              {(bmi || (typeof p.bodyFat === 'number' && p.bodyFat > 0)) && (
+                <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                  {bmi && (
+                    <div
+                      style={{
+                        textAlign: 'center',
+                        padding: '3px 8px',
+                        borderRadius: 10,
+                        background: 'rgba(255,255,255,0.05)',
+                        border: '1px solid rgba(255,255,255,0.08)',
+                      }}
+                    >
+                      <div
+                        style={{ fontSize: 12.5, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}
+                      >
+                        {bmi}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 7.5,
+                          fontWeight: 700,
+                          letterSpacing: '0.6px',
+                          color: 'rgba(255,255,255,0.55)',
+                        }}
+                      >
+                        ИМТ
+                      </div>
+                    </div>
+                  )}
+                  {typeof p.bodyFat === 'number' && p.bodyFat > 0 && (
+                    <div
+                      style={{
+                        textAlign: 'center',
+                        padding: '3px 8px',
+                        borderRadius: 10,
+                        background: 'rgba(255,255,255,0.05)',
+                        border: '1px solid rgba(255,255,255,0.08)',
+                      }}
+                    >
+                      <div
+                        style={{ fontSize: 12.5, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}
+                      >
+                        {p.bodyFat}%
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 7.5,
+                          fontWeight: 700,
+                          letterSpacing: '0.6px',
+                          color: 'rgba(255,255,255,0.55)',
+                        }}
+                      >
+                        ЖИР
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            {isNativeApp() && filled < COMPLETENESS_FIELDS && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectTab('user');
+                  openUserSection(firstMissingSection);
+                }}
                 className="profile-hero-cta pf-hero-cta"
                 style={{
-                  flex: 1,
-                  padding: '12px 18px',
-                  borderRadius: 16,
-                  border: '1px solid rgba(255,255,255,0.2)',
+                  width: '100%',
+                  marginTop: 7,
+                  padding: '8px 12px',
+                  borderRadius: 12,
+                  border: '1px solid rgba(255,255,255,0.18)',
                   cursor: 'pointer',
-                  fontSize: 13,
+                  fontSize: 12,
                   fontWeight: 900,
-                  letterSpacing: '-0.1px',
                   color: '#06231a',
                   background: 'linear-gradient(135deg, var(--accent, #c9f73a), var(--accent-2, #00e68a))',
-                  boxShadow: '0 10px 28px rgba(201,247,58,0.35), inset 0 1px 0 rgba(255,255,255,0.5)',
-                  minHeight: 52,
+                  boxShadow: '0 6px 18px rgba(201,247,58,0.28), inset 0 1px 0 rgba(255,255,255,0.5)',
+                  minHeight: 44,
                 }}
               >
                 ✨ Дозаполнить профиль →
               </button>
-            </div>
-          )}
-        </div>
-
-        <div
-          role="navigation"
-          aria-label="Разделы профиля"
-          className="profile-hero-nav pf-hero-nav"
-          style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
-        >
-          {TABS.map((t) => (
-            <div
-              key={t.id}
-              role="button"
-              tabIndex={0}
-              onClick={() => onSelectTab(t.id)}
-              className="profile-hero-card pf-hero-card"
-              data-id={t.id}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onSelectTab(t.id);
-                }
-              }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                padding: '13px 14px',
-                borderRadius: 18,
-                cursor: 'pointer',
-                textAlign: 'left',
-                width: '100%',
-                border: '1px solid rgba(255,255,255,0.12)',
-                boxShadow: '0 8px 24px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.07)',
-                background: 'rgba(14,14,16,0.66)',
-                backdropFilter: 'blur(20px) saturate(160%)',
-                WebkitBackdropFilter: 'blur(20px) saturate(160%)',
-                transition: 'transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease',
-              }}
-            >
-              <div
-                aria-hidden="true"
-                style={{
-                  width: 46,
-                  height: 46,
-                  borderRadius: 15,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                  background: `linear-gradient(135deg, ${withAlpha(t.color, '30')}, ${withAlpha(t.color, '10')})`,
-                  border: `1px solid ${withAlpha(t.color, '35')}`,
-                  fontSize: 18,
-                  boxShadow: `0 4px 14px ${withAlpha(t.color, '25')}, inset 0 1px 0 rgba(255,255,255,0.15)`,
-                  position: 'relative',
-                  color: t.color,
-                }}
-              >
-                <NativeIcon name={t.icon} size={21} />
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div
-                  style={{
-                    fontSize: 14,
-                    fontWeight: 800,
-                    marginBottom: 3,
-                    color: '#fff',
-                    letterSpacing: '-0.2px',
-                    lineHeight: 1.2,
-                  }}
-                >
-                  {t.label}
-                </div>
-                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.65)', lineHeight: 1.35 }}>{t.desc}</div>
-              </div>
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 11,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: `linear-gradient(135deg, ${withAlpha(t.color, '22')}, ${withAlpha(t.color, '08')})`,
-                  border: `1px solid ${withAlpha(t.color, '25')}`,
-                  color: t.color,
-                  fontSize: 14,
-                  flexShrink: 0,
-                  fontWeight: 800,
-                }}
-              >
-                →
-              </span>
-            </div>
-          ))}
-        </div>
-
-        {/* ── Быстрые переходы: сразу в экран/действие, не на hero ── */}
-        <div
-          role="navigation"
-          aria-label="Быстрые переходы"
-          className="pf-quick"
-          data-quick="root"
-          style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-        >
-          <div
-            style={{
-              fontSize: 10,
-              fontWeight: 800,
-              letterSpacing: '1px',
-              color: 'rgba(255,255,255,0.62)',
-              paddingLeft: 2,
-            }}
-          >
-            БЫСТРЫЕ ПЕРЕХОДЫ
+            )}
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-            {QUICK_LINKS.map((q) => {
-              const desc = q.id === 'coach' ? coachDesc : q.desc;
-              return (
-                <button
-                  key={q.id}
-                  type="button"
-                  className="pf-quick-link"
-                  data-quick={q.id}
-                  disabled={!onNavigate}
-                  onClick={() => onNavigate?.(q.screen)}
-                  aria-label={`${q.label}: ${desc}`}
+
+          {/* ── 3. 4 раздела профиля — сетка 2×2 ── */}
+          <div
+            role="navigation"
+            aria-label="Разделы профиля"
+            className="profile-hero-nav pf-hero-nav pf-hero-grid"
+            style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}
+          >
+            {TABS.map((t) => (
+              <div
+                key={t.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => onSelectTab(t.id)}
+                className="profile-hero-card pf-hero-card"
+                data-id={t.id}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectTab(t.id);
+                  }
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '8px 10px',
+                  borderRadius: 16,
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  width: '100%',
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  boxShadow: '0 6px 18px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.07)',
+                  background: 'rgba(14,14,16,0.66)',
+                  backdropFilter: 'blur(18px) saturate(160%)',
+                  WebkitBackdropFilter: 'blur(18px) saturate(160%)',
+                  minHeight: 58,
+                }}
+              >
+                <div
+                  aria-hidden="true"
                   style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 12,
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 9,
-                    textAlign: 'left',
-                    width: '100%',
-                    minHeight: 60,
-                    padding: '10px 11px',
-                    borderRadius: 14,
-                    cursor: onNavigate ? 'pointer' : 'default',
-                    border: `1px solid ${withAlpha(q.color, '30')}`,
-                    background: 'rgba(14,14,16,0.62)',
-                    backdropFilter: 'blur(16px) saturate(150%)',
-                    WebkitBackdropFilter: 'blur(16px) saturate(150%)',
-                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
-                    opacity: onNavigate ? 1 : 0.6,
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                    color: t.color,
+                    background: `linear-gradient(135deg, ${withAlpha(t.color, '30')}, ${withAlpha(t.color, '10')})`,
+                    border: `1px solid ${withAlpha(t.color, '35')}`,
                   }}
                 >
-                  <span
-                    aria-hidden="true"
+                  <NativeIcon name={t.icon} size={17} />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div
                     style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 11,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                      color: q.color,
-                      background: withAlpha(q.color, '18'),
-                      border: `1px solid ${withAlpha(q.color, '33')}`,
+                      fontSize: 12.5,
+                      fontWeight: 800,
+                      color: '#fff',
+                      lineHeight: 1.15,
+                      letterSpacing: '-0.1px',
                     }}
                   >
-                    <NativeIcon name={q.icon} size={17} />
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: 12.5, fontWeight: 800, color: '#fff', lineHeight: 1.2 }}>
-                      {q.label}
+                    {t.label}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 9.5,
+                      color: 'rgba(255,255,255,0.62)',
+                      lineHeight: 1.25,
+                      marginTop: 2,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {t.desc}
+                  </div>
+                </div>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    color: t.color,
+                    fontSize: 12,
+                    fontWeight: 800,
+                    flexShrink: 0,
+                    opacity: 0.9,
+                  }}
+                >
+                  →
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {/* ── 4. Быстрые переходы — компактная сетка 3×2 ── */}
+          <div className="pf-quick" data-quick="root" style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <div
+              style={{
+                fontSize: 9,
+                fontWeight: 800,
+                letterSpacing: '1px',
+                color: 'rgba(255,255,255,0.6)',
+                paddingLeft: 2,
+              }}
+            >
+              БЫСТРЫЕ ПЕРЕХОДЫ
+            </div>
+            <div
+              role="navigation"
+              aria-label="Быстрые переходы"
+              className="pf-quick-grid"
+              style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}
+            >
+              {QUICK_LINKS.map((q) => {
+                const desc = q.id === 'coach' ? coachDesc : q.desc;
+                return (
+                  <button
+                    key={q.id}
+                    type="button"
+                    className="pf-quick-link"
+                    data-quick={q.id}
+                    disabled={!onNavigate}
+                    onClick={() => onNavigate?.(q.screen)}
+                    aria-label={`${q.label}: ${desc}`}
+                    title={`${q.label}: ${desc}`}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      textAlign: 'left',
+                      width: '100%',
+                      minHeight: 44,
+                      padding: '6px 7px',
+                      borderRadius: 12,
+                      cursor: onNavigate ? 'pointer' : 'default',
+                      border: `1px solid ${withAlpha(q.color, '30')}`,
+                      background: 'rgba(14,14,16,0.62)',
+                      backdropFilter: 'blur(14px) saturate(150%)',
+                      WebkitBackdropFilter: 'blur(14px) saturate(150%)',
+                      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+                      opacity: onNavigate ? 1 : 0.6,
+                      color: '#fff',
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: 26,
+                        height: 26,
+                        borderRadius: 9,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                        color: q.color,
+                        background: withAlpha(q.color, '18'),
+                        border: `1px solid ${withAlpha(q.color, '33')}`,
+                      }}
+                    >
+                      <NativeIcon name={q.icon} size={13} />
                     </span>
                     <span
                       style={{
-                        display: 'block',
+                        flex: 1,
+                        minWidth: 0,
                         fontSize: 10,
-                        color: 'rgba(255,255,255,0.6)',
-                        lineHeight: 1.3,
-                        marginTop: 2,
+                        fontWeight: 800,
+                        lineHeight: 1.15,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
                       }}
                     >
-                      {desc}
+                      {q.tileLabel}
                     </span>
-                  </span>
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
-        <div
-          style={{
-            fontSize: 9.5,
-            color: 'rgba(255,255,255,0.6)',
-            textAlign: 'center',
-            lineHeight: 1.3,
-            letterSpacing: '0.3px',
-          }}
-        >
-          Авто-сохранение включено · данные только на устройстве
+
+          <div
+            style={{
+              fontSize: 8.5,
+              color: 'rgba(255,255,255,0.5)',
+              textAlign: 'center',
+              lineHeight: 1.2,
+              letterSpacing: '0.2px',
+            }}
+          >
+            {syncLabel}
+          </div>
         </div>
       </div>
     </div>

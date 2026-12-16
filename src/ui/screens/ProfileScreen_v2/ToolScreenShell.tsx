@@ -36,7 +36,15 @@ export const ToolScreenShell: React.FC<ToolScreenShellProps> = ({
     <div
       className="tool-screen"
       data-screen={testId}
-      style={{ display: 'flex', flexDirection: 'column', height: 'calc(100dvh - 120px)', minHeight: 0 }}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        // В App экран лежит во flex-колонке и забирает ровно доступную высоту
+        // (с учётом баннеров и safe-area), height — фолбэк вне flex-контейнера.
+        flex: '1 1 0',
+        height: 'calc(100dvh - 120px)',
+        minHeight: 0,
+      }}
     >
       <div
         className="tool-screen-head"
@@ -120,7 +128,10 @@ export const ToolScreenShell: React.FC<ToolScreenShellProps> = ({
           minHeight: 0,
           overflowY: 'auto',
           overflowX: 'hidden',
-          padding: '12px 12px 96px',
+          // Нижняя навигация плавающая (position:fixed) — резервируем её высоту
+          // из переменных платформы, а не константой 96px.
+          padding:
+            '12px 12px calc(var(--nav-height, 68px) + max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom, 0px)) + 24px)',
           scrollbarWidth: 'thin',
           WebkitOverflowScrolling: 'touch',
         }}

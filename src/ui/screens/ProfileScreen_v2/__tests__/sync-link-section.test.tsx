@@ -8,7 +8,7 @@
  * падал в ветку 'web' («только просмотр») без поля ввода.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 
 function setTelegram(userId?: number) {
   const w = window as unknown as { Telegram?: unknown };
@@ -97,5 +97,53 @@ describe('SyncLinkSection — видимость ввода кода', () => {
     expect(btn).toBeTruthy();
     // синк ещё не инициализирован → кнопка выключена, а не «молча ничего не делает»
     expect((btn as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('без привязки и с выключенным облаком честно пишет «только на этом телефоне»', async () => {
+    setCapacitorNative(true);
+    await renderSection();
+    expect(screen.getByText(/облако выключено — локальный режим, данные только на этом телефоне/)).toBeTruthy();
+    expect(screen.getAllByText(/только на этом телефоне/).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('отвязка останавливает синк: токен снят, статус off, пуллов больше нет', async () => {
+    setCapacitorNative(true);
+    vi.resetModules();
+    const kv = await import('../../../../core/cloud-kv');
+    let pullCalls = 0;
+    const transport = {
+      async pull() {
+        pullCalls += 1;
+      },
+      async replaceKey() {},
+      async removeKey() {},
+      keepAlivePush() {},
+    };
+    try {
+      kv.saveLinkedTgToken('tk_linked');
+      await kv.initKvSync('dev_1', {
+        transport,
+        token: 'tk_linked',
+        pullIntervalMs: 25,
+        flushDelayMs: 10,
+      });
+      expect(kv.getKvSyncState().status).not.toBe('off');
+
+      const { SyncLinkSection } = await import('../SyncLinkSection');
+      render(<SyncLinkSection />);
+      expect(screen.getAllByText(/Привязано/).length).toBeGreaterThanOrEqual(1);
+
+      const before = pullCalls;
+      fireEvent.click(screen.getByRole('button', { name: /Отвязать/ }));
+
+      expect(kv.getLinkedTgToken()).toBeNull();
+      expect(kv.getKvSyncState().status).toBe('off');
+      await new Promise((r) => setTimeout(r, 90));
+      expect(pullCalls).toBe(before);
+      expect(screen.getByText(/Отвязано/)).toBeTruthy();
+      expect(screen.getByText(/облако выключено — локальный режим, данные только на этом телефоне/)).toBeTruthy();
+    } finally {
+      kv._resetKvForTests();
+    }
   });
 });

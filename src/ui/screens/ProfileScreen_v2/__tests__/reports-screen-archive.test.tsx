@@ -6,7 +6,7 @@
  *    показывают честный статус и не используют native-hostile API.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
 import { ReportsScreen } from '../../ReportsScreen';
@@ -120,11 +120,34 @@ describe('ReportsScreen — архив he_profile_reports', () => {
         generatedAt: '2026-08-07T08:00:00.000Z',
       });
     });
+    expect(screen.getByRole('status').textContent).toContain('сохранён в архив');
     cleanup();
 
     render(<ProfileReportsTab initialView="archive" />);
     const row = screen.getByRole('listitem', { name: /Открыть архив: Комплексный отчёт/ });
     expect(row.textContent).toContain('07.08.2026');
+  });
+
+  it('сохранённые заметки не затираются генерацией, попадают в снимок и обновляют его при правке', async () => {
+    const savedNote = 'Заметка врачу: контроль ферритина через 4 недели';
+    localStorage.setItem('he_comprehensive_report_notes', savedNote);
+    const { container } = render(<ReportsScreen />);
+    await waitFor(() => expect(readArchive()).toHaveLength(1));
+    await waitFor(() => expect(container.querySelector('textarea')).not.toBeNull());
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement;
+    expect(textarea.value).toBe(savedNote);
+    expect(readArchive()[0].snapshot.text).toContain(savedNote);
+
+    // Правка после генерации перезаписывает снимок того же отчёта (debounce 500ms).
+    fireEvent.change(textarea, { target: { value: 'Новая заметка после правки' } });
+    await waitFor(
+      () => {
+        const arch = readArchive();
+        expect(arch).toHaveLength(1);
+        expect(arch[0].snapshot.text).toContain('Новая заметка после правки');
+      },
+      { timeout: 2500 },
+    );
   });
 
   it('7д/30д сохраняют разные отчёты, повторная генерация не плодит дубли', async () => {
@@ -157,6 +180,109 @@ describe('ReportsScreen — архив he_profile_reports', () => {
       expect(arch).toHaveLength(3);
       expect(arch[0].id).toBe('comprehensive-weekly-2026-07-31-2026-08-07');
     });
+  });
+});
+
+describe('ReportsScreen — ошибки, фото и снимок', () => {
+  it('ошибка генерации останавливает загрузку, показывает ошибку и «Повторить»', async () => {
+    generateMock.mockRejectedValueOnce(new Error('engine boom'));
+    render(<ReportsScreen />);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('engine boom');
+    expect(screen.queryByText(/Формирование отчёта/)).toBeNull();
+    const retry = screen.getByRole('button', { name: 'Повторить' });
+    expect(retry.style.minHeight).toBe('44px');
+    fireEvent.click(retry);
+    await screen.findByRole('button', { name: /PDF/ });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(generateMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('загрузка 3 фото сохраняет все по порядку (раньше сохранялось одно)', async () => {
+    render(<ReportsScreen />);
+    await screen.findByRole('button', { name: /PDF/ });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(input).toBeTruthy();
+    const files = ['one', 'two', 'three'].map((name, i) => new File([name], `${i + 1}.png`, { type: 'image/png' }));
+    Object.defineProperty(input, 'files', { value: files, configurable: true });
+    fireEvent.change(input);
+    await waitFor(() => {
+      expect(JSON.parse(localStorage.getItem('he_progress_photos') || '[]')).toHaveLength(3);
+    });
+    const saved = JSON.parse(localStorage.getItem('he_progress_photos') || '[]') as Array<{ dataUrl: string }>;
+    const decoded = saved.map((p) => Buffer.from(p.dataUrl.split(',')[1] || '', 'base64').toString('utf8'));
+    expect(decoded).toEqual(['one', 'two', 'three']);
+  });
+
+  it('загрузка более 4 файлов ограничивает список четырьмя', async () => {
+    render(<ReportsScreen />);
+    await screen.findByRole('button', { name: /PDF/ });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const files = ['one', 'two', 'three', 'four', 'five'].map(
+      (name, i) => new File([name], `${i + 1}.png`, { type: 'image/png' }),
+    );
+    Object.defineProperty(input, 'files', { value: files, configurable: true });
+    fireEvent.change(input);
+    await waitFor(() => {
+      expect(JSON.parse(localStorage.getItem('he_progress_photos') || '[]')).toHaveLength(4);
+    });
+    const saved = JSON.parse(localStorage.getItem('he_progress_photos') || '[]') as Array<{ dataUrl: string }>;
+    const decoded = saved.map((p) => Buffer.from(p.dataUrl.split(',')[1] || '', 'base64').toString('utf8'));
+    expect(decoded).toEqual(['one', 'two', 'three', 'four']);
+  });
+
+  it('в архив пишется текстовый снимок без base64-фото и с ограничением размера', async () => {
+    generateMock.mockImplementationOnce(async () => ({
+      ...makeReport('weekly'),
+      photos: [{ date: '2026-08-07', dataUrl: 'data:image/png;base64,AAAA', angle: 'other' as const }],
+      recommendations: [{ section: 'Вес', priority: 'info' as const, text: 'Я'.repeat(70_000) }],
+    }));
+    render(<ReportsScreen />);
+    await waitFor(() => expect(readArchive()).toHaveLength(1));
+    const entry = readArchive()[0];
+    expect(entry.title).toBe('Комплексный отчёт');
+    expect(entry.period).toContain('Неделя 7д');
+    expect(entry.snapshot).toBeTruthy();
+    expect(entry.snapshot.text).toContain('Комплексный отчёт');
+    expect(entry.snapshot.text).toContain('Вес');
+    expect(entry.snapshot.text).not.toContain('data:image');
+    expect(entry.snapshot.text.length).toBeLessThanOrEqual(60_000);
+    expect(entry.snapshot.truncated).toBe(true);
+  });
+
+  it('снимок из архива открывается в предпросмотре и удаляется', async () => {
+    render(<ReportsScreen />);
+    await waitFor(() => expect(readArchive()).toHaveLength(1));
+    cleanup();
+
+    render(<ProfileReportsTab initialView="archive" />);
+    const row = screen.getByRole('listitem', { name: /Открыть архив: Комплексный отчёт/ });
+    expect(row.textContent).toContain('снимок');
+    fireEvent.click(row);
+    const dialog = screen.getByRole('dialog', { name: 'Комплексный отчёт' });
+    expect(dialog.textContent).toContain('Вес');
+    expect(dialog.textContent).toContain('Держать курс');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить навсегда' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(readArchive()).toHaveLength(0);
+    expect(screen.getByText(/Архив отчётов пуст/)).toBeTruthy();
+  });
+
+  it('ошибка записи в архив показывается честно, отчёт остаётся доступен', async () => {
+    const originalSetItem = localStorage.setItem.bind(localStorage);
+    const setSpy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'he_profile_reports') throw new Error('QuotaExceededError');
+      originalSetItem(key, value);
+    });
+    try {
+      render(<ReportsScreen />);
+      await screen.findByRole('button', { name: /PDF/ });
+      expect(screen.getByRole('status').textContent).toContain('Не удалось сохранить');
+      expect(readArchive()).toHaveLength(0);
+    } finally {
+      setSpy.mockRestore();
+    }
   });
 });
 

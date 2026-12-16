@@ -21,7 +21,7 @@ import {
   type ReportSession,
 } from '../../../engines/coach/coach-report.engine';
 import { localIsoDate, shiftIsoDate } from '../../../core/local-date';
-import type { CoachAthlete } from '../../../engines/coach/coach-mode.engine';
+import { coachLocalDayOf, type CoachAthlete } from '../../../engines/coach/coach-mode.engine';
 import type { CoachNote } from '../../../engines/coach/coach-notes.engine';
 import type { CoachLogEntry } from '../../../engines/coach/coach-athlete-log.engine';
 
@@ -55,6 +55,7 @@ const btn = (kind: 'primary' | 'ghost'): React.CSSProperties => ({
   fontSize: 12,
   fontWeight: 800,
   cursor: 'pointer',
+  minHeight: 44,
 });
 
 function ls(): Storage | null {
@@ -113,14 +114,7 @@ function periodFor(kind: PeriodKind, today: string): { from: string; to: string;
   };
 }
 
-export function CoachReportSheet({
-  athlete,
-  spaceId,
-  notes,
-  coachLog,
-  adherenceLine,
-  onClose,
-}: CoachReportSheetProps) {
+export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceLine, onClose }: CoachReportSheetProps) {
   const [kind, setKind] = useState<PeriodKind>('week');
   const [sessions, setSessions] = useState<ReportSession[] | null>(null);
   const [weights, setWeights] = useState<{ date: string; kg: number }[]>([]);
@@ -166,7 +160,13 @@ export function CoachReportSheet({
         sessions: sessions ?? [],
         weights,
         coachLog: coachLog as CoachLogEntry[],
-        notes: notes.map(n => ({ createdAt: n.createdAt, title: n.title, body: n.body })),
+        // Неделя/период — календарные локальные дни: у ISO-момента createdAt
+        // берём местный день, иначе заметка у границы суток уезжает на сутки.
+        notes: notes.map((n) => ({
+          createdAt: coachLocalDayOf(n.createdAt) ?? n.createdAt,
+          title: n.title,
+          body: n.body,
+        })),
         adherenceLine,
         generatedAt: today,
       }),
@@ -214,7 +214,7 @@ export function CoachReportSheet({
       </div>
 
       <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-        {(['week', 'month'] as const).map(k => (
+        {(['week', 'month'] as const).map((k) => (
           <button
             key={k}
             type="button"
@@ -259,13 +259,28 @@ export function CoachReportSheet({
             {text}
           </pre>
           <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-            <button type="button" data-coach="report-print" onClick={() => void share('print')} style={{ ...btn('primary'), fontSize: 11.5 }}>
+            <button
+              type="button"
+              data-coach="report-print"
+              onClick={() => void share('print')}
+              style={{ ...btn('primary'), fontSize: 11.5 }}
+            >
               Печать / PDF
             </button>
-            <button type="button" data-coach="report-save" onClick={() => void share('save')} style={{ ...btn('ghost'), fontSize: 11.5 }}>
+            <button
+              type="button"
+              data-coach="report-save"
+              onClick={() => void share('save')}
+              style={{ ...btn('ghost'), fontSize: 11.5 }}
+            >
               Сохранить HTML
             </button>
-            <button type="button" data-coach="report-copy" onClick={() => void share('copy')} style={{ ...btn('ghost'), fontSize: 11.5 }}>
+            <button
+              type="button"
+              data-coach="report-copy"
+              onClick={() => void share('copy')}
+              style={{ ...btn('ghost'), fontSize: 11.5 }}
+            >
               Копировать текст
             </button>
           </div>
@@ -279,10 +294,7 @@ export function CoachReportSheet({
           </div>
         </>
       )}
-      <div
-        aria-hidden="true"
-        style={{ height: 1, background: withAlpha(ACCENT, '22'), marginTop: 10 }}
-      />
+      <div aria-hidden="true" style={{ height: 1, background: withAlpha(ACCENT, '22'), marginTop: 10 }} />
     </div>
   );
 }

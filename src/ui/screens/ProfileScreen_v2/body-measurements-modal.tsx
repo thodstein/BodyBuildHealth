@@ -22,8 +22,6 @@ import {
   TodayChip,
   RepeatLastChip,
   daysSince,
-  btnPrimary,
-  btnGhost,
 } from './diary-modals';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 
@@ -635,15 +633,6 @@ export const AddWeightModal: React.FC<{ open: boolean; onClose: () => void; onSa
         onChange={(v) => setDraft((p) => ({ ...p, notes: v }))}
         placeholder="Комментарий..."
       />
-
-      <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
-        <button type="submit" style={{ ...btnPrimary('#22c55e'), flex: 1 }}>
-          Сохранить
-        </button>
-        <button type="button" onClick={onClose} style={{ ...btnGhost, flex: 1 }}>
-          Отмена
-        </button>
-      </div>
     </DiaryModalShell>
   );
 };

@@ -359,6 +359,118 @@ export function syncDueNotifications(): Promise<SyncDueResult> {
   return next;
 }
 
+let queuedSyncTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Отложенная пересборка расписания для частых правок (планер/заметки):
+ * несколько сохранений подряд схлопываются в один пересчёт, а не дёргают
+ * cancel/schedule нативных уведомлений на каждое изменение.
+ */
+export function queueDueNotificationSync(delayMs = 350): void {
+  try {
+    if (queuedSyncTimer) clearTimeout(queuedSyncTimer);
+  } catch {
+    /* ignore */
+  }
+  try {
+    queuedSyncTimer = setTimeout(
+      () => {
+        queuedSyncTimer = null;
+        void syncDueNotifications().catch(() => undefined);
+      },
+      Math.max(0, Number(delayMs) || 0),
+    );
+  } catch {
+    void syncDueNotifications().catch(() => undefined);
+  }
+}
+
+/** Только для тестов: снять отложенный таймер очереди. */
+export function _resetQueuedDueNotificationSyncForTests(): void {
+  if (queuedSyncTimer) {
+    try {
+      clearTimeout(queuedSyncTimer);
+    } catch {
+      /* ignore */
+    }
+  }
+  queuedSyncTimer = null;
+}
+
+let dueVisibilityHandler: (() => void) | null = null;
+let dueVisibilityTimer: ReturnType<typeof setTimeout> | null = null;
+const DUE_VISIBILITY_DEBOUNCE_MS = 300;
+
+/**
+ * Запуск пересборки разовых напоминаний (заметки/задачи) после старта приложения:
+ * сразу при вызове (если мастер включён) и при возврате на вкладку
+ * (visibilitychange → visible, с debounce). Нужен, чтобы web-таймеры
+ * пересоздавались после перезагрузки страницы, а не терялись до следующей правки.
+ */
+export function initDueNotificationsSync(): void {
+  if (isMasterNotificationsEnabled()) {
+    void syncDueNotifications().catch(() => undefined);
+  } else {
+    // Мастер выключен, но в хранилище могли остаться id от прерванной
+    // пересборки/импорта — снимаем их, чтобы напоминания не всплыли.
+    void cancelDueNotifications().catch(() => undefined);
+  }
+  if (typeof document === 'undefined' || dueVisibilityHandler) return;
+  const handler = () => {
+    try {
+      if (document.visibilityState !== 'visible') return;
+      if (!isMasterNotificationsEnabled()) return;
+      if (dueVisibilityTimer) {
+        try {
+          clearTimeout(dueVisibilityTimer);
+        } catch {
+          /* ignore */
+        }
+      }
+      dueVisibilityTimer = setTimeout(() => {
+        dueVisibilityTimer = null;
+        if (!isMasterNotificationsEnabled()) return;
+        void syncDueNotifications().catch(() => undefined);
+      }, DUE_VISIBILITY_DEBOUNCE_MS);
+    } catch {
+      /* ignore */
+    }
+  };
+  dueVisibilityHandler = handler;
+  try {
+    document.addEventListener('visibilitychange', handler);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Только для тестов: снять visibilitychange-слушатель и отложенный таймер. */
+export function _resetDueNotificationsSyncForTests(): void {
+  if (dueVisibilityTimer) {
+    try {
+      clearTimeout(dueVisibilityTimer);
+    } catch {
+      /* ignore */
+    }
+  }
+  dueVisibilityTimer = null;
+  if (dueVisibilityHandler && typeof document !== 'undefined') {
+    try {
+      document.removeEventListener('visibilitychange', dueVisibilityHandler);
+    } catch {
+      /* ignore */
+    }
+  }
+  dueVisibilityHandler = null;
+}
+
+/**
+ * Поколение пересборки разовых напоминаний. cancelAllUserNotifications и
+ * cancelDueNotifications увеличивают его, чтобы уже запущенный sync не
+ * допланировал id после отмены (мастер выключили во время синка).
+ */
+let dueSyncEpoch = 0;
+
 async function runSyncDueNotifications(): Promise<SyncDueResult> {
   let cap: NotifyCapability;
   try {
@@ -366,6 +478,7 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
   } catch {
     cap = { platform: 'web', permission: 'unsupported', supported: false, background: false };
   }
+  const epoch = dueSyncEpoch;
   const master = isMasterNotificationsEnabled();
   const prefs = loadFeatureNotifyPrefs();
   const tracked = readTrackedIds();
@@ -423,6 +536,17 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
     try {
       const bridge = await import('./native-bridge');
       for (let i = 0; i < planned.length; i++) {
+        if (epoch !== dueSyncEpoch || !isMasterNotificationsEnabled()) {
+          // Мастер выключили/отменили, пока шёл синк — не планируем новые id.
+          if (ids.length > 0) {
+            try {
+              await bridge.cancelScheduledReminders(ids);
+            } catch {
+              /* ignore */
+            }
+          }
+          return { scheduled: 0, platform: 'native', permission: cap.permission };
+        }
         const item = planned[i];
         const id = NOTIFY_DUE_ID_BASE + i;
         const ok = await bridge.scheduleLocalNotificationAt(id, item.title, item.body, item.atMs);
@@ -433,6 +557,15 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
       }
     } catch {
       /* ignore */
+    }
+    if (epoch !== dueSyncEpoch || !isMasterNotificationsEnabled()) {
+      try {
+        const bridge = await import('./native-bridge');
+        if (ids.length > 0) await bridge.cancelScheduledReminders(ids);
+      } catch {
+        /* ignore */
+      }
+      return { scheduled: 0, platform: 'native', permission: cap.permission };
     }
     writeTrackedIds(ids);
     return { scheduled, platform: 'native', permission: cap.permission };
@@ -458,9 +591,14 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
   return { scheduled, platform: 'web', permission: cap.permission };
 }
 
-/** Снять все запланированные разовые напоминания из этого блока. */
-export async function cancelDueNotifications(): Promise<void> {
-  const tracked = readTrackedIds();
+/**
+ * Снять все запланированные разовые напоминания из этого блока.
+ * trackedOverride — id, уже убранные из хранилища вызывающим кодом (например,
+ * «Очистить дневники» удаляет ключ синхронно), чтобы всё равно их отменить.
+ */
+export async function cancelDueNotifications(trackedOverride?: number[]): Promise<void> {
+  dueSyncEpoch += 1;
+  const tracked = trackedOverride && trackedOverride.length > 0 ? trackedOverride : readTrackedIds();
   clearWebTimers();
   if (tracked.length === 0) return;
   try {
@@ -475,13 +613,17 @@ export async function cancelDueNotifications(): Promise<void> {
 /** Фиксированные диапазоны id всех пользовательских напоминаний устройства. */
 export const PHARMA_REMINDER_IDS: readonly number[] = [0, 1, 2, 3, 4, 5, 6].map((d) => 41000 + d);
 export const COACH_REMINDER_IDS: readonly number[] = Array.from({ length: 50 }, (_, i) => 730_000 + i);
+/** Таймер отдыха между подходами (SessionPlayer). */
+export const REST_TIMER_NOTIFICATION_ID = 8801;
 
 /**
  * Мастер-переключатель «Уведомления» выключен: снимаем ВСЕ диапазоны —
  * взвешивание/еда/тренировка (42000+), инъекции курса (41000+), напоминания
- * тренера (730000+) и разовые заметки/задачи (690000+, tracked ids).
+ * тренера (730000+), таймер отдыха (8801) и разовые заметки/задачи (690000+,
+ * tracked ids), а также гасим сохранённую настройку напоминаний тренера.
  */
-export async function cancelAllUserNotifications(): Promise<void> {
+export async function cancelAllUserNotifications(trackedDueOverride?: number[]): Promise<void> {
+  dueSyncEpoch += 1;
   let paramsIds: number[] = [];
   try {
     const mod = await import('./reminders');
@@ -489,12 +631,21 @@ export async function cancelAllUserNotifications(): Promise<void> {
   } catch {
     paramsIds = [];
   }
-  const ids = [...paramsIds, ...PHARMA_REMINDER_IDS, ...COACH_REMINDER_IDS];
+  const ids = [...paramsIds, ...PHARMA_REMINDER_IDS, ...COACH_REMINDER_IDS, REST_TIMER_NOTIFICATION_ID];
   try {
     const bridge = await import('./native-bridge');
     await bridge.cancelScheduledReminders(ids);
   } catch {
     /* ignore */
   }
-  await cancelDueNotifications();
+  try {
+    const coach = await import('../engines/coach/coach-reminders.engine');
+    const storage = typeof localStorage !== 'undefined' ? localStorage : null;
+    const cur = coach.readCoachReminderSettings(storage);
+    coach.writeCoachReminderSettings(storage, coach.setCoachRemindersEnabled(cur, false));
+  } catch {
+    /* ignore */
+  }
+  await cancelDueNotifications(trackedDueOverride);
+  writeTrackedIds([]);
 }

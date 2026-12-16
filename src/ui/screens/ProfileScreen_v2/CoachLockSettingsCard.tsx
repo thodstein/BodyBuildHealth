@@ -29,6 +29,7 @@ import {
 import {
   COACH_AUDIT_MAX,
   auditLabel,
+  formatCoachAuditTime,
   recentAudit,
   type CoachAuditStore,
 } from '../../../engines/coach/coach-audit.engine';
@@ -57,7 +58,7 @@ const inputStyle: React.CSSProperties = {
 };
 
 const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
-  minHeight: 40,
+  minHeight: 44,
   padding: '8px 12px',
   borderRadius: 10,
   fontSize: 12,
@@ -121,7 +122,7 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
 
   useEffect(() => {
     let alive = true;
-    void isBiometricAvailable().then(ok => {
+    void isBiometricAvailable().then((ok) => {
       if (alive) setBioAvailable(ok);
     });
     return () => {
@@ -134,8 +135,8 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
     setAuditNotice(null);
     try {
       const mod = await import('../../../core/apk-share');
-      const lines = recentAudit(audit, COACH_AUDIT_MAX).map(e => {
-        const at = e.at ? e.at.replace('T', ' ').slice(0, 19) : '—';
+      const lines = recentAudit(audit, COACH_AUDIT_MAX).map((e) => {
+        const at = formatCoachAuditTime(e.at, { year: true, seconds: true });
         return `${at}\t${auditLabel(e.kind)}${e.athleteId ? `\t${e.athleteId}` : ''}`;
       });
       const text = [
@@ -227,7 +228,7 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
           <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>Доступ к профилю тренера</div>
           <div style={{ fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}>
             {settings.enabled
-              ? `PIN включён · ${AUTO_OPTIONS.find(o => o.value === settings.autoLockMin)?.label ?? 'автовыход настроен'}`
+              ? `PIN включён · ${AUTO_OPTIONS.find((o) => o.value === settings.autoLockMin)?.label ?? 'автовыход настроен'}`
               : 'PIN по желанию — по умолчанию профиль открыт без кода.'}
           </div>
         </div>
@@ -270,10 +271,10 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
             id="coach-auto-lock"
             data-coach="lock-auto"
             value={settings.autoLockMin}
-            onChange={e => changeAutoLock(Number(e.target.value))}
+            onChange={(e) => changeAutoLock(Number(e.target.value))}
             style={{ ...inputStyle, letterSpacing: 0, fontSize: 12.5, appearance: 'none' }}
           >
-            {AUTO_OPTIONS.map(o => (
+            {AUTO_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
@@ -298,7 +299,7 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
             type="checkbox"
             data-coach="lock-biometry"
             checked={settings.biometry}
-            onChange={e => onChange(setCoachLockBiometry(settings, e.target.checked))}
+            onChange={(e) => onChange(setCoachLockBiometry(settings, e.target.checked))}
             style={{ width: 18, height: 18 }}
           />
           Разблокировать отпечатком или Face
@@ -313,10 +314,10 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
           id="coach-space-exit"
           data-coach="space-exit"
           value={settings.autoExitSpaceMin}
-          onChange={e => changeSpaceExit(Number(e.target.value))}
+          onChange={(e) => changeSpaceExit(Number(e.target.value))}
           style={{ ...inputStyle, letterSpacing: 0, fontSize: 12.5, appearance: 'none' }}
         >
-          {SPACE_EXIT_OPTIONS.map(o => (
+          {SPACE_EXIT_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>
@@ -340,7 +341,7 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
               autoComplete="new-password"
               maxLength={COACH_PIN_MAX}
               value={pin}
-              onChange={e => setPin(e.target.value.replace(/\D/g, ''))}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
               data-coach="lock-pin"
               style={inputStyle}
             />
@@ -356,7 +357,7 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
               autoComplete="new-password"
               maxLength={COACH_PIN_MAX}
               value={confirmPin}
-              onChange={e => setConfirmPin(e.target.value.replace(/\D/g, ''))}
+              onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ''))}
               data-coach="lock-pin-confirm"
               style={inputStyle}
             />
@@ -391,7 +392,7 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
               autoComplete="current-password"
               maxLength={COACH_PIN_MAX}
               value={pin}
-              onChange={e => setPin(e.target.value.replace(/\D/g, ''))}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
               data-coach="lock-disable-pin"
               style={inputStyle}
             />
@@ -414,14 +415,18 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
       )}
 
       {error && (
-        <div data-coach="lock-error" role="alert" style={{ marginTop: 8, fontSize: 11.5, color: colors.danger, lineHeight: 1.45 }}>
+        <div
+          data-coach="lock-error"
+          role="alert"
+          style={{ marginTop: 8, fontSize: 11.5, color: colors.danger, lineHeight: 1.45 }}
+        >
           {error}
         </div>
       )}
 
       <div style={{ marginTop: 8, fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.45 }}>
-        PIN защищает вход в профиль на этом устройстве, но не шифрует базу. Забытый PIN не
-        восстанавливается: данные остаются на месте, вход закрыт.
+        PIN защищает вход в профиль на этом устройстве, но не шифрует базу. Забытый PIN не восстанавливается: данные
+        остаются на месте, вход закрыт.
         {settings.enabled && settings.algo === 'fnv1a'
           ? ' На этом устройстве нет WebCrypto — используется слабый хэш.'
           : ''}
@@ -435,10 +440,10 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
           <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 6 }}>Пока пусто.</div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginTop: 6 }}>
-            {recentAudit(audit, 10).map(e => (
+            {recentAudit(audit, 10).map((e) => (
               <div key={e.id} style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.72)' }}>
                 <span style={{ color: colors.textSubtle, fontVariantNumeric: 'tabular-nums' }}>
-                  {e.at ? `${e.at.slice(8, 10)}.${e.at.slice(5, 7)} ${e.at.slice(11, 16)}` : '—'}
+                  {formatCoachAuditTime(e.at)}
                 </span>{' '}
                 {auditLabel(e.kind)}
                 {e.athleteId ? ` · ${e.athleteId}` : ''}

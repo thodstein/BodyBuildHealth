@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { generateComprehensiveReport } from '../../engines/comprehensive-report.engine';
 import { generateComprehensiveReportHTML } from '../../engines/comprehensive-report-html';
 import { ReportSparkline } from '../../ui/components/ReportSparkline';
 import { MetricCard } from '../../ui/components/MetricCard';
-import type { ComprehensiveReport, ProgressPhoto } from '../../engines/comprehensive-report.engine';
+import type { ComprehensiveReport, ProgressPhoto, ReportMetric } from '../../engines/comprehensive-report.engine';
 import { colors, glassCard, inputStyle } from '../screens/ProfileScreen_v2/ui';
 import { localIsoDate } from '../../core/local-date';
 import { copyOrShareText, printHtmlApk, shareOutcomeLabel, type ApkShareOutcome } from '../../core/apk-share';
@@ -12,9 +12,169 @@ const STORAGE_KEY = 'he_comprehensive_report_notes';
 const PHOTOS_KEY = 'he_progress_photos';
 const PROFILE_REPORTS_KEY = 'he_profile_reports';
 const PROFILE_REPORTS_MAX = 20;
+const REPORT_SNAPSHOT_MAX_CHARS = 60_000;
+
+/** Компактный текстовый снимок отчёта для просмотра из «Архива отчётов» профиля. */
+export interface ReportArchiveSnapshot {
+  title?: string;
+  period?: string;
+  text: string;
+  truncated?: boolean;
+}
+
+function snapshotStatusLabel(m: ReportMetric): string {
+  if (m.unproven === 'bound') return 'БЕЗ ВЫВОДА';
+  if (m.unproven === 'no_norm') return 'НЕТ НОРМЫ';
+  switch (m.status) {
+    case 'normal':
+      return 'НОРМА';
+    case 'warning':
+      return 'ВНИМАНИЕ';
+    case 'critical':
+      return 'КРИТИЧНО';
+    case 'info':
+      return 'ИНФО';
+    default:
+      return '';
+  }
+}
+
+/** Собрать текстовый снимок отчёта (без base64-фото) с ограничением размера для localStorage. */
+function buildReportArchiveSnapshot(
+  report: ComprehensiveReport,
+  fallbackType: 'weekly' | 'monthly',
+): ReportArchiveSnapshot {
+  const meta = report.meta;
+  const type = meta?.type || fallbackType;
+  const periodLabel = type === 'weekly' ? 'Неделя 7д' : 'Месяц 30д';
+  const dateFrom = meta?.dateFrom || '';
+  const dateTo = meta?.dateTo || '';
+  const period = dateFrom || dateTo ? `${periodLabel} · ${dateFrom} — ${dateTo}` : periodLabel;
+  const title = 'Комплексный отчёт';
+  const lines: string[] = [title, period];
+
+  const profileBits: string[] = [];
+  if (meta?.userName) profileBits.push(meta.userName);
+  if (meta?.age) profileBits.push(`${meta.age} лет`);
+  if (meta?.sex === 'male') profileBits.push('мужской');
+  else if (meta?.sex === 'female') profileBits.push('женский');
+  if (profileBits.length) lines.push(`Профиль: ${profileBits.join(' | ')}`);
+  if (meta?.generatedAt) lines.push(`Сформирован: ${meta.generatedAt}`);
+  if (meta?.courseWeek) {
+    lines.push(`Курс: неделя ${meta.courseWeek}${meta.coursePhase ? ` (${meta.coursePhase})` : ''}`);
+  }
+  if (meta?.cyclePhase) {
+    lines.push(
+      `Цикл: ${meta.cyclePhase.label}, ${meta.cyclePhase.cycleDay}-й день (из ${meta.cyclePhase.cycleLength})`,
+    );
+  }
+
+  const sections = Array.isArray(report.sections) ? report.sections : [];
+  for (const section of sections) {
+    lines.push('', `${section.icon || ''} ${section.title || ''}`.trim());
+    const metrics = Array.isArray(section.metrics) ? section.metrics : [];
+    for (const m of metrics) {
+      const unit = m.unit ? ` ${m.unit}` : '';
+      const parts = [`• ${m.label}: ${formatVal(m.prev)} → ${formatVal(m.current)}${unit}`];
+      if (m.delta !== undefined && m.delta !== null) {
+        const pct =
+          m.deltaPct !== undefined && m.deltaPct !== null
+            ? ` (${m.deltaPct > 0 ? '+' : ''}${m.deltaPct.toFixed(1)}%)`
+            : '';
+        parts.push(`Δ ${m.delta > 0 ? '+' : ''}${formatVal(m.delta)}${unit}${pct}`);
+      }
+      const status = snapshotStatusLabel(m);
+      if (status) parts.push(status);
+      if (m.note) parts.push(`примечание: ${m.note}`);
+      lines.push(parts.join(' | '));
+    }
+  }
+
+  const support = report.support;
+  lines.push('', '💉 Курс ААС + Поддержка');
+  const course = support?.course;
+  if (course?.isActive) {
+    lines.push(
+      `Курс: старт ${course.startDate || '—'} | неделя ${course.weekCurrent} из ${course.weekTotal} | фаза: ${course.phase || '—'}`,
+    );
+  }
+  const substances = Array.isArray(course?.substances) ? course.substances : [];
+  if (substances.length) {
+    lines.push('Вещества:');
+    for (const s of substances) {
+      lines.push(
+        `• ${s.name} | ${s.className || '—'} | ${s.doseDisplay} | ${s.route === 'inject' ? 'Инъекция' : 'Орально'} | ${s.frequency} | нед. ${s.startWeek}-${s.endWeek}`,
+      );
+    }
+  }
+  const supplements = Array.isArray(support?.supplements) ? support.supplements : [];
+  if (supplements.length) {
+    lines.push(`БАДы (${supplements.length}):`);
+    for (const s of supplements) {
+      lines.push(`• ${s.name} — ${s.doseMg > 0 ? `${s.doseMg} ${s.unit}` : '—'}`);
+    }
+  }
+  const monitoring = Array.isArray(support?.monitoring) ? support.monitoring : [];
+  if (monitoring.length) {
+    lines.push('Мониторинг анализов:');
+    for (const m of monitoring) {
+      lines.push(`• ${m.marker} — ${m.when}${m.targetRange ? ` (цель: ${m.targetRange})` : ''}`);
+    }
+  }
+  if (support?.pillBurden) {
+    const pb = support.pillBurden;
+    lines.push(
+      `Нагрузка: ${pb.totalSubstances} веществ, ~${pb.pillsPerDay} таб/день${pb.feasibility ? `, переносимость: ${pb.feasibility}` : ''}`,
+    );
+  }
+
+  const recommendations = Array.isArray(report.recommendations) ? report.recommendations : [];
+  if (recommendations.length) {
+    lines.push('', `📋 Рекомендации для врача (${recommendations.length})`);
+    for (const r of recommendations) {
+      lines.push(`[${String(r.priority || '').toUpperCase()}] (${r.section || '—'}) ${r.text || ''}`.trim());
+    }
+  }
+
+  const notes = typeof report.userNotes === 'string' ? report.userNotes.trim() : '';
+  lines.push('', '📝 Дополнительные сведения', notes || '—');
+
+  let text = lines.join('\n');
+  let truncated = false;
+  if (text.length > REPORT_SNAPSHOT_MAX_CHARS) {
+    const suffix = '\n… (сокращено)';
+    text = text.slice(0, REPORT_SNAPSHOT_MAX_CHARS - suffix.length) + suffix;
+    truncated = true;
+  }
+  return truncated ? { title, period, text, truncated: true } : { title, period, text };
+}
+
+type ArchiveSaveOutcome = 'saved' | 'saved_without_snapshot' | 'failed';
+
+function archiveSaveStatusLabel(outcome: ArchiveSaveOutcome): string {
+  if (outcome === 'saved') return '💾 Отчёт сохранён в архив';
+  if (outcome === 'saved_without_snapshot') return '💾 Отчёт сохранён в архив (без снимка — не хватило места)';
+  return '⚠ Не удалось сохранить отчёт в архив';
+}
+
+function readProfileReportEntries(): Array<Record<string, unknown>> {
+  try {
+    const raw = localStorage.getItem(PROFILE_REPORTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 /** Детерминированно сохранить сгенерированный комплексный отчёт в архив профиля. */
-function saveComprehensiveReportToArchive(report: ComprehensiveReport, fallbackType: 'weekly' | 'monthly'): void {
+function saveComprehensiveReportToArchive(
+  report: ComprehensiveReport,
+  fallbackType: 'weekly' | 'monthly',
+): ArchiveSaveOutcome {
   try {
     const meta = report.meta;
     const reportType = meta?.type || fallbackType;
@@ -22,7 +182,8 @@ function saveComprehensiveReportToArchive(report: ComprehensiveReport, fallbackT
     const generatedAt = meta?.generatedAt || new Date().toISOString();
     const parsedTs = Date.parse(generatedAt);
     const id = `comprehensive-${reportType}-${meta?.dateFrom || ''}-${date}`;
-    const entry = {
+    const prev = readProfileReportEntries();
+    const baseEntry: Record<string, unknown> = {
       id,
       date,
       generatedAt,
@@ -33,49 +194,111 @@ function saveComprehensiveReportToArchive(report: ComprehensiveReport, fallbackT
       sections: Array.isArray(report.sections) ? report.sections.length : 0,
       recommendations: Array.isArray(report.recommendations) ? report.recommendations.length : 0,
     };
-    const raw = localStorage.getItem(PROFILE_REPORTS_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    const prev = Array.isArray(parsed) ? parsed.filter((x): x is { id?: unknown } => !!x && typeof x === 'object') : [];
-    const next = [entry, ...prev.filter((x) => x.id !== id)].slice(0, PROFILE_REPORTS_MAX);
-    localStorage.setItem(PROFILE_REPORTS_KEY, JSON.stringify(next));
-  } catch {}
+    const persist = (entry: Record<string, unknown>): void => {
+      const next = [entry, ...prev.filter((x) => x.id !== id)].slice(0, PROFILE_REPORTS_MAX);
+      localStorage.setItem(PROFILE_REPORTS_KEY, JSON.stringify(next));
+    };
+    try {
+      const snapshot = buildReportArchiveSnapshot(report, fallbackType);
+      persist({ ...baseEntry, title: snapshot.title, period: snapshot.period, snapshot });
+      return 'saved';
+    } catch {
+      // Снимок мог не влезть в квоту localStorage — сохраняем хотя бы метаданные.
+    }
+    try {
+      persist(baseEntry);
+      return 'saved_without_snapshot';
+    } catch {
+      return 'failed';
+    }
+  } catch {
+    return 'failed';
+  }
+}
+
+function readFileAsDataURL(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(reader.error || new Error('Не удалось прочитать файл'));
+    reader.readAsDataURL(file);
+  });
 }
 
 export const ReportsScreen: React.FC = () => {
   const [type, setType] = useState<'weekly' | 'monthly'>('weekly');
   const [report, setReport] = useState<ComprehensiveReport | null>(null);
   const [loading, setLoading] = useState(true);
-  const [userNotes, setUserNotes] = useState('');
+  const [generationError, setGenerationError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  // Заметки читаем синхронно при инициализации состояния: генерация отчёта
+  // стартует сразу после mount и не должна затирать сохранённые заметки пустым
+  // значением из движка (generateComprehensiveReport возвращает userNotes: '').
+  const [userNotes, setUserNotes] = useState(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+  const userNotesRef = useRef(userNotes);
+  userNotesRef.current = userNotes;
   const [photos, setPhotos] = useState<ProgressPhoto[]>([]);
+  const photosRef = useRef<ProgressPhoto[]>([]);
+  const reportRef = useRef<ComprehensiveReport | null>(null);
   const [copyOutcome, setCopyOutcome] = useState<ApkShareOutcome | null>(null);
   const [ioStatus, setIoStatus] = useState<string | null>(null);
 
   useEffect(() => {
+    photosRef.current = photos;
+  }, [photos]);
+  useEffect(() => {
+    reportRef.current = report;
+  }, [report]);
+
+  useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setGenerationError(null);
     setCopyOutcome(null);
     setIoStatus(null);
     const timer = setTimeout(async () => {
-      const r = await generateComprehensiveReport({ type });
-      if (cancelled) return;
-      saveComprehensiveReportToArchive(r, type);
-      setReport(r);
-      setUserNotes(r.userNotes || '');
-      setPhotos(r.photos || []);
-      setLoading(false);
+      try {
+        const r = await generateComprehensiveReport({ type });
+        if (cancelled) return;
+        // Заметки пользователя не затираем: берём введённые/сохранённые, а из
+        // движка — только если у нас ничего нет. Снимок архива пишем уже с ними.
+        const notesNow = (userNotesRef.current || '').trim() ? userNotesRef.current : r.userNotes || '';
+        const reportWithNotes = { ...r, userNotes: notesNow };
+        const saveOutcome = saveComprehensiveReportToArchive(reportWithNotes, type);
+        setReport(reportWithNotes);
+        if (notesNow !== userNotesRef.current) {
+          userNotesRef.current = notesNow;
+          setUserNotes(notesNow);
+        }
+        setPhotos(r.photos || []);
+        setIoStatus(archiveSaveStatusLabel(saveOutcome));
+      } catch (err) {
+        if (cancelled) return;
+        setReport(null);
+        setGenerationError(err instanceof Error && err.message ? err.message : 'Не удалось сформировать отчёт');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }, 0);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [type]);
+  }, [type, attempt]);
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) setUserNotes(saved);
       const photosRaw = localStorage.getItem(PHOTOS_KEY);
-      if (photosRaw) setPhotos(JSON.parse(photosRaw));
+      if (photosRaw) {
+        const parsed = JSON.parse(photosRaw);
+        if (Array.isArray(parsed)) setPhotos(parsed);
+      }
     } catch {}
   }, []);
 
@@ -83,8 +306,25 @@ export const ReportsScreen: React.FC = () => {
     try {
       localStorage.setItem(STORAGE_KEY, userNotes);
     } catch {}
-    if (report) setReport((prev) => (prev ? { ...prev, userNotes } : prev));
-  }, [userNotes]);
+    const cur = reportRef.current;
+    if (!cur) return;
+    if (cur.userNotes !== userNotes) {
+      setReport((prev) => (prev ? { ...prev, userNotes } : prev));
+    }
+    // Правка заметок после генерации должна попасть и в снимок архива
+    // (перезапись отчёта по тому же id, с дебаунсом на каждый ввод).
+    if (cur.userNotes === userNotes) return;
+    const timer = setTimeout(() => {
+      const base = reportRef.current;
+      if (!base) return;
+      try {
+        saveComprehensiveReportToArchive({ ...base, userNotes }, type);
+      } catch {
+        /* архив — необязательный слой */
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [userNotes, type]);
 
   const handlePrint = useCallback(() => {
     if (!report) return;
@@ -109,47 +349,90 @@ export const ReportsScreen: React.FC = () => {
       });
   }, [report]);
 
+  const persistPhotos = useCallback((next: ProgressPhoto[]) => {
+    photosRef.current = next;
+    setPhotos(next);
+    try {
+      localStorage.setItem(PHOTOS_KEY, JSON.stringify(next));
+    } catch {}
+  }, []);
+
   const handlePhotoUpload = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const files = e.target.files;
-      if (!files) return;
-      Array.from(files)
-        .slice(0, 4)
-        .forEach((file) => {
-          const reader = new FileReader();
-          reader.onload = () => {
-            const newPhoto: ProgressPhoto = {
-              date: localIsoDate(),
-              dataUrl: reader.result as string,
-              angle: 'other',
-            };
-            const updated = [...photos, newPhoto].slice(-4);
-            setPhotos(updated);
-            try {
-              localStorage.setItem(PHOTOS_KEY, JSON.stringify(updated));
-            } catch {}
-          };
-          reader.readAsDataURL(file);
-        });
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const input = e.target;
+      const files = input.files ? Array.from(input.files).slice(0, 4) : [];
+      if (files.length === 0) return;
+      try {
+        const date = localIsoDate();
+        const newPhotos: ProgressPhoto[] = [];
+        for (const file of files) {
+          try {
+            const dataUrl = await readFileAsDataURL(file);
+            if (dataUrl) newPhotos.push({ date, dataUrl, angle: 'other' });
+          } catch {
+            // Нечитаемый файл пропускаем, остальные фото из выбора сохраняем.
+          }
+        }
+        if (newPhotos.length === 0) return;
+        // Функциональное обновление от актуального списка: onload-и больше не
+        // перетирают друг друга замыканием на устаревший `photos`.
+        const updated = [...photosRef.current, ...newPhotos].slice(-4);
+        persistPhotos(updated);
+      } finally {
+        try {
+          input.value = '';
+        } catch {}
+      }
     },
-    [photos],
+    [persistPhotos],
   );
 
   const handleDeletePhoto = useCallback(
     (idx: number) => {
-      const updated = photos.filter((_, i) => i !== idx);
-      setPhotos(updated);
-      try {
-        localStorage.setItem(PHOTOS_KEY, JSON.stringify(updated));
-      } catch {}
+      const updated = photosRef.current.filter((_, i) => i !== idx);
+      persistPhotos(updated);
     },
-    [photos],
+    [persistPhotos],
   );
 
-  if (loading || !report) {
+  const handleRetry = useCallback(() => {
+    setGenerationError(null);
+    setLoading(true);
+    setAttempt((n) => n + 1);
+  }, []);
+
+  if (loading) {
     return (
       <div className="rep-screen" style={{ padding: 20, textAlign: 'center', color: colors.textMuted }}>
         Формирование отчёта...
+      </div>
+    );
+  }
+
+  if (!report || generationError) {
+    return (
+      <div className="rep-screen" style={{ padding: 20, textAlign: 'center', color: colors.textMuted }}>
+        <div role="alert" style={{ fontSize: 13, color: colors.danger, marginBottom: 10, lineHeight: 1.5 }}>
+          ⚠ {generationError || 'Не удалось сформировать отчёт'}
+        </div>
+        <div style={{ fontSize: 11, marginBottom: 14 }}>Проверьте данные и попробуйте сформировать отчёт ещё раз.</div>
+        <button
+          type="button"
+          onClick={handleRetry}
+          style={{
+            minHeight: 44,
+            padding: '8px 18px',
+            borderRadius: 10,
+            border: 'none',
+            background: colors.primary,
+            color: '#000',
+            fontSize: 12,
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          Повторить
+        </button>
       </div>
     );
   }

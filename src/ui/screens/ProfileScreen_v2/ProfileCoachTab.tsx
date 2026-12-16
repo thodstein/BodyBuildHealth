@@ -683,6 +683,7 @@ export const ProfileCoachTab: React.FC<{
         // нужно, а план берём из рантайма тренировок этого пространства.
         const adh = computeAdherence({
           runtimeRaw: readKey('he_pl_runtime'),
+          strengthPlanRaw: readKey('he_strength_sport_plan_v1'),
           sessionDates: snap.sessionDates,
           today: coachToday(),
         });

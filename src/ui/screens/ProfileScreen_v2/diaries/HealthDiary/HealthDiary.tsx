@@ -1311,7 +1311,7 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
                             alignItems: 'center',
                             cursor: 'pointer',
                             fontSize: 12,
-                            minHeight: 40,
+                            minHeight: 44,
                           }}
                         >
                           <input
@@ -1771,10 +1771,10 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
                       borderRadius: 10,
                       color: colors.textMuted,
                       cursor: 'pointer',
-                      width: 30,
-                      height: 30,
-                      minWidth: 30,
-                      minHeight: 30,
+                      width: 44,
+                      height: 44,
+                      minWidth: 44,
+                      minHeight: 44,
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',

@@ -27,7 +27,7 @@ import {
   weeklySlots,
   type ReminderPrefs,
 } from '../../core/reminders';
-import { getProfile, updateProfile, useProfileRefresh } from '../../core/profile-manager';
+import { getProfile, updateProfile, useProfileRefresh, hasStoredProfile } from '../../core/profile-manager';
 import {
   cancelAllUserNotifications,
   getNotifyCapability,
@@ -148,6 +148,7 @@ export const RemindersCard: React.FC = () => {
   const busyRef = useRef(false);
   const pendingRef = useRef<ReminderPrefs | null>(null);
   const featureChainRef = useRef<Promise<void>>(Promise.resolve());
+  const settingsReturnRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -171,8 +172,64 @@ export const RemindersCard: React.FC = () => {
     }
   };
 
+  const syncDueAndUpdateStatus = () => {
+    featureChainRef.current = featureChainRef.current.then(async () => {
+      try {
+        const res = await syncDueNotifications();
+        if (!mountedRef.current) return;
+        const latest = featureRef.current;
+        if (!masterEnabledNow()) {
+          setFeatureStatus('Напоминания о заметках и задачах не ставятся — мастер-переключатель выключен');
+        } else if (res && res.permission !== 'granted') {
+          setFeatureStatus('Напоминания не поставлены — нет разрешения');
+        } else if (res && res.scheduled > 0) {
+          setFeatureStatus(
+            res.platform === 'web'
+              ? `Запланировано напоминаний: ${res.scheduled} (пока приложение открыто)`
+              : `Запланировано напоминаний: ${res.scheduled}`,
+          );
+        } else if (latest.notes || latest.tasks) {
+          setFeatureStatus(
+            res?.platform === 'web'
+              ? 'Ближайших напоминаний нет — в браузере работают только ближайшие 24 ч, пока приложение открыто'
+              : 'Ближайших напоминаний нет',
+          );
+        } else {
+          setFeatureStatus('Напоминания о заметках и задачах выключены');
+        }
+      } catch {
+        if (mountedRef.current) setFeatureStatus('Не удалось пересчитать напоминания');
+      }
+    });
+  };
+
   useEffect(() => {
     void refreshCapability();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Возврат из системных настроек Android: перепроверяем разрешение и, если оно
+  // выдано, пересобираем расписание (разовые + параметры).
+  useEffect(() => {
+    const handleReturn = () => {
+      if (!settingsReturnRef.current) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      settingsReturnRef.current = false;
+      void (async () => {
+        const c = await refreshCapability();
+        if (!mountedRef.current) return;
+        if (c?.permission === 'granted') {
+          if (masterEnabledNow()) void runApply(prefsRef.current);
+          syncDueAndUpdateStatus();
+        }
+      })();
+    };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', handleReturn);
+    if (typeof window !== 'undefined') window.addEventListener('focus', handleReturn);
+    return () => {
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', handleReturn);
+      if (typeof window !== 'undefined') window.removeEventListener('focus', handleReturn);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -291,8 +348,9 @@ export const RemindersCard: React.FC = () => {
     const next = !masterOn;
     try {
       // Как в ProfileSettingsTab: берём свежие настройки из getProfile, чтобы не было stale closure.
+      // На свежей установке не тащим seeded-дефолты в первое сохранение.
       const cur = getProfile() as any;
-      const settings = (cur.settings || {}) as any;
+      const settings = (hasStoredProfile() ? cur.settings || {} : {}) as any;
       const system = { ...(settings.system || {}), notificationsEnabled: next };
       updateProfile({ settings: { ...settings, system } });
     } catch {
@@ -333,6 +391,8 @@ export const RemindersCard: React.FC = () => {
       if (c && mountedRef.current) setCapability({ ...c, permission: perm });
       if (perm === 'granted') {
         void runApply(prefsRef.current);
+        // Разрешение появилось — пересобираем и разовые напоминания заметок/задач.
+        syncDueAndUpdateStatus();
       } else if (mountedRef.current) {
         setStatus('Напоминания не поставлены — нет разрешения');
       }
@@ -347,7 +407,10 @@ export const RemindersCard: React.FC = () => {
       const fn = (bridge as unknown as { openRestAlarmSettings?: () => Promise<boolean> }).openRestAlarmSettings;
       if (typeof fn === 'function') {
         const ok = await fn();
-        if (!ok && mountedRef.current) {
+        if (ok) {
+          // Ждём возврата в приложение (visibilitychange/focus) — тогда перечитаем разрешение.
+          settingsReturnRef.current = true;
+        } else if (mountedRef.current) {
           setStatus('Не удалось открыть настройки — откройте настройки приложения вручную');
         }
       } else if (mountedRef.current) {
@@ -366,34 +429,7 @@ export const RemindersCard: React.FC = () => {
     featureRef.current = saved;
     setFeaturePrefsState(saved);
     setFeatureStatus(null);
-    featureChainRef.current = featureChainRef.current.then(async () => {
-      try {
-        const res = await syncDueNotifications();
-        if (!mountedRef.current) return;
-        const latest = featureRef.current;
-        if (!masterEnabledNow()) {
-          setFeatureStatus('Напоминания о заметках и задачах не ставятся — мастер-переключатель выключен');
-        } else if (res && res.permission !== 'granted') {
-          setFeatureStatus('Напоминания не поставлены — нет разрешения');
-        } else if (res && res.scheduled > 0) {
-          setFeatureStatus(
-            res.platform === 'web'
-              ? `Запланировано напоминаний: ${res.scheduled} (пока приложение открыто)`
-              : `Запланировано напоминаний: ${res.scheduled}`,
-          );
-        } else if (latest.notes || latest.tasks) {
-          setFeatureStatus(
-            res?.platform === 'web'
-              ? 'Ближайших напоминаний нет — в браузере работают только ближайшие 24 ч, пока приложение открыто'
-              : 'Ближайших напоминаний нет',
-          );
-        } else {
-          setFeatureStatus('Напоминания о заметках и задачах выключены');
-        }
-      } catch {
-        if (mountedRef.current) setFeatureStatus('Не удалось пересчитать напоминания');
-      }
-    });
+    syncDueAndUpdateStatus();
   };
 
   const testNotification = async () => {

@@ -12,6 +12,7 @@ import { localIsoDate } from '../../../../core/local-date';
 import {
   addCoachAthlete,
   emptyCoachState,
+  readCoachState,
   setCoachEnabled,
   writeCoachState,
 } from '../../../../engines/coach/coach-mode.engine';
@@ -67,6 +68,18 @@ describe('пустые состояния', () => {
     expect(container.querySelector('[data-log="form"]')).toBeNull();
     expect(container.querySelector('[data-log="no-athletes"]')?.textContent).toContain('Режим тренера');
     expect(container.querySelector('[data-log="no-athletes"]')?.textContent).not.toContain('во вкладке «Тренер»');
+    expect(container.querySelector('[data-log="open-coach"]')).toBeNull();
+  });
+
+  it('без атлетов с onOpenCoach показывает кнопку «Открыть Режим тренера» 44px', () => {
+    const open = vi.fn();
+    const { container } = render(<ProfileAthleteLogTab onOpenCoach={open} />);
+    const btn = container.querySelector('[data-log="open-coach"]') as HTMLElement;
+    expect(btn).not.toBeNull();
+    expect(btn.style.minHeight).toBe('44px');
+    expect(btn.textContent).toContain('Открыть Режим тренера');
+    fireEvent.click(btn);
+    expect(open).toHaveBeenCalledTimes(1);
   });
 
   it('у атлета без записей — подсказка, а не пустой экран', () => {
@@ -113,6 +126,19 @@ describe('запись подхода', () => {
     addLift(container, 'Жим', '0', '5', '80');
     expect(container.querySelector('[data-log="error"]')?.textContent).toContain('Подходов');
     expect(items(container)).toHaveLength(0);
+  });
+
+  it('некорректные RPE или вес — ошибка, а не тихая потеря значения', () => {
+    seedAthletes();
+    const { container } = render(<ProfileAthleteLogTab />);
+    addLift(container, 'Жим', '3', '5', '80', '11');
+    expect(container.querySelector('[data-log="error"]')?.textContent).toContain('RPE');
+    expect(items(container)).toHaveLength(0);
+
+    addLift(container, 'Жим', '3', '5', 'abc', '8');
+    expect(container.querySelector('[data-log="error"]')?.textContent).toContain('Вес');
+    expect(items(container)).toHaveLength(0);
+    expect(readCoachLog(localStorage).items).toHaveLength(0);
   });
 
   it('тоннаж = подходы × повторы × вес; запись без веса в тоннаж не входит', () => {
@@ -240,6 +266,44 @@ describe('список и удаление', () => {
     addLift(container, 'Присед', '3', '5', '100');
     const del = container.querySelector('[data-log="delete"]') as HTMLElement;
     expect(del.style.minHeight).toBe('44px');
+  });
+
+  it('переключение атлета во время правки сбрасывает старый черновик', () => {
+    seedAthletes();
+    const { container } = render(<ProfileAthleteLogTab />);
+    addLift(container, 'Присед', '3', '5', '120', '8');
+    fireEvent.click(container.querySelector('[data-log="edit"]') as HTMLElement);
+    expect(container.querySelector('[data-log="form-title"]')?.textContent).toContain('Правка записи');
+    set(container, 'note', 'старый черновик');
+
+    fireEvent.change(container.querySelector('[data-log="athlete"]') as HTMLSelectElement, {
+      target: { value: 'a2' },
+    });
+    expect(container.querySelector('[data-log="form-title"]')?.textContent).toContain('Новая запись');
+    expect((container.querySelector('[data-log="exercise"]') as HTMLInputElement).value).toBe('');
+    expect((container.querySelector('[data-log="weight"]') as HTMLInputElement).value).toBe('');
+    expect((container.querySelector('[data-log="note"]') as HTMLInputElement).value).toBe('');
+    expect(items(container)).toHaveLength(0);
+
+    addLift(container, 'Жим', '3', '5', '80');
+    const saved = readCoachLog(localStorage).items;
+    expect(saved).toHaveLength(2);
+    expect(saved.find((e) => e.exercise === 'Присед')?.athleteId).toBe('a1');
+    expect(saved.find((e) => e.exercise === 'Жим')?.athleteId).toBe('a2');
+  });
+
+  it('новый атлет из другого экрана появляется в списке после возврата фокуса', () => {
+    seedAthletes();
+    const { container } = render(<ProfileAthleteLogTab />);
+    const options = () =>
+      Array.from((container.querySelector('[data-log="athlete"]') as HTMLSelectElement).options).map((o) => o.value);
+    expect(options()).toEqual(['a1', 'a2']);
+
+    let state = readCoachState(localStorage);
+    state = addCoachAthlete(state, { name: 'Анна' }, { id: 'a3' }).state;
+    writeCoachState(localStorage, state);
+    fireEvent(window, new Event('focus'));
+    expect(options()).toContain('a3');
   });
 
   it('старые записи доступны по «Показать ещё», а не обрезаны на 50 навсегда', () => {

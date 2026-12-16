@@ -99,6 +99,10 @@ const rpeOrNull = (v: unknown): number | null => {
   return Math.round(n * 2) / 2;
 };
 
+/** Пустое необязательное поле (вес без снаряда / RPE не указан) — не ошибка. */
+const isBlankInput = (v: unknown): boolean =>
+  v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
+
 function normalizeEntry(raw: unknown): CoachLogEntry | null {
   if (!raw || typeof raw !== 'object') return null;
   const e = raw as Partial<CoachLogEntry> & Record<string, unknown>;
@@ -227,7 +231,7 @@ export function writeCoachLog(
   return store;
 }
 
-export type CoachLogError = 'limit' | 'athlete' | 'date' | 'exercise' | 'sets' | 'reps' | 'weight' | null;
+export type CoachLogError = 'limit' | 'athlete' | 'date' | 'exercise' | 'sets' | 'reps' | 'weight' | 'rpe' | null;
 
 export interface AddCoachLogResult {
   store: CoachLogStore;
@@ -294,6 +298,18 @@ export function addCoachLogEntry(
     if (sets === null) return { store, entry: null, error: 'sets' };
     const reps = intInRange(input.reps, REPS_MIN, REPS_MAX);
     if (reps === null) return { store, entry: null, error: 'reps' };
+    // Необязательные поля: пусто — null, а непустой мусор — честная ошибка,
+    // а не тихая потеря введённого веса/RPE.
+    let weightKg: number | null = null;
+    if (!isBlankInput(input.weightKg)) {
+      weightKg = weightOrNull(input.weightKg);
+      if (weightKg === null) return { store, entry: null, error: 'weight' };
+    }
+    let rpe: number | null = null;
+    if (!isBlankInput(input.rpe)) {
+      rpe = rpeOrNull(input.rpe);
+      if (rpe === null) return { store, entry: null, error: 'rpe' };
+    }
     entry = {
       id,
       athleteId,
@@ -302,8 +318,8 @@ export function addCoachLogEntry(
       exercise,
       sets,
       reps,
-      weightKg: weightOrNull(input.weightKg),
-      rpe: rpeOrNull(input.rpe),
+      weightKg,
+      rpe,
       note: text(input.note, NOTE_MAX),
       createdAt: now,
       updatedAt: now,

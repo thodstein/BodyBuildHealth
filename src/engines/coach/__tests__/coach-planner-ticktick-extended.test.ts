@@ -93,16 +93,20 @@ describe('теги', () => {
     const parsed = parseCoachPlanner(serializeCoachPlanner(store));
     expect(coachTaskTags(parsed.items[0])).toEqual(['зал', 'сила']);
 
-    expect(filterCoachTasks(store, { tags: ['анализы'] }).map(t => t.id)).toEqual(['b']);
-    expect(filterCoachTasks(store, { tags: ['зал', 'анализы'] }).map(t => t.id)).toEqual(['a', 'b']);
+    expect(filterCoachTasks(store, { tags: ['анализы'] }).map((t) => t.id)).toEqual(['b']);
+    expect(filterCoachTasks(store, { tags: ['зал', 'анализы'] }).map((t) => t.id)).toEqual(['a', 'b']);
     expect(filterCoachTasks(store, { tags: [] })).toHaveLength(2);
-    expect(collectCoachTags(store).map(t => t.tag).sort()).toEqual(['анализы', 'зал', 'сила']);
+    expect(
+      collectCoachTags(store)
+        .map((t) => t.tag)
+        .sort(),
+    ).toEqual(['анализы', 'зал', 'сила']);
   });
 
   it('поиск ищет по тегам и подзадачам, а не только по названию', () => {
     const store = seed();
-    expect(filterCoachTasks(store, { query: 'сила' }).map(t => t.id)).toEqual(['a']);
-    expect(filterCoachTasks(store, { query: 'разминка' }).map(t => t.id)).toEqual(['a']);
+    expect(filterCoachTasks(store, { query: 'сила' }).map((t) => t.id)).toEqual(['a']);
+    expect(filterCoachTasks(store, { query: 'разминка' }).map((t) => t.id)).toEqual(['a']);
   });
 });
 
@@ -142,7 +146,7 @@ describe('подзадачи', () => {
       { id: 't', now: NOW },
     );
     const done = completeCoachTask(r.store, 't', { now: NOW });
-    const next = done.items.find(t => t.id !== 't')!;
+    const next = done.items.find((t) => t.id !== 't')!;
     expect(next.subtasks).toEqual([{ id: 's1', title: 'Разминка', done: false }]);
     expect(next.tags).toEqual(['зал']);
   });
@@ -150,13 +154,17 @@ describe('подзадачи', () => {
 
 describe('закрепление и ручной порядок', () => {
   it('закреплённая задача поднимается вверх своего дня', () => {
-    let store = addCoachTask(emptyCoachPlanner(), { title: 'Утро', date: TODAY, time: '09:00' }, { id: 'a', now: NOW }).store;
+    let store = addCoachTask(
+      emptyCoachPlanner(),
+      { title: 'Утро', date: TODAY, time: '09:00' },
+      { id: 'a', now: NOW },
+    ).store;
     store = addCoachTask(store, { title: 'Вечер', date: TODAY, time: '20:00' }, { id: 'b', now: NOW }).store;
-    expect(sortCoachTasks(store.items).map(t => t.id)).toEqual(['a', 'b']);
+    expect(sortCoachTasks(store.items).map((t) => t.id)).toEqual(['a', 'b']);
     store = setCoachTaskPinned(store, 'b', true);
-    expect(sortCoachTasks(store.items).map(t => t.id)).toEqual(['b', 'a']);
+    expect(sortCoachTasks(store.items).map((t) => t.id)).toEqual(['b', 'a']);
     store = setCoachTaskPinned(store, 'b', false);
-    expect(sortCoachTasks(store.items).map(t => t.id)).toEqual(['a', 'b']);
+    expect(sortCoachTasks(store.items).map((t) => t.id)).toEqual(['a', 'b']);
   });
 
   it('перенос перед задачей меняет порядок и сохраняется', () => {
@@ -164,34 +172,58 @@ describe('закрепление и ручной порядок', () => {
     store = addCoachTask(store, { title: 'B', date: TODAY }, { id: 'b', now: NOW }).store;
     store = addCoachTask(store, { title: 'C', date: TODAY }, { id: 'c', now: NOW }).store;
     store = reorderCoachTasks(store, 'c', 'a');
-    expect(tasksForDate(store, TODAY).map(t => t.id)).toEqual(['c', 'a', 'b']);
+    expect(tasksForDate(store, TODAY).map((t) => t.id)).toEqual(['c', 'a', 'b']);
     // Перенос в конец дня.
     store = reorderCoachTasks(store, 'c', null);
-    expect(tasksForDate(store, TODAY).map(t => t.id)).toEqual(['a', 'b', 'c']);
+    expect(tasksForDate(store, TODAY).map((t) => t.id)).toEqual(['a', 'b', 'c']);
   });
 
   it('новая задача в день с ручным порядком встаёт в конец', () => {
     let store = addCoachTask(emptyCoachPlanner(), { title: 'A', date: TODAY }, { id: 'a', now: NOW }).store;
     store = reorderCoachTasks(store, 'a', null);
     store = addCoachTask(store, { title: 'B', date: TODAY }, { id: 'b', now: NOW }).store;
-    expect(tasksForDate(store, TODAY).map(t => t.id)).toEqual(['a', 'b']);
+    expect(tasksForDate(store, TODAY).map((t) => t.id)).toEqual(['a', 'b']);
   });
 
   it('перенос на другой день сбрасывает ручной порядок', () => {
     let store = addCoachTask(emptyCoachPlanner(), { title: 'A', date: TODAY }, { id: 'a', now: NOW }).store;
     store = addCoachTask(store, { title: 'B', date: TODAY }, { id: 'b', now: NOW }).store;
     store = reorderCoachTasks(store, 'b', 'a');
-    expect(store.items.find(t => t.id === 'b')?.order).toBe(0);
+    expect(store.items.find((t) => t.id === 'b')?.order).toBe(0);
     store = moveCoachTask(store, 'b', '2026-11-06', { now: NOW });
-    const moved = store.items.find(t => t.id === 'b')!;
+    const moved = store.items.find((t) => t.id === 'b')!;
     expect(moved.date).toBe('2026-11-06');
     expect(moved.order).toBeUndefined();
+  });
+
+  it('ручной порядок важнее закрепления: закреплённую можно опустить и поднять обычную', () => {
+    let store = addCoachTask(
+      emptyCoachPlanner(),
+      { title: 'Закреплённая', date: TODAY, time: '09:00', pinned: true },
+      { id: 'a', now: NOW },
+    ).store;
+    store = addCoachTask(store, { title: 'Обычная', date: TODAY, time: '10:00' }, { id: 'b', now: NOW }).store;
+    expect(tasksForDate(store, TODAY).map((t) => t.id)).toEqual(['a', 'b']);
+
+    let down = reorderCoachTasks(store, 'a', null);
+    expect(tasksForDate(down, TODAY).map((t) => t.id)).toEqual(['b', 'a']);
+    down = reorderCoachTasks(down, 'b', 'a');
+    expect(tasksForDate(down, TODAY).map((t) => t.id)).toEqual(['b', 'a']);
+
+    let up = reorderCoachTasks(store, 'b', 'a');
+    expect(tasksForDate(up, TODAY).map((t) => t.id)).toEqual(['b', 'a']);
+    up = reorderCoachTasks(up, 'b', null);
+    expect(tasksForDate(up, TODAY).map((t) => t.id)).toEqual(['a', 'b']);
   });
 });
 
 describe('умные списки', () => {
   const store = (): CoachPlannerStore => {
-    let s = addCoachTask(emptyCoachPlanner(), { title: 'Сегодня', date: TODAY, list: 'training' }, { id: 'today', now: NOW }).store;
+    let s = addCoachTask(
+      emptyCoachPlanner(),
+      { title: 'Сегодня', date: TODAY, list: 'training' },
+      { id: 'today', now: NOW },
+    ).store;
     s = addCoachTask(s, { title: 'Завтра', date: '2026-11-05', list: 'health' }, { id: 'tomorrow', now: NOW }).store;
     s = addCoachTask(s, { title: 'Через 5', date: '2026-11-09', list: 'work' }, { id: 'next5', now: NOW }).store;
     s = addCoachTask(s, { title: 'Через 9', date: '2026-11-13', list: 'personal' }, { id: 'next9', now: NOW }).store;
@@ -202,11 +234,11 @@ describe('умные списки', () => {
 
   it('сегодня / завтра / 7 дней / просрочено / входящие / сделано', () => {
     const s = store();
-    expect(smartListTasks(s, 'today', TODAY).map(t => t.id)).toEqual(['today']);
-    expect(smartListTasks(s, 'tomorrow', TODAY).map(t => t.id)).toEqual(['tomorrow']);
-    expect(smartListTasks(s, 'next7', TODAY).map(t => t.id)).toEqual(['today', 'tomorrow', 'next5']);
-    expect(smartListTasks(s, 'overdue', TODAY).map(t => t.id)).toEqual(['old']);
-    expect(smartListTasks(s, 'inbox', TODAY).map(t => t.id)).toEqual(['inbox']);
+    expect(smartListTasks(s, 'today', TODAY).map((t) => t.id)).toEqual(['today']);
+    expect(smartListTasks(s, 'tomorrow', TODAY).map((t) => t.id)).toEqual(['tomorrow']);
+    expect(smartListTasks(s, 'next7', TODAY).map((t) => t.id)).toEqual(['today', 'tomorrow', 'next5']);
+    expect(smartListTasks(s, 'overdue', TODAY).map((t) => t.id)).toEqual(['old']);
+    expect(smartListTasks(s, 'inbox', TODAY).map((t) => t.id)).toEqual(['inbox']);
     expect(countSmartList(s, 'next7', TODAY)).toBe(3);
     expect(countSmartList(s, 'done', TODAY)).toBe(0);
   });
@@ -214,20 +246,20 @@ describe('умные списки', () => {
   it('«7 дней» — сегодня и шесть следующих, восьмой день уже нет', () => {
     let s = addCoachTask(emptyCoachPlanner(), { title: 'Граница+6', date: '2026-11-10' }, { id: 'in', now: NOW }).store;
     s = addCoachTask(s, { title: 'Граница+7', date: '2026-11-11' }, { id: 'out', now: NOW }).store;
-    expect(smartListTasks(s, 'next7', TODAY).map(t => t.id)).toEqual(['in']);
+    expect(smartListTasks(s, 'next7', TODAY).map((t) => t.id)).toEqual(['in']);
   });
 
   it('умный список работает через фильтр и уважает includeDone=false', () => {
     const closed = completeCoachTask(store(), 'today', { now: NOW });
     expect(filterCoachTasks(closed, { smart: 'today', today: TODAY, includeDone: false })).toHaveLength(0);
-    expect(filterCoachTasks(closed, { smart: 'today', today: TODAY }).map(t => t.id)).toEqual(['today']);
-    expect(filterCoachTasks(closed, { smart: 'done', today: TODAY }).map(t => t.id)).toEqual(['today']);
+    expect(filterCoachTasks(closed, { smart: 'today', today: TODAY }).map((t) => t.id)).toEqual(['today']);
+    expect(filterCoachTasks(closed, { smart: 'done', today: TODAY }).map((t) => t.id)).toEqual(['today']);
   });
 
   it('закреплённые и незакрытые фильтруются отдельно', () => {
     let s = store();
     s = setCoachTaskPinned(s, 'old', true);
-    expect(filterCoachTasks(s, { pinnedOnly: true }).map(t => t.id)).toEqual(['old']);
+    expect(filterCoachTasks(s, { pinnedOnly: true }).map((t) => t.id)).toEqual(['old']);
   });
 
   it('счётчик чипа уважает includeDone', () => {
@@ -254,17 +286,21 @@ describe('группировка и сортировка', () => {
 
   it('группы по списку, приоритету, дате и тегу', () => {
     const s = store();
-    expect(groupCoachTasks(s.items, 'list').map(g => g.key)).toEqual(['inbox', 'health', 'work']);
-    expect(groupCoachTasks(s.items, 'priority').map(g => g.key)).toEqual(['high', 'low', 'none']);
+    expect(groupCoachTasks(s.items, 'list').map((g) => g.key)).toEqual(['inbox', 'health', 'work']);
+    expect(groupCoachTasks(s.items, 'priority').map((g) => g.key)).toEqual(['high', 'low', 'none']);
     expect(groupCoachTasks(s.items, 'date')).toHaveLength(1);
     const tags = groupCoachTasks(s.items, 'tag');
-    expect(tags.map(g => g.label).sort()).toEqual(['#здоровье', '#работа', 'Без тегов']);
+    expect(tags.map((g) => g.label).sort()).toEqual(['#здоровье', '#работа', 'Без тегов']);
     // Задача с двумя тегами попадает в две группы — это ожидаемо.
-    expect(tags.find(g => g.label === '#работа')?.items).toHaveLength(2);
+    expect(tags.find((g) => g.label === '#работа')?.items).toHaveLength(2);
   });
 
   it('группа тега сохраняет исходный регистр, а не ключ в нижнем', () => {
-    const s = addCoachTask(emptyCoachPlanner(), { title: 'X', date: TODAY, tags: ['Здоровье'] }, { id: 'x', now: NOW }).store;
+    const s = addCoachTask(
+      emptyCoachPlanner(),
+      { title: 'X', date: TODAY, tags: ['Здоровье'] },
+      { id: 'x', now: NOW },
+    ).store;
     expect(groupCoachTasks(s.items, 'tag')[0].label).toBe('#Здоровье');
   });
 
@@ -281,10 +317,11 @@ describe('группировка и сортировка', () => {
     ).store;
     s = addCoachTask(s, { title: 'Банан', date: TODAY, time: '11:00', priority: 'low' }, { id: 'c', now: NOW }).store;
     // Без sortBy внутри группы канонический порядок по времени.
-    expect(groupCoachTasks(s.items, 'priority').find((g) => g.key === 'high')?.items.map((t) => t.title)).toEqual([
-      'Яблоко',
-      'Апельсин',
-    ]);
+    expect(
+      groupCoachTasks(s.items, 'priority')
+        .find((g) => g.key === 'high')
+        ?.items.map((t) => t.title),
+    ).toEqual(['Яблоко', 'Апельсин']);
     // sortBy=title пересортировывает и внутри группы, а не только снаружи.
     expect(
       groupCoachTasks(s.items, 'priority', 'title')
@@ -295,16 +332,25 @@ describe('группировка и сортировка', () => {
 
   it('сортировка по названию/приоритету/ручному порядку', () => {
     const s = store();
-    expect(sortCoachTasksBy(s.items, 'title').map(t => t.title)).toEqual(['А', 'Б', 'В']);
-    expect(sortCoachTasksBy(s.items, 'priority').map(t => t.title)).toEqual(['А', 'Б', 'В']);
+    expect(sortCoachTasksBy(s.items, 'title').map((t) => t.title)).toEqual(['А', 'Б', 'В']);
+    expect(sortCoachTasksBy(s.items, 'priority').map((t) => t.title)).toEqual(['А', 'Б', 'В']);
     const manual = reorderCoachTasks(s, 'c', 'a');
-    expect(sortCoachTasksBy(manual.items, 'manual').map(t => t.id)).toEqual(['c', 'a', 'b']);
+    expect(sortCoachTasksBy(manual.items, 'manual').map((t) => t.id)).toEqual(['c', 'a', 'b']);
   });
 });
 
 describe('матрица Эйзенхауэра', () => {
   it('срочность — по дате, важность — по среднему/высокому приоритету', () => {
-    const base = { time: null, athleteId: null, done: false, note: '', createdAt: NOW, updatedAt: NOW, id: 'x', title: 'X' };
+    const base = {
+      time: null,
+      athleteId: null,
+      done: false,
+      note: '',
+      createdAt: NOW,
+      updatedAt: NOW,
+      id: 'x',
+      title: 'X',
+    };
     expect(coachQuadrant({ ...base, date: TODAY, priority: 'high' }, TODAY)).toBe('do');
     expect(coachQuadrant({ ...base, date: '2026-12-01', priority: 'medium' }, TODAY)).toBe('plan');
     expect(coachQuadrant({ ...base, date: TODAY, priority: 'low' }, TODAY)).toBe('delegate');
@@ -335,13 +381,13 @@ describe('статистика', () => {
 
   it('«вовремя» не судит задачи без времени закрытия', () => {
     const s = addCoachTask(emptyCoachPlanner(), { title: 'A', date: TODAY }, { id: 'a', now: NOW }).store;
-    const done = { version: 1 as const, items: s.items.map(t => ({ ...t, done: true })) };
+    const done = { version: 1 as const, items: s.items.map((t) => ({ ...t, done: true })) };
     expect(coachPlannerStats(done, TODAY).onTimeRate).toBe(0);
   });
 
   it('старые задачи без completedAt не попадают в «закрыто сегодня»', () => {
     const s = addCoachTask(emptyCoachPlanner(), { title: 'A', date: TODAY }, { id: 'a', now: NOW }).store;
-    const done = { version: 1 as const, items: s.items.map(t => ({ ...t, done: true })) };
+    const done = { version: 1 as const, items: s.items.map((t) => ({ ...t, done: true })) };
     const stats = coachPlannerStats(done, TODAY);
     expect(stats.done).toBe(1);
     expect(stats.completedToday).toBe(0);
@@ -364,10 +410,14 @@ describe('повторы: месяц и год', () => {
 
 describe('серия и снятая галочка', () => {
   it('снятая галочка убирает только что созданное вхождение', () => {
-    let s = addCoachTask(emptyCoachPlanner(), { title: 'Кардио', date: TODAY, repeat: 'daily' }, { id: 't', now: NOW }).store;
+    let s = addCoachTask(
+      emptyCoachPlanner(),
+      { title: 'Кардио', date: TODAY, repeat: 'daily' },
+      { id: 't', now: NOW },
+    ).store;
     s = completeCoachTask(s, 't', { now: NOW });
     expect(s.items).toHaveLength(2);
-    const spawned = s.items.find(t => t.id !== 't')!;
+    const spawned = s.items.find((t) => t.id !== 't')!;
     expect(spawned).toMatchObject({ date: '2026-11-05', done: false, spawnedFrom: 't' });
 
     s = completeCoachTask(s, 't', { now: NOW });
@@ -377,30 +427,42 @@ describe('серия и снятая галочка', () => {
   });
 
   it('изменённое человеком вхождение серия не стирает', () => {
-    let s = addCoachTask(emptyCoachPlanner(), { title: 'Кардио', date: TODAY, repeat: 'daily' }, { id: 't', now: NOW }).store;
+    let s = addCoachTask(
+      emptyCoachPlanner(),
+      { title: 'Кардио', date: TODAY, repeat: 'daily' },
+      { id: 't', now: NOW },
+    ).store;
     s = completeCoachTask(s, 't', { now: NOW });
-    const childId = s.items.find(t => t.id !== 't')!.id;
+    const childId = s.items.find((t) => t.id !== 't')!.id;
     s = updateCoachTask(s, childId, { title: 'Кардио (важное)' }, { now: NOW });
     s = completeCoachTask(s, 't', { now: NOW });
     expect(s.items).toHaveLength(2);
-    expect(s.items.find(t => t.id === childId)?.title).toBe('Кардио (важное)');
+    expect(s.items.find((t) => t.id === childId)?.title).toBe('Кардио (важное)');
   });
 
   it('сдвинутое вхождение тоже остаётся', () => {
-    let s = addCoachTask(emptyCoachPlanner(), { title: 'Кардио', date: TODAY, repeat: 'daily' }, { id: 't', now: NOW }).store;
+    let s = addCoachTask(
+      emptyCoachPlanner(),
+      { title: 'Кардио', date: TODAY, repeat: 'daily' },
+      { id: 't', now: NOW },
+    ).store;
     s = completeCoachTask(s, 't', { now: NOW });
-    const childId = s.items.find(t => t.id !== 't')!.id;
+    const childId = s.items.find((t) => t.id !== 't')!.id;
     s = moveCoachTask(s, childId, '2026-11-10', { now: NOW });
     s = completeCoachTask(s, 't', { now: NOW });
     expect(s.items).toHaveLength(2);
   });
 
   it('вхождение с отключённым повтором больше не считается хвостом серии', () => {
-    let s = addCoachTask(emptyCoachPlanner(), { title: 'Кардио', date: TODAY, repeat: 'daily' }, { id: 't', now: NOW }).store;
+    let s = addCoachTask(
+      emptyCoachPlanner(),
+      { title: 'Кардио', date: TODAY, repeat: 'daily' },
+      { id: 't', now: NOW },
+    ).store;
     s = completeCoachTask(s, 't', { now: NOW });
-    const childId = s.items.find(t => t.id !== 't')!.id;
+    const childId = s.items.find((t) => t.id !== 't')!.id;
     s = updateCoachTask(s, childId, { repeat: 'none' }, { now: NOW });
-    expect(s.items.find(t => t.id === childId)?.spawnedFrom).toBeUndefined();
+    expect(s.items.find((t) => t.id === childId)?.spawnedFrom).toBeUndefined();
     s = completeCoachTask(s, 't', { now: NOW });
     expect(s.items).toHaveLength(2);
   });
@@ -447,6 +509,16 @@ describe('быстрый ввод', () => {
     expect(custom.repeat).toBe('custom');
     expect(custom.repeatInterval).toBe(3);
     expect(custom.title).toBe('созвон');
+  });
+
+  it('дробное число не принимается за дату', () => {
+    const q = parseCoachQuickAdd('Присед 1.5', '2026-11-22');
+    expect(q.date).toBeNull();
+    expect(q.title).toBe('Присед 1.5');
+
+    const weight = parseCoachQuickAdd('Жим 12.05 кг', '2026-11-22');
+    expect(weight.date).toBeNull();
+    expect(weight.title).toBe('Жим 12.05 кг');
   });
 
   it('понимает время суток и «к 18:30»', () => {
@@ -550,7 +622,7 @@ describe('сохранённые фильтры', () => {
     expect(created.error).toBeNull();
     expect(created.filter).toMatchObject({ id: 'f1', name: 'Анализы', list: 'health', smart: 'next7' });
 
-    expect(applyCoachFilter(store, created.filter!, TODAY).map(t => t.id)).toEqual(['b']);
+    expect(applyCoachFilter(store, created.filter!, TODAY).map((t) => t.id)).toEqual(['b']);
     expect(removeCoachFilter(created.store, 'f1').items).toHaveLength(0);
   });
 
@@ -578,7 +650,18 @@ describe('сохранённые фильтры', () => {
     const legacy = parseCoachFilters(
       JSON.stringify({
         version: 1,
-        items: [{ id: 'old', name: 'Старый', smart: 'all', list: 'all', priority: 'all', tags: [], query: '', includeDone: true }],
+        items: [
+          {
+            id: 'old',
+            name: 'Старый',
+            smart: 'all',
+            list: 'all',
+            priority: 'all',
+            tags: [],
+            query: '',
+            includeDone: true,
+          },
+        ],
       }),
     );
     expect(legacy.items[0].view).toBeUndefined();
@@ -601,13 +684,13 @@ describe('счётчики подчиняются «скрыть сделанн�
     s = completeCoachTask(s, 'a', { now: NOW });
     expect(countTasksByList(s)).toMatchObject({ training: 1, health: 1 });
     expect(countTasksByList(s, { includeDone: false })).toMatchObject({ training: 0, health: 1 });
-    expect(collectCoachTags(s).map(t => t.tag)).toEqual(['анализы', 'зал', 'сила']);
-    expect(collectCoachTags(s, { includeDone: false }).map(t => t.tag)).toEqual(['анализы']);
+    expect(collectCoachTags(s).map((t) => t.tag)).toEqual(['анализы', 'зал', 'сила']);
+    expect(collectCoachTags(s, { includeDone: false }).map((t) => t.tag)).toEqual(['анализы']);
   });
 
   it('теги ограничиваются диапазоном дат', () => {
     const s = seed();
-    expect(collectCoachTags(s, { from: '2026-11-05', to: '2026-11-05' }).map(t => t.tag)).toEqual(['анализы']);
+    expect(collectCoachTags(s, { from: '2026-11-05', to: '2026-11-05' }).map((t) => t.tag)).toEqual(['анализы']);
     expect(collectCoachTags(s, { from: '2026-11-10' })).toEqual([]);
   });
 
@@ -648,7 +731,11 @@ describe('честная статистика и подписи дат', () => {
 
 describe('пропуск вхождения серии', () => {
   it('переносит на следующую дату, не закрывая задачу', () => {
-    const s = addCoachTask(emptyCoachPlanner(), { title: 'Кардио', date: TODAY, repeat: 'daily' }, { id: 't', now: NOW }).store;
+    const s = addCoachTask(
+      emptyCoachPlanner(),
+      { title: 'Кардио', date: TODAY, repeat: 'daily' },
+      { id: 't', now: NOW },
+    ).store;
     const skipped = skipCoachRepeat(s, 't', { now: NOW });
     expect(skipped.items).toHaveLength(1);
     expect(skipped.items[0]).toMatchObject({ date: '2026-11-05', done: false });
@@ -679,11 +766,11 @@ describe('пропуск вхождения серии', () => {
     s = toggleCoachSubtask(s, 't', 's1');
     s = addCoachTask(s, { title: 'Второй', date: TODAY }, { id: 'u', now: NOW }).store;
     s = reorderCoachTasks(s, 't', 'u');
-    expect(coachSubtaskProgress(s.items.find(t => t.id === 't')!)).toMatchObject({ done: 1, total: 2 });
-    expect(s.items.find(t => t.id === 't')?.order).toBe(0);
+    expect(coachSubtaskProgress(s.items.find((t) => t.id === 't')!)).toMatchObject({ done: 1, total: 2 });
+    expect(s.items.find((t) => t.id === 't')?.order).toBe(0);
 
     const skipped = skipCoachRepeat(s, 't', { now: NOW });
-    const moved = skipped.items.find(t => t.id === 't')!;
+    const moved = skipped.items.find((t) => t.id === 't')!;
     expect(moved.date).toBe('2026-11-05');
     expect(moved.done).toBe(false);
     // Чеклист как у нового вхождения серии: галочки сняты, шаги сохранены.
@@ -691,14 +778,18 @@ describe('пропуск вхождения серии', () => {
     // Порядок принадлежал прошлому дню.
     expect(moved.order).toBeUndefined();
     // Вторая задача осталась на месте.
-    expect(skipped.items.find(t => t.id === 'u')).toMatchObject({ date: TODAY });
+    expect(skipped.items.find((t) => t.id === 'u')).toMatchObject({ date: TODAY });
   });
 
   it('без повтора и для закрытой задачи — no-op', () => {
     const plain = addCoachTask(emptyCoachPlanner(), { title: 'X', date: TODAY }, { id: 'p', now: NOW }).store;
     expect(skipCoachRepeat(plain, 'p')).toBe(plain);
 
-    const started = addCoachTask(emptyCoachPlanner(), { title: 'Кардио', date: TODAY, repeat: 'daily' }, { id: 't', now: NOW }).store;
+    const started = addCoachTask(
+      emptyCoachPlanner(),
+      { title: 'Кардио', date: TODAY, repeat: 'daily' },
+      { id: 't', now: NOW },
+    ).store;
     const done = completeCoachTask(started, 't', { now: NOW });
     expect(skipCoachRepeat(done, 't')).toBe(done);
   });
@@ -713,7 +804,7 @@ describe('отмена удаления', () => {
 
     const back = restoreCoachTask(removed, task);
     expect(back.items).toHaveLength(2);
-    expect(back.items.find(t => t.id === task.id)).toEqual(task);
+    expect(back.items.find((t) => t.id === task.id)).toEqual(task);
     // Повторное «вернуть» не плодит копию.
     expect(restoreCoachTask(back, task)).toBe(back);
   });
@@ -726,11 +817,11 @@ describe('дублирование задачи', () => {
     s = setCoachTaskPinned(s, 'a', true);
     s = toggleCoachSubtask(s, 'a', 's1');
     s = reorderCoachTasks(s, 'a', 'b');
-    const src = s.items.find(t => t.id === 'a')!;
+    const src = s.items.find((t) => t.id === 'a')!;
 
     const next = duplicateCoachTask(s, 'a', { id: 'copy', now: NOW });
     expect(next.items).toHaveLength(3);
-    const copy = next.items.find(t => t.id === 'copy')!;
+    const copy = next.items.find((t) => t.id === 'copy')!;
     expect(copy).toMatchObject({
       title: 'Присед',
       date: TODAY,
@@ -748,7 +839,7 @@ describe('дублирование задачи', () => {
     // Чеклист начинается заново, шаги сохраняются.
     expect(coachSubtaskProgress(copy)).toMatchObject({ done: 0, total: 2 });
     // Оригинал не тронут.
-    expect(next.items.find(t => t.id === 'a')).toEqual(src);
+    expect(next.items.find((t) => t.id === 'a')).toEqual(src);
   });
 
   it('несуществующий id — no-op', () => {

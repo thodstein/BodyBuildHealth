@@ -25,6 +25,15 @@ export const SNAPSHOT_LOCAL_KEYS = [
   MANUAL_STORAGE_KEYS.MACROCYCLE_DESIGNS,
   MANUAL_STORAGE_KEYS.USER_PROGRAMS,
   MANUAL_STORAGE_KEYS.PROGRAM_FAV,
+  // Актуальные планы силовых видов спорта (ТА/стронгмен, армрестлинг).
+  'he_strength_sport_plan_v1',
+  'he_strength_sport_plans_v1',
+  'he_strength_annual_v1',
+  'he_ss_season_plan_v1',
+  'he_arm_plan_saved',
+  'he_arm_last_plan',
+  'he_arm_plan_variants',
+  'he_armlift_annual_sync_v1',
 ] as const;
 
 export interface AthleteSnapshot {
@@ -193,7 +202,7 @@ export function buildAthleteSnapshot(input: SnapshotInput): AthleteSnapshot {
   const lastWeight = weights.length ? weights[weights.length - 1] : null;
   const prevWeight = weights.length > 1 ? weights[weights.length - 2] : null;
 
-  const days = [...new Set(sessions.map(s => s.date))].sort();
+  const days = [...new Set(sessions.map((s) => s.date))].sort();
   const lastTrainingDate = days.length ? days[days.length - 1] : null;
   const daysSinceTraining = lastTrainingDate ? Math.max(0, daysBetween(lastTrainingDate, today) ?? 0) : null;
 
@@ -207,16 +216,22 @@ export function buildAthleteSnapshot(input: SnapshotInput): AthleteSnapshot {
     const back = daysBetween(s.date, today);
     if (back == null || back < 0) continue; // будущее не считаем за факт
     if (back < 7) {
-      if (!seen7.has(s.date)) { seen7.add(s.date); sessions7++; }
+      if (!seen7.has(s.date)) {
+        seen7.add(s.date);
+        sessions7++;
+      }
       tonnage7 += s.tonnage;
     }
     if (back < 28) {
-      if (!seen28.has(s.date)) { seen28.add(s.date); sessions28++; }
+      if (!seen28.has(s.date)) {
+        seen28.add(s.date);
+        sessions28++;
+      }
       tonnage28 += s.tonnage;
     }
   }
 
-  const planKeys = SNAPSHOT_LOCAL_KEYS.filter(k => {
+  const planKeys = SNAPSHOT_LOCAL_KEYS.filter((k) => {
     if (k === 'he_weight_log' || k === 'he_checkin_latest') return false;
     return filledJson(readKey(k));
   });
@@ -250,8 +265,7 @@ export function buildAthleteSnapshot(input: SnapshotInput): AthleteSnapshot {
     tonnage7: Math.round(tonnage7),
     tonnage28: Math.round(tonnage28),
     lastWeight,
-    weightTrendKg:
-      lastWeight && prevWeight ? Math.round((lastWeight.kg - prevWeight.kg) * 10) / 10 : null,
+    weightTrendKg: lastWeight && prevWeight ? Math.round((lastWeight.kg - prevWeight.kg) * 10) / 10 : null,
     lastCheckin,
     planKeys,
     hasPlan,

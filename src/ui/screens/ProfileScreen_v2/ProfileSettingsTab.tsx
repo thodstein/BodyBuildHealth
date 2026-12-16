@@ -3,7 +3,13 @@
  * Использует PopupValueEditor для ввода значений через попап.
  */
 import React, { useState } from 'react';
-import { useProfileRefresh, updateProfile, clearSnapshots } from '../../../core/profile-manager';
+import {
+  useProfileRefresh,
+  updateProfile,
+  clearSnapshots,
+  hasStoredProfile,
+  getFreshInstallSettings,
+} from '../../../core/profile-manager';
 import type { UnifiedSettings } from '../../../core/types';
 import { AccordionSection, FieldRow, PopupValueEditor, colors } from './ui';
 import { NativeIcon } from '../../native/NativeIcons';
@@ -18,7 +24,8 @@ import { UpdateCheckCard } from '../../../ui/native/UpdateCheckCard';
 import { RemindersCard } from '../../../ui/native/RemindersCard';
 import { SyncLinkSection } from './SyncLinkSection';
 import { copyOrShareText, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
-import { allReminderIds } from '../../../core/reminders';
+
+const EMPTY_SETTINGS = {} as any;
 
 const MC_RUNS = [
   { id: '500', label: '500' },
@@ -32,7 +39,9 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
   initialSection,
 }) => {
   const profile = useProfileRefresh();
-  const settings = (profile.settings || {}) as any;
+  // Свежая установка: getProfile() отдаёт seeded-дефолты для движков, но настройки
+  // не должны показывать/сохранять их как введённые пользователем.
+  const settings = (hasStoredProfile() ? profile.settings || EMPTY_SETTINGS : EMPTY_SETTINGS) as any;
   const [system, setSystem] = useState<UnifiedSettings['system']>(
     settings.system || {
       mcRuns: 0,
@@ -54,7 +63,7 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
 
   const update = (patch: Partial<UnifiedSettings['system']>) => {
     // Берём свежие настройки из useProfileRefresh, чтобы избежать stale closure
-    const cur = (profile.settings || {}) as any;
+    const cur = (hasStoredProfile() ? profile.settings || EMPTY_SETTINGS : EMPTY_SETTINGS) as any;
     const next = { ...(cur.system || {}), ...patch };
     setSystem(next);
     updateProfile({ settings: { ...cur, system: next } });
@@ -66,9 +75,14 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
     } catch {}
   };
 
+  // Экспорт/копия на чистой установке не должны уносить seeded-дефолты
+  // (30 лет / 70 кг / 15% жира): иначе импорт на другом устройстве сделает
+  // демо-числа «настоящими» данными пользователя.
+  const exportProfile = hasStoredProfile() ? profile : { ...profile, settings: getFreshInstallSettings() };
+
   const handleExport = () => {
     try {
-      const data = JSON.stringify(profile, null, 2);
+      const data = JSON.stringify(exportProfile, null, 2);
       // АПК: <a download> в WebView не сохраняет — Documents + Share.
       void saveTextFileApk(`profile_backup_${localIsoDate()}.json`, data, 'application/json;charset=utf-8').then((o) =>
         toast(shareOutcomeLabel(o)),
@@ -109,7 +123,7 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
 
   const handleCopy = () => {
     try {
-      const data = JSON.stringify(profile, null, 2);
+      const data = JSON.stringify(exportProfile, null, 2);
       // АПК: clipboard в WebView ненадёжен — Share-диалог как основной путь.
       void copyOrShareText(data, 'Профиль').then((o) => toast(shareOutcomeLabel(o)));
     } catch (e) {
@@ -230,6 +244,19 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
   const handleClearDiaries = () => {
     if (!confirm('Удалить все дневниковые записи (сон, АД, инъекции, замеры)?')) return;
     try {
+      // Забираем id разовых напоминаний (заметки/задачи) ДО удаления ключа:
+      // cancelAllUserNotifications вызывается асинхронно уже после чистки
+      // localStorage, поэтому без этого отмена не узнала бы, что снимать.
+      let trackedDue: number[] = [];
+      try {
+        const raw = localStorage.getItem('he_notify_due_ids_v1');
+        const arr = raw ? (JSON.parse(raw) as unknown) : [];
+        if (Array.isArray(arr)) {
+          trackedDue = arr.filter((x): x is number => Number.isInteger(x) && (x as number) >= 690000);
+        }
+      } catch {
+        trackedDue = [];
+      }
       const DIARY_KEYS = [
         'he_weight_log',
         'he_bp_diary',
@@ -250,6 +277,9 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
         // напоминания о взвешивании/еде/инъекциях без самих записей.
         'he_reminders_v1',
         'he_pharma_remind_v1',
+        'he_weight_log_archive',
+        'he_notify_prefs_v1',
+        'he_notify_due_ids_v1',
       ];
       for (const k of DIARY_KEYS) localStorage.removeItem(k);
       // Черновики дневников лежат в sessionStorage (и иногда в localStorage) — чистим оба.
@@ -263,14 +293,16 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
           /* хранилище недоступно — пропускаем */
         }
       }
-      // Снимаем запланированные локальные напоминания (вне APK — тихий no-op).
-      void import('../../../core/native-bridge')
-        .then((bridge) => {
-          const ids = [...allReminderIds(), ...Array.from({ length: 7 }, (_, i) => 41000 + i)];
-          return bridge.cancelScheduledReminders(ids);
-        })
+      // Снимаем ВСЕ пользовательские напоминания (взвешивание/еда/тренировка,
+      // инъекции, тренер, заметки/задачи, таймер отдыха) — вне APK тихий no-op.
+      void import('../../../core/notifications')
+        .then((mod) => mod.cancelAllUserNotifications(trackedDue))
         .catch(() => {});
-      alert('✅ Дневники и черновики очищены, напоминания о параметрах отключены');
+      // Фото веса лежат в отдельной IndexedDB — без их очистки «дневники» остаются не пустыми.
+      void import('../../../engines/weight-photo-store')
+        .then((mod) => (typeof mod.clearAllWeightPhotos === 'function' ? mod.clearAllWeightPhotos() : undefined))
+        .catch(() => {});
+      alert('✅ Дневники, черновики и фото веса очищены, напоминания отключены');
     } catch (e) {
       alert('Ошибка: ' + (e as Error).message);
     }
@@ -582,17 +614,6 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
         </div>
       </AccordionSection>
 
-      {/* 4.5 — синхронизация ТГ ↔ АПК: общая секция, внутри — ветвление по платформе.
-          4.4 — только APK: виджеты, биометрия, возможности телефона. */}
-      <AccordionSection
-        title="4.5 Синхронизация"
-        subtitle="Общие данные в Telegram и АПК по коду — без логина"
-        icon={<NativeIcon name="share" size={20} />}
-        color={colors.primary}
-      >
-        <SyncLinkSection />
-      </AccordionSection>
-
       {/* 4.4 — только APK: виджеты, биометрия, возможности телефона.
           В Telegram Mini App этот раздел не рендерится вообще. */}
       {isNativeApp() && (
@@ -612,6 +633,16 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
           </div>
         </AccordionSection>
       )}
+
+      {/* 4.5 — синхронизация ТГ ↔ АПК: общая секция, внутри — ветвление по платформе. */}
+      <AccordionSection
+        title="4.5 Синхронизация"
+        subtitle="Общие данные в Telegram и АПК по коду — без логина"
+        icon={<NativeIcon name="share" size={20} />}
+        color={colors.primary}
+      >
+        <SyncLinkSection />
+      </AccordionSection>
     </div>
   );
 };

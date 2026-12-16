@@ -8,17 +8,45 @@
  * экраны (App: CoachScreen / CalendarScreen / NotesScreen / JournalScreen),
  * в профиле они доступны быстрыми переходами в hero.
  */
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { ProfileHero } from './ProfileHero';
 // Вкладки грузятся по требованию: на первом входе профиль показывает только
 // hero-плитки, а вкладки весят больше мегабайта (дневники, отчёты).
 // См. docs/UI-PERF-PASS-2026-11.md.
-const ProfileUserTab = lazy(() => import('./ProfileUserTab').then((m) => ({ default: m.ProfileUserTab })));
-const ProfileDiariesTab = lazy(() => import('./ProfileDiariesTab').then((m) => ({ default: m.ProfileDiariesTab })));
-const ProfileReportsTab = lazy(() => import('./ProfileReportsTab').then((m) => ({ default: m.ProfileReportsTab })));
-const ProfileSettingsTab = lazy(() => import('./ProfileSettingsTab').then((m) => ({ default: m.ProfileSettingsTab })));
+function lazyProfileTab<T extends Record<string, any>>(loader: () => Promise<T>, name: keyof T & string) {
+  return lazy(async () => {
+    // Один повтор при сбое загрузки чанка вкладки: React.lazy кэширует
+    // отклонённый промис, поэтому без повтора «Попробовать снова» не помогал.
+    let mod: T;
+    try {
+      mod = await loader();
+    } catch {
+      await new Promise((r) => setTimeout(r, 500));
+      mod = await loader();
+    }
+    return { default: mod[name] as React.ComponentType<any> };
+  });
+}
+
+const ProfileUserTab = lazyProfileTab(() => import('./ProfileUserTab'), 'ProfileUserTab');
+const ProfileDiariesTab = lazyProfileTab(() => import('./ProfileDiariesTab'), 'ProfileDiariesTab');
+const ProfileReportsTab = lazyProfileTab(() => import('./ProfileReportsTab'), 'ProfileReportsTab');
+const ProfileSettingsTab = lazyProfileTab(() => import('./ProfileSettingsTab'), 'ProfileSettingsTab');
 import { useProfileRefresh, getSnapshotsCount, undoLastSnapshot } from '../../../core/profile-manager';
 import { onAnyProfileChange } from '../../../core/profile-events';
+import { useAndroidBackHandler } from '../../../core/use-android-back';
+
+type ProfileDiaryView = 'diary' | 'sleep' | 'bp' | 'weight' | 'measurements' | 'injection' | 'cardio' | 'health';
+const PROFILE_DIARY_VIEWS: ProfileDiaryView[] = [
+  'diary',
+  'sleep',
+  'bp',
+  'weight',
+  'measurements',
+  'injection',
+  'cardio',
+  'health',
+];
 import { colors } from './ui';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 
@@ -77,13 +105,37 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
   useProfileRefresh();
   const [tab, setTab] = useState<Tab | null>(null);
   const [settingsSection, setSettingsSection] = useState<string | undefined>(undefined);
+  const [diaryInitialView, setDiaryInitialView] = useState<ProfileDiaryView | undefined>(undefined);
+  const [reportsInitialView, setReportsInitialView] = useState<'archive' | 'comprehensive' | 'blocks' | undefined>(
+    undefined,
+  );
   const [undoAvailable, setUndoAvailable] = useState(false);
+  const consumedSubRef = useRef('');
 
-  // P1-fix (Aug 5 2026): при переходе из App — открываем конкретную вкладку дневника.
+  const openHero = () => {
+    setTab(null);
+    // Диплинк одноразовый: после возврата в hero повторный вход во вкладку
+    // открывает её список, а не старый дневник/архив.
+    setSettingsSection(undefined);
+    setDiaryInitialView(undefined);
+    setReportsInitialView(undefined);
+  };
+
+  const selectTab = (next: Tab) => {
+    setTab(next);
+    if (next !== 'diaries') setDiaryInitialView(undefined);
+    if (next !== 'reports') setReportsInitialView(undefined);
+    if (next !== 'settings') setSettingsSection(undefined);
+  };
+
+  // Deep-link из App: открываем конкретную вкладку/подраздел один раз
+  // (повторный вход во вкладку после возврата в hero — обычный список).
   useEffect(() => {
     const sub = String(initialSubTab ?? '');
-    if (!sub) return;
+    if (!sub || consumedSubRef.current === sub) return;
+    consumedSubRef.current = sub;
     if (sub === 'reports' || sub === 'custom-report' || sub === 'archive') {
+      setReportsInitialView(sub === 'archive' ? 'archive' : sub === 'custom-report' ? 'comprehensive' : 'blocks');
       setTab('reports');
     } else if (sub === 'settings') {
       setTab('settings');
@@ -92,7 +144,8 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
       setTab('settings');
     } else if (isTab(sub)) {
       setTab(sub);
-    } else if (['diaries', 'sleep', 'bp', 'weight', 'injection', 'measurements', 'cardio', 'health'].includes(sub)) {
+    } else if (PROFILE_DIARY_VIEWS.includes(sub as ProfileDiaryView) || sub === 'diaries') {
+      setDiaryInitialView(sub === 'diaries' ? 'diary' : (sub as ProfileDiaryView));
       setTab('diaries');
     } else if (sub === 'coach' || sub === 'notes' || sub === 'planner' || sub === 'log') {
       // Старые диплинки: инструменты вынесены в самостоятельные экраны.
@@ -120,15 +173,19 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
         }
         e.preventDefault();
         undoLastSnapshot();
-        // Snapshots обновятся через onAnyProfileChange listener выше
+        setUndoAvailable(getSnapshotsCount() > 0);
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, []);
 
+  // Android hardware Back в профиле: сначала закрывает вкладку до hero, а уже
+  // потом глобальный обработчик App уводит на главную.
+  useAndroidBackHandler(tab !== null, openHero);
+
   if (tab === null) {
-    return <ProfileHero onSelectTab={setTab} onNavigate={onNavigate} />;
+    return <ProfileHero onSelectTab={selectTab} onNavigate={onNavigate} />;
   }
 
   const meta = TAB_META[tab];
@@ -137,7 +194,15 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
   return (
     <div
       className="profile-inner pf-inner"
-      style={{ display: 'flex', flexDirection: 'column', height: 'calc(100dvh - 120px)', minHeight: 0 }}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        // Забираем ровно доступную высоту flex-колонки App (баннеры/сейф-зона
+        // учитываются сами); height остаётся фолбэком вне flex-контейнера.
+        flex: '1 1 0',
+        height: 'calc(100dvh - 120px)',
+        minHeight: 0,
+      }}
     >
       {/* Sticky-хедер вкладки — современный APK */}
       <div
@@ -158,7 +223,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
         }}
       >
         <button
-          onClick={() => setTab(null)}
+          onClick={openHero}
           aria-label="Назад к hero"
           className="pf-head-back"
           style={{
@@ -208,7 +273,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
               marginTop: 1,
             }}
           >
-            АВТО-СОХРАНЕНИЕ ВКЛЮЧЕНО
+            {tab === 'reports' ? 'ОТЧЁТЫ И АРХИВ' : 'АВТО-СОХРАНЕНИЕ ВКЛЮЧЕНО'}
           </div>
         </div>
         <UndoButton undoAvailable={undoAvailable} setUndoAvailable={setUndoAvailable} />
@@ -236,7 +301,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
             <button
               key={t}
               type="button"
-              onClick={() => setTab(t)}
+              onClick={() => selectTab(t)}
               aria-label={`Раздел ${m.title}`}
               aria-current={active ? 'page' : undefined}
               data-active={active}
@@ -293,47 +358,23 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
           }
         >
           {tab === 'user' && (
-            <ProfileErrorBoundary tabName="Пользователь">
+            <ProfileErrorBoundary key="user" tabName="Пользователь">
               <ProfileUserTab />
             </ProfileErrorBoundary>
           )}
           {tab === 'diaries' && (
-            <ProfileErrorBoundary tabName="Дневники">
-              <ProfileDiariesTab
-                onNavigate={onNavigate}
-                initialView={
-                  initialSubTab === 'sleep' ||
-                  initialSubTab === 'bp' ||
-                  initialSubTab === 'weight' ||
-                  initialSubTab === 'measurements' ||
-                  initialSubTab === 'injection' ||
-                  initialSubTab === 'cardio' ||
-                  initialSubTab === 'health'
-                    ? (initialSubTab as 'sleep' | 'bp' | 'weight' | 'measurements' | 'injection' | 'cardio' | 'health')
-                    : 'diary'
-                }
-              />
+            <ProfileErrorBoundary key="diaries" tabName="Дневники">
+              <ProfileDiariesTab onNavigate={onNavigate} initialView={diaryInitialView || 'diary'} />
             </ProfileErrorBoundary>
           )}
           {tab === 'settings' && (
-            <ProfileErrorBoundary tabName="Настройки">
+            <ProfileErrorBoundary key="settings" tabName="Настройки">
               <ProfileSettingsTab onNavigate={onNavigate} initialSection={settingsSection} />
             </ProfileErrorBoundary>
           )}
           {tab === 'reports' && (
-            <ProfileErrorBoundary tabName="Отчёты">
-              <ProfileReportsTab
-                onNavigate={onNavigate}
-                initialView={
-                  initialSubTab === 'archive'
-                    ? 'archive'
-                    : initialSubTab === 'custom-report'
-                      ? 'comprehensive'
-                      : initialSubTab === 'reports'
-                        ? 'blocks'
-                        : undefined
-                }
-              />
+            <ProfileErrorBoundary key="reports" tabName="Отчёты">
+              <ProfileReportsTab onNavigate={onNavigate} initialView={reportsInitialView} />
             </ProfileErrorBoundary>
           )}
         </Suspense>
@@ -351,7 +392,7 @@ const UndoButton: React.FC<{ undoAvailable: boolean; setUndoAvailable: (v: boole
     <button
       onClick={() => {
         undoLastSnapshot();
-        setUndoAvailable(false);
+        setUndoAvailable(getSnapshotsCount() > 0);
       }}
       aria-label="Отменить последнее изменение (Ctrl+Z)"
       title="Отменить (Ctrl+Z)"

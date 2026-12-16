@@ -10,8 +10,8 @@
  *    а не показывает кнопку-пустышку.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { pickPhoto } from '../../../../core/native-bridge';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { pickPhoto, runBackInterceptors } from '../../../../core/native-bridge';
 import { ProfileNotesTab } from '../ProfileNotesTab';
 import {
   COACH_NOTES_KEY,
@@ -28,8 +28,22 @@ import {
   saveNoteMedia,
 } from '../../../../engines/note-media-store';
 
+const backStack = vi.hoisted(() => ({ list: [] as Array<() => boolean> }));
 vi.mock('../../../../core/native-bridge', () => ({
   pickPhoto: vi.fn(),
+  registerBackInterceptor: (fn: () => boolean) => {
+    backStack.list.push(fn);
+    return () => {
+      const i = backStack.list.indexOf(fn);
+      if (i >= 0) backStack.list.splice(i, 1);
+    };
+  },
+  runBackInterceptors: () => {
+    for (let i = backStack.list.length - 1; i >= 0; i--) {
+      if (backStack.list[i]()) return true;
+    }
+    return false;
+  },
 }));
 
 const saveBlobApk = vi.hoisted(() => vi.fn(async (_name: string, _blob: Blob) => 'saved' as const));
@@ -128,6 +142,12 @@ describe('фото в заметке', () => {
     expect(container.querySelector('[data-notes="viewer"]')).not.toBeNull();
     // Esc — привычный способ закрыть полноэкранный просмотр.
     fireEvent.keyDown(window, { key: 'Escape' });
+    expect(container.querySelector('[data-notes="viewer"]')).toBeNull();
+    fireEvent.click(container.querySelector('[data-notes="photo"]') as HTMLElement);
+    // Аппаратная «назад» закрывает просмотр фото, а не уводит с экрана.
+    act(() => {
+      expect(runBackInterceptors()).toBe(true);
+    });
     expect(container.querySelector('[data-notes="viewer"]')).toBeNull();
     fireEvent.click(container.querySelector('[data-notes="photo"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-notes="viewer"]') as HTMLElement);
@@ -649,9 +669,7 @@ describe('файлы не теряются из-за служебных путе
     localStorage.setItem(COACH_NOTES_KEY, '{ это не json');
 
     const { container } = render(<ProfileNotesTab />);
-    await waitFor(() =>
-      expect(container.querySelector('[data-notes="notice"]')?.textContent).toContain('не читаются'),
-    );
+    await waitFor(() => expect(container.querySelector('[data-notes="notice"]')?.textContent).toContain('не читаются'));
     // Уборка не запускалась вовсе: пустой стор не доказывает, что файлов нет.
     expect(cleanupCalls.keep).toHaveLength(0);
     expect(await listNoteMedia()).toHaveLength(1);
@@ -706,7 +724,9 @@ describe('файлы не теряются из-за служебных путе
           {
             id: 'old-note',
             title: 'Старая',
-            attachments: [{ id: 'keepme', kind: 'photo', mime: 'image/jpeg', size: 3, createdAt: '2026-11-17T09:00:00.000Z' }],
+            attachments: [
+              { id: 'keepme', kind: 'photo', mime: 'image/jpeg', size: 3, createdAt: '2026-11-17T09:00:00.000Z' },
+            ],
           },
         ],
       }),

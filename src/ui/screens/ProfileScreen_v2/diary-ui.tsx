@@ -393,9 +393,10 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
           <div style={{ fontSize: 14, fontWeight: 700, color: '#fff', marginBottom: 4 }}>{meta.title}</div>
           {count === 0 ? (
             <>
-              <div style={{ fontSize: 12, color: '#ffffff' }}>
-                {meta.unit ? `Единицы: ${meta.unit}` : 'Ещё нет записей'}
-              </div>
+              <div style={{ fontSize: 12, color: '#ffffff' }}>Ещё нет записей</div>
+              {meta.unit && (
+                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.65)', marginTop: 4 }}>Единицы: {meta.unit}</div>
+              )}
               <div style={{ fontSize: 11, color: '#ffffff', marginTop: 8 }}>Нажмите «+ Добавить» для первой записи</div>
             </>
           ) : (
@@ -558,29 +559,30 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
             ИСТОРИЯ · ПОСЛЕДНИЕ 5
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {history.slice(0, 5).map((h, i) => (
-              <div
-                key={i}
-                style={{
-                  fontSize: 10.5,
-                  fontWeight: 600,
-                  padding: '4px 9px',
-                  borderRadius: 999,
-                  background: 'rgba(255,255,255,0.05)',
-                  border: '1px solid rgba(255,255,255,0.09)',
-                  color: 'rgba(255,255,255,0.8)',
-                  whiteSpace: 'nowrap',
-                  fontVariantNumeric: 'tabular-nums',
-                }}
-              >
-                {h.date}
-              </div>
-            ))}
+            {[...history]
+              .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+              .slice(0, 5)
+              .map((h, i) => (
+                <div
+                  key={i}
+                  style={{
+                    fontSize: 10.5,
+                    fontWeight: 600,
+                    padding: '4px 9px',
+                    borderRadius: 999,
+                    background: 'rgba(255,255,255,0.05)',
+                    border: '1px solid rgba(255,255,255,0.09)',
+                    color: 'rgba(255,255,255,0.8)',
+                    whiteSpace: 'nowrap',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {h.date}
+                </div>
+              ))}
           </div>
         </div>
       )}
-
-      {extra && <div style={{ fontSize: 10, color: meta.color, lineHeight: 1.4, marginTop: -4 }}>{extra}</div>}
 
       <div style={{ display: 'flex', gap: 8, marginTop: 'auto', paddingTop: 2 }} onClick={(e) => e.stopPropagation()}>
         <button

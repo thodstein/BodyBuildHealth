@@ -12,10 +12,10 @@
  * Напоминания — opt-in: без нажатия тренера ничего не ставится. На веб-сборке
  * плагин недоступен — это сказано прямо, а не «напоминания включены» впустую.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
-import type { CoachWeek } from '../../../engines/coach/coach-week.engine';
+import type { CoachWeek, PlannedCoachReminder } from '../../../engines/coach/coach-week.engine';
 import { planCoachReminders } from '../../../engines/coach/coach-week.engine';
 import {
   readCoachReminderSettings,
@@ -97,11 +97,79 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
   const [reminders, setReminders] = useState(() => readCoachReminderSettings(ls()));
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
+  const busyRef = useRef(false);
+  busyRef.current = busy;
+  const lastSyncedSignatureRef = useRef<string | null>(null);
 
-  const planned = useMemo(
-    () => planCoachReminders(tasks, { today: week.days.find((d) => d.isToday)?.date ?? week.weekStart }),
-    [tasks, week],
+  const today = week.days.find((d) => d.isToday)?.date ?? week.weekStart;
+  const planned = useMemo(() => planCoachReminders(tasks, { today }), [tasks, today]);
+  // Подпись набора задач: меняется при правке/закрытии/удалении — тогда
+  // включённые напоминания пересобираются, чтобы старые не висели.
+  const tasksSignature = useMemo(
+    () => JSON.stringify(tasks.map((t) => [t.id, t.date, t.time ?? '', t.reminder ?? '', t.title, t.done])),
+    [tasks],
   );
+
+  const scheduleOneShots = async (
+    bridge: typeof import('../../../core/native-bridge'),
+    items: readonly PlannedCoachReminder[],
+  ): Promise<number> => {
+    let n = 0;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const ok = await bridge.scheduleLocalNotificationAt(REMINDER_ID_BASE + i, item.title, item.body, item.atMs);
+      if (ok) n += 1;
+    }
+    return n;
+  };
+
+  // Пока напоминания включены, правка планера пересобирает расписание
+  // (debounce схлопывает серию изменений в один пересчёт).
+  useEffect(() => {
+    if (!reminders.enabled) {
+      lastSyncedSignatureRef.current = null;
+      return;
+    }
+    if (lastSyncedSignatureRef.current === tasksSignature) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const attempt = () => {
+      if (stopped) return;
+      // Правка могла прийти во время другой пересборки: не выходим молча
+      // (иначе она никогда не перепланировалась бы), а ждём освобождения и
+      // повторяем с актуальным набором задач этого эффекта.
+      if (busyRef.current) {
+        timer = setTimeout(attempt, 250);
+        return;
+      }
+      busyRef.current = true;
+      setBusy(true);
+      void (async () => {
+        try {
+          const bridge = await import('../../../core/native-bridge');
+          await bridge.cancelScheduledReminders(REMINDER_IDs);
+          const n = await scheduleOneShots(bridge, planned);
+          if (stopped) return;
+          lastSyncedSignatureRef.current = tasksSignature;
+          setResult(
+            n > 0
+              ? `Расписание обновлено: напоминаний ${n}${n < planned.length ? ` из ${planned.length}` : ''}.`
+              : 'Задач с временем в будущем нет — напоминания сняты.',
+          );
+        } catch {
+          if (!stopped) setResult('Не удалось обновить напоминания. Задачи остаются в планере.');
+        } finally {
+          busyRef.current = false;
+          if (!stopped) setBusy(false);
+        }
+      })();
+    };
+    timer = setTimeout(attempt, 300);
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [tasksSignature, reminders.enabled, planned]);
 
   const reviewCount =
     week.review.withoutPlan.length +
@@ -126,6 +194,7 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
         const next = setCoachRemindersEnabled(reminders, false);
         writeCoachReminderSettings(ls(), next);
         setReminders(next);
+        lastSyncedSignatureRef.current = null;
         onAudit?.('reminders-disabled');
         setResult('Напоминания выключены.');
         return;
@@ -133,22 +202,15 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
       if (!planned.length) {
         // Включать нечего: не пишем enabled=true и не журналируем включение,
         // иначе кнопка обещала бы напоминания, которых нет.
-        setResult('Нечего напоминать: у задач нет времени. Укажите время в планере.');
+        setResult('Нечего напоминать: у задач нет времени или даты в будущем. Укажите время в планере.');
         return;
       }
       const bridge = await import('../../../core/native-bridge');
       // Сначала снимаем прежние (весь диапазон), чтобы не копились дубли.
       await bridge.cancelScheduledReminders(REMINDER_IDs);
-      const n = await bridge.scheduleWeeklyReminders(
-        planned.map((item, i) => ({
-          id: REMINDER_ID_BASE + i,
-          weekday: bridge.jsDayToCapacitorWeekday(item.weekdayIndex),
-          hour: item.hour,
-          minute: item.minute,
-          title: item.title,
-          body: item.body,
-        })),
-      );
+      // Разовое напоминание на дату+время задачи, а не еженедельный повтор:
+      // задача на 05.11 не должна звенеть каждую неделю.
+      const n = await scheduleOneShots(bridge, planned);
       if (n <= 0) {
         setResult(
           'Устройство не приняло напоминания (веб-сборка или нет разрешения). Ничего не потеряно — задачи остаются в планере.',
@@ -158,8 +220,9 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
       const next = setCoachRemindersEnabled(reminders, true);
       writeCoachReminderSettings(ls(), next);
       setReminders(next);
+      lastSyncedSignatureRef.current = tasksSignature;
       onAudit?.('reminders-enabled');
-      setResult(`Поставлено напоминаний: ${n}.`);
+      setResult(`Поставлено напоминаний: ${n}${n < planned.length ? ` из ${planned.length}` : ''}.`);
     } catch {
       setResult('Не удалось поставить напоминания. Задачи остаются в планере.');
     } finally {
@@ -191,7 +254,7 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
             color: reminders.enabled ? ACCENT : '#fff',
             opacity: busy ? 0.6 : 1,
           }}
-          title="Ставит еженедельные напоминания о задачах, у которых указано время"
+          title="Ставит разовые напоминания на дату и время задач (time или reminder)"
         >
           {busy ? 'Ставим…' : reminders.enabled ? 'Напоминания включены' : 'Напоминать о задачах'}
         </button>

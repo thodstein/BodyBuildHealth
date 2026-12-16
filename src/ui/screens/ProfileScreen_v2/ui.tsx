@@ -4,6 +4,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import ReactDOM from 'react-dom';
 import { makeAlpha } from '../../native/accent';
+import { useAndroidBackHandler } from '../../../core/use-android-back';
 
 export const colors = {
   bg: 'rgba(28,28,32,0.65)',
@@ -53,7 +54,8 @@ export const withAlpha = (c: string, hexAlpha: string): string => {
 
 /* ── Enhanced Design System: Gradients, Animations, Glassmorphism ──────── */
 
-export const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, sans-serif";
+export const FONT =
+  "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, sans-serif";
 
 export const c = {
   bg: '#0a0a0a',
@@ -92,10 +94,14 @@ export const c = {
 export const tnum: React.CSSProperties = { fontVariantNumeric: 'tabular-nums' };
 
 export const keyframes = {
-  fadeIn: '@keyframes ui-fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }',
-  slideUp: '@keyframes ui-slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }',
-  slideRight: '@keyframes ui-slideRight { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: translateX(0); } }',
-  scaleIn: '@keyframes ui-scaleIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }',
+  fadeIn:
+    '@keyframes ui-fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }',
+  slideUp:
+    '@keyframes ui-slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }',
+  slideRight:
+    '@keyframes ui-slideRight { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: translateX(0); } }',
+  scaleIn:
+    '@keyframes ui-scaleIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }',
   shimmer: '@keyframes ui-shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }',
   pulse: '@keyframes ui-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }',
   float: '@keyframes ui-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }',
@@ -168,7 +174,9 @@ export const chipGlass = (active: boolean, color: string): React.CSSProperties =
   background: active ? `${withAlpha(color, '22')}` : c.glass,
   backdropFilter: 'blur(16px) saturate(180%)',
   WebkitBackdropFilter: 'blur(16px) saturate(180%)',
-  boxShadow: active ? `0 2px 10px ${withAlpha(color, '33')}, inset 0 1px 0 ${c.glassHighlight}` : `inset 0 1px 0 ${c.glassHighlight}`,
+  boxShadow: active
+    ? `0 2px 10px ${withAlpha(color, '33')}, inset 0 1px 0 ${c.glassHighlight}`
+    : `inset 0 1px 0 ${c.glassHighlight}`,
   color: active ? color : colors.textMuted,
   fontSize: 11.5,
   fontWeight: 500,
@@ -362,20 +370,47 @@ export const labelStyle: React.CSSProperties = {
 
 /* ── Заголовок подгруппы (иконка-бокс + текст) ── */
 
-export const GroupHeader: React.FC<{ icon: React.ReactNode; title: string; color?: string; style?: React.CSSProperties }> = ({ icon, title, color, style }) => {
+export const GroupHeader: React.FC<{
+  icon: React.ReactNode;
+  title: string;
+  color?: string;
+  style?: React.CSSProperties;
+}> = ({ icon, title, color, style }) => {
   const c = color || colors.text;
   return (
-    <div className="profile-grouphead" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, ...style }}>
-      <span aria-hidden="true" style={{
-        width: 32, height: 32, borderRadius: 11, flexShrink: 0,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        color: '#fff',
-        background: `linear-gradient(135deg, ${withAlpha(c, '3d')}, ${withAlpha(c, '1a')})`,
-        border: `1px solid ${withAlpha(c, '40')}`,
-        boxShadow: `0 4px 12px ${withAlpha(c, '26')}, inset 0 1px 0 rgba(255,255,255,0.15)`,
-      }}>{icon}</span>
+    <div
+      className="profile-grouphead"
+      style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, ...style }}
+    >
+      <span
+        aria-hidden="true"
+        style={{
+          width: 32,
+          height: 32,
+          borderRadius: 11,
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          color: '#fff',
+          background: `linear-gradient(135deg, ${withAlpha(c, '3d')}, ${withAlpha(c, '1a')})`,
+          border: `1px solid ${withAlpha(c, '40')}`,
+          boxShadow: `0 4px 12px ${withAlpha(c, '26')}, inset 0 1px 0 rgba(255,255,255,0.15)`,
+        }}
+      >
+        {icon}
+      </span>
       <span style={{ fontSize: 13, fontWeight: 800, color: '#fff', letterSpacing: '-0.1px' }}>{title}</span>
-      <span aria-hidden="true" style={{ flex:1, height:1, background:'linear-gradient(90deg, rgba(255,255,255,0.12), transparent)', borderRadius:1, marginLeft:2 }} />
+      <span
+        aria-hidden="true"
+        style={{
+          flex: 1,
+          height: 1,
+          background: 'linear-gradient(90deg, rgba(255,255,255,0.12), transparent)',
+          borderRadius: 1,
+          marginLeft: 2,
+        }}
+      />
     </div>
   );
 };
@@ -413,11 +448,17 @@ export const NumberInput: React.FC<{
       <input
         type="number"
         value={local}
-        onChange={e => setLocal(e.target.value)}
+        onChange={(e) => setLocal(e.target.value)}
         onBlur={() => {
-          if (local === '' || local === '-') { onChange(undefined); return; }
+          if (local === '' || local === '-') {
+            onChange(undefined);
+            return;
+          }
           const n = Number(local);
-          if (!Number.isFinite(n)) { setLocal(value === undefined || value === null ? '' : String(value)); return; }
+          if (!Number.isFinite(n)) {
+            setLocal(value === undefined || value === null ? '' : String(value));
+            return;
+          }
           let v = n;
           if (min !== undefined) v = Math.max(min, v);
           if (max !== undefined) v = Math.min(max, v);
@@ -431,7 +472,21 @@ export const NumberInput: React.FC<{
         style={{ ...inputStyle, paddingRight: unit ? 28 : 10 }}
         inputMode="decimal"
       />
-      {unit && <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', fontSize: 11, color: colors.textSubtle, pointerEvents: 'none' }}>{unit}</span>}
+      {unit && (
+        <span
+          style={{
+            position: 'absolute',
+            right: 10,
+            top: '50%',
+            transform: 'translateY(-50%)',
+            fontSize: 11,
+            color: colors.textSubtle,
+            pointerEvents: 'none',
+          }}
+        >
+          {unit}
+        </span>
+      )}
     </div>
   );
 };
@@ -446,7 +501,7 @@ export const TextInput: React.FC<{
     type="text"
     className="profile-textinput"
     value={value ?? ''}
-    onChange={e => onChange(e.target.value)}
+    onChange={(e) => onChange(e.target.value)}
     placeholder={placeholder}
     maxLength={maxLength}
     style={inputStyle}
@@ -463,13 +518,19 @@ export const SelectInput: React.FC<{
   <select
     className="profile-selectinput"
     value={value ?? ''}
-    onChange={e => onChange(e.target.value)}
+    onChange={(e) => onChange(e.target.value)}
     disabled={disabled}
     style={selectStyle}
   >
-    {placeholder && <option value="" style={{ background: colors.bgSolid }}>{placeholder}</option>}
-    {options.map(o => (
-      <option key={o.id} value={o.id} style={{ background: colors.bgSolid }}>{o.label}</option>
+    {placeholder && (
+      <option value="" style={{ background: colors.bgSolid }}>
+        {placeholder}
+      </option>
+    )}
+    {options.map((o) => (
+      <option key={o.id} value={o.id} style={{ background: colors.bgSolid }}>
+        {o.label}
+      </option>
     ))}
   </select>
 );
@@ -495,14 +556,17 @@ export const BoolChip: React.FC<{
         fontWeight: checked ? 800 : 600,
         cursor: 'pointer',
         border: `1px solid ${checked ? c : 'rgba(255,255,255,0.10)'}`,
-        background: checked ? `linear-gradient(135deg, ${withAlpha(c, '30')}, ${withAlpha(c, '12')})` : 'rgba(255,255,255,0.04)',
+        background: checked
+          ? `linear-gradient(135deg, ${withAlpha(c, '30')}, ${withAlpha(c, '12')})`
+          : 'rgba(255,255,255,0.04)',
         color: checked ? '#fff' : 'rgba(255,255,255,0.65)',
         transition: 'all 0.2s',
         minHeight: 44,
         boxShadow: checked ? `0 4px 14px ${withAlpha(c, '28')}, inset 0 1px 0 rgba(255,255,255,0.12)` : 'none',
       }}
     >
-      {checked ? '✓ ' : ''}{label}
+      {checked ? '✓ ' : ''}
+      {label}
     </button>
   );
 };
@@ -524,7 +588,7 @@ export const SliderInput: React.FC<{
   maxLabel?: string;
 }> = ({ value: rawValue, onChange, min, max, step = 1, label, unit, color, direction, minLabel, maxLabel }) => {
   const c = color || colors.primary;
-  const value = (rawValue !== undefined && rawValue !== null && !isNaN(rawValue)) ? rawValue : min;
+  const value = rawValue !== undefined && rawValue !== null && !isNaN(rawValue) ? rawValue : min;
   const pct = Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
   const dirColor = direction === 'good' ? '#22c55e' : direction === 'bad' ? '#ef4444' : null;
   return (
@@ -533,51 +597,93 @@ export const SliderInput: React.FC<{
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <span style={{ fontSize: 12, color: '#fff', fontWeight: 700 }}>{label}</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <span style={{
-              fontSize: 13, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums',
-              background: `linear-gradient(135deg, ${withAlpha(c, '35')}, ${withAlpha(c, '15')})`,
-              border: `1px solid ${withAlpha(c, '45')}`,
-              padding: '3px 11px', borderRadius: 999, minWidth: 44, textAlign: 'center',
-              boxShadow: `0 2px 10px ${withAlpha(c, '25')}`,
-            }}>{rawValue != null ? `${value}${unit || ''}` : '—'}</span>
+            <span
+              style={{
+                fontSize: 13,
+                fontWeight: 800,
+                color: '#fff',
+                fontVariantNumeric: 'tabular-nums',
+                background: `linear-gradient(135deg, ${withAlpha(c, '35')}, ${withAlpha(c, '15')})`,
+                border: `1px solid ${withAlpha(c, '45')}`,
+                padding: '3px 11px',
+                borderRadius: 999,
+                minWidth: 44,
+                textAlign: 'center',
+                boxShadow: `0 2px 10px ${withAlpha(c, '25')}`,
+              }}
+            >
+              {rawValue != null ? `${value}${unit || ''}` : '—'}
+            </span>
           </span>
         </div>
       )}
       <div style={{ position: 'relative', height: 32, display: 'flex', alignItems: 'center' }}>
-        <div style={{
-          position: 'absolute', left: 0, right: 0, height: 6, borderRadius: 99,
-          background: 'rgba(255,255,255,0.08)',
-          boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.4)',
-        }} />
-        <div style={{
-          position: 'absolute', left: 0, width: `${pct}%`, height: 6, borderRadius: 99,
-          background: `linear-gradient(90deg, ${withAlpha(c, '60')}, ${c})`,
-          boxShadow: `0 0 10px ${withAlpha(c, '40')}`,
-        }} />
+        <div
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            height: 6,
+            borderRadius: 99,
+            background: 'rgba(255,255,255,0.08)',
+            boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.4)',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            left: 0,
+            width: `${pct}%`,
+            height: 6,
+            borderRadius: 99,
+            background: `linear-gradient(90deg, ${withAlpha(c, '60')}, ${c})`,
+            boxShadow: `0 0 10px ${withAlpha(c, '40')}`,
+          }}
+        />
         <input
           type="range"
           value={value}
           min={min}
           max={max}
           step={step}
-          onChange={e => onChange(Number(e.target.value))}
+          onChange={(e) => onChange(Number(e.target.value))}
           aria-label={label}
           style={{
-            position: 'relative', width: '100%', height: 32, opacity: 0, cursor: 'pointer', margin: 0,
+            position: 'relative',
+            width: '100%',
+            height: 32,
+            opacity: 0,
+            cursor: 'pointer',
+            margin: 0,
           }}
         />
-        <div style={{
-          position: 'absolute', left: `calc(${pct}% - 11px)`,
-          width: 22, height: 22, borderRadius: '50%',
-          background: `radial-gradient(circle at 35% 30%, #fff, ${c} 65%)`,
-          border: `2px solid ${c}`,
-          boxShadow: `0 0 0 5px ${withAlpha(c, '22')}, 0 3px 10px ${withAlpha(c, '50')}`,
-          pointerEvents: 'none',
-          transition: 'left 0.12s',
-        }} />
+        <div
+          style={{
+            position: 'absolute',
+            left: `calc(${pct}% - 11px)`,
+            width: 22,
+            height: 22,
+            borderRadius: '50%',
+            background: `radial-gradient(circle at 35% 30%, #fff, ${c} 65%)`,
+            border: `2px solid ${c}`,
+            boxShadow: `0 0 0 5px ${withAlpha(c, '22')}, 0 3px 10px ${withAlpha(c, '50')}`,
+            pointerEvents: 'none',
+            transition: 'left 0.12s',
+          }}
+        />
       </div>
       {(minLabel || maxLabel) && (
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 6, fontSize: 10.5, color: 'rgba(255,255,255,0.5)', lineHeight: 1.4 }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: 10,
+            marginTop: 6,
+            fontSize: 10.5,
+            color: 'rgba(255,255,255,0.5)',
+            lineHeight: 1.4,
+          }}
+        >
           <span style={{ flex: 1, minWidth: 0 }}>{minLabel ? `${min} — ${minLabel}` : ''}</span>
           <span style={{ flex: 1, minWidth: 0, textAlign: 'right' }}>{maxLabel ? `${max} — ${maxLabel}` : ''}</span>
         </div>
@@ -643,14 +749,18 @@ export const AccordionSection: React.FC<{
       }}
     >
       {/* Акцентная полоса сверху в цвет секции */}
-      <div aria-hidden="true" style={{
-        height: 3, width: '100%',
-        background: `linear-gradient(90deg, ${c}, ${withAlpha(c, '30')} 55%, transparent)`,
-        opacity: open ? 1 : 0.55,
-      }} />
+      <div
+        aria-hidden="true"
+        style={{
+          height: 3,
+          width: '100%',
+          background: `linear-gradient(90deg, ${c}, ${withAlpha(c, '30')} 55%, transparent)`,
+          opacity: open ? 1 : 0.55,
+        }}
+      />
       <button
         type="button"
-        onClick={() => setOpen(o => !o)}
+        onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         className="pf-acc-btn"
         style={{
@@ -668,44 +778,83 @@ export const AccordionSection: React.FC<{
         }}
       >
         {icon && (
-          <span aria-hidden="true" style={{
-            width: 48, height: 48, borderRadius: 15, flexShrink: 0,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: '#fff',
-            background: `linear-gradient(135deg, ${withAlpha(c, '45')}, ${withAlpha(c, '18')})`,
-            border: `1px solid ${withAlpha(c, '45')}`,
-            boxShadow: `0 6px 18px ${withAlpha(c, '30')}, inset 0 1px 0 rgba(255,255,255,0.2)`,
-          }}>{icon}</span>
+          <span
+            aria-hidden="true"
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 15,
+              flexShrink: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#fff',
+              background: `linear-gradient(135deg, ${withAlpha(c, '45')}, ${withAlpha(c, '18')})`,
+              border: `1px solid ${withAlpha(c, '45')}`,
+              boxShadow: `0 6px 18px ${withAlpha(c, '30')}, inset 0 1px 0 rgba(255,255,255,0.2)`,
+            }}
+          >
+            {icon}
+          </span>
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap:'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 15.5, fontWeight: 800, color: '#fff', letterSpacing: -0.2 }}>{title}</span>
             {badge && (
-              <span style={{
-                fontSize: 10, fontWeight: 800, color: c, background: `${withAlpha(c, '18')}`,
-                padding: '3px 9px', borderRadius: 999, border: `1px solid ${withAlpha(c, '35')}`,
-                whiteSpace: 'nowrap', letterSpacing:'0.2px',
-              }}>{badge}</span>
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 800,
+                  color: c,
+                  background: `${withAlpha(c, '18')}`,
+                  padding: '3px 9px',
+                  borderRadius: 999,
+                  border: `1px solid ${withAlpha(c, '35')}`,
+                  whiteSpace: 'nowrap',
+                  letterSpacing: '0.2px',
+                }}
+              >
+                {badge}
+              </span>
             )}
           </div>
-          {subtitle && <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight:1.4 }}>{subtitle}</div>}
+          {subtitle && (
+            <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.4 }}>
+              {subtitle}
+            </div>
+          )}
         </div>
-        <span style={{
-          width: 32, height: 32, borderRadius: 11, flexShrink: 0,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: open ? `linear-gradient(135deg, ${withAlpha(c, '30')}, ${withAlpha(c, '12')})` : 'rgba(255,255,255,0.06)',
-          border: `1px solid ${open ? withAlpha(c, '40') : 'rgba(255,255,255,0.10)'}`,
-          fontSize: 14, color: open ? '#fff' : colors.textMuted,
-          transition: 'transform 0.25s',
-          transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
-        }}>▾</span>
+        <span
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: 11,
+            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: open
+              ? `linear-gradient(135deg, ${withAlpha(c, '30')}, ${withAlpha(c, '12')})`
+              : 'rgba(255,255,255,0.06)',
+            border: `1px solid ${open ? withAlpha(c, '40') : 'rgba(255,255,255,0.10)'}`,
+            fontSize: 14,
+            color: open ? '#fff' : colors.textMuted,
+            transition: 'transform 0.25s',
+            transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+          }}
+        >
+          ▾
+        </span>
       </button>
       {open && (
-        <div className="profile-section-body" style={{
-          padding: '0 15px 17px 15px',
-          borderTop: '1px solid rgba(255,255,255,0.07)',
-          paddingTop: 15,
-        }}>
+        <div
+          className="profile-section-body"
+          style={{
+            padding: '0 15px 17px 15px',
+            borderTop: '1px solid rgba(255,255,255,0.07)',
+            paddingTop: 15,
+          }}
+        >
           {children}
         </div>
       )}
@@ -725,17 +874,28 @@ export const Field: React.FC<{
   <div className="profile-field" style={{ marginBottom: 13, ...(fullWidth ? { gridColumn: '1 / -1' } : {}), ...style }}>
     <label style={labelStyle}>{label}</label>
     {children}
-    {hint && <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.45)', marginTop: 5, lineHeight:1.4 }}>{hint}</div>}
+    {hint && (
+      <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.45)', marginTop: 5, lineHeight: 1.4 }}>{hint}</div>
+    )}
   </div>
 );
 
-export const FieldRow: React.FC<{ children: React.ReactNode; cols?: number; gap?: number; style?: React.CSSProperties }> = ({ children, cols = 2, gap = 10, style }) => (
-  <div className="profile-fieldrow" data-cols={cols} style={{
-    display: 'grid',
-    gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-    gap,
-    ...style,
-  }}>
+export const FieldRow: React.FC<{
+  children: React.ReactNode;
+  cols?: number;
+  gap?: number;
+  style?: React.CSSProperties;
+}> = ({ children, cols = 2, gap = 10, style }) => (
+  <div
+    className="profile-fieldrow"
+    data-cols={cols}
+    style={{
+      display: 'grid',
+      gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+      gap,
+      ...style,
+    }}
+  >
     {children}
   </div>
 );
@@ -781,11 +941,16 @@ export const PopupValueEditor: React.FC<{
   const [query, setQuery] = useState('');
   const c = color || colors.primary;
 
-  const hasValue = value !== undefined && value !== null && value !== '' && value !== 0;
+  // Android Back при открытом попапе закрывает сам попап, а не вкладку профиля
+  // (перехватчик LIFO: PopupValueEditor регистрируется позже ProfileScreen).
+  useAndroidBackHandler(open, () => setOpen(false));
 
-  const option = type === 'select' && options
-    ? options.find(o => o.id === String(value))
-    : undefined;
+  // Числовой 0 — валидное значение (алкоголь 0, боль 0/10, 0 курсов),
+  // пустыми считаются только undefined/null/'' и нечисловой NaN.
+  const hasValue =
+    typeof value === 'number' ? Number.isFinite(value) : value !== undefined && value !== null && value !== '';
+
+  const option = type === 'select' && options ? options.find((o) => o.id === String(value)) : undefined;
 
   const displayValue = () => {
     if (!hasValue) return placeholder || '—';
@@ -795,7 +960,11 @@ export const PopupValueEditor: React.FC<{
   };
 
   const openPopup = useCallback(() => {
-    setLocal(value !== undefined && value !== null && value !== 0 ? String(value) : '');
+    if (typeof value === 'number') {
+      setLocal(Number.isFinite(value) ? String(value) : '');
+    } else {
+      setLocal(value !== undefined && value !== null ? String(value) : '');
+    }
     setQuery('');
     setOpen(true);
   }, [value]);
@@ -804,7 +973,10 @@ export const PopupValueEditor: React.FC<{
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); }
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpen(false);
+      }
     };
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -817,7 +989,11 @@ export const PopupValueEditor: React.FC<{
 
   const commit = () => {
     if (type === 'number') {
-      if (local === '' || local === '-') { onChange(undefined); setOpen(false); return; }
+      if (local === '' || local === '-') {
+        onChange(undefined);
+        setOpen(false);
+        return;
+      }
       const n = Number(local);
       if (!Number.isFinite(n)) {
         // Невалидный ввод — сбрасываем local чтобы не залип
@@ -835,20 +1011,21 @@ export const PopupValueEditor: React.FC<{
     setOpen(false);
   };
 
-  const filtered = (type === 'select' && options && query.trim())
-    ? options.filter(o =>
-        normText(o.label).includes(normText(query)) ||
-        (o.desc ? normText(o.desc).includes(normText(query)) : false)
-      )
-    : (options || []);
+  const filtered =
+    type === 'select' && options && query.trim()
+      ? options.filter(
+          (o) =>
+            normText(o.label).includes(normText(query)) ||
+            (o.desc ? normText(o.desc).includes(normText(query)) : false),
+        )
+      : options || [];
 
   const sliderVal = (() => {
     const n = parseFloat(local);
     return !Number.isFinite(n) ? (min ?? 0) : Math.max(min ?? 0, Math.min(max ?? 300, n));
   })();
-  const sliderPct = (max ?? 300) > (min ?? 0)
-    ? Math.round(((sliderVal - (min ?? 0)) / ((max ?? 300) - (min ?? 0))) * 100)
-    : 0;
+  const sliderPct =
+    (max ?? 300) > (min ?? 0) ? Math.round(((sliderVal - (min ?? 0)) / ((max ?? 300) - (min ?? 0))) * 100) : 0;
 
   const stepBy = (dir: 1 | -1) => {
     const n = parseFloat(local);
@@ -879,7 +1056,9 @@ export const PopupValueEditor: React.FC<{
             : 'rgba(255,255,255,0.04)',
           borderRadius: 15,
           border: `1px solid ${hasValue ? `${withAlpha(c, '40')}` : 'rgba(255,255,255,0.09)'}`,
-          boxShadow: hasValue ? `0 4px 16px ${withAlpha(c, '12')}, inset 0 1px 0 rgba(255,255,255,0.07)` : 'inset 0 1px 0 rgba(255,255,255,0.05)',
+          boxShadow: hasValue
+            ? `0 4px 16px ${withAlpha(c, '12')}, inset 0 1px 0 rgba(255,255,255,0.07)`
+            : 'inset 0 1px 0 rgba(255,255,255,0.05)',
           padding: '10px 38px 10px 13px',
           cursor: 'pointer',
           display: 'flex',
@@ -894,348 +1073,609 @@ export const PopupValueEditor: React.FC<{
           transition: 'all 0.2s',
         }}
       >
-        <span style={{
-          fontSize: 9.5, fontWeight: 800, color: hasValue ? withAlpha(c, 'dd') as string : 'rgba(255,255,255,0.5)', letterSpacing: '0.7px', textTransform:'uppercase',
-          whiteSpace: 'normal', overflow: 'hidden', display: '-webkit-box',
-          WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', maxWidth: '100%', lineHeight: 1.35,
-        }}>{label}</span>
-        <span style={{
-          fontSize: 16, fontWeight: 800, color: hasValue ? '#fff' : 'rgba(255,255,255,0.3)',
-          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%',
-          letterSpacing:'-0.2px', fontVariantNumeric:'tabular-nums',
-        }}>
+        <span
+          style={{
+            fontSize: 9.5,
+            fontWeight: 800,
+            color: hasValue ? (withAlpha(c, 'dd') as string) : 'rgba(255,255,255,0.5)',
+            letterSpacing: '0.7px',
+            textTransform: 'uppercase',
+            whiteSpace: 'normal',
+            overflow: 'hidden',
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
+            maxWidth: '100%',
+            lineHeight: 1.35,
+          }}
+        >
+          {label}
+        </span>
+        <span
+          style={{
+            fontSize: 16,
+            fontWeight: 800,
+            color: hasValue ? '#fff' : 'rgba(255,255,255,0.3)',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            maxWidth: '100%',
+            letterSpacing: '-0.2px',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
           {displayValue()}
         </span>
-        <span aria-hidden="true" style={{
-          position: 'absolute', right: 11, top: '50%', transform: 'translateY(-50%)',
-          width: 26, height: 26, borderRadius: 9, flexShrink: 0,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: hasValue ? `linear-gradient(135deg, ${withAlpha(c, '30')}, ${withAlpha(c, '12')})` : 'rgba(255,255,255,0.06)',
-          border: `1px solid ${hasValue ? `${withAlpha(c, '45')}` : 'rgba(255,255,255,0.10)'}`,
-          color: hasValue ? '#fff' : colors.textSubtle, fontSize: 10,
-          boxShadow: hasValue ? `0 2px 8px ${withAlpha(c, '25')}` : 'none',
-        }}>✎</span>
+        <span
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            right: 11,
+            top: '50%',
+            transform: 'translateY(-50%)',
+            width: 26,
+            height: 26,
+            borderRadius: 9,
+            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: hasValue
+              ? `linear-gradient(135deg, ${withAlpha(c, '30')}, ${withAlpha(c, '12')})`
+              : 'rgba(255,255,255,0.06)',
+            border: `1px solid ${hasValue ? `${withAlpha(c, '45')}` : 'rgba(255,255,255,0.10)'}`,
+            color: hasValue ? '#fff' : colors.textSubtle,
+            fontSize: 10,
+            boxShadow: hasValue ? `0 2px 8px ${withAlpha(c, '25')}` : 'none',
+          }}
+        >
+          ✎
+        </span>
       </button>
 
-      {open && ReactDOM.createPortal(
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={label}
-          className="pf-pve-overlay"
-          style={{
-            position: 'fixed', inset: 0, zIndex: 1000,
-            display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
-            background: 'rgba(0,0,0,0.62)', backdropFilter: 'blur(6px)',
-            WebkitBackdropFilter: 'blur(6px)',
-            animation: 'pve-overlay-in 0.18s ease',
-          }}
-          onClick={() => setOpen(false)}
-        >
+      {open &&
+        ReactDOM.createPortal(
           <div
-            role="presentation"
-            className="pf-pve-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label={label}
+            className="pf-pve-overlay"
             style={{
-              width: 'min(440px, 100vw)',
-              maxHeight: '84vh',
-              display: 'flex', flexDirection: 'column',
-              background: 'linear-gradient(180deg, #24242b, #141418)',
-              border: `1px solid ${withAlpha(c, '35')}`, borderBottom: 'none',
-              borderRadius: '24px 24px 0 0',
-              boxShadow: '0 -16px 56px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.07)',
-              animation: 'pve-sheet-in 0.28s cubic-bezier(0.16, 1, 0.3, 1)',
-              overflow: 'hidden',
+              position: 'fixed',
+              inset: 0,
+              zIndex: 1000,
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'center',
+              background: 'rgba(0,0,0,0.62)',
+              backdropFilter: 'blur(6px)',
+              WebkitBackdropFilter: 'blur(6px)',
+              animation: 'pve-overlay-in 0.18s ease',
             }}
-            onClick={e => e.stopPropagation()}
+            onClick={() => setOpen(false)}
           >
-            <div aria-hidden="true" style={{ height: 4, background: `linear-gradient(90deg, ${c}, ${withAlpha(c, '30')} 70%, transparent)` }} />
-            <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'center', paddingTop: 9 }}>
-              <div style={{ width: 44, height: 5, borderRadius: 99, background: 'rgba(255,255,255,0.18)' }} />
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px 8px' }}>
-              <span aria-hidden="true" style={{
-                width: 42, height: 42, borderRadius: 14, flexShrink: 0,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: `linear-gradient(135deg, ${withAlpha(c, '35')}, ${withAlpha(c, '15')})`,
-                border: `1px solid ${withAlpha(c, '50')}`, fontSize: 17, color: '#fff',
-                boxShadow: `0 4px 14px ${withAlpha(c, '30')}, inset 0 1px 0 rgba(255,255,255,0.15)`,
-              }}>{type === 'select' ? '✓' : type === 'number' ? '#' : '✎'}</span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: colors.text, letterSpacing: -0.2 }}>{label}</div>
-                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 2 }}>
-                  {type === 'select'
-                    ? 'Выберите значение'
-                    : type === 'number'
-                      ? (min !== undefined && max !== undefined ? `Диапазон ${min}–${max}${unit ? ' ' + unit : ''}` : 'Введите число')
-                      : 'Введите значение'}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Закрыть"
-                className="pf-pve-close"
+            <div
+              role="presentation"
+              className="pf-pve-sheet"
+              style={{
+                width: 'min(440px, 100vw)',
+                maxHeight: '84vh',
+                display: 'flex',
+                flexDirection: 'column',
+                background: 'linear-gradient(180deg, #24242b, #141418)',
+                border: `1px solid ${withAlpha(c, '35')}`,
+                borderBottom: 'none',
+                borderRadius: '24px 24px 0 0',
+                boxShadow: '0 -16px 56px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.07)',
+                animation: 'pve-sheet-in 0.28s cubic-bezier(0.16, 1, 0.3, 1)',
+                overflow: 'hidden',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div
+                aria-hidden="true"
                 style={{
-                  width: 44, height: 44, minWidth: 44, minHeight: 44, borderRadius: '50%', flexShrink: 0,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  background: 'rgba(255,255,255,0.06)', border: `1px solid ${colors.border}`,
-                  color: colors.textMuted, fontSize: 14, cursor: 'pointer', transition: 'all 0.15s',
+                  height: 4,
+                  background: `linear-gradient(90deg, ${c}, ${withAlpha(c, '30')} 70%, transparent)`,
                 }}
-              >✕</button>
-            </div>
-
-            {type === 'select' && options ? (
-              <div style={{ padding: '6px 16px 16px', overflowY: 'auto' }}>
-                {options.length > 5 && (
-                  <div style={{ position: 'relative', marginBottom: 8 }}>
-                    <span aria-hidden="true" style={{
-                      position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)',
-                      fontSize: 12, color: colors.textSubtle, pointerEvents: 'none',
-                    }}>⌕</span>
-                    <input
-                      value={query}
-                      onChange={e => setQuery(e.target.value)}
-                      placeholder="Поиск…"
-                      aria-label={`Поиск в ${label}`}
-                      className="pf-pve-search"
-                      style={{
-                        width: '100%', boxSizing: 'border-box',
-                        padding: '8px 34px 8px 28px', borderRadius: 10,
-                        border: `1px solid ${colors.border}`,
-                        background: 'rgba(255,255,255,0.05)',
-                        color: colors.text, fontSize: 16, outline: 'none', minHeight: 44,
-                      }}
-                    />
-                    {query && (
-                      <button
-                        type="button"
-                        onClick={() => setQuery('')}
-                        aria-label="Очистить поиск"
-                        className="pf-pve-clear"
-                        style={{
-                          position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)',
-                          width: 28, height: 28, borderRadius: '50%',
-                          background: 'rgba(255,255,255,0.08)', border: 'none',
-                          color: colors.textMuted, fontSize: 11, cursor: 'pointer',
-                        }}
-                      >✕</button>
-                    )}
+              />
+              <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'center', paddingTop: 9 }}>
+                <div style={{ width: 44, height: 5, borderRadius: 99, background: 'rgba(255,255,255,0.18)' }} />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px 8px' }}>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 42,
+                    height: 42,
+                    borderRadius: 14,
+                    flexShrink: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: `linear-gradient(135deg, ${withAlpha(c, '35')}, ${withAlpha(c, '15')})`,
+                    border: `1px solid ${withAlpha(c, '50')}`,
+                    fontSize: 17,
+                    color: '#fff',
+                    boxShadow: `0 4px 14px ${withAlpha(c, '30')}, inset 0 1px 0 rgba(255,255,255,0.15)`,
+                  }}
+                >
+                  {type === 'select' ? '✓' : type === 'number' ? '#' : '✎'}
+                </span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: colors.text, letterSpacing: -0.2 }}>{label}</div>
+                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 2 }}>
+                    {type === 'select'
+                      ? 'Выберите значение'
+                      : type === 'number'
+                        ? min !== undefined && max !== undefined
+                          ? `Диапазон ${min}–${max}${unit ? ' ' + unit : ''}`
+                          : 'Введите число'
+                        : 'Введите значение'}
                   </div>
-                )}
-                {filtered.map((o, i) => {
-                  const sel = String(value) === o.id;
-                  return (
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="Закрыть"
+                  className="pf-pve-close"
+                  style={{
+                    width: 44,
+                    height: 44,
+                    minWidth: 44,
+                    minHeight: 44,
+                    borderRadius: '50%',
+                    flexShrink: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: 'rgba(255,255,255,0.06)',
+                    border: `1px solid ${colors.border}`,
+                    color: colors.textMuted,
+                    fontSize: 14,
+                    cursor: 'pointer',
+                    transition: 'all 0.15s',
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              {type === 'select' && options ? (
+                <div style={{ padding: '6px 16px 16px', overflowY: 'auto' }}>
+                  {options.length > 5 && (
+                    <div style={{ position: 'relative', marginBottom: 8 }}>
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          left: 10,
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          fontSize: 12,
+                          color: colors.textSubtle,
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        ⌕
+                      </span>
+                      <input
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder="Поиск…"
+                        aria-label={`Поиск в ${label}`}
+                        className="pf-pve-search"
+                        style={{
+                          width: '100%',
+                          boxSizing: 'border-box',
+                          padding: '8px 34px 8px 28px',
+                          borderRadius: 10,
+                          border: `1px solid ${colors.border}`,
+                          background: 'rgba(255,255,255,0.05)',
+                          color: colors.text,
+                          fontSize: 16,
+                          outline: 'none',
+                          minHeight: 44,
+                        }}
+                      />
+                      {query && (
+                        <button
+                          type="button"
+                          onClick={() => setQuery('')}
+                          aria-label="Очистить поиск"
+                          className="pf-pve-clear"
+                          style={{
+                            position: 'absolute',
+                            right: 8,
+                            top: '50%',
+                            transform: 'translateY(-50%)',
+                            width: 28,
+                            height: 28,
+                            borderRadius: '50%',
+                            background: 'rgba(255,255,255,0.08)',
+                            border: 'none',
+                            color: colors.textMuted,
+                            fontSize: 11,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {filtered.map((o, i) => {
+                    const sel = String(value) === o.id;
+                    return (
+                      <button
+                        key={o.id}
+                        type="button"
+                        onClick={() => {
+                          onChange(o.id);
+                          setOpen(false);
+                        }}
+                        className="pf-pve-opt"
+                        data-sel={sel}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 11,
+                          width: '100%',
+                          textAlign: 'left',
+                          padding: '11px 13px',
+                          borderRadius: 14,
+                          cursor: 'pointer',
+                          marginBottom: 7,
+                          background: sel
+                            ? `linear-gradient(135deg, ${withAlpha(c, '26')}, ${withAlpha(c, '10')})`
+                            : 'rgba(255,255,255,0.03)',
+                          border: `1px solid ${sel ? `${withAlpha(c, '60')}` : 'rgba(255,255,255,0.09)'}`,
+                          boxShadow: sel
+                            ? `0 4px 16px ${withAlpha(c, '22')}, inset 0 1px 0 rgba(255,255,255,0.08)`
+                            : 'none',
+                          transition: 'all 0.15s',
+                          color: colors.text,
+                          minHeight: 52,
+                          animation: 'pve-row-in 0.22s ease both',
+                          animationDelay: `${Math.min(i * 18, 216)}ms`,
+                        }}
+                      >
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            width: 20,
+                            height: 20,
+                            borderRadius: '50%',
+                            flexShrink: 0,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            border: `2px solid ${sel ? c : 'rgba(255,255,255,0.22)'}`,
+                            background: sel ? c : 'transparent',
+                            boxShadow: sel ? `0 0 0 4px ${withAlpha(c, '22')}` : 'none',
+                            transition: 'all 0.15s',
+                          }}
+                        >
+                          {sel && <span style={{ color: '#000', fontSize: 10, fontWeight: 900 }}>✓</span>}
+                        </span>
+                        <span style={{ flex: 1, minWidth: 0 }}>
+                          <span
+                            style={{
+                              display: 'block',
+                              fontSize: 13,
+                              fontWeight: sel ? 800 : 500,
+                              color: sel ? c : colors.text,
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {o.label}
+                          </span>
+                          {o.desc && (
+                            <span
+                              style={{
+                                display: 'block',
+                                fontSize: 10,
+                                color: colors.textSubtle,
+                                marginTop: 1,
+                                lineHeight: 1.4,
+                                fontWeight: 400,
+                              }}
+                            >
+                              {o.desc}
+                            </span>
+                          )}
+                        </span>
+                        {sel && (
+                          <span
+                            style={{
+                              fontSize: 10,
+                              color: c,
+                              fontWeight: 700,
+                              flexShrink: 0,
+                              background: `${withAlpha(c, '1a')}`,
+                              border: `1px solid ${withAlpha(c, '33')}`,
+                              padding: '2px 8px',
+                              borderRadius: 8,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            текущее
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                  {filtered.length === 0 && (
+                    <div style={{ padding: '20px 12px', textAlign: 'center', fontSize: 12, color: colors.textSubtle }}>
+                      Ничего не найдено
+                    </div>
+                  )}
+                </div>
+              ) : type === 'number' ? (
+                <div style={{ padding: '6px 16px 16px' }}>
+                  <div
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '4px 0 10px' }}
+                  >
                     <button
-                      key={o.id}
                       type="button"
-                      onClick={() => { onChange(o.id); setOpen(false); }}
-                      className="pf-pve-opt"
-                      data-sel={sel}
+                      onClick={() => stepBy(-1)}
+                      aria-label="Уменьшить"
+                      className="pf-pve-step"
                       style={{
-                        display: 'flex', alignItems: 'center', gap: 11, width: '100%', textAlign: 'left',
-                        padding: '11px 13px', borderRadius: 14, cursor: 'pointer', marginBottom: 7,
-                        background: sel ? `linear-gradient(135deg, ${withAlpha(c, '26')}, ${withAlpha(c, '10')})` : 'rgba(255,255,255,0.03)',
-                        border: `1px solid ${sel ? `${withAlpha(c, '60')}` : 'rgba(255,255,255,0.09)'}`,
-                        boxShadow: sel ? `0 4px 16px ${withAlpha(c, '22')}, inset 0 1px 0 rgba(255,255,255,0.08)` : 'none',
-                        transition: 'all 0.15s', color: colors.text, minHeight: 52,
-                        animation: 'pve-row-in 0.22s ease both',
-                        animationDelay: `${Math.min(i * 18, 216)}ms`,
+                        width: 44,
+                        height: 44,
+                        minWidth: 44,
+                        minHeight: 44,
+                        borderRadius: '50%',
+                        flexShrink: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        background: 'rgba(255,255,255,0.06)',
+                        border: `1px solid ${colors.border}`,
+                        color: colors.text,
+                        fontSize: 18,
+                        cursor: 'pointer',
+                        transition: 'all 0.15s',
                       }}
                     >
-                      <span aria-hidden="true" style={{
-                        width: 20, height: 20, borderRadius: '50%', flexShrink: 0,
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        border: `2px solid ${sel ? c : 'rgba(255,255,255,0.22)'}`,
-                        background: sel ? c : 'transparent',
-                        boxShadow: sel ? `0 0 0 4px ${withAlpha(c, '22')}` : 'none',
-                        transition: 'all 0.15s',
-                      }}>
-                        {sel && <span style={{ color: '#000', fontSize: 10, fontWeight: 900 }}>✓</span>}
-                      </span>
-                      <span style={{ flex: 1, minWidth: 0 }}>
-                        <span style={{
-                          display: 'block', fontSize: 13, fontWeight: sel ? 800 : 500,
-                          color: sel ? c : colors.text,
-                          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                        }}>{o.label}</span>
-                        {o.desc && (
-                          <span style={{
-                            display: 'block', fontSize: 10, color: colors.textSubtle,
-                            marginTop: 1, lineHeight: 1.4, fontWeight: 400,
-                          }}>{o.desc}</span>
-                        )}
-                      </span>
-                      {sel && (
-                        <span style={{
-                          fontSize: 10, color: c, fontWeight: 700, flexShrink: 0,
-                          background: `${withAlpha(c, '1a')}`, border: `1px solid ${withAlpha(c, '33')}`,
-                          padding: '2px 8px', borderRadius: 8, whiteSpace: 'nowrap',
-                        }}>текущее</span>
-                      )}
+                      −
                     </button>
-                  );
-                })}
-                {filtered.length === 0 && (
-                  <div style={{ padding: '20px 12px', textAlign: 'center', fontSize: 12, color: colors.textSubtle }}>
-                    Ничего не найдено
-                  </div>
-                )}
-              </div>
-            ) : type === 'number' ? (
-              <div style={{ padding: '6px 16px 16px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '4px 0 10px' }}>
-                  <button
-                    type="button"
-                    onClick={() => stepBy(-1)}
-                    aria-label="Уменьшить"
-                    className="pf-pve-step"
-                    style={{
-                      width: 44, height: 44, minWidth: 44, minHeight: 44, borderRadius: '50%', flexShrink: 0,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      background: 'rgba(255,255,255,0.06)', border: `1px solid ${colors.border}`,
-                      color: colors.text, fontSize: 18, cursor: 'pointer', transition: 'all 0.15s',
-                    }}
-                  >−</button>
-                  <div key={liveNumber ?? 'empty'} style={{
-                    minWidth: 150, textAlign: 'center', fontSize: 38, fontWeight: 900,
-                    color: '#fff', letterSpacing: -1, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums',
-                    textShadow: `0 0 24px ${withAlpha(c, '50')}`,
-                    animation: 'pve-value-pop 0.18s ease',
-                  }}>
-                    {liveNumber ?? '—'}
-                    {unit && <span style={{ fontSize: 15, fontWeight: 700, color: colors.textMuted, marginLeft: 5 }}>{unit}</span>}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => stepBy(1)}
-                    aria-label="Увеличить"
-                    className="pf-pve-step"
-                    style={{
-                      width: 44, height: 44, minWidth: 44, minHeight: 44, borderRadius: '50%', flexShrink: 0,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      background: 'rgba(255,255,255,0.06)', border: `1px solid ${colors.border}`,
-                      color: colors.text, fontSize: 18, cursor: 'pointer', transition: 'all 0.15s',
-                    }}
-                  >+</button>
-                </div>
-                <input
-                  type="range"
-                  min={min ?? 0}
-                  max={max ?? 300}
-                  step={step}
-                  value={sliderVal}
-                  onChange={e => setLocal(e.target.value)}
-                  aria-label={label}
-                  style={{
-                    width: '100%', height: 6, borderRadius: 3, cursor: 'pointer', margin: '0 0 8px',
-                    outline: 'none', appearance: 'none', WebkitAppearance: 'none',
-                    background: `linear-gradient(to right, ${c} 0%, ${c} ${sliderPct}%, rgba(255,255,255,0.1) ${sliderPct}%, rgba(255,255,255,0.1) 100%)`,
-                  }}
-                />
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: colors.textSubtle, marginBottom: 12 }}>
-                  <span>{min ?? 0}</span>
-                  <span>{max ?? 300}</span>
-                </div>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    type="number"
-                    value={local}
-                    onChange={e => setLocal(e.target.value)}
-                    onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setOpen(false); }}
-                    min={min}
-                    max={max}
-                    step={step}
-                    placeholder={placeholder}
-                    autoFocus
-                    style={{ ...inputStyle, marginBottom: 12, fontSize: 18, padding: '12px 42px 12px 14px' }}
-                    inputMode="decimal"
-                  />
-                  {unit && (
-                    <span aria-hidden="true" style={{
-                      position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
-                      fontSize: 12, color: colors.textSubtle, pointerEvents: 'none',
-                    }}>{unit}</span>
-                  )}
-                </div>
-                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
-                  <span style={{ fontSize: 10, color: colors.textSubtle, marginRight: 'auto' }}>
-                    Enter — сохранить · Esc — отмена
-                  </span>
-                  <button
-                    onClick={() => setOpen(false)}
-                    className="pf-pve-cancel"
-                    style={{
-                      ...inputBase, background: 'transparent', border: `1px solid ${colors.border}`,
-                      cursor: 'pointer', minHeight: 44, padding: '8px 16px',
-                    }}
-                  >Отмена</button>
-                  <button
-                    onClick={commit}
-                    className="pf-pve-save"
-                    style={{
-                      ...inputBase, background: `linear-gradient(135deg, ${c}, ${withAlpha(c, 'bb')})`,
-                      border: `1px solid ${c}`,
-                      color: '#000', cursor: 'pointer', fontWeight: 700,
-                      minHeight: 44, padding: '8px 16px', boxShadow: `0 2px 12px ${withAlpha(c, '3d')}`,
-                    }}
-                  >Сохранить</button>
-                </div>
-              </div>
-            ) : (
-              <div style={{ padding: '6px 16px 16px' }}>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    type="text"
-                    value={local}
-                    onChange={e => setLocal(e.target.value)}
-                    onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setOpen(false); }}
-                    placeholder={placeholder}
-                    autoFocus
-                    style={{ ...inputStyle, marginBottom: 12, fontSize: 16, padding: '12px 34px 12px 14px' }}
-                  />
-                  {local && (
+                    <div
+                      key={liveNumber ?? 'empty'}
+                      style={{
+                        minWidth: 150,
+                        textAlign: 'center',
+                        fontSize: 38,
+                        fontWeight: 900,
+                        color: '#fff',
+                        letterSpacing: -1,
+                        lineHeight: 1.1,
+                        fontVariantNumeric: 'tabular-nums',
+                        textShadow: `0 0 24px ${withAlpha(c, '50')}`,
+                        animation: 'pve-value-pop 0.18s ease',
+                      }}
+                    >
+                      {liveNumber ?? '—'}
+                      {unit && (
+                        <span style={{ fontSize: 15, fontWeight: 700, color: colors.textMuted, marginLeft: 5 }}>
+                          {unit}
+                        </span>
+                      )}
+                    </div>
                     <button
                       type="button"
-                      onClick={() => setLocal('')}
-                      aria-label="Очистить"
-                      className="pf-pve-clear"
+                      onClick={() => stepBy(1)}
+                      aria-label="Увеличить"
+                      className="pf-pve-step"
                       style={{
-                        position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)',
-                        width: 30, height: 30, borderRadius: '50%',
-                        background: 'rgba(255,255,255,0.08)', border: 'none',
-                        color: colors.textMuted, fontSize: 11, cursor: 'pointer',
+                        width: 44,
+                        height: 44,
+                        minWidth: 44,
+                        minHeight: 44,
+                        borderRadius: '50%',
+                        flexShrink: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        background: 'rgba(255,255,255,0.06)',
+                        border: `1px solid ${colors.border}`,
+                        color: colors.text,
+                        fontSize: 18,
+                        cursor: 'pointer',
+                        transition: 'all 0.15s',
                       }}
-                    >✕</button>
-                  )}
-                </div>
-                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
-                  <span style={{ fontSize: 10, color: colors.textSubtle, marginRight: 'auto' }}>
-                    Enter — сохранить · Esc — отмена
-                  </span>
-                  <button
-                    onClick={() => setOpen(false)}
-                    className="pf-pve-cancel"
+                    >
+                      +
+                    </button>
+                  </div>
+                  <input
+                    type="range"
+                    min={min ?? 0}
+                    max={max ?? 300}
+                    step={step}
+                    value={sliderVal}
+                    onChange={(e) => setLocal(e.target.value)}
+                    aria-label={label}
                     style={{
-                      ...inputBase, background: 'transparent', border: `1px solid ${colors.border}`,
-                      cursor: 'pointer', minHeight: 44, padding: '8px 16px',
+                      width: '100%',
+                      height: 6,
+                      borderRadius: 3,
+                      cursor: 'pointer',
+                      margin: '0 0 8px',
+                      outline: 'none',
+                      appearance: 'none',
+                      WebkitAppearance: 'none',
+                      background: `linear-gradient(to right, ${c} 0%, ${c} ${sliderPct}%, rgba(255,255,255,0.1) ${sliderPct}%, rgba(255,255,255,0.1) 100%)`,
                     }}
-                  >Отмена</button>
-                  <button
-                    onClick={commit}
-                    className="pf-pve-save"
+                  />
+                  <div
                     style={{
-                      ...inputBase, background: `linear-gradient(135deg, ${c}, ${withAlpha(c, 'bb')})`,
-                      border: `1px solid ${c}`,
-                      color: '#000', cursor: 'pointer', fontWeight: 700,
-                      minHeight: 44, padding: '8px 16px', boxShadow: `0 2px 12px ${withAlpha(c, '3d')}`,
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      fontSize: 10,
+                      color: colors.textSubtle,
+                      marginBottom: 12,
                     }}
-                  >Сохранить</button>
+                  >
+                    <span>{min ?? 0}</span>
+                    <span>{max ?? 300}</span>
+                  </div>
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      type="number"
+                      value={local}
+                      onChange={(e) => setLocal(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') commit();
+                        if (e.key === 'Escape') setOpen(false);
+                      }}
+                      min={min}
+                      max={max}
+                      step={step}
+                      placeholder={placeholder}
+                      autoFocus
+                      style={{ ...inputStyle, marginBottom: 12, fontSize: 18, padding: '12px 42px 12px 14px' }}
+                      inputMode="decimal"
+                    />
+                    {unit && (
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          right: 12,
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          fontSize: 12,
+                          color: colors.textSubtle,
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        {unit}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
+                    <span style={{ fontSize: 10, color: colors.textSubtle, marginRight: 'auto' }}>
+                      Enter — сохранить · Esc — отмена
+                    </span>
+                    <button
+                      onClick={() => setOpen(false)}
+                      className="pf-pve-cancel"
+                      style={{
+                        ...inputBase,
+                        background: 'transparent',
+                        border: `1px solid ${colors.border}`,
+                        cursor: 'pointer',
+                        minHeight: 44,
+                        padding: '8px 16px',
+                      }}
+                    >
+                      Отмена
+                    </button>
+                    <button
+                      onClick={commit}
+                      className="pf-pve-save"
+                      style={{
+                        ...inputBase,
+                        background: `linear-gradient(135deg, ${c}, ${withAlpha(c, 'bb')})`,
+                        border: `1px solid ${c}`,
+                        color: '#000',
+                        cursor: 'pointer',
+                        fontWeight: 700,
+                        minHeight: 44,
+                        padding: '8px 16px',
+                        boxShadow: `0 2px 12px ${withAlpha(c, '3d')}`,
+                      }}
+                    >
+                      Сохранить
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
-        </div>
-      , document.body)}
+              ) : (
+                <div style={{ padding: '6px 16px 16px' }}>
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      type="text"
+                      value={local}
+                      onChange={(e) => setLocal(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') commit();
+                        if (e.key === 'Escape') setOpen(false);
+                      }}
+                      placeholder={placeholder}
+                      autoFocus
+                      style={{ ...inputStyle, marginBottom: 12, fontSize: 16, padding: '12px 34px 12px 14px' }}
+                    />
+                    {local && (
+                      <button
+                        type="button"
+                        onClick={() => setLocal('')}
+                        aria-label="Очистить"
+                        className="pf-pve-clear"
+                        style={{
+                          position: 'absolute',
+                          right: 8,
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          width: 30,
+                          height: 30,
+                          borderRadius: '50%',
+                          background: 'rgba(255,255,255,0.08)',
+                          border: 'none',
+                          color: colors.textMuted,
+                          fontSize: 11,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
+                    <span style={{ fontSize: 10, color: colors.textSubtle, marginRight: 'auto' }}>
+                      Enter — сохранить · Esc — отмена
+                    </span>
+                    <button
+                      onClick={() => setOpen(false)}
+                      className="pf-pve-cancel"
+                      style={{
+                        ...inputBase,
+                        background: 'transparent',
+                        border: `1px solid ${colors.border}`,
+                        cursor: 'pointer',
+                        minHeight: 44,
+                        padding: '8px 16px',
+                      }}
+                    >
+                      Отмена
+                    </button>
+                    <button
+                      onClick={commit}
+                      className="pf-pve-save"
+                      style={{
+                        ...inputBase,
+                        background: `linear-gradient(135deg, ${c}, ${withAlpha(c, 'bb')})`,
+                        border: `1px solid ${c}`,
+                        color: '#000',
+                        cursor: 'pointer',
+                        fontWeight: 700,
+                        minHeight: 44,
+                        padding: '8px 16px',
+                        boxShadow: `0 2px 12px ${withAlpha(c, '3d')}`,
+                      }}
+                    >
+                      Сохранить
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 };

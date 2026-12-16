@@ -263,6 +263,24 @@ describe('теги и закрепление', () => {
     expect(items(container)[0].getAttribute('data-pinned')).toBe('true');
     expect(readCoachPlanner(localStorage).items.find((t) => t.id === 'b')?.pinned).toBe(true);
   });
+
+  it('закреплённую задачу можно опустить кнопкой «ниже» — ручной порядок важнее закрепления', () => {
+    let s = emptyCoachPlanner();
+    s = addCoachTask(s, { title: 'Закреплённая', date: today, time: '09:00', pinned: true }, { id: 'a' }).store;
+    s = addCoachTask(s, { title: 'Обычная', date: today, time: '10:00' }, { id: 'b' }).store;
+    seed(s);
+
+    const { container } = render(<ProfilePlannerTab />);
+    expect(items(container)[0].textContent).toContain('Закреплённая');
+    fireEvent.click(items(container)[0].querySelector('[data-planner="open"]') as HTMLElement);
+    const down = container.querySelector('[data-planner="detail-move-down"]') as HTMLButtonElement;
+    expect(down.disabled).toBe(false);
+    fireEvent.click(down);
+    expect(items(container)[0].textContent).toContain('Обычная');
+    expect(items(container)[1].textContent).toContain('Закреплённая');
+    const saved = readCoachPlanner(localStorage).items;
+    expect(saved.find((t) => t.id === 'b')?.order).toBeLessThan(saved.find((t) => t.id === 'a')!.order!);
+  });
 });
 
 describe('карточка задачи', () => {

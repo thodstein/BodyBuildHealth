@@ -14,7 +14,9 @@
  *    у кого нет чек-ина на этой неделе, какие есть комментарии к неделе.
  *
  * Напоминания (`planCoachReminders`) — opt-in и только по задачам, у которых
- * указано время: без времени «напомнить» не о чем, а придумывать время нельзя.
+ * указано время напоминания (`reminder`) или время задачи (`time`): без
+ * времени «напомнить» не о чем, а придумывать время нельзя. Напоминание
+ * разовое — на конкретную дату и время задачи, а не еженедельный повтор.
  */
 import { parseLocalIsoDate, shiftIsoDate } from '../../core/local-date';
 import type { CoachTask } from './coach-planner.engine';
@@ -118,7 +120,7 @@ export function buildCoachWeek(input: WeekInput): CoachWeek {
       isToday: date === today,
       isPast: date < today,
       tasks: tasks
-        .filter(t => t.date === date)
+        .filter((t) => t.date === date)
         .sort((a, b) => {
           // Задачи со временем — по времени; «на весь день» — после них.
           if (a.time && b.time) return a.time.localeCompare(b.time);
@@ -130,14 +132,14 @@ export function buildCoachWeek(input: WeekInput): CoachWeek {
     });
   }
 
-  const dayByDate = new Map(days.map(d => [d.date, d]));
-  const live = athletes.filter(r => r.athlete.status !== 'archived');
+  const dayByDate = new Map(days.map((d) => [d.date, d]));
+  const live = athletes.filter((r) => r.athlete.status !== 'archived');
 
   for (const row of live) {
     for (const date of row.snapshot?.sessionDates ?? []) {
       const day = dayByDate.get(date);
       if (!day) continue;
-      if (day.trained.some(f => f.athleteId === row.athlete.id)) continue;
+      if (day.trained.some((f) => f.athleteId === row.athlete.id)) continue;
       day.trained.push({ athleteId: row.athlete.id, athleteName: row.athlete.name });
     }
   }
@@ -172,19 +174,17 @@ export function buildCoachWeek(input: WeekInput): CoachWeek {
   }
 
   const comments = notes
-    .filter(n => n.week === weekStart && n.athleteId)
-    .map(n => ({
+    .filter((n) => n.week === weekStart && n.athleteId)
+    .map((n) => ({
       athleteId: n.athleteId as string,
-      athleteName: live.find(r => r.athlete.id === n.athleteId)?.athlete.name ?? '',
+      athleteName: live.find((r) => r.athlete.id === n.athleteId)?.athlete.name ?? '',
       body: n.body,
     }))
-    .filter(c => c.athleteName)
+    .filter((c) => c.athleteName)
     .slice(0, 20);
 
-  const weekTasks = tasks.filter(t => t.date >= weekStart && t.date <= weekEnd);
-  const overdue = tasks
-    .filter(t => !t.done && t.date < today)
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const weekTasks = tasks.filter((t) => t.date >= weekStart && t.date <= weekEnd);
+  const overdue = tasks.filter((t) => !t.done && t.date < today).sort((a, b) => b.date.localeCompare(a.date));
 
   return {
     weekStart,
@@ -192,7 +192,7 @@ export function buildCoachWeek(input: WeekInput): CoachWeek {
     days,
     review: { withoutPlan, lastWeekMissed, noCheckinThisWeek, comments },
     tasksTotal: weekTasks.length,
-    tasksDone: weekTasks.filter(t => t.done).length,
+    tasksDone: weekTasks.filter((t) => t.done).length,
     overdue,
   };
 }
@@ -204,21 +204,34 @@ export function buildCoachWeek(input: WeekInput): CoachWeek {
 export interface PlannedCoachReminder {
   /** Стабильный ключ задачи и дня — для отладки и дедупликации. */
   key: string;
-  /** 0 = понедельник … 6 = воскресенье (перевод в Capacitor — в UI). */
+  /** Локальная дата задачи `YYYY-MM-DD` — напоминание разовое, на эту дату. */
+  date: string;
+  /** 0 = понедельник … 6 = воскресенье (для отладки/совместимости). */
   weekdayIndex: number;
   hour: number;
   minute: number;
+  /** Момент срабатывания по локальному времени даты задачи, мс. */
+  atMs: number;
   title: string;
   body: string;
 }
 
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
+/** Время напоминания: явное `reminder`, иначе время самой задачи. */
+function reminderTimeOf(task: CoachTask): string | null {
+  for (const candidate of [task.reminder, task.time]) {
+    const value = String(candidate ?? '').trim();
+    if (TIME_RE.test(value)) return value;
+  }
+  return null;
+}
+
 /**
- * Какие задачи станут еженедельными напоминаниями.
+ * Какие задачи станут разовыми напоминаниями на дату+время задачи.
  *
  * Правила:
- *  • только незакрытые задачи с временем;
+ *  • только незакрытые задачи, у которых есть время (`reminder` или `time`);
  *  • только сегодня и будущее (прошлое напоминать бессмысленно);
  *  • один и тот же день+время+заголовок — одно напоминание (иначе телефон
  *    покажет два одинаковых);
@@ -232,20 +245,32 @@ export function planCoachReminders(
   const out: PlannedCoachReminder[] = [];
   const seen = new Set<string>();
   const sorted = [...tasks]
-    .filter(t => !t.done && t.time && t.date >= opts.today)
-    .sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? '')));
+    .filter((t) => !t.done && t.date >= opts.today)
+    .sort((a, b) =>
+      `${a.date}:${reminderTimeOf(a) ?? '99:99'}`.localeCompare(`${b.date}:${reminderTimeOf(b) ?? '99:99'}`),
+    );
 
   for (const task of sorted) {
-    const m = TIME_RE.exec(task.time ?? '');
+    const time = reminderTimeOf(task);
+    if (!time) continue;
+    const m = TIME_RE.exec(time);
     if (!m) continue;
-    const key = `${task.date}:${task.time}:${task.title.trim().toLowerCase()}`;
+    const day = parseLocalIsoDate(task.date);
+    if (!day) continue;
+    const hour = Number(m[1]);
+    const minute = Number(m[2]);
+    const atMs = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute, 0, 0).getTime();
+    if (!Number.isFinite(atMs)) continue;
+    const key = `${task.date}:${time}:${task.title.trim().toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push({
       key,
+      date: task.date,
       weekdayIndex: weekdayIndexOf(task.date),
-      hour: Number(m[1]),
-      minute: Number(m[2]),
+      hour,
+      minute,
+      atMs,
       title: 'Тренер: задача',
       body: task.title,
     });

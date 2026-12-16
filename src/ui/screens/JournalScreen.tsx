@@ -6,7 +6,12 @@ import React from 'react';
 import { ToolScreenShell, athleteIdFromSubTab } from './ProfileScreen_v2/ToolScreenShell';
 import { ProfileAthleteLogTab } from './ProfileScreen_v2/ProfileAthleteLogTab';
 
-export const JournalScreen: React.FC<{ initialSubTab?: string; onBack?: () => void }> = ({ initialSubTab, onBack }) => {
+export const JournalScreen: React.FC<{
+  initialSubTab?: string;
+  onBack?: () => void;
+  /** Кнопка из пустого состояния «нет атлетов» → экран Режима тренера. */
+  onOpenCoach?: () => void;
+}> = ({ initialSubTab, onBack, onOpenCoach }) => {
   const athleteId = athleteIdFromSubTab(initialSubTab);
   return (
     <ToolScreenShell
@@ -17,7 +22,7 @@ export const JournalScreen: React.FC<{ initialSubTab?: string; onBack?: () => vo
       onBack={onBack}
       testId="journal"
     >
-      <ProfileAthleteLogTab key={athleteId ?? 'all'} initialAthleteId={athleteId} />
+      <ProfileAthleteLogTab key={athleteId ?? 'all'} initialAthleteId={athleteId} onOpenCoach={onOpenCoach} />
     </ToolScreenShell>
   );
 };

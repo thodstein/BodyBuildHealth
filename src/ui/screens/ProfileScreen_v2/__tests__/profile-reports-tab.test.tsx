@@ -4,8 +4,9 @@
  * переходы ведут на страницы отчётов модулей (onNavigate), архив читается из localStorage.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
-import { ProfileReportsTab, REPORT_SOURCES, readReportEntries } from '../ProfileReportsTab';
+import { act, render, screen, fireEvent } from '@testing-library/react';
+import { ProfileReportsTab, REPORT_SOURCES, readReportEntries, readReportSnapshot } from '../ProfileReportsTab';
+import { runBackInterceptors } from '../../../../core/native-bridge';
 
 vi.mock('../../../../engines/comprehensive-report.engine', () => ({
   generateComprehensiveReport: vi.fn(async () => ({
@@ -196,5 +197,146 @@ describe('ProfileReportsTab — архив: даты и глобальная с�
     expect(screen.getByRole('tab', { name: /Архив отчётов/ }).getAttribute('aria-selected')).toBe('true');
     fireEvent.click(screen.getByRole('tab', { name: /Отчёты по блокам/ }));
     expect(screen.getByRole('tab', { name: /Отчёты по блокам/ }).getAttribute('aria-selected')).toBe('true');
+  });
+});
+
+describe('ProfileReportsTab — архив: снимок, предпросмотр, удаление, очистка', () => {
+  const snapshotEntry = {
+    id: 'comprehensive-weekly-2026-07-31-2026-08-07',
+    date: '2026-08-07',
+    generatedAt: '2026-08-07T08:00:00.000Z',
+    type: 'weekly',
+    title: 'Комплексный отчёт',
+    period: 'Неделя 7д · 2026-07-31 — 2026-08-07',
+    snapshot: {
+      title: 'Комплексный отчёт',
+      period: 'Неделя 7д · 2026-07-31 — 2026-08-07',
+      text: 'Комплексный отчёт\nВес: 80 → 79 кг\nРекомендация: Держать курс',
+    },
+  };
+
+  it('запись со снимком открывает предпросмотр, а не навигацию; кнопка «Закрыть» 44px', () => {
+    localStorage.setItem('he_profile_reports', JSON.stringify([snapshotEntry]));
+    const spy = vi.fn();
+    render(<ProfileReportsTab initialView="archive" onNavigate={spy} />);
+    const row = screen.getByRole('listitem', { name: /Открыть архив: Комплексный отчёт/ });
+    expect(row.textContent).toContain('снимок');
+    fireEvent.click(row);
+    const dialog = screen.getByRole('dialog', { name: 'Комплексный отчёт' });
+    expect(dialog.textContent).toContain('Вес: 80 → 79 кг');
+    expect(dialog.textContent).toContain('Рекомендация: Держать курс');
+    expect(dialog.textContent).toContain('07.08.2026');
+    expect(spy).not.toHaveBeenCalled();
+    const closeBtn = screen.getByRole('button', { name: 'Закрыть' });
+    expect(closeBtn.style.minHeight).toBe('44px');
+    fireEvent.click(closeBtn);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('Escape и системная «назад» закрывают предпросмотр', () => {
+    localStorage.setItem('he_profile_reports', JSON.stringify([snapshotEntry]));
+    render(<ProfileReportsTab initialView="archive" />);
+    const row = screen.getByRole('listitem', { name: /Открыть архив: Комплексный отчёт/ });
+    fireEvent.click(row);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(row);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    act(() => {
+      expect(runBackInterceptors()).toBe(true);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('удаление из предпросмотра требует подтверждения и убирает только выбранную запись', () => {
+    localStorage.setItem(
+      'he_profile_reports',
+      JSON.stringify([
+        snapshotEntry,
+        {
+          ...snapshotEntry,
+          id: 'other',
+          date: '2026-08-01',
+          snapshot: { ...snapshotEntry.snapshot, text: 'Другой отчёт' },
+        },
+      ]),
+    );
+    render(<ProfileReportsTab initialView="archive" />);
+    fireEvent.click(screen.getByRole('listitem', { name: /Открыть архив: Комплексный отчёт — 07\.08\.2026/ }));
+    const deleteBtn = screen.getByRole('button', { name: 'Удалить' });
+    expect(deleteBtn.style.minHeight).toBe('44px');
+    fireEvent.click(deleteBtn);
+    // Первый клик — только подтверждение, запись ещё на месте.
+    expect(screen.getByText(/Удалить отчёт из архива\?/)).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem('he_profile_reports') || '[]')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить навсегда' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const left = JSON.parse(localStorage.getItem('he_profile_reports') || '[]');
+    expect(left).toHaveLength(1);
+    expect(left[0].id).toBe('other');
+    expect(screen.queryByText(/07\.08\.2026/)).toBeNull();
+    expect(screen.getByText(/01\.08\.2026/)).toBeTruthy();
+  });
+
+  it('удаление последней записи показывает пустой архив', () => {
+    localStorage.setItem('he_profile_reports', JSON.stringify([snapshotEntry]));
+    render(<ProfileReportsTab initialView="archive" />);
+    fireEvent.click(screen.getByRole('listitem', { name: /Открыть архив: Комплексный отчёт/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить навсегда' }));
+    expect(screen.getByText(/Архив отчётов пуст/)).toBeTruthy();
+    expect(localStorage.getItem('he_profile_reports')).toBeNull();
+  });
+
+  it('«Очистить архив» спрашивает подтверждение, отмена сохраняет, подтверждение чистит все источники', () => {
+    localStorage.setItem('he_profile_reports', JSON.stringify([snapshotEntry]));
+    localStorage.setItem('he_risk_report_current', JSON.stringify({ id: 'r', date: '2026-08-16' }));
+    localStorage.setItem('he_pharma_reports', JSON.stringify([{ id: 'p', date: '2026-08-15' }]));
+    render(<ProfileReportsTab initialView="archive" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Очистить архив' }));
+    expect(screen.getByRole('group', { name: 'Подтверждение очистки архива' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+    expect(localStorage.getItem('he_profile_reports')).not.toBeNull();
+    expect(localStorage.getItem('he_risk_report_current')).not.toBeNull();
+    expect(localStorage.getItem('he_pharma_reports')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Очистить архив' }));
+    const clearBtn = screen.getByRole('button', { name: 'Очистить' });
+    expect(clearBtn.style.minHeight).toBe('44px');
+    fireEvent.click(clearBtn);
+    expect(screen.getByText(/Архив отчётов пуст/)).toBeTruthy();
+    expect(localStorage.getItem('he_profile_reports')).toBeNull();
+    expect(localStorage.getItem('he_risk_report_current')).toBeNull();
+    expect(localStorage.getItem('he_pharma_reports')).toBeNull();
+  });
+
+  it('записи без снимка по-прежнему ведут на страницу отчёта модуля', () => {
+    localStorage.setItem('he_risk_reports', JSON.stringify([{ id: 'r1', date: '2026-08-20' }]));
+    const spy = vi.fn();
+    render(<ProfileReportsTab initialView="archive" onNavigate={spy} />);
+    fireEvent.click(screen.getByRole('listitem', { name: /Открыть архив: Отчёт по рискам/ }));
+    expect(spy).toHaveBeenCalledWith('risk-reports');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('readReportSnapshot', () => {
+  it('читает объектный снимок и строковый legacy-снимок, игнорирует пустые/битые', () => {
+    expect(readReportSnapshot({ snapshot: { title: 'Т', period: 'П', text: 'текст' } })).toEqual({
+      title: 'Т',
+      period: 'П',
+      text: 'текст',
+      truncated: false,
+    });
+    expect(readReportSnapshot({ snapshot: 'строка' })).toEqual({ text: 'строка' });
+    expect(readReportSnapshot({ snapshot: { text: '   ' } })).toBeNull();
+    expect(readReportSnapshot({ snapshot: 42 })).toBeNull();
+    expect(readReportSnapshot({})).toBeNull();
   });
 });

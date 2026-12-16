@@ -226,6 +226,22 @@ describe('анализы', () => {
     const create = container.querySelector('[data-coach="assign-lab-create"]') as HTMLButtonElement;
     expect(create.disabled).toBe(true);
   });
+
+  it('удаление назначения анализов — в два шага', () => {
+    const { container } = render(<CoachAssignmentsCard athletes={athletes()} activeAthleteId="a1" />);
+    fireEvent.click(container.querySelector('[data-tab="labs"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-coach="assign-lab-marker"] input') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-coach="assign-lab-create"]') as HTMLElement);
+    expect(readCoachLabOrders(localStorage).items).toHaveLength(1);
+
+    const del = () => container.querySelector('[data-coach="assign-lab-delete"]') as HTMLElement;
+    fireEvent.click(del());
+    // Первый тап только взводит подтверждение — заказ ещё на месте.
+    expect(readCoachLabOrders(localStorage).items).toHaveLength(1);
+    expect(del().textContent).toContain('Точно?');
+    fireEvent.click(del());
+    expect(readCoachLabOrders(localStorage).items).toHaveLength(0);
+  });
 });
 
 describe('курс', () => {
@@ -389,7 +405,35 @@ describe('библиотека назначений: файл и журнал', 
       (b.getAttribute('aria-label') ?? '').startsWith('Удалить шаблон'),
     ) as HTMLElement;
     fireEvent.click(deleteBtn);
+    // Удаление шаблона — в два нажатия: первый тап лишь взводит подтверждение.
+    expect(onAudit.mock.calls).not.toContainEqual(['assignment-deleted']);
+    const confirmBtn = Array.from(container.querySelectorAll('[data-coach="assign-template"] button')).find((b) =>
+      (b.getAttribute('aria-label') ?? '').startsWith('Подтвердить удаление шаблона'),
+    ) as HTMLElement;
+    expect(confirmBtn).toBeTruthy();
+    fireEvent.click(confirmBtn);
     expect(onAudit.mock.calls).toContainEqual(['assignment-deleted']);
+  });
+
+  it('взведённое удаление шаблона сбрасывается при смене вкладки', () => {
+    const list = athletes();
+    const from = athleteSpaceId('a1');
+    localStorage.setItem(toPhysicalKey(from, PLANS), planJson);
+    const { container } = render(<CoachAssignmentsCard athletes={list} activeAthleteId="a1" />);
+    fireEvent.click(container.querySelector('[data-coach="assign-take"]') as HTMLElement);
+    const deleteByLabel = (prefix: string) =>
+      Array.from(container.querySelectorAll('[data-coach="assign-template"] button')).find((b) =>
+        (b.getAttribute('aria-label') ?? '').startsWith(prefix),
+      ) as HTMLElement;
+
+    fireEvent.click(deleteByLabel('Удалить шаблон'));
+    expect(deleteByLabel('Подтвердить удаление шаблона')).toBeTruthy();
+
+    fireEvent.click(container.querySelector('[data-tab="labs"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-tab="nutrition"]') as HTMLElement);
+    expect(deleteByLabel('Подтвердить удаление шаблона')).toBeUndefined();
+    expect(deleteByLabel('Удалить шаблон')).toBeTruthy();
+    expect(readCoachAssignments(localStorage).items).toHaveLength(1);
   });
 });
 

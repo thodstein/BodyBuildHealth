@@ -6,10 +6,11 @@
  * переносится само, пустая задача не создаётся с объяснением. Плюс авто-события
  * из разделов: приходят на просмотр и выключаются выбором источника.
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { render, fireEvent, cleanup } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, fireEvent, cleanup, act } from '@testing-library/react';
 import { ProfilePlannerTab } from '../ProfilePlannerTab';
 import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
+import { runBackInterceptors } from '../../../../core/native-bridge';
 import {
   addCoachAthlete,
   emptyCoachState,
@@ -18,6 +19,8 @@ import {
 } from '../../../../engines/coach/coach-mode.engine';
 import {
   COACH_MONTH_LABELS,
+  COACH_PLANNER_DAMAGED_KEY,
+  COACH_PLANNER_KEY,
   COACH_WEEKDAY_LABELS,
   addCoachTask,
   emptyCoachPlanner,
@@ -32,11 +35,19 @@ import {
 } from '../../../../engines/coach/coach-agenda.engine';
 
 beforeEach(() => {
-  try { localStorage.clear(); } catch { /* ignore */ }
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
 });
 afterEach(() => {
   cleanup();
-  try { localStorage.clear(); } catch { /* ignore */ }
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
 });
 
 const today = localIsoDate();
@@ -112,11 +123,15 @@ describe('календарь', () => {
     const d = new Date(`${today}T00:00:00`);
     const next = shiftCoachMonth(d.getFullYear(), d.getMonth(), 1);
     fireEvent.click(container.querySelector('[data-planner="next"]') as HTMLElement);
-    expect(container.querySelector('[data-planner="month"]')?.textContent).toContain(`${COACH_MONTH_LABELS[next.month]} ${next.year}`);
+    expect(container.querySelector('[data-planner="month"]')?.textContent).toContain(
+      `${COACH_MONTH_LABELS[next.month]} ${next.year}`,
+    );
     fireEvent.click(container.querySelector('[data-planner="prev"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-planner="prev"]') as HTMLElement);
     const prev = shiftCoachMonth(d.getFullYear(), d.getMonth(), -1);
-    expect(container.querySelector('[data-planner="month"]')?.textContent).toContain(`${COACH_MONTH_LABELS[prev.month]} ${prev.year}`);
+    expect(container.querySelector('[data-planner="month"]')?.textContent).toContain(
+      `${COACH_MONTH_LABELS[prev.month]} ${prev.year}`,
+    );
   });
 
   it('задача ставится в выбранный день, а не в сегодня', () => {
@@ -161,7 +176,7 @@ describe('просроченное', () => {
   it('выполненная просроченная задача не мешает', () => {
     let s = emptyCoachPlanner();
     s = addCoachTask(s, { title: 'Сделано', date: shiftIsoDate(today, -1) }, { id: 'old' }).store;
-    s = { version: 1, items: s.items.map(t => ({ ...t, done: true })) };
+    s = { version: 1, items: s.items.map((t) => ({ ...t, done: true })) };
     writeCoachPlanner(localStorage, s);
     const { container } = render(<ProfilePlannerTab />);
     expect(container.querySelector('[data-planner="overdue"]')).toBeNull();
@@ -179,7 +194,9 @@ describe('пришли из карточки атлета', () => {
     seedAthlete();
     const { container } = render(<ProfilePlannerTab initialAthleteId="a1" />);
     expect((container.querySelector('[data-planner="athlete"]') as HTMLSelectElement).value).toBe('a1');
-    fireEvent.change(container.querySelector('[data-planner="title"]') as HTMLInputElement, { target: { value: 'Созвон' } });
+    fireEvent.change(container.querySelector('[data-planner="title"]') as HTMLInputElement, {
+      target: { value: 'Созвон' },
+    });
     fireEvent.click(container.querySelector('[data-planner="add"]') as HTMLElement);
     expect(readCoachPlanner(localStorage).items[0]).toMatchObject({ title: 'Созвон', athleteId: 'a1' });
   });
@@ -257,6 +274,50 @@ describe('пришли из карточки атлета', () => {
     rerender(<ProfilePlannerTab initialAthleteId="a2" />);
     expect((container.querySelector('[data-planner="athlete"]') as HTMLSelectElement).value).toBe('a2');
   });
+
+  it('задачи фильтруются по атлету, из карточки которого открыт планер', () => {
+    let coach = setCoachEnabled(emptyCoachState(), true);
+    coach = addCoachAthlete(coach, { name: 'Иван' }, { id: 'a1' }).state;
+    coach = addCoachAthlete(coach, { name: 'Пётр' }, { id: 'a2' }).state;
+    writeCoachState(localStorage, coach);
+    let s = emptyCoachPlanner();
+    s = addCoachTask(s, { title: 'Задача Ивана', date: today, athleteId: 'a1' }, { id: 't1' }).store;
+    s = addCoachTask(s, { title: 'Задача Петра', date: today, athleteId: 'a2' }, { id: 't2' }).store;
+    s = addCoachTask(s, { title: 'Общая', date: today }, { id: 't3' }).store;
+    writeCoachPlanner(localStorage, s);
+
+    const { container } = render(<ProfilePlannerTab initialAthleteId="a2" />);
+    const filter = container.querySelector('[data-planner="athlete-filter"]') as HTMLSelectElement;
+    expect(filter).not.toBeNull();
+    expect(filter.value).toBe('a2');
+    expect(items(container)).toHaveLength(1);
+    expect(items(container)[0].textContent).toContain('Задача Петра');
+    expect((container.querySelector('[data-planner="athlete"]') as HTMLSelectElement).value).toBe('a2');
+
+    fireEvent.change(filter, { target: { value: 'all' } });
+    expect(items(container)).toHaveLength(3);
+    fireEvent.change(filter, { target: { value: 'none' } });
+    expect(items(container)).toHaveLength(1);
+    expect(items(container)[0].textContent).toContain('Общая');
+
+    // Новая задача остаётся на атлете из карточки, даже когда фильтр сброшен.
+    fireEvent.change(filter, { target: { value: 'a1' } });
+    addTask(container, 'Новая');
+    expect(readCoachPlanner(localStorage).items.find((t) => t.title === 'Новая')?.athleteId).toBe('a2');
+  });
+
+  it('фокус/перечитывание списка не сбрасывает выбранного в форме атлета', () => {
+    let coach = setCoachEnabled(emptyCoachState(), true);
+    coach = addCoachAthlete(coach, { name: 'Иван' }, { id: 'a1' }).state;
+    coach = addCoachAthlete(coach, { name: 'Пётр' }, { id: 'a2' }).state;
+    writeCoachState(localStorage, coach);
+    const { container } = render(<ProfilePlannerTab initialAthleteId="a1" />);
+    const formAthlete = () => container.querySelector('[data-planner="athlete"]') as HTMLSelectElement;
+    expect(formAthlete().value).toBe('a1');
+    fireEvent.change(formAthlete(), { target: { value: 'a2' } });
+    fireEvent(window, new Event('focus'));
+    expect(formAthlete().value).toBe('a2');
+  });
 });
 
 describe('синхронизация с виджетом и фокусом', () => {
@@ -309,7 +370,7 @@ describe('авто-события из приложения', () => {
     const chips = container.querySelectorAll('[data-planner="source-chip"]');
     expect(chips.length).toBe(AGENDA_SOURCES.length);
     for (const chip of Array.from(chips)) expect(chip.getAttribute('data-active')).toBe('true');
-    expect(readAgendaSources(localStorage)).toEqual(AGENDA_SOURCES.map(s => s.id));
+    expect(readAgendaSources(localStorage)).toEqual(AGENDA_SOURCES.map((s) => s.id));
   });
 
   it('инъекция из своего раздела попадает в день — только на просмотр', () => {
@@ -340,11 +401,12 @@ describe('авто-события из приложения', () => {
   it('время авто-события правится и сбрасывается, источник не меняется', () => {
     localStorage.setItem(
       'he_injection_schedule',
-      JSON.stringify([{ id: 'inj1', substance: 'Test E', dose: '250', daysOfWeek: [todayDow], active: true, time: '09:00' }]),
+      JSON.stringify([
+        { id: 'inj1', substance: 'Test E', dose: '250', daysOfWeek: [todayDow], active: true, time: '09:00' },
+      ]),
     );
     const { container } = render(<ProfilePlannerTab />);
-    const input = (): HTMLInputElement =>
-      container.querySelector('[data-planner="auto-time"]') as HTMLInputElement;
+    const input = (): HTMLInputElement => container.querySelector('[data-planner="auto-time"]') as HTMLInputElement;
     expect(input().value).toBe('09:00');
 
     fireEvent.change(input(), { target: { value: '21:15' } });
@@ -382,7 +444,7 @@ describe('авто-события из приложения', () => {
     fireEvent.click(container.querySelector('[data-planner="source-chip"][data-source="labs"]') as HTMLElement);
     expect(container.querySelector('[data-planner="source-all"]')).not.toBeNull();
     fireEvent.click(container.querySelector('[data-planner="source-all"]') as HTMLElement);
-    expect(readAgendaSources(localStorage)).toEqual(AGENDA_SOURCES.map(s => s.id));
+    expect(readAgendaSources(localStorage)).toEqual(AGENDA_SOURCES.map((s) => s.id));
     expect(container.querySelector('[data-planner="source-all"]')).toBeNull();
   });
 });
@@ -429,9 +491,9 @@ describe('повтор задачи', () => {
 
   it('«через день» и «каждые 2 недели» доступны в выборе', () => {
     const { container } = render(<ProfilePlannerTab />);
-    const options = Array.from(
-      (container.querySelector('[data-planner="repeat"]') as HTMLSelectElement).options,
-    ).map(o => o.value);
+    const options = Array.from((container.querySelector('[data-planner="repeat"]') as HTMLSelectElement).options).map(
+      (o) => o.value,
+    );
     expect(options).toEqual(
       expect.arrayContaining(['none', 'daily', 'eod', 'weekdays', 'weekly', 'biweekly', 'monthly', 'yearly', 'custom']),
     );
@@ -440,5 +502,81 @@ describe('повтор задачи', () => {
     });
     addTask(container, 'Через день');
     expect(readCoachPlanner(localStorage).items[0].repeat).toBe('eod');
+  });
+});
+
+describe('время, хранение и аппаратная «назад»', () => {
+  it('распознанное в строке время важнее поля формы и совпадает с подсказкой', () => {
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.change(container.querySelector('[data-planner="time"]') as HTMLInputElement, {
+      target: { value: '10:00' },
+    });
+    fireEvent.change(container.querySelector('[data-planner="title"]') as HTMLInputElement, {
+      target: { value: 'Созвон завтра 18:30' },
+    });
+    expect(container.querySelector('[data-planner="quick-hint"][data-hint="18:30"]')).not.toBeNull();
+    fireEvent.click(container.querySelector('[data-planner="add"]') as HTMLElement);
+    expect(readCoachPlanner(localStorage).items[0]).toMatchObject({
+      title: 'Созвон',
+      time: '18:30',
+      date: shiftIsoDate(today, 1),
+    });
+  });
+
+  it('отказ записи показывается честно и не меняет состояние', () => {
+    const real = window.localStorage;
+    const fake = {
+      getItem: (key: string) => real.getItem(key),
+      setItem: (key: string, value: string) => {
+        if (key === COACH_PLANNER_KEY) throw new Error('QuotaExceededError');
+        real.setItem(key, value);
+      },
+      removeItem: (key: string) => real.removeItem(key),
+      clear: () => real.clear(),
+      key: (i: number) => real.key(i),
+      get length() {
+        return real.length;
+      },
+    } as unknown as Storage;
+    const spy = vi.spyOn(globalThis, 'localStorage', 'get').mockReturnValue(fake);
+    try {
+      const { container } = render(<ProfilePlannerTab />);
+      addTask(container, 'Не влезет');
+      expect(container.querySelector('[data-planner="error"]')?.textContent).toContain('не сохранено');
+      expect(items(container)).toHaveLength(0);
+      expect(readCoachPlanner(localStorage).items).toHaveLength(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('повреждённое значение копируется перед первой записью', () => {
+    const corrupt = '{ это не json';
+    localStorage.setItem(COACH_PLANNER_KEY, corrupt);
+    const { container } = render(<ProfilePlannerTab />);
+    addTask(container, 'После повреждения');
+    expect(localStorage.getItem(COACH_PLANNER_DAMAGED_KEY)).toBe(corrupt);
+    expect(readCoachPlanner(localStorage).items[0].title).toBe('После повреждения');
+  });
+
+  it('аппаратная «назад» закрывает карточку и отменяет «Точно?»', () => {
+    const { container } = render(<ProfilePlannerTab />);
+    addTask(container, 'Созвон');
+
+    fireEvent.click(container.querySelector('[data-planner="open"]') as HTMLElement);
+    expect(container.querySelector('[data-planner="detail"]')).not.toBeNull();
+    act(() => {
+      expect(runBackInterceptors()).toBe(true);
+    });
+    expect(container.querySelector('[data-planner="detail"]')).toBeNull();
+
+    fireEvent.click(container.querySelector('[data-planner="delete"]') as HTMLElement);
+    expect(container.querySelector('[data-planner="delete"]')?.textContent).toContain('Точно?');
+    act(() => {
+      expect(runBackInterceptors()).toBe(true);
+    });
+    expect(container.querySelector('[data-planner="delete"]')?.textContent).not.toContain('Точно?');
+    expect(items(container)).toHaveLength(1);
+    expect(readCoachPlanner(localStorage).items).toHaveLength(1);
   });
 });

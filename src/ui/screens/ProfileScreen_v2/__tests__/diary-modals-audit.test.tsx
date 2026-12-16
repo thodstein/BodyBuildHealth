@@ -127,7 +127,9 @@ describe('undo-очередь', () => {
   });
   it('undo-действие выполняется при отмене', () => {
     let called = 0;
-    const q = pushUndoAction([], 'Y', () => { called++; });
+    const q = pushUndoAction([], 'Y', () => {
+      called++;
+    });
     const top = topUndo(q);
     top?.undo();
     expect(called).toBe(1);
@@ -184,7 +186,11 @@ describe('DiaryModalShell — stale-чип и анимации', () => {
   const baseProps = { title: 'Тест', icon: '💤', color: '#a78bfa', onSubmit: () => {} };
 
   it('не рендерится при open=false', () => {
-    render(<DiaryModalShell open={false} onClose={() => {}} {...baseProps}>x</DiaryModalShell>);
+    render(
+      <DiaryModalShell open={false} onClose={() => {}} {...baseProps}>
+        x
+      </DiaryModalShell>,
+    );
     expect(screen.queryByRole('dialog')).toBeNull();
   });
   it('рендерит dialog + stale-чип «3 дн. назад»', () => {
@@ -260,7 +266,10 @@ describe('Round 4 — баннер «запись уже есть» (замен�
     expect(screen.queryByText(/уже есть/)).toBeNull();
   });
   it('инъекция: баннер с названием препарата (тот же препарат за дату)', () => {
-    localStorage.setItem('he_injection_diary', JSON.stringify([{ date: today, substance: 'Тестостерон энантат', dose: '250 мг' }]));
+    localStorage.setItem(
+      'he_injection_diary',
+      JSON.stringify([{ date: today, substance: 'Тестостерон энантат', dose: '250 мг' }]),
+    );
     render(<AddInjectionModal open onClose={noop} onSave={noop} />);
     fireEvent.change(screen.getByLabelText(/Препарат/), { target: { value: 'Тестостерон энантат' } });
     const banner = screen.getByRole('status');
@@ -269,7 +278,10 @@ describe('Round 4 — баннер «запись уже есть» (замен�
     expect(banner.textContent).toMatch(/250 мг/);
   });
   it('инъекция: другой препарат за ту же дату НЕ даёт баннер (2 укола в день допустимы)', () => {
-    localStorage.setItem('he_injection_diary', JSON.stringify([{ date: today, substance: 'Тестостерон энантат', dose: '250 мг' }]));
+    localStorage.setItem(
+      'he_injection_diary',
+      JSON.stringify([{ date: today, substance: 'Тестостерон энантат', dose: '250 мг' }]),
+    );
     render(<AddInjectionModal open onClose={noop} onSave={noop} />);
     fireEvent.change(screen.getByLabelText(/Препарат/), { target: { value: 'Нандролон' } });
     expect(screen.queryByText(/уже есть/)).toBeNull();
@@ -308,7 +320,18 @@ describe('AddSleepModal — секция «Факторы» (паритет с �
   it('факторы наследуются из последней записи (дефолт черновика)', () => {
     localStorage.setItem(
       'he_sleep_diary',
-      JSON.stringify([{ date: '2026-08-01', hours: 7, quality: 4, latency: 18, screenTime: 40, caffeineCutoff: '13:00', stressLevel: 6, alcohol: true }]),
+      JSON.stringify([
+        {
+          date: '2026-08-01',
+          hours: 7,
+          quality: 4,
+          latency: 18,
+          screenTime: 40,
+          caffeineCutoff: '13:00',
+          stressLevel: 6,
+          alcohol: true,
+        },
+      ]),
     );
     render(<AddSleepModal open onClose={noop} onSave={noop} />);
     fireEvent.click(screen.getByRole('button', { name: /Факторы/ }));
@@ -327,7 +350,15 @@ describe('AddSleepModal — секция «Факторы» (паритет с �
 
   it('факторы попадают в onSave: латентность, кофеин, экран, алкоголь, стресс', () => {
     let saved: Record<string, unknown> | null = null;
-    render(<AddSleepModal open onClose={noop} onSave={(e: any) => { saved = e; }} />);
+    render(
+      <AddSleepModal
+        open
+        onClose={noop}
+        onSave={(e: any) => {
+          saved = e;
+        }}
+      />,
+    );
     fireEvent.click(screen.getByRole('button', { name: /Факторы/ }));
     fireEvent.change(screen.getByLabelText(/Засыпание, мин/), { target: { value: '25' } });
     fireEvent.change(screen.getByLabelText(/Кофеин до/), { target: { value: '15:00' } });
@@ -335,16 +366,47 @@ describe('AddSleepModal — секция «Факторы» (паритет с �
     fireEvent.click(screen.getByRole('button', { name: 'Алкоголь' }));
     fireEvent.click(screen.getByRole('radio', { name: '6' }));
     fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
-    expect(saved).toMatchObject({ latency: 25, caffeineCutoff: '15:00', screenTime: 45, alcohol: true, stressLevel: 6 });
+    expect(saved).toMatchObject({
+      latency: 25,
+      caffeineCutoff: '15:00',
+      screenTime: 45,
+      alcohol: true,
+      stressLevel: 6,
+    });
   });
 
   it('невалидная латентность: error-баннер + сохранение заблокировано', () => {
     let saved = false;
-    render(<AddSleepModal open onClose={noop} onSave={() => { saved = true; }} />);
+    render(
+      <AddSleepModal
+        open
+        onClose={noop}
+        onSave={() => {
+          saved = true;
+        }}
+      />,
+    );
     fireEvent.click(screen.getByRole('button', { name: /Факторы/ }));
     fireEvent.change(screen.getByLabelText(/Засыпание, мин/), { target: { value: '999' } });
     fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
     expect(screen.getByRole('alert').textContent).toMatch(/0 до 300/);
+    expect(saved).toBe(false);
+  });
+
+  it('невалидные пробуждения (99): error-баннер + сохранение заблокировано', () => {
+    let saved = false;
+    render(
+      <AddSleepModal
+        open
+        onClose={noop}
+        onSave={() => {
+          saved = true;
+        }}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText(/Пробуждений за ночь/), { target: { value: '99' } });
+    fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
+    expect(screen.getByRole('alert').textContent).toMatch(/0 до 20/);
     expect(saved).toBe(false);
   });
 });

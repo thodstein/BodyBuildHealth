@@ -27,6 +27,7 @@ vi.mock('../app-platform', () => ({
 vi.mock('../native-bridge', () => ({
   scheduleLocalNotificationAt: h.scheduleAt,
   cancelScheduledReminders: h.cancelReminders,
+  jsDayToCapacitorWeekday: (d: number) => ((d + 1) % 7) + 1,
 }));
 
 vi.mock('@capacitor/local-notifications', () => ({
@@ -37,8 +38,11 @@ import {
   NOTIFY_DUE_ID_BASE,
   NOTIFY_DUE_IDS_KEY,
   NOTIFY_PREFS_KEY,
+  REST_TIMER_NOTIFICATION_ID,
+  cancelAllUserNotifications,
   cancelDueNotifications,
   getNotifyCapability,
+  initDueNotificationsSync,
   isMasterNotificationsEnabled,
   loadFeatureNotifyPrefs,
   planDueNotifications,
@@ -46,6 +50,7 @@ import {
   saveFeatureNotifyPrefs,
   sendTestNotification,
   syncDueNotifications,
+  _resetDueNotificationsSyncForTests,
 } from '../notifications';
 import { getDefaultSettings } from '../types';
 import { localIsoDate } from '../local-date';
@@ -89,6 +94,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  _resetDueNotificationsSyncForTests();
   await cancelDueNotifications();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -382,5 +388,77 @@ describe('syncDueNotifications', () => {
     const saved = saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: true });
     expect(saved).toEqual({ version: 1, notes: true, tasks: true });
     expect(loadFeatureNotifyPrefs()).toEqual({ version: 1, notes: true, tasks: true });
+  });
+});
+
+describe('cancelAllUserNotifications', () => {
+  it('снимает все диапазоны включая 8801, сбрасывает he_coach_reminders и tracked ids', async () => {
+    localStorage.setItem(
+      'he_coach_reminders',
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-12-01T10:00:00.000Z' }),
+    );
+    localStorage.setItem(NOTIFY_DUE_IDS_KEY, JSON.stringify([NOTIFY_DUE_ID_BASE, NOTIFY_DUE_ID_BASE + 1]));
+
+    await cancelAllUserNotifications();
+
+    const allIds = h.cancelReminders.mock.calls.flatMap((c: unknown[]) => c[0] as number[]);
+    expect(allIds).toEqual(expect.arrayContaining([42000, 42010, 41000, 41006, 730000, 730049, 8801]));
+    expect(REST_TIMER_NOTIFICATION_ID).toBe(8801);
+    expect(allIds).toEqual(expect.arrayContaining([NOTIFY_DUE_ID_BASE, NOTIFY_DUE_ID_BASE + 1]));
+    expect(JSON.parse(localStorage.getItem('he_coach_reminders') || '{}')).toMatchObject({ enabled: false });
+    expect(localStorage.getItem(NOTIFY_DUE_IDS_KEY)).toBe('[]');
+  });
+});
+
+describe('initDueNotificationsSync', () => {
+  it('мастер включён: сразу пересобирает расписание и по visibilitychange(visible) с debounce', async () => {
+    setMaster(true);
+    h.native = true;
+    h.notif.checkPermissions.mockResolvedValue({ display: 'granted' });
+    saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false });
+    const due = futureDate(2);
+    const iso = new Date().toISOString();
+    localStorage.setItem(
+      'he_coach_notes',
+      JSON.stringify({
+        version: 1,
+        items: [
+          {
+            id: 'n1',
+            title: 'Заметка',
+            body: '',
+            athleteId: null,
+            week: null,
+            pinned: false,
+            dueAt: due,
+            priority: 'normal',
+            createdAt: iso,
+            updatedAt: iso,
+          },
+        ],
+      }),
+    );
+
+    initDueNotificationsSync();
+    await new Promise((r) => setTimeout(r, 40));
+    expect(h.scheduleAt).toHaveBeenCalledTimes(1);
+    h.scheduleAt.mockClear();
+
+    const desc = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+    try {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+      await new Promise((r) => setTimeout(r, 350));
+      expect(h.scheduleAt).not.toHaveBeenCalled();
+
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      document.dispatchEvent(new Event('visibilitychange'));
+      await new Promise((r) => setTimeout(r, 360));
+      expect(h.scheduleAt).toHaveBeenCalledTimes(1);
+    } finally {
+      if (desc) Object.defineProperty(document, 'visibilityState', desc);
+      else delete (document as any).visibilityState;
+      _resetDueNotificationsSyncForTests();
+    }
   });
 });

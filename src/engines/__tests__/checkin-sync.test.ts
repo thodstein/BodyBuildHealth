@@ -5,7 +5,11 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
-  pullFromProfileDiaries, pushToProfileDiaries, type DailyMetrics,
+  getRollingAverages,
+  getTodayMetric,
+  pullFromProfileDiaries,
+  pushToProfileDiaries,
+  type DailyMetrics,
 } from '../profile-settings.engine';
 
 const SLEEP_KEY = 'he_sleep_diary';
@@ -13,9 +17,18 @@ const BP_KEY = 'he_bp_diary';
 const WEIGHT_KEY = 'he_weight_log';
 
 const baseMetric = (): DailyMetrics => ({
-  date: '2026-08-13', sleepHours: 7, sleepQuality: 4, restingHR: 60, hrvMs: 45,
-  weightKg: 80, waterLiters: 2, steps: 5000,
-  subjectiveEnergy: 4, subjectiveSoreness: 2, subjectiveStress: 3, notes: '',
+  date: '2026-08-13',
+  sleepHours: 7,
+  sleepQuality: 4,
+  restingHR: 60,
+  hrvMs: 45,
+  weightKg: 80,
+  waterLiters: 2,
+  steps: 5000,
+  subjectiveEnergy: 4,
+  subjectiveSoreness: 2,
+  subjectiveStress: 3,
+  notes: '',
 });
 
 beforeEach(() => {
@@ -53,6 +66,37 @@ describe('pullFromProfileDiaries', () => {
     const m = pullFromProfileDiaries(baseMetric());
     expect(m.weightKg).toBe(80);
     expect(m.sleepHours).toBe(7);
+  });
+});
+
+describe('честные значения вместо выдуманных дефолтов', () => {
+  it('getTodayMetric без чек-ина и дневников не фабрикует 7ч/80кг/5000 шагов', () => {
+    const m = getTodayMetric();
+    expect(m.weightKg).toBe(0);
+    expect(m.sleepHours).toBe(0);
+    expect(m.sleepQuality).toBe(0);
+    expect(m.restingHR).toBe(0);
+    expect(m.hrvMs).toBe(0);
+    expect(m.steps).toBe(0);
+    expect(m.waterLiters).toBe(0);
+    expect(m.subjectiveEnergy).toBe(0);
+  });
+
+  it('getTodayMetric подтягивает реальные вес/сон/пульс из дневников за сегодня', () => {
+    const today = getTodayMetric().date;
+    localStorage.setItem(WEIGHT_KEY, JSON.stringify([{ date: today, weight: 81.2 }]));
+    localStorage.setItem(SLEEP_KEY, JSON.stringify([{ date: today, hours: 6.5, quality: 3 }]));
+    localStorage.setItem(BP_KEY, JSON.stringify([{ date: today, pulse: 58 }]));
+    const m = getTodayMetric();
+    expect(m.weightKg).toBe(81.2);
+    expect(m.sleepHours).toBe(6.5);
+    expect(m.sleepQuality).toBe(3);
+    expect(m.restingHR).toBe(58);
+    expect(m.steps).toBe(0);
+  });
+
+  it('getRollingAverages без истории — нули, а не 7/45/80/2', () => {
+    expect(getRollingAverages()).toEqual({ sleep: 0, hrv: 0, weight: 0, water: 0 });
   });
 });
 

@@ -1076,6 +1076,23 @@ export function registerBackInterceptor(fn: () => boolean): () => void {
 }
 
 /**
+ * Прогон стека перехватчиков (LIFO). Возвращает true, если верхний слой
+ * обработал «назад». Используют и Android-кнопка, и Telegram BackButton.
+ */
+export function runBackInterceptors(): boolean {
+  for (let i = backInterceptors.length - 1; i >= 0; i--) {
+    let handled = false;
+    try {
+      handled = backInterceptors[i]();
+    } catch {
+      handled = false;
+    }
+    if (handled) return true;
+  }
+  return false;
+}
+
+/**
  * Системная кнопка «назад» Android. Возвращает unsubscribe.
  * В Telegram/web — no-op (там свои BackButton/история).
  */
@@ -1086,15 +1103,7 @@ export async function setupNativeBackButton(onBack: () => boolean | void): Promi
     const sub = await App.addListener('backButton', () => {
       try {
         // 1) Открытые оверлеи кардио/еды/подтверждений закрываются первыми.
-        for (let i = backInterceptors.length - 1; i >= 0; i--) {
-          let handled = false;
-          try {
-            handled = backInterceptors[i]();
-          } catch {
-            handled = false;
-          }
-          if (handled) return;
-        }
+        if (runBackInterceptors()) return;
         const handled = onBack();
         if (handled === false) {
           // Явно не перехвачено — сворачиваем приложение штатно.

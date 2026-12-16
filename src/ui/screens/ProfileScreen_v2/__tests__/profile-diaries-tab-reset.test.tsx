@@ -5,6 +5,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ProfileDiariesTab } from '../ProfileDiariesTab';
+import { memoryStore } from '../../../../engines/weight-photo-store';
 
 const TODAY = new Date();
 const todayIso = () =>
@@ -13,6 +14,7 @@ const todayIso = () =>
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  memoryStore.clear();
   vi.restoreAllMocks();
   vi.spyOn(window, 'confirm').mockReturnValue(true);
   window.confirm = vi.fn(() => true);
@@ -23,9 +25,17 @@ describe('ProfileDiariesTab — «Сбросить всё»', () => {
     const today = todayIso();
     localStorage.setItem('he_sleep_diary', JSON.stringify([{ date: today, hours: 7.5, quality: 4 }]));
     localStorage.setItem('he_bp_diary', JSON.stringify([{ date: today, systolic: 120, diastolic: 80, hr: 70 }]));
-    localStorage.setItem('he_injection_diary', JSON.stringify([{ date: today, substance: 'Тестостерон энантат', dose: '250 мг', zone: 'glute_dorsal' }]));
-    localStorage.setItem('he_health_diary', JSON.stringify([{ date: today, pain: { totalScore: 5 }, symptoms: [], neuro: null, acne: null, hemato: null }]));
+    localStorage.setItem(
+      'he_injection_diary',
+      JSON.stringify([{ date: today, substance: 'Тестостерон энантат', dose: '250 мг', zone: 'glute_dorsal' }]),
+    );
+    localStorage.setItem(
+      'he_health_diary',
+      JSON.stringify([{ date: today, pain: { totalScore: 5 }, symptoms: [], neuro: null, acne: null, hemato: null }]),
+    );
     localStorage.setItem('he_weight_log', JSON.stringify([{ date: today, weight: 82.5 }]));
+    localStorage.setItem('he_weight_log_archive', JSON.stringify([{ date: '2024-01-01', weight: 80 }]));
+    memoryStore.set(today, { photos: ['data:image/jpeg;base64,AAAA'], updatedAt: Date.now() });
 
     render(<ProfileDiariesTab />);
 
@@ -41,13 +51,19 @@ describe('ProfileDiariesTab — «Сбросить всё»', () => {
       expect(localStorage.getItem('he_sleep_diary')).toBe('[]');
       expect(localStorage.getItem('he_bp_diary')).toBe('[]');
       expect(localStorage.getItem('he_injection_diary')).toBe('[]');
+      expect(localStorage.getItem('he_weight_log_archive')).toBeNull();
     });
+    await waitFor(() => expect(memoryStore.has(today)).toBe(false));
   });
 
-  it('undo после сброса восстанавливает здоровье и вес', async () => {
+  it('undo после сброса восстанавливает здоровье, вес и архив', async () => {
     const today = todayIso();
-    localStorage.setItem('he_health_diary', JSON.stringify([{ date: today, pain: { totalScore: 5 }, symptoms: [], neuro: null, acne: null, hemato: null }]));
+    localStorage.setItem(
+      'he_health_diary',
+      JSON.stringify([{ date: today, pain: { totalScore: 5 }, symptoms: [], neuro: null, acne: null, hemato: null }]),
+    );
     localStorage.setItem('he_weight_log', JSON.stringify([{ date: today, weight: 82.5 }]));
+    localStorage.setItem('he_weight_log_archive', JSON.stringify([{ date: '2024-01-01', weight: 80 }]));
 
     render(<ProfileDiariesTab />);
     fireEvent.click(screen.getByText('Данные'));
@@ -59,9 +75,12 @@ describe('ProfileDiariesTab — «Сбросить всё»', () => {
     await waitFor(() => {
       const health = JSON.parse(localStorage.getItem('he_health_diary') || '[]');
       const weights = JSON.parse(localStorage.getItem('he_weight_log') || '[]');
+      const archive = JSON.parse(localStorage.getItem('he_weight_log_archive') || '[]');
       expect(health.length).toBe(1);
       expect(weights.length).toBe(1);
       expect(weights[0].weight).toBe(82.5);
+      expect(archive.length).toBe(1);
+      expect(archive[0].weight).toBe(80);
     });
   });
 });

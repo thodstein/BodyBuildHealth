@@ -123,6 +123,15 @@ describe('список: срок и звездка', () => {
     expect(container.querySelector('[data-notes="due"]')?.textContent).toContain(fmtDate('2026-06-01'));
     expect(container.querySelector('[data-notes="star"]')).toBeNull();
   });
+
+  it('низкий приоритет видим в списке', () => {
+    let s = emptyCoachNotes();
+    s = addCoachNote(s, { title: 'Потом', priority: 'low' }, { id: 'n1', now: '2026-11-01T10:00:00.000Z' }).store;
+    writeCoachNotes(localStorage, s);
+    const { container } = render(<ProfileNotesTab />);
+    expect(container.querySelector('[data-notes="priority-low"]')?.textContent).toContain('низкий');
+    expect(container.querySelector('[data-notes="star"]')).toBeNull();
+  });
 });
 
 describe('редактор: перестановка вложений', () => {

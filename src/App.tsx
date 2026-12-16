@@ -14,7 +14,13 @@ import { rememberScreen, restoreScreen } from './core/space-return';
 import { KvSyncButton } from './ui/KvSyncButton';
 import { setLocale, getLocale } from './data/interactions-labels';
 import { isNativeApp } from './core/app-platform';
-import { setupNativeBackButton, haptics, isBiometricAvailable, authenticateWithBiometrics } from './core/native-bridge';
+import {
+  setupNativeBackButton,
+  runBackInterceptors,
+  haptics,
+  isBiometricAvailable,
+  authenticateWithBiometrics,
+} from './core/native-bridge';
 import { useSwipeTabs } from './ui/native/useSwipeTabs';
 import { NativeFab } from './ui/native/NativeFab';
 import { NativeOfflinePill } from './ui/native/NativeOfflinePill';
@@ -30,7 +36,18 @@ import { HeroImg } from './ui/HeroImg';
  * переключение вкладок было мгновенным. В веб/TG прогреваем только при
  * наведении/тапе на вкладку (не тянем мегабайты на мобильном трафике). */
 function lazyScreen(loader: () => Promise<any>, name: string) {
-  return React.lazy(() => loader().then((m) => ({ default: (m as Record<string, React.ComponentType<any>>)[name] })));
+  return React.lazy(async () => {
+    // Один повтор при сбое загрузки чанка (обрыв сети/обновление WebView):
+    // вторая ошибка уходит в InfoErrorBoundary экрана с кнопкой «Повторить».
+    let mod: any;
+    try {
+      mod = await loader();
+    } catch {
+      await new Promise((r) => setTimeout(r, 500));
+      mod = await loader();
+    }
+    return { default: (mod as Record<string, React.ComponentType<any>>)[name] };
+  });
 }
 
 const SCREEN_LOADERS = {
@@ -70,7 +87,11 @@ const prefetchScreen = (tab: string) => {
   const loader = (SCREEN_LOADERS as Record<string, (() => Promise<any>) | undefined>)[tab];
   if (!loader) return;
   try {
-    void loader();
+    // Промис предзагрузки может отклониться (нет сети/чанк недоступен) —
+    // гасим, иначе необработанный rejection роняет консоль/мониторинг.
+    void loader().catch(() => {
+      /* предзагрузка — необязательная оптимизация */
+    });
   } catch {
     /* предзагрузка — необязательная оптимизация */
   }
@@ -463,6 +484,30 @@ export default function App() {
     registry.init().then(() => setInitialized(true));
   }, []);
 
+  // Напоминания о заметках/задачах: на web/TG таймеры живут в памяти и
+  // пропадают после перезагрузки — пересобираем расписание на старте и при
+  // возврате в приложение (в APK пересборка идемпотентна по id).
+  useEffect(() => {
+    if (!initialized) return;
+    let cleanup: (() => void) | undefined;
+    let alive = true;
+    void import('./core/notifications')
+      .then((m) => {
+        const init = (m as unknown as { initDueNotificationsSync?: () => void | (() => void) })
+          .initDueNotificationsSync;
+        if (!alive || typeof init !== 'function') return;
+        const off = init();
+        if (typeof off === 'function') cleanup = off;
+      })
+      .catch(() => {
+        /* напоминания — необязательный слой */
+      });
+    return () => {
+      alive = false;
+      if (cleanup) cleanup();
+    };
+  }, [initialized]);
+
   // АПК: ассеты локальные — в простое прогреваем чанки экранов, чтобы
   // переключение вкладок не показывало «Загрузка...». В веб/TG не греем
   // (не тянем мегабайты на мобильном трафике) — там предзагрузка по
@@ -538,8 +583,14 @@ export default function App() {
       if (tg?.BackButton) {
         if (typeof tg.BackButton.show === 'function') tg.BackButton.show();
         const handler = () => {
-          if (tab !== 'home') {
-            setTab('home');
+          // Сначала закрываем верхний слой (диалог/редактор/вкладка профиля) —
+          // так же, как системная кнопка «назад» Android.
+          if (runBackInterceptors()) return;
+          const cur = tabRef.current;
+          if (cur !== 'home') {
+            const isTool = cur === 'coach' || cur === 'calendar' || cur === 'notes' || cur === 'journal';
+            const back = prevTabRef.current;
+            goRef.current(isTool && back && back !== cur ? back : 'home');
           } else if (typeof tg.close === 'function') {
             tg.close();
           }
@@ -554,7 +605,7 @@ export default function App() {
     } catch (e) {
       console.warn('[App] BackButton init failed:', e);
     }
-  }, [tab]);
+  }, []);
 
   // Native APK: системная кнопка «назад» Android.
   // В Telegram Mini App эта ветка не выполняется — там свой BackButton выше.
@@ -639,6 +690,8 @@ export default function App() {
     },
     [tab],
   );
+  const goRef = useRef(go);
+  goRef.current = go;
 
   // Свайпы между вкладками — ТОЛЬКО APK (порядок PRIMARY_NAV, с анимацией).
   // В Telegram ветка не монтируется вообще.
@@ -941,7 +994,11 @@ export default function App() {
         case 'marketplace':
           return <MarketplaceScreen key={key} />;
         case 'profile':
-          return <ProfileScreen_v2 key={key} onNavigate={handleNavigate} initialSubTab={subTab || undefined} />;
+          return (
+            <InfoErrorBoundary label="Профиль" onRetry={() => window.location.reload()}>
+              <ProfileScreen_v2 key={key} onNavigate={handleNavigate} initialSubTab={subTab || undefined} />
+            </InfoErrorBoundary>
+          );
         case 'articles':
           return <ArticlesScreen key={key} />;
         case 'coach': {
@@ -951,25 +1008,44 @@ export default function App() {
             else go('calendar');
           };
           return (
-            <CoachScreen
-              key={key}
-              initialSubTab={subTab || undefined}
-              onBack={goBack}
-              onNavigate={handleNavigate}
-              onOpenAthleteSection={(athleteId: string, target: 'log' | 'notes' | 'planner') => {
-                const tool = target === 'log' ? 'journal' : target === 'notes' ? 'notes' : 'calendar';
-                go(tool, `athlete:${athleteId}`);
-              }}
-              onOpenTool={goTool}
-            />
+            <InfoErrorBoundary label="Режим тренера" onRetry={() => window.location.reload()}>
+              <CoachScreen
+                key={key}
+                initialSubTab={subTab || undefined}
+                onBack={goBack}
+                onNavigate={handleNavigate}
+                onOpenAthleteSection={(athleteId: string, target: 'log' | 'notes' | 'planner') => {
+                  const tool = target === 'log' ? 'journal' : target === 'notes' ? 'notes' : 'calendar';
+                  go(tool, `athlete:${athleteId}`);
+                }}
+                onOpenTool={goTool}
+              />
+            </InfoErrorBoundary>
           );
         }
         case 'calendar':
-          return <CalendarScreen key={key} initialSubTab={subTab || undefined} onBack={goBack} />;
+          return (
+            <InfoErrorBoundary label="Календарь" onRetry={() => window.location.reload()}>
+              <CalendarScreen key={key} initialSubTab={subTab || undefined} onBack={goBack} />
+            </InfoErrorBoundary>
+          );
         case 'notes':
-          return <NotesScreen key={key} initialSubTab={subTab || undefined} onBack={goBack} />;
+          return (
+            <InfoErrorBoundary label="Заметки" onRetry={() => window.location.reload()}>
+              <NotesScreen key={key} initialSubTab={subTab || undefined} onBack={goBack} />
+            </InfoErrorBoundary>
+          );
         case 'journal':
-          return <JournalScreen key={key} initialSubTab={subTab || undefined} onBack={goBack} />;
+          return (
+            <InfoErrorBoundary label="Журнал" onRetry={() => window.location.reload()}>
+              <JournalScreen
+                key={key}
+                initialSubTab={subTab || undefined}
+                onBack={goBack}
+                onOpenCoach={() => go('coach')}
+              />
+            </InfoErrorBoundary>
+          );
         default:
           return <DashboardScreen key={key} onNavigate={handleNavigate} />;
       }

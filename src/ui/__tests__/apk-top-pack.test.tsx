@@ -639,20 +639,21 @@ describe('APK TOP pack', () => {
   });
 
   it('nav-badges: пусто без данных, highCount → бейдж, кап 99+', () => {
-    // Дефолтный профиль уже даёт ≥ 50% — дот не горит без повода.
-    expect(getNavBadges()).toEqual({ support: '', profile: '' });
+    // Чистая установка: профиль не сохранён → заполненность 0%, дот «!» горит
+    // (демо-дефолты больше не выдаются за введённые данные).
+    expect(getNavBadges()).toEqual({ support: '', profile: '!' });
     try {
       localStorage.setItem('he_drug_warnings', JSON.stringify({ count: 2, highCount: 3, warnings: [] }));
     } catch {}
-    expect(getNavBadges()).toEqual({ support: '3', profile: '' });
+    expect(getNavBadges()).toEqual({ support: '3', profile: '!' });
     try {
       localStorage.setItem('he_drug_warnings', JSON.stringify({ count: 1, highCount: 150, warnings: [] }));
     } catch {}
-    expect(getNavBadges()).toEqual({ support: '99+', profile: '' });
+    expect(getNavBadges()).toEqual({ support: '99+', profile: '!' });
     try {
       localStorage.setItem('he_drug_warnings', 'not-json{{{');
     } catch {}
-    expect(getNavBadges()).toEqual({ support: '', profile: '' });
+    expect(getNavBadges()).toEqual({ support: '', profile: '!' });
   });
 
   it('nav-badges: дот профиля гаснет на заполненности ≥ 50%', () => {

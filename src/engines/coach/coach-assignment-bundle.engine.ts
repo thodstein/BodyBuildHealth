@@ -26,11 +26,7 @@
  */
 import { toPhysicalKey } from '../../core/data-space';
 import { PROGRAM_BUNDLE_MAX_CHARS, PROGRAM_KEY_MAX_CHARS } from './coach-program-bundle.engine';
-import {
-  describeCoursePlan,
-  normalizeCoursePlan,
-  type CoachCoursePlan,
-} from './coach-course.engine';
+import { describeCoursePlan, normalizeCoursePlan, type CoachCoursePlan } from './coach-course.engine';
 
 export const ASSIGNMENT_BUNDLE_KIND = 'coach-assignment';
 export const ASSIGNMENT_BUNDLE_VERSION = 1;
@@ -50,6 +46,7 @@ export const ASSIGNMENT_KEYS: Record<AssignmentKind, readonly string[]> = {
   nutrition: [
     'he_saved_nutrition_plans',
     'he_nutrition_plan',
+    'he_nutrition_active_plan_v1',
     'he_plan_kbju_targets',
     'he_meal_target_overrides',
     'he_special_meals',
@@ -72,6 +69,7 @@ export const ASSIGNMENT_LABELS: Record<AssignmentKind, string> = {
 export const ASSIGNMENT_KEY_LABELS: Record<string, string> = {
   he_saved_nutrition_plans: 'Сохранённые рационы',
   he_nutrition_plan: 'Текущий рацион',
+  he_nutrition_active_plan_v1: 'Активный рацион',
   he_plan_kbju_targets: 'Цели КБЖУ',
   he_meal_target_overrides: 'Ручные цели по приёмам',
   he_special_meals: 'Особые приёмы (загрузки, разгрузки)',
@@ -112,8 +110,7 @@ export interface AssignmentStorageLike {
   removeItem: (key: string) => void;
 }
 
-const isKind = (v: unknown): v is AssignmentKind =>
-  v === 'nutrition' || v === 'supplements' || v === 'course';
+const isKind = (v: unknown): v is AssignmentKind => v === 'nutrition' || v === 'supplements' || v === 'course';
 
 /**
  * Ключи, которые приложение хранит СЫРОЙ строкой, а не JSON. Их нельзя
@@ -251,9 +248,7 @@ export interface AssignmentBundleSummary {
 }
 
 export function describeAssignmentBundle(bundle: CoachAssignmentBundle): AssignmentBundleSummary {
-  const present = keysFor(bundle.assignmentKind).filter(
-    k => typeof bundle.keys[k] === 'string' && bundle.keys[k],
-  );
+  const present = keysFor(bundle.assignmentKind).filter((k) => typeof bundle.keys[k] === 'string' && bundle.keys[k]);
   let chars = 0;
   for (const k of present) chars += (bundle.keys[k] ?? '').length;
   if (bundle.assignmentKind === 'course') {
@@ -271,7 +266,7 @@ export function describeAssignmentBundle(bundle: CoachAssignmentBundle): Assignm
     kind: bundle.assignmentKind,
     keys: present.length,
     chars,
-    parts: present.map(k => ASSIGNMENT_KEY_LABELS[k] ?? k),
+    parts: present.map((k) => ASSIGNMENT_KEY_LABELS[k] ?? k),
   };
 }
 

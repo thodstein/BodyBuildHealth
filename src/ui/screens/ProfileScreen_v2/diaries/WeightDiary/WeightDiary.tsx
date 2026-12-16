@@ -722,13 +722,23 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
     [goalDate, goal, body],
   );
   const syncFromProfile = () => {
-    setGoal(goals?.weightKg || 0);
+    let freshGoal = 0;
+    try {
+      const stored = Number(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').weightKg);
+      if (Number.isFinite(stored) && stored > 0) freshGoal = stored;
+    } catch {
+      freshGoal = 0;
+    }
+    setGoal(freshGoal);
     try {
       const raw = localStorage.getItem('he_profile_v2');
       if (raw) {
         const unified = JSON.parse(raw);
-        if (Number(unified?.personal?.height) > 0) setProfileHeight(Number(unified.personal.height));
-        if (unified?.personal?.sex) setProfileSex(unified.personal.sex === 'female' ? 'female' : 'male');
+        // Канон хранения — { settings: { personal: … } }; плоский personal — legacy.
+        const personal = unified?.settings?.personal ?? unified?.personal;
+        const h = Number(personal?.height);
+        if (Number.isFinite(h) && h > 0) setProfileHeight(h);
+        if (personal?.sex === 'female' || personal?.sex === 'male') setProfileSex(personal.sex);
       }
     } catch {
       /* ignore */

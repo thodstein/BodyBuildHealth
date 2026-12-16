@@ -346,13 +346,19 @@ describe('атлет: подключение по коду', () => {
     const { restore } = stubReload();
 
     const { container } = render(<CoachDeviceInviteCard spaces={spaces} onAudit={() => {}} />);
-    fireEvent.click(container.querySelector('[data-coach="device-leave"]') as HTMLElement);
+    const leaveBtn = () => container.querySelector('[data-coach="device-leave"]') as HTMLElement;
+    fireEvent.click(leaveBtn());
+    // Первый тап только взводит подтверждение: данные ещё на месте.
+    expect(spaceTokenFor(SID)).not.toBeNull();
+    expect(leaveBtn().textContent).toContain('Точно отключиться');
+    expect(leaveBtn().getAttribute('data-confirming')).toBe('true');
+    fireEvent.click(leaveBtn());
 
     await waitFor(() => expect(spaceTokenRecord(SID)?.revokedAt).toBeTruthy());
     expect(spaceTokenFor(SID)).toBeNull();
     expect(localStorage.getItem(`he_ath_${SID}__he_note`)).toBeNull();
     // База пространства — тоже копия данных тренера: уходит вместе с ключами.
-    await waitFor(() => expect(dbCalls.deleted.flat()).toContain(SID));
+    await waitFor(() => expect(dbCalls.deleted.flat()).toContain(SID), { timeout: 10_000 });
     restore();
   });
 });

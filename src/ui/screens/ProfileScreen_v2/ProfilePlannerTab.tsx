@@ -29,12 +29,13 @@
  * Даты — только через канон core/local-date: `toISOString()` в UTC+10 вечером
  * даёт вчера и уводит задачу на сутки.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
 import { localIsoDate, shiftIsoDate } from '../../../core/local-date';
+import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { readCoachState } from '../../../engines/coach/coach-mode.engine';
-import { syncDueNotifications } from '../../../core/notifications';
+import { queueDueNotificationSync } from '../../../core/notifications';
 import {
   COACH_MONTH_LABELS,
   COACH_PLANNER_MAX,
@@ -71,7 +72,6 @@ import {
   coachWeekdayIndex,
   collectCoachTags,
   completeCoachTask,
-  countSmartList,
   countTasksByDate,
   daysBetweenIso,
   duplicateCoachTask,
@@ -98,7 +98,7 @@ import {
   toggleCoachSubtask,
   updateCoachTask,
   writeCoachFilters,
-  writeCoachPlanner,
+  writeCoachPlannerChecked,
   type CoachFilterStore,
   type CoachGroupBy,
   type CoachPlannerStore,
@@ -124,6 +124,15 @@ import {
 } from '../../../engines/coach/coach-agenda.engine';
 
 const BLUE = '#60a5fa';
+const PLANNER_STORAGE_FAIL = 'Не хватило места в хранилище — изменение не сохранено. Освободите место и повторите.';
+
+/** id атлета из пропа: принимаем и `athlete:<id>` (диплинк), и просто id. */
+const normalizeAthleteIdProp = (raw?: string): string | undefined => {
+  const value = String(raw ?? '').trim();
+  if (!value) return undefined;
+  const id = value.startsWith('athlete:') ? value.slice('athlete:'.length).trim() : value;
+  return id || undefined;
+};
 
 const PRIORITY_COLOR: Record<CoachTaskPriority, string> = {
   none: '#64748b',
@@ -323,9 +332,17 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const [subtaskDraft, setSubtaskDraft] = useState('');
   // Атлет, к которому пришли из карточки тренера; удалённая карточка — не подставляем.
   const [athleteId, setAthleteId] = useState<string>(() => {
-    if (!initialAthleteId) return '';
-    return athletes.some((a) => a.id === initialAthleteId) ? initialAthleteId : '';
+    const initial = normalizeAthleteIdProp(initialAthleteId);
+    if (!initial) return '';
+    return athletes.some((a) => a.id === initial) ? initial : '';
   });
+  // Фильтр списка задач по атлету: пришли из карточки — показываем его задачи.
+  const [athleteFilter, setAthleteFilter] = useState<string>(() => {
+    const initial = normalizeAthleteIdProp(initialAthleteId);
+    if (!initial) return 'all';
+    return athletes.some((a) => a.id === initial) ? initial : 'all';
+  });
+  const initialAthleteAppliedRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   // Последняя удалённая задача — для «Вернуть» (удаление подтверждается, но не безвозвратно).
@@ -373,10 +390,16 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   }, []);
 
   // Карточка/черновик могли прийти с другим initialAthleteId — синхронизируем
-  // выбор, но фантомного (удалённого) атлета не подставляем.
+  // выбор, но фантомного (удалённого) атлета не подставляем. Повторное чтение
+  // списка при фокусе не должно сбрасывать выбранного пользователем атлета.
   useEffect(() => {
-    if (!initialAthleteId) return;
-    setAthleteId(athletes.some((a) => a.id === initialAthleteId) ? initialAthleteId : '');
+    const target = normalizeAthleteIdProp(initialAthleteId);
+    if (!target) return;
+    if (initialAthleteAppliedRef.current === target) return;
+    initialAthleteAppliedRef.current = target;
+    const valid = athletes.some((a) => a.id === target);
+    setAthleteId(valid ? target : '');
+    if (valid) setAthleteFilter(target);
   }, [initialAthleteId, athletes]);
 
   // «Точно?» не должно жить вечно: спустя время подтверждение сбрасывается,
@@ -389,37 +412,53 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     return () => clearTimeout(timer);
   }, [confirmDeleteId]);
 
-  // Esc закрывает карточку или отменяет «Точно?» — не только мышью.
+  // Esc и аппаратная «назад» (APK) закрывают верхний слой, а не экран.
+  const closeTopLayer = () => {
+    if (confirmDeleteId) {
+      setConfirmDeleteId(null);
+      return;
+    }
+    if (detailId) {
+      setDetailId(null);
+      setDraft(null);
+      setSubtaskDraft('');
+      setDetailError(null);
+    }
+  };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (confirmDeleteId) {
-        setConfirmDeleteId(null);
-        return;
-      }
-      if (detailId) {
-        setDetailId(null);
-        setDraft(null);
-        setSubtaskDraft('');
-        setDetailError(null);
-      }
+      closeTopLayer();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [confirmDeleteId, detailId]);
+  useAndroidBackHandler(!!confirmDeleteId || !!detailId, closeTopLayer);
 
   const nameOf = (id: string | null): string => (id ? (athletes.find((a) => a.id === id)?.name ?? 'атлет удалён') : '');
 
-  const apply = (next: CoachPlannerStore) => {
+  const apply = (next: CoachPlannerStore): boolean => {
     const storage = ls();
     const current = readCoachPlanner(storage);
     // Если хранилище изменилось в обход React (виджет/другая вкладка) — не
     // перезаписываем чужие добавления, а переносим на них правку пользователя.
     const merged = JSON.stringify(current) === JSON.stringify(store) ? next : rebasePlannerChange(store, next, current);
-    writeCoachPlanner(storage, merged);
+    if (!writeCoachPlannerChecked(storage, merged)) {
+      setError(PLANNER_STORAGE_FAIL);
+      return false;
+    }
     setStore(merged);
-    // Напоминания задач пересобираются после любой успешной правки планера.
-    void syncDueNotifications().catch(() => {});
+    setError((prev) => (prev === PLANNER_STORAGE_FAIL ? null : prev));
+    // Напоминания задач пересобираются после правки планера (отложенно:
+    // серия быстрых изменений схлопывается в один пересчёт расписания).
+    queueDueNotificationSync();
+    return true;
+  };
+
+  const matchesAthleteFilter = (t: CoachTask): boolean => {
+    if (athleteFilter === 'all') return true;
+    if (athleteFilter === 'none') return !t.athleteId;
+    return t.athleteId === athleteFilter;
   };
 
   const grid = useMemo(() => buildCoachMonthGrid(cursor.year, cursor.month, today), [cursor, today]);
@@ -446,9 +485,9 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       query,
       includeDone: smart === 'done' ? true : showDone,
       today,
-    });
+    }).filter(matchesAthleteFilter);
     return sortBy === 'smart' ? base : sortCoachTasksBy(base, sortBy);
-  }, [store, smart, selected, filterList, filterPriority, filterTags, query, showDone, sortBy, today]);
+  }, [store, smart, selected, filterList, filterPriority, filterTags, query, showDone, sortBy, today, athleteFilter]);
   const listChipCounts = useMemo(() => {
     // Счётчик списка — по текущему дню/умному списку, а не по всем дням:
     // иначе цифра на чипе не совпадает с тем, что видно после нажатия.
@@ -461,11 +500,11 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       query,
       includeDone: smart === 'done' ? true : showDone,
       today,
-    });
+    }).filter(matchesAthleteFilter);
     const out = { all: base.length, inbox: 0, training: 0, health: 0, work: 0, personal: 0 };
     for (const t of base) out[coachTaskList(t)] += 1;
     return out;
-  }, [store, smart, selected, filterPriority, filterTags, query, showDone, today]);
+  }, [store, smart, selected, filterPriority, filterTags, query, showDone, today, athleteFilter]);
   // Прогресс не должен зависеть от «скрыть сделанные»: иначе две закрытые
   // задачи дают «0/5 сделано». Считаем по тем же фильтрам, но со всеми.
   const scopeProgress = useMemo(() => {
@@ -479,9 +518,9 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       query,
       includeDone: true,
       today,
-    });
+    }).filter(matchesAthleteFilter);
     return { done: all.filter((t) => t.done).length, total: all.length };
-  }, [store, smart, selected, filterList, filterPriority, filterTags, query, today]);
+  }, [store, smart, selected, filterList, filterPriority, filterTags, query, today, athleteFilter]);
   // Сколько задач в этой области прячет именно фильтр (а не «сделано»):
   // пустой экран не должен притворяться «на этот день задач нет».
   const unfilteredTotal = useMemo(
@@ -492,11 +531,15 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
         to: smart === 'all' ? selected : undefined,
         includeDone: true,
         today,
-      }).length,
-    [store, smart, selected, today],
+      }).filter(matchesAthleteFilter).length,
+    [store, smart, selected, today, athleteFilter],
   );
   const filtersActive =
-    filterList !== 'all' || filterPriority !== 'all' || filterTags.length > 0 || query.trim().length > 0;
+    filterList !== 'all' ||
+    filterPriority !== 'all' ||
+    filterTags.length > 0 ||
+    query.trim().length > 0 ||
+    athleteFilter !== 'all';
   const hiddenByFilters = filtersActive ? Math.max(0, unfilteredTotal - scopeProgress.total) : 0;
   // Тег-чип должен быть кликабельным не в пустоту: считаем теги только по
   // текущему дню/умному списку (остальные фильтры не учитываем, иначе чипы
@@ -508,9 +551,9 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       to: smart === 'all' ? selected : undefined,
       includeDone: smart === 'done' ? true : showDone,
       today,
-    });
+    }).filter(matchesAthleteFilter);
     return collectCoachTags({ version: 1, items: base }, { includeDone: true });
-  }, [store, smart, selected, showDone, today]);
+  }, [store, smart, selected, showDone, today, athleteFilter]);
   // Активный тег может исчезнуть из видимого дня — тогда его чип с нулём
   // всё равно показываем, иначе фильтр «залипает» без кнопки сброса.
   const tagChips = useMemo(() => {
@@ -527,13 +570,16 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
           s.id,
           // «Все» в этом планёре — выбранный день, поэтому и счётчик дневной:
           // общий счётчик по всем дням не совпадал бы со списком под чипом.
-          s.id === 'all'
-            ? filterCoachTasks(store, { from: selected, to: selected, includeDone: showDone, today }).length
-            : // Счётчик чипа честный: скрытые сделанные не считаются, кроме «Сделано».
-              countSmartList(store, s.id, today, { includeDone: s.id === 'done' || showDone }),
+          filterCoachTasks(store, {
+            smart: s.id === 'all' ? undefined : s.id,
+            from: s.id === 'all' ? selected : undefined,
+            to: s.id === 'all' ? selected : undefined,
+            includeDone: s.id === 'done' || showDone,
+            today,
+          }).filter(matchesAthleteFilter).length,
         ]),
       ) as Record<CoachSmartListId, number>,
-    [store, today, selected, showDone],
+    [store, today, selected, showDone, athleteFilter],
   );
   const stats = useMemo(() => coachPlannerStats(store, today), [store, today]);
   const overdue = useMemo(() => overdueCoachTasks(store, today), [store, today]);
@@ -639,11 +685,12 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     const nextList = parsed.list ?? list;
     const nextPriority = parsed.priority ?? priority;
     const nextTags = parsed.tags;
+    const nextAthleteId = athleteId || null;
     const res = addCoachTask(store, {
       title: parsed.title,
       date: targetDate,
-      time: time || parsed.time || null,
-      athleteId: athleteId || null,
+      time: parsed.time || time || null,
+      athleteId: nextAthleteId,
       priority: nextPriority,
       repeat: useRepeat,
       repeatDays:
@@ -669,7 +716,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       setError(`Лимит ${COACH_PLANNER_MAX} задач. Удалите старые — планёр не стирает их сам.`);
       return;
     }
-    apply(res.store);
+    if (!apply(res.store)) return;
     setTitle('');
     setTime('');
     setError(null);
@@ -688,6 +735,10 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     // И активные фильтры другого списка/приоритета/поиска тоже не должны её прятать.
     if (filterList !== 'all' && filterList !== nextList) setFilterList('all');
     if (filterPriority !== 'all' && filterPriority !== nextPriority) setFilterPriority('all');
+    if (athleteFilter !== 'all') {
+      const visible = athleteFilter === 'none' ? !nextAthleteId : nextAthleteId === athleteFilter;
+      if (!visible) setAthleteFilter('all');
+    }
     if (query.trim()) {
       const needle = query.trim().toLowerCase();
       const hay = [parsed.title, parsed.note, nextTags.join(' ')].join(' ').toLowerCase();
@@ -705,14 +756,15 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     setRepeat('none');
     setRepeatDays([]);
     setRepeatInterval(COACH_REPEAT_INTERVAL_DEFAULT);
-    setAthleteId(initialAthleteId && athletes.some((a) => a.id === initialAthleteId) ? initialAthleteId : '');
+    const initial = normalizeAthleteIdProp(initialAthleteId);
+    setAthleteId(initial && athletes.some((a) => a.id === initial) ? initial : '');
   };
 
   const askDelete = (id: string) => {
     if (confirmDeleteId === id) {
       const victim = store.items.find((t) => t.id === id) ?? null;
+      if (!apply(removeCoachTask(store, id))) return;
       if (victim) setLastDeleted(victim);
-      apply(removeCoachTask(store, id));
       setConfirmDeleteId(null);
       return;
     }
@@ -728,7 +780,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       return;
     }
     const back = lastDeleted;
-    apply(next);
+    if (!apply(next)) return;
     setLastDeleted(null);
     setError(null);
     // Задачу вернули в её день: показываем его, иначе «Вернуть» выглядит как no-op.
@@ -789,6 +841,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     setFilterPriority('all');
     setFilterTags([]);
     setQuery('');
+    setAthleteFilter('all');
   };
 
   /** Сохранённый фильтр подсвечиваем, только если экран действительно совпадает. */
@@ -838,14 +891,13 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     const index = list.findIndex((x) => x.id === t.id);
     const target = index + direction;
     if (index < 0 || target < 0 || target >= list.length) return;
+    const next =
+      direction === -1
+        ? reorderCoachTasks(store, t.id, list[index - 1].id)
+        : reorderCoachTasks(store, t.id, list[index + 2] ? list[index + 2].id : null);
+    if (!apply(next)) return;
     // Иначе при сортировке «по названию» нажатие выглядело бы как «ничего не произошло».
     setSortBy('manual');
-    if (direction === -1) {
-      apply(reorderCoachTasks(store, t.id, list[index - 1].id));
-      return;
-    }
-    const after = list[index + 2];
-    apply(reorderCoachTasks(store, t.id, after ? after.id : null));
   };
 
   const openDetails = (t: CoachTask) => {
@@ -889,11 +941,11 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     const nextStore = skipCoachRepeat(updated, detailId);
     if (nextStore === updated) {
       // Сдвинуть нечего (например, повтор снят в черновике) — сохраняем правки.
-      apply(updated);
+      if (!apply(updated)) return;
       return;
     }
     const moved = nextStore.items.find((t) => t.id === detailId);
-    apply(nextStore);
+    if (!apply(nextStore)) return;
     closeDetails();
     // Задача не должна «исчезнуть»: показываем день, куда она уехала.
     if (moved) selectIso(moved.date);
@@ -929,12 +981,16 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     }
     const movedToAnotherDay = draft.date !== detailTask.date;
     const saved = next.items.find((t) => t.id === detailId);
-    apply(next);
+    if (!apply(next)) return;
     setError(null);
     // Правка не должна «терять» задачу под фильтром, который её больше не показывает.
     if (saved) {
       if (filterList !== 'all' && filterList !== coachTaskList(saved)) setFilterList('all');
       if (filterPriority !== 'all' && filterPriority !== coachTaskPriority(saved)) setFilterPriority('all');
+      if (athleteFilter !== 'all') {
+        const visible = athleteFilter === 'none' ? !saved.athleteId : saved.athleteId === athleteFilter;
+        if (!visible) setAthleteFilter('all');
+      }
       if (query.trim()) {
         const needle = query.trim().toLowerCase();
         const hay = [saved.title, saved.note ?? '', coachTaskTags(saved).join(' ')].join(' ').toLowerCase();
@@ -956,7 +1012,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     if (!detailId) return;
     const clean = subtaskDraft.trim();
     if (!clean) return;
-    apply(addCoachSubtask(store, detailId, clean));
+    if (!apply(addCoachSubtask(store, detailId, clean))) return;
     setSubtaskDraft('');
   };
 
@@ -977,7 +1033,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       setDetailError(`Не удалось дублировать: лимит ${COACH_PLANNER_MAX} задач.`);
       return;
     }
-    apply(next);
+    if (!apply(next)) return;
     setError(null);
     setDetailError(null);
     // Копию обычно переименовывают — открываем её вместо оригинала.
@@ -1549,6 +1605,28 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
           })}
         </div>
 
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
+          <span style={{ fontSize: 10.5, color: colors.textSubtle }}>Атлет:</span>
+          <select
+            value={athleteFilter}
+            onChange={(e) => setAthleteFilter(e.target.value)}
+            aria-label="Фильтр задач по атлету"
+            data-planner="athlete-filter"
+            style={{ ...inputStyle, minHeight: 36, flex: '0 1 auto' }}
+          >
+            <option value="all">Все атлеты</option>
+            <option value="none">Без атлета</option>
+            {athleteFilter !== 'all' && athleteFilter !== 'none' && !athletes.some((a) => a.id === athleteFilter) && (
+              <option value={athleteFilter}>{nameOf(athleteFilter)}</option>
+            )}
+            {athletes.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
         {tagChips.length > 0 && (
           <div
             style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}
@@ -1918,6 +1996,25 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             {smart === 'all' && dayAgenda.length > 0 ? ` · ${dayAgenda.length} из приложения` : ''}
           </div>
         </div>
+
+        {error === PLANNER_STORAGE_FAIL && (
+          <div
+            data-planner="error"
+            role="alert"
+            style={{
+              marginTop: 8,
+              padding: '6px 10px',
+              borderRadius: 10,
+              border: '1px solid rgba(239,68,68,0.35)',
+              background: 'rgba(239,68,68,0.10)',
+              fontSize: 11.5,
+              color: '#fecaca',
+              lineHeight: 1.45,
+            }}
+          >
+            {error}
+          </div>
+        )}
 
         {lastDeleted && (
           <div
@@ -2884,7 +2981,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
               Следующее вхождение появится после закрытия этой задачи — планёр не создаёт будущие серии заранее.
             </div>
           )}
-          {error && (
+          {error && error !== PLANNER_STORAGE_FAIL && (
             <div role="alert" data-planner="error" style={{ fontSize: 12, color: colors.danger }}>
               {error}
             </div>
@@ -2998,8 +3095,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                     type="button"
                     onClick={() => {
                       // Только по явному нажатию: автопереноса просроченных нет.
-                      apply(moveCoachTask(store, t.id, today));
-                      selectIso(today);
+                      if (apply(moveCoachTask(store, t.id, today))) selectIso(today);
                     }}
                     data-planner="overdue-today"
                     data-task-id={t.id}

@@ -46,8 +46,7 @@ import {
   type SuppTimingMeal,
 } from '../../ui/screens/NutritionScreen_parts/IndividualPlan/planner-supplement-timing.engine';
 import { generateLabSchedule } from '../labs-schedule.engine';
-import { PHARMA_DB } from '../../core/pharma-database';
-import { PEPTIDE_DB } from '../peptide-calculator.engine';
+import { isKnownPharmaOrPeptideId } from '../../data/pharma-cart-ids';
 import type { CourseEntry } from '../../core/types';
 
 export const AGENDA_SOURCES_KEY = 'he_coach_planner_sources';
@@ -1092,10 +1091,11 @@ function isPharmaCartItem(item: JsonRecord): boolean {
   const rawId = text(item.id, 80);
   if (!rawId) return false;
   // Реальные экраны фармы/пептидов кладут в supportCart только {id,name,dose,timing}
-  // без category — узнаём вещество по боевому каталогу (PHARMA_DB / PEPTIDE_DB).
-  if (Object.prototype.hasOwnProperty.call(PHARMA_DB, rawId)) return true;
-  if (Object.prototype.hasOwnProperty.call(PEPTIDE_DB, rawId)) return true;
+  // без category — узнаём вещество по лёгкому индексу id (без статического
+  // импорта тяжёлых PHARMA_DB/PEPTIDE_DB в чанк календаря).
+  if (isKnownPharmaOrPeptideId(rawId)) return true;
   const id = rawId.toLowerCase();
+  if (isKnownPharmaOrPeptideId(id)) return true;
   return id.startsWith('pharma_') || id.includes('injection');
 }
 

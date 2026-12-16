@@ -15,6 +15,7 @@ import {
   addCoachAthlete,
   allCoachSections,
   coachActiveAthlete,
+  coachLocalDayOf,
   coachStatusCounts,
   coachSummary,
   emptyCoachState,
@@ -80,7 +81,14 @@ describe('атлеты: добавление', () => {
 
   it('первый атлет становится активным, разделы наследуются от режима', () => {
     const base = setCoachEnabled(emptyCoachState(), true);
-    const r = addCoachAthlete(base, { name: '  Иван  ', age: '28', weightKg: '82,5', heightCm: 180, direction: 'Пауэрлифтинг', goal: 'Присед 200' });
+    const r = addCoachAthlete(base, {
+      name: '  Иван  ',
+      age: '28',
+      weightKg: '82,5',
+      heightCm: 180,
+      direction: 'Пауэрлифтинг',
+      goal: 'Присед 200',
+    });
     expect(r.error).toBeNull();
     expect(r.athlete?.name).toBe('Иван');
     expect(r.athlete?.age).toBe(28);
@@ -112,6 +120,18 @@ describe('атлеты: добавление', () => {
     const r = addCoachAthlete(emptyCoachState(), { name: 'Тест', sex: 'other' });
     expect(r.athlete?.sex).toBe('unspecified');
   });
+
+  it('startedAt по умолчанию — локальный день момента, а не UTC-срез', () => {
+    // В любом ненулевом TZ выбираем местное время у границы суток, где UTC-день другой.
+    const offsetMin = new Date(2026, 10, 4).getTimezoneOffset();
+    const local = offsetMin < 0 ? new Date(2026, 10, 4, 0, 30) : new Date(2026, 10, 4, 23, 30);
+    const now = local.toISOString();
+    const r = addCoachAthlete(emptyCoachState(), { name: 'Ночной' }, { id: 'a1', now });
+    expect(coachLocalDayOf(now)).toBe('2026-11-04');
+    expect(r.athlete?.startedAt).toBe('2026-11-04');
+    expect(coachLocalDayOf('2026-11-04')).toBe('2026-11-04');
+    expect(coachLocalDayOf(null)).toBeNull();
+  });
 });
 
 describe('атлеты: правка и удаление', () => {
@@ -136,7 +156,7 @@ describe('атлеты: правка и удаление', () => {
     s = addCoachAthlete(s, { name: 'Пётр' }, { id: 'a2', now: NOW }).state;
     s = setActiveCoachAthlete(s, 'a2');
     s = removeCoachAthlete(s, 'a2');
-    expect(s.athletes.map(a => a.id)).toEqual(['a1']);
+    expect(s.athletes.map((a) => a.id)).toEqual(['a1']);
     expect(s.activeAthleteId).toBeNull();
     expect(coachActiveAthlete(s)).toBeNull();
   });
@@ -186,7 +206,7 @@ describe('хранение и терпимость', () => {
       ],
     });
     const s = parseCoachState(raw);
-    expect(s.athletes.map(a => a.name)).toEqual(['Иван']);
+    expect(s.athletes.map((a) => a.name)).toEqual(['Иван']);
     expect(s.activeAthleteId).toBeNull();
     expect(s.sections).toEqual(['training']);
   });
@@ -202,13 +222,22 @@ describe('хранение и терпимость', () => {
     const map = new Map<string, string>();
     const storage = {
       getItem: (k: string) => map.get(k) ?? null,
-      setItem: (k: string, v: string) => { map.set(k, v); },
+      setItem: (k: string, v: string) => {
+        map.set(k, v);
+      },
     };
     const s = withAthlete('Иван', 'a1');
     writeCoachState(storage, s);
     expect(readCoachState(storage).athletes[0].name).toBe('Иван');
     expect(readCoachState(null).athletes).toEqual([]);
-    const throwing = { getItem: () => { throw new Error('boom'); }, setItem: () => { throw new Error('quota'); } };
+    const throwing = {
+      getItem: () => {
+        throw new Error('boom');
+      },
+      setItem: () => {
+        throw new Error('quota');
+      },
+    };
     expect(readCoachState(throwing).athletes).toEqual([]);
     expect(() => writeCoachState(throwing, s)).not.toThrow();
   });
@@ -334,7 +363,9 @@ describe('карточка v2: статус, группа, метки, конт�
     const storage = new Map<string, string>();
     const fake = {
       getItem: (k: string) => storage.get(k) ?? null,
-      setItem: (k: string, v: string) => { storage.set(k, v); },
+      setItem: (k: string, v: string) => {
+        storage.set(k, v);
+      },
     };
     let s = withAthlete('Иван', 'a1');
     s = setCoachAthleteStatus(s, 'a1', 'archived', { now: NOW });

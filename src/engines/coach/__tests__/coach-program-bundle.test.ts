@@ -39,8 +39,12 @@ function makeStorage(seed: Record<string, string> = {}) {
   return {
     map,
     getItem: (k: string) => map.get(k) ?? null,
-    setItem: (k: string, v: string) => { map.set(k, v); },
-    removeItem: (k: string) => { map.delete(k); },
+    setItem: (k: string, v: string) => {
+      map.set(k, v);
+    },
+    removeItem: (k: string) => {
+      map.delete(k);
+    },
   };
 }
 
@@ -68,7 +72,7 @@ describe('сбор программы', () => {
       [toPhysicalKey(sid, 'he_labs_log')]: JSON.stringify([{ secret: true }]),
     });
     const bundle = collectProgramBundle(storage, sid, { createdAt: NOW });
-    expect(Object.keys(bundle.keys).sort()).toEqual([BB, DESIGN, PL].filter(k => k in bundle.keys).sort());
+    expect(Object.keys(bundle.keys).sort()).toEqual([BB, DESIGN, PL].filter((k) => k in bundle.keys).sort());
     expect(bundle.keys[PL]).toContain('присед');
     expect(JSON.stringify(bundle)).not.toContain('вес и самочувствие');
     expect(bundle.sourceSpaceId).toBe(sid);
@@ -78,6 +82,22 @@ describe('сбор программы', () => {
     const storage = makeStorage({ [PL]: '{"a":1}' });
     const bundle = collectProgramBundle(storage, 'home', { createdAt: NOW });
     expect(bundle.keys[PL]).toBe('{"a":1}');
+  });
+
+  it('собирает актуальные планы ТА/стронга и армрестлинга', () => {
+    const sid = 'asp_a1';
+    const ss = JSON.stringify({ id: 'ss1', weeksData: [] });
+    const arm = JSON.stringify({ plan: { weeks: [] } });
+    const storage = makeStorage({
+      [toPhysicalKey(sid, 'he_strength_sport_plan_v1')]: ss,
+      [toPhysicalKey(sid, 'he_arm_plan_saved')]: arm,
+    });
+    const bundle = collectProgramBundle(storage, sid, { createdAt: NOW });
+    expect(bundle.keys['he_strength_sport_plan_v1']).toBe(ss);
+    expect(bundle.keys['he_arm_plan_saved']).toBe(arm);
+    const parts = describeProgramBundle(bundle).parts;
+    expect(parts).toContain('Текущий план ТА/стронга');
+    expect(parts).toContain('Текущий план армрестлинга');
   });
 
   it('пустое пространство даёт пустой набор, а не выдумку', () => {
@@ -99,13 +119,19 @@ describe('проверка файла программы', () => {
     expect(normalizeProgramBundle(null).error).toBe('not-object');
     expect(normalizeProgramBundle([]).error).toBe('not-object');
     expect(normalizeProgramBundle({ app: 'other', kind: 'coach-program', version: 1, keys: {} }).error).toBe('kind');
-    expect(normalizeProgramBundle({ app: 'bodybuildhealth', kind: 'coach-program', version: 99, keys: {} }).error).toBe('version');
-    expect(normalizeProgramBundle({ app: 'bodybuildhealth', kind: 'coach-program', version: 1, keys: {} }).error).toBe('empty');
+    expect(normalizeProgramBundle({ app: 'bodybuildhealth', kind: 'coach-program', version: 99, keys: {} }).error).toBe(
+      'version',
+    );
+    expect(normalizeProgramBundle({ app: 'bodybuildhealth', kind: 'coach-program', version: 1, keys: {} }).error).toBe(
+      'empty',
+    );
   });
 
   it('не-PROGRAM ключи игнорируются, а не протаскиваются', () => {
     const r = normalizeProgramBundle({
-      app: 'bodybuildhealth', kind: 'coach-program', version: 1,
+      app: 'bodybuildhealth',
+      kind: 'coach-program',
+      version: 1,
       keys: { [PL]: '{"a":1}', he_diary_v2: '{"secret":1}' },
     });
     expect(r.error).toBeNull();
@@ -114,7 +140,9 @@ describe('проверка файла программы', () => {
 
   it('битое значение отклоняется: движки не должны «молча проглотить» выдачу', () => {
     const r = normalizeProgramBundle({
-      app: 'bodybuildhealth', kind: 'coach-program', version: 1,
+      app: 'bodybuildhealth',
+      kind: 'coach-program',
+      version: 1,
       keys: { [PL]: '{это не json' },
     });
     expect(r.error).toBe('value');
@@ -122,7 +150,9 @@ describe('проверка файла программы', () => {
 
   it('огромное значение отклоняется по потолку', () => {
     const r = normalizeProgramBundle({
-      app: 'bodybuildhealth', kind: 'coach-program', version: 1,
+      app: 'bodybuildhealth',
+      kind: 'coach-program',
+      version: 1,
       keys: { [PL]: JSON.stringify({ pad: 'x'.repeat(1_500_001) }) },
     });
     expect(r.error).toBe('size');
@@ -195,7 +225,11 @@ describe('выдача программы атлету', () => {
 describe('библиотека программ тренера', () => {
   it('сохранение, переименование, удаление', () => {
     let store = emptyCoachPrograms();
-    const add = addCoachProgram(store, { name: '  База 12 недель  ', bundle: makeBundle({ [PL]: '{"a":1}' }), sourceLabel: 'Иван' }, { id: 'p1', now: NOW });
+    const add = addCoachProgram(
+      store,
+      { name: '  База 12 недель  ', bundle: makeBundle({ [PL]: '{"a":1}' }), sourceLabel: 'Иван' },
+      { id: 'p1', now: NOW },
+    );
     expect(add.error).toBeNull();
     expect(add.template?.name).toBe('База 12 недель');
     store = add.store;
@@ -210,9 +244,17 @@ describe('библиотека программ тренера', () => {
   });
 
   it('пустое имя и дубль названия отклоняются', () => {
-    let store = addCoachProgram(emptyCoachPrograms(), { name: 'Одна', bundle: makeBundle({ [PL]: '{"a":1}' }) }, { id: 'p1', now: NOW }).store;
-    expect(addCoachProgram(store, { name: '   ', bundle: makeBundle({ [PL]: '{"a":1}' }) }, { id: 'p2', now: NOW }).error).toBe('name');
-    expect(addCoachProgram(store, { name: 'одна', bundle: makeBundle({ [PL]: '{"a":1}' }) }, { id: 'p2', now: NOW }).error).toBe('duplicate');
+    let store = addCoachProgram(
+      emptyCoachPrograms(),
+      { name: 'Одна', bundle: makeBundle({ [PL]: '{"a":1}' }) },
+      { id: 'p1', now: NOW },
+    ).store;
+    expect(
+      addCoachProgram(store, { name: '   ', bundle: makeBundle({ [PL]: '{"a":1}' }) }, { id: 'p2', now: NOW }).error,
+    ).toBe('name');
+    expect(
+      addCoachProgram(store, { name: 'одна', bundle: makeBundle({ [PL]: '{"a":1}' }) }, { id: 'p2', now: NOW }).error,
+    ).toBe('duplicate');
     expect(addCoachProgram(store, { name: 'Две', bundle: makeBundle({}) }, { id: 'p2', now: NOW }).error).toBe('empty');
     expect(store.items).toHaveLength(1);
   });
@@ -220,15 +262,27 @@ describe('библиотека программ тренера', () => {
   it('лимит библиотеки — технический и объясняется', () => {
     let store = emptyCoachPrograms();
     for (let i = 0; i < COACH_PROGRAMS_MAX; i++) {
-      store = addCoachProgram(store, { name: `Программа ${i}`, bundle: makeBundle({ [PL]: `{"i":${i}}` }) }, { id: `p${i}`, now: NOW }).store;
+      store = addCoachProgram(
+        store,
+        { name: `Программа ${i}`, bundle: makeBundle({ [PL]: `{"i":${i}}` }) },
+        { id: `p${i}`, now: NOW },
+      ).store;
     }
-    const over = addCoachProgram(store, { name: 'Лишняя', bundle: makeBundle({ [PL]: '{"i":-1}' }) }, { id: 'px', now: NOW });
+    const over = addCoachProgram(
+      store,
+      { name: 'Лишняя', bundle: makeBundle({ [PL]: '{"i":-1}' }) },
+      { id: 'px', now: NOW },
+    );
     expect(over.error).toBe('limit');
     expect(coachProgramErrorText('limit')).toContain(String(COACH_PROGRAMS_MAX));
   });
 
   it('счётчик выдач растёт только по факту', () => {
-    const store = addCoachProgram(emptyCoachPrograms(), { name: 'Одна', bundle: makeBundle({ [PL]: '{"a":1}' }) }, { id: 'p1', now: NOW }).store;
+    const store = addCoachProgram(
+      emptyCoachPrograms(),
+      { name: 'Одна', bundle: makeBundle({ [PL]: '{"a":1}' }) },
+      { id: 'p1', now: NOW },
+    ).store;
     const after = markCoachProgramIssued(store, 'p1', { now: '2026-11-06T10:00:00.000Z' });
     expect(after.items[0].issuedCount).toBe(1);
     expect(after.items[0].lastIssuedAt).toBe('2026-11-06T10:00:00.000Z');
@@ -236,7 +290,11 @@ describe('библиотека программ тренера', () => {
   });
 
   it('парсер терпим: мусор пропускается, валидные остаются', () => {
-    const good = addCoachProgram(emptyCoachPrograms(), { name: 'Живая', bundle: makeBundle({ [PL]: '{"a":1}' }) }, { id: 'p1', now: NOW }).template!;
+    const good = addCoachProgram(
+      emptyCoachPrograms(),
+      { name: 'Живая', bundle: makeBundle({ [PL]: '{"a":1}' }) },
+      { id: 'p1', now: NOW },
+    ).template!;
     const raw = JSON.stringify({
       version: 1,
       items: [
@@ -248,13 +306,17 @@ describe('библиотека программ тренера', () => {
       ],
     });
     const store = parseCoachPrograms(raw);
-    expect(store.items.map(t => t.name)).toEqual(['Живая']);
+    expect(store.items.map((t) => t.name)).toEqual(['Живая']);
     expect(parseCoachPrograms('{не json').items).toEqual([]);
     expect(parseCoachPrograms(null).items).toEqual([]);
   });
 
   it('сериализация переживает круг', () => {
-    const store = addCoachProgram(emptyCoachPrograms(), { name: 'Одна', bundle: makeBundle({ [BB]: '{"a":1}' }) }, { id: 'p1', now: NOW }).store;
+    const store = addCoachProgram(
+      emptyCoachPrograms(),
+      { name: 'Одна', bundle: makeBundle({ [BB]: '{"a":1}' }) },
+      { id: 'p1', now: NOW },
+    ).store;
     expect(parseCoachPrograms(serializeCoachPrograms(store)).items[0].bundle.keys[BB]).toBe('{"a":1}');
   });
 });

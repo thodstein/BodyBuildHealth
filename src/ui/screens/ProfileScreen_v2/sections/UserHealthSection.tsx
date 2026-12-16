@@ -3,14 +3,17 @@
  * Хронические заболевания, генетика, травмы + 8 системных подкарточек.
  * Использует PopupValueEditor для ввода значений через попап.
  */
-import React from 'react';
+import React, { useState } from 'react';
 import { useSectionState } from '../hooks/useSectionState';
 import { AccordionSection, FieldRow, PopupValueEditor, BoolChip, SliderInput, GroupHeader, colors } from '../ui';
 import { NativeIcon } from '../../../native/NativeIcons';
 import { localIsoDate } from '../../../../core/local-date';
 import { ruCount, RU_ENTRIES } from '../../../../engines/ru-plural';
 import {
-  CHRONIC_CONDITIONS_LIST, ALLERGEN_LIST, ORGAN_WEAKNESSES, GENETIC_POLYMORPHISMS,
+  CHRONIC_CONDITIONS_LIST,
+  ALLERGEN_LIST,
+  ORGAN_WEAKNESSES,
+  GENETIC_POLYMORPHISMS,
 } from '../../../../core/contraindications';
 
 const BP_STAGES = [
@@ -20,12 +23,38 @@ const BP_STAGES = [
   { id: 'hypertension2', label: 'Гипертония II' },
 ];
 const HCT_LEVELS = [
-  { id: 'none', label: 'Норма' }, { id: 'mild', label: 'Лёгкое' },
-  { id: 'moderate', label: 'Умеренное' }, { id: 'severe', label: 'Выраженное' },
+  { id: 'none', label: 'Норма' },
+  { id: 'mild', label: 'Лёгкое' },
+  { id: 'moderate', label: 'Умеренное' },
+  { id: 'severe', label: 'Выраженное' },
 ];
 const TRIGL = [
-  { id: 'normal', label: 'Норма' }, { id: 'high', label: 'Высокие' },
+  { id: 'normal', label: 'Норма' },
+  { id: 'high', label: 'Высокие' },
 ];
+
+export const INJURY_TYPES = [
+  { id: 'muscle', label: 'Мышца' },
+  { id: 'tendon', label: 'Сухожилие' },
+  { id: 'ligament', label: 'Связка' },
+  { id: 'joint', label: 'Сустав' },
+  { id: 'bone', label: 'Кость' },
+  { id: 'nerve', label: 'Нерв' },
+];
+export const INJURY_SIDES = [
+  { id: 'left', label: 'Левая' },
+  { id: 'right', label: 'Правая' },
+  { id: 'both', label: 'Обе' },
+];
+export const INJURY_LIMITS = [
+  { id: 'none', label: 'Нет' },
+  { id: 'mild', label: 'Лёгкое' },
+  { id: 'moderate', label: 'Умеренное' },
+  { id: 'severe', label: 'Сильное' },
+  { id: 'full_restriction', label: 'Полное' },
+];
+const injuryLabel = (opts: { id: string; label: string }[], id: unknown) =>
+  opts.find((o) => o.id === id)?.label || String(id ?? '');
 
 const SNP_LIST = [
   { id: 'COMT', label: 'COMT Val158Met' },
@@ -86,12 +115,29 @@ const HDL_OPTIONS = [
 ];
 
 const COMMON_INJURIES = [
-  'Поясница', 'Колено', 'Плечо', 'Локоть', 'Запястье',
-  'Шея', 'Бедро', 'Голеностоп', 'Бицепс', 'Трицепс',
+  'Поясница',
+  'Колено',
+  'Плечо',
+  'Локоть',
+  'Запястье',
+  'Шея',
+  'Бедро',
+  'Голеностоп',
+  'Бицепс',
+  'Трицепс',
 ];
 
 export const UserHealthSection: React.FC = React.memo(function UserHealthSection() {
   const [health, updateHealth] = useSectionState('health');
+  const [editInjury, setEditInjury] = useState<number | null>(null);
+  const injuries: any[] = Array.isArray(health.injuries) ? (health.injuries as any[]) : [];
+  const patchInjury = (idx: number, patch: Record<string, unknown>) => {
+    updateHealth({ injuries: injuries.map((it, j) => (j === idx ? { ...it, ...patch } : it)) as any });
+  };
+  const removeInjury = (idx: number) => {
+    updateHealth({ injuries: injuries.filter((_, j) => j !== idx) as any });
+    setEditInjury((cur) => (cur === idx ? null : cur != null && cur > idx ? cur - 1 : cur));
+  };
 
   return (
     <AccordionSection
@@ -104,9 +150,13 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
     >
       {/* Хронические заболевания */}
       <div style={{ marginBottom: 16 }}>
-        <GroupHeader icon={<NativeIcon name="alertTriangle" size={14} />} title="Хронические заболевания" color={colors.danger} />
+        <GroupHeader
+          icon={<NativeIcon name="alertTriangle" size={14} />}
+          title="Хронические заболевания"
+          color={colors.danger}
+        />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {CHRONIC_CONDITIONS_LIST.map(c => (
+          {CHRONIC_CONDITIONS_LIST.map((c) => (
             <BoolChip
               key={c.id}
               label={c.label}
@@ -114,9 +164,7 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
               onChange={() => {
                 const arr = Array.isArray(health.chronicConditions) ? health.chronicConditions : [];
                 updateHealth({
-                  chronicConditions: arr.includes(c.id)
-                    ? arr.filter(x => x !== c.id)
-                    : [...arr, c.id],
+                  chronicConditions: arr.includes(c.id) ? arr.filter((x) => x !== c.id) : [...arr, c.id],
                 });
               }}
               color={colors.danger}
@@ -129,14 +177,14 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
       <div style={{ marginBottom: 16 }}>
         <GroupHeader icon={<NativeIcon name="layers" size={14} />} title="Генетика (SNP)" color={colors.purple} />
         <FieldRow cols={2}>
-          {SNP_LIST.map(snp => (
+          {SNP_LIST.map((snp) => (
             <PopupValueEditor
               key={snp.id}
               label={snp.label}
               value={health.genetics?.[snp.id]}
               type="select"
               options={SNP_GENOTYPE_OPTIONS[snp.id] || []}
-              onChange={v => updateHealth({ genetics: { ...(health.genetics || {}), [snp.id]: v } })}
+              onChange={(v) => updateHealth({ genetics: { ...(health.genetics || {}), [snp.id]: v } })}
               placeholder="—"
             />
           ))}
@@ -144,15 +192,29 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
       </div>
 
       {/* Кардио */}
-      <div style={{ marginBottom: 14, padding: 13, borderRadius: 16, background: 'linear-gradient(180deg, rgba(239,68,68,0.10), rgba(239,68,68,0.03))', border: '1px solid rgba(239,68,68,0.22)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}>
-        <GroupHeader icon={<NativeIcon name="heart" size={14} />} title="Кардио" color={colors.danger} style={{ marginBottom: 11 }} />
+      <div
+        style={{
+          marginBottom: 14,
+          padding: 13,
+          borderRadius: 16,
+          background: 'linear-gradient(180deg, rgba(239,68,68,0.10), rgba(239,68,68,0.03))',
+          border: '1px solid rgba(239,68,68,0.22)',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+        }}
+      >
+        <GroupHeader
+          icon={<NativeIcon name="heart" size={14} />}
+          title="Кардио"
+          color={colors.danger}
+          style={{ marginBottom: 11 }}
+        />
         <FieldRow cols={3}>
           <PopupValueEditor
             label="Стадия АД"
             value={health.bpStage}
             type="select"
             options={BP_STAGES}
-            onChange={v => updateHealth({ bpStage: v as any })}
+            onChange={(v) => updateHealth({ bpStage: v as any })}
             placeholder="—"
           />
           <PopupValueEditor
@@ -160,7 +222,7 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
             value={health.hctElevation}
             type="select"
             options={HCT_LEVELS}
-            onChange={v => updateHealth({ hctElevation: v as any })}
+            onChange={(v) => updateHealth({ hctElevation: v as any })}
             placeholder="—"
           />
           <PopupValueEditor
@@ -168,8 +230,9 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
             value={health.heartRate}
             unit="уд/мин"
             type="number"
-            min={30} max={150}
-            onChange={v => updateHealth({ heartRate: v ?? undefined })}
+            min={30}
+            max={150}
+            onChange={(v) => updateHealth({ heartRate: v ?? undefined })}
             placeholder="—"
           />
           <PopupValueEditor
@@ -177,7 +240,7 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
             value={health.ldlElevation}
             type="select"
             options={LDL_OPTIONS}
-            onChange={v => updateHealth({ ldlElevation: v })}
+            onChange={(v) => updateHealth({ ldlElevation: v })}
             placeholder="—"
           />
           <PopupValueEditor
@@ -185,7 +248,7 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
             value={health.hdlLow === undefined ? undefined : health.hdlLow ? 'low' : 'normal'}
             type="select"
             options={HDL_OPTIONS}
-            onChange={v => updateHealth({ hdlLow: v === 'low' })}
+            onChange={(v) => updateHealth({ hdlLow: v === 'low' })}
             placeholder="—"
           />
           <PopupValueEditor
@@ -193,7 +256,7 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
             value={health.triglycerides}
             type="select"
             options={TRIGL}
-            onChange={v => updateHealth({ triglycerides: v as any })}
+            onChange={(v) => updateHealth({ triglycerides: v as any })}
             placeholder="—"
           />
         </FieldRow>
@@ -201,25 +264,69 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
           <BoolChip
             label="Сердечно-сосудистые в анамнезе"
             checked={health.previousCVD}
-            onChange={v => updateHealth({ previousCVD: v })}
+            onChange={(v) => updateHealth({ previousCVD: v })}
             color={colors.danger}
           />
           <BoolChip
             label="ССЗ в семье"
             checked={health.familyCVD}
-            onChange={v => updateHealth({ familyCVD: v })}
+            onChange={(v) => updateHealth({ familyCVD: v })}
             color={colors.danger}
           />
         </div>
       </div>
 
       {/* Неврология */}
-      <div style={{ marginBottom: 14, padding: 13, borderRadius: 16, background: 'linear-gradient(180deg, rgba(139,92,246,0.10), rgba(139,92,246,0.03))', border: '1px solid rgba(139,92,246,0.22)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}>
-        <GroupHeader icon={<NativeIcon name="zap" size={14} />} title="Неврология" color={colors.purple} style={{ marginBottom: 11 }} />
+      <div
+        style={{
+          marginBottom: 14,
+          padding: 13,
+          borderRadius: 16,
+          background: 'linear-gradient(180deg, rgba(139,92,246,0.10), rgba(139,92,246,0.03))',
+          border: '1px solid rgba(139,92,246,0.22)',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+        }}
+      >
+        <GroupHeader
+          icon={<NativeIcon name="zap" size={14} />}
+          title="Неврология"
+          color={colors.purple}
+          style={{ marginBottom: 11 }}
+        />
         <FieldRow cols={3}>
-          <SliderInput label="Дофамин (1-5)" value={health.dopamineScore} onChange={v => updateHealth({ dopamineScore: v })} min={1} max={5} color={colors.purple} direction="good" minLabel="апатия, ничего не радует" maxLabel="отличное настроение, интерес к жизни" />
-          <SliderInput label="Серотонин (1-5)" value={health.serotoninScore} onChange={v => updateHealth({ serotoninScore: v })} min={1} max={5} color={colors.purple} direction="good" minLabel="подавленность, тревожность" maxLabel="спокойствие, стабильное настроение" />
-          <SliderInput label="Агрессия (1-5)" value={health.aggressionScore} onChange={v => updateHealth({ aggressionScore: v })} min={1} max={5} color={colors.purple} direction="bad" minLabel="спокойный, сдержанный" maxLabel="вспыльчивый, легко завестись" />
+          <SliderInput
+            label="Дофамин (1-5)"
+            value={health.dopamineScore}
+            onChange={(v) => updateHealth({ dopamineScore: v })}
+            min={1}
+            max={5}
+            color={colors.purple}
+            direction="good"
+            minLabel="апатия, ничего не радует"
+            maxLabel="отличное настроение, интерес к жизни"
+          />
+          <SliderInput
+            label="Серотонин (1-5)"
+            value={health.serotoninScore}
+            onChange={(v) => updateHealth({ serotoninScore: v })}
+            min={1}
+            max={5}
+            color={colors.purple}
+            direction="good"
+            minLabel="подавленность, тревожность"
+            maxLabel="спокойствие, стабильное настроение"
+          />
+          <SliderInput
+            label="Агрессия (1-5)"
+            value={health.aggressionScore}
+            onChange={(v) => updateHealth({ aggressionScore: v })}
+            min={1}
+            max={5}
+            color={colors.purple}
+            direction="bad"
+            minLabel="спокойный, сдержанный"
+            maxLabel="вспыльчивый, легко завестись"
+          />
         </FieldRow>
         <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
           {[
@@ -228,12 +335,12 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
             { k: 'slowThinking', l: 'Замедленное мышление' },
             { k: 'headaches', l: 'Головные боли' },
             { k: 'weatherDependent', l: 'Метеозависимость' },
-          ].map(o => (
+          ].map((o) => (
             <BoolChip
               key={o.k}
               label={o.l}
               checked={!!(health as any)[o.k]}
-              onChange={v => updateHealth({ [o.k]: v } as any)}
+              onChange={(v) => updateHealth({ [o.k]: v } as any)}
               color={colors.purple}
             />
           ))}
@@ -241,8 +348,22 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
       </div>
 
       {/* ЖКТ */}
-      <div style={{ marginBottom: 14, padding: 13, borderRadius: 16, background: 'linear-gradient(180deg, rgba(52,211,153,0.10), rgba(52,211,153,0.03))', border: '1px solid rgba(52,211,153,0.22)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}>
-        <GroupHeader icon={<NativeIcon name="bowl" size={14} />} title="ЖКТ" color={colors.green} style={{ marginBottom: 11 }} />
+      <div
+        style={{
+          marginBottom: 14,
+          padding: 13,
+          borderRadius: 16,
+          background: 'linear-gradient(180deg, rgba(52,211,153,0.10), rgba(52,211,153,0.03))',
+          border: '1px solid rgba(52,211,153,0.22)',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+        }}
+      >
+        <GroupHeader
+          icon={<NativeIcon name="bowl" size={14} />}
+          title="ЖКТ"
+          color={colors.green}
+          style={{ marginBottom: 11 }}
+        />
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {[
             { k: 'bloating', l: 'Вздутие' },
@@ -252,12 +373,12 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
             { k: 'diagnosedIBS', l: 'СРК' },
             { k: 'enzymeSupport', l: 'Ферменты' },
             { k: 'probioticUse', l: 'Пробиотики' },
-          ].map(o => (
+          ].map((o) => (
             <BoolChip
               key={o.k}
               label={o.l}
               checked={!!(health as any)[o.k]}
-              onChange={v => updateHealth({ [o.k]: v } as any)}
+              onChange={(v) => updateHealth({ [o.k]: v } as any)}
               color={colors.green}
             />
           ))}
@@ -265,63 +386,274 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
       </div>
 
       {/* Психология */}
-      <div style={{ marginBottom: 14, padding: 13, borderRadius: 16, background: 'linear-gradient(180deg, rgba(236,72,153,0.10), rgba(236,72,153,0.03))', border: '1px solid rgba(236,72,153,0.22)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}>
-        <GroupHeader icon={<NativeIcon name="message" size={14} />} title="Психология" color={colors.pink} style={{ marginBottom: 11 }} />
+      <div
+        style={{
+          marginBottom: 14,
+          padding: 13,
+          borderRadius: 16,
+          background: 'linear-gradient(180deg, rgba(236,72,153,0.10), rgba(236,72,153,0.03))',
+          border: '1px solid rgba(236,72,153,0.22)',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+        }}
+      >
+        <GroupHeader
+          icon={<NativeIcon name="message" size={14} />}
+          title="Психология"
+          color={colors.pink}
+          style={{ marginBottom: 11 }}
+        />
         <FieldRow cols={3}>
-          <SliderInput label="Страх потери (1-5)" value={health.fearOfLoss} onChange={v => updateHealth({ fearOfLoss: v })} min={1} max={5} color={colors.pink} direction="bad" minLabel="нет страха потерять форму" maxLabel="постоянно боюсь потерять результаты" />
-          <SliderInput label="Одержимость зеркалом (1-5)" value={health.mirrorObsession} onChange={v => updateHealth({ mirrorObsession: v })} min={1} max={5} color={colors.pink} direction="bad" minLabel="не зациклен на внешности" maxLabel="постоянно смотрюсь в зеркало, недоволен" />
-          <SliderInput label="Апатия off-cycle (1-5)" value={health.apathyOffCycle} onChange={v => updateHealth({ apathyOffCycle: v })} min={1} max={5} color={colors.pink} direction="bad" minLabel="нормальное состояние без курса" maxLabel="сильная апатия, ничего не хочется" />
+          <SliderInput
+            label="Страх потери (1-5)"
+            value={health.fearOfLoss}
+            onChange={(v) => updateHealth({ fearOfLoss: v })}
+            min={1}
+            max={5}
+            color={colors.pink}
+            direction="bad"
+            minLabel="нет страха потерять форму"
+            maxLabel="постоянно боюсь потерять результаты"
+          />
+          <SliderInput
+            label="Одержимость зеркалом (1-5)"
+            value={health.mirrorObsession}
+            onChange={(v) => updateHealth({ mirrorObsession: v })}
+            min={1}
+            max={5}
+            color={colors.pink}
+            direction="bad"
+            minLabel="не зациклен на внешности"
+            maxLabel="постоянно смотрюсь в зеркало, недоволен"
+          />
+          <SliderInput
+            label="Апатия off-cycle (1-5)"
+            value={health.apathyOffCycle}
+            onChange={(v) => updateHealth({ apathyOffCycle: v })}
+            min={1}
+            max={5}
+            color={colors.pink}
+            direction="bad"
+            minLabel="нормальное состояние без курса"
+            maxLabel="сильная апатия, ничего не хочется"
+          />
         </FieldRow>
       </div>
 
       {/* ОДА */}
       <div style={{ marginBottom: 16 }}>
-        <GroupHeader icon={<NativeIcon name="move" size={14} />} title="Опорно-двигательный аппарат" color={colors.orange} />
+        <GroupHeader
+          icon={<NativeIcon name="move" size={14} />}
+          title="Опорно-двигательный аппарат"
+          color={colors.orange}
+        />
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
           {[
             { k: 'jointPain', l: 'Суставы' },
             { k: 'ligamentIssues', l: 'Связки' },
             { k: 'backPain', l: 'Поясница' },
             { k: 'cramps', l: 'Мышечные судороги' },
-          ].map(o => (
+          ].map((o) => (
             <BoolChip
               key={o.k}
               label={o.l}
               checked={!!(health as any)[o.k]}
-              onChange={v => updateHealth({ [o.k]: v } as any)}
+              onChange={(v) => updateHealth({ [o.k]: v } as any)}
             />
           ))}
         </div>
-        <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.8px', color: 'rgba(255,255,255,0.55)', marginBottom: 8 }}>ТРАВМЫ</div>
+        <div
+          style={{
+            fontSize: 10.5,
+            fontWeight: 800,
+            letterSpacing: '0.8px',
+            color: 'rgba(255,255,255,0.55)',
+            marginBottom: 8,
+          }}
+        >
+          ТРАВМЫ
+        </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-          {(Array.isArray(health.injuries) ? health.injuries : []).filter(Boolean).map((inj, i) => (
-            <span key={i} style={{
-              padding: '8px 8px 8px 14px', borderRadius: 999, fontSize: 12, fontWeight: 700,
-              background: 'linear-gradient(135deg, rgba(245,158,11,0.22), rgba(245,158,11,0.08))', color: '#fff',
-              border: '1px solid rgba(245,158,11,0.4)', display: 'flex', alignItems: 'center', gap: 8,
-              boxShadow: '0 4px 14px rgba(245,158,11,0.2)', minHeight: 44,
-            }}>
-              {inj?.location || '—'}
-              <span
-                onClick={() => updateHealth({ injuries: (Array.isArray(health.injuries) ? health.injuries : []).filter((_, j) => j !== i) })}
-                role="button" aria-label={`Убрать травму ${inj?.location || ''}`} tabIndex={0}
-                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); updateHealth({ injuries: (Array.isArray(health.injuries) ? health.injuries : []).filter((_, j) => j !== i) }); } }}
-                style={{ cursor: 'pointer', width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.3)', fontSize: 12 }}>✕</span>
+          {injuries.filter(Boolean).map((inj, i) => (
+            <span
+              key={inj?.id || i}
+              data-injury-chip={inj?.location || ''}
+              style={{
+                padding: '4px 4px 4px 8px',
+                borderRadius: 999,
+                fontSize: 12,
+                fontWeight: 700,
+                background: 'linear-gradient(135deg, rgba(245,158,11,0.22), rgba(245,158,11,0.08))',
+                color: '#fff',
+                border: `1px solid ${editInjury === i ? 'rgba(245,158,11,0.85)' : 'rgba(245,158,11,0.4)'}`,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                boxShadow: '0 4px 14px rgba(245,158,11,0.2)',
+                minHeight: 44,
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setEditInjury(editInjury === i ? null : i)}
+                aria-expanded={editInjury === i}
+                aria-label={`Изменить травму ${inj?.location || ''}`}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#fff',
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  minHeight: 44,
+                  padding: '0 6px',
+                  textAlign: 'left',
+                }}
+              >
+                {inj?.location || '—'} · боль {inj?.painLevel ?? 0}/10 · {injuryLabel(INJURY_SIDES, inj?.side)}
+              </button>
+              <button
+                type="button"
+                onClick={() => removeInjury(i)}
+                aria-label={`Убрать травму ${inj?.location || ''}`}
+                style={{
+                  cursor: 'pointer',
+                  width: 44,
+                  height: 44,
+                  border: 'none',
+                  borderRadius: '50%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  background: 'rgba(0,0,0,0.3)',
+                  color: '#fff',
+                  fontSize: 12,
+                  flexShrink: 0,
+                }}
+              >
+                ✕
+              </button>
             </span>
           ))}
         </div>
+        {editInjury !== null && injuries[editInjury] && (
+          <div
+            data-injury-editor={injuries[editInjury]?.location || 'injury'}
+            style={{
+              marginBottom: 10,
+              padding: 12,
+              borderRadius: 14,
+              background: 'rgba(245,158,11,0.08)',
+              border: '1px solid rgba(245,158,11,0.3)',
+            }}
+          >
+            <FieldRow cols={2}>
+              <PopupValueEditor
+                label="Сила боли"
+                value={injuries[editInjury]?.painLevel ?? 0}
+                unit="/10"
+                type="number"
+                min={0}
+                max={10}
+                onChange={(v) => patchInjury(editInjury, { painLevel: v ?? 0 })}
+              />
+              <PopupValueEditor
+                label="Тип травмы"
+                value={injuries[editInjury]?.type}
+                type="select"
+                options={INJURY_TYPES}
+                onChange={(v) => patchInjury(editInjury, { type: v })}
+                placeholder="—"
+              />
+              <PopupValueEditor
+                label="Сторона"
+                value={injuries[editInjury]?.side}
+                type="select"
+                options={INJURY_SIDES}
+                onChange={(v) => patchInjury(editInjury, { side: v })}
+                placeholder="—"
+              />
+              <PopupValueEditor
+                label="Ограничение движений"
+                value={injuries[editInjury]?.movementLimit}
+                type="select"
+                options={INJURY_LIMITS}
+                onChange={(v) => patchInjury(editInjury, { movementLimit: v })}
+                placeholder="—"
+              />
+              <PopupValueEditor
+                label="Заметка"
+                value={injuries[editInjury]?.notes}
+                type="text"
+                onChange={(v) => patchInjury(editInjury, { notes: v })}
+                placeholder="Например: после жима 03.12"
+              />
+            </FieldRow>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 6 }}>
+              <BoolChip
+                label="Хроническая"
+                checked={!!injuries[editInjury]?.chronic}
+                onChange={(v) => patchInjury(editInjury, { chronic: v })}
+                color={colors.warning}
+              />
+              <button
+                type="button"
+                onClick={() => setEditInjury(null)}
+                style={{
+                  minHeight: 44,
+                  padding: '8px 14px',
+                  borderRadius: 12,
+                  border: '1px solid rgba(255,255,255,0.16)',
+                  background: 'rgba(255,255,255,0.06)',
+                  color: '#fff',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Готово
+              </button>
+            </div>
+          </div>
+        )}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {COMMON_INJURIES.filter(loc => !(Array.isArray(health.injuries) ? health.injuries : []).some(i => i?.location === loc)).map(loc => (
+          {COMMON_INJURIES.filter(
+            (loc) => !(Array.isArray(health.injuries) ? health.injuries : []).some((i) => i?.location === loc),
+          ).map((loc) => (
             <button
               key={loc}
-              onClick={() => updateHealth({ injuries: [...(Array.isArray(health.injuries) ? health.injuries : []), { id: 'inj_' + Date.now(), location: loc, type: 'muscle', painLevel: 3, movementLimit: 'mild', side: 'both', chronic: false, date: localIsoDate() }] })}
+              onClick={() =>
+                updateHealth({
+                  injuries: [
+                    ...(Array.isArray(health.injuries) ? health.injuries : []),
+                    {
+                      id: 'inj_' + Date.now(),
+                      location: loc,
+                      // Нейтральные значения: детали (боль/тип/сторона/ограничение)
+                      // задаёт пользователь в редакторе травмы, а не выдуманный стаб.
+                      type: 'muscle',
+                      painLevel: 0,
+                      movementLimit: 'none',
+                      side: 'both',
+                      chronic: false,
+                      date: localIsoDate(),
+                    },
+                  ],
+                })
+              }
               className="pf-inj-add"
               style={{
-                padding: '10px 14px', borderRadius: 999, fontSize: 12, fontWeight: 600,
-                background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.65)',
-                border: '1px dashed rgba(255,255,255,0.18)', cursor: 'pointer', minHeight: 44,
+                padding: '10px 14px',
+                borderRadius: 999,
+                fontSize: 12,
+                fontWeight: 600,
+                background: 'rgba(255,255,255,0.04)',
+                color: 'rgba(255,255,255,0.65)',
+                border: '1px dashed rgba(255,255,255,0.18)',
+                cursor: 'pointer',
+                minHeight: 44,
               }}
-            >+ {loc}</button>
+            >
+              + {loc}
+            </button>
           ))}
         </div>
       </div>
@@ -336,12 +668,12 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
             { k: 'pastHctSpike', l: 'Скачок гематокрита' },
             { k: 'pastLiverIssues', l: 'Проблемы с печенью' },
             { k: 'pastKidneyIssues', l: 'Проблемы с почками' },
-          ].map(o => (
+          ].map((o) => (
             <BoolChip
               key={o.k}
               label={o.l}
               checked={!!(health as any)[o.k]}
-              onChange={v => updateHealth({ [o.k]: v } as any)}
+              onChange={(v) => updateHealth({ [o.k]: v } as any)}
             />
           ))}
         </div>
@@ -354,12 +686,12 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
           {[
             { k: 'bleedingGums', l: 'Кровоточат дёсны' },
             { k: 'looseTeeth', l: 'Шатаются зубы' },
-          ].map(o => (
+          ].map((o) => (
             <BoolChip
               key={o.k}
               label={o.l}
               checked={!!(health as any)[o.k]}
-              onChange={v => updateHealth({ [o.k]: v } as any)}
+              onChange={(v) => updateHealth({ [o.k]: v } as any)}
             />
           ))}
         </div>
@@ -367,37 +699,52 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
 
       {/* Токсическая нагрузка */}
       <div style={{ marginBottom: 16 }}>
-        <GroupHeader icon={<NativeIcon name="alertTriangle" size={14} />} title="Токсическая нагрузка" color={colors.warning} />
+        <GroupHeader
+          icon={<NativeIcon name="alertTriangle" size={14} />}
+          title="Токсическая нагрузка"
+          color={colors.warning}
+        />
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <BoolChip
             label="Вредная работа"
             checked={health.hazardousWork}
-            onChange={v => updateHealth({ hazardousWork: v })}
+            onChange={(v) => updateHealth({ hazardousWork: v })}
           />
           <BoolChip
             label="Регулярный приём НПВС"
             checked={health.regularNSAIDs}
-            onChange={v => updateHealth({ regularNSAIDs: v })}
+            onChange={(v) => updateHealth({ regularNSAIDs: v })}
           />
         </div>
       </div>
 
       {/* Аллергии и исключения */}
       <div>
-        <GroupHeader icon={<NativeIcon name="pill" size={14} />} title="Аллергии на лекарства и исключения" color={colors.pink} />
+        <GroupHeader
+          icon={<NativeIcon name="pill" size={14} />}
+          title="Аллергии на лекарства и исключения"
+          color={colors.pink}
+        />
         <FieldRow cols={2}>
           <PopupValueEditor
             label="Аллергия на лекарства"
             value={health.drugAllergies}
             type="text"
-            onChange={v => updateHealth({ drugAllergies: v })}
+            onChange={(v) => updateHealth({ drugAllergies: v })}
             placeholder="пенициллин, аспирин..."
           />
           <PopupValueEditor
             label="Исключить БАДы (код)"
             value={(health.excludedSupplements || []).join(', ')}
             type="text"
-            onChange={v => updateHealth({ excludedSupplements: String(v).split(',').map(x => x.trim()).filter(Boolean) })}
+            onChange={(v) =>
+              updateHealth({
+                excludedSupplements: String(v)
+                  .split(',')
+                  .map((x) => x.trim())
+                  .filter(Boolean),
+              })
+            }
             placeholder="коды через запятую"
           />
         </FieldRow>
@@ -406,7 +753,14 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
             label="Исключить лекарства (код)"
             value={(health.excludedMeds || []).join(', ')}
             type="text"
-            onChange={v => updateHealth({ excludedMeds: String(v).split(',').map(x => x.trim()).filter(Boolean) })}
+            onChange={(v) =>
+              updateHealth({
+                excludedMeds: String(v)
+                  .split(',')
+                  .map((x) => x.trim())
+                  .filter(Boolean),
+              })
+            }
             placeholder="коды через запятую"
           />
         </div>

@@ -118,6 +118,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmRotate, setConfirmRotate] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
+  const [confirmLeaveId, setConfirmLeaveId] = useState<string | null>(null);
   const [joinCode, setJoinCode] = useState('');
   const [joinError, setJoinError] = useState<string | null>(null);
   const [joinBusy, setJoinBusy] = useState(false);
@@ -163,6 +164,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
     setNotice(null);
     setConfirmRotate(false);
     setConfirmRevoke(false);
+    setConfirmLeaveId(null);
   };
 
   const copy = async (text: string) => {
@@ -307,6 +309,14 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
   };
 
   const leave = async (id: string) => {
+    if (confirmLeaveId !== id) {
+      // Отключение удаляет данные тренера с этого телефона — в два нажатия.
+      setConfirmLeaveId(id);
+      setError(null);
+      setNotice('Нажмите «Точно отключиться?» ещё раз: данные тренера удалятся с этого телефона.');
+      return;
+    }
+    setConfirmLeaveId(null);
     const wasActive = leaveJoinedSpace(id);
     onAudit('space-left');
     bump();
@@ -480,10 +490,11 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
                 <button
                   type="button"
                   data-coach="device-leave"
-                  onClick={() => leave(s.id)}
-                  style={{ ...btn('ghost'), minHeight: 44, fontSize: 11 }}
+                  data-confirming={confirmLeaveId === s.id}
+                  onClick={() => void leave(s.id)}
+                  style={{ ...btn(confirmLeaveId === s.id ? 'danger' : 'ghost'), minHeight: 44, fontSize: 11 }}
                 >
-                  Отключиться
+                  {confirmLeaveId === s.id ? 'Точно отключиться?' : 'Отключиться'}
                 </button>
               </div>
             ))}

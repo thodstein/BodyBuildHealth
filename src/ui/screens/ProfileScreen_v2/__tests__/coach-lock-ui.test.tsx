@@ -23,6 +23,7 @@ const shareCalls = vi.hoisted(() => ({ saved: [] as { name: string; text: string
 vi.mock('../../../../core/native-bridge', () => ({
   isBiometricAvailable: vi.fn(async () => true),
   authenticateWithBiometrics: vi.fn(async () => true),
+  registerBackInterceptor: () => () => {},
 }));
 
 vi.mock('../../../../core/apk-share', () => ({

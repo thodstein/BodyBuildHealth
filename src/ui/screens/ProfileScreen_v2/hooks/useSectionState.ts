@@ -17,8 +17,18 @@
  * Реализация использует refs чтобы избежать stale closure в setTimeout.
  */
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useProfileSection, updateSection, pushSnapshot } from '../../../../core/profile-manager';
+import {
+  useProfileSection,
+  updateSection,
+  pushSnapshot,
+  hasStoredProfile,
+  getFreshInstallSettings,
+} from '../../../../core/profile-manager';
+import { toastStore } from '../../../../core/toast';
 import type { UnifiedSettings } from '../../../../core/types';
+
+/** Стабильная пустая секция: пока he_profile_v2 не сохранён, UI не показывает демо-дефолты. */
+const EMPTY_SECTION = {} as any;
 
 function deepEqual(a: any, b: any): boolean {
   if (a === b) return true;
@@ -79,7 +89,14 @@ export function useSectionState<K extends keyof UnifiedSettings>(
   section: K,
   delay = 500,
 ): [UnifiedSettings[K], (patch: Partial<UnifiedSettings[K]>) => void, UnifiedSettings[K]] {
-  const [profileValue] = useProfileSection(section);
+  const [rawProfileValue] = useProfileSection(section);
+  // Свежая установка: getProfile() для чтения отдаёт seeded-дефолты (нужны движкам),
+  // но UI и первая запись должны быть честными — стартуем с пустой секции, кроме
+  // реальных полей карточки тренера из активного пространства атлета.
+  const freshRef = useRef<Partial<UnifiedSettings> | null>(null);
+  if (freshRef.current === null) freshRef.current = getFreshInstallSettings();
+  const freshSection = (freshRef.current as any)?.[section as string] ?? EMPTY_SECTION;
+  const profileValue = (hasStoredProfile() ? rawProfileValue : freshSection) as UnifiedSettings[K];
   const [localValue, setLocalValue] = useState<UnifiedSettings[K]>(profileValue);
 
   // Refs для отслеживания актуального состояния без зависимостей в useEffect
@@ -114,16 +131,25 @@ export function useSectionState<K extends keyof UnifiedSettings>(
       baseRef.current = next;
       return;
     }
-    // Снимаем dirty ДО updateSection: notifyAll может синхронно вызвать рендер/эффекты.
-    isDirtyRef.current = false;
-    lastWrittenRef.current = next;
-    baseRef.current = next;
     try {
       maybePushSnapshot();
       updateSection(section, patch as Partial<UnifiedSettings[K]>);
     } catch (e) {
+      // Запись не прошла (например, QuotaExceeded): НЕ помечаем сохранённым —
+      // следующий flush (pagehide/unmount/правка) повторит запись целиком,
+      // а пользователь увидит честное предупреждение вместо тихой потери.
+      isDirtyRef.current = true;
       console.error('[useSectionState] save failed:', e);
+      try {
+        toastStore.warning('Не удалось сохранить изменения профиля: недостаточно места на устройстве');
+      } catch {
+        /* ignore */
+      }
+      return;
     }
+    isDirtyRef.current = false;
+    lastWrittenRef.current = next;
+    baseRef.current = next;
   }, [section]);
   flushRef.current = flush;
 

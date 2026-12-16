@@ -151,11 +151,21 @@ export function normalizeCoachStatus(v: unknown): CoachAthleteStatus {
   return v === 'paused' || v === 'archived' ? v : 'active';
 }
 
-const isoDayOf = (v: unknown): string | null => {
-  if (typeof v !== 'string') return null;
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v.trim());
-  return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
-};
+/**
+ * Локальный календарный день YYYY-MM-DD из значения поля: date-only строка
+ * возвращается как есть, момент времени (ISO/Date/ms) переводится в местный день.
+ * Нужен, чтобы `startedAt` и отчёты не брали UTC-дату из `toISOString()`.
+ */
+export function coachLocalDayOf(value: string | number | Date | null | undefined): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'string') {
+    const s = value.trim();
+    if (!s) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  }
+  const d = value instanceof Date ? value : new Date(value);
+  return Number.isFinite(d.getTime()) ? localIsoDate(d) : null;
+}
 
 /** Группа/метки: строка «a, b» или массив; мусор отбрасывается. */
 export function normalizeCoachTags(raw: unknown): string[] {
@@ -197,7 +207,7 @@ function normalizeAthlete(raw: unknown): CoachAthlete | null {
     group: clampText(a.group, 40),
     tags: normalizeCoachTags(a.tags),
     contact: clampText(a.contact, 120),
-    startedAt: isoDayOf(a.startedAt) ?? isoDayOf(createdAt) ?? createdAt.slice(0, 10),
+    startedAt: coachLocalDayOf(a.startedAt) ?? coachLocalDayOf(createdAt) ?? localIsoDate(),
     createdAt,
     updatedAt: clampText(a.updatedAt, 40) || createdAt,
   };
@@ -370,7 +380,7 @@ export function addCoachAthlete(
     group: input.group,
     tags: input.tags,
     contact: input.contact,
-    startedAt: input.startedAt ?? now.slice(0, 10),
+    startedAt: input.startedAt ?? coachLocalDayOf(now) ?? localIsoDate(),
     createdAt: now,
     updatedAt: now,
   }) as CoachAthlete;

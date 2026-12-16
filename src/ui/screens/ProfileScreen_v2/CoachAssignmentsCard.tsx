@@ -24,6 +24,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
 import { localIsoDate } from '../../../core/local-date';
+import { COACH_COURSE_ID_PREFIX } from '../../../engines/coach/coach-course.engine';
 import { athleteSpaceId, readRegistryFromStorage, upsertSpace, writeRegistryToStorage } from '../../../core/data-space';
 import { LAB_MARKER_MAP } from '../../../data/lab-marker-map';
 import {
@@ -91,10 +92,15 @@ const cardStyle: React.CSSProperties = {
   padding: 14,
 };
 
-const btn = (kind: 'primary' | 'ghost'): React.CSSProperties => ({
+const btn = (kind: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
   appearance: 'none',
-  border: kind === 'primary' ? 'none' : '1px solid rgba(255,255,255,0.14)',
-  background: kind === 'primary' ? ACCENT : 'rgba(255,255,255,0.05)',
+  border:
+    kind === 'primary'
+      ? 'none'
+      : kind === 'danger'
+        ? '1px solid rgba(239,68,68,0.55)'
+        : '1px solid rgba(255,255,255,0.14)',
+  background: kind === 'primary' ? ACCENT : kind === 'danger' ? 'rgba(239,68,68,0.14)' : 'rgba(255,255,255,0.05)',
   color: kind === 'primary' ? '#04222a' : '#fff',
   borderRadius: 10,
   padding: '8px 12px',
@@ -195,8 +201,24 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
   const [athleteCourse, setAthleteCourse] = useState<CoachCoursePlan | null>(null);
   /** Перечитывает курс атлета после выдачи. */
   const [courseRev, setCourseRev] = useState(0);
+  const [confirmDeleteTemplate, setConfirmDeleteTemplate] = useState<string | null>(null);
+  const [confirmLabDeleteId, setConfirmLabDeleteId] = useState<string | null>(null);
 
   const athlete = useMemo(() => athletes.find((a) => a.id === athleteId) ?? athletes[0] ?? null, [athletes, athleteId]);
+
+  // Взведённое подтверждение не должно переезжать на другую вкладку/атлета
+  // или ждать после того, как сообщение уже сброшено.
+  useEffect(() => {
+    setConfirmDeleteTemplate(null);
+    setConfirmLabDeleteId(null);
+  }, [panel, athleteId]);
+
+  useEffect(() => {
+    if (notice === null) {
+      setConfirmDeleteTemplate(null);
+      setConfirmLabDeleteId(null);
+    }
+  }, [notice]);
 
   useEffect(() => {
     if (activeAthleteId && activeAthleteId !== athleteId && athletes.some((a) => a.id === activeAthleteId)) {
@@ -472,6 +494,8 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
     let nextReg = reg;
     for (const a of chosen) {
       const sid = athleteSpaceId(a.id);
+      let courseStoreMod: typeof import('../../../engines/coach/coach-course-store') | null = null;
+      let prevCoachRows: Record<string, unknown>[] = [];
       if (kind === 'course') {
         if (!plan) {
           failed++;
@@ -480,10 +504,16 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
         // Сначала препараты в базу: дату старта пишем только после успешной
         // записи, иначе атлет увидит «курс с датой», но без препаратов.
         try {
-          const courseStore = await import('../../../engines/coach/coach-course-store');
-          const written = await courseStore.writeCoachCourse(sid, courseRowsFor(plan));
+          courseStoreMod = await import('../../../engines/coach/coach-course-store');
+          // Запоминаем прежние строки тренера: если выдача бандла упадёт,
+          // вернём их, чтобы не оставить частично обновлённый курс.
+          const before = await courseStoreMod.readCourseRows(sid);
+          prevCoachRows = before.filter(
+            (row) => typeof row.id === 'string' && row.id.startsWith(COACH_COURSE_ID_PREFIX),
+          );
+          const written = await courseStoreMod.writeCoachCourse(sid, courseRowsFor(plan));
           if (!written.ok) {
-            storeError = courseStore.coachCourseStoreErrorText(written.error);
+            storeError = courseStoreMod.coachCourseStoreErrorText(written.error);
             failed++;
             continue;
           }
@@ -494,6 +524,18 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
       }
       const r = applyAssignmentBundle(storage, sid, issuing.template.bundle, { mode: 'replace' });
       if (r.error) {
+        if (kind === 'course' && courseStoreMod) {
+          // Откат: возвращаем прежние строки курса тренера (транзакция writeCoachCourse
+          // снимает новые coach_course_* и пишет старые; строки атлета не тронуты).
+          try {
+            const rolled = await courseStoreMod.writeCoachCourse(sid, prevCoachRows as never);
+            if (!rolled.ok) {
+              storeError = courseStoreMod.coachCourseStoreErrorText(rolled.error);
+            }
+          } catch {
+            /* откат не удался — сообщение об ошибке выдачи уже будет показано */
+          }
+        }
         failed++;
         continue;
       }
@@ -624,7 +666,10 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
   };
 
   const toggleOrder = (id: string) => refreshOrders(toggleCoachLabOrderDone(orders, id));
-  const removeOrder = (id: string) => refreshOrders(removeCoachLabOrder(orders, id));
+  const removeOrder = (id: string) => {
+    refreshOrders(removeCoachLabOrder(orders, id));
+    setNotice(null);
+  };
 
   /* ─────────── лист назначения ─────────── */
 
@@ -745,7 +790,14 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
             <select
               data-coach="assign-athlete"
               value={athlete?.id ?? ''}
-              onChange={(e) => setAthleteId(e.target.value)}
+              onChange={(e) => {
+                setAthleteId(e.target.value);
+                setConfirmDeleteTemplate(null);
+                setConfirmLabDeleteId(null);
+                setIssuing(null);
+                setNotice(null);
+                setError(null);
+              }}
               style={{ ...inputStyle, marginTop: 4 }}
             >
               {athletes.map((a) => (
@@ -774,6 +826,8 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                   data-tab={t.id}
                   onClick={() => {
                     setPanel(t.id);
+                    setConfirmDeleteTemplate(null);
+                    setConfirmLabDeleteId(null);
                     setIssuing(null);
                     setNotice(null);
                     setError(null);
@@ -1129,16 +1183,32 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                           </button>
                           <button
                             type="button"
-                            aria-label={`Удалить шаблон ${t.name}`}
+                            aria-label={
+                              confirmDeleteTemplate === t.id
+                                ? `Подтвердить удаление шаблона ${t.name}`
+                                : `Удалить шаблон ${t.name}`
+                            }
                             onClick={() => {
+                              if (confirmDeleteTemplate !== t.id) {
+                                // Удаление шаблона — в два нажатия: случайный тап не теряет шаблон.
+                                setConfirmDeleteTemplate(t.id);
+                                setNotice(`Нажмите ✕ ещё раз, чтобы удалить «${t.name}».`);
+                                return;
+                              }
                               const next = removeCoachAssignment(library, t.id);
                               writeCoachAssignments(ls(), next);
                               setLibrary(next);
+                              setConfirmDeleteTemplate(null);
                               onAudit?.('assignment-deleted');
                             }}
-                            style={{ ...btn('ghost'), color: '#ef4444', borderColor: 'rgba(239,68,68,0.25)' }}
+                            style={{
+                              ...btn('ghost'),
+                              color: '#ef4444',
+                              borderColor:
+                                confirmDeleteTemplate === t.id ? 'rgba(239,68,68,0.85)' : 'rgba(239,68,68,0.25)',
+                            }}
                           >
-                            ✕
+                            {confirmDeleteTemplate === t.id ? 'Точно?' : '✕'}
                           </button>
                         </div>
                       </div>
@@ -1383,16 +1453,31 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                           </button>
                           <button
                             type="button"
-                            aria-label="Удалить назначение анализов"
-                            onClick={() => removeOrder(o.id)}
+                            data-coach="assign-lab-delete"
+                            data-confirming={confirmLabDeleteId === o.id}
+                            aria-label={
+                              confirmLabDeleteId === o.id
+                                ? 'Подтвердить удаление назначения анализов'
+                                : 'Удалить назначение анализов'
+                            }
+                            onClick={() => {
+                              if (confirmLabDeleteId !== o.id) {
+                                setConfirmLabDeleteId(o.id);
+                                setNotice('Нажмите ✕ ещё раз, чтобы удалить назначение анализов.');
+                                return;
+                              }
+                              setConfirmLabDeleteId(null);
+                              removeOrder(o.id);
+                            }}
                             style={{
-                              ...btn('ghost'),
+                              ...btn(confirmLabDeleteId === o.id ? 'danger' : 'ghost'),
                               fontSize: 11,
                               color: '#ef4444',
-                              borderColor: 'rgba(239,68,68,0.25)',
+                              borderColor:
+                                confirmLabDeleteId === o.id ? 'rgba(239,68,68,0.85)' : 'rgba(239,68,68,0.25)',
                             }}
                           >
-                            ✕
+                            {confirmLabDeleteId === o.id ? 'Точно?' : '✕'}
                           </button>
                         </div>
                       </div>

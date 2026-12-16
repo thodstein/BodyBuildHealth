@@ -13,6 +13,7 @@
  */
 import React, { useState } from 'react';
 import { colors } from './screens/ProfileScreen_v2/ui';
+import { useAndroidBackHandler } from '../core/use-android-back';
 import { HOME_SPACE_ID } from '../core/data-space';
 import { readCoachLock, verifyCoachPin, type CoachLockSettings } from '../engines/coach/coach-lock.engine';
 import { authenticateWithBiometrics, isBiometricAvailable } from '../core/native-bridge';
@@ -46,6 +47,9 @@ export function CoachPinDialog({ purpose, onConfirm, onCancel, settings }: Props
   const [bioAvailable, setBioAvailable] = useState(false);
 
   const actual = settings ?? readCoachLock(typeof localStorage !== 'undefined' ? localStorage : null);
+
+  // Аппаратная «назад» в APK отменяет диалог PIN, а не уводит с экрана.
+  useAndroidBackHandler(true, onCancel);
 
   React.useEffect(() => {
     if (!actual.biometry) return;

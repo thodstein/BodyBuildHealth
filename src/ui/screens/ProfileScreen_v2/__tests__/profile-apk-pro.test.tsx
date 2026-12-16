@@ -57,7 +57,8 @@ describe('Profile §83 — аккордеоны (quick-jump удалён)', () =
     expect(container.querySelectorAll('.pf-acc').length).toBe(9);
   });
 
-  it('«Развернуть все» открывает аккордеоны (data-open)', () => {    const { container, getByText } = render(<ProfileUserTab />);
+  it('«Развернуть все» открывает аккордеоны (data-open)', () => {
+    const { container, getByText } = render(<ProfileUserTab />);
     fireEvent.click(getByText(/Развернуть все/));
     const opened = container.querySelectorAll('.pf-acc[data-open="true"]');
     expect(opened.length).toBeGreaterThan(1);
@@ -69,7 +70,7 @@ describe('Profile §83 — аккордеоны (quick-jump удалён)', () =
     const { container, getByText } = render(<ProfileUserTab />);
     const btns = container.querySelectorAll('.pf-toggle-btn');
     expect(btns.length).toBe(2);
-    btns.forEach(b => expect((b as HTMLElement).style.minHeight).toBe('44px'));
+    btns.forEach((b) => expect((b as HTMLElement).style.minHeight).toBe('44px'));
     expect(getByText(/Развернуть все/)).toBeTruthy();
   });
 });
@@ -77,8 +78,9 @@ describe('Profile §83 — аккордеоны (quick-jump удалён)', () =
 describe('Profile §85 — PVE-попап: хуки и тач-цели', () => {
   it('числовой редактор: оверлей/лист/степперы/футер 44px', () => {
     const { container } = render(<ProfileUserTab />);
-    const trig = Array.from(container.querySelectorAll('.profile-pve-btn'))
-      .find(b => (b.getAttribute('aria-label') || '').startsWith('Возраст')) as HTMLElement;
+    const trig = Array.from(container.querySelectorAll('.profile-pve-btn')).find((b) =>
+      (b.getAttribute('aria-label') || '').startsWith('Возраст'),
+    ) as HTMLElement;
     expect(trig).toBeTruthy();
     fireEvent.click(trig);
     const overlay = document.body.querySelector('.pf-pve-overlay') as HTMLElement;
@@ -88,21 +90,29 @@ describe('Profile §85 — PVE-попап: хуки и тач-цели', () => {
     expect(close.style.minHeight).toBe('44px');
     const steps = overlay.querySelectorAll('.pf-pve-step');
     expect(steps.length).toBe(2);
-    steps.forEach(s => expect((s as HTMLElement).style.minHeight).toBe('44px'));
+    steps.forEach((s) => expect((s as HTMLElement).style.minHeight).toBe('44px'));
     expect((overlay.querySelector('.pf-pve-save') as HTMLElement).style.minHeight).toBe('44px');
     expect((overlay.querySelector('.pf-pve-cancel') as HTMLElement).style.minHeight).toBe('44px');
     fireEvent.click(close);
     expect(document.body.querySelector('.pf-pve-overlay')).toBeNull();
   });
 
-  it('селект: опции с data-sel', () => {
+  it('селект: выбор опции сохраняется и помечается data-sel', () => {
     const { container } = render(<ProfileUserTab />);
-    const trig = Array.from(container.querySelectorAll('.profile-pve-btn'))
-      .find(b => (b.getAttribute('aria-label') || '').startsWith('Пол')) as HTMLElement;
+    const findSexBtn = () =>
+      Array.from(container.querySelectorAll('.profile-pve-btn')).find((b) =>
+        ((b as HTMLElement).getAttribute('aria-label') || '').startsWith('Пол'),
+      ) as HTMLElement | undefined;
+    const trig = findSexBtn();
     expect(trig).toBeTruthy();
-    fireEvent.click(trig);
+    fireEvent.click(trig as HTMLElement);
     const opts = document.body.querySelectorAll('.pf-pve-opt');
     expect(opts.length).toBeGreaterThan(0);
+    // Свежий профиль пуст: выбираем первый вариант, попап закрывается.
+    fireEvent.click(opts[0] as HTMLElement);
+    expect(document.body.querySelector('.pf-pve-overlay')).toBeNull();
+    // Повторное открытие показывает выбранную опцию с data-sel.
+    fireEvent.click(findSexBtn() as HTMLElement);
     expect(document.body.querySelector('.pf-pve-opt[data-sel="true"]')).not.toBeNull();
     fireEvent.click(document.body.querySelector('.pf-pve-overlay') as HTMLElement);
     expect(document.body.querySelector('.pf-pve-overlay')).toBeNull();
@@ -134,7 +144,7 @@ describe('Profile §86 — тело дневников: рутинг, фильт
     expect(search.style.minHeight).toBe('48px');
     const filters = container.querySelectorAll('.pf-dfilter');
     expect(filters.length).toBeGreaterThan(0);
-    filters.forEach(f => expect((f as HTMLElement).style.minHeight).toBe('44px'));
+    filters.forEach((f) => expect((f as HTMLElement).style.minHeight).toBe('44px'));
     cleanup();
   });
 
@@ -142,7 +152,16 @@ describe('Profile §86 — тело дневников: рутинг, фильт
     const { DiaryCard } = await import('../diary-ui');
     const noop = () => {};
     const { container } = render(
-      <DiaryCard diaryKey="sleep" count={5} last="сегодня" daysSinceLast={1} loggedToday={false} onAdd={noop} onOpen={noop} history={[]} />,
+      <DiaryCard
+        diaryKey="sleep"
+        count={5}
+        last="сегодня"
+        daysSinceLast={1}
+        loggedToday={false}
+        onAdd={noop}
+        onOpen={noop}
+        history={[]}
+      />,
     );
     expect((container.querySelector('.diary-card-add') as HTMLElement).style.minHeight).toBe('44px');
     expect((container.querySelector('.diary-card-open') as HTMLElement).style.minHeight).toBe('44px');
@@ -156,7 +175,7 @@ describe('Profile §83 — отчёты', () => {
     const { container, getByRole } = render(<ProfileReportsTab initialView="blocks" />);
     const tabs = container.querySelectorAll('.pf-rep-tab');
     expect(tabs.length).toBe(3);
-    (tabs as unknown as HTMLElement[]).forEach(t => {
+    (tabs as unknown as HTMLElement[]).forEach((t) => {
       expect((t as HTMLElement).style.minHeight).toBe('44px');
     });
     fireEvent.click(getByRole('tab', { name: /Архив/ }));
@@ -181,7 +200,7 @@ describe('Profile §91 — раунды 4-5: настройки, слайдер�
     // Число точное: кнопка, потерявшая хук pf-set-btn, тоже должна ронять тест.
     const btns = container.querySelectorAll('.pf-set-btn');
     expect(btns.length).toBe(5);
-    (btns as unknown as HTMLElement[]).forEach(b => {
+    (btns as unknown as HTMLElement[]).forEach((b) => {
       expect((b as HTMLElement).style.minHeight).toBe('56px');
     });
     cleanup();
@@ -189,9 +208,7 @@ describe('Profile §91 — раунды 4-5: настройки, слайдер�
 
   it('слайдер несёт хук profile-slider', async () => {
     const { SliderInput } = await import('../ui');
-    const { container } = render(
-      <SliderInput value={7} onChange={() => {}} min={1} max={10} label="Тест" />,
-    );
+    const { container } = render(<SliderInput value={7} onChange={() => {}} min={1} max={10} label="Тест" />);
     expect(container.querySelector('.profile-slider')).not.toBeNull();
     cleanup();
   });

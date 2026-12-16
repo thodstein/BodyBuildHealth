@@ -32,6 +32,7 @@
 import { localIsoDate, parseLocalIsoDate, shiftIsoDate } from '../../core/local-date';
 
 export const COACH_PLANNER_KEY = 'he_coach_planner';
+export const COACH_PLANNER_DAMAGED_KEY = 'he_coach_planner_damaged';
 export const COACH_PLANNER_MAX = 2000;
 export const COACH_TASK_TITLE_MAX = 140;
 export const COACH_TASK_NOTE_MAX = 2000;
@@ -581,8 +582,14 @@ export function parseCoachQuickAdd(input: string, today = localIsoDate()): Coach
 
   work = work.replace(
     /(^|\s)(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?(?=\s|$)/g,
-    (m, space: string, dRaw: string, mRaw: string, yRaw?: string) => {
+    (m, space: string, dRaw: string, mRaw: string, yRaw: string | undefined, offset: number, whole: string) => {
       if (date !== null) return m;
+      // «1.5» — это дробь, а не дата: без года месяц пишем двумя цифрами
+      // («22.11»), иначе день/месяц не отличить от десятичного числа.
+      if (!yRaw && mRaw.length < 2) return m;
+      // «12.05 кг» — вес, а не дата.
+      const tail = whole.slice(offset + m.length);
+      if (/^\s*(?:кг|kg|%|см|мм)(?=\s|$|[.,;)])/i.test(tail)) return m;
       const todayDate = new Date(`${today}T00:00:00`);
       const day = Number(dRaw);
       const month = Number(mRaw) - 1;
@@ -850,21 +857,85 @@ export function readCoachPlanner(
   }
 }
 
+/** Сырые строки значения хранилища: `-1` — значение не разобрать. */
+function rawPlannerRows(raw: string): number {
+  try {
+    const parsed = JSON.parse(raw) as { version?: unknown; items?: unknown };
+    return parsed && parsed.version === 1 && Array.isArray(parsed.items) ? parsed.items.length : -1;
+  } catch {
+    return -1;
+  }
+}
+
+/**
+ * Повреждено ли сырое значение: не разобрать (битый JSON, другая версия) либо
+ * нормализация потеряла строки. Такое значение нельзя затирать без резервной копии.
+ */
+function isDamagedPlannerRaw(raw: string): boolean {
+  const rows = rawPlannerRows(raw);
+  if (rows < 0) return true;
+  return rows > 0 && parseCoachPlanner(raw).items.length < rows;
+}
+
+/** Последнее записанное нами значение: повторно его не разбираем. */
+let lastHealthyPlannerRaw: string | null = null;
+
+/**
+ * Запись с честным результатом: `false` — localStorage не принял данные
+ * (квота/приватный режим) или не удалось сохранить копию повреждённого значения.
+ * Вызывающий не должен делать вид, что запись сохранена.
+ */
+export function writeCoachPlannerChecked(
+  storage: { getItem?: (k: string) => string | null; setItem?: (k: string, v: string) => void } | null | undefined,
+  store: CoachPlannerStore,
+): boolean {
+  if (!storage || typeof storage.setItem !== 'function') return false;
+  try {
+    if (typeof storage.getItem === 'function') {
+      const raw = storage.getItem(COACH_PLANNER_KEY);
+      if (raw && raw.trim() && raw !== lastHealthyPlannerRaw && isDamagedPlannerRaw(raw)) {
+        try {
+          storage.setItem(COACH_PLANNER_DAMAGED_KEY, raw);
+        } catch {
+          // Копию не положили — затирать повреждённое значение нельзя.
+          return false;
+        }
+      }
+    }
+    const payload = serializeCoachPlanner(store);
+    storage.setItem(COACH_PLANNER_KEY, payload);
+    lastHealthyPlannerRaw = payload;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function writeCoachPlanner(
   storage: { setItem?: (k: string, v: string) => void } | null | undefined,
   store: CoachPlannerStore,
 ): CoachPlannerStore {
-  if (storage && typeof storage.setItem === 'function') {
-    try {
-      storage.setItem(COACH_PLANNER_KEY, serializeCoachPlanner(store));
-    } catch {
-      /* ignore quota */
-    }
-  }
+  // Совместимая обёртка: старые вызовы получают store и не знают про квоту.
+  writeCoachPlannerChecked(storage, store);
   return store;
 }
 
 export type CoachTaskError = 'limit' | 'title' | 'date' | null;
+
+/**
+ * Collision-safe id задачи: длина стора меняется после удаления, поэтому
+ * `..._${items.length + 1}` в ту же секунду мог совпасть с существующим id,
+ * и parseCoachPlanner выбросил бы задачу как дубль.
+ */
+function nextCoachTaskId(existing: readonly CoachTask[], now: string, suffix = ''): string {
+  const stamp = now.replace(/[^0-9]/g, '').slice(0, 14);
+  const used = new Set(existing.map((t) => t.id));
+  let id = `t_${stamp}_${existing.length + 1}${suffix}`;
+  for (let k = 2; used.has(id); k += 1) {
+    id = `t_${stamp}_${existing.length + k}${suffix}`;
+  }
+  return id;
+}
 
 export interface AddCoachTaskResult {
   store: CoachPlannerStore;
@@ -915,7 +986,7 @@ export function addCoachTask(
         ? Math.max(...sameDayOrders) + 1
         : undefined;
   const task: CoachTask = {
-    id: opts.id ?? `t_${now.replace(/[^0-9]/g, '').slice(0, 14)}_${store.items.length + 1}`,
+    id: opts.id ?? nextCoachTaskId(store.items, now),
     title,
     date,
     time: normalizeCoachTime(input.time),
@@ -1143,7 +1214,7 @@ export function completeCoachTask(
       const nextSubtasks = coachTaskSubtasks(prev).map((s) => ({ ...s, done: false }));
       const spawned: CoachTask = {
         ...prev,
-        id: `t_${now.replace(/[^0-9]/g, '').slice(0, 14)}_${items.length + 1}_r`,
+        id: nextCoachTaskId(items, now, '_r'),
         date: nextDate,
         done: false,
         createdAt: now,
@@ -1266,7 +1337,7 @@ export function duplicateCoachTask(
   const subtasks = coachTaskSubtasks(src).map((s) => ({ ...s, done: false }));
   const copy: CoachTask = {
     ...src,
-    id: opts.id ?? `t_${now.replace(/[^0-9]/g, '').slice(0, 14)}_${store.items.length + 1}_c`,
+    id: opts.id ?? nextCoachTaskId(store.items, now, '_c'),
     done: false,
     createdAt: now,
     updatedAt: now,
@@ -1639,15 +1710,17 @@ const priorityRank = (t: CoachTask): number => {
 };
 
 /**
- * Сортировка: по дате, закреплённые сверху дня, затем ручной порядок
- * (если задан), затем время; «на весь день» — после задач со временем.
+ * Сортировка: по дате; явный ручной порядок важнее закрепления (иначе
+ * «выше/ниже» у закреплённой задачи были бы no-op); закреплённые сверху
+ * дня, когда ручного порядка нет; затем время; «на весь день» — после задач
+ * со временем.
  */
 export function sortCoachTasks(items: CoachTask[]): CoachTask[] {
   return [...items].sort(
     (a, b) =>
       a.date.localeCompare(b.date) ||
-      (a.pinned === true ? 0 : 1) - (b.pinned === true ? 0 : 1) ||
       orderRank(a) - orderRank(b) ||
+      (a.pinned === true ? 0 : 1) - (b.pinned === true ? 0 : 1) ||
       timeRank(a).localeCompare(timeRank(b)) ||
       priorityRank(a) - priorityRank(b) ||
       a.title.localeCompare(b.title),

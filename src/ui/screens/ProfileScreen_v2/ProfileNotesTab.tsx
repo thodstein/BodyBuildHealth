@@ -32,6 +32,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
+import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { pickPhoto } from '../../../core/native-bridge';
 import { readCoachState } from '../../../engines/coach/coach-mode.engine';
 import {
@@ -112,7 +113,7 @@ import {
   type NoteMediaRecord,
 } from '../../../engines/note-media-store';
 import { copyOrShareText, saveBlobApk, shareOutcomeLabel } from '../../../core/apk-share';
-import { syncDueNotifications } from '../../../core/notifications';
+import { queueDueNotificationSync } from '../../../core/notifications';
 
 const AMBER = '#f59e0b';
 
@@ -348,7 +349,7 @@ const QUOTA_FAIL =
   'Не хватило места в хранилище телефона — изменение не сохранено. Освободите место (удалите лишние вложения) и повторите.';
 
 export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initialAthleteId }) => {
-  const athletes = useMemo(() => readCoachState(ls()).athletes, []);
+  const [athletes, setAthletes] = useState(() => readCoachState(ls()).athletes);
   /** Повреждённое значение в хранилище: пустой стор не доказывает, что файлов нет. */
   const damagedOnLoadRef = useRef(false);
   /**
@@ -376,6 +377,28 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     if (!initialAthleteId) return 'all';
     return athletes.some((a) => a.id === initialAthleteId) ? initialAthleteId : 'all';
   });
+  // Список атлетов мог измениться, пока экран заметок открыт/в фоне.
+  useEffect(() => {
+    const refresh = () => {
+      const next = readCoachState(ls()).athletes;
+      setAthletes(next);
+      setAthleteFilter((cur) => {
+        if (cur === 'all' || cur === 'none') return cur;
+        return next.some((a) => a.id === cur) ? cur : 'all';
+      });
+    };
+    const onVisible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') refresh();
+    };
+    window.addEventListener('focus', refresh);
+    window.addEventListener('storage', refresh);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('storage', refresh);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
   const [editor, setEditor] = useState<EditorState | null>(null);
   /** Активные заметки или корзина — как два списка TickTick. */
   const [viewMode, setViewMode] = useState<'active' | 'trash'>('active');
@@ -480,9 +503,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     // Прошлые отказы больше не актуальны: запись состоялась.
     setError((prev) => (prev === QUOTA_FAIL ? null : prev));
     setNotice((prev) => (prev === QUOTA_FAIL || prev === DAMAGED_NOTICE ? null : prev));
-    // Сроки заметок поменялись — пересобираем расписание напоминаний.
-    // Заметки без срока ничего не планируют; гейты прав/мастера — внутри.
-    void syncDueNotifications().catch(() => {});
+    // Сроки заметок поменялись — пересобираем расписание напоминаний отложенно
+    // (серия правок схлопывается в один пересчёт; гейты прав/мастера — внутри).
+    queueDueNotificationSync();
     return true;
   };
 
@@ -917,6 +940,20 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
   };
+
+  // Аппаратная «назад» (APK) закрывает верхний слой заметок: просмотр фото →
+  // запись/диктовку → редактор, а не выбрасывает с экрана.
+  useAndroidBackHandler(!!viewer || !!editor, () => {
+    if (viewer) {
+      setViewer(null);
+      return;
+    }
+    if (dictation === 'listening' || dictation === 'starting' || recording) {
+      stopVoiceCapture();
+      return;
+    }
+    closeEditor();
+  });
 
   const clearRecTimers = () => {
     if (recTimerRef.current) {
@@ -2542,7 +2579,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
             )}
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            {athletes.length > 0 && (
+            {(athletes.length > 0 || editor.athleteId) && (
               <select
                 value={editor.athleteId}
                 onChange={(e) => setEditor((s) => (s ? { ...s, athleteId: e.target.value } : s))}
@@ -2551,6 +2588,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                 style={{ ...inputStyle, width: 'auto', flex: '1 1 160px' }}
               >
                 <option value="">Без атлета (общая)</option>
+                {/* Удалённого атлета показываем честно, чтобы привязку можно было снять. */}
+                {editor.athleteId && !athletes.some((a) => a.id === editor.athleteId) && (
+                  <option value={editor.athleteId}>{nameOf(editor.athleteId)}</option>
+                )}
                 {athletes.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
@@ -3117,6 +3158,15 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                     {n.priority === 'high' && (
                       <span data-notes="star" style={{ fontSize: 13, color: colors.danger }} title="Высокий приоритет">
                         ★
+                      </span>
+                    )}
+                    {n.priority === 'low' && (
+                      <span
+                        data-notes="priority-low"
+                        title="Низкий приоритет"
+                        style={{ fontSize: 10.5, color: colors.textSubtle }}
+                      >
+                        ↓ низкий
                       </span>
                     )}
                     <span style={{ fontSize: 10.5, color: colors.textSubtle }}>{fmtDate(n.updatedAt)}</span>

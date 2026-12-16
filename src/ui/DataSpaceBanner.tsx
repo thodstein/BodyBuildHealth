@@ -16,6 +16,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { NativeIcon } from './native/NativeIcons';
+import { useAndroidBackHandler } from '../core/use-android-back';
 import {
   HOME_SPACE_ID,
   activateSpaceById,
@@ -48,6 +49,8 @@ export const DataSpaceBanner: React.FC = () => {
   const [pending, setPending] = useState<{ id: string; label: string } | null>(null);
   /** Автовозврат к своим данным (0 — выключен) — устройственная настройка. */
   const exitMinutes = useMemo(() => readCoachLock(ls()).autoExitSpaceMin, []);
+  // Аппаратная «назад» закрывает PIN-диалог, не переключая пространство.
+  useAndroidBackHandler(!!pending, () => setPending(null));
 
   useEffect(() => {
     if (!exitMinutes || !isAthleteDataActive()) return;
@@ -155,7 +158,7 @@ export const DataSpaceBanner: React.FC = () => {
               onClick={() => setOpen((v) => !v)}
               aria-expanded={open}
               style={{
-                minHeight: 32,
+                minHeight: 44,
                 padding: '5px 10px',
                 borderRadius: 10,
                 fontSize: 11.5,
@@ -175,7 +178,7 @@ export const DataSpaceBanner: React.FC = () => {
             data-space="return"
             onClick={() => activate(HOME_SPACE_ID)}
             style={{
-              minHeight: 32,
+              minHeight: 44,
               padding: '5px 12px',
               borderRadius: 10,
               fontSize: 11.5,
@@ -217,7 +220,7 @@ export const DataSpaceBanner: React.FC = () => {
                 aria-label={`Открыть данные атлета: ${s.label}`}
                 style={{
                   padding: '6px 10px',
-                  minHeight: 32,
+                  minHeight: 44,
                   borderRadius: 999,
                   fontSize: 11.5,
                   fontWeight: 700,

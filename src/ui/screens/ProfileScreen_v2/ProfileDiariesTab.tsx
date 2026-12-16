@@ -22,7 +22,8 @@ import {
 } from './diary-helpers';
 import { calculateTrend } from './diaries/BPDiary/bp-trend-prediction';
 import { buildDiariesExportHtml } from './diary-pdf-export';
-import { saveTextFileApk, printHtmlApk } from '../../../core/apk-share';
+import { saveTextFileApk, printHtmlApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { localIsoDate } from '../../../core/local-date';
 import { DiaryCard } from './diary-ui';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
@@ -179,7 +180,19 @@ function loadDiary<T>(key: string): T[] {
   return readDiaryEntries<T>(key);
 }
 function saveDiary<T>(key: string, data: T[]): void {
-  saveDiaryEntries<T>(key, data);
+  let ok: unknown;
+  try {
+    ok = saveDiaryEntries<T>(key, data);
+  } catch {
+    ok = false;
+  }
+  if (ok === false) {
+    try {
+      (window as any).showToast?.('⚠ Не удалось сохранить запись: недостаточно места на устройстве');
+    } catch {
+      /* ignore */
+    }
+  }
 }
 
 function latestDiaryDate(arr: { date: string; timestamp?: number }[]): string {
@@ -491,14 +504,6 @@ export const ProfileDiariesTab: React.FC<{
     setActiveDiary(resolveInitialDiaryView(initialView));
   }, [initialView]);
 
-  useEffect(() => {
-    if (!activeDiary) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setActiveDiary(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeDiary]);
   const [sleepEntries, setSleepEntries] = useState<SleepEntry[]>([]);
   const [bpEntries, setBpEntries] = useState<BPEntry[]>([]);
   const [injectionEntries, setInjectionEntries] = useState<InjectionEntry[]>([]);
@@ -519,8 +524,46 @@ export const ProfileDiariesTab: React.FC<{
   const [addWeightOpen, setAddWeightOpen] = useState(false);
   const [addCardioOpen, setAddCardioOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [fabOpen, setFabOpen] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [undoQueue, setUndoQueue] = useState<UndoAction[]>([]);
+
+  useEffect(() => {
+    if (!activeDiary && !quickAddOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (quickAddOpen) setQuickAddOpen(false);
+      else if (activeDiary) setActiveDiary(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeDiary, quickAddOpen]);
+
+  const anyQuickAddModalOpen =
+    addSleepOpen ||
+    addBPOpen ||
+    addInjectionOpen ||
+    addHealthOpen ||
+    addBodyMeasurementsOpen ||
+    addWeightOpen ||
+    addCardioOpen;
+
+  useAndroidBackHandler(!!activeDiary || anyQuickAddModalOpen || quickAddOpen, () => {
+    if (quickAddOpen) {
+      setQuickAddOpen(false);
+      return;
+    }
+    if (anyQuickAddModalOpen) {
+      setAddSleepOpen(false);
+      setAddBPOpen(false);
+      setAddInjectionOpen(false);
+      setAddHealthOpen(false);
+      setAddBodyMeasurementsOpen(false);
+      setAddWeightOpen(false);
+      setAddCardioOpen(false);
+      return;
+    }
+    if (activeDiary) setActiveDiary(null);
+  });
 
   const ROUTINE_KEY = 'he_routine_active';
   const [routine, setRoutine] = useState<ActiveRoutine | null>(() => {
@@ -691,7 +734,8 @@ export const ProfileDiariesTab: React.FC<{
   const getEntryArray = (key: DiaryKey): { date: string }[] => {
     if (key === 'sleep') return sleepEntries;
     if (key === 'bp') return bpEntries;
-    if (key === 'weight') return weights;
+    if (key === 'weight' || key === 'measurements') return weights;
+    if (key === 'cardio') return cardioLog;
     if (key === 'injection') return injectionEntries;
     if (
       key === 'health' ||
@@ -736,10 +780,29 @@ export const ProfileDiariesTab: React.FC<{
     { key: 'weight', count: weights.length, last: lastDate(weights) },
     { key: 'injection', count: injectionEntries.length, last: lastDate(injectionEntries) },
     { key: 'health', count: healthEntries.length, last: healthEntries.length ? healthEntries[0].date : '' },
-    { key: 'cardio', count: cardioLog.length, last: cardioLog.length ? cardioLog[0].date : '' },
+    { key: 'cardio', count: cardioLog.length, last: lastDate(cardioLog) },
   ];
 
-  const exportAllDiaries = () => {
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+  const filteredDiaries = builtInDiaries.filter(
+    (d) =>
+      !normalizedSearch ||
+      DIARY_META[d.key].title.toLowerCase().includes(normalizedSearch) ||
+      d.last.toLowerCase().includes(normalizedSearch),
+  );
+
+  const exportAllDiaries = async () => {
+    let sleepGoals: Record<string, unknown> = {};
+    try {
+      const raw = localStorage.getItem('he_sleep_goals');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) sleepGoals = parsed;
+      }
+    } catch {}
+    if (Object.keys(sleepGoals).length === 0 && goals.sleepHours > 0) {
+      sleepGoals = { targetHours: goals.sleepHours };
+    }
     const payload: Record<string, any> = {
       version: 1,
       exportedAt: new Date().toISOString(),
@@ -756,12 +819,17 @@ export const ProfileDiariesTab: React.FC<{
         [HEMATO_DIARY_KEY]: hematoEntries,
         [WEIGHT_LOG_KEY]: weights,
         he_cardio_sessions: cardioLog,
+        he_injection_schedule: loadDiary<any>('he_injection_schedule'),
+        he_sleep_goals: sleepGoals,
       },
     };
     const json = JSON.stringify(payload, null, 2);
     // АПК: <a download> в WebView не сохраняет — Documents + Share.
-    void saveTextFileApk(`diaries-${localIsoDate()}.json`, json, 'application/json;charset=utf-8');
-    if ((window as any).showToast) (window as any).showToast('📦 Все дневники экспортированы в JSON');
+    const outcome = await saveTextFileApk(`diaries-${localIsoDate()}.json`, json, 'application/json;charset=utf-8');
+    const showToast = (window as any).showToast;
+    if (typeof showToast !== 'function') return;
+    if (outcome === 'failed') showToast('⚠ Не удалось экспортировать дневники в JSON');
+    else showToast(`${shareOutcomeLabel(outcome)} · 📦 Все дневники экспортированы в JSON`);
   };
 
   const exportAllDiariesPdf = () => {
@@ -871,7 +939,13 @@ export const ProfileDiariesTab: React.FC<{
           setHematoEntries(diaries[HEMATO_DIARY_KEY] as HematoEntry[]);
         }
         if (diaries[WEIGHT_LOG_KEY] && Array.isArray(diaries[WEIGHT_LOG_KEY])) {
-          saveWeightLog(diaries[WEIGHT_LOG_KEY] as WeightEntry[]);
+          void saveWeightLog(diaries[WEIGHT_LOG_KEY] as WeightEntry[]).catch(() => {
+            try {
+              (window as any).showToast?.('⚠ Не удалось сохранить вес: недостаточно места на устройстве');
+            } catch {
+              /* ignore */
+            }
+          });
           setWeights(diaries[WEIGHT_LOG_KEY] as WeightEntry[]);
         }
         if (diaries['he_cardio_sessions'] && Array.isArray(diaries['he_cardio_sessions'])) {
@@ -898,15 +972,20 @@ export const ProfileDiariesTab: React.FC<{
           const merge = window.confirm(
             'Объединить цели с импортированными?\n• OK = объединить (сохранить свои, добавить недостающие)\n• Отмена = полностью заменить на импортированные',
           );
-          const base = merge ? goals : { sleepHours: 8, weightKg: 80, systolicTarget: 120 };
-          const newGoals = {
-            sleepHours: typeof importedGoals.sleepHours === 'number' ? importedGoals.sleepHours : base.sleepHours,
-            weightKg: typeof importedGoals.weightKg === 'number' ? importedGoals.weightKg : base.weightKg,
-            systolicTarget:
-              typeof importedGoals.systolicTarget === 'number' ? importedGoals.systolicTarget : base.systolicTarget,
-          };
-          setGoals(newGoals);
-          localStorage.setItem(GOALS_KEY, JSON.stringify(newGoals));
+          const pickGoal = (v: unknown): number | undefined =>
+            typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined;
+          const newGoals = merge
+            ? {
+                sleepHours: pickGoal(goals.sleepHours) ?? pickGoal(importedGoals.sleepHours) ?? 0,
+                weightKg: pickGoal(goals.weightKg) ?? pickGoal(importedGoals.weightKg) ?? 0,
+                systolicTarget: pickGoal(goals.systolicTarget) ?? pickGoal(importedGoals.systolicTarget) ?? 0,
+              }
+            : {
+                sleepHours: pickGoal(importedGoals.sleepHours) ?? 0,
+                weightKg: pickGoal(importedGoals.weightKg) ?? 0,
+                systolicTarget: pickGoal(importedGoals.systolicTarget) ?? 0,
+              };
+          saveGoals(newGoals);
         }
         if ((window as any).showToast) (window as any).showToast('📥 Дневники импортированы');
       } catch (e) {
@@ -916,6 +995,15 @@ export const ProfileDiariesTab: React.FC<{
     };
     reader.readAsText(file);
   };
+
+  const quickAddChoices: { label: string; icon: NativeIconName; color: string; onPick: () => void }[] = [
+    { label: 'Сон', icon: 'moon', color: '#a78bfa', onPick: () => setAddSleepOpen(true) },
+    { label: 'Давление', icon: 'heart', color: '#ef4444', onPick: () => setAddBPOpen(true) },
+    { label: 'Вес', icon: 'kettlebell', color: '#22c55e', onPick: () => setAddWeightOpen(true) },
+    { label: 'Инъекция', icon: 'syringe', color: '#f59e0b', onPick: () => setAddInjectionOpen(true) },
+    { label: 'Здоровье', icon: 'cross', color: '#ec4899', onPick: () => setAddHealthOpen(true) },
+    { label: 'Кардио', icon: 'activity', color: '#4ade80', onPick: () => setAddCardioOpen(true) },
+  ];
 
   return (
     <div className="profile-diaries" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -1069,7 +1157,7 @@ export const ProfileDiariesTab: React.FC<{
                           return (
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                               <NativeIcon name="kettlebell" size={13} /> {w.weight} кг
-                              {w.bodyFat ? ` · {w.bodyFat}%` : ''}
+                              {w.bodyFat ? ` · ${w.bodyFat}%` : ''}
                             </span>
                           );
                         return (
@@ -1754,6 +1842,84 @@ export const ProfileDiariesTab: React.FC<{
                 </button>
               ))}
             </div>
+            <div style={{ marginBottom: 10 }}>
+              <button
+                type="button"
+                onClick={() => setQuickAddOpen((v) => !v)}
+                aria-label="Быстро добавить"
+                aria-expanded={quickAddOpen}
+                aria-controls="pf-quick-add-grid"
+                className="pf-quick-add-toggle"
+                style={{
+                  width: '100%',
+                  minHeight: 48,
+                  padding: '11px 14px',
+                  borderRadius: 14,
+                  border: '1px solid rgba(52,211,153,0.45)',
+                  background: 'linear-gradient(135deg, rgba(52,211,153,0.2), rgba(52,211,153,0.06))',
+                  color: '#fff',
+                  fontSize: 13,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  boxShadow: '0 4px 16px rgba(52,211,153,0.14)',
+                }}
+              >
+                <span aria-hidden="true">{quickAddOpen ? '✕' : '＋'}</span>
+                <span>{quickAddOpen ? 'Скрыть быстрое добавление' : 'Быстро добавить'}</span>
+              </button>
+              {quickAddOpen && (
+                <div
+                  id="pf-quick-add-grid"
+                  role="group"
+                  aria-label="Быстрое добавление записи"
+                  style={{
+                    marginTop: 8,
+                    padding: 10,
+                    borderRadius: 16,
+                    background: 'rgba(20,20,25,0.97)',
+                    border: '1px solid rgba(255,255,255,0.13)',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(132px, 1fr))',
+                    gap: 8,
+                  }}
+                >
+                  {quickAddChoices.map(({ icon, label, color, onPick }) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => {
+                        setQuickAddOpen(false);
+                        onPick();
+                      }}
+                      title={label}
+                      aria-label={label}
+                      style={{
+                        textAlign: 'left',
+                        padding: '10px 13px',
+                        borderRadius: 13,
+                        background: `linear-gradient(180deg, ${color}22, ${color}08)`,
+                        border: `1px solid ${color}40`,
+                        color: '#fff',
+                        cursor: 'pointer',
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        minHeight: 44,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 9,
+                      }}
+                    >
+                      <NativeIcon name={icon} size={16} />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <div style={{ position: 'relative', marginBottom: 8 }}>
               <input
                 type="text"
@@ -1810,104 +1976,95 @@ export const ProfileDiariesTab: React.FC<{
               aria-label="Встроенные дневники"
               style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 8 }}
             >
-              {builtInDiaries
-                .filter(
-                  (d) =>
-                    !searchQuery.trim() ||
-                    DIARY_META[d.key].title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                    d.last.toLowerCase().includes(searchQuery.toLowerCase()),
-                )
-                .map((d) => (
-                  <DiaryCard
-                    key={d.key}
-                    diaryKey={d.key}
-                    count={d.count}
-                    last={d.last}
-                    daysSinceLast={daysSinceLast(getEntryArray(d.key))}
-                    loggedToday={todayEntry(getEntryArray(d.key))}
-                    history={getEntryArray(d.key)}
-                    largeIcon={d.key === 'weight' || d.key === 'measurements'}
-                    extra={
-                      d.key === 'health' && healthEntries[0]
-                        ? (() => {
-                            const e = healthEntries[0];
-                            const parts: string[] = [];
-                            if (e.pain && e.pain.totalScore > 0) parts.push(`${e.pain.totalScore}/70 · боль`);
-                            if (Array.isArray(e.symptoms) && e.symptoms.length)
-                              parts.push(`${e.symptoms.length} · симпт.`);
-                            if (e.neuro && e.neuro.totalScore > 0) parts.push(`${e.neuro.totalScore}/10 · нейро`);
-                            if (e.acne && e.acne.totalScore > 0) parts.push(`${e.acne.totalScore}/12 · акне`);
-                            if (e.hemato && e.hemato.totalScore > 0) parts.push(`${e.hemato.totalScore}/8 · кровь`);
-                            return parts.length ? parts.join(' · ') : undefined;
-                          })()
-                        : undefined
-                    }
-                    onAdd={() => {
-                      if (d.key === 'sleep') setAddSleepOpen(true);
-                      else if (d.key === 'bp') setAddBPOpen(true);
-                      else if (d.key === 'weight' || d.key === 'measurements') setAddBodyMeasurementsOpen(true);
-                      else if (d.key === 'injection') setAddInjectionOpen(true);
-                      else if (d.key === 'cardio') setActiveDiary('cardio');
-                      else if (
-                        d.key === 'symptoms' ||
-                        d.key === 'pain' ||
-                        d.key === 'neuro' ||
-                        d.key === 'acne' ||
-                        d.key === 'hemato' ||
-                        d.key === 'health'
-                      )
-                        setAddHealthOpen(true);
-                    }}
-                    onOpen={() => setActiveDiary(d.key)}
-                  />
-                ))}
+              {filteredDiaries.map((d) => (
+                <DiaryCard
+                  key={d.key}
+                  diaryKey={d.key}
+                  count={d.count}
+                  last={d.last}
+                  daysSinceLast={daysSinceLast(getEntryArray(d.key))}
+                  loggedToday={todayEntry(getEntryArray(d.key))}
+                  history={getEntryArray(d.key)}
+                  largeIcon={d.key === 'weight' || d.key === 'measurements'}
+                  extra={
+                    d.key === 'health' && healthEntries[0]
+                      ? (() => {
+                          const e = healthEntries[0];
+                          const parts: string[] = [];
+                          if (e.pain && e.pain.totalScore > 0) parts.push(`${e.pain.totalScore}/70 · боль`);
+                          if (Array.isArray(e.symptoms) && e.symptoms.length)
+                            parts.push(`${e.symptoms.length} · симпт.`);
+                          if (e.neuro && e.neuro.totalScore > 0) parts.push(`${e.neuro.totalScore}/10 · нейро`);
+                          if (e.acne && e.acne.totalScore > 0) parts.push(`${e.acne.totalScore}/12 · акне`);
+                          if (e.hemato && e.hemato.totalScore > 0) parts.push(`${e.hemato.totalScore}/8 · кровь`);
+                          return parts.length ? parts.join(' · ') : undefined;
+                        })()
+                      : undefined
+                  }
+                  onAdd={() => {
+                    if (d.key === 'sleep') setAddSleepOpen(true);
+                    else if (d.key === 'bp') setAddBPOpen(true);
+                    else if (d.key === 'weight' || d.key === 'measurements') setAddBodyMeasurementsOpen(true);
+                    else if (d.key === 'injection') setAddInjectionOpen(true);
+                    else if (d.key === 'cardio') setActiveDiary('cardio');
+                    else if (
+                      d.key === 'symptoms' ||
+                      d.key === 'pain' ||
+                      d.key === 'neuro' ||
+                      d.key === 'acne' ||
+                      d.key === 'hemato' ||
+                      d.key === 'health'
+                    )
+                      setAddHealthOpen(true);
+                  }}
+                  onOpen={() => setActiveDiary(d.key)}
+                />
+              ))}
             </div>
-            {searchQuery.trim() &&
-              builtInDiaries.filter((d) => DIARY_META[d.key].title.toLowerCase().includes(searchQuery.toLowerCase()))
-                .length === 0 && (
+            {normalizedSearch && filteredDiaries.length === 0 && (
+              <div
+                style={{
+                  marginTop: 12,
+                  padding: 24,
+                  borderRadius: 18,
+                  background: 'linear-gradient(180deg, rgba(30,30,36,0.9), rgba(18,18,22,0.9))',
+                  border: '1px dashed rgba(255,255,255,0.14)',
+                  textAlign: 'center',
+                }}
+              >
                 <div
                   style={{
-                    marginTop: 12,
-                    padding: 24,
-                    borderRadius: 18,
-                    background: 'linear-gradient(180deg, rgba(30,30,36,0.9), rgba(18,18,22,0.9))',
-                    border: '1px dashed rgba(255,255,255,0.14)',
-                    textAlign: 'center',
+                    marginBottom: 8,
+                    color: 'rgba(255,255,255,0.5)',
+                    display: 'flex',
+                    justifyContent: 'center',
                   }}
                 >
-                  <div
-                    style={{
-                      marginBottom: 8,
-                      color: 'rgba(255,255,255,0.5)',
-                      display: 'flex',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <NativeIcon name="search" size={30} />
-                  </div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>Ничего не найдено</div>
-                  <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.6)', marginTop: 5 }}>
-                    По запросу «{searchQuery}» дневников нет
-                  </div>
-                  <button
-                    onClick={() => setSearchQuery('')}
-                    style={{
-                      marginTop: 12,
-                      padding: '9px 18px',
-                      borderRadius: 999,
-                      background: 'rgba(255,255,255,0.07)',
-                      border: '1px solid rgba(255,255,255,0.13)',
-                      color: '#fff',
-                      cursor: 'pointer',
-                      fontSize: 12.5,
-                      fontWeight: 800,
-                      minHeight: 44,
-                    }}
-                  >
-                    Сбросить поиск
-                  </button>
+                  <NativeIcon name="search" size={30} />
                 </div>
-              )}
+                <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>Ничего не найдено</div>
+                <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.6)', marginTop: 5 }}>
+                  По запросу «{searchQuery}» дневников нет
+                </div>
+                <button
+                  onClick={() => setSearchQuery('')}
+                  style={{
+                    marginTop: 12,
+                    padding: '9px 18px',
+                    borderRadius: 999,
+                    background: 'rgba(255,255,255,0.07)',
+                    border: '1px solid rgba(255,255,255,0.13)',
+                    color: '#fff',
+                    cursor: 'pointer',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    minHeight: 44,
+                  }}
+                >
+                  Сбросить поиск
+                </button>
+              </div>
+            )}
           </AccordionSection>
 
           <AccordionSection
@@ -1995,6 +2152,8 @@ export const ProfileDiariesTab: React.FC<{
               <button
                 onClick={() => {
                   if (!confirm('Удалить ВСЕ записи ВСЕХ встроенных дневников?')) return;
+                  const archiveRaw = localStorage.getItem('he_weight_log_archive');
+                  const archiveEntries = loadDiary<any>('he_weight_log_archive');
                   const snap = {
                     [SLEEP_DIARY_KEY]: [...sleepEntries] as any[],
                     [BP_DIARY_KEY]: [...bpEntries] as any[],
@@ -2009,7 +2168,7 @@ export const ProfileDiariesTab: React.FC<{
                     he_cardio_sessions: [...cardioLog] as any[],
                     he_injection_schedule: [...loadDiary<any>('he_injection_schedule')],
                   };
-                  const total = Object.values(snap).reduce((s, a) => s + a.length, 0);
+                  const total = Object.values(snap).reduce((s, a) => s + a.length, 0) + archiveEntries.length;
                   [
                     SLEEP_DIARY_KEY,
                     BP_DIARY_KEY,
@@ -2024,6 +2183,13 @@ export const ProfileDiariesTab: React.FC<{
                     'he_cardio_sessions',
                     'he_injection_schedule',
                   ].forEach((k) => saveDiary(k, []));
+                  try {
+                    localStorage.removeItem('he_weight_log_archive');
+                  } catch {}
+                  // Фото веса — в IndexedDB; чистим через динамический импорт, чтобы не тянуть граф вкладки.
+                  void import('../../../engines/weight-photo-store')
+                    .then(({ clearAllWeightPhotos }) => clearAllWeightPhotos())
+                    .catch(() => {});
                   setSleepEntries([]);
                   setBpEntries([]);
                   setInjectionEntries([]);
@@ -2048,6 +2214,9 @@ export const ProfileDiariesTab: React.FC<{
                     setWeights(snap[WEIGHT_LOG_KEY] as ReturnType<typeof getWeightLog>);
                     setCardioLog(snap['he_cardio_sessions'] as ReturnType<typeof loadCardioLog>);
                     Object.entries(snap).forEach(([k, v]) => saveDiary(k, v as any[]));
+                    try {
+                      if (archiveRaw !== null) localStorage.setItem('he_weight_log_archive', archiveRaw);
+                    } catch {}
                     setCardioLog(loadCardioLog());
                   });
                 }}
@@ -2150,8 +2319,16 @@ export const ProfileDiariesTab: React.FC<{
                 const updated = [...prev.filter((x) => x.date !== e.date), e].sort((a, b) =>
                   a.date.localeCompare(b.date),
                 );
-                saveWeightLog(updated);
                 setWeights(updated);
+                void saveWeightLog(updated).catch(() => {
+                  setWeights(prev);
+                  try {
+                    (window as any).showToast?.('⚠ Не удалось сохранить вес: недостаточно места на устройстве');
+                  } catch {
+                    /* ignore */
+                  }
+                  return;
+                });
                 pushUndo(
                   routine?.step === 'weight'
                     ? routineUndoLabel('вес записан')
@@ -2159,8 +2336,14 @@ export const ProfileDiariesTab: React.FC<{
                       ? 'Запись веса обновлена'
                       : 'Запись веса добавлена',
                   () => {
-                    saveWeightLog(prev);
                     setWeights(prev);
+                    void saveWeightLog(prev).catch(() => {
+                      try {
+                        (window as any).showToast?.('⚠ Не удалось сохранить вес: недостаточно места на устройстве');
+                      } catch {
+                        /* ignore */
+                      }
+                    });
                   },
                 );
                 if (routine?.step === 'weight') advanceRoutine();
@@ -2177,8 +2360,16 @@ export const ProfileDiariesTab: React.FC<{
                 const updated = [...prev.filter((x) => x.date !== e.date), e].sort((a, b) =>
                   a.date.localeCompare(b.date),
                 );
-                saveWeightLog(updated);
                 setWeights(updated);
+                void saveWeightLog(updated).catch(() => {
+                  setWeights(prev);
+                  try {
+                    (window as any).showToast?.('⚠ Не удалось сохранить вес: недостаточно места на устройстве');
+                  } catch {
+                    /* ignore */
+                  }
+                  return;
+                });
                 pushUndo(
                   routine?.step === 'weight'
                     ? routineUndoLabel('вес записан')
@@ -2186,8 +2377,14 @@ export const ProfileDiariesTab: React.FC<{
                       ? 'Запись веса обновлена'
                       : 'Запись веса добавлена',
                   () => {
-                    saveWeightLog(prev);
                     setWeights(prev);
+                    void saveWeightLog(prev).catch(() => {
+                      try {
+                        (window as any).showToast?.('⚠ Не удалось сохранить вес: недостаточно места на устройстве');
+                      } catch {
+                        /* ignore */
+                      }
+                    });
                   },
                 );
                 if (routine?.step === 'weight') advanceRoutine();
@@ -2317,13 +2514,10 @@ export const ProfileDiariesTab: React.FC<{
                 // сессию за эту дату, которая всплывала после перезагрузки.
                 replaceCardioLog(updated);
                 setCardioLog(updated);
-                pushUndo(
-                  routine?.step === 'weight' ? routineUndoLabel('кардио записана') : 'Кардио-сессия добавлена',
-                  () => {
-                    localStorage.setItem('he_cardio_sessions', JSON.stringify(prev));
-                    setCardioLog(prev);
-                  },
-                );
+                pushUndo('Кардио-сессия добавлена', () => {
+                  localStorage.setItem('he_cardio_sessions', JSON.stringify(prev));
+                  setCardioLog(prev);
+                });
               }}
             />
           )}
@@ -2349,138 +2543,6 @@ export const ProfileDiariesTab: React.FC<{
           100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
         }
       `}</style>
-      {fabOpen && !activeDiary && (
-        <div onClick={() => setFabOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 49 }} aria-hidden="true" />
-      )}
-      {!activeDiary && (
-        <div
-          style={{
-            position: 'fixed',
-            right: 16,
-            bottom: 88,
-            zIndex: 50,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'flex-end',
-            gap: 8,
-          }}
-        >
-          {fabOpen && (
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 7,
-                padding: 10,
-                borderRadius: 18,
-                background: 'rgba(20,20,25,0.97)',
-                border: '1px solid rgba(255,255,255,0.13)',
-                boxShadow: '0 14px 36px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)',
-                minWidth: 176,
-              }}
-            >
-              {(
-                [
-                  [
-                    { icon: 'moon', label: 'Сон' },
-                    () => {
-                      setFabOpen(false);
-                      setAddSleepOpen(true);
-                    },
-                  ],
-                  [
-                    { icon: 'heart', label: 'Давление' },
-                    () => {
-                      setFabOpen(false);
-                      setAddBPOpen(true);
-                    },
-                  ],
-                  [
-                    { icon: 'kettlebell', label: 'Вес' },
-                    () => {
-                      setFabOpen(false);
-                      setAddWeightOpen(true);
-                    },
-                  ],
-                  [
-                    { icon: 'syringe', label: 'Инъекция' },
-                    () => {
-                      setFabOpen(false);
-                      setAddInjectionOpen(true);
-                    },
-                  ],
-                  [
-                    { icon: 'cross', label: 'Здоровье' },
-                    () => {
-                      setFabOpen(false);
-                      setAddHealthOpen(true);
-                    },
-                  ],
-                  [
-                    { icon: 'activity', label: 'Кардио' },
-                    () => {
-                      setFabOpen(false);
-                      setAddCardioOpen(true);
-                    },
-                  ],
-                ] as const
-              ).map(([{ icon, label }, onClick], index) => (
-                <button
-                  key={label}
-                  onClick={onClick}
-                  style={{
-                    textAlign: 'left',
-                    padding: '10px 13px',
-                    borderRadius: 13,
-                    background: 'linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02))',
-                    border: '1px solid rgba(255,255,255,0.09)',
-                    color: '#fff',
-                    cursor: 'pointer',
-                    fontSize: 12.5,
-                    fontWeight: 700,
-                    minHeight: 44,
-                    opacity: fabOpen ? 1 : 0,
-                    transform: fabOpen ? 'translateX(0)' : 'translateX(20px)',
-                    transition: `all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1) ${index * 30}ms`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 9,
-                  }}
-                  title={label}
-                  aria-label={label}
-                >
-                  <NativeIcon name={icon as NativeIconName} size={16} />
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-          <button
-            onClick={() => setFabOpen((v) => !v)}
-            aria-label={fabOpen ? 'Закрыть меню' : 'Быстро добавить запись'}
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 18,
-              background: fabOpen ? 'rgba(255,255,255,0.12)' : 'linear-gradient(135deg, #34d399, #22c55e)',
-              border: fabOpen ? '1px solid rgba(255,255,255,0.2)' : '1px solid rgba(52,211,153,0.5)',
-              color: fabOpen ? colors.text : '#04120c',
-              fontSize: 28,
-              fontWeight: 800,
-              cursor: 'pointer',
-              boxShadow:
-                '0 10px 26px rgba(52,211,153,0.35), 0 2px 8px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.3)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'transform 0.18s, background 0.18s',
-              transform: fabOpen ? 'rotate(45deg)' : 'none',
-            }}
-          >
-            +
-          </button>
-        </div>
-      )}
       <Snackbar action={topUndo(undoQueue)} onUndo={applyTopUndo} onDismiss={dismissTopUndoAction} />
     </div>
   );

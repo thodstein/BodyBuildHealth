@@ -15,6 +15,8 @@
  *  • «добавить» не бросает при переполнении localStorage: событие просто не
  *    запишется, а данные атлета важнее журнала.
  */
+import { localIsoDate } from '../../core/local-date';
+
 export const COACH_AUDIT_KEY = 'he_coach_audit';
 export const COACH_AUDIT_MAX = 500;
 
@@ -207,6 +209,30 @@ export function mergeCoachAudit(a: string | null | undefined, b: string | null |
 /** Последние события первыми — так их и показывает UI. */
 export function recentAudit(store: CoachAuditStore, limit = 20): CoachAuditEvent[] {
   return [...store.items].reverse().slice(0, Math.max(0, limit));
+}
+
+/**
+ * Локальные дата и время события журнала (в `at` хранится UTC ISO-момент).
+ * `year` — добавить год, `seconds` — секунды; пустое/невалидное → «—».
+ */
+export function formatCoachAuditTime(
+  at: string | null | undefined,
+  opts: { year?: boolean; seconds?: boolean } = {},
+): string {
+  if (!at) return '—';
+  const d = new Date(at);
+  if (!Number.isFinite(d.getTime())) return '—';
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  const date = `${pad(d.getDate())}.${pad(d.getMonth() + 1)}${opts.year ? `.${d.getFullYear()}` : ''}`;
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}${opts.seconds ? `:${pad(d.getSeconds())}` : ''}`;
+  return `${date} ${time}`;
+}
+
+/** Локальный календарный день события (`YYYY-MM-DD`); null — не разобрать. */
+export function coachAuditLocalDay(at: string | null | undefined): string | null {
+  if (!at) return null;
+  const d = new Date(at);
+  return Number.isFinite(d.getTime()) ? localIsoDate(d) : null;
 }
 
 export function auditLabel(kind: CoachAuditKind): string {

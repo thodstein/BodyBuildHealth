@@ -3,6 +3,7 @@ import {
   adherenceLine,
   computeAdherence,
   readAdherencePlan,
+  readSportAdherencePlan,
   weekDayIndex,
   weekRangeLine,
   weekStartOf,
@@ -66,6 +67,26 @@ describe('план из рантайма', () => {
 
   it('испорченное число дней ограничено техническим потолком 14', () => {
     expect(readAdherencePlan(runtime(40))?.sessionsPerWeek).toBe(14);
+  });
+
+  it('план ТА/стронга из he_strength_sport_plan_v1 — запасной источник', () => {
+    const ss = JSON.stringify({
+      mode: 'strongman',
+      goal: 'strength',
+      weeksData: [
+        {
+          sessions: [{ exercises: [{ id: 'a' }] }, { exercises: [] }, { exercises: [{ id: 'b' }] }],
+        },
+      ],
+    });
+    expect(readSportAdherencePlan(ss)).toEqual({ sessionsPerWeek: 2, focus: 'strength', track: 'strongman' });
+    expect(readSportAdherencePlan('{не json')).toBeNull();
+    expect(readSportAdherencePlan(JSON.stringify({ weeksData: [] }))).toBeNull();
+
+    const r = computeAdherence({ runtimeRaw: null, strengthPlanRaw: ss, sessionDates: [WED], today: WED });
+    expect(r.state).toBe('in-progress');
+    expect(r.planned).toBe(2);
+    expect(r.done).toBe(1);
   });
 });
 

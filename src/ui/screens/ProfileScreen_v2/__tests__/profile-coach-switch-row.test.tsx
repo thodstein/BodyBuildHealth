@@ -10,7 +10,7 @@
  * прежнего активного, иначе интерфейс врал бы «выбран», не открыв данные.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { render, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
 
 /**
  * Ошибку возвращает только активация пространства (невалидный id). Ветку «войти
@@ -18,7 +18,7 @@ import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
  * `core/data-space` — настоящий, иначе тест перестал бы проверять реальный реестр.
  */
 const spaceMock = vi.hoisted(() => ({ failNext: false }));
-vi.mock('../../../../core/data-space', async importOriginal => {
+vi.mock('../../../../core/data-space', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../core/data-space')>();
   return {
     ...actual,
@@ -30,6 +30,7 @@ vi.mock('../../../../core/data-space', async importOriginal => {
 });
 
 import { ProfileCoachTab } from '../ProfileCoachTab';
+import { runBackInterceptors } from '../../../../core/native-bridge';
 import {
   addCoachAthlete,
   emptyCoachState,
@@ -154,7 +155,7 @@ describe('строка быстрого переключения', () => {
     writeCoachState(localStorage, s);
 
     const { container } = render(<ProfileCoachTab />);
-    expect(chips(container).map(item => item.getAttribute('data-athlete-id'))).toEqual(['a1', 'a2']);
+    expect(chips(container).map((item) => item.getAttribute('data-athlete-id'))).toEqual(['a1', 'a2']);
   });
 
   it('пустой список атлетов строку не показывает', () => {
@@ -171,7 +172,7 @@ describe('строка быстрого переключения', () => {
     _resetDataSpaceCache();
     await enablePin();
 
-    await withReloadSpy(async reload => {
+    await withReloadSpy(async (reload) => {
       const { container } = render(<ProfileCoachTab />);
       fireEvent.click(chip(container, 'a2'));
 
@@ -200,7 +201,7 @@ describe('строка быстрого переключения', () => {
     _resetDataSpaceCache();
     await enablePin();
 
-    await withReloadSpy(async reload => {
+    await withReloadSpy(async (reload) => {
       const { container } = render(<ProfileCoachTab />);
       const registryBefore = localStorage.getItem(DATA_SPACE_KEY);
 
@@ -215,11 +216,31 @@ describe('строка быстрого переключения', () => {
     });
   });
 
+  it('с PIN: аппаратная «назад» отменяет PIN-диалог, ничего не выбирая', async () => {
+    seed(2);
+    const sidA = openAthleteSpace('a1', 'Атлет 1');
+    writeRegistryToStorage({ ...readRegistryFromStorage(), active: sidA });
+    _resetDataSpaceCache();
+    await enablePin();
+
+    await withReloadSpy(async (reload) => {
+      const { container } = render(<ProfileCoachTab />);
+      fireEvent.click(chip(container, 'a2'));
+      expect(container.querySelector('[data-coach="pin-dialog"]')).not.toBeNull();
+      act(() => {
+        expect(runBackInterceptors()).toBe(true);
+      });
+      expect(container.querySelector('[data-coach="pin-dialog"]')).toBeNull();
+      expect(readCoachState(localStorage).activeAthleteId).toBe('a1');
+      expect(reload).not.toHaveBeenCalled();
+    });
+  });
+
   it('сбой активации пространства не меняет активного и не перезагружает', async () => {
     seed(2);
     spaceMock.failNext = true;
 
-    await withReloadSpy(async reload => {
+    await withReloadSpy(async (reload) => {
       const { container } = render(<ProfileCoachTab />);
       const registryBefore = localStorage.getItem(DATA_SPACE_KEY);
 

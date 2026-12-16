@@ -79,10 +79,19 @@ describe('добавление записи о подходе', () => {
     });
   });
 
-  it('без веса подход допустим (своё тело/резинка), мусор в весе → null, а не 0', () => {
-    const r = lift({ weightKg: 'abc' });
-    expect(r.entry?.weightKg).toBeNull();
-    expect(lift({ weightKg: 0 }).entry?.weightKg).toBeNull();
+  it('без веса/RPE подход допустим, а непустой мусор — ошибка, а не тихая потеря', () => {
+    const blank = lift({ weightKg: '', rpe: '' });
+    expect(blank.error).toBeNull();
+    expect(blank.entry?.weightKg).toBeNull();
+    expect(blank.entry?.rpe).toBeNull();
+
+    expect(lift({ weightKg: 'abc' }).error).toBe('weight');
+    expect(lift({ weightKg: 0 }).error).toBe('weight');
+    expect(lift({ rpe: '11' }).error).toBe('rpe');
+    expect(lift({ rpe: 0 }).error).toBe('rpe');
+    expect(lift({ rpe: 'abc' }).error).toBe('rpe');
+    expect(lift({ weightKg: 'abc' }).entry).toBeNull();
+    expect(lift({ rpe: '11' }).entry).toBeNull();
   });
 
   it('без даты ставим сегодня по локальному канону', () => {

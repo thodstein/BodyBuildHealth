@@ -57,27 +57,51 @@ export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection
       badge={pharma.phase === 'course' ? 'КУРС' : ''}
     >
       {pharma.phase && PHASE_META[pharma.phase] && (
-        <div style={{
-          marginBottom: 14, padding: '13px 14px', borderRadius: 16,
-          background: `linear-gradient(135deg, ${PHASE_META[pharma.phase].color}20, ${PHASE_META[pharma.phase].color}08)`,
-          border: `1px solid ${PHASE_META[pharma.phase].color}45`,
-          boxShadow: `0 6px 20px ${PHASE_META[pharma.phase].color}18, inset 0 1px 0 rgba(255,255,255,0.07)`,
-          display: 'flex', alignItems: 'center', gap: 12,
-        }}>
-          <span aria-hidden="true" style={{
-            width: 44, height: 44, borderRadius: 14, flexShrink: 0,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 19, color: '#fff',
-            background: `linear-gradient(135deg, ${PHASE_META[pharma.phase].color}55, ${PHASE_META[pharma.phase].color}22)`,
-            border: `1px solid ${PHASE_META[pharma.phase].color}55`,
-          }}>{PHASE_META[pharma.phase].icon}</span>
+        <div
+          style={{
+            marginBottom: 14,
+            padding: '13px 14px',
+            borderRadius: 16,
+            background: `linear-gradient(135deg, ${PHASE_META[pharma.phase].color}20, ${PHASE_META[pharma.phase].color}08)`,
+            border: `1px solid ${PHASE_META[pharma.phase].color}45`,
+            boxShadow: `0 6px 20px ${PHASE_META[pharma.phase].color}18, inset 0 1px 0 rgba(255,255,255,0.07)`,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+          }}
+        >
+          <span
+            aria-hidden="true"
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 14,
+              flexShrink: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 19,
+              color: '#fff',
+              background: `linear-gradient(135deg, ${PHASE_META[pharma.phase].color}55, ${PHASE_META[pharma.phase].color}22)`,
+              border: `1px solid ${PHASE_META[pharma.phase].color}55`,
+            }}
+          >
+            {PHASE_META[pharma.phase].icon}
+          </span>
           <div style={{ minWidth: 0 }}>
-            <div style={{
-              fontSize: 13.5, fontWeight: 800, color: '#fff', letterSpacing: -0.1,
-            }}>
-              Фаза: {PHASES.find(p => p.id === pharma.phase)?.label || pharma.phase}
+            <div
+              style={{
+                fontSize: 13.5,
+                fontWeight: 800,
+                color: '#fff',
+                letterSpacing: -0.1,
+              }}
+            >
+              Фаза: {PHASES.find((p) => p.id === pharma.phase)?.label || pharma.phase}
             </div>
-            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 2, lineHeight: 1.4 }}>{PHASE_META[pharma.phase].note}</div>
+            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 2, lineHeight: 1.4 }}>
+              {PHASE_META[pharma.phase].note}
+            </div>
           </div>
         </div>
       )}
@@ -87,14 +111,14 @@ export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection
           value={pharma.phase}
           type="select"
           options={PHASES}
-          onChange={v => updatePharma({ phase: v as any })}
+          onChange={(v) => updatePharma({ phase: v as any })}
           placeholder="—"
         />
         <PopupValueEditor
           label="Дата старта курса"
           value={pharma.courseStartDate}
           type="text"
-          onChange={v => updatePharma({ courseStartDate: v })}
+          onChange={(v) => updatePharma({ courseStartDate: v })}
           placeholder="YYYY-MM-DD"
         />
         <PopupValueEditor
@@ -102,31 +126,35 @@ export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection
           value={pharma.experience}
           type="select"
           options={EXPERIENCE}
-          onChange={v => updatePharma({ experience: v as any })}
+          onChange={(v) => updatePharma({ experience: v as any })}
           placeholder="—"
         />
         <PopupValueEditor
           label="Всего курсов"
           value={pharma.totalCycles}
           type="number"
-          min={0} max={50}
-          onChange={v => updatePharma({ totalCycles: v ?? undefined } as any)}
+          min={0}
+          max={50}
+          onChange={(v) => updatePharma({ totalCycles: v ?? undefined, previousCycles: v ?? undefined } as any)}
           placeholder="—"
         />
         <PopupValueEditor
           label="Лет на фарме"
           value={pharma.yearsOnGear}
           type="number"
-          min={0} max={30} step={0.5}
-          onChange={v => updatePharma({ yearsOnGear: v ?? undefined } as any)}
+          min={0}
+          max={30}
+          step={0.5}
+          onChange={(v) => updatePharma({ yearsOnGear: v ?? undefined } as any)}
           placeholder="—"
         />
         <PopupValueEditor
           label="Месяцев с последнего курса"
           value={pharma.monthsSinceLastCourse}
           type="number"
-          min={0} max={120}
-          onChange={v => updatePharma({ monthsSinceLastCourse: v ?? undefined } as any)}
+          min={0}
+          max={120}
+          onChange={(v) => updatePharma({ monthsSinceLastCourse: v ?? undefined } as any)}
           placeholder="—"
         />
         <PopupValueEditor
@@ -134,7 +162,7 @@ export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection
           value={pharma.timeSinceLastCycle}
           type="select"
           options={TIME_SINCE}
-          onChange={v => updatePharma({ timeSinceLastCycle: v as any })}
+          onChange={(v) => updatePharma({ timeSinceLastCycle: v as any })}
           placeholder="—"
         />
         <PopupValueEditor
@@ -142,7 +170,7 @@ export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection
           value={pharma.trainingCycleType}
           type="select"
           options={CYCLE_TYPES}
-          onChange={v => updatePharma({ trainingCycleType: v as any })}
+          onChange={(v) => updatePharma({ trainingCycleType: v as any })}
           placeholder="—"
         />
         <PopupValueEditor
@@ -150,8 +178,9 @@ export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection
           value={pharma.trainingCycleWeeks}
           unit="недель"
           type="number"
-          min={1} max={52}
-          onChange={v => updatePharma({ trainingCycleWeeks: v ?? 12 })}
+          min={1}
+          max={52}
+          onChange={(v) => updatePharma({ trainingCycleWeeks: v ?? undefined })}
           placeholder="—"
         />
       </FieldRow>
@@ -160,13 +189,13 @@ export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection
         <BoolChip
           label="Использую ХГЧ"
           checked={pharma.hcgEnabled}
-          onChange={v => updatePharma({ hcgEnabled: v })}
+          onChange={(v) => updatePharma({ hcgEnabled: v })}
           color={colors.warning}
         />
         <BoolChip
           label="Использую ИА"
           checked={pharma.aiEnabled}
-          onChange={v => updatePharma({ aiEnabled: v })}
+          onChange={(v) => updatePharma({ aiEnabled: v })}
           color={colors.warning}
         />
       </div>
@@ -176,15 +205,34 @@ export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection
           label="Прошлых курсов"
           value={pharma.previousCycles}
           type="number"
-          min={0} max={50}
-          onChange={v => updatePharma({ previousCycles: v ?? undefined } as any)}
+          min={0}
+          max={50}
+          onChange={(v) => updatePharma({ previousCycles: v ?? undefined, totalCycles: v ?? undefined } as any)}
           placeholder="—"
         />
       </div>
 
-      <div style={{ display: 'flex', gap: 10, marginTop: 12, padding: '11px 13px', borderRadius: 14, background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.2)', fontSize: 11.5, color: 'rgba(255,255,255,0.75)', lineHeight: 1.5 }}>
-        <span aria-hidden="true" style={{ flexShrink: 0 }}>💡</span>
-        <span>Конкретные препараты с дозами управляются на экране <b>💊 Мой курс</b> (PharmaScreen). Список currentSubstances в этом профиле является зеркалом.</span>
+      <div
+        style={{
+          display: 'flex',
+          gap: 10,
+          marginTop: 12,
+          padding: '11px 13px',
+          borderRadius: 14,
+          background: 'rgba(59,130,246,0.07)',
+          border: '1px solid rgba(59,130,246,0.2)',
+          fontSize: 11.5,
+          color: 'rgba(255,255,255,0.75)',
+          lineHeight: 1.5,
+        }}
+      >
+        <span aria-hidden="true" style={{ flexShrink: 0 }}>
+          💡
+        </span>
+        <span>
+          Конкретные препараты с дозами управляются на экране <b>💊 Мой курс</b> (PharmaScreen). Список
+          currentSubstances в этом профиле является зеркалом.
+        </span>
       </div>
     </AccordionSection>
   );

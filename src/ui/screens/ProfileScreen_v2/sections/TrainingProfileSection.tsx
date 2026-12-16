@@ -50,7 +50,7 @@ export const TrainingProfileSection: React.FC = React.memo(function TrainingProf
           value={training.primaryGoal}
           type="select"
           options={GOAL_OPTIONS}
-          onChange={v => {
+          onChange={(v) => {
             updateTraining({ primaryGoal: v as any });
             updateGoals({ primaryGoal: v as any });
           }}
@@ -61,7 +61,7 @@ export const TrainingProfileSection: React.FC = React.memo(function TrainingProf
           value={training.level}
           type="select"
           options={LEVELS}
-          onChange={v => updateTraining({ level: v as any })}
+          onChange={(v) => updateTraining({ level: v as any })}
           placeholder="—"
         />
         <PopupValueEditor
@@ -69,7 +69,7 @@ export const TrainingProfileSection: React.FC = React.memo(function TrainingProf
           value={training.sportType}
           type="select"
           options={SPORT_TYPES}
-          onChange={v => updateTraining({ sportType: v as any })}
+          onChange={(v) => updateTraining({ sportType: v as any })}
           placeholder="—"
         />
         <PopupValueEditor
@@ -77,16 +77,19 @@ export const TrainingProfileSection: React.FC = React.memo(function TrainingProf
           value={training.experience}
           unit="лет"
           type="number"
-          min={0} max={50} step={0.5}
-          onChange={v => updateTraining({ experience: v ?? undefined })}
+          min={0}
+          max={50}
+          step={0.5}
+          onChange={(v) => updateTraining({ experience: v ?? undefined })}
           placeholder="—"
         />
         <PopupValueEditor
           label="Дней в неделю"
           value={training.daysPerWeek}
           type="number"
-          min={1} max={7}
-          onChange={v => updateTraining({ daysPerWeek: v ?? 3 })}
+          min={1}
+          max={7}
+          onChange={(v) => updateTraining({ daysPerWeek: v ?? undefined })}
           placeholder="—"
         />
         <PopupValueEditor
@@ -94,8 +97,10 @@ export const TrainingProfileSection: React.FC = React.memo(function TrainingProf
           value={training.minutesPerSession}
           unit="мин"
           type="number"
-          min={15} max={240} step={5}
-          onChange={v => updateTraining({ minutesPerSession: v ?? 60 })}
+          min={15}
+          max={240}
+          step={5}
+          onChange={(v) => updateTraining({ minutesPerSession: v ?? undefined })}
           placeholder="—"
         />
       </FieldRow>
@@ -104,33 +109,66 @@ export const TrainingProfileSection: React.FC = React.memo(function TrainingProf
 
       <FieldRow cols={3}>
         <div>
-          <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.6)', fontWeight: 800, letterSpacing: '0.6px', marginBottom: 8 }}>ВОССТАНОВЛЕНИЕ (1–10)</div>
+          <div
+            style={{
+              fontSize: 10.5,
+              color: 'rgba(255,255,255,0.6)',
+              fontWeight: 800,
+              letterSpacing: '0.6px',
+              marginBottom: 8,
+            }}
+          >
+            ВОССТАНОВЛЕНИЕ (1–10)
+          </div>
           <SliderInput
             value={training.recovery}
-            onChange={v => updateTraining({ recovery: v })}
-            min={1} max={10}
+            onChange={(v) => updateTraining({ recovery: v })}
+            min={1}
+            max={10}
             color={colors.green}
             minLabel="разбит, мышцы не восстановились"
             maxLabel="полностью восстановлен, готов к нагрузке"
           />
         </div>
         <div>
-          <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.6)', fontWeight: 800, letterSpacing: '0.6px', marginBottom: 8 }}>МОТИВАЦИЯ (1–10)</div>
+          <div
+            style={{
+              fontSize: 10.5,
+              color: 'rgba(255,255,255,0.6)',
+              fontWeight: 800,
+              letterSpacing: '0.6px',
+              marginBottom: 8,
+            }}
+          >
+            МОТИВАЦИЯ (1–10)
+          </div>
           <SliderInput
             value={training.motivation}
-            onChange={v => updateTraining({ motivation: v })}
-            min={1} max={10}
+            onChange={(v) => updateTraining({ motivation: v })}
+            min={1}
+            max={10}
             color={colors.purple}
             minLabel="нет желания тренироваться"
             maxLabel="максимальный энтузиазм, хочется в зал"
           />
         </div>
         <div>
-          <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.6)', fontWeight: 800, letterSpacing: '0.6px', marginBottom: 8 }}>DOMS (1–10)</div>
+          <div
+            style={{
+              fontSize: 10.5,
+              color: 'rgba(255,255,255,0.6)',
+              fontWeight: 800,
+              letterSpacing: '0.6px',
+              marginBottom: 8,
+            }}
+          >
+            DOMS (1–10)
+          </div>
           <SliderInput
             value={training.doms}
-            onChange={v => updateTraining({ doms: v })}
-            min={1} max={10}
+            onChange={(v) => updateTraining({ doms: v })}
+            min={1}
+            max={10}
             color={colors.warning}
             minLabel="нет мышечной боли"
             maxLabel="сильная крепатура, тяжело двигаться"
@@ -144,13 +182,13 @@ export const TrainingProfileSection: React.FC = React.memo(function TrainingProf
         <PopupExerciseList
           label="⭐ Любимые упражнения"
           ids={training.favoriteExercises || []}
-          onChange={ids => updateTraining({ favoriteExercises: ids })}
+          onChange={(ids) => updateTraining({ favoriteExercises: ids })}
           accent="#34d399"
         />
         <PopupExerciseList
           label="✕ Не любимые упражнения"
           ids={training.excludedExercises || []}
-          onChange={ids => updateTraining({ excludedExercises: ids })}
+          onChange={(ids) => updateTraining({ excludedExercises: ids })}
           accent="#ef4444"
         />
       </div>

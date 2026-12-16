@@ -60,10 +60,7 @@ describe('тренировки', () => {
 
   it('два упражнения в один день — одна тренировка, тоннаж суммарный', () => {
     const stores = {
-      training_log: [
-        log('2026-11-04', 100, 5),
-        log('2026-11-04', 50, 10),
-      ],
+      training_log: [log('2026-11-04', 100, 5), log('2026-11-04', 50, 10)],
     };
     const s = buildAthleteSnapshot(makeInput(stores));
     expect(s.sessions7).toBe(1);
@@ -74,9 +71,21 @@ describe('тренировки', () => {
     const stores = {
       training_log: [
         { date: '2026-11-04', totalVolume: 4321, sets: [{ weight: 1, reps: 1 }] },
-        { date: '2026-11-03', sets: [{ weight: 80, reps: 8 }, { weight: 80, reps: 7 }] },
+        {
+          date: '2026-11-03',
+          sets: [
+            { weight: 80, reps: 8 },
+            { weight: 80, reps: 7 },
+          ],
+        },
         // мусорный подход не ломает подсчёт
-        { date: '2026-11-02', sets: [{ weight: 'abc', reps: 5 }, { weight: -10, reps: 5 }] },
+        {
+          date: '2026-11-02',
+          sets: [
+            { weight: 'abc', reps: 5 },
+            { weight: -10, reps: 5 },
+          ],
+        },
       ],
     };
     const s = buildAthleteSnapshot(makeInput(stores));
@@ -129,7 +138,9 @@ describe('вес и чек-ин', () => {
   });
 
   it('одно взвешивание — тренда нет (не выдумываем ноль)', () => {
-    const s = buildAthleteSnapshot(makeInput({}, { he_weight_log: JSON.stringify([{ date: '2026-11-05', weight: 80 }]) }));
+    const s = buildAthleteSnapshot(
+      makeInput({}, { he_weight_log: JSON.stringify([{ date: '2026-11-05', weight: 80 }]) }),
+    );
     expect(s.lastWeight).toEqual({ date: '2026-11-05', kg: 80 });
     expect(s.weightTrendKg).toBeNull();
   });
@@ -141,7 +152,9 @@ describe('вес и чек-ин', () => {
   });
 
   it('чек-ин берётся из he_checkin_latest', () => {
-    const s = buildAthleteSnapshot(makeInput({}, { he_checkin_latest: JSON.stringify({ date: '2026-11-03', sleepHours: 7 }) }));
+    const s = buildAthleteSnapshot(
+      makeInput({}, { he_checkin_latest: JSON.stringify({ date: '2026-11-03', sleepHours: 7 }) }),
+    );
     expect(s.lastCheckin).toBe('2026-11-03');
     expect(s.hasAnyData).toBe(true);
   });
@@ -157,14 +170,34 @@ describe('план и пустое пространство', () => {
   });
 
   it('пустые {} и [] — плана нет', () => {
-    const s = buildAthleteSnapshot(makeInput({}, {
-      he_pl_macro: '{}',
-      he_macrocycle_designs: '[]',
-      he_user_programs: 'null',
-      he_bb_macro: 'не json',
-    }));
+    const s = buildAthleteSnapshot(
+      makeInput(
+        {},
+        {
+          he_pl_macro: '{}',
+          he_macrocycle_designs: '[]',
+          he_user_programs: 'null',
+          he_bb_macro: 'не json',
+        },
+      ),
+    );
     expect(s.hasPlan).toBe(false);
     expect(s.planKeys).toEqual([]);
+  });
+
+  it('актуальные планы ТА/стронга и армрестлинга считаются планом', () => {
+    const s = buildAthleteSnapshot(
+      makeInput(
+        {},
+        {
+          he_strength_sport_plan_v1: JSON.stringify({ id: 'ss1', weeksData: [] }),
+          he_arm_plan_saved: JSON.stringify({ plan: { weeks: [] } }),
+        },
+      ),
+    );
+    expect(s.hasPlan).toBe(true);
+    expect(s.planKeys).toEqual(['he_strength_sport_plan_v1', 'he_arm_plan_saved']);
+    expect(s.attention).not.toContain('нет сохранённой программы');
   });
 
   it('пустое пространство: «нет данных», а не нули', () => {
@@ -177,10 +210,12 @@ describe('план и пустое пространство', () => {
   });
 
   it('строка карточки читается человеком и не врёт про «0 дней»', () => {
-    const s = buildAthleteSnapshot(makeInput(
-      { training_log: [log('2026-11-05', 100, 10), log('2026-10-30', 100, 10)] },
-      { he_weight_log: JSON.stringify([{ date: '2026-11-04', weight: 82.5 }]), he_bb_macro: '{"a":1}' },
-    ));
+    const s = buildAthleteSnapshot(
+      makeInput(
+        { training_log: [log('2026-11-05', 100, 10), log('2026-10-30', 100, 10)] },
+        { he_weight_log: JSON.stringify([{ date: '2026-11-04', weight: 82.5 }]), he_bb_macro: '{"a":1}' },
+      ),
+    );
     const line = snapshotLine(s);
     expect(line).toContain('тренировка сегодня');
     expect(line).toContain('2 за 7 дн. / 2 за 28 дн.');

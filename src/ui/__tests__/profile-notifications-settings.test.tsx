@@ -182,6 +182,24 @@ describe('мастер-переключатель и напоминания', ()
     expect(screen.getByText('работают, пока приложение открыто; фон — в APK')).not.toBeNull();
   });
 
+  it('свежая установка: включение мастера не тащит демо-дефолты в he_profile_v2', async () => {
+    localStorage.clear();
+    _resetProfileModuleStateForTests();
+    nm.state.capability = { platform: 'web', permission: 'granted', supported: true, background: false };
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Уведомления' }));
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem('he_profile_v2') || '{}').settings?.system?.notificationsEnabled).toBe(
+        true,
+      ),
+    );
+    const saved = JSON.parse(localStorage.getItem('he_profile_v2') || '{}');
+    expect(saved.settings.system).toEqual({ notificationsEnabled: true });
+    expect(saved.settings.personal).toBeUndefined();
+    expect(saved.settings.training).toBeUndefined();
+  });
+
   it('OFF: снимает allReminderIds и честно пишет «Уведомления выключены»', async () => {
     seedProfile(true);
     render(<ProfileSettingsTab initialSection="notifications" />);
@@ -251,6 +269,46 @@ describe('мастер-переключатель и напоминания', ()
     render(<ProfileSettingsTab initialSection="notifications" />);
     await waitFor(() => expect(screen.getByText('браузер не поддерживает уведомления')).not.toBeNull());
   });
+
+  it('askPermission после выдачи разрешения пересобирает и разовые напоминания (featureStatus)', async () => {
+    nm.state.capability = { platform: 'native', permission: 'denied', supported: true, background: true };
+    nm.state.requestResult = 'granted';
+    nm.state.prefs = { version: 1, notes: true, tasks: false };
+    nm.state.syncResult = { scheduled: 1, platform: 'native', permission: 'granted' };
+    seedProfile(true);
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Разрешить' })).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Разрешить' }));
+    await waitFor(() => expect(nm.syncDueNotifications).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByText('Запланировано напоминаний: 1')).not.toBeNull());
+  });
+
+  it('возврат из системных настроек Android перечитывает разрешение и пересобирает расписание', async () => {
+    nm.state.capability = { platform: 'native', permission: 'denied', supported: true, background: true };
+    nm.state.requestResult = 'denied';
+    nm.state.prefs = { version: 1, notes: true, tasks: false };
+    nm.state.syncResult = { scheduled: 1, platform: 'native', permission: 'granted' };
+    seedProfile(true);
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Открыть настройки' })).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Открыть настройки' }));
+    await waitFor(() => expect(bm.openRestAlarmSettings).toHaveBeenCalled());
+    expect(nm.syncDueNotifications).not.toHaveBeenCalled();
+
+    const desc = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+    try {
+      nm.state.capability = { platform: 'native', permission: 'granted', supported: true, background: true };
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      document.dispatchEvent(new Event('visibilitychange'));
+      await waitFor(() => expect(nm.syncDueNotifications).toHaveBeenCalled());
+      await waitFor(() => expect(screen.getByText('Запланировано напоминаний: 1')).not.toBeNull());
+    } finally {
+      if (desc) Object.defineProperty(document, 'visibilityState', desc);
+      else delete (document as any).visibilityState;
+    }
+  });
 });
 
 describe('заметки/задачи и тестовое уведомление', () => {
@@ -307,11 +365,19 @@ describe('Очистить дневники', () => {
       'he_bp_alerts_dismissed',
       'he_reminders_v1',
       'he_pharma_remind_v1',
+      'he_weight_log_archive',
+      'he_notify_prefs_v1',
+      'he_notify_due_ids_v1',
     ];
     for (const k of keys) localStorage.setItem(k, '[]');
+    // Разовые напоминания заметок/задач (690000+): id должны уйти в отмену,
+    // даже если ключ с ними уже удалён синхронно в цикле очистки.
+    localStorage.setItem('he_notify_due_ids_v1', JSON.stringify([690000, 690001]));
     localStorage.setItem('he_draft_weight', '{"kg":80}');
     sessionStorage.setItem('he_draft_sleep', '{"hours":7}');
     localStorage.setItem('he_other_key', 'keep');
+    const { memoryStore } = await import('../../engines/weight-photo-store');
+    memoryStore.set('2026-12-01', { photos: ['data:image/jpeg;base64,AAA'], updatedAt: Date.now() });
 
     try {
       render(<ProfileSettingsTab />);
@@ -325,10 +391,14 @@ describe('Очистить дневники', () => {
       expect(localStorage.getItem('he_other_key')).toBe('keep');
       expect(String(alertSpy.mock.calls[0]?.[0])).toMatch(/напоминания/i);
 
+      await waitFor(() => expect(nm.cancelAllUserNotifications).toHaveBeenCalled());
+      expect(nm.cancelAllUserNotifications).toHaveBeenCalledWith([690000, 690001]);
       await waitFor(() => expect(bm.cancelScheduledReminders).toHaveBeenCalled());
       const ids = bm.cancelScheduledReminders.mock.calls[0][0] as number[];
       expect(ids).toEqual(expect.arrayContaining([42000, 42010, 41000, 41006]));
+      await waitFor(() => expect(memoryStore.size).toBe(0));
     } finally {
+      memoryStore.clear();
       vi.unstubAllGlobals();
     }
   });

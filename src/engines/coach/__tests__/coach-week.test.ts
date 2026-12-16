@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildCoachWeek,
-  planCoachReminders,
-  weekDayLabel,
-  weekdayIndexOf,
-} from '../coach-week.engine';
+import { buildCoachWeek, planCoachReminders, weekDayLabel, weekdayIndexOf } from '../coach-week.engine';
 import type { CoachTask } from '../coach-planner.engine';
 import type { AthleteSnapshot } from '../coach-athlete-snapshot.engine';
 import type { AdherenceResult, WeekAdherence } from '../coach-adherence.engine';
@@ -88,9 +83,9 @@ describe('недельный вид', () => {
     expect(w.days).toHaveLength(7);
     expect(w.days[0].date).toBe('2026-11-02');
     expect(w.days[6].date).toBe('2026-11-08');
-    expect(w.days.find(d => d.date === TODAY)?.isToday).toBe(true);
-    expect(w.days.find(d => d.date === '2026-11-02')?.isPast).toBe(true);
-    expect(w.days.find(d => d.date === '2026-11-06')?.isPast).toBe(false);
+    expect(w.days.find((d) => d.date === TODAY)?.isToday).toBe(true);
+    expect(w.days.find((d) => d.date === '2026-11-02')?.isPast).toBe(true);
+    expect(w.days.find((d) => d.date === '2026-11-06')?.isPast).toBe(false);
   });
 
   it('задачи раскладываются по датам, со временем — раньше «на весь день»', () => {
@@ -106,8 +101,8 @@ describe('недельный вид', () => {
       athletes: [],
       notes: [],
     });
-    const today = w.days.find(d => d.date === TODAY)!;
-    expect(today.tasks.map(t => t.title)).toEqual(['В 09:30', 'В 18:00', 'Весь день']);
+    const today = w.days.find((d) => d.date === TODAY)!;
+    expect(today.tasks.map((t) => t.title)).toEqual(['В 09:30', 'В 18:00', 'Весь день']);
     expect(w.tasksTotal).toBe(3);
   });
 
@@ -123,7 +118,7 @@ describe('недельный вид', () => {
       athletes: [],
       notes: [],
     });
-    expect(w.overdue.map(t => t.title)).toEqual(['Старая']);
+    expect(w.overdue.map((t) => t.title)).toEqual(['Старая']);
   });
 
   it('реальные тренировки раскладываются по дням как факт', () => {
@@ -143,10 +138,8 @@ describe('недельный вид', () => {
       ],
       notes: [],
     });
-    expect(w.days.find(d => d.date === '2026-11-02')?.trained).toEqual([
-      { athleteId: 'a1', athleteName: 'Иван' },
-    ]);
-    expect(w.days.find(d => d.date === TODAY)?.trained.map(f => f.athleteName)).toEqual(['Иван', 'Пётр']);
+    expect(w.days.find((d) => d.date === '2026-11-02')?.trained).toEqual([{ athleteId: 'a1', athleteName: 'Иван' }]);
+    expect(w.days.find((d) => d.date === TODAY)?.trained.map((f) => f.athleteName)).toEqual(['Иван', 'Пётр']);
   });
 
   it('архив не попадает в тренировки и обзор', () => {
@@ -163,7 +156,7 @@ describe('недельный вид', () => {
       ],
       notes: [],
     });
-    expect(w.days.find(d => d.date === TODAY)?.trained).toEqual([]);
+    expect(w.days.find((d) => d.date === TODAY)?.trained).toEqual([]);
     expect(w.review.lastWeekMissed).toEqual([]);
   });
 });
@@ -192,13 +185,9 @@ describe('обзор недели', () => {
       ],
       notes: [],
     });
-    expect(w.review.withoutPlan.map(a => a.athleteName)).toEqual(['Иван']);
-    expect(w.review.lastWeekMissed).toEqual([
-      { athleteId: 'a1', athleteName: 'Иван', done: 1, planned: 3 },
-    ]);
-    expect(w.review.noCheckinThisWeek).toEqual([
-      { athleteId: 'a1', athleteName: 'Иван', lastCheckin: '2026-10-20' },
-    ]);
+    expect(w.review.withoutPlan.map((a) => a.athleteName)).toEqual(['Иван']);
+    expect(w.review.lastWeekMissed).toEqual([{ athleteId: 'a1', athleteName: 'Иван', done: 1, planned: 3 }]);
+    expect(w.review.noCheckinThisWeek).toEqual([{ athleteId: 'a1', athleteName: 'Иван', lastCheckin: '2026-10-20' }]);
   });
 
   it('комментарии к неделе: только эта неделя и только с известным атлетом', () => {
@@ -262,17 +251,49 @@ describe('напоминания', () => {
       ],
       { today: TODAY },
     );
-    expect(items.map(i => i.body)).toEqual(['Сегодня 18:00', 'Завтра']);
-    expect(items[0]).toMatchObject({ weekdayIndex: 2, hour: 18, minute: 0 });
-    expect(items[1]).toMatchObject({ weekdayIndex: 3, hour: 7, minute: 15 });
+    expect(items.map((i) => i.body)).toEqual(['Сегодня 18:00', 'Завтра']);
+    expect(items[0]).toMatchObject({
+      date: TODAY,
+      weekdayIndex: 2,
+      hour: 18,
+      minute: 0,
+      atMs: new Date(2026, 10, 4, 18, 0, 0, 0).getTime(),
+    });
+    expect(items[1]).toMatchObject({
+      date: '2026-11-05',
+      weekdayIndex: 3,
+      hour: 7,
+      minute: 15,
+      atMs: new Date(2026, 10, 5, 7, 15, 0, 0).getTime(),
+    });
+  });
+
+  it('берёт reminder вместо time и умеет напоминать по одному reminder', () => {
+    const items = planCoachReminders(
+      [
+        task({ title: 'С напоминанием', date: TODAY, time: '18:00', reminder: '08:15' }),
+        task({ title: 'Только reminder', date: '2026-11-05', reminder: '07:00' }),
+      ],
+      { today: TODAY },
+    );
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({
+      date: TODAY,
+      hour: 8,
+      minute: 15,
+      atMs: new Date(2026, 10, 4, 8, 15, 0, 0).getTime(),
+    });
+    expect(items[1]).toMatchObject({
+      date: '2026-11-05',
+      hour: 7,
+      minute: 0,
+      atMs: new Date(2026, 10, 5, 7, 0, 0, 0).getTime(),
+    });
   });
 
   it('одинаковые день+время+заголовок не дублируются', () => {
     const items = planCoachReminders(
-      [
-        task({ title: 'Присед', date: TODAY, time: '18:00' }),
-        task({ title: '  присед ', date: TODAY, time: '18:00' }),
-      ],
+      [task({ title: 'Присед', date: TODAY, time: '18:00' }), task({ title: '  присед ', date: TODAY, time: '18:00' })],
       { today: TODAY },
     );
     expect(items).toHaveLength(1);

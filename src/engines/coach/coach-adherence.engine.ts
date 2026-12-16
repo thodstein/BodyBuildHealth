@@ -62,7 +62,10 @@ export interface AdherenceResult extends WeekAdherence {
   attention: string | null;
 }
 
-const text = (v: unknown, max: number): string => String(v ?? '').trim().slice(0, max);
+const text = (v: unknown, max: number): string =>
+  String(v ?? '')
+    .trim()
+    .slice(0, max);
 const DAY_MS = 86_400_000;
 
 const isoDay = (value: unknown): string | null => {
@@ -94,7 +97,7 @@ export function readAdherencePlan(runtimeRaw: string | null | undefined): Adhere
   if (!parsed || typeof parsed !== 'object') return null;
   const obj = parsed as Record<string, unknown>;
   const days = Array.isArray(obj.days) ? obj.days : [];
-  const sessions = days.filter(day => {
+  const sessions = days.filter((day) => {
     if (!day || typeof day !== 'object') return false;
     const d = day as Record<string, unknown>;
     const exercises = Array.isArray(d.exercises) ? d.exercises : [];
@@ -107,6 +110,42 @@ export function readAdherencePlan(runtimeRaw: string | null | undefined): Adhere
     sessionsPerWeek: Math.min(sessions, 14),
     focus: text(obj.focus, 60),
     track: text(obj.track, 10),
+  };
+}
+
+/**
+ * План из актуального ключа силовых видов спорта (`he_strength_sport_plan_v1`):
+ * число сессий с упражнениями в самой насыщенной неделе `weeksData`.
+ * Нужен, когда `he_pl_runtime` нет, а программа ТА/стронга есть.
+ */
+export function readSportAdherencePlan(planRaw: string | null | undefined): AdherencePlan | null {
+  if (!planRaw) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(planRaw);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object') return null;
+  const obj = parsed as Record<string, unknown>;
+  const weeks = Array.isArray(obj.weeksData) ? obj.weeksData : [];
+  let sessions = 0;
+  for (const week of weeks) {
+    if (!week || typeof week !== 'object') continue;
+    const list = (week as Record<string, unknown>).sessions;
+    if (!Array.isArray(list)) continue;
+    const active = list.filter((session) => {
+      if (!session || typeof session !== 'object') return false;
+      const exercises = (session as Record<string, unknown>).exercises;
+      return Array.isArray(exercises) && exercises.length > 0;
+    }).length;
+    if (active > sessions) sessions = active;
+  }
+  if (!sessions) return null;
+  return {
+    sessionsPerWeek: Math.min(sessions, 14),
+    focus: text(obj.goal, 60),
+    track: text(obj.mode, 10),
   };
 }
 
@@ -148,6 +187,8 @@ function computeWeek(input: WeekInput): WeekAdherence {
 export interface AdherenceInput {
   /** `he_pl_runtime` пространства атлета (сырой JSON). */
   runtimeRaw: string | null | undefined;
+  /** `he_strength_sport_plan_v1` — запасной источник плана, если рантайма нет. */
+  strengthPlanRaw?: string | null;
   /** Даты тренировок из дневника (`YYYY-MM-DD`), любые окна. */
   sessionDates: readonly string[];
   /** Сегодняшняя календарная дата `YYYY-MM-DD`. */
@@ -155,10 +196,10 @@ export interface AdherenceInput {
 }
 
 export function computeAdherence(input: AdherenceInput): AdherenceResult {
-  const plan = readAdherencePlan(input.runtimeRaw);
+  const plan = readAdherencePlan(input.runtimeRaw) ?? readSportAdherencePlan(input.strengthPlanRaw);
   const planned = plan?.sessionsPerWeek ?? 0;
   const sessionDates = input.sessionDates;
-  const hasAnySessions = sessionDates.some(d => isoDay(d) != null);
+  const hasAnySessions = sessionDates.some((d) => isoDay(d) != null);
 
   const weekStart = weekStartOf(input.today);
   const current = computeWeek({ weekStart, planned, sessionDates, today: input.today, hasAnySessions });

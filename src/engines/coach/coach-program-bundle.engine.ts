@@ -37,6 +37,16 @@ export const PROGRAM_KEYS = [
   MANUAL_STORAGE_KEYS.PL_RUNTIME,
   MANUAL_STORAGE_KEYS.ANNUAL_TRAINING_PLAN,
   MANUAL_STORAGE_KEYS.TRAINING_GOALS,
+  // Актуальные ключи силовых видов спорта (ТА/стронгмен и армрестлинг):
+  // раньше сюда попадали только legacy-ключи, и выданная программа терялась.
+  'he_strength_sport_plan_v1',
+  'he_strength_sport_plans_v1',
+  'he_strength_annual_v1',
+  'he_ss_season_plan_v1',
+  'he_arm_plan_saved',
+  'he_arm_last_plan',
+  'he_arm_plan_variants',
+  'he_armlift_annual_sync_v1',
 ] as const;
 
 export type ProgramKey = (typeof PROGRAM_KEYS)[number];
@@ -51,6 +61,14 @@ export const PROGRAM_KEY_LABELS: Record<ProgramKey, string> = {
   [MANUAL_STORAGE_KEYS.PL_RUNTIME]: 'Текущий блок',
   [MANUAL_STORAGE_KEYS.ANNUAL_TRAINING_PLAN]: 'Годовой план',
   [MANUAL_STORAGE_KEYS.TRAINING_GOALS]: 'Цели тренировок',
+  he_strength_sport_plan_v1: 'Текущий план ТА/стронга',
+  he_strength_sport_plans_v1: 'История планов ТА/стронга',
+  he_strength_annual_v1: 'Годовой план ТА/стронга',
+  he_ss_season_plan_v1: 'Сезонный план ТА/стронга',
+  he_arm_plan_saved: 'Текущий план армрестлинга',
+  he_arm_last_plan: 'Последний план армрестлинга',
+  he_arm_plan_variants: 'Варианты плана армрестлинга',
+  he_armlift_annual_sync_v1: 'Годовой план армлифтинга',
 };
 
 export interface CoachProgramBundle {
@@ -156,13 +174,13 @@ export interface ProgramBundleSummary {
 }
 
 export function describeProgramBundle(bundle: CoachProgramBundle): ProgramBundleSummary {
-  const present = PROGRAM_KEYS.filter(k => typeof bundle.keys[k] === 'string' && bundle.keys[k]);
+  const present = PROGRAM_KEYS.filter((k) => typeof bundle.keys[k] === 'string' && bundle.keys[k]);
   let chars = 0;
   for (const k of present) chars += (bundle.keys[k] ?? '').length;
   return {
     keys: present.length,
     chars,
-    parts: present.map(k => PROGRAM_KEY_LABELS[k]),
+    parts: present.map((k) => PROGRAM_KEY_LABELS[k]),
   };
 }
 

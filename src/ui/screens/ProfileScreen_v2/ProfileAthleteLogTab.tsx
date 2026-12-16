@@ -12,7 +12,7 @@
  *  • нормативов, % от ПМ и прогнозов нет: в приложении нет справочника для
  *    произвольных упражнений, а придумывать числа — враньё.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
 import { localIsoDate } from '../../../core/local-date';
@@ -110,12 +110,16 @@ const ERROR_TEXT: Record<string, string> = {
   exercise: 'Укажите упражнение.',
   sets: 'Подходов должно быть от 1 до 50.',
   reps: 'Повторов должно быть от 1 до 100.',
-  weight: 'Вес должен быть больше нуля (для веса тела — в пределах 0.5…600 кг).',
+  weight: 'Вес должен быть в пределах 0.5…600 кг (для подхода без веса оставьте поле пустым).',
+  rpe: 'RPE должен быть от 1 до 10 (шаг 0.5).',
   limit: `Лимит ${COACH_LOG_MAX} записей. Удалите старые — журнал не стирает их сам.`,
 };
 
-export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string }> = ({ initialAthleteId }) => {
-  const athletes = useMemo(() => readCoachState(ls()).athletes, []);
+export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenCoach?: () => void }> = ({
+  initialAthleteId,
+  onOpenCoach,
+}) => {
+  const [athletes, setAthletes] = useState(() => readCoachState(ls()).athletes);
   const [store, setStore] = useState<CoachLogStore>(() => readCoachLog(ls()));
   const [athleteId, setAthleteId] = useState<string>(() => {
     if (initialAthleteId && athletes.some((a) => a.id === initialAthleteId)) return initialAthleteId;
@@ -135,6 +139,46 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string }> = ({ 
   const [editingId, setEditingId] = useState<string | null>(null);
   /** Сколько записей списка показано (пагинация «Показать ещё»). */
   const [visibleCount, setVisibleCount] = useState(LOG_PAGE_SIZE);
+
+  // Список атлетов мог измениться в другой вкладке/экране, пока журнал открыт.
+  useEffect(() => {
+    const refresh = () => setAthletes(readCoachState(ls()).athletes);
+    const onVisible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') refresh();
+    };
+    window.addEventListener('focus', refresh);
+    window.addEventListener('storage', refresh);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('storage', refresh);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
+  // Удалённого атлета не оставляем выбранным «в никуда».
+  useEffect(() => {
+    if (athletes.length === 0) {
+      if (athleteId) setAthleteId('');
+      return;
+    }
+    if (!athletes.some((a) => a.id === athleteId)) {
+      setAthleteId(athletes[0].id);
+      setEditingId(null);
+      setConfirmDeleteId(null);
+    }
+  }, [athletes, athleteId]);
+
+  const resetForm = () => {
+    setKind('lift');
+    setDate(localIsoDate());
+    setExercise('');
+    setSets('3');
+    setReps('5');
+    setWeight('');
+    setRpe('');
+    setNote('');
+  };
 
   const apply = (next: CoachLogStore): boolean => {
     if (!writeCoachLogChecked(ls(), next)) {
@@ -245,6 +289,16 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string }> = ({ 
       <div data-log="no-athletes" style={{ ...cardStyle, fontSize: 12.5, color: colors.textMuted, lineHeight: 1.55 }}>
         В режиме тренера пока нет атлетов. Добавьте карточку в «Режим тренера» — журнал ведётся по атлетам, а не «в
         воздух».
+        {onOpenCoach && (
+          <button
+            type="button"
+            data-log="open-coach"
+            onClick={onOpenCoach}
+            style={{ ...btn('primary'), marginTop: 10, minHeight: 44, width: '100%' }}
+          >
+            Открыть Режим тренера
+          </button>
+        )}
       </div>
     );
   }
@@ -270,9 +324,12 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string }> = ({ 
           value={athleteId}
           onChange={(e) => {
             setAthleteId(e.target.value);
+            // Черновик правки принадлежал прошлому атлету — не тащим его в
+            // форму нового атлета.
             setConfirmDeleteId(null);
             setError(null);
             setEditingId(null);
+            resetForm();
             setVisibleCount(LOG_PAGE_SIZE);
           }}
           aria-label="Атлет журнала"

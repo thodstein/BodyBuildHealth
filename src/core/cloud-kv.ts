@@ -114,7 +114,6 @@ export function spaceRevokedKey(spaceId: string): string {
   return REVOKED_KEY_PREFIX + spaceId;
 }
 
-
 export interface KvRow {
   id: string;
   key: string;
@@ -156,6 +155,8 @@ let transport: KvTransport | null = null;
 let started = false;
 let flushing = false;
 let lifecycleAttached = false;
+/** Поколение синка: stopKvSync увеличивает его, чтобы завершившиеся pull/flush не воскрешали статус. */
+let syncGeneration = 0;
 
 let idbBusy = false;
 let idbEnabled = false;
@@ -170,16 +171,32 @@ export interface IdbAdapter {
 
 const defaultIdbAdapter: IdbAdapter = {
   async getAll(store) {
-    try { return (await db.getAll(store)) || []; } catch { return []; }
+    try {
+      return (await db.getAll(store)) || [];
+    } catch {
+      return [];
+    }
   },
   async get(store, id) {
-    try { return await db.get(store, id); } catch { return undefined; }
+    try {
+      return await db.get(store, id);
+    } catch {
+      return undefined;
+    }
   },
   async put(store, rec) {
-    try { await db.put(store, rec); } catch { /* DB not init */ }
+    try {
+      await db.put(store, rec);
+    } catch {
+      /* DB not init */
+    }
   },
   async delete(store, id) {
-    try { await db.delete(store, id); } catch { /* DB not init */ }
+    try {
+      await db.delete(store, id);
+    } catch {
+      /* DB not init */
+    }
   },
 };
 
@@ -200,7 +217,11 @@ let metaTimer: ReturnType<typeof setTimeout> | null = null;
 let pullInterval: ReturnType<typeof setInterval> | null = null;
 
 let reloadFn: () => void = () => {
-  try { if (typeof location !== 'undefined') location.reload(); } catch { /* no-op */ }
+  try {
+    if (typeof location !== 'undefined') location.reload();
+  } catch {
+    /* no-op */
+  }
 };
 
 let installed = false;
@@ -235,7 +256,9 @@ const dirtyDuringPull = new Set<string>();
 export function onKvSyncStatus(cb: (s: KvSyncState) => void): () => void {
   listeners.add(cb);
   cb(state);
-  return () => { listeners.delete(cb); };
+  return () => {
+    listeners.delete(cb);
+  };
 }
 
 export function getKvSyncState(): KvSyncState {
@@ -268,7 +291,9 @@ export function saveLinkedTgToken(tgToken: string): void {
     if (typeof localStorage === 'undefined') return;
     if (!tgToken || !tgToken.startsWith('tk_')) return;
     localStorage.setItem(LINKED_TG_TOKEN_KEY, tgToken);
-  } catch { /* quota — честно никак */ }
+  } catch {
+    /* quota — честно никак */
+  }
 }
 
 /** Отвязать АПК от ТГ-аккаунта (локальные данные остаются, облако больше не тянется). */
@@ -276,7 +301,49 @@ export function clearLinkedTgToken(): void {
   try {
     if (typeof localStorage === 'undefined') return;
     localStorage.removeItem(LINKED_TG_TOKEN_KEY);
-  } catch { /* no-op */ }
+  } catch {
+    /* no-op */
+  }
+}
+
+/**
+ * Полностью остановить облачный синк (кнопка «Отвязать»): снимаем токен привязки,
+ * транспорт, started, dirty и все таймеры, статус честно переводим в off.
+ * Локальные данные не трогаем — они остаются на телефоне.
+ */
+export function stopKvSync(): void {
+  syncGeneration++;
+  started = false;
+  flushing = false;
+  token = '';
+  transport = null;
+  clearLinkedTgToken();
+  dirty.clear();
+  pulling = false;
+  applyingRemote = false;
+  dirtyDuringPull.clear();
+  idbEnabled = false;
+  idbBusy = false;
+  if (flushTimer != null) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  if (metaTimer != null) {
+    clearTimeout(metaTimer);
+    metaTimer = null;
+  }
+  if (pullInterval != null) {
+    clearInterval(pullInterval);
+    pullInterval = null;
+  }
+  state = { status: 'off' };
+  listeners.forEach((l) => {
+    try {
+      l(state);
+    } catch {
+      /* no-op */
+    }
+  });
 }
 
 /**
@@ -312,7 +379,9 @@ export async function initKvSync(
   // «Удалил данные атлета» должно унести и облачную копию: локальная очистка
   // просит об этом через крошечный канал (space-purge), чтобы экран профиля не
   // тянул supabase-js.
-  setSpacePurgeHandler(async ids => { await purgeSpacesFromCloud(ids); });
+  setSpacePurgeHandler(async (ids) => {
+    await purgeSpacesFromCloud(ids);
+  });
   try {
     token = opts?.token || (identity ? await deriveSyncToken(identity) : '');
     if (!token) {
@@ -373,7 +442,9 @@ export function touchKvKeys(keys: string[]): void {
       touched = true;
     }
     if (touched) scheduleFlush();
-  } catch { /* no-op */ }
+  } catch {
+    /* no-op */
+  }
 }
 
 /** Принудительная синхронизация (кнопка в шапке): выгрузка локального + загрузка из облака. */
@@ -394,7 +465,9 @@ function collectPushableKeys(): string[] {
       if (!_ownsKvKey(k)) continue;
       out.push(k);
     }
-  } catch { /* нет localStorage — нечего выгружать */ }
+  } catch {
+    /* нет localStorage — нечего выгружать */
+  }
   return out;
 }
 
@@ -434,7 +507,11 @@ export function flushKvKeepAlive(): void {
 
 /** Перезагрузка приложения по кнопке «Обновить» (данные уже записаны локально). */
 export function reloadKvView(): void {
-  try { reloadFn(); } catch { /* no-op */ }
+  try {
+    reloadFn();
+  } catch {
+    /* no-op */
+  }
 }
 
 /** Снять флаг «есть обновления» (например, после нажатия ✕ в баннере). */
@@ -444,6 +521,7 @@ export function clearKvPendingUpdate(): void {
 
 /** Сброс состояния (используется только в тестах). */
 export function _resetKvForTests(): void {
+  syncGeneration++;
   started = false;
   flushing = false;
   token = '';
@@ -462,16 +540,33 @@ export function _resetKvForTests(): void {
   pulling = false;
   spacePullCursor = 0;
   dirtyDuringPull.clear();
-  reloadFn = () => { try { if (typeof location !== 'undefined') location.reload(); } catch { /* no-op */ } };
-  if (flushTimer != null) { clearTimeout(flushTimer); flushTimer = null; }
-  if (metaTimer != null) { clearTimeout(metaTimer); metaTimer = null; }
-  if (pullInterval != null) { clearInterval(pullInterval); pullInterval = null; }
+  reloadFn = () => {
+    try {
+      if (typeof location !== 'undefined') location.reload();
+    } catch {
+      /* no-op */
+    }
+  };
+  if (flushTimer != null) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  if (metaTimer != null) {
+    clearTimeout(metaTimer);
+    metaTimer = null;
+  }
+  if (pullInterval != null) {
+    clearInterval(pullInterval);
+    pullInterval = null;
+  }
   if (installed && typeof localStorage !== 'undefined') {
     try {
       // Возвращаем ровно те методы, которые обернули (под швом — методы шва).
       localStorage.setItem = hookOrig.set ?? origSetItem ?? localStorage.setItem;
       localStorage.removeItem = hookOrig.remove ?? origRemoveItem ?? localStorage.removeItem;
-    } catch { /* no-op */ }
+    } catch {
+      /* no-op */
+    }
     installed = false;
   }
   hookOrig = { set: origSetItem, remove: origRemoveItem, get: origGetItem };
@@ -514,7 +609,7 @@ export function joinChunks(rows: KvRow[]): string {
   return rows
     .slice()
     .sort((a, b) => a.chunk_index - b.chunk_index)
-    .map(r => r.value)
+    .map((r) => r.value)
     .join('');
 }
 
@@ -532,7 +627,9 @@ const DIARY_V2_KEY = 'nutrition_diary_v2';
 function diaryEntrySignature(entry: any): string {
   if (!entry || typeof entry !== 'object') return '';
   if (typeof entry.planTag === 'string' && entry.planTag) return `tag:${entry.planTag}`;
-  const id = String(entry.id || entry.foodId || entry.name || '').trim().toLowerCase();
+  const id = String(entry.id || entry.foodId || entry.name || '')
+    .trim()
+    .toLowerCase();
   const qty = Number(entry.qty ?? entry.amount ?? 0);
   const kcal = Math.round(Number(entry.kcal) || 0);
   return `sig:${id}|${qty}|${kcal}`;
@@ -612,7 +709,9 @@ export async function deriveSyncToken(tgId: string): Promise<string> {
 
 async function sha256Hex(input: string): Promise<string> {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
 }
 
 /* ------------------------------------------------------------------ */
@@ -621,7 +720,13 @@ async function sha256Hex(input: string): Promise<string> {
 
 function setState(patch: Partial<KvSyncState>): void {
   state = { ...state, ...patch };
-  listeners.forEach(l => { try { l(state); } catch { /* no-op */ } });
+  listeners.forEach((l) => {
+    try {
+      l(state);
+    } catch {
+      /* no-op */
+    }
+  });
 }
 
 let flushDelayMs = FLUSH_DELAY_MS;
@@ -681,7 +786,6 @@ function tokenOfSyncKey(k: string): string {
   return spaceTokenFor(space) || token;
 }
 
-
 function markDirty(k: string): void {
   const sk = syncKey(k);
   if (!started || !token || isKvExcludedKey(toLogicalKey(sk))) return;
@@ -724,7 +828,11 @@ function installHook(): void {
       return;
     }
     let prev: string | null = null;
-    try { prev = origGet(k); } catch { /* no-op */ }
+    try {
+      prev = origGet(k);
+    } catch {
+      /* no-op */
+    }
     origSet(k, v);
     // значение не изменилось (перезапись теми же данными) — не считаем правкой,
     // иначе пустой flush с «свежим» временем затирал бы правки другого устройства
@@ -761,7 +869,9 @@ function writeMetaNow(): void {
   try {
     const data = JSON.stringify(Object.fromEntries(mtimes));
     origSetItem ? origSetItem(META_KEY, data) : localStorage.setItem(META_KEY, data);
-  } catch { /* quota — не критично */ }
+  } catch {
+    /* quota — не критично */
+  }
 }
 
 function loadMeta(): void {
@@ -772,7 +882,9 @@ function loadMeta(): void {
       const obj = JSON.parse(raw) as Record<string, unknown>;
       mtimes = new Map(Object.entries(obj).map(([k, v]) => [k, Number(v) || 0]));
     }
-  } catch { mtimes = new Map(); }
+  } catch {
+    mtimes = new Map();
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -783,7 +895,14 @@ function stableStringify(value: unknown): string {
   if (Array.isArray(value)) return '[' + value.map(stableStringify).join(',') + ']';
   if (value && typeof value === 'object') {
     const o = value as Record<string, unknown>;
-    return '{' + Object.keys(o).sort().map(k => JSON.stringify(k) + ':' + stableStringify(o[k])).join(',') + '}';
+    return (
+      '{' +
+      Object.keys(o)
+        .sort()
+        .map((k) => JSON.stringify(k) + ':' + stableStringify(o[k]))
+        .join(',') +
+      '}'
+    );
   }
   return JSON.stringify(value);
 }
@@ -791,9 +910,7 @@ function stableStringify(value: unknown): string {
 function idbKvKey(store: string, id: string): string {
   const space = currentSpaceId();
   // home — исторический формат (`idb:store:id`): старые записи в облаке остаются валидными.
-  return space === HOME_SPACE_ID
-    ? IDB_KV_PREFIX + store + ':' + id
-    : IDB_KV_PREFIX + space + ':' + store + ':' + id;
+  return space === HOME_SPACE_ID ? IDB_KV_PREFIX + store + ':' + id : IDB_KV_PREFIX + space + ':' + store + ':' + id;
 }
 
 function parseIdbKvKey(k: string): { store: string; id: string; space: string } | null {
@@ -820,7 +937,9 @@ function loadIdbMeta(): void {
       const obj = JSON.parse(raw) as Record<string, { sig: string; ts: number }>;
       idbMeta = new Map(Object.entries(obj));
     }
-  } catch { idbMeta = new Map(); }
+  } catch {
+    idbMeta = new Map();
+  }
 }
 
 function persistIdbMeta(): void {
@@ -828,7 +947,9 @@ function persistIdbMeta(): void {
   try {
     const data = JSON.stringify(Object.fromEntries(idbMeta));
     origSetItem ? origSetItem(IDB_META_KEY, data) : localStorage.setItem(IDB_META_KEY, data);
-  } catch { /* quota — не критично */ }
+  } catch {
+    /* quota — не критично */
+  }
 }
 
 /** Выгрузка изменённых/новых записей IndexedDB и удалений. */
@@ -840,7 +961,11 @@ async function pushIdb(): Promise<void> {
     const localKeys = new Set<string>();
     for (const store of IDB_STORES) {
       let recs: any[] = [];
-      try { recs = await idbAdapter.getAll(store); } catch { continue; }
+      try {
+        recs = await idbAdapter.getAll(store);
+      } catch {
+        continue;
+      }
       for (const rec of recs) {
         const id = rec?.id;
         if (id == null) continue;
@@ -869,11 +994,18 @@ async function pushIdb(): Promise<void> {
     for (const [kvKey, meta] of idbMeta) {
       if (localKeys.has(kvKey)) continue;
       const parsed = parseIdbKvKey(kvKey);
-      if (!parsed) { idbMeta.delete(kvKey); continue; }
+      if (!parsed) {
+        idbMeta.delete(kvKey);
+        continue;
+      }
       // Чужие пространства не трогаем: их записи не наши — удалять их из облака нельзя.
       if (parsed.space !== currentSpaceId()) continue;
       let localRec: any;
-      try { localRec = await idbAdapter.get(parsed.store, parsed.id); } catch { localRec = undefined; }
+      try {
+        localRec = await idbAdapter.get(parsed.store, parsed.id);
+      } catch {
+        localRec = undefined;
+      }
       if (localRec) continue; // запись есть, просто цикл начался до неё — не трогаем
       await transport.removeKey(tokenOfSyncKey(kvKey), kvKey);
       idbMeta.delete(kvKey);
@@ -896,7 +1028,7 @@ async function pullIdb(byKey: Map<string, KvRow[]>): Promise<number> {
   const activeSpace = currentSpaceId();
   // Записи ЧУЖИХ пространств (дома): кладём в базу именно того пространства, чтобы
   // сводки в списке атлетов обновлялись без перехода в его данные.
-  const knownSpaces = new Set(readRegistryFromStorage().spaces.map(s => s.id));
+  const knownSpaces = new Set(readRegistryFromStorage().spaces.map((s) => s.id));
   const foreign = new Map<
     string,
     { records: Record<string, any[]>; meta: { key: string; sig: string; ts: number }[] }
@@ -907,12 +1039,16 @@ async function pullIdb(byKey: Map<string, KvRow[]>): Promise<number> {
     if (!parsed0) continue;
     const parsed = parsed0;
     if (!IDB_STORES.includes(parsed.store as any)) continue;
-    const count = keyRows.find(r => r.chunk_index === 0)?.chunk_count;
-    if (!count || keyRows.filter(r => r.chunk_index < count).length !== count) continue;
+    const count = keyRows.find((r) => r.chunk_index === 0)?.chunk_count;
+    if (!count || keyRows.filter((r) => r.chunk_index < count).length !== count) continue;
     let rec: any;
-    try { rec = JSON.parse(joinChunks(keyRows.filter(r => r.chunk_index < count))); } catch { continue; }
+    try {
+      rec = JSON.parse(joinChunks(keyRows.filter((r) => r.chunk_index < count)));
+    } catch {
+      continue;
+    }
     if (!rec?.id) continue;
-    const remoteTs = Math.max(...keyRows.map(r => Date.parse(r.updated_at) || 0));
+    const remoteTs = Math.max(...keyRows.map((r) => Date.parse(r.updated_at) || 0));
     const remoteSig = stableStringify(rec);
     const prev = idbMeta.get(k);
     if (parsed.space !== activeSpace) {
@@ -1011,6 +1147,7 @@ async function flush(): Promise<void> {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return;
   const keys = Array.from(dirty);
   if (!keys.length) return;
+  const gen = syncGeneration;
   flushing = true;
   setState({ status: 'syncing' });
   try {
@@ -1019,6 +1156,7 @@ async function flush(): Promise<void> {
       const v = localStorage.getItem(k);
       if (v === null) {
         await transport.removeKey(t, k);
+        if (gen !== syncGeneration) return;
         mtimes.delete(k);
       } else {
         const ts = new Date(mtimes.get(k) || serverNowMs()).toISOString();
@@ -1032,13 +1170,16 @@ async function flush(): Promise<void> {
           updated_at: ts,
         }));
         await transport.replaceKey(rows);
+        if (gen !== syncGeneration) return;
       }
       dirty.delete(k);
     }
     writeMetaNow();
+    if (gen !== syncGeneration) return;
     setState({ status: 'idle', lastSyncAt: Date.now(), error: undefined });
     await pushIdb();
   } catch (e) {
+    if (gen !== syncGeneration) return;
     setState({ status: 'error', error: (e as Error)?.message || 'sync error' });
   } finally {
     flushing = false;
@@ -1068,10 +1209,8 @@ function tokensToPull(): string[] {
   // Тянем только те пространства, которые реально есть на этом устройстве:
   // запись токена могла приехать из объединённого реестра, а карточку атлета
   // удалили — качать его данные в никуда не нужно.
-  const here = new Set(readRegistryFromStorage().spaces.map(s => s.id));
-  const migrated = listLiveSpaceTokens().filter(
-    r => r.migratedAt && r.token !== token && here.has(r.spaceId),
-  );
+  const here = new Set(readRegistryFromStorage().spaces.map((s) => s.id));
+  const migrated = listLiveSpaceTokens().filter((r) => r.migratedAt && r.token !== token && here.has(r.spaceId));
   const n = Math.min(SPACE_PULL_BATCH, migrated.length);
   for (let i = 0; i < n; i++) out.add(migrated[(spacePullCursor + i) % migrated.length].token);
   if (migrated.length) spacePullCursor = (spacePullCursor + n) % migrated.length;
@@ -1080,6 +1219,7 @@ function tokensToPull(): string[] {
 
 async function pull(opts?: { reload?: boolean }): Promise<number> {
   if (!transport || !token) return 0;
+  const gen = syncGeneration;
   const rows: KvRow[] = [];
   pulling = true;
   try {
@@ -1087,18 +1227,23 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
       // onServerNow калибрует skewMs ДО обработки строк (часы сервера — источник правды)
       await transport.pull(
         t,
-        r => rows.push(...r),
-        serverNow => { skewMs = serverNow - Date.now(); },
+        (r) => rows.push(...r),
+        (serverNow) => {
+          skewMs = serverNow - Date.now();
+        },
       );
+      if (gen !== syncGeneration) return 0;
     }
   } catch (e) {
     pulling = false;
     dirtyDuringPull.clear();
+    if (gen !== syncGeneration) return 0;
     setState({ status: 'error', error: (e as Error)?.message || 'pull failed' });
     return 0;
   } finally {
     pulling = false;
   }
+  if (gen !== syncGeneration) return 0;
 
   const reloadNeeded = handleRevokedSpaces(rows);
 
@@ -1110,7 +1255,7 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
     if (!space) return token;
     return spaceTokenFor(space) || token;
   };
-  const usable = rows.filter(r => !r.key.startsWith(REVOKED_KEY_PREFIX) && r.id === expectedToken(r));
+  const usable = rows.filter((r) => !r.key.startsWith(REVOKED_KEY_PREFIX) && r.id === expectedToken(r));
 
   const byKey = new Map<string, KvRow[]>();
   for (const r of usable) {
@@ -1135,35 +1280,40 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
       // пространстве атлета: шов превратил бы `he_profile_v2` тренера в профиль
       // атлета. Ключи устройства (тема/журнал/реестр) применяем всегда.
       if (!isDeviceLevelKey(k) && !spaceIdOfKey(k) && activeSpaceId !== HOME_SPACE_ID) continue;
-      const count = keyRows.find(r => r.chunk_index === 0)?.chunk_count;
-      if (!count || keyRows.filter(r => r.chunk_index < count).length !== count) {
+      const count = keyRows.find((r) => r.chunk_index === 0)?.chunk_count;
+      if (!count || keyRows.filter((r) => r.chunk_index < count).length !== count) {
         // неполная/битая запись в облаке: если локально данные есть — локальные новее,
         // выгружаем их (залечиваем облако)
         let hasLocal = false;
-        try { hasLocal = localStorage.getItem(k) != null; } catch { hasLocal = false; }
+        try {
+          hasLocal = localStorage.getItem(k) != null;
+        } catch {
+          hasLocal = false;
+        }
         if (hasLocal) {
           if (!mtimes.has(k)) mtimes.set(k, serverNowMs());
           dirty.add(k);
         }
         continue;
       }
-      const chunks = keyRows.filter(r => r.chunk_index < count);
+      const chunks = keyRows.filter((r) => r.chunk_index < count);
       const value = joinChunks(chunks);
-      const remoteTs = Math.max(...keyRows.map(r => Date.parse(r.updated_at) || 0));
+      const remoteTs = Math.max(...keyRows.map((r) => Date.parse(r.updated_at) || 0));
       const localMtime = mtimes.get(k) || 0;
       const logicalKey = toLogicalKey(k);
       const isRegistry = logicalKey === SPACE_TOKENS_KEY;
       const isDiary = logicalKey === DIARY_V2_KEY;
       // Реестр токенов и дневник питания объединяем ВСЕГДА per-date/per-entry:
       // правки на втором устройстве офлайн не должны затираться грубым LWW.
-      const winner = isRegistry || isDiary
-        ? 'merge'
-        : dirtyDuringPull.has(k)
-          ? 'local'
-          : pickConflict(localMtime, remoteTs);
+      const winner =
+        isRegistry || isDiary ? 'merge' : dirtyDuringPull.has(k) ? 'local' : pickConflict(localMtime, remoteTs);
       if (winner === 'merge') {
         let localRaw: string | null = null;
-        try { localRaw = localStorage.getItem(k); } catch { localRaw = null; }
+        try {
+          localRaw = localStorage.getItem(k);
+        } catch {
+          localRaw = null;
+        }
         if (isDiary) {
           const mergedDiary = mergeNutritionDiaryV2(localRaw, value);
           if (mergedDiary.text !== localRaw) localStorage.setItem(k, mergedDiary.text);
@@ -1195,7 +1345,11 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
         let mergedGrew = false;
         if (toLogicalKey(k) === COACH_AUDIT_KEY) {
           let localRaw: string | null = null;
-          try { localRaw = localStorage.getItem(k); } catch { localRaw = null; }
+          try {
+            localRaw = localStorage.getItem(k);
+          } catch {
+            localRaw = null;
+          }
           const mergedText = serializeCoachAudit(mergeCoachAudit(localRaw, value));
           if (mergedText !== value) {
             nextValue = mergedText;
@@ -1224,14 +1378,20 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
   reconcileLocalKeys(byKey);
   writeMetaNow();
   applied += await pullIdb(byKey);
+  if (gen !== syncGeneration) return 0;
   setState({ status: 'idle', lastPullAt: Date.now(), error: undefined });
   // выгрузка локальных правок IndexedDB (изменения анализов/курса/дневника без LS-триггера)
   await pushIdb();
+  if (gen !== syncGeneration) return applied;
   if (reloadNeeded) {
     // Данные, которые были открыты на экране, только что удалены (доступ отозван):
     // ждать пользователя нельзя — в памяти остались бы чужие дневники.
     setTimeout(() => {
-      try { reloadFn(); } catch { /* среда без location */ }
+      try {
+        reloadFn();
+      } catch {
+        /* среда без location */
+      }
     }, 0);
   }
   if (opts?.reload && applied > 0) {
@@ -1283,20 +1443,18 @@ function wipeRevokedSpace(spaceId: string): void {
   removeSpaceToken(spaceId);
   const prefixes = spacePrefixes(spaceId);
   for (const k of Array.from(mtimes.keys())) {
-    if (prefixes.some(p => k.startsWith(p))) {
+    if (prefixes.some((p) => k.startsWith(p))) {
       mtimes.delete(k);
       dirty.delete(k);
     }
   }
   for (const k of Array.from(idbMeta.keys())) {
-    if (prefixes.some(p => k.startsWith(p))) idbMeta.delete(k);
+    if (prefixes.some((p) => k.startsWith(p))) idbMeta.delete(k);
   }
   writeMetaNow();
   persistIdbMeta();
   // База грузится лениво: удаление чужих дневников не должно тянуть её в граф.
-  void import('./db')
-    .then(m => m.deleteSpaceDatabases([spaceId]))
-    .catch(() => undefined);
+  void import('./db').then((m) => m.deleteSpaceDatabases([spaceId])).catch(() => undefined);
 }
 
 /** Префиксы, под которыми в облаке лежат данные пространства (LS-ключи и записи IndexedDB). */
@@ -1308,7 +1466,7 @@ function spacePrefixes(spaceId: string): string[] {
 async function removeByPrefixFallback(targetToken: string, prefix: string): Promise<void> {
   if (!transport || !token) return;
   const keys = new Set<string>();
-  await transport.pull(targetToken, rows => {
+  await transport.pull(targetToken, (rows) => {
     for (const r of rows) if (r.key.startsWith(prefix)) keys.add(r.key);
   });
   let n = 0;
@@ -1332,7 +1490,7 @@ async function removeByPrefixFallback(targetToken: string, prefix: string): Prom
  * которую он продолжал бы видеть.
  */
 export async function purgeSpacesFromCloud(spaceIds: readonly string[]): Promise<number> {
-  const ids = (spaceIds || []).filter(id => !!id && id !== HOME_SPACE_ID);
+  const ids = (spaceIds || []).filter((id) => !!id && id !== HOME_SPACE_ID);
   if (!ids.length) return 0;
   // Просьба записывается ДО попытки: без сети она не потеряется и повторится при
   // следующем старте синхронизации, а не исчезнет молча.
@@ -1382,7 +1540,11 @@ async function purgeOneSpace(spaceId: string, knownToken?: string): Promise<bool
       } catch {
         // Транспорт не справился — пробуем по одной строке (и молчим: локальные
         // данные уже удалены, это «догоняющая» уборка).
-        try { await removeByPrefixFallback(t, prefix); } catch { ok = false; }
+        try {
+          await removeByPrefixFallback(t, prefix);
+        } catch {
+          ok = false;
+        }
       }
     }
   }
@@ -1393,7 +1555,7 @@ async function purgeOneSpace(spaceId: string, knownToken?: string): Promise<bool
   }
   // Метаданные (mtime/dirty/сигнатуры IndexedDB) этого пространства больше не нужны:
   // иначе при следующем pull мы считали бы удалённые ключи «локально изменёнными».
-  const hit = (k: string) => prefixes.some(p => k.startsWith(p));
+  const hit = (k: string) => prefixes.some((p) => k.startsWith(p));
   let metaChanged = false;
   for (const k of Array.from(mtimes.keys())) {
     if (!hit(k)) continue;
@@ -1430,11 +1592,11 @@ function readPendingPurges(): PendingPurge[] {
     if (!Array.isArray(arr)) return [];
     return arr
       .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
-      .map(x => ({
+      .map((x) => ({
         spaceId: typeof x.spaceId === 'string' ? x.spaceId : '',
         ...(typeof x.token === 'string' && x.token ? { token: x.token } : {}),
       }))
-      .filter(x => !!x.spaceId && x.spaceId !== HOME_SPACE_ID);
+      .filter((x) => !!x.spaceId && x.spaceId !== HOME_SPACE_ID);
   } catch {
     return [];
   }
@@ -1466,7 +1628,7 @@ function rememberPendingPurges(ids: readonly string[]): void {
  */
 function pushPendingPurge(items: PendingPurge[], spaceId: string, token?: string): boolean {
   if (!spaceId || spaceId === HOME_SPACE_ID) return false;
-  if (items.some(i => i.spaceId === spaceId)) return false;
+  if (items.some((i) => i.spaceId === spaceId)) return false;
   items.push({ spaceId, ...(token ? { token } : {}) });
   return true;
 }
@@ -1505,9 +1667,9 @@ async function pullSpaceRows(spaceId: string, fromTokens: readonly string[]): Pr
   if (!transport) return out;
   const prefixes = spacePrefixes(spaceId);
   for (const t of fromTokens) {
-    await transport.pull(t, rows => {
+    await transport.pull(t, (rows) => {
       for (const r of rows) {
-        if (!prefixes.some(p => r.key.startsWith(p))) continue;
+        if (!prefixes.some((p) => r.key.startsWith(p))) continue;
         const list = out.get(r.key) || [];
         list.push(r);
         out.set(r.key, list);
@@ -1522,12 +1684,10 @@ async function writeRowsAs(rows: Map<string, KvRow[]>, targetToken: string): Pro
   if (!transport) return 0;
   let written = 0;
   for (const [key, keyRows] of rows) {
-    const count = keyRows.find(r => r.chunk_index === 0)?.chunk_count;
-    if (!count || keyRows.filter(r => r.chunk_index < count).length !== count) continue;
-    const chunks = keyRows
-      .filter(r => r.chunk_index < count)
-      .sort((a, b) => a.chunk_index - b.chunk_index);
-    const tsMs = Math.max(0, ...keyRows.map(r => Date.parse(r.updated_at) || 0)) || serverNowMs();
+    const count = keyRows.find((r) => r.chunk_index === 0)?.chunk_count;
+    if (!count || keyRows.filter((r) => r.chunk_index < count).length !== count) continue;
+    const chunks = keyRows.filter((r) => r.chunk_index < count).sort((a, b) => a.chunk_index - b.chunk_index);
+    const tsMs = Math.max(0, ...keyRows.map((r) => Date.parse(r.updated_at) || 0)) || serverNowMs();
     await transport.replaceKey(
       chunks.map((r, i) => ({
         id: targetToken,
@@ -1694,7 +1854,8 @@ export async function rotateSpaceToken(spaceId: string): Promise<string | null> 
 }
 
 /** Локальные ключи, которых нет ни в облаке, ни в mtimes (никогда не синкались) → выгрузить. */
-function reconcileLocalKeys(remoteByKey: Map<string, KvRow[]>): void {  if (typeof localStorage === 'undefined') return;
+function reconcileLocalKeys(remoteByKey: Map<string, KvRow[]>): void {
+  if (typeof localStorage === 'undefined') return;
   const remoteKeys = new Set(remoteByKey.keys());
   for (let i = 0; i < localStorage.length; i++) {
     const logical = localStorage.key(i);
@@ -1712,10 +1873,14 @@ function reconcileLocalKeys(remoteByKey: Map<string, KvRow[]>): void {  if (type
 async function pullWithTimeout(): Promise<void> {
   if (!transport || !token) return;
   let timedOut = false;
-  const timer = setTimeout(() => { timedOut = true; }, PULL_TIMEOUT_MS);
+  const timer = setTimeout(() => {
+    timedOut = true;
+  }, PULL_TIMEOUT_MS);
   try {
     await pull(); // стартовый pull: reload не нужен — приложение ещё не отрисовано
-  } catch { /* ошибка обработана внутри pull */ }
+  } catch {
+    /* ошибка обработана внутри pull */
+  }
   if (!timedOut) clearTimeout(timer);
 }
 
@@ -1726,7 +1891,11 @@ function keepAliveFlush(): void {
   const encoder = new TextEncoder();
   for (const k of dirty) {
     let v: string | null = null;
-    try { v = localStorage.getItem(k); } catch { continue; }
+    try {
+      v = localStorage.getItem(k);
+    } catch {
+      continue;
+    }
     if (v == null) continue;
     const ts = new Date(mtimes.get(k) || serverNowMs()).toISOString();
     const total = encoder.encode(v).length + 48;
@@ -1748,18 +1917,37 @@ function keepAliveFlush(): void {
     bytes += total;
   }
   if (rows.length) {
-    try { transport.keepAlivePush(rows); } catch { /* no-op */ }
+    try {
+      transport.keepAlivePush(rows);
+    } catch {
+      /* no-op */
+    }
   }
 }
 
+function startPullInterval(pullIntervalMs: number): void {
+  if (pullInterval != null) clearInterval(pullInterval);
+  // фоновый цикл: pull + повторная попытка flush (застрявшие dirty-ключи)
+  pullInterval = setInterval(() => {
+    if (!started) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    void pull({ reload: true });
+    void flush();
+  }, pullIntervalMs);
+}
+
 function attachLifecycle(pullIntervalMs: number): void {
-  if (lifecycleAttached || typeof window === 'undefined') return;
+  if (typeof window === 'undefined') return;
+  startPullInterval(pullIntervalMs);
+  if (lifecycleAttached) return;
   lifecycleAttached = true;
   window.addEventListener('online', () => {
+    if (!started) return;
     void pull({ reload: true });
     void flush();
   });
   document.addEventListener('visibilitychange', () => {
+    if (!started) return;
     if (document.visibilityState === 'hidden') {
       writeMetaNow();
       void flush();
@@ -1771,6 +1959,7 @@ function attachLifecycle(pullIntervalMs: number): void {
     }
   });
   window.addEventListener('focus', () => {
+    if (!started) return;
     void pull({ reload: true });
     void flush();
   });
@@ -1783,6 +1972,7 @@ function attachLifecycle(pullIntervalMs: number): void {
       if (!isCapacitorNative()) return;
       const { App } = await import('@capacitor/app');
       await App.addListener('appStateChange', ({ isActive }) => {
+        if (!started) return;
         if (isActive) {
           void pull({ reload: true });
           void flush();
@@ -1797,19 +1987,15 @@ function attachLifecycle(pullIntervalMs: number): void {
     }
   })();
   window.addEventListener('pagehide', () => {
+    if (!started) return;
     writeMetaNow();
     keepAliveFlush();
   });
   window.addEventListener('beforeunload', () => {
+    if (!started) return;
     writeMetaNow();
     keepAliveFlush();
   });
-  // фоновый цикл: pull + повторная попытка flush (застрявшие dirty-ключи)
-  pullInterval = setInterval(() => {
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-    void pull({ reload: true });
-    void flush();
-  }, pullIntervalMs);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1899,7 +2085,7 @@ class SupabaseKvTransport implements KvTransport {
    * без экранирования префикс мог бы зацепить соседние ключи.
    */
   async removePrefix(token: string, prefix: string): Promise<void> {
-    const pattern = prefix.replace(/[\\%_]/g, m => '\\' + m) + '%';
+    const pattern = prefix.replace(/[\\%_]/g, (m) => '\\' + m) + '%';
     const qs = new URLSearchParams({ id: `eq.${token}`, key: `like.${pattern}` });
     const resp = await fetch(`${SUPABASE_URL}/rest/v1/user_kv?${qs.toString()}`, {
       method: 'DELETE',
@@ -1918,6 +2104,8 @@ class SupabaseKvTransport implements KvTransport {
         Prefer: 'resolution=merge-duplicates',
       }),
       body: JSON.stringify(rows),
-    }).catch(() => { /* best-effort */ });
+    }).catch(() => {
+      /* best-effort */
+    });
   }
 }
