@@ -3,6 +3,14 @@
  * n=454, step 52%, vol -45.5±12.9%, cess 3.9±1.8д, last heavy: yoke/stone/deadlift дольше.
  */
 
+import type { StrengthSportEvidenceTag } from './strength-sport.types';
+import { EVIDENCE_TAPER } from './strength-sport-evidence';
+
+/** Доказательный тег тейпера ТА (WL_TAPER) — диапазоны практики, РКИ в ТА нет. */
+export const WL_TAPER_EVIDENCE: StrengthSportEvidenceTag = EVIDENCE_TAPER;
+/** Доказательный тег тейпера стронга (WINWOOD_TAPER) — диапазоны практики, пик не гарантируется. */
+export const WINWOOD_TAPER_EVIDENCE: StrengthSportEvidenceTag = EVIDENCE_TAPER;
+
 export interface TaperEventCessation {
   event: string;
   cessationDays: number; // дней до старта прекратить тяжёлые
@@ -84,14 +92,32 @@ export interface TaperWeekPlan {
 }
 
 export const WINWOOD_TAPER: Record<number, TaperWeekPlan> = {
-  1: { weekFromEnd: 1, volumeMult: 0.45, intensityPctMult: 0.50, assistance: 'none', heavyEvents: [] }, // последняя: лёгкая техника
-  2: { weekFromEnd: 2, volumeMult: 0.55, intensityPctMult: 0.75, assistance: 'reduced', heavyEvents: ['farmers_walk_heavy','log_press','tire_flip'] }, // предпоследняя: умеренно
+  1: { weekFromEnd: 1, volumeMult: 0.45, intensityPctMult: 0.5, assistance: 'none', heavyEvents: [] }, // последняя: лёгкая техника
+  2: {
+    weekFromEnd: 2,
+    volumeMult: 0.55,
+    intensityPctMult: 0.75,
+    assistance: 'reduced',
+    heavyEvents: ['farmers_walk_heavy', 'log_press', 'tire_flip'],
+  }, // предпоследняя: умеренно
 };
 
 // Pritchard IWF WL taper: vol -40% int 88-92% 10-14д (для ТА distinct от Winwood SM)
 export const WL_TAPER: Record<number, TaperWeekPlan> = {
-  1: { weekFromEnd: 1, volumeMult: 0.60, intensityPctMult: 0.90, assistance: 'reduced', heavyEvents: ['snatch','clean_and_jerk','front_squat'] },
-  2: { weekFromEnd: 2, volumeMult: 0.70, intensityPctMult: 0.92, assistance: 'reduced', heavyEvents: ['snatch','clean_and_jerk','back_squat','snatch_pull','clean_pull'] },
+  1: {
+    weekFromEnd: 1,
+    volumeMult: 0.6,
+    intensityPctMult: 0.9,
+    assistance: 'reduced',
+    heavyEvents: ['snatch', 'clean_and_jerk', 'front_squat'],
+  },
+  2: {
+    weekFromEnd: 2,
+    volumeMult: 0.7,
+    intensityPctMult: 0.92,
+    assistance: 'reduced',
+    heavyEvents: ['snatch', 'clean_and_jerk', 'back_squat', 'snatch_pull', 'clean_pull'],
+  },
 };
 
 export function taperForWLWeekFromEnd(weekFromEnd: number): TaperWeekPlan {
@@ -102,8 +128,8 @@ export function taperForWLWeekFromEnd(weekFromEnd: number): TaperWeekPlan {
 
 // Auto-deload weeks 4,7,11 (StrongmanPlan) — если totalWeeks≥8
 export function autoDeloadWeeks(totalWeeks: number): number[] {
-  const cand = [4,7,11];
-  return cand.filter(w=> w < totalWeeks && w >= 4);
+  const cand = [4, 7, 11];
+  return cand.filter((w) => w < totalWeeks && w >= 4);
 }
 export function isAutoDeloadWeek(week: number, totalWeeks: number): boolean {
   return autoDeloadWeeks(totalWeeks).includes(week);
@@ -143,8 +169,10 @@ export function taperDaysOutFor(competitionDate: string, sessionDateISO: string)
   try {
     const comp = new Date(competitionDate);
     const sess = new Date(sessionDateISO);
-    return Math.round((comp.getTime() - sess.getTime()) / (86400000));
-  } catch { return null; }
+    return Math.round((comp.getTime() - sess.getTime()) / 86400000);
+  } catch {
+    return null;
+  }
 }
 
 export function buildTaperRationale(
@@ -153,8 +181,13 @@ export function buildTaperRationale(
   mode?: string,
   taperWeeks = 0,
   dateTaperPlanned = true,
+  opts?: { volatilityWarning?: string },
 ): string[] {
   const lines: string[] = [];
+  const pushVolatility = () => {
+    const w = opts?.volatilityWarning;
+    if (w && typeof w === 'string' && w.trim()) lines.push(w.trim());
+  };
   // ТА: свой тейпер (Pritchard/IWF), а не стронговый Winwood — раньше в
   // rationale ТА-плана печаталось «intensity 50% + йок/камень/тяга 7д».
   //
@@ -172,6 +205,7 @@ export function buildTaperRationale(
           : 'Тейпер ТА: последняя неделя — объём 60% / вес 90% (WL_TAPER)',
       );
     }
+    pushVolatility();
     return lines;
   }
   if (competitionDate && dateTaperPlanned) {
@@ -184,5 +218,6 @@ export function buildTaperRationale(
         : `Taper: последняя неделя — vol 45% int 50% assist none (Winwood n=454)`,
     );
   }
+  pushVolatility();
   return lines;
 }

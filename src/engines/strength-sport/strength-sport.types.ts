@@ -322,6 +322,13 @@ export interface StrengthSportWeek {
   totalTonnage?: number;
 }
 
+/** Тег доказательности для порога/рекомендации: источник, дизайн, уровень (см. strength-sport-evidence.ts). */
+export interface StrengthSportEvidenceTag {
+  source: string;
+  design: string;
+  level: 'high' | 'moderate' | 'low' | 'very_low' | 'expert' | 'heuristic';
+  note?: string;
+}
 /** Слой авторегуляции: только советует, не меняет веса задним числом. */
 export interface StrengthSportAutoregulationInfo {
   level: 'ok' | 'caution' | 'high';
@@ -329,6 +336,8 @@ export interface StrengthSportAutoregulationInfo {
   advice: string[];
   note: string;
   source: string;
+  /** Теги доказательности по порогам (acwr/vbt/hrv/e1rm) — для UI/печати. */
+  evidence?: Record<string, StrengthSportEvidenceTag>;
 }
 export interface StrengthSportPlan {
   id: string;
@@ -342,6 +351,11 @@ export interface StrengthSportPlan {
   outsideMetrics?: import('../outside-load.engine').OutsideLoadMetrics | null;
   validation?: { ok: boolean; warnings: string[]; errors: string[] };
   rationale: string[];
+  /**
+   * Семьи/лифты, для которых ПМ не задан и вес взят из placeholder-фолбэка (60/80/100/120).
+   * Пусто/undefined — все используемые в плане лифты имеют реальные ПМ.
+   */
+  usedPlaceholderWorkMax?: string[];
   volumeLandmarks?: any[];
   report?: any;
   // PRO-аудит (Nov 2026): соотношения, объём/интенсивность, прогноз, гейты.

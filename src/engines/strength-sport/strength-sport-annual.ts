@@ -411,6 +411,9 @@ export function buildAnnualMultiPeak(plans: StrengthSportPlan[], opts: MultiPeak
   const all: StrengthSportPlan[] = [...plans];
   // если пиков > блоков — дублируем последний план для дополнительных пиков
   while (all.length < opts.competitions.length) all.push(all[all.length - 1]);
+  // P0-6/P1-3: GPP и переходы наследуют режим сезона (ТА → weightlifting), а не
+  // жёстко strongman — иначе «Сезон 2 пика» в ТА подмешивал стронг-блоки.
+  const seasonMode = (plans.find((p) => p?.mode)?.mode ?? 'strongman') as StrengthSportPlan['mode'];
   const blocks: AnnualSSBlock[] = [];
   let w = 1;
   // GPP блок
@@ -419,7 +422,7 @@ export function buildAnnualMultiPeak(plans: StrengthSportPlan[], opts: MultiPeak
       id: `gpp_${Date.now()}`,
       startWeek: w,
       weeks: gpp,
-      mode: 'strongman',
+      mode: seasonMode,
       status: 'planned' as const,
       taperWeeks: 0,
     });
@@ -445,7 +448,7 @@ export function buildAnnualMultiPeak(plans: StrengthSportPlan[], opts: MultiPeak
         id: `trans_${i}_${Date.now()}`,
         startWeek: w,
         weeks: trans,
-        mode: 'strongman',
+        mode: p?.mode ?? seasonMode,
         status: 'planned' as const,
         taperWeeks: 0,
       });

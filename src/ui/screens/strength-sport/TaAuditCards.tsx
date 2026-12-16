@@ -28,6 +28,14 @@ import { localIsoDate } from '../../../core/local-date';
 import { platesFor, platesLabel } from '../../../engines/strength-sport/strength-sport-plates.engine';
 import { TaGamxCard } from './TaGamxCard';
 import { TaStrongmanMockCard } from './TaStrongmanMockCard';
+import {
+  evidenceTagText,
+  EVIDENCE_TAPER,
+  EVIDENCE_OPENER,
+  EVIDENCE_BAR_PATH,
+  EVIDENCE_POSE,
+  EVIDENCE_WEIGHT_CUT,
+} from '../../../engines/strength-sport/strength-sport-evidence';
 
 type Props = { plan: StrengthSportPlan | null };
 
@@ -327,8 +335,38 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
             ))}
           </div>
           <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>{auto.note}</div>
+          {auto.evidence &&
+            Object.entries(auto.evidence).map(([key, tag]) => (
+              <div
+                key={key}
+                data-evidence-k={key}
+                style={{ fontSize: 10, color: TEXT_3, marginTop: 3, lineHeight: 1.45 }}
+              >
+                {evidenceTagText(tag)}
+              </div>
+            ))}
         </SectionCard>
       )}
+      <SectionCard
+        icon="📚"
+        title="Уровни доказательности"
+        subtitle="низкий/эвристика — не автоправка веса"
+        collapsible
+        defaultOpen={false}
+        summary="пороги и практики: источник · дизайн · уровень"
+      >
+        <div
+          data-ss="evidence-levels"
+          style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 10, color: TEXT_3, lineHeight: 1.45 }}
+        >
+          <div>Уровни доказательности (низкий/эвристика — не автоправка веса)</div>
+          <div data-evidence-level="taper">{evidenceTagText(EVIDENCE_TAPER)}</div>
+          <div data-evidence-level="opener">{evidenceTagText(EVIDENCE_OPENER)}</div>
+          <div data-evidence-level="weight_cut">{evidenceTagText(EVIDENCE_WEIGHT_CUT)}</div>
+          <div data-evidence-level="bar_path">{evidenceTagText(EVIDENCE_BAR_PATH)}</div>
+          <div data-evidence-level="pose">{evidenceTagText(EVIDENCE_POSE)}</div>
+        </div>
+      </SectionCard>
       {readiness?.assessed && (
         <SectionCard
           icon="🎓"

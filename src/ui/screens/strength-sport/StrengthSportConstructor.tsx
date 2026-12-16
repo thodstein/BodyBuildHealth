@@ -21,17 +21,28 @@ import {
   type StrengthSportPattern,
 } from '../../../engines/strength-sport/strength-sport-split-patterns';
 import {
-  buildStrengthCsv,
   downloadStrengthCsv,
   downloadStrengthXlsx,
   buildStrengthPrintHtml,
   shareStrengthDigest,
   buildStrengthTelegramUrl,
-  buildStrengthShareHash,
   downloadStrengthIcs,
 } from '../../../engines/strength-sport/strength-sport-export';
+import {
+  basePmFallbackKey,
+  SS_EX_META,
+  usedPlaceholderKeysForPlan,
+} from '../../../engines/strength-sport/strength-sport-pool.engine';
+import { isBodyweightExerciseSS } from '../../../engines/strength-sport/strength-sport-load-model';
 import { defaultOutsideLoadFor } from '../../../engines/outside-load.engine';
 import { WL_WEAKPOINT_LABELS } from '../../../engines/strength-sport/strength-sport-weakpoint';
+import { SM_WEAKPOINT_LABELS } from '../../../engines/strength-sport/strength-sport-sm-biomechanics.engine';
+import {
+  exportPlanJson,
+  importPlanJson,
+  importPlanCsv,
+  buildCoachPackageHtml,
+} from '../../../engines/strength-sport/strength-sport-plan-io.engine';
 import { CONTEST_PRESETS, type StrongmanContest } from '../../../engines/strength-sport/strength-sport-contest.types';
 import { EVENT_META, isCarry } from '../../../engines/strength-sport/strength-sport-event-types';
 import { syncStrengthAnnualToGeneral } from '../../../engines/strength-sport/strength-sport-annual-bridge';
@@ -72,6 +83,10 @@ import {
   syncStrengthSportToCloud,
 } from '../../../engines/strength-sport/strength-sport-storage';
 import { applyMesocycleProgression } from '../../../engines/strength-sport/strength-sport-mesocycle';
+import {
+  validateWeightCutProtocolSS,
+  getWeighInTypeForDisciplineSS,
+} from '../../../engines/strength-sport/strength-sport-weight-cut.engine';
 import {
   buildAnnualFromSS,
   buildAnnualWithTaper,
@@ -131,7 +146,6 @@ import {
   loadCheckins,
   saveCheckins,
   progHashOf,
-  autoDeloadEffective,
   type SsCheckin,
 } from '../../../engines/strength-sport/strength-sport-planner-pro.engine';
 import {
@@ -167,6 +181,7 @@ import {
 } from './StrengthUI';
 import { TaAuditCards } from './TaAuditCards';
 import { TaReferencePanel } from './TaReferencePanel';
+import { StrengthPelvicFloorCard } from './StrengthPelvicFloorCard';
 import { mastersInfo } from '../../../engines/strength-sport/strength-sport-ta-masters.engine';
 import {
   BTN as T_BTN,
@@ -249,6 +264,50 @@ function safeStringList(raw: unknown): string[] | null {
 
 function safeIsoDate(raw: unknown): string | null {
   return typeof raw === 'string' && isIsoDate(raw) ? raw : null;
+}
+
+/** Сдвиг ISO-даты на N дней назад в локальном календаре. */
+function minusDays(dateISO: string, n: number): string {
+  const d = parseLocalIsoDate(dateISO);
+  if (!d) return dateISO;
+  d.setDate(d.getDate() - Math.trunc(n));
+  return localIsoDate(d);
+}
+
+/**
+ * Фактический список placeholder-ПМ плана по упражнениям недель (устаревшее
+ * поле `usedPlaceholderWorkMax` не переживает правки). Без недель — доверяем полю.
+ */
+function collectPlaceholderWorkMax(p: StrengthSportPlan | null): string[] {
+  if (!p) return [];
+  const out = new Set<string>();
+  let sawWeek = false;
+  for (const wk of p.weeksData || []) {
+    sawWeek = true;
+    for (const s of wk.sessions || []) {
+      for (const ex of s.exercises || []) {
+        if (isBodyweightExerciseSS(ex.id)) continue;
+        if (!Object.prototype.hasOwnProperty.call(SS_EX_META, ex.id)) continue;
+        const k = basePmFallbackKey(ex.id, p.workMax || {});
+        if (k) out.add(k);
+      }
+    }
+  }
+  if (sawWeek) return [...out].sort();
+  const field = Array.isArray((p as any).usedPlaceholderWorkMax)
+    ? ((p as any).usedPlaceholderWorkMax as unknown[]).filter((x): x is string => typeof x === 'string')
+    : [];
+  return field;
+}
+
+/** Пересчитать поле плана по факту (после инъекций/замен) — печать/XLSX берут поле. */
+function recomputePlaceholderField<T extends object>(p: T): T {
+  try {
+    const keys = usedPlaceholderKeysForPlan((p as any)?.weeksData, (p as any)?.workMax || {});
+    return { ...(p as any), usedPlaceholderWorkMax: keys.length ? keys : undefined } as T;
+  } catch {
+    return p;
+  }
 }
 
 /**
@@ -465,6 +524,20 @@ export const StrengthSportConstructor: React.FC = () => {
     if (Number.isFinite(Number(snap.bodyweight))) setBodyweight(Number(snap.bodyweight));
     if (Number.isFinite(Number(snap.age))) setAge(Number(snap.age));
     if (typeof snap.competitionDate === 'string') setCompetitionDate(snap.competitionDate);
+    if (snap.weightCutKg != null && Number.isFinite(Number(snap.weightCutKg))) setWeightCutKg(String(snap.weightCutKg));
+    if (snap.femalePhaseMode === 'off' || snap.femalePhaseMode === 'calendar' || snap.femalePhaseMode === 'symptoms')
+      setFemalePhaseMode(snap.femalePhaseMode);
+    if (typeof snap.femaleCycleStartDate === 'string') setFemaleCycleStart(snap.femaleCycleStartDate);
+    if (Number.isFinite(Number(snap.femaleCycleLengthDays))) {
+      const cycLen = Math.trunc(Number(snap.femaleCycleLengthDays));
+      if (cycLen >= 21 && cycLen <= 35) setFemaleCycleLen(cycLen);
+    }
+    if (Number.isFinite(Number(snap.femaleLutealVolumePct))) {
+      setFemaleLutealPct(Math.max(0, Math.min(20, Number(snap.femaleLutealVolumePct))));
+    }
+    if (snap.femaleSymptomVolumePct != null) setFemaleSymptomPct(Number(snap.femaleSymptomVolumePct) || 0);
+    if (Number.isFinite(Number(snap.wlCategoryKg)) && Number(snap.wlCategoryKg) > 0)
+      setWlCategoryKg(Number(snap.wlCategoryKg));
     if (typeof snap.patternId === 'string') setPatternId(snap.patternId);
     if (snap.focus === null || typeof snap.focus === 'string') setFocus(snap.focus);
     if (snap.methodology) setMethodology(snap.methodology);
@@ -608,6 +681,31 @@ export const StrengthSportConstructor: React.FC = () => {
   // Заявленная категория IWF (предел в кг; 999 = «+»): приоритетнее массы тела
   // для групповой таблицы попыток (атлет 97 кг в категории 95 — это MW).
   const [wlCategoryKg, setWlCategoryKg] = React.useState(0);
+  // P0-4: весогонка (целевая потеря, кг) — уходит в input.weightCutKg и snapshot плана.
+  const [weightCutKg, setWeightCutKg] = React.useState('');
+  // P1-3: мультистарт 2–3 стартов (даты 2-го и 3-го стартов; первый — competitionDate).
+  const [meet2Date, setMeet2Date] = React.useState('');
+  const [meet3Date, setMeet3Date] = React.useState('');
+  // P1-9: скрытый input импорта плана JSON/CSV.
+  const importPlanInputRef = React.useRef<HTMLInputElement | null>(null);
+  // P0-3: подтверждение демо-весов (план на placeholder-ПМ) — привязано к id плана.
+  const [demoAckId, setDemoAckId] = React.useState<string | null>(null);
+  const placeholderWorkMax: string[] = collectPlaceholderWorkMax(plan);
+  const hasPlaceholderWorkMax = placeholderWorkMax.length > 0;
+  const demoBlocked = !!plan && hasPlaceholderWorkMax && demoAckId !== plan.id;
+  const weightCutProto: any =
+    (plan?.inputSnapshot as any)?.weightCutProtocolSS || (plan as any)?.weightCutProtocol || null;
+  const weightCutWarnings = weightCutProto
+    ? validateWeightCutProtocolSS(weightCutProto, {
+        bodyweightKg: bodyweight || undefined,
+        sex: sex as 'male' | 'female',
+      })
+    : [];
+  const weightCutTargetKg =
+    Number(bodyweight) > 0 && Number(weightCutKg) > 0
+      ? Math.round((Number(bodyweight) - Number(weightCutKg)) * 10) / 10
+      : null;
+  const weightCutWeighInType = weightCutProto?.weighInType || getWeighInTypeForDisciplineSS(mode);
   // Длина межсезонья/перехода сезона 2 пиков. Раньше в UI стояли readOnly-заглушки
   // «4»/«2», а сборка брала хардкод — вход выглядел живым, но не делал ничего.
   const [seasonGppWeeks, setSeasonGppWeeks] = React.useState<number>(() => {
@@ -797,6 +895,7 @@ export const StrengthSportConstructor: React.FC = () => {
         hrvZone: (hrv as any)?.zone || undefined,
         competitionDate: competitionDate || undefined,
         startDate: startMonday,
+        weightCutKg: Number(weightCutKg) > 0 ? Number(weightCutKg) : undefined,
         sessionTime,
         acwr: acwr as any,
         // VBT из UI и из снимка плана убран (решение 2026-09-27): новые планы
@@ -1078,21 +1177,25 @@ export const StrengthSportConstructor: React.FC = () => {
       } catch {
         /* noop */
       }
+      // P0-3: инъекции коррекций могли добавить упражнения с placeholder-весами —
+      // пересчитываем фактический список до сохранения (печать/XLSX/гейт берут поле).
+      p = recomputePlaceholderField(p) as typeof p;
       setPlan(p);
       const saved = saveStrengthSportPlan(p);
       try {
         const bw = (input as any).bodyweight || 80;
+        const wcSnap: any = (p as any).inputSnapshot?.weightCutProtocolSS || (p as any).weightCutProtocol || null;
         const nut = {
           proteinG: Math.round(bw * ((input as any).weightCutKg ? 2.3 : 2.0)),
           carbsG: Math.round(bw * ((input as any).weightCutKg ? 3 : 5)),
           note: `TA/стронг ${input.mode} ${input.weeks}нед`,
           bodyweight: bw,
           mode: input.mode,
+          ...((input as any).weightCutKg ? { weightCutKg: (input as any).weightCutKg } : {}),
+          ...(wcSnap?.weighInType ? { weighInType: wcSnap.weighInType } : {}),
         };
         localStorage.setItem('he_strength_nutrition_payload', JSON.stringify({ planId: p.id, ...nut }));
         window.dispatchEvent(new CustomEvent('he-strength-updated', { detail: { planId: p.id, nutrition: nut } }));
-        const wc = (p as any).weightCutProtocol;
-        if (wc) localStorage.setItem('he_strength_weightcut_payload', JSON.stringify(wc));
       } catch {}
       let annualFailed = false;
       // WS3: saveAnnualSS возвращает boolean (false = квота/хранилище). До смены
@@ -1210,7 +1313,7 @@ export const StrengthSportConstructor: React.FC = () => {
     }
     let ok = false;
     try {
-      const p2 = { ...r.plan, rationale: [...(r.plan.rationale || []), ...r.notes] };
+      const p2 = recomputePlaceholderField({ ...r.plan, rationale: [...(r.plan.rationale || []), ...r.notes] });
       setPlan(p2);
       ok = saveStrengthSportPlan(p2);
       setHasSpecPrev(true);
@@ -1288,7 +1391,7 @@ export const StrengthSportConstructor: React.FC = () => {
     }
     let ok = false;
     try {
-      const p2 = { ...r.plan, rationale: [...(r.plan.rationale || []), ...r.notes] };
+      const p2 = recomputePlaceholderField({ ...r.plan, rationale: [...(r.plan.rationale || []), ...r.notes] });
       setPlan(p2);
       ok = saveStrengthSportPlan(p2);
       setHasSMSpecPrev(true);
@@ -1330,7 +1433,7 @@ export const StrengthSportConstructor: React.FC = () => {
         clearMsgLater(2500);
         return;
       }
-      const p2 = rollbackSMPlanInject(snap.plan);
+      const p2 = recomputePlaceholderField(rollbackSMPlanInject(snap.plan));
       setPlan(p2);
       ok = saveStrengthSportPlan(p2);
       try {
@@ -1498,6 +1601,11 @@ export const StrengthSportConstructor: React.FC = () => {
   };
   const exportToUserProgram = () => {
     if (!plan) return;
+    if (demoBlocked) {
+      setMsg('⚠ Подтвердите демо-веса — план на placeholder-базе');
+      clearMsgLater(2400);
+      return;
+    }
     // Каноническая модель UserProgram собирается в движке (юнит-тест без React):
     // раньше объект был «своей» формы, `isUserProgramShape` его отвергал, запись в
     // библиотеку не происходила вообще, а UI рапортовал успех.
@@ -1552,26 +1660,77 @@ export const StrengthSportConstructor: React.FC = () => {
         clearMsgLater(2400);
         return;
       }
-      const p2 = buildStrengthSportPlan({
+      // P0-6: «Сезон 2 пика» строит второй блок mode:'strongman' — для ТА он подмешивал бы стронг.
+      if (plan.mode !== 'strongman') {
+        setMsg(
+          '⛔ «Сезон 2 пика» доступен только для стронга — для ТА используйте «Год из циклов» / «Профессиональный сезон»',
+        );
+        clearMsgLater(3000);
+        return;
+      }
+      const d1 = isIsoDate(competitionDate) ? competitionDate : localIsoDate(new Date(Date.now() + 60 * 86400000));
+      const base1 = parseLocalIsoDate(d1);
+      const plus150 = base1 ? new Date(base1.getTime()) : new Date(Date.now() + 60 * 86400000);
+      plus150.setDate(plus150.getDate() + 150);
+      const d2 = isIsoDate(meet2Date) ? meet2Date : localIsoDate(plus150);
+      // Второй блок строится назад от даты 2-го старта (последняя неделя подходит к d2).
+      const rawStart2 = minusDays(d2, 6 * 7 - 1);
+      const start2 = rawStart2;
+      const raw2 = buildStrengthSportPlan({
         mode: 'strongman',
         goal: 'peaking',
         level,
         weeks: 6,
         daysPerWeek: days,
         workMax,
-        competitionDate,
-        startDate,
+        focus,
+        methodology,
+        dupMode,
+        intensityTech,
+        volumeWavePct,
+        outsideLoad: outsideEnabled ? outside : null,
+        equipment,
+        injuries,
+        mobilityRestrictions: mobility as any,
+        sex,
+        bodyweight,
+        age,
+        beginnerReadiness: beginnerReadiness && Object.keys(beginnerReadiness).length ? beginnerReadiness : undefined,
+        femaleScreen: femaleScreen && Object.keys(femaleScreen).length ? femaleScreen : undefined,
+        femalePhaseMode,
+        femaleCycleStartDate: femaleCycleStart || undefined,
+        femaleCycleLengthDays: femaleCycleLen,
+        femaleLutealVolumePct: femaleLutealPct,
+        femaleSymptomVolumePct: femaleSymptomPct || undefined,
+        mastersVolumePct: mastersVolPct || undefined,
+        volumeWaveScope,
+        volumeWaveByLift: waveMode === 'byLift' ? waveByLift : undefined,
+        wlCategoryKg: wlCategoryKg || undefined,
+        entryTotalKg: Number(entryTotalKg) > 0 ? Number(entryTotalKg) : undefined,
+        attemptsFromForecast: attemptsFromForecast || undefined,
+        hrvZone: (hrv as any)?.zone || undefined,
+        competitionDate: d2,
+        startDate: start2,
+        weightCutKg: Number(weightCutKg) > 0 ? Number(weightCutKg) : undefined,
+        sessionTime,
+        acwr: acwr as any,
+        weakPoints: weakPoints.length ? weakPoints : undefined,
         contest,
         contestStrategy,
       } as any);
+      const p2 = finalizeStrengthSportPlan(raw2);
       const ann2 = buildAnnualMultiPeak([plan, p2], {
-        competitions: [
-          { date: competitionDate || localIsoDate(new Date(Date.now() + 60 * 86400000)) },
-          { date: localIsoDate(new Date(Date.now() + 150 * 86400000)) },
-        ],
+        competitions: [{ date: d1 }, { date: d2 }],
         gppWeeks: seasonGppWeeks,
         transitionWeeks: seasonTransWeeks,
       });
+      try {
+        syncStrengthAnnualToGeneral(ann2);
+      } catch (e) {
+        try {
+          console.warn('[SS season sync]', e);
+        } catch {}
+      }
       setAnnual(ann2);
       const saved = annualSavedNow(ann2);
       setMsg(
@@ -1588,6 +1747,216 @@ export const StrengthSportConstructor: React.FC = () => {
       setMsg(`⛔ Сезон не собран: ${m}`);
       clearMsgLater(3400);
     }
+  };
+
+  // P1-3: мультистарт 2–3 стартов — сезон из GPP + пиковых блоков с датами стартов.
+  const handleBuildMultiMeet = () => {
+    try {
+      if (!plan) {
+        setMsg('⛔ Сначала соберите план — мультистарт строится от текущего блока');
+        clearMsgLater(2400);
+        return;
+      }
+      const dates = Array.from(
+        new Set(
+          [competitionDate, meet2Date, meet3Date]
+            .map((s) => String(s || '').trim())
+            .filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s)),
+        ),
+      ).sort();
+      if (dates.length < 2) {
+        setMsg('Укажите дату 2-го старта (YYYY-MM-DD)');
+        clearMsgLater(2400);
+        return;
+      }
+      let checkinScore: number | null = null;
+      try {
+        const l = loadCheckins();
+        if (l.length) {
+          const last = l[l.length - 1];
+          checkinScore = scoreCheckin({
+            eventFatigue: last.eventFatigue,
+            grip: last.grip,
+            back: last.back,
+            sleep: last.sleep,
+            appetite: last.appetite,
+          }).score;
+        }
+      } catch {}
+      // Последняя неделя (6) подходит к дате старта: блок начинается за 41 день до старта
+      // (нормализуем к понедельнику, как обычная сборка).
+      const plans = dates.map((date) => {
+        const blockStart = minusDays(date, 6 * 7 - 1);
+        const built = buildStrengthSportPlan({
+          mode: plan.mode,
+          goal: 'peaking',
+          level,
+          weeks: 6,
+          daysPerWeek: days,
+          workMax,
+          focus,
+          methodology,
+          dupMode,
+          intensityTech,
+          volumeWavePct,
+          outsideLoad: outsideEnabled ? outside : null,
+          equipment,
+          injuries,
+          mobilityRestrictions: mobility as any,
+          sex,
+          bodyweight,
+          age,
+          beginnerReadiness: beginnerReadiness && Object.keys(beginnerReadiness).length ? beginnerReadiness : undefined,
+          femaleScreen: femaleScreen && Object.keys(femaleScreen).length ? femaleScreen : undefined,
+          femalePhaseMode,
+          femaleCycleStartDate: femaleCycleStart || undefined,
+          femaleCycleLengthDays: femaleCycleLen,
+          femaleLutealVolumePct: femaleLutealPct,
+          femaleSymptomVolumePct: femaleSymptomPct || undefined,
+          mastersVolumePct: mastersVolPct || undefined,
+          volumeWaveScope,
+          volumeWaveByLift: waveMode === 'byLift' ? waveByLift : undefined,
+          checkinScore: checkinScore ?? undefined,
+          wlCategoryKg: wlCategoryKg || undefined,
+          entryTotalKg: Number(entryTotalKg) > 0 ? Number(entryTotalKg) : undefined,
+          attemptsFromForecast: attemptsFromForecast || undefined,
+          hrvZone: (hrv as any)?.zone || undefined,
+          competitionDate: date,
+          startDate: blockStart,
+          weightCutKg: Number(weightCutKg) > 0 ? Number(weightCutKg) : undefined,
+          sessionTime,
+          acwr: acwr as any,
+          weakPoints: weakPoints.length ? weakPoints : undefined,
+          contest: plan.mode === 'strongman' ? contest : undefined,
+          contestStrategy,
+        } as any);
+        return finalizeStrengthSportPlan(built);
+      });
+      const ann = buildAnnualMultiPeak(plans, {
+        competitions: dates.map((date) => ({ date })),
+        gppWeeks: seasonGppWeeks,
+        transitionWeeks: seasonTransWeeks,
+      });
+      try {
+        syncStrengthAnnualToGeneral(ann);
+      } catch (e) {
+        try {
+          console.warn('[SS multi-meet sync]', e);
+        } catch {}
+      }
+      const saved = annualSavedNow(ann);
+      if (saved) setAnnual(ann);
+      setMsg(
+        saved
+          ? `✦ Мультистарт собран: ${dates.length} старта · ${ann.totalWeeks} нед (GPP ${seasonGppWeeks}н · переход ${seasonTransWeeks}н)`
+          : '⚠ Сезон не сохранён (нет места в хранилище) — пропадёт при перезагрузке',
+      );
+      clearMsgLater(saved ? 2400 : 4200);
+    } catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      try {
+        console.warn('[SS multi-meet]', m);
+      } catch {}
+      setMsg(`⛔ Мультистарт не собран: ${m}`);
+      clearMsgLater(3400);
+    }
+  };
+
+  // P1-9: экспорт плана в JSON-файл (fallback — буфер обмена).
+  const handleExportJson = () => {
+    if (!plan) return;
+    try {
+      const json = exportPlanJson(plan);
+      let downloaded = false;
+      try {
+        if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+          const blob = new Blob([json], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `strength-plan-${plan.id}.json`;
+          a.click();
+          try {
+            URL.revokeObjectURL(url);
+          } catch {}
+          downloaded = true;
+        }
+      } catch {}
+      if (!downloaded) {
+        try {
+          navigator.clipboard?.writeText(json);
+        } catch {}
+      }
+    } catch {}
+    setMsg('JSON');
+    clearMsgLater(1800);
+  };
+
+  // P1-9: импорт плана JSON/CSV из файла → setPlan + сохранение.
+  const handleImportPlanFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      let text = '';
+      if (typeof (file as any).text === 'function') {
+        text = await (file as any).text();
+      } else {
+        text = await new Promise<string>((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(String(fr.result || ''));
+          fr.onerror = () => reject(fr.error || new Error('read failed'));
+          fr.readAsText(file);
+        });
+      }
+      const name = String(file.name || '');
+      const isCsv =
+        /\.csv$/i.test(name) ||
+        !String(text || '')
+          .trim()
+          .startsWith('{');
+      const res = isCsv ? importPlanCsv(text, { mode: (plan?.mode ?? mode) as any }) : importPlanJson(text);
+      if (res.ok) {
+        setPlan(res.plan);
+        const saved = saveStrengthSportPlan(res.plan);
+        if (res.warnings?.length) {
+          try {
+            console.info('[SS import]', res.warnings.join(' | '));
+          } catch {}
+        }
+        setMsg(saved ? 'План импортирован' : '⚠ Импортирован, но не сохранён');
+      } else {
+        setMsg(res.error.startsWith('Импорт') ? res.error : 'Импорт: ' + res.error);
+      }
+    } catch (err) {
+      const m = err instanceof Error ? err.message : String(err);
+      setMsg('Импорт: ' + m);
+    }
+    clearMsgLater(3200);
+    try {
+      input.value = '';
+    } catch {}
+  };
+
+  // P1-9: «пакет тренеру» — печать HTML с блоком заявок.
+  const handleCoachPackage = () => {
+    if (demoBlocked) {
+      setMsg('⚠ Подтвердите демо-веса — план на placeholder-базе');
+      clearMsgLater(2400);
+      return;
+    }
+    if (!plan) return;
+    try {
+      const html = buildCoachPackageHtml(plan);
+      const w = window.open('', '_blank');
+      if (w) {
+        w.document.write(html);
+        w.document.close();
+        w.print();
+      }
+    } catch {}
+    setMsg('Пакет тренеру');
+    clearMsgLater(2400);
   };
 
   const handleBuildAnnualFromCycles = () => {
@@ -2010,6 +2379,61 @@ export const StrengthSportConstructor: React.FC = () => {
 
   const athleteSummary = `${sex === 'male' ? 'М' : 'Ж'} · ${bodyweight}кг · ${age} лет${acwr ? ` · ACWR ${acwr.ratio}` : ''}`;
   const methodologySummary = `${methodology === 'compound_first' ? 'База первой' : methodology === 'pre_exhaust' ? 'Предутомление' : 'Постутомление'} · ${dupMode === 'off' ? 'DUP выкл' : dupMode === 'heavy_light' ? 'Тяж/лёг' : 'Волна'} · ${intensityTech === 'none' ? 'чисто' : 'кластер'} · ${cycleId && cycleMode !== 'adapt' ? 'цикл faithful: волна выкл' : waveMode === 'byLift' ? 'волна по лифтам' : volumeWavePct > 0 ? `волна ±${volumeWavePct}%` : 'объём ровный'}`;
+  const renderDemoBanner = () =>
+    hasPlaceholderWorkMax ? (
+      <div data-ss="demo-banner">
+        <InfoBanner tone="warn">
+          ⚠ Демо-веса: не введены ПМ: {placeholderWorkMax.join(', ')} — веса от placeholder-базы 60/80/100/120; план не
+          персональный.
+        </InfoBanner>
+      </div>
+    ) : null;
+  const renderDemoAck = () =>
+    plan && hasPlaceholderWorkMax ? (
+      <div style={{ marginTop: 8 }}>
+        <ChipToggle
+          active={demoAckId === plan.id}
+          onClick={() => setDemoAckId((prev) => (prev === plan.id ? null : plan.id))}
+          ariaLabel="Понимаю, что план на демо-весах"
+        >
+          Понимаю, что план на демо-весах
+        </ChipToggle>
+      </div>
+    ) : null;
+  const renderWeightCutProtocol = () =>
+    weightCutProto ? (
+      <div
+        data-ss="weight-cut-protocol"
+        style={{
+          fontSize: 12,
+          color: '#fff',
+          background: 'rgba(255,255,255,0.04)',
+          border: '0.5px solid rgba(255,255,255,0.08)',
+          borderRadius: 12,
+          padding: '10px 12px',
+          lineHeight: 1.5,
+        }}
+      >
+        <div style={{ fontWeight: 800, marginBottom: 4 }}>
+          ⚖️ Весогонка: −{String(weightCutProto.targetLossKg ?? '')} кг ·{' '}
+          {weightCutWeighInType === 'same_day_2h'
+            ? 'взвешивание за 2 ч до старта (IWF TCRR 2025)'
+            : 'взвешивание накануне'}
+        </div>
+        {weightCutWarnings.length ? (
+          <ul data-ss="weight-cut-warnings" style={{ margin: '4px 0 4px 16px', padding: 0 }}>
+            {weightCutWarnings.map((w, i) => (
+              <li key={i}>{w}</li>
+            ))}
+          </ul>
+        ) : (
+          <div>В пределах базовых порогов.</div>
+        )}
+        <div style={{ opacity: 0.85, marginTop: 4 }}>
+          Образовательная информация, не медицинская рекомендация; согласуйте с тренером/врачом.
+        </div>
+      </div>
+    ) : null;
 
   return (
     /* Корень — 1-в-1 с ББ-авто: без своих отступов и maxWidth, их даёт
@@ -2549,6 +2973,31 @@ export const StrengthSportConstructor: React.FC = () => {
                 />
               </Field>
             </div>
+            {(mode === 'weightlifting' || mode === 'strongman') && (
+              <div data-ss="weight-cut-input" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <Field label="Весогонка: целевая потеря, кг">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    max={12}
+                    step={0.5}
+                    value={weightCutKg}
+                    onChange={(e) => setWeightCutKg(e.target.value)}
+                    aria-label="Весогонка: целевая потеря, кг"
+                    placeholder="0 — без весогонки"
+                    style={{ ...INPUT, minHeight: 44, fontVariantNumeric: 'tabular-nums' }}
+                  />
+                </Field>
+                <div style={{ fontSize: 11, color: '#fff', opacity: 0.85, lineHeight: 1.5 }}>
+                  {weightCutWeighInType === 'same_day_2h'
+                    ? 'Взвешивание за 2 ч до старта (IWF TCRR 2025)'
+                    : 'Взвешивание накануне'}
+                  {weightCutTargetKg != null ? ` · Цель: ~${weightCutTargetKg} кг` : ''}
+                  {' · '}образовательная информация, не медицинская рекомендация
+                </div>
+              </div>
+            )}
             {(goal === 'peaking' || competitionDate) && (
               <StrengthPopupSelect
                 label="Тапер"
@@ -2655,115 +3104,120 @@ export const StrengthSportConstructor: React.FC = () => {
               </SectionCard>
             )}
             {sex === 'female' && (
-              <SectionCard
-                icon="♀"
-                title="Женский скрининг"
-                subtitle="Подсказки, не диагноз"
-                collapsible
-                defaultOpen={false}
-                summary={plan?.female?.flags?.length ? `${plan.female.flags.length} флаг(ов)` : 'без флагов'}
-              >
-                <BbRowSwitch
-                  checked={!!femaleScreen?.pelvicFloor}
-                  onChange={(v) => setFemaleScreen((st) => ({ ...(st || {}), pelvicFloor: v }))}
-                  icon="🩺"
-                  accent="#30d158"
-                  ariaLabel="Тазовое дно"
-                  title="Тазовое дно (скрининг)"
-                />
-                <BbRowSwitch
-                  checked={!!femaleScreen?.kneePain}
-                  onChange={(v) => setFemaleScreen((st) => ({ ...(st || {}), kneePain: v }))}
-                  icon="🦵"
-                  accent="#30d158"
-                  ariaLabel="Колено"
-                  title="Боль в колене"
-                />
-                <BbRowSwitch
-                  checked={!!femaleScreen?.shoulderPain}
-                  onChange={(v) => setFemaleScreen((st) => ({ ...(st || {}), shoulderPain: v }))}
-                  icon="🦾"
-                  accent="#30d158"
-                  ariaLabel="Плечо"
-                  title="Боль в плече"
-                />
-                <BbRowSwitch
-                  checked={!!femaleScreen?.wristPain}
-                  onChange={(v) => setFemaleScreen((st) => ({ ...(st || {}), wristPain: v }))}
-                  icon="✋"
-                  accent="#30d158"
-                  ariaLabel="Кисть"
-                  title="Боль в кисти"
-                />
-                <BbRowSwitch
-                  checked={!!femaleScreen?.menopause}
-                  onChange={(v) => setFemaleScreen((st) => ({ ...(st || {}), menopause: v }))}
-                  icon="🌡️"
-                  accent="#30d158"
-                  ariaLabel="Менопауза"
-                  title="Менопауза"
-                />
-                <StrengthPopupSelect
-                  label="Фаза цикла"
-                  value={femalePhaseMode}
-                  onChange={(v) => setFemalePhaseMode(v === 'calendar' ? 'calendar' : 'off')}
-                  options={[
-                    { id: 'off', label: 'Не учитывать', desc: 'доказательств обязательных коррекций нет' },
-                    { id: 'calendar', label: 'Календарь', desc: 'ваш старт цикла и ваш % снижения' },
-                    { id: 'symptoms', label: 'По самочувствию', desc: 'чек-ин ≤2.5/5 → ваш %' },
-                  ]}
-                />
-                {femalePhaseMode === 'symptoms' && (
-                  <StrengthPopupSelect
-                    label="Снижение по самочувствию"
-                    value={String(femaleSymptomPct)}
-                    onChange={(v) => setFemaleSymptomPct(Number(v) || 0)}
-                    options={[0, 5, 10, 15, 20].map((n) => ({
-                      id: String(n),
-                      label: n ? `−${n}%` : 'Выкл',
-                      desc: 'при чек-ине ≤2.5',
-                    }))}
+              <>
+                <SectionCard
+                  icon="♀"
+                  title="Женский скрининг"
+                  subtitle="Подсказки, не диагноз"
+                  collapsible
+                  defaultOpen={false}
+                  summary={plan?.female?.flags?.length ? `${plan.female.flags.length} флаг(ов)` : 'без флагов'}
+                >
+                  <BbRowSwitch
+                    checked={!!femaleScreen?.pelvicFloor}
+                    onChange={(v) => setFemaleScreen((st) => ({ ...(st || {}), pelvicFloor: v }))}
+                    icon="🩺"
+                    accent="#30d158"
+                    ariaLabel="Тазовое дно"
+                    title="Тазовое дно (скрининг)"
                   />
-                )}
-                {femalePhaseMode === 'calendar' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
-                    <Field label="Первый день цикла">
-                      <input
-                        type="date"
-                        aria-label="Первый день цикла"
-                        value={femaleCycleStart}
-                        onChange={(e) => setFemaleCycleStart(e.target.value)}
-                        style={INPUT}
-                      />
-                    </Field>
+                  <BbRowSwitch
+                    checked={!!femaleScreen?.kneePain}
+                    onChange={(v) => setFemaleScreen((st) => ({ ...(st || {}), kneePain: v }))}
+                    icon="🦵"
+                    accent="#30d158"
+                    ariaLabel="Колено"
+                    title="Боль в колене"
+                  />
+                  <BbRowSwitch
+                    checked={!!femaleScreen?.shoulderPain}
+                    onChange={(v) => setFemaleScreen((st) => ({ ...(st || {}), shoulderPain: v }))}
+                    icon="🦾"
+                    accent="#30d158"
+                    ariaLabel="Плечо"
+                    title="Боль в плече"
+                  />
+                  <BbRowSwitch
+                    checked={!!femaleScreen?.wristPain}
+                    onChange={(v) => setFemaleScreen((st) => ({ ...(st || {}), wristPain: v }))}
+                    icon="✋"
+                    accent="#30d158"
+                    ariaLabel="Кисть"
+                    title="Боль в кисти"
+                  />
+                  <BbRowSwitch
+                    checked={!!femaleScreen?.menopause}
+                    onChange={(v) => setFemaleScreen((st) => ({ ...(st || {}), menopause: v }))}
+                    icon="🌡️"
+                    accent="#30d158"
+                    ariaLabel="Менопауза"
+                    title="Менопауза"
+                  />
+                  <StrengthPopupSelect
+                    label="Фаза цикла"
+                    value={femalePhaseMode}
+                    onChange={(v) =>
+                      setFemalePhaseMode(v === 'calendar' ? 'calendar' : v === 'symptoms' ? 'symptoms' : 'off')
+                    }
+                    options={[
+                      { id: 'off', label: 'Не учитывать', desc: 'доказательств обязательных коррекций нет' },
+                      { id: 'calendar', label: 'Календарь', desc: 'ваш старт цикла и ваш % снижения' },
+                      { id: 'symptoms', label: 'По самочувствию', desc: 'чек-ин ≤2.5/5 → ваш %' },
+                    ]}
+                  />
+                  {femalePhaseMode === 'symptoms' && (
                     <StrengthPopupSelect
-                      label="Длина цикла"
-                      value={String(femaleCycleLen)}
-                      onChange={(v) => setFemaleCycleLen(Number(v) || 28)}
-                      options={[21, 24, 26, 28, 30, 32, 35].map((n) => ({
-                        id: String(n),
-                        label: `${n} дн`,
-                        desc: '',
-                      }))}
-                    />
-                    <StrengthPopupSelect
-                      label="Снижение в лютеиновой"
-                      value={String(femaleLutealPct)}
-                      onChange={(v) => setFemaleLutealPct(Number(v) || 0)}
+                      label="Снижение по самочувствию"
+                      value={String(femaleSymptomPct)}
+                      onChange={(v) => setFemaleSymptomPct(Number(v) || 0)}
                       options={[0, 5, 10, 15, 20].map((n) => ({
                         id: String(n),
                         label: n ? `−${n}%` : 'Выкл',
-                        desc: 'ваш параметр',
+                        desc: 'при чек-ине ≤2.5',
                       }))}
                     />
-                  </div>
-                )}
-                {(plan?.female?.prompts || []).slice(0, 3).map((pr, i) => (
-                  <div key={i} style={{ fontSize: 11, color: '#fff', opacity: 0.85 }}>
-                    ♀ {pr}
-                  </div>
-                ))}
-              </SectionCard>
+                  )}
+                  {femalePhaseMode === 'calendar' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+                      <Field label="Первый день цикла">
+                        <input
+                          type="date"
+                          aria-label="Первый день цикла"
+                          value={femaleCycleStart}
+                          onChange={(e) => setFemaleCycleStart(e.target.value)}
+                          style={INPUT}
+                        />
+                      </Field>
+                      <StrengthPopupSelect
+                        label="Длина цикла"
+                        value={String(femaleCycleLen)}
+                        onChange={(v) => setFemaleCycleLen(Number(v) || 28)}
+                        options={[21, 24, 26, 28, 30, 32, 35].map((n) => ({
+                          id: String(n),
+                          label: `${n} дн`,
+                          desc: '',
+                        }))}
+                      />
+                      <StrengthPopupSelect
+                        label="Снижение в лютеиновой"
+                        value={String(femaleLutealPct)}
+                        onChange={(v) => setFemaleLutealPct(Number(v) || 0)}
+                        options={[0, 5, 10, 15, 20].map((n) => ({
+                          id: String(n),
+                          label: n ? `−${n}%` : 'Выкл',
+                          desc: 'ваш параметр',
+                        }))}
+                      />
+                    </div>
+                  )}
+                  {(plan?.female?.prompts || []).slice(0, 3).map((pr, i) => (
+                    <div key={i} style={{ fontSize: 11, color: '#fff', opacity: 0.85 }}>
+                      ♀ {pr}
+                    </div>
+                  ))}
+                </SectionCard>
+                <StrengthPelvicFloorCard />
+              </>
             )}
             {(() => {
               const m = mastersInfo(age, sex);
@@ -4016,10 +4470,22 @@ export const StrengthSportConstructor: React.FC = () => {
             summary={weakPoints.length ? `Выбрано: ${weakPoints.length}/2` : 'не выбраны — план сбалансирован'}
             status={weakPoints.length ? 'ok' : undefined}
           >
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {Object.entries(WL_WEAKPOINT_LABELS)
-                .slice(0, 8)
-                .map(([k, label]) => (
+            <div data-ss="wl-weakpoints" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {Object.entries(WL_WEAKPOINT_LABELS).map(([k, label]) => (
+                <ChipToggle
+                  key={k}
+                  active={weakPoints.includes(k)}
+                  onClick={() =>
+                    setWeakPoints((s) => (s.includes(k) ? s.filter((x) => x !== k) : s.length >= 2 ? s : [...s, k]))
+                  }
+                >
+                  {label}
+                </ChipToggle>
+              ))}
+            </div>
+            {(plan?.mode ?? mode) === 'strongman' && (
+              <div data-ss="sm-weakpoints" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                {Object.entries(SM_WEAKPOINT_LABELS).map(([k, label]) => (
                   <ChipToggle
                     key={k}
                     active={weakPoints.includes(k)}
@@ -4030,7 +4496,8 @@ export const StrengthSportConstructor: React.FC = () => {
                     {label}
                   </ChipToggle>
                 ))}
-            </div>
+              </div>
+            )}
             {diagnosticLevel ? (
               <InfoBanner tone={diagnosticLevel === 'critical' ? 'warn' : 'info'}>
                 Уровень диагностики из хаба: <Highlight>{diagnosticLevel}</Highlight>
@@ -4278,6 +4745,8 @@ export const StrengthSportConstructor: React.FC = () => {
               >
                 {plan && (
                   <>
+                    {renderDemoBanner()}
+                    {renderWeightCutProtocol()}
                     <div
                       style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))', gap: 8 }}
                     >
@@ -4294,6 +4763,11 @@ export const StrengthSportConstructor: React.FC = () => {
                       </button>
                       <button
                         onClick={() => {
+                          if (demoBlocked) {
+                            setMsg('⚠ Подтвердите демо-веса — план на placeholder-базе');
+                            clearMsgLater(2400);
+                            return;
+                          }
                           const html = buildStrengthPrintHtml(plan);
                           const w = window.open('', '_blank');
                           if (w) {
@@ -4303,7 +4777,13 @@ export const StrengthSportConstructor: React.FC = () => {
                           }
                           setMsg('Печать');
                         }}
-                        style={BTN}
+                        disabled={demoBlocked}
+                        title={demoBlocked ? 'Подтвердите демо-веса' : undefined}
+                        style={{
+                          ...BTN,
+                          opacity: demoBlocked ? 0.45 : 1,
+                          cursor: demoBlocked ? 'not-allowed' : 'pointer',
+                        }}
                       >
                         🖨 Печать
                       </button>
@@ -4355,22 +4835,92 @@ export const StrengthSportConstructor: React.FC = () => {
                       </button>
                       <button
                         onClick={() => {
+                          const url = buildStrengthTelegramUrl(plan);
                           try {
-                            syncStrengthSportToCloud();
-                            setMsg('☁ Синхронизация запущена');
-                          } catch {
-                            setMsg('☁ Недоступно вне TG');
-                          }
+                            window.open(url, '_blank', 'noopener,noreferrer');
+                          } catch {}
+                          setMsg('Telegram');
                           clearMsgLater(1800);
+                        }}
+                        style={BTN}
+                      >
+                        ✈ Поделиться в Telegram
+                      </button>
+                      <button
+                        onClick={async () => {
+                          const r = await syncStrengthSportToCloud();
+                          setMsg(
+                            r.status === 'queued'
+                              ? '☁ Поставлено в очередь синхронизации'
+                              : r.reason === 'not-configured'
+                                ? '☁ Облако не настроено в этой сборке'
+                                : '☁ Облако недоступно: войдите через Telegram или привяжите аккаунт',
+                          );
+                          clearMsgLater(2400);
                         }}
                         style={BTN}
                       >
                         ☁ В облако
                       </button>
-                      <button onClick={exportToUserProgram} style={BTN_PRIMARY}>
+                      <button
+                        onClick={exportToUserProgram}
+                        disabled={demoBlocked}
+                        title={demoBlocked ? 'Подтвердите демо-веса' : undefined}
+                        style={{
+                          ...BTN_PRIMARY,
+                          opacity: demoBlocked ? 0.45 : 1,
+                          cursor: demoBlocked ? 'not-allowed' : 'pointer',
+                        }}
+                      >
                         ✦ В программу
                       </button>
                     </div>
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))',
+                        gap: 8,
+                        marginTop: 8,
+                      }}
+                    >
+                      <button data-ss="export-json" onClick={handleExportJson} style={BTN}>
+                        📦 JSON
+                      </button>
+                      <button
+                        data-ss="export-coach"
+                        onClick={handleCoachPackage}
+                        disabled={demoBlocked}
+                        title={demoBlocked ? 'Подтвердите демо-веса' : undefined}
+                        style={{
+                          ...BTN,
+                          opacity: demoBlocked ? 0.45 : 1,
+                          cursor: demoBlocked ? 'not-allowed' : 'pointer',
+                        }}
+                      >
+                        🧑‍🏫 Пакет тренеру
+                      </button>
+                      <button
+                        data-ss="import-plan-btn"
+                        onClick={() => {
+                          try {
+                            importPlanInputRef.current?.click();
+                          } catch {}
+                        }}
+                        style={BTN}
+                      >
+                        📥 Импорт плана
+                      </button>
+                      <input
+                        ref={importPlanInputRef}
+                        type="file"
+                        accept=".json,.csv,text/csv,application/json"
+                        data-import-plan
+                        aria-label="Импорт плана JSON/CSV"
+                        style={{ display: 'none' }}
+                        onChange={handleImportPlanFile}
+                      />
+                    </div>
+                    {renderDemoAck()}
                     <Divider />
                   </>
                 )}
@@ -4386,17 +4936,26 @@ export const StrengthSportConstructor: React.FC = () => {
                   >
                     📚 Год из циклов ({annualCycleSel?.length || 3})
                   </button>
-                  <button
-                    onClick={handleBuildSeason}
-                    style={{
-                      ...BTN_SMALL,
-                      background: 'linear-gradient(135deg, #f59e0b, #ef4444)',
-                      color: '#fff',
-                      border: 'none',
-                    }}
-                  >
-                    ✦ Сезон 2 пика
-                  </button>
+                  {(plan?.mode ?? mode) === 'strongman' ? (
+                    <button
+                      onClick={handleBuildSeason}
+                      style={{
+                        ...BTN_SMALL,
+                        background: 'linear-gradient(135deg, #f59e0b, #ef4444)',
+                        color: '#fff',
+                        border: 'none',
+                      }}
+                    >
+                      ✦ Сезон 2 пика
+                    </button>
+                  ) : (
+                    <span
+                      data-ss="season-hint"
+                      style={{ fontSize: 11, color: '#fff', opacity: 0.75, alignSelf: 'center', lineHeight: 1.4 }}
+                    >
+                      Два пика: «Год из циклов» или «Профессиональный сезон»
+                    </span>
+                  )}
                 </div>
                 {annual && (
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -4405,6 +4964,43 @@ export const StrengthSportConstructor: React.FC = () => {
                     </span>
                   </div>
                 )}
+                <div data-ss="multi-meet" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>Мультистарт: 2–3 старта</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    <Field label="Дата 2-го старта">
+                      <input
+                        type="date"
+                        aria-label="Дата 2-го старта"
+                        value={meet2Date}
+                        onChange={(e) => setMeet2Date(e.target.value)}
+                        style={{ ...INPUT, minHeight: 44 }}
+                      />
+                    </Field>
+                    <Field label="Дата 3-го старта">
+                      <input
+                        type="date"
+                        aria-label="Дата 3-го старта"
+                        value={meet3Date}
+                        onChange={(e) => setMeet3Date(e.target.value)}
+                        style={{ ...INPUT, minHeight: 44 }}
+                      />
+                    </Field>
+                  </div>
+                  <button
+                    data-ss="multi-meet-build"
+                    onClick={handleBuildMultiMeet}
+                    disabled={!plan}
+                    style={{
+                      ...BTN_SMALL,
+                      background: 'linear-gradient(135deg, #0A84FF, #30D158)',
+                      color: '#fff',
+                      border: 'none',
+                      opacity: plan ? 1 : 0.5,
+                    }}
+                  >
+                    🗓 Собрать сезон из 2–3 стартов
+                  </button>
+                </div>
                 <SectionCard
                   id="ss-season-pro"
                   icon="🧭"
@@ -4727,6 +5323,7 @@ export const StrengthSportConstructor: React.FC = () => {
       {step === 'plan' && plan && (
         <>
           <TaAuditCards plan={plan} />
+          {renderWeightCutProtocol()}
           <StrengthSportPlanView
             plan={plan}
             mode={mode}
@@ -4747,6 +5344,15 @@ export const StrengthSportConstructor: React.FC = () => {
               if (!annualSavedNow(ann)) {
                 setMsg('⚠ Год не сохранён — нет места в хранилище (изменение пропадёт при перезагрузке)');
                 clearMsgLater(3600);
+              } else {
+                // Правки года (недели/удаление блока) синкаем в общий год, а не только метаданные.
+                try {
+                  syncStrengthAnnualToGeneral(ann);
+                } catch (e) {
+                  try {
+                    console.warn('[SS annual sync]', e);
+                  } catch {}
+                }
               }
               setAnnual(ann);
             }}
@@ -4762,6 +5368,14 @@ export const StrengthSportConstructor: React.FC = () => {
             onExportProgram={exportToUserProgram}
             onBuildSeason={handleBuildSeason}
             onBuildAnnualFromCycles={handleBuildAnnualFromCycles}
+            onReplaceExercise={(next) => {
+              const refreshed = refreshStrengthSportDerived(next as any) as StrengthSportPlan;
+              setPlan(refreshed);
+              const ok = saveStrengthSportPlan(refreshed);
+              setMsg(ok ? 'План обновлён: замена упражнения' : '⚠ Замена не сохранена (квота)');
+              clearMsgLater(2400);
+              return ok;
+            }}
           />
           <TaReferencePanel />
         </>

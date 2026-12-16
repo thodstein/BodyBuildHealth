@@ -9,6 +9,7 @@ import type { OutsideLoad } from '../../../engines/outside-load.engine';
 import { buildStrengthSportReport } from '../../../engines/strength-sport/strength-sport-finalize.engine';
 import {
   buildStrengthPrintHtml,
+  buildStrengthTelegramUrl,
   shareStrengthDigest,
   downloadStrengthIcs,
   downloadStrengthCsv,
@@ -33,7 +34,18 @@ import {
   taperLengthDaysFor,
 } from '../../../engines/strength-sport/strength-sport-taper.engine';
 import { buildConditioningRationale } from '../../../engines/strength-sport/strength-sport-conditioning';
-import { moveAnnualBlock } from '../../../engines/strength-sport/strength-sport-annual';
+import {
+  moveAnnualBlock,
+  updateAnnualBlockWeeks,
+  removeAnnualBlock,
+} from '../../../engines/strength-sport/strength-sport-annual';
+import { basePmFor, basePmFallbackKey, SS_EX_META } from '../../../engines/strength-sport/strength-sport-pool.engine';
+import { isBodyweightExerciseSS } from '../../../engines/strength-sport/strength-sport-load-model';
+import {
+  suggestExerciseAlternatives,
+  replaceExerciseInPlan,
+  type ExerciseAlternative,
+} from '../../../engines/strength-sport/strength-sport-exercise-replace.engine';
 import { activeSeasonBlockForDate } from '../../../engines/strength-sport/strength-sport-season-planner.engine';
 import { exerciseWhy } from '../../../engines/strength-sport/strength-sport-exercise-why';
 import { taMethodologyRows } from '../../../engines/strength-sport/strength-sport-ta-methodology';
@@ -63,6 +75,10 @@ import {
 import { StrengthGantt, StrengthHeatmap, EventCard } from './StrengthUI';
 import { MODE_RU, LEVEL_RU, PHASE_RU, ruLabel } from './StrengthUI';
 import { SmEventPlanCard } from './SmEventPlanCard';
+import { StrengthSessionRunner } from './StrengthSessionRunner';
+import { StrengthMeetDay } from './StrengthMeetDay';
+import { StrengthTrendsCard } from './StrengthTrendsCard';
+import { StrengthCueLibraryCard } from './StrengthCueLibraryCard';
 import { ruCount, RU_SESSIONS, RU_SETS, RU_BLOCKS, RU_EVENTS, RU_EVENT_DAYS } from '../../../engines/ru-plural';
 
 const SESSION_TAG_RU: Record<string, string> = {
@@ -81,6 +97,31 @@ const SESSION_TAG_RU: Record<string, string> = {
   mock_meet: 'Mock-старт',
 };
 const sessionTagRu = (t: string) => SESSION_TAG_RU[t] || t;
+
+/**
+ * Фактический список placeholder-ПМ по упражнениям недель; без недель —
+ * fallback на устаревшее поле плана. Поле плана не мутируется.
+ */
+function collectPlaceholderWorkMax(p: StrengthSportPlan | null | undefined): string[] {
+  if (!p) return [];
+  const out = new Set<string>();
+  let sawWeek = false;
+  for (const wk of p.weeksData || []) {
+    sawWeek = true;
+    for (const s of wk.sessions || []) {
+      for (const ex of s.exercises || []) {
+        if (isBodyweightExerciseSS(ex.id)) continue;
+        if (!Object.prototype.hasOwnProperty.call(SS_EX_META, ex.id)) continue;
+        const k = basePmFallbackKey(ex.id, p.workMax || {});
+        if (k) out.add(k);
+      }
+    }
+  }
+  if (sawWeek) return [...out].sort();
+  return Array.isArray((p as any).usedPlaceholderWorkMax)
+    ? ((p as any).usedPlaceholderWorkMax as unknown[]).filter((x): x is string => typeof x === 'string')
+    : [];
+}
 
 type Props = {
   plan: StrengthSportPlan;
@@ -107,6 +148,8 @@ type Props = {
     patch: Partial<{ weight: number; reps: number; rir: number; distanceM: number; timeCapS: number }>,
   ) => void;
   onMoveEx: (wkIdx: number, day: number, exId: string, dir: -1 | 1) => void;
+  /** P1-8: замена упражнения — новый план (вход не мутирован) сохраняется как правка. */
+  onReplaceExercise?: (next: StrengthSportPlan) => boolean | void;
   onMedleyChange: (id: string, patch: { distanceM?: number; timeCapS?: number }) => void;
   annual: any;
   onAnnualChange: (ann: any) => void;
@@ -140,6 +183,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   onUpdateEx,
   onUpdateSet,
   onMoveEx,
+  onReplaceExercise,
   onMedleyChange,
   annual,
   onAnnualChange,
@@ -187,6 +231,25 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       else n.add(key);
       return n;
     });
+  /** P1-1/P1-2: тренажёр тренировки и экран старта (открываются из экспортной карточки). */
+  const [runnerOpen, setRunnerOpen] = React.useState(false);
+  const [meetOpen, setMeetOpen] = React.useState(false);
+  /** P1-8: ключ `${week}:${day}:${exerciseId}` упражнения, для которого открыт выбор замены. */
+  const [replaceFor, setReplaceFor] = React.useState<string | null>(null);
+  const applyExerciseReplace = (week: number, day: number, exId: string, alt: ExerciseAlternative) => {
+    const res = replaceExerciseInPlan(plan, { week, day, exerciseId: exId }, alt);
+    if (res.ok && res.plan) {
+      const saved = onReplaceExercise?.(res.plan);
+      if (saved === false) {
+        doMsg('⚠ Замена не сохранена (квота)', 2400);
+      } else {
+        doMsg(`Заменено на «${alt.name}»${res.warnings.length ? ' · ' + res.warnings.join('; ') : ''}`, 2400);
+      }
+      setReplaceFor(null);
+    } else {
+      doMsg(res.error || 'Замена не удалась', 2400);
+    }
+  };
   /** «Где я в сезоне»: активный блок по дате старта годового плана. */
   const seasonNow = React.useMemo(() => {
     try {
@@ -196,6 +259,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     }
   }, [annual]);
   const methodology = taMethodologyRows(plan.mode);
+  const placeholderWorkMax: string[] = collectPlaceholderWorkMax(plan);
+  const hasPlaceholderWorkMax = placeholderWorkMax.length > 0;
+  const [demoAckForId, setDemoAckForId] = React.useState<string | null>(null);
+  const demoBlocked = hasPlaceholderWorkMax && demoAckForId !== plan.id;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {seasonNow && (
@@ -226,6 +293,14 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           {seasonNow.isDeloadWeek && <span>💤 делод</span>}
           {seasonNow.isTaperWeek && <span>📉 тейпер</span>}
           {seasonNow.isMockWeek && <span>🏁 mock</span>}
+        </div>
+      )}
+      {hasPlaceholderWorkMax && (
+        <div data-ss="demo-banner">
+          <InfoBanner tone="warn">
+            ⚠ Демо-веса: не введены ПМ: {placeholderWorkMax.join(', ')} — веса от placeholder-базы 60/80/100/120; план
+            не персональный.
+          </InfoBanner>
         </div>
       )}
       {/* Сводка — Apple glass + Highlights + StatTiles */}
@@ -498,7 +573,13 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               plan.workMax.snatch as number,
               (plan.workMax.cleanJerk || (plan.workMax as any).clean) as number,
               wlStrategy,
-              { bodyweight, sex, entryTotalKg },
+              {
+                bodyweight,
+                sex,
+                entryTotalKg,
+                weighInHours:
+                  (plan.inputSnapshot as any)?.weightCutProtocolSS?.weighInType === 'same_day_2h' ? 2 : undefined,
+              },
             );
           return meet ? (
             <div data-ss="attempts">
@@ -740,36 +821,40 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
             {(() => {
               const rows = (plan.inputSnapshot as any).contest.events.map((e: any) => {
-                const pm = ((): number => {
-                  const wm: any = plan.workMax || {};
-                  if (e.id === 'yoke_walk') return wm.yokeWalk || wm.deadlift || 180;
-                  if (
-                    ['farmers_walk_heavy', 'frame_carry', 'husafell_carry', 'conan_wheel', 'shield_carry'].includes(
-                      e.id,
-                    )
-                  )
-                    return wm.farmersWalk || wm.deadlift || 140;
-                  if (
-                    ['atlas_stone_load', 'atlas_stone_over_bar', 'natural_stone_shoulder', 'sandbag_load'].includes(
-                      e.id,
-                    )
-                  )
-                    return wm.atlasStone || 100;
-                  if (['log_press', 'axle_press', 'viking_press', 'circus_db_press'].includes(e.id))
-                    return wm.logPress || wm.overheadPress || 60;
-                  if (['car_deadlift_18', 'car_deadlift_side'].includes(e.id))
-                    return wm.carDeadlift || wm.deadlift || 120;
-                  if (e.id === 'deadlift_max' || e.id === 'axle_deadlift') return wm.deadlift || 120;
-                  // Покрышка/сани — свой снаряд (паритет с движком), фолбэк как в basePmFor.
-                  if (e.id === 'tire_flip') return wm.tire || wm.backSquat || 100;
-                  if (String(e.id).startsWith('sled')) return wm.sled || wm.deadlift || 120;
-                  return 100;
-                })();
-                const ratio = e.weight ? Math.round((pm / e.weight) * 100) : 100;
+                // P1-11: единый источник ПМ — тот же basePmFor, что у движка (без дублей цепочки).
+                const label = (EVENT_META as any)[e.id]?.label || e.id;
+                const weightKg = Number(e.weight);
+                if (!(Number.isFinite(weightKg) && weightKg > 0)) {
+                  return (
+                    <span
+                      key={e.id}
+                      data-contest-event={e.id}
+                      title="Вес ивента не задан — % ПМ не считается"
+                      style={{
+                        padding: '7px 12px',
+                        borderRadius: 12,
+                        background: 'rgba(255,159,10,0.10)',
+                        border: '0.5px solid rgba(255,159,10,0.18)',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: '#fff',
+                      }}
+                    >
+                      {label} — нет данных
+                    </span>
+                  );
+                }
+                const pm = basePmFor(e.id, plan.workMax);
+                const fallbackKey = basePmFallbackKey(e.id, plan.workMax);
+                const ratio = Math.round((pm / weightKg) * 100);
                 const place = ratio >= 100 ? 1 : ratio >= 95 ? 2 : ratio >= 90 ? 3 : 4;
                 return (
                   <span
                     key={e.id}
+                    data-contest-event={e.id}
+                    data-ratio={ratio}
+                    data-demo-pm={fallbackKey ? '1' : undefined}
+                    title={fallbackKey ? `ПМ не задан (${fallbackKey}) — демо-ПМ basePmFor` : undefined}
                     style={{
                       padding: '7px 12px',
                       borderRadius: 12,
@@ -780,7 +865,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       color: '#fff',
                     }}
                   >
-                    {(EVENT_META as any)[e.id]?.label || e.id} {ratio}% · P{place}
+                    {label} {ratio}% · P{place}
                   </span>
                 );
               });
@@ -1225,6 +1310,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           {sess.exercises.map((ex, exIdx) => {
                             const exKey = `${dayKey}-${exIdx}`;
                             const exOpen = !collapsedEx.has(exKey);
+                            const replaceKey = `${wk.week}:${sess.day}:${ex.id}`;
+                            const replaceOpen = replaceFor === replaceKey;
                             const why = exerciseWhy(ex.id);
                             const dist = (ex.workSets[0] as any)?.distanceM;
                             const cap = (ex.workSets[0] as any)?.timeCapS;
@@ -1527,7 +1614,64 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           ↓
                                         </button>
                                       </div>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setReplaceFor((prev) => (prev === replaceKey ? null : replaceKey))
+                                        }
+                                        aria-label={`Заменить: ${ex.name}`}
+                                        aria-expanded={replaceOpen}
+                                        style={{
+                                          ...BTN_SMALL,
+                                          minHeight: 44,
+                                          padding: '8px 10px',
+                                          fontSize: 11,
+                                          background: 'rgba(255,255,255,0.06)',
+                                          color: '#fff',
+                                        }}
+                                      >
+                                        ⇄ Заменить
+                                      </button>
                                     </div>
+                                    {replaceOpen && (
+                                      <div
+                                        data-replace-for={replaceKey}
+                                        style={{
+                                          marginTop: 8,
+                                          display: 'flex',
+                                          flexDirection: 'column',
+                                          gap: 6,
+                                          background: 'rgba(255,255,255,0.04)',
+                                          border: '0.5px solid rgba(255,255,255,0.08)',
+                                          borderRadius: 8,
+                                          padding: '8px 10px',
+                                        }}
+                                      >
+                                        <div style={{ fontSize: 10, color: TEXT_3 }}>Заменить «{ex.name}» на:</div>
+                                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                          {suggestExerciseAlternatives(ex).map((alt) => (
+                                            <button
+                                              key={alt.id}
+                                              type="button"
+                                              data-replace-alt={alt.id}
+                                              aria-label={`Заменить на ${alt.name}`}
+                                              title={alt.note}
+                                              onClick={() => applyExerciseReplace(wk.week, sess.day, ex.id, alt)}
+                                              style={{
+                                                ...BTN_SMALL,
+                                                minHeight: 44,
+                                                padding: '8px 12px',
+                                                fontSize: 12,
+                                                background: 'rgba(255,255,255,0.06)',
+                                                color: '#fff',
+                                              }}
+                                            >
+                                              {alt.name}
+                                            </button>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
                                     {ex.comment && (
                                       <div
                                         style={{
@@ -1842,6 +1986,72 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   >
                     ▶
                   </button>
+                  <button
+                    type="button"
+                    aria-label={`Уменьшить недели блока ${idx + 1}`}
+                    data-annual-id={b.id}
+                    data-annual-action="weeks-dec"
+                    disabled={b.weeks <= 1}
+                    onClick={() => {
+                      const n = updateAnnualBlockWeeks(annual, b.id, b.weeks - 1);
+                      if (n) {
+                        onAnnualChange(n);
+                        doMsg(`Блок ${idx + 1}: ${b.weeks} → ${b.weeks - 1} нед`, 1500);
+                      } else doMsg('Блок не изменён', 1800);
+                    }}
+                    style={{
+                      ...BTN_SMALL,
+                      padding: '8px 10px',
+                      fontSize: 12,
+                      opacity: b.weeks <= 1 ? 0.4 : 1,
+                    }}
+                  >
+                    −1 нед
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Увеличить недели блока ${idx + 1}`}
+                    data-annual-id={b.id}
+                    data-annual-action="weeks-inc"
+                    disabled={b.weeks >= 16}
+                    onClick={() => {
+                      const n = updateAnnualBlockWeeks(annual, b.id, b.weeks + 1);
+                      if (n) {
+                        onAnnualChange(n);
+                        doMsg(`Блок ${idx + 1}: ${b.weeks} → ${b.weeks + 1} нед`, 1500);
+                      } else doMsg('Блок не изменён', 1800);
+                    }}
+                    style={{
+                      ...BTN_SMALL,
+                      padding: '8px 10px',
+                      fontSize: 12,
+                      opacity: b.weeks >= 16 ? 0.4 : 1,
+                    }}
+                  >
+                    +1 нед
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Удалить блок ${idx + 1}`}
+                    data-annual-id={b.id}
+                    data-annual-action="remove"
+                    disabled={annual.blocks.length <= 1}
+                    onClick={() => {
+                      const n = removeAnnualBlock(annual, b.id);
+                      if (n) {
+                        onAnnualChange(n);
+                        doMsg(`Блок ${idx + 1} удалён`, 1500);
+                      } else doMsg('Блок не удалён', 1800);
+                    }}
+                    style={{
+                      ...BTN_SMALL,
+                      padding: '8px 10px',
+                      fontSize: 12,
+                      opacity: annual.blocks.length <= 1 ? 0.4 : 1,
+                    }}
+                  >
+                    ✕ Удалить
+                  </button>
                 </div>
               ))}
             </div>
@@ -1966,7 +2176,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               <GroupHeading
                 icon="🏁"
                 text="Сезон 2 пика"
-                desc="GPP + camp→пик + transition + camp→пик — длину межсезонья и перехода задаёте вы"
+                desc="GPP + пик 1 + transition + пик 2 (6 нед) — длину межсезонья и перехода задаёте вы"
               />
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 13, fontWeight: 700, color: TEXT_2 }}>GPP</span>
@@ -2016,13 +2226,22 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 </button>
               </div>
               <InfoBanner tone="strong">
-                Multi-peak: GPP {seasonGppWeeks}w + пик 1 ({plan.weeks}w) + переход {seasonTransWeeks}w + пик 2 (~
-                {Math.max(4, plan.weeks - 2)}w) — даты стартов из календаря конструктора
+                Multi-peak: GPP {seasonGppWeeks}w + пик 1 ({plan.weeks}w) + переход {seasonTransWeeks}w + пик 2 (6w) —
+                1-й старт: дата конкурса (или +60 дн), 2-й: «Дата 2-го старта» (или +150 дн от первого), оба стронг
               </InfoBanner>
             </SectionCard>
           )}
         </>
       )}
+
+      {runnerOpen && plan && (
+        <StrengthSessionRunner
+          plan={plan}
+          onClose={() => setRunnerOpen(false)}
+          onLogChange={() => doMsg('Сет записан в дневник сессии')}
+        />
+      )}
+      {meetOpen && <StrengthMeetDay plan={plan} onClose={() => setMeetOpen(false)} />}
 
       <div data-ss="exports">
         <SectionCard
@@ -2034,6 +2253,17 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           summary="CSV · XLSX · ICS · печать"
         >
           <GroupHeading icon="⎙" text="Копировать и печать" desc="Быстрый обмен и печать" />
+          {hasPlaceholderWorkMax && (
+            <div style={{ marginBottom: 10 }}>
+              <ChipToggle
+                active={demoAckForId === plan.id}
+                onClick={() => setDemoAckForId((prev) => (prev === plan.id ? null : plan.id))}
+                ariaLabel="Понимаю, что план на демо-весах"
+              >
+                Понимаю, что план на демо-весах
+              </ChipToggle>
+            </div>
+          )}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))', gap: 10 }}>
             <button
               onClick={() => {
@@ -2047,6 +2277,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             </button>
             <button
               onClick={() => {
+                if (demoBlocked) {
+                  doMsg('⚠ Подтвердите демо-веса — план на placeholder-базе', 2400);
+                  return;
+                }
                 const html = buildStrengthPrintHtml(plan);
                 const w = window.open('', '_blank');
                 if (w) {
@@ -2056,7 +2290,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 }
                 setMsg('Печать');
               }}
-              style={BTN}
+              disabled={demoBlocked}
+              title={demoBlocked ? 'Подтвердите демо-веса' : undefined}
+              style={{ ...BTN, opacity: demoBlocked ? 0.45 : 1, cursor: demoBlocked ? 'not-allowed' : 'pointer' }}
             >
               🖨 Печать
             </button>
@@ -2069,6 +2305,28 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               style={BTN}
             >
               📋 Дайджест
+            </button>
+            <button type="button" disabled={!plan} onClick={() => setRunnerOpen((v) => !v)} style={BTN}>
+              🏋 Тренировка
+            </button>
+            {(plan.mode === 'weightlifting' || !!plan.wlMeetPlan) && (
+              <button type="button" onClick={() => setMeetOpen((v) => !v)} style={BTN}>
+                🏁 Старт
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  window.open(buildStrengthTelegramUrl(plan), '_blank', 'noopener,noreferrer');
+                  doMsg('Telegram');
+                } catch {
+                  doMsg('Telegram недоступен', 2400);
+                }
+              }}
+              style={BTN}
+            >
+              ✈ Telegram
             </button>
           </div>
           <Divider />
@@ -2106,7 +2364,22 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             >
               📅 План .ics
             </button>
-            <button onClick={onExportProgram} style={BTN_PRIMARY}>
+            <button
+              onClick={() => {
+                if (demoBlocked) {
+                  doMsg('⚠ Подтвердите демо-веса — план на placeholder-базе', 2400);
+                  return;
+                }
+                onExportProgram();
+              }}
+              disabled={demoBlocked}
+              title={demoBlocked ? 'Подтвердите демо-веса' : undefined}
+              style={{
+                ...BTN_PRIMARY,
+                opacity: demoBlocked ? 0.45 : 1,
+                cursor: demoBlocked ? 'not-allowed' : 'pointer',
+              }}
+            >
               ✦ В программу
             </button>
           </div>
@@ -2124,10 +2397,12 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               lineHeight: 1.5,
             }}
           >
-            <Highlight>Экспорт</Highlight> — библиотека программ · печать · шаринг в ТГ · ICS · CSV/XLSX
+            <Highlight>Экспорт</Highlight> — библиотека программ · печать · Telegram-шаринг · ICS · CSV/XLSX
           </div>
         </SectionCard>
       </div>
+      <StrengthTrendsCard plan={plan} />
+      <StrengthCueLibraryCard />
       {msg && (
         <InfoBanner tone="ok">
           <Highlight>{msg}</Highlight>

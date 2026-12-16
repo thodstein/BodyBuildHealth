@@ -330,8 +330,8 @@ describe('workMax: пустой/битый — честный варнинг', (
     const text = plan.validation!.warnings.join(' ');
     expect(text).toMatch(/ПМ не заданы\/некорректны/);
     expect(text).toMatch(/placeholder-базы/);
-    expect(text).toMatch(/рывок/);
-    expect(text).toMatch(/толчок/);
+    expect(text).toMatch(/snatch/);
+    expect(text).toMatch(/cleanJerk/);
   });
 
   it('snatch: -5 / cleanJerk: 0 — тоже варнинг, а не молчаливые 60/80', () => {
@@ -342,10 +342,11 @@ describe('workMax: пустой/битый — честный варнинг', (
     );
     const text = plan.validation!.warnings.join(' ');
     expect(text).toMatch(/ПМ не заданы\/некорректны/);
-    expect(text).toMatch(/рывок/);
-    expect(text).toMatch(/толчок/);
-    // Присед/тяга заданы — по ним placeholder-варнинга нет.
-    expect(text).not.toMatch(/некорректны \([^)]*присед/);
+    expect(text).toMatch(/snatch/);
+    expect(text).toMatch(/cleanJerk/);
+    // Присед/тяга заданы — по ним placeholder-варнинга нет (ключи workMax, не ярлыки).
+    expect(text).not.toMatch(/некорректны \([^)]*backSquat/);
+    expect(text).not.toMatch(/некорректны \([^)]*deadlift/);
   });
 });
 

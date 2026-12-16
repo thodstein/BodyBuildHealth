@@ -49,6 +49,7 @@ import {
   weightCutNutritionForWeekSS,
   weightCutRehydrationNotesSS,
   validateWeightCutProtocolSS,
+  WEIGHT_CUT_DISCLAIMER,
 } from './strength-sport-weight-cut.engine';
 import { computeRecoveryMultiplier, computeNutritionMultiplier } from '../recovery-budget.engine';
 import {
@@ -73,6 +74,7 @@ import {
   cessationDaysFor,
   OPENER_SINGLE_NOTE,
 } from './strength-sport-taper.engine';
+import { weeklyLoadVolatility } from './strength-sport-trends.engine';
 import { buildConditioningRationale, conditioningForWeek } from './strength-sport-conditioning';
 import {
   VBT_SS_THRESHOLDS,
@@ -91,6 +93,7 @@ import {
   filterPool,
   gentleFactor,
   basePmFor,
+  usedPlaceholderKeysForPlan,
   getExerciseMeta,
   variantPmFactor,
 } from './strength-sport-pool.engine';
@@ -594,7 +597,12 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
   const wcLossKg: number | null = typeof (input as any).weightCutKg === 'number' ? (input as any).weightCutKg : null;
   const wcProto: any =
     wcProtoInput ||
-    (wcLossKg ? buildWeightCutProtocolSS(wcLossKg, { startWeightKg: (input as any).bodyweight } as any) : null);
+    (wcLossKg
+      ? buildWeightCutProtocolSS(wcLossKg, {
+          startWeightKg: (input as any).bodyweight,
+          discipline: mode,
+        } as any)
+      : null);
   const isWeightCut = !!wcProto;
   // P0 fix double count: weeklyBudget — базовый без ACWR/outside/VBT (сравниваем фактические сеты после редукции с базой)
   const acwrMult =
@@ -703,6 +711,8 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
         `Питание W1: ${nutW1.kcal}ккал P${nutW1.proteinG}/C${nutW1.carbsG} · вода ${nutW1.waterMl}мл Na ${nutW1.sodiumMg}мг`,
       );
     rationale.push(weightCutRehydrationNotesSS(wcProto.targetLossKg)[0]);
+    if (!rationale.some((r) => r.includes(WEIGHT_CUT_DISCLAIMER)))
+      rationale.push(`⚠ Весогонка: ${WEIGHT_CUT_DISCLAIMER}`);
   }
   if (frequencyPenaltyApplied)
     rationale.push(
@@ -1645,7 +1655,11 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
         `Старт ${input.competitionDate} вне окна дат-тейпера (последняя сессия ${lastSessionDate ?? '—'}): тейпер к этому старту не строится.`,
       );
     } else {
-      rationale.push(...buildTaperRationale(weeks, input.competitionDate, mode, taperWeeksForText, dateTaperPlanned));
+      rationale.push(
+        ...buildTaperRationale(weeks, input.competitionDate, mode, taperWeeksForText, dateTaperPlanned, {
+          volatilityWarning: weeklyLoadVolatility(weeksData).warning ?? undefined,
+        }),
+      );
     }
   }
 
@@ -1708,14 +1722,17 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
       `Суммарное снижение объёма ограничено −30% в неделях ${deepWeeks.join(', ')} (волна + фаза + masters) — запрошено глубже, применён предел`,
     );
   }
-  // P0-5 честность: пустой/невалидный workMax не должен молча давать «веса из воздуха».
-  const wmRaw = (input.workMax || {}) as Record<string, unknown>;
-  const hasValidWorkMax = Object.keys(wmRaw).some((k) => {
-    const v = Number(wmRaw[k]);
-    return Number.isFinite(v) && v > 0;
-  });
-  if (!hasValidWorkMax) {
-    warnings.push('ПМ не заданы/некорректны — веса от фиктивных 60/80/100 (базовые фолбэки), не от ваших максимумов.');
+  // P0-3 честность: плейсхолдер-фолбэк считается по фактически используемым в
+  // плане упражнениям, а не «есть ли хоть один валидный ПМ»: частично
+  // заполненный workMax раньше скрывал, что часть лифтов идёт от 60/80/100/120.
+  const usedPlaceholder = usedPlaceholderKeysForPlan(weeksData, input.workMax || {});
+  if (usedPlaceholder.length) {
+    warnings.push(
+      `ПМ не заданы/некорректны (${usedPlaceholder.join(', ')}) — веса считаются от placeholder-базы 60/80/100/120, а не от ваших максимумов; план не персональный.`,
+    );
+    rationale.push(
+      `⚠ Демо-веса: ПМ не заданы/некорректны (${usedPlaceholder.join(', ')}) — placeholder-база 60/80/100/120, план не персональный.`,
+    );
   }
   // Masters: паттерн/условия могли дать больше сессий, чем ориентир частоты, даже после cap.
   const maxSessionsPerWeek = Math.max(0, ...weeksData.map((w) => w.sessions.length));
@@ -1859,6 +1876,7 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
           sex: input.sex as any,
           age: input.age as any,
           entryTotalKg: (input as any).entryTotalKg,
+          weighInHours: wcProto?.weighInType === 'same_day_2h' ? 2 : undefined,
         },
       );
     } catch {}
@@ -1946,6 +1964,7 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
     autoregulation: autoregulation || undefined,
     weeklyBudget,
     attemptBasis: (input as any).attemptsFromForecast === true && forecast ? 'projected' : 'current',
+    usedPlaceholderWorkMax: usedPlaceholder.length ? usedPlaceholder : undefined,
   } as any;
   if (wcProto) (plan as any).weightCutProtocol = wcProto;
   return plan;

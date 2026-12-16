@@ -1,0 +1,810 @@
+/**
+ * StrengthSessionRunner.tsx — тренажёр тренировки ТА/стронга (P1-1, session runner).
+ *
+ * Самодостаточная панель: выбор недели/сессии, сет-за-сетом (вес/повторы/RPE,
+ * «✓ Сделано» / «✗ Промах»), таймер отдыха, авто-блины, warm-up генератор,
+ * «следующий вес», итоги сессии (e1RM/объём/PR) и отчёт цикла с копированием текста.
+ * Всё хранится локально (localStorage через strength-sport-session-runner.engine),
+ * сетевых запросов нет. e1RM — оценка Эпли (ориентир, не результат).
+ */
+import React from 'react';
+import type {
+  StrengthSportExercise,
+  StrengthSportPlan,
+  StrengthSportSet,
+  StrengthSportWeek,
+} from '../../../engines/strength-sport/strength-sport.types';
+import {
+  appendSessionSetLog,
+  buildSessionReportText,
+  cycleReport,
+  loadSessionLog,
+  makeSetLog,
+  saveSessionLog,
+  sessionSummary,
+  suggestNextWeight,
+  type SSessionSetLog,
+} from '../../../engines/strength-sport/strength-sport-session-runner.engine';
+import { platesFor, platesLabel } from '../../../engines/strength-sport/strength-sport-plates.engine';
+import { warmupRampFor } from '../../../engines/strength-sport/strength-sport-warmup';
+import {
+  ACCENT,
+  ACCENT_BORDER,
+  ACCENT_STRONG,
+  Badge,
+  BTN_SMALL,
+  ChipToggle,
+  COL,
+  HINT_SM,
+  Highlight,
+  InfoBanner,
+  INPUT,
+  LABEL,
+  PHASE_RU,
+  RADIUS_MD,
+  RADIUS_SM,
+  ROW,
+  SectionCard,
+  SEPARATOR,
+  SESSION_TAG_RU,
+  StatTile,
+  TEXT_1,
+  TEXT_3,
+} from './StrengthUI';
+
+export interface StrengthSessionRunnerProps {
+  plan: StrengthSportPlan;
+  initialWeek?: number;
+  initialDay?: number;
+  onClose?: () => void;
+  onLogChange?: () => void;
+}
+
+const MADE_BTN_STYLE: React.CSSProperties = {
+  ...BTN_SMALL,
+  flex: '1 1 110px',
+  minHeight: 44,
+  background: 'rgba(48,209,88,0.16)',
+  border: '0.5px solid rgba(48,209,88,0.40)',
+  color: TEXT_1,
+};
+
+const MISS_BTN_STYLE: React.CSSProperties = {
+  ...BTN_SMALL,
+  flex: '1 1 110px',
+  minHeight: 44,
+  background: 'rgba(255,159,10,0.16)',
+  border: '0.5px solid rgba(255,159,10,0.40)',
+  color: TEXT_1,
+};
+
+const NUMBER_INPUT: React.CSSProperties = {
+  ...INPUT,
+  minHeight: 44,
+  padding: '10px 12px',
+  boxSizing: 'border-box',
+  textAlign: 'center',
+  fontVariantNumeric: 'tabular-nums',
+};
+
+const round1 = (n: number): number => Math.round((Number(n) || 0) * 10) / 10;
+const fmtKg = (n: number): string => String(round1(n));
+
+function parseNum(raw: string | undefined): number {
+  const s = String(raw ?? '')
+    .replace(',', '.')
+    .trim();
+  if (s === '') return NaN;
+  return Number(s);
+}
+
+/** workSets; если пусто — fallback из exercise.sets/weight (+ повторы из ex.reps). */
+function setsForExercise(ex: StrengthSportExercise): StrengthSportSet[] {
+  if (Array.isArray(ex.workSets) && ex.workSets.length) return ex.workSets;
+  const count = Math.max(0, Math.round(Number(ex.sets) || 0));
+  const nums = String(ex.reps ?? '').match(/\d+/g);
+  const parsedReps = nums && nums.length ? Number(nums[nums.length - 1]) : 0;
+  const targetReps = parsedReps > 0 ? parsedReps : 1;
+  return Array.from({ length: count }, () => ({
+    reps: targetReps,
+    rir: Number(ex.rir) || 0,
+    weight: Number(ex.weight) || 0,
+  }));
+}
+
+function restForSet(ws: StrengthSportSet | undefined, ex: StrengthSportExercise | undefined): number {
+  const raw = ws?.restSeconds ?? ex?.restSeconds ?? 120;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 120;
+}
+
+function fmtClock(sec: number): string {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
+  plan,
+  initialWeek,
+  initialDay,
+  onClose,
+  onLogChange,
+}) => {
+  const weeks = Array.isArray(plan?.weeksData) ? plan.weeksData : [];
+  const findInitialWeek = (): StrengthSportWeek | undefined =>
+    (initialWeek != null ? weeks.find((w) => w.week === initialWeek) : undefined) ?? weeks[0];
+  const fallbackWeek = findInitialWeek();
+  const fallbackSessions = fallbackWeek?.sessions || [];
+  const fallbackSession =
+    (initialDay != null ? fallbackSessions.find((s) => s.day === initialDay) : undefined) ?? fallbackSessions[0];
+  const fallbackEx = fallbackSession?.exercises?.[0];
+  const fallbackRest = restForSet(fallbackEx ? setsForExercise(fallbackEx)[0] : undefined, fallbackEx);
+
+  const [weekNo, setWeekNo] = React.useState<number | undefined>(fallbackWeek?.week);
+  const [dayNo, setDayNo] = React.useState<number | undefined>(fallbackSession?.day);
+  const [logs, setLogs] = React.useState<SSessionSetLog[]>(() => loadSessionLog());
+  const [drafts, setDrafts] = React.useState<Record<string, { weight?: string; reps?: string; rpe?: string }>>({});
+  const [copyMsg, setCopyMsg] = React.useState<string | null>(null);
+  const [saveError, setSaveError] = React.useState(false);
+  const [restDuration, setRestDuration] = React.useState<number>(fallbackRest);
+  const [restLeft, setRestLeft] = React.useState<number>(fallbackRest);
+  const [restRunning, setRestRunning] = React.useState<boolean>(false);
+
+  const planId = plan?.id;
+
+  // Смена плана — перечитать локальный журнал.
+  React.useEffect(() => {
+    setLogs(loadSessionLog());
+    setSaveError(false);
+  }, [planId]);
+
+  // Эффективная неделя/сессия: если сохранённый выбор исчез (например, сменился план) —
+  // безопасный фолбэк на первую неделю/первую сессию; пустое состояние не ломает рендер.
+  const weekObj = (weekNo != null ? weeks.find((w) => w.week === weekNo) : undefined) ?? weeks[0] ?? null;
+  const sessions = weekObj?.sessions || [];
+  const sessionObj = (dayNo != null ? sessions.find((s) => s.day === dayNo) : undefined) ?? sessions[0] ?? null;
+  const effWeek = weekObj?.week ?? 0;
+  const effDay = sessionObj?.day ?? 0;
+  const exerciseList = sessionObj?.exercises || [];
+
+  // Смена сессии — таймер отдыха на первый сет первого упражнения.
+  React.useEffect(() => {
+    const ex0 = sessionObj?.exercises?.[0];
+    const ws0 = ex0 ? setsForExercise(ex0)[0] : undefined;
+    const next = restForSet(ws0, ex0);
+    setRestDuration(next);
+    setRestLeft(next);
+    setRestRunning(false);
+    setCopyMsg(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planId, effWeek, effDay]);
+
+  // 1-секундный тик таймера отдыха; cleanup обязателен.
+  React.useEffect(() => {
+    if (!restRunning) return;
+    const id = window.setInterval(() => {
+      setRestLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [restRunning]);
+
+  React.useEffect(() => {
+    if (restRunning && restLeft <= 0) setRestRunning(false);
+  }, [restLeft, restRunning]);
+
+  const sessionLogs = React.useMemo(
+    () => logs.filter((l) => l && l.planId === planId && Number(l.week) === effWeek && Number(l.day) === effDay),
+    [logs, planId, effWeek, effDay],
+  );
+
+  const summary = React.useMemo(
+    () => sessionSummary(plan, logs, { week: effWeek, day: effDay }),
+    [plan, logs, effWeek, effDay],
+  );
+  const report = React.useMemo(() => cycleReport(plan, logs), [plan, logs]);
+
+  const selectWeek = (w: StrengthSportWeek) => {
+    setWeekNo(w.week);
+    setDayNo(w.sessions?.[0]?.day);
+  };
+
+  const updateDraft = (key: string, patch: { weight?: string; reps?: string; rpe?: string }) => {
+    setDrafts((prev) => ({ ...prev, [key]: { ...(prev[key] || {}), ...patch } }));
+  };
+
+  const applyRestForSet = (ws: StrengthSportSet, ex: StrengthSportExercise) => {
+    const next = restForSet(ws, ex);
+    setRestDuration(next);
+    setRestLeft(next);
+    setRestRunning(false);
+  };
+
+  const recordSet = (
+    ex: StrengthSportExercise,
+    exIdx: number,
+    setIdx: number,
+    ws: StrengthSportSet,
+    kind: 'made' | 'miss',
+  ) => {
+    if (!sessionObj) return;
+    const targetWeight = Math.max(0, Number(ws.weight) || 0);
+    const targetReps = Math.max(0, Math.round(Number(ws.reps) || 0));
+    const key = `${effWeek}:${effDay}:${exIdx}:${ex.id}:${setIdx}`;
+    const draft = drafts[key] || {};
+    const enteredWeight = parseNum(draft.weight);
+    const actualWeightKg = Number.isFinite(enteredWeight) && enteredWeight > 0 ? enteredWeight : targetWeight;
+    let actualReps: number;
+    if (kind === 'made') {
+      actualReps = targetReps;
+    } else {
+      const enteredReps = parseNum(draft.reps);
+      const enteredRounded = Number.isFinite(enteredReps) ? Math.round(enteredReps) : NaN;
+      actualReps =
+        Number.isFinite(enteredRounded) && enteredRounded >= 0 && enteredRounded < targetReps
+          ? enteredRounded
+          : Math.max(0, targetReps - 1);
+    }
+    const rpeRaw = draft.rpe == null ? '' : String(draft.rpe).trim();
+    const rpeNum = rpeRaw === '' ? NaN : Number(rpeRaw.replace(',', '.'));
+    const rpe = Number.isFinite(rpeNum) && rpeNum > 0 && rpeNum <= 10 ? rpeNum : undefined;
+    const entry = makeSetLog({
+      planId: plan.id,
+      week: effWeek,
+      day: effDay,
+      sessionTag: sessionObj.sessionTag,
+      exerciseId: ex.id,
+      exerciseName: ex.name,
+      setIndex: setIdx,
+      targetWeightKg: targetWeight,
+      targetReps,
+      actualWeightKg,
+      actualReps,
+      rpe,
+      markedMiss: kind === 'miss',
+    });
+    const stored = loadSessionLog();
+    const next = appendSessionSetLog(stored.length ? stored : logs, entry);
+    const ok = saveSessionLog(next);
+    setLogs(next);
+    applyRestForSet(ws, ex);
+    if (!ok) {
+      setSaveError(true);
+      return;
+    }
+    setSaveError(false);
+    onLogChange?.();
+  };
+
+  const latestLogForSet = (exId: string, setIdx: number): SSessionSetLog | undefined => {
+    let best: SSessionSetLog | undefined;
+    for (const l of sessionLogs) {
+      if (l.exerciseId !== exId || Number(l.setIndex) !== setIdx) continue;
+      if (!best || Number(l.ts) >= Number(best.ts)) best = l;
+    }
+    return best;
+  };
+
+  const startRest = () => {
+    if (restLeft <= 0) setRestLeft(restDuration);
+    setRestRunning(true);
+  };
+  const pauseRest = () => setRestRunning(false);
+  const resetRest = () => {
+    setRestRunning(false);
+    setRestLeft(restDuration);
+  };
+
+  const copyReport = () => {
+    try {
+      const text = buildSessionReportText(plan, logs);
+      const clip = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
+      if (clip && typeof clip.writeText === 'function') {
+        const res = clip.writeText(text);
+        if (res && typeof (res as Promise<void>).then === 'function') {
+          (res as Promise<void>).then(
+            () => setCopyMsg('Отчёт скопирован в буфер обмена.'),
+            () => setCopyMsg('Не удалось скопировать — буфер обмена недоступен.'),
+          );
+        } else {
+          setCopyMsg('Отчёт скопирован в буфер обмена.');
+        }
+      } else {
+        setCopyMsg('Буфер обмена недоступен — текст отчёта не скопирован.');
+      }
+    } catch {
+      setCopyMsg('Буфер обмена недоступен — текст отчёта не скопирован.');
+    }
+  };
+
+  const firstEx = exerciseList[0];
+  const firstExSets = firstEx ? setsForExercise(firstEx) : [];
+  const warmupWeight = Number(firstExSets[0]?.weight ?? firstEx?.weight ?? 0) || 0;
+  const warmup = firstEx ? warmupRampFor(warmupWeight, firstEx.id, plan.level) : [];
+  const sex = plan.inputSnapshot?.sex;
+  const e1rmList = Object.values(summary.e1rmByExercise);
+
+  return (
+    <div data-ss="session-runner" data-session-tag={sessionObj?.sessionTag ?? ''} style={{ ...COL, gap: 10 }}>
+      {saveError && (
+        <InfoBanner tone="warn">
+          <span data-runner-save-error>
+            ⚠ Не сохранено локально (квота/приватный режим) — запись пропадёт после перезагрузки
+          </span>
+        </InfoBanner>
+      )}
+      <SectionCard
+        title="Тренажёр сессии"
+        subtitle="Сет-за-сетом: вес, повторы, make/miss, отдых, блины и разминка"
+        icon="🏋️"
+        accent
+      >
+        {weeks.length === 0 ? (
+          <InfoBanner tone="warn">В плане нет недель — тренировать нечего.</InfoBanner>
+        ) : (
+          <>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={LABEL}>Неделя</span>
+              <div style={{ ...ROW, gap: 6 }}>
+                {weeks.map((w) => (
+                  <span key={w.week} data-ss="week-chip" data-week={w.week}>
+                    <ChipToggle
+                      active={weekObj?.week === w.week}
+                      onClick={() => selectWeek(w)}
+                      ariaLabel={`Неделя ${w.week}`}
+                    >
+                      Нед. {w.week}
+                    </ChipToggle>
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={LABEL}>Сессия</span>
+              {sessions.length === 0 ? (
+                <InfoBanner tone="warn">В выбранной неделе нет сессий.</InfoBanner>
+              ) : (
+                <div style={{ ...ROW, gap: 6 }}>
+                  {sessions.map((s) => (
+                    <span key={s.day} data-ss="session-chip" data-session-tag={s.sessionTag} data-day={s.day}>
+                      <ChipToggle
+                        active={sessionObj?.day === s.day}
+                        onClick={() => setDayNo(s.day)}
+                        ariaLabel={`${SESSION_TAG_RU[s.sessionTag] || s.sessionTag} · день ${s.day}`}
+                      >
+                        {SESSION_TAG_RU[s.sessionTag] || s.sessionTag} · д{s.day}
+                      </ChipToggle>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {sessionObj ? (
+              <>
+                <div data-ss="session-title" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <div style={{ fontSize: 17, fontWeight: 800, color: TEXT_1, lineHeight: 1.2 }}>
+                    {SESSION_TAG_RU[sessionObj.sessionTag] || sessionObj.sessionTag} · день {sessionObj.day}
+                  </div>
+                  <div style={HINT_SM}>
+                    Нед. {effWeek}
+                    {weekObj?.phase ? ` · ${PHASE_RU[weekObj.phase] || weekObj.phase}` : ''}
+                    {sessionObj.character ? ` · ${sessionObj.character}` : ''} · упражнений: {exerciseList.length}
+                  </div>
+                </div>
+
+                <div
+                  data-ss="rest-timer"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                    padding: '10px 12px',
+                    borderRadius: RADIUS_MD,
+                    background: 'rgba(58,58,60,0.36)',
+                    border: `0.5px solid ${SEPARATOR}`,
+                  }}
+                >
+                  <span style={LABEL}>Отдых</span>
+                  <span
+                    data-rest-timer
+                    data-running={restRunning ? 'true' : 'false'}
+                    style={{
+                      fontSize: 22,
+                      fontWeight: 800,
+                      color: ACCENT,
+                      minWidth: 64,
+                      fontVariantNumeric: 'tabular-nums',
+                      lineHeight: 1,
+                    }}
+                  >
+                    {fmtClock(restLeft)}
+                  </span>
+                  <span style={HINT_SM}>длительность {restDuration} с</span>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginLeft: 'auto' }}>
+                    <button
+                      type="button"
+                      data-ss="rest-start"
+                      onClick={startRest}
+                      style={{ ...BTN_SMALL, minHeight: 44 }}
+                    >
+                      Старт
+                    </button>
+                    <button
+                      type="button"
+                      data-ss="rest-pause"
+                      onClick={pauseRest}
+                      style={{ ...BTN_SMALL, minHeight: 44 }}
+                    >
+                      Пауза
+                    </button>
+                    <button
+                      type="button"
+                      data-ss="rest-reset"
+                      onClick={resetRest}
+                      style={{ ...BTN_SMALL, minHeight: 44 }}
+                    >
+                      Сброс
+                    </button>
+                  </div>
+                </div>
+
+                {warmup.length > 0 && (
+                  <div
+                    data-ss="warmup"
+                    style={{
+                      display: 'flex',
+                      gap: 6,
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      padding: '8px 10px',
+                      borderRadius: RADIUS_SM,
+                      background: 'rgba(0,230,138,0.06)',
+                      border: `0.5px solid ${ACCENT_BORDER}`,
+                    }}
+                  >
+                    <span style={{ ...HINT_SM, fontWeight: 700, color: TEXT_1 }}>Разминка ({firstEx?.name}):</span>
+                    {warmup.map((w, i) => (
+                      <Highlight key={i} color={ACCENT}>
+                        {fmtKg(w.weight)}×{w.reps}
+                      </Highlight>
+                    ))}
+                  </div>
+                )}
+
+                {exerciseList.length === 0 ? (
+                  <InfoBanner tone="info">В этой сессии нет упражнений.</InfoBanner>
+                ) : (
+                  exerciseList.map((ex, exIdx) => {
+                    const sets = setsForExercise(ex);
+                    const loggedIdx = new Set(
+                      sessionLogs.filter((l) => l.exerciseId === ex.id).map((l) => Number(l.setIndex)),
+                    );
+                    const nextIdx = sets.findIndex((_, i) => !loggedIdx.has(i));
+                    const nextWeightKg = nextIdx >= 0 ? suggestNextWeight(ex, nextIdx, sessionLogs, planId) : null;
+                    return (
+                      <div
+                        key={`${ex.id}:${exIdx}`}
+                        data-ss="exercise"
+                        data-exercise-id={ex.id}
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 8,
+                          padding: 10,
+                          borderRadius: RADIUS_MD,
+                          background: 'rgba(0,0,0,0.14)',
+                          border: `0.5px solid ${SEPARATOR}`,
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          <div style={{ fontSize: 15, fontWeight: 700, color: TEXT_1 }}>{ex.name}</div>
+                          <div style={{ ...ROW, gap: 6 }}>
+                            <span style={HINT_SM}>
+                              {ex.character} · {ex.sets}×{ex.reps}
+                              {Number.isFinite(Number(ex.rir)) ? ` · RIR ${ex.rir}` : ''}
+                            </span>
+                            {nextWeightKg != null && (
+                              <span data-ss="next-weight">
+                                <Badge color={ACCENT} bg="rgba(0,230,138,0.10)" border="rgba(0,230,138,0.24)">
+                                  след. вес: {fmtKg(nextWeightKg)} кг
+                                </Badge>
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        {ex.comment && <div style={HINT_SM}>{ex.comment}</div>}
+                        {sets.map((ws, i) => {
+                          const targetWeight = Math.max(0, Number(ws.weight) || 0);
+                          const targetReps = Math.max(0, Math.round(Number(ws.reps) || 0));
+                          const draftKey = `${effWeek}:${effDay}:${exIdx}:${ex.id}:${i}`;
+                          const draft = drafts[draftKey] || {};
+                          const weightVal = draft.weight ?? String(targetWeight);
+                          const repsVal = draft.reps ?? String(targetReps);
+                          const rpeVal = draft.rpe ?? '';
+                          const plateInput = parseNum(weightVal);
+                          const plateKg = Number.isFinite(plateInput) && plateInput > 0 ? plateInput : targetWeight;
+                          const plates = platesFor(plateKg, { sex });
+                          const last = latestLogForSet(ex.id, i);
+                          return (
+                            <div
+                              key={i}
+                              data-ss="set-row"
+                              data-set-index={i}
+                              style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 6,
+                                padding: '10px 12px',
+                                borderRadius: RADIUS_SM,
+                                background: 'rgba(58,58,60,0.36)',
+                                border: `0.5px solid ${SEPARATOR}`,
+                              }}
+                            >
+                              <div style={{ ...ROW, gap: 8 }}>
+                                <span style={{ fontSize: 12, fontWeight: 700, color: TEXT_1, minWidth: 44 }}>
+                                  Сет {i + 1}
+                                </span>
+                                <span
+                                  data-ss="set-target"
+                                  style={{ fontSize: 12, color: TEXT_3, fontVariantNumeric: 'tabular-nums' }}
+                                >
+                                  цель{' '}
+                                  <Highlight color={ACCENT}>
+                                    {fmtKg(targetWeight)} кг × {targetReps}
+                                  </Highlight>
+                                </span>
+                                {last && (
+                                  <span data-ss="set-status" data-status={last.made ? 'made' : 'miss'}>
+                                    {last.made ? (
+                                      <Badge color="#30D158" bg="rgba(48,209,88,0.12)" border="rgba(48,209,88,0.30)">
+                                        сделано {fmtKg(last.actualWeightKg)}×{last.actualReps}
+                                      </Badge>
+                                    ) : (
+                                      <Badge color="#FF9F0A" bg="rgba(255,159,10,0.12)" border="rgba(255,159,10,0.30)">
+                                        промах: −{Math.max(0, Number(last.missedReps) || 0)} повт.
+                                      </Badge>
+                                    )}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div style={{ ...ROW, gap: 8, alignItems: 'flex-end' }}>
+                                <label style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                                  <span style={{ ...HINT_SM, fontSize: 10 }}>Вес, кг</span>
+                                  <input
+                                    type="number"
+                                    inputMode="decimal"
+                                    min={0}
+                                    step={0.5}
+                                    value={weightVal}
+                                    aria-label={`Вес: ${ex.name} сет ${i + 1}`}
+                                    onChange={(e) => updateDraft(draftKey, { weight: e.target.value })}
+                                    style={{ ...NUMBER_INPUT, width: 92 }}
+                                  />
+                                </label>
+                                <label style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                                  <span style={{ ...HINT_SM, fontSize: 10 }}>Повторы</span>
+                                  <input
+                                    type="number"
+                                    inputMode="numeric"
+                                    min={0}
+                                    step={1}
+                                    value={repsVal}
+                                    aria-label={`Повторы: ${ex.name} сет ${i + 1}`}
+                                    onChange={(e) => updateDraft(draftKey, { reps: e.target.value })}
+                                    style={{ ...NUMBER_INPUT, width: 78 }}
+                                  />
+                                </label>
+                                <label style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                                  <span style={{ ...HINT_SM, fontSize: 10 }}>RPE</span>
+                                  <input
+                                    type="number"
+                                    inputMode="decimal"
+                                    min={1}
+                                    max={10}
+                                    step={0.5}
+                                    value={rpeVal}
+                                    placeholder="—"
+                                    aria-label={`RPE: ${ex.name} сет ${i + 1}`}
+                                    onChange={(e) => updateDraft(draftKey, { rpe: e.target.value })}
+                                    style={{ ...NUMBER_INPUT, width: 68 }}
+                                  />
+                                </label>
+                              </div>
+
+                              <div style={{ ...ROW, gap: 8 }}>
+                                <button
+                                  type="button"
+                                  data-ss="made-btn"
+                                  aria-label={`Сделано: ${ex.name} сет ${i + 1}`}
+                                  onClick={() => recordSet(ex, exIdx, i, ws, 'made')}
+                                  style={MADE_BTN_STYLE}
+                                >
+                                  ✓ Сделано
+                                </button>
+                                <button
+                                  type="button"
+                                  data-ss="miss-btn"
+                                  aria-label={`Промах: ${ex.name} сет ${i + 1}`}
+                                  onClick={() => recordSet(ex, exIdx, i, ws, 'miss')}
+                                  style={MISS_BTN_STYLE}
+                                >
+                                  ✗ Промах
+                                </button>
+                              </div>
+
+                              <div data-ss="plates" style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.4 }}>
+                                блины на сторону (гриф {plates.barKg} кг):{' '}
+                                <Highlight color={ACCENT}>{platesLabel(plates)}</Highlight>
+                                {plates.remainderKg ? <span> · остаток {plates.remainderKg} кг</span> : null}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })
+                )}
+              </>
+            ) : (
+              <InfoBanner tone="warn">В выбранной неделе нет сессий для тренировки.</InfoBanner>
+            )}
+          </>
+        )}
+      </SectionCard>
+
+      <SectionCard
+        title="Итоги сессии"
+        subtitle={
+          sessionObj
+            ? `Нед. ${effWeek} · день ${effDay} · ${SESSION_TAG_RU[sessionObj.sessionTag] || sessionObj.sessionTag}`
+            : 'нет выбранной сессии'
+        }
+        icon="📈"
+      >
+        <div data-ss="session-summary" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <StatTile
+              label="Сделано"
+              value={`${summary.madeSets}/${summary.loggedSets}`}
+              sub={`план ${summary.plannedSets} сетов`}
+              icon="✓"
+            />
+            <StatTile
+              label="Объём"
+              value={`${summary.volumeKg} кг`}
+              sub={`промахи ${summary.missedReps} повт.`}
+              icon="🏋️"
+              color={ACCENT}
+            />
+            <StatTile
+              label="Выполнение"
+              value={`${summary.completionPct}%`}
+              sub={`залогировано ${summary.loggedSets} из ${summary.plannedSets}`}
+              icon="%"
+            />
+          </div>
+
+          {e1rmList.length > 0 ? (
+            <div data-ss="summary-e1rm" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {e1rmList.map((x) => (
+                <div key={x.exerciseId} style={{ ...ROW, gap: 8, fontSize: 12, color: TEXT_1 }}>
+                  <span>
+                    {x.exerciseName}: e1RM <strong>{round1(x.e1rmKg)} кг</strong>
+                  </span>
+                  <span style={HINT_SM}>
+                    лучший вес {fmtKg(x.bestWeightKg)} кг
+                    {x.prevBestKg != null ? ` · было ${round1(x.prevBestKg)} кг` : ''}
+                  </span>
+                  {x.isPr && (
+                    <span data-ss="pr-badge">
+                      <Badge color={ACCENT_STRONG} bg="rgba(245,158,11,0.14)" border="rgba(245,158,11,0.32)" icon="★">
+                        PR
+                      </Badge>
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div data-ss="summary-empty" style={HINT_SM}>
+              Пока нет залогированных сетов этой сессии.
+            </div>
+          )}
+
+          <div data-ss="summary-prs" style={HINT_SM}>
+            PR: {summary.prs.length ? summary.prs.map((p) => p.exerciseName).join(', ') : 'пока нет'}
+          </div>
+          <div style={HINT_SM}>e1RM — оценка (формула Эпли), ориентир, не результат.</div>
+        </div>
+      </SectionCard>
+
+      <SectionCard
+        title="Отчёт цикла"
+        subtitle={`${plan.weeks} нед · объём, make%, промахи и PR по неделям`}
+        icon="📊"
+        collapsible
+        defaultOpen={false}
+        summary={
+          report.loggedSets > 0 ? `сделано ${report.loggedSets} · объём ${report.volumeKg} кг` : 'пока нет записей'
+        }
+      >
+        <div data-ss="cycle-report" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {report.weeks.map((w) => (
+            <div
+              key={w.week}
+              data-ss="cycle-week"
+              data-week={w.week}
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 8,
+                alignItems: 'center',
+                padding: '8px 10px',
+                borderRadius: RADIUS_SM,
+                background: 'rgba(58,58,60,0.36)',
+                border: `0.5px solid ${SEPARATOR}`,
+                fontSize: 12,
+                color: TEXT_1,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              <strong>Неделя {w.week}</strong>
+              <span style={HINT_SM}>{PHASE_RU[w.phase] || w.phase || '—'}</span>
+              <span>план {w.plannedSets}</span>
+              <span>сделано {w.loggedSets}</span>
+              <span>объём {w.volumeKg} кг</span>
+              <span>make {w.madePct == null ? '—' : `${w.madePct}%`}</span>
+              <span>промахи {w.missedReps} повт.</span>
+              <span>PR {w.prs}</span>
+            </div>
+          ))}
+          <div
+            data-ss="cycle-total"
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 8,
+              fontSize: 12,
+              fontWeight: 700,
+              color: TEXT_1,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            <span>Итог:</span>
+            <span>план {report.plannedSets}</span>
+            <span>сделано {report.loggedSets}</span>
+            <span>объём {report.volumeKg} кг</span>
+            <span>make {report.madePct == null ? '—' : `${report.madePct}%`}</span>
+            <span>промахи {report.missedReps} повт.</span>
+          </div>
+          <div style={{ ...ROW, gap: 8 }}>
+            <button type="button" data-ss="copy-report" onClick={copyReport} style={{ ...BTN_SMALL, minHeight: 44 }}>
+              Копировать отчёт
+            </button>
+            {onClose && (
+              <button type="button" data-ss="close-runner" onClick={onClose} style={{ ...BTN_SMALL, minHeight: 44 }}>
+                Закрыть
+              </button>
+            )}
+          </div>
+          {copyMsg && (
+            <div data-ss="copy-msg" role="status" style={HINT_SM}>
+              {copyMsg}
+            </div>
+          )}
+        </div>
+      </SectionCard>
+    </div>
+  );
+};

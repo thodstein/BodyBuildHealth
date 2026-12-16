@@ -122,8 +122,12 @@ describe('P1: handleBuildSeason честен при отказе', () => {
     const src = read(SRC + 'StrengthSportConstructor.tsx');
     // блок именно handleBuildSeason (до следующего handler'а), иначе цепляем чужой catch
     const start = src.indexOf('const handleBuildSeason');
-    const end = src.indexOf('const handleBuildAnnualFromCycles');
-    const block = src.slice(start, end > start ? end : start + 1400);
+    const afterHead = start + 'const handleBuildSeason'.length;
+    // P1: после handleBuildSeason появились новые handler'ы (мультистарт и др.) —
+    // границу ищем по следующему `const handle... =`, а не по конкретному имени.
+    const nextHandler = src.slice(afterHead).search(/\n\s*const handle[A-Z]\w*\s*=/);
+    const end = nextHandler >= 0 ? afterHead + nextHandler : start + 1400;
+    const block = src.slice(start, end);
     // catch с пустым телом (молчаливый отказ) — проверяем ВНЕШНИЙ try,
     // вложенный `try { console.warn } catch {}` — законный guard для консоли
     // catch с телом (читаемый отказ) — проверяем внешний try,

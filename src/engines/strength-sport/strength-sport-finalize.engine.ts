@@ -12,6 +12,7 @@ import { validateContestPassports } from './strength-sport-passport.engine';
 import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
 import { calcGAMX } from './strength-sport-gamx.engine';
 import { buildStrongmanMockFromWeek } from './strength-sport-sm-mock.engine';
+import { usedPlaceholderKeysForPlan } from './strength-sport-pool.engine';
 import { recomputeAllWeekTotals, recomputeWeekTotals } from './strength-sport-aggregates';
 
 // Sinclair: текущий цикл 01.01.2025-31.12.2028 (M. Poretti, Rev 1.0, 03.03.2025) —
@@ -1330,6 +1331,10 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
   }
   plan.validation = { ok: errors.length === 0, warnings: [...new Set(warnings)], errors };
   plan.rationale = [...plan.rationale, ...warnings.map((w) => `⚠ ${w}`)];
+  // Placeholder-ПМ — после всех правок финализатора (удалённые/добавленные сеты
+  // меняют фактический набор упражнений), на возвращаемом плане.
+  const placeholderKeys = usedPlaceholderKeysForPlan(plan.weeksData, plan.workMax);
+  plan.usedPlaceholderWorkMax = placeholderKeys.length ? placeholderKeys : undefined;
   return plan;
 }
 

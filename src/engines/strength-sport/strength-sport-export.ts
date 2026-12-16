@@ -11,6 +11,14 @@ import { isIsoDate, localIsoDate, parseLocalIsoDate } from '../../core/local-dat
 import { sessionDateFor } from './strength-sport-ta-dates.engine';
 import { exerciseWhy } from './strength-sport-exercise-why';
 import { taMethodologyRows, type TaMethodologyMode } from './strength-sport-ta-methodology';
+import {
+  evidenceTagText,
+  EVIDENCE_TAPER,
+  EVIDENCE_OPENER,
+  EVIDENCE_WEIGHT_CUT,
+  EVIDENCE_BAR_PATH,
+  EVIDENCE_POSE,
+} from './strength-sport-evidence';
 import * as XLSXNS from 'xlsx';
 const XLSX: any = (XLSXNS as any).default || XLSXNS;
 
@@ -465,8 +473,11 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
       extra += `<p style="font-size:11px;margin:4px 0"><b>Интернет-цикл:</b> ${escHtml(snap.cycleId)} · ${escHtml(snap.cycleMode || 'faithful')}${snap.cycleMode === 'adapt' ? ' (с гардами ACWR/VBT)' : ' (дословно)'}</p>`;
     if (snap.contest?.events?.length)
       extra += `<p style="font-size:11px;margin:4px 0"><b>Контест:</b> ${snap.contest.events.map((e: any) => escHtml(String(e.id))).join(' + ')}${snap.contest.name ? ` · ${escHtml(snap.contest.name)}` : ''} · ${escHtml(String(snap.contestStrategy || 'balanced'))}</p>`;
-    if (snap.weightCutProtocolSS)
+    if (snap.weightCutProtocolSS) {
       extra += `<p style="font-size:11px;margin:4px 0"><b>Весогонка ТА:</b> ${escHtml(String(snap.weightCutProtocolSS.targetLossKg))}кг · вода ${escHtml(String(snap.weightCutProtocolSS.waterMode ?? ''))} · Na ${escHtml(String(snap.weightCutProtocolSS.sodiumMode ?? ''))}</p>`;
+      // P0-3: весогонка — образовательный блок, не мед. рекомендация и не назначение доз.
+      extra += `<p style="font-size:11px;margin:4px 0;padding:6px 8px;background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;color:#92400e;font-weight:700">⚠ Весогонка — образовательная информация, не медицинская рекомендация; дозы не назначаются.</p>`;
+    }
     if (snap.weakPoints && snap.weakPoints.length)
       extra += `<p style="font-size:11px;margin:4px 0"><b>Слабые лифты:</b> ${escHtml(snap.weakPoints.join(', '))} · объём ×1.15</p>`;
     if (Array.isArray(snap.peds) && snap.peds.length)
@@ -482,12 +493,24 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
       (snap.cleanJerk || plan.workMax.cleanJerk)
     ) {
       try {
-        const meet = buildWLMeetPlan(
-          snap.snatch || (plan.workMax.snatch as number),
-          snap.cleanJerk || (plan.workMax.cleanJerk as number),
-          snap.contestStrategy || 'balanced',
-          { bodyweight: snap.bodyweight, sex: snap.sex },
-        );
+        // Канон — заявки, уже посчитанные планом (с weighInHours/прогнозом/возрастом);
+        // пересчёт только для legacy-планов без wlMeetPlan.
+        const existingMeet = (plan as any).wlMeetPlan;
+        const meet =
+          existingMeet && existingMeet.snatch && existingMeet.cleanJerk
+            ? existingMeet
+            : buildWLMeetPlan(
+                snap.snatch || (plan.workMax.snatch as number),
+                snap.cleanJerk || (plan.workMax.cleanJerk as number),
+                snap.contestStrategy || 'balanced',
+                {
+                  bodyweight: snap.bodyweight,
+                  sex: snap.sex,
+                  age: snap.age,
+                  entryTotalKg: snap.entryTotalKg,
+                  weighInHours: snap.weightCutProtocolSS?.weighInType === 'same_day_2h' ? 2 : undefined,
+                },
+              );
         if (meet)
           extra += `<p style="font-size:11px;margin:4px 0"><b>Попытки:</b> рывок ${meet.snatch.opener}/${meet.snatch.second}/${meet.snatch.third} · толчок ${meet.cleanJerk.opener}/${meet.cleanJerk.second}/${meet.cleanJerk.third} · тотал ${meet.total}кг ${meet.sinclair ? `· Sinclair ${meet.sinclair}` : ''}${meet.entryRuleWarning ? ` · ⚠ ${escHtml(String(meet.entryRuleWarning))}` : ''}</p>`;
       } catch {}
@@ -504,7 +527,29 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
   // точки, имя контеста). В HTML он обязан быть экранирован — иначе `<script>`
   // в имени точки исполнялся при печати плана.
   const summary = `<div style="margin:10px 0;padding:12px 14px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;font-size:12px;line-height:1.55;color:#1f2937"><b>${title}</b> · ${plan.weeksData.map((w) => `Н${w.week}:${escHtml(w.phase)}${(w as any).taper ? ' taper' : ''}${w.deload ? ' дел' : ''} ${w.totalSets}сет`).join(' | ')}<br/>Бюджет: ${escHtml(plan.rationale.join(' | '))}</div>`;
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;padding:20px;max-width:1020px;margin:0 auto;color:#111;line-height:1.45} table{border-collapse:collapse;width:100%} table tr:nth-child(even) td{background:#f8fafc} @media print{body{padding:0;max-width:none} header{break-inside:avoid} section.gantt{break-inside:avoid} table{break-inside:auto} tr{break-inside:avoid}}</style></head><body>${headerHtml}${gantt}${extra}${smAttemptsSection}${proSection}${medleySection}${methodologySection}${whySection}${summary}<table>${header}${body}</table><script>window.onload=()=> setTimeout(()=> window.print(), 300)</script></body></html>`;
+  // P0-3: водяной знак placeholder-весов в печати (список уже экранируется).
+  const placeholderList = plan.usedPlaceholderWorkMax || [];
+  const placeholderBanner = placeholderList.length
+    ? `<div style="margin:10px 0;padding:10px 12px;background:#fffbeb;border:1px solid #f59e0b;border-radius:10px;color:#92400e;font-size:12px;font-weight:700">⚠ Демо-веса: не введены ПМ: ${escHtml(placeholderList.join(', '))} — план не персональный (placeholder 60/80/100/120).</div>`
+    : '';
+  // P0-5: уровни доказательности порогов/рекомендаций в печати (источник · дизайн · уровень).
+  const evidenceLines: string[] = [];
+  try {
+    const autoEv = (plan as any).autoregulation?.evidence;
+    if (autoEv && typeof autoEv === 'object') {
+      for (const [k, tag] of Object.entries(autoEv)) {
+        if (tag && typeof tag === 'object')
+          evidenceLines.push(`<b>${escHtml(String(k))}</b>: ${escHtml(evidenceTagText(tag as any))}`);
+      }
+    }
+  } catch {
+    /* no-op */
+  }
+  for (const tag of [EVIDENCE_TAPER, EVIDENCE_OPENER, EVIDENCE_WEIGHT_CUT, EVIDENCE_BAR_PATH, EVIDENCE_POSE]) {
+    evidenceLines.push(escHtml(evidenceTagText(tag)));
+  }
+  const evidenceSection = `<section data-print="evidence" style="margin:10px 0;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:10.5px;line-height:1.5;color:#475569"><div style="font-weight:700;color:#1f2937;margin-bottom:4px">Уровни доказательности (низкий/эвристика — не автоправка веса; формулировки «оптимально» не норма)</div>${evidenceLines.map((l) => `<div>${l}</div>`).join('')}</section>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;padding:20px;max-width:1020px;margin:0 auto;color:#111;line-height:1.45} table{border-collapse:collapse;width:100%} table tr:nth-child(even) td{background:#f8fafc} @media print{body{padding:0;max-width:none} header{break-inside:avoid} section.gantt{break-inside:avoid} table{break-inside:auto} tr{break-inside:avoid}}</style></head><body>${headerHtml}${placeholderBanner}${gantt}${extra}${smAttemptsSection}${proSection}${medleySection}${methodologySection}${whySection}${evidenceSection}${summary}<table>${header}${body}</table><script>window.onload=()=> setTimeout(()=> window.print(), 300)</script></body></html>`;
 }
 
 export function downloadStrengthCsv(plan: StrengthSportPlan) {
@@ -564,8 +609,13 @@ export function buildStrengthXlsxHtml(plan: StrengthSportPlan): string {
         `<tr>${[r.week, esc(r.phase), r.day, esc(r.tag), esc(r.character), escCell(r.exercise), r.sets, escCell(r.reps), r.weight, r.pct, r.rir, escCell(r.tempo), r.rest, r.distanceM || '', r.timeCapS || '', escCell(r.comment)].map((v, i) => `<td style="padding:4px 6px;border:1px solid #d1d5db;${i === 5 ? 'font-weight:600' : ''}">${v}</td>`).join('')}</tr>`,
     )
     .join('');
+  // P0-3: водяной знак placeholder-ПМ в HTML-XLS (тот же список, что в печати; экранируем).
+  const placeholderList = Array.isArray(plan.usedPlaceholderWorkMax) ? plan.usedPlaceholderWorkMax : [];
+  const watermarkBanner = placeholderList.length
+    ? `<div data-xlsx-watermark="1" style="margin:10px 0;padding:10px 12px;background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;color:#92400e;font-weight:700;font-family:Arial">⚠ Демо-веса: не введены ПМ: ${esc(placeholderList.join(', '))} — план не персональный (placeholder 60/80/100/120).</div>`
+    : '';
   // Excel-compatible HTML with BOM, meta, column widths and header styles (proper Excel header)
-  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Strength</x:Name><x:WorksheetOptions><x:DisplayGridlines/><x:Print><x:ValidPrinterInfo/><x:PaperSizeIndex>9</x:PaperSizeIndex></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>table{border-collapse:collapse} th{background:#0A84FF;color:#fff} td{vertical-align:top}</style></head><body><h2 style="font-family:Arial">${title}</h2><table border="1"><colgroup><col width="50"><col width="80"><col width="50"><col width="90"><col width="60"><col width="180"><col width="40"><col width="60"><col width="60"><col width="50"><col width="40"><col width="80"><col width="60"><col width="50"><col width="60"><col width="220"></colgroup><tr>${th}</tr>${tr}</table><p style="font-size:9px;color:#6b7280">BodyBuildHealth · ${esc(plan.patternId)} · ${plan.weeksData.length} нед · ${rows.length} строк</p></body></html>`;
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Strength</x:Name><x:WorksheetOptions><x:DisplayGridlines/><x:Print><x:ValidPrinterInfo/><x:PaperSizeIndex>9</x:PaperSizeIndex></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>table{border-collapse:collapse} th{background:#0A84FF;color:#fff} td{vertical-align:top}</style></head><body><h2 style="font-family:Arial">${title}</h2>${watermarkBanner}<table border="1"><colgroup><col width="50"><col width="80"><col width="50"><col width="90"><col width="60"><col width="180"><col width="40"><col width="60"><col width="60"><col width="50"><col width="40"><col width="80"><col width="60"><col width="50"><col width="60"><col width="220"></colgroup><tr>${th}</tr>${tr}</table><p style="font-size:9px;color:#6b7280">BodyBuildHealth · ${esc(plan.patternId)} · ${plan.weeksData.length} нед · ${rows.length} строк</p></body></html>`;
 }
 /**
  * Бинарный XLSX (SheetJS, как в combat/bb): листы «План» (16 колонок, те же
@@ -594,7 +644,15 @@ export function buildStrengthXlsxBuffer(plan: StrengthSportPlan): Uint8Array {
       'ВремяCap',
       'Комментарий',
     ];
-    const rows: any[][] = [header.map(escXlsxCell)];
+    const rows: any[][] = [];
+    // P0-3: первая строка-водяной знак placeholder-ПМ (16 колонок, чтобы структура листа
+    // оставалась табличной); без placeholder строки/заголовок не меняются.
+    const placeholderKeys = Array.isArray(plan.usedPlaceholderWorkMax) ? plan.usedPlaceholderWorkMax : [];
+    if (placeholderKeys.length) {
+      const wmText = `⚠ Демо-веса: не введены ПМ: ${placeholderKeys.join(', ')} — план не персональный (placeholder 60/80/100/120).`;
+      rows.push(Array.from({ length: header.length }, (_, i) => (i === 0 ? escXlsxCell(wmText) : '')));
+    }
+    rows.push(header.map(escXlsxCell));
     for (const r of strengthExportRows(plan)) {
       rows.push([
         escXlsxCell(r.week),

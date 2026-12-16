@@ -13,6 +13,7 @@ import { buildWLMeetPlan } from './strength-sport-attempts.engine';
 import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
 import { auditInol } from './strength-sport-ta-inol.engine';
 import { forecastPeak } from './strength-sport-ta-forecast.engine';
+import { usedPlaceholderKeysForPlan } from './strength-sport-pool.engine';
 import type { StrengthSportPlan } from './strength-sport.types';
 
 export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSportPlan {
@@ -36,8 +37,7 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
   if (mockWeekNo != null) {
     const week = plan.weeksData.find((w) => w.week === mockWeekNo);
     const strategy = plan.mockMeet?.strategy ?? plan.inputSnapshot?.contestStrategy ?? 'balanced';
-    const attemptMax =
-      plan.attemptBasis === 'projected' && plan.forecast ? plan.forecast.projectedMax : plan.workMax;
+    const attemptMax = plan.attemptBasis === 'projected' && plan.forecast ? plan.forecast.projectedMax : plan.workMax;
     const next = mockMeetFromExplicitWeek(week, strategy, {
       entryTotalKg: plan.inputSnapshot?.entryTotalKg,
       snatchMax: Number(attemptMax.snatch) || undefined,
@@ -84,11 +84,13 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
     const attemptMax = plan.attemptBasis === 'projected' && plan.forecast ? plan.forecast.projectedMax : plan.workMax;
     const aSnatch = Number(attemptMax.snatch || snatch);
     const aCleanJerk = Number(attemptMax.cleanJerk || attemptMax.clean || cleanJerk);
+    const wcProto: any = (plan.inputSnapshot as any)?.weightCutProtocolSS || (plan as any).weightCutProtocol;
     plan.wlMeetPlan = buildWLMeetPlan(aSnatch, aCleanJerk, (plan.inputSnapshot?.contestStrategy as any) || 'balanced', {
       bodyweight: plan.inputSnapshot?.bodyweight as any,
       sex: plan.inputSnapshot?.sex as any,
       age: plan.inputSnapshot?.age as any,
       entryTotalKg: plan.inputSnapshot?.entryTotalKg,
+      weighInHours: wcProto?.weighInType === 'same_day_2h' ? 2 : undefined,
     });
   }
 
@@ -104,6 +106,10 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
   } catch {
     /* аудит необязателен */
   }
+
+  // Placeholder-ПМ: после ручных правок сетов/ПМ поле должно совпадать с фактом.
+  const keys = usedPlaceholderKeysForPlan(plan.weeksData, plan.workMax);
+  plan.usedPlaceholderWorkMax = keys.length ? keys : undefined;
 
   return plan;
 }

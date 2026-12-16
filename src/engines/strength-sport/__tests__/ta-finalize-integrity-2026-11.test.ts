@@ -138,7 +138,7 @@ describe('workMax: честность фиктивных баз', () => {
     expect(plan.validation!.warnings.some((w) => w.includes('ПМ не заданы/некорректны'))).toBe(true);
   });
 
-  it('валидный workMax — без этого предупреждения', () => {
+  it('частичный workMax — предупреждение и список placeholder-семейств (не молчит)', () => {
     const plan = buildStrengthSportPlan({
       mode: 'weightlifting',
       goal: 'strength',
@@ -147,7 +147,30 @@ describe('workMax: честность фиктивных баз', () => {
       daysPerWeek: 3,
       workMax: { snatch: 80, backSquat: 140 },
     } as any);
+    expect(plan.validation!.warnings.some((w) => w.includes('ПМ не заданы/некорректны'))).toBe(true);
+    expect(plan.usedPlaceholderWorkMax?.length).toBeGreaterThan(0);
+  });
+
+  it('полный workMax для используемых лифтов — без предупреждения', () => {
+    const plan = buildStrengthSportPlan({
+      mode: 'weightlifting',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 2,
+      daysPerWeek: 3,
+      workMax: {
+        snatch: 80,
+        cleanJerk: 100,
+        clean: 100,
+        backSquat: 140,
+        frontSquat: 120,
+        deadlift: 160,
+        overheadPress: 60,
+        bench: 80,
+      } as any,
+    } as any);
     expect(plan.validation!.warnings.some((w) => w.includes('ПМ не заданы/некорректны'))).toBe(false);
+    expect(plan.usedPlaceholderWorkMax).toBeUndefined();
   });
 });
 

@@ -6,39 +6,279 @@
 import { filterByTier, filterByInjury } from './strength-sport-selection';
 import { filterByMobility, isAxialLoadExerciseSS } from './strength-sport-mobility';
 import { getExerciseById } from '../../core/exercise-catalog';
-import type { StrengthSportInput } from './strength-sport.types';
+import { isBodyweightExerciseSS } from './strength-sport-load-model';
+import type { StrengthSportInput, StrengthSportWeek } from './strength-sport.types';
 
 export const POOL_BY_TAG: Record<string, string[]> = {
-  snatch_day: ['snatch', 'hang_snatch', 'power_snatch', 'muscle_snatch', 'high_hang_snatch', 'deficit_snatch', 'block_snatch', 'pause_snatch', 'snatch_pull', 'pause_pull', 'overhead_squat_v2', 'snatch_balance', 'back_squat', 'front_squat'],
-  clean_day: ['clean_and_jerk', 'hang_clean', 'power_clean', 'muscle_clean', 'deficit_clean', 'block_clean', 'low_block_clean', 'pause_clean', 'push_jerk', 'split_jerk', 'pause_jerk', 'push_press', 'jerk_recovery', 'behind_neck_jerk', 'front_squat_clean_grip', 'front_squat'],
-  strength_day: ['squat', 'front_squat', 'back_squat', 'pause_squat', 'tempo_squat', 'deadlift', 'sumo_dl', 'rdl', 'bench_bar', 'db_press', 'ohp', 'pin_press'],
-  technique_day: ['hang_snatch', 'hang_clean', 'high_hang_snatch', 'muscle_snatch', 'muscle_clean', 'snatch_balance', 'jerk_dip', 'overhead_squat_v2', 'pause_snatch', 'pause_clean', 'pause_jerk'],
+  snatch_day: [
+    'snatch',
+    'hang_snatch',
+    'power_snatch',
+    'muscle_snatch',
+    'high_hang_snatch',
+    'deficit_snatch',
+    'block_snatch',
+    'pause_snatch',
+    'snatch_pull',
+    'pause_pull',
+    'overhead_squat_v2',
+    'snatch_balance',
+    'back_squat',
+    'front_squat',
+  ],
+  clean_day: [
+    'clean_and_jerk',
+    'hang_clean',
+    'power_clean',
+    'muscle_clean',
+    'deficit_clean',
+    'block_clean',
+    'low_block_clean',
+    'pause_clean',
+    'push_jerk',
+    'split_jerk',
+    'pause_jerk',
+    'push_press',
+    'jerk_recovery',
+    'behind_neck_jerk',
+    'front_squat_clean_grip',
+    'front_squat',
+  ],
+  strength_day: [
+    'squat',
+    'front_squat',
+    'back_squat',
+    'pause_squat',
+    'tempo_squat',
+    'deadlift',
+    'sumo_dl',
+    'rdl',
+    'bench_bar',
+    'db_press',
+    'ohp',
+    'pin_press',
+  ],
+  technique_day: [
+    'hang_snatch',
+    'hang_clean',
+    'high_hang_snatch',
+    'muscle_snatch',
+    'muscle_clean',
+    'snatch_balance',
+    'jerk_dip',
+    'overhead_squat_v2',
+    'pause_snatch',
+    'pause_clean',
+    'pause_jerk',
+  ],
   pull_day: ['snatch_pull', 'clean_pull', 'pause_pull', 'deficit_pull', 'rdl', 'deadlift', 'row_bar', 'pullup'],
-  accessory_day: ['db_press', 'ohp', 'lateral_raise', 'face_pull', 'row_db', 'hip_thrust', 'pause_squat', 'tempo_squat'],
-  overhead_day: ['log_press', 'axle_press', 'circus_db_press', 'circus_db_medley', 'viking_press', 'ohp', 'push_press', 'db_press', 'push_jerk', 'pause_jerk', 'jerk_recovery', 'behind_neck_jerk', 'pin_press'],
-  deadlift_day: ['deadlift', 'sumo_dl', 'axle_deadlift', 'car_deadlift_18', 'car_deadlift_side', 'deadlift_max', 'rdl', 'deficit_pull', 'farmers_walk_heavy', 'yoke_walk', 'frame_carry', 'conan_wheel'],
-  squat_day: ['squat', 'front_squat', 'pause_squat', 'tempo_squat', 'hack_squat', 'leg_press', 'bulgarian_split', 'calf_raise', 'overhead_squat_v2', 'duck_walk'],
-  event_day: ['farmers_walk_heavy', 'yoke_walk', 'frame_carry', 'husafell_carry', 'conan_wheel', 'shield_carry', 'duck_walk', 'atlas_stone_load', 'atlas_stone_over_bar', 'natural_stone_shoulder', 'sandbag_load', 'sandbag_over_bar', 'sandbag_shoulder', 'keg_toss', 'keg_over_bar', 'zercher_carry', 'tire_flip', 'sled_push_sprint', 'truck_pull', 'arm_over_arm', 'car_deadlift_18', 'car_deadlift_side', 'axle_press', 'viking_press', 'circus_db_medley'],
-  oly_day: ['snatch', 'clean_and_jerk', 'high_hang_snatch', 'snatch_pull', 'clean_pull', 'front_squat', 'pause_snatch', 'pause_clean', 'pause_jerk'],
+  accessory_day: [
+    'db_press',
+    'ohp',
+    'lateral_raise',
+    'face_pull',
+    'row_db',
+    'hip_thrust',
+    'pause_squat',
+    'tempo_squat',
+  ],
+  overhead_day: [
+    'log_press',
+    'axle_press',
+    'circus_db_press',
+    'circus_db_medley',
+    'viking_press',
+    'ohp',
+    'push_press',
+    'db_press',
+    'push_jerk',
+    'pause_jerk',
+    'jerk_recovery',
+    'behind_neck_jerk',
+    'pin_press',
+  ],
+  deadlift_day: [
+    'deadlift',
+    'sumo_dl',
+    'axle_deadlift',
+    'car_deadlift_18',
+    'car_deadlift_side',
+    'deadlift_max',
+    'rdl',
+    'deficit_pull',
+    'farmers_walk_heavy',
+    'yoke_walk',
+    'frame_carry',
+    'conan_wheel',
+  ],
+  squat_day: [
+    'squat',
+    'front_squat',
+    'pause_squat',
+    'tempo_squat',
+    'hack_squat',
+    'leg_press',
+    'bulgarian_split',
+    'calf_raise',
+    'overhead_squat_v2',
+    'duck_walk',
+  ],
+  event_day: [
+    'farmers_walk_heavy',
+    'yoke_walk',
+    'frame_carry',
+    'husafell_carry',
+    'conan_wheel',
+    'shield_carry',
+    'duck_walk',
+    'atlas_stone_load',
+    'atlas_stone_over_bar',
+    'natural_stone_shoulder',
+    'sandbag_load',
+    'sandbag_over_bar',
+    'sandbag_shoulder',
+    'keg_toss',
+    'keg_over_bar',
+    'zercher_carry',
+    'tire_flip',
+    'sled_push_sprint',
+    'truck_pull',
+    'arm_over_arm',
+    'car_deadlift_18',
+    'car_deadlift_side',
+    'axle_press',
+    'viking_press',
+    'circus_db_medley',
+  ],
+  oly_day: [
+    'snatch',
+    'clean_and_jerk',
+    'high_hang_snatch',
+    'snatch_pull',
+    'clean_pull',
+    'front_squat',
+    'pause_snatch',
+    'pause_clean',
+    'pause_jerk',
+  ],
 };
 
-export const OLY_IDS = new Set(['snatch','hang_snatch','power_snatch','high_hang_snatch','muscle_snatch','deficit_snatch','block_snatch','pause_snatch','clean_and_jerk','hang_clean','power_clean','muscle_clean','deficit_clean','block_clean','low_block_clean','pause_clean','push_jerk','split_jerk','pause_jerk','snatch_pull','clean_pull','pause_pull','deficit_pull','snatch_balance','overhead_squat_v2','jerk_dip','jerk_recovery','behind_neck_jerk','pause_squat','tempo_squat']);
-export const STRONG_IDS = new Set(['log_press','axle_press','viking_press','yoke_walk','farmers_walk_heavy','frame_carry','husafell_carry','conan_wheel','shield_carry','duck_walk','atlas_stone_load','atlas_stone_over_bar','natural_stone_shoulder','sandbag_load','sandbag_over_bar','sandbag_shoulder','keg_toss','keg_over_bar','keg_load','axle_deadlift','car_deadlift_18','car_deadlift_side','deadlift_max','circus_db_press','circus_db_medley','tire_flip','stone_lift','zercher_carry','sled_push_sprint','sandbag_carry','truck_pull','arm_over_arm']);
+export const OLY_IDS = new Set([
+  'snatch',
+  'hang_snatch',
+  'power_snatch',
+  'high_hang_snatch',
+  'muscle_snatch',
+  'deficit_snatch',
+  'block_snatch',
+  'pause_snatch',
+  'clean_and_jerk',
+  'hang_clean',
+  'power_clean',
+  'muscle_clean',
+  'deficit_clean',
+  'block_clean',
+  'low_block_clean',
+  'pause_clean',
+  'push_jerk',
+  'split_jerk',
+  'pause_jerk',
+  'snatch_pull',
+  'clean_pull',
+  'pause_pull',
+  'deficit_pull',
+  'snatch_balance',
+  'overhead_squat_v2',
+  'jerk_dip',
+  'jerk_recovery',
+  'behind_neck_jerk',
+  'pause_squat',
+  'tempo_squat',
+]);
+export const STRONG_IDS = new Set([
+  'log_press',
+  'axle_press',
+  'viking_press',
+  'yoke_walk',
+  'farmers_walk_heavy',
+  'frame_carry',
+  'husafell_carry',
+  'conan_wheel',
+  'shield_carry',
+  'duck_walk',
+  'atlas_stone_load',
+  'atlas_stone_over_bar',
+  'natural_stone_shoulder',
+  'sandbag_load',
+  'sandbag_over_bar',
+  'sandbag_shoulder',
+  'keg_toss',
+  'keg_over_bar',
+  'keg_load',
+  'axle_deadlift',
+  'car_deadlift_18',
+  'car_deadlift_side',
+  'deadlift_max',
+  'circus_db_press',
+  'circus_db_medley',
+  'tire_flip',
+  'stone_lift',
+  'zercher_carry',
+  'sled_push_sprint',
+  'sandbag_carry',
+  'truck_pull',
+  'arm_over_arm',
+]);
 
-export function isOly(id: string): boolean { return OLY_IDS.has(id); }
-export function isStrong(id: string): boolean { return STRONG_IDS.has(id); }
+export function isOly(id: string): boolean {
+  return OLY_IDS.has(id);
+}
+export function isStrong(id: string): boolean {
+  return STRONG_IDS.has(id);
+}
 
-export const STRONG_FALLBACK: Record<string,string> = {
-  log_press:'push_press', axle_press:'push_press', viking_press:'push_press', yoke_walk:'farmers_walk_heavy', frame_carry:'farmers_walk_heavy', husafell_carry:'sandbag_carry', conan_wheel:'sandbag_carry', shield_carry:'sandbag_carry', duck_walk:'farmers_walk_heavy', truck_pull:'sled_drag', arm_over_arm:'sled_drag', farmers_walk_heavy:'deadlift', atlas_stone_load:'sandbag_load', atlas_stone_over_bar:'sandbag_load', natural_stone_shoulder:'sandbag_shoulder', sandbag_load:'deadlift', sandbag_over_bar:'sandbag_load', sandbag_shoulder:'rdl', keg_toss:'sandbag_shoulder', keg_over_bar:'sandbag_shoulder', keg_load:'sandbag_shoulder', axle_deadlift:'deadlift', car_deadlift_18:'deadlift', car_deadlift_side:'deadlift', deadlift_max:'deadlift', circus_db_press:'db_press', circus_db_medley:'db_press', tire_flip:'deadlift', zercher_carry:'farmers_walk_heavy', sandbag_carry:'farmers_walk_heavy', sled_drag:'farmers_walk_heavy', sled_push:'farmers_walk_heavy'
+export const STRONG_FALLBACK: Record<string, string> = {
+  log_press: 'push_press',
+  axle_press: 'push_press',
+  viking_press: 'push_press',
+  yoke_walk: 'farmers_walk_heavy',
+  frame_carry: 'farmers_walk_heavy',
+  husafell_carry: 'sandbag_carry',
+  conan_wheel: 'sandbag_carry',
+  shield_carry: 'sandbag_carry',
+  duck_walk: 'farmers_walk_heavy',
+  truck_pull: 'sled_drag',
+  arm_over_arm: 'sled_drag',
+  farmers_walk_heavy: 'deadlift',
+  atlas_stone_load: 'sandbag_load',
+  atlas_stone_over_bar: 'sandbag_load',
+  natural_stone_shoulder: 'sandbag_shoulder',
+  sandbag_load: 'deadlift',
+  sandbag_over_bar: 'sandbag_load',
+  sandbag_shoulder: 'rdl',
+  keg_toss: 'sandbag_shoulder',
+  keg_over_bar: 'sandbag_shoulder',
+  keg_load: 'sandbag_shoulder',
+  axle_deadlift: 'deadlift',
+  car_deadlift_18: 'deadlift',
+  car_deadlift_side: 'deadlift',
+  deadlift_max: 'deadlift',
+  circus_db_press: 'db_press',
+  circus_db_medley: 'db_press',
+  tire_flip: 'deadlift',
+  zercher_carry: 'farmers_walk_heavy',
+  sandbag_carry: 'farmers_walk_heavy',
+  sled_drag: 'farmers_walk_heavy',
+  sled_push: 'farmers_walk_heavy',
 };
 
 export function filterPool(ids: string[], input: StrengthSportInput): string[] {
   let out = [...ids];
   if (input.excludedExercises?.length) {
-    const excl = new Set(input.excludedExercises.map(s => s.toLowerCase()));
-    out = out.filter(id => !excl.has(id.toLowerCase()));
+    const excl = new Set(input.excludedExercises.map((s) => s.toLowerCase()));
+    out = out.filter((id) => !excl.has(id.toLowerCase()));
   }
-  const eq = (input.equipment || []).map(s => String(s).toLowerCase());
+  const eq = (input.equipment || []).map((s) => String(s).toLowerCase());
   const hasOther = eq.includes('other') || eq.includes('specialty') || eq.length === 0;
   // Травма/мобильность — жёсткий safety-гейт: упражнение, исключённое им, не
   // возвращается fallback-ом. Раньше пустой пул «добивался» через beforeInjury,
@@ -53,14 +293,30 @@ export function filterPool(ids: string[], input: StrengthSportInput): string[] {
   };
   const preferNonAxial = (pool: string[]): string[] => {
     if (!avoidAxial) return pool;
-    const nonAxial = pool.filter(id => !isAxialLoadExerciseSS(id));
-    return nonAxial.length > 0 ? nonAxial : pool.slice(0,2); // всё осевое — как раньше
+    const nonAxial = pool.filter((id) => !isAxialLoadExerciseSS(id));
+    return nonAxial.length > 0 ? nonAxial : pool.slice(0, 2); // всё осевое — как раньше
   };
   const beforeTier = [...out];
   out = filterByTier(out, input.level, input.allowExotic, hasOther);
   if (!hasOther) {
     const strongSet = new Set(Object.keys(STRONG_FALLBACK));
-    const isCarryOrig = (id:string) => ['yoke_walk','farmers_walk_heavy','frame_carry','husafell_carry','zercher_carry','sandbag_carry','sled_push_sprint','conan_wheel','shield_carry','duck_walk','truck_pull','arm_over_arm','sled_drag','sled_push'].includes(id);
+    const isCarryOrig = (id: string) =>
+      [
+        'yoke_walk',
+        'farmers_walk_heavy',
+        'frame_carry',
+        'husafell_carry',
+        'zercher_carry',
+        'sandbag_carry',
+        'sled_push_sprint',
+        'conan_wheel',
+        'shield_carry',
+        'duck_walk',
+        'truck_pull',
+        'arm_over_arm',
+        'sled_drag',
+        'sled_push',
+      ].includes(id);
     const resolveFallback = (id: string, visited = new Set<string>()): string | null => {
       if (isCarryOrig(id)) return 'farmers_walk_heavy';
       let cur = STRONG_FALLBACK[id];
@@ -69,19 +325,21 @@ export function filterPool(ids: string[], input: StrengthSportInput): string[] {
         if (!strongSet.has(cur)) return cur;
         if (isCarryOrig(cur)) return 'farmers_walk_heavy';
         const nxt = STRONG_FALLBACK[cur];
-        if (nxt && !visited.has(nxt)) cur = nxt; else return cur;
+        if (nxt && !visited.has(nxt)) cur = nxt;
+        else return cur;
       }
       return cur || null;
     };
     const hadCarryBefore = beforeTier.some(isCarryOrig);
-    for (const orig of beforeTier) if (!out.includes(orig)) {
-      const fb = resolveFallback(orig);
-      if (fb && !out.includes(fb)) out.push(fb);
-    }
+    for (const orig of beforeTier)
+      if (!out.includes(orig)) {
+        const fb = resolveFallback(orig);
+        if (fb && !out.includes(fb)) out.push(fb);
+      }
     if (hadCarryBefore && !out.some(isCarryOrig)) {
       if (!out.includes('farmers_walk_heavy')) out.push('farmers_walk_heavy');
     }
-    if (out.length===0) out = ['back_squat','deadlift','ohp'].slice(0,3);
+    if (out.length === 0) out = ['back_squat', 'deadlift', 'ohp'].slice(0, 3);
   }
   const safe = preferNonAxial(applySafety(out));
   if (safe.length > 0) return safe;
@@ -91,21 +349,92 @@ export function filterPool(ids: string[], input: StrengthSportInput): string[] {
   return preferNonAxial(applySafety(beforeTier));
 }
 
-export function gentleFactor(id: string, injuries: any[]|undefined): number {
-  if (!injuries||injuries.length===0) return 1;
+export function gentleFactor(id: string, injuries: any[] | undefined): number {
+  if (!injuries || injuries.length === 0) return 1;
   const txt = JSON.stringify(injuries).toLowerCase();
-  const knee = txt.includes('knee')||txt.includes('колен');
-  const back = txt.includes('back')||txt.includes('спин')||txt.includes('поясн');
-  const shoulder = txt.includes('shoulder')||txt.includes('плеч');
-  const wrist = txt.includes('wrist')||txt.includes('запяст');
-  if (knee && ['back_squat','front_squat','hack_squat','bulgarian_split','squat','overhead_squat_v2','snatch_balance','car_deadlift_18','car_deadlift_side','conan_wheel','shield_carry','duck_walk','truck_pull'].includes(id)) return 0.6;
-  if (back && ['deadlift','sumo_dl','axle_deadlift','car_deadlift_18','car_deadlift_side','deadlift_max','yoke_walk','frame_carry','husafell_carry','conan_wheel','shield_carry','truck_pull','arm_over_arm','atlas_stone_load','atlas_stone_over_bar','natural_stone_shoulder','sandbag_load','sandbag_over_bar','sandbag_shoulder','keg_toss','keg_over_bar','snatch_pull','clean_pull'].includes(id)) return 0.6;
-  if (shoulder && ['snatch','log_press','axle_press','viking_press','push_jerk','split_jerk','overhead_squat_v2','ohp','push_press','circus_db_press','circus_db_medley','keg_toss','conan_wheel'].includes(id)) return 0.65;
-  if (wrist && ['clean_and_jerk','front_squat_clean_grip','hang_clean','truck_pull','arm_over_arm'].includes(id)) return 0.7;
+  const knee = txt.includes('knee') || txt.includes('колен');
+  const back = txt.includes('back') || txt.includes('спин') || txt.includes('поясн');
+  const shoulder = txt.includes('shoulder') || txt.includes('плеч');
+  const wrist = txt.includes('wrist') || txt.includes('запяст');
+  if (
+    knee &&
+    [
+      'back_squat',
+      'front_squat',
+      'hack_squat',
+      'bulgarian_split',
+      'squat',
+      'overhead_squat_v2',
+      'snatch_balance',
+      'car_deadlift_18',
+      'car_deadlift_side',
+      'conan_wheel',
+      'shield_carry',
+      'duck_walk',
+      'truck_pull',
+    ].includes(id)
+  )
+    return 0.6;
+  if (
+    back &&
+    [
+      'deadlift',
+      'sumo_dl',
+      'axle_deadlift',
+      'car_deadlift_18',
+      'car_deadlift_side',
+      'deadlift_max',
+      'yoke_walk',
+      'frame_carry',
+      'husafell_carry',
+      'conan_wheel',
+      'shield_carry',
+      'truck_pull',
+      'arm_over_arm',
+      'atlas_stone_load',
+      'atlas_stone_over_bar',
+      'natural_stone_shoulder',
+      'sandbag_load',
+      'sandbag_over_bar',
+      'sandbag_shoulder',
+      'keg_toss',
+      'keg_over_bar',
+      'snatch_pull',
+      'clean_pull',
+    ].includes(id)
+  )
+    return 0.6;
+  if (
+    shoulder &&
+    [
+      'snatch',
+      'log_press',
+      'axle_press',
+      'viking_press',
+      'push_jerk',
+      'split_jerk',
+      'overhead_squat_v2',
+      'ohp',
+      'push_press',
+      'circus_db_press',
+      'circus_db_medley',
+      'keg_toss',
+      'conan_wheel',
+    ].includes(id)
+  )
+    return 0.65;
+  if (wrist && ['clean_and_jerk', 'front_squat_clean_grip', 'hang_clean', 'truck_pull', 'arm_over_arm'].includes(id))
+    return 0.7;
   return 1;
 }
 
-export function basePmFor(id: string, wm: StrengthSportInput['workMax']): number {
+interface BasePmResolution {
+  pm: number;
+  /** Ключ workMax, по которому сработал placeholder-фолбэк; null — реальный ПМ (или расчёт от него). */
+  fallbackKey: string | null;
+}
+
+function resolveBasePm(id: string, wm: StrengthSportInput['workMax']): BasePmResolution {
   // Санитизация входа: отрицательные/NaN/Infinity ПМ раньше проходили в вес
   // (Math.round(-10 * 0.75 / 2.5) * 2.5 = -7.5). 0 = «нет данных» → фолбэк.
   const raw: any = wm || {};
@@ -115,24 +444,50 @@ export function basePmFor(id: string, wm: StrengthSportInput['workMax']): number
     safe[k] = Number.isFinite(n) && n > 0 ? n : 0;
   }
   wm = safe as StrengthSportInput['workMax'];
+  const pick = (keys: string[], fallback: number, fallbackKey: string): BasePmResolution => {
+    for (const k of keys) {
+      const v = (wm as any)[k];
+      if (v) return { pm: v, fallbackKey: null };
+    }
+    return { pm: fallback, fallbackKey };
+  };
   // Тяги классики считаются от ПМ СВОЕГО движения: в ТА-циклах рывковая тяга
   // задаётся 85-110% от рывка, толчковая — от толчка. Раньше обе уходили в
   // `wm.deadlift`, и при рывке 100 кг план выдавал тягу 185-220 кг (а без
   // введённой становой — 120×pct). Это была ошибка чтения данных цикла:
   // «тяги 90-110% от классики» превращались в «% от становой».
-  if (id === 'snatch_pull') return wm.snatch || 60;
-  if (id === 'clean_pull') return wm.cleanJerk || wm.clean || wm.frontSquat || 80;
+  if (id === 'snatch_pull') return pick(['snatch'], 60, 'snatch');
+  if (id === 'clean_pull') return pick(['cleanJerk', 'clean', 'frontSquat'], 80, 'cleanJerk');
   // Безликие тяги (пауза/дефицит) не привязаны к классике — остаются от тяги.
-  if (id === 'pause_pull' || id === 'deficit_pull') return wm.deadlift || 120;
-  if (id.includes('pull') && (id.includes('snatch') || id.includes('clean') || id.includes('deficit') || id.includes('pause'))) return wm.deadlift || 120;
+  if (id === 'pause_pull' || id === 'deficit_pull') return pick(['deadlift'], 120, 'deadlift');
+  if (
+    id.includes('pull') &&
+    (id.includes('snatch') || id.includes('clean') || id.includes('deficit') || id.includes('pause'))
+  )
+    return pick(['deadlift'], 120, 'deadlift');
   // Оверхед-присед — не рывок: при отсутствии ПМ рывка это 70% приседа
   // (OHS/squat ≈ 0.65-0.70, Everett/Zecchin), а не плейсхолдер «рывок 60 кг».
   // Иначе стронгмен без рывка получал OHS 40 кг «из воздуха».
   if (id === 'overhead_squat_v2') {
-    if (wm.snatch) return wm.snatch;
-    return wm.backSquat ? Math.round((wm.backSquat * 0.7) / 2.5) * 2.5 : 60;
+    if (wm.snatch) return { pm: wm.snatch, fallbackKey: null };
+    if (wm.backSquat) return { pm: Math.round((wm.backSquat * 0.7) / 2.5) * 2.5, fallbackKey: null };
+    return { pm: 60, fallbackKey: 'snatch' };
   }
-  if (['snatch','hang_snatch','power_snatch','high_hang_snatch','muscle_snatch','deficit_snatch','block_snatch','pause_snatch','snatch_balance'].includes(id) || id.includes('snatch')) return wm.snatch || 60;
+  if (
+    [
+      'snatch',
+      'hang_snatch',
+      'power_snatch',
+      'high_hang_snatch',
+      'muscle_snatch',
+      'deficit_snatch',
+      'block_snatch',
+      'pause_snatch',
+      'snatch_balance',
+    ].includes(id) ||
+    id.includes('snatch')
+  )
+    return pick(['snatch'], 60, 'snatch');
   // front_squat_clean_grip — фронт-присед, а не взятие: раньше он попадал в
   // ветку clean (выше) и считался от толчка, занижая фронт-присед на ~20-25%.
   // front squat имеет СВОЙ ПМ в UI: раньше он игнорировался (брался backSquat),
@@ -141,53 +496,152 @@ export function basePmFor(id: string, wm: StrengthSportInput['workMax']): number
     // Без явного ПМ фронт-приседа — 85% от приседа, а не 100%: фронт всегда легче
     // спины (Everett/Catalyst: front/back ≈ 0.85-0.93). Раньше фронт-присед
     // получал вес как у спины и выглядел переоценённым.
-    if (wm.frontSquat) return wm.frontSquat;
-    return wm.backSquat ? Math.round((wm.backSquat * 0.85) / 2.5) * 2.5 : 100;
+    if (wm.frontSquat) return { pm: wm.frontSquat, fallbackKey: null };
+    if (wm.backSquat) return { pm: Math.round((wm.backSquat * 0.85) / 2.5) * 2.5, fallbackKey: null };
+    return { pm: 100, fallbackKey: 'frontSquat' };
   }
-  if (['clean_and_jerk','hang_clean','power_clean','muscle_clean','deficit_clean','block_clean','low_block_clean','pause_clean','push_jerk','split_jerk','pause_jerk','jerk_dip','jerk_recovery','behind_neck_jerk'].includes(id) || id.includes('clean') || id.includes('jerk')) return wm.cleanJerk || wm.clean || wm.frontSquat || 80;
-  if (['squat','back_squat','hack_squat','pause_squat','tempo_squat','overhead_squat_v2'].includes(id) || id.includes('squat')) return wm.backSquat || wm.frontSquat || 100;
+  if (
+    [
+      'clean_and_jerk',
+      'hang_clean',
+      'power_clean',
+      'muscle_clean',
+      'deficit_clean',
+      'block_clean',
+      'low_block_clean',
+      'pause_clean',
+      'push_jerk',
+      'split_jerk',
+      'pause_jerk',
+      'jerk_dip',
+      'jerk_recovery',
+      'behind_neck_jerk',
+    ].includes(id) ||
+    id.includes('clean') ||
+    id.includes('jerk')
+  )
+    return pick(['cleanJerk', 'clean', 'frontSquat'], 80, 'cleanJerk');
+  if (
+    ['squat', 'back_squat', 'hack_squat', 'pause_squat', 'tempo_squat', 'overhead_squat_v2'].includes(id) ||
+    id.includes('squat')
+  )
+    return pick(['backSquat', 'frontSquat'], 100, 'backSquat');
   // Strongman event-specific max (PRO): отдельный ввод, не фоллбэк через deadlift.
   // Порядок важен: ветка `id.includes('deadlift')` ниже иначе перехватывает
   // axle_deadlift/car_deadlift/deadlift_max и игнорирует введённый максимум ивента.
-  if (id === 'axle_deadlift') return (wm as any).axleDeadlift || wm.deadlift || 120;
-  if (id === 'car_deadlift_18' || id === 'car_deadlift_side') return (wm as any).carDeadlift || wm.deadlift || 120;
-  if (id === 'deadlift_max') return wm.deadlift || (wm as any).axleDeadlift || 120;
+  if (id === 'axle_deadlift') return pick(['axleDeadlift', 'deadlift'], 120, 'axleDeadlift');
+  if (id === 'car_deadlift_18' || id === 'car_deadlift_side')
+    return pick(['carDeadlift', 'deadlift'], 120, 'carDeadlift');
+  if (id === 'deadlift_max') return pick(['deadlift', 'axleDeadlift'], 120, 'deadlift');
   // Лог-жим — свой максимум, а не жим лёжа/overhead: иначе лог 100 кг считался
   // от overheadPress 60 и весь план лога уезжал в 160% ПМ.
-  if (id === 'log_press') return wm.logPress || wm.overheadPress || wm.bench || 60;
-  if (['deadlift','sumo_dl','rdl','deficit_pull','pause_pull'].includes(id) || id.includes('deadlift')) return wm.deadlift || 120;
+  if (id === 'log_press') return pick(['logPress', 'overheadPress', 'bench'], 60, 'logPress');
+  if (['deadlift', 'sumo_dl', 'rdl', 'deficit_pull', 'pause_pull'].includes(id) || id.includes('deadlift'))
+    return pick(['deadlift'], 120, 'deadlift');
   // Снаряд (покрышка/сани) — свой вес, а не прокси от приседа/становой.
   // Пусто — старый фолбэк (совместимость), но в плане будет честная подпись.
-  if (id === 'tire_flip') return (wm as any).tire || wm.backSquat || 100;
-  if (id.startsWith('sled')) return (wm as any).sled || wm.deadlift || 120;
-  if (id === 'yoke_walk') return (wm as any).yokeWalk || wm.deadlift || 180;
-  if (id === 'frame_carry') return (wm as any).frameCarry || (wm as any).farmersWalk || wm.deadlift || 140;
-  if (id === 'husafell_carry') return (wm as any).husafellCarry || (wm as any).farmersWalk || wm.deadlift || 140;
-  if (id === 'farmers_walk_heavy' || id === 'zercher_carry' || id === 'sandbag_carry' || id === 'conan_wheel' || id === 'shield_carry' || id === 'duck_walk') return (wm as any).farmersWalk || (wm as any).frameCarry || wm.deadlift || 140;
-  if (id === 'atlas_stone_load' || id === 'atlas_stone_over_bar' || id === 'natural_stone_shoulder' || id === 'stone_lift') return (wm as any).atlasStone || wm.deadlift || 100;
-  if (id === 'sandbag_shoulder' || id === 'sandbag_load' || id === 'sandbag_over_bar' || id === 'keg_over_bar' || id === 'keg_load') return (wm as any).sandbagLoad || (wm as any).atlasStone || wm.deadlift || 100;
-  if (id === 'keg_toss' || id === 'sandbag_toss') return (wm as any).kegToss || (wm as any).atlasStone || 80;
-  if (id === 'axle_press') return (wm as any).axlePress || wm.logPress || wm.overheadPress || 60;
-  if (id === 'circus_db_press' || id === 'circus_db_medley') return (wm as any).circusDbPress || wm.logPress || wm.overheadPress || 60;
-  if (id === 'viking_press') return (wm as any).axlePress || wm.logPress || wm.overheadPress || 60;
-  if (id === 'truck_pull' || id === 'arm_over_arm') return wm.deadlift || 140;
-  if (id === 'bench_bar') return wm.bench || wm.overheadPress || 60;
+  if (id === 'tire_flip') return pick(['tire', 'backSquat'], 100, 'tire');
+  if (id.startsWith('sled')) return pick(['sled', 'deadlift'], 120, 'sled');
+  if (id === 'yoke_walk') return pick(['yokeWalk', 'deadlift'], 180, 'yokeWalk');
+  if (id === 'frame_carry') return pick(['frameCarry', 'farmersWalk', 'deadlift'], 140, 'frameCarry');
+  if (id === 'husafell_carry') return pick(['husafellCarry', 'farmersWalk', 'deadlift'], 140, 'husafellCarry');
   if (
-    ['ohp', 'push_press', 'log_press', 'circus_db_press', 'pin_press', 'jerk_recovery', 'behind_neck_jerk', 'pause_jerk'].includes(id) ||
+    id === 'farmers_walk_heavy' ||
+    id === 'zercher_carry' ||
+    id === 'sandbag_carry' ||
+    id === 'conan_wheel' ||
+    id === 'shield_carry' ||
+    id === 'duck_walk'
+  )
+    return pick(['farmersWalk', 'frameCarry', 'deadlift'], 140, 'farmersWalk');
+  if (
+    id === 'atlas_stone_load' ||
+    id === 'atlas_stone_over_bar' ||
+    id === 'natural_stone_shoulder' ||
+    id === 'stone_lift'
+  )
+    return pick(['atlasStone', 'deadlift'], 100, 'atlasStone');
+  if (
+    id === 'sandbag_shoulder' ||
+    id === 'sandbag_load' ||
+    id === 'sandbag_over_bar' ||
+    id === 'keg_over_bar' ||
+    id === 'keg_load'
+  )
+    return pick(['sandbagLoad', 'atlasStone', 'deadlift'], 100, 'sandbagLoad');
+  if (id === 'keg_toss' || id === 'sandbag_toss') return pick(['kegToss', 'atlasStone'], 80, 'kegToss');
+  if (id === 'axle_press') return pick(['axlePress', 'logPress', 'overheadPress'], 60, 'axlePress');
+  if (id === 'circus_db_press' || id === 'circus_db_medley')
+    return pick(['circusDbPress', 'logPress', 'overheadPress'], 60, 'circusDbPress');
+  if (id === 'viking_press') return pick(['axlePress', 'logPress', 'overheadPress'], 60, 'axlePress');
+  if (id === 'truck_pull' || id === 'arm_over_arm') return pick(['deadlift'], 140, 'deadlift');
+  if (id === 'bench_bar') return pick(['bench', 'overheadPress'], 60, 'bench');
+  if (
+    [
+      'ohp',
+      'push_press',
+      'log_press',
+      'circus_db_press',
+      'pin_press',
+      'jerk_recovery',
+      'behind_neck_jerk',
+      'pause_jerk',
+    ].includes(id) ||
     id.includes('press') ||
     id.includes('jerk') ||
     // оверхед-холды/балансы (коррекции) — жимовая база, а не присед
     id.includes('overhead')
   )
-    return wm.overheadPress || wm.bench || wm.logPress || 60;
+    return pick(['overheadPress', 'bench', 'logPress'], 60, 'overheadPress');
   // Болгарский сплит — гантельный односторонний присед, а не штанга: раньше
   // падал в общий фолбэк wm.backSquat и при приседе 180 кг получал 135 кг
   // (75% сессии от ДВУСТОРОННЕГО ПМ). 45% приседа — суммарный вес двух гантелей.
   if (id === 'bulgarian_split') {
-    const sq = wm.backSquat || wm.frontSquat || 100;
-    return Math.round((sq * 0.45) / 2.5) * 2.5;
+    const sq = wm.backSquat || wm.frontSquat;
+    if (sq) return { pm: Math.round((sq * 0.45) / 2.5) * 2.5, fallbackKey: null };
+    return { pm: Math.round((100 * 0.45) / 2.5) * 2.5, fallbackKey: 'backSquat' };
   }
-  return wm.backSquat || 80;
+  return pick(['backSquat'], 80, 'backSquat');
+}
+
+export function basePmFor(id: string, wm: StrengthSportInput['workMax']): number {
+  return resolveBasePm(id, wm).pm;
+}
+
+/**
+ * Ключ workMax, по которому basePmFor взял placeholder-фолбэк (60/80/100/120),
+ * или null, если использован реальный ПМ (включая расчёт от реального ПМ:
+ * front_squat от backSquat, OHS 0.7×backSquat, bulgarian_split от приседа).
+ */
+export function basePmFallbackKey(id: string, wm: StrengthSportInput['workMax']): string | null {
+  return resolveBasePm(id, wm).fallbackKey;
+}
+
+/**
+ * Единый (централизованный) список placeholder-ПМ для фактически используемых
+ * в плане упражнений: ключи workMax, по которым веса посчитаны от фолбэк-базы
+ * 60/80/100/120, а не от реальных максимумов. Bodyweight-упражнения (вес 0)
+ * не учитываются. Используется builder / cycle-to-plan / finalize / derived / storage,
+ * чтобы поле `usedPlaceholderWorkMax` и предупреждения не расходились.
+ */
+export function usedPlaceholderKeysForPlan(
+  weeksData: StrengthSportWeek[] | undefined | null,
+  workMax: StrengthSportInput['workMax'] | undefined | null,
+): string[] {
+  const out = new Set<string>();
+  const wm = (workMax || {}) as StrengthSportInput['workMax'];
+  for (const wk of weeksData || [])
+    for (const sess of wk?.sessions || [])
+      for (const ex of sess?.exercises || []) {
+        if (!ex?.id || isBodyweightExerciseSS(ex.id)) continue;
+        // Custom/CSV-упражнения (вне канона SS_EX_META) не считаем placeholder-фолбэком:
+        // их веса заданы явно (или шаблоном импорта), а basePmFor для неизвестного id
+        // упал бы в дефолт backSquat и дал ложный баннер «демо-веса».
+        if (!Object.prototype.hasOwnProperty.call(SS_EX_META, ex.id)) continue;
+        const k = basePmFallbackKey(ex.id, wm);
+        if (k) out.add(k);
+      }
+  return [...out].sort();
 }
 
 /**
@@ -326,92 +780,92 @@ export const SS_EX_META: Record<string, { name: string; group: string; pattern: 
   pin_press: { name: 'Жим с пинов', group: 'chest', pattern: 'horizontal_push' },
 };
 
-export const SS_TECHNIQUE: Record<string,string> = {
-  snatch:'Рывок: широкий хват, тяга + подрыв + уход в сед, фиксация над головой',
-  hang_snatch:'С виса: контроль спины, взрыв бёдрами',
-  power_snatch:'Без полного седа, скорость',
-  muscle_snatch:'Силой без подседа, малый вес',
-  snatch_pull:'Тяга до груди, без ухода, 90-110% рывка',
-  snatch_balance:'Подсед + жим в сед, баланс',
-  overhead_squat_v2:'Оверхед: штанга над головой, глубокий сед',
-  back_squat:'Гриф на трапециях, глубина ниже параллели',
-  front_squat:'Гриф на груди, вертикальный корпус',
-  front_squat_clean_grip:'Фронт хватом чистого, локти высоко',
-  clean_and_jerk:'Толчок: взятие + толчок в ножницы',
-  hang_clean:'С виса, локти высоко',
-  power_clean:'Силой, без полного седа',
-  muscle_clean:'Силой без подседа, тяга',
-  push_jerk:'Подсед + выталкивание, полуприсед',
-  split_jerk:'Ножницы, фиксация',
-  push_press:'Толчок ногами + жим',
-  clean_pull:'Узкий хват, тяга до груди, 90-110% взятия',
-  jerk_dip:'Подсед 8-12см, вертикально',
-  hack_squat:'Спина прижата, колени по носкам',
-  leg_press:'Стопы на ширине плеч, не блокировать колени',
-  bulgarian_split:'Задняя нога на скамье, корпус вертикально',
-  calf_raise:'Полная амплитуда, пауза вверху',
-  log_press:'Бревно на груди, локти высоко, толчок',
-  axle_press:'Аксель: толстый гриф 50мм, заброс + толчок, без вращения',
-  viking_press:'Викинг: вертикальная машина/рама, жим от груди, кор напряжён',
-  circus_db_press:'Толстая гантель, заброс + толчок одной',
-  circus_db_medley:'Гантели-лестница: 3 веса по 2 повт, быстрый clean',
-  axle_deadlift:'Толстый гриф, двойной хват без лямок',
-  car_deadlift_18:'Автодедлифт 18″: рама-рычаг, квад-доминант, спина вертикально',
-  car_deadlift_side:'Боковой автодедлифт: ручки сбоку, тяга вертикально',
-  yoke_walk:'Кор напряжён, короткие шаги, не округлять. Brace 2с перед стартом',
-  farmers_walk_heavy:'Хват без лямок, грудь вверх. 40м за 60с — темп',
-  frame_carry:'Рама: как фермер тяжёлый, ручки сбоку, стабильность',
-  husafell_carry:'Хусафелл на груди, обхват снизу, ходьба 40м, грудь к снаряду',
-  conan_wheel:'Колесо Конана: обхват на груди, ход по кругу, дыхание',
-  shield_carry:'Щит: прижать к груди, ход 20м, не ронять',
-  duck_walk:'Утиная походка: низкий присед, гуськом 20м, кор напряжён',
-  truck_pull:'Тяга грузовика: канат к себе/упряжь, ноги коротко, 20м/90с',
-  arm_over_arm:'Канат: сидя, перехват к себе, ноги в упор',
-  atlas_stone_load:'Обхват, через колени, мощное разгибание. Lap 2с',
-  atlas_stone_over_bar:'Через планку 140см: lap + взрыв через высоту, подхват',
-  natural_stone_shoulder:'Натуральный камень: неровный хват, на плечо, мощно',
-  stone_lift:'Камень: обхват, подъём через колени',
-  sandbag_shoulder:'Мешок: взрыв на плечо',
-  sandbag_load:'Мешок: через колени на платформу 120-140см, взрыв разгибанием',
-  sandbag_over_bar:'Мешок через планку: ниже чем камень, быстрый lap',
-  sandbag_carry:'Мешок на груди, ходьба 30м, кор напряжён',
-  keg_toss:'Бочка: взрыв бёдрами за спину через 3-4м планку',
-  keg_over_bar:'Бочка через планку 140см: как sandbag_over_bar, легче',
-  keg_load:'Бочка на платформу 100см: обхват, lap + нагрузка',
-  zercher_carry:'Зерчер: штанга в сгибах локтей, кор напряжён',
-  tire_flip:'Покрышка: присед + взрыв + толчок коленом. 60с AMRAP при тапере',
-  sled_push_sprint:'Сани: лёгкий вес, спринт 25м, cap 30с',
-  sled_drag:'Тяга саней: канат, спина прямая, короткие шаги',
-  sled_push:'Толкание саней: упереться, толкать 20м',
-  deficit_snatch:'С дефицита (2-4см): тяга длиннее, контроль спины',
-  block_snatch:'С блоков: старт выше колен, акцент на подрыв',
-  pause_snatch:'Пауза 2с у колен + взрыв, без потери позиции',
-  high_hang_snatch:'Высокий вис 10см выше колен, короткий разгон, скорость',
-  deficit_clean:'С дефицита: глубокая тяга, пятки прижаты',
-  block_clean:'С блоков: мощный подрыв, быстрый уход',
-  low_block_clean:'Низкие блоки 15см: старт с паузой, тяга длиннее',
-  pause_clean:'Пауза у колен 2с, затем взятие',
-  pause_squat:'Пауза 2-3с внизу, без отбива',
-  tempo_squat:'Темп 3-0-1: медленно вниз, без паузы, мощно вверх',
-  jerk_recovery:'Вставание из ножниц с весом над головой',
-  behind_neck_jerk:'Из-за головы: вертикальный толчок, баланс',
-  pause_jerk:'Пауза 2с в подседе перед толчком, синхрон',
-  pause_pull:'Пауза 2с у колен, тяга до груди',
-  deficit_pull:'С дефицита 3-5см, длинная амплитуда',
-  pin_press:'Жим с пинов: старт с груди без импульса, сила',
-  deadlift:'Нейтральная спина, гриф по ногам',
-  sumo_dl:'Сумо: ноги широко, носки наружу',
-  rdl:'Таз назад, гриф по ногам, растяжение бицепса бедра',
-  squat:'Глубина, колени по носкам',
-  bench_bar:'Лопатки сведены, грудь вверх',
-  ohp:'Кор напряжён, без прогиба',
-  db_press:'Гантели на уровне ушей, сведение вверху',
-  row_bar:'Тяга к низу живота, сведение лопаток',
-  row_db:'Упор, тяга к поясу, разворот',
-  pullup:'Тяга грудью к перекладине, без раскачки',
-  lateral_raise:'Махи до уровня плеч, мизинец вверх',
-  face_pull:'Трос к лицу, разворот кистей',
-  hip_thrust:'Таз вверх, пауза 2с, без переразгиба',
+export const SS_TECHNIQUE: Record<string, string> = {
+  snatch: 'Рывок: широкий хват, тяга + подрыв + уход в сед, фиксация над головой',
+  hang_snatch: 'С виса: контроль спины, взрыв бёдрами',
+  power_snatch: 'Без полного седа, скорость',
+  muscle_snatch: 'Силой без подседа, малый вес',
+  snatch_pull: 'Тяга до груди, без ухода, 90-110% рывка',
+  snatch_balance: 'Подсед + жим в сед, баланс',
+  overhead_squat_v2: 'Оверхед: штанга над головой, глубокий сед',
+  back_squat: 'Гриф на трапециях, глубина ниже параллели',
+  front_squat: 'Гриф на груди, вертикальный корпус',
+  front_squat_clean_grip: 'Фронт хватом чистого, локти высоко',
+  clean_and_jerk: 'Толчок: взятие + толчок в ножницы',
+  hang_clean: 'С виса, локти высоко',
+  power_clean: 'Силой, без полного седа',
+  muscle_clean: 'Силой без подседа, тяга',
+  push_jerk: 'Подсед + выталкивание, полуприсед',
+  split_jerk: 'Ножницы, фиксация',
+  push_press: 'Толчок ногами + жим',
+  clean_pull: 'Узкий хват, тяга до груди, 90-110% взятия',
+  jerk_dip: 'Подсед 8-12см, вертикально',
+  hack_squat: 'Спина прижата, колени по носкам',
+  leg_press: 'Стопы на ширине плеч, не блокировать колени',
+  bulgarian_split: 'Задняя нога на скамье, корпус вертикально',
+  calf_raise: 'Полная амплитуда, пауза вверху',
+  log_press: 'Бревно на груди, локти высоко, толчок',
+  axle_press: 'Аксель: толстый гриф 50мм, заброс + толчок, без вращения',
+  viking_press: 'Викинг: вертикальная машина/рама, жим от груди, кор напряжён',
+  circus_db_press: 'Толстая гантель, заброс + толчок одной',
+  circus_db_medley: 'Гантели-лестница: 3 веса по 2 повт, быстрый clean',
+  axle_deadlift: 'Толстый гриф, двойной хват без лямок',
+  car_deadlift_18: 'Автодедлифт 18″: рама-рычаг, квад-доминант, спина вертикально',
+  car_deadlift_side: 'Боковой автодедлифт: ручки сбоку, тяга вертикально',
+  yoke_walk: 'Кор напряжён, короткие шаги, не округлять. Brace 2с перед стартом',
+  farmers_walk_heavy: 'Хват без лямок, грудь вверх. 40м за 60с — темп',
+  frame_carry: 'Рама: как фермер тяжёлый, ручки сбоку, стабильность',
+  husafell_carry: 'Хусафелл на груди, обхват снизу, ходьба 40м, грудь к снаряду',
+  conan_wheel: 'Колесо Конана: обхват на груди, ход по кругу, дыхание',
+  shield_carry: 'Щит: прижать к груди, ход 20м, не ронять',
+  duck_walk: 'Утиная походка: низкий присед, гуськом 20м, кор напряжён',
+  truck_pull: 'Тяга грузовика: канат к себе/упряжь, ноги коротко, 20м/90с',
+  arm_over_arm: 'Канат: сидя, перехват к себе, ноги в упор',
+  atlas_stone_load: 'Обхват, через колени, мощное разгибание. Lap 2с',
+  atlas_stone_over_bar: 'Через планку 140см: lap + взрыв через высоту, подхват',
+  natural_stone_shoulder: 'Натуральный камень: неровный хват, на плечо, мощно',
+  stone_lift: 'Камень: обхват, подъём через колени',
+  sandbag_shoulder: 'Мешок: взрыв на плечо',
+  sandbag_load: 'Мешок: через колени на платформу 120-140см, взрыв разгибанием',
+  sandbag_over_bar: 'Мешок через планку: ниже чем камень, быстрый lap',
+  sandbag_carry: 'Мешок на груди, ходьба 30м, кор напряжён',
+  keg_toss: 'Бочка: взрыв бёдрами за спину через 3-4м планку',
+  keg_over_bar: 'Бочка через планку 140см: как sandbag_over_bar, легче',
+  keg_load: 'Бочка на платформу 100см: обхват, lap + нагрузка',
+  zercher_carry: 'Зерчер: штанга в сгибах локтей, кор напряжён',
+  tire_flip: 'Покрышка: присед + взрыв + толчок коленом. 60с AMRAP при тапере',
+  sled_push_sprint: 'Сани: лёгкий вес, спринт 25м, cap 30с',
+  sled_drag: 'Тяга саней: канат, спина прямая, короткие шаги',
+  sled_push: 'Толкание саней: упереться, толкать 20м',
+  deficit_snatch: 'С дефицита (2-4см): тяга длиннее, контроль спины',
+  block_snatch: 'С блоков: старт выше колен, акцент на подрыв',
+  pause_snatch: 'Пауза 2с у колен + взрыв, без потери позиции',
+  high_hang_snatch: 'Высокий вис 10см выше колен, короткий разгон, скорость',
+  deficit_clean: 'С дефицита: глубокая тяга, пятки прижаты',
+  block_clean: 'С блоков: мощный подрыв, быстрый уход',
+  low_block_clean: 'Низкие блоки 15см: старт с паузой, тяга длиннее',
+  pause_clean: 'Пауза у колен 2с, затем взятие',
+  pause_squat: 'Пауза 2-3с внизу, без отбива',
+  tempo_squat: 'Темп 3-0-1: медленно вниз, без паузы, мощно вверх',
+  jerk_recovery: 'Вставание из ножниц с весом над головой',
+  behind_neck_jerk: 'Из-за головы: вертикальный толчок, баланс',
+  pause_jerk: 'Пауза 2с в подседе перед толчком, синхрон',
+  pause_pull: 'Пауза 2с у колен, тяга до груди',
+  deficit_pull: 'С дефицита 3-5см, длинная амплитуда',
+  pin_press: 'Жим с пинов: старт с груди без импульса, сила',
+  deadlift: 'Нейтральная спина, гриф по ногам',
+  sumo_dl: 'Сумо: ноги широко, носки наружу',
+  rdl: 'Таз назад, гриф по ногам, растяжение бицепса бедра',
+  squat: 'Глубина, колени по носкам',
+  bench_bar: 'Лопатки сведены, грудь вверх',
+  ohp: 'Кор напряжён, без прогиба',
+  db_press: 'Гантели на уровне ушей, сведение вверху',
+  row_bar: 'Тяга к низу живота, сведение лопаток',
+  row_db: 'Упор, тяга к поясу, разворот',
+  pullup: 'Тяга грудью к перекладине, без раскачки',
+  lateral_raise: 'Махи до уровня плеч, мизинец вверх',
+  face_pull: 'Трос к лицу, разворот кистей',
+  hip_thrust: 'Таз вверх, пауза 2с, без переразгиба',
 };
 
 /**
@@ -423,7 +877,9 @@ export const SS_TECHNIQUE: Record<string,string> = {
  * В плане рывок и толчок печатались как «присед», а логика по pattern считала их
  * сквотами. Каталог остаётся источником equipment/technique/loadModel.
  */
-export function getExerciseMeta(id: string): { name: string; group: string; pattern: string; equipment: string; technique?: string } | null {
+export function getExerciseMeta(
+  id: string,
+): { name: string; group: string; pattern: string; equipment: string; technique?: string } | null {
   const m = SS_EX_META[id];
   let main: any = null;
   try {

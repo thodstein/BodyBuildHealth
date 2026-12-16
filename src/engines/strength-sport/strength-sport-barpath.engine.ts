@@ -1,10 +1,14 @@
 /**
  * strength-sport-barpath.engine.ts — BAR PATH PRO для ТА/стронга
  *
- * 3 типа траектории Vorobyev 1978 / Hiskia 1997:
+ * 3 типа траектории Vorobyev 1978 / Hiskia 1997 + Type4 (GymAware 2025):
  *  Type1: пересекает вертикаль дважды
  *  Type2: без пересечения, backward displacement
  *  Type3: пересекает трижды (чаще у женщин)
+ *  Type4: двойная S, ≥4 пересечения
+ *
+ * Единого «идеального» барпаса нет (PMID 32854406): оценка — ориентир от личного baseline,
+ * валидации 2D-трекинга штанги — малые выборки (PMID 35089977, 32079484).
  *
  * Метрики: xLoop (горизонтальный размах), yMax, vMax, power, xT (у точки transition), xCatch
  * Валидация: Enode/Perch vertical r²=0.99, horizontal bias → correction Intercept+Slope (Chavda 2024)
@@ -18,8 +22,10 @@
  */
 
 import { barLoopFlag } from '../pro/bar-path-core.engine';
+import type { StrengthSportEvidenceTag } from './strength-sport.types';
+import { EVIDENCE_BAR_PATH } from './strength-sport-evidence';
 
-export type TrajectoryType = 'type1' | 'type2' | 'type3' | 'unknown';
+export type TrajectoryType = 'type1' | 'type2' | 'type3' | 'type4' | 'unknown';
 export type BarPathDeviationPro = 'forward' | 'backward' | 'loop' | 'early_pull' | 'soft_lockout';
 
 export interface BarPathMetrics {
@@ -40,12 +46,15 @@ export interface TrajectoryClassification {
   isOptimal: boolean;
   recommendation: string;
   references: string[];
+  /** Тег доказательности оценки (источник/дизайн/уровень). */
+  evidence?: StrengthSportEvidenceTag;
 }
 
 export const TRAJECTORY_LABELS: Record<TrajectoryType, string> = {
   type1: 'Тип 1 — S-образная ×2',
   type2: 'Тип 2 — отведённая назад',
   type3: 'Тип 3 — S-образная ×3 (чаще женщины)',
+  type4: 'Тип 4 — двойная S (≥4 пересечения)',
   unknown: 'Не определена',
 };
 
@@ -57,31 +66,45 @@ export const TRAJECTORY_LABELS: Record<TrajectoryType, string> = {
  * Тип 1 toward-away-toward ×2, Тип2 backward 0 cross, Тип3 away-toward-away-toward (женщины), Тип4 двойная S
  */
 export function classifyTrajectoryType(xs: number[], ys?: number[], t?: number[]): TrajectoryClassification {
-  if (!xs || xs.length < 3) return { type: 'unknown', label: TRAJECTORY_LABELS.unknown, description: 'Нет данных', isOptimal: false, recommendation: 'Запишите видео сбоку', references: [] };
+  if (!xs || xs.length < 3)
+    return {
+      type: 'unknown',
+      label: TRAJECTORY_LABELS.unknown,
+      description: 'Нет данных',
+      isOptimal: false,
+      recommendation: 'Запишите видео сбоку',
+      references: [],
+      evidence: EVIDENCE_BAR_PATH,
+    };
   let crossings = 0;
   for (let i = 1; i < xs.length; i++) {
-    if ((xs[i-1] < 0 && xs[i] >= 0) || (xs[i-1] > 0 && xs[i] <= 0)) crossings++;
+    if ((xs[i - 1] < 0 && xs[i] >= 0) || (xs[i - 1] > 0 && xs[i] <= 0)) crossings++;
   }
-  const allNonNegative = xs.every(x => x >= -0.5);
-  const allNonPositive = xs.every(x => x <= 0.5);
+  const allNonNegative = xs.every((x) => x >= -0.5);
+  const allNonPositive = xs.every((x) => x <= 0.5);
   // 2D анализ: y vel peak + horiz bias per 10% phase
-  let yPeakVel = 0; let bias10: number[] = [];
-  if (ys && ys.length===xs.length && t && t.length===xs.length) {
+  let yPeakVel = 0;
+  let bias10: number[] = [];
+  if (ys && ys.length === xs.length && t && t.length === xs.length) {
     // вычислим y vel peak
-    for (let i=1;i<ys.length;i++) {
-      const dt = (t[i]-t[i-1]) || 0.033;
-      const v = dt>0 ? Math.abs(ys[i]-ys[i-1])/dt/100 : 0;
-      if (v>yPeakVel) yPeakVel = v;
+    for (let i = 1; i < ys.length; i++) {
+      const dt = t[i] - t[i - 1] || 0.033;
+      const v = dt > 0 ? Math.abs(ys[i] - ys[i - 1]) / dt / 100 : 0;
+      if (v > yPeakVel) yPeakVel = v;
     }
     // bias per 10%: среднее xs в каждом дециле по Y
     const n = xs.length;
-    for (let dec=0; dec<10; dec++) {
-      const s = Math.floor(dec*n/10), e = Math.floor((dec+1)*n/10);
-      const seg = xs.slice(s,e);
-      if (seg.length) bias10.push(seg.reduce((a,b)=>a+b,0)/seg.length);
+    for (let dec = 0; dec < 10; dec++) {
+      const s = Math.floor((dec * n) / 10),
+        e = Math.floor(((dec + 1) * n) / 10);
+      const seg = xs.slice(s, e);
+      if (seg.length) bias10.push(seg.reduce((a, b) => a + b, 0) / seg.length);
     }
-  } else if (ys && ys.length===xs.length) {
-    for (let i=1;i<ys.length;i++) { const v=Math.abs(ys[i]-ys[i-1])/0.033/100; if(v>yPeakVel) yPeakVel=v; }
+  } else if (ys && ys.length === xs.length) {
+    for (let i = 1; i < ys.length; i++) {
+      const v = Math.abs(ys[i] - ys[i - 1]) / 0.033 / 100;
+      if (v > yPeakVel) yPeakVel = v;
+    }
   }
   // GymAware 2025: 4 типа (добавляем Type4 away-toward-away-toward-away-toward ≥4)
   let type: TrajectoryType = 'unknown';
@@ -89,22 +112,67 @@ export function classifyTrajectoryType(xs: number[], ys?: number[], t?: number[]
   else if (crossings === 0 && allNonPositive) type = 'type2';
   else if (crossings === 2) type = 'type1';
   else if (crossings === 3) type = 'type3';
-  else if (crossings >= 4) type = 'type3'; // Type4 считаем как Type3 extended (женщины + мужчины high-pull)
+  else if (crossings >= 4)
+    type = 'type4'; // двойная S: отдельный тип, не маппится в Type3
   else if (crossings === 1) type = 'type1';
   else type = 'type3';
 
   // isOptimal по данным: Type2 (backward) optimal (Kipp +0.42), Type1 ok, Type3 female normal но warn для мужчин
   // Hiskia: Type3 у 53% WWC — не ошибка сама, но для мужчин требует внимания
+  // Единого «идеального» барпаса нет (PMID 32854406): оценка — ориентир от личного baseline (SRD).
   if (type === 'type2') {
-    return { type, label: TRAJECTORY_LABELS[type], description: `Обратное смещение без пересечения — элита, yPeak ${yPeakVel.toFixed(2)} м/с, bias ${bias10[5]?.toFixed(1) ?? '-'}см`, isOptimal: true, recommendation: 'Сохранять вертикаль, горизонталь <4см', references: ['Vorobyev 1978', 'Kipp 2024 bfPCA', 'GymAware 2025 Type3 53%'] };
+    return {
+      type,
+      label: TRAJECTORY_LABELS[type],
+      description: `Обратное смещение без пересечения — ориентир от личного baseline (не «норма»), yPeak ${yPeakVel.toFixed(2)} м/с, bias ${bias10[5]?.toFixed(1) ?? '-'}см`,
+      isOptimal: true,
+      recommendation: 'Сохранять вертикаль, горизонталь <4см',
+      references: ['Vorobyev 1978', 'Kipp 2024 bfPCA', 'GymAware 2025 Type3 53%'],
+      evidence: EVIDENCE_BAR_PATH,
+    };
   }
   if (type === 'type1') {
-    return { type, label: TRAJECTORY_LABELS[type], description: `Классическая S-образная ×2, yPeak ${yPeakVel.toFixed(2)}`, isOptimal: true, recommendation: 'Горизонталь <6см (SRD)', references: ['Vorobyev 1978', 'Ang 2023'] };
+    return {
+      type,
+      label: TRAJECTORY_LABELS[type],
+      description: `Классическая S-образная ×2 — ориентир от личного baseline, yPeak ${yPeakVel.toFixed(2)}`,
+      isOptimal: true,
+      recommendation: 'Горизонталь <6см (SRD)',
+      references: ['Vorobyev 1978', 'Ang 2023'],
+      evidence: EVIDENCE_BAR_PATH,
+    };
   }
   if (type === 'type3') {
-    return { type, label: TRAJECTORY_LABELS[type], description: `Тройное+ пересечение — часто женщины (Hiskia), yPeak ${yPeakVel.toFixed(2)}`, isOptimal: false, recommendation: 'Широчайшие/баланс, петлю <4см turnover', references: ['Hiskia 1997', 'Musser 2014', 'GymAware Type4 6%'] };
+    return {
+      type,
+      label: TRAJECTORY_LABELS[type],
+      description: `Тройное пересечение — ориентир (чаще женщины; Hiskia), yPeak ${yPeakVel.toFixed(2)}`,
+      isOptimal: false,
+      recommendation: 'Широчайшие/баланс, петлю <4см turnover',
+      references: ['Hiskia 1997', 'Musser 2014', 'GymAware Type4 6%'],
+      evidence: EVIDENCE_BAR_PATH,
+    };
   }
-  return { type: 'unknown', label: TRAJECTORY_LABELS.unknown, description: 'Не удалось классифицировать', isOptimal: false, recommendation: 'Переснимите с коррекцией ракурса', references: [] };
+  if (type === 'type4') {
+    return {
+      type,
+      label: TRAJECTORY_LABELS[type],
+      description: `Двойная S (≥4 пересечения) — ориентир от личного baseline, не «оптимальность», yPeak ${yPeakVel.toFixed(2)}`,
+      isOptimal: false,
+      recommendation: 'Сравнивайте с личным baseline (SRD): стабильность петли, а не «идеальная» траектория',
+      references: ['GymAware 2025 Type4', 'Hiskia 1997', 'PMID 32854406'],
+      evidence: EVIDENCE_BAR_PATH,
+    };
+  }
+  return {
+    type: 'unknown',
+    label: TRAJECTORY_LABELS.unknown,
+    description: 'Не удалось классифицировать',
+    isOptimal: false,
+    recommendation: 'Переснимите с коррекцией ракурса',
+    references: [],
+    evidence: EVIDENCE_BAR_PATH,
+  };
 }
 
 export function computeBarPathMetrics(points: Array<{ x: number; y: number; t?: number }>): BarPathMetrics | null {
@@ -117,36 +185,44 @@ export function computeBarPathMetrics(points: Array<{ x: number; y: number; t?: 
   try {
     const hasT = points[0].t != null;
     if (hasT) {
-      const fps = (()=> {
-        const dts = points.slice(1).map((p,i)=> (p.t! - points[i].t!) ).filter(dt=> dt>0 && dt<0.2);
-        const med = dts.length? dts.sort((a,b)=>a-b)[Math.floor(dts.length/2)] : 0.033;
-        return med>0? Math.round(1/med):30;
+      const fps = (() => {
+        const dts = points
+          .slice(1)
+          .map((p, i) => p.t! - points[i].t!)
+          .filter((dt) => dt > 0 && dt < 0.2);
+        const med = dts.length ? dts.sort((a, b) => a - b)[Math.floor(dts.length / 2)] : 0.033;
+        return med > 0 ? Math.round(1 / med) : 30;
       })();
-      const fc = 12; const dt = 1/fps; const RC = 1/(2*Math.PI*fc); const alpha = dt/(RC+dt);
+      const fc = 12;
+      const dt = 1 / fps;
+      const RC = 1 / (2 * Math.PI * fc);
+      const alpha = dt / (RC + dt);
       // однополюсный EMA (НЕ Biquad Butterworth — см. комментарий выше)
-      let prevX = points[0].x, prevY = points[0].y;
-      pts = points.map((p,i)=> {
-        if (i===0) return p;
-        const fX = prevX + alpha*(p.x - prevX);
-        const fY = prevY + alpha*(p.y - prevY);
-        prevX = fX; prevY = fY;
+      let prevX = points[0].x,
+        prevY = points[0].y;
+      pts = points.map((p, i) => {
+        if (i === 0) return p;
+        const fX = prevX + alpha * (p.x - prevX);
+        const fY = prevY + alpha * (p.y - prevY);
+        prevX = fX;
+        prevY = fY;
         return { x: fX, y: fY, t: p.t };
       });
     }
   } catch {}
-  const xs = pts.map(p => p.x);
-  const ys = pts.map(p => p.y);
-  const ts = pts.map(p => p.t ?? 0);
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  const ts = pts.map((p) => p.t ?? 0);
   const xMin = Math.min(...xs);
   const xMax = Math.max(...xs);
   const xLoop = Math.round((xMax - xMin) * 10) / 10;
   // yMax берём из сырых точек, чтобы фильтр 12Hz не резал пик высоты (test ожидает 80)
-  const yMaxRaw = Math.max(...points.map(p=> p.y));
+  const yMaxRaw = Math.max(...points.map((p) => p.y));
   const yMax = Math.round(yMaxRaw * 10) / 10;
   let vMax = 0;
   if (pts[0].t != null) {
     for (let i = 1; i < pts.length; i++) {
-      const dt = (pts[i].t! - pts[i - 1].t!) || 0.033;
+      const dt = pts[i].t! - pts[i - 1].t! || 0.033;
       if (dt > 0) {
         const v = Math.abs(pts[i].y - pts[i - 1].y) / dt / 100;
         if (v > vMax) vMax = v;
@@ -217,9 +293,30 @@ export function extractBfPCAPatterns(xs: number[], ys: number[]): BfPCAPattern[]
   const p3Score = crossings;
   const p3Corr = -0.38;
   return [
-    { pattern: 1, score: p1Score, referenceCorrelationFromStudy: p1Corr, isUserMeasurement: false, interpretation: 'Pattern1: общее смещение вперёд/назад (backward → лучше)', isOptimal: meanX > -1 },
-    { pattern: 2, score: p2Score, referenceCorrelationFromStudy: p2Corr, isUserMeasurement: false, interpretation: 'Pattern2: пик высоты', isOptimal: true },
-    { pattern: 3, score: p3Score, referenceCorrelationFromStudy: p3Corr, isUserMeasurement: false, interpretation: 'Pattern3: пересечение вертикали (≥3 → хуже)', isOptimal: crossings < 3 },
+    {
+      pattern: 1,
+      score: p1Score,
+      referenceCorrelationFromStudy: p1Corr,
+      isUserMeasurement: false,
+      interpretation: 'Pattern1: общее смещение вперёд/назад (backward → лучше)',
+      isOptimal: meanX > -1,
+    },
+    {
+      pattern: 2,
+      score: p2Score,
+      referenceCorrelationFromStudy: p2Corr,
+      isUserMeasurement: false,
+      interpretation: 'Pattern2: пик высоты',
+      isOptimal: true,
+    },
+    {
+      pattern: 3,
+      score: p3Score,
+      referenceCorrelationFromStudy: p3Corr,
+      isUserMeasurement: false,
+      interpretation: 'Pattern3: пересечение вертикали (≥3 → хуже)',
+      isOptimal: crossings < 3,
+    },
   ];
 }
 
@@ -227,24 +324,42 @@ export function extractBfPCAPatterns(xs: number[], ys: number[]): BfPCAPattern[]
  * Диагностика отклонения по метрикам.
  * Использует SRD из Frontiers 2023: SRD горизонтали 4см turnover /6cm catch.
  */
-export function diagnoseBarPathFromMetrics(metrics: BarPathMetrics | null, lift: string): { deviation: BarPathDeviationPro | null; severity: 'ok' | 'warn' | 'critical'; text: string } {
+export function diagnoseBarPathFromMetrics(
+  metrics: BarPathMetrics | null,
+  lift: string,
+): { deviation: BarPathDeviationPro | null; severity: 'ok' | 'warn' | 'critical'; text: string } {
   if (!metrics) return { deviation: null, severity: 'ok', text: 'Нет данных тяги' };
   const liftLow = lift.toLowerCase();
   const isOverhead = liftLow.includes('snatch') || liftLow.includes('jerk');
   // P6: петля — через единый канон SRD 4/6 (pro/bar-path-core, инклюзивный ≥4).
   const loop = barLoopFlag(metrics.xLoop);
-  if (loop === 'crit') return { deviation: 'loop', severity: 'critical', text: `Петля ${metrics.xLoop}см >6см SRD — критично` };
-  if (loop === 'warn') return { deviation: 'loop', severity: 'warn', text: `Петля ${metrics.xLoop}см ≥4см — требует внимания` };
-  if (metrics.vMax > 0 && metrics.vMax < 1.5 && isOverhead) return { deviation: 'early_pull', severity: 'warn', text: `Низкая пиковая скорость ${metrics.vMax} м/с — ранний срыв или недовзрыв` };
-  if (metrics.yMax > 0 && metrics.yMax < 5) return { deviation: 'soft_lockout', severity: 'warn', text: 'Низкая высота бара — риск недокрута' };
-  return { deviation: null, severity: 'ok', text: `Траектория ${metrics.trajectoryType} в допуске (${metrics.xLoop}см)` };
+  if (loop === 'crit')
+    return { deviation: 'loop', severity: 'critical', text: `Петля ${metrics.xLoop}см >6см SRD — критично` };
+  if (loop === 'warn')
+    return { deviation: 'loop', severity: 'warn', text: `Петля ${metrics.xLoop}см ≥4см — требует внимания` };
+  if (metrics.vMax > 0 && metrics.vMax < 1.5 && isOverhead)
+    return {
+      deviation: 'early_pull',
+      severity: 'warn',
+      text: `Низкая пиковая скорость ${metrics.vMax} м/с — ранний срыв или недовзрыв`,
+    };
+  if (metrics.yMax > 0 && metrics.yMax < 5)
+    return { deviation: 'soft_lockout', severity: 'warn', text: 'Низкая высота бара — риск недокрута' };
+  return {
+    deviation: null,
+    severity: 'ok',
+    text: `Траектория ${metrics.trajectoryType} в допуске (${metrics.xLoop}см)`,
+  };
 }
 
 /**
  * Field-based reliability: SEM/SRD reference из Frontiers 2023
  * Возвращает, является ли изменение реальным ( > SRD )
  */
-export function isRealChange(deltaCm: number, phase: 'turnover' | 'catch' | 'first_pull' | 'second_pull' = 'catch'): boolean {
+export function isRealChange(
+  deltaCm: number,
+  phase: 'turnover' | 'catch' | 'first_pull' | 'second_pull' = 'catch',
+): boolean {
   const srd = phase === 'turnover' ? 4 : phase === 'catch' ? 6 : 3;
   return Math.abs(deltaCm) > srd;
 }

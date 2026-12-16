@@ -5,7 +5,7 @@
  * 20-кг правило заявки), Catalyst Athletics (Greg Everett, 2016) — opener/jumps,
  * Torokhtiy 92/97/102%, Sinclair 2024 + Robi.
  */
-import { calcSinclair, getIWFCategoryForAge, calcRobi } from './strength-sport-finalize.engine';
+import { calcSinclair, getIWFCategoryForAge } from './strength-sport-finalize.engine';
 export type WLStrategy = 'conservative' | 'balanced' | 'aggressive';
 
 export const WL_STRATEGY_PCT: Record<WLStrategy, { opener: number; second: number; third: number }> = {
@@ -313,11 +313,9 @@ export function buildWLMeetPlan(
   );
   const entryRuleWarning = rulesWarnings[0];
   let sinclair: number | undefined;
-  let robi: number | undefined;
   let category: string | undefined;
   if (opts?.bodyweight && opts.bodyweight > 30) {
     sinclair = calcSinclair(total, opts.bodyweight, opts.sex || 'male');
-    robi = calcRobi(total, opts.bodyweight, opts.sex || 'male');
     category = getIWFCategoryForAge(opts.bodyweight, opts.sex || 'male', opts.age);
   }
   return {
@@ -326,7 +324,6 @@ export function buildWLMeetPlan(
     cleanJerk: { ...cj, warmup: wlWarmupToOpener(cj.opener) },
     total,
     sinclair,
-    robi: robi as any,
     category,
     entryRuleWarning,
     rulesWarnings,

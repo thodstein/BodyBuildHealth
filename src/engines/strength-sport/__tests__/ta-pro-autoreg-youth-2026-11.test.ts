@@ -41,8 +41,10 @@ describe('авторегуляция (сводный слой)', () => {
   it('HRV dangerous — high и advisory-оговорка', () => {
     const r = buildAutoregulation({ hrv: { zone: 'dangerous' } })!;
     expect(r.level).toBe('high');
-    expect(r.advice.join(' ')).toContain('×0.85');
+    expect(r.advice.join(' ')).toContain('разгрузку');
     expect(r.advice.join(' ')).toContain('advisory');
+    expect(r.advice.join(' ')).toContain('не автоправка веса');
+    expect(r.advice.join(' ')).not.toContain('×0.85');
   });
 
   it('builder передаёт ACWR в план', () => {

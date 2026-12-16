@@ -1,0 +1,643 @@
+/**
+ * StrengthMeetDay.tsx — режим соревновательного дня «Старт» (P1-2).
+ *
+ * Обратный отсчёт разминки, таймер попытки 1:00/2:00 с последним вызовом 0:30,
+ * учёт 3+3 попыток good/no-lift, 2 изменения веса в карточке, подсказка
+ * следующего веса и экспорт протокола старта. Правила — IWF TCRR 2025
+ * §6.6.7-6.6.12 из strength-sport-ta-card.engine.ts; таймеры только помощник,
+ * решение судьи главнее.
+ */
+import React from 'react';
+import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
+import {
+  advanceMeetAttempt,
+  buildAttemptSheetText,
+  buildMeetDayPlan,
+  emptyMeetSession,
+  loadMeetSession,
+  markMeetResult,
+  meetTimerState,
+  meetTotalKg,
+  saveMeetSession,
+  setMeetAttemptWeight,
+  suggestNextMeetWeight,
+  type MeetAttemptState,
+  type MeetLift,
+  type MeetResult,
+  type MeetSessionState,
+} from '../../../engines/strength-sport/strength-sport-ta-meet-day.engine';
+import {
+  IWF_FINAL_CALL_SEC,
+  IWF_MAX_WEIGHT_CHANGES,
+  IWF_TIME_ALLOWANCE_FOLLOWING_SELF_SEC,
+  IWF_TIME_ALLOWANCE_SEC,
+} from '../../../engines/strength-sport/strength-sport-ta-card.engine';
+import { IWF_MIN_INCREMENT_KG } from '../../../engines/strength-sport/strength-sport-attempts.engine';
+import {
+  Badge,
+  BTN_SMALL,
+  ChipToggle,
+  COL,
+  HINT_SM,
+  InfoBanner,
+  INPUT,
+  ROW,
+  SectionCard,
+  TEXT_1,
+  TEXT_3,
+} from './StrengthUI';
+
+export interface StrengthMeetDayProps {
+  plan: StrengthSportPlan;
+  onClose?: () => void;
+}
+
+const SETUP_COUNTDOWN_DEFAULT_SEC = 90;
+
+const LIFT_TITLE: Record<MeetLift, string> = { snatch: 'Рывок', cleanJerk: 'Толчок' };
+const LIFT_WORD: Record<MeetLift, string> = { snatch: 'рывок', cleanJerk: 'толчок' };
+const RESULT_LABEL: Record<MeetResult, string> = { pending: 'ожидание', good: 'успех', no_lift: 'промах' };
+
+function mmss(totalSec: number): string {
+  const safe = Number.isFinite(totalSec) ? Math.max(0, Math.ceil(totalSec)) : 0;
+  return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
+}
+
+function normalizedAttempt(value: unknown): 0 | 1 | 2 {
+  const n = Math.trunc(Number(value));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return n >= 2 ? 2 : 1;
+}
+
+const GOOD_BTN_STYLE: React.CSSProperties = {
+  ...BTN_SMALL,
+  flex: '1 1 120px',
+  minHeight: 44,
+  background: 'rgba(48,209,88,0.16)',
+  border: '0.5px solid rgba(48,209,88,0.40)',
+  color: TEXT_1,
+};
+
+const NO_LIFT_BTN_STYLE: React.CSSProperties = {
+  ...BTN_SMALL,
+  flex: '1 1 120px',
+  minHeight: 44,
+  background: 'rgba(255,159,10,0.16)',
+  border: '0.5px solid rgba(255,159,10,0.40)',
+  color: TEXT_1,
+};
+
+export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose }) => {
+  const planId = plan?.id;
+  const [state, setState] = React.useState<MeetSessionState>(() => loadMeetSession(plan.id) ?? emptyMeetSession(plan));
+  const [weightWarning, setWeightWarning] = React.useState<string | null>(null);
+  const [draftErr, setDraftErr] = React.useState<string | null>(null);
+  const [drafts, setDrafts] = React.useState<Record<string, string>>({});
+  const [saveError, setSaveError] = React.useState(false);
+  const [setupRunning, setSetupRunning] = React.useState(false);
+
+  // Смена плана перезагружает сессию старта.
+  React.useEffect(() => {
+    setState(loadMeetSession(planId) ?? emptyMeetSession(plan));
+    setWeightWarning(null);
+    setDraftErr(null);
+    setDrafts({});
+    setSaveError(false);
+    setSetupRunning(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planId]);
+
+  const timerRunning = state.timerRunning === true;
+  const timerElapsedSec = Number.isFinite(state.timerElapsedSec) ? Math.max(0, state.timerElapsedSec as number) : 0;
+  const timer = meetTimerState(timerElapsedSec, { followingSelf: state.followingSelf === true });
+  const passedSignals = timer.signalsAtSec.filter((s) => s <= timerElapsedSec);
+  const changesUsed = Math.max(0, Math.min(IWF_MAX_WEIGHT_CHANGES, Math.trunc(Number(state.changesUsed) || 0)));
+  const setupSec = Number.isFinite(state.setupCountdownSec)
+    ? Math.max(0, Math.trunc(state.setupCountdownSec as number))
+    : SETUP_COUNTDOWN_DEFAULT_SEC;
+  const setupExpired = setupSec <= 0;
+
+  // Тик таймера попытки: 1 с; на нуле — остановка (без звука).
+  React.useEffect(() => {
+    if (!timerRunning) return;
+    const id = window.setInterval(() => {
+      setState((prev) => {
+        if (!prev || prev.timerRunning !== true) return prev;
+        const allowance = prev.followingSelf ? IWF_TIME_ALLOWANCE_FOLLOWING_SELF_SEC : IWF_TIME_ALLOWANCE_SEC;
+        const cur = Number.isFinite(prev.timerElapsedSec) ? Math.max(0, prev.timerElapsedSec as number) : 0;
+        if (cur >= allowance) {
+          const stopped: MeetSessionState = { ...prev, timerElapsedSec: allowance, timerRunning: false };
+          saveMeetSession(stopped);
+          return stopped;
+        }
+        const nextElapsed = cur + 1;
+        const next: MeetSessionState =
+          nextElapsed >= allowance
+            ? { ...prev, timerElapsedSec: allowance, timerRunning: false }
+            : { ...prev, timerElapsedSec: nextElapsed };
+        saveMeetSession(next);
+        return next;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [timerRunning]);
+
+  // Тик обратного отсчёта разминки (локальный запуск, значение — в state/localStorage).
+  React.useEffect(() => {
+    if (!setupRunning) return;
+    if (setupExpired) {
+      setSetupRunning(false);
+      return;
+    }
+    const id = window.setInterval(() => {
+      setState((prev) => {
+        if (!prev) return prev;
+        const cur = Number.isFinite(prev.setupCountdownSec)
+          ? Math.max(0, Math.trunc(prev.setupCountdownSec as number))
+          : SETUP_COUNTDOWN_DEFAULT_SEC;
+        if (cur <= 0) return prev;
+        const next: MeetSessionState = { ...prev, setupCountdownSec: Math.max(0, cur - 1) };
+        saveMeetSession(next);
+        return next;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [setupRunning, setupExpired]);
+
+  const currentLift: MeetLift = state.currentLift === 'cleanJerk' ? 'cleanJerk' : 'snatch';
+  const currentAttemptIdx = normalizedAttempt(state.currentAttempt);
+
+  const meetDayPlan = buildMeetDayPlan({
+    snatchOpener: state.snatch[0]?.weightKg ?? 0,
+    cleanJerkOpener: state.cleanJerk[0]?.weightKg ?? 0,
+    flightSize: undefined,
+    strategy: plan.wlMeetPlan?.strategy,
+  });
+
+  const setSession = (next: MeetSessionState) => {
+    setState(next);
+    setSaveError(!saveMeetSession(next));
+  };
+
+  const startSetup = () => {
+    if (setupExpired) {
+      setSession({ ...state, setupCountdownSec: SETUP_COUNTDOWN_DEFAULT_SEC });
+    }
+    setSetupRunning(true);
+  };
+  const pauseSetup = () => setSetupRunning(false);
+  const resetSetup = () => {
+    setSetupRunning(false);
+    setSession({ ...state, setupCountdownSec: SETUP_COUNTDOWN_DEFAULT_SEC });
+  };
+
+  const startTimer = () => {
+    const allowance = state.followingSelf ? IWF_TIME_ALLOWANCE_FOLLOWING_SELF_SEC : IWF_TIME_ALLOWANCE_SEC;
+    const base = timerElapsedSec >= allowance ? 0 : timerElapsedSec;
+    setSession({ ...state, timerRunning: true, timerElapsedSec: base });
+  };
+  const pauseTimer = () => {
+    if (!timerRunning) return;
+    setSession({ ...state, timerRunning: false });
+  };
+  const resetTimer = () => setSession({ ...state, timerRunning: false, timerElapsedSec: 0, declaredWithin30s: false });
+
+  const setAllowanceMode = (followingSelf: boolean) => {
+    if ((state.followingSelf === true) === followingSelf) return;
+    // Смена 1:00↔2:00 сбрасывает декларацию ≤30 с: её нужно подтвердить заново.
+    setSession({ ...state, followingSelf, declaredWithin30s: false });
+  };
+
+  const setDeclaredWithin30s = (declared: boolean) => {
+    if ((state.declaredWithin30s === true) === declared) return;
+    setSession({ ...state, declaredWithin30s: declared });
+  };
+
+  const clearDraft = (key: string) => {
+    setDrafts((prev) => {
+      if (!(key in prev)) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
+  /** Коммит веса попытки из черновика — только на blur/Enter, не на каждый символ. */
+  const commitWeight = (lift: MeetLift, idx: number) => {
+    const key = `${lift}:${idx}`;
+    if (!(key in drafts)) return;
+    const raw = String(drafts[key] ?? '')
+      .trim()
+      .replace(',', '.');
+    const newKg = raw === '' ? NaN : Number(raw);
+    if (!Number.isFinite(newKg)) {
+      setDraftErr('Введите вес числом');
+      setWeightWarning(null);
+      clearDraft(key);
+      return;
+    }
+    const list = Array.isArray(state[lift]) ? state[lift] : [];
+    const current = list[idx];
+    if (!current || newKg === current.weightKg) {
+      setDraftErr(null);
+      clearDraft(key);
+      return;
+    }
+    const res = setMeetAttemptWeight(state, lift, idx, newKg, {
+      timerStarted: state.timerRunning === true || (Number(state.timerElapsedSec) || 0) > 0,
+      declaredWithin30s: state.declaredWithin30s,
+    });
+    clearDraft(key);
+    if (!res.ok) {
+      setDraftErr(null);
+      setWeightWarning(res.warning ?? 'Изменение веса отклонено (IWF TCRR 2025 §6.6.10/6.6.12).');
+      return;
+    }
+    setWeightWarning(null);
+    setDraftErr(null);
+    if (res.state !== state) setSession(res.state);
+  };
+
+  const handleResult = (lift: MeetLift, idx: number, result: 'good' | 'no_lift') => {
+    const list = Array.isArray(state[lift]) ? state[lift] : [];
+    const currentResult = list[idx]?.result;
+    let next: MeetSessionState;
+    if (currentResult === result) {
+      // Повторный клик по активному исходу — сброс в ожидание без авто-перехода.
+      next = markMeetResult(state, lift, idx, 'pending');
+    } else {
+      const marked = markMeetResult(state, lift, idx, result);
+      next = lift === currentLift && idx === currentAttemptIdx ? advanceMeetAttempt(marked) : marked;
+    }
+    if (next === state) return;
+    setSession(next);
+    setWeightWarning(null);
+    setDraftErr(null);
+  };
+
+  const protocolText = buildAttemptSheetText(state, { athlete: state.athlete, date: state.date });
+  const copyProtocol = () => {
+    try {
+      const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
+      if (clipboard?.writeText) {
+        const p = clipboard.writeText(protocolText);
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch {
+      // Превью протокола всегда в DOM — текст можно скопировать вручную.
+    }
+  };
+
+  return (
+    <div data-ss="meet-day" style={{ ...COL, gap: 10 }}>
+      {saveError && (
+        <InfoBanner tone="warn">
+          <span data-meet-save-error>
+            ⚠ Не сохранено локально (квота/приватный режим) — запись пропадёт после перезагрузки
+          </span>
+        </InfoBanner>
+      )}
+      <SectionCard
+        icon="🏁"
+        title="Соревновательный день"
+        subtitle="Старт: таймеры, попытки 3+3, разминка"
+        right={
+          onClose ? (
+            <button type="button" onClick={onClose} style={BTN_SMALL}>
+              Закрыть
+            </button>
+          ) : undefined
+        }
+      >
+        <div style={{ ...ROW, justifyContent: 'space-between' }}>
+          <span
+            style={{ fontSize: 12, fontWeight: 700, color: TEXT_3, textTransform: 'uppercase', letterSpacing: 0.6 }}
+          >
+            Тотал
+          </span>
+          <span
+            data-meet-total
+            style={{ fontSize: 30, fontWeight: 800, color: TEXT_1, fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}
+          >
+            {meetTotalKg(state)} кг
+          </span>
+        </div>
+        <div style={{ ...ROW, justifyContent: 'space-between' }}>
+          <span data-meet-changes style={{ fontSize: 13, fontWeight: 600, color: TEXT_1 }}>
+            Изменения веса: {changesUsed}/{IWF_MAX_WEIGHT_CHANGES}
+          </span>
+          <Badge>
+            Текущая: {LIFT_TITLE[currentLift]} {currentAttemptIdx + 1}
+          </Badge>
+        </div>
+      </SectionCard>
+
+      <SectionCard icon="⏳" title="Обратный отсчёт разминки" subtitle="До выхода на помост">
+        <div style={{ ...ROW, gap: 10 }}>
+          <span
+            data-setup-countdown
+            style={{
+              fontSize: 36,
+              fontWeight: 800,
+              color: TEXT_1,
+              fontVariantNumeric: 'tabular-nums',
+              minWidth: 104,
+              lineHeight: 1,
+            }}
+          >
+            {mmss(setupSec)}
+          </span>
+          <button type="button" onClick={startSetup} style={BTN_SMALL}>
+            Старт
+          </button>
+          <button type="button" onClick={pauseSetup} style={BTN_SMALL}>
+            Пауза
+          </button>
+          <button type="button" onClick={resetSetup} style={BTN_SMALL}>
+            Сброс
+          </button>
+        </div>
+        <div style={HINT_SM}>
+          Значение по умолчанию — {SETUP_COUNTDOWN_DEFAULT_SEC} с; это ориентир разминки, не правило IWF. Отсчёт
+          сохраняется на устройстве.
+        </div>
+      </SectionCard>
+
+      <SectionCard icon="⏱️" title="Таймер попытки" subtitle={`1:00 / 2:00 · последний вызов ${IWF_FINAL_CALL_SEC} с`}>
+        <div style={{ ...ROW, gap: 8 }}>
+          <ChipToggle active={state.followingSelf !== true} onClick={() => setAllowanceMode(false)} ariaLabel="1:00">
+            1:00
+          </ChipToggle>
+          <ChipToggle active={state.followingSelf === true} onClick={() => setAllowanceMode(true)} ariaLabel="2:00">
+            2:00
+          </ChipToggle>
+        </div>
+        {state.followingSelf === true && (
+          <div data-meet-declaration style={{ ...COL, gap: 4 }}>
+            <span style={HINT_SM}>Декларация в первые 30 с 2-минутного подхода (TCRR 6.6.12):</span>
+            <div style={{ ...ROW, gap: 8 }}>
+              <ChipToggle
+                active={state.declaredWithin30s === true}
+                onClick={() => setDeclaredWithin30s(true)}
+                ariaLabel="Декларация ≤30 с: да"
+              >
+                Декларация ≤30 с: да
+              </ChipToggle>
+              <ChipToggle
+                active={state.declaredWithin30s !== true}
+                onClick={() => setDeclaredWithin30s(false)}
+                ariaLabel="Декларация ≤30 с: нет"
+              >
+                Декларация ≤30 с: нет
+              </ChipToggle>
+            </div>
+          </div>
+        )}
+        <div style={{ ...ROW, gap: 10 }}>
+          <span
+            data-meet-timer
+            style={{
+              fontSize: 46,
+              fontWeight: 800,
+              color: TEXT_1,
+              fontVariantNumeric: 'tabular-nums',
+              letterSpacing: -1,
+              lineHeight: 1,
+              minWidth: 128,
+            }}
+          >
+            {timer.label}
+          </span>
+          <button type="button" onClick={startTimer} style={BTN_SMALL}>
+            Старт
+          </button>
+          <button type="button" onClick={pauseTimer} style={BTN_SMALL}>
+            Пауза
+          </button>
+          <button type="button" onClick={resetTimer} style={BTN_SMALL}>
+            Сброс
+          </button>
+        </div>
+        {timer.expired ? (
+          <InfoBanner tone="warn">Время вышло — таймер остановлен.</InfoBanner>
+        ) : timer.isFinalCall ? (
+          <InfoBanner tone="warn">Последний вызов — {timer.finalCallSec} с</InfoBanner>
+        ) : null}
+        {passedSignals.length > 0 && (
+          <div data-meet-signals-passed style={{ ...ROW, gap: 6 }}>
+            {passedSignals.map((s) => (
+              <span key={s} data-meet-signal={s}>
+                <Badge color="#FF9F0A" bg="rgba(255,159,10,0.14)" border="rgba(255,159,10,0.32)">
+                  Сигнал {s} с
+                </Badge>
+              </span>
+            ))}
+          </div>
+        )}
+        <div data-meet-signals style={HINT_SM}>
+          Сигналы: {timer.signalsAtSec.map((s) => mmss(s)).join(' · ') || '—'} · следующий:{' '}
+          {timer.nextSignalInSec != null ? mmss(timer.nextSignalInSec) : '—'}
+        </div>
+        <div style={HINT_SM}>
+          Осталось {mmss(timer.remainingSec)} из {mmss(timer.allowanceSec)} ·{' '}
+          {state.followingSelf === true ? '2 мин — два подхода подряд' : '1 мин — один подход'}
+        </div>
+      </SectionCard>
+
+      <SectionCard icon="🏋️" title="Попытки 3+3" subtitle="Good / No-lift · подсказка следующего веса">
+        {(weightWarning || draftErr) && (
+          <InfoBanner tone="warn">
+            <span data-meet-warning>{draftErr ?? weightWarning}</span>
+          </InfoBanner>
+        )}
+        {(['snatch', 'cleanJerk'] as MeetLift[]).map((lift) => {
+          const list = Array.isArray(state[lift]) ? state[lift] : [];
+          return (
+            <div key={lift} data-meet-lift={lift} style={{ ...COL, gap: 6 }}>
+              <div style={{ ...ROW, justifyContent: 'space-between' }}>
+                <span style={{ fontSize: 15, fontWeight: 800, color: TEXT_1 }}>{LIFT_TITLE[lift]}</span>
+                <span style={HINT_SM}>3 попытки</span>
+              </div>
+              {[0, 1, 2].map((idx) => {
+                const attempt: MeetAttemptState = list[idx] ?? { weightKg: 0, result: 'pending' };
+                const isCurrent = currentLift === lift && currentAttemptIdx === idx;
+                const prev = idx > 0 ? list[idx - 1] : undefined;
+                const prevResolved = idx > 0 && !!prev && prev.result !== 'pending';
+                const showHint = idx > 0 && (prevResolved || isCurrent);
+                const hintKg = idx > 0 ? suggestNextMeetWeight(state, lift, idx) : null;
+                const hintNote =
+                  prev?.result === 'good'
+                    ? ' (+1 кг после успеха)'
+                    : prev?.result === 'no_lift'
+                      ? idx === 2
+                        ? ' (третья не выше второй — повтор веса)'
+                        : ' (повтор веса после промаха)'
+                      : '';
+                return (
+                  <div
+                    key={idx}
+                    data-meet-attempt={`${lift}-${idx + 1}`}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                      padding: '8px 10px',
+                      borderRadius: 12,
+                      border: `0.5px solid ${isCurrent ? 'rgba(0,230,138,0.42)' : 'rgba(255,255,255,0.08)'}`,
+                      background: isCurrent ? 'rgba(0,230,138,0.06)' : 'rgba(255,255,255,0.02)',
+                    }}
+                  >
+                    <div style={{ ...ROW, gap: 8 }}>
+                      <span style={{ fontSize: 13, fontWeight: 800, color: TEXT_3, minWidth: 14 }}>{idx + 1}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        step={IWF_MIN_INCREMENT_KG}
+                        enterKeyHint="done"
+                        value={drafts[`${lift}:${idx}`] ?? String(attempt.weightKg)}
+                        aria-label={`Вес: ${LIFT_WORD[lift]} ${idx + 1}`}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setDraftErr(null);
+                          setDrafts((prev) => ({ ...prev, [`${lift}:${idx}`]: v }));
+                        }}
+                        onBlur={() => commitWeight(lift, idx)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            const el = e.currentTarget as HTMLInputElement;
+                            if (typeof document !== 'undefined' && document.activeElement === el) el.blur();
+                            else commitWeight(lift, idx);
+                          }
+                        }}
+                        style={{
+                          ...INPUT,
+                          width: 96,
+                          minWidth: 96,
+                          minHeight: 44,
+                          padding: '10px 10px',
+                          fontSize: 16,
+                          textAlign: 'center',
+                        }}
+                      />
+                      <span style={{ fontSize: 12, color: TEXT_3 }}>кг</span>
+                      <Badge
+                        color={
+                          attempt.result === 'good' ? '#30D158' : attempt.result === 'no_lift' ? '#FF9F0A' : TEXT_3
+                        }
+                      >
+                        {RESULT_LABEL[attempt.result] ?? 'ожидание'}
+                      </Badge>
+                    </div>
+                    <div style={{ ...ROW, gap: 8 }}>
+                      <button
+                        type="button"
+                        aria-label={`Good: ${LIFT_WORD[lift]} ${idx + 1}`}
+                        aria-pressed={attempt.result === 'good'}
+                        onClick={() => handleResult(lift, idx, 'good')}
+                        style={GOOD_BTN_STYLE}
+                      >
+                        ✓ Good
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`No-lift: ${LIFT_WORD[lift]} ${idx + 1}`}
+                        aria-pressed={attempt.result === 'no_lift'}
+                        onClick={() => handleResult(lift, idx, 'no_lift')}
+                        style={NO_LIFT_BTN_STYLE}
+                      >
+                        ✗ No-lift
+                      </button>
+                    </div>
+                    {showHint && hintKg != null && (
+                      <div data-meet-hint={`${lift}-${idx + 1}`} style={HINT_SM}>
+                        Подсказка следующего веса: {hintKg} кг{hintNote}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </SectionCard>
+
+      <SectionCard icon="📋" title="Warm-up room / таймлайн" subtitle="Разминка до opener и окно попытки">
+        <div style={{ ...COL, gap: 8 }}>
+          {[
+            {
+              lift: 'snatch' as MeetLift,
+              label: 'Рывок',
+              opener: state.snatch[0]?.weightKg ?? 0,
+              steps: meetDayPlan.snatch,
+            },
+            {
+              lift: 'cleanJerk' as MeetLift,
+              label: 'Толчок',
+              opener: state.cleanJerk[0]?.weightKg ?? 0,
+              steps: meetDayPlan.cleanJerk,
+            },
+          ].map((block) => (
+            <div key={block.lift} data-meet-timeline={block.lift} style={{ ...COL, gap: 3 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: TEXT_1 }}>
+                {block.label}: opener {block.opener} кг
+              </div>
+              {block.steps.length === 0 ? (
+                <div style={HINT_SM}>Нет opener — таймлайн появится после ввода веса первой попытки.</div>
+              ) : (
+                block.steps.map((s, i) => (
+                  <div key={i} style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}>
+                    −{s.minutesBefore} мин · {s.activity}
+                    {s.weight != null ? ` · ${s.weight}кг×${s.reps ?? 1}` : ''}
+                  </div>
+                ))
+              )}
+            </div>
+          ))}
+          <div style={HINT_SM}>
+            Окно попытки: {meetDayPlan.attemptWindowMin != null ? `${meetDayPlan.attemptWindowMin} мин (оценка)` : '—'}{' '}
+            · два подхода подряд: {meetDayPlan.followingSelfMin} мин
+          </div>
+          {meetDayPlan.notes.map((note, i) => (
+            <div key={i} style={HINT_SM}>
+              • {note}
+            </div>
+          ))}
+          <div style={HINT_SM}>Источник: {meetDayPlan.source}</div>
+        </div>
+      </SectionCard>
+
+      <SectionCard icon="📤" title="Протокол старта" subtitle="Attempt sheet — копирование и превью">
+        <div style={ROW}>
+          <button type="button" onClick={copyProtocol} style={BTN_SMALL}>
+            Копировать протокол старта
+          </button>
+        </div>
+        <pre
+          data-meet-protocol
+          style={{
+            margin: 0,
+            whiteSpace: 'pre-wrap',
+            wordBreak: 'break-word',
+            fontSize: 11,
+            lineHeight: 1.5,
+            color: TEXT_1,
+            background: 'rgba(58,58,60,0.55)',
+            border: '0.5px solid rgba(255,255,255,0.10)',
+            borderRadius: 10,
+            padding: '10px 12px',
+            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+          }}
+        >
+          {protocolText}
+        </pre>
+      </SectionCard>
+
+      <InfoBanner tone="info">
+        {`IWF TCRR 2025 §6.6.7–6.6.12: ${IWF_TIME_ALLOWANCE_SEC / 60} мин (${IWF_TIME_ALLOWANCE_FOLLOWING_SELF_SEC / 60} мин при двух подходах подряд), последний вызов за ${IWF_FINAL_CALL_SEC} с, ${IWF_MAX_WEIGHT_CHANGES} изменения в карточке; таймеры — помощник, решение судьи главнее; 20-кг правило и шаг ${IWF_MIN_INCREMENT_KG} кг.`}
+      </InfoBanner>
+    </div>
+  );
+};
+
+export default StrengthMeetDay;

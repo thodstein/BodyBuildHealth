@@ -16,8 +16,21 @@ import {
   type GAMXVariantId,
 } from '../../../engines/strength-sport/strength-sport-gamx.engine';
 import { SectionCard, Badge, InfoBanner, Highlight, TEXT_3, CHIP, CHIP_ACTIVE } from './StrengthUI';
+import {
+  TA_CALC_AVAILABILITY,
+  reverseCalcFor,
+  type CalcId,
+} from '../../../engines/strength-sport/strength-sport-calc.engine';
 
 type Props = { plan: StrengthSportPlan | null };
+
+type RevSystem = 'gamx' | 'sinclair' | 'qpoints' | 'qmasters';
+const REV_SYSTEMS: Array<{ id: RevSystem; label: string }> = [
+  { id: 'gamx', label: 'GAMX' },
+  { id: 'sinclair', label: 'Sinclair' },
+  { id: 'qpoints', label: 'Q-Points' },
+  { id: 'qmasters', label: 'Q-Masters' },
+];
 
 const BUTTON_LABEL: Record<GAMXVariantId, string> = {
   senior: 'senior',
@@ -48,6 +61,8 @@ export const TaGamxCard: React.FC<Props> = ({ plan }) => {
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState(false);
   const reqRef = React.useRef(0);
+  const [revSystem, setRevSystem] = React.useState<RevSystem>('gamx');
+  const [revTarget, setRevTarget] = React.useState('');
 
   const planKey = `${plan?.id ?? ''}|${total}|${bw ?? ''}|${age ?? ''}|${sex ?? ''}`;
   React.useEffect(() => {
@@ -199,6 +214,98 @@ export const TaGamxCard: React.FC<Props> = ({ plan }) => {
         <div style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.4 }}>
           {variant === 'senior' ? GAMX_SOURCE : GAMX_AGE_GROUP_SOURCE}
         </div>
+
+        {(() => {
+          const targetNum = Number(String(revTarget).replace(',', '.'));
+          const valid = Number.isFinite(targetNum) && targetNum > 0;
+          const res = valid
+            ? reverseCalcFor(
+                revSystem as CalcId,
+                targetNum,
+                bw as number,
+                sex ?? 'male',
+                hasAge ? (age as number) : null,
+              )
+            : null;
+          const totalText = !valid ? '—' : res?.totalKg != null ? `${res.totalKg} кг` : 'нет данных';
+          const achievedText = !valid ? '—' : res?.achievedScore != null ? fmtScore(res.achievedScore) : '—';
+          const unavailable = TA_CALC_AVAILABILITY.filter((c) => c.status === 'unavailable');
+          return (
+            <div
+              data-ss="reverse-calc"
+              style={{
+                marginTop: 10,
+                paddingTop: 8,
+                borderTop: '0.5px solid rgba(84,84,88,0.30)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+              }}
+            >
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>
+                Обратный расчёт тотала под целевую оценку
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Система оценки">
+                {REV_SYSTEMS.map((s) => {
+                  const active = revSystem === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      aria-pressed={active}
+                      data-rev-system={s.id}
+                      onClick={() => setRevSystem(s.id)}
+                      style={active ? CHIP_ACTIVE : CHIP}
+                    >
+                      {s.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: TEXT_3 }}>
+                Целевая оценка
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step={1}
+                  value={revTarget}
+                  onChange={(e) => setRevTarget(e.target.value)}
+                  aria-label="Целевая оценка"
+                  style={{
+                    minHeight: 44,
+                    width: 120,
+                    borderRadius: 10,
+                    border: '0.5px solid rgba(84,84,88,0.40)',
+                    background: 'rgba(255,255,255,0.06)',
+                    color: '#fff',
+                    padding: '8px 10px',
+                    fontSize: 14,
+                  }}
+                />
+              </label>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <Badge>
+                  тотал под цель{' '}
+                  <Highlight color="#f59e0b">
+                    <span data-reverse-total>{totalText}</span>
+                  </Highlight>
+                </Badge>
+                <Badge>
+                  проверка оценки <Highlight>{achievedText}</Highlight>
+                </Badge>
+              </div>
+              {valid && res?.note && <div style={{ fontSize: 11, color: TEXT_3 }}>{res.note}</div>}
+              <div style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.4 }}>
+                {unavailable.map((u) => `${u.label}: нет данных`).join(' · ')}.
+              </div>
+              <div style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.4 }}>
+                Обратный расчёт — математика поверх проверенных прямых формул (Sinclair 2025–2028, Q-Points MSSE 2023,
+                Q-Masters IMWA 2025, GAMX IWF 22.04.2026); масса {bw} кг, пол {sex === 'female' ? 'жен' : 'муж'}.
+              </div>
+            </div>
+          );
+        })()}
       </SectionCard>
     </div>
   );

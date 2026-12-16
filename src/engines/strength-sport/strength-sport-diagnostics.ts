@@ -25,14 +25,51 @@ export const BAR_PATH_CORRECTION: Record<BarPathDeviation, string[]> = {
   soft_lockout: ['push_jerk', 'split_jerk', 'jerk_recovery'],
 };
 
-export function diagnoseBarPath(lift: string, deviation: BarPathDeviation): { weak: WLWeakPoint | null; corrections: string[] } {
+export function diagnoseBarPath(
+  lift: string,
+  deviation: BarPathDeviation,
+): { weak: WLWeakPoint | null; corrections: string[] } {
   const map: Record<string, Record<BarPathDeviation, WLWeakPoint>> = {
-    snatch: { forward: 'snatch_mid', backward: 'snatch_off_floor', loop: 'snatch_pull_under', early_pull: 'snatch_mid', soft_lockout: 'snatch_catch' },
-    clean: { forward: 'clean_mid', backward: 'clean_off_floor', loop: 'clean_catch', early_pull: 'clean_mid', soft_lockout: 'clean_catch' },
-    jerk: { forward: 'jerk_drive', backward: 'jerk_dip', loop: 'jerk_lockout', early_pull: 'jerk_dip', soft_lockout: 'jerk_lockout' },
-    squat: { forward: 'squat_mid', backward: 'squat_bottom', loop: 'squat_mid', early_pull: 'squat_bottom', soft_lockout: 'squat_mid' },
+    snatch: {
+      forward: 'snatch_mid',
+      backward: 'snatch_off_floor',
+      loop: 'snatch_pull_under',
+      early_pull: 'snatch_mid',
+      soft_lockout: 'snatch_catch',
+    },
+    clean: {
+      forward: 'clean_mid',
+      backward: 'clean_off_floor',
+      loop: 'clean_catch',
+      early_pull: 'clean_mid',
+      soft_lockout: 'clean_catch',
+    },
+    jerk: {
+      forward: 'jerk_drive',
+      backward: 'jerk_dip',
+      loop: 'jerk_lockout',
+      early_pull: 'jerk_dip',
+      soft_lockout: 'jerk_lockout',
+    },
+    squat: {
+      forward: 'squat_mid',
+      backward: 'squat_bottom',
+      loop: 'squat_mid',
+      early_pull: 'squat_bottom',
+      soft_lockout: 'squat_mid',
+    },
   };
-  const key = lift.toLowerCase().includes('snatch') ? 'snatch' : lift.toLowerCase().includes('clean') || lift.toLowerCase().includes('jerk') ? (lift.includes('jerk') ? 'jerk' : 'clean') : lift.toLowerCase().includes('squat') ? 'squat' : 'snatch';
+  const low = String(lift || '').toLowerCase();
+  const key =
+    low.includes('snatch') || low.includes('рыв')
+      ? 'snatch'
+      : low.includes('jerk') || low.includes('толч')
+        ? 'jerk'
+        : low.includes('clean') || low.includes('взят')
+          ? 'clean'
+          : low.includes('squat') || low.includes('присед')
+            ? 'squat'
+            : 'snatch';
   const table = map[key];
   const weak = table ? table[deviation] : null;
   return { weak: weak as WLWeakPoint | null, corrections: BAR_PATH_CORRECTION[deviation] || [] };

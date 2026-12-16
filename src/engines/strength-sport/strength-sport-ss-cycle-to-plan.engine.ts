@@ -14,7 +14,7 @@
 import { getSSCycleById } from '../../data/ss-cycles/ss-cycle-index';
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec } from '../../data/ss-cycles/ss-types';
 import { mondayOfIso } from '../../core/local-date';
-import { basePmFor, isOly, isStrong, gentleFactor } from './strength-sport-pool.engine';
+import { basePmFor, isOly, isStrong, gentleFactor, usedPlaceholderKeysForPlan } from './strength-sport-pool.engine';
 import { rirForWeek, phaseForWeek, pmForWeek } from './strength-sport-progression';
 import { tempoForSS, restForSS } from './strength-sport-loading';
 import { warmupRampFor } from './strength-sport-warmup';
@@ -48,6 +48,7 @@ import {
   buildWeightCutProtocolSS,
   weightCutVolumeMultiplierSS,
   validateWeightCutProtocolSS,
+  WEIGHT_CUT_DISCLAIMER,
 } from './strength-sport-weight-cut.engine';
 import { sessionDateFor, daysUntil } from './strength-sport-ta-dates.engine';
 import { assessBeginnerReadiness } from './strength-sport-ta-readiness.engine';
@@ -291,46 +292,6 @@ function pctFromWeight(weight: number, base: number): number | null {
   return Math.round((Number(weight) / Number(base)) * 100);
 }
 
-// Семейство ПМ, от которого basePmFor считает вес. Нужно только для честного
-// предупреждения: раньше пустой/битый workMax молча давал 60/80/100/120 кг.
-function workMaxFamilyFor(id: string): { label: string; keys: string[] } {
-  if (id === 'snatch_pull' || id.includes('snatch') || id === 'overhead_squat_v2')
-    return { label: 'рывок', keys: ['snatch'] };
-  if (id === 'pause_pull' || id === 'deficit_pull') return { label: 'становая', keys: ['deadlift'] };
-  if (id === 'front_squat' || id === 'front_squat_clean_grip')
-    return { label: 'фронт-присед', keys: ['frontSquat', 'backSquat'] };
-  if (id.includes('clean') || id.includes('jerk'))
-    return { label: 'толчок', keys: ['cleanJerk', 'clean', 'frontSquat'] };
-  if (id.includes('pull') && /clean|deficit|pause/.test(id)) return { label: 'становая', keys: ['deadlift'] };
-  if (id.includes('squat')) return { label: 'присед', keys: ['backSquat', 'frontSquat'] };
-  if (id === 'yoke_walk') return { label: 'йок', keys: ['yokeWalk', 'deadlift'] };
-  if (id === 'frame_carry') return { label: 'переноски', keys: ['frameCarry', 'farmersWalk', 'deadlift'] };
-  if (id === 'husafell_carry') return { label: 'переноски', keys: ['husafellCarry', 'farmersWalk', 'deadlift'] };
-  if (['farmers_walk_heavy', 'zercher_carry', 'sandbag_carry', 'conan_wheel', 'shield_carry', 'duck_walk'].includes(id))
-    return { label: 'переноски', keys: ['farmersWalk', 'frameCarry', 'deadlift'] };
-  if (['atlas_stone_load', 'atlas_stone_over_bar', 'natural_stone_shoulder', 'stone_lift'].includes(id))
-    return { label: 'камень', keys: ['atlasStone', 'deadlift'] };
-  if (['sandbag_shoulder', 'sandbag_load', 'sandbag_over_bar', 'keg_over_bar', 'keg_load'].includes(id))
-    return { label: 'мешок', keys: ['sandbagLoad', 'atlasStone', 'deadlift'] };
-  if (id === 'axle_deadlift') return { label: 'становая (аксель)', keys: ['axleDeadlift', 'deadlift'] };
-  if (id === 'car_deadlift_18' || id === 'car_deadlift_side')
-    return { label: 'становая (рама)', keys: ['carDeadlift', 'deadlift'] };
-  if (id === 'deadlift_max') return { label: 'становая (макс)', keys: ['deadlift', 'axleDeadlift'] };
-  if (id === 'keg_toss' || id === 'sandbag_toss') return { label: 'бочка', keys: ['kegToss', 'atlasStone'] };
-  if (id === 'axle_press') return { label: 'ось-жим', keys: ['axlePress', 'logPress', 'overheadPress'] };
-  if (id === 'circus_db_press' || id === 'circus_db_medley')
-    return { label: 'цирк-гантель', keys: ['circusDbPress', 'logPress', 'overheadPress'] };
-  if (id === 'viking_press') return { label: 'викинг', keys: ['axlePress', 'logPress', 'overheadPress'] };
-  if (id === 'truck_pull' || id === 'arm_over_arm') return { label: 'становая', keys: ['deadlift'] };
-  if (id === 'bench_bar') return { label: 'жим', keys: ['bench', 'overheadPress'] };
-  if (id.includes('press') || id === 'bench_bar' || id === 'pin_press' || id.includes('jerk'))
-    return { label: 'жим', keys: ['overheadPress', 'bench', 'logPress'] };
-  if (id === 'tire_flip') return { label: 'покрышка', keys: ['tire', 'backSquat'] };
-  if (id.startsWith('sled')) return { label: 'сани', keys: ['sled', 'deadlift'] };
-  if (id.includes('deadlift') || id === 'rdl' || id === 'sumo_dl') return { label: 'становая', keys: ['deadlift'] };
-  return { label: 'присед', keys: ['backSquat'] };
-}
-
 // Явно размеченная mock-неделя: карточка строится из ФАКТИЧЕСКИХ заявок недели,
 // иначе при attemptsFromForecast/aggressive карточка (от attemptMax) расходилась с планом.
 // (mockMeetFromExplicitWeek — в strength-sport-ta-mock.engine: нужна и при refresh.)
@@ -549,7 +510,9 @@ export function buildSSCyclePlan(
   const wcLossKg: number | null = typeof (input as any).weightCutKg === 'number' ? (input as any).weightCutKg : null;
   let wcProto: any = null;
   try {
-    wcProto = wcProtoInput || (wcLossKg ? buildWeightCutProtocolSS(wcLossKg, { startWeightKg: bwForWc } as any) : null);
+    wcProto =
+      wcProtoInput ||
+      (wcLossKg ? buildWeightCutProtocolSS(wcLossKg, { startWeightKg: bwForWc, discipline: ssMode } as any) : null);
   } catch {
     wcProto = wcProtoInput || null;
   }
@@ -595,6 +558,7 @@ export function buildSSCyclePlan(
     }
     const loss = (wcProto as any).targetLossKg ?? wcLossKg ?? '?';
     rationale.push(`Весогонка: −${loss}кг (вода/Na/угли по протоколу, объём режется в adapt)`);
+    rationale.push(`⚠ Весогонка: ${WEIGHT_CUT_DISCLAIMER}`);
   }
   // Якорь к дате старта
   if (input.competitionDate) {
@@ -669,14 +633,9 @@ export function buildSSCyclePlan(
   let focusWeakNoted = false;
   const dateTaperOnTemplateTaperWeeks = new Set<number>();
   const explicitMockWeekNos = new Set<number>();
-  const missingBaseFamilies = new Set<string>();
   const exBase = new WeakMap<StrengthSportExercise, number>();
   let generatedMock: StrengthSportMockMeet | null = null;
   let generatedMockWeek: number | null = null;
-  const wmValid = (k: string): boolean => {
-    const n = Number((input.workMax as any)?.[k]);
-    return Number.isFinite(n) && n > 0;
-  };
   // Заявки/mock — от того же attemptMax, что и wlMeetPlan (учёт attemptsFromForecast).
   const strategy = ((input as any).contestStrategy || 'balanced') as WLStrategy;
   const forecastForAttempts =
@@ -761,11 +720,6 @@ export function buildSSCyclePlan(
         }
         const meta = exMeta(espec.id, espec.name, espec.group);
         const base = baseForExercise(espec, input.workMax || {});
-        // Пустой/битый ПМ не должен молча давать фиктивные 60/80/100/120 кг.
-        if (!espec.bodyweight && !(espec.base && wmValid(espec.base))) {
-          const fam = workMaxFamilyFor(espec.id);
-          if (!fam.keys.some(wmValid)) missingBaseFamilies.add(fam.label);
-        }
         const gentle = gentleFactor(espec.id, input.injuries as any);
         let workSets: StrengthSportSet[] = [];
         let totalSets = 0;
@@ -1298,10 +1252,14 @@ export function buildSSCyclePlan(
   }
 
   const maxSessionsPerWeek = weeksData.reduce((a, wk) => Math.max(a, wk.sessions.length), 0);
+  // Placeholder-ПМ — централизованно по фактически используемым упражнениям
+  // (тот же workMax, что уходит в plan.workMax), а не по самописной карте семейств.
+  const workMaxForUse = input.workMax || {};
+  const placeholderKeys = usedPlaceholderKeysForPlan(weeksData, workMaxForUse);
 
-  if (missingBaseFamilies.size) {
+  if (placeholderKeys.length) {
     warnings.push(
-      `ПМ не заданы/некорректны (${[...missingBaseFamilies].join(', ')}) — веса считаются от placeholder-базы 60/80/100/120 кг, а не от ваших максимумов. Заполните ПМ: иначе план не персональный.`,
+      `ПМ не заданы/некорректны (${placeholderKeys.join(', ')}) — веса считаются от placeholder-базы 60/80/100/120, а не от ваших максимумов. Заполните ПМ: иначе план не персональный.`,
     );
   }
   {
@@ -1346,6 +1304,7 @@ export function buildSSCyclePlan(
     // Фактическая частота плана (максимум сессий в неделе), а не верх вилки шаблона.
     daysPerWeek: maxSessionsPerWeek || Math.min(t.meta.sessionsPerWeekMax ?? t.meta.sessionsPerWeek, 6),
   };
+  if (wcProto) snap.weightCutProtocolSS = wcProto;
   const plan: StrengthSportPlan = {
     id: `ssc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     mode: ssMode as any,
@@ -1354,13 +1313,15 @@ export function buildSSCyclePlan(
     weeks,
     patternId: `cycle:${t.meta.id}`,
     weeksData,
-    workMax: input.workMax || {},
+    workMax: workMaxForUse,
     validation: { ok: errors.length === 0, warnings: [...new Set(warnings)], errors },
     rationale,
     inputSnapshot: snap,
     // Бюджет, с которым цикл собран: инъекция коррекций уважает его, а не уровень.
     weeklyBudget: budget,
+    usedPlaceholderWorkMax: placeholderKeys.length ? placeholderKeys : undefined,
   };
+  if (wcProto) (plan as any).weightCutProtocol = wcProto;
   // DUP / интенсив-техника поверх цикла — как в билдере (только adapt)
   const dupMode = (input as any).dupMode as string | undefined;
   const intensityTech = (input as any).intensityTech as string | undefined;
@@ -1511,6 +1472,7 @@ export function buildSSCyclePlan(
       sex: (input as any).sex,
       age: (input as any).age,
       entryTotalKg: (input as any).entryTotalKg,
+      weighInHours: wcProto?.weighInType === 'same_day_2h' ? 2 : undefined,
     });
     if (plan.wlMeetPlan?.rulesWarnings?.length) warnings.push(...plan.wlMeetPlan.rulesWarnings);
   }
@@ -1544,7 +1506,15 @@ export function buildSSCyclePlan(
   if (female) {
     for (const pr of female.prompts) rationale.push(`♀ ${pr}`);
     if (female.phasePolicy) rationale.push(`♀ Фазы: индивидуально (McNulty 2020; D'Souza 2026), не по календарю`);
-    if (phasePlan.note) rationale.push(phasePlan.note);
+    if (phasePlan.note) {
+      // Faithful не вызывает applyVolumePipeline: не обещаем снижение, которого нет.
+      if (mode === 'faithful' && phasePlan.pct > 0 && phasePlan.weeks.length) {
+        const label = /самочувств/i.test(phasePlan.note) ? 'Режим «по самочувствию»' : 'Календарь фаз';
+        rationale.push(`${label}: дословный цикл не меняет объём — снижение −${phasePlan.pct}% не применялось`);
+      } else {
+        rationale.push(phasePlan.note);
+      }
+    }
   }
   if (byLiftReport.length) {
     const names: Record<string, string> = { snatch: 'рывок', cleanJerk: 'толчок', squat: 'присед', pull: 'тяги' };

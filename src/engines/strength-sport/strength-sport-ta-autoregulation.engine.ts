@@ -2,13 +2,16 @@
  * strength-sport-ta-autoregulation.engine.ts — сводный слой авторегуляции ТА.
  *
  * Только СОБИРАЕТ уже существующие сигналы и объясняет, что билдер с ними сделал:
- * ACWR (зоны проекта), VBT-потеря скорости >20% (Pareja-Blanco 2017, PMID 27038416),
- * дневник e1RM −5%/28д, HRV (advisory; мета-анализ 2021, PMID 34639599).
+ * ACWR (эвристика проекта + сводка 21 д, PMID 33276325), VBT-потеря скорости >20%
+ * (Pareja-Blanco 2017, PMID 27038416; VL≤25% → 1RM, PMID 35038063), дневник e1RM −5%/28д
+ * (эвристика; VBT-прогноз 1RM рывка PMID 41710435), HRV (advisory; SR/MA PMID 34639599
+ * + наблюдения PMID 33383719, PMID 21273908).
  * Веса задним числом не меняет: срезы уже применены в builder/cycle, если данные
  * были переданы. HRV намеренно не является автоправкой веса.
  */
 
 import type { StrengthSportAutoregulationInfo } from './strength-sport.types';
+import { EVIDENCE_ACWR, EVIDENCE_E1RM, EVIDENCE_HRV, EVIDENCE_VBT20 } from './strength-sport-evidence';
 
 export interface TaAutoregulationInput {
   acwr?: { ratio: number; zone: string } | null;
@@ -18,7 +21,10 @@ export interface TaAutoregulationInput {
 }
 
 const SOURCE =
-  'ACWR/VBT/HRV — существующие пороги strength-sport (паритет builder); VBT 20% — Pareja-Blanco 2017 PMID 27038416; HRV — мета-анализ 2021 PMID 34639599 (advisory).';
+  'ACWR — правило билдера (эвристика), сводка нагрузки 21 д PMID 33276325 (наблюдательное); ' +
+  'VBT 20% — Pareja-Blanco 2017 PMID 27038416, VL≤25%→1RM PMID 35038063, низкий VL→прыжки/спринт PMID 36178597; ' +
+  'e1RM — тренд дневника (эвристика), VBT-прогноз 1RM рывка PMID 41710435; ' +
+  'HRV — SR/MA PMID 34639599 (выносливость) + наблюдения PMID 33383719 (n=12), PMID 21273908 (n=7), advisory.';
 
 export function buildAutoregulation(input: TaAutoregulationInput): StrengthSportAutoregulationInfo | null {
   const flags: string[] = [];
@@ -60,11 +66,15 @@ export function buildAutoregulation(input: TaAutoregulationInput): StrengthSport
   if (hrvZone === 'dangerous') {
     level = 'high';
     flags.push('HRV dangerous');
-    advice.push('HRV dangerous: вес ×0.85 — advisory, не автоправка (мета-анализ 2021).');
+    advice.push(
+      'HRV dangerous: рассмотрите разгрузку (объём/интенсивность ниже или RIR+1) — advisory, не автоправка веса (SR/MA 2021 + малые наблюдения; уровень низкий).',
+    );
   } else if (hrvZone === 'caution') {
     if (level === 'ok') level = 'caution';
     flags.push('HRV caution');
-    advice.push('HRV caution: вес ×0.94 — advisory.');
+    advice.push(
+      'HRV caution: рассмотрите небольшое снижение объёма или RIR+1 — advisory, не автоправка веса (уровень низкий).',
+    );
   }
 
   if (!flags.length) return null;
@@ -75,5 +85,11 @@ export function buildAutoregulation(input: TaAutoregulationInput): StrengthSport
     advice,
     note: 'Слой только советует: если эти данные переданы в сборку, билдер уже применил срезы. HRV — не автоправка веса.',
     source: SOURCE,
+    evidence: {
+      acwr: EVIDENCE_ACWR,
+      vbt: EVIDENCE_VBT20,
+      hrv: EVIDENCE_HRV,
+      e1rm: EVIDENCE_E1RM,
+    },
   };
 }
