@@ -478,7 +478,9 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
   } catch {
     cap = { platform: 'web', permission: 'unsupported', supported: false, background: false };
   }
-  const epoch = dueSyncEpoch;
+  // Каждый запуск получает своё поколение: отмена/новый синк меняет epoch,
+  // и этот запуск перестаёт иметь право писать tracked ids/планировать.
+  const epoch = ++dueSyncEpoch;
   const master = isMasterNotificationsEnabled();
   const prefs = loadFeatureNotifyPrefs();
   const tracked = readTrackedIds();
@@ -492,12 +494,12 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
     } catch {
       /* ignore */
     }
-    writeTrackedIds([]);
+    if (epoch === dueSyncEpoch) writeTrackedIds([]);
   };
 
   if (!master || (!prefs.notes && !prefs.tasks) || !cap.supported || cap.permission !== 'granted') {
     await cancelNative();
-    if (!master) writeTrackedIds([]);
+    if (!master && epoch === dueSyncEpoch) writeTrackedIds([]);
     return { scheduled: 0, platform: cap.platform, permission: cap.permission };
   }
 
@@ -573,6 +575,11 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
 
   // Web/TG: фоновых уведомлений нет — ставим таймеры только на ближайшие 24 ч,
   // пока приложение открыто (честно отражено в UI статуса).
+  // Мастер могли выключить/отменить, пока шли await'ы выше — не планируем.
+  if (epoch !== dueSyncEpoch || !isMasterNotificationsEnabled()) {
+    clearWebTimers();
+    return { scheduled: 0, platform: 'web', permission: cap.permission };
+  }
   let scheduled = 0;
   const horizon = Date.now() + 24 * 3600 * 1000;
   for (const item of planned) {
@@ -596,8 +603,8 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
  * trackedOverride — id, уже убранные из хранилища вызывающим кодом (например,
  * «Очистить дневники» удаляет ключ синхронно), чтобы всё равно их отменить.
  */
-export async function cancelDueNotifications(trackedOverride?: number[]): Promise<void> {
-  dueSyncEpoch += 1;
+export async function cancelDueNotifications(trackedOverride?: number[], epochToken?: number): Promise<void> {
+  const myEpoch = epochToken ?? ++dueSyncEpoch;
   const tracked = trackedOverride && trackedOverride.length > 0 ? trackedOverride : readTrackedIds();
   clearWebTimers();
   if (tracked.length === 0) return;
@@ -607,7 +614,8 @@ export async function cancelDueNotifications(trackedOverride?: number[]): Promis
   } catch {
     /* ignore */
   }
-  writeTrackedIds([]);
+  // Не затираем tracked ids, если за время await уже стартовал новый синк/отмена.
+  if (dueSyncEpoch === myEpoch) writeTrackedIds([]);
 }
 
 /** Фиксированные диапазоны id всех пользовательских напоминаний устройства. */
@@ -623,7 +631,7 @@ export const REST_TIMER_NOTIFICATION_ID = 8801;
  * tracked ids), а также гасим сохранённую настройку напоминаний тренера.
  */
 export async function cancelAllUserNotifications(trackedDueOverride?: number[]): Promise<void> {
-  dueSyncEpoch += 1;
+  const myEpoch = ++dueSyncEpoch;
   let paramsIds: number[] = [];
   try {
     const mod = await import('./reminders');
@@ -646,6 +654,6 @@ export async function cancelAllUserNotifications(trackedDueOverride?: number[]):
   } catch {
     /* ignore */
   }
-  await cancelDueNotifications(trackedDueOverride);
-  writeTrackedIds([]);
+  await cancelDueNotifications(trackedDueOverride, myEpoch);
+  if (dueSyncEpoch === myEpoch) writeTrackedIds([]);
 }

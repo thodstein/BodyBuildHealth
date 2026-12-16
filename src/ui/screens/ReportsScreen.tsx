@@ -328,12 +328,14 @@ export const ReportsScreen: React.FC = () => {
 
   const handlePrint = useCallback(() => {
     if (!report) return;
-    const html = generateComprehensiveReportHTML({ ...report, userNotes });
+    // Печатаем с актуальными заметками и загруженными фото текущей сессии,
+    // а не только с тем, что движок вернул при генерации.
+    const html = generateComprehensiveReportHTML({ ...report, userNotes, photos });
     const filename = `health-report-${type}-${localIsoDate()}.html`;
     void printHtmlApk(html, filename, buildReportTSV(report))
       .then((outcome) => setIoStatus(shareOutcomeLabel(outcome)))
       .catch(() => setIoStatus(shareOutcomeLabel('failed')));
-  }, [report, userNotes, type]);
+  }, [report, userNotes, photos, type]);
 
   const handleCopyTSV = useCallback(() => {
     if (!report) return;

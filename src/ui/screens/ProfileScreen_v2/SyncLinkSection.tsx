@@ -192,15 +192,25 @@ export const SyncLinkSection: React.FC = () => {
       if (row.used) throw new Error('Код уже использован — создайте новый в ТГ.');
       if (Date.parse(row.expires_at) <= Date.now()) throw new Error('Код истёк — создайте новый в ТГ.');
       if (!row.tg_token || !String(row.tg_token).startsWith('tk_')) throw new Error('Битый код — создайте новый в ТГ.');
-      // One-time: гасим код ДО сохранения токена и проверяем ошибку Supabase
-      // (js-клиент резолвит { data, error }, а не бросает исключение).
+      // One-time: атомарно забираем код (used=false → true) и требуем, чтобы
+      // Supabase вернул обновлённую строку — иначе два устройства могли бы
+      // одновременно пройти проверку row.used=false и получить один токен.
+      // JS-клиент резолвит { data, error }, а не бросает исключение.
       try {
-        const del = await client.from('link_codes').delete().eq('code', c);
-        if (del?.error) {
-          const upd = await client.from('link_codes').update({ used: true }).eq('code', c);
-          if (upd?.error) {
-            throw new Error(del.error.message || upd.error.message || 'не удалось погасить код');
-          }
+        const claim = await client
+          .from('link_codes')
+          .update({ used: true })
+          .eq('code', c)
+          .eq('used', false)
+          .select('code');
+        if (claim?.error) throw new Error(claim.error.message || 'ошибка обновления кода');
+        const claimedRows = Array.isArray(claim?.data) ? claim.data : claim?.data ? [claim.data] : [];
+        if (claimedRows.length === 0) throw new Error('код уже использован');
+        // Удаление best-effort: used=true уже не позволит использовать код повторно.
+        try {
+          await client.from('link_codes').delete().eq('code', c);
+        } catch {
+          /* ignore */
         }
       } catch (e) {
         throw new Error('Не удалось подтвердить одноразовость кода: ' + ((e as Error).message || 'ошибка сети'));

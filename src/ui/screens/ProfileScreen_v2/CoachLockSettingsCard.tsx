@@ -459,7 +459,7 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
             type="button"
             data-coach="audit-export"
             onClick={() => void exportAudit()}
-            style={{ ...btn('ghost'), minHeight: 34, fontSize: 11 }}
+            style={{ ...btn('ghost'), minHeight: 44, fontSize: 11 }}
           >
             Выгрузить журнал
           </button>

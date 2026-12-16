@@ -223,6 +223,7 @@ export function deleteReportEntry(src: ReportSource, rep: StoredReport): boolean
   if (!identity) return false;
   const keys = Array.from(new Set([src.current, ...src.archiveKeys].filter(Boolean)));
   let removed = false;
+  let failed = false;
   for (const key of keys) {
     try {
       const raw = localStorage.getItem(key);
@@ -230,14 +231,19 @@ export function deleteReportEntry(src: ReportSource, rep: StoredReport): boolean
       if (!result.changed) continue;
       if (result.next === null) localStorage.removeItem(key);
       else localStorage.setItem(key, result.next);
-      // Успех фиксируем только после фактической записи (при квоте/запрете
-      // setItem ниже бросит, и мы честно вернём false, если ничего не удалилось).
+      // Успех фиксируем только после фактической записи и проверки чтением:
+      // если второй ключ (архив) не записался, отчёт остался — возвращаем false.
+      if (removeEntryFromRaw(localStorage.getItem(key), identity).changed) {
+        failed = true;
+        continue;
+      }
       removed = true;
     } catch {
-      // Повреждённый/недоступный ключ пропускаем, остальные чистим.
+      // Повреждённый/недоступный ключ: считаем удаление неполным, но чистим остальные.
+      failed = true;
     }
   }
-  return removed;
+  return removed && !failed;
 }
 
 /**

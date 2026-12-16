@@ -1085,10 +1085,10 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
           data-planner="toggle"
           style={{
             flexShrink: 0,
-            width: 28,
-            height: 28,
-            marginTop: 2,
-            borderRadius: 9,
+            width: 44,
+            height: 44,
+            marginTop: 0,
+            borderRadius: 12,
             cursor: 'pointer',
             border: `1px solid ${t.done ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.22)'}`,
             background: t.done ? withAlpha(BLUE, '33') : 'transparent',

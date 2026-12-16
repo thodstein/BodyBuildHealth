@@ -72,7 +72,22 @@ class ProfileErrorBoundary extends React.Component<
           <pre style={{ fontSize: 11, whiteSpace: 'pre-wrap', maxHeight: 300, overflow: 'auto' }}>
             {String(this.state.error)}
           </pre>
-          <button onClick={() => this.setState({ hasError: false, error: null })}>Попробовать снова</button>
+          <button
+            type="button"
+            onClick={() => {
+              // React.lazy кэширует отклонённый импорт чанка вкладки: простой
+              // сброс boundary сразу снова бросит ту же ошибку. Перезагружаем
+              // экран, чтобы модуль чанка запросился заново (состояние профиля
+              // уже в localStorage).
+              try {
+                window.location.reload();
+              } catch {
+                this.setState({ hasError: false, error: null });
+              }
+            }}
+          >
+            Попробовать снова
+          </button>
         </div>
       );
     }
