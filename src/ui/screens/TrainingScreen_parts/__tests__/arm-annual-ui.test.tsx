@@ -129,6 +129,13 @@ describe('armYearWorkMaxLine: строка итога года', () => {
       'WorkMax из предыдущего блока: Сгибатели кисти (cup) 80 кг',
     );
   });
+
+  it('mixed (явные + перенос) — отдельная честная подпись', () => {
+    expect(armYearWorkMaxLine({ wrist_flexors: 95, pronators: 60, chest: 100 }, 'mixed')).toBe(
+      'WorkMax: явный/из профиля + перенос из прошлого блока · Сгибатели кисти (cup) 95 кг, Пронаторы 60 кг',
+    );
+    expect(armYearWorkMaxLine({}, 'mixed')).toBe('WorkMax: явный/из профиля + перенос из прошлого блока');
+  });
 });
 
 describe('ArmAutoConstructor: год показывает workMax и пишет его в план', () => {

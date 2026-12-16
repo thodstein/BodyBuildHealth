@@ -325,6 +325,51 @@ describe('ARM annual: перенос workMax между блоками', () => {
     expect(explicitWm.wrist_flexors).toBe(50);
   });
 
+  it('mixed workMax: auto+workMaxExplicit сохраняет явные ключи профиля, наследуемые обновляет', () => {
+    const macro = buildArmMacrocycle({ totalWeeks: 24 });
+    const plan = annualPlanFromMacro(macro);
+    plan.blocks[0].config = { ...plan.blocks[0].config, workMax: { wrist_flexors: 80 } };
+    // Блок 1 — mixed-перенос: workMax материализован не был, явные пронаторы — 60,
+    // кисть должна прийти прогрессией от блока 0 и обновляться при его пересборке.
+    plan.blocks[1].config = {
+      ...plan.blocks[1].config,
+      workMaxAuto: true,
+      workMaxExplicit: { pronators: 60 },
+    };
+    const first = buildAnnualPlan(plan, macro, { rebuild: 'all', level: 'intermediate' });
+    expect(first.failed).toBe(0);
+    const arms = first.plan.blocks.filter((b) => b.ref.kind === 'ARM' && b.result?.armPlan);
+    expect(arms.length).toBeGreaterThanOrEqual(2);
+    const wm1 = ((arms[1].result!.armPlan as any)?.inputSnapshot?.workMax || {}) as Record<string, number>;
+    expect(wm1.wrist_flexors).toBeGreaterThanOrEqual(80);
+    expect(wm1.wrist_flexors).toBeLessThanOrEqual(92);
+    expect(wm1.pronators).toBe(60);
+    expect((arms[1].config as any).workMaxAuto).toBe(true);
+    expect((arms[1].config as any).workMaxExplicit).toEqual({ pronators: 60 });
+    expect(Number(((arms[1].config as any).workMax || {}).wrist_flexors)).toBeCloseTo(wm1.wrist_flexors, 5);
+
+    // Upstream кисть выросла: downstream пересобирается, кисть обновляется, пронаторы — 60.
+    const changed = {
+      ...first.plan,
+      blocks: first.plan.blocks.map((b) =>
+        b.ref.blockKey === arms[0].ref.blockKey
+          ? { ...b, config: { ...b.config, workMax: { wrist_flexors: 100 } }, status: 'stale' as const }
+          : b,
+      ),
+    };
+    const second = buildAnnualPlan(changed, macro, { level: 'intermediate', sync: false });
+    expect(second.failed).toBe(0);
+    const nextArms = second.plan.blocks.filter((b) => b.ref.kind === 'ARM' && b.result?.armPlan);
+    expect(nextArms[0].status).toBe('built');
+    expect(nextArms[1].status).toBe('built');
+    const wm2 = ((nextArms[1].result!.armPlan as any)?.inputSnapshot?.workMax || {}) as Record<string, number>;
+    expect(wm2.wrist_flexors).toBeGreaterThanOrEqual(100);
+    expect(wm2.wrist_flexors).toBeLessThanOrEqual(115);
+    expect(wm2.pronators).toBe(60);
+    expect((nextArms[1].config as any).workMaxAuto).toBe(true);
+    expect((nextArms[1].config as any).workMaxExplicit).toEqual({ pronators: 60 });
+  });
+
   it('rebuild all: downstream получает workMax из свежего upstream, не из старого synced', () => {
     const macro = buildArmMacrocycle({ totalWeeks: 12 });
     const plan = annualPlanFromMacro(macro);

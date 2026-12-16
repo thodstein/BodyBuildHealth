@@ -48,7 +48,17 @@ const PLAN_HEADER = [
   'Комментарий',
 ] as const;
 
-const EXERCISE_HEADER = ['Упражнение', 'ID', 'Мышца', 'Что развивает', 'Зачем в плане', 'Ошибка', 'Источник'] as const;
+const EXERCISE_HEADER = [
+  'Упражнение',
+  'ID',
+  'Мышца',
+  'Что развивает',
+  'Зачем в плане',
+  'Ошибка',
+  'Источник',
+  'Техника (cues)',
+  'Темп/пауза',
+] as const;
 
 const METHODOLOGY_HEADER = ['Тема', 'Что и почему', 'Источник', 'Уровень'] as const;
 
@@ -78,7 +88,7 @@ function buildPlanRows(plan: ArmPlan): (string | number)[][] {
       const exercises: ArmExercise[] = Array.isArray(sess?.exercises) ? sess.exercises : [];
       for (const ex of exercises) {
         const ws0 = Array.isArray(ex?.workSets) ? ex.workSets[0] : undefined;
-        const tempo = ws0?.tempo ?? ex?.tempoSpec ?? '';
+        const tempo = ws0?.tempo || ex?.tempoSpec || '';
         const hold =
           ws0?.holdSeconds !== undefined && ws0?.holdSeconds !== null
             ? ws0.holdSeconds
@@ -138,6 +148,8 @@ function buildExerciseRows(plan: ArmPlan): (string | number)[][] {
             why?.why || NO_DATA,
             why?.mistakes || NO_DATA,
             why?.source || NO_DATA,
+            why?.cues?.length ? why.cues.join('; ') : NO_DATA,
+            why?.tempo || NO_DATA,
           ].map(safeXlsxCell),
         );
       }
@@ -184,7 +196,17 @@ export function buildArmXlsxBuffer(plan: ArmPlan): Uint8Array {
     XLSX.utils.book_append_sheet(wb, wsPlan, 'План');
 
     const wsEx = XLSX.utils.aoa_to_sheet(buildExerciseRows(plan));
-    wsEx['!cols'] = [{ wch: 30 }, { wch: 24 }, { wch: 22 }, { wch: 44 }, { wch: 48 }, { wch: 40 }, { wch: 56 }];
+    wsEx['!cols'] = [
+      { wch: 30 },
+      { wch: 24 },
+      { wch: 22 },
+      { wch: 44 },
+      { wch: 48 },
+      { wch: 40 },
+      { wch: 56 },
+      { wch: 60 },
+      { wch: 36 },
+    ];
     XLSX.utils.book_append_sheet(wb, wsEx, 'Упражнения');
 
     const wsMeth = XLSX.utils.aoa_to_sheet(buildMethodologyRows());

@@ -6,7 +6,7 @@ import { applyToPlanner, clearPlannerApply } from '../planner-bridge';
 /** PRO-6 M10: приёмник M9-полей моста — видимые строки, сборку не меняем. */
 describe('M10 приёмник движения в конструкторе', () => {
   beforeEach(() => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try { localStorage.clear(); localStorage.setItem('he_arm_consent_v1', '1'); } catch { /* noop */ }
     clearPlannerApply();
   });
   afterEach(() => {

@@ -6,7 +6,7 @@ import { applyToPlanner, clearPlannerApply } from '../planner-bridge';
 /** J7: приёмник орто-моста — гарды в персист + флеш, teenNote — флеш (сборку не меняем). */
 describe('J7 приёмник орто-моста в Арм-конструкторе', () => {
   beforeEach(() => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try { localStorage.clear(); localStorage.setItem('he_arm_consent_v1', '1'); } catch { /* noop */ }
     clearPlannerApply();
   });
   afterEach(() => {

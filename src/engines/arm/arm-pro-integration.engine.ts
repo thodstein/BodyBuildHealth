@@ -24,7 +24,7 @@ import { ladderAdvice } from './arm-implement-ladder.engine';
 import { buildContestSimWeek } from './arm-contest-sim.engine';
 import { buildLongevityPlan } from './arm-longevity.engine';
 import { buildTendonFuel } from './arm-tendon-fuel.engine';
-import { buildArmWarmup } from './arm-warmup.engine';
+import { buildArmWarmup, type WarmupSessionKind } from './arm-warmup.engine';
 import { checkCnsGuard, cnsFromDiary } from './arm-cns-guard.engine';
 import { planLrSplit } from './arm-lr-split.engine';
 import { analyzeTableIq } from './arm-table-iq.engine';
@@ -71,6 +71,50 @@ export interface ArmProResult {
   axisLine: string | null;
   medleyLine: string | null;
   forLine: string | null;
+}
+
+const WARMUP_KINDS: readonly WarmupSessionKind[] = ['heavy', 'pump', 'tech', 'table', 'grip'];
+
+/** Характер дня (ArmDayCharacter/алиасы) → вид разминки; null — сигнала нет. */
+function warmupKindFromCharacter(raw: unknown): WarmupSessionKind | null {
+  const s = String(raw ?? '')
+    .trim()
+    .toLowerCase();
+  if (!s) return null;
+  if (s === 'тяж' || s === 'heavy' || s === 'силовая' || s === 'strength') return 'heavy';
+  if (s === 'памп' || s === 'pump') return 'pump';
+  if (s === 'техника' || s === 'техн' || s === 'tech' || s === 'technique') return 'tech';
+  if (s === 'стол' || s === 'table') return 'table';
+  return null;
+}
+
+/**
+ * Тип разминки ARM по доступным сигналам (детерминированно):
+ * явный warmupKind → характер дня/сессии → tableDay → discipline armlifting/hybrid
+ * (grip) → fallback heavy. tableSession (tendon-fuel) и дефолтный gripFocus НЕ
+ * считаются типом дня.
+ */
+export function resolveArmWarmupKind(input?: unknown): WarmupSessionKind {
+  const raw: Record<string, unknown> =
+    input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
+  const explicit = String(raw['warmupKind'] ?? '')
+    .trim()
+    .toLowerCase();
+  if ((WARMUP_KINDS as readonly string[]).includes(explicit)) return explicit as WarmupSessionKind;
+  for (const key of ['dayCharacter', 'sessionCharacter', 'character']) {
+    const kind = warmupKindFromCharacter(raw[key]);
+    if (kind) return kind;
+  }
+  // tableSession — флаг tendon-fuel (стоит почти всегда у армрестлинга), а
+  // gripFocus:'support' — дефолт UI: это не признак типа дня. Иначе дефолтный
+  // армрестлинг-план получал table/grip-разминку вместо heavy (review 2026-12-17).
+  if (raw['tableDay'] === true) return 'table';
+  const discipline = String(raw['discipline'] ?? '')
+    .trim()
+    .toLowerCase();
+  if (discipline === 'armlifting') return 'grip';
+  if (discipline === 'hybrid') return 'grip';
+  return 'heavy';
 }
 
 export function applyArmPro(input: ArmBuilderInput): ArmProResult {
@@ -466,8 +510,10 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
     }
   } catch { /* опционально */ }
   try {
-    const w = buildArmWarmup(String((input as { discipline?: string }).discipline ?? 'heavy'));
-    rationale.push(`Разминка: ${w.note}`);
+    const kind = resolveArmWarmupKind(input);
+    const w = buildArmWarmup(kind);
+    const checklist = w.steps.map((s) => s.title).join(' → ');
+    rationale.push(`Разминка (${kind}, ${w.minutes} мин): ${w.note} Чеклист: ${checklist}.`);
   } catch { /* опционально */ }
 
   // F-добавка: radial/fingers напоминалка (сам пул правит билдер через ensureRadialFingers в FullArm)

@@ -8,9 +8,9 @@
  *    таймаут → fallback + terminate, DataCloneError/падение конструктора → fallback.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { runArmYearTask, type ArmYearTaskBlock } from '../arm-build-worker-handler';
+import { runArmYearTask, canonicalExplicitWorkMax, type ArmYearTaskBlock } from '../arm-build-worker-handler';
 import { buildArmYearAsync, __resetArmBuildAsyncForTests } from '../arm-build-async';
-import { buildArmBlock, hasArmWorkMaxData, nextArmWorkMax } from '../arm-annual';
+import { buildArmBlock, nextArmWorkMax } from '../arm-annual';
 
 const ARM_CFG: any = {
   discipline: 'armwrestling',
@@ -49,16 +49,27 @@ function directBuild(blocks: ArmYearTaskBlock[], level: string) {
   let prevArmPlan: any = null;
   for (const b of blocks) {
     const cfg: any = b.cfg || {};
-    const explicitWorkMax = (cfg.workMax || {}) as Record<string, number>;
-    const wmForBlock = nextArmWorkMax(prevArmPlan, explicitWorkMax);
-    const workMaxSource: 'profile' | 'prev' | 'none' = hasArmWorkMaxData(explicitWorkMax)
-      ? 'profile'
-      : hasArmWorkMaxData(wmForBlock)
+    const explicitRaw = (cfg.workMax || {}) as Record<string, number>;
+    const workMaxExplicit = canonicalExplicitWorkMax(explicitRaw);
+    const wmForBlock = nextArmWorkMax(prevArmPlan, explicitRaw);
+    const explicitKeys = new Set(Object.keys(workMaxExplicit));
+    const hasInherited = Object.keys(wmForBlock).some((k) => !explicitKeys.has(k));
+    const workMaxSource: 'profile' | 'prev' | 'mixed' | 'none' = explicitKeys.size
+      ? hasInherited
+        ? 'mixed'
+        : 'profile'
+      : hasInherited
         ? 'prev'
         : 'none';
+    const autoInherit = workMaxSource === 'prev' || workMaxSource === 'mixed';
     const built = buildArmBlock(
       { blockKey: b.blockKey, weeks: b.weeks, phase: b.phase },
-      { ...cfg, workMax: wmForBlock, workMaxAuto: workMaxSource === 'prev' ? true : undefined },
+      {
+        ...cfg,
+        workMax: wmForBlock,
+        workMaxAuto: autoInherit ? true : undefined,
+        ...(workMaxSource === 'mixed' ? { workMaxExplicit } : {}),
+      },
       { level },
     );
     res.push({
@@ -68,6 +79,7 @@ function directBuild(blocks: ArmYearTaskBlock[], level: string) {
       priority: b.priority,
       workMaxUsed: wmForBlock,
       workMaxSource,
+      workMaxExplicit,
     });
     prevArmPlan = built.armPlan;
   }
@@ -89,6 +101,7 @@ function stableRows(rows: any[]) {
     peakApplied: r.peakApplied,
     workMaxUsed: r.workMaxUsed,
     workMaxSource: r.workMaxSource,
+    workMaxExplicit: r.workMaxExplicit,
   }));
 }
 
@@ -145,6 +158,44 @@ describe('ARM year build: worker handler', () => {
     expect(out.result[2].taperApplied).toBe(true);
     expect(out.result[2].peakApplied).toBe(true);
     expect(out.result[0].peakApplied).toBe(false);
+  });
+
+  it('mixed workMax: явные ключи профиля сохраняются вместе с переносом из прошлого блока', () => {
+    const blocks: ArmYearTaskBlock[] = [
+      {
+        blockKey: 'mix-1',
+        weeks: 4,
+        phase: 'base',
+        priority: 'C',
+        cfg: { ...ARM_CFG, workMax: { wrist_flexors: 80 }, taperEnabled: false },
+      },
+      {
+        blockKey: 'mix-2',
+        weeks: 4,
+        phase: 'strength',
+        priority: 'B',
+        cfg: { ...ARM_CFG, workMax: { pronators: 60 }, taperEnabled: false },
+      },
+    ];
+    const out = runArmYearTask({ blocks, level: 'intermediate' });
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.result[0].workMaxSource).toBe('profile');
+    expect(out.result[0].workMaxExplicit).toEqual({ wrist_flexors: 80 });
+    expect(out.result[1].workMaxSource).toBe('mixed');
+    expect(out.result[1].workMaxExplicit).toEqual({ pronators: 60 });
+    expect(out.result[1].workMaxUsed.pronators).toBe(60);
+    expect(out.result[1].workMaxUsed.wrist_flexors).toBeGreaterThanOrEqual(80);
+    expect(stableRows(out.result)).toEqual(stableRows(directBuild(blocks, 'intermediate')));
+  });
+
+  it('workMaxExplicit канонизирует legacy-алиас; exact-ключ важнее алиаса', () => {
+    expect(canonicalExplicitWorkMax({ wrist: 70, chest: 100, grip_pinch: 0 } as any)).toEqual({
+      wrist_flexors: 70,
+    });
+    expect(canonicalExplicitWorkMax({ wrist: 70, wrist_flexors: 60 } as any)).toEqual({
+      wrist_flexors: 60,
+    });
   });
 
   it('ошибка сборки возвращается честным {ok:false,error}', () => {

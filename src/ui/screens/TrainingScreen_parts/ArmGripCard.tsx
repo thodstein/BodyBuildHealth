@@ -41,11 +41,19 @@ function saveGripValues(values: GripValues): boolean {
   }
 }
 
-export function ArmGripCard({ onApplyWeak }: { onApplyWeak?: (weak: string[]) => void }) {
+export function ArmGripCard({
+  onApplyWeak,
+  onSaveError,
+}: {
+  onApplyWeak?: (weak: string[]) => void;
+  onSaveError?: () => void;
+}) {
   const [vals, setVals] = useState<GripValues>(loadGripValues);
   const { rt, pinch, side, back } = vals;
   const valsRef = useRef(vals);
   const dirtyRef = useRef(false);
+  const onSaveErrorRef = useRef(onSaveError);
+  onSaveErrorRef.current = onSaveError;
   const setField = (k: keyof GripValues) => (e: React.ChangeEvent<HTMLInputElement>) => {
     dirtyRef.current = true;
     setVals((v) => ({ ...v, [k]: e.target.value }));
@@ -56,6 +64,7 @@ export function ArmGripCard({ onApplyWeak }: { onApplyWeak?: (weak: string[]) =>
     if (!dirtyRef.current) return;
     const t = setTimeout(() => {
       if (saveGripValues(valsRef.current)) dirtyRef.current = false;
+      else if (armConsentGranted()) onSaveErrorRef.current?.();
     }, 400);
     return () => clearTimeout(t);
   }, [vals.rt, vals.pinch, vals.side, vals.back]);
@@ -63,7 +72,9 @@ export function ArmGripCard({ onApplyWeak }: { onApplyWeak?: (weak: string[]) =>
   // P2: уход со шага раньше 400 мс не теряет правку — синхронный flush на unmount.
   useEffect(
     () => () => {
-      if (dirtyRef.current && saveGripValues(valsRef.current)) dirtyRef.current = false;
+      if (!dirtyRef.current) return;
+      if (saveGripValues(valsRef.current)) dirtyRef.current = false;
+      else if (armConsentGranted()) onSaveErrorRef.current?.();
     },
     [],
   );

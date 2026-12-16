@@ -21,7 +21,6 @@ import {
   assertArmPlanExportable,
   ArmPlanExportBlockedError,
 } from '../../../engines/arm/arm-export.engine';
-import { downloadArmXlsx } from '../../../engines/arm/arm-xlsx-export';
 import { armExerciseWhy, type ArmExerciseWhy } from '../../../engines/arm/arm-exercise-why';
 import { ARM_SPLIT_PATTERNS } from '../../../engines/arm/arm-split-patterns';
 import {
@@ -119,6 +118,7 @@ import { useDataLink } from '../../../core/data-link';
 import { printHtmlApk, shareOutcomeLabel, saveTextFileApk, saveCsvApk, copyOrShareText } from '../../../core/apk-share';
 import { labTrainingAdjust, type SerumLabTrainingSignals } from './lab-training-adjust';
 import { armBuilderProfilePatch, armProfileSnapshot } from '../../../engines/arm/arm-profile.adapter';
+import { armConsentGranted } from '../../../engines/arm/arm-consent';
 import { applyArmMobilityToProfile, clearArmMobilityFromProfile } from '../../../engines/arm/arm-mobility.engine';
 import { subscribePlannerApply, getPlannerApply } from './planner-bridge';
 import './arm-design.css';
@@ -149,6 +149,53 @@ import { EditorPopupSelect } from './EditorPopup';
 import { isNativeApp } from '../../../core/app-platform';
 import { ensureArmApkStyles } from './arm-apk-loader';
 import { ruCount, RU_SETS, RU_BLOCKS } from '../../../engines/ru-plural';
+
+/** Health/measurement keys конструктора: читаем/пишем только с согласием
+ *  (armConsentGranted), без него работаем в памяти. План/варианты/даты сборки
+ *  сюда не входят — это тренировочные данные, не замеры здоровья. */
+const ARM_CONSTRUCTOR_HEALTH_KEYS = new Set([
+  'he_arm_last_diagnostics',
+  'he_arm_last_weakpoints',
+  'he_arm_last_causes',
+  'he_arm_last_rankedids',
+  'he_arm_last_tendon',
+  'he_arm_last_wave',
+  'he_arm_last_spec_sets',
+  'he_arm_last_daymap',
+  'he_arm_ortho_mobility',
+  'he_arm_ortho_guards',
+  'he_arm_ortho_flags',
+  'he_armlifting_corrections',
+  'he_arm_table_iq',
+]);
+export function armHealthGet(key: string): string | null {
+  try {
+    if (typeof localStorage === 'undefined' || !armConsentGranted()) return null;
+    if (!ARM_CONSTRUCTOR_HEALTH_KEYS.has(key)) return null;
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+export function armHealthSet(key: string, value: string): boolean {
+  try {
+    if (typeof localStorage === 'undefined' || !armConsentGranted()) return false;
+    if (!ARM_CONSTRUCTOR_HEALTH_KEYS.has(key)) return false;
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+export function armHealthRemove(key: string): void {
+  try {
+    if (typeof localStorage === 'undefined' || !armConsentGranted()) return;
+    if (!ARM_CONSTRUCTOR_HEALTH_KEYS.has(key)) return;
+    localStorage.removeItem(key);
+  } catch {
+    /* noop */
+  }
+}
 
 /* ── Единый плотный каркас: Ad* — тонкие обёртки над китом training-ui
  * (BB-авто — эталон). DOM-контракты 1-в-1: классы .ad-* + data-arm хуки +
@@ -1165,7 +1212,7 @@ export function armContinuityPlan(opts: {
  */
 export function armYearWorkMaxLine(
   workMax: Record<string, number> | null | undefined,
-  source: 'profile' | 'prev' | 'none',
+  source: 'profile' | 'prev' | 'mixed' | 'none',
 ): string {
   const entries = Object.entries(workMax || {})
     .filter(([k, v]) => Number(v) > 0 && isArmWorkMaxKey(k))
@@ -1173,6 +1220,10 @@ export function armYearWorkMaxLine(
     .map(([m, v]) => `${ARM_MUSCLE_RU[m] || m} ${v} кг`)
     .join(', ');
   if (source === 'prev') return entries ? `WorkMax из предыдущего блока: ${entries}` : 'WorkMax: не задан';
+  if (source === 'mixed')
+    return entries
+      ? `WorkMax: явный/из профиля + перенос из прошлого блока · ${entries}`
+      : 'WorkMax: явный/из профиля + перенос из прошлого блока';
   if (source === 'profile') return entries ? `WorkMax: явный/из профиля · ${entries}` : 'WorkMax: явный/из профиля';
   return 'WorkMax: не задан';
 }
@@ -1213,6 +1264,7 @@ export function ArmAutoConstructor() {
   const [weeksInput, setWeeksInput] = useState<string>('8');
   const [daysPerWeek, setDaysPerWeek] = useState<number>(4);
   const [weakPoints, setWeakPoints] = useState<string[]>([]);
+  const [mevFloorZeroMuscles, setMevFloorZeroMuscles] = useState<string[]>([]);
   const [diagWeakPoints, setDiagWeakPoints] = useState<ArmWeakPoint[]>([]);
   /** PRO-5 real: grip-коррекции из армлифтинг-хаба (только дисциплина armlifting; стол не трогаем). */
   const [armliftCorrections, setArmliftCorrections] = useState<{
@@ -1224,7 +1276,7 @@ export function ArmAutoConstructor() {
     movement?: { lines: string[] };
   }>(() => {
     try {
-      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('he_armlifting_corrections') : null;
+      const raw = armHealthGet('he_armlifting_corrections');
       const j = raw ? JSON.parse(raw) : null;
       const cleanItems = (arr: any): ArmliftInjectionItem[] =>
         Array.isArray(arr) ? arr.filter((t: any) => t && typeof t.exId === 'string').slice(0, 3) : [];
@@ -1342,6 +1394,7 @@ export function ArmAutoConstructor() {
   const [proPlatImpl, setProPlatImpl] = useState<string>('rolling_thunder');
   const [proPain, setProPain] = useState('');
   const [proClearDays, setProClearDays] = useState('');
+  const [readinessAutoApply, setReadinessAutoApply] = useState<boolean>(true);
   const pro7Acwr = useMemo(() => {
     try {
       const sessions = loadSRPESessions();
@@ -1530,7 +1583,7 @@ export function ArmAutoConstructor() {
   // идёт в сборку как shoulderPriority и в селектор сплитов как shoulderRisk.
   const [diagShoulderRisk, setDiagShoulderRisk] = useState<boolean>(() => {
     try {
-      return (localStorage.getItem('he_arm_last_diagnostics') || '').includes('"shoulderRisk":true');
+      return (armHealthGet('he_arm_last_diagnostics') || '').includes('"shoulderRisk":true');
     } catch {
       return false;
     }
@@ -1563,7 +1616,7 @@ export function ArmAutoConstructor() {
         bits.push(mobW.join('+'));
         try {
           applyArmMobilityToProfile(mobW);
-          localStorage.setItem('he_arm_ortho_mobility', JSON.stringify(mobW));
+          armHealthSet('he_arm_ortho_mobility', JSON.stringify(mobW));
         } catch {}
       }
       if (bits.length && !opts?.silent) flash(`🦴 Орто-гарды: ${bits.join(' · ')}`);
@@ -1580,12 +1633,12 @@ export function ArmAutoConstructor() {
   const [orthoFlagsLine, setOrthoFlagsLine] = useState<string>('');
   useEffect(() => {
     try {
-      const gRaw = typeof localStorage !== 'undefined' ? localStorage.getItem('he_arm_ortho_guards') : null;
+      const gRaw = armHealthGet('he_arm_ortho_guards');
       if (gRaw) {
         const og = JSON.parse(gRaw);
         if (og && typeof og === 'object') applyOrthoGuards(og, { silent: true });
       }
-      const fRaw = typeof localStorage !== 'undefined' ? localStorage.getItem('he_arm_ortho_flags') : null;
+      const fRaw = armHealthGet('he_arm_ortho_flags');
       if (fRaw) {
         const arr = JSON.parse(fRaw);
         if (Array.isArray(arr) && arr.length)
@@ -1721,34 +1774,34 @@ export function ArmAutoConstructor() {
         try {
           const bd = bridgeDoseFromPayload(payload.data);
           if (bd) {
-            localStorage.setItem('he_arm_last_causes', JSON.stringify(bd.causes));
-            localStorage.setItem('he_arm_last_rankedids', JSON.stringify(bd.rankedIds));
+            armHealthSet('he_arm_last_causes', JSON.stringify(bd.causes));
+            armHealthSet('he_arm_last_rankedids', JSON.stringify(bd.rankedIds));
             // D5 PRO-2: v2-флаги моста (только валидные; без — ключи чистятся)
             try {
-              if (bd.tendonOverload) localStorage.setItem('he_arm_last_tendon', '1');
-              else localStorage.removeItem('he_arm_last_tendon');
-              if (bd.waveWeek != null) localStorage.setItem('he_arm_last_wave', String(bd.waveWeek));
-              else localStorage.removeItem('he_arm_last_wave');
+              if (bd.tendonOverload) armHealthSet('he_arm_last_tendon', '1');
+              else armHealthRemove('he_arm_last_tendon');
+              if (bd.waveWeek != null) armHealthSet('he_arm_last_wave', String(bd.waveWeek));
+              else armHealthRemove('he_arm_last_wave');
             } catch {}
             // Аудит 2026-10 раунд-2 было→стало: `armSpecTargetSets`/`armSpecDayMap` уходили
             // в никуда — спец-блок хаба (сеты по неделям + день) не влиял на план вообще.
             // Теперь персистятся и применяются в инъекции (targetSetsByWeek + dayMap).
             try {
-              if (bd.specSets) localStorage.setItem('he_arm_last_spec_sets', JSON.stringify(bd.specSets));
-              else localStorage.removeItem('he_arm_last_spec_sets');
-              if (bd.dayMap) localStorage.setItem('he_arm_last_daymap', JSON.stringify(bd.dayMap));
-              else localStorage.removeItem('he_arm_last_daymap');
+              if (bd.specSets) armHealthSet('he_arm_last_spec_sets', JSON.stringify(bd.specSets));
+              else armHealthRemove('he_arm_last_spec_sets');
+              if (bd.dayMap) armHealthSet('he_arm_last_daymap', JSON.stringify(bd.dayMap));
+              else armHealthRemove('he_arm_last_daymap');
             } catch {}
           } else {
-            localStorage.removeItem('he_arm_last_causes');
-            localStorage.removeItem('he_arm_last_rankedids');
+            armHealthRemove('he_arm_last_causes');
+            armHealthRemove('he_arm_last_rankedids');
             try {
-              localStorage.removeItem('he_arm_last_tendon');
-              localStorage.removeItem('he_arm_last_wave');
+              armHealthRemove('he_arm_last_tendon');
+              armHealthRemove('he_arm_last_wave');
             } catch {}
             try {
-              localStorage.removeItem('he_arm_last_spec_sets');
-              localStorage.removeItem('he_arm_last_daymap');
+              armHealthRemove('he_arm_last_spec_sets');
+              armHealthRemove('he_arm_last_daymap');
             } catch {}
           }
         } catch {}
@@ -1840,7 +1893,7 @@ export function ArmAutoConstructor() {
             };
             setArmliftCorrections(pack);
             try {
-              localStorage.setItem('he_armlifting_corrections', JSON.stringify(pack));
+              armHealthSet('he_armlifting_corrections', JSON.stringify(pack));
             } catch {}
             const compNote =
               comp && typeof comp.pct === 'number' && comp.pct < 60
@@ -1853,12 +1906,12 @@ export function ArmAutoConstructor() {
             const pack = { items: [], spec: [], ...movePack };
             setArmliftCorrections(pack);
             try {
-              localStorage.setItem('he_armlifting_corrections', JSON.stringify(pack));
+              armHealthSet('he_armlifting_corrections', JSON.stringify(pack));
             } catch {}
           } else {
             setArmliftCorrections({ items: [], spec: [] });
             try {
-              localStorage.removeItem('he_armlifting_corrections');
+              armHealthRemove('he_armlifting_corrections');
             } catch {}
           }
         }
@@ -1877,14 +1930,14 @@ export function ArmAutoConstructor() {
         const og = payload.data?.orthoGuards;
         if (og && typeof og === 'object') {
           try {
-            localStorage.setItem('he_arm_ortho_guards', JSON.stringify(og));
+            armHealthSet('he_arm_ortho_guards', JSON.stringify(og));
           } catch {}
           applyOrthoGuards(og);
         }
         const of = payload.data?.orthoFlags;
         if (Array.isArray(of) && of.length) {
           try {
-            localStorage.setItem('he_arm_ortho_flags', JSON.stringify(of));
+            armHealthSet('he_arm_ortho_flags', JSON.stringify(of));
           } catch {}
         }
         const tn = payload.data?.teenNote;
@@ -1901,15 +1954,15 @@ export function ArmAutoConstructor() {
           (Array.isArray(d?.orthoFlags) && d.orthoFlags.length) ||
           (typeof d?.teenNote === 'string' && d.teenNote);
         if (!hasOrtho) {
-          const raw = localStorage.getItem('he_arm_ortho_mobility');
+          const raw = armHealthGet('he_arm_ortho_mobility');
           const tm: unknown = raw ? JSON.parse(raw) : [];
           if (Array.isArray(tm) && tm.length) {
             clearArmMobilityFromProfile(tm);
             flash(`🦴 Орто-гарды сняты (${tm.length})`);
           }
-          localStorage.removeItem('he_arm_ortho_mobility');
-          localStorage.removeItem('he_arm_ortho_guards');
-          localStorage.removeItem('he_arm_ortho_flags');
+          armHealthRemove('he_arm_ortho_mobility');
+          armHealthRemove('he_arm_ortho_guards');
+          armHealthRemove('he_arm_ortho_flags');
         }
       } catch {}
       // Аудит 2026-10 раунд-2: четыре поля моста были «в никуда» (spec-наборы закрыты выше,
@@ -1926,7 +1979,7 @@ export function ArmAutoConstructor() {
         if (mobW.length) {
           applyArmMobilityToProfile(mobW);
           try {
-            localStorage.setItem('he_arm_ortho_mobility', JSON.stringify(mobW));
+            armHealthSet('he_arm_ortho_mobility', JSON.stringify(mobW));
           } catch {}
           flash(`🦴 Мобильность из диагностики: ${mobW.join(' + ')} — пул отфильтрован`);
         }
@@ -2043,7 +2096,7 @@ export function ArmAutoConstructor() {
         const bouts = payload.data?.armBouts;
         if (Array.isArray(bouts) && bouts.length) {
           try {
-            localStorage.setItem('he_arm_table_iq', JSON.stringify(bouts.slice(0, 60)));
+            armHealthSet('he_arm_table_iq', JSON.stringify(bouts.slice(0, 60)));
           } catch {}
           flash(`↩ Table-IQ: ${bouts.length} схваток из диагностики`);
         }
@@ -2140,9 +2193,9 @@ export function ArmAutoConstructor() {
             humerusDangerNote: payload.data?.armHumerusDangerNote,
           },
         };
-        localStorage.setItem('he_arm_last_diagnostics', JSON.stringify(diagSnap));
+        armHealthSet('he_arm_last_diagnostics', JSON.stringify(diagSnap));
         if (payload.data?.armWeakPoints)
-          localStorage.setItem('he_arm_last_weakpoints', JSON.stringify(payload.data.armWeakPoints));
+          armHealthSet('he_arm_last_weakpoints', JSON.stringify(payload.data.armWeakPoints));
       } catch {}
     };
     // начальный снимок (если хаб уже отправил до монтирования)
@@ -2397,6 +2450,15 @@ export function ArmAutoConstructor() {
       numStr('hoursSinceHeavyPull', setTopPullH, { reset: true });
       setTopContinuity(!!snap.previousPlan);
       setStrictDays(snap.strictDays === true);
+      // Жёлтая готовность: старые снапшоты без поля — как раньше (вкл).
+      setReadinessAutoApply(snap.readinessAutoApply !== false);
+      setMevFloorZeroMuscles(
+        Array.isArray(snap.mevFloorZeroMuscles)
+          ? snap.mevFloorZeroMuscles
+              .map((t: unknown) => String(t))
+              .filter((t: string) => ARM_MUSCLES.includes(t as any))
+          : [],
+      );
       if (snap.gripImplement) setProPlatImpl(String(snap.gripImplement) as any);
       if (snap.arm === 'left' || snap.arm === 'right' || snap.arm === 'both') setProArm(snap.arm);
       if (snap.paraClass) setProPara(String(snap.paraClass) as WafParaClass);
@@ -2426,6 +2488,10 @@ export function ArmAutoConstructor() {
       numStr('ladderValue', setTopLadderVal, { reset: true });
       numStr('explosivePct', setTopExpl, { reset: true });
       numStr('gripWeek', setTopGripWeek, { reset: true });
+      // Возврат к нагрузке: сырые «Боль»/«Безболевых дней» — иначе после reload
+      // caps не пересобираются (производный returnToLoad терялся).
+      numStr('returnToLoadDays', setProClearDays, { reset: true, keepZero: true });
+      numStr('returnToLoadPain', setProPain, { reset: true, keepZero: true });
       // PED: доз нет в снапшоте → раздел был выключен при сборке (P0-2).
       const doses: Record<string, number> = {};
       if (snap.pedDoses && typeof snap.pedDoses === 'object') {
@@ -2711,8 +2777,13 @@ export function ArmAutoConstructor() {
         rotationMode: rotMode || undefined,
         intensityTechniques: intensityT || undefined,
         ...(strictDays ? { strictDays: true } : {}),
-        readinessAutoApply: true,
+        readinessAutoApply,
         returnToLoad: returnToLoadInput,
+        ...({
+          returnToLoadDays: hasReturnToLoadInput ? proClearDaysNum : undefined,
+          returnToLoadPain: proPain.trim() !== '' && Number.isFinite(Number(proPain)) ? Number(proPain) : undefined,
+        } as any),
+        mevFloorZeroMuscles: mevFloorZeroMuscles.length ? mevFloorZeroMuscles : undefined,
         checkins: checkins.length ? checkins : undefined,
         readinessStatus:
           pro7Readiness?.status === 'red' || pro7Readiness?.status === 'yellow' || pro7Readiness?.status === 'green'
@@ -2874,7 +2945,7 @@ export function ArmAutoConstructor() {
           : undefined,
         bouts: (() => {
           try {
-            const raw = localStorage.getItem('he_arm_table_iq');
+            const raw = armHealthGet('he_arm_table_iq');
             if (raw) {
               const arr = JSON.parse(raw);
               if (Array.isArray(arr) && arr.length) return arr.slice(0, 60);
@@ -2890,7 +2961,7 @@ export function ArmAutoConstructor() {
           ? diagWeakPoints
           : (() => {
               try {
-                const raw = localStorage.getItem('he_arm_last_weakpoints');
+                const raw = armHealthGet('he_arm_last_weakpoints');
                 if (raw) {
                   const arr = JSON.parse(raw);
                   if (Array.isArray(arr) && arr.length) return arr as ArmWeakPoint[];
@@ -2909,8 +2980,8 @@ export function ArmAutoConstructor() {
             dayMap?: Record<string, string>;
           } = {};
           try {
-            const cRaw = localStorage.getItem('he_arm_last_causes');
-            const rRaw = localStorage.getItem('he_arm_last_rankedids');
+            const cRaw = armHealthGet('he_arm_last_causes');
+            const rRaw = armHealthGet('he_arm_last_rankedids');
             if (cRaw) {
               const c = JSON.parse(cRaw);
               if (c && typeof c === 'object') doseOpts.causes = c;
@@ -2921,20 +2992,20 @@ export function ArmAutoConstructor() {
             }
             // D5 PRO-2: v2-флаги моста (валидация; мусор — тихо без флага)
             try {
-              if (localStorage.getItem('he_arm_last_tendon') === '1') doseOpts.tendonOverload = true;
-              const wRaw = localStorage.getItem('he_arm_last_wave');
+              if (armHealthGet('he_arm_last_tendon') === '1') doseOpts.tendonOverload = true;
+              const wRaw = armHealthGet('he_arm_last_wave');
               const w = wRaw != null ? Math.round(Number(wRaw)) : NaN;
               if (Number.isFinite(w) && w >= 1 && w <= 3) doseOpts.waveWeek = w;
             } catch {}
             // Аудит 2026-10 раунд-2: спец-блок хаба (сеты по неделям блока + dayMap) —
             // было write-only, теперь применяется в инъекции ниже.
             try {
-              const sRaw = localStorage.getItem('he_arm_last_spec_sets');
+              const sRaw = armHealthGet('he_arm_last_spec_sets');
               if (sRaw) {
                 const s = JSON.parse(sRaw);
                 if (s && typeof s === 'object') doseOpts.specSets = s;
               }
-              const dRaw = localStorage.getItem('he_arm_last_daymap');
+              const dRaw = armHealthGet('he_arm_last_daymap');
               if (dRaw) {
                 const dm = JSON.parse(dRaw);
                 if (dm && typeof dm === 'object') doseOpts.dayMap = dm;
@@ -3641,6 +3712,29 @@ export function ArmAutoConstructor() {
               </div>
             )}
           </AdSec>
+          <AdSec
+            title="🧩 MEV-floor для 0-сетовых мышц"
+            hook="mev-zero-muscles"
+            collapsible
+            defaultOpen={false}
+            summary={mevFloorZeroMuscles.length ? `${mevFloorZeroMuscles.length} мышц` : 'выкл'}
+          >
+            <div className="ad-muted">MEV-floor для мышц с 0 сетов (экспериментально, практика)</div>
+            <div className="ad-chips">
+              {ARM_MUSCLES.map((m) => (
+                <AdChip
+                  key={m}
+                  active={mevFloorZeroMuscles.includes(m)}
+                  aria-label={`MEV-floor: ${ARM_MUSCLE_RU[m] || m}`}
+                  onClick={() =>
+                    setMevFloorZeroMuscles((prev) => (prev.includes(m) ? prev.filter((x) => x !== m) : [...prev, m]))
+                  }
+                >
+                  {ARM_MUSCLE_RU[m] || m}
+                </AdChip>
+              ))}
+            </div>
+          </AdSec>
           {diagWeakPoints.length > 0 && (
             <AdBanner tone="warn">
               <b>🎯 Мёртвые точки из диагностики (инъекция 3× @% в план)</b>
@@ -3657,9 +3751,9 @@ export function ArmAutoConstructor() {
                   onClick={() => {
                     setDiagWeakPoints([]);
                     try {
-                      localStorage.removeItem('he_arm_last_weakpoints');
-                      localStorage.removeItem('he_arm_last_causes');
-                      localStorage.removeItem('he_arm_last_rankedids');
+                      armHealthRemove('he_arm_last_weakpoints');
+                      armHealthRemove('he_arm_last_causes');
+                      armHealthRemove('he_arm_last_rankedids');
                     } catch {}
                   }}
                 >
@@ -3701,7 +3795,7 @@ export function ArmAutoConstructor() {
                     onClick={() => {
                       setArmliftCorrections({ items: [], spec: [] });
                       try {
-                        localStorage.removeItem('he_armlifting_corrections');
+                        armHealthRemove('he_armlifting_corrections');
                       } catch {}
                     }}
                   >
@@ -4323,10 +4417,16 @@ export function ArmAutoConstructor() {
       {step === 'grip' && (
         <AdCard className="ad-stepview">
           <div>
-            <ArmTechniqueCard onApplyWeak={(ws) => setWeakPoints(ws.slice(0, 2))} />
+            <ArmTechniqueCard
+              onApplyWeak={(ws) => setWeakPoints(ws.slice(0, 2))}
+              onSaveError={() => flash('⚠ Не сохранено: хранилище недоступно')}
+            />
           </div>
 
-          <ArmGripCard onApplyWeak={(ws) => setWeakPoints(ws.slice(0, 2))} />
+          <ArmGripCard
+            onApplyWeak={(ws) => setWeakPoints(ws.slice(0, 2))}
+            onSaveError={() => flash('⚠ Не сохранено: хранилище недоступно')}
+          />
           <div className="ad-muted">Рекомендация — {best?.name}.</div>
           {GRIP_GROUPS.map((g) => (
             <AdSec
@@ -5340,6 +5440,19 @@ export function ArmAutoConstructor() {
                                   >
                                     <summary style={{ cursor: 'pointer' }}>Ошибки и источник</summary>
                                     <div>⚠ {why.mistakes}</div>
+                                    {Array.isArray(why.cues) && why.cues.length > 0 && (
+                                      <div data-arm="ex-why-cues">🧠 Техника: {why.cues.join(' · ')}</div>
+                                    )}
+                                    {(() => {
+                                      const parts = [why.tempo, why.peak, why.stretch].filter(Boolean) as string[];
+                                      const unique = parts.filter(
+                                        (p, i) => i === 0 || !parts.slice(0, i).some((prev) => prev.includes(p)),
+                                      );
+                                      return unique.length ? (
+                                        <div data-arm="ex-why-tempo">{unique.join(' · ')}</div>
+                                      ) : null;
+                                    })()}
+                                    {why.progression ? <div>Прогрессия: {why.progression}</div> : null}
                                     {why.source ? <div>Источник: {why.source}</div> : null}
                                   </details>
                                 </>
@@ -5635,6 +5748,11 @@ export function ArmAutoConstructor() {
                     />
                   </AdField>
                 </AdGrid>
+                <AdSwitch
+                  checked={readinessAutoApply}
+                  onChange={setReadinessAutoApply}
+                  label="Авто-применять жёлтую готовность (нед. 1: объём ×0.85, RIR+1 — практика)"
+                />
                 <div className="ad-muted" data-arm="pro7-srpe">
                   sRPE последней сессии берётся из дневника тренировок: {proSrpe || '—'}.
                 </div>
@@ -5699,8 +5817,10 @@ export function ArmAutoConstructor() {
                   )}
                 </div>
                 <AdBanner tone="info">
-                  ACWR danger из дневника <b>автоматически</b> делает первую неделю разгрузочной при сборке; остальные
-                  сигналы — рекомендация: объём/веса меняйте на шаге «План».
+                  ACWR danger из дневника <b>автоматически</b> делает первую неделю разгрузочной при сборке. Жёлтая
+                  готовность снижает объём недели 1 (×0.85, RIR+1 — практика) только при включённом переключателе
+                  «Авто-применять жёлтую готовность»; остальные сигналы — рекомендация: объём/веса меняйте на шаге
+                  «План».
                 </AdBanner>
               </AdSec>
             </div>
@@ -6240,7 +6360,7 @@ export function ArmAutoConstructor() {
                         assertArmPlanExportable(viewPlan);
                         let diag: any = null;
                         try {
-                          const raw = localStorage.getItem('he_arm_last_diagnostics');
+                          const raw = armHealthGet('he_arm_last_diagnostics');
                           if (raw) diag = JSON.parse(raw);
                         } catch {}
                         try {
@@ -6333,6 +6453,8 @@ export function ArmAutoConstructor() {
                     onClick={async () => {
                       try {
                         assertArmPlanExportable(viewPlan);
+                        // Ленивая загрузка тяжёлого XLSX-экспорта — только по клику.
+                        const { downloadArmXlsx } = await import('../../../engines/arm/arm-xlsx-export');
                         // APK-путь: core/apk-share (Documents+Share), web — <a download>.
                         const res = await downloadArmXlsx(viewPlan);
                         if (res === 'xlsx') flash('✅ XLSX плана выгружен');
@@ -6385,7 +6507,7 @@ export function ArmAutoConstructor() {
                       ];
                       // Движение схватки из диагностики (тот же diag, что у печати)
                       try {
-                        const raw = localStorage.getItem('he_arm_last_diagnostics');
+                        const raw = armHealthGet('he_arm_last_diagnostics');
                         const dg = raw ? JSON.parse(raw) : null;
                         const mv = dg?.movement;
                         if (mv && typeof mv === 'object') {
@@ -6942,8 +7064,12 @@ export function ArmAutoConstructor() {
                         pro7Readiness?.status === 'green'
                           ? pro7Readiness.status
                           : undefined,
-                      readinessAutoApply: true,
+                      readinessAutoApply,
                       returnToLoad: returnToLoadInput,
+                      returnToLoadDays: hasReturnToLoadInput ? proClearDaysNum : undefined,
+                      returnToLoadPain:
+                        proPain.trim() !== '' && Number.isFinite(Number(proPain)) ? Number(proPain) : undefined,
+                      mevFloorZeroMuscles: mevFloorZeroMuscles.length ? mevFloorZeroMuscles : undefined,
                       shoulderPriority: diagShoulderRisk || undefined,
                       bench: benchInput,
                       equipment: profileSnapshot.equipment,
@@ -7039,8 +7165,12 @@ export function ArmAutoConstructor() {
                           pro7Readiness?.status === 'green'
                             ? pro7Readiness.status
                             : undefined,
-                        readinessAutoApply: true,
+                        readinessAutoApply,
                         returnToLoad: returnToLoadInput,
+                        returnToLoadDays: hasReturnToLoadInput ? proClearDaysNum : undefined,
+                        returnToLoadPain:
+                          proPain.trim() !== '' && Number.isFinite(Number(proPain)) ? Number(proPain) : undefined,
+                        mevFloorZeroMuscles: mevFloorZeroMuscles.length ? mevFloorZeroMuscles : undefined,
                         shoulderPriority: diagShoulderRisk || undefined,
                         bench: benchInput,
                         equipment: profileSnapshot.equipment,
@@ -7065,7 +7195,10 @@ export function ArmAutoConstructor() {
                         ...(hasArmWorkMaxData(wmForBlock) ? { workMax: wmForBlock } : {}),
                         // Перенос помечаем, чтобы пересборка downstream не
                         // зафиксировала старое значение (2026-12).
-                        workMaxAuto: builtRow?.workMaxSource === 'prev' ? true : undefined,
+                        workMaxAuto:
+                          builtRow?.workMaxSource === 'prev' || builtRow?.workMaxSource === 'mixed' ? true : undefined,
+                        workMaxExplicit:
+                          builtRow?.workMaxSource === 'mixed' ? builtRow?.workMaxExplicit || undefined : undefined,
                       } as any);
                     }
                     const outcome = buildAnnualPlan(plan, macro);

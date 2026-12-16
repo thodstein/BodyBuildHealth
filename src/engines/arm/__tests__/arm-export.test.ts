@@ -131,12 +131,43 @@ describe('arm-export', () => {
     expect(html).toContain(esc(why.what));
     expect(html).toContain(esc(why.why));
     expect(html).toContain(esc(why.mistakes));
+    expect(html).toContain('🎯 Техника:');
+    expect(html).toContain(why.cues.map(esc).join(' · '));
+    expect(html).toContain(esc(why.tempo!));
+    expect(html).toContain(esc(why.progression!));
     expect(html).toContain('Методика');
     const principle = ARM_METHODOLOGY_PRINCIPLES[0];
     expect(html).toContain(esc(principle.title));
     expect(html).toContain(esc(principle.text));
     expect(html).toContain(esc(principle.source));
     expect(html).toContain(esc(principle.level));
+  });
+
+  it('print: cues/tempo экранируются (<=120 в подсказке → &lt;=120)', () => {
+    const esc = (s: string) =>
+      String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const baseEx = plan.weeks[0].sessions[0].exercises[0];
+    const injected: any = {
+      ...plan,
+      weeks: [
+        {
+          ...plan.weeks[0],
+          sessions: [
+            {
+              ...plan.weeks[0].sessions[0],
+              exercises: [{ ...baseEx, exerciseId: 'wrist_curl_belt' }],
+            },
+          ],
+        },
+      ],
+    };
+    const why = armExerciseWhy('wrist_curl_belt')!;
+    expect(why.cues.join(' ')).toContain('<=120');
+    const html = buildArmPrintHtml(injected);
+    expect(html).toContain('🎯 Техника:');
+    expect(html).toContain(esc(why.cues[0]));
+    expect(html).toContain('&lt;=120');
+    expect(html).not.toContain('<=120');
   });
 
   it('print: текст плана/упражнения экранируется — нет неэкранированного <script>', () => {

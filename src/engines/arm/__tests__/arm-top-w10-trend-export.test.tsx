@@ -47,7 +47,10 @@ describe('arm TOP wave-10 trend', () => {
 
 describe('arm TOP wave-10 export', () => {
   const data: any = {
-    date: '2026-09-05', level: 'intermediate', technique: 'hook', points: [],
+    date: '2026-09-05',
+    level: 'intermediate',
+    technique: 'hook',
+    points: [],
     matchup: { note: 'Матчап hook vs toproll', priority: ['pronators'], gameplan: ['Держать rise'] },
     tableIq: { note: 'Table-IQ 4 схваток', levers: ['Фолы'], trend: 'Тренд ▲ чище' },
     rehab: { note: 'ucl: фаза 2', phase: 2, title: 'Light pron/sup' },
@@ -79,12 +82,16 @@ describe('arm TOP wave-10 export', () => {
 
 describe('arm TOP wave-10 hub', () => {
   it('тренд из seed-журнала', () => {
-    localStorage.setItem('he_arm_table_iq', JSON.stringify([
-      { fouls: 2, slip: true, dateIso: '2026-08-01' },
-      { fouls: 2, slip: true, dateIso: '2026-08-08' },
-      { fouls: 0, dateIso: '2026-08-15' },
-      { fouls: 0, dateIso: '2026-08-22' },
-    ]));
+    localStorage.setItem('he_arm_consent_v1', '1');
+    localStorage.setItem(
+      'he_arm_table_iq',
+      JSON.stringify([
+        { fouls: 2, slip: true, dateIso: '2026-08-01' },
+        { fouls: 2, slip: true, dateIso: '2026-08-08' },
+        { fouls: 0, dateIso: '2026-08-15' },
+        { fouls: 0, dateIso: '2026-08-22' },
+      ]),
+    );
     render(<ArmDiagnosticsHub />);
     fireEvent.click(screen.getByRole('button', { name: /Давление/ }));
     expect(document.body.textContent).toContain('Тренд');

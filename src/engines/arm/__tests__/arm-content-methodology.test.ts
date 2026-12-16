@@ -64,7 +64,7 @@ describe('armExerciseWhy: полнота контент-слоя по катал
     expect([...ids].sort()).toEqual([...catalogIds].sort());
   });
 
-  it('armExerciseWhyText содержит what / why / mistakes, для неизвестного id — пусто', () => {
+  it('armExerciseWhyText содержит what / why / mistakes / cues / tempo, для неизвестного id — пусто', () => {
     for (const ex of ARM_EXERCISES) {
       const w = armExerciseWhy(ex.id)!;
       const text = armExerciseWhyText(ex.id);
@@ -72,9 +72,42 @@ describe('armExerciseWhy: полнота контент-слоя по катал
       expect(text, ex.id).toContain(w.why);
       expect(text, ex.id).toContain(w.mistakes);
       expect(text, ex.id).toContain('Зачем:');
+      expect(text, ex.id).toContain('Техника:');
+      expect(text, ex.id).toContain(w.cues[0]);
+      expect(text, ex.id).toContain('Темп:');
+      expect(text, ex.id).toContain(w.tempo!);
     }
     expect(armExerciseWhy('unknown_id_xyz')).toBeNull();
     expect(armExerciseWhyText('unknown_id_xyz')).toBe('');
+  });
+
+  it('глубина: cues 2–5 у всех 94, tempo/peak/stretch из флагов каталога, progression — практика ArmProgress', () => {
+    for (const ex of ARM_EXERCISES) {
+      const w = armExerciseWhy(ex.id)!;
+      expect(Array.isArray(w.cues), ex.id).toBe(true);
+      expect(w.cues.length, ex.id).toBeGreaterThanOrEqual(2);
+      expect(w.cues.length, ex.id).toBeLessThanOrEqual(5);
+      for (const cue of w.cues) expect(cue.trim().length, ex.id).toBeGreaterThan(0);
+      expect(w.tempo?.trim(), ex.id).toBeTruthy();
+      expect(w.progression?.trim(), ex.id).toBeTruthy();
+    }
+    const belt = armExerciseWhy('wrist_curl_belt')!;
+    expect(belt.tempo).toContain('пауза 1 с');
+    expect(belt.tempo).toContain('пиковое сокращение');
+    expect(belt.tempo).toContain('растянутая фаза');
+    expect(belt.peak).toBe('пиковое сокращение');
+    expect(belt.stretch).toBe('растянутая фаза');
+    const ext = armExerciseWhy('wrist_ext_bb')!;
+    expect(ext.tempo).toBe('пауза 1 с');
+    expect(ext.peak).toBeUndefined();
+    expect(ext.stretch).toBeUndefined();
+    const roller = armExerciseWhy('wrist_roller')!;
+    expect(roller.tempo).toBe('без паузы');
+    expect(roller.peak).toBeUndefined();
+    expect(roller.stretch).toBeUndefined();
+    expect(belt.progression).toContain('RIR 1–2');
+    expect(belt.progression).toContain('две сессии подряд');
+    expect(armExerciseWhy('unknown_id_xyz')).toBeNull();
   });
 
   it('ключевые снаряды/векторы упомянуты в спортивной роли (hook/side/back/pronation/rising/cup/RT/Axle/pinch/CoC)', () => {

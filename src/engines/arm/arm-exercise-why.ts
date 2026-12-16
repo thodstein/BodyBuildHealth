@@ -22,6 +22,16 @@ export interface ArmExerciseWhy {
   mistakes: string;
   /** Источник методики/техники (каталог ARM, практика или проверенный PMID). */
   source?: string;
+  /** 2–5 коротких технических подсказок (из technique/comments каталога ARM). */
+  cues: string[];
+  /** Темп/акценты из флагов каталога (пауза/пик/растянутая фаза). */
+  tempo?: string;
+  /** Практика прогрессии (ArmProgress, Level 5) из arm-methodology. */
+  progression?: string;
+  /** Короткая метка растянутой фазы (если stretchPhase в каталоге). */
+  stretch?: string;
+  /** Короткая метка пикового сокращения (если peakContraction в каталоге). */
+  peak?: string;
 }
 
 type WhyRow = [what: string, why: string, mistakes: string];
@@ -525,18 +535,114 @@ const SOURCE_OVERRIDES: Record<string, string> = {
   side_belt_table: 'Öğümsöğütlü 2026 (PMID 42204597); каталог ARM / практика',
 };
 
-const CATALOG_IDS = new Set(ARM_EXERCISES.map((e) => e.id));
+const CATALOG_BY_ID = new Map(ARM_EXERCISES.map((e) => [e.id, e] as const));
+
+/** Практика прогрессии из arm-methodology (ArmProgress, Level 5) — без выдуманных нормативов. */
+const DEFAULT_PROGRESSION =
+  'Практика ArmProgress (Level 5): повышать вес, когда все подходы у верхней границы повторов с RIR 1–2 выполнены две сессии подряд.';
+
+/** Точечные overrides, если авто-вывод из каталога нужно уточнить (пусто — всё выводится детерминированно). */
+const DEPTH_OVERRIDES: Record<
+  string,
+  Partial<Pick<ArmExerciseWhy, 'cues' | 'tempo' | 'progression' | 'stretch' | 'peak'>>
+> = {};
+
+function cleanCue(raw: unknown): string {
+  return String(raw ?? '')
+    .replace(/[.,;]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Короткие фразы техники из строк каталога: предложения, длинные — по запятым. */
+function splitCues(text: unknown): string[] {
+  const raw = String(text ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!raw) return [];
+  const out: string[] = [];
+  // Точка режет предложение только перед пробелом/концом: иначе десятичные
+  // и версии (No.1.5 167.5lb, WR 130.5) рвутся на куски.
+  for (const sentence of raw.split(/;\s*|\.(?:\s+|$)/)) {
+    const s = sentence.trim();
+    if (!s) continue;
+    if (s.length > 34 && s.includes(',')) {
+      for (const part of s.split(',')) {
+        const c = cleanCue(part);
+        if (c) out.push(c);
+      }
+    } else {
+      const c = cleanCue(s);
+      if (c) out.push(c);
+    }
+  }
+  return out;
+}
+
+/** 2–5 подсказок: technique + comments каталога, при отсутствии текста — честные fallback-подсказки. */
+function deriveCues(cat: (typeof ARM_EXERCISES)[number]): string[] {
+  const out: string[] = [];
+  const push = (raw: string) => {
+    const s = cleanCue(raw);
+    if (!s) return;
+    if (out.some((x) => x.toLowerCase() === s.toLowerCase())) return;
+    out.push(s);
+  };
+  for (const phrase of [...splitCues(cat.technique), ...splitCues(cat.comments)]) push(phrase);
+  if (out.length < 2) {
+    const muscle = cleanCue(cat.targetMuscle);
+    if (muscle) push(`Цель: ${muscle}`);
+  }
+  if (out.length < 2) push('Контроль амплитуды без рывка');
+  if (out.length < 2) push('Держать технику под контролем');
+  return out.slice(0, 5);
+}
+
+/** Темп/акценты только из флагов каталога (pauseSeconds / peakContraction / stretchPhase). */
+function deriveTempo(cat: (typeof ARM_EXERCISES)[number]): {
+  tempo: string;
+  peak?: string;
+  stretch?: string;
+} {
+  const parts: string[] = [];
+  const pause = Number(cat.pauseSeconds);
+  if (Number.isFinite(pause) && pause > 0) parts.push(`пауза ${pause} с`);
+  const peak = cat.peakContraction === true ? 'пиковое сокращение' : undefined;
+  if (peak) parts.push(peak);
+  const stretch = cat.stretchPhase === true ? 'растянутая фаза' : undefined;
+  if (stretch) parts.push(stretch);
+  return {
+    tempo: parts.length > 0 ? parts.join(' · ') : 'без паузы',
+    peak,
+    stretch,
+  };
+}
 
 /** «Что / зачем / почему» для упражнения ARM; null — если id неизвестен (честно, без шаблона). */
 export function armExerciseWhy(id: string): ArmExerciseWhy | null {
   const row = WHY[id];
-  if (!row || !CATALOG_IDS.has(id)) return null;
+  const cat = CATALOG_BY_ID.get(id);
+  if (!row || !cat) return null;
+  const ov = DEPTH_OVERRIDES[id] || {};
+  const derived = deriveTempo(cat);
+  const overrideCues = Array.isArray(ov.cues)
+    ? ov.cues
+        .map(cleanCue)
+        .filter((s) => s.length > 0)
+        .slice(0, 5)
+    : [];
+  const cues = overrideCues.length >= 2 ? overrideCues : deriveCues(cat);
   return {
     id,
     what: row[0],
     why: row[1],
     mistakes: row[2],
     source: SOURCE_OVERRIDES[id] || DEFAULT_SOURCE,
+    cues,
+    tempo: ov.tempo ?? derived.tempo,
+    progression: ov.progression ?? DEFAULT_PROGRESSION,
+    stretch: ov.stretch ?? derived.stretch,
+    peak: ov.peak ?? derived.peak,
   };
 }
 
@@ -549,5 +655,7 @@ export function armExerciseWhyIds(): string[] {
 export function armExerciseWhyText(id: string): string {
   const w = armExerciseWhy(id);
   if (!w) return '';
-  return `${w.what}. Зачем: ${w.why}. Ошибка: ${w.mistakes}.`;
+  const cues = w.cues.length > 0 ? ` Техника: ${w.cues.join('; ')}.` : '';
+  const tempo = w.tempo ? ` Темп: ${w.tempo}.` : '';
+  return `${w.what}. Зачем: ${w.why}. Ошибка: ${w.mistakes}.${cues}${tempo}`;
 }

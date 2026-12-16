@@ -16,6 +16,7 @@
  */
 import type { ArmPlan, ArmDiarySessionFact } from './arm-types';
 import { localIsoDate } from '../../core/local-date';
+import { armFactSetRir } from './arm-set-feedback.engine';
 
 export type ArmFactStatus = 'beat' | 'on_track' | 'stalled' | 'no_data';
 export type ArmFactAction = 'increase' | 'hold' | 'back_off' | 'none';
@@ -53,6 +54,31 @@ export interface ArmComplianceResult {
   doneWeeks: number;
   countedWeeks: number;
   note: string;
+  /**
+   * Фактический тоннаж рабочих сетов упражнений плана в календарном окне плана:
+   * Σ `weightKg × reps` (`weight`, если `weightKg` нет). Сеты без валидных веса/
+   * повторов (bodyweight/0 кг) вклад 0; warmup и чужие упражнения исключены.
+   */
+  tonnageKg?: number;
+  /**
+   * Средний фактический RIR по рабочим сетам плана (каждый сет — вес 1):
+   * `rir` из сета, если задан (0 — валидный отказ), иначе `10 − rpe` при rpe 1..10
+   * (проектный канон RIR = 10 − RPE, см. core/rir-honesty). `null` — валидных
+   * RIR/RPE нет (не выдумываем 0).
+   */
+  avgRir?: number | null;
+  /**
+   * Выполнено плановых сетов / плановых сетов × 100 (0..100): по каждой неделе
+   * берётся `min(factSets, plannedSets)`, затем сумма по всем неделям плана.
+   * `null` — в плане нет плановых сетов.
+   */
+  adherencePct?: number | null;
+  /**
+   * Число факт-сессий дневника без сопоставления с планом: дата вне календарного
+   * окна недель плана ИЛИ в окне нет ни одного упражнения плана по имени (та же
+   * нормализация имён, что в недельных сетах).
+   */
+  unmatchedSessions?: number;
 }
 
 function normName(s: unknown): string {
@@ -360,9 +386,16 @@ export function armPlanCompliance(
         if (k) planNames.add(k);
       }
   const rows: ArmComplianceWeek[] = [];
+  const planRanges: { start: string; end: string }[] = [];
+  let tonnageKg = 0;
+  let rirSum = 0;
+  let rirN = 0;
+  let totalPlannedSets = 0;
+  let totalCompletedPlannedSets = 0;
   for (const wk of plan.weeks || []) {
     const start = addDaysIso(week1Iso, (wk.week - 1) * 7);
     const end = addDaysIso(start, 6);
+    planRanges.push({ start, end });
     const plannedSets = (wk.sessions || []).reduce(
       (a, s) => a + (s.exercises || []).reduce((x, e) => x + (e.sets || 0), 0),
       0,
@@ -372,9 +405,23 @@ export function armPlanCompliance(
       if (!s || typeof s.date !== 'string' || s.date < start || s.date > end) continue;
       for (const ex of s.exercises || []) {
         if (!planNames.has(normName(ex.exerciseName || ex.name))) continue;
-        factSets += (ex.sets || []).filter((x) => (x as any).isWarmup !== true).length;
+        for (const x of ex.sets || []) {
+          if (!x || (x as any).isWarmup === true) continue;
+          factSets += 1;
+          // Тоннаж — только по фактическим весу/повторам; bodyweight/0 кг → вклад 0.
+          const kg = Number((x as any).weightKg ?? (x as any).weight) || 0;
+          const reps = Number((x as any).reps) || 0;
+          if (kg > 0 && reps > 0) tonnageKg += kg * reps;
+          const rir = armFactSetRir(x);
+          if (rir !== null) {
+            rirSum += rir;
+            rirN += 1;
+          }
+        }
       }
     }
+    totalPlannedSets += plannedSets;
+    totalCompletedPlannedSets += Math.min(plannedSets, factSets);
     const future = end > today; // неделя не завершена — не судим (честно)
     const pct = plannedSets > 0 ? Math.min(150, Math.round((factSets / plannedSets) * 100)) : 0;
     const status: ArmComplianceWeek['status'] = future
@@ -386,14 +433,38 @@ export function armPlanCompliance(
           : 'missed';
     rows.push({ week: wk.week, plannedSets, factSets, pct, status });
   }
+  // Сессии факта без пары в плане: дата вне окна недель ИЛИ ни одного упражнения плана.
+  let unmatchedSessions = 0;
+  for (const s of sessions || []) {
+    if (!s) continue;
+    const date = typeof s.date === 'string' ? s.date : '';
+    const inWindow = planRanges.some((r) => date >= r.start && date <= r.end);
+    const hasPlanExercise = (s.exercises || []).some((ex) => planNames.has(normName(ex?.exerciseName || ex?.name)));
+    if (!inWindow || !hasPlanExercise) unmatchedSessions += 1;
+  }
   const counted = rows.filter((r) => r.status !== 'upcoming');
   const done = counted.filter((r) => r.status === 'done').length;
   const overallPct = counted.length
     ? Math.round(counted.reduce((a, r) => a + Math.min(100, r.pct), 0) / counted.length)
     : 0;
+  const adherencePct =
+    totalPlannedSets > 0
+      ? Math.max(0, Math.min(100, Math.round((totalCompletedPlannedSets / totalPlannedSets) * 100)))
+      : null;
+  const avgRir = rirN > 0 ? Math.round((rirSum / rirN) * 100) / 100 : null;
   const note =
     counted.length === 0
       ? 'План ещё не начался — выполнение появится после первой недели.'
       : `Выполнение: ${overallPct}% (${done} нед закрыто из ${counted.length}).`;
-  return { weeks: rows, overallPct, doneWeeks: done, countedWeeks: counted.length, note };
+  return {
+    weeks: rows,
+    overallPct,
+    doneWeeks: done,
+    countedWeeks: counted.length,
+    note,
+    tonnageKg,
+    avgRir,
+    adherencePct,
+    unmatchedSessions,
+  };
 }

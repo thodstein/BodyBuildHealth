@@ -9,6 +9,7 @@ import { describe, it, expect } from 'vitest';
 import { render, fireEvent, screen } from '@testing-library/react';
 import React from 'react';
 import { ArmRulebookPanel } from '../arm-rulebook-panel';
+import { ARM_METHODOLOGY_PRINCIPLES } from '../../../../engines/arm/arm-methodology';
 
 function lift() {
   return render(<ArmRulebookPanel discipline="armlifting" />);
@@ -93,5 +94,36 @@ describe('ArmRulebookPanel — армрестлинг', () => {
     fireEvent.click(screen.getByText('Ж'));
     rerender(<ArmRulebookPanel discipline="armwrestling" weightKg={45} ageYears={28} sex="male" />);
     expect(container.querySelector("[data-arm='rulebook-waf']")!.textContent).toMatch(/Senior Women/);
+  });
+});
+
+describe('ArmRulebookPanel — методика (ARM_METHODOLOGY_PRINCIPLES)', () => {
+  it('армрестлинг: сворачиваемая секция «📚 Методика» рендерит все принципы (title/text/source/level)', () => {
+    const { container } = wrist();
+    const sec = container.querySelector("[data-arm='methodology']") as HTMLElement;
+    expect(sec).not.toBeNull();
+    expect(sec.textContent).toContain('📚 Методика');
+    expect(sec.textContent).toContain(`${ARM_METHODOLOGY_PRINCIPLES.length} принципов`);
+    for (const p of ARM_METHODOLOGY_PRINCIPLES) {
+      expect(sec.textContent, p.id).toContain(p.title);
+      expect(sec.textContent, p.id).toContain(p.text);
+      expect(sec.textContent, p.id).toContain(p.source);
+      expect(sec.textContent, p.id).toContain(p.level);
+    }
+    const cards = container.querySelectorAll("[data-arm='methodology-principles'] .ad-card");
+    expect(cards.length).toBe(ARM_METHODOLOGY_PRINCIPLES.length);
+    const head = sec.querySelector('button.ad-sec-head') as HTMLButtonElement;
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(head);
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('армлифтинг: секция методики тоже отрисована вместе с правилами протокола', () => {
+    const { container } = lift();
+    expect(container.querySelector("[data-arm='rulebook-lift']")).not.toBeNull();
+    const sec = container.querySelector("[data-arm='methodology']") as HTMLElement;
+    expect(sec).not.toBeNull();
+    expect(sec.textContent).toContain(ARM_METHODOLOGY_PRINCIPLES[0].title);
+    expect(sec.textContent).toContain(ARM_METHODOLOGY_PRINCIPLES[0].source);
   });
 });

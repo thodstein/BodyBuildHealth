@@ -273,6 +273,8 @@ describe('ArmliftingDiagnosticsHub: consent 2026-12', () => {
     localStorage.setItem('he_arm_diagnostics_hub_v4', JSON.stringify({ rtKg: '77' }));
     localStorage.setItem('he_arm_diag_redflags', JSON.stringify([{ date: '2026-12-01', ids: ['pain'] }]));
     localStorage.setItem('he_arm_platform_log', JSON.stringify([]));
+    localStorage.setItem('he_arm_grip_card_v1', JSON.stringify({ rt: '60', pinch: '15', side: '30', back: '50' }));
+    localStorage.setItem('he_arm_technique_card_v1', JSON.stringify({ cup: true }));
     render(<ArmliftingDiagnosticsHub />);
     expect(rtInput().value).toBe('95');
 
@@ -297,6 +299,8 @@ describe('ArmliftingDiagnosticsHub: consent 2026-12', () => {
     expect(localStorage.getItem('he_arm_diagnostics_hub_v4')).toBeNull();
     expect(localStorage.getItem('he_arm_diag_redflags')).toBeNull();
     expect(localStorage.getItem('he_arm_platform_log')).toBeNull();
+    expect(localStorage.getItem('he_arm_grip_card_v1')).toBeNull();
+    expect(localStorage.getItem('he_arm_technique_card_v1')).toBeNull();
   });
   it('legacy marker армлифтинг-хаба мигрирует на общий ключ без потери данных', () => {
     localStorage.setItem('he_armlifting_consent_v1', '1');

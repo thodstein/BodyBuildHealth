@@ -70,6 +70,13 @@ describe('ARM: гейт экспорта (arm-export)', () => {
     expect(HUB).toContain('arm-export.engine');
   });
 
+  it('хаб переприменяет return-to-load капы после инъекции коррекций', () => {
+    const capIdx = HUB.indexOf('applyArmReturnToLoadCapsToPlan(');
+    const refreshIdx = HUB.indexOf('refreshArmPlanSnapshot(working', capIdx);
+    expect(capIdx).toBeGreaterThan(0);
+    expect(refreshIdx).toBeGreaterThan(capIdx);
+  });
+
   it('конструктор гейтит экспорт движковым helper-ом (без локального status===blocked)', () => {
     expect(CTOR).toMatch(/armPlanExportBlockReasons\s*\(/);
     // Локальный гейт по validation.status блокировал MRV-overflow — не возвращаем.

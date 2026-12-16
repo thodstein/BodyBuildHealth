@@ -99,6 +99,7 @@ import { scorePlatform, planAttempts, loadPlatformLog } from '../../../engines/a
 import { computeArmPerMuscleACWR, worstArmAcwrZone, armAcwrSummary } from '../../../engines/arm/arm-acwr.engine';
 import { buildArmDiagnosticsHtml, buildArmDiagnosticsCsv } from '../../../engines/arm/arm-diagnostics-export.engine';
 import { armPlanExportBlockReasons, buildArmIcs } from '../../../engines/arm/arm-export.engine';
+import { applyArmReturnToLoadCapsToPlan } from '../../../engines/arm/arm-builder.engine';
 import { buildArmBridgeData } from '../../../engines/arm/arm-bridge-payload.engine';
 import { loadRedFlags, redFlagLabels } from '../../../engines/arm/arm-redflags.store';
 import { readHumerusBridge } from '../../../engines/arm/arm-pro5-safety.engine';
@@ -122,22 +123,15 @@ import { OrthoScreenCard } from './OrthoScreenCard';
 import { erIrVerdict } from '../../../engines/arm/arm-shoulder-erir.engine';
 import type { ArmPoseSummary } from '../../../engines/cv/pose-angles.engine';
 import { hasArmPoseSummaryCore } from '../../../engines/cv/pose-angles.engine';
-import { ARM_CONSENT_KEY, clearArmHealthStorage } from '../../../engines/arm/arm-consent';
+import { ARM_CONSENT_KEY, armConsentGranted, clearArmHealthStorage } from '../../../engines/arm/arm-consent';
 
 const STORAGE_KEY = 'he_arm_diagnostics_hub_v4';
 
-// Тестовые замеры (RT/Axle/pinch, TIQ, матчап) — данные здоровья: пишем только
-// после явного согласия. '0' — отказ, он переживает перезагрузку и блокирует и чтение.
+// Тестовые замеры (RT/Axle/pinch, TIQ, матчап) — данные здоровья: читаем и пишем
+// только после явного согласия ('1'). Без marker или при отказе '0' — дефолты.
 function hasArmConsentRefusal(): boolean {
   try {
     return typeof localStorage !== 'undefined' && localStorage.getItem(ARM_CONSENT_KEY) === '0';
-  } catch {
-    return false;
-  }
-}
-function loadArmConsent(): boolean {
-  try {
-    return typeof localStorage !== 'undefined' && localStorage.getItem(ARM_CONSENT_KEY) === '1';
   } catch {
     return false;
   }
@@ -148,7 +142,7 @@ const TIQ_KEY = 'he_arm_table_iq';
 const MU_KEY = 'he_arm_matchup';
 function loadTiq(): TiqBout[] {
   try {
-    if (hasArmConsentRefusal()) return [];
+    if (!armConsentGranted()) return [];
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(TIQ_KEY) : null;
     const j = raw ? JSON.parse(raw) : [];
     return Array.isArray(j) ? j.filter((b) => b && typeof b === 'object').slice(0, 60) : [];
@@ -164,7 +158,7 @@ function saveTiq(bouts: TiqBout[], consent: boolean): void {
 }
 function loadMu(): { opp: string; hand: string; wd: string } {
   try {
-    if (hasArmConsentRefusal()) return { opp: 'unknown', hand: 'unknown', wd: '' };
+    if (!armConsentGranted()) return { opp: 'unknown', hand: 'unknown', wd: '' };
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(MU_KEY) : null;
     const j = raw ? JSON.parse(raw) : {};
     return {
@@ -185,7 +179,7 @@ function saveMu(mu: { opp: string; hand: string; wd: string }, consent: boolean)
 const P1_KEY = 'he_arm_diagnostics_hub_p1';
 function loadP1State(): Record<string, any> {
   try {
-    if (hasArmConsentRefusal()) return {};
+    if (!armConsentGranted()) return {};
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(P1_KEY) : null;
     const j = raw ? JSON.parse(raw) : {};
     return j && typeof j === 'object' ? j : {};
@@ -321,8 +315,9 @@ const DEFAULT_STATE: ArmDiagState = {
 export const ArmDiagnosticsHub: React.FC = () => {
   const [state, setState] = useState<ArmDiagState>(() => {
     try {
-      // Отказ от согласия: замеры не читаем — после reload старые значения не всплывают.
-      if (hasArmConsentRefusal()) return DEFAULT_STATE;
+      // Явное согласие '1': без marker или при отказе '0' старые замеры (включая
+      // legacy v2/v3) не читаем — после reload скрытые значения не всплывают.
+      if (!armConsentGranted()) return DEFAULT_STATE;
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
@@ -353,22 +348,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
     } catch {}
     return DEFAULT_STATE;
   });
-  const [consent, setConsentState] = useState<boolean>(loadArmConsent);
-  /** Явное согласие: '1' включает запись, '0' фиксирует отказ (переживает reload). */
-  const changeConsent = (next: boolean) => {
-    try {
-      // Повторное согласие после отказа: старые скрытые замеры удаляем явно,
-      // иначе дефолтное состояние молча затирало бы их (data loss без уведомления).
-      if (next && hasArmConsentRefusal()) clearArmHealthKeys();
-      if (typeof localStorage !== 'undefined') localStorage.setItem(ARM_CONSENT_KEY, next ? '1' : '0');
-    } catch {
-      /* noop */
-    }
-    setConsentState(next);
-    // Consent сменился: панели health-данных (red-flags, сценарии) перемонтируются
-    // и перечитывают хранилище — иначе в памяти оставались бы старые/пустые списки.
-    setHealthEpoch((x) => x + 1);
-  };
+  const [consent, setConsentState] = useState<boolean>(armConsentGranted);
   const [tab, setTab] = useState<HubTab>('grip');
   const [toast, setToast] = useState<string>('');
   const [forceHistoryTick, setForceHistoryTick] = useState(0);
@@ -380,6 +360,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
   // Паритет с ТА/стронгом: ⭐ предпочитаемое упражнение коррекции на мёртвую точку.
   // Реально влияет: идёт первым в rankedIds инъекции и в preferredExerciseIds моста.
   const [armPrefCorr, setArmPrefCorrState] = useState<Record<string, string>>(() => {
+    // ⭐-предпочтение — тоже health-данные: читаем только при явном согласии.
+    if (!armConsentGranted()) return {};
     try {
       const raw = localStorage.getItem('he_arm_preferred_corr_v1');
       const p = raw ? JSON.parse(raw) : {};
@@ -394,7 +376,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
       if (next[wp] === id) delete next[wp];
       else next[wp] = id;
       try {
-        localStorage.setItem('he_arm_preferred_corr_v1', JSON.stringify(next));
+        // Без согласия выбор живёт в памяти, в хранилище не пишется.
+        if (consent && armConsentGranted()) localStorage.setItem('he_arm_preferred_corr_v1', JSON.stringify(next));
       } catch {
         /* noop */
       }
@@ -503,6 +486,96 @@ export const ArmDiagnosticsHub: React.FC = () => {
   const [dgFatigue, setDgFatigue] = useState((p1saved as any).dgFatigue === true);
   const [dgPress, setDgPress] = useState((p1saved as any).dgPress === true);
   const [dgElbow, setDgElbow] = useState(String((p1saved as any).dgElbow ?? ''));
+  /** Сброс health-данных в памяти (отзыв согласия / wipe): старые значения не должны
+   *  воскреснуть при повторном согласии или записаться effects'ами. */
+  const resetHealthInMemory = () => {
+    setState(DEFAULT_STATE);
+    setTiq([]);
+    setMuState({ opp: 'unknown', hand: 'unknown', wd: '' });
+    setSpecWeeks('6');
+    setMobWristFlex(true);
+    setMobWristExt(true);
+    setMobPron(true);
+    setMobSup(true);
+    setMobElbow(true);
+    setMobRetest('');
+    setMobMsg('');
+    setPainElbow('');
+    setPainWrist('');
+    setSleepHours('');
+    setAttKg('');
+    setAttOk(true);
+    setAttTick((x) => x + 1);
+    setRhInjury('none');
+    setRhWeeks('');
+    setRhPain('');
+    setRhSurg(false);
+    setMvPhase('');
+    setMvDetail('');
+    setStReaction('');
+    setStFalse('');
+    setStCenter('');
+    setVecSR('');
+    setVecSP('');
+    setVecSB('');
+    setVecSS('');
+    setVecMR('');
+    setVecMP('');
+    setVecMB('');
+    setVecMS('');
+    setVecPR('');
+    setVecPP('');
+    setVecPB('');
+    setVecPS('');
+    setTsWrist('');
+    setTsPron('');
+    setTsRising('');
+    setTsPin('');
+    setTsR1('');
+    setTsR3('');
+    setFlElbow('');
+    setFlShoulder('');
+    setFlPeg('');
+    setFlClean('');
+    setFlLosing('');
+    setDgLosing(false);
+    setDgSideMax(false);
+    setDgFatigue(false);
+    setDgPress(false);
+    setDgElbow('');
+    setArmPrefCorrState({});
+    setTrackCycles([]);
+    setPoseSummary(null);
+    setHasInjectPrev(false);
+    setForceHistoryTick((x) => x + 1);
+    setBilatTick((x) => x + 1);
+  };
+  /** Явное согласие: '1' включает запись, '0' фиксирует отказ (переживает reload). */
+  const changeConsent = (next: boolean) => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        if (next) {
+          // Согласие после отказа/без marker: старые скрытые health-ключи обоих
+          // ARM-хабов удаляем явно, чтобы '0'→'1' их не воскрешал.
+          if (!armConsentGranted()) clearArmHealthKeys();
+          localStorage.setItem(ARM_CONSENT_KEY, '1');
+        } else {
+          localStorage.setItem(ARM_CONSENT_KEY, '0');
+        }
+      }
+    } catch {
+      /* noop */
+    }
+    setConsentState(next);
+    if (!next) {
+      // Отзыв очищает in-memory health-значения: иначе повторное согласие без
+      // wipe записало бы старые данные обратно.
+      resetHealthInMemory();
+    }
+    // Consent сменился: панели health-данных (red-flags, сценарии) перемонтируются
+    // и перечитывают хранилище — иначе в памяти оставались бы старые/пустые списки.
+    setHealthEpoch((x) => x + 1);
+  };
   const addTiqBout = () => {
     const today = (() => {
       try {
@@ -538,7 +611,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
     setTiqCenter('');
     setTiqFinish('');
   };
-  /** Явное удаление сохранённых замеров: 4 ключа, state/TIQ/MU/P1 → дефолт, marker '0'. */
+  /** Явное удаление сохранённых health-замеров: все ARM health-ключи, in-memory
+   *  значения → дефолт, marker '0'. */
   const wipeArmData = () => {
     clearArmHealthKeys();
     try {
@@ -550,56 +624,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
     // Wipe → перемонтировать health-панели: red-flags/сценарии не должны остаться
     // в state и «воскреснуть» при следующем сохранении после повторного согласия.
     setHealthEpoch((x) => x + 1);
-    setState(DEFAULT_STATE);
-    setTiq([]);
-    setMuState({ opp: 'unknown', hand: 'unknown', wd: '' });
-    setSpecWeeks('6');
-    setMobWristFlex(true);
-    setMobWristExt(true);
-    setMobPron(true);
-    setMobSup(true);
-    setMobElbow(true);
-    setMobRetest('');
-    setMobMsg('');
-    setPainElbow('');
-    setPainWrist('');
-    setSleepHours('');
-    setAttKg('');
-    setAttOk(true);
-    setAttTick((x) => x + 1);
-    setMvPhase('');
-    setMvDetail('');
-    setStReaction('');
-    setStFalse('');
-    setStCenter('');
-    setVecSR('');
-    setVecSP('');
-    setVecSB('');
-    setVecSS('');
-    setVecMR('');
-    setVecMP('');
-    setVecMB('');
-    setVecMS('');
-    setVecPR('');
-    setVecPP('');
-    setVecPB('');
-    setVecPS('');
-    setTsWrist('');
-    setTsPron('');
-    setTsRising('');
-    setTsPin('');
-    setTsR1('');
-    setTsR3('');
-    setFlElbow('');
-    setFlShoulder('');
-    setFlPeg('');
-    setFlClean('');
-    setFlLosing('');
-    setDgLosing(false);
-    setDgSideMax(false);
-    setDgFatigue(false);
-    setDgPress(false);
-    setDgElbow('');
+    resetHealthInMemory();
     setToast('🗑 Сохранённые замеры удалены — согласие отозвано');
     setTimeout(() => setToast(''), 3000);
   };
@@ -1314,7 +1339,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
       return [];
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bilatTick]);
+  }, [bilatTick, consent, healthEpoch]);
 
   const bilatTrendP0 = useMemo(() => {
     try {
@@ -1732,6 +1757,16 @@ export const ArmDiagnosticsHub: React.FC = () => {
       // 28.11.2026 (review): после инъекции пересчитываем снимок, иначе хабы
       // видят устаревшие validation/metrics/report (и экспорт «разрешён» по
       // старому blocked, хотя инъекция могла нарушить травму/мобильность).
+      // Если у сохранённого плана есть return-to-load капы — переприменяем после
+      // инъекции коррекций (как конструктор после hub-инъекций).
+      try {
+        const rtl = (working as any)?.inputSnapshot?.returnToLoad;
+        if (rtl && typeof rtl === 'object' && Number.isFinite(Number(rtl.maxLoadPct))) {
+          applyArmReturnToLoadCapsToPlan(working, rtl);
+        }
+      } catch {
+        /* опционально */
+      }
       try {
         working = refreshArmPlanSnapshot(working, state.level);
       } catch {
@@ -1938,10 +1973,27 @@ export const ArmDiagnosticsHub: React.FC = () => {
     };
   };
 
+  /** Общий consent-гейт: без явного согласия health-payload не покидает хаб. */
+  const requireConsent = (
+    message = 'Нет согласия на хранение замеров — экспорт недоступен',
+    channel: 'inject' | 'toast' = 'inject',
+  ): boolean => {
+    if (armConsentGranted()) return true;
+    if (channel === 'toast') {
+      setToast(message);
+      setTimeout(() => setToast(''), 3000);
+    } else {
+      setInjectMsg(message);
+      setTimeout(() => setInjectMsg(''), 3000);
+    }
+    return false;
+  };
+
   // АПК: downloadArmFile кладёт Blob в <a download> — в Capacitor WebView файл уходит
   // в никуда (см. core/apk-share.ts). Поэтому выгрузки идут через saveTextFileApk/
   // saveCsvApk: native → Documents + Share, web → обычное скачивание.
   const handleExportHtmlP0 = async () => {
+    if (!requireConsent()) return;
     try {
       const o = await saveTextFileApk(
         `arm-diagnostics-${localIsoDate()}.html`,
@@ -1957,6 +2009,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
   };
 
   const handleExportCsvP0 = async () => {
+    if (!requireConsent()) return;
     try {
       const o = await saveCsvApk(
         `arm-diagnostics-${localIsoDate()}.csv`,
@@ -1972,6 +2025,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
 
   // ROUND-10: ICS-календарь арм-плана (движок `buildArmIcs` был мёртвым — не подключён в UI)
   const handleExportIcsP0 = async () => {
+    if (!requireConsent()) return;
     try {
       if (!armPlan) {
         setInjectMsg('⚠ Нет арм-плана — сначала собери в Арм-конструкторе');
@@ -2016,6 +2070,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
   /** АПК-безопасная печать: window.open().print() в Capacitor WebView не работает
    *  (см. core/apk-share.ts) — там .html сохраняется в Documents + Share. */
   const handlePrintP0 = async () => {
+    if (!requireConsent()) return;
     try {
       const o = await printHtmlApk(
         buildArmDiagnosticsHtml(exportDataP0() as any),
@@ -2156,6 +2211,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
         // Теперь ось берётся из чек-листа `he_arm_humerus_checks` (нет данных → null).
         axisOk: (() => {
           try {
+            if (!armConsentGranted()) return null;
             const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('he_arm_humerus_checks') : null;
             if (!raw) return null;
             const j = JSON.parse(raw);
@@ -2169,7 +2225,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
     } catch {
       return null;
     }
-  }, [dgLosing, dgSideMax, dgFatigue, dgPress, dgElbow, state.ageBand, forceHistoryTick]);
+  }, [dgLosing, dgSideMax, dgFatigue, dgPress, dgElbow, state.ageBand, forceHistoryTick, consent, healthEpoch]);
 
   const toggleWeakPoint = (wp: ArmWeakPoint) => {
     try {
@@ -2194,6 +2250,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
   const clearWeakPoints = () => setState((s) => ({ ...s, weakPoints: [] }));
 
   const applyToConstructor = () => {
+    if (!requireConsent('Нет согласия на хранение замеров — передача в конструктор недоступна', 'toast')) return;
     const groups = diag.weakMuscles.slice(0, 2);
     const extra = (dynamicReport as any)?.metrics
       ? Object.entries((dynamicReport as any).metrics)

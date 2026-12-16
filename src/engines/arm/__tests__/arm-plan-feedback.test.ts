@@ -229,3 +229,194 @@ describe('arm-plan-feedback: выполнение плана', () => {
     expect(armPlanCompliance(plan, [], 'nope')).toBeNull();
   });
 });
+
+describe('arm-plan-feedback: глубина план↔факт (тоннаж/RIR/adherence/unmatched)', () => {
+  const planDepth: ArmPlan = {
+    pattern: {} as any,
+    weeks: [
+      {
+        week: 1,
+        phase: 'accumulation',
+        sessions: [{ exercises: [{ name: 'Пронация на блоке (90)', muscle: 'pronators', sets: 3 }] }],
+      } as any,
+      {
+        week: 2,
+        phase: 'intensification',
+        sessions: [{ exercises: [{ name: 'Пронация на блоке (90)', muscle: 'pronators', sets: 4 }] }],
+      } as any,
+    ],
+    rotationMuscleVolume: {},
+    rationale: [],
+  } as ArmPlan;
+
+  it('тоннаж по факту: weightKg/weight, warmup и чужие исключены, без веса → 0', () => {
+    const sessions: ArmDiarySessionFact[] = [
+      {
+        date: '2026-09-02',
+        exercises: [
+          {
+            exerciseName: 'Пронация на блоке (90)',
+            sets: [
+              { weightKg: 50, reps: 8, rir: 2 }, // 400
+              { weight: 40, reps: 10, rpe: 8 }, // 400 (алиас weight, RIR 10−8=2)
+              { weightKg: 20, reps: 10, isWarmup: true, rpe: 5 }, // warmup — мимо
+            ],
+          },
+        ],
+      },
+      {
+        date: '2026-09-03',
+        exercises: [
+          {
+            exerciseName: 'пронация на блоке 90', // та же нормализация имени
+            sets: [{ weightKg: 60, reps: 5, rir: 1 }], // 300
+          },
+        ],
+      },
+      {
+        date: '2026-09-05',
+        exercises: [
+          {
+            exerciseName: 'Пронация на блоке (90)',
+            sets: [{ reps: 8, rir: 3 }], // bodyweight/без веса: тоннаж 0, RIR 3
+          },
+        ],
+      },
+      {
+        date: '2026-09-04',
+        exercises: [{ exerciseName: 'Чужое упражнение', sets: [{ weightKg: 100, reps: 10, rir: 0 }] }],
+      },
+    ];
+    const c = armPlanCompliance(planDepth, sessions, '2026-09-01', '2026-09-20')!;
+    expect(c.tonnageKg).toBe(1100);
+    expect(c.avgRir).toBe(2); // (2 + 2 + 1 + 3) / 4
+    expect(c.weeks[0].factSets).toBe(4);
+    // неделя 1: min(4, 3) = 3 из плановых 3/4 по всему плану → 3/7 ≈ 43%
+    expect(c.adherencePct).toBe(43);
+    expect(c.unmatchedSessions).toBe(1); // чужое упражнение в окне плана
+  });
+
+  it('RIR 0 — валидный отказ; rirMissing игнорирует заполнитель; пустые RIR/RPE → null', () => {
+    const plan: ArmPlan = {
+      pattern: {} as any,
+      weeks: [
+        {
+          week: 1,
+          phase: 'accumulation',
+          sessions: [{ exercises: [{ name: 'Пронация на блоке (90)', muscle: 'pronators', sets: 2 }] }],
+        } as any,
+      ],
+      rotationMuscleVolume: {},
+      rationale: [],
+    } as ArmPlan;
+    const withZero: ArmDiarySessionFact[] = [
+      {
+        date: '2026-09-02',
+        exercises: [
+          {
+            exerciseName: 'Пронация на блоке (90)',
+            sets: [
+              { weightKg: 50, reps: 8, rir: 0, rpe: 10 }, // явный отказ: RIR 0 + RPE 10
+              { weightKg: 50, reps: 8, rpe: 8 }, // 10−8 = 2
+            ],
+          },
+        ],
+      },
+    ];
+    const cZero = armPlanCompliance(plan, withZero, '2026-09-01', '2026-09-20')!;
+    expect(cZero.avgRir).toBe(1); // (0 + 2) / 2 — явный отказ RIR 0 учтён
+    expect(cZero.tonnageKg).toBe(800);
+    expect(cZero.adherencePct).toBe(100);
+
+    const noScores: ArmDiarySessionFact[] = [
+      {
+        date: '2026-09-02',
+        exercises: [
+          {
+            exerciseName: 'Пронация на блоке (90)',
+            sets: [
+              { weightKg: 30, reps: 10, rpe: 0 }, // RPE 0 — не измерение
+              { weightKg: 30, reps: 10, rir: 0 }, // legacy-заглушка RIR 0 без RPE → null (канон)
+              { weightKg: 30, reps: 10 },
+            ],
+          },
+        ],
+      },
+    ];
+    const cNone = armPlanCompliance(plan, noScores, '2026-09-01', '2026-09-20')!;
+    expect(cNone.avgRir).toBeNull();
+    expect(cNone.tonnageKg).toBe(900);
+
+    const ignoredPlaceholder: ArmDiarySessionFact[] = [
+      {
+        date: '2026-09-02',
+        exercises: [
+          {
+            exerciseName: 'Пронация на блоке (90)',
+            sets: [
+              { reps: 10, rir: 0, rpe: 7, rirMissing: true } as any, // rirMissing → null (не отказ)
+              { reps: 10, rir: 1 },
+              { reps: 10, rir: 0, rpe: 7 }, // RIR 0 + RPE 7 → RIR 3 (канон)
+            ],
+          },
+        ],
+      },
+    ];
+    expect(armPlanCompliance(plan, ignoredPlaceholder, '2026-09-01', '2026-09-20')!.avgRir).toBe(2);
+  });
+
+  it('пустые/плановые нули: adherencePct null при 0 плановых сетов; пустой дневник → 0/null', () => {
+    const zeroPlan: ArmPlan = {
+      pattern: {} as any,
+      weeks: [
+        {
+          week: 1,
+          phase: 'accumulation',
+          sessions: [{ exercises: [{ name: 'Пронация на блоке (90)', muscle: 'pronators', sets: 0 }] }],
+        } as any,
+      ],
+      rotationMuscleVolume: {},
+      rationale: [],
+    } as ArmPlan;
+    const empty = armPlanCompliance(planDepth, [], '2026-09-01', '2026-09-20')!;
+    expect(empty.tonnageKg).toBe(0);
+    expect(empty.avgRir).toBeNull();
+    expect(empty.adherencePct).toBe(0);
+    expect(empty.unmatchedSessions).toBe(0);
+
+    const zero = armPlanCompliance(zeroPlan, [], '2026-09-01', '2026-09-20')!;
+    expect(zero.adherencePct).toBeNull();
+    expect(zero.avgRir).toBeNull();
+    expect(zero.tonnageKg).toBe(0);
+  });
+
+  it('unmatchedSessions: вне окна недель или без упражнений плана; сессия с именем плана — matched', () => {
+    const sessions: ArmDiarySessionFact[] = [
+      {
+        date: '2026-08-31',
+        exercises: [{ exerciseName: 'Пронация на блоке (90)', sets: [{ weightKg: 50, reps: 8 }] }],
+      },
+      {
+        date: '2026-09-15',
+        exercises: [{ exerciseName: 'Пронация на блоке (90)', sets: [{ weightKg: 50, reps: 8 }] }],
+      },
+      { date: '2026-09-03', exercises: [{ exerciseName: 'Чужое упражнение', sets: [{ weightKg: 50, reps: 8 }] }] },
+      {
+        date: '2026-09-02',
+        exercises: [{ exerciseName: 'Пронация на блоке (90)', sets: [{ weightKg: 50, reps: 8 }] }],
+      },
+      {
+        date: '2026-09-04',
+        exercises: [{ exerciseName: 'Пронация на блоке (90)', sets: [{ weightKg: 20, reps: 10, isWarmup: true }] }],
+      },
+      {
+        date: '2026-09-09',
+        exercises: [{ exerciseName: 'Пронация на блоке (90)', sets: [{ weightKg: 55, reps: 6 }] }],
+      },
+    ];
+    const c = armPlanCompliance(planDepth, sessions, '2026-09-01', '2026-09-20')!;
+    expect(c.unmatchedSessions).toBe(3);
+    expect(c.weeks[0].factSets).toBe(1); // только рабочий сет 02.09 (warmup не сет)
+    expect(c.weeks[1].factSets).toBe(1);
+  });
+});

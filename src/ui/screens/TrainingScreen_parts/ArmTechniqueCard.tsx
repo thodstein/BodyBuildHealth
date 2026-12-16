@@ -10,7 +10,13 @@ import { AdCard, AdChip, AdBtn, AdSec, AdSheetSelect } from './arm-design-system
 
 const STORAGE_KEY = 'he_arm_technique_card_v1';
 
-export function ArmTechniqueCard({ onApplyWeak }: { onApplyWeak?: (weak: string[]) => void }) {
+export function ArmTechniqueCard({
+  onApplyWeak,
+  onSaveError,
+}: {
+  onApplyWeak?: (weak: string[]) => void;
+  onSaveError?: () => void;
+}) {
   const [fails, setFails] = useState<Record<string, boolean>>(() => {
     try {
       if (typeof localStorage === 'undefined' || !armConsentGranted()) return {};
@@ -39,9 +45,14 @@ export function ArmTechniqueCard({ onApplyWeak }: { onApplyWeak?: (weak: string[
   const toggle = (k: string) => {
     const next = { ...fails, [k]: !fails[k] };
     setFails(next);
-    try {
-      if (armConsentGranted() && typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {}
+    if (armConsentGranted()) {
+      try {
+        if (typeof localStorage === 'undefined') throw new Error('no-storage');
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        onSaveError?.();
+      }
+    }
   };
 
   const apply = () => {

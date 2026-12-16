@@ -5,6 +5,7 @@
  * Чистый движок + storage-хелперы (try/catch).
  */
 import type { ArmliftSpecWeek } from './armlift-correction.engine';
+import { armConsentGranted } from './arm-consent';
 
 export const ARMLIFT_ANNUAL_SYNC_KEY = 'he_armlift_annual_sync_v1';
 
@@ -46,6 +47,8 @@ export function buildArmliftAnnualOverlay(
 
 export function saveArmliftAnnualOverlay(weeks: ArmliftAnnualWeek[], startWeek = 1): boolean {
   try {
+    // Явное согласие '1': без него health-производный overlay не пишется.
+    if (!armConsentGranted()) return false;
     if (!Array.isArray(weeks) || weeks.length === 0) return false;
     const payload: ArmliftAnnualSync = { updatedAt: new Date().toISOString(), startWeek, weeks };
     localStorage.setItem(ARMLIFT_ANNUAL_SYNC_KEY, JSON.stringify(payload));
@@ -57,6 +60,7 @@ export function saveArmliftAnnualOverlay(weeks: ArmliftAnnualWeek[], startWeek =
 
 export function loadArmliftAnnualOverlay(): ArmliftAnnualSync | null {
   try {
+    if (!armConsentGranted()) return null;
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(ARMLIFT_ANNUAL_SYNC_KEY) : null;
     if (!raw) return null;
     const obj = JSON.parse(raw);

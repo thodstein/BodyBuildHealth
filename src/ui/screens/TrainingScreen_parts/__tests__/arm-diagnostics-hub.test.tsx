@@ -134,6 +134,7 @@ describe('ArmDiagnosticsHub PRO', () => {
   });
 
   it('применить без слабых зон — тост', () => {
+    localStorage.setItem('he_arm_consent_v1', '1');
     const { container } = render(<ArmDiagnosticsHub />);
     const btn = screen.getAllByText(/Применить в Арм-конструктор/)[0];
     fireEvent.click(btn);
@@ -191,6 +192,7 @@ describe('ArmDiagnosticsHub PRO', () => {
   });
 
   it('кнопка применить отправляет в planner-bridge', async () => {
+    localStorage.setItem('he_arm_consent_v1', '1');
     render(<ArmDiagnosticsHub />);
     fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find((el) => el.tagName === 'BUTTON')!);
     fireEvent.click(screen.getByText(/Кисть открывается/));
@@ -442,6 +444,7 @@ describe('ArmDiagnosticsHub PRO', () => {
   it('ROUND-10: ICS арм-плана — без плана честно, с планом выгружает календарь', async () => {
     try {
       localStorage.clear();
+      localStorage.setItem('he_arm_consent_v1', '1');
     } catch {
       /* noop */
     }
@@ -482,6 +485,7 @@ describe('ArmDiagnosticsHub PRO', () => {
   it('ICS blocked-плана показывает safety-причину и не выгружает календарь', async () => {
     try {
       localStorage.clear();
+      localStorage.setItem('he_arm_consent_v1', '1');
     } catch {
       /* noop */
     }

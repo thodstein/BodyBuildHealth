@@ -8,12 +8,19 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 import { ArmDiagnosticsHub } from '../ArmDiagnosticsHub';
 import { loadRedFlagLog, loadRedFlags, saveRedFlags } from '../../../../engines/arm/arm-redflags.store';
+import {
+  saveArmliftAnnualOverlay,
+  loadArmliftAnnualOverlay,
+  ARMLIFT_ANNUAL_SYNC_KEY,
+} from '../../../../engines/arm/armlift-annual-bridge.engine';
+import { clearArmHealthStorage } from '../../../../engines/arm/arm-consent';
 
 const DIAG_KEY = 'he_arm_diagnostics_hub_v4';
 const CONSENT_KEY = 'he_arm_consent_v1';
 const P1_KEY = 'he_arm_diagnostics_hub_p1';
 const TIQ_KEY = 'he_arm_table_iq';
 const MU_KEY = 'he_arm_matchup';
+const PREF_KEY = 'he_arm_preferred_corr_v1';
 const REDFLAGS_KEY = 'he_arm_diag_redflags';
 const SCEN_KEY = 'he_arm_diag_scenarios';
 const CHECKINS_KEY = 'he_arm_checkins_v1';
@@ -21,6 +28,23 @@ const ANNOTATIONS_KEY = 'he_arm_annotations_v1';
 const GRIP_KEY = 'he_arm_grip_card_v1';
 const TECH_KEY = 'he_arm_technique_card_v1';
 const SCENARIO_SEED = JSON.stringify([{ id: 'old', date: '01.12 10:00', fields: { rtKg: '88' }, weakPoints: [] }]);
+const ADDED_HEALTH_KEYS = [
+  'he_arm_diagnostics_hub_v2',
+  'he_arm_diagnostics_hub_v3',
+  'he_armlifting_consent_v1',
+  'he_arm_last_diagnostics',
+  'he_arm_last_weakpoints',
+  'he_arm_last_causes',
+  'he_arm_last_rankedids',
+  'he_arm_last_tendon',
+  'he_arm_last_wave',
+  'he_arm_last_spec_sets',
+  'he_arm_last_daymap',
+  'he_arm_ortho_mobility',
+  'he_arm_ortho_guards',
+  'he_arm_ortho_flags',
+  'he_armlifting_corrections',
+];
 
 const consentBtn = () => screen.getByRole('button', { name: 'Согласие на хранение замеров' });
 const rtInput = () => screen.getByLabelText('RT кг') as HTMLInputElement;
@@ -67,6 +91,108 @@ describe('ArmDiagnosticsHub: consent gate', () => {
     render(<ArmDiagnosticsHub />);
     expect(consentBtn().getAttribute('aria-pressed')).toBe('false');
     expect(rtInput().value).toBe('');
+  });
+
+  it('без marker согласия legacy v3/v2 не читаются', () => {
+    localStorage.setItem('he_arm_diagnostics_hub_v3', JSON.stringify({ rtKg: '77', cup: true }));
+    const first = render(<ArmDiagnosticsHub />);
+    expect(rtInput().value).toBe('');
+    first.unmount();
+    localStorage.removeItem('he_arm_diagnostics_hub_v3');
+    localStorage.setItem('he_arm_diagnostics_hub_v2', JSON.stringify({ rtKg: '66' }));
+    render(<ArmDiagnosticsHub />);
+    expect(rtInput().value).toBe('');
+  });
+
+  it('без marker согласия P1/TIQ/матчап не читаются', () => {
+    localStorage.setItem(P1_KEY, JSON.stringify({ painElbow: '7' }));
+    localStorage.setItem(TIQ_KEY, JSON.stringify([{ fouls: 1, win: true }]));
+    localStorage.setItem(MU_KEY, JSON.stringify({ opp: 'hook', hand: 'right', wd: '5' }));
+    localStorage.setItem(PREF_KEY, JSON.stringify({ pron_open: 'x' }));
+    render(<ArmDiagnosticsHub />);
+    fireEvent.click(screen.getByRole('button', { name: /Сухожилие/ }));
+    expect((screen.getByLabelText('Боль локоть 0-10') as HTMLInputElement).value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: /Давление/ }));
+    expect(document.body.textContent).toContain('Table-IQ: схватки (0)');
+    expect(document.body.textContent).not.toContain('Матчап:');
+    // ключи не тронуты: без согласия не читались и не перезаписывались
+    expect(localStorage.getItem(TIQ_KEY)).not.toBeNull();
+    expect(localStorage.getItem(MU_KEY)).not.toBeNull();
+    expect(localStorage.getItem(PREF_KEY)).not.toBeNull();
+  });
+
+  it('⭐-предпочтение: без согласия не читается и не пишется, с согласием — пишется', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    const first = render(<ArmDiagnosticsHub />);
+    fireEvent.click(screen.getByRole('button', { name: /Кисть\/Ротация/ }));
+    fireEvent.click(screen.getByText(/Pron откр/));
+    fireEvent.click(screen.getByRole('button', { name: /Коррекция/ }));
+    const pickConsent = document.querySelector('[data-arm="correction-pick"]') as HTMLButtonElement | null;
+    expect(pickConsent).not.toBeNull();
+    fireEvent.click(pickConsent!);
+    expect(localStorage.getItem(PREF_KEY)).not.toBeNull();
+    first.unmount();
+
+    // Без marker старый ключ не читается: выбранного ⭐ нет, клик не перезаписывает storage.
+    localStorage.removeItem(CONSENT_KEY);
+    const stored = localStorage.getItem(PREF_KEY);
+    render(<ArmDiagnosticsHub />);
+    fireEvent.click(screen.getByRole('button', { name: /Кисть\/Ротация/ }));
+    fireEvent.click(screen.getByText(/Pron откр/));
+    fireEvent.click(screen.getByRole('button', { name: /Коррекция/ }));
+    const pickNoConsent = document.querySelector('[data-arm="correction-pick"]') as HTMLButtonElement | null;
+    expect(pickNoConsent).not.toBeNull();
+    expect(document.querySelectorAll('[data-arm="correction-pick"][data-selected="true"]').length).toBe(0);
+    fireEvent.click(pickNoConsent!);
+    // выбор живёт в памяти, но в хранилище не попадает
+    expect(document.querySelector('[data-arm="correction-pick"][data-selected="true"]')).not.toBeNull();
+    expect(localStorage.getItem(PREF_KEY)).toBe(stored);
+  });
+
+  it('отзыв согласия без wipe чистит in-memory; повторное согласие не воскрешает старые данные', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem(DIAG_KEY, JSON.stringify({ rtKg: '88', weakPoints: ['pron_open'] }));
+    localStorage.setItem(P1_KEY, JSON.stringify({ painElbow: '7' }));
+    localStorage.setItem(TIQ_KEY, JSON.stringify([{ fouls: 1, win: true }]));
+    localStorage.setItem(MU_KEY, JSON.stringify({ opp: 'hook', hand: 'right', wd: '5' }));
+    localStorage.setItem(REDFLAGS_KEY, JSON.stringify([{ date: '2026-12-01', ids: ['pain'] }]));
+    localStorage.setItem(PREF_KEY, JSON.stringify({ pron_open: 'x' }));
+    localStorage.setItem('he_arm_diagnostics_hub_v3', JSON.stringify({ rtKg: '55' }));
+    localStorage.setItem('he_arm_diagnostics_hub_v2', JSON.stringify({ rtKg: '44' }));
+    render(<ArmDiagnosticsHub />);
+
+    expect(rtInput().value).toBe('88');
+    expect(document.body.textContent).toContain('Стоп: Острая боль');
+    fireEvent.click(screen.getByRole('button', { name: /Сухожилие/ }));
+    expect((screen.getByLabelText('Боль локоть 0-10') as HTMLInputElement).value).toBe('7');
+    fireEvent.click(screen.getByRole('button', { name: /Давление/ }));
+    expect(document.body.textContent).toContain('Table-IQ: схватки (1)');
+    expect(document.body.textContent).toContain('Матчап:');
+
+    // отзыв: marker '0' и in-memory health-значения сбрасываются
+    fireEvent.click(consentBtn());
+    expect(localStorage.getItem(CONSENT_KEY)).toBe('0');
+    expect(document.body.textContent).toContain('Table-IQ: схватки (0)');
+    expect(document.body.textContent).not.toContain('Стоп: Острая боль');
+    expect(document.body.textContent).not.toContain('Матчап:');
+
+    // повторное согласие без wipe: старые ключи удалены и не воскресают
+    fireEvent.click(consentBtn());
+    expect(localStorage.getItem(CONSENT_KEY)).toBe('1');
+    fireEvent.click(screen.getByRole('button', { name: /Хват/ }));
+    expect(rtInput().value).toBe('');
+    expect(localStorage.getItem(TIQ_KEY)).toBeNull();
+    expect(localStorage.getItem(MU_KEY)).toBeNull();
+    expect(localStorage.getItem(REDFLAGS_KEY)).toBeNull();
+    expect(localStorage.getItem(PREF_KEY)).toBeNull();
+    expect(localStorage.getItem('he_arm_diagnostics_hub_v3')).toBeNull();
+    expect(localStorage.getItem('he_arm_diagnostics_hub_v2')).toBeNull();
+    const v4 = JSON.parse(localStorage.getItem(DIAG_KEY) || '{}');
+    expect(v4.rtKg).toBe('');
+    expect(v4.weakPoints).toEqual([]);
+    const p1 = JSON.parse(localStorage.getItem(P1_KEY) || '{}');
+    expect(p1.painElbow).toBe('');
+    expect(document.body.textContent).not.toContain('Стоп: Острая боль');
   });
 
   it('повторное согласие после отказа: старые скрытые замеры удаляются явно', () => {
@@ -119,6 +245,8 @@ describe('ArmDiagnosticsHub: consent gate', () => {
     localStorage.setItem(ANNOTATIONS_KEY, JSON.stringify([{ id: 'ann' }]));
     localStorage.setItem(GRIP_KEY, JSON.stringify({ rt: '60', pinch: '15', side: '30', back: '50' }));
     localStorage.setItem(TECH_KEY, JSON.stringify({ cup: true }));
+    localStorage.setItem(PREF_KEY, JSON.stringify({ pron_open: 'x' }));
+    for (const key of ADDED_HEALTH_KEYS) localStorage.setItem(key, JSON.stringify({ seeded: true }));
     fireEvent.click(screen.getByRole('button', { name: 'Удалить сохранённые замеры' }));
     expect(localStorage.getItem(DIAG_KEY)).toBeNull();
     expect(localStorage.getItem(P1_KEY)).toBeNull();
@@ -132,6 +260,8 @@ describe('ArmDiagnosticsHub: consent gate', () => {
     expect(localStorage.getItem(ANNOTATIONS_KEY)).toBeNull();
     expect(localStorage.getItem(GRIP_KEY)).toBeNull();
     expect(localStorage.getItem(TECH_KEY)).toBeNull();
+    expect(localStorage.getItem(PREF_KEY)).toBeNull();
+    for (const key of ADDED_HEALTH_KEYS) expect(localStorage.getItem(key), key).toBeNull();
     expect(localStorage.getItem(CONSENT_KEY)).toBe('0');
     expect(rtInput().value).toBe('');
     expect(screen.getByText('🗑 Сохранённые замеры удалены — согласие отозвано')).toBeTruthy();
@@ -288,5 +418,35 @@ describe('ArmDiagnosticsHub: wipe сбрасывает mounted state health-па
     expect(localStorage.getItem(SCEN_KEY)).toBeNull();
     expect(localStorage.getItem(GRIP_KEY)).toBeNull();
     expect(localStorage.getItem(TECH_KEY)).toBeNull();
+  });
+});
+
+describe('arm-consent: общий список health-ключей и годовой overlay', () => {
+  it('clearArmHealthStorage чистит добавленные health-ключи, но не plan-ключи', () => {
+    for (const key of ADDED_HEALTH_KEYS) localStorage.setItem(key, '1');
+    localStorage.setItem('he_arm_plan_saved', '{"plan":{}}');
+    localStorage.setItem('he_arm_last_plan', '{"plan":{}}');
+    localStorage.setItem('he_arm_plan_variants', '[]');
+    localStorage.setItem('he_arm_plan_built_at', '2026-12-01');
+    clearArmHealthStorage();
+    for (const key of ADDED_HEALTH_KEYS) expect(localStorage.getItem(key), key).toBeNull();
+    expect(localStorage.getItem('he_arm_plan_saved')).not.toBeNull();
+    expect(localStorage.getItem('he_arm_last_plan')).not.toBeNull();
+    expect(localStorage.getItem('he_arm_plan_variants')).not.toBeNull();
+    expect(localStorage.getItem('he_arm_plan_built_at')).not.toBeNull();
+  });
+
+  it('armlift-annual-bridge: без согласия overlay не читается и не пишется; с «1» — roundtrip', () => {
+    const weeks = [{ week: 1, focus: ['thumb'], note: 'n' }];
+    expect(saveArmliftAnnualOverlay(weeks, 1)).toBe(false);
+    expect(localStorage.getItem(ARMLIFT_ANNUAL_SYNC_KEY)).toBeNull();
+    localStorage.setItem(ARMLIFT_ANNUAL_SYNC_KEY, JSON.stringify({ startWeek: 1, weeks }));
+    expect(loadArmliftAnnualOverlay()).toBeNull();
+    localStorage.setItem(CONSENT_KEY, '1');
+    expect(loadArmliftAnnualOverlay()?.weeks.length).toBe(1);
+    expect(saveArmliftAnnualOverlay(weeks, 2)).toBe(true);
+    expect(loadArmliftAnnualOverlay()?.startWeek).toBe(2);
+    localStorage.setItem(CONSENT_KEY, '0');
+    expect(loadArmliftAnnualOverlay()).toBeNull();
   });
 });

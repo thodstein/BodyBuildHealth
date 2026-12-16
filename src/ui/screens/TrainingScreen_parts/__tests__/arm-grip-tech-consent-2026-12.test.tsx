@@ -7,6 +7,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import React from 'react';
+import fs from 'node:fs';
+import path from 'node:path';
 import { ArmGripCard } from '../ArmGripCard';
 import { ArmTechniqueCard } from '../ArmTechniqueCard';
 
@@ -86,7 +88,8 @@ describe('ArmGripCard: consent gate', () => {
   it('сбой хранилища не роняет карточку: значение остаётся в памяти, сохранённое не подменяется', () => {
     localStorage.setItem(CONSENT_KEY, '1');
     localStorage.setItem(GRIP_KEY, JSON.stringify({ rt: '60', pinch: '15', side: '30', back: '50' }));
-    const view = render(<ArmGripCard />);
+    const onSaveError = vi.fn();
+    const view = render(<ArmGripCard onSaveError={onSaveError} />);
     const realSetItem = localStorage.setItem.bind(localStorage);
     const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
       if (key === GRIP_KEY) throw new Error('QuotaExceededError');
@@ -97,11 +100,20 @@ describe('ArmGripCard: consent gate', () => {
       expect(() => flushGripDebounce()).not.toThrow();
       expect(rtInput().value).toBe('65');
       expect(JSON.parse(localStorage.getItem(GRIP_KEY) || '{}').rt).toBe('60');
+      expect(onSaveError).toHaveBeenCalled();
       expect(() => view.unmount()).not.toThrow();
       expect(JSON.parse(localStorage.getItem(GRIP_KEY) || '{}').rt).toBe('60');
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it('без согласия сбой записи не вызывает onSaveError (записи нет)', () => {
+    const onSaveError = vi.fn();
+    render(<ArmGripCard onSaveError={onSaveError} />);
+    fireEvent.change(rtInput(), { target: { value: '66' } });
+    flushGripDebounce();
+    expect(onSaveError).not.toHaveBeenCalled();
   });
 
   it('отзыв согласия останавливает запись, ввод остаётся в памяти', () => {
@@ -165,5 +177,34 @@ describe('ArmTechniqueCard: consent gate', () => {
     fireEvent.click(rising());
     expect(localStorage.getItem(TECH_KEY)).toBe(before);
     expect(rising().getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('сбой хранилища с согласием: клик не роняет карточку, onSaveError вызван, состояние в памяти', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    const onSaveError = vi.fn();
+    render(<ArmTechniqueCard onSaveError={onSaveError} />);
+    const cup = () => screen.getByRole('button', { name: 'Кисть открывается (cup)' });
+    const realSetItem = localStorage.setItem.bind(localStorage);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === TECH_KEY) throw new Error('QuotaExceededError');
+      return realSetItem(key, value);
+    });
+    try {
+      fireEvent.click(cup());
+      expect(cup().getAttribute('aria-pressed')).toBe('true');
+      expect(onSaveError).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe('конструктор: карточки сообщают о сбое сохранения тостом', () => {
+  it('обе карточки получают onSaveError с честным текстом', () => {
+    const src = fs.readFileSync(path.resolve(__dirname, '..', 'ArmAutoConstructor.tsx'), 'utf8');
+    expect(src).toMatch(
+      /<ArmTechniqueCard[\s\S]*?onSaveError=\{\(\) => flash\('⚠ Не сохранено: хранилище недоступно'\)\}/,
+    );
+    expect(src).toMatch(/<ArmGripCard[\s\S]*?onSaveError=\{\(\) => flash\('⚠ Не сохранено: хранилище недоступно'\)\}/);
   });
 });

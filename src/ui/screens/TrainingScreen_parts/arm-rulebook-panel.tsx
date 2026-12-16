@@ -10,7 +10,7 @@
  * event-specific, решение по допуску/протоколу — за организатором.
  */
 import React from 'react';
-import { AdBanner, AdChip, AdField, AdGrid, AdSec, AdStat } from './arm-design-system';
+import { AdBanner, AdCard, AdChip, AdField, AdGrid, AdSec, AdStat } from './arm-design-system';
 import {
   ARMLIFTING_USA_2026_SNAPSHOT,
   WAF_2025_SNAPSHOT,
@@ -21,6 +21,7 @@ import {
 } from '../../../engines/arm/arm-rulebook';
 import { evaluateWafEligibility } from '../../../engines/arm/arm-rulebook-eligibility.engine';
 import { buildAttemptStrategy, simulateImplementProtocol } from '../../../engines/arm/arm-rulebook-simulation.engine';
+import { ARM_METHODOLOGY_PRINCIPLES } from '../../../engines/arm/arm-methodology';
 
 const IMPLEMENTS: Array<{ id: ArmliftingUsaImplement; label: string }> = [
   { id: 'apollon_axle', label: 'Axle (аполлон)' },
@@ -106,8 +107,33 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
     return simulateImplementProtocol(protocol, attempts);
   }, [protocol, strategy, attemptHits]);
 
+  const methodologySection = (
+    <AdSec
+      title="📚 Методика"
+      hook="methodology"
+      collapsible
+      defaultOpen={false}
+      summary={`${ARM_METHODOLOGY_PRINCIPLES.length} принципов`}
+    >
+      <div className="ad-list" data-arm="methodology-principles">
+        {ARM_METHODOLOGY_PRINCIPLES.map((p) => (
+          <AdCard key={p.id} data-arm={`methodology-${p.id}`}>
+            <div className="ad-finding" data-level="info">
+              <b>{p.title}</b>
+            </div>
+            <div className="ad-muted">{p.text}</div>
+            <div className="ad-muted">
+              Источник: {p.source} · уровень: {p.level}
+            </div>
+          </AdCard>
+        ))}
+      </div>
+    </AdSec>
+  );
+
   if (isLift) {
     return (
+      <>
       <AdSec
         title="📜 Правила: протокол снаряда (Armlifting USA 2026)"
         hook="rulebook-lift"
@@ -185,12 +211,15 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
           Снапшот событийный: глобальных правил Armlifting USA в источнике нет, весовых категорий и порядка попыток приложение не выдумывает. Финальный протокол — у организатора.
         </AdBanner>
       </AdSec>
+        {methodologySection}
+      </>
     );
   }
 
   return (
-    <AdSec
-      title="📜 Правила: категория и допуск (WAF 2025)"
+    <>
+      <AdSec
+        title="📜 Правила: категория и допуск (WAF 2025)"
       hook="rulebook-waf"
       collapsible
       defaultOpen={false}
@@ -242,6 +271,8 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
       <AdBanner>
         Взвешивание в окне 24–30 ч, одобренные весы и нулевая поправка на одежду проверяются по факту взвешивания — без записи это «нужна проверка», а не «допущен». Финальный допуск — у организатора.
       </AdBanner>
-    </AdSec>
+      </AdSec>
+      {methodologySection}
+    </>
   );
 };

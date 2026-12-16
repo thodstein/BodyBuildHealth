@@ -195,8 +195,22 @@ export function buildArmPrintHtml(
               const table = ex.isTable ? ' 🖐️' : '';
               const comment = ex.comment ? `<div class="ex-c">💡 ${esc(ex.comment)}</div>` : '';
               const why = exerciseWhyFor(ex);
+              const whyTempo = why
+                ? Array.from(
+                    new Set(
+                      [why.tempo, why.stretch, why.peak]
+                        .filter((v): v is string => Boolean(v && String(v).trim()))
+                        .flatMap((v) =>
+                          String(v)
+                            .split(' · ')
+                            .map((s) => s.trim()),
+                        )
+                        .filter(Boolean),
+                    ),
+                  ).join(' · ')
+                : '';
               const whyBlock = why
-                ? `<div class="ex-why"><b>Что/зачем:</b> ${esc(why.what)} — ${esc(why.why)}</div><div class="ex-c">⚠ Ошибка: ${esc(why.mistakes)}</div>${why.source ? `<div class="ex-c">Источник: ${esc(why.source)}</div>` : ''}`
+                ? `<div class="ex-why"><b>Что/зачем:</b> ${esc(why.what)} — ${esc(why.why)}</div><div class="ex-c">⚠ Ошибка: ${esc(why.mistakes)}</div>${why.cues?.length ? `<div class="ex-c">🎯 Техника: ${why.cues.map(esc).join(' · ')}</div>` : ''}${whyTempo ? `<div class="ex-c">⏱ Темп/акценты: ${esc(whyTempo)}</div>` : ''}${why.progression ? `<div class="ex-c">📈 ${esc(why.progression)}</div>` : ''}${why.source ? `<div class="ex-c">Источник: ${esc(why.source)}</div>` : ''}`
                 : '';
               const warm =
                 Array.isArray((ex as any).warmupSets) && (ex as any).warmupSets.length

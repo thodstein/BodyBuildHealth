@@ -30,6 +30,8 @@ export function armConsentRefused(): boolean {
  */
 export const ARM_HEALTH_STORAGE_KEYS = [
   'he_arm_diagnostics_hub_v4',
+  'he_arm_diagnostics_hub_v3',
+  'he_arm_diagnostics_hub_v2',
   'he_arm_diagnostics_hub_p1',
   'he_arm_table_iq',
   'he_arm_matchup',
@@ -43,20 +45,38 @@ export const ARM_HEALTH_STORAGE_KEYS = [
   'he_arm_checkins_v1',
   'he_arm_annotations_v1',
   'he_arm_preferred_corr_v1',
+  'he_arm_last_diagnostics',
+  'he_arm_last_weakpoints',
+  'he_arm_last_causes',
+  'he_arm_last_rankedids',
+  'he_arm_last_tendon',
+  'he_arm_last_wave',
+  'he_arm_last_spec_sets',
+  'he_arm_last_daymap',
+  'he_arm_ortho_mobility',
+  'he_arm_ortho_guards',
+  'he_arm_ortho_flags',
   'he_armlifting_diag_v1',
   'he_armlifting_diag2_v1',
   'he_armlifting_diag_history',
+  'he_armlifting_corrections',
+  'he_armlifting_consent_v1',
   'he_armlift_preferred_corr_v1',
   'he_armlift_annual_sync_v1',
   'he_arm_grip_card_v1',
   'he_arm_technique_card_v1',
 ] as const;
+// План и тренировочные настройки (he_arm_plan_saved, he_arm_last_plan,
+// he_arm_plan_variants, he_arm_plan_built_at и т.п.) — это данные плана, а не
+// health-замеры: при wipe/повторном согласии они не удаляются и сюда не входят.
 
 export function clearArmHealthStorage(): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    for (const key of ARM_HEALTH_STORAGE_KEYS) localStorage.removeItem(key);
-  } catch {
-    /* noop */
+  if (typeof localStorage === 'undefined') return;
+  for (const key of ARM_HEALTH_STORAGE_KEYS) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      /* noop: один сбой не должен оставлять остальные ключи */
+    }
   }
 }

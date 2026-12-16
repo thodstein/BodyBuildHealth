@@ -37,6 +37,10 @@ export interface ArmDiarySetFact {
   weight?: number;
   reps?: number;
   rpe?: number;
+  /** Фактический RIR подхода (0 — отказ; отсутствие поля ≠ 0). */
+  rir?: number;
+  /** Явный маркер отсутствия RIR: канон core/rir-honesty → null (не «отказ»). */
+  rirMissing?: boolean;
   isWarmup?: boolean;
 }
 export interface ArmDiaryExerciseFact {

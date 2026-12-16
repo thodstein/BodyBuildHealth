@@ -83,6 +83,11 @@ describe('ARM constructor: APK-safe экспорт', () => {
     expect(SRC).not.toMatch(/clipboard\.writeText/);
   });
 
+  it('XLSX-экспорт грузится лениво: нет статического импорта, есть dynamic import', () => {
+    expect(SRC).not.toContain("from '../../../engines/arm/arm-xlsx-export'");
+    expect(SRC).toContain("await import('../../../engines/arm/arm-xlsx-export')");
+  });
+
   it('печать/.ics/.csv/сводка/JSON варианта идут через apk-share и ждут результат', async () => {
     render(<ArmAutoConstructor />);
     await buildPlan(4);
@@ -318,6 +323,97 @@ describe('ARM constructor: persisted годовой блок сохраняет 
     expect(persisted).toContain('planStartWeek: planStartDate || undefined');
     expect(persisted).toContain('competitionDate: proDate || undefined');
   });
+
+  it('source-guard: mixed-перенос сохраняет workMaxExplicit, а auto — для prev/mixed', () => {
+    const previewIdx = SRC.indexOf('const configs = (yearBlocks');
+    const persistedIdx = SRC.indexOf('plan = setAnnualBlockConfig(plan, targetKey, {');
+    expect(previewIdx).toBeGreaterThan(0);
+    expect(persistedIdx).toBeGreaterThan(previewIdx);
+    const persistEnd = SRC.indexOf('const outcome = buildAnnualPlan', persistedIdx);
+    const persisted = SRC.slice(persistedIdx, persistEnd > persistedIdx ? persistEnd : persistedIdx + 8000);
+    expect(persisted).toContain("builtRow?.workMaxSource === 'mixed'");
+    expect(persisted).toContain('workMaxExplicit:');
+    expect(persisted).toContain('workMaxAuto:');
+  });
+});
+
+describe('ARM constructor: переключатель жёлтой готовности (PRO-7)', () => {
+  it('старый снапшот без readinessAutoApply — переключатель включён по умолчанию', () => {
+    const base = makeBasePlan();
+    localStorage.setItem('he_arm_last_plan', JSON.stringify(base));
+    render(<ArmAutoConstructor />);
+    fireEvent.click(screen.getByRole('button', { name: '6 Веса и качество' }));
+    const sw = screen.getByRole('switch', { name: /Авто-применять жёлтую готовность/ });
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('on/off влияет на неделю 1, снапшот восстанавливает выключенное состояние', async () => {
+    const workMax = { wrist_flexors: 80, pronators: 60, grip_support: 80 };
+    linkState.linked = {
+      profile: {
+        settings: {
+          training: { workMax },
+          lifestyle: { sleepHours: 5.5 },
+        },
+      },
+      labAnalysis: null,
+    } as any;
+    const base = makeBasePlan({ workMax });
+    localStorage.setItem(
+      'he_arm_last_plan',
+      JSON.stringify({
+        ...base,
+        inputSnapshot: { ...base.inputSnapshot, readinessAutoApply: false, workMax },
+      }),
+    );
+    render(<ArmAutoConstructor />);
+    fireEvent.click(screen.getByRole('button', { name: '6 Веса и качество' }));
+    const sw = () => screen.getByRole('switch', { name: /Авто-применять жёлтую готовность/ });
+    expect(sw().getAttribute('aria-checked')).toBe('false');
+
+    // Включаем: жёлтая готовность (сон 5.5 ч) режет объём недели 1.
+    fireEvent.click(sw());
+    expect(sw().getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: '4 Сплит и цикл' }));
+    fireEvent.click(screen.getByText('⚡ Собрать план'));
+    await waitFor(
+      () => {
+        const p = savedPlanFromStorage();
+        expect(p.inputSnapshot.readinessAutoApply).toBe(true);
+        expect(p.readinessAdjustment?.status).toBe('yellow');
+        expect(p.readinessAdjustment?.applied).toBe(true);
+      },
+      { timeout: 60000 },
+    );
+    const onPlan = savedPlanFromStorage();
+    expect(onPlan.inputSnapshot.readinessStatus).toBe('yellow');
+    expect(onPlan.readinessAdjustment.volumeMult).toBeLessThan(1);
+    expect((onPlan.rationale || []).some((l: string) => l.includes('Готовность жёлтая'))).toBe(true);
+
+    // Выключаем: метадаты/среза недели 1 нет.
+    fireEvent.click(screen.getByRole('button', { name: '6 Веса и качество' }));
+    fireEvent.click(sw());
+    expect(sw().getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: '4 Сплит и цикл' }));
+    fireEvent.click(screen.getByText('⚡ Собрать план'));
+    await waitFor(
+      () => {
+        const p = savedPlanFromStorage();
+        expect(p.inputSnapshot.readinessAutoApply).toBe(false);
+        expect(p.readinessAdjustment).toBeUndefined();
+      },
+      { timeout: 60000 },
+    );
+    const offPlan = savedPlanFromStorage();
+    expect((offPlan.rationale || []).some((l: string) => l.includes('Готовность жёлтая'))).toBe(false);
+    const setsWeek = (plan: any, week: number) =>
+      (plan.weeks?.[week - 1]?.sessions || []).reduce(
+        (a: number, s: any) => a + (s.exercises || []).reduce((x: number, e: any) => x + (e.sets || 0), 0),
+        0,
+      );
+    expect(setsWeek(offPlan, 1)).toBeGreaterThan(setsWeek(onPlan, 1));
+    expect(setsWeek(offPlan, 2)).toBe(setsWeek(onPlan, 2));
+  }, 90000);
 });
 
 function makeBasePlan(inputOverrides: Record<string, any> = {}) {
@@ -624,6 +720,63 @@ describe('ARM constructor: post-injection caps и годовые поля', () =
       expect(chunk).toContain('intensityPct: Number(proSpar)');
       expect(chunk).toContain('forMode: cycFor || undefined');
       expect(chunk).toContain('forSpecialization: cycFor ? (cycForSpec as any) : undefined');
+      expect(chunk).toContain('readinessAutoApply');
+      expect(chunk).toContain('mevFloorZeroMuscles:');
+      expect(chunk).toContain('returnToLoadDays: hasReturnToLoadInput ? proClearDaysNum : undefined');
+      expect(chunk).toContain('returnToLoadPain:');
     }
   });
+});
+
+describe('ARM constructor: возврат к нагрузке — restore из варианта', () => {
+  it('returnToLoadDays/returnToLoadPain из снапшота варианта восстанавливаются и caps применяются', async () => {
+    const workMax = { wrist_flexors: 80, pronators: 60, grip_support: 80 };
+    linkState.linked = {
+      profile: { settings: { training: { workMax } } },
+      labAnalysis: null,
+    } as any;
+    const base = makeBasePlan({ workMax });
+    const saved: any = {
+      ...base,
+      inputSnapshot: { ...base.inputSnapshot, returnToLoadDays: 10, returnToLoadPain: 4 },
+    };
+    localStorage.setItem(
+      'he_arm_plan_variants',
+      JSON.stringify([{ id: 'armv-rtl', name: 'С болью', dateIso: new Date().toISOString(), plan: saved }]),
+    );
+    localStorage.setItem('he_arm_last_plan', JSON.stringify(makeBasePlan({ workMax })));
+    render(<ArmAutoConstructor />);
+    fireEvent.click(screen.getByRole('button', { name: '📤 Экспорт' }));
+    openSec(/Варианты плана/);
+    fireEvent.click(screen.getByLabelText('Загрузить С болью'));
+    fireEvent.click(screen.getByRole('button', { name: '6 Веса и качество' }));
+    expect((screen.getByLabelText('Безболевых дней') as HTMLInputElement).value).toBe('10');
+    expect((screen.getByLabelText('Боль локоть') as HTMLInputElement).value).toBe('4');
+    fireEvent.click(screen.getByRole('button', { name: '4 Сплит и цикл' }));
+    fireEvent.click(screen.getByText('⚡ Собрать план'));
+    await waitFor(() => expect(savedPlanFromStorage().returnToLoadApplied).toBeTruthy(), { timeout: 60000 });
+    const plan = savedPlanFromStorage();
+    expect(plan.inputSnapshot.returnToLoadDays).toBe(10);
+    expect(plan.inputSnapshot.returnToLoadPain).toBe(4);
+    expect(plan.inputSnapshot.returnToLoad).toBeTruthy();
+    expect(plan.returnToLoadApplied.applied).toBe(true);
+  }, 90000);
+});
+
+describe('ARM constructor: MEV-floor для 0-сетовых мышц', () => {
+  it('опт-ин чипы выбираются и доезжают до inputSnapshot', async () => {
+    render(<ArmAutoConstructor />);
+    fireEvent.click(screen.getByRole('button', { name: '2 Атлет' }));
+    const sec = document.querySelector('[data-arm="mev-zero-muscles"]') as HTMLElement;
+    expect(sec).not.toBeNull();
+    expect(sec.textContent).toContain('MEV-floor для мышц с 0 сетов (экспериментально, практика)');
+    fireEvent.click(sec.querySelector('button.ad-sec-head') as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: 'MEV-floor: Локтевые девиаторы' }));
+    expect(screen.getByRole('button', { name: 'MEV-floor: Локтевые девиаторы' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    await buildPlan(4);
+    const plan = savedPlanFromStorage();
+    expect(plan.inputSnapshot.mevFloorZeroMuscles).toEqual(['ulnar_deviators']);
+  }, 60000);
 });

@@ -15,7 +15,7 @@
  * (профиль, workMax, даты, дневник) приходят в `cfg`. Поэтому снимок
  * localStorage, как в bb-build-worker-handler, не нужен.
  */
-import { buildArmBlock, hasArmWorkMaxData, nextArmWorkMax } from './arm-annual';
+import { buildArmBlock, canonicalArmWorkMaxKey, isArmWorkMaxKey, nextArmWorkMax } from './arm-annual';
 import type { ArmPlan } from './arm-types';
 
 export interface ArmYearTaskBlock {
@@ -38,7 +38,9 @@ export interface ArmYearTaskRow {
   phase: string;
   priority: string;
   workMaxUsed: Record<string, number>;
-  workMaxSource: 'profile' | 'prev' | 'none';
+  workMaxSource: 'profile' | 'prev' | 'mixed' | 'none';
+  /** Явные канонические ключи профиля (без перенесённых из прошлого блока); пусто — явных нет. */
+  workMaxExplicit: Record<string, number>;
   warnings: string[];
   taperApplied: boolean;
   peakApplied: boolean;
@@ -48,6 +50,29 @@ export interface ArmYearTaskRow {
 
 export type ArmYearTaskResult = { ok: true; result: ArmYearTaskRow[] } | { ok: false; error: string };
 
+/** Канонические положительные ARM-ключи явного workMax: exact-ключ важнее
+ *  legacy-алиаса (те же правила, что у nextArmWorkMax/buildAnnualBlock). */
+export function canonicalExplicitWorkMax(raw: Record<string, number> | null | undefined): Record<string, number> {
+  const clean: Record<string, number> = {};
+  const exact = new Set<string>();
+  for (const [k, v] of Object.entries(raw || {})) {
+    const n = Number(v);
+    if (!(n > 0) || !isArmWorkMaxKey(k)) continue;
+    const key = canonicalArmWorkMaxKey(k);
+    if (k === key) {
+      clean[key] = n;
+      exact.add(key);
+    }
+  }
+  for (const [k, v] of Object.entries(raw || {})) {
+    const n = Number(v);
+    if (!(n > 0) || !isArmWorkMaxKey(k)) continue;
+    const key = canonicalArmWorkMaxKey(k);
+    if (k !== key && !exact.has(key)) clean[key] = n;
+  }
+  return clean;
+}
+
 /** Собрать год ARM-блоков (чистая функция, без postMessage). */
 export function runArmYearTask(req: ArmYearTaskRequest): ArmYearTaskResult {
   try {
@@ -55,21 +80,29 @@ export function runArmYearTask(req: ArmYearTaskRequest): ArmYearTaskResult {
     let prevArmPlan: ArmPlan | null = null;
     for (const b of req?.blocks || []) {
       const cfg: any = b?.cfg && typeof b.cfg === 'object' ? b.cfg : {};
-      const explicitWorkMax = (cfg.workMax || {}) as Record<string, number>;
-      const wmForBlock = nextArmWorkMax(prevArmPlan, explicitWorkMax);
-      const workMaxSource: 'profile' | 'prev' | 'none' = hasArmWorkMaxData(explicitWorkMax)
-        ? 'profile'
-        : hasArmWorkMaxData(wmForBlock)
+      const explicitRaw = (cfg.workMax || {}) as Record<string, number>;
+      const workMaxExplicit = canonicalExplicitWorkMax(explicitRaw);
+      const wmForBlock = nextArmWorkMax(prevArmPlan, explicitRaw);
+      const explicitKeys = new Set(Object.keys(workMaxExplicit));
+      const hasInherited = Object.keys(wmForBlock).some((k) => !explicitKeys.has(k));
+      const workMaxSource: ArmYearTaskRow['workMaxSource'] = explicitKeys.size
+        ? hasInherited
+          ? 'mixed'
+          : 'profile'
+        : hasInherited
           ? 'prev'
           : 'none';
+      const autoInherit = workMaxSource === 'prev' || workMaxSource === 'mixed';
       // Автоперенос помечаем: пересборка downstream возьмёт свежий
-      // inherited, а не это материализованное значение (2026-12).
+      // inherited (+ явные ключи из workMaxExplicit), а не это материализованное
+      // значение (2026-12).
       const built = buildArmBlock(
         { blockKey: b.blockKey, weeks: b.weeks, phase: b.phase },
         {
           ...cfg,
           workMax: wmForBlock,
-          workMaxAuto: workMaxSource === 'prev' ? true : undefined,
+          workMaxAuto: autoInherit ? true : undefined,
+          ...(workMaxSource === 'mixed' ? { workMaxExplicit } : {}),
         },
         { level: req.level },
       );
@@ -80,6 +113,7 @@ export function runArmYearTask(req: ArmYearTaskRequest): ArmYearTaskResult {
         priority: b.priority,
         workMaxUsed: wmForBlock,
         workMaxSource,
+        workMaxExplicit,
       });
       prevArmPlan = built.armPlan;
     }

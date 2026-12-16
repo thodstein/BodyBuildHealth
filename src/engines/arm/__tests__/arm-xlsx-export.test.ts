@@ -193,7 +193,17 @@ describe('buildArmXlsxBuffer: листы, заголовки, строки', () 
 
   it('«Упражнения»: дедуп по exerciseId, порядок первого появления, why из armExerciseWhy и fallback «нет данных»', () => {
     const { ex } = parseSheets(makePlan());
-    expect(ex[0]).toEqual(['Упражнение', 'ID', 'Мышца', 'Что развивает', 'Зачем в плане', 'Ошибка', 'Источник']);
+    expect(ex[0]).toEqual([
+      'Упражнение',
+      'ID',
+      'Мышца',
+      'Что развивает',
+      'Зачем в плане',
+      'Ошибка',
+      'Источник',
+      'Техника (cues)',
+      'Темп/пауза',
+    ]);
     // 3 уникальных упражнения + заголовок (повторы по неделям не дублируются)
     expect(ex.length).toBe(4);
     expect(ex[1][1]).toBe('wrist_curl_bb');
@@ -205,18 +215,24 @@ describe('buildArmXlsxBuffer: листы, заголовки, строки', () 
     expect(ex[1][4]).toBe(w1.why);
     expect(ex[1][5]).toBe(w1.mistakes);
     expect(ex[1][6]).toBe(w1.source);
+    expect(ex[1][7]).toBe(w1.cues.join('; '));
+    expect(ex[1][8]).toBe(w1.tempo);
 
     const w2 = armExerciseWhy('rolling_thunder')!;
     expect(ex[2][3]).toBe(w2.what);
     expect(ex[2][4]).toBe(w2.why);
     expect(ex[2][5]).toBe(w2.mistakes);
     expect(ex[2][6]).toBe(w2.source);
+    expect(ex[2][7]).toBe(w2.cues.join('; '));
+    expect(ex[2][8]).toBe(w2.tempo);
 
     // неизвестный id — честный fallback без выдуманного текста
     expect(ex[3][3]).toBe('нет данных');
     expect(ex[3][4]).toBe('нет данных');
     expect(ex[3][5]).toBe('нет данных');
     expect(ex[3][6]).toBe('нет данных');
+    expect(ex[3][7]).toBe('нет данных');
+    expect(ex[3][8]).toBe('нет данных');
   });
 
   it('«Методика»: строки из ARM_METHODOLOGY_PRINCIPLES (title/text/source/level)', () => {
@@ -450,9 +466,7 @@ describe('downloadArmXlsx: .xlsx → HTML-XLS → false', () => {
   it('неизвестный/устаревший exerciseId падает на поиск по имени каталога (как UI/print)', () => {
     const plan = makePlan([
       makeWeek(1, 'accumulation', [
-        makeSession(1, 'Upper', [
-          makeExercise({ exerciseId: 'stale_unknown_id', name: 'Сгибание кисти со штангой' }),
-        ]),
+        makeSession(1, 'Upper', [makeExercise({ exerciseId: 'stale_unknown_id', name: 'Сгибание кисти со штангой' })]),
       ]),
     ]);
     const { ex } = parseSheets(plan);

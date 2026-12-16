@@ -10,7 +10,7 @@ import { buildArmliftSpecBlock } from '../armlift-correction.engine';
 const spec = buildArmliftSpecBlock('thumb', 'saxon_bar', undefined, 4);
 
 describe('armlift-annual-bridge ROUND-10', () => {
-  beforeEach(() => { try { localStorage.clear(); } catch { /* noop */ } });
+  beforeEach(() => { try { localStorage.clear(); localStorage.setItem('he_arm_consent_v1', '1'); } catch { /* noop */ } });
 
   it('пустой/битый блок → null (честно)', () => {
     expect(buildArmliftAnnualOverlay(null)).toBeNull();

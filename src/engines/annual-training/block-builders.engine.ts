@@ -1022,7 +1022,12 @@ export function buildAnnualBlock(
         // Явный workMax канонизируем как nextArmWorkMax: exact-ключ важнее
         // legacy-алиаса (иначе explicit wrist:70 не перебивает inherited wrist_flexors:80,
         // и превью года расходится с buildAnnualPlan).
-        const explicitRaw = autoInherit ? {} : (state.config as any).workMax || {};
+        // auto-перенос (prev/mixed): материализованный workMax содержит и наследуемые,
+        // и явные ключи — явные берём из workMaxExplicit, иначе они заморозят старые
+        // веса профиля при пересборке; без workMaxExplicit auto обновляет все ключи.
+        const explicitRaw = autoInherit
+          ? (state.config as any).workMaxExplicit || {}
+          : (state.config as any).workMax || {};
         const explicitClean: Record<string, number> = {};
         const exactExplicit = new Set<string>();
         for (const [k, v] of Object.entries(explicitRaw)) {
@@ -1042,11 +1047,16 @@ export function buildAnnualBlock(
         }
         const mergedWorkMax = { ...inherited, ...explicitClean };
         if (autoInherit && Object.keys(mergedWorkMax).length) {
-          nextConfig = { ...state.config, workMax: mergedWorkMax };
+          const { workMaxExplicit: _prevExplicit, ...baseCfg } = state.config as any;
+          nextConfig = {
+            ...baseCfg,
+            workMax: mergedWorkMax,
+            ...(Object.keys(explicitClean).length ? { workMaxExplicit: explicitClean } : {}),
+          };
         } else if (autoInherit) {
           // Нет предыдущего ARM — старый auto-workMax нельзя тащить дальше:
           // иначе он выглядит как явный и фиксирует устаревшие веса.
-          const { workMax: _drop, ...rest } = state.config as any;
+          const { workMax: _drop, workMaxExplicit: _dropExplicit, ...rest } = state.config as any;
           nextConfig = rest as AnnualBlockConfig;
         }
         const armCfg: any = {
@@ -1066,7 +1076,7 @@ export function buildAnnualBlock(
         if (armCfg.competitionPriority == null && (state.config as any).competitionPriority != null) {
           armCfg.competitionPriority = (state.config as any).competitionPriority;
         }
-        if (autoInherit && !Object.keys(inherited).length) delete armCfg.workMax;
+        if (autoInherit && !Object.keys(mergedWorkMax).length) delete armCfg.workMax;
         const armRes = buildArmBlockInternal(
           {
             blockKey: state.ref.blockKey,
