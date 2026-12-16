@@ -1,0 +1,226 @@
+/**
+ * e2e/ta-planner-smoke.mjs — standalone Playwright E2E smoke for Strength Planner (ТА/стронг, волны P0–P3).
+ *
+ * Запускает dev-сервер `vite` (по умолчанию) либо preview поверх собранного `dist/` при `E2E_USE_DIST=1`
+ * (так CI проверяет свежую сборку), открывает приложение и проходит пользовательский путь:
+ *   Тренинг → Планировщик → Стронг+ТА → 4 Сплит → «Собрать план» (async Worker-путь/fallback) →
+ *   план с честными карточками (demo-баннер при пустых ПМ, календарь/напоминания/техника/тренды) →
+ *   Экспорт (мультистарт, пакет тренеру, библиотека сохранённых планов, подсказка сезона) →
+ *   6 Качество (PED-честность) → 0 pageerror / React-ошибок.
+ *
+ * Переменные: BASE_URL (не поднимать свой сервер), E2E_PORT (default 4181), E2E_USE_DIST=1 (preview вместо dev).
+ */
+import { spawn, spawnSync } from 'node:child_process';
+
+const PORT = Number(process.env.E2E_PORT || 4181);
+const BASE_URL = process.env.BASE_URL || `http://127.0.0.1:${PORT}/`;
+const USE_DIST = process.env.E2E_USE_DIST === '1';
+
+async function waitForServer(url, state, timeoutMs = 60000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (state.exited !== null) {
+      throw new Error(`Server exited with code ${state.exited} before becoming ready: ${state.log.slice(-800)}`);
+    }
+    try {
+      const res = await fetch(url);
+      if (res.ok) return true;
+    } catch {
+      /* waiting for server */
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error(`Server did not respond at ${url} within ${timeoutMs}ms: ${state.log.slice(-800)}`);
+}
+
+async function dismissIntroIfPresent(page) {
+  for (const label of ['Понятно', 'Принять', 'Закрыть', 'Продолжить', 'Гость', 'Пропустить']) {
+    const btn = page.getByRole('button', { name: new RegExp(label, 'i') }).first();
+    if (await btn.isVisible().catch(() => false)) {
+      await btn.click().catch(() => {});
+      await page.waitForTimeout(150);
+    }
+  }
+}
+
+async function clickStep(page, re) {
+  const btn = page.getByRole('button', { name: re }).first();
+  await btn.waitFor({ state: 'visible', timeout: 15000 });
+  await btn.click();
+}
+
+async function requireSelector(page, sel, state = 'attached') {
+  const loc = page.locator(sel).first();
+  await loc.waitFor({ state, timeout: 20000 });
+  return loc;
+}
+
+async function run() {
+  let playwrightMod;
+  try {
+    playwrightMod = await import('playwright');
+  } catch {
+    console.error(
+      '[e2e:ta-planner] Пакет `playwright` не установлен (npm i -D playwright && npx playwright install chromium).',
+    );
+    process.exit(1);
+  }
+
+  const ownServer = !process.env.BASE_URL;
+  const viteArgs = USE_DIST
+    ? ['./node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort']
+    : ['./node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'];
+  const serverState = { exited: null, log: '' };
+  const server = ownServer
+    ? spawn(process.execPath, viteArgs, {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        detached: false,
+        env: { ...process.env, BROWSER: 'none' },
+      })
+    : null;
+  if (server) {
+    const append = (chunk) => {
+      serverState.log = (serverState.log + String(chunk)).slice(-4000);
+    };
+    server.stdout?.on('data', append);
+    server.stderr?.on('data', append);
+    server.on('exit', (code) => {
+      serverState.exited = code == null ? -1 : code;
+    });
+    server.on('error', (err) => {
+      serverState.log = `${serverState.log}\nspawn error: ${err.message}`.slice(-4000);
+      serverState.exited = serverState.exited == null ? -1 : serverState.exited;
+    });
+  }
+
+  let browser = null;
+  let context = null;
+  try {
+    await waitForServer(BASE_URL, serverState);
+    browser = await playwrightMod.chromium.launch({ headless: true });
+    context = await browser.newContext({
+      viewport: { width: 430, height: 932 },
+      serviceWorkers: 'block',
+    });
+    await context.route(
+      /^https?:\/\/([^/]*telegram\.org|[^/]*supabase\.co|fonts\.(googleapis|gstatic)\.com)\b/i,
+      (route) => route.abort().catch(() => {}),
+    );
+    const page = await context.newPage();
+
+    const pageErrors = [];
+    const fatalConsole = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    page.on('console', (msg) => {
+      const text = msg.text();
+      if (
+        /Maximum update depth exceeded|does not recognize the `fetchPriority`|Objects are not valid as a React child|The above error occurred in|Cannot update a component|Rendered (more|fewer) hooks|Invalid hook call/i.test(
+          text,
+        )
+      ) {
+        fatalConsole.push(text);
+      }
+    });
+
+    await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.locator('#app').waitFor({ state: 'attached', timeout: 25000 });
+    await page
+      .getByText(/Тренинг|Понятно|Принять|Продолжить|Гость|Создать профиль/i)
+      .first()
+      .waitFor({ state: 'visible', timeout: 45000 });
+    await dismissIntroIfPresent(page);
+
+    await page.getByText('Тренинг', { exact: false }).first().click();
+    await page.getByText('Планировщик', { exact: false }).first().click();
+    await page.getByText('Стронг+ТА', { exact: false }).first().click();
+    await requireSelector(page, '[data-ss="root"]', 'visible');
+    // Дефолт — тяжёлая атлетика (ТА); заголовок PRO-режима.
+    await page
+      .getByText(/Тяжёлая атлетика — PRO/)
+      .first()
+      .waitFor({ state: 'visible', timeout: 15000 });
+
+    // Шаг 4 «Сплит» → собрать план (async Worker-путь, в headless — sync-fallback).
+    await clickStep(page, /4 Сплит/);
+    const buildBtn = page.locator('[data-ss="build"]').first();
+    await buildBtn.waitFor({ state: 'visible', timeout: 15000 });
+    await buildBtn.click();
+
+    // План построен: шаг «5 План» и карточки волны 3. Demo-баннер обязан ровно соответствовать
+    // фактическому полю плана usedPlaceholderWorkMax (есть placeholder-ПМ → баннер с «Демо-веса»; нет → баннера нет).
+    await requireSelector(page, '[data-ss="exports"]', 'attached');
+    const savedPlan = await page.evaluate(() => {
+      try {
+        return JSON.parse(localStorage.getItem('he_strength_sport_plan_v1') || 'null');
+      } catch {
+        return null;
+      }
+    });
+    if (!savedPlan || !Array.isArray(savedPlan.weeksData) || !savedPlan.weeksData.length) {
+      throw new Error('План не сохранён в he_strength_sport_plan_v1');
+    }
+    const phKeys = Array.isArray(savedPlan.usedPlaceholderWorkMax) ? savedPlan.usedPlaceholderWorkMax : [];
+    if (phKeys.length) {
+      const demoBanner = page.locator('[data-ss="demo-banner"]').first();
+      await demoBanner.waitFor({ state: 'attached', timeout: 20000 });
+      const demoText = (await demoBanner.textContent()) || '';
+      if (!/Демо-веса/.test(demoText)) throw new Error(`Demo-баннер без текста «Демо-веса»: ${demoText.slice(0, 120)}`);
+      for (const key of phKeys) {
+        if (!demoText.includes(String(key))) throw new Error(`Demo-баннер не перечисляет placeholder-ключ ${key}`);
+      }
+    } else if ((await page.locator('[data-ss="demo-banner"]').count()) > 0) {
+      throw new Error('Demo-баннер показан, хотя usedPlaceholderWorkMax пуст');
+    }
+    for (const sel of [
+      '[data-ss="calendar-card"]',
+      '[data-ss="reminders-card"]',
+      '[data-ss="technique-card"]',
+      '[data-ss="trends-card"]',
+    ]) {
+      await requireSelector(page, sel, 'attached');
+    }
+
+    // Шаг «Экспорт»: мультистарт, пакет тренеру, библиотека сохранённых планов, подсказка сезона.
+    await clickStep(page, /Экспорт/);
+    for (const sel of [
+      '[data-ss="multi-meet"]',
+      '[data-ss="export-coach"]',
+      '[data-ss="plans-library"]',
+      '[data-ss="season-hint-flow"]',
+      '[data-ss="library-item"]',
+    ]) {
+      await requireSelector(page, sel, sel === '[data-ss="multi-meet"]' ? 'visible' : 'attached');
+    }
+    const libText = await page.locator('[data-ss="plans-library"]').first().textContent();
+    if (!/Сохранённые планы/.test(libText || ''))
+      throw new Error('Библиотека планов: нет заголовка «Сохранённые планы»');
+
+    // Качество: честная пометка PED (MRV-множитель, дозы не назначаются).
+    await clickStep(page, /6 Качество/);
+    await requireSelector(page, '[data-ss="ped-honesty-note"]', 'attached');
+
+    if (pageErrors.length || fatalConsole.length) {
+      throw new Error(
+        `Errors detected: pageErrors=${JSON.stringify(pageErrors)}, console=${JSON.stringify(fatalConsole)}`,
+      );
+    }
+    console.log(
+      `[e2e:ta-planner] OK (${USE_DIST ? 'vite preview' : 'vite dev'}): TA plan flow (build → plan cards → export/library → quality) passed, 0 page/React errors.`,
+    );
+  } finally {
+    if (context) await context.close().catch(() => {});
+    if (browser) await browser.close().catch(() => {});
+    if (server && server.pid) {
+      if (process.platform === 'win32') {
+        spawnSync('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore' });
+      } else {
+        server.kill('SIGTERM');
+      }
+    }
+  }
+}
+
+run().catch((err) => {
+  console.error('[e2e:ta-planner] FAILED:', err);
+  process.exit(1);
+});

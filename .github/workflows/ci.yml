@@ -45,6 +45,7 @@ jobs:
           npx playwright install --with-deps chromium
           npm run e2e:bb-auto
           npm run e2e:nutrition
+          E2E_USE_DIST=1 npm run e2e:ta-planner
       
       - name: Check bundle size
         run: |

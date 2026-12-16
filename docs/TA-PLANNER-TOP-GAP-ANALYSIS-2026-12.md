@@ -562,9 +562,17 @@ Bosquet 2007; Helms (делод 45–50%); McNulty 2020; D'Souza 2026.
   `SS_EX_META`, evidence `expert`/`heuristic`, generic с «нет данных каталога»), карточка `StrengthTechniqueCard.tsx`
   (переключение упражнений плана, копирование); engine-файлов зоны 157 (BB-Auto 154), UI-карточек 20, тестовых файлов
   зоны 199 (engine 149 / UI 50) — **199 файлов / 2316 тестов pass** (до волны 3: 190 / 2235).
-- **Не делалось в волне 3:** Playwright-скрипт `e2e/ta-planner-smoke.mjs` (e2e-каталог остаётся BB/nutrition); i18n
-  (BB-Auto тоже RU-only — паритет не требует); P2-10 (anti-scope) и официальные данные федераций/Robi/BVDG/рекорды —
-  «нет данных».
+- **Волна 4 (2026-12-17):** добавлен Playwright-смоук `e2e/ta-planner-smoke.mjs` (`npm run e2e:ta-planner`; по
+  умолчанию `vite dev`, `E2E_USE_DIST=1` — preview; подключён в CI-шаг Playwright E2E после сборки dist) — путь
+  Тренинг → Планировщик → Стронг+ТА → Сплит → «Собрать план» → карточки плана (`calendar-card`/`reminders-card`/
+  `technique-card`/`trends-card`) + сверка demo-баннера с фактическим `usedPlaceholderWorkMax` → Экспорт (`multi-meet`/
+  `export-coach`/`plans-library`/`season-hint-flow`/`library-item`) → Качество (`ped-honesty-note`), 0 pageerror/React-
+  ошибок (расширенные React-паттерны), health-check сервера/fail-fast, закрытие браузера в `finally`; прошёл на
+  `vite dev` и `vite preview`. В раннере «✓ Сделано» учитывает введённые повторы сверх плана (не более +10, опечатки
+  не раздувают e1RM/объём; `ta-runner-reps-2026-12.test.tsx`, 4 теста). Итог зоны: **200 тестовых файлов / 2320 тестов**
+  (engine 149, UI 51).
+- **Не делалось:** i18n (BB-Auto тоже RU-only — паритет не требует); P2-10 (anti-scope) и официальные данные
+  федераций/Robi/BVDG/рекорды — «нет данных».
 
 По итогам независимого ревью дополнительно закрыты: черновик ввода веса в MeetDay (коммит по blur/Enter, шаг 1 кг,
 сброс декларации ≤30 с на новый подход/режим), XLSX-водяной знак (бинарный + HTML-XLS), demo-гейт «пакета тренеру»,

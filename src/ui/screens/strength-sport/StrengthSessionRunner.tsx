@@ -235,7 +235,16 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     const actualWeightKg = Number.isFinite(enteredWeight) && enteredWeight > 0 ? enteredWeight : targetWeight;
     let actualReps: number;
     if (kind === 'made') {
-      actualReps = targetReps;
+      // «Сделано»: если пользователь ввёл повторы сверх плана — фиксируем их как факт
+      // (например 5 при цели 3); ввод меньше цели или опечатка сверх +10 не раздувают
+      // журнал/e1RM/объём — пишем плановую цель.
+      const enteredReps = parseNum(draft.reps);
+      const enteredRounded = Number.isFinite(enteredReps) ? Math.round(enteredReps) : NaN;
+      const maxOver = 10;
+      actualReps =
+        Number.isFinite(enteredRounded) && enteredRounded >= targetReps && enteredRounded <= targetReps + maxOver
+          ? enteredRounded
+          : targetReps;
     } else {
       const enteredReps = parseNum(draft.reps);
       const enteredRounded = Number.isFinite(enteredReps) ? Math.round(enteredReps) : NaN;
@@ -598,6 +607,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                     type="number"
                                     inputMode="numeric"
                                     min={0}
+                                    max={Math.min(200, targetReps + 10)}
                                     step={1}
                                     value={repsVal}
                                     aria-label={`Повторы: ${ex.name} сет ${i + 1}`}
