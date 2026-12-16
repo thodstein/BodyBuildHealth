@@ -1,0 +1,201 @@
+/**
+ * ARM APK-controls guard (паритет с bb-auto-apk-controls.test.ts).
+ *
+ * Держит контракт ARM-UI под APK: никаких голых `<select>` и нативных
+ * checkbox (только kit-контролы AdSheetSelect/AdSwitch/AdChip/AdBtn),
+ * никаких `window.confirm`, тач-цели kit-контролов ≥44px. Экспортные
+ * `a.download`/`window.open` здесь не запрещаются: это отдельный путь
+ * выгрузки (arm-export), а не слой контролов.
+ */
+import { describe, expect, it } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const DIR = resolve(__dirname, '..');
+
+const BASE_FILES = [
+  'ArmAutoConstructor.tsx',
+  'ArmDiagnosticsHub.tsx',
+  'ArmliftingDiagnosticsHub.tsx',
+  'ArmHeatmap.tsx',
+  'ArmGripCard.tsx',
+  'ArmTechniqueCard.tsx',
+  'arm-design-system.tsx',
+];
+const HUB_FILES = readdirSync(DIR)
+  .filter((f) => /^arm-hub-.*\.tsx$/.test(f))
+  .sort();
+const ARM_UI_FILES = [...BASE_FILES, ...HUB_FILES];
+
+/**
+ * Единственное легаси-исключение: consent-чекбокс в хабе армлифтинга
+ * (файл вне зоны W6). Allowlist по числу не скрывает новые нарушения:
+ * любой лишний нативный checkbox в этом же файле или в другом ARM-файле
+ * уронит guard.
+ */
+const LEGACY_NATIVE_CHECKBOX: Record<string, number> = {
+  'ArmliftingDiagnosticsHub.tsx': 1,
+};
+
+const stripComments = (text: string): string =>
+  text
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*\/\/.*$/, ''))
+    .join('\n');
+
+const SOURCES = ARM_UI_FILES.map((file) => ({
+  file,
+  code: stripComments(readFileSync(resolve(DIR, file), 'utf8')),
+}));
+const ALL = SOURCES.map((s) => s.code).join('\n');
+const KIT = SOURCES.find((s) => s.file === 'arm-design-system.tsx')!.code;
+const DESIGN_CSS = readFileSync(resolve(DIR, 'arm-design.css'), 'utf8');
+const NATIVE_CSS = readFileSync(resolve(DIR, '../../../styles-native-arm.css'), 'utf8');
+
+type OpeningTag = { file: string; kind: 'button' | 'input'; tag: string };
+
+/** Разбор открывающих тегов <button>/<input> с учётом фигурных скобок и кавычек. */
+function jsxTags(file: string, text: string): OpeningTag[] {
+  const out: OpeningTag[] = [];
+  for (const m of text.matchAll(/<(button|input)\b/g)) {
+    let curly = 0;
+    let quote: string | null = null;
+    let end = -1;
+    for (let i = m.index + m[0].length; i < text.length; i++) {
+      const ch = text[i];
+      if (quote) {
+        if (ch === quote && text[i - 1] !== '\\') quote = null;
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === '`') quote = ch;
+      else if (ch === '{') curly++;
+      else if (ch === '}') curly--;
+      else if (ch === '>' && curly === 0) {
+        end = i;
+        break;
+      }
+    }
+    if (end < 0) continue;
+    out.push({ file, kind: m[1] as 'button' | 'input', tag: text.slice(m.index, end + 1) });
+  }
+  return out;
+}
+
+const ALL_TAGS = SOURCES.flatMap((s) => jsxTags(s.file, s.code));
+
+const NATIVE_CHECKBOX_ATTR = /\btype\s*=\s*(?:"checkbox"|'checkbox'|\{\s*(?:"checkbox"|'checkbox')\s*\})/;
+const isNativeCheckbox = (t: OpeningTag): boolean => t.kind === 'input' && NATIVE_CHECKBOX_ATTR.test(t.tag);
+
+const nativeCheckboxCount = (file: string): number =>
+  ALL_TAGS.filter((t) => t.file === file && isNativeCheckbox(t)).length;
+
+const pxInTag = (tag: string, prop: 'minHeight' | 'height' | 'width'): number | null => {
+  const m = new RegExp(`(?:^|[,\\s{])${prop}\\s*:\\s*['"]?(\\d+)`).exec(tag);
+  return m ? Number(m[1]) : null;
+};
+
+/** min-height первого блока после needle в CSS. */
+function cssMinHeight(css: string, needle: string): number | null {
+  const at = css.indexOf(needle);
+  if (at < 0) return null;
+  const open = css.indexOf('{', at);
+  const close = css.indexOf('}', open);
+  if (open < 0 || close < 0) return null;
+  const m = /min-height:\s*(\d+)px/.exec(css.slice(open + 1, close));
+  return m ? Number(m[1]) : null;
+}
+
+describe('APK-контролы ARM (source-guard)', () => {
+  it('нет голых <select> и нативных checkbox (кроме узкого легаси-исключения)', () => {
+    for (const { file, code } of SOURCES) {
+      expect(code, `${file}: голый <select>`).not.toMatch(/<select\b/);
+    }
+    for (const file of ARM_UI_FILES) {
+      const allowed = LEGACY_NATIVE_CHECKBOX[file] ?? 0;
+      const found = nativeCheckboxCount(file);
+      expect(found, `${file}: нативный checkbox (${found}, допустимо ${allowed})`).toBeLessThanOrEqual(allowed);
+    }
+  });
+
+  it('нет window.confirm в ARM UI', () => {
+    for (const { file, code } of SOURCES) {
+      expect(code, `${file}: window.confirm`).not.toMatch(/window\.confirm\s*\(/);
+    }
+  });
+
+  it('kit: AdCheck удалён, AdSwitch/AdSheetSelect несут a11y-атрибуты', () => {
+    expect(KIT).not.toContain('AdCheck');
+    expect(KIT).toContain('export function AdSwitch');
+    expect(KIT).toContain('role="switch"');
+    expect(KIT).toContain('aria-checked={checked}');
+    expect(KIT).toContain('export function AdSheetSelect');
+    expect(KIT).toContain('aria-haspopup="dialog"');
+    expect(KIT).toContain('role="dialog"');
+    expect(KIT).toContain('aria-modal="true"');
+    expect(KIT).toContain('aria-label={label}');
+    expect(KIT).toContain('export function AdChip');
+    expect(KIT).toContain('export function AdBtn');
+  });
+
+  it('kit-контролы реально используются в ARM UI', () => {
+    const byFile = (file: string) => SOURCES.find((s) => s.file === file)?.code ?? '';
+    expect(byFile('ArmAutoConstructor.tsx')).toContain('<AdSwitch');
+    expect(byFile('ArmAutoConstructor.tsx')).toContain('<AdSheetSelect');
+    expect(byFile('ArmDiagnosticsHub.tsx')).toContain('<AdChip');
+    expect(byFile('ArmDiagnosticsHub.tsx')).toContain('<AdBtn');
+    expect(byFile('ArmliftingDiagnosticsHub.tsx')).toContain('<AdCard');
+    expect(byFile('ArmliftingDiagnosticsHub.tsx')).toContain('<AdBtn');
+    expect(byFile('ArmTechniqueCard.tsx')).toContain('<AdSheetSelect');
+    expect(byFile('ArmGripCard.tsx')).toContain('<AdField');
+    expect(byFile('ArmGripCard.tsx')).toContain('<AdBtn');
+    expect(byFile('ArmHeatmap.tsx')).toContain('<AdCard');
+    expect(byFile('arm-hub-tabs2.tsx')).toContain('<AdSwitch');
+    expect(byFile('arm-hub-tabs2.tsx')).toContain('<AdSheetSelect');
+    expect(ALL).toContain('<AdSteps');
+  });
+
+  it('тач-цели kit-контролов в базовом CSS ≥44px', () => {
+    for (const [needle, label] of [
+      ['.ad-chip {', 'AdChip'],
+      ['.ad-btn {', 'AdBtn'],
+      ['.ad-switch {', 'AdSwitch'],
+      ['.ad-sheet-trigger {', 'AdSheetSelect trigger'],
+      ['.ad-sheet-opt {', 'AdSheetSelect option'],
+      ['.ad-sec-head {', 'AdSec header'],
+    ] as const) {
+      const h = cssMinHeight(DESIGN_CSS, needle);
+      expect(h, `${label}: min-height в arm-design.css`).not.toBeNull();
+      expect(h!, `${label}: min-height`).toBeGreaterThanOrEqual(44);
+    }
+    const inputH = cssMinHeight(DESIGN_CSS, "input:not([type='checkbox']):not([type='radio']):not([type='file'])");
+    expect(inputH, 'поля ввода: min-height').not.toBeNull();
+    expect(inputH!).toBeGreaterThanOrEqual(44);
+  });
+
+  it('native-слой держит 44px+ для kit-кнопок и чипов', () => {
+    expect(NATIVE_CSS).toMatch(/\.ad-chip\s*\{[^}]*min-height:\s*(?:4[4-9]|[5-9]\d)px\s*!important/);
+    expect(NATIVE_CSS).toMatch(/\.ad-btn\s*\{[^}]*min-height:\s*(?:4[4-9]|[5-9]\d)px\s*!important/);
+    // .ad-sec-head перебивает инлайновый minHeight: 28 в конструкторе.
+    expect(NATIVE_CSS).toMatch(/\.ad-sec-head\s*\{[^}]*min-height:\s*(?:4[4-9]|[5-9]\d)px\s*!important/);
+  });
+
+  it('явные инлайновые тач-цели button/input не меньше 44px (кроме .ad-sec-head с CSS-перебивкой)', () => {
+    const violations: string[] = [];
+    for (const t of ALL_TAGS) {
+      if (isNativeCheckbox(t)) continue;
+      if (/type\s*=\s*(?:"radio"|'radio')/.test(t.tag)) continue;
+      const minH = pxInTag(t.tag, 'minHeight');
+      const h = pxInTag(t.tag, 'height');
+      const w = pxInTag(t.tag, 'width');
+      const isSecHead = /className\s*=\s*(?:"[^"]*ad-sec-head[^"]*"|'[^']*ad-sec-head[^']*')/.test(t.tag);
+      if (minH != null && minH < 44 && !isSecHead) violations.push(`${t.file}: button minHeight ${minH}`);
+      else if (minH == null && h != null && h < 44) violations.push(`${t.file}: button height ${h}`);
+      else if (minH == null && h == null && w != null && w < 44) violations.push(`${t.file}: button width ${w}`);
+    }
+    expect(violations).toEqual([]);
+    // Аквивалент allowlist: инлайновые 28px перебиты CSS-правилом 52px !important.
+    expect(cssMinHeight(DESIGN_CSS, '.ad-sec-head {')).toBeGreaterThanOrEqual(44);
+  });
+});

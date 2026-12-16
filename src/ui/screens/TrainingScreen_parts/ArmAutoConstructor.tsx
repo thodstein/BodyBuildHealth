@@ -13,7 +13,16 @@ import { finalizeArmPlan } from '../../../engines/arm/arm-finalize.engine';
 import { rankArmSplits, armSplitReport } from '../../../engines/arm/arm-selector.engine';
 import { buildArmSchedule } from '../../../engines/arm/arm-specialization.engine';
 import { armPlanSnapshotId, refreshArmPlanSnapshot } from '../../../engines/arm/arm-plan-snapshot.engine';
-import { buildArmPrintHtml, buildArmIcs, buildArmPlanCsv } from '../../../engines/arm/arm-export.engine';
+import {
+  buildArmPrintHtml,
+  buildArmIcs,
+  buildArmPlanCsv,
+  armPlanExportBlockReasons,
+  assertArmPlanExportable,
+  ArmPlanExportBlockedError,
+} from '../../../engines/arm/arm-export.engine';
+import { downloadArmXlsx } from '../../../engines/arm/arm-xlsx-export';
+import { armExerciseWhy, type ArmExerciseWhy } from '../../../engines/arm/arm-exercise-why';
 import { ARM_SPLIT_PATTERNS } from '../../../engines/arm/arm-split-patterns';
 import {
   ARM_MUSCLE_RU,
@@ -775,6 +784,24 @@ export function swapCandidatesFor(ex: any): Array<{ id: string; name: string }> 
     return [];
   }
 }
+/** «Что / зачем / почему» упражнения плана: по exerciseId, иначе по имени из каталога ARM. */
+function armWhyForExercise(ex: any): ArmExerciseWhy | null {
+  try {
+    const id = ex?.exerciseId ? String(ex.exerciseId) : '';
+    if (id) {
+      const w = armExerciseWhy(id);
+      if (w) return w;
+    }
+    const name = String(ex?.name || '');
+    if (name) {
+      const cat = (ARM_EXERCISES as any[]).find((e) => e?.name === name);
+      if (cat?.id) return armExerciseWhy(String(cat.id));
+    }
+  } catch {
+    /* нет данных — строка why не рисуется */
+  }
+  return null;
+}
 const CHAR_WEIGHT_PCT: Record<string, number> = { тяж: 0.82, техника: 0.6, памп: 0.68, лёг: 0.6 };
 /** Легаси-алиасы workMax (движок читает их наравне с мышцами): ключ → русская подпись.
  *  Exercise-id в карту не входят — их показываем как есть, не выдавая за мышцу. */
@@ -807,7 +834,9 @@ export function applyArmEdits(
               const catMode =
                 cat.equipment === 'bodyweight' ? 'bodyweight' : cat.equipment === 'band' ? 'band' : 'tool';
               const isIso = /iso|hold/i.test(String(cat.id)) || Number((out as any).holdSeconds) > 0;
-              const loadMode = isIso ? 'isometric' : catMode;
+              // bodyweight/band важнее изометрии (как loadModeForExercise в билдере);
+              // внешняя изометрия (блок/снаряд) — 'isometric' и сохраняет кг (паритет с builder/MEV-floor).
+              const loadMode = catMode === 'tool' && isIso ? 'isometric' : catMode;
               out = {
                 ...out,
                 name: cat.name,
@@ -824,10 +853,13 @@ export function applyArmEdits(
                 out.holdSeconds = Number(out.holdSeconds) > 0 ? out.holdSeconds : 10;
               }
               const base = weightBase?.[out.muscle];
-              // Кг только для внешнего отягощения: резина/свой вес/изометрия — 0
-              // (инвариант builder; иначе замена давала «band 54 кг», review 2026-12).
+              // Кг только для внешнего отягощения: резина/свой вес — 0 (инвариант
+              // builder; иначе замена давала «band 54 кг», review 2026-12), внешняя
+              // изометрия на снаряде — как tool (hasExternalLoad с isometric).
               const w =
-                loadMode !== 'tool' || !base || base <= 0 ? 0 : round2(base * (CHAR_WEIGHT_PCT[out.character] ?? 0.68));
+                (loadMode !== 'tool' && loadMode !== 'isometric') || !base || base <= 0
+                  ? 0
+                  : round2(base * (CHAR_WEIGHT_PCT[out.character] ?? 0.68));
               out.workSets = (out.workSets || []).map((ws: any) => ({
                 ...ws,
                 weight: w,
@@ -1266,6 +1298,8 @@ export function ArmAutoConstructor() {
   const [proBenchWristLb, setProBenchWristLb] = useState<string>('');
   const [proBenchPron, setProBenchPron] = useState<string>('');
   const [proBenchSide, setProBenchSide] = useState<string>('');
+  const [proBenchCupHold, setProBenchCupHold] = useState<string>('');
+  const [proBenchCoc, setProBenchCoc] = useState<string>('');
   const [proSrpe, setProSrpe] = useState<string>('');
   const [proElbow, setProElbow] = useState<string>('');
   const [proSpar, setProSpar] = useState<string>('off');
@@ -1546,6 +1580,49 @@ export function ArmAutoConstructor() {
     }
     return out;
   }, [workMax, armWorkMax]);
+
+  // Бенчмарки (gripStrength/armlifting): общий вход для сборки плана и годовых блоков.
+  const benchInput = useMemo(() => {
+    const rtKg = parseFloat(proBenchRt);
+    const axleKg = parseFloat(proBenchAxle);
+    const pinchKg = parseFloat(proBenchPinch);
+    const wristCurlLb = parseFloat(proBenchWristLb);
+    const pronHoldSec = parseFloat(proBenchPron);
+    const sideKg = parseFloat(proBenchSide);
+    const cupHoldSec = parseFloat(proBenchCupHold);
+    const cocRaw = proBenchCoc.trim();
+    const cocLevel = parseFloat(proBenchCoc);
+    const hasCoc = cocRaw !== '' && Number.isFinite(cocLevel) && cocLevel >= 0;
+    const has =
+      rtKg > 0 ||
+      axleKg > 0 ||
+      pinchKg > 0 ||
+      wristCurlLb > 0 ||
+      pronHoldSec > 0 ||
+      sideKg > 0 ||
+      cupHoldSec > 0 ||
+      hasCoc;
+    if (!has) return undefined;
+    return {
+      rtKg: rtKg > 0 ? rtKg : undefined,
+      axleKg: axleKg > 0 ? axleKg : undefined,
+      pinchKg: pinchKg > 0 ? pinchKg : undefined,
+      wristCurlLb: wristCurlLb > 0 ? wristCurlLb : undefined,
+      pronHoldSec: pronHoldSec > 0 ? pronHoldSec : undefined,
+      sideKg: sideKg > 0 ? sideKg : undefined,
+      cupHoldSec: cupHoldSec > 0 ? cupHoldSec : undefined,
+      ...(hasCoc ? { cocLevel } : {}),
+    };
+  }, [
+    proBenchRt,
+    proBenchAxle,
+    proBenchPinch,
+    proBenchWristLb,
+    proBenchPron,
+    proBenchSide,
+    proBenchCupHold,
+    proBenchCoc,
+  ]);
 
   // P0-1: число недель могут писать не только с клавиатуры (именной цикл из
   // библиотеки, восстановление варианта) — инпут обязан это отражать.
@@ -2375,6 +2452,33 @@ export function ArmAutoConstructor() {
         setWeakPoints(
           snap.weakPoints.map((t: unknown) => String(t)).filter((t: string) => ARM_MUSCLES.includes(t as any)),
         );
+      // 2026-12: restore терял workMax и бенчмарки — после reload/загрузки варианта
+      // пересборка шла без введённых максимумов. Заменяем/чистим прошлые значения.
+      const wmSnap =
+        snap.workMax && typeof snap.workMax === 'object' ? (snap.workMax as Record<string, unknown>) : null;
+      const nextWorkMax: Record<string, string> = {};
+      if (wmSnap) {
+        for (const [k, v] of Object.entries(wmSnap)) {
+          const n = Number(v);
+          if (Number.isFinite(n) && n > 0 && isArmWorkMaxKey(k)) nextWorkMax[k] = String(n);
+        }
+      }
+      setWorkMaxEdit(nextWorkMax);
+      const benchSnap = snap.bench && typeof snap.bench === 'object' ? (snap.bench as Record<string, unknown>) : null;
+      const restoreBench = (key: string, set: (v: string) => void, keepZero = false) => {
+        const raw = benchSnap?.[key];
+        const n = Number(raw);
+        if (raw != null && raw !== '' && Number.isFinite(n) && (n !== 0 || keepZero)) set(String(n));
+        else set('');
+      };
+      restoreBench('rtKg', setProBenchRt);
+      restoreBench('axleKg', setProBenchAxle);
+      restoreBench('pinchKg', setProBenchPinch);
+      restoreBench('wristCurlLb', setProBenchWristLb);
+      restoreBench('pronHoldSec', setProBenchPron);
+      restoreBench('sideKg', setProBenchSide);
+      restoreBench('cupHoldSec', setProBenchCupHold);
+      restoreBench('cocLevel', setProBenchCoc, true);
     } catch {
       /* тихо */
     }
@@ -2534,22 +2638,7 @@ export function ArmAutoConstructor() {
         })(),
         // P0-1: факт дневника для per-muscle кросс-мезо ставки (используется с previousPlan).
         diarySessions: diarySessions.length ? (diarySessions as any) : undefined,
-        bench:
-          parseFloat(proBenchRt) > 0 ||
-          parseFloat(proBenchAxle) > 0 ||
-          parseFloat(proBenchPinch) > 0 ||
-          parseFloat(proBenchWristLb) > 0 ||
-          parseFloat(proBenchPron) > 0 ||
-          parseFloat(proBenchSide) > 0
-            ? {
-                rtKg: parseFloat(proBenchRt) || undefined,
-                axleKg: parseFloat(proBenchAxle) || undefined,
-                pinchKg: parseFloat(proBenchPinch) || undefined,
-                wristCurlLb: parseFloat(proBenchWristLb) || undefined,
-                pronHoldSec: parseFloat(proBenchPron) || undefined,
-                sideKg: parseFloat(proBenchSide) || undefined,
-              }
-            : undefined,
+        bench: benchInput,
         // TOP T1–T8 (не задано = выключено, план как раньше)
         oppStyle: topOpp !== 'unknown' ? topOpp : undefined,
         oppHand: topOppHand !== 'unknown' ? topOppHand : undefined,
@@ -2908,7 +2997,23 @@ export function ArmAutoConstructor() {
     }
     persistArmPlan(viewPlan);
   }, [builtPlan, viewPlan, editsCount, armEdits]);
-  const exportBlocked = viewPlan?.validation?.status === 'blocked' || !!viewPlan?.validation?.blocked?.length;
+  // Гейт экспорта — единый движковый helper: только safety-blocked[] и структурные
+  // errors[]; MRV-overflow (status blocked без blocked[]) экспорт не запрещает (аудит 2026-12).
+  const exportBlockReasons = useMemo(() => {
+    try {
+      return viewPlan ? armPlanExportBlockReasons(viewPlan) : [];
+    } catch {
+      return [];
+    }
+  }, [viewPlan]);
+  const exportBlocked = exportBlockReasons.length > 0;
+  const flashExportError = (e: unknown, fallback: string) => {
+    if (e instanceof ArmPlanExportBlockedError) {
+      flash(`⛔ Экспорт заблокирован: ${e.reasons.join('; ')}`);
+      return;
+    }
+    flash(fallback);
+  };
 
   const curWeek = viewPlan?.weeks?.find((w: any) => w.week === weekSel) || viewPlan?.weeks?.[0];
 
@@ -3902,6 +4007,22 @@ export function ArmAutoConstructor() {
                   value={proBenchSide}
                   onChange={(e) => setProBenchSide(e.target.value)}
                   placeholder="—"
+                  inputMode="decimal"
+                />
+              </AdField>
+              <AdField label="Cup-холд, с">
+                <input
+                  value={proBenchCupHold}
+                  onChange={(e) => setProBenchCupHold(e.target.value)}
+                  placeholder="—"
+                  inputMode="numeric"
+                />
+              </AdField>
+              <AdField label="CoC (уровень)">
+                <input
+                  value={proBenchCoc}
+                  onChange={(e) => setProBenchCoc(e.target.value)}
+                  placeholder="0…4"
                   inputMode="decimal"
                 />
               </AdField>
@@ -4960,188 +5081,211 @@ export function ArmAutoConstructor() {
                           </span>
                         </div>
                         {sess.note && <div className="ad-muted">📝 {sess.note}</div>}
-                        {sess.exercises.map((ex: any, ei: number) => (
-                          <div key={ei} className="ad-ex">
-                            <div className="ad-ex-top">
-                              <span className="ad-ex-nm">
-                                {ex.name} <span>· {ARM_MUSCLE_RU[ex.muscle] || ex.muscle}</span>{' '}
-                                {ex.isTable ? '🖐️' : ''}{' '}
-                                {ex.workingAngle
-                                  ? `· РУ ${ex.workingAngle.elbowDeg}° ${ex.workingAngle.direction}`
-                                  : ''}
-                              </span>
-                              <span className="ad-ex-vl">
-                                <b style={{ fontVariantNumeric: 'tabular-nums' }}>
-                                  {ex.sets}×{ex.repsRange[0]}-{ex.repsRange[1]}
-                                </b>{' '}
-                                <span className="ad-tag" style={rirTint(ex.rir)}>
-                                  RIR{ex.rir}
+                        {sess.exercises.map((ex: any, ei: number) => {
+                          const why = armWhyForExercise(ex);
+                          return (
+                            <div key={ei} className="ad-ex">
+                              <div className="ad-ex-top">
+                                <span className="ad-ex-nm">
+                                  {ex.name} <span>· {ARM_MUSCLE_RU[ex.muscle] || ex.muscle}</span>{' '}
+                                  {ex.isTable ? '🖐️' : ''}{' '}
+                                  {ex.workingAngle
+                                    ? `· РУ ${ex.workingAngle.elbowDeg}° ${ex.workingAngle.direction}`
+                                    : ''}
                                 </span>
-                                {ex.holdSeconds ? <span className="ad-tag">hold {ex.holdSeconds}с</span> : ''}
-                                {ex.workSets?.[0]?.weight > 0 ? (
-                                  <span className="ad-wtag">≈{ex.workSets[0].weight} кг</span>
-                                ) : (
-                                  ''
-                                )}
-                                {armEdits[armEditKey(curWeek.week, si, ei)] ? (
-                                  <span className="ad-tag" data-arm="ex-edited">
-                                    ✏️
+                                <span className="ad-ex-vl">
+                                  <b style={{ fontVariantNumeric: 'tabular-nums' }}>
+                                    {ex.sets}×{ex.repsRange[0]}-{ex.repsRange[1]}
+                                  </b>{' '}
+                                  <span className="ad-tag" style={rirTint(ex.rir)}>
+                                    RIR{ex.rir}
                                   </span>
-                                ) : (
-                                  ''
-                                )}{' '}
-                                <button
-                                  type="button"
-                                  className="ad-chip"
-                                  data-arm="ex-edit-toggle"
-                                  aria-expanded={editOpen === armEditKey(curWeek.week, si, ei)}
-                                  aria-label={`Править ${ex.name}`}
-                                  onClick={() =>
-                                    setEditOpen((prev) =>
-                                      prev === armEditKey(curWeek.week, si, ei)
-                                        ? null
-                                        : armEditKey(curWeek.week, si, ei),
-                                    )
-                                  }
-                                  style={{ minHeight: 44, padding: '8px 12px' }}
-                                >
-                                  ✏️
-                                </button>
-                              </span>
-                            </div>
-                            {Array.isArray(ex.warmupSets) && ex.warmupSets.length > 0 && (
-                              <div
-                                className="ad-muted"
-                                data-arm="ex-warmup"
-                                style={{ fontVariantNumeric: 'tabular-nums' }}
-                              >
-                                🔥 Разминка: {ex.warmupSets.map((w: any) => `${w.load}×${w.reps}`).join(' → ')}
-                              </div>
-                            )}
-                            {ex.comment &&
-                              /RFD speed|Contest-sim|унилатерально|Table-IQ|overcrush|negatives|🔄 Замена|🧭 Техника/.test(
-                                ex.comment,
-                              ) && <div className="ad-tip">💡 {ex.comment}</div>}
-                            {ex.workSets?.[0]?.weight > 0 && ex.sets > 1 && (
-                              <div className="ad-volbar" aria-hidden>
-                                <span style={{ width: `${Math.min(100, Math.round((ex.sets / 5) * 100))}%` }} />
-                              </div>
-                            )}
-                            {editOpen === armEditKey(curWeek.week, si, ei) &&
-                              (() => {
-                                const ekey = armEditKey(curWeek.week, si, ei);
-                                const cur = armEdits[ekey] || {};
-                                const cands = swapCandidatesFor(ex);
-                                const setEd = (patch: Partial<ArmExerciseEdit>) =>
-                                  setArmEdits((prev) => ({ ...prev, [ekey]: { ...cur, ...patch } }));
-                                return (
-                                  <div
-                                    data-arm="ex-editor"
-                                    style={{
-                                      display: 'flex',
-                                      gap: 8,
-                                      flexWrap: 'wrap',
-                                      alignItems: 'flex-end',
-                                      marginTop: 6,
-                                      padding: '8px 10px',
-                                      borderRadius: 10,
-                                      background: 'rgba(255,255,255,0.03)',
-                                      border: '1px solid rgba(255,255,255,0.08)',
-                                    }}
+                                  {ex.holdSeconds ? <span className="ad-tag">hold {ex.holdSeconds}с</span> : ''}
+                                  {ex.workSets?.[0]?.weight > 0 ? (
+                                    <span className="ad-wtag">≈{ex.workSets[0].weight} кг</span>
+                                  ) : (
+                                    ''
+                                  )}
+                                  {armEdits[armEditKey(curWeek.week, si, ei)] ? (
+                                    <span className="ad-tag" data-arm="ex-edited">
+                                      ✏️
+                                    </span>
+                                  ) : (
+                                    ''
+                                  )}{' '}
+                                  <button
+                                    type="button"
+                                    className="ad-chip"
+                                    data-arm="ex-edit-toggle"
+                                    aria-expanded={editOpen === armEditKey(curWeek.week, si, ei)}
+                                    aria-label={`Править ${ex.name}`}
+                                    onClick={() =>
+                                      setEditOpen((prev) =>
+                                        prev === armEditKey(curWeek.week, si, ei)
+                                          ? null
+                                          : armEditKey(curWeek.week, si, ei),
+                                      )
+                                    }
+                                    style={{ minHeight: 44, padding: '8px 12px' }}
                                   >
-                                    <AdField label="Сеты">
-                                      <input
-                                        type="number"
-                                        aria-label={`Сеты ${ex.name}`}
-                                        min={1}
-                                        max={20}
-                                        value={cur.sets ?? ex.sets}
-                                        onChange={(e) => {
-                                          const v = parseInt(e.target.value, 10);
-                                          // P2-14: 0 UI не разрешает — движок всё равно
-                                          // нормализует его в 1, «показано ≠ применено».
-                                          setEd({
-                                            sets: Number.isFinite(v) ? Math.max(1, Math.min(20, v)) : ex.sets,
-                                          });
-                                        }}
-                                        style={{ width: 64 }}
-                                      />
-                                    </AdField>
-                                    <AdField label="Повт">
-                                      <input
-                                        type="number"
-                                        aria-label={`Повторы ${ex.name}`}
-                                        min={1}
-                                        max={30}
-                                        value={cur.reps ?? ex.repsRange[0]}
-                                        onChange={(e) => {
-                                          const v = parseInt(e.target.value);
-                                          if (Number.isFinite(v)) setEd({ reps: Math.max(1, Math.min(30, v)) });
-                                        }}
-                                        style={{ width: 64 }}
-                                      />
-                                    </AdField>
-                                    <AdField label="Вес, кг">
-                                      <input
-                                        type="number"
-                                        aria-label={`Вес ${ex.name}`}
-                                        min={0}
-                                        max={500}
-                                        inputMode="decimal"
-                                        value={cur.weight ?? ex.workSets?.[0]?.weight ?? 0}
-                                        onChange={(e) => {
-                                          const v = parseFloat(e.target.value);
-                                          if (Number.isFinite(v)) setEd({ weight: Math.max(0, v) });
-                                        }}
-                                        style={{ width: 76 }}
-                                      />
-                                    </AdField>
-                                    {cands.length > 0 && (
-                                      <AdField label="Замена (та же группа)">
-                                        <EditorPopupSelect
-                                          ariaLabel={`Замена для ${ex.name}`}
-                                          title="Замена (та же группа)"
-                                          value={cur.swapId ?? ''}
-                                          options={[
-                                            { id: '', label: '— как в плане —' },
-                                            ...cands.map((c) => ({ id: c.id, label: c.name })),
-                                          ]}
-                                          onChange={(v) => setEd({ swapId: v || undefined })}
-                                          buttonStyle={{
-                                            width: '100%',
-                                            maxWidth: 220,
-                                            minHeight: 48,
-                                            padding: '10px 12px',
-                                            borderRadius: 'var(--ad-r-sm, 10px)',
-                                            background: 'var(--ad-field)',
-                                            border: '1px solid var(--ad-edge2)',
-                                            color: 'var(--ad-text)',
-                                            fontSize: 15,
-                                            textAlign: 'left',
+                                    ✏️
+                                  </button>
+                                </span>
+                              </div>
+                              {Array.isArray(ex.warmupSets) && ex.warmupSets.length > 0 && (
+                                <div
+                                  className="ad-muted"
+                                  data-arm="ex-warmup"
+                                  style={{ fontVariantNumeric: 'tabular-nums' }}
+                                >
+                                  🔥 Разминка: {ex.warmupSets.map((w: any) => `${w.load}×${w.reps}`).join(' → ')}
+                                </div>
+                              )}
+                              {ex.comment &&
+                                /RFD speed|Contest-sim|унилатерально|Table-IQ|overcrush|negatives|🔄 Замена|🧭 Техника/.test(
+                                  ex.comment,
+                                ) && <div className="ad-tip">💡 {ex.comment}</div>}
+                              {why && (
+                                <>
+                                  <div
+                                    className="ad-muted"
+                                    data-arm="ex-why-short"
+                                    style={{ fontSize: 10.5, lineHeight: 1.45, marginTop: 4 }}
+                                  >
+                                    <b>{why.what}</b> · {why.why}
+                                  </div>
+                                  <details
+                                    className="ad-muted"
+                                    data-arm="ex-why"
+                                    style={{ fontSize: 10.5, lineHeight: 1.45, marginTop: 2 }}
+                                  >
+                                    <summary style={{ cursor: 'pointer' }}>Ошибки и источник</summary>
+                                    <div>⚠ {why.mistakes}</div>
+                                    {why.source ? <div>Источник: {why.source}</div> : null}
+                                  </details>
+                                </>
+                              )}
+                              {ex.workSets?.[0]?.weight > 0 && ex.sets > 1 && (
+                                <div className="ad-volbar" aria-hidden>
+                                  <span style={{ width: `${Math.min(100, Math.round((ex.sets / 5) * 100))}%` }} />
+                                </div>
+                              )}
+                              {editOpen === armEditKey(curWeek.week, si, ei) &&
+                                (() => {
+                                  const ekey = armEditKey(curWeek.week, si, ei);
+                                  const cur = armEdits[ekey] || {};
+                                  const cands = swapCandidatesFor(ex);
+                                  const setEd = (patch: Partial<ArmExerciseEdit>) =>
+                                    setArmEdits((prev) => ({ ...prev, [ekey]: { ...cur, ...patch } }));
+                                  return (
+                                    <div
+                                      data-arm="ex-editor"
+                                      style={{
+                                        display: 'flex',
+                                        gap: 8,
+                                        flexWrap: 'wrap',
+                                        alignItems: 'flex-end',
+                                        marginTop: 6,
+                                        padding: '8px 10px',
+                                        borderRadius: 10,
+                                        background: 'rgba(255,255,255,0.03)',
+                                        border: '1px solid rgba(255,255,255,0.08)',
+                                      }}
+                                    >
+                                      <AdField label="Сеты">
+                                        <input
+                                          type="number"
+                                          aria-label={`Сеты ${ex.name}`}
+                                          min={1}
+                                          max={20}
+                                          value={cur.sets ?? ex.sets}
+                                          onChange={(e) => {
+                                            const v = parseInt(e.target.value, 10);
+                                            // P2-14: 0 UI не разрешает — движок всё равно
+                                            // нормализует его в 1, «показано ≠ применено».
+                                            setEd({
+                                              sets: Number.isFinite(v) ? Math.max(1, Math.min(20, v)) : ex.sets,
+                                            });
                                           }}
+                                          style={{ width: 64 }}
                                         />
                                       </AdField>
-                                    )}
-                                    <button
-                                      type="button"
-                                      className="ad-chip"
-                                      aria-label={`Сбросить правку ${ex.name}`}
-                                      onClick={() =>
-                                        setArmEdits((prev) => {
-                                          const n = { ...prev };
-                                          delete n[ekey];
-                                          return n;
-                                        })
-                                      }
-                                      style={{ minHeight: 44, padding: '8px 12px' }}
-                                    >
-                                      ↩
-                                    </button>
-                                  </div>
-                                );
-                              })()}
-                          </div>
-                        ))}
+                                      <AdField label="Повт">
+                                        <input
+                                          type="number"
+                                          aria-label={`Повторы ${ex.name}`}
+                                          min={1}
+                                          max={30}
+                                          value={cur.reps ?? ex.repsRange[0]}
+                                          onChange={(e) => {
+                                            const v = parseInt(e.target.value);
+                                            if (Number.isFinite(v)) setEd({ reps: Math.max(1, Math.min(30, v)) });
+                                          }}
+                                          style={{ width: 64 }}
+                                        />
+                                      </AdField>
+                                      <AdField label="Вес, кг">
+                                        <input
+                                          type="number"
+                                          aria-label={`Вес ${ex.name}`}
+                                          min={0}
+                                          max={500}
+                                          inputMode="decimal"
+                                          value={cur.weight ?? ex.workSets?.[0]?.weight ?? 0}
+                                          onChange={(e) => {
+                                            const v = parseFloat(e.target.value);
+                                            if (Number.isFinite(v)) setEd({ weight: Math.max(0, v) });
+                                          }}
+                                          style={{ width: 76 }}
+                                        />
+                                      </AdField>
+                                      {cands.length > 0 && (
+                                        <AdField label="Замена (та же группа)">
+                                          <EditorPopupSelect
+                                            ariaLabel={`Замена для ${ex.name}`}
+                                            title="Замена (та же группа)"
+                                            value={cur.swapId ?? ''}
+                                            options={[
+                                              { id: '', label: '— как в плане —' },
+                                              ...cands.map((c) => ({ id: c.id, label: c.name })),
+                                            ]}
+                                            onChange={(v) => setEd({ swapId: v || undefined })}
+                                            buttonStyle={{
+                                              width: '100%',
+                                              maxWidth: 220,
+                                              minHeight: 48,
+                                              padding: '10px 12px',
+                                              borderRadius: 'var(--ad-r-sm, 10px)',
+                                              background: 'var(--ad-field)',
+                                              border: '1px solid var(--ad-edge2)',
+                                              color: 'var(--ad-text)',
+                                              fontSize: 15,
+                                              textAlign: 'left',
+                                            }}
+                                          />
+                                        </AdField>
+                                      )}
+                                      <button
+                                        type="button"
+                                        className="ad-chip"
+                                        aria-label={`Сбросить правку ${ex.name}`}
+                                        onClick={() =>
+                                          setArmEdits((prev) => {
+                                            const n = { ...prev };
+                                            delete n[ekey];
+                                            return n;
+                                          })
+                                        }
+                                        style={{ minHeight: 44, padding: '8px 12px' }}
+                                      >
+                                        ↩
+                                      </button>
+                                    </div>
+                                  );
+                                })()}
+                            </div>
+                          );
+                        })}
                       </div>
                     ))}
                   </div>
@@ -5446,6 +5590,14 @@ export function ArmAutoConstructor() {
                       ...(ciPain !== '' && parseFloat(ciPain) >= 0 ? { elbowPain010: parseFloat(ciPain) } : {}),
                     };
                     const next = saveArmCheckin(entry);
+                    // saveArmCheckin отдаёт [] при отказе/без согласия или сбое хранилища:
+                    // не показываем «сохранён», если запись реально не легла.
+                    if (!next.some((c) => c.id === entry.id)) {
+                      flash(
+                        '⚠ Чек-ин не сохранён: включите согласие на хранение замеров в Арм-диагностике или освободите хранилище',
+                      );
+                      return;
+                    }
                     setCheckins(next);
                     setCiSleep('');
                     setCiEnergy('');
@@ -5869,10 +6021,14 @@ export function ArmAutoConstructor() {
             </AdEmpty>
           ) : (
             <>
-              <AdSec title={`📤 Экспорт — ${builtPlan.pattern.name}`} hint="Печать · .ics · CSV · копировать сводку">
+              <AdSec
+                title={`📤 Экспорт — ${builtPlan.pattern.name}`}
+                hint="Печать · .ics · CSV · XLSX · копировать сводку"
+              >
                 {exportBlocked && (
                   <AdBanner tone="bad" hook="export-blocked">
-                    ⛔ Экспорт заблокирован: план содержит safety-блокеры. Сначала исправьте их в разделе «Качество».
+                    ⛔ Экспорт заблокирован: {exportBlockReasons.join(' · ') || 'план содержит safety-блокеры'}. Сначала
+                    исправьте их в разделе «Качество».
                   </AdBanner>
                 )}
                 <div
@@ -5889,51 +6045,55 @@ export function ArmAutoConstructor() {
                     variant="primary"
                     disabled={exportBlocked}
                     onClick={() => {
-                      let diag: any = null;
                       try {
-                        const raw = localStorage.getItem('he_arm_last_diagnostics');
-                        if (raw) diag = JSON.parse(raw);
-                      } catch {}
-                      try {
-                        const trials = loadForceTrials();
-                        const stats = buildWeeklyStats(trials, 12);
-                        const ft = fatigueTrend(stats);
-                        const tr = forceTrend(stats);
-                        if (diag) {
-                          diag.fatigue = ft?.text;
-                          diag.trend = tr?.text;
+                        let diag: any = null;
+                        try {
+                          const raw = localStorage.getItem('he_arm_last_diagnostics');
+                          if (raw) diag = JSON.parse(raw);
+                        } catch {}
+                        try {
+                          const trials = loadForceTrials();
+                          const stats = buildWeeklyStats(trials, 12);
+                          const ft = fatigueTrend(stats);
+                          const tr = forceTrend(stats);
+                          if (diag) {
+                            diag.fatigue = ft?.text;
+                            diag.trend = tr?.text;
+                          }
+                        } catch {}
+                        let proSummary: any = null;
+                        try {
+                          if (builtPlan?.inputSnapshot) proSummary = buildArmProSummary(builtPlan.inputSnapshot);
+                        } catch {
+                          proSummary = null;
                         }
-                      } catch {}
-                      let proSummary: any = null;
-                      try {
-                        if (builtPlan?.inputSnapshot) proSummary = buildArmProSummary(builtPlan.inputSnapshot);
-                      } catch {
-                        proSummary = null;
+                        /** PRO-6 M12: движение армлифтинга из пака (единый ридер). */
+                        const almPackLines = readArmliftMovementPack();
+                        const armliftMovement = almPackLines.length ? almPackLines : null;
+                        const html = buildArmPrintHtml(
+                          viewPlan,
+                          {
+                            findings: diag?.findings,
+                            humerusWarnings: diag?.humerusWarnings,
+                            balanceWarnings: diag?.balanceWarnings,
+                            asymmetryPct: diag?.asymmetryPct,
+                            benchLevel: diag?.benchLevel,
+                            fatigue: diag?.fatigue,
+                            trend: diag?.trend,
+                            info: [...(diag?.info ?? []), ...annotationLines.map((l) => `🎥 ${l}`)],
+                            movement: diag?.movement,
+                            armliftMovement,
+                          },
+                          proSummary,
+                        );
+                        const w = window.open('', '_blank');
+                        if (w) {
+                          w.document.write(html);
+                          w.document.close();
+                        } else flash('⚠ Всплывающие окна заблокированы');
+                      } catch (e) {
+                        flashExportError(e, `⚠ Печать: ${(e as any)?.message || e}`);
                       }
-                      /** PRO-6 M12: движение армлифтинга из пака (единый ридер). */
-                      const almPackLines = readArmliftMovementPack();
-                      const armliftMovement = almPackLines.length ? almPackLines : null;
-                      const html = buildArmPrintHtml(
-                        viewPlan,
-                        {
-                          findings: diag?.findings,
-                          humerusWarnings: diag?.humerusWarnings,
-                          balanceWarnings: diag?.balanceWarnings,
-                          asymmetryPct: diag?.asymmetryPct,
-                          benchLevel: diag?.benchLevel,
-                          fatigue: diag?.fatigue,
-                          trend: diag?.trend,
-                          info: [...(diag?.info ?? []), ...annotationLines.map((l) => `🎥 ${l}`)],
-                          movement: diag?.movement,
-                          armliftMovement,
-                        },
-                        proSummary,
-                      );
-                      const w = window.open('', '_blank');
-                      if (w) {
-                        w.document.write(html);
-                        w.document.close();
-                      } else flash('⚠ Всплывающие окна заблокированы');
                     }}
                     style={{ minHeight: 48 }}
                   >
@@ -5944,18 +6104,22 @@ export function ArmAutoConstructor() {
                     disabled={exportBlocked}
                     style={{ minHeight: 48 }}
                     onClick={() => {
-                      // P1-7 было→стало: .ics ставил события от сегодня; движок уже
-                      // принимает второй аргумент — передаём дату начала плана.
-                      const icsStart = /^\d{4}-\d{2}-\d{2}$/.test(planStartDate) ? planStartDate : undefined;
-                      const ics = buildArmIcs(viewPlan, icsStart);
+                      try {
+                        // P1-7 было→стало: .ics ставил события от сегодня; движок уже
+                        // принимает второй аргумент — передаём дату начала плана.
+                        const icsStart = /^\d{4}-\d{2}-\d{2}$/.test(planStartDate) ? planStartDate : undefined;
+                        const ics = buildArmIcs(viewPlan, icsStart);
 
-                      const blob = new Blob([ics], { type: 'text/calendar' });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement('a');
-                      a.href = url;
-                      a.download = 'arm-plan.ics';
-                      a.click();
-                      URL.revokeObjectURL(url);
+                        const blob = new Blob([ics], { type: 'text/calendar' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = 'arm-plan.ics';
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      } catch (e) {
+                        flashExportError(e, `⚠ ICS: ${(e as any)?.message || e}`);
+                      }
                     }}
                   >
                     📅 .ics
@@ -5976,11 +6140,31 @@ export function ArmAutoConstructor() {
                         URL.revokeObjectURL(url);
                         flash('✅ CSV плана выгружен');
                       } catch (e: any) {
-                        flash(`⚠ CSV: ${e?.message || e}`);
+                        flashExportError(e, `⚠ CSV: ${e?.message || e}`);
                       }
                     }}
                   >
                     📊 .csv
+                  </AdBtn>
+                  <AdBtn
+                    variant="ghost"
+                    disabled={exportBlocked}
+                    data-arm="export-xlsx"
+                    style={{ minHeight: 48 }}
+                    onClick={async () => {
+                      try {
+                        assertArmPlanExportable(viewPlan);
+                        // APK-путь: core/apk-share (Documents+Share), web — <a download>.
+                        const res = await downloadArmXlsx(viewPlan);
+                        if (res === 'xlsx') flash('✅ XLSX плана выгружен');
+                        else if (res === 'xls') flash('✅ XLS (HTML) плана выгружен');
+                        else flash('⚠ XLSX не удалось');
+                      } catch (e) {
+                        flashExportError(e, '⚠ XLSX не удалось');
+                      }
+                    }}
+                  >
+                    📊 XLSX
                   </AdBtn>
                   <AdBtn
                     variant="ghost"
@@ -6174,6 +6358,7 @@ export function ArmAutoConstructor() {
                             style={{ minWidth: 48, minHeight: 48 }}
                             onClick={() => {
                               try {
+                                assertArmPlanExportable(v.plan ?? viewPlan);
                                 const blob = new Blob([JSON.stringify(v, null, 2)], { type: 'application/json' });
                                 const url = URL.createObjectURL(blob);
                                 const a = document.createElement('a');
@@ -6181,8 +6366,8 @@ export function ArmAutoConstructor() {
                                 a.download = `arm-plan-${v.id}.json`;
                                 a.click();
                                 URL.revokeObjectURL(url);
-                              } catch {
-                                flash('⚠ Не удалось скачать');
+                              } catch (e) {
+                                flashExportError(e, '⚠ Не удалось скачать');
                               }
                             }}
                           >
@@ -6569,6 +6754,27 @@ export function ArmAutoConstructor() {
                       hookCapSets: parseFloat(cycHookCap) > 0 ? parseFloat(cycHookCap) : undefined,
                       testWeekEvery: parseFloat(testEvery) > 0 ? parseFloat(testEvery) : undefined,
                       coveragePriority: covPrio || undefined,
+                      // PRO-PLAN/PRO-5/калибровка/бенчи/профиль — сквозной pass-through в годовой блок.
+                      calibration: (viewPlan?.inputSnapshot as any)?.calibration,
+                      calibrationPending: calPending || undefined,
+                      bicepsEmphasis: bicepsEmph || undefined,
+                      progressionStyle: progStyle !== 'auto' ? (progStyle as any) : undefined,
+                      peaks: peaks.length ? peaks : undefined,
+                      rotationMode: rotMode || undefined,
+                      intensityTechniques: intensityT || undefined,
+                      legsAnchor: legsAnchor || undefined,
+                      checkins: checkins.length ? checkins : undefined,
+                      readinessStatus:
+                        pro7Readiness?.status === 'red' ||
+                        pro7Readiness?.status === 'yellow' ||
+                        pro7Readiness?.status === 'green'
+                          ? pro7Readiness.status
+                          : undefined,
+                      shoulderPriority: diagShoulderRisk || undefined,
+                      bench: benchInput,
+                      equipment: profileSnapshot.equipment,
+                      injuries: profileSnapshot.injuries,
+                      mobilityRestrictions: profileSnapshot.mobilityRestrictions,
                       taperEnabled: b.priority !== 'C',
                       competitionPriority: b.priority,
                       cycleId: yearSuggest ? b.suggestedCycleId : undefined,
@@ -6647,6 +6853,27 @@ export function ArmAutoConstructor() {
                         hookCapSets: parseFloat(cycHookCap) > 0 ? parseFloat(cycHookCap) : undefined,
                         testWeekEvery: parseFloat(testEvery) > 0 ? parseFloat(testEvery) : undefined,
                         coveragePriority: covPrio || undefined,
+                        // PRO-PLAN/PRO-5/калибровка/бенчи/профиль — persist в общий годовой план.
+                        calibration: (viewPlan?.inputSnapshot as any)?.calibration,
+                        calibrationPending: calPending || undefined,
+                        bicepsEmphasis: bicepsEmph || undefined,
+                        progressionStyle: progStyle !== 'auto' ? (progStyle as any) : undefined,
+                        peaks: peaks.length ? peaks : undefined,
+                        rotationMode: rotMode || undefined,
+                        intensityTechniques: intensityT || undefined,
+                        legsAnchor: legsAnchor || undefined,
+                        checkins: checkins.length ? checkins : undefined,
+                        readinessStatus:
+                          pro7Readiness?.status === 'red' ||
+                          pro7Readiness?.status === 'yellow' ||
+                          pro7Readiness?.status === 'green'
+                            ? pro7Readiness.status
+                            : undefined,
+                        shoulderPriority: diagShoulderRisk || undefined,
+                        bench: benchInput,
+                        equipment: profileSnapshot.equipment,
+                        injuries: profileSnapshot.injuries,
+                        mobilityRestrictions: profileSnapshot.mobilityRestrictions,
                         // Тейпер: недели не фиксируем (undefined → defaultTaper по
                         // competitionPriority A=3/B=2), иначе persisted-блок получал
                         // 2 недели против 3 в превью (review 2026-12).

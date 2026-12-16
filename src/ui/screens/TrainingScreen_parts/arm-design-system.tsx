@@ -208,23 +208,6 @@ export function AdField({
   );
 }
 
-export function AdCheck({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  label: React.ReactNode;
-}) {
-  return (
-    <label className="ad-check">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span>{label}</span>
-    </label>
-  );
-}
-
 export function AdSwitch({
   checked,
   onChange,
@@ -268,15 +251,27 @@ export function AdSheetSelect({
 }) {
   const [open, setOpen] = React.useState(false);
   const cur = options.find((o) => o.id === value);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const dialogRef = React.useRef<HTMLDivElement>(null);
+  const firstOptionRef = React.useRef<HTMLButtonElement>(null);
   React.useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    // Фокус внутрь шита (первая опция, иначе сам диалог), Escape закрывает,
+    // а закрытие любым путём возвращает фокус на триггер (паритет с BB/ТА).
+    (firstOptionRef.current ?? dialogRef.current)?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open ]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      triggerRef.current?.focus();
+    };
+  }, [open]);
   return (
     <div className="ad-sheet" {...(hook ? { 'data-arm': hook } : {})}>
       <button
+        ref={triggerRef}
         type="button"
         className="ad-sheet-trigger"
         aria-haspopup="dialog"
@@ -298,18 +293,22 @@ export function AdSheetSelect({
         <style>{'@keyframes adPopFade{from{opacity:0}to{opacity:1}}@keyframes adPopSheetUp{from{opacity:0;transform:translateY(8px) scale(0.98)}to{opacity:1;transform:none}}'}</style>
         <div className="ad-sheet-backdrop" style={{ alignItems: 'center', background: 'rgba(0,0,0,0.85)', animation: 'adPopFade 0.20s ease' }} onClick={() => setOpen(false)}>
           <div
+            ref={dialogRef}
             className="ad-sheet-card"
             role="dialog"
+            aria-modal="true"
             aria-label={label}
+            tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
             style={{ width: '88%', maxWidth: 420, maxHeight: '78vh', borderRadius: 16, background: '#18181b', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 20px 60px rgba(0,0,0,0.6)', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', animation: 'adPopSheetUp 0.22s ease' }}
           >
             <div style={{ height: 3, flexShrink: 0, background: 'linear-gradient(90deg, var(--ad-acc, #00e68a), var(--ad-acc, #00e68a))' }} />
             <div style={{ padding: '14px 16px', overflowY: 'auto', maxHeight: 'calc(78vh - 3px)' }}>
               <div className="ad-sheet-title" style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 700, color: 'var(--ad-acc, #00e68a)', letterSpacing: 0 }}>{label}</div>
-              {options.map((o) => (
+              {options.map((o, i) => (
                 <button
                   key={o.id}
+                  ref={i === 0 ? firstOptionRef : undefined}
                   type="button"
                   className="ad-sheet-opt"
                   data-active={o.id === value}
@@ -332,7 +331,7 @@ export function AdSheetSelect({
                 type="button"
                 className="ad-sheet-done"
                 onClick={() => setOpen(false)}
-                style={{ width: '100%', marginTop: 12, padding: '10px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'transparent', color: '#fff', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}
+                style={{ width: '100%', minHeight: 44, marginTop: 12, padding: '10px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'transparent', color: '#fff', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}
               >
                 Готово
               </button>

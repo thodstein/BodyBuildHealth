@@ -4,9 +4,11 @@
  * Стало: `he_arm_diag_redflags` (кап 20 записей {date, ids}), битой стор → [].
  * Скрининг, не диагноз — стоп-правило решает UI/мост, не стор.
  * Даты — канон core/local-date (26.10.2026 было→стало: UTC-«сегодня»).
+ * Без согласия (`he_arm_consent_v1`) стор не читает и не пишет ключ — возвращает [].
  */
 
 import { localIsoDate } from '../../core/local-date';
+import { armConsentGranted } from './arm-consent';
 
 export interface ArmRedFlagDef {
   id: string;
@@ -54,6 +56,7 @@ export function hasStopFlag(ids: string[]): boolean {
 
 export function loadRedFlagLog(): ArmRedFlagEntry[] {
   try {
+    if (!armConsentGranted()) return [];
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null;
     const j = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(j)) return [];
@@ -72,18 +75,26 @@ export function loadRedFlags(): string[] {
   return log.length ? [...log[log.length - 1].ids] : [];
 }
 
-function persist(log: ArmRedFlagEntry[]): void {
+function persist(log: ArmRedFlagEntry[]): boolean {
   try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(KEY, JSON.stringify(log.slice(-CAP)));
+    if (!armConsentGranted()) return false;
+    if (typeof localStorage === 'undefined') return false;
+    localStorage.setItem(KEY, JSON.stringify(log.slice(-CAP)));
+    return true;
   } catch {
-    /* noop */
+    return false;
   }
 }
 
-/** Сохранить текущий выбор (пустой выбор тоже пишется — это осознанный «чисто»). */
+/** Сохранить текущий выбор (пустой выбор тоже пишется — это осознанный «чисто»).
+ *  [] = не сохранено (нет согласия или хранилище недоступно). */
 export function saveRedFlags(ids: string[]): ArmRedFlagEntry[] {
-  const clean = (ids || []).filter((x) => typeof x === 'string');
-  const next = [...loadRedFlagLog(), { date: today(), ids: clean }].slice(-CAP);
-  persist(next);
-  return next;
+  try {
+    if (!armConsentGranted()) return [];
+    const clean = (ids || []).filter((x) => typeof x === 'string');
+    const next = [...loadRedFlagLog(), { date: today(), ids: clean }].slice(-CAP);
+    return persist(next) ? next : [];
+  } catch {
+    return [];
+  }
 }

@@ -78,6 +78,8 @@ describe('Арм-конструктор: остаточные долги', () =>
         },
         configurable: true,
       });
+      // health-store: аннотации читаются только при явном согласии (marker '1').
+      localStorage.setItem('he_arm_consent_v1', '1');
       localStorage.setItem(
         'he_arm_annotations_v1',
         JSON.stringify([

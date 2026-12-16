@@ -1,0 +1,98 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { loadArmCheckins, saveArmCheckin, removeArmCheckin } from '../arm-weekly-checkin.engine';
+import { loadArmAnnotations, saveArmAnnotations, addArmAnnotation } from '../arm-annotations.engine';
+
+const CONSENT_KEY = 'he_arm_consent_v1';
+
+describe('ARM consent: check-ins и аннотации требуют явное согласие', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('отказ «0»: чек-ины не пишутся и не читаются', () => {
+    localStorage.setItem(CONSENT_KEY, '0');
+    const saved = saveArmCheckin({
+      id: 'c1',
+      week: 1,
+      dateIso: '2026-12-01',
+      weightKg: 80,
+      elbowPain010: 3,
+    });
+    expect(saved).toEqual([]);
+    expect(loadArmCheckins()).toEqual([]);
+    expect(localStorage.getItem('he_arm_checkins_v1')).toBeNull();
+  });
+
+  it('отказ «0»: аннотации не пишутся и не читаются', () => {
+    localStorage.setItem(CONSENT_KEY, '0');
+    const list = addArmAnnotation([], {
+      week: 1,
+      sessionIndex: 0,
+      exerciseName: 'Wrist curl',
+      kind: 'note',
+      text: 'секрет',
+    });
+    expect(saveArmAnnotations(list)).toBeNull();
+    expect(loadArmAnnotations()).toEqual([]);
+    expect(localStorage.getItem('he_arm_annotations_v1')).toBeNull();
+  });
+
+  it('без marker согласия (новая установка) — тоже не пишется и не читается', () => {
+    expect(saveArmCheckin({ id: 'c3', week: 1, dateIso: '2026-12-03', weightKg: 79 })).toEqual([]);
+    expect(loadArmCheckins()).toEqual([]);
+    expect(localStorage.getItem('he_arm_checkins_v1')).toBeNull();
+    const list = addArmAnnotation([], {
+      week: 1,
+      sessionIndex: 0,
+      exerciseName: 'Wrist curl',
+      kind: 'note',
+      text: 'x',
+    });
+    expect(saveArmAnnotations(list)).toBeNull();
+    expect(localStorage.getItem('he_arm_annotations_v1')).toBeNull();
+  });
+
+  it('согласие «1»: чек-ины и аннотации сохраняются и читаются', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    saveArmCheckin({ id: 'c2', week: 1, dateIso: '2026-12-02', weightKg: 79 });
+    expect(loadArmCheckins().length).toBe(1);
+    const list = addArmAnnotation([], {
+      week: 1,
+      sessionIndex: 0,
+      exerciseName: 'Rolling Thunder',
+      kind: 'note',
+      text: 'ок',
+    });
+    saveArmAnnotations(list);
+    expect(loadArmAnnotations().length).toBe(1);
+  });
+
+  it('сбой хранилища (quota): save возвращает [] — UI не показывает «сохранён»', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    expect(saveArmCheckin({ id: 'c4', week: 1, dateIso: '2026-12-04', weightKg: 79 })).toEqual([]);
+    const list = addArmAnnotation([], {
+      week: 1,
+      sessionIndex: 0,
+      exerciseName: 'Rolling Thunder',
+      kind: 'note',
+      text: 'ок',
+    });
+    expect(saveArmAnnotations(list)).toBeNull();
+  });
+
+  it('removeArmCheckin без согласия ничего не удаляет (возвращает [])', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    saveArmCheckin({ id: 'c5', week: 1, dateIso: '2026-12-05', weightKg: 78 });
+    localStorage.setItem(CONSENT_KEY, '0');
+    expect(removeArmCheckin('c5')).toEqual([]);
+    localStorage.setItem(CONSENT_KEY, '1');
+    expect(loadArmCheckins().length).toBe(1);
+  });
+});

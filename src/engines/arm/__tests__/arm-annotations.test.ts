@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, beforeEach } from 'vitest';
 import {
   ARM_ANNOTATIONS_CAP,
   addArmAnnotation,
@@ -12,6 +12,12 @@ import {
 } from '../arm-annotations.engine';
 
 const ref = { week: 3, sessionIndex: 1, exerciseName: 'Жим лёжа' };
+
+beforeEach(() => {
+  // Health-store: storage-тесты идут при явном согласии (как у остальных store хаба).
+  localStorage.clear();
+  localStorage.setItem('he_arm_consent_v1', '1');
+});
 
 describe('ARM PRO-7 annotations', () => {
   it('заметка и видео привязаны к упражнению', () => {
@@ -42,14 +48,32 @@ describe('ARM PRO-7 annotations', () => {
     expect(removeArmAnnotation(list, list[0].id)).toHaveLength(0);
     let many = [] as ReturnType<typeof addArmAnnotation>;
     for (let i = 0; i < ARM_ANNOTATIONS_CAP + 10; i += 1) {
-      many = addArmAnnotation(many, { week: 1, sessionIndex: i, exerciseName: `Упражнение ${i}`, kind: 'note', text: 'x' });
+      many = addArmAnnotation(many, {
+        week: 1,
+        sessionIndex: i,
+        exerciseName: `Упражнение ${i}`,
+        kind: 'note',
+        text: 'x',
+      });
     }
     expect(many).toHaveLength(ARM_ANNOTATIONS_CAP);
   });
 
   it('строки печати отсортированы по неделе/сессии и подписаны', () => {
-    const list = addArmAnnotation([], { week: 2, sessionIndex: 0, exerciseName: 'Тяга', kind: 'note', text: 'стабильно' });
-    const withVideo = addArmAnnotation(list, { week: 1, sessionIndex: 2, exerciseName: 'Жим', kind: 'video', videoRef: 'clip-1' });
+    const list = addArmAnnotation([], {
+      week: 2,
+      sessionIndex: 0,
+      exerciseName: 'Тяга',
+      kind: 'note',
+      text: 'стабильно',
+    });
+    const withVideo = addArmAnnotation(list, {
+      week: 1,
+      sessionIndex: 2,
+      exerciseName: 'Жим',
+      kind: 'video',
+      videoRef: 'clip-1',
+    });
     const lines = armAnnotationLines(withVideo);
     expect(lines[0]).toBe('Н1 · сессия 3 · Жим — видео: clip-1');
     expect(lines[1]).toBe('Н2 · сессия 1 · Тяга — стабильно');

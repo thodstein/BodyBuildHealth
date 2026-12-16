@@ -194,7 +194,7 @@ function loadP1State(): Record<string, any> {
   }
 }
 
-/** Явный сброс: 4 ключа тестовых замеров (v4, P1, TIQ, матчап). */
+/** Явный сброс: ключи тестовых замеров (v4, P1, TIQ, матчап, red-flags, сценарии, чек-ины, заметки). */
 function clearArmHealthKeys(): void {
   try {
     if (typeof localStorage === 'undefined') return;
@@ -208,6 +208,10 @@ function clearArmHealthKeys(): void {
       'he_arm_platform_log',
       'he_arm_asymmetry_hist',
       'he_arm_humerus_checks',
+      'he_arm_diag_redflags',
+      'he_arm_diag_scenarios',
+      'he_arm_checkins_v1',
+      'he_arm_annotations_v1',
     ]) {
       localStorage.removeItem(key);
     }
@@ -380,10 +384,14 @@ export const ArmDiagnosticsHub: React.FC = () => {
       /* noop */
     }
     setConsentState(next);
+    // Consent сменился: панели health-данных (red-flags, сценарии) перемонтируются
+    // и перечитывают хранилище — иначе в памяти оставались бы старые/пустые списки.
+    setHealthEpoch((x) => x + 1);
   };
   const [tab, setTab] = useState<HubTab>('grip');
   const [toast, setToast] = useState<string>('');
   const [forceHistoryTick, setForceHistoryTick] = useState(0);
+  const [healthEpoch, setHealthEpoch] = useState(0);
   const p1saved = useMemo(loadP1State, []);
   const [specWeeks, setSpecWeeks] = useState(String((p1saved as any).specWeeks ?? '6'));
   const [injectMsg, setInjectMsg] = useState('');
@@ -558,6 +566,9 @@ export const ArmDiagnosticsHub: React.FC = () => {
       /* noop */
     }
     setConsentState(false);
+    // Wipe → перемонтировать health-панели: red-flags/сценарии не должны остаться
+    // в state и «воскреснуть» при следующем сохранении после повторного согласия.
+    setHealthEpoch((x) => x + 1);
     setState(DEFAULT_STATE);
     setTiq([]);
     setMuState({ opp: 'unknown', hand: 'unknown', wd: '' });
@@ -1040,10 +1051,9 @@ export const ArmDiagnosticsHub: React.FC = () => {
             totalSess += sess.length;
           }
           if (totalSess > 0) {
-            const ratio = totalTable / totalSess;
-            const total = 4;
-            const table = Math.round(ratio * total);
-            return { table: Math.max(0, Math.min(total, table)), total };
+            // Аудит 2026-12: стол-сессии реального плана как есть (было округление
+            // доли до четвертей при захардкоженном total = 4 — 1 из 3 превращалось в 25%).
+            return { table: totalTable, total: totalSess };
           }
         }
       }
@@ -1082,6 +1092,9 @@ export const ArmDiagnosticsHub: React.FC = () => {
           supinationFails: state.sup,
           sidePressureFails: state.side,
           backPressureFails: state.back,
+          gripSupportMaxKg: state.rtKg ? parseFloat(state.rtKg) : undefined,
+          gripAxleMaxKg: state.axleKg ? parseFloat(state.axleKg) : undefined,
+          pinchHoldSec: state.pinchSec ? parseFloat(state.pinchSec) : undefined,
         },
         weakPoints: state.weakPoints as any,
         // Аудит 2026-11: без реального плана отчёт всегда шёл в ветку «план не
@@ -1164,6 +1177,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
       armPlan,
       state.level,
       state.technique,
+      state.sex,
+      consent,
       state.elbowDeg,
       state.wristDeg,
       state.forearmDeg,
@@ -2802,8 +2817,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
       {/* 3 — итог и применение: сводка + P0 + сценарии + мост (в ТА это блок «📦 Что уедет» + нижний ряд) */}
       <AdCard>
         <HubOutput H={H} />
-        <HubP0Panel H={H} />
-        <HubScenarios H={H} />
+        <HubP0Panel key={`p0-${consent ? '1' : '0'}-${healthEpoch}`} H={H} />
+        <HubScenarios key={`scen-${consent ? '1' : '0'}-${healthEpoch}`} H={H} />
         <HubAction H={H} />
       </AdCard>
 

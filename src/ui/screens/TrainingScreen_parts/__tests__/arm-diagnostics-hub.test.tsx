@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 import fs from 'fs';
@@ -507,10 +507,17 @@ describe('ArmDiagnosticsHub PRO', () => {
     );
     render(<ArmDiagnosticsHub />);
     const btn = document.body.querySelector('[data-arm="export-ics"]');
-    fireEvent.click(btn!);
-    await waitFor(() => expect(document.body.textContent).toContain('Экспорт заблокирован'));
-    expect(document.body.textContent).toContain('Ось humerus high');
-    expect(document.body.textContent).not.toContain('Календарь .ics (недели/сессии плана)');
+    // Заблокированный план не должен доходить до сохранения файла: на web
+    // saveTextFileApk кликает <a download>, поэтому шпионим за кликом якоря.
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click');
+    try {
+      fireEvent.click(btn!);
+      await waitFor(() => expect(document.body.textContent).toContain('Экспорт заблокирован'));
+      expect(document.body.textContent).toContain('Ось humerus high');
+      expect(clickSpy).not.toHaveBeenCalled();
+    } finally {
+      clickSpy.mockRestore();
+    }
   });
   it('F1: селект снаряда Axle меняет норму 133 ↔ 237.5', () => {
     render(<ArmDiagnosticsHub />);
@@ -623,5 +630,57 @@ describe('ArmDiagnosticsHub PRO', () => {
     render(<ArmDiagnosticsHub />);
     fireEvent.click(screen.getByRole('button', { name: /Сухожилие/ }));
     expect(document.body.textContent).toContain('pronators');
+  });
+
+  it('report получает pinchHoldSec: pinch 6с даёт grip_pinch в отчёте хаба, а не только в diag', () => {
+    render(<ArmDiagnosticsHub />);
+    fireEvent.change(screen.getByPlaceholderText('15'), { target: { value: '6' } });
+    const head = document.body.querySelector('[data-arm="hub-head"]')!.textContent || '';
+    expect(head).toContain('grip_pinch');
+    expect(head).not.toContain('слабые зоны не выявлены');
+  });
+
+  it('report получает gripSupportMaxKg/gripAxleMaxKg: RT 50 и Axle 40 дают grip_support/back_pressure', () => {
+    render(<ArmDiagnosticsHub />);
+    fireEvent.change(screen.getByPlaceholderText('60'), { target: { value: '50' } });
+    fireEvent.change(screen.getByPlaceholderText('100'), { target: { value: '40' } });
+    const head = document.body.querySelector('[data-arm="hub-head"]')!.textContent || '';
+    expect(head).toContain('grip_support');
+    expect(head).toContain('back_pressure');
+  });
+
+  it('авторегуляция: доп. отдых помечен как рекомендация (не применена)', () => {
+    localStorage.setItem(
+      'he_srpe_sessions',
+      JSON.stringify([{ date: new Date().toISOString().slice(0, 10), sRPE: 5, durationMin: 60 }]),
+    );
+    render(<ArmDiagnosticsHub />);
+    fireEvent.click(screen.getByRole('button', { name: /Сухожилие/ }));
+    fireEvent.change(screen.getByLabelText('Боль локоть 0-10'), { target: { value: '8' } });
+    const text = document.body.textContent || '';
+    expect(text).toContain('рекомендация (не применена): +2 дн отдыха');
+    expect(text).not.toMatch(/· \+\d+ дн отдыха/);
+  });
+
+  it('доля стола из реального плана: 1 из 3 сессий = 33%, без округления до 1/4', () => {
+    localStorage.setItem(
+      'he_arm_last_plan',
+      JSON.stringify({
+        weeks: [
+          {
+            week: 1,
+            sessions: [
+              { tableTime: true, exercises: [] },
+              { tableTime: false, exercises: [] },
+              { tableTime: false, exercises: [] },
+            ],
+          },
+        ],
+      }),
+    );
+    render(<ArmDiagnosticsHub />);
+    const head = document.body.querySelector('[data-arm="hub-head"]')!.textContent || '';
+    expect(head).toContain('Table 33% (3/2/1)');
+    expect(document.body.textContent).not.toContain('Table 25%');
   });
 });

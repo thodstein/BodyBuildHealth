@@ -48,6 +48,7 @@ export const ArmAnnotationsPanel: React.FC<{ plan: any; lines: string[]; onChang
 
   const ref = refs[refIdx];
   const target = ref ? `${ref.week} · сессия ${ref.sessionIndex + 1} · ${ref.exerciseName}` : 'нет упражнений в плане';
+  const [err, setErr] = React.useState('');
 
   const commit = (kind: 'note' | 'video') => {
     if (!ref) return;
@@ -59,7 +60,14 @@ export const ArmAnnotationsPanel: React.FC<{ plan: any; lines: string[]; onChang
       text: note,
       videoRef: video,
     });
-    setList(saveArmAnnotations(next));
+    // saveArmAnnotations отдаёт null без согласия/при сбое хранилища — не врём «добавлено».
+    const saved = saveArmAnnotations(next);
+    if (saved == null || !saved.some((a) => a.id === next[next.length - 1].id)) {
+      setErr('Не сохранено: включите согласие на хранение замеров в Арм-диагностике или освободите хранилище');
+      return;
+    }
+    setErr('');
+    setList(saved);
     onChanged?.();
     if (kind === 'note') setNote('');
     else setVideo('');
@@ -124,6 +132,11 @@ export const ArmAnnotationsPanel: React.FC<{ plan: any; lines: string[]; onChang
           <AdBtn variant="ghost" onClick={() => commit('video')}>
             🎬 Привязать видео
           </AdBtn>
+          {err && (
+            <div className="ad-tip" data-arm="annotations-error" role="status">
+              ⚠ {err}
+            </div>
+          )}
           <div className="ad-list" data-arm="annotations-list">
             {list.length === 0 ? (
               <div className="ad-muted">Заметок пока нет — они попадут в печать и экспорт.</div>
@@ -140,7 +153,13 @@ export const ArmAnnotationsPanel: React.FC<{ plan: any; lines: string[]; onChang
                     <AdBtn
                       variant="ghost"
                       onClick={() => {
-                        const next = saveArmAnnotations(removeArmAnnotation(list, a.id));
+                        const wanted = removeArmAnnotation(list, a.id);
+                        const next = saveArmAnnotations(wanted);
+                        if (next == null) {
+                          setErr('Не сохранено: хранилище недоступно — заметка осталась в списке');
+                          return;
+                        }
+                        setErr('');
                         setList(next);
                         onChanged?.();
                       }}

@@ -137,6 +137,8 @@ describe('Arm PRO-PLAN UI', () => {
   });
 
   it('P1-10: чек-ин недели сохраняется и показывается', () => {
+    // health-store: чек-ины пишутся только при явном согласии (marker '1').
+    localStorage.setItem('he_arm_consent_v1', '1');
     const { container } = render(<ArmAutoConstructor />);
     fireEvent.click(screen.getByRole('button', { name: '4 Сплит и цикл' }));
     fireEvent.click(screen.getByText('⚡ Собрать план'));

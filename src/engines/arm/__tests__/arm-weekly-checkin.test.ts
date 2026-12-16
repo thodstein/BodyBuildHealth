@@ -19,6 +19,8 @@ const mk = (over: Partial<ArmWeeklyCheckin>): ArmWeeklyCheckin => ({
 
 beforeEach(() => {
   localStorage.clear();
+  // Health-store: запись/чтение только при явном согласии (как у остальных store хаба).
+  localStorage.setItem('he_arm_consent_v1', '1');
 });
 
 describe('arm-weekly-checkin: storage', () => {
@@ -31,7 +33,8 @@ describe('arm-weekly-checkin: storage', () => {
     expect(all.find((c) => c.week === 1)?.weightKg).toBe(79.8);
   });
   it('кап 26 и битый стор → пусто/тихо', () => {
-    for (let i = 1; i <= 30; i++) saveArmCheckin(mk({ week: i, dateIso: `2026-09-${String(Math.min(28, i)).padStart(2, '0')}` }));
+    for (let i = 1; i <= 30; i++)
+      saveArmCheckin(mk({ week: i, dateIso: `2026-09-${String(Math.min(28, i)).padStart(2, '0')}` }));
     expect(loadArmCheckins().length).toBe(ARM_CHECKIN_CAP);
     localStorage.setItem(ARM_CHECKIN_KEY, '{broken');
     expect(loadArmCheckins()).toEqual([]);
@@ -58,23 +61,23 @@ describe('arm-weekly-checkin: тренд', () => {
     expect(armCheckinTrend([]).rateStatus).toBe('no_data');
   });
   it('сгонка быстрее 0.75%/нед при цели → too_fast', () => {
-    const t = armCheckinTrend([
-      mk({ week: 1, dateIso: '2026-09-01', weightKg: 80 }),
-      mk({ week: 2, dateIso: '2026-09-08', weightKg: 78.5 }),
-    ], { targetWeightKg: 74 });
+    const t = armCheckinTrend(
+      [mk({ week: 1, dateIso: '2026-09-01', weightKg: 80 }), mk({ week: 2, dateIso: '2026-09-08', weightKg: 78.5 })],
+      { targetWeightKg: 74 },
+    );
     expect(t.rateStatus).toBe('too_fast');
     expect(t.notes.join(' ')).toContain('быстрее');
   });
   it('вес стоит при цели → too_slow; рост при цели → too_fast', () => {
-    const slow = armCheckinTrend([
-      mk({ week: 1, dateIso: '2026-09-01', weightKg: 80 }),
-      mk({ week: 3, dateIso: '2026-09-15', weightKg: 79.95 }),
-    ], { targetWeightKg: 74 });
+    const slow = armCheckinTrend(
+      [mk({ week: 1, dateIso: '2026-09-01', weightKg: 80 }), mk({ week: 3, dateIso: '2026-09-15', weightKg: 79.95 })],
+      { targetWeightKg: 74 },
+    );
     expect(slow.rateStatus).toBe('too_slow');
-    const up = armCheckinTrend([
-      mk({ week: 1, dateIso: '2026-09-01', weightKg: 80 }),
-      mk({ week: 2, dateIso: '2026-09-08', weightKg: 80.6 }),
-    ], { targetWeightKg: 74 });
+    const up = armCheckinTrend(
+      [mk({ week: 1, dateIso: '2026-09-01', weightKg: 80 }), mk({ week: 2, dateIso: '2026-09-08', weightKg: 80.6 })],
+      { targetWeightKg: 74 },
+    );
     expect(up.rateStatus).toBe('too_fast');
   });
   it('боль ≥4 две недели → painWarn; энергия ≤4 → energyWarn', () => {

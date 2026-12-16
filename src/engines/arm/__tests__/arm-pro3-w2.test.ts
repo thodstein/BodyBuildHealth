@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
-  saveRedFlags, loadRedFlags, loadRedFlagLog, hasStopFlag, redFlagLabels, ARM_RED_FLAG_DEFS,
+  saveRedFlags,
+  loadRedFlags,
+  loadRedFlagLog,
+  hasStopFlag,
+  redFlagLabels,
+  ARM_RED_FLAG_DEFS,
 } from '../arm-redflags.store';
 import { wafSeniorClassFor, armliftNormsFor, normPct } from '../arm-norms-table.engine';
 import { buildArmBridgeData } from '../arm-bridge-payload.engine';
@@ -12,7 +17,12 @@ import { buildArmDiagnosticsHtml, buildArmDiagnosticsCsv } from '../arm-diagnost
  */
 describe('PRO-3 W2 P4: red-flags стор', () => {
   beforeEach(() => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+      localStorage.setItem('he_arm_consent_v1', '1');
+    } catch {
+      /* noop */
+    }
   });
   it('save/load roundtrip', () => {
     expect(loadRedFlags()).toEqual([]);
@@ -26,7 +36,11 @@ describe('PRO-3 W2 P4: red-flags стор', () => {
     expect(loadRedFlagLog().length).toBe(2);
   });
   it('битый стор → []', () => {
-    try { localStorage.setItem('he_arm_diag_redflags', 'not-json{{{'); } catch { /* noop */ }
+    try {
+      localStorage.setItem('he_arm_diag_redflags', 'not-json{{{');
+    } catch {
+      /* noop */
+    }
     expect(loadRedFlags()).toEqual([]);
   });
   it('стоп-флаги: боль/онемение — стоп, щелчки — нет', () => {
@@ -41,17 +55,41 @@ describe('PRO-3 W2 P4: red-flags стор', () => {
   });
   it('мост несёт armRedFlags (пусто → [])', () => {
     const base: any = {
-      groups: [], technique: 'hook', weakPoints: [], biomechCards: [], corrections: [], scoring: null,
-      diag: {}, angles: {}, force: {}, vbt: {}, dynamic: {}, bench: {}, tendon: 8, findings: [],
-      humerus: [], balance: [], asymmetry: null, info: [], weakCauses: {}, topByPoint: {},
-      spec: null, mobilityFails: [], acwrDanger: [], bilateral: null, attempts: [],
+      groups: [],
+      technique: 'hook',
+      weakPoints: [],
+      biomechCards: [],
+      corrections: [],
+      scoring: null,
+      diag: {},
+      angles: {},
+      force: {},
+      vbt: {},
+      dynamic: {},
+      bench: {},
+      tendon: 8,
+      findings: [],
+      humerus: [],
+      balance: [],
+      asymmetry: null,
+      info: [],
+      weakCauses: {},
+      topByPoint: {},
+      spec: null,
+      mobilityFails: [],
+      acwrDanger: [],
+      bilateral: null,
+      attempts: [],
     };
     expect((buildArmBridgeData({ ...base, redFlags: ['pain'] }) as any).armRedFlags).toEqual(['pain']);
     expect((buildArmBridgeData(base) as any).armRedFlags).toEqual([]);
   });
   it('экспорт содержит red-flags секцию (HTML+CSV), пусто — тишина', () => {
     const data: any = {
-      date: '2026-09-11', level: 'intermediate', technique: 'hook', points: [],
+      date: '2026-09-11',
+      level: 'intermediate',
+      technique: 'hook',
+      points: [],
       redFlags: ['Острая боль', 'Онемение пальцев'],
     };
     const html = buildArmDiagnosticsHtml(data);

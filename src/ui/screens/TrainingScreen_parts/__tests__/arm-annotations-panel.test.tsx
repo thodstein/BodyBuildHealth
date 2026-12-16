@@ -21,6 +21,8 @@ const PLAN: any = {
 
 beforeEach(() => {
   localStorage.clear();
+  // Панель пишет health-заметки только при явном согласии (marker '1').
+  localStorage.setItem('he_arm_consent_v1', '1');
   clearArmAnnotations();
 });
 

@@ -748,3 +748,89 @@ store-модулях, per-block дисциплина). Локально, без 
 - Годовой ARM-профиль передаётся через opts сборки, а не persists в
   `AnnualBlockConfig`; при сборке из другого экрана без профиля блок получит
   дефолты. `MacrocyclePanel` и `ArmAutoConstructor` профиль передают.
+
+## 13. Паритет с BB-Auto: закрытие волны (2026-12-16)
+
+Анализ, источники и план — в `docs/ARM-PLANNER-BB-AUTO-PARITY-2026-12.md`.
+Кратко: parity-слой «что/зачем/почему» + методика, XLSX-экспорт, a11y/APK-гарды,
+исправление реальных багов и consent-дыр. Бодибилдинг-специфика (SFR, female,
+contest-prep, BFR) осознанно не копируется.
+
+### 13.1. Что сделано
+
+- **Content-layer**: `arm-exercise-why.ts` — 94/94 id каталога (what/why/mistakes +
+  источник), `arm-methodology.ts` — 10 принципов с PMID/DOI и уровнями
+  (SR/MA · RCT · observational · practice; эвристики подписаны «практика»).
+  `arm-content-methodology.test.ts` — полнота, уникальность, отсутствие
+  заглушек, уровни/источники.
+- **XLSX**: `arm-xlsx-export.ts` — листы «План»/«Упражнения»/«Методика»,
+  formula-injection guard, числа остаются числами; `downloadArmXlsx` асинхронный
+  и идёт через `core/apk-share` (`saveBlobApk` → `saveTextFileApk`): на APK это
+  Documents+Share (а не `<a download>`, который в WebView теряет файл), на web —
+  прежний download. Гейт `assertArmPlanExportable` в движке
+  (`buildArmXlsxBuffer`/`downloadArmXlsx`). UI-кнопка `data-arm="export-xlsx"`.
+- **UI конструктора**: restore формы из `inputSnapshot` восстанавливает `workMax`
+  и `bench` (добавлены поля Cup-холд/CoC); гейт экспорта — движковый
+  `armPlanExportBlockReasons` (MRV-overflow не блокирует, `blocked[]`/`errors[]`
+  блокируют) + `flashExportError` catch для print/ICS/CSV/JSON/XLSX/вариантов;
+  why упражнений в план-вью (`ex-why-short`/`ex-why`), why и «Методика» в print
+  (всё через `esc`); годовой pass-through (`calibration`, `calibrationPending`,
+  `bicepsEmphasis`, `progressionStyle`, `peaks`, `rotationMode`,
+  `intensityTechniques`, `legsAnchor`, `checkins`, `readinessStatus`,
+  `shoulderPriority`, `bench`, `equipment`, `injuries`, `mobilityRestrictions`).
+- **Хаб диагностики**: `report` получает `gripSupportMaxKg`/`gripAxleMaxKg`/
+  `pinchHoldSec`; `derivedTable` отдаёт фактические `table/total`; `extraRestDays`
+  подписан «рекомендация (не применена)»; wipe/повторное согласие чистят
+  `he_arm_diag_redflags`, `he_arm_diag_scenarios`, `he_arm_checkins_v1`,
+  `he_arm_annotations_v1`; health-панели перемонтируются по consent+epoch — стёртые
+  данные не «воскресают» из state.
+- **Consent**: единая явная политика `he_arm_consent_v1 === '1'` для всех четырёх
+  health-store (как у `arm-force-history`/`arm-platform`/`arm-bilateral`). Без
+  согласия — `[]`/`null`, ключи не пишутся; `saveArmCheckin`/`saveArmAnnotations`/
+  `saveRedFlags` сигналят о сбое (`[]`/`null` при quota/отказе), UI показывает
+  «не сохранено», а не «сохранён».
+- **Метрики/отчёт/билдер/год**: `arm-metrics` — разбивка `tendonConditioningLoad` /
+  `tendonSportLoad` по `armTendonBudgetFor` (`tendonLoad` = sport+cond, исторический
+  контракт); `arm-report` — MRV-overflow по реальной пиковой рабочей неделе (без
+  deload/taper/peaking) с номером недели, порог table <30% (как валидатор), `maxSport`
+  пикуется независимо от `maxCond`; `arm-builder` — внешняя изометрия (`cable`/снаряд)
+  получает кг (bodyweight/band — 0), `applyArmEdits` выровнен с builder; `arm-annual` —
+  pass-through опций, пустой `config.workMax` не глушит `opts.workMax`,
+  `competitionDateIso`, инференс `workMaxFromArmPlan` пропускает изометрию/AMRAP/синглы.
+- **A11y/APK-гарды**: `AdSheetSelect` — `aria-modal`, фокус внутрь при открытии,
+  Escape, возврат фокуса на триггер; `.ad-sheet-done` minHeight 44; удалён мёртвый
+  `AdCheck`. Новые guard-тесты: `arm-apk-controls.test.ts` (нет `<select>`/native
+  checkbox/`window.confirm`, touch-targets ≥44), `arm-a11y-dialogs.test.tsx`,
+  `arm-wiring.test.ts` (калибровка, consent, гейт экспорта, год).
+- **Cleanup**: удалён отладочный `zz-pro5-dbg.test.tsx`.
+
+### 13.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `vitest src/engines/arm` | **132 файла / 1703 теста, 0 падений** |
+| `vitest annual-training + pose-angles` | **8 файлов / 140 тестов, 0 падений** |
+| `vitest arm-* + apk-arm-pack + macrocycle-panel-*` | **42 файла / 337 тестов, 0 падений** |
+| точечно после последних consent/null-правок | **62 теста, 0 падений** |
+| полный `npm run type-check` | **1 чужая ошибка** в WIP `ProfileScreen_v2/CoachAssignmentsCard.tsx:1468` (`"danger"` vs `ButtonVariant`); в ARM-файлах — **0** (проверка после всех правок; до чужих изменений была 2 ошибки в untracked `meal-plan-worker-codec.ts`) |
+| `npm run verify:apk-design` | **OK** |
+| `git diff --check` (ARM/docs) | **0** |
+| reviewer (read-only) | 1-й проход нашёл P1/P2 (XLSX no-op на APK, воскрешение red-flags/сценариев после wipe, изометрия в UI-замене, разнобой consent-политики) → исправлено и покрыто тестами; 2-й проход — **Ship** |
+
+### 13.3. Остаток и риски
+
+- **Полный `type-check`**: красный только из-за чужого WIP
+  `ProfileScreen_v2/CoachAssignmentsCard.tsx`; не трогали.
+- **`workMaxAuto` между блоками года**: осознанно не включили auto-прогрессию —
+  флаг живёт в shared `annual-training/block-builders.engine.ts`, а прогрессия
+  поверх явного `inputSnapshot.workMax` ломает контракт transfer-тестов (двойной
+  счёт weekLoadMult). Инференс работает для ключей без snapshot; включение —
+  отдельная задача с явным флагом в `block-builders`.
+- **`ensureMevFloor`** по-прежнему не добивает мышцы с 0 сетов (нет слота в сплите) —
+  поведение не меняли.
+- **`AdSheetSelect`**: есть начальный фокус/Escape/возврат фокуса, но нет полного
+  focus-trap внутри модалки (Tab может уйти в фон).
+- **APK/CDP smoke**: в этой волне эмулятор не пересобирался; UI-изменения покрыты
+  jsdom-тестами и `verify:apk-design`.
+- Релизный APK/iOS, коммит и пуш не выполнялись (волна не закоммичена — в дереве
+  также чужой WIP).

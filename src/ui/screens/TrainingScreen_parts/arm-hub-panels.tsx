@@ -691,8 +691,9 @@ function loadMovement(H: any, m: Record<string, string> | undefined): void {
     /* noop */
   }
 }
-function loadScenarios(): DiagScenario[] {
+function loadScenarios(consent: boolean): DiagScenario[] {
   try {
+    if (!consent) return [];
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SCEN_KEY) : null;
     const j = raw ? JSON.parse(raw) : [];
     return Array.isArray(j) ? j.filter((s) => s && typeof s === 'object').slice(0, 6) : [];
@@ -700,9 +701,10 @@ function loadScenarios(): DiagScenario[] {
     return [];
   }
 }
-function saveScenarios(list: DiagScenario[]): void {
+function saveScenarios(list: DiagScenario[], consent: boolean): void {
   try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(SCEN_KEY, JSON.stringify(list.slice(0, 6)));
+    if (consent && typeof localStorage !== 'undefined')
+      localStorage.setItem(SCEN_KEY, JSON.stringify(list.slice(0, 6)));
   } catch {}
 }
 
@@ -727,8 +729,9 @@ export function HubScenarios({ H }: { H: any }) {
     painWrist,
     sleepHours,
     benchRes,
+    consent,
   } = H;
-  const [scens, setScens] = React.useState<DiagScenario[]>(() => loadScenarios());
+  const [scens, setScens] = React.useState<DiagScenario[]>(() => loadScenarios(!!consent));
   const take = () => {
     const d = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
@@ -783,7 +786,7 @@ export function HubScenarios({ H }: { H: any }) {
     };
     setScens((p) => {
       const n = [s, ...p].slice(0, 6);
-      saveScenarios(n);
+      saveScenarios(n, !!consent);
       return n;
     });
   };
@@ -822,7 +825,7 @@ export function HubScenarios({ H }: { H: any }) {
   const drop = (id: string) =>
     setScens((p) => {
       const n = p.filter((s) => s.id !== id);
-      saveScenarios(n);
+      saveScenarios(n, !!consent);
       return n;
     });
   const deltaLine = (s: DiagScenario) => {

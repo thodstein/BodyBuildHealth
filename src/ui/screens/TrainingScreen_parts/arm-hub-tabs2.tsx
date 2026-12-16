@@ -599,7 +599,7 @@ export function HubRecoveryTab({ H }: { H: any }) {
             <input aria-label="Сон часов" inputMode="decimal" value={H.sleepHours} onChange={(e) => H.setSleepHours(e.target.value)} placeholder="8" />
           </AdField>
         </div>
-        <div className="ad-muted">{autoregP0 ? `${autoregP0.note} · объём ×${autoregP0.volumeMult} · RIR+${autoregP0.rirShift}${autoregP0.extraRestDays ? ` · +${autoregP0.extraRestDays} дн отдыха` : ''}` : 'Нет sRPE за 7д — план без изменений'}</div>
+        <div className="ad-muted">{autoregP0 ? `${autoregP0.note} · объём ×${autoregP0.volumeMult} · RIR+${autoregP0.rirShift}${autoregP0.extraRestDays ? ` · рекомендация (не применена): +${autoregP0.extraRestDays} дн отдыха` : ''}` : 'Нет sRPE за 7д — план без изменений'}</div>
         {cnsHeavyP0 && (
           <div className="ad-muted">
             CNS: {cnsHeavyP0.heavy} тяжёлых (RPE≥8) из {cnsHeavyP0.total} за 7д{cnsHeavyP0.heavy >= 2 ? ' — план облегчается ×0.8' : ' — допуск'}

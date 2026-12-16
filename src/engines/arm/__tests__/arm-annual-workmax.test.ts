@@ -116,6 +116,85 @@ describe('workMaxFromArmPlan (годовая автосборка)', () => {
     expect(workMaxFromArmPlan(plan)).toEqual({ wrist_flexors: 70 });
     expect(nextArmWorkMax(null, { wrist: 70, grip: 90 } as any)).toEqual({ wrist_flexors: 70, grip_support: 90 });
   });
+
+  it('AMRAP и внешняя изометрия не дают обратный максимум (инференс без snapshot)', () => {
+    const plan: any = {
+      weeks: [
+        {
+          week: 1,
+          sessions: [
+            {
+              exercises: [
+                {
+                  muscle: 'pronators',
+                  character: 'тяж',
+                  loadMode: 'isometric',
+                  workSets: [{ weight: 82, reps: 8, technique: 'none' }],
+                },
+                {
+                  muscle: 'wrist_flexors',
+                  character: 'тяж',
+                  workSets: [
+                    { weight: 120, reps: 'AMRAP' },
+                    { weight: 82, reps: 8 },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    expect(workMaxFromArmPlan(plan)).toEqual({ wrist_flexors: 100 });
+  });
+
+  it('auto-перенос НЕ компаундит прогрессию: явный snapshot остаётся точным (review 2026-12)', () => {
+    // Осознанное ограничение: auto-флаг живёт в block-builders (shared, вне зоны
+    // правок arm-annual); прогрессия поверх snapshot ломала бы transfer-контракт
+    // (downstream после upstream=80 ждёт ровно 80, а не 80×weekLoadMult).
+    // См. комментарий у workMaxFromArmPlan в arm-annual.ts.
+    const level = 'intermediate';
+    const first = buildArmBlock(
+      { blockKey: 'arm-a', weeks: 4, phase: 'base' },
+      {
+        discipline: 'armwrestling',
+        level,
+        goal: 'strength',
+        technique: 'balanced',
+        workMax: { wrist_flexors: 80 },
+      } as any,
+      { level },
+    );
+    const inherited = workMaxFromArmPlan(first.armPlan);
+    expect(inherited.wrist_flexors).toBe(80);
+
+    const second = buildArmBlock(
+      { blockKey: 'arm-b', weeks: 4, phase: 'strength' },
+      {
+        discipline: 'armwrestling',
+        level,
+        goal: 'strength',
+        technique: 'balanced',
+        workMax: inherited,
+      } as any,
+      { level },
+    );
+    const wm = (second.armPlan as any)?.inputSnapshot?.workMax || {};
+    expect(wm.wrist_flexors).toBe(80);
+    // Явный workMax downstream-блока тоже остаётся точным.
+    const explicit = buildArmBlock(
+      { blockKey: 'arm-c', weeks: 4, phase: 'strength' },
+      {
+        discipline: 'armwrestling',
+        level,
+        goal: 'strength',
+        technique: 'balanced',
+        workMax: { wrist_flexors: 65 },
+      } as any,
+      { level },
+    );
+    expect((explicit.armPlan as any)?.inputSnapshot?.workMax?.wrist_flexors).toBe(65);
+  });
 });
 
 describe('goal блока из фазы года', () => {

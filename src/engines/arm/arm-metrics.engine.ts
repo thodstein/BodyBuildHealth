@@ -4,9 +4,22 @@
 import type { ArmPlan, ArmMetrics } from './arm-types';
 import { ruCount, RU_SETS } from '../ru-plural';
 import { tableTimeSummary } from './arm-table.engine';
-import { isArmTendonMuscle } from './arm-tendon-sets.engine';
+import { armTendonBudgetFor } from './arm-tendon-budget.engine';
 
-export function calcArmMetrics(plan: ArmPlan): ArmMetrics {
+/**
+ * 28.11.2026: tendonLoad — пиковая недельная СУММА спортивной и кондиционной
+ * работы (исторический контракт метрик), а гарды/хаб сравнивают только
+ * кондиционирование (`armTendonBudgetFor`). Чтобы отчёт не смешивал модели,
+ * отдаём разбивку явно: conditioning-сеты под лимит уровня и sport-сеты без капа.
+ */
+export interface ArmMetricsWithTendonBreakdown extends ArmMetrics {
+  /** Пиковая недельная кондиционная работа сухожилий (изометрия/холды) — то, что капает гард. */
+  tendonConditioningLoad: number;
+  /** Пиковая недельная спортивная работа сухожильных групп (без валидированного капа). */
+  tendonSportLoad: number;
+}
+
+export function calcArmMetrics(plan: ArmPlan): ArmMetricsWithTendonBreakdown {
   const totalSetsPerWeek: Record<number, number> = {};
   let totalSets = 0,
     totalRir = 0,
@@ -15,10 +28,12 @@ export function calcArmMetrics(plan: ArmPlan): ArmMetrics {
   // 26.10.2026 было→стало: tendonLoad/sidePressureLoad суммировали ВЕСЬ план, хотя
   // это НЕДЕЛЬНЫЕ гарды (22/9) — 8-недельный план давал 64 вместо 8. Теперь пик по неделям.
   let maxTendonSets = 0,
+    maxConditioningSets = 0,
+    maxSportSets = 0,
     maxSideSets = 0;
+  const level = plan.level || 'intermediate';
   for (const wk of plan.weeks) {
     let wkSets = 0,
-      wkTendon = 0,
       wkSide = 0;
     for (const sess of wk.sessions) {
       for (const ex of sess.exercises) {
@@ -27,12 +42,16 @@ export function calcArmMetrics(plan: ArmPlan): ArmMetrics {
         totalRir += ex.rir * ex.sets;
         cnt += ex.sets;
         if (ex.isTable) tableSets += ex.sets;
-        if (isArmTendonMuscle(ex.muscle)) wkTendon += ex.sets;
         if (ex.muscle === 'side_pressure') wkSide += ex.sets;
       }
     }
+    // Единая классификация сухожилий с гардами/хабом (arm-tendon-budget):
+    // conditioning (изометрия/холды) отдельно от спортивных рабочих сетов.
+    const tendonBudget = armTendonBudgetFor(wk.sessions.flatMap((s) => s.exercises) as any, level);
     totalSetsPerWeek[wk.week] = wkSets;
-    if (wkTendon > maxTendonSets) maxTendonSets = wkTendon;
+    if (tendonBudget.totalSets > maxTendonSets) maxTendonSets = tendonBudget.totalSets;
+    if (tendonBudget.conditioningSets > maxConditioningSets) maxConditioningSets = tendonBudget.conditioningSets;
+    if (tendonBudget.sportSets > maxSportSets) maxSportSets = tendonBudget.sportSets;
     if (wkSide > maxSideSets) maxSideSets = wkSide;
   }
   const avgIntensity = cnt > 0 ? 10 - totalRir / cnt : 7;
@@ -46,11 +65,15 @@ export function calcArmMetrics(plan: ArmPlan): ArmMetrics {
     tableMinutesShare: tableSummary.tableMinutesShare,
     tableVolumeShare: tableTimePct,
     tendonLoad: maxTendonSets,
+    tendonConditioningLoad: maxConditioningSets,
+    tendonSportLoad: maxSportSets,
     sidePressureLoad: maxSideSets,
   };
 }
 
-export function armMetricsSummary(m: ArmMetrics): string[] {
+export function armMetricsSummary(
+  m: ArmMetrics & Partial<Pick<ArmMetricsWithTendonBreakdown, 'tendonConditioningLoad' | 'tendonSportLoad'>>,
+): string[] {
   return [
     `Всего сетов/нед: ${Object.entries(m.totalSetsPerWeek)
       .map(([w, s]) => `Н${w}:${s}`)
@@ -60,6 +83,8 @@ export function armMetricsSummary(m: ArmMetrics): string[] {
     `Table minutes: ${m.tableMinutesShare == null ? 'нет данных' : `${(m.tableMinutesShare * 100).toFixed(0)}%`}`,
     `Table volume: ${(m.tableVolumeShare * 100).toFixed(0)}%`,
     `Tendon (всего, sport+кондиц.): ${ruCount(m.tendonLoad, RU_SETS)} (пиковая неделя)`,
+    `Сухожилия — кондиционирование (гард): ${ruCount(m.tendonConditioningLoad ?? 0, RU_SETS)} (пиковая неделя)`,
+    `Сухожилия — спорт (без капа): ${ruCount(m.tendonSportLoad ?? 0, RU_SETS)} (пиковая неделя)`,
     `Side pressure: ${ruCount(m.sidePressureLoad, RU_SETS)} (пиковая неделя)`,
   ];
 }

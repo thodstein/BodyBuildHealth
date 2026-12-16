@@ -10,6 +10,7 @@
  * Формат: чистые функции + storage-хелперы (прецедент arm-force-history.store).
  */
 import type { ArmWeeklyCheckin } from './arm-types';
+import { armConsentGranted } from './arm-consent';
 
 export const ARM_CHECKIN_KEY = 'he_arm_checkins_v1';
 export const ARM_CHECKIN_CAP = 26;
@@ -40,6 +41,8 @@ function cleanEntry(raw: any): ArmWeeklyCheckin | null {
 }
 
 export function loadArmCheckins(): ArmWeeklyCheckin[] {
+  // Явное согласие (`he_arm_consent_v1='1'`), как у остальных health-store хаба.
+  if (!armConsentGranted()) return [];
   try {
     if (typeof localStorage === 'undefined') return [];
     const raw = localStorage.getItem(ARM_CHECKIN_KEY);
@@ -52,18 +55,32 @@ export function loadArmCheckins(): ArmWeeklyCheckin[] {
 }
 
 /** Upsert по неделе (повторный чек-ин недели заменяет старый), кап 26, порядок — новейшие. */
+/** [] = не сохранено (нет согласия или хранилище недоступно). */
 export function saveArmCheckin(entry: ArmWeeklyCheckin): ArmWeeklyCheckin[] {
+  if (!armConsentGranted()) return [];
+  try {
+    if (typeof localStorage === 'undefined') return [];
+  } catch {
+    return [];
+  }
   const clean = cleanEntry(entry) || entry;
   const next = [clean, ...loadArmCheckins().filter((c) => c.week !== clean.week)]
     .sort((a, b) => (a.dateIso < b.dateIso ? 1 : -1))
     .slice(0, ARM_CHECKIN_CAP);
-  try { if (typeof localStorage !== 'undefined') localStorage.setItem(ARM_CHECKIN_KEY, JSON.stringify(next)); } catch { /* noop */ }
+  try { localStorage.setItem(ARM_CHECKIN_KEY, JSON.stringify(next)); } catch { return []; }
   return next;
 }
 
 export function removeArmCheckin(id: string): ArmWeeklyCheckin[] {
-  const next = loadArmCheckins().filter((c) => c.id !== id);
-  try { if (typeof localStorage !== 'undefined') localStorage.setItem(ARM_CHECKIN_KEY, JSON.stringify(next)); } catch { /* noop */ }
+  if (!armConsentGranted()) return [];
+  const prev = loadArmCheckins();
+  const next = prev.filter((c) => c.id !== id);
+  try {
+    if (typeof localStorage === 'undefined') return prev;
+    localStorage.setItem(ARM_CHECKIN_KEY, JSON.stringify(next));
+  } catch {
+    return prev;
+  }
   return next;
 }
 

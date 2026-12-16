@@ -19,6 +19,20 @@ import { createBlank } from '../user-program/program-store';
  * workMax для следующего ARM-блока из фактических весов последней рабочей недели
  * предыдущего (годовая автосборка, §5 P2). Явный workMax в конфиге важнее.
  * Берём только weight>0: резина/свой вес не становятся «максимумом».
+ *
+ * 28.11.2026 (BB-auto parity review): прогрессию auto-наследования от фактических
+ * весов последней недели (кап роста +15%/блок) осознанно НЕ включаем здесь:
+ *  - `workMaxAuto`-наследование вызывает эту функцию из `annual-training/block-builders`
+ *    (buildAnnualBlock/buildAnnualPlan) БЕЗ флага auto; отличить auto-перенос от
+ *    явного snapshot можно только правкой shared-файла вне зоны этого изменения;
+ *  - инференс поверх явного `inputSnapshot.workMax` ломает существующий контракт
+ *    transfer-тестов: после upstream=100 downstream ждёт ровно 100 (closeTo(...,0)),
+ *    а рабочий вес последней недели уже содержит внутриблочный weekLoadMult/шаг
+ *    прогрессии — это не новый максимум, а следствие прогрессии (двойной счёт);
+ *  - без явного snapshot инференс уже работает (см. тест «без явного максимума…»).
+ * Поэтому явный snapshot.workMax остаётся точным, инференс — только для ключей без
+ * него. Включать auto-прогрессию нужно явным флагом в block-builders вместе с
+ * обновлением контракта arm-annual-transfer.
  */
 export function workMaxFromArmPlan(plan: ArmPlan | null | undefined): Record<string, number> {
   const out: Record<string, number> = {};
@@ -50,12 +64,13 @@ export function workMaxFromArmPlan(plan: ArmPlan | null | undefined): Record<str
       for (const ex of sess.exercises || []) {
         const key = canonicalArmWorkMaxKey(ex.muscle);
         if (Number(out[key]) > 0) continue;
-        // Синглы (Larratt 0.92×), изометрия и AMRAP не годятся для обратного
-        // расчёта максимума: pct дня другой, получится завышение на 10–15%
+        // Изометрические/статические упражнения и синглы не годятся для обратного
+        // расчёта максимума: pct дня/техника другие, получится завышение на 10–15%
         // (review 2026-12).
+        if ((ex as any).loadMode === 'isometric' || (ex as any).isStatic) continue;
         const usable = (ex.workSets || []).filter(
           (ws) =>
-            (ws.reps == null || Number(ws.reps) > 1) &&
+            (ws.reps == null || (String(ws.reps).toUpperCase() !== 'AMRAP' && Number(ws.reps) > 1)) &&
             ws.technique !== 'stress_single' &&
             ws.technique !== 'isometric',
         );
@@ -287,6 +302,20 @@ export function buildArmBlock(
     equipment?: string[];
     sex?: 'male' | 'female';
     workMax?: Record<string, number>;
+    // PRO-PLAN / калибровка: фолбэк, если поля не заданы в config (config важнее).
+    progressionStyle?: ArmBuilderInput['progressionStyle'];
+    peaks?: ArmBuilderInput['peaks'];
+    calibration?: ArmBuilderInput['calibration'];
+    calibrationPending?: ArmBuilderInput['calibrationPending'];
+    bicepsEmphasis?: ArmBuilderInput['bicepsEmphasis'];
+    rotationMode?: ArmBuilderInput['rotationMode'];
+    intensityTechniques?: ArmBuilderInput['intensityTechniques'];
+    legsAnchor?: ArmBuilderInput['legsAnchor'];
+    checkins?: ArmBuilderInput['checkins'];
+    readinessStatus?: ArmBuilderInput['readinessStatus'];
+    shoulderPriority?: ArmBuilderInput['shoulderPriority'];
+    bench?: ArmBuilderInput['bench'];
+    diary?: ArmBuilderInput['diary'];
   },
 ): ArmAnnualBuildResult {
   const weeks = Math.max(1, Math.min(52, block.weeks || 4));
@@ -316,7 +345,12 @@ export function buildArmBlock(
     weeks,
     gripFocus: config.gripFocus as any,
     gripImplement: config.gripImplement as any,
-    workMax: armWorkMaxOnly(config.workMax ?? opts?.workMax),
+    // Пустой config.workMax не должен глушить opts.workMax (иначе профиль из
+    // MacrocyclePanel теряется, когда блок создан с workMax: {}).
+    workMax: (() => {
+      const fromCfg = armWorkMaxOnly(config.workMax);
+      return Object.keys(fromCfg).length ? fromCfg : armWorkMaxOnly(opts?.workMax);
+    })(),
     weakPoints: config.weakPoints,
     focusGroup: config.focusGroup,
     specialization: !!config.specialization,
@@ -342,7 +376,7 @@ export function buildArmBlock(
     ageYears: (config as any).ageYears ?? opts?.ageYears,
     daysPerWeek: (config as any).daysPerWeek ?? opts?.daysPerWeek,
     // Даты: без competitionDate годовой блок не включал losing-gate (review 2026-12).
-    competitionDateIso: (config as any).competitionDate ?? opts?.competitionDate,
+    competitionDateIso: (config as any).competitionDate ?? (config as any).competitionDateIso ?? opts?.competitionDate,
     // Safety-входы конструктора: иначе годовой блок терял ось/разминку/боль
     // локтя/кап hook/тест-неделю/частоту (аудит 2026-12).
     axisCheck: (config as any).axisCheck,
@@ -386,6 +420,23 @@ export function buildArmBlock(
     medleyAttempts: (config as any).medleyAttempts,
     forMode: (config as any).forMode,
     forSpecialization: (config as any).forSpecialization,
+    // 28.11.2026 (BB-auto parity): годовой ARM-блок терял PRO-PLAN/PRO-5/калибровку —
+    // progressionStyle, peaks, calibration/Pending, bicepsEmphasis, rotationMode,
+    // intensityTechniques, legsAnchor, checkins, readinessStatus, shoulderPriority,
+    // bench и diary не доезжали до buildArmPlan. config важнее, opts — фолбэк.
+    progressionStyle: config.progressionStyle ?? opts?.progressionStyle,
+    peaks: config.peaks ?? opts?.peaks,
+    calibration: config.calibration ?? opts?.calibration,
+    calibrationPending: config.calibrationPending ?? opts?.calibrationPending,
+    bicepsEmphasis: config.bicepsEmphasis ?? opts?.bicepsEmphasis,
+    rotationMode: config.rotationMode ?? opts?.rotationMode,
+    intensityTechniques: config.intensityTechniques ?? opts?.intensityTechniques,
+    legsAnchor: config.legsAnchor ?? opts?.legsAnchor,
+    checkins: config.checkins ?? opts?.checkins,
+    readinessStatus: config.readinessStatus ?? opts?.readinessStatus,
+    shoulderPriority: config.shoulderPriority ?? opts?.shoulderPriority,
+    bench: config.bench ?? opts?.bench,
+    diary: config.diary ?? opts?.diary,
   } as ArmBuilderInput;
 
   let plan: any = buildArmPlan(input);

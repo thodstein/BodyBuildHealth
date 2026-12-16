@@ -53,37 +53,60 @@ export function buildArmReport(plan: ArmPlan): ArmReport {
       for (const ex of sess.exercises) perWeek[ex.muscle] = (perWeek[ex.muscle] || 0) + ex.sets;
     const budget = armTendonBudgetFor(wk.sessions.flatMap((s) => s.exercises) as any, plan.level || 'intermediate');
     const wkSide = perWeek['side_pressure'] || 0;
+    // sport и conditioning пикуются независимо: иначе план с пиком conditioning
+    // в одной неделе и пиком sport в другой показывал sport не той недели.
+    if (budget.sportSets > maxSport) maxSport = budget.sportSets;
     if (budget.conditioningSets > maxCond) {
       maxCond = budget.conditioningSets;
-      maxSport = budget.sportSets;
       condLimit = budget.limit;
     }
     if (wkSide > maxSide) maxSide = wkSide;
   }
   if (maxCond > condLimit)
     warnings.push(
-      `Кондиционирование сухожилий ${maxCond} > лимита ${condLimit} (внутренняя эвристика) — спортивная работа ${maxSport} без капа`,
+      `Кондиционирование сухожилий ${maxCond} > лимита ${condLimit} (внутренняя эвристика) — спортивная работа до ${maxSport}/нед без капа`,
     );
   if (maxSide > 9) warnings.push(`Side pressure ${maxSide} сетов/нед (пиковая неделя) — проверить humerus guard`);
-  if (metrics.tableSessionShare < 0.4 && plan.discipline === 'armwrestling')
-    warnings.push('Table sessions <40% — для армрестлинга мало стола');
+  // 28.11.2026: порог table-time выровнен с валидатором (ratio < 0.3, не < 0.4).
+  if (metrics.tableSessionShare < 0.3 && plan.discipline === 'armwrestling')
+    warnings.push('Table sessions <30% — для армрестлинга мало стола');
 
   // 26.10.2026 (§7 плана): пиковый перебор MRV с РАЗБИВКОЙ прямой/косвенной.
   // Было: валидатор говорил только «N сетов > MRV» — непонятно, прямая работа или
   // косвенная (compound-нагрузка). Теперь в каждой строке — direct/effective.
+  // 28.11.2026 было→стало: раньше `aggregateArmVolume(plan.weeks)` суммировал все
+  // недели и делил на их число, хотя строка подписана «Пик». Среднее скрывало
+  // перегруз одной рабочей недели. Теперь — реальная пиковая РАБОЧАЯ неделя
+  // (без deload/taper/peaking), как в недельных гардах и финализаторе.
   const level = plan.level || 'intermediate';
-  const agg = aggregateArmVolume(plan.weeks as any);
-  const weekCount = Math.max(1, plan.weeks.length);
-  for (const [muscle, v] of Object.entries(agg)) {
-    const directPerWeek = v.directSets / weekCount;
-    const effectivePerWeek = v.effectiveSets / weekCount;
-    if (effectivePerWeek <= 0) continue;
+  const workingWeeks = plan.weeks.filter(
+    (wk: any) => !wk.deload && !wk.taper && wk.phase !== 'deload' && wk.phase !== 'peaking',
+  );
+  const weeksForMrv = workingWeeks.length ? workingWeeks : plan.weeks;
+  const peakByMuscle: Record<string, { week: number; directSets: number; effectiveSets: number }> = {};
+  for (const wk of weeksForMrv) {
+    const agg = aggregateArmVolume([wk as any]);
+    for (const [muscle, v] of Object.entries(agg)) {
+      if (!(v.effectiveSets > 0)) continue;
+      const cur = peakByMuscle[muscle];
+      if (!cur || v.effectiveSets > cur.effectiveSets) {
+        peakByMuscle[muscle] = {
+          week: Number((wk as any).week) || 0,
+          directSets: v.directSets,
+          effectiveSets: v.effectiveSets,
+        };
+      }
+    }
+  }
+  for (const [muscle, peak] of Object.entries(peakByMuscle)) {
+    const directPerWeek = peak.directSets;
+    const effectivePerWeek = peak.effectiveSets;
     const mrv = plan.mrvByMuscle?.[muscle] ?? getArmLandmarks(level, muscle).mrv;
     if (!Number.isFinite(mrv) || mrv <= 0 || effectivePerWeek <= mrv * 1.15 + 1e-9) continue;
     const r1 = (x: number) => Math.round(x * 10) / 10;
     const directShare = effectivePerWeek > 0 ? Math.round((directPerWeek / effectivePerWeek) * 100) : 0;
     warnings.push(
-      `⚠ Пик ${muscle}: эффективно ${r1(effectivePerWeek)}/нед (прямые ${r1(directPerWeek)} · косвенные ${r1(effectivePerWeek - directPerWeek)} = ${directShare}% прямых) > MRV ${mrv}×1.15 — перебор в основном ${directShare >= 70 ? 'прямой работой' : 'косвенной нагрузкой'}.`,
+      `⚠ Пик ${muscle}${peak.week ? ` (Н${peak.week})` : ''}: эффективно ${r1(effectivePerWeek)}/нед (прямые ${r1(directPerWeek)} · косвенные ${r1(effectivePerWeek - directPerWeek)} = ${directShare}% прямых) > MRV ${mrv}×1.15 — перебор в основном ${directShare >= 70 ? 'прямой работой' : 'косвенной нагрузкой'}.`,
     );
   }
 

@@ -6,6 +6,8 @@
  * поэтому в печати/экспорте видно, к чему она относится. Видео — только
  * ссылка/идентификатор: загрузки файлов в этом слое нет.
  */
+import { armConsentGranted } from './arm-consent';
+
 export type ArmAnnotationKind = 'note' | 'video';
 
 export interface ArmAnnotation {
@@ -78,6 +80,8 @@ export function clearArmAnnotations(): void {
 
 export function loadArmAnnotations(): ArmAnnotation[] {
   try {
+    // Явное согласие (`he_arm_consent_v1='1'`), как у остальных health-store хаба.
+    if (!armConsentGranted()) return [];
     const raw = localStorage.getItem(ARM_ANNOTATIONS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
@@ -85,9 +89,14 @@ export function loadArmAnnotations(): ArmAnnotation[] {
   } catch { return []; }
 }
 
-export function saveArmAnnotations(list: readonly ArmAnnotation[]): ArmAnnotation[] {
+/** null = не сохранено (нет согласия или хранилище недоступно). Пустой список — валидное сохранение. */
+export function saveArmAnnotations(list: readonly ArmAnnotation[]): ArmAnnotation[] | null {
+  if (!armConsentGranted()) return null;
   const clean = (Array.isArray(list) ? list.filter(isArmAnnotation) : []).slice(-ARM_ANNOTATIONS_CAP);
-  try { localStorage.setItem(ARM_ANNOTATIONS_KEY, JSON.stringify(clean)); } catch { /* ignore */ }
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    localStorage.setItem(ARM_ANNOTATIONS_KEY, JSON.stringify(clean));
+  } catch { return null; }
   return clean;
 }
 

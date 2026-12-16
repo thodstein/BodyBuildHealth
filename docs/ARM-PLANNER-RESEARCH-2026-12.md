@@ -204,3 +204,42 @@ J Sports Sci. 2026. PMID 43034269.** — RIR/RPE не идеальны; RIR тр
   не использованы, потому что абстракт их не содержит.
 - Прямых РКИ по армрестлингу/армлифтингу почти нет: большинство чисел движка —
   практика/эвристика, и теперь это явно помечено.
+
+## 5. Дополнительные источники (2026-12-16, паритет с BB-Auto)
+
+Все PMID/DOI проверены Crossref/OpenAlex (`evidence_citation`).
+
+- **Moloney DP, Feeley I, Hughes AJ, et al. Injuries associated with arm wrestling:
+  a narrative review. J Clin Orthop Trauma. 2021;18:30-37. PMID 33996446,
+  doi:10.1016/j.jcot.2021.04.010.** — обзор спектра травм локтя/плеча/кисти;
+  Level 4 (narrative review). Используется в методике как обоснование техники/разминки
+  и границы «не диагноз».
+- **Robinson ZP, Pelland JC, Remmert JF, et al. Exploring the Dose–Response
+  Relationship Between Estimated Resistance Training Proximity to Failure, Strength
+  Gain, and Muscle Hypertrophy: A Series of Meta-Regressions. Sports Med.
+  2024;54(9):2209-2231. PMID 38970765, doi:10.1007/s40279-024-02069-2.** — Level 2
+  (meta-regressions): близость к отказу — управляемая переменная; RIR 1–2 остаётся
+  практическим коридором, числа движка не менялись.
+- **Refalo MC, Helms ER, Robinson ZP, et al. Similar muscle hypertrophy following
+  eight weeks of resistance training to momentary muscular failure or with
+  repetitions-in-reserve in resistance-trained individuals. J Sports Sci.
+  2024;42(1):85-101. PMID 38393985, doi:10.1080/02640414.2024.2321021.** — РКИ,
+  Level 2: тренировка с RIR даёт сопоставимую гипертрофию; поддерживает отказ от
+  «всегда до отказа».
+- **Zourdos MC, Klemp A, Dolan C, et al. Novel Resistance Training–Specific Rating
+  of Perceived Exertion Scale Measuring Repetitions in Reserve. J Strength Cond Res.
+  2016;30(1):267-275. PMID 26049792, doi:10.1519/JSC.0000000000001049.** — Level 2–3:
+  шкала RIR/RPE; основа практической калибровки.
+- **Suchomel TJ, Nimphius S, Bellon CR, et al. Training for Muscular Strength:
+  Methods for Monitoring and Adjusting Training Intensity. Sports Med.
+  2021;51(10):2051-2066. PMID 34101157, doi:10.1007/s40279-021-01488-9.** — обзор
+  методов мониторинга интенсивности; Level 3.
+- **Coletta F, Cesanelli L, Kamandulis S, Conte D. Comparative Analysis of Elbow
+  Flexor Morphology, Physiology, and Performance Between Arm Wrestlers and
+  Strength-Trained Athletes. J Strength Cond Res. 2025;39(5):579-586.
+  PMID 40030076, doi:10.1519/JSC.0000000000005071.** — Level 4: сгибатели локтя —
+  ключевой детерминант у армрестлеров; поддерживает объём/акцент на сгибателях.
+
+**Что это меняет:** новых медицинских чисел/дозировок нет; добавлены принципы
+методики (`arm-methodology.ts`) с уровнями доказательности и честными пометками
+«практика/эвристика» там, где прямых данных по армрестлингу нет.

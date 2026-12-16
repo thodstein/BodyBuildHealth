@@ -217,9 +217,16 @@ function loadModeForExercise(e: {
   return 'tool';
 }
 
-/** Вес в кг имеет смысл только для внешнего отягощения/инструмента. */
+/**
+ * Вес в кг имеет смысл для внешнего отягощения/инструмента.
+ * 28.11.2026 было→стало: изометрия на блоке/снаряде (например, side_hold_iso_pulley,
+ * equipment cable) помечается loadMode='isometric', но MEV-floor/инъекции уже считают
+ * её external и сохраняют кг. Билдер исключал isometric из внешней нагрузки и обнулял
+ * вес — одинаковая нагрузка получала 0 кг в ядре и килограммы после добивки.
+ * bodyweight/band по-прежнему без кг (loadModeForExercise ставит их ДО iso-проверки).
+ */
 function hasExternalLoad(mode: ArmExercise['loadMode']): boolean {
-  return mode === 'tool' || mode === 'external' || mode == null;
+  return mode === 'tool' || mode === 'external' || mode === 'isometric' || mode == null;
 }
 
 /** P2: снаряд платформы → приоритетные упражнения (gripImplement теперь влияет на план). */
@@ -1496,9 +1503,9 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
           }
         }
         const injuryWeightFactor = armInjuryWeightFactor(injuries, mus);
-        // 26.10.2026: вес только для внешнего отягощения. Резина/свой вес/
-        // изометрия не измеряются килограммами на грифе — иначе «внутренняя
-        // ротация на резине» печаталась как 54.5 кг (BW×0.68).
+        // 26.10.2026: вес только для внешнего отягощения. Резина/свой вес не
+        // измеряются килограммами на грифе — иначе «внутренняя ротация на резине»
+        // печаталась как 54.5 кг (BW×0.68). Внешняя изометрия (блок/снаряд) кг сохраняет.
         const wgtBase = hasExternalLoad(loadMode)
           ? weightForMuscle(mus, effectiveWorkMax, pct) * injuryWeightFactor
           : 0;
@@ -1633,8 +1640,8 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
           markDegraded('проверка workMax недоступна — вес отмечен как ориентир');
         }
         // Нет килограммов у внешней нагрузки (workMax не задан) — пометка «вес ориентир».
-        // Для резины/своего веса/изометрии кг не предусмотрены: отдельная честная
-        // строка «по RIR», иначе «задайте workMax» врёт про такой снаряд.
+        // Для резины/своего веса кг не предусмотрены: отдельная честная строка
+        // «по RIR», иначе «задайте workMax» врёт про такой снаряд.
         const noKg = !hasExternalLoad(loadMode);
         if (!noKg && workSets.every((x) => !(Number(x.weight) > 0))) {
           wEstimated = !(crossMesoWorkMax && crossMesoWorkMax[mus] != null);

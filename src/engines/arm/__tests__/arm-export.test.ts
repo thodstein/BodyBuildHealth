@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { buildArmPlan } from '../arm-builder.engine';
 import { finalizeArmPlan } from '../arm-finalize.engine';
 import { PLATFORM_WR } from '../arm-platform.engine';
+import { armExerciseWhy } from '../arm-exercise-why';
+import { ARM_METHODOLOGY_PRINCIPLES } from '../arm-methodology';
 import {
   armPlanExportBlockReasons,
   ArmPlanExportBlockedError,
@@ -115,6 +117,60 @@ describe('arm-export', () => {
     expect(html).toContain('фаза срыва: Протяжка');
     expect(html).not.toContain('<script>alert(1)</script>');
     expect(html).toContain('&lt;script&gt;');
+  });
+
+  it('print: why/mistakes упражнения и раздел «Методика» с источниками', () => {
+    const html = buildArmPrintHtml(plan);
+    const esc = (s: string) =>
+      String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const allEx = plan.weeks.flatMap((w: any) => w.sessions.flatMap((s: any) => s.exercises.map((e: any) => e)));
+    const ex = allEx.find((e: any) => e?.exerciseId && armExerciseWhy(String(e.exerciseId)));
+    expect(ex, 'упражнение плана с exerciseId из каталога ARM').toBeTruthy();
+    const why = armExerciseWhy(String(ex.exerciseId))!;
+    expect(html).toContain(esc(why.what));
+    expect(html).toContain(esc(why.why));
+    expect(html).toContain(esc(why.mistakes));
+    expect(html).toContain('Методика');
+    const principle = ARM_METHODOLOGY_PRINCIPLES[0];
+    expect(html).toContain(esc(principle.title));
+    expect(html).toContain(esc(principle.text));
+    expect(html).toContain(esc(principle.source));
+    expect(html).toContain(esc(principle.level));
+  });
+
+  it('print: текст плана/упражнения экранируется — нет неэкранированного <script>', () => {
+    const baseEx = plan.weeks[0].sessions[0].exercises[0];
+    const injected: any = {
+      ...plan,
+      pattern: { ...plan.pattern, name: 'План<script>alert(1)</script>' },
+      rationale: ['<script>alert(4)</script>'],
+      weeks: [
+        {
+          ...plan.weeks[0],
+          sessions: [
+            {
+              ...plan.weeks[0].sessions[0],
+              exercises: [
+                {
+                  ...baseEx,
+                  name: 'Упр<script>alert(2)</script>',
+                  comment: '<img src=x onerror=alert(3)>',
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const html = buildArmPrintHtml(injected);
+    expect(html).not.toContain('<script>alert(1)</script>');
+    expect(html).not.toContain('<script>alert(2)</script>');
+    expect(html).not.toContain('<script>alert(4)</script>');
+    expect(html).not.toContain('<img src=x onerror=alert(3)>');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).toContain('&lt;script&gt;alert(2)&lt;/script&gt;');
+    // собственный скрипт печати остаётся единственным <script>
+    expect(html).toContain('window.onload=()=>window.print()');
   });
 
   it('blocked-план не экспортируется ни в print, ни в ICS', () => {
