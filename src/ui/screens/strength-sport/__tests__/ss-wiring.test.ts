@@ -118,4 +118,32 @@ describe('PlanView: правки упражнений и сетов реальн
     expect(setsBlock).toContain('data-ss="set-row"');
     expect(count(setsBlock, 'onUpdateSet(')).toBeGreaterThanOrEqual(3);
   });
+
+  it('волна 7: 6 контентных карточек смонтированы в plan/quality, свёрнуты, sm-* скрыты для ТА', () => {
+    for (const host of [
+      'ta-rules-pro-host',
+      'sm-event-book-host',
+      'sm-cue-pack-host',
+      'glossary-pro-host',
+      'methodology-guide-host',
+      'cycles-guide-host',
+    ]) {
+      expect(CTOR).toContain(`data-ss="${host}"`);
+    }
+    const cards = [
+      'StrengthGlossaryProCard',
+      'StrengthMethodologyGuideCard',
+      'StrengthCyclesGuideCard',
+      'StrengthTaRulesCard',
+      'StrengthSmEventPlaybookCard',
+      'StrengthSmCuePackCard',
+    ];
+    for (const card of cards) {
+      expect(CTOR).toContain(`import { ${card} } from './${card}'`);
+      expect(CTOR).toContain(`<${card} defaultOpen={false} />`);
+    }
+    const smBlock = between(CTOR, "{(plan?.mode ?? mode) !== 'weightlifting' && (", '</>');
+    expect(smBlock).toContain('<StrengthSmEventPlaybookCard defaultOpen={false} />');
+    expect(smBlock).toContain('<StrengthSmCuePackCard defaultOpen={false} />');
+  });
 });

@@ -9,6 +9,15 @@
 > «ориентир, не диагноз», без выдуманных PMID); добавлены `listAllInstructionSummaries()` (99) и
 > `searchInstructionIds(query)` (ё→е, AND по словам, RU-синонимы), а в `StrengthTechniqueCard.tsx` — поиск по всем 99 id,
 > секции профиля (`technique-stretch|peak|mmc|tempo|order|progression`) и статус поиска (role=status).
+>
+> **Волна 7 (2026-12-17, наполнение богаче BB-Auto):** `StrengthSmEventPlaybookCard` (38 ивентов — сетап/шаги/cue/ошибки/прогрессия/
+> безопасность/регламент), `StrengthTaRulesCard` (IWF Rules Pro — 8 секций/32 пункта из проверенных констант репо),
+> `StrengthMethodologyGuideCard` (10 разделов/36 пунктов + все 9 evidence-тегов), `StrengthCyclesGuideCard` (32 цикла,
+> источники 26 explicit/6 not_stated, сравнение), `StrengthSmCuePackCard` (18 тегов ошибок + 6 фазовых гайдов из
+> `SM_CORRECTIVES`/`SM_BIOMECH`), `StrengthGlossaryProCard` (53 термина + 10 FAQ в 4 категориях). Доки:
+> `docs/TA-CONTENT-SM-EVENT-PLAYBOOK-2026-12.md`, `TA-CONTENT-IWF-RULES-2026-12.md`, `TA-CONTENT-METHODOLOGY-GUIDE-2026-12.md`,
+> `TA-CONTENT-CYCLES-GUIDE-2026-12.md`, `TA-CONTENT-SM-CUE-PACK-2026-12.md`, `TA-CONTENT-GLOSSARY-PRO-2026-12.md`;
+> новые PMID не добавлялись, Robi/BVDG/рекорды — «нет данных».
 
 ## 1. Что есть у BB-Auto и чего не было у ТА/стронга
 

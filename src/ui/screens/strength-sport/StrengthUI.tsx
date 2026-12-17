@@ -217,6 +217,8 @@ export const SectionCard: React.FC<{
   hint?: string;
   children: React.ReactNode;
   collapsible?: boolean;
+  /** Волна 7: не монтировать тело до первого раскрытия (для тяжёлых свёрнутых карточек). */
+  lazyBody?: boolean;
   defaultOpen?: boolean;
   summary?: React.ReactNode;
   status?: 'ok' | 'warn';
@@ -231,11 +233,18 @@ export const SectionCard: React.FC<{
   hint,
   children,
   collapsible,
+  lazyBody,
   defaultOpen,
   summary,
   status,
 }) => {
   const [open, setOpen] = React.useState(defaultOpen ?? true);
+  const [hasOpened, setHasOpened] = React.useState<boolean>(open);
+  const toggleOpen = () => {
+    const next = !open;
+    setOpen(next);
+    if (next) setHasOpened(true);
+  };
   const parentTitle = React.useContext(PlannerNestedCardContext);
   const nested = parentTitle !== null;
   const ownTitle = plannerTitleText(title);
@@ -342,7 +351,7 @@ export const SectionCard: React.FC<{
           type="button"
           className="ss-sec-head"
           aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
+          onClick={toggleOpen}
           style={{
             width: '100%',
             background: 'none',
@@ -386,44 +395,46 @@ export const SectionCard: React.FC<{
           {summary}
         </div>
       )}
-      <div
-        className="ss-sec-body"
-        data-open={open}
-        {...(!open ? ({ inert: '' } as any) : {})}
-        style={
-          collapsible
-            ? {
-                display: 'grid',
-                gridTemplateRows: open ? '1fr' : '0fr',
-                opacity: open ? 1 : 0,
-                transition: 'grid-template-rows 0.28s ease, opacity 0.2s ease',
-                marginTop: open && hasHead ? 8 : 0,
-              }
-            : { marginTop: hasHead ? 8 : 0 }
-        }
-      >
-        <div style={collapsible ? { minHeight: 0, overflow: 'hidden' } : undefined}>
-          <PlannerNestedCardContext.Provider value={ownTitle || parentTitle || ''}>
-            {children}
-          </PlannerNestedCardContext.Provider>
-          {hint && (
-            <div
-              style={{
-                ...HINT,
-                background: 'rgba(0,0,0,0.18)',
-                border: '1px solid rgba(255,255,255,0.08)',
-                borderRadius: 10,
-                padding: '8px 10px',
-                fontSize: 10.5,
-                lineHeight: 1.45,
-                marginTop: 8,
-              }}
-            >
-              {hint}
-            </div>
-          )}
+      {lazyBody && collapsible && !hasOpened ? null : (
+        <div
+          className="ss-sec-body"
+          data-open={open}
+          {...(!open ? ({ inert: '' } as any) : {})}
+          style={
+            collapsible
+              ? {
+                  display: 'grid',
+                  gridTemplateRows: open ? '1fr' : '0fr',
+                  opacity: open ? 1 : 0,
+                  transition: 'grid-template-rows 0.28s ease, opacity 0.2s ease',
+                  marginTop: open && hasHead ? 8 : 0,
+                }
+              : { marginTop: hasHead ? 8 : 0 }
+          }
+        >
+          <div style={collapsible ? { minHeight: 0, overflow: 'hidden' } : undefined}>
+            <PlannerNestedCardContext.Provider value={ownTitle || parentTitle || ''}>
+              {children}
+            </PlannerNestedCardContext.Provider>
+            {hint && (
+              <div
+                style={{
+                  ...HINT,
+                  background: 'rgba(0,0,0,0.18)',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  borderRadius: 10,
+                  padding: '8px 10px',
+                  fontSize: 10.5,
+                  lineHeight: 1.45,
+                  marginTop: 8,
+                }}
+              >
+                {hint}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 };

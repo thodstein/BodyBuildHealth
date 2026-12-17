@@ -1,8 +1,8 @@
 # Паритет ТА-планировщика с BB-Auto (анализ и план) — 2026-12-15
 
-> **Обновление 2026-12-17 (после волн P0–P6; актуальные цифры и статус — здесь, таблицы ниже исторические на 15.12):**
-> движковых модулей SS **158** (BB 154), engine-тестов **153** (BB 340), UI-файлов strength-sport **24** (19 `.tsx` + 5 `.ts`),
-> UI-тестов **63** (BB TrainingScreen_parts 311, из них bb-* 54), полный прогон зоны **216 файлов / 2515 тестов**,
+> **Обновление 2026-12-17 (после волн P0–P7; актуальные цифры и статус — здесь, таблицы ниже исторические на 15.12):**
+> движковых модулей SS **164** (BB 154), engine-тестов **159** (BB 340), UI-файлов strength-sport **30** (25 `.tsx` + 5 `.ts`),
+> UI-тестов **69** (BB TrainingScreen_parts 311, из них bb-* 54), полный прогон зоны **228 файлов / 2644 тестов**,
 > полный `tsc --noEmit` exit 0, Playwright-смоук `e2e/ta-planner-smoke.mjs` в CI, `test:ta` + CI-шаг «Run TA/Strong planner
 > regression tests». Закрыты: APK-safe выдача через `core/apk-share` + SS-блок 7e в `check-apk-markers.mjs`; контент
 > техники/why/методики/cue (99/99/9/28) и инструкции 99 id; черновик+шаг визарда и `resolveSsOpenStep`; «🔄 Начать заново»,
@@ -13,9 +13,12 @@
 > `docs/TA-PLANNER-AUDIT-ROUND2-2026-12.md` (§4a). Волна 6 закрыла остаток аудита-раунда 2: undo/redo правок плана в
 > PlanView, сдвиг дат ±1д/±1н, прогресс-бары и сравнение недель; autofix готовности, Quick-start/Базовый-PRO, сравнение
 > вариантов в библиотеке; stretch/peak/MMC/tempo/order/progression и поиск по 99 id в карточке техники; единый
-> `StrengthExportActions` для export+PlanView; словарь терминов/FAQ (37+8); guard 7e-SS на сами хабы. Вне паритета/по
-> источнику: `i18n` — как и BB-Auto (RU-only); Robi/BVDG/официальные рекорды — «нет данных»; CV/облако-коучинг/LLM —
-> осознанно вне.
+> `StrengthExportActions` для export+PlanView; словарь терминов/FAQ (37+8); guard 7e-SS на сами хабы. Волна 7 —
+> контентное наполнение богаче BB-Auto: Strongman Event Playbook (38 ивентов), IWF Rules Pro (8 секций/32 пункта),
+> Methodology Guide (36 пунктов + все 9 evidence-тегов), Cycles Guide (32 цикла/источники/сравнение), Strongman
+> Cue/Drill Pack (18 тегов + 6 фазовых гайдов), Glossary PRO (53 термина + 10 FAQ); 6 новых доков
+> `docs/TA-CONTENT-*-2026-12.md`. Вне паритета/по источнику: `i18n` — как и BB-Auto (RU-only); Robi/BVDG/официальные
+> рекорды — «нет данных»; CV/облако-коучинг/LLM — осознанно вне.
 
 ## 1. Метод и цифры (на 2026-12-15, исторические)
 
@@ -24,9 +27,9 @@
 
 | Метрика | BB-Auto | ТА/стронг |
 |---|---|---|
-| Engine-модулей (.ts) | 154 | 158 (на 2026-12-17; на 15.12 было 145) |
-| Engine-тестов (файлов) | 340 | 153 (на 2026-12-17; было 125) |
-| UI-тестов TrainingScreen_parts (файлов) | 311 (bb-* 54; было 264) | 63 (в strength-sport; было 36) |
+| Engine-модулей (.ts) | 154 | 164 (на 2026-12-17; на 15.12 было 145) |
+| Engine-тестов (файлов) | 340 | 159 (на 2026-12-17; было 125) |
+| UI-тестов TrainingScreen_parts (файлов) | 311 (bb-* 54; было 264) | 69 (в strength-sport; было 36) |
 | Доков-аудитов | 27 (BB-AUTO-*, BB-*) | 10 TA-* + STRONG_TA_* (было 3) |
 | APK-controls guard | `bb-auto-apk-controls.test.ts` | не было → добавлен `ss-apk-controls.test.ts` |
 

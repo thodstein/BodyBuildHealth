@@ -1,0 +1,184 @@
+/**
+ * StrengthGlossaryProCard.tsx — расширенный глоссарий ТА/стронга (Волна 7):
+ * правила IWF, форматы/ивенты стронга, группы атлетов и уровни доказательности.
+ * Только статический образовательный контент приложения: без медицинских
+ * рекомендаций, дозировок и выдуманных нормативов.
+ */
+import React from 'react';
+import { ACCENT, INPUT, SectionCard, TEXT_3 } from './StrengthUI';
+import {
+  GLOSSARY_PRO_CATEGORIES,
+  GLOSSARY_PRO_FAQ,
+  GLOSSARY_PRO_TERMS,
+  searchGlossaryPro,
+} from '../../../engines/strength-sport/strength-sport-glossary-pro';
+
+const entryStyle: React.CSSProperties = {
+  border: '0.5px solid rgba(84,84,88,0.34)',
+  borderRadius: 12,
+  padding: '8px 10px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+  background: 'rgba(58,58,60,0.30)',
+};
+
+const cardStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  fontSize: 12,
+  color: '#fff',
+  lineHeight: 1.45,
+};
+
+const sourceStyle: React.CSSProperties = {
+  fontSize: 10,
+  color: TEXT_3,
+  lineHeight: 1.4,
+  opacity: 0.78,
+  overflowWrap: 'anywhere',
+};
+
+export interface StrengthGlossaryProCardProps {
+  /** Открыта ли карточка по умолчанию (глоссарий всегда можно свернуть/развернуть). */
+  defaultOpen?: boolean;
+}
+
+export const StrengthGlossaryProCard: React.FC<StrengthGlossaryProCardProps> = ({ defaultOpen = true }) => {
+  const [query, setQuery] = React.useState('');
+  const result = React.useMemo(() => searchGlossaryPro(query), [query]);
+
+  const groups = GLOSSARY_PRO_CATEGORIES.map((category) => ({
+    category,
+    terms: result.terms.filter((item) => item.category === category.id),
+    faq: result.faq.filter((item) => item.category === category.id),
+  })).filter((group) => group.terms.length > 0 || group.faq.length > 0);
+
+  return (
+    <div data-ss="glossary-pro">
+      <SectionCard
+        icon="📖"
+        title="Глоссарий PRO: правила, стронг, атлеты, доказательность"
+        subtitle="IWF · форматы/ивенты стронга · женщины/Masters/youth · уровни доказательности"
+        collapsible
+        lazyBody
+        defaultOpen={defaultOpen}
+        summary={`${GLOSSARY_PRO_TERMS.length} терминов · ${GLOSSARY_PRO_FAQ.length} вопросов FAQ`}
+      >
+        <div style={cardStyle}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: TEXT_3 }}>
+            Поиск по глоссарию PRO
+            <input
+              type="search"
+              data-ss="glossary-pro-search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Поиск по правилам, стронгу, атлетам, доказательности…"
+              aria-label="Поиск по глоссарию PRO"
+              style={{ ...INPUT, minHeight: 44, padding: '10px 12px', fontSize: 16 }}
+            />
+          </label>
+
+          <div
+            data-ss="glossary-pro-status"
+            role="status"
+            aria-live="polite"
+            style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}
+          >
+            Показано {result.terms.length} из {result.totalTerms} терминов и {result.faq.length} из {result.totalFaq}{' '}
+            вопросов FAQ
+          </div>
+
+          {result.isEmpty && (
+            <div data-ss="glossary-pro-empty" role="status" style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}>
+              Ничего не найдено — попробуйте другое слово или откройте FAQ.
+            </div>
+          )}
+
+          {!result.isEmpty &&
+            groups.map(({ category, terms, faq }) => (
+              <div
+                key={category.id}
+                data-glossary-pro-category={category.id}
+                style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+              >
+                <div
+                  data-glossary-pro-category-heading={category.id}
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    color: ACCENT,
+                    lineHeight: 1.3,
+                    letterSpacing: 0.02 * 12,
+                    paddingLeft: 8,
+                    borderLeft: `2px solid ${ACCENT}`,
+                  }}
+                >
+                  {category.label}
+                </div>
+                {terms.map((item) => (
+                  <div
+                    key={item.id}
+                    data-glossary-pro-term={item.id}
+                    data-glossary-pro-kind="term"
+                    data-glossary-pro-entry-category={item.category}
+                    style={entryStyle}
+                  >
+                    <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.3 }}>{item.term}</div>
+                    <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.5 }}>{item.definition}</div>
+                    {item.note && (
+                      <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.82 }}>{item.note}</div>
+                    )}
+                    {item.source && <div style={sourceStyle}>Источник: {item.source}</div>}
+                  </div>
+                ))}
+                {faq.map((item) => (
+                  <div
+                    key={item.id}
+                    data-glossary-pro-faq={item.id}
+                    data-glossary-pro-kind="faq"
+                    data-glossary-pro-entry-category={item.category}
+                    style={entryStyle}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.3 }}>
+                        {item.question}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          color: ACCENT,
+                          background: 'rgba(255,255,255,0.06)',
+                          border: '0.5px solid rgba(255,255,255,0.12)',
+                          borderRadius: 6,
+                          padding: '1px 6px',
+                        }}
+                      >
+                        FAQ
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.5 }}>{item.definition}</div>
+                    {item.note && (
+                      <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.82 }}>{item.note}</div>
+                    )}
+                    {item.source && <div style={sourceStyle}>Источник: {item.source}</div>}
+                  </div>
+                ))}
+              </div>
+            ))}
+
+          <div
+            data-ss="glossary-pro-disclaimer"
+            style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.85 }}
+          >
+            {
+              'Образовательный словарь приложения, не официальный документ федерации и не медицинская рекомендация; регламент конкретных соревнований задаёт организатор; при боли/травме — к специалисту.'
+            }
+          </div>
+        </div>
+      </SectionCard>
+    </div>
+  );
+};

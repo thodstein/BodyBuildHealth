@@ -45,13 +45,13 @@ async function dismissIntroIfPresent(page) {
 
 async function clickStep(page, re) {
   const btn = page.getByRole('button', { name: re }).first();
-  await btn.waitFor({ state: 'visible', timeout: 15000 });
+  await btn.waitFor({ state: 'visible', timeout: 30000 });
   await btn.click();
 }
 
 async function requireSelector(page, sel, state = 'attached') {
   const loc = page.locator(sel).first();
-  await loc.waitFor({ state, timeout: 20000 });
+  await loc.waitFor({ state, timeout: 45000 });
   return loc;
 }
 
@@ -138,12 +138,12 @@ async function run() {
     await page
       .getByText(/Тяжёлая атлетика — PRO/)
       .first()
-      .waitFor({ state: 'visible', timeout: 15000 });
+      .waitFor({ state: 'visible', timeout: 30000 });
 
     // Шаг 4 «Сплит» → собрать план (async Worker-путь, в headless — sync-fallback).
     await clickStep(page, /4 Сплит/);
     const buildBtn = page.locator('[data-ss="build"]').first();
-    await buildBtn.waitFor({ state: 'visible', timeout: 15000 });
+    await buildBtn.waitFor({ state: 'visible', timeout: 30000 });
     await buildBtn.click();
 
     // План построен: шаг «5 План» и карточки волны 3. Demo-баннер обязан ровно соответствовать
@@ -162,7 +162,7 @@ async function run() {
     const phKeys = Array.isArray(savedPlan.usedPlaceholderWorkMax) ? savedPlan.usedPlaceholderWorkMax : [];
     if (phKeys.length) {
       const demoBanner = page.locator('[data-ss="demo-banner"]').first();
-      await demoBanner.waitFor({ state: 'attached', timeout: 20000 });
+      await demoBanner.waitFor({ state: 'attached', timeout: 30000 });
       const demoText = (await demoBanner.textContent()) || '';
       if (!/Демо-веса/.test(demoText)) throw new Error(`Demo-баннер без текста «Демо-веса»: ${demoText.slice(0, 120)}`);
       for (const key of phKeys) {

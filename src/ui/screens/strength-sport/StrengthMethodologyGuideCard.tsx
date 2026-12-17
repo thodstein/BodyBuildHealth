@@ -1,0 +1,218 @@
+/**
+ * StrengthMethodologyGuideCard.tsx — справочник методики, периодизации и
+ * доказательности ТА/стронга (Волна 7).
+ *
+ * Только образовательный контент приложения: без медицинских рекомендаций и
+ * выдуманных нормативов; численные параметры — настройки/эвристики методики.
+ * Только kit-контролы (SectionCard + input[type=search]); без select/checkbox
+ * и нативных диалогов; тапы ≥44px.
+ */
+import React from 'react';
+import { ACCENT, INPUT, SectionCard, TEXT_3 } from './StrengthUI';
+import {
+  MG_EVIDENCE_ROWS,
+  MG_GUIDE_ITEMS,
+  MG_LEVEL_RU,
+  MG_SECTIONS,
+  searchMgEvidence,
+  searchMgGuide,
+  type MgEvidenceRow,
+  type MgGuideItem,
+} from '../../../engines/strength-sport/strength-sport-methodology-guide.engine';
+import { EVIDENCE_LEVEL_RU } from '../../../engines/strength-sport/strength-sport-evidence';
+
+export interface StrengthMethodologyGuideCardProps {
+  /** Открыта ли карточка по умолчанию (её всегда можно свернуть/развернуть). */
+  defaultOpen?: boolean;
+}
+
+const cardStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  fontSize: 12,
+  color: '#fff',
+  lineHeight: 1.45,
+};
+
+const sectionGroupStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 6,
+};
+
+const headingStyle: React.CSSProperties = {
+  fontSize: 12,
+  fontWeight: 800,
+  color: ACCENT,
+  lineHeight: 1.3,
+  letterSpacing: 0.02 * 12,
+  paddingLeft: 8,
+  borderLeft: `2px solid ${ACCENT}`,
+};
+
+const entryStyle: React.CSSProperties = {
+  border: '0.5px solid rgba(84,84,88,0.34)',
+  borderRadius: 12,
+  padding: '8px 10px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+  background: 'rgba(58,58,60,0.30)',
+};
+
+const levelChipStyle: React.CSSProperties = {
+  fontSize: 10,
+  fontWeight: 700,
+  color: ACCENT,
+  background: 'rgba(0,230,138,0.12)',
+  border: '0.5px solid rgba(0,230,138,0.24)',
+  borderRadius: 6,
+  padding: '1px 6px',
+  whiteSpace: 'nowrap',
+};
+
+function levelLabel(item: MgGuideItem): string | null {
+  return item.level ? MG_LEVEL_RU[item.level] : null;
+}
+
+function evidenceLevelLabel(row: MgEvidenceRow): string {
+  return row.levelText || EVIDENCE_LEVEL_RU[row.level];
+}
+
+export const StrengthMethodologyGuideCard: React.FC<StrengthMethodologyGuideCardProps> = ({ defaultOpen = true }) => {
+  const [query, setQuery] = React.useState('');
+  const trimmedQuery = query.trim();
+
+  const filteredItems = React.useMemo(
+    () => (trimmedQuery ? searchMgGuide(query) : MG_GUIDE_ITEMS),
+    [query, trimmedQuery],
+  );
+  const filteredEvidence = React.useMemo(
+    () => (trimmedQuery ? searchMgEvidence(query) : MG_EVIDENCE_ROWS),
+    [query, trimmedQuery],
+  );
+
+  const groups = MG_SECTIONS.map((section) => ({
+    section,
+    items: filteredItems.filter((item) => item.section === section.id),
+  })).filter((group) => group.items.length > 0);
+
+  const isEmpty = filteredItems.length === 0 && filteredEvidence.length === 0;
+
+  return (
+    <div data-ss="methodology-guide">
+      <SectionCard
+        icon="📚"
+        title="Методика и доказательность — PRO"
+        subtitle="периодизация · тейпер · попытки · авторегуляция · 6 уровней · 9 тегов доказательности"
+        collapsible
+        lazyBody
+        defaultOpen={defaultOpen}
+        summary={`${MG_GUIDE_ITEMS.length} пунктов · ${MG_EVIDENCE_ROWS.length} тегов доказательности · ${MG_SECTIONS.length} разделов`}
+      >
+        <div style={cardStyle}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: TEXT_3 }}>
+            Поиск по методике и доказательности
+            <input
+              type="search"
+              data-ss="methodology-guide-search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Поиск: тейпер, попытки, HRV, RPE…"
+              aria-label="Поиск по методике и доказательности"
+              style={{ ...INPUT, minHeight: 44, padding: '10px 12px', fontSize: 16 }}
+            />
+          </label>
+
+          <div
+            data-ss="methodology-guide-status"
+            role="status"
+            aria-live="polite"
+            style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}
+          >
+            Показано {filteredItems.length} из {MG_GUIDE_ITEMS.length} пунктов · {filteredEvidence.length} из{' '}
+            {MG_EVIDENCE_ROWS.length} тегов доказательности
+          </div>
+
+          {isEmpty && (
+            <div
+              data-ss="methodology-guide-empty"
+              role="status"
+              style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}
+            >
+              Ничего не найдено — попробуйте другое слово или очистите поиск.
+            </div>
+          )}
+
+          {groups.map(({ section, items }) => (
+            <div key={section.id} data-mg-section={section.id} style={sectionGroupStyle}>
+              <div data-mg-section-heading={section.id} style={headingStyle}>
+                {section.title}
+              </div>
+              {section.subtitle && (
+                <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.4 }}>{section.subtitle}</div>
+              )}
+              {items.map((item) => {
+                const lvl = levelLabel(item);
+                return (
+                  <div
+                    key={item.id}
+                    data-mg-item={item.id}
+                    data-mg-item-section={item.section}
+                    data-mg-level={item.level || 'none'}
+                    style={entryStyle}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.3 }}>
+                        {item.title}
+                      </span>
+                      {lvl && <span style={levelChipStyle}>{lvl}</span>}
+                    </div>
+                    <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.5 }}>{item.body}</div>
+                    <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.85 }}>
+                      Источник: {item.source}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+
+          {filteredEvidence.length > 0 && (
+            <div
+              data-ss="methodology-guide-evidence"
+              style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}
+            >
+              <div style={{ fontSize: 12, fontWeight: 800, color: ACCENT, lineHeight: 1.3 }}>
+                Реестр доказательности ({MG_EVIDENCE_ROWS.length} тегов)
+              </div>
+              {filteredEvidence.map((row) => (
+                <div key={row.id} data-mg-evidence={row.id} data-mg-level={row.level} style={entryStyle}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.3 }}>{row.label}</span>
+                    <span style={levelChipStyle}>{evidenceLevelLabel(row)}</span>
+                  </div>
+                  <div style={{ fontSize: 11.5, color: '#fff', lineHeight: 1.5 }}>{row.text}</div>
+                  <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 }}>
+                    {row.pmids.map((p) => `PMID ${p}`).join(' · ')}
+                  </div>
+                  <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.9 }}>{row.honesty}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div
+            data-ss="methodology-guide-disclaimer"
+            style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.85 }}
+          >
+            {
+              'Методика — образовательный ориентир приложения: часть параметров — настройки/эвристики (РКИ в соревновательной ТА по большинству тем отсутствуют), не медицинская рекомендация.'
+            }
+          </div>
+        </div>
+      </SectionCard>
+    </div>
+  );
+};

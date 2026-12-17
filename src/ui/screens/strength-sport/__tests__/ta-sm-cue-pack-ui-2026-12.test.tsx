@@ -1,0 +1,220 @@
+/**
+ * ta-sm-cue-pack-ui-2026-12.test.tsx — UI Cue/Drill Pack стронга (Волна 7):
+ * 18 тегов + ≥4 фазовых гайда, поиск/статус/пустое состояние, причина/cue/
+ * дриллы/correctiveIds/источник, оговорка «не медицинская рекомендация»,
+ * kit-инпут ≥44px, без hostile-API/select/checkbox.
+ */
+import React from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { StrengthSmCuePackCard } from '../StrengthSmCuePackCard';
+import {
+  SM_CUE_PACK,
+  SM_CUE_PACK_DISCLAIMER,
+  SM_CUE_PACK_EVENT_GUIDES,
+} from '../../../../engines/strength-sport/strength-sport-sm-cue-pack.engine';
+
+const SOURCE = readFileSync(resolve(__dirname, '..', 'StrengthSmCuePackCard.tsx'), 'utf8');
+
+afterEach(() => {
+  cleanup();
+});
+
+function textOf(el: Element | null): string {
+  return (el?.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+describe('StrengthSmCuePackCard: структура и контент', () => {
+  it('рендер без пропсов: root data-ss, 18 тегов и ≥4 фазовых гайда, шапка/сворачивание', () => {
+    const { container } = render(<StrengthSmCuePackCard />);
+    expect(container.querySelector('[data-ss="sm-cue-pack"]')).toBeTruthy();
+    expect(container.querySelector('[data-ss="sm-cue-pack-tags"]')).toBeTruthy();
+    expect(container.querySelector('[data-ss="sm-cue-pack-event-guides"]')).toBeTruthy();
+    expect(SM_CUE_PACK.length).toBe(18);
+    expect(SM_CUE_PACK_EVENT_GUIDES.length).toBeGreaterThanOrEqual(4);
+
+    const tags = container.querySelectorAll('[data-sm-cue-tag]');
+    expect(tags.length).toBe(SM_CUE_PACK.length);
+    const guides = container.querySelectorAll('[data-sm-event-guide-id]');
+    expect(guides.length).toBe(SM_CUE_PACK_EVENT_GUIDES.length);
+    expect(guides.length).toBeGreaterThanOrEqual(4);
+
+    const text = container.textContent || '';
+    expect(text).toContain('Cue-пак стронга: ошибка → причина → cue → дрилл');
+    expect(text).toContain('18 тегов ошибок · коррекции · фазовые гайды ивентов');
+
+    const head = screen.getByRole('button', { name: /Cue-пак стронга/ });
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(head);
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect(textOf(container.querySelector('[data-ss="sm-cue-pack"]'))).toContain(
+      `${SM_CUE_PACK.length} тегов · ${SM_CUE_PACK_EVENT_GUIDES.length} фазовых гайдов`,
+    );
+    fireEvent.click(head);
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('в записи видны причина, cue, дриллы, correctiveIds, события/фазы и источник', () => {
+    const { container } = render(<StrengthSmCuePackCard />);
+    const entry = SM_CUE_PACK[0];
+    const el = container.querySelector(`[data-sm-cue-tag="${entry.tag}"]`) as HTMLElement | null;
+    expect(el).toBeTruthy();
+    const txt = textOf(el);
+    expect(txt).toContain(entry.label);
+    expect(txt).toContain('Причина:');
+    expect(txt).toContain(entry.cause);
+    expect(txt).toContain('Cue:');
+    expect(txt).toContain(entry.cue);
+    expect(txt).toContain('Дриллы:');
+    for (const drill of entry.drills) expect(txt).toContain(drill);
+    expect(txt).toContain('Источник:');
+    expect(txt).toContain(entry.source);
+    expect(txt).toContain('экспертное/методическое правило');
+    for (const ev of entry.events) expect(txt).toContain(ev);
+    for (const ph of entry.phases) {
+      const badge = el!.querySelector(`[data-sm-cue-phase="${ph}"]`) as HTMLElement | null;
+      expect(badge, `phase badge ${ph}`).toBeTruthy();
+      expect(textOf(badge).length).toBeGreaterThan(0);
+    }
+    const corr = el!.querySelector('[data-sm-cue-correctives]') as HTMLElement | null;
+    expect(corr).toBeTruthy();
+    for (const id of entry.correctiveIds) expect(textOf(corr)).toContain(id);
+  });
+
+  it('в фазовом гайде видны title/cues/mistakes/drills/source', () => {
+    const { container } = render(<StrengthSmCuePackCard />);
+    const guide = SM_CUE_PACK_EVENT_GUIDES[0];
+    const el = container.querySelector(`[data-sm-event-guide-id="${guide.id}"]`) as HTMLElement | null;
+    expect(el).toBeTruthy();
+    const txt = textOf(el);
+    expect(txt).toContain(guide.title);
+    expect(txt).toContain(guide.event);
+    expect(txt).toContain(guide.cues[0]);
+    expect(txt).toContain(guide.mistakes[0]);
+    expect(txt).toContain(guide.drills[0]);
+    expect(txt).toContain(guide.source);
+    expect(txt).toContain('Ошибки:');
+    expect(txt).toContain('Cue:');
+    expect(txt).toContain('Дриллы:');
+    expect(txt).toContain('Источник:');
+  });
+
+  it('оговорка «не медицинская рекомендация» на месте', () => {
+    const { container } = render(<StrengthSmCuePackCard />);
+    expect(container.textContent).toContain('не медицинская рекомендация');
+    expect(textOf(container.querySelector('[data-ss="sm-cue-pack-disclaimer"]'))).toBe(SM_CUE_PACK_DISCLAIMER);
+  });
+});
+
+describe('StrengthSmCuePackCard: поиск', () => {
+  it('запрос только к фазовому гайду: 0 тегов, 1 гайд, пустое состояние не показывается', () => {
+    const { container } = render(<StrengthSmCuePackCard />);
+    const input = container.querySelector('[data-ss="sm-cue-pack-search"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'yoke_walk_turn' } });
+    expect(container.querySelectorAll('[data-sm-cue-tag]').length).toBe(0);
+    expect(container.querySelectorAll('[data-sm-event-guide-id]').length).toBe(1);
+    expect(container.querySelector('[data-ss="sm-cue-pack-empty"]')).toBeNull();
+    expect(textOf(container.querySelector('[data-ss="sm-cue-pack-guides-status"]'))).toBe(
+      `Гайдов: 1 из ${SM_CUE_PACK_EVENT_GUIDES.length}`,
+    );
+    expect(textOf(container.querySelector('[data-ss="sm-cue-pack-status"]'))).toBe(
+      `Показано 0 из ${SM_CUE_PACK.length} записей`,
+    );
+  });
+
+  it('фильтрует по «йок»/«камень»/«log», обновляет статус, zzzz → пустое состояние и возврат', () => {
+    const { container } = render(<StrengthSmCuePackCard />);
+    const input = container.querySelector('[data-ss="sm-cue-pack-search"]') as HTMLInputElement | null;
+    expect(input).toBeTruthy();
+    expect(input!.getAttribute('type')).toBe('search');
+    expect(input!.getAttribute('aria-label')).toBe('Поиск по ошибкам и cue стронга');
+
+    const status = () => container.querySelector('[data-ss="sm-cue-pack-status"]') as HTMLElement;
+    expect(status().getAttribute('role')).toBe('status');
+    expect(status().getAttribute('aria-live')).toBe('polite');
+    expect(textOf(status())).toBe(`Показано ${SM_CUE_PACK.length} из ${SM_CUE_PACK.length} записей`);
+    expect(container.querySelector('[data-ss="sm-cue-pack-empty"]')).toBeNull();
+
+    fireEvent.change(input!, { target: { value: 'йок' } });
+    const yokeTags = Array.from(container.querySelectorAll('[data-sm-cue-tag]')).map((el) =>
+      el.getAttribute('data-sm-cue-tag'),
+    );
+    expect(yokeTags.length).toBeGreaterThan(0);
+    expect(yokeTags.length).toBeLessThan(SM_CUE_PACK.length);
+    expect(yokeTags).toContain('sway');
+    expect(textOf(status())).toBe(`Показано ${yokeTags.length} из ${SM_CUE_PACK.length} записей`);
+    expect(container.querySelector('[data-ss="sm-cue-pack-empty"]')).toBeNull();
+    expect(container.querySelectorAll('[data-sm-event-guide-id]').length).toBeGreaterThan(0);
+
+    fireEvent.change(input!, { target: { value: 'камень' } });
+    const stoneTags = Array.from(container.querySelectorAll('[data-sm-cue-tag]')).map((el) =>
+      el.getAttribute('data-sm-cue-tag'),
+    );
+    expect(stoneTags.length).toBeGreaterThan(0);
+    expect(stoneTags).toContain('lap_skip');
+    expect(textOf(status())).toBe(`Показано ${stoneTags.length} из ${SM_CUE_PACK.length} записей`);
+
+    fireEvent.change(input!, { target: { value: 'log' } });
+    const logTags = Array.from(container.querySelectorAll('[data-sm-cue-tag]')).map((el) =>
+      el.getAttribute('data-sm-cue-tag'),
+    );
+    expect(logTags.length).toBeGreaterThan(0);
+    expect(logTags).toContain('dip_forward');
+    expect(textOf(status())).toBe(`Показано ${logTags.length} из ${SM_CUE_PACK.length} записей`);
+
+    fireEvent.change(input!, { target: { value: 'zzzz' } });
+    expect(container.querySelectorAll('[data-sm-cue-tag]').length).toBe(0);
+    expect(container.querySelectorAll('[data-sm-event-guide-id]').length).toBe(0);
+    const empty = container.querySelector('[data-ss="sm-cue-pack-empty"]') as HTMLElement | null;
+    expect(empty).toBeTruthy();
+    expect(empty!.getAttribute('role')).toBe('status');
+    expect(textOf(empty)).toContain('Ничего не найдено');
+    expect(textOf(status())).toBe(`Показано 0 из ${SM_CUE_PACK.length} записей`);
+
+    fireEvent.change(input!, { target: { value: '   ' } });
+    expect(container.querySelectorAll('[data-sm-cue-tag]').length).toBe(SM_CUE_PACK.length);
+    expect(container.querySelectorAll('[data-sm-event-guide-id]').length).toBe(SM_CUE_PACK_EVENT_GUIDES.length);
+    expect(container.querySelector('[data-ss="sm-cue-pack-empty"]')).toBeNull();
+    expect(textOf(status())).toBe(`Показано ${SM_CUE_PACK.length} из ${SM_CUE_PACK.length} записей`);
+  });
+});
+
+describe('StrengthSmCuePackCard: APK-контракт', () => {
+  it('без hostile-API и голых select/checkbox', () => {
+    expect(SOURCE).not.toMatch(/<select[\s>]/);
+    expect(SOURCE).not.toMatch(/type=["']checkbox["']/);
+    expect(SOURCE).not.toMatch(/window\.confirm/);
+    expect(SOURCE).not.toMatch(/window\.open/);
+    expect(SOURCE).not.toMatch(/window\.print/);
+    expect(SOURCE).not.toMatch(/a\.download\s*=/);
+    expect(SOURCE).not.toMatch(/<a[^>]+\bdownload\b/);
+    expect(SOURCE).not.toMatch(/navigator\.clipboard/);
+
+    const { container } = render(<StrengthSmCuePackCard />);
+    expect(container.querySelector('select')).toBeNull();
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+  });
+
+  it('поиск и тап-цели ≥44px, fontSize поиска ≥16, статус/пустое role=status', () => {
+    const { container } = render(<StrengthSmCuePackCard />);
+    const input = container.querySelector('[data-ss="sm-cue-pack-search"]') as HTMLInputElement;
+    expect(parseFloat(input.style.minHeight)).toBeGreaterThanOrEqual(44);
+    expect(parseFloat(input.style.fontSize)).toBeGreaterThanOrEqual(16);
+    expect(input.style.width).toBe('100%');
+
+    const targets = Array.from(container.querySelectorAll<HTMLElement>('button, input'));
+    expect(targets.length).toBeGreaterThan(0);
+    for (const t of targets) {
+      expect(parseFloat(t.style.minHeight || '0'), `tap target ${t.tagName}`).toBeGreaterThanOrEqual(44);
+    }
+
+    const status = container.querySelector('[data-ss="sm-cue-pack-status"]') as HTMLElement;
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    fireEvent.change(input, { target: { value: 'zzzz' } });
+    const empty = container.querySelector('[data-ss="sm-cue-pack-empty"]') as HTMLElement | null;
+    expect(empty?.getAttribute('role')).toBe('status');
+  });
+});

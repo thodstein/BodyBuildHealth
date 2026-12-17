@@ -205,14 +205,63 @@ Prettier по изменённым/новым файлам зоны и дока�
 
 ---
 
+## 4b. Волна 7 — контентное наполнение богаче BB-Auto (2026-12-17)
+
+1. **Strongman Event Playbook:** новый `strength-sport-sm-event-playbook.engine.ts` (`SM_EVENT_PLAYBOOK` на все 38
+   ивентов `EVENT_META`: 14 полей — класс/формат/снаряды/сетап/шаги/cue/ошибки/прогрессия/безопасность/регламент/
+   источник/evidence; 36 expert + 2 heuristic) + `StrengthSmEventPlaybookCard` (`data-ss="sm-event-book"`, поиск,
+   статус, секции `data-sm-event-section`, дисклеймер «не регламент контеста»); тесты 17; док
+   `docs/TA-CONTENT-SM-EVENT-PLAYBOOK-2026-12.md`.
+2. **IWF Rules Pro:** `strength-sport-ta-rules.engine.ts` (8 секций / 32 пункта: категории, попытки 3+3/1 кг/+1 кг/20-кг
+   правило, таймеры/2 изменения/30 с, взвешивание, Sinclair/GAMX, диски/гриф/замки, границы «нет данных»; ключевые
+   числа импортированы/сверены с константами движков) + `StrengthTaRulesCard` (`data-ss="ta-rules-pro"`); тесты 25;
+   док `docs/TA-CONTENT-IWF-RULES-2026-12.md`.
+3. **Methodology Guide + реестр доказательности:** `strength-sport-methodology-guide.engine.ts` (10 разделов, 36
+   пунктов, `MG_EVIDENCE_ROWS` — все 9 тегов `strength-sport-evidence.ts` с программной сверкой PMID/уровней/текстов)
+   + `StrengthMethodologyGuideCard` (`data-ss="methodology-guide"`); тесты 20; док
+   `docs/TA-CONTENT-METHODOLOGY-GUIDE-2026-12.md`.
+4. **Cycles Guide:** `strength-sport-cycles-guide.engine.ts` (все 32 цикла: 14 ТА / 14 стронг / 4 гибрид, 250 недель;
+   26 explicit / 6 not_stated источников из шапок файлов; фильтры/поиск/сравнение 2 циклов) +
+   `StrengthCyclesGuideCard` (`data-ss="cycles-guide"`); тесты 29; док `docs/TA-CONTENT-CYCLES-GUIDE-2026-12.md`.
+5. **Strongman Cue/Drill Pack:** `strength-sport-sm-cue-pack.engine.ts` (`SM_CUE_PACK` — все 18 тегов
+   `SM_ERROR_TAG_RU` из `SM_CORRECTIVES`/`SM_BIOMECH` с correctiveIds/драми/источником + 6 ивент-фазовых гайдов) +
+   `StrengthSmCuePackCard` (`data-ss="sm-cue-pack"`); тесты 17; док `docs/TA-CONTENT-SM-CUE-PACK-2026-12.md`.
+6. **Glossary PRO:** `strength-sport-glossary-pro.ts` (53 новых термина + 10 FAQ в 4 категориях: правила IWF,
+   стронг-ивенты/форматы, группы атлетов, доказательность; id не пересекаются с `StrengthGlossaryCard`) +
+   `StrengthGlossaryProCard` (`data-ss="glossary-pro"`); тесты 20; док `docs/TA-CONTENT-GLOSSARY-PRO-2026-12.md`.
+7. **Монтаж/CI/доки:** `StrengthTaRulesCard` и (для стронга/гибрида) `StrengthSmEventPlaybookCard`/
+   `StrengthSmCuePackCard` смонтированы в шаге «План» (свёрнуты); `StrengthGlossaryProCard`,
+   `StrengthMethodologyGuideCard`, `StrengthCyclesGuideCard` — в шаге «Качество» рядом с `glossary-host` (свёрнуты);
+   CI-шаг «Run TA/Strong planner regression tests» дополнен 12 тестами (39 файлов в шаге); обновлены `TA-PLANNER-*`,
+   `TA-CONTENT-METHODOLOGY-2026-12.md`.
+
+7. **Фикс-раунд по независимому ревью волны 7:** подзаголовок Methodology Guide исправлен на «6 уровней · 9 тегов
+   доказательности»; в Cycles Guide добавлены фильтры периода/недель/оборудования (kit-чипы, сверены с
+   `filterCyclesGuide`); текст фаз методики приведён к фактическому `buildPhaseDistribution` (5/4/1 и 3/3/2/3/1, без
+   устаревших процентов), тейпер — к `TAPER_CESSATION_DAYS`/«не по фиксированным 4 дням», OHS уточнён как «OHS/присед»;
+   Cue Pack считает пустое состояние с учётом фазовых гайдов и получил отдельный счётчик; `getCyclesGuide`/
+   `compareCyclesGuide` возвращают копии; поиск Glossary PRO — AND по токенам; `SectionCard.lazyBody` не монтирует
+   тела 6 новых тяжёлых карточек до первого раскрытия; source-guard монтажа 6 карточек в `ss-wiring`; обновлены
+   устаревшие абзацы 5 новых доков; e2e-таймауты холодного dev подняты (без ослабления проверок).
+
+**Проверки (финальный снапшот волны 7):** `vitest run src/engines/strength-sport src/ui/screens/strength-sport` —
+**228 файлов / 2644 теста passed**, exit 0; `npm run type-check` — exit 0; `npm run verify:apk-design` — OK;
+`node scripts/check-apk-workflow.mjs` — OK; `e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors;
+Prettier/ `git diff --check` — clean.
+Итог зоны: движковых модулей 164, engine-тестов 159, UI-файлов 30 (25 `.tsx` + 5 `.ts`), UI-тестов 69.
+Волна 5 — `50b364184`, волна 6 — `8b4f15c47`; волна 7 — отдельный коммит после проверок; пуш не выполнялся.
+
+---
+
 ## 5. Что осталось / следующие шаги
 
-- Внешние данные: Robi/BVDG/официальные рекорды — только при появлении проверяемого официального источника (сейчас
-  «нет данных»; поисковики/Google Play/iwf.sport недоступны из среды).
+- Внешние данные: Robi/BVDG/официальные рекорды и полный текст правил федераций — только при появлении
+  проверяемого официального источника (сейчас «нет данных»; поисковики/Google Play/iwf.sport недоступны из среды).
 - Вне паритета с BB-Auto/осознанно вне объёма: i18n (RU-only, как BB-Auto), CV/облако-коучинг/LLM (см.
   `TA-PLANNER-TOP-GAP-ANALYSIS-2026-12.md` §6/P2-10).
 - Опциональные улучшения без разрыва паритета: undo/redo для годового редактора, сравнение недель по фактическому
-  журналу (сейчас план/факт по сетам и тоннажу — план), расширение сверх 99 id новыми семействами упражнений.
+  журналу (сейчас план/факт по сетам и тоннажу — план), расширение сверх 99 id новыми семействами упражнений,
+  правка мелкого расхождения текста тейпера (`buildTaperRationale` «за 4 дня» vs `TAPER_CESSATION_DAYS` 5/6 д).
 
 ---
 
@@ -225,3 +274,6 @@ Prettier по изменённым/новым файлам зоны и дока�
 - Код/доки: `src/engines/strength-sport/**`, `src/ui/screens/strength-sport/**`, `src/engines/bb/**`,
   `src/ui/screens/TrainingScreen_parts/BbAutoConstructor.tsx`, `bb-step-*.tsx`, `src/core/apk-share.ts`,
   `scripts/check-apk-markers.mjs`, `.github/workflows/ci.yml`, `docs/TA-PLANNER-*.md`, `docs/AGENTS-MEMORY.md`.
+- Контент волны 7: `docs/TA-CONTENT-SM-EVENT-PLAYBOOK-2026-12.md`, `TA-CONTENT-IWF-RULES-2026-12.md`,
+  `TA-CONTENT-METHODOLOGY-GUIDE-2026-12.md`, `TA-CONTENT-CYCLES-GUIDE-2026-12.md`, `TA-CONTENT-SM-CUE-PACK-2026-12.md`,
+  `TA-CONTENT-GLOSSARY-PRO-2026-12.md`; движки/карточки `src/engines/strength-sport/strength-sport-{sm-event-playbook,ta-rules,methodology-guide,cycles-guide,sm-cue-pack,glossary-pro}*` и `src/ui/screens/strength-sport/Strength{SmEventPlaybook,TaRules,MethodologyGuide,CyclesGuide,SmCuePack,GlossaryPro}Card.tsx`.

@@ -8,6 +8,12 @@ import { useStrengthSportWizard, type StrengthSportStep } from './useStrengthSpo
 import { StrengthSportPlanView } from './StrengthSportPlanView';
 import { StrengthExportActions } from './StrengthExportActions';
 import { StrengthGlossaryCard } from './StrengthGlossaryCard';
+import { StrengthGlossaryProCard } from './StrengthGlossaryProCard';
+import { StrengthMethodologyGuideCard } from './StrengthMethodologyGuideCard';
+import { StrengthCyclesGuideCard } from './StrengthCyclesGuideCard';
+import { StrengthTaRulesCard } from './StrengthTaRulesCard';
+import { StrengthSmEventPlaybookCard } from './StrengthSmEventPlaybookCard';
+import { StrengthSmCuePackCard } from './StrengthSmCuePackCard';
 import { buildStrengthSportPlan } from '../../../engines/strength-sport/strength-sport-builder.engine';
 import { buildStrengthPlanAsync } from '../../../engines/strength-sport/strength-sport-build-async';
 import { SM_SIMULATOR_NOTE } from '../../../engines/strength-sport/strength-sport-contest-simulator.engine';
@@ -5295,6 +5301,15 @@ export const StrengthSportConstructor: React.FC = () => {
           <div data-ss="glossary-host">
             <StrengthGlossaryCard defaultOpen={false} />
           </div>
+          <div data-ss="glossary-pro-host">
+            <StrengthGlossaryProCard defaultOpen={false} />
+          </div>
+          <div data-ss="methodology-guide-host">
+            <StrengthMethodologyGuideCard defaultOpen={false} />
+          </div>
+          <div data-ss="cycles-guide-host">
+            <StrengthCyclesGuideCard defaultOpen={false} />
+          </div>
 
           {renderNavRow('plan', 'export')}
         </div>
@@ -5930,6 +5945,19 @@ export const StrengthSportConstructor: React.FC = () => {
             }}
           />
           <TaReferencePanel />
+          <div data-ss="ta-rules-pro-host">
+            <StrengthTaRulesCard defaultOpen={false} />
+          </div>
+          {(plan?.mode ?? mode) !== 'weightlifting' && (
+            <>
+              <div data-ss="sm-event-book-host">
+                <StrengthSmEventPlaybookCard defaultOpen={false} />
+              </div>
+              <div data-ss="sm-cue-pack-host">
+                <StrengthSmCuePackCard defaultOpen={false} />
+              </div>
+            </>
+          )}
         </>
       )}
       {step === 'plan' && plan && renderNavRow('split', 'quality')}
