@@ -1277,6 +1277,10 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
   };
   // F3: reorder full weeks with desktop drag-and-drop; preserves week numbers.
   const weekDragRef = React.useRef<number | null>(null);
+  // Клавиатурная перестановка (↑/↓/Home/End на ручке «☰»): после ре-рендера возвращаем
+  // фокус на ручку перемещённой недели (её новый индекс), иначе он остаётся на чужой карточке.
+  const weekFocusIdxRef = React.useRef<number | null>(null);
+  const editorRootRef = React.useRef<HTMLDivElement | null>(null);
   const moveWeek = (from: number, to: number) => {
     const current = bodyRef.current;
     if (from === to || from < 0 || to < 0 || from >= current.weeks.length || to >= current.weeks.length) return;
@@ -1293,6 +1297,21 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
       return cur;
     });
   };
+  /** Клавиатурный move: запоминаем новый индекс — эффект ниже вернёт фокус на его ручку. */
+  const moveWeekByKey = (from: number, to: number) => {
+    const len = bodyRef.current.weeks.length;
+    if (from === to || from < 0 || to < 0 || from >= len || to >= len) return;
+    weekFocusIdxRef.current = to;
+    moveWeek(from, to);
+  };
+  React.useEffect(() => {
+    const target = weekFocusIdxRef.current;
+    if (target == null) return;
+    weekFocusIdxRef.current = null;
+    // Не перехватываем фокус при обычных правках/перетаскивании: ref заполняет только moveWeekByKey.
+    const handle = editorRootRef.current?.querySelector<HTMLElement>(`[data-week-drag-index="${target}"]`);
+    handle?.focus({ preventScroll: false });
+  }, [body.weeks]);
   // Touch-фолбэк: long-press на ручке «☰» перетаскивает неделю (desktop — HTML5 DnD выше).
   const weekCardRefs = React.useRef<(HTMLDivElement | null)[]>([]);
   const weekTouch = useTouchReorder(weekCardRefs, moveWeek);
@@ -1411,7 +1430,7 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
   }, [expandedWeekIdx, body.weeks.length, blockExpanded]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div ref={editorRootRef} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div
         className="constructor-surface constructor-surface--info"
         style={{ ...CARD, padding: howCollapsed ? '8px 10px' : 10, borderLeft: '3px solid #60a5fa' }}
@@ -2008,15 +2027,16 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
                   if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
                     event.preventDefault();
                     const to = wi + (event.key === 'ArrowUp' ? -1 : 1);
-                    if (to >= 0 && to < body.weeks.length) moveWeek(wi, to);
+                    if (to >= 0 && to < body.weeks.length) moveWeekByKey(wi, to);
                   } else if (event.key === 'Home') {
                     event.preventDefault();
-                    if (wi !== 0) moveWeek(wi, 0);
+                    if (wi !== 0) moveWeekByKey(wi, 0);
                   } else if (event.key === 'End') {
                     event.preventDefault();
-                    if (wi !== body.weeks.length - 1) moveWeek(wi, body.weeks.length - 1);
+                    if (wi !== body.weeks.length - 1) moveWeekByKey(wi, body.weeks.length - 1);
                   }
                 }}
+                data-week-drag-index={wi}
                 onTouchStart={weekTouch.handlers.onTouchStart(wi)}
                 onTouchMove={weekTouch.handlers.onTouchMove}
                 onTouchEnd={weekTouch.handlers.onTouchEnd}

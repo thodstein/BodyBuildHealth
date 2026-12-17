@@ -278,10 +278,47 @@
   `editor-meta-params.test.tsx`, `manual-wizard-params.test.tsx`, `manual-quick-templates-wizard.test.tsx`,
   `manual-bb-content-parity.test.ts`, `manual-import.test.ts`, `manual-export-hybrid-weeks.test.ts`.
 
-## 6. Что осталось (бэклог)
+## 6. Пятая волна: PRO-инструменты и a11y touch-перестановки (2026-12-17)
 
-- **Вне зоны:** `touch-reorder-a11y.test.tsx` падает и на HEAD (логика раскрытия после перемещения недели — не наша
-  зона). Полный `npm run type-check` на финале — exit 0.
+- **DUP-оверлей для ручной ББ-программы** (`manual-dup.engine.ts`): `applyDupToManualProgram` на каноне
+  `bb-dup.engine` (`DUP_PRESETS`/`recommendDUPMode`): ротация характеров `тяж/памп/лёг` по primary-блокам/мышцам,
+  зажим повторов в целевой диапазон, RIR-цель с полом по уровню и сдвигом во 2-й половине цикла, пересчёт веса по
+  e1RM-формуле, `restSec` по характеру, идемпотентный комментарий `[DUP: …]`, `session.character`; deload/peaking/
+  taper пропускаются, beginner — no-op с честной заметкой, детерминированно и без мутации исходника.
+  `recommendDupForProgram` + `DUP_MODE_LABELS`. В редакторе — карточка «🧬 DUP» в «Параметрах» (рекомендация,
+  выбор режима, кнопка 44px; для новичка disabled с пояснением), применение через `onChangeWithUndo` (отменяется ↩).
+- **Недельная динамика** (`manual-weekly-metrics.ts` + карточка `WeeklyProgressionCard` в шаге «Недели»):
+  `computeWeeklyProgressionMetrics` — по неделям упражнений/сетов, тоннаж (кг·повт по сетам с весом), средний RIR,
+  лучший e1RM (Epley); `warmupActivator` вне объёма, bodyweight/AMRAP без веса → `—` (null, не 0), итоги
+  (суммарный тоннаж, лучший e1RM).
+- **A11y touch-перестановки недель** (`ProgramEditorComponents.tsx`): после клавиатурной перестановки
+  (ArrowUp/Down/Home/End на ручке «☰») раскрытие и фокус следуют за перемещённой неделей
+  (`data-week-drag-index`, refocus в effect; DnD/touch/обычные правки фокус не перехватывают). Устаревший тест
+  `touch-reorder-a11y.test.tsx` переписан под корректное поведение и расширен ArrowUp/Home/End/обычная правка.
+- **PL-авто-заполнение:** среди силовых циклов приоритет у точного числа дней (`autoFillPLDraft`: `rankCycles`
+  фильтруется до `sessionsPerWeek === sessCount`, иначе — прежний порядок; `cycle-bb-*` исключены).
+- **Тесты:** `manual-dup.test.ts`, `manual-weekly-metrics.test.ts`, `editor-dup-pro.test.tsx`,
+  `touch-reorder-a11y.test.tsx` (8), `manual-bb-content-parity.test.ts` (+точные дни).
+- **Добор по review волны 5 (8 находок):**
+  - PL-авто-заполнение маппит UI-уровень на LMS-шкалу перед `rankCycles` (`lmsLevelsForUiLevel[0]`; beginner 3д →
+    novice-цикл, advanced/enhanced 4д → KMS-MS-цикл);
+  - DUP: масштабирование `%1RM`-сетов той же e1RM-пропорцией (согласованно с весом, округление до 4 знаков,
+    потолок 1.5 как в `manual-progression`); для непарсимых повторов (AMRAP) применяются только RIR/restSec без
+    конверсии reps/weight/pct и без противоречащих метаданных; guard протокольных блоков (DC/BFR/widowmaker,
+    `techniqueTag`, `schemeAssignedSets`, техники сетов); пустой блок не трогается;
+  - недельная карточка: синхронный первый расчёт + дебаунс 250 мс (52-недельная программа не пересчитывается на
+    каждое нажатие); e1RM приведён к канону `w*(1+(reps+rir)/30)` (равенство e1RM до/после DUP в тесте);
+  - гибрид формы (2) в недельной карточке помечается `partial` — «ББ-часть (ПЛ-сила в цикле не входит)», итоги
+    «Итого по ББ-части»;
+  - `applyDupToProgram` при 0 изменённых блоках/сессиях не мутирует программу и не врёт тостом «обновлено 0», а
+    показывает информационное сообщение.
+
+## 7. Что осталось (бэклог)
+
+- **Закрыто волной 5:** `touch-reorder-a11y.test.tsx` (раскрытие/фокус следуют за перемещённой неделей после
+  клавиатурной перестановки), DUP-оверлей в редакторе (карточка «🧬 DUP», режимы `heavy_light`/
+  `strength_hypertrophy`/`full_dup`, отмена через undo), недельная динамика (тоннаж/RIR/e1RM), точные дни силового
+  цикла в `autoFillPLDraft`.
 - **Закрыто волной 4:** числовой undo-коалесцинг, детали diff ревизий (веса/повторы/RIR), перенос
   `session.focus`/`block.technique` в CSV/XLSX, редкая ветка `pastAt` (`clearHistoryFuture`). Осталось: diff
   ревизий агрегирует упражнения по названию суммарно по неделям (без привязки к конкретной неделе); `taperApplied`
@@ -293,13 +330,15 @@
 - **`QualityChecklistCard.tsx`** содержит и чужие правки параллельной сессии (они вошли в коммит волны 2), и нашу
   строку `resizeTrainingSessionsTail` + проп `quality`.
 - **Ручной планировщик vs ББ-авто (наполнение):** библиотека/шаблоны/авто-заполнение/визард/редактор доведены до
-  паритета по контенту и параметрам (сплиты, фокус, прогрессия, объём, PED-профиль, BB-циклы). Вне ручного
-  планировщика остаются специфичные PRO-инструменты ББ-авто (DUP-оверлей, MEV-калибровка, prep-season, travel-адаптация,
-  execution-corrections, калибровка весов, отчёты качества v2) — это отдельные экраны ББ-авто, не «наполнение».
+  паритета по контенту и параметрам (сплиты, фокус, прогрессия, объём, интенсивность, PED-профиль, BB-циклы),
+  добавлены DUP-оверлей и недельная динамика. Вне ручного планировщика остаются специфичные PRO-инструменты
+  ББ-авто, требующие своих экранов/данных (MEV-калибровка, prep-season, travel-адаптация, execution-corrections,
+  калибровка весов). `DupOverlayCard` в UI показывается только для `direction === 'bb'` (движок поддерживает и
+  `hybrid.bbWeeks`).
 - **PDF-печать PL LMS:** фазы берутся из `sourcePhases`/`phases`/`deloadWeeks`/`period` — как в HTML-экспорте, без
   отдельных per-muscle сводок.
 
-## 7. Как проверять
+## 8. Как проверять
 
 ```
 node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run <файлы> \
@@ -320,6 +359,10 @@ npm run type-check   # сейчас в дереве только чужая ош
 - web Playwright (412×915, dev server, 2026-12-17): главная → Тренинг → Планировщик → Ручной открывается за 0.8 с;
   `.manual-sticky-top` `top 86→86` при `scrollTop 0→248`; «новый ПЛ» → редактор: `.editor-compactbar` `top 304`
   под шапкой, `scrollHeight 1443 > 841`; `pageerror` — 0;
+- пятая волна (DUP, недельная динамика, a11y touch-перестановки, с добором по review): целевой vitest
+  **145 файлов / 1586 тестов — `EXIT=0`**; `npm run type-check` — exit 0; `prettier --check` — чисто;
+  `verify:apk-design` — OK; web Playwright 412×915: в «Параметрах» редактора ББ — карточка «🧬 DUP» с рекомендацией
+  и кнопкой, на «Неделях» — «📈 Динамика по неделям», `pageerror` — 0;
 - четвёртая волна (бэклог + интенсивность): целевой vitest **141 файл / 1536 тестов — `EXIT=0`**;
   `npm run type-check` — exit 0 (0 ошибок); `prettier --check` — чисто; `verify:apk-design` — OK; `git diff --check`
   — чисто;

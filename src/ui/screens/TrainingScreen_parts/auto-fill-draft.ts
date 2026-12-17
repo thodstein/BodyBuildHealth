@@ -14,7 +14,7 @@ import type { SRCycleTemplate } from '../../../data/lms-cycles/lms-types';
 import { localIsoDate } from '../../../core/local-date';
 import { rankCycles } from '../../../engines/lms/lms-selector.engine';
 import type { TrainingProfile } from './training-profile';
-import { getStrengthLmsCycles, pickStrengthLmsCycle } from './manual-library-sources';
+import { getStrengthLmsCycles, lmsLevelsForUiLevel, pickStrengthLmsCycle } from './manual-library-sources';
 import { hybridDaySplit, isValidIntensityTechnique, resolveSplitPatternForPlan } from './manual-plan-params';
 
 export { getStrengthLmsCycles, pickStrengthLmsCycle };
@@ -348,16 +348,23 @@ export function autoFillPLDraft(ctx: AutoFillCtx): boolean {
   let foundCycle: SRCycleTemplate | undefined;
   try {
     const goal = plGoalToUserGoal(program.meta.goal);
+    // rankCycles понимает LMS-шкалу (novice/intermediate/II-KMS/KMS-MS/…), а в meta.level
+    // лежит UI-уровень (beginner/intermediate/advanced/enhanced): без маппинга неизвестный
+    // уровень получал ранг intermediate и продвинутым подбирался средний цикл.
+    const lmsLevel = lmsLevelsForUiLevel(program.meta.level)[0] ?? program.meta.level;
     const ranked = rankCycles({
       goal,
-      level: program.meta.level as any,
+      level: lmsLevel as any,
       daysPerWeek: sessCount,
       direction: 'powerlifting',
       mode: 'natural',
     });
-    const top = ranked[0]?.cycle;
-    // ПЛ-путь не должен подставить ББ-цикл (cycle-bb-*) даже при высоком score.
-    if (top && normalizeCycleDirection(top.meta.direction) === 'strength') foundCycle = top;
+    // ПЛ-путь не должен подставить ББ-цикл (cycle-bb-*), а среди силовых сначала берём
+    // точное число дней (rankCycles может вернуть 3-дневный цикл на вход 4д), затем — порядок rankCycles.
+    const strengthRanked = ranked.filter((r) => normalizeCycleDirection(r.cycle.meta.direction) === 'strength');
+    const exactDays = strengthRanked.filter((r) => r.cycle.meta.sessionsPerWeek === sessCount);
+    const top = (exactDays[0] ?? strengthRanked[0])?.cycle;
+    if (top) foundCycle = top;
   } catch {
     /* fallback */
   }

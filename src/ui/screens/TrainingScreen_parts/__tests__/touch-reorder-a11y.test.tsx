@@ -5,6 +5,7 @@
  *  - ручки были `<span aria-label>` без роли, без клавиатуры и с тач-целью ~20–24px;
  *  - теперь это `role="button"` + `tabIndex=0` + `minWidth/minHeight: 44`;
  *  - ↑/↓ вызывают существующие `moveWeek` / `moveSessionTo` на ±1 и не падают на краях;
+ *  - после клавиатурной перестановки недели раскрытие и фокус следуют за перемещённой неделей;
  *  - ручка дня по-прежнему не рендерится в boardMode.
  */
 import { useState } from 'react';
@@ -28,6 +29,18 @@ function makeBody(): BBProgramBody {
   return { ...base, weeks: [base.weeks[0], extraWeek] };
 }
 
+/** Три недели — для проверок Home/End (перенос через весь список). */
+function makeBody3(): BBProgramBody {
+  const base = makeBody();
+  const thirdWeek: UserWeek = {
+    week: 3,
+    phase: 'accumulation',
+    deload: false,
+    sessions: [{ id: 'ses-week-3', name: 'Неделя В', focus: '', dayOfWeek: 0, blocks: [] }],
+  };
+  return { ...base, weeks: [...base.weeks, thirdWeek] };
+}
+
 function Harness({ initial, onBody }: { initial: BBProgramBody; onBody?: (next: BBProgramBody) => void }) {
   const [body, setBody] = useState(initial);
   return (
@@ -44,6 +57,11 @@ function Harness({ initial, onBody }: { initial: BBProgramBody; onBody?: (next: 
 
 function weekCards(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>('.editor-week-card'));
+}
+
+/** aria-expanded у `.editor-week-toggle` карточки недели (строка 'true'/'false'). */
+function weekExpanded(card: HTMLElement): string | null {
+  return card.querySelector('.editor-week-toggle')?.getAttribute('aria-expanded') ?? null;
 }
 
 function sessionCards(container: HTMLElement): HTMLElement[] {
@@ -72,9 +90,15 @@ describe('touch-ручки ручного редактора — роль, та�
 
     const handle = screen.getByRole('button', { name: /Перетащить неделю 1/ });
     expectReorderHandle(handle);
+    expect(handle.getAttribute('data-week-drag-index')).toBe('0');
 
     expect(weekCards(container)[0].textContent).toContain('День 1');
     expect(weekCards(container)[0].textContent).not.toContain('Неделя Б');
+    expect(weekExpanded(weekCards(container)[0])).toBe('true');
+
+    // Клавиатурный сценарий: фокус уже на ручке.
+    handle.focus();
+    expect(document.activeElement).toBe(handle);
 
     // false = defaultPrevented, т.е. страница не проскроллится стрелкой.
     expect(fireEvent.keyDown(handle, { key: 'ArrowDown' })).toBe(false);
@@ -82,8 +106,108 @@ describe('touch-ручки ручного редактора — роль, та�
     expect(onBody).toHaveBeenCalledTimes(1);
     const next = onBody.mock.calls[0][0] as BBProgramBody;
     expect(next.weeks.map((w) => w.sessions[0]?.name)).toEqual(['Неделя Б', 'День 1']);
-    // Видимый порядок: первая (раскрытая) карточка теперь содержит день второй недели.
-    expect(weekCards(container)[0].textContent).toContain('Неделя Б');
+
+    // Раскрытие следует за перемещённой неделей: карточка 0 (неделя Б) свёрнута…
+    const cards = weekCards(container);
+    expect(weekExpanded(cards[0])).toBe('false');
+    expect(cards[0].textContent).not.toContain('Неделя Б');
+    expect(cards[0].textContent).not.toContain('День 1');
+    // …а карточка перемещённой недели (позиция 1, новая нумерация week=2) раскрыта и содержит её день.
+    expect(weekExpanded(cards[1])).toBe('true');
+    expect(cards[1].textContent).toContain('День 1');
+
+    // Фокус остался на ручке ПЕРЕМЕЩЁННОЙ недели, а не на старом DOM-месте (key={wi}).
+    const active = document.activeElement as HTMLElement;
+    expect(active.getAttribute('aria-label')).toBe('Перетащить неделю 2');
+    expect(active.getAttribute('data-week-drag-index')).toBe('1');
+    expect(cards[1].contains(active)).toBe(true);
+  });
+
+  it('ручка недели: ArrowUp — раскрытие и фокус следуют за перемещённой неделей', () => {
+    const onBody = vi.fn();
+    const { container } = render(<Harness initial={makeBody()} onBody={onBody} />);
+
+    // Раскрываем перемещаемую неделю 2 (неделя 1 остаётся свёрнутой): раньше раскрытие
+    // оставалось на старом индексе 1 и показывало уже чужую неделю.
+    fireEvent.click(screen.getByRole('button', { name: 'Открыть неделю 2' }));
+    expect(weekExpanded(weekCards(container)[1])).toBe('true');
+
+    const handle = screen.getByRole('button', { name: /Перетащить неделю 2/ });
+    handle.focus();
+    expect(fireEvent.keyDown(handle, { key: 'ArrowUp' })).toBe(false);
+
+    const next = onBody.mock.calls[0][0] as BBProgramBody;
+    expect(next.weeks.map((w) => w.sessions[0]?.name)).toEqual(['Неделя Б', 'День 1']);
+
+    // Перемещена неделя Б (была 2-й → стала 1-й): раскрыта карточка 0, раскрытие ушло с позиции 1.
+    const cards = weekCards(container);
+    expect(weekExpanded(cards[0])).toBe('true');
+    expect(cards[0].textContent).toContain('Неделя Б');
+    expect(cards[1].querySelector('.editor-session-card')).toBeNull();
+    expect(cards[1].textContent).not.toContain('День 1');
+
+    const active = document.activeElement as HTMLElement;
+    expect(active.getAttribute('aria-label')).toBe('Перетащить неделю 1');
+    expect(active.getAttribute('data-week-drag-index')).toBe('0');
+    expect(cards[0].contains(active)).toBe(true);
+  });
+
+  it('ручка недели: End/Home — раскрытие и фокус следуют за перемещённой неделей', () => {
+    const onBody = vi.fn();
+    const { container } = render(<Harness initial={makeBody3()} onBody={onBody} />);
+
+    // Неделя 1 → в конец (End): раскрытие и фокус на новой последней карточке (week=3).
+    const firstHandle = screen.getByRole('button', { name: /Перетащить неделю 1/ });
+    firstHandle.focus();
+    expect(fireEvent.keyDown(firstHandle, { key: 'End' })).toBe(false);
+
+    expect(onBody).toHaveBeenCalledTimes(1);
+    expect((onBody.mock.calls[0][0] as BBProgramBody).weeks.map((w) => w.sessions[0]?.name)).toEqual([
+      'Неделя Б',
+      'Неделя В',
+      'День 1',
+    ]);
+    let cards = weekCards(container);
+    expect(weekExpanded(cards[2])).toBe('true');
+    expect(cards[2].textContent).toContain('День 1');
+    expect(weekExpanded(cards[0])).toBe('false');
+    expect(cards[0].textContent).not.toContain('День 1');
+    let active = document.activeElement as HTMLElement;
+    expect(active.getAttribute('aria-label')).toBe('Перетащить неделю 3');
+    expect(active.getAttribute('data-week-drag-index')).toBe('2');
+    expect(cards[2].contains(active)).toBe(true);
+
+    // Тот же фокус (уже на ручке) → Home: неделя возвращается в начало, фокус/раскрытие едут с ней.
+    expect(fireEvent.keyDown(active, { key: 'Home' })).toBe(false);
+    expect(onBody).toHaveBeenCalledTimes(2);
+    expect((onBody.mock.calls[1][0] as BBProgramBody).weeks.map((w) => w.sessions[0]?.name)).toEqual([
+      'День 1',
+      'Неделя Б',
+      'Неделя В',
+    ]);
+    cards = weekCards(container);
+    expect(weekExpanded(cards[0])).toBe('true');
+    expect(cards[0].textContent).toContain('День 1');
+    expect(weekExpanded(cards[2])).toBe('false');
+    expect(cards[2].textContent).not.toContain('День 1');
+    active = document.activeElement as HTMLElement;
+    expect(active.getAttribute('aria-label')).toBe('Перетащить неделю 1');
+    expect(active.getAttribute('data-week-drag-index')).toBe('0');
+    expect(cards[0].contains(active)).toBe(true);
+  });
+
+  it('обычная правка названия дня не перехватывает фокус', () => {
+    const { container } = render(<Harness initial={makeBody()} />);
+
+    const handle = screen.getByRole('button', { name: /Перетащить неделю 1/ });
+    handle.focus();
+    expect(document.activeElement).toBe(handle);
+
+    const nameInput = screen.getByLabelText('Название тренировки 1');
+    fireEvent.change(nameInput, { target: { value: 'Грудь / Трицепс' } });
+    expect(weekCards(container)[0].textContent).toContain('Грудь / Трицепс');
+    // Правка не структурная: фокус остаётся где был (на ручке), эффект рефокуса не срабатывает.
+    expect(document.activeElement).toBe(handle);
   });
 
   it('ручка дня: role=button, 44×44, ArrowDown переставляет дни', () => {

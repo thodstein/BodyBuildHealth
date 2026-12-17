@@ -23,6 +23,7 @@ import {
   pickStrengthLmsCycle,
 } from '../auto-fill-draft';
 import { hybridDaySplit } from '../manual-plan-params';
+import { lmsLevelsForUiLevel } from '../manual-library-sources';
 import { DEFAULT_PROFILE } from '../training-profile';
 import { createBlank, validateProgram } from '../../../../engines/user-program/program-store';
 
@@ -178,12 +179,57 @@ describe('(в) ПЛ-шаблоны используют только силов�
     const strengthIds = new Set(getStrengthLmsCycles().map((c) => c.meta.id));
     expect(strengthIds.has(cycleId)).toBe(true);
     const cycle = getStrengthLmsCycles().find((c) => c.meta.id === cycleId)!;
+    // Точное число дней важнее «близкого»: вход 4 дня → силовой цикл на 4 дня/нед.
+    expect(cycle.meta.sessionsPerWeek).toBe(4);
     expect(patch.meta.daysPerWeek).toBe(cycle.meta.sessionsPerWeek);
     expect(patch.meta.weeks).toBe(cycle.meta.weeks);
     expect(patch.pl.schedule).toHaveLength(cycle.meta.sessionsPerWeek);
     expect(patch.pl.schedule.map((s: any) => s.sessionIdx)).toEqual(
       Array.from({ length: cycle.meta.sessionsPerWeek }, (_, i) => i),
     );
+  });
+
+  it('autoFillPLDraft маппит UI-уровень в LMS-шкалу: beginner+3д → novice, advanced/enhanced+4д → KMS-MS', () => {
+    const run = (level: string, days: number) => {
+      const program = createBlank('pl');
+      program.meta.goal = 'pl_strength';
+      program.meta.level = level;
+      let patch: any;
+      autoFillDraftDispatch({
+        program,
+        prof: DEFAULT_PROFILE,
+        days,
+        labMrvMultiplier: 1,
+        update: (p) => {
+          patch = p;
+        },
+        showToast: () => undefined,
+      });
+      const cycle = getStrengthLmsCycles().find((c) => c.meta.id === patch?.pl?.sourceCycleId);
+      return { patch, cycle };
+    };
+
+    // beginner → novice: реальный новичковый 3-дневный цикл (не intermediate)
+    const beginner = run('beginner', 3);
+    expect(beginner.cycle).toBeTruthy();
+    expect(beginner.cycle!.meta.id).toBe('gzclp');
+    expect(beginner.cycle!.meta.level).toBe('novice');
+    expect(beginner.cycle!.meta.sessionsPerWeek).toBe(3);
+    expect(normalizeCycleDirection(beginner.cycle!.meta.direction)).toBe('strength');
+
+    // advanced/enhanced → KMS-MS: продвинутый 4-дневный цикл, а не intermediate
+    for (const uiLevel of ['advanced', 'enhanced']) {
+      const adv = run(uiLevel, 4);
+      expect(adv.cycle).toBeTruthy();
+      expect(adv.cycle!.meta.id).toBe('cycle-02');
+      expect(adv.cycle!.meta.level).toBe('KMS-MS');
+      expect(lmsLevelsForUiLevel(uiLevel)).toContain(adv.cycle!.meta.level);
+      expect(adv.cycle!.meta.level).not.toBe('intermediate');
+      expect(adv.cycle!.meta.sessionsPerWeek).toBe(4);
+      expect(normalizeCycleDirection(adv.cycle!.meta.direction)).toBe('strength');
+      expect(adv.patch.meta.daysPerWeek).toBe(4);
+      expect(adv.patch.meta.weeks).toBe(adv.cycle!.meta.weeks);
+    }
   });
 });
 

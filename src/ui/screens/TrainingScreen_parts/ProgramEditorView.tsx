@@ -179,7 +179,13 @@ import { useProgramValidation } from './hooks/useProgramValidation';
 import { clearHistoryFuture, loadHistory, pushSnapshotCurrent, UNDO_HISTORY_KEY } from './hooks/program-undo-history';
 import { useConfirmDialog } from './ConfirmDialog';
 import { ProgramTimeline } from './ProgramTimeline';
-import { RirWaveChart, QualityScorePanel, PlanStatsPanel } from './ProgramEditorPanels2';
+import {
+  RirWaveChart,
+  QualityScorePanel,
+  PlanStatsPanel,
+  DupOverlayCard,
+  WeeklyProgressionCard,
+} from './ProgramEditorPanels2';
 import type { ManualMode } from './ProgramManagerPanel';
 import { CycleTemplatesPanel } from './CycleTemplatesPanel';
 import { QualityChecklistCard } from './QualityChecklistCard';
@@ -187,6 +193,7 @@ import { PlannerToolsPanel } from './PlannerToolsPanel';
 import { PlDeadpointsBarPathCard } from './PlDeadpointsBarPathCard';
 import { ManualLibraryDrawer } from './ManualLibraryDrawer';
 import { MANUAL_STORAGE_KEYS } from '../../../engines/manual-constructor/manual-storage';
+import { applyDupToManualProgram, recommendDupForProgram, type DUPMode } from '../../../engines/manual-constructor';
 
 import {
   GOAL_OPTS_BB as CENTRAL_GOAL_BB2,
@@ -1161,6 +1168,20 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   const showToast = useCallback(
     (m: string, variant?: import('./EditorToast').ToastVariant) => showToastRaw(m, variant),
     [showToastRaw],
+  );
+  // PRO: DUP-оверлей для ручной ББ-программы (отменяемая правка через onChangeWithUndo).
+  const applyDupToProgram = useCallback(
+    (mode: DUPMode) => {
+      const cur = programRef.current ?? program;
+      const res = applyDupToManualProgram(cur, { ...recommendDupForProgram(cur), mode });
+      if (res.changedBlocks === 0 && res.changedSessions === 0) {
+        showToast('🧬 ' + (res.note || 'DUP: нечего менять — нет подходящих primary-блоков в рабочих неделях'));
+        return;
+      }
+      onChangeWithUndo(res.program);
+      showToast('🧬 DUP: обновлено блоков ' + res.changedBlocks + ', сессий ' + res.changedSessions);
+    },
+    [program, onChangeWithUndo, showToast],
   );
   // F4: ConfirmDialog replaces window.confirm (доступен и загрузчикам программ ниже)
   const { confirm, confirmChoice } = useConfirmDialog();
@@ -4186,6 +4207,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
           />
         </>
       )}
+      {estep === 'weeks' && (dir === 'bb' || dir === 'arm' || dir === 'combat' || dir === 'hybrid') && (
+        <WeeklyProgressionCard program={program} />
+      )}
       {estep === 'weeks' && dir === 'pl' && program.pl && (
         <>
           <QualityScorePanel
@@ -5535,6 +5559,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               </div>
             )}
           </div>
+          {dir === 'bb' && program.bb && <DupOverlayCard program={program} onApply={applyDupToProgram} />}
           <div style={{ fontSize: 10, color: DIM, display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 2 }}>
             <span style={{ color: program.meta.daysPerWeek < 3 || program.meta.daysPerWeek > 6 ? '#f59e0b' : DIM }}>
               {program.meta.daysPerWeek < 3

@@ -14,3 +14,5 @@ export * from './manual-progression.engine';
 export * from './manual-autoreg.engine';
 export * from './manual-periodization-pro.engine';
 export * from './manual-export-pro.engine';
+export * from './manual-dup.engine';
+export * from './manual-weekly-metrics';

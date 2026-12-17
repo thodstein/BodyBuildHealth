@@ -7,7 +7,15 @@
 import React, { useState } from 'react';
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
 import { calcBBPlanMetrics } from '../../../engines/bb/bb-metrics.engine';
-import { computePlanQualityFor, type PlanQualityResult } from '../../../engines/manual-constructor';
+import {
+  computePlanQualityFor,
+  type PlanQualityResult,
+  computeWeeklyProgressionMetrics,
+  DUP_MODE_LABELS,
+  recommendDupForProgram,
+} from '../../../engines/manual-constructor';
+import type { DUPMode } from '../../../engines/bb/bb-dup.engine';
+import { EditorPopupSelect } from './EditorPopup';
 import { userWeekToBBPlan } from '../../../engines/user-program/program-store';
 import { getAllPrograms } from '../../../engines/complete-program-library.engine';
 import { cloneFromLibrary } from '../../../engines/user-program/program-store';
@@ -347,4 +355,179 @@ export const PlanStatsPanel: React.FC<PlanStatsPanelProps> = ({ program, execWee
   } catch {
     return null;
   }
+};
+
+/* ─── DupOverlayCard (PRO: DUP-оверлей для ручной ББ-программы) ─── */
+
+const DUP_SELECT_MODES: Array<Exclude<DUPMode, 'none'>> = ['heavy_light', 'strength_hypertrophy', 'full_dup'];
+
+interface DupOverlayCardProps {
+  program: UserProgram;
+  onApply: (mode: DUPMode) => void;
+}
+
+export const DupOverlayCard: React.FC<DupOverlayCardProps> = ({ program, onApply }) => {
+  const [picked, setPicked] = React.useState<DUPMode | null>(null);
+  // Карточка — только для ручной ББ-программы (hybrid-цели pb_* живут отдельно).
+  if (program.meta.direction !== 'bb' || !program.bb) return null;
+  const isBeginner = program.meta.level === 'beginner';
+  const recommended = recommendDupForProgram(program);
+  const effectiveMode: DUPMode = picked ?? (recommended.mode !== 'none' ? recommended.mode : 'heavy_light');
+  const options = DUP_SELECT_MODES.map((mode) => ({ id: mode, label: DUP_MODE_LABELS[mode] }));
+  return (
+    <div
+      data-dup-card=""
+      data-testid="dup-overlay-card"
+      style={{ ...CARD, padding: 10, borderLeft: '3px solid #a78bfa' }}
+    >
+      <div style={{ fontSize: 12, fontWeight: 800, color: ACCENT, marginBottom: 4 }}>
+        🧬 DUP (волновая периодизация)
+      </div>
+      <div style={{ fontSize: 11, color: DIM, lineHeight: 1.45, marginBottom: 8 }}>
+        Чередование тяжёлых/памп/лёгких дней внутри недели (Schoenfeld 2017) — характер, повторы, RIR и вес.{' '}
+        Рекомендуем: <b style={{ color: '#fff' }}>{DUP_MODE_LABELS[recommended.mode]}</b>
+      </div>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <EditorPopupSelect
+          value={effectiveMode}
+          options={options}
+          onChange={(v) => setPicked(v as DUPMode)}
+          ariaLabel="Режим DUP"
+          title="Режим DUP"
+          disabled={isBeginner}
+          buttonStyle={{ minWidth: 150 }}
+        />
+        <button
+          type="button"
+          style={{
+            ...BTN,
+            minHeight: 44,
+            opacity: isBeginner ? 0.5 : 1,
+            cursor: isBeginner ? 'not-allowed' : 'pointer',
+          }}
+          disabled={isBeginner}
+          onClick={() => onApply(effectiveMode)}
+        >
+          Применить DUP
+        </button>
+      </div>
+      {isBeginner && (
+        <div style={{ fontSize: 11, color: '#f59e0b', marginTop: 6, lineHeight: 1.4 }}>
+          DUP не применяется новичкам — сначала база.
+        </div>
+      )}
+    </div>
+  );
+};
+
+/* ─── WeeklyProgressionCard (PRO: недельная динамика тоннажа/RIR/e1RM) ─── */
+
+const WEEKLY_PHASE_LABELS: Record<string, string> = {
+  accumulation: 'Накопление',
+  intensification: 'Интенсификация',
+  deload: 'Разгрузка',
+  peaking: 'Пик',
+};
+
+const fmtTonnage = (v: number): string => v.toFixed(1).replace(/\.0$/, '');
+const fmtFixed1 = (v: number): string => v.toFixed(1);
+
+export const WeeklyProgressionCard: React.FC<{ program: UserProgram }> = ({ program }) => {
+  // Начальный расчёт — синхронно (первый рендер сразу с таблицей), последующие
+  // правки — с дебаунсом 250 мс: на 52-недельной программе ввод не должен
+  // пересчитывать все недели/сеты на каждое нажатие клавиши.
+  const [metrics, setMetrics] = React.useState(() => computeWeeklyProgressionMetrics(program));
+  const lastProgramRef = React.useRef(program);
+  React.useEffect(() => {
+    if (lastProgramRef.current === program) return;
+    lastProgramRef.current = program;
+    const timer = window.setTimeout(() => {
+      setMetrics(computeWeeklyProgressionMetrics(program));
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [program]);
+  if (metrics.rows.length === 0) return null;
+  return (
+    <div data-weekly-metrics="" data-testid="weekly-progression-card" style={{ ...CARD, padding: 10 }}>
+      <div style={{ fontSize: 11, fontWeight: 800, color: ACCENT, marginBottom: 6 }}>📈 Динамика по неделям</div>
+      {metrics.partial && (
+        <div data-weekly-partial="" style={{ fontSize: 10, color: '#f59e0b', marginBottom: 6, lineHeight: 1.4 }}>
+          ББ-часть (ПЛ-сила в цикле не входит)
+        </div>
+      )}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        {metrics.rows.map((r) => (
+          <div
+            key={r.week}
+            data-weekly-row={r.week}
+            style={{
+              padding: '5px 8px',
+              borderRadius: 8,
+              background: 'rgba(255,255,255,0.04)',
+              border: r.deload ? '1px solid rgba(245,158,11,0.25)' : '1px solid rgba(255,255,255,0.05)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+              <span style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>Неделя {r.week}</span>
+              <span style={{ fontSize: 10, color: DIM }}>· {WEEKLY_PHASE_LABELS[r.phase] ?? r.phase}</span>
+              {r.deload && (
+                <span
+                  style={{
+                    fontSize: 9,
+                    fontWeight: 700,
+                    color: '#f59e0b',
+                    background: 'rgba(245,158,11,0.12)',
+                    border: '1px solid rgba(245,158,11,0.3)',
+                    borderRadius: 999,
+                    padding: '1px 6px',
+                  }}
+                >
+                  делод
+                </span>
+              )}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 10px', fontSize: 10, color: DIM }}>
+              <span>упр.: {r.exercises}</span>
+              <span>сетов: {r.sets}</span>
+              <span>тоннаж: {r.tonnage != null ? `${fmtTonnage(r.tonnage)} кг` : '—'}</span>
+              <span>средний RIR: {r.avgRir != null ? fmtFixed1(r.avgRir) : '—'}</span>
+              <span title="Epley+RIR: вес × (1 + (повторы + RIR) / 30)">
+                лучший e1RM: {r.e1rmMax != null ? `${fmtFixed1(r.e1rmMax)} кг` : '—'}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div style={{ marginTop: 6, fontSize: 11, color: DIM, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        {metrics.partial ? (
+          <>
+            <span style={{ color: '#f59e0b' }}>Итого по ББ-части:</span>
+            <span>
+              тоннаж:{' '}
+              <b style={{ color: '#fff' }}>
+                {metrics.totalTonnage > 0 ? `${fmtTonnage(metrics.totalTonnage)} кг` : '—'}
+              </b>
+            </span>
+            <span>
+              лучший e1RM (Epley+RIR):{' '}
+              <b style={{ color: '#fff' }}>{metrics.bestE1rm != null ? `${fmtFixed1(metrics.bestE1rm)} кг` : '—'}</b>
+            </span>
+          </>
+        ) : (
+          <>
+            <span>
+              Суммарный тоннаж:{' '}
+              <b style={{ color: '#fff' }}>
+                {metrics.totalTonnage > 0 ? `${fmtTonnage(metrics.totalTonnage)} кг` : '—'}
+              </b>
+            </span>
+            <span>
+              Лучший e1RM (Epley+RIR):{' '}
+              <b style={{ color: '#fff' }}>{metrics.bestE1rm != null ? `${fmtFixed1(metrics.bestE1rm)} кг` : '—'}</b>
+            </span>
+          </>
+        )}
+      </div>
+    </div>
+  );
 };
