@@ -448,6 +448,8 @@ const STORE_TAG_MAP: Array<[string, RegExp]> = [
   ['perekrestok', /перекрест|perekrestok/i],
   ['lenta', /лента|lenta/i],
   ['samokat', /самокат|samokat/i],
+  ['auchan', /ашан|auchan/i],
+  ['lavka', /лавка|lavka/i],
   ['ozon', /озон|ozon/i],
   ['wb', /wildberries|вайлдберриз|вб/i],
 ];

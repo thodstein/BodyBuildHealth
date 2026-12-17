@@ -21,6 +21,8 @@ export type RuRetailStoreId =
   | 'perekrestok'
   | 'lenta'
   | 'samokat'
+  | 'auchan'
+  | 'lavka'
   | 'ozon'
   | 'wb';
 
@@ -40,6 +42,8 @@ export const RU_RETAIL_STORES: Record<RuRetailStoreId, RuRetailStoreMeta> = {
   perekrestok: { id: 'perekrestok', label: 'Перекрёсток', shortLabel: 'Перекрёсток', emoji: '🟢', color: '#10b981', kind: 'supermarket' },
   lenta: { id: 'lenta', label: 'Лента', shortLabel: 'Лента', emoji: '🔵', color: '#3b82f6', kind: 'supermarket' },
   samokat: { id: 'samokat', label: 'Самокат', shortLabel: 'Самокат', emoji: '🩷', color: '#ec4899', kind: 'supermarket' },
+  auchan: { id: 'auchan', label: 'Ашан', shortLabel: 'Ашан', emoji: '🐦', color: '#dc2626', kind: 'supermarket' },
+  lavka: { id: 'lavka', label: 'Яндекс Лавка', shortLabel: 'Лавка', emoji: '🟡', color: '#eab308', kind: 'supermarket' },
   ozon: { id: 'ozon', label: 'Ozon / Fresh', shortLabel: 'Ozon', emoji: '🟦', color: '#3b82f6', kind: 'marketplace' },
   wb: { id: 'wb', label: 'Wildberries', shortLabel: 'WB', emoji: '🟣', color: '#a855f7', kind: 'marketplace' },
 };
@@ -76,6 +80,8 @@ const STORE_NAMES: Record<RuRetailStoreId, string> = {
   perekrestok: 'перекресток perekrestok',
   lenta: 'лента lenta',
   samokat: 'самокат samokat',
+  auchan: 'ашан auchan красная птица каждый день',
+  lavka: 'лавка яндекс лавка из лавки lavka',
   ozon: 'озон ozon fresh',
   wb: 'вайлдберриз вб wildberries wb',
 };
@@ -335,6 +341,76 @@ const RAW_SEEDS: SeedTuple[] = [
   ['ru_ritter_dark', 'Шоколад тёмный Ritter Sport 74% какао', 'Ritter Sport', 'fast_food', 562, 7.8, 41.0, 32.0, 11.0, '100 г', ALL_SUPERMARKETS.concat(['wb']), 'as_is', ['риттер спорт горький темный']],
   ['ru_chocopie_orion', 'Пирожное Orion Choco Pie', 'Orion', 'fast_food', 435, 4.4, 18.0, 64.0, 1.5, '1 шт (30 г)', MASS_RETAIL.concat(['wb']), 'as_is', ['чокопай choco pie']],
   ['ru_fitparad_no7', 'Сахарозаменитель FitParad №7 (0 ккал)', 'FitParad', 'other', 0, 0, 0, 0, 0, '1 г', MP_BOTH.concat(['vkusvill', 'lenta', 'perekrestok']), 'powder', ['фитпарад сахзам эритрит']],
+
+  // ── 10. ЯНДЕКС ЛАВКА «ИЗ ЛАВКИ» (11 SKU) ──────────────────────────────────
+  ['ru_lavka_tvorog_5', 'Творог Из Лавки рассыпчатый 5%', 'Из Лавки', 'dairy', 121, 16.0, 5.0, 3.0, 0, '200 г', ['lavka'], 'as_is', ['яндекс лавка творог']],
+  ['ru_lavka_greek_yogurt', 'Йогурт греческий Из Лавки 2%', 'Из Лавки', 'dairy', 68, 8.2, 2.0, 4.2, 0, '150 г', ['lavka'], 'as_is', ['яндекс лавка йогурт']],
+  ['ru_lavka_syrniki', 'Сырники классические Из Лавки', 'Из Лавки', 'dairy', 235, 15.6, 8.8, 23.0, 0.5, '160 г', ['lavka'], 'cooked', ['яндекс лавка сырники']],
+  ['ru_lavka_chicken_teriyaki', 'Курица терияки с рисом Из Лавки', 'Из Лавки', 'protein', 155, 11.4, 4.2, 17.8, 0.8, '250 г', ['lavka'], 'cooked', ['яндекс лавка готовая еда']],
+  ['ru_lavka_caesar', 'Салат Цезарь с курицей Из Лавки', 'Из Лавки', 'protein', 196, 11.2, 12.8, 8.8, 1.2, '200 г', ['lavka'], 'cooked', []],
+  ['ru_lavka_omelette', 'Омлет с ветчиной и сыром Из Лавки', 'Из Лавки', 'protein', 162, 11.8, 11.5, 2.8, 0.2, '180 г', ['lavka'], 'cooked', []],
+  ['ru_lavka_chicken_sandwich', 'Сэндвич с куриной грудкой и зеленью Из Лавки', 'Из Лавки', 'carb', 218, 11.5, 7.6, 25.5, 1.5, '190 г', ['lavka'], 'cooked', []],
+  ['ru_lavka_oatmeal', 'Каша овсяная на молоке Из Лавки', 'Из Лавки', 'grain', 102, 3.2, 3.0, 15.5, 1.8, '220 г', ['lavka'], 'cooked', []],
+  ['ru_lavka_cutlets_mash', 'Котлеты куриные с картофельным пюре Из Лавки', 'Из Лавки', 'protein', 148, 9.8, 6.2, 13.0, 1.2, '260 г', ['lavka'], 'cooked', []],
+  ['ru_lavka_lavash', 'Лаваш пшеничный Из Лавки', 'Из Лавки', 'carb', 240, 8.0, 1.1, 49.0, 2.2, '180 г', ['lavka'], 'as_is', []],
+  ['ru_lavka_protein_shake', 'Коктейль молочный протеиновый Из Лавки без сахара', 'Из Лавки', 'dairy', 58, 10.0, 0.5, 3.2, 0, '250 мл', ['lavka'], 'liquid', []],
+
+  // ── 11. АШАН «КРАСНАЯ ПТИЦА» / «КАЖДЫЙ ДЕНЬ» (10 SKU) ─────────────────────
+  ['ru_auchan_tvorog_5', 'Творог Красная птица 5% (Ашан)', 'Красная птица', 'dairy', 121, 16.0, 5.0, 3.0, 0, '200 г', ['auchan'], 'as_is', ['ашан творог стм красная птица']],
+  ['ru_auchan_kefir_1', 'Кефир Красная птица 1% (Ашан)', 'Красная птица', 'dairy', 40, 3.0, 1.0, 4.0, 0, '900 г', ['auchan'], 'liquid', ['ашан кефир']],
+  ['ru_auchan_chicken_fillet', 'Филе грудки цыплёнка Красная птица (сырое)', 'Красная птица', 'protein', 113, 23.2, 1.9, 0.4, 0, '600 г', ['auchan'], 'raw', ['ашан куриная грудка']],
+  ['ru_auchan_cheese_rossiysky', 'Сыр Российский 50% Красная птица (Ашан)', 'Красная птица', 'dairy', 360, 24.0, 29.0, 0, 0, '200 г', ['auchan'], 'as_is', ['ашан сыр']],
+  ['ru_auchan_mozzarella', 'Моцарелла для салатов Красная птица (Ашан)', 'Красная птица', 'dairy', 242, 18.0, 18.0, 1.5, 0, '125 г', ['auchan'], 'as_is', []],
+  ['ru_auchan_crispbread', 'Хлебцы ржаные Каждый день (Ашан)', 'Каждый день', 'grain', 295, 9.5, 2.0, 59.0, 13.0, '100 г', ['auchan'], 'as_is', ['ашан каждый день хлебцы']],
+  ['ru_auchan_oats', 'Хлопья овсяные Геркулес Красная птица (сухие)', 'Красная птица', 'grain', 352, 12.0, 6.0, 61.5, 8.5, '50 г', ['auchan'], 'dry', ['ашан овсянка']],
+  ['ru_auchan_tuna', 'Тунец в собственном соку Красная птица (Ашан)', 'Красная птица', 'protein', 100, 23.0, 0.9, 0, 0, '185 г', ['auchan'], 'cooked', ['ашан тунец']],
+  ['ru_auchan_beans_red', 'Фасоль красная натуральная Каждый день (Ашан)', 'Каждый день', 'grain', 94, 6.5, 0.5, 15.6, 5.8, '240 г', ['auchan'], 'cooked', []],
+  ['ru_auchan_corn', 'Кукуруза сахарная Красная птица (Ашан)', 'Красная птица', 'veg_fruit', 78, 2.8, 1.1, 14.2, 2.3, '170 г', ['auchan'], 'cooked', []],
+
+  // ── 12. СТМ МАГНИТ / ЛЕНТА / ПЕРЕКРЁСТОК (12 SKU) ─────────────────────────
+  ['ru_magnit_tvorog_5', 'Творог Магнит Свежесть 5%', 'Магнит', 'dairy', 121, 16.0, 5.0, 3.0, 0, '200 г', ['magnit'], 'as_is', ['магнит свежесть стм творог']],
+  ['ru_magnit_kefir_25', 'Кефир Магнит Свежесть 2.5%', 'Магнит', 'dairy', 53, 3.0, 2.5, 4.0, 0, '900 г', ['magnit'], 'liquid', []],
+  ['ru_magnit_milk_25', 'Молоко питьевое Магнит Свежесть 2.5%', 'Магнит', 'dairy', 52, 2.9, 2.5, 4.7, 0, '930 мл', ['magnit'], 'liquid', []],
+  ['ru_magnit_syrniki', 'Сырники Магнит Кулинария', 'Магнит', 'dairy', 236, 14.5, 9.0, 24.5, 0.5, '160 г', ['magnit'], 'cooked', []],
+  ['ru_magnit_chicken_fillet', 'Филе грудки цыплёнка Магнит Свежесть', 'Магнит', 'protein', 113, 23.0, 1.9, 0.4, 0, '500 г', ['magnit'], 'raw', []],
+  ['ru_lenta_tvorog_5', 'Творог Lenta Fresh 5%', 'Лента', 'dairy', 121, 16.0, 5.0, 3.0, 0, '200 г', ['lenta'], 'as_is', ['лента фреш 365 дней творог']],
+  ['ru_lenta_chicken_buckwheat', 'Филе куриное с гречкой Lenta Fresh', 'Лента', 'protein', 146, 14.0, 4.0, 13.5, 1.8, '250 г', ['lenta'], 'cooked', ['лента кулинария']],
+  ['ru_lenta_cheese_light', 'Сыр Лёгкий 17% Lenta Fresh', 'Лента', 'dairy', 250, 29.0, 14.5, 0, 0, '200 г', ['lenta'], 'as_is', []],
+  ['ru_lenta_buckwheat_365', 'Крупа гречневая 365 дней (Лента, сухая)', '365 дней', 'grain', 330, 12.6, 3.3, 62.0, 10.0, '60 г', ['lenta'], 'dry', ['365 дней лента гречка']],
+  ['ru_lenta_oats_365', 'Хлопья овсяные 365 дней (Лента, сухие)', '365 дней', 'grain', 352, 12.0, 6.0, 61.5, 8.5, '50 г', ['lenta'], 'dry', []],
+  ['ru_perekrestok_zelenaya_kefir', 'Кефир Зелёная линия 1%', 'Зелёная линия', 'dairy', 40, 3.0, 1.0, 4.0, 0, '500 г', ['perekrestok'], 'liquid', []],
+  ['ru_perekrestok_turkey_fillet', 'Филе грудки индейки Зелёная линия (сырое)', 'Зелёная линия', 'protein', 112, 22.5, 2.0, 0.5, 0, '500 г', ['perekrestok'], 'raw', []],
+
+  // ── 13. OZON & WILDBERRIES: СПОРТПИТ, БАТОНЧИКИ, ОРЕХИ И ПП-БАКАЛЕЯ (29 SKU)
+  ['ru_myprotein_impact_whey', 'Протеин Myprotein Impact Whey (натуральный/ваниль)', 'Myprotein', 'supplement', 405, 80.0, 7.0, 4.5, 0, '25 г', MP_BOTH, 'powder', ['майпротеин импакт вей протеин']],
+  ['ru_biotech_iso_whey', 'Изолят сывороточный BiotechUSA Iso Whey Zero', 'BiotechUSA', 'supplement', 372, 84.0, 1.6, 5.2, 0, '25 г', MP_BOTH, 'powder', ['биотеч изо вей зеро протеин']],
+  ['ru_scitec_whey_pro', 'Протеин Scitec Nutrition 100% Whey Protein Professional', 'Scitec Nutrition', 'supplement', 380, 73.0, 6.7, 7.0, 0, '30 г', MP_BOTH, 'powder', ['скайтек протеин']],
+  ['ru_bsn_syntha6', 'Протеин комплексный BSN Syntha-6', 'BSN', 'supplement', 426, 47.0, 12.8, 30.0, 10.6, '47 г', MP_BOTH, 'powder', ['бсн синта 6 протеин']],
+  ['ru_quest_bar', 'Протеиновый батончик Quest Nutrition Bar', 'Quest', 'supplement', 317, 35.0, 10.0, 8.0, 23.0, '1 шт (60 г)', MP_BOTH, 'as_is', ['квест бар батончик']],
+  ['ru_grenade_carb_killa', 'Батончик высокобелковый Grenade Carb Killa / Protein Bar', 'Grenade', 'supplement', 388, 35.0, 16.0, 26.0, 3.0, '1 шт (60 г)', MP_BOTH, 'as_is', ['гренейд карб килла']],
+  ['ru_bootlegger_bar', 'Батончик протеиновый Bootlegger без сахара', 'Bootlegger', 'supplement', 315, 32.0, 10.0, 9.0, 24.0, '1 шт (60 г)', MP_BOTH, 'as_is', ['бутлеггер батончик']],
+  ['ru_ironman_protein_bar', 'Батончик протеиновый Ironman Protein Bar', 'Ironman', 'supplement', 375, 22.0, 10.0, 48.0, 3.0, '1 шт (50 г)', ['ozon', 'wb', 'lenta', 'auchan'], 'as_is', ['айронмен батончик']],
+  ['ru_bombbar_ice_cream', 'Мороженое протеиновое Bombbar без сахара', 'Bombbar', 'dairy', 135, 11.5, 4.5, 8.5, 6.0, '1 порция (80 г)', MP_BOTH.concat(['samokat', 'vkusvill']), 'as_is', ['бомббар мороженое']],
+  ['ru_chikalab_chikapie', 'Печенье Chikalab Chika Pie (с суфле и глазурью)', 'Chikalab', 'supplement', 370, 25.0, 17.5, 14.0, 24.0, '1 шт (60 г)', MP_AND_RETAIL.concat(['samokat']), 'as_is', ['чикапай chika pie']],
+  ['ru_snaq_milky', 'Шоколадный батончик Snaq Fabriq Milky / Qwikler Crispy', 'Snaq Fabriq', 'fast_food', 440, 16.0, 31.0, 15.0, 21.0, '1 шт (40 г)', MP_AND_RETAIL.concat(['lavka']), 'as_is', ['снак милки']],
+  ['ru_bionova_porridge', 'Каша овсяная протеиновая Bionova без сахара (сухая)', 'Bionova', 'grain', 360, 22.0, 5.5, 50.0, 11.0, '40 г', MP_BOTH.concat(['vkusvill', 'auchan']), 'dry', ['бионова каша протеиновая']],
+  ['ru_ollight_granola', 'Гранола запечённая без сахара Ol’Light / Bionova', "Ol'Light", 'grain', 390, 11.0, 11.0, 56.0, 10.0, '50 г', MP_BOTH.concat(['perekrestok', 'lenta']), 'dry', ['ол лайт гранола']],
+  ['ru_takeabite_bar', 'Батончик фруктово-ореховый / протеиновый Take a Bite', 'Take a Bite', 'fast_food', 355, 12.0, 12.0, 44.0, 10.0, '1 шт (45 г)', MP_AND_RETAIL.concat(['lavka', 'samokat']), 'as_is', ['тейк э байт bite батончик']],
+  ['ru_garnec_rice_flour', 'Мука рисовая ц/з или белая Garnec без глютена', 'Garnec', 'carb', 360, 7.0, 1.0, 80.0, 2.5, '50 г', ['ozon', 'wb', 'perekrestok', 'lenta', 'auchan'], 'dry', ['гарнец рисовая мука']],
+  ['ru_aroyd_coconut_milk', 'Молоко кокосовое Aroy-D 17–19% жирности', 'Aroy-D', 'fat', 185, 1.6, 18.5, 2.0, 0, '100 мл', ['ozon', 'wb', 'perekrestok', 'lenta', 'vkusvill', 'auchan'], 'liquid', ['арой д кокосовое молоко']],
+  ['ru_polezzno_coconut_oil', 'Масло кокосовое нерафинированное Virgin (Ozon / WB / ВкусВилл)', 'Polezzno', 'fat', 899, 0, 99.9, 0, 0, '10 г', MP_BOTH.concat(['vkusvill']), 'as_is', ['кокосовое масло']],
+  ['ru_polezzno_jerusalem_syrup', 'Сироп топинамбура натуральный без сахара', 'Polezzno', 'carb', 267, 0, 0, 65.0, 4.0, '15 г', MP_BOTH.concat(['vkusvill', 'lavka']), 'liquid', ['сироп топинамбура']],
+  ['ru_ozon_almond_1kg', 'Миндаль сырой нежареный (Ozon / WB 1 кг)', 'Ozon / WB', 'fat', 579, 21.2, 49.9, 9.5, 12.5, '30 г', MP_BOTH.concat(['auchan', 'lenta']), 'as_is', ['миндаль 1 кг орехи']],
+  ['ru_ozon_cashew_1kg', 'Кешью сырой сушёный (Ozon / WB 1 кг)', 'Ozon / WB', 'fat', 553, 18.2, 43.9, 27.0, 3.3, '30 г', MP_BOTH.concat(['auchan', 'lenta']), 'as_is', ['кешью 1 кг орехи']],
+  ['ru_ozon_walnut_1kg', 'Грецкий орех очищенный (Ozon / WB 1 кг)', 'Ozon / WB', 'fat', 654, 15.2, 65.2, 7.0, 6.7, '30 г', MP_BOTH.concat(['auchan', 'lenta']), 'as_is', ['грецкий орех 1 кг']],
+  ['ru_ozon_hazelnut_1kg', 'Фундук очищенный сырой (Ozon / WB 1 кг)', 'Ozon / WB', 'fat', 628, 15.0, 60.8, 7.0, 9.7, '30 г', MP_BOTH.concat(['auchan']), 'as_is', ['фундук 1 кг']],
+  ['ru_ozon_peanuts_roasted', 'Арахис жареный без соли и масла (Ozon / WB)', 'Ozon / WB', 'fat', 585, 25.8, 49.2, 9.9, 8.4, '30 г', MP_BOTH.concat(['pyaterochka', 'magnit']), 'as_is', ['арахис без соли']],
+  ['ru_collagen_hydrolyzed', 'Коллаген гидролизованный говяжий / морской порошок (Ozon / WB)', 'Maxler / GLS', 'supplement', 360, 90.0, 0, 0, 0, '10 г', MP_BOTH, 'powder', ['коллаген порошок белок']],
+  ['ru_bcaa_zero_powder', 'Аминокислоты BCAA 2:1:1 без сахара (Ozon / WB)', 'Bombbar / Maxler', 'supplement', 320, 80.0, 0, 0, 0, '5 г', MP_BOTH, 'powder', ['бцаа bcaa аминокислоты']],
+  ['ru_electrolyte_zero', 'Изотоник / Электролиты без сахара (таблетки/порошок Ozon / WB)', 'SIS / Powerup', 'other', 8, 0, 0, 1.5, 0, '500 мл напитка', MP_BOTH, 'liquid', ['изотоник электролиты без сахара']],
+  ['ru_flax_porridge', 'Каша льняная быстрого приготовления без сахара (Polezzno / Компас Здоровья)', 'Компас Здоровья', 'grain', 325, 24.0, 11.0, 18.0, 29.0, '35 г', MP_BOTH.concat(['vkusvill']), 'dry', ['льняная каша']],
+  ['ru_soy_chunks_dry', 'Соевое мясо / текстурат сухой (Ozon / WB)', 'Вкуснотеевъ / Polezzno', 'protein', 320, 50.0, 1.5, 20.0, 16.0, '50 г (сухой)', MP_BOTH.concat(['auchan']), 'dry', ['соевое мясо текстурат']],
+  ['ru_matcha_powder', 'Чай Матча зелёная порошок (Ozon / WB)', 'Ozon / WB', 'other', 280, 25.0, 3.0, 38.0, 30.0, '2 г', MP_BOTH.concat(['lavka']), 'powder', ['матча зеленый чай']],
 ];
 
 export const RU_RETAIL_FOODS: RuRetailFoodItem[] = RAW_SEEDS.map(makeSku);

@@ -5,6 +5,8 @@ export type RetailChainId =
   | 'perekrestok'
   | 'lenta'
   | 'samokat'
+  | 'auchan'
+  | 'lavka'
   | 'ozon'
   | 'wb';
 
@@ -32,6 +34,8 @@ export const RETAIL_CHAINS: Record<RetailChainId, { label: string; emoji: string
   perekrestok: { label: 'Перекрёсток', emoji: '🟢', color: '#10b981' },
   lenta: { label: 'Лента', emoji: '🔵', color: '#3b82f6' },
   samokat: { label: 'Самокат', emoji: '🩷', color: '#ec4899' },
+  auchan: { label: 'Ашан', emoji: '🐦', color: '#dc2626' },
+  lavka: { label: 'Яндекс Лавка', emoji: '🟡', color: '#eab308' },
   ozon: { label: 'Ozon / Fresh', emoji: '🟦', color: '#3b82f6' },
   wb: { label: 'Wildberries', emoji: '🟣', color: '#a855f7' },
 };
@@ -110,6 +114,8 @@ function isValidChain(v: any): v is RetailChainId {
     v === 'perekrestok' ||
     v === 'lenta' ||
     v === 'samokat' ||
+    v === 'auchan' ||
+    v === 'lavka' ||
     v === 'ozon' ||
     v === 'wb'
   );

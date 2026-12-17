@@ -98,6 +98,21 @@ const SYNONYM_GROUPS: readonly (readonly string[])[] = [
   ['snickers', 'сникерс'],
   ['milka', 'милка'],
   ['whey', 'вей'],
+  ['auchan', 'ашан'],
+  ['lavka', 'лавка', 'яндекс'],
+  ['dodo', 'додо'],
+  ['rostics', 'ростикс', 'kfc', 'кфс'],
+  ['teremok', 'теремок'],
+  ['tanuki', 'тануки'],
+  ['cofix', 'кофикс'],
+  ['myprotein', 'майпротеин'],
+  ['biotech', 'биотеч'],
+  ['scitec', 'скайтек'],
+  ['quest', 'квест'],
+  ['grenade', 'гренейд'],
+  ['bite', 'байт'],
+  ['aroy', 'арой'],
+  ['garnec', 'гарнец'],
 ];
 
 /**

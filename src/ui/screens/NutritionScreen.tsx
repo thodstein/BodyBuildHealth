@@ -19,7 +19,19 @@ import {
   type FavFood,
 } from './NutritionScreen_parts/diary/food-favorites';
 import { RU_DELI_FOODS } from '../../data/ru-deli-foods';
+import {
+  RU_RETAIL_FOODS,
+  RU_RETAIL_STORES,
+  type RuRetailStoreId,
+} from '../../data/ru-retail-foods';
+import {
+  RU_CAFE_FOODS,
+  RU_CAFE_CHAINS,
+  type RuCafeChainId,
+} from '../../data/ru-cafe-foods';
 import { FIBER_FOODS } from '../../data/fiber-foods';
+import { searchLocalFoods } from '../../engines/food-search.engine';
+import { mealForNow } from './NutritionScreen_parts/diary/hooks/useDiaryMealTypes';
 import { readUserRecipes, readFavoriteRecipeNames, recipeKey } from './NutritionScreen_parts/diary/user-recipes';
 import { readSelectedDiaryDate, selectedDateLabel } from './NutritionScreen_parts/diary/diary-selected-date';
 import {
@@ -1271,6 +1283,8 @@ const CATEGORY_LABELS: Record<string, string> = {
 const CatalogTab: React.FC = () => {
   const [catSearch, setCatSearch] = React.useState('');
   const [catFilter, setCatFilter] = React.useState('all');
+  const [catStore, setCatStore] = React.useState<RuRetailStoreId | 'all'>('all');
+  const [catTargetMeal, setCatTargetMeal] = React.useState<string>(() => mealForNow());
   const [catDiet, setCatDiet] = React.useState<'all' | 'high_protein' | 'low_gi' | 'high_fiber' | 'lactose_free'>('all');
   const [catSort, setCatSort] = React.useState<'default' | 'kcal' | 'protein' | 'quality' | 'gi'>('default');
   const [showExclusive, setShowExclusive] = React.useState(false);
@@ -1337,6 +1351,8 @@ const CatalogTab: React.FC = () => {
     }));
     const rawPool: any[] = [
       ...(FOOD_DB as any[]),
+      ...(RU_RETAIL_FOODS as any[]),
+      ...(RU_CAFE_FOODS as any[]),
       ...(RU_DELI_FOODS as any[]),
       ...(FIBER_FOODS as any[]),
       ...customMapped,
@@ -1405,7 +1421,9 @@ const CatalogTab: React.FC = () => {
     try {
       const qty = servingQtyGrams(food) || Number(food.defaultPortion) || 100;
       const ratio = qty / 100;
-      addMealEntryV2(localIsoDate(), 'Обед', {
+      const targetDate = readSelectedDiaryDate();
+      const targetMeal = catTargetMeal || mealForNow();
+      addMealEntryV2(targetDate, targetMeal, {
         foodId: String(food.id || food.name),
         name: food.name,
         kcal: Math.round((Number(food.kcal) || 0) * ratio),
@@ -1417,7 +1435,8 @@ const CatalogTab: React.FC = () => {
         micros: addFiberMicros(food.micros, food as any, qty),
       });
       window.dispatchEvent(new Event('he-diary-updated'));
-      setCatNotice({ text: `✅ Добавлено в дневник (Обед): ${food.name} (${qty}г)`, ok: true });
+      const dateNote = targetDate !== localIsoDate() ? ` · ${selectedDateLabel(targetDate)}` : '';
+      setCatNotice({ text: `✅ Добавлено в дневник (${targetMeal}${dateNote}): ${food.name} (${qty}г)`, ok: true });
     } catch {
       setCatNotice({ text: '⚠ Не удалось добавить в дневник', ok: false });
     }
@@ -1442,6 +1461,9 @@ const CatalogTab: React.FC = () => {
   const filtered = React.useMemo(() => {
     const q = (catSearch || '').toLowerCase().replace(/ё/g, 'е').trim();
     let result = allFoods;
+    if (catStore !== 'all') {
+      result = result.filter((f: any) => Array.isArray(f.stores) && f.stores.includes(catStore));
+    }
     if (catFilter !== 'all') result = result.filter((f: any) => f.category === catFilter);
     if (showExclusive) result = result.filter((f: any) => f.tier === 'max');
     if (catDiet === 'high_protein') result = result.filter((f: any) => (Number(f.protein) || 0) >= 15);
@@ -1452,10 +1474,14 @@ const CatalogTab: React.FC = () => {
         (f: any) => f.isDairyFree || !Array.isArray(f.allergens) || !f.allergens.includes('dairy'),
       );
     if (q) {
-      const norm = (s: string) => (s || '').toLowerCase().replace(/ё/g, 'е');
-      result = result.filter(
-        (f: any) => norm(f.name).includes(q) || norm(f.description).includes(q) || norm(f.category).includes(q),
-      );
+      if (q.length >= 2) {
+        result = searchLocalFoods(result, catSearch, 120).map((m) => m.item);
+      } else {
+        const norm = (s: string) => (s || '').toLowerCase().replace(/ё/g, 'е');
+        result = result.filter(
+          (f: any) => norm(f.name).includes(q) || norm(f.description).includes(q) || norm(f.category).includes(q),
+        );
+      }
     }
     if (catSort === 'kcal') result = [...result].sort((a: any, b: any) => (a.kcal || 0) - (b.kcal || 0));
     else if (catSort === 'protein') result = [...result].sort((a: any, b: any) => (b.protein || 0) - (a.protein || 0));
@@ -1463,7 +1489,7 @@ const CatalogTab: React.FC = () => {
       result = [...result].sort((a: any, b: any) => (b.bb_quality_score || 0) - (a.bb_quality_score || 0));
     else if (catSort === 'gi') result = [...result].sort((a: any, b: any) => (a.gi || 999) - (b.gi || 999));
     return result.slice(0, 120);
-  }, [catFilter, catDiet, catSort, catSearch, showExclusive, allFoods]);
+  }, [catFilter, catStore, catDiet, catSort, catSearch, showExclusive, allFoods]);
   const [catInternet, setCatInternet] = React.useState<any[]>([]);
   const [catSearching, setCatSearching] = React.useState(false);
   const [catRetail, setCatRetail] = React.useState<RetailProduct[]>([]);
@@ -1619,6 +1645,53 @@ const CatalogTab: React.FC = () => {
         </div>
         <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', fontWeight: 700 }}>Сеть / МП:</span>
+            <ModernPill active={catStore === 'all'} onClick={() => setCatStore('all')} accent="#00e68a">
+              Все сети
+            </ModernPill>
+            {(Object.keys(RU_RETAIL_STORES) as RuRetailStoreId[]).map((sid) => {
+              const st = RU_RETAIL_STORES[sid];
+              return (
+                <ModernPill
+                  key={sid}
+                  active={catStore === sid}
+                  onClick={() => setCatStore(catStore === sid ? 'all' : sid)}
+                  accent={st.color}
+                >
+                  {st.emoji} {st.shortLabel}
+                </ModernPill>
+              );
+            })}
+          </div>
+          <div role="radiogroup" aria-label="Приём пищи для добавления из каталога" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', fontWeight: 700 }}>В дневник →</span>
+            {(['Завтрак', 'Обед', 'Ужин', 'Перекус'] as const).map((m) => {
+              const active = catTargetMeal === m;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setCatTargetMeal(m)}
+                  style={{
+                    minHeight: 44,
+                    padding: '6px 10px',
+                    borderRadius: 10,
+                    border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.08)',
+                    background: active ? 'rgba(0,230,138,0.14)' : '#202023',
+                    color: active ? '#00e68a' : 'rgba(255,255,255,0.78)',
+                    fontSize: 11,
+                    fontWeight: active ? 700 : 500,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {m}
+                </button>
+              );
+            })}
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', fontWeight: 700 }}>Фильтр:</span>
             {[
               { id: 'all', l: 'Все' },
@@ -1657,7 +1730,7 @@ const CatalogTab: React.FC = () => {
             ))}
           </div>
         </div>
-        {(catFilter !== 'all' || catDiet !== 'all') && !showExclusive && (
+        {(catFilter !== 'all' || catStore !== 'all' || catDiet !== 'all') && !showExclusive && (
           <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div
               style={{
@@ -1670,7 +1743,7 @@ const CatalogTab: React.FC = () => {
                 border: '1px solid rgba(0,230,138,0.18)',
               }}
             >
-              🔍 {CATEGORY_LABELS[catFilter] || (catFilter === 'all' ? 'Каталог' : catFilter)} — {filtered.length} из{' '}
+              🔍 {catStore !== 'all' ? `${RU_RETAIL_STORES[catStore].label} · ` : ''}{CATEGORY_LABELS[catFilter] || (catFilter === 'all' ? 'Каталог' : catFilter)} — {filtered.length} из{' '}
               {allFoods.length}
             </div>
             <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>{showExclusive ? 'Exclusive' : ''}</span>
@@ -1763,6 +1836,30 @@ const CatalogTab: React.FC = () => {
                   >
                     {CATEGORY_LABELS[f.category] || f.category} • {f.servingSize || '100г'}
                   </div>
+                  {Array.isArray((f as any).stores) && (f as any).stores.length > 0 && (
+                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
+                      {((f as any).stores as RuRetailStoreId[]).slice(0, 3).map((sid) => {
+                        const st = RU_RETAIL_STORES[sid];
+                        if (!st) return null;
+                        return (
+                          <span
+                            key={sid}
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 700,
+                              padding: '1px 6px',
+                              borderRadius: 999,
+                              background: `${st.color}18`,
+                              color: st.color,
+                              border: `1px solid ${st.color}30`,
+                            }}
+                          >
+                            {st.emoji} {st.shortLabel}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -2548,12 +2645,21 @@ const RestaurantTab: React.FC = () => {
     setTimeout(() => setRtToast(null), kind === 'error' ? 3200 : 2000);
   };
   const [g, setG] = React.useState<'all' | 'russian' | 'asian' | 'italian' | 'fastfood'>('all');
+  const [cafeChain, setCafeChain] = React.useState<RuCafeChainId | 'all'>('all');
+  const [rtTargetMeal, setRtTargetMeal] = React.useState<string>(() => mealForNow());
   const [search, setSearch] = React.useState('');
   const [highProteinOnly, setHighProteinOnly] = React.useState(false);
   const [under500Only, setUnder500Only] = React.useState(false);
   const [sortBy, setSortBy] = React.useState<'default' | 'protein' | 'kcal' | 'quality'>('default');
   const [portions, setPortions] = React.useState<Record<string, number>>({});
-  const restaurantDishes = useMemo(() => FOOD_DB.filter((f) => f.category === 'fast_food'), []);
+  const restaurantDishes = useMemo(() => {
+    const base = FOOD_DB.filter((f) => f.category === 'fast_food');
+    const seen = new Set(base.map((f) => f.name.toLowerCase().replace(/ё/g, 'е').trim()));
+    const extra = RU_CAFE_FOODS.filter(
+      (f) => !seen.has(f.name.toLowerCase().replace(/ё/g, 'е').trim()),
+    );
+    return [...(extra as any[]), ...(base as any[])];
+  }, []);
   // FIX (аудит NUT-08): FOOD_DB хранит КБЖУ на 100 г, а «Порция ×1» — это порция
   // из servingSize (220 г бургера, 350 г рамена), а не 100 г. Считаем фактор порции.
   const servingG = (food: any): number => {
@@ -2564,10 +2670,23 @@ const RestaurantTab: React.FC = () => {
   };
   const portionFactor = (food: any, portion: number | undefined): number => (servingG(food) * (portion || 1)) / 100;
   const filtered = useMemo(() => {
-    let list = g === 'all' ? restaurantDishes : restaurantDishes.filter((f) => detectCuisine(f.name) === g);
+    let list: any[] =
+      cafeChain !== 'all'
+        ? restaurantDishes.filter((f: any) => f.chain === cafeChain)
+        : g === 'all'
+          ? restaurantDishes
+          : restaurantDishes.filter((f: any) => (f.cuisine || detectCuisine(f.name)) === g);
+    if (cafeChain !== 'all' && g !== 'all') {
+      list = list.filter((f: any) => (f.cuisine || detectCuisine(f.name)) === g);
+    }
     if (search.trim()) {
-      const q = search.toLowerCase();
-      list = list.filter((f) => (f.name || '').toLowerCase().includes(q));
+      const q = search.trim();
+      if (q.length >= 2) {
+        list = searchLocalFoods(list, q, 120).map((m) => m.item);
+      } else {
+        const low = q.toLowerCase();
+        list = list.filter((f) => (f.name || '').toLowerCase().includes(low));
+      }
     }
     if (highProteinOnly) {
       list = list.filter((f) => f.protein * (servingG(f) / 100) >= 25);
@@ -2583,14 +2702,15 @@ const RestaurantTab: React.FC = () => {
       list = [...list].sort((a, b) => (b.bb_quality_score || 0) - (a.bb_quality_score || 0));
     }
     return list;
-  }, [g, search, restaurantDishes, highProteinOnly, under500Only, sortBy]);
+  }, [g, cafeChain, search, restaurantDishes, highProteinOnly, under500Only, sortBy]);
   const selectedIds = useMemo(() => Object.keys(portions), [portions]);
   const addRestaurantDishToDiary = (food: any, portion: number | undefined) => {
     try {
       const factor = portionFactor(food, portion);
       const qty = Math.max(10, Math.round(servingG(food) * (portion || 1)));
       const targetDate = readSelectedDiaryDate();
-      addMealEntryV2(targetDate, 'Обед', {
+      const targetMeal = rtTargetMeal || mealForNow();
+      addMealEntryV2(targetDate, targetMeal, {
         foodId: String(food.id || food.name),
         name: food.name,
         kcal: Math.round(food.kcal * factor),
@@ -2601,7 +2721,8 @@ const RestaurantTab: React.FC = () => {
         category: 'fast_food',
       });
       window.dispatchEvent(new Event('he-diary-updated'));
-      showRtToast(`✅ ${food.name} (${qty}г) → в дневник`);
+      const dateNote = targetDate !== localIsoDate() ? ` · ${selectedDateLabel(targetDate)}` : '';
+      showRtToast(`✅ ${food.name} (${qty}г) → ${targetMeal}${dateNote}`);
     } catch {
       showRtToast('⚠ Не удалось добавить блюдо в дневник', 'error');
     }
@@ -2611,11 +2732,12 @@ const RestaurantTab: React.FC = () => {
     if (selected.length === 0) return;
     try {
       const targetDate = readSelectedDiaryDate();
+      const targetMeal = rtTargetMeal || mealForNow();
       selected.forEach((food) => {
         const portion = portions[food.id] || 1;
         const factor = portionFactor(food, portion);
         const qty = Math.max(10, Math.round(servingG(food) * portion));
-        addMealEntryV2(targetDate, 'Обед', {
+        addMealEntryV2(targetDate, targetMeal, {
           foodId: String(food.id || food.name),
           name: food.name,
           kcal: Math.round(food.kcal * factor),
@@ -2627,7 +2749,7 @@ const RestaurantTab: React.FC = () => {
         });
       });
       window.dispatchEvent(new Event('he-diary-updated'));
-      showRtToast(`✅ В дневник добавлено блюд: ${selected.length}`);
+      showRtToast(`✅ В дневник (${targetMeal}) добавлено блюд: ${selected.length}`);
     } catch {
       showRtToast('⚠ Не удалось добавить выбранные блюда', 'error');
     }
@@ -2818,6 +2940,64 @@ const RestaurantTab: React.FC = () => {
             marginBottom: 8,
           }}
         >
+          Сети кафе, кофеен и QSR РФ
+        </div>
+        <div role="radiogroup" aria-label="Фильтр по сетям кафе и ресторанов РФ" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+          <ModernPill active={cafeChain === 'all'} onClick={() => setCafeChain('all')} accent="#f59e0b">
+            Все сети
+          </ModernPill>
+          {(Object.keys(RU_CAFE_CHAINS) as RuCafeChainId[]).map((cid) => {
+            const ch = RU_CAFE_CHAINS[cid];
+            return (
+              <ModernPill
+                key={cid}
+                active={cafeChain === cid}
+                onClick={() => setCafeChain(cafeChain === cid ? 'all' : cid)}
+                accent={ch.color}
+              >
+                {ch.emoji} {ch.label}
+              </ModernPill>
+            );
+          })}
+        </div>
+        <div role="radiogroup" aria-label="Приём пищи для блюд ресторанов" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
+          <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', fontWeight: 700 }}>В дневник →</span>
+          {(['Завтрак', 'Обед', 'Ужин', 'Перекус'] as const).map((m) => {
+            const active = rtTargetMeal === m;
+            return (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setRtTargetMeal(m)}
+                style={{
+                  minHeight: 44,
+                  padding: '6px 10px',
+                  borderRadius: 10,
+                  border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.08)',
+                  background: active ? 'rgba(0,230,138,0.14)' : '#202023',
+                  color: active ? '#00e68a' : 'rgba(255,255,255,0.78)',
+                  fontSize: 11,
+                  fontWeight: active ? 700 : 500,
+                  cursor: 'pointer',
+                }}
+              >
+                {m}
+              </button>
+            );
+          })}
+        </div>
+        <div
+          style={{
+            fontSize: 10,
+            fontWeight: 700,
+            color: 'rgba(255,255,255,0.45)',
+            letterSpacing: 0.6,
+            textTransform: 'uppercase',
+            marginBottom: 8,
+          }}
+        >
           Кухня
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
@@ -2837,7 +3017,7 @@ const RestaurantTab: React.FC = () => {
             🍔 Фаст-фуд
           </ModernPill>
         </div>
-        <ModernSearch value={search} onChange={setSearch} placeholder="Поиск блюд, например: шаурма, бургер, плов…" />
+        <ModernSearch value={search} onChange={setSearch} placeholder="Поиск: додстер, биг хит, ростикс, теремок, раф…" />
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
           <button
             type="button"

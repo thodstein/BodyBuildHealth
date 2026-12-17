@@ -8,6 +8,7 @@ import {
   searchRuRetailFoods,
   type RuRetailStoreId,
 } from '../../../../data/ru-retail-foods';
+import { RU_CAFE_FOODS } from '../../../../data/ru-cafe-foods';
 import { FIBER_FOODS } from '../../../../data/fiber-foods';
 import { CAT_MAP_EMOJI } from '../../../../core/nutrition-utils';
 import { type FoodItemLike } from '../types';
@@ -430,11 +431,13 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
     // Сухая клетчатка (псиллиум, отруби) — src/data/fiber-foods.ts, тоже вне FOOD_DB:
     // новые позиции в FOOD_DB сдвигают пулы автоплана (см. шапку файла каталога).
     const fiber = take(FIBER_FOODS as any[], 8);
+    // Кафе, кофейни и сети QSR РФ (Вкусно — и точка, Додо, Rostic's, Теремок, Кофейни, Суши)
+    const cafes = take(RU_CAFE_FOODS as any[], 8);
     const internal = take(FOOD_DB as any[], 24);
     const usda = take(usdaFoods as any[], 24);
     const seen = new Set<string>();
     const out: any[] = [];
-    for (const f of [...custom, ...deli, ...fiber, ...internal, ...usda]) {
+    for (const f of [...custom, ...deli, ...fiber, ...internal, ...cafes, ...usda]) {
       const key = String(f.id || f.name || '').toLowerCase();
       if (key && seen.has(key)) continue;
       seen.add(key);
@@ -3017,7 +3020,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               <div
                 role="radiogroup"
                 aria-label="Выбор магазина или маркетплейса"
-                style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}
+                style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}
               >
                 {(Object.keys(RU_RETAIL_STORES) as RuRetailStoreId[]).map((sid) => {
                   const st = RU_RETAIL_STORES[sid];
