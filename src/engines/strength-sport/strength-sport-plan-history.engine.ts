@@ -208,45 +208,65 @@ function weekPlannedStats(wk: StrengthSportWeek): { plannedSets: number; tonnage
 }
 
 /**
+ * Уникальные (дедуп по ключу сета/id) логи плана, сгруппированные по номеру недели.
+ * Ключ и приоритет дублей — те же, что в buildWeekProgress (валидная нагрузка важнее,
+ * среди валидных побеждает более поздняя запись). Вход не мутируется.
+ */
+export function uniquePlanLogsByWeek(
+  plan: StrengthSportPlan,
+  logs: Array<Partial<SSessionSetLog>>,
+): Map<number, Array<Partial<SSessionSetLog>>> {
+  const list = Array.isArray(logs) ? logs : [];
+  const planId = plan?.id;
+  const byWeek = new Map<number, Map<string, Partial<SSessionSetLog>>>();
+  const hasFiniteLoad = (x: Partial<SSessionSetLog>) =>
+    finiteNum(x.actualWeightKg) !== null && finiteNum(x.actualReps) !== null;
+  for (const l of list) {
+    if (!l || typeof l !== 'object' || l.planId !== planId) continue;
+    const weekNo = Number(l.week);
+    if (!Number.isFinite(weekNo)) continue;
+    const key = sessionLogUniqueKey(l);
+    if (!key) continue;
+    let uniq = byWeek.get(weekNo);
+    if (!uniq) {
+      uniq = new Map<string, Partial<SSessionSetLog>>();
+      byWeek.set(weekNo, uniq);
+    }
+    const prev = uniq.get(key);
+    if (!prev) {
+      uniq.set(key, l);
+      continue;
+    }
+    // Дубль того же сета: валидную нагрузку не затираем записью с NaN/пустым весом;
+    // среди валидных побеждает более поздняя запись.
+    if (hasFiniteLoad(l) || !hasFiniteLoad(prev)) uniq.set(key, l);
+  }
+  const out = new Map<number, Array<Partial<SSessionSetLog>>>();
+  for (const [w, uniq] of byWeek) out.set(w, Array.from(uniq.values()));
+  return out;
+}
+
+/**
  * Прогресс по неделям плана: план сетов (workSets), фактические сеты/make и тоннаж
- * из журнала сессий (фильтр по planId + week, дедуп по сету/id).
+ * из журнала сессий (фильтр по planId + week, дедуп по сету/id через uniquePlanLogsByWeek).
  */
 export function buildWeekProgress(plan: StrengthSportPlan, logs: Array<Partial<SSessionSetLog>>): SSWeekProgress[] {
   const weeks = Array.isArray(plan?.weeksData) ? plan.weeksData : [];
-  const list = Array.isArray(logs) ? logs : [];
-  const planId = plan?.id;
+  const uniqByWeek = uniquePlanLogsByWeek(plan, logs);
   const out: SSWeekProgress[] = [];
   for (const wk of weeks) {
     const weekNo = Number(wk.week);
     const stats = weekPlannedStats(wk);
-    const matching = list.filter(
-      (l): l is Partial<SSessionSetLog> =>
-        !!l && typeof l === 'object' && l.planId === planId && Number(l.week) === weekNo,
-    );
-    const uniq = new Map<string, Partial<SSessionSetLog>>();
-    const hasFiniteLoad = (x: Partial<SSessionSetLog>) =>
-      finiteNum(x.actualWeightKg) !== null && finiteNum(x.actualReps) !== null;
-    for (const l of matching) {
-      const key = sessionLogUniqueKey(l);
-      if (!key) continue;
-      const prev = uniq.get(key);
-      if (!prev) {
-        uniq.set(key, l);
-        continue;
-      }
-      // Дубль того же сета: валидную нагрузку не затираем записью с NaN/пустым весом;
-      // среди валидных побеждает более поздняя запись.
-      if (hasFiniteLoad(l) || !hasFiniteLoad(prev)) uniq.set(key, l);
-    }
-    const doneSets = uniq.size;
+    const uniq = uniqByWeek.get(weekNo) ?? [];
+    const doneSets = uniq.length;
     let madeSets = 0;
-    for (const l of uniq.values()) {
+    for (const l of uniq) {
       if (l.made === true) madeSets += 1;
     }
     let tonnageDone = 0;
     // Тоннаж считаем по тем же уникальным сетам, что и doneSets/madeSets:
     // дубли одной записи (тот же сет, разные id/дата) не должны удваивать тоннаж.
-    for (const l of uniq.values()) {
+    for (const l of uniq) {
       const w = finiteNum(l.actualWeightKg);
       const r = finiteNum(l.actualReps);
       if (w !== null && r !== null) tonnageDone += w * r;

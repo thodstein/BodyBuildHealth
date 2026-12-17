@@ -559,8 +559,8 @@ function plannedPctForLogEntry(plan: StrengthSportPlan | null | undefined, entry
   return Number.isFinite(pct) && pct > 0 ? pct : null;
 }
 
-function bandForPct(pct: number | null): SessionAnalyticsBandId {
-  if (pct == null) return 'unknown';
+export function bandForPct(pct: number | null): SessionAnalyticsBandId {
+  if (pct == null || !Number.isFinite(pct) || pct <= 0) return 'unknown';
   if (pct < 70) return '<70';
   if (pct < 80) return '70-80';
   if (pct < 90) return '80-90';

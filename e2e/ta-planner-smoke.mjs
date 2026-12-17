@@ -6,6 +6,10 @@
  *   Тренинг → Планировщик → Стронг+ТА → 4 Сплит → «Собрать план» (async Worker-путь/fallback) →
  *   план с честными карточками (demo-баннер при пустых ПМ, календарь/напоминания/техника/тренды,
  *   волны 7–8: сравнение недель, прогресс по журналу, тренер плана, правила ТА) →
+ *   интерактивные проверки волны 9: раскрытие «Правила соревнований ТА — PRO» и честное копирование
+ *   в буфер (статус «Скопировано:» + непустой буфер), раскрытие «Прогресс по журналу» с честным
+ *   пустым состоянием («Журнал сессий пуст»), честная заметка сравнения недель при пустом журнале
+ *   («За эти недели записей в журнале нет») →
  *   Экспорт (мультистарт, пакет тренеру, библиотека сохранённых планов, подсказка сезона) →
  *   6 Качество (PED-честность, глоссарий PRO / методология / циклы) → 0 pageerror / React-ошибок.
  *
@@ -102,6 +106,7 @@ async function run() {
     context = await browser.newContext({
       viewport: { width: 430, height: 932 },
       serviceWorkers: 'block',
+      permissions: ['clipboard-read', 'clipboard-write'],
     });
     await context.route(
       /^https?:\/\/([^/]*telegram\.org|[^/]*supabase\.co|fonts\.(googleapis|gstatic)\.com)\b/i,
@@ -182,9 +187,87 @@ async function run() {
       '[data-ss="log-progress"]',
       '[data-ss="plan-coach-host"]',
       '[data-ss="plan-coach"]',
+      '[data-ss="plan-intensity-host"]',
+      '[data-ss="plan-intensity"]',
       '[data-ss="ta-rules-pro-host"]',
     ]) {
       await requireSelector(page, sel, 'attached');
+    }
+
+    // Волна 9: интерактивные проверки честности — Rules Pro (копирование в буфер),
+    // Log Progress (пустое состояние на чистом профиле), сравнение недель (честная заметка о пустом журнале).
+    // 1) «Правила соревнований ТА — PRO»: карточка свёрнута (lazyBody) — раскрываем её head-кнопкой.
+    const rulesRoot = page.locator('[data-ss="ta-rules-pro"]').first();
+    await rulesRoot.locator('.ss-sec-head').first().click();
+    const rulesCopyBtn = rulesRoot.locator('[data-ss="ta-rules-pro-copy"]').first();
+    await rulesCopyBtn.waitFor({ state: 'visible', timeout: 45000 });
+    const copyLabel = (await rulesCopyBtn.getAttribute('aria-label')) || '';
+    const expectedRuleTitle = copyLabel.replace(/^Скопировать:\s*/, '').trim();
+    await rulesCopyBtn.click();
+    const rulesCopyStatus = rulesRoot.locator('[data-ss="ta-rules-pro-copy-status"]').first();
+    await rulesCopyStatus.waitFor({ state: 'visible', timeout: 45000 });
+    const rulesCopyStatusText = ((await rulesCopyStatus.textContent()) || '').trim();
+    if (/Не удалось скопировать/.test(rulesCopyStatusText)) {
+      throw new Error(`Rules Pro: копирование не удалось — статус «${rulesCopyStatusText}»`);
+    }
+    if (!rulesCopyStatusText.includes('Скопировано:')) {
+      throw new Error(`Rules Pro: статус копирования без «Скопировано:» — «${rulesCopyStatusText.slice(0, 160)}»`);
+    }
+    const clipboardProbe = await page.evaluate(async () => {
+      if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
+        return { available: false, text: '' };
+      }
+      try {
+        return { available: true, text: await navigator.clipboard.readText() };
+      } catch (err) {
+        return { available: true, text: '', error: String(err) };
+      }
+    });
+    if (!clipboardProbe.available) {
+      throw new Error('Rules Pro: navigator.clipboard.readText недоступен — нельзя подтвердить содержимое буфера');
+    }
+    {
+      if (!clipboardProbe.text) {
+        throw new Error(
+          `Rules Pro: статус «Скопировано:», но буфер обмена пуст${clipboardProbe.error ? ` (${clipboardProbe.error})` : ''}`,
+        );
+      }
+      if (expectedRuleTitle && !clipboardProbe.text.includes(expectedRuleTitle)) {
+        throw new Error(
+          `Rules Pro: в буфере не текст скопированного правила «${expectedRuleTitle}»: «${clipboardProbe.text.slice(0, 120)}»`,
+        );
+      }
+    }
+
+    // 2) «Прогресс по журналу»: карточка свёрнута (lazyBody) — раскрываем и ждём честное пустое состояние
+    // (в сценарии раннер не запускался — журнал на чистом профиле обязан быть пуст).
+    const logProgressRoot = page.locator('[data-ss="log-progress"]').first();
+    await logProgressRoot.locator('.ss-sec-head').first().click();
+    await logProgressRoot
+      .locator('[data-ss="log-progress-empty"]')
+      .first()
+      .waitFor({ state: 'attached', timeout: 45000 });
+    if ((await logProgressRoot.locator('[data-ss="log-progress-total"]').count()) > 0) {
+      throw new Error('Log Progress: на чистом профиле показан log-progress-total — журнал должен быть пуст');
+    }
+    const logEmpty = logProgressRoot.locator('[data-ss="log-progress-empty"]').first();
+    const logEmptyRole = await logEmpty.getAttribute('role');
+    if (logEmptyRole !== 'status') {
+      throw new Error(`Log Progress: пустое состояние без role="status" (role=${logEmptyRole})`);
+    }
+    const logEmptyText = (await logEmpty.textContent()) || '';
+    if (!logEmptyText.includes('Журнал сессий пуст')) {
+      throw new Error(`Log Progress: пустое состояние без текста «Журнал сессий пуст»: ${logEmptyText.slice(0, 160)}`);
+    }
+
+    // 3) «Сравнение недель» (карточка открыта defaultOpen): при пустом журнале — честная заметка
+    // «За эти недели записей в журнале нет», а не выдуманный факт.
+    const compareRoot = page.locator('[data-ss="weeks-compare"]').first();
+    const compareEmpty = compareRoot.locator('[data-ss="compare-actual-empty"]').first();
+    await compareEmpty.waitFor({ state: 'attached', timeout: 45000 });
+    const compareEmptyText = (await compareEmpty.textContent()) || '';
+    if (!compareEmptyText.includes('За эти недели записей в журнале нет')) {
+      throw new Error(`Сравнение недель: нет заметки о пустом журнале: ${compareEmptyText.slice(0, 160)}`);
     }
 
     // Шаг «Экспорт»: мультистарт, пакет тренеру, библиотека сохранённых планов, подсказка сезона.

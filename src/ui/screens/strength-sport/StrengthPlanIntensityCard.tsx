@@ -1,0 +1,166 @@
+/**
+ * StrengthPlanIntensityCard.tsx — профиль интенсивности плана ТА/стронга (волна 10):
+ * распределение плановых workSets[].pct по %-зонам аналитики журнала и ср./max % ПМ по неделям.
+ * Только kit/div/span, без hostile-API; workSets без pct честно уходят в unknown.
+ */
+import React from 'react';
+import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
+import { buildPlanIntensity } from '../../../engines/strength-sport/strength-sport-plan-intensity.engine';
+import { SectionCard, TEXT_3 } from './StrengthUI';
+
+const BAND_ORDER = ['<70', '70-80', '80-90', '>=90', 'unknown'] as const;
+
+const cardStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  fontSize: 12,
+  color: '#fff',
+  lineHeight: 1.45,
+};
+
+const totalStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+  border: '0.5px solid rgba(84,84,88,0.34)',
+  borderRadius: 12,
+  padding: '8px 10px',
+  background: 'rgba(58,58,60,0.30)',
+  fontSize: 12,
+  lineHeight: 1.45,
+  overflowWrap: 'anywhere',
+};
+
+const weekListStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 6,
+};
+
+const entryStyle: React.CSSProperties = {
+  border: '0.5px solid rgba(84,84,88,0.34)',
+  borderRadius: 12,
+  padding: '8px 10px',
+  background: 'rgba(58,58,60,0.24)',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+};
+
+const weekTitleStyle: React.CSSProperties = {
+  fontSize: 13,
+  fontWeight: 700,
+  color: '#fff',
+  lineHeight: 1.3,
+};
+
+const lineStyle: React.CSSProperties = {
+  fontSize: 12,
+  color: '#fff',
+  lineHeight: 1.45,
+  overflowWrap: 'anywhere',
+};
+
+const bandWrapStyle: React.CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: 4,
+  fontSize: 10.5,
+  lineHeight: 1.35,
+};
+
+const bandStyle: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  padding: '2px 6px',
+  borderRadius: 8,
+  background: 'rgba(255,255,255,0.06)',
+  border: '0.5px solid rgba(255,255,255,0.10)',
+  color: '#fff',
+  fontSize: 10.5,
+  whiteSpace: 'nowrap',
+};
+
+const noteStyle: React.CSSProperties = {
+  fontSize: 10.5,
+  color: TEXT_3,
+  lineHeight: 1.45,
+  opacity: 0.85,
+};
+
+const emptyStyle: React.CSSProperties = {
+  fontSize: 12,
+  color: TEXT_3,
+  lineHeight: 1.45,
+};
+
+export interface StrengthPlanIntensityCardProps {
+  plan: StrengthSportPlan | null | undefined;
+  defaultOpen?: boolean;
+}
+
+export const StrengthPlanIntensityCard: React.FC<StrengthPlanIntensityCardProps> = ({ plan, defaultOpen }) => {
+  const report = React.useMemo(() => buildPlanIntensity(plan ?? null), [plan]);
+  const hasData = !!report && report.totals.sets > 0;
+  const summary = hasData
+    ? `${report.weeks.length} нед · ср. % ${report.totals.avgPct ?? '—'} · max ${report.totals.maxPct ?? '—'}%`
+    : 'нет данных';
+
+  return (
+    <div data-ss="plan-intensity">
+      <SectionCard
+        icon="🎚️"
+        title="Профиль интенсивности плана"
+        subtitle="план % ПМ по зонам · ср./max по неделям · workSets[].pct"
+        collapsible
+        lazyBody
+        defaultOpen={defaultOpen ?? false}
+        summary={summary}
+      >
+        {report && report.totals.sets > 0 ? (
+          <div style={cardStyle}>
+            <div data-ss="plan-intensity-total" style={totalStyle}>
+              <span>
+                {`Ср. % ${report.totals.avgPct ?? '—'} · max ${report.totals.maxPct ?? '—'}% · сетов ${report.totals.sets} (с pct ${report.totals.setsWithPct})`}
+              </span>
+              <span style={bandWrapStyle}>
+                {BAND_ORDER.filter((b) => report.totals.byBand[b] > 0).map((b) => (
+                  <span key={b} data-ss="plan-intensity-band" data-band={b} style={bandStyle}>
+                    {`${b}: ${report.totals.byBand[b]}`}
+                  </span>
+                ))}
+              </span>
+            </div>
+
+            <div style={weekListStyle}>
+              {report.weeks.map((w) => (
+                <div key={w.week} data-ss="plan-intensity-week" data-week={w.week} style={entryStyle}>
+                  <div style={weekTitleStyle}>
+                    {`Нед ${w.week} · ${w.phase}${w.deload ? ' · разгрузка' : ''}${w.taper ? ' · тапер' : ''}`}
+                  </div>
+                  <div style={lineStyle}>{`${w.sets} сетов · ср. % ${w.avgPct ?? '—'} · max ${w.maxPct ?? '—'}%`}</div>
+                  <span style={bandWrapStyle}>
+                    {BAND_ORDER.filter((b) => w.byBand[b] > 0).map((b) => (
+                      <span key={b} data-ss="plan-intensity-band" data-band={b} style={bandStyle}>
+                        {`${b}: ${w.byBand[b]}`}
+                      </span>
+                    ))}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div data-ss="plan-intensity-note" style={noteStyle}>
+              {report.note}
+            </div>
+          </div>
+        ) : (
+          <div data-ss="plan-intensity-empty" role="status" style={emptyStyle}>
+            Нет данных о плановых % ПМ — соберите план.
+          </div>
+        )}
+      </SectionCard>
+    </div>
+  );
+};

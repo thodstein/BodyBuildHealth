@@ -305,13 +305,48 @@ Prettier по изменённым/новым файлам зоны и дока�
    форматтеров/копирования в 8 существующих файлов; новый док `docs/TA-COPY-COMPARE-ANNUAL-2026-12.md`; обновлены
    `TA-PLANNER-AUDIT-ROUND2`, `TOP-GAP`, `PARITY`.
 
+## 4e. Волна 10 — недельная динамика журнала, профиль интенсивности плана, e2e-интеракции (2026-12-18)
+
+1. **Log Progress 2.0 — план vs факт и недели:** `buildLogProgress` расширен полями `weeks: LogWeekProgress[]`
+   (база — `buildWeekProgress`, + `bestE1rmKg`/`bestWeightKg` по неделе и лифтам через `estimateE1RM` по
+   уникальным сетам `uniquePlanLogsByWeek` из plan-history — дубли не завышают; округление 0.1) и
+   `totals: LogProgressTotals` (`plannedSets/doneSets/madeSets`, `donePct`/`madePct` по clampPct-семантике
+   `buildWeekProgress`, `tonnagePlannedKg`/`tonnageDoneKg`); `formatLogProgressText` — строка «План vs факт…» и
+   недельные строки (пустая неделя — «нет записей в журнале», без ложных 0%); `StrengthLogProgressCard` —
+   `log-progress-plan-fact`, `log-progress-weeks`/`log-progress-week[data-week]` с `role="progressbar"` и clamp
+   `donePct%`; тесты 10 движок + 7 UI; док `docs/TA-CONTENT-LOG-PROGRESS-2026-12.md` обновлён.
+2. **Профиль интенсивности плана:** новый `strength-sport-plan-intensity.engine.ts` (`buildPlanIntensity`,
+   `formatPlanIntensityText` — плановые `workSets[].pct` по зонам аналитики журнала через экспортированную
+   `bandForPct` из `session-runner.engine.ts` (теперь `null/NaN/≤0` → `unknown`), ср./max % по неделям/итогу,
+   `unknown` для сетов без pct; без новых порогов/PMID/URL) + `StrengthPlanIntensityCard` (`data-ss="plan-intensity"`, `lazyBody`, пустое
+   состояние `role="status"`, `plan-intensity-total`/`week`/`band`/`note`); смонтирован в
+   `StrengthSportPlanView` (`data-ss="plan-intensity-host"`, `defaultOpen={false}`), guard в `ss-wiring`;
+   тесты 8+6; док `docs/TA-CONTENT-PLAN-INTENSITY-2026-12.md`.
+3. **Недельный прогресс в PlanView:** строка `week-progress` показывает `сделано … (make%)` и
+   `тоннаж факт/план кг` (поля `SSWeekProgress` из `buildWeekProgress`, без новых расчётов); тест
+   `ta-plan-history-ui` дополнен.
+4. **E2E-интеракции:** `e2e/ta-planner-smoke.mjs` с `permissions: ['clipboard-read','clipboard-write']`:
+   раскрывает `ta-rules-pro` → клик копирования → статус «Скопировано:» + непустой буфер
+   (`clipboard.readText()`, недоступность API — явная ошибка); раскрывает `log-progress` → строго честное
+   пустое состояние на чистом профиле (`role="status"`, `log-progress-total` при этом запрещён); проверяет
+   `compare-actual-empty` («нет записей в журнале») и наличие `plan-intensity-host`/`plan-intensity`; прогон OK.
+5. **CI/доки:** CI-шаг +2 тест-файла (50 файлов в шаге); обновлены §4e, `TOP-GAP`, `PARITY`, доки
+   `TA-CONTENT-PLAN-INTENSITY-2026-12.md`, `TA-CONTENT-LOG-PROGRESS-2026-12.md`.
+
+**Проверки (финальный снапшот волны 10):** `vitest run src/engines/strength-sport src/ui/screens/strength-sport` —
+**239 файлов / 2735 теста passed**, exit 0; `npm run type-check` — exit 0; `npm run verify:apk-design` — OK;
+`node scripts/check-apk-workflow.mjs` — OK; `e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors;
+Prettier по изменённым/новым файлам зоны — clean; `git diff --check` — 0.
+Итог зоны: движковых модулей 167, engine-тестов 165, UI-файлов 33 (28 `.tsx` + 5 `.ts`), UI-тестов 74.
+Волна 9 закоммичена — `d6990685d` (34 файла); волна 10 — изменения в рабочем дереве (коммит не выполнялся;
+пуш не выполнялся).
+
 **Проверки (финальный снапшот волны 9):** `vitest run src/engines/strength-sport src/ui/screens/strength-sport` —
 **237 файлов / 2715 тестов passed**, exit 0; `npm run type-check` — exit 0; `npm run verify:apk-design` — OK;
 `node scripts/check-apk-workflow.mjs` — OK; `e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors;
 Prettier по изменённым/новым файлам зоны — clean; `git diff --check` — 0.
 Итог зоны: движковых модулей 166, engine-тестов 164, UI-файлов 32 (27 `.tsx` + 5 `.ts`), UI-тестов 73.
-Волна 8 закоммичена — `fcae4b649` (30 файлов); волна 9 — изменения в рабочем дереве (коммит не выполнялся;
-пуш не выполнялся).
+Волна 8 закоммичена — `fcae4b649` (30 файлов); волна 9 позже закоммичена — `d6990685d` (34 файла); пуш не выполнялся.
 
 **Проверки (финальный снапшот волны 8):** `vitest run src/engines/strength-sport src/ui/screens/strength-sport` —
 **233 файла / 2675 тестов passed**, exit 0; `npm run type-check` — exit 0; `npm run verify:apk-design` — OK;
@@ -349,6 +384,10 @@ Prettier/ `git diff --check` — clean.
 - Код/доки: `src/engines/strength-sport/**`, `src/ui/screens/strength-sport/**`, `src/engines/bb/**`,
   `src/ui/screens/TrainingScreen_parts/BbAutoConstructor.tsx`, `bb-step-*.tsx`, `src/core/apk-share.ts`,
   `scripts/check-apk-markers.mjs`, `.github/workflows/ci.yml`, `docs/TA-PLANNER-*.md`, `docs/AGENTS-MEMORY.md`.
+- Контент волны 10: `docs/TA-CONTENT-PLAN-INTENSITY-2026-12.md`, `docs/TA-CONTENT-LOG-PROGRESS-2026-12.md`;
+  движки/карточки — `strength-sport-plan-intensity.engine.ts`, `StrengthPlanIntensityCard.tsx`, поля
+  `weeks`/`totals` в `strength-sport-log-progress.engine.ts`, экспорт `bandForPct`, `plan-intensity-host` и
+  `тоннаж` в PlanView, e2e-интеракции копирования/пустого журнала/сравнения недель.
 - Контент волны 9: `docs/TA-COPY-COMPARE-ANNUAL-2026-12.md`; движки/карточки — `taRuleAsText`,
   `mgGuideItemAsText`, `glossaryPro*AsText`, `smCuePack*AsText`, `comparePlanWeeksActual`, `*AnnualHistory`,
   кнопки `*-copy` в 6 карточках, `compare-actual`/`annual-undo`/`annual-redo` в PlanView.

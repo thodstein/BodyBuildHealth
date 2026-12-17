@@ -8,6 +8,7 @@
  */
 
 import type { StrengthSportPlan } from './strength-sport.types';
+import { buildWeekProgress, uniquePlanLogsByWeek, type SSWeekProgress } from './strength-sport-plan-history.engine';
 import {
   cycleReport,
   estimateE1RM,
@@ -25,6 +26,23 @@ export interface LogLiftProgress extends SessionAnalyticsExercise {
   bestE1rmKg: number;
   /** Максимальный фактический вес, кг (0 — нет данных). */
   bestWeightKg: number;
+}
+
+export interface LogWeekProgress extends SSWeekProgress {
+  /** Максимальный e1RM по логам плана этой недели (оценка Эпли; 0 — нет валидных данных). */
+  bestE1rmKg: number;
+  /** Максимальный фактический вес по логам плана этой недели, кг (0 — нет данных). */
+  bestWeightKg: number;
+}
+
+export interface LogProgressTotals {
+  plannedSets: number;
+  doneSets: number;
+  madeSets: number;
+  donePct: number;
+  madePct: number;
+  tonnagePlannedKg: number;
+  tonnageDoneKg: number;
 }
 
 export interface LogSessionProgress {
@@ -49,6 +67,8 @@ export interface LogProgressReport {
   lifts: LogLiftProgress[];
   bands: SessionAnalyticsBand[];
   sessions: LogSessionProgress[];
+  weeks: LogWeekProgress[];
+  totals: LogProgressTotals;
   totalPrs: number;
   warnings: string[];
   note: string;
@@ -88,10 +108,13 @@ export function buildLogProgress(
   const analytics = sessionLogAnalytics(plan, list, { nowMs: opts.nowMs });
   const cycle = cycleReport(plan, list);
   const planLogs = list.filter((l) => l && l.planId === plan.id);
+  // Дедуп как в buildWeekProgress (ключ сета/id): дубли не завышают e1RM/лучший вес.
+  const uniqByWeek = uniquePlanLogsByWeek(plan, list);
+  const dedupedLogs = Array.from(uniqByWeek.values()).flat();
 
   // e1RM/лучший вес по лифтам — та же формула estimateE1RM, что в sessionSummary.
   const bestByEx = new Map<string, { e1rm: number; weight: number }>();
-  for (const l of planLogs) {
+  for (const l of dedupedLogs) {
     const exId = String(l.exerciseId ?? '');
     if (!exId) continue;
     const w = num(l.actualWeightKg);
@@ -158,6 +181,50 @@ export function buildLogProgress(
       };
     });
 
+  // Недельная динамика: база — существующий buildWeekProgress (дедуп/фильтр planId там же),
+  // сверху — лучший e1RM/вес по тем же уникальным сетам недели (та же формула estimateE1RM).
+  const weeks: LogWeekProgress[] = buildWeekProgress(plan, list).map((w) => {
+    const weekNo = Number(w.week);
+    let bestE1rm = 0;
+    let bestWeight = 0;
+    for (const l of uniqByWeek.get(weekNo) ?? []) {
+      const weight = num(l.actualWeightKg);
+      const reps = num(l.actualReps);
+      const e1 = estimateE1RM(weight, reps);
+      if (Number.isFinite(e1) && e1 > bestE1rm) bestE1rm = e1;
+      if (weight > bestWeight) bestWeight = weight;
+    }
+    return {
+      ...w,
+      bestE1rmKg: round1(bestE1rm),
+      bestWeightKg: round1(bestWeight),
+    };
+  });
+
+  const totals: LogProgressTotals = (() => {
+    let plannedSets = 0;
+    let doneSets = 0;
+    let madeSets = 0;
+    let tonnagePlannedKg = 0;
+    let tonnageDoneKg = 0;
+    for (const w of weeks) {
+      plannedSets += w.plannedSets;
+      doneSets += w.doneSets;
+      madeSets += w.madeSets;
+      tonnagePlannedKg += w.tonnagePlannedKg;
+      tonnageDoneKg += w.tonnageDoneKg;
+    }
+    return {
+      plannedSets,
+      doneSets,
+      madeSets,
+      donePct: plannedSets > 0 ? Math.min(100, Math.round((doneSets / plannedSets) * 100)) : 0,
+      madePct: doneSets > 0 ? Math.min(100, Math.round((madeSets / doneSets) * 100)) : 0,
+      tonnagePlannedKg: round1(tonnagePlannedKg),
+      tonnageDoneKg: round1(tonnageDoneKg),
+    };
+  })();
+
   const totalPrs = cycle.weeks.reduce((a, w) => a + (Number.isFinite(Number(w.prs)) ? Number(w.prs) : 0), 0);
   const warnings = analytics.advisories.map((a) => a.text).filter(Boolean);
   const note = `${analytics.note} e1RM — оценка Эпли (ориентир, не результат); данные только на устройстве; не медицинская рекомендация.`;
@@ -170,6 +237,8 @@ export function buildLogProgress(
     lifts,
     bands: analytics.byBand,
     sessions,
+    weeks,
+    totals,
     totalPrs,
     warnings,
     note,
@@ -189,6 +258,11 @@ export function formatLogProgressText(report: LogProgressReport | null | undefin
   }
   lines.push(`Сетов: ${a.madeSets}/${a.totalSets} · make ${a.makePct != null ? `${a.makePct}%` : '—'}`);
   lines.push(
+    `План vs факт: сеты ${report.totals.doneSets}/${report.totals.plannedSets} (${report.totals.donePct}%)` +
+      ` · тоннаж ${report.totals.tonnageDoneKg}/${report.totals.tonnagePlannedKg} кг` +
+      ` · сделано ${report.totals.madeSets} (${report.totals.madePct}%)`,
+  );
+  lines.push(
     `Объём 7д: ${a.recent7dVolumeKg} кг · ранее: ${a.prev7dVolumeKg} кг` +
       (a.volumeDeltaPct != null ? ` · Δ ${a.volumeDeltaPct}%` : ' · нет данных за прошлые 7д'),
   );
@@ -205,6 +279,15 @@ export function formatLogProgressText(report: LogProgressReport | null | undefin
     lines.push(
       `- ${l.exerciseName}: ${l.made}/${l.attempts}${l.makePct != null ? ` (${l.makePct}%)` : ''}; лучший e1RM ${l.bestE1rmKg} кг (Эпли); лучший вес ${l.bestWeightKg} кг`,
     );
+  }
+  for (const w of report.weeks) {
+    if (w.doneSets === 0) {
+      lines.push(`- нед ${w.week}: 0/${w.plannedSets} сетов · нет записей в журнале`);
+    } else {
+      lines.push(
+        `- нед ${w.week}: ${w.doneSets}/${w.plannedSets} сетов (${w.donePct}%) · тоннаж ${w.tonnageDoneKg}/${w.tonnagePlannedKg} кг · лучший e1RM ${w.bestE1rmKg > 0 ? `${w.bestE1rmKg} кг (Эпли)` : '—'}`,
+      );
+    }
   }
   lines.push(`PR по неделям (cycleReport): ${report.totalPrs}`);
   if (report.sessions.length > 0) {

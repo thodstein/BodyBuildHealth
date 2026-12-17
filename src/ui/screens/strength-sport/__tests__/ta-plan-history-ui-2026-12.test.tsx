@@ -388,7 +388,8 @@ describe('PlanView Волна 6: прогресс недель по журнал
     const wp1 = withLogs.view.container.querySelector('[data-ss="week-progress"][data-week="1"]') as HTMLElement | null;
     expect(wp1).toBeTruthy();
     expect(wp1!.textContent || '').toContain(`Выполнено 2/${expected.plannedSets} сетов · ${expected.donePct}%`);
-    expect(wp1!.textContent || '').toContain('сделано 1');
+    expect(wp1!.textContent || '').toContain(`сделано ${expected.madeSets} (${expected.madePct}%)`);
+    expect(wp1!.textContent || '').toContain(`тоннаж ${expected.tonnageDoneKg}/${expected.tonnagePlannedKg} кг`);
     const bar1 = wp1!.querySelector('[role="progressbar"]') as HTMLElement | null;
     expect(bar1).toBeTruthy();
     expect(bar1!.getAttribute('aria-valuenow')).toBe(String(expected.donePct));

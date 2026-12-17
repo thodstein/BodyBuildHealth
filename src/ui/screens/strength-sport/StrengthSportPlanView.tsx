@@ -101,6 +101,7 @@ import { StrengthMeetDay } from './StrengthMeetDay';
 import { StrengthExportActions } from './StrengthExportActions';
 import { StrengthTrendsCard } from './StrengthTrendsCard';
 import { StrengthLogProgressCard } from './StrengthLogProgressCard';
+import { StrengthPlanIntensityCard } from './StrengthPlanIntensityCard';
 import { StrengthCueLibraryCard } from './StrengthCueLibraryCard';
 import { StrengthCalendarCard } from './StrengthCalendarCard';
 import { StrengthRemindersCard } from './StrengthRemindersCard';
@@ -1532,7 +1533,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 </div>
                 <div style={{ fontSize: 11, color: TEXT_3, fontVariantNumeric: 'tabular-nums' }}>
                   Выполнено {prog.doneSets}/{prog.plannedSets} сетов · {prog.donePct}%
-                  {prog.doneSets > 0 ? ` · сделано ${prog.madeSets}` : ''}
+                  {prog.doneSets > 0 ? ` · сделано ${prog.madeSets} (${prog.madePct}%)` : ''} · тоннаж{' '}
+                  {prog.tonnageDoneKg}/{prog.tonnagePlannedKg} кг
                 </div>
               </div>
             )}
@@ -2429,6 +2431,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             </>
           )}
         </SectionCard>
+      </div>
+
+      <div data-ss="plan-intensity-host">
+        <StrengthPlanIntensityCard plan={plan} defaultOpen={false} />
       </div>
 
       {annual && (

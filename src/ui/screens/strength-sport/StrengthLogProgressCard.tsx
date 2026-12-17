@@ -10,7 +10,7 @@ import {
   type SSessionSetLog,
 } from '../../../engines/strength-sport/strength-sport-session-runner.engine';
 import { buildLogProgress } from '../../../engines/strength-sport/strength-sport-log-progress.engine';
-import { Badge, BTN_SMALL, SectionCard, TEXT_3 } from './StrengthUI';
+import { ACCENT, Badge, BTN_SMALL, SectionCard, TEXT_3 } from './StrengthUI';
 
 const cardStyle: React.CSSProperties = {
   display: 'flex',
@@ -108,6 +108,45 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
               >
                 Сетов: {analytics!.madeSets}/{analytics!.totalSets} · make{' '}
                 {analytics!.makePct != null ? `${analytics!.makePct}%` : '—'} · PR: {report.totalPrs}
+              </div>
+
+              <div data-ss="log-progress-plan-fact" style={lineStyle}>
+                {`План vs факт: сеты ${report.totals.doneSets}/${report.totals.plannedSets} (${report.totals.donePct}%) · тоннаж ${report.totals.tonnageDoneKg}/${report.totals.tonnagePlannedKg} кг · сделано ${report.totals.madeSets} (${report.totals.madePct}%)`}
+              </div>
+
+              <div data-ss="log-progress-weeks" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={subHeadingStyle}>План vs факт по неделям</div>
+                {report.weeks.map((w) => (
+                  <div key={w.week} data-ss="log-progress-week" data-week={w.week} style={entryStyle}>
+                    <div
+                      role="progressbar"
+                      aria-label={`Выполнение недели ${w.week}`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={w.donePct}
+                      style={{
+                        height: 8,
+                        background: 'rgba(255,255,255,0.08)',
+                        borderRadius: 999,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <div
+                        style={{
+                          height: 8,
+                          width: `${Math.min(100, Math.max(0, w.donePct))}%`,
+                          background: ACCENT,
+                          borderRadius: 999,
+                        }}
+                      />
+                    </div>
+                    <div style={lineStyle}>
+                      {w.doneSets > 0
+                        ? `Нед ${w.week}: ${w.doneSets}/${w.plannedSets} сетов (${w.donePct}%) · make ${w.madePct}% · тоннаж ${w.tonnageDoneKg}/${w.tonnagePlannedKg} кг · e1RM ${w.bestE1rmKg > 0 ? `${w.bestE1rmKg} кг` : '—'}`
+                        : `Нед ${w.week}: 0/${w.plannedSets} сетов · нет записей в журнале`}
+                    </div>
+                  </div>
+                ))}
               </div>
 
               <div data-ss="log-progress-7d" style={lineStyle}>

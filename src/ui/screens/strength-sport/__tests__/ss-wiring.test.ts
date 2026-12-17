@@ -159,4 +159,12 @@ describe('PlanView: правки упражнений и сетов реальн
     // Строка-якорь source-guard'а экспорта не должна меняться.
     expect(VIEW).toContain('<StrengthTrendsCard plan={plan} />');
   });
+
+  it('волна 10: plan-intensity смонтирован в PlanView, недельный прогресс показывает тоннаж и make%', () => {
+    expect(VIEW).toContain("import { StrengthPlanIntensityCard } from './StrengthPlanIntensityCard'");
+    expect(VIEW).toContain('data-ss="plan-intensity-host"');
+    expect(VIEW).toContain('<StrengthPlanIntensityCard plan={plan} defaultOpen={false} />');
+    expect(VIEW).toContain('тоннаж');
+    expect(VIEW).toContain('prog.tonnageDoneKg}/{prog.tonnagePlannedKg} кг');
+  });
 });

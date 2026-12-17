@@ -151,6 +151,80 @@ describe('StrengthLogProgressCard: рендер и данные', () => {
     expect(onOpenRunner).toHaveBeenCalledTimes(1);
   });
 
+  it('план vs факт и недели: блоки совпадают с buildLogProgress, progressbar с aria-valuenow', () => {
+    const base = planFixture();
+    const twoWeekPlan = planFixture({
+      weeks: 2,
+      weeksData: [
+        ...(base.weeksData as any[]),
+        {
+          week: 2,
+          phase: 'intensification',
+          deload: false,
+          sessions: [
+            {
+              day: 1,
+              sessionTag: 'snatch_day',
+              exercises: [
+                {
+                  id: 'snatch',
+                  name: 'Рывок',
+                  sets: 2,
+                  reps: '2',
+                  workSets: [
+                    { weight: 85, reps: 2, pct: 85 },
+                    { weight: 85, reps: 2, pct: 85 },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const logs = [
+      logRow({ id: 'a', setIndex: 0 }),
+      logRow({ id: 'b', setIndex: 1, made: false, actualReps: 2, missedReps: 1 }),
+    ];
+    const report = buildLogProgress(twoWeekPlan, logs)!;
+    const { container } = render(<StrengthLogProgressCard plan={twoWeekPlan} logs={logs} defaultOpen />);
+
+    const fact = container.querySelector('[data-ss="log-progress-plan-fact"]') as HTMLElement | null;
+    expect(fact).toBeTruthy();
+    expect(textOf(fact)).toBe(
+      `План vs факт: сеты ${report.totals.doneSets}/${report.totals.plannedSets} (${report.totals.donePct}%) · тоннаж ${report.totals.tonnageDoneKg}/${report.totals.tonnagePlannedKg} кг · сделано ${report.totals.madeSets} (${report.totals.madePct}%)`,
+    );
+
+    expect(container.querySelector('[data-ss="log-progress-weeks"]')).toBeTruthy();
+    const rows = Array.from(container.querySelectorAll<HTMLElement>('[data-ss="log-progress-week"]'));
+    expect(rows.length).toBe(2);
+    expect(rows.length).toBe(report.weeks.length);
+    expect(rows.map((el) => el.getAttribute('data-week'))).toEqual(['1', '2']);
+    rows.forEach((row, i) => {
+      const w = report.weeks[i];
+      const bar = row.querySelector('[role="progressbar"]') as HTMLElement | null;
+      expect(bar).toBeTruthy();
+      expect(bar!.getAttribute('aria-label')).toBe(`Выполнение недели ${w.week}`);
+      expect(bar!.getAttribute('aria-valuemin')).toBe('0');
+      expect(bar!.getAttribute('aria-valuemax')).toBe('100');
+      expect(bar!.getAttribute('aria-valuenow')).toBe(String(w.donePct));
+      const text = textOf(row);
+      if (w.doneSets > 0) {
+        expect(text).toContain(`Нед ${w.week}: ${w.doneSets}/${w.plannedSets} сетов (${w.donePct}%)`);
+        expect(text).toContain(`make ${w.madePct}%`);
+        expect(text).toContain(`тоннаж ${w.tonnageDoneKg}/${w.tonnagePlannedKg} кг`);
+        expect(text).toContain(`e1RM ${w.bestE1rmKg} кг`);
+      } else {
+        expect(text).toContain(`Нед ${w.week}: 0/${w.plannedSets} сетов · нет записей в журнале`);
+        expect(text).not.toContain('make 0%');
+        expect(text).not.toContain('e1RM 0 кг');
+      }
+    });
+    // Неделя 2 без логов — честно «нет записей», без ложных 0%.
+    expect(textOf(rows[1])).toContain('Нед 2: 0/2 сетов · нет записей в журнале');
+    expect(textOf(rows[1])).not.toContain('(0%)');
+  });
+
   it('defaultOpen=false + lazyBody: тело не в DOM до раскрытия', () => {
     const { container } = render(<StrengthLogProgressCard plan={planFixture()} logs={[logRow()]} />);
     expect(container.querySelectorAll('[data-ss="log-progress-total"]').length).toBe(0);
