@@ -16,7 +16,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
 import type { CoachWeek, CoachWeekDay } from '../../../engines/coach/coach-week.engine';
-import { planCoachReminders } from '../../../engines/coach/coach-week.engine';
+import { coachTaskReminderKey, planCoachReminders } from '../../../engines/coach/coach-week.engine';
+import type { CoachTask } from '../../../engines/coach/coach-planner.engine';
 import {
   readCoachReminderSettings,
   setCoachRemindersEnabled,
@@ -25,11 +26,18 @@ import {
 } from '../../../engines/coach/coach-reminders.engine';
 import type { SyncDueResult } from '../../../core/notifications';
 import {
+  clearNotifySnooze,
+  coachSnoozeKey,
   isMasterNotificationsEnabled,
+  loadFeatureNotifyPrefs,
   queueDueNotificationSync,
+  readNotifySnooze,
+  setNotifySnooze,
+  shiftTimeOutOfQuietHours,
   syncDueNotifications,
 } from '../../../core/notifications';
-import { localIsoDate } from '../../../core/local-date';
+import { localIsoDate, parseLocalIsoDate } from '../../../core/local-date';
+import { useAndroidBackHandler } from '../../../core/use-android-back';
 
 const ACCENT = '#22d3ee';
 
@@ -108,6 +116,65 @@ function taskTimeLabel(task: { time?: string | null; reminder?: string | null })
   return '';
 }
 
+const COACH_SNOOZE_TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const COACH_SNOOZE_OFF = 'Напоминания тренера выключены — отложить нельзя';
+const COACH_SNOOZE_QUOTA_FAIL = 'Не хватило места в хранилище — изменение не сохранено. Освободите место и повторите.';
+
+/** Время напоминания задачи тренера — тот же приоритет и формат, что в planCoachReminders. */
+function coachReminderTime(task: Pick<CoachTask, 'reminder' | 'time'>): { hour: number; minute: number } | null {
+  for (const candidate of [task.reminder, task.time]) {
+    const value = String(candidate ?? '').trim();
+    const m = COACH_SNOOZE_TIME_RE.exec(value);
+    if (m) return { hour: Number(m[1]), minute: Number(m[2]) };
+  }
+  return null;
+}
+
+function coachReminderRawMs(task: CoachTask): number | null {
+  const hm = coachReminderTime(task);
+  if (!hm) return null;
+  const day = parseLocalIsoDate(task.date);
+  if (!day) return null;
+  const ms = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hm.hour, hm.minute, 0, 0).getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * База для snooze задачи тренера: ближайшее фактическое срабатывание
+ * (дата+время с учётом тихих часов, если сырой момент ещё впереди), но не
+ * раньше «сейчас». Та же семантика, что у заметок и планера.
+ */
+function coachSnoozeBaseMs(task: CoachTask, nowMs: number): number {
+  const raw = coachReminderRawMs(task);
+  if (raw == null) return nowMs;
+  const prefs = loadFeatureNotifyPrefs();
+  const effectiveRaw = raw > nowMs ? shiftTimeOutOfQuietHours(raw, prefs, nowMs) : raw;
+  return Math.max(nowMs, effectiveRaw);
+}
+
+/** Ближайшее локальное 09:00 (сегодня, если ещё не наступило, иначе завтра) — для «До утра». */
+function nextMorningMs(nowMs: number): number {
+  const now = new Date(nowMs);
+  const morning = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 0, 0);
+  if (morning.getTime() <= now.getTime()) morning.setDate(morning.getDate() + 1);
+  return morning.getTime();
+}
+
+function formatCoachSnoozeNotice(
+  untilMs: number,
+  prefs: ReturnType<typeof loadFeatureNotifyPrefs>,
+  nowMs: number,
+): string {
+  const effectiveMs = shiftTimeOutOfQuietHours(untilMs, prefs, nowMs);
+  const d = new Date(effectiveMs);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const sameDay = d.toDateString() === new Date(nowMs).toDateString();
+  return sameDay
+    ? `Напоминание отложено до ${hh}:${mm}`
+    : `Напоминание отложено до ${hh}:${mm} (${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')})`;
+}
+
 function dayAriaLabel(day: CoachWeekDay): string {
   const parts = [day.label];
   if (day.isToday) parts.push('сегодня');
@@ -157,6 +224,15 @@ export function CoachWeekView({
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  // Snooze напоминаний задач тренера: открытое меню, честный статус действия
+  // и ссылки на триггеры/меню (возврат фокуса и клавиатура).
+  const [snoozeMenuFor, setSnoozeMenuFor] = useState<string | null>(null);
+  const [snoozeNotice, setSnoozeNotice] = useState<string | null>(null);
+  const [snoozeTick, setSnoozeTick] = useState(0);
+  const snoozeTriggerRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map());
+  const snoozeMenuRef = useRef<HTMLDivElement | null>(null);
+  /** Клавиатурное открытие меню — после рендера перевести фокус на первый пункт. */
+  const snoozeFocusFirstRef = useRef(false);
   const lastSyncedSignatureRef = useRef<string | null>(null);
   const masterOffSyncRef = useRef(false);
   const toggleInProgressRef = useRef(false);
@@ -224,6 +300,117 @@ export function CoachWeekView({
     () => JSON.stringify(tasks.map((t) => [t.id, t.date, t.time ?? '', t.reminder ?? '', t.title, t.done])),
     [tasks],
   );
+  /**
+   * Активные отложенные напоминания: нужны меню, чтобы честно показать
+   * «Сбросить отложенное». Перечитываем при открытии/закрытии меню, смене
+   * дня/недели и после записи.
+   */
+  const snoozeMap = useMemo<Record<string, number>>(
+    () => readNotifySnooze(ls()),
+    [snoozeMenuFor, snoozeTick, selectedDate, week.weekStart],
+  );
+
+  // Меню принадлежит выбранному дню/неделе: смена дня/недели закрывает его и
+  // сбрасывает статус, чтобы он не висел над чужой задачей.
+  useEffect(() => {
+    setSnoozeMenuFor(null);
+    setSnoozeNotice(null);
+  }, [selectedDate, week.weekStart, weekOffset, remindersToday]);
+  // Правка задач/перерисовка списка тоже закрывает меню, иначе оно осталось бы
+  // над изменившейся строкой.
+  useEffect(() => {
+    setSnoozeMenuFor(null);
+  }, [tasks, tasksSignature]);
+
+  /* ── Snooze: компактное меню «Отложить напоминание» ───────────────── */
+  useEffect(() => {
+    if (!snoozeMenuFor) return;
+    const id = snoozeMenuFor;
+    if (snoozeFocusFirstRef.current) {
+      snoozeFocusFirstRef.current = false;
+      try {
+        snoozeMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+      } catch {
+        /* focus is best-effort */
+      }
+    }
+    const closeMenu = (returnFocus: boolean) => {
+      setSnoozeMenuFor((cur) => (cur === id ? null : cur));
+      if (returnFocus) snoozeTriggerRefs.current.get(id)?.focus();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMenu(true);
+        return;
+      }
+      if (event.key === 'Tab') {
+        // Tab закрывает меню и возвращает фокус на триггер, а не оставляет
+        // открытый слой без фокуса.
+        event.preventDefault();
+        closeMenu(true);
+        return;
+      }
+      const menu = snoozeMenuRef.current;
+      if (!menu) return;
+      const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+      if (items.length === 0) return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const active = document.activeElement as HTMLElement | null;
+        const idx = active ? items.indexOf(active as HTMLButtonElement) : -1;
+        const next =
+          event.key === 'ArrowDown'
+            ? idx < 0
+              ? 0
+              : (idx + 1) % items.length
+            : idx < 0
+              ? items.length - 1
+              : (idx - 1 + items.length) % items.length;
+        items[next]?.focus();
+        return;
+      }
+      if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        (event.key === 'Home' ? items[0] : items[items.length - 1])?.focus();
+        return;
+      }
+      if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+        const active = document.activeElement as HTMLElement | null;
+        if (active && menu.contains(active) && active.getAttribute('role') === 'menuitem') {
+          event.preventDefault();
+          active.click();
+        }
+      }
+    };
+    const onOutside = (event: Event) => {
+      const target = event.target as Element | null;
+      if (
+        target &&
+        typeof target.closest === 'function' &&
+        target.closest('[data-coach="day-snooze"], [data-coach="day-snooze-menu"]')
+      ) {
+        return;
+      }
+      closeMenu(false);
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onOutside);
+    document.addEventListener('click', onOutside);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onOutside);
+      document.removeEventListener('click', onOutside);
+    };
+  }, [snoozeMenuFor]);
+
+  // Аппаратная «назад» (APK, LIFO) закрывает только меню и возвращает фокус на кнопку.
+  useAndroidBackHandler(!!snoozeMenuFor, () => {
+    if (!snoozeMenuFor) return;
+    const id = snoozeMenuFor;
+    setSnoozeMenuFor((cur) => (cur === id ? null : cur));
+    snoozeTriggerRefs.current.get(id)?.focus();
+  });
 
   // (планировщик вынесен в core/notifications)
 
@@ -319,6 +506,54 @@ export function CoachWeekView({
     } catch {
       /* ignore */
     }
+  };
+
+  /**
+   * Snooze разового напоминания задачи тренера: дата и время самой задачи не
+   * меняются, откладывается только ближайшее срабатывание (`he_notify_snooze_v1`,
+   * ключ `coach:<key из planCoachReminders>`). `null` — снять отложенное.
+   * Снятие — чистка хранилища без гейтов мастера/канала; постановка — только
+   * когда мастер и напоминания тренера включены. Ошибка квоты — честный notice.
+   */
+  const applyCoachSnooze = (task: CoachTask, untilMs: number | null) => {
+    setSnoozeMenuFor(null);
+    const focusTrigger = () => snoozeTriggerRefs.current.get(task.id)?.focus();
+    const reminderKey = coachTaskReminderKey(task);
+    if (!reminderKey) {
+      focusTrigger();
+      return;
+    }
+    const key = coachSnoozeKey(reminderKey);
+    const storage = ls();
+    if (untilMs == null) {
+      const ok = clearNotifySnooze(key, storage);
+      focusTrigger();
+      if (!ok) {
+        setSnoozeNotice(COACH_SNOOZE_QUOTA_FAIL);
+        return;
+      }
+      setSnoozeTick((t) => t + 1);
+      setSnoozeNotice('Отложенное напоминание снято');
+      queueDueNotificationSync();
+      return;
+    }
+    if (!isMasterNotificationsEnabled() || readCoachReminderSettings(ls()).enabled !== true) {
+      focusTrigger();
+      setSnoozeNotice(COACH_SNOOZE_OFF);
+      return;
+    }
+    const ok = setNotifySnooze(key, untilMs, storage);
+    focusTrigger();
+    if (!ok) {
+      setSnoozeNotice(COACH_SNOOZE_QUOTA_FAIL);
+      return;
+    }
+    setSnoozeTick((t) => t + 1);
+    const prefs = loadFeatureNotifyPrefs();
+    // Показываем реальное время: если отложенное попадёт в тихие часы, ядро
+    // перенесёт его на конец интервала — notice не должен врать.
+    setSnoozeNotice(formatCoachSnoozeNotice(untilMs, prefs, Date.now()));
+    queueDueNotificationSync();
   };
 
   /**
@@ -679,16 +914,136 @@ export function CoachWeekView({
               <div style={{ marginTop: 3, display: 'flex', flexDirection: 'column', gap: 2 }}>
                 {selectedDay.tasks.map((t) => {
                   const timeLabel = taskTimeLabel(t);
+                  const reminderKey = coachTaskReminderKey(t);
+                  const canSnooze = t.date === remindersToday && reminderKey !== null;
+                  const snoozeKey = canSnooze && reminderKey ? coachSnoozeKey(reminderKey) : null;
+                  const hasSnooze = Boolean(snoozeKey && snoozeMap[snoozeKey]);
+                  const menuOpen = snoozeMenuFor === t.id;
                   return (
-                    <div key={t.id} style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.86)', lineHeight: 1.45 }}>
-                      <b style={{ color: '#fff' }}>{t.title}</b>
-                      {timeLabel ? ` · ${timeLabel}` : ''}
-                      {' · '}
-                      {t.done ? 'сделано' : 'открыто'}
+                    <div
+                      key={t.id}
+                      data-coach="day-task"
+                      data-task-id={t.id}
+                      style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.86)', lineHeight: 1.45 }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <b style={{ color: '#fff' }}>{t.title}</b>
+                          {timeLabel ? ` · ${timeLabel}` : ''}
+                          {' · '}
+                          {t.done ? 'сделано' : 'открыто'}
+                        </div>
+                        {canSnooze && (
+                          <button
+                            ref={(el) => {
+                              if (el) snoozeTriggerRefs.current.set(t.id, el);
+                              else snoozeTriggerRefs.current.delete(t.id);
+                            }}
+                            type="button"
+                            data-coach="day-snooze"
+                            aria-label="Отложить напоминание"
+                            aria-haspopup="menu"
+                            aria-expanded={menuOpen}
+                            aria-controls={menuOpen ? `coach-snooze-menu-${t.id}` : undefined}
+                            title="Отложить напоминание"
+                            onClick={() => setSnoozeMenuFor((cur) => (cur === t.id ? null : t.id))}
+                            onKeyDown={(event) => {
+                              if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
+                              event.preventDefault();
+                              event.stopPropagation();
+                              if (snoozeMenuFor === t.id) {
+                                setSnoozeMenuFor(null);
+                                return;
+                              }
+                              snoozeFocusFirstRef.current = true;
+                              setSnoozeMenuFor(t.id);
+                            }}
+                            style={{
+                              flexShrink: 0,
+                              minHeight: 44,
+                              minWidth: 44,
+                              padding: '4px 8px',
+                              borderRadius: 9,
+                              cursor: 'pointer',
+                              fontSize: 12,
+                              fontWeight: 800,
+                              border: `1px solid ${menuOpen ? withAlpha(ACCENT, '88') : 'rgba(255,255,255,0.12)'}`,
+                              background: menuOpen ? withAlpha(ACCENT, '22') : 'transparent',
+                              color: menuOpen ? '#fff' : colors.textMuted,
+                            }}
+                          >
+                            ⏰
+                          </button>
+                        )}
+                      </div>
+                      {canSnooze && menuOpen && (
+                        <div
+                          ref={snoozeMenuRef}
+                          id={`coach-snooze-menu-${t.id}`}
+                          data-coach="day-snooze-menu"
+                          role="menu"
+                          aria-label="Отложить напоминание"
+                          style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}
+                        >
+                          {(
+                            [
+                              ['day-snooze-1h', '+1 час', 60 * 60 * 1000],
+                              ['day-snooze-3h', '+3 часа', 3 * 60 * 60 * 1000],
+                            ] as const
+                          ).map(([tag, label, delta]) => (
+                            <button
+                              key={tag}
+                              type="button"
+                              role="menuitem"
+                              data-coach={tag}
+                              onClick={() => {
+                                const now = Date.now();
+                                applyCoachSnooze(t, coachSnoozeBaseMs(t, now) + delta);
+                              }}
+                              style={{ ...ghostBtn, minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            role="menuitem"
+                            data-coach="day-snooze-morning"
+                            onClick={() => {
+                              const now = Date.now();
+                              applyCoachSnooze(t, nextMorningMs(coachSnoozeBaseMs(t, now)));
+                            }}
+                            style={{ ...ghostBtn, minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
+                          >
+                            До утра (09:00)
+                          </button>
+                          {hasSnooze ? (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              data-coach="day-snooze-clear"
+                              onClick={() => applyCoachSnooze(t, null)}
+                              style={{ ...ghostBtn, minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
+                            >
+                              Сбросить отложенное
+                            </button>
+                          ) : null}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
               </div>
+            </div>
+          )}
+          {snoozeNotice && (
+            <div
+              data-coach="day-snooze-notice"
+              role="status"
+              aria-live="polite"
+              style={{ marginTop: 6, fontSize: 10.5, color: colors.textMuted, lineHeight: 1.45 }}
+            >
+              {snoozeNotice}
             </div>
           )}
           {selectedDay.trained.length > 0 && (

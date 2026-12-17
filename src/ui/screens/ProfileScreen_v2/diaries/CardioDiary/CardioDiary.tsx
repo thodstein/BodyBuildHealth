@@ -25,14 +25,16 @@ import {
 } from '../diary-page-styles';
 import { DiaryHeader } from '../DiaryHeader';
 import { saveCsvApk, printHtmlApk, shareOutcomeLabel } from '../../../../../core/apk-share';
-import { ruCount, RU_TRAININGS } from '../../../../../engines/ru-plural';
+import { ruCount, RU_SESSIONS, RU_TRAININGS } from '../../../../../engines/ru-plural';
 import { ConfirmDialogProvider, useConfirmDialog } from '../../../TrainingScreen_parts/ConfirmDialog';
 import { useAndroidBackHandler } from '../../../../../core/use-android-back';
 import { toastStore } from '../../../../../core/toast';
 import { isNativeApp } from '../../../../../core/app-platform';
 import { localIsoDate, localIsoDateOffset } from '../../../../../core/local-date';
+import { buildCsv } from '../../diary-csv';
 import {
   loadCardioLog,
+  getCardioLogArchived,
   saveCardioLogEntryChecked,
   removeCardioLogEntryChecked,
   replaceCardioLogChecked as replaceCardioLog,
@@ -44,6 +46,9 @@ import {
   validateCardioLogFields,
   cardioHrCompliance,
   sanitizeCardioSport,
+  CARDIO_LOG_KEY,
+  CARDIO_LOG_ARCHIVE_KEY,
+  CARDIO_LOG_CAP,
   CARDIO_SPORTS,
   CARDIO_SPORT_RU,
   type CardioSport,
@@ -88,6 +93,56 @@ function newId(): string {
   return 'c-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);
 }
 
+interface CardioUndoSnapshot {
+  liveRaw: string | null;
+  archiveRaw: string | null;
+}
+
+function readRawKey(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function snapshotCardioStorage(): CardioUndoSnapshot {
+  return {
+    liveRaw: readRawKey(CARDIO_LOG_KEY),
+    archiveRaw: readRawKey(CARDIO_LOG_ARCHIVE_KEY),
+  };
+}
+
+/** Атомарно возвращает live+архив к raw-снимку с read-back и откатом при сбое. */
+function restoreCardioSnapshot(snapshot: CardioUndoSnapshot): boolean {
+  const pairs: [string, string | null][] = [
+    [CARDIO_LOG_ARCHIVE_KEY, snapshot.archiveRaw],
+    [CARDIO_LOG_KEY, snapshot.liveRaw],
+  ];
+  const baseline: [string, string | null][] = pairs.map(([key]) => [key, readRawKey(key)]);
+  for (const [key, raw] of pairs) {
+    try {
+      if (raw === null) {
+        if (localStorage.getItem(key) !== null) localStorage.removeItem(key);
+      } else if (localStorage.getItem(key) !== raw) {
+        localStorage.setItem(key, raw);
+      }
+      if (localStorage.getItem(key) !== raw) throw new Error('read-back');
+    } catch {
+      for (const [rollbackKey, rollbackRaw] of baseline) {
+        try {
+          if (rollbackRaw === null) localStorage.removeItem(rollbackKey);
+          else localStorage.setItem(rollbackKey, rollbackRaw);
+        } catch {
+          /* rollback is best-effort */
+        }
+      }
+      return false;
+    }
+  }
+  return true;
+}
+
 const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataChange }) => {
   const { confirm } = useConfirmDialog();
   const [log, setLog] = useState<CardioLogEntry[]>(() => loadCardioLog());
@@ -107,8 +162,13 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   // По умолчанию <другое>: не выдумываем — чип в один тап.
   const [sport, setSport] = useState<CardioSport>('other');
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [undo, setUndo] = useState<CardioLogEntry[] | null>(null);
+  const [undo, setUndo] = useState<CardioUndoSnapshot | null>(null);
+  const [showArchive, setShowArchive] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const archivePanelRef = useRef<HTMLElement | null>(null);
+  const prevArchiveOpenRef = useRef(false);
+  const archiveOpenRef = useRef(false);
+  archiveOpenRef.current = showArchive;
   const [range, setRange] = useState<'all' | '7' | '30' | '90'>('all');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -123,11 +183,14 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   const importInputRef = useRef<HTMLInputElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  // АПК: «назад» закрывает превью импорта/справку, а не уводит из дневника.
+  // АПК: «назад» закрывает верхний слой (превью импорта/справку/архив), а не уводит из дневника.
   useAndroidBackHandler(!!importPreview || showImportHelp, () => {
     if (importPreview) setImportPreview(null);
     else setShowImportHelp(false);
   });
+  useAndroidBackHandler(open !== false && showArchive && !importPreview && !showImportHelp, () =>
+    setShowArchive(false),
+  );
   // Окно дневника — модальный диалог: scroll-lock, Escape, фокус на «Назад» и возврат фокуса.
   useEffect(() => {
     if (open === false) return;
@@ -184,6 +247,12 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
         return;
       }
       if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (archiveOpenRef.current) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setShowArchive(false);
+        return;
+      }
       e.preventDefault();
       onCloseRef.current?.();
     };
@@ -210,6 +279,36 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       }
     };
   }, [open]);
+
+  // Панель архива: фокус и подскролл при открытии, возврат фокуса на «••• Ещё» при закрытии.
+  useEffect(() => {
+    if (open === false) {
+      prevArchiveOpenRef.current = false;
+      return;
+    }
+    if (showArchive) {
+      const panel = archivePanelRef.current;
+      if (panel) {
+        try {
+          panel.focus();
+        } catch {
+          /* focus is best-effort */
+        }
+        try {
+          panel.scrollIntoView?.({ block: 'nearest' });
+        } catch {
+          /* scroll is best-effort */
+        }
+      }
+    } else if (prevArchiveOpenRef.current) {
+      try {
+        rootRef.current?.querySelector<HTMLElement>('button[aria-label="••• Ещё"]')?.focus();
+      } catch {
+        /* focus return is best-effort */
+      }
+    }
+    prevArchiveOpenRef.current = showArchive;
+  }, [showArchive, open]);
 
   const flashMsg = (m: string) => {
     if (m.startsWith('⚠')) toastStore.error(m);
@@ -265,6 +364,7 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   const confirmImport = () => {
     if (!importPreview || importPreview.entries.length === 0) return;
     const prev = loadCardioLog();
+    const snapshot = snapshotCardioStorage();
     // P2-аудит: один атомарный вызов + ДЕДУП. Раньше импорт просто склеивал
     // массивы: повторный импорт того же .fit/.tcx удваивал журнал.
     const incoming = importPreview.entries;
@@ -273,7 +373,7 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       flashMsg('⚠ Не удалось импортировать кардио: недостаточно места на устройстве');
       return;
     }
-    setUndo(prev);
+    setUndo(snapshot);
     const added = merged.length - prev.length;
     reload();
     flashMsg(
@@ -348,6 +448,15 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     return s;
   }, [activeCycle, log]);
   const todayLegDay = useMemo(() => (activeCycle ? cardioLegDayForDate(activeCycle, todayIso()) : null), [activeCycle]);
+  // Архив (записи сверх лимита 500) читаем безопасно, показываем панель и включаем в экспорт.
+  const archiveEntries = useMemo(() => getCardioLogArchived(), [log, showArchive, open]);
+  const exportEntries = useMemo(
+    () => [
+      ...log.map((entry) => ({ entry, archived: false })),
+      ...archiveEntries.map((entry) => ({ entry, archived: true })),
+    ],
+    [log, archiveEntries],
+  );
 
   const warnings = useMemo(() => validateCardioLogFields({ rpe, hr, km, minutes }), [rpe, hr, km, minutes]);
 
@@ -480,12 +589,13 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       sport: sanitizeCardioSport(sport),
       source: prev?.source ?? 'manual',
     };
+    const snapshot = snapshotCardioStorage();
     const saved = saveCardioLogEntryChecked(entry);
     if (!saved) {
       flashMsg('⚠ Не удалось сохранить сессию: недостаточно места на устройстве');
       return;
     }
-    setUndo(log);
+    setUndo(snapshot);
     setEditingId(null);
     setNotes('');
     setIntPlanned('');
@@ -495,22 +605,21 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   };
 
   const remove = (id: string) => {
+    const snapshot = snapshotCardioStorage();
     const next = removeCardioLogEntryChecked(id);
     if (!next) {
       flashMsg('⚠ Не удалось удалить сессию: недостаточно места на устройстве');
       return;
     }
-    setUndo(log);
+    setUndo(snapshot);
     reload();
   };
 
-  // Откат последнего изменения (добавление/обновление/удаление).
-  // P1-аудит: писали напрямую в localStorage, минуя IDB-зеркало дневника →
-  // два представления расходились. Теперь через движок (зеркало обновляется).
+  // Откат последнего изменения (добавление/обновление/удаление/импорт/очистка):
+  // восстанавливаем raw-снимок live и архива атомарно (read-back/rollback).
   const restoreUndo = () => {
     if (!undo) return;
-    const restored = replaceCardioLog(undo);
-    if (!restored) {
+    if (!restoreCardioSnapshot(undo)) {
       flashMsg('⚠ Не удалось отменить изменение: недостаточно места на устройстве');
       return;
     }
@@ -519,52 +628,66 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     flashMsg('↩ Изменение отменено');
   };
 
-  const csvCell = (v: unknown) => {
-    const s = String(v ?? '');
-    const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
-    return `"${safe.replace(/"/g, '""')}"`;
-  };
-
   const exportCsv = () => {
     // Спринт 5.2: колонка «Дисциплина» — иначе данные уходят из приложения, а
     // круговой импорт теряет дисциплину (её больше некуда восстановить).
-    const head = 'Дата,Тип,Дисциплина,Минуты,Км,Темп/скорость,Ккал,ЧСС ср.,RPE,День ног,Заметка,Завершено\n';
-    const body = log
-      .map((e) =>
-        [
-          e.date,
-          TYPES.find((t) => t.id === e.type)?.label ?? e.type,
-          CARDIO_SPORT_RU[sanitizeCardioSport(e.sport)],
-          e.durationMin,
-          e.distanceKm ?? '',
-          cardioPaceOrSpeed(e.sport, e.distanceKm, e.durationMin) ?? '',
-          e.calories ?? '',
-          e.avgHr ?? '',
-          e.rpe ?? '',
-          legDayDates.has(e.date) ? 'да' : '',
-          e.notes ?? '',
-          e.completed ? 'да' : 'нет',
-        ]
-          .map(csvCell)
-          .join(','),
-      )
-      .join('\n');
+    const head = [
+      'Дата',
+      'Тип',
+      'Дисциплина',
+      'Минуты',
+      'Км',
+      'Темп/скорость',
+      'Ккал',
+      'ЧСС ср.',
+      'RPE',
+      'День ног',
+      'Заметка',
+      'Завершено',
+      'Архив',
+    ];
+    // Единый CSV-слой: RFC 4180 + защита от формульной инъекции (= + - @).
+    const body = exportEntries.map(({ entry: e, archived }) => [
+      e.date,
+      TYPES.find((t) => t.id === e.type)?.label ?? e.type,
+      CARDIO_SPORT_RU[sanitizeCardioSport(e.sport)],
+      e.durationMin,
+      e.distanceKm ?? '',
+      cardioPaceOrSpeed(e.sport, e.distanceKm, e.durationMin) ?? '',
+      e.calories ?? '',
+      e.avgHr ?? '',
+      e.rpe ?? '',
+      legDayDates.has(e.date) ? 'да' : '',
+      e.notes ?? '',
+      e.completed ? 'да' : 'нет',
+      archived ? 'да' : 'нет',
+    ]);
+    const csv = buildCsv([head, ...body]);
     // АПК: `&lt;a download&gt;` в WebView не сохраняет — Documents + Share.
-    void saveCsvApk(`cardio-${todayIso()}.csv`, head + body)
+    void saveCsvApk(`cardio-${todayIso()}.csv`, csv)
       .then((r) => flashMsg(r === 'failed' ? '⚠ CSV не сохранён' : `${shareOutcomeLabel(r)} CSV`))
       .catch(() => flashMsg('⚠ CSV не сохранён'));
   };
 
   const printPdf = () => {
     const typeLabel = (id: CardioType) => TYPES.find((t) => t.id === id)?.label ?? id;
-    const rows = log
-      .map(
-        (e) =>
-          `<tr><td>${escapeHtml(e.date)}</td><td>${escapeHtml(typeLabel(e.type))}</td><td>${escapeHtml(CARDIO_SPORT_RU[sanitizeCardioSport(e.sport)])}</td><td>${e.durationMin}</td>` +
-          `<td>${e.distanceKm != null ? e.distanceKm : ''}</td><td>${cardioPaceOrSpeed(e.sport, e.distanceKm, e.durationMin) ?? ''}</td><td>${e.calories != null ? e.calories : ''}</td>` +
-          `<td>${e.avgHr ?? ''}</td><td>${e.rpe ?? ''}</td><td>${legDayDates.has(e.date) ? '🦵' : ''}</td><td>${escapeHtml(e.notes ?? '')}</td></tr>`,
-      )
+    const rows = exportEntries
+      .map(({ entry: e, archived }) => {
+        const pace = cardioPaceOrSpeed(e.sport, e.distanceKm, e.durationMin);
+        return (
+          `<tr><td>${escapeHtml(e.date)}</td><td>${escapeHtml(typeLabel(e.type))}</td>` +
+          `<td>${escapeHtml(CARDIO_SPORT_RU[sanitizeCardioSport(e.sport)])}</td><td>${escapeHtml(e.durationMin)}</td>` +
+          `<td>${escapeHtml(e.distanceKm ?? '')}</td><td>${escapeHtml(pace ?? '')}</td>` +
+          `<td>${escapeHtml(e.calories ?? '')}</td><td>${escapeHtml(e.avgHr ?? '')}</td>` +
+          `<td>${escapeHtml(e.rpe ?? '')}</td><td>${legDayDates.has(e.date) ? '🦵' : ''}</td>` +
+          `<td>${escapeHtml(e.notes ?? '')}</td><td>${archived ? 'да' : 'нет'}</td></tr>`
+        );
+      })
       .join('');
+    const archiveNote =
+      archiveEntries.length > 0
+        ? `<p>В таблицу включены записи архива кардио: ${archiveEntries.length} (старше лимита ${CARDIO_LOG_CAP}).</p>`
+        : '';
     const html = `<!doctype html>
 <meta charset="utf-8">
 <title>Кардио-дневник</title>
@@ -580,12 +703,13 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
 </style>
 <h1>🏃 Кардио-дневник</h1>
 <div class="summary">
-  <div class="card"><b>7 дней</b><br>${stats7.sessions} сесс · ${stats7.minutes} мин${stats7.km > 0 ? ` · ${stats7.km} км` : ''}${stats7.avgPace ? ` · ${stats7.avgPace}` : ''}${stats7.kcal > 0 ? ` · ${stats7.kcal} ккал` : ''}</div>
-  <div class="card"><b>28 дней</b><br>${stats28.sessions} сесс · ${stats28.minutes} мин${stats28.km > 0 ? ` · ${stats28.km} км` : ''}${stats28.avgPace ? ` · ${stats28.avgPace}` : ''}${stats28.kcal > 0 ? ` · ${stats28.kcal} ккал` : ''}</div>
+  <div class="card"><b>7 дней</b><br>${stats7.sessions} сесс · ${stats7.minutes} мин${stats7.km > 0 ? ` · ${stats7.km} км` : ''}${stats7.avgPace ? ` · ${escapeHtml(stats7.avgPace)}` : ''}${stats7.kcal > 0 ? ` · ${stats7.kcal} ккал` : ''}</div>
+  <div class="card"><b>28 дней</b><br>${stats28.sessions} сесс · ${stats28.minutes} мин${stats28.km > 0 ? ` · ${stats28.km} км` : ''}${stats28.avgPace ? ` · ${escapeHtml(stats28.avgPace)}` : ''}${stats28.kcal > 0 ? ` · ${stats28.kcal} ккал` : ''}</div>
   <div class="card"><b>Всего</b><br>${doneSessions} сесс · ${totalMinutes} мин</div>
 </div>
+${archiveNote}
 <table>
-  <tr><th>Дата</th><th>Тип</th><th>Дисциплина</th><th>Минуты</th><th>Км</th><th>Темп/скорость</th><th>Ккал</th><th>ЧСС ср.</th><th>RPE</th><th>День ног</th><th>Заметка</th></tr>
+  <tr><th>Дата</th><th>Тип</th><th>Дисциплина</th><th>Минуты</th><th>Км</th><th>Темп/скорость</th><th>Ккал</th><th>ЧСС ср.</th><th>RPE</th><th>День ног</th><th>Заметка</th><th>Архив</th></tr>
   ${rows}
 </table>`;
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
@@ -646,29 +770,33 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
         exportActions={[
           { label: '📥 CSV-файл', onClick: exportCsv },
           { label: isNativeApp() ? '🖨 Печать / HTML' : '🖨 Печать / PDF', onClick: printPdf },
+          { label: '🗄 Архив', onClick: () => setShowArchive((v: boolean) => !v), expanded: showArchive },
           {
             label: '🗑 Очистить дневник',
             danger: true,
             onClick: () => {
-              if (!log.length) {
+              const totalToClear = log.length + archiveEntries.length;
+              if (!totalToClear) {
                 flashMsg('⚠️ Дневник уже пуст');
                 return;
               }
-              // АПК: app-style диалог. Действие транзакционное (одна запись в storage)
+              // АПК: app-style диалог. Действие транзакционное (live + архив)
               // и отменяемое — раньше удаляли по одной записи в цикле.
               void confirm({
                 title: 'Очистить кардио-дневник?',
-                message: `Будет удалено ${log.length} ${log.length === 1 ? 'запись' : 'записей'}. Действие можно отменить кнопкой «↩».`,
+                message: `Будет удалено ${totalToClear} ${totalToClear === 1 ? 'запись' : 'записей'} (включая архив: ${archiveEntries.length}). Действие можно отменить кнопкой «↩».`,
                 confirmLabel: 'Очистить',
                 danger: true,
               }).then((ok) => {
                 if (!ok) return;
+                const snapshot = snapshotCardioStorage();
+                // Одна транзакция: live и архив чистятся атомарно (replaceCardioLog([])).
                 const cleared = replaceCardioLog([]);
                 if (!cleared) {
                   flashMsg('⚠ Не удалось очистить дневник: недостаточно места на устройстве');
                   return;
                 }
-                setUndo(log);
+                setUndo(snapshot);
                 reload();
                 flashMsg('🗑 Дневник очищен (можно отменить)');
               });
@@ -698,6 +826,88 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
         undoLabel="↩ Отменить запись"
       />
       <div style={{ ...pageMain, paddingBottom: 72 }}>
+        {showArchive && (
+          <section
+            ref={archivePanelRef}
+            id="cardio-archive-panel"
+            aria-label="Архив кардио"
+            data-cardio-archive-count={archiveEntries.length}
+            tabIndex={-1}
+            style={{ ...glassCard, padding: 16, marginBottom: 12, borderColor: 'rgba(74,222,128,0.35)' }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+              <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>🗄 Архив кардио</h3>
+              <span style={{ fontSize: 12, color: colors.textMuted }}>
+                В архиве: {archiveEntries.length} {ruCount(archiveEntries.length, RU_SESSIONS)} (старше лимита{' '}
+                {CARDIO_LOG_CAP})
+              </span>
+              <div style={{ flex: 1, minWidth: 8 }} />
+              <button
+                type="button"
+                style={{ ...btnBase(ACCENT), minHeight: 44, minWidth: 44, padding: '8px 12px' }}
+                onClick={() => setShowArchive(false)}
+                aria-label="Закрыть архив кардио"
+              >
+                ✕ Закрыть
+              </button>
+            </div>
+            {archiveEntries.length === 0 ? (
+              <div
+                role="status"
+                data-archive="empty"
+                style={{ color: colors.textMuted, fontSize: 12.5, lineHeight: 1.5 }}
+              >
+                Архив пуст — записи старше лимита {CARDIO_LOG_CAP} сессий появятся здесь
+              </div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table
+                  aria-label="Записи архива кардио"
+                  style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}
+                >
+                  <thead>
+                    <tr>
+                      {['Дата', 'Тип', 'Минуты', 'Км', 'Заметки'].map((title) => (
+                        <th
+                          key={title}
+                          style={{
+                            textAlign: 'left',
+                            padding: 8,
+                            color: colors.textMuted,
+                            borderBottom: `1px solid ${colors.border}`,
+                          }}
+                        >
+                          {title}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {archiveEntries.map((e, index) => (
+                      <tr key={e.id || `${e.date}-${e.type}-${e.durationMin}-${index}`}>
+                        <td data-label="Дата" style={{ padding: 8, whiteSpace: 'nowrap' }}>
+                          {e.date}
+                        </td>
+                        <td data-label="Тип" style={{ padding: 8 }}>
+                          {TYPES.find((t) => t.id === e.type)?.label ?? e.type}
+                        </td>
+                        <td data-label="Минуты" style={{ padding: 8 }}>
+                          {e.durationMin} мин
+                        </td>
+                        <td data-label="Км" style={{ padding: 8 }}>
+                          {e.distanceKm != null && e.distanceKm > 0 ? `${e.distanceKm} км` : '—'}
+                        </td>
+                        <td data-label="Заметки" style={{ padding: 8 }}>
+                          {e.notes || '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
         {weekHint && (
           <div
             style={{

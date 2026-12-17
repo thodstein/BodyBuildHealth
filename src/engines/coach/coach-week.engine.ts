@@ -228,6 +228,19 @@ function reminderTimeOf(task: CoachTask): string | null {
 }
 
 /**
+ * Стабильный ключ snooze/планирования задачи тренера: `date:HH:MM:titleLower`.
+ * Ровно тот же ключ, что попадает в `PlannedCoachReminder.key` (и дальше в
+ * `coachSnoozeKey`), поэтому UI и core не могут разойтись. `null` — у задачи
+ * нет валидного времени или даты, напоминать не о чем.
+ */
+export function coachTaskReminderKey(task: CoachTask): string | null {
+  const time = reminderTimeOf(task);
+  if (!time) return null;
+  if (!parseLocalIsoDate(task.date)) return null;
+  return `${task.date}:${time}:${task.title.trim().toLowerCase()}`;
+}
+
+/**
  * Какие задачи станут разовыми напоминаниями на дату+время задачи.
  *
  * Правила:
@@ -264,7 +277,8 @@ export function planCoachReminders(
     const atMs = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute, 0, 0).getTime();
     if (!Number.isFinite(atMs)) continue;
     if (opts.now !== undefined && atMs <= opts.now) continue;
-    const key = `${task.date}:${time}:${task.title.trim().toLowerCase()}`;
+    const key = coachTaskReminderKey(task);
+    if (!key) continue;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push({

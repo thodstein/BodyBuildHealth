@@ -87,7 +87,7 @@ import {
   generateEntryId,
   type BPEntry as CoreBPEntry,
 } from '../../../core/bp-hr-data';
-import { loadCardioLog } from '../../../engines/lms/cardio-diary.engine';
+import { loadCardioLog, replaceCardioLogChecked } from '../../../engines/lms/cardio-diary.engine';
 import { type WeightEntry } from '../../../engines/profile-store';
 
 /** Карта deep-link `initialView` → открытый дневник. Неизвестное значение → список. */
@@ -119,6 +119,8 @@ interface SleepEntry {
   notes?: string;
 }
 const BP_DIARY_KEY = 'he_bp_diary';
+/** Архив переполнения дневника АД (записи старше 1000) — см. core/bp-hr-data. */
+const BP_DIARY_ARCHIVE_KEY = 'he_bp_diary_archive';
 interface BPEntry {
   id?: string;
   date: string;
@@ -227,6 +229,8 @@ function toastWeightSaveError(): void {
 }
 
 const CARDIO_KEY = 'he_cardio_sessions';
+/** Архив переполнения дневника кардио (записи старше 500) — см. lms/cardio-diary.engine. */
+const CARDIO_ARCHIVE_KEY = 'he_cardio_sessions_archive';
 const DAILY_METRICS_KEY = 'he_daily_metrics';
 const WEIGHT_ARCHIVE_KEY = 'he_weight_log_archive';
 const BP_ALERTS_KEY = 'he_bp_alerts_dismissed';
@@ -977,7 +981,8 @@ export const ProfileDiariesTab: React.FC<{
   };
 
   const persistCardio = (entries: unknown[]): boolean => {
-    if (!writeJson(CARDIO_KEY, entries)) {
+    // Через движок: live ≤500, overflow — в архив, атомарно с откатом при квоте.
+    if (!replaceCardioLogChecked(entries as any)) {
       toastSaveFailed();
       return false;
     }
@@ -1257,6 +1262,8 @@ export const ProfileDiariesTab: React.FC<{
         [SLEEP_DIARY_ARCHIVE_KEY]: loadDiary<any>(SLEEP_DIARY_ARCHIVE_KEY),
         [INJECTION_DIARY_ARCHIVE_KEY]: loadDiary<any>(INJECTION_DIARY_ARCHIVE_KEY),
         [UNIFIED_HEALTH_ARCHIVE_KEY]: loadDiary<any>(UNIFIED_HEALTH_ARCHIVE_KEY),
+        [BP_DIARY_ARCHIVE_KEY]: loadDiary<any>(BP_DIARY_ARCHIVE_KEY),
+        [CARDIO_ARCHIVE_KEY]: loadDiary<any>(CARDIO_ARCHIVE_KEY),
         [BP_ALERTS_KEY]: loadDiary<string>(BP_ALERTS_KEY),
         [REPORT_NOTES_KEY]: reportNotes,
       },
@@ -1280,6 +1287,8 @@ export const ProfileDiariesTab: React.FC<{
       weightArchive: loadDiary<any>(WEIGHT_ARCHIVE_KEY),
       injectionArchive: loadDiary<any>(INJECTION_DIARY_ARCHIVE_KEY),
       healthArchive: loadDiary<any>(UNIFIED_HEALTH_ARCHIVE_KEY),
+      bpArchive: loadDiary<any>(BP_DIARY_ARCHIVE_KEY),
+      cardioArchive: loadDiary<any>(CARDIO_ARCHIVE_KEY),
     });
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
     void printHtmlApk(html, `diaries-${localIsoDate()}.html`)
@@ -1324,6 +1333,8 @@ export const ProfileDiariesTab: React.FC<{
       SLEEP_DIARY_ARCHIVE_KEY,
       INJECTION_DIARY_ARCHIVE_KEY,
       UNIFIED_HEALTH_ARCHIVE_KEY,
+      BP_DIARY_ARCHIVE_KEY,
+      CARDIO_ARCHIVE_KEY,
       BP_ALERTS_KEY,
     ];
     for (const key of arrayKeys) {
@@ -1409,6 +1420,8 @@ export const ProfileDiariesTab: React.FC<{
       SLEEP_DIARY_ARCHIVE_KEY,
       INJECTION_DIARY_ARCHIVE_KEY,
       UNIFIED_HEALTH_ARCHIVE_KEY,
+      BP_DIARY_ARCHIVE_KEY,
+      CARDIO_ARCHIVE_KEY,
       BP_ALERTS_KEY,
       REPORT_NOTES_KEY,
       GOALS_KEY,
@@ -1428,6 +1441,10 @@ export const ProfileDiariesTab: React.FC<{
         const stored = loadDiary<SleepEntry>(SLEEP_DIARY_KEY);
         if (stored.length !== Math.min(validCount, SLEEP_DIARY_CAP)) failures.push('сон');
       }
+    }
+    // Архив АД пишем до живого ключа: движок добавит в него overflow из импорта.
+    if (has(BP_DIARY_ARCHIVE_KEY) && !writeJson(BP_DIARY_ARCHIVE_KEY, arr(BP_DIARY_ARCHIVE_KEY))) {
+      failures.push('архив АД');
     }
     if (has(BP_DIARY_KEY)) {
       const savedBp = commitBpEntriesChecked(arr(BP_DIARY_KEY) as CoreBPEntry[]);
@@ -1457,7 +1474,11 @@ export const ProfileDiariesTab: React.FC<{
     }
     if (has(HEALTH_DIARY_KEY) && !persistHealthEntries(arr(HEALTH_DIARY_KEY) as UnifiedHealthEntry[]))
       failures.push('здоровье');
-    if (has(CARDIO_KEY) && !writeJson(CARDIO_KEY, arr(CARDIO_KEY))) failures.push('кардио');
+    // Архив кардио — до живого: движок сольёт overflow и откатит оба ключа при сбое.
+    if (has(CARDIO_ARCHIVE_KEY) && !writeJson(CARDIO_ARCHIVE_KEY, arr(CARDIO_ARCHIVE_KEY))) {
+      failures.push('архив кардио');
+    }
+    if (has(CARDIO_KEY) && !replaceCardioLogChecked(arr(CARDIO_KEY) as any)) failures.push('кардио');
     if (has('he_injection_schedule') && !writeJson('he_injection_schedule', arr('he_injection_schedule')))
       failures.push('расписание инъекций');
     if (
@@ -2780,6 +2801,8 @@ export const ProfileDiariesTab: React.FC<{
                   const sleepArchiveEntries = loadDiary<any>(SLEEP_DIARY_ARCHIVE_KEY);
                   const injectionArchiveEntries = loadDiary<any>(INJECTION_DIARY_ARCHIVE_KEY);
                   const healthArchiveEntries = loadDiary<any>(UNIFIED_HEALTH_ARCHIVE_KEY);
+                  const bpArchiveEntries = loadDiary<any>(BP_DIARY_ARCHIVE_KEY);
+                  const cardioArchiveEntries = loadDiary<any>(CARDIO_ARCHIVE_KEY);
                   const snap = {
                     [SLEEP_DIARY_KEY]: [...sleepEntries] as any[],
                     [BP_DIARY_KEY]: [...bpEntries] as any[],
@@ -2800,7 +2823,9 @@ export const ProfileDiariesTab: React.FC<{
                     archiveEntries.length +
                     sleepArchiveEntries.length +
                     injectionArchiveEntries.length +
-                    healthArchiveEntries.length;
+                    healthArchiveEntries.length +
+                    bpArchiveEntries.length +
+                    cardioArchiveEntries.length;
                   const resetKeys = [
                     SLEEP_DIARY_KEY,
                     BP_DIARY_KEY,
@@ -2822,6 +2847,8 @@ export const ProfileDiariesTab: React.FC<{
                     SLEEP_DIARY_ARCHIVE_KEY,
                     INJECTION_DIARY_ARCHIVE_KEY,
                     UNIFIED_HEALTH_ARCHIVE_KEY,
+                    BP_DIARY_ARCHIVE_KEY,
+                    CARDIO_ARCHIVE_KEY,
                     'he_symptom_diary',
                     'he_health_diary_migrated_v1',
                     'he_health_diary_symptoms_merged_v1',

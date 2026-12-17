@@ -21,6 +21,7 @@ const bridge = vi.hoisted(() => ({
   acceptLimit: Infinity,
   gate: null as Promise<void> | null,
   cancelGate: null as Promise<void> | null,
+  backInterceptors: [] as Array<() => boolean>,
 }));
 
 const notifyCore = vi.hoisted(() => ({
@@ -42,6 +43,19 @@ vi.mock('../../../../core/native-bridge', () => ({
     bridge.cancelled.push(ids);
     if (bridge.cancelGate) await bridge.cancelGate;
   }),
+  registerBackInterceptor: vi.fn((fn: () => boolean) => {
+    bridge.backInterceptors.push(fn);
+    return () => {
+      const idx = bridge.backInterceptors.indexOf(fn);
+      if (idx >= 0) bridge.backInterceptors.splice(idx, 1);
+    };
+  }),
+  runBackInterceptors: vi.fn(() => {
+    for (let i = bridge.backInterceptors.length - 1; i >= 0; i--) {
+      if (bridge.backInterceptors[i]()) return true;
+    }
+    return false;
+  }),
 }));
 
 vi.mock('../../../../core/notifications', async (importOriginal) => {
@@ -54,12 +68,20 @@ vi.mock('../../../../core/notifications', async (importOriginal) => {
 });
 
 import { CoachWeekView } from '../CoachWeekView';
+import { registerBackInterceptor, runBackInterceptors } from '../../../../core/native-bridge';
 import { shiftIsoDate } from '../../../../core/local-date';
-import { buildCoachWeek } from '../../../../engines/coach/coach-week.engine';
+import { buildCoachWeek, coachTaskReminderKey } from '../../../../engines/coach/coach-week.engine';
 import type { CoachTask } from '../../../../engines/coach/coach-planner.engine';
 import type { AthleteSnapshot } from '../../../../engines/coach/coach-athlete-snapshot.engine';
 import type { AdherenceResult, WeekAdherence } from '../../../../engines/coach/coach-adherence.engine';
 import { COACH_REMINDERS_KEY, readCoachReminderSettings } from '../../../../engines/coach/coach-reminders.engine';
+import {
+  NOTIFY_SNOOZE_KEY,
+  coachSnoozeKey,
+  readNotifySnooze,
+  saveFeatureNotifyPrefs,
+  setNotifySnooze,
+} from '../../../../core/notifications';
 
 const TODAY = '2026-11-04';
 const WEEK_START = '2026-11-02';
@@ -190,6 +212,7 @@ beforeEach(() => {
   bridge.acceptLimit = Infinity;
   bridge.gate = null;
   bridge.cancelGate = null;
+  bridge.backInterceptors = [];
   notifyCore.syncDue.mockReset().mockResolvedValue({ scheduled: 0, platform: 'web', permission: 'granted' });
   notifyCore.queue.mockReset().mockResolvedValue({ scheduled: 0, platform: 'web', permission: 'granted' });
 });
@@ -198,6 +221,7 @@ afterEach(() => {
   vi.useRealTimers();
   bridge.gate = null;
   bridge.cancelGate = null;
+  bridge.backInterceptors = [];
   try {
     localStorage.clear();
   } catch {
@@ -964,5 +988,412 @@ describe('напоминания: только по нажатию', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe('snooze напоминаний тренера', () => {
+  const enableCoachReminders = () => {
+    localStorage.setItem(
+      COACH_REMINDERS_KEY,
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-11-01T10:00:00.000Z' }),
+    );
+  };
+  const setMaster = (on: boolean) => {
+    localStorage.setItem('he_profile_v2', JSON.stringify({ settings: { system: { notificationsEnabled: on } } }));
+  };
+  const renderSelectedToday = (tasks: CoachTask[], opts: { currentToday?: string } = {}) => {
+    const w = makeWeek({ tasks });
+    const utils = render(<CoachWeekView week={w} tasks={tasks} currentToday={opts.currentToday ?? TODAY} />);
+    fireEvent.click(utils.container.querySelectorAll('[data-coach="week-day"]')[2] as HTMLElement);
+    return { ...utils, week: w };
+  };
+  const snoozeTrigger = (container: HTMLElement, taskId: string) =>
+    container.querySelector(`[data-task-id="${taskId}"] [data-coach="day-snooze"]`) as HTMLButtonElement | null;
+  const menuItems = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('[data-coach="day-snooze-menu"] [role="menuitem"]')) as HTMLButtonElement[];
+  const noticeText = (container: HTMLElement) =>
+    container.querySelector('[data-coach="day-snooze-notice"]')?.textContent ?? '';
+  const openSnooze = (container: HTMLElement, taskId: string) => {
+    const trigger = snoozeTrigger(container, taskId)!;
+    trigger.focus();
+    fireEvent.click(trigger);
+    return trigger;
+  };
+
+  it('кнопка только у сегодняшних задач со временем: 44px, aria; меню role=menu с опциями 44px', () => {
+    const tasks = [
+      task({ id: 't1', title: 'Созвон', date: TODAY, time: '18:00' }),
+      task({ id: 't2', title: 'Только reminder', date: TODAY, reminder: '09:15' }),
+      task({ id: 't3', title: 'Без времени', date: TODAY }),
+      task({ id: 't4', title: 'Завтра', date: '2026-11-05', time: '10:00' }),
+      task({ id: 't5', title: 'Вчера', date: '2026-11-03', time: '10:00' }),
+    ];
+    const { container } = renderSelectedToday(tasks);
+    const t1Btn = snoozeTrigger(container, 't1');
+    const t2Btn = snoozeTrigger(container, 't2');
+    expect(t1Btn).not.toBeNull();
+    expect(t2Btn).not.toBeNull();
+    expect(snoozeTrigger(container, 't3')).toBeNull();
+    expect(snoozeTrigger(container, 't4')).toBeNull();
+    expect(snoozeTrigger(container, 't5')).toBeNull();
+    for (const btn of [t1Btn!, t2Btn!]) {
+      expect(btn.tagName).toBe('BUTTON');
+      expect(btn.getAttribute('type')).toBe('button');
+      expect(btn.getAttribute('aria-label')).toBe('Отложить напоминание');
+      expect(btn.getAttribute('aria-haspopup')).toBe('menu');
+      expect(btn.getAttribute('aria-expanded')).toBe('false');
+      expect(parseFloat(btn.style.minHeight) || 0).toBeGreaterThanOrEqual(44);
+      expect(parseFloat(btn.style.minWidth) || 0).toBeGreaterThanOrEqual(44);
+    }
+
+    // В чужие дни кнопки нет: выбираем завтра.
+    fireEvent.click(container.querySelectorAll('[data-coach="week-day"]')[3] as HTMLElement);
+    expect(container.querySelector('[data-coach="day-snooze"]')).toBeNull();
+    fireEvent.click(container.querySelectorAll('[data-coach="week-day"]')[2] as HTMLElement);
+
+    const trigger = openSnooze(container, 't1');
+    const menu = container.querySelector('[data-coach="day-snooze-menu"]') as HTMLElement;
+    expect(menu).not.toBeNull();
+    expect(menu.getAttribute('role')).toBe('menu');
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(trigger.getAttribute('aria-controls')).toBe(menu.getAttribute('id'));
+    expect(menu.querySelector('select, input, textarea')).toBeNull();
+    const items = menuItems(container);
+    expect(items.map((el) => el.textContent)).toEqual(['+1 час', '+3 часа', 'До утра (09:00)']);
+    for (const el of items) {
+      expect(el.getAttribute('role')).toBe('menuitem');
+      expect(parseFloat(el.style.minHeight) || 0).toBeGreaterThanOrEqual(44);
+      expect(parseFloat(el.style.minWidth) || 0).toBeGreaterThanOrEqual(44);
+    }
+    expect(container.querySelector('[data-coach="day-snooze-clear"]')).toBeNull();
+  });
+
+  it('«Сбросить отложенное» появляется только при активной записи snooze', () => {
+    const tasks = [task({ id: 't1', title: 'Созвон', date: TODAY, time: '18:00' })];
+    const key = coachSnoozeKey(coachTaskReminderKey(tasks[0])!);
+    setNotifySnooze(key, new Date(2026, 10, 4, 19, 0, 0, 0).getTime(), localStorage);
+    const { container } = renderSelectedToday(tasks);
+    openSnooze(container, 't1');
+    const items = menuItems(container);
+    expect(items.map((el) => el.textContent)).toEqual(['+1 час', '+3 часа', 'До утра (09:00)', 'Сбросить отложенное']);
+    const clear = container.querySelector('[data-coach="day-snooze-clear"]') as HTMLButtonElement;
+    expect(parseFloat(clear.style.minHeight) || 0).toBeGreaterThanOrEqual(44);
+    expect(parseFloat(clear.style.minWidth) || 0).toBeGreaterThanOrEqual(44);
+  });
+
+  it('«+1 час» пишет coach:<date>:<time>:<titleLower>, не меняет задачу, зовёт синк и сообщает время', () => {
+    const tasks = [task({ id: 't1', title: '  СОЗВОН  ', date: TODAY, time: '18:00' })];
+    const snapshotBefore = JSON.stringify(tasks);
+    const { container } = renderSelectedToday(tasks);
+    enableCoachReminders();
+    notifyCore.queue.mockClear();
+    const trigger = openSnooze(container, 't1');
+    fireEvent.click(container.querySelector('[data-coach="day-snooze-1h"]') as HTMLElement);
+
+    const reminderKey = coachTaskReminderKey(tasks[0])!;
+    expect(reminderKey).toBe(`${TODAY}:18:00:созвон`);
+    const key = coachSnoozeKey(reminderKey);
+    expect(key).toBe(`coach:${TODAY}:18:00:созвон`);
+    const expectedUntil = new Date(2026, 10, 4, 19, 0, 0, 0).getTime();
+    expect(readNotifySnooze(localStorage)).toEqual({ [key]: expectedUntil });
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).toEqual({ [key]: expectedUntil });
+    expect(notifyCore.queue).toHaveBeenCalledTimes(1);
+    expect(noticeText(container)).toContain('Напоминание отложено до 19:00');
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(JSON.stringify(tasks)).toBe(snapshotBefore);
+  });
+
+  it('«Сбросить отложенное» убирает запись, сообщает и зовёт синк', () => {
+    const tasks = [task({ id: 't1', title: 'Созвон', date: TODAY, time: '18:00' })];
+    const key = coachSnoozeKey(coachTaskReminderKey(tasks[0])!);
+    setNotifySnooze(key, new Date(2026, 10, 4, 19, 0, 0, 0).getTime(), localStorage);
+    const { container } = renderSelectedToday(tasks);
+    enableCoachReminders();
+    notifyCore.queue.mockClear();
+    const trigger = openSnooze(container, 't1');
+    fireEvent.click(container.querySelector('[data-coach="day-snooze-clear"]') as HTMLElement);
+    expect(readNotifySnooze(localStorage)).toEqual({});
+    expect(notifyCore.queue).toHaveBeenCalledTimes(1);
+    expect(noticeText(container)).toContain('Отложенное напоминание снято');
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('«До утра (09:00)» ставит ближайшее локальное 09:00', () => {
+    const tasks = [task({ id: 't1', title: 'Созвон', date: TODAY, time: '18:00' })];
+    const { container } = renderSelectedToday(tasks);
+    enableCoachReminders();
+    notifyCore.queue.mockClear();
+    openSnooze(container, 't1');
+    fireEvent.click(container.querySelector('[data-coach="day-snooze-morning"]') as HTMLElement);
+    const key = coachSnoozeKey(coachTaskReminderKey(tasks[0])!);
+    expect(readNotifySnooze(localStorage)).toEqual({ [key]: new Date(2026, 10, 5, 9, 0, 0, 0).getTime() });
+    expect(noticeText(container)).toContain('до 09:00');
+    expect(noticeText(container)).toContain('05.11');
+    expect(notifyCore.queue).toHaveBeenCalledTimes(1);
+  });
+
+  it('тихие часы 22:00–08:00: в 23:30 «+1 час» показывает 08:00 следующего дня, а не 00:30', () => {
+    vi.setSystemTime(new Date(2026, 10, 4, 23, 30, 0));
+    saveFeatureNotifyPrefs({
+      version: 1,
+      notes: false,
+      tasks: false,
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    });
+    const tasks = [task({ id: 't1', title: 'Вечерняя', date: TODAY, time: '18:30' })];
+    const { container } = renderSelectedToday(tasks);
+    enableCoachReminders();
+    notifyCore.queue.mockClear();
+    openSnooze(container, 't1');
+    fireEvent.click(container.querySelector('[data-coach="day-snooze-1h"]') as HTMLElement);
+
+    const key = coachSnoozeKey(coachTaskReminderKey(tasks[0])!);
+    expect(readNotifySnooze(localStorage)).toEqual({ [key]: new Date(2026, 10, 5, 0, 30, 0, 0).getTime() });
+    const notice = noticeText(container);
+    expect(notice).toContain('08:00');
+    expect(notice).toContain('05.11');
+    expect(notice).not.toContain('00:30');
+    expect(notifyCore.queue).toHaveBeenCalledTimes(1);
+  });
+
+  it('будущее сырое время в тихих часах считается от 08:00: 07:00 +1 час → 09:00', () => {
+    vi.setSystemTime(new Date(2026, 10, 4, 6, 0, 0));
+    saveFeatureNotifyPrefs({
+      version: 1,
+      notes: false,
+      tasks: false,
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    });
+    const tasks = [task({ id: 't1', title: 'Рано утром', date: TODAY, time: '07:00' })];
+    const { container } = renderSelectedToday(tasks);
+    enableCoachReminders();
+    notifyCore.queue.mockClear();
+    openSnooze(container, 't1');
+    fireEvent.click(container.querySelector('[data-coach="day-snooze-1h"]') as HTMLElement);
+
+    const key = coachSnoozeKey(coachTaskReminderKey(tasks[0])!);
+    expect(readNotifySnooze(localStorage)).toEqual({ [key]: new Date(2026, 10, 4, 9, 0, 0, 0).getTime() });
+    expect(noticeText(container)).toContain('до 09:00');
+  });
+
+  it('напоминания тренера выключены: честный notice, карта не пишется, синка нет', () => {
+    const tasks = [task({ id: 't1', title: 'Созвон', date: TODAY, time: '18:00' })];
+    const { container } = renderSelectedToday(tasks);
+    const trigger = openSnooze(container, 't1');
+    fireEvent.click(container.querySelector('[data-coach="day-snooze-1h"]') as HTMLElement);
+    expect(localStorage.getItem(NOTIFY_SNOOZE_KEY)).toBeNull();
+    expect(readNotifySnooze(localStorage)).toEqual({});
+    expect(noticeText(container)).toContain('Напоминания тренера выключены — отложить нельзя');
+    expect(notifyCore.queue).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('мастер уведомлений выключен: snooze тренера не пишет карту, честный notice, без синка', () => {
+    setMaster(false);
+    const tasks = [task({ id: 't1', title: 'Созвон', date: TODAY, time: '18:00' })];
+    const { container } = renderSelectedToday(tasks);
+    // Канал тренера включён в хранилище, но мастер выключен — гейт обязан сработать.
+    enableCoachReminders();
+    const trigger = openSnooze(container, 't1');
+    fireEvent.click(container.querySelector('[data-coach="day-snooze-1h"]') as HTMLElement);
+    expect(localStorage.getItem(NOTIFY_SNOOZE_KEY)).toBeNull();
+    expect(readNotifySnooze(localStorage)).toEqual({});
+    expect(noticeText(container)).toContain('Напоминания тренера выключены — отложить нельзя');
+    expect(notifyCore.queue).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('«Сбросить отложенное» работает без гейтов, даже если мастер и канал тренера выключены', () => {
+    const tasks = [task({ id: 't1', title: 'Созвон', date: TODAY, time: '18:00' })];
+    const key = coachSnoozeKey(coachTaskReminderKey(tasks[0])!);
+    setNotifySnooze(key, new Date(2026, 10, 4, 19, 0, 0, 0).getTime(), localStorage);
+    setMaster(false);
+    const { container } = renderSelectedToday(tasks);
+    const trigger = openSnooze(container, 't1');
+    expect(menuItems(container).map((el) => el.textContent)).toContain('Сбросить отложенное');
+    fireEvent.click(container.querySelector('[data-coach="day-snooze-clear"]') as HTMLElement);
+    expect(readNotifySnooze(localStorage)).toEqual({});
+    expect(notifyCore.queue).toHaveBeenCalledTimes(1);
+    expect(noticeText(container)).toContain('Отложенное напоминание снято');
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('квота при записи snooze: честная ошибка в notice, без синка и без изменения карты', () => {
+    const tasks = [task({ id: 't1', title: 'Созвон', date: TODAY, time: '18:00' })];
+    const { container } = renderSelectedToday(tasks);
+    enableCoachReminders();
+    notifyCore.queue.mockClear();
+    const trigger = openSnooze(container, 't1');
+    const spy = installThrowingStorage((key) => key === NOTIFY_SNOOZE_KEY);
+    try {
+      fireEvent.click(container.querySelector('[data-coach="day-snooze-1h"]') as HTMLElement);
+      expect(noticeText(container)).toContain('Не хватило места');
+      expect(readNotifySnooze(localStorage)).toEqual({});
+      expect(notifyCore.queue).not.toHaveBeenCalled();
+      expect(container.querySelector('[data-coach="day-snooze-menu"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('квота при снятии snooze: честная ошибка, запись остаётся, без синка', () => {
+    const tasks = [task({ id: 't1', title: 'Созвон', date: TODAY, time: '18:00' })];
+    const key = coachSnoozeKey(coachTaskReminderKey(tasks[0])!);
+    const until = new Date(2026, 10, 4, 19, 0, 0, 0).getTime();
+    setNotifySnooze(key, until, localStorage);
+    const { container } = renderSelectedToday(tasks);
+    enableCoachReminders();
+    notifyCore.queue.mockClear();
+    const trigger = openSnooze(container, 't1');
+    const spy = installThrowingStorage((k) => k === NOTIFY_SNOOZE_KEY);
+    try {
+      fireEvent.click(container.querySelector('[data-coach="day-snooze-clear"]') as HTMLElement);
+      expect(noticeText(container)).toContain('Не хватило места');
+      expect(readNotifySnooze(localStorage)).toEqual({ [key]: until });
+      expect(notifyCore.queue).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(trigger);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('стрелки/Home/End двигают фокус, Enter выбирает; Escape, Tab и клик снаружи закрывают', () => {
+    const tasks = [task({ id: 't1', title: 'Созвон', date: TODAY, time: '18:00' })];
+    const { container } = renderSelectedToday(tasks);
+    enableCoachReminders();
+    notifyCore.queue.mockClear();
+    const trigger = openSnooze(container, 't1');
+    const items = () => menuItems(container);
+
+    fireEvent.keyDown(window, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(items()[0]);
+    fireEvent.keyDown(window, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(items()[1]);
+    fireEvent.keyDown(window, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(items()[0]);
+    fireEvent.keyDown(window, { key: 'End' });
+    expect(document.activeElement).toBe(items()[2]);
+    fireEvent.keyDown(window, { key: 'Home' });
+    expect(document.activeElement).toBe(items()[0]);
+
+    // Enter на втором пункте («+3 часа»): 18:00 + 3ч = 21:00.
+    fireEvent.keyDown(window, { key: 'ArrowDown' });
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).toBeNull();
+    expect(readNotifySnooze(localStorage)).toEqual({
+      [coachSnoozeKey(coachTaskReminderKey(tasks[0])!)]: new Date(2026, 10, 4, 21, 0, 0, 0).getTime(),
+    });
+    expect(noticeText(container)).toContain('21:00');
+    expect(document.activeElement).toBe(trigger);
+
+    // Escape закрывает и возвращает фокус.
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).not.toBeNull();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+
+    // Tab тоже закрывает меню и возвращает фокус.
+    fireEvent.click(trigger);
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).not.toBeNull();
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+
+    // Клик снаружи закрывает меню.
+    fireEvent.click(trigger);
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).not.toBeNull();
+    fireEvent.pointerDown(document.body);
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).toBeNull();
+  });
+
+  it('клавиатурное открытие (Enter и Space): фокус на первом пункте', () => {
+    const tasks = [task({ id: 't1', title: 'Созвон', date: TODAY, time: '18:00' })];
+    const { container } = renderSelectedToday(tasks);
+    const trigger = snoozeTrigger(container, 't1')!;
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).not.toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(menuItems(container)[0]);
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: ' ' });
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).not.toBeNull();
+    expect(document.activeElement).toBe(menuItems(container)[0]);
+  });
+
+  it('системная «назад» закрывает только меню (LIFO после других обработчиков) и возвращает фокус', () => {
+    const tasks = [task({ id: 't1', title: 'Созвон', date: TODAY, time: '18:00' })];
+    const { container } = renderSelectedToday(tasks);
+    const other = vi.fn(() => true);
+    const unregisterOther = registerBackInterceptor(other);
+    try {
+      const trigger = openSnooze(container, 't1');
+      expect(container.querySelector('[data-coach="day-snooze-menu"]')).not.toBeNull();
+      act(() => {
+        expect(runBackInterceptors()).toBe(true);
+      });
+      expect(other).not.toHaveBeenCalled();
+      expect(container.querySelector('[data-coach="day-snooze-menu"]')).toBeNull();
+      expect(container.querySelector('[data-coach="week-selected-day"]')).not.toBeNull();
+      expect(document.activeElement).toBe(trigger);
+      // Меню сняло свой перехватчик — следующий Back уходит прежнему обработчику.
+      act(() => {
+        expect(runBackInterceptors()).toBe(true);
+      });
+      expect(other).toHaveBeenCalledTimes(1);
+    } finally {
+      unregisterOther();
+    }
+  });
+
+  it('меню закрывается при смене выбранного дня, недели и при изменении задач', () => {
+    const tasks = [task({ id: 't1', title: 'Созвон', date: TODAY, time: '18:00' })];
+    const { container, rerender } = renderSelectedToday(tasks);
+    openSnooze(container, 't1');
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).not.toBeNull();
+
+    // Смена дня (завтра) закрывает меню; возврат на сегодня его не открывает.
+    fireEvent.click(container.querySelectorAll('[data-coach="week-day"]')[3] as HTMLElement);
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).toBeNull();
+    fireEvent.click(container.querySelectorAll('[data-coach="week-day"]')[2] as HTMLElement);
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).toBeNull();
+    expect(snoozeTrigger(container, 't1')?.getAttribute('aria-expanded')).toBe('false');
+
+    openSnooze(container, 't1');
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).not.toBeNull();
+    const nextWeek = buildCoachWeek({
+      today: TODAY,
+      weekStart: '2026-11-09',
+      tasks: [],
+      athletes: [],
+      notes: [],
+    });
+    rerender(<CoachWeekView week={nextWeek} tasks={tasks} currentToday={TODAY} />);
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).toBeNull();
+    expect(container.querySelector('[data-coach="week-selected-day"]')).toBeNull();
+
+    // Возвращаем текущую неделю, выбираем день, открываем меню — новая подпись задач закрывает его.
+    const w = makeWeek({ tasks });
+    rerender(<CoachWeekView week={w} tasks={tasks} currentToday={TODAY} />);
+    fireEvent.click(container.querySelectorAll('[data-coach="week-day"]')[2] as HTMLElement);
+    openSnooze(container, 't1');
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).not.toBeNull();
+    const edited = [task({ id: 't1', title: 'Созвон', date: TODAY, time: '19:00' })];
+    const w2 = makeWeek({ tasks: edited });
+    rerender(<CoachWeekView week={w2} tasks={edited} currentToday={TODAY} />);
+    expect(container.querySelector('[data-coach="day-snooze-menu"]')).toBeNull();
   });
 });

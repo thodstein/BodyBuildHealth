@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildCoachWeek, planCoachReminders, weekDayLabel, weekdayIndexOf } from '../coach-week.engine';
+import {
+  buildCoachWeek,
+  coachTaskReminderKey,
+  planCoachReminders,
+  weekDayLabel,
+  weekdayIndexOf,
+} from '../coach-week.engine';
 import type { CoachTask } from '../coach-planner.engine';
 import type { AthleteSnapshot } from '../coach-athlete-snapshot.engine';
 import type { AdherenceResult, WeekAdherence } from '../coach-adherence.engine';
@@ -340,5 +346,21 @@ describe('напоминания', () => {
       { today: TODAY, now, max: 2 },
     );
     expect(items.map((i) => i.body)).toEqual(['11:00', '12:00']);
+  });
+
+  it('coachTaskReminderKey возвращает ровно тот же ключ, что planCoachReminders', () => {
+    const withTime = task({ title: '  Созвон с атлетом  ', date: TODAY, time: '18:00' });
+    const withReminder = task({ title: 'План на завтра', date: '2026-11-05', time: '18:00', reminder: '07:15' });
+    const planned = planCoachReminders([withTime, withReminder], { today: TODAY });
+    expect(planned.map((i) => i.key)).toEqual([`${TODAY}:18:00:созвон с атлетом`, `2026-11-05:07:15:план на завтра`]);
+    expect(coachTaskReminderKey(withTime)).toBe(planned[0].key);
+    expect(coachTaskReminderKey(withReminder)).toBe(planned[1].key);
+  });
+
+  it('coachTaskReminderKey: null без времени, с битым временем или датой', () => {
+    expect(coachTaskReminderKey(task({ title: 'Без времени', date: TODAY }))).toBeNull();
+    expect(coachTaskReminderKey(task({ title: 'Битое время', date: TODAY, time: '25:99' }))).toBeNull();
+    expect(coachTaskReminderKey(task({ title: 'Битый reminder', date: TODAY, reminder: '9:05' }))).toBeNull();
+    expect(coachTaskReminderKey(task({ title: 'Битая дата', date: 'не-дата', time: '10:00' }))).toBeNull();
   });
 });

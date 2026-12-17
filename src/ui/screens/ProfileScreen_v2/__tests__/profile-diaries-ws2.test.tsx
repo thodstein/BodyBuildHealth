@@ -229,7 +229,11 @@ describe('ProfileDiariesTab WS2 — импорт: валидация, подтв
     expect(JSON.parse(localStorage.getItem('he_bp_alerts_dismissed') || '[]')).toEqual(['crisis-2026-01-01']);
     expect(localStorage.getItem('he_comprehensive_report_notes')).toBe('Заметка врачу');
     const storedCardio = JSON.parse(localStorage.getItem('he_cardio_sessions') || '[]');
-    expect(storedCardio).toHaveLength(520);
+    const storedCardioArchive = JSON.parse(localStorage.getItem('he_cardio_sessions_archive') || '[]');
+    // Движок держит live ≤500, остальные 20 — в архиве (без молчаливой потери).
+    expect(storedCardio).toHaveLength(500);
+    expect(storedCardioArchive).toHaveLength(20);
+    expect(storedCardio.length + storedCardioArchive.length).toBe(520);
   });
 });
 
@@ -266,6 +270,14 @@ describe('ProfileDiariesTab WS2 — экспорт полный', () => {
       completed: true,
     }));
     localStorage.setItem('he_cardio_sessions', JSON.stringify(cardio));
+    localStorage.setItem(
+      'he_cardio_sessions_archive',
+      JSON.stringify([{ id: 'old-c', date: '2020-01-01', durationMin: 20, completed: true }]),
+    );
+    localStorage.setItem(
+      'he_bp_diary_archive',
+      JSON.stringify([{ id: 'old-bp', date: '2020-01-01', systolic: 120, diastolic: 80 }]),
+    );
 
     render(<ProfileDiariesTab />);
     fireEvent.click(screen.getByText('Данные'));
@@ -277,7 +289,12 @@ describe('ProfileDiariesTab WS2 — экспорт полный', () => {
     expect(exported.diaries.he_weight_log_archive).toEqual([{ date: '2020-01-01', weight: 70 }]);
     expect(exported.diaries.he_bp_alerts_dismissed).toEqual(['high-2026-09-01']);
     expect(exported.diaries.he_comprehensive_report_notes).toBe('Заметка врачу');
-    expect(exported.diaries.he_cardio_sessions).toHaveLength(600);
+    // Live нормализован до 500, остальные 100 + seeded архив ушли в архив — без потерь.
+    expect(exported.diaries.he_cardio_sessions).toHaveLength(500);
+    const cardioArchive = exported.diaries.he_cardio_sessions_archive as unknown[];
+    expect(cardioArchive.length).toBeGreaterThanOrEqual(100);
+    expect(500 + cardioArchive.length).toBe(601);
+    expect(exported.diaries.he_bp_diary_archive).toHaveLength(1);
   });
 });
 

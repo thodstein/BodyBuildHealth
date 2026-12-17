@@ -1,6 +1,8 @@
 const STORAGE_KEY = 'he_bp_diary';
 /** Максимум записей АД в localStorage (новейшие по timestamp). */
 export const BP_DIARY_CAP = 1000;
+/** Архив записей АД сверх лимита BP_DIARY_CAP (не теряются молча). */
+export const BP_DIARY_ARCHIVE_KEY = 'he_bp_diary_archive';
 
 /** Локальная дата YYYY-MM-DD (в записях используется локальная, не UTC). */
 function localIso(date: Date): string {
@@ -245,6 +247,171 @@ export async function importBPData(
   return { success: true, message: 'Импорт выполнен', importedCount: saved.length };
 }
 
+/** Стабильная идентичность записи АД: id или fallback date+time+sys+dia+timestamp. */
+function bpEntryIdentity(entry: BPEntry): string {
+  const id = typeof entry.id === 'string' ? entry.id.trim() : '';
+  if (id) return `id:${id}`;
+  return [
+    'entry',
+    entry.date ?? '',
+    entry.timeOfDay ?? '',
+    entry.systolic ?? '',
+    entry.diastolic ?? '',
+    entry.timestamp ?? '',
+  ].join('|');
+}
+
+function dedupeBpEntries(entries: BPEntry[]): BPEntry[] {
+  const byIdentity = new Map<string, BPEntry>();
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object') continue;
+    byIdentity.set(bpEntryIdentity(entry), entry);
+  }
+  return [...byIdentity.values()];
+}
+
+function numericField(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Толерантный разбор архива: битый JSON/не-массив/мусор → [], id-less записи сохраняют отсутствие id. */
+function parseBpArchiveRaw(raw: string | null): BPEntry[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const out: BPEntry[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object') continue;
+      const date = typeof item.date === 'string' ? item.date : '';
+      if (!date) continue;
+      const systolic = numericField(item.systolic);
+      const diastolic = numericField(item.diastolic);
+      const hr = numericField(item.hr ?? item.pulse);
+      if (systolic === null || diastolic === null || hr === null) continue;
+      const id = typeof item.id === 'string' && item.id.trim() ? item.id : undefined;
+      const timestamp =
+        typeof item.timestamp === 'number' && Number.isFinite(item.timestamp) ? item.timestamp : Date.parse(date) || 0;
+      out.push({
+        id,
+        date,
+        timestamp,
+        systolic,
+        diastolic,
+        hr,
+        notes: typeof item.notes === 'string' ? item.notes : undefined,
+        timeOfDay: item.timeOfDay,
+        position: item.position,
+        arm: item.arm,
+        symptoms: Array.isArray(item.symptoms) ? item.symptoms : [],
+        medicationTaken: item.medicationTaken,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function mergeBpArchive(existing: BPEntry[], overflow: BPEntry[]): BPEntry[] {
+  return sortEntriesByTimestamp(dedupeBpEntries([...existing, ...overflow]));
+}
+
+/** Безопасное чтение архива АД (DESC как live; дедупликация по id/полям; битый JSON → []). */
+export function getBpEntriesArchived(): BPEntry[] {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(BP_DIARY_ARCHIVE_KEY);
+  } catch {
+    return [];
+  }
+  return sortEntriesByTimestamp(dedupeBpEntries(parseBpArchiveRaw(raw)));
+}
+
+interface BpPersistResult {
+  ok: boolean;
+  live: BPEntry[];
+  archive: BPEntry[];
+}
+
+/**
+ * Атомарная запись дневника АД: live хранит не больше BP_DIARY_CAP свежих записей,
+ * старшие вытесняются в архив (merge без дублей, DESC). Архив пишется первым;
+ * при любом сбое записи или read-back-расхождении оба ключа откатываются к снимку.
+ * clearArchive=true очищает и live, и архив (полная очистка дневника).
+ */
+function persistBpEntries(normalized: BPEntry[], opts: { clearArchive?: boolean } = {}): BpPersistResult {
+  const ordered = sortEntriesByTimestamp(Array.isArray(normalized) ? normalized : []);
+  const live = ordered.length > BP_DIARY_CAP ? ordered.slice(0, BP_DIARY_CAP) : ordered;
+  const overflow = ordered.length > BP_DIARY_CAP ? ordered.slice(BP_DIARY_CAP) : [];
+  const liveRaw = JSON.stringify(live);
+  const clearArchive = !!opts.clearArchive;
+
+  let prevLiveRaw: string | null;
+  let prevArchiveRaw: string | null;
+  try {
+    prevLiveRaw = localStorage.getItem(STORAGE_KEY);
+    prevArchiveRaw = localStorage.getItem(BP_DIARY_ARCHIVE_KEY);
+  } catch {
+    return { ok: false, live, archive: [] };
+  }
+  const restoreRaw = (key: string, raw: string | null) => {
+    try {
+      if (raw === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, raw);
+    } catch {
+      /* rollback is best-effort */
+    }
+  };
+  const rollback = () => {
+    restoreRaw(STORAGE_KEY, prevLiveRaw);
+    restoreRaw(BP_DIARY_ARCHIVE_KEY, prevArchiveRaw);
+  };
+
+  let nextArchive: BPEntry[] = clearArchive ? [] : parseBpArchiveRaw(prevArchiveRaw);
+  if (!clearArchive && overflow.length > 0) {
+    nextArchive = mergeBpArchive(nextArchive, overflow);
+  }
+  const touchArchive = clearArchive || overflow.length > 0;
+  const nextArchiveRaw = clearArchive ? null : overflow.length > 0 ? JSON.stringify(nextArchive) : prevArchiveRaw;
+
+  // Архив пишется первым: сбой на архиве не трогает live.
+  if (touchArchive) {
+    try {
+      if (clearArchive) localStorage.removeItem(BP_DIARY_ARCHIVE_KEY);
+      else localStorage.setItem(BP_DIARY_ARCHIVE_KEY, nextArchiveRaw as string);
+    } catch {
+      rollback();
+      return { ok: false, live, archive: nextArchive };
+    }
+  }
+
+  try {
+    localStorage.setItem(STORAGE_KEY, liveRaw);
+  } catch {
+    rollback();
+    return { ok: false, live, archive: nextArchive };
+  }
+
+  // Read-back: оба ключа реально легли как задумано (а не были молча проигнорированы).
+  let liveAfter: string | null;
+  let archiveAfter: string | null;
+  try {
+    liveAfter = localStorage.getItem(STORAGE_KEY);
+    archiveAfter = localStorage.getItem(BP_DIARY_ARCHIVE_KEY);
+  } catch {
+    rollback();
+    return { ok: false, live, archive: nextArchive };
+  }
+  if (liveAfter !== liveRaw || archiveAfter !== nextArchiveRaw) {
+    rollback();
+    return { ok: false, live, archive: nextArchive };
+  }
+  return { ok: true, live, archive: nextArchive };
+}
+
 export function getBpEntries(): BPEntry[] {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
@@ -252,7 +419,13 @@ export function getBpEntries(): BPEntry[] {
     const list = raw
       .map(normalizeBpEntry)
       .filter((e) => Number.isFinite(e.systolic) && Number.isFinite(e.diastolic) && Number.isFinite(e.hr));
-    return sortEntriesByTimestamp(list);
+    const sorted = sortEntriesByTimestamp(list);
+    // Нормализация на чтении: raw live сверх лимита не теряется — overflow уходит в архив.
+    if (sorted.length > BP_DIARY_CAP) {
+      const persisted = persistBpEntries(sorted);
+      if (persisted.ok) return persisted.live;
+    }
+    return sorted;
   } catch {
     return [];
   }
@@ -271,21 +444,31 @@ export function commitBpEntriesChecked(entries: BPEntry[]): BPEntry[] | null {
     const normalized = (Array.isArray(entries) ? entries : [])
       .filter((e): e is BPEntry => !!e && typeof e === 'object')
       .map(normalizeBpEntry);
-    const ordered = sortEntriesByTimestamp(normalized).slice(0, BP_DIARY_CAP);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(ordered));
-    return ordered;
+    const persisted = persistBpEntries(normalized);
+    return persisted.ok ? persisted.live : null;
   } catch {
     return null;
   }
 }
 
 export function commitBpEntries(entries: BPEntry[]): BPEntry[] {
-  const normalized = entries.map(normalizeBpEntry);
+  const normalized = (Array.isArray(entries) ? entries : [])
+    .filter((e): e is BPEntry => !!e && typeof e === 'object')
+    .map(normalizeBpEntry);
+  const persisted = persistBpEntries(normalized);
   const ordered = sortEntriesByTimestamp(normalized).slice(0, BP_DIARY_CAP);
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(ordered));
-  } catch {}
-  return ordered;
+  return persisted.ok ? persisted.live : ordered;
+}
+
+/** Полная очистка дневника АД: live и архив стираются атомарно. */
+export function clearBpDiary(): BPEntry[] {
+  persistBpEntries([], { clearArchive: true });
+  return [];
+}
+
+/** Честная очистка (live + архив): null при quota (старые данные и архив целы). */
+export function clearBpDiaryChecked(): BPEntry[] | null {
+  return persistBpEntries([], { clearArchive: true }).ok ? [] : null;
 }
 
 export function updateBpEntry(entry: BPEntry): boolean {

@@ -471,6 +471,8 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
         'he_injection_schedule',
         'he_health_diary',
         'he_health_diary_archive',
+        'he_bp_diary_archive',
+        'he_cardio_sessions_archive',
         'he_symptom_diary',
         'he_health_diary_migrated_v1',
         'he_health_diary_symptoms_merged_v1',

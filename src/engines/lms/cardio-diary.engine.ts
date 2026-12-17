@@ -17,6 +17,7 @@ import { todayLocalIso, addDaysIso, toLocalIso } from './cardio-date-utils.engin
 import { cardioEntryLoad } from './cardio-physiology.engine';
 
 export const CARDIO_LOG_KEY = 'he_cardio_sessions';
+export const CARDIO_LOG_ARCHIVE_KEY = 'he_cardio_sessions_archive';
 export const CARDIO_LOG_CAP = 500;
 
 /** Дисциплина сессии. Sprint 5.2: без неё TID/PI смешивал бег и вело —
@@ -77,25 +78,93 @@ export interface CardioLogEntry {
   restSec?: number;
 }
 
-export function loadCardioLog(): CardioLogEntry[] {
+function isCardioLogEntryLike(e: unknown): e is CardioLogEntry {
+  return (
+    !!e &&
+    typeof e === 'object' &&
+    typeof (e as CardioLogEntry).date === 'string' &&
+    typeof (e as CardioLogEntry).durationMin === 'number'
+  );
+}
+
+function normalizeCardioLogEntry(e: CardioLogEntry): CardioLogEntry {
+  return {
+    ...e,
+    sport: sanitizeCardioSport(e.sport),
+    source: (['manual', 'import', 'wearable', 'derived'] as const).includes(e.source as any) ? e.source : 'manual',
+    updatedAt: typeof e.updatedAt === 'string' ? e.updatedAt : undefined,
+  };
+}
+
+function compareCardioNewestFirst(a: CardioLogEntry, b: CardioLogEntry): number {
+  return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+}
+
+/** Стабильная идентичность записи: id, иначе дата+тип+минуты+км+timestamp/updatedAt. */
+function cardioEntryIdentity(entry: CardioLogEntry): string {
+  const id = typeof entry.id === 'string' ? entry.id.trim() : '';
+  if (id) return `id:${id}`;
+  const rawTs = (entry as { timestamp?: unknown }).timestamp ?? entry.updatedAt;
+  const ts = typeof rawTs === 'number' || typeof rawTs === 'string' ? String(rawTs) : '';
+  return ['entry', entry.date, entry.type, entry.durationMin, entry.distanceKm ?? '', ts].join('|');
+}
+
+function parseCardioLiveRaw(raw: string | null): CardioLogEntry[] {
+  if (!raw) return [];
   try {
-    const v = JSON.parse(localStorage.getItem(CARDIO_LOG_KEY) ?? '[]');
+    const v = JSON.parse(raw);
     if (!Array.isArray(v)) return [];
-    return v
-      .filter(
-        (e): e is CardioLogEntry =>
-          !!e && typeof e === 'object' && typeof e.date === 'string' && typeof e.durationMin === 'number',
-      )
-      .map((e) => ({
-        ...e,
-        sport: sanitizeCardioSport(e.sport),
-        source: (['manual', 'import', 'wearable', 'derived'] as const).includes(e.source as any) ? e.source : 'manual',
-        updatedAt: typeof e.updatedAt === 'string' ? e.updatedAt : undefined,
-      }))
-      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    return v.filter(isCardioLogEntryLike).map(normalizeCardioLogEntry).sort(compareCardioNewestFirst);
   } catch {
     return [];
   }
+}
+
+function dedupeCardioEntries(entries: CardioLogEntry[]): CardioLogEntry[] {
+  const byIdentity = new Map<string, CardioLogEntry>();
+  for (const entry of entries) {
+    if (!isCardioLogEntryLike(entry)) continue;
+    byIdentity.set(cardioEntryIdentity(entry), entry);
+  }
+  return [...byIdentity.values()].sort(compareCardioNewestFirst);
+}
+
+function parseCardioArchiveRaw(raw: string | null): CardioLogEntry[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return dedupeCardioEntries(parsed.filter(isCardioLogEntryLike).map(normalizeCardioLogEntry));
+  } catch {
+    return [];
+  }
+}
+
+/** Архив кардио-журнала (записи, вытесненные сверх лимита 500), DESC. */
+export function getCardioLogArchived(): CardioLogEntry[] {
+  try {
+    return parseCardioArchiveRaw(localStorage.getItem(CARDIO_LOG_ARCHIVE_KEY));
+  } catch {
+    return [];
+  }
+}
+
+export function loadCardioLog(): CardioLogEntry[] {
+  let raw: string | null;
+  try {
+    raw = localStorage.getItem(CARDIO_LOG_KEY);
+  } catch {
+    return [];
+  }
+  const all = parseCardioLiveRaw(raw);
+  // Старый writer/синк мог оставить в live >cap записей: нормализуем при чтении,
+  // overflow уходит в архив, наружу отдаём только live-срез.
+  if (all.length > CARDIO_LOG_CAP) {
+    const persisted = persistCardioLogState(all);
+    if (persisted.ok) return persisted.live;
+    return all.slice(0, CARDIO_LOG_CAP);
+  }
+  return all;
 }
 
 export const CARDIO_LOG_EVENT = 'cardio-log-updated';
@@ -111,96 +180,197 @@ function notifyLogChanged(): void {
   }
 }
 
-/** Честная запись журнала: true только при успехе; при quota старое значение цело. */
-function persistCardioLog(list: CardioLogEntry[]): boolean {
+interface CardioLogPersistResult {
+  ok: boolean;
+  live: CardioLogEntry[];
+  archive: CardioLogEntry[];
+}
+
+/**
+ * Единая атомарная запись кардио-журнала: live хранит не больше CARDIO_LOG_CAP
+ * самых свежих записей (DESC), старшие вытесняются в архив (merge без дублей).
+ * Архив пишется первым, затем live, read-back обоих; при любом сбое оба ключа
+ * откатываются к raw-снимку. clearAll=true удаляет и live, и архив.
+ */
+function persistCardioLogState(entries: CardioLogEntry[], opts: { clearAll?: boolean } = {}): CardioLogPersistResult {
+  const clearAll = !!opts.clearAll;
+  const safeEntries = (Array.isArray(entries) ? entries : []).filter(isCardioLogEntryLike);
+  const ordered = [...safeEntries].sort(compareCardioNewestFirst);
+  const live = clearAll ? [] : ordered.slice(0, CARDIO_LOG_CAP);
+  const overflow = clearAll ? [] : ordered.slice(CARDIO_LOG_CAP);
+
+  // Снимок обоих ключей до записи: архив и live должны меняться атомарно.
+  let prevLiveRaw: string | null;
+  let prevArchiveRaw: string | null;
   try {
-    localStorage.setItem(CARDIO_LOG_KEY, JSON.stringify(list));
-    return true;
+    prevLiveRaw = localStorage.getItem(CARDIO_LOG_KEY);
+    prevArchiveRaw = localStorage.getItem(CARDIO_LOG_ARCHIVE_KEY);
   } catch {
-    return false;
+    return { ok: false, live, archive: [] };
   }
+  const restoreRaw = (key: string, raw: string | null) => {
+    try {
+      if (raw === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, raw);
+    } catch {
+      /* rollback is best-effort */
+    }
+  };
+  const rollback = () => {
+    restoreRaw(CARDIO_LOG_KEY, prevLiveRaw);
+    restoreRaw(CARDIO_LOG_ARCHIVE_KEY, prevArchiveRaw);
+  };
+
+  if (clearAll) {
+    // Полная очистка: сначала архив, затем live, read-back обоих ключей.
+    try {
+      if (localStorage.getItem(CARDIO_LOG_ARCHIVE_KEY) !== null) localStorage.removeItem(CARDIO_LOG_ARCHIVE_KEY);
+    } catch {
+      rollback();
+      return { ok: false, live: [], archive: [] };
+    }
+    try {
+      if (localStorage.getItem(CARDIO_LOG_KEY) !== null) localStorage.removeItem(CARDIO_LOG_KEY);
+    } catch {
+      rollback();
+      return { ok: false, live: [], archive: [] };
+    }
+    let liveAfter: string | null;
+    let archiveAfter: string | null;
+    try {
+      liveAfter = localStorage.getItem(CARDIO_LOG_KEY);
+      archiveAfter = localStorage.getItem(CARDIO_LOG_ARCHIVE_KEY);
+    } catch {
+      rollback();
+      return { ok: false, live: [], archive: [] };
+    }
+    if (liveAfter !== null || archiveAfter !== null) {
+      rollback();
+      return { ok: false, live: [], archive: [] };
+    }
+    return { ok: true, live: [], archive: [] };
+  }
+
+  const liveIds = new Set(live.map(cardioEntryIdentity));
+  const archiveSource = parseCardioArchiveRaw(prevArchiveRaw);
+  // Запись, снова оказавшаяся в live, не должна дублироваться в архиве.
+  const keptArchive = archiveSource.filter((e) => !liveIds.has(cardioEntryIdentity(e)));
+  const archiveChanged = overflow.length > 0 || keptArchive.length !== archiveSource.length;
+  let nextArchive = keptArchive;
+  if (archiveChanged) {
+    const byIdentity = new Map<string, CardioLogEntry>();
+    for (const entry of [...keptArchive, ...overflow]) {
+      byIdentity.set(cardioEntryIdentity(entry), entry);
+    }
+    nextArchive = [...byIdentity.values()].sort(compareCardioNewestFirst);
+  }
+  const nextArchiveRaw = archiveChanged ? JSON.stringify(nextArchive) : prevArchiveRaw;
+  const nextLiveRaw = JSON.stringify(live);
+
+  // Архив пишется первым: сбой на архиве не трогает live.
+  if (archiveChanged) {
+    try {
+      localStorage.setItem(CARDIO_LOG_ARCHIVE_KEY, nextArchiveRaw as string);
+    } catch {
+      rollback();
+      return { ok: false, live, archive: nextArchive };
+    }
+  }
+  try {
+    localStorage.setItem(CARDIO_LOG_KEY, nextLiveRaw);
+  } catch {
+    rollback();
+    return { ok: false, live, archive: nextArchive };
+  }
+
+  // Read-back: оба ключа реально легли как задумано, а не были молча проигнорированы.
+  let liveAfter: string | null;
+  let archiveAfter: string | null;
+  try {
+    liveAfter = localStorage.getItem(CARDIO_LOG_KEY);
+    archiveAfter = localStorage.getItem(CARDIO_LOG_ARCHIVE_KEY);
+  } catch {
+    rollback();
+    return { ok: false, live, archive: nextArchive };
+  }
+  if (liveAfter !== nextLiveRaw || archiveAfter !== nextArchiveRaw) {
+    rollback();
+    return { ok: false, live, archive: nextArchive };
+  }
+  return { ok: true, live, archive: nextArchive };
 }
 
 function buildSavedCardioLogEntry(entry: CardioLogEntry): CardioLogEntry[] {
   const all = loadCardioLog().filter((e) => e.id !== entry.id);
   all.unshift({ ...entry, updatedAt: toLocalIso(new Date()) });
-  return all.slice(0, CARDIO_LOG_CAP);
+  return all;
 }
 
-/** Честное сохранение записи: null при quota (старый журнал цел). */
+/** Честное сохранение записи: null при quota (старый журнал и архив целы). */
 export function saveCardioLogEntryChecked(entry: CardioLogEntry): CardioLogEntry[] | null {
   const list = buildSavedCardioLogEntry(entry);
-  if (!persistCardioLog(list)) return null;
+  const persisted = persistCardioLogState(list);
+  if (!persisted.ok) return null;
   notifyLogChanged();
-  return list;
+  return persisted.live;
 }
 
 export function saveCardioLogEntry(entry: CardioLogEntry): CardioLogEntry[] {
   const list = buildSavedCardioLogEntry(entry);
-  persistCardioLog(list);
+  const persisted = persistCardioLogState(list);
   notifyLogChanged();
-  return list;
+  return persisted.ok ? persisted.live : list.slice(0, CARDIO_LOG_CAP);
 }
 
-/** Честное удаление: null при quota (старый журнал цел). */
+/** Честное удаление: null при quota (старый журнал и архив целы). */
 export function removeCardioLogEntryChecked(id: string): CardioLogEntry[] | null {
   const all = loadCardioLog().filter((e) => e.id !== id);
-  if (!persistCardioLog(all)) return null;
+  const persisted = persistCardioLogState(all);
+  if (!persisted.ok) return null;
   notifyLogChanged();
-  return all;
+  return persisted.live;
 }
 
 export function removeCardioLogEntry(id: string): CardioLogEntry[] {
   const all = loadCardioLog().filter((e) => e.id !== id);
-  persistCardioLog(all);
+  const persisted = persistCardioLogState(all);
   notifyLogChanged();
-  return all;
+  return persisted.ok ? persisted.live : all;
 }
 
-/** Честная очистка: false при ошибке (журнал остаётся). */
+/** Честная очистка: false при ошибке (журнал и архив остаются). */
 export function clearCardioLogChecked(): boolean {
-  try {
-    localStorage.removeItem(CARDIO_LOG_KEY);
-    if (localStorage.getItem(CARDIO_LOG_KEY) !== null) return false;
-    notifyLogChanged();
-    return true;
-  } catch {
-    return false;
-  }
+  const persisted = persistCardioLogState([], { clearAll: true });
+  if (!persisted.ok) return false;
+  notifyLogChanged();
+  return true;
 }
 
 export function clearCardioLog(): void {
-  try {
-    localStorage.removeItem(CARDIO_LOG_KEY);
-  } catch {
-    /* ignore */
-  }
+  persistCardioLogState([], { clearAll: true });
   notifyLogChanged();
 }
 
 function normalizeCardioLogForReplace(entries: CardioLogEntry[]): CardioLogEntry[] {
-  return (Array.isArray(entries) ? entries : [])
-    .filter(
-      (e): e is CardioLogEntry =>
-        !!e && typeof e === 'object' && typeof e.date === 'string' && typeof e.durationMin === 'number',
-    )
-    .slice(0, CARDIO_LOG_CAP);
+  return (Array.isArray(entries) ? entries : []).filter(isCardioLogEntryLike);
 }
 
-/** Честная полная замена журнала (undo/снимок): null при quota (старый журнал цел). */
+/** Честная полная замена журнала (undo/снимок): null при quota (старый журнал и архив целы). */
 export function replaceCardioLogChecked(entries: CardioLogEntry[]): CardioLogEntry[] | null {
   const list = normalizeCardioLogForReplace(entries);
-  if (!persistCardioLog(list)) return null;
+  // Пустая замена = удалить всё: чистим и live, и архив атомарно.
+  const persisted = persistCardioLogState(list, { clearAll: list.length === 0 });
+  if (!persisted.ok) return null;
   notifyLogChanged();
-  return list;
+  return persisted.live;
 }
 
-/** Полная замена журнала (для undo/восстановления снимка). */
+/** Полная замена журнала (для undo/восстановления снимка); overflow уходит в архив. */
 export function replaceCardioLog(entries: CardioLogEntry[]): CardioLogEntry[] {
   const list = normalizeCardioLogForReplace(entries);
-  persistCardioLog(list);
+  const persisted = persistCardioLogState(list, { clearAll: list.length === 0 });
   notifyLogChanged();
-  return list;
+  return persisted.ok ? persisted.live : list.slice(0, CARDIO_LOG_CAP);
 }
 
 /**
@@ -895,7 +1065,10 @@ export function loadCardioWellness(): CardioWellness[] {
  */
 function buildImportedCardioEntries(entries: CardioLogEntry[]): CardioLogEntry[] {
   const existing = loadCardioLog();
-  const seen = new Set(existing.map((e) => `${e.date}|${e.type}|${e.durationMin}|${e.distanceKm ?? ''}`));
+  const archived = getCardioLogArchived();
+  const seen = new Set(
+    [...existing, ...archived].map((e) => `${e.date}|${e.type}|${e.durationMin}|${e.distanceKm ?? ''}`),
+  );
   const stamp = toLocalIso(new Date());
   const toAdd: CardioLogEntry[] = [];
   for (const raw of Array.isArray(entries) ? entries : []) {
@@ -917,22 +1090,23 @@ function buildImportedCardioEntries(entries: CardioLogEntry[]): CardioLogEntry[]
       toAdd.push(e);
     }
   }
-  return [...toAdd, ...existing].slice(0, CARDIO_LOG_CAP).sort((a, b) => (a.date < b.date ? 1 : -1));
+  return [...toAdd, ...existing];
 }
 
-/** Честный импорт: null при quota (старый журнал цел). */
+/** Честный импорт: null при quota (старый журнал и архив целы). */
 export function importCardioEntriesChecked(entries: CardioLogEntry[]): CardioLogEntry[] | null {
   const merged = buildImportedCardioEntries(entries);
-  if (!persistCardioLog(merged)) return null;
+  const persisted = persistCardioLogState(merged);
+  if (!persisted.ok) return null;
   notifyLogChanged();
-  return merged;
+  return persisted.live;
 }
 
 export function importCardioEntries(entries: CardioLogEntry[]): CardioLogEntry[] {
   const merged = buildImportedCardioEntries(entries);
-  persistCardioLog(merged);
+  const persisted = persistCardioLogState(merged);
   notifyLogChanged();
-  return merged;
+  return persisted.ok ? persisted.live : merged.slice(0, CARDIO_LOG_CAP);
 }
 
 /** Cutoff today: статистика только до сегодня включительно (будущие записи игнор).

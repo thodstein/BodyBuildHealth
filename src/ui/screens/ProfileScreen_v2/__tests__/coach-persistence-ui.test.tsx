@@ -24,14 +24,17 @@ const native = vi.hoisted(() => ({
   cancelScheduled: vi.fn(async (_ids: number[]) => {}),
 }));
 
-vi.mock('../../../../core/notifications', () => ({
-  isMasterNotificationsEnabled: () => notify.master,
-  cancelDueNotifications: notify.cancelDue,
-  syncDueNotifications: notify.sync,
-  queueDueNotificationSync: notify.queue,
-  cancelAllUserNotifications: notify.cancelAll,
-  COACH_REMINDER_IDS: Array.from({ length: 50 }, (_, i) => 730_000 + i),
-}));
+vi.mock('../../../../core/notifications', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../core/notifications')>();
+  return {
+    ...actual,
+    isMasterNotificationsEnabled: () => notify.master,
+    cancelDueNotifications: notify.cancelDue,
+    syncDueNotifications: notify.sync,
+    queueDueNotificationSync: notify.queue,
+    cancelAllUserNotifications: notify.cancelAll,
+  };
+});
 
 vi.mock('../../../../core/native-bridge', () => ({
   isBiometricAvailable: vi.fn(async () => false),

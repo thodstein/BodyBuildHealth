@@ -14,6 +14,8 @@ export interface DiaryPdfData {
   weightArchive?: any[];
   injectionArchive?: any[];
   healthArchive?: any[];
+  bpArchive?: any[];
+  cardioArchive?: any[];
 }
 
 function esc(v: unknown): string {
@@ -62,6 +64,8 @@ export function buildDiariesExportHtml(data: any): string {
   const weightArchive = Array.isArray(data.weightArchive) ? data.weightArchive : [];
   const injectionArchive = Array.isArray(data.injectionArchive) ? data.injectionArchive : [];
   const healthArchive = Array.isArray(data.healthArchive) ? data.healthArchive : [];
+  const bpArchive = Array.isArray(data.bpArchive) ? data.bpArchive : [];
+  const cardioArchive = Array.isArray(data.cardioArchive) ? data.cardioArchive : [];
 
   const withArchive = (live: any[], archive: any[]): { entry: any; archived: boolean }[] =>
     [...live.map((entry) => ({ entry, archived: false })), ...archive.map((entry) => ({ entry, archived: true }))].sort(
@@ -76,7 +80,13 @@ export function buildDiariesExportHtml(data: any): string {
     healthEntries.length +
     cardioLog.length;
   const totalEntries =
-    liveCount + sleepArchive.length + weightArchive.length + injectionArchive.length + healthArchive.length;
+    liveCount +
+    sleepArchive.length +
+    weightArchive.length +
+    injectionArchive.length +
+    healthArchive.length +
+    bpArchive.length +
+    cardioArchive.length;
   const allEntries = [
     ...sleepEntries,
     ...bpEntries,
@@ -88,6 +98,8 @@ export function buildDiariesExportHtml(data: any): string {
     ...weightArchive,
     ...injectionArchive,
     ...healthArchive,
+    ...bpArchive,
+    ...cardioArchive,
   ];
 
   const dateRange =
@@ -229,8 +241,8 @@ export function buildDiariesExportHtml(data: any): string {
     ) +
     table(
       '❤️ Давление (с ЧСС)',
-      ['Дата', 'Систола', 'Диастола', 'Пульс', 'Время', 'Лекарство', 'Заметки'],
-      sortedDesc(bpEntries).map(function (e: any) {
+      ['Дата', 'Систола', 'Диастола', 'Пульс', 'Время', 'Лекарство', 'Заметки', 'Архив'],
+      withArchive(bpEntries, bpArchive).map(function ({ entry: e, archived }) {
         return [
           e.date,
           String(e.systolic),
@@ -239,6 +251,7 @@ export function buildDiariesExportHtml(data: any): string {
           e.timeOfDay || '',
           e.medicationTaken ? 'да' : '',
           e.notes || '',
+          archived ? 'да' : 'нет',
         ];
       }),
     ) +
@@ -292,8 +305,8 @@ export function buildDiariesExportHtml(data: any): string {
     ) +
     table(
       '🏃 Кардио',
-      ['Дата', 'Тип', 'Минуты', 'ЧСС', 'RPE', 'Статус', 'Заметки'],
-      sortedDesc(cardioLog).map(function (e: any) {
+      ['Дата', 'Тип', 'Минуты', 'ЧСС', 'RPE', 'Статус', 'Заметки', 'Архив'],
+      withArchive(cardioLog, cardioArchive).map(function ({ entry: e, archived }) {
         return [
           e.date,
           String(e.type).toUpperCase(),
@@ -302,6 +315,7 @@ export function buildDiariesExportHtml(data: any): string {
           e.rpe != null ? String(e.rpe) : '',
           e.completed ? 'выполнена' : 'пропущена',
           e.notes || '',
+          archived ? 'да' : 'нет',
         ];
       }),
     ) +

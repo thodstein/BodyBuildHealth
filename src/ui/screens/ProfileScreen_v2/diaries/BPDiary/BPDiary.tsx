@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ruCount, RU_MEASUREMENTS } from '../../../../../engines/ru-plural';
+import { ruCount, RU_ENTRIES, RU_MEASUREMENTS } from '../../../../../engines/ru-plural';
 import { colors } from '../../ui';
 import { NativeIcon } from '../../../../native/NativeIcons';
 import {
@@ -56,7 +56,11 @@ import {
   sortEntriesByTimestamp,
   validateBpEntry,
   getBpEntries,
+  getBpEntriesArchived,
   commitBpEntriesChecked,
+  clearBpDiaryChecked,
+  BP_DIARY_ARCHIVE_KEY,
+  BP_DIARY_CAP,
   getPulseDaypartAverages,
   getPulseTrend,
   getOrthostaticPairs,
@@ -95,6 +99,70 @@ const BP_POSITION_LABEL: Record<string, string> = { sitting: 'Сидя', standin
 const BP_TIME_LABEL: Record<string, string> = { morning: 'Утро', afternoon: 'День', evening: 'Вечер', night: 'Ночь' };
 const bpPositionLabel = (v?: string) => (v ? BP_POSITION_LABEL[v] || v : '—');
 const bpTimeLabel = (v?: string) => (v ? BP_TIME_LABEL[v] || v : '—');
+const bpEntryTimeLabel = (entry: BPEntry): string => {
+  if (entry.timeOfDay) return bpTimeLabel(entry.timeOfDay);
+  if (typeof entry.timestamp === 'number' && Number.isFinite(entry.timestamp) && entry.timestamp > 0) {
+    const d = new Date(entry.timestamp);
+    if (!Number.isNaN(d.getTime())) {
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+  }
+  return '—';
+};
+
+interface BpUndoSnapshot {
+  liveRaw: string | null;
+  archiveRaw: string | null;
+}
+
+function readBpRawKey(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function snapshotBpStorage(): BpUndoSnapshot {
+  return {
+    liveRaw: readBpRawKey(KEY),
+    archiveRaw: readBpRawKey(BP_DIARY_ARCHIVE_KEY),
+  };
+}
+
+/** Атомарно возвращает live+архив АД к raw-снимку с read-back и откатом при сбое. */
+function restoreBpSnapshot(snapshot: BpUndoSnapshot): boolean {
+  const pairs: [string, string | null][] = [
+    [KEY, snapshot.liveRaw],
+    [BP_DIARY_ARCHIVE_KEY, snapshot.archiveRaw],
+  ];
+  const baseline: [string, string | null][] = pairs.map(([key]) => [key, readBpRawKey(key)]);
+  for (const [key, raw] of pairs) {
+    try {
+      if (raw === null) {
+        if (localStorage.getItem(key) !== null) localStorage.removeItem(key);
+      } else if (localStorage.getItem(key) !== raw) {
+        localStorage.setItem(key, raw);
+      }
+      if (localStorage.getItem(key) !== raw) throw new Error('read-back');
+    } catch {
+      for (const [rollbackKey, rollbackRaw] of baseline) {
+        try {
+          if (rollbackRaw === null) localStorage.removeItem(rollbackKey);
+          else localStorage.setItem(rollbackKey, rollbackRaw);
+        } catch {
+          /* rollback is best-effort */
+        }
+      }
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Открыт вложенный слой (ConfirmDialog / меню), который сам обработает Escape. */
+const hasOpenNestedLayer = (): boolean =>
+  typeof document !== 'undefined' && !!document.querySelector('.train-confirm, [role="menu"]');
 
 const BP_POSITION_OPTIONS = [
   ['sitting', 'Сидя'],
@@ -220,7 +288,8 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
   const [s3, setS3] = useState('');
   const [d3, setD3] = useState('');
   const [p3, setP3] = useState('');
-  const [undo, setUndo] = useState<BPEntry[] | null>(null);
+  const [undo, setUndo] = useState<BpUndoSnapshot | null>(null);
+  const [showArchive, setShowArchive] = useState(false);
   const [range, setRange] = useState<'all' | '7' | '30' | '90'>('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortState>({ key: 'date', dir: 'desc' });
@@ -230,11 +299,18 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
   const svg = useRef<SVGSVGElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const modalRef = useRef<HTMLFormElement>(null);
+  const archivePanelRef = useRef<HTMLElement | null>(null);
+  const prevArchiveOpenRef = useRef(false);
+  const archiveOpenRef = useRef(false);
+  archiveOpenRef.current = showArchive;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   useEffect(() => {
-    if (open) setRows(sortEntriesByTimestamp(getBpEntries()));
+    if (open) {
+      setRows(sortEntriesByTimestamp(getBpEntries()));
+      setShowArchive(false);
+    }
   }, [open]);
 
   // Окно дневника — модальный диалог: scroll-lock, Escape, фокус на «Назад» и возврат фокуса.
@@ -293,6 +369,14 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
         return;
       }
       if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // Верхний вложенный слой (ConfirmDialog/меню) закрывается своим обработчиком.
+      if (hasOpenNestedLayer()) return;
+      if (archiveOpenRef.current) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setShowArchive(false);
+        return;
+      }
       e.preventDefault();
       onCloseRef.current?.();
     };
@@ -328,6 +412,37 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
   });
   // АПК: «назад» закрывает форму добавления/редактирования, а не весь дневник.
   useAndroidBackHandler(modal, () => setModal(false));
+  useAndroidBackHandler(open && showArchive && !modal, () => setShowArchive(false));
+
+  // Панель архива: фокус и подскролл при открытии, возврат фокуса на «••• Ещё» при закрытии.
+  useEffect(() => {
+    if (!open) {
+      prevArchiveOpenRef.current = false;
+      return;
+    }
+    if (showArchive) {
+      const panel = archivePanelRef.current;
+      if (panel) {
+        try {
+          panel.focus();
+        } catch {
+          /* focus is best-effort */
+        }
+        try {
+          panel.scrollIntoView?.({ block: 'nearest' });
+        } catch {
+          /* scroll is best-effort */
+        }
+      }
+    } else if (prevArchiveOpenRef.current) {
+      try {
+        rootRef.current?.querySelector<HTMLElement>('button[aria-label="••• Ещё"]')?.focus();
+      } catch {
+        /* focus return is best-effort */
+      }
+    }
+    prevArchiveOpenRef.current = showArchive;
+  }, [showArchive, open]);
   useEffect(() => {
     if (!modal) return;
     const prevFocus = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
@@ -361,14 +476,14 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
   }, [modal]);
 
   /** Честная запись: state/undo/onDataChange меняются только после подтверждённой записи в storage. */
-  const commit = (next: BPEntry[], remember = true): boolean => {
+  const commit = (next: BPEntry[], snapshot: BpUndoSnapshot | null = null): boolean => {
     const ordered = commitBpEntriesChecked(next);
     if (!ordered) {
       toastStore.error('⚠ Не удалось сохранить запись АД: недостаточно места на устройстве');
       return false;
     }
     setRows(ordered);
-    if (remember) setUndo(rows);
+    if (snapshot) setUndo(snapshot);
     onDataChange?.();
     return true;
   };
@@ -444,7 +559,13 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
       notes: noteCombined || undefined,
     };
     // При quota-ошибке форма остаётся открытой с введёнными данными (новый замер не теряется).
-    if (!commit(editing ? rows.map((x) => (x.id === editing ? entry : x)) : sortEntriesByTimestamp([entry, ...rows])))
+    const snapshot = snapshotBpStorage();
+    if (
+      !commit(
+        editing ? rows.map((x) => (x.id === editing ? entry : x)) : sortEntriesByTimestamp([entry, ...rows]),
+        snapshot,
+      )
+    )
       return;
     setModal(false);
     setEditing(null);
@@ -482,7 +603,7 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
   const deleteRow = (id: string) => {
     commit(
       rows.filter((r) => r.id !== id),
-      true,
+      snapshotBpStorage(),
     );
   };
 
@@ -500,16 +621,35 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
   const clearDiary = async () => {
     const confirmed = await confirm({
       title: 'Очистить дневник давления?',
-      message: 'Все записи АД будут удалены. Действие можно отменить кнопкой «Отменить».',
+      message: 'Все записи АД и архив будут удалены. Действие можно отменить кнопкой «Отменить».',
       confirmLabel: 'Очистить',
       cancelLabel: 'Отмена',
       danger: true,
     });
     if (!confirmed) return;
+    const snapshot = snapshotBpStorage();
+    // Сброс дневника чистит и live, и архив; при quota старые данные и архив целы.
+    if (!clearBpDiaryChecked()) {
+      toastStore.error('⚠ Не удалось сохранить запись АД: недостаточно места на устройстве');
+      return;
+    }
+    setRows([]);
+    setUndo(snapshot);
+    onDataChange?.();
     // Сброс дневника чистит и запомненные скрытия алертов (he_bp_alerts_dismissed)
-    // только после подтверждённой записи пустого дневника.
-    if (!commit([])) return;
+    // только после подтверждённой очистки.
     resetAlerts();
+  };
+
+  const restoreUndo = () => {
+    if (!undo) return;
+    if (!restoreBpSnapshot(undo)) {
+      toastStore.error('⚠ Не удалось отменить изменение: недостаточно места на устройстве');
+      return;
+    }
+    setRows(sortEntriesByTimestamp(getBpEntries()));
+    setUndo(null);
+    onDataChange?.();
   };
 
   // --- computed values ---
@@ -670,6 +810,16 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
       .slice(0, 6);
   }, [points]);
 
+  // Архив (записи сверх лимита 1000) читаем безопасно, показываем панель и включаем в экспорт.
+  const archiveEntries = useMemo(() => getBpEntriesArchived(), [rows, showArchive, open]);
+  const exportRows = useMemo(
+    () => [
+      ...rows.map((entry) => ({ entry, archived: false })),
+      ...archiveEntries.map((entry) => ({ entry, archived: true })),
+    ],
+    [rows, archiveEntries],
+  );
+
   const exportCsv = () => {
     const header = [
       'Дата',
@@ -684,12 +834,13 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
       'Лекарство',
       'Симптомы',
       'Заметки',
+      'Архив',
     ];
     // Единый CSV-слой: RFC 4180 (запятые/кавычки/переносы в заметках не ломают
     // колонки) + нейтрализация формул Excel; раньше escapeHtml давал `&quot;`.
     const csv = buildCsv([
       header,
-      ...rows.map((x) => [
+      ...exportRows.map(({ entry: x, archived }) => [
         x.date,
         x.systolic,
         x.diastolic,
@@ -702,6 +853,7 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
         x.medicationTaken ? 'да' : 'нет',
         (x.symptoms || []).join('; '),
         x.notes || '',
+        archived ? 'да' : 'нет',
       ]),
     ]);
     // АПК: <a download> в WebView не сохраняет — Documents + Share.
@@ -730,6 +882,19 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
               ? 'Повышенное АД — соль <5г, ДД'
               : 'АД в норме';
 
+    const liveCount = rows.length;
+    const archiveCount = archiveEntries.length;
+    const totalCount = liveCount + archiveCount;
+    const periodSorted = sortEntriesByTimestamp(exportRows.map(({ entry }) => entry));
+    const period =
+      periodSorted.length > 0
+        ? `${esc(periodSorted[periodSorted.length - 1].date)} — ${esc(periodSorted[0].date)}`
+        : 'нет данных';
+    const archiveNote =
+      archiveCount > 0
+        ? `<p>В таблицу включены записи архива АД: ${archiveCount} (старше лимита ${BP_DIARY_CAP}).</p>`
+        : '';
+
     const html =
       `<!doctype html>
 <meta charset="utf-8">
@@ -752,7 +917,8 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
   @media print { body { margin: 0; } }
 </style>
 <h1>Медицинский отчёт: Дневник артериального давления</h1>
-<p>Дата отчёта: ${todayIso()} | Записей: ${rows.length} | Период: ${rows.length > 0 ? rows[rows.length - 1]?.date + ' — ' + rows[0]?.date : 'нет данных'}</p>
+<p>Дата отчёта: ${todayIso()} | Записей: ${totalCount} | Живых (live): ${liveCount}; в архиве: ${archiveCount} | Период: ${period}</p>
+${archiveNote}
 
 <div class="section">
   <h2>Сводка</h2>
@@ -769,25 +935,26 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
 </div>
 
 <div class="interpretation ${bpClass}">
-  Классификация: ${bpLabel} | ${interpretation}
+  Классификация: ${esc(bpLabel)} | ${interpretation}
 </div>
 
 <div class="section">
   <h2>Таблица измерений</h2>
   <table>
-    <tr><th>Дата</th><th>АД</th><th>Пульс</th><th>MAP</th><th>ПД</th><th>Класс</th><th>Лекарство</th><th>Примечания</th></tr>` +
-      rows
-        .map((x) => {
+    <tr><th>Дата</th><th>АД</th><th>Пульс</th><th>MAP</th><th>ПД</th><th>Класс</th><th>Лекарство</th><th>Примечания</th><th>Архив</th></tr>` +
+      exportRows
+        .map(({ entry: x, archived }) => {
           const info = classOf(x.systolic, x.diastolic);
           return `<tr>
           <td>${esc(x.date)}</td>
-          <td style="color:${info.color}"><b>${x.systolic}/${x.diastolic}</b></td>
-          <td>${x.hr}</td>
+          <td style="color:${info.color}"><b>${esc(x.systolic)}/${esc(x.diastolic)}</b></td>
+          <td>${esc(x.hr)}</td>
           <td>${calcMAP(x.systolic, x.diastolic)}</td>
           <td>${calcPulsePressure(x.systolic, x.diastolic)}</td>
-          <td style="color:${info.color}">${info.label}</td>
+          <td style="color:${info.color}">${esc(info.label)}</td>
           <td>${x.medicationTaken ? 'да' : 'нет'}</td>
           <td>${esc(x.notes || '')}</td>
+          <td>${archived ? 'да' : 'нет'}</td>
         </tr>`;
         })
         .join('') +
@@ -798,7 +965,7 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
   <h2>Анализ</h2>
   <p><b>Вариабельность (SD):</b> систола ${variability.sysSD.toFixed(1)}, диастола ${variability.diaSD.toFixed(1)}</p>
   <p><b>Достижение целей:</b> систола ≤${bpGoal} — ${goalAchievement.systolicAchieved}%, диастола ≤80 — ${goalAchievement.diastolicAchieved}%</p>
-  ${orthoLatest ? `<p><b>Ортостатический тест (${orthoLatest.date}):</b> сидя ${orthoLatest.sitting.systolic}/${orthoLatest.sitting.diastolic} → стоя ${orthoLatest.standing.systolic}/${orthoLatest.standing.diastolic} — ${orthoLatest.isOrthostatic ? '⚠ ортостатическая гипотензия' : 'норма'}</p>` : ''}
+  ${orthoLatest ? `<p><b>Ортостатический тест (${esc(orthoLatest.date)}):</b> сидя ${esc(orthoLatest.sitting.systolic)}/${esc(orthoLatest.sitting.diastolic)} → стоя ${esc(orthoLatest.standing.systolic)}/${esc(orthoLatest.standing.diastolic)} — ${orthoLatest.isOrthostatic ? '⚠ ортостатическая гипотензия' : 'норма'}</p>` : ''}
   ${circadian.isNonDipper ? '<p><b>⚠ Non-dipper паттерн:</b> ночное АД не снижается</p>' : ''}
 </div>
 
@@ -865,9 +1032,7 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
         addLabel="+ Добавить"
         onToday={openNew}
         undoActive={!!undo}
-        onUndo={() => {
-          if (undo && commit(undo, false)) setUndo(null);
-        }}
+        onUndo={restoreUndo}
         exportActions={[
           { label: '📥 CSV-файл', onClick: exportCsv },
           { label: '🖨 Печать / PDF', onClick: print },
@@ -883,6 +1048,7 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
               if (svg.current) exportSvgAsPng(svg.current, `bp-${todayIso()}.png`);
             },
           },
+          { label: '🗄 Архив', onClick: () => setShowArchive((v) => !v), expanded: showArchive },
           {
             label: '🗑 Очистить дневник',
             onClick: () => {
@@ -948,6 +1114,87 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
       )}
 
       <main style={{ ...pageMain, paddingBottom: 72 }}>
+        {showArchive && (
+          <section
+            ref={archivePanelRef}
+            id="bp-archive-panel"
+            aria-label="Архив АД"
+            data-bp-archive-count={archiveEntries.length}
+            tabIndex={-1}
+            style={{ ...card, marginBottom: 12, borderColor: 'rgba(239,68,68,.35)' }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+              <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>🗄 Архив АД</h3>
+              <span style={{ fontSize: 12, color: colors.textMuted }}>
+                В архиве: {ruCount(archiveEntries.length, RU_ENTRIES)} (старше лимита {BP_DIARY_CAP})
+              </span>
+              <div style={{ flex: 1, minWidth: 8 }} />
+              <button
+                type="button"
+                style={{ ...btn, minHeight: 44, minWidth: 44, padding: '8px 12px' }}
+                onClick={() => setShowArchive(false)}
+                aria-label="Закрыть архив АД"
+              >
+                ✕ Закрыть
+              </button>
+            </div>
+            {archiveEntries.length === 0 ? (
+              <div
+                role="status"
+                data-archive="empty"
+                style={{ color: colors.textMuted, fontSize: 12.5, lineHeight: 1.5 }}
+              >
+                Архив пуст — записи старше лимита {BP_DIARY_CAP} появятся здесь
+              </div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table
+                  aria-label="Записи архива АД"
+                  style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}
+                >
+                  <thead>
+                    <tr>
+                      {['Дата', 'Время', 'АД', 'Пульс', 'Заметки'].map((title) => (
+                        <th
+                          key={title}
+                          style={{
+                            textAlign: 'left',
+                            padding: 8,
+                            color: colors.textMuted,
+                            borderBottom: `1px solid ${colors.border}`,
+                          }}
+                        >
+                          {title}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {archiveEntries.map((entry, index) => (
+                      <tr key={entry.id || `${entry.date}-${entry.systolic}-${entry.diastolic}-${index}`}>
+                        <td data-label="Дата" style={{ padding: 8, whiteSpace: 'nowrap' }}>
+                          {entry.date}
+                        </td>
+                        <td data-label="Время" style={{ padding: 8, whiteSpace: 'nowrap' }}>
+                          {bpEntryTimeLabel(entry)}
+                        </td>
+                        <td data-label="АД" style={{ padding: 8, whiteSpace: 'nowrap', fontWeight: 700 }}>
+                          {entry.systolic}/{entry.diastolic}
+                        </td>
+                        <td data-label="Пульс" style={{ padding: 8 }}>
+                          {entry.hr}
+                        </td>
+                        <td data-label="Заметки" style={{ padding: 8 }}>
+                          {entry.notes || '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
         {/* Filter bar */}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
           {(['all', '7', '30', '90'] as const).map((x) => (
