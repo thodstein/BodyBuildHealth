@@ -7,8 +7,8 @@
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { StrengthTaRulesCard } from '../StrengthTaRulesCard';
 import {
   TA_RULES_ROWS,
@@ -16,6 +16,7 @@ import {
   TA_RULES_VERSION_NOTE,
   getTaRule,
   searchTaRules,
+  taRuleAsText,
 } from '../../../../engines/strength-sport/strength-sport-ta-rules.engine';
 
 const SOURCE = readFileSync(resolve(__dirname, '..', 'StrengthTaRulesCard.tsx'), 'utf8');
@@ -25,6 +26,21 @@ const DISCLAIMER =
 afterEach(() => {
   cleanup();
 });
+
+function setClipboard(value: unknown) {
+  Object.defineProperty(navigator, 'clipboard', { value, configurable: true });
+}
+
+function restoreClipboard(orig: PropertyDescriptor | undefined) {
+  if (orig) Object.defineProperty(navigator, 'clipboard', orig);
+  else {
+    try {
+      delete (navigator as any).clipboard;
+    } catch {
+      /* noop */
+    }
+  }
+}
 
 function textOf(el: Element | null): string {
   return (el?.textContent || '').replace(/\s+/g, ' ').trim();
@@ -170,6 +186,72 @@ describe('StrengthTaRulesCard: APK-контракт', () => {
     expect(targets.length).toBeGreaterThan(0);
     for (const target of targets) {
       expect(parseFloat(target.style.minHeight || '0'), `tap target ${target.tagName}`).toBeGreaterThanOrEqual(44);
+    }
+  });
+});
+
+describe('StrengthTaRulesCard: честное копирование правил', () => {
+  it('у каждой строки есть кнопка copy type=button ≥44px с aria-label; resolve → статус «Скопировано: title»', async () => {
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    try {
+      setClipboard({ writeText });
+      const { container } = render(<StrengthTaRulesCard />);
+      const buttons = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-ss="ta-rules-pro-copy"]'));
+      expect(buttons).toHaveLength(TA_RULES_ROWS.length);
+      for (const row of TA_RULES_ROWS) {
+        const btn = container.querySelector(
+          `[data-ta-rule-id="${row.id}"] [data-ss="ta-rules-pro-copy"]`,
+        ) as HTMLButtonElement | null;
+        expect(btn, row.id).toBeTruthy();
+        expect(btn!.getAttribute('type')).toBe('button');
+        expect(btn!.getAttribute('data-copy-id')).toBe(row.id);
+        expect(btn!.getAttribute('aria-label')).toBe(`Скопировать: ${row.title}`);
+        expect(parseFloat(btn!.style.minHeight || '0'), row.id).toBeGreaterThanOrEqual(44);
+      }
+
+      const sample = getTaRule('attempt_20kg_rule')!;
+      const btn = container.querySelector(
+        '[data-ta-rule-id="attempt_20kg_rule"] [data-ss="ta-rules-pro-copy"]',
+      ) as HTMLButtonElement;
+      fireEvent.click(btn);
+      expect(container.querySelector('[data-ss="ta-rules-pro-copy-status"]')).toBeNull();
+      await waitFor(() => {
+        const status = container.querySelector('[data-ss="ta-rules-pro-copy-status"]');
+        expect(status?.textContent).toBe(`Скопировано: ${sample.title}`);
+      });
+      const status = container.querySelector('[data-ss="ta-rules-pro-copy-status"]') as HTMLElement;
+      expect(status.getAttribute('role')).toBe('status');
+      expect(status.getAttribute('aria-live')).toBe('polite');
+      expect(status.getAttribute('data-copy-ok')).toBe('ok');
+      expect(container.querySelectorAll('[data-ss="ta-rules-pro-copy-status"]')).toHaveLength(1);
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(writeText.mock.calls[0][0]).toBe(taRuleAsText(sample));
+    } finally {
+      restoreClipboard(orig);
+    }
+  });
+
+  it('reject → статус «Не удалось скопировать — буфер недоступен» (data-copy-ok=fail)', async () => {
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    try {
+      setClipboard({ writeText: vi.fn().mockRejectedValue(new Error('denied')) });
+      const { container } = render(<StrengthTaRulesCard />);
+      const btn = container.querySelector(
+        '[data-ta-rule-id="timer_weight_changes"] [data-ss="ta-rules-pro-copy"]',
+      ) as HTMLButtonElement;
+      fireEvent.click(btn);
+      await waitFor(() => {
+        const status = container.querySelector('[data-ss="ta-rules-pro-copy-status"]');
+        expect(status?.textContent).toBe('Не удалось скопировать — буфер недоступен');
+      });
+      const status = container.querySelector('[data-ss="ta-rules-pro-copy-status"]') as HTMLElement;
+      expect(status.getAttribute('role')).toBe('status');
+      expect(status.getAttribute('aria-live')).toBe('polite');
+      expect(status.getAttribute('data-copy-ok')).toBe('fail');
+      expect(container.querySelectorAll('[data-ss="ta-rules-pro-copy-status"]')).toHaveLength(1);
+    } finally {
+      restoreClipboard(orig);
     }
   });
 });

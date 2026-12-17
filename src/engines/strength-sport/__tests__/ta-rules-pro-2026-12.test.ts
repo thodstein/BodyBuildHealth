@@ -14,6 +14,7 @@ import {
   TA_RULE_EVIDENCE_LABEL,
   getTaRule,
   searchTaRules,
+  taRuleAsText,
   taRuleEvidenceLabel,
   taRulesAsText,
   type TaRulesSectionId,
@@ -373,5 +374,35 @@ describe('TA rules engine: поиск и текст для печати', () => 
     expect(text).toContain(sample.body);
     expect(text).toContain(sample.source);
     expect(text).not.toMatch(/https?:\/\//i);
+  });
+});
+
+describe('TA rules engine: taRuleAsText (копирование одной строки)', () => {
+  it('каждая строка: непустой текст с title/body/source/evidence, detail при наличии', () => {
+    for (const row of TA_RULES_ROWS) {
+      const text = taRuleAsText(row);
+      expect(text.length, row.id).toBeGreaterThan(0);
+      expect(text, row.id).toContain(row.title);
+      expect(text, row.id).toContain(row.body);
+      expect(text, row.id).toContain(row.source);
+      expect(text, row.id).toContain(taRuleEvidenceLabel(row.evidence));
+      if (row.detail) expect(text, row.id).toContain(row.detail);
+    }
+    const sample = requireRow('attempt_20kg_rule');
+    const sampleText = taRuleAsText(sample);
+    expect(sampleText).toContain('≥ заявленного тотала');
+    expect(sampleText).toContain(taRuleEvidenceLabel('official'));
+  });
+
+  it('детерминизм, без PMID/http/doi.org; null/undefined → пустая строка', () => {
+    for (const row of TA_RULES_ROWS) {
+      const text = taRuleAsText(row);
+      expect(text, row.id).toBe(taRuleAsText(row));
+      expect(text, row.id).not.toMatch(/PMID/i);
+      expect(text, row.id).not.toMatch(/https?:\/\//i);
+      expect(text, row.id).not.toContain('doi.org');
+    }
+    expect(taRuleAsText(null)).toBe('');
+    expect(taRuleAsText(undefined)).toBe('');
   });
 });

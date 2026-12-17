@@ -4,9 +4,10 @@
  * Запускает dev-сервер `vite` (по умолчанию) либо preview поверх собранного `dist/` при `E2E_USE_DIST=1`
  * (так CI проверяет свежую сборку), открывает приложение и проходит пользовательский путь:
  *   Тренинг → Планировщик → Стронг+ТА → 4 Сплит → «Собрать план» (async Worker-путь/fallback) →
- *   план с честными карточками (demo-баннер при пустых ПМ, календарь/напоминания/техника/тренды) →
+ *   план с честными карточками (demo-баннер при пустых ПМ, календарь/напоминания/техника/тренды,
+ *   волны 7–8: сравнение недель, прогресс по журналу, тренер плана, правила ТА) →
  *   Экспорт (мультистарт, пакет тренеру, библиотека сохранённых планов, подсказка сезона) →
- *   6 Качество (PED-честность) → 0 pageerror / React-ошибок.
+ *   6 Качество (PED-честность, глоссарий PRO / методология / циклы) → 0 pageerror / React-ошибок.
  *
  * Переменные: BASE_URL (не поднимать свой сервер), E2E_PORT (default 4181), E2E_USE_DIST=1 (preview вместо dev).
  */
@@ -176,6 +177,12 @@ async function run() {
       '[data-ss="reminders-card"]',
       '[data-ss="technique-card"]',
       '[data-ss="trends-card"]',
+      // Волны 7–8: сравнение недель, прогресс по журналу, тренер плана, правила ТА.
+      '[data-ss="weeks-compare"]',
+      '[data-ss="log-progress"]',
+      '[data-ss="plan-coach-host"]',
+      '[data-ss="plan-coach"]',
+      '[data-ss="ta-rules-pro-host"]',
     ]) {
       await requireSelector(page, sel, 'attached');
     }
@@ -195,9 +202,17 @@ async function run() {
     if (!/Сохранённые планы/.test(libText || ''))
       throw new Error('Библиотека планов: нет заголовка «Сохранённые планы»');
 
-    // Качество: честная пометка PED (MRV-множитель, дозы не назначаются).
+    // Качество: честная пометка PED (MRV-множитель, дозы не назначаются) + карточки волн 7–8.
     await clickStep(page, /6 Качество/);
-    await requireSelector(page, '[data-ss="ped-honesty-note"]', 'attached');
+    for (const sel of [
+      '[data-ss="ped-honesty-note"]',
+      '[data-ss="glossary-pro-host"]',
+      '[data-ss="glossary-pro"]',
+      '[data-ss="methodology-guide-host"]',
+      '[data-ss="cycles-guide-host"]',
+    ]) {
+      await requireSelector(page, sel, 'attached');
+    }
 
     if (pageErrors.length || fatalConsole.length) {
       throw new Error(

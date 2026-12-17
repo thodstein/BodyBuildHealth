@@ -7,8 +7,8 @@
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import {
   CYCLES_GUIDE,
   compareCyclesGuide,
@@ -32,6 +32,21 @@ const NOT_STATED_IDS = [
 afterEach(() => {
   cleanup();
 });
+
+function setClipboard(value: unknown) {
+  Object.defineProperty(navigator, 'clipboard', { value, configurable: true });
+}
+
+function restoreClipboard(orig: PropertyDescriptor | undefined) {
+  if (orig) Object.defineProperty(navigator, 'clipboard', orig);
+  else {
+    try {
+      delete (navigator as any).clipboard;
+    } catch {
+      /* noop */
+    }
+  }
+}
 
 function textOf(el: Element | null): string {
   return (el?.textContent || '').replace(/\s+/g, ' ').trim();
@@ -444,6 +459,59 @@ describe('StrengthCyclesGuideCard: APK-контракт', () => {
       if (el.tagName === 'BUTTON') {
         expect(el.getAttribute('type'), `type=button ${label}`).toBe('button');
       }
+    }
+  });
+});
+
+describe('StrengthCyclesGuideCard: честное копирование', () => {
+  it('кнопка copy у каждой записи: resolve → «Скопировано: …», reject → ошибка буфера; ≥44px, type=button', async () => {
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    try {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      setClipboard({ writeText });
+      const { container } = render(<StrengthCyclesGuideCard />);
+      const buttons = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-ss="cycles-guide-copy"]'));
+      expect(buttons.length).toBe(CYCLES_GUIDE.length);
+      for (const b of buttons) {
+        expect(b.getAttribute('type'), b.getAttribute('data-copy-id') || '').toBe('button');
+        expect(parseFloat(b.style.minHeight), b.getAttribute('data-copy-id') || '').toBeGreaterThanOrEqual(44);
+        expect(b.getAttribute('aria-label') || '').toMatch(/^Скопировать: /);
+      }
+
+      const general = getCyclesGuide('ss-ta-general-8')!;
+      const entry = entryEl(container, 'ss-ta-general-8');
+      const btn = entry.querySelector('[data-ss="cycles-guide-copy"]') as HTMLButtonElement;
+      expect(btn).toBeTruthy();
+      expect(btn.getAttribute('data-copy-id')).toBe('ss-ta-general-8');
+      expect(btn.getAttribute('aria-label')).toBe(`Скопировать: ${general.title}`);
+      fireEvent.click(btn);
+      await waitFor(() => {
+        const st = container.querySelector('[data-ss="cycles-guide-copy-status"]');
+        expect(st?.textContent).toBe(`Скопировано: ${general.title}`);
+      });
+      expect(writeText).toHaveBeenCalledTimes(1);
+      const copied = String(writeText.mock.calls[0][0]);
+      expect(copied).toContain(general.title);
+      expect(copied).toContain(general.id);
+      expect(copied).toContain('Режим: ТА');
+      expect(copied).toContain(general.sourceLine);
+      const okStatus = container.querySelector('[data-ss="cycles-guide-copy-status"]') as HTMLElement;
+      expect(okStatus.getAttribute('role')).toBe('status');
+      expect(okStatus.getAttribute('aria-live')).toBe('polite');
+      expect(okStatus.getAttribute('data-copy-ok')).toBe('ok');
+
+      setClipboard({ writeText: vi.fn().mockRejectedValue(new Error('denied')) });
+      fireEvent.click(btn);
+      await waitFor(() => {
+        expect(container.querySelector('[data-ss="cycles-guide-copy-status"]')?.textContent).toBe(
+          'Не удалось скопировать — буфер недоступен',
+        );
+      });
+      const failStatus = container.querySelector('[data-ss="cycles-guide-copy-status"]') as HTMLElement;
+      expect(failStatus.getAttribute('data-copy-ok')).toBe('fail');
+      expect(failStatus.getAttribute('role')).toBe('status');
+    } finally {
+      restoreClipboard(orig);
     }
   });
 });

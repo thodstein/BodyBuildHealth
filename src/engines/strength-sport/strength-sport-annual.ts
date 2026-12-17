@@ -480,3 +480,99 @@ export function buildAnnualMultiPeak(plans: StrengthSportPlan[], opts: MultiPeak
   }
   return { id: `ann_ss_mp_${Date.now()}`, totalWeeks: w - 1, blocks, createdAt: new Date().toISOString() };
 }
+
+/**
+ * История правок годового плана (undo/redo) — семантика та же, что у плана
+ * (strength-sport-plan-history.engine.ts): снимки AnnualSS глубоко клонируются,
+ * вход не мутируется, лимит по умолчанию 20, пустая история/невалидный вход → null.
+ */
+export interface AnnualSSHistory {
+  past: AnnualSS[];
+  future: AnnualSS[];
+}
+
+export function cloneAnnualSnapshot(annual: AnnualSS): AnnualSS {
+  if (typeof structuredClone === 'function') {
+    try {
+      return structuredClone(annual);
+    } catch {
+      // AnnualSS — сериализуемые данные; ниже JSON-фолбэк.
+    }
+  }
+  return JSON.parse(JSON.stringify(annual)) as AnnualSS;
+}
+
+function annualHistoryLimit(limit: number): number {
+  const n = Math.trunc(Number(limit));
+  return Number.isFinite(n) && n >= 1 ? n : 20;
+}
+
+function normalizeAnnualHistory(h: Partial<AnnualSSHistory> | null | undefined): AnnualSSHistory {
+  return {
+    past: Array.isArray(h?.past) ? (h!.past as AnnualSS[]) : [],
+    future: Array.isArray(h?.future) ? (h!.future as AnnualSS[]) : [],
+  };
+}
+
+export function createAnnualHistory(): AnnualSSHistory {
+  return { past: [], future: [] };
+}
+
+export function canUndoAnnualHistory(h: AnnualSSHistory | null | undefined): boolean {
+  return !!(h && Array.isArray(h.past) && h.past.length > 0);
+}
+
+export function canRedoAnnualHistory(h: AnnualSSHistory | null | undefined): boolean {
+  return !!(h && Array.isArray(h.future) && h.future.length > 0);
+}
+
+/** Зафиксировать снимок «до правки» в past и очистить future (новая ветка). */
+export function recordAnnualHistory(h: AnnualSSHistory, snapshotBefore: AnnualSS, limit = 20): AnnualSSHistory {
+  const base = normalizeAnnualHistory(h);
+  if (!snapshotBefore || typeof snapshotBefore !== 'object') {
+    return { past: [...base.past], future: [] };
+  }
+  const cap = annualHistoryLimit(limit);
+  const past = [...base.past, cloneAnnualSnapshot(snapshotBefore)].slice(-cap);
+  return { past, future: [] };
+}
+
+/** Шаг назад: последний снимок из past становится годовым, текущий — в future. */
+export function undoAnnualHistory(
+  h: AnnualSSHistory,
+  current: AnnualSS,
+  limit = 20,
+): { state: AnnualSSHistory; annual: AnnualSS | null } {
+  const base = normalizeAnnualHistory(h);
+  if (!base.past.length || !current || typeof current !== 'object') {
+    return { state: { past: [...base.past], future: [...base.future] }, annual: null };
+  }
+  const cap = annualHistoryLimit(limit);
+  const target = base.past[base.past.length - 1];
+  const past = base.past.slice(0, -1);
+  const future = [...base.future, cloneAnnualSnapshot(current)].slice(-cap);
+  return {
+    state: { past: [...past], future },
+    annual: cloneAnnualSnapshot(target),
+  };
+}
+
+/** Шаг вперёд: последний снимок из future становится годовым, текущий — в past. */
+export function redoAnnualHistory(
+  h: AnnualSSHistory,
+  current: AnnualSS,
+  limit = 20,
+): { state: AnnualSSHistory; annual: AnnualSS | null } {
+  const base = normalizeAnnualHistory(h);
+  if (!base.future.length || !current || typeof current !== 'object') {
+    return { state: { past: [...base.past], future: [...base.future] }, annual: null };
+  }
+  const cap = annualHistoryLimit(limit);
+  const target = base.future[base.future.length - 1];
+  const future = base.future.slice(0, -1);
+  const past = [...base.past, cloneAnnualSnapshot(current)].slice(-cap);
+  return {
+    state: { past, future: [...future] },
+    annual: cloneAnnualSnapshot(target),
+  };
+}

@@ -14,6 +14,7 @@ import {
   cyclesGuideEquipmentLabelRu,
   cyclesGuideSummary,
   filterCyclesGuide,
+  formatCyclesGuideText,
   type CyclesGuideComparison,
   type CyclesGuideEntry,
   type CyclesGuideMode,
@@ -31,6 +32,7 @@ import {
   SectionCard,
   TEXT_3,
 } from './StrengthUI';
+import { copyText } from './clipboard';
 
 const MODE_COLOR: Record<CyclesGuideMode, string> = {
   weightlifting: ACCENT,
@@ -207,8 +209,18 @@ export const StrengthCyclesGuideCard: React.FC<StrengthCyclesGuideCardProps> = (
   const [equipmentFilter, setEquipmentFilter] = React.useState<string[]>([]);
   const [expandedIds, setExpandedIds] = React.useState<string[]>([]);
   const [pickedIds, setPickedIds] = React.useState<string[]>([]);
+  const [copyStatus, setCopyStatus] = React.useState<{ id: string; label: string; ok: boolean } | null>(null);
+  const copySeqRef = React.useRef(0);
 
   const summary = cyclesGuideSummary();
+
+  const handleCopy = async (id: string, label: string, text: string) => {
+    const seq = ++copySeqRef.current;
+    const ok = text ? await copyText(text) : false;
+    // Устаревший ответ (быстрый клик A→B) не перетирает свежий статус.
+    if (seq !== copySeqRef.current) return;
+    setCopyStatus({ id, label, ok });
+  };
 
   const filtered = React.useMemo(() => {
     const maxWeeks = WEEKS_FILTERS.find((w) => w.id === weeksFilter)?.max ?? undefined;
@@ -380,6 +392,18 @@ export const StrengthCyclesGuideCard: React.FC<StrengthCyclesGuideCardProps> = (
             Показано {filtered.length} из {CYCLES_GUIDE.length} циклов
           </div>
 
+          {copyStatus && (
+            <span
+              data-ss="cycles-guide-copy-status"
+              data-copy-ok={copyStatus.ok ? 'ok' : 'fail'}
+              role="status"
+              aria-live="polite"
+              style={{ fontSize: 11, color: copyStatus.ok ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
+            >
+              {copyStatus.ok ? `Скопировано: ${copyStatus.label}` : 'Не удалось скопировать — буфер недоступен'}
+            </span>
+          )}
+
           {pickedIds.length === 1 && (
             <div
               data-ss="cycles-guide-picked"
@@ -470,6 +494,16 @@ export const StrengthCyclesGuideCard: React.FC<StrengthCyclesGuideCardProps> = (
                     }}
                   >
                     {picked ? 'Убрать из сравнения' : 'В сравнение'}
+                  </button>
+                  <button
+                    type="button"
+                    data-ss="cycles-guide-copy"
+                    data-copy-id={entry.id}
+                    aria-label={`Скопировать: ${entry.title}`}
+                    onClick={() => void handleCopy(entry.id, entry.title, formatCyclesGuideText(entry))}
+                    style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
+                  >
+                    📋 Копировать
                   </button>
                 </div>
 

@@ -598,3 +598,75 @@ export function smCuePackAsText(entryOrTag: SmCuePackEntry | string | null | und
     `Оговорка: ${SM_CUE_PACK_CAVEAT}.`,
   ].join('\n');
 }
+
+/** Текст фазового гайда для копирования/печати; пустая строка для null/undefined. */
+export function smCuePackEventGuideAsText(guide: SmEventCueGuide | null | undefined): string {
+  if (!guide || typeof guide !== 'object') return '';
+  return [
+    `${guide.title} [${guide.id}]`,
+    `Ивент: ${guide.event} · Фаза: ${guide.phase}`,
+    `Биомеханика: ${guide.why}`,
+    'Cue:',
+    ...guide.cues.map((cue) => `- ${cue}`),
+    'Ошибки:',
+    ...guide.mistakes.map((mistake) => `- ${mistake}`),
+    'Дриллы:',
+    ...guide.drills.map((drill) => `- ${drill}`),
+    `Источник: ${guide.source}`,
+    `Оговорка: ${SM_CUE_PACK_CAVEAT}.`,
+    SM_CUE_PACK_DISCLAIMER,
+  ].join('\n');
+}
+
+/** Текст всего conditioning-блока для копирования/печати; пустая строка для null/undefined. */
+export function smCuePackConditioningAsText(pack: SmConditioningPack | null | undefined): string {
+  if (!pack || typeof pack !== 'object') return '';
+  const lines: string[] = [pack.title, ''];
+  for (const goal of pack.goals) {
+    lines.push(`${goal.label} [${goal.id}]`);
+    lines.push(`Модальность: ${goal.modality}`);
+    lines.push(`Протокол: ${goal.protocol} · Зона: ${goal.hrZone}`);
+    lines.push(goal.note);
+    lines.push('');
+  }
+  lines.push('Cue:');
+  for (const cue of pack.cues) lines.push(`- ${cue}`);
+  lines.push('');
+  lines.push('Ошибки:');
+  for (const mistake of pack.mistakes) lines.push(`- ${mistake}`);
+  lines.push('');
+  lines.push('Дриллы:');
+  for (const drill of pack.drills) lines.push(`- ${drill}`);
+  lines.push('');
+  lines.push(`Источник: ${pack.source}`);
+  lines.push(`Оговорка: ${SM_CUE_PACK_CAVEAT}.`);
+  lines.push(SM_CUE_PACK_DISCLAIMER);
+  return lines.join('\n');
+}
+
+/**
+ * Текст одной цели conditioning-блока (id: alactic / lactic / aerobic)
+ * для копирования/печати; пустая строка для null/undefined/неизвестной цели.
+ */
+export function smCuePackConditioningGoalAsText(
+  pack: SmConditioningPack | null | undefined,
+  goalId: string | null | undefined,
+): string {
+  if (!pack || typeof pack !== 'object' || goalId == null) return '';
+  const key = String(goalId).trim().toLowerCase();
+  if (!key) return '';
+  const goal = pack.goals.find((g) => String(g.id).toLowerCase() === key);
+  if (!goal) return '';
+  return [
+    `${pack.title} — ${goal.label} [${goal.id}]`,
+    `Модальность: ${goal.modality}`,
+    `Протокол: ${goal.protocol} · Зона: ${goal.hrZone}`,
+    goal.note,
+    `Cue: ${pack.cues.join('; ')}`,
+    `Ошибки: ${pack.mistakes.join('; ')}`,
+    `Дриллы: ${pack.drills.join('; ')}`,
+    `Источник: ${pack.source}`,
+    `Оговорка: ${SM_CUE_PACK_CAVEAT}.`,
+    SM_CUE_PACK_DISCLAIMER,
+  ].join('\n');
+}

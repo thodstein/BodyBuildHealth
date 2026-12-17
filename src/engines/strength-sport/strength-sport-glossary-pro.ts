@@ -691,6 +691,38 @@ export const GLOSSARY_PRO_COUNTS = {
   faq: GLOSSARY_PRO_FAQ.length,
 } as const;
 
+/**
+ * Текст одного термина для копирования: только существующие поля
+ * (term/categoryLabel/definition/note/source), без новых утверждений.
+ * null/undefined → ''.
+ */
+export function glossaryProTermAsText(term: GlossaryProTerm | null | undefined): string {
+  if (!term) return '';
+  const lines: string[] = [];
+  if (term.term) lines.push(String(term.term));
+  if (term.categoryLabel) lines.push(String(term.categoryLabel));
+  if (term.definition) lines.push(String(term.definition));
+  if (term.note) lines.push(String(term.note));
+  if (term.source) lines.push(`Источник: ${term.source}`);
+  return lines.join('\n').trim();
+}
+
+/**
+ * Текст одного FAQ для копирования: только существующие поля
+ * (question/categoryLabel/definition/note/source), без новых утверждений.
+ * null/undefined → ''.
+ */
+export function glossaryProFaqAsText(faq: GlossaryProFaq | null | undefined): string {
+  if (!faq) return '';
+  const lines: string[] = [];
+  if (faq.question) lines.push(String(faq.question));
+  if (faq.categoryLabel) lines.push(String(faq.categoryLabel));
+  if (faq.definition) lines.push(String(faq.definition));
+  if (faq.note) lines.push(String(faq.note));
+  if (faq.source) lines.push(`Источник: ${faq.source}`);
+  return lines.join('\n').trim();
+}
+
 function normalizeGlossaryProQuery(value: string): string {
   return String(value ?? '')
     .toLowerCase()

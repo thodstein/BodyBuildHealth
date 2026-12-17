@@ -10,6 +10,8 @@ import {
   GLOSSARY_PRO_COUNTS,
   GLOSSARY_PRO_FAQ,
   GLOSSARY_PRO_TERMS,
+  glossaryProFaqAsText,
+  glossaryProTermAsText,
   searchGlossaryPro,
   type GlossaryProFaq,
   type GlossaryProTerm,
@@ -245,6 +247,56 @@ describe('Глоссарий PRO: ключевые факты и честные 
     expect(allText).not.toMatch(/\bмг\b/i);
     // «Нет данных» реально присутствует, а не только в названии теста.
     expect(allText).toContain('нет данных');
+  });
+});
+
+describe('Глоссарий PRO: текстовые форматтеры термина/FAQ', () => {
+  it('glossaryProTermAsText: каждый термин — term/categoryLabel/definition/source, note при наличии', () => {
+    for (const term of GLOSSARY_PRO_TERMS) {
+      const text = glossaryProTermAsText(term);
+      expect(text.length, term.id).toBeGreaterThan(0);
+      expect(text, term.id).toContain(term.term);
+      expect(text, term.id).toContain(term.categoryLabel);
+      expect(text, term.id).toContain(term.definition);
+      expect(text, term.id).toContain(term.source!);
+      if (term.note) expect(text, term.id).toContain(term.note);
+    }
+  });
+
+  it('glossaryProTermAsText: детерминизм, без PMID/http/doi.org; null/undefined → пустая строка', () => {
+    for (const term of GLOSSARY_PRO_TERMS) {
+      const text = glossaryProTermAsText(term);
+      expect(text, term.id).toBe(glossaryProTermAsText(term));
+      expect(text, term.id).not.toMatch(/PMID/i);
+      expect(text, term.id).not.toMatch(/https?:\/\//i);
+      expect(text, term.id).not.toContain('doi.org');
+    }
+    expect(glossaryProTermAsText(null)).toBe('');
+    expect(glossaryProTermAsText(undefined)).toBe('');
+  });
+
+  it('glossaryProFaqAsText: каждый FAQ — question/categoryLabel/definition/source, note при наличии', () => {
+    for (const faq of GLOSSARY_PRO_FAQ) {
+      const text = glossaryProFaqAsText(faq);
+      expect(text.length, faq.id).toBeGreaterThan(0);
+      expect(text, faq.id).toContain(faq.question);
+      expect(text, faq.id).toContain(faq.categoryLabel);
+      expect(text, faq.id).toContain(faq.definition);
+      expect(text, faq.id).toContain(faq.source!);
+      if (faq.note) expect(text, faq.id).toContain(faq.note);
+    }
+  });
+
+  it('glossaryProFaqAsText: детерминизм, без PMID/http/doi.org; null/undefined → пустая строка', () => {
+    for (const faq of GLOSSARY_PRO_FAQ) {
+      const text = glossaryProFaqAsText(faq);
+      expect(text, faq.id).toBe(glossaryProFaqAsText(faq));
+      expect(text, faq.id).not.toMatch(/PMID/i);
+      expect(text, faq.id).not.toMatch(/https?:\/\//i);
+      expect(text, faq.id).not.toContain('doi.org');
+    }
+    expect(glossaryProFaqAsText(null)).toBe('');
+    expect(glossaryProFaqAsText(undefined)).toBe('');
   });
 });
 

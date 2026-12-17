@@ -272,13 +272,53 @@ Prettier по изменённым/новым файлам зоны и дока�
    regression tests» дополнен 5 тестами (44 файла в шаге); обновлены `TA-PLANNER-AUDIT-ROUND2`, `TOP-GAP`, `PARITY`,
    `TA-CONTENT-METHODOLOGY-2026-12.md`.
 
+## 4d. Волна 9 — копирование справочников, факт журнала в сравнении недель, undo/redo года (2026-12-18)
+
+1. **Копирование текстов 6 справочников (честный статус):** per-entry кнопки «📋 Копировать» через `copyText`
+   (`clipboard.ts` → `core/apk-share`; без `navigator.clipboard`/`window.open`/`URL.createObjectURL`) в
+   `StrengthTaRulesCard`, `StrengthMethodologyGuideCard`, `StrengthGlossaryProCard`, `StrengthSmEventPlaybookCard`,
+   `StrengthCyclesGuideCard`, `StrengthSmCuePackCard`: `data-ss="<card>-copy"` + `data-copy-id`, `type="button"`,
+   `minHeight: 44`; один статус на карточку `data-ss="<card>-copy-status"` (`data-copy-ok="ok|fail"`, `role="status"`,
+   `aria-live="polite"`): «Скопировано: <label>» / «Не удалось скопировать — буфер недоступен». Форматтеры только из
+   существующих полей: `taRuleAsText`, `mgGuideItemAsText`, `glossaryProTermAsText`/`glossaryProFaqAsText`,
+   `smCuePackEventGuideAsText`/`smCuePackConditioningAsText`/`smCuePackConditioningGoalAsText`
+   (`formatSmEventPlaybook`/`formatCyclesGuideText`/`smCuePackAsText` уже были); без новых фактов/PMID/URL.
+   Статус копирования — один на карточку в корне (не зависит от фильтра поиска), устаревшие ответы
+   `copyText` отбрасываются по счётчику (`copySeqRef`).
+2. **Сравнение недель по факту журнала:** `comparePlanWeeksActual(plan, weekA, weekB, logs)` в
+   `strength-sport-plan-history.engine.ts` переиспользует `buildWeekProgress` (фильтр `planId`+`week`, дедуп сетов,
+   `made`, тоннаж) — строки A/B/дельты B−A (sets/made/проценты/тоннаж), неделя без записей → честные нули,
+   несуществующая → `null`; в `StrengthSportPlanView` блок `data-ss="compare-actual"` (строки `actualSets`/
+   `actualMade`/`actualTonnage`) или `compare-actual-empty` («нет записей в журнале»); `comparePlanWeeks` не менялся.
+3. **Undo/redo годового редактора:** `strength-sport-annual.ts` — `AnnualSSHistory`, `cloneAnnualSnapshot`,
+   `createAnnualHistory`, `canUndo/RedoAnnualHistory`, `record/undo/redoAnnualHistory` (семантика истории плана:
+   клоны, лимит 20, без мутации входа); `StrengthSportPlanView` — снимок «до» для перестановки/недель ±1/удаления
+   блока, кнопки `data-ss="annual-undo"`/`annual-redo` (`type="button"`, `minHeight: 44`, disabled без истории),
+   `annual-history-msg` (`role="status"`), сброс истории при смене `annual.id`; `onAnnualChange` теперь
+   возвращает `boolean | void` (`false` = отказ хранилища/квоты): снимок пишется только при совпадении
+   пришедшего `annual` с ожидаемым «после», при отказе история не двигается и success-тост не перетирает
+   предупреждение о квоте.
+4. **E2E/CI/тесты/доки:** `e2e/ta-planner-smoke.mjs` проверяет `weeks-compare`, `log-progress`, `plan-coach-host`/
+   `plan-coach`, `ta-rules-pro-host` (шаг «План») и `glossary-pro-host`/`glossary-pro`/`methodology-guide-host`/
+   `cycles-guide-host` (шаг «6 Качество»); CI-шаг «Run TA/Strong planner regression tests» +4 тест-файла (48 файлов
+   в шаге); новые тесты `ta-week-compare-actual-2026-12`, `ta-annual-history-2026-12` (+UI версии), дописаны тесты
+   форматтеров/копирования в 8 существующих файлов; новый док `docs/TA-COPY-COMPARE-ANNUAL-2026-12.md`; обновлены
+   `TA-PLANNER-AUDIT-ROUND2`, `TOP-GAP`, `PARITY`.
+
+**Проверки (финальный снапшот волны 9):** `vitest run src/engines/strength-sport src/ui/screens/strength-sport` —
+**237 файлов / 2715 тестов passed**, exit 0; `npm run type-check` — exit 0; `npm run verify:apk-design` — OK;
+`node scripts/check-apk-workflow.mjs` — OK; `e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors;
+Prettier по изменённым/новым файлам зоны — clean; `git diff --check` — 0.
+Итог зоны: движковых модулей 166, engine-тестов 164, UI-файлов 32 (27 `.tsx` + 5 `.ts`), UI-тестов 73.
+Волна 8 закоммичена — `fcae4b649` (30 файлов); волна 9 — изменения в рабочем дереве (коммит не выполнялся;
+пуш не выполнялся).
+
 **Проверки (финальный снапшот волны 8):** `vitest run src/engines/strength-sport src/ui/screens/strength-sport` —
 **233 файла / 2675 тестов passed**, exit 0; `npm run type-check` — exit 0; `npm run verify:apk-design` — OK;
 `node scripts/check-apk-workflow.mjs` — OK; `e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors;
 Prettier по изменённым/новым файлам зоны — clean; `git diff --check` — 0.
 Итог зоны: движковых модулей 166, engine-тестов 162, UI-файлов 32 (27 `.tsx` + 5 `.ts`), UI-тестов 71.
-Волна 8 — изменения в рабочем дереве (коммит не выполнялся — отдельной просьбы не было; пуш не выполнялся).
-Коммиты волн 5–7: `50b364184`, `8b4f15c47`; волна 7 — `689d15295`.
+Волна 8 закоммичена — `fcae4b649` (30 файлов). Коммиты волн 5–7: `50b364184`, `8b4f15c47`, `689d15295`; пуш не выполнялся.
 
 **Проверки (финальный снапшот волны 7):** `vitest run src/engines/strength-sport src/ui/screens/strength-sport` —
 **228 файлов / 2644 теста passed**, exit 0; `npm run type-check` — exit 0; `npm run verify:apk-design` — OK;
@@ -295,8 +335,8 @@ Prettier/ `git diff --check` — clean.
   проверяемого официального источника (сейчас «нет данных»; поисковики/Google Play/iwf.sport недоступны из среды).
 - Вне паритета с BB-Auto/осознанно вне объёма: i18n (RU-only, как BB-Auto), CV/облако-коучинг/LLM (см.
   `TA-PLANNER-TOP-GAP-ANALYSIS-2026-12.md` §6/P2-10).
-- Опциональные улучшения без разрыва паритета: undo/redo для годового редактора, сравнение недель по фактическому
-  журналу (сейчас план/факт по сетам и тоннажу — план), расширение сверх 99 id новыми семействами упражнений.
+- Опциональные улучшения без разрыва паритета: расширение каталога сверх 99 id новыми семействами упражнений
+  (undo/redo годового редактора и факт журнала в сравнении недель закрыты в волне 9).
 
 ---
 
@@ -309,6 +349,9 @@ Prettier/ `git diff --check` — clean.
 - Код/доки: `src/engines/strength-sport/**`, `src/ui/screens/strength-sport/**`, `src/engines/bb/**`,
   `src/ui/screens/TrainingScreen_parts/BbAutoConstructor.tsx`, `bb-step-*.tsx`, `src/core/apk-share.ts`,
   `scripts/check-apk-markers.mjs`, `.github/workflows/ci.yml`, `docs/TA-PLANNER-*.md`, `docs/AGENTS-MEMORY.md`.
+- Контент волны 9: `docs/TA-COPY-COMPARE-ANNUAL-2026-12.md`; движки/карточки — `taRuleAsText`,
+  `mgGuideItemAsText`, `glossaryPro*AsText`, `smCuePack*AsText`, `comparePlanWeeksActual`, `*AnnualHistory`,
+  кнопки `*-copy` в 6 карточках, `compare-actual`/`annual-undo`/`annual-redo` в PlanView.
 - Контент волны 8: `docs/TA-CONTENT-PLAN-COACH-2026-12.md`, `docs/TA-CONTENT-LOG-PROGRESS-2026-12.md`;
   движки/карточки `src/engines/strength-sport/strength-sport-{plan-coach,log-progress}*`,
   `src/ui/screens/strength-sport/Strength{PlanCoach,LogProgress}Card.tsx`.

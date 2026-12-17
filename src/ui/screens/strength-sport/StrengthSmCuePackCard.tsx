@@ -14,10 +14,14 @@ import {
   searchSmCuePack,
   searchSmCuePackConditioning,
   searchSmCuePackEventGuides,
+  smCuePackAsText,
+  smCuePackConditioningGoalAsText,
+  smCuePackEventGuideAsText,
   type SmCuePackEntry,
 } from '../../../engines/strength-sport/strength-sport-sm-cue-pack.engine';
 import { SM_WEAKPOINT_LABELS } from '../../../engines/strength-sport/strength-sport-sm-biomechanics.engine';
-import { Badge, INPUT, SectionCard, TEXT_3 } from './StrengthUI';
+import { Badge, BTN_SMALL, INPUT, SectionCard, TEXT_3 } from './StrengthUI';
+import { copyText } from './clipboard';
 
 const cardStyle: React.CSSProperties = {
   display: 'flex',
@@ -72,7 +76,17 @@ export interface StrengthSmCuePackCardProps {
 
 export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ defaultOpen = true }) => {
   const [query, setQuery] = React.useState('');
+  const [copyStatus, setCopyStatus] = React.useState<{ id: string; label: string; ok: boolean } | null>(null);
+  const copySeqRef = React.useRef(0);
   const trimmed = query.trim();
+
+  const handleCopy = async (id: string, label: string, text: string) => {
+    const seq = ++copySeqRef.current;
+    const ok = text ? await copyText(text) : false;
+    // Устаревший ответ (быстрый клик A→B) не перетирает свежий статус.
+    if (seq !== copySeqRef.current) return;
+    setCopyStatus({ id, label, ok });
+  };
 
   const entries = React.useMemo<readonly SmCuePackEntry[]>(
     () => (trimmed ? searchSmCuePack(query) : SM_CUE_PACK),
@@ -131,6 +145,18 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
             Гайдов: {guides.length} из {SM_CUE_PACK_EVENT_GUIDES.length}
           </div>
 
+          {copyStatus && (
+            <span
+              data-ss="sm-cue-pack-copy-status"
+              data-copy-ok={copyStatus.ok ? 'ok' : 'fail'}
+              role="status"
+              aria-live="polite"
+              style={{ fontSize: 11, color: copyStatus.ok ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
+            >
+              {copyStatus.ok ? `Скопировано: ${copyStatus.label}` : 'Не удалось скопировать — буфер недоступен'}
+            </span>
+          )}
+
           {isEmpty && (
             <div data-ss="sm-cue-pack-empty" role="status" style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}>
               Ничего не найдено — измените запрос или очистите поиск.
@@ -187,6 +213,19 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                   <b>Источник:</b> {entry.source} · <b>Уровень:</b>{' '}
                   {SM_CUE_PACK_EVIDENCE_RU[entry.evidence] ?? entry.evidence}
                 </div>
+
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    data-ss="sm-cue-pack-copy"
+                    data-copy-id={entry.tag}
+                    aria-label={`Скопировать: ${entry.label}`}
+                    onClick={() => void handleCopy(entry.tag, entry.label, smCuePackAsText(entry))}
+                    style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
+                  >
+                    📋 Копировать
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -239,6 +278,19 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                 <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.85 }}>
                   <b>Источник:</b> {guide.source}
                 </div>
+
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    data-ss="sm-cue-pack-copy"
+                    data-copy-id={guide.id}
+                    aria-label={`Скопировать: ${guide.title}`}
+                    onClick={() => void handleCopy(guide.id, guide.title, smCuePackEventGuideAsText(guide))}
+                    style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
+                  >
+                    📋 Копировать
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -257,6 +309,18 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                       <b>Протокол:</b> {g.protocol} · <b>Зона:</b> {g.hrZone}
                     </div>
                     <div style={lineStyle}>{g.note}</div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        data-ss="sm-cue-pack-copy"
+                        data-copy-id={g.id}
+                        aria-label={`Скопировать: ${g.label}`}
+                        onClick={() => void handleCopy(g.id, g.label, smCuePackConditioningGoalAsText(condPack, g.id))}
+                        style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
+                      >
+                        📋 Копировать
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

@@ -721,6 +721,22 @@ export function searchMgEvidence(query: string): MgEvidenceRow[] {
   });
 }
 
+/**
+ * Текст одного пункта методики для копирования: только существующие поля
+ * (title/body/level/source), без новых утверждений. null/undefined → ''.
+ */
+export function mgGuideItemAsText(item: MgGuideItem | null | undefined): string {
+  if (!item) return '';
+  const lines: string[] = [];
+  if (item.title) {
+    const levelText = item.level ? MG_LEVEL_RU[item.level] : '';
+    lines.push(levelText ? `${item.title} [${levelText}]` : String(item.title));
+  }
+  if (item.body) lines.push(String(item.body));
+  if (item.source) lines.push(`Источник: ${item.source}`);
+  return lines.join('\n').trim();
+}
+
 /** Текстовая версия справочника для печати/копирования (с оговоркой о границах). */
 export function methodologyGuideAsText(): string {
   const lines: string[] = [];

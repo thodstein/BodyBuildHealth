@@ -10,6 +10,7 @@ import {
   SM_CUE_PACK,
   SM_CUE_PACK_CAVEAT,
   SM_CUE_PACK_CONDITIONING,
+  SM_CUE_PACK_DISCLAIMER,
   SM_CUE_PACK_EVENT_GUIDES,
   SM_CUE_PACK_EVIDENCE_RU,
   getSmCuePackEntry,
@@ -17,6 +18,9 @@ import {
   searchSmCuePackConditioning,
   searchSmCuePackEventGuides,
   smCuePackAsText,
+  smCuePackConditioningAsText,
+  smCuePackConditioningGoalAsText,
+  smCuePackEventGuideAsText,
 } from '../strength-sport-sm-cue-pack.engine';
 import { SM_CORRECTIVES, SM_ERROR_TAG_RU, SM_TAG_PHASES } from '../strength-sport-sm-corrective.engine';
 import { SM_BIOMECH, type SMWeakPoint } from '../strength-sport-sm-biomechanics.engine';
@@ -243,6 +247,79 @@ describe('SM cue pack: поиск, lookup и текст', () => {
     expect(smCuePackAsText('unknown-tag')).toBe('');
     expect(smCuePackAsText(null)).toBe('');
     expect(smCuePackAsText(undefined)).toBe('');
+  });
+
+  it('smCuePackEventGuideAsText: поля гайда, дисклеймер, детерминизм, null/undefined → пустая строка', () => {
+    const guide = SM_CUE_PACK_EVENT_GUIDES[0];
+    const text = smCuePackEventGuideAsText(guide);
+    expect(text.trim().length).toBeGreaterThan(0);
+    expect(text).toContain(guide.title);
+    expect(text).toContain(guide.id);
+    expect(text).toContain(guide.event);
+    expect(text).toContain(guide.phase);
+    expect(text).toContain(guide.why);
+    expect(text).toContain(guide.cues[0]);
+    expect(text).toContain(guide.mistakes[0]);
+    expect(text).toContain(guide.drills[0]);
+    expect(text).toContain(guide.source);
+    expect(text).toContain(SM_CUE_PACK_DISCLAIMER);
+    expect(text).toContain('не медицинская рекомендация');
+    expect(text).not.toMatch(/PMID|https?:\/\/|doi\.org/i);
+    expect(smCuePackEventGuideAsText(guide)).toBe(text);
+    expect(smCuePackEventGuideAsText(null)).toBe('');
+    expect(smCuePackEventGuideAsText(undefined)).toBe('');
+
+    for (const g of SM_CUE_PACK_EVENT_GUIDES) {
+      const t = smCuePackEventGuideAsText(g);
+      expect(t, g.id).toContain(g.title);
+      expect(t, g.id).toContain(SM_CUE_PACK_DISCLAIMER);
+      expect(t, g.id).not.toMatch(/PMID|https?:\/\/|doi\.org/i);
+      expect(t, g.id).toBe(smCuePackEventGuideAsText(g));
+    }
+  });
+
+  it('smCuePackConditioningAsText/Goal: цели, cue/mistakes/drills/protocol/source, null/undefined безопасно', () => {
+    const pack = SM_CUE_PACK_CONDITIONING;
+    const text = smCuePackConditioningAsText(pack);
+    expect(text.trim().length).toBeGreaterThan(0);
+    expect(text).toContain(pack.title);
+    for (const g of pack.goals) {
+      expect(text, g.id).toContain(g.label);
+      expect(text, g.id).toContain(g.modality);
+      expect(text, g.id).toContain(g.protocol);
+      expect(text, g.id).toContain(g.hrZone);
+      expect(text, g.id).toContain(g.note);
+    }
+    expect(text).toContain(pack.cues[0]);
+    expect(text).toContain(pack.mistakes[0]);
+    expect(text).toContain(pack.drills[0]);
+    expect(text).toContain(pack.source);
+    expect(text).toContain(SM_CUE_PACK_DISCLAIMER);
+    expect(text).not.toMatch(/PMID|https?:\/\/|doi\.org/i);
+    expect(smCuePackConditioningAsText(pack)).toBe(text);
+    expect(smCuePackConditioningAsText(null)).toBe('');
+    expect(smCuePackConditioningAsText(undefined)).toBe('');
+
+    for (const g of pack.goals) {
+      const t = smCuePackConditioningGoalAsText(pack, g.id);
+      expect(t.trim().length, g.id).toBeGreaterThan(0);
+      expect(t, g.id).toContain(g.label);
+      expect(t, g.id).toContain(g.modality);
+      expect(t, g.id).toContain(g.protocol);
+      expect(t, g.id).toContain(g.hrZone);
+      expect(t, g.id).toContain(g.note);
+      expect(t, g.id).toContain(pack.source);
+      expect(t, g.id).toContain(SM_CUE_PACK_DISCLAIMER);
+      expect(t, g.id).not.toMatch(/PMID|https?:\/\/|doi\.org/i);
+      expect(smCuePackConditioningGoalAsText(pack, g.id)).toBe(t);
+      expect(smCuePackConditioningGoalAsText(pack, g.id.toUpperCase()), g.id).toBe(t);
+    }
+    expect(smCuePackConditioningGoalAsText(pack, 'unknown')).toBe('');
+    expect(smCuePackConditioningGoalAsText(pack, '')).toBe('');
+    expect(smCuePackConditioningGoalAsText(pack, null)).toBe('');
+    expect(smCuePackConditioningGoalAsText(pack, undefined)).toBe('');
+    expect(smCuePackConditioningGoalAsText(null, 'alactic')).toBe('');
+    expect(smCuePackConditioningGoalAsText(undefined, null)).toBe('');
   });
 });
 

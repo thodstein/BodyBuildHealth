@@ -13,6 +13,7 @@ import {
   MG_SECTIONS,
   listMgEvidenceRows,
   methodologyGuideAsText,
+  mgGuideItemAsText,
   searchMgEvidence,
   searchMgGuide,
 } from '../strength-sport-methodology-guide.engine';
@@ -243,6 +244,40 @@ describe('methodology guide: текстовая версия', () => {
     expect(text).toContain('Реестр доказательности');
     expect(text).not.toMatch(/https?:\/\//i);
     expect(text).not.toContain('doi.org');
+  });
+});
+
+describe('methodology guide: mgGuideItemAsText (копирование одного пункта)', () => {
+  it('каждый пункт: непустой текст с title/body/source и уровнем из MG_LEVEL_RU при наличии', () => {
+    for (const item of MG_GUIDE_ITEMS) {
+      const text = mgGuideItemAsText(item);
+      expect(text.length, item.id).toBeGreaterThan(0);
+      expect(text, item.id).toContain(item.title);
+      expect(text, item.id).toContain(item.body);
+      expect(text, item.id).toContain(item.source);
+      if (item.level) expect(text, item.id).toContain(MG_LEVEL_RU[item.level]);
+    }
+    const sample = MG_GUIDE_ITEMS.find((i) => i.id === 'attempts-iwf-rules')!;
+    expect(mgGuideItemAsText(sample)).toContain('20-кг правило');
+  });
+
+  it('детерминизм, без PMID-идентификаторов/http/doi.org; null/undefined → пустая строка', () => {
+    for (const item of MG_GUIDE_ITEMS) {
+      const text = mgGuideItemAsText(item);
+      expect(text, item.id).toBe(mgGuideItemAsText(item));
+      // Существующий body пункта evidence-registry упоминает слово «PMID» как термин —
+      // проверяем отсутствие именно идентификаторов (7–8 цифр), а не подстроки.
+      if (item.id === 'evidence-registry') {
+        expect(text, item.id).not.toMatch(/PMID\s*[:#№]?\s*\d/i);
+      } else {
+        expect(text, item.id).not.toMatch(/PMID/i);
+      }
+      expect(text, item.id).not.toMatch(/\b\d{7,8}\b/);
+      expect(text, item.id).not.toMatch(/https?:\/\//i);
+      expect(text, item.id).not.toContain('doi.org');
+    }
+    expect(mgGuideItemAsText(null)).toBe('');
+    expect(mgGuideItemAsText(undefined)).toBe('');
   });
 });
 

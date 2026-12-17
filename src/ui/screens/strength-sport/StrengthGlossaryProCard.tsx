@@ -5,11 +5,14 @@
  * рекомендаций, дозировок и выдуманных нормативов.
  */
 import React from 'react';
-import { ACCENT, INPUT, SectionCard, TEXT_3 } from './StrengthUI';
+import { ACCENT, BTN_SMALL, INPUT, SectionCard, TEXT_3 } from './StrengthUI';
+import { copyText } from './clipboard';
 import {
   GLOSSARY_PRO_CATEGORIES,
   GLOSSARY_PRO_FAQ,
   GLOSSARY_PRO_TERMS,
+  glossaryProFaqAsText,
+  glossaryProTermAsText,
   searchGlossaryPro,
 } from '../../../engines/strength-sport/strength-sport-glossary-pro';
 
@@ -40,6 +43,13 @@ const sourceStyle: React.CSSProperties = {
   overflowWrap: 'anywhere',
 };
 
+const copyBtnStyle: React.CSSProperties = {
+  ...BTN_SMALL,
+  minHeight: 44,
+  background: 'rgba(255,255,255,0.06)',
+  color: '#fff',
+};
+
 export interface StrengthGlossaryProCardProps {
   /** Открыта ли карточка по умолчанию (глоссарий всегда можно свернуть/развернуть). */
   defaultOpen?: boolean;
@@ -47,7 +57,17 @@ export interface StrengthGlossaryProCardProps {
 
 export const StrengthGlossaryProCard: React.FC<StrengthGlossaryProCardProps> = ({ defaultOpen = true }) => {
   const [query, setQuery] = React.useState('');
+  const [copyStatus, setCopyStatus] = React.useState<{ id: string; label: string; ok: boolean } | null>(null);
+  const copySeqRef = React.useRef(0);
   const result = React.useMemo(() => searchGlossaryPro(query), [query]);
+
+  const handleCopy = async (id: string, label: string, text: string) => {
+    const seq = ++copySeqRef.current;
+    const ok = await copyText(text);
+    // Устаревший ответ (быстрый клик A→B) не перетирает свежий статус.
+    if (seq !== copySeqRef.current) return;
+    setCopyStatus({ id, label, ok });
+  };
 
   const groups = GLOSSARY_PRO_CATEGORIES.map((category) => ({
     category,
@@ -67,6 +87,17 @@ export const StrengthGlossaryProCard: React.FC<StrengthGlossaryProCardProps> = (
         summary={`${GLOSSARY_PRO_TERMS.length} терминов · ${GLOSSARY_PRO_FAQ.length} вопросов FAQ`}
       >
         <div style={cardStyle}>
+          {copyStatus && (
+            <span
+              data-ss="glossary-pro-copy-status"
+              data-copy-ok={copyStatus.ok ? 'ok' : 'fail'}
+              role="status"
+              aria-live="polite"
+              style={{ fontSize: 11, color: copyStatus.ok ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
+            >
+              {copyStatus.ok ? `Скопировано: ${copyStatus.label}` : 'Не удалось скопировать — буфер недоступен'}
+            </span>
+          )}
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: TEXT_3 }}>
             Поиск по глоссарию PRO
             <input
@@ -131,6 +162,18 @@ export const StrengthGlossaryProCard: React.FC<StrengthGlossaryProCardProps> = (
                       <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.82 }}>{item.note}</div>
                     )}
                     {item.source && <div style={sourceStyle}>Источник: {item.source}</div>}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        data-ss="glossary-pro-copy"
+                        data-copy-id={item.id}
+                        aria-label={`Скопировать: ${item.term}`}
+                        onClick={() => void handleCopy(item.id, item.term, glossaryProTermAsText(item))}
+                        style={copyBtnStyle}
+                      >
+                        📋 Копировать
+                      </button>
+                    </div>
                   </div>
                 ))}
                 {faq.map((item) => (
@@ -164,6 +207,18 @@ export const StrengthGlossaryProCard: React.FC<StrengthGlossaryProCardProps> = (
                       <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.82 }}>{item.note}</div>
                     )}
                     {item.source && <div style={sourceStyle}>Источник: {item.source}</div>}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        data-ss="glossary-pro-copy"
+                        data-copy-id={item.id}
+                        aria-label={`Скопировать: ${item.question}`}
+                        onClick={() => void handleCopy(item.id, item.question, glossaryProFaqAsText(item))}
+                        style={copyBtnStyle}
+                      >
+                        📋 Копировать
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

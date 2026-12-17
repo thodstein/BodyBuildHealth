@@ -358,3 +358,49 @@ export function comparePlanWeeks(plan: StrengthSportPlan, weekA: number, weekB: 
       : null;
   return { a, b, deltas };
 }
+
+export interface SSWeekCompareActualDeltas {
+  doneSets: number;
+  madeSets: number;
+  donePct: number;
+  madePct: number;
+  tonnageDoneKg: number;
+}
+
+export interface SSWeekCompareActualResult {
+  a: SSWeekProgress | null;
+  b: SSWeekProgress | null;
+  deltas: SSWeekCompareActualDeltas | null;
+}
+
+/**
+ * Сравнение двух недель по ФАКТУ журнала сессий (та же логика, что buildWeekProgress:
+ * фильтр planId + week, дедуп сетов, made, тоннаж). Новых порогов/формул нет.
+ * Несуществующая/невалидная неделя → соответствующая строка null, дельты null.
+ * Неделя есть в плане, но записей в журнале нет → строка с нулями (честный факт «0»).
+ */
+export function comparePlanWeeksActual(
+  plan: StrengthSportPlan,
+  weekA: number,
+  weekB: number,
+  logs: Array<Partial<SSessionSetLog>>,
+): SSWeekCompareActualResult {
+  const progress = buildWeekProgress(plan, logs);
+  const find = (n: number): SSWeekProgress | null => {
+    if (typeof n !== 'number' || !Number.isFinite(n)) return null;
+    return progress.find((p) => p.week === n) ?? null;
+  };
+  const a = find(weekA);
+  const b = find(weekB);
+  const deltas =
+    a && b
+      ? {
+          doneSets: b.doneSets - a.doneSets,
+          madeSets: b.madeSets - a.madeSets,
+          donePct: b.donePct - a.donePct,
+          madePct: b.madePct - a.madePct,
+          tonnageDoneKg: round1(b.tonnageDoneKg - a.tonnageDoneKg),
+        }
+      : null;
+  return { a, b, deltas };
+}

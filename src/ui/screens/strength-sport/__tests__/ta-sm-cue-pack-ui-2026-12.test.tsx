@@ -7,8 +7,8 @@
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { StrengthSmCuePackCard } from '../StrengthSmCuePackCard';
 import {
   SM_CUE_PACK,
@@ -22,6 +22,21 @@ const SOURCE = readFileSync(resolve(__dirname, '..', 'StrengthSmCuePackCard.tsx'
 afterEach(() => {
   cleanup();
 });
+
+function setClipboard(value: unknown) {
+  Object.defineProperty(navigator, 'clipboard', { value, configurable: true });
+}
+
+function restoreClipboard(orig: PropertyDescriptor | undefined) {
+  if (orig) Object.defineProperty(navigator, 'clipboard', orig);
+  else {
+    try {
+      delete (navigator as any).clipboard;
+    } catch {
+      /* noop */
+    }
+  }
+}
 
 function textOf(el: Element | null): string {
   return (el?.textContent || '').replace(/\s+/g, ' ').trim();
@@ -238,5 +253,94 @@ describe('StrengthSmCuePackCard: APK-контракт', () => {
     fireEvent.change(input, { target: { value: 'zzzz' } });
     const empty = container.querySelector('[data-ss="sm-cue-pack-empty"]') as HTMLElement | null;
     expect(empty?.getAttribute('role')).toBe('status');
+  });
+});
+
+describe('StrengthSmCuePackCard: честное копирование', () => {
+  it('теги/гайды/цели кондиции: resolve → «Скопировано: …», reject → ошибка буфера; ≥44px, type=button', async () => {
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    try {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      setClipboard({ writeText });
+      const { container } = render(<StrengthSmCuePackCard />);
+      const copyButtons = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-ss="sm-cue-pack-copy"]'));
+      const expectedCount =
+        SM_CUE_PACK.length + SM_CUE_PACK_EVENT_GUIDES.length + SM_CUE_PACK_CONDITIONING.goals.length;
+      expect(copyButtons.length).toBe(expectedCount);
+      for (const b of copyButtons) {
+        expect(b.getAttribute('type'), b.getAttribute('data-copy-id') || '').toBe('button');
+        expect(parseFloat(b.style.minHeight), b.getAttribute('data-copy-id') || '').toBeGreaterThanOrEqual(44);
+        expect(b.getAttribute('aria-label') || '').toMatch(/^Скопировать: /);
+      }
+
+      const entry = SM_CUE_PACK[0];
+      const tagEl = container.querySelector(`[data-sm-cue-tag="${entry.tag}"]`) as HTMLElement;
+      const tagBtn = tagEl.querySelector('[data-ss="sm-cue-pack-copy"]') as HTMLButtonElement;
+      expect(tagBtn).toBeTruthy();
+      expect(tagBtn.getAttribute('data-copy-id')).toBe(entry.tag);
+      expect(tagBtn.getAttribute('aria-label')).toBe(`Скопировать: ${entry.label}`);
+      fireEvent.click(tagBtn);
+      await waitFor(() => {
+        expect(container.querySelector('[data-ss="sm-cue-pack-copy-status"]')?.textContent).toBe(
+          `Скопировано: ${entry.label}`,
+        );
+      });
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(String(writeText.mock.calls[0][0])).toContain(`Ошибка: ${entry.label}`);
+      expect(String(writeText.mock.calls[0][0])).toContain(`Cue: ${entry.cue}`);
+      let st = container.querySelector('[data-ss="sm-cue-pack-copy-status"]') as HTMLElement;
+      expect(st.getAttribute('role')).toBe('status');
+      expect(st.getAttribute('aria-live')).toBe('polite');
+      expect(st.getAttribute('data-copy-ok')).toBe('ok');
+
+      const guide = SM_CUE_PACK_EVENT_GUIDES[0];
+      const guideEl = container.querySelector(`[data-sm-event-guide-id="${guide.id}"]`) as HTMLElement;
+      const guideBtn = guideEl.querySelector('[data-ss="sm-cue-pack-copy"]') as HTMLButtonElement;
+      expect(guideBtn.getAttribute('data-copy-id')).toBe(guide.id);
+      expect(guideBtn.getAttribute('aria-label')).toBe(`Скопировать: ${guide.title}`);
+      fireEvent.click(guideBtn);
+      await waitFor(() => {
+        expect(container.querySelector('[data-ss="sm-cue-pack-copy-status"]')?.textContent).toBe(
+          `Скопировано: ${guide.title}`,
+        );
+      });
+      const guideText = String(writeText.mock.calls[1][0]);
+      expect(guideText).toContain(guide.title);
+      expect(guideText).toContain(guide.why);
+      expect(guideText).toContain(guide.cues[0]);
+      expect(guideText).toContain(guide.mistakes[0]);
+      expect(guideText).toContain(guide.source);
+
+      const goal = SM_CUE_PACK_CONDITIONING.goals[0];
+      const goalEl = container.querySelector(`[data-sm-cue-cond="${goal.id}"]`) as HTMLElement;
+      const goalBtn = goalEl.querySelector('[data-ss="sm-cue-pack-copy"]') as HTMLButtonElement;
+      expect(goalBtn.getAttribute('data-copy-id')).toBe(goal.id);
+      expect(goalBtn.getAttribute('aria-label')).toBe(`Скопировать: ${goal.label}`);
+      fireEvent.click(goalBtn);
+      await waitFor(() => {
+        expect(container.querySelector('[data-ss="sm-cue-pack-copy-status"]')?.textContent).toBe(
+          `Скопировано: ${goal.label}`,
+        );
+      });
+      const goalText = String(writeText.mock.calls[2][0]);
+      expect(goalText).toContain(goal.label);
+      expect(goalText).toContain(goal.modality);
+      expect(goalText).toContain(goal.protocol);
+      expect(goalText).toContain(goal.hrZone);
+      expect(goalText).toContain(SM_CUE_PACK_CONDITIONING.source);
+
+      setClipboard({ writeText: vi.fn().mockRejectedValue(new Error('denied')) });
+      fireEvent.click(goalBtn);
+      await waitFor(() => {
+        expect(container.querySelector('[data-ss="sm-cue-pack-copy-status"]')?.textContent).toBe(
+          'Не удалось скопировать — буфер недоступен',
+        );
+      });
+      st = container.querySelector('[data-ss="sm-cue-pack-copy-status"]') as HTMLElement;
+      expect(st.getAttribute('data-copy-ok')).toBe('fail');
+      expect(st.getAttribute('role')).toBe('status');
+    } finally {
+      restoreClipboard(orig);
+    }
   });
 });

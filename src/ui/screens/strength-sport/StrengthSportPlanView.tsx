@@ -31,6 +31,15 @@ import {
   moveAnnualBlock,
   updateAnnualBlockWeeks,
   removeAnnualBlock,
+  canRedoAnnualHistory,
+  canUndoAnnualHistory,
+  cloneAnnualSnapshot,
+  createAnnualHistory,
+  recordAnnualHistory,
+  redoAnnualHistory,
+  undoAnnualHistory,
+  type AnnualSS,
+  type AnnualSSHistory,
 } from '../../../engines/strength-sport/strength-sport-annual';
 import { basePmFor, basePmFallbackKey, SS_EX_META } from '../../../engines/strength-sport/strength-sport-pool.engine';
 import { isBodyweightExerciseSS } from '../../../engines/strength-sport/strength-sport-load-model';
@@ -48,6 +57,7 @@ import {
   canUndoPlanHistory,
   clonePlanSnapshot,
   comparePlanWeeks,
+  comparePlanWeeksActual,
   createPlanHistory,
   planStartDateIso,
   recordPlanHistory,
@@ -198,7 +208,8 @@ type Props = {
   onUpdatePlan?: (next: StrengthSportPlan) => boolean | void;
   onMedleyChange: (id: string, patch: { distanceM?: number; timeCapS?: number }) => void;
   annual: any;
-  onAnnualChange: (ann: any) => void;
+  /** Волна 9: false — родитель отказал (квота/хранилище), правка не применена. */
+  onAnnualChange: (ann: any) => boolean | void;
   annualCycleSel: string[] | null;
   onAnnualCycleSel: React.Dispatch<React.SetStateAction<string[] | null>>;
   rankedCycles: { cycle: { meta: { id: string; title: string } }; blocked?: string }[];
@@ -336,6 +347,99 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     setHistoryMsg('↷ Правка повторена');
   };
 
+  /** Волна 9: история правок годового плана (undo/redo) — та же семантика, что у плана. */
+  const [annualHistory, setAnnualHistoryState] = React.useState<AnnualSSHistory>(() => createAnnualHistory());
+  const annualHistoryRef = React.useRef<AnnualSSHistory>(annualHistory);
+  const setAnnualHistory = (next: AnnualSSHistory) => {
+    annualHistoryRef.current = next;
+    setAnnualHistoryState(next);
+  };
+  const [annualMsg, setAnnualMsg] = React.useState('');
+  /** Очередь «до/после» коммитов годового редактора: history пишется только
+   *  если пришедший annual совпал с ожидаемым «после» (отказ родителя/внешнее
+   *  изменение → снимок отбрасывается, устаревшие снимки в историю не попадают). */
+  const pendingAnnualQueueRef = React.useRef<Array<{ before: AnnualSS; after: AnnualSS }>>([]);
+  const lastAnnualRef = React.useRef<any>(annual ?? null);
+  const lastAnnualIdRef = React.useRef<string | null>(annual?.id ?? null);
+
+  React.useEffect(() => {
+    const cur = annual ?? null;
+    const curId = cur?.id ?? null;
+    if (lastAnnualIdRef.current !== curId) {
+      lastAnnualIdRef.current = curId;
+      lastAnnualRef.current = cur;
+      pendingAnnualQueueRef.current = [];
+      const reset = createAnnualHistory();
+      annualHistoryRef.current = reset;
+      setAnnualHistoryState(reset);
+      setAnnualMsg('');
+      return;
+    }
+    const queue = pendingAnnualQueueRef.current;
+    pendingAnnualQueueRef.current = [];
+    if (queue.length && lastAnnualRef.current !== cur) {
+      const curJson = JSON.stringify(cur);
+      let matched = -1;
+      for (let i = 0; i < queue.length; i++) {
+        if (JSON.stringify(queue[i].after) === curJson) matched = i;
+      }
+      if (matched >= 0) {
+        let hist = annualHistoryRef.current;
+        let prevAfter = '';
+        for (let i = 0; i <= matched; i++) {
+          const beforeJson = JSON.stringify(queue[i].before);
+          if (i > 0 && beforeJson !== prevAfter) break;
+          if (beforeJson !== JSON.stringify(queue[i].after)) hist = recordAnnualHistory(hist, queue[i].before);
+          prevAfter = JSON.stringify(queue[i].after);
+        }
+        annualHistoryRef.current = hist;
+        setAnnualHistoryState(hist);
+      }
+    }
+    lastAnnualRef.current = cur;
+  }, [annual]);
+
+  const commitAnnualChange = (next: AnnualSS | null): boolean => {
+    if (!next) return false;
+    const before = annual && typeof annual === 'object' ? cloneAnnualSnapshot(annual as AnnualSS) : null;
+    const entry = before ? { before, after: cloneAnnualSnapshot(next) } : null;
+    if (entry) pendingAnnualQueueRef.current.push(entry);
+    const res = onAnnualChange(next);
+    if (res === false) {
+      if (entry) {
+        const q = pendingAnnualQueueRef.current;
+        const i = q.lastIndexOf(entry);
+        if (i >= 0) q.splice(i, 1);
+      }
+      setAnnualMsg('⚠ Правка не сохранена');
+      return false;
+    }
+    return true;
+  };
+  const annualCanUndo = canUndoAnnualHistory(annualHistory);
+  const annualCanRedo = canRedoAnnualHistory(annualHistory);
+  const applyAnnualHistoryStep = (kind: 'undo' | 'redo') => {
+    if (!annual) return;
+    const res =
+      kind === 'undo'
+        ? undoAnnualHistory(annualHistoryRef.current, annual as AnnualSS)
+        : redoAnnualHistory(annualHistoryRef.current, annual as AnnualSS);
+    if (!res.annual) return;
+    pendingAnnualQueueRef.current = [];
+    const applied = onAnnualChange(res.annual);
+    if (applied === false) {
+      // Родитель отказал (квота/хранилище): историю не двигаем, success-тост не показываем.
+      setAnnualMsg('⚠ Правка не сохранена');
+      return;
+    }
+    setAnnualHistory(res.state);
+    const msg = kind === 'undo' ? '↶ Годовая правка отменена' : '↷ Годовая правка повторена';
+    setAnnualMsg(msg);
+    doMsg(msg, 1800);
+  };
+  const handleAnnualUndo = () => applyAnnualHistoryStep('undo');
+  const handleAnnualRedo = () => applyAnnualHistoryStep('redo');
+
   const handleShiftDates = (days: number) => {
     const next = shiftPlanDates(plan, days);
     if (!next) {
@@ -410,6 +514,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   const weekCompare = React.useMemo(
     () => comparePlanWeeks(plan, Number(compareA), Number(compareB)),
     [plan, compareA, compareB],
+  );
+  const weekCompareActual = React.useMemo(
+    () => comparePlanWeeksActual(plan, Number(compareA), Number(compareB), sessionLogs),
+    [plan, compareA, compareB, sessionLogs],
   );
   /** Раскрытие дней/упражнений — как в ББ-плане: по умолчанию всё открыто. */
   const [collapsedDays, setCollapsedDays] = React.useState<Set<string>>(new Set());
@@ -2204,7 +2312,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
         <SectionCard
           icon="⚖️"
           title="Сравнение недель"
-          subtitle="Сеты · тоннаж · топ-вес по workSets"
+          subtitle="Сеты · тоннаж · топ-вес по workSets + факт журнала"
           collapsible
           defaultOpen
           summary={
@@ -2274,6 +2382,49 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   <span>{weekCompare.b.topWeightKg} кг</span>
                   <span>{signedDelta(weekCompare.deltas.topWeightKg)} кг</span>
                 </div>
+                <div
+                  data-ss="compare-actual"
+                  style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}
+                >
+                  <div style={{ fontSize: 11, fontWeight: 700, color: TEXT_3 }}>Факт по журналу</div>
+                  {weekCompareActual.a &&
+                  weekCompareActual.b &&
+                  weekCompareActual.deltas &&
+                  (weekCompareActual.a.doneSets > 0 || weekCompareActual.b.doneSets > 0) ? (
+                    <>
+                      <div data-ss="compare-row" data-metric="actualSets" style={compareRowStyle}>
+                        <span style={{ color: TEXT_3 }}>Сеты факт / план</span>
+                        <span>
+                          {weekCompareActual.a.doneSets}/{weekCompareActual.a.plannedSets}
+                        </span>
+                        <span>
+                          {weekCompareActual.b.doneSets}/{weekCompareActual.b.plannedSets}
+                        </span>
+                        <span>{signedDelta(weekCompareActual.deltas.doneSets)}</span>
+                      </div>
+                      <div data-ss="compare-row" data-metric="actualMade" style={compareRowStyle}>
+                        <span style={{ color: TEXT_3 }}>Сделано (make)</span>
+                        <span>
+                          {weekCompareActual.a.madeSets} · {weekCompareActual.a.madePct}%
+                        </span>
+                        <span>
+                          {weekCompareActual.b.madeSets} · {weekCompareActual.b.madePct}%
+                        </span>
+                        <span>{signedDelta(weekCompareActual.deltas.madeSets)}</span>
+                      </div>
+                      <div data-ss="compare-row" data-metric="actualTonnage" style={compareRowStyle}>
+                        <span style={{ color: TEXT_3 }}>Тоннаж факт, кг</span>
+                        <span>{weekCompareActual.a.tonnageDoneKg} кг</span>
+                        <span>{weekCompareActual.b.tonnageDoneKg} кг</span>
+                        <span>{signedDelta(weekCompareActual.deltas.tonnageDoneKg)} кг</span>
+                      </div>
+                    </>
+                  ) : (
+                    <div data-ss="compare-actual-empty" style={{ fontSize: 11.5, color: TEXT_3, lineHeight: 1.45 }}>
+                      За эти недели записей в журнале нет — факт появится после отметки подходов в «Тренировке».
+                    </div>
+                  )}
+                </div>
               </div>
             </>
           )}
@@ -2319,6 +2470,43 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 );
               })}
             </div>
+            <div data-ss="annual-history" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <button
+                type="button"
+                data-ss="annual-undo"
+                aria-label="Отменить правку годового плана"
+                disabled={!annualCanUndo}
+                onClick={handleAnnualUndo}
+                style={{
+                  ...BTN_SMALL,
+                  minHeight: 44,
+                  opacity: annualCanUndo ? 1 : 0.45,
+                  cursor: annualCanUndo ? 'pointer' : 'not-allowed',
+                }}
+              >
+                ↶ Отменить правку года
+              </button>
+              <button
+                type="button"
+                data-ss="annual-redo"
+                aria-label="Повторить правку годового плана"
+                disabled={!annualCanRedo}
+                onClick={handleAnnualRedo}
+                style={{
+                  ...BTN_SMALL,
+                  minHeight: 44,
+                  opacity: annualCanRedo ? 1 : 0.45,
+                  cursor: annualCanRedo ? 'pointer' : 'not-allowed',
+                }}
+              >
+                ↷ Повторить
+              </button>
+              {annualMsg && (
+                <span data-ss="annual-history-msg" role="status" style={{ fontSize: 11.5, color: TEXT_2 }}>
+                  {annualMsg}
+                </span>
+              )}
+            </div>
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
               {annual.blocks.map((b: any, idx: number) => {
                 const planWeeksLen = b.plan && Array.isArray(b.plan.weeksData) ? b.plan.weeksData.length : null;
@@ -2347,8 +2535,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       onClick={() => {
                         const n = moveAnnualBlock(annual, idx, idx - 1);
                         if (n) {
-                          onAnnualChange(n);
-                          doMsg(`◀ блок ${idx + 1} → ${idx}`, 1500);
+                          if (commitAnnualChange(n)) doMsg(`◀ блок ${idx + 1} → ${idx}`, 1500);
                         }
                       }}
                       style={{ ...BTN_SMALL, padding: '8px 12px', fontSize: 13, opacity: idx === 0 ? 0.4 : 1 }}
@@ -2362,8 +2549,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       onClick={() => {
                         const n = moveAnnualBlock(annual, idx, idx + 1);
                         if (n) {
-                          onAnnualChange(n);
-                          doMsg(`▶ блок ${idx + 1} → ${idx + 2}`, 1500);
+                          if (commitAnnualChange(n)) doMsg(`▶ блок ${idx + 1} → ${idx + 2}`, 1500);
                         }
                       }}
                       style={{
@@ -2384,8 +2570,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       onClick={() => {
                         const n = updateAnnualBlockWeeks(annual, b.id, b.weeks - 1);
                         if (n) {
-                          onAnnualChange(n);
-                          doMsg(`Блок ${idx + 1}: ${b.weeks} → ${b.weeks - 1} нед`, 1500);
+                          if (commitAnnualChange(n)) doMsg(`Блок ${idx + 1}: ${b.weeks} → ${b.weeks - 1} нед`, 1500);
                         } else doMsg('Блок не изменён (нельзя выйти за недели плана)', 2400);
                       }}
                       style={{
@@ -2406,8 +2591,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       onClick={() => {
                         const n = updateAnnualBlockWeeks(annual, b.id, b.weeks + 1);
                         if (n) {
-                          onAnnualChange(n);
-                          doMsg(`Блок ${idx + 1}: ${b.weeks} → ${b.weeks + 1} нед`, 1500);
+                          if (commitAnnualChange(n)) doMsg(`Блок ${idx + 1}: ${b.weeks} → ${b.weeks + 1} нед`, 1500);
                         } else doMsg('Блок не изменён (нельзя выйти за недели плана)', 2400);
                       }}
                       style={{
@@ -2428,8 +2612,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       onClick={() => {
                         const n = removeAnnualBlock(annual, b.id);
                         if (n) {
-                          onAnnualChange(n);
-                          doMsg(`Блок ${idx + 1} удалён`, 1500);
+                          if (commitAnnualChange(n)) doMsg(`Блок ${idx + 1} удалён`, 1500);
                         } else doMsg('Блок не удалён', 1800);
                       }}
                       style={{

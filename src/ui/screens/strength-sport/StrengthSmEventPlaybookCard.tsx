@@ -4,17 +4,20 @@
  * Показывает все ивенты из SM_EVENT_PLAYBOOK: сетап, шаги, cue, типичные ошибки,
  * прогрессию, безопасность, регламентную оговорку и источник/уровень доказательности.
  * Только kit-контролы и обычный input[type=search] ≥44px; без нативных селектов,
- * чекбоксов, браузерных диалогов, скачиваний и записи в буфер.
+ * чекбоксов, браузерных диалогов, скачиваний и прямой записи в буфер
+ * (копирование — через clipboard.ts).
  */
 import React from 'react';
 import {
   SM_EVENT_PLAYBOOK,
+  formatSmEventPlaybook,
   searchSmEventPlaybook,
   smEventPlaybookEvidenceTag,
   type SmEventPlaybookEntry,
 } from '../../../engines/strength-sport/strength-sport-sm-event-playbook.engine';
 import { evidenceTagText } from '../../../engines/strength-sport/strength-sport-evidence';
-import { Badge, INPUT, SectionCard, TEXT_3 } from './StrengthUI';
+import { Badge, BTN_SMALL, INPUT, SectionCard, TEXT_3 } from './StrengthUI';
+import { copyText } from './clipboard';
 
 export interface StrengthSmEventPlaybookCardProps {
   /** Открыта ли карточка по умолчанию (справочник всегда можно свернуть/развернуть). */
@@ -79,7 +82,13 @@ const ITEM_STYLE: React.CSSProperties = { fontSize: 12.5, color: '#fff', lineHei
 const DISCLAIMER_TEXT =
   'Образовательный методический ориентир, не регламент конкретных соревнований и не медицинская рекомендация; регламент (вес/дистанция/лимит/разворот) задаёт контест.';
 
-function EventEntry({ entry }: { entry: SmEventPlaybookEntry }) {
+function EventEntry({
+  entry,
+  onCopy,
+}: {
+  entry: SmEventPlaybookEntry;
+  onCopy: (id: string, label: string, text: string) => void;
+}) {
   return (
     <article data-sm-event-id={entry.id} data-sm-event-kind={entry.eventClass} style={entryStyle}>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -153,13 +162,36 @@ function EventEntry({ entry }: { entry: SmEventPlaybookEntry }) {
       <div data-sm-event-source style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.45 }}>
         источник: {evidenceTagText(smEventPlaybookEvidenceTag(entry))}
       </div>
+
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <button
+          type="button"
+          data-ss="sm-event-book-copy"
+          data-copy-id={entry.id}
+          aria-label={`Скопировать: ${entry.label}`}
+          onClick={() => onCopy(entry.id, entry.label, formatSmEventPlaybook(entry))}
+          style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
+        >
+          📋 Копировать
+        </button>
+      </div>
     </article>
   );
 }
 
 export const StrengthSmEventPlaybookCard: React.FC<StrengthSmEventPlaybookCardProps> = ({ defaultOpen = true }) => {
   const [query, setQuery] = React.useState('');
+  const [copyStatus, setCopyStatus] = React.useState<{ id: string; label: string; ok: boolean } | null>(null);
+  const copySeqRef = React.useRef(0);
   const normalizedQuery = normalizeQuery(query);
+
+  const handleCopy = async (id: string, label: string, text: string) => {
+    const seq = ++copySeqRef.current;
+    const ok = text ? await copyText(text) : false;
+    // Устаревший ответ (быстрый клик A→B) не перетирает свежий статус.
+    if (seq !== copySeqRef.current) return;
+    setCopyStatus({ id, label, ok });
+  };
 
   const entries: readonly SmEventPlaybookEntry[] = React.useMemo(
     () => (normalizedQuery ? searchSmEventPlaybook(query, { limit: SM_EVENT_PLAYBOOK.length }) : SM_EVENT_PLAYBOOK),
@@ -201,6 +233,18 @@ export const StrengthSmEventPlaybookCard: React.FC<StrengthSmEventPlaybookCardPr
             Показано {entries.length} из {SM_EVENT_PLAYBOOK.length} ивентов
           </div>
 
+          {copyStatus && (
+            <span
+              data-ss="sm-event-book-copy-status"
+              data-copy-ok={copyStatus.ok ? 'ok' : 'fail'}
+              role="status"
+              aria-live="polite"
+              style={{ fontSize: 11, color: copyStatus.ok ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
+            >
+              {copyStatus.ok ? `Скопировано: ${copyStatus.label}` : 'Не удалось скопировать — буфер недоступен'}
+            </span>
+          )}
+
           {entries.length === 0 && (
             <div data-ss="sm-event-book-empty" role="status" style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}>
               Ничего не найдено — попробуйте другое название ивента.
@@ -208,7 +252,7 @@ export const StrengthSmEventPlaybookCard: React.FC<StrengthSmEventPlaybookCardPr
           )}
 
           {entries.map((entry) => (
-            <EventEntry key={entry.id} entry={entry} />
+            <EventEntry key={entry.id} entry={entry} onCopy={(id, label, text) => void handleCopy(id, label, text)} />
           ))}
 
           <div

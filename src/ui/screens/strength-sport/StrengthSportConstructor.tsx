@@ -5880,20 +5880,23 @@ export const StrengthSportConstructor: React.FC = () => {
             onMedleyChange={handleMedleyChange}
             annual={annual}
             onAnnualChange={(ann) => {
+              // Контракт false: при отказе хранилища состояние/история PlanView не двигаются,
+              // success-тост не перетирает предупреждение о квоте.
               if (!annualSavedNow(ann)) {
                 setMsg('⚠ Год не сохранён — нет места в хранилище (изменение пропадёт при перезагрузке)');
                 clearMsgLater(3600);
-              } else {
-                // Правки года (недели/удаление блока) синкаем в общий год, а не только метаданные.
+                return false;
+              }
+              // Правки года (недели/удаление блока) синкаем в общий год, а не только метаданные.
+              try {
+                syncStrengthAnnualToGeneral(ann);
+              } catch (e) {
                 try {
-                  syncStrengthAnnualToGeneral(ann);
-                } catch (e) {
-                  try {
-                    console.warn('[SS annual sync]', e);
-                  } catch {}
-                }
+                  console.warn('[SS annual sync]', e);
+                } catch {}
               }
               setAnnual(ann);
+              return true;
             }}
             annualCycleSel={annualCycleSel}
             onAnnualCycleSel={setAnnualCycleSel}

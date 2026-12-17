@@ -7,13 +7,15 @@
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { StrengthGlossaryProCard } from '../StrengthGlossaryProCard';
 import {
   GLOSSARY_PRO_CATEGORIES,
   GLOSSARY_PRO_FAQ,
   GLOSSARY_PRO_TERMS,
+  glossaryProFaqAsText,
+  glossaryProTermAsText,
 } from '../../../../engines/strength-sport/strength-sport-glossary-pro';
 
 const SOURCE = readFileSync(resolve(__dirname, '..', 'StrengthGlossaryProCard.tsx'), 'utf8');
@@ -21,6 +23,21 @@ const SOURCE = readFileSync(resolve(__dirname, '..', 'StrengthGlossaryProCard.ts
 afterEach(() => {
   cleanup();
 });
+
+function setClipboard(value: unknown) {
+  Object.defineProperty(navigator, 'clipboard', { value, configurable: true });
+}
+
+function restoreClipboard(orig: PropertyDescriptor | undefined) {
+  if (orig) Object.defineProperty(navigator, 'clipboard', orig);
+  else {
+    try {
+      delete (navigator as any).clipboard;
+    } catch {
+      /* noop */
+    }
+  }
+}
 
 function textOf(el: Element | null): string {
   return (el?.textContent || '').replace(/\s+/g, ' ').trim();
@@ -215,5 +232,98 @@ describe('StrengthGlossaryProCard: APK-контракт', () => {
 
     fireEvent.change(input, { target: { value: 'zzzz-нет-такого' } });
     expect(container.querySelector('[data-ss="glossary-pro-empty"]')?.getAttribute('role')).toBe('status');
+  });
+});
+
+describe('StrengthGlossaryProCard: честное копирование терминов и FAQ', () => {
+  it('у каждого термина/FAQ кнопка copy type=button ≥44px; resolve → статус «Скопировано: …» и текст записи', async () => {
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    try {
+      setClipboard({ writeText });
+      const { container } = render(<StrengthGlossaryProCard />);
+      const buttons = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-ss="glossary-pro-copy"]'));
+      expect(buttons).toHaveLength(GLOSSARY_PRO_TERMS.length + GLOSSARY_PRO_FAQ.length);
+
+      for (const term of GLOSSARY_PRO_TERMS) {
+        const btn = container.querySelector(
+          `[data-glossary-pro-term="${term.id}"] [data-ss="glossary-pro-copy"]`,
+        ) as HTMLButtonElement | null;
+        expect(btn, term.id).toBeTruthy();
+        expect(btn!.getAttribute('type')).toBe('button');
+        expect(btn!.getAttribute('data-copy-id')).toBe(term.id);
+        expect(btn!.getAttribute('aria-label')).toBe(`Скопировать: ${term.term}`);
+        expect(parseFloat(btn!.style.minHeight || '0'), term.id).toBeGreaterThanOrEqual(44);
+      }
+      for (const faq of GLOSSARY_PRO_FAQ) {
+        const btn = container.querySelector(
+          `[data-glossary-pro-faq="${faq.id}"] [data-ss="glossary-pro-copy"]`,
+        ) as HTMLButtonElement | null;
+        expect(btn, faq.id).toBeTruthy();
+        expect(btn!.getAttribute('type')).toBe('button');
+        expect(btn!.getAttribute('data-copy-id')).toBe(faq.id);
+        expect(btn!.getAttribute('aria-label')).toBe(`Скопировать: ${faq.question}`);
+        expect(parseFloat(btn!.style.minHeight || '0'), faq.id).toBeGreaterThanOrEqual(44);
+      }
+
+      const term = GLOSSARY_PRO_TERMS.find((t) => t.id === 'rules_20kg')!;
+      fireEvent.click(
+        container.querySelector(
+          '[data-glossary-pro-term="rules_20kg"] [data-ss="glossary-pro-copy"]',
+        ) as HTMLButtonElement,
+      );
+      await waitFor(() => {
+        const status = container.querySelector('[data-ss="glossary-pro-copy-status"]');
+        expect(status?.textContent).toBe(`Скопировано: ${term.term}`);
+      });
+      let status = container.querySelector('[data-ss="glossary-pro-copy-status"]') as HTMLElement;
+      expect(status.getAttribute('role')).toBe('status');
+      expect(status.getAttribute('aria-live')).toBe('polite');
+      expect(status.getAttribute('data-copy-ok')).toBe('ok');
+      expect(container.querySelectorAll('[data-ss="glossary-pro-copy-status"]')).toHaveLength(1);
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(writeText.mock.calls[0][0]).toBe(glossaryProTermAsText(term));
+
+      const faq = GLOSSARY_PRO_FAQ.find((f) => f.id === 'faq_opener_20kg')!;
+      fireEvent.click(
+        container.querySelector(
+          '[data-glossary-pro-faq="faq_opener_20kg"] [data-ss="glossary-pro-copy"]',
+        ) as HTMLButtonElement,
+      );
+      await waitFor(() => {
+        const st = container.querySelector('[data-ss="glossary-pro-copy-status"]');
+        expect(st?.textContent).toBe(`Скопировано: ${faq.question}`);
+      });
+      status = container.querySelector('[data-ss="glossary-pro-copy-status"]') as HTMLElement;
+      expect(status.getAttribute('data-copy-ok')).toBe('ok');
+      expect(container.querySelectorAll('[data-ss="glossary-pro-copy-status"]')).toHaveLength(1);
+      expect(writeText).toHaveBeenCalledTimes(2);
+      expect(writeText.mock.calls[1][0]).toBe(glossaryProFaqAsText(faq));
+    } finally {
+      restoreClipboard(orig);
+    }
+  });
+
+  it('reject → статус «Не удалось скопировать — буфер недоступен» (data-copy-ok=fail)', async () => {
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    try {
+      setClipboard({ writeText: vi.fn().mockRejectedValue(new Error('denied')) });
+      const { container } = render(<StrengthGlossaryProCard />);
+      const btn = container.querySelector(
+        '[data-glossary-pro-faq="faq_robi_bvdg_records"] [data-ss="glossary-pro-copy"]',
+      ) as HTMLButtonElement;
+      fireEvent.click(btn);
+      await waitFor(() => {
+        const status = container.querySelector('[data-ss="glossary-pro-copy-status"]');
+        expect(status?.textContent).toBe('Не удалось скопировать — буфер недоступен');
+      });
+      const status = container.querySelector('[data-ss="glossary-pro-copy-status"]') as HTMLElement;
+      expect(status.getAttribute('role')).toBe('status');
+      expect(status.getAttribute('aria-live')).toBe('polite');
+      expect(status.getAttribute('data-copy-ok')).toBe('fail');
+      expect(container.querySelectorAll('[data-ss="glossary-pro-copy-status"]')).toHaveLength(1);
+    } finally {
+      restoreClipboard(orig);
+    }
   });
 });

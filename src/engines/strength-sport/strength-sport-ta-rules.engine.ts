@@ -509,3 +509,17 @@ export function taRulesAsText(): string {
   }
   return lines.join('\n').trimEnd();
 }
+
+/**
+ * Текст одной строки-правила для копирования: только существующие поля строки
+ * (title/body/detail/source/evidence), без новых утверждений. null/undefined → ''.
+ */
+export function taRuleAsText(row: TaRuleRow | null | undefined): string {
+  if (!row) return '';
+  const lines: string[] = [];
+  if (row.title) lines.push(String(row.title));
+  if (row.body) lines.push(String(row.body));
+  if (row.detail) lines.push(String(row.detail));
+  if (row.source) lines.push(`[${taRuleEvidenceLabel(row.evidence)}] Источник: ${row.source}`);
+  return lines.join('\n').trim();
+}

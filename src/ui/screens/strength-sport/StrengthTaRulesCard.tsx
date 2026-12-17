@@ -5,12 +5,14 @@
  * Без hostile-API: kit/обычные button/input, поиск type="search" ≥44px.
  */
 import React from 'react';
-import { ACCENT, INPUT, SectionCard, TEXT_3 } from './StrengthUI';
+import { ACCENT, BTN_SMALL, INPUT, SectionCard, TEXT_3 } from './StrengthUI';
+import { copyText } from './clipboard';
 import {
   TA_RULES_ROWS,
   TA_RULES_SECTIONS,
   TA_RULES_VERSION_NOTE,
   searchTaRules,
+  taRuleAsText,
   taRuleEvidenceLabel,
   type TaRuleRow,
 } from '../../../engines/strength-sport/strength-sport-ta-rules.engine';
@@ -37,6 +39,13 @@ const cardStyle: React.CSSProperties = {
   lineHeight: 1.45,
 };
 
+const copyBtnStyle: React.CSSProperties = {
+  ...BTN_SMALL,
+  minHeight: 44,
+  background: 'rgba(255,255,255,0.06)',
+  color: '#fff',
+};
+
 export interface StrengthTaRulesCardProps {
   /** Открыта ли карточка по умолчанию (её можно свернуть/развернуть). */
   defaultOpen?: boolean;
@@ -44,7 +53,17 @@ export interface StrengthTaRulesCardProps {
 
 export const StrengthTaRulesCard: React.FC<StrengthTaRulesCardProps> = ({ defaultOpen = true }) => {
   const [query, setQuery] = React.useState('');
+  const [copyStatus, setCopyStatus] = React.useState<{ id: string; label: string; ok: boolean } | null>(null);
+  const copySeqRef = React.useRef(0);
   const trimmedQuery = query.trim();
+
+  const handleCopy = async (id: string, label: string, text: string) => {
+    const seq = ++copySeqRef.current;
+    const ok = await copyText(text);
+    // Устаревший ответ (быстрый клик A→B) не перетирает свежий статус.
+    if (seq !== copySeqRef.current) return;
+    setCopyStatus({ id, label, ok });
+  };
 
   const filtered: TaRuleRow[] = React.useMemo(
     () => (trimmedQuery ? searchTaRules(query) : TA_RULES_ROWS),
@@ -74,6 +93,17 @@ export const StrengthTaRulesCard: React.FC<StrengthTaRulesCardProps> = ({ defaul
         summary={`${TA_RULES_ROWS.length} пунктов · ${TA_RULES_SECTIONS.length} разделов`}
       >
         <div style={cardStyle}>
+          {copyStatus && (
+            <span
+              data-ss="ta-rules-pro-copy-status"
+              data-copy-ok={copyStatus.ok ? 'ok' : 'fail'}
+              role="status"
+              aria-live="polite"
+              style={{ fontSize: 11, color: copyStatus.ok ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
+            >
+              {copyStatus.ok ? `Скопировано: ${copyStatus.label}` : 'Не удалось скопировать — буфер недоступен'}
+            </span>
+          )}
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: TEXT_3 }}>
             Поиск по правилам
             <input
@@ -160,6 +190,18 @@ export const StrengthTaRulesCard: React.FC<StrengthTaRulesCardProps> = ({ defaul
                     )}
                     <div data-ta-rule-source style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.4, opacity: 0.78 }}>
                       Источник: {row.source}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        data-ss="ta-rules-pro-copy"
+                        data-copy-id={row.id}
+                        aria-label={`Скопировать: ${row.title}`}
+                        onClick={() => void handleCopy(row.id, row.title, taRuleAsText(row))}
+                        style={copyBtnStyle}
+                      >
+                        📋 Копировать
+                      </button>
                     </div>
                   </div>
                 ))}
