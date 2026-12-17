@@ -156,10 +156,11 @@ import {
   armWearableFreshness,
   armWearableSummary,
   mergeWearableIntoArmReadiness,
+  parseArmWearableImport,
   readArmWearableDaily,
   type ArmWearableDaily,
 } from '../../../engines/arm/arm-wearable.engine';
-import { WEARABLE_UPDATED_EVENT } from '../../../core/health-telemetry-bridge';
+import { WEARABLE_UPDATED_EVENT, saveWearableDaily } from '../../../core/health-telemetry-bridge';
 
 const STORAGE_KEY = 'he_arm_diagnostics_hub_v4';
 
@@ -436,6 +437,9 @@ export const ArmDiagnosticsHub: React.FC = () => {
   const [planNonce, setPlanNonce] = useState(0);
   const [planHistoryNonce, setPlanHistoryNonce] = useState(0);
   const [wearableTick, setWearableTick] = useState(0);
+  // wave 11: импорт CSV/JSON носимого (health-данные — только при согласии ARM)
+  const [wearableImportText, setWearableImportText] = useState('');
+  const [wearableImportMsg, setWearableImportMsg] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
   // Паритет с ТА/стронгом: ⭐ предпочитаемое упражнение коррекции на мёртвую точку.
   // Реально влияет: идёт первым в rankedIds инъекции и в preferredExerciseIds моста.
   const [armPrefCorr, setArmPrefCorrState] = useState<Record<string, string>>(() => {
@@ -657,6 +661,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
     setHasInjectPrev(false);
     setForceHistoryTick((x) => x + 1);
     setBilatTick((x) => x + 1);
+    setWearableImportText('');
+    setWearableImportMsg(null);
   };
   /** Явное согласие: '1' включает запись, '0' фиксирует отказ (переживает reload). */
   const changeConsent = (next: boolean) => {
@@ -3031,6 +3037,83 @@ export const ArmDiagnosticsHub: React.FC = () => {
       setBilatTick((x) => x + 1);
     }
   };
+  /** Wave 11: импорт CSV/JSON носимого в общий ключ he_wearable_daily (только по согласию ARM). */
+  const importArmWearableText = () => {
+    const fail = (text: string) => setWearableImportMsg({ tone: 'warn', text });
+    if (!(consent && armConsentGranted())) {
+      const msg = 'Импорт носимого доступен только при включённом согласии ARM';
+      fail(msg);
+      setToast(msg);
+      setTimeout(() => setToast(''), 3000);
+      return;
+    }
+    const text = wearableImportText.trim();
+    if (!text) {
+      fail('Вставьте CSV или JSON носимого (date,hrv,rhr,sleep,steps)');
+      return;
+    }
+    let res: ReturnType<typeof parseArmWearableImport>;
+    try {
+      res = parseArmWearableImport(text);
+    } catch {
+      res = { ok: false, daily: null, importedDays: [], error: 'Не удалось распознать данные носимого' };
+    }
+    if (!res.ok || !res.daily) {
+      fail(res.error || 'Не удалось распознать данные носимого');
+      return;
+    }
+    const saveFailMsg = 'Не удалось сохранить данные носимого (хранилище недоступно/переполнено)';
+    try {
+      // Wave 11 (reviewer P1): как в BbWearableSyncBar — сохраняем ВСЕ распознанные дни
+      // в историю (по ней считается персональный HRV-baseline), последний — дневной снимок.
+      const rows = Array.isArray(res.importedDays) ? res.importedDays : [];
+      // Снимок истории до записи: saveWearableDaily глотает ошибки хранилища и не
+      // бросает, поэтому частичную запись (история записалась, дневной ключ — нет)
+      // определяем по фактическому изменению he_wearable_history_v1.
+      let histBefore = '';
+      try {
+        histBefore = localStorage.getItem('he_wearable_history_v1') || '';
+      } catch {
+        histBefore = '';
+      }
+      for (const row of rows.slice(0, -1)) saveWearableDaily(row, { appendHistory: true });
+      let saved: ReturnType<typeof saveWearableDaily> = null;
+      try {
+        saved = saveWearableDaily(res.daily, { appendHistory: true });
+      } catch {
+        saved = null;
+      }
+      // saveWearableDaily возвращает исходный payload без syncedAt при сбое —
+      // проверяем и возврат, и фактическую запись дневного ключа.
+      const persisted = readArmWearableDaily();
+      const expectedDate = res.daily.date;
+      const persistedOk =
+        !!saved && !!saved.syncedAt && !!persisted && (!expectedDate || persisted.date === expectedDate);
+      if (!persistedOk) {
+        let historyChanged = false;
+        try {
+          historyChanged = (localStorage.getItem('he_wearable_history_v1') || '') !== histBefore;
+        } catch {
+          historyChanged = false;
+        }
+        fail(historyChanged ? `${saveFailMsg}; часть дней могла остаться в истории` : saveFailMsg);
+        return;
+      }
+    } catch {
+      fail(saveFailMsg);
+      return;
+    }
+    setWearableImportText('');
+    setWearableTick((n) => n + 1);
+    const days = res.importedDays.length;
+    const date = res.daily.date || '—';
+    const source = res.daily.source || '—';
+    const msg = `Импортировано: дней ${days} · дата ${date} · источник ${source}`;
+    setWearableImportMsg({ tone: 'ok', text: msg });
+    setToast(`⌚ ${msg}`);
+    setTimeout(() => setToast(''), 3000);
+  };
+
   const onResetDynamic = () => {
     const s = { fingerKg: '', fingerMs: '', hammerKg: '', hammerMs: '', hookKg: '', hookMs: '', cupKg: '', cupMs: '' };
     setState((prev) => ({ ...prev, ...s }));
@@ -3429,28 +3512,67 @@ export const ArmDiagnosticsHub: React.FC = () => {
               Нужно согласие на локальное хранение замеров: данные носимого (HRV/сон) — health-данные и без согласия не
               читаются.
             </div>
-          ) : !armWearableInfo.available ? (
-            <div className="ad-muted" data-arm="wearable-empty">
-              Нет данных носимого — импорт из Health Connect/Apple Health/Garmin в профиле
-            </div>
           ) : (
             <>
-              <div data-arm="wearable-lines" data-freshness={armWearableInfo.freshness}>
-                {armWearableInfo.lines.map((line, idx) => (
-                  <div key={idx} className={idx === 0 ? undefined : 'ad-muted'}>
-                    {line}
-                  </div>
-                ))}
-              </div>
-              {armWearableInfo.freshness === 'stale' && (
-                <div style={{ marginTop: 8 }}>
-                  <AdBanner tone="warn" hook="wearable-stale">
-                    <div>{ARM_WEARABLE_STALE_NOTE}</div>
-                  </AdBanner>
+              {!armWearableInfo.available ? (
+                <div className="ad-muted" data-arm="wearable-empty">
+                  Нет данных носимого — импорт из Health Connect/Apple Health/Garmin в профиле
                 </div>
+              ) : (
+                <>
+                  <div data-arm="wearable-lines" data-freshness={armWearableInfo.freshness}>
+                    {armWearableInfo.lines.map((line, idx) => (
+                      <div key={idx} className={idx === 0 ? undefined : 'ad-muted'}>
+                        {line}
+                      </div>
+                    ))}
+                  </div>
+                  {armWearableInfo.freshness === 'stale' && (
+                    <div style={{ marginTop: 8 }}>
+                      <AdBanner tone="warn" hook="wearable-stale">
+                        <div>{ARM_WEARABLE_STALE_NOTE}</div>
+                      </AdBanner>
+                    </div>
+                  )}
+                  <div className="ad-muted" data-arm="wearable-note" style={{ marginTop: 6 }}>
+                    {armWearableInfo.note}
+                  </div>
+                </>
               )}
-              <div className="ad-muted" data-arm="wearable-note" style={{ marginTop: 6 }}>
-                {armWearableInfo.note}
+              <div
+                data-arm="wearable-import"
+                style={{ marginTop: 10, paddingTop: 8, borderTop: '1px dashed var(--ad-edge2)' }}
+              >
+                <div className="ad-sec-t" style={{ fontSize: 11 }}>
+                  📥 Импорт
+                </div>
+                <AdField label="CSV или JSON носимого (date,hrv,rhr,sleep,steps)">
+                  <textarea
+                    className="ad-mono"
+                    data-arm="wearable-import-text"
+                    aria-label="Импорт данных носимого (CSV или JSON)"
+                    rows={3}
+                    value={wearableImportText}
+                    onChange={(e) => setWearableImportText(e.target.value)}
+                    placeholder="date,hrv,rhr,sleep,steps / JSON Garmin·Apple Health·Oura·Whoop"
+                  />
+                </AdField>
+                <div style={{ marginTop: 6 }}>
+                  <AdBtn data-arm="wearable-import-btn" onClick={importArmWearableText}>
+                    ⌚ Импортировать носимые
+                  </AdBtn>
+                </div>
+                {wearableImportMsg && (
+                  <div style={{ marginTop: 6 }}>
+                    <AdBanner tone={wearableImportMsg.tone} hook="wearable-import-result">
+                      {wearableImportMsg.text}
+                    </AdBanner>
+                  </div>
+                )}
+                <div className="ad-muted" style={{ marginTop: 6, fontSize: 11, lineHeight: 1.4 }}>
+                  Данные носимого — общий локальный ключ ARM и ББ; импорт и показ в ARM — только при согласии ARM (ББ
+                  читает тот же ключ по своим правилам)
+                </div>
               </div>
             </>
           )}

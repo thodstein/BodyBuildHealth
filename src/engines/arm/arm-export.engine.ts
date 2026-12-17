@@ -1,7 +1,7 @@
 /**
  * arm-export.engine.ts — экспорт арм-плана (print / ics), как bb-export / pl-export.
  */
-import type { ArmPlan } from './arm-types';
+import { ARM_DISCIPLINE_LABEL, type ArmPlan } from './arm-types';
 import type { ArmProSummary } from './arm-pro-integration.engine';
 import { auditArmPlan } from './arm-plan-audit.engine';
 import { parseLocalIsoDate } from '../../core/local-date';
@@ -9,6 +9,9 @@ import { PLATFORM_WR } from './arm-platform.engine';
 import { armExerciseWhy, type ArmExerciseWhy } from './arm-exercise-why';
 import { ARM_METHODOLOGY_PRINCIPLES } from './arm-methodology';
 import { ARM_EXERCISES } from '../../core/exercise-catalog-arm';
+import { ARM_PLAN_SCORE_KEYS, ARM_PLAN_SCORE_LABELS, scoreArmPlan } from './arm-plan-score.engine';
+import { armExerciseQuality } from './arm-exercise-quality';
+import { buildArmRecommendations } from './arm-recommendations.engine';
 
 /** Подпись WR Rolling Thunder из канона PLATFORM_WR (было: зашито 130.5/77.2 — женский устарел). */
 // Подпись WR Rolling Thunder из канона PLATFORM_WR. 28.11.2026: женский 80.0 признан
@@ -408,4 +411,480 @@ export function buildArmPlanCsv(plan: ArmPlan): string {
     }
   }
   return EXCEL_BOM + lines.join('\n') + '\n';
+}
+
+// ── Markdown «отчёт тренера» (wave 11): чистая детерминированная вёрстка ─────
+
+const ARM_COACH_REPORT_DISCLAIMER =
+  'Отчёт сформирован ARM-планировщиком (локально). Оценки SFR/Tier и качества — практика/эвристика репозитория, не медицинская норма; при боли/травме — к врачу. WAF-правила — сверяйте с организаторами.';
+
+const ARM_COACH_REPORT_LEVEL_RU: Record<string, string> = {
+  beginner: 'новичок',
+  intermediate: 'средний',
+  advanced: 'продвинутый',
+  enhanced: 'усиленный',
+};
+
+const ARM_COACH_REPORT_PHASE_RU: Record<string, string> = {
+  accumulation: 'накопление',
+  intensification: 'интенсификация',
+  deload: 'делод',
+  peaking: 'пик',
+};
+
+const ARM_COACH_REPORT_BAND_RU: Record<string, string> = {
+  excellent: 'отлично',
+  good: 'хорошо',
+  fair: 'удовлетворительно',
+  weak: 'слабо',
+};
+
+/** Безопасное чтение поля: битый getter/malformed-объект не должен ронять отчёт. */
+function reportField(obj: any, key: string): any {
+  try {
+    return obj && typeof obj === 'object' ? obj[key] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Строка для markdown-заголовка/пункта: без переводов строк/control-char, с лимитом длины. */
+function mdSafe(value: unknown, maxLen = 160): string {
+  const raw = String(value == null ? '' : value);
+  let flat = '';
+  for (let i = 0; i < raw.length; i++) {
+    const code = raw.charCodeAt(i);
+    if (code === 10 || code === 13 || code === 0x2028 || code === 0x2029 || code < 32 || (code >= 127 && code <= 159)) {
+      flat += ' ';
+    } else {
+      flat += raw[i];
+    }
+  }
+  const s = flat.replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  if (s.length <= maxLen) return s;
+  return `${s.slice(0, Math.max(0, maxLen - 1)).trimEnd()}…`;
+}
+
+function mdUniqueStrings(value: unknown, maxLen = 240, limit = 10): { lines: string[]; extra: number } {
+  const arr = Array.isArray(value) ? value : [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of arr) {
+    const s = mdSafe(raw, maxLen);
+    if (!s || seen.has(s)) continue;
+    seen.add(s);
+    out.push(s);
+  }
+  return { lines: out.slice(0, limit), extra: Math.max(0, out.length - limit) };
+}
+
+function reportWeeks(plan: any): any[] {
+  const raw = reportField(plan, 'weeks');
+  return Array.isArray(raw) ? raw.filter((wk: any) => wk && typeof wk === 'object') : [];
+}
+
+function reportSessions(week: any): any[] {
+  const raw = reportField(week, 'sessions');
+  return Array.isArray(raw) ? raw.filter((s: any) => s && typeof s === 'object') : [];
+}
+
+function reportExercises(session: any): any[] {
+  const raw = reportField(session, 'exercises');
+  return Array.isArray(raw) ? raw.filter((e: any) => e && typeof e === 'object') : [];
+}
+
+/**
+ * Markdown-отчёт тренера по ARM-плану (RU): сводка, оценка/валидация, аудит
+ * покрытия, недели с упражнениями и рекомендации. Только существующие движки
+ * (scoreArmPlan / auditArmPlan / armExerciseQuality / buildArmRecommendations),
+ * без новых медицинских чисел и без системного времени — детерминированный
+ * чистый форматтер. Битый/null план → минимальный валидный markdown без throw.
+ */
+export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; athleteName?: string } | null): string {
+  const p = plan && typeof plan === 'object' ? plan : null;
+  const weeks = reportWeeks(p);
+  const patternRaw = reportField(p, 'pattern');
+  const pattern = patternRaw && typeof patternRaw === 'object' ? patternRaw : null;
+  const patternName = mdSafe(reportField(pattern, 'name'), 120);
+  const patternId = mdSafe(reportField(pattern, 'id'), 80);
+  const optsObj = opts && typeof opts === 'object' ? opts : null;
+  const todayIso = mdSafe(optsObj?.todayIso, 40);
+  const athleteName = mdSafe(optsObj?.athleteName, 80);
+
+  const out: string[] = [];
+  const pushFooter = () => {
+    out.push('');
+    out.push('---');
+    out.push('');
+    out.push(ARM_COACH_REPORT_DISCLAIMER);
+  };
+
+  if (!p || weeks.length === 0) {
+    out.push(`# ARM-план: ${patternName || 'не передан'}`);
+    out.push('');
+    out.push('План не передан/не собран — нет недель для отчёта.');
+    pushFooter();
+    return `${out.join('\n')}\n`;
+  }
+
+  const snapRaw = reportField(p, 'inputSnapshot');
+  const snap = snapRaw && typeof snapRaw === 'object' ? snapRaw : null;
+  const disciplineRaw = mdSafe(reportField(p, 'discipline'), 40) || mdSafe(reportField(snap, 'discipline'), 40);
+  const disciplineLabel = disciplineRaw
+    ? ARM_DISCIPLINE_LABEL[disciplineRaw as keyof typeof ARM_DISCIPLINE_LABEL] || disciplineRaw
+    : '—';
+  const levelRaw = mdSafe(reportField(p, 'level'), 40) || mdSafe(reportField(snap, 'level'), 40);
+  const levelRu = ARM_COACH_REPORT_LEVEL_RU[levelRaw.toLowerCase()];
+  const levelLabel = levelRaw ? (levelRu ? `${levelRu} (${levelRaw})` : levelRaw) : '—';
+
+  out.push(`# ARM-план: ${patternName || patternId || '—'}`);
+  out.push('');
+  const metaParts = [`**Дисциплина:** ${disciplineLabel}`, `**Уровень:** ${levelLabel}`, `**Недель:** ${weeks.length}`];
+  if (athleteName) metaParts.push(`**Атлет:** ${athleteName}`);
+  if (todayIso) metaParts.push(`**Дата:** ${todayIso}`);
+  out.push(metaParts.join(' · '));
+
+  // ── Сводка ────────────────────────────────────────────────────────────────
+  const weekStats = weeks.map((wk) => {
+    const sessions = reportSessions(wk);
+    let exercises = 0;
+    let sets = 0;
+    for (const sess of sessions) {
+      const exs = reportExercises(sess);
+      exercises += exs.length;
+      for (const ex of exs) {
+        const n = Number(reportField(ex, 'sets'));
+        if (Number.isFinite(n) && n > 0) sets += n;
+      }
+    }
+    return { sessions: sessions.length, exercises, sets };
+  });
+  const totalSessions = weekStats.reduce((a, w) => a + w.sessions, 0);
+  const totalExercises = weekStats.reduce((a, w) => a + w.exercises, 0);
+  const totalSets = weekStats.reduce((a, w) => a + w.sets, 0);
+  const avgSessions = Math.round((totalSessions / weeks.length) * 10) / 10;
+
+  out.push('');
+  out.push('## Сводка');
+  out.push('');
+  out.push(`- Паттерн: ${patternName || '—'}${patternId ? ` (${patternId})` : ''}`);
+  out.push(
+    `- Недель: ${weeks.length} · сессий всего: ${totalSessions} · сессий/нед: ${avgSessions} (первая неделя: ${weekStats[0]?.sessions ?? 0})`,
+  );
+  out.push(`- Упражнений: ${totalExercises} · сетов всего: ${totalSets}`);
+
+  const rationaleRaw = reportField(p, 'rationale');
+  const rationaleAll = Array.isArray(rationaleRaw) ? rationaleRaw.map((r: any) => mdSafe(r, 260)).filter(Boolean) : [];
+  const rationale = rationaleAll.slice(0, 6);
+  if (rationale.length) {
+    out.push('- Рационал:');
+    for (const line of rationale) out.push(`  - ${line}`);
+    if (rationaleAll.length > rationale.length) out.push(`  - … ещё ${rationaleAll.length - rationale.length} строк`);
+  } else {
+    out.push('- Рационал: — (нет данных)');
+  }
+
+  // ── Качество и безопасность ───────────────────────────────────────────────
+  out.push('');
+  out.push('## Качество и безопасность');
+  out.push('');
+  let score: ReturnType<typeof scoreArmPlan> | null = null;
+  try {
+    score = scoreArmPlan(p);
+  } catch {
+    score = null;
+  }
+  if (score) {
+    const bandRu = ARM_COACH_REPORT_BAND_RU[score.band] || score.band;
+    out.push(`- Оценка: **${score.score}/100** — ${bandRu} (${score.band})`);
+    const subRows = ARM_PLAN_SCORE_KEYS.map((key, idx) => ({
+      key,
+      idx,
+      sub: score?.subscores?.[key] || null,
+    }));
+    const ranked = subRows
+      .filter((row) => !!row.sub && Number.isFinite(Number(row.sub.max)) && Number(row.sub.max) > 0)
+      .sort((a, b) => {
+        const ra = a.sub && a.sub.max > 0 ? a.sub.score / a.sub.max : 1;
+        const rb = b.sub && b.sub.max > 0 ? b.sub.score / b.sub.max : 1;
+        return ra - rb || a.idx - b.idx;
+      })
+      .slice(0, 5);
+    for (const row of ranked) {
+      if (!row.sub) continue;
+      const label = mdSafe(ARM_PLAN_SCORE_LABELS[row.key] || row.key, 80);
+      const note = mdSafe(row.sub.notes?.[0], 180);
+      out.push(`- ${label}: ${row.sub.score}/${row.sub.max}${note ? ` — ${note}` : ''}`);
+    }
+    const weekly = Array.isArray(score.weekly) ? score.weekly : [];
+    if (weekly.length) {
+      out.push('');
+      out.push('**Недели (сеты/флаги):**');
+      for (const w of weekly) {
+        const flags = Array.isArray(w?.flags) ? w.flags.map((f) => mdSafe(f, 120)).filter(Boolean) : [];
+        out.push(
+          `- Н${mdSafe(w?.week, 10) || '?'} · ${Number(w?.sets) || 0} сетов · ${flags.length ? flags.join('; ') : 'без флагов'}`,
+        );
+      }
+    }
+    out.push('');
+    out.push('_Оценка — эвристика репозитория, не медицинская норма._');
+  } else {
+    out.push('- Оценка: нет данных (scoreArmPlan недоступен).');
+    out.push('');
+    out.push('_Оценка — эвристика репозитория, не медицинская норма._');
+  }
+
+  out.push('');
+  out.push('**Валидация:**');
+  const valRaw = reportField(p, 'validation');
+  const val = valRaw && typeof valRaw === 'object' ? valRaw : null;
+  if (!val) {
+    out.push('- Нет данных валидации.');
+  } else {
+    const errorsArr = reportField(val, 'errors');
+    const blockedArr = reportField(val, 'blocked');
+    const warningsArr = reportField(val, 'warnings');
+    const errorsList = mdUniqueStrings(errorsArr, 240, 10);
+    const blockedList = mdUniqueStrings(blockedArr, 240, 10);
+    const warningsList = mdUniqueStrings(warningsArr, 240, 10);
+    const valid = reportField(val, 'valid');
+    const status =
+      mdSafe(reportField(val, 'status'), 30) || (valid === true ? 'ok' : valid === false ? 'invalid' : '—');
+    out.push(
+      `- Статус: ${status} · ошибки: ${Array.isArray(errorsArr) ? errorsArr.length : 0} · блокировки: ${Array.isArray(blockedArr) ? blockedArr.length : 0} · предупреждения: ${Array.isArray(warningsArr) ? warningsArr.length : 0}`,
+    );
+    for (const line of errorsList.lines) out.push(`  - ошибка: ${line}`);
+    if (errorsList.extra) out.push(`  - … ещё ${errorsList.extra} ошибок`);
+    for (const line of blockedList.lines) out.push(`  - блокировка: ${line}`);
+    if (blockedList.extra) out.push(`  - … ещё ${blockedList.extra} блокировок`);
+    for (const line of warningsList.lines) out.push(`  - предупреждение: ${line}`);
+    if (warningsList.extra) out.push(`  - … ещё ${warningsList.extra} предупреждений`);
+  }
+  let blockReasons: string[] = [];
+  try {
+    blockReasons = armPlanExportBlockReasons(p);
+  } catch {
+    blockReasons = [];
+  }
+  if (blockReasons.length) {
+    out.push('');
+    out.push('**Экспорт заблокирован:**');
+    for (const reason of blockReasons.slice(0, 10)) out.push(`- ${mdSafe(reason, 240)}`);
+    if (blockReasons.length > 10) out.push(`- … ещё ${blockReasons.length - 10}`);
+  }
+
+  // ── Аудит покрытия ────────────────────────────────────────────────────────
+  out.push('');
+  out.push('## Аудит покрытия');
+  out.push('');
+  let audit: any = null;
+  try {
+    audit = auditArmPlan(p);
+  } catch {
+    audit = null;
+  }
+  if (!audit) {
+    out.push('Нет данных аудита — план не передан или аудит недоступен.');
+  } else {
+    const covered = Array.isArray(audit.covered) ? audit.covered : [];
+    const missingArr = Array.isArray(audit.missing) ? audit.missing : null;
+    const missing = missingArr ? missingArr.map((m: any) => mdSafe(m, 80)).filter(Boolean) : [];
+    const totalPoints = covered.length + (missingArr ? missingArr.length : 0);
+    const pct = Number.isFinite(Number(audit.coveragePct)) ? Number(audit.coveragePct) : 0;
+    out.push(`- Покрытие: ${covered.length}/${totalPoints} (${pct}%)`);
+    if (missingArr) {
+      out.push(`- Не покрыты: ${missing.length ? missing.join(', ') : 'нет'}`);
+    }
+    if (Array.isArray(audit.duplicates)) {
+      const dup = audit.duplicates.map((m: any) => mdSafe(m, 80)).filter(Boolean);
+      out.push(`- Дубли в неделе 1: ${dup.length ? dup.join(', ') : 'нет'}`);
+    }
+  }
+
+  // ── Недели ────────────────────────────────────────────────────────────────
+  out.push('');
+  out.push('## Недели');
+  weeks.forEach((wk, idx) => {
+    const wNoRaw = Number(reportField(wk, 'week'));
+    const wNo = Number.isFinite(wNoRaw) && wNoRaw > 0 ? Math.round(wNoRaw) : idx + 1;
+    const phaseRaw = mdSafe(reportField(wk, 'phase'), 40);
+    const phaseLabel = ARM_COACH_REPORT_PHASE_RU[phaseRaw.toLowerCase()] || phaseRaw;
+    const tags: string[] = [];
+    if (phaseLabel) tags.push(phaseLabel);
+    if (reportField(wk, 'deload') === true && phaseLabel !== 'делод') tags.push('делод');
+    if (reportField(wk, 'taper') === true) tags.push('тейпер');
+    const peak = reportField(wk, 'peak');
+    if (peak && typeof peak === 'object') {
+      const pr = mdSafe(reportField(peak, 'priority'), 4);
+      const pn = mdSafe(reportField(peak, 'name'), 80);
+      tags.push(`старт ${pr || '?'}${pn ? ` «${pn}»` : ''}`);
+    }
+    const blockRaw = mdSafe(reportField(wk, 'block'), 120);
+    if (blockRaw) tags.push(`блок: ${blockRaw}`);
+    const tableKind = mdSafe(reportField(wk, 'tableKind'), 40);
+    if (tableKind) tags.push(`стол: ${tableKind}`);
+
+    out.push('');
+    out.push(`### Неделя ${wNo}${tags.length ? ` — ${tags.join(' · ')}` : ''}`);
+    const note = mdSafe(reportField(wk, 'note'), 240);
+    if (note) out.push(`_Заметка: ${note}_`);
+    const sessions = reportSessions(wk);
+    if (!sessions.length) {
+      out.push('');
+      out.push('- нет сессий');
+      return;
+    }
+    out.push('');
+    for (const sess of sessions) {
+      const dayRaw = Number(reportField(sess, 'day'));
+      const sessTag =
+        mdSafe(reportField(sess, 'sessionTag'), 60) || `День ${Number.isFinite(dayRaw) && dayRaw > 0 ? dayRaw : '?'}`;
+      const character = mdSafe(reportField(sess, 'character'), 30);
+      const sessLabel = character ? `${sessTag} (${character})` : sessTag;
+      const exs = reportExercises(sess);
+      if (!exs.length) {
+        out.push(`- ${sessLabel}: — (упражнений нет)`);
+        continue;
+      }
+      for (const ex of exs) {
+        const exName = mdSafe(reportField(ex, 'name'), 140) || '—';
+        const setsRaw = Number(reportField(ex, 'sets'));
+        const sets = Number.isFinite(setsRaw) ? Math.round(setsRaw) : 0;
+        const repsRaw = reportField(ex, 'repsRange');
+        const rMin = Array.isArray(repsRaw) ? Number(repsRaw[0]) : NaN;
+        const rMax = Array.isArray(repsRaw) ? Number(repsRaw[1]) : NaN;
+        const repsText =
+          Number.isFinite(rMin) && Number.isFinite(rMax) ? `${rMin}-${rMax}` : Number.isFinite(rMin) ? `${rMin}` : '?';
+        let line = `- ${sessLabel}: ${exName} — ${sets}×${repsText}`;
+        const workSets = reportField(ex, 'workSets');
+        let weight = NaN;
+        if (Array.isArray(workSets) && workSets.length) {
+          weight = Number(reportField(workSets[0], 'weight'));
+        }
+        if (Number.isFinite(weight) && weight > 0) {
+          line += ` · ~${Math.round(weight * 100) / 100} кг`;
+        }
+        const exId = mdSafe(reportField(ex, 'exerciseId'), 80);
+        if (exId) {
+          try {
+            const q = armExerciseQuality(exId);
+            if (q) line += ` · Tier ${q.tier} · SFR ${q.sfr}/5`;
+          } catch {
+            /* нет данных качества — суффикс не рисуем */
+          }
+        }
+        out.push(line);
+      }
+    }
+  });
+
+  // ── Что делать дальше ─────────────────────────────────────────────────────
+  out.push('');
+  out.push('## Что делать дальше');
+  out.push('');
+  let recRes: any = null;
+  try {
+    recRes = buildArmRecommendations({ plan: p });
+  } catch {
+    recRes = null;
+  }
+  const recItemsRaw = reportField(recRes, 'items');
+  const recItems = Array.isArray(recItemsRaw)
+    ? recItemsRaw.filter((item: any) => item && typeof item === 'object')
+    : [];
+  if (recItems.length) {
+    const shown = recItems.slice(0, 5);
+    for (const item of shown) {
+      const severity = mdSafe(reportField(item, 'severity'), 12) || 'info';
+      const text = mdSafe(reportField(item, 'text'), 320);
+      if (!text) continue;
+      const source = mdSafe(reportField(item, 'source'), 60);
+      out.push(`- [${severity}] ${text}${source ? ` — источник: ${source}` : ''}`);
+    }
+    if (recItems.length > shown.length) {
+      out.push(`- … ещё ${recItems.length - shown.length} рекомендаций (движок рекомендаций ARM).`);
+    }
+  } else {
+    out.push('Нет данных рекомендаций — движок рекомендаций ARM не вернул пунктов.');
+  }
+
+  pushFooter();
+  return `${out.join('\n')}\n`;
+}
+
+const ARM_SLUG_TRANSLIT: Record<string, string> = {
+  а: 'a',
+  б: 'b',
+  в: 'v',
+  г: 'g',
+  д: 'd',
+  е: 'e',
+  ё: 'e',
+  ж: 'zh',
+  з: 'z',
+  и: 'i',
+  й: 'y',
+  к: 'k',
+  л: 'l',
+  м: 'm',
+  н: 'n',
+  о: 'o',
+  п: 'p',
+  р: 'r',
+  с: 's',
+  т: 't',
+  у: 'u',
+  ф: 'f',
+  х: 'kh',
+  ц: 'ts',
+  ч: 'ch',
+  ш: 'sh',
+  щ: 'shch',
+  ъ: '',
+  ы: 'y',
+  ь: '',
+  э: 'e',
+  ю: 'yu',
+  я: 'ya',
+  і: 'i',
+  ї: 'yi',
+  є: 'ye',
+  ґ: 'g',
+};
+
+function armSlugify(raw: unknown, maxLen = 48): string {
+  const src = String(raw == null ? '' : raw).toLowerCase();
+  let out = '';
+  for (const ch of src) {
+    out += Object.prototype.hasOwnProperty.call(ARM_SLUG_TRANSLIT, ch) ? ARM_SLUG_TRANSLIT[ch] : ch;
+  }
+  return out
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, maxLen)
+    .replace(/-+$/g, '');
+}
+
+/** Имя файла отчёта: `arm-plan-<slug>-<weeks>w-<todayIso|report>.md`, только безопасные ASCII-символы. */
+export function armCoachReportFileName(plan: any, todayIso?: string): string {
+  const p = plan && typeof plan === 'object' ? plan : null;
+  const patternRaw = reportField(p, 'pattern');
+  const pattern = patternRaw && typeof patternRaw === 'object' ? patternRaw : null;
+  let slug = armSlugify(reportField(pattern, 'name'), 48);
+  if (!slug) slug = armSlugify(reportField(pattern, 'id'), 48);
+  const weeksArr = reportField(p, 'weeks');
+  const weeksCount = Array.isArray(weeksArr) ? weeksArr.filter((w: any) => w && typeof w === 'object').length : 0;
+  const datePart =
+    String(todayIso == null ? '' : todayIso)
+      .trim()
+      .replace(/[^0-9A-Za-z_-]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^[-_]+|[-_]+$/g, '')
+      .slice(0, 32)
+      .replace(/[-_]+$/g, '') || 'report';
+  const base = slug ? `arm-plan-${slug}-${weeksCount}w-${datePart}` : `arm-plan-${weeksCount}w-${datePart}`;
+  return `${base}.md`;
 }

@@ -62,7 +62,10 @@ describe('ARM wave 10: source-guard', () => {
     expect(SRC).toContain('armGymProfileOrDefault(gymProfileId)');
     expect(SRC).toContain('summarizeArmGymFit(viewPlan, gymProfileId)');
     expect(SRC).toContain('buildArmTravelWeek(viewPlan, weekSel, gymProfileId)');
-    expect(SRC).toContain("useState<ArmGymProfileId>('full_gym')");
+    // Wave 11: профиль персистится (ленивое чтение ключа), дефолт — full_gym при битом значении.
+    expect(SRC).toContain('ARM_GYM_PROFILE_KEY');
+    expect(SRC).toContain('armGymProfile(raw)');
+    expect(SRC).toContain(": 'full_gym';");
     expect(SRC).toContain('hook="gym-profile"');
     expect(SRC).toContain('title="🏋️ Зал и поездки"');
     expect(SRC).toContain('data-arm="gym-fit"');

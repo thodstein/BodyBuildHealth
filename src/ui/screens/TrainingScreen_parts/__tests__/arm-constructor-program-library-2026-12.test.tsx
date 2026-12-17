@@ -60,7 +60,9 @@ describe('ARM wave 9 round 2: source-guard', () => {
     expect(SRC).toContain('title="📚 Библиотека программ"');
     expect(SRC).toContain('27 циклов + 20 сплитов');
     expect(SRC).toContain('lazyMount');
-    expect(SRC).toContain('<ArmProgramLibraryPicker onPick={handleProgramPick} />');
+    expect(SRC).toContain(
+      '<ArmProgramLibraryPicker onPick={handleProgramPick} onPickBuild={handleProgramPickBuild} />',
+    );
     expect(SRC).toContain('const handleProgramPick = (entry: ArmProgramEntry) => {');
     expect(SRC).toContain('setPatternId(pid)');
     expect(SRC).toContain('setCycId(cid)');

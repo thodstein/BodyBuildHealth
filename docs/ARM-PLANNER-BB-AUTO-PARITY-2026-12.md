@@ -572,6 +572,53 @@
   `arm-warmup-flow.test.ts`, `arm-constructor-wave10-2026-12.test.tsx`,
   `arm-hub-wearable-2026-12.test.tsx`, `arm-rulebook-warmup-2026-12.test.tsx`.
 
+**Волна 11 — про-уровень: импорт носимых в хабе, «Выбрать и собрать» + персист
+профиля зала, Markdown-отчёт тренера** (не закоммичена — коммит не запрашивался;
+см. §22 аудита):
+- **Импорт носимых** (`ArmDiagnosticsHub.tsx`, карточка `hook="wearable"`): блок
+  импорта только при согласии ARM — textarea `wearable-import-text` (CSV
+  `date,hrv,rhr,sleep,steps` / JSON Garmin·Apple·Oura·Whoop), кнопка
+  `wearable-import-btn` «⌚ Импортировать носимые», результат
+  `wearable-import-result`; `importArmWearableText` → `parseArmWearableImport` →
+  `saveWearableDaily`: **в историю пишутся все распознанные дни** (`importedDays`,
+  baseline HRV по истории), последний — дневной снимок (как `BbWearableSyncBar`);
+  проверка фактической записи (syncedAt + дата), при сбое — честное сообщение (в
+  т.ч. «часть дней могла остаться в истории»); пустой/невалидный ввод — без
+  записи; сброс состояния импорта в `resetHealthInMemory`; заметка честно говорит,
+  что ключ носимого общий с ББ, а импорт/показ в ARM — только по согласию ARM.
+- **Пикер программ «⚡ Выбрать и собрать»**: `ArmProgramLibraryPicker` получил
+  опциональный `onPickBuild` (кнопка `program-pick-build`, aria-label; дефолт без
+  пропа не меняется); в конструкторе `applyProgramEntry` (общий маппинг
+  сплит/цикл, синхронный `setWeeksInput`), `handleProgramPickBuild` +
+  `programBuildNonce`/`pendingProgramBuildRef`/`handleBuildRef` — сборка плана
+  запускается эффектом после коммита параметров (срабатывает и при совпадении
+  значений); `flash` получил единый `flashTimerRef` (новый message отменяет
+  предыдущий таймер — «Выбрано…» больше не стирает «План собран…»).
+- **Персист профиля оборудования**: `he_arm_gym_profile_v1` (UI-предпочтение,
+  не health-ключ) — ленивое чтение с валидацией `armGymProfile` (битое/`__proto__`
+  → `full_gym`), запись при выборе чипа, переживает remount.
+- **Markdown-отчёт тренера** (`arm-export.engine.ts`): `buildArmCoachReportMd(plan,
+  { todayIso?, athleteName? })` — детерминированный (без системных часов/RNG):
+  шапка/мета → «Сводка» → «Качество и безопасность» (`scoreArmPlan`, weekly,
+  validation + export-block reasons, оговорка «эвристика, не медицинская норма»)
+  → «Аудит покрытия» → «Недели» (маркеры фаз/делода/пика, упражнения
+  `sets×reps`, вес, Tier/SFR из `armExerciseQuality`) → «Что делать дальше»
+  (`buildArmRecommendations`) → дисклеймер; санитизация переводов строк/длины;
+  безопасно на битом плане; `armCoachReportFileName` (slug/транслит/дата/`.md`).
+  В конструкторе — кнопка `data-arm="export-md"` «📝 Markdown-отчёт» в блоке
+  экспорта: `disabled={exportBlocked}`, `assertArmPlanExportable(viewPlan)`,
+  `saveTextFileApk(armCoachReportFileName(viewPlan, localIsoDate()), md,
+  'text/markdown;charset=utf-8')`, `flashExportError`.
+- **Тесты**: новые `arm-hub-wearable-import-2026-12.test.tsx` (8, вкл. многодневный
+  CSV → история 3 дня и частичный сбой), `arm-constructor-wave11-2026-12.test.tsx` (6),
+  `arm-coach-report.test.ts` (20), `arm-constructor-export-md-2026-12.test.tsx` (2);
+  обновлены guard'ы wave10/program-library (легаси-литералы из комментариев
+  конструктора убраны).
+- **Правки reviewer волны 11**: P1 многодневный импорт (сохранялись не все дни) →
+  цикл по `importedDays` + тест; P2 таймер flash → единый ref + guard; P3 —
+  честная заметка об общем ключе носимого, сняты легаси-комментарии-литералы и
+  обновлены старые guard'ы; заметка «часть дней могла остаться в истории».
+
 ## 6. Осознанные границы
 
 - SFR/персональный SFR, female-layer, contest-prep вода/натрий/углеводы, BFR/DC/методы BB —

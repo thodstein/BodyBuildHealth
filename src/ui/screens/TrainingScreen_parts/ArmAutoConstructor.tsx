@@ -17,6 +17,8 @@ import {
   buildArmPrintHtml,
   buildArmIcs,
   buildArmPlanCsv,
+  buildArmCoachReportMd,
+  armCoachReportFileName,
   armPlanExportBlockReasons,
   assertArmPlanExportable,
   ArmPlanExportBlockedError,
@@ -26,6 +28,7 @@ import { armExerciseWhy, type ArmExerciseWhy } from '../../../engines/arm/arm-ex
 import { armExerciseQuality, armExerciseQualityLine } from '../../../engines/arm/arm-exercise-quality';
 import {
   ARM_GYM_PROFILES,
+  armGymProfile,
   armGymProfileOrDefault,
   buildArmTravelWeek,
   summarizeArmGymFit,
@@ -210,6 +213,11 @@ const ARM_CONSTRUCTOR_HEALTH_KEYS = new Set([
   'he_armlifting_corrections',
   'he_arm_table_iq',
 ]);
+/** Wave 11: профиль оборудования («Зал/дом/поездка») — UI-предпочтение, не
+ *  замеры здоровья: читаем/пишем без согласия и в ARM_CONSTRUCTOR_HEALTH_KEYS
+ *  не входит (сброс health-ключей профиль не стирает). Битое значение
+ *  валидируется через armGymProfile() → дефолт full_gym. */
+const ARM_GYM_PROFILE_KEY = 'he_arm_gym_profile_v1';
 export function armHealthGet(key: string): string | null {
   try {
     if (typeof localStorage === 'undefined' || !armConsentGranted()) return null;
@@ -1447,7 +1455,17 @@ export function ArmAutoConstructor() {
   const [specialization, setSpecialization] = useState<boolean>(false);
   const [patternId, setPatternId] = useState<string>('');
   // Wave 10: профиль оборудования (зал/дом/поездка) и заметки адаптации недели.
-  const [gymProfileId, setGymProfileId] = useState<ArmGymProfileId>('full_gym');
+  // Wave 11: выбор профиля переживает перезагрузку (ленивое чтение ключа). Ключ —
+  // UI-предпочтение, не замеры здоровья: без согласия и вне ARM_CONSTRUCTOR_HEALTH_KEYS.
+  // Битое значение (`__proto__`, мусор) → armGymProfile() вернёт null → full_gym.
+  const [gymProfileId, setGymProfileId] = useState<ArmGymProfileId>(() => {
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(ARM_GYM_PROFILE_KEY) : null;
+      return raw && armGymProfile(raw) ? (raw as ArmGymProfileId) : 'full_gym';
+    } catch {
+      return 'full_gym';
+    }
+  });
   const [gymAdaptNotes, setGymAdaptNotes] = useState<string[]>([]);
   // Аудит 2026-11: план/инъекция хаба переживают перезагрузку — ленивая
   // инициализация из he_arm_last_plan (без пересборки; шаг остаётся 'params',
@@ -2439,9 +2457,19 @@ export function ArmAutoConstructor() {
     return buildArmSchedule({ focusGroup: focusGroup || undefined, weakPoints, specialization, totalWeeks: weeks });
   }, [focusGroup, weakPoints, specialization, weeks]);
 
+  // Wave 11 (reviewer P2): один таймер на все flash — новый message отменяет
+  // предыдущий таймер, иначе «📚 Выбрано…» стирал бы «✅ План собран…» раньше срока.
+  const flashTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const flash = (t: string) => {
+    if (flashTimerRef.current) {
+      clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = null;
+    }
     setMsg(t);
-    setTimeout(() => setMsg(''), 2600);
+    flashTimerRef.current = setTimeout(() => {
+      flashTimerRef.current = null;
+      setMsg('');
+    }, 2600);
   };
 
   // PRO-PLAN: старты внутри плана (мульти-пиковость) — валидация + превью окон.
@@ -3296,26 +3324,27 @@ export function ArmAutoConstructor() {
     } catch {}
   }, []);
 
-  // Wave 9: выбор из библиотеки готовых программ (циклы + сплиты) — подставляет параметры.
-  const handleProgramPick = (entry: ArmProgramEntry) => {
+  // Wave 11: единое применение записи библиотеки (сплит/цикл) — общее для
+  // «Выбрать» и «⚡ Выбрать и собрать». false — запись отклонена (flash уже показан).
+  const applyProgramEntry = (entry: ArmProgramEntry): boolean => {
     try {
       if (!entry || typeof entry !== 'object' || (entry.kind !== 'split' && entry.kind !== 'cycle')) {
         flash('⚠ Не удалось применить программу: неизвестная запись');
-        return;
+        return false;
       }
       const title = String(entry.title || entry.id || '—');
       const planInput = armProgramToPlanInput(entry);
       const planWeeks = Number(planInput.weeks);
       if (!Number.isFinite(planWeeks) || planWeeks <= 0) {
         flash(`⚠ Не удалось применить «${title}»: некорректная длительность`);
-        return;
+        return false;
       }
       const weeksSafe = Math.max(2, Math.min(52, Math.round(planWeeks)));
       if (entry.kind === 'split') {
         const pid = planInput.patternId;
         if (!pid || !ARM_SPLIT_PATTERNS.some((p) => p.id === pid)) {
           flash(`⚠ Не удалось применить «${title}»: сплит не найден`);
-          return;
+          return false;
         }
         if (
           planInput.discipline === 'armwrestling' ||
@@ -3327,14 +3356,16 @@ export function ArmAutoConstructor() {
         if (entry.level !== 'any' && (LEVELS as readonly string[]).includes(planInput.level)) setLevel(planInput.level);
         setPatternId(pid);
         setWeeks(weeksSafe);
+        // Wave 11: one-click сборка читает weeksInput (а не только weeks) — синхронизируем сразу.
+        setWeeksInput(String(weeksSafe));
         setCycId('');
         flash(`📚 Выбрано: ${title} · ${planInput.weeks} нед — проверьте параметры и соберите план`);
-        return;
+        return true;
       }
       const cid = planInput.cycleId;
       if (!cid || !ARM_CYCLE_LIBRARY.some((c) => c.id === cid)) {
         flash(`⚠ Не удалось применить «${title}»: цикл не найден`);
-        return;
+        return false;
       }
       if (
         planInput.discipline === 'armwrestling' ||
@@ -3345,10 +3376,38 @@ export function ArmAutoConstructor() {
       }
       setCycId(cid);
       setWeeks(weeksSafe);
+      setWeeksInput(String(weeksSafe));
       flash(`📚 Выбран цикл: ${title} · ${planInput.weeks} нед — проверьте параметры и соберите план`);
+      return true;
     } catch (e: any) {
       flash(`⚠ Не удалось применить программу: ${e?.message || e}`);
+      return false;
     }
+  };
+
+  // Wave 9: выбор из библиотеки готовых программ (циклы + сплиты) — подставляет параметры.
+  const handleProgramPick = (entry: ArmProgramEntry) => {
+    applyProgramEntry(entry);
+  };
+
+  // Wave 11: «⚡ Выбрать и собрать» — параметры применяются setState-ами, поэтому
+  // handleBuild запускаем в эффекте ПОСЛЕ коммита новых значений. nonce меняется
+  // на каждый клик → эффект срабатывает даже если запись совпала с текущими
+  // параметрами; pending снимается до вызова (без цикла), handleBuildRef даёт
+  // эффекту свежее замыкание рендера (patternId/weeks/weeksInput/cycId/level/...).
+  const [programBuildNonce, setProgramBuildNonce] = useState(0);
+  const pendingProgramBuildRef = React.useRef(false);
+  const handleBuildRef = React.useRef(handleBuild);
+  handleBuildRef.current = handleBuild;
+  React.useEffect(() => {
+    if (!pendingProgramBuildRef.current) return;
+    pendingProgramBuildRef.current = false;
+    handleBuildRef.current();
+  }, [programBuildNonce]);
+  const handleProgramPickBuild = (entry: ArmProgramEntry) => {
+    if (!applyProgramEntry(entry)) return;
+    pendingProgramBuildRef.current = true;
+    setProgramBuildNonce((n) => n + 1);
   };
 
   // №1: ручные правки упражнений (overlay; сбрасываются при пересборке)
@@ -5788,7 +5847,7 @@ export function ArmAutoConstructor() {
             defaultOpen={false}
             lazyMount
           >
-            <ArmProgramLibraryPicker onPick={handleProgramPick} />
+            <ArmProgramLibraryPicker onPick={handleProgramPick} onPickBuild={handleProgramPickBuild} />
           </AdSec>
           {/* Wave 10: профиль оборудования (зал/дом/поездка), сводка доступности и адаптация недели. */}
           <AdSec
@@ -5808,6 +5867,11 @@ export function ArmAutoConstructor() {
                   onClick={() => {
                     setGymProfileId(p.id);
                     setGymAdaptNotes([]);
+                    try {
+                      localStorage.setItem(ARM_GYM_PROFILE_KEY, p.id);
+                    } catch {
+                      /* квота/приватный режим — выбор остаётся в памяти */
+                    }
                   }}
                 >
                   {p.label}
@@ -7890,6 +7954,28 @@ export function ArmAutoConstructor() {
                     }}
                   >
                     🗄 JSON плана
+                  </AdBtn>
+                  <AdBtn
+                    variant="ghost"
+                    disabled={exportBlocked}
+                    data-arm="export-md"
+                    style={{ minHeight: 48 }}
+                    onClick={async () => {
+                      try {
+                        assertArmPlanExportable(viewPlan);
+                        const md = buildArmCoachReportMd(viewPlan, { todayIso: localIsoDate() });
+                        const out = await saveTextFileApk(
+                          armCoachReportFileName(viewPlan, localIsoDate()),
+                          md,
+                          'text/markdown;charset=utf-8',
+                        );
+                        flash(shareOutcomeLabel(out));
+                      } catch (e) {
+                        flashExportError(e, `⚠ Markdown: ${(e as any)?.message || e}`);
+                      }
+                    }}
+                  >
+                    📝 Markdown-отчёт
                   </AdBtn>
                   <AdBtn
                     variant="ghost"

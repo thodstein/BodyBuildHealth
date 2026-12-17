@@ -4,7 +4,8 @@
  *
  * Самодостаточный: данные — ARM_PROGRAM_LIBRARY / filterArmPrograms,
  * оформление — кит arm-design-system (AdChip/AdBtn/AdEmpty). Без hex-литералов
- * и нативных select/checkbox; выбор строки отдаёт onPick(entry).
+ * и нативных select/checkbox; выбор строки отдаёт onPick(entry), а при заданном
+ * onPickBuild(entry) — дополнительная кнопка «⚡ Выбрать и собрать» (wave 11).
  */
 import React, { useMemo, useState } from 'react';
 import {
@@ -80,8 +81,9 @@ function clip(text: string, max = 160): string {
 
 export const ArmProgramLibraryPicker: React.FC<{
   onPick?: (entry: ArmProgramEntry) => void;
+  onPickBuild?: (entry: ArmProgramEntry) => void;
   className?: string;
-}> = ({ onPick, className }) => {
+}> = ({ onPick, onPickBuild, className }) => {
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<KindFilter>('all');
   const [discipline, setDiscipline] = useState<DisciplineFilter>('all');
@@ -227,10 +229,21 @@ export const ArmProgramLibraryPicker: React.FC<{
               <div className="ad-muted" style={{ fontSize: 11, marginTop: 5, lineHeight: 1.45 }}>
                 {clip(entry.description)}
               </div>
-              <div style={{ marginTop: 8 }}>
+              <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 <AdBtn type="button" variant="ghost" data-arm="program-pick" onClick={() => onPick?.(entry)}>
                   Выбрать
                 </AdBtn>
+                {onPickBuild && (
+                  <AdBtn
+                    type="button"
+                    variant="primary"
+                    data-arm="program-pick-build"
+                    aria-label={`Выбрать и собрать ${entry.title}`}
+                    onClick={() => onPickBuild(entry)}
+                  >
+                    ⚡ Выбрать и собрать
+                  </AdBtn>
+                )}
               </div>
             </div>
           ))}

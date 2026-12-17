@@ -1711,3 +1711,101 @@ contest-prep, BFR) осознанно не копируется.
   `arm-exercise-quality`; вес после замены инструмента остаётся ориентиром
   («пересчитайте»), для резины/своего веса — 0.
 - **Коммит**: волна 9 — `55ee5b4c7`, волна 10 не закоммичена.
+
+
+## 22. Волна 11 «про-уровень»: импорт носимых в хабе, «Выбрать и собрать» + персист профиля зала, Markdown-отчёт тренера (2026-12-18)
+
+Волна 10 закоммичена `35fe153f3` (15 файлов; при первом коммите в общий индекс
+были подмешаны 10 чужих staged manual-файлов другой сессии — коммит сразу
+пересобран `reset --soft` + pathspec-коммит только ARM/docs-файлов, чужие файлы
+остались staged в индексе без изменений). Волна 11 сделана после и **не
+закоммичена** (коммит не запрашивался); чужой WIP не тронут.
+
+### 22.1. Что сделано
+
+- **Импорт носимых в хабе** (`ArmDiagnosticsHub.tsx`, карточка `hook="wearable"`):
+  - блок импорта только при `consent && armConsentGranted()`: textarea
+    `wearable-import-text` (CSV `date,hrv,rhr,sleep,steps` / JSON
+    Garmin·Apple·Oura·Whoop), кнопка `wearable-import-btn` «⌚ Импортировать
+    носимые», `wearable-import-result`, заметка «общий локальный ключ ARM и ББ;
+    импорт и показ в ARM — только при согласии ARM».
+  - `importArmWearableText`: проверка согласия/пустого ввода →
+    `parseArmWearableImport` → `saveWearableDaily`: **в историю пишутся все
+    распознанные дни** (`importedDays`, baseline HRV по истории), последний —
+    дневной снимок (паритет с `BbWearableSyncBar`); проверка фактической записи
+    (`syncedAt` + дата дневного ключа), при сбое — честное сообщение (в т.ч.
+    «часть дней могла остаться в истории»); сброс состояния импорта в
+    `resetHealthInMemory`.
+- **Пикер программ «⚡ Выбрать и собрать»**: `ArmProgramLibraryPicker` —
+  опциональный `onPickBuild` (кнопка `program-pick-build`, aria-label
+  `Выбрать и собрать {title}`; без пропа поведение не меняется); конструктор:
+  `applyProgramEntry` (общий маппинг сплит/цикл + синхронный
+  `setWeeksInput`), `handleProgramPickBuild` + `programBuildNonce`/
+  `pendingProgramBuildRef`/`handleBuildRef` — сборка плана запускается эффектом
+  после коммита параметров (срабатывает и при совпадении значений).
+- **Flash-таймер**: единый `flashTimerRef` — новый flash отменяет предыдущий
+  `setTimeout` (раньше «📚 Выбрано…» стирал «✅ План собран…» раньше срока).
+- **Персист профиля оборудования**: `he_arm_gym_profile_v1` (UI-предпочтение, не
+  health-ключ, вне `ARM_CONSTRUCTOR_HEALTH_KEYS`) — ленивое чтение с валидацией
+  `armGymProfile` (`__proto__`/мусор → `full_gym`), запись при выборе чипа,
+  переживает remount.
+- **Markdown-отчёт тренера** (`arm-export.engine.ts`):
+  `buildArmCoachReportMd(plan, { todayIso?, athleteName? })` — детерминированный
+  (без системных часов/RNG): шапка/мета → `## Сводка` → `## Качество и
+  безопасность` (`scoreArmPlan`, weekly, validation + `armPlanExportBlockReasons`,
+  оговорка «эвристика, не медицинская норма») → `## Аудит покрытия` →
+  `## Недели` (маркеры фаз/делода/пика, `sets×reps`, вес, Tier/SFR из
+  `armExerciseQuality`) → `## Что делать дальше` (`buildArmRecommendations`) →
+  дисклеймер; санитизация переводов строк/длины; безопасно на битом плане;
+  `armCoachReportFileName` (slug/транслит/дата/`.md`).
+  В конструкторе — кнопка `data-arm="export-md"` «📝 Markdown-отчёт» в
+  `export-actions`: `disabled={exportBlocked}`, `assertArmPlanExportable(viewPlan)`,
+  `saveTextFileApk(armCoachReportFileName(viewPlan, localIsoDate()), md,
+  'text/markdown;charset=utf-8')`, `flashExportError`. (Кнопка подключена лидом
+  в раунде 2 после движка W3.)
+- **Тесты**: новые `arm-hub-wearable-import-2026-12.test.tsx` (8, вкл. многодневный
+  CSV → история 3 дня и частичный сбой истории/дневного ключа), `arm-constructor-wave11-2026-12.test.tsx` (6, вкл.
+  guard `flashTimerRef`), `arm-coach-report.test.ts` (20),
+  `arm-constructor-export-md-2026-12.test.tsx` (2); обновлены guard'ы
+  `arm-constructor-wave10-2026-12` и `arm-constructor-program-library-2026-12`;
+  легаси-литералы из комментариев конструктора убраны.
+- **Правки reviewer волны 11**: P1 многодневный импорт (сохранялся только
+  последний день при статусе «дней N») → цикл по `importedDays` + тест; P2 общий
+  таймер flash → `flashTimerRef` + clearTimeout + guard; P3 — честная заметка об
+  общем ключе, сняты легаси-комментарии, «часть дней могла остаться в истории».
+
+### 22.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `vitest src/engines/arm` | **155 файлов / 2110 тестов, 0 падений, EXIT=0** |
+| `vitest annual-training + pose-angles` | **8 / 143, EXIT=0** |
+| `vitest arm-* + apk-arm-pack + macrocycle-panel-*` | **64 файла / 562 теста, EXIT=0** |
+| полный `npm run type-check` (волна 11 + фиксы) | **EXIT=0, 0 ошибок TS** (`arm_typecheck_w11.log`) |
+| `npm run verify:apk-design` | OK |
+| `git diff --check` (ARM/docs) | 0 |
+| `npx prettier --check` изменённых файлов | OK |
+| reviewer волны 11 | **Fix first** (P1: многодневный CSV — статус «дней N», сохранялся 1 день; P2: таймер flash стирал «План собран»; P3: заметка о согласии завышала гейт, легаси-литералы в guard-комментариях, эвристика частичного сбоя, minor coach-report) → P1/P2/P3-ключевые исправлены и покрыты тестами |
+| APK debug сборка | `npm run build:native` + `gradlew assembleDebug` → **BUILD SUCCESSFUL in 37s** (APK 138.1 МБ, 04:26:13) |
+| APK smoke (эмулятор `bbh_api36`, headless) | install `Success`, launch COLD 3.4 с; CDP (smoke14): ARM-конструктор → «4 Сплит и цикл» → секция `program-library`: **47 `program-row` / 47 `program-pick-build`**; клик «⚡ Выбрать и собрать» по первой строке → сборка запустилась: шаг «План», `ex-why-short` = 18, flash **«✅ План собран: Гибрид 4× — Арм + Поддержка + Ноги, 8 нед»** (таймер flash не затёрт первым сообщением); «📤 Экспорт»: `export-md` = 1, `export-json` = 1; **0 JS-исключений**, logcat без FATAL/Uncaught/TypeError; эмулятор остановлен |
+| verifier волны 11 | **PASS по проверкам, PARTIAL по одному P3-фиксу** (исправлено): скоуп 12 файлов = заявленному, diff-check 0, `verify:apk-design` OK, точечный vitest **12 файлов / 109 тестов**, логи 155/2110, 8/143, 64/562, type-check EXIT=0 (0 `error TS`), gradle `BUILD SUCCESSFUL in 37s`, Prettier OK; guard'ы/движки/фиксы подтверждены; замечание: ветка «часть дней могла остаться в истории» была недостижима (`saveWearableDaily` глотает ошибки) → лид заменил на детект по фактическому изменению `he_wearable_history_v1` (снимок до/после) + тест «история записалась, дневной ключ упал» → `arm-hub-wearable-import-2026-12.test.tsx` 8/8; отмечено: CDP-smoke цифры и размер/время APK не имеют сохранённых лог-артефактов (по отчёту лида); minor: `__proto__` в discipline/level/phase coach-report может дать `[object Object]`; export-md blocked/failed-ветка без теста |
+
+### 22.3. Остаток и риски (после волны 11)
+
+- **Вне ARM / не делалось**: отдельный экран библиотеки программ, contest-prep
+  вода/натрий/поза (без источников), ленивый `xlsx` внутри движка (в UI импорт
+  уже ленивый), остаточные raw-hex/BB-контролы `MacrocyclePanel` вне ARM-секции.
+- **Риски/ограничения**: ключ носимого (`he_wearable_daily`/`he_wearable_history_v1`)
+  общий с ББ и не входит в ARM health-wipe — после ARM-отзыва/wipe данные
+  остаются в общем ключе и снова видны при повторном согласии (в ARM — только с
+  согласием; ББ читает ключ по своим правилам); при частичном сбое записи
+  `saveWearableDaily` (bridge пишет историю до дневного ключа и глотает ошибки)
+  часть дней может остаться в истории — сообщение честно это упоминает;
+  `he_arm_gym_profile_v1` — UI-предпочтение, переживает ARM-wipe по дизайну;
+  one-click сборка без in-flight guard (быстрый двойной клик может запустить
+  вторую сборку/слиться — низкий приоритет); coach-report: показываются 5 из 8
+  слабейших подшкал без пометки, счётчики validation — по длинам массивов (могут
+  расходиться с дедуплицированными списками), `mdSafe` оставляет raw HTML
+  (локальный .md), `apk-share` добавляет UTF-8 BOM к .md; экспортный тест не
+  покрывает blocked/failed-ветку.
+- **Коммит**: волна 10 — `35fe153f3`, волна 11 не закоммичена.
