@@ -284,6 +284,90 @@ describe('arm-coach-report', () => {
     expect(noDate).toMatch(/^arm-plan-[a-z0-9-]+-2w-report\.md$/);
   });
 
+  it('lookup-карты: __proto__/constructor/toString не дают [object Object]/function, а честный фолбэк', () => {
+    const clone = clonePlan();
+    delete clone.discipline;
+    delete clone.level;
+    clone.inputSnapshot = {
+      ...(clone.inputSnapshot && typeof clone.inputSnapshot === 'object' ? clone.inputSnapshot : {}),
+      discipline: '__proto__',
+      level: 'constructor',
+    };
+    clone.weeks[0].phase = 'toString';
+    clone.weeks[1].phase = 'constructor';
+    const md = buildArmCoachReportMd(clone);
+    expect(md).not.toContain('[object Object]');
+    expect(md).not.toContain('function');
+    expect(md).toContain('**Дисциплина:** __proto__');
+    expect(md).toContain('**Уровень:** constructor');
+    expect(md).toContain('toString');
+    expect(md).toContain('### Неделя 2 — constructor');
+  });
+
+  it('злые toString/геттеры в name/athleteName/todayIso: без throw, безопасные фолбэки', () => {
+    const evil = {
+      toString() {
+        throw new Error('boom');
+      },
+    };
+    const clone = clonePlan();
+    clone.pattern = { ...clone.pattern, name: evil, id: evil };
+    clone.weeks[0].phase = evil;
+    const sess = firstSessionWithExercises(clone);
+    sess.sessionTag = evil;
+    sess.exercises[0].name = evil;
+    const hostileOpts = {
+      get todayIso(): string {
+        throw new Error('date boom');
+      },
+      athleteName: evil,
+    };
+    let md = '';
+    expect(() => {
+      md = buildArmCoachReportMd(clone, hostileOpts as any);
+    }).not.toThrow();
+    expect(md).toContain('# ARM-план:');
+    expect(md).toContain('## Недели');
+    expect(md).not.toContain('**Атлет:**');
+    expect(md).not.toContain('**Дата:**');
+
+    let fileName = '';
+    expect(() => {
+      fileName = armCoachReportFileName(clone, evil as any);
+    }).not.toThrow();
+    expect(fileName).toBe('arm-plan-2w-report.md');
+  });
+
+  it('валидация: счётчики равны уникальным непустым строкам (дубли/пустые не считаются)', () => {
+    const dup = {
+      ...basePlan,
+      validation: {
+        valid: false,
+        errors: ['a', 'a', '', '   ', 'b'],
+        warnings: ['w', ' w ', 'w', ''],
+        blocked: ['q', 'q', ' '],
+        status: 'blocked',
+      },
+    };
+    const md = buildArmCoachReportMd(dup);
+    expect(md).toContain('ошибки: 2 · блокировки: 1 · предупреждения: 1');
+    expect(md.split('\n').filter((l: string) => l.startsWith('  - ошибка: '))).toEqual([
+      '  - ошибка: a',
+      '  - ошибка: b',
+    ]);
+    expect(md.split('\n').filter((l: string) => l.startsWith('  - блокировка: '))).toEqual(['  - блокировка: q']);
+    expect(md.split('\n').filter((l: string) => l.startsWith('  - предупреждение: '))).toEqual([
+      '  - предупреждение: w',
+    ]);
+    expect(md).toContain('**Экспорт заблокирован:**');
+    expect(md.split('\n').filter((l: string) => l === '- q')).toHaveLength(1);
+  });
+
+  it('подшкалы: показываются 5 слабейших из 8 — есть явная пометка', () => {
+    const md = buildArmCoachReportMd(basePlan);
+    expect(md).toContain('Показаны 5 из 8 слабейших подшкал.');
+  });
+
   it('имя файла: кириллица транслитерируется, битый план/злой todayIso санитизируются', () => {
     const cyr = armCoachReportFileName(
       { pattern: { name: 'Арм 4×/нед — Тест' }, weeks: [{ week: 1 }] },

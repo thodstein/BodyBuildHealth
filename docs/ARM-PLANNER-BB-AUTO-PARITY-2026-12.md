@@ -619,6 +619,45 @@
   честная заметка об общем ключе носимого, сняты легаси-комментарии-литералы и
   обновлены старые guard'ы; заметка «часть дней могла остаться в истории».
 
+**Волна 12 — финальная полировка про-уровня: носимые в готовности конструктора,
+ленивый `xlsx`, hardening coach-report** (не закоммичена — коммит не запрашивался;
+см. §23 аудита):
+- **Носимые в конструкторе** (`ArmAutoConstructor.tsx`): consent-гейтованный
+  `armReadinessWearable` (только при `armConsentGranted()`, свежая дата
+  `localIsoDate()`, есть HRV или сон), подписка на `WEARABLE_UPDATED_EVENT`
+  (`wearableTick` + cleanup `removeEventListener`); `pro7Readiness` вливает
+  свежие wearable sleep/HRV в `profile` через `mergeWearableIntoArmReadiness`
+  (перекрывают ручной профиль как в хабе, `stressLevel` сохраняется; без
+  носимого/согласия/stale — прежний ручной путь); в карточке pro7 — строка
+  `data-arm="pro7-wearable"` «⌚ Носимые (свежие, учтены в готовности): сон X ч ·
+  HRV Y мс» (только присутствующие поля) только при активном носимом;
+  adaptive-taper видит обновлённую
+  готовность. Известное ограничение: смена согласия при открытом на том же шаге
+  конструкторе без события носимого (и смена календарной даты за полночь)
+  подхватываются на следующем рендере — смена шага/событие носимого/ремаунт.
+- **Ленивый `xlsx`** (`arm-xlsx-export.ts`): статический `import * as XLSXNS from
+  'xlsx'` убран; `buildArmXlsxBuffer(plan): Promise<Uint8Array>` — async с
+  `await import('xlsx')` внутри (гейт `assertArmPlanExportable` до загрузки
+  библиотеки); `downloadArmXlsx` await-ит его; HTML-XLS fallback (`buildArmXlsxHtml`)
+  остаётся синхронным и xlsx не тянет; сигнатуры `buildArmXlsxHtml`/
+  `downloadArmXlsx` не менялись; тесты переведены на await + source-guard
+  «ленивый импорт xlsx» (нет `from 'xlsx'`/`require('xlsx')`).
+- **Coach-report hardening** (`arm-export.engine.ts`): `safeString`/`ruLabel`/
+  `safeNumber` — own-key lookup для discipline/level/phase/band/subscore-меток
+  (`__proto__`/`constructor`/`toString` → безопасный фолбэк, не `[object Object]`),
+  throw-safe `mdSafe`/`opts`/filename (бросающий `toString`/геттеры не валят
+  отчёт); счётчики validation согласованы с дедуплицированными/очищенными
+  списками; export-block reasons дедуплицированы; при усечении подшкал —
+  явная пометка «Показаны 5 из 8 слабейших подшкал.»; детерминизм сохранён.
+- **Тесты**: новые `arm-constructor-wearable-2026-12.test.tsx` (6: маркер+red/hold
+  при сне 4 ч, без согласия — без маркера/значений, stale исключён, HRV-only
+  yellow/deload, событие `he-wearable-updated`), расширены
+  `arm-coach-report.test.ts` (прототипные ключи, бросающий `toString`, дедуп
+  счётчиков, 5-из-8), `arm-constructor-export-md-2026-12.test.tsx` (blocked-план →
+  disabled/no save; failed-save → «⚠ Не удалось», без «Сохранено»),
+  `arm-xlsx-export.test.ts` (await + lazy source-guard),
+  `arm-instructions-warmup-2026-12.test.ts` (await).
+
 ## 6. Осознанные границы
 
 - SFR/персональный SFR, female-layer, contest-prep вода/натрий/углеводы, BFR/DC/методы BB —

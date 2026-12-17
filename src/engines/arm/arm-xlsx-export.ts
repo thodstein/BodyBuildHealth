@@ -8,7 +8,9 @@
  *  - «Методика» — принципы из arm-methodology.
  *
  * Строковые ячейки проходят защиту от формульных инъекций Excel/Sheets (`= + - @` → ведущий `'`);
- * числа остаются числами. `downloadArmXlsx` пишет бинарный .xlsx через общий слой выдачи
+ * числа остаются числами. SheetJS (`xlsx`) грузится лениво (`await import('xlsx')`) только при
+ * первом бинарном экспорте — HTML-XLS фолбэк и остальной бандл ARM его не тянут.
+ * `downloadArmXlsx` пишет бинарный .xlsx через общий слой выдачи
  * `core/apk-share` (на APK — Documents+Share, на web — <a download>), при сбое — HTML-XLS (.xls),
  * при недоступности хранилища/Blob-URL честно возвращает `false`. Гейт экспорта — тот же
  * `assertArmPlanExportable`, что у print/ICS/CSV (safety-`blocked[]` и `errors[]`).
@@ -19,8 +21,6 @@ import { ARM_METHODOLOGY_PRINCIPLES } from './arm-methodology';
 import { ARM_EXERCISES } from '../../core/exercise-catalog-arm';
 import { assertArmPlanExportable } from './arm-export.engine';
 import { saveBlobApk, saveTextFileApk } from '../../core/apk-share';
-import * as XLSXNS from 'xlsx';
-const XLSX: any = (XLSXNS as any).default || XLSXNS;
 
 const NO_DATA = 'нет данных';
 const FORMULA_PREFIX = /^[=+\-@]/;
@@ -172,10 +172,13 @@ function buildMethodologyRows(): (string | number)[][] {
  * Бинарный XLSX (SheetJS): «План», «Упражнения», «Методика».
  * Строковые ячейки — с формульной защитой; числа остаются числами.
  */
-export function buildArmXlsxBuffer(plan: ArmPlan): Uint8Array {
+export async function buildArmXlsxBuffer(plan: ArmPlan): Promise<Uint8Array> {
   // Прямой вызов движка тоже уважает гейт экспорта (safety-blocked/errors).
   assertArmPlanExportable(plan);
   try {
+    // SheetJS грузится лениво: бинарный экспорт — единственное место, где он нужен.
+    const mod: any = await import('xlsx');
+    const XLSX: any = mod?.default || mod;
     const wb = XLSX.utils.book_new();
 
     const wsPlan = XLSX.utils.aoa_to_sheet(buildPlanRows(plan));
@@ -270,7 +273,7 @@ export async function downloadArmXlsx(plan: ArmPlan): Promise<'xlsx' | 'xls' | f
   assertArmPlanExportable(plan);
   const base = `arm_plan_${plan?.pattern?.id || 'plan'}_${plan?.weeks?.length ?? 0}w`;
   try {
-    const buf = buildArmXlsxBuffer(plan);
+    const buf = await buildArmXlsxBuffer(plan);
     const outcome = await saveBlobApk(
       `${base}.xlsx`,
       new Blob([buf as any], {

@@ -23,6 +23,9 @@ vi.mock('../../../../core/apk-share', async (importOriginal) => {
 });
 
 import { ArmAutoConstructor } from '../ArmAutoConstructor';
+import { buildArmPlan } from '../../../../engines/arm/arm-builder.engine';
+import { finalizeArmPlan } from '../../../../engines/arm/arm-finalize.engine';
+import { ARM_MUSCLES } from '../../../../engines/arm/arm-types';
 
 const SRC = fs.readFileSync(path.resolve(__dirname, '..', 'ArmAutoConstructor.tsx'), 'utf8');
 
@@ -30,6 +33,41 @@ beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
 });
+
+function makePlan(): any {
+  const workMax = Object.fromEntries(ARM_MUSCLES.map((m) => [m, 50]));
+  return finalizeArmPlan(
+    buildArmPlan({
+      discipline: 'armwrestling',
+      patternId: 'arm_4_upper_lower',
+      level: 'intermediate',
+      goal: 'strength',
+      technique: 'balanced',
+      weeks: 4,
+      workMax,
+    } as any),
+    { level: 'intermediate' },
+  ) as any;
+}
+
+function seedSavedPlan(plan: any, snapshotExtra: Record<string, any> = {}): any {
+  const workMax = Object.fromEntries(ARM_MUSCLES.map((m) => [m, 50]));
+  const saved = {
+    ...plan,
+    inputSnapshot: {
+      ...plan.inputSnapshot,
+      discipline: 'armwrestling',
+      level: 'intermediate',
+      goal: 'strength',
+      technique: 'balanced',
+      weeks: 4,
+      workMax,
+      ...snapshotExtra,
+    },
+  };
+  localStorage.setItem('he_arm_last_plan', JSON.stringify(saved));
+  return saved;
+}
 
 describe('ARM wave 11: Markdown-отчёт тренера в экспорте', () => {
   it('source-guard: кнопка export-md, отчёт, имя файла, гейт экспорта подключены', () => {
@@ -71,5 +109,44 @@ describe('ARM wave 11: Markdown-отчёт тренера в экспорте', 
     expect(md).toContain('### Неделя 1');
     expect(md).toContain('не медицинская норма');
     await screen.findByText('💾 Сохранено');
+  }, 60000);
+
+  it('blocked-план: export-md disabled, клик не вызывает сохранение', async () => {
+    const plan = makePlan();
+    const muscle = plan.weeks[0]?.sessions?.flatMap((s: any) => s.exercises || [])?.[0]?.muscle || 'wrist_flexors';
+    seedSavedPlan(plan, { injuries: [{ muscle, exclude: true }] });
+    render(<ArmAutoConstructor />);
+    fireEvent.click(screen.getByRole('button', { name: '📤 Экспорт' }));
+
+    const btn = document.querySelector('[data-arm="export-md"]') as HTMLButtonElement | null;
+    expect(btn, 'кнопка Markdown-отчёта').not.toBeNull();
+    expect(btn!.disabled).toBe(true);
+    expect(document.body.textContent || '').toContain('Экспорт заблокирован');
+
+    fireEvent.click(btn!);
+    await Promise.resolve();
+    expect(share.saveTextFileApk).not.toHaveBeenCalled();
+  });
+
+  it('сбой сохранения: честный тост «Не удалось», без «Сохранено»', async () => {
+    render(<ArmAutoConstructor />);
+    fireEvent.click(screen.getByRole('button', { name: '4 Сплит и цикл' }));
+    fireEvent.click(screen.getByText('⚡ Собрать план'));
+    await screen.findByText(/План собран/, {}, { timeout: 60000 });
+    fireEvent.click(screen.getByRole('button', { name: '📤 Экспорт' }));
+
+    const btn = document.querySelector('[data-arm="export-md"]') as HTMLButtonElement | null;
+    expect(btn, 'кнопка Markdown-отчёта').not.toBeNull();
+    expect(btn!.disabled).toBe(false);
+
+    share.saveTextFileApk.mockResolvedValueOnce('failed' as const);
+    fireEvent.click(btn!);
+    await waitFor(() => expect(share.saveTextFileApk).toHaveBeenCalledTimes(1));
+    await waitFor(() => {
+      const msg = document.querySelector('[data-arm="msg"]')?.textContent || '';
+      expect(msg).toMatch(/Не удалось/);
+      expect(msg).not.toMatch(/Сохранено/);
+    });
+    expect(share.saveTextFileApk).toHaveBeenCalledTimes(1);
   }, 60000);
 });

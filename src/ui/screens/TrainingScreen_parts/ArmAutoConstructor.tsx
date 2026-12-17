@@ -140,6 +140,13 @@ import { printHtmlApk, shareOutcomeLabel, saveTextFileApk, saveCsvApk, copyOrSha
 import { labTrainingAdjust, type SerumLabTrainingSignals } from './lab-training-adjust';
 import { armBuilderProfilePatch, armProfileSnapshot } from '../../../engines/arm/arm-profile.adapter';
 import { armConsentGranted } from '../../../engines/arm/arm-consent';
+import {
+  armWearableFreshness,
+  mergeWearableIntoArmReadiness,
+  readArmWearableDaily,
+  type ArmWearableDaily,
+} from '../../../engines/arm/arm-wearable.engine';
+import { WEARABLE_UPDATED_EVENT } from '../../../core/health-telemetry-bridge';
 import { applyArmMobilityToProfile, clearArmMobilityFromProfile } from '../../../engines/arm/arm-mobility.engine';
 import { subscribePlannerApply, getPlannerApply } from './planner-bridge';
 import './arm-design.css';
@@ -1565,6 +1572,24 @@ export function ArmAutoConstructor() {
   const [proPain, setProPain] = useState('');
   const [proClearDays, setProClearDays] = useState('');
   const [readinessAutoApply, setReadinessAutoApply] = useState<boolean>(true);
+  const [wearableTick, setWearableTick] = useState(0);
+  // Wave 12: синхронизация носимого (health-telemetry-bridge) → перечитать готовность pro7.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const bumpWearable = () => setWearableTick((n) => n + 1);
+    try {
+      window.addEventListener(WEARABLE_UPDATED_EVENT, bumpWearable as EventListener);
+    } catch {
+      /* noop */
+    }
+    return () => {
+      try {
+        window.removeEventListener(WEARABLE_UPDATED_EVENT, bumpWearable as EventListener);
+      } catch {
+        /* noop */
+      }
+    };
+  }, []);
   const pro7Acwr = useMemo(() => {
     try {
       const sessions = loadSRPESessions();
@@ -1580,6 +1605,24 @@ export function ArmAutoConstructor() {
       return null;
     }
   }, [step, builtPlan]);
+  // Wave 12: локальная дата пересчитывается на каждом рендере и входит в deps —
+  // конструктор, оставленный открытым за полночь, не держит вчерашнюю «свежесть».
+  const todayIsoW = localIsoDate();
+  // Носимые (HRV/сон) — health-данные: читаем только при согласии ARM и только свежие
+  // (сегодня), иначе в готовность pro7 не попадают. `step` пересчитывает мемо при
+  // возврате на шаг (согласие могло включиться на другом экране).
+  const armReadinessWearable = useMemo<ArmWearableDaily | null>(() => {
+    if (!armConsentGranted()) return null;
+    try {
+      const w = readArmWearableDaily();
+      if (!w) return null;
+      if (armWearableFreshness(w, todayIsoW) !== 'fresh') return null;
+      if (w.morningHRV == null && w.sleepHours == null) return null;
+      return w;
+    } catch {
+      return null;
+    }
+  }, [wearableTick, todayIsoW, step]);
   const pro7Readiness = useMemo(() => {
     try {
       // P2a: пустая строка — не 0. sRPE только 1..10, боль 0..10; иначе undefined
@@ -1626,19 +1669,25 @@ export function ArmAutoConstructor() {
       const sleepHours = finiteOrUndefined(lp?.lifestyle?.sleepHours);
       const hrvMs = finiteOrUndefined(lp?.lifestyle?.morningHRV);
       const stressLevel = finiteOrUndefined(lp?.lifestyle?.stressLevel);
+      const manualProfile = {
+        ...(sleepHours !== undefined ? { sleepHours } : {}),
+        ...(hrvMs !== undefined ? { hrvMs } : {}),
+        ...(stressLevel !== undefined ? { stressLevel } : {}),
+      };
+      // Wave 12: свежие носимые (при согласии ARM) перекрывают ручной сон/HRV;
+      // стресс из профиля и незаполненные поля не теряются и не выдумываются.
+      const profile = armReadinessWearable
+        ? mergeWearableIntoArmReadiness(manualProfile, armReadinessWearable)
+        : manualProfile;
       return assessArmReadiness({
         diary: days,
         acwrRatio: pro7Acwr?.value,
-        profile: {
-          ...(sleepHours !== undefined ? { sleepHours } : {}),
-          ...(hrvMs !== undefined ? { hrvMs } : {}),
-          ...(stressLevel !== undefined ? { stressLevel } : {}),
-        },
+        profile,
       });
     } catch {
       return null;
     }
-  }, [proSrpe, proPain, pro7Acwr, linked?.profile]);
+  }, [proSrpe, proPain, pro7Acwr, linked?.profile, armReadinessWearable]);
   const pro7Return = useMemo(() => {
     try {
       const days = Number(proClearDays);
@@ -6894,6 +6943,15 @@ export function ArmAutoConstructor() {
                 <div className="ad-muted" data-arm="pro7-srpe">
                   sRPE последней сессии берётся из дневника тренировок: {proSrpe || '—'}.
                 </div>
+                {armReadinessWearable && (
+                  <div className="ad-muted" data-arm="pro7-wearable" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    {`⌚ Носимые (свежие, учтены в готовности): ${
+                      armReadinessWearable.sleepHours != null ? `сон ${armReadinessWearable.sleepHours} ч` : ''
+                    }${
+                      armReadinessWearable.sleepHours != null && armReadinessWearable.morningHRV != null ? ' · ' : ''
+                    }${armReadinessWearable.morningHRV != null ? `HRV ${armReadinessWearable.morningHRV} мс` : ''}`}
+                  </div>
+                )}
                 <div className="ad-list" data-arm="pro7-signals">
                   {pro7Acwr && (
                     <div

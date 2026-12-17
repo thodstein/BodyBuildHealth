@@ -4,6 +4,8 @@
  * числовые значения остаются числами, downloadArmXlsx (.xlsx → .xls → false).
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import * as XLSXNS from 'xlsx';
 import { buildArmXlsxBuffer, buildArmXlsxHtml, downloadArmXlsx } from '../arm-xlsx-export';
 import { ArmPlanExportBlockedError } from '../arm-export.engine';
@@ -110,8 +112,8 @@ function makePlan(weeks?: ArmWeek[]): ArmPlan {
   };
 }
 
-function parseSheets(plan: ArmPlan): { wb: any; plan: any[][]; ex: any[][]; meth: any[][] } {
-  const buf = buildArmXlsxBuffer(plan);
+async function parseSheets(plan: ArmPlan): Promise<{ wb: any; plan: any[][]; ex: any[][]; meth: any[][] }> {
+  const buf = await buildArmXlsxBuffer(plan);
   const wb = XLSX.read(buf, { type: 'array' });
   return {
     wb,
@@ -125,9 +127,20 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('ленивый импорт xlsx', () => {
+  it('xlsx грузится динамически (await import), статического импорта/require нет', () => {
+    const src = readFileSync(resolve(__dirname, '../arm-xlsx-export.ts'), 'utf8');
+    // Код без комментариев: guard не должен цепляться за пояснения в шапке.
+    const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+    expect(code).toMatch(/await\s+import\(\s*['"]xlsx['"]\s*\)/);
+    expect(code).not.toMatch(/\bfrom\s+['"]xlsx['"]/);
+    expect(code).not.toMatch(/\brequire\(\s*['"]xlsx['"]\s*\)/);
+  });
+});
+
 describe('buildArmXlsxBuffer: листы, заголовки, строки', () => {
-  it('возвращает настоящий XLSX (PK) и три листа в порядке План / Упражнения / Методика', () => {
-    const buf = buildArmXlsxBuffer(makePlan());
+  it('возвращает настоящий XLSX (PK) и три листа в порядке План / Упражнения / Методика', async () => {
+    const buf = await buildArmXlsxBuffer(makePlan());
     expect(buf).toBeInstanceOf(Uint8Array);
     expect(buf[0]).toBe(0x50);
     expect(buf[1]).toBe(0x4b);
@@ -135,8 +148,8 @@ describe('buildArmXlsxBuffer: листы, заголовки, строки', () 
     expect(wb.SheetNames).toEqual(['План', 'Упражнения', 'Методика']);
   });
 
-  it('«План»: заголовки из 12 колонок и по строке на упражнение в сессии в неделе', () => {
-    const { plan } = parseSheets(makePlan());
+  it('«План»: заголовки из 12 колонок и по строке на упражнение в сессии в неделе', async () => {
+    const { plan } = await parseSheets(makePlan());
     expect(plan[0]).toEqual([
       'Неделя',
       'Фаза',
@@ -191,8 +204,8 @@ describe('buildArmXlsxBuffer: листы, заголовки, строки', () 
     expect(plan[5][8]).toBe(85);
   });
 
-  it('«Упражнения»: дедуп по exerciseId, порядок первого появления, why из armExerciseWhy и fallback «нет данных»', () => {
-    const { ex } = parseSheets(makePlan());
+  it('«Упражнения»: дедуп по exerciseId, порядок первого появления, why из armExerciseWhy и fallback «нет данных»', async () => {
+    const { ex } = await parseSheets(makePlan());
     expect(ex[0]).toEqual([
       'Упражнение',
       'ID',
@@ -235,8 +248,8 @@ describe('buildArmXlsxBuffer: листы, заголовки, строки', () 
     expect(ex[3][8]).toBe('нет данных');
   });
 
-  it('«Методика»: строки из ARM_METHODOLOGY_PRINCIPLES (title/text/source/level)', () => {
-    const { meth } = parseSheets(makePlan());
+  it('«Методика»: строки из ARM_METHODOLOGY_PRINCIPLES (title/text/source/level)', async () => {
+    const { meth } = await parseSheets(makePlan());
     expect(meth[0]).toEqual(['Тема', 'Что и почему', 'Источник', 'Уровень']);
     expect(meth.length).toBe(ARM_METHODOLOGY_PRINCIPLES.length + 1);
     ARM_METHODOLOGY_PRINCIPLES.forEach((p, i) => {
@@ -249,7 +262,7 @@ describe('buildArmXlsxBuffer: листы, заголовки, строки', () 
     expect(all).toContain('PMID 33996446');
   });
 
-  it('формульная защита: имена/комментарии/темп с = + - @ получают ведущий апостроф, числа не меняются', () => {
+  it('формульная защита: имена/комментарии/темп с = + - @ получают ведущий апостроф, числа не меняются', async () => {
     const evil = [
       makeExercise({
         exerciseId: undefined,
@@ -262,7 +275,7 @@ describe('buildArmXlsxBuffer: листы, заголовки, строки', () 
       makeExercise({ exerciseId: undefined, name: '@handle', workSets: [{ reps: 10, rir: 2, weight: 15 }] }),
     ];
     const plan = makePlan([makeWeek(1, 'accumulation', [makeSession(1, 'Upper', evil)])]);
-    const { plan: sheet, ex } = parseSheets(plan);
+    const { plan: sheet, ex } = await parseSheets(plan);
 
     expect(String(sheet[1][3]).startsWith("'=")).toBe(true);
     expect(sheet[1][3]).toBe("'=CMD|' /C calc'!A0");
@@ -282,7 +295,7 @@ describe('buildArmXlsxBuffer: листы, заголовки, строки', () 
     expect(String(ex[1][0]).startsWith("'=")).toBe(true);
   });
 
-  it('workSets[0] опционален: пустой workSets не роняет экспорт', () => {
+  it('workSets[0] опционален: пустой workSets не роняет экспорт', async () => {
     const plan = makePlan([
       makeWeek(1, 'deload', [
         makeSession(1, 'Upper', [
@@ -290,7 +303,7 @@ describe('buildArmXlsxBuffer: листы, заголовки, строки', () 
         ]),
       ]),
     ]);
-    const { plan: sheet } = parseSheets(plan);
+    const { plan: sheet } = await parseSheets(plan);
     expect(sheet.length).toBe(2);
     expect(sheet[1][9]).toBe('3-0-3');
     expect(sheet[1][10]).toBe(25);
@@ -446,30 +459,30 @@ describe('downloadArmXlsx: .xlsx → HTML-XLS → false', () => {
   it('гейт экспорта: safety-blocked план бросает ArmPlanExportBlockedError (buffer, html и download)', async () => {
     const plan: any = makePlan();
     plan.validation = { status: 'blocked', blocked: ['Острая боль — тренировка запрещена'], errors: [] };
-    expect(() => buildArmXlsxBuffer(plan)).toThrow(ArmPlanExportBlockedError);
+    await expect(buildArmXlsxBuffer(plan)).rejects.toThrow(ArmPlanExportBlockedError);
     expect(() => buildArmXlsxHtml(plan)).toThrow(ArmPlanExportBlockedError);
     await expect(downloadArmXlsx(plan)).rejects.toThrow(ArmPlanExportBlockedError);
   });
 
-  it('ошибки validation (errors[]) тоже блокируют XLSX/HTML, MRV-overflow — нет', () => {
+  it('ошибки validation (errors[]) тоже блокируют XLSX/HTML, MRV-overflow — нет', async () => {
     const planErr: any = makePlan();
     planErr.validation = { status: 'ok', blocked: [], errors: ['Структурная ошибка'] };
-    expect(() => buildArmXlsxBuffer(planErr)).toThrow(ArmPlanExportBlockedError);
+    await expect(buildArmXlsxBuffer(planErr)).rejects.toThrow(ArmPlanExportBlockedError);
     expect(() => buildArmXlsxHtml(planErr)).toThrow(ArmPlanExportBlockedError);
 
     const planMrv: any = makePlan();
     planMrv.validation = { status: 'blocked', blocked: [], errors: [] };
-    expect(() => buildArmXlsxBuffer(planMrv)).not.toThrow();
+    await expect(buildArmXlsxBuffer(planMrv)).resolves.toBeInstanceOf(Uint8Array);
     expect(() => buildArmXlsxHtml(planMrv)).not.toThrow();
   });
 
-  it('неизвестный/устаревший exerciseId падает на поиск по имени каталога (как UI/print)', () => {
+  it('неизвестный/устаревший exerciseId падает на поиск по имени каталога (как UI/print)', async () => {
     const plan = makePlan([
       makeWeek(1, 'accumulation', [
         makeSession(1, 'Upper', [makeExercise({ exerciseId: 'stale_unknown_id', name: 'Сгибание кисти со штангой' })]),
       ]),
     ]);
-    const { ex } = parseSheets(plan);
+    const { ex } = await parseSheets(plan);
     expect(ex[1][1]).toBe('stale_unknown_id');
     expect(ex[1][3]).not.toBe('нет данных');
   });

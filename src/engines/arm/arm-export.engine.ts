@@ -57,15 +57,18 @@ function exerciseWhyFor(ex: any): ArmExerciseWhy | null {
 }
 
 export function armPlanExportBlockReasons(plan: Pick<ArmPlan, 'validation'>): string[] {
+  // 18.12.2026 (reviewer wave 12): safeString — злой toString/объект в битом
+  // validation.blocked/errors не должен ронять гейт (иначе UI ловил исключение и
+  // ошибочно считал план экспортируемым).
   const reasons = Array.isArray(plan.validation?.blocked)
-    ? plan.validation.blocked.map((line) => String(line || '').trim()).filter(Boolean)
+    ? plan.validation.blocked.map((line) => safeString(line).trim()).filter(Boolean)
     : [];
   // MRV-overflow — честное предупреждение, а не запрет экспорта: диагностическая
   // коррекция может осознанно оставить остаток (protectDiagnostic). Блокируем
   // только safety-`blocked[]` и структурные `errors[]` (аудит 2026-12).
   if (Array.isArray(plan.validation?.errors)) {
     for (const line of plan.validation.errors) {
-      const s = String(line || '').trim();
+      const s = safeString(line).trim();
       if (s) reasons.push(s);
     }
   }
@@ -448,9 +451,33 @@ function reportField(obj: any, key: string): any {
   }
 }
 
+/** Безопасная строковая конверсия: злой toString/valueOf/Symbol не должен ронять отчёт. */
+function safeString(value: unknown): string {
+  try {
+    return String(value == null ? '' : value);
+  } catch {
+    return '';
+  }
+}
+
+/** Подпись из plain-object карты только по собственному ключу (без __proto__/constructor/toString). */
+function ruLabel(map: Record<string, string>, key: unknown, fallback: string): string {
+  const k = safeString(key);
+  return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : fallback;
+}
+
+/** Безопасное число для полей плана: злой valueOf/getter → NaN, а не throw. */
+function safeNumber(value: unknown): number {
+  try {
+    return Number(value);
+  } catch {
+    return NaN;
+  }
+}
+
 /** Строка для markdown-заголовка/пункта: без переводов строк/control-char, с лимитом длины. */
 function mdSafe(value: unknown, maxLen = 160): string {
-  const raw = String(value == null ? '' : value);
+  const raw = safeString(value);
   let flat = '';
   for (let i = 0; i < raw.length; i++) {
     const code = raw.charCodeAt(i);
@@ -466,7 +493,7 @@ function mdSafe(value: unknown, maxLen = 160): string {
   return `${s.slice(0, Math.max(0, maxLen - 1)).trimEnd()}…`;
 }
 
-function mdUniqueStrings(value: unknown, maxLen = 240, limit = 10): { lines: string[]; extra: number } {
+function mdUniqueStrings(value: unknown, maxLen = 240, limit = 10): { lines: string[]; extra: number; total: number } {
   const arr = Array.isArray(value) ? value : [];
   const out: string[] = [];
   const seen = new Set<string>();
@@ -476,7 +503,7 @@ function mdUniqueStrings(value: unknown, maxLen = 240, limit = 10): { lines: str
     seen.add(s);
     out.push(s);
   }
-  return { lines: out.slice(0, limit), extra: Math.max(0, out.length - limit) };
+  return { lines: out.slice(0, limit), extra: Math.max(0, out.length - limit), total: out.length };
 }
 
 function reportWeeks(plan: any): any[] {
@@ -509,8 +536,8 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
   const patternName = mdSafe(reportField(pattern, 'name'), 120);
   const patternId = mdSafe(reportField(pattern, 'id'), 80);
   const optsObj = opts && typeof opts === 'object' ? opts : null;
-  const todayIso = mdSafe(optsObj?.todayIso, 40);
-  const athleteName = mdSafe(optsObj?.athleteName, 80);
+  const todayIso = mdSafe(reportField(optsObj, 'todayIso'), 40);
+  const athleteName = mdSafe(reportField(optsObj, 'athleteName'), 80);
 
   const out: string[] = [];
   const pushFooter = () => {
@@ -531,11 +558,9 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
   const snapRaw = reportField(p, 'inputSnapshot');
   const snap = snapRaw && typeof snapRaw === 'object' ? snapRaw : null;
   const disciplineRaw = mdSafe(reportField(p, 'discipline'), 40) || mdSafe(reportField(snap, 'discipline'), 40);
-  const disciplineLabel = disciplineRaw
-    ? ARM_DISCIPLINE_LABEL[disciplineRaw as keyof typeof ARM_DISCIPLINE_LABEL] || disciplineRaw
-    : '—';
+  const disciplineLabel = disciplineRaw ? ruLabel(ARM_DISCIPLINE_LABEL, disciplineRaw, disciplineRaw) : '—';
   const levelRaw = mdSafe(reportField(p, 'level'), 40) || mdSafe(reportField(snap, 'level'), 40);
-  const levelRu = ARM_COACH_REPORT_LEVEL_RU[levelRaw.toLowerCase()];
+  const levelRu = levelRaw ? ruLabel(ARM_COACH_REPORT_LEVEL_RU, levelRaw.toLowerCase(), '') : '';
   const levelLabel = levelRaw ? (levelRu ? `${levelRu} (${levelRaw})` : levelRaw) : '—';
 
   out.push(`# ARM-план: ${patternName || patternId || '—'}`);
@@ -554,7 +579,7 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
       const exs = reportExercises(sess);
       exercises += exs.length;
       for (const ex of exs) {
-        const n = Number(reportField(ex, 'sets'));
+        const n = safeNumber(reportField(ex, 'sets'));
         if (Number.isFinite(n) && n > 0) sets += n;
       }
     }
@@ -596,15 +621,18 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
     score = null;
   }
   if (score) {
-    const bandRu = ARM_COACH_REPORT_BAND_RU[score.band] || score.band;
+    const bandKey = mdSafe(score.band, 40);
+    const bandRu = ruLabel(ARM_COACH_REPORT_BAND_RU, bandKey, bandKey);
     out.push(`- Оценка: **${score.score}/100** — ${bandRu} (${score.band})`);
     const subRows = ARM_PLAN_SCORE_KEYS.map((key, idx) => ({
       key,
       idx,
       sub: score?.subscores?.[key] || null,
     }));
-    const ranked = subRows
-      .filter((row) => !!row.sub && Number.isFinite(Number(row.sub.max)) && Number(row.sub.max) > 0)
+    const validSubs = subRows.filter(
+      (row) => !!row.sub && Number.isFinite(safeNumber(row.sub.max)) && safeNumber(row.sub.max) > 0,
+    );
+    const ranked = validSubs
       .sort((a, b) => {
         const ra = a.sub && a.sub.max > 0 ? a.sub.score / a.sub.max : 1;
         const rb = b.sub && b.sub.max > 0 ? b.sub.score / b.sub.max : 1;
@@ -613,9 +641,12 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
       .slice(0, 5);
     for (const row of ranked) {
       if (!row.sub) continue;
-      const label = mdSafe(ARM_PLAN_SCORE_LABELS[row.key] || row.key, 80);
+      const label = mdSafe(ruLabel(ARM_PLAN_SCORE_LABELS, row.key, row.key), 80);
       const note = mdSafe(row.sub.notes?.[0], 180);
       out.push(`- ${label}: ${row.sub.score}/${row.sub.max}${note ? ` — ${note}` : ''}`);
+    }
+    if (validSubs.length > ranked.length) {
+      out.push(`- Показаны ${ranked.length} из ${validSubs.length} слабейших подшкал.`);
     }
     const weekly = Array.isArray(score.weekly) ? score.weekly : [];
     if (weekly.length) {
@@ -653,7 +684,7 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
     const status =
       mdSafe(reportField(val, 'status'), 30) || (valid === true ? 'ok' : valid === false ? 'invalid' : '—');
     out.push(
-      `- Статус: ${status} · ошибки: ${Array.isArray(errorsArr) ? errorsArr.length : 0} · блокировки: ${Array.isArray(blockedArr) ? blockedArr.length : 0} · предупреждения: ${Array.isArray(warningsArr) ? warningsArr.length : 0}`,
+      `- Статус: ${status} · ошибки: ${errorsList.total} · блокировки: ${blockedList.total} · предупреждения: ${warningsList.total}`,
     );
     for (const line of errorsList.lines) out.push(`  - ошибка: ${line}`);
     if (errorsList.extra) out.push(`  - … ещё ${errorsList.extra} ошибок`);
@@ -669,10 +700,13 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
     blockReasons = [];
   }
   if (blockReasons.length) {
-    out.push('');
-    out.push('**Экспорт заблокирован:**');
-    for (const reason of blockReasons.slice(0, 10)) out.push(`- ${mdSafe(reason, 240)}`);
-    if (blockReasons.length > 10) out.push(`- … ещё ${blockReasons.length - 10}`);
+    const blockList = mdUniqueStrings(blockReasons, 240, 10);
+    if (blockList.lines.length) {
+      out.push('');
+      out.push('**Экспорт заблокирован:**');
+      for (const reason of blockList.lines) out.push(`- ${reason}`);
+      if (blockList.extra) out.push(`- … ещё ${blockList.extra}`);
+    }
   }
 
   // ── Аудит покрытия ────────────────────────────────────────────────────────
@@ -707,10 +741,10 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
   out.push('');
   out.push('## Недели');
   weeks.forEach((wk, idx) => {
-    const wNoRaw = Number(reportField(wk, 'week'));
+    const wNoRaw = safeNumber(reportField(wk, 'week'));
     const wNo = Number.isFinite(wNoRaw) && wNoRaw > 0 ? Math.round(wNoRaw) : idx + 1;
     const phaseRaw = mdSafe(reportField(wk, 'phase'), 40);
-    const phaseLabel = ARM_COACH_REPORT_PHASE_RU[phaseRaw.toLowerCase()] || phaseRaw;
+    const phaseLabel = phaseRaw ? ruLabel(ARM_COACH_REPORT_PHASE_RU, phaseRaw.toLowerCase(), phaseRaw) : '';
     const tags: string[] = [];
     if (phaseLabel) tags.push(phaseLabel);
     if (reportField(wk, 'deload') === true && phaseLabel !== 'делод') tags.push('делод');
@@ -738,7 +772,7 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
     }
     out.push('');
     for (const sess of sessions) {
-      const dayRaw = Number(reportField(sess, 'day'));
+      const dayRaw = safeNumber(reportField(sess, 'day'));
       const sessTag =
         mdSafe(reportField(sess, 'sessionTag'), 60) || `День ${Number.isFinite(dayRaw) && dayRaw > 0 ? dayRaw : '?'}`;
       const character = mdSafe(reportField(sess, 'character'), 30);
@@ -750,18 +784,18 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
       }
       for (const ex of exs) {
         const exName = mdSafe(reportField(ex, 'name'), 140) || '—';
-        const setsRaw = Number(reportField(ex, 'sets'));
+        const setsRaw = safeNumber(reportField(ex, 'sets'));
         const sets = Number.isFinite(setsRaw) ? Math.round(setsRaw) : 0;
         const repsRaw = reportField(ex, 'repsRange');
-        const rMin = Array.isArray(repsRaw) ? Number(repsRaw[0]) : NaN;
-        const rMax = Array.isArray(repsRaw) ? Number(repsRaw[1]) : NaN;
+        const rMin = Array.isArray(repsRaw) ? safeNumber(reportField(repsRaw, '0')) : NaN;
+        const rMax = Array.isArray(repsRaw) ? safeNumber(reportField(repsRaw, '1')) : NaN;
         const repsText =
           Number.isFinite(rMin) && Number.isFinite(rMax) ? `${rMin}-${rMax}` : Number.isFinite(rMin) ? `${rMin}` : '?';
         let line = `- ${sessLabel}: ${exName} — ${sets}×${repsText}`;
         const workSets = reportField(ex, 'workSets');
         let weight = NaN;
         if (Array.isArray(workSets) && workSets.length) {
-          weight = Number(reportField(workSets[0], 'weight'));
+          weight = safeNumber(reportField(reportField(workSets, '0'), 'weight'));
         }
         if (Number.isFinite(weight) && weight > 0) {
           line += ` · ~${Math.round(weight * 100) / 100} кг`;
@@ -855,7 +889,7 @@ const ARM_SLUG_TRANSLIT: Record<string, string> = {
 };
 
 function armSlugify(raw: unknown, maxLen = 48): string {
-  const src = String(raw == null ? '' : raw).toLowerCase();
+  const src = safeString(raw).toLowerCase();
   let out = '';
   for (const ch of src) {
     out += Object.prototype.hasOwnProperty.call(ARM_SLUG_TRANSLIT, ch) ? ARM_SLUG_TRANSLIT[ch] : ch;
@@ -878,7 +912,7 @@ export function armCoachReportFileName(plan: any, todayIso?: string): string {
   const weeksArr = reportField(p, 'weeks');
   const weeksCount = Array.isArray(weeksArr) ? weeksArr.filter((w: any) => w && typeof w === 'object').length : 0;
   const datePart =
-    String(todayIso == null ? '' : todayIso)
+    safeString(todayIso)
       .trim()
       .replace(/[^0-9A-Za-z_-]+/g, '-')
       .replace(/-+/g, '-')

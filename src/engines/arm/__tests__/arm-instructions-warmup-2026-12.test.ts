@@ -118,9 +118,9 @@ describe('cues/tempo в печати и XLSX', () => {
     expect(html).toContain('&lt;=120');
   });
 
-  it('XLSX «Упражнения»: колонки «Техника (cues)» и «Темп/пауза» заполнены для известного упражнения', () => {
+  it('XLSX «Упражнения»: колонки «Техника (cues)» и «Темп/пауза» заполнены для известного упражнения', async () => {
     const why = armExerciseWhy('wrist_curl_belt')!;
-    const buf = buildArmXlsxBuffer(withFirstExercise(makePlan(), 'wrist_curl_belt'));
+    const buf = await buildArmXlsxBuffer(withFirstExercise(makePlan(), 'wrist_curl_belt'));
     const wb = XLSX.read(buf, { type: 'array' });
     const rows: any[][] = XLSX.utils.sheet_to_json(wb.Sheets['Упражнения'], { header: 1, defval: '' });
     expect(rows[0]).toContain('Техника (cues)');

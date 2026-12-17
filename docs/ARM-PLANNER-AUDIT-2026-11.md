@@ -1809,3 +1809,92 @@ contest-prep, BFR) осознанно не копируется.
   (локальный .md), `apk-share` добавляет UTF-8 BOM к .md; экспортный тест не
   покрывает blocked/failed-ветку.
 - **Коммит**: волна 10 — `35fe153f3`, волна 11 не закоммичена.
+
+
+## 23. Волна 12: носимые в готовности конструктора, ленивый `xlsx`, hardening coach-report (2026-12-18)
+
+Волна 11 закоммичена `b15b492f5` (12 файлов; индекс перед коммитом проверен — ровно
+12 наших путей, чужие staged-записи не затронуты). Волна 12 сделана после и **не
+закоммичена** (коммит не запрашивался); чужой WIP не тронут.
+
+### 23.1. Что сделано
+
+- **Носимые в конструкторе** (`ArmAutoConstructor.tsx`): consent-гейтованный
+  `armReadinessWearable` (сначала `armConsentGranted()`, затем
+  `readArmWearableDaily()`; свежесть `armWearableFreshness(wearable, todayIsoW)` —
+  свежий сегодня; есть HRV или сон), подписка на `WEARABLE_UPDATED_EVENT`
+  (`wearableTick` + cleanup `removeEventListener`); `pro7Readiness` вливает
+  свежие wearable sleep/HRV в `profile` через `mergeWearableIntoArmReadiness`
+  (перекрывают ручной профиль как в хабе, `stressLevel` сохраняется; без
+  носимого/согласия/stale — прежний ручной путь, wave7-тесты зелёные);
+  в карточке pro7 — строка `data-arm="pro7-wearable"` «⌚ Носимые (свежие, учтены
+  в готовности): сон … · HRV …» только при активном носимом (ad-muted/
+  tabular-nums, без raw hex). Известное ограничение: смена согласия при открытом
+  на том же шаге конструкторе без события носимого подхватывается на следующем
+  рендере (смена шага/событие/полуночь/ремаунт).
+- **Ленивый `xlsx`** (`arm-xlsx-export.ts`): статический `import * as XLSXNS from
+  'xlsx'` убран; `buildArmXlsxBuffer(plan): Promise<Uint8Array>` — async с
+  `await import('xlsx')` внутри (гейт `assertArmPlanExportable` до загрузки
+  библиотеки); `downloadArmXlsx` await-ит его; HTML-XLS fallback
+  (`buildArmXlsxHtml`) остаётся синхронным и xlsx не тянет; `downloadArmXlsx`
+  сигнатура без изменений; тесты переведены на await + source-guard «ленивый
+  импорт xlsx» (нет `from 'xlsx'`/`require('xlsx')`; native-тест со шпионом на
+  `XLSX.utils.book_new` работает через общий динамический модуль).
+- **Coach-report hardening** (`arm-export.engine.ts`): `safeString`/`ruLabel`/
+  `safeNumber` — own-key lookup для discipline/level/phase/band/subscore-меток
+  (`__proto__`/`constructor`/`toString` → безопасный фолбэк, не
+  `[object Object]`), throw-safe `mdSafe`/opts/filename (бросающий toString/
+  геттеры не валят отчёт); счётчики validation согласованы с дедуплицированными/
+  очищенными списками (`mdUniqueStrings`), export-block reasons дедуплицированы;
+  при усечении подшкал — пометка «Показаны 5 из 8 слабейших подшкал.» (динамические
+  числа); `armPlanExportBlockReasons` переведён на `safeString` (битый
+  `validation.blocked/errors` с бросающим toString больше не роняет гейт экспорта
+  и не включает экспорт ошибочно). Детерминизм сохранён (без Date.now/RNG).
+- **Тесты**: новые `arm-constructor-wearable-2026-12.test.tsx` (6: consent+свежие
+  → маркер и red/hold готовность/тейпер; без согласия — нет маркера/значений,
+  готовность как без носимого; stale вчерашний исключён; HRV-only → yellow/deload;
+  событие `he-wearable-updated` обновляет); расширены `arm-coach-report.test.ts`
+  (прототипные ключи, бросающий toString, дедуп счётчиков, 5-из-8),
+  `arm-constructor-export-md-2026-12.test.tsx` (blocked-план → кнопка disabled,
+  `saveTextFileApk` не вызван; failed-save → «⚠ Не удалось», без «Сохранено»),
+  `arm-xlsx-export.test.ts` (await + lazy source-guard),
+  `arm-instructions-warmup-2026-12.test.ts` (await).
+- **Reviewer волны 12**: **Ship** (P0/P1 нет); P3-заметки: `armPlanExportBlockReasons`
+  raw String → переведён на `safeString`; освежение даты носимого на следующем
+  рендере — задокументировано (в т.ч. в §23.3); ссылка на §23 и формулировка
+  маркера в parity-доке исправлены; тест-гэпы перечислены в §23.3.
+
+### 23.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `vitest src/engines/arm` | **155 файлов / 2115 тестов, 0 падений, EXIT=0** |
+| `vitest annual-training + pose-angles` | **8 / 143, EXIT=0** |
+| `vitest arm-* + apk-arm-pack + macrocycle-panel-*` | **65 файлов / 571 тест, EXIT=0** |
+| полный `npm run type-check` (волна 12 + safeString-фикс) | **EXIT=0, 0 ошибок TS** (`arm_typecheck_w12.log`) |
+| `npm run verify:apk-design` | OK |
+| `git diff --check` (ARM/docs) | 0 |
+| `npx prettier --check` изменённых файлов | OK |
+| reviewer волны 12 | **Ship** (P0/P1 нет; P3: `armPlanExportBlockReasons` → `safeString` исправлено; освежение даты/тест-гэпы — заметки; ссылка §23/формулировка маркера в parity поправлены) |
+| APK debug сборка | `npm run build:native` + `gradlew assembleDebug` → **BUILD SUCCESSFUL in 45s** (APK 138.1 МБ, 06:18:48) |
+| APK smoke (эмулятор `bbh_api36`, headless) | install `Success`, launch COLD 11.6 с; CDP (smoke15): засеяны `he_arm_consent_v1='1'` и `he_wearable_daily={morningHRV:50, sleepHours:4, date:сегодня, source:'garmin_import'}` + reload WebView → ARM-конструктор → сборка → шаг «6 Веса и качество»: **`pro7-wearable` = 1**, текст «⌚ Носимые (свежие, учтены в готовности): сон 4 ч · HRV 50 мс»; `plan-score` «Качество плана: 63/100 · 🟠 удовлетворительно»; **0 JS-исключений**, logcat без FATAL/Uncaught/TypeError; эмулятор остановлен |
+| verifier волны 12 | **PASS**: скоуп 10 файлов = заявленному (индекс пуст), diff-check 0, newline/console/only-clean скан OK, Prettier по 10 файлам OK, `verify:apk-design` OK, точечный vitest **11 файлов / 134 теста** (wearable 6, export-md 4, coach-report 24, xlsx 16, native 3, …), логи 155/2115, 8/143, 65/571, type-check EXIT=0 (0 `error TS`), gradle `BUILD SUCCESSFUL in 45s` (APK 144 779 640 Б = 138.1 МБ, 06:18:48), `b15b492f5` = 12 файлов; code spot-check подтвердил consent-шорткат носимых, freshness, listener cleanup, merge/deps, маркер, ленивый xlsx (assert до import, await, sync HTML fallback, Uint8Array), safeString/ruLabel/safeNumber/mdSafe/opts, дедуп счётчиков, динамическую 5-из-8 пометку, safeString в `armPlanExportBlockReasons`, blocked/failed тесты export-md; доки сверены (§23 числа/статус, parity «Волна 12»), замечания — минорные формулировки и тест-гэпы из §23.3 (перечислены) |
+
+### 23.3. Остаток и риски (после волны 12)
+
+- **Вне ARM / не делалось**: отдельный экран библиотеки программ, contest-prep
+  вода/натрий/поза (без источников), остаточные raw-hex/BB-контролы
+  `MacrocyclePanel` вне ARM-секции.
+- **Риски/ограничения**: смена ARM-согласия при открытом на том же шаге
+  конструкторе без события носимого не пересчитывает `armReadinessWearable` до
+  следующего рендера (смена шага/событие/ремаунт); освежение «свежести» носимого
+  за полночь — на следующем рендере (таймера/visibilitychange нет — как и в хабе);
+  `xlsx` теперь отдельный динамический чанк (в APK/WebView грузится при первом
+  бинарном XLSX-экспорте; fallback HTML-XLS работает без него); coach-report:
+  `mdSafe` оставляет raw HTML/Markdown-синтаксис в тексте (локальный .md),
+  `apk-share` добавляет UTF-8 BOM к .md; тест-гэпы (не блокеры): нет
+  поведенческого теста «readArmWearableDaily не вызывается без согласия»,
+  `assertArmPlanExportable` до `await import('xlsx')` проверен только кодом,
+  нет теста отказа динамического импорта `xlsx` → HTML-XLS fallback, нет теста
+  `valueOf`--hostile числовых полей и усечения >10 строк validation.
+- **Коммит**: волна 11 — `b15b492f5`, волна 12 не закоммичена.
