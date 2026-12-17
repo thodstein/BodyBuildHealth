@@ -38,6 +38,25 @@ const MC_RUNS = [
 
 type ProfileSettingsTabProps = { onNavigate?: (screen: string) => void; initialSection?: string };
 
+/** Deep-link subTab (`settings-export`) и короткие алиасы (`export`/`import`) → id секции. */
+const SETTINGS_SECTION_ALIASES: Record<string, string> = {
+  notifications: 'notifications',
+  system: 'system',
+  export: 'export',
+  import: 'export',
+  reset: 'reset',
+  apk: 'apk',
+  sync: 'sync',
+};
+
+function resolveOpenSection(initialSection?: string): string | undefined {
+  const raw = String(initialSection ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/^settings-/, '');
+  return SETTINGS_SECTION_ALIASES[raw];
+}
+
 type BusyAction = 'export' | 'import' | 'copy' | 'full-export' | 'full-import' | 'reset' | 'clear-diaries' | null;
 
 interface ImportFailureSummary {
@@ -61,6 +80,7 @@ function describeImportFailure(r: ImportFailureSummary): string {
 const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSection }) => {
   const { confirm: confirmDialog } = useConfirmDialog();
   const profile = useProfileRefresh();
+  const openSection = resolveOpenSection(initialSection);
   // Свежая установка: getProfile() отдаёт seeded-дефолты для движков, но настройки
   // не должны показывать/сохранять их как введённые пользователем.
   const settings = (hasStoredProfile() ? profile.settings || EMPTY_SETTINGS : EMPTY_SETTINGS) as any;
@@ -528,8 +548,8 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
         subtitle="Напоминания о взвешивании, еде, тренировках, заметках и задачах"
         icon={<NativeIcon name="bell" size={20} />}
         color={colors.blue}
-        id="notifications"
-        defaultOpen={initialSection === 'notifications'}
+        id="profile-settings-notifications"
+        defaultOpen={openSection === 'notifications'}
       >
         <RemindersCard />
       </AccordionSection>
@@ -539,6 +559,8 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
         subtitle="Имя пользователя и параметры расчётов"
         icon={<NativeIcon name="sliders" size={20} />}
         color={colors.blue}
+        id="profile-settings-system"
+        defaultOpen={openSection === 'system'}
       >
         <FieldRow cols={2}>
           <PopupValueEditor
@@ -564,6 +586,8 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
         subtitle="Профиль или ВСЕ данные приложения — в файл и обратно"
         icon={<NativeIcon name="inbox" size={20} />}
         color={colors.primary}
+        id="profile-settings-export"
+        defaultOpen={openSection === 'export'}
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
           <button
@@ -751,6 +775,8 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
         subtitle="Очистить кэши, дневники или весь профиль"
         icon={<NativeIcon name="trash" size={20} />}
         color={colors.danger}
+        id="profile-settings-reset"
+        defaultOpen={openSection === 'reset'}
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
           <button
@@ -862,7 +888,8 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
           subtitle="Виджеты рабочего стола, биометрия и камера"
           icon={<NativeIcon name="phone" size={20} />}
           color={colors.primary}
-          id="phone-apk"
+          id="profile-settings-apk"
+          defaultOpen={openSection === 'apk'}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
             <AppearanceSetupCard />
@@ -880,6 +907,8 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
         subtitle="Общие данные в Telegram и АПК по коду — без логина"
         icon={<NativeIcon name="share" size={20} />}
         color={colors.primary}
+        id="profile-settings-sync"
+        defaultOpen={openSection === 'sync'}
       >
         <SyncLinkSection />
       </AccordionSection>

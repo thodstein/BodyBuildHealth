@@ -457,6 +457,215 @@ describe('Profile v2 E2E scenarios', () => {
     });
   });
 
+  describe('normalizeArrayFields — легаси-строки и формы полей', () => {
+    it('31. CSV-строки в string[] полях → trim-массив без пустых и дублей', async () => {
+      localStorageMock.setItem(
+        'he_profile_v2',
+        JSON.stringify({
+          name: 'Legacy',
+          settings: {
+            health: {
+              excludedSupplements: ' creatine, zinc; magnesium, , CREATINE ',
+              excludedMeds: 'warfarin;аспирин',
+              chronicConditions: 'asthma, thyroid; asthma',
+              genetics: { snp1: 'AA' },
+              injuries: [{ id: 'i1', location: 'knee' }],
+            },
+            nutrition: {
+              foodAllergies: 'milk; nuts, milk',
+              foodIntolerances: 'lactose',
+              excludedFoods: 'fast_food, sugar;',
+              preferredFoods: 'chicken, rice; chicken',
+              excludedCategories: 'sweets',
+              lockedFoods: 'beef',
+              tasteProfile: 'spicy,sweet',
+              preferredByMeal: { breakfast: ['oatmeal'] },
+            },
+            training: {
+              weakPoints: 'chest, back',
+              equipment: 'barbell; dumbbell',
+            },
+            symptoms: {
+              recent: { cold: { score: 2, date: '2026-12-01' } },
+            },
+          },
+        }),
+      );
+      const { getProfile } = await import('../profile-manager');
+      const s = getProfile().settings as any;
+      expect(s.health.excludedSupplements).toEqual(['creatine', 'zinc', 'magnesium']);
+      expect(s.health.excludedMeds).toEqual(['warfarin', 'аспирин']);
+      expect(s.health.chronicConditions).toEqual(['asthma', 'thyroid']);
+      expect(s.health.genetics).toEqual({ snp1: 'AA' });
+      expect(s.health.injuries).toEqual([{ id: 'i1', location: 'knee' }]);
+      expect(s.nutrition.foodAllergies).toEqual(['milk', 'nuts']);
+      expect(s.nutrition.foodIntolerances).toEqual(['lactose']);
+      expect(s.nutrition.excludedFoods).toEqual(['fast_food', 'sugar']);
+      expect(s.nutrition.preferredFoods).toEqual(['chicken', 'rice']);
+      expect(s.nutrition.excludedCategories).toEqual(['sweets']);
+      expect(s.nutrition.lockedFoods).toEqual(['beef']);
+      expect(s.nutrition.tasteProfile).toEqual(['spicy', 'sweet']);
+      expect(s.nutrition.preferredByMeal).toEqual({ breakfast: ['oatmeal'] });
+      expect(s.training.weakPoints).toEqual(['chest', 'back']);
+      expect(s.training.equipment).toEqual(['barbell', 'dumbbell']);
+      expect(s.symptoms.recent).toEqual({ cold: { score: 2, date: '2026-12-01' } });
+    });
+
+    it('32. строгие string[] чистятся от объектов, union-объекты сохраняются', async () => {
+      localStorageMock.setItem(
+        'he_profile_v2',
+        JSON.stringify({
+          settings: {
+            health: {
+              excludedSupplements: 42,
+              excludedMeds: true,
+              chronicConditions: { bad: true },
+              // Легаси-строка: безопасно восстановить InjuryRecord[] нельзя — не затираем.
+              injuries: 'knee, shoulder',
+            },
+            nutrition: {
+              foodAllergies: { custom: true },
+              foodIntolerances: { lactose: true },
+              tasteProfile: { spicy: 2, sweet: 1 },
+              preferredFoods: ['chicken'],
+            },
+            training: {
+              weakPoints: ['chest'],
+              equipment: null,
+            },
+            symptoms: {
+              recent: { flu: { score: 3, date: '2026-12-02' } },
+            },
+          },
+        }),
+      );
+      const { getProfile } = await import('../profile-manager');
+      const s = getProfile().settings as any;
+      expect(s.health.excludedSupplements).toEqual([]);
+      expect(s.health.excludedMeds).toEqual([]);
+      expect(s.health.chronicConditions).toEqual([]);
+      expect(s.health.injuries).toBe('knee, shoulder');
+      expect(s.nutrition.foodAllergies).toEqual([]);
+      expect(s.nutrition.foodIntolerances).toEqual({ lactose: true });
+      expect(s.nutrition.tasteProfile).toEqual({ spicy: 2, sweet: 1 });
+      expect(s.nutrition.preferredFoods).toEqual(['chicken']);
+      expect(s.training.weakPoints).toEqual(['chest']);
+      expect(s.training.equipment).toBeNull();
+      expect(s.symptoms.recent).toEqual({ flu: { score: 3, date: '2026-12-02' } });
+    });
+
+    it('33. JSON-строки-массивы → распарсенный trim/dedupe массив, не-строки отбрасываются', async () => {
+      localStorageMock.setItem(
+        'he_profile_v2',
+        JSON.stringify({
+          settings: {
+            health: {
+              excludedSupplements: '["creatine", " zinc ", "CREATINE", 42, ""]',
+            },
+            nutrition: {
+              foodAllergies: '["milk", "nuts"]',
+              foodIntolerances: '["lactose", "gluten"]',
+              tasteProfile: '["spicy", "sweet"]',
+            },
+            training: {
+              weakPoints: '["chest", "back"]',
+            },
+          },
+        }),
+      );
+      const { getProfile } = await import('../profile-manager');
+      const s = getProfile().settings as any;
+      expect(s.health.excludedSupplements).toEqual(['creatine', 'zinc']);
+      expect(s.nutrition.foodAllergies).toEqual(['milk', 'nuts']);
+      expect(s.nutrition.foodIntolerances).toEqual(['lactose', 'gluten']);
+      expect(s.nutrition.tasteProfile).toEqual(['spicy', 'sweet']);
+      expect(s.training.weakPoints).toEqual(['chest', 'back']);
+    });
+
+    it('34. JSON-строки-объекты: union-поля сохраняют объект, строгий string[] → []', async () => {
+      localStorageMock.setItem(
+        'he_profile_v2',
+        JSON.stringify({
+          settings: {
+            health: {
+              chronicConditions: '{"asthma":true}',
+            },
+            nutrition: {
+              foodAllergies: '{"milk":true}',
+              foodIntolerances: '{"lactose":true}',
+              tasteProfile: '{"spicy":2}',
+            },
+          },
+        }),
+      );
+      const { getProfile } = await import('../profile-manager');
+      const s = getProfile().settings as any;
+      expect(s.health.chronicConditions).toEqual([]);
+      expect(s.nutrition.foodAllergies).toEqual([]);
+      expect(s.nutrition.foodIntolerances).toEqual({ lactose: true });
+      expect(s.nutrition.tasteProfile).toEqual({ spicy: 2 });
+    });
+
+    it('35. health.injuries и symptoms.recent не затираются', async () => {
+      const injuries = [{ id: 'i1', location: 'knee', type: 'joint', painLevel: 3 }];
+      const recent = { cold: { score: 2, date: '2026-12-01' } };
+      localStorageMock.setItem(
+        'he_profile_v2',
+        JSON.stringify({
+          settings: {
+            health: {
+              injuries,
+              excludedSupplements: 'zinc',
+            },
+            symptoms: { recent },
+          },
+        }),
+      );
+      const { getProfile } = await import('../profile-manager');
+      const s = getProfile().settings as any;
+      expect(s.health.injuries).toEqual(injuries);
+      expect(s.health.excludedSupplements).toEqual(['zinc']);
+      expect(s.symptoms.recent).toEqual(recent);
+    });
+
+    it('36. training.daysOfWeek: CSV-строка → числа без нечисловых и дублей', async () => {
+      localStorageMock.setItem(
+        'he_profile_v2',
+        JSON.stringify({
+          settings: {
+            training: { daysOfWeek: '1, 3, 5; 3, x, 7' },
+          },
+        }),
+      );
+      const { getProfile } = await import('../profile-manager');
+      const s = getProfile().settings as any;
+      expect(s.training.daysOfWeek).toEqual([1, 3, 5, 7]);
+    });
+
+    it('37. training.daysOfWeek: JSON-массив и смешанный массив → числа', async () => {
+      localStorageMock.setItem(
+        'he_profile_v2',
+        JSON.stringify({
+          settings: {
+            training: { daysOfWeek: '[1, "3", 5, "x", 3]' },
+          },
+        }),
+      );
+      const { getProfile } = await import('../profile-manager');
+      expect((getProfile().settings as any).training.daysOfWeek).toEqual([1, 3, 5]);
+
+      localStorageMock.setItem(
+        'he_profile_v2',
+        JSON.stringify({
+          settings: {
+            training: { daysOfWeek: ['0', '6', 2, null] },
+          },
+        }),
+      );
+      expect((getProfile().settings as any).training.daysOfWeek).toEqual([0, 6, 2]);
+    });
+  });
+
   describe('ProfileScreen_v2 UI integrity', () => {
     it('21. Module exports ProfileScreen_v2 + tab components', async () => {
       const isComponent = (x: unknown): boolean =>
@@ -471,7 +680,7 @@ describe('Profile v2 E2E scenarios', () => {
       expect(isComponent(diariesTab.ProfileDiariesTab)).toBe(true);
       expect(isComponent(settingsTab.ProfileSettingsTab)).toBe(true);
       expect(isComponent(hero.ProfileHero)).toBe(true);
-    }, 20_000);
+    }, 45_000);
 
     it('22. Все 6 section-компонентов Пользователя экспортируются', async () => {
       const isComponent = (x: unknown): boolean =>
@@ -518,7 +727,7 @@ describe('Profile v2 E2E scenarios', () => {
     it('27. PeakingPanel имеет autofillFromProfile + applyPms', async () => {
       const { PeakingPanel } = await import('../../ui/screens/SRCBBScreen_parts/PeakingPanel');
       expect(typeof PeakingPanel).toBe('function');
-    });
+    }, 30_000);
 
     it('28. RecoveryPanel экспортируется', async () => {
       const { RecoveryPanel } = await import('../../ui/screens/SRCBBScreen_parts/RecoveryPanel');

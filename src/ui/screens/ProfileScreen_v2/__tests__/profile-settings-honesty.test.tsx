@@ -207,6 +207,24 @@ describe('ProfileSettingsTab — честный UX и замена confirm/alert
     expect(window.alert).not.toHaveBeenCalled();
   });
 
+  it('initialSection раскрывает нужную секцию, включая алиас import и subTab settings-*', () => {
+    const cases: Array<[string, string]> = [
+      ['notifications', 'profile-settings-notifications'],
+      ['system', 'profile-settings-system'],
+      ['export', 'profile-settings-export'],
+      ['import', 'profile-settings-export'],
+      ['reset', 'profile-settings-reset'],
+      ['sync', 'profile-settings-sync'],
+      ['settings-export', 'profile-settings-export'],
+    ];
+    for (const [initialSection, id] of cases) {
+      const { container, unmount } = render(<ProfileSettingsTab initialSection={initialSection} />);
+      expect(container.querySelector(`#${id}`), initialSection).not.toBeNull();
+      expect(container.querySelector(`#${id}`)?.getAttribute('data-open'), initialSection).toBe('true');
+      unmount();
+    }
+  });
+
   it('очистка дневников спрашивает подтверждение и удаляет новые ключи + he_wd_*', async () => {
     const keys = [
       'he_weight_log',

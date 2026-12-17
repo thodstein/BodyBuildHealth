@@ -9,17 +9,28 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
-import { ReportsScreen, buildReportTSV, buildReportCSV, buildReportArchiveSnapshot } from '../../ReportsScreen';
+import * as XLSXNS from 'xlsx';
+import {
+  ReportsScreen,
+  buildReportTSV,
+  buildReportCSV,
+  buildReportArchiveSnapshot,
+  saveComprehensiveReportToArchive,
+} from '../../ReportsScreen';
+import { formatIsoDateRu } from '../report-export';
 import { ProfileReportsTab } from '../ProfileReportsTab';
 import { applyReportTemplate } from '../report-templates';
 import { generateComprehensiveReportHTML } from '../../../../engines/comprehensive-report-html';
-import { localIsoDate } from '../../../../core/local-date';
+import { localIsoDate, localIsoDateOffset } from '../../../../core/local-date';
 
-const { generateMock, copyMock, printMock, saveMock, compressMock } = vi.hoisted(() => ({
+const XLSX: any = (XLSXNS as any).default || XLSXNS;
+
+const { generateMock, copyMock, printMock, saveMock, saveBlobMock, compressMock } = vi.hoisted(() => ({
   generateMock: vi.fn(),
   copyMock: vi.fn(),
   printMock: vi.fn(),
   saveMock: vi.fn(),
+  saveBlobMock: vi.fn(),
   compressMock: vi.fn(),
 }));
 
@@ -35,6 +46,7 @@ vi.mock('../../../../core/apk-share', () => ({
   copyOrShareText: copyMock,
   printHtmlApk: printMock,
   saveTextFileApk: saveMock,
+  saveBlobApk: saveBlobMock,
   shareOutcomeLabel: (o: string) =>
     o === 'shared'
       ? '📤 Отправлено'
@@ -100,17 +112,44 @@ function readArchive(): any[] {
   }
 }
 
+async function blobBytes(blob: Blob): Promise<Uint8Array> {
+  if (typeof (blob as any).arrayBuffer === 'function') {
+    return new Uint8Array(await (blob as any).arrayBuffer());
+  }
+  return await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => reject(reader.error || new Error('blob read failed'));
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
 beforeEach(() => {
   localStorage.clear();
   generateMock.mockReset();
   copyMock.mockReset();
   printMock.mockReset();
   saveMock.mockReset();
+  saveBlobMock.mockReset();
   compressMock.mockReset();
-  generateMock.mockImplementation(async (input: { type: 'weekly' | 'monthly' }) => makeReport(input.type));
+  generateMock.mockImplementation(async (input: { type: 'weekly' | 'monthly'; dateFrom?: string; dateTo?: string }) => {
+    const base = makeReport(input.type);
+    if (input.dateFrom || input.dateTo) {
+      return {
+        ...base,
+        meta: {
+          ...base.meta,
+          dateFrom: input.dateFrom || base.meta.dateFrom,
+          dateTo: input.dateTo || base.meta.dateTo,
+        },
+      };
+    }
+    return base;
+  });
   copyMock.mockResolvedValue('copied');
   printMock.mockResolvedValue('saved');
   saveMock.mockResolvedValue('saved');
+  saveBlobMock.mockResolvedValue('saved');
   compressMock.mockResolvedValue(null);
 });
 
@@ -127,6 +166,7 @@ describe('ReportsScreen — архив he_profile_reports', () => {
       expect(arch[0]).toMatchObject({
         id: 'comprehensive-weekly-2026-07-31-2026-08-07',
         type: 'weekly',
+        periodMode: '7d',
         date: '2026-08-07',
         dateFrom: '2026-07-31',
         dateTo: '2026-08-07',
@@ -664,10 +704,12 @@ describe('ReportsScreen — экспорт CSV', () => {
     expect(screen.getByRole('button', { name: /Не удалось/ })).toBeTruthy();
   });
 
-  it('исходник использует saveTextFileApk, а не a.download/navigator', () => {
+  it('исходник использует saveTextFileApk/saveBlobApk, а не a.download/navigator', () => {
     const src = fs.readFileSync(path.join(process.cwd(), 'src/ui/screens/ReportsScreen.tsx'), 'utf-8');
     expect(src).toContain('saveTextFileApk');
-    expect(src).not.toContain('saveBlobApk');
+    expect(src).toContain('saveBlobApk');
+    expect(src).not.toContain('a.download');
+    expect(src).not.toContain('navigator.clipboard');
   });
 });
 
@@ -754,5 +796,424 @@ describe('buildReportTSV/buildReportCSV — formula injection', () => {
     const csv = buildReportCSV(report as never);
     expect(tsv).toContain(`"'=1+1, ""x""\n=2+2"`);
     expect(csv).toContain(`"'=1+1, ""x""\n=2+2"`);
+  });
+});
+
+describe('ReportsScreen — произвольный период (7д/30д/90д/даты)', () => {
+  it('чипы периода 44px, 90д передаёт диапазон -90 дней и показывает честный период', async () => {
+    render(<ReportsScreen />);
+    const btn7 = await screen.findByRole('button', { name: '7д' });
+    const btn30 = screen.getByRole('button', { name: '30д' });
+    const btn90 = screen.getByRole('button', { name: '90д' });
+    const btnCustom = screen.getByRole('button', { name: 'Произвольный' });
+    for (const b of [btn7, btn30, btn90, btnCustom]) expect(b.style.minHeight).toBe('44px');
+    expect(screen.getByRole('group', { name: 'Период отчёта' })).toBeTruthy();
+    await waitFor(() => expect(generateMock).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(btn90);
+    await waitFor(() => expect(generateMock).toHaveBeenCalledTimes(2));
+    expect(generateMock.mock.calls[1][0]).toEqual({
+      type: 'monthly',
+      dateFrom: localIsoDateOffset(-90),
+      dateTo: localIsoDate(),
+    });
+    await waitFor(() => expect(readArchive()).toHaveLength(2));
+    expect(readArchive()[0].period).toContain('Период 90д');
+    expect(readArchive()[0].periodMode).toBe('90d');
+    expect(readArchive()[0].snapshot.periodMode).toBe('90d');
+    expect(readArchive()[0].id).toBe(`comprehensive-monthly-${localIsoDateOffset(-90)}-${localIsoDate()}`);
+  });
+
+  it('«Произвольный»: даты 16px/44px с max=сегодня, пересчёт только по «Сформировать»', async () => {
+    render(<ReportsScreen />);
+    await screen.findByRole('button', { name: 'Произвольный' });
+    await waitFor(() => expect(generateMock).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Произвольный' }));
+    expect(generateMock).toHaveBeenCalledTimes(1);
+
+    const from = screen.getByLabelText('Дата начала') as HTMLInputElement;
+    const to = screen.getByLabelText('Дата окончания') as HTMLInputElement;
+    expect(from.type).toBe('date');
+    expect(to.type).toBe('date');
+    expect(from.max).toBe(localIsoDate());
+    expect(to.max).toBe(localIsoDate());
+    expect(from.style.fontSize).toBe('16px');
+    expect(from.style.minHeight).toBe('44px');
+    expect(to.style.fontSize).toBe('16px');
+    expect(to.style.minHeight).toBe('44px');
+    const apply = screen.getByRole('button', { name: 'Сформировать' });
+    expect(apply.style.minHeight).toBe('44px');
+
+    fireEvent.change(from, { target: { value: '2026-06-01' } });
+    fireEvent.change(to, { target: { value: '2026-07-15' } });
+    fireEvent.click(apply);
+    await waitFor(() => expect(generateMock).toHaveBeenCalledTimes(2));
+    expect(generateMock.mock.calls[1][0]).toEqual({
+      type: 'monthly',
+      dateFrom: '2026-06-01',
+      dateTo: '2026-07-15',
+    });
+    await waitFor(() => expect(readArchive()).toHaveLength(2));
+    const entry = readArchive()[0];
+    expect(entry.id).toBe('comprehensive-monthly-2026-06-01-2026-07-15');
+    expect(entry.dateFrom).toBe('2026-06-01');
+    expect(entry.dateTo).toBe('2026-07-15');
+    expect(entry.periodMode).toBe('custom');
+    expect(entry.snapshot.periodMode).toBe('custom');
+    expect(entry.period).toBe('Произвольный период · 01.06.2026 — 15.07.2026');
+    expect(entry.snapshot.period).toBe('Произвольный период · 01.06.2026 — 15.07.2026');
+    expect(entry.snapshot.text).toContain('Произвольный период · 01.06.2026 — 15.07.2026');
+    expect(screen.getByText('Произвольный период · 01.06.2026 — 15.07.2026')).toBeTruthy();
+
+    // Повторное «Сформировать» с теми же датами пересчитывает отчёт, но не плодит дубль в архиве.
+    fireEvent.click(screen.getByRole('button', { name: 'Сформировать' }));
+    await waitFor(() => expect(generateMock).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(readArchive()).toHaveLength(2));
+    expect(readArchive()[0].id).toBe('comprehensive-monthly-2026-06-01-2026-07-15');
+  });
+
+  it('валидация произвольного периода: dateFrom > dateTo — ошибка, генерация не запускается', async () => {
+    render(<ReportsScreen />);
+    await screen.findByRole('button', { name: 'Произвольный' });
+    await waitFor(() => expect(generateMock).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Произвольный' }));
+    fireEvent.change(screen.getByLabelText('Дата начала'), { target: { value: '2026-07-15' } });
+    fireEvent.change(screen.getByLabelText('Дата окончания'), { target: { value: '2026-06-01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сформировать' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('не позже');
+    expect(generateMock).toHaveBeenCalledTimes(1);
+    expect(readArchive()).toHaveLength(1);
+  });
+});
+
+describe('ReportsScreen — экспорт XLSX', () => {
+  it('«Скачать XLSX» строит настоящий workbook и сохраняет через saveBlobApk', async () => {
+    generateMock.mockImplementation(async (input: { type: 'weekly' | 'monthly' }) => makeRichReport(input.type));
+    render(<ReportsScreen />);
+    const btn = await screen.findByRole('button', { name: '💾 Скачать XLSX' });
+    expect(btn.style.minHeight).toBe('44px');
+    fireEvent.click(btn);
+    await waitFor(() => expect(saveBlobMock).toHaveBeenCalledTimes(1));
+    const [filename, blob] = saveBlobMock.mock.calls[0] as [string, Blob];
+    expect(filename).toBe(`health-report-weekly-full-${localIsoDate()}.xlsx`);
+    expect(blob).toBeInstanceOf(Blob);
+    expect(blob.type).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+    const wb = XLSX.read(await blobBytes(blob), { type: 'array' });
+    expect(wb.SheetNames).toEqual(['Сводка', 'Метрики', 'Рекомендации', 'Безопасность']);
+    const rows = (name: string) => XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' }) as unknown[][];
+    const summaryText = JSON.stringify(rows('Сводка'));
+    expect(summaryText).toContain('Комплексный отчёт');
+    expect(summaryText).toContain('Неделя 7д');
+    expect(summaryText).toContain('Полный');
+    const metricsText = JSON.stringify(rows('Метрики'));
+    expect(metricsText).toContain('Тренировки');
+    expect(metricsText).toContain('Объём');
+    expect(metricsText).toContain('НОРМА');
+    const recsText = JSON.stringify(rows('Рекомендации'));
+    expect(recsText).toContain('Срочно снизить риск');
+    expect(recsText).toContain('Контроль АЛТ');
+    const safetyText = JSON.stringify(rows('Безопасность'));
+    expect(safetyText).toContain('Тестостерон → Магний');
+    expect(safetyText).toContain('Добавить магний');
+    expect(safetyText).toContain('Цинк + Медь');
+    expect(safetyText).toContain('Конкуренция');
+    expect(safetyText).toContain('Разнести приём');
+    expect(safetyText).toContain('PED риск');
+    expect(safetyText).toContain('900');
+    expect(safetyText).toContain('500');
+
+    await waitFor(() => {
+      const status = screen.getByRole('status').textContent || '';
+      expect(status).toContain('Сохранено');
+      expect(status).toContain('XLSX для Excel');
+      expect(status).toContain(filename);
+    });
+    expect(screen.getByRole('button', { name: /XLSX сохранён/ })).toBeTruthy();
+  });
+
+  it('XLSX использует выбранный шаблон (coach): файл с -coach- и без info-рекомендаций', async () => {
+    generateMock.mockImplementation(async (input: { type: 'weekly' | 'monthly' }) => makeRichReport(input.type));
+    render(<ReportsScreen />);
+    await screen.findByRole('button', { name: 'Для тренера' });
+    fireEvent.click(screen.getByRole('button', { name: 'Для тренера' }));
+    await waitFor(() => expect(readArchive()[0]?.template).toBe('coach'));
+    fireEvent.click(screen.getByRole('button', { name: /Скачать XLSX/ }));
+    await waitFor(() => expect(saveBlobMock).toHaveBeenCalledTimes(1));
+    const [filename, blob] = saveBlobMock.mock.calls[0] as [string, Blob];
+    expect(filename).toContain('-coach-');
+    const wb = XLSX.read(await blobBytes(blob), { type: 'array' });
+    const recsText = JSON.stringify(XLSX.utils.sheet_to_json(wb.Sheets['Рекомендации'], { header: 1, defval: '' }));
+    expect(recsText).toContain('Срочно снизить риск');
+    expect(recsText).toContain('Контроль АЛТ');
+    expect(recsText).not.toContain('Инфо-совет для тренера');
+    const safetyText = JSON.stringify(XLSX.utils.sheet_to_json(wb.Sheets['Безопасность'], { header: 1, defval: '' }));
+    expect(safetyText).toContain('Тестостерон → Магний');
+    expect(safetyText).toContain('PED риск');
+  });
+
+  it('при сбое saveBlobApk сохраняет резервный HTML-XLS через saveTextFileApk', async () => {
+    saveBlobMock.mockResolvedValueOnce('failed');
+    render(<ReportsScreen />);
+    const btn = await screen.findByRole('button', { name: /Скачать XLSX/ });
+    fireEvent.click(btn);
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    const [filename, html, mime] = saveMock.mock.calls[0] as [string, string, string];
+    expect(filename).toBe(`health-report-weekly-full-${localIsoDate()}.xls`);
+    expect(mime).toContain('ms-excel');
+    expect(html).toContain('<html');
+    expect(html).toContain('<meta charset="UTF-8"');
+    expect(html).toContain('<table');
+    expect(html).toContain('Комплексный отчёт');
+    expect(html).toContain('Сводка');
+    expect(html).toContain('Безопасность');
+    await waitFor(() => {
+      const status = screen.getByRole('status').textContent || '';
+      expect(status).toContain('XLS для Excel');
+      expect(status).toContain(filename);
+      expect(status).toContain('резервная HTML-таблица');
+    });
+    expect(screen.getByRole('button', { name: /XLS сохранён \(резерв\)/ })).toBeTruthy();
+  });
+
+  it('исключение saveBlobApk тоже уходит в резервный XLS, экран не падает', async () => {
+    saveBlobMock.mockRejectedValueOnce(new Error('boom'));
+    render(<ReportsScreen />);
+    const btn = await screen.findByRole('button', { name: /Скачать XLSX/ });
+    fireEvent.click(btn);
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    expect(String(saveMock.mock.calls[0][0])).toMatch(/\.xls$/);
+    await waitFor(() => expect(screen.getByRole('button', { name: /XLS сохранён \(резерв\)/ })).toBeTruthy());
+  });
+
+  it('если не удался и резервный XLS, показывается честная ошибка', async () => {
+    saveBlobMock.mockResolvedValueOnce('failed');
+    saveMock.mockResolvedValueOnce('failed');
+    render(<ReportsScreen />);
+    const btn = await screen.findByRole('button', { name: /Скачать XLSX/ });
+    fireEvent.click(btn);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Не удалось сохранить XLSX'));
+    expect(screen.getByRole('status').textContent).toContain('резервный XLS');
+    expect(screen.getByRole('button', { name: /Не удалось/ })).toBeTruthy();
+  });
+
+  it('во время сохранения кнопка XLSX disabled и показывает загрузку', async () => {
+    let resolveSave: ((v: string) => void) | null = null;
+    saveBlobMock.mockImplementationOnce(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+    render(<ReportsScreen />);
+    const btn = (await screen.findByRole('button', { name: /Скачать XLSX/ })) as HTMLButtonElement;
+    fireEvent.click(btn);
+    await waitFor(() => expect(btn.disabled).toBe(true));
+    expect(btn.textContent).toContain('Формирование XLSX');
+    resolveSave?.('saved');
+    await waitFor(() => expect(btn.disabled).toBe(false));
+    await waitFor(() => expect(screen.getByRole('button', { name: /XLSX сохранён/ })).toBeTruthy());
+  });
+});
+
+describe('buildReportArchiveSnapshot — произвольный период', () => {
+  it('нестандартный диапазон показывает честные даты, стандартные сохраняют 7д/30д', () => {
+    const report = makeRichReport('monthly');
+    report.meta.dateFrom = '2026-06-01';
+    report.meta.dateTo = '2026-07-15';
+    const snap = buildReportArchiveSnapshot(report as never, 'monthly', 'full');
+    expect(snap.periodMode).toBe('custom');
+    expect(snap.period).toBe('Произвольный период · 01.06.2026 — 15.07.2026');
+    expect(snap.text).toContain('Произвольный период · 01.06.2026 — 15.07.2026');
+
+    const weekly = makeRichReport('weekly');
+    expect(buildReportArchiveSnapshot(weekly as never, 'weekly', 'full').period).toContain('Неделя 7д');
+    const monthly = makeRichReport('monthly');
+    expect(buildReportArchiveSnapshot(monthly as never, 'monthly', 'full').period).toContain('Месяц 30д');
+  });
+
+  it('произвольные 7/14/30/90 дней не путаются с пресетами в снимке', () => {
+    const ranges: Array<[string, string, string]> = [
+      ['2026-08-01', '2026-08-08', '01.08.2026 — 08.08.2026'],
+      ['2026-08-01', '2026-08-15', '01.08.2026 — 15.08.2026'],
+      ['2026-08-01', '2026-08-31', '01.08.2026 — 31.08.2026'],
+      ['2026-05-01', '2026-07-30', '01.05.2026 — 30.07.2026'],
+    ];
+    for (const [dateFrom, dateTo, range] of ranges) {
+      const report = makeRichReport('monthly');
+      report.meta.dateFrom = dateFrom;
+      report.meta.dateTo = dateTo;
+      (report.meta as { periodMode?: string }).periodMode = 'custom';
+      const snap = buildReportArchiveSnapshot(report as never, 'monthly', 'full');
+      expect(snap.periodMode).toBe('custom');
+      expect(snap.period).toBe(`Произвольный период · ${range}`);
+      expect(snap.period).not.toContain('Месяц');
+      expect(snap.text).toContain(`Произвольный период · ${range}`);
+    }
+    const presetReport = makeRichReport('monthly');
+    presetReport.meta.dateFrom = '2026-08-01';
+    presetReport.meta.dateTo = '2026-08-31';
+    const preset = buildReportArchiveSnapshot(presetReport as never, 'monthly', 'full', '30d');
+    expect(preset.periodMode).toBe('30d');
+    expect(preset.period).toBe('Месяц 30д · 2026-08-01 — 2026-08-31');
+  });
+});
+
+describe('ReportsScreen — произвольный период 30 дней не «Месяц»', () => {
+  it('UI-диапазон 30 дней получает periodMode custom и честную подпись в шапке/архиве', async () => {
+    render(<ReportsScreen />);
+    await screen.findByRole('button', { name: 'Произвольный' });
+    await waitFor(() => expect(generateMock).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Произвольный' }));
+    const from = localIsoDateOffset(-30);
+    const to = localIsoDate();
+    fireEvent.change(screen.getByLabelText('Дата начала'), { target: { value: from } });
+    fireEvent.change(screen.getByLabelText('Дата окончания'), { target: { value: to } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сформировать' }));
+    await waitFor(() => expect(readArchive()).toHaveLength(2));
+    const expected = `Произвольный период · ${formatIsoDateRu(from)} — ${formatIsoDateRu(to)}`;
+    const entry = readArchive()[0];
+    expect(entry.periodMode).toBe('custom');
+    expect(entry.period).toBe(expected);
+    expect(entry.period).not.toContain('Месяц');
+    expect(entry.snapshot.periodMode).toBe('custom');
+    expect(entry.snapshot.period).toBe(expected);
+    expect(screen.getByText(expected)).toBeTruthy();
+  });
+});
+
+describe('ReportsScreen — валидация произвольного периода', () => {
+  it('отклоняет будущие даты с inline role=alert, генерация не запускается', async () => {
+    render(<ReportsScreen />);
+    await screen.findByRole('button', { name: 'Произвольный' });
+    await waitFor(() => expect(generateMock).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Произвольный' }));
+    fireEvent.change(screen.getByLabelText('Дата начала'), { target: { value: localIsoDate() } });
+    fireEvent.change(screen.getByLabelText('Дата окончания'), { target: { value: localIsoDateOffset(1) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сформировать' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('позже');
+    expect(generateMock).toHaveBeenCalledTimes(1);
+    expect(readArchive()).toHaveLength(1);
+  });
+
+  it('отклоняет диапазон длиннее 366 дней', async () => {
+    render(<ReportsScreen />);
+    await screen.findByRole('button', { name: 'Произвольный' });
+    await waitFor(() => expect(generateMock).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Произвольный' }));
+    fireEvent.change(screen.getByLabelText('Дата начала'), { target: { value: localIsoDateOffset(-367) } });
+    fireEvent.change(screen.getByLabelText('Дата окончания'), { target: { value: localIsoDate() } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сформировать' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('366');
+    expect(generateMock).toHaveBeenCalledTimes(1);
+    expect(readArchive()).toHaveLength(1);
+  });
+
+  it('saveComprehensiveReportToArchive не пишет запись с будущей датой', () => {
+    const report = makeReport('weekly');
+    report.meta.dateTo = localIsoDateOffset(1);
+    expect(saveComprehensiveReportToArchive(report as never, 'weekly', 'full')).toBe('failed');
+    expect(readArchive()).toHaveLength(0);
+  });
+});
+
+describe('ReportsScreen — квота архива, фото и снимок', () => {
+  it('при переполнении квоты обновление существующей записи сохраняет старый снимок', async () => {
+    const existing = {
+      id: 'comprehensive-weekly-2026-07-31-2026-08-07',
+      date: '2026-08-07',
+      generatedAt: '2026-08-07T08:00:00.000Z',
+      type: 'weekly',
+      periodMode: '7d',
+      title: 'Комплексный отчёт',
+      period: 'Неделя 7д · 2026-07-31 — 2026-08-07',
+      snapshot: {
+        title: 'Комплексный отчёт',
+        period: 'Неделя 7д · 2026-07-31 — 2026-08-07',
+        text: 'СТАРЫЙ СНИМОК',
+      },
+    };
+    localStorage.setItem('he_profile_reports', JSON.stringify([existing]));
+    const originalSetItem = localStorage.setItem.bind(localStorage);
+    const setSpy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'he_profile_reports' && value.includes('"snapshot"')) throw new Error('QuotaExceededError');
+      originalSetItem(key, value);
+    });
+    try {
+      render(<ReportsScreen />);
+      await screen.findByRole('button', { name: /PDF/ });
+      expect(screen.getByRole('status').textContent).toContain('Не удалось сохранить отчёт в архив');
+      const arch = readArchive();
+      expect(arch).toHaveLength(1);
+      expect(arch[0].snapshot.text).toBe('СТАРЫЙ СНИМОК');
+    } finally {
+      setSpy.mockRestore();
+    }
+  });
+
+  it('молчаливая потеря записи архива (setItem без исключения) определяется чтением', async () => {
+    const originalSetItem = localStorage.setItem.bind(localStorage);
+    const setSpy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'he_profile_reports') return;
+      originalSetItem(key, value);
+    });
+    try {
+      render(<ReportsScreen />);
+      await screen.findByRole('button', { name: /PDF/ });
+      expect(screen.getByRole('status').textContent).toContain('Не удалось сохранить отчёт в архив');
+      expect(readArchive()).toHaveLength(0);
+    } finally {
+      setSpy.mockRestore();
+    }
+  });
+
+  it('молчаливая потеря фото (setItem без исключения) не показывает «Фото сохранены»', async () => {
+    render(<ReportsScreen />);
+    await screen.findByRole('button', { name: /PDF/ });
+    const originalSetItem = localStorage.setItem.bind(localStorage);
+    const setSpy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'he_progress_photos') return;
+      originalSetItem(key, value);
+    });
+    try {
+      const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+      const file = new File(['one'], '1.png', { type: 'image/png' });
+      Object.defineProperty(input, 'files', { value: [file], configurable: true });
+      fireEvent.change(input);
+      await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Не удалось сохранить фото'));
+      expect(localStorage.getItem('he_progress_photos')).toBeNull();
+      expect(screen.getByText(/Нет фото/)).toBeTruthy();
+    } finally {
+      setSpy.mockRestore();
+    }
+  });
+
+  it('суммарный бюджет фото ограничен: два фото по 1,3 млн символов отклоняются', async () => {
+    compressMock.mockResolvedValue('data:image/png;base64,' + 'A'.repeat(1_300_000));
+    render(<ReportsScreen />);
+    await screen.findByRole('button', { name: /PDF/ });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const files = [1, 2].map((i) => new File(['x'], `${i}.png`, { type: 'image/png' }));
+    Object.defineProperty(input, 'files', { value: files, configurable: true });
+    fireEvent.change(input);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('превышен суммарный лимит'));
+    expect(localStorage.getItem('he_progress_photos')).toBeNull();
+    expect(screen.getByText(/Нет фото/)).toBeTruthy();
+  });
+
+  it('неподдерживаемый mime (svg) отклоняется, фото не сохраняются', async () => {
+    compressMock.mockResolvedValueOnce('data:image/svg+xml;base64,PHN2Zz4=');
+    render(<ReportsScreen />);
+    await screen.findByRole('button', { name: /PDF/ });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(['one'], '1.png', { type: 'image/png' });
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    fireEvent.change(input);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('неподдерживаемый формат'));
+    expect(localStorage.getItem('he_progress_photos')).toBeNull();
+    expect(screen.getByText(/Нет фото/)).toBeTruthy();
   });
 });

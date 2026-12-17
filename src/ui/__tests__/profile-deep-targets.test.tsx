@@ -4,8 +4,20 @@
  * ProfileScreen_v2 по initialSubTab сразу открывает нужный раздел.
  */
 import React from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, waitFor } from '@testing-library/react';
+
+// Секция §4.4 «Телефон · APK» рендерится только в native: для deep-link
+// в неё подменяем isNativeApp, не трогая Capacitor/native-bridge (jsdom).
+const platformFlag = vi.hoisted(() => ({ native: false }));
+vi.mock('../../core/app-platform', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../core/app-platform')>();
+  return {
+    ...actual,
+    isNativeApp: () => platformFlag.native || actual.isNativeApp(),
+  };
+});
+
 import { NAV_TARGETS } from '../../App';
 import { ProfileScreen_v2 } from '../screens/ProfileScreen_v2/ProfileScreen_v2';
 
@@ -31,6 +43,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  platformFlag.native = false;
   try {
     localStorage.clear();
   } catch {
@@ -48,8 +61,11 @@ describe('NAV_TARGETS — deep-links профиля', () => {
   it('настройки, отчёты, вкладки и hero — согласованные цели', () => {
     expect(NAV_TARGETS['profile-settings']).toEqual({ tab: 'profile', subTab: 'settings' });
     expect(NAV_TARGETS['profile-settings-notifications']).toEqual({ tab: 'profile', subTab: 'notifications' });
-    expect(NAV_TARGETS['profile-settings-export']).toEqual({ tab: 'profile', subTab: 'settings' });
-    expect(NAV_TARGETS['profile-settings-sync']).toEqual({ tab: 'profile', subTab: 'settings' });
+    expect(NAV_TARGETS['profile-settings-system']).toEqual({ tab: 'profile', subTab: 'settings-system' });
+    expect(NAV_TARGETS['profile-settings-export']).toEqual({ tab: 'profile', subTab: 'settings-export' });
+    expect(NAV_TARGETS['profile-settings-reset']).toEqual({ tab: 'profile', subTab: 'settings-reset' });
+    expect(NAV_TARGETS['profile-settings-apk']).toEqual({ tab: 'profile', subTab: 'settings-apk' });
+    expect(NAV_TARGETS['profile-settings-sync']).toEqual({ tab: 'profile', subTab: 'settings-sync' });
     expect(NAV_TARGETS['profile-reports-archive']).toEqual({ tab: 'profile', subTab: 'archive' });
     expect(NAV_TARGETS['profile-reports-custom']).toEqual({ tab: 'profile', subTab: 'custom-report' });
     expect(NAV_TARGETS['profile-user']).toEqual({ tab: 'profile', subTab: 'user' });
@@ -97,9 +113,35 @@ describe('ProfileScreen_v2 — deep-link открывает целевой ра�
 
   it('notifications → «Настройки», аккордеон уведомлений раскрыт', async () => {
     const { container } = render(<ProfileScreen_v2 initialSubTab="notifications" />);
-    await waitForSelector(container, '#notifications');
+    await waitForSelector(container, '#profile-settings-notifications');
     expect(container.querySelector('[aria-label="Раздел Настройки"]')?.getAttribute('aria-current')).toBe('page');
-    expect(container.querySelector('#notifications')?.getAttribute('data-open')).toBe('true');
+    expect(container.querySelector('#profile-settings-notifications')?.getAttribute('data-open')).toBe('true');
+  });
+
+  it.each([
+    ['profile-settings-system', 'profile-settings-system', false],
+    ['profile-settings-export', 'profile-settings-export', false],
+    ['profile-settings-reset', 'profile-settings-reset', false],
+    ['profile-settings-apk', 'profile-settings-apk', true],
+    ['profile-settings-sync', 'profile-settings-sync', false],
+  ] as const)('%s → «Настройки», секция #%s раскрыта', async (navKey, sectionId, needsNative) => {
+    platformFlag.native = needsNative;
+    const subTab = NAV_TARGETS[navKey].subTab;
+    expect(subTab).toBeTruthy();
+    const { container } = render(<ProfileScreen_v2 initialSubTab={subTab} />);
+    await waitForSelector(container, `#${sectionId}`);
+    expect(container.querySelector('[aria-label="Раздел Настройки"]')?.getAttribute('aria-current')).toBe('page');
+    expect(container.querySelector(`#${sectionId}`)?.getAttribute('data-open')).toBe('true');
+    // Остальные секции настроек не раскрыты по ошибке.
+    expect(container.querySelectorAll('.profile-settings .pf-acc[data-open="true"]').length).toBe(1);
+  });
+
+  it('reports (profile-reports) → «Отчёты», по умолчанию активна вкладка «Комплексный отчёт»', async () => {
+    const { container } = render(<ProfileScreen_v2 initialSubTab="reports" />);
+    await waitForSelector(container, '.profile-reports-tab[data-active="true"]');
+    const activeTab = container.querySelector('.profile-reports-tab[data-active="true"]')?.textContent || '';
+    expect(activeTab).toContain('Комплексный отчёт');
+    expect(activeTab).not.toContain('Отчёты по блокам');
   });
 
   it('archive → «Отчёты», активна вкладка «Архив отчётов»', async () => {

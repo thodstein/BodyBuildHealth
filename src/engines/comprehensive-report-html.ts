@@ -1,6 +1,97 @@
 import type { ComprehensiveReport, ReportMetric, SupportScheduleSection } from './comprehensive-report.engine';
 import { labValueLabelHtml } from '../core/lab-value-label';
 import type { LabBound } from '../core/lab-bound';
+import { isIsoDate } from '../core/local-date';
+
+/** Режим периода отчёта: пресеты UI (7/30/90 дней) или произвольный диапазон дат. */
+export type ReportPeriodMode = '7d' | '30d' | '90d' | 'custom';
+
+export interface ReportPeriodMetaLike {
+  type?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  periodMode?: unknown;
+}
+
+export function isReportPeriodMode(value: unknown): value is ReportPeriodMode {
+  return value === '7d' || value === '30d' || value === '90d' || value === 'custom';
+}
+
+/** ISO-дата YYYY-MM-DD → DD.MM.YYYY (невалидную строку возвращает как есть). */
+export function formatIsoDateRu(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : String(iso || '');
+}
+
+/** Разница в календарных днях между ISO-датами; null, если даты невалидны. */
+export function reportDaySpan(dateFrom: string, dateTo: string): number | null {
+  if (!isIsoDate(dateFrom) || !isIsoDate(dateTo)) return null;
+  const from = Date.parse(`${dateFrom}T00:00:00Z`);
+  const to = Date.parse(`${dateTo}T00:00:00Z`);
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return null;
+  return Math.round((to - from) / 86_400_000);
+}
+
+/**
+ * Режим периода: явный periodMode из метаданных/записи важнее догадок по датам.
+ * Для старых записей без periodMode weekly → 7д, 90 дней → 90д, 30 дней → 30д,
+ * иначе произвольный (в т.ч. 7/14 дней у monthly — не «Месяц»).
+ */
+export function resolveReportPeriodMode(metaOrMode?: ReportPeriodMetaLike | ReportPeriodMode | null): ReportPeriodMode {
+  if (isReportPeriodMode(metaOrMode)) return metaOrMode;
+  const meta = metaOrMode && typeof metaOrMode === 'object' ? metaOrMode : {};
+  if (isReportPeriodMode(meta.periodMode)) return meta.periodMode;
+  const type = typeof meta.type === 'string' ? meta.type : '';
+  if (type === 'weekly') return '7d';
+  const span = reportDaySpan(meta.dateFrom || '', meta.dateTo || '');
+  if (span === 90) return '90d';
+  if (span === 30) return '30d';
+  if (span === null) return '30d';
+  return 'custom';
+}
+
+/**
+ * Единая подпись периода для шапки HTML, снимка архива, XLSX и поиска:
+ * пресеты — «Неделя 7д» / «Месяц 30д» / «Период 90д»; произвольный диапазон —
+ * «Произвольный период · DD.MM.YYYY — DD.MM.YYYY» (даже если он 7/14/30 дней).
+ */
+export function reportPeriodLabel(metaOrMode?: ReportPeriodMetaLike | ReportPeriodMode | null): string {
+  if (isReportPeriodMode(metaOrMode)) {
+    if (metaOrMode === '7d') return 'Неделя 7д';
+    if (metaOrMode === '30d') return 'Месяц 30д';
+    if (metaOrMode === '90d') return 'Период 90д';
+    return 'Произвольный период';
+  }
+  const meta = metaOrMode && typeof metaOrMode === 'object' ? metaOrMode : {};
+  const mode = resolveReportPeriodMode(meta);
+  if (mode === '7d') return 'Неделя 7д';
+  if (mode === '30d') return 'Месяц 30д';
+  if (mode === '90d') return 'Период 90д';
+  const from = formatIsoDateRu(meta.dateFrom || '');
+  const to = formatIsoDateRu(meta.dateTo || '');
+  return from || to ? `Произвольный период · ${from || '—'} — ${to || '—'}` : 'Произвольный период';
+}
+
+/** Единые русские подписи целей (зеркало UserGoalsSection). */
+export const REPORT_GOAL_LABELS: Record<string, string> = {
+  bulk: 'Набор массы',
+  mass: 'Набор массы',
+  cut: 'Сушка',
+  maintenance: 'Поддержание',
+  strength: 'Сила',
+  hypertrophy: 'Гипертрофия',
+  rehab: 'Реабилитация',
+  recomposition: 'Рекомпозиция',
+  recomp: 'Рекомпозиция',
+  health: 'Здоровье',
+};
+
+/** Подпись цели: известная — из общего словаря, неизвестная — как есть (HTML экранирует вызывающий). */
+export function reportGoalLabel(goal: unknown): string {
+  const raw = goal === null || goal === undefined ? '' : String(goal).trim();
+  if (!raw) return REPORT_GOAL_LABELS.maintenance;
+  return Object.prototype.hasOwnProperty.call(REPORT_GOAL_LABELS, raw) ? REPORT_GOAL_LABELS[raw] : raw;
+}
 
 const HTML_ESCAPES: Record<string, string> = {
   '&': '&amp;',
@@ -26,8 +117,19 @@ function safeReportImageSrc(value: unknown): string {
   return raw;
 }
 
-export function generateComprehensiveReportHTML(report: ComprehensiveReport): string {
+export function generateComprehensiveReportHTML(report: ComprehensiveReport, periodMode?: ReportPeriodMode): string {
   const { meta, sections, support, userNotes, recommendations, photos, trends } = report;
+  const metaExt = meta as typeof meta & { periodMode?: unknown };
+  const periodMeta: ReportPeriodMetaLike = {
+    type: meta.type,
+    dateFrom: meta.dateFrom,
+    dateTo: meta.dateTo,
+    periodMode: periodMode ?? metaExt.periodMode,
+  };
+  const resolvedPeriodMode = resolveReportPeriodMode(periodMeta);
+  const periodLabel = reportPeriodLabel(periodMeta);
+  const periodRangeSuffix =
+    resolvedPeriodMode === 'custom' ? '' : ` | ${escapeHtml(meta.dateFrom)} — ${escapeHtml(meta.dateTo)}`;
 
   const statusBadge = (status?: string, unproven?: 'bound' | 'no_norm') => {
     // Проход 154: запись без вердикта называется, а не тонет в сером «—».
@@ -341,10 +443,10 @@ export function generateComprehensiveReportHTML(report: ComprehensiveReport): st
   </style>
 </head>
 <body>
-  <h1>📊 Комплексный отчёт | ${meta.type === 'weekly' ? 'Неделя' : 'Месяц'} | ${escapeHtml(meta.dateFrom)} — ${escapeHtml(meta.dateTo)}</h1>
+  <h1>📊 Комплексный отчёт | ${escapeHtml(periodLabel)}${periodRangeSuffix}</h1>
   <div style="margin-bottom:12px;font-size:10pt;color:#666;">
     <b>Пациент:</b> ${escapeHtml(meta.userName)} | <b>Возраст:</b> ${escapeHtml(meta.age || '—')} | <b>Пол:</b> ${meta.sex === 'male' ? '♂' : meta.sex === 'female' ? '♀' : '—'} |
-    <b>Период:</b> ${meta.period === 'mass' ? 'Набор' : meta.period === 'cut' ? 'Сушка' : 'Поддержание'} |
+    <b>Период:</b> ${escapeHtml(reportGoalLabel(meta.period))} |
     ${meta.courseWeek ? `<b>Курс:</b> Неделя ${escapeHtml(meta.courseWeek)}${meta.coursePhase ? ` (${escapeHtml(meta.coursePhase)})` : ''}` : ''}
   </div>
 

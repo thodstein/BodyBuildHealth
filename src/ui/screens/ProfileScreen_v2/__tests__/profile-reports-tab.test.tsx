@@ -99,6 +99,22 @@ describe('readReportEntries', () => {
     expect(readReportEntries(src)).toEqual([]);
   });
 
+  it('SecurityError из localStorage.getItem возвращает пустой список и не роняет рендер', () => {
+    localStorage.setItem('he_risk_reports', JSON.stringify([{ date: '2026-08-17' }]));
+    const spy = vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
+      throw new Error('SecurityError');
+    });
+    try {
+      const src = REPORT_SOURCES.find((s) => s.target === 'risk-reports')!;
+      expect(() => readReportEntries(src)).not.toThrow();
+      expect(readReportEntries(src)).toEqual([]);
+      expect(() => render(<ProfileReportsTab initialView="archive" />)).not.toThrow();
+      expect(screen.getByText(/Архив отчётов пуст/)).toBeTruthy();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('дедуплицирует дублирующиеся ключи current/archive (support, comprehensive)', () => {
     const support = REPORT_SOURCES.find((s) => s.target === 'support-reports')!;
     localStorage.setItem('he_support_reports', JSON.stringify({ id: 's1', timestamp: 1000 }));
@@ -498,6 +514,29 @@ describe('readReportSnapshot', () => {
       truncated: false,
     });
   });
+
+  it('читает periodMode снимка, игнорирует неизвестный режим', () => {
+    expect(
+      readReportSnapshot({
+        snapshot: {
+          title: 'Т',
+          period: 'Произвольный период · 01.08.2026 — 31.08.2026',
+          periodMode: 'custom',
+          text: 'т',
+        },
+      }),
+    ).toEqual({
+      title: 'Т',
+      period: 'Произвольный период · 01.08.2026 — 31.08.2026',
+      periodMode: 'custom',
+      text: 'т',
+      truncated: false,
+    });
+    expect(readReportSnapshot({ snapshot: { periodMode: 'weird', text: 'т' } })).toEqual({
+      text: 'т',
+      truncated: false,
+    });
+  });
 });
 
 describe('ProfileReportsTab — шаблон в архиве', () => {
@@ -546,5 +585,112 @@ describe('ProfileReportsTab — шаблон в архиве', () => {
     expect(dialog.textContent).toContain('Для врача');
     expect(dialog.textContent).toContain('Неделя 7д');
     expect(dialog.textContent).toContain('07.08.2026');
+  });
+});
+
+describe('ProfileReportsTab — произвольный период в архиве', () => {
+  it('ищет по «произвольный»/датам (без ложного «30д») и показывает период в предпросмотре', () => {
+    localStorage.setItem(
+      'he_profile_reports',
+      JSON.stringify([
+        {
+          id: 'comprehensive-monthly-2026-06-01-2026-07-15',
+          date: '2026-07-15',
+          type: 'monthly',
+          template: 'full',
+          title: 'Комплексный отчёт',
+          period: 'Период: 01.06.2026 — 15.07.2026',
+          snapshot: {
+            title: 'Комплексный отчёт',
+            period: 'Период: 01.06.2026 — 15.07.2026',
+            template: 'full',
+            text: 'Комплексный отчёт\nПериод: 01.06.2026 — 15.07.2026',
+          },
+        },
+      ]),
+    );
+    render(<ProfileReportsTab initialView="archive" />);
+    const search = screen.getByLabelText('Поиск по архиву отчётов') as HTMLInputElement;
+
+    fireEvent.change(search, { target: { value: 'произвольный' } });
+    expect(screen.getByRole('button', { name: /Открыть архив: Комплексный отчёт — 15\.07\.2026/ })).toBeTruthy();
+
+    fireEvent.change(search, { target: { value: '01.06.2026' } });
+    expect(screen.getByRole('button', { name: /Открыть архив: Комплексный отчёт — 15\.07\.2026/ })).toBeTruthy();
+
+    fireEvent.change(search, { target: { value: '30д' } });
+    expect(screen.queryByRole('button', { name: /Открыть архив: Комплексный отчёт/ })).toBeNull();
+
+    fireEvent.change(search, { target: { value: 'произвольный' } });
+    fireEvent.click(screen.getByRole('button', { name: /Открыть архив: Комплексный отчёт/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Комплексный отчёт' });
+    expect(dialog.textContent).toContain('Период: 01.06.2026 — 15.07.2026');
+    expect(dialog.textContent).toContain('15.07.2026');
+  });
+
+  it('произвольные 30 дней ищутся по «произвольный»/датам, но не по «30д»/«месяц»', () => {
+    localStorage.setItem(
+      'he_profile_reports',
+      JSON.stringify([
+        {
+          id: 'comprehensive-monthly-2026-08-01-2026-08-31',
+          date: '2026-08-31',
+          type: 'monthly',
+          template: 'full',
+          periodMode: 'custom',
+          title: 'Комплексный отчёт',
+          period: 'Произвольный период · 01.08.2026 — 31.08.2026',
+          snapshot: {
+            title: 'Комплексный отчёт',
+            period: 'Произвольный период · 01.08.2026 — 31.08.2026',
+            periodMode: 'custom',
+            template: 'full',
+            text: 'Комплексный отчёт\nПроизвольный период · 01.08.2026 — 31.08.2026',
+          },
+        },
+      ]),
+    );
+    render(<ProfileReportsTab initialView="archive" />);
+    const search = screen.getByLabelText('Поиск по архиву отчётов') as HTMLInputElement;
+    fireEvent.change(search, { target: { value: 'произвольный' } });
+    expect(screen.getByRole('button', { name: /Открыть архив: Комплексный отчёт/ })).toBeTruthy();
+    fireEvent.change(search, { target: { value: '01.08.2026' } });
+    expect(screen.getByRole('button', { name: /Открыть архив: Комплексный отчёт/ })).toBeTruthy();
+    fireEvent.change(search, { target: { value: '30д' } });
+    expect(screen.queryByRole('button', { name: /Открыть архив: Комплексный отчёт/ })).toBeNull();
+    fireEvent.change(search, { target: { value: 'месяц' } });
+    expect(screen.queryByRole('button', { name: /Открыть архив: Комплексный отчёт/ })).toBeNull();
+  });
+
+  it('пресет 30д ищется по «30д»/«месяц», но не по «произвольный»', () => {
+    localStorage.setItem(
+      'he_profile_reports',
+      JSON.stringify([
+        {
+          id: 'comprehensive-monthly-2026-08-01-2026-08-31',
+          date: '2026-08-31',
+          type: 'monthly',
+          template: 'full',
+          periodMode: '30d',
+          title: 'Комплексный отчёт',
+          period: 'Месяц 30д · 2026-08-01 — 2026-08-31',
+          snapshot: {
+            title: 'Комплексный отчёт',
+            period: 'Месяц 30д · 2026-08-01 — 2026-08-31',
+            periodMode: '30d',
+            template: 'full',
+            text: 'Комплексный отчёт\nМесяц 30д · 2026-08-01 — 2026-08-31',
+          },
+        },
+      ]),
+    );
+    render(<ProfileReportsTab initialView="archive" />);
+    const search = screen.getByLabelText('Поиск по архиву отчётов') as HTMLInputElement;
+    fireEvent.change(search, { target: { value: '30д' } });
+    expect(screen.getByRole('button', { name: /Открыть архив: Комплексный отчёт/ })).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'месяц' } });
+    expect(screen.getByRole('button', { name: /Открыть архив: Комплексный отчёт/ })).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'произвольный' } });
+    expect(screen.queryByRole('button', { name: /Открыть архив: Комплексный отчёт/ })).toBeNull();
   });
 });

@@ -5,10 +5,11 @@ import { ReportSparkline } from '../../ui/components/ReportSparkline';
 import { MetricCard } from '../../ui/components/MetricCard';
 import type { ComprehensiveReport, ProgressPhoto, ReportMetric } from '../../engines/comprehensive-report.engine';
 import { colors, glassCard, inputStyle } from '../screens/ProfileScreen_v2/ui';
-import { localIsoDate } from '../../core/local-date';
+import { isIsoDate, localIsoDate, localIsoDateOffset } from '../../core/local-date';
 import {
   copyOrShareText,
   printHtmlApk,
+  saveBlobApk,
   saveTextFileApk,
   shareOutcomeLabel,
   type ApkShareOutcome,
@@ -21,25 +22,63 @@ import {
   REPORT_TEMPLATES,
   type ReportTemplate,
 } from './ProfileScreen_v2/report-templates';
+import {
+  buildReportXlsxBuffer,
+  buildReportXlsHtml,
+  formatIsoDateRu,
+  REPORT_XLSX_MIME,
+  reportDaySpan,
+  reportPeriodLabel,
+  reportPeriodSummary,
+  resolveReportPeriodMode,
+  type ReportPeriodMode,
+} from './ProfileScreen_v2/report-export';
 
 const STORAGE_KEY = 'he_comprehensive_report_notes';
 const PHOTOS_KEY = 'he_progress_photos';
 const PROFILE_REPORTS_KEY = 'he_profile_reports';
 const PROFILE_REPORTS_MAX = 20;
 const REPORT_SNAPSHOT_MAX_CHARS = 60_000;
+const REPORT_CUSTOM_MAX_SPAN_DAYS = 366;
 const PROGRESS_PHOTOS_MAX = 4;
 const PROGRESS_PHOTO_MAX_FILE_BYTES = 12 * 1024 * 1024;
-const PROGRESS_PHOTO_MAX_DATA_URL_CHARS = 3_500_000;
+const PROGRESS_PHOTO_MAX_DATA_URL_CHARS = 1_500_000;
+const PROGRESS_PHOTOS_TOTAL_DATA_URL_CHARS = 2_500_000;
+const PROGRESS_PHOTO_DATA_URL_RE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/i;
 const PROGRESS_PHOTO_STORE_ERROR = '⚠ Не удалось сохранить фото: недостаточно места в хранилище';
+const PROGRESS_PHOTO_BUDGET_ERROR =
+  '⚠ Фото не загружены: файлы слишком большие (превышен суммарный лимит размера фото)';
 
 /** Компактный текстовый снимок отчёта для просмотра из «Архива отчётов» профиля. */
 export interface ReportArchiveSnapshot {
   title?: string;
   period?: string;
+  /** Режим периода (7д/30д/90д/произвольный) — отличает пресет от того же по длине диапазона. */
+  periodMode?: ReportPeriodMode;
   /** Шаблон, которым собран снимок (Отчёты 2.0); у старых записей отсутствует. */
   template?: ReportTemplate;
   text: string;
   truncated?: boolean;
+}
+
+/** Изображение прогресса: только встроенный base64 png/jpeg/webp. */
+function isValidProgressPhotoDataUrl(value: unknown): value is string {
+  return typeof value === 'string' && PROGRESS_PHOTO_DATA_URL_RE.test(value);
+}
+
+/** Записать значение и проверить чтением: WebView может молча отбросить запись при квоте. */
+function safeSetItemWithReadBack(key: string, value: string): boolean {
+  try {
+    localStorage.setItem(key, value);
+    return localStorage.getItem(key) === value;
+  } catch {
+    return false;
+  }
+}
+
+/** Режим периода из расширенных метаданных отчёта (ReportMeta не знает о нём статически). */
+function metaPeriodModeOf(meta: unknown): unknown {
+  return meta && typeof meta === 'object' ? (meta as Record<string, unknown>).periodMode : undefined;
 }
 
 function snapshotStatusLabel(m: ReportMetric): string {
@@ -64,15 +103,22 @@ export function buildReportArchiveSnapshot(
   report: ComprehensiveReport,
   fallbackType: 'weekly' | 'monthly',
   template: ReportTemplate = 'full',
+  periodMode?: ReportPeriodMode,
 ): ReportArchiveSnapshot {
   const t = isReportTemplate(template) ? template : 'full';
   const templated = applyReportTemplate(report, t);
   const meta = templated.meta;
   const type = meta?.type || fallbackType;
-  const periodLabel = type === 'weekly' ? 'Неделя 7д' : 'Месяц 30д';
   const dateFrom = meta?.dateFrom || '';
   const dateTo = meta?.dateTo || '';
-  const period = dateFrom || dateTo ? `${periodLabel} · ${dateFrom} — ${dateTo}` : periodLabel;
+  const metaPeriodMode = metaPeriodModeOf(meta);
+  const resolvedPeriodMode = resolveReportPeriodMode({
+    type,
+    dateFrom,
+    dateTo,
+    periodMode: periodMode ?? metaPeriodMode,
+  });
+  const period = reportPeriodSummary({ type, dateFrom, dateTo, periodMode: resolvedPeriodMode });
   const title = 'Комплексный отчёт';
   const lines: string[] = [title, period, `Шаблон: ${reportTemplateLabel(t)}`];
 
@@ -211,10 +257,11 @@ export function buildReportArchiveSnapshot(
     text = text.slice(0, REPORT_SNAPSHOT_MAX_CHARS - suffix.length) + suffix;
     truncated = true;
   }
-  return truncated ? { title, period, template: t, text, truncated: true } : { title, period, template: t, text };
+  const base: ReportArchiveSnapshot = { title, period, template: t, periodMode: resolvedPeriodMode, text };
+  return truncated ? { ...base, truncated: true } : base;
 }
 
-type ArchiveSaveOutcome = 'saved' | 'saved_without_snapshot' | 'failed';
+export type ArchiveSaveOutcome = 'saved' | 'saved_without_snapshot' | 'failed';
 
 function archiveSaveStatusLabel(outcome: ArchiveSaveOutcome, template: ReportTemplate = 'full'): string {
   const tpl = ` · шаблон: ${reportTemplateLabel(template)}`;
@@ -237,20 +284,32 @@ function readProfileReportEntries(): Array<Record<string, unknown>> {
 }
 
 /** Детерминированно сохранить сгенерированный комплексный отчёт в архив профиля. */
-function saveComprehensiveReportToArchive(
+export function saveComprehensiveReportToArchive(
   report: ComprehensiveReport,
   fallbackType: 'weekly' | 'monthly',
   template: ReportTemplate = 'full',
+  periodMode?: ReportPeriodMode,
 ): ArchiveSaveOutcome {
   try {
     const t = isReportTemplate(template) ? template : 'full';
     const templated = applyReportTemplate(report, t);
     const meta = report.meta;
     const reportType = meta?.type || fallbackType;
-    const date = meta?.dateTo || localIsoDate();
+    const todayIso = localIsoDate();
+    const date = meta?.dateTo || todayIso;
+    // Будущие даты в архив не пишем и не подменяем сегодняшними.
+    if (isIsoDate(date) && date > todayIso) return 'failed';
+    if (isIsoDate(meta?.dateFrom) && String(meta?.dateFrom) > todayIso) return 'failed';
     const generatedAt = meta?.generatedAt || new Date().toISOString();
     const parsedTs = Date.parse(generatedAt);
     const id = `comprehensive-${reportType}-${meta?.dateFrom || ''}-${date}`;
+    const metaPeriodMode = metaPeriodModeOf(meta);
+    const resolvedPeriodMode = resolveReportPeriodMode({
+      type: reportType,
+      dateFrom: meta?.dateFrom || '',
+      dateTo: date,
+      periodMode: periodMode ?? metaPeriodMode,
+    });
     const prev = readProfileReportEntries();
     const baseEntry: Record<string, unknown> = {
       id,
@@ -259,28 +318,32 @@ function saveComprehensiveReportToArchive(
       timestamp: Number.isFinite(parsedTs) ? parsedTs : Date.now(),
       type: reportType,
       template: t,
+      periodMode: resolvedPeriodMode,
       dateFrom: meta?.dateFrom,
       dateTo: meta?.dateTo,
       sections: Array.isArray(templated.sections) ? templated.sections.length : 0,
       recommendations: Array.isArray(templated.recommendations) ? templated.recommendations.length : 0,
     };
-    const persist = (entry: Record<string, unknown>): void => {
+    const persist = (entry: Record<string, unknown>): boolean => {
       const next = [entry, ...prev.filter((x) => x.id !== id)].slice(0, PROFILE_REPORTS_MAX);
-      localStorage.setItem(PROFILE_REPORTS_KEY, JSON.stringify(next));
+      return safeSetItemWithReadBack(PROFILE_REPORTS_KEY, JSON.stringify(next));
     };
+    const existing = prev.find((x) => x.id === id);
+    const existingHasSnapshot = !!existing && !!existing.snapshot;
+    let snapshotEntry: Record<string, unknown> | null = null;
     try {
-      const snapshot = buildReportArchiveSnapshot(report, fallbackType, t);
-      persist({ ...baseEntry, title: snapshot.title, period: snapshot.period, snapshot });
-      return 'saved';
+      const snapshot = buildReportArchiveSnapshot(report, fallbackType, t, resolvedPeriodMode);
+      snapshotEntry = { ...baseEntry, title: snapshot.title, period: snapshot.period, snapshot };
     } catch {
-      // Снимок мог не влезть в квоту localStorage — сохраняем хотя бы метаданные.
+      // Снимок мог не собраться/не влезть в квоту — решаем ниже, можно ли писать метаданные.
+      snapshotEntry = null;
     }
-    try {
-      persist(baseEntry);
-      return 'saved_without_snapshot';
-    } catch {
-      return 'failed';
-    }
+    if (snapshotEntry && persist(snapshotEntry)) return 'saved';
+    // Квота не дала записать снимок при обновлении существующей записи: старый
+    // снимок не затираем метаданными-only записью, честно сообщаем о неудаче.
+    if (existingHasSnapshot) return 'failed';
+    if (persist(baseEntry)) return 'saved_without_snapshot';
+    return 'failed';
   } catch {
     return 'failed';
   }
@@ -344,8 +407,36 @@ function printStatusLabel(outcome: ApkShareOutcome): string {
   return '⚠ Не удалось открыть печать или сохранить HTML';
 }
 
+function xlsxStatusLabel(outcome: ApkShareOutcome, filename: string): string {
+  if (outcome === 'saved') return `💾 Сохранено: XLSX для Excel (${filename})`;
+  if (outcome === 'shared') return `📤 Отправлено: XLSX для Excel (${filename})`;
+  if (outcome === 'copied') return `📋 Скопировано: XLSX для Excel (${filename})`;
+  return `⚠ Не удалось сохранить XLSX (${filename})`;
+}
+
+function xlsxFallbackStatusLabel(outcome: ApkShareOutcome, filename: string): string {
+  if (outcome === 'saved') return `💾 Сохранено: XLS для Excel (${filename}) — резервная HTML-таблица`;
+  if (outcome === 'shared') return `📤 Отправлено: XLS для Excel (${filename}) — резервная HTML-таблица`;
+  if (outcome === 'copied') return `📋 Скопировано: XLS для Excel (${filename})`;
+  return `⚠ Не удалось сохранить XLSX и резервный XLS (${filename})`;
+}
+
+type PeriodPreset = ReportPeriodMode;
+
+const PERIOD_PRESETS: Array<{ id: PeriodPreset; label: string }> = [
+  { id: '7d', label: '7д' },
+  { id: '30d', label: '30д' },
+  { id: '90d', label: '90д' },
+  { id: 'custom', label: 'Произвольный' },
+];
+
 export const ReportsScreen: React.FC = () => {
   const [type, setType] = useState<'weekly' | 'monthly'>('weekly');
+  const [range, setRange] = useState<{ dateFrom?: string; dateTo?: string }>({});
+  const [periodPreset, setPeriodPreset] = useState<PeriodPreset>('7d');
+  const [customFrom, setCustomFrom] = useState(() => localIsoDateOffset(-14));
+  const [customTo, setCustomTo] = useState(() => localIsoDate());
+  const [customError, setCustomError] = useState<string | null>(null);
   const [template, setTemplate] = useState<ReportTemplate>('full');
   const templateRef = useRef<ReportTemplate>(template);
   templateRef.current = template;
@@ -371,6 +462,9 @@ export const ReportsScreen: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [copyOutcome, setCopyOutcome] = useState<ApkShareOutcome | null>(null);
   const [csvOutcome, setCsvOutcome] = useState<ApkShareOutcome | null>(null);
+  const [xlsxOutcome, setXlsxOutcome] = useState<ApkShareOutcome | null>(null);
+  const [xlsxFallback, setXlsxFallback] = useState(false);
+  const [xlsxLoading, setXlsxLoading] = useState(false);
   const [ioStatus, setIoStatus] = useState<string | null>(null);
   const prevTemplateRef = useRef<ReportTemplate>(template);
 
@@ -387,16 +481,37 @@ export const ReportsScreen: React.FC = () => {
     setGenerationError(null);
     setCopyOutcome(null);
     setCsvOutcome(null);
+    setXlsxOutcome(null);
+    setXlsxFallback(false);
+    setXlsxLoading(false);
     setIoStatus(null);
     const timer = setTimeout(async () => {
       try {
-        const r = await generateComprehensiveReport({ type });
+        const input: { type: 'weekly' | 'monthly'; dateFrom?: string; dateTo?: string } = { type };
+        if (range.dateFrom || range.dateTo) {
+          input.dateFrom = range.dateFrom;
+          input.dateTo = range.dateTo;
+        }
+        // periodPreset намеренно не в deps эффекта: клик по «Произвольный» без
+        // «Сформировать» не должен перегенерировать отчёт, но при запуске
+        // генерации режим периода фиксируется в метаданных результата.
+        const periodAtRequest = periodPreset;
+        const r = await generateComprehensiveReport(input);
         if (cancelled) return;
         // Заметки пользователя не затираем: берём введённые/сохранённые, а из
         // движка — только если у нас ничего нет. Снимок архива пишем уже с ними.
         const notesNow = (userNotesRef.current || '').trim() ? userNotesRef.current : r.userNotes || '';
-        const reportWithNotes = { ...r, userNotes: notesNow };
-        const saveOutcome = saveComprehensiveReportToArchive(reportWithNotes, type, templateRef.current);
+        const reportWithNotes = {
+          ...r,
+          meta: { ...r.meta, periodMode: periodAtRequest },
+          userNotes: notesNow,
+        };
+        const saveOutcome = saveComprehensiveReportToArchive(
+          reportWithNotes,
+          type,
+          templateRef.current,
+          periodAtRequest,
+        );
         setReport(reportWithNotes);
         if (notesNow !== userNotesRef.current) {
           userNotesRef.current = notesNow;
@@ -417,7 +532,7 @@ export const ReportsScreen: React.FC = () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [type, attempt]);
+  }, [type, range.dateFrom, range.dateTo, attempt]);
 
   useEffect(() => {
     try {
@@ -500,10 +615,104 @@ export const ReportsScreen: React.FC = () => {
       });
   }, [templateReport, type, template]);
 
-  const persistPhotos = useCallback((next: ProgressPhoto[]): boolean => {
+  const handleDownloadXLSX = useCallback(async () => {
+    if (!templateReport || xlsxLoading || typeof Blob === 'undefined') return;
+    setXlsxLoading(true);
+    const baseName = `health-report-${type}-${template}-${localIsoDate()}`;
+    const filename = `${baseName}.xlsx`;
     try {
-      localStorage.setItem(PHOTOS_KEY, JSON.stringify(next));
+      let outcome: ApkShareOutcome = 'failed';
+      try {
+        const buffer = buildReportXlsxBuffer(templateReport, { template });
+        const blob = new Blob([buffer as any], { type: REPORT_XLSX_MIME });
+        outcome = await saveBlobApk(filename, blob);
+      } catch {
+        outcome = 'failed';
+      }
+      if (outcome !== 'failed') {
+        setXlsxFallback(false);
+        setXlsxOutcome(outcome);
+        setIoStatus(xlsxStatusLabel(outcome, filename));
+        return;
+      }
+      // Резерв для APK/WebView: SheetJS или бинарная запись не сработали —
+      // сохраняем минимальную HTML-таблицу с расширением .xls (Excel её открывает).
+      const fallbackFilename = `${baseName}.xls`;
+      const htmlXls = buildReportXlsHtml(templateReport, { template });
+      const fallbackOutcome = await saveTextFileApk(
+        fallbackFilename,
+        htmlXls,
+        'application/vnd.ms-excel;charset=utf-8',
+      );
+      setXlsxFallback(fallbackOutcome === 'saved' || fallbackOutcome === 'shared');
+      setXlsxOutcome(fallbackOutcome);
+      setIoStatus(xlsxFallbackStatusLabel(fallbackOutcome, fallbackFilename));
     } catch {
+      setXlsxFallback(false);
+      setXlsxOutcome('failed');
+      setIoStatus(xlsxStatusLabel('failed', filename));
+    } finally {
+      setXlsxLoading(false);
+    }
+  }, [templateReport, type, template, xlsxLoading]);
+
+  const selectPeriodPreset = useCallback((preset: PeriodPreset) => {
+    setPeriodPreset(preset);
+    setCustomError(null);
+    if (preset === 'custom') return;
+    if (preset === '7d') {
+      setType('weekly');
+      setRange({});
+      return;
+    }
+    if (preset === '30d') {
+      setType('monthly');
+      setRange({});
+      return;
+    }
+    setType('monthly');
+    setRange({ dateFrom: localIsoDateOffset(-90), dateTo: localIsoDate() });
+  }, []);
+
+  const applyCustomPeriod = useCallback(() => {
+    const from = customFrom.trim();
+    const to = customTo.trim();
+    if (!from || !to) {
+      setCustomError('Укажите даты начала и окончания периода');
+      return;
+    }
+    if (!isIsoDate(from) || !isIsoDate(to)) {
+      setCustomError('Некорректная дата');
+      return;
+    }
+    if (from > to) {
+      setCustomError('Дата начала должна быть не позже даты окончания');
+      return;
+    }
+    const todayIso = localIsoDate();
+    if (from > todayIso || to > todayIso) {
+      setCustomError('Дата не может быть позже сегодняшней');
+      return;
+    }
+    const span = reportDaySpan(from, to);
+    if (span !== null && span > REPORT_CUSTOM_MAX_SPAN_DAYS) {
+      setCustomError(`Период не может превышать ${REPORT_CUSTOM_MAX_SPAN_DAYS} дней`);
+      return;
+    }
+    setCustomError(null);
+    setPeriodPreset('custom');
+    setType('monthly');
+    setRange({ dateFrom: from, dateTo: to });
+    setAttempt((n) => n + 1);
+  }, [customFrom, customTo]);
+
+  const persistPhotos = useCallback((next: ProgressPhoto[]): boolean => {
+    const totalChars = next.reduce((sum, p) => sum + (typeof p.dataUrl === 'string' ? p.dataUrl.length : 0), 0);
+    if (totalChars > PROGRESS_PHOTOS_TOTAL_DATA_URL_CHARS) {
+      setIoStatus(PROGRESS_PHOTO_BUDGET_ERROR);
+      return false;
+    }
+    if (!safeSetItemWithReadBack(PHOTOS_KEY, JSON.stringify(next))) {
       setIoStatus(PROGRESS_PHOTO_STORE_ERROR);
       return false;
     }
@@ -524,6 +733,7 @@ export const ReportsScreen: React.FC = () => {
         const newPhotos: ProgressPhoto[] = [];
         let tooLarge = 0;
         let unreadable = 0;
+        let invalidType = 0;
         for (const file of files) {
           if (file.size > PROGRESS_PHOTO_MAX_FILE_BYTES) {
             tooLarge++;
@@ -535,7 +745,15 @@ export const ReportsScreen: React.FC = () => {
               unreadable++;
               continue;
             }
+            if (!isValidProgressPhotoDataUrl(raw)) {
+              invalidType++;
+              continue;
+            }
             const dataUrl = await compressProgressPhoto(raw);
+            if (!isValidProgressPhotoDataUrl(dataUrl)) {
+              invalidType++;
+              continue;
+            }
             if (dataUrl.length > PROGRESS_PHOTO_MAX_DATA_URL_CHARS) {
               tooLarge++;
               continue;
@@ -548,11 +766,13 @@ export const ReportsScreen: React.FC = () => {
         }
         if (newPhotos.length === 0) {
           const reason =
-            tooLarge > 0 && unreadable === 0
+            tooLarge > 0 && unreadable === 0 && invalidType === 0
               ? 'файл слишком большой'
-              : unreadable > 0 && tooLarge === 0
+              : unreadable > 0 && tooLarge === 0 && invalidType === 0
                 ? 'файл не читается'
-                : 'файлы слишком большие или не читаются';
+                : invalidType > 0 && tooLarge === 0 && unreadable === 0
+                  ? 'неподдерживаемый формат изображения'
+                  : 'файлы слишком большие, не читаются или неподдерживаемый формат';
           setIoStatus(`⚠ Фото не загружены: ${reason}`);
           return;
         }
@@ -560,6 +780,11 @@ export const ReportsScreen: React.FC = () => {
         // перетирают друг друга замыканием на устаревший `photos`.
         const droppedOld = Math.max(0, photosRef.current.length + newPhotos.length - PROGRESS_PHOTOS_MAX);
         const updated = [...photosRef.current, ...newPhotos].slice(-PROGRESS_PHOTOS_MAX);
+        const totalChars = updated.reduce((sum, p) => sum + (typeof p.dataUrl === 'string' ? p.dataUrl.length : 0), 0);
+        if (totalChars > PROGRESS_PHOTOS_TOTAL_DATA_URL_CHARS) {
+          setIoStatus(PROGRESS_PHOTO_BUDGET_ERROR);
+          return;
+        }
         const saved = persistPhotos(updated);
         if (saved) {
           const notes: string[] = [];
@@ -569,6 +794,7 @@ export const ReportsScreen: React.FC = () => {
           if (droppedOld > 0) notes.push(`вытеснено старых фото: ${droppedOld}`);
           if (tooLarge > 0) notes.push(`пропущено слишком больших: ${tooLarge}`);
           if (unreadable > 0) notes.push(`не прочитано: ${unreadable}`);
+          if (invalidType > 0) notes.push(`неподдерживаемый формат: ${invalidType}`);
           setIoStatus(`📸 Фото сохранены: ${newPhotos.length}${notes.length ? ` (${notes.join('; ')})` : ''}`);
         }
       } finally {
@@ -631,7 +857,23 @@ export const ReportsScreen: React.FC = () => {
   }
 
   const activeReport = templateReport ?? report;
-  const periodLabel = type === 'weekly' ? 'Неделя 7д' : 'Месяц 30д';
+  const todayIso = localIsoDate();
+  const activeMeta = activeReport.meta;
+  const metaType: 'weekly' | 'monthly' = (activeMeta?.type || type) === 'weekly' ? 'weekly' : 'monthly';
+  const metaPeriodMode = metaPeriodModeOf(activeMeta);
+  const resolvedPeriodMode = resolveReportPeriodMode({
+    type: metaType,
+    dateFrom: activeMeta?.dateFrom || '',
+    dateTo: activeMeta?.dateTo || '',
+    periodMode: metaPeriodMode,
+  });
+  const periodLabel = reportPeriodLabel({
+    type: metaType,
+    dateFrom: activeMeta?.dateFrom || '',
+    dateTo: activeMeta?.dateTo || '',
+    periodMode: resolvedPeriodMode,
+  });
+  const periodHasCustomDates = resolvedPeriodMode === 'custom';
   const copyLabel =
     copyOutcome === null
       ? '📋 Копировать TSV (Excel)'
@@ -650,6 +892,20 @@ export const ReportsScreen: React.FC = () => {
           : csvOutcome === 'copied'
             ? '✓ CSV скопирован'
             : shareOutcomeLabel(csvOutcome);
+  const xlsxLabel = xlsxLoading
+    ? '⏳ Формирование XLSX…'
+    : xlsxOutcome === null
+      ? '💾 Скачать XLSX'
+      : xlsxFallback && xlsxOutcome === 'saved'
+        ? '✓ XLS сохранён (резерв)'
+        : xlsxFallback && xlsxOutcome === 'shared'
+          ? '✓ XLS отправлен (резерв)'
+          : xlsxOutcome === 'saved'
+            ? '✓ XLSX сохранён'
+            : xlsxOutcome === 'shared'
+              ? '✓ XLSX отправлен'
+              : shareOutcomeLabel(xlsxOutcome);
+  const xlsxDisabled = xlsxLoading || typeof Blob === 'undefined';
   const recommendationsHeading = template === 'coach' ? '📋 Рекомендации по безопасности' : '📋 Рекомендации для врача';
 
   return (
@@ -672,42 +928,29 @@ export const ReportsScreen: React.FC = () => {
       >
         <div style={{ fontSize: 15, fontWeight: 700, color: '#fff' }}>📊 Комплексный отчёт</div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            aria-pressed={type === 'weekly'}
-            onClick={() => setType('weekly')}
-            style={{
-              padding: '6px 12px',
-              minHeight: 44,
-              borderRadius: 8,
-              fontSize: 11,
-              fontWeight: 600,
-              background: type === 'weekly' ? colors.primary : 'rgba(255,255,255,0.08)',
-              color: type === 'weekly' ? '#000' : '#fff',
-              border: 'none',
-              cursor: 'pointer',
-            }}
-          >
-            7д
-          </button>
-          <button
-            type="button"
-            aria-pressed={type === 'monthly'}
-            onClick={() => setType('monthly')}
-            style={{
-              padding: '6px 12px',
-              minHeight: 44,
-              borderRadius: 8,
-              fontSize: 11,
-              fontWeight: 600,
-              background: type === 'monthly' ? colors.primary : 'rgba(255,255,255,0.08)',
-              color: type === 'monthly' ? '#000' : '#fff',
-              border: 'none',
-              cursor: 'pointer',
-            }}
-          >
-            30д
-          </button>
+          <div role="group" aria-label="Период отчёта" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {PERIOD_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                aria-pressed={periodPreset === p.id}
+                onClick={() => selectPeriodPreset(p.id)}
+                style={{
+                  padding: '6px 12px',
+                  minHeight: 44,
+                  borderRadius: 8,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  background: periodPreset === p.id ? colors.primary : 'rgba(255,255,255,0.08)',
+                  color: periodPreset === p.id ? '#000' : '#fff',
+                  border: 'none',
+                  cursor: 'pointer',
+                }}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
           <div role="group" aria-label="Шаблон отчёта" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {REPORT_TEMPLATES.map((t) => (
               <button
@@ -777,6 +1020,31 @@ export const ReportsScreen: React.FC = () => {
           </button>
           <button
             type="button"
+            onClick={() => void handleDownloadXLSX()}
+            disabled={xlsxDisabled}
+            aria-busy={xlsxLoading}
+            style={{
+              padding: '6px 12px',
+              minHeight: 44,
+              borderRadius: 8,
+              fontSize: 11,
+              fontWeight: 600,
+              background:
+                xlsxOutcome === 'saved' || xlsxOutcome === 'shared'
+                  ? colors.green
+                  : xlsxOutcome === 'failed'
+                    ? colors.danger
+                    : colors.purple,
+              color: xlsxOutcome === 'saved' || xlsxOutcome === 'shared' ? '#000' : '#fff',
+              border: 'none',
+              cursor: xlsxDisabled ? 'not-allowed' : 'pointer',
+              opacity: xlsxDisabled ? 0.7 : 1,
+            }}
+          >
+            {xlsxLabel}
+          </button>
+          <button
+            type="button"
             onClick={handlePrint}
             style={{
               padding: '6px 12px',
@@ -795,6 +1063,96 @@ export const ReportsScreen: React.FC = () => {
         </div>
       </div>
 
+      {periodPreset === 'custom' && (
+        <div
+          role="group"
+          aria-label="Произвольный период"
+          style={{
+            ...glassCard,
+            marginTop: 12,
+            marginBottom: 0,
+            padding: 12,
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 10,
+            alignItems: 'flex-end',
+          }}
+        >
+          <label
+            htmlFor="report-custom-from"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 4,
+              fontSize: 11,
+              fontWeight: 600,
+              color: colors.textMuted,
+              flex: '1 1 150px',
+            }}
+          >
+            Дата начала
+            <input
+              id="report-custom-from"
+              type="date"
+              value={customFrom}
+              max={todayIso}
+              onChange={(e) => {
+                setCustomFrom(e.target.value);
+                if (customError) setCustomError(null);
+              }}
+              style={{ ...inputStyle, fontSize: 16, minHeight: 44, padding: '8px 10px', width: '100%' }}
+            />
+          </label>
+          <label
+            htmlFor="report-custom-to"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 4,
+              fontSize: 11,
+              fontWeight: 600,
+              color: colors.textMuted,
+              flex: '1 1 150px',
+            }}
+          >
+            Дата окончания
+            <input
+              id="report-custom-to"
+              type="date"
+              value={customTo}
+              max={todayIso}
+              onChange={(e) => {
+                setCustomTo(e.target.value);
+                if (customError) setCustomError(null);
+              }}
+              style={{ ...inputStyle, fontSize: 16, minHeight: 44, padding: '8px 10px', width: '100%' }}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={applyCustomPeriod}
+            style={{
+              minHeight: 44,
+              padding: '8px 16px',
+              borderRadius: 10,
+              border: 'none',
+              background: colors.primary,
+              color: '#000',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Сформировать
+          </button>
+          {customError && (
+            <div role="alert" style={{ flexBasis: '100%', fontSize: 11, fontWeight: 600, color: colors.danger }}>
+              {customError}
+            </div>
+          )}
+        </div>
+      )}
+
       {ioStatus && (
         <div role="status" style={{ fontSize: 11, fontWeight: 600, color: colors.textMuted, padding: '6px 2px 0' }}>
           {ioStatus}
@@ -811,8 +1169,13 @@ export const ReportsScreen: React.FC = () => {
       <div style={{ padding: '12px 0' }}>
         <div style={{ ...glassCard, marginBottom: 12, fontSize: 11, color: colors.textMuted }}>
           <b style={{ color: colors.text }}>{report.meta.userName}</b> | {report.meta.age || '—'} лет |{' '}
-          {report.meta.sex === 'male' ? '♂' : report.meta.sex === 'female' ? '♀' : '—'} |<b> {periodLabel}</b> |{' '}
-          {report.meta.dateFrom} — {report.meta.dateTo}
+          {report.meta.sex === 'male' ? '♂' : report.meta.sex === 'female' ? '♀' : '—'} |<b> {periodLabel}</b>
+          {!periodHasCustomDates && (
+            <>
+              {' '}
+              | {formatIsoDateRu(report.meta.dateFrom)} — {formatIsoDateRu(report.meta.dateTo)}
+            </>
+          )}
           {report.meta.courseWeek && (
             <span>
               {' '}

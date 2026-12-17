@@ -180,12 +180,18 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
     if (!sub || consumedSubRef.current === sub) return;
     consumedSubRef.current = sub;
     if (sub === 'reports' || sub === 'custom-report' || sub === 'archive') {
-      setReportsInitialView(sub === 'archive' ? 'archive' : sub === 'custom-report' ? 'comprehensive' : 'blocks');
+      // profile-reports (subTab 'reports') открывает дефолтный «Комплексный отчёт»
+      // (initialView undefined), а не «Отчёты по блокам».
+      setReportsInitialView(sub === 'archive' ? 'archive' : sub === 'custom-report' ? 'comprehensive' : undefined);
       setTab('reports');
     } else if (sub === 'settings') {
+      setSettingsSection(undefined);
       setTab('settings');
     } else if (sub === 'notifications') {
       setSettingsSection('notifications');
+      setTab('settings');
+    } else if (sub.startsWith('settings-')) {
+      setSettingsSection(sub.slice('settings-'.length));
       setTab('settings');
     } else if (isTab(sub)) {
       setTab(sub);

@@ -28,6 +28,7 @@ import { colors, withAlpha } from './ui';
 import { COMPLETENESS_FIELDS, calcProfileGap, openProfileSection, readLatestDiaryWeight } from './profile-completeness';
 import { coachSummary, readCoachState } from '../../../engines/coach/coach-mode.engine';
 import { PROFILE_SEARCH_EVENT } from './profile-search-index';
+import { ProfileAvatarButton } from './ProfileAvatarButton';
 
 const COACH_COLOR = '#22d3ee';
 
@@ -426,27 +427,7 @@ export const ProfileHero: React.FC<{
         >
           {/* ── 1. Компактная строка профиля ── */}
           <div className="pf-hero-profile" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div
-              aria-hidden="true"
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 14,
-                flexShrink: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: 16,
-                fontWeight: 900,
-                letterSpacing: '-0.4px',
-                color: '#06231a',
-                background: `linear-gradient(135deg, ${colors.primary}, ${withAlpha(colors.primary, 'cc')})`,
-                border: '1px solid rgba(255,255,255,0.25)',
-                boxShadow: `0 6px 18px ${withAlpha(colors.primary, '4d')}, inset 0 1px 0 rgba(255,255,255,0.4)`,
-              }}
-            >
-              {initials}
-            </div>
+            <ProfileAvatarButton initials={initials} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
                 <span

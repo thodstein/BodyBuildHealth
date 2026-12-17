@@ -438,16 +438,18 @@ export const NAV_TARGETS: Record<string, NavTarget> = {
   'profile-diary-health': { tab: 'profile', subTab: 'health' },
 
   // Вкладки профиля и разделы настроек/отчётов.
-  // Экспорт/бэкап и синхронизация — аккордеоны вкладки «Настройки»;
-  // initialSection в ProfileScreen_v2 пока раскрывает только «Уведомления»,
-  // поэтому эти цели честно ведут на вкладку «Настройки», а не в пустоту.
+  // `settings-*` открывают вкладку «Настройки» сразу на нужном аккордеоне
+  // (ProfileScreen_v2 → initialSection), поэтому ведут в конкретный раздел.
   'profile-hero': { tab: 'profile' },
   'profile-user': { tab: 'profile', subTab: 'user' },
   'profile-diaries': { tab: 'profile', subTab: 'diaries' },
   'profile-settings': { tab: 'profile', subTab: 'settings' },
   'profile-settings-notifications': { tab: 'profile', subTab: 'notifications' },
-  'profile-settings-export': { tab: 'profile', subTab: 'settings' },
-  'profile-settings-sync': { tab: 'profile', subTab: 'settings' },
+  'profile-settings-system': { tab: 'profile', subTab: 'settings-system' },
+  'profile-settings-export': { tab: 'profile', subTab: 'settings-export' },
+  'profile-settings-reset': { tab: 'profile', subTab: 'settings-reset' },
+  'profile-settings-apk': { tab: 'profile', subTab: 'settings-apk' },
+  'profile-settings-sync': { tab: 'profile', subTab: 'settings-sync' },
   'profile-reports-archive': { tab: 'profile', subTab: 'archive' },
   'profile-reports-custom': { tab: 'profile', subTab: 'custom-report' },
 };

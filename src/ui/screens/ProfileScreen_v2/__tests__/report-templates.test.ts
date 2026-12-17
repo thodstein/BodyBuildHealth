@@ -154,4 +154,13 @@ describe('applyReportTemplate', () => {
     expect(report.recommendations).toHaveLength(3);
     expect(report.photos).toHaveLength(1);
   });
+
+  it('сохраняет periodMode в meta при клонировании для всех шаблонов', () => {
+    const original = makeReport();
+    (original.meta as { periodMode?: string }).periodMode = 'custom';
+    for (const template of ['full', 'doctor', 'coach'] as const) {
+      const templated = applyReportTemplate(original as never, template);
+      expect((templated.meta as { periodMode?: string }).periodMode).toBe('custom');
+    }
+  });
 });

@@ -219,11 +219,12 @@ function makeSettingsProxy(s: UnifiedSettings): UnifiedSettings {
   }) as UnifiedSettings;
 }
 
-/** Поля, которые должны быть массивами — нормализуем при чтении.
- *  ВАЖНО: сюда нельзя добавлять объекты/строки (напр. health.genetics — Record,
- *  personal.bloodType — string) — normalize заменит их на [] и УНИЧТОЖИТ данные. */
+/** Поля-массивы, нормализуемые при чтении.
+ *  health.injuries (InjuryRecord[]) и symptoms.recent (Record<string,...>) сюда
+ *  НЕ входят: их форматы сложнее, принудительная замена на [] уничтожала бы
+ *  легитимные записи; потребители сами проверяют Array.isArray/объект. */
 const ARRAY_FIELDS: Record<string, string[]> = {
-  health: ['injuries', 'chronicConditions', 'excludedSupplements', 'excludedMeds'],
+  health: ['chronicConditions', 'excludedSupplements', 'excludedMeds'],
   nutrition: [
     'foodAllergies',
     'foodIntolerances',
@@ -234,8 +235,91 @@ const ARRAY_FIELDS: Record<string, string[]> = {
     'tasteProfile',
   ],
   training: ['weakPoints', 'equipment', 'daysOfWeek'],
-  symptoms: ['recent'],
 };
+
+/** string[]-поля, где легаси-строки хранились через запятую/точку с запятой. */
+const CSV_ARRAY_FIELDS = new Set([
+  'health.chronicConditions',
+  'health.excludedSupplements',
+  'health.excludedMeds',
+  'nutrition.foodAllergies',
+  'nutrition.foodIntolerances',
+  'nutrition.excludedFoods',
+  'nutrition.preferredFoods',
+  'nutrition.excludedCategories',
+  'nutrition.lockedFoods',
+  'nutrition.tasteProfile',
+  'training.weakPoints',
+  'training.equipment',
+]);
+
+/** Union-поля: в типах string[], но планировщик/старые профили пишут туда
+ *  объекты (foodIntolerances — Intolerances {lactose:true}, tasteProfile —
+ *  TasteProfile {spicy:2}). Объект в них — легитимные данные, сохраняем. */
+const OBJECT_TOLERANT_ARRAY_FIELDS = new Set(['nutrition.foodIntolerances', 'nutrition.tasteProfile']);
+
+/** Числовые легаси-массивы (training.daysOfWeek): строки/JSON → number[]. */
+const NUMBER_ARRAY_FIELDS = new Set(['training.daysOfWeek']);
+
+/** Строка легаси-CSV → уникальные trim-токены (регистр дублей не важен, порядок сохраняем). */
+function splitLegacyCsv(raw: string): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const part of raw.split(/[,;\n]+/)) {
+    const token = part.trim();
+    if (!token) continue;
+    const key = token.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(token);
+  }
+  return out;
+}
+
+/** Массив строк → trim-строки без пустых и дублей (регистр дублей не важен). */
+function normalizeStringTokens(list: unknown[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of list) {
+    if (typeof item !== 'string') continue;
+    const token = item.trim();
+    if (!token) continue;
+    const key = token.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(token);
+  }
+  return out;
+}
+
+/** Массив daysOfWeek → конечные числа без дублей; нечисловые значения отбрасываем. */
+function normalizeNumberTokens(list: unknown[]): number[] {
+  const out: number[] = [];
+  const seen = new Set<number>();
+  for (const item of list) {
+    if (typeof item !== 'number' && typeof item !== 'string') continue;
+    if (typeof item === 'string' && item.trim() === '') continue;
+    const n = Number(item);
+    if (!Number.isFinite(n) || seen.has(n)) continue;
+    seen.add(n);
+    out.push(n);
+  }
+  return out;
+}
+
+/** Легаси-строка с JSON-массивом/объектом → распарсенное значение; undefined — не JSON. */
+function tryParseLegacyJson(raw: string): unknown[] | Record<string, unknown> | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('[') && !trimmed.startsWith('{')) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (Array.isArray(parsed)) return parsed;
+    if (parsed && typeof parsed === 'object') return parsed as Record<string, unknown>;
+  } catch {
+    /* битый JSON — ниже fallback на CSV для строковых списков */
+  }
+  return undefined;
+}
 
 function normalizeArrayFields(settings: any): void {
   if (!settings || typeof settings !== 'object') return;
@@ -243,13 +327,48 @@ function normalizeArrayFields(settings: any): void {
     const sec = settings[section];
     if (!sec || typeof sec !== 'object') continue;
     for (const field of fields) {
+      const key = `${section}.${field}`;
       const v = sec[field];
       if (v === undefined || v === null) continue;
-      // Только если значение — «плохой массив» (не массив и не объект).
-      // Объекты (Record) не трогаем — они легитимные данные.
-      if (!Array.isArray(v) && typeof v !== 'object') {
-        sec[field] = [];
+      const isNumberArray = NUMBER_ARRAY_FIELDS.has(key);
+
+      if (Array.isArray(v)) {
+        // Уже массив. Числовое легаси-поле приводим к числам, если в нём не
+        // только конечные числа; строковые массивы не трогаем.
+        if (isNumberArray && !v.every((x) => typeof x === 'number' && Number.isFinite(x))) {
+          sec[field] = normalizeNumberTokens(v);
+        }
+        continue;
       }
+
+      if (typeof v === 'object') {
+        // Объект (Record) легитимен только в union-полях; в строгих string[]
+        // это порча (иначе .join/спред в потребителях падают) → [].
+        if (!OBJECT_TOLERANT_ARRAY_FIELDS.has(key)) sec[field] = [];
+        continue;
+      }
+
+      if (typeof v === 'string') {
+        const parsed = tryParseLegacyJson(v);
+        if (parsed !== undefined) {
+          if (Array.isArray(parsed)) {
+            sec[field] = isNumberArray ? normalizeNumberTokens(parsed) : normalizeStringTokens(parsed);
+          } else if (OBJECT_TOLERANT_ARRAY_FIELDS.has(key)) {
+            sec[field] = parsed;
+          } else {
+            sec[field] = [];
+          }
+          continue;
+        }
+        // Не JSON: CSV только для строковых списков, daysOfWeek — числа.
+        if (isNumberArray) sec[field] = normalizeNumberTokens(splitLegacyCsv(v));
+        else if (CSV_ARRAY_FIELDS.has(key)) sec[field] = splitLegacyCsv(v);
+        else sec[field] = [];
+        continue;
+      }
+
+      // Прочие примитивы (числа, булевы и т.п.) — не массив.
+      sec[field] = [];
     }
   }
 }

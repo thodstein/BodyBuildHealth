@@ -334,3 +334,80 @@ describe('comprehensive-report-html: экранирование динамиче
     expect(out).toContain('Активные БАД');
   });
 });
+
+describe('comprehensive-report-html: период и цели', () => {
+  it('произвольные 7/14/30/90 дней печатают «Произвольный период · даты», а не «Месяц»', () => {
+    const cases: Array<[string, string, string]> = [
+      ['2026-08-01', '2026-08-08', '01.08.2026 — 08.08.2026'],
+      ['2026-08-01', '2026-08-15', '01.08.2026 — 15.08.2026'],
+      ['2026-08-01', '2026-08-31', '01.08.2026 — 31.08.2026'],
+      ['2026-05-01', '2026-07-30', '01.05.2026 — 30.07.2026'],
+    ];
+    for (const [dateFrom, dateTo, range] of cases) {
+      const report = makeReport();
+      report.meta = { ...report.meta, type: 'monthly', dateFrom, dateTo, periodMode: 'custom' } as any;
+      const html = generateComprehensiveReportHTML(report);
+      expect(html).toContain(`📊 Комплексный отчёт | Произвольный период · ${range}`);
+      expect(html).not.toContain('Месяц');
+      expect(html).not.toContain('Период 90д');
+    }
+  });
+
+  it('пресеты 7д/30д/90д печатают свои подписи в шапке', () => {
+    const preset = (mode: '7d' | '30d' | '90d', dateFrom: string, dateTo: string, expected: string) => {
+      const report = makeReport();
+      report.meta = {
+        ...report.meta,
+        type: mode === '7d' ? 'weekly' : 'monthly',
+        dateFrom,
+        dateTo,
+        periodMode: mode,
+      } as any;
+      const html = generateComprehensiveReportHTML(report);
+      expect(html).toContain(`📊 Комплексный отчёт | ${expected}`);
+    };
+    preset('7d', '2026-08-01', '2026-08-08', 'Неделя 7д');
+    preset('30d', '2026-08-01', '2026-08-31', 'Месяц 30д');
+    preset('90d', '2026-05-01', '2026-07-30', 'Период 90д');
+  });
+
+  it('старый monthly 7/14 дней без periodMode не называется «Месяц»', () => {
+    for (const [dateFrom, dateTo, range] of [
+      ['2026-08-01', '2026-08-08', '01.08.2026 — 08.08.2026'],
+      ['2026-08-01', '2026-08-15', '01.08.2026 — 15.08.2026'],
+    ] as const) {
+      const report = makeReport();
+      report.meta = { ...report.meta, type: 'monthly', dateFrom, dateTo } as any;
+      const html = generateComprehensiveReportHTML(report);
+      expect(html).toContain(`Произвольный период · ${range}`);
+      expect(html).not.toContain('Месяц');
+    }
+  });
+
+  it('цели: hypertrophy/bulk/mass/default/неизвестная (экранируется)', () => {
+    const expected: Array<[string, string]> = [
+      ['hypertrophy', 'Гипертрофия'],
+      ['bulk', 'Набор массы'],
+      ['mass', 'Набор массы'],
+      ['maintenance', 'Поддержание'],
+      ['cut', 'Сушка'],
+      ['recomp', 'Рекомпозиция'],
+      ['health', 'Здоровье'],
+      ['unknown-goal', 'unknown-goal'],
+    ];
+    for (const [goal, label] of expected) {
+      const report = makeReport();
+      report.meta = { ...report.meta, period: goal } as any;
+      const html = generateComprehensiveReportHTML(report);
+      expect(html, goal).toContain(`<b>Период:</b> ${label} |`);
+    }
+    const hostile = makeReport();
+    hostile.meta = { ...hostile.meta, period: '<script>x</script>' } as any;
+    const hostileHtml = generateComprehensiveReportHTML(hostile);
+    expect(hostileHtml).toContain('<b>Период:</b> &lt;script&gt;x&lt;/script&gt; |');
+    expect(hostileHtml).not.toContain('<b>Период:</b> <script>');
+    const empty = makeReport();
+    empty.meta = { ...empty.meta, period: '' } as any;
+    expect(generateComprehensiveReportHTML(empty)).toContain('<b>Период:</b> Поддержание |');
+  });
+});

@@ -134,3 +134,15 @@ Websearch/DuckDuckGo в сессии не давали выдачи (сеть р
 - Проверки волны 2–3: `ProfileScreen_v2` 89 файлов / 1129 тестов; ядро/движки 69 / 1169; UI 18 / 168; `verify:apk-design` OK; точечный `tsc` 28 исходников exit 0; полный `npm run type-check` не запускался из-за нехватки RAM от параллельных сессий.
 
 Осознанно вне этой итерации (остаётся в §4): EN-локализация профиля (сквозная для всего приложения), полная светлая/amoled-тема профиля на токенах, snooze напоминаний, произвольный период/XLSX/IndexedDB-хранилище фото отчётов, виджет-календарь на `collectAgenda`, миграция legacy-строк `excludedSupplements/excludedMeds` в `normalizeArrayFields`, чистка оставшихся raw-зелёных акцентов в 33 файлах профиля (вне ключевых 6).
+
+
+## 7. Статус волны 4–5 (2026-12-17)
+
+Реализовано и проверено:
+- Отчёты: произвольный период (7д/30д/90д + custom даты с проверкой будущего/макс. 366 дней), реальный XLSX через SheetJS (report-export.ts) с APK-фолбэком HTML-XLS, единые подписи периода/цели (HTML/UI/архив/XLSX), сохранение старого снимка при квоте + read-back, агрегатный бюджет фото, try/catch чтения архива.
+- Кастомизация: фото-аватар профиля (profile-avatar.ts, ProfileAvatarButton.tsx) с лимитами 2 МБ/300k dataURL/256×256, canvas-сжатием (WebP→JPEG), загрузкой/удалением/битым фото, focus trap/back/Escape/фон, блокировкой закрытия при busy, abort/timeout cleanup FileReader/Image.
+- Deep-links: profile-settings-system/export/reset/apk/sync раскрывают нужный аккордеон; profile-reports открывает «Комплексный отчёт»; deep-link settings-* в ProfileScreen.
+- Чистка/данные: удалён мёртвый SelectInput, allowlist 7g убран (guard сканирует весь профиль), normalizeArrayFields мигрирует JSON/CSV-строки, сохраняет union-объекты, не стирает health.injuries/symptoms.recent, парсит числа daysOfWeek.
+- Проверки волны 4–5: точечный tsc 20 исходников exit 0; ProfileScreen_v2 91 файл / 1180 тестов; ядро/движки 69 / 1189; UI 20 / 204; verify:apk-design OK; reviewer P1/P2 волны 4 исправлены (нормализация, архивная квота, подписи/цели/валидация, deep-link, аватар-a11y, XLSX-фолбэк).
+
+Остаётся на будущее: EN-локализация (сквозная для приложения), полная light/amoled-тема профиля на токенах, snooze напоминаний, виджет-календарь на полном collectAgenda, raw-зелёные акценты в 33 файлах профиля, полноценный npm run type-check/APK-эмулятор на разгруженной машине.

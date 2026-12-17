@@ -13,6 +13,13 @@ import { ReportsScreen, type ReportArchiveSnapshot } from '../ReportsScreen';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { localIsoDate } from '../../../core/local-date';
 import { reportTemplateLabel, resolveReportTemplate, type ReportTemplate } from './report-templates';
+import {
+  formatIsoDateRu,
+  isReportPeriodMode,
+  reportPeriodLabel,
+  resolveReportPeriodMode,
+  type ReportPeriodMode,
+} from './report-export';
 
 /* ── Источники отчётов блоков (единый список для подвкладок) ── */
 
@@ -117,6 +124,8 @@ export function readReportSnapshot(rep: StoredReport): ReportArchiveSnapshot | n
     text,
     truncated: obj.truncated === true,
   };
+  const periodMode = obj.periodMode;
+  if (isReportPeriodMode(periodMode)) snapshot.periodMode = periodMode;
   const template = resolveReportTemplate(obj.template);
   if (template) snapshot.template = template;
   return snapshot;
@@ -208,10 +217,19 @@ export function readReportEntries(src: ReportSource): StoredReport[] {
       }
     } catch {}
   };
+  const readKey = (key: string): string | null => {
+    try {
+      if (typeof localStorage === 'undefined') return null;
+      return localStorage.getItem(key);
+    } catch {
+      // SecurityError/запрет хранилища: архив недоступен, но рендер не падает.
+      return null;
+    }
+  };
   for (const key of [src.current, ...src.archiveKeys]) {
     if (!key || seenKeys.has(key)) continue;
     seenKeys.add(key);
-    push(localStorage.getItem(key));
+    push(readKey(key));
   }
   list.sort((a, b) => reportDateIso(b).localeCompare(reportDateIso(a)));
   return list;
@@ -319,11 +337,54 @@ function archiveEntrySearchText(
   if (template === 'full') bits.push('полный');
   if (template === 'doctor') bits.push('для врача', 'врач');
   if (template === 'coach') bits.push('для тренера', 'тренер');
+  if (typeof rep.dateFrom === 'string' && rep.dateFrom) {
+    bits.push(rep.dateFrom, formatIsoDateRu(rep.dateFrom));
+  }
+  const periodText = [rep.period, snapshot?.period]
+    .filter((v): v is string => typeof v === 'string' && v.length > 0)
+    .join(' ');
   const type = typeof rep.type === 'string' ? rep.type : '';
-  if (type) {
-    bits.push(type);
-    if (type === 'weekly') bits.push('неделя', '7д');
-    if (type === 'monthly') bits.push('месяц', '30д');
+  if (type) bits.push(type);
+  const repMode = rep.periodMode;
+  const snapshotMode = snapshot?.periodMode;
+  const explicitMode: ReportPeriodMode | null = isReportPeriodMode(repMode)
+    ? repMode
+    : isReportPeriodMode(snapshotMode)
+      ? snapshotMode
+      : null;
+  const hasPeriodSignals =
+    !!explicitMode ||
+    !!periodText ||
+    !!type ||
+    (typeof rep.dateFrom === 'string' && !!rep.dateFrom) ||
+    (typeof rep.dateTo === 'string' && !!rep.dateTo);
+  if (hasPeriodSignals) {
+    // Режим периода из явных метаданных/подписи, иначе — старый вывод по датам.
+    const mode: ReportPeriodMode =
+      explicitMode ??
+      (/Произвольный период|Период:/.test(periodText)
+        ? 'custom'
+        : /Период 90д/.test(periodText)
+          ? '90d'
+          : /Неделя 7д/.test(periodText)
+            ? '7d'
+            : /Месяц 30д/.test(periodText)
+              ? '30d'
+              : resolveReportPeriodMode({
+                  type,
+                  dateFrom: typeof rep.dateFrom === 'string' ? rep.dateFrom : '',
+                  dateTo: typeof rep.dateTo === 'string' ? rep.dateTo : '',
+                }));
+    // Подпись строим тем же единым помощником: «Произвольный период · даты»
+    // не содержит «30д»/«месяц», поэтому пресет 30д не матчит произвольный диапазон.
+    bits.push(
+      reportPeriodLabel({
+        type,
+        dateFrom: typeof rep.dateFrom === 'string' ? rep.dateFrom : '',
+        dateTo: typeof rep.dateTo === 'string' ? rep.dateTo : '',
+        periodMode: mode,
+      }),
+    );
   }
   if (typeof rep.generatedAt === 'string') bits.push(rep.generatedAt);
   return bits.join(' ').toLowerCase();

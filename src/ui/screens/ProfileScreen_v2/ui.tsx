@@ -508,33 +508,6 @@ export const TextInput: React.FC<{
   />
 );
 
-export const SelectInput: React.FC<{
-  value: string | undefined | null;
-  onChange: (v: string) => void;
-  options: { id: string; label: string }[];
-  placeholder?: string;
-  disabled?: boolean;
-}> = ({ value, onChange, options, placeholder, disabled }) => (
-  <select
-    className="profile-selectinput"
-    value={value ?? ''}
-    onChange={(e) => onChange(e.target.value)}
-    disabled={disabled}
-    style={selectStyle}
-  >
-    {placeholder && (
-      <option value="" style={{ background: colors.bgSolid }}>
-        {placeholder}
-      </option>
-    )}
-    {options.map((o) => (
-      <option key={o.id} value={o.id} style={{ background: colors.bgSolid }}>
-        {o.label}
-      </option>
-    ))}
-  </select>
-);
-
 export const BoolChip: React.FC<{
   checked: boolean;
   onChange: (v: boolean) => void;

@@ -1095,7 +1095,6 @@ mustContain(NOTES_UI, 'data-notes="', 'profile notes tab hooks');
 // внутри строк/шаблонных литералов (номера строк сохраняются): многострочные и
 // JSX-комментарии, HTML в шаблонных строках не дают ложных срабатываний, а голые
 // confirm(/alert(, window?.showToast/globalThis и многострочный type=checkbox ловятся.
-// ui.tsx исключён только для <select>: там ещё живёт мёртвый SelectInput (чужой файл).
 const PROFILE_UI_DIR = 'src/ui/screens/ProfileScreen_v2';
 const PROFILE_HOSTILE = [
   [
@@ -1208,12 +1207,11 @@ function stripCommentsAndMarkStrings(text) {
   return { code: chars.join(''), inString };
 }
 
-function profileHostileViolations(text, opts = {}) {
+function profileHostileViolations(text) {
   const { code, inString } = stripCommentsAndMarkStrings(text);
   const lines = text.split(/\r?\n/);
   const out = [];
   for (const [re, label] of PROFILE_HOSTILE) {
-    if (opts.allowSelect && label === 'нативный <select>') continue;
     const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
     let m;
     while ((m = g.exec(code)) !== null) {
@@ -1282,7 +1280,7 @@ for (const [sample, expectBad, label] of [
 
 for (const f of profileUiFiles) {
   const text = readFileSync(join(root, f), 'utf8');
-  const violations = profileHostileViolations(text, { allowSelect: f === `${PROFILE_UI_DIR}/ui.tsx` });
+  const violations = profileHostileViolations(text);
   for (const v of violations) {
     fails.push(`PROFILE HOSTILE ${v.label} → ${f}:${v.line}: ${v.snippet}`);
   }
