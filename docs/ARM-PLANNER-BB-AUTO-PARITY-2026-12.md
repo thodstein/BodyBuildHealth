@@ -477,6 +477,58 @@
   `arm-rulebook.test.ts`; обновлены `arm-pro-integration.test.ts`,
   `arm-constructor-plan-score-2026-12.test.tsx`.
 
+**Волна 9 — наполнение сверх ББ-авто: качество упражнений, meet-day, рекомендации,
+библиотека программ** (закоммичена отдельным коммитом после проверок; см. §20 аудита):
+- **Качество упражнений ARM** (`arm-exercise-quality.ts` + строка `data-arm="ex-quality"`
+  в деталях упражнения конструктора): детерминированные эвристические SFR/tier-профили
+  для всех 94 упражнений каталога (`ARM_EXERCISES`): `tier S/A/B/C` (11/50/29/4),
+  `sfr 1..5`, `jointStress`, `technicalDemand`, `tableTransfer` (direct 39 / partial
+  40 / general 15), `equipment`, `rationale`, `source` «каталог ARM + практика/
+  эвристика (не медицинская норма)»; правила от флагов каталога (`peakContraction`,
+  `stretchPhase`, `pauseSeconds`, `fatigueCost`, `jointStress`, `difficulty`,
+  `substitutionGroup`, `movementPattern`); `armExerciseQuality(id)`,
+  `armExerciseQualityLine(q)`; fallback для упражнений без специфичных флагов.
+- **Meet-day (день старта)** (`arm-competition-prep.engine.ts` + карточка
+  `hook="meet-day"` «🏆 День старта (meet-day)» в rulebook-панели):
+  `ARM_MEET_DAY_CHECKLIST` (18 пунктов: week 4 / day_before 4 / weigh_in 4 /
+  warmup 3 / table 3, каждый с `source`), `buildArmMeetDayPlan(input)` — шаги по
+  фазам, окно взвешивания WAF 2026 24–30 ч (`WAF_WEIGH_IN_WINDOW_HOURS`) с
+  предупреждениями вне окна/после старта/битые даты, ноль веса (1.4), переход на
+  1 класс выше (1.4.6), мульти-заявки `wafMultiEntryNote` (1.4.7), вес сверх
+  категории, строка разминки из `arm-warmup`, `ARM_MEET_DAY_DISCLAIMER` (практика/
+  организация, не медицинская рекомендация; **никаких манипуляций водой/натрием**;
+  агрессивная сгонка — врач/диетолог; при обезвоживании/боли — стоп и врач).
+- **Рекомендации ARM** (`arm-recommendations.engine.ts` + карточка
+  `hook="recommendations"` «📋 Рекомендации ARM» в хабе): `buildArmRecommendations
+  (input)` агрегирует `scoreArmPlan`, `armSetFeedbackSummary`/`ArmSetFeedbackRow`,
+  `ArmReadinessResult`, `armAcwrZoneFor`, `armPainMonitor`, `buildWafStartCard`
+  (eligibility/approx/multiEntry) и честные data-gaps; `ArmRecommendation {id,
+  section: safety|recovery|volume|technique|plan|data, priority 1..3, severity
+  stop|warn|info, text, source}`, сортировка priority→severity→id, секции
+  safety→recovery→volume→technique→plan→data, summary 2–3 строки; в хабе —
+  `setFeedbackP0` (план+дневник, якорь недели 1: явный старт → `he_arm_plan_built_at`
+  → сегодня, + `todayIso`), `wafProfileP0` из `he_profile_v2` только при явных
+  age+weight+sex, consent-гейты сохранены.
+- **Библиотека программ** (`arm-program-library.ts` + `ArmProgramLibraryPicker.tsx`
+  + монтаж в шаге «Сплит» конструктора через `AdSec hook="program-library"`):
+  `ARM_PROGRAM_LIBRARY` — 27 циклов (`ARM_CYCLE_LIBRARY`) + 20 сплитов
+  (`ARM_SPLIT_PATTERNS`) = 47 готовых программ с `kind/discipline/weeks/level/tags/
+  description/patternId/cycleId/source`; `filterArmPrograms` (query по
+  title/description/tags, kind, discipline, level с `any`, weeksMin/Max, tag);
+  `armProgramToPlanInput` (для сплитов валиден `buildArmPlan`, для циклов —
+  `cycleId` + `fitCycleToWeeks`); пикер — поиск, чипы фильтров, список, «Выбрать»;
+  выбор сплита подставляет `patternId`/недели/уровень/дисциплину и очищает цикл,
+  выбор цикла — `cycId`/недели/дисциплину; честные flash-сообщения; `AdSec`
+  получил opt-in `lazyMount` (пикер монтируется при первом открытии, чтобы не
+  дублировать названия сплитов в DOM).
+- **Тесты**: новые `arm-exercise-quality.test.ts` (12), `arm-meet-day.test.ts` (14),
+  `arm-recommendations.test.ts` (13), `arm-program-library.test.ts` (21),
+  `arm-program-library-picker-2026-12.test.tsx` (9),
+  `arm-rulebook-meet-day-2026-12.test.tsx` (7),
+  `arm-hub-recommendations-2026-12.test.tsx` (9),
+  `arm-constructor-wave9-2026-12.test.tsx` (2),
+  `arm-constructor-program-library-2026-12.test.tsx` (3).
+
 ## 6. Осознанные границы
 
 - SFR/персональный SFR, female-layer, contest-prep вода/натрий/углеводы, BFR/DC/методы BB —

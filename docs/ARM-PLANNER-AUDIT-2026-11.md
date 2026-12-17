@@ -1504,3 +1504,107 @@ contest-prep, BFR) осознанно не копируется.
   нет отдельного трицепса; импорт JSON не ставит `he_arm_plan_built_at` (как и
   загрузка варианта).
 - **Коммит**: волна 8 не закоммичена (коммит не запрашивался).
+
+
+## 20. Волна 9 «наполнение сверх ББ-авто»: качество упражнений (SFR-эвристика), meet-day, рекомендации, библиотека программ (2026-12-17)
+
+Волна 8 закоммичена `4dd053796` (24 файла). Волна 9 сделана после неё и
+закоммичена отдельным коммитом после проверок (ARM/docs только, чужой WIP не
+тронут, пуша нет).
+
+### 20.1. Что сделано
+
+- **Качество упражнений ARM** (`arm-exercise-quality.ts` + строка
+  `data-arm="ex-quality"` в деталях упражнения конструктора): детерминированные
+  эвристические SFR/tier-профили для всех 94 упражнений каталога `ARM_EXERCISES`
+  — `tier S/A/B/C` (11/50/29/4), `sfr 1..5`, `jointStress`,
+  `technicalDemand`, `tableTransfer` (direct 39 / partial 40 / general 15),
+  `equipment`, `rationale`, `source` «каталог ARM + практика/эвристика (не
+  медицинская норма)»; правила от флагов каталога (`peakContraction`,
+  `stretchPhase`, `pauseSeconds`, `fatigueCost`, `jointStress`,
+  `difficulty`, `substitutionGroup`, `movementPattern`); `armExerciseQuality(id)`
+  (prototype-id → null), `armExerciseQualityLine(q)`, fallback для упражнений без
+  специфичных флагов.
+- **Meet-day (день старта)** (`arm-competition-prep.engine.ts` + карточка
+  `hook="meet-day"` «🏆 День старта (meet-day)» в `arm-rulebook-panel.tsx`):
+  `ARM_MEET_DAY_CHECKLIST` (18 пунктов: week 4 / day_before 4 / weigh_in 4 /
+  warmup 3 / table 3, с `source`), `buildArmMeetDayPlan` — шаги по фазам, окно
+  взвешивания WAF 2026 24–30 ч (сырые часы для сравнения, округление только для
+  показа, `-0`→0; заметка «в окне»/«раньше окна»/«позже окна»/«после старта»
+  согласована с предупреждениями), календарная валидация timestamp
+  (`2026-02-31T…` отклоняется), ноль веса (1.4), +1 класс (1.4.6), мульти-заявки
+  `wafMultiEntryNote` (1.4.7), вес сверх категории, разминка из `arm-warmup`,
+  `ARM_MEET_DAY_DISCLAIMER` (практика/организация, не медицинская рекомендация;
+  никаких манипуляций водой/натрием; агрессивная сгонка — врач/диетолог; при
+  обезвоживании/боли — стоп и врач). Панель: meet-day строится из РЕДАКТИРУЕМЫХ
+  полей WAF-карточки (вес/возраст/пол, фолбэк на пропсы) + поля даты старта
+  (`meet-start-input`), даты взвешивания (`meet-weighin-input`), потолка
+  категории (`meet-class-input`) и чипы Para (`meet-para-*`).
+- **Рекомендации ARM** (`arm-recommendations.engine.ts` + карточка
+  `hook="recommendations"` «📋 Рекомендации ARM» в `ArmDiagnosticsHub.tsx`):
+  `buildArmRecommendations` агрегирует `scoreArmPlan`, `armSetFeedbackSummary`/
+  `ArmSetFeedbackRow`, `ArmReadinessResult`, `armAcwrZoneFor`, `armPainMonitor`,
+  `buildWafStartCard` (eligibility/approx/multiEntry) и честные data-gaps;
+  `ArmRecommendation {id, section: safety|recovery|volume|technique|plan|data,
+  priority 1..3, severity stop|warn|info, text, source}`, сортировка
+  priority→severity→id, секции safety→recovery→volume→technique→plan→data;
+  «всё в норме» (all-clear info-пункт + 2-строчная сводка) отличается от «нет
+  данных» (data-gaps). Хаб: `setFeedbackP0` якорит неделю 1 как конструктор
+  (явный `planStartWeek`/`planStartDate` → `he_arm_plan_built_at` →
+  `localIsoDate()`) и передаёт `todayIso` (будущие недели не `no_data`);
+  `wafProfileP0` требует явные age+weight+sex из `he_profile_v2` (иначе честный
+  `data-waf`); consent-гейты сохранены.
+- **Библиотека программ** (`arm-program-library.ts` + `ArmProgramLibraryPicker.tsx`
+  + монтаж в шаге «Сплит» конструктора через `AdSec hook="program-library"`):
+  `ARM_PROGRAM_LIBRARY` — 27 циклов + 20 сплитов = 47 готовых программ
+  (`kind/discipline/weeks/level/tags/description/patternId/cycleId/source`);
+  `filterArmPrograms` (query по title/description/tags, kind, discipline, level
+  с `any`/wildcard, weeksMin/Max, tag; `filters ?? {}`, безопасные `tags`);
+  `armProgramToPlanInput` (для сплитов валиден `buildArmPlan`; whitelist
+  `level`, `any`/мусор → `entry.level`/intermediate; для циклов — `cycleId`);
+  пикер — поиск, чипы фильтров (kind/discipline/level/weeks/tags), список,
+  «Выбрать»; выбор сплита подставляет `patternId`/недели/уровень/дисциплину и
+  очищает цикл, выбор цикла — `cycId`/недели/дисциплину; честные flash; `AdSec`
+  получил opt-in `lazyMount` (пикер монтируется при первом открытии — не
+  дублирует названия сплитов в DOM).
+- **Правки reviewer волны 9**: якорь недели 1 в хабе (+ `todayIso`) — реальный
+  фидбэк «план↔факт» на многонедельных планах без даты старта; согласованная
+  заметка окна взвешивания и сырые часы/календарная валидация; meet-day от
+  редактируемых полей WAF + даты/класс/Para; all-clear vs no-data; валидация
+  `extra.level`/фильтров; sex в WAF-профиле; тесты prototype-id/границ окна.
+
+### 20.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `vitest src/engines/arm` | **151 файл / 2038 тестов, 0 падений, EXIT=0** |
+| `vitest annual-training + pose-angles` | **8 / 143, EXIT=0** |
+| `vitest arm-* + apk-arm-pack + macrocycle-panel-*` | **58 файлов / 529 тестов, EXIT=0** |
+| полный `npm run type-check` (волна 9 + фиксы) | **EXIT=0, 0 ошибок TS** (`arm_typecheck_w9.log`) |
+| `npm run verify:apk-design` | OK |
+| `git diff --check` (ARM/docs) | 0 |
+| `npx prettier --check` изменённых файлов | OK |
+| reviewer волны 9 | **Fix first** (P1: hub `setFeedbackP0` без `he_arm_plan_built_at`/`todayIso` терял реальную связку «план↔факт» на многонедельных планах; P2: заметка окна взвешивания противоречила предупреждениям; P2: meet-day в панели игнорировал редактируемые поля WAF и не давал ввести даты/класс; P3: округление часов/`-0`, календарные timestamp, all-clear vs no-data, `extra.level`/фильтры, sex в WAF-профиле, тест-гэпы) → всё исправлено фикс-воркерами (движки + UI) и покрыто тестами |
+| APK debug сборка | `npm run build:native` + `gradlew assembleDebug` → **BUILD SUCCESSFUL in 1m 39s** (APK 137.7 МБ, 22:02:08; первый заход завис из-за нехватки памяти от чужих `tsc` — `FreeMB=199`, после освобождения памяти сборка прошла) |
+| APK smoke (эмулятор `bbh_api36`, headless) | install `Success`; CDP (smoke11 + smoke12): ARM-конструктор → «4 Сплит и цикл»: секция `program-library` = 1, после клика по заголовку раскрывается — **47 строк `program-row`**, поиск `program-search` = 1, клик «Выбрать» (`program-pick`) срабатывает; после сборки: `ex-why-short` = 18, **`ex-quality` = 18** (пример: «SFR 4/5 · Tier A · суставы: средний · техника: средняя · стол: прямое · эвристика»); шаг «6 Веса и качество»: 7/7 карточек (`plan-fact-card`, `plan-score`, `mev-calibration`, `weekly-report`, `corrective-block`, `adaptive-taper`, `gates`); **0 JS-исключений** (оба прогона), logcat без FATAL/Uncaught/TypeError; эмулятор остановлен. Первый заход smoke11 кликнул в текст секции (не в заголовок `AdSec`) — секция не раскрылась; smoke12 с кликом по кнопке заголовка показал 47 строк |
+| verifier волны 9 | **PASS функционально** (PARTIAL только по фактическим неточностям §20/паритета — исправлены): скоуп 20 файлов = заявленному, `git diff --check` 0, `verify:apk-design` OK, точечный vitest **15 файлов / 174 теста**, логи 151/2038, 8/143, 58/529, type-check EXIT=0 (0 `error TS`), gradle `BUILD SUCCESSFUL in 1m 39s`, Prettier по 18 файлам OK; code spot-check: якорь `setFeedbackP0` (+`todayIso`), `wafProfileP0` требует age+weigh+sex, meet-day сырые часы/календарная валидация, all-clear vs no-data, фильтры/whitelist библиотеки, prototype-id → null, lazyMount не меняет поведение, meet-day от редактируемых полей WAF; доки: поправлены `tableTransfer` (39/40/15), счётчики тестов, sex в WAF-профиле, формулировка граничных часов, отмечена ветка armlifting без meet-day |
+
+### 20.3. Остаток и риски (после волны 9)
+
+- **Вне ARM / не делалось**: wearable-синк, contest-prep вода/натрий/поза
+  (осознанно без источников), gym/travel-профили, отдельный экран библиотеки
+  программ (пикер встроен в шаг «Сплит»), ленивый `xlsx` внутри движка (в UI
+  ленивый), остаточные raw-hex/BB-контролы `MacrocyclePanel` вне ARM-секции.
+- **Риски/ограничения**: SFR/tier/jointStress/tableTransfer — документированная
+  эвристика от флагов каталога, не медицинские нормы; недели сплитов в
+  библиотеке — окно планирования (6, для пика/поддержания/travel — 4), т.к. сплит
+  не задаёт длительность; у циклов `armProgramToPlanInput` отдаёт `cycleId` без
+  принудительного `patternId`; отображение часов в заметке meet-day округляется
+  до 0.1 ч (граничное 23 ч 57 мин отображается как «24 ч» в тексте «позже окна
+  24–30 ч», 30 ч 03 мин — «30 ч» в «раньше окна»; сравнение/предупреждения — по
+  сырым часам); карточка meet-day рендерится только в ветке армрестлинга
+  (армлифтинг использует свой USA-протокол — отдельного meet-day экрана там нет);
+  `arm_4_press_triceps` назван «Press-акцент» (в модели мышц нет трицепса);
+  `he_arm_plan_built_at` используется как якорь недели 1 только при отсутствии
+  явной даты старта.
+- **Коммит**: волна 8 — `4dd053796`, волна 9 — отдельный коммит после проверок.

@@ -23,7 +23,9 @@ import {
 } from '../../../engines/arm/arm-export.engine';
 import { replanArmMesoFromFact, armReplanLines } from '../../../engines/arm/arm-replan.engine';
 import { armExerciseWhy, type ArmExerciseWhy } from '../../../engines/arm/arm-exercise-why';
+import { armExerciseQuality, armExerciseQualityLine } from '../../../engines/arm/arm-exercise-quality';
 import { ARM_SPLIT_PATTERNS } from '../../../engines/arm/arm-split-patterns';
+import { armProgramToPlanInput, type ArmProgramEntry } from '../../../engines/arm/arm-program-library';
 import {
   ARM_MUSCLE_RU,
   ARM_MUSCLES,
@@ -119,6 +121,7 @@ import { buildArmCorrectiveBlock, ARM_CORRECTIVE_PHASE_LABEL } from '../../../en
 import { calibrateArmMevFromFact, ARM_MEV_CALIBRATION_LABEL } from '../../../engines/arm/arm-mev-calibration.engine';
 import { buildArmAdaptiveTaper } from '../../../engines/arm/arm-adaptive-taper.engine';
 import { recommendArmPedMethodology, ARM_PED_HONESTY_DISCLAIMER } from '../../../engines/arm/arm-ped-methodology';
+import { ArmProgramLibraryPicker } from './ArmProgramLibraryPicker';
 import { ArmTechniqueCard } from './ArmTechniqueCard';
 import { ArmGripCard } from './ArmGripCard';
 import { ArmHeatmap } from './ArmHeatmap';
@@ -305,6 +308,7 @@ function AdSec({
   summary,
   status,
   accent = AD_ACCENT.params,
+  lazyMount,
 }: {
   title: React.ReactNode;
   hint?: React.ReactNode;
@@ -315,9 +319,11 @@ function AdSec({
   summary?: React.ReactNode;
   status?: 'ok' | 'warn';
   accent?: string;
+  lazyMount?: boolean;
 }) {
   // Вторичное по умолчанию закрыто (BB-эталон PlannerFold); первичное — открыто.
   const [open, setOpen] = React.useState(defaultOpen ?? !collapsible);
+  const [everOpened, setEverOpened] = React.useState(open);
   const { icon, text } = splitIconTitle(title);
   /* Кит ББ-авто: верхнеуровневая секция — карточка, вложенная — плоский
      под-блок (без второго стеклянного слоя). Заголовок родителя не дублируем. */
@@ -399,7 +405,8 @@ function AdSec({
           aria-expanded={open}
           onClick={() => {
             buzzPlanner();
-            setOpen((o) => !o);
+            if (!open) setEverOpened(true);
+            setOpen(!open);
           }}
           style={{
             width: '100%',
@@ -441,9 +448,11 @@ function AdSec({
       ) : null}
       <div className="ad-sec-body" data-collapsed={!open} style={bodyStyle}>
         <div style={open ? undefined : { minHeight: 0, overflow: 'hidden' }}>
-          <PlannerNestedCardContext.Provider value={ownTitle || parentTitle || ''}>
-            {children}
-          </PlannerNestedCardContext.Provider>
+          {!lazyMount || everOpened ? (
+            <PlannerNestedCardContext.Provider value={ownTitle || parentTitle || ''}>
+              {children}
+            </PlannerNestedCardContext.Provider>
+          ) : null}
         </div>
       </div>
     </div>
@@ -3253,6 +3262,61 @@ export function ArmAutoConstructor() {
     } catch {}
   }, []);
 
+  // Wave 9: выбор из библиотеки готовых программ (циклы + сплиты) — подставляет параметры.
+  const handleProgramPick = (entry: ArmProgramEntry) => {
+    try {
+      if (!entry || typeof entry !== 'object' || (entry.kind !== 'split' && entry.kind !== 'cycle')) {
+        flash('⚠ Не удалось применить программу: неизвестная запись');
+        return;
+      }
+      const title = String(entry.title || entry.id || '—');
+      const planInput = armProgramToPlanInput(entry);
+      const planWeeks = Number(planInput.weeks);
+      if (!Number.isFinite(planWeeks) || planWeeks <= 0) {
+        flash(`⚠ Не удалось применить «${title}»: некорректная длительность`);
+        return;
+      }
+      const weeksSafe = Math.max(2, Math.min(52, Math.round(planWeeks)));
+      if (entry.kind === 'split') {
+        const pid = planInput.patternId;
+        if (!pid || !ARM_SPLIT_PATTERNS.some((p) => p.id === pid)) {
+          flash(`⚠ Не удалось применить «${title}»: сплит не найден`);
+          return;
+        }
+        if (
+          planInput.discipline === 'armwrestling' ||
+          planInput.discipline === 'armlifting' ||
+          planInput.discipline === 'hybrid'
+        ) {
+          setDiscipline(planInput.discipline);
+        }
+        if (entry.level !== 'any' && (LEVELS as readonly string[]).includes(planInput.level)) setLevel(planInput.level);
+        setPatternId(pid);
+        setWeeks(weeksSafe);
+        setCycId('');
+        flash(`📚 Выбрано: ${title} · ${planInput.weeks} нед — проверьте параметры и соберите план`);
+        return;
+      }
+      const cid = planInput.cycleId;
+      if (!cid || !ARM_CYCLE_LIBRARY.some((c) => c.id === cid)) {
+        flash(`⚠ Не удалось применить «${title}»: цикл не найден`);
+        return;
+      }
+      if (
+        planInput.discipline === 'armwrestling' ||
+        planInput.discipline === 'armlifting' ||
+        planInput.discipline === 'hybrid'
+      ) {
+        setDiscipline(planInput.discipline);
+      }
+      setCycId(cid);
+      setWeeks(weeksSafe);
+      flash(`📚 Выбран цикл: ${title} · ${planInput.weeks} нед — проверьте параметры и соберите план`);
+    } catch (e: any) {
+      flash(`⚠ Не удалось применить программу: ${e?.message || e}`);
+    }
+  };
+
   // №1: ручные правки упражнений (overlay; сбрасываются при пересборке)
   const [armEdits, setArmEdits] = useState<Record<string, ArmExerciseEdit>>({});
   // Wave 6: undo/redo правок (снимки armEdits, до 20 шагов) + поиск замены.
@@ -5610,6 +5674,17 @@ export function ArmAutoConstructor() {
                 }
               })()}
           </AdSec>
+          {/* Wave 9: библиотека программ; lazyMount — список не дублирует названия сплитов в DOM, пока секция закрыта. */}
+          <AdSec
+            title="📚 Библиотека программ"
+            hint="27 циклов + 20 сплитов: поиск и фильтры — выбор сразу подставит параметры"
+            hook="program-library"
+            collapsible
+            defaultOpen={false}
+            lazyMount
+          >
+            <ArmProgramLibraryPicker onPick={handleProgramPick} />
+          </AdSec>
           {/* PRO-PLAN: стиль прогрессии, старты внутри плана, база-якорь. */}
           <AdSec
             title="🎯 Периодизация и старты"
@@ -6114,6 +6189,23 @@ export function ArmAutoConstructor() {
                                   >
                                     <b>{why.what}</b> · {why.why}
                                   </div>
+                                  {(() => {
+                                    const q = armExerciseQuality(why.id);
+                                    return q ? (
+                                      <div
+                                        className="ad-muted"
+                                        data-arm="ex-quality"
+                                        style={{
+                                          fontSize: 10.5,
+                                          lineHeight: 1.45,
+                                          marginTop: 2,
+                                          fontVariantNumeric: 'tabular-nums',
+                                        }}
+                                      >
+                                        {armExerciseQualityLine(q)}
+                                      </div>
+                                    ) : null;
+                                  })()}
                                   <details
                                     className="ad-muted"
                                     data-arm="ex-why"

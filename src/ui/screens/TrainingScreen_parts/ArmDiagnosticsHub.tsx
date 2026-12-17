@@ -72,6 +72,11 @@ import { ARM_CORRECTIONS } from '../../../engines/arm/arm-weakpoint-corrections'
 import { auditArmPlan, worstArmPoint } from '../../../engines/arm/arm-plan-audit.engine';
 import { buildArmReport } from '../../../engines/arm/arm-report.engine';
 import { armDiagNextActions, armDiagNextActionsSummary } from '../../../engines/arm/arm-diag-next-actions.engine';
+import { armSetFeedbackFromFacts } from '../../../engines/arm/arm-set-feedback.engine';
+import {
+  buildArmRecommendations,
+  type ArmRecommendationsResult,
+} from '../../../engines/arm/arm-recommendations.engine';
 import { diagnoseArmWeakCause } from '../../../engines/arm/arm-weak-cause.engine';
 import { rankCorrectionsForArm } from '../../../engines/arm/arm-correction-rank.engine';
 import { doseLabel } from '../../../engines/arm/arm-correction-dose.engine';
@@ -1473,6 +1478,77 @@ export const ArmDiagnosticsHub: React.FC = () => {
     }
   })();
   const nextSummary = armDiagNextActionsSummary(nextActions);
+
+  // ── wave 9: сводка «план ↔ факт» для агрегатора рекомендаций ────────────
+  const setFeedbackP0 = useMemo(() => {
+    if (!armPlan) return [];
+    try {
+      // Якорь недели 1 — как в конструкторе (ArmAutoConstructor): явная дата
+      // старта плана → дата сборки he_arm_plan_built_at → сегодня. Без якоря
+      // многонедельный план без planStartWeek отдавал бы только no_data.
+      const explicitRaw = String(
+        (armPlan as any)?.inputSnapshot?.planStartWeek || (armPlan as any)?.planStartDate || '',
+      ).slice(0, 10);
+      let builtRaw = '';
+      try {
+        builtRaw = String(localStorage.getItem('he_arm_plan_built_at') || '').slice(0, 10);
+      } catch {
+        /* storage недоступен — падаем на сегодня */
+      }
+      const todayIso = localIsoDate();
+      const week1Iso = /^\d{4}-\d{2}-\d{2}$/.test(explicitRaw)
+        ? explicitRaw
+        : /^\d{4}-\d{2}-\d{2}$/.test(builtRaw)
+          ? builtRaw
+          : todayIso;
+      return armSetFeedbackFromFacts({
+        plan: armPlan as any,
+        facts: diarySessionsP0 as any,
+        week1Iso,
+        todayIso,
+      });
+    } catch {
+      return [];
+    }
+  }, [armPlan, diarySessionsP0]);
+
+  // WAF-профиль из общего he_profile_v2 (возраст/вес/пол): без явных возраста,
+  // веса и пола заметки WAF не строим — движок подставил бы дефолты (не выдумываем).
+  const wafProfileP0 = useMemo(() => {
+    try {
+      const p = JSON.parse(localStorage.getItem('he_profile_v2') || '{}');
+      const personal = p?.settings?.personal ?? p?.personal ?? {};
+      const age = Number(personal.age ?? p?.age);
+      const weight = Number(personal.weight ?? p?.weight);
+      const sexRaw = String(personal.sex ?? p?.sex ?? '').toLowerCase();
+      const sex = sexRaw === 'female' ? 'female' : sexRaw === 'male' ? 'male' : '';
+      if (!Number.isFinite(age) || age <= 0 || !Number.isFinite(weight) || weight <= 0 || !sex) return null;
+      return { ageYears: age, bodyWeightKg: weight, sex };
+    } catch {
+      return null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [forceHistoryTick, healthEpoch]);
+
+  const recommendations = useMemo<ArmRecommendationsResult>(() => {
+    try {
+      const acwrRatio =
+        acwr && Number.isFinite(Number((acwr as any).ratio)) && Number((acwr as any).ratio) > 0
+          ? Number((acwr as any).ratio)
+          : null;
+      return buildArmRecommendations({
+        plan: armPlan,
+        setFeedback: setFeedbackP0,
+        readiness: armReadinessP0,
+        acwr: acwrRatio,
+        pain: painMonitor,
+        waf: wafProfileP0,
+        discipline: (armPlan as any)?.discipline ?? null,
+      });
+    } catch {
+      return { items: [], summary: [], sections: [] };
+    }
+  }, [armPlan, setFeedbackP0, armReadinessP0, acwr, painMonitor, wafProfileP0]);
 
   const diaryTrendsP0 = useMemo(() => {
     try {
@@ -3185,7 +3261,72 @@ export const ArmDiagnosticsHub: React.FC = () => {
         </div>
       </AdCard>
 
-      {/* 1d — болевой монитор 24/48ч: локальный ввод, правило Silbernagel/BB */}
+      {/* 1d — рекомендации ARM: приоритетная сводка из сигналов хаба (wave 9) */}
+      <AdCard>
+        <AdSec
+          title="📋 Рекомендации ARM"
+          hook="recommendations"
+          collapsible
+          defaultOpen={false}
+          summary={
+            recommendations.items.length > 0
+              ? `${recommendations.items.length} пунктов${
+                  recommendations.items[0]?.severity === 'stop'
+                    ? ' · есть стоп'
+                    : recommendations.items[0]?.severity === 'warn'
+                      ? ' · есть предупреждения'
+                      : ''
+                }`
+              : 'нет пунктов'
+          }
+        >
+          {recommendations.items.length === 0 ? (
+            <div className="ad-muted" data-arm="rec-empty">
+              Пока нет рекомендаций: сигналов недостаточно — заполните дневник и замеры.
+            </div>
+          ) : (
+            <>
+              {recommendations.summary.length > 0 && (
+                <div className="ad-muted" data-arm="rec-summary">
+                  {recommendations.summary.map((line, idx) => (
+                    <div key={idx}>{line}</div>
+                  ))}
+                </div>
+              )}
+              {recommendations.sections.map((sec) => (
+                <div key={sec.id} data-arm="rec-section" data-section={sec.id} style={{ marginTop: 8 }}>
+                  <div className="ad-sec-t" style={{ fontSize: 11 }}>
+                    {sec.title}
+                  </div>
+                  {sec.items.map((item) => {
+                    const tone = item.severity === 'stop' ? 'bad' : item.severity === 'warn' ? 'warn' : 'info';
+                    return (
+                      <div
+                        key={item.id}
+                        data-arm="rec-item"
+                        data-rec-id={item.id}
+                        data-section={item.section}
+                        data-severity={item.severity}
+                        data-priority={item.priority}
+                        style={{ marginTop: 6 }}
+                      >
+                        <AdBanner tone={tone}>
+                          <div>{item.text}</div>
+                          <div className="ad-muted" data-arm="rec-source">
+                            источник: {item.source}
+                          </div>
+                        </AdBanner>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </>
+          )}
+        </AdSec>
+      </AdCard>
+
+      {/* 1e — болевой монитор 24/48ч: локальный ввод, правило Silbernagel/BB */}
       <AdCard>
         <AdSec
           title="🩹 Болевой монитор 24/48ч"

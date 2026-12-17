@@ -24,12 +24,16 @@ import { evaluateWafEligibility } from '../../../engines/arm/arm-rulebook-eligib
 import { buildAttemptStrategy, simulateImplementProtocol } from '../../../engines/arm/arm-rulebook-simulation.engine';
 import { ARM_METHODOLOGY_PRINCIPLES } from '../../../engines/arm/arm-methodology';
 import { buildArmAutocoach } from '../../../engines/arm/arm-autocoach.engine';
+import { buildArmMeetDayPlan } from '../../../engines/arm/arm-competition-prep.engine';
 
 const IMPLEMENTS: Array<{ id: ArmliftingUsaImplement; label: string }> = [
   { id: 'apollon_axle', label: 'Axle (аполлон)' },
   { id: 'saxon_bar', label: 'Saxon' },
   { id: 'grandfather_clock', label: 'Grandfather Clock' },
 ];
+
+/** Para-классы WAF 2026 (как в arm-competition-prep/arm-waf); none — able-bodied. */
+const MEET_PARA_OPTIONS: string[] = ['none', 'PID', 'PIU', 'PIDH', 'PIUH', 'VI', 'HI', 'CPD', 'CPU'];
 
 function num(value: string): number | undefined {
   const parsed = Number(value);
@@ -66,6 +70,11 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
     if (sexTouchedRef.current) return;
     if (sex === 'female' || sex === 'male') setWafSex(sex);
   }, [sex]);
+
+  const [meetStartIso, setMeetStartIso] = React.useState('');
+  const [meetWeighInIso, setMeetWeighInIso] = React.useState('');
+  const [meetClassKg, setMeetClassKg] = React.useState('');
+  const [meetPara, setMeetPara] = React.useState('none');
 
   const [impl, setImpl] = React.useState<ArmliftingUsaImplement>('apollon_axle');
   const [startKg, setStartKg] = React.useState('');
@@ -116,6 +125,32 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
       return buildArmAutocoach();
     }
   }, [discipline]);
+
+  const meetDay = React.useMemo(() => {
+    try {
+      // Берём отредактированные поля WAF-карточки (вес/возраст/пол), с
+      // фолбэком на пропсы профиля — иначе правки в карточке не влияли на meet-day.
+      const localAge = num(wafAge);
+      const localWeight = num(wafWeight);
+      const age = localAge && localAge > 0 ? localAge : ageYears && ageYears > 0 ? ageYears : undefined;
+      const bodyWeightKg =
+        localWeight && localWeight > 0 ? localWeight : weightKg && weightKg > 0 ? weightKg : undefined;
+      const classKg = num(meetClassKg);
+      const startIso = meetStartIso.trim();
+      const weighInIso = meetWeighInIso.trim();
+      return buildArmMeetDayPlan({
+        ageYears: age,
+        sex: wafSex,
+        bodyWeightKg,
+        ...(classKg && classKg > 0 ? { weightClassKg: classKg } : {}),
+        ...(startIso ? { startIso } : {}),
+        ...(weighInIso ? { weighInIso } : {}),
+        para: meetPara,
+      });
+    } catch {
+      return buildArmMeetDayPlan(null);
+    }
+  }, [wafAge, wafWeight, wafSex, ageYears, weightKg, meetStartIso, meetWeighInIso, meetClassKg, meetPara]);
 
   const methodologySection = (
     <AdSec
@@ -181,6 +216,93 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
           {line}
         </div>
       ))}
+    </AdSec>
+  );
+
+  const meetDaySection = (
+    <AdSec
+      title="🏆 День старта (meet-day)"
+      hook="meet-day"
+      collapsible
+      defaultOpen={false}
+      summary={`${meetDay.steps.length} этапов · ${meetDay.checklist.length} пунктов`}
+    >
+      <AdGrid cols="2">
+        <AdField label="Дата старта (YYYY-MM-DD)">
+          <input
+            aria-label="Дата старта"
+            data-arm="meet-start-input"
+            value={meetStartIso}
+            onChange={(e) => setMeetStartIso(e.target.value)}
+            placeholder="YYYY-MM-DD"
+          />
+        </AdField>
+        <AdField label="Дата взвешивания (YYYY-MM-DD)">
+          <input
+            aria-label="Дата взвешивания"
+            data-arm="meet-weighin-input"
+            value={meetWeighInIso}
+            onChange={(e) => setMeetWeighInIso(e.target.value)}
+            placeholder="YYYY-MM-DD"
+          />
+        </AdField>
+      </AdGrid>
+      <AdGrid cols="2">
+        <AdField label="Потолок категории, кг">
+          <input
+            aria-label="Потолок категории кг"
+            data-arm="meet-class-input"
+            value={meetClassKg}
+            onChange={(e) => setMeetClassKg(e.target.value)}
+            inputMode="decimal"
+            placeholder="80"
+          />
+        </AdField>
+        <AdField label="Para-класс">
+          <div className="ad-chips">
+            {MEET_PARA_OPTIONS.map((p) => (
+              <AdChip key={p} active={meetPara === p} data-arm={`meet-para-${p}`} onClick={() => setMeetPara(p)}>
+                {p === 'none' ? 'Нет' : p}
+              </AdChip>
+            ))}
+          </div>
+        </AdField>
+      </AdGrid>
+      <div className="ad-list" data-arm="meet-day-steps">
+        {meetDay.steps.map((step) => (
+          <div key={step.id} className="ad-list" data-arm={`meet-day-step-${step.id}`}>
+            <div className="ad-finding" data-level="info">
+              <b>{step.title}</b>
+            </div>
+            {step.lines.map((line, i) => (
+              <div key={`${step.id}-${i}`} className="ad-muted">
+                {line}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="ad-muted" data-arm="meet-day-weigh-in-window">
+        Окно взвешивания: {meetDay.weighInWindow.minHours}–{meetDay.weighInWindow.maxHours} ч до первого дня старта.{' '}
+        {meetDay.weighInWindow.note}
+      </div>
+      {meetDay.multiEntryNote ? (
+        <div className="ad-muted" data-arm="meet-day-multi-entry">
+          Мульти-зачёт (WAF 2026, 1.4.7): {meetDay.multiEntryNote}
+        </div>
+      ) : null}
+      {meetDay.warnings.length > 0 ? (
+        <div className="ad-list" data-arm="meet-day-warnings">
+          {meetDay.warnings.map((warning, i) => (
+            <AdBanner key={`meet-day-warning-${i}`} tone="warn">
+              {warning}
+            </AdBanner>
+          ))}
+        </div>
+      ) : null}
+      <div className="ad-muted" data-arm="meet-day-disclaimer">
+        {meetDay.disclaimer}
+      </div>
     </AdSec>
   );
 
@@ -419,6 +541,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
           без записи это «нужна проверка», а не «допущен». Финальный допуск — у организатора.
         </AdBanner>
       </AdSec>
+      {meetDaySection}
       {methodologySection}
       {autocoachSection}
     </>

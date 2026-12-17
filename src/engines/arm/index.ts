@@ -125,3 +125,7 @@ export * from './arm-adaptive-taper.engine';
 // Волна 8 (контент-паритет с ББ-авто): автокоуч + PED-методология ARM
 export * from './arm-autocoach.engine';
 export * from './arm-ped-methodology';
+// Волна 9 (наполнение сверх ББ-авто): качество упражнений (SFR-эвристика), рекомендации, библиотека программ
+export * from './arm-exercise-quality';
+export * from './arm-recommendations.engine';
+export * from './arm-program-library';
