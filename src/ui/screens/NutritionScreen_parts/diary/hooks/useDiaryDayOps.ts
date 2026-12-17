@@ -209,6 +209,24 @@ export function useDiaryDayOps({
     showToast(moved ? `✅ Перенесено в «${targetMeal}»` : '✅ Количество обновлено');
   }, [editItem, editTargetMeal, diaryData, selectedDate, editQty, saveDiary, showToast]);
 
+  const duplicateEditItem = useCallback(() => {
+    if (!editItem) return;
+    const data = { ...diaryData };
+    const day = data[selectedDate]
+      ? { ...data[selectedDate], meals: { ...(data[selectedDate].meals || {}) } }
+      : { meals: {} as Record<string, any[]> };
+    const clonedItem = withDiaryItemQty(editItem.item, editQty);
+    const targetMeal = (editTargetMeal || editItem.meal).trim() || editItem.meal;
+    day.meals[targetMeal] = [...(day.meals[targetMeal] || []), clonedItem];
+    data[selectedDate] = day;
+    if (saveDiary(data) === false) {
+      showToast(DIARY_SAVE_FAILED_TOAST);
+      return;
+    }
+    setEditItem(null);
+    showToast(`📋 Скопировано в «${targetMeal}»`);
+  }, [editItem, editTargetMeal, diaryData, selectedDate, editQty, saveDiary, showToast]);
+
   const copyMeal = useCallback(
     (meal: string) => {
       // FIX button-audit: раньше запоминалось только имя приёма — теперь снимок позиций.
@@ -484,6 +502,7 @@ export function useDiaryDayOps({
     confirmClearDay,
     openEdit,
     saveEdit,
+    duplicateEditItem,
     copyMeal,
     pasteMeal,
     copyDay,

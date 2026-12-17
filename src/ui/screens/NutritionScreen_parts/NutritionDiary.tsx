@@ -205,6 +205,7 @@ export const NutritionDiary: React.FC<{
     confirmClearDay,
     openEdit,
     saveEdit,
+    duplicateEditItem,
     copyMeal,
     pasteMeal,
     copyDay,
@@ -395,6 +396,54 @@ export const NutritionDiary: React.FC<{
     [setMealType],
   );
 
+  const [historySearchOpen, setHistorySearchOpen] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState('');
+  const historyHits = useMemo(() => {
+    const q = historyQuery.toLowerCase().replace(/ё/g, 'е').trim();
+    if (q.length < 2) return [];
+    const tokens = q.split(/\s+/).filter(Boolean);
+    const out: Array<{ date: string; meal: string; item: any }> = [];
+    const dates = Object.keys(diaryData || {}).sort((a, b) => b.localeCompare(a));
+    for (const date of dates) {
+      const meals = diaryData[date]?.meals;
+      if (!meals || typeof meals !== 'object') continue;
+      for (const [meal, items] of Object.entries(meals)) {
+        if (!Array.isArray(items)) continue;
+        for (const item of items) {
+          const name = String(item?.name || '').toLowerCase().replace(/ё/g, 'е');
+          if (!name) continue;
+          if (tokens.every((t) => name.includes(t))) {
+            out.push({ date, meal, item });
+            if (out.length >= 20) return out;
+          }
+        }
+      }
+    }
+    return out;
+  }, [diaryData, historyQuery]);
+
+  const logFromHistory = useCallback(
+    (hit: { date: string; meal: string; item: any }) => {
+      const data = { ...diaryData };
+      const day = data[selectedDate]
+        ? { ...data[selectedDate], meals: { ...(data[selectedDate].meals || {}) } }
+        : { meals: {} as Record<string, any[]> };
+      const targetMeal = hit.meal || mealType || 'Перекус';
+      day.meals[targetMeal] = [
+        ...(day.meals[targetMeal] || []),
+        JSON.parse(JSON.stringify(hit.item)),
+      ];
+      data[selectedDate] = day;
+      if (saveDiary(data) === false) {
+        showToast(DIARY_SAVE_FAILED_TOAST);
+        return;
+      }
+      bumpRefresh();
+      showToast(`✅ «${hit.item.name}» → ${targetMeal}`);
+    },
+    [diaryData, selectedDate, mealType, saveDiary, bumpRefresh, showToast],
+  );
+
   // Состояние поиска/очереди/дня/пресетов — см. diary/hooks/* (разрез без смены поведения)
 
   // Запись дневника хранит КБЖУ на ВСЮ порцию (не на 100 г), поэтому превью
@@ -430,6 +479,7 @@ export const NutritionDiary: React.FC<{
     tab === 'add' ||
       !!editItem ||
       quickMacroOpen ||
+      historySearchOpen ||
       !!presetDialog ||
       dayPresetDialogOpen ||
       clearDayConfirmOpen ||
@@ -458,6 +508,10 @@ export const NutritionDiary: React.FC<{
       }
       if (editItem) {
         setEditItem(null);
+        return;
+      }
+      if (historySearchOpen) {
+        setHistorySearchOpen(false);
         return;
       }
       if (quickMacroOpen) {
@@ -1256,6 +1310,143 @@ export const NutritionDiary: React.FC<{
                 >
                   ✓ Записать ({effectiveQuickKcal} ккал)
                 </button>
+              </div>
+            )}
+          </div>
+
+          {/* Поиск по всей истории дневника */}
+          <div
+            className="nd-history-search"
+            style={{
+              padding: '8px 12px',
+              borderRadius: 14,
+              background: 'rgba(139,92,246,0.06)',
+              border: '1px solid rgba(139,92,246,0.18)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setHistorySearchOpen((v) => !v)}
+              aria-expanded={historySearchOpen}
+              aria-label="Поиск по истории дневника"
+              style={{
+                width: '100%',
+                minHeight: 44,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                background: 'transparent',
+                border: 'none',
+                padding: 0,
+                color: '#c4b5fd',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <span>🔍 Поиск по истории дневника</span>
+              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>
+                {historySearchOpen ? 'Свернуть ▲' : 'Найти ▼'}
+              </span>
+            </button>
+            {historySearchOpen && (
+              <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <input
+                  type="text"
+                  value={historyQuery}
+                  onChange={(e) => setHistoryQuery(e.target.value)}
+                  placeholder="Найти продукт или блюдо в истории…"
+                  aria-label="Поиск по истории дневника (строка)"
+                  style={{
+                    width: '100%',
+                    minHeight: 44,
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    border: '1px solid rgba(139,92,246,0.28)',
+                    background: '#18181b',
+                    color: '#fff',
+                    fontSize: 12,
+                    outline: 'none',
+                    boxSizing: 'border-box',
+                  }}
+                />
+                {historyQuery.trim().length >= 2 && (
+                  <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>
+                    Найдено записей: <strong style={{ color: '#c4b5fd' }}>{historyHits.length}</strong>
+                  </div>
+                )}
+                {historyHits.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 280, overflowY: 'auto' }}>
+                    {historyHits.map((hit, idx) => (
+                      <div
+                        key={`${hit.date}-${hit.meal}-${idx}`}
+                        className="nd-history-hit"
+                        style={{
+                          padding: '8px 10px',
+                          borderRadius: 10,
+                          background: 'rgba(24,24,27,0.9)',
+                          border: '1px solid rgba(255,255,255,0.07)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                        }}
+                      >
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', overflowWrap: 'anywhere' }}>
+                            {hit.item.name}
+                          </div>
+                          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>
+                            {shortRuDate(hit.date)} · {hit.meal} · {typeof hit.item.qty === 'number' ? `${Math.round(hit.item.qty)}г` : hit.item.qty || '100г'} ·{' '}
+                            <span style={{ color: '#00e68a', fontWeight: 700 }}>{Math.round(hit.item.kcal || 0)} ккал</span> (Б {hit.item.p || 0} / Ж {hit.item.f || 0} / У {hit.item.c || 0})
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedDate(hit.date);
+                              setHistorySearchOpen(false);
+                            }}
+                            aria-label={`Открыть день ${hit.date}`}
+                            style={{
+                              minHeight: 44,
+                              padding: '6px 8px',
+                              borderRadius: 8,
+                              border: '1px solid rgba(139,92,246,0.28)',
+                              background: 'rgba(139,92,246,0.12)',
+                              color: '#c4b5fd',
+                              fontSize: 11,
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            📅 Открыть
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => logFromHistory(hit)}
+                            aria-label={`Добавить ${hit.item.name} на выбранный день`}
+                            style={{
+                              minHeight: 44,
+                              padding: '6px 8px',
+                              borderRadius: 8,
+                              border: '1px solid rgba(0,230,138,0.28)',
+                              background: 'rgba(0,230,138,0.12)',
+                              color: '#00e68a',
+                              fontSize: 11,
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            ＋ На день
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -2262,6 +2453,26 @@ export const NutritionDiary: React.FC<{
               }}
             >
               ✓ Сохранить
+            </button>
+            <button
+              type="button"
+              onClick={duplicateEditItem}
+              aria-label="Дублировать позицию в выбранный приём"
+              style={{
+                width: '100%',
+                marginTop: 8,
+                padding: '10px 12px',
+                borderRadius: 12,
+                border: '1px solid rgba(139,92,246,0.32)',
+                cursor: 'pointer',
+                background: 'rgba(139,92,246,0.12)',
+                color: '#c4b5fd',
+                fontWeight: 700,
+                fontSize: 12,
+                minHeight: 44,
+              }}
+            >
+              📋 Дублировать в приём
             </button>
           </div>
         </div>

@@ -5723,6 +5723,7 @@ const InfoTab: React.FC = () => {
 const FavoritesTab: React.FC = () => {
   const [favTab, setFavTab] = useState<'products' | 'recipes' | 'plans' | 'stacks'>('products');
   const [favSearch, setFavSearch] = useState('');
+  const [favTargetMeal, setFavTargetMeal] = useState<string>(() => mealForNow());
   const [favNotice, setFavNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const [favs, setFavs] = useState<FavFood[]>(() => resolveFavorites());
   const removeFav = (id: string) => {
@@ -5883,7 +5884,8 @@ const FavoritesTab: React.FC = () => {
       const qty = servingQtyGrams(f) || 100;
       const factor = qty / 100;
       const targetDate = readSelectedDiaryDate();
-      addMealEntryV2(targetDate, 'Обед', {
+      const targetMeal = favTargetMeal || mealForNow();
+      addMealEntryV2(targetDate, targetMeal, {
         foodId: f.id,
         name: f.name,
         qty,
@@ -5896,8 +5898,9 @@ const FavoritesTab: React.FC = () => {
         ...(f.micros ? { micros: f.micros } : {}),
       });
       window.dispatchEvent(new Event('he-diary-updated'));
-      setFavNotice({ text: `✅ ${f.name} (${qty}г) → дневник`, ok: true });
-      (window as any).showToast?.(`✅ ${f.name} → Дневник`);
+      const dateNote = targetDate !== localIsoDate() ? ` · ${selectedDateLabel(targetDate)}` : '';
+      setFavNotice({ text: `✅ ${f.name} (${qty}г) → ${targetMeal}${dateNote}`, ok: true });
+      (window as any).showToast?.(`✅ ${f.name} → ${targetMeal}${dateNote}`);
     } catch {
       setFavNotice({ text: '⚠ Не удалось добавить в дневник', ok: false });
     }
@@ -6024,6 +6027,38 @@ const FavoritesTab: React.FC = () => {
         {favTab === 'products' && (
           <div style={{ padding: 14, ...modernCardBg }}>
             <div style={labelSec}>⭐ Избранные продукты ({visibleFavs.length}/100)</div>
+            <div
+              role="radiogroup"
+              aria-label="Приём пищи для избранных продуктов"
+              style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}
+            >
+              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', fontWeight: 700 }}>В дневник →</span>
+              {(['Завтрак', 'Обед', 'Ужин', 'Перекус'] as const).map((m) => {
+                const active = favTargetMeal === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setFavTargetMeal(m)}
+                    style={{
+                      minHeight: 44,
+                      padding: '6px 10px',
+                      borderRadius: 10,
+                      border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.08)',
+                      background: active ? 'rgba(0,230,138,0.14)' : '#202023',
+                      color: active ? '#00e68a' : 'rgba(255,255,255,0.78)',
+                      fontSize: 11,
+                      fontWeight: active ? 700 : 500,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {m}
+                  </button>
+                );
+              })}
+            </div>
             {visibleFavs.length === 0 ? (
               <div style={{ textAlign: 'center', padding: 16, color: 'rgba(255,255,255,0.8)', fontSize: 11 }}>
                 {favs.length === 0 ? 'Нет избранных. Добавляйте из каталога ⭐.' : 'По запросу ничего не найдено.'}

@@ -9,6 +9,12 @@ import {
   type CustomFoodEntry,
 } from '../../../engines/meal-custom-food';
 import type { FoodItem } from '../../../core/nutrition-database';
+import { saveSharedBarcode } from '../../../engines/food-barcode-catalog.engine';
+import { cacheCustomProduct } from '../../../engines/openfoodfacts.engine';
+import { addMealEntryV2 } from './diary-storage-v2';
+import { readSelectedDiaryDate, selectedDateLabel } from './diary/diary-selected-date';
+import { mealForNow } from './diary/hooks/useDiaryMealTypes';
+import { servingQtyGrams } from './diary/food-favorites';
 import { DIARY_SAVE_FAILED_TOAST } from './diary/diary-save-toast';
 
 const CATEGORIES: { value: string; label: string }[] = [
@@ -104,18 +110,24 @@ export const NutritionCustomFood: React.FC = () => {
 
   const handleAddFood = () => {
     if (!newFood.name) return;
+    const protein = Number(newFood.protein) || 0;
+    const fat = Number(newFood.fat) || 0;
+    const carbs = Number(newFood.carbs) || 0;
+    const autoKcal = Math.round(protein * 4 + fat * 9 + carbs * 4);
+    const kcal = Number(newFood.kcal) > 0 ? Math.round(Number(newFood.kcal)) : autoKcal;
+    const cleanBarcode = String(newFood.barcode || '').replace(/\D/g, '') || undefined;
     const food: CustomFoodEntry = {
       id: 'custom_' + Date.now(),
       name: newFood.name || '',
       brand: newFood.brand?.trim() || undefined,
-      barcode: String(newFood.barcode || '').replace(/\D/g, '') || undefined,
+      barcode: cleanBarcode,
       description: newFood.description?.trim() || 'Свой продукт',
       source: 'manual',
-      kcal: newFood.kcal || 0,
-      protein: newFood.protein || 0,
-      fat: newFood.fat || 0,
-      carbs: newFood.carbs || 0,
-      fiber: newFood.fiber || 0,
+      kcal,
+      protein,
+      fat,
+      carbs,
+      fiber: Number(newFood.fiber) || 0,
       category: (newFood.category as FoodItem['category']) || 'protein',
       servingSize: newFood.servingSize || '100 г',
       potassium_mg: newFood.potassium_mg,
@@ -171,9 +183,56 @@ export const NutritionCustomFood: React.FC = () => {
       return;
     }
     setCustomFoods([...loadCustomFoods()]);
+    if (food.barcode && food.barcode.length >= 8) {
+      const offEntry = {
+        id: food.barcode,
+        barcode: food.barcode,
+        name: food.name,
+        brand: food.brand,
+        category: food.category,
+        kcal: food.kcal,
+        protein: food.protein,
+        fat: food.fat,
+        carbs: food.carbs,
+        fiber: food.fiber,
+        servingSize: food.servingSize || '100 г',
+        cachedAt: Date.now(),
+      };
+      try {
+        void saveSharedBarcode(offEntry);
+        void cacheCustomProduct(offEntry);
+      } catch {
+        /* фоновая синхронизация не обязательна */
+      }
+    }
     setNewFood({ ...EMPTY_FOOD });
     setShowAddFood(false);
     setShowMicros(false);
+  };
+
+  const addCustomToDiary = (f: CustomFoodEntry) => {
+    try {
+      const qty = servingQtyGrams(f) || 100;
+      const ratio = qty / 100;
+      const targetDate = readSelectedDiaryDate();
+      const targetMeal = mealForNow();
+      addMealEntryV2(targetDate, targetMeal, {
+        foodId: f.id,
+        name: f.name,
+        qty,
+        kcal: Math.round((Number(f.kcal) || 0) * ratio),
+        p: Math.round((Number(f.protein) || 0) * ratio * 10) / 10,
+        f: Math.round((Number(f.fat) || 0) * ratio * 10) / 10,
+        c: Math.round((Number(f.carbs) || 0) * ratio * 10) / 10,
+        category: f.category || 'other',
+        ...(f.fiber ? { fiber: Math.round(f.fiber * ratio * 10) / 10 } : {}),
+      });
+      window.dispatchEvent(new Event('he-diary-updated'));
+      const dateNote = targetDate !== new Date().toISOString().slice(0, 10) ? ` · ${selectedDateLabel(targetDate)}` : '';
+      (window as any).showToast?.(`✅ ${f.name} (${qty}г) → ${targetMeal}${dateNote}`, 'success');
+    } catch {
+      (window as any).showToast?.(DIARY_SAVE_FAILED_TOAST, 'error');
+    }
   };
 
   const handleDeleteFood = (id: string) => {
@@ -729,23 +788,43 @@ export const NutritionCustomFood: React.FC = () => {
                     {f.barcode ? ` · ${f.barcode}` : ''}
                   </div>
                 </div>
-                <button
-                  onClick={() => handleDeleteFood(f.id)}
-                  style={{
-                    background: 'rgba(239,68,68,0.1)',
-                    border: '1px solid rgba(239,68,68,0.3)',
-                    borderRadius: 8,
-                    padding: '6px 12px',
-                    minHeight: 44,
-                    minWidth: 44,
-                    cursor: 'pointer',
-                    color: '#ef4444',
-                    fontSize: 11,
-                    fontWeight: 600,
-                  }}
-                >
-                  Удалить
-                </button>
+                <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    onClick={() => addCustomToDiary(f)}
+                    aria-label={`Добавить в дневник ${f.name}`}
+                    style={{
+                      background: 'rgba(0,230,138,0.12)',
+                      border: '1px solid rgba(0,230,138,0.32)',
+                      borderRadius: 8,
+                      padding: '6px 10px',
+                      minHeight: 44,
+                      cursor: 'pointer',
+                      color: '#00e68a',
+                      fontSize: 11,
+                      fontWeight: 700,
+                    }}
+                  >
+                    ＋ В дневник
+                  </button>
+                  <button
+                    onClick={() => handleDeleteFood(f.id)}
+                    style={{
+                      background: 'rgba(239,68,68,0.1)',
+                      border: '1px solid rgba(239,68,68,0.3)',
+                      borderRadius: 8,
+                      padding: '6px 12px',
+                      minHeight: 44,
+                      minWidth: 44,
+                      cursor: 'pointer',
+                      color: '#ef4444',
+                      fontSize: 11,
+                      fontWeight: 600,
+                    }}
+                  >
+                    Удалить
+                  </button>
+                </div>
               </div>
             ))}
           </div>

@@ -3,6 +3,9 @@ import { useTodayIso } from '../../../core/use-today-iso';
 import { readDiaryV2 } from './diary-storage-v2';
 import { getProfile } from '../../../core/profile-manager';
 import { findFoodById } from '../../../core/nutrition-database';
+import { fiberTargetG } from '../../../core/fiber-target';
+import { loadCustomTargets } from '../../../engines/meal-custom-food';
+import { readPlanTargets } from './IndividualPlan/plan-targets-bridge';
 import { ModernHero } from './nutrition-modern-kit';
 
 /** Выполненные квесты за конкретный день (ключ в хранилище — сама дата). */
@@ -101,20 +104,46 @@ export const DailyQuests: React.FC = () => {
   });
 
   const liveMetrics = useMemo(() => readTodayMetrics(today), [today, liveTick]);
-  const proteinTarget = useMemo(() => {
+  const { kcalTarget, proteinTarget, fiberTarget, waterTargetMl } = useMemo(() => {
     const prof = getProfile();
     const w = Number((prof?.settings as any)?.personal?.weight ?? prof?.settings?.weight) || 80;
-    return Math.round(w * 1.8);
-  }, []);
+    const planT = readPlanTargets();
+    const customT = loadCustomTargets();
+    const kcal = Math.round(Number(planT?.kcal || customT?.kcal) || w * 30);
+    const protein = Math.round(Number(planT?.protein || customT?.protein) || w * 1.8);
+    const fiber = Math.round(Number(customT?.fiber) || fiberTargetG(kcal));
+    const water = Math.round(Number(customT?.water) || Math.max(1500, w * 35));
+    return { kcalTarget: kcal, proteinTarget: protein, fiberTarget: fiber, waterTargetMl: water };
+  }, [liveTick]);
 
-  const liveProgressByQuest = useMemo<Record<string, { met: boolean; label: string }>>(() => ({
-    protein_target: { met: liveMetrics.protein >= proteinTarget, label: `${liveMetrics.protein}/${proteinTarget} г` },
-    fiber_target: { met: liveMetrics.fiber >= 30, label: `${liveMetrics.fiber}/30 г` },
-    water_target: { met: liveMetrics.waterMl >= 2000, label: `${liveMetrics.waterMl}/2000 мл` },
-    omega_ratio: { met: liveMetrics.omega3Mg >= 1000, label: `${liveMetrics.omega3Mg}/1000 мг` },
-    detox_high: { met: liveMetrics.items >= 3, label: `${liveMetrics.items}/3 поз.` },
-    iodine_100: { met: liveMetrics.iodineMcg >= 100, label: `${liveMetrics.iodineMcg}/100 мкг` },
-  }), [liveMetrics, proteinTarget]);
+  const dynamicQuests = useMemo(
+    () =>
+      QUESTS.map((q) => {
+        if (q.id === 'protein_target') return { ...q, text: `🥩 Достигните нормы белка (${proteinTarget} г) за день` };
+        if (q.id === 'fiber_target') return { ...q, text: `🌾 Употребите не менее ${fiberTarget} г клетчатки` };
+        if (q.id === 'water_target') return { ...q, text: `💧 Выпейте не менее ${waterTargetMl} мл воды` };
+        if (q.id === 'avoid_athero') return { ...q, text: `🚫 Держите калорийность в рамках цели (${kcalTarget} ккал)` };
+        return q;
+      }),
+    [proteinTarget, fiberTarget, waterTargetMl, kcalTarget],
+  );
+  const questOfDayDynamic = dynamicQuests[todayQuestIdx] || questOfDay;
+
+  const liveProgressByQuest = useMemo<Record<string, { met: boolean; label: string }>>(
+    () => ({
+      protein_target: { met: liveMetrics.protein >= proteinTarget, label: `${liveMetrics.protein}/${proteinTarget} г` },
+      fiber_target: { met: liveMetrics.fiber >= fiberTarget, label: `${liveMetrics.fiber}/${fiberTarget} г` },
+      water_target: { met: liveMetrics.waterMl >= waterTargetMl, label: `${liveMetrics.waterMl}/${waterTargetMl} мл` },
+      omega_ratio: { met: liveMetrics.omega3Mg >= 1000, label: `${liveMetrics.omega3Mg}/1000 мг` },
+      detox_high: { met: liveMetrics.items >= 3, label: `${liveMetrics.items}/3 поз.` },
+      avoid_athero: {
+        met: liveMetrics.kcal > 0 && liveMetrics.kcal <= Math.round(kcalTarget * 1.1),
+        label: `${liveMetrics.kcal}/${kcalTarget} ккал`,
+      },
+      iodine_100: { met: liveMetrics.iodineMcg >= 100, label: `${liveMetrics.iodineMcg}/100 мкг` },
+    }),
+    [liveMetrics, proteinTarget, fiberTarget, waterTargetMl, kcalTarget],
+  );
 
   const toggleQuest = (id: string) => {
     const isDone = completed.includes(id);
@@ -157,7 +186,7 @@ export const DailyQuests: React.FC = () => {
             </span>
           )}
         </div>
-        <div style={{ fontSize: 13, color: '#fff', fontWeight: 600, marginBottom: 8 }}>{questOfDay.text}</div>
+        <div style={{ fontSize: 13, color: '#fff', fontWeight: 600, marginBottom: 8 }}>{questOfDayDynamic.text}</div>
         <button
           onClick={() => toggleQuest(questOfDay.id)}
           style={{
@@ -184,7 +213,7 @@ export const DailyQuests: React.FC = () => {
 
       <div style={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.8)', marginBottom: 6 }}>Все квесты</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {QUESTS.map((q) => {
+        {dynamicQuests.map((q) => {
           const live = liveProgressByQuest[q.id];
           const done = completed.includes(q.id) || Boolean(live?.met);
           return (
