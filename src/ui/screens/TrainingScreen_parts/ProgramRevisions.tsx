@@ -19,6 +19,16 @@ export interface ProgramRevisionEntry {
   note: string;
 }
 
+export type ExerciseChangeField = 'sets' | 'reps' | 'rir' | 'weight' | 'pattern';
+
+export interface ExerciseChangeDetail {
+  field: ExerciseChangeField;
+  /** Готовая строка для UI, например «вес: 60 → 65 кг». */
+  text: string;
+  from?: string;
+  to?: string;
+}
+
 export type ProgramRevisionChange =
   | { kind: 'structure'; key: string; label: string; from: string; to: string }
   | {
@@ -29,6 +39,8 @@ export type ProgramRevisionChange =
       to: number;
       delta: number;
       unit: string;
+      /** Для exercise: изменённые атрибуты подходов (вес/повторы/RIR/число подходов). */
+      details?: ExerciseChangeDetail[];
     }
   | { kind: 'field'; key: string; label: string; from: string; to: string };
 
@@ -86,26 +98,92 @@ function formatRevisionDate(ts: string): string {
   });
 }
 
-function summarizeUserWeeks(weeks: UserWeek[]): { days: number; exercises: Map<string, number> } {
+interface ExerciseSummary {
+  /** Суммарное число подходов по всем неделям. */
+  sets: number;
+  /** Уникальные значения атрибутов подходов (отсортированы) — для деталей diff. */
+  reps: string[];
+  rir: string[];
+  weight: string[];
+  /** Мультимножество сигнатур `${reps}|${rir}|${weight}` по всем подходам. */
+  signatures: Map<string, number>;
+}
+
+interface ExerciseAggregate {
+  sets: number;
+  reps: Set<string>;
+  rir: Set<string>;
+  weight: Set<string>;
+  signatures: Map<string, number>;
+}
+
+function exerciseAttrText(value: unknown): string {
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (text) return text;
+  }
+  return '—';
+}
+
+function collectSetIntoAggregate(agg: ExerciseAggregate, set: unknown): void {
+  const s = (set ?? {}) as { reps?: unknown; rir?: unknown; weight?: unknown };
+  const reps = exerciseAttrText(s.reps);
+  const rir = exerciseAttrText(s.rir);
+  const weight = exerciseAttrText(s.weight);
+  if (reps !== '—') agg.reps.add(reps);
+  if (rir !== '—') agg.rir.add(rir);
+  if (weight !== '—') agg.weight.add(weight);
+  const signature = `${reps}|${rir}|${weight}`;
+  agg.signatures.set(signature, (agg.signatures.get(signature) ?? 0) + 1);
+}
+
+function sortExerciseValues(values: Set<string>): string[] {
+  return Array.from(values).sort((a, b) => a.localeCompare(b, 'ru', { numeric: true }));
+}
+
+function finalizeAggregate(agg: ExerciseAggregate): ExerciseSummary {
+  return {
+    sets: agg.sets,
+    reps: sortExerciseValues(agg.reps),
+    rir: sortExerciseValues(agg.rir),
+    weight: sortExerciseValues(agg.weight),
+    signatures: agg.signatures,
+  };
+}
+
+function emptyAggregate(): ExerciseAggregate {
+  return { sets: 0, reps: new Set(), rir: new Set(), weight: new Set(), signatures: new Map() };
+}
+
+function summarizeUserWeeks(weeks: UserWeek[]): { days: number; exercises: Map<string, ExerciseSummary> } {
   let days = 0;
-  const exercises = new Map<string, number>();
+  const aggregates = new Map<string, ExerciseAggregate>();
   for (const week of weeks) {
     for (const session of week?.sessions ?? []) {
       days += 1;
       for (const block of session?.blocks ?? []) {
-        const count = Array.isArray(block?.sets) ? block.sets.length : 0;
         const name = (block?.exerciseName ?? '').trim();
         if (!name) continue;
-        exercises.set(name, (exercises.get(name) ?? 0) + count);
+        const sets = Array.isArray(block?.sets) ? block.sets : [];
+        let agg = aggregates.get(name);
+        if (!agg) {
+          agg = emptyAggregate();
+          aggregates.set(name, agg);
+        }
+        agg.sets += sets.length;
+        for (const set of sets) collectSetIntoAggregate(agg, set);
       }
     }
   }
+  const exercises = new Map<string, ExerciseSummary>();
+  for (const [name, agg] of aggregates) exercises.set(name, finalizeAggregate(agg));
   return { days, exercises };
 }
 
-function summarizePlWeeks(weeks: PLWeek[]): { days: number; exercises: Map<string, number> } {
+function summarizePlWeeks(weeks: PLWeek[]): { days: number; exercises: Map<string, ExerciseSummary> } {
   let days = 0;
-  const exercises = new Map<string, number>();
+  const aggregates = new Map<string, ExerciseAggregate>();
   for (const week of weeks) {
     for (const day of week?.days ?? []) {
       days += 1;
@@ -113,10 +191,17 @@ function summarizePlWeeks(weeks: PLWeek[]): { days: number; exercises: Map<strin
         const name = (exercise?.name ?? '').trim();
         if (!name) continue;
         const sets = (exercise?.sets ?? []).reduce((sum, set) => sum + (Number.isFinite(set?.sets) ? set.sets : 0), 0);
-        exercises.set(name, (exercises.get(name) ?? 0) + sets);
+        let agg = aggregates.get(name);
+        if (!agg) {
+          agg = emptyAggregate();
+          aggregates.set(name, agg);
+        }
+        agg.sets += sets;
       }
     }
   }
+  const exercises = new Map<string, ExerciseSummary>();
+  for (const [name, agg] of aggregates) exercises.set(name, finalizeAggregate(agg));
   return { days, exercises };
 }
 
@@ -154,7 +239,7 @@ interface ProgramSummary {
   daysLabel: string;
   weeksUnit: string;
   daysUnit: string;
-  exercises: Map<string, number>;
+  exercises: Map<string, ExerciseSummary>;
   fields: Map<string, SummaryField>;
 }
 
@@ -189,7 +274,7 @@ function summarizeProgram(program: UserProgram): ProgramSummary {
   let daysLabel = 'Тренировочных дней';
   let weeksUnit = 'нед';
   let daysUnit = 'дн';
-  let exercises = new Map<string, number>();
+  let exercises = new Map<string, ExerciseSummary>();
 
   if (kind === 'hybrid' && program.hybrid) {
     const hybrid = program.hybrid;
@@ -246,6 +331,60 @@ function summarizeProgram(program: UserProgram): ProgramSummary {
   return { kind, weeks, days, weeksLabel, daysLabel, weeksUnit, daysUnit, exercises, fields };
 }
 
+function formatExerciseAttr(values: string[] | undefined): string {
+  return values && values.length > 0 ? values.join(', ') : '—';
+}
+
+function signaturesKey(signatures: Map<string, number>): string {
+  return Array.from(signatures.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([signature, count]) => `${count}×${signature}`)
+    .join(';');
+}
+
+function buildExerciseDetails(
+  prevStats: ExerciseSummary | undefined,
+  nextStats: ExerciseSummary | undefined,
+  from: number,
+  to: number,
+): ExerciseChangeDetail[] {
+  const details: ExerciseChangeDetail[] = [];
+  if (from !== to) {
+    details.push({ field: 'sets', text: `подходы: ${from} → ${to}`, from: String(from), to: String(to) });
+  }
+  const weightFrom = formatExerciseAttr(prevStats?.weight);
+  const weightTo = formatExerciseAttr(nextStats?.weight);
+  if (weightFrom !== weightTo) {
+    details.push({
+      field: 'weight',
+      text: `вес: ${weightFrom} → ${weightTo}${weightTo !== '—' ? ' кг' : ''}`,
+      from: weightFrom,
+      to: weightTo,
+    });
+  }
+  const repsFrom = formatExerciseAttr(prevStats?.reps);
+  const repsTo = formatExerciseAttr(nextStats?.reps);
+  if (repsFrom !== repsTo) {
+    details.push({ field: 'reps', text: `повторы: ${repsFrom} → ${repsTo}`, from: repsFrom, to: repsTo });
+  }
+  const rirFrom = formatExerciseAttr(prevStats?.rir);
+  const rirTo = formatExerciseAttr(nextStats?.rir);
+  if (rirFrom !== rirTo) {
+    details.push({ field: 'rir', text: `RIR: ${rirFrom} → ${rirTo}`, from: rirFrom, to: rirTo });
+  }
+  // Редкий случай: сочетание reps/RIR/веса между подходами изменилось, а
+  // уникальные значения по отдельности те же — не теряем изменение молча.
+  if (
+    details.length === 0 &&
+    prevStats?.signatures &&
+    nextStats?.signatures &&
+    signaturesKey(prevStats.signatures) !== signaturesKey(nextStats.signatures)
+  ) {
+    details.push({ field: 'pattern', text: 'набор подходов: изменён' });
+  }
+  return details;
+}
+
 /** Что изменилось в текущей версии относительно сохранённой. */
 export function diffPrograms(saved: UserProgram, current: UserProgram): ProgramRevisionChange[] {
   const prev = summarizeProgram(saved);
@@ -288,9 +427,12 @@ export function diffPrograms(saved: UserProgram, current: UserProgram): ProgramR
   for (const name of Array.from(names).sort((a, b) => a.localeCompare(b, 'ru'))) {
     const hadBefore = prev.exercises.has(name);
     const hasNow = next.exercises.has(name);
-    const from = prev.exercises.get(name) ?? 0;
-    const to = next.exercises.get(name) ?? 0;
-    if (from === to && hadBefore === hasNow) continue;
+    const prevStats = prev.exercises.get(name);
+    const nextStats = next.exercises.get(name);
+    const from = prevStats?.sets ?? 0;
+    const to = nextStats?.sets ?? 0;
+    const details = buildExerciseDetails(prevStats, nextStats, from, to);
+    if (from === to && hadBefore === hasNow && details.length === 0) continue;
     changes.push({
       kind: 'exercise',
       key: `exercise:${name}`,
@@ -299,6 +441,7 @@ export function diffPrograms(saved: UserProgram, current: UserProgram): ProgramR
       to,
       delta: to - from,
       unit: 'подх.',
+      ...(details.length > 0 ? { details } : {}),
     });
   }
 
@@ -401,73 +544,108 @@ export const ProgramRevisionsDiff: React.FC<{
                 Сохранено: {formatRevisionDate(saved.meta.updatedAt)}
               </div>
             )}
-            {changes.map((change) => (
-              <div
-                key={change.key}
-                data-testid="revision-diff-row"
-                data-change-kind={change.kind}
-                data-change-key={change.key}
-                data-change-label={change.label}
-                style={ROW_STYLE}
-              >
-                <span
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    color: DIM_STRONG,
-                    fontWeight: 600,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                  title={change.label}
+            {changes.map((change) => {
+              const details = change.kind === 'exercise' ? (change.details ?? []) : [];
+              // Если у упражнения изменились только вес/повторы/RIR, а число подходов
+              // то же — не показываем бессмысленное «N → N +0 подх.», только детали.
+              const showCount = !('delta' in change) || change.from !== change.to || details.length === 0;
+              return (
+                <div
+                  key={change.key}
+                  data-testid="revision-diff-row"
+                  data-change-kind={change.kind}
+                  data-change-key={change.key}
+                  data-change-label={change.label}
+                  style={{ ...ROW_STYLE, flexWrap: 'wrap' }}
                 >
-                  {change.label}
-                </span>
-                {'delta' in change ? (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-                    <span data-testid="revision-diff-from" style={{ color: DIM, minWidth: 18, textAlign: 'right' }}>
-                      {change.from}
-                    </span>
-                    <span style={{ color: DIM }}>→</span>
-                    <span
-                      data-testid="revision-diff-to"
-                      style={{ color: DIM_STRONG, fontWeight: 700, minWidth: 18, textAlign: 'right' }}
-                    >
-                      {change.to}
-                    </span>
-                    <span style={{ color: DIM }}>{change.unit}</span>
-                    <span
-                      data-testid="revision-diff-delta"
-                      style={{
-                        color: change.delta > 0 ? '#22c55e' : change.delta < 0 ? '#ef4444' : DIM,
-                        fontWeight: 700,
-                        minWidth: 30,
-                        textAlign: 'right',
-                      }}
-                    >
-                      {change.delta > 0 ? '+' : ''}
-                      {change.delta}
-                    </span>
-                  </span>
-                ) : (
                   <span
                     style={{
-                      color: DIM,
-                      fontSize: 10,
+                      flex: 1,
                       minWidth: 0,
-                      maxWidth: '58%',
+                      color: DIM_STRONG,
+                      fontWeight: 600,
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
                     }}
-                    title={`${change.from} → ${change.to}`}
+                    title={change.label}
                   >
-                    <span>{change.from}</span> → <span style={{ color: DIM_STRONG, fontWeight: 700 }}>{change.to}</span>
+                    {change.label}
                   </span>
-                )}
-              </div>
-            ))}
+                  {'delta' in change ? (
+                    showCount ? (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                        <span data-testid="revision-diff-from" style={{ color: DIM, minWidth: 18, textAlign: 'right' }}>
+                          {change.from}
+                        </span>
+                        <span style={{ color: DIM }}>→</span>
+                        <span
+                          data-testid="revision-diff-to"
+                          style={{ color: DIM_STRONG, fontWeight: 700, minWidth: 18, textAlign: 'right' }}
+                        >
+                          {change.to}
+                        </span>
+                        <span style={{ color: DIM }}>{change.unit}</span>
+                        <span
+                          data-testid="revision-diff-delta"
+                          style={{
+                            color: change.delta > 0 ? '#22c55e' : change.delta < 0 ? '#ef4444' : DIM,
+                            fontWeight: 700,
+                            minWidth: 30,
+                            textAlign: 'right',
+                          }}
+                        >
+                          {change.delta > 0 ? '+' : ''}
+                          {change.delta}
+                        </span>
+                      </span>
+                    ) : null
+                  ) : (
+                    <span
+                      style={{
+                        color: DIM,
+                        fontSize: 10,
+                        minWidth: 0,
+                        maxWidth: '58%',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                      title={`${change.from} → ${change.to}`}
+                    >
+                      <span>{change.from}</span> →{' '}
+                      <span style={{ color: DIM_STRONG, fontWeight: 700 }}>{change.to}</span>
+                    </span>
+                  )}
+                  {details.length > 0 && (
+                    <div
+                      data-testid="revision-diff-details"
+                      style={{ flexBasis: '100%', display: 'flex', flexWrap: 'wrap', gap: 4 }}
+                    >
+                      {details.map((detail) => (
+                        <span
+                          key={detail.field}
+                          data-testid="revision-diff-detail"
+                          data-change-detail={detail.field}
+                          data-detail-from={detail.from ?? ''}
+                          data-detail-to={detail.to ?? ''}
+                          style={{
+                            fontSize: 9,
+                            color: DIM_STRONG,
+                            background: 'rgba(255,255,255,0.05)',
+                            border: '1px solid rgba(255,255,255,0.08)',
+                            borderRadius: 5,
+                            padding: '1px 5px',
+                          }}
+                        >
+                          {detail.text}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         ) : (
           <div data-testid="revision-diff-none" style={{ fontSize: 11, color: '#22c55e' }}>

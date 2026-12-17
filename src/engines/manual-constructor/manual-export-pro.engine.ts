@@ -204,6 +204,8 @@ function hybridMergedUserWeeks(program: UserProgram): UserWeek[] {
       week: weekNumber,
       phase: phaseWeek?.phase ?? 'accumulation',
       deload: phaseWeek?.deload ?? false,
+      ...(bb?.deloadApplied !== undefined ? { deloadApplied: bb.deloadApplied } : {}),
+      ...(bb?.taperApplied !== undefined ? { taperApplied: bb.taperApplied } : {}),
       ...(bb?.note !== undefined ? { note: bb.note } : {}),
       sessions: [...(bb?.sessions ?? []), ...(pl?.sessions ?? [])],
     };
@@ -325,6 +327,8 @@ const OPTIONAL_EXPORT_COLUMNS: ExportColumn[] = [
   { key: 'deloadApplied', header: 'Делод применён', width: 10 },
   { key: 'isBodyweight', header: 'Свой вес', width: 8 },
   { key: 'warmupActivator', header: 'Разминочный активатор', width: 10 },
+  { key: 'sessionFocus', header: 'Фокус дня', width: 14 },
+  { key: 'blockTechnique', header: 'Техника блока', width: 14 },
 ];
 
 type TableRow = Record<string, string | number>;
@@ -374,6 +378,8 @@ function bbTableRows(weeks: UserWeek[]): TableRow[] {
             deloadApplied: w.deloadApplied === true ? 'да' : w.deloadApplied === false ? 'нет' : '',
             isBodyweight: b.isBodyweight === true ? 'да' : b.isBodyweight === false ? 'нет' : '',
             warmupActivator: b.warmupActivator === true ? 'да' : '',
+            sessionFocus: typeof s.focus === 'string' && s.focus.trim() ? s.focus.trim() : '',
+            blockTechnique: typeof b.technique === 'string' && b.technique.trim() ? b.technique.trim() : '',
           });
         }
       }
@@ -421,6 +427,8 @@ function plTableRows(weeks: PLWeek[], opts?: { week?: number }): TableRow[] {
             weightMode: '',
             deloadApplied: w.deloadApplied === true ? 'да' : w.deloadApplied === false ? 'нет' : '',
             isBodyweight: '',
+            sessionFocus: '',
+            blockTechnique: '',
           });
         }
       }

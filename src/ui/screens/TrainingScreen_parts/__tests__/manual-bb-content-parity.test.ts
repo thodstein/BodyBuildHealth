@@ -209,7 +209,7 @@ describe('(в2) Hybrid: быстрые шаблоны валидны, авто-�
     }
   });
 
-  it('autoFillHybridDraft передаёт split/focus/load/volume и дни hybridDaySplit(days).bbDays', () => {
+  it('autoFillHybridDraft передаёт split/focus/load/volume/intensity и дни hybridDaySplit(days).bbDays', () => {
     const program = createBlank('hybrid');
     program.meta.level = 'intermediate';
     program.meta.weeks = 8;
@@ -217,6 +217,7 @@ describe('(в2) Hybrid: быстрые шаблоны валидны, авто-�
     program.meta.trainingFocus = 'strength';
     program.meta.loadStrategy = 'wave';
     program.meta.volumeGoal = 'mrv';
+    program.meta.intensityTechnique = 'drop_set';
     const { bbDays } = hybridDaySplit(4);
     let patch: any;
     autoFillDraftDispatch({
@@ -237,6 +238,7 @@ describe('(в2) Hybrid: быстрые шаблоны валидны, авто-�
     expect(opts.trainingFocus).toBe('strength');
     expect(opts.loadStrategy).toBe('wave');
     expect(opts.volumeGoal).toBe('mrv');
+    expect(opts.intensityTechnique).toBe('drop_set');
     expect(patch?.hybrid?.bbWeeks?.length).toBeGreaterThan(0);
   });
 
@@ -300,6 +302,38 @@ describe('(г) buildBBUserProgramFromProfile / bbDraftOptionsFromCtx — про�
     expect(program.bb?.weeks.length).toBeGreaterThan(0);
   });
 
+  it('buildBBUserProgramFromProfile передаёт валидный intensityTechnique и сохраняет его в meta', () => {
+    const program = buildBBUserProgramFromProfile({
+      title: 'Intensity BB',
+      goal: 'hypertrophy',
+      level: 'advanced',
+      days: 4,
+      weeks: 8,
+      prof: { ...DEFAULT_PROFILE, equipment: ['barbell', 'dumbbell'] },
+      intensityTechnique: 'rest_pause',
+    });
+
+    expect(draftSpy).toHaveBeenCalledTimes(1);
+    expect(draftSpy.mock.calls[0][0].intensityTechnique).toBe('rest_pause');
+    expect(program.meta.intensityTechnique).toBe('rest_pause');
+  });
+
+  it('buildBBUserProgramFromProfile игнорирует невалидный intensityTechnique', () => {
+    const program = buildBBUserProgramFromProfile({
+      title: 'Bad intensity BB',
+      goal: 'hypertrophy',
+      level: 'intermediate',
+      days: 4,
+      weeks: 8,
+      prof: DEFAULT_PROFILE,
+      intensityTechnique: 'bogus',
+    });
+
+    expect(draftSpy).toHaveBeenCalledTimes(1);
+    expect(draftSpy.mock.calls[0][0].intensityTechnique).toBeUndefined();
+    expect(program.meta.intensityTechnique).toBeUndefined();
+  });
+
   it('buildBBUserProgramFromProfile сохраняет цель cut/strength_mass, не теряя её в mapGoal', () => {
     const cutProgram = buildBBUserProgramFromProfile({
       title: 'Cut BB',
@@ -326,7 +360,7 @@ describe('(г) buildBBUserProgramFromProfile / bbDraftOptionsFromCtx — про�
     expect(smProgram.meta.goal).toBe('strength_mass');
   });
 
-  it('bbDraftOptionsFromCtx берёт meta-параметры и PED/травмы из профиля', () => {
+  it('bbDraftOptionsFromCtx берёт meta-параметры (включая intensityTechnique) и PED/травмы из профиля', () => {
     const program = createBlank('bb');
     program.meta.title = 'Ctx BB';
     program.meta.goal = 'hypertrophy';
@@ -336,6 +370,7 @@ describe('(г) buildBBUserProgramFromProfile / bbDraftOptionsFromCtx — про�
     program.meta.trainingFocus = 'strength';
     program.meta.loadStrategy = 'linear';
     program.meta.volumeGoal = 'mrv';
+    program.meta.intensityTechnique = 'rest_pause';
 
     const prof = {
       ...DEFAULT_PROFILE,
@@ -363,6 +398,7 @@ describe('(г) buildBBUserProgramFromProfile / bbDraftOptionsFromCtx — про�
     expect(opts.trainingFocus).toBe('strength');
     expect(opts.loadStrategy).toBe('linear');
     expect(opts.volumeGoal).toBe('mrv');
+    expect(opts.intensityTechnique).toBe('rest_pause');
     expect(opts.peds).toEqual(['AAS']);
     expect(opts.pedDoses).toEqual({ AAS: 500 });
     expect(opts.courseIntensity).toBe('heavy');
@@ -370,6 +406,29 @@ describe('(г) buildBBUserProgramFromProfile / bbDraftOptionsFromCtx — про�
     expect(opts.planStartWeek).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(patch?.bb?.weeks?.length).toBeGreaterThan(0);
     expect(patch?.bb?.progression?.loadStrategy).toBe('linear');
+    expect(patch?.meta?.intensityTechnique).toBe('rest_pause');
+  });
+
+  it('bbDraftOptionsFromCtx игнорирует невалидный meta.intensityTechnique', () => {
+    const program = createBlank('bb');
+    program.meta.level = 'intermediate';
+    program.meta.weeks = 8;
+    program.meta.intensityTechnique = 'bogus';
+    let patch: any;
+    autoFillDraftDispatch({
+      program,
+      prof: DEFAULT_PROFILE,
+      days: 4,
+      labMrvMultiplier: 1,
+      update: (p) => {
+        patch = p;
+      },
+      showToast: () => undefined,
+    });
+
+    expect(draftSpy).toHaveBeenCalledTimes(1);
+    expect(draftSpy.mock.calls[0][0].intensityTechnique).toBeUndefined();
+    expect(patch?.meta?.intensityTechnique).toBeUndefined();
   });
 
   it('дефолтный профиль без травм/PED: planStartWeek пуст, peds не переданы, стратегия валидна', () => {

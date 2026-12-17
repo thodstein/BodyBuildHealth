@@ -173,6 +173,7 @@ function makeFeatureRichProgram(): UserProgram {
                 exerciseName: 'Жим штанги лёжа',
                 muscle: 'chest',
                 note: 'Лопатки сведены, ноги в пол',
+                technique: 'Лопатки сведены, локти под 45°',
                 sets: [
                   {
                     reps: 8,
@@ -295,6 +296,7 @@ function expectFeatureRich(program: UserProgram): void {
   const s1 = w1.sessions[0];
   expect(s1.name).toBe('День 1: Жим');
   expect(s1.dayOfWeek).toBe(0);
+  expect(s1.focus).toBe('Грудь / трицепс');
   expect(s1.note).toBe('Заметка к тренировке: разминка плеч');
   expect(s1.warmup).toBe('10 мин дорожка + суставная');
   expect(s1.cooldown).toBe('5 мин растяжка');
@@ -304,6 +306,7 @@ function expectFeatureRich(program: UserProgram): void {
   expect(press.exerciseName).toBe('Жим штанги лёжа');
   expect(press.note).toBe('Лопатки сведены, ноги в пол');
   expect(press.comment).toBe('Лопатки сведены, ноги в пол');
+  expect(press.technique).toBe('Лопатки сведены, локти под 45°');
   expect(press.sets).toHaveLength(2);
   expect(press.sets[0]).toMatchObject({
     reps: 8,
@@ -713,6 +716,8 @@ describe('расширенный round-trip CSV/XLSX (холд, setKind, тех�
       'Режим веса',
       'Делод применён',
       'Свой вес',
+      'Фокус дня',
+      'Техника блока',
     ]);
 
     const parsed = parseProgramCsv(csv, { title: 'Фичи CSV' });
@@ -824,6 +829,172 @@ describe('расширенный round-trip CSV/XLSX (холд, setKind, тех�
         if (!result.ok) continue;
         expect(result.program.bb!.weeks[0].sessions[0].blocks[0].warmupActivator).toBe(true);
       }
+    });
+  });
+
+  describe('фокус дня и техника блока (cue)', () => {
+    function programWithFocusAndCue(): UserProgram {
+      const program = makeProgram();
+      program.meta = { ...program.meta, weeks: 1, daysPerWeek: 2 };
+      program.bb = {
+        ...program.bb!,
+        weeks: [
+          {
+            week: 1,
+            phase: 'accumulation',
+            deload: false,
+            sessions: [
+              {
+                id: 'ses_focus_1',
+                name: 'День 1: Жим',
+                focus: 'Грудь / трицепс',
+                blocks: [
+                  {
+                    id: 'blk_focus_1',
+                    type: 'compound',
+                    role: 'primary',
+                    exerciseName: 'Жим штанги лёжа',
+                    muscle: 'chest',
+                    technique: 'Лопатки сведены, локти под 45°',
+                    sets: [
+                      { reps: 8, rir: 2, weight: 100 },
+                      { reps: 8, rir: 1, weight: 105 },
+                    ],
+                  },
+                ],
+              },
+              {
+                id: 'ses_focus_2',
+                name: 'День 2: Ноги',
+                focus: '',
+                blocks: [
+                  {
+                    id: 'blk_focus_2',
+                    type: 'compound',
+                    role: 'primary',
+                    exerciseName: 'Приседания',
+                    muscle: 'quads',
+                    sets: [{ reps: 5, rir: 2, weight: 120 }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+      return program;
+    }
+
+    it('CSV: колонки «Фокус дня» и «Техника блока» в конце, значения переживают round-trip', () => {
+      const csv = buildProgramCsv(programWithFocusAndCue());
+      const lines = csv.trim().split('\n');
+      const header = lines[0].split(',');
+      expect(header.slice(-2)).toEqual(['Фокус дня', 'Техника блока']);
+      expect(header).toHaveLength(20);
+      const rows = lines.slice(1);
+      expect(rows.filter((line) => line.includes('Жим штанги лёжа'))).toHaveLength(2);
+      for (const row of rows.filter((line) => line.includes('Жим штанги лёжа'))) {
+        expect(row).toContain('Грудь / трицепс');
+        expect(row).toContain('Лопатки сведены, локти под 45°');
+      }
+
+      const parsed = parseProgramCsv(csv);
+      expect(parsed.ok, parsed.ok ? '' : parsed.error).toBe(true);
+      if (!parsed.ok) return;
+      const [s1, s2] = parsed.program.bb!.weeks[0].sessions;
+      expect(s1.focus).toBe('Грудь / трицепс');
+      expect(s1.blocks).toHaveLength(1);
+      expect(s1.blocks[0].technique).toBe('Лопатки сведены, локти под 45°');
+      expect(s1.blocks[0].sets).toHaveLength(2);
+      expect(s2.focus).toBe('');
+      expect(s2.blocks[0].technique).toBeUndefined();
+
+      // Повторный экспорт не теряет поля.
+      const again = parseProgramCsv(buildProgramCsv(parsed.program));
+      expect(again.ok, again.ok ? '' : again.error).toBe(true);
+      if (!again.ok) return;
+      expect(again.program.bb!.weeks[0].sessions[0].focus).toBe('Грудь / трицепс');
+      expect(again.program.bb!.weeks[0].sessions[0].blocks[0].technique).toBe('Лопатки сведены, локти под 45°');
+    });
+
+    it('XLSX: колонки и значения сохраняются round-trip', () => {
+      const exported = buildProgramXlsx(programWithFocusAndCue());
+      const bytes = exported instanceof Uint8Array ? exported : new Uint8Array(exported as unknown as ArrayBuffer);
+      const parsed = parseProgramXlsx(bytes);
+      expect(parsed.ok, parsed.ok ? '' : parsed.error).toBe(true);
+      if (!parsed.ok) return;
+      const sessions = parsed.program.bb!.weeks[0].sessions;
+      expect(sessions[0].focus).toBe('Грудь / трицепс');
+      expect(sessions[0].blocks[0].technique).toBe('Лопатки сведены, локти под 45°');
+      expect(sessions[1].focus).toBe('');
+      expect(sessions[1].blocks[0].technique).toBeUndefined();
+
+      const wb = XLSX.read(bytes, { type: 'array' });
+      const rows = XLSX.utils.sheet_to_json<string[]>(wb.Sheets['Программа'], { header: 1 });
+      expect(rows[0].slice(-2)).toEqual(['Фокус дня', 'Техника блока']);
+    });
+
+    it('без фокуса и техники колонок нет (старый 18-колоночный контракт)', () => {
+      const csv = buildProgramCsv(makeProgram());
+      const header = csv.split('\n')[0].split(',');
+      expect(header).toHaveLength(18);
+      expect(header).not.toContain('Фокус дня');
+      expect(header).not.toContain('Техника блока');
+
+      const raw = buildProgramXlsx(makeProgram());
+      const bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw as unknown as ArrayBuffer);
+      const wb = XLSX.read(bytes, { type: 'array' });
+      const rows = XLSX.utils.sheet_to_json<string[]>(wb.Sheets['Программа'], { header: 1 });
+      expect(rows[0]).toHaveLength(18);
+      expect(rows[0]).not.toContain('Фокус дня');
+      expect(rows[0]).not.toContain('Техника блока');
+    });
+
+    it('алиасы заголовков (focus/focus of day, cue/block technique) читаются', () => {
+      const cases: Array<{ focusHeader: string; cueHeader: string }> = [
+        { focusHeader: 'Focus', cueHeader: 'Cue' },
+        { focusHeader: 'Focus of day', cueHeader: 'Block technique' },
+        { focusHeader: 'Фокус дня', cueHeader: 'Technique block' },
+        { focusHeader: 'фокус', cueHeader: 'Technique cue' },
+      ];
+      for (const { focusHeader, cueHeader } of cases) {
+        const csv = [
+          `${HEADER},${focusHeader},${cueHeader}`,
+          `${csvRow({ exercise: 'Жим лёжа', sets: '2' })},Push,Лопатки вниз`,
+          `${csvRow({ exercise: 'Жим лёжа', sets: '2' })},,`,
+        ].join('\n');
+        const result = parseProgramCsv(csv);
+        expect(result.ok, `${focusHeader}/${cueHeader}: ${result.ok ? '' : result.error}`).toBe(true);
+        if (!result.ok) continue;
+        const session = result.program.bb!.weeks[0].sessions[0];
+        expect(session.focus).toBe('Push');
+        // Техника в первой строке блока попадает на весь блок, а не разрывает его.
+        expect(session.blocks).toHaveLength(1);
+        expect(session.blocks[0].sets).toHaveLength(2);
+        expect(session.blocks[0].technique).toBe('Лопатки вниз');
+      }
+    });
+
+    it('битые/пустые значения не ломают парс, а группировка блока сохраняется', () => {
+      const csv = [
+        `${HEADER},Фокус дня,Техника блока`,
+        `${csvRow({ exercise: 'Жим лёжа', sets: '2', comment: 'комментарий' })},=SUM(A1),`,
+        `${csvRow({ exercise: 'Жим лёжа', sets: '2' })},,`,
+        `${csvRow({ exercise: 'Приседания' })},,"Тяни колени наружу, пауза 2с"`,
+        `${csvRow({ exercise: 'Тяга штанги' })},"Верх, ""спина""",`,
+      ].join('\n');
+      const result = parseProgramCsv(csv);
+      expect(result.ok, result.ok ? '' : result.error).toBe(true);
+      if (!result.ok) return;
+      const sessions = result.program.bb!.weeks[0].sessions;
+      expect(sessions).toHaveLength(1);
+      const blocks = sessions[0].blocks;
+      expect(blocks.map((block) => block.exerciseName)).toEqual(['Жим лёжа', 'Приседания', 'Тяга штанги']);
+      expect(blocks[0].sets).toHaveLength(2);
+      // Формула-подобный фокус не ломает сессию.
+      expect(sessions[0].focus).toContain('SUM(A1)');
+      expect(blocks[1].technique).toBe('Тяни колени наружу, пауза 2с');
+      expect(blocks[2].technique).toBeUndefined();
     });
   });
 
@@ -1693,11 +1864,16 @@ describe('ManualImportCard — APK-safe разметка', () => {
     const setLoss = container.querySelector('[data-import-loss="set-extras"]');
     expect(setLoss?.textContent).toContain('Заметка подхода');
     expect(setLoss?.textContent).toContain('нет данных');
-    expect(container.querySelector('[data-import-loss="block-extras"]')?.textContent).toContain('нет данных');
-    expect(container.querySelector('[data-import-loss="block-extras"]')?.textContent).not.toContain(
-      'разминочные подходы',
-    );
-    expect(container.querySelector('[data-import-loss="schedule-notes"]')?.textContent).toContain('микроцикл');
+    const blockExtras = container.querySelector('[data-import-loss="block-extras"]')?.textContent ?? '';
+    expect(blockExtras).toContain('нет данных');
+    expect(blockExtras).not.toContain('разминочные подходы');
+    // Техника блока (cue) переносится колонкой «Техника блока», больше не потеря.
+    expect(blockExtras).not.toContain('cue');
+    expect(blockExtras).not.toContain('техника блока');
+    const scheduleNotes = container.querySelector('[data-import-loss="schedule-notes"]')?.textContent ?? '';
+    expect(scheduleNotes).toContain('микроцикл');
+    // Фокус дня переносится колонкой «Фокус дня», больше не потеря.
+    expect(scheduleNotes).not.toContain('Фокус дня');
   });
 });
 

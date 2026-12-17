@@ -15,7 +15,7 @@ import { localIsoDate } from '../../../core/local-date';
 import { rankCycles } from '../../../engines/lms/lms-selector.engine';
 import type { TrainingProfile } from './training-profile';
 import { getStrengthLmsCycles, pickStrengthLmsCycle } from './manual-library-sources';
-import { hybridDaySplit, resolveSplitPatternForPlan } from './manual-plan-params';
+import { hybridDaySplit, isValidIntensityTechnique, resolveSplitPatternForPlan } from './manual-plan-params';
 
 export { getStrengthLmsCycles, pickStrengthLmsCycle };
 
@@ -47,6 +47,8 @@ export interface BBUserProgramOptions {
   loadStrategy?: string;
   /** Целевой объём мезоцикла (mev/mav/mrv). */
   volumeGoal?: 'mev' | 'mav' | 'mrv';
+  /** Техника интенсивности (id из INTENSITY_TECHNIQUES); пусто — авто-подбор. */
+  intensityTechnique?: string;
   /** Классы препаратов (паритет с ББ-авто: пептиды ≠ курс). */
   peds?: string[];
   pedDoses?: Record<string, number>;
@@ -62,6 +64,12 @@ export interface BBUserProgramOptions {
   labMrvMultiplier?: number;
 }
 
+/** Валидная техника интенсивности (id из INTENSITY_TECHNIQUES) или undefined. */
+function normalizeIntensityTechnique(value: unknown): string | undefined {
+  const v = typeof value === 'string' ? value.trim() : '';
+  return isValidIntensityTechnique(v) ? v : undefined;
+}
+
 /** Вход авто-черновика (общий для синхронной и воркерной сборки). */
 function bbDraftOptions(options: BBUserProgramOptions) {
   const {
@@ -74,6 +82,7 @@ function bbDraftOptions(options: BBUserProgramOptions) {
     splitPattern,
     loadStrategy,
     volumeGoal,
+    intensityTechnique,
     peds,
     pedDoses,
     courseIntensity,
@@ -107,6 +116,7 @@ function bbDraftOptions(options: BBUserProgramOptions) {
     splitPattern,
     loadStrategy,
     volumeGoal,
+    intensityTechnique: normalizeIntensityTechnique(intensityTechnique),
     peds: peds ?? profPeds,
     pedDoses: pedDoses ?? profPedDoses,
     planStartWeek,
@@ -123,7 +133,19 @@ function bbDraftOptions(options: BBUserProgramOptions) {
 
 /** Пост-обработка готового BB-плана → UserProgram (одинакова для sync и worker). */
 function finishBBUserProgram(bbPlan: any, options: BBUserProgramOptions): UserProgram {
-  const { title, goal, level, days, weeks, prof, trainingFocus, splitPattern, loadStrategy, volumeGoal } = options;
+  const {
+    title,
+    goal,
+    level,
+    days,
+    weeks,
+    prof,
+    trainingFocus,
+    splitPattern,
+    loadStrategy,
+    volumeGoal,
+    intensityTechnique,
+  } = options;
   const userProgram = createFromBuild(bbPlan, {
     title,
     goal,
@@ -141,6 +163,8 @@ function finishBBUserProgram(bbPlan: any, options: BBUserProgramOptions): UserPr
   if (splitPattern) userProgram.meta.splitPattern = splitPattern;
   if (loadStrategy) userProgram.meta.loadStrategy = loadStrategy;
   if (volumeGoal) userProgram.meta.volumeGoal = volumeGoal;
+  const validIntensity = normalizeIntensityTechnique(intensityTechnique);
+  if (validIntensity) userProgram.meta.intensityTechnique = validIntensity;
   if (userProgram.bb && userProgram.bb.weeks.length >= 4) {
     userProgram.bb.weeks = applyPhaseModulation(userProgram.bb.weeks, {
       goal,
@@ -205,6 +229,7 @@ function bbDraftOptionsFromCtx(ctx: AutoFillCtx): BBUserProgramOptions {
     splitPattern: meta.splitPattern || undefined,
     loadStrategy: resolveLoadStrategy(meta.loadStrategy, prof.loadStrategy),
     volumeGoal: meta.volumeGoal,
+    intensityTechnique: normalizeIntensityTechnique(meta.intensityTechnique),
     peds,
     pedDoses,
     courseIntensity: prof.courseIntensity,
@@ -410,6 +435,7 @@ function hybridBBOptions(ctx: AutoFillCtx, bbDays: number): BBUserProgramOptions
     trainingFocus: meta.trainingFocus,
     loadStrategy: normalizeLoadStrategy(meta.loadStrategy),
     volumeGoal: meta.volumeGoal,
+    intensityTechnique: normalizeIntensityTechnique(meta.intensityTechnique),
     bodyFat,
     leanMass,
     hrvMs,

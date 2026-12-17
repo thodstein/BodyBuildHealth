@@ -176,7 +176,7 @@ import { useEditorToast } from './EditorToast';
 import { TrainingModal } from './TrainingModal';
 import { useProgramUndo } from './hooks/useProgramUndo';
 import { useProgramValidation } from './hooks/useProgramValidation';
-import { loadHistory, pushSnapshotCurrent, saveHistory, UNDO_HISTORY_KEY } from './hooks/program-undo-history';
+import { clearHistoryFuture, loadHistory, pushSnapshotCurrent, UNDO_HISTORY_KEY } from './hooks/program-undo-history';
 import { useConfirmDialog } from './ConfirmDialog';
 import { ProgramTimeline } from './ProgramTimeline';
 import { RirWaveChart, QualityScorePanel, PlanStatsPanel } from './ProgramEditorPanels2';
@@ -260,8 +260,25 @@ const BB_META_VOLUME_OPTS = [
   { id: 'mav', label: 'MAV — оптимум' },
   { id: 'mrv', label: 'MRV — максимум' },
 ];
+/** Техники интенсивности из BB-авто (без 'none': пустое значение = авто-подбор движком). */
+const BB_META_INTENSITY_OPTS = [
+  { id: '', label: '🤖 Авто' },
+  ...(
+    [
+      'rest_pause',
+      'drop_set',
+      'myo_reps',
+      'pause_rep',
+      'mechanical_drop',
+      'negative',
+      'twenty_ones',
+    ] as IntensityTechnique[]
+  ).map((id) => ({ id, label: INTENSITY_TECHNIQUES[id].label })),
+];
 const bbFocusLabelRu = (v: string): string =>
   (({ strength: 'Сила', hypertrophy: 'Масса', endurance: 'Выносливость' }) as Record<string, string>)[v] ?? v;
+const bbIntensityLabelRu = (v: string): string =>
+  (INTENSITY_TECHNIQUES as Record<string, { label?: string } | undefined>)[v]?.label ?? v;
 const DIR_COLOR: Record<string, string> = { bb: '#00e68a', pl: '#a78bfa', hybrid: '#3b82f6', combat: '#f97316' };
 const DIR_LABEL: Record<string, string> = { bb: 'ББ', pl: 'ПЛ', hybrid: 'Hybrid', combat: '🥊 Единоборства' };
 const SOURCE_LABEL: Record<string, string> = {
@@ -384,28 +401,53 @@ function keyMatches(e: KeyboardEvent, code: string, ...keys: string[]): boolean 
 }
 
 /**
- * Если два состояния программы отличаются ровно одним строковым полем —
- * возвращает путь этого поля (для коалесцирования undo-снапшотов при наборе
- * текста). `undefined` — изменений нет, `null` — изменение структурное/несколько.
+ * Собирает пути скалярных (string/number) листьев, изменившихся между a и b.
+ * Возвращает false при структурном изменении: длина массива, добавление/удаление
+ * объекта/массива, boolean/иной тип. `weightMode` — служебный переключатель
+ * единиц, меняется вместе с весом/%1RM и отдельной правкой не считается.
  */
-function singleStringEditPath(a: unknown, b: unknown, prefix = ''): string | null | undefined {
-  if (a === b) return undefined;
-  if (typeof a === 'string' && typeof b === 'string') return prefix;
-  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) || Array.isArray(b)) {
-    return null;
+function collectScalarLeafChanges(a: unknown, b: unknown, prefix: string, out: string[]): boolean {
+  if (a === b) return true;
+  const aScalar = typeof a === 'string' || typeof a === 'number';
+  const bScalar = typeof b === 'string' || typeof b === 'number';
+  if (aScalar || bScalar) {
+    // Скаляр ↔ скаляр (в т.ч. число ↔ строка диапазона повторов) или поле появилось/исчезло.
+    if ((aScalar && bScalar) || a == null || b == null) {
+      out.push(prefix);
+      return true;
+    }
+    return false;
   }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let index = 0; index < a.length; index += 1) {
+      if (!collectScalarLeafChanges(a[index], b[index], `${prefix}.${index}`, out)) return false;
+    }
+    return true;
+  }
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
   const aObj = a as Record<string, unknown>;
   const bObj = b as Record<string, unknown>;
   const keys = new Set([...Object.keys(aObj), ...Object.keys(bObj)]);
-  let found: string | null | undefined = undefined;
   for (const key of keys) {
-    const sub = singleStringEditPath(aObj[key], bObj[key], prefix ? `${prefix}.${key}` : key);
-    if (sub === undefined) continue;
-    if (sub === null) return null;
-    if (found !== undefined) return null;
-    found = sub;
+    if (key === 'weightMode') continue;
+    if (!collectScalarLeafChanges(aObj[key], bObj[key], prefix ? `${prefix}.${key}` : key, out)) {
+      return false;
+    }
   }
-  return found;
+  return true;
+}
+
+/**
+ * Если два состояния программы отличаются только скалярными полями (набор
+ * текста/чисел в одном поле или связанных полях вроде %1RM + пересчитанный вес) —
+ * возвращает ключ для коалесцирования undo-снапшотов. `undefined` — изменений нет
+ * или они структурные (добавление/удаление сета/блока/недели, смена длины массива).
+ */
+function singleScalarEditKey(a: unknown, b: unknown): string | undefined {
+  const paths: string[] = [];
+  if (!collectScalarLeafChanges(a, b, '', paths) || paths.length === 0) return undefined;
+  return paths.length === 1 ? paths[0] : paths.sort().join('|');
 }
 
 /** Библиотека ББ-пикеров редактора: паритет с хабом/ББ-авто — BB-циклы LMS
@@ -1038,8 +1080,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   // Строковый черновик поля «Недель»: клампим/коммитим по blur/Enter, а не на каждый символ.
   const [weeksDraft, setWeeksDraft] = useState<string>(() => String(program.meta.weeks));
-  // Серия быстрых правок одного текстового поля (title/notes/note/…) коалесцируется:
-  // один снапшот «до серии» на 500 мс, а не полный JSON программы на каждый символ.
+  // Серия быстрых правок одного скалярного поля (текст title/notes/note/… или число:
+  // вес/повторы/RIR/%1RM/отдых) коалесцируется: один снапшот «до серии» на 500 мс,
+  // а не полный JSON программы на каждое изменение.
   const lastEditKindRef = useRef<{ key: string; at: number } | null>(null);
   // P4: Undo/Redo — snapshot перед каждым onChange, чтобы Ctrl+Z работал из редактора
   // Undo/redo — это ЗАМЕНА состояния, а не правка: идти через onChange нельзя,
@@ -1053,21 +1096,21 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     (p: UserProgram) => {
       const now = Date.now();
       const cur = programRef.current;
-      let textPath: string | null = null;
+      let scalarPath: string | null = null;
       if (cur.meta.id === p.meta.id) {
-        const result = singleStringEditPath(cur, p);
-        if (typeof result === 'string') textPath = result;
+        const result = singleScalarEditKey(cur, p);
+        if (typeof result === 'string') scalarPath = result;
       }
       const last = lastEditKindRef.current;
-      const coalesce = textPath != null && last != null && last.key === textPath && now - last.at < 500;
+      const coalesce = scalarPath != null && last != null && last.key === scalarPath && now - last.at < 500;
       if (coalesce) {
-        lastEditKindRef.current = { key: textPath!, at: now };
+        lastEditKindRef.current = { key: scalarPath!, at: now };
         // Снапшот «до серии» уже в истории — не просим родителя пушить ещё раз.
         (onReplace ?? onChange)(p);
         return;
       }
       pushSnapshot(p);
-      lastEditKindRef.current = textPath != null ? { key: textPath, at: now } : null;
+      lastEditKindRef.current = scalarPath != null ? { key: scalarPath, at: now } : null;
       onChange(p);
     },
     [onChange, onReplace, pushSnapshot],
@@ -1091,10 +1134,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     },
     [onChangeWithUndo],
   );
-  /** ББ-параметры (сплит/фокус/прогрессия/объём): '' = авто → поле сбрасывается,
+  /** ББ-параметры (сплит/фокус/прогрессия/объём/интенсивность): '' = авто → поле сбрасывается,
    *  остальные поля meta сохраняются (spread в updateMeta). */
   const updateBBMeta = useCallback(
-    (key: 'splitPattern' | 'trainingFocus' | 'loadStrategy' | 'volumeGoal', value: string) => {
+    (key: 'splitPattern' | 'trainingFocus' | 'loadStrategy' | 'volumeGoal' | 'intensityTechnique', value: string) => {
       updateMeta({ [key]: value || undefined } as Partial<UserProgram['meta']>);
     },
     [updateMeta],
@@ -1533,8 +1576,8 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             // pushSnapshotCurrent ставит и метку времени правки (pastAt).
             pushSnapshotCurrent(storage, prevJson, nextKey);
           } else if (hist.future.length > 0) {
-            hist.future = [];
-            saveHistory(storage, hist, nextKey);
+            // Очищаем future, сохраняя метки времени past (pastAt).
+            clearHistoryFuture(storage, nextKey);
           }
         } catch {
           /* хранилище недоступно — история просто не перенесётся */
@@ -2288,26 +2331,28 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
           {LEVEL_OPTS.find((l) => l.id === program.meta.level)?.label ?? program.meta.level} ·{' '}
           {program.meta.daysPerWeek}д × {program.meta.weeks}н
         </span>
-        {(dir === 'bb' || dir === 'hybrid') && (program.meta.splitPattern || program.meta.trainingFocus) && (
-          <span
-            data-bb-meta-summary=""
-            title="Выбранный сплит / фокус ББ"
-            style={{
-              fontSize: 10,
-              color: '#a78bfa',
-              fontWeight: 700,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {[
-              program.meta.splitPattern &&
-                `🧩 ${SPLIT_PATTERNS.find((p) => p.id === program.meta.splitPattern)?.name ?? program.meta.splitPattern}`,
-              program.meta.trainingFocus && `🎯 ${bbFocusLabelRu(program.meta.trainingFocus)}`,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-        )}
+        {(dir === 'bb' || dir === 'hybrid') &&
+          (program.meta.splitPattern || program.meta.trainingFocus || program.meta.intensityTechnique) && (
+            <span
+              data-bb-meta-summary=""
+              title="Выбранный сплит / фокус / интенсивность ББ"
+              style={{
+                fontSize: 10,
+                color: '#a78bfa',
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {[
+                program.meta.splitPattern &&
+                  `🧩 ${SPLIT_PATTERNS.find((p) => p.id === program.meta.splitPattern)?.name ?? program.meta.splitPattern}`,
+                program.meta.trainingFocus && `🎯 ${bbFocusLabelRu(program.meta.trainingFocus)}`,
+                program.meta.intensityTechnique && `🔥 ${bbIntensityLabelRu(program.meta.intensityTechnique)}`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          )}
         <div
           style={{
             display: 'flex',
@@ -5459,6 +5504,14 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   onChange={(v) => updateBBMeta('volumeGoal', v)}
                   ariaLabel="Цель объёма"
                   title="Цель объёма"
+                  buttonStyle={{ width: '100%' }}
+                />
+                <EditorPopupSelect
+                  value={program.meta.intensityTechnique ?? ''}
+                  options={BB_META_INTENSITY_OPTS}
+                  onChange={(v) => updateBBMeta('intensityTechnique', v)}
+                  ariaLabel="Интенсивность"
+                  title="Интенсивность"
                   buttonStyle={{ width: '100%' }}
                 />
               </div>

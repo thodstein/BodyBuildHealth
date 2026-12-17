@@ -80,6 +80,77 @@ describe('ProgramRevisionsDiff — diff с последней сохранённ
     ).toBeNull();
   });
 
+  it('изменены только вес/повторы/RIR при том же числе подходов → diff показывает детали', () => {
+    const saved = makeBB('rev-attrs', [makeBlock('b1', 'Жим лёжа', 3), makeBlock('b2', 'Приседания', 2)]);
+    saveUserProgram(saved, 'seed');
+
+    const live = clone(saved);
+    const sets = live.bb!.weeks[0].sessions[0].blocks[0].sets;
+    for (const set of sets) {
+      set.weight = 65;
+      set.reps = '8-10';
+      set.rir = 1;
+    }
+
+    const { container } = render(<ProgramRevisionsDiff program={live} />);
+    const benchRow = container.querySelector(
+      '[data-testid="revision-diff-row"][data-change-key="exercise:Жим лёжа"]',
+    ) as HTMLElement | null;
+    expect(benchRow, 'нет строки изменённого веса/повторов/RIR').toBeTruthy();
+
+    const details = Array.from(benchRow!.querySelectorAll('[data-testid="revision-diff-detail"]')) as HTMLElement[];
+    expect(details.map((d) => d.textContent)).toEqual(['вес: 60 → 65 кг', 'повторы: 8 → 8-10', 'RIR: 2 → 1']);
+    expect(details.map((d) => d.getAttribute('data-change-detail'))).toEqual(['weight', 'reps', 'rir']);
+    expect(benchRow!.querySelector('[data-change-detail="weight"]')?.getAttribute('data-detail-from')).toBe('60');
+    expect(benchRow!.querySelector('[data-change-detail="weight"]')?.getAttribute('data-detail-to')).toBe('65');
+    // Число подходов не менялось — «N → N +0» не показываем, только детали.
+    expect(benchRow!.querySelector('[data-testid="revision-diff-delta"]')).toBeNull();
+
+    // Упражнение с неизменными подходами в diff не попадает.
+    expect(
+      container.querySelector('[data-testid="revision-diff-row"][data-change-key="exercise:Приседания"]'),
+    ).toBeNull();
+  });
+
+  it('изменён только вес → одна деталь веса, без ложных повторов/RIR', () => {
+    const saved = makeBB('rev-weight-only', [makeBlock('b1', 'Жим лёжа', 2)]);
+    saveUserProgram(saved, 'seed');
+    const live = clone(saved);
+    live.bb!.weeks[0].sessions[0].blocks[0].sets.forEach((s) => {
+      s.weight = 62.5;
+    });
+
+    const { container } = render(<ProgramRevisionsDiff program={live} />);
+    const row = container.querySelector(
+      '[data-testid="revision-diff-row"][data-change-key="exercise:Жим лёжа"]',
+    ) as HTMLElement | null;
+    expect(row).toBeTruthy();
+    const details = Array.from(row!.querySelectorAll('[data-testid="revision-diff-detail"]')) as HTMLElement[];
+    expect(details).toHaveLength(1);
+    expect(details[0].textContent).toBe('вес: 60 → 62.5 кг');
+    expect(row!.textContent).not.toContain('повторы:');
+    expect(row!.textContent).not.toContain('RIR:');
+  });
+
+  it('отсутствующий вес не выдумывается — показывается «—»', () => {
+    const saved = makeBB('rev-missing-weight', [makeBlock('b1', 'Подтягивания', 2)]);
+    saved.bb!.weeks[0].sessions[0].blocks[0].sets.forEach((s) => {
+      delete s.weight;
+    });
+    saveUserProgram(saved, 'seed');
+    const live = clone(saved);
+    live.bb!.weeks[0].sessions[0].blocks[0].sets.forEach((s) => {
+      s.weight = 10;
+    });
+
+    const { container } = render(<ProgramRevisionsDiff program={live} />);
+    const row = container.querySelector(
+      '[data-testid="revision-diff-row"][data-change-key="exercise:Подтягивания"]',
+    ) as HTMLElement | null;
+    expect(row).toBeTruthy();
+    expect(row!.textContent).toContain('вес: — → 10 кг');
+  });
+
   it('сохранённая совпадает с текущей → «Изменений нет»', () => {
     const program = makeBB('rev-same', [makeBlock('b1', 'Жим лёжа', 3)]);
     saveUserProgram(program, 'seed');

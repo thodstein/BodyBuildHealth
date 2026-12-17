@@ -10,7 +10,7 @@
  * опциональные колонки, только если в данных есть соответствующее поле:
  *   День недели, Заметка недели, Заметка сессии, Разминка сессии, Заминка сессии,
  *   Длительность мин, Холд с, Тип сета, Режим веса, Делод применён, Свой вес,
- *   Разминочный активатор.
+ *   Разминочный активатор, Фокус дня, Техника блока.
  * Импорт ищет колонки по заголовку (порядок не важен) и читает их опционально:
  * старые 18-колоночные файлы продолжают читаться без изменений.
  *
@@ -32,9 +32,10 @@
  * подходов, повторы, RIR, вес, %1RM, скорость, темп, отдых, техника (включая
  * мульти-техники через `/`), холд, тип сета, режим веса, заметка/комментарий
  * блока, заметки/разминка/заминка/длительность сессии, заметка недели,
- * собственный вес и флаг разминочного активатора блока. Чего в формате нет — НЕ придумываем: тип/роль блока
+ * собственный вес, флаг разминочного активатора блока, фокус дня и техника
+ * блока (cue). Чего в формате нет — НЕ придумываем: тип/роль блока
  * (в CSV их нет, поэтому accessory/accessory), автор/цель/уровень (дефолты meta),
- * связь суперсета (экспорт пишет только флаг «да», без id партнёра), фокус дня.
+ * связь суперсета (экспорт пишет только флаг «да», без id партнёра).
  *
  * ПЛ-экспорт (одна строка на упражнение, «Сеты»=N) читается в компактной форме:
  * строка разворачивается в N одинаковых подходов — ровно то, что записано в файле.
@@ -106,7 +107,9 @@ type ColKey =
   | 'sessionMin'
   | 'deloadApplied'
   | 'bodyweight'
-  | 'warmupActivator';
+  | 'warmupActivator'
+  | 'sessionFocus'
+  | 'blockTechnique';
 
 const HEADER_ALIASES: Record<string, ColKey> = {
   неделя: 'week',
@@ -154,6 +157,15 @@ const HEADER_ALIASES: Record<string, ColKey> = {
   'разминочный активатор': 'warmupActivator',
   warmupactivator: 'warmupActivator',
   активатор: 'warmupActivator',
+  'фокус дня': 'sessionFocus',
+  фокус: 'sessionFocus',
+  focus: 'sessionFocus',
+  'focus of day': 'sessionFocus',
+  'техника блока': 'blockTechnique',
+  'block technique': 'blockTechnique',
+  'technique block': 'blockTechnique',
+  'technique cue': 'blockTechnique',
+  cue: 'blockTechnique',
 };
 
 const REQUIRED_COLUMNS: Array<{ key: ColKey; label: string }> = [
@@ -263,6 +275,8 @@ interface RowData {
   deloadApplied?: boolean;
   bodyweight?: boolean;
   warmupActivator?: boolean;
+  sessionFocus?: string;
+  blockTechnique?: string;
   /** 1-based маркер сессии из колонки «Сессия»; нет колонки/ячейки — undefined. */
   session?: number;
   /** В «Сессии» текст, а не индекс: не ошибка, строка идёт легаси-раном. */
@@ -586,6 +600,8 @@ function parseDataRow(
     deloadApplied: deloadAppliedField === undefined ? undefined : deloadAppliedField,
     bodyweight: bodyweightField === undefined ? undefined : bodyweightField,
     warmupActivator: warmupActivatorField === undefined ? undefined : warmupActivatorField,
+    sessionFocus: cell('sessionFocus') || undefined,
+    blockTechnique: cell('blockTechnique') || undefined,
     session,
     sessionText: sessionText || undefined,
     block: cell('block') || undefined,
@@ -665,10 +681,11 @@ function buildProgram(
       const warmup = lines.map((line) => line.sessionWarmup).find((value) => value !== undefined);
       const cooldown = lines.map((line) => line.sessionCooldown).find((value) => value !== undefined);
       const estimatedMin = lines.map((line) => line.sessionMin).find((value) => value !== undefined);
+      const focus = lines.map((line) => line.sessionFocus).find((value) => value !== undefined);
       return {
         id: newId('ses'),
         name,
-        focus: '',
+        focus: focus ?? '',
         ...(dayOfWeek !== undefined ? { dayOfWeek } : {}),
         ...(note !== undefined ? { note } : {}),
         ...(warmup !== undefined ? { warmup } : {}),
@@ -794,6 +811,7 @@ function buildBlocks(lines: RowData[], weekNumber: number, dayName: string, erro
       const comment = chunk.map((row) => row.comment).find(Boolean);
       const bodyweight = chunk.map((row) => row.bodyweight).find((value) => value !== undefined);
       const warmupActivator = chunk.map((row) => row.warmupActivator).find((value) => value !== undefined);
+      const blockTechnique = chunk.map((row) => row.blockTechnique).find((value) => value !== undefined);
       blocks.push({
         id: newId('blk'),
         // В CSV/XLSX нет типа и роли блока — нейтральный «аксессуар», не выдумываем базу.
@@ -804,6 +822,7 @@ function buildBlocks(lines: RowData[], weekNumber: number, dayName: string, erro
         sets: setRows.map(rowToSet),
         comment,
         ...(comment ? { note: comment } : {}),
+        ...(blockTechnique ? { technique: blockTechnique } : {}),
         ...(bodyweight !== undefined ? { isBodyweight: bodyweight } : {}),
         ...(warmupActivator !== undefined ? { warmupActivator } : {}),
       });

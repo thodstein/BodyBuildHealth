@@ -9,6 +9,7 @@ import { describe, it, expect } from 'vitest';
 import {
   MAX_HISTORY,
   UNDO_HISTORY_KEY,
+  clearHistoryFuture,
   emptyHistory,
   loadHistory,
   loadHistoryTimes,
@@ -289,5 +290,48 @@ describe('program-undo-history', () => {
     expect(loadedTimes).toEqual([times[1], times[2]]);
     expect(loadedTimes).toHaveLength(saved.past.length);
     expect(loadHistory(storage)).toEqual(saved);
+  });
+
+  it('clearHistoryFuture очищает future, сохраняя past и метки pastAt', () => {
+    const storage = createStorage();
+    const first = '2026-12-17T10:00:00.000Z';
+    const second = '2026-12-17T10:01:00.000Z';
+    storage.data.set(
+      UNDO_HISTORY_KEY,
+      JSON.stringify({ past: ['A', 'B'], future: ['C', 'D'], pastAt: [first, second] }),
+    );
+
+    const cleared = clearHistoryFuture(storage);
+    expect(cleared).toEqual({ past: ['A', 'B'], future: [] });
+    expect(loadHistory(storage)).toEqual({ past: ['A', 'B'], future: [] });
+    expect(loadHistoryTimes(storage)).toEqual([first, second]);
+  });
+
+  it('clearHistoryFuture выравнивает неполные pastAt null-ами и не добавляет лишние метки', () => {
+    const storage = createStorage();
+    const first = '2026-12-17T10:00:00.000Z';
+    storage.data.set(UNDO_HISTORY_KEY, JSON.stringify({ past: ['A', 'B', 'C'], future: ['D'], pastAt: [first] }));
+
+    clearHistoryFuture(storage);
+    expect(loadHistory(storage)).toEqual({ past: ['A', 'B', 'C'], future: [] });
+    expect(loadHistoryTimes(storage)).toEqual([first, null, null]);
+  });
+
+  it('clearHistoryFuture на легаси-записи без pastAt не падает и не теряет past', () => {
+    const storage = createStorage();
+    storage.data.set(UNDO_HISTORY_KEY, JSON.stringify({ past: ['A'], future: ['B'] }));
+
+    const cleared = clearHistoryFuture(storage);
+    expect(cleared).toEqual({ past: ['A'], future: [] });
+    expect(loadHistory(storage)).toEqual({ past: ['A'], future: [] });
+    expect(loadHistoryTimes(storage)).toEqual([null]);
+  });
+
+  it('clearHistoryFuture на пустой/битой истории возвращает пустую историю', () => {
+    const storage = createStorage();
+    expect(clearHistoryFuture(storage)).toEqual(emptyHistory());
+
+    storage.data.set(UNDO_HISTORY_KEY, 'not-json');
+    expect(clearHistoryFuture(storage)).toEqual(emptyHistory());
   });
 });

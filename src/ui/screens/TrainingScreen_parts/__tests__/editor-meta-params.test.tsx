@@ -160,6 +160,43 @@ describe('ProgramEditor: ББ-параметры в шаге «Параметр�
     expect(badge!.textContent).toContain('Масса');
   });
 
+  it('интенсивность: выбор пишет meta.intensityTechnique, сброс на Авто удаляет поле', async () => {
+    const program = makeProgram('bb');
+    setStep(program, 'params');
+    const { getProgram } = renderEditor(program);
+
+    // Без значения селект показывает «Авто».
+    expect(screen.getByLabelText('Интенсивность').textContent).toContain('Авто');
+
+    fireEvent.click(screen.getByLabelText('Интенсивность'));
+    const options = screen.getAllByRole('option').map((o) => o.textContent ?? '');
+    expect(options.some((t) => t.includes('Rest-pause'))).toBe(true);
+    expect(options.some((t) => t.includes('Drop-set'))).toBe(true);
+    expect(options.some((t) => t.includes('Myo-reps'))).toBe(true);
+    expect(options.some((t) => t.includes('Без техники'))).toBe(false);
+    fireEvent.click(screen.getByRole('option', { name: /Drop-set/ }));
+    await waitFor(() => expect(getProgram().meta.intensityTechnique).toBe('drop_set'));
+    expect(screen.getByLabelText('Интенсивность').textContent).toContain('Drop-set');
+
+    // Сброс на «Авто» → поле undefined, остальные поля meta целы.
+    const title = getProgram().meta.title;
+    fireEvent.click(screen.getByLabelText('Интенсивность'));
+    fireEvent.click(screen.getByRole('option', { name: /Авто/ }));
+    await waitFor(() => expect(getProgram().meta.intensityTechnique).toBeUndefined());
+    expect(getProgram().meta.title).toBe(title);
+    expect(screen.getByLabelText('Интенсивность').textContent).toContain('Авто');
+  });
+
+  it('шапка показывает выбранную интенсивность (🔥 label)', () => {
+    const program = makeProgram('bb');
+    program.meta.intensityTechnique = 'rest_pause';
+    setStep(program, 'params');
+    const { container } = renderEditor(program);
+    const badge = container.querySelector('[data-bb-meta-summary]');
+    expect(badge).toBeTruthy();
+    expect(badge!.textContent).toContain('🔥 Rest-pause');
+  });
+
   it('direction=pl: ББ-селектов нет', () => {
     const program = makeProgram('pl');
     setStep(program, 'params');
@@ -168,6 +205,7 @@ describe('ProgramEditor: ББ-параметры в шаге «Параметр�
     expect(screen.queryByLabelText('Фокус тренировки')).toBeNull();
     expect(screen.queryByLabelText('Стратегия прогрессии')).toBeNull();
     expect(screen.queryByLabelText('Цель объёма')).toBeNull();
+    expect(screen.queryByLabelText('Интенсивность')).toBeNull();
   });
 
   it('селект сплита показывает только паттерны под текущие дни; смена дней 3→4 добавляет phul_4', async () => {

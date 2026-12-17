@@ -20,7 +20,7 @@ import type { FullProgram } from '../../../engines/complete-program-library.engi
 import { SPLIT_PATTERNS } from '../../../engines/bb/bb-split-patterns';
 import { useOriginalPrograms } from './useOriginalPrograms';
 import { buildManualLibraryPrograms } from './manual-library-sources';
-import { hybridDaySplit, resolveSplitPatternForPlan } from './manual-plan-params';
+import { hybridDaySplit, isValidIntensityTechnique, resolveSplitPatternForPlan } from './manual-plan-params';
 import { getReferencedCycle } from '../../../engines/user-program/program-store';
 import { removeCheckpointsForProgram } from './checkpoints';
 import { clearHistoryFor } from './hooks/program-undo-history';
@@ -882,6 +882,7 @@ export interface WizardMetaParams {
   trainingFocus?: string;
   loadStrategy?: string;
   volumeGoal?: string;
+  intensityTechnique?: string;
 }
 
 const WIZARD_TRAINING_FOCUS_VALUES = new Set(['strength', 'hypertrophy', 'endurance']);
@@ -890,19 +891,24 @@ const WIZARD_VOLUME_GOAL_VALUES = new Set(['mev', 'mav', 'mrv']);
 
 /**
  * Какие ББ-параметры визарда писать в ProgramMeta для направления:
- * сплит/фокус — для bb/hybrid; стратегия/объём — только для bb;
+ * сплит/фокус/интенсивность — для bb/hybrid; стратегия/объём — только для bb;
  * PL/arm не получают чужих полей. Пустые/невалидные значения не пишутся.
  */
 export function wizardMetaPatchFor(
   dir: WizardDirection,
   params: WizardMetaParams,
-): Pick<ProgramMeta, 'splitPattern' | 'trainingFocus' | 'loadStrategy' | 'volumeGoal'> {
-  const patch: Pick<ProgramMeta, 'splitPattern' | 'trainingFocus' | 'loadStrategy' | 'volumeGoal'> = {};
+): Pick<ProgramMeta, 'splitPattern' | 'trainingFocus' | 'loadStrategy' | 'volumeGoal' | 'intensityTechnique'> {
+  const patch: Pick<
+    ProgramMeta,
+    'splitPattern' | 'trainingFocus' | 'loadStrategy' | 'volumeGoal' | 'intensityTechnique'
+  > = {};
   if (dir === 'bb' || dir === 'hybrid') {
     const split = (params.splitPattern ?? '').trim();
     if (split) patch.splitPattern = split;
     const focus = (params.trainingFocus ?? '').trim();
     if (WIZARD_TRAINING_FOCUS_VALUES.has(focus)) patch.trainingFocus = focus as ProgramMeta['trainingFocus'];
+    const intensity = (params.intensityTechnique ?? '').trim();
+    if (intensity && isValidIntensityTechnique(intensity)) patch.intensityTechnique = intensity;
   }
   if (dir === 'bb') {
     const strategy = (params.loadStrategy ?? '').trim();
@@ -1454,11 +1460,13 @@ export const ProgramManagerPanel: React.FC = () => {
   const [wizardTrainingFocus, setWizardTrainingFocus] = useState('');
   const [wizardLoadStrategy, setWizardLoadStrategy] = useState('');
   const [wizardVolumeGoal, setWizardVolumeGoal] = useState('');
+  const [wizardIntensityTechnique, setWizardIntensityTechnique] = useState('');
   const resetWizardMeta = () => {
     setWizardSplitPattern('');
     setWizardTrainingFocus('');
     setWizardLoadStrategy('');
     setWizardVolumeGoal('');
+    setWizardIntensityTechnique('');
   };
   const openWizard = () => {
     resetWizardMeta();
@@ -1557,6 +1565,7 @@ export const ProgramManagerPanel: React.FC = () => {
         trainingFocus: wizardTrainingFocus,
         loadStrategy: wizardLoadStrategy,
         volumeGoal: wizardVolumeGoal,
+        intensityTechnique: wizardIntensityTechnique,
       }),
     );
     // Быстрый скелет без авто-сборки: заполняем структуру по выбранным дням/неделям, чтобы не было рассинхрона meta ↔ weeks
@@ -3175,6 +3184,8 @@ export const ProgramManagerPanel: React.FC = () => {
             onLoadStrategy={setWizardLoadStrategy}
             volumeGoal={wizardVolumeGoal}
             onVolumeGoal={setWizardVolumeGoal}
+            intensityTechnique={wizardIntensityTechnique}
+            onIntensityTechnique={setWizardIntensityTechnique}
             onCreate={finishWizard}
           />
         )}
@@ -4308,6 +4319,8 @@ export const ProgramManagerPanel: React.FC = () => {
           onLoadStrategy={setWizardLoadStrategy}
           volumeGoal={wizardVolumeGoal}
           onVolumeGoal={setWizardVolumeGoal}
+          intensityTechnique={wizardIntensityTechnique}
+          onIntensityTechnique={setWizardIntensityTechnique}
           onCreate={finishWizard}
         />
       )}

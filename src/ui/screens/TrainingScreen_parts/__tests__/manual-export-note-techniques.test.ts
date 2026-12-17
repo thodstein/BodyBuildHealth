@@ -80,11 +80,13 @@ function programWithOnlyTechniquesArray(): UserProgram {
 }
 
 describe('manual-export-pro: b.note и set.techniques[]', () => {
-  it('CSV содержит заметку редактора и объединённые техники без дублей (контракт 18 колонок)', () => {
+  it('CSV содержит заметку редактора и объединённые техники без дублей (базовые 18 колонок + опциональный фокус)', () => {
     const csv = buildProgramCsv(programWithEditorNote());
     const lines = csv.trim().split('\n');
-    expect(lines[0].endsWith(',Сессия,Блок')).toBe(true);
-    expect(lines[0].split(',')).toHaveLength(18);
+    // Первые 18 колонок — неизменный исторический контракт; «Фокус дня» — опциональная в конце.
+    expect(lines[0].split(',').slice(0, 18).join(',')).toMatch(/,Сессия,Блок$/);
+    expect(lines[0].split(',')).toHaveLength(19);
+    expect(lines[0].endsWith(',Фокус дня')).toBe(true);
     expect(csv).toContain('Заметка редактора: держать лопатки');
     expect(csv).toContain('rest_pause/drop_set');
     expect(csv.split('rest_pause').length - 1).toBe(1);

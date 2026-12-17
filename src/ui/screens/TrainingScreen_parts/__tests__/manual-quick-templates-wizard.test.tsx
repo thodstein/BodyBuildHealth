@@ -1,6 +1,6 @@
 /**
  * manual-quick-templates-wizard.test.tsx — хелперы быстрых шаблонов и визарда:
- *  - wizardMetaPatchFor: сплит/фокус — для bb/hybrid, прогрессия/объём — только bb,
+ *  - wizardMetaPatchFor: сплит/фокус/интенсивность — для bb/hybrid, прогрессия/объём — только bb,
  *    PL/arm не получают чужих meta-полей; пустые/невалидные значения игнорируются;
  *  - buildBBSkeleton: валидный splitPattern задаёт schedule/sessionTag/name,
  *    несовместимый с днями — авто-подбор как раньше;
@@ -28,21 +28,24 @@ describe('wizardMetaPatchFor: meta-поля по направлению', () => 
     trainingFocus: 'strength',
     loadStrategy: 'wave',
     volumeGoal: 'mrv',
+    intensityTechnique: 'drop_set',
   };
 
-  it('bb пишет все четыре параметра', () => {
+  it('bb пишет все пять параметров', () => {
     expect(wizardMetaPatchFor('bb', all)).toEqual({
       splitPattern: 'fullbody_3',
       trainingFocus: 'strength',
       loadStrategy: 'wave',
       volumeGoal: 'mrv',
+      intensityTechnique: 'drop_set',
     });
   });
 
-  it('hybrid пишет только splitPattern и trainingFocus', () => {
+  it('hybrid пишет splitPattern, trainingFocus и intensityTechnique', () => {
     expect(wizardMetaPatchFor('hybrid', all)).toEqual({
       splitPattern: 'fullbody_3',
       trainingFocus: 'strength',
+      intensityTechnique: 'drop_set',
     });
   });
 
@@ -53,9 +56,22 @@ describe('wizardMetaPatchFor: meta-поля по направлению', () => 
 
   it('пустые и невалидные значения не пишутся', () => {
     expect(
-      wizardMetaPatchFor('bb', { splitPattern: '  ', trainingFocus: 'nope', loadStrategy: 'x', volumeGoal: 'max' }),
+      wizardMetaPatchFor('bb', {
+        splitPattern: '  ',
+        trainingFocus: 'nope',
+        loadStrategy: 'x',
+        volumeGoal: 'max',
+        intensityTechnique: 'nope',
+      }),
     ).toEqual({});
-    expect(wizardMetaPatchFor('hybrid', { splitPattern: 'phul_4', loadStrategy: 'wave', volumeGoal: 'mrv' })).toEqual({
+    expect(
+      wizardMetaPatchFor('hybrid', {
+        splitPattern: 'phul_4',
+        loadStrategy: 'wave',
+        volumeGoal: 'mrv',
+        intensityTechnique: '  ',
+      }),
+    ).toEqual({
       splitPattern: 'phul_4',
     });
   });
@@ -82,24 +98,27 @@ describe('buildBBSkeleton: явный splitPattern', () => {
 });
 
 describe('визард: состояния ББ-параметров сбрасываются', () => {
-  it('смена направления и закрытие/повторное открытие очищают сплит/фокус/прогрессию/объём', async () => {
+  it('смена направления и закрытие/повторное открытие очищают сплит/фокус/прогрессию/объём/интенсивность', async () => {
     const { container } = render(<ProgramManagerPanelWithProvider />);
     clickWizard(container);
     expect(await screen.findByText(/Визард — шаг 1 из 3/)).toBeInTheDocument();
 
-    // Шаг 2 (ББ): выбираем сплит и стратегию прогрессии.
+    // Шаг 2 (ББ): выбираем сплит, стратегию прогрессии и интенсивность.
     fireEvent.click(screen.getByText('Далее →'));
     selectOption('Сплит программы', /Верх\/Низ 4×\/нед · 4д\/7дн/);
     selectOption('Стратегия прогрессии', /Wave/);
+    selectOption('Интенсивность', /Drop-set/);
     const summary = container.querySelector('.manual-wiz-bb-summary');
     expect(summary?.textContent).toContain('Верх/Низ 4×/нед');
     expect(summary?.textContent).toContain('Wave');
+    expect(summary?.textContent).toContain('Drop-set');
 
     // Меняем направление на ПЛ и обратно на ББ — ББ-параметры сброшены.
     fireEvent.click(screen.getByText('← Назад'));
     fireEvent.click(screen.getByRole('button', { name: /Пауэрлифтинг/ }));
     fireEvent.click(screen.getByText('Далее →'));
     expect(screen.queryByLabelText('Сплит программы')).toBeNull();
+    expect(screen.queryByLabelText('Интенсивность')).toBeNull();
     fireEvent.click(screen.getByText('← Назад'));
     fireEvent.click(screen.getByRole('button', { name: /Бодибилдинг/ }));
     fireEvent.click(screen.getByText('Далее →'));
@@ -107,12 +126,15 @@ describe('визард: состояния ББ-параметров сбрас�
     expect(screen.getByLabelText('Фокус тренировки').textContent).toContain('Авто');
     expect(screen.getByLabelText('Стратегия прогрессии').textContent).toContain('Авто');
     expect(screen.getByLabelText('Цель объёма').textContent).toContain('Авто');
+    expect(screen.getByLabelText('Интенсивность').textContent).toContain('Авто');
     expect(container.querySelector('.manual-wiz-bb-summary')).toBeNull();
 
     // Выбираем снова и закрываем через «Отмена» — после повторного открытия пусто.
     selectOption('Сплит программы', /Верх\/Низ 4×\/нед · 4д\/7дн/);
     selectOption('Стратегия прогрессии', /Wave/);
+    selectOption('Интенсивность', /Rest-pause/);
     expect(container.querySelector('.manual-wiz-bb-summary')?.textContent).toContain('Wave');
+    expect(container.querySelector('.manual-wiz-bb-summary')?.textContent).toContain('Rest-pause');
     fireEvent.click(screen.getByLabelText('Закрыть окно'));
     expect(screen.queryByText(/Визард — шаг 1 из 3/)).toBeNull();
 
@@ -121,6 +143,7 @@ describe('визард: состояния ББ-параметров сбрас�
     fireEvent.click(screen.getByText('Далее →'));
     expect(screen.getByLabelText('Сплит программы').textContent).toContain('Авто');
     expect(screen.getByLabelText('Стратегия прогрессии').textContent).toContain('Авто');
+    expect(screen.getByLabelText('Интенсивность').textContent).toContain('Авто');
     expect(container.querySelector('.manual-wiz-bb-summary')).toBeNull();
   });
 });

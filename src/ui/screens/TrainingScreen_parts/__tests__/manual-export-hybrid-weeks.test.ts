@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildProgramCsv,
+  buildProgramJsonForCoach,
   buildProgramPrintHtmlFile,
   buildProgramQrPayload,
   buildProgramXlsx,
@@ -207,6 +208,37 @@ describe('hybrid форма (2): bbWeeks + LMS-цикл в CSV/XLSX/HTML', () =>
     expect(parsed.ok, parsed.ok ? '' : parsed.error).toBe(true);
     if (!parsed.ok) return;
     expect(parsed.program.bb!.weeks[0].sessions).toHaveLength(1);
+  });
+
+  it('merged-неделя переносит deloadApplied/taperApplied из bb-недели', () => {
+    const program = hybridProgram();
+    program.hybrid!.bbWeeks[0] = {
+      ...program.hybrid!.bbWeeks[0],
+      deloadApplied: true,
+      taperApplied: true,
+    };
+
+    const csv = buildProgramCsv(program);
+    expect(csv.split('\n')[0]).toContain('Делод применён');
+    const parsedCsv = parseProgramCsv(csv);
+    expect(parsedCsv.ok, parsedCsv.ok ? '' : parsedCsv.error).toBe(true);
+    if (!parsedCsv.ok) return;
+    expect(parsedCsv.program.bb!.weeks[0].deloadApplied).toBe(true);
+    expect(parsedCsv.program.bb!.weeks[1].deloadApplied).toBeUndefined();
+
+    const raw = buildProgramXlsx(program);
+    const bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw as unknown as ArrayBuffer);
+    const parsedXlsx = parseProgramXlsx(bytes);
+    expect(parsedXlsx.ok, parsedXlsx.ok ? '' : parsedXlsx.error).toBe(true);
+    if (!parsedXlsx.ok) return;
+    expect(parsedXlsx.program.bb!.weeks[0].deloadApplied).toBe(true);
+    expect(parsedXlsx.program.bb!.weeks[1].deloadApplied).toBeUndefined();
+
+    // taperApplied не имеет колонки CSV/XLSX, но merged-неделя в JSON тренеру его сохраняет.
+    const json = JSON.parse(buildProgramJsonForCoach(program));
+    expect(json.weeks[0].deloadApplied).toBe(true);
+    expect(json.weeks[0].taperApplied).toBe(true);
+    expect(json.weeks[1].taperApplied).toBeUndefined();
   });
 
   it('пустой createBlank("hybrid") разворачивает LMS-цикл, а не отдаёт пустой CSV', () => {

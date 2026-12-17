@@ -9,7 +9,9 @@ import { SPLIT_PATTERNS } from '../../../engines/bb/bb-split-patterns';
 import { ProgressBar, InfoBanner } from './ManualUI';
 import {
   hybridDaySplit,
+  intensityTechniqueOptions,
   isSplitPatternCompatible,
+  isValidIntensityTechnique,
   resolveSplitPatternForPlan,
   splitOptionsFor,
 } from './manual-plan-params';
@@ -58,6 +60,8 @@ const bbFocusRu = (v: string): string =>
 const bbLoadRu = (v: string): string =>
   ({ double_progression: 'Double progression', linear: 'Linear', wave: 'Wave', rpe_based: 'RPE-based' })[v] ?? v;
 const bbVolumeRu = (v: string): string => ({ mev: 'MEV', mav: 'MAV', mrv: 'MRV' })[v] ?? v;
+const BB_INTENSITY_OPTIONS = intensityTechniqueOptions();
+const bbIntensityRu = (v: string): string => BB_INTENSITY_OPTIONS.find((o) => o.id === v)?.label ?? v;
 
 interface Props {
   open: boolean;
@@ -78,6 +82,9 @@ interface Props {
   onLoadStrategy?: (v: string) => void;
   volumeGoal?: string;
   onVolumeGoal?: (v: string) => void;
+  /** Техника интенсивности (id из INTENSITY_TECHNIQUES); '' = авто-подбор. */
+  intensityTechnique?: string;
+  onIntensityTechnique?: (v: string) => void;
   onClose: () => void;
   onStep: (step: WizardStep) => void;
   onDirection: (direction: WizardDirection, defaultGoal: string) => void;
@@ -106,6 +113,8 @@ export const ManualProgramWizard: React.FC<Props> = ({
   onLoadStrategy,
   volumeGoal = '',
   onVolumeGoal,
+  intensityTechnique = '',
+  onIntensityTechnique,
   onClose,
   onStep,
   onDirection,
@@ -125,6 +134,8 @@ export const ManualProgramWizard: React.FC<Props> = ({
   const splitOptions = useMemo(() => splitOptionsFor(days, level), [days, level]);
   const splitCompatible = !splitPattern || isSplitPatternCompatible(splitPattern, days, level);
   const effectiveSplitPattern = splitCompatible ? splitPattern : '';
+  const trimmedIntensity = intensityTechnique.trim();
+  const effectiveIntensityTechnique = isValidIntensityTechnique(trimmedIntensity) ? trimmedIntensity : '';
   const lastSplitResetRef = useRef('');
   useEffect(() => {
     if (!open || !splitPattern || splitCompatible) {
@@ -179,6 +190,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
         if (trainingFocus) bbExtras.trainingFocus = trainingFocus;
         if (loadStrategy) bbExtras.loadStrategy = loadStrategy;
         if (volumeGoal) bbExtras.volumeGoal = volumeGoal;
+        if (effectiveIntensityTechnique) bbExtras.intensityTechnique = effectiveIntensityTechnique;
         if (direction === 'bb') {
           const prog = await buildBBUserProgramFromProfileAsync({
             title: 'Превью',
@@ -225,7 +237,19 @@ export const ManualProgramWizard: React.FC<Props> = ({
     return () => {
       cancelled = true;
     };
-  }, [cheapPreview, direction, goal, level, days, weeks, splitPattern, trainingFocus, loadStrategy, volumeGoal]);
+  }, [
+    cheapPreview,
+    direction,
+    goal,
+    level,
+    days,
+    weeks,
+    splitPattern,
+    trainingFocus,
+    loadStrategy,
+    volumeGoal,
+    effectiveIntensityTechnique,
+  ]);
 
   // Черновики числовых полей: не клампим на каждом нажатии (иначе «12» / «45»
   // не набрать — первый символ сразу превращался в минимум). Валидное значение
@@ -428,6 +452,14 @@ export const ManualProgramWizard: React.FC<Props> = ({
                 title="Фокус тренировки"
                 buttonStyle={{ width: '100%' }}
               />
+              <EditorPopupSelect
+                value={effectiveIntensityTechnique}
+                options={BB_INTENSITY_OPTIONS}
+                onChange={(v) => onIntensityTechnique?.(v)}
+                ariaLabel="Интенсивность"
+                title="Интенсивность"
+                buttonStyle={{ width: '100%' }}
+              />
               {direction === 'bb' && (
                 <>
                   <EditorPopupSelect
@@ -474,7 +506,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
               </b>{' '}
               · {goal} · {level} · {days}д × {weeks} нед
             </div>
-            {(effectiveSplitPattern || trainingFocus || loadStrategy || volumeGoal) && (
+            {(effectiveSplitPattern || trainingFocus || loadStrategy || volumeGoal || effectiveIntensityTechnique) && (
               <div
                 className="manual-wiz-bb-summary"
                 style={{ fontSize: 10, color: '#a78bfa', display: 'flex', flexWrap: 'wrap', gap: 4 }}
@@ -488,6 +520,9 @@ export const ManualProgramWizard: React.FC<Props> = ({
                 {trainingFocus && <span>🎯 Фокус: {bbFocusRu(trainingFocus)}</span>}
                 {loadStrategy && <span>📈 Прогрессия: {bbLoadRu(loadStrategy)}</span>}
                 {volumeGoal && <span>📊 Объём: {bbVolumeRu(volumeGoal)}</span>}
+                {effectiveIntensityTechnique && (
+                  <span>⚡ Интенсивность: {bbIntensityRu(effectiveIntensityTechnique)}</span>
+                )}
               </div>
             )}
             <div style={{ fontSize: 10, color: DIM, lineHeight: 1.45 }}>
@@ -609,7 +644,11 @@ export const ManualProgramWizard: React.FC<Props> = ({
                     })}
                   </div>
                 )}
-                {(effectiveSplitPattern || trainingFocus || loadStrategy || volumeGoal) && (
+                {(effectiveSplitPattern ||
+                  trainingFocus ||
+                  loadStrategy ||
+                  volumeGoal ||
+                  effectiveIntensityTechnique) && (
                   <div
                     className="manual-wiz-preview-bb-params"
                     style={{ fontSize: 10, color: '#a78bfa', display: 'flex', flexWrap: 'wrap', gap: 4 }}
@@ -623,6 +662,9 @@ export const ManualProgramWizard: React.FC<Props> = ({
                     {trainingFocus && <span>🎯 Фокус: {bbFocusRu(trainingFocus)}</span>}
                     {loadStrategy && <span>📈 Прогрессия: {bbLoadRu(loadStrategy)}</span>}
                     {volumeGoal && <span>📊 Объём: {bbVolumeRu(volumeGoal)}</span>}
+                    {effectiveIntensityTechnique && (
+                      <span>⚡ Интенсивность: {bbIntensityRu(effectiveIntensityTechnique)}</span>
+                    )}
                   </div>
                 )}
                 <div style={{ fontSize: 10, color: DIM }}>

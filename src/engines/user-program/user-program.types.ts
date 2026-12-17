@@ -379,6 +379,8 @@ export interface ProgramMeta {
   loadStrategy?: string;
   /** Целевой объём (mev/mav/mrv), как в BB-авто. */
   volumeGoal?: 'mev' | 'mav' | 'mrv';
+  /** Техника интенсивности основной работы (rest_pause/drop_set/myo_reps/…), как в BB-авто. */
+  intensityTechnique?: string;
   /** Связь с дизайном периодизации (периодизационный дизайнер): id + имя + хэш содержимого.
    *  Хэш меняется при правке дизайна — по нему UI определяет «дизайн изменён» (stale). */
   designRef?: { id: string; name: string; hash: string };

@@ -255,23 +255,43 @@
     строго без `direction === 'strength'`, редактор/дровер/панель циклов используют общие фильтры (BB-циклы — только в
     ББ-пикерах, ПЛ-пикеры без `cycle-bb-*`), тост загрузки цикла зависит от направления.
 
-## 5. Что осталось (бэклог)
+## 5. Четвёртая волна: бэклог + PRO-параметр интенсивности (2026-12-17)
+
+- **Undo-коалесцинг числовых правок** (`ProgramEditorView`): `collectScalarLeafChanges`/`singleScalarEditKey`
+  коалесцируют серию правок одного скалярного поля (string/number, 500 мс, в т.ч. внутри массивов при той же длине);
+  структурные правки (длина массива, boolean/объекты) — отдельными шагами; `weightMode` игнорируется как спутник
+  веса/%1RM, синхронные изменения `%1RM`+веса дают стабильный составной ключ. Ввод «100» в весе → один Ctrl+Z.
+- **Diff ревизий с деталями** (`ProgramRevisions.tsx`): сигнатуры подходов `${reps}|${rir}|${weight}` по неделям;
+  для изменённых упражнений — строки «подходы: …», «вес: … кг», «повторы: …», «RIR: …» (`ExerciseChangeDetail`,
+  `data-change-detail`); упражнения с изменением только веса/повторов/RIR попадают в diff; «—» для отсутствующих.
+- **`clearHistoryFuture`** (`hooks/program-undo-history.ts`): очистка future без потери `pastAt` (метки сохраняются,
+  выравниваются null); используется в `replaceProgram` вместо `saveHistory` (редкая ветка).
+- **CSV/XLSX — последние потери закрыты:** опциональные колонки «Фокус дня» (`session.focus`) и «Техника блока»
+  (`block.technique`) с алиасами импорта (`focus`, `focus of day`; `block technique`, `technique cue`, `cue`);
+  список потерь в `ManualImportCard` обновлён; merged-hybrid недели переносят `deloadApplied`/`taperApplied` из bb.
+- **PRO-параметр «Интенсивность»:** `ProgramMeta.intensityTechnique`; `manual-plan-params.ts`
+  (`intensityTechniqueOptions`/`isValidIntensityTechnique` по `INTENSITY_TECHNIQUES`); селект в визарде (bb/hybrid)
+  и в шаге параметров редактора (+ бейдж в шапке); `wizardMetaPatchFor` пишет только для bb/hybrid; авто-заполнение
+  (`BBUserProgramOptions`, `bbDraftOptions`, `bbDraftOptionsFromCtx`, `hybridBBOptions`, `finishBBUserProgram`)
+  пробрасывает и сохраняет валидное значение в `autodraftBBPlan`.
+- **Тесты:** `editor-undo-numeric.test.tsx`, расширенные `program-revisions.test.tsx`, `program-undo-history.test.ts`,
+  `editor-meta-params.test.tsx`, `manual-wizard-params.test.tsx`, `manual-quick-templates-wizard.test.tsx`,
+  `manual-bb-content-parity.test.ts`, `manual-import.test.ts`, `manual-export-hybrid-weeks.test.ts`.
+
+## 6. Что осталось (бэклог)
 
 - **Вне зоны:** `touch-reorder-a11y.test.tsx` падает и на HEAD (логика раскрытия после перемещения недели — не наша
   зона). Полный `npm run type-check` на финале — exit 0.
-- **Undo-коалесцинг числовых правок:** текстовые серии коалесцируются; ввод веса/повторов по цифрам пока даёт
-  отдельные шаги (снапшоты уже без двойной сериализации и без пере-парсинга неизменных сводок истории).
-- **Diff ревизий** считает подходы по названию упражнения суммарно по неделям; веса/RIR/блоки без названия в
-  сводку diff не входят (сам diff честный, но не построчный).
-- **CSV/XLSX:** `UserBlock.technique` (отдельный cue) и `Session.focus` осознанно не переносятся (в редакторе cue
-  пишется в `b.note`); поля перечислены в отчёте импорта (`block-extras`/`schedule-notes`). Новые колонки
-  опциональны — схема файла вариативна по составу (импорт читает по заголовку).
+- **Закрыто волной 4:** числовой undo-коалесцинг, детали diff ревизий (веса/повторы/RIR), перенос
+  `session.focus`/`block.technique` в CSV/XLSX, редкая ветка `pastAt` (`clearHistoryFuture`). Осталось: diff
+  ревизий агрегирует упражнения по названию суммарно по неделям (без привязки к конкретной неделе); `taperApplied`
+  отдельной колонкой CSV/XLSX не переносится (в merged-hybrid неделях и JSON — да); `none` в селекте
+  «Интенсивность» редактора не выставляется (Авто = undefined; для старой записи 'none' бейдж «Без техники»).
+  Новые колонки опциональны — схема файла вариативна по составу (импорт читает по заголовку).
 - **Гибрид:** ПР-группа цикла в hybrid-объёме маппится в `quads` (как у embedded), тогда как чистый PL LMS
   считает `legs` (композит) — осознанно для совместимости ключей; ОФП/СФП цикла не оцениваются.
 - **`QualityChecklistCard.tsx`** содержит и чужие правки параллельной сессии (они вошли в коммит волны 2), и нашу
   строку `resizeTrainingSessionsTail` + проп `quality`.
-- **`ProgramHistoryCard`:** для rare-ветки «top уже равен prevJson, но есть future» очистка future идёт через
-  `saveHistory` без `pastAt` — метки прошлых шагов на этом пути могут стать `null` (fallback на `updatedAt`).
 - **Ручной планировщик vs ББ-авто (наполнение):** библиотека/шаблоны/авто-заполнение/визард/редактор доведены до
   паритета по контенту и параметрам (сплиты, фокус, прогрессия, объём, PED-профиль, BB-циклы). Вне ручного
   планировщика остаются специфичные PRO-инструменты ББ-авто (DUP-оверлей, MEV-калибровка, prep-season, travel-адаптация,
@@ -279,7 +299,7 @@
 - **PDF-печать PL LMS:** фазы берутся из `sourcePhases`/`phases`/`deloadWeeks`/`period` — как в HTML-экспорте, без
   отдельных per-muscle сводок.
 
-## 6. Как проверять
+## 7. Как проверять
 
 ```
 node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run <файлы> \
@@ -300,7 +320,12 @@ npm run type-check   # сейчас в дереве только чужая ош
 - web Playwright (412×915, dev server, 2026-12-17): главная → Тренинг → Планировщик → Ручной открывается за 0.8 с;
   `.manual-sticky-top` `top 86→86` при `scrollTop 0→248`; «новый ПЛ» → редактор: `.editor-compactbar` `top 304`
   под шапкой, `scrollHeight 1443 > 841`; `pageerror` — 0;
+- четвёртая волна (бэклог + интенсивность): целевой vitest **141 файл / 1536 тестов — `EXIT=0`**;
+  `npm run type-check` — exit 0 (0 ошибок); `prettier --check` — чисто; `verify:apk-design` — OK; `git diff --check`
+  — чисто;
 - третья волна (наполнение, с добором по review): целевой vitest **140 файлов / 1507 тестов — `EXIT=0`**;
   `npm run type-check` — exit 0 (0 ошибок); `prettier --check` — чисто; `verify:apk-design` — OK; `git diff --check`
+  — чисто; web Playwright: в визарде шага 2 видны новые селекты «Сплит программы», «Фокус тренировки», «Стратегия
+  прогрессии», «Цель объёма» (по умолчанию «Авто»), `pageerror` — 0.
   — чисто; web Playwright: в визарде шага 2 видны новые селекты «Сплит программы», «Фокус тренировки», «Стратегия
   прогрессии», «Цель объёма» (по умолчанию «Авто»), `pageerror` — 0.

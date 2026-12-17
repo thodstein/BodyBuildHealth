@@ -198,6 +198,18 @@ export function pushSnapshotCurrent(
 }
 
 /**
+ * Очищает future (redo-ветку), сохраняя past и его метки времени `pastAt`.
+ * Читает историю вместе с метками, чтобы не потерять их (в отличие от saveHistory
+ * с переданной историей без pastAt). Недостающие метки выравниваются null.
+ */
+export function clearHistoryFuture(storage: HistoryStorage, key: string = UNDO_HISTORY_KEY): UndoHistory {
+  const { history: hist, pastAt } = parseHistory(storage, key);
+  if (hist.future.length === 0) return hist;
+  hist.future = [];
+  return saveHistory(storage, hist, key, pastAt);
+}
+
+/**
  * Пушит «состояние до изменения» (currentJson) при переходе currentJson → nextJson.
  * Ничего не делает, если состояния совпадают или если currentJson уже на вершине
  * past (двойной пуш одного действия разными слоями UI).
