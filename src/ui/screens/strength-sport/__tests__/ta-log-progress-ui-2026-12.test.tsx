@@ -1,0 +1,192 @@
+/**
+ * ta-log-progress-ui-2026-12.test.tsx — UI карточки прогресса по журналу (волна 8):
+ * пустое состояние, total/7d/лифты/сессии/advisories/note, обновление из localStorage,
+ * onOpenRunner, lazyBody, kit/44px, без hostile-API.
+ */
+import React from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render } from '@testing-library/react';
+import { StrengthLogProgressCard } from '../StrengthLogProgressCard';
+import {
+  SESSION_LOG_KEY,
+  type SSessionSetLog,
+} from '../../../../engines/strength-sport/strength-sport-session-runner.engine';
+import { buildLogProgress } from '../../../../engines/strength-sport/strength-sport-log-progress.engine';
+import type { StrengthSportPlan } from '../../../../engines/strength-sport/strength-sport.types';
+
+const SOURCE = readFileSync(resolve(__dirname, '..', 'StrengthLogProgressCard.tsx'), 'utf8');
+
+function textOf(el: Element | null): string {
+  return (el?.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function planFixture(over: Record<string, any> = {}): StrengthSportPlan {
+  return {
+    id: 'p-lp-ui',
+    mode: 'weightlifting',
+    goal: 'strength',
+    level: 'intermediate',
+    weeks: 1,
+    patternId: 'pattern-3',
+    weeksData: [
+      {
+        week: 1,
+        phase: 'accumulation',
+        deload: false,
+        sessions: [
+          {
+            day: 1,
+            sessionTag: 'snatch_day',
+            exercises: [
+              {
+                id: 'snatch',
+                name: 'Рывок',
+                sets: 2,
+                reps: '3',
+                workSets: [
+                  { weight: 80, reps: 3, pct: 80 },
+                  { weight: 80, reps: 3, pct: 80 },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    workMax: { snatch: 100 },
+    rationale: [],
+    inputSnapshot: { mode: 'weightlifting', goal: 'strength', level: 'intermediate', weeks: 1, daysPerWeek: 2 },
+    ...over,
+  } as any;
+}
+
+function logRow(over: Record<string, any> = {}): SSessionSetLog {
+  return {
+    id: 'l1',
+    planId: 'p-lp-ui',
+    date: '2026-12-01',
+    week: 1,
+    day: 1,
+    sessionTag: 'snatch_day',
+    exerciseId: 'snatch',
+    exerciseName: 'Рывок',
+    setIndex: 0,
+    targetWeightKg: 80,
+    targetReps: 3,
+    actualWeightKg: 80,
+    actualReps: 3,
+    missedReps: 0,
+    made: true,
+    ts: Date.now() - 2 * 86400000,
+    ...over,
+  } as any;
+}
+
+beforeEach(() => localStorage.clear());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  localStorage.clear();
+});
+
+describe('StrengthLogProgressCard: рендер и данные', () => {
+  it('пустой журнал / null-план → пустое состояние role=status, summary «журнал пуст»', () => {
+    const { container } = render(<StrengthLogProgressCard plan={makePlanSafe()} logs={[]} defaultOpen />);
+    const empty = container.querySelector('[data-ss="log-progress-empty"]') as HTMLElement | null;
+    expect(empty).toBeTruthy();
+    expect(empty!.getAttribute('role')).toBe('status');
+    expect(textOf(empty)).toContain('Журнал сессий пуст');
+    expect(container.querySelector('[data-ss="log-progress-total"]')).toBeNull();
+  });
+
+  it('свёрнутая карточка показывает summary «журнал пуст»', () => {
+    const { container } = render(<StrengthLogProgressCard plan={planFixture()} logs={[]} />);
+    expect(textOf(container.querySelector('.ss-sec-sum'))).toBe('журнал пуст');
+  });
+
+  it('с логикой: total/7d/bands/лифты/сессии/note совпадают с buildLogProgress', () => {
+    const plan = planFixture();
+    const logs = [
+      logRow({ id: 'a', setIndex: 0 }),
+      logRow({ id: 'b', setIndex: 1, made: false, actualReps: 2, missedReps: 1 }),
+    ];
+    const report = buildLogProgress(plan, logs)!;
+    const { container } = render(<StrengthLogProgressCard plan={plan} logs={logs} defaultOpen />);
+    expect(textOf(container.querySelector('[data-ss="log-progress-total"]'))).toContain('1/2');
+    expect(textOf(container.querySelector('[data-ss="log-progress-total"]'))).toContain('50%');
+    expect(textOf(container.querySelector('[data-ss="log-progress-7d"]'))).toContain(
+      String(report.analytics.recent7dVolumeKg),
+    );
+    const lift = container.querySelector('[data-ss="log-progress-lift"][data-ex="snatch"]') as HTMLElement | null;
+    expect(lift).toBeTruthy();
+    expect(textOf(lift)).toContain('Рывок');
+    expect(textOf(lift)).toContain(`Лучший e1RM: ${report.lifts[0].bestE1rmKg}`);
+    const session = container.querySelector('[data-ss="log-progress-session"]') as HTMLElement | null;
+    expect(session).toBeTruthy();
+    expect(session!.getAttribute('data-week')).toBe('1');
+    expect(textOf(session)).toContain('2026-12-01');
+    expect(textOf(container.querySelector('[data-ss="log-progress-note"]'))).toContain('Эпли');
+    expect(container.querySelectorAll('[data-ss="log-progress-band"]').length).toBeGreaterThan(0);
+  });
+
+  it('кнопка «Обновить» перечитывает localStorage; onOpenRunner вызывается', () => {
+    const onOpenRunner = vi.fn();
+    const plan = planFixture();
+    const { container } = render(<StrengthLogProgressCard plan={plan} onOpenRunner={onOpenRunner} defaultOpen />);
+    expect(container.querySelector('[data-ss="log-progress-empty"]')).toBeTruthy();
+
+    localStorage.setItem(SESSION_LOG_KEY, JSON.stringify([logRow()]));
+    const refresh = container.querySelector('[data-ss="log-progress-refresh"]') as HTMLButtonElement;
+    expect(refresh).toBeTruthy();
+    expect(parseFloat(refresh.style.minHeight)).toBeGreaterThanOrEqual(44);
+    fireEvent.click(refresh);
+    expect(container.querySelector('[data-ss="log-progress-total"]')).toBeTruthy();
+    expect(container.querySelector('[data-ss="log-progress-empty"]')).toBeNull();
+
+    const openBtn = container.querySelector('[data-ss="log-progress-open-runner"]') as HTMLButtonElement;
+    expect(openBtn).toBeTruthy();
+    fireEvent.click(openBtn);
+    expect(onOpenRunner).toHaveBeenCalledTimes(1);
+  });
+
+  it('defaultOpen=false + lazyBody: тело не в DOM до раскрытия', () => {
+    const { container } = render(<StrengthLogProgressCard plan={planFixture()} logs={[logRow()]} />);
+    expect(container.querySelectorAll('[data-ss="log-progress-total"]').length).toBe(0);
+    const head = container.querySelector('.ss-sec-head') as HTMLButtonElement;
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(head);
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+    expect(container.querySelector('[data-ss="log-progress-total"]')).toBeTruthy();
+  });
+});
+
+describe('StrengthLogProgressCard: APK-контракт', () => {
+  it('без hostile-API/select/checkbox; кнопки type=button и ≥44px', () => {
+    expect(SOURCE).not.toMatch(/<select[\s>]/);
+    expect(SOURCE).not.toMatch(/type=["']checkbox["']/);
+    expect(SOURCE).not.toMatch(/window\.confirm/);
+    expect(SOURCE).not.toMatch(/window\.open/);
+    expect(SOURCE).not.toMatch(/window\.print/);
+    expect(SOURCE).not.toMatch(/a\.download\s*=/);
+    expect(SOURCE).not.toMatch(/<a[^>]+\bdownload\b/);
+    expect(SOURCE).not.toMatch(/navigator\.clipboard/);
+
+    const { container } = render(
+      <StrengthLogProgressCard plan={planFixture()} logs={[logRow()]} onOpenRunner={() => {}} defaultOpen />,
+    );
+    expect(container.querySelector('select')).toBeNull();
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+    const controls = Array.from(container.querySelectorAll<HTMLElement>('button, input'));
+    expect(controls.length).toBeGreaterThan(0);
+    for (const el of controls) {
+      expect(parseFloat(el.style.minHeight || '0')).toBeGreaterThanOrEqual(44);
+      if (el.tagName === 'BUTTON') expect(el.getAttribute('type')).toBe('button');
+    }
+  });
+});
+
+function makePlanSafe(): StrengthSportPlan {
+  return planFixture();
+}

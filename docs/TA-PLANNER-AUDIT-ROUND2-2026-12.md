@@ -244,6 +244,42 @@ Prettier по изменённым/новым файлам зоны и дока�
    тела 6 новых тяжёлых карточек до первого раскрытия; source-guard монтажа 6 карточек в `ss-wiring`; обновлены
    устаревшие абзацы 5 новых доков; e2e-таймауты холодного dev подняты (без ослабления проверок).
 
+## 4c. Волна 8 — коуч по плану, прогресс журнала, cue-пак 16+кондиция, тейпер (2026-12-18)
+
+1. **Plan Coach:** новый `strength-sport-plan-coach.engine.ts` (`buildPlanCoach` — 17+ правил из существующих полей/
+   текстов: validation.errors, placeholder-ПМ, ratioWarnings, autoregulation, mockMeet/WL rules, даты/контест/пик,
+   weeklyLoadVolatility, readiness, masters, female, volumeAudit, inolAudit, forecast/attemptBasis, scoreCheckin,
+   sessionLogAnalytics; без новых порогов/PMID) + `StrengthPlanCoachCard` (`data-ss="plan-coach"`, статус/список/
+   источники/действия-переходы/дисклеймер, `lazyBody`); смонтирован в Constructor (шаг «План», `plan-coach-host`,
+   `onOpenStep → go`); тесты 14 (8 движок + 6 UI); док `docs/TA-CONTENT-PLAN-COACH-2026-12.md`.
+2. **Log Progress:** новый `strength-sport-log-progress.engine.ts` (`buildLogProgress`/`formatLogProgressText` —
+   переиспользуют `sessionLogAnalytics`, `cycleReport`, `sessionSummary`, `estimateE1RM`; `lifts`/e1RM/лучший вес,
+   `sessions` по week+day, `totalPrs` из cycleReport, advisories/note) + `StrengthLogProgressCard`
+   (`data-ss="log-progress"`, пустое состояние, «Обновить» из localStorage, «К тренировке», `lazyBody`); смонтирован
+   в PlanView рядом с `StrengthTrendsCard` (`onOpenRunner → setRunnerOpen(true)`); тесты 12 (6+6); док
+   `docs/TA-CONTENT-LOG-PROGRESS-2026-12.md`.
+3. **Strongman Cue/Drill Pack 16 фаз + conditioning:** `SM_CUE_PACK_EVENT_GUIDES` расширен с 6 до 16 (по одному на
+   каждую фазу `SM_BIOMECH`, id `phase_<weakPoint>`), добавлен `SM_CUE_PACK_CONDITIONING` (3 цели
+   `allSMCondSessions`: alactic/lactic/aerobic + cue/ошибки/дриллы из `SM_BIOMECH.conditioning`/`SM_CORRECTIVES`),
+   `searchSmCuePackConditioning`, блок `sm-cue-pack-conditioning` в карточке; тесты обновлены (10 движок + 8 UI),
+   док `docs/TA-CONTENT-SM-CUE-PACK-2026-12.md` обновлён.
+4. **Тейпер без «4 дней»:** `taperCessationSummary`/`strongmanCessationSummary` (значения из
+   `TAPER_CESSATION_DAYS`/`cessationDaysFor`) в `strength-sport-taper.engine.ts`; `buildTaperRationale` принимает
+   `opts.sex`, builder передаёт пол и использует `cessationDaysFor` для `need` в обоих режимах; export/PlanView/
+   `ta-methodology` больше не содержат «за 4 дня»; новый тест `ta-taper-cessation-2026-12` (3) + смежные зелёные;
+   доки `TA-CONTENT-METHODOLOGY*`, `TA-CONTENT-IWF-RULES` обновлены.
+5. **Монтаж/CI/доки:** `ss-wiring` source-guard на `plan-coach-host`/`log-progress`; CI-шаг «Run TA/Strong planner
+   regression tests» дополнен 5 тестами (44 файла в шаге); обновлены `TA-PLANNER-AUDIT-ROUND2`, `TOP-GAP`, `PARITY`,
+   `TA-CONTENT-METHODOLOGY-2026-12.md`.
+
+**Проверки (финальный снапшот волны 8):** `vitest run src/engines/strength-sport src/ui/screens/strength-sport` —
+**233 файла / 2675 тестов passed**, exit 0; `npm run type-check` — exit 0; `npm run verify:apk-design` — OK;
+`node scripts/check-apk-workflow.mjs` — OK; `e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors;
+Prettier по изменённым/новым файлам зоны — clean; `git diff --check` — 0.
+Итог зоны: движковых модулей 166, engine-тестов 162, UI-файлов 32 (27 `.tsx` + 5 `.ts`), UI-тестов 71.
+Волна 8 — изменения в рабочем дереве (коммит не выполнялся — отдельной просьбы не было; пуш не выполнялся).
+Коммиты волн 5–7: `50b364184`, `8b4f15c47`; волна 7 — `689d15295`.
+
 **Проверки (финальный снапшот волны 7):** `vitest run src/engines/strength-sport src/ui/screens/strength-sport` —
 **228 файлов / 2644 теста passed**, exit 0; `npm run type-check` — exit 0; `npm run verify:apk-design` — OK;
 `node scripts/check-apk-workflow.mjs` — OK; `e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors;
@@ -260,8 +296,7 @@ Prettier/ `git diff --check` — clean.
 - Вне паритета с BB-Auto/осознанно вне объёма: i18n (RU-only, как BB-Auto), CV/облако-коучинг/LLM (см.
   `TA-PLANNER-TOP-GAP-ANALYSIS-2026-12.md` §6/P2-10).
 - Опциональные улучшения без разрыва паритета: undo/redo для годового редактора, сравнение недель по фактическому
-  журналу (сейчас план/факт по сетам и тоннажу — план), расширение сверх 99 id новыми семействами упражнений,
-  правка мелкого расхождения текста тейпера (`buildTaperRationale` «за 4 дня» vs `TAPER_CESSATION_DAYS` 5/6 д).
+  журналу (сейчас план/факт по сетам и тоннажу — план), расширение сверх 99 id новыми семействами упражнений.
 
 ---
 
@@ -274,6 +309,9 @@ Prettier/ `git diff --check` — clean.
 - Код/доки: `src/engines/strength-sport/**`, `src/ui/screens/strength-sport/**`, `src/engines/bb/**`,
   `src/ui/screens/TrainingScreen_parts/BbAutoConstructor.tsx`, `bb-step-*.tsx`, `src/core/apk-share.ts`,
   `scripts/check-apk-markers.mjs`, `.github/workflows/ci.yml`, `docs/TA-PLANNER-*.md`, `docs/AGENTS-MEMORY.md`.
+- Контент волны 8: `docs/TA-CONTENT-PLAN-COACH-2026-12.md`, `docs/TA-CONTENT-LOG-PROGRESS-2026-12.md`;
+  движки/карточки `src/engines/strength-sport/strength-sport-{plan-coach,log-progress}*`,
+  `src/ui/screens/strength-sport/Strength{PlanCoach,LogProgress}Card.tsx`.
 - Контент волны 7: `docs/TA-CONTENT-SM-EVENT-PLAYBOOK-2026-12.md`, `TA-CONTENT-IWF-RULES-2026-12.md`,
   `TA-CONTENT-METHODOLOGY-GUIDE-2026-12.md`, `TA-CONTENT-CYCLES-GUIDE-2026-12.md`, `TA-CONTENT-SM-CUE-PACK-2026-12.md`,
   `TA-CONTENT-GLOSSARY-PRO-2026-12.md`; движки/карточки `src/engines/strength-sport/strength-sport-{sm-event-playbook,ta-rules,methodology-guide,cycles-guide,sm-cue-pack,glossary-pro}*` и `src/ui/screens/strength-sport/Strength{SmEventPlaybook,TaRules,MethodologyGuide,CyclesGuide,SmCuePack,GlossaryPro}Card.tsx`.

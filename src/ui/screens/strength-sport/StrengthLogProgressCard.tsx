@@ -1,0 +1,226 @@
+/**
+ * StrengthLogProgressCard.tsx — прогресс по журналу сессий ТА/стронга (волна 8).
+ * Переиспользует buildLogProgress (sessionLogAnalytics/cycleReport/sessionSummary/Эпли);
+ * данные только из локального he_ss_session_log_v1; kit-контролы, без hostile-API.
+ */
+import React from 'react';
+import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
+import {
+  loadSessionLog,
+  type SSessionSetLog,
+} from '../../../engines/strength-sport/strength-sport-session-runner.engine';
+import { buildLogProgress } from '../../../engines/strength-sport/strength-sport-log-progress.engine';
+import { Badge, BTN_SMALL, SectionCard, TEXT_3 } from './StrengthUI';
+
+const cardStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  fontSize: 12,
+  color: '#fff',
+  lineHeight: 1.45,
+};
+
+const entryStyle: React.CSSProperties = {
+  border: '0.5px solid rgba(84,84,88,0.34)',
+  borderRadius: 12,
+  padding: '8px 10px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 3,
+  background: 'rgba(58,58,60,0.30)',
+};
+
+const lineStyle: React.CSSProperties = {
+  fontSize: 12,
+  color: '#fff',
+  lineHeight: 1.5,
+  overflowWrap: 'anywhere',
+};
+
+const subHeadingStyle: React.CSSProperties = {
+  fontSize: 12,
+  fontWeight: 800,
+  color: '#fff',
+  lineHeight: 1.3,
+};
+
+const badgeStyle: React.CSSProperties = {
+  fontSize: 10,
+  padding: '3px 8px',
+  lineHeight: 1.3,
+};
+
+export interface StrengthLogProgressCardProps {
+  plan: StrengthSportPlan | null | undefined;
+  /** Явные логи (тесты/родитель); undefined → читает loadSessionLog() и обновляет по кнопке. */
+  logs?: SSessionSetLog[];
+  onOpenRunner?: () => void;
+  defaultOpen?: boolean;
+}
+
+export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = ({
+  plan,
+  logs,
+  onOpenRunner,
+  defaultOpen = false,
+}) => {
+  const [tick, setTick] = React.useState(0);
+  const resolvedLogs = React.useMemo<SSessionSetLog[]>(() => {
+    if (logs !== undefined) return logs;
+    try {
+      return loadSessionLog();
+    } catch {
+      return [];
+    }
+  }, [logs, tick]);
+
+  const report = React.useMemo(() => buildLogProgress(plan ?? null, resolvedLogs), [plan, resolvedLogs]);
+  const analytics = report?.analytics;
+  const summary =
+    !report || !report.hasLogs
+      ? 'журнал пуст'
+      : `${analytics!.totalSets} сетов · make ${analytics!.makePct != null ? `${analytics!.makePct}%` : '—'}`;
+
+  return (
+    <div data-ss="log-progress">
+      <SectionCard
+        icon="📈"
+        title="Прогресс по журналу"
+        subtitle="make/miss · e1RM/PR · объём 7д · последние сессии"
+        collapsible
+        lazyBody
+        defaultOpen={defaultOpen}
+        summary={summary}
+      >
+        <div style={cardStyle}>
+          {!report || !report.hasLogs ? (
+            <div data-ss="log-progress-empty" role="status" style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}>
+              Журнал сессий пуст — отметьте подходы в «Тренировке» (данные только на устройстве).
+            </div>
+          ) : (
+            <>
+              <div
+                data-ss="log-progress-total"
+                role="status"
+                aria-live="polite"
+                style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.45 }}
+              >
+                Сетов: {analytics!.madeSets}/{analytics!.totalSets} · make{' '}
+                {analytics!.makePct != null ? `${analytics!.makePct}%` : '—'} · PR: {report.totalPrs}
+              </div>
+
+              <div data-ss="log-progress-7d" style={lineStyle}>
+                Объём 7д: {analytics!.recent7dVolumeKg} кг · ранее: {analytics!.prev7dVolumeKg} кг
+                {analytics!.volumeDeltaPct != null
+                  ? ` · Δ ${analytics!.volumeDeltaPct}%`
+                  : ' · нет данных за прошлые 7д'}
+              </div>
+
+              <div data-ss="log-progress-bands" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {report.bands
+                  .filter((b) => b.attempts > 0)
+                  .map((b) => (
+                    <span key={b.band} data-ss="log-progress-band" data-band={b.band}>
+                      <Badge style={badgeStyle}>
+                        {b.band}: {b.made}/{b.attempts}
+                        {b.makePct != null ? ` · ${b.makePct}%` : ''}
+                      </Badge>
+                    </span>
+                  ))}
+              </div>
+
+              {report.lifts.length > 0 && (
+                <div data-ss="log-progress-lifts" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={subHeadingStyle}>По лифтам</div>
+                  {report.lifts.map((l) => (
+                    <div key={l.exerciseId} data-ss="log-progress-lift" data-ex={l.exerciseId} style={entryStyle}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.3 }}>
+                        {l.exerciseName}
+                      </div>
+                      <div style={lineStyle}>
+                        Сделано: {l.made}/{l.attempts} · make {l.makePct != null ? `${l.makePct}%` : '—'}
+                      </div>
+                      <div style={lineStyle}>
+                        Лучший e1RM: {l.bestE1rmKg} кг (Эпли) · лучший вес: {l.bestWeightKg} кг
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {report.sessions.length > 0 && (
+                <div data-ss="log-progress-sessions" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={subHeadingStyle}>Последние сессии</div>
+                  {report.sessions.map((s) => (
+                    <div
+                      key={`${s.week}:${s.day}`}
+                      data-ss="log-progress-session"
+                      data-week={s.week}
+                      data-day={s.day}
+                      style={entryStyle}
+                    >
+                      <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.35 }}>
+                        Нед {s.week} · день {s.day}
+                        {s.date ? ` · ${s.date}` : ''}
+                        {s.sessionTag ? ` · ${s.sessionTag}` : ''}
+                      </div>
+                      <div style={lineStyle}>
+                        Сеты: {s.loggedSets}/{s.plannedSets} ({s.completionPct}%) · сделано {s.madeSets} · тоннаж{' '}
+                        {s.volumeKg} кг
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {report.warnings.length > 0 && (
+                <div
+                  data-ss="log-progress-advisories"
+                  role="status"
+                  aria-live="polite"
+                  style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+                >
+                  {report.warnings.map((w, i) => (
+                    <div
+                      key={i}
+                      data-ss="log-progress-advisory"
+                      style={{ fontSize: 11, color: '#ff9f0a', lineHeight: 1.45 }}
+                    >
+                      ⚠ {w}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div data-ss="log-progress-note" style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 }}>
+                {report.note}
+              </div>
+            </>
+          )}
+
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              data-ss="log-progress-refresh"
+              onClick={() => setTick((t) => t + 1)}
+              style={{ ...BTN_SMALL, minHeight: 44 }}
+            >
+              🔄 Обновить
+            </button>
+            {onOpenRunner && (
+              <button
+                type="button"
+                data-ss="log-progress-open-runner"
+                onClick={onOpenRunner}
+                style={{ ...BTN_SMALL, minHeight: 44 }}
+              >
+                🏋 К тренировке
+              </button>
+            )}
+          </div>
+        </div>
+      </SectionCard>
+    </div>
+  );
+};

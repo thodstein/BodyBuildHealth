@@ -1,0 +1,230 @@
+/**
+ * ta-log-progress-2026-12.test.ts — прогресс по журналу сессий (волна 8).
+ * Проверяет переиспользование sessionLogAnalytics/cycleReport/sessionSummary/estimateE1RM,
+ * фильтр planId, окна 7д (nowMs), сессии/лимит, advisories, формат текста.
+ */
+import { describe, it, expect } from 'vitest';
+import { buildLogProgress, formatLogProgressText } from '../strength-sport-log-progress.engine';
+import {
+  SESSION_LOG_KEY,
+  cycleReport,
+  estimateE1RM,
+  sessionLogAnalytics,
+  type SSessionSetLog,
+} from '../strength-sport-session-runner.engine';
+import type { StrengthSportPlan } from '../strength-sport.types';
+
+const DAY = 86_400_000;
+const NOW = 1_800_000_000_000;
+
+function makePlan(over: Record<string, any> = {}): StrengthSportPlan {
+  return {
+    id: 'p-log',
+    mode: 'weightlifting',
+    goal: 'strength',
+    level: 'intermediate',
+    weeks: 2,
+    patternId: 'pattern-3',
+    weeksData: [
+      {
+        week: 1,
+        phase: 'accumulation',
+        deload: false,
+        sessions: [
+          {
+            day: 1,
+            sessionTag: 'snatch_day',
+            exercises: [
+              {
+                id: 'snatch',
+                name: 'Рывок',
+                sets: 3,
+                reps: '3',
+                workSets: [
+                  { weight: 80, reps: 3, pct: 80 },
+                  { weight: 80, reps: 3, pct: 80 },
+                  { weight: 80, reps: 3, pct: 80 },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        week: 2,
+        phase: 'intensification',
+        deload: false,
+        sessions: [
+          {
+            day: 1,
+            sessionTag: 'snatch_day',
+            exercises: [
+              {
+                id: 'snatch',
+                name: 'Рывок',
+                sets: 2,
+                reps: '2',
+                workSets: [
+                  { weight: 85, reps: 2, pct: 85 },
+                  { weight: 85, reps: 2, pct: 85 },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    workMax: { snatch: 100, cleanJerk: 120, backSquat: 150 },
+    rationale: [],
+    inputSnapshot: { mode: 'weightlifting', goal: 'strength', level: 'intermediate', weeks: 2, daysPerWeek: 2 },
+    ...over,
+  } as any;
+}
+
+function log(over: Record<string, any> = {}): SSessionSetLog {
+  return {
+    id: 'l',
+    planId: 'p-log',
+    date: '2026-12-01',
+    week: 1,
+    day: 1,
+    sessionTag: 'snatch_day',
+    exerciseId: 'snatch',
+    exerciseName: 'Рывок',
+    setIndex: 0,
+    targetWeightKg: 80,
+    targetReps: 3,
+    actualWeightKg: 80,
+    actualReps: 3,
+    missedReps: 0,
+    made: true,
+    ts: NOW - 3 * DAY,
+    ...over,
+  } as any;
+}
+
+describe('log progress: движок', () => {
+  it('null-план → null; пустой журнал → hasLogs=false и честный note', () => {
+    expect(buildLogProgress(null, [])).toBeNull();
+    const r = buildLogProgress(makePlan(), [])!;
+    expect(r).not.toBeNull();
+    expect(r.hasLogs).toBe(false);
+    expect(r.lifts).toEqual([]);
+    expect(r.sessions).toEqual([]);
+    expect(r.totalPrs).toBe(0);
+    expect(r.warnings).toEqual([]);
+    expect(r.note).toContain('Эпли');
+    expect(r.note).toContain('не медицинская рекомендация');
+    expect(r.analytics.totalSets).toBe(0);
+  });
+
+  it('фильтр planId, аналитика/лифты/e1RM, цикл-отчёт и PR совпадают с существующими движками', () => {
+    const plan = makePlan();
+    const logs: SSessionSetLog[] = [
+      log({ id: 'l1', setIndex: 0, ts: NOW - 3 * DAY }),
+      log({
+        id: 'l2',
+        setIndex: 1,
+        actualWeightKg: 85,
+        actualReps: 3,
+        targetWeightKg: 85,
+        targetReps: 3,
+        ts: NOW - 3 * DAY,
+      }),
+      log({ id: 'l3', setIndex: 2, made: false, actualWeightKg: 80, actualReps: 2, missedReps: 1, ts: NOW - 3 * DAY }),
+      log({
+        id: 'w2',
+        week: 2,
+        setIndex: 0,
+        actualWeightKg: 90,
+        actualReps: 3,
+        targetWeightKg: 90,
+        targetReps: 3,
+        ts: NOW - 10 * DAY,
+      }),
+      log({ id: 'foreign', planId: 'other-plan', exerciseId: 'cleanJerk', exerciseName: 'Толчок', ts: NOW - 1 * DAY }),
+    ];
+    const planBefore = JSON.stringify(plan);
+    const logsBefore = JSON.stringify(logs);
+    const r = buildLogProgress(plan, logs, { nowMs: NOW })!;
+
+    expect(JSON.stringify(plan)).toBe(planBefore);
+    expect(JSON.stringify(logs)).toBe(logsBefore);
+    expect(r.hasLogs).toBe(true);
+    expect(r.analytics).toEqual(sessionLogAnalytics(plan, logs, { nowMs: NOW }));
+    expect(r.cycle).toEqual(cycleReport(plan, logs));
+    expect(r.totalPrs).toBe(r.cycle.weeks.reduce((a, w) => a + w.prs, 0));
+    expect(r.totalPrs).toBeGreaterThan(0);
+    expect(r.lifts.map((l) => l.exerciseId)).toEqual(['snatch']);
+    const lift = r.lifts[0];
+    expect(lift.attempts).toBe(4);
+    expect(lift.made).toBe(3);
+    expect(lift.makePct).toBe(75);
+    expect(lift.bestE1rmKg).toBe(
+      Math.round(Math.max(estimateE1RM(85, 3), estimateE1RM(90, 3), estimateE1RM(80, 2)) * 10) / 10,
+    );
+    expect(lift.bestWeightKg).toBe(90);
+    expect(r.analytics.recent7dVolumeKg).toBeGreaterThan(0);
+    expect(r.analytics.prev7dVolumeKg).toBeGreaterThan(0);
+    expect(r.analytics.byBand.length).toBe(5);
+    expect(r.bands).toEqual(r.analytics.byBand);
+  });
+
+  it('сессии: группировка week+day, сортировка по свежести, sessionLimit, метрики sessionSummary', () => {
+    const plan = makePlan();
+    const logs: SSessionSetLog[] = [
+      log({ id: 'a', week: 1, day: 1, ts: NOW - 30 * DAY, date: '2026-11-01' }),
+      log({ id: 'b', week: 2, day: 1, ts: NOW - 5 * DAY, date: '2026-11-25', actualWeightKg: 85, actualReps: 2 }),
+    ];
+    const r = buildLogProgress(plan, logs, { nowMs: NOW })!;
+    expect(r.sessions.map((s) => `${s.week}:${s.day}`)).toEqual(['2:1', '1:1']);
+    expect(r.sessions[0].loggedSets).toBe(1);
+    expect(r.sessions[0].plannedSets).toBe(2);
+    expect(r.sessions[0].madeSets).toBe(1);
+    expect(r.sessions[0].volumeKg).toBe(170);
+    expect(r.sessions[0].madePct).toBe(100);
+
+    const limited = buildLogProgress(plan, logs, { nowMs: NOW, sessionLimit: 1 })!;
+    expect(limited.sessions.length).toBe(1);
+    expect(limited.sessions[0].week).toBe(2);
+  });
+
+  it('advisories (≥6 промахов) → warnings с текстами sessionLogAnalytics, без новых порогов', () => {
+    const plan = makePlan({ id: 'p-adv' });
+    const logs = Array.from({ length: 6 }, (_, i) =>
+      log({
+        id: `bad${i}`,
+        planId: 'p-adv',
+        setIndex: i,
+        made: false,
+        actualWeightKg: 80,
+        actualReps: 2,
+        missedReps: 1,
+        ts: NOW - 2 * DAY,
+      }),
+    );
+    const r = buildLogProgress(plan, logs, { nowMs: NOW })!;
+    expect(r.warnings.length).toBeGreaterThan(0);
+    expect(r.warnings[0]).toContain('0%');
+    expect(r.warnings).toEqual(r.analytics.advisories.map((a) => a.text));
+  });
+
+  it('formatLogProgressText: null/пустой/с логикой, оговорка Эпли, без PMID/http', () => {
+    expect(formatLogProgressText(null)).toContain('Журнал сессий пуст');
+    const empty = buildLogProgress(makePlan(), [])!;
+    expect(formatLogProgressText(empty)).toContain('Журнал сессий пуст');
+    const full = buildLogProgress(makePlan(), [log({ ts: NOW - 1 * DAY })], { nowMs: NOW })!;
+    const text = formatLogProgressText(full);
+    expect(text).toContain('Прогресс по журналу');
+    expect(text).toContain('Сетов: 1/1');
+    expect(text).toContain('Рывок');
+    expect(text).toContain('Эпли');
+    expect(text).toContain('не медицинская рекомендация');
+    expect(text).not.toMatch(/PMID/i);
+    expect(text).not.toMatch(/https?:\/\//i);
+  });
+
+  it('SESSION_LOG_KEY доступен для UI-теста (контракт ключа не менялся)', () => {
+    expect(SESSION_LOG_KEY).toBe('he_ss_session_log_v1');
+  });
+});

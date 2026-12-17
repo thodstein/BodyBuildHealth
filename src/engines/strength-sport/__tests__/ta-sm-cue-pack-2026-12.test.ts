@@ -9,10 +9,12 @@ import { describe, it, expect } from 'vitest';
 import {
   SM_CUE_PACK,
   SM_CUE_PACK_CAVEAT,
+  SM_CUE_PACK_CONDITIONING,
   SM_CUE_PACK_EVENT_GUIDES,
   SM_CUE_PACK_EVIDENCE_RU,
   getSmCuePackEntry,
   searchSmCuePack,
+  searchSmCuePackConditioning,
   searchSmCuePackEventGuides,
   smCuePackAsText,
 } from '../strength-sport-sm-cue-pack.engine';
@@ -88,13 +90,17 @@ describe('SM cue pack: покрытие 18 тегов и честность по
     expect(SM_CUE_PACK.some((e) => e.evidence === 'expert')).toBe(true);
   });
 
-  it('ивент-фазовые гайды: ≥4, уникальные id, все поля непустые, источники существуют', () => {
-    expect(SM_CUE_PACK_EVENT_GUIDES.length).toBeGreaterThanOrEqual(4);
-    expect(SM_CUE_PACK_EVENT_GUIDES.length).toBeLessThanOrEqual(6);
+  it('16 фазовых гайдов: по одному на каждую фазу SM_BIOMECH, уникальные id, поля и источники', () => {
+    const phases = Object.keys(SM_BIOMECH) as SMWeakPoint[];
+    expect(phases.length).toBe(16);
+    expect(SM_CUE_PACK_EVENT_GUIDES.length).toBe(16);
     const ids = SM_CUE_PACK_EVENT_GUIDES.map((g) => g.id);
     expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(SM_CUE_PACK_EVENT_GUIDES.map((g) => g.phase))).toEqual(new Set(phases));
 
     for (const guide of SM_CUE_PACK_EVENT_GUIDES) {
+      expect(guide.id).toBe(`phase_${guide.phase}`);
+      expect(phases).toContain(guide.phase);
       expect(guide.id.trim().length, 'id').toBeGreaterThan(0);
       expect(guide.event.trim().length, guide.id).toBeGreaterThan(0);
       expect(guide.title.trim().length, guide.id).toBeGreaterThan(5);
@@ -123,6 +129,12 @@ describe('SM cue pack: покрытие 18 тегов и честность по
         (g) =>
           `${g.title}\n${g.why}\n${g.source}\n${g.cues.join('\n')}\n${g.mistakes.join('\n')}\n${g.drills.join('\n')}`,
       ),
+      SM_CUE_PACK_CONDITIONING.title,
+      SM_CUE_PACK_CONDITIONING.source,
+      ...SM_CUE_PACK_CONDITIONING.goals.flatMap((g) => [g.label, g.modality, g.protocol, g.hrZone, g.note]),
+      ...SM_CUE_PACK_CONDITIONING.cues,
+      ...SM_CUE_PACK_CONDITIONING.mistakes,
+      ...SM_CUE_PACK_CONDITIONING.drills,
       ...SM_CUE_PACK.map((e) => smCuePackAsText(e)),
     ].join('\n');
     expect(all).not.toMatch(/PMID/i);
@@ -183,13 +195,36 @@ describe('SM cue pack: поиск, lookup и текст', () => {
 
   it('searchSmCuePackEventGuides: находит фазовые гайды и поддерживает AND/пустой', () => {
     const yoke = searchSmCuePackEventGuides('йок');
-    expect(yoke.map((g) => g.id)).toContain('yoke_pickup');
-    expect(yoke.map((g) => g.id)).toContain('yoke_walk_turn');
+    expect(yoke.map((g) => g.id)).toEqual(
+      expect.arrayContaining(['phase_yoke_pickup', 'phase_yoke_walk', 'phase_yoke_turn']),
+    );
     expect(searchSmCuePackEventGuides('zzzz')).toEqual([]);
     expect(searchSmCuePackEventGuides('')).toEqual([]);
-    expect(searchSmCuePackEventGuides('камень lap').map((g) => g.id)).toContain('stone_lap_load');
-    expect(searchSmCuePackEventGuides('камень lap').map((g) => g.id)).not.toContain('farmers_pickup');
+    expect(searchSmCuePackEventGuides('камень lap').map((g) => g.id)).toContain('phase_stone_lap');
+    expect(searchSmCuePackEventGuides('камень lap').map((g) => g.id)).not.toContain('phase_farmers_pickup');
     expect(searchSmCuePackEventGuides('log', { limit: 1 }).length).toBe(1);
+  });
+
+  it('conditioning-блок: 3 цели allSMCondSessions, protocol/cues/drills/source, поиск', () => {
+    expect(SM_CUE_PACK_CONDITIONING.id).toBe('conditioning_block');
+    expect(SM_CUE_PACK_CONDITIONING.goals.map((g) => g.id)).toEqual(['alactic', 'lactic', 'aerobic']);
+    for (const g of SM_CUE_PACK_CONDITIONING.goals) {
+      expect(g.label.trim().length).toBeGreaterThan(0);
+      expect(g.modality.trim().length).toBeGreaterThan(0);
+      expect(g.protocol).toMatch(/×/);
+      expect(g.hrZone.trim().length).toBeGreaterThan(0);
+      expect(g.note.trim().length).toBeGreaterThan(0);
+    }
+    expect(SM_CUE_PACK_CONDITIONING.cues.length).toBeGreaterThan(0);
+    expect(SM_CUE_PACK_CONDITIONING.mistakes.length).toBeGreaterThan(0);
+    expect(SM_CUE_PACK_CONDITIONING.drills.length).toBeGreaterThan(0);
+    expect(SM_CUE_PACK_CONDITIONING.source).toContain('sm-conditioning.engine.ts');
+    expect(SM_CUE_PACK_CONDITIONING.source).toContain('sm-biomechanics.engine.ts');
+    expect(SM_CUE_PACK_CONDITIONING.source).toContain('sm-corrective.engine.ts');
+    expect(searchSmCuePackConditioning('alactic').length).toBe(1);
+    expect(searchSmCuePackConditioning('zone2').length).toBe(1);
+    expect(searchSmCuePackConditioning('zzzz')).toEqual([]);
+    expect(searchSmCuePackConditioning('')).toEqual([]);
   });
 
   it('smCuePackAsText: запись или tag, оговорка, неизвестный → пустая строка', () => {
@@ -227,8 +262,10 @@ describe('SM cue pack: детерминизм и отсутствие мутац
     const biomechBefore = JSON.stringify(SM_BIOMECH);
     const packBefore = JSON.stringify(SM_CUE_PACK);
     const guidesBefore = JSON.stringify(SM_CUE_PACK_EVENT_GUIDES);
+    const condBefore = JSON.stringify(SM_CUE_PACK_CONDITIONING);
 
     const firstSearch = searchSmCuePack('йок');
+    searchSmCuePackConditioning('покрышка');
     searchSmCuePackEventGuides('камень');
     getSmCuePackEntry('dip_forward');
     smCuePackAsText('dip_forward');
@@ -237,6 +274,7 @@ describe('SM cue pack: детерминизм и отсутствие мутац
     expect(secondSearch).toEqual(firstSearch);
     expect(JSON.stringify(SM_CUE_PACK)).toBe(packBefore);
     expect(JSON.stringify(SM_CUE_PACK_EVENT_GUIDES)).toBe(guidesBefore);
+    expect(JSON.stringify(SM_CUE_PACK_CONDITIONING)).toBe(condBefore);
     expect(JSON.stringify(SM_BIOMECH)).toBe(biomechBefore);
     expect(
       JSON.stringify(

@@ -11,6 +11,7 @@ import { SM_SIMULATOR_NOTE } from './strength-sport-contest-simulator.engine';
 import { isIsoDate, localIsoDate, parseLocalIsoDate } from '../../core/local-date';
 import { saveBlobApk, saveCsvApk, saveTextFileApk } from '../../core/apk-share';
 import { sessionDateFor } from './strength-sport-ta-dates.engine';
+import { strongmanCessationSummary, taperCessationSummary } from './strength-sport-taper.engine';
 import { exerciseWhy } from './strength-sport-exercise-why';
 import { taMethodologyRows, type TaMethodologyMode } from './strength-sport-ta-methodology';
 import {
@@ -489,8 +490,8 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
     if (snap.competitionDate)
       extra +=
         plan.mode === 'weightlifting'
-          ? `<p style="font-size:11px;margin:4px 0"><b>Taper ТА:</b> 10-14д, объём −30…−40%, интенсивность 88-92% (WL_TAPER; тяжёлая классика/приседы за 4 дня)</p>`
-          : `<p style="font-size:11px;margin:4px 0"><b>Taper:</b> Winwood step 8.6д vol -45% — йок/камень 7д, лог/фермер 5д, броски 4д</p>`;
+          ? `<p style="font-size:11px;margin:4px 0"><b>Taper ТА:</b> 10-14д, объём −30…−40%, интенсивность 88-92% (WL_TAPER); ${escHtml(taperCessationSummary((plan.inputSnapshot as any)?.sex))}</p>`
+          : `<p style="font-size:11px;margin:4px 0"><b>Taper:</b> Winwood step 8.6д vol -45%; ${escHtml(strongmanCessationSummary((plan.inputSnapshot as any)?.sex))}</p>`;
     if (
       plan.mode === 'weightlifting' &&
       (snap.snatch || plan.workMax.snatch) &&

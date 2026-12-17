@@ -182,6 +182,7 @@ import {
   ruLabel,
 } from './StrengthUI';
 import { TaAuditCards } from './TaAuditCards';
+import { StrengthPlanCoachCard } from './StrengthPlanCoachCard';
 import { TaReferencePanel } from './TaReferencePanel';
 import { StrengthPelvicFloorCard } from './StrengthPelvicFloorCard';
 import { StrengthPlansLibraryCard } from './StrengthPlansLibraryCard';
@@ -5858,6 +5859,9 @@ export const StrengthSportConstructor: React.FC = () => {
       {step === 'plan' && plan && (
         <>
           <TaAuditCards plan={plan} />
+          <div data-ss="plan-coach-host">
+            <StrengthPlanCoachCard plan={plan} onOpenStep={(s) => go(s as any)} defaultOpen={false} />
+          </div>
           {renderWeightCutProtocol()}
           <StrengthSportPlanView
             plan={plan}

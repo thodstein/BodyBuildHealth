@@ -2,7 +2,8 @@
 
 > **Цель:** наполнить стронг-слой богаче BB-Auto отдельным cue-паком по всем **18 тегам ошибок**
 > (`SM_ERROR_TAG_RU`) с причиной, главным cue, 2–4 дриллами/протоколами и ссылками на реальные записи
-> `SM_CORRECTIVES`, а также **6 ивент-фазовыми мини-гайдами** по фазам `SM_BIOMECH`.
+> `SM_CORRECTIVES`, а также **16 фазовыми гайдами** (по одному на каждую фазу `SM_BIOMECH`) и
+> conditioning-блоком (3 цели `allSMCondSessions`).
 >
 > **Честная рамка:** новых чисел, процентов, PMID и внешних ссылок не добавлено. Все дозы/проценты/темпы
 > берутся из `protocol` соответствующих коррекций `SM_CORRECTIVES`, cue — из `cues`/`SM_BIOMECH.loadCues`,
@@ -14,7 +15,7 @@
 
 | Слой | Файл | Назначение |
 |---|---|---|
-| Движок | `src/engines/strength-sport/strength-sport-sm-cue-pack.engine.ts` | `SM_CUE_PACK` (18), `SM_CUE_PACK_EVENT_GUIDES` (6), поиск, lookup, текст для печати; чистые функции/данные, без DOM/storage, источники не мутируются |
+| Движок | `src/engines/strength-sport/strength-sport-sm-cue-pack.engine.ts` | `SM_CUE_PACK` (18), `SM_CUE_PACK_EVENT_GUIDES` (16), `SM_CUE_PACK_CONDITIONING`, поиск (`searchSmCuePack`, `searchSmCuePackEventGuides`, `searchSmCuePackConditioning`), lookup, текст для печати; чистые функции/данные, без DOM/storage, источники не мутируются |
 | UI | `src/ui/screens/strength-sport/StrengthSmCuePackCard.tsx` | `StrengthSmCuePackCard` в `SectionCard`, поиск/статус/пустое состояние, блоки тегов и фазовых гайдов |
 | Тесты движка | `src/engines/strength-sport/__tests__/ta-sm-cue-pack-2026-12.test.ts` | Покрытие 18 тегов, реальность `correctiveIds`, протоколы/cue, гайды, поиск, отсутствие PMID/http/DOI, детерминизм |
 | Тесты UI | `src/ui/screens/strength-sport/__tests__/ta-sm-cue-pack-ui-2026-12.test.tsx` | Рендер 18 тегов и ≥4 гайдов, поиск/статус/пустое, контент записи, оговорка, 44px, без hostile-API |
@@ -26,7 +27,8 @@
 ### API движка
 
 - `SM_CUE_PACK: readonly SmCuePackEntry[]` — 18 записей в порядке ключей `SM_ERROR_TAG_RU`.
-- `SM_CUE_PACK_EVENT_GUIDES: readonly SmEventCueGuide[]` — 6 ивент-фазовых гайдов.
+- `SM_CUE_PACK_EVENT_GUIDES: readonly SmEventCueGuide[]` — 16 фазовых гайдов (id `phase_<weakPoint>`, по одному на `SM_BIOMECH`).
+- `SM_CUE_PACK_CONDITIONING` — conditioning-блок (`goals` = `allSMCondSessions()` alactic/lactic/aerobic, cue/ошибки/дриллы из `SM_BIOMECH.conditioning`/`SM_CORRECTIVES`, source); `searchSmCuePackConditioning(query)` — поиск по блоку.
 - `getSmCuePackEntry(tag)` — запись по ключу тега (case-insensitive), `null` для пустого/неизвестного.
 - `searchSmCuePack(query, { limit? })` — case-insensitive, `ё→е`, AND по словам; поля
   `tag/label/cause/cue/drills/events/phases`; пустой запрос → `[]`; `limit` ограничивает выдачу.
@@ -215,13 +217,13 @@ SKILL (heavy yoke/farmers/stone) / PoinT GO ankle / Rehab-практика (fati
 
 ## 6. Тесты
 
-- `src/engines/strength-sport/__tests__/ta-sm-cue-pack-2026-12.test.ts` (9 тестов):
+- `src/engines/strength-sport/__tests__/ta-sm-cue-pack-2026-12.test.ts` (10 тестов):
   - все 18 ключей `SM_ERROR_TAG_RU` покрыты ровно 1 раз, `SM_CUE_PACK.length === 18`;
   - для каждой записи: `label/cause/cue/events/phases` непустые, `phases === SM_TAG_PHASES[tag]`,
     2–4 дрилла, 1–4 `correctiveIds`, все id существуют в `SM_CORRECTIVES`, фаза коррекции входит в фазы тега,
     дрилл содержит `target` + `protocol` выбранной коррекции, `cue` дословно из `cues`/`loadCues`,
     `source` содержит файлы и id, `evidence` ∈ `expert|heuristic` (есть оба);
-  - `SM_CUE_PACK_EVENT_GUIDES.length` 4–6, уникальные id, `why/cues/mistakes/drills/source` непустые,
+  - `SM_CUE_PACK_EVENT_GUIDES.length` === 16 (по одному на `SM_BIOMECH`), уникальные id `phase_<phase>`, `why/cues/mistakes/drills/source` непустые; conditioning-блок (3 цели, protocol/cues/drills/source) и его поиск;
     id в `source` существуют в `SM_CORRECTIVES`;
   - во всех текстах нет `PMID`, `http(s)://`, `doi.org`;
   - `getSmCuePackEntry` (case-insensitive, неизвестный → `null`);
@@ -231,8 +233,8 @@ SKILL (heavy yoke/farmers/stone) / PoinT GO ankle / Rehab-практика (fati
   - `smCuePackAsText`: entry/tag эквивалентны, содержит поля и оговорку, неизвестный → `''`;
   - детерминизм и отсутствие мутации `SM_CORRECTIVES`/`SM_BIOMECH`/`SM_CUE_PACK`/гайдов.
 - `src/ui/screens/strength-sport/__tests__/ta-sm-cue-pack-ui-2026-12.test.tsx` (8 тестов):
-  - рендер без пропсов: root `data-ss="sm-cue-pack"`, блоки `sm-cue-pack-tags`/`sm-cue-pack-event-guides`,
-    18 `[data-sm-cue-tag]`, ≥4 `[data-sm-event-guide-id]`, заголовок/подзаголовок, сворачивание и summary;
+  - рендер без пропсов: root `data-ss="sm-cue-pack"`, блоки `sm-cue-pack-tags`/`sm-cue-pack-event-guides`/`sm-cue-pack-conditioning`,
+    18 `[data-sm-cue-tag]`, 16 `[data-sm-event-guide-id]`, 3 `[data-sm-cue-cond]`, заголовок/подзаголовок, сворачивание и summary;
   - запись показывает `Причина`, `Cue`, `Дриллы`, `[data-sm-cue-correctives]` со всеми id, события/фазы,
     `Источник`/уровень; гайд показывает title/event/why/cues/mistakes/drills/source;
   - поиск `йок`/`камень`/`log` фильтрует записи, обновляет `role=status` «Показано N из 18 записей»,

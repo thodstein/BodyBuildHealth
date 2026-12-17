@@ -1065,7 +1065,8 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
         if (sessionDaysOut != null && (mode === 'strongman' || mode === 'weightlifting')) {
           const daysOut = sessionDaysOut;
           if (daysOut >= 0 && daysOut <= 14) {
-            const need = mode === 'weightlifting' ? 4 : cessationDaysFor(id, (input as any).sex);
+            // Соответствие таблице TAPER_CESSATION_DAYS/cessationDaysFor для обоих режимов (раньше для ТА было жёстко 4).
+            const need = cessationDaysFor(id, (input as any).sex);
             if (mode === 'weightlifting' && daysOut < 2) {
               // 0-1 день до старта: только техника (модель приложения, не IWF-норма).
               finalSets = Math.max(1, Math.round(built.sets * 0.35));
@@ -1658,6 +1659,7 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
       rationale.push(
         ...buildTaperRationale(weeks, input.competitionDate, mode, taperWeeksForText, dateTaperPlanned, {
           volatilityWarning: weeklyLoadVolatility(weeksData).warning ?? undefined,
+          sex: (input as any).sex,
         }),
       );
     }

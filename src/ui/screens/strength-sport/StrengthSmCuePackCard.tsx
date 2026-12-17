@@ -1,16 +1,18 @@
 /**
- * StrengthSmCuePackCard.tsx — Cue/Drill Pack стронга (Волна 7).
- * 18 тегов ошибок: ошибка → причина → cue → дриллы/коррекции + 6 фазовых
- * гайдов ивентов. Контент из SM_CORRECTIVES/SM_BIOMECH (без новых чисел/PMID),
+ * StrengthSmCuePackCard.tsx — Cue/Drill Pack стронга (волны 7–8).
+ * 18 тегов ошибок: ошибка → причина → cue → дриллы/коррекции + 16 фазовых
+ * гайдов (все SM_BIOMECH) и conditioning-блок. Контент из SM_CORRECTIVES/SM_BIOMECH (без новых чисел/PMID),
  * образовательный методический ориентир, не медицинская рекомендация.
  */
 import React from 'react';
 import {
   SM_CUE_PACK,
+  SM_CUE_PACK_CONDITIONING,
   SM_CUE_PACK_DISCLAIMER,
   SM_CUE_PACK_EVENT_GUIDES,
   SM_CUE_PACK_EVIDENCE_RU,
   searchSmCuePack,
+  searchSmCuePackConditioning,
   searchSmCuePackEventGuides,
   type SmCuePackEntry,
 } from '../../../engines/strength-sport/strength-sport-sm-cue-pack.engine';
@@ -80,14 +82,18 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
     () => (trimmed ? searchSmCuePackEventGuides(query) : SM_CUE_PACK_EVENT_GUIDES),
     [query, trimmed],
   );
-  const isEmpty = entries.length === 0 && guides.length === 0;
+  const condPack = React.useMemo(() => {
+    if (!trimmed) return SM_CUE_PACK_CONDITIONING;
+    return searchSmCuePackConditioning(query)[0] ?? null;
+  }, [query, trimmed]);
+  const isEmpty = entries.length === 0 && guides.length === 0 && !condPack;
 
   return (
     <div data-ss="sm-cue-pack">
       <SectionCard
         icon="🧭"
         title="Cue-пак стронга: ошибка → причина → cue → дрилл"
-        subtitle="18 тегов ошибок · коррекции · фазовые гайды ивентов"
+        subtitle="18 тегов ошибок · 16 фазовых гайдов · кондиция"
         collapsible
         lazyBody
         defaultOpen={defaultOpen}
@@ -188,7 +194,12 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
           <div data-ss="sm-cue-pack-event-guides" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={subHeadingStyle}>Фазовые гайды ивентов</div>
             {guides.map((guide) => (
-              <div key={guide.id} data-sm-event-guide-id={guide.id} style={entryStyle}>
+              <div
+                key={guide.id}
+                data-sm-event-guide-id={guide.id}
+                data-sm-event-guide-phase={guide.phase}
+                style={entryStyle}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.3 }}>{guide.title}</span>
                   <Badge style={badgeStyle}>{guide.event}</Badge>
@@ -231,6 +242,53 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
               </div>
             ))}
           </div>
+
+          {condPack && (
+            <div data-ss="sm-cue-pack-conditioning" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={subHeadingStyle}>{condPack.title}</div>
+              <div data-ss="sm-cue-pack-cond-goals" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {condPack.goals.map((g) => (
+                  <div key={g.id} data-sm-cue-cond={g.id} style={entryStyle}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.3 }}>{g.label}</div>
+                    <div style={lineStyle}>
+                      <b>Модальность:</b> {g.modality}
+                    </div>
+                    <div style={lineStyle}>
+                      <b>Протокол:</b> {g.protocol} · <b>Зона:</b> {g.hrZone}
+                    </div>
+                    <div style={lineStyle}>{g.note}</div>
+                  </div>
+                ))}
+              </div>
+              <div style={lineStyle}>
+                <b>Cue:</b>
+                <ul style={listStyle}>
+                  {condPack.cues.map((cue, i) => (
+                    <li key={i}>{cue}</li>
+                  ))}
+                </ul>
+              </div>
+              <div style={lineStyle}>
+                <b>Ошибки:</b>
+                <ul style={listStyle}>
+                  {condPack.mistakes.map((mistake, i) => (
+                    <li key={i}>{mistake}</li>
+                  ))}
+                </ul>
+              </div>
+              <div style={lineStyle}>
+                <b>Дриллы:</b>
+                <ul style={listStyle}>
+                  {condPack.drills.map((drill, i) => (
+                    <li key={i}>{drill}</li>
+                  ))}
+                </ul>
+              </div>
+              <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.85 }}>
+                <b>Источник:</b> {condPack.source}
+              </div>
+            </div>
+          )}
 
           <div
             data-ss="sm-cue-pack-disclaimer"

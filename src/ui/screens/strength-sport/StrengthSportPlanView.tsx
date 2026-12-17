@@ -90,6 +90,7 @@ import { StrengthSessionRunner } from './StrengthSessionRunner';
 import { StrengthMeetDay } from './StrengthMeetDay';
 import { StrengthExportActions } from './StrengthExportActions';
 import { StrengthTrendsCard } from './StrengthTrendsCard';
+import { StrengthLogProgressCard } from './StrengthLogProgressCard';
 import { StrengthCueLibraryCard } from './StrengthCueLibraryCard';
 import { StrengthCalendarCard } from './StrengthCalendarCard';
 import { StrengthRemindersCard } from './StrengthRemindersCard';
@@ -801,8 +802,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           Gantt.{' '}
           {plan.mode === 'weightlifting' ? (
             <>
-              С датой старта — дат-тейпер ТА: тяжёлая классика/приседы прекращаются за 4 дня, W-1 объём <b>×0.60</b> вес{' '}
-              <b>×0.90</b>, W-2 <b>×0.70</b> / <b>×0.92</b> (WL_TAPER). Без даты — внешний тапер <b>×0.55 → ×0.45</b>.
+              С датой старта — дат-тейпер ТА: cessation по таблице TAPER_CESSATION_DAYS — классика{' '}
+              {cessationDaysFor('snatch', sex)}/{cessationDaysFor('clean_and_jerk', sex)} д, приседы{' '}
+              {cessationDaysFor('front_squat', sex)}/{cessationDaysFor('back_squat', sex)} д
+              {sex === 'male' ? ' (мужчинам +1 д к базе таблицы)' : ''}; W-1 объём <b>×0.60</b> вес <b>×0.90</b>, W-2{' '}
+              <b>×0.70</b> / <b>×0.92</b> (WL_TAPER). Без даты — внешний тапер <b>×0.55 → ×0.45</b>.
             </>
           ) : (
             <>
@@ -2717,6 +2721,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
         </SectionCard>
       </div>
       <StrengthTrendsCard plan={plan} />
+      <StrengthLogProgressCard plan={plan} onOpenRunner={() => setRunnerOpen(true)} defaultOpen={false} />
       <StrengthCueLibraryCard />
       <StrengthCalendarCard plan={plan} />
       <StrengthRemindersCard plan={plan} />

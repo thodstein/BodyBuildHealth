@@ -12,6 +12,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { StrengthSmCuePackCard } from '../StrengthSmCuePackCard';
 import {
   SM_CUE_PACK,
+  SM_CUE_PACK_CONDITIONING,
   SM_CUE_PACK_DISCLAIMER,
   SM_CUE_PACK_EVENT_GUIDES,
 } from '../../../../engines/strength-sport/strength-sport-sm-cue-pack.engine';
@@ -27,23 +28,35 @@ function textOf(el: Element | null): string {
 }
 
 describe('StrengthSmCuePackCard: структура и контент', () => {
-  it('рендер без пропсов: root data-ss, 18 тегов и ≥4 фазовых гайда, шапка/сворачивание', () => {
+  it('рендер без пропсов: root data-ss, 18 тегов, 16 фазовых гайдов и conditioning-блок, сворачивание', () => {
     const { container } = render(<StrengthSmCuePackCard />);
     expect(container.querySelector('[data-ss="sm-cue-pack"]')).toBeTruthy();
     expect(container.querySelector('[data-ss="sm-cue-pack-tags"]')).toBeTruthy();
     expect(container.querySelector('[data-ss="sm-cue-pack-event-guides"]')).toBeTruthy();
+    expect(container.querySelector('[data-ss="sm-cue-pack-conditioning"]')).toBeTruthy();
     expect(SM_CUE_PACK.length).toBe(18);
-    expect(SM_CUE_PACK_EVENT_GUIDES.length).toBeGreaterThanOrEqual(4);
+    expect(SM_CUE_PACK_EVENT_GUIDES.length).toBe(16);
 
     const tags = container.querySelectorAll('[data-sm-cue-tag]');
     expect(tags.length).toBe(SM_CUE_PACK.length);
     const guides = container.querySelectorAll('[data-sm-event-guide-id]');
     expect(guides.length).toBe(SM_CUE_PACK_EVENT_GUIDES.length);
-    expect(guides.length).toBeGreaterThanOrEqual(4);
+    expect(guides.length).toBe(16);
+    const conds = container.querySelectorAll('[data-sm-cue-cond]');
+    expect(conds.length).toBe(SM_CUE_PACK_CONDITIONING.goals.length);
+    expect(Array.from(conds).map((el) => el.getAttribute('data-sm-cue-cond'))).toEqual([
+      'alactic',
+      'lactic',
+      'aerobic',
+    ]);
+    const condText = textOf(container.querySelector('[data-ss="sm-cue-pack-conditioning"]'));
+    expect(condText).toContain(SM_CUE_PACK_CONDITIONING.title);
+    expect(condText).toContain(SM_CUE_PACK_CONDITIONING.goals[0].protocol);
+    expect(condText).toContain(SM_CUE_PACK_CONDITIONING.source);
 
     const text = container.textContent || '';
     expect(text).toContain('Cue-пак стронга: ошибка → причина → cue → дрилл');
-    expect(text).toContain('18 тегов ошибок · коррекции · фазовые гайды ивентов');
+    expect(text).toContain('18 тегов ошибок · 16 фазовых гайдов · кондиция');
 
     const head = screen.getByRole('button', { name: /Cue-пак стронга/ });
     expect(head.getAttribute('aria-expanded')).toBe('true');
@@ -88,6 +101,7 @@ describe('StrengthSmCuePackCard: структура и контент', () => {
     const guide = SM_CUE_PACK_EVENT_GUIDES[0];
     const el = container.querySelector(`[data-sm-event-guide-id="${guide.id}"]`) as HTMLElement | null;
     expect(el).toBeTruthy();
+    expect(el!.getAttribute('data-sm-event-guide-phase')).toBe(guide.phase);
     const txt = textOf(el);
     expect(txt).toContain(guide.title);
     expect(txt).toContain(guide.event);
@@ -112,7 +126,7 @@ describe('StrengthSmCuePackCard: поиск', () => {
   it('запрос только к фазовому гайду: 0 тегов, 1 гайд, пустое состояние не показывается', () => {
     const { container } = render(<StrengthSmCuePackCard />);
     const input = container.querySelector('[data-ss="sm-cue-pack-search"]') as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'yoke_walk_turn' } });
+    fireEvent.change(input, { target: { value: 'phase_yoke_turn' } });
     expect(container.querySelectorAll('[data-sm-cue-tag]').length).toBe(0);
     expect(container.querySelectorAll('[data-sm-event-guide-id]').length).toBe(1);
     expect(container.querySelector('[data-ss="sm-cue-pack-empty"]')).toBeNull();
@@ -167,6 +181,7 @@ describe('StrengthSmCuePackCard: поиск', () => {
     fireEvent.change(input!, { target: { value: 'zzzz' } });
     expect(container.querySelectorAll('[data-sm-cue-tag]').length).toBe(0);
     expect(container.querySelectorAll('[data-sm-event-guide-id]').length).toBe(0);
+    expect(container.querySelector('[data-ss="sm-cue-pack-conditioning"]')).toBeNull();
     const empty = container.querySelector('[data-ss="sm-cue-pack-empty"]') as HTMLElement | null;
     expect(empty).toBeTruthy();
     expect(empty!.getAttribute('role')).toBe('status');
@@ -176,8 +191,15 @@ describe('StrengthSmCuePackCard: поиск', () => {
     fireEvent.change(input!, { target: { value: '   ' } });
     expect(container.querySelectorAll('[data-sm-cue-tag]').length).toBe(SM_CUE_PACK.length);
     expect(container.querySelectorAll('[data-sm-event-guide-id]').length).toBe(SM_CUE_PACK_EVENT_GUIDES.length);
+    expect(container.querySelector('[data-ss="sm-cue-pack-conditioning"]')).toBeTruthy();
     expect(container.querySelector('[data-ss="sm-cue-pack-empty"]')).toBeNull();
     expect(textOf(status())).toBe(`Показано ${SM_CUE_PACK.length} из ${SM_CUE_PACK.length} записей`);
+
+    // Запрос к conditioning-блоку: блок остаётся, пустое состояние не показывается.
+    fireEvent.change(input!, { target: { value: 'alactic' } });
+    expect(container.querySelector('[data-ss="sm-cue-pack-conditioning"]')).toBeTruthy();
+    expect(container.querySelectorAll('[data-sm-cue-cond]').length).toBe(3);
+    expect(container.querySelector('[data-ss="sm-cue-pack-empty"]')).toBeNull();
   });
 });
 

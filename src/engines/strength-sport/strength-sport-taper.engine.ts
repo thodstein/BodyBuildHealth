@@ -152,6 +152,34 @@ export function cessationDaysFor(eventId: string, sex?: string): number {
   return base;
 }
 
+/**
+ * Единая строка cessation ТА из таблицы TAPER_CESSATION_DAYS/cessationDaysFor:
+ * без пола/женщины — классика 5/5 д, приседы 6/6 д; мужчинам +1 д к базе таблицы.
+ */
+export function taperCessationSummary(sex?: string): string {
+  const sn = cessationDaysFor('snatch', sex);
+  const cj = cessationDaysFor('clean_and_jerk', sex);
+  const fsq = cessationDaysFor('front_squat', sex);
+  const bsq = cessationDaysFor('back_squat', sex);
+  const maleNote = sex === 'male' ? ' (мужчинам +1 д к базе таблицы)' : '';
+  return `Cessation ТА: тяжёлая классика (рывок/толчок) — за ${sn}/${cj} д, приседы — за ${fsq}/${bsq} д${maleNote}; W-1 объём ×0.60, вес ×0.90 (WL_TAPER)`;
+}
+
+/** Единая строка cessation стронга из таблицы (значения cessationDaysFor, мужчинам +1 д). */
+export function strongmanCessationSummary(sex?: string): string {
+  const heavy = Math.max(
+    cessationDaysFor('yoke_walk', sex),
+    cessationDaysFor('atlas_stone_load', sex),
+    cessationDaysFor('deadlift', sex),
+  );
+  const squat = Math.max(cessationDaysFor('back_squat', sex), cessationDaysFor('front_squat', sex));
+  const log = Math.max(cessationDaysFor('log_press', sex), cessationDaysFor('farmers_walk_heavy', sex));
+  const tire = Math.max(cessationDaysFor('tire_flip', sex), cessationDaysFor('keg_toss', sex));
+  const sled = cessationDaysFor('sled_push_sprint', sex);
+  const maleNote = sex === 'male' ? ' (+1 д мужчинам к базе таблицы)' : '';
+  return `Cessation: йок/камень/тяга ${heavy}д, приседы ${squat}д, лог/фермер ${log}д, покрышка/броски ${tire}д, сани ${sled}д${maleNote}`;
+}
+
 export const OPENER_SINGLE_NOTE = 'Opener 90% 1×1 — репетиция старта (последняя неделя)';
 
 export function taperForWeekFromEnd(weekFromEnd: number): TaperWeekPlan {
@@ -181,7 +209,7 @@ export function buildTaperRationale(
   mode?: string,
   taperWeeks = 0,
   dateTaperPlanned = true,
-  opts?: { volatilityWarning?: string },
+  opts?: { volatilityWarning?: string; sex?: 'male' | 'female' | string },
 ): string[] {
   const lines: string[] = [];
   const pushVolatility = () => {
@@ -197,7 +225,7 @@ export function buildTaperRationale(
   if (mode === 'weightlifting') {
     if (competitionDate && dateTaperPlanned) {
       lines.push('Тейпер ТА: 10-14 дн до старта, объём −30…−40%, интенсивность 88-92% (Pritchard/IWF)');
-      lines.push('Cessation ТА: тяжёлая классика/приседы — за 4 дня; W-1 объём ×0.60, вес ×0.90 (WL_TAPER)');
+      lines.push(taperCessationSummary(opts?.sex));
     } else if (weeks >= 8 && taperWeeks > 0) {
       lines.push(
         taperWeeks >= 2
@@ -210,7 +238,7 @@ export function buildTaperRationale(
   }
   if (competitionDate && dateTaperPlanned) {
     lines.push(`Taper Winwood: step 8.6д, vol -45.5% (−12.9%), cess 3.9д — последняя нед intensity 50%`);
-    lines.push(`Cessation: йок/камень/тяга 7д, лог/фермер 5д, покрышка/броски 4д, сани 3д`);
+    lines.push(strongmanCessationSummary(opts?.sex));
   } else if (weeks >= 8 && taperWeeks > 0) {
     lines.push(
       taperWeeks >= 2

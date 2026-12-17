@@ -146,4 +146,17 @@ describe('PlanView: правки упражнений и сетов реальн
     expect(smBlock).toContain('<StrengthSmEventPlaybookCard defaultOpen={false} />');
     expect(smBlock).toContain('<StrengthSmCuePackCard defaultOpen={false} />');
   });
+
+  it('волна 8: plan-coach и log-progress смонтированы (свёрнуты), строки-якоря экспорта сохранены', () => {
+    expect(CTOR).toContain("import { StrengthPlanCoachCard } from './StrengthPlanCoachCard'");
+    expect(CTOR).toContain('data-ss="plan-coach-host"');
+    expect(CTOR).toContain('<StrengthPlanCoachCard plan={plan}');
+    expect(CTOR).toContain('defaultOpen={false} />');
+    expect(VIEW).toContain("import { StrengthLogProgressCard } from './StrengthLogProgressCard'");
+    expect(VIEW).toContain(
+      '<StrengthLogProgressCard plan={plan} onOpenRunner={() => setRunnerOpen(true)} defaultOpen={false} />',
+    );
+    // Строка-якорь source-guard'а экспорта не должна меняться.
+    expect(VIEW).toContain('<StrengthTrendsCard plan={plan} />');
+  });
 });
