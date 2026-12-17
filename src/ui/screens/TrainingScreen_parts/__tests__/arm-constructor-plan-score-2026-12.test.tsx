@@ -2,20 +2,31 @@
  * arm-constructor-plan-score-2026-12.test.tsx — wave 6:
  *  - оценка качества/безопасности ARM-плана (`scoreArmPlan`) реально показана
  *    в конструкторе (`data-arm="plan-score"`) с грейдом, сводкой и оговоркой об эвристике;
- *  - WAF-карточка старта показывает `approxNote` (Para/70+) и `eligibilityNote` (<14),
- *    а не только категорию/вес.
+ *  - WAF-карточка старта показывает `approxNote` (женщины 60+/70+ — не выделены в WAF 2026)
+ *    и `eligibilityNote` (<14), а не только категорию/вес.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
+
+const linkState = vi.hoisted(() => ({
+  linked: { profile: {} as any, labAnalysis: null as any },
+}));
+
+vi.mock('../../../../core/data-link', async (importOriginal) => {
+  const actual: any = await importOriginal();
+  return { ...actual, useDataLink: () => linkState.linked };
+});
+
 import { ArmAutoConstructor } from '../ArmAutoConstructor';
 
 const SRC = fs.readFileSync(path.resolve(__dirname, '..', 'ArmAutoConstructor.tsx'), 'utf8');
 
 beforeEach(() => {
   localStorage.clear();
+  linkState.linked = { profile: {}, labAnalysis: null } as any;
 });
 
 describe('ARM wave 6: оценка качества плана (scoreArmPlan)', () => {
@@ -68,15 +79,24 @@ describe('ARM wave 6: WAF-карточка старта — approxNote/eligibili
     return container;
   }
 
-  it('70+ показывает approxNote (упрощённая сетка, не официальный WAF)', () => {
+  it('женщина 60+ показывает approxNote (в правилах WAF 2026 женские 60+/70+ не выделены)', () => {
+    linkState.linked = { profile: { personal: { sex: 'female' } }, labAnalysis: null } as any;
+    openAthlete();
+    fireEvent.change(screen.getByPlaceholderText('84'), { target: { value: '65' } });
+    fireEvent.change(screen.getByPlaceholderText('30'), { target: { value: '65' } });
+    const note = document.querySelector('[data-arm="waf-approx-note"]') as HTMLElement | null;
+    expect(note, 'approxNote WAF').not.toBeNull();
+    expect(note!.textContent).toMatch(/не выделены/i);
+    expect(note!.textContent).toContain('60+/70+');
+    expect(note!.textContent).toMatch(/уточните у организаторов/i);
+  });
+
+  it('мужчина 70+ — официальный Open WAF 2026, без approxNote', () => {
     openAthlete();
     fireEvent.change(screen.getByPlaceholderText('84'), { target: { value: '80' } });
     fireEvent.change(screen.getByPlaceholderText('30'), { target: { value: '72' } });
-    const note = document.querySelector('[data-arm="waf-approx-note"]') as HTMLElement | null;
-    expect(note, 'approxNote WAF').not.toBeNull();
-    expect(note!.textContent).toMatch(/упрощ/i);
-    expect(note!.textContent).toContain('70+');
-    expect(note!.textContent).toMatch(/не официальн/i);
+    expect(document.querySelector('[data-arm="waf-approx-note"]')).toBeNull();
+    expect(document.body.textContent || '').toContain('кат. Open');
   });
 
   it('возраст <14 показывает eligibilityNote, а обычная сетка — без approxNote', () => {

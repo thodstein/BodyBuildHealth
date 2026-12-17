@@ -148,16 +148,27 @@ describe('arm-pro-integration (A–J сквозной)', () => {
     expect(lift.attempts?.attempts).toEqual([90, 96, 102]);
     expect(lift.attempts?.wrPct).toBeCloseTo((100 / 130.5) * 100, 0);
   });
-  it('WAF 70+/Para/<14: approxNote и eligibilityNote попадают в wafLine и сводку', () => {
+  it('WAF 2026: мужчины 70+ и Para — официальные; женщины 60+/70+ и <14 — честные пометки', () => {
+    // Мужчины 70+ — официально Open (WAF 2026, 1.3): без approxNote.
     const pro70 = applyArmPro({ ...BASE, bodyWeightKg: 80, ageYears: 72, arm: 'both', sex: 'male' } as any);
-    expect(pro70.wafLine).toMatch(/упрощ/i);
-    expect(pro70.wafLine).toMatch(/70\+/);
-    expect(pro70.wafLine).toMatch(/не официальн/i);
-    expect(pro70.rationale.join(' ')).toMatch(/упрощ/i);
+    expect(pro70.wafLine).toMatch(/WAF ssgrandmaster70/);
+    expect(pro70.wafLine).toMatch(/кат\. Open/);
+    expect(pro70.wafLine).not.toMatch(/упрощ/i);
+    expect(pro70.rationale.join(' ')).not.toMatch(/упрощ/i);
     const sum70 = buildArmProSummary({ ...BASE, bodyWeightKg: 80, ageYears: 72, arm: 'both', sex: 'male' } as any);
-    expect(sum70.waf?.simplified).toBe(true);
-    expect(sum70.waf?.approxNote).toMatch(/70\+/);
+    expect(sum70.waf?.simplified).toBe(false);
+    expect(sum70.waf?.approxNote).toBeNull();
 
+    // Женские 60+/70+ в правилах WAF 2026 не выделены → approxNote попадает в wafLine и сводку.
+    const proW60 = applyArmPro({ ...BASE, bodyWeightKg: 65, ageYears: 65, arm: 'both', sex: 'female' } as any);
+    expect(proW60.wafLine).toMatch(/не выделены/i);
+    expect(proW60.wafLine).toMatch(/60\+\/70\+/);
+    expect(proW60.rationale.join(' ')).toMatch(/не выделены/i);
+    const sumW60 = buildArmProSummary({ ...BASE, bodyWeightKg: 65, ageYears: 65, arm: 'both', sex: 'female' } as any);
+    expect(sumW60.waf?.simplified).toBe(true);
+    expect(sumW60.waf?.approxNote).toMatch(/60\+\/70\+/);
+
+    // Para PID — официальная сетка 2026 (simplified=false, approxNote=null).
     const proPara = applyArmPro({
       ...BASE,
       bodyWeightKg: 70,
@@ -166,8 +177,9 @@ describe('arm-pro-integration (A–J сквозной)', () => {
       sex: 'male',
       paraClass: 'PID',
     } as any);
-    expect(proPara.wafLine).toMatch(/Para PID/);
-    expect(proPara.wafLine).toMatch(/упрощ/i);
+    expect(proPara.wafLine).toMatch(/WAF senior/);
+    expect(proPara.wafLine).toMatch(/кат\. 75/);
+    expect(proPara.wafLine).not.toMatch(/упрощ/i);
     const sumPara = buildArmProSummary({
       ...BASE,
       bodyWeightKg: 70,
@@ -176,8 +188,8 @@ describe('arm-pro-integration (A–J сквозной)', () => {
       sex: 'male',
       paraClass: 'PID',
     } as any);
-    expect(sumPara.waf?.simplified).toBe(true);
-    expect(sumPara.waf?.approxNote).toMatch(/Para PID/);
+    expect(sumPara.waf?.simplified).toBe(false);
+    expect(sumPara.waf?.approxNote).toBeNull();
 
     const proYoung = applyArmPro({ ...BASE, bodyWeightKg: 80, ageYears: 12, arm: 'both', sex: 'male' } as any);
     expect(proYoung.wafLine).toMatch(/зачётной категории нет/i);

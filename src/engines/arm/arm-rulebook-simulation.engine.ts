@@ -1,5 +1,5 @@
 import {
-  WAF_2025_SNAPSHOT,
+  WAF_2026_SNAPSHOT,
   type ArmliftingAttemptMode,
   type ImplementProtocol,
   type RulebookSnapshot,
@@ -122,7 +122,8 @@ function generateUnlimitedWeights(input: ArmAttemptStrategyInput): number[] | nu
   const step = input.stepKg === undefined ? 2.5 : input.stepKg;
   if (start === null) return null;
   if (target !== null && target < start) return null;
-  if (input.attemptCount !== undefined && (!Number.isInteger(input.attemptCount) || input.attemptCount <= 0)) return null;
+  if (input.attemptCount !== undefined && (!Number.isInteger(input.attemptCount) || input.attemptCount <= 0))
+    return null;
   if (input.attemptCount !== undefined && target !== null) return null;
 
   const count = input.attemptCount ?? (target === null ? 0 : Math.floor((target - start) / step) + 1);
@@ -184,7 +185,8 @@ export function buildAttemptStrategy(
       if (weightsKg === null) errors.push('All supplied weights must be positive finite numbers.');
     } else {
       weightsKg = generateUnlimitedWeights(input);
-      if (weightsKg === null) errors.push('Unlimited strategy needs positive weights, or a start weight with a target or count.');
+      if (weightsKg === null)
+        errors.push('Unlimited strategy needs positive weights, or a start weight with a target or count.');
     }
     if (policy.weightOrder === 'not_specified') warnings.push('Weight order is not specified for this event example.');
   } else {
@@ -192,7 +194,10 @@ export function buildAttemptStrategy(
     weightsKg = generatedWeights;
     const maxAttempts = typeof policy.maxAttempts === 'number' ? policy.maxAttempts : 3;
     if (generatedWeights === null) errors.push('Three-attempt strategy needs three increasing positive weights.');
-    else if (generatedWeights.length !== maxAttempts || generatedWeights.some((weight, index) => index > 0 && weight <= generatedWeights[index - 1])) {
+    else if (
+      generatedWeights.length !== maxAttempts ||
+      generatedWeights.some((weight, index) => index > 0 && weight <= generatedWeights[index - 1])
+    ) {
       errors.push('Three-attempt strategy must contain exactly three strictly increasing weights.');
     }
   }
@@ -245,9 +250,16 @@ export function simulateImplementProtocol(
   const policy = protocol.attemptPolicy;
   const warnings: string[] = [];
   if (!protocol.verified) return simulationInvalid(protocol, [], ['Protocol is not verified.']);
-  if (!Number.isInteger(attempts.length) || attempts.length < 0) return simulationInvalid(protocol, [], ['Attempts must be a finite list.']);
+  if (!Number.isInteger(attempts.length) || attempts.length < 0)
+    return simulationInvalid(protocol, [], ['Attempts must be a finite list.']);
   if (typeof policy.maxAttempts === 'number' && attempts.length > policy.maxAttempts) {
-    return simulationInvalid(protocol, [], [`Protocol allows at most ${policy.maxAttempts} attempts.`], [], attempts.length);
+    return simulationInvalid(
+      protocol,
+      [],
+      [`Protocol allows at most ${policy.maxAttempts} attempts.`],
+      [],
+      attempts.length,
+    );
   }
 
   const results: ArmImplementAttemptResult[] = [];
@@ -264,7 +276,12 @@ export function simulateImplementProtocol(
       invalidReason = `Attempt ${index + 1} has an invalid weight.`;
       break;
     }
-    if (attempt.durationSeconds !== undefined && (!Number.isFinite(attempt.durationSeconds) || attempt.durationSeconds < 0 || attempt.durationSeconds > policy.timeLimitSeconds)) {
+    if (
+      attempt.durationSeconds !== undefined &&
+      (!Number.isFinite(attempt.durationSeconds) ||
+        attempt.durationSeconds < 0 ||
+        attempt.durationSeconds > policy.timeLimitSeconds)
+    ) {
       invalidReason = `Attempt ${index + 1} exceeds the ${policy.timeLimitSeconds}-second limit or has an invalid duration.`;
       break;
     }
@@ -291,9 +308,8 @@ export function simulateImplementProtocol(
   }
 
   const ignoredAttempts = Math.max(0, attempts.length - results.length);
-  const expectedAttempts: number | null = policy.mode === 'three_increasing_weights' && typeof policy.maxAttempts === 'number'
-    ? policy.maxAttempts
-    : null;
+  const expectedAttempts: number | null =
+    policy.mode === 'three_increasing_weights' && typeof policy.maxAttempts === 'number' ? policy.maxAttempts : null;
   const hasMiss = results.some((attempt) => !attempt.success);
   const status: ArmImplementSimulationStatus = terminated
     ? 'eliminated'
@@ -331,7 +347,7 @@ function bracketRules(snapshot: RulebookSnapshot): WafBracketRules | null {
 export function simulateWafBracket(
   entrants: readonly WafBracketEntrant[],
   matches: readonly WafBracketMatch[],
-  snapshot: RulebookSnapshot = WAF_2025_SNAPSHOT,
+  snapshot: RulebookSnapshot = WAF_2026_SNAPSHOT,
 ): WafBracketSimulationResult {
   const rules = bracketRules(snapshot);
   const errors: string[] = [];
@@ -389,11 +405,15 @@ export function simulateWafBracket(
       continue;
     }
     if (match.round === 1 && left.country && right.country && left.country === right.country) {
-      warnings.push(`First-round same-country pairing avoided if possible but ${left.country} is paired with ${right.country}.`);
+      warnings.push(
+        `First-round same-country pairing avoided if possible but ${left.country} is paired with ${right.country}.`,
+      );
     }
     const key = pairKey(match.leftId, match.rightId);
     if (seenPairs.has(key) && match.bracket !== 'place_standing') {
-      warnings.push(`Rematch between ${match.leftId} and ${match.rightId} is allowed only as an explicit place-standing match in the cited rules.`);
+      warnings.push(
+        `Rematch between ${match.leftId} and ${match.rightId} is allowed only as an explicit place-standing match in the cited rules.`,
+      );
     }
     seenPairs.add(key);
 

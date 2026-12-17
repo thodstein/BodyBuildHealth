@@ -205,6 +205,18 @@ export function rankArmSplits(input: ArmSelectorInput): ArmRankedPattern[] {
           score -= 5;
           warnings.push('хват-сплит при armwrestling');
         }
+      } else if (p.id.includes('armlifting')) {
+        if (discipline === 'armlifting') {
+          score += 12;
+          rationale.push('армлифтинг-сплит для армлифтинга');
+        } else if (discipline === 'armwrestling') {
+          score -= 5;
+          warnings.push('армлифтинг-сплит при armwrestling');
+        }
+      }
+      if (goal === 'peaking' && p.id.includes('peaking')) {
+        score += 8;
+        rationale.push('пик-сплит под goal peaking');
       }
     } else if (goal === 'hypertrophy') {
       if (p.id.includes('arm_3') || p.id.includes('arm_4')) {
@@ -230,28 +242,49 @@ export function rankArmSplits(input: ArmSelectorInput): ArmRankedPattern[] {
         rationale.push('toproll → пронация/хват есть');
       }
     } else if (technique === 'press') {
-      // 26.10.2026: тега 'SidePress' в сплитах нет (боковое живёт в 'Support' и
-      // TableHeavy) — условие держалось только на ветке 'Support'.
+      // 26.10.2026: тега 'SidePress' не было в сплитах — боковое живёт и в Support/TableHeavy;
+      // с новой библиотекой SidePress-тег тоже учитывается.
       if (
         p.schedule.some(
-          (s) => s.sessionTag === 'Support' || s.sessionTag === 'TableHeavy' || s.sessionTag === 'TableTech',
+          (s) =>
+            s.sessionTag === 'Support' ||
+            s.sessionTag === 'TableHeavy' ||
+            s.sessionTag === 'TableTech' ||
+            s.sessionTag === 'SidePress',
         )
       ) {
         score += 8;
         rationale.push('press → боковое есть');
       }
     }
+    // Акцентные сплиты (hook/toproll/press): при несовпадающей технике не должны
+    // вытеснять универсальный сплит — акцент оправдан под выбранную технику.
+    const accent = p.id.includes('_hook_')
+      ? 'hook'
+      : p.id.includes('_toproll_')
+        ? 'toproll'
+        : p.id.includes('_press_')
+          ? 'press'
+          : null;
+    if (accent && technique !== accent) {
+      score -= 12;
+      warnings.push(`акцент сплита ${accent} ≠ техника ${technique}`);
+    }
 
     // discipline
-    if (discipline === 'armwrestling' && p.id.startsWith('grip_')) {
+    if (discipline === 'armwrestling' && (p.id.startsWith('grip_') || p.id.includes('armlifting'))) {
       score -= 10;
-      warnings.push('grip-сплит не для армрестлинга');
+      warnings.push(
+        p.id.startsWith('grip_')
+          ? 'grip-сплит не для армрестлинга'
+          : 'армлифтинг/гибрид-сплит не для чистого армрестлинга',
+      );
     }
     if (discipline === 'armlifting' && p.id.startsWith('arm_2')) {
       score -= 5;
       warnings.push('стол-сплит не для армлифтинга');
     }
-    if (discipline === 'hybrid' && p.id === 'hybrid_4_arm_pl') {
+    if (discipline === 'hybrid' && p.id.includes('hybrid')) {
       score += 12;
       rationale.push('гибрид-сплит');
     }
@@ -322,7 +355,7 @@ export function rankArmSplits(input: ArmSelectorInput): ArmRankedPattern[] {
         score -= 12;
         warnings.push('нет стола, но сплит требует стол');
       }
-      if (!hasGrip && p.id.startsWith('grip_')) {
+      if (!hasGrip && (p.id.startsWith('grip_') || p.id.includes('armlifting'))) {
         score -= 12;
         warnings.push('нет хвата-оборудования');
       }
@@ -337,8 +370,8 @@ export function rankArmSplits(input: ArmSelectorInput): ArmRankedPattern[] {
           score -= 20;
           warnings.push(`травма ${im} — сплит нагружает`);
         }
-        // 26.10.2026: 'SidePress' не существует как тег сплита — штраф был недостижим.
-        // Боковое давление входит в TAG_MUSCLES_ARM тегов Support/TableHeavy.
+        // 26.10.2026: 'SidePress' не было как тега сплита — штраф был недостижим.
+        // Теперь SidePress/Support/TableHeavy несут side_pressure в TAG_MUSCLES_ARM.
         if (
           im === 'side_pressure' &&
           p.schedule.some((s) => (TAG_MUSCLES_ARM[s.sessionTag || ''] || []).includes('side_pressure'))
@@ -349,8 +382,8 @@ export function rankArmSplits(input: ArmSelectorInput): ArmRankedPattern[] {
       }
     }
 
-    // specialization: FullArm не дефолт
-    if (input.specialization && p.id === 'arm_2_table_support') {
+    // specialization: FullArm/2× не дефолт
+    if (input.specialization && (p.id === 'arm_2_table_support' || p.id === 'arm_2_maintenance')) {
       score -= 6;
       warnings.push('специализация → 2× недостаточно');
     }

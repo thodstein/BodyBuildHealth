@@ -30,6 +30,7 @@ export {
   ARM_RULEBOOK_REGISTRY,
   ARMLIFTING_USA_2026_SNAPSHOT,
   WAF_2025_SNAPSHOT,
+  WAF_2026_SNAPSHOT,
   createRulebookRegistry,
   getImplementProtocol,
   getImplementProtocolFor,
@@ -121,3 +122,6 @@ export * from './arm-plan-score.engine';
 // Волна 7 (ARM planner): калибровка MEV по факту + адаптивный тейпер
 export * from './arm-mev-calibration.engine';
 export * from './arm-adaptive-taper.engine';
+// Волна 8 (контент-паритет с ББ-авто): автокоуч + PED-методология ARM
+export * from './arm-autocoach.engine';
+export * from './arm-ped-methodology';

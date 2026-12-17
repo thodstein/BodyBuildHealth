@@ -56,6 +56,15 @@ describe('ArmRulebookPanel — армлифтинг', () => {
 });
 
 describe('ArmRulebookPanel — армрестлинг', () => {
+  it('заголовок и пустое состояние ссылаются на снапшот WAF 2026, без устаревшей метки WAF 2025', () => {
+    const { container } = wrist();
+    const sec = container.querySelector("[data-arm='rulebook-waf']")!;
+    expect(sec.textContent).toContain('WAF 2026');
+    expect(sec.textContent).toContain('по снапшоту WAF 2026');
+    expect(sec.textContent).not.toContain('WAF 2025');
+    expect(container.textContent || '').not.toContain('WAF 2025');
+  });
+
   it('без веса/возраста — честная подсказка вместо выдуманной категории', () => {
     const { container } = wrist();
     const sec = container.querySelector("[data-arm='rulebook-waf']")!;

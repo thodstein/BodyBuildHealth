@@ -1,5 +1,5 @@
 import {
-  WAF_2025_SNAPSHOT,
+  WAF_2026_SNAPSHOT,
   type ArmSex,
   type ArmSide,
   type RulebookSnapshot,
@@ -114,6 +114,27 @@ function preferredCategory(
   return candidates.find((category) => category.ageGroup === ageGroup) ?? candidates[0];
 }
 
+/**
+ * 1.4.7: Sub-Junior 15 — только свой зачёт; Junior 18 — свой зачёт или Seniors
+ * (Youth 23 нельзя); Youth 23 — свой зачёт или Seniors; Masters/Grand/Senior Grand/
+ * Super Senior Grand — только свой возрастной зачёт или Seniors; Para — только Para-классы.
+ */
+function multiEntryAllowed(
+  entry: WafTournamentEntry,
+  ageGroup: WafAgeGroup | null,
+  category: WafCategoryRule,
+): boolean {
+  const paraClass = entry.paraClass ?? 'none';
+  if (paraClass !== 'none') return category.paraClass === paraClass;
+  if (ageGroup === null) return false;
+  if (ageGroup === 'sub_junior_15') return category.ageGroup === ageGroup;
+  if (ageGroup === 'junior_18' || ageGroup === 'youth_23') {
+    return category.ageGroup === ageGroup || category.ageGroup === 'senior';
+  }
+  if (ageGroup === 'senior') return category.ageGroup === 'senior';
+  return category.ageGroup === ageGroup || category.ageGroup === 'senior';
+}
+
 function weightClassFor(category: WafCategoryRule, sex: ArmSex, weightKg: number): WafWeightClass | null {
   const classes = category.weightClassesBySex[sex] ?? [];
   return (
@@ -123,12 +144,7 @@ function weightClassFor(category: WafCategoryRule, sex: ArmSex, weightKg: number
   );
 }
 
-function addCheck(
-  checks: WafEligibilityCheck[],
-  id: string,
-  status: WafEligibilityCheckStatus,
-  detail: string,
-): void {
+function addCheck(checks: WafEligibilityCheck[], id: string, status: WafEligibilityCheckStatus, detail: string): void {
   checks.push({ id, status, detail });
 }
 
@@ -158,7 +174,7 @@ function resultFor(
 export function evaluateWafEligibility(
   entry: WafTournamentEntry,
   context: WafEligibilityContext,
-  snapshot: RulebookSnapshot = WAF_2025_SNAPSHOT,
+  snapshot: RulebookSnapshot = WAF_2026_SNAPSHOT,
 ): WafEligibilityResult {
   const checks: WafEligibilityCheck[] = [];
   if (snapshot.rules.kind !== 'waf') {
@@ -167,34 +183,63 @@ export function evaluateWafEligibility(
   }
 
   if (entry.id.trim().length === 0) addCheck(checks, 'entry_id', 'fail', 'A non-empty entry id is required.');
-  if (!isPositiveFinite(entry.bodyWeightKg)) addCheck(checks, 'entry_body_weight', 'fail', 'Body weight must be a positive finite number.');
-  if (!['left', 'right'].includes(entry.arm)) addCheck(checks, 'entry_arm', 'fail', 'The entry must specify left or right.');
+  if (!isPositiveFinite(entry.bodyWeightKg))
+    addCheck(checks, 'entry_body_weight', 'fail', 'Body weight must be a positive finite number.');
+  if (!['left', 'right'].includes(entry.arm))
+    addCheck(checks, 'entry_arm', 'fail', 'The entry must specify left or right.');
 
   const ageGroup = ageGroupFor(entry.ageYears);
-  if (ageGroup === null) addCheck(checks, 'entry_age', 'fail', 'The entry age is outside the represented WAF age categories.');
+  if (ageGroup === null)
+    addCheck(checks, 'entry_age', 'fail', 'The entry age is outside the represented WAF age categories.');
 
-  const candidates = ageGroup === null
-    ? []
-    : snapshot.rules.categories.filter((category) => categoryMatchesEntry(entry, ageGroup, category));
+  const candidates =
+    ageGroup === null
+      ? []
+      : snapshot.rules.categories.filter((category) => categoryMatchesEntry(entry, ageGroup, category));
   let selectedCategory: WafCategoryRule | null = null;
   if (entry.requestedCategoryId) {
     selectedCategory = snapshot.rules.categories.find((category) => category.id === entry.requestedCategoryId) ?? null;
     if (!selectedCategory) {
-      addCheck(checks, 'requested_category', 'fail', `Requested category ${entry.requestedCategoryId} is not present in the snapshot.`);
+      addCheck(
+        checks,
+        'requested_category',
+        'fail',
+        `Requested category ${entry.requestedCategoryId} is not present in the snapshot.`,
+      );
     } else if (!categoryMatchesEntry(entry, ageGroup, selectedCategory)) {
-      addCheck(checks, 'requested_category', 'fail', `Requested category ${selectedCategory.id} does not match sex, age, or para class.`);
+      addCheck(
+        checks,
+        'requested_category',
+        'fail',
+        `Requested category ${selectedCategory.id} does not match sex, age, or para class.`,
+      );
     }
   } else {
     selectedCategory = preferredCategory(candidates, ageGroup, entry.paraClass ?? 'none');
-    if (!selectedCategory) addCheck(checks, 'category', 'fail', 'No matching WAF category is represented in the snapshot.');
+    if (!selectedCategory)
+      addCheck(checks, 'category', 'fail', 'No matching WAF category is represented in the snapshot.');
   }
 
-  const eligibleCategories = entry.requestedCategoryId && selectedCategory && categoryMatchesEntry(entry, ageGroup, selectedCategory)
-    ? [selectedCategory]
-    : candidates;
+  const eligibleCategories =
+    entry.requestedCategoryId && selectedCategory && categoryMatchesEntry(entry, ageGroup, selectedCategory)
+      ? [selectedCategory]
+      : candidates;
+
+  if (selectedCategory && snapshot.rules.multiEntryRules) {
+    const allowed = multiEntryAllowed(entry, ageGroup, selectedCategory);
+    addCheck(
+      checks,
+      'multi_entry',
+      allowed ? 'pass' : 'fail',
+      allowed
+        ? 'Multiple-entry rule 1.4.7 allows the selected category.'
+        : 'Multiple-entry rule 1.4.7 does not allow the selected category.',
+    );
+  }
 
   const competitionAt = parseIso(context.competitionAtIso);
-  if (competitionAt === null) addCheck(checks, 'competition_time', 'fail', 'Competition time must be a valid ISO date.');
+  if (competitionAt === null)
+    addCheck(checks, 'competition_time', 'fail', 'Competition time must be a valid ISO date.');
 
   let weighInHoursBefore: number | null = null;
   let measuredWeightKg = entry.bodyWeightKg;
@@ -208,7 +253,12 @@ export function evaluateWafEligibility(
     if (weighInAt === null) {
       addCheck(checks, 'weigh_in_time', 'fail', 'Weigh-in time must be a valid ISO date.');
     } else if (competitionAt === null) {
-      addCheck(checks, 'weigh_in_window', 'fail', 'Weigh-in window cannot be checked without a valid competition time.');
+      addCheck(
+        checks,
+        'weigh_in_window',
+        'fail',
+        'Weigh-in window cannot be checked without a valid competition time.',
+      );
     } else {
       weighInHoursBefore = (competitionAt - weighInAt) / HOUR_MS;
       const min = snapshot.rules.weighIn.windowHoursBeforeCompetition.min;
@@ -216,7 +266,12 @@ export function evaluateWafEligibility(
       if (weighInHoursBefore < min || weighInHoursBefore > max) {
         addCheck(checks, 'weigh_in_window', 'fail', `Weigh-in must be ${min}–${max} hours before competition.`);
       } else {
-        addCheck(checks, 'weigh_in_window', 'pass', `Weigh-in is ${weighInHoursBefore.toFixed(2)} hours before competition.`);
+        addCheck(
+          checks,
+          'weigh_in_window',
+          'pass',
+          `Weigh-in is ${weighInHoursBefore.toFixed(2)} hours before competition.`,
+        );
       }
     }
     if (isPositiveFinite(context.weighIn.bodyWeightKg)) {
@@ -224,15 +279,17 @@ export function evaluateWafEligibility(
     } else {
       addCheck(checks, 'weigh_in_body_weight', 'fail', 'Weigh-in body weight must be a positive finite number.');
     }
-    if (context.weighIn.approvedScale === true) addCheck(checks, 'approved_scale', 'pass', 'Weigh-in scale is marked approved.');
-    else if (context.weighIn.approvedScale === false) addCheck(checks, 'approved_scale', 'fail', 'WAF requires an approved scale.');
+    if (context.weighIn.approvedScale === true)
+      addCheck(checks, 'approved_scale', 'pass', 'Weigh-in scale is marked approved.');
+    else if (context.weighIn.approvedScale === false)
+      addCheck(checks, 'approved_scale', 'fail', 'WAF requires an approved scale.');
     else addCheck(checks, 'approved_scale', 'review', 'Approved scale status is unknown.');
     if (context.weighIn.clothingKg === snapshot.rules.weighIn.clothingAllowanceKg) {
       addCheck(checks, 'clothing_allowance', 'pass', 'Clothing allowance is zero as required.');
     } else if (context.weighIn.clothingKg === undefined) {
       addCheck(checks, 'clothing_allowance', 'review', 'Clothing allowance is unknown.');
     } else {
-      addCheck(checks, 'clothing_allowance', 'fail', 'WAF 2025 allows no clothing allowance.');
+      addCheck(checks, 'clothing_allowance', 'fail', `WAF ${snapshot.version} allows no clothing allowance.`);
     }
     if (context.weighIn.artificialLimbsIncluded === snapshot.rules.weighIn.artificialLimbsIncludedRequired) {
       addCheck(checks, 'artificial_limbs', 'pass', 'Artificial-limb inclusion is recorded.');
@@ -261,7 +318,7 @@ export function evaluateWafEligibility(
 export function evaluateWafEntries(
   entries: readonly WafTournamentEntry[],
   context: WafEligibilityContext,
-  snapshot: RulebookSnapshot = WAF_2025_SNAPSHOT,
+  snapshot: RulebookSnapshot = WAF_2026_SNAPSHOT,
 ): WafEligibilityResult[] {
   return entries.map((entry) => evaluateWafEligibility(entry, context, snapshot));
 }

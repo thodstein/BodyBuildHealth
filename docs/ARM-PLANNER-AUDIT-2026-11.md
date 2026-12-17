@@ -1391,3 +1391,116 @@ contest-prep, BFR) осознанно не копируется.
   на remount/событии плана; React `act(...)`/jsdom `navigation` предупреждения в
   legacy-тестах (прогоны зелёные); `views`/`planStartWeek` без даты старта —
   повторный replan идёт с недели 1 с честной подсказкой (`replan-hint`).
+
+
+## 19. Волна 8 «контент-паритет с ББ-авто»: WAF 2026 (официальные правила), автокоуч, сплиты 8→20, PED-методология, JSON-импорт (2026-12-17)
+
+Волна 7 закоммичена `7ac3c93b0`. Волна 8 сделана после исследования
+(`docs/ARM-WAF-2026-RESEARCH-2026-12.md`) и **не закоммичена** (коммит не
+запрашивался); изменения в рабочем дереве, чужой WIP не тронут.
+
+### 19.1. Что сделано
+
+- **WAF 2026 — официальные правила** (PDF WAF Rules & Regulations version 2026,
+  `waf-armwrestling.com/wp-content/uploads/2026/10/2026-WAF-Rules.pdf`, разделы
+  1.3–1.5, 2.1–2.3, страницы 3–6):
+  - `arm-waf.engine.ts`: официальные сетки (Senior M11/F8, Master 40+ M7/F4,
+    Grand 50+ M5/F4, Senior Grand 60+ M5 — только мужчины, Super Senior Grand
+    70+ Men **Open** — официально, Sub-Junior 14–15 M/F по 7 с `70+`, Junior 16–18
+    M9/F7, Youth 23 = Senior); Para PID/PIU/PIDH/PIUH/VI/HI/CPD/CPU (взрослые и
+    Junior 23; исправлены CPU `60/70/80/+80` и CPU women Open, CPD `55/65/+65`);
+    официальные метки `+110/+90/+100/+70/70+`; `WAF_RULES_2026_SOURCE`,
+    `WAF_WEIGH_IN_WINDOW_HOURS = 24..30`, `wafMultiEntryNote` (1.4.7) +
+    `WafStartCard.multiEntryNote`; `simplified/approxNote` только для не
+    определённых правилами женских 60+/70+, женских PIDH/CPD (→ Open с пометкой) и
+    не перечисленных Para Junior 23; неизвестный `para` → `'none'` (не бросает).
+  - `arm-rulebook.ts`: `WAF_2026_SNAPSHOT` (`waf-2026`, `WAF_2026_RULES`:
+    категории с `+`-метками, age rules по календарному году, weigh-in
+    `maxWeightClassJump: 1`, `multiEntryRules` 1.4.7; limitations честно
+    перечисляют не определённые женские категории 60+/70+, PIDH, CPD), реестр
+    `[waf-2026, waf-2025, armlifting-usa-2026-examples]` (2025 сохранён).
+  - `arm-rulebook-eligibility.engine.ts`: дефолтный снапшот — 2026; опциональная
+    проверка `multi_entry`; `arm-rulebook-simulation.engine.ts`: дефолт 2026;
+    `index.ts` экспортирует `WAF_2026_SNAPSHOT`.
+  - UI: панель правил — заголовок/empty-state «WAF 2026»; в WAF-карточке
+    конструктора выводится `multiEntryNote` (`data-arm="waf-multi-entry"`);
+    стартовая карточка WAF больше не помечает Para и 70+ как «упрощённые».
+- **Автокоуч ARM** (`arm-autocoach.engine.ts`): `ARM_AUTOCOACH_SECTIONS` (6:
+  technique/deload/table/risk/recovery/meet), `ARM_AUTOCOACH_TIPS` (31 подсказка,
+  `source` + уровень `practice|review|cohort|systematic_review|cross_sectional`);
+  риск-образование с PubMed: 33996446 (обзор травм), 35528993 (систематический
+  обзор, LOE 4), 29309719 (когорта 9/93, спиральные переломы дистальной трети,
+  13.6 нед), 41696553 (поперечное, n=17, ротаторы плеча 64%/66%); взвешивание
+  WAF 2026 (окно 24–30 ч, ноль веса, +1 класс), deload (4-я/50+ 3-я/пик — своя
+  карта), table-time; `buildArmAutocoach` приоритизирует по readiness/ACWR/
+  armlifting/focus/level (prototype-ключи `focus` защищены); числа — только из
+  существующих ARM-движков, остальное «практика».
+  UI: сворачиваемая карточка `hook="autocoach"` «🎓 Автокоуч ARM» в
+  `arm-rulebook-panel.tsx` (секции, советы, `data-arm="autocoach-source"`,
+  honest note).
+- **Сплиты** (`arm-split-patterns.ts`, `arm-selector.engine.ts`): 8 → **20**
+  паттернов (+ PRO 6×, поддержание 2×, travel 1×, home-minimal 3×, женский базовый
+  4×, 40+ 3×, press-акцент, toproll-акцент, hook-акцент, армлифтинг 3×, гибрид
+  4×, пик/контест 3×); селектор учитывает armlifting/hybrid/peaking и accent-технику
+  (−12 за несовпадение акцента); тест-перебор: каждый паттерн собирается
+  `buildArmPlan`→`finalizeArmPlan` в 4-нед план, 20-паттерн матрицы зелёные.
+- **PED-методология** (`arm-ped-methodology.ts` + карточка `ped-methodology` в
+  PED-секции конструктора): `recommendArmPedMethodology` — секции tendon/
+  intensity/volume/monitoring/safety/schemes; переиспользует `adaptForPEDs`,
+  `PED_META`, `classifyPed`, кап билдера (tendonCap 1.5×, soft 0.4, clamp 1.7×);
+  неизвестный PED — предупреждение + явная строка «в билдере MRV-множитель
+  отключается (×1.00), значение выше — справочное»; `ARM_PED_HONESTY_DISCLAIMER`
+  (off-label, врач, WAF/WADA anti-doping); дозы не выдумываются.
+- **JSON-импорт плана** (`data-arm="import-json"`): файл ≤ 2 МБ (кап до
+  `JSON.parse`), `pattern` — объект, `weeks` — непустой массив объектов с
+  массивом `sessions`, каждая сессия — объект с массивом `exercises`; применяется
+  как built-план (reset правок/replan/стека/history, persist, шаг «План», честные
+  flash-ошибки); тесты на `[]`/`null`/`42`, `weeks:[null]`, `sessions:null`,
+  `exercises:null`, oversize.
+- **Правки reviewer волны 8**: женские PIDH/CPD → Open + `approxNote` (было —
+  мужская сетка без пометки), нормализация неизвестного `para`, `WAF_2026_SNAPSHOT`
+  в barrel, дефолт `simulateWafBracket` 2026, prototype-гард `focus` в автокоуче,
+  исправленная формулировка окна взвешивания и deload-каденции, строка про ×1.00
+  при неизвестном PED, панель правил «WAF 2026», ужесточённая валидация импорта,
+  тесты `waf-multi-entry`/`weeks:[null]`/панели.
+- **Документация**: `docs/ARM-WAF-2026-RESEARCH-2026-12.md` (исследование,
+  источники, ограничения), parity-док «Волна 8», этот §19.
+
+### 19.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `vitest src/engines/arm` | **147 файлов / 1978 тестов, 0 падений, EXIT=0** |
+| `vitest annual-training + pose-angles` | **8 / 143, EXIT=0** |
+| `vitest arm-* + apk-arm-pack + macrocycle-panel-*` | **53 файла / 499 тестов, EXIT=0** |
+| полный `npm run type-check` (волна 8 + фиксы) | **EXIT=0, 0 ошибок TS** (`arm_typecheck_w8b.log`) |
+| `npm run verify:apk-design` | OK |
+| `git diff --check` (ARM/docs) | 0 |
+| `npx prettier --check` изменённых файлов | OK |
+| reviewer волны 8 | **Fix first** (P2: женские PIDH/CPD без пометки; «WAF 2025» в панели при расчёте по 2026; JSON-импорт пропускал `weeks:[null]`; P3: prototype-`focus`, инвертированное окно взвешивания, barrel/симуляция, формулировки deload/PED) → всё исправлено фикс-воркерами (движки + UI) и покрыто тестами |
+| APK debug сборка | `npm run build:native` + `gradlew assembleDebug` → **BUILD SUCCESSFUL in 27s** (APK 137.6 МБ, 16:22:53) |
+| APK smoke (эмулятор `bbh_api36`, headless) | install `Success`, launch COLD 7.35 с; CDP (smoke10): ARM-конструктор → «4 Сплит и цикл» → «⚡ Собрать план»: **18 ex-why**; шаг «6 Веса и качество»: **8/8 карточек** (`plan-fact-card`, `plan-score` 63/100, `mev-calibration`, `weekly-report`, `corrective-block`, `plan-audit-card`, `adaptive-taper`, `gates`); шаг «Экспорт»: `export-json` = 1, **`import-json` = 1**, `export-xlsx` = 1; **0 JS-исключений**, logcat без FATAL/Uncaught/TypeError; эмулятор остановлен |
+| verifier волны 8 | **PASS функционально** (PARTIAL только из-за незаполненной строки `TBD_VERIFIER` — исправлено): скоуп 24 файла = заявленному, `git diff --check` 0, `verify:apk-design` OK, точечный vitest **14 файлов / 197 тестов**, логи 147/1978, 8/143, 53/499, type-check EXIT=0 (0 `error TS`), gradle `BUILD SUCCESSFUL in 27s`; code spot-check: WAF 2026 сетки/метки/approxNote/мульти-заявки, автокоуч (6 секций/31 подсказка, PMID/уровни, формулировки), PED (1.5/0.4/1.7 = билдер, ×1.00-клауза), 20 сплитов собираются, JSON-импорт (кап 2 МБ до parse, глубокая валидация), панель без «WAF 2025», нет raw hex/нативных контролов; доки сверены (мелкие неточности — счётчик тестов автокоуча 23, печатные страницы PDF — исправлены) |
+
+### 19.3. Остаток и риски (после волны 8)
+
+- **Вне ARM / не делалось**: wearable-синк, execution/SFR-профили упражнений (BB:
+  593 каталога + 104 SFR vs ARM 94 why), contest-prep вода/натрий/поза (осознанно
+  не переносим без источников), meet-day чек-лист в UI (в автокоуче секция meet
+  есть; отдельный экран — нет), gym/travel профили, библиотека готовых программ
+  с фильтрами (в ARM — сейв-варианты + сплиты/циклы), ленивый `xlsx` внутри
+  движка (в UI импорт ленивый), остаточные raw-hex/BB-контролы `MacrocyclePanel`
+  вне ARM-секции.
+- **Риски/ограничения**: WAF 2026 PDF — разделы 5.4 (Para-правила) и 8.5 (ремни) в
+  код не переносились; женские 60+/70+, PIDH и CPD в правилах не перечислены —
+  движок честно показывает Open/пометку; CPD — в PDF «(4)» при трёх границах
+  (взяты перечисленные); bracket-блок 2026-снапшота повторяет форму 2025 (не
+  перепроверялся по 2026 PDF — отмечено в limitations); автокоуч — практика/обзор,
+  РКИ по протоколам армрестлинга в PubMed не найдено (0 по запросу про силу хвата);
+  поисковики/Europe PMC/evidence_citation в сессии были недоступны (раскрыто в
+  research-доке); `SplitPatternDirection` из BB не содержит `armlifting` — новые
+  armlifting-паттерны помечены `direction: 'both'`, гейтинг — в селекторе;
+  `arm_4_press_triceps` назван «Press-акцент (боковое/жим)», т.к. в модели мышц
+  нет отдельного трицепса; импорт JSON не ставит `he_arm_plan_built_at` (как и
+  загрузка варианта).
+- **Коммит**: волна 8 не закоммичена (коммит не запрашивался).

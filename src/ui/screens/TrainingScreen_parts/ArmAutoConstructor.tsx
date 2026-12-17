@@ -118,6 +118,7 @@ import { scoreArmPlan } from '../../../engines/arm/arm-plan-score.engine';
 import { buildArmCorrectiveBlock, ARM_CORRECTIVE_PHASE_LABEL } from '../../../engines/arm/arm-corrective-block.engine';
 import { calibrateArmMevFromFact, ARM_MEV_CALIBRATION_LABEL } from '../../../engines/arm/arm-mev-calibration.engine';
 import { buildArmAdaptiveTaper } from '../../../engines/arm/arm-adaptive-taper.engine';
+import { recommendArmPedMethodology, ARM_PED_HONESTY_DISCLAIMER } from '../../../engines/arm/arm-ped-methodology';
 import { ArmTechniqueCard } from './ArmTechniqueCard';
 import { ArmGripCard } from './ArmGripCard';
 import { ArmHeatmap } from './ArmHeatmap';
@@ -1444,6 +1445,23 @@ export function ArmAutoConstructor() {
   const [pedDoses, setPedDoses] = useState<Record<string, number>>({});
   const [courseIntensity, setCourseIntensity] = useState<'mild' | 'moderate' | 'heavy'>('moderate');
   const [showPed, setShowPed] = useState(false);
+  // Wave 8: ARM-методика на курсе (off-label; практика/эвристика). Чистый движок,
+  // ошибки не роняют шаг — карточка просто не рисуется.
+  const pedMethodology = useMemo(() => {
+    try {
+      if (!showPed) return null;
+      return recommendArmPedMethodology({
+        peds: Object.keys(pedDoses),
+        doses: pedDoses,
+        courseIntensity,
+        discipline,
+        level,
+        weeks,
+      });
+    } catch {
+      return null;
+    }
+  }, [showPed, pedDoses, courseIntensity, discipline, level, weeks]);
   const [workMaxEdit, setWorkMaxEdit] = useState<Record<string, string>>({});
   // Аудит 2026-11: калибровка workMax из одного теста + тестовая неделя.
   const [calEx, setCalEx] = useState<ArmCalibrationExercise>('wrist_curl');
@@ -3296,6 +3314,7 @@ export function ArmAutoConstructor() {
   const [armVariants, setArmVariants] = useState<ArmPlanVariant[]>(() => loadArmVariants());
   const [variantName, setVariantName] = useState('');
   const [cmpIds, setCmpIds] = useState<string[]>([]);
+  const jsonPlanInputRef = React.useRef<HTMLInputElement | null>(null);
   const cmpDiff = useMemo(() => {
     if (cmpIds.length !== 2) return null;
     const va = armVariants.find((v) => v.id === cmpIds[0]);
@@ -3631,6 +3650,116 @@ export function ArmAutoConstructor() {
     } catch (e: any) {
       flash(`⚠ Пересчёт по факту не удался: ${e?.message || e}`);
     }
+  };
+
+  // Wave 8: импорт JSON-плана (формат export-json { version, exportedAt, plan }
+  // или сырой план { pattern, weeks[] }). Валидация — как loadPersistedArmPlan:
+  // plain-объект, pattern-объект, непустой weeks[]; поток применения — как загрузка варианта.
+  const applyImportedArmPlan = (plan: any, fallbackName?: string) => {
+    let next = plan;
+    try {
+      next = refreshArmPlanSnapshot(plan, plan?.level || plan?.inputSnapshot?.level || level);
+    } catch {
+      next = plan;
+    }
+    setBuiltPlan(next);
+    const persisted = persistArmPlan(next);
+    try {
+      restoreUiFromSnapshot((next as any)?.inputSnapshot);
+    } catch {
+      /* тихо */
+    }
+    resetArmEditsState();
+    setReplanPlan(null);
+    setReplanResult(null);
+    setReplanNonce((n) => n + 1);
+    committedEditsRef.current = '';
+    setWeekSel(1);
+    setStep('plan');
+    const name = String(next?.pattern?.name || next?.pattern?.id || fallbackName || 'план');
+    const weeksN = Array.isArray(next?.weeks) ? next.weeks.length : 0;
+    flash(
+      persisted
+        ? `📥 Импортировано: ${name} · ${weeksN} нед`
+        : `⚠ Импортировано: ${name} · ${weeksN} нед, но не сохранено: хранилище недоступно/переполнено`,
+    );
+  };
+
+  const importArmPlanJson = (rawText: string, fileName?: string) => {
+    if (rawText.length > 2 * 1024 * 1024) {
+      flash(
+        `⚠ Файл слишком большой (${(rawText.length / (1024 * 1024)).toFixed(1)} МБ, максимум 2 МБ) — импорт отменён`,
+      );
+      return;
+    }
+    let parsed: any;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch (e: any) {
+      flash(`⚠ Не удалось прочитать JSON: ${e?.message || e}`);
+      return;
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      flash('⚠ В файле нет плана (нужен JSON-объект с plan или weeks[])');
+      return;
+    }
+    const candidate = parsed && Array.isArray(parsed.plan?.weeks) ? parsed.plan : parsed;
+    const valid =
+      candidate &&
+      typeof candidate === 'object' &&
+      !Array.isArray(candidate) &&
+      Array.isArray(candidate.weeks) &&
+      candidate.weeks.length > 0 &&
+      candidate.pattern &&
+      typeof candidate.pattern === 'object' &&
+      !Array.isArray(candidate.pattern);
+    if (!valid) {
+      flash('⚠ В файле нет плана (нужен plan с pattern и непустым массивом weeks[])');
+      return;
+    }
+    const weeksValid = candidate.weeks.every(
+      (w: any) =>
+        w &&
+        typeof w === 'object' &&
+        !Array.isArray(w) &&
+        Array.isArray(w.sessions) &&
+        w.sessions.every(
+          (s: any) =>
+            s &&
+            typeof s === 'object' &&
+            !Array.isArray(s) &&
+            Array.isArray(s.exercises) &&
+            s.exercises.every((ex: any) => ex && typeof ex === 'object' && !Array.isArray(ex)),
+        ),
+    );
+    if (!weeksValid) {
+      flash('⚠ Не удалось прочитать план: недели/сессии повреждены');
+      return;
+    }
+    applyImportedArmPlan(candidate, fileName);
+  };
+
+  const handleArmPlanJsonFile = (f: File | null | undefined) => {
+    if (!f) return;
+    const readText = (): Promise<string> => {
+      try {
+        const t = (f as any).text;
+        if (typeof t === 'function') return t.call(f);
+      } catch {}
+      return new Promise((res, rej) => {
+        try {
+          const rd = new FileReader();
+          rd.onload = () => res(String(rd.result || ''));
+          rd.onerror = () => rej(new Error('read'));
+          rd.readAsText(f);
+        } catch (err) {
+          rej(err);
+        }
+      });
+    };
+    readText()
+      .then((txt) => importArmPlanJson(txt, f?.name))
+      .catch(() => flash('⚠ Не удалось прочитать файл'));
   };
 
   const curWeek = viewPlan?.weeks?.find((w: any) => w.week === weekSel) || viewPlan?.weeks?.[0];
@@ -4292,6 +4421,37 @@ export function ArmAutoConstructor() {
                     </AdField>
                   ))}
                 </AdGrid>
+                {pedMethodology && (
+                  <div data-arm="ped-methodology" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {pedMethodology.sections.map((s) => (
+                      <div key={s.id} className="ad-tip" data-arm={`ped-meth-${s.id}`}>
+                        <div className="ad-sec-t">{s.title}</div>
+                        {s.lines.map((ln, i) => (
+                          <div key={i} className="ad-finding" data-level="info">
+                            {ln}
+                          </div>
+                        ))}
+                        <div className="ad-muted" data-arm="ped-meth-rationale">
+                          {s.rationale}
+                        </div>
+                      </div>
+                    ))}
+                    {pedMethodology.warnings.length > 0 && (
+                      <div data-arm="ped-meth-warnings">
+                        <AdBanner tone="warn">
+                          {pedMethodology.warnings.map((w, i) => (
+                            <div key={i}>{w}</div>
+                          ))}
+                        </AdBanner>
+                      </div>
+                    )}
+                    <div className="ad-tip" data-arm="ped-meth-disclaimer">
+                      {Array.from(new Set([...pedMethodology.honestyNotes, ARM_PED_HONESTY_DISCLAIMER])).map((n, i) => (
+                        <div key={i}>{n}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </AdSec>
@@ -4767,6 +4927,11 @@ export function ArmAutoConstructor() {
                       {card.approxNote ? (
                         <div className="ad-finding" data-level="warn" data-arm="waf-approx-note">
                           ⚠ {card.approxNote}
+                        </div>
+                      ) : null}
+                      {card.multiEntryNote ? (
+                        <div className="ad-muted" data-arm="waf-multi-entry">
+                          {card.multiEntryNote}
                         </div>
                       ) : null}
                     </div>
@@ -7205,6 +7370,19 @@ export function ArmAutoConstructor() {
       )}
       {step === 'export' && (
         <AdCard className="ad-stepview">
+          <input
+            type="file"
+            accept="application/json,.json"
+            aria-label="Импорт плана JSON"
+            style={{ display: 'none' }}
+            ref={jsonPlanInputRef}
+            onChange={(e) => {
+              const input = e.target as HTMLInputElement;
+              const f = input.files?.[0];
+              input.value = '';
+              handleArmPlanJsonFile(f);
+            }}
+          />
           {!builtPlan ? (
             <AdEmpty
               icon="📤"
@@ -7213,6 +7391,15 @@ export function ArmAutoConstructor() {
             >
               <AdBtn variant="primary" block onClick={() => setStep('params')}>
                 🎛 К параметрам
+              </AdBtn>
+              <AdBtn
+                variant="ghost"
+                block
+                data-arm="import-json"
+                style={{ minHeight: 48 }}
+                onClick={() => jsonPlanInputRef.current?.click()}
+              >
+                📥 Импорт JSON плана
               </AdBtn>
             </AdEmpty>
           ) : (
@@ -7396,6 +7583,14 @@ export function ArmAutoConstructor() {
                     }}
                   >
                     🗄 JSON плана
+                  </AdBtn>
+                  <AdBtn
+                    variant="ghost"
+                    data-arm="import-json"
+                    style={{ minHeight: 48 }}
+                    onClick={() => jsonPlanInputRef.current?.click()}
+                  >
+                    📥 Импорт JSON плана
                   </AdBtn>
                   <AdBtn
                     variant="ghost"

@@ -426,6 +426,57 @@
   propagate только дельтой + reset/смена недели; MEV majority с `on_track`;
   клампы боли/сна/sRPE; `hasData` без плана; очистка болевого монитора при wipe.
 
+**Волна 8 — контент-паритет с ББ-авто: WAF 2026, автокоуч, сплиты, PED-методология, JSON-импорт**
+(не закоммичена — коммит не запрашивался; см. §19 аудита и
+`docs/ARM-WAF-2026-RESEARCH-2026-12.md`):
+- **WAF 2026 (официальные правила)**: `arm-waf.engine.ts` переведён на официальный
+  PDF WAF Rules & Regulations (version 2026) — официальные сетки Senior/Master/
+  Grand/Senior Grand/Super Senior Grand (70+ Men — официально Open), Sub-Junior
+  14–15 (Boys/Girls 70+), Junior 16–18, Youth 23; Para-классы PID/PIU/PIDH/PIUH/
+  VI/HI/CPD/CPU + Junior 23; метки `+110/+90/+100/+70/70+`; `WAF_RULES_2026_SOURCE`,
+  `WAF_WEIGH_IN_WINDOW_HOURS` (24–30 ч), `wafMultiEntryNote` (1.4.7) и
+  `WafStartCard.multiEntryNote`; `simplified/approxNote` — только для не
+  определённых правилами женских 60+/70+, женских PIDH/CPD (Open) и не
+  перечисленных Para Junior 23; неизвестный `para` нормализуется в `'none'`.
+  `arm-rulebook.ts`: `WAF_2026_SNAPSHOT` (+ `WAF_2026_CATEGORIES`/`WAF_2026_RULES`,
+  weigh-in `maxWeightClassJump: 1`, `multiEntryRules`), реестр `[waf-2026,
+  waf-2025, armlifting-usa-2026-examples]`; `arm-rulebook-eligibility.engine.ts`
+  по умолчанию на 2026 + опциональная проверка `multi_entry` (1.4.7);
+  `arm-rulebook-simulation.engine.ts` дефолт 2026; панель правил — заголовок
+  «(WAF 2026)», в WAF-карточке конструктора выводится `multiEntryNote`
+  (`data-arm="waf-multi-entry"`).
+- **Автокоуч** (`arm-autocoach.engine.ts` + карточка `hook="autocoach"` «🎓 Автокоуч
+  ARM» в `arm-rulebook-panel.tsx`): 6 секций (technique/deload/table/risk/recovery/
+  meet), 31 подсказка с `source` и уровнем (`practice`/`review`/`cohort`/
+  `systematic_review`/`cross_sectional`); риск-образование с PMID 33996446
+  (обзор), 35528993 (систематический обзор, LOE 4), 29309719 (когорта), 41696553
+  (поперечное, n=17); окно взвешивания WAF 2026 24–30 ч; `buildArmAutocoach`
+  приоритизирует советы по readiness/ACWR/armlifting/focus/level (прототипные
+  ключи `focus` защищены); числа переиспользованы из ARM-движков (-40%/0.6,
+  ≥50%, 24–30 ч, deload 4-я/для 50+ 3-я), остальное — «практика».
+- **Сплиты**: `ARM_SPLIT_PATTERNS` 8 → 20 (PRO 6×, поддержание 2×, travel 1×,
+  home-minimal 3×, женский базовый 4×, 40+ 3×, press-акцент, toproll-акцент,
+  hook-акцент, армлифтинг 3×, гибрид 4×, пик/контест 3×); `arm-selector.engine.ts`
+  учитывает armlifting/hybrid/peaking и accent-технику (штраф -12 за несовпадение
+  акцента); тест-перебор: каждый паттерн собирается в 4-нед план.
+- **PED-методология** (`arm-ped-methodology.ts` + карточка `ped-methodology` в
+  PED-секции конструктора): `recommendArmPedMethodology` — секции tendon/intensity/
+  volume/monitoring/safety/schemes; переиспользует `adaptForPEDs`, `PED_META`,
+  `classifyPed` и кап билдера (tendonCap 1.5×, soft 0.4, clamp 1.7×); неизвестный
+  PED — предупреждение и явная строка «в билдере MRV-множитель отключается (×1.00),
+  значение выше — справочное»; `ARM_PED_HONESTY_DISCLAIMER` (off-label, врач,
+  WAF/WADA anti-doping); дозы не выдумываются.
+- **JSON-импорт плана** (`data-arm="import-json"` в экспорте и пустом состоянии):
+  файл ≤ 2 МБ, `pattern` — объект, `weeks` — непустой массив объектов с массивом
+  `sessions`, каждая сессия — объект с массивом `exercises`; применение как
+  built-план с persist/reset правок/replan/стека, честные ошибки; тесты на битые
+  формы.
+- **Тесты**: новые `arm-autocoach.test.ts` (23), `arm-ped-methodology.test.ts` (15),
+  `arm-split-library.test.ts` (24), `arm-rulebook-autocoach-2026-12.test.tsx` (5),
+  `arm-constructor-wave8-2026-12.test.tsx`; переписаны `arm-waf.test.ts`,
+  `arm-rulebook.test.ts`; обновлены `arm-pro-integration.test.ts`,
+  `arm-constructor-plan-score-2026-12.test.tsx`.
+
 ## 6. Осознанные границы
 
 - SFR/персональный SFR, female-layer, contest-prep вода/натрий/углеводы, BFR/DC/методы BB —
