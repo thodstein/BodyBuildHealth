@@ -34,6 +34,53 @@ describe('diary-pdf-export — экранирование и без QR', () => {
     expect(html).not.toContain('QR');
     expect(html).not.toContain('data:image/svg+xml;base64');
   });
+
+  it('включает архивные записи сна/веса/инъекций/здоровья с честной пометкой «Архив»', () => {
+    const html = buildDiariesExportHtml({
+      sleepEntries: [],
+      bpEntries: [],
+      weights: [],
+      injectionEntries: [],
+      healthEntries: [],
+      cardioLog: [],
+      sleepArchive: [
+        {
+          date: '2019-01-01',
+          hours: 6,
+          quality: 3,
+          awakenings: 1,
+          bedtime: '23:00',
+          wakeTime: '05:00',
+          notes: 'архив-сон',
+        },
+      ],
+      weightArchive: [{ date: '2019-02-02', weight: 70, notes: 'архив-вес' }],
+      injectionArchive: [
+        {
+          date: '2019-03-03',
+          substance: 'Архивный препарат',
+          dose: '100 мг',
+          zone: 'deltoid_l',
+          side: 'left',
+          painLevel: 1,
+          pipLevel: 1,
+          notes: 'архив-инъекция',
+        },
+      ],
+      healthArchive: [{ date: '2019-04-04', pain: null, symptoms: [], notes: 'архив-здоровье' }],
+    });
+    expect(html).toContain('<th>Архив</th>');
+    expect(html).toContain('2019-01-01');
+    expect(html).toContain('архив-сон');
+    expect(html).toContain('2019-02-02');
+    expect(html).toContain('архив-вес');
+    expect(html).toContain('2019-03-03');
+    expect(html).toContain('Архивный препарат');
+    expect(html).toContain('архив-инъекция');
+    expect(html).toContain('2019-04-04');
+    expect(html).toContain('архив-здоровье');
+    expect(html).toContain('<td>да</td>');
+  });
 });
 
 describe('exportAllDiariesPdf — строка HTML без window.open', () => {

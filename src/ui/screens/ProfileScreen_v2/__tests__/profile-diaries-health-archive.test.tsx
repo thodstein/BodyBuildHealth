@@ -9,7 +9,9 @@ import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-li
 
 const shareState = vi.hoisted(() => ({
   outcome: 'saved' as string,
+  printOutcome: 'saved' as string,
   calls: [] as { name: string; text: string; mime?: string }[],
+  printCalls: [] as { name: string; html: string }[],
 }));
 
 vi.mock('../../../../core/apk-share', async (importOriginal) => {
@@ -20,7 +22,10 @@ vi.mock('../../../../core/apk-share', async (importOriginal) => {
       shareState.calls.push({ name, text, mime });
       return shareState.outcome;
     }),
-    printHtmlApk: vi.fn(async () => 'saved'),
+    printHtmlApk: vi.fn(async (html: string, name: string) => {
+      shareState.printCalls.push({ name, html });
+      return shareState.printOutcome;
+    }),
   };
 });
 
@@ -63,7 +68,9 @@ beforeEach(() => {
   memoryStore.clear();
   resetUnifiedHealthDiary();
   shareState.outcome = 'saved';
+  shareState.printOutcome = 'saved';
   shareState.calls = [];
+  shareState.printCalls = [];
   vi.restoreAllMocks();
   window.confirm = vi.fn(() => true);
   toasts = [];
@@ -190,5 +197,58 @@ describe('ProfileDiariesTab — архив здоровья в экспорте/
     await waitFor(() => expect(localStorage.getItem(UNIFIED_HEALTH_ARCHIVE_KEY)).not.toBeNull());
     expect(JSON.parse(localStorage.getItem(UNIFIED_HEALTH_ARCHIVE_KEY) || '[]')).toEqual(archiveRows);
     expect(JSON.parse(localStorage.getItem(UNIFIED_HEALTH_KEY) || '[]')).toHaveLength(1);
+  });
+
+  it('«Печать / HTML» включает архивы сна/веса/инъекций/здоровья с пометкой «Архив»', async () => {
+    localStorage.setItem(
+      'he_sleep_diary_archive',
+      JSON.stringify([{ date: '2019-02-01', hours: 5, quality: 2, notes: 'сон-архив' }]),
+    );
+    localStorage.setItem(
+      'he_weight_log_archive',
+      JSON.stringify([{ date: '2019-01-01', weight: 70, notes: 'вес-архив' }]),
+    );
+    localStorage.setItem(
+      'he_injection_diary_archive',
+      JSON.stringify([
+        { date: '2019-03-01', substance: 'Инж-архив', dose: '1 мл', zone: 'glute_dorsal', notes: 'инж-архив' },
+      ]),
+    );
+    localStorage.setItem(
+      UNIFIED_HEALTH_ARCHIVE_KEY,
+      JSON.stringify([healthEntry('2019-04-01', { notes: 'здоровье-архив' })]),
+    );
+    render(<ProfileDiariesTab />);
+    fireEvent.click(screen.getByText('Данные'));
+    fireEvent.click(screen.getByRole('button', { name: /Печать \/ HTML/ }));
+
+    await waitFor(() => expect(shareState.printCalls).toHaveLength(1));
+    const html = shareState.printCalls[0].html;
+    expect(html).toContain('<th>Архив</th>');
+    expect(html).toContain('2019-02-01');
+    expect(html).toContain('сон-архив');
+    expect(html).toContain('2019-01-01');
+    expect(html).toContain('вес-архив');
+    expect(html).toContain('2019-03-01');
+    expect(html).toContain('Инж-архив');
+    expect(html).toContain('инж-архив');
+    expect(html).toContain('2019-04-01');
+    expect(html).toContain('здоровье-архив');
+    expect(html).toContain('<td>да</td>');
+  });
+
+  it('сбой печати HTML показывает error-тост, а не успех', async () => {
+    shareState.printOutcome = 'failed';
+    localStorage.setItem(UNIFIED_HEALTH_KEY, JSON.stringify([healthEntry('2026-09-01')]));
+    render(<ProfileDiariesTab />);
+    fireEvent.click(screen.getByText('Данные'));
+    fireEvent.click(screen.getByRole('button', { name: /Печать \/ HTML/ }));
+
+    await waitFor(() =>
+      expect(toasts.some((t) => t.type === 'error' && /Не удалось открыть печать всех дневников/.test(t.message))).toBe(
+        true,
+      ),
+    );
+    expect(toasts.some((t) => t.type === 'success' && /HTML готов/.test(t.message))).toBe(false);
   });
 });

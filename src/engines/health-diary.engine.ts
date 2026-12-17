@@ -5,6 +5,7 @@
  */
 
 import { PAIN_ZONE_LIST } from '../ui/screens/ProfileScreen_v2/diary-helpers';
+import { localIsoDate, parseLocalIsoDate, shiftIsoDate } from '../core/local-date';
 import { findSymptomById } from './symptom-solver.engine';
 
 const LEGACY_KEYS = [
@@ -123,6 +124,18 @@ function safeParse<T>(key: string, fallback: T): T {
   }
 }
 
+function safeGetItem(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function sortHealthEntriesDesc(entries: UnifiedHealthEntry[]): UnifiedHealthEntry[] {
+  return [...entries].sort((a, b) => b.date.localeCompare(a.date));
+}
+
 function compareHealthDateDesc(a: UnifiedHealthEntry, b: UnifiedHealthEntry): number {
   const byDate = b.date.localeCompare(a.date);
   if (byDate !== 0) return byDate;
@@ -161,7 +174,7 @@ export function getUnifiedHealthArchived(): UnifiedHealthEntry[] {
 }
 
 function hasMigrated(): boolean {
-  return localStorage.getItem(MIGRATION_FLAG) === '1';
+  return safeGetItem(MIGRATION_FLAG) === '1';
 }
 
 function markMigrated() {
@@ -329,16 +342,22 @@ export function getUnifiedHealthEntries(): UnifiedHealthEntry[] {
     const existing = safeParse<UnifiedHealthEntry[]>(UNIFIED_KEY, []);
     if (existing.length > 0) {
       markMigrated();
-      return [...existing].sort((a, b) => b.date.localeCompare(a.date));
+      const sorted = sortHealthEntriesDesc(existing);
+      if (sorted.length > UNIFIED_HEALTH_CAP) {
+        saveUnifiedHealthEntries(sorted);
+        return sorted.slice(0, UNIFIED_HEALTH_CAP);
+      }
+      return sorted;
     }
     const migrated = migrateLegacyEntries();
+    const live = sortHealthEntriesDesc(migrated).slice(0, UNIFIED_HEALTH_CAP);
     // Флаг миграции ставим только после подтверждённой записи — иначе при quota
     // legacy-данные остались бы без unified-копии и потерялись бы на следующем чтении.
     if (saveUnifiedHealthEntries(migrated)) markMigrated();
-    return migrated;
+    return live;
   }
   let entries: UnifiedHealthEntry[] = safeParse(UNIFIED_KEY, []);
-  if (localStorage.getItem(SYMPTOMS_MERGED_FLAG) !== '1') {
+  if (safeGetItem(SYMPTOMS_MERGED_FLAG) !== '1') {
     const before = JSON.stringify(entries);
     const merged = mergeSymptomDiary(entries);
     if (JSON.stringify(merged) !== before) {
@@ -356,13 +375,21 @@ export function getUnifiedHealthEntries(): UnifiedHealthEntry[] {
     }
   }
   // Единый порядок: DESC (новейшая первая). Защита от ASC-записей из quick-add путей.
-  return [...entries].sort((a, b) => b.date.localeCompare(a.date));
+  const sorted = sortHealthEntriesDesc(entries);
+  // Старый writer/импорт мог оставить в live >365 записей: нормализуем при чтении,
+  // overflow уходит в архив, наружу отдаём только live-срез.
+  if (sorted.length > UNIFIED_HEALTH_CAP) {
+    saveUnifiedHealthEntries(sorted);
+    return sorted.slice(0, UNIFIED_HEALTH_CAP);
+  }
+  return sorted;
 }
 
 /**
  * Честное сохранение unified-дневника: true только после подтверждённой записи.
  * Единый порядок DESC; кап 365 — в основном ключе остаются САМЫЕ НОВЫЕ,
- * вытесненные старшие записи уходят в архив (мерж + дедуп по стабильной идентичности).
+ * вытесненные старшие записи уходят в архив (мерж + дедуп по стабильной идентичности;
+ * архивные копии дат, снова попавших в live/overflow, заменяются — одна запись на дату).
  * Атомарно: снимок обоих ключей, архив пишется первым, затем live, read-back обоих;
  * при любом сбое оба ключа откатываются и возвращается false.
  */
@@ -394,10 +421,17 @@ export function saveUnifiedHealthEntries(entries: UnifiedHealthEntry[]): boolean
     restoreRaw(UNIFIED_HEALTH_ARCHIVE_KEY, prevArchiveRaw);
   };
 
+  const liveDates = new Set(live.map((e) => e.date));
+  const overflowDates = new Set(overflow.map((e) => e.date));
+  const archiveSource = readUnifiedHealthArchiveRaw();
+  // Одна запись на дату: если дата снова оказалась в live/overflow, старая архивная
+  // копия этой даты больше не нужна — новая запись её заменяет.
+  const keptArchive = archiveSource.filter((e) => !liveDates.has(e.date) && !overflowDates.has(e.date));
+  const archiveChanged = overflow.length > 0 || keptArchive.length !== archiveSource.length;
   let nextArchiveRaw = prevArchiveRaw;
-  if (overflow.length > 0) {
+  if (archiveChanged) {
     const byIdentity = new Map<string, UnifiedHealthEntry>();
-    for (const e of [...readUnifiedHealthArchiveRaw(), ...overflow]) {
+    for (const e of [...keptArchive, ...overflow]) {
       byIdentity.set(unifiedArchiveIdentity(e), e);
     }
     nextArchiveRaw = JSON.stringify([...byIdentity.values()].sort(compareHealthDateDesc));
@@ -700,12 +734,9 @@ export interface UnifiedSymptomSummaryRow {
 
 /** Сводка симптомов из unified-дневника (замена legacy getSymptomDiarySummary): тренд = последняя vs средняя предыдущих 3. */
 export function getUnifiedSymptomSummary(entries: UnifiedHealthEntry[], days = 30): UnifiedSymptomSummaryRow[] {
-  const cutoffMs = Date.now() - days * 86400000;
+  const cutoff = shiftIsoDate(localIsoDate(), -days);
   const sorted = [...entries]
-    .filter((e) => {
-      const t = Date.parse(e.date);
-      return Number.isFinite(t) && t >= cutoffMs;
-    })
+    .filter((e) => !!parseLocalIsoDate(e.date) && e.date >= cutoff)
     .sort((a, b) => a.date.localeCompare(b.date));
 
   const byName = new Map<string, number[]>();

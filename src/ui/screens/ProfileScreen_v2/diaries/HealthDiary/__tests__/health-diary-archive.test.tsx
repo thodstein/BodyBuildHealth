@@ -42,6 +42,7 @@ import {
 } from '../../../../../../engines/health-diary.engine';
 import { toastStore, type Toast } from '../../../../../../core/toast';
 import { runBackInterceptors } from '../../../../../../core/native-bridge';
+import { parseCsv } from '../../../diary-csv';
 
 const noop = () => {};
 
@@ -158,13 +159,17 @@ describe('HealthDiary — архив записей старше 365', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /CSV-файл/ }));
 
     await waitFor(() => expect(shareState.calls).toHaveLength(1));
-    const csv = shareState.calls[0].text;
-    expect(csv).toContain('"Архив"');
-    expect(csv).toContain('"2020-05-01"');
-    expect(csv).toContain('"архивная"');
-    expect(csv).toContain('"да"');
-    expect(csv).toContain(`"${todayIso()}"`);
-    expect(csv).toContain('"нет"');
+    const rows = parseCsv(shareState.calls[0].text);
+    const header = rows[0];
+    expect(header).toContain('Архив');
+    const archiveCol = header.indexOf('Архив');
+    const archivedRow = rows.find((r) => r[0] === '2020-05-01');
+    const liveRow = rows.find((r) => r[0] === todayIso());
+    expect(archivedRow).toBeTruthy();
+    expect(liveRow).toBeTruthy();
+    expect(archivedRow!.join('|')).toContain('архивная');
+    expect(archivedRow![archiveCol]).toBe('да');
+    expect(liveRow![archiveCol]).toBe('нет');
   });
 
   it('HTML-печать включает архив и пометку о лимите', async () => {
@@ -182,11 +187,17 @@ describe('HealthDiary — архив записей старше 365', () => {
     expect(html).toContain('старше лимита 365');
   });
 
-  it('очистка удаляет live и архив, undo восстанавливает оба', async () => {
+  it('очистка удаляет live, архив, legacy/flags и черновики; undo восстанавливает всё', async () => {
     const liveRows = [entry(todayIso(), { notes: 'live' })];
     const archiveRows = [entry('2020-05-01', { notes: 'archive' })];
+    const legacyRaw = JSON.stringify([{ date: '2020-05-01', entries: [] }]);
     localStorage.setItem(UNIFIED_HEALTH_KEY, JSON.stringify(liveRows));
     localStorage.setItem(UNIFIED_HEALTH_ARCHIVE_KEY, JSON.stringify(archiveRows));
+    localStorage.setItem('he_symptom_diary', legacyRaw);
+    localStorage.setItem('he_health_diary_migrated_v1', '1');
+    localStorage.setItem('he_health_diary_symptoms_merged_v1', '1');
+    localStorage.setItem('he_draft_health_edit:2020-05-01', '{"notes":"draft"}');
+    sessionStorage.setItem('he_draft_health', '{"notes":"session"}');
     renderDiary();
 
     fireEvent.click(screen.getByRole('button', { name: /••• Ещё/ }));
@@ -196,11 +207,100 @@ describe('HealthDiary — архив записей старше 365', () => {
 
     await waitFor(() => expect(localStorage.getItem(UNIFIED_HEALTH_ARCHIVE_KEY)).toBeNull());
     expect(JSON.parse(localStorage.getItem(UNIFIED_HEALTH_KEY) || '[]')).toEqual([]);
+    expect(localStorage.getItem('he_symptom_diary')).toBeNull();
+    expect(localStorage.getItem('he_health_diary_migrated_v1')).toBeNull();
+    expect(localStorage.getItem('he_health_diary_symptoms_merged_v1')).toBeNull();
+    expect(localStorage.getItem('he_draft_health_edit:2020-05-01')).toBeNull();
+    expect(sessionStorage.getItem('he_draft_health')).toBeNull();
     expect(toasts.some((t) => /Дневник очищен/.test(t.message))).toBe(true);
 
     const undoBtn = await screen.findByRole('button', { name: /Отменить/ });
     fireEvent.click(undoBtn);
     await waitFor(() => expect(JSON.parse(localStorage.getItem(UNIFIED_HEALTH_KEY) || '[]')).toHaveLength(1));
     expect(JSON.parse(localStorage.getItem(UNIFIED_HEALTH_ARCHIVE_KEY) || '[]')).toEqual(archiveRows);
+    expect(localStorage.getItem('he_symptom_diary')).toBe(legacyRaw);
+    expect(localStorage.getItem('he_health_diary_migrated_v1')).toBe('1');
+    expect(localStorage.getItem('he_health_diary_symptoms_merged_v1')).toBe('1');
+    expect(localStorage.getItem('he_draft_health_edit:2020-05-01')).toBe('{"notes":"draft"}');
+    expect(sessionStorage.getItem('he_draft_health')).toBe('{"notes":"session"}');
+  });
+});
+
+describe('HealthDiary — undo после переполнения архива (365)', () => {
+  const makeDate = (offset: number): string => new Date(Date.UTC(2024, 0, 1 + offset)).toISOString().slice(0, 10);
+  const seed365 = () =>
+    Array.from({ length: 365 }, (_, i) => entry(makeDate(364 - i), { pain: { zones: { knees: 2 }, totalScore: 2 } }));
+
+  const noDuplicateDates = () => {
+    const live = JSON.parse(localStorage.getItem(UNIFIED_HEALTH_KEY) || '[]') as UnifiedHealthEntry[];
+    const archive = JSON.parse(localStorage.getItem(UNIFIED_HEALTH_ARCHIVE_KEY) || '[]') as UnifiedHealthEntry[];
+    const dates = [...live, ...archive].map((e) => e.date);
+    expect(new Set(dates).size).toBe(dates.length);
+  };
+
+  it('добавление 366-й записи + undo: live и архив идентичны снимку, дублей нет', async () => {
+    const seeded = seed365();
+    localStorage.setItem(UNIFIED_HEALTH_KEY, JSON.stringify(seeded));
+    const archiveRows = [entry('2019-01-01', { notes: 'old archive' })];
+    localStorage.setItem(UNIFIED_HEALTH_ARCHIVE_KEY, JSON.stringify(archiveRows));
+    renderDiary();
+    const beforeLiveRaw = localStorage.getItem(UNIFIED_HEALTH_KEY);
+    const beforeArchiveRaw = localStorage.getItem(UNIFIED_HEALTH_ARCHIVE_KEY);
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Добавить' }));
+    fireEvent.click(screen.getByRole('tab', { name: /Нейро/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Тревожность/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
+
+    await waitFor(() => {
+      const archive = JSON.parse(localStorage.getItem(UNIFIED_HEALTH_ARCHIVE_KEY) || '[]') as UnifiedHealthEntry[];
+      expect(archive.some((e) => e.date === makeDate(0))).toBe(true);
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Отменить/ }));
+    await waitFor(() => expect(localStorage.getItem(UNIFIED_HEALTH_KEY)).toBe(beforeLiveRaw));
+    expect(localStorage.getItem(UNIFIED_HEALTH_ARCHIVE_KEY)).toBe(beforeArchiveRaw);
+    noDuplicateDates();
+  });
+
+  it('редактирование записи + undo: live и архив идентичны снимку, дублей нет', async () => {
+    const seeded = seed365();
+    const liveRaw = JSON.stringify(seeded);
+    const archiveRaw = JSON.stringify([entry('2019-01-01', { notes: 'old archive' })]);
+    localStorage.setItem(UNIFIED_HEALTH_KEY, liveRaw);
+    localStorage.setItem(UNIFIED_HEALTH_ARCHIVE_KEY, archiveRaw);
+    renderDiary();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Редактировать запись' })[0]);
+    fireEvent.change(screen.getByPlaceholderText('Триггеры, лечение, наблюдения'), {
+      target: { value: 'правка заметки' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+    await waitFor(() => expect(localStorage.getItem(UNIFIED_HEALTH_KEY)).not.toBe(liveRaw));
+
+    fireEvent.click(screen.getByRole('button', { name: /Отменить/ }));
+    await waitFor(() => expect(localStorage.getItem(UNIFIED_HEALTH_KEY)).toBe(liveRaw));
+    expect(localStorage.getItem(UNIFIED_HEALTH_ARCHIVE_KEY)).toBe(archiveRaw);
+    noDuplicateDates();
+  });
+
+  it('сохранение зон боли за сегодня (366-я запись) + undo: live и архив идентичны снимку', async () => {
+    const seeded = seed365();
+    const liveRaw = JSON.stringify(seeded);
+    const archiveRaw = JSON.stringify([entry('2019-01-01', { notes: 'old archive' })]);
+    localStorage.setItem(UNIFIED_HEALTH_KEY, liveRaw);
+    localStorage.setItem(UNIFIED_HEALTH_ARCHIVE_KEY, archiveRaw);
+    renderDiary();
+
+    fireEvent.click(screen.getByRole('button', { name: /Карта зон боли/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Сохранить в запись за сегодня/ }));
+
+    await waitFor(() => {
+      const archive = JSON.parse(localStorage.getItem(UNIFIED_HEALTH_ARCHIVE_KEY) || '[]') as UnifiedHealthEntry[];
+      expect(archive.some((e) => e.date === makeDate(0))).toBe(true);
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Отменить/ }));
+    await waitFor(() => expect(localStorage.getItem(UNIFIED_HEALTH_KEY)).toBe(liveRaw));
+    expect(localStorage.getItem(UNIFIED_HEALTH_ARCHIVE_KEY)).toBe(archiveRaw);
+    noDuplicateDates();
   });
 });

@@ -10,6 +10,10 @@ export interface DiaryPdfData {
   injectionEntries: any[];
   healthEntries: any[];
   cardioLog: any[];
+  sleepArchive?: any[];
+  weightArchive?: any[];
+  injectionArchive?: any[];
+  healthArchive?: any[];
 }
 
 function esc(v: unknown): string {
@@ -48,16 +52,43 @@ function trend(arr: any[]): string {
 
 /** Генерация HTML для PDF экспорта всех дневников */
 export function buildDiariesExportHtml(data: any): string {
-  const { sleepEntries, bpEntries, weights, injectionEntries, healthEntries, cardioLog } = data;
+  const sleepEntries = Array.isArray(data.sleepEntries) ? data.sleepEntries : [];
+  const bpEntries = Array.isArray(data.bpEntries) ? data.bpEntries : [];
+  const weights = Array.isArray(data.weights) ? data.weights : [];
+  const injectionEntries = Array.isArray(data.injectionEntries) ? data.injectionEntries : [];
+  const healthEntries = Array.isArray(data.healthEntries) ? data.healthEntries : [];
+  const cardioLog = Array.isArray(data.cardioLog) ? data.cardioLog : [];
+  const sleepArchive = Array.isArray(data.sleepArchive) ? data.sleepArchive : [];
+  const weightArchive = Array.isArray(data.weightArchive) ? data.weightArchive : [];
+  const injectionArchive = Array.isArray(data.injectionArchive) ? data.injectionArchive : [];
+  const healthArchive = Array.isArray(data.healthArchive) ? data.healthArchive : [];
 
-  const totalEntries =
+  const withArchive = (live: any[], archive: any[]): { entry: any; archived: boolean }[] =>
+    [...live.map((entry) => ({ entry, archived: false })), ...archive.map((entry) => ({ entry, archived: true }))].sort(
+      (a, b) => String(b.entry?.date ?? '').localeCompare(String(a.entry?.date ?? '')),
+    );
+
+  const liveCount =
     sleepEntries.length +
     bpEntries.length +
     weights.length +
     injectionEntries.length +
     healthEntries.length +
     cardioLog.length;
-  const allEntries = [...sleepEntries, ...bpEntries, ...weights, ...injectionEntries, ...healthEntries, ...cardioLog];
+  const totalEntries =
+    liveCount + sleepArchive.length + weightArchive.length + injectionArchive.length + healthArchive.length;
+  const allEntries = [
+    ...sleepEntries,
+    ...bpEntries,
+    ...weights,
+    ...injectionEntries,
+    ...healthEntries,
+    ...cardioLog,
+    ...sleepArchive,
+    ...weightArchive,
+    ...injectionArchive,
+    ...healthArchive,
+  ];
 
   const dateRange =
     totalEntries > 0
@@ -96,12 +127,7 @@ export function buildDiariesExportHtml(data: any): string {
     '<div class="subtitle">Полный отчёт по встроенным дневникам Профиля</div>' +
     '<div class="stats">' +
     '<div class="stat"><div class="label">Всего записей</div><div class="value">' +
-    (sleepEntries.length +
-      bpEntries.length +
-      weights.length +
-      injectionEntries.length +
-      healthEntries.length +
-      cardioLog.length) +
+    totalEntries +
     '</div></div>' +
     '<div class="stat"><div class="label">Период</div><div class="value">' +
     dateRange +
@@ -183,18 +209,22 @@ export function buildDiariesExportHtml(data: any): string {
     '<p class="meta">Экспорт: ' +
     new Date().toLocaleDateString('ru-RU') +
     ' · Записей: ' +
-    (sleepEntries.length +
-      bpEntries.length +
-      weights.length +
-      injectionEntries.length +
-      healthEntries.length +
-      cardioLog.length) +
+    totalEntries +
     '</p>' +
     table(
       '💤 Сон',
-      ['Дата', 'Часы', 'Качество', 'Пробуждений', 'Легли', 'Подъём', 'Заметки'],
-      sortedDesc(sleepEntries).map(function (e: any) {
-        return [e.date, String(e.hours), String(e.quality), String(e.awakenings), e.bedtime, e.wakeTime, e.notes || ''];
+      ['Дата', 'Часы', 'Качество', 'Пробуждений', 'Легли', 'Подъём', 'Заметки', 'Архив'],
+      withArchive(sleepEntries, sleepArchive).map(function ({ entry: e, archived }) {
+        return [
+          e.date,
+          String(e.hours),
+          String(e.quality),
+          String(e.awakenings),
+          e.bedtime,
+          e.wakeTime,
+          e.notes || '',
+          archived ? 'да' : 'нет',
+        ];
       }),
     ) +
     table(
@@ -214,8 +244,8 @@ export function buildDiariesExportHtml(data: any): string {
     ) +
     table(
       '⚖️ Вес',
-      ['Дата', 'Вес', 'Жир %', 'Мышцы', 'Талия', 'Заметки'],
-      sortedDesc(weights).map(function (e: any) {
+      ['Дата', 'Вес', 'Жир %', 'Мышцы', 'Талия', 'Заметки', 'Архив'],
+      withArchive(weights, weightArchive).map(function ({ entry: e, archived }) {
         return [
           e.date,
           String(e.weight),
@@ -223,13 +253,14 @@ export function buildDiariesExportHtml(data: any): string {
           e.muscleMass !== undefined ? String(e.muscleMass) : '',
           e.waistCm !== undefined ? String(e.waistCm) : '',
           e.notes || '',
+          archived ? 'да' : 'нет',
         ];
       }),
     ) +
     table(
       '💉 Инъекции',
-      ['Дата', 'Препарат', 'Доза', 'Зона', 'Сторона', 'Боль', 'PIP', 'Заметки'],
-      sortedDesc(injectionEntries).map(function (e: any) {
+      ['Дата', 'Препарат', 'Доза', 'Зона', 'Сторона', 'Боль', 'PIP', 'Заметки', 'Архив'],
+      withArchive(injectionEntries, injectionArchive).map(function ({ entry: e, archived }) {
         return [
           e.date,
           e.substance,
@@ -239,13 +270,14 @@ export function buildDiariesExportHtml(data: any): string {
           String(e.painLevel ?? ''),
           String(e.pipLevel ?? ''),
           e.notes || '',
+          archived ? 'да' : 'нет',
         ];
       }),
     ) +
     table(
       '🩺 Здоровье',
-      ['Дата', 'Боль', 'Симптомы', 'Нейро', 'Акне', 'Гемат', 'Заметки'],
-      sortedDesc(healthEntries).map(function (e: any) {
+      ['Дата', 'Боль', 'Симптомы', 'Нейро', 'Акне', 'Гемат', 'Заметки', 'Архив'],
+      withArchive(healthEntries, healthArchive).map(function ({ entry: e, archived }) {
         return [
           e.date,
           e.pain && e.pain.totalScore > 0 ? String(e.pain.totalScore) + '/70' : '',
@@ -254,6 +286,7 @@ export function buildDiariesExportHtml(data: any): string {
           e.acne && e.acne.totalScore > 0 ? String(e.acne.totalScore) + '/12' : '',
           e.hemato && e.hemato.totalScore > 0 ? String(e.hemato.totalScore) + '/8' : '',
           e.notes || '',
+          archived ? 'да' : 'нет',
         ];
       }),
     ) +

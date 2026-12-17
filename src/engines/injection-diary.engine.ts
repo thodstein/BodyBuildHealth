@@ -177,7 +177,19 @@ function injectionEntryIdentity(entry: InjectionEntry): string {
   if (id) return `id:${id}`;
   const timestamp = (entry as any).timestamp;
   const ts = typeof timestamp === 'number' || typeof timestamp === 'string' ? String(timestamp) : '';
-  return `entry:${entry.date}|${entry.substance}|${entry.dose ?? ''}|${ts}`;
+  return [
+    'entry',
+    entry.date,
+    entry.substance,
+    entry.dose ?? '',
+    entry.zone,
+    entry.side ?? '',
+    entry.volumeMl ?? '',
+    entry.needleGauge ?? '',
+    entry.technique ?? '',
+    entry.notes ?? '',
+    ts,
+  ].join('|');
 }
 
 function mergeInjectionArchive(existing: InjectionEntry[], overflow: InjectionEntry[]): InjectionEntry[] {

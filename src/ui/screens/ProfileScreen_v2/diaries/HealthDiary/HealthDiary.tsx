@@ -96,9 +96,17 @@ import { ConfirmDialogProvider, useConfirmDialog } from '../../../TrainingScreen
 import { CardioSelectSheet } from '../../../TrainingScreen_parts/CardioUI';
 import { useAndroidBackHandler } from '../../../../../core/use-android-back';
 import type { DiaryWindowProps } from '../../DiaryWindow';
+import type { ApkShareOutcome } from '../../../../../core/apk-share';
+import { buildCsv } from '../../diary-csv';
 
 const ACCENT = '#ec4899';
 const EDIT_DRAFT_KEY = 'he_draft_health_edit';
+const HEALTH_DRAFT_SESSION_KEY = 'he_draft_health';
+const LEGACY_HEALTH_KEYS = [
+  'he_symptom_diary',
+  'he_health_diary_migrated_v1',
+  'he_health_diary_symptoms_merged_v1',
+] as const;
 const PAIN_MAX = PAIN_ZONES.length * 10;
 const PAIN_TIME_LABELS: Record<string, string> = { morning: 'утро', day: 'день', evening: 'вечер' };
 /** Время суток из id ('morning'/'day'/'evening') — по-русски; свободный текст показываем как есть. */
@@ -166,9 +174,11 @@ function entryFields(entry: UnifiedHealthEntry): DiaryEntryLike {
   return { date: entry.date, fields };
 }
 
-function downloadText(name: string, text: string, type: string) {
+function downloadText(name: string, text: string, type: string): Promise<ApkShareOutcome> {
   // АПК: <a download> в WebView не сохраняет — Documents + Share, web — как было.
-  void import('../../../../../core/apk-share').then(({ saveTextFileApk }) => saveTextFileApk(name, text, type));
+  return import('../../../../../core/apk-share')
+    .then(({ saveTextFileApk }) => saveTextFileApk(name, text, type))
+    .catch((): ApkShareOutcome => 'failed');
 }
 
 const readRaw = (key: string): string | null => {
@@ -187,6 +197,117 @@ const restoreRaw = (key: string, raw: string | null): void => {
     /* rollback is best-effort */
   }
 };
+
+const readSessionRaw = (key: string): string | null => {
+  try {
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+interface HealthUndoSnapshot {
+  liveRaw: string | null;
+  archiveRaw: string | null;
+  extras?: Record<string, string | null>;
+  sessionExtras?: Record<string, string | null>;
+}
+
+function collectHealthDraftKeys(): string[] {
+  const keys: string[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(`${EDIT_DRAFT_KEY}:`)) keys.push(key);
+    }
+  } catch {
+    /* storage unavailable */
+  }
+  return keys;
+}
+
+function snapshotHealthStorage(includeExtras = false): HealthUndoSnapshot {
+  const snapshot: HealthUndoSnapshot = {
+    liveRaw: readRaw(UNIFIED_HEALTH_KEY),
+    archiveRaw: readRaw(UNIFIED_HEALTH_ARCHIVE_KEY),
+  };
+  if (!includeExtras) return snapshot;
+  const extras: Record<string, string | null> = {};
+  for (const key of LEGACY_HEALTH_KEYS) extras[key] = readRaw(key);
+  for (const key of collectHealthDraftKeys()) extras[key] = readRaw(key);
+  return {
+    ...snapshot,
+    extras,
+    sessionExtras: { [HEALTH_DRAFT_SESSION_KEY]: readSessionRaw(HEALTH_DRAFT_SESSION_KEY) },
+  };
+}
+
+/** Атомарно восстанавливает live+архив (+legacy/флаги/черновики) с read-back и откатом. */
+function restoreHealthSnapshot(snapshot: HealthUndoSnapshot): boolean {
+  const localPairs: [string, string | null][] = [
+    [UNIFIED_HEALTH_KEY, snapshot.liveRaw],
+    [UNIFIED_HEALTH_ARCHIVE_KEY, snapshot.archiveRaw],
+    ...Object.entries(snapshot.extras ?? {}),
+  ];
+  const sessionPairs = Object.entries(snapshot.sessionExtras ?? {});
+  const localBaseline: [string, string | null][] = localPairs.map(([key]) => [key, readRaw(key)]);
+  const sessionBaseline: [string, string | null][] = sessionPairs.map(([key]) => [key, readSessionRaw(key)]);
+  const rollback = () => {
+    for (const [key, raw] of localBaseline) restoreRaw(key, raw);
+    for (const [key, raw] of sessionBaseline) {
+      try {
+        if (raw === null) sessionStorage.removeItem(key);
+        else sessionStorage.setItem(key, raw);
+      } catch {
+        /* rollback is best-effort */
+      }
+    }
+  };
+  for (const [key, raw] of localPairs) {
+    try {
+      if (raw === null) {
+        if (localStorage.getItem(key) !== null) localStorage.removeItem(key);
+      } else if (localStorage.getItem(key) !== raw) {
+        localStorage.setItem(key, raw);
+      }
+      if (localStorage.getItem(key) !== raw) throw new Error('read-back');
+    } catch {
+      rollback();
+      return false;
+    }
+  }
+  for (const [key, raw] of sessionPairs) {
+    try {
+      if (raw === null) {
+        if (sessionStorage.getItem(key) !== null) sessionStorage.removeItem(key);
+      } else if (sessionStorage.getItem(key) !== raw) {
+        sessionStorage.setItem(key, raw);
+      }
+      if (sessionStorage.getItem(key) !== raw) throw new Error('read-back');
+    } catch {
+      rollback();
+      return false;
+    }
+  }
+  return true;
+}
+
+function parseHealthLiveRaw(raw: string | null): UnifiedHealthEntry[] {
+  try {
+    const parsed = JSON.parse(raw || '[]');
+    if (!Array.isArray(parsed)) return [];
+    return [...parsed].sort((a, b) => String(b?.date ?? '').localeCompare(String(a?.date ?? '')));
+  } catch {
+    return [];
+  }
+}
+
+/** HTML-безопасное значение числового поля: конечные числа — числом, прочие строки — экранируем. */
+function htmlScore(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '0';
+  const n = Number(value);
+  return escapeHtml(Number.isFinite(n) ? n : value);
+}
 
 function archiveEntrySummary(entry: UnifiedHealthEntry): string {
   const parts: string[] = [];
@@ -915,9 +1036,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   const [addOpen, setAddOpen] = useState(false);
   const [edit, setEdit] = useState<UnifiedHealthEntry | null>(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const [undo, setUndo] = useState<UnifiedHealthEntry[] | null>(null);
-  /** Снимок архива для undo очистки (undefined — очистка архив не трогала). */
-  const [undoArchiveRaw, setUndoArchiveRaw] = useState<string | null | undefined>(undefined);
+  const [undoSnapshot, setUndoSnapshot] = useState<HealthUndoSnapshot | null>(null);
   const [range, setRange] = useState<'all' | '7' | '30' | '90'>('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortState>({ key: 'date', dir: 'desc' });
@@ -1030,37 +1149,28 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   }, [open, rows]);
   const toastSaveFailed = () =>
     toastStore.error('⚠ Не удалось сохранить запись здоровья: недостаточно места на устройстве');
-  /** Обновляет state/undo только для уже подтверждённой записи в storage. */
-  const applyPersisted = (next: UnifiedHealthEntry[], remember = true) => {
+  /** Обновляет state/undo только для уже подтверждённой записи в storage.
+   *  snapshot — raw-снимок live+архива (и extras при очистке), снятый ДО мутации. */
+  const applyPersisted = (next: UnifiedHealthEntry[], remember = true, snapshot?: HealthUndoSnapshot) => {
     const ordered = [...next].sort((a, b) => b.date.localeCompare(a.date));
-    if (remember) {
-      setUndo(clone(rows));
-      setUndoArchiveRaw(undefined);
-    }
+    if (remember) setUndoSnapshot(snapshot ?? snapshotHealthStorage());
     setRows(ordered);
     onDataChange?.();
   };
-  const commit = (next: UnifiedHealthEntry[], remember = true): boolean => {
-    const ordered = [...next].sort((a, b) => b.date.localeCompare(a.date));
-    if (!saveUnifiedHealthEntries(ordered)) {
-      toastSaveFailed();
-      return false;
-    }
-    applyPersisted(ordered, remember);
-    return true;
-  };
   const saveNew = (entry: UnifiedHealthEntry) => {
+    const snapshot = snapshotHealthStorage();
     const next = addUnifiedHealthEntryChecked(entry as EntryDraft);
     if (!next) {
       toastSaveFailed();
       return false;
     }
-    applyPersisted(next, true);
+    applyPersisted(next, true, snapshot);
     setAddOpen(false);
     toastStore.success('✅ Запись здоровья добавлена');
     return true;
   };
   const saveEdit = (draft: EntryDraft) => {
+    const snapshot = snapshotHealthStorage();
     const current = edit ? rows.find((r) => r.date === edit.date) : undefined;
     const merged: UnifiedHealthEntry = current
       ? {
@@ -1093,7 +1203,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       toastSaveFailed();
       return false;
     }
-    applyPersisted(next, true);
+    applyPersisted(next, true, snapshot);
     setEdit(null);
     toastStore.success('✅ Запись здоровья обновлена');
     return true;
@@ -1116,6 +1226,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       hemato: existing?.hemato || null,
       notes: existing?.notes || '',
     };
+    const snapshot = snapshotHealthStorage();
     const next = existing
       ? updateUnifiedHealthEntryChecked(today, (current) =>
           Object.assign(current, clone(draft), {
@@ -1129,7 +1240,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       toastSaveFailed();
       return;
     }
-    applyPersisted(next, true);
+    applyPersisted(next, true, snapshot);
     toastStore.success('🗺 Зоны боли сохранены в запись за сегодня');
   };
   const fields = useMemo(() => rows.map(entryFields), [rows]);
@@ -1278,20 +1389,28 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     setPlan(fresh);
     saveHealthPlan(fresh);
   };
-  const exportPlan = () => {
-    downloadText(
+  const exportPlan = async () => {
+    const outcome = await downloadText(
       `health-plan-${todayIso()}.txt`,
       exportHealthPlanText(plan, analyzeHealthProfile(rows, planCtx)),
       'text/plain;charset=utf-8',
     );
+    if (outcome === 'failed') {
+      toastStore.error('⚠ Не удалось сохранить план улучшений');
+      return;
+    }
     toastStore.success('📄 План улучшений экспортирован');
   };
-  const exportReport = () => {
-    downloadText(
+  const exportReport = async () => {
+    const outcome = await downloadText(
       `health-report-${todayIso()}.txt`,
       exportHealthReportText(analyzeHealthProfile(rows, planCtx), plan),
       'text/plain;charset=utf-8',
     );
+    if (outcome === 'failed') {
+      toastStore.error('⚠ Не удалось сохранить отчёт по здоровью');
+      return;
+    }
     toastStore.success('📄 Отчёт по здоровью сохранён');
   };
   const doneCount = plan.recommendations.filter((r) => planDone.includes(r.id)).length;
@@ -1316,14 +1435,9 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   const line = allPoints
     .map((p, i) => `${20 + (i * 560) / Math.max(1, allPoints.length - 1)},${180 - Math.min(160, p.value * 2.25)}`)
     .join(' ');
-  const exportCsv = () => {
+  const exportCsv = async () => {
     const zoneLabels = PAIN_ZONES.map((z) => z.label);
     const header = ['Дата', 'Боль', ...zoneLabels, 'Симптомы', 'Нейро', 'Акне', 'Гемат', 'Заметка', 'Архив'];
-    const csvCell = (v: unknown) => {
-      const s = String(v ?? '');
-      const guarded = /^[=+\-@]/.test(s) ? `'${s}` : s;
-      return `"${guarded.replace(/"/g, '""')}"`;
-    };
     const body = exportEntries.map(({ entry: e, archived }) => {
       const zones = PAIN_ZONES.map((z) => e.pain?.zones?.[z.id] || 0);
       const symptoms = (Array.isArray(e.symptoms) ? e.symptoms : [])
@@ -1339,15 +1453,15 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
         e.hemato?.totalScore || 0,
         e.notes || '',
         archived ? 'да' : 'нет',
-      ]
-        .map(csvCell)
-        .join(',');
+      ];
     });
-    downloadText(
-      `health-${todayIso()}.csv`,
-      `\ufeff${header.map(csvCell).join(',')}\n${body.join('\n')}`,
-      'text/csv;charset=utf-8',
-    );
+    // Единый CSV-слой: RFC 4180, CRLF, BOM и защита от формул/таба/переводов строк.
+    const csv = buildCsv([header, ...body], { bom: true });
+    const outcome = await downloadText(`health-${todayIso()}.csv`, csv, 'text/csv;charset=utf-8');
+    if (outcome === 'failed') {
+      toastStore.error('⚠ Не удалось сохранить CSV');
+      return;
+    }
     toastStore.success('📥 CSV экспортирован');
   };
   const printPdf = () => {
@@ -1358,11 +1472,11 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
         : '';
     const rowsHtml = exportEntries
       .map(({ entry: e, archived }) => {
-        const zones = PAIN_ZONES.map((z) => `<td>${e.pain?.zones?.[z.id] || 0}</td>`).join('');
+        const zones = PAIN_ZONES.map((z) => `<td>${htmlScore(e.pain?.zones?.[z.id])}</td>`).join('');
         const symptoms = (Array.isArray(e.symptoms) ? e.symptoms : [])
-          .map((s) => `${escapeHtml(s.name)} ${s.severity}/5`)
+          .map((s) => `${escapeHtml(s.name)} ${htmlScore(s.severity)}/5`)
           .join('<br>');
-        return `<tr><td>${escapeHtml(e.date)}</td><td>${e.pain?.totalScore || 0}/${PAIN_MAX}</td>${zones}<td>${symptoms}</td><td>${e.neuro?.totalScore || 0}/10</td><td>${e.acne?.totalScore || 0}/12</td><td>${e.hemato?.totalScore || 0}/8</td><td>${escapeHtml(e.notes || '')}</td><td>${archived ? 'да' : 'нет'}</td></tr>`;
+        return `<tr><td>${escapeHtml(e.date)}</td><td>${htmlScore(e.pain?.totalScore)}/${PAIN_MAX}</td>${zones}<td>${symptoms}</td><td>${htmlScore(e.neuro?.totalScore)}/10</td><td>${htmlScore(e.acne?.totalScore)}/12</td><td>${htmlScore(e.hemato?.totalScore)}/8</td><td>${escapeHtml(e.notes || '')}</td><td>${archived ? 'да' : 'нет'}</td></tr>`;
       })
       .join('');
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>Дневник здоровья</title><style>body{font:12px Arial;padding:20px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:5px;text-align:left}th{background:#eee}@media print{button{display:none}}</style></head><body><h1>Дневник здоровья</h1><p>Сформирован ${new Date().toLocaleString('ru-RU')}</p>${archiveNote}<table><tr><th>Дата</th><th>Боль</th>${zoneCols}<th>Симптомы</th><th>Нейро</th><th>Акне</th><th>Гемат</th><th>Заметка</th><th>Архив</th></tr>${rowsHtml}</table></body></html>`;
@@ -1377,35 +1491,26 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       .catch(() => toastStore.error('⚠ Печать недоступна'));
   };
   const handleUndo = () => {
-    if (!undo) return;
-    const prevLiveRaw = readRaw(UNIFIED_HEALTH_KEY);
-    const prevArchiveRaw = readRaw(UNIFIED_HEALTH_ARCHIVE_KEY);
-    if (!commit(undo, false)) return;
-    if (undoArchiveRaw !== undefined) {
-      try {
-        if (undoArchiveRaw === null) localStorage.removeItem(UNIFIED_HEALTH_ARCHIVE_KEY);
-        else localStorage.setItem(UNIFIED_HEALTH_ARCHIVE_KEY, undoArchiveRaw);
-        if (localStorage.getItem(UNIFIED_HEALTH_ARCHIVE_KEY) !== undoArchiveRaw) throw new Error('archive');
-      } catch {
-        restoreRaw(UNIFIED_HEALTH_KEY, prevLiveRaw);
-        restoreRaw(UNIFIED_HEALTH_ARCHIVE_KEY, prevArchiveRaw);
-        setRows(getUnifiedHealthEntries());
-        toastStore.error('⚠ Не удалось восстановить архив дневника');
-        return;
-      }
+    if (!undoSnapshot) return;
+    if (!restoreHealthSnapshot(undoSnapshot)) {
+      toastStore.error('⚠ Не удалось отменить изменение: недостаточно места на устройстве');
+      return;
     }
-    setUndo(null);
-    setUndoArchiveRaw(undefined);
+    setRows(parseHealthLiveRaw(undoSnapshot.liveRaw));
+    setUndoSnapshot(null);
+    onDataChange?.();
     toastStore.info('↩ Изменение отменено');
   };
   const clearDiary = () => {
     const archiveCount = getUnifiedHealthArchived().length;
-    if (rows.length === 0 && archiveCount === 0) {
+    const hasLegacyOrDrafts =
+      readRaw('he_symptom_diary') !== null ||
+      collectHealthDraftKeys().length > 0 ||
+      readSessionRaw(HEALTH_DRAFT_SESSION_KEY) !== null;
+    if (rows.length === 0 && archiveCount === 0 && !hasLegacyOrDrafts) {
       toastStore.info('ℹ️ Дневник уже пуст');
       return;
     }
-    const prevLiveRaw = readRaw(UNIFIED_HEALTH_KEY);
-    const prevArchiveRaw = readRaw(UNIFIED_HEALTH_ARCHIVE_KEY);
     void confirm({
       title: 'Очистить единый дневник здоровья?',
       message:
@@ -1416,22 +1521,37 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       danger: true,
     }).then((ok) => {
       if (!ok) return;
+      const snapshot = snapshotHealthStorage(true);
       if (!saveUnifiedHealthEntries([])) {
         toastSaveFailed();
         return;
       }
-      try {
-        localStorage.removeItem(UNIFIED_HEALTH_ARCHIVE_KEY);
-        if (localStorage.getItem(UNIFIED_HEALTH_ARCHIVE_KEY) !== null) throw new Error('archive');
-      } catch {
-        restoreRaw(UNIFIED_HEALTH_KEY, prevLiveRaw);
-        restoreRaw(UNIFIED_HEALTH_ARCHIVE_KEY, prevArchiveRaw);
-        setRows(getUnifiedHealthEntries());
-        toastStore.error('⚠ Не удалось очистить архив дневника: недостаточно места на устройстве');
+      const keysToRemove = [UNIFIED_HEALTH_ARCHIVE_KEY, ...LEGACY_HEALTH_KEYS, ...collectHealthDraftKeys()];
+      let failed = false;
+      for (const key of keysToRemove) {
+        try {
+          localStorage.removeItem(key);
+          if (localStorage.getItem(key) !== null) throw new Error('remove');
+        } catch {
+          failed = true;
+          break;
+        }
+      }
+      if (!failed) {
+        try {
+          sessionStorage.removeItem(HEALTH_DRAFT_SESSION_KEY);
+          if (sessionStorage.getItem(HEALTH_DRAFT_SESSION_KEY) !== null) failed = true;
+        } catch {
+          failed = true;
+        }
+      }
+      if (failed) {
+        restoreHealthSnapshot(snapshot);
+        setRows(parseHealthLiveRaw(readRaw(UNIFIED_HEALTH_KEY)));
+        toastStore.error('⚠ Не удалось очистить дневник здоровья: недостаточно места на устройстве');
         return;
       }
-      applyPersisted([], true);
-      setUndoArchiveRaw(prevArchiveRaw);
+      applyPersisted([], true, snapshot);
       toastStore.success('🗑 Дневник очищен (можно отменить)');
     });
   };
@@ -1517,7 +1637,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
         onAdd={() => setAddOpen(true)}
         addLabel="+ Добавить"
         onToday={() => setAddOpen(true)}
-        undoActive={!!undo}
+        undoActive={!!undoSnapshot}
         onUndo={handleUndo}
         badge={
           <div
@@ -2313,12 +2433,13 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                               danger: true,
                             }).then((ok) => {
                               if (!ok) return;
+                              const snapshot = snapshotHealthStorage();
                               const next = deleteUnifiedHealthEntryChecked(row.date);
                               if (!next) {
                                 toastSaveFailed();
                                 return;
                               }
-                              applyPersisted(next, true);
+                              applyPersisted(next, true, snapshot);
                               toastStore.success('🗑 Запись удалена');
                             });
                           }}

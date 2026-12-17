@@ -160,6 +160,36 @@ describe('injection-diary — архив overflow >365', () => {
     expect(archive.map((e) => e.date)).toEqual([...archive.map((e) => e.date)].sort());
   });
 
+  it('merge не схлопывает id-less записи одной даты/вещества/дозы в разных зонах', () => {
+    const legacyBase = {
+      date: '2018-01-01',
+      substance: 'Legacy',
+      dose: '100 мг',
+      side: 'left',
+      volumeMl: 1,
+      needleGauge: '23G',
+      technique: 'im',
+      painLevel: 0,
+      pipLevel: 0,
+      swelling: 0,
+      redness: false,
+      lump: false,
+      bruise: false,
+    };
+    localStorage.setItem(
+      INJECTION_DIARY_ARCHIVE_KEY,
+      JSON.stringify([
+        { ...legacyBase, zone: 'glute_dorsal' },
+        { ...legacyBase, zone: 'deltoid_l' },
+      ]),
+    );
+    // 366 свежих записей → одна уходит в overflow и триггерит merge с архивом.
+    replaceInjectionDiaryChecked(makeSeries(366));
+    const legacy = getInjectionDiaryArchived().filter((e) => e.substance === 'Legacy');
+    expect(legacy).toHaveLength(2);
+    expect(legacy.map((e) => e.zone).sort()).toEqual(['deltoid_l', 'glute_dorsal']);
+  });
+
   it('битый/не-массив архив читается безопасно как []', () => {
     localStorage.setItem(INJECTION_DIARY_ARCHIVE_KEY, '{bad json');
     expect(getInjectionDiaryArchived()).toEqual([]);

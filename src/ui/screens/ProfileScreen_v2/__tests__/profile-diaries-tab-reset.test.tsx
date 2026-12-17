@@ -192,6 +192,10 @@ describe('ProfileDiariesTab — «Сбросить всё»', () => {
     localStorage.setItem('he_comprehensive_report_notes', 'Заметка врачу');
     localStorage.setItem('he_wd_units_v1', 'lbs');
     localStorage.setItem('he_wd_cols_v1', JSON.stringify(['weight', 'bodyFat']));
+    const legacySymptomRaw = JSON.stringify([{ date: today, entries: [] }]);
+    localStorage.setItem('he_symptom_diary', legacySymptomRaw);
+    localStorage.setItem('he_health_diary_migrated_v1', '1');
+    localStorage.setItem('he_health_diary_symptoms_merged_v1', '1');
 
     render(<ProfileDiariesTab />);
     fireEvent.click(screen.getByText('Данные'));
@@ -208,6 +212,9 @@ describe('ProfileDiariesTab — «Сбросить всё»', () => {
       'he_comprehensive_report_notes',
       'he_wd_units_v1',
       'he_wd_cols_v1',
+      'he_symptom_diary',
+      'he_health_diary_migrated_v1',
+      'he_health_diary_symptoms_merged_v1',
     ]) {
       expect(localStorage.getItem(k), k).toBeNull();
     }
@@ -229,6 +236,9 @@ describe('ProfileDiariesTab — «Сбросить всё»', () => {
     expect(localStorage.getItem('he_comprehensive_report_notes')).toBe('Заметка врачу');
     expect(localStorage.getItem('he_wd_units_v1')).toBe('lbs');
     expect(localStorage.getItem('he_wd_cols_v1')).toBe(JSON.stringify(['weight', 'bodyFat']));
+    expect(localStorage.getItem('he_symptom_diary')).toBe(legacySymptomRaw);
+    expect(localStorage.getItem('he_health_diary_migrated_v1')).toBe('1');
+    expect(localStorage.getItem('he_health_diary_symptoms_merged_v1')).toBe('1');
   });
 
   it('undo при quota-сбое: UI и storage остаются очищенными, тост-ошибка', async () => {

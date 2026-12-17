@@ -187,7 +187,109 @@ describe('InjectionDiary — архив в CSV и HTML', () => {
     expect(html).toContain('2019-01-01');
     expect(html).toContain('Архивный препарат');
     expect(html).toContain('В таблицу включены записи архива инъекций: 1');
+    expect(html).toContain('Живых (live): 1; в архиве: 1; всего: 2');
     expect(html).toContain('2026-12-10');
+  });
+});
+
+describe('InjectionDiary — undo после переполнения архива и фокус панели', () => {
+  const makeSeeded = (count: number): InjectionEntry[] =>
+    Array.from({ length: count }, (_, i) => {
+      const date = new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10);
+      return entry({ id: `seed-${i}`, date, substance: `Препарат ${i}`, dose: '100 мг', notes: '' });
+    });
+
+  it('overflow-add на 365: undo возвращает live+архив без дублей; удаление live не оставляет архивной копии', async () => {
+    const seeded = makeSeeded(365);
+    const liveRaw = JSON.stringify(seeded);
+    const archiveRaw = JSON.stringify([archiveRow()]);
+    localStorage.setItem(STORAGE_KEY, liveRaw);
+    localStorage.setItem(INJECTION_DIARY_ARCHIVE_KEY, archiveRaw);
+    renderDiary();
+
+    fireEvent.click(screen.getByRole('button', { name: /Добавить/ }));
+    fireEvent.change(screen.getByLabelText('Препарат'), { target: { value: 'Новый препарат' } });
+    fireEvent.change(screen.getByLabelText('Доза'), { target: { value: '250 мг' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Сохранить$/ }));
+
+    await waitFor(() => {
+      const archive = JSON.parse(localStorage.getItem(INJECTION_DIARY_ARCHIVE_KEY) || '[]') as InjectionEntry[];
+      expect(archive.some((e) => e.date === '2024-01-01')).toBe(true);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /↩ Отменить/ }));
+    await waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toBe(liveRaw));
+    expect(localStorage.getItem(INJECTION_DIARY_ARCHIVE_KEY)).toBe(archiveRaw);
+
+    const afterUndoLive = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]') as InjectionEntry[];
+    const afterUndoArchive = JSON.parse(localStorage.getItem(INJECTION_DIARY_ARCHIVE_KEY) || '[]') as InjectionEntry[];
+    const liveIds = new Set(afterUndoLive.map((e) => e.id));
+    expect(afterUndoArchive.some((e) => liveIds.has(e.id))).toBe(false);
+
+    fireEvent.change(screen.getByLabelText('Поиск по журналу инъекций'), { target: { value: '2024-01-01' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Удалить запись от 2024-01-01' }));
+    const dialog = await screen.findByRole('dialog', { name: /Удалить запись инъекции/ });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
+
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')).toHaveLength(364));
+    const archiveAfterDelete = JSON.parse(
+      localStorage.getItem(INJECTION_DIARY_ARCHIVE_KEY) || '[]',
+    ) as InjectionEntry[];
+    expect(archiveAfterDelete.map((e) => e.date)).toEqual(['2019-01-01']);
+    expect(archiveAfterDelete.some((e) => e.date === '2024-01-01')).toBe(false);
+  });
+
+  it('панель архива: фокус и scrollIntoView при открытии, возврат фокуса на «••• Ещё», aria-expanded у пункта меню', async () => {
+    const scrollSpy = vi.fn();
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      writable: true,
+      value: scrollSpy,
+    });
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([entry()]));
+      localStorage.setItem(INJECTION_DIARY_ARCHIVE_KEY, JSON.stringify([archiveRow()]));
+      renderDiary();
+      const trigger = screen.getByRole('button', { name: '••• Ещё' });
+
+      fireEvent.click(trigger);
+      const menuItem = screen.getByRole('menuitem', { name: /Архив/ });
+      await waitFor(() => expect(menuItem.getAttribute('aria-expanded')).toBe('false'));
+      fireEvent.click(menuItem);
+
+      let panel = screen.getByRole('region', { name: 'Архив инъекций' });
+      await waitFor(() => expect(document.activeElement).toBe(panel));
+      expect(scrollSpy).toHaveBeenCalled();
+
+      fireEvent.click(trigger);
+      const openedItem = await screen.findByRole('menuitem', { name: /Архив/ });
+      await waitFor(() => expect(openedItem.getAttribute('aria-expanded')).toBe('true'));
+      fireEvent.click(openedItem);
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Архив инъекций' })).toBeNull());
+      expect(document.activeElement).toBe(trigger);
+
+      openArchive();
+      panel = screen.getByRole('region', { name: 'Архив инъекций' });
+      await waitFor(() => expect(document.activeElement).toBe(panel));
+      fireEvent.click(within(panel).getByRole('button', { name: 'Закрыть архив инъекций' }));
+      await waitFor(() => expect(document.activeElement).toBe(trigger));
+
+      openArchive();
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Архив инъекций' })));
+      fireEvent.keyDown(window, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Архив инъекций' })).toBeNull());
+      expect(document.activeElement).toBe(trigger);
+
+      openArchive();
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Архив инъекций' })));
+      act(() => {
+        expect(runBackInterceptors()).toBe(true);
+      });
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Архив инъекций' })).toBeNull());
+      expect(document.activeElement).toBe(trigger);
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
   });
 });
 

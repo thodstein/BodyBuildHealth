@@ -323,7 +323,7 @@ interface TaskReminderHm {
 }
 
 /** Время напоминания задачи: явное `reminder`, иначе `time`; невалидное → null. */
-const taskReminderHm = (task: Pick<CoachTask, 'reminder' | 'time'>): TaskReminderHm | null => {
+export const taskReminderHm = (task: Pick<CoachTask, 'reminder' | 'time'>): TaskReminderHm | null => {
   for (const candidate of [task.reminder, task.time]) {
     const value = String(candidate ?? '').trim();
     const m = TASK_HM_RE.exec(value);
@@ -494,11 +494,15 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const [snoozeNotice, setSnoozeNotice] = useState<string | null>(null);
   const snoozeTriggerRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map());
   const snoozeMenuRef = useRef<HTMLDivElement | null>(null);
-  /** Активные отложенные напоминания — нужны меню, чтобы честно показать «Сбросить». */
-  const snoozeMap = useMemo<Record<string, number>>(
-    () => (snoozeMenuFor ? readNotifySnooze(ls()) : {}),
-    [snoozeMenuFor],
-  );
+  /** Клавиатурное открытие меню — после рендера перевести фокус на первый пункт. */
+  const snoozeFocusFirstRef = useRef(false);
+  /**
+   * Активные отложенные напоминания: нужны меню, чтобы честно показать «Сбросить»,
+   * и списку — чтобы у выполненной задачи с сохранённым snooze оставалась
+   * возможность его снять. Перечитываем при открытии/закрытии меню, правке
+   * планера и возврате фокуса.
+   */
+  const snoozeMap = useMemo<Record<string, number>>(() => readNotifySnooze(ls()), [snoozeMenuFor, refreshTick, store]);
 
   useEffect(() => {
     // Фокус — другой модуль мог изменить план/дневник: перечитываем поправки
@@ -588,12 +592,27 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   useEffect(() => {
     if (!snoozeMenuFor) return;
     const id = snoozeMenuFor;
+    if (snoozeFocusFirstRef.current) {
+      snoozeFocusFirstRef.current = false;
+      try {
+        snoozeMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+      } catch {
+        /* focus is best-effort */
+      }
+    }
     const closeMenu = (returnFocus: boolean) => {
       setSnoozeMenuFor((cur) => (cur === id ? null : cur));
       if (returnFocus) snoozeTriggerRefs.current.get(id)?.focus();
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMenu(true);
+        return;
+      }
+      if (event.key === 'Tab') {
+        // Tab закрывает меню и возвращает фокус на триггер, а не оставляет
+        // открытый слой без фокуса.
         event.preventDefault();
         closeMenu(true);
         return;
@@ -1470,6 +1489,22 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       focusTrigger();
       return;
     }
+    const key = taskSnoozeKey(task.id, date, hm.hm);
+    if (untilMs == null) {
+      // Снятие отложенного — чистка хранилища, а не постановка напоминания:
+      // мастер/tasks/native-coach здесь не гейты, иначе после выключения
+      // напоминаний или закрытия задачи запись осталась бы навсегда и
+      // сработала позже при повторном включении. Ошибку квоты сообщаем честно.
+      const ok = clearNotifySnooze(key, ls());
+      focusTrigger();
+      if (!ok) {
+        setSnoozeNotice(PLANNER_STORAGE_FAIL);
+        return;
+      }
+      setSnoozeNotice('Отложенное напоминание снято');
+      queueDueNotificationSync();
+      return;
+    }
     const prefs = loadFeatureNotifyPrefs();
     if (!isMasterNotificationsEnabled() || prefs.tasks !== true) {
       focusTrigger();
@@ -1481,29 +1516,24 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       setSnoozeNotice(COACH_REMINDERS_OWN);
       return;
     }
-    const key = taskSnoozeKey(task.id, date, hm.hm);
-    const ok = untilMs == null ? clearNotifySnooze(key, ls()) : setNotifySnooze(key, untilMs, ls());
+    const ok = setNotifySnooze(key, untilMs, ls());
     focusTrigger();
     if (!ok) {
       setSnoozeNotice(PLANNER_STORAGE_FAIL);
       return;
     }
-    if (untilMs == null) {
-      setSnoozeNotice('Отложенное напоминание снято');
-    } else {
-      // Показываем реальное время: если отложенное время попадёт в тихие часы,
-      // ядро перенесёт его на конец интервала — notice не должен врать.
-      const effectiveMs = shiftTimeOutOfQuietHours(untilMs, prefs, Date.now());
-      const d = new Date(effectiveMs);
-      const hh = String(d.getHours()).padStart(2, '0');
-      const mm = String(d.getMinutes()).padStart(2, '0');
-      const sameDay = d.toDateString() === new Date().toDateString();
-      setSnoozeNotice(
-        sameDay
-          ? `Напоминание отложено до ${hh}:${mm}`
-          : `Напоминание отложено до ${hh}:${mm} (${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')})`,
-      );
-    }
+    // Показываем реальное время: если отложенное время попадёт в тихие часы,
+    // ядро перенесёт его на конец интервала — notice не должен врать.
+    const effectiveMs = shiftTimeOutOfQuietHours(untilMs, prefs, Date.now());
+    const d = new Date(effectiveMs);
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    const sameDay = d.toDateString() === new Date().toDateString();
+    setSnoozeNotice(
+      sameDay
+        ? `Напоминание отложено до ${hh}:${mm}`
+        : `Напоминание отложено до ${hh}:${mm} (${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')})`,
+    );
     queueDueNotificationSync();
   };
 
@@ -1513,8 +1543,13 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     const priority = coachTaskPriority(t);
     const isOpen = detailId === t.id;
     const canSnooze = isTaskSnoozable(t, today);
-    const reminderHm = canSnooze ? taskReminderHm(t) : null;
-    const snoozeKey = reminderHm ? taskSnoozeKey(t.id, t.date.slice(0, 10), reminderHm.hm) : null;
+    const reminderHm = taskReminderHm(t);
+    const snoozeKey = reminderHm && isIsoDate(t.date) ? taskSnoozeKey(t.id, t.date.slice(0, 10), reminderHm.hm) : null;
+    const hasSnooze = Boolean(snoozeKey && snoozeMap[snoozeKey]);
+    // Снять отложенное можно и у выполненной задачи: иначе запись осталась бы
+    // в хранилище навсегда и сработала бы при следующем включении напоминаний.
+    const showSnooze = canSnooze || hasSnooze;
+    const clearOnlySnooze = !canSnooze && hasSnooze;
     return (
       <div
         key={t.id}
@@ -1718,48 +1753,51 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 3 }}>{nameOf(t.athleteId)}</div>
           )}
           {t.note && <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 3 }}>{t.note}</div>}
-          {canSnooze && reminderHm && snoozeMenuFor === t.id && (
+          {showSnooze && reminderHm && snoozeMenuFor === t.id && (
             <div
               ref={snoozeMenuRef}
               id={`planner-snooze-menu-${t.id}`}
               data-planner="snooze-menu"
               role="menu"
-              aria-label="Отложить напоминание"
+              aria-label={canSnooze ? 'Отложить напоминание' : 'Отложенное напоминание'}
               style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}
             >
-              {(
-                [
-                  ['snooze-1h', '+1 час', 60 * 60 * 1000],
-                  ['snooze-3h', '+3 часа', 3 * 60 * 60 * 1000],
-                ] as const
-              ).map(([tag, label, delta]) => (
+              {canSnooze &&
+                (
+                  [
+                    ['snooze-1h', '+1 час', 60 * 60 * 1000],
+                    ['snooze-3h', '+3 часа', 3 * 60 * 60 * 1000],
+                  ] as const
+                ).map(([tag, label, delta]) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    role="menuitem"
+                    data-planner={tag}
+                    onClick={() => {
+                      const now = Date.now();
+                      applyTaskSnooze(t, taskReminderBaseMs(t, reminderHm, now) + delta);
+                    }}
+                    style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              {canSnooze && (
                 <button
-                  key={tag}
                   type="button"
                   role="menuitem"
-                  data-planner={tag}
+                  data-planner="snooze-morning"
                   onClick={() => {
                     const now = Date.now();
-                    applyTaskSnooze(t, taskReminderBaseMs(t, reminderHm, now) + delta);
+                    applyTaskSnooze(t, nextMorningMs(taskReminderBaseMs(t, reminderHm, now)));
                   }}
                   style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
                 >
-                  {label}
+                  До утра (09:00)
                 </button>
-              ))}
-              <button
-                type="button"
-                role="menuitem"
-                data-planner="snooze-morning"
-                onClick={() => {
-                  const now = Date.now();
-                  applyTaskSnooze(t, nextMorningMs(taskReminderBaseMs(t, reminderHm, now)));
-                }}
-                style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
-              >
-                До утра (09:00)
-              </button>
-              {snoozeKey && snoozeMap[snoozeKey] ? (
+              )}
+              {hasSnooze ? (
                 <button
                   type="button"
                   role="menuitem"
@@ -1804,7 +1842,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
           >
             📌
           </button>
-          {canSnooze && (
+          {showSnooze && (
             <button
               ref={(el) => {
                 if (el) snoozeTriggerRefs.current.set(t.id, el);
@@ -1812,11 +1850,22 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
               }}
               type="button"
               data-planner="snooze"
-              aria-label="Отложить напоминание"
+              aria-label={clearOnlySnooze ? 'Сбросить отложенное напоминание' : 'Отложить напоминание'}
               aria-haspopup="menu"
               aria-expanded={snoozeMenuFor === t.id}
               aria-controls={snoozeMenuFor === t.id ? `planner-snooze-menu-${t.id}` : undefined}
               onClick={() => setSnoozeMenuFor((cur) => (cur === t.id ? null : t.id))}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
+                event.preventDefault();
+                event.stopPropagation();
+                if (snoozeMenuFor === t.id) {
+                  setSnoozeMenuFor(null);
+                  return;
+                }
+                snoozeFocusFirstRef.current = true;
+                setSnoozeMenuFor(t.id);
+              }}
               style={{
                 minHeight: 44,
                 minWidth: 44,

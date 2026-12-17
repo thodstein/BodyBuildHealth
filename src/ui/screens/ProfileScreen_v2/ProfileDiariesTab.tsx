@@ -31,7 +31,11 @@ import { buildDiariesExportHtml } from './diary-pdf-export';
 import { saveTextFileApk, printHtmlApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { localIsoDate, parseLocalIsoDate } from '../../../core/local-date';
-import { INJECTION_DIARY_CAP, replaceInjectionDiaryChecked } from '../../../engines/injection-diary.engine';
+import {
+  INJECTION_DIARY_CAP,
+  getInjectionDiary,
+  replaceInjectionDiaryChecked,
+} from '../../../engines/injection-diary.engine';
 import { DiaryCard } from './diary-ui';
 import { TodayCheckinCard } from './TodayCheckinCard';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
@@ -296,6 +300,29 @@ function restoreRawKey(key: string, raw: string | null): void {
   } catch {
     /* ignore */
   }
+}
+
+/** Атомарно вернуть raw-снимок live+архива инъекций с read-back и откатом при сбое. */
+function restoreInjectionSnapshot(diaryRaw: string | null, archiveRaw: string | null): boolean {
+  const pairs: [string, string | null][] = [
+    [INJECTION_DIARY_KEY, diaryRaw],
+    [INJECTION_DIARY_ARCHIVE_KEY, archiveRaw],
+  ];
+  const baseline: [string, string | null][] = pairs.map(([key]) => [key, readRawKey(key)]);
+  for (const [key, raw] of pairs) {
+    try {
+      if (raw === null) {
+        if (localStorage.getItem(key) !== null) localStorage.removeItem(key);
+      } else if (localStorage.getItem(key) !== raw) {
+        localStorage.setItem(key, raw);
+      }
+      if (localStorage.getItem(key) !== raw) throw new Error('read-back');
+    } catch {
+      for (const [rollbackKey, rollbackRaw] of baseline) restoreRawKey(rollbackKey, rollbackRaw);
+      return false;
+    }
+  }
+  return true;
 }
 
 /** Восстановить raw-снимок ключей сна READ-BACK проверкой (для undo/отката). */
@@ -1249,9 +1276,18 @@ export const ProfileDiariesTab: React.FC<{
       injectionEntries,
       healthEntries,
       cardioLog,
+      sleepArchive: loadDiary<any>(SLEEP_DIARY_ARCHIVE_KEY),
+      weightArchive: loadDiary<any>(WEIGHT_ARCHIVE_KEY),
+      injectionArchive: loadDiary<any>(INJECTION_DIARY_ARCHIVE_KEY),
+      healthArchive: loadDiary<any>(UNIFIED_HEALTH_ARCHIVE_KEY),
     });
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
-    void printHtmlApk(html, `diaries-${localIsoDate()}.html`);
+    void printHtmlApk(html, `diaries-${localIsoDate()}.html`)
+      .then((outcome) => {
+        if (outcome === 'failed') toastStore.error('⚠ Не удалось открыть печать всех дневников');
+        else toastStore.success(`${shareOutcomeLabel(outcome)} · 🖨 Дневники: HTML готов`);
+      })
+      .catch(() => toastStore.error('⚠ Не удалось открыть печать всех дневников'));
   };
 
   /** Валидация структуры импортируемых дневников — защита от битых данных. */
@@ -1506,7 +1542,8 @@ export const ProfileDiariesTab: React.FC<{
     // Успех: состояние обновляется только после подтверждённой записи (из реально сохранённого).
     if (has(SLEEP_DIARY_KEY)) setSleepEntries(loadDiary<SleepEntry>(SLEEP_DIARY_KEY));
     if (has(BP_DIARY_KEY)) setBpEntries(getBpEntries().map(coreBpToUi));
-    if (has(INJECTION_DIARY_KEY)) setInjectionEntries(arr(INJECTION_DIARY_KEY) as InjectionEntry[]);
+    // Только из реально сохранённого live (id/лимит 365/overflow уже применил движок).
+    if (has(INJECTION_DIARY_KEY)) setInjectionEntries(getInjectionDiary());
     if (has(HEALTH_DIARY_KEY)) setHealthEntries(getUnifiedHealthEntries());
     if (has(SYMPTOMS_DIARY_KEY)) setSymptomEntries(arr(SYMPTOMS_DIARY_KEY) as SymptomEntry[]);
     if (has(PAIN_DIARY_KEY)) setPainEntries(arr(PAIN_DIARY_KEY) as PainEntry[]);
@@ -2785,6 +2822,9 @@ export const ProfileDiariesTab: React.FC<{
                     SLEEP_DIARY_ARCHIVE_KEY,
                     INJECTION_DIARY_ARCHIVE_KEY,
                     UNIFIED_HEALTH_ARCHIVE_KEY,
+                    'he_symptom_diary',
+                    'he_health_diary_migrated_v1',
+                    'he_health_diary_symptoms_merged_v1',
                     GOALS_KEY,
                     'he_sleep_goals',
                     DAILY_METRICS_KEY,
@@ -3238,6 +3278,8 @@ export const ProfileDiariesTab: React.FC<{
               onClose={() => setAddInjectionOpen(false)}
               onSave={(e) => {
                 const prev = injectionEntries;
+                const prevLiveRaw = readRawKey(INJECTION_DIARY_KEY);
+                const prevArchiveRaw = readRawKey(INJECTION_DIARY_ARCHIVE_KEY);
                 const sub = (x: { substance?: unknown }) =>
                   String(x.substance ?? '')
                     .trim()
@@ -3253,9 +3295,11 @@ export const ProfileDiariesTab: React.FC<{
                 }
                 setInjectionEntries(saved);
                 pushUndo(replaced ? 'Запись инъекции обновлена' : 'Запись инъекции добавлена', () => {
-                  const restored = commitInjectionEntriesFromQuickAdd(prev);
-                  if (restored) setInjectionEntries(restored);
-                  else toastSaveFailed();
+                  if (restoreInjectionSnapshot(prevLiveRaw, prevArchiveRaw)) {
+                    setInjectionEntries(loadDiary<InjectionEntry>(INJECTION_DIARY_KEY));
+                  } else {
+                    toastStore.error('⚠ Не удалось отменить изменение: недостаточно места на устройстве');
+                  }
                 });
                 return true;
               }}

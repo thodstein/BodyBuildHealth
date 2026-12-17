@@ -4,12 +4,15 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { colors, withAlpha } from '../ui';
+import { useAndroidBackHandler } from '../../../../core/use-android-back';
 import { btnBase, btnPrimary, btnGhost, menuItem } from './diary-page-styles';
 
 export interface DiaryHeaderAction {
   label: string;
   onClick: () => void;
   danger?: boolean;
+  /** Для переключаемых пунктов (например, «Архив»): aria-expanded на пункте меню. */
+  expanded?: boolean;
 }
 
 export const DiaryHeader: React.FC<{
@@ -87,6 +90,9 @@ export const DiaryHeader: React.FC<{
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [open]);
+  // Аппаратная «назад» (APK) при открытом меню закрывает меню с возвратом фокуса,
+  // а не окно дневника: перехватчик регистрируется позже родительского (LIFO).
+  useAndroidBackHandler(open, () => closeMenu(true));
   const onMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
     if (!items.length) return;
@@ -298,6 +304,7 @@ export const DiaryHeader: React.FC<{
                       : { ...menuItem(accent), color: 'rgba(255,255,255,0.88)' }
                   }
                   role="menuitem"
+                  aria-expanded={a.expanded === undefined ? undefined : a.expanded}
                   onClick={() => {
                     closeMenu(true);
                     a.onClick();

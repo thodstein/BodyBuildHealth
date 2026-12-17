@@ -230,9 +230,15 @@ describe('ProfileSettingsTab — честный UX и замена confirm/alert
       'he_weight_log',
       'he_bp_diary',
       'he_sleep_diary',
+      'he_sleep_diary_archive',
       'he_injection_diary',
+      'he_injection_diary_archive',
       'he_injection_schedule',
       'he_health_diary',
+      'he_health_diary_archive',
+      'he_symptom_diary',
+      'he_health_diary_migrated_v1',
+      'he_health_diary_symptoms_merged_v1',
       'he_cardio_sessions',
       'he_symptoms_diary',
       'he_pain_diary',
@@ -258,7 +264,9 @@ describe('ProfileSettingsTab — честный UX и замена confirm/alert
     localStorage.setItem('he_notify_due_ids_v1', JSON.stringify([690000, 690001]));
     localStorage.setItem('he_ss_reminder_ids_v1', JSON.stringify([640000, 640001]));
     localStorage.setItem('he_draft_weight', '{"kg":80}');
+    localStorage.setItem('he_draft_health_edit:2026-01-01', '{"notes":"draft"}');
     sessionStorage.setItem('he_draft_sleep', '{"hours":7}');
+    sessionStorage.setItem('he_draft_health', '{"notes":"session"}');
     localStorage.setItem('he_other_key', 'keep');
     memoryStore.set('2026-12-01', { photos: ['data:image/jpeg;base64,AAA'], updatedAt: Date.now() });
 
@@ -276,7 +284,9 @@ describe('ProfileSettingsTab — честный UX и замена confirm/alert
     );
     for (const k of keys) expect(localStorage.getItem(k), k).toBeNull();
     expect(localStorage.getItem('he_draft_weight')).toBeNull();
+    expect(localStorage.getItem('he_draft_health_edit:2026-01-01')).toBeNull();
     expect(sessionStorage.getItem('he_draft_sleep')).toBeNull();
+    expect(sessionStorage.getItem('he_draft_health')).toBeNull();
     expect(localStorage.getItem('he_other_key')).toBe('keep');
     expect(memoryStore.size).toBe(0);
     expect(nm.cancelAllUserNotifications).toHaveBeenCalledWith([690000, 690001], [640000, 640001]);

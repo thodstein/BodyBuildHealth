@@ -16,6 +16,7 @@ import { toastStore, type Toast } from '../../../../core/toast';
 const SLEEP_KEY = 'he_sleep_diary';
 const SLEEP_ARCHIVE_KEY = 'he_sleep_diary_archive';
 const INJECTION_KEY = 'he_injection_diary';
+const INJECTION_ARCHIVE_KEY = 'he_injection_diary_archive';
 
 const sleepRow = (date: string, over: Record<string, unknown> = {}) => ({
   date,
@@ -188,6 +189,74 @@ describe('ProfileDiariesTab — quick-add «Инъекция»: порядок A
     expect(screen.getByRole('dialog', { name: 'Запись инъекции' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Отменить/ })).toBeNull();
     spy.mockRestore();
+  });
+
+  it('quick-add поверх 365: undo возвращает live и архив raw без дублей', async () => {
+    const seeded = Array.from({ length: 365 }, (_, i) =>
+      injectionRow(shiftIsoDate('2020-01-01', i), { id: `inj-${i}`, substance: `Препарат ${i}` }),
+    );
+    const liveRaw = JSON.stringify(seeded);
+    const archiveRaw = JSON.stringify([injectionRow('2019-01-01', { id: 'arch-1', substance: 'Архивный препарат' })]);
+    localStorage.setItem(INJECTION_KEY, liveRaw);
+    localStorage.setItem(INJECTION_ARCHIVE_KEY, archiveRaw);
+
+    render(<ProfileDiariesTab />);
+    openQuickAdd('Инъекция');
+    fireEvent.change(screen.getByLabelText(/Препарат/), { target: { value: 'Тестостерон энантат' } });
+    fireEvent.change(screen.getByLabelText(/Доза/), { target: { value: '250 мг' } });
+    fireEvent.click(screen.getByRole('button', { name: /Сохранить →/ }));
+
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(INJECTION_ARCHIVE_KEY) || '[]').length).toBe(2));
+    const undoBtn = await screen.findByRole('button', { name: /Отменить/ });
+    fireEvent.click(undoBtn);
+
+    await waitFor(() => expect(localStorage.getItem(INJECTION_KEY)).toBe(liveRaw));
+    expect(localStorage.getItem(INJECTION_ARCHIVE_KEY)).toBe(archiveRaw);
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Отменить/ })).toBeNull());
+  });
+
+  it('импорт >365 записей без id: после quick-add архив и экспорт без дублей', async () => {
+    const incoming = Array.from({ length: 400 }, (_, i) => {
+      const row: Record<string, unknown> = injectionRow(shiftIsoDate('2020-01-01', i), {
+        substance: `Импорт ${i}`,
+      });
+      delete row.id;
+      return row;
+    });
+    render(<ProfileDiariesTab />);
+    fireEvent.click(screen.getByText('Данные'));
+    const input = document.querySelector('input[aria-label="Импорт файла"]') as HTMLInputElement;
+    const file = new File([JSON.stringify({ diaries: { [INJECTION_KEY]: incoming } })], 'diaries.json', {
+      type: 'application/json',
+    });
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    fireEvent.change(input);
+    fireEvent.click(await screen.findByRole('button', { name: 'Импортировать' }));
+
+    await waitFor(() => expect(toasts.some((t) => /Дневники импортированы/.test(t.message))).toBe(true));
+    const liveAfterImport = JSON.parse(localStorage.getItem(INJECTION_KEY) || '[]') as Record<string, unknown>[];
+    const archiveAfterImport = JSON.parse(localStorage.getItem(INJECTION_ARCHIVE_KEY) || '[]') as Record<
+      string,
+      unknown
+    >[];
+    expect(liveAfterImport).toHaveLength(365);
+    expect(archiveAfterImport).toHaveLength(35);
+    expect(new Set([...liveAfterImport, ...archiveAfterImport].map((e) => e.date)).size).toBe(400);
+    expect(new Set([...liveAfterImport, ...archiveAfterImport].map((e) => e.id)).size).toBe(400);
+
+    openQuickAdd('Инъекция');
+    fireEvent.change(screen.getByLabelText(/Препарат/), { target: { value: 'Тестостерон энантат' } });
+    fireEvent.change(screen.getByLabelText(/Доза/), { target: { value: '250 мг' } });
+    fireEvent.click(screen.getByRole('button', { name: /Сохранить →/ }));
+
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(INJECTION_ARCHIVE_KEY) || '[]').length).toBe(36));
+    const live = JSON.parse(localStorage.getItem(INJECTION_KEY) || '[]') as Record<string, unknown>[];
+    const archive = JSON.parse(localStorage.getItem(INJECTION_ARCHIVE_KEY) || '[]') as Record<string, unknown>[];
+    expect(live).toHaveLength(365);
+    expect(archive).toHaveLength(36);
+    const all = [...live, ...archive];
+    expect(new Set(all.map((e) => e.date)).size).toBe(401);
+    expect(new Set(all.map((e) => e.id)).size).toBe(401);
   });
 });
 

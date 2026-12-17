@@ -38,7 +38,6 @@ import {
   getZoneTechniqueAdvice,
   migrateAllLegacyEntries,
   parseDose,
-  replaceInjectionDiaryChecked,
   suggestBetterTechnique,
   techniqueLabel,
   todayLocalStr,
@@ -92,6 +91,57 @@ const emptyDraft = (zone = 'glute_dorsal'): Draft => ({
 });
 
 const ACCENT = '#f59e0b';
+const INJECTION_DIARY_KEY = 'he_injection_diary';
+
+interface InjectionUndoSnapshot {
+  liveRaw: string | null;
+  archiveRaw: string | null;
+}
+
+function readRawKey(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function snapshotInjectionStorage(): InjectionUndoSnapshot {
+  return {
+    liveRaw: readRawKey(INJECTION_DIARY_KEY),
+    archiveRaw: readRawKey(INJECTION_DIARY_ARCHIVE_KEY),
+  };
+}
+
+/** Атомарно возвращает live+архив к raw-снимку с read-back и откатом при сбое. */
+function restoreInjectionSnapshot(snapshot: InjectionUndoSnapshot): boolean {
+  const pairs: [string, string | null][] = [
+    [INJECTION_DIARY_KEY, snapshot.liveRaw],
+    [INJECTION_DIARY_ARCHIVE_KEY, snapshot.archiveRaw],
+  ];
+  const baseline: [string, string | null][] = pairs.map(([key]) => [key, readRawKey(key)]);
+  for (const [key, raw] of pairs) {
+    try {
+      if (raw === null) {
+        if (localStorage.getItem(key) !== null) localStorage.removeItem(key);
+      } else if (localStorage.getItem(key) !== raw) {
+        localStorage.setItem(key, raw);
+      }
+      if (localStorage.getItem(key) !== raw) throw new Error('read-back');
+    } catch {
+      for (const [rollbackKey, rollbackRaw] of baseline) {
+        try {
+          if (rollbackRaw === null) localStorage.removeItem(rollbackKey);
+          else localStorage.setItem(rollbackKey, rollbackRaw);
+        } catch {
+          /* rollback is best-effort */
+        }
+      }
+      return false;
+    }
+  }
+  return true;
+}
 
 const button: React.CSSProperties = { ...btnBase(ACCENT) };
 const dangerButton: React.CSSProperties = {
@@ -788,8 +838,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
   const [editor, setEditor] = useState<{ open: boolean; entry?: InjectionEntry }>({ open: false });
   const [repeatDraft, setRepeatDraft] = useState<Draft | null>(null);
   const [selectedZone, setSelectedZone] = useState<string>('glute_dorsal');
-  const [undo, setUndo] = useState<InjectionEntry[] | null>(null);
-  const [undoArchiveRaw, setUndoArchiveRaw] = useState<string | null | undefined>(undefined);
+  const [undoSnapshot, setUndoSnapshot] = useState<InjectionUndoSnapshot | null>(null);
   const [showArchive, setShowArchive] = useState(false);
   const [range, setRange] = useState<Range>('all');
   const [query, setQuery] = useState('');
@@ -807,6 +856,8 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
   const [adviceSubstance, setAdviceSubstance] = useState('');
   const chartRef = useRef<SVGSVGElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const archivePanelRef = useRef<HTMLElement | null>(null);
+  const prevArchiveOpenRef = useRef(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const editorOpenRef = useRef(false);
@@ -923,6 +974,36 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
   useAndroidBackHandler(open && scheduleEditor.open, () => setScheduleEditor({ open: false }));
   useAndroidBackHandler(open && showArchive && !editor.open && !scheduleEditor.open, () => setShowArchive(false));
 
+  // Панель архива: фокус и подскролл при открытии, возврат фокуса на «••• Ещё» при закрытии.
+  useEffect(() => {
+    if (!open) {
+      prevArchiveOpenRef.current = false;
+      return;
+    }
+    if (showArchive) {
+      const panel = archivePanelRef.current;
+      if (panel) {
+        try {
+          panel.focus();
+        } catch {
+          /* focus is best-effort */
+        }
+        try {
+          panel.scrollIntoView?.({ block: 'nearest' });
+        } catch {
+          /* scroll is best-effort */
+        }
+      }
+    } else if (prevArchiveOpenRef.current) {
+      try {
+        rootRef.current?.querySelector<HTMLElement>('button[aria-label="••• Ещё"]')?.focus();
+      } catch {
+        /* focus return is best-effort */
+      }
+    }
+    prevArchiveOpenRef.current = showArchive;
+  }, [showArchive, open]);
+
   const today = todayLocalStr();
 
   useEffect(() => {
@@ -1024,20 +1105,20 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
   const toastSaveFailed = () =>
     toastStore.error('⚠ Не удалось сохранить дневник инъекций: недостаточно места на устройстве');
   /** Применяет только уже подтверждённую запись (state/undo не трогаем до неё).
-   *  archiveUndo: undefined — архив не менялся; null/raw — снимок архива для undo очистки. */
-  const commit = (next: InjectionEntry[], previous = entries, archiveUndo?: string | null) => {
+   *  snapshot — raw-снимок live+архива, снятый ДО любой мутации (add/update/delete/clear). */
+  const commit = (next: InjectionEntry[], snapshot: InjectionUndoSnapshot) => {
     setEntries(next);
-    setUndo(previous);
-    setUndoArchiveRaw(archiveUndo);
+    setUndoSnapshot(snapshot);
     onDataChange?.();
   };
   const save = (draft: Draft, id?: string): boolean => {
+    const snapshot = snapshotInjectionStorage();
     const next = id ? updateInjectionChecked(id, draft) : addInjectionChecked(draft);
     if (!next) {
       toastSaveFailed();
       return false;
     }
-    commit(next);
+    commit(next, snapshot);
     toastStore.success(id ? '✏️ Инъекция обновлена' : '💉 Инъекция записана');
     return true;
   };
@@ -1049,23 +1130,17 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
       danger: true,
     }).then((ok) => {
       if (!ok) return;
+      const snapshot = snapshotInjectionStorage();
       const next = deleteInjectionChecked(entry.id);
       if (!next) {
         toastSaveFailed();
         return;
       }
-      commit(next);
+      commit(next, snapshot);
       toastStore.success('🗑 Запись удалена');
     });
   };
   const clear = () => {
-    const archiveRaw = (() => {
-      try {
-        return localStorage.getItem(INJECTION_DIARY_ARCHIVE_KEY);
-      } catch {
-        return null;
-      }
-    })();
     if (!entries.length && !getInjectionDiaryArchived().length) {
       toastStore.info('ℹ️ Дневник уже пуст');
       return;
@@ -1077,39 +1152,26 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
       danger: true,
     }).then((ok) => {
       if (!ok) return;
-      const previous = entries;
+      const snapshot = snapshotInjectionStorage();
       const next = clearInjectionDiaryChecked();
       if (!next) {
         toastSaveFailed();
         return;
       }
-      commit(next, previous, archiveRaw);
+      commit(next, snapshot);
       toastStore.success('🗑 Журнал очищен (можно отменить)');
     });
   };
   const restore = () => {
-    if (!undo) return;
-    const restored = replaceInjectionDiaryChecked(undo);
-    if (!restored) {
+    if (!undoSnapshot) return;
+    if (!restoreInjectionSnapshot(undoSnapshot)) {
       toastStore.error('⚠ Не удалось отменить изменение: недостаточно места на устройстве');
       return;
     }
-    let archiveRestored = true;
-    if (undoArchiveRaw !== undefined) {
-      try {
-        if (undoArchiveRaw === null) localStorage.removeItem(INJECTION_DIARY_ARCHIVE_KEY);
-        else localStorage.setItem(INJECTION_DIARY_ARCHIVE_KEY, undoArchiveRaw);
-        if (localStorage.getItem(INJECTION_DIARY_ARCHIVE_KEY) !== undoArchiveRaw) throw new Error('archive');
-      } catch {
-        archiveRestored = false;
-      }
-    }
-    setEntries(restored);
-    setUndo(null);
-    setUndoArchiveRaw(undefined);
+    setEntries(getInjectionDiary());
+    setUndoSnapshot(null);
     onDataChange?.();
-    if (archiveRestored) toastStore.info('↩ Изменение отменено');
-    else toastStore.error('⚠ Не удалось восстановить архив инъекций');
+    toastStore.info('↩ Изменение отменено');
   };
 
   const exportCsv = () => {
@@ -1165,11 +1227,14 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
       .catch(() => toastStore.error('⚠ CSV не сохранён'));
   };
   const print = () => {
+    const liveCount = entries.length;
+    const archiveCount = archiveEntries.length;
+    const totalCount = liveCount + archiveCount;
     const archiveNote =
-      archiveEntries.length > 0
-        ? `<p>В таблицу включены записи архива инъекций: ${archiveEntries.length} (старше лимита ${INJECTION_DIARY_CAP}).</p>`
+      archiveCount > 0
+        ? `<p>В таблицу включены записи архива инъекций: ${archiveCount} (старше лимита ${INJECTION_DIARY_CAP}).</p>`
         : '';
-    const html = `<html><head><title>Дневник инъекций</title><style>body{font:12px Arial;color:#111}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:5px}h1{color:#111}</style></head><body><h1>Дневник инъекций</h1><p>Всего: ${stats.totalInjections}; средняя боль: ${stats.avgPain ?? '—'}; PIP: ${stats.avgPip ?? '—'}</p>${archiveNote}<table><tr><th>Дата</th><th>Препарат</th><th>Доза</th><th>Зона</th><th>PIP</th><th>Боль</th><th>Осложнения</th><th>Архив</th></tr>${exportEntries.map(({ entry, archived }) => `<tr><td>${escapeHtml(entry.date)}</td><td>${escapeHtml(entry.substance)}</td><td>${escapeHtml(entry.dose ?? '')}</td><td>${escapeHtml(zoneLabel(entry.zone))}</td><td>${entry.pipLevel ?? '—'}/10</td><td>${entry.painLevel ?? '—'}/10</td><td>${escapeHtml([entry.redness && 'краснота', entry.lump && 'уплотнение', entry.bruise && 'гематома', entry.fever && 'температура'].filter(Boolean).join(', ') || '—')}</td><td>${archived ? 'да' : 'нет'}</td></tr>`).join('')}</table></body></html>`;
+    const html = `<html><head><title>Дневник инъекций</title><style>body{font:12px Arial;color:#111}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:5px}h1{color:#111}</style></head><body><h1>Дневник инъекций</h1><p>Живых (live): ${liveCount}; в архиве: ${archiveCount}; всего: ${totalCount}; средняя боль: ${stats.avgPain ?? '—'}; PIP: ${stats.avgPip ?? '—'}</p>${archiveNote}<table><tr><th>Дата</th><th>Препарат</th><th>Доза</th><th>Зона</th><th>PIP</th><th>Боль</th><th>Осложнения</th><th>Архив</th></tr>${exportEntries.map(({ entry, archived }) => `<tr><td>${escapeHtml(entry.date)}</td><td>${escapeHtml(entry.substance)}</td><td>${escapeHtml(entry.dose ?? '')}</td><td>${escapeHtml(zoneLabel(entry.zone))}</td><td>${entry.pipLevel ?? '—'}/10</td><td>${entry.painLevel ?? '—'}/10</td><td>${escapeHtml([entry.redness && 'краснота', entry.lump && 'уплотнение', entry.bruise && 'гематома', entry.fever && 'температура'].filter(Boolean).join(', ') || '—')}</td><td>${archived ? 'да' : 'нет'}</td></tr>`).join('')}</table></body></html>`;
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
     void import('../../../../../core/apk-share')
       .then(({ printHtmlApk }) => printHtmlApk(html, `injection-diary-${todayLocalStr()}.html`))
@@ -1297,23 +1362,25 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
             : undefined
         }
         todayLabel="↻ Повторить"
-        undoActive={!!undo}
+        undoActive={!!undoSnapshot}
         onUndo={restore}
         exportActions={[
           { label: '📥 CSV-файл', onClick: exportCsv },
           { label: isNativeApp() ? '🖨 Печать / HTML' : '🖨 Печать / PDF', onClick: print },
           { label: '📈 График SVG', onClick: exportChart },
           { label: '🖼 График PNG', onClick: () => exportChart(true) },
-          { label: '🗄 Архив', onClick: () => setShowArchive((v) => !v) },
+          { label: '🗄 Архив', onClick: () => setShowArchive((v) => !v), expanded: showArchive },
           { label: '🗑 Очистить дневник', onClick: clear, danger: true },
         ]}
       />
       <main style={{ ...pageMain, maxWidth: 1180, paddingBottom: 72 }}>
         {showArchive && (
           <section
+            ref={archivePanelRef}
             id="injection-archive-panel"
             aria-label="Архив инъекций"
             data-injection-archive-count={archiveEntries.length}
+            tabIndex={-1}
             style={{ ...card, marginBottom: 12, borderColor: 'rgba(245,158,11,.35)' }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>

@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 
 vi.mock('../HealthDiary/PainZone3D', () => ({
   PainZone3D: ({ zones }: { zones: Record<string, number> }) => <div data-testid="pz3d">{JSON.stringify(zones)}</div>,
@@ -19,6 +19,8 @@ import { CardioDiary } from '../CardioDiary/CardioDiary';
 import { WeightDiary } from '../WeightDiary/WeightDiary';
 import { defaultGoals } from '../../diary-helpers';
 import { resetUnifiedHealthDiary } from '../../../../../engines/health-diary.engine';
+import { useAndroidBackHandler } from '../../../../../core/use-android-back';
+import { runBackInterceptors } from '../../../../../core/native-bridge';
 
 const GOALS = { sleepHours: 8, weightKg: 80, systolicTarget: 120 };
 const noop = () => {};
@@ -355,7 +357,38 @@ describe('Вложенные модалки дневников', () => {
   });
 });
 
+const SleepDiaryWithWindowBack: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  // Родительское окно дневника: его перехватчик «назад» закрывает весь дневник.
+  useAndroidBackHandler(true, onClose);
+  return <SleepDiary open onClose={onClose} diaryKey="sleep" goals={defaultGoals()} onDataChange={noop} />;
+};
+
 describe('DiaryHeader — меню экспорта', () => {
+  it('Android Back при открытом меню закрывает только меню и возвращает фокус; дневник остаётся', () => {
+    const onClose = vi.fn();
+    render(<SleepDiaryWithWindowBack onClose={onClose} />);
+    const trigger = screen.getByRole('button', { name: '••• Ещё' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu', { name: 'Экспорт' });
+    const items = within(menu).getAllByRole('menuitem');
+    expect(document.activeElement).toBe(items[0]);
+
+    act(() => {
+      expect(runBackInterceptors()).toBe(true);
+    });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Дневник сна' })).toBeTruthy();
+
+    // Меню закрыто — следующий Back снова уходит в окно дневника (нет висящего перехватчика).
+    act(() => {
+      expect(runBackInterceptors()).toBe(true);
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('Escape закрывает только меню и возвращает фокус; стрелки/Home/End двигают по пунктам', () => {
     const onClose = vi.fn();
     render(<SleepDiary open onClose={onClose} diaryKey="sleep" goals={defaultGoals()} onDataChange={noop} />);
