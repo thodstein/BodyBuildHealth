@@ -8,20 +8,14 @@
 import { FOOD_DB, calcBBQualityScore, type FoodItem } from '../core/nutrition-database';
 import { getMicro, getOmega3Grams } from "../core/nutrition-micros";
 import { localIsoDate } from '../core/local-date';
-import { loadCustomFoods, customFoodToFoodItem } from './meal-custom-food';
+import { getUsefulnessCatalogFoods } from './product-usefulness.engine';
 
 function getV2CatalogFoods(): FoodItem[] {
-  const custom = loadCustomFoods().map(customFoodToFoodItem);
-  if (custom.length === 0) return FOOD_DB;
-  const seen = new Set(FOOD_DB.map((f) => f.id));
-  return [...FOOD_DB, ...custom.filter((c) => !seen.has(c.id))];
+  return getUsefulnessCatalogFoods();
 }
 
 function findV2Food(id: string): FoodItem | undefined {
-  const hit = FOOD_DB.find((f) => f.id === id);
-  if (hit) return hit;
-  const custom = loadCustomFoods().find((c) => c.id === id);
-  return custom ? customFoodToFoodItem(custom) : undefined;
+  return getUsefulnessCatalogFoods().find((f) => f.id === id);
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -879,7 +873,7 @@ export function analyzeDailyDiet(
   const postMeal = meals.find(m => m.timing === 'post_workout');
   const cortisolRisk = postMeal
     ? postMeal.products.reduce((s, p) => {
-        const f = FOOD_DB.find(x => x.id === p.foodId);
+        const f = findV2Food(p.foodId);
         if (!f) return s;
         const gi = f.gi || 0;
         return s + (gi > 60 ? (f.carbs || 0) * p.weightGrams / 100 : 0);
@@ -903,7 +897,7 @@ export function analyzeDailyDiet(
   const intraMeal = meals.find(m => m.timing === 'intra_workout');
   const intraCarbs = intraMeal
     ? intraMeal.products.reduce((s, p) => {
-        const f = FOOD_DB.find(x => x.id === p.foodId);
+        const f = findV2Food(p.foodId);
         return s + (f ? (f.carbs || 0) * Math.max(0, p.weightGrams) / 100 : 0);
       }, 0)
     : 0;

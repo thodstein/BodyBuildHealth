@@ -2,28 +2,20 @@ import React, { useEffect, useState } from 'react';
 import { ModernHero, modernCardBg } from './nutrition-modern-kit';
 import { syncAchievements, type AchievementProgress } from './planner-achievements';
 
-// FIX button-audit: у этих достижений НЕТ источника данных в приложении — показываем
-// честную подпись вместо «0/30», которая читалась как «вы ничего не сделали».
-const NO_DATA_ACHIEVEMENTS = new Set([
-  'peak_form',
-  'omega_balance',
-  'clean_kidneys',
-  'anti_ammonia',
-  'insulin_control',
-  'vitamin_balance',
-]);
+// Все 12 достижений теперь рассчитываются из реальных записей дневника, воды, квестов и анализов.
+const NO_DATA_ACHIEVEMENTS = new Set<string>();
 
 const ACHIEVEMENTS = [
   { id: 'iron_will', name: 'Железная воля', icon: '💪', desc: 'Заполнять дневник питания 7 дней подряд', target: 7, unit: 'дней' },
   { id: 'biochemist', name: 'Биохимик', icon: '🧬', desc: 'Внести анализы крови 3 раза в месяц', target: 3, unit: 'раз/мес' },
-  { id: 'mtor_master', name: 'mTOR-мастер', icon: '🧬', desc: 'Активировать mTOR во всех приёмах 5 дней подряд', target: 5, unit: 'дней' },
-  { id: 'peak_form', name: 'Пик формы', icon: '⚡', desc: 'Пройти пиковую неделю с соблюдением рекомендаций', target: 7, unit: 'дней' },
+  { id: 'mtor_master', name: 'mTOR-мастер', icon: '🧬', desc: 'Активировать mTOR (≥25 г белка в ≥3 приёмах) 5 дней', target: 5, unit: 'дней' },
+  { id: 'peak_form', name: 'Пик формы', icon: '⚡', desc: '7 дней в цели по Ккал (±15%) и белку (≥85%)', target: 7, unit: 'дней' },
   { id: 'gourmet', name: 'Гурман', icon: '🍽️', desc: 'Использовать более 50 различных продуктов', target: 50, unit: 'продуктов' },
-  { id: 'detox_master', name: 'Мастер Детокса', icon: '🌿', desc: 'detox_support_level HIGH 14 дней подряд', target: 14, unit: 'дней' },
-  { id: 'omega_balance', name: 'Омега-Баланс', icon: '🐟', desc: 'Омега-6/3 < 4:1 в течение месяца', target: 30, unit: 'дней' },
-  { id: 'clean_kidneys', name: 'Чистые Почки', icon: '🫘', desc: 'Низкие urea/Cr + PRAL 30 дней', target: 30, unit: 'дней' },
-  { id: 'anti_ammonia', name: 'Анти-Аммиак', icon: '💨', desc: '7 дней без высоких аммиачных рисков', target: 7, unit: 'дней' },
-  { id: 'insulin_control', name: 'Инсулиновый Контроль', icon: '💉', desc: 'Инсулин-Сенс в зелёной зоне 30 дней', target: 30, unit: 'дней' },
+  { id: 'detox_master', name: 'Мастер Детокса', icon: '🌿', desc: 'Клетчатка ≥ 25 г в дневнике 14 дней', target: 14, unit: 'дней' },
+  { id: 'omega_balance', name: 'Омега-Баланс', icon: '🐟', desc: 'Омега-3 ≥ 1.2 г и баланс Омега-6/3 ≤ 4.5:1 30 дней', target: 30, unit: 'дней' },
+  { id: 'clean_kidneys', name: 'Чистые Почки', icon: '🫘', desc: 'Гидратация ≥ 2 л и умеренный белок 30 дней', target: 30, unit: 'дней' },
+  { id: 'anti_ammonia', name: 'Анти-Аммиак', icon: '💨', desc: '7 дней без перегрузки белком без клетчатки', target: 7, unit: 'дней' },
+  { id: 'insulin_control', name: 'Инсулиновый Контроль', icon: '💉', desc: 'Гликемическая нагрузка ≤ 120 без скачков 30 дней', target: 30, unit: 'дней' },
   { id: 'vitamin_balance', name: 'Витаминный Баланс', icon: '💊', desc: '30 дней без критических дефицитов микронутриентов', target: 30, unit: 'дней' },
   { id: 'omega_check', name: 'Квест-мастер', icon: '🎯', desc: 'Выполнить 30 ежедневных квестов', target: 30, unit: 'квестов' },
 ];
@@ -42,9 +34,13 @@ export const Achievements: React.FC = () => {
     const refresh = () => setState(syncAchievements());
     refresh();
     window.addEventListener('he-diary-updated', refresh);
+    window.addEventListener('he-water-updated', refresh);
+    window.addEventListener('he-targets-updated', refresh);
     window.addEventListener('storage', refresh);
     return () => {
       window.removeEventListener('he-diary-updated', refresh);
+      window.removeEventListener('he-water-updated', refresh);
+      window.removeEventListener('he-targets-updated', refresh);
       window.removeEventListener('storage', refresh);
     };
   }, []);

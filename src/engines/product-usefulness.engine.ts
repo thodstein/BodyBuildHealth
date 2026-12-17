@@ -2,12 +2,42 @@ import { FOOD_DB } from '../core/nutrition-database';
 import type { FoodItem } from '../core/nutrition-database';
 import { getMicro, getOmega3Grams } from '../core/nutrition-micros';
 import { loadCustomFoods, customFoodToFoodItem } from './meal-custom-food';
+import { RU_DELI_FOODS } from '../data/ru-deli-foods';
+import { FIBER_FOODS } from '../data/fiber-foods';
+import { RU_RETAIL_FOODS, ruRetailToFoodItem } from '../data/ru-retail-foods';
+import { RU_CAFE_FOODS } from '../data/ru-cafe-foods';
+
+let _baseUsefulnessPool: FoodItem[] | null = null;
+let _baseUsefulnessIds: Set<string> | null = null;
+
+function getBaseUsefulnessPool(): { items: FoodItem[]; seen: Set<string> } {
+  if (_baseUsefulnessPool && _baseUsefulnessIds) {
+    return { items: _baseUsefulnessPool, seen: _baseUsefulnessIds };
+  }
+  const seen = new Set<string>();
+  const merged: FoodItem[] = [];
+  const pushUnique = (list: FoodItem[]) => {
+    for (const item of list) {
+      if (!item || !item.id || seen.has(item.id)) continue;
+      seen.add(item.id);
+      merged.push(item);
+    }
+  };
+  pushUnique(FOOD_DB);
+  pushUnique(RU_DELI_FOODS);
+  pushUnique(FIBER_FOODS);
+  pushUnique(RU_RETAIL_FOODS.map(ruRetailToFoodItem));
+  pushUnique(RU_CAFE_FOODS);
+  _baseUsefulnessPool = merged;
+  _baseUsefulnessIds = seen;
+  return { items: merged, seen };
+}
 
 export function getUsefulnessCatalogFoods(): FoodItem[] {
+  const { items, seen } = getBaseUsefulnessPool();
   const custom = loadCustomFoods().map(customFoodToFoodItem);
-  if (custom.length === 0) return FOOD_DB;
-  const seen = new Set(FOOD_DB.map((f) => f.id));
-  return [...FOOD_DB, ...custom.filter((c) => !seen.has(c.id))];
+  if (custom.length === 0) return items;
+  return [...items, ...custom.filter((c) => !seen.has(c.id))];
 }
 
 export interface UsefulnessOptions {

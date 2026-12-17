@@ -551,7 +551,7 @@ export const ProductUsefulnessPlanner: React.FC = () => {
 
   return (
     <div className="nut-usefulness" style={{ display:'flex', flexDirection:'column', gap:10 }}>
-      <ModernHero icon="🧮" title="Полезность продуктов" subtitle="Оценка FOOD_DB и ваших продуктов — нутриенты, контекст, цена. Сравнение, замены и сборка приёма." count={allScored.length} stats={[
+      <ModernHero icon="🧮" title="Полезность продуктов" subtitle="Оценка базы продуктов, магазинов РФ, кафе и ваших продуктов — нутриенты, контекст, цена. Сравнение, замены и сборка приёма." count={allScored.length} stats={[
         { k:'Продуктов', v: allScored.length, sub:'в каталоге', col:'#00e68a', bg:'rgba(0,230,138,0.08)' },
         { k:'Ср. скор', v: heroAvgScore, sub:'из 100', col:'#60a5fa', bg:'rgba(96,165,250,0.08)' },
         { k:'Категорий', v: Object.keys(CATEGORY_LABELS).length, sub:'групп', col:'#a78bfa', bg:'rgba(167,139,250,0.08)' },

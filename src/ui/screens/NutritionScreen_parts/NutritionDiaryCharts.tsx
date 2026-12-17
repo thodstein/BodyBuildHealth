@@ -541,26 +541,28 @@ const MacroBalanceGauge: React.FC<{ actual: number; target: number; label: strin
             y={30}
             textAnchor="middle"
             fill={displayColor}
-            fontSize={13}
+            fontSize={12}
             fontWeight={800}
             letterSpacing={-0.3}
           >
-            {pct}%
+            {rawPct}%
           </text>
         </svg>
         <div
           style={{
             position: 'absolute',
-            top: -2,
-            right: -2,
-            width: 14,
-            height: 14,
-            borderRadius: 7,
+            top: -3,
+            right: -3,
+            width: 16,
+            height: 16,
+            borderRadius: 8,
             background: isOk ? color : isOver ? '#ef4444' : '#f59e0b',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontSize: 8,
+            fontSize: 10,
+            color: '#000',
+            fontWeight: 800,
             boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
           }}
         >
@@ -636,7 +638,7 @@ const MacroMiniGauge: React.FC<{ actual: number; target: number; label: string; 
         />
       </div>
       <div style={{ fontSize: 10, color: barColor, fontWeight: 700, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
-        {pct}% от цели
+        {rawPct}% от цели
       </div>
     </div>
   );
@@ -678,6 +680,17 @@ export const NutritionDiaryCharts: React.FC<Props> = ({
   const weeklyProtein = useMemo(() => computeWeekly(diaryData, 'p'), [diaryData, selectedDate, refreshKey]);
   const weeklyFats = useMemo(() => computeWeekly(diaryData, 'f'), [diaryData, selectedDate, refreshKey]);
   const weeklyCarbs = useMemo(() => computeWeekly(diaryData, 'c'), [diaryData, selectedDate, refreshKey]);
+  const weeklyAdherence = useMemo(() => {
+    if (!targets || !(targets.kcal > 0)) return null;
+    const active = weeklyKcal
+      .map((kcal, i) => ({ kcal, p: weeklyProtein[i] || 0 }))
+      .filter((d) => d.kcal > 0);
+    if (active.length === 0) return null;
+    const kcalOk = active.filter((d) => d.kcal >= targets.kcal * 0.85 && d.kcal <= targets.kcal * 1.15).length;
+    const proteinOk = targets.protein > 0 ? active.filter((d) => d.p >= targets.protein * 0.85).length : 0;
+    const avgDelta = Math.round(active.reduce((s, d) => s + (d.kcal - targets.kcal), 0) / active.length);
+    return { days: active.length, kcalOk, proteinOk, avgDelta };
+  }, [targets, weeklyKcal, weeklyProtein]);
 
   if (!hasData) return null;
 
@@ -748,6 +761,37 @@ export const NutritionDiaryCharts: React.FC<Props> = ({
           <Sparkline data={weeklyFats} color="#f59e0b" label="Жиры • 7 дн" unit="г" />
           <Sparkline data={weeklyCarbs} color="#a78bfa" label="Углев • 7 дн" unit="г" />
         </div>
+        {weeklyAdherence && (
+          <div
+            className="nd-week-adherence"
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 6,
+              justifyContent: 'center',
+              padding: '8px 10px',
+              borderRadius: 10,
+              background: 'rgba(255,255,255,0.03)',
+              border: '1px solid rgba(255,255,255,0.06)',
+              fontSize: 10,
+              color: 'rgba(255,255,255,0.85)',
+              fontWeight: 600,
+            }}
+          >
+            <span style={{ color: '#00e68a' }}>
+              Ккал в цели: {weeklyAdherence.kcalOk}/{weeklyAdherence.days} дн
+            </span>
+            <span style={{ color: 'rgba(255,255,255,0.3)' }}>•</span>
+            <span style={{ color: '#60a5fa' }}>
+              Белок ≥85%: {weeklyAdherence.proteinOk}/{weeklyAdherence.days} дн
+            </span>
+            <span style={{ color: 'rgba(255,255,255,0.3)' }}>•</span>
+            <span style={{ color: Math.abs(weeklyAdherence.avgDelta) <= 200 ? '#22c55e' : '#fbbf24' }}>
+              Средн. дельта: {weeklyAdherence.avgDelta > 0 ? '+' : ''}
+              {weeklyAdherence.avgDelta} ккал
+            </span>
+          </div>
+        )}
         <div
           className="nd-mealscount"
           style={{

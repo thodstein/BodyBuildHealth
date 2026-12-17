@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { HeroImg } from '../HeroImg';
-import { FOOD_DB } from '../../core/nutrition-database';
+import { FOOD_DB, type FoodItem } from '../../core/nutrition-database';
 import { getProfile } from '../../core/profile-manager';
 import { useDataLink, derivePAL } from '../../core/data-link';
 import { getRecipes, calculateUserRecipeUsefulness } from '../../engines/nutrition-periodization.engine';
@@ -295,6 +295,17 @@ const labelSec: React.CSSProperties = {
   letterSpacing: -0.3,
 };
 
+const CART_RF_PRESETS = [
+  'ВкусВилл',
+  'Пятёрочка',
+  'Перекрёсток',
+  'Магнит',
+  'Лента',
+  'Ozon',
+  'Wildberries',
+  'Самокат',
+];
+
 const CartTab: React.FC = () => {
   const [refresh, setRefresh] = useState(0);
   const [editingStoreId, setEditingStoreId] = useState<string | null>(null);
@@ -305,6 +316,8 @@ const CartTab: React.FC = () => {
   const [cartNotice, setCartNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmDeleteStoreId, setConfirmDeleteStoreId] = useState<string | null>(null);
+  const [quickQuery, setQuickQuery] = useState('');
+  const [hideChecked, setHideChecked] = useState(false);
 
   const rerender = React.useCallback(() => setRefresh((n) => n + 1), []);
   useEffect(() => {
@@ -332,15 +345,25 @@ const CartTab: React.FC = () => {
     setConfirmDeleteStoreId(null);
     rerender();
   };
-  const addStore = () => {
-    const name = newStoreName.trim() || 'Магазин ' + (carts.length + 1);
-    const nc: CartStore = { id: 'store_' + Date.now(), name, notes: '', sortOrder: carts.length, items: [] };
+  const createStoreByName = (rawName: string) => {
+    const clean = rawName.trim() || 'Магазин ' + (carts.length + 1);
+    const existing = carts.find((s) => s.name.trim().toLowerCase() === clean.toLowerCase());
+    if (existing) {
+      setActiveStoreId(existing.id);
+      setNewStoreName('');
+      setShowNewStore(false);
+      setCartNotice({ text: `✅ Переключено на «${existing.name}»`, ok: true });
+      rerender();
+      return;
+    }
+    const nc: CartStore = { id: 'store_' + Date.now(), name: clean, notes: '', sortOrder: carts.length, items: [] };
     updateCarts([...carts, nc]);
     setActiveStoreId(nc.id);
     setNewStoreName('');
     setShowNewStore(false);
-    setCartNotice({ text: `✅ Список «${name}» создан`, ok: true });
+    setCartNotice({ text: `✅ Список «${clean}» создан`, ok: true });
   };
+  const addStore = () => createStoreByName(newStoreName);
   const deleteStore = (id: string) => {
     const filtered = carts.filter((s) => s.id !== id);
     updateCarts(filtered);
@@ -553,6 +576,96 @@ const CartTab: React.FC = () => {
   const totalKcal = items.reduce((s, i) => s + (i.kcal || 0), 0);
   const totalPrice = items.reduce((s, i) => s + (i.price || 0), 0);
   const checkedCount = items.filter((i) => !!i.checked).length;
+  const quickSearchPool = useMemo<FoodItem[]>(
+    () => [...FOOD_DB, ...RU_RETAIL_FOODS, ...RU_DELI_FOODS, ...FIBER_FOODS],
+    [],
+  );
+  const quickResults = useMemo<FoodItem[]>(() => {
+    const q = quickQuery.trim();
+    if (q.length < 2) return [];
+    return searchLocalFoods(quickSearchPool, q, 6).map((m) => m.item);
+  }, [quickSearchPool, quickQuery]);
+
+  const quickAddCatalogItem = (f: FoodItem) => {
+    const grams = 100;
+    const ratio = grams / 100;
+    const storesList = (f as any).stores as RuRetailStoreId[] | undefined;
+    const storeHint =
+      storesList && storesList.length > 0
+        ? storesList
+            .slice(0, 2)
+            .map((sid) => RU_RETAIL_STORES[sid]?.shortLabel || sid)
+            .join(', ')
+        : (f as any).brand || '';
+    const noteText = storeHint ? String(storeHint) : '';
+    const newKcal = Math.round((f.kcal || 0) * ratio);
+    const newP = Math.round((f.protein || 0) * ratio * 10) / 10;
+    const newF = Math.round((f.fat || 0) * ratio * 10) / 10;
+    const newC = Math.round((f.carbs || 0) * ratio * 10) / 10;
+
+    if (activeIdx < 0) {
+      const storeName = (storeHint && storesList?.length === 1 ? RU_RETAIL_STORES[storesList[0]]?.label : '') || 'Основной список';
+      const nc: CartStore = {
+        id: 'store_' + Date.now(),
+        name: storeName,
+        notes: '',
+        sortOrder: carts.length,
+        items: [
+          {
+            id: `ci_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name: f.name,
+            kcal: newKcal,
+            amount: grams,
+            category: f.category || 'other',
+            price: 0,
+            note: noteText,
+            checked: false,
+            protein: newP,
+            fat: newF,
+            carbs: newC,
+          },
+        ],
+      };
+      updateCarts([...carts, nc]);
+      setActiveStoreId(nc.id);
+    } else {
+      const nextCarts = [...carts];
+      const existing = nextCarts[activeIdx].items.find((x) => x.name.toLowerCase() === f.name.toLowerCase());
+      const nextItems = existing
+        ? nextCarts[activeIdx].items.map((x) =>
+            x.id === existing.id
+              ? {
+                  ...x,
+                  amount: x.amount + grams,
+                  kcal: Math.round((x.kcal || 0) + newKcal),
+                  protein: Math.round(((x.protein || 0) + newP) * 10) / 10,
+                  fat: Math.round(((x.fat || 0) + newF) * 10) / 10,
+                  carbs: Math.round(((x.carbs || 0) + newC) * 10) / 10,
+                }
+              : x,
+          )
+        : [
+            ...nextCarts[activeIdx].items,
+            {
+              id: `ci_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              name: f.name,
+              kcal: newKcal,
+              amount: grams,
+              category: f.category || 'other',
+              price: 0,
+              note: noteText,
+              checked: false,
+              protein: newP,
+              fat: newF,
+              carbs: newC,
+            },
+          ];
+      nextCarts[activeIdx] = { ...nextCarts[activeIdx], items: nextItems };
+      updateCarts(nextCarts);
+    }
+    setCartNotice({ text: `✅ Добавлено в список: ${f.name} (100 г)`, ok: true });
+  };
+
   const macroTotals = useMemo(() => {
     return items.reduce(
       (acc, i) => {
@@ -561,7 +674,10 @@ const CartTab: React.FC = () => {
           acc.f += i.fat || 0;
           acc.c += i.carbs || 0;
         } else {
-          const db = FOOD_DB.find((f) => f.name.toLowerCase() === String(i.name || '').toLowerCase());
+          const nameLc = String(i.name || '').toLowerCase();
+          const db =
+            FOOD_DB.find((f) => f.name.toLowerCase() === nameLc) ||
+            RU_RETAIL_FOODS.find((f) => f.name.toLowerCase() === nameLc);
           if (db) {
             const r = (i.amount || 100) / 100;
             acc.p += db.protein * r;
@@ -574,8 +690,9 @@ const CartTab: React.FC = () => {
       { p: 0, f: 0, c: 0 },
     );
   }, [items]);
+  const visibleItems = hideChecked ? (items || []).filter((i) => !i.checked) : items || [];
   const groups: Record<string, CartItemEnhanced[]> = {};
-  (items || []).forEach((item) => {
+  visibleItems.forEach((item) => {
     const cat = item.category || 'other';
     if (!groups[cat]) groups[cat] = [];
     groups[cat].push(item);
@@ -614,60 +731,84 @@ const CartTab: React.FC = () => {
         }
       />
       {showNewStore && (
-        <div style={{ ...modernCardBg, padding: 12, display: 'flex', gap: 8 }}>
-          <input
-            value={newStoreName}
-            onChange={(e) => setNewStoreName(e.target.value)}
-            placeholder="Название магазина (например: Перекрёсток)"
-            style={{
-              flex: 1,
-              padding: '10px 12px',
-              borderRadius: 10,
-              border: '1px solid rgba(255,255,255,0.07)',
-              background: '#202023',
-              color: '#fff',
-              outline: 'none',
-              fontSize: 12,
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') addStore();
-            }}
-          />
-          <button
-            type="button"
-            onClick={addStore}
-            style={{
-              padding: '10px 14px',
-              minHeight: 44,
-              borderRadius: 10,
-              border: 'none',
-              background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
-              color: '#000',
-              fontWeight: 700,
-              fontSize: 12,
-              cursor: 'pointer',
-            }}
-          >
-            Создать
-          </button>
-          <button
-            type="button"
-            aria-label="Отменить создание магазина"
-            onClick={() => setShowNewStore(false)}
-            style={{
-              padding: '10px 12px',
-              minWidth: 44,
-              minHeight: 44,
-              borderRadius: 10,
-              border: '1px solid rgba(255,255,255,0.07)',
-              background: '#202023',
-              color: 'rgba(255,255,255,0.7)',
-              cursor: 'pointer',
-              fontSize: 12,
-            }}
-          >
-            ✕
-          </button>
+        <div style={{ ...modernCardBg, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input
+              value={newStoreName}
+              onChange={(e) => setNewStoreName(e.target.value)}
+              placeholder="Название магазина (например: Перекрёсток)"
+              style={{
+                flex: 1,
+                padding: '10px 12px',
+                borderRadius: 10,
+                border: '1px solid rgba(255,255,255,0.07)',
+                background: '#202023',
+                color: '#fff',
+                outline: 'none',
+                fontSize: 12,
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') addStore();
+              }}
+            />
+            <button
+              type="button"
+              onClick={addStore}
+              style={{
+                padding: '10px 14px',
+                minHeight: 44,
+                borderRadius: 10,
+                border: 'none',
+                background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                color: '#000',
+                fontWeight: 700,
+                fontSize: 12,
+                cursor: 'pointer',
+              }}
+            >
+              Создать
+            </button>
+            <button
+              type="button"
+              aria-label="Отменить создание магазина"
+              onClick={() => setShowNewStore(false)}
+              style={{
+                padding: '10px 12px',
+                minWidth: 44,
+                minHeight: 44,
+                borderRadius: 10,
+                border: '1px solid rgba(255,255,255,0.07)',
+                background: '#202023',
+                color: 'rgba(255,255,255,0.7)',
+                cursor: 'pointer',
+                fontSize: 12,
+              }}
+            >
+              ✕
+            </button>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {CART_RF_PRESETS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => createStoreByName(preset)}
+                style={{
+                  padding: '6px 10px',
+                  minHeight: 44,
+                  borderRadius: 999,
+                  border: '1px solid rgba(0,230,138,0.2)',
+                  background: 'rgba(0,230,138,0.08)',
+                  color: '#00e68a',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                ＋ {preset}
+              </button>
+            ))}
+          </div>
         </div>
       )}
       <div style={{ ...modernCardBg, padding: 12 }}>
@@ -1023,13 +1164,138 @@ const CartTab: React.FC = () => {
               }}
             />
           </div>
+          <div style={{ ...modernCardBg, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#00e68a' }}>
+                🔍 Быстрый поиск и добавление в «{activeStore.name}»
+              </span>
+              {checkedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setHideChecked((v) => !v)}
+                  style={{
+                    padding: '6px 12px',
+                    minHeight: 44,
+                    borderRadius: 999,
+                    border: hideChecked ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.12)',
+                    background: hideChecked ? 'rgba(0,230,138,0.14)' : '#202023',
+                    color: hideChecked ? '#00e68a' : 'rgba(255,255,255,0.85)',
+                    fontSize: 11,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {hideChecked ? `Показать все (${items.length})` : `Только некупленные (${items.length - checkedCount})`}
+                </button>
+              )}
+            </div>
+            <ModernSearch
+              value={quickQuery}
+              onChange={setQuickQuery}
+              placeholder="Найти продукт, ВкусВилл, Пятёрочка, Bombbar, творог..."
+            />
+            {quickQuery.trim().length >= 2 && (
+              quickResults.length === 0 ? (
+                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', padding: '4px 2px' }}>
+                  Ничего не найдено по запросу «{quickQuery.trim()}»
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {quickResults.map((f) => {
+                    const storesList = (f as any).stores as RuRetailStoreId[] | undefined;
+                    const badgeStore = storesList && storesList.length > 0 ? RU_RETAIL_STORES[storesList[0]] : null;
+                    return (
+                      <div
+                        key={f.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          padding: '8px 10px',
+                          borderRadius: 12,
+                          background: '#202023',
+                          border: '1px solid rgba(255,255,255,0.06)',
+                        }}
+                      >
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <span>{f.name}</span>
+                            {badgeStore && (
+                              <span
+                                style={{
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                  padding: '2px 6px',
+                                  borderRadius: 999,
+                                  background: `${badgeStore.color}20`,
+                                  color: badgeStore.color,
+                                  border: `1px solid ${badgeStore.color}40`,
+                                }}
+                              >
+                                {badgeStore.emoji} {badgeStore.shortLabel}
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>
+                            {Math.round(f.kcal)} ккал · Б {f.protein}г · Ж {f.fat}г · У {f.carbs}г / 100г
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => quickAddCatalogItem(f)}
+                          aria-label={`Добавить в корзину ${f.name}`}
+                          style={{
+                            padding: '8px 12px',
+                            minHeight: 44,
+                            borderRadius: 10,
+                            border: '1px solid rgba(0,230,138,0.28)',
+                            background: 'rgba(0,230,138,0.12)',
+                            color: '#00e68a',
+                            fontSize: 11,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                          }}
+                        >
+                          ＋ 100г
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            )}
+          </div>
           {items.length === 0 ? (
             <div style={{ ...modernCardBg, padding: 24, textAlign: 'center' }}>
               <div style={{ fontSize: 26 }}>📭</div>
               <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginTop: 6 }}>Список пуст</div>
               <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', marginTop: 4 }}>
-                Добавляй продукты из каталога или плана кнопкой «🛒»
+                Добавляй продукты из каталога, быстрого поиска выше или плана кнопкой «🛒»
               </div>
+            </div>
+          ) : visibleItems.length === 0 ? (
+            <div style={{ ...modernCardBg, padding: 18, textAlign: 'center' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#00e68a' }}>✅ Все товары из списка уже куплены</div>
+              <button
+                type="button"
+                onClick={() => setHideChecked(false)}
+                style={{
+                  marginTop: 8,
+                  padding: '8px 14px',
+                  minHeight: 44,
+                  borderRadius: 10,
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  background: '#202023',
+                  color: '#fff',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Показать все ({items.length})
+              </button>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
