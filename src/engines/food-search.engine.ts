@@ -17,6 +17,8 @@ export interface SearchableFood {
   description?: string;
   category?: string;
   brand?: string;
+  aliases?: readonly string[];
+  tags?: readonly string[];
 }
 
 export type FoodMatchReason = 'exact' | 'prefix' | 'tokens' | 'synonym' | 'fuzzy';
@@ -58,6 +60,44 @@ const SYNONYM_GROUPS: readonly (readonly string[])[] = [
   ['рис', 'рисовая', 'рисов'],
   // Картофель/картошка
   ['картофель', 'картоф', 'картошка', 'картошк'],
+  // Латиница ↔ кириллица для брендов и сетей РФ / маркетплейсов
+  ['bombbar', 'бомббар', 'бомбар'],
+  ['chikalab', 'чикалаб', 'чикабар', 'chikabar'],
+  ['snaq', 'снек', 'снак'],
+  ['proteinrex', 'протеинрекс'],
+  ['fitkit', 'фиткит'],
+  ['bionova', 'бионова'],
+  ['epica', 'эпика'],
+  ['teos', 'теос'],
+  ['exponenta', 'экспонента'],
+  ['danone', 'данон', 'простоквашино'],
+  ['hochland', 'хохланд'],
+  ['barilla', 'барилла'],
+  ['korner', 'корнер', 'кернер'],
+  ['alpro', 'альпро'],
+  ['nemoloko', 'немолоко'],
+  ['vici', 'вичи'],
+  ['bonduelle', 'бондюэль'],
+  ['heinz', 'хайнц'],
+  ['maxler', 'макслер'],
+  ['geneticlab', 'генетик', 'генетиклаб'],
+  ['prime', 'прайм'],
+  ['ozon', 'озон'],
+  ['wildberries', 'вайлдберриз', 'вб', 'wb'],
+  ['vkusvill', 'вкусвилл', 'вв'],
+  ['pyaterochka', 'пятерочка', '5ка'],
+  ['magnit', 'магнит'],
+  ['perekrestok', 'перекресток'],
+  ['lenta', 'лента'],
+  ['samokat', 'самокат'],
+  ['fazer', 'фацер'],
+  ['viola', 'виола'],
+  ['galbani', 'гальбани'],
+  ['hortex', 'хортекс'],
+  ['corny', 'корни'],
+  ['snickers', 'сникерс'],
+  ['milka', 'милка'],
+  ['whey', 'вей'],
 ];
 
 /**
@@ -242,8 +282,17 @@ export function searchLocalFoods<T extends SearchableFood>(
     for (const item of items) {
       if (!item || typeof item.name !== 'string') continue;
       const byName = matchName(item.name, queryNorm, queryWords);
-      const byBrand = byName || !item.brand ? null : matchName(item.brand, queryNorm, queryWords);
-      const hit = byName ?? byBrand;
+      let hit = byName;
+      if (!hit && (item.brand || item.aliases?.length || item.tags?.length)) {
+        const extra = [item.name, item.brand || '', ...(item.aliases || []), ...(item.tags || [])]
+          .filter(Boolean)
+          .join(' ');
+        const byFields = matchName(extra, queryNorm, queryWords);
+        if (byFields) {
+          // Смешанное совпадение (бренд/магазин + продукт) чуть ниже точного совпадения в самом названии.
+          hit = { score: byFields.score + 1, reason: byFields.reason };
+        }
+      }
       if (!hit) continue;
       found.push({ item, score: hit.score + scorePenalty, reason: scorePenalty > 0 ? 'fuzzy' : hit.reason });
     }

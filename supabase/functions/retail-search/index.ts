@@ -441,6 +441,64 @@ async function magnitSearch(query: string, limit: number, diag?: string[]): Prom
   return [];
 }
 
+const STORE_TAG_MAP: Array<[string, RegExp]> = [
+  ['vkusvill', /вкусвилл|vkusvill/i],
+  ['pyaterochka', /пятерочк|pyaterochka|5ка/i],
+  ['magnit', /магнит|magnit/i],
+  ['perekrestok', /перекрест|perekrestok/i],
+  ['lenta', /лента|lenta/i],
+  ['samokat', /самокат|samokat/i],
+  ['ozon', /озон|ozon/i],
+  ['wb', /wildberries|вайлдберриз|вб/i],
+];
+
+async function searchOffRuStores(query: string, limit: number, diag?: string[]): Promise<RetailItem[]> {
+  try {
+    const url =
+      `https://search.openfoodfacts.org/search?q=${encodeURIComponent(query)} countries:"en:russia"` +
+      `&page_size=${Math.min(30, limit)}&langs=ru&fields=code,product_name,product_name_ru,brands,stores,stores_tags,nutriments`;
+    const res = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, 4500);
+    if (!res.ok) {
+      diag?.push(`off_stores HTTP ${res.status}`);
+      return [];
+    }
+    const data = await res.json().catch(() => null);
+    const hits: any[] = Array.isArray(data?.hits) ? data.hits : Array.isArray(data?.hits?.hits) ? data.hits.hits : [];
+    const out: RetailItem[] = [];
+    for (const h of hits) {
+      const name = cleanName(h?.product_name_ru ?? h?.product_name);
+      const code = String(h?.code ?? '').trim();
+      const nut = h?.nutriments ?? {};
+      const storeStr = [
+        Array.isArray(h?.stores) ? h.stores.join(' ') : String(h?.stores ?? ''),
+        Array.isArray(h?.stores_tags) ? h.stores_tags.join(' ') : String(h?.stores_tags ?? ''),
+      ].join(' ');
+      const matched = STORE_TAG_MAP.find(([, re]) => re.test(storeStr));
+      if (!name || !code || !matched) continue;
+      const kcal = Math.round(pickNumber(nut['energy-kcal_100g'], nut['energy-kcal']));
+      const protein = round1(pickNumber(nut.proteins_100g, nut.proteins));
+      const fat = round1(pickNumber(nut.fat_100g, nut.fat));
+      const carbs = round1(pickNumber(nut.carbohydrates_100g, nut.carbohydrates));
+      if (!clampMacros({ kcal, protein, fat, carbs })) continue;
+      out.push({
+        id: code,
+        source: matched[0],
+        name,
+        brand: Array.isArray(h?.brands) ? String(h.brands[0] ?? '') : typeof h?.brands === 'string' ? h.brands : undefined,
+        kcal,
+        protein,
+        fat,
+        carbs,
+      });
+      if (out.length >= limit) break;
+    }
+    return out;
+  } catch (e) {
+    diag?.push(`off_stores err: ${String(e)?.slice(0, 120)}`);
+    return [];
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
@@ -465,11 +523,12 @@ Deno.serve(async (req: Request) => {
     vkusvillSearch(query, limit, vkDiag),
     pyaterochkaSearch(query, limit),
     magnitSearch(query, limit),
+    searchOffRuStores(query, limit, vkDiag),
   ]);
 
   const debug: string[] = [...vkDiag.slice(0, 4)];
   results.forEach((r, i) => {
-    const name = ['vkusvill', 'pyaterochka', 'magnit'][i];
+    const name = ['vkusvill', 'pyaterochka', 'magnit', 'off_stores'][i];
     if (r.status === 'rejected') debug.push(`${name}: ${String((r as PromiseRejectedResult).reason)?.slice(0, 200)}`);
     else if ((r as PromiseFulfilledResult<RetailItem[]>).value.length === 0 && !debug.some(d => d.startsWith(name))) debug.push(`${name}: empty`);
   });
@@ -477,7 +536,7 @@ Deno.serve(async (req: Request) => {
   const sources: string[] = [];
   const seen = new Set<string>();
   const items: RetailItem[] = [];
-  const chains: RetailItem[][] = ['vkusvill', 'pyaterochka', 'magnit'].map((_, i) =>
+  const chains: RetailItem[][] = [0, 1, 2, 3].map((i) =>
     results[i].status === 'fulfilled' ? (results[i] as PromiseFulfilledResult<RetailItem[]>).value : [],
   );
   for (let round = 0; round < limit; round++) {

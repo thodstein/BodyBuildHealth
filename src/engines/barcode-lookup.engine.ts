@@ -14,6 +14,7 @@ import { searchByBarcode, saveToCache, type OFFProduct } from './openfoodfacts.e
 import { saveSharedBarcode, searchSharedBarcode } from './food-barcode-catalog.engine';
 import { guessRetailCategory, searchRetailProductByBarcode } from './retail-search.engine';
 import { findCustomFoodByBarcode, type CustomFoodEntry } from './meal-custom-food';
+import { findRuRetailByBarcode } from '../data/ru-retail-foods';
 
 export type BarcodeSource = 'custom' | 'off' | 'shared' | 'retail';
 
@@ -70,23 +71,35 @@ export function customFoodToOFFProduct(entry: CustomFoodEntry): OFFProduct {
   };
 }
 
-/** Каталог сети (ВкусВилл и др.) → продукт для дневника. */
+const RETAIL_SOURCE_LABELS: Record<string, string> = {
+  vkusvill: 'ВкусВилл',
+  pyaterochka: 'Пятёрочка',
+  magnit: 'Магнит',
+  perekrestok: 'Перекрёсток',
+  lenta: 'Лента',
+  samokat: 'Самокат',
+  ozon: 'Ozon / Fresh',
+  wb: 'Wildberries',
+};
+
+/** Каталог сети (ВкусВилл, Пятёрочка, Ozon и др.) → продукт для дневника. */
 export function retailToOFFProduct(
-  retail: { name: string; brand?: string; kcal: number; protein: number; fat: number; carbs: number },
+  retail: { source?: string; name: string; brand?: string; kcal: number; protein: number; fat: number; carbs: number; fiber?: number; servingSize?: string },
   barcode: string,
 ): OFFProduct {
+  const sourceLabel = retail.source ? RETAIL_SOURCE_LABELS[retail.source] : undefined;
   return {
     id: barcode,
     barcode,
     name: retail.name,
-    brand: retail.brand || 'ВкусВилл',
+    brand: retail.brand || sourceLabel || 'ВкусВилл',
     category: guessRetailCategory(retail.name),
     kcal: retail.kcal,
     protein: retail.protein,
     fat: retail.fat,
     carbs: retail.carbs,
-    fiber: 0,
-    servingSize: '100 г',
+    fiber: Number(retail.fiber) || 0,
+    servingSize: retail.servingSize || '100 г',
     cachedAt: Date.now(),
   };
 }
@@ -144,11 +157,29 @@ export async function lookupBarcode(
     return { barcode, hit: { product: shared, source: 'shared', incomplete: !isNutritionComplete(shared) }, steps };
   }
 
-  // 4. Каталоги сетей.
+  // 4. Каталоги сетей (живой поиск + встроенный офлайн-каталог РФ).
   step('Проверяем каталоги магазинов…');
   const retail = await searchRetailProductByBarcode(barcode);
   if (retail) {
     const product = retailToOFFProduct(retail, barcode);
+    return { barcode, hit: { product, source: 'retail', incomplete: !isNutritionComplete(product) }, steps };
+  }
+  const localRetail = findRuRetailByBarcode(barcode);
+  if (localRetail) {
+    const product = retailToOFFProduct(
+      {
+        source: localRetail.stores[0],
+        name: localRetail.name,
+        brand: localRetail.brand,
+        kcal: localRetail.kcal,
+        protein: localRetail.protein,
+        fat: localRetail.fat,
+        carbs: localRetail.carbs,
+        fiber: localRetail.fiber,
+        servingSize: localRetail.servingSize,
+      },
+      barcode,
+    );
     return { barcode, hit: { product, source: 'retail', incomplete: !isNutritionComplete(product) }, steps };
   }
 

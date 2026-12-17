@@ -75,3 +75,27 @@ export async function saveSharedBarcode(product: OFFProduct): Promise<boolean> {
     return false;
   }
 }
+
+/**
+ * Поиск по общей базе сканирований и ручных карточек пользователей (по названию/бренду).
+ * Помогает находить редкие товары из сетей РФ и маркетплейсов, добавленные другими пользователями.
+ */
+export async function searchSharedCatalogByName(query: string, limit = 12): Promise<OFFProduct[]> {
+  const clean = (query || '')
+    .replace(/[,()*%\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!enabled() || clean.length < 3) return [];
+  try {
+    const pattern = `*${clean}*`;
+    const orExpr = `(name.ilike.${pattern},brand.ilike.${pattern})`;
+    const url = `${SUPABASE_URL}/rest/v1/${TABLE}?select=*&or=${encodeURIComponent(orExpr)}&limit=${Math.max(1, Math.min(30, limit))}`;
+    const res = await fetch(url, { headers: headers(), signal: AbortSignal.timeout?.(5000) });
+    if (!res.ok) return [];
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return [];
+    return rows.map(mapRow).filter((p): p is OFFProduct => p !== null && p.kcal > 0);
+  } catch {
+    return [];
+  }
+}

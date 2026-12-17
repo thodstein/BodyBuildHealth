@@ -1,4 +1,12 @@
-export type RetailChainId = 'vkusvill' | 'pyaterochka' | 'magnit';
+export type RetailChainId =
+  | 'vkusvill'
+  | 'pyaterochka'
+  | 'magnit'
+  | 'perekrestok'
+  | 'lenta'
+  | 'samokat'
+  | 'ozon'
+  | 'wb';
 
 export interface RetailProduct {
   id: string;
@@ -21,6 +29,11 @@ export const RETAIL_CHAINS: Record<RetailChainId, { label: string; emoji: string
   vkusvill: { label: 'ВкусВилл', emoji: '🥗', color: '#22c55e' },
   pyaterochka: { label: 'Пятёрочка', emoji: '🔴', color: '#ef4444' },
   magnit: { label: 'Магнит', emoji: '⭕', color: '#f59e0b' },
+  perekrestok: { label: 'Перекрёсток', emoji: '🟢', color: '#10b981' },
+  lenta: { label: 'Лента', emoji: '🔵', color: '#3b82f6' },
+  samokat: { label: 'Самокат', emoji: '🩷', color: '#ec4899' },
+  ozon: { label: 'Ozon / Fresh', emoji: '🟦', color: '#3b82f6' },
+  wb: { label: 'Wildberries', emoji: '🟣', color: '#a855f7' },
 };
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
@@ -90,7 +103,16 @@ export function clearRetailCache(): void {
 }
 
 function isValidChain(v: any): v is RetailChainId {
-  return v === 'vkusvill' || v === 'pyaterochka' || v === 'magnit';
+  return (
+    v === 'vkusvill' ||
+    v === 'pyaterochka' ||
+    v === 'magnit' ||
+    v === 'perekrestok' ||
+    v === 'lenta' ||
+    v === 'samokat' ||
+    v === 'ozon' ||
+    v === 'wb'
+  );
 }
 
 function num10(v: any): number {
