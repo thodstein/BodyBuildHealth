@@ -84,6 +84,39 @@ function logRow(over: Record<string, any> = {}): SSessionSetLog {
   } as any;
 }
 
+function twoWeekPlanFixture(): StrengthSportPlan {
+  const base = planFixture();
+  return planFixture({
+    weeks: 2,
+    weeksData: [
+      ...(base.weeksData as any[]),
+      {
+        week: 2,
+        phase: 'intensification',
+        deload: false,
+        sessions: [
+          {
+            day: 1,
+            sessionTag: 'snatch_day',
+            exercises: [
+              {
+                id: 'snatch',
+                name: 'Рывок',
+                sets: 2,
+                reps: '2',
+                workSets: [
+                  { weight: 85, reps: 2, pct: 85 },
+                  { weight: 85, reps: 2, pct: 85 },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+}
+
 beforeEach(() => localStorage.clear());
 afterEach(() => {
   cleanup();
@@ -223,6 +256,77 @@ describe('StrengthLogProgressCard: рендер и данные', () => {
     // Неделя 2 без логов — честно «нет записей», без ложных 0%.
     expect(textOf(rows[1])).toContain('Нед 2: 0/2 сетов · нет записей в журнале');
     expect(textOf(rows[1])).not.toContain('(0%)');
+  });
+
+  it('по неделям по лифту: log-progress-lift-weeks и спаны недель с лучшим e1RM', () => {
+    const plan = twoWeekPlanFixture();
+    const logs = [
+      logRow({ id: 'a', week: 1, setIndex: 0, actualWeightKg: 80, actualReps: 3, made: true }),
+      logRow({
+        id: 'b',
+        week: 2,
+        setIndex: 0,
+        targetWeightKg: 85,
+        targetReps: 2,
+        actualWeightKg: 90,
+        actualReps: 3,
+        made: true,
+      }),
+    ];
+    const report = buildLogProgress(plan, logs)!;
+    const { container } = render(<StrengthLogProgressCard plan={plan} logs={logs} defaultOpen />);
+    const lift = container.querySelector('[data-ss="log-progress-lift"][data-ex="snatch"]') as HTMLElement | null;
+    expect(lift).toBeTruthy();
+    const weeks = lift!.querySelector('[data-ss="log-progress-lift-weeks"]') as HTMLElement | null;
+    expect(weeks).toBeTruthy();
+    const spans = Array.from(weeks!.querySelectorAll<HTMLElement>('[data-ss="log-progress-lift-week"]'));
+    expect(spans.map((el) => el.getAttribute('data-week'))).toEqual(['1', '2']);
+    expect(spans[0].getAttribute('data-week')).toBe('1');
+    expect(spans[1].getAttribute('data-week')).toBe('2');
+    expect(textOf(spans[0])).toBe(`нед 1 — ${report.lifts[0].byWeek[0].bestE1rmKg} кг`);
+    expect(textOf(spans[1])).toBe(`нед 2 — ${report.lifts[0].byWeek[1].bestE1rmKg} кг`);
+    expect(textOf(spans[0])).toBe('нед 1 — 88 кг');
+    expect(textOf(spans[1])).toBe('нед 2 — 99 кг');
+    expect(textOf(weeks)).toBe('По неделям: нед 1 — 88 кг · нед 2 — 99 кг');
+  });
+
+  it('по неделям: неделя без валидного e1RM (0) — честно «—», без «0 кг»', () => {
+    const plan = twoWeekPlanFixture();
+    const logs = [
+      logRow({ id: 'a', week: 1, setIndex: 0, actualWeightKg: 80, actualReps: 3, made: true }),
+      logRow({
+        id: 'zero',
+        week: 2,
+        setIndex: 0,
+        targetWeightKg: 85,
+        targetReps: 2,
+        actualWeightKg: 0,
+        actualReps: 0,
+        made: false,
+        missedReps: 2,
+      }),
+    ];
+    const report = buildLogProgress(plan, logs)!;
+    const { container } = render(<StrengthLogProgressCard plan={plan} logs={logs} defaultOpen />);
+    const weeks = container.querySelector('[data-ss="log-progress-lift-weeks"]') as HTMLElement | null;
+    expect(weeks).toBeTruthy();
+    const spans = Array.from(weeks!.querySelectorAll<HTMLElement>('[data-ss="log-progress-lift-week"]'));
+    expect(spans.map((el) => el.getAttribute('data-week'))).toEqual(['1', '2']);
+    expect(textOf(spans[0])).toBe('нед 1 — 88 кг');
+    expect(textOf(spans[1])).toBe('нед 2 — —');
+    expect(textOf(weeks)).not.toContain('0 кг');
+    expect(report.lifts[0].byWeek[1].bestE1rmKg).toBe(0);
+  });
+
+  it('лифт с нулевым e1RM/весом: «Лучший e1RM: —» и «лучший вес: —», без «0 кг»', () => {
+    const plan = planFixture();
+    const logs = [logRow({ id: 'z', setIndex: 0, actualWeightKg: 0, actualReps: 0, made: false, missedReps: 3 })];
+    const { container } = render(<StrengthLogProgressCard plan={plan} logs={logs} defaultOpen />);
+    const lift = container.querySelector('[data-ss="log-progress-lift"]') as HTMLElement | null;
+    expect(lift).toBeTruthy();
+    const text = textOf(lift);
+    expect(text).toContain('Лучший e1RM: — · лучший вес: —');
+    expect(text).not.toContain('0 кг');
   });
 
   it('defaultOpen=false + lazyBody: тело не в DOM до раскрытия', () => {

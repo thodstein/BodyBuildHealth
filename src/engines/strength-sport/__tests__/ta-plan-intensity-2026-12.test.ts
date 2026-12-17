@@ -5,9 +5,17 @@
  */
 import { describe, expect, it } from 'vitest';
 import { buildStrengthSportPlan } from '../strength-sport-builder.engine';
-import { bandForPct, type SessionAnalyticsBandId } from '../strength-sport-session-runner.engine';
+import {
+  bandForPct,
+  plannedPctForLogEntry,
+  sessionLogAnalytics,
+  type SessionAnalyticsBandId,
+  type SSessionSetLog,
+} from '../strength-sport-session-runner.engine';
 import {
   buildPlanIntensity,
+  buildPlanIntensityFact,
+  formatPlanIntensityFactText,
   formatPlanIntensityText,
   type PlanIntensityWeek,
 } from '../strength-sport-plan-intensity.engine';
@@ -339,5 +347,263 @@ describe('formatPlanIntensityText: честный текст без PMID/http', 
     expect(JSON.stringify(unknownOnly)).not.toMatch(/PMID/i);
     expect(JSON.stringify(unknownOnly)).not.toMatch(/https?:\/\//i);
     expect(JSON.stringify(unknownOnly)).not.toMatch(/doi\.org/i);
+  });
+});
+
+function factPlan(): StrengthSportPlan {
+  const mkWeek = (week: number, phase: string, pcts: Array<{ pct?: number }>) => ({
+    week,
+    phase,
+    deload: false,
+    taper: false,
+    sessions: [
+      {
+        day: 1,
+        week,
+        sessionTag: 'snatch_day',
+        character: 'тяж',
+        exercises: [
+          {
+            id: 'snatch',
+            name: 'Рывок',
+            group: 'olympic',
+            pattern: 'snatch',
+            role: 'primary',
+            character: 'тяж',
+            sets: pcts.length,
+            reps: '3',
+            rir: 2,
+            weight: 80,
+            workSets: pcts.map((ws) => ({ reps: 3, rir: 2, weight: 80, ...ws })),
+          },
+        ],
+      },
+    ],
+  });
+  return {
+    id: 'plan-intensity-fact',
+    mode: 'weightlifting',
+    goal: 'strength',
+    level: 'intermediate',
+    weeks: 2,
+    patternId: 'test-pattern',
+    workMax: {},
+    rationale: [],
+    weeksData: [
+      mkWeek(1, 'accumulation', [{ pct: 65 }, { pct: 75 }, { pct: 85 }, { pct: 95 }]),
+      mkWeek(2, 'intensification', [{ pct: 60 }, { pct: 80 }]),
+    ],
+  } as any;
+}
+
+function factLog(over: Partial<SSessionSetLog> = {}): Partial<SSessionSetLog> {
+  return {
+    id: 'log',
+    planId: 'plan-intensity-fact',
+    date: '2026-03-02',
+    week: 1,
+    day: 1,
+    sessionTag: 'snatch_day',
+    exerciseId: 'snatch',
+    exerciseName: 'Рывок',
+    setIndex: 0,
+    targetWeightKg: 80,
+    targetReps: 3,
+    actualWeightKg: 80,
+    actualReps: 3,
+    missedReps: 0,
+    made: true,
+    ts: 1772400000000,
+    ...over,
+  };
+}
+
+function factLogs(): Array<Partial<SSessionSetLog>> {
+  return [
+    factLog({ id: 'w1-s0', week: 1, setIndex: 0, made: true }), // 65 → <70, made
+    factLog({ id: 'w1-s1', week: 1, setIndex: 1, made: false }), // 75 → 70-80, miss
+    factLog({ id: 'w1-s2', week: 1, setIndex: 2, made: true }), // 85 → 80-90, made
+    factLog({ id: 'w1-s3', week: 1, setIndex: 3, made: true }), // 95 → >=90, made
+    factLog({ id: 'w2-s1', week: 2, setIndex: 1, made: false }), // 80 → 80-90, miss
+    factLog({ id: 'w2-ghost', week: 2, exerciseId: 'ghost', setIndex: 0, made: true }), // unknown, made
+    factLog({ id: 'w2-s9', week: 2, setIndex: 9, made: false }), // unknown, miss
+    factLog({ id: 'w5-out', week: 5, setIndex: 0, made: true }), // вне плана: только в totals, unknown
+    factLog({ id: 'foreign', planId: 'other-plan', week: 1, setIndex: 0, made: true }), // чужой planId
+  ];
+}
+
+describe('plannedPctForLogEntry: экспорт из session-runner', () => {
+  it('возвращает плановый pct сета и null для чужого упражнения/сета', () => {
+    const plan = factPlan();
+    expect(plannedPctForLogEntry(plan, factLog({ setIndex: 0 }) as SSessionSetLog)).toBe(65);
+    expect(plannedPctForLogEntry(plan, factLog({ week: 2, setIndex: 1 }) as SSessionSetLog)).toBe(80);
+    expect(plannedPctForLogEntry(plan, factLog({ exerciseId: 'ghost' }) as SSessionSetLog)).toBeNull();
+    expect(plannedPctForLogEntry(plan, factLog({ setIndex: 9 }) as SSessionSetLog)).toBeNull();
+  });
+});
+
+describe('buildPlanIntensityFact: факт по журналу', () => {
+  it('null/undefined/не объект → null', () => {
+    expect(buildPlanIntensityFact(null, [])).toBeNull();
+    expect(buildPlanIntensityFact(undefined, [])).toBeNull();
+    expect(buildPlanIntensityFact('not-a-plan' as any, [])).toBeNull();
+  });
+
+  it('пустой журнал → hasLogs=false, нули, все 5 зон, недели плана с нулями', () => {
+    const plan = factPlan();
+    const fact = buildPlanIntensityFact(plan, [])!;
+    expect(fact).not.toBeNull();
+    expect(fact.hasLogs).toBe(false);
+    expect(fact.attempts).toBe(0);
+    expect(fact.made).toBe(0);
+    expect(fact.makePct).toBeNull();
+    expect(Object.keys(fact.byBand).sort()).toEqual([...ALL_BANDS].sort());
+    for (const b of ALL_BANDS) expect(fact.byBand[b]).toEqual({ attempts: 0, made: 0, makePct: null });
+    expect(fact.weeks).toHaveLength(plan.weeksData.length);
+    expect(fact.weeks.map((w) => w.week)).toEqual([1, 2]);
+    for (const w of fact.weeks) {
+      expect(w.attempts).toBe(0);
+      expect(w.made).toBe(0);
+      expect(w.makePct).toBeNull();
+      for (const b of ALL_BANDS) expect(w.byBand[b]).toEqual({ attempts: 0, made: 0, makePct: null });
+    }
+    expect(fact.note).toContain('workSets[setIndex].pct');
+    expect(fact.note).toContain('эвристика приложения, не норматив.');
+    expect(JSON.stringify(fact)).not.toMatch(/PMID/i);
+    expect(JSON.stringify(fact)).not.toMatch(/https?:\/\//i);
+    expect(JSON.stringify(fact)).not.toMatch(/doi\.org/i);
+
+    expect(buildPlanIntensityFact(plan, null)!.hasLogs).toBe(false);
+    expect(buildPlanIntensityFact(plan, undefined)!.hasLogs).toBe(false);
+  });
+
+  it('логи по pct 65/75/85/95 + чужие/битые/вне плана: зоны, недели, totals = sessionLogAnalytics', () => {
+    const plan = factPlan();
+    const logs = factLogs();
+    const planBefore = JSON.stringify(plan);
+    const logsBefore = JSON.stringify(logs);
+
+    const fact = buildPlanIntensityFact(plan, logs)!;
+    expect(JSON.stringify(plan)).toBe(planBefore);
+    expect(JSON.stringify(logs)).toBe(logsBefore);
+
+    expect(fact.hasLogs).toBe(true);
+    expect(fact.attempts).toBe(8);
+    expect(fact.made).toBe(5);
+    expect(fact.makePct).toBe(62.5);
+
+    expect(fact.byBand).toEqual({
+      '<70': { attempts: 1, made: 1, makePct: 100 },
+      '70-80': { attempts: 1, made: 0, makePct: 0 },
+      '80-90': { attempts: 2, made: 1, makePct: 50 },
+      '>=90': { attempts: 1, made: 1, makePct: 100 },
+      unknown: { attempts: 3, made: 2, makePct: 66.7 },
+    });
+    expect(Object.keys(fact.byBand).sort()).toEqual([...ALL_BANDS].sort());
+
+    // totals по зонам совпадают с аналитикой журнала для того же плана/логов
+    const analytics = sessionLogAnalytics(plan, logs as SSessionSetLog[]);
+    expect(analytics.totalSets).toBe(fact.attempts);
+    expect(analytics.madeSets).toBe(fact.made);
+    expect(analytics.makePct).toBe(fact.makePct);
+    for (const b of ALL_BANDS) {
+      const row = analytics.byBand.find((x) => x.band === b)!;
+      expect(fact.byBand[b]).toEqual({ attempts: row.attempts, made: row.made, makePct: row.makePct });
+    }
+
+    expect(fact.weeks).toHaveLength(2);
+    expect(fact.weeks[0]).toEqual({
+      week: 1,
+      attempts: 4,
+      made: 3,
+      makePct: 75,
+      byBand: {
+        '<70': { attempts: 1, made: 1, makePct: 100 },
+        '70-80': { attempts: 1, made: 0, makePct: 0 },
+        '80-90': { attempts: 1, made: 1, makePct: 100 },
+        '>=90': { attempts: 1, made: 1, makePct: 100 },
+        unknown: { attempts: 0, made: 0, makePct: null },
+      },
+    });
+    expect(fact.weeks[1]).toEqual({
+      week: 2,
+      attempts: 3,
+      made: 1,
+      makePct: 33.3,
+      byBand: {
+        '<70': { attempts: 0, made: 0, makePct: null },
+        '70-80': { attempts: 0, made: 0, makePct: null },
+        '80-90': { attempts: 1, made: 0, makePct: 0 },
+        '>=90': { attempts: 0, made: 0, makePct: null },
+        unknown: { attempts: 2, made: 1, makePct: 50 },
+      },
+    });
+    // запись недели 5 вошла в totals (unknown 2/3), но не в недельные строки
+    expect(fact.byBand.unknown.attempts).toBe(3);
+    expect(fact.weeks.reduce((acc, w) => acc + w.attempts, 0)).toBe(7);
+  });
+
+  it('дробная неделя (1.5) нормализуется как в findWeek; пустой plan.id — как в sessionLogAnalytics', () => {
+    const plan = factPlan();
+    const frac = buildPlanIntensityFact(plan, [factLog({ id: 'frac', week: 1.5, setIndex: 0, made: true })])!;
+    expect(frac.attempts).toBe(1);
+    expect(frac.weeks[0].attempts).toBe(1);
+    expect(frac.weeks[0].byBand['<70'].attempts).toBe(1);
+    expect(frac.weeks[1].attempts).toBe(0);
+    expect(frac.weeks.reduce((a, w) => a + w.attempts, 0)).toBe(frac.attempts);
+
+    // Пустой plan.id: sessionLogAnalytics не фильтрует по planId — факт повторяет это поведение.
+    const noIdPlan = { ...plan, id: '' } as StrengthSportPlan;
+    const logsNoId = [
+      factLog({ id: 'n1', planId: 'foreign-a', week: 1, setIndex: 0, made: true }),
+      factLog({ id: 'n2', planId: 'foreign-b', week: 2, setIndex: 1, made: false }),
+    ];
+    const factNoId = buildPlanIntensityFact(noIdPlan, logsNoId)!;
+    const analyticsNoId = sessionLogAnalytics(noIdPlan, logsNoId as SSessionSetLog[]);
+    expect(factNoId.attempts).toBe(analyticsNoId.totalSets);
+    expect(factNoId.made).toBe(analyticsNoId.madeSets);
+    for (const b of ALL_BANDS) {
+      const row = analyticsNoId.byBand.find((x) => x.band === b)!;
+      expect(factNoId.byBand[b]).toEqual({ attempts: row.attempts, made: row.made, makePct: row.makePct });
+    }
+  });
+});
+
+describe('formatPlanIntensityFactText: честный текст без PMID/http', () => {
+  it('null → честное пустое сообщение', () => {
+    const text = formatPlanIntensityFactText(null);
+    expect(text).toBe('Факт по журналу недоступен — нет плана.');
+    expect(formatPlanIntensityFactText(undefined)).toBe(text);
+  });
+
+  it('пустой журнал: нет записей в журнале и по неделям; note; нет PMID/http/doi.org', () => {
+    const plan = factPlan();
+    const fact = buildPlanIntensityFact(plan, [])!;
+    const text = formatPlanIntensityFactText(fact);
+    expect(text).toContain('Факт по журналу: нет записей в журнале');
+    expect(text).toContain('Нед 1: нет записей');
+    expect(text).toContain('Нед 2: нет записей');
+    expect(text).toContain(fact.note);
+    expect(text).not.toMatch(/PMID/i);
+    expect(text).not.toMatch(/https?:\/\//i);
+    expect(text).not.toMatch(/doi\.org/i);
+  });
+
+  it('с логами: итог, зоны, недели, note; нет PMID/http/doi.org', () => {
+    const plan = factPlan();
+    const fact = buildPlanIntensityFact(plan, factLogs())!;
+    const text = formatPlanIntensityFactText(fact);
+    expect(text).toContain(
+      'Факт по журналу: 5/8 сетов · make 62.5% · <70 1/1 · 70–80 0/1 · 80–90 1/2 · ≥90 1/1 · unknown 2/3',
+    );
+    expect(text).toContain('Нед 1: 3/4 · make 75% · <70 1/1 · 70–80 0/1 · 80–90 1/1 · ≥90 1/1');
+    expect(text).toContain('Нед 2: 1/3 · make 33.3% · 80–90 0/1 · unknown 1/2');
+    expect(text).toContain(fact.note);
+    expect(text).not.toMatch(/PMID/i);
+    expect(text).not.toMatch(/https?:\/\//i);
+    expect(text).not.toMatch(/doi\.org/i);
+    expect(JSON.stringify(fact)).not.toMatch(/PMID/i);
+    expect(JSON.stringify(fact)).not.toMatch(/https?:\/\//i);
+    expect(JSON.stringify(fact)).not.toMatch(/doi\.org/i);
   });
 });

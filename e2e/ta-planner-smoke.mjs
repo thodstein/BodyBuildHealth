@@ -9,7 +9,8 @@
  *   интерактивные проверки волны 9: раскрытие «Правила соревнований ТА — PRO» и честное копирование
  *   в буфер (статус «Скопировано:» + непустой буфер), раскрытие «Прогресс по журналу» с честным
  *   пустым состоянием («Журнал сессий пуст»), честная заметка сравнения недель при пустом журнале
- *   («За эти недели записей в журнале нет») →
+ *   («За эти недели записей в журнале нет»); волна 10: раскрытие карточки «Профиль интенсивности
+ *   плана» (строки недель с data-week, чипы зон data-band, непустой итог, заметка «Ориентир методики») →
  *   Экспорт (мультистарт, пакет тренеру, библиотека сохранённых планов, подсказка сезона) →
  *   6 Качество (PED-честность, глоссарий PRO / методология / циклы) → 0 pageerror / React-ошибок.
  *
@@ -268,6 +269,65 @@ async function run() {
     const compareEmptyText = (await compareEmpty.textContent()) || '';
     if (!compareEmptyText.includes('За эти недели записей в журнале нет')) {
       throw new Error(`Сравнение недель: нет заметки о пустом журнале: ${compareEmptyText.slice(0, 160)}`);
+    }
+
+    // 4) Волна 10 — «Профиль интенсивности плана»: карточка свёрнута (collapsible/lazyBody) — раскрываем
+    // head-кнопкой и проверяем строки недель, чипы зон, итог и честную заметку методики.
+    const intensityRoot = page.locator('[data-ss="plan-intensity"]').first();
+    await intensityRoot.locator('.ss-sec-head').first().click();
+    const intensityWeek = intensityRoot.locator('[data-ss="plan-intensity-week"]').first();
+    await intensityWeek.waitFor({ state: 'visible', timeout: 45000 });
+    const intensityWeekCount = await intensityRoot.locator('[data-ss="plan-intensity-week"]').count();
+    if (intensityWeekCount < 1) {
+      throw new Error(`Профиль интенсивности: строк недель ${intensityWeekCount} (ожидалось >= 1)`);
+    }
+    const firstWeekAttr = await intensityWeek.getAttribute('data-week');
+    if (!firstWeekAttr) {
+      throw new Error('Профиль интенсивности: у первой строки недели отсутствует data-week');
+    }
+    const intensityBands = intensityRoot.locator('[data-ss="plan-intensity-band"]');
+    const intensityBandCount = await intensityBands.count();
+    let hasNonEmptyBand = false;
+    for (let i = 0; i < intensityBandCount; i += 1) {
+      const bandValue = await intensityBands.nth(i).getAttribute('data-band');
+      if (bandValue && bandValue.trim()) {
+        hasNonEmptyBand = true;
+        break;
+      }
+    }
+    if (!hasNonEmptyBand) {
+      throw new Error(
+        `Профиль интенсивности: нет чипа plan-intensity-band с непустым data-band (найдено ${intensityBandCount})`,
+      );
+    }
+    const intensityTotal = intensityRoot.locator('[data-ss="plan-intensity-total"]').first();
+    await intensityTotal.waitFor({ state: 'attached', timeout: 45000 });
+    const intensityTotalText = ((await intensityTotal.textContent()) || '').trim();
+    if (!intensityTotalText) {
+      throw new Error('Профиль интенсивности: plan-intensity-total пуст');
+    }
+    const intensityNote = intensityRoot.locator('[data-ss="plan-intensity-note"]').first();
+    await intensityNote.waitFor({ state: 'attached', timeout: 45000 });
+    const intensityNoteText = (await intensityNote.textContent()) || '';
+    if (!intensityNoteText.includes('Ориентир методики')) {
+      throw new Error(`Профиль интенсивности: заметка без «Ориентир методики»: ${intensityNoteText.slice(0, 160)}`);
+    }
+    // Волна 11: на чистом профиле факт по зонам честно «нет записей», факт-заметки нет.
+    const intensityFactTotal = intensityRoot.locator('[data-ss="plan-intensity-fact-total"]').first();
+    await intensityFactTotal.waitFor({ state: 'attached', timeout: 45000 });
+    const intensityFactTotalText = (await intensityFactTotal.textContent()) || '';
+    if (!intensityFactTotalText.includes('нет записей в журнале')) {
+      throw new Error(
+        `Профиль интенсивности: факт на чистом профиле без «нет записей в журнале»: ${intensityFactTotalText.slice(0, 160)}`,
+      );
+    }
+    const intensityWeekFact = intensityRoot.locator('[data-ss="plan-intensity-week-fact"]').first();
+    await intensityWeekFact.waitFor({ state: 'attached', timeout: 45000 });
+    if (!((await intensityWeekFact.textContent()) || '').includes('нет записей')) {
+      throw new Error('Профиль интенсивности: недельный факт на чистом профиле без «нет записей»');
+    }
+    if ((await intensityRoot.locator('[data-ss="plan-intensity-fact-note"]').count()) > 0) {
+      throw new Error('Профиль интенсивности: факт-заметка показана без записей журнала');
     }
 
     // Шаг «Экспорт»: мультистарт, пакет тренеру, библиотека сохранённых планов, подсказка сезона.

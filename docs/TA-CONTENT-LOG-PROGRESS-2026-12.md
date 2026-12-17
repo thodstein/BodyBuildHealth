@@ -5,6 +5,8 @@
 > `sessionSummary` и `estimateE1RM` (формула Эпли). Новых порогов/формул/PMID нет.
 > Волна 10 расширила отчёт недельной динамикой и итогом «план vs факт» на существующих
 > `buildWeekProgress` (`strength-sport-plan-history.engine.ts`) и `estimateE1RM`.
+> Волна 11 добавила недельную динамику по каждому лифту (`byWeek`: попытки/засчитано/лучший
+> e1RM/лучший вес по неделям, из уникальных сетов `uniquePlanLogsByWeek` + `estimateE1RM`).
 > Монтаж в `StrengthSportPlanView.tsx` (рядом с `StrengthTrendsCard`) выполняет лид.
 
 ## 1. Файлы
@@ -12,14 +14,15 @@
 - `src/engines/strength-sport/strength-sport-log-progress.engine.ts` — чистый движок
   `buildLogProgress(plan, logs?, opts?)`, `formatLogProgressText(report)`.
 - `src/ui/screens/strength-sport/StrengthLogProgressCard.tsx` — карточка `data-ss="log-progress"`.
-- `src/engines/strength-sport/__tests__/ta-log-progress-2026-12.test.ts` — 9 движковых тестов.
-- `src/ui/screens/strength-sport/__tests__/ta-log-progress-ui-2026-12.test.tsx` — 7 UI-тестов.
+- `src/engines/strength-sport/__tests__/ta-log-progress-2026-12.test.ts` — 12 движковых тестов.
+- `src/ui/screens/strength-sport/__tests__/ta-log-progress-ui-2026-12.test.tsx` — 9 UI-тестов.
 - `docs/TA-CONTENT-LOG-PROGRESS-2026-12.md` — этот документ.
 
 ## 2. Контракт движка
 
 ```ts
-LogLiftProgress extends SessionAnalyticsExercise { bestE1rmKg; bestWeightKg }
+LogLiftWeekProgress { week; attempts; made; bestE1rmKg; bestWeightKg }
+LogLiftProgress extends SessionAnalyticsExercise { bestE1rmKg; bestWeightKg; byWeek: LogLiftWeekProgress[] }
 LogSessionProgress { week; day; date; sessionTag; plannedSets; loggedSets; madeSets; missedSets;
   madePct; completionPct; volumeKg }
 LogWeekProgress extends SSWeekProgress { bestE1rmKg; bestWeightKg }
@@ -35,11 +38,22 @@ formatLogProgressText(report): string
 
 - `plan == null` → `null`; иначе всё считается по логам с `planId === plan.id` (фильтр внутри
   `sessionLogAnalytics`/`cycleReport`/`sessionSummary`).
-- `lifts`: `analytics.byExercise` + `bestE1rmKg` = максимум `estimateE1RM(actualWeightKg, actualReps)`
-  (та же формула, что в `sessionSummary:150-155,272`; округление до 0.1), `bestWeightKg` = максимум
-  `actualWeightKg`; считаются по уникальным сетам (`uniquePlanLogsByWeek` из plan-history — дубль того же
-  сета с другим id/нагрузкой не завышает лучший вес/e1RM); PR по лифтам НЕ вводится отдельным критерием —
-  общий `totalPrs` берётся как сумма `cycleReport.weeks[].prs`.
+- `lifts` (волна 11): строятся по УНИКАЛЬНЫМ сетам (`uniquePlanLogsByWeek` из plan-history; дубль того же
+  сета с другим id/нагрузкой и логи с невалидной неделей не входят): `exerciseId`, `exerciseName`,
+  `attempts`/`made`/`makePct` (round 0.1) по уникальным сетам, `bestE1rmKg` = максимум
+  `estimateE1RM(actualWeightKg, actualReps)` (та же формула, что в `sessionSummary:150-155,272`; округление
+  до 0.1) и `bestWeightKg` = максимум `actualWeightKg`. Сырая аналитика журнала (все записи, включая дубли)
+  остаётся отдельно в `report.analytics` (`sessionLogAnalytics`). PR по лифтам НЕ вводится отдельным
+  критерием — общий `totalPrs` берётся как сумма `cycleReport.weeks[].prs`.
+- `byWeek` (волна 11): у каждого лифта — только недели, где у него есть уникальные логи
+  (`uniquePlanLogsByWeek(plan, logs)`, тот же дедуп, `exerciseId === ex.exerciseId`; недели без логов
+  лифта не включаются). Порядок — недели плана в порядке `plan.weeksData`, затем прочие (вне плана) по
+  номеру по возрастанию. В строке: `attempts` = число уникальных логов лифта за неделю, `made` = сколько из
+  них `made === true`, `bestE1rmKg` = максимум `estimateE1RM(actualWeightKg, actualReps)` по ним
+  (округление до 0.1; 0 — нет валидных), `bestWeightKg` = максимум `actualWeightKg` (округление до 0.1;
+  0 — нет данных). Дубль того же сета (разные id/нагрузка) не завышает `byWeek`; чужой `planId` не влияет;
+  логи с невалидной неделей (NaN/∞) не входят в `lifts`/`weeks`/`byWeek` (остаются в сырой `analytics`);
+  вход не мутируется; пустой журнал → `lifts` пуст, как раньше.
 - `sessions`: группировка логов плана по `week+day`, свежесть по `ts`/`date`, последние
   `sessionLimit` (по умолчанию 8); метрики — через `sessionSummary` (planned/logged/made/volume/completion),
   `madePct = round(madeSets/loggedSets*1000)/10`.
@@ -61,6 +75,9 @@ formatLogProgressText(report): string
   «План vs факт: сеты X/Y (Z%) · тоннаж A/B кг · сделано M (K%)» и строки недель
   «- нед N: X/Y сетов (Z%) · тоннаж A/B кг · лучший e1RM B кг (Эпли)»; пустая неделя (без записей) —
   «- нед N: 0/Y сетов · нет записей в журнале» (без ложных 0% и e1RM 0); прежние строки сохранены.
+  Волна 11: после строки лифта при `byWeek.length > 0` добавляется вторая строка
+  «  по неделям: нед N — {bestE1rmKg > 0 ? `{bestE1rmKg} кг` : `—`}» (все недели `byWeek` через ` · `;
+  при 0 e1RM — честное «—», без ложного «0 кг»).
 
 ## 3. UI
 
@@ -86,6 +103,14 @@ formatLogProgressText(report): string
   «Нед N: {doneSets}/{plannedSets} сетов ({donePct}%) · make {madePct}% · тоннаж
   {tonnageDoneKg}/{tonnagePlannedKg} кг · e1RM {bestE1rmKg} кг» (при `bestE1rmKg === 0` — «—»); пустая
   неделя без записей — «Нед N: 0/{plannedSets} сетов · нет записей в журнале» (без ложных «make 0%»).
+
+Волна 11 (внутри `log-progress-lift[data-ex]`): строка лифта показывает «Лучший e1RM: {x} кг (Эпли) · лучший
+вес: {y} кг», а при 0 — честно «—» (без ложных «0 кг»); при `l.byWeek.length > 0` рендерится
+`log-progress-lift-weeks` (подпись «По неделям: ») со спанами `log-progress-lift-week[data-week]` (по одному
+на неделю `byWeek`) с текстом «нед {week} — {bestE1rmKg > 0 ? `{bestE1rmKg} кг` : `—`}», разделители ` · `.
+В `StrengthSportPlanView` карточка получает `logs={sessionLogs}` (пересчёт по `logTick` — факт обновляется
+после записи сета в раннере); при прямом использовании без `logs` читает `loadSessionLog()` и «Обновить».
+Прежние блоки/кнопки/`lazyBody`/44px не меняются.
 
 ## 4. Честные границы
 
@@ -115,3 +140,15 @@ formatLogProgressText(report): string
   плана) со значениями из `buildLogProgress`; у progressbar есть `aria-valuenow`/`aria-valuemin`/
   `aria-valuemax`/`aria-label`; существующие кейсы (пустое состояние, свёрнутая summary, обновление из
   localStorage, 44px/type=button, hostile-API) остаются зелёными.
+- Волна 11 (движок): `lifts`/`byWeek` по уникальным сетам (дубль того же сета не завышает
+  `attempts`/`made`/`bestE1rmKg`/`bestWeightKg`); `lifts[0].byWeek` содержит недели по возрастанию,
+  `bestE1rmKg` = максимум `estimateE1RM` по уникальным сетам лифта за неделю (round 0.1); сортировка
+  проверяется логами 2-й недели раньше 1-й, неделя вне плана идёт после недель плана; чужой `planId`
+  (200 кг) не влияет; лифт с логом невалидной недели (NaN) не входит в `lifts`, но остаётся в сырой
+  `analytics.byExercise`; пустой журнал → `lifts: []`; вход не мутирован; `formatLogProgressText` содержит
+  «по неделям: нед 1 — …», «—» для 0 e1RM и «лучший e1RM —; лучший вес —» для нулевого лифта, без PMID/http.
+- Волна 11 (UI): в карточке с логами в 2 недели рендерятся `log-progress-lift-weeks` и спаны
+  `log-progress-lift-week[data-week="1"]`/`["2"]` с текстом «нед 1 — X кг» / «нед 2 — Y кг»; для недели
+  без валидного e1RM — «—» и без «0 кг»; лифт с нулевым e1RM/весом показывает «Лучший e1RM: — · лучший вес: —»
+  без «0 кг»; прежние кейсы (пустое состояние, план vs факт, недели, свёрнутая summary, обновление, 44px,
+  hostile-API) остаются зелёными.

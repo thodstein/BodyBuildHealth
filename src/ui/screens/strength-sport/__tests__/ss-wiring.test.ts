@@ -154,7 +154,12 @@ describe('PlanView: правки упражнений и сетов реальн
     expect(CTOR).toContain('defaultOpen={false} />');
     expect(VIEW).toContain("import { StrengthLogProgressCard } from './StrengthLogProgressCard'");
     expect(VIEW).toContain(
-      '<StrengthLogProgressCard plan={plan} onOpenRunner={() => setRunnerOpen(true)} defaultOpen={false} />',
+      `<StrengthLogProgressCard
+        plan={plan}
+        logs={sessionLogs}
+        onOpenRunner={() => setRunnerOpen(true)}
+        defaultOpen={false}
+      />`,
     );
     // Строка-якорь source-guard'а экспорта не должна меняться.
     expect(VIEW).toContain('<StrengthTrendsCard plan={plan} />');
@@ -163,7 +168,7 @@ describe('PlanView: правки упражнений и сетов реальн
   it('волна 10: plan-intensity смонтирован в PlanView, недельный прогресс показывает тоннаж и make%', () => {
     expect(VIEW).toContain("import { StrengthPlanIntensityCard } from './StrengthPlanIntensityCard'");
     expect(VIEW).toContain('data-ss="plan-intensity-host"');
-    expect(VIEW).toContain('<StrengthPlanIntensityCard plan={plan} defaultOpen={false} />');
+    expect(VIEW).toContain('<StrengthPlanIntensityCard plan={plan} logs={sessionLogs} defaultOpen={false} />');
     expect(VIEW).toContain('тоннаж');
     expect(VIEW).toContain('prog.tonnageDoneKg}/{prog.tonnagePlannedKg} кг');
   });

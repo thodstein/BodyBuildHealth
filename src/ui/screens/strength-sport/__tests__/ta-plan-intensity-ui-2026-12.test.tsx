@@ -9,6 +9,7 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { StrengthPlanIntensityCard } from '../StrengthPlanIntensityCard';
+import { SESSION_LOG_KEY } from '../../../../engines/strength-sport/strength-sport-session-runner.engine';
 import type { StrengthSportPlan } from '../../../../engines/strength-sport/strength-sport.types';
 
 const SOURCE = readFileSync(resolve(__dirname, '..', 'StrengthPlanIntensityCard.tsx'), 'utf8');
@@ -103,6 +104,28 @@ function unknownOnlyPlan(): StrengthSportPlan {
         ],
       },
     ],
+  };
+}
+
+function uiLog(over: Record<string, any> = {}) {
+  return {
+    id: 'ui-log',
+    planId: 'ui-plan-intensity',
+    date: '2026-03-02',
+    week: 1,
+    day: 1,
+    sessionTag: 'snatch_day',
+    exerciseId: 'snatch',
+    exerciseName: 'Рывок',
+    setIndex: 0,
+    targetWeightKg: 80,
+    targetReps: 3,
+    actualWeightKg: 80,
+    actualReps: 3,
+    missedReps: 0,
+    made: true,
+    ts: 1772400000000,
+    ...over,
   };
 }
 
@@ -219,6 +242,80 @@ describe('StrengthPlanIntensityCard: summary, lazyBody, пустое состо�
     }
     expect(container.querySelector('select')).toBeNull();
     expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+  });
+});
+
+describe('StrengthPlanIntensityCard: факт по журналу', () => {
+  it('с logs: факт-итог, факт-зоны, недели 1/2, факт-нот; план-часть не сломана', () => {
+    const logs = [
+      uiLog({ id: 'w1-s0', setIndex: 0, made: true }),
+      uiLog({ id: 'w1-s1', setIndex: 1, made: false }),
+      uiLog({ id: 'w1-s2', setIndex: 2, made: true }),
+      uiLog({ id: 'w1-s3', setIndex: 3, made: true }),
+    ];
+    const { container } = render(<StrengthPlanIntensityCard plan={planFixture()} logs={logs} defaultOpen />);
+    const factTotal = container.querySelector('[data-ss="plan-intensity-fact-total"]');
+    expect(factTotal).toBeTruthy();
+    expect(textOf(factTotal)).toContain('Факт по журналу: 3/4 сетов · make 75%');
+    expect(textOf(factTotal)).not.toContain('нет записей');
+
+    const factBands = Array.from(factTotal!.querySelectorAll('[data-ss="plan-intensity-fact-band"]'));
+    expect(factBands.map((el) => el.getAttribute('data-band'))).toEqual(['<70', '70-80', '80-90', '>=90']);
+    expect(textOf(factTotal!.querySelector('[data-ss="plan-intensity-fact-band"][data-band="<70"]'))).toBe(
+      '<70: 1/1 · 100%',
+    );
+    expect(textOf(factTotal!.querySelector('[data-ss="plan-intensity-fact-band"][data-band="70-80"]'))).toBe(
+      '70-80: 0/1 · 0%',
+    );
+    expect(factTotal!.querySelector('[data-ss="plan-intensity-fact-band"][data-band="unknown"]')).toBeNull();
+
+    const weeks = container.querySelectorAll('[data-ss="plan-intensity-week"]');
+    expect(weeks.length).toBe(2);
+    const week1Fact = weeks[0].querySelector('[data-ss="plan-intensity-week-fact"]');
+    expect(textOf(week1Fact)).toBe('Факт: 3/4 · make 75% · <70: 1/1 · 70-80: 0/1 · 80-90: 1/1 · >=90: 1/1');
+    const week2Fact = weeks[1].querySelector('[data-ss="plan-intensity-week-fact"]');
+    expect(textOf(week2Fact)).toBe('Факт: нет записей в журнале');
+
+    const factNote = container.querySelector('[data-ss="plan-intensity-fact-note"]');
+    expect(textOf(factNote)).toContain('Факт — из локального журнала сессий');
+    expect(textOf(factNote)).toContain('эвристика приложения, не норматив.');
+    expect(container.querySelector('[data-ss="plan-intensity-note"]')).toBeTruthy();
+    expect(textOf(container.querySelector('[data-ss="plan-intensity-total"]'))).toContain(
+      'Ср. % 76 · max 95% · сетов 6 (с pct 5)',
+    );
+  });
+
+  it('logs={[]} и без logs при пустом localStorage: «нет записей в журнале», факт-нота и факт-зон нет', () => {
+    localStorage.clear();
+    const empty = render(<StrengthPlanIntensityCard plan={planFixture()} logs={[]} defaultOpen />);
+    const emptyFact = empty.container.querySelector('[data-ss="plan-intensity-fact-total"]');
+    expect(textOf(emptyFact)).toBe('Факт по журналу: нет записей в журнале');
+    expect(empty.container.querySelector('[data-ss="plan-intensity-fact-band"]')).toBeNull();
+    expect(empty.container.querySelector('[data-ss="plan-intensity-fact-note"]')).toBeNull();
+    for (const w of Array.from(empty.container.querySelectorAll('[data-ss="plan-intensity-week-fact"]'))) {
+      expect(textOf(w)).toBe('Факт: нет записей в журнале');
+    }
+    empty.unmount();
+
+    const noProp = render(<StrengthPlanIntensityCard plan={planFixture()} defaultOpen />);
+    expect(textOf(noProp.container.querySelector('[data-ss="plan-intensity-fact-total"]'))).toBe(
+      'Факт по журналу: нет записей в журнале',
+    );
+    expect(noProp.container.querySelector('[data-ss="plan-intensity-fact-note"]')).toBeNull();
+    noProp.unmount();
+  });
+
+  it('logs не передан: читает localStorage журнала (loadSessionLog)', () => {
+    localStorage.setItem(SESSION_LOG_KEY, JSON.stringify([uiLog({ id: 'ls-1' })]));
+    try {
+      const { container } = render(<StrengthPlanIntensityCard plan={planFixture()} defaultOpen />);
+      expect(textOf(container.querySelector('[data-ss="plan-intensity-fact-total"]'))).toContain(
+        'Факт по журналу: 1/1 сетов · make 100%',
+      );
+      expect(container.querySelector('[data-ss="plan-intensity-fact-note"]')).toBeTruthy();
+    } finally {
+      localStorage.clear();
+    }
   });
 });
 

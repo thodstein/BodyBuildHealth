@@ -181,8 +181,22 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                         Сделано: {l.made}/{l.attempts} · make {l.makePct != null ? `${l.makePct}%` : '—'}
                       </div>
                       <div style={lineStyle}>
-                        Лучший e1RM: {l.bestE1rmKg} кг (Эпли) · лучший вес: {l.bestWeightKg} кг
+                        Лучший e1RM: {l.bestE1rmKg > 0 ? `${l.bestE1rmKg} кг (Эпли)` : '—'} · лучший вес:{' '}
+                        {l.bestWeightKg > 0 ? `${l.bestWeightKg} кг` : '—'}
                       </div>
+                      {l.byWeek.length > 0 && (
+                        <div data-ss="log-progress-lift-weeks" style={lineStyle}>
+                          {'По неделям: '}
+                          {l.byWeek.map((w, i) => (
+                            <React.Fragment key={w.week}>
+                              {i > 0 ? ' · ' : null}
+                              <span data-ss="log-progress-lift-week" data-week={w.week}>
+                                {`нед ${w.week} — ${w.bestE1rmKg > 0 ? `${w.bestE1rmKg} кг` : '—'}`}
+                              </span>
+                            </React.Fragment>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

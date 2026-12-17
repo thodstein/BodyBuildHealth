@@ -21,11 +21,25 @@ import {
   type SessionLogAnalytics,
 } from './strength-sport-session-runner.engine';
 
+export interface LogLiftWeekProgress {
+  week: number;
+  /** Число уникальных сетов лифта за неделю (дедуп как в buildWeekProgress). */
+  attempts: number;
+  /** Сколько из них сделано (made === true). */
+  made: number;
+  /** Максимальный e1RM по уникальным сетам лифта за неделю (оценка Эпли; 0 — нет валидных данных). */
+  bestE1rmKg: number;
+  /** Максимальный фактический вес по уникальным сетам лифта за неделю, кг (0 — нет данных). */
+  bestWeightKg: number;
+}
+
 export interface LogLiftProgress extends SessionAnalyticsExercise {
   /** Максимальный e1RM по логам плана (оценка Эпли; 0 — нет валидных данных). */
   bestE1rmKg: number;
   /** Максимальный фактический вес, кг (0 — нет данных). */
   bestWeightKg: number;
+  /** Недельная динамика лифта: только недели, где у лифта есть уникальные логи. */
+  byWeek: LogLiftWeekProgress[];
 }
 
 export interface LogWeekProgress extends SSWeekProgress {
@@ -112,27 +126,79 @@ export function buildLogProgress(
   const uniqByWeek = uniquePlanLogsByWeek(plan, list);
   const dedupedLogs = Array.from(uniqByWeek.values()).flat();
 
-  // e1RM/лучший вес по лифтам — та же формула estimateE1RM, что в sessionSummary.
-  const bestByEx = new Map<string, { e1rm: number; weight: number }>();
-  for (const l of dedupedLogs) {
-    const exId = String(l.exerciseId ?? '');
-    if (!exId) continue;
-    const w = num(l.actualWeightKg);
-    const r = num(l.actualReps);
-    const e1 = estimateE1RM(w, r);
-    const cur = bestByEx.get(exId) ?? { e1rm: 0, weight: 0 };
-    if (Number.isFinite(e1) && e1 > cur.e1rm) cur.e1rm = e1;
-    if (w > cur.weight) cur.weight = w;
-    bestByEx.set(exId, cur);
+  // Лифты и их недельная динамика — по УНИКАЛЬНЫМ сетам (тот же дедуп uniquePlanLogsByWeek,
+  // что в buildWeekProgress): дубли не завышают попытки/e1RM/вес. Сырая аналитика журнала
+  // остаётся в report.analytics (sessionLogAnalytics).
+  const planWeekOrder = new Map<number, number>();
+  for (const wk of Array.isArray(plan.weeksData) ? plan.weeksData : []) {
+    const weekNo = Number(wk?.week);
+    if (Number.isFinite(weekNo) && !planWeekOrder.has(weekNo)) planWeekOrder.set(weekNo, planWeekOrder.size);
   }
-  const lifts: LogLiftProgress[] = analytics.byExercise.map((ex) => {
-    const best = bestByEx.get(ex.exerciseId);
-    return {
-      ...ex,
-      bestE1rmKg: round1(best?.e1rm ?? 0),
-      bestWeightKg: round1(best?.weight ?? 0),
-    };
-  });
+  const weekOrderOf = (weekNo: number): number => planWeekOrder.get(weekNo) ?? Number.MAX_SAFE_INTEGER;
+  const exAgg = new Map<
+    string,
+    { name: string; made: number; e1rm: number; weight: number; weeks: Map<number, Array<Partial<SSessionSetLog>>> }
+  >();
+  for (const [weekNo, weekLogs] of uniqByWeek) {
+    for (const l of weekLogs) {
+      const exId = String(l.exerciseId ?? '');
+      if (!exId) continue;
+      let row = exAgg.get(exId);
+      if (!row) {
+        row = { name: '', made: 0, e1rm: 0, weight: 0, weeks: new Map() };
+        exAgg.set(exId, row);
+      }
+      const name = String(l.exerciseName ?? '').trim();
+      if (name) row.name = name;
+      if (l.made === true) row.made += 1;
+      const w = num(l.actualWeightKg);
+      const r = num(l.actualReps);
+      const e1 = estimateE1RM(w, r);
+      if (Number.isFinite(e1) && e1 > row.e1rm) row.e1rm = e1;
+      if (w > row.weight) row.weight = w;
+      const arr = row.weeks.get(weekNo);
+      if (arr) arr.push(l);
+      else row.weeks.set(weekNo, [l]);
+    }
+  }
+  const lifts: LogLiftProgress[] = Array.from(exAgg.entries())
+    .map(([exerciseId, row]) => {
+      let exAttempts = 0;
+      for (const weekLogs of row.weeks.values()) exAttempts += weekLogs.length;
+      const weekNos = Array.from(row.weeks.keys()).sort((a, b) => weekOrderOf(a) - weekOrderOf(b) || a - b);
+      const byWeek: LogLiftWeekProgress[] = weekNos.map((weekNo) => {
+        const weekLogs = row.weeks.get(weekNo) ?? [];
+        let madeW = 0;
+        let bestE1rm = 0;
+        let bestWeight = 0;
+        for (const l of weekLogs) {
+          if (l.made === true) madeW += 1;
+          const weight = num(l.actualWeightKg);
+          const reps = num(l.actualReps);
+          const e1 = estimateE1RM(weight, reps);
+          if (Number.isFinite(e1) && e1 > bestE1rm) bestE1rm = e1;
+          if (weight > bestWeight) bestWeight = weight;
+        }
+        return {
+          week: weekNo,
+          attempts: weekLogs.length,
+          made: madeW,
+          bestE1rmKg: round1(bestE1rm),
+          bestWeightKg: round1(bestWeight),
+        };
+      });
+      return {
+        exerciseId,
+        exerciseName: row.name || exerciseId,
+        attempts: exAttempts,
+        made: row.made,
+        makePct: exAttempts > 0 ? Math.round((row.made / exAttempts) * 1000) / 10 : null,
+        bestE1rmKg: round1(row.e1rm),
+        bestWeightKg: round1(row.weight),
+        byWeek,
+      };
+    })
+    .sort((a, b) => b.attempts - a.attempts || a.exerciseName.localeCompare(b.exerciseName, 'ru'));
 
   // Сессии: группируем по week+day, метрики — через существующий sessionSummary.
   const groups = new Map<string, { week: number; day: number; date: string; ts: number; sessionTag: string }>();
@@ -277,8 +343,14 @@ export function formatLogProgressText(report: LogProgressReport | null | undefin
   }
   for (const l of report.lifts) {
     lines.push(
-      `- ${l.exerciseName}: ${l.made}/${l.attempts}${l.makePct != null ? ` (${l.makePct}%)` : ''}; лучший e1RM ${l.bestE1rmKg} кг (Эпли); лучший вес ${l.bestWeightKg} кг`,
+      `- ${l.exerciseName}: ${l.made}/${l.attempts}${l.makePct != null ? ` (${l.makePct}%)` : ''}; лучший e1RM ${l.bestE1rmKg > 0 ? `${l.bestE1rmKg} кг (Эпли)` : '—'}; лучший вес ${l.bestWeightKg > 0 ? `${l.bestWeightKg} кг` : '—'}`,
     );
+    if (l.byWeek.length > 0) {
+      lines.push(
+        '  по неделям: ' +
+          l.byWeek.map((w) => `нед ${w.week} — ${w.bestE1rmKg > 0 ? `${w.bestE1rmKg} кг` : '—'}`).join(' · '),
+      );
+    }
   }
   for (const w of report.weeks) {
     if (w.doneSets === 0) {

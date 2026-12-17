@@ -415,6 +415,16 @@ describe('PlanView Волна 6: прогресс недель по журнал
       const txt = container.querySelector('[data-ss="week-progress"][data-week="1"]')!.textContent || '';
       expect(txt).not.toContain('Выполнено 0/');
     });
+    // Волна 11: «Профиль интенсивности» получает logs={sessionLogs} и обновляет факт по журналу.
+    const intensityRoot = container.querySelector('[data-ss="plan-intensity"]') as HTMLElement | null;
+    expect(intensityRoot).toBeTruthy();
+    const intensityHead = intensityRoot!.querySelector('.ss-sec-head') as HTMLElement | null;
+    if (intensityHead && intensityHead.getAttribute('aria-expanded') === 'false') fireEvent.click(intensityHead);
+    await waitFor(() => {
+      expect(container.querySelector('[data-ss="plan-intensity-fact-total"]')?.textContent || '').toContain(
+        'Факт по журналу: 1/1',
+      );
+    });
     // План не пересобирался/не менялся — обновился только журнал сессий.
     expect(JSON.stringify(control.current)).toBe(planSnapshot);
   });

@@ -2434,7 +2434,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       </div>
 
       <div data-ss="plan-intensity-host">
-        <StrengthPlanIntensityCard plan={plan} defaultOpen={false} />
+        <StrengthPlanIntensityCard plan={plan} logs={sessionLogs} defaultOpen={false} />
       </div>
 
       {annual && (
@@ -2910,7 +2910,12 @@ export const StrengthSportPlanView: React.FC<Props> = ({
         </SectionCard>
       </div>
       <StrengthTrendsCard plan={plan} />
-      <StrengthLogProgressCard plan={plan} onOpenRunner={() => setRunnerOpen(true)} defaultOpen={false} />
+      <StrengthLogProgressCard
+        plan={plan}
+        logs={sessionLogs}
+        onOpenRunner={() => setRunnerOpen(true)}
+        defaultOpen={false}
+      />
       <StrengthCueLibraryCard />
       <StrengthCalendarCard plan={plan} />
       <StrengthRemindersCard plan={plan} />

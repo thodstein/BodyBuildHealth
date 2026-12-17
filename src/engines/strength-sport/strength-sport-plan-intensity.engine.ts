@@ -4,7 +4,12 @@
  * Чистые функции без DOM/storage; пороги зон берутся из bandForPct (session-runner), не дублируются.
  */
 import type { StrengthSportPlan } from './strength-sport.types';
-import { bandForPct, type SessionAnalyticsBandId } from './strength-sport-session-runner.engine';
+import {
+  bandForPct,
+  plannedPctForLogEntry,
+  type SessionAnalyticsBandId,
+  type SSessionSetLog,
+} from './strength-sport-session-runner.engine';
 
 export interface PlanIntensityWeek {
   week: number;
@@ -34,6 +39,9 @@ export interface PlanIntensityReport {
 
 export const PLAN_INTENSITY_NOTE =
   'Плановые % ПМ (workSets[].pct) по зонам аналитики журнала (<70/70–80/80–90/≥90; workSets без pct — unknown). Ориентир методики, не норматив.';
+
+const PLAN_INTENSITY_FACT_NOTE =
+  'Факт — из локального журнала сессий: попытки по запланированному % ПМ сета (workSets[setIndex].pct), зона как в аналитике журнала; эвристика приложения, не норматив.';
 
 const BAND_IDS: SessionAnalyticsBandId[] = ['<70', '70-80', '80-90', '>=90', 'unknown'];
 const BAND_TEXT: Record<SessionAnalyticsBandId, string> = {
@@ -164,5 +172,173 @@ export function formatPlanIntensityText(report: PlanIntensityReport | null | und
     `Итого: ${t.sets} сетов (с pct ${t.setsWithPct}) · ср. % ${totalAvgText} · max ${totalMaxText} · ${bandTextLine(t.byBand)}`,
   );
   lines.push(report.note);
+  return lines.join('\n');
+}
+
+export interface PlanIntensityFactBand {
+  attempts: number;
+  made: number;
+  makePct: number | null;
+}
+
+export interface PlanIntensityFactWeek {
+  week: number;
+  attempts: number;
+  made: number;
+  makePct: number | null;
+  byBand: Record<SessionAnalyticsBandId, PlanIntensityFactBand>;
+}
+
+export interface PlanIntensityFact {
+  hasLogs: boolean;
+  attempts: number;
+  made: number;
+  makePct: number | null;
+  byBand: Record<SessionAnalyticsBandId, PlanIntensityFactBand>;
+  weeks: PlanIntensityFactWeek[];
+  note: string;
+}
+
+function makePctOf(made: number, attempts: number): number | null {
+  if (!(attempts > 0)) return null;
+  return Math.round((made / attempts) * 1000) / 10;
+}
+
+function emptyFactBands(): Record<SessionAnalyticsBandId, PlanIntensityFactBand> {
+  return {
+    '<70': { attempts: 0, made: 0, makePct: null },
+    '70-80': { attempts: 0, made: 0, makePct: null },
+    '80-90': { attempts: 0, made: 0, makePct: null },
+    '>=90': { attempts: 0, made: 0, makePct: null },
+    unknown: { attempts: 0, made: 0, makePct: null },
+  };
+}
+
+function finalizeFactBands(bands: Record<SessionAnalyticsBandId, PlanIntensityFactBand>): void {
+  for (const b of BAND_IDS) {
+    bands[b].makePct = makePctOf(bands[b].made, bands[b].attempts);
+  }
+}
+
+/**
+ * Факт по журналу сессий относительно плана: попытки/засчитано/make% по %-зонам
+ * аналитики (та же связка plannedPctForLogEntry + bandForPct, что в sessionLogAnalytics)
+ * и по неделям плана. Сырые записи журнала без дедупа; итог byBand совпадает с
+ * sessionLogAnalytics(plan, logs).byBand для того же плана/логов. Записи с неделями вне
+ * плана входят в totals, но не в weeks. Вход не мутируется.
+ */
+export function buildPlanIntensityFact(
+  plan: StrengthSportPlan | null | undefined,
+  logs?: Array<Partial<SSessionSetLog>> | null,
+): PlanIntensityFact | null {
+  if (plan == null || typeof plan !== 'object') return null;
+
+  const rawWeeks = Array.isArray(plan.weeksData) ? plan.weeksData : [];
+  const weeks: PlanIntensityFactWeek[] = [];
+  const weekIndexByNo = new Map<number, number>();
+  const weekRowByRawIndex = new Map<number, number>();
+  for (let rawIdx = 0; rawIdx < rawWeeks.length; rawIdx++) {
+    const wk = rawWeeks[rawIdx];
+    if (!wk || typeof wk !== 'object') continue;
+    const weekNo = Number(wk.week);
+    weekRowByRawIndex.set(rawIdx, weeks.length);
+    if (Number.isFinite(weekNo) && !weekIndexByNo.has(weekNo)) weekIndexByNo.set(weekNo, weeks.length);
+    weeks.push({
+      week: weekNo,
+      attempts: 0,
+      made: 0,
+      makePct: null,
+      byBand: emptyFactBands(),
+    });
+  }
+
+  const totalBands = emptyFactBands();
+  let attempts = 0;
+  let made = 0;
+
+  const planId = plan?.id;
+  const all = Array.isArray(logs) ? logs.filter((l) => !!l && typeof l === 'object') : [];
+  for (const entry of all) {
+    // Как в sessionLogAnalytics: при пустом plan.id записи не фильтруются по planId.
+    if (planId && entry.planId !== planId) continue;
+    const band = bandForPct(plannedPctForLogEntry(plan, entry as SSessionSetLog));
+    const isMade = entry.made === true;
+    attempts += 1;
+    if (isMade) made += 1;
+    totalBands[band].attempts += 1;
+    if (isMade) totalBands[band].made += 1;
+
+    // Та же нормализация недели, что в plannedPctForLogEntry/findWeek: Math.trunc и
+    // точное совпадение номера, иначе fallback по индексу (trunc − 1).
+    let wkIdx: number | undefined;
+    const rawWeekNo = Number(entry.week);
+    if (Number.isFinite(rawWeekNo)) {
+      const truncWeek = Math.trunc(rawWeekNo);
+      wkIdx = weekIndexByNo.get(truncWeek);
+      if (wkIdx === undefined) {
+        const idx = truncWeek - 1;
+        if (idx >= 0 && idx < rawWeeks.length) wkIdx = weekRowByRawIndex.get(idx);
+      }
+    }
+    if (wkIdx !== undefined) {
+      const w = weeks[wkIdx];
+      w.attempts += 1;
+      if (isMade) w.made += 1;
+      w.byBand[band].attempts += 1;
+      if (isMade) w.byBand[band].made += 1;
+    }
+  }
+
+  finalizeFactBands(totalBands);
+  for (const w of weeks) {
+    w.makePct = makePctOf(w.made, w.attempts);
+    finalizeFactBands(w.byBand);
+  }
+
+  return {
+    hasLogs: attempts > 0,
+    attempts,
+    made,
+    makePct: makePctOf(made, attempts),
+    byBand: totalBands,
+    weeks,
+    note: PLAN_INTENSITY_FACT_NOTE,
+  };
+}
+
+function factMakePctText(p: number | null): string {
+  return p == null ? '—' : `${p}%`;
+}
+
+export function formatPlanIntensityFactText(fact: PlanIntensityFact | null | undefined): string {
+  if (!fact) return 'Факт по журналу недоступен — нет плана.';
+  const lines: string[] = [];
+  if (!fact.hasLogs) {
+    lines.push('Факт по журналу: нет записей в журнале');
+  } else {
+    const parts: string[] = [];
+    for (const b of ['<70', '70-80', '80-90', '>=90'] as SessionAnalyticsBandId[]) {
+      parts.push(`${BAND_TEXT[b]} ${fact.byBand[b].made}/${fact.byBand[b].attempts}`);
+    }
+    if (fact.byBand.unknown.attempts > 0) {
+      parts.push(`${BAND_TEXT.unknown} ${fact.byBand.unknown.made}/${fact.byBand.unknown.attempts}`);
+    }
+    lines.push(
+      `Факт по журналу: ${fact.made}/${fact.attempts} сетов · make ${factMakePctText(fact.makePct)} · ${parts.join(' · ')}`,
+    );
+  }
+  for (const w of fact.weeks) {
+    if (w.attempts === 0) {
+      lines.push(`Нед ${w.week}: нет записей`);
+      continue;
+    }
+    const bandParts: string[] = [];
+    for (const b of BAND_IDS) {
+      if (w.byBand[b].attempts > 0) bandParts.push(`${BAND_TEXT[b]} ${w.byBand[b].made}/${w.byBand[b].attempts}`);
+    }
+    const tail = bandParts.length ? ` · ${bandParts.join(' · ')}` : '';
+    lines.push(`Нед ${w.week}: ${w.made}/${w.attempts} · make ${factMakePctText(w.makePct)}${tail}`);
+  }
+  lines.push(fact.note);
   return lines.join('\n');
 }

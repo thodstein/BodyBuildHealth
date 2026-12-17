@@ -5,7 +5,14 @@
  */
 import React from 'react';
 import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
-import { buildPlanIntensity } from '../../../engines/strength-sport/strength-sport-plan-intensity.engine';
+import {
+  loadSessionLog,
+  type SSessionSetLog,
+} from '../../../engines/strength-sport/strength-sport-session-runner.engine';
+import {
+  buildPlanIntensity,
+  buildPlanIntensityFact,
+} from '../../../engines/strength-sport/strength-sport-plan-intensity.engine';
 import { SectionCard, TEXT_3 } from './StrengthUI';
 
 const BAND_ORDER = ['<70', '70-80', '80-90', '>=90', 'unknown'] as const;
@@ -97,11 +104,22 @@ const emptyStyle: React.CSSProperties = {
 
 export interface StrengthPlanIntensityCardProps {
   plan: StrengthSportPlan | null | undefined;
+  /** Явные логи (для тестов/родителя); undefined → читается loadSessionLog(). */
+  logs?: Array<Partial<SSessionSetLog>> | null;
   defaultOpen?: boolean;
 }
 
-export const StrengthPlanIntensityCard: React.FC<StrengthPlanIntensityCardProps> = ({ plan, defaultOpen }) => {
+export const StrengthPlanIntensityCard: React.FC<StrengthPlanIntensityCardProps> = ({ plan, logs, defaultOpen }) => {
+  const resolvedLogs = React.useMemo<Array<Partial<SSessionSetLog>> | null>(() => {
+    if (logs !== undefined) return logs;
+    try {
+      return loadSessionLog();
+    } catch {
+      return [];
+    }
+  }, [plan, logs]);
   const report = React.useMemo(() => buildPlanIntensity(plan ?? null), [plan]);
+  const fact = React.useMemo(() => buildPlanIntensityFact(plan ?? null, resolvedLogs), [plan, resolvedLogs]);
   const hasData = !!report && report.totals.sets > 0;
   const summary = hasData
     ? `${report.weeks.length} нед · ср. % ${report.totals.avgPct ?? '—'} · max ${report.totals.maxPct ?? '—'}%`
@@ -133,27 +151,73 @@ export const StrengthPlanIntensityCard: React.FC<StrengthPlanIntensityCardProps>
               </span>
             </div>
 
+            <div data-ss="plan-intensity-fact-total" style={totalStyle}>
+              <span>
+                {fact && fact.hasLogs
+                  ? `Факт по журналу: ${fact.made}/${fact.attempts} сетов · make ${fact.makePct == null ? '—' : `${fact.makePct}%`}`
+                  : 'Факт по журналу: нет записей в журнале'}
+              </span>
+              {fact && fact.hasLogs ? (
+                <span style={bandWrapStyle}>
+                  {BAND_ORDER.filter((b) => fact.byBand[b].attempts > 0).map((b) => (
+                    <span key={b} data-ss="plan-intensity-fact-band" data-band={b} style={bandStyle}>
+                      {`${b}: ${fact.byBand[b].made}/${fact.byBand[b].attempts}${
+                        fact.byBand[b].makePct != null ? ` · ${fact.byBand[b].makePct}%` : ''
+                      }`}
+                    </span>
+                  ))}
+                </span>
+              ) : null}
+            </div>
+
             <div style={weekListStyle}>
-              {report.weeks.map((w) => (
-                <div key={w.week} data-ss="plan-intensity-week" data-week={w.week} style={entryStyle}>
-                  <div style={weekTitleStyle}>
-                    {`Нед ${w.week} · ${w.phase}${w.deload ? ' · разгрузка' : ''}${w.taper ? ' · тапер' : ''}`}
+              {report.weeks.map((w, idx) => {
+                const factWeek = fact?.weeks[idx];
+                const factWeekAttempts = factWeek?.attempts ?? 0;
+                const factWeekBandParts =
+                  factWeek && factWeekAttempts > 0
+                    ? BAND_ORDER.filter((b) => factWeek.byBand[b].attempts > 0).map(
+                        (b) => `${b}: ${factWeek.byBand[b].made}/${factWeek.byBand[b].attempts}`,
+                      )
+                    : [];
+                const factWeekText =
+                  !factWeek || factWeekAttempts === 0
+                    ? 'Факт: нет записей в журнале'
+                    : `Факт: ${factWeek.made}/${factWeek.attempts} · make ${
+                        factWeek.makePct == null ? '—' : `${factWeek.makePct}%`
+                      }${factWeekBandParts.length ? ` · ${factWeekBandParts.join(' · ')}` : ''}`;
+                return (
+                  <div key={w.week} data-ss="plan-intensity-week" data-week={w.week} style={entryStyle}>
+                    <div style={weekTitleStyle}>
+                      {`Нед ${w.week} · ${w.phase}${w.deload ? ' · разгрузка' : ''}${w.taper ? ' · тапер' : ''}`}
+                    </div>
+                    <div
+                      style={lineStyle}
+                    >{`${w.sets} сетов · ср. % ${w.avgPct ?? '—'} · max ${w.maxPct ?? '—'}%`}</div>
+                    <span style={bandWrapStyle}>
+                      {BAND_ORDER.filter((b) => w.byBand[b] > 0).map((b) => (
+                        <span key={b} data-ss="plan-intensity-band" data-band={b} style={bandStyle}>
+                          {`${b}: ${w.byBand[b]}`}
+                        </span>
+                      ))}
+                    </span>
+                    <div data-ss="plan-intensity-week-fact" style={lineStyle}>
+                      {factWeekText}
+                    </div>
                   </div>
-                  <div style={lineStyle}>{`${w.sets} сетов · ср. % ${w.avgPct ?? '—'} · max ${w.maxPct ?? '—'}%`}</div>
-                  <span style={bandWrapStyle}>
-                    {BAND_ORDER.filter((b) => w.byBand[b] > 0).map((b) => (
-                      <span key={b} data-ss="plan-intensity-band" data-band={b} style={bandStyle}>
-                        {`${b}: ${w.byBand[b]}`}
-                      </span>
-                    ))}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <div data-ss="plan-intensity-note" style={noteStyle}>
               {report.note}
             </div>
+
+            {fact?.hasLogs ? (
+              <div data-ss="plan-intensity-fact-note" style={noteStyle}>
+                {fact.note}
+              </div>
+            ) : null}
           </div>
         ) : (
           <div data-ss="plan-intensity-empty" role="status" style={emptyStyle}>

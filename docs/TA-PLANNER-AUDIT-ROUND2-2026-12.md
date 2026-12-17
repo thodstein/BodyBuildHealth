@@ -333,13 +333,48 @@ Prettier по изменённым/новым файлам зоны и дока�
 5. **CI/доки:** CI-шаг +2 тест-файла (50 файлов в шаге); обновлены §4e, `TOP-GAP`, `PARITY`, доки
    `TA-CONTENT-PLAN-INTENSITY-2026-12.md`, `TA-CONTENT-LOG-PROGRESS-2026-12.md`.
 
+## 4f. Волна 11 — факт по %-зонам в профиле интенсивности, e1RM по лифтам по неделям, авто-обновление по журналу (2026-12-18)
+
+1. **Plan Intensity 2.0 — факт по журналу:** в `strength-sport-session-runner.engine.ts` экспортирована
+   существующая `plannedPctForLogEntry` (поведение не менялось); в `strength-sport-plan-intensity.engine.ts` —
+   `PlanIntensityFactBand/Week/Fact`, `buildPlanIntensityFact(plan, logs?)` (сырые записи журнала, фильтр
+   `planId` как в `sessionLogAnalytics`, включая пустой `plan.id`; зона `bandForPct(plannedPctForLogEntry(...))`;
+   нормализация недели `Math.trunc` + fallback по индексу как в `findWeek`; `makePct` round 0.1; totals byBand
+   совпадают с `sessionLogAnalytics.byBand`) и `formatPlanIntensityFactText`; `StrengthPlanIntensityCard` —
+   props `{ plan, logs?, defaultOpen? }` (`logs === undefined` → `loadSessionLog()`), блоки
+   `plan-intensity-fact-total`, `plan-intensity-fact-band[data-band]`, `plan-intensity-week-fact`,
+   `plan-intensity-fact-note` (честное «нет записей в журнале» без логов).
+2. **Log Progress 3.0 — недельная динамика e1RM по лифтам:** `LogLiftWeekProgress { week, attempts, made,
+   bestE1rmKg, bestWeightKg }`, `LogLiftProgress.byWeek` (по уникальным сетам `uniquePlanLogsByWeek` +
+   `estimateE1RM`, порядок — недели плана затем прочие по номеру); `lifts` переведены на уникальные сеты
+   (attempts/made/makePct + лучший e1RM/вес — без дублей; сырая аналитика остаётся в `report.analytics`);
+   нулевой e1RM/вес → «—» (UI и `formatLogProgressText`), пустая неделя — «нет записей в журнале»;
+   `StrengthLogProgressCard` — `log-progress-lift-weeks`/`log-progress-lift-week[data-week]`.
+3. **PlanView/интеграция:** `StrengthSportPlanView` передаёт `logs={sessionLogs}` в `StrengthPlanIntensityCard`
+   и `StrengthLogProgressCard` (факт обновляется по `logTick` после раннера); `ss-wiring` guard обновлён;
+   тест `ta-plan-history-ui` проверяет обновление факта интенсивности после записи сета.
+4. **E2E/тесты/доки:** `e2e/ta-planner-smoke.mjs` раскрывает `plan-intensity` (недели `data-week`, зоны
+   `data-band`, итог, заметка «Ориентир методики») и на чистом профиле проверяет `plan-intensity-fact-total`/
+   `plan-intensity-week-fact` «нет записей в журнале» + отсутствие `plan-intensity-fact-note`; дописаны тесты
+   движка/UI (`ta-plan-intensity*`, `ta-log-progress*`, `ta-plan-history-ui`); обновлены
+   `TA-CONTENT-PLAN-INTENSITY-2026-12.md`, `TA-CONTENT-LOG-PROGRESS-2026-12.md`, `TA-PLANNER-*`.
+   Фикс-раунд по ревью: выравнивание лифтов по уникальным сетам, «—» вместо «0 кг», нормализация дробной
+   недели/пустой `plan.id` в факте, `logs={sessionLogs}` для LogProgress, строгие e2e-проверки факта.
+
+**Проверки (финальный снапшот волны 11):** `vitest run src/engines/strength-sport src/ui/screens/strength-sport` —
+**239 файлов / 2753 теста passed**, exit 0; `npm run type-check` — exit 0; `npm run verify:apk-design` — OK;
+`node scripts/check-apk-workflow.mjs` — OK; `e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors;
+Prettier по изменённым/новым файлам зоны — clean; `git diff --check` — 0.
+Итог зоны без изменений: движковых модулей 167, engine-тестов 165, UI-файлов 33 (28 `.tsx` + 5 `.ts`),
+UI-тестов 74. Волна 10 закоммичена — `a865760f2` (20 файлов); волна 11 — изменения в рабочем дереве
+(коммит не выполнялся; пуш не выполнялся).
+
 **Проверки (финальный снапшот волны 10):** `vitest run src/engines/strength-sport src/ui/screens/strength-sport` —
 **239 файлов / 2735 теста passed**, exit 0; `npm run type-check` — exit 0; `npm run verify:apk-design` — OK;
 `node scripts/check-apk-workflow.mjs` — OK; `e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors;
 Prettier по изменённым/новым файлам зоны — clean; `git diff --check` — 0.
 Итог зоны: движковых модулей 167, engine-тестов 165, UI-файлов 33 (28 `.tsx` + 5 `.ts`), UI-тестов 74.
-Волна 9 закоммичена — `d6990685d` (34 файла); волна 10 — изменения в рабочем дереве (коммит не выполнялся;
-пуш не выполнялся).
+Волна 9 закоммичена — `d6990685d` (34 файла); волна 10 позже закоммичена — `a865760f2` (20 файлов); пуш не выполнялся.
 
 **Проверки (финальный снапшот волны 9):** `vitest run src/engines/strength-sport src/ui/screens/strength-sport` —
 **237 файлов / 2715 тестов passed**, exit 0; `npm run type-check` — exit 0; `npm run verify:apk-design` — OK;
@@ -384,6 +419,10 @@ Prettier/ `git diff --check` — clean.
 - Код/доки: `src/engines/strength-sport/**`, `src/ui/screens/strength-sport/**`, `src/engines/bb/**`,
   `src/ui/screens/TrainingScreen_parts/BbAutoConstructor.tsx`, `bb-step-*.tsx`, `src/core/apk-share.ts`,
   `scripts/check-apk-markers.mjs`, `.github/workflows/ci.yml`, `docs/TA-PLANNER-*.md`, `docs/AGENTS-MEMORY.md`.
+- Контент волны 11: `docs/TA-CONTENT-PLAN-INTENSITY-2026-12.md` (раздел факта), `docs/TA-CONTENT-LOG-PROGRESS-2026-12.md`
+  (byWeek/уникальные лифты); движки/карточки — экспорт `plannedPctForLogEntry`, `buildPlanIntensityFact`,
+  `LogLiftProgress.byWeek`, `plan-intensity-fact-*`/`plan-intensity-week-fact`, `log-progress-lift-weeks`,
+  `logs={sessionLogs}` в PlanView, e2e-проверки факта.
 - Контент волны 10: `docs/TA-CONTENT-PLAN-INTENSITY-2026-12.md`, `docs/TA-CONTENT-LOG-PROGRESS-2026-12.md`;
   движки/карточки — `strength-sport-plan-intensity.engine.ts`, `StrengthPlanIntensityCard.tsx`, поля
   `weeks`/`totals` в `strength-sport-log-progress.engine.ts`, экспорт `bandForPct`, `plan-intensity-host` и

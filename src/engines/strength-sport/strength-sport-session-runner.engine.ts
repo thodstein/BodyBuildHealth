@@ -542,7 +542,10 @@ function makePctOf(made: number, attempts: number): number | null {
 }
 
 /** Запланированный % от ПМ для записи лога: неделя → день → упражнение → workSets[setIndex].pct. */
-function plannedPctForLogEntry(plan: StrengthSportPlan | null | undefined, entry: SSessionSetLog): number | null {
+export function plannedPctForLogEntry(
+  plan: StrengthSportPlan | null | undefined,
+  entry: SSessionSetLog,
+): number | null {
   if (!plan || !Array.isArray(plan.weeksData)) return null;
   const weekNo = Number(entry.week);
   const dayNo = Number(entry.day);

@@ -1,20 +1,26 @@
-# Профиль интенсивности плана ТА/стронга (2026-12, волна 10)
+# Профиль интенсивности плана ТА/стронга (2026-12, волны 10–11)
 
 > Цель: показать распределение плановых рабочих сетов (`workSets[].pct`) по %-зонам
-> аналитики журнала и средний/максимальный % ПМ по неделям плана — без новых числовых
-> порогов, PMID и URL. Карточка смонтирована в `StrengthSportPlanView` (`data-ss="plan-intensity-host"`,
-> свёрнута, `lazyBody`), source-guard в `ss-wiring`; CI-шаг включает 2 новых тест-файла волны 10.
+> аналитики журнала и средний/максимальный % ПМ по неделям плана (волна 10), а в волне 11 —
+> слой ФАКТА по локальному журналу сессий: попытки/засчитано/make% по тем же %-зонам и по
+> неделям плана — без новых числовых порогов, PMID и URL. Карточка смонтирована в
+> `StrengthSportPlanView` (`data-ss="plan-intensity-host"`, свёрнута, `lazyBody`), source-guard в
+> `ss-wiring`; CI-шаг включает 2 новых тест-файла волны 10.
 
 ## 1. Файлы
 
 - `src/engines/strength-sport/strength-sport-session-runner.engine.ts` — только `export`
-  у существующей `bandForPct` (поведение не менялось).
+  у существующих `bandForPct` (волна 10) и `plannedPctForLogEntry` (волна 11; поведение не менялось).
 - `src/engines/strength-sport/strength-sport-plan-intensity.engine.ts` — новый чистый движок
-  `buildPlanIntensity(plan)` и `formatPlanIntensityText(report)` (без DOM/storage, вход не мутируется).
+  `buildPlanIntensity(plan)` / `formatPlanIntensityText(report)` (волна 10) и слой факта
+  `buildPlanIntensityFact(plan, logs)` / `formatPlanIntensityFactText(fact)` (волна 11;
+  без DOM/storage, вход не мутируется).
 - `src/ui/screens/strength-sport/StrengthPlanIntensityCard.tsx` — карточка `data-ss="plan-intensity"`
-  (`SectionCard`: `collapsible`, `lazyBody`, `defaultOpen`).
-- `src/engines/strength-sport/__tests__/ta-plan-intensity-2026-12.test.ts` — движковые тесты.
-- `src/ui/screens/strength-sport/__tests__/ta-plan-intensity-ui-2026-12.test.tsx` — UI-тесты.
+  (`SectionCard`: `collapsible`, `lazyBody`, `defaultOpen`), в волне 11 — блоки факта по журналу.
+- `src/engines/strength-sport/__tests__/ta-plan-intensity-2026-12.test.ts` — движковые тесты
+  (план + факт).
+- `src/ui/screens/strength-sport/__tests__/ta-plan-intensity-ui-2026-12.test.tsx` — UI-тесты
+  (план + факт).
 - `docs/TA-CONTENT-PLAN-INTENSITY-2026-12.md` — этот документ.
 
 ## 2. Контракт движка
@@ -84,9 +90,85 @@ export function formatPlanIntensityText(report: PlanIntensityReport | null | und
 - `workSets[].pct` — плановый % ПМ, который кладёт в план `buildStrengthSportPlan`
   (`StrengthSportSet.pct` в `strength-sport.types.ts`). Новые поля плана не вводятся.
 
+## 3a. Контракт факта по журналу (волна 11)
+
+```ts
+import {
+  bandForPct,
+  plannedPctForLogEntry,
+  type SessionAnalyticsBandId,
+  type SSessionSetLog,
+} from './strength-sport-session-runner.engine';
+
+export interface PlanIntensityFactBand {
+  attempts: number;
+  made: number;
+  makePct: number | null;
+}
+export interface PlanIntensityFactWeek {
+  week: number;
+  attempts: number;
+  made: number;
+  makePct: number | null;
+  byBand: Record<SessionAnalyticsBandId, PlanIntensityFactBand>;
+}
+export interface PlanIntensityFact {
+  hasLogs: boolean;
+  attempts: number;
+  made: number;
+  makePct: number | null;
+  byBand: Record<SessionAnalyticsBandId, PlanIntensityFactBand>;
+  weeks: PlanIntensityFactWeek[];
+  note: string;
+}
+export function buildPlanIntensityFact(
+  plan: StrengthSportPlan | null | undefined,
+  logs?: Array<Partial<SSessionSetLog>> | null,
+): PlanIntensityFact | null;
+export function formatPlanIntensityFactText(fact: PlanIntensityFact | null | undefined): string;
+```
+
+Правила расчёта:
+
+- `plan == null` или не объект → `null`. Логи — массив; фильтр
+  `l && typeof l === 'object' && (plan?.id ? l.planId === plan.id : true)` — ровно как в
+  `sessionLogAnalytics` (при пустом `plan.id` логи не фильтруются по `planId`). Чужие `planId`
+  игнорируются (для непустого `plan.id`), вход не мутируется.
+- Для каждой записи: `band = bandForPct(plannedPctForLogEntry(plan, entry as SSessionSetLog))`,
+  `attempts++`, `made++` при `entry.made === true`. Сырые записи журнала, **без дедупа** — поэтому
+  итоговый `byBand` совпадает с `sessionLogAnalytics(plan, logs).byBand` (attempts/made/makePct)
+  для того же плана и логов.
+- `byBand` всегда содержит все 5 ключей (`'<70'`, `'70-80'`, `'80-90'`, `'>=90'`, `'unknown'`);
+  `makePct` — `attempts > 0 ? Math.round((made / attempts) * 1000) / 10 : null` (та же формула,
+  что `makePctOf` в session-runner). Пороги зон не дублируются — только `bandForPct`.
+- Несуществующие `exerciseId`/`setIndex` или сет без валидного `pct` дают `plannedPctForLogEntry → null`
+  и честно попадают в зону `unknown`.
+- `weeks` — по строке на валидную неделю `plan.weeksData` в порядке плана (`week: Number(wk.week)`;
+  `null`/не-объекты пропускаются), с нулями для недель без логов. Нормализация недели записи — как в
+  `plannedPctForLogEntry`/`findWeek`: `Math.trunc(Number(entry.week))`, точное совпадение номера недели,
+  иначе fallback по индексу (`trunc − 1`). Логи с неделями вне плана (или с невалидной неделей) входят в
+  `totals`, но не в `weeks` — `sum(weeks[].attempts)` может быть меньше `attempts`.
+- `hasLogs = attempts > 0`; `note`: «Факт — из локального журнала сессий: попытки по
+  запланированному % ПМ сета (workSets[setIndex].pct), зона как в аналитике журнала; эвристика
+  приложения, не норматив.» Без PMID/http/doi.org.
+
+`formatPlanIntensityFactText`:
+
+- `null` → «Факт по журналу недоступен — нет плана.»
+- Без логов: «Факт по журналу: нет записей в журнале», недели `Нед N: нет записей`, затем `note`.
+- С логами: итог
+  `Факт по журналу: M/N сетов · make K% · <70 m/n · 70–80 m/n · 80–90 m/n · ≥90 m/n [· unknown m/n]`
+  (make% «—» при `null`; `unknown` — только если попытки есть), строки недель
+  `Нед N: M/N · make K% · <70 m/n · …` (по ненулевым зонам; «Нед N: нет записей» без логов),
+  затем `note`. Без PMID/http/doi.org.
+
 ## 4. UI-карточка
 
-- Props: `{ plan: StrengthSportPlan | null | undefined; defaultOpen?: boolean }`.
+- Props: `{ plan: StrengthSportPlan | null | undefined; logs?: Array<Partial<SSessionSetLog>> | null; defaultOpen?: boolean }`.
+  Если `logs === undefined` — `loadSessionLog()` в try/catch через `React.useMemo` (зависимости
+  `[plan, logs]`); переданный массив/`null` используется как есть. `StrengthSportPlanView` передаёт
+  `logs={sessionLogs}` (пересчёт по `logTick` — факт обновляется после записи сета в раннере и при смене
+  плана).
 - Root `<div data-ss="plan-intensity">`; `SectionCard` (`StrengthUI`) с `icon="🎚️"`,
   `title="Профиль интенсивности плана"`,
   `subtitle="план % ПМ по зонам · ср./max по неделям · workSets[].pct"`, `collapsible`,
@@ -99,6 +181,19 @@ export function formatPlanIntensityText(report: PlanIntensityReport | null | und
   `data-ss="plan-intensity-week" data-week={w.week}` на неделю (заголовок с phase/разгрузка/тапер,
   сеты/ср./max, зоны по ненулевым), `data-ss="plan-intensity-note"` с `report.note`.
 - Зоны: `data-ss="plan-intensity-band" data-band={b}` с текстом `{b}: {n}`.
+- Факт (волна 11, в непустом состоянии):
+  - `data-ss="plan-intensity-fact-total"`: при `fact.hasLogs` —
+    «Факт по журналу: {made}/{attempts} сетов · make {makePct}%», иначе —
+    «Факт по журналу: нет записей в журнале»;
+  - факт-зоны (только `attempts > 0`, порядок `BAND_ORDER`):
+    `data-ss="plan-intensity-fact-band" data-band={b}` с текстом
+    `{b}: {made}/{attempts}` + ` · {makePct}%` (если `makePct != null`);
+  - внутри каждой `data-ss="plan-intensity-week"` — `data-ss="plan-intensity-week-fact"`:
+    «Факт: нет записей в журнале» при `attempts === 0`, иначе
+    «Факт: {made}/{attempts} · make {makePct}% · {b}: {made}/{attempts} …» по ненулевым зонам
+    (null `makePct` → «—»);
+  - при `fact?.hasLogs` — `data-ss="plan-intensity-fact-note"` с `fact.note` (шрифт `TEXT_3`);
+    `data-ss="plan-intensity-note"` с `report.note` остаётся.
 - Только kit/`div`/`span`/обычные `button` (`type="button"`, `minHeight >= 44`). Без hostile-API:
   `<select>`, checkbox, `window.confirm/open/print`, `a.download`, `navigator.clipboard`,
   `URL.createObjectURL`.
@@ -113,6 +208,14 @@ export function formatPlanIntensityText(report: PlanIntensityReport | null | und
   `sets > 0` недели показываются даже с нулём валидных процентов.
 - Если в плане вообще нет workSets (`totals.sets === 0`) или плана нет — показывается пустое
   состояние.
+- Факт — сырые записи локального журнала сессий (без дедупа), привязанные к плану по `planId`
+  (при пустом `plan.id` — без фильтра, как в `sessionLogAnalytics`); это не норматив и не автоправка
+  веса. Итоговый `byBand` факта совпадает с `sessionLogAnalytics(plan, logs).byBand` для того же
+  плана/логов (включая пустой `plan.id`).
+- Логи с неделями вне плана (и с невалидной/дробной неделей) входят в `totals`, но не в недельные строки
+  `weeks` (дробная неделя нормализуется `Math.trunc` как в `findWeek`). Записи с несуществующим
+  `exerciseId`/`setIndex`/невалидным `pct` попадают в `unknown`.
+- Пустой журнал честно показывается как «нет записей в журнале»: нули не выдаются за результат.
 
 ## 6. Тесты и проверки
 
@@ -123,10 +226,22 @@ export function formatPlanIntensityText(report: PlanIntensityReport | null | und
   с ручным расчётом по `weeksData`; сумма `byBand === sets`; детерминизм; отсутствие мутаций
   входа; ручной план `65/75/85/95` + без `pct` → `{<70:1, 70-80:1, 80-90:1, >=90:1, unknown:1}`;
   битые массивы/невалидные `pct`; текст `formatPlanIntensityText` и отсутствие `PMID`/`http`/`doi.org`.
+- Движок, факт (волна 11): экспорт `plannedPctForLogEntry`; `buildPlanIntensityFact(null)` → `null`;
+  пустой журнал → `hasLogs=false`, нули, `byBand` все 5 зон, `weeks.length === plan.weeksData.length`
+  с нулями; ручной план `65/75/85/95` + логи на разные `setIndex` (`made: true/false`) + чужой
+  `planId` + несуществующие `exerciseId`/`setIndex` → `unknown`; `totals.byBand` совпадает с
+  `sessionLogAnalytics(plan, logs).byBand` (attempts/made/makePct); недельные строки по неделям
+  плана (логи вне плана — только в totals); округление `makePct` (1 из 3 → `33.3`); вход не
+  мутирован; `formatPlanIntensityFactText` (null/пусто/с логами; без `PMID`/`http`/`doi.org`).
 - UI (`ta-plan-intensity-ui-2026-12.test.tsx`): root/недели/`data-week`/зоны/`note`/summary,
   `plan={null}` и пустой план → `[data-ss="plan-intensity-empty"][role="status"]`,
   `defaultOpen=false` + `lazyBody` (тела нет до клика по `.ss-sec-head`), честный показ недель
-  с одними `unknown`, тап-цели ≥44px/`type="button"`, отсутствие hostile-API в исходнике и DOM.
+  с одними `unknown`, тап-цели ≥44px/`type="button"`, отсутствие hostile-API в исходнике и DOM;
+  в волне 11 — рендер с `logs` (2 недели, логи в неделе 1): `plan-intensity-fact-total`,
+  `plan-intensity-fact-band[data-band]`, `plan-intensity-week-fact` в неделе 1 с фактом и в
+  неделе 2 с «нет записей», `plan-intensity-fact-note`; `logs={[]}` / без `logs` при пустом
+  `localStorage` → «нет записей в журнале» и отсутствие факт-нота; чтение `loadSessionLog()`
+  из `localStorage` при `logs === undefined`.
 - Команды:
 
 ```bash
