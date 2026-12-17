@@ -385,6 +385,47 @@
   `arm-video-tracker.test.tsx`, `macrocycle-panel-arm-chrome-2026-12.test.tsx`,
   `arm-pro-integration.test.ts`.
 
+**Волна 7 — финальное наполнение топ-уровня** (закоммичена отдельным коммитом
+после проверок; см. §18 аудита):
+- **Конструктор** (`ArmAutoConstructor.tsx`): карточки `corrective-block`
+  (`buildArmCorrectiveBlock` от `planAudit.missing`/`diagWeakPoints`, 4 нед, фазы
+  learn→isometric→load→integrate, пометка эвристики, `corrective-empty`),
+  `weekly-report` (строки из `scoreArmPlan(viewPlan).weekly`), `mev-calibration`
+  (`calibrateArmMevFromFact(setFeedback, { level })` → Δ сетов/MEV N→N±1,
+  `mev-note`/`mev-empty`), `adaptive-taper` (`buildArmAdaptiveTaper` с реальными
+  `weeksUntilMeet` по `proDate`/`weeksUntilStart` и `baseWeeks` из
+  `peakWindows[].leadWeeks`/тейпер-хвоста, режим/множители/notes/rationale,
+  `adaptive-taper-note`); массовая правка `edit-propagate` (AdChip, propagate
+  только дельты `patch`, независимые правки целевых недель сохраняются, один
+  undo/↩ на все недели, сброс тумблера при смене недели); `proSrpe` 1..10 /
+  `proPain` 0..10 с blank→undefined (пустой ввод больше не даёт green), blank-
+  поля профиля → undefined.
+- **Хаб** (`ArmDiagnosticsHub.tsx`): карточка `pain-monitor` (болевой монитор
+  24/48ч: поля 0–10, чипы training/rest, AdSwitch ночная/резкая боль, вердикт-
+  баннер, reasons, note, дисклеймер; локально, без записи в хранилище; чистится
+  при wipe); `parsePainScore` 0..10 / `parseSleepHours` (0;24) / sRPE 1..10 —
+  вне диапазона игнорируются; readiness из реальных полей; ACWR-мемо реактивны
+  (`forceHistoryTick`, `planNonce`, `consent`, `healthEpoch`); `returnToLoad` из
+  `armPlan.inputSnapshot.returnToLoad`; `hasData` учитывает дневник/ACWR/readiness.
+- **Движки** (детерминированные, экспорт из `arm/index.ts`, тесты):
+  `arm-mev-calibration.engine.ts` — `calibrateArmMevFromFact(rows, { minRows?,
+  level? })` (majority с `on_track`: `ahead >= minRows && ahead > behind+missed+
+  onTrack` → +1 сет; `behind+missed >= minRows && > ahead+onTrack` → −1;
+  `mevBase/mevSuggested` из `getArmLandmarks`, защитный кламп `[0; MRV]`,
+  практика/эвристика); `arm-adaptive-taper.engine.ts` — `buildArmAdaptiveTaper
+  ({ readiness?, acwr?, weeksUntilMeet?, baseWeeks? })` (mode `standard|deload|
+  hold|extended` из `ArmReadinessResult.status` и зон `armAcwrZoneFor`,
+  `baseWeeks` 1..4, при `weeksUntilMeet < weeks` окно ужимается с сохранением
+  режима/множителей, инвариант `standard` ⇒ 1/1, unknown+ACWR → заметка «тейпер
+  по ACWR», эвристика помечена).
+- **Тесты**: новые `arm-mev-calibration.test.ts`, `arm-adaptive-taper.test.ts`,
+  `arm-constructor-wave7-2026-12.test.tsx`, `arm-hub-pain-monitor-2026-12.test.tsx`;
+  расширены `arm-hub-next-actions-2026-12.test.tsx`.
+- **Правки reviewer волны 7**: инвариант mode/множителей и сохранение режима при
+  ужатии окна; реальные `weeksUntilMeet`/`baseWeeks`; blank-sRPE→undefined;
+  propagate только дельтой + reset/смена недели; MEV majority с `on_track`;
+  клампы боли/сна/sRPE; `hasData` без плана; очистка болевого монитора при wipe.
+
 ## 6. Осознанные границы
 
 - SFR/персональный SFR, female-layer, contest-prep вода/натрий/углеводы, BFR/DC/методы BB —

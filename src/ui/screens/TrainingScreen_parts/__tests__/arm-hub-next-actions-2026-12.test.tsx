@@ -6,7 +6,7 @@
  *    возвращает сохранённый план, 1-шаговый откат (prev first) не сломан.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 import { ArmDiagnosticsHub } from '../ArmDiagnosticsHub';
 
@@ -169,6 +169,165 @@ describe('ArmDiagnosticsHub: wave 6 — «что делать дальше»', (
     expect(document.querySelector('[data-action-id="consent-missing"]')).not.toBeNull();
     // ключ не тронут
     expect(localStorage.getItem(REDFLAGS_KEY)).toContain('pain');
+  });
+
+  it('readiness (сон из P1) и returnToLoad из inputSnapshot плана доезжают до next-actions', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem('he_arm_diagnostics_hub_p1', JSON.stringify({ sleepHours: '4' }));
+    localStorage.setItem(
+      'he_arm_plan_saved',
+      JSON.stringify({
+        plan: {
+          weeks: [
+            {
+              week: 1,
+              sessions: [
+                {
+                  day: 1,
+                  sessionTag: 'TablePronation',
+                  exercises: [{ exerciseId: 'pronation_cable', name: 'Пронация', sets: 3, muscle: 'pronators' }],
+                },
+              ],
+            },
+          ],
+          inputSnapshot: {
+            returnToLoad: { phase: 'isometric', allowed: true, maxLoadPct: 25, minRir: 3, maxHoldSeconds: 20 },
+          },
+        },
+      }),
+    );
+    render(<ArmDiagnosticsHub />);
+
+    const rtl = document.querySelector('[data-action-id="return-to-load-caution"]') as HTMLElement;
+    expect(rtl).not.toBeNull();
+    expect(rtl.getAttribute('data-severity')).toBe('warn');
+    expect(rtl.textContent).toContain('isometric');
+    expect(rtl.textContent).toContain('25%');
+    expect(rtl.textContent).toContain('RIR ≥ 3');
+
+    const readiness = document.querySelector('[data-action-id="readiness-red"]') as HTMLElement;
+    expect(readiness).not.toBeNull();
+    expect(readiness.getAttribute('data-severity')).toBe('stop');
+    expect(readiness.textContent).toContain('Сон 4');
+  });
+
+  it('hasData: без плана, но есть дневник/ACWR/readiness → data-missing нет; пусто → есть', () => {
+    const renderEmpty = render(<ArmDiagnosticsHub />);
+    expect(document.querySelector('[data-action-id="data-missing"]')).not.toBeNull();
+    renderEmpty.unmount();
+
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem('he_arm_diagnostics_hub_p1', JSON.stringify({ sleepHours: '4' }));
+    const byReadiness = render(<ArmDiagnosticsHub />);
+    expect(document.querySelector('[data-action-id="data-missing"]')).toBeNull();
+    expect(document.querySelector('[data-action-id="readiness-red"]')).not.toBeNull();
+    expect(document.querySelector('[data-action-id="plan-missing"]')).not.toBeNull();
+    byReadiness.unmount();
+
+    localStorage.clear();
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem('he_arm_diagnostics_hub_p1', JSON.stringify({ sleepHours: '4' }));
+    const sessions: Array<{ date: string; sRPE: number; durationMin: number }> = [];
+    for (let i = 0; i < 3; i++) sessions.push({ date: `2026-08-0${i + 1}`, sRPE: 4, durationMin: 60 });
+    localStorage.setItem('he_srpe_sessions', JSON.stringify(sessions));
+    const bySrpe = render(<ArmDiagnosticsHub />);
+    expect(document.querySelector('[data-action-id="data-missing"]')).toBeNull();
+    bySrpe.unmount();
+
+    localStorage.clear();
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem(
+      'he_workout_log_v2',
+      JSON.stringify([
+        {
+          date: '2026-08-01',
+          exercises: [{ exerciseName: 'Пронация', muscleGroup: 'pronators', sets: [{ weightKg: 10, reps: 10 }] }],
+        },
+      ]),
+    );
+    const byDiary = render(<ArmDiagnosticsHub />);
+    expect(document.querySelector('[data-action-id="data-missing"]')).toBeNull();
+    byDiary.unmount();
+  });
+
+  it('readiness: боль/сон вне диапазона и sRPE > 10 игнорируются (не зелёный/не красный)', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem(
+      'he_arm_diagnostics_hub_p1',
+      JSON.stringify({ painElbow: '-3', painWrist: '15', sleepHours: '99' }),
+    );
+    const first = render(<ArmDiagnosticsHub />);
+    expect(document.querySelector('[data-action-id="readiness-red"]')).toBeNull();
+    expect(document.querySelector('[data-action-id="readiness-yellow"]')).toBeNull();
+    expect(document.querySelector('[data-action-id="pain-caution"]')).toBeNull();
+    expect(document.querySelector('[data-action-id="data-missing"]')).not.toBeNull();
+    first.unmount();
+
+    localStorage.clear();
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem('he_srpe_sessions', JSON.stringify([{ date: '2026-08-01', sRPE: 99, durationMin: 60 }]));
+    const badSrpe = render(<ArmDiagnosticsHub />);
+    expect(document.querySelector('[data-action-id="readiness-red"]')).toBeNull();
+    expect(document.querySelector('[data-action-id="data-missing"]')).not.toBeNull();
+    badSrpe.unmount();
+
+    localStorage.clear();
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem('he_srpe_sessions', JSON.stringify([{ date: '2026-08-01', sRPE: 9, durationMin: 60 }]));
+    render(<ArmDiagnosticsHub />);
+    expect(document.querySelector('[data-action-id="readiness-red"]')).not.toBeNull();
+  });
+
+  it('returnToLoad hold (allowed=false) → стоп-действие return-to-load-hold', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem(
+      'he_arm_plan_saved',
+      JSON.stringify({
+        plan: {
+          weeks: [
+            {
+              week: 1,
+              sessions: [
+                {
+                  day: 1,
+                  sessionTag: 'TablePronation',
+                  exercises: [{ exerciseId: 'pronation_cable', name: 'Пронация', sets: 3, muscle: 'pronators' }],
+                },
+              ],
+            },
+          ],
+          inputSnapshot: {
+            returnToLoad: { phase: 'hold', allowed: false, reasons: ['острая боль'] },
+          },
+        },
+      }),
+    );
+    render(<ArmDiagnosticsHub />);
+    const row = document.querySelector('[data-action-id="return-to-load-hold"]') as HTMLElement;
+    expect(row).not.toBeNull();
+    expect(row.getAttribute('data-severity')).toBe('stop');
+    expect(row.textContent).toContain('Стоп-нагрузка');
+    expect(row.textContent).toContain('острая боль');
+    expect(document.querySelector('[data-action-id="return-to-load-caution"]')).toBeNull();
+  });
+
+  it('ACWR в next-actions реактивен: дневник sRPE изменился → storage-событие пересчитывает', async () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    render(<ArmDiagnosticsHub />);
+    expect(document.querySelector('[data-action-id="acwr-danger"]')).toBeNull();
+    expect(document.querySelector('[data-action-id="acwr-caution"]')).toBeNull();
+
+    const sessions: Array<{ date: string; sRPE: number; durationMin: number }> = [];
+    const iso = (day: number) => `2026-08-${String(day).padStart(2, '0')}`;
+    for (let i = 0; i < 21; i++) sessions.push({ date: iso(1 + i), sRPE: 4, durationMin: 100 });
+    for (let i = 0; i < 7; i++) sessions.push({ date: iso(22 + i), sRPE: 5, durationMin: 200 });
+    localStorage.setItem('he_srpe_sessions', JSON.stringify(sessions));
+
+    fireEvent(window, new Event('storage'));
+    await waitFor(() => expect(document.querySelector('[data-action-id="acwr-danger"]')).not.toBeNull());
+    const row = document.querySelector('[data-action-id="acwr-danger"]') as HTMLElement;
+    expect(row.getAttribute('data-severity')).toBe('warn');
+    expect(row.textContent).toContain('ACWR danger 2.5');
   });
 });
 

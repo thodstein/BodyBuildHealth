@@ -118,3 +118,6 @@ export * from './arm-diag-next-actions.engine';
 export * from './arm-corrective-block.engine';
 export * from './arm-pain-monitor.engine';
 export * from './arm-plan-score.engine';
+// Волна 7 (ARM planner): калибровка MEV по факту + адаптивный тейпер
+export * from './arm-mev-calibration.engine';
+export * from './arm-adaptive-taper.engine';

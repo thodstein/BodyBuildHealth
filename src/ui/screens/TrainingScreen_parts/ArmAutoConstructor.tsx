@@ -112,9 +112,12 @@ import {
   fatigueTrend,
   forceTrend,
 } from '../../../engines/arm/arm-force-history.store';
-import { ARM_WEAK_POINTS, type ArmWeakPoint } from '../../../engines/arm/arm-biomechanics.engine';
+import { ARM_WEAK_POINTS, isArmWeakPoint, type ArmWeakPoint } from '../../../engines/arm/arm-biomechanics.engine';
 import { auditArmPlan, worstArmPoint } from '../../../engines/arm/arm-plan-audit.engine';
 import { scoreArmPlan } from '../../../engines/arm/arm-plan-score.engine';
+import { buildArmCorrectiveBlock, ARM_CORRECTIVE_PHASE_LABEL } from '../../../engines/arm/arm-corrective-block.engine';
+import { calibrateArmMevFromFact, ARM_MEV_CALIBRATION_LABEL } from '../../../engines/arm/arm-mev-calibration.engine';
+import { buildArmAdaptiveTaper } from '../../../engines/arm/arm-adaptive-taper.engine';
 import { ArmTechniqueCard } from './ArmTechniqueCard';
 import { ArmGripCard } from './ArmGripCard';
 import { ArmHeatmap } from './ArmHeatmap';
@@ -160,6 +163,22 @@ const ARM_PLAN_SCORE_BAND_RU: Record<string, string> = {
   good: '🟡 хорошо',
   fair: '🟠 удовлетворительно',
   weak: '🔴 слабо',
+};
+
+/** Русские подписи статусов MEV-калибровки по факту (arm-mev-calibration). */
+const ARM_MEV_STATUS_RU: Record<string, string> = {
+  raised: 'повышен',
+  kept: 'без изменений',
+  lowered: 'снижен',
+  no_data: 'нет данных',
+};
+
+/** Русские подписи режимов адаптивного тейпера (arm-adaptive-taper). */
+const ARM_ADAPTIVE_TAPER_MODE_RU: Record<string, string> = {
+  standard: 'стандартный',
+  deload: 'разгрузочный',
+  hold: 'удержание',
+  extended: 'расширенный',
 };
 
 /** Health/measurement keys конструктора: читаем/пишем только с согласием
@@ -1484,8 +1503,21 @@ export function ArmAutoConstructor() {
   }, [step, builtPlan]);
   const pro7Readiness = useMemo(() => {
     try {
-      const srpe = Number(proSrpe);
-      const pain = Number(proPain);
+      // P2a: пустая строка — не 0. sRPE только 1..10, боль 0..10; иначе undefined
+      // (иначе Number('') === 0 давала «зелёную» готовность из sRPE 0).
+      const parseRange = (raw: string, min: number, max: number): number | undefined => {
+        const s = String(raw ?? '').trim();
+        if (s === '') return undefined;
+        const n = Number(s);
+        return Number.isFinite(n) && n >= min && n <= max ? n : undefined;
+      };
+      const finiteOrUndefined = (raw: unknown): number | undefined => {
+        if (raw == null || (typeof raw === 'string' && raw.trim() === '')) return undefined;
+        const n = Number(raw);
+        return Number.isFinite(n) ? n : undefined;
+      };
+      const srpe = parseRange(proSrpe, 1, 10);
+      const pain = parseRange(proPain, 0, 10);
       // Аудит 2026-10 раунд-2 было→стало: приёмник питался ОДНОЙ синтетической записью —
       // окно 7 дней было бессмысленным, пороги velocityLoss и ветки профиля (сон/HRV/стресс)
       // не срабатывали никогда. Теперь: реальный sRPE-дневник + ручной ввод на последний день
@@ -1506,23 +1538,22 @@ export function ArmAutoConstructor() {
         /* noop */
       }
       const lastDay = days.length ? days[days.length - 1] : { dateIso: localIsoDate() };
-      if (Number.isFinite(srpe)) (lastDay as any).srpe = srpe;
-      if (Number.isFinite(pain) && pain > 0) {
+      if (srpe !== undefined) (lastDay as any).srpe = srpe;
+      if (pain !== undefined) {
         (lastDay as any).elbowPain = pain;
       }
       if (!days.length) days.push(lastDay);
       const lp: any = linked?.profile?.settings || {};
+      const sleepHours = finiteOrUndefined(lp?.lifestyle?.sleepHours);
+      const hrvMs = finiteOrUndefined(lp?.lifestyle?.morningHRV);
+      const stressLevel = finiteOrUndefined(lp?.lifestyle?.stressLevel);
       return assessArmReadiness({
         diary: days,
         acwrRatio: pro7Acwr?.value,
         profile: {
-          ...(Number.isFinite(Number(lp?.lifestyle?.sleepHours))
-            ? { sleepHours: Number(lp.lifestyle.sleepHours) }
-            : {}),
-          ...(Number.isFinite(Number(lp?.lifestyle?.morningHRV)) ? { hrvMs: Number(lp.lifestyle.morningHRV) } : {}),
-          ...(Number.isFinite(Number(lp?.lifestyle?.stressLevel))
-            ? { stressLevel: Number(lp.lifestyle.stressLevel) }
-            : {}),
+          ...(sleepHours !== undefined ? { sleepHours } : {}),
+          ...(hrvMs !== undefined ? { hrvMs } : {}),
+          ...(stressLevel !== undefined ? { stressLevel } : {}),
         },
       });
     } catch {
@@ -3214,6 +3245,8 @@ export function ArmAutoConstructor() {
   const persistFailRef = React.useRef('');
   const [editOpen, setEditOpen] = useState<string | null>(null);
   const [swapQuery, setSwapQuery] = useState<string>('');
+  // Wave 7: массовая правка — то же имя упражнения в других неделях плана.
+  const [propagateEdit, setPropagateEdit] = useState<boolean>(false);
   // Wave 6: пересчёт остатка по факту дневника (overlay поверх базы, как правки).
   const [replanPlan, setReplanPlan] = useState<any>(null);
   const [replanResult, setReplanResult] = useState<any>(null);
@@ -3239,6 +3272,7 @@ export function ArmAutoConstructor() {
     setArmEditsRedo([]);
     setEditOpen(null);
     setSwapQuery('');
+    setPropagateEdit(false);
   };
   const undoArmEdit = () => {
     if (armEditsUndo.length === 0) return;
@@ -3455,6 +3489,14 @@ export function ArmAutoConstructor() {
       .sort((a, b) => (priority[a.status] ?? 9) - (priority[b.status] ?? 9))
       .slice(0, 4);
   }, [setFeedback]);
+  // Wave 7: калибровка MEV по факту подходов (движок arm-mev-calibration; эвристика).
+  const mevCalibration = useMemo(() => {
+    try {
+      return calibrateArmMevFromFact(setFeedback, { level });
+    } catch {
+      return null;
+    }
+  }, [setFeedback, level]);
   // Паритет ББ/ТА: аудит покрытия 12 мёртвых точек прямо в конструкторе.
   const planAudit = useMemo(() => {
     try {
@@ -3472,6 +3514,25 @@ export function ArmAutoConstructor() {
       return null;
     }
   }, [viewPlan]);
+  // Wave 7: корректирующий микро-блок по недостающим точкам аудита (или диагностике) —
+  // 4 нед; фазы/дозы — практика/эвристика движка, не медицинская норма.
+  const correctiveBlock = useMemo(() => {
+    try {
+      const missing = (planAudit?.missing || []).filter((w) => isArmWeakPoint(String(w)));
+      const diag = (diagWeakPoints || []).filter((w) => isArmWeakPoint(String(w)));
+      const points = missing.length ? missing : diag;
+      return buildArmCorrectiveBlock({
+        weakPoints: points,
+        weeks: 4,
+        level,
+        discipline,
+        equipment: profileSnapshot.equipment,
+        injuries: profileSnapshot.injuries,
+      });
+    } catch {
+      return null;
+    }
+  }, [planAudit, diagWeakPoints, level, discipline, profileSnapshot.equipment, profileSnapshot.injuries]);
   // P3-6: добивка идёт в injectionBase (replanPlan ?? builtPlan), а не во viewPlan —
   // аудит для кнопки/подписи считаем по той же базе, иначе «худшая точка» расходится
   // с реальным планом инъекции.
@@ -3573,6 +3634,53 @@ export function ArmAutoConstructor() {
   };
 
   const curWeek = viewPlan?.weeks?.find((w: any) => w.week === weekSel) || viewPlan?.weeks?.[0];
+
+  // Wave 7 (P1b): адаптивный тейпер по готовности/ACWR + реальному окну до старта
+  // и базовой длине тейпера из плана (эвристика). Недели до старта берём только
+  // для настоящей будущей даты (иначе weeksUntilStart клампит прошлое к 1);
+  // baseWeeks — окно ближайшего старта (leadWeeks) или хвост taper/deload/peaking.
+  const adaptiveTaper = useMemo(() => {
+    try {
+      let weeksUntilMeet: number | undefined;
+      const meetIso = String(proDate || '').trim();
+      if (isIsoDate(meetIso) && meetIso > localIsoDate()) {
+        const w = weeksUntilStart(undefined, meetIso);
+        if (Number.isInteger(w) && w >= 1) weeksUntilMeet = w;
+      }
+      let baseWeeks: number | undefined;
+      const plan: any = viewPlan ?? builtPlan;
+      if (plan) {
+        const windows: any[] = Array.isArray(plan.peakWindows) ? plan.peakWindows : [];
+        if (windows.length) {
+          const curNo = Number(curWeek?.week ?? weekSel) || 1;
+          const upcoming = windows
+            .filter((pw: any) => Number(pw?.week) >= curNo)
+            .sort((a: any, b: any) => Number(a.week) - Number(b.week));
+          const chosen: any = upcoming[0] || windows[windows.length - 1];
+          const lead = Array.isArray(chosen?.leadWeeks) ? chosen.leadWeeks.length : 0;
+          if (lead >= 1) baseWeeks = Math.min(4, lead);
+        }
+        if (baseWeeks == null) {
+          const ws: any[] = Array.isArray(plan.weeks) ? plan.weeks : [];
+          let tail = 0;
+          for (let i = ws.length - 1; i >= 0; i--) {
+            const w = ws[i];
+            if (w?.deload || w?.taper || w?.phase === 'deload' || w?.phase === 'peaking') tail++;
+            else break;
+          }
+          if (tail >= 1) baseWeeks = Math.min(4, tail);
+        }
+      }
+      return buildArmAdaptiveTaper({
+        readiness: pro7Readiness ?? null,
+        acwr: pro7Acwr?.value ?? null,
+        ...(weeksUntilMeet != null ? { weeksUntilMeet } : {}),
+        ...(baseWeeks != null ? { baseWeeks } : {}),
+      });
+    } catch {
+      return null;
+    }
+  }, [pro7Readiness, pro7Acwr, proDate, viewPlan, builtPlan, curWeek, weekSel]);
 
   // Дашборд выдачи — чистые производные плана (логики нет).
   const planDash = (() => {
@@ -5602,7 +5710,10 @@ export function ArmAutoConstructor() {
                         className="ad-wpill"
                         data-active={weekSel === w.week}
                         data-phase={w.phase}
-                        onClick={() => setWeekSel(w.week)}
+                        onClick={() => {
+                          setWeekSel(w.week);
+                          setPropagateEdit(false);
+                        }}
                         aria-label={`Неделя ${w.week}, сетов ${v}${w.peak ? `, старт ${w.peak.priority}` : ''}${w.block ? `, блок ${w.block}` : ''}`}
                         title={`${w.block ? `🧱 ${w.block}` : ''}${w.peak ? ` · 🏁 старт ${w.peak.priority}` : ''}`}
                       >
@@ -5808,6 +5919,7 @@ export function ArmAutoConstructor() {
                                         setEditOpen(key);
                                         setSwapQuery('');
                                       }
+                                      setPropagateEdit(false);
                                     }}
                                     style={{ minHeight: 44, padding: '8px 12px' }}
                                   >
@@ -5879,11 +5991,30 @@ export function ArmAutoConstructor() {
                                           .includes(swapQ),
                                       )
                                     : cands;
+                                  // Wave 7: то же имя упражнения в других неделях плана — цели массовой правки.
+                                  const sameOtherWeekKeys: string[] = [];
+                                  for (const wk of viewPlan?.weeks || []) {
+                                    if (wk?.week === curWeek.week) continue;
+                                    (wk?.sessions || []).forEach((sess2: any, si2: number) => {
+                                      (sess2?.exercises || []).forEach((e2: any, ei2: number) => {
+                                        if (e2?.name === ex.name) sameOtherWeekKeys.push(armEditKey(wk.week, si2, ei2));
+                                      });
+                                    });
+                                  }
                                   const setEd = (patch: Partial<ArmExerciseEdit>) =>
-                                    applyArmEditsEdit((prev) => ({
-                                      ...prev,
-                                      [ekey]: { ...(prev[ekey] || cur), ...patch },
-                                    }));
+                                    applyArmEditsEdit((prev) => {
+                                      const nextCur = { ...(prev[ekey] || cur), ...patch };
+                                      const next: Record<string, ArmExerciseEdit> = { ...prev, [ekey]: nextCur };
+                                      if (propagateEdit) {
+                                        // P2b: на другие недели едет только изменённый delta-patch,
+                                        // а не накопленные правки текущей недели (иначе старый вес/повторы
+                                        // перезаписывали независимые правки целевых недель).
+                                        for (const k of sameOtherWeekKeys) {
+                                          next[k] = { ...(prev[k] || {}), ...patch };
+                                        }
+                                      }
+                                      return next;
+                                    });
                                   return (
                                     <div
                                       data-arm="ex-editor"
@@ -6013,15 +6144,29 @@ export function ArmAutoConstructor() {
                                           )}
                                         </>
                                       )}
+                                      <AdChip
+                                        type="button"
+                                        data-arm="edit-propagate"
+                                        active={propagateEdit}
+                                        disabled={sameOtherWeekKeys.length === 0}
+                                        aria-label={`Применить к другим неделям ${ex.name}`}
+                                        onClick={() => setPropagateEdit((v) => !v)}
+                                      >
+                                        Применить к другим неделям
+                                      </AdChip>
                                       <button
                                         type="button"
                                         className="ad-chip"
                                         aria-label={`Сбросить правку ${ex.name}`}
                                         onClick={() =>
                                           applyArmEditsEdit((prev) => {
-                                            if (!(ekey in prev)) return prev;
+                                            // P2b: при включённой массовой правке ↩ снимает правку
+                                            // упражнения в текущей неделе и во всех других неделях с тем же
+                                            // именем (одна запись истории — один undo возвращает всё).
+                                            const keys = propagateEdit ? [ekey, ...sameOtherWeekKeys] : [ekey];
+                                            if (!keys.some((k) => k in prev)) return prev;
                                             const n = { ...prev };
-                                            delete n[ekey];
+                                            for (const k of keys) delete n[k];
                                             return n;
                                           })
                                         }
@@ -6281,6 +6426,48 @@ export function ArmAutoConstructor() {
                 </AdBanner>
               </AdSec>
             </div>
+            {/* Wave 7: адаптивный тейпер по готовности/ACWR (arm-adaptive-taper) — режим/недели/множители. */}
+            <AdSec
+              title="📉 Адаптивный тейпер"
+              hook="adaptive-taper"
+              collapsible
+              defaultOpen={false}
+              summary={
+                adaptiveTaper
+                  ? `${ARM_ADAPTIVE_TAPER_MODE_RU[adaptiveTaper.mode] || adaptiveTaper.mode} · ${adaptiveTaper.weeks} нед`
+                  : 'нет данных'
+              }
+              status={adaptiveTaper && adaptiveTaper.mode !== 'standard' ? 'warn' : undefined}
+            >
+              {adaptiveTaper ? (
+                <>
+                  <div className="ad-tip" data-arm="adaptive-taper-line" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    {`Режим: ${ARM_ADAPTIVE_TAPER_MODE_RU[adaptiveTaper.mode] || adaptiveTaper.mode} · ${adaptiveTaper.weeks} нед · объём ×${adaptiveTaper.volumeMult} · интенсивность ×${adaptiveTaper.intensityMult}`}
+                  </div>
+                  <div className="ad-list" data-arm="adaptive-taper-notes">
+                    {adaptiveTaper.notes.map((line, i) => (
+                      <div key={i} className="ad-finding" data-level="info">
+                        {line}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="ad-list" data-arm="adaptive-taper-rationale">
+                    {adaptiveTaper.rationale.map((line, i) => (
+                      <div key={i} className="ad-muted" style={{ fontSize: 11 }}>
+                        {line}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="ad-muted" data-arm="adaptive-taper-note" style={{ fontSize: 10.5 }}>
+                    Режимы и множители — практика/эвристика, не медицинская норма.
+                  </div>
+                </>
+              ) : (
+                <div className="ad-muted" data-arm="adaptive-taper-empty">
+                  Тейпер недоступен: нет входов готовности/ACWR.
+                </div>
+              )}
+            </AdSec>
             {/* P1-10: недельный чек-ин (вес/сон/энергия/боль) — тренд + разгрузка при боли. */}
             <div data-arm="checkin-card">
               <AdSec
@@ -6542,6 +6729,66 @@ export function ArmAutoConstructor() {
                 </div>
               </AdSec>
             </div>
+            {/* Wave 7: калибровка MEV по факту подходов (arm-mev-calibration) — рядом с «План vs факт». */}
+            <AdSec
+              title="📐 MEV-калибровка по факту"
+              hook="mev-calibration"
+              collapsible
+              defaultOpen={false}
+              summary={
+                mevCalibration && mevCalibration.perMuscle.length > 0
+                  ? `↑${mevCalibration.perMuscle.filter((r) => r.status === 'raised').length} ↓${
+                      mevCalibration.perMuscle.filter((r) => r.status === 'lowered').length
+                    }`
+                  : 'нет данных'
+              }
+              status={
+                mevCalibration?.perMuscle.some((r) => r.status === 'raised' || r.status === 'lowered')
+                  ? 'warn'
+                  : undefined
+              }
+            >
+              {mevCalibration && mevCalibration.perMuscle.length > 0 ? (
+                <>
+                  <div className="ad-list" data-arm="mev-rows">
+                    {mevCalibration.perMuscle.map((r) => (
+                      <div
+                        key={r.muscle}
+                        className="ad-finding"
+                        data-level={r.status === 'raised' ? 'ok' : r.status === 'lowered' ? 'warn' : 'info'}
+                        data-arm="mev-row"
+                        style={{ fontVariantNumeric: 'tabular-nums' }}
+                      >
+                        <b>
+                          {ARM_MUSCLE_RU[r.muscle] || r.muscle}: {ARM_MEV_STATUS_RU[r.status] || r.status} · Δ{' '}
+                          {r.deltaSets > 0 ? '+' : ''}
+                          {r.deltaSets} сет
+                          {r.mevBase != null && r.mevSuggested != null ? ` · MEV ${r.mevBase}→${r.mevSuggested}` : ''}
+                        </b>
+                        <div className="ad-muted" style={{ fontSize: 10.5 }}>
+                          {r.note}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="ad-list" data-arm="mev-summary">
+                    {mevCalibration.summary.map((line, i) => (
+                      <div key={i} className="ad-muted" style={{ fontSize: 11 }}>
+                        {line}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="ad-muted" data-arm="mev-empty">
+                  Нет данных факта для калибровки — заполните дневник
+                </div>
+              )}
+              <div className="ad-muted" data-arm="mev-note" style={{ fontSize: 10.5 }}>
+                {ARM_MEV_CALIBRATION_LABEL} — правило большинства по факт-строкам дневника (эвристика движка
+                arm-mev-calibration).
+              </div>
+            </AdSec>
             {/* P2: качество/безопасность плана 0–100 (scoreArmPlan) — компактно рядом с «План vs факт». */}
             <AdSec
               title="⭐ Качество плана"
@@ -6573,6 +6820,103 @@ export function ArmAutoConstructor() {
                 </>
               ) : (
                 <div className="ad-muted">Оценка появится после сборки плана.</div>
+              )}
+            </AdSec>
+            {/* Wave 7: недельная сводка качества из scoreArmPlan (сеты/флаги по неделям). */}
+            <AdSec
+              title="📅 Недельный отчёт качества"
+              hook="weekly-report"
+              collapsible
+              defaultOpen={false}
+              summary={planScore ? `${planScore.weekly.length} нед` : 'нет плана'}
+            >
+              {planScore && planScore.weekly.length > 0 ? (
+                <div className="ad-list" data-arm="weekly-report-rows">
+                  {planScore.weekly.map((w) => (
+                    <div
+                      key={w.week}
+                      className="ad-finding"
+                      data-level={w.flags.length ? 'warn' : 'ok'}
+                      data-arm="weekly-report-row"
+                      style={{ fontVariantNumeric: 'tabular-nums' }}
+                    >
+                      Н{w.week} · {w.sets} сетов · {w.flags.length ? w.flags.join(' · ') : 'без флагов'}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="ad-muted" data-arm="weekly-report-empty">
+                  Недельная сводка появится после сборки плана.
+                </div>
+              )}
+            </AdSec>
+            {/* Wave 7: корректирующий микро-блок (buildArmCorrectiveBlock) по недостающим точкам. */}
+            <AdSec
+              title="🩹 Корректирующий микро-блок"
+              hook="corrective-block"
+              collapsible
+              defaultOpen={false}
+              summary={
+                correctiveBlock && correctiveBlock.weeks.length
+                  ? `${correctiveBlock.weeks.length} нед · точек: ${correctiveBlock.weakPoints.length}`
+                  : 'нет слабых точек'
+              }
+              status={correctiveBlock && correctiveBlock.weeks.length ? 'warn' : undefined}
+            >
+              {correctiveBlock && correctiveBlock.weeks.length > 0 ? (
+                <>
+                  <div className="ad-list" data-arm="corrective-weeks">
+                    {correctiveBlock.weeks.map((w) => (
+                      <div
+                        key={w.week}
+                        className="ad-finding"
+                        data-level="info"
+                        data-arm="corrective-week"
+                        style={{ fontVariantNumeric: 'tabular-nums' }}
+                      >
+                        <b>
+                          Н{w.week} · {ARM_CORRECTIVE_PHASE_LABEL[w.phase] || w.phase} · фокус: {w.focus.join(', ')}
+                        </b>
+                        <div style={{ marginTop: 2 }}>
+                          {w.exercises.slice(0, 4).map((ex, i) => (
+                            <span key={`${ex.id}-${i}`} style={{ display: 'block' }}>
+                              {ex.name} — {ex.sets}×{ex.repsRange[0]}-{ex.repsRange[1]}
+                              {ex.holdSeconds ? ` · hold ${ex.holdSeconds} с` : ''}
+                              {` · ${ex.loadPct}%`}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {correctiveBlock.rationale.length > 0 && (
+                    <div className="ad-list" data-arm="corrective-rationale">
+                      {correctiveBlock.rationale.map((line, i) => (
+                        <div key={i} className="ad-muted" style={{ fontSize: 11 }}>
+                          {line}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {correctiveBlock.warnings.length > 0 && (
+                    <div className="ad-list" data-arm="corrective-warnings">
+                      {correctiveBlock.warnings.map((line, i) => (
+                        <div key={i} className="ad-finding" data-level="warn">
+                          {line}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="ad-muted" data-arm="corrective-note" style={{ fontSize: 10.5 }}>
+                    Фазы/дозы — практика/эвристика репозитория, не медицинская норма.
+                  </div>
+                </>
+              ) : (
+                <div className="ad-muted" data-arm="corrective-empty">
+                  {planAudit
+                    ? 'Корректирующий блок не построен: недостающих точек аудита нет или нет данных для них.'
+                    : 'Сначала соберите план — блок строится по недостающим точкам аудита.'}
+                </div>
               )}
             </AdSec>
             {/* Паритет ББ/ТА: аудит покрытия 12 мёртвых точек (+ добивка в 1 клик). */}

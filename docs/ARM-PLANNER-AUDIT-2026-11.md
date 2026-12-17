@@ -1287,3 +1287,107 @@ contest-prep, BFR) осознанно не копируется.
   базовая сборка плана даёт 63/100 («удовлетворительно») — честный результат
   эвристики (много MEV-дефицитов/side-прогрессии в дефолтном вводе), не подгонялся;
   `plan-score` и plan-fact живут на шаге «6 Веса и качество».
+
+
+## 18. Волна 7 «топ-планировщик»: UI для corrective/pain/MEV/taper, недельный отчёт, массовая правка, next-actions readiness/returnToLoad (2026-12-17)
+
+Волна 6 закоммичена `2c36a6116` (28 файлов). Волна 7 сделана поверх неё и
+закоммичена отдельным коммитом после проверок (ARM-файлы + docs; чужой WIP не
+трогали, пуша нет).
+
+### 18.1. Что сделано
+
+- **Конструктор** (`ArmAutoConstructor.tsx`):
+  - `corrective-block` (шаг «6 Веса и качество»): `buildArmCorrectiveBlock` от
+    `planAudit.missing` (валидация `isArmWeakPoint`) с фолбэком на `diagWeakPoints`,
+    4 недели, уровень/дисциплина/оборудование/травмы; строки `corrective-week`
+    (фаза RU, фокус, упражнения `sets×reps` + hold/loadPct), rationale, warnings,
+    пометка «практика/эвристика», честный `corrective-empty`.
+  - `weekly-report`: строки `weekly-report-row` из `scoreArmPlan(viewPlan).weekly`
+    (`Н{week} · {sets} сетов · flags / без флагов`).
+  - Массовая правка `edit-propagate` (AdChip): сохранение упражнения применяет
+    ТОЛЬКО дельту `patch` к одноимённым упражнениям других недель (независимые
+    правки целевых недель сохраняются), одна запись истории — один undo
+    откатывает всё; `↩` при активном тумблере снимает правку упражнения в текущей
+    и всех одноимённых неделях; тумблер сбрасывается при смене недели/открытии/
+    закрытии редактора; при выключенном — прежнее поведение.
+  - `mev-calibration`: `calibrateArmMevFromFact(setFeedback, { level })` — строки
+    `mev-row` (статус RU, Δ сетов, MEV N→N±1), summary, пометка
+    `mev-note` «практика/эвристика», `mev-empty`.
+  - `adaptive-taper`: `buildArmAdaptiveTaper({ readiness, acwr, weeksUntilMeet,
+    baseWeeks })` — режим/нед/множители, notes, rationale, `adaptive-taper-note`;
+    `weeksUntilMeet` только при реальной будущей `proDate` (через
+    `weeksUntilStart`), `baseWeeks` из `peakWindows[].leadWeeks`/тейпер-хвоста
+    плана; `proSrpe` 1..10 и `proPain` 0..10 с blank→undefined (раньше пустой
+    sRPE давал `srpe:0` → green); blank-поля профиля (сон/HRV/стресс) → undefined.
+- **Хаб** (`ArmDiagnosticsHub.tsx`):
+  - `pain-monitor` («🩹 Болевой монитор 24/48ч»): поля 0–10 (`pain-monitor-before|
+    during|morning`), чипы дня training/rest (AdChip), AdSwitch ночная/резкая боль,
+    вердикт-баннер `pain-monitor-verdict`, `pain-monitor-reasons`, note,
+    `pain-monitor-disclaimer`; локально, без записи в хранилище (проверено
+    тестом), очищается в `resetHealthInMemory` при wipe/согласии.
+  - `parsePainScore` 0..10 и `parseSleepHours` (0;24), sRPE 1..10 — вне диапазона/
+    мусор → undefined (раньше `-3` давало green боль); readiness считается из
+    реальных полей (сон/боль/ACWR sRPE), пусто → unknown.
+  - next-actions: ACWR/тейпер-ACWR мемо реактивны (`forceHistoryTick, planNonce,
+    consent, healthEpoch`), `readiness` из реальных полей, `returnToLoad` из
+    `armPlan.inputSnapshot.returnToLoad` при наличии (без выдумывания hold),
+    `hasData: !!armPlan || diary.length || acwr || readiness!=='unknown'`.
+- **Движки волны 7** (детерминированные, экспорт из `arm/index.ts`, тесты):
+  - `arm-mev-calibration.engine.ts` — `calibrateArmMevFromFact(rows, { minRows?,
+    level? })`: группировка канонических ARM-мышц по `ArmSetFeedbackRow`,
+    повышение MEV (+1 сет) при `ahead >= minRows && ahead > behind + missed + onTrack`,
+    понижение при `behind + missed >= minRows && behind + missed > ahead + onTrack`,
+    иначе kept; `mevBase/mevSuggested` из `getArmLandmarks` с защитным клампом
+    `[0; MRV]`; unknown/no_data/malformed игнорируются; пусто → честный
+    no_data; все правила помечены «практика/эвристика, не медицинская норма».
+  - `arm-adaptive-taper.engine.ts` — `buildArmAdaptiveTaper({ readiness?, acwr?,
+    weeksUntilMeet?, baseWeeks? })`: mode `standard|deload|hold|extended` из
+    `ArmReadinessResult.status` и зон `armAcwrZoneFor`; `baseWeeks` кламп 1..4;
+    при `weeksUntilMeet < weeks` окно ужимается (`weeks = max(1, weeksUntilMeet)`),
+    режим и множители СОХРАНЯЮТСЯ (инвариант: `standard` ⇒ volumeMult=1,
+    intensityMult=1); unknown+ACWR → заметка «тейпер по ACWR (зона …)»; множители
+    — эвристика (практика), rationale всегда с пометкой.
+- **Тесты**: новые `arm-mev-calibration.test.ts` (12), `arm-adaptive-taper.test.ts`
+  (15), `arm-constructor-wave7-2026-12.test.tsx` (16), `arm-hub-pain-monitor-2026-12
+  .test.tsx` (9); расширены `arm-hub-next-actions-2026-12.test.tsx`.
+- **Правки reviewer волны 7**: инвариант standard⇒1/1 и сохранение режима при
+  ужатии окна; реальные `weeksUntilMeet`/`baseWeeks` в конструкторе; blank-sRPE
+  → undefined; propagate только дельтой + reset/смена недели; MEV «большинство» с
+  `on_track`; клампы боли/сна/sRPE в хабе; `hasData` без плана; очистка
+  болевого монитора при wipe.
+
+### 18.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `vitest src/engines/arm` | **144 файла / 1904 теста, 0 падений, EXIT=0** |
+| `vitest annual-training + pose-angles` | **8 / 143, EXIT=0** |
+| `vitest arm-* + apk-arm-pack + macrocycle-panel-*` | **51 файл / 475 тестов, EXIT=0** |
+| полный `npm run type-check` (волна 7 + фиксы) | **EXIT=0, 0 ошибок TS** (`arm_typecheck_w7.log`) |
+| `npm run verify:apk-design` | OK |
+| `git diff --check` (ARM/docs) | 0 |
+| `npx prettier --check` изменённых файлов | OK |
+| reviewer волны 7 (read-only) | **Fix first** (P1: инвариант mode/множителей тейпера + непереданные `weeksUntilMeet`/`baseWeeks`; P2: blank-sRPE→green, propagate-merge/reset; P3: заметки/клампы/hasData/wipe/тесты) → все пункты закрыты фикс-воркерами (E: движки+хаб, F: конструктор) |
+| APK debug сборка | `npm run build:native` + `gradlew assembleDebug` → **BUILD SUCCESSFUL in 48s** (APK 137.6 МБ, 15:12:08) |
+| APK smoke (эмулятор `bbh_api36`, headless) | install `Success`, launch COLD 9.5 с; CDP (smoke9, с ретраями): ARM-конструктор → «4 Сплит и цикл» → «⚡ Собрать план»: **18 ex-why**, `replan-from-fact` = 1; шаг «6 Веса и качество»: **все 8 карточек = 1** (`plan-fact-card`, `plan-score` «Качество плана: 63/100 · 🟠 удовлетворительно», `mev-calibration` «нет данных — заполните дневник» + пометка эвристики, `weekly-report` «8 нед · Н1 · 72 сетов · MEV: supinators 4<5…», `corrective-block` «нет слабых точек» (честный empty), `plan-audit-card`, `adaptive-taper` «стандартный · 1 нед · ×1/×1» + «Готовность зелёная, ACWR нет данных», `gates`); **0 JS-исключений**, logcat без FATAL/Uncaught/TypeError; эмулятор остановлен. Первый заход smoke8 не нашёл пункт планировщика из-за раннего срабатывания после холодного старта — навигация в smoke9 с ретраями прошла с первой попытки |
+| verifier волны 7 | **PARTIAL → функционально PASS**: скоуп = заявленному (отмечены чужие `M docs/AGENTS-MEMORY.md` и `?? tsc-out.txt` — не волна 7), `git diff --check` 0, `verify:apk-design` OK, точечный vitest **10 файлов / 179 тестов**, логи 144/1904, 8/143, 51/475, type-check EXIT=0, все reviewer-фиксы подтверждены по коду/тестам; расхождения были только в доке (счётчик тестов pain-monitor 9, статус коммита, placeholder APK — исправлено/заполнено) |
+| Примечание по UI-прогону | первый прогон UI упал не на ассертах: 2 воркера убиты OOM из-за фоновых чужих `tsc` (`FreeMB=3`, `VirtualAlloc errno=1455`); после освобождения памяти перезапуск этих 2 файлов — 37/37, затем полный UI-прогон 51/475 EXIT=0 |
+
+### 18.3. Остаток и риски (после волны 7)
+
+- **Вне ARM / не делалось**: wearable-синк, углубление autocoach/PED/split-контента,
+  ленивый `xlsx` внутри движка (в UI импорт уже ленивый), остаточные raw-hex/BB-
+  контролы `MacrocyclePanel` вне ARM-секции, официальная сетка WAF Para/70+
+  (источника нет — только честная пометка), «В годовой план» в армлифтинг-хабе
+  (ручной снапшот), персональная MEV-калибровка не применяется автоматически к
+  плану (карточка показывает рекомендацию; применение — ручное, чтобы не менять
+  план без подтверждения).
+- **Мелкие риски**: MRV-кап/пол 0 в MEV-калибровке — защитные клампы, при текущих
+  лендмарках недостижимы (задокументировано, тесты на достижимой границе);
+  `ARM_ADAPTIVE_TAPER_MULTIPLIERS.deloadStrong.intensityMult = 0.7` — практика-
+  эвристика; hub `acwr` реактивен к `forceHistoryTick/planNonce/consent/healthEpoch`,
+  но same-tab запись sRPE не эмитит storage-событие (`srpe-store`), обновление —
+  на remount/событии плана; React `act(...)`/jsdom `navigation` предупреждения в
+  legacy-тестах (прогоны зелёные); `views`/`planStartWeek` без даты старта —
+  повторный replan идёт с недели 1 с честной подсказкой (`replan-hint`).

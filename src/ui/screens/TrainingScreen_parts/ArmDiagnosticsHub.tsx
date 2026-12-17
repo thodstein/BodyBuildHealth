@@ -41,7 +41,18 @@ import {
 import { resolveArmLevelByTests } from '../../../engines/arm/arm-benchmarks.engine';
 import { ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
 import { applyToPlanner } from './planner-bridge';
-import { AdRoot, AdCard, AdBtn, AdSteps, AdChip, AdSec, AdBanner } from './arm-design-system';
+import {
+  AdRoot,
+  AdCard,
+  AdBtn,
+  AdSteps,
+  AdChip,
+  AdSec,
+  AdBanner,
+  AdField,
+  AdGrid,
+  AdSwitch,
+} from './arm-design-system';
 import { TAB_DEFS } from './arm-hub-shared';
 import type { HubTab, TiqBout } from './arm-hub-shared';
 import { HubHead, HubOutput, HubP0Panel, HubAction, HubActionBar, HubTabNext, HubScenarios } from './arm-hub-panels';
@@ -129,8 +140,36 @@ import { erIrVerdict } from '../../../engines/arm/arm-shoulder-erir.engine';
 import type { ArmPoseSummary } from '../../../engines/cv/pose-angles.engine';
 import { hasArmPoseSummaryCore } from '../../../engines/cv/pose-angles.engine';
 import { ARM_CONSENT_KEY, armConsentGranted, clearArmHealthStorage } from '../../../engines/arm/arm-consent';
+import {
+  armPainMonitor,
+  armPainMonitorNote,
+  ARM_PAIN_MONITOR_DISCLAIMER,
+} from '../../../engines/arm/arm-pain-monitor.engine';
+import { assessArmReadiness } from '../../../engines/arm/arm-readiness.engine';
 
 const STORAGE_KEY = 'he_arm_diagnostics_hub_v4';
+
+/** Опциональное число из строкового поля хаба: пусто/нечисло → undefined (не 0). */
+function parseOptionalNumber(raw: string): number | undefined {
+  const s = String(raw ?? '').trim();
+  if (!s) return undefined;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/** Боль 0..10: пусто/нечисло/вне диапазона → undefined (не 0 и не отрицательное). */
+function parsePainScore(raw: string): number | undefined {
+  const n = parseOptionalNumber(raw);
+  if (n === undefined || n < 0 || n > 10) return undefined;
+  return n;
+}
+
+/** Сон (часы): пусто/нечисло/вне (0; 24] → undefined. */
+function parseSleepHours(raw: string): number | undefined {
+  const n = parseOptionalNumber(raw);
+  if (n === undefined || n <= 0 || n > 24) return undefined;
+  return n;
+}
 
 // Тестовые замеры (RT/Axle/pinch, TIQ, матчап) — данные здоровья: читаем и пишем
 // только после явного согласия ('1'). Без marker или при отказе '0' — дефолты.
@@ -477,6 +516,13 @@ export const ArmDiagnosticsHub: React.FC = () => {
   const [rhWeeks, setRhWeeks] = useState('');
   const [rhPain, setRhPain] = useState('');
   const [rhSurg, setRhSurg] = useState(false);
+  // Болевой монитор 24/48ч — локальное состояние, без storage
+  const [pmBefore, setPmBefore] = useState('');
+  const [pmDuring, setPmDuring] = useState('');
+  const [pmMorning, setPmMorning] = useState('');
+  const [pmDay, setPmDay] = useState<'training' | 'rest'>('training');
+  const [pmNight, setPmNight] = useState(false);
+  const [pmSharp, setPmSharp] = useState(false);
   // Движение схватки P1–P6 (персист в P1_KEY, v4-стейт не трогаем)
   const [mvPhase, setMvPhase] = useState(String((p1saved as any).mvPhase ?? ''));
   const [mvDetail, setMvDetail] = useState(String((p1saved as any).mvDetail ?? ''));
@@ -535,6 +581,12 @@ export const ArmDiagnosticsHub: React.FC = () => {
     setRhWeeks('');
     setRhPain('');
     setRhSurg(false);
+    setPmBefore('');
+    setPmDuring('');
+    setPmMorning('');
+    setPmDay('training');
+    setPmNight(false);
+    setPmSharp(false);
     setMvPhase('');
     setMvDetail('');
     setStReaction('');
@@ -764,7 +816,9 @@ export const ArmDiagnosticsHub: React.FC = () => {
     consent,
   ]);
 
-  // ACWR from diary — факт без зон
+  // ACWR from diary — факт без зон.
+  // Реактивность: дневник sRPE и план перечитываются при storage/план-событиях
+  // (planNonce) и сбросе health-in-memory (forceHistoryTick/consent/healthEpoch).
   const acwr = useMemo(() => {
     try {
       const srpe = loadSRPESessions();
@@ -774,7 +828,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
     } catch {
       return null;
     }
-  }, []);
+  }, [forceHistoryTick, planNonce, consent, healthEpoch]);
 
   const tendonAcwr = useMemo(() => {
     try {
@@ -802,7 +856,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
     } catch {
       return null;
     }
-  }, []);
+  }, [forceHistoryTick, planNonce, consent, healthEpoch]);
 
   const diag = useMemo(
     () =>
@@ -1326,23 +1380,63 @@ export const ArmDiagnosticsHub: React.FC = () => {
     }
   }, [planNonce, planHistoryNonce, forceHistoryTick, healthEpoch]);
 
-  const nextActions = (() => {
+  // Готовность ARM из реальных полей хаба (сон/боль из P1, sRPE-дневник, ACWR).
+  // Пусто → unknown (честно, без выдуманных метрик).
+  const armReadinessP0 = useMemo(() => {
     try {
-      const flags = consent && armConsentGranted() ? redFlagLabels(loadRedFlags()) : [];
-      return armDiagNextActions({
-        redFlags: flags,
-        report: armNextReport as any,
-        acwr: acwr ? { ratio: (acwr as any).ratio } : null,
-        audit: armNextAudit,
-        plan: armPlan as any,
-        hasConsent: consent,
-        hasData: !!armPlan,
+      const days: Array<ArmDiaryDay & { shoulderPain?: number; handPain?: number }> = [];
+      try {
+        const srpe: any[] = loadSRPESessions() as any;
+        for (const s of (srpe || []).slice(-7)) {
+          const day: ArmDiaryDay = { dateIso: String(s?.date || '').slice(0, 10) };
+          const r = Number(s?.sRPE ?? s?.srpe);
+          if (Number.isFinite(r) && r >= 1 && r <= 10) day.srpe = r;
+          const vl = Number(s?.velocityLossPct);
+          if (Number.isFinite(vl) && vl > 0) day.velocityLossPct = vl;
+          if (day.srpe != null || day.velocityLossPct != null) days.push(day);
+        }
+      } catch {
+        /* noop */
+      }
+      const pe = parsePainScore(painElbow);
+      const pw = parsePainScore(painWrist);
+      if (pe != null || pw != null) {
+        const last = days.length ? days[days.length - 1] : { dateIso: '' };
+        if (pe != null) last.elbowPain = pe;
+        if (pw != null) last.wristPain = pw;
+        if (!days.length) days.push(last);
+      }
+      const sl = parseSleepHours(sleepHours);
+      const acwrRatio = acwr && Number.isFinite(Number((acwr as any).ratio)) ? Number((acwr as any).ratio) : undefined;
+      return assessArmReadiness({
+        diary: days.length ? days : null,
+        ...(sl != null ? { sleepHours: sl } : {}),
+        ...(acwrRatio != null ? { acwrRatio } : {}),
       });
     } catch {
-      return [];
+      try {
+        return assessArmReadiness();
+      } catch {
+        return null;
+      }
     }
-  })();
-  const nextSummary = armDiagNextActionsSummary(nextActions);
+  }, [sleepHours, painElbow, painWrist, acwr, forceHistoryTick, planNonce]);
+
+  // Болевой монитор 24/48ч (локальный ввод, без storage).
+  const painMonitor = useMemo(() => {
+    try {
+      return armPainMonitor({
+        painBefore: parsePainScore(pmBefore),
+        painDuring: parsePainScore(pmDuring),
+        painNextMorning: parsePainScore(pmMorning),
+        day: pmDay,
+        nightPain: pmNight,
+        sharp: pmSharp,
+      });
+    } catch {
+      return null;
+    }
+  }, [pmBefore, pmDuring, pmMorning, pmDay, pmNight, pmSharp]);
 
   const diarySessionsP0 = useMemo(() => {
     // ROUND-10: живой дневник — he_workout_log_v2; легаси-ключи больше не пишутся,
@@ -1353,6 +1447,32 @@ export const ArmDiagnosticsHub: React.FC = () => {
       return [];
     }
   }, [forceHistoryTick]);
+
+  const nextActions = (() => {
+    try {
+      const flags = consent && armConsentGranted() ? redFlagLabels(loadRedFlags()) : [];
+      const savedRtl = (armPlan as any)?.inputSnapshot?.returnToLoad;
+      const returnToLoad = savedRtl && typeof savedRtl === 'object' && !Array.isArray(savedRtl) ? savedRtl : null;
+      return armDiagNextActions({
+        redFlags: flags,
+        report: armNextReport as any,
+        readiness: armReadinessP0,
+        acwr: acwr ? { ratio: (acwr as any).ratio } : null,
+        returnToLoad,
+        audit: armNextAudit,
+        plan: armPlan as any,
+        hasConsent: consent,
+        hasData:
+          !!armPlan ||
+          diarySessionsP0.length > 0 ||
+          !!acwr ||
+          (!!armReadinessP0 && armReadinessP0.status !== 'unknown'),
+      });
+    } catch {
+      return [];
+    }
+  })();
+  const nextSummary = armDiagNextActionsSummary(nextActions);
 
   const diaryTrendsP0 = useMemo(() => {
     try {
@@ -3063,6 +3183,123 @@ export const ArmDiagnosticsHub: React.FC = () => {
             );
           })}
         </div>
+      </AdCard>
+
+      {/* 1d — болевой монитор 24/48ч: локальный ввод, правило Silbernagel/BB */}
+      <AdCard>
+        <AdSec
+          title="🩹 Болевой монитор 24/48ч"
+          hook="pain-monitor"
+          collapsible
+          defaultOpen={false}
+          summary={painMonitor ? (painMonitor.verdict === 'no_data' ? 'нет данных' : painMonitor.verdict) : '—'}
+        >
+          <div className="ad-muted" style={{ marginBottom: 8 }}>
+            Боль до / во время / на следующее утро (0–10). Практика/эвристика, не диагноз; при острой боли — к врачу.
+          </div>
+          <AdGrid cols="3">
+            <AdField label="Боль до тренировки, 0–10">
+              <input
+                data-arm="pain-monitor-before"
+                aria-label="Боль до тренировки, 0–10"
+                inputMode="numeric"
+                min={0}
+                max={10}
+                value={pmBefore}
+                onChange={(e) => setPmBefore(e.target.value)}
+                placeholder="—"
+              />
+            </AdField>
+            <AdField label="Боль во время, 0–10">
+              <input
+                data-arm="pain-monitor-during"
+                aria-label="Боль во время, 0–10"
+                inputMode="numeric"
+                min={0}
+                max={10}
+                value={pmDuring}
+                onChange={(e) => setPmDuring(e.target.value)}
+                placeholder="—"
+              />
+            </AdField>
+            <AdField label="Боль на следующее утро, 0–10">
+              <input
+                data-arm="pain-monitor-morning"
+                aria-label="Боль на следующее утро, 0–10"
+                inputMode="numeric"
+                min={0}
+                max={10}
+                value={pmMorning}
+                onChange={(e) => setPmMorning(e.target.value)}
+                placeholder="—"
+              />
+            </AdField>
+          </AdGrid>
+          <div className="ad-row" style={{ marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="ad-chips" role="group" aria-label="День замера">
+              <AdChip
+                active={pmDay === 'training'}
+                data-arm="pain-monitor-day-training"
+                onClick={() => setPmDay('training')}
+              >
+                Тренировка
+              </AdChip>
+              <AdChip active={pmDay === 'rest'} data-arm="pain-monitor-day-rest" onClick={() => setPmDay('rest')}>
+                Отдых
+              </AdChip>
+            </div>
+            <AdSwitch checked={pmNight} onChange={setPmNight} label="Ночная боль" />
+            <AdSwitch checked={pmSharp} onChange={setPmSharp} label="Резкая боль" />
+          </div>
+          {painMonitor ? (
+            <div style={{ marginTop: 8 }}>
+              <AdBanner
+                tone={
+                  painMonitor.verdict === 'ok'
+                    ? 'ok'
+                    : painMonitor.verdict === 'caution'
+                      ? 'warn'
+                      : painMonitor.verdict === 'deload' || painMonitor.verdict === 'stop'
+                        ? 'bad'
+                        : 'info'
+                }
+                hook="pain-monitor-verdict"
+              >
+                <div data-verdict={painMonitor.verdict} data-should-train={painMonitor.shouldTrain ? 'true' : 'false'}>
+                  <b>
+                    {painMonitor.verdict === 'ok'
+                      ? 'ok — можно'
+                      : painMonitor.verdict === 'caution'
+                        ? 'caution — удержать'
+                        : painMonitor.verdict === 'deload'
+                          ? 'deload — снизить'
+                          : painMonitor.verdict === 'stop'
+                            ? 'stop — стоп-нагрузка'
+                            : 'нет данных'}
+                  </b>
+                </div>
+                <div className="ad-muted">
+                  {painMonitor.verdict === 'no_data'
+                    ? 'Заполните поля — оценка по протоколу 24/48ч (практика/не диагноз)'
+                    : `Можно тренироваться: ${painMonitor.shouldTrain ? 'да' : 'нет'} · ${painMonitor.nextStep}`}
+                </div>
+                <ul data-arm="pain-monitor-reasons" style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                  {painMonitor.reasons.map((r, i) => (
+                    <li key={i} className="ad-muted" style={{ fontSize: 11, lineHeight: 1.45 }}>
+                      {r}
+                    </li>
+                  ))}
+                </ul>
+                <div className="ad-muted" style={{ marginTop: 4 }}>
+                  {armPainMonitorNote(painMonitor)}
+                </div>
+              </AdBanner>
+            </div>
+          ) : null}
+          <div className="ad-tip" data-arm="pain-monitor-disclaimer" style={{ marginTop: 6 }}>
+            {ARM_PAIN_MONITOR_DISCLAIMER}
+          </div>
+        </AdSec>
       </AdCard>
 
       {/* 2 — ряд табов + «Применить» (1-в-1 с ТА) */}
