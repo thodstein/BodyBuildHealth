@@ -24,6 +24,7 @@ import {
   defaultReminderPrefs,
   loadReminderPrefs,
   saveReminderPrefs,
+  summarizeOtherReminderChannels,
   weeklySlots,
   type ReminderPrefs,
 } from '../../core/reminders';
@@ -43,6 +44,10 @@ import {
 import { readCoachReminderSettings } from '../../engines/coach/coach-reminders.engine';
 
 const MEAL_TITLES = ['Завтрак', 'Обед', 'Ужин'];
+// Дефолты тихих часов (см. DEFAULT_QUIET_START/END в core/notifications). Локально,
+// чтобы не тянуть новые именованные экспорты в тесты, мокающие core/notifications.
+const QUIET_DEFAULT_START = '22:00';
+const QUIET_DEFAULT_END = '08:00';
 
 const timeStyle: React.CSSProperties = {
   minHeight: 44,
@@ -479,6 +484,35 @@ export const RemindersCard: React.FC = () => {
     syncDueAndUpdateStatus();
   };
 
+  const toggleQuietHours = (value: boolean) => {
+    if (!masterEnabledNow()) return;
+    const cur = loadFeatureNotifyPrefs();
+    const saved = saveFeatureNotifyPrefs({
+      ...cur,
+      quietEnabled: value,
+      quietStart: cur.quietStart || QUIET_DEFAULT_START,
+      quietEnd: cur.quietEnd || QUIET_DEFAULT_END,
+    });
+    featureRef.current = saved;
+    setFeaturePrefsState(saved);
+    setFeatureStatus(null);
+    syncDueAndUpdateStatus();
+  };
+
+  const setQuietTime = (which: 'quietStart' | 'quietEnd', time: string) => {
+    if (!time || !masterEnabledNow()) return;
+    const cur = loadFeatureNotifyPrefs();
+    const next: FeatureNotifyPrefs = {
+      ...cur,
+      ...(which === 'quietStart' ? { quietStart: time } : { quietEnd: time }),
+    };
+    const saved = saveFeatureNotifyPrefs(next);
+    featureRef.current = saved;
+    setFeaturePrefsState(saved);
+    setFeatureStatus(null);
+    syncDueAndUpdateStatus();
+  };
+
   const testNotification = async () => {
     setTestBusy(true);
     setTestStatus(null);
@@ -522,6 +556,10 @@ export const RemindersCard: React.FC = () => {
         : 'работают, пока приложение открыто; фон — в APK';
 
   const permissionBlocked = masterOn && capability?.supported === true && capability.permission !== 'granted';
+  const quietOn = featurePrefs.quietEnabled === true;
+  const quietStart = featurePrefs.quietStart || QUIET_DEFAULT_START;
+  const quietEnd = featurePrefs.quietEnd || QUIET_DEFAULT_END;
+  const otherChannels = summarizeOtherReminderChannels();
 
   return (
     <div className="native-feature-card" aria-label="Напоминания">
@@ -778,9 +816,183 @@ export const RemindersCard: React.FC = () => {
           />
         </div>
 
+        <div
+          className="native-feature-row"
+          data-disabled={controlsDisabled || undefined}
+          data-quiet-hours={quietOn ? 'on' : 'off'}
+          style={{ alignItems: 'flex-start', ...(dimmedRowStyle ?? {}) }}
+        >
+          <span className="native-feature-row-icon">
+            <NativeIcon name="moon" size={15} />
+          </span>
+          <div className="native-feature-row-body">
+            <div className="native-feature-row-name">Тихие часы</div>
+            <div className="native-feature-row-desc">
+              Заметки со сроком и задачи календаря, время которых попадает в интервал, переносятся на время окончания.
+              Параметры по времени и канал тренера не сдвигаются.
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8, alignItems: 'center' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, opacity: 0.85 }}>
+                <span>С</span>
+                <input
+                  type="time"
+                  value={quietStart}
+                  onChange={(e) => setQuietTime('quietStart', e.target.value)}
+                  aria-label="Начало тихих часов"
+                  disabled={controlsDisabled}
+                  style={timeStyle}
+                />
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, opacity: 0.85 }}>
+                <span>До</span>
+                <input
+                  type="time"
+                  value={quietEnd}
+                  onChange={(e) => setQuietTime('quietEnd', e.target.value)}
+                  aria-label="Конец тихих часов"
+                  disabled={controlsDisabled}
+                  style={timeStyle}
+                />
+              </label>
+            </div>
+            {quietOn && quietStart === quietEnd && (
+              <div className="native-feature-row-desc" data-quiet-hours-hint style={{ marginTop: 4 }}>
+                Начало и конец совпадают — перенос не применяется
+              </div>
+            )}
+          </div>
+          <Switch
+            checked={quietOn}
+            onChange={(v) => toggleQuietHours(v)}
+            label="Тихие часы"
+            disabled={controlsDisabled}
+          />
+        </div>
+
         {featureStatus && (
           <div className="native-feature-msg" role="status">
             {featureStatus}
+          </div>
+        )}
+
+        <div className="native-feature-row-desc" data-other-channels="heading" style={{ padding: '4px 2px 0' }}>
+          Другие каналы напоминаний — только статус, управление в разделах
+          {!masterOn ? ' · мастер уведомлений выключен, напоминания не сработают' : ''}
+        </div>
+
+        <div
+          className="native-feature-row"
+          data-other-channel="pharma"
+          style={{ minHeight: 44, alignItems: 'flex-start' }}
+        >
+          <span className="native-feature-row-icon">
+            <NativeIcon name="pill" size={15} />
+          </span>
+          <div className="native-feature-row-body">
+            <div className="native-feature-row-name">Курс: дни инъекций</div>
+            <div className="native-feature-row-desc">
+              {otherChannels.pharma.enabled
+                ? otherChannels.pharma.days > 0
+                  ? `В настройках включены: ${otherChannels.pharma.days} дн. в ${otherChannels.pharma.time}`
+                  : 'В настройках включены, но дни не выбраны — напоминания не ставятся'
+                : 'Выключены'}
+              {' · управление в разделе «Фарма»'}
+            </div>
+          </div>
+        </div>
+
+        <div
+          className="native-feature-row"
+          data-other-channel="supplements"
+          style={{ minHeight: 44, alignItems: 'flex-start' }}
+        >
+          <span className="native-feature-row-icon">
+            <NativeIcon name="leaf" size={15} />
+          </span>
+          <div className="native-feature-row-body">
+            <div className="native-feature-row-name">Добавки (БАДы)</div>
+            <div className="native-feature-row-desc">
+              {otherChannels.supplements.enabled
+                ? `Включено: ${otherChannels.supplements.count} (${otherChannels.supplements.times.join(', ')}) · пока приложение открыто`
+                : 'Выключены'}
+              {' · управление в разделе «БАДы»'}
+            </div>
+          </div>
+        </div>
+
+        <div
+          className="native-feature-row"
+          data-other-channel="injections"
+          style={{ minHeight: 44, alignItems: 'flex-start' }}
+        >
+          <span className="native-feature-row-icon">
+            <NativeIcon name="syringe" size={15} />
+          </span>
+          <div className="native-feature-row-body">
+            <div className="native-feature-row-name">Расписание инъекций</div>
+            <div className="native-feature-row-desc">
+              {otherChannels.injections.active > 0
+                ? `Активных пунктов: ${otherChannels.injections.active} · сегодня: ${otherChannels.injections.dueToday} · пропущено за 7 дней: ${otherChannels.injections.missed}`
+                : 'Расписание не задано'}
+              {' · управление в дневнике инъекций'}
+            </div>
+          </div>
+        </div>
+
+        <div
+          className="native-feature-row"
+          data-other-channel="lab-orders"
+          style={{ minHeight: 44, alignItems: 'flex-start' }}
+        >
+          <span className="native-feature-row-icon">
+            <NativeIcon name="flask" size={15} />
+          </span>
+          <div className="native-feature-row-body">
+            <div className="native-feature-row-name">Назначения анализов</div>
+            <div className="native-feature-row-desc">
+              {otherChannels.labOrders.open > 0
+                ? `Открыто: ${otherChannels.labOrders.open}${
+                    otherChannels.labOrders.overdue > 0 ? ` · просрочено: ${otherChannels.labOrders.overdue}` : ''
+                  }`
+                : 'Открытых назначений нет'}
+              {' · управление в разделе «Тренер»'}
+            </div>
+          </div>
+        </div>
+
+        {otherChannels.coachTasks.enabled && (
+          <div
+            className="native-feature-row"
+            data-other-channel="coach-tasks"
+            style={{ minHeight: 44, alignItems: 'flex-start' }}
+          >
+            <span className="native-feature-row-icon">
+              <NativeIcon name="clock" size={15} />
+            </span>
+            <div className="native-feature-row-body">
+              <div className="native-feature-row-name">Задачи тренера («Неделя»)</div>
+              <div className="native-feature-row-desc">
+                Напоминания о задачах включены в «Неделе» тренера — дубли не создаются · управление там же
+              </div>
+            </div>
+          </div>
+        )}
+
+        {otherChannels.strengthSport.scheduled > 0 && (
+          <div
+            className="native-feature-row"
+            data-other-channel="strength-sport"
+            style={{ minHeight: 44, alignItems: 'flex-start' }}
+          >
+            <span className="native-feature-row-icon">
+              <NativeIcon name="dumbbell" size={15} />
+            </span>
+            <div className="native-feature-row-body">
+              <div className="native-feature-row-name">Силовой план</div>
+              <div className="native-feature-row-desc">
+                Запланировано напоминаний: {otherChannels.strengthSport.scheduled} · управление в разделе силового плана
+              </div>
+            </div>
           </div>
         )}
 

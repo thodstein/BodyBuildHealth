@@ -17,13 +17,18 @@ import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
 import { localIsoDate } from '../../../core/local-date';
 import { readCoachState } from '../../../engines/coach/coach-mode.engine';
+import { saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { toastStore } from '../../../core/toast';
 import {
   COACH_LOG_MAX,
   addCoachLogEntry,
+  allExercisePrs,
   bestSetFor,
   bodyweightTrend,
+  buildCoachLogCsv,
   emptyCoachLog,
   entriesForAthlete,
+  exerciseProgressSeries,
   exercisesForAthlete,
   logSummaryFor,
   readCoachLog,
@@ -52,7 +57,7 @@ const inputStyle: React.CSSProperties = {
   minHeight: 44,
   borderRadius: 12,
   padding: '10px 12px',
-  fontSize: 13.5,
+  fontSize: 16,
   color: '#fff',
   background: 'rgba(255,255,255,0.06)',
   border: '1px solid rgba(255,255,255,0.12)',
@@ -256,10 +261,20 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
   const [athleteOpen, setAthleteOpen] = useState(false);
   /** Сколько записей списка показано (пагинация «Показать ещё»). */
   const [visibleCount, setVisibleCount] = useState(LOG_PAGE_SIZE);
+  /** Выбранное упражнение для графика прогресса; пусто — первое известное. */
+  const [progressExercise, setProgressExercise] = useState('');
+  /** Пока файл CSV уходит, второй тап не должен запускать второй экспорт. */
+  const [exportingCsv, setExportingCsv] = useState(false);
 
-  // Список атлетов мог измениться в другой вкладке/экране, пока журнал открыт.
+  // Атлеты и журнал могли измениться в другой вкладке/экране (например, в
+  // «Режиме тренера» или после другой записи), пока журнал открыт. Черновик
+  // формы живёт в своих полях и перечитыванием не затирается.
   useEffect(() => {
-    const refresh = () => setAthletes(readCoachState(ls()).athletes);
+    const refresh = () => {
+      setAthletes(readCoachState(ls()).athletes);
+      const nextLog = readCoachLog(ls());
+      setStore((prev) => (JSON.stringify(prev) === JSON.stringify(nextLog) ? prev : nextLog));
+    };
     const onVisible = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') refresh();
     };
@@ -273,19 +288,6 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
     };
   }, []);
 
-  // Удалённого атлета не оставляем выбранным «в никуда».
-  useEffect(() => {
-    if (athletes.length === 0) {
-      if (athleteId) setAthleteId('');
-      return;
-    }
-    if (!athletes.some((a) => a.id === athleteId)) {
-      setAthleteId(athletes[0].id);
-      setEditingId(null);
-      setConfirmDeleteId(null);
-    }
-  }, [athletes, athleteId]);
-
   const resetForm = () => {
     setKind('lift');
     setDate(localIsoDate());
@@ -297,17 +299,47 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
     setNote('');
   };
 
-  const chooseAthlete = (nextId: string) => {
+  // Черновик/правка/пагинация/график принадлежали прошлому атлету — не тащим
+  // их в форму нового.
+  const resetDraftForAthlete = () => {
     setAthleteOpen(false);
-    if (nextId === athleteId) return;
-    setAthleteId(nextId);
-    // Черновик правки принадлежал прошлому атлету — не тащим его в
-    // форму нового атлета.
     setConfirmDeleteId(null);
     setError(null);
     setEditingId(null);
     resetForm();
     setVisibleCount(LOG_PAGE_SIZE);
+    setProgressExercise('');
+  };
+
+  // Если запись, которую правили, исчезла из журнала (удалили в другом месте) —
+  // выходим из правки, но черновик в полях не стираем.
+  useEffect(() => {
+    if (!editingId) return;
+    if (!store.items.some((e) => e.id === editingId)) setEditingId(null);
+  }, [store, editingId]);
+
+  // Удалённого атлета не оставляем выбранным «в никуда»: при переключении на
+  // первого сбрасываем черновик так же, как при ручном выборе, иначе введённое
+  // для исчезнувшего атлета молча сохранилось бы другому.
+  useEffect(() => {
+    if (athletes.length === 0) {
+      if (athleteId) {
+        setAthleteId('');
+        resetDraftForAthlete();
+      }
+      return;
+    }
+    if (!athletes.some((a) => a.id === athleteId)) {
+      setAthleteId(athletes[0].id);
+      resetDraftForAthlete();
+    }
+  }, [athletes, athleteId]);
+
+  const chooseAthlete = (nextId: string) => {
+    setAthleteOpen(false);
+    if (nextId === athleteId) return;
+    setAthleteId(nextId);
+    resetDraftForAthlete();
   };
 
   const athleteWrapRef = useRef<HTMLDivElement | null>(null);
@@ -346,6 +378,16 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
     () => (athleteId && bestExercise ? bestSetFor(store, athleteId, bestExercise) : null),
     [store, athleteId, bestExercise],
   );
+
+  // Прогресс: лучший записанный вес по датам для выбранного упражнения и
+  // рекорды по всем упражнениям. Расчётного 1ПМ нет — только фактические веса.
+  const selectedProgressExercise = exercises.includes(progressExercise) ? progressExercise : (exercises[0] ?? '');
+  const progressSeries = useMemo(
+    () =>
+      athleteId && selectedProgressExercise ? exerciseProgressSeries(store, athleteId, selectedProgressExercise) : [],
+    [store, athleteId, selectedProgressExercise],
+  );
+  const prs = useMemo(() => (athleteId ? allExercisePrs(store, athleteId) : []), [store, athleteId]);
 
   const buildInput = (): CoachLogInput =>
     kind === 'bodyweight'
@@ -429,6 +471,27 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
     setConfirmDeleteId(id);
   };
 
+  /** CSV-экспорт всех записей выбранного атлета (не только видимой страницы). */
+  const exportCsv = async () => {
+    if (!athleteId || exportingCsv) return;
+    setExportingCsv(true);
+    try {
+      const name = athletes.find((a) => a.id === athleteId)?.name ?? '';
+      const csv = buildCoachLogCsv(store, athleteId, name);
+      const res = await saveTextFileApk(`coach-log-${localIsoDate()}.csv`, csv, 'text/csv;charset=utf-8');
+      if (res === 'failed') {
+        toastStore.error('Не удалось сохранить CSV журнала — попробуйте ещё раз.');
+        return;
+      }
+      const count = entriesForAthlete(store, athleteId).length;
+      toastStore.success(`Журнал экспортирован в CSV (${count} записей): ${shareOutcomeLabel(res)}`);
+    } catch {
+      toastStore.error('Не удалось сохранить CSV журнала — попробуйте ещё раз.');
+    } finally {
+      setExportingCsv(false);
+    }
+  };
+
   if (athletes.length === 0) {
     return (
       <div data-log="no-athletes" style={{ ...cardStyle, fontSize: 12.5, color: colors.textMuted, lineHeight: 1.55 }}>
@@ -451,6 +514,26 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
   const athleteName = athletes.find((a) => a.id === athleteId)?.name ?? '';
   const shownEntries = entries.slice(0, visibleCount);
 
+  // Геометрия SVG-графика прогресса (viewBox 320×150): лучший записанный вес по
+  // датам. Никаких расчётных 1ПМ — только фактические значения из записей.
+  const CHART_W = 320;
+  const CHART_H = 150;
+  const CHART_PAD_X = 34;
+  const CHART_PAD_Y = 20;
+  const chartWeights = progressSeries.map((p) => p.weightKg);
+  const chartMin = chartWeights.length ? Math.min(...chartWeights) : 0;
+  const chartMax = chartWeights.length ? Math.max(...chartWeights) : 0;
+  const chartSpan = chartMax - chartMin;
+  const chartX = (i: number): number =>
+    progressSeries.length <= 1
+      ? CHART_W / 2
+      : CHART_PAD_X + (i * (CHART_W - 2 * CHART_PAD_X)) / (progressSeries.length - 1);
+  const chartY = (w: number): number =>
+    chartSpan <= 0 ? CHART_H / 2 : CHART_H - CHART_PAD_Y - ((w - chartMin) / chartSpan) * (CHART_H - 2 * CHART_PAD_Y);
+  const chartPolyline = progressSeries
+    .map((p, i) => `${chartX(i).toFixed(1)},${chartY(p.weightKg).toFixed(1)}`)
+    .join(' ');
+
   return (
     <div className="pf-log" data-log="root" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Выбор атлета + сводка */}
@@ -459,7 +542,23 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
           <span aria-hidden="true" style={{ display: 'inline-flex', color: VIOLET }}>
             <NativeIcon name="activity" size={16} />
           </span>
-          <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>Журнал атлета</div>
+          <div style={{ flex: 1, fontSize: 14, fontWeight: 800, color: '#fff' }}>Журнал атлета</div>
+          <button
+            type="button"
+            data-log="export-csv"
+            onClick={() => void exportCsv()}
+            disabled={entries.length === 0 || exportingCsv}
+            aria-disabled={entries.length === 0 || exportingCsv}
+            title="Скачать все записи журнала выбранного атлета в CSV"
+            style={{
+              ...btn('ghost'),
+              fontSize: 11.5,
+              opacity: entries.length === 0 || exportingCsv ? 0.5 : 1,
+              cursor: entries.length === 0 ? 'not-allowed' : exportingCsv ? 'wait' : 'pointer',
+            }}
+          >
+            {exportingCsv ? 'Сохраняю…' : 'Экспорт CSV'}
+          </button>
         </div>
         <label style={label('Атлет')} htmlFor="log-athlete">
           Атлет
@@ -804,6 +903,181 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
             {editingId ? 'Сохранить изменения' : '+ Записать'}
           </button>
         </div>
+      </div>
+
+      {/* Прогресс по упражнениям и рекорды: только фактические веса из записей */}
+      <div style={cardStyle} data-log="progress">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+          <span aria-hidden="true" style={{ display: 'inline-flex', color: VIOLET }}>
+            <NativeIcon name="chart" size={16} />
+          </span>
+          <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>Прогресс</div>
+        </div>
+
+        {exercises.length === 0 ? (
+          <div data-log="progress-empty" style={{ fontSize: 12, color: colors.textMuted, lineHeight: 1.5 }}>
+            Подходов с упражнениями пока нет. Добавьте первый подход — появится график лучшего записанного веса по
+            датам.
+          </div>
+        ) : (
+          <>
+            <div
+              data-log="progress-exercises"
+              role="group"
+              aria-label="Упражнение для графика прогресса"
+              style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}
+            >
+              {exercises.map((x) => {
+                const active = x === selectedProgressExercise;
+                return (
+                  <button
+                    key={x}
+                    type="button"
+                    data-log="progress-exercise"
+                    data-exercise={x}
+                    aria-pressed={active}
+                    onClick={() => setProgressExercise(x)}
+                    style={{
+                      minHeight: 44,
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      border: `1px solid ${active ? withAlpha(VIOLET, '80') : 'rgba(255,255,255,0.14)'}`,
+                      background: active ? withAlpha(VIOLET, '26') : 'rgba(255,255,255,0.04)',
+                      color: active ? '#fff' : colors.textMuted,
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {x}
+                  </button>
+                );
+              })}
+            </div>
+            {progressSeries.length === 0 ? (
+              <div data-log="progress-empty" style={{ fontSize: 12, color: colors.textMuted, lineHeight: 1.5 }}>
+                У упражнения «{selectedProgressExercise}» нет записей с весом — график веса не построить. Записи без
+                веса остаются в списке и в тоннаж не входят.
+              </div>
+            ) : (
+              <>
+                <div data-log="progress-summary" style={{ fontSize: 11.5, color: colors.textMuted, marginBottom: 4 }}>
+                  Лучший записанный вес по датам · {selectedProgressExercise} · точек: {progressSeries.length} (это
+                  максимум среди записей, не расчётный 1ПМ)
+                </div>
+                <svg
+                  data-log="progress-chart"
+                  role="img"
+                  aria-label={`График лучшего записанного веса: ${selectedProgressExercise}, точек ${progressSeries.length}`}
+                  viewBox={`0 0 ${CHART_W} ${CHART_H}`}
+                  width="100%"
+                  height={160}
+                  style={{ display: 'block', overflow: 'visible' }}
+                >
+                  <line
+                    x1={CHART_PAD_X}
+                    y1={CHART_H - CHART_PAD_Y}
+                    x2={CHART_W - CHART_PAD_X}
+                    y2={CHART_H - CHART_PAD_Y}
+                    stroke="rgba(255,255,255,0.16)"
+                    strokeWidth={1}
+                  />
+                  <text x={4} y={CHART_PAD_Y + 4} fill={colors.textSubtle} fontSize={10}>
+                    {chartMax} кг
+                  </text>
+                  <text x={4} y={CHART_H - CHART_PAD_Y + 4} fill={colors.textSubtle} fontSize={10}>
+                    {chartMin} кг
+                  </text>
+                  {progressSeries.length > 1 && (
+                    <polyline points={chartPolyline} fill="none" stroke={VIOLET} strokeWidth={2} />
+                  )}
+                  {progressSeries.map((p, i) => (
+                    <circle
+                      key={`${p.date}-${p.entryId}`}
+                      data-log="progress-point"
+                      data-date={p.date}
+                      data-weight={p.weightKg}
+                      cx={chartX(i)}
+                      cy={chartY(p.weightKg)}
+                      r={4}
+                      fill={VIOLET}
+                    />
+                  ))}
+                </svg>
+                <div
+                  data-log="progress-points"
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 6,
+                    marginTop: 6,
+                    fontSize: 11,
+                    color: colors.textMuted,
+                  }}
+                >
+                  {progressSeries.map((p) => (
+                    <span
+                      key={`${p.date}-${p.entryId}-label`}
+                      data-log="progress-point-label"
+                      style={{
+                        padding: '2px 8px',
+                        borderRadius: 999,
+                        background: 'rgba(255,255,255,0.04)',
+                        border: '1px solid rgba(255,255,255,0.08)',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {fmtDate(p.date)} · {p.weightKg} кг × {p.reps}
+                    </span>
+                  ))}
+                </div>
+              </>
+            )}
+
+            <div style={{ marginTop: 12 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', marginBottom: 6 }}>
+                Личные рекорды по упражнениям
+              </div>
+              {prs.length === 0 ? (
+                <div data-log="pr-empty" style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.5 }}>
+                  Записей с весом пока нет — рекорды по упражнениям появятся после первого подхода с весом.
+                </div>
+              ) : (
+                <div data-log="pr-list" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {prs.map((row) => (
+                    <div
+                      key={row.exercise}
+                      data-log="pr-item"
+                      data-exercise={row.exercise}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'baseline',
+                        gap: 6,
+                        flexWrap: 'wrap',
+                        padding: '6px 10px',
+                        borderRadius: 10,
+                        background: 'rgba(255,255,255,0.04)',
+                        border: '1px solid rgba(255,255,255,0.08)',
+                        fontSize: 12,
+                        color: 'rgba(255,255,255,0.82)',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      <span style={{ fontWeight: 800, color: '#fff' }}>{row.exercise}</span>
+                      <span>
+                        <strong>{row.best.weightKg} кг</strong> × {row.best.entry.reps}
+                      </span>
+                      <span style={{ color: colors.textSubtle, fontSize: 11 }}>
+                        ({fmtDate(row.best.entry.date)})
+                        {row.best.times > 1 ? ` · вес повторялся ${row.best.times} раз` : ''}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </div>
 
       {/* Записи */}

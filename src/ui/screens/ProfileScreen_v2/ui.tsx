@@ -922,12 +922,66 @@ const PVE_STYLE_ID = 'pve-keyframes';
 
 const normText = (s: string) => s.toLowerCase().replace(/ё/g, 'е').trim();
 
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Нормализация даты к каноническому формату YYYY-MM-DD.
+ * Принимает YYYY-MM-DD (1–2 цифры месяца/дня) и человеческий DD.MM.YYYY;
+ * несуществующие даты (31.02 и т.п.) и произвольный текст → ''.
+ */
+export function normalizeDateValue(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const s = raw.trim();
+  let y: number;
+  let mo: number;
+  let d: number;
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+  if (m) {
+    y = Number(m[1]);
+    mo = Number(m[2]);
+    d = Number(m[3]);
+  } else {
+    m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s);
+    if (!m) return '';
+    d = Number(m[1]);
+    mo = Number(m[2]);
+    y = Number(m[3]);
+  }
+  if (y < 1 || mo < 1 || mo > 12 || d < 1) return '';
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (d > daysInMonth[mo - 1]) return '';
+  return `${String(y).padStart(4, '0')}-${pad2(mo)}-${pad2(d)}`;
+}
+
+/**
+ * Нормализация времени к HH:MM (24ч). Принимает HH:MM (или H:MM), опциональные секунды отбрасывает.
+ * Некорректное время/произвольный текст → ''.
+ */
+export function normalizeTimeValue(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const s = raw.trim();
+  const m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(s);
+  if (!m) return '';
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h < 0 || h > 23 || min < 0 || min > 59) return '';
+  return `${pad2(h)}:${pad2(min)}`;
+}
+
+/** Человекочитаемая дата для кнопки PVE: YYYY-MM-DD → DD.MM.YYYY. */
+export function formatDateDisplay(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return iso;
+  return `${m[3]}.${m[2]}.${m[1]}`;
+}
+
 export const PopupValueEditor: React.FC<{
   label: string;
   value: string | number | undefined | null;
   unit?: string;
   placeholder?: string;
-  type?: 'number' | 'text' | 'select';
+  type?: 'number' | 'text' | 'select' | 'date' | 'time';
   options?: { id: string; label: string; desc?: string }[];
   min?: number;
   max?: number;
@@ -947,27 +1001,40 @@ export const PopupValueEditor: React.FC<{
 
   // Числовой 0 — валидное значение (алкоголь 0, боль 0/10, 0 курсов),
   // пустыми считаются только undefined/null/'' и нечисловой NaN.
+  // Для date/time валидной считается только каноническая дата/время (см. normalize*).
   const hasValue =
-    typeof value === 'number' ? Number.isFinite(value) : value !== undefined && value !== null && value !== '';
+    type === 'date'
+      ? normalizeDateValue(value) !== ''
+      : type === 'time'
+        ? normalizeTimeValue(value) !== ''
+        : typeof value === 'number'
+          ? Number.isFinite(value)
+          : value !== undefined && value !== null && value !== '';
 
   const option = type === 'select' && options ? options.find((o) => o.id === String(value)) : undefined;
 
   const displayValue = () => {
     if (!hasValue) return placeholder || '—';
+    if (type === 'date') return formatDateDisplay(normalizeDateValue(value));
+    if (type === 'time') return normalizeTimeValue(value);
     if (option) return option.label;
     if (unit) return `${value} ${unit}`;
     return String(value);
   };
 
   const openPopup = useCallback(() => {
-    if (typeof value === 'number') {
+    if (type === 'date') {
+      setLocal(normalizeDateValue(value));
+    } else if (type === 'time') {
+      setLocal(normalizeTimeValue(value));
+    } else if (typeof value === 'number') {
       setLocal(Number.isFinite(value) ? String(value) : '');
     } else {
       setLocal(value !== undefined && value !== null ? String(value) : '');
     }
     setQuery('');
     setOpen(true);
-  }, [value]);
+  }, [value, type]);
 
   // Escape закрывает попап + блокировка скролла body, пока попап открыт.
   useEffect(() => {
@@ -987,6 +1054,11 @@ export const PopupValueEditor: React.FC<{
     };
   }, [open]);
 
+  // date/time: в хранилище попадает только нормализованное значение;
+  // пустой ввод очищает поле (undefined — как у number), невалидный текст игнорируется.
+  const isDateTime = type === 'date' || type === 'time';
+  const nativeInputType: 'date' | 'time' | 'text' = type === 'date' ? 'date' : type === 'time' ? 'time' : 'text';
+
   const commit = () => {
     if (type === 'number') {
       if (local === '' || local === '-') {
@@ -1005,6 +1077,18 @@ export const PopupValueEditor: React.FC<{
       if (min !== undefined) v = Math.max(min, v);
       if (max !== undefined) v = Math.min(max, v);
       onChange(v);
+    } else if (isDateTime) {
+      const normalized = type === 'date' ? normalizeDateValue(local) : normalizeTimeValue(local);
+      if (normalized) {
+        onChange(normalized);
+      } else if (local.trim() === '') {
+        onChange(undefined);
+      } else {
+        // Произвольный текст/несуществующая дата не сохраняются.
+        setLocal('');
+        setOpen(false);
+        return;
+      }
     } else {
       onChange(local);
     }
@@ -1200,7 +1284,15 @@ export const PopupValueEditor: React.FC<{
                     boxShadow: `0 4px 14px ${withAlpha(c, '30')}, inset 0 1px 0 rgba(255,255,255,0.15)`,
                   }}
                 >
-                  {type === 'select' ? '✓' : type === 'number' ? '#' : '✎'}
+                  {type === 'select'
+                    ? '✓'
+                    : type === 'number'
+                      ? '#'
+                      : type === 'date'
+                        ? '📅'
+                        : type === 'time'
+                          ? '🕒'
+                          : '✎'}
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 16, fontWeight: 800, color: colors.text, letterSpacing: -0.2 }}>{label}</div>
@@ -1211,7 +1303,11 @@ export const PopupValueEditor: React.FC<{
                         ? min !== undefined && max !== undefined
                           ? `Диапазон ${min}–${max}${unit ? ' ' + unit : ''}`
                           : 'Введите число'
-                        : 'Введите значение'}
+                        : type === 'date'
+                          ? 'Выберите дату'
+                          : type === 'time'
+                            ? 'Выберите время'
+                            : 'Введите значение'}
                   </div>
                 </div>
                 <button
@@ -1268,7 +1364,7 @@ export const PopupValueEditor: React.FC<{
                         style={{
                           width: '100%',
                           boxSizing: 'border-box',
-                          padding: '8px 34px 8px 28px',
+                          padding: '8px 48px 8px 28px',
                           borderRadius: 10,
                           border: `1px solid ${colors.border}`,
                           background: 'rgba(255,255,255,0.05)',
@@ -1286,16 +1382,21 @@ export const PopupValueEditor: React.FC<{
                           className="pf-pve-clear"
                           style={{
                             position: 'absolute',
-                            right: 8,
+                            right: 4,
                             top: '50%',
                             transform: 'translateY(-50%)',
-                            width: 28,
-                            height: 28,
+                            width: 44,
+                            height: 44,
+                            minWidth: 44,
+                            minHeight: 44,
                             borderRadius: '50%',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
                             background: 'rgba(255,255,255,0.08)',
                             border: 'none',
                             color: colors.textMuted,
-                            fontSize: 11,
+                            fontSize: 12,
                             cursor: 'pointer',
                           }}
                         >
@@ -1598,7 +1699,7 @@ export const PopupValueEditor: React.FC<{
                 <div style={{ padding: '6px 16px 16px' }}>
                   <div style={{ position: 'relative' }}>
                     <input
-                      type="text"
+                      type={nativeInputType}
                       value={local}
                       onChange={(e) => setLocal(e.target.value)}
                       onKeyDown={(e) => {
@@ -1606,8 +1707,17 @@ export const PopupValueEditor: React.FC<{
                         if (e.key === 'Escape') setOpen(false);
                       }}
                       placeholder={placeholder}
+                      aria-label={isDateTime ? label : undefined}
+                      data-pve-type={type}
                       autoFocus
-                      style={{ ...inputStyle, marginBottom: 12, fontSize: 16, padding: '12px 34px 12px 14px' }}
+                      style={{
+                        ...inputStyle,
+                        marginBottom: 12,
+                        fontSize: 16,
+                        minHeight: 44,
+                        padding: '12px 46px 12px 14px',
+                        colorScheme: 'dark',
+                      }}
                     />
                     {local && (
                       <button
@@ -1617,16 +1727,21 @@ export const PopupValueEditor: React.FC<{
                         className="pf-pve-clear"
                         style={{
                           position: 'absolute',
-                          right: 8,
-                          top: '50%',
+                          right: 4,
+                          top: 'calc(50% - 6px)',
                           transform: 'translateY(-50%)',
-                          width: 30,
-                          height: 30,
+                          width: 44,
+                          height: 44,
+                          minWidth: 44,
+                          minHeight: 44,
                           borderRadius: '50%',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
                           background: 'rgba(255,255,255,0.08)',
                           border: 'none',
                           color: colors.textMuted,
-                          fontSize: 11,
+                          fontSize: 12,
                           cursor: 'pointer',
                         }}
                       >

@@ -47,17 +47,21 @@ import {
   COACH_NOTES_DAMAGED_KEY,
   COACH_NOTES_MAX,
   addCoachNote,
+  buildNotesExportJson,
+  buildNotesMarkdown,
   CoachNotePriority,
   collectCoachNoteTags,
   countLiveCoachNotes,
   duplicateCoachNote,
   filterCoachNotes,
   isCoachNoteDeleted,
+  mergeCoachNotesImport,
   noteAttachmentIds,
   noteAttachments,
   noteChecklistProgress,
   noteTags,
   parseCoachNotes,
+  parseNotesImport,
   purgeCoachNote,
   purgeCoachTrash,
   readCoachNotesResult,
@@ -112,8 +116,9 @@ import {
   saveNoteMediaMany,
   type NoteMediaRecord,
 } from '../../../engines/note-media-store';
-import { copyOrShareText, saveBlobApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { copyOrShareText, saveBlobApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { queueDueNotificationSync } from '../../../core/notifications';
+import { toastStore } from '../../../core/toast';
 
 const AMBER = '#f59e0b';
 
@@ -206,7 +211,7 @@ const inputStyle: React.CSSProperties = {
   minHeight: 44,
   borderRadius: 12,
   padding: '10px 12px',
-  fontSize: 13.5,
+  fontSize: 16,
   color: '#fff',
   background: 'rgba(255,255,255,0.06)',
   border: '1px solid rgba(255,255,255,0.12)',
@@ -548,6 +553,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
   const [editorAthleteOpen, setEditorAthleteOpen] = useState(false);
   /** Пока файлы уходят, второй тап не должен запускать второй шаринг. */
   const [sharingNote, setSharingNote] = useState(false);
+  /** Шаг 1 импорта: разобранный файл ждёт подтверждения (до него ничего не пишем). */
+  const [importPending, setImportPending] = useState<{
+    items: CoachNote[];
+    skipped: number;
+    attachmentsDropped: number;
+    fileName: string;
+  } | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
   // Меню срока принадлежит одному списку: при смене «Заметки/Корзина»,
   // включении выбора, поиска/фильтров или сортировки оно закрывается, иначе
   // висело бы над чужой (или уже скрытой) строкой.
@@ -1818,6 +1831,114 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     }
   };
 
+  /** Экспорт заметок: JSON для переноса/бэкапа, Markdown для чтения. */
+  const exportNotes = async (format: 'json' | 'md') => {
+    setError(null);
+    try {
+      const filename = `notes-${localDayISO()}.${format}`;
+      const text =
+        format === 'json'
+          ? buildNotesExportJson(storeRef.current)
+          : buildNotesMarkdown(storeRef.current, { athleteName: (id) => nameOf(id) });
+      const mime = format === 'json' ? 'application/json;charset=utf-8' : 'text/markdown;charset=utf-8';
+      const res = await saveTextFileApk(filename, text, mime);
+      if (res === 'failed') {
+        toastStore.error('Не удалось сохранить файл заметок — попробуйте ещё раз.');
+        return;
+      }
+      const count = countLiveCoachNotes(storeRef.current);
+      toastStore.success(
+        `Заметки экспортированы (${format === 'json' ? 'JSON' : 'Markdown'}, ${count} шт.): ${shareOutcomeLabel(res)}`,
+      );
+    } catch {
+      toastStore.error('Не удалось сохранить файл заметок — попробуйте ещё раз.');
+    }
+  };
+
+  /** Шаг 1 импорта: прочитать файл и показать подтверждение (ничего не пишем). */
+  const readImportFile = async (file: File | null | undefined) => {
+    if (!file) return;
+    setError(null);
+    try {
+      const text =
+        typeof file.text === 'function'
+          ? await file.text()
+          : await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result ?? ''));
+              reader.onerror = () => reject(reader.error);
+              reader.readAsText(file);
+            });
+      const parsed = parseNotesImport(text);
+      if (!parsed.ok) {
+        setImportPending(null);
+        toastStore.error(parsed.error);
+        return;
+      }
+      setImportPending({
+        items: parsed.items,
+        skipped: parsed.skipped,
+        attachmentsDropped: parsed.attachmentsDropped,
+        fileName: file.name || 'файл',
+      });
+      toastStore.info(
+        `Файл заметок прочитан: ${parsed.items.length}. Проверьте и подтвердите импорт — существующие заметки не заменяются.`,
+      );
+    } catch {
+      setImportPending(null);
+      toastStore.error('Не удалось прочитать файл заметок.');
+    }
+  };
+
+  /** Шаг 2 импорта: слияние с текущими заметками через проверенную запись и read-back. */
+  const confirmImport = () => {
+    if (!importPending) return;
+    const merged = mergeCoachNotesImport(storeRef.current, importPending.items);
+    if (merged.added === 0) {
+      toastStore.warning(
+        merged.dropped > 0
+          ? `Лимит ${COACH_NOTES_MAX} заметок — новым заметкам из файла нет места.`
+          : 'Такие заметки уже есть — добавлять нечего.',
+      );
+      return;
+    }
+    const storage = ls();
+    if (!writeCoachNotesChecked(storage, merged.store)) {
+      setError(QUOTA_FAIL);
+      setNotice(QUOTA_FAIL);
+      toastStore.error(`Импорт заметок не сохранён: ${QUOTA_FAIL}`);
+      return;
+    }
+    // Read-back: убеждаемся, что хранилище реально отдаёт сохранённые заметки.
+    const back = storage ? readCoachNotesResult(storage).store : null;
+    if (!back || back.items.length !== merged.store.items.length) {
+      setError(QUOTA_FAIL);
+      setNotice(QUOTA_FAIL);
+      toastStore.error(
+        'Сохранение импорта не подтвердилось чтением из хранилища — обновите экран и проверьте заметки.',
+      );
+      return;
+    }
+    storeRef.current = merged.store;
+    setStore(merged.store);
+    setError((prev) => (prev === QUOTA_FAIL ? null : prev));
+    setNotice((prev) => (prev === QUOTA_FAIL || prev === DAMAGED_NOTICE ? null : prev));
+    setImportPending(null);
+    queueDueNotificationSync();
+    const parts = [`Добавлено заметок: ${merged.added}`];
+    if (merged.renamed > 0) parts.push(`с новыми id: ${merged.renamed}`);
+    if (merged.duplicates > 0) parts.push(`уже были: ${merged.duplicates}`);
+    if (merged.dropped > 0) parts.push(`не влезло по лимиту: ${merged.dropped}`);
+    if (importPending.skipped > 0) parts.push(`некорректных строк: ${importPending.skipped}`);
+    if (importPending.attachmentsDropped > 0) parts.push(`без вложений: ${importPending.attachmentsDropped}`);
+    toastStore.success(`Импорт заметок: ${parts.join(' · ')}.`);
+  };
+
+  const importPreview = useMemo(
+    () => (importPending ? mergeCoachNotesImport(store, importPending.items) : null),
+    [store, importPending],
+  );
+
   // Поиск/фильтр — «честные»: видно, сколько скрыто, и есть чем вернуть всё.
   const queryText = query.trim();
   const filtersActive = queryText.length > 0 || athleteFilter !== 'all' || tagFilter !== 'all';
@@ -1953,6 +2074,106 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
         >
           {selectMode ? 'Отменить выбор' : 'Выбрать'}
         </button>
+
+        {/* Экспорт/импорт заметок: JSON для переноса, Markdown для чтения. */}
+        <div
+          data-notes="transfer-bar"
+          style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}
+        >
+          <button
+            type="button"
+            data-notes="export-json"
+            onClick={() => void exportNotes('json')}
+            title="Скачать живые заметки файлом JSON (для переноса или резервной копии; без файлов вложений)"
+            style={{ ...btn('ghost'), fontSize: 12 }}
+          >
+            Экспорт JSON
+          </button>
+          <button
+            type="button"
+            data-notes="export-md"
+            onClick={() => void exportNotes('md')}
+            title="Скачать заметки в Markdown (.md) для чтения или печати"
+            style={{ ...btn('ghost'), fontSize: 12 }}
+          >
+            Экспорт Markdown
+          </button>
+          <button
+            type="button"
+            data-notes="import-trigger"
+            onClick={() => importInputRef.current?.click()}
+            title="Импортировать заметки из JSON-файла экспорта"
+            style={{ ...btn('ghost'), fontSize: 12 }}
+          >
+            Импорт JSON
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".json,application/json"
+            aria-hidden="true"
+            tabIndex={-1}
+            data-notes="import-file"
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              e.target.value = '';
+              void readImportFile(file);
+            }}
+            style={{ display: 'none' }}
+          />
+        </div>
+        {importPending && importPreview && (
+          <div
+            data-notes="import-preview"
+            role="group"
+            aria-label="Подтверждение импорта заметок"
+            style={{
+              marginTop: 8,
+              padding: '10px 12px',
+              borderRadius: 12,
+              border: `1px solid ${withAlpha(AMBER, '55')}`,
+              background: withAlpha(AMBER, '12'),
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.45 }}>
+              Файл «{importPending.fileName}»: заметок {importPending.items.length}
+              {importPending.skipped > 0 ? `, пропущено строк: ${importPending.skipped}` : ''}
+              {importPending.attachmentsDropped > 0
+                ? `, без вложений (байты файлов не входят в JSON): ${importPending.attachmentsDropped}`
+                : ''}
+              . Существующие заметки не заменяются: совпадающие дубликаты пропускаются, а заметки с занятым id и другим
+              содержимым получают новый id.
+            </div>
+            <div data-notes="import-counts" style={{ fontSize: 11.5, color: '#fff', lineHeight: 1.45 }}>
+              Будет добавлено: {importPreview.added}
+              {importPreview.renamed > 0 ? ` · с новыми id: ${importPreview.renamed}` : ''}
+              {importPreview.duplicates > 0 ? ` · уже были: ${importPreview.duplicates}` : ''}
+              {importPreview.dropped > 0 ? ` · не влезет по лимиту: ${importPreview.dropped}` : ''}
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={confirmImport}
+                disabled={importPreview.added === 0}
+                data-notes="import-confirm"
+                style={{ ...btn('primary'), opacity: importPreview.added === 0 ? 0.55 : 1 }}
+              >
+                Добавить заметки
+              </button>
+              <button
+                type="button"
+                onClick={() => setImportPending(null)}
+                data-notes="import-cancel"
+                style={btn('ghost')}
+              >
+                Отмена
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Два списка, как в TickTick: живые заметки и корзина. */}
         <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -2836,7 +3057,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                   placeholder={`Пункт ${i + 1}`}
                   aria-label={`Пункт чек-листа ${i + 1}`}
                   data-notes="checklist-input"
-                  style={{ ...inputStyle, flex: 1, minHeight: 44, padding: '7px 10px', fontSize: 12.5 }}
+                  style={{ ...inputStyle, flex: 1, minHeight: 44, padding: '7px 10px', fontSize: 16 }}
                 />
                 <button
                   type="button"

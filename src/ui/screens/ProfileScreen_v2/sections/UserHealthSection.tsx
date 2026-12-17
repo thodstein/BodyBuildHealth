@@ -5,7 +5,17 @@
  */
 import React, { useState } from 'react';
 import { useSectionState } from '../hooks/useSectionState';
-import { AccordionSection, FieldRow, PopupValueEditor, BoolChip, SliderInput, GroupHeader, colors } from '../ui';
+import {
+  AccordionSection,
+  FieldRow,
+  PopupValueEditor,
+  BoolChip,
+  SliderInput,
+  GroupHeader,
+  colors,
+  inputStyle,
+  withAlpha,
+} from '../ui';
 import { NativeIcon } from '../../../native/NativeIcons';
 import { localIsoDate } from '../../../../core/local-date';
 import { ruCount, RU_ENTRIES } from '../../../../engines/ru-plural';
@@ -126,6 +136,227 @@ const COMMON_INJURIES = [
   'Бицепс',
   'Трицепс',
 ];
+
+/**
+ * Разбор сохранённых аллергий/исключений: принимает строку с запятыми (легаси)
+ * и массив; тримит, убирает пустые элементы и дубликаты без учёта регистра.
+ */
+export function parseChipTokens(raw: unknown): string[] {
+  const source = Array.isArray(raw)
+    ? raw.map((x) => String(x ?? ''))
+    : typeof raw === 'string'
+      ? raw.split(/[,;\n]+/)
+      : [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of source) {
+    const token = part.trim();
+    if (!token) continue;
+    const key = token.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(token);
+  }
+  return out;
+}
+
+const sameChipToken = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+type HealthChipEditorProps = {
+  field: 'drugAllergies' | 'excludedSupplements' | 'excludedMeds';
+  label: string;
+  values: string[];
+  onChange: (next: string[]) => void;
+  knownOptions?: { id: string; label: string }[];
+  placeholder: string;
+  inputAriaLabel: string;
+  addAriaLabel: string;
+  color: string;
+};
+
+const HealthChipEditor: React.FC<HealthChipEditorProps> = ({
+  field,
+  label,
+  values,
+  onChange,
+  knownOptions,
+  placeholder,
+  inputAriaLabel,
+  addAriaLabel,
+  color,
+}) => {
+  const [draft, setDraft] = useState('');
+
+  const knownTokens = new Set<string>();
+  for (const opt of knownOptions || []) {
+    knownTokens.add(opt.label.trim().toLowerCase());
+    knownTokens.add(opt.id.trim().toLowerCase());
+  }
+
+  const canonicalToken = (token: string) => {
+    const known = (knownOptions || []).find((o) => sameChipToken(token, o.label) || sameChipToken(token, o.id));
+    return known ? known.label : token;
+  };
+
+  const mergeValues = (incoming: string[]) => {
+    const next = [...values];
+    for (const rawToken of incoming) {
+      const token = canonicalToken(rawToken);
+      if (!token) continue;
+      if (next.some((v) => sameChipToken(v, token))) continue;
+      next.push(token);
+    }
+    if (next.length !== values.length) onChange(next);
+  };
+
+  const addDraftTokens = (raw: string) => {
+    const incoming = parseChipTokens(raw);
+    if (!incoming.length) return;
+    mergeValues(incoming);
+  };
+
+  const toggleKnown = (opt: { id: string; label: string }) => {
+    const selected = values.some((v) => sameChipToken(v, opt.label) || sameChipToken(v, opt.id));
+    if (selected) {
+      onChange(values.filter((v) => !(sameChipToken(v, opt.label) || sameChipToken(v, opt.id))));
+    } else {
+      onChange([...values, opt.label]);
+    }
+  };
+
+  const removeValue = (token: string) => {
+    onChange(values.filter((v) => !sameChipToken(v, token)));
+  };
+
+  const commitDraft = () => {
+    if (!draft.trim()) {
+      setDraft('');
+      return;
+    }
+    addDraftTokens(draft);
+    setDraft('');
+  };
+
+  const customValues = values.filter((v) => !knownTokens.has(v.trim().toLowerCase()));
+
+  return (
+    <div className="health-chip-field" data-health-field={field} style={{ marginBottom: 14 }}>
+      <div
+        style={{
+          fontSize: 11,
+          fontWeight: 800,
+          color: 'rgba(255,255,255,0.75)',
+          marginBottom: 8,
+        }}
+      >
+        {label}
+      </div>
+      {knownOptions && knownOptions.length > 0 && (
+        <div
+          className="health-chip-group"
+          role="group"
+          aria-label={`${label}: известные`}
+          style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}
+        >
+          {knownOptions.map((opt) => {
+            const checked = values.some((v) => sameChipToken(v, opt.label) || sameChipToken(v, opt.id));
+            return (
+              <BoolChip
+                key={opt.id}
+                label={opt.label}
+                checked={checked}
+                onChange={() => toggleKnown(opt)}
+                color={color}
+              />
+            );
+          })}
+        </div>
+      )}
+      {customValues.length > 0 && (
+        <div
+          className="health-chip-group"
+          role="group"
+          aria-label={`${label}: выбранные`}
+          style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}
+        >
+          {customValues.map((v) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => removeValue(v)}
+              aria-pressed={true}
+              aria-label={`Убрать ${v}`}
+              data-custom-chip={v}
+              style={{
+                minHeight: 44,
+                padding: '10px 15px',
+                borderRadius: 999,
+                fontSize: 12.5,
+                fontWeight: 800,
+                cursor: 'pointer',
+                border: `1px solid ${withAlpha(color, 'bb')}`,
+                background: `linear-gradient(135deg, ${withAlpha(color, '30')}, ${withAlpha(color, '12')})`,
+                color: '#fff',
+                boxShadow: `0 4px 14px ${withAlpha(color, '28')}, inset 0 1px 0 rgba(255,255,255,0.12)`,
+                transition: 'all 0.2s',
+              }}
+            >
+              ✓ {v}
+            </button>
+          ))}
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <input
+          type="text"
+          value={draft}
+          onChange={(e) => {
+            const raw = e.target.value;
+            if (/[,;\n]/.test(raw)) {
+              addDraftTokens(raw);
+              setDraft('');
+            } else {
+              setDraft(raw);
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commitDraft();
+            }
+            if (e.key === 'Escape') setDraft('');
+          }}
+          onBlur={commitDraft}
+          placeholder={placeholder}
+          aria-label={inputAriaLabel}
+          className="profile-textinput health-chip-input"
+          style={{ ...inputStyle, flex: 1, width: 'auto', minWidth: 0, minHeight: 44, fontSize: 16 }}
+        />
+        <button
+          type="button"
+          onClick={commitDraft}
+          aria-label={addAriaLabel}
+          className="health-chip-add"
+          style={{
+            minHeight: 44,
+            minWidth: 44,
+            padding: '10px 14px',
+            borderRadius: 13,
+            border: `1px solid ${withAlpha(color, '66')}`,
+            background: `linear-gradient(135deg, ${withAlpha(color, '30')}, ${withAlpha(color, '12')})`,
+            color: '#fff',
+            fontSize: 12.5,
+            fontWeight: 700,
+            cursor: 'pointer',
+            flexShrink: 0,
+          }}
+        >
+          Добавить
+        </button>
+      </div>
+    </div>
+  );
+};
 
 export const UserHealthSection: React.FC = React.memo(function UserHealthSection() {
   const [health, updateHealth] = useSectionState('health');
@@ -725,45 +956,40 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
           title="Аллергии на лекарства и исключения"
           color={colors.pink}
         />
-        <FieldRow cols={2}>
-          <PopupValueEditor
-            label="Аллергия на лекарства"
-            value={health.drugAllergies}
-            type="text"
-            onChange={(v) => updateHealth({ drugAllergies: v })}
-            placeholder="пенициллин, аспирин..."
-          />
-          <PopupValueEditor
-            label="Исключить БАДы (код)"
-            value={(health.excludedSupplements || []).join(', ')}
-            type="text"
-            onChange={(v) =>
-              updateHealth({
-                excludedSupplements: String(v)
-                  .split(',')
-                  .map((x) => x.trim())
-                  .filter(Boolean),
-              })
-            }
-            placeholder="коды через запятую"
-          />
-        </FieldRow>
-        <div style={{ marginTop: 12 }}>
-          <PopupValueEditor
-            label="Исключить лекарства (код)"
-            value={(health.excludedMeds || []).join(', ')}
-            type="text"
-            onChange={(v) =>
-              updateHealth({
-                excludedMeds: String(v)
-                  .split(',')
-                  .map((x) => x.trim())
-                  .filter(Boolean),
-              })
-            }
-            placeholder="коды через запятую"
-          />
+        <div style={{ fontSize: 11, color: colors.textMuted, marginBottom: 10, lineHeight: 1.45 }}>
+          Отметьте известные аллергены или добавьте свои значения через запятую. Нажмите на чип, чтобы убрать его.
         </div>
+        <HealthChipEditor
+          field="drugAllergies"
+          label="Аллергия на лекарства"
+          values={parseChipTokens(health.drugAllergies)}
+          knownOptions={ALLERGEN_LIST}
+          onChange={(tokens) => updateHealth({ drugAllergies: tokens.join(', ') })}
+          placeholder="Своя аллергия (несколько через запятую)..."
+          inputAriaLabel="Добавить свою аллергию"
+          addAriaLabel="Добавить аллергию"
+          color={colors.pink}
+        />
+        <HealthChipEditor
+          field="excludedSupplements"
+          label="Исключить БАДы (код)"
+          values={parseChipTokens(health.excludedSupplements)}
+          onChange={(tokens) => updateHealth({ excludedSupplements: tokens })}
+          placeholder="Код БАДа (несколько через запятую)..."
+          inputAriaLabel="Добавить код БАДа"
+          addAriaLabel="Добавить БАД"
+          color={colors.warning}
+        />
+        <HealthChipEditor
+          field="excludedMeds"
+          label="Исключить лекарства (код)"
+          values={parseChipTokens(health.excludedMeds)}
+          onChange={(tokens) => updateHealth({ excludedMeds: tokens })}
+          placeholder="Код лекарства (несколько через запятую)..."
+          inputAriaLabel="Добавить код лекарства"
+          addAriaLabel="Добавить лекарство"
+          color={colors.danger}
+        />
       </div>
     </AccordionSection>
   );

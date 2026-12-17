@@ -4,7 +4,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { useSectionState } from '../hooks/useSectionState';
-import { AccordionSection, FieldRow, PopupValueEditor, colors } from '../ui';
+import { AccordionSection, FieldRow, PopupValueEditor, colors, normalizeDateValue } from '../ui';
 import { NativeIcon } from '../../../native/NativeIcons';
 import { readLatestDiaryWeight } from '../profile-completeness';
 
@@ -206,9 +206,9 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
         <PopupValueEditor
           label="Дата шоу"
           value={goals.peakShowDay}
-          type="text"
+          type="date"
           onChange={(v) => {
-            const day = typeof v === 'string' ? v.trim() : '';
+            const day = normalizeDateValue(v);
             updateGoals(day ? { peakShowDay: day, peakWeek: true } : { peakShowDay: undefined, peakWeek: false });
           }}
           placeholder="YYYY-MM-DD (peak week)"

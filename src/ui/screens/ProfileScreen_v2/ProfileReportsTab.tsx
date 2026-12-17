@@ -7,11 +7,12 @@
  *  - «Архив отчётов» — сохранённые отчёты всех блоков из localStorage.
  */
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { colors, inputStyle } from './ui';
+import { colors, inputStyle, withAlpha } from './ui';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 import { ReportsScreen, type ReportArchiveSnapshot } from '../ReportsScreen';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { localIsoDate } from '../../../core/local-date';
+import { reportTemplateLabel, resolveReportTemplate, type ReportTemplate } from './report-templates';
 
 /* ── Источники отчётов блоков (единый список для подвкладок) ── */
 
@@ -110,12 +111,28 @@ export function readReportSnapshot(rep: StoredReport): ReportArchiveSnapshot | n
   const obj = raw as Record<string, unknown>;
   const text = typeof obj.text === 'string' ? obj.text : typeof obj.content === 'string' ? obj.content : '';
   if (!text.trim()) return null;
-  return {
+  const snapshot: ReportArchiveSnapshot = {
     title: typeof obj.title === 'string' ? obj.title : undefined,
     period: typeof obj.period === 'string' ? obj.period : undefined,
     text,
     truncated: obj.truncated === true,
   };
+  const template = resolveReportTemplate(obj.template);
+  if (template) snapshot.template = template;
+  return snapshot;
+}
+
+/** Шаблон записи архива: у старых комплексных отчётов без поля — «Полный». */
+export function resolveArchiveEntryTemplate(
+  rep: StoredReport,
+  src: ReportSource,
+  snapshot: ReportArchiveSnapshot | null,
+): ReportTemplate | null {
+  return (
+    resolveReportTemplate(rep.template) ??
+    resolveReportTemplate(snapshot?.template) ??
+    (src.target === 'custom-report' ? 'full' : null)
+  );
 }
 
 /**
@@ -280,6 +297,8 @@ export interface ReportArchiveEntry {
   key: string;
   dateLabel: string;
   hasSnapshot: boolean;
+  template: ReportTemplate | null;
+  templateLabel: string;
   searchText: string;
 }
 
@@ -288,12 +307,18 @@ function archiveEntrySearchText(
   src: ReportSource,
   snapshot: ReportArchiveSnapshot | null,
   dateLabel: string,
+  templateLabel: string,
 ): string {
   const bits: string[] = [src.label, src.target, src.desc, reportDateIso(rep), dateLabel];
   if (typeof rep.title === 'string' && rep.title) bits.push(rep.title);
   if (typeof rep.period === 'string' && rep.period) bits.push(rep.period);
   if (snapshot?.title) bits.push(snapshot.title);
   if (snapshot?.period) bits.push(snapshot.period);
+  if (templateLabel) bits.push(templateLabel);
+  const template = resolveReportTemplate(rep.template) ?? resolveReportTemplate(snapshot?.template);
+  if (template === 'full') bits.push('полный');
+  if (template === 'doctor') bits.push('для врача', 'врач');
+  if (template === 'coach') bits.push('для тренера', 'тренер');
   const type = typeof rep.type === 'string' ? rep.type : '';
   if (type) {
     bits.push(type);
@@ -390,13 +415,17 @@ export const ProfileReportsTab: React.FC<{
       readReportEntries(src).map((rep, i) => {
         const snapshot = readReportSnapshot(rep);
         const dateLabel = formatReportDate(rep);
+        const template = resolveArchiveEntryTemplate(rep, src, snapshot);
+        const templateLabel = template ? reportTemplateLabel(template) : '';
         return {
           src,
           rep,
           key: `${src.target}-${i}`,
           dateLabel,
           hasSnapshot: !!snapshot,
-          searchText: archiveEntrySearchText(rep, src, snapshot, dateLabel),
+          template,
+          templateLabel,
+          searchText: archiveEntrySearchText(rep, src, snapshot, dateLabel, templateLabel),
         };
       }),
     ).sort((a, b) => reportDateIso(b.rep).localeCompare(reportDateIso(a.rep)));
@@ -440,6 +469,8 @@ export const ProfileReportsTab: React.FC<{
     setArchiveVersion((v) => v + 1);
     setArchiveMessage(removed ? 'Отчёт удалён из архива' : 'Не удалось удалить отчёт из архива');
   }, []);
+
+  const previewTemplate = preview ? resolveArchiveEntryTemplate(preview.rep, preview.src, preview.snapshot) : null;
 
   const handleClearArchive = useCallback(() => {
     const ok = clearReportArchive();
@@ -490,14 +521,16 @@ export const ProfileReportsTab: React.FC<{
               border: `1px solid ${view === t.id ? colors.primary : 'rgba(255,255,255,0.10)'}`,
               background:
                 view === t.id
-                  ? 'linear-gradient(135deg, rgba(52,211,153,0.28), rgba(52,211,153,0.10))'
+                  ? `linear-gradient(135deg, ${withAlpha(colors.primary, '47')}, ${withAlpha(colors.primary, '1a')})`
                   : 'rgba(255,255,255,0.04)',
               color: view === t.id ? '#fff' : 'rgba(255,255,255,0.65)',
               display: 'inline-flex',
               alignItems: 'center',
               gap: 7,
               boxShadow:
-                view === t.id ? '0 4px 16px rgba(52,211,153,0.25), inset 0 1px 0 rgba(255,255,255,0.12)' : 'none',
+                view === t.id
+                  ? `0 4px 16px ${withAlpha(colors.primary, '40')}, inset 0 1px 0 rgba(255,255,255,0.12)`
+                  : 'none',
             }}
           >
             <span
@@ -918,7 +951,7 @@ export const ProfileReportsTab: React.FC<{
               style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}
             >
               {filteredArchiveEntries.map((entry) => {
-                const { src, rep, key, dateLabel, hasSnapshot } = entry;
+                const { src, rep, key, dateLabel, hasSnapshot, template, templateLabel } = entry;
                 const confirmingThis =
                   pendingDelete?.key === key && reportEntryIdentity(pendingDelete.rep) === reportEntryIdentity(rep);
                 return (
@@ -997,7 +1030,37 @@ export const ProfileReportsTab: React.FC<{
                             minHeight: 56,
                           }}
                         >
-                          <div style={{ color: '#fff', fontWeight: 800, fontSize: 12.5 }}>{src.label}</div>
+                          <div
+                            style={{
+                              color: '#fff',
+                              fontWeight: 800,
+                              fontSize: 12.5,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 6,
+                              flexWrap: 'wrap',
+                            }}
+                          >
+                            <span>{src.label}</span>
+                            {templateLabel && template && (
+                              <span
+                                className="profile-report-template-badge"
+                                data-report-template={template}
+                                style={{
+                                  fontSize: 9.5,
+                                  fontWeight: 700,
+                                  padding: '1px 7px',
+                                  borderRadius: 999,
+                                  background: 'rgba(255,255,255,0.08)',
+                                  border: '1px solid rgba(255,255,255,0.16)',
+                                  color: 'rgba(255,255,255,0.75)',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {templateLabel}
+                              </span>
+                            )}
+                          </div>
                           <div
                             style={{
                               color: 'rgba(255,255,255,0.55)',
@@ -1087,8 +1150,13 @@ export const ProfileReportsTab: React.FC<{
                   {preview.snapshot.title || preview.src.label}
                 </div>
                 <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: 11.5, marginTop: 4 }}>
-                  {[preview.snapshot.period, formatReportDate(preview.rep)].filter(Boolean).join(' · ') ||
-                    preview.src.label}
+                  {[
+                    previewTemplate ? reportTemplateLabel(previewTemplate) : '',
+                    preview.snapshot.period,
+                    formatReportDate(preview.rep),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || preview.src.label}
                 </div>
               </div>
             </div>

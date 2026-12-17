@@ -22,10 +22,17 @@ import { readCoachReminderSettings } from '../engines/coach/coach-reminders.engi
 
 export const NOTIFY_PREFS_KEY = 'he_notify_prefs_v1';
 export const NOTIFY_DUE_IDS_KEY = 'he_notify_due_ids_v1';
+/** Отслеживаемые напоминания силового плана (`he_ss_reminder_ids_v1`, канал 640000+). */
+export const SS_REMINDER_IDS_KEY = 'he_ss_reminder_ids_v1';
+const SS_REMINDER_ID_BASE = 640_000;
+const SS_REMINDER_ID_END = 640_200;
 /** База id разовых напоминаний о заметках/задачах (не пересекается с 41000/42000/730000). */
 export const NOTIFY_DUE_ID_BASE = 690_000;
 /** Время напоминания о заметках со сроком по умолчанию (локальное). */
 export const DEFAULT_NOTE_REMINDER_TIME = '09:00';
+/** Границы тихих часов по умолчанию (локальное время): 22:00–08:00. */
+export const DEFAULT_QUIET_START = '22:00';
+export const DEFAULT_QUIET_END = '08:00';
 
 export interface FeatureNotifyPrefs {
   version: 1;
@@ -35,17 +42,40 @@ export interface FeatureNotifyPrefs {
   tasks: boolean;
   /** Время напоминания о заметках со сроком, `HH:MM` (по умолчанию 09:00). */
   noteTime?: string;
+  /** Тихие часы: переносить напоминания заметок/задач, попавшие в интервал. */
+  quietEnabled?: boolean;
+  /** Начало тихих часов, `HH:MM` (по умолчанию 22:00). */
+  quietStart?: string;
+  /** Конец тихих часов, `HH:MM` (по умолчанию 08:00). */
+  quietEnd?: string;
+}
+
+function normalizeHm(value: unknown, fallback: string): string {
+  const hm = parseHm(value);
+  if (!hm) return fallback;
+  return `${String(hm.hour).padStart(2, '0')}:${String(hm.minute).padStart(2, '0')}`;
 }
 
 /** `HH:MM` из пользовательского ввода/хранилища; битое значение → 09:00. */
 export function normalizeNoteReminderTime(value: unknown): string {
-  const hm = parseHm(value);
-  if (!hm) return DEFAULT_NOTE_REMINDER_TIME;
-  return `${String(hm.hour).padStart(2, '0')}:${String(hm.minute).padStart(2, '0')}`;
+  return normalizeHm(value, DEFAULT_NOTE_REMINDER_TIME);
+}
+
+/** `HH:MM` границы тихих часов; битое значение → fallback (22:00 / 08:00). */
+export function normalizeQuietTime(value: unknown, fallback: string = DEFAULT_QUIET_START): string {
+  return normalizeHm(value, fallback);
 }
 
 export function emptyFeatureNotifyPrefs(): FeatureNotifyPrefs {
-  return { version: 1, notes: false, tasks: false, noteTime: DEFAULT_NOTE_REMINDER_TIME };
+  return {
+    version: 1,
+    notes: false,
+    tasks: false,
+    noteTime: DEFAULT_NOTE_REMINDER_TIME,
+    quietEnabled: false,
+    quietStart: DEFAULT_QUIET_START,
+    quietEnd: DEFAULT_QUIET_END,
+  };
 }
 
 export function loadFeatureNotifyPrefs(): FeatureNotifyPrefs {
@@ -59,6 +89,9 @@ export function loadFeatureNotifyPrefs(): FeatureNotifyPrefs {
       notes: p.notes === true,
       tasks: p.tasks === true,
       noteTime: normalizeNoteReminderTime(p.noteTime),
+      quietEnabled: p.quietEnabled === true,
+      quietStart: normalizeQuietTime(p.quietStart, DEFAULT_QUIET_START),
+      quietEnd: normalizeQuietTime(p.quietEnd, DEFAULT_QUIET_END),
     };
   } catch {
     return emptyFeatureNotifyPrefs();
@@ -71,6 +104,9 @@ export function saveFeatureNotifyPrefs(p: FeatureNotifyPrefs): FeatureNotifyPref
     notes: p.notes === true,
     tasks: p.tasks === true,
     noteTime: normalizeNoteReminderTime(p.noteTime),
+    quietEnabled: p.quietEnabled === true,
+    quietStart: normalizeQuietTime(p.quietStart, DEFAULT_QUIET_START),
+    quietEnd: normalizeQuietTime(p.quietEnd, DEFAULT_QUIET_END),
   };
   try {
     if (typeof localStorage !== 'undefined') localStorage.setItem(NOTIFY_PREFS_KEY, JSON.stringify(next));
@@ -246,8 +282,15 @@ export interface PlanDueOptions {
   tasks?: readonly DueTaskLike[];
   /** Время напоминания о заметках, `HH:MM` (по умолчанию 09:00). */
   noteTime?: string;
+  /** Тихие часы: переносить срабатывания заметок/задач на конец интервала. */
+  quietEnabled?: boolean;
+  quietStart?: string;
+  quietEnd?: string;
   limit?: number;
 }
+
+/** Настройки тихих часов (подмножество `FeatureNotifyPrefs`). */
+export type QuietHoursPrefs = Pick<FeatureNotifyPrefs, 'quietEnabled' | 'quietStart' | 'quietEnd'>;
 
 const TIME_RE = /^(\d{1,2}):(\d{2})$/;
 
@@ -269,9 +312,63 @@ function parseHm(v: unknown): { hour: number; minute: number } | null {
 }
 
 /**
+ * Перенос времени из тихих часов на их окончание (локальное время).
+ *
+ *  • ночной интервал (`start > end`, напр. 22:00–08:00): вечерняя часть → конец
+ *    интервала на следующий день, утренняя → в этот же день;
+ *  • дневной интервал (`start < end`, напр. 13:00–15:00): → конец в этот же день;
+ *  • ровно в `end` уже не тихо; `start === end` — пустой интервал, без переноса;
+ *  • выключено/битые значения — время не меняется;
+ *  • результат никогда не окажется в прошлом относительно `now` (при необходимости
+ *    переносится на следующие сутки на то же локальное время окончания).
+ */
+export function shiftTimeOutOfQuietHours(
+  atMs: number,
+  prefs: QuietHoursPrefs | null | undefined,
+  now?: number,
+): number {
+  if (!Number.isFinite(atMs) || !prefs || prefs.quietEnabled !== true) return atMs;
+  const start = parseHm(prefs.quietStart ?? DEFAULT_QUIET_START);
+  const end = parseHm(prefs.quietEnd ?? DEFAULT_QUIET_END);
+  if (!start || !end) return atMs;
+  const startMin = start.hour * 60 + start.minute;
+  const endMin = end.hour * 60 + end.minute;
+  if (startMin === endMin) return atMs;
+
+  const at = new Date(atMs);
+  if (!Number.isFinite(at.getTime())) return atMs;
+  const curMs = (at.getHours() * 60 + at.getMinutes()) * 60_000 + at.getSeconds() * 1000 + at.getMilliseconds();
+  const startMs = startMin * 60_000;
+  const endMs = endMin * 60_000;
+  const overnight = startMin > endMin;
+  const inQuiet = overnight ? curMs >= startMs || curMs < endMs : curMs >= startMs && curMs < endMs;
+  if (!inQuiet) return atMs;
+
+  const endDate = new Date(at.getFullYear(), at.getMonth(), at.getDate(), end.hour, end.minute, 0, 0);
+  // Ночной интервал: вечер (>= start) переносится на следующее утро.
+  if (overnight && curMs >= startMs) endDate.setDate(endDate.getDate() + 1);
+  let shifted = endDate.getTime();
+  if (!Number.isFinite(shifted)) return atMs;
+  const nowMs = typeof now === 'number' && Number.isFinite(now) ? now : Date.now();
+  // Не планируем в прошлое: если конец тихих часов уже прошёл — следующие сутки
+  // на то же локальное время (шагаем по календарным дням, чтобы пережить DST).
+  if (shifted <= nowMs) {
+    const approxDays = Math.max(1, Math.floor((nowMs - shifted) / 86_400_000));
+    endDate.setDate(endDate.getDate() + approxDays);
+    shifted = endDate.getTime();
+    while (shifted <= nowMs) {
+      endDate.setDate(endDate.getDate() + 1);
+      shifted = endDate.getTime();
+    }
+  }
+  return shifted;
+}
+
+/**
  * Чистое планирование ближайших напоминаний.
  *  • заметка: срок — дата (`YYYY-MM-DD`), напоминание в `noteTime` (по умолчанию 09:00) по местному времени;
  *  • задача: дата + `reminder` (или `time`), выполненные и без времени пропускаются;
+ *  • срабатывания, попавшие в тихие часы, переносятся на время их окончания;
  *  • прошедшие моменты не планируются (не «догоняем» пользователя пачкой).
  */
 export function planDueNotifications(opts: PlanDueOptions): PlannedDueNotification[] {
@@ -279,14 +376,22 @@ export function planDueNotifications(opts: PlanDueOptions): PlannedDueNotificati
   const limit = Math.max(0, Math.min(200, opts.limit ?? 60));
   const out: PlannedDueNotification[] = [];
   const noteTime = parseHm(opts.noteTime) ?? { hour: 9, minute: 0 };
+  const quiet: QuietHoursPrefs = {
+    quietEnabled: opts.quietEnabled === true,
+    quietStart: opts.quietStart,
+    quietEnd: opts.quietEnd,
+  };
+  const shift = (rawAtMs: number): number => shiftTimeOutOfQuietHours(rawAtMs, quiet, now);
 
   if (opts.notesEnabled && Array.isArray(opts.notes)) {
     for (const n of opts.notes) {
       if (!n || !n.id || n.deletedAt) continue;
       const due = typeof n.dueAt === 'string' ? n.dueAt.slice(0, 10) : '';
       if (!due) continue;
-      const atMs = localDateTimeMs(due, noteTime.hour, noteTime.minute);
-      if (atMs == null || atMs <= now) continue;
+      const rawAtMs = localDateTimeMs(due, noteTime.hour, noteTime.minute);
+      if (rawAtMs == null || rawAtMs <= now) continue;
+      const atMs = shift(rawAtMs);
+      if (atMs <= now) continue;
       const title = (n.title || '').trim() || 'Заметка со сроком';
       out.push({
         key: `note:${n.id}:${atMs}`,
@@ -305,8 +410,10 @@ export function planDueNotifications(opts: PlanDueOptions): PlannedDueNotificati
       if (!date) continue;
       const hm = parseHm(t.reminder) || parseHm(t.time);
       if (!hm) continue;
-      const atMs = localDateTimeMs(date, hm.hour, hm.minute);
-      if (atMs == null || atMs <= now) continue;
+      const rawAtMs = localDateTimeMs(date, hm.hour, hm.minute);
+      if (rawAtMs == null || rawAtMs <= now) continue;
+      const atMs = shift(rawAtMs);
+      if (atMs <= now) continue;
       const title = (t.title || '').trim() || 'Задача';
       out.push({
         key: `task:${t.id}:${atMs}`,
@@ -563,6 +670,9 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
     notes,
     tasks,
     noteTime: prefs.noteTime,
+    quietEnabled: prefs.quietEnabled === true,
+    quietStart: prefs.quietStart,
+    quietEnd: prefs.quietEnd,
   });
 
   if (cap.platform === 'native') {
@@ -658,13 +768,50 @@ export const COACH_REMINDER_IDS: readonly number[] = Array.from({ length: 50 }, 
 /** Таймер отдыха между подходами (SessionPlayer). */
 export const REST_TIMER_NOTIFICATION_ID = 8801;
 
+function normalizeSSReminderIds(arr: unknown): number[] {
+  if (!Array.isArray(arr)) return [];
+  return Array.from(
+    new Set(
+      arr.filter(
+        (x): x is number =>
+          typeof x === 'number' && Number.isInteger(x) && x >= SS_REMINDER_ID_BASE && x < SS_REMINDER_ID_END,
+      ),
+    ),
+  );
+}
+
+function readSSReminderIds(): number[] {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SS_REMINDER_IDS_KEY) : null;
+    if (!raw) return [];
+    return normalizeSSReminderIds(JSON.parse(raw) as unknown);
+  } catch {
+    return [];
+  }
+}
+
+function clearSSReminderIds(): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(SS_REMINDER_IDS_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 /**
  * Мастер-переключатель «Уведомления» выключен: снимаем ВСЕ диапазоны —
  * взвешивание/еда/тренировка (42000+), инъекции курса (41000+), напоминания
- * тренера (730000+), таймер отдыха (8801) и разовые заметки/задачи (690000+,
- * tracked ids), а также гасим сохранённую настройку напоминаний тренера.
+ * тренера (730000+), таймер отдыха (8801), напоминания силового плана (640000+,
+ * tracked ids) и разовые заметки/задачи (690000+, tracked ids), а также гасим
+ * сохранённую настройку напоминаний тренера.
+ * trackedDueOverride/trackedSSOverride — id, уже убранные из хранилища вызывающим
+ * кодом (например, «Очистить дневники» удаляет ключи синхронно), чтобы всё равно
+ * их отменить.
  */
-export async function cancelAllUserNotifications(trackedDueOverride?: number[]): Promise<void> {
+export async function cancelAllUserNotifications(
+  trackedDueOverride?: number[],
+  trackedSSOverride?: number[],
+): Promise<void> {
   const myEpoch = ++dueSyncEpoch;
   let paramsIds: number[] = [];
   try {
@@ -673,7 +820,9 @@ export async function cancelAllUserNotifications(trackedDueOverride?: number[]):
   } catch {
     paramsIds = [];
   }
-  const ids = [...paramsIds, ...PHARMA_REMINDER_IDS, ...COACH_REMINDER_IDS, REST_TIMER_NOTIFICATION_ID];
+  const ssIds =
+    trackedSSOverride && trackedSSOverride.length > 0 ? normalizeSSReminderIds(trackedSSOverride) : readSSReminderIds();
+  const ids = [...paramsIds, ...PHARMA_REMINDER_IDS, ...COACH_REMINDER_IDS, REST_TIMER_NOTIFICATION_ID, ...ssIds];
   try {
     const bridge = await import('./native-bridge');
     await bridge.cancelScheduledReminders(ids);
@@ -689,5 +838,8 @@ export async function cancelAllUserNotifications(trackedDueOverride?: number[]):
     /* ignore */
   }
   await cancelDueNotifications(trackedDueOverride, myEpoch);
-  if (dueSyncEpoch === myEpoch) writeTrackedIds([]);
+  if (dueSyncEpoch === myEpoch) {
+    writeTrackedIds([]);
+    clearSSReminderIds();
+  }
 }

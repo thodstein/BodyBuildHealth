@@ -10,6 +10,8 @@
  */
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { ProfileHero } from './ProfileHero';
+import { ProfileSearchOverlay } from './ProfileSearchOverlay';
+import { PROFILE_SEARCH_EVENT, type ProfileSearchDiaryView } from './profile-search-index';
 // Вкладки грузятся по требованию: на первом входе профиль показывает только
 // hero-плитки, а вкладки весят больше мегабайта (дневники, отчёты).
 // См. docs/UI-PERF-PASS-2026-11.md.
@@ -132,6 +134,9 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
     undefined,
   );
   const [undoAvailable, setUndoAvailable] = useState(false);
+  // Переход из глобального поиска в тот же дневник/архив повторно должен
+  // переоткрывать нужный слой, даже если initialView не изменился.
+  const [searchJumpNonce, setSearchJumpNonce] = useState(0);
   const consumedSubRef = useRef('');
   const tabRef = useRef<Tab | null>(null);
   tabRef.current = tab;
@@ -150,6 +155,22 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
     if (next !== 'diaries') setDiaryInitialView(undefined);
     if (next !== 'reports') setReportsInitialView(undefined);
     if (next !== 'settings') setSettingsSection(undefined);
+  };
+
+  const openDiaryFromSearch = (view: ProfileSearchDiaryView) => {
+    setSettingsSection(undefined);
+    setReportsInitialView(undefined);
+    setDiaryInitialView(view);
+    setSearchJumpNonce((n) => n + 1);
+    setTab('diaries');
+  };
+
+  const openReportsArchiveFromSearch = () => {
+    setSettingsSection(undefined);
+    setDiaryInitialView(undefined);
+    setReportsInitialView('archive');
+    setSearchJumpNonce((n) => n + 1);
+    setTab('reports');
   };
 
   // Deep-link из App: открываем конкретную вкладку/подраздел один раз
@@ -218,8 +239,21 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
     });
   }, []);
 
+  const searchOverlay = (
+    <ProfileSearchOverlay
+      onNavigate={onNavigate}
+      onOpenDiary={openDiaryFromSearch}
+      onOpenReportsArchive={openReportsArchiveFromSearch}
+    />
+  );
+
   if (tab === null) {
-    return <ProfileHero onSelectTab={selectTab} onNavigate={onNavigate} />;
+    return (
+      <>
+        <ProfileHero onSelectTab={selectTab} onNavigate={onNavigate} />
+        {searchOverlay}
+      </>
+    );
   }
 
   const meta = TAB_META[tab];
@@ -311,6 +345,36 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
             {tab === 'reports' ? 'ОТЧЁТЫ И АРХИВ' : 'АВТО-СОХРАНЕНИЕ ВКЛЮЧЕНО'}
           </div>
         </div>
+        <button
+          type="button"
+          className="pf-head-search"
+          data-profile-search-open="head"
+          onClick={() => {
+            try {
+              window.dispatchEvent(new CustomEvent(PROFILE_SEARCH_EVENT));
+            } catch {
+              /* среда без CustomEvent */
+            }
+          }}
+          aria-label="Поиск по профилю"
+          title="Поиск по профилю"
+          style={{
+            padding: 0,
+            cursor: 'pointer',
+            color: '#fff',
+            border: '1px solid rgba(255,255,255,0.12)',
+            background: 'rgba(255,255,255,0.06)',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            minHeight: 44,
+            minWidth: 44,
+            borderRadius: 13,
+            flexShrink: 0,
+          }}
+        >
+          <NativeIcon name="search" size={18} />
+        </button>
         <UndoButton undoAvailable={undoAvailable} setUndoAvailable={setUndoAvailable} />
       </div>
       {/* Поднавигация по разделам профиля — без возврата в hero */}
@@ -383,7 +447,8 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
           scrollbarWidth: 'thin',
           scrollbarColor: `${colors.border} transparent`,
           WebkitOverflowScrolling: 'touch',
-          background: 'radial-gradient(120% 40% at 50% 0%, rgba(52,211,153,0.06), transparent 70%)',
+          background:
+            'radial-gradient(120% 40% at 50% 0%, rgba(var(--profile-accent-rgb, 52, 211, 153), 0.06), transparent 70%)',
         }}
       >
         <Suspense
@@ -416,7 +481,11 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
           )}
           {tab === 'diaries' && (
             <ProfileErrorBoundary key="diaries" tabName="Дневники">
-              <ProfileDiariesTab onNavigate={onNavigate} initialView={diaryInitialView || 'diary'} />
+              <ProfileDiariesTab
+                key={`diaries-search-${searchJumpNonce}`}
+                onNavigate={onNavigate}
+                initialView={diaryInitialView || 'diary'}
+              />
             </ProfileErrorBoundary>
           )}
           {tab === 'settings' && (
@@ -426,11 +495,16 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
           )}
           {tab === 'reports' && (
             <ProfileErrorBoundary key="reports" tabName="Отчёты">
-              <ProfileReportsTab onNavigate={onNavigate} initialView={reportsInitialView} />
+              <ProfileReportsTab
+                key={`reports-search-${searchJumpNonce}`}
+                onNavigate={onNavigate}
+                initialView={reportsInitialView}
+              />
             </ProfileErrorBoundary>
           )}
         </Suspense>
       </div>
+      {searchOverlay}
     </div>
   );
 };

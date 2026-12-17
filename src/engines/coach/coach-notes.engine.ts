@@ -859,3 +859,229 @@ export function purgeCoachTrash(store: CoachNotesStore): CoachNotesStore {
 export function countNotesForAthlete(store: CoachNotesStore, athleteId: string): number {
   return store.items.filter((n) => n.athleteId === athleteId && !isCoachNoteDeleted(n)).length;
 }
+
+/* ------------------------------------------------------------------ */
+/* Экспорт/импорт заметок (JSON и Markdown)                            */
+/* ------------------------------------------------------------------ */
+
+export const COACH_NOTES_EXPORT_VERSION = 1 as const;
+
+export interface CoachNotesExportFile {
+  version: typeof COACH_NOTES_EXPORT_VERSION;
+  exportedAt: string;
+  items: CoachNote[];
+}
+
+/**
+ * JSON-снимок живых заметок (корзина не экспортируется). Вложения — только
+ * метаданные: байты фото/аудио лежат в IndexedDB и в JSON не попадают.
+ */
+export function buildNotesExportJson(store: CoachNotesStore, exportedAt: Date = new Date()): string {
+  const items = store.items
+    .filter((n) => !isCoachNoteDeleted(n))
+    .map((n) => ({
+      ...n,
+      checklist: normalizeChecklist(n.checklist),
+      tags: noteTags(n),
+      attachments: noteAttachments(n).map((a) => ({ ...a })),
+    }));
+  const file: CoachNotesExportFile = {
+    version: COACH_NOTES_EXPORT_VERSION,
+    exportedAt: exportedAt.toISOString(),
+    items,
+  };
+  return JSON.stringify(file, null, 2);
+}
+
+/** Экранирование markdown-разметки в заголовке/тегах/пунктах чек-листа. */
+const escapeMdInline = (raw: string): string => raw.replace(/([\\`*_{}[\]<>#|])/g, '\\$1');
+
+/**
+ * Markdown-версия заметок для чтения/печати: заголовок `# Заметки`, затем
+ * каждая живая заметка с метаданными (атлет, закрепление, теги, срок,
+ * приоритет), чек-листом и текстом. Текст заметки не переписывается — только
+ * inline-разметка заголовка/чек-листа экранируется, чтобы не ломать структуру.
+ */
+export function buildNotesMarkdown(
+  store: CoachNotesStore,
+  opts: { athleteName?: (id: string) => string } = {},
+): string {
+  const live = sortCoachNotes(
+    store.items.filter((n) => !isCoachNoteDeleted(n)),
+    'updated',
+  );
+  const lines: string[] = ['# Заметки', ''];
+  if (live.length === 0) {
+    lines.push('_Заметок пока нет._', '');
+    return lines.join('\n');
+  }
+  for (const n of live) {
+    const title = n.title || n.body.split('\n')[0].trim().slice(0, 80) || 'Заметка';
+    lines.push(`## ${escapeMdInline(title)}`, '');
+    const meta: string[] = [];
+    if (n.athleteId) {
+      const name = opts.athleteName?.(n.athleteId) || n.athleteId;
+      meta.push(`Атлет: ${escapeMdInline(name)}`);
+    }
+    if (n.pinned) meta.push('Закреплена');
+    const tags = noteTags(n);
+    if (tags.length > 0) meta.push(`Теги: ${tags.map((t) => `#${escapeMdInline(t)}`).join(' ')}`);
+    if (n.dueAt) meta.push(`Срок: ${n.dueAt}`);
+    if (n.priority === 'high') meta.push('Приоритет: высокий');
+    else if (n.priority === 'low') meta.push('Приоритет: низкий');
+    if (meta.length > 0) lines.push(meta.join(' · '), '');
+    const checklist = normalizeChecklist(n.checklist);
+    if (checklist.length > 0) {
+      for (const c of checklist) lines.push(`- [${c.done ? 'x' : ' '}] ${escapeMdInline(c.text)}`);
+      lines.push('');
+    }
+    const body = n.body.trim();
+    if (body) lines.push(body, '');
+    const atts = noteAttachments(n);
+    if (atts.length > 0) {
+      const list = atts
+        .map((a) => `${a.kind === 'photo' ? 'фото' : 'аудио'}${a.name ? ` «${a.name}»` : ''} (${a.size} Б)`)
+        .join(', ');
+      lines.push(`Вложения (файлы не входят в Markdown): ${list}`, '');
+    }
+  }
+  return `${lines.join('\n').trimEnd()}\n`;
+}
+
+export type NotesImportResult =
+  { ok: true; items: CoachNote[]; skipped: number; attachmentsDropped: number } | { ok: false; error: string };
+
+/**
+ * Разбор и проверка JSON-экспорта заметок. Вложения из файла не
+ * восстанавливаются (байтов в JSON нет) — метаданные снимаются, а число таких
+ * заметок возвращается в `attachmentsDropped`, чтобы UI сказал об этом честно.
+ */
+export function parseNotesImport(text: string): NotesImportResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(String(text ?? '')) as unknown;
+  } catch {
+    return { ok: false, error: 'Это не JSON-файл заметок — проверьте, что выбран экспорт заметок.' };
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { ok: false, error: 'Файл не похож на экспорт заметок профиля.' };
+  }
+  const obj = parsed as Record<string, unknown>;
+  if (obj.version !== COACH_NOTES_EXPORT_VERSION) {
+    return {
+      ok: false,
+      error:
+        obj.version === undefined
+          ? 'В файле нет версии формата — это не экспорт заметок.'
+          : `Неподдерживаемая версия файла заметок: ${String(obj.version)}.`,
+    };
+  }
+  if (!Array.isArray(obj.items)) {
+    return { ok: false, error: 'В файле нет списка заметок.' };
+  }
+  if (obj.items.length === 0) {
+    return { ok: false, error: 'В файле нет заметок для импорта.' };
+  }
+  const normalized = parseCoachNotes(JSON.stringify({ version: 1, items: obj.items })).items;
+  if (normalized.length === 0) {
+    return { ok: false, error: 'В файле нет корректных заметок: проверьте поля id, заголовка и текста.' };
+  }
+  let attachmentsDropped = 0;
+  const items = normalized.map((n) => {
+    if (noteAttachments(n).length > 0) attachmentsDropped += 1;
+    const { attachments: _dropped, ...rest } = n;
+    return rest as CoachNote;
+  });
+  return { ok: true, items, skipped: Math.max(0, obj.items.length - normalized.length), attachmentsDropped };
+}
+
+/**
+ * Семантический отпечаток заметки для импорта: без id и служебных
+ * createdAt/updatedAt/вложений. Повторный импорт того же файла не плодит копии,
+ * даже если id пришлось сменить.
+ */
+function noteImportFingerprint(n: CoachNote): string {
+  return JSON.stringify([
+    n.title,
+    n.body,
+    n.athleteId ?? null,
+    n.week ?? null,
+    n.pinned === true,
+    n.dueAt ?? null,
+    n.priority ?? 'normal',
+    normalizeChecklist(n.checklist),
+    noteTags(n),
+  ]);
+}
+
+export interface NotesMergeResult {
+  store: CoachNotesStore;
+  added: number;
+  renamed: number;
+  /** Та же заметка уже была (по id или содержимому) — не дублируем. */
+  duplicates: number;
+  /** Не влезли в лимит живых заметок/корзины. */
+  dropped: number;
+}
+
+/**
+ * Безопасное слияние импортированных заметок с текущими: существующие не
+ * заменяются, заметка с тем же содержимым — дубликат (пропускается) независимо
+ * от id, совпадающий id с другим содержимым получает новый уникальный id,
+ * лимиты `COACH_NOTES_MAX` для живых и корзины соблюдаются. Вход не мутируется.
+ */
+export function mergeCoachNotesImport(current: CoachNotesStore, incoming: readonly CoachNote[]): NotesMergeResult {
+  const items: CoachNote[] = [...current.items];
+  const byId = new Map(current.items.map((n) => [n.id, n]));
+  const used = new Set(byId.keys());
+  const fingerprints = new Set(current.items.map(noteImportFingerprint));
+  let live = countLiveCoachNotes(current);
+  let trash = current.items.length - live;
+  let added = 0;
+  let renamed = 0;
+  let duplicates = 0;
+  let dropped = 0;
+  for (const raw of incoming) {
+    const fp = noteImportFingerprint(raw);
+    // Дубликат по содержимому пропускаем независимо от id: иначе тот же текст
+    // из файла с другими id плодил бы копии. Совпадающий id с тем же
+    // содержимым тоже попадает сюда (его отпечаток уже в множестве).
+    if (fingerprints.has(fp)) {
+      duplicates += 1;
+      continue;
+    }
+    const deleted = isCoachNoteDeleted(raw);
+    if (deleted ? trash >= COACH_NOTES_MAX : live >= COACH_NOTES_MAX) {
+      dropped += 1;
+      continue;
+    }
+    const existing = byId.get(raw.id);
+    let note: CoachNote = {
+      ...raw,
+      checklist: normalizeChecklist(raw.checklist),
+      tags: noteTags(raw),
+    };
+    if (existing) {
+      const base = note.id.slice(0, 70);
+      let nextId = `${base}_imp`;
+      let n = 2;
+      while (used.has(nextId)) nextId = `${base}_imp${n++}`;
+      note = { ...note, id: nextId };
+      renamed += 1;
+    }
+    used.add(note.id);
+    byId.set(note.id, note);
+    fingerprints.add(fp);
+    items.push(note);
+    if (deleted) trash += 1;
+    else live += 1;
+    added += 1;
+  }
+  return {
+    store: added > 0 ? { version: 1, items } : current,
+    added,
+    renamed,
+    duplicates,
+    dropped,
+  };
+}

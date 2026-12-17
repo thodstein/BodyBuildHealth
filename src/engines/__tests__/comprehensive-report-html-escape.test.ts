@@ -301,4 +301,36 @@ describe('comprehensive-report-html: экранирование динамиче
     expect(out).toContain('[INFO&lt;SCRIPT&gt;ALERT(1)&lt;/SCRIPT&gt;]');
     expect(out).toContain('—');
   });
+
+  it('печатает блоки безопасности (дефициты, конфликты) и прямой pedRisk без раздела ped_risk', () => {
+    const withSafety = makeReport();
+    // В фикстуре нет раздела ped_risk — блок риска всё равно обязан печататься.
+    expect(withSafety.sections.some((s) => s.id === 'ped_risk')).toBe(false);
+    withSafety.support.depletionWarnings = [
+      { depleter: 'Тестостерон', depleted: 'Магний', recommendation: 'Добавить магний' },
+      { depleter: SCRIPT, depleted: IMG, recommendation: `приём ${SCRIPT}` },
+    ];
+    withSafety.support.conflicts = [
+      { a: 'Цинк', b: 'Медь', effect: 'Конкуренция', severity: 'средний', advice: 'Разнести приём' },
+      { a: SCRIPT, b: IMG, effect: `эффект ${SCRIPT}`, severity: SCRIPT, advice: IMG },
+    ];
+    const out = generateComprehensiveReportHTML(withSafety);
+    expect(out).not.toContain('<script');
+    expect(out).not.toContain('<img src=x');
+    expect(out).toContain('⚠ Предупреждения по дефицитам');
+    expect(out).toContain('Тестостерон → Магний');
+    expect(out).toContain('Добавить магний');
+    expect(out).toContain('⚠ Конфликты поддержки');
+    expect(out).toContain('Цинк + Медь');
+    expect(out).toContain('Конкуренция');
+    expect(out).toContain('средний');
+    expect(out).toContain('Разнести приём');
+    expect(out).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(out).toContain('Риск-оценка PED');
+    expect(out).toContain('PED риск');
+    expect(out).toContain('Риск до поддержки');
+    expect(out).toContain('500 баллов');
+    expect(out).toContain('300 баллов');
+    expect(out).toContain('Активные БАД');
+  });
 });

@@ -11,7 +11,7 @@ import {
   getFreshInstallSettings,
 } from '../../../core/profile-manager';
 import type { UnifiedSettings } from '../../../core/types';
-import { AccordionSection, FieldRow, PopupValueEditor, colors } from './ui';
+import { AccordionSection, FieldRow, PopupValueEditor, colors, withAlpha } from './ui';
 import { NativeIcon } from '../../native/NativeIcons';
 import { isNativeApp } from '../../../core/app-platform';
 import { ruCount, RU_ENTRIES, RU_SETTINGS } from '../../../engines/ru-plural';
@@ -418,6 +418,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
       // cancelAllUserNotifications вызывается асинхронно уже после чистки
       // localStorage, поэтому без этого отмена не узнала бы, что снимать.
       let trackedDue: number[] = [];
+      let trackedSS: number[] = [];
       try {
         const raw = localStorage.getItem('he_notify_due_ids_v1');
         const arr = raw ? (JSON.parse(raw) as unknown) : [];
@@ -426,6 +427,19 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
         }
       } catch {
         trackedDue = [];
+      }
+      // Напоминания силового плана (640000+): ключ удаляется в цикле ниже,
+      // поэтому id забираем заранее — иначе отменить их будет уже нечем.
+      try {
+        const raw = localStorage.getItem('he_ss_reminder_ids_v1');
+        const arr = raw ? (JSON.parse(raw) as unknown) : [];
+        if (Array.isArray(arr)) {
+          trackedSS = arr.filter(
+            (x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 640000 && x < 640200,
+          );
+        }
+      } catch {
+        trackedSS = [];
       }
       const DIARY_KEYS = [
         'he_weight_log',
@@ -454,6 +468,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
         'he_weight_log_archive',
         'he_notify_prefs_v1',
         'he_notify_due_ids_v1',
+        'he_ss_reminder_ids_v1',
       ];
       for (const k of DIARY_KEYS) localStorage.removeItem(k);
       // he_wd_* — настройки/состояние дневника веса (колонки, единицы).
@@ -479,7 +494,8 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
       let notifyFailed = false;
       try {
         const mod = await import('../../../core/notifications');
-        await mod.cancelAllUserNotifications(trackedDue);
+        if (trackedSS.length > 0) await mod.cancelAllUserNotifications(trackedDue, trackedSS);
+        else await mod.cancelAllUserNotifications(trackedDue);
       } catch {
         notifyFailed = true;
       }
@@ -559,9 +575,9 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             style={{
               ...btnStyle,
               opacity: busy ? 0.6 : 1,
-              borderColor: 'rgba(52,211,153,0.4)',
+              borderColor: withAlpha(colors.primary, '66'),
               color: '#fff',
-              background: 'linear-gradient(135deg, rgba(52,211,153,0.22), rgba(52,211,153,0.07))',
+              background: `linear-gradient(135deg, ${withAlpha(colors.primary, '38')}, ${withAlpha(colors.primary, '12')})`,
             }}
           >
             <span
@@ -572,8 +588,8 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
                 borderRadius: 10,
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: 'rgba(52,211,153,0.18)',
-                border: '1px solid rgba(52,211,153,0.35)',
+                background: withAlpha(colors.primary, '2e'),
+                border: `1px solid ${withAlpha(colors.primary, '59')}`,
                 flexShrink: 0,
               }}
             >

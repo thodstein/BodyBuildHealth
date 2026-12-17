@@ -15,12 +15,19 @@ import { NativeFab } from '../native/NativeFab';
 import { toastStore } from '../../core/toast';
 
 describe('NativeFab: отказ очереди воды', () => {
-  afterEach(() => {
+  afterEach(async () => {
     cleanup();
     vi.restoreAllMocks();
+    delete (window as unknown as { Capacitor?: unknown }).Capacitor;
+    const { resetAppPlatformCache } = await import('../../core/app-platform');
+    resetAppPlatformCache();
   });
 
-  it('ok:false (-1) — ошибка, а не «вода добавлена»', async () => {
+  it('ok:false (-1) на APK — ошибка, а не «вода добавлена»', async () => {
+    // Путь очереди виджета — только нативный (APK); на web вода идёт в he_water_log.
+    (window as unknown as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true };
+    const { resetAppPlatformCache } = await import('../../core/app-platform');
+    resetAppPlatformCache();
     const success = vi.spyOn(toastStore, 'success').mockImplementation(() => {});
     const error = vi.spyOn(toastStore, 'error').mockImplementation(() => {});
     const { container } = render(<NativeFab />);

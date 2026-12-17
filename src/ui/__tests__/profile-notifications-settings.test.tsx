@@ -22,6 +22,9 @@ const nm = vi.hoisted(() => {
       notes: boolean;
       tasks: boolean;
       noteTime?: string;
+      quietEnabled?: boolean;
+      quietStart?: string;
+      quietEnd?: string;
     },
   };
   return {
@@ -32,12 +35,24 @@ const nm = vi.hoisted(() => {
     sendTestNotification: vi.fn(async () => true),
     syncDueNotifications: vi.fn(async () => ({ ...state.syncResult })),
     loadFeatureNotifyPrefs: vi.fn(() => ({ ...state.prefs })),
-    saveFeatureNotifyPrefs: vi.fn((p: { notes?: boolean; tasks?: boolean; noteTime?: string }) => {
-      const next: typeof state.prefs = { version: 1, notes: p?.notes === true, tasks: p?.tasks === true };
-      if (typeof p?.noteTime === 'string') next.noteTime = p.noteTime;
-      state.prefs = next;
-      return { ...state.prefs };
-    }),
+    saveFeatureNotifyPrefs: vi.fn(
+      (p: {
+        notes?: boolean;
+        tasks?: boolean;
+        noteTime?: string;
+        quietEnabled?: boolean;
+        quietStart?: string;
+        quietEnd?: string;
+      }) => {
+        const next: typeof state.prefs = { version: 1, notes: p?.notes === true, tasks: p?.tasks === true };
+        if (typeof p?.noteTime === 'string') next.noteTime = p.noteTime;
+        if (typeof p?.quietEnabled === 'boolean') next.quietEnabled = p.quietEnabled;
+        if (typeof p?.quietStart === 'string') next.quietStart = p.quietStart;
+        if (typeof p?.quietEnd === 'string') next.quietEnd = p.quietEnd;
+        state.prefs = next;
+        return { ...state.prefs };
+      },
+    ),
     isMasterNotificationsEnabled: vi.fn(() => false),
     cancelDueNotifications: vi.fn(async () => {}),
     cancelAllUserNotifications: vi.fn(async () => {
@@ -482,6 +497,162 @@ describe('заметки/задачи и тестовое уведомление
     await waitFor(() =>
       expect(screen.getByText(/задачи календаря напоминает «Неделя» тренера — дубли не создаются/i)).not.toBeNull(),
     );
+  });
+});
+
+describe('тихие часы и другие каналы', () => {
+  it('мастер ON: тихие часы включаются, время 44px сохраняется и пересобирает расписание', async () => {
+    seedProfile(true);
+    nm.state.prefs = {
+      version: 1,
+      notes: true,
+      tasks: false,
+      noteTime: '09:00',
+      quietEnabled: false,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    };
+    nm.state.syncResult = { scheduled: 1, platform: 'native', permission: 'granted' };
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    const quietSwitch = screen.getByRole('switch', { name: 'Тихие часы' });
+    expect(quietSwitch.getAttribute('aria-checked')).toBe('false');
+    expect(quietSwitch).not.toBeDisabled();
+    const start = screen.getByLabelText('Начало тихих часов') as HTMLInputElement;
+    const end = screen.getByLabelText('Конец тихих часов') as HTMLInputElement;
+    expect(start.type).toBe('time');
+    expect(end.type).toBe('time');
+    expect(start.value).toBe('22:00');
+    expect(end.value).toBe('08:00');
+    expect(start.style.minHeight).toBe('44px');
+    expect(end.style.minHeight).toBe('44px');
+
+    fireEvent.click(quietSwitch);
+    await waitFor(() =>
+      expect(nm.saveFeatureNotifyPrefs).toHaveBeenCalledWith({
+        version: 1,
+        notes: true,
+        tasks: false,
+        noteTime: '09:00',
+        quietEnabled: true,
+        quietStart: '22:00',
+        quietEnd: '08:00',
+      }),
+    );
+    await waitFor(() => expect(nm.syncDueNotifications).toHaveBeenCalled());
+    expect(screen.getByRole('switch', { name: 'Тихие часы' }).getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.change(screen.getByLabelText('Начало тихих часов'), { target: { value: '23:00' } });
+    await waitFor(() =>
+      expect(nm.saveFeatureNotifyPrefs).toHaveBeenLastCalledWith({
+        version: 1,
+        notes: true,
+        tasks: false,
+        noteTime: '09:00',
+        quietEnabled: true,
+        quietStart: '23:00',
+        quietEnd: '08:00',
+      }),
+    );
+    fireEvent.change(screen.getByLabelText('Конец тихих часов'), { target: { value: '07:30' } });
+    await waitFor(() =>
+      expect(nm.saveFeatureNotifyPrefs).toHaveBeenLastCalledWith({
+        version: 1,
+        notes: true,
+        tasks: false,
+        noteTime: '09:00',
+        quietEnabled: true,
+        quietStart: '23:00',
+        quietEnd: '07:30',
+      }),
+    );
+    expect((screen.getByLabelText('Начало тихих часов') as HTMLInputElement).value).toBe('23:00');
+    expect((screen.getByLabelText('Конец тихих часов') as HTMLInputElement).value).toBe('07:30');
+    expect(nm.syncDueNotifications.mock.calls.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('мастер OFF: тихие часы видны, но переключатель и время заблокированы', () => {
+    seedProfile(false);
+    nm.state.prefs = {
+      version: 1,
+      notes: true,
+      tasks: false,
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    };
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    const quietSwitch = screen.getByRole('switch', { name: 'Тихие часы' });
+    expect(quietSwitch.getAttribute('aria-checked')).toBe('true');
+    expect(quietSwitch).toBeDisabled();
+    const start = screen.getByLabelText('Начало тихих часов') as HTMLInputElement;
+    const end = screen.getByLabelText('Конец тихих часов') as HTMLInputElement;
+    expect(start.value).toBe('22:00');
+    expect(end.value).toBe('08:00');
+    expect(start).toBeDisabled();
+    expect(end).toBeDisabled();
+    expect(start.style.minHeight).toBe('44px');
+    fireEvent.click(quietSwitch);
+    fireEvent.change(start, { target: { value: '23:00' } });
+    expect(nm.saveFeatureNotifyPrefs).not.toHaveBeenCalled();
+  });
+
+  it('другие каналы: честная сводка по хранилищам, только чтение и подсказка где управлять', () => {
+    seedProfile(true);
+    localStorage.setItem('he_pharma_remind_v1', JSON.stringify({ enabled: true, time: '08:30', days: [0, 2, 4] }));
+    localStorage.setItem(
+      'he_sup_reminder_v1',
+      JSON.stringify({ enabled: true, time: '08:00', smartEnabled: true, smartTime: '20:00' }),
+    );
+    localStorage.setItem(
+      'he_injection_schedule',
+      JSON.stringify([{ id: 's1', substance: 'Тестостерон', dose: '100 мг', daysOfWeek: [3], active: true }]),
+    );
+    localStorage.setItem(
+      'he_coach_lab_orders',
+      JSON.stringify({
+        version: 1,
+        items: [
+          {
+            id: 'l1',
+            athleteId: 'a1',
+            markers: [{ code: 'ALT', name: 'АЛТ' }],
+            dueDate: '2020-01-01',
+            comment: '',
+            createdAt: '',
+            updatedAt: '',
+            doneAt: null,
+          },
+          {
+            id: 'l2',
+            athleteId: 'a1',
+            markers: [{ code: 'LDL', name: 'ЛПНП' }],
+            dueDate: '2999-01-01',
+            comment: '',
+            createdAt: '',
+            updatedAt: '',
+            doneAt: null,
+          },
+        ],
+      }),
+    );
+    localStorage.setItem(
+      'he_coach_reminders',
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-12-01T10:00:00.000Z' }),
+    );
+    localStorage.setItem('he_ss_reminder_ids_v1', JSON.stringify([640000, 640001]));
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    expect(screen.getByText(/В настройках включены: 3 дн\. в 08:30/)).not.toBeNull();
+    expect(screen.getByText(/Включено: 2 \(08:00, 20:00\)/)).not.toBeNull();
+    expect(screen.getByText(/Активных пунктов: 1/)).not.toBeNull();
+    expect(screen.getByText(/Открыто: 2 · просрочено: 1/)).not.toBeNull();
+    expect(screen.getByText(/Задачи тренера \(«Неделя»\)/)).not.toBeNull();
+    expect(screen.getByText(/Запланировано напоминаний: 2/)).not.toBeNull();
+    expect(screen.getByText(/управление в разделе «Фарма»/)).not.toBeNull();
+    // Это только статусы, а не обманчивые кнопки-ссылки.
+    expect(screen.queryByRole('button', { name: /Фарма|БАДы|Тренер|силового плана/ })).toBeNull();
   });
 });
 

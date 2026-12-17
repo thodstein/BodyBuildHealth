@@ -9,7 +9,7 @@ import type { WeightPhotoRecord } from '../../../engines/weight-photo-store';
 import { readDiaryEntries, saveDiaryEntries } from '../../../engines/diary-storage';
 import { useProfileRefresh } from '../../../core/profile-manager';
 import { toastStore } from '../../../core/toast';
-import { AccordionSection, colors } from './ui';
+import { AccordionSection, colors, withAlpha } from './ui';
 import {
   dailyCompletion,
   computePace,
@@ -28,6 +28,7 @@ import { saveTextFileApk, printHtmlApk, shareOutcomeLabel } from '../../../core/
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { localIsoDate } from '../../../core/local-date';
 import { DiaryCard } from './diary-ui';
+import { TodayCheckinCard } from './TodayCheckinCard';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 import {
   SleepDiary,
@@ -348,7 +349,7 @@ const Snackbar: React.FC<{ action: UndoAction | null; onUndo: () => void; onDism
         <button
           onClick={onUndo}
           style={{
-            background: 'linear-gradient(135deg, #34d399, #22c55e)',
+            background: `linear-gradient(135deg, ${colors.primary}, ${withAlpha(colors.primary, 'cc')})`,
             border: 'none',
             color: '#04120c',
             padding: '10px 14px',
@@ -357,7 +358,7 @@ const Snackbar: React.FC<{ action: UndoAction | null; onUndo: () => void; onDism
             fontWeight: 800,
             cursor: 'pointer',
             minHeight: 44,
-            boxShadow: '0 3px 12px rgba(52,211,153,0.3)',
+            boxShadow: `0 3px 12px ${withAlpha(colors.primary, '4d')}`,
             flexShrink: 0,
           }}
         >
@@ -393,7 +394,7 @@ const Snackbar: React.FC<{ action: UndoAction | null; onUndo: () => void; onDism
           style={{
             height: '100%',
             borderRadius: 999,
-            background: 'linear-gradient(90deg, #34d399, #3b82f6)',
+            background: `linear-gradient(90deg, ${colors.primary}, ${colors.blue})`,
             animation: `snackbar-shrink ${Math.max(200, remaining)}ms linear forwards`,
           }}
         />
@@ -901,6 +902,18 @@ export const ProfileDiariesTab: React.FC<{
 
   useEffect(() => {
     refresh();
+    const onRefresh = () => refresh();
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') refresh();
+    };
+    window.addEventListener('storage', onRefresh);
+    window.addEventListener('focus', onRefresh);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('storage', onRefresh);
+      window.removeEventListener('focus', onRefresh);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
   const lastDate = (arr: { date: string }[]): string => {
@@ -1807,6 +1820,16 @@ export const ProfileDiariesTab: React.FC<{
               </div>
             );
           })()}
+          {/* 📋 Чек-ин дня: сон/вес/вода/шаги/энергия/стресс, серия, статистика, достижения */}
+          <div style={{ marginBottom: 10 }}>
+            <TodayCheckinCard
+              weights={weights}
+              sleepEntries={sleepEntries}
+              bpEntries={bpEntries}
+              goals={goals}
+              onDataChanged={refresh}
+            />
+          </div>
           {/* 🔗 Кросс-дневниковая сводка — недельный объём + корреляции r≥0.4 + тренд-прогноз */}
           {(() => {
             const sleepPoints = sleepEntries
@@ -2159,8 +2182,8 @@ export const ProfileDiariesTab: React.FC<{
                   minHeight: 48,
                   padding: '11px 14px',
                   borderRadius: 14,
-                  border: '1px solid rgba(52,211,153,0.45)',
-                  background: 'linear-gradient(135deg, rgba(52,211,153,0.2), rgba(52,211,153,0.06))',
+                  border: `1px solid ${withAlpha(colors.primary, '73')}`,
+                  background: `linear-gradient(135deg, ${withAlpha(colors.primary, '33')}, ${withAlpha(colors.primary, '0f')})`,
                   color: '#fff',
                   fontSize: 13,
                   fontWeight: 800,
@@ -2169,7 +2192,7 @@ export const ProfileDiariesTab: React.FC<{
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 8,
-                  boxShadow: '0 4px 16px rgba(52,211,153,0.14)',
+                  boxShadow: `0 4px 16px ${withAlpha(colors.primary, '24')}`,
                 }}
               >
                 <span aria-hidden="true">{quickAddOpen ? '✕' : '＋'}</span>

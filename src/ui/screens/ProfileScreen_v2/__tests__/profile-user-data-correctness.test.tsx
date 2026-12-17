@@ -418,25 +418,31 @@ describe('«Пользователь»: синхронизация целей, �
     expect(s.goals.targetWeight).toBe(90);
   });
 
-  it('Дата шоу: установка ставит goals.peakWeek=true, очистка снимает', async () => {
+  it('Дата шоу: native date, установка ставит goals.peakWeek=true, очистка снимает', async () => {
     render(<ProfileUserTab />);
     openAccordion(/1\.6 Цели/);
 
     fireEvent.click(screen.getByRole('button', { name: /^Дата шоу:/ }));
     const dialog = screen.getByRole('dialog', { name: 'Дата шоу' });
-    fireEvent.change(within(dialog).getByPlaceholderText('YYYY-MM-DD (peak week)'), {
-      target: { value: '2026-12-20' },
-    });
+    const dateInput = dialog.querySelector('input[type="date"]') as HTMLInputElement;
+    expect(dateInput).toBeTruthy();
+    expect(dateInput.style.fontSize).toBe('16px');
+    expect(dateInput.style.minHeight).toBe('44px');
+    fireEvent.change(dateInput, { target: { value: '2026-12-20' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
     await flushDebounce();
 
     let g = readSaved().settings.goals;
     expect(g.peakShowDay).toBe('2026-12-20');
     expect(g.peakWeek).toBe(true);
+    const showBtn = screen.getByRole('button', { name: /^Дата шоу: 20\.12\.2026/ });
+    expect(showBtn.getAttribute('data-filled')).toBe('true');
 
-    fireEvent.click(screen.getByRole('button', { name: /^Дата шоу: 2026-12-20/ }));
+    fireEvent.click(showBtn);
     const dialog2 = screen.getByRole('dialog', { name: 'Дата шоу' });
-    fireEvent.change(within(dialog2).getByPlaceholderText('YYYY-MM-DD (peak week)'), { target: { value: '' } });
+    const dateInput2 = dialog2.querySelector('input[type="date"]') as HTMLInputElement;
+    expect(dateInput2.value).toBe('2026-12-20');
+    fireEvent.change(dateInput2, { target: { value: '' } });
     fireEvent.click(within(dialog2).getByRole('button', { name: 'Сохранить' }));
     await flushDebounce();
 

@@ -484,4 +484,67 @@ describe('readReportSnapshot', () => {
     expect(readReportSnapshot({ snapshot: 42 })).toBeNull();
     expect(readReportSnapshot({})).toBeNull();
   });
+
+  it('читает шаблон снимка, игнорирует неизвестный шаблон', () => {
+    expect(readReportSnapshot({ snapshot: { title: 'Т', period: 'П', template: 'doctor', text: 'текст' } })).toEqual({
+      title: 'Т',
+      period: 'П',
+      template: 'doctor',
+      text: 'текст',
+      truncated: false,
+    });
+    expect(readReportSnapshot({ snapshot: { template: 'unknown', text: 'текст' } })).toEqual({
+      text: 'текст',
+      truncated: false,
+    });
+  });
+});
+
+describe('ProfileReportsTab — шаблон в архиве', () => {
+  it('бейдж шаблона в списке, поиск по шаблону и шаблон/период в предпросмотре', () => {
+    localStorage.setItem(
+      'he_profile_reports',
+      JSON.stringify([
+        {
+          id: 'comprehensive-weekly-2026-07-31-2026-08-07',
+          date: '2026-08-07',
+          type: 'weekly',
+          template: 'doctor',
+          title: 'Комплексный отчёт',
+          period: 'Неделя 7д · 2026-07-31 — 2026-08-07',
+          snapshot: {
+            title: 'Комплексный отчёт',
+            period: 'Неделя 7д · 2026-07-31 — 2026-08-07',
+            template: 'doctor',
+            text: 'Комплексный отчёт\nШаблон: Для врача\nЛаборатории',
+          },
+        },
+        {
+          id: 'legacy-full',
+          date: '2026-08-01',
+          type: 'weekly',
+          title: 'Комплексный отчёт',
+          snapshot: { title: 'Комплексный отчёт', period: 'Неделя 7д', text: 'Комплексный отчёт\nВес' },
+        },
+      ]),
+    );
+    const { container } = render(<ProfileReportsTab initialView="archive" />);
+    const badges = Array.from(container.querySelectorAll('.profile-report-template-badge')) as HTMLElement[];
+    expect(badges.map((b) => b.textContent)).toEqual(['Для врача', 'Полный']);
+    const doctorRow = screen.getByRole('button', { name: /Открыть архив: Комплексный отчёт — 07\.08\.2026/ });
+    expect(doctorRow.textContent).toContain('Для врача');
+
+    const search = screen.getByLabelText('Поиск по архиву отчётов') as HTMLInputElement;
+    fireEvent.change(search, { target: { value: 'тренер' } });
+    expect(screen.getByText(/Ничего не найдено по фильтру/)).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'врач' } });
+    expect(screen.getByRole('button', { name: /Открыть архив: Комплексный отчёт — 07\.08\.2026/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Открыть архив: Комплексный отчёт — 01\.08\.2026/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Открыть архив: Комплексный отчёт — 07\.08\.2026/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Комплексный отчёт' });
+    expect(dialog.textContent).toContain('Для врача');
+    expect(dialog.textContent).toContain('Неделя 7д');
+    expect(dialog.textContent).toContain('07.08.2026');
+  });
 });

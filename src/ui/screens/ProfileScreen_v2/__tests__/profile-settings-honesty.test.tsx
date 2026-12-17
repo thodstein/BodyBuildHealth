@@ -232,11 +232,13 @@ describe('ProfileSettingsTab — честный UX и замена confirm/alert
       'he_weight_log_archive',
       'he_notify_prefs_v1',
       'he_notify_due_ids_v1',
+      'he_ss_reminder_ids_v1',
       'he_wd_units_v1',
       'he_wd_cols_v1',
     ];
     for (const k of keys) localStorage.setItem(k, '[]');
     localStorage.setItem('he_notify_due_ids_v1', JSON.stringify([690000, 690001]));
+    localStorage.setItem('he_ss_reminder_ids_v1', JSON.stringify([640000, 640001]));
     localStorage.setItem('he_draft_weight', '{"kg":80}');
     sessionStorage.setItem('he_draft_sleep', '{"hours":7}');
     localStorage.setItem('he_other_key', 'keep');
@@ -259,7 +261,7 @@ describe('ProfileSettingsTab — честный UX и замена confirm/alert
     expect(sessionStorage.getItem('he_draft_sleep')).toBeNull();
     expect(localStorage.getItem('he_other_key')).toBe('keep');
     expect(memoryStore.size).toBe(0);
-    expect(nm.cancelAllUserNotifications).toHaveBeenCalledWith([690000, 690001]);
+    expect(nm.cancelAllUserNotifications).toHaveBeenCalledWith([690000, 690001], [640000, 640001]);
     expect(window.confirm).not.toHaveBeenCalled();
     expect(window.alert).not.toHaveBeenCalled();
   });

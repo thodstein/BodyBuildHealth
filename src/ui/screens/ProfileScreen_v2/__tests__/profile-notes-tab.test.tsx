@@ -115,6 +115,22 @@ describe('создание заметки', () => {
   });
 });
 
+describe('поля ввода', () => {
+  it('шрифт не меньше 16px — WebView не зумит при фокусе', () => {
+    const { container } = render(<ProfileNotesTab />);
+    const check = (hook: string) => {
+      const el = container.querySelector(`[data-notes="${hook}"]`) as HTMLElement;
+      expect(el).not.toBeNull();
+      expect(parseFloat(el.style.fontSize)).toBeGreaterThanOrEqual(16);
+    };
+    check('search');
+    openNew(container);
+    for (const hook of ['title', 'due', 'body', 'editor-tags']) check(hook);
+    fireEvent.click(container.querySelector('[data-notes="checklist-add"]') as HTMLElement);
+    check('checklist-input');
+  });
+});
+
 describe('поиск, закрепление, удаление', () => {
   const seed = () => {
     let s = emptyCoachNotes();

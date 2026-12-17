@@ -162,19 +162,20 @@ describe('APK TOP pack', () => {
     expect(container.querySelector('.native-fab-wrap'), 'hidden').toBeNull();
   });
 
-  it('NativeFab: вода +250 уходит в очередь виджета', async () => {
+  it('NativeFab: вода +250 на web пишется в канонический he_water_log (без мёртвой очереди)', async () => {
     const { waitFor } = await import('@testing-library/react');
     const { container } = render(<NativeFab />);
     fireEvent.click(container.querySelector('.native-fab')!);
     const minis = container.querySelectorAll('.native-fab-mini');
     fireEvent.click(minis[0]);
     await waitFor(() => {
-      const raw = localStorage.getItem('he_widget_fallback_queue') || '[]';
-      const q = JSON.parse(raw) as { type?: string; ml?: number }[];
+      const raw = localStorage.getItem('he_water_log') || '[]';
+      const log = JSON.parse(raw) as { date?: string; amountMl?: number }[];
       expect(
-        q.some((e) => e.type === 'water' && e.ml === 250),
-        'water queued',
+        log.some((e) => e.amountMl === 250),
+        'water logged',
       ).toBe(true);
+      expect(localStorage.getItem('he_widget_fallback_queue')).toBeNull();
     });
   });
 

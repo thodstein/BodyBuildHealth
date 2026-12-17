@@ -27,6 +27,7 @@ import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
 import { COMPLETENESS_FIELDS, calcProfileGap, openProfileSection, readLatestDiaryWeight } from './profile-completeness';
 import { coachSummary, readCoachState } from '../../../engines/coach/coach-mode.engine';
+import { PROFILE_SEARCH_EVENT } from './profile-search-index';
 
 const COACH_COLOR = '#22d3ee';
 
@@ -148,7 +149,20 @@ export const ProfileHero: React.FC<{
   onSelectTab: (id: TabDef['id']) => void;
   /** Переход на самостоятельный экран/действие (Календарь, Заметки, Журнал, Тренер, еда, уведомления). */
   onNavigate?: (screen: string) => void;
-}> = ({ onSelectTab, onNavigate }) => {
+  /** Необязательный прямой обработчик поиска; без него hero шлёт событие PROFILE_SEARCH_EVENT. */
+  onOpenSearch?: () => void;
+}> = ({ onSelectTab, onNavigate, onOpenSearch }) => {
+  const openProfileSearch = () => {
+    if (onOpenSearch) {
+      onOpenSearch();
+      return;
+    }
+    try {
+      window.dispatchEvent(new CustomEvent(PROFILE_SEARCH_EVENT));
+    } catch {
+      /* среда без CustomEvent — поиск недоступен, но hero не падает */
+    }
+  };
   const profile = useProfileRefresh();
   // Свежая установка: getProfile() отдаёт демо-дефолты (30 лет / 70 кг / 15% жира).
   // Пока профиль ни разу не сохранён, hero не должен показывать их как введённые
@@ -426,9 +440,9 @@ export const ProfileHero: React.FC<{
                 fontWeight: 900,
                 letterSpacing: '-0.4px',
                 color: '#06231a',
-                background: 'linear-gradient(135deg, var(--profile-accent, #34d399), #22c55e)',
+                background: `linear-gradient(135deg, ${colors.primary}, ${withAlpha(colors.primary, 'cc')})`,
                 border: '1px solid rgba(255,255,255,0.25)',
-                boxShadow: '0 6px 18px rgba(52,211,153,0.3), inset 0 1px 0 rgba(255,255,255,0.4)',
+                boxShadow: `0 6px 18px ${withAlpha(colors.primary, '4d')}, inset 0 1px 0 rgba(255,255,255,0.4)`,
               }}
             >
               {initials}
@@ -489,6 +503,32 @@ export const ProfileHero: React.FC<{
                   : 'Заполните профиль, чтобы видеть сводку'}
               </div>
             </div>
+            <button
+              type="button"
+              className="pf-hero-search"
+              data-hero-search="1"
+              onClick={openProfileSearch}
+              aria-label="Поиск по профилю"
+              title="Поиск по профилю"
+              style={{
+                background: 'rgba(0,0,0,0.45)',
+                border: '1px solid rgba(255,255,255,0.18)',
+                backdropFilter: 'blur(8px)',
+                WebkitBackdropFilter: 'blur(8px)',
+                color: '#fff',
+                padding: 0,
+                borderRadius: 12,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: 44,
+                minWidth: 44,
+                flexShrink: 0,
+              }}
+            >
+              <NativeIcon name="search" size={18} />
+            </button>
             {undoAvailable && (
               <button
                 type="button"

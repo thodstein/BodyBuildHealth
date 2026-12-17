@@ -458,18 +458,16 @@ describe('Profile v2 E2E scenarios', () => {
   });
 
   describe('ProfileScreen_v2 UI integrity', () => {
-    it('21. Module exports ProfileScreen_v2 + 4 tab components', async () => {
+    it('21. Module exports ProfileScreen_v2 + tab components', async () => {
       const isComponent = (x: unknown): boolean =>
         typeof x === 'function' || (!!x && typeof x === 'object' && !!(x as { $$typeof?: unknown }).$$typeof);
       const v2 = await import('../../ui/screens/ProfileScreen_v2/ProfileScreen_v2');
       const userTab = await import('../../ui/screens/ProfileScreen_v2/ProfileUserTab');
-      const trainingTab = await import('../../ui/screens/ProfileScreen_v2/ProfileTrainingTab');
       const diariesTab = await import('../../ui/screens/ProfileScreen_v2/ProfileDiariesTab');
       const settingsTab = await import('../../ui/screens/ProfileScreen_v2/ProfileSettingsTab');
       const hero = await import('../../ui/screens/ProfileScreen_v2/ProfileHero');
       expect(isComponent(v2.ProfileScreen_v2)).toBe(true);
       expect(isComponent(userTab.ProfileUserTab)).toBe(true);
-      expect(isComponent(trainingTab.ProfileTrainingTab)).toBe(true);
       expect(isComponent(diariesTab.ProfileDiariesTab)).toBe(true);
       expect(isComponent(settingsTab.ProfileSettingsTab)).toBe(true);
       expect(isComponent(hero.ProfileHero)).toBe(true);
@@ -492,10 +490,9 @@ describe('Profile v2 E2E scenarios', () => {
       expect(isComponent(goals.UserGoalsSection)).toBe(true);
     });
 
-    it('23. UI-утилиты (NumberInput, SelectInput, SliderInput, BoolChip, AccordionSection) экспортируются', async () => {
+    it('23. UI-утилиты (NumberInput, SliderInput, BoolChip, AccordionSection) экспортируются', async () => {
       const ui = await import('../../ui/screens/ProfileScreen_v2/ui');
       expect(typeof ui.NumberInput).toBe('function');
-      expect(typeof ui.SelectInput).toBe('function');
       expect(typeof ui.SliderInput).toBe('function');
       expect(typeof ui.BoolChip).toBe('function');
       expect(typeof ui.AccordionSection).toBe('function');
@@ -508,11 +505,6 @@ describe('Profile v2 E2E scenarios', () => {
     it('24. useSectionState правильно работает с auto-save debounce', async () => {
       const { useSectionState } = await import('../../ui/screens/ProfileScreen_v2/hooks/useSectionState');
       expect(typeof useSectionState).toBe('function');
-    });
-
-    it('25. useProfileAutoSave правильно работает с auto-save', async () => {
-      const { useProfileAutoSave } = await import('../../ui/screens/ProfileScreen_v2/hooks/useProfileAutoSave');
-      expect(typeof useProfileAutoSave).toBe('function');
     });
   });
 

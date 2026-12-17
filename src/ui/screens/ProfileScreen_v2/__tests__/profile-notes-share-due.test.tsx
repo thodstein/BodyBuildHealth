@@ -28,6 +28,7 @@ const saveBlobApk = vi.hoisted(() => vi.fn(async (_name: string, _blob: Blob) =>
 vi.mock('../../../../core/apk-share', () => ({
   copyOrShareText: (text: string, title?: string) => copyOrShareText(text, title),
   saveBlobApk: (name: string, blob: Blob) => saveBlobApk(name, blob),
+  saveTextFileApk: vi.fn(async () => 'saved' as const),
   shareOutcomeLabel: (o: string) =>
     o === 'saved'
       ? '💾 Сохранено'

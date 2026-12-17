@@ -24,6 +24,7 @@ import {
 import { useSwipeTabs } from './ui/native/useSwipeTabs';
 import { NativeFab } from './ui/native/NativeFab';
 import { NativeOfflinePill } from './ui/native/NativeOfflinePill';
+import { WebOfflinePill } from './ui/native/WebOfflinePill';
 import { getNavBadges } from './ui/native/nav-badges';
 import { HeroImg } from './ui/HeroImg';
 
@@ -432,6 +433,23 @@ export const NAV_TARGETS: Record<string, NavTarget> = {
   'profile-diary-bp': { tab: 'profile', subTab: 'bp' },
   'profile-diary-weight': { tab: 'profile', subTab: 'weight' },
   'profile-diary-measurements': { tab: 'profile', subTab: 'measurements' },
+  'profile-diary-injection': { tab: 'profile', subTab: 'injection' },
+  'profile-diary-cardio': { tab: 'profile', subTab: 'cardio' },
+  'profile-diary-health': { tab: 'profile', subTab: 'health' },
+
+  // Вкладки профиля и разделы настроек/отчётов.
+  // Экспорт/бэкап и синхронизация — аккордеоны вкладки «Настройки»;
+  // initialSection в ProfileScreen_v2 пока раскрывает только «Уведомления»,
+  // поэтому эти цели честно ведут на вкладку «Настройки», а не в пустоту.
+  'profile-hero': { tab: 'profile' },
+  'profile-user': { tab: 'profile', subTab: 'user' },
+  'profile-diaries': { tab: 'profile', subTab: 'diaries' },
+  'profile-settings': { tab: 'profile', subTab: 'settings' },
+  'profile-settings-notifications': { tab: 'profile', subTab: 'notifications' },
+  'profile-settings-export': { tab: 'profile', subTab: 'settings' },
+  'profile-settings-sync': { tab: 'profile', subTab: 'settings' },
+  'profile-reports-archive': { tab: 'profile', subTab: 'archive' },
+  'profile-reports-custom': { tab: 'profile', subTab: 'custom-report' },
 };
 
 /**
@@ -1161,6 +1179,8 @@ export default function App() {
       )}
       {/* Офлайн-пилюля — ТОЛЬКО APK (в TG/web ветка не монтируется). */}
       {isNativeApp() && !appLocked && initialized && <NativeOfflinePill />}
+      {/* Web/PWA офлайн-пилюля: только не-APK, честно сообщает о локальном сохранении. */}
+      {!isNativeApp() && !appLocked && initialized && <WebOfflinePill />}
       {/* Режим тренера: угловая кнопка «в свой профиль» — пока режим включён.
           На самом экране тренера (и на hero профиля) она не нужна. */}
       {!appLocked && initialized && (

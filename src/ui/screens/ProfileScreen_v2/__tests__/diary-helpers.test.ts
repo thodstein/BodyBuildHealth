@@ -28,18 +28,22 @@ import {
 
 const makeEntry = (date: string, fields: { label: string; value: string; unit?: string }[]): DiaryEntryLike => ({
   date,
-  fields: fields.map(f => ({ label: f.label, value: f.value, unit: f.unit || '' })),
+  fields: fields.map((f) => ({ label: f.label, value: f.value, unit: f.unit || '' })),
 });
 
-const sleepEntry = (date: string, hours: number) => makeEntry(date, [{ label: 'Часы', value: String(hours), unit: 'ч' }]);
+const sleepEntry = (date: string, hours: number) =>
+  makeEntry(date, [{ label: 'Часы', value: String(hours), unit: 'ч' }]);
 const weightEntry = (date: string, kg: number) => makeEntry(date, [{ label: 'Вес', value: String(kg), unit: 'кг' }]);
-const bpEntry = (date: string, sys: number, dia: number, pulse = 70) => makeEntry(date, [
-  { label: 'Систола', value: String(sys), unit: 'мм рт.ст.' },
-  { label: 'Диастола', value: String(dia), unit: 'мм рт.ст.' },
-  { label: 'Пульс', value: String(pulse), unit: 'уд/мин' },
-]);
-const painEntry = (date: string, total: number) => makeEntry(date, [{ label: 'Суммарно', value: String(total), unit: '/70' }]);
-const neuroEntry = (date: string, score: number) => makeEntry(date, [{ label: 'Симптомов', value: String(score), unit: '/10' }]);
+const bpEntry = (date: string, sys: number, dia: number, pulse = 70) =>
+  makeEntry(date, [
+    { label: 'Систола', value: String(sys), unit: 'мм рт.ст.' },
+    { label: 'Диастола', value: String(dia), unit: 'мм рт.ст.' },
+    { label: 'Пульс', value: String(pulse), unit: 'уд/мин' },
+  ]);
+const painEntry = (date: string, total: number) =>
+  makeEntry(date, [{ label: 'Суммарно', value: String(total), unit: '/70' }]);
+const neuroEntry = (date: string, score: number) =>
+  makeEntry(date, [{ label: 'Симптомов', value: String(score), unit: '/10' }]);
 
 const dayOffset = (offset: number): string => {
   const d = new Date();
@@ -70,7 +74,7 @@ describe('computeStreak', () => {
   });
 
   it('считает текущую серию из 3 дней', () => {
-    const entries = [dayOffset(-2), dayOffset(-1), dayOffset(0)].map(d => ({ date: d }));
+    const entries = [dayOffset(-2), dayOffset(-1), dayOffset(0)].map((d) => ({ date: d }));
     const r = computeStreak(entries);
     expect(r.current).toBe(3);
     expect(r.best).toBe(3);
@@ -86,7 +90,9 @@ describe('computeStreak', () => {
   });
 
   it('best больше или равно current', () => {
-    const entries = [dayOffset(-10), dayOffset(-9), dayOffset(-8), dayOffset(-7), dayOffset(-1), dayOffset(0)].map(d => ({ date: d }));
+    const entries = [dayOffset(-10), dayOffset(-9), dayOffset(-8), dayOffset(-7), dayOffset(-1), dayOffset(0)].map(
+      (d) => ({ date: d }),
+    );
     const r = computeStreak(entries);
     expect(r.best).toBeGreaterThanOrEqual(r.current);
   });
@@ -95,6 +101,20 @@ describe('computeStreak', () => {
     const entries = [{ date: dayOffset(0) }, { date: dayOffset(0) }, { date: dayOffset(-1) }];
     const r = computeStreak(entries);
     expect(r.totalDays).toBe(2);
+  });
+
+  it('серия до вчера считается текущей без UTC-сдвига (ловушка America/New_York)', () => {
+    const entries = [{ date: dayOffset(-2) }, { date: dayOffset(-1) }];
+    const r = computeStreak(entries);
+    expect(r.current).toBe(2);
+    expect(r.best).toBe(2);
+  });
+
+  it('серия через границу месяца и года считается по локальным датам', () => {
+    const entries = ['2025-12-30', '2025-12-31', '2026-01-01'].map((date) => ({ date }));
+    const r = computeStreak(entries);
+    expect(r.best).toBe(3);
+    expect(r.totalDays).toBe(3);
   });
 });
 
@@ -158,11 +178,7 @@ describe('computeExtremes', () => {
   });
 
   it('находит минимум и максимум', () => {
-    const entries = [
-      weightEntry('2025-01-01', 80),
-      weightEntry('2025-01-05', 78),
-      weightEntry('2025-01-10', 82),
-    ];
+    const entries = [weightEntry('2025-01-01', 80), weightEntry('2025-01-05', 78), weightEntry('2025-01-10', 82)];
     const r = computeExtremes('weight', entries);
     expect(r.min?.value).toBe(78);
     expect(r.max?.value).toBe(82);
@@ -182,11 +198,7 @@ describe('groupEntriesByPeriod', () => {
   });
 
   it('группирует по неделям в обратном порядке', () => {
-    const entries = [
-      sleepEntry('2025-01-06', 7),
-      sleepEntry('2025-01-13', 8),
-      sleepEntry('2025-01-20', 6),
-    ];
+    const entries = [sleepEntry('2025-01-06', 7), sleepEntry('2025-01-13', 8), sleepEntry('2025-01-20', 6)];
     const groups = groupEntriesByPeriod(entries);
     expect(groups.length).toBeGreaterThanOrEqual(2);
     expect(groups[0].entries[0].date).toBe('2025-01-20');
@@ -263,8 +275,8 @@ describe('detectAnomalies', () => {
 
   it('детектирует высокую систолу', () => {
     const issues = detectAnomalies('bp', [bpEntry(todayIso(), 170, 100, 75)]);
-    expect(issues.some(i => i.message.includes('170'))).toBe(true);
-    expect(issues.find(i => i.message.includes('170'))?.severity).toBe('danger');
+    expect(issues.some((i) => i.message.includes('170'))).toBe(true);
+    expect(issues.find((i) => i.message.includes('170'))?.severity).toBe('danger');
   });
 
   it('детектирует умеренно повышенную систолу как warn', () => {
@@ -274,37 +286,37 @@ describe('detectAnomalies', () => {
 
   it('детектирует диастолу 90+ как warn', () => {
     const issues = detectAnomalies('bp', [bpEntry(todayIso(), 130, 92, 75)]);
-    expect(issues.some(i => i.message.includes('Диастола'))).toBe(true);
+    expect(issues.some((i) => i.message.includes('Диастола'))).toBe(true);
   });
 
   it('детектирует тахикардию', () => {
     const issues = detectAnomalies('bp', [bpEntry(todayIso(), 120, 80, 110)]);
-    expect(issues.some(i => i.message.includes('Пульс'))).toBe(true);
+    expect(issues.some((i) => i.message.includes('Пульс'))).toBe(true);
   });
 
   it('детектирует брадикардию', () => {
     const issues = detectAnomalies('bp', [bpEntry(todayIso(), 120, 80, 45)]);
-    expect(issues.some(i => i.message.includes('брадикардия'))).toBe(true);
+    expect(issues.some((i) => i.message.includes('брадикардия'))).toBe(true);
   });
 
   it('детектирует недостаток сна', () => {
     const issues = detectAnomalies('sleep', [sleepEntry(todayIso(), 4)]);
-    expect(issues.some(i => i.severity === 'danger')).toBe(true);
+    expect(issues.some((i) => i.severity === 'danger')).toBe(true);
   });
 
   it('детектирует критическую боль', () => {
     const issues = detectAnomalies('pain', [painEntry(todayIso(), 65)]);
-    expect(issues.some(i => i.severity === 'danger')).toBe(true);
+    expect(issues.some((i) => i.severity === 'danger')).toBe(true);
   });
 
   it('детектирует тяжёлое нейро', () => {
     const issues = detectAnomalies('neuro', [neuroEntry(todayIso(), 7)]);
-    expect(issues.some(i => i.message.includes('тяжёл'))).toBe(true);
+    expect(issues.some((i) => i.message.includes('тяжёл'))).toBe(true);
   });
 
   it('детектирует опасную гематологию', () => {
     const issues = detectAnomalies('hemato', [makeEntry(todayIso(), [{ label: 'Симптомов', value: '4', unit: '/8' }])]);
-    expect(issues.some(i => i.severity === 'danger')).toBe(true);
+    expect(issues.some((i) => i.severity === 'danger')).toBe(true);
   });
 });
 
@@ -340,7 +352,10 @@ describe('movingAverage', () => {
     expect(movingAverage(pts, 3)).toEqual([{ date: '2026-08-03', value: 81 }]);
   });
   it('окно 1 = исходные точки', () => {
-    const pts = [{ date: '2026-08-01', value: 80 }, { date: '2026-08-02', value: 81 }];
+    const pts = [
+      { date: '2026-08-01', value: 80 },
+      { date: '2026-08-02', value: 81 },
+    ];
     expect(movingAverage(pts, 1)).toEqual(pts);
   });
   it('сортирует по дате перед расчётом', () => {
@@ -550,14 +565,17 @@ describe('weightHeatmap', () => {
       d.setDate(d.getDate() - n);
       return d.toISOString().slice(0, 10);
     };
-    const out = weightHeatmap([
-      { date: y(0), weight: 90 },
-      { date: y(1), weight: 80 },
-    ], 2);
+    const out = weightHeatmap(
+      [
+        { date: y(0), weight: 90 },
+        { date: y(1), weight: 80 },
+      ],
+      2,
+    );
     expect(out).not.toBeNull();
     if (out) {
       const vals = out.cells.flat().filter(Boolean) as { value: number; pct: number }[];
-      expect(vals.map(v => v.pct).sort()).toEqual([0, 1]);
+      expect(vals.map((v) => v.pct).sort()).toEqual([0, 1]);
       expect(out.min).toBe(80);
       expect(out.max).toBe(90);
     }

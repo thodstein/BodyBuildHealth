@@ -6,23 +6,47 @@
  * подписан как максимум среди записей, удаление — через подтверждение.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, fireEvent, cleanup } from '@testing-library/react';
-import { ProfileAthleteLogTab } from '../ProfileAthleteLogTab';
+import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { toastStore } from '../../../../core/toast';
 import { localIsoDate } from '../../../../core/local-date';
 import {
   addCoachAthlete,
   emptyCoachState,
   readCoachState,
+  removeCoachAthlete,
   setCoachEnabled,
   writeCoachState,
 } from '../../../../engines/coach/coach-mode.engine';
 import {
   COACH_LOG_DAMAGED_KEY,
   COACH_LOG_KEY,
+  addCoachLogEntry,
   readCoachLog,
   writeCoachLog,
   emptyCoachLog,
 } from '../../../../engines/coach/coach-athlete-log.engine';
+
+const share = vi.hoisted(() => ({
+  calls: [] as { name: string; text: string; mime: string }[],
+  outcome: 'saved' as 'saved' | 'failed' | 'shared' | 'copied',
+}));
+
+vi.mock('../../../../core/apk-share', () => ({
+  saveTextFileApk: vi.fn(async (name: string, text: string, mime?: string) => {
+    share.calls.push({ name, text, mime: mime ?? '' });
+    return share.outcome;
+  }),
+  shareOutcomeLabel: (o: string) =>
+    o === 'saved'
+      ? '💾 Сохранено'
+      : o === 'copied'
+        ? '📋 Скопировано'
+        : o === 'shared'
+          ? '📤 Отправлено'
+          : '⚠ Не удалось',
+}));
+
+import { ProfileAthleteLogTab } from '../ProfileAthleteLogTab';
 
 beforeEach(() => {
   try {
@@ -30,6 +54,8 @@ beforeEach(() => {
   } catch {
     /* ignore */
   }
+  share.calls = [];
+  share.outcome = 'saved';
 });
 afterEach(() => {
   cleanup();
@@ -292,6 +318,44 @@ describe('список и удаление', () => {
     expect(saved.find((e) => e.exercise === 'Жим')?.athleteId).toBe('a2');
   });
 
+  it('удалённый извне выбранный атлет: переключение сбрасывает черновик и правку', () => {
+    seedAthletes();
+    const { container } = render(<ProfileAthleteLogTab />);
+    addLift(container, 'Присед', '3', '5', '120', '8');
+    fireEvent.click(container.querySelector('[data-log="edit"]') as HTMLElement);
+    set(container, 'note', 'черновик Ивана');
+    expect(container.querySelector('[data-log="form-title"]')?.textContent).toContain('Правка записи');
+
+    let state = readCoachState(localStorage);
+    state = removeCoachAthlete(state, 'a1');
+    writeCoachState(localStorage, state);
+    fireEvent(window, new Event('focus'));
+
+    expect((container.querySelector('[data-log="athlete"]') as HTMLButtonElement).value).toBe('a2');
+    expect(container.querySelector('[data-log="form-title"]')?.textContent).toContain('Новая запись');
+    expect(container.querySelector('[data-log="cancel-edit"]')).toBeNull();
+    expect((container.querySelector('[data-log="exercise"]') as HTMLInputElement).value).toBe('');
+    expect((container.querySelector('[data-log="weight"]') as HTMLInputElement).value).toBe('');
+    expect((container.querySelector('[data-log="note"]') as HTMLInputElement).value).toBe('');
+    // Черновик исчезнувшего атлета не утекает: пустое сохранение за a2 не создаёт запись.
+    fireEvent.click(container.querySelector('[data-log="save"]') as HTMLElement);
+    expect(container.querySelector('[data-log="error"]')?.textContent).toContain('Укажите упражнение');
+    expect(readCoachLog(localStorage).items.filter((e) => e.athleteId === 'a2')).toHaveLength(0);
+  });
+
+  it('поля формы — шрифт не меньше 16px, чтобы WebView не зумил при фокусе', () => {
+    seedAthletes();
+    const { container } = render(<ProfileAthleteLogTab />);
+    for (const hook of ['date', 'exercise', 'sets', 'reps', 'weight', 'rpe', 'note']) {
+      const el = container.querySelector(`[data-log="${hook}"]`) as HTMLElement;
+      expect(el).not.toBeNull();
+      expect(parseFloat(el.style.fontSize)).toBeGreaterThanOrEqual(16);
+    }
+    fireEvent.click(container.querySelector('[data-log="kind"][data-kind="bodyweight"]') as HTMLElement);
+    const bw = container.querySelector('[data-log="weight"]') as HTMLElement;
+    expect(parseFloat(bw.style.fontSize)).toBeGreaterThanOrEqual(16);
+  });
+
   it('новый атлет из другого экрана появляется в списке после возврата фокуса', () => {
     seedAthletes();
     const { container } = render(<ProfileAthleteLogTab />);
@@ -451,5 +515,260 @@ describe('хранение и честные ошибки', () => {
     addLift(container, 'Присед', '3', '5', '100');
     expect(localStorage.getItem(COACH_LOG_DAMAGED_KEY)).toBe(corrupt);
     expect(readCoachLog(localStorage).items).toHaveLength(1);
+  });
+});
+
+const seedLog = () => {
+  seedAthletes();
+  writeCoachLog(localStorage, {
+    version: 1,
+    items: [
+      {
+        id: 'l1',
+        athleteId: 'a1',
+        date: '2026-11-01',
+        kind: 'lift',
+        exercise: 'Присед',
+        sets: 3,
+        reps: 5,
+        weightKg: 100,
+        rpe: 8,
+        note: '',
+        createdAt: '2026-11-01T10:00:00.000Z',
+        updatedAt: '2026-11-01T10:00:00.000Z',
+      },
+      {
+        id: 'l2',
+        athleteId: 'a1',
+        date: '2026-11-08',
+        kind: 'lift',
+        exercise: 'Присед',
+        sets: 3,
+        reps: 5,
+        weightKg: 110,
+        rpe: 8.5,
+        note: 'тяжело, "почти" отказ',
+        createdAt: '2026-11-08T10:00:00.000Z',
+        updatedAt: '2026-11-08T10:00:00.000Z',
+      },
+      {
+        id: 'l3',
+        athleteId: 'a1',
+        date: '2026-11-15',
+        kind: 'lift',
+        exercise: 'Присед',
+        sets: 1,
+        reps: 1,
+        weightKg: 120,
+        rpe: null,
+        note: '',
+        createdAt: '2026-11-15T09:00:00.000Z',
+        updatedAt: '2026-11-15T09:00:00.000Z',
+      },
+      {
+        id: 'l4',
+        athleteId: 'a1',
+        date: '2026-11-15',
+        kind: 'lift',
+        exercise: 'Присед',
+        sets: 3,
+        reps: 5,
+        weightKg: 115,
+        rpe: null,
+        note: '',
+        createdAt: '2026-11-15T11:00:00.000Z',
+        updatedAt: '2026-11-15T11:00:00.000Z',
+      },
+      {
+        id: 'l5',
+        athleteId: 'a1',
+        date: '2026-11-02',
+        kind: 'lift',
+        exercise: 'Жим',
+        sets: 3,
+        reps: 5,
+        weightKg: 80,
+        rpe: null,
+        note: '',
+        createdAt: '2026-11-02T10:00:00.000Z',
+        updatedAt: '2026-11-02T10:00:00.000Z',
+      },
+      {
+        id: 'l6',
+        athleteId: 'a1',
+        date: '2026-11-03',
+        kind: 'bodyweight',
+        exercise: '',
+        sets: 0,
+        reps: 0,
+        weightKg: 82,
+        rpe: null,
+        note: '',
+        createdAt: '2026-11-03T10:00:00.000Z',
+        updatedAt: '2026-11-03T10:00:00.000Z',
+      },
+    ],
+  });
+};
+
+describe('обновление по focus/storage/visibilitychange', () => {
+  it('перечитывает журнал по focus и не затирает активный черновик формы', () => {
+    seedAthletes();
+    const { container } = render(<ProfileAthleteLogTab />);
+    set(container, 'exercise', 'Жим');
+    set(container, 'weight', '77');
+    set(container, 'note', 'черновик');
+    expect(items(container)).toHaveLength(0);
+
+    const next = addCoachLogEntry(
+      emptyCoachLog(),
+      { athleteId: 'a1', date: '2026-11-01', exercise: 'Присед', sets: 3, reps: 5, weightKg: 100 },
+      { id: 'ext' },
+    ).store;
+    writeCoachLog(localStorage, next);
+    fireEvent(window, new Event('focus'));
+
+    expect(items(container)).toHaveLength(1);
+    expect(items(container)[0].textContent).toContain('Присед');
+    // Черновик не сброшен перечитыванием.
+    expect((container.querySelector('[data-log="exercise"]') as HTMLInputElement).value).toBe('Жим');
+    expect((container.querySelector('[data-log="weight"]') as HTMLInputElement).value).toBe('77');
+    expect((container.querySelector('[data-log="note"]') as HTMLInputElement).value).toBe('черновик');
+  });
+
+  it('перечитывает журнал по storage и visibilitychange', () => {
+    seedAthletes();
+    const { container } = render(<ProfileAthleteLogTab />);
+    expect(items(container)).toHaveLength(0);
+
+    let s = addCoachLogEntry(
+      emptyCoachLog(),
+      { athleteId: 'a1', date: '2026-11-01', exercise: 'Тяга', sets: 3, reps: 5, weightKg: 150 },
+      { id: 'e1' },
+    ).store;
+    writeCoachLog(localStorage, s);
+    fireEvent(window, new Event('storage'));
+    expect(items(container)).toHaveLength(1);
+
+    s = addCoachLogEntry(
+      s,
+      { athleteId: 'a1', date: '2026-11-02', exercise: 'Тяга', sets: 3, reps: 5, weightKg: 155 },
+      { id: 'e2' },
+    ).store;
+    writeCoachLog(localStorage, s);
+    fireEvent(document, new Event('visibilitychange'));
+    expect(items(container)).toHaveLength(2);
+  });
+});
+
+describe('прогресс и личные рекорды', () => {
+  it('график по выбранному упражнению: лучший вес по датам, чипы 44px', () => {
+    seedLog();
+    const { container } = render(<ProfileAthleteLogTab />);
+    const chips = container.querySelectorAll('[data-log="progress-exercise"]');
+    expect(chips.length).toBe(2);
+    for (const chip of Array.from(chips)) {
+      expect((chip as HTMLElement).style.minHeight).toBe('44px');
+    }
+    // По умолчанию выбрано первое упражнение (Жим) — одна точка.
+    expect(container.querySelectorAll('[data-log="progress-point"]')).toHaveLength(1);
+    expect(container.querySelector('[data-log="progress-chart"]')?.getAttribute('aria-label')).toContain('Жим');
+
+    fireEvent.click(container.querySelector('[data-log="progress-exercise"][data-exercise="Присед"]') as HTMLElement);
+    const points = container.querySelectorAll('[data-log="progress-point"]');
+    // Три даты; две записи за 15.11 свёрнуты в лучшую (120 кг).
+    expect(points).toHaveLength(3);
+    expect(Array.from(points).map((p) => p.getAttribute('data-weight'))).toEqual(['100', '110', '120']);
+    expect(Array.from(points).map((p) => p.getAttribute('data-date'))).toEqual([
+      '2026-11-01',
+      '2026-11-08',
+      '2026-11-15',
+    ]);
+    const labels = Array.from(container.querySelectorAll('[data-log="progress-point-label"]')).map(
+      (el) => el.textContent ?? '',
+    );
+    expect(labels.some((t) => t.includes('120 кг × 1'))).toBe(true);
+    // График — фактические веса, без расчётного 1ПМ.
+    expect(container.querySelector('[data-log="progress"]')?.textContent).toContain('не расчётный 1ПМ');
+  });
+
+  it('честные пустые состояния: без упражнений и без веса', () => {
+    seedAthletes();
+    const { container } = render(<ProfileAthleteLogTab />);
+    expect(container.querySelector('[data-log="progress-empty"]')?.textContent).toContain(
+      'Подходов с упражнениями пока нет',
+    );
+    expect(container.querySelector('[data-log="pr-empty"]')).toBeNull();
+
+    addLift(container, 'Подтягивания', '3', '8', '');
+    // Упражнение без веса: чип есть, но точек графика нет.
+    expect(container.querySelector('[data-log="progress-empty"]')?.textContent).toContain('нет записей с весом');
+    expect(container.querySelector('[data-log="pr-empty"]')).not.toBeNull();
+    expect(container.querySelectorAll('[data-log="progress-point"]')).toHaveLength(0);
+  });
+
+  it('список рекордов по всем упражнениям — максимум среди записанных весов', () => {
+    seedLog();
+    const { container } = render(<ProfileAthleteLogTab />);
+    const rows = container.querySelectorAll('[data-log="pr-item"]');
+    expect(rows).toHaveLength(2);
+    const byEx = Object.fromEntries(
+      Array.from(rows).map((r) => [r.getAttribute('data-exercise'), r.textContent ?? '']),
+    );
+    expect(byEx['Присед']).toContain('120 кг');
+    expect(byEx['Присед']).toContain('× 1');
+    expect(byEx['Жим']).toContain('80 кг');
+    expect(byEx['Жим']).toContain('× 5');
+  });
+});
+
+describe('CSV-экспорт журнала', () => {
+  it('сохраняет CSV через apk-share: колонки, экранирование, вес тела, тост', async () => {
+    seedLog();
+    const toasts: { type?: string; message: string }[] = [];
+    const unsub = toastStore.subscribe((t) => toasts.push({ type: t.type, message: t.message }));
+    try {
+      const { container } = render(<ProfileAthleteLogTab />);
+      const btn = container.querySelector('[data-log="export-csv"]') as HTMLElement;
+      expect(btn).not.toBeNull();
+      expect(btn.style.minHeight).toBe('44px');
+      fireEvent.click(btn);
+      await waitFor(() => expect(share.calls).toHaveLength(1));
+      const call = share.calls[0];
+      expect(call.name).toBe(`coach-log-${localIsoDate()}.csv`);
+      expect(call.mime).toContain('text/csv');
+      const lines = call.text.split('\r\n');
+      expect(lines[0]).toBe('date,athlete,exercise,weight,reps,rpe,bodyweight,notes');
+      // Записи по возрастанию даты; имя атлета и заметка с запятой/кавычками экранированы.
+      expect(lines[1]).toBe('2026-11-01,Иван,Присед,100,5,8,,');
+      expect(lines[2]).toBe('2026-11-02,Иван,Жим,80,5,,,');
+      expect(lines[3]).toBe('2026-11-03,Иван,,,,,82,');
+      expect(lines[4]).toBe('2026-11-08,Иван,Присед,110,5,8.5,,"тяжело, ""почти"" отказ"');
+      await waitFor(() => expect(toasts.some((t) => t.type === 'success' && t.message.includes('CSV'))).toBe(true));
+      expect(toasts.some((t) => t.type === 'success' && t.message.includes('💾 Сохранено'))).toBe(true);
+    } finally {
+      unsub();
+    }
+  });
+
+  it('ошибка сохранения CSV — честный error-тост; без записей кнопка недоступна', async () => {
+    seedAthletes();
+    const { container } = render(<ProfileAthleteLogTab />);
+    const emptyBtn = container.querySelector('[data-log="export-csv"]') as HTMLButtonElement;
+    expect(emptyBtn.disabled).toBe(true);
+
+    cleanup();
+    seedLog();
+    share.outcome = 'failed';
+    const toasts: { type?: string; message: string }[] = [];
+    const unsub = toastStore.subscribe((t) => toasts.push({ type: t.type, message: t.message }));
+    try {
+      const { container: c2 } = render(<ProfileAthleteLogTab />);
+      fireEvent.click(c2.querySelector('[data-log="export-csv"]') as HTMLElement);
+      await waitFor(() => expect(toasts.some((t) => t.type === 'error')).toBe(true));
+      expect(toasts.some((t) => t.type === 'success')).toBe(false);
+    } finally {
+      unsub();
+    }
   });
 });

@@ -1,0 +1,708 @@
+/**
+ * profile-search-index.ts — локальный поиск по контенту профиля (F7).
+ *
+ * Источники — только реальные данные приложения (без выдуманных фактов и доз):
+ *  • заметки — `coach-notes.engine` (`readCoachNotesResult` + `filterCoachNotes`);
+ *  • задачи — `coach-planner.engine` (`readCoachPlanner`);
+ *  • атлеты — `coach-mode.engine` (`readCoachState`);
+ *  • дневники — лёгкое чтение localStorage (`he_sleep_diary`, `he_bp_diary`,
+ *    `he_weight_log`, `he_injection_diary`, `he_health_diary`, `he_cardio_sessions`);
+ *  • архив отчётов — ключи `REPORT_SOURCES` из ProfileReportsTab (список
+ *    продублирован ниже, чтобы не тянуть тяжёлый чанк отчётов в основной
+ *    профильный бандл; синхронность проверяет profile-search.test.tsx).
+ *
+ * Движки заметок/планера/тренера грузятся динамически при первом поиске —
+ * hero-чанк остаётся лёгким (как и у счётчиков ProfileHero).
+ */
+import type { NativeIconName } from '../../native/NativeIcons';
+import { localIsoDate } from '../../../core/local-date';
+
+export const PROFILE_SEARCH_EVENT = 'he-profile-search-open';
+export const PROFILE_SEARCH_MIN_QUERY = 2;
+export const PROFILE_SEARCH_GROUP_LIMIT = 6;
+
+export type ProfileSearchGroupId = 'notes' | 'tasks' | 'diaries' | 'athletes' | 'reports';
+export type ProfileSearchDiaryView = 'sleep' | 'bp' | 'weight' | 'injection' | 'health' | 'cardio';
+
+export type ProfileSearchTarget =
+  | { kind: 'screen'; screen: 'notes' | 'planner' | 'athlete-log' | 'coach' }
+  | { kind: 'diary'; view: ProfileSearchDiaryView }
+  | { kind: 'reports-archive' };
+
+export interface ProfileSearchResult {
+  id: string;
+  group: ProfileSearchGroupId;
+  title: string;
+  subtitle: string;
+  badge?: string;
+  icon: NativeIconName;
+  color: string;
+  target: ProfileSearchTarget;
+}
+
+export interface ProfileSearchGroupResult {
+  id: ProfileSearchGroupId;
+  label: string;
+  icon: NativeIconName;
+  color: string;
+  /** Всего совпадений в группе до обрезки по лимиту. */
+  total: number;
+  items: ProfileSearchResult[];
+}
+
+export interface ProfileSearchOutput {
+  query: string;
+  /** Всего совпадений по всем группам до обрезки. */
+  total: number;
+  groups: ProfileSearchGroupResult[];
+}
+
+const GROUP_META: Record<ProfileSearchGroupId, { label: string; icon: NativeIconName; color: string }> = {
+  notes: { label: 'Заметки', icon: 'file', color: '#f59e0b' },
+  tasks: { label: 'Задачи', icon: 'clock', color: '#60a5fa' },
+  diaries: { label: 'Дневники', icon: 'notebook', color: '#a78bfa' },
+  athletes: { label: 'Атлеты', icon: 'award', color: '#22d3ee' },
+  reports: { label: 'Отчёты', icon: 'chart', color: '#f97316' },
+};
+
+export const PROFILE_SEARCH_GROUPS: readonly {
+  id: ProfileSearchGroupId;
+  label: string;
+  icon: NativeIconName;
+  color: string;
+}[] = (Object.keys(GROUP_META) as ProfileSearchGroupId[]).map((id) => ({ id, ...GROUP_META[id] }));
+
+export interface ProfileSearchReportSource {
+  label: string;
+  current: string;
+  archiveKeys: string[];
+  desc: string;
+  target: string;
+}
+
+/**
+ * Ключи архива отчётов — зеркало `REPORT_SOURCES` из ProfileReportsTab.tsx.
+ * Не импортируем сам ProfileReportsTab, чтобы не подтягивать ReportsScreen в
+ * основной чанк профиля; совпадение с REPORT_SOURCES проверяется тестом.
+ */
+export const PROFILE_SEARCH_REPORT_SOURCES: ProfileSearchReportSource[] = [
+  {
+    current: 'he_training_report_current',
+    label: 'Тренер-отчёт',
+    archiveKeys: ['he_training_reports'],
+    target: 'training-analytics',
+    desc: 'Анализ силы, прогрессии, объёма, восстановления',
+  },
+  {
+    current: 'he_nutrition_report_current_ui',
+    label: 'Отчёт по питанию',
+    archiveKeys: ['he_nutrition_report_archive', 'he_nutrition_report_current'],
+    target: 'nutrition-reports',
+    desc: 'КБЖУ за день/неделю/месяц, микронутриенты',
+  },
+  {
+    current: 'he_labs_report_current',
+    label: 'Врач-отчёт',
+    archiveKeys: ['he_lab_reports'],
+    target: 'labs-reports',
+    desc: 'Анализы: отклонения, динамика по фазам',
+  },
+  {
+    current: 'he_support_reports',
+    label: 'Отчёт поддержки',
+    archiveKeys: ['he_support_reports_archive', 'he_support_reports'],
+    target: 'support-reports',
+    desc: 'Стек, фазы, перекрёстные риски, совместимость',
+  },
+  {
+    current: 'he_pharma_report_current',
+    label: 'Фарма-отчёт',
+    archiveKeys: ['he_pharma_reports'],
+    target: 'pharma-reports',
+    desc: 'Оценка курса: баланс, безопасность, длительность',
+  },
+  {
+    current: 'he_risk_report_current',
+    label: 'Отчёт по рискам',
+    archiveKeys: ['he_risk_reports'],
+    target: 'risk-reports',
+    desc: 'Риск по системам органов, динамика',
+  },
+  {
+    current: 'he_profile_reports',
+    label: 'Комплексный отчёт',
+    archiveKeys: ['he_profile_reports'],
+    target: 'custom-report',
+    desc: 'Сводный отчёт по разделам профиля',
+  },
+];
+
+/* ── Общие хелперы ─────────────────────────────────────────────────────── */
+
+const normalizeQuery = (query: unknown): string =>
+  String(query ?? '')
+    .trim()
+    .toLowerCase();
+
+const snippet = (value: unknown, max = 70): string => {
+  const text = String(value ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (text.length <= max) return text;
+  return `${text.slice(0, Math.max(1, max - 1)).trimEnd()}…`;
+};
+
+const formatIsoDateRu = (iso: unknown): string => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? '').trim());
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : '';
+};
+
+const dateHay = (iso: unknown): string => {
+  const raw = String(iso ?? '').trim();
+  const ru = formatIsoDateRu(raw);
+  const short = ru ? ru.slice(0, 5) : '';
+  return `${raw} ${ru} ${short}`.trim();
+};
+
+const resolveStorage = (storage?: Storage | null): Storage | null => {
+  if (storage !== undefined) return storage;
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+};
+
+const readArray = (storage: Storage | null, key: string): unknown[] => {
+  if (!storage) return [];
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const makeGroup = (id: ProfileSearchGroupId, items: ProfileSearchResult[], total: number): ProfileSearchGroupResult => {
+  const meta = GROUP_META[id];
+  return { id, label: meta.label, icon: meta.icon, color: meta.color, total, items };
+};
+
+/* ── Заметки / задачи / атлеты (движки грузятся динамически) ───────────── */
+
+type PlannerMod = typeof import('../../../engines/coach/coach-planner.engine');
+type NotesMod = typeof import('../../../engines/coach/coach-notes.engine');
+type CoachMod = typeof import('../../../engines/coach/coach-mode.engine');
+
+let coachEnginesPromise: Promise<[PlannerMod, NotesMod, CoachMod]> | null = null;
+
+function loadCoachEngines(): Promise<[PlannerMod, NotesMod, CoachMod]> {
+  if (!coachEnginesPromise) {
+    coachEnginesPromise = Promise.all([
+      import('../../../engines/coach/coach-planner.engine'),
+      import('../../../engines/coach/coach-notes.engine'),
+      import('../../../engines/coach/coach-mode.engine'),
+    ]).catch((err) => {
+      coachEnginesPromise = null;
+      throw err;
+    });
+  }
+  return coachEnginesPromise;
+}
+
+function searchNotes(q: string, storage: Storage | null, mod: NotesMod): ProfileSearchGroupResult {
+  const { store } = mod.readCoachNotesResult(storage);
+  // filterCoachNotes ищет по заголовку, телу, чек-листу и тегам; срок проверяем
+  // отдельно — дата dueAt не входит в его haystack.
+  const primary = mod.filterCoachNotes(store, { query: q, sort: 'updated' });
+  const primaryIds = new Set(primary.map((n) => n.id));
+  const dueOnly = mod
+    .filterCoachNotes(store, { sort: 'updated' })
+    .filter((n) => !primaryIds.has(n.id) && dateHay(n.dueAt).toLowerCase().includes(q));
+  const matched = mod.sortCoachNotes([...primary, ...dueOnly], 'updated');
+  const items = matched.slice(0, PROFILE_SEARCH_GROUP_LIMIT).map((note): ProfileSearchResult => {
+    const tags = mod.noteTags(note);
+    const due = formatIsoDateRu(note.dueAt);
+    const body = snippet(note.body, 70);
+    const subtitle = [due ? `Срок: ${due}` : '', tags.length ? tags.map((tag) => `#${tag}`).join(' ') : '', body]
+      .filter(Boolean)
+      .join(' · ');
+    const badge = note.priority === 'high' ? 'Важно' : note.pinned ? 'Закреплено' : undefined;
+    return {
+      id: `note-${note.id}`,
+      group: 'notes',
+      title: snippet(note.title, 120) || snippet(note.body, 70) || 'Без названия',
+      subtitle: subtitle || 'Заметка',
+      badge,
+      icon: 'file',
+      color: '#f59e0b',
+      target: { kind: 'screen', screen: 'notes' },
+    };
+  });
+  return makeGroup('notes', items, matched.length);
+}
+
+function taskHay(task: Record<string, any>, mod: PlannerMod): string {
+  const tags = mod.coachTaskTags(task as any);
+  const subtasks = mod
+    .coachTaskSubtasks(task as any)
+    .map((s) => s.title)
+    .join(' ');
+  return [
+    task.title,
+    task.note,
+    tags.join(' '),
+    tags.map((tag) => `#${tag}`).join(' '),
+    dateHay(task.date),
+    task.time || '',
+    subtasks,
+  ]
+    .join(' ')
+    .toLowerCase();
+}
+
+function searchTasks(q: string, storage: Storage | null, mod: PlannerMod): ProfileSearchGroupResult {
+  const store = mod.readCoachPlanner(storage);
+  const matched = store.items
+    .filter((task) => taskHay(task as unknown as Record<string, any>, mod).includes(q))
+    .sort((a, b) => {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      return String(b.date || '').localeCompare(String(a.date || ''));
+    });
+  const items = matched.slice(0, PROFILE_SEARCH_GROUP_LIMIT).map((task): ProfileSearchResult => {
+    const dateLabel = formatIsoDateRu(task.date) || task.date || '';
+    const subtitle = [dateLabel, task.time || '', snippet(task.note, 60)].filter(Boolean).join(' · ');
+    return {
+      id: `task-${task.id}`,
+      group: 'tasks',
+      title: snippet(task.title, 140) || 'Без названия',
+      subtitle: subtitle || 'Задача',
+      badge: task.done ? 'Выполнено' : task.priority === 'high' ? 'Важно' : undefined,
+      icon: 'clock',
+      color: '#60a5fa',
+      target: { kind: 'screen', screen: 'planner' },
+    };
+  });
+  return makeGroup('tasks', items, matched.length);
+}
+
+function athleteHay(athlete: Record<string, any>): string {
+  return [
+    athlete.name,
+    athlete.direction,
+    athlete.goal,
+    athlete.note,
+    athlete.group,
+    Array.isArray(athlete.tags) ? athlete.tags.join(' ') : '',
+    athlete.contact,
+    athlete.status,
+  ]
+    .join(' ')
+    .toLowerCase();
+}
+
+function searchAthletes(q: string, storage: Storage | null, mod: CoachMod): ProfileSearchGroupResult {
+  const state = mod.readCoachState(storage);
+  const matched = state.athletes.filter((athlete) => athleteHay(athlete as unknown as Record<string, any>).includes(q));
+  const items = matched.slice(0, PROFILE_SEARCH_GROUP_LIMIT).map((athlete): ProfileSearchResult => {
+    const tags = Array.isArray(athlete.tags) ? athlete.tags.map((tag) => `#${tag}`).join(' ') : '';
+    const subtitle = [athlete.direction, athlete.goal, athlete.group, tags, snippet(athlete.note, 60)]
+      .filter(Boolean)
+      .join(' · ');
+    return {
+      id: `athlete-${athlete.id}`,
+      group: 'athletes',
+      title: athlete.name || 'Атлет',
+      subtitle: subtitle || 'Атлет',
+      badge: athlete.status !== 'active' ? mod.COACH_STATUS_LABELS[athlete.status] : undefined,
+      icon: 'award',
+      color: '#22d3ee',
+      target: { kind: 'screen', screen: 'athlete-log' },
+    };
+  });
+  return makeGroup('athletes', items, matched.length);
+}
+
+/* ── Дневники (лёгкое чтение localStorage) ─────────────────────────────── */
+
+const DIARY_VIEW_META: Record<ProfileSearchDiaryView, { icon: NativeIconName; color: string }> = {
+  sleep: { icon: 'moon', color: '#a78bfa' },
+  bp: { icon: 'heart', color: '#ef4444' },
+  weight: { icon: 'kettlebell', color: '#22c55e' },
+  injection: { icon: 'syringe', color: '#f59e0b' },
+  health: { icon: 'cross', color: '#ec4899' },
+  cardio: { icon: 'activity', color: '#4ade80' },
+};
+
+/** Подписи дисциплин кардио — синхронно с CARDIO_SPORT_RU (cardio-diary.engine). */
+const CARDIO_SPORT_LABELS: Record<string, string> = { run: 'бег', bike: 'велосипед', row: 'гребля', other: 'другое' };
+
+interface DiaryCandidate {
+  id: string;
+  view: ProfileSearchDiaryView;
+  date: string;
+  title: string;
+  subtitle: string;
+  haystack: string;
+}
+
+function collectDiaryCandidates(storage: Storage | null): DiaryCandidate[] {
+  const out: DiaryCandidate[] = [];
+  const add = (
+    id: string,
+    view: ProfileSearchDiaryView,
+    date: string,
+    title: string,
+    subtitleParts: Array<string | undefined | null>,
+    extraHay: Array<unknown>,
+  ) => {
+    if (!date) return;
+    const subtitle = subtitleParts.filter(Boolean).join(' · ');
+    const haystack = [
+      'дневник',
+      title,
+      subtitle,
+      dateHay(date),
+      ...extraHay.map((part) => (part === undefined || part === null ? '' : String(part))),
+    ]
+      .join(' ')
+      .toLowerCase();
+    out.push({ id, view, date, title, subtitle: subtitle || 'Запись дневника', haystack });
+  };
+
+  readArray(storage, 'he_sleep_diary').forEach((raw, i) => {
+    if (!raw || typeof raw !== 'object') return;
+    const e = raw as Record<string, any>;
+    const date = typeof e.date === 'string' ? e.date : '';
+    if (!date) return;
+    const hours = Number(e.hours);
+    const quality = Number(e.quality);
+    const notes = typeof e.notes === 'string' ? e.notes : '';
+    add(
+      `diary-sleep-${date}-${i}`,
+      'sleep',
+      date,
+      `Сон${Number.isFinite(hours) && hours > 0 ? ` · ${hours} ч` : ''}`,
+      [
+        formatIsoDateRu(date),
+        Number.isFinite(quality) && quality > 0 ? `качество ${quality}/5` : '',
+        snippet(notes, 70),
+      ],
+      ['сон', hours, quality, notes, e.bedtime, e.wakeTime, e.stressLevel, e.caffeineCutoff, e.exerciseTiming],
+    );
+  });
+
+  readArray(storage, 'he_bp_diary').forEach((raw, i) => {
+    if (!raw || typeof raw !== 'object') return;
+    const e = raw as Record<string, any>;
+    const date = typeof e.date === 'string' ? e.date : '';
+    if (!date) return;
+    const systolic = Number(e.systolic);
+    const diastolic = Number(e.diastolic);
+    const hr = Number(e.hr ?? e.pulse);
+    const notes = typeof e.notes === 'string' ? e.notes : '';
+    const symptoms = Array.isArray(e.symptoms) ? e.symptoms.join(' ') : '';
+    add(
+      `diary-bp-${date}-${i}`,
+      'bp',
+      date,
+      `Давление${Number.isFinite(systolic) && Number.isFinite(diastolic) ? ` · ${systolic}/${diastolic}` : ''}`,
+      [formatIsoDateRu(date), Number.isFinite(hr) && hr > 0 ? `пульс ${hr}` : '', snippet(notes, 60)],
+      ['давление', 'ад', systolic, diastolic, hr, notes, symptoms, e.position, e.arm, e.timeOfDay],
+    );
+  });
+
+  readArray(storage, 'he_weight_log').forEach((raw, i) => {
+    if (!raw || typeof raw !== 'object') return;
+    const e = raw as Record<string, any>;
+    const date = typeof e.date === 'string' ? e.date : '';
+    if (!date) return;
+    const weight = Number(e.weight);
+    const notes = typeof e.notes === 'string' ? e.notes : '';
+    add(
+      `diary-weight-${date}-${i}`,
+      'weight',
+      date,
+      `Вес${Number.isFinite(weight) && weight > 0 ? ` · ${weight} кг` : ''}`,
+      [formatIsoDateRu(date), snippet(notes, 70)],
+      ['вес', 'замеры', weight, notes, e.timeOfDay, e.bodyFat, e.muscleMass],
+    );
+  });
+
+  readArray(storage, 'he_injection_diary').forEach((raw, i) => {
+    if (!raw || typeof raw !== 'object') return;
+    const e = raw as Record<string, any>;
+    const date = typeof e.date === 'string' ? e.date : '';
+    if (!date) return;
+    const substance = String(e.substance ?? '').trim();
+    const dose = String(e.dose ?? '').trim();
+    const zone = String(e.zone ?? '').trim();
+    const notes = typeof e.notes === 'string' ? e.notes : '';
+    add(
+      `diary-injection-${date}-${i}`,
+      'injection',
+      date,
+      `Инъекция${substance ? ` · ${substance}` : ''}`,
+      [formatIsoDateRu(date), dose, snippet(notes, 60)],
+      ['инъекции', 'инъекция', 'укол', substance, dose, zone, notes, e.side],
+    );
+  });
+
+  readArray(storage, 'he_health_diary').forEach((raw, i) => {
+    if (!raw || typeof raw !== 'object') return;
+    const e = raw as Record<string, any>;
+    const date = typeof e.date === 'string' ? e.date : '';
+    if (!date) return;
+    const notes = typeof e.notes === 'string' ? e.notes : '';
+    const painScore = e.pain && typeof e.pain === 'object' ? Number(e.pain.totalScore) : NaN;
+    const symptoms = Array.isArray(e.symptoms)
+      ? e.symptoms.map((s: any) => (typeof s === 'string' ? s : String(s?.name ?? ''))).join(' ')
+      : '';
+    add(
+      `diary-health-${date}-${i}`,
+      'health',
+      date,
+      `Здоровье${Number.isFinite(painScore) && painScore > 0 ? ` · боль ${painScore}` : ''}`,
+      [formatIsoDateRu(date), snippet(notes, 70)],
+      ['здоровье', 'самочувствие', 'боль', painScore, notes, symptoms],
+    );
+  });
+
+  readArray(storage, 'he_cardio_sessions').forEach((raw, i) => {
+    if (!raw || typeof raw !== 'object') return;
+    const e = raw as Record<string, any>;
+    const date = typeof e.date === 'string' ? e.date : '';
+    if (!date) return;
+    const duration = Number(e.durationMin ?? e.minutes);
+    const type = String(e.type ?? '');
+    const sport = String(e.sport ?? '');
+    const sportRu = CARDIO_SPORT_LABELS[sport] || '';
+    const notes = typeof e.notes === 'string' ? e.notes : '';
+    add(
+      `diary-cardio-${date}-${i}`,
+      'cardio',
+      date,
+      `Кардио${Number.isFinite(duration) && duration > 0 ? ` · ${duration} мин` : ''}`,
+      [formatIsoDateRu(date), sportRu || type, snippet(notes, 60)],
+      ['кардио', 'кардиотренировка', type, sport, sportRu, duration, notes],
+    );
+  });
+
+  return out;
+}
+
+function searchDiaries(q: string, storage: Storage | null): ProfileSearchGroupResult {
+  const matched = collectDiaryCandidates(storage)
+    .filter((candidate) => candidate.haystack.includes(q))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const items = matched.slice(0, PROFILE_SEARCH_GROUP_LIMIT).map((candidate): ProfileSearchResult => {
+    const meta = DIARY_VIEW_META[candidate.view];
+    return {
+      id: candidate.id,
+      group: 'diaries',
+      title: candidate.title,
+      subtitle: candidate.subtitle,
+      icon: meta.icon,
+      color: meta.color,
+      target: { kind: 'diary', view: candidate.view },
+    };
+  });
+  return makeGroup('diaries', items, matched.length);
+}
+
+/* ── Архив отчётов (localStorage, зеркало чтения ProfileReportsTab) ─────── */
+
+interface StoredReport {
+  date?: unknown;
+  generatedAt?: unknown;
+  timestamp?: unknown;
+  [key: string]: unknown;
+}
+
+function reportDateIso(rep: StoredReport): string {
+  const candidates: unknown[] = [rep.date, rep.generatedAt, rep.timestamp];
+  for (const raw of candidates) {
+    if (raw === undefined || raw === null) continue;
+    if (typeof raw === 'number') {
+      if (!Number.isFinite(raw)) continue;
+      const d = new Date(raw);
+      if (!Number.isNaN(d.getTime())) return localIsoDate(d);
+      continue;
+    }
+    if (typeof raw !== 'string') continue;
+    const s = raw.trim();
+    if (!s) continue;
+    const iso = /^(\d{4}-\d{2}-\d{2})$/.exec(s);
+    if (iso) return iso[1];
+    const d = /^\d{10,}$/.test(s) ? new Date(Number(s)) : new Date(s);
+    if (!Number.isNaN(d.getTime())) return localIsoDate(d);
+  }
+  return '';
+}
+
+function reportIdentity(rep: StoredReport): string {
+  const id = rep.id;
+  if ((typeof id === 'string' && id) || (typeof id === 'number' && Number.isFinite(id))) return `id:${id}`;
+  const ts = rep.timestamp;
+  if (typeof ts === 'number' && Number.isFinite(ts)) return `ts:${ts}`;
+  if (typeof ts === 'string' && ts) return `ts:${ts}`;
+  const gen = rep.generatedAt;
+  if (typeof gen === 'string' && gen) return `gen:${gen}`;
+  try {
+    return `json:${JSON.stringify(rep)}`;
+  } catch {
+    return '';
+  }
+}
+
+function readStoredReports(src: ProfileSearchReportSource, storage: Storage | null): StoredReport[] {
+  if (!storage) return [];
+  const list: StoredReport[] = [];
+  const seenKeys = new Set<string>();
+  const seenEntries = new Set<string>();
+  for (const key of [src.current, ...src.archiveKeys]) {
+    if (!key || seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    let raw: string | null = null;
+    try {
+      raw = storage.getItem(key);
+    } catch {
+      raw = null;
+    }
+    if (!raw) continue;
+    try {
+      const parsed = JSON.parse(raw);
+      const arr = Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+      for (const item of arr) {
+        if (!item || typeof item !== 'object') continue;
+        const entry = item as StoredReport;
+        const identity = reportIdentity(entry);
+        if (identity) {
+          if (seenEntries.has(identity)) continue;
+          seenEntries.add(identity);
+        }
+        list.push(entry);
+      }
+    } catch {
+      /* битый ключ одного источника не ломает поиск по остальным */
+    }
+  }
+  list.sort((a, b) => reportDateIso(b).localeCompare(reportDateIso(a)));
+  return list;
+}
+
+function snapshotMeta(rep: StoredReport): { title?: string; period?: string } | null {
+  const raw = rep.snapshot;
+  if (!raw) return null;
+  if (typeof raw === 'string') return raw.trim() ? {} : null;
+  if (typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const text = typeof obj.text === 'string' ? obj.text : typeof obj.content === 'string' ? obj.content : '';
+  if (!text.trim()) return null;
+  return {
+    title: typeof obj.title === 'string' ? obj.title : undefined,
+    period: typeof obj.period === 'string' ? obj.period : undefined,
+  };
+}
+
+function reportSearchHay(
+  rep: StoredReport,
+  src: ProfileSearchReportSource,
+  snap: { title?: string; period?: string } | null,
+  iso: string,
+  dateLabel: string,
+): string {
+  const bits: string[] = [src.label, src.target, src.desc, iso, dateLabel];
+  if (typeof rep.title === 'string' && rep.title) bits.push(rep.title);
+  if (typeof rep.period === 'string' && rep.period) bits.push(rep.period);
+  if (snap?.title) bits.push(snap.title);
+  if (snap?.period) bits.push(snap.period);
+  const type = typeof rep.type === 'string' ? rep.type : '';
+  if (type) {
+    bits.push(type);
+    if (type === 'weekly') bits.push('неделя', '7д');
+    if (type === 'monthly') bits.push('месяц', '30д');
+  }
+  if (typeof rep.generatedAt === 'string') bits.push(rep.generatedAt);
+  return bits.join(' ').toLowerCase();
+}
+
+function searchReports(q: string, storage: Storage | null): ProfileSearchGroupResult {
+  const all = PROFILE_SEARCH_REPORT_SOURCES.flatMap((src) =>
+    readStoredReports(src, storage).map((rep, i) => ({
+      id: `report-${src.target}-${i}`,
+      src,
+      rep,
+      iso: reportDateIso(rep),
+      snap: snapshotMeta(rep),
+    })),
+  ).sort((a, b) => b.iso.localeCompare(a.iso));
+
+  const matched = all.filter((entry) => {
+    const dateLabel = formatIsoDateRu(entry.iso);
+    return reportSearchHay(entry.rep, entry.src, entry.snap, entry.iso, dateLabel).includes(q);
+  });
+
+  const items = matched.slice(0, PROFILE_SEARCH_GROUP_LIMIT).map((entry): ProfileSearchResult => {
+    const dateLabel = formatIsoDateRu(entry.iso);
+    const repTitle = typeof entry.rep.title === 'string' ? entry.rep.title.trim() : '';
+    const title = repTitle || entry.snap?.title || entry.src.label;
+    const period =
+      typeof entry.rep.period === 'string' && entry.rep.period ? entry.rep.period : entry.snap?.period || '';
+    const type = typeof entry.rep.type === 'string' ? entry.rep.type : '';
+    const subtitle = [title !== entry.src.label ? entry.src.label : '', dateLabel, period].filter(Boolean).join(' · ');
+    const badge = type === 'weekly' ? '7д' : type === 'monthly' ? '30д' : undefined;
+    return {
+      id: entry.id,
+      group: 'reports',
+      title,
+      subtitle: subtitle || 'Архив отчётов',
+      badge,
+      icon: 'chart',
+      color: GROUP_META.reports.color,
+      target: { kind: 'reports-archive' },
+    };
+  });
+  return makeGroup('reports', items, matched.length);
+}
+
+/**
+ * Поиск по профилю. Минимум 2 символа (после trim), регистронезависимо.
+ * Ошибки отдельных источников не роняют весь поиск — группа просто пустеет.
+ */
+export async function searchProfile(query: string, storage?: Storage | null): Promise<ProfileSearchOutput> {
+  const q = normalizeQuery(query);
+  if (q.length < PROFILE_SEARCH_MIN_QUERY) {
+    return { query: q, total: 0, groups: [] };
+  }
+  const st = resolveStorage(storage);
+  let plannerMod: PlannerMod | null = null;
+  let notesMod: NotesMod | null = null;
+  let coachMod: CoachMod | null = null;
+  try {
+    [plannerMod, notesMod, coachMod] = await loadCoachEngines();
+  } catch {
+    /* движки недоступны — ищем по дневникам и отчётам */
+  }
+
+  const groups: ProfileSearchGroupResult[] = [];
+  const run = (fn: () => ProfileSearchGroupResult) => {
+    try {
+      const group = fn();
+      if (group.items.length > 0) groups.push(group);
+    } catch {
+      /* сбой одного источника не скрывает остальные */
+    }
+  };
+
+  if (notesMod) run(() => searchNotes(q, st, notesMod!));
+  if (plannerMod) run(() => searchTasks(q, st, plannerMod!));
+  run(() => searchDiaries(q, st));
+  if (coachMod) run(() => searchAthletes(q, st, coachMod!));
+  run(() => searchReports(q, st));
+
+  const total = groups.reduce((sum, group) => sum + group.total, 0);
+  return { query: q, total, groups };
+}

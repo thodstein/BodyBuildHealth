@@ -4,7 +4,16 @@
  */
 import React from 'react';
 import { useSectionState } from '../hooks/useSectionState';
-import { AccordionSection, FieldRow, PopupValueEditor, BoolChip, SliderInput, colors } from '../ui';
+import {
+  AccordionSection,
+  FieldRow,
+  PopupValueEditor,
+  BoolChip,
+  SliderInput,
+  colors,
+  normalizeDateValue,
+  normalizeTimeValue,
+} from '../ui';
 import { NativeIcon } from '../../../native/NativeIcons';
 import { cycleState } from '../../../../engines/female-cycle-phase.engine';
 
@@ -24,9 +33,10 @@ export const UserLifestyleSection: React.FC = React.memo(function UserLifestyleS
   const [personal] = useSectionState('personal');
   // Проход 77: дата последней менструации — единственный вход фазовой модели.
   // Считаю фазу здесь же, чтобы женщина видела, что поле реально работает.
+  const normalizedLastPeriod = normalizeDateValue(lifestyle.lastPeriodStart);
   const cycle = cycleState({
     sex: personal?.sex,
-    lastPeriodStart: lifestyle.lastPeriodStart,
+    lastPeriodStart: normalizedLastPeriod,
     cycleLengthDays: lifestyle.cycleLengthDays,
   });
   const cycleDateRaw = String(lifestyle.lastPeriodStart ?? '').trim();
@@ -79,15 +89,15 @@ export const UserLifestyleSection: React.FC = React.memo(function UserLifestyleS
         <PopupValueEditor
           label="Ложусь"
           value={lifestyle.bedtime}
-          type="text"
-          onChange={(v) => updateLifestyle({ bedtime: v })}
+          type="time"
+          onChange={(v) => updateLifestyle({ bedtime: normalizeTimeValue(v) || undefined })}
           placeholder="23:00"
         />
         <PopupValueEditor
           label="Встаю"
           value={lifestyle.wakeTime}
-          type="text"
-          onChange={(v) => updateLifestyle({ wakeTime: v })}
+          type="time"
+          onChange={(v) => updateLifestyle({ wakeTime: normalizeTimeValue(v) || undefined })}
           placeholder="07:00"
         />
       </FieldRow>
@@ -182,8 +192,8 @@ export const UserLifestyleSection: React.FC = React.memo(function UserLifestyleS
             <PopupValueEditor
               label="Последняя менструация"
               value={lifestyle.lastPeriodStart}
-              type="text"
-              onChange={(v) => updateLifestyle({ lastPeriodStart: String(v ?? '').trim() })}
+              type="date"
+              onChange={(v) => updateLifestyle({ lastPeriodStart: normalizeDateValue(v) || undefined })}
               placeholder="ГГГГ-ММ-ДД"
             />
             <PopupValueEditor

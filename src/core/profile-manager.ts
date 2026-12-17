@@ -1,5 +1,5 @@
 import { UserRole, UserProfile, UnifiedSettings, getDefaultSettings } from './types';
-import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { broadcastProfileChange } from './profile-events';
 import { activeSpaceSeed } from './data-space';
 
@@ -672,71 +672,4 @@ export function useProfileField<K extends keyof UnifiedSettings, F extends keyof
     [section, field],
   );
   return [value, setter];
-}
-
-/**
- * Хук для auto-save с debounce (НЕ рекомендуется — используйте useSectionState).
- * @param delay мс (по умолчанию 500)
- */
-export function useProfileAutoSave(delay = 500): {
-  scheduleSave: (settings: UnifiedSettings) => void;
-  flush: () => void;
-  pending: React.MutableRefObject<UnifiedSettings | null>;
-} {
-  const pending = useRef<UnifiedSettings | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isFirstRef = useRef(true);
-
-  const scheduleSave = useCallback(
-    (next: UnifiedSettings) => {
-      // Skip первый save (initial state)
-      if (isFirstRef.current) {
-        isFirstRef.current = false;
-        return;
-      }
-      pending.current = next;
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => {
-        if (pending.current) {
-          try {
-            pushSnapshot();
-          } catch {}
-          try {
-            updateProfile({ settings: pending.current });
-          } catch {}
-          pending.current = null;
-        }
-      }, delay);
-    },
-    [delay],
-  );
-
-  const flush = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    if (pending.current) {
-      try {
-        pushSnapshot();
-      } catch {}
-      try {
-        updateProfile({ settings: pending.current });
-      } catch {}
-      pending.current = null;
-    }
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      // flush на unmount
-      if (timer.current) {
-        clearTimeout(timer.current);
-        if (pending.current) {
-          try {
-            updateProfile({ settings: pending.current });
-          } catch {}
-        }
-      }
-    };
-  }, []);
-
-  return { scheduleSave, flush, pending };
 }

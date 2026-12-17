@@ -477,3 +477,118 @@ export const isValidLogDate = (v: unknown): boolean => {
   const s = String(v ?? '');
   return /^\d{4}-\d{2}-\d{2}$/.test(s) && parseLocalIsoDate(s) !== null && isValidCoachDate(s);
 };
+
+/* ------------------------------------------------------------------ */
+/* Прогресс, рекорды и CSV-экспорт                                      */
+/* ------------------------------------------------------------------ */
+
+export interface CoachLogProgressPoint {
+  date: string;
+  weightKg: number;
+  reps: number;
+  sets: number;
+  entryId: string;
+}
+
+/**
+ * Лучший записанный вес по упражнению на каждую дату (по возрастанию даты).
+ * Это максимум среди записей, а не расчётный 1ПМ: формул e1RM в приложении нет.
+ * Записи без веса в график не входят — по ним нечего строить.
+ */
+export function exerciseProgressSeries(
+  store: CoachLogStore,
+  athleteId: string,
+  exercise: string,
+): CoachLogProgressPoint[] {
+  const target = exercise.trim().toLowerCase();
+  if (!target) return [];
+  const byDate = new Map<string, CoachLogEntry>();
+  for (const e of store.items) {
+    if (e.athleteId !== athleteId || e.kind !== 'lift' || e.weightKg === null) continue;
+    if (e.exercise.toLowerCase() !== target) continue;
+    const prev = byDate.get(e.date);
+    const w = e.weightKg as number;
+    if (!prev || w > (prev.weightKg as number) || (w === (prev.weightKg as number) && e.reps > prev.reps)) {
+      byDate.set(e.date, e);
+    }
+  }
+  return [...byDate.values()]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((e) => ({
+      date: e.date,
+      weightKg: e.weightKg as number,
+      reps: e.reps,
+      sets: e.sets,
+      entryId: e.id,
+    }));
+}
+
+export interface CoachExercisePr {
+  exercise: string;
+  best: CoachBestSet;
+}
+
+/**
+ * Все упражнения атлета с лучшим записанным подходом (максимум веса среди
+ * записей; записи без веса в список не попадают). Порядок — по алфавиту.
+ */
+export function allExercisePrs(store: CoachLogStore, athleteId: string): CoachExercisePr[] {
+  const out: CoachExercisePr[] = [];
+  for (const exercise of exercisesForAthlete(store, athleteId)) {
+    const best = bestSetFor(store, athleteId, exercise);
+    if (best) out.push({ exercise, best });
+  }
+  return out;
+}
+
+/**
+ * RFC 4180: поле с запятой/кавычкой/переводом строки оборачивается в кавычки.
+ * Текстовые поля, начинающиеся с `=`, `+`, `-` или `@`, нейтрализуются
+ * префиксом `'` (защита от формульной инъекции в Excel/Sheets). Числа не
+ * трогаем: отрицательное значение в числовой колонке остаётся числом.
+ */
+export function csvEscape(value: unknown): string {
+  const raw = value === null || value === undefined ? '' : value;
+  const s = typeof raw === 'string' && /^[=+\-@]/.test(raw) ? `'${raw}` : String(raw);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+export const COACH_LOG_CSV_HEADER = [
+  'date',
+  'athlete',
+  'exercise',
+  'weight',
+  'reps',
+  'rpe',
+  'bodyweight',
+  'notes',
+] as const;
+
+/**
+ * CSV-экспорт журнала атлета: колонки date, athlete, exercise, weight, reps,
+ * rpe, bodyweight, notes. Вес тела пишется только в строке «вес тела», у
+ * подхода колонка bodyweight пустая (в записи подхода вес тела не хранится).
+ * Строки — по возрастанию даты; разделитель CRLF, в конце перевода строки.
+ */
+export function buildCoachLogCsv(store: CoachLogStore, athleteId: string, athleteName = ''): string {
+  const rows = entriesForAthlete(store, athleteId)
+    .slice()
+    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  const lines = [COACH_LOG_CSV_HEADER.join(',')];
+  for (const e of rows) {
+    const isBodyweight = e.kind === 'bodyweight';
+    lines.push(
+      [
+        csvEscape(e.date),
+        csvEscape(athleteName || e.athleteId),
+        csvEscape(isBodyweight ? '' : e.exercise),
+        csvEscape(isBodyweight ? '' : (e.weightKg ?? '')),
+        csvEscape(isBodyweight ? '' : e.reps),
+        csvEscape(e.rpe ?? ''),
+        csvEscape(isBodyweight ? (e.weightKg ?? '') : ''),
+        csvEscape(e.note),
+      ].join(','),
+    );
+  }
+  return `${lines.join('\r\n')}\r\n`;
+}

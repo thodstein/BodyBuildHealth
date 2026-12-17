@@ -13,7 +13,8 @@
  * @module profile-settings-engine
  */
 
-import { getWeightLog, saveWeightLogSync, type WeightEntry } from './profile-store';
+import { getWeightLog, saveWeightLogSync, WEIGHT_LOG_KEY, type WeightEntry } from './profile-store';
+import { parseLocalIsoDate } from '../core/local-date';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Types
@@ -85,7 +86,8 @@ const METRICS_KEY = 'he_daily_metrics';
 
 export function loadMetrics(): DailyMetrics[] {
   try {
-    return JSON.parse(localStorage.getItem(METRICS_KEY) || '[]');
+    const parsed = JSON.parse(localStorage.getItem(METRICS_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.filter((m) => m && typeof m === 'object') : [];
   } catch {
     return [];
   }
@@ -172,49 +174,91 @@ export function getMetricsHistory(): MetricsHistory {
   return { dailyMetrics: metrics, weeklyAverages };
 }
 
-/** 7-day rolling averages */
+/** 7-day rolling averages. Каждое поле усредняется только по реальным (ненулевым)
+ *  значениям: нули из записей, где поле не заполнено, не занижают среднее. */
 export function getRollingAverages(): { sleep: number; hrv: number; weight: number; water: number } {
   const metrics = loadMetrics().slice(-7);
   if (!metrics.length) return { sleep: 0, hrv: 0, weight: 0, water: 0 };
+  const positive = (pick: (m: DailyMetrics) => number): number[] =>
+    metrics.map(pick).filter((v) => Number.isFinite(v) && v > 0);
+  const avg = (vals: number[]): number => (vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : 0);
   return {
-    sleep: Math.round((metrics.reduce((s, m) => s + m.sleepHours, 0) / metrics.length) * 10) / 10,
-    hrv: Math.round(metrics.reduce((s, m) => s + m.hrvMs, 0) / metrics.length),
-    weight: Math.round((metrics.reduce((s, m) => s + m.weightKg, 0) / metrics.length) * 10) / 10,
-    water: Math.round((metrics.reduce((s, m) => s + m.waterLiters, 0) / metrics.length) * 10) / 10,
+    sleep: Math.round(avg(positive((m) => m.sleepHours)) * 10) / 10,
+    hrv: Math.round(avg(positive((m) => m.hrvMs))),
+    weight: Math.round(avg(positive((m) => m.weightKg)) * 10) / 10,
+    water: Math.round(avg(positive((m) => m.waterLiters)) * 10) / 10,
   };
 }
 
-/** Weight trend (linear regression over N days) */
-export function weightTrend(days: number = 7): number {
-  const metrics = loadMetrics().slice(-days);
-  if (metrics.length < 3) return 0;
+/** Номер локального календарного дня (без UTC-сдвига полуночи). */
+function localDayNumber(iso: string): number | null {
+  const local = parseLocalIsoDate(iso);
+  if (local) return Date.UTC(local.getFullYear(), local.getMonth(), local.getDate()) / 86400000;
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? Math.floor(ms / 86400000) : null;
+}
 
-  const n = metrics.length;
+/** Weight trend (linear regression over N точек с реальным весом), кг/нед.
+ *  X — реальные календарные дни от первой точки, поэтому разреженные даты
+ *  (раз в 10 дней) не превращают −0.1 кг/день в −1 кг/день. */
+export function computeWeightTrend(points: { date?: string; weightKg: number }[], days: number = 7): number {
+  const valid = points
+    .filter((m) => m && Number.isFinite(m.weightKg) && m.weightKg > 0)
+    .slice()
+    .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')))
+    .slice(-Math.max(1, days));
+  if (valid.length < 3) return 0;
+
+  const dayNums = valid.map((p) => localDayNumber(String(p.date || '')));
+  const allDated = dayNums.every((d) => d !== null);
+  const xs = allDated ? dayNums.map((d) => (d as number) - (dayNums[0] as number)) : valid.map((_, i) => i);
+  const n = valid.length;
   let sumX = 0,
     sumY = 0,
     sumXY = 0,
     sumX2 = 0;
   for (let i = 0; i < n; i++) {
-    sumX += i;
-    sumY += metrics[i].weightKg;
-    sumXY += i * metrics[i].weightKg;
-    sumX2 += i * i;
+    const x = xs[i];
+    const y = valid[i].weightKg;
+    sumX += x;
+    sumY += y;
+    sumXY += x * y;
+    sumX2 += x * x;
   }
 
-  const slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
+  const denom = n * sumX2 - sumX * sumX;
+  if (!denom) return 0;
+  const slope = (n * sumXY - sumX * sumY) / denom; // kg/day
   return Math.round(slope * 7 * 100) / 100; // kg/week
 }
 
-/** Goal progress in % */
-export function goalProgress(currentWeight: number, goal: BodyGoals): number {
-  const total = goal.startWeight - goal.targetWeight;
-  if (Math.abs(total) < 0.1) return 100;
-  return Math.round(Math.min(100, Math.max(0, ((goal.startWeight - currentWeight) / total) * 100)));
+/** Weight trend (linear regression over N дней) */
+export function weightTrend(days: number = 7): number {
+  return computeWeightTrend(loadMetrics(), days);
 }
 
-/** Estimated weeks to goal */
-export function weeksToGoal(currentWeight: number, goal: BodyGoals, trendKgPerWeek: number): number {
-  const remaining = Math.abs(currentWeight - goal.targetWeight);
+/** Goal progress in % (0 — нет/некорректна цель или вес). */
+export function goalProgress(currentWeight: number, goal: Pick<BodyGoals, 'startWeight' | 'targetWeight'>): number {
+  if (!goal || !Number.isFinite(currentWeight) || currentWeight <= 0) return 0;
+  const start = Number(goal.startWeight);
+  const target = Number(goal.targetWeight);
+  if (!Number.isFinite(start) || !Number.isFinite(target) || start <= 0 || target <= 0) return 0;
+  const total = start - target;
+  if (Math.abs(total) < 0.1) return 100;
+  return Math.round(Math.min(100, Math.max(0, ((start - currentWeight) / total) * 100)));
+}
+
+/** Estimated weeks to goal (0 — нет цели/веса). */
+export function weeksToGoal(
+  currentWeight: number,
+  goal: Pick<BodyGoals, 'targetWeight'>,
+  trendKgPerWeek: number,
+): number {
+  const target = Number(goal?.targetWeight);
+  if (!Number.isFinite(currentWeight) || currentWeight <= 0 || !Number.isFinite(target) || target <= 0) return 0;
+  const remaining = Math.abs(currentWeight - target);
+  if (remaining < 0.05) return 0;
   const rate = Math.abs(trendKgPerWeek) > 0.05 ? Math.abs(trendKgPerWeek) : 0.3;
   return Math.round(remaining / rate);
 }
@@ -230,7 +274,7 @@ export function quickCheckin(data: Partial<DailyMetrics>): DailyMetrics {
   return merged;
 }
 
-/** Get all-time stats */
+/** Get all-time stats. Дни считаются по уникальным датам; серия — в днях. */
 export function getAllTimeStats(): {
   totalDays: number;
   bestSleep: number;
@@ -239,31 +283,37 @@ export function getAllTimeStats(): {
   highestWeight: number;
   longestStreak: number;
 } {
-  const metrics = loadMetrics();
+  const metrics = loadMetrics().filter((m) => typeof m.date === 'string' && !!m.date);
   if (!metrics.length)
     return { totalDays: 0, bestSleep: 0, bestHRV: 0, lowestWeight: 0, highestWeight: 0, longestStreak: 0 };
 
-  let streak = 0,
-    longestStreak = 0;
-  const sorted = metrics.map((m) => m.date).sort();
-  for (let i = 1; i < sorted.length; i++) {
-    const prev = new Date(sorted[i - 1]);
-    const curr = new Date(sorted[i]);
-    const diff = (curr.getTime() - prev.getTime()) / 86400000;
-    if (diff <= 1.1) streak++;
+  const dates = Array.from(new Set(metrics.map((m) => m.date))).sort();
+  let run = 1,
+    longestStreak = 1;
+  for (let i = 1; i < dates.length; i++) {
+    const prev = Date.parse(dates[i - 1]);
+    const curr = Date.parse(dates[i]);
+    const diff = (curr - prev) / 86400000;
+    if (Number.isFinite(diff) && diff > 0 && diff <= 1.1) run++;
     else {
-      if (streak > longestStreak) longestStreak = streak;
-      streak = 0;
+      if (run > longestStreak) longestStreak = run;
+      run = 1;
     }
   }
-  if (streak > longestStreak) longestStreak = streak;
+  if (run > longestStreak) longestStreak = run;
+
+  const positive = (pick: (m: DailyMetrics) => number): number[] =>
+    metrics.map(pick).filter((v) => Number.isFinite(v) && v > 0);
+  const sleeps = positive((m) => m.sleepHours);
+  const hrvs = positive((m) => m.hrvMs);
+  const weights = positive((m) => m.weightKg);
 
   return {
-    totalDays: metrics.length,
-    bestSleep: metrics.length > 0 ? Math.max(...metrics.map((m) => m.sleepHours)) : 0,
-    bestHRV: metrics.length > 0 ? Math.max(...metrics.map((m) => m.hrvMs)) : 0,
-    lowestWeight: metrics.length > 0 ? Math.min(...metrics.map((m) => m.weightKg)) : 0,
-    highestWeight: metrics.length > 0 ? Math.max(...metrics.map((m) => m.weightKg)) : 0,
+    totalDays: dates.length,
+    bestSleep: sleeps.length ? Math.max(...sleeps) : 0,
+    bestHRV: hrvs.length ? Math.max(...hrvs) : 0,
+    lowestWeight: weights.length ? Math.min(...weights) : 0,
+    highestWeight: weights.length ? Math.max(...weights) : 0,
     longestStreak,
   };
 }
@@ -277,6 +327,7 @@ export function getAllTimeStats(): {
 
 const SLEEP_DIARY_KEY = 'he_sleep_diary';
 const BP_DIARY_KEY = 'he_bp_diary';
+const WEIGHT_ARCHIVE_KEY = 'he_weight_log_archive';
 
 function readDiaryEntries<T>(key: string): T[] {
   try {
@@ -308,11 +359,9 @@ export function pullFromProfileDiaries(m: DailyMetrics): DailyMetrics {
   return merged;
 }
 
-/** Слить ИСТОРИЮ дневников профиля в чек-ин (he_daily_metrics):
- *  для дат, которых нет в чек-ине, создаются записи с весом/сном/пульсом из дневников —
- *  тренды и статистика чек-ина начинают учитывать данные, введённые в Профиле.
- *  Существующие записи чек-ина не перезаписываются. Возвращает число созданных записей. */
-export function syncHistoryFromProfileDiaries(): number {
+/** Слить ИСТОРИЮ дневников профиля в чек-ин (he_daily_metrics) с честным исходом:
+ *  ok=false при ошибке записи (quota/parse), created — число созданных записей. */
+export function syncHistoryFromProfileDiariesChecked(): { ok: boolean; created: number } {
   try {
     const metrics = loadMetrics();
     const byDate = new Map(metrics.map((m) => [m.date, m]));
@@ -355,10 +404,18 @@ export function syncHistoryFromProfileDiaries(): number {
       const merged = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-365);
       localStorage.setItem(METRICS_KEY, JSON.stringify(merged));
     }
-    return created.size;
+    return { ok: true, created: created.size };
   } catch {
-    return 0;
+    return { ok: false, created: 0 };
   }
+}
+
+/** Слить ИСТОРИЮ дневников профиля в чек-ин (he_daily_metrics):
+ *  для дат, которых нет в чек-ине, создаются записи с весом/сном/пульсом из дневников —
+ *  тренды и статистика чек-ина начинают учитывать данные, введённые в Профиле.
+ *  Существующие записи чек-ина не перезаписываются. Возвращает число созданных записей. */
+export function syncHistoryFromProfileDiaries(): number {
+  return syncHistoryFromProfileDiariesChecked().created;
 }
 
 /** Записать чек-ин в дневники профиля: вес → he_weight_log, сон → he_sleep_diary,
@@ -397,4 +454,116 @@ export function pushToProfileDiaries(m: DailyMetrics): { weight: boolean; sleep:
     /* ignore */
   }
   return out;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Честное (транзакционное) сохранение чек-ина
+// ═══════════════════════════════════════════════════════════════════════════
+
+export interface CheckinCommitResult {
+  ok: boolean;
+  metric: DailyMetrics;
+  pushed: { weight: boolean; sleep: boolean; bp: boolean };
+  error?: string;
+  /** Откат после ошибки записи не удался: часть ключей осталась как есть. */
+  rollbackFailed?: boolean;
+}
+
+export interface CheckinCommitOptions {
+  syncToDiaries?: boolean;
+  /** Дневниковые поля, реально изменённые пользователем. undefined — все непустые поля merged. */
+  pushDiaryFields?: { weight?: boolean; sleep?: boolean; bp?: boolean };
+}
+
+function snapshotCheckinKeys(keys: string[]): Record<string, string | null> {
+  const snap: Record<string, string | null> = {};
+  for (const k of keys) {
+    try {
+      snap[k] = localStorage.getItem(k);
+    } catch {
+      snap[k] = null;
+    }
+  }
+  return snap;
+}
+
+/** Откат к снимку. НИКОГДА не удаляет ключ, значение которого было в снимке:
+ *  если восстановление не удалось (quota), оставляем хранилище как есть
+ *  и возвращаем false, чтобы вызывающий мог сообщить о сбое отката. */
+function restoreCheckinKeys(snap: Record<string, string | null>): boolean {
+  let ok = true;
+  for (const [k, v] of Object.entries(snap)) {
+    try {
+      if (v === null) localStorage.removeItem(k);
+      else localStorage.setItem(k, v);
+    } catch {
+      ok = false;
+    }
+  }
+  return ok;
+}
+
+/**
+ * Сохранить чек-ин дня честно: quickCheckin (he_daily_metrics) + при
+ * syncToDiaries=true pushToProfileDiaries (вес/сон/пульс в дневники).
+ * При любой ошибке записи (quota) все затронутые ключи откатываются к снимку,
+ * ok=false и error — UI не показывает успех и сохраняет введённые значения.
+ */
+export function commitQuickCheckin(data: Partial<DailyMetrics>, opts: CheckinCommitOptions = {}): CheckinCommitResult {
+  const syncToDiaries = opts.syncToDiaries !== false;
+  const before = getTodayMetric();
+  const snap = snapshotCheckinKeys([METRICS_KEY, WEIGHT_LOG_KEY, WEIGHT_ARCHIVE_KEY, SLEEP_DIARY_KEY, BP_DIARY_KEY]);
+  let merged: DailyMetrics;
+  try {
+    merged = quickCheckin(data);
+  } catch {
+    const restored = restoreCheckinKeys(snap);
+    return {
+      ok: false,
+      metric: before,
+      pushed: { weight: false, sleep: false, bp: false },
+      rollbackFailed: !restored,
+      error: restored
+        ? 'Не удалось сохранить чек-ин: недостаточно места на устройстве'
+        : 'Не удалось сохранить чек-ин: недостаточно места на устройстве; откат не удался',
+    };
+  }
+  if (!syncToDiaries) {
+    return { ok: true, metric: merged, pushed: { weight: false, sleep: false, bp: false } };
+  }
+  const sel = opts.pushDiaryFields;
+  const toPush: DailyMetrics = sel
+    ? {
+        ...merged,
+        weightKg: sel.weight ? merged.weightKg : 0,
+        sleepHours: sel.sleep ? merged.sleepHours : 0,
+        restingHR: sel.bp ? merged.restingHR : 0,
+      }
+    : merged;
+  let pushed = { weight: false, sleep: false, bp: false };
+  try {
+    pushed = pushToProfileDiaries(toPush);
+  } catch {
+    pushed = { weight: false, sleep: false, bp: false };
+  }
+  const wantWeight = sel ? !!sel.weight : merged.weightKg > 0;
+  const wantSleep = sel ? !!sel.sleep : merged.sleepHours > 0;
+  const wantBp = sel ? !!sel.bp : merged.restingHR > 0;
+  const failed =
+    (wantWeight && merged.weightKg > 0 && !pushed.weight) ||
+    (wantSleep && merged.sleepHours > 0 && !pushed.sleep) ||
+    (wantBp && merged.restingHR > 0 && !pushed.bp);
+  if (failed) {
+    const restored = restoreCheckinKeys(snap);
+    return {
+      ok: false,
+      metric: before,
+      pushed: { weight: false, sleep: false, bp: false },
+      rollbackFailed: !restored,
+      error: restored
+        ? 'Не удалось записать чек-ин в дневники: недостаточно места на устройстве'
+        : 'Не удалось записать чек-ин в дневники: недостаточно места на устройстве; откат не удался',
+    };
+  }
+  return { ok: true, metric: merged, pushed };
 }

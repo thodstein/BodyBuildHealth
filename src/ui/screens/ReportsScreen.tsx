@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { generateComprehensiveReport } from '../../engines/comprehensive-report.engine';
 import { generateComprehensiveReportHTML } from '../../engines/comprehensive-report-html';
 import { ReportSparkline } from '../../ui/components/ReportSparkline';
@@ -6,7 +6,21 @@ import { MetricCard } from '../../ui/components/MetricCard';
 import type { ComprehensiveReport, ProgressPhoto, ReportMetric } from '../../engines/comprehensive-report.engine';
 import { colors, glassCard, inputStyle } from '../screens/ProfileScreen_v2/ui';
 import { localIsoDate } from '../../core/local-date';
-import { copyOrShareText, printHtmlApk, shareOutcomeLabel, type ApkShareOutcome } from '../../core/apk-share';
+import {
+  copyOrShareText,
+  printHtmlApk,
+  saveTextFileApk,
+  shareOutcomeLabel,
+  type ApkShareOutcome,
+} from '../../core/apk-share';
+import {
+  applyReportTemplate,
+  isReportTemplate,
+  reportTemplateDescription,
+  reportTemplateLabel,
+  REPORT_TEMPLATES,
+  type ReportTemplate,
+} from './ProfileScreen_v2/report-templates';
 
 const STORAGE_KEY = 'he_comprehensive_report_notes';
 const PHOTOS_KEY = 'he_progress_photos';
@@ -22,6 +36,8 @@ const PROGRESS_PHOTO_STORE_ERROR = '⚠ Не удалось сохранить �
 export interface ReportArchiveSnapshot {
   title?: string;
   period?: string;
+  /** Шаблон, которым собран снимок (Отчёты 2.0); у старых записей отсутствует. */
+  template?: ReportTemplate;
   text: string;
   truncated?: boolean;
 }
@@ -44,18 +60,21 @@ function snapshotStatusLabel(m: ReportMetric): string {
 }
 
 /** Собрать текстовый снимок отчёта (без base64-фото) с ограничением размера для localStorage. */
-function buildReportArchiveSnapshot(
+export function buildReportArchiveSnapshot(
   report: ComprehensiveReport,
   fallbackType: 'weekly' | 'monthly',
+  template: ReportTemplate = 'full',
 ): ReportArchiveSnapshot {
-  const meta = report.meta;
+  const t = isReportTemplate(template) ? template : 'full';
+  const templated = applyReportTemplate(report, t);
+  const meta = templated.meta;
   const type = meta?.type || fallbackType;
   const periodLabel = type === 'weekly' ? 'Неделя 7д' : 'Месяц 30д';
   const dateFrom = meta?.dateFrom || '';
   const dateTo = meta?.dateTo || '';
   const period = dateFrom || dateTo ? `${periodLabel} · ${dateFrom} — ${dateTo}` : periodLabel;
   const title = 'Комплексный отчёт';
-  const lines: string[] = [title, period];
+  const lines: string[] = [title, period, `Шаблон: ${reportTemplateLabel(t)}`];
 
   const profileBits: string[] = [];
   if (meta?.userName) profileBits.push(meta.userName);
@@ -73,7 +92,7 @@ function buildReportArchiveSnapshot(
     );
   }
 
-  const sections = Array.isArray(report.sections) ? report.sections : [];
+  const sections = Array.isArray(templated.sections) ? templated.sections : [];
   for (const section of sections) {
     lines.push('', `${section.icon || ''} ${section.title || ''}`.trim());
     const metrics = Array.isArray(section.metrics) ? section.metrics : [];
@@ -94,7 +113,7 @@ function buildReportArchiveSnapshot(
     }
   }
 
-  const support = report.support;
+  const support = templated.support;
   lines.push('', '💉 Курс ААС + Поддержка');
   const course = support?.course;
   if (course?.isActive) {
@@ -132,15 +151,57 @@ function buildReportArchiveSnapshot(
     );
   }
 
-  const recommendations = Array.isArray(report.recommendations) ? report.recommendations : [];
+  // Блоки безопасности печатаются в снимке ВСЕХ шаблонов.
+  const depletionWarnings = Array.isArray(support?.depletionWarnings) ? support.depletionWarnings : [];
+  if (depletionWarnings.length) {
+    lines.push('', '⚠ Предупреждения по дефицитам');
+    for (const w of depletionWarnings) {
+      lines.push(`• ${w.depleter} → ${w.depleted}: ${w.recommendation}`);
+    }
+  }
+  const conflicts = Array.isArray(support?.conflicts) ? support.conflicts : [];
+  if (conflicts.length) {
+    lines.push('', '⚠ Конфликты поддержки');
+    for (const c of conflicts) {
+      lines.push(
+        `• ${c.a} + ${c.b}: ${c.effect}${c.severity ? ` [${c.severity}]` : ''}${c.advice ? ` — ${c.advice}` : ''}`,
+      );
+    }
+  }
+  if (templated.pedRisk) {
+    const pr = templated.pedRisk;
+    const subs = Array.isArray(pr.subs) && pr.subs.length ? `; активные БАД: ${pr.subs.join(', ')}` : '';
+    lines.push('', `🛡 PED риск: до ${formatVal(pr.riskBefore)} → после ${formatVal(pr.riskAfter)} баллов${subs}`);
+  }
+
+  const trends = templated.trends;
+  if (trends && Array.isArray(trends.weightWeekly) && trends.weightWeekly.length) {
+    lines.push('', '📈 Тренды по неделям');
+    trends.weightWeekly.forEach((w, i) => {
+      const bits = [`${w.week}: вес ${formatVal(w.kg)} кг`];
+      const hrv = trends.hrvWeekly?.[i]?.avg;
+      const volume = trends.volumeWeekly?.[i]?.tonnes;
+      const risk = trends.riskWeekly?.[i]?.score;
+      if (hrv !== undefined && hrv !== null) bits.push(`HRV ${Math.round(hrv)} мс`);
+      if (volume !== undefined && volume !== null) bits.push(`объём ${volume.toFixed(1)} т`);
+      if (risk !== undefined && risk !== null) bits.push(`риск ${Math.round(risk)}`);
+      lines.push(`• ${bits.join(' | ')}`);
+    });
+  }
+
+  const recommendations = Array.isArray(templated.recommendations) ? templated.recommendations : [];
   if (recommendations.length) {
-    lines.push('', `📋 Рекомендации для врача (${recommendations.length})`);
+    const heading =
+      t === 'coach'
+        ? `📋 Рекомендации по безопасности (${recommendations.length})`
+        : `📋 Рекомендации для врача (${recommendations.length})`;
+    lines.push('', heading);
     for (const r of recommendations) {
       lines.push(`[${String(r.priority || '').toUpperCase()}] (${r.section || '—'}) ${r.text || ''}`.trim());
     }
   }
 
-  const notes = typeof report.userNotes === 'string' ? report.userNotes.trim() : '';
+  const notes = typeof templated.userNotes === 'string' ? templated.userNotes.trim() : '';
   lines.push('', '📝 Дополнительные сведения', notes || '—');
 
   let text = lines.join('\n');
@@ -150,14 +211,15 @@ function buildReportArchiveSnapshot(
     text = text.slice(0, REPORT_SNAPSHOT_MAX_CHARS - suffix.length) + suffix;
     truncated = true;
   }
-  return truncated ? { title, period, text, truncated: true } : { title, period, text };
+  return truncated ? { title, period, template: t, text, truncated: true } : { title, period, template: t, text };
 }
 
 type ArchiveSaveOutcome = 'saved' | 'saved_without_snapshot' | 'failed';
 
-function archiveSaveStatusLabel(outcome: ArchiveSaveOutcome): string {
-  if (outcome === 'saved') return '💾 Отчёт сохранён в архив';
-  if (outcome === 'saved_without_snapshot') return '💾 Отчёт сохранён в архив (без снимка — не хватило места)';
+function archiveSaveStatusLabel(outcome: ArchiveSaveOutcome, template: ReportTemplate = 'full'): string {
+  const tpl = ` · шаблон: ${reportTemplateLabel(template)}`;
+  if (outcome === 'saved') return `💾 Отчёт сохранён в архив${tpl}`;
+  if (outcome === 'saved_without_snapshot') return `💾 Отчёт сохранён в архив${tpl} (без снимка — не хватило места)`;
   return '⚠ Не удалось сохранить отчёт в архив';
 }
 
@@ -178,8 +240,11 @@ function readProfileReportEntries(): Array<Record<string, unknown>> {
 function saveComprehensiveReportToArchive(
   report: ComprehensiveReport,
   fallbackType: 'weekly' | 'monthly',
+  template: ReportTemplate = 'full',
 ): ArchiveSaveOutcome {
   try {
+    const t = isReportTemplate(template) ? template : 'full';
+    const templated = applyReportTemplate(report, t);
     const meta = report.meta;
     const reportType = meta?.type || fallbackType;
     const date = meta?.dateTo || localIsoDate();
@@ -193,17 +258,18 @@ function saveComprehensiveReportToArchive(
       generatedAt,
       timestamp: Number.isFinite(parsedTs) ? parsedTs : Date.now(),
       type: reportType,
+      template: t,
       dateFrom: meta?.dateFrom,
       dateTo: meta?.dateTo,
-      sections: Array.isArray(report.sections) ? report.sections.length : 0,
-      recommendations: Array.isArray(report.recommendations) ? report.recommendations.length : 0,
+      sections: Array.isArray(templated.sections) ? templated.sections.length : 0,
+      recommendations: Array.isArray(templated.recommendations) ? templated.recommendations.length : 0,
     };
     const persist = (entry: Record<string, unknown>): void => {
       const next = [entry, ...prev.filter((x) => x.id !== id)].slice(0, PROFILE_REPORTS_MAX);
       localStorage.setItem(PROFILE_REPORTS_KEY, JSON.stringify(next));
     };
     try {
-      const snapshot = buildReportArchiveSnapshot(report, fallbackType);
+      const snapshot = buildReportArchiveSnapshot(report, fallbackType, t);
       persist({ ...baseEntry, title: snapshot.title, period: snapshot.period, snapshot });
       return 'saved';
     } catch {
@@ -264,6 +330,13 @@ function copyTsvStatusLabel(outcome: ApkShareOutcome, filename: string): string 
   return '⚠ Не удалось скопировать TSV (буфер обмена недоступен)';
 }
 
+function csvStatusLabel(outcome: ApkShareOutcome, filename: string): string {
+  if (outcome === 'saved') return `💾 Сохранено: CSV для Excel (${filename})`;
+  if (outcome === 'shared') return `📤 Отправлено: CSV для Excel (${filename})`;
+  if (outcome === 'copied') return `📋 Скопировано: CSV для Excel (${filename})`;
+  return `⚠ Не удалось сохранить CSV (${filename})`;
+}
+
 function printStatusLabel(outcome: ApkShareOutcome): string {
   if (outcome === 'saved') return '🖨 HTML готов к печати: PDF сохраните через диалог печати';
   if (outcome === 'shared') return '📤 HTML отправлен';
@@ -273,6 +346,9 @@ function printStatusLabel(outcome: ApkShareOutcome): string {
 
 export const ReportsScreen: React.FC = () => {
   const [type, setType] = useState<'weekly' | 'monthly'>('weekly');
+  const [template, setTemplate] = useState<ReportTemplate>('full');
+  const templateRef = useRef<ReportTemplate>(template);
+  templateRef.current = template;
   const [report, setReport] = useState<ComprehensiveReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [generationError, setGenerationError] = useState<string | null>(null);
@@ -294,7 +370,9 @@ export const ReportsScreen: React.FC = () => {
   const reportRef = useRef<ComprehensiveReport | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [copyOutcome, setCopyOutcome] = useState<ApkShareOutcome | null>(null);
+  const [csvOutcome, setCsvOutcome] = useState<ApkShareOutcome | null>(null);
   const [ioStatus, setIoStatus] = useState<string | null>(null);
+  const prevTemplateRef = useRef<ReportTemplate>(template);
 
   useEffect(() => {
     photosRef.current = photos;
@@ -308,6 +386,7 @@ export const ReportsScreen: React.FC = () => {
     setLoading(true);
     setGenerationError(null);
     setCopyOutcome(null);
+    setCsvOutcome(null);
     setIoStatus(null);
     const timer = setTimeout(async () => {
       try {
@@ -317,7 +396,7 @@ export const ReportsScreen: React.FC = () => {
         // движка — только если у нас ничего нет. Снимок архива пишем уже с ними.
         const notesNow = (userNotesRef.current || '').trim() ? userNotesRef.current : r.userNotes || '';
         const reportWithNotes = { ...r, userNotes: notesNow };
-        const saveOutcome = saveComprehensiveReportToArchive(reportWithNotes, type);
+        const saveOutcome = saveComprehensiveReportToArchive(reportWithNotes, type, templateRef.current);
         setReport(reportWithNotes);
         if (notesNow !== userNotesRef.current) {
           userNotesRef.current = notesNow;
@@ -325,7 +404,7 @@ export const ReportsScreen: React.FC = () => {
         }
         // Сохранённые фото прогресса не затираем пустым ответом движка.
         if (Array.isArray(r.photos) && r.photos.length > 0) setPhotos(r.photos);
-        setIoStatus(archiveSaveStatusLabel(saveOutcome));
+        setIoStatus(archiveSaveStatusLabel(saveOutcome, templateRef.current));
       } catch (err) {
         if (cancelled) return;
         setReport(null);
@@ -356,7 +435,7 @@ export const ReportsScreen: React.FC = () => {
       const base = reportRef.current;
       if (!base) return;
       try {
-        saveComprehensiveReportToArchive({ ...base, userNotes }, type);
+        saveComprehensiveReportToArchive({ ...base, userNotes }, type, templateRef.current);
       } catch {
         /* архив — необязательный слой */
       }
@@ -364,20 +443,36 @@ export const ReportsScreen: React.FC = () => {
     return () => clearTimeout(timer);
   }, [userNotes, type]);
 
+  // Смена шаблона обновляет снимок того же отчёта в архиве (id не зависит от
+  // шаблона — дублей не появляется) и честно сообщает статус.
+  useEffect(() => {
+    if (prevTemplateRef.current === template) return;
+    prevTemplateRef.current = template;
+    const base = reportRef.current;
+    if (!base) return;
+    const outcome = saveComprehensiveReportToArchive({ ...base, userNotes: userNotesRef.current }, type, template);
+    setIoStatus(archiveSaveStatusLabel(outcome, template));
+  }, [template, type]);
+
+  // Шаблон применяется к копии отчёта: печать HTML, TSV/CSV, снимок архива и UI.
+  const templateReport = useMemo(() => {
+    if (!report) return null;
+    return applyReportTemplate({ ...report, userNotes, photos }, template);
+  }, [report, userNotes, photos, template]);
+
   const handlePrint = useCallback(() => {
-    if (!report) return;
-    // Печатаем с актуальными заметками и загруженными фото текущей сессии,
-    // а не только с тем, что движок вернул при генерации.
-    const html = generateComprehensiveReportHTML({ ...report, userNotes, photos });
+    if (!templateReport) return;
+    // Печатаем с актуальными заметками, загруженными фото и выбранным шаблоном.
+    const html = generateComprehensiveReportHTML(templateReport);
     const filename = `health-report-${type}-${localIsoDate()}.html`;
-    void printHtmlApk(html, filename, buildReportTSV(report))
+    void printHtmlApk(html, filename, buildReportTSV(templateReport))
       .then((outcome) => setIoStatus(printStatusLabel(outcome)))
       .catch(() => setIoStatus(printStatusLabel('failed')));
-  }, [report, userNotes, photos, type]);
+  }, [templateReport, type]);
 
   const handleCopyTSV = useCallback(() => {
-    if (!report) return;
-    const tsv = buildReportTSV(report);
+    if (!templateReport) return;
+    const tsv = buildReportTSV(templateReport);
     const filename = `health-report-${type}-${localIsoDate()}.tsv`;
     void copyOrShareText(tsv, 'Комплексный отчёт')
       .then((outcome) => {
@@ -388,7 +483,22 @@ export const ReportsScreen: React.FC = () => {
         setCopyOutcome('failed');
         setIoStatus(copyTsvStatusLabel('failed', filename));
       });
-  }, [report, type]);
+  }, [templateReport, type]);
+
+  const handleDownloadCSV = useCallback(() => {
+    if (!templateReport) return;
+    const csv = buildReportCSV(templateReport);
+    const filename = `health-report-${type}-${template}-${localIsoDate()}.csv`;
+    void saveTextFileApk(filename, csv, 'text/csv;charset=utf-8')
+      .then((outcome) => {
+        setCsvOutcome(outcome);
+        setIoStatus(csvStatusLabel(outcome, filename));
+      })
+      .catch(() => {
+        setCsvOutcome('failed');
+        setIoStatus(csvStatusLabel('failed', filename));
+      });
+  }, [templateReport, type, template]);
 
   const persistPhotos = useCallback((next: ProgressPhoto[]): boolean => {
     try {
@@ -520,6 +630,7 @@ export const ReportsScreen: React.FC = () => {
     );
   }
 
+  const activeReport = templateReport ?? report;
   const periodLabel = type === 'weekly' ? 'Неделя 7д' : 'Месяц 30д';
   const copyLabel =
     copyOutcome === null
@@ -529,6 +640,17 @@ export const ReportsScreen: React.FC = () => {
         : copyOutcome === 'shared'
           ? '✓ Отправлено'
           : shareOutcomeLabel(copyOutcome);
+  const csvLabel =
+    csvOutcome === null
+      ? '💾 Скачать CSV (Excel)'
+      : csvOutcome === 'saved'
+        ? '✓ CSV сохранён'
+        : csvOutcome === 'shared'
+          ? '✓ CSV отправлен'
+          : csvOutcome === 'copied'
+            ? '✓ CSV скопирован'
+            : shareOutcomeLabel(csvOutcome);
+  const recommendationsHeading = template === 'coach' ? '📋 Рекомендации по безопасности' : '📋 Рекомендации для врача';
 
   return (
     <div className="rep-screen" style={{ padding: '0 0 80px', maxWidth: 900, margin: '0 auto' }}>
@@ -586,6 +708,29 @@ export const ReportsScreen: React.FC = () => {
           >
             30д
           </button>
+          <div role="group" aria-label="Шаблон отчёта" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {REPORT_TEMPLATES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                aria-pressed={template === t.id}
+                onClick={() => setTemplate(t.id)}
+                style={{
+                  padding: '6px 12px',
+                  minHeight: 44,
+                  borderRadius: 8,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  background: template === t.id ? colors.primary : 'rgba(255,255,255,0.08)',
+                  color: template === t.id ? '#000' : '#fff',
+                  border: 'none',
+                  cursor: 'pointer',
+                }}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             onClick={handleCopyTSV}
@@ -607,6 +752,28 @@ export const ReportsScreen: React.FC = () => {
             }}
           >
             {copyLabel}
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadCSV}
+            style={{
+              padding: '6px 12px',
+              minHeight: 44,
+              borderRadius: 8,
+              fontSize: 11,
+              fontWeight: 600,
+              background:
+                csvOutcome === 'saved' || csvOutcome === 'shared'
+                  ? colors.green
+                  : csvOutcome === 'failed'
+                    ? colors.danger
+                    : colors.blue,
+              color: csvOutcome === 'failed' ? '#fff' : '#000',
+              border: 'none',
+              cursor: 'pointer',
+            }}
+          >
+            {csvLabel}
           </button>
           <button
             type="button"
@@ -633,6 +800,13 @@ export const ReportsScreen: React.FC = () => {
           {ioStatus}
         </div>
       )}
+      <div
+        data-report-template={template}
+        style={{ fontSize: 10.5, color: colors.textMuted, padding: '6px 2px 0', lineHeight: 1.45 }}
+      >
+        Шаблон: <b style={{ color: colors.text }}>{reportTemplateLabel(template)}</b> —{' '}
+        {reportTemplateDescription(template)}
+      </div>
 
       <div style={{ padding: '12px 0' }}>
         <div style={{ ...glassCard, marginBottom: 12, fontSize: 11, color: colors.textMuted }}>
@@ -654,85 +828,92 @@ export const ReportsScreen: React.FC = () => {
           )}
         </div>
 
-        <div style={{ ...glassCard, marginBottom: 12 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, color: colors.text }}>📸 Фото прогресса</div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-            {photos.map((p, i) => (
-              <div key={i} style={{ width: '45%', minWidth: 140, position: 'relative' }}>
-                <img
-                  src={p.dataUrl}
-                  loading="lazy"
-                  decoding="async"
-                  style={{ width: '100%', borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)' }}
-                />
-                <button
-                  type="button"
-                  aria-label={`Удалить фото ${i + 1}`}
-                  onClick={() => handleDeletePhoto(i)}
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    right: 0,
-                    width: 44,
-                    height: 44,
-                    borderRadius: '50%',
-                    background: 'rgba(239,68,68,0.8)',
-                    color: '#fff',
-                    border: 'none',
-                    fontSize: 18,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <span aria-hidden="true">×</span>
-                </button>
-                <div style={{ fontSize: 9, color: colors.textMuted, marginTop: 2 }}>
-                  {p.date} {p.label || ''}
+        {template !== 'doctor' ? (
+          <div style={{ ...glassCard, marginBottom: 12 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, color: colors.text }}>📸 Фото прогресса</div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+              {photos.map((p, i) => (
+                <div key={i} style={{ width: '45%', minWidth: 140, position: 'relative' }}>
+                  <img
+                    src={p.dataUrl}
+                    loading="lazy"
+                    decoding="async"
+                    style={{ width: '100%', borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)' }}
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Удалить фото ${i + 1}`}
+                    onClick={() => handleDeletePhoto(i)}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      right: 0,
+                      width: 44,
+                      height: 44,
+                      borderRadius: '50%',
+                      background: 'rgba(239,68,68,0.8)',
+                      color: '#fff',
+                      border: 'none',
+                      fontSize: 18,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <span aria-hidden="true">×</span>
+                  </button>
+                  <div style={{ fontSize: 9, color: colors.textMuted, marginTop: 2 }}>
+                    {p.date} {p.label || ''}
+                  </div>
                 </div>
-              </div>
-            ))}
-            {photos.length === 0 && (
-              <div style={{ fontSize: 11, color: colors.textMuted }}>Нет фото. Загрузите до 4 фото.</div>
-            )}
+              ))}
+              {photos.length === 0 && (
+                <div style={{ fontSize: 11, color: colors.textMuted }}>Нет фото. Загрузите до 4 фото.</div>
+              )}
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handlePhotoUpload}
+              aria-hidden="true"
+              tabIndex={-1}
+              style={{ display: 'none' }}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Загрузить фото прогресса"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: 44,
+                padding: '8px 14px',
+                borderRadius: 8,
+                background: 'rgba(255,255,255,0.06)',
+                border: '1px dashed rgba(255,255,255,0.2)',
+                color: colors.text,
+                fontSize: 11,
+                cursor: 'pointer',
+              }}
+            >
+              📷 Загрузить фото
+            </button>
+            <div style={{ fontSize: 10, color: colors.textMuted, marginTop: 6 }}>
+              До 4 фото; перед сохранением сжимаются (длинная сторона до 1600px), чтобы не переполнить память
+              устройства.
+            </div>
           </div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            onChange={handlePhotoUpload}
-            aria-hidden="true"
-            tabIndex={-1}
-            style={{ display: 'none' }}
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            aria-label="Загрузить фото прогресса"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              minHeight: 44,
-              padding: '8px 14px',
-              borderRadius: 8,
-              background: 'rgba(255,255,255,0.06)',
-              border: '1px dashed rgba(255,255,255,0.2)',
-              color: colors.text,
-              fontSize: 11,
-              cursor: 'pointer',
-            }}
-          >
-            📷 Загрузить фото
-          </button>
-          <div style={{ fontSize: 10, color: colors.textMuted, marginTop: 6 }}>
-            До 4 фото; перед сохранением сжимаются (длинная сторона до 1600px), чтобы не переполнить память устройства.
+        ) : (
+          <div style={{ ...glassCard, marginBottom: 12, fontSize: 11, color: colors.textMuted }}>
+            📸 Фото прогресса не включаются в шаблон «Для врача».
           </div>
-        </div>
+        )}
 
-        {report.sections.map((section) => (
+        {activeReport.sections.map((section) => (
           <div key={section.id} style={{ ...glassCard, marginBottom: 12 }}>
             <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 10, color: colors.text }}>
               {section.icon} {section.title}
@@ -749,13 +930,13 @@ export const ReportsScreen: React.FC = () => {
           <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 10, color: colors.text }}>
             💉 Курс ААС + Поддержка
           </div>
-          {report.support.course.isActive && (
+          {activeReport.support.course.isActive && (
             <div style={{ fontSize: 11, color: colors.textMuted, marginBottom: 8 }}>
-              Старт: {report.support.course.startDate} | Неделя {report.support.course.weekCurrent} из{' '}
-              {report.support.course.weekTotal} | Фаза: {report.support.course.phase}
+              Старт: {activeReport.support.course.startDate} | Неделя {activeReport.support.course.weekCurrent} из{' '}
+              {activeReport.support.course.weekTotal} | Фаза: {activeReport.support.course.phase}
             </div>
           )}
-          {report.support.course.substances.length > 0 && (
+          {activeReport.support.course.substances.length > 0 && (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
                 <thead>
@@ -781,7 +962,7 @@ export const ReportsScreen: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {report.support.course.substances.map((s, i) => (
+                  {activeReport.support.course.substances.map((s, i) => (
                     <tr key={i}>
                       <td style={{ padding: '6px 8px', border: '1px solid rgba(255,255,255,0.08)' }}>{s.name}</td>
                       <td
@@ -816,13 +997,13 @@ export const ReportsScreen: React.FC = () => {
             </div>
           )}
 
-          {report.support.supplements.length > 0 && (
+          {activeReport.support.supplements.length > 0 && (
             <div style={{ marginTop: 12 }}>
               <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: colors.text }}>
-                💊 БАДы ({report.support.supplements.length})
+                💊 БАДы ({activeReport.support.supplements.length})
               </div>
               <div style={{ display: 'grid', gap: 4 }}>
-                {report.support.supplements.slice(0, 10).map((s, i) => (
+                {activeReport.support.supplements.slice(0, 10).map((s, i) => (
                   <div
                     key={i}
                     style={{
@@ -847,7 +1028,7 @@ export const ReportsScreen: React.FC = () => {
               🔬 Мониторинг анализов
             </div>
             <div style={{ display: 'grid', gap: 4 }}>
-              {report.support.monitoring.map((m, i) => (
+              {activeReport.support.monitoring.map((m, i) => (
                 <div
                   key={i}
                   style={{
@@ -868,23 +1049,83 @@ export const ReportsScreen: React.FC = () => {
           </div>
 
           <div style={{ marginTop: 10, fontSize: 11, color: colors.textMuted }}>
-            <b>Нагрузка:</b> {report.support.pillBurden.totalSubstances} веществ, ~
-            {report.support.pillBurden.pillsPerDay} таб/день
-            {report.support.pillBurden.feasibility !== 'Низкая' && (
+            <b>Нагрузка:</b> {activeReport.support.pillBurden.totalSubstances} веществ, ~
+            {activeReport.support.pillBurden.pillsPerDay} таб/день
+            {activeReport.support.pillBurden.feasibility !== 'Низкая' && (
               <span>
                 {' '}
-                | <b>{report.support.pillBurden.feasibility}</b>
+                | <b>{activeReport.support.pillBurden.feasibility}</b>
               </span>
             )}
           </div>
+
+          {activeReport.support.depletionWarnings.length > 0 && (
+            <div style={{ marginTop: 12 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: colors.warning }}>
+                ⚠ Дефициты на поддержке
+              </div>
+              {activeReport.support.depletionWarnings.map((w, i) => (
+                <div
+                  key={i}
+                  style={{
+                    fontSize: 11,
+                    padding: '6px 8px',
+                    marginBottom: 4,
+                    borderRadius: 6,
+                    background: 'rgba(245,158,11,0.08)',
+                    borderLeft: `3px solid ${colors.warning}`,
+                    color: colors.text,
+                  }}
+                >
+                  <b>{w.depleter}</b> → {w.depleted}: {w.recommendation}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {activeReport.support.conflicts.length > 0 && (
+            <div style={{ marginTop: 12 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: colors.danger }}>
+                ⚠ Конфликты поддержки
+              </div>
+              {activeReport.support.conflicts.map((c, i) => (
+                <div
+                  key={i}
+                  style={{
+                    fontSize: 11,
+                    padding: '6px 8px',
+                    marginBottom: 4,
+                    borderRadius: 6,
+                    background: 'rgba(239,68,68,0.08)',
+                    borderLeft: `3px solid ${colors.danger}`,
+                    color: colors.text,
+                  }}
+                >
+                  <b>
+                    {c.a} + {c.b}
+                  </b>
+                  : {c.effect}
+                  {c.severity ? ` [${c.severity}]` : ''}
+                  {c.advice ? ` — ${c.advice}` : ''}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {activeReport.pedRisk && (
+            <div style={{ marginTop: 10, fontSize: 11, color: colors.textMuted }}>
+              <b>🛡 PED риск:</b> до {formatVal(activeReport.pedRisk.riskBefore)} → после{' '}
+              {formatVal(activeReport.pedRisk.riskAfter)} баллов
+            </div>
+          )}
         </div>
 
-        {report.recommendations.length > 0 && (
+        {activeReport.recommendations.length > 0 && (
           <div style={{ ...glassCard, marginBottom: 12 }}>
             <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 10, color: colors.text }}>
-              📋 Рекомендации для врача ({report.recommendations.length})
+              {recommendationsHeading} ({activeReport.recommendations.length})
             </div>
-            {report.recommendations.map((r, i) => (
+            {activeReport.recommendations.map((r, i) => (
               <div
                 key={i}
                 style={{
@@ -926,23 +1167,91 @@ export const ReportsScreen: React.FC = () => {
             borderTop: '1px solid rgba(255,255,255,0.06)',
           }}
         >
-          Сформировано автоматически | {new Date().toLocaleString('ru-RU')} | Health Engine TZ v2 | Для передачи
-          курирующему врачу
+          Сформировано автоматически | {new Date().toLocaleString('ru-RU')} | Health Engine TZ v2 | Шаблон:{' '}
+          {reportTemplateLabel(template)}
         </div>
       </div>
     </div>
   );
 };
 
+const FORMULA_TRIGGER_RE = /^[=+\-@\t\r\n]/;
+const NUMERIC_LIKE_RE = /^[+-]?\d+(?:[.,]\d+)?(?:\s*%|\s+[a-zA-Zа-яА-ЯёЁ/]+)?$/u;
+
+/**
+ * Нейтрализация CSV/TSV formula injection (OWASP): строка с ведущим `=`, `+`,
+ * `-`, `@`, табом или переводом строки получает апостроф до экранирования.
+ * Числа, переданные как number, и сгенерированные кодом числовые строки
+ * (дельты `+2`/`-1.5`, проценты `-12.5%`, значения с единицей) не меняются.
+ */
+function neutralizeFormulaValue(value: string | number | null | undefined): string {
+  if (value === undefined || value === null) return '';
+  if (typeof value === 'number') return String(value);
+  if (FORMULA_TRIGGER_RE.test(value) && !NUMERIC_LIKE_RE.test(value)) return `'${value}`;
+  return value;
+}
+
 /** Экранирование поля TSV: табы/переводы строк/кавычки оборачиваются в кавычки, `"` удваивается. */
 function escapeTsvField(value: string | number | null | undefined): string {
-  const s = value === undefined || value === null ? '' : String(value);
+  const s = neutralizeFormulaValue(value);
   if (/[\t\r\n"]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }
 
 function tsvRow(cells: Array<string | number | null | undefined>): string {
   return cells.map(escapeTsvField).join('\t');
+}
+
+interface ReportTableBlock {
+  title: string;
+  header?: string[];
+  rows: Array<Array<string | number | null | undefined>>;
+}
+
+/**
+ * Блоки безопасности для табличных экспортов (TSV/CSV): дефициты, конфликты
+ * поддержки и сводка PED-риска печатаются во всех шаблонах отчёта.
+ */
+function collectSafetyBlocks(report: ComprehensiveReport): ReportTableBlock[] {
+  const blocks: ReportTableBlock[] = [];
+  const support = report.support;
+  const depletionWarnings = Array.isArray(support?.depletionWarnings) ? support.depletionWarnings : [];
+  if (depletionWarnings.length > 0) {
+    blocks.push({
+      title: '⚠ Предупреждения по дефицитам',
+      header: ['Дефицит', 'Рекомендация'],
+      rows: depletionWarnings.map((w) => [`${w.depleter} → ${w.depleted}`, w.recommendation || '']),
+    });
+  }
+  const conflicts = Array.isArray(support?.conflicts) ? support.conflicts : [];
+  if (conflicts.length > 0) {
+    blocks.push({
+      title: '⚠ Конфликты поддержки',
+      header: ['Конфликт', 'Эффект', 'Тяжесть', 'Совет'],
+      rows: conflicts.map((c) => [`${c.a} + ${c.b}`, c.effect || '', c.severity || '', c.advice || '']),
+    });
+  }
+  const pr = report.pedRisk;
+  if (pr) {
+    const rows: Array<Array<string | number>> = [
+      ['Риск до поддержки', pr.riskBefore],
+      ['Риск после поддержки', pr.riskAfter],
+      ['Снижение риска', `${pr.riskBefore > 0 ? Math.round((1 - pr.riskAfter / pr.riskBefore) * 100) : 0}%`],
+    ];
+    if (typeof pr.supportScore === 'number') rows.push(['Оценка поддержки', pr.supportScore]);
+    if (Array.isArray(pr.subs) && pr.subs.length > 0) rows.push(['Активные БАД', pr.subs.join(', ')]);
+    if (pr.riskStatus && pr.riskStatus !== 'ok') {
+      rows.push(['Полнота расчёта риска', pr.riskStatus === 'no_data' ? 'не рассчитан' : 'неполный']);
+    }
+    if (Array.isArray(pr.unmodeledDrugs) && pr.unmodeledDrugs.length > 0) {
+      rows.push(['Не смоделированы', pr.unmodeledDrugs.join(', ')]);
+    }
+    if (Array.isArray(pr.supportDerived) && pr.supportDerived.length > 0) {
+      rows.push(['Оценочное покрытие', pr.supportDerived.join(', ')]);
+    }
+    blocks.push({ title: '🛡 PED риск', header: ['Показатель', 'Значение'], rows });
+  }
+  return blocks;
 }
 
 export function buildReportTSV(report: ComprehensiveReport): string {
@@ -1006,7 +1315,116 @@ export function buildReportTSV(report: ComprehensiveReport): string {
       rows.push(tsvRow([r.priority, r.section, r.text]));
     });
   }
+  for (const block of collectSafetyBlocks(report)) {
+    rows.push('');
+    rows.push(escapeTsvField(block.title));
+    if (block.header) rows.push(tsvRow(block.header));
+    for (const row of block.rows) rows.push(tsvRow(row));
+  }
+  const notes = typeof report.userNotes === 'string' ? report.userNotes : '';
+  if (notes.trim()) {
+    rows.push('');
+    rows.push(escapeTsvField('Дополнительные сведения'));
+    rows.push(tsvRow(['Заметки']));
+    rows.push(tsvRow([notes]));
+  }
   return rows.join('\n');
+}
+
+/** Экранирование поля CSV (RFC 4180): запятые/кавычки/переводы строк — в кавычки, `"` удваивается. */
+function escapeCsvField(value: string | number | null | undefined): string {
+  const s = neutralizeFormulaValue(value);
+  if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+function csvRow(cells: Array<string | number | null | undefined>): string {
+  return cells.map(escapeCsvField).join(',');
+}
+
+/**
+ * Настоящий CSV-файл (RFC 4180, UTF-8, CRLF, BOM для Excel) из метрик,
+ * поддержки, рекомендаций и заметок. Вызывать для отчёта, уже прошедшего
+ * applyReportTemplate; BOM идемпотентен с saveTextFileApk.
+ */
+export function buildReportCSV(report: ComprehensiveReport): string {
+  const rows: string[] = [csvRow(['Секция', 'Метрика', 'Ед.', 'Начало', 'Текущее', 'Δ', 'Δ%', 'Статус'])];
+  report.sections.forEach((s) => {
+    s.metrics.forEach((m) => {
+      rows.push(
+        csvRow([
+          s.title,
+          m.label,
+          m.unit || '',
+          formatVal(m.prev),
+          formatVal(m.current),
+          m.delta !== undefined && m.delta !== null ? `${m.delta > 0 ? '+' : ''}${formatVal(m.delta)}` : '',
+          m.deltaPct !== undefined && m.deltaPct !== null
+            ? `${m.deltaPct > 0 ? '+' : ''}${m.deltaPct.toFixed(1)}%`
+            : '',
+          m.status || '',
+        ]),
+      );
+    });
+  });
+  const courseSubstances = Array.isArray(report.support?.course?.substances) ? report.support.course.substances : [];
+  if (courseSubstances.length > 0) {
+    rows.push('');
+    rows.push(csvRow(['Курс ААС']));
+    rows.push(csvRow(['Вещество', 'Класс', 'Доза', 'Путь', 'Кратность', 'Недели']));
+    courseSubstances.forEach((s) => {
+      rows.push(
+        csvRow([
+          s.name,
+          s.className || '',
+          s.doseDisplay,
+          s.route === 'inject' ? 'Инъекция' : 'Орально',
+          s.frequency,
+          `${s.startWeek}-${s.endWeek}`,
+        ]),
+      );
+    });
+  }
+  const supplements = Array.isArray(report.support?.supplements) ? report.support.supplements : [];
+  if (supplements.length > 0) {
+    rows.push('');
+    rows.push(csvRow(['БАДы']));
+    rows.push(csvRow(['ID', 'Название', 'Доза', 'Ед.', 'Источник']));
+    supplements.forEach((s) => {
+      rows.push(csvRow([s.id, s.name, s.doseMg, s.unit, s.source]));
+    });
+  }
+  const monitoring = Array.isArray(report.support?.monitoring) ? report.support.monitoring : [];
+  if (monitoring.length > 0) {
+    rows.push('');
+    rows.push(csvRow(['Мониторинг']));
+    rows.push(csvRow(['Маркер', 'Когда', 'Цель']));
+    monitoring.forEach((m) => {
+      rows.push(csvRow([m.marker, m.when, m.targetRange || '']));
+    });
+  }
+  if (Array.isArray(report.recommendations) && report.recommendations.length > 0) {
+    rows.push('');
+    rows.push(csvRow(['Рекомендации']));
+    rows.push(csvRow(['Приоритет', 'Секция', 'Текст']));
+    report.recommendations.forEach((r) => {
+      rows.push(csvRow([r.priority, r.section, r.text]));
+    });
+  }
+  for (const block of collectSafetyBlocks(report)) {
+    rows.push('');
+    rows.push(csvRow([block.title]));
+    if (block.header) rows.push(csvRow(block.header));
+    for (const row of block.rows) rows.push(csvRow(row));
+  }
+  const notes = typeof report.userNotes === 'string' ? report.userNotes : '';
+  if (notes.trim()) {
+    rows.push('');
+    rows.push(csvRow(['Дополнительные сведения']));
+    rows.push(csvRow(['Заметки']));
+    rows.push(csvRow([notes]));
+  }
+  return '\uFEFF' + rows.join('\r\n');
 }
 
 function formatVal(v: number | string | null | undefined): string {

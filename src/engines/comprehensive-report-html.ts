@@ -195,6 +195,40 @@ export function generateComprehensiveReportHTML(report: ComprehensiveReport): st
     })
     .join('');
 
+  // Блоки безопасности печатаются во всех шаблонах и не зависят от набора
+  // разделов: дефициты и конфликты поддержки важнее порядка/фильтра отчёта.
+  const depletionWarnings = Array.isArray(support?.depletionWarnings) ? support.depletionWarnings : [];
+  const conflicts = Array.isArray(support?.conflicts) ? support.conflicts : [];
+  const depletionHTML =
+    depletionWarnings.length > 0
+      ? `
+    <div data-report-safety="depletion" style="margin-bottom:16pt;page-break-inside:avoid;padding:8pt 10pt;border-left:4px solid #f59e0b;background:#fffbeb;border-radius:4px;">
+      <h2 style="font-size:13pt;color:#92400e;margin:0 0 6pt;">⚠ Предупреждения по дефицитам</h2>
+      ${depletionWarnings
+        .map(
+          (w) =>
+            `<div style="margin:4pt 0;font-size:10pt;"><b>${escapeHtml(`${w.depleter} → ${w.depleted}`)}</b>: ${escapeHtml(w.recommendation)}</div>`,
+        )
+        .join('')}
+    </div>
+  `
+      : '';
+  const conflictsHTML =
+    conflicts.length > 0
+      ? `
+    <div data-report-safety="conflicts" style="margin-bottom:16pt;page-break-inside:avoid;padding:8pt 10pt;border-left:4px solid #ef4444;background:#fef2f2;border-radius:4px;">
+      <h2 style="font-size:13pt;color:#991b1b;margin:0 0 6pt;">⚠ Конфликты поддержки</h2>
+      ${conflicts
+        .map(
+          (c) =>
+            `<div style="margin:4pt 0;font-size:10pt;"><b>${escapeHtml(`${c.a} + ${c.b}`)}</b>: ${escapeHtml(c.effect)}${c.severity ? ` [${escapeHtml(c.severity)}]` : ''}${c.advice ? ` — ${escapeHtml(c.advice)}` : ''}</div>`,
+        )
+        .join('')}
+    </div>
+  `
+      : '';
+  const safetyHTML = `${depletionHTML}${conflictsHTML}`;
+
   const photosHTML =
     photos && photos.length > 0
       ? `
@@ -256,6 +290,7 @@ export function generateComprehensiveReportHTML(report: ComprehensiveReport): st
     ? `
     <div style="margin-bottom:16pt;page-break-inside:avoid;">
       <h2 style="font-size:13pt;border-left:3px solid #f97316;padding-left:8px;margin:12pt 0 6pt;">🛡️ Риск-оценка PED</h2>
+      <div style="font-size:10pt;margin-bottom:6pt;font-weight:600;">${escapeHtml(`PED риск: до ${report.pedRisk.riskBefore} → после ${report.pedRisk.riskAfter} баллов${Array.isArray(report.pedRisk.subs) && report.pedRisk.subs.length > 0 ? `; активные БАД: ${report.pedRisk.subs.join(', ')}` : ''}`)}</div>
       <table style="width:100%;border-collapse:collapse;">
         <tr>
           <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;"><b>Риск до поддержки</b></td>
@@ -269,8 +304,19 @@ export function generateComprehensiveReportHTML(report: ComprehensiveReport): st
           <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;"><b>Снижение риска</b></td>
           <td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${escapeHtml(report.pedRisk.riskBefore > 0 ? Math.round((1 - report.pedRisk.riskAfter / report.pedRisk.riskBefore) * 100) : 0)}%</td>
         </tr>
+        ${
+          typeof report.pedRisk.supportScore === 'number'
+            ? `<tr><td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;"><b>Оценка поддержки</b></td><td style="padding:4px 8px;border:1px solid #ddd;font-size:10pt;text-align:center;">${escapeHtml(report.pedRisk.supportScore)}</td></tr>`
+            : ''
+        }
       </table>
       ${report.pedRisk.subs && report.pedRisk.subs.length > 0 ? `<div style="margin-top:6pt;font-size:10pt;color:#666;"><b>Активные БАД:</b> ${escapeHtml(report.pedRisk.subs.join(', '))}</div>` : ''}
+      ${
+        report.pedRisk.riskStatus && report.pedRisk.riskStatus !== 'ok'
+          ? `<div style="margin-top:6pt;font-size:10pt;color:#b91c1c;"><b>Полнота расчёта риска:</b> ${report.pedRisk.riskStatus === 'no_data' ? 'не рассчитан' : 'неполный'}${report.pedRisk.unmodeledDrugs && report.pedRisk.unmodeledDrugs.length > 0 ? ` — не смоделированы: ${escapeHtml(report.pedRisk.unmodeledDrugs.join(', '))}, их вклад принят за 0, риск занижен` : ''}</div>`
+          : ''
+      }
+      ${report.pedRisk.supportDerived && report.pedRisk.supportDerived.length > 0 ? `<div style="margin-top:4pt;font-size:9pt;color:#666;">Оценочное покрытие (q=C, механизмы выведены из каталога): ${escapeHtml(report.pedRisk.supportDerived.join(', '))} — вклад правдоподобен, но не доказан.</div>` : ''}
     </div>
   `
     : '';
@@ -301,6 +347,8 @@ export function generateComprehensiveReportHTML(report: ComprehensiveReport): st
     <b>Период:</b> ${meta.period === 'mass' ? 'Набор' : meta.period === 'cut' ? 'Сушка' : 'Поддержание'} |
     ${meta.courseWeek ? `<b>Курс:</b> Неделя ${escapeHtml(meta.courseWeek)}${meta.coursePhase ? ` (${escapeHtml(meta.coursePhase)})` : ''}` : ''}
   </div>
+
+  ${safetyHTML}
 
   ${sectionsHTML}
 

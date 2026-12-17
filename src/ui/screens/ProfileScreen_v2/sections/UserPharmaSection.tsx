@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { useSectionState } from '../hooks/useSectionState';
-import { AccordionSection, FieldRow, PopupValueEditor, BoolChip, colors } from '../ui';
+import { AccordionSection, FieldRow, PopupValueEditor, BoolChip, colors, normalizeDateValue } from '../ui';
 import { NativeIcon } from '../../../native/NativeIcons';
 
 const PHASES = [
@@ -117,8 +117,8 @@ export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection
         <PopupValueEditor
           label="Дата старта курса"
           value={pharma.courseStartDate}
-          type="text"
-          onChange={(v) => updatePharma({ courseStartDate: v })}
+          type="date"
+          onChange={(v) => updatePharma({ courseStartDate: normalizeDateValue(v) || undefined })}
           placeholder="YYYY-MM-DD"
         />
         <PopupValueEditor

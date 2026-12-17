@@ -36,10 +36,13 @@ vi.mock('@capacitor/local-notifications', () => ({
 
 import {
   DEFAULT_NOTE_REMINDER_TIME,
+  DEFAULT_QUIET_END,
+  DEFAULT_QUIET_START,
   NOTIFY_DUE_ID_BASE,
   NOTIFY_DUE_IDS_KEY,
   NOTIFY_PREFS_KEY,
   REST_TIMER_NOTIFICATION_ID,
+  SS_REMINDER_IDS_KEY,
   cancelAllUserNotifications,
   cancelDueNotifications,
   getNotifyCapability,
@@ -47,10 +50,12 @@ import {
   isMasterNotificationsEnabled,
   loadFeatureNotifyPrefs,
   normalizeNoteReminderTime,
+  normalizeQuietTime,
   planDueNotifications,
   requestNotifyPermission,
   saveFeatureNotifyPrefs,
   sendTestNotification,
+  shiftTimeOutOfQuietHours,
   syncDueNotifications,
   _resetDueNotificationsSyncForTests,
 } from '../notifications';
@@ -197,6 +202,89 @@ describe('planDueNotifications', () => {
       tasksEnabled: false,
       notes: [{ id: 'n1', title: 'Т', dueAt: '2026-12-20' }],
       tasks: [{ id: 't1', title: 'Т', date: '2026-12-20', time: '10:00', done: false }],
+    });
+    expect(out).toEqual([]);
+  });
+});
+
+describe('тихие часы', () => {
+  const quiet = { quietEnabled: true, quietStart: '22:00', quietEnd: '08:00' };
+  const local = (y: number, mo: number, d: number, h: number, mi: number) => new Date(y, mo, d, h, mi, 0, 0).getTime();
+
+  it('ночной диапазон: 22:30 → 08:00 следующего дня, 07:00 → 08:00 того же дня, 08:00 без переноса', () => {
+    expect(shiftTimeOutOfQuietHours(local(2026, 11, 15, 22, 30), quiet, local(2026, 11, 15, 20, 0))).toBe(
+      local(2026, 11, 16, 8, 0),
+    );
+    expect(shiftTimeOutOfQuietHours(local(2026, 11, 16, 7, 0), quiet, local(2026, 11, 16, 6, 0))).toBe(
+      local(2026, 11, 16, 8, 0),
+    );
+    expect(shiftTimeOutOfQuietHours(local(2026, 11, 16, 8, 0), quiet, local(2026, 11, 16, 7, 59))).toBe(
+      local(2026, 11, 16, 8, 0),
+    );
+  });
+
+  it('границы ночного диапазона: ровно 22:00 переносится, 21:59 и 08:00 — нет', () => {
+    const now = local(2026, 11, 15, 12, 0);
+    expect(shiftTimeOutOfQuietHours(local(2026, 11, 15, 22, 0), quiet, now)).toBe(local(2026, 11, 16, 8, 0));
+    expect(shiftTimeOutOfQuietHours(local(2026, 11, 15, 21, 59), quiet, now)).toBe(local(2026, 11, 15, 21, 59));
+    expect(shiftTimeOutOfQuietHours(local(2026, 11, 16, 8, 0), quiet, now)).toBe(local(2026, 11, 16, 8, 0));
+  });
+
+  it('дневной диапазон start<end: 14:00 → 15:00 того же дня, 15:00 и 12:59 не меняются', () => {
+    const day = { quietEnabled: true, quietStart: '13:00', quietEnd: '15:00' };
+    const now = local(2026, 11, 15, 12, 0);
+    expect(shiftTimeOutOfQuietHours(local(2026, 11, 15, 14, 0), day, now)).toBe(local(2026, 11, 15, 15, 0));
+    expect(shiftTimeOutOfQuietHours(local(2026, 11, 15, 13, 0), day, now)).toBe(local(2026, 11, 15, 15, 0));
+    expect(shiftTimeOutOfQuietHours(local(2026, 11, 15, 15, 0), day, now)).toBe(local(2026, 11, 15, 15, 0));
+    expect(shiftTimeOutOfQuietHours(local(2026, 11, 15, 12, 59), day, now)).toBe(local(2026, 11, 15, 12, 59));
+  });
+
+  it('выключенные/невалидные/совпадающие границы — без переноса; прошлое не планируется', () => {
+    const now = local(2026, 11, 15, 12, 0);
+    const at = local(2026, 11, 15, 23, 0);
+    expect(shiftTimeOutOfQuietHours(at, { ...quiet, quietEnabled: false }, now)).toBe(at);
+    expect(shiftTimeOutOfQuietHours(at, { quietEnabled: true, quietStart: '99:99', quietEnd: '08:00' }, now)).toBe(at);
+    expect(shiftTimeOutOfQuietHours(at, { quietEnabled: true, quietStart: '22:00', quietEnd: '22:00' }, now)).toBe(at);
+    // Прошлый момент, попавший в тихие часы: результат не в прошлом.
+    const past = local(2026, 11, 14, 23, 0);
+    const shifted = shiftTimeOutOfQuietHours(past, quiet, now);
+    expect(shifted).toBeGreaterThan(now);
+    expect(shifted).toBe(local(2026, 11, 16, 8, 0));
+  });
+
+  it('planDueNotifications: заметка 07:00 → 08:00, задача 22:30 → 08:00 следующего дня, 08:00 без сдвига', () => {
+    const now = local(2026, 11, 15, 12, 0);
+    const out = planDueNotifications({
+      now,
+      notesEnabled: true,
+      tasksEnabled: true,
+      noteTime: '07:00',
+      notes: [{ id: 'n1', title: 'Заметка', dueAt: '2026-12-16' }],
+      tasks: [
+        { id: 'early', title: 'Рано', date: '2026-12-16', reminder: '07:00', done: false },
+        { id: 'late', title: 'Поздно', date: '2026-12-16', reminder: '22:30', done: false },
+        { id: 'ok', title: 'Днём', date: '2026-12-16', reminder: '08:00', done: false },
+      ],
+      ...quiet,
+    });
+    const note = out.find((x) => x.key.startsWith('note:n1:'))!;
+    expect(note.atMs).toBe(local(2026, 11, 16, 8, 0));
+    expect(note.key).toBe(`note:n1:${local(2026, 11, 16, 8, 0)}`);
+    expect(out.find((x) => x.key.startsWith('task:early:'))!.atMs).toBe(local(2026, 11, 16, 8, 0));
+    expect(out.find((x) => x.key.startsWith('task:late:'))!.atMs).toBe(local(2026, 11, 17, 8, 0));
+    expect(out.find((x) => x.key.startsWith('task:ok:'))!.atMs).toBe(local(2026, 11, 16, 8, 0));
+  });
+
+  it('planDueNotifications: прошедшие заметки/задачи не «догоняются» переносом', () => {
+    const now = local(2026, 11, 16, 10, 0);
+    const out = planDueNotifications({
+      now,
+      notesEnabled: true,
+      tasksEnabled: true,
+      noteTime: '07:00',
+      notes: [{ id: 'past', title: 'Прошла', dueAt: '2026-12-16' }],
+      tasks: [{ id: 'pastTask', title: 'Прошла', date: '2026-12-16', reminder: '07:00', done: false }],
+      ...quiet,
     });
     expect(out).toEqual([]);
   });
@@ -460,6 +548,32 @@ describe('syncDueNotifications', () => {
     );
   });
 
+  it('sync передаёт тихие часы из префов: заметка 07:00 переносится на 08:00', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({
+      version: 1,
+      notes: true,
+      tasks: false,
+      noteTime: '07:00',
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    });
+    writeNotesAndTasks();
+
+    const res = await syncDueNotifications();
+
+    expect(res.scheduled).toBe(1);
+    const due = futureDate(2);
+    expect(h.scheduleAt).toHaveBeenCalledWith(
+      NOTIFY_DUE_ID_BASE,
+      'Заметка: Заметка',
+      expect.any(String),
+      new Date(`${due}T08:00:00`).getTime(),
+    );
+  });
+
   it('web: фона нет (background=false), ближайшее в 24ч ставится таймером', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
@@ -501,15 +615,34 @@ describe('syncDueNotifications', () => {
       notes: false,
       tasks: false,
       noteTime: DEFAULT_NOTE_REMINDER_TIME,
+      quietEnabled: false,
+      quietStart: DEFAULT_QUIET_START,
+      quietEnd: DEFAULT_QUIET_END,
     });
     const saved = saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: true });
-    expect(saved).toEqual({ version: 1, notes: true, tasks: true, noteTime: '09:00' });
-    expect(loadFeatureNotifyPrefs()).toEqual({ version: 1, notes: true, tasks: true, noteTime: '09:00' });
+    expect(saved).toEqual({
+      version: 1,
+      notes: true,
+      tasks: true,
+      noteTime: '09:00',
+      quietEnabled: false,
+      quietStart: DEFAULT_QUIET_START,
+      quietEnd: DEFAULT_QUIET_END,
+    });
+    expect(loadFeatureNotifyPrefs()).toEqual(saved);
   });
 
   it('старые префы без noteTime получают 09:00, битое время нормализуется', () => {
     localStorage.setItem(NOTIFY_PREFS_KEY, JSON.stringify({ version: 1, notes: true, tasks: false }));
-    expect(loadFeatureNotifyPrefs()).toEqual({ version: 1, notes: true, tasks: false, noteTime: '09:00' });
+    expect(loadFeatureNotifyPrefs()).toEqual({
+      version: 1,
+      notes: true,
+      tasks: false,
+      noteTime: '09:00',
+      quietEnabled: false,
+      quietStart: DEFAULT_QUIET_START,
+      quietEnd: DEFAULT_QUIET_END,
+    });
 
     localStorage.setItem(
       NOTIFY_PREFS_KEY,
@@ -520,6 +653,44 @@ describe('syncDueNotifications', () => {
     const saved = saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false, noteTime: '7:05' });
     expect(saved.noteTime).toBe('07:05');
     expect(loadFeatureNotifyPrefs().noteTime).toBe('07:05');
+  });
+
+  it('тихие часы: старые префы → выключены с дефолтами 22:00/08:00, битые значения нормализуются', () => {
+    localStorage.setItem(NOTIFY_PREFS_KEY, JSON.stringify({ version: 1, notes: true, tasks: false }));
+    expect(loadFeatureNotifyPrefs()).toMatchObject({
+      quietEnabled: false,
+      quietStart: DEFAULT_QUIET_START,
+      quietEnd: DEFAULT_QUIET_END,
+    });
+
+    localStorage.setItem(
+      NOTIFY_PREFS_KEY,
+      JSON.stringify({
+        version: 1,
+        notes: true,
+        tasks: false,
+        quietEnabled: true,
+        quietStart: '25:99',
+        quietEnd: 'nope',
+      }),
+    );
+    const broken = loadFeatureNotifyPrefs();
+    expect(broken.quietEnabled).toBe(true);
+    expect(broken.quietStart).toBe(DEFAULT_QUIET_START);
+    expect(broken.quietEnd).toBe(DEFAULT_QUIET_END);
+
+    const saved = saveFeatureNotifyPrefs({
+      version: 1,
+      notes: false,
+      tasks: true,
+      quietEnabled: true,
+      quietStart: '6:05',
+      quietEnd: '7:30',
+    });
+    expect(saved).toMatchObject({ quietEnabled: true, quietStart: '06:05', quietEnd: '07:30' });
+    expect(loadFeatureNotifyPrefs()).toMatchObject({ quietEnabled: true, quietStart: '06:05', quietEnd: '07:30' });
+    expect(normalizeQuietTime('23:15')).toBe('23:15');
+    expect(normalizeQuietTime(undefined, DEFAULT_QUIET_END)).toBe(DEFAULT_QUIET_END);
   });
 });
 
@@ -539,6 +710,29 @@ describe('cancelAllUserNotifications', () => {
     expect(allIds).toEqual(expect.arrayContaining([NOTIFY_DUE_ID_BASE, NOTIFY_DUE_ID_BASE + 1]));
     expect(JSON.parse(localStorage.getItem('he_coach_reminders') || '{}')).toMatchObject({ enabled: false });
     expect(localStorage.getItem(NOTIFY_DUE_IDS_KEY)).toBe('[]');
+  });
+
+  it('мастер выключен: снимает напоминания силового плана (640000+) и очищает их ключ', async () => {
+    setMaster(false);
+    localStorage.setItem(SS_REMINDER_IDS_KEY, JSON.stringify([640000, 640001, 'x', 640001, 700000]));
+
+    await cancelAllUserNotifications();
+
+    const allIds = h.cancelReminders.mock.calls.flatMap((c: unknown[]) => c[0] as number[]);
+    expect(allIds).toEqual(expect.arrayContaining([640000, 640001]));
+    expect(allIds.filter((id) => id === 640001)).toHaveLength(1);
+    expect(allIds).not.toContain(700000);
+    expect(localStorage.getItem(SS_REMINDER_IDS_KEY)).toBeNull();
+    expect(h.scheduleAt).not.toHaveBeenCalled();
+  });
+
+  it('битый he_ss_reminder_ids_v1 не мешает отмене и очищается', async () => {
+    localStorage.setItem(SS_REMINDER_IDS_KEY, '{битый');
+
+    await cancelAllUserNotifications();
+
+    expect(h.cancelReminders).toHaveBeenCalled();
+    expect(localStorage.getItem(SS_REMINDER_IDS_KEY)).toBeNull();
   });
 });
 

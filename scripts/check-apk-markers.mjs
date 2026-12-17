@@ -1085,6 +1085,208 @@ if (!existsSync(join(root, NOTES_UI))) {
     fails.push(`TAP-44 в ${NOTES_UI} — ${notesViolations.slice(0, 3).join('; ')}`);
   }
 }
+// Вкладка заметок на месте и держит data-notes-хуки (их ловят проверки 7e/7f выше).
+mustExist(NOTES_UI, 'profile notes tab');
+mustContain(NOTES_UI, 'data-notes="', 'profile notes tab hooks');
+
+// 7g. Профиль (F11): без браузерных диалогов и нативных контролов.
+// В APK-WebView window.showToast/confirm/alert и <select>/<input type="checkbox">/<datalist>
+// ломают UX и тап-норму. Скан идёт по коду без комментариев и не считает совпадения
+// внутри строк/шаблонных литералов (номера строк сохраняются): многострочные и
+// JSX-комментарии, HTML в шаблонных строках не дают ложных срабатываний, а голые
+// confirm(/alert(, window?.showToast/globalThis и многострочный type=checkbox ловятся.
+// ui.tsx исключён только для <select>: там ещё живёт мёртвый SelectInput (чужой файл).
+const PROFILE_UI_DIR = 'src/ui/screens/ProfileScreen_v2';
+const PROFILE_HOSTILE = [
+  [
+    /(?:window|globalThis)\s*(?:\?\.|\.)\s*showToast\b/,
+    'window.showToast/globalThis.showToast (используйте toastStore)',
+  ],
+  [/\bconfirm\s*\((?!\s*\{)/, 'нативный confirm(...) (используйте useConfirmDialog/app-диалог)'],
+  [/\balert\s*\(/, 'нативный alert(...)'],
+  [/<select\b/, 'нативный <select>'],
+  [/(?<![\w$.-])type\s*=\s*\{?\s*["'`]?\s*checkbox\b/, 'нативный checkbox'],
+  [/<datalist\b/, 'нативный <datalist>'],
+];
+
+// Удаляет JS/JSX-комментарии (заменяя их пробелами с сохранением переводов строк)
+// и размечает диапазоны строковых/шаблонных литералов, чтобы совпадения внутри
+// них не считались кодом. Выражения `${...}` в шаблонных строках сканируются
+// как обычный код.
+function stripCommentsAndMarkStrings(text) {
+  const chars = text.split('');
+  const inString = new Uint8Array(text.length);
+  const n = text.length;
+  const blank = (from, to) => {
+    for (let k = from; k < to && k < n; k++) {
+      if (chars[k] !== '\n' && chars[k] !== '\r') chars[k] = ' ';
+    }
+  };
+  const mark = (from, to) => {
+    for (let k = from; k < to && k < n; k++) inString[k] = 1;
+  };
+  function scanTemplate(i) {
+    let segStart = i;
+    i += 1; // `
+    while (i < n) {
+      const c = text[i];
+      if (c === '\\') {
+        i += 2;
+        continue;
+      }
+      if (c === '`') {
+        i += 1;
+        mark(segStart, i);
+        return i;
+      }
+      if (c === '$' && text[i + 1] === '{') {
+        mark(segStart, i + 2);
+        i = scanCode(i + 2, true);
+        segStart = i;
+        continue;
+      }
+      i += 1;
+    }
+    mark(segStart, n);
+    return n;
+  }
+  function scanCode(i, templateExpr) {
+    let depth = 0;
+    while (i < n) {
+      const ch = text[i];
+      const next = text[i + 1];
+      if (ch === '/' && next === '/') {
+        const start = i;
+        i += 2;
+        while (i < n && text[i] !== '\n') i += 1;
+        blank(start, i);
+        continue;
+      }
+      if (ch === '/' && next === '*') {
+        const start = i;
+        i += 2;
+        while (i < n && !(text[i] === '*' && text[i + 1] === '/')) i += 1;
+        i = Math.min(n, i + 2);
+        blank(start, i);
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        const start = i;
+        i += 1;
+        while (i < n) {
+          const c = text[i];
+          if (c === '\\') {
+            i += 2;
+            continue;
+          }
+          if (c === ch) {
+            i += 1;
+            break;
+          }
+          if (c === '\n') break;
+          i += 1;
+        }
+        mark(start, i);
+        continue;
+      }
+      if (ch === '`') {
+        i = scanTemplate(i);
+        continue;
+      }
+      if (templateExpr) {
+        if (ch === '{') depth += 1;
+        else if (ch === '}') {
+          if (depth === 0) return i + 1;
+          depth -= 1;
+        }
+      }
+      i += 1;
+    }
+    return i;
+  }
+  scanCode(0, false);
+  return { code: chars.join(''), inString };
+}
+
+function profileHostileViolations(text, opts = {}) {
+  const { code, inString } = stripCommentsAndMarkStrings(text);
+  const lines = text.split(/\r?\n/);
+  const out = [];
+  for (const [re, label] of PROFILE_HOSTILE) {
+    if (opts.allowSelect && label === 'нативный <select>') continue;
+    const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
+    let m;
+    while ((m = g.exec(code)) !== null) {
+      if (m[0].length === 0) {
+        g.lastIndex += 1;
+        continue;
+      }
+      if (inString[m.index]) continue;
+      if (label === 'нативный checkbox') {
+        const before = code.slice(Math.max(0, m.index - 20), m.index);
+        if (/\b(?:const|let|var|type)\s+$/.test(before)) continue;
+      }
+      const line = code.slice(0, m.index).split('\n').length;
+      out.push({ label, line, snippet: (lines[line - 1] || '').trim().slice(0, 70) });
+      break;
+    }
+  }
+  return out;
+}
+
+const profileUiFiles = [];
+(function collectProfileUi(dir) {
+  for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      if (entry.name === '__tests__') continue;
+      collectProfileUi(`${dir}/${entry.name}`);
+    } else if (/\.(ts|tsx)$/.test(entry.name) && !/\.test\.(ts|tsx)$/.test(entry.name)) {
+      profileUiFiles.push(`${dir}/${entry.name}`);
+    }
+  }
+})(PROFILE_UI_DIR);
+
+// Самопроверка 7g: комментарии/строки не должны давать ложных срабатываний,
+// а голые confirm/alert, window?.showToast/globalThis и многострочный
+// type=checkbox — проходить незамеченными.
+for (const [sample, expectBad, label] of [
+  ["window.showToast('x')", true, 'window.showToast'],
+  ["window?.showToast('x')", true, 'window?.showToast'],
+  ["globalThis.showToast('x')", true, 'globalThis.showToast'],
+  ["window.confirm('Удалить?')", true, 'window.confirm'],
+  ["confirm('Удалить?')", true, 'голый confirm'],
+  ["alert('x')", true, 'голый alert'],
+  ['<select><option>x</option></select>', true, '<select>'],
+  ['<datalist id="x"></datalist>', true, '<datalist>'],
+  ['<input type="checkbox" />', true, 'checkbox type'],
+  ['<input type = { "checkbox" } />', true, 'checkbox type с пробелами'],
+  ["<input\n  type={\n    'checkbox'\n  }\n/>", true, 'многострочный checkbox'],
+  ["confirm({ title: 'x', onConfirm: () => {} })", false, 'app-style confirm'],
+  ["await confirm(\n  {\n    title: 'x',\n  }\n)", false, 'многострочный app-style confirm'],
+  ["confirmDialog({ title: 'x' })", false, 'confirmDialog'],
+  ["// window.confirm('x')\nconst ok = true;", false, 'строчный комментарий'],
+  ["/*\n * <select>\n * window.alert('x')\n */", false, 'блочный комментарий'],
+  ["{/* <select /> confirm('x') */}", false, 'JSX-комментарий'],
+  ['const html = `<select><input type="checkbox"></select>`;', false, 'шаблонная строка'],
+  ["const msg = 'alert(1) confirm(2)';", false, 'обычная строка'],
+  ['<div role="alert">x</div>', false, 'role=alert'],
+  ["const type = 'checkbox';", false, 'переменная type'],
+  ['<div data-type="checkbox" />', false, 'data-type'],
+  ["const x = `${confirm('x')}`;", true, 'код внутри ${} шаблонной строки'],
+]) {
+  const flagged = profileHostileViolations(sample).length > 0;
+  if (flagged !== expectBad) {
+    fails.push(`SELFTEST 7g PROFILE_HOSTILE: "${label}" → ${flagged ? 'флаг' : 'пропуск'}`);
+  }
+}
+
+for (const f of profileUiFiles) {
+  const text = readFileSync(join(root, f), 'utf8');
+  const violations = profileHostileViolations(text, { allowSelect: f === `${PROFILE_UI_DIR}/ui.tsx` });
+  for (const v of violations) {
+    fails.push(`PROFILE HOSTILE ${v.label} → ${f}:${v.line}: ${v.snippet}`);
+  }
+}
 
 // 7e. ББ-авто (Волна 2 аудита 2026-11): экспорт/печать через apk-share, никаких a.download/window.open/clipboard.
 for (const f of [

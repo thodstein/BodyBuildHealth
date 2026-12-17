@@ -4,7 +4,7 @@
  */
 
 import { ruCount, RU_ENTRIES } from '../../../engines/ru-plural';
-import { localIsoDate, shiftIsoDate } from '../../../core/local-date';
+import { localIsoDate, parseLocalIsoDate, shiftIsoDate } from '../../../core/local-date';
 
 export type DiaryEntryLike = { id?: string; date: string; fields: { label: string; value: string; unit: string }[] };
 
@@ -152,44 +152,48 @@ export const computeStreak = (entries: { date: string }[]): { current: number; b
   const sorted = [...entries].map((e) => e.date).sort();
   const unique = Array.from(new Set(sorted));
   const uniqSet = new Set(unique);
-  const todayMs = Date.now();
-  const dayMs = 86400000;
+  const today = localIsoDate();
+  const yesterday = shiftIsoDate(today, -1);
+
+  // Текущая серия — только по локальным календарным датам (localIsoDate /
+  // shiftIsoDate): раньше Date.parse('YYYY-MM-DD') брал UTC-полночь и в
+  // отрицательных часовых поясах setHours сдвигал её на предыдущий день.
   let current = 0;
-  const startCursor = new Date(todayMs);
-  startCursor.setHours(0, 0, 0, 0);
-  let cursor: Date = new Date(startCursor);
-  while (uniqSet.has(localDateKey(cursor))) {
+  let cursor = today;
+  while (uniqSet.has(cursor)) {
     current += 1;
-    cursor = new Date(cursor.getTime() - dayMs);
+    cursor = shiftIsoDate(cursor, -1);
   }
   if (current === 0) {
-    const last = unique[unique.length - 1];
-    const lastMs = Date.parse(last);
-    if (Number.isFinite(lastMs)) {
-      const diffDays = Math.floor((todayMs - lastMs) / dayMs);
-      if (diffDays <= 1) {
-        const lastDate = new Date(lastMs);
-        lastDate.setHours(0, 0, 0, 0);
-        cursor = new Date(lastDate);
-        current = 0;
-        while (uniqSet.has(localDateKey(cursor))) {
-          current += 1;
-          cursor = new Date(cursor.getTime() - dayMs);
-        }
+    // Серия не обрывается, если последняя запись была вчера (сегодня ещё не отмечено).
+    const lastValid = [...unique].reverse().find((d) => parseLocalIsoDate(d) !== null);
+    if (lastValid && lastValid >= yesterday) {
+      let cur = lastValid;
+      while (uniqSet.has(cur)) {
+        current += 1;
+        cur = shiftIsoDate(cur, -1);
       }
     }
   }
+
+  // Лучшая серия: соседние валидные даты, отличающиеся ровно на один день.
   let best = 0;
-  let run = 1;
-  for (let i = 1; i < unique.length; i++) {
-    const prev = Date.parse(unique[i - 1]);
-    const cur = Date.parse(unique[i]);
-    if (Number.isFinite(prev) && Number.isFinite(cur) && cur - prev === dayMs) {
+  let run = 0;
+  let prev: string | null = null;
+  for (const d of unique) {
+    if (parseLocalIsoDate(d) === null) {
+      if (run > best) best = run;
+      run = 0;
+      prev = null;
+      continue;
+    }
+    if (prev !== null && shiftIsoDate(prev, 1) === d) {
       run += 1;
     } else {
       if (run > best) best = run;
       run = 1;
     }
+    prev = d;
   }
   if (run > best) best = run;
   return { current, best, totalDays: unique.length };

@@ -9,6 +9,14 @@
  * одного типа не снимала другой.
  */
 import { jsDayToCapacitorWeekday } from './native-bridge';
+import { labOrderState, readCoachLabOrders } from '../engines/coach/coach-lab-order.engine';
+import {
+  getDueToday,
+  getInjectionSchedule,
+  getMissedInjections,
+  localDateKey,
+} from '../engines/injection-schedule.engine';
+import { getInjectionDiary } from '../engines/injection-diary.engine';
 
 export const REMINDERS_KEY = 'he_reminders_v1';
 /** База id: 0 — вес, 1..3 — приёмы пищи, 4..10 — дни тренировки. */
@@ -114,11 +122,7 @@ export function workoutId(dayIdx: number): number {
 
 /** Все id этого блока — чтобы снять старые перед постановкой новых. */
 export function allReminderIds(): number[] {
-  return [
-    weighId(),
-    mealId(0), mealId(1), mealId(2),
-    ...([0, 1, 2, 3, 4, 5, 6] as const).map(workoutId),
-  ];
+  return [weighId(), mealId(0), mealId(1), mealId(2), ...([0, 1, 2, 3, 4, 5, 6] as const).map(workoutId)];
 }
 
 export interface DailySlot {
@@ -163,4 +167,119 @@ export function weeklySlots(p: ReminderPrefs): WeeklySlot[] {
     hour: t.hour,
     minute: t.minute,
   }));
+}
+
+/* ── Другие каналы напоминаний (честная сводка для центра) ── */
+
+export interface OtherReminderSummary {
+  /** Напоминания о днях инъекций курса (`he_pharma_remind_v1`, канал 41000+). */
+  pharma: { enabled: boolean; days: number; time: string };
+  /** Напоминания о приёме добавок (`he_sup_reminder_v1`): работают, пока приложение открыто. */
+  supplements: { enabled: boolean; count: number; times: string[] };
+  /** Расписание инъекций из дневника (`he_injection_schedule`) и пропуски за 7 дней. */
+  injections: { active: number; dueToday: number; missed: number };
+  /** Назначения анализов тренера (`he_coach_lab_orders`): открытые и просроченные. */
+  labOrders: { open: number; overdue: number };
+  /** Напоминания о задачах в «Неделе» тренера (`he_coach_reminders`, канал 730000+). */
+  coachTasks: { enabled: boolean };
+  /** Отслеживаемые напоминания силового плана (`he_ss_reminder_ids_v1`, канал 640000+). */
+  strengthSport: { scheduled: number };
+}
+
+function readJsonValue(key: string): unknown {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function normalizeSummaryTime(v: unknown, fallback: string): string {
+  if (typeof v !== 'string') return fallback;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(v.trim());
+  if (!m) return fallback;
+  const hour = Number(m[1]);
+  const minute = Number(m[2]);
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return fallback;
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+function parsePharmaSummary(raw: unknown): { enabled: boolean; days: number; time: string } {
+  if (!raw || typeof raw !== 'object') return { enabled: false, days: 0, time: '09:00' };
+  const p = raw as Record<string, unknown>;
+  const time = normalizeSummaryTime(p.time, '09:00');
+  const days = Array.isArray(p.days)
+    ? new Set(p.days.filter((d): d is number => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6)).size
+    : 2; // как loadRemindPrefs: дни по умолчанию [0, 3]
+  return { enabled: p.enabled === true, days, time };
+}
+
+function parseSupplementsSummary(raw: unknown): { enabled: boolean; count: number; times: string[] } {
+  if (!raw || typeof raw !== 'object') return { enabled: false, count: 0, times: [] };
+  const s = raw as Record<string, unknown>;
+  const times: string[] = [];
+  if (s.enabled === true) times.push(normalizeSummaryTime(s.time, '08:00'));
+  if (s.smartEnabled === true) times.push(normalizeSummaryTime(s.smartTime, '08:00'));
+  return { enabled: times.length > 0, count: times.length, times };
+}
+
+/**
+ * Сводка по остальным каналам напоминаний для центра уведомлений.
+ * Только чтение: ничего не планирует и не меняет; битые/пустые ключи → нули.
+ */
+export function summarizeOtherReminderChannels(now: Date = new Date()): OtherReminderSummary {
+  const safeNow = now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date();
+  const today = localDateKey(safeNow);
+
+  const pharma = parsePharmaSummary(readJsonValue('he_pharma_remind_v1'));
+  const supplements = parseSupplementsSummary(readJsonValue('he_sup_reminder_v1'));
+
+  let injections = { active: 0, dueToday: 0, missed: 0 };
+  try {
+    const schedule = getInjectionSchedule();
+    const entries = getInjectionDiary();
+    injections = {
+      active: schedule.filter((e) => e && e.active !== false).length,
+      dueToday: getDueToday(schedule, today).length,
+      missed: getMissedInjections(entries, schedule, 7, today).length,
+    };
+  } catch {
+    injections = { active: 0, dueToday: 0, missed: 0 };
+  }
+
+  let labOrders = { open: 0, overdue: 0 };
+  try {
+    const storage = typeof localStorage !== 'undefined' ? localStorage : null;
+    const store = readCoachLabOrders(storage);
+    for (const order of store.items) {
+      const state = labOrderState(order, today);
+      if (state === 'done') continue;
+      labOrders.open += 1;
+      if (state === 'overdue') labOrders.overdue += 1;
+    }
+  } catch {
+    labOrders = { open: 0, overdue: 0 };
+  }
+
+  const rawCoach = readJsonValue('he_coach_reminders');
+  const coachTasks = {
+    enabled:
+      !!rawCoach &&
+      typeof rawCoach === 'object' &&
+      (rawCoach as Record<string, unknown>).version === 1 &&
+      (rawCoach as Record<string, unknown>).enabled === true,
+  };
+
+  const rawSS = readJsonValue('he_ss_reminder_ids_v1');
+  const strengthSport = {
+    scheduled: Array.isArray(rawSS)
+      ? new Set(
+          rawSS.filter((x): x is number => Number.isInteger(x) && (x as number) >= 640_000 && (x as number) < 640_200),
+        ).size
+      : 0,
+  };
+
+  return { pharma, supplements, injections, labOrders, coachTasks, strengthSport };
 }

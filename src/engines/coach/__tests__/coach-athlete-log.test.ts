@@ -12,13 +12,18 @@
 import { describe, expect, it } from 'vitest';
 import { localIsoDate, shiftIsoDate } from '../../../core/local-date';
 import {
+  COACH_LOG_CSV_HEADER,
   COACH_LOG_DAMAGED_KEY,
   COACH_LOG_KEY,
   COACH_LOG_MAX,
   addCoachLogEntry,
+  allExercisePrs,
   bestSetFor,
   bodyweightTrend,
+  buildCoachLogCsv,
+  csvEscape,
   emptyCoachLog,
+  exerciseProgressSeries,
   exercisesForAthlete,
   entriesForAthlete,
   isValidLogDate,
@@ -401,5 +406,109 @@ describe('хранение и терпимость', () => {
     };
     expect(writeCoachLogChecked(refusingBackup, lift().store)).toBe(false);
     expect(map.get(COACH_LOG_KEY)).toBe(corrupt);
+  });
+});
+
+describe('прогресс, рекорды и CSV', () => {
+  const store = (() => {
+    let s = emptyCoachLog();
+    const rows = [
+      { id: 'l1', date: '2026-11-10', exercise: 'Присед', sets: 3, reps: 5, weightKg: 100 },
+      { id: 'l2', date: '2026-11-01', exercise: 'Присед', sets: 3, reps: 5, weightKg: 110 },
+      { id: 'l3', date: '2026-11-05', exercise: 'Присед', sets: 1, reps: 1, weightKg: 120 },
+      { id: 'l4', date: '2026-11-05', exercise: 'Присед', sets: 5, reps: 5, weightKg: 120 },
+      { id: 'l5', date: '2026-11-05', exercise: 'Присед', sets: 3, reps: 5, weightKg: 115 },
+      { id: 'l6', date: '2026-11-02', exercise: 'Жим', sets: 3, reps: 5, weightKg: 80, note: 'тяжело, "почти"' },
+      { id: 'l7', date: '2026-11-03', exercise: 'Подтягивания', sets: 3, reps: 8, weightKg: null },
+    ];
+    for (const r of rows) {
+      s = addCoachLogEntry(s, { athleteId: A, ...r }, { id: r.id, now: NOW }).store;
+    }
+    s = addCoachLogEntry(
+      s,
+      { athleteId: A, kind: 'bodyweight', weightKg: 82.5, date: '2026-11-04', note: 'утром' },
+      { id: 'b1', now: NOW },
+    ).store;
+    s = addCoachLogEntry(
+      s,
+      { athleteId: 'a2', date: '2026-11-05', exercise: 'Присед', sets: 1, reps: 1, weightKg: 300 },
+      { id: 'x1', now: NOW },
+    ).store;
+    return s;
+  })();
+
+  it('exerciseProgressSeries: лучший вес по датам, по возрастанию даты, без чужих и без веса', () => {
+    const series = exerciseProgressSeries(store, A, 'присед');
+    expect(series.map((p) => [p.date, p.weightKg, p.reps])).toEqual([
+      ['2026-11-01', 110, 5],
+      ['2026-11-05', 120, 5], // при равном весе — больше повторов (5×5, а не 1×1)
+      ['2026-11-10', 100, 5],
+    ]);
+    expect(series[1].sets).toBe(5);
+    expect(series[1].entryId).toBe('l4');
+    // Записи без веса и вес тела в график не входят.
+    expect(exerciseProgressSeries(store, A, 'Подтягивания')).toEqual([]);
+    expect(exerciseProgressSeries(store, A, '')).toEqual([]);
+  });
+
+  it('allExercisePrs: по одному лучшему подходу на упражнение, без записей без веса', () => {
+    const prs = allExercisePrs(store, A);
+    expect(prs.map((p) => p.exercise)).toEqual(['Жим', 'Присед']);
+    expect(prs.find((p) => p.exercise === 'Присед')?.best.weightKg).toBe(120);
+    expect(prs.find((p) => p.exercise === 'Присед')?.best.entry.id).toBe('l4');
+    expect(prs.find((p) => p.exercise === 'Присед')?.best.times).toBe(1);
+    expect(prs.find((p) => p.exercise === 'Жим')?.best.weightKg).toBe(80);
+  });
+
+  it('csvEscape: запятая, кавычки и перевод строки', () => {
+    expect(csvEscape('просто')).toBe('просто');
+    expect(csvEscape('a,b')).toBe('"a,b"');
+    expect(csvEscape('a"b')).toBe('"a""b"');
+    expect(csvEscape('a\nb')).toBe('"a\nb"');
+    expect(csvEscape(null)).toBe('');
+  });
+
+  it('csvEscape: формульная инъекция нейтрализуется, числа не меняются', () => {
+    expect(csvEscape('=HYPERLINK("http://evil","x")')).toBe('"\'=HYPERLINK(""http://evil"",""x"")"');
+    expect(csvEscape('=1+1')).toBe("'=1+1");
+    expect(csvEscape('+SUM(A1:A2)')).toBe("'+SUM(A1:A2)");
+    expect(csvEscape('-2+3')).toBe("'-2+3");
+    expect(csvEscape('@cmd')).toBe("'@cmd");
+    // Числовые поля (включая отрицательные) остаются числами.
+    expect(csvEscape(82.5)).toBe('82.5');
+    expect(csvEscape(-5)).toBe('-5');
+  });
+
+  it('buildCoachLogCsv: колонки, хронология, вес тела отдельной колонкой, экранирование', () => {
+    const csv = buildCoachLogCsv(store, A, 'Иван, М.');
+    const lines = csv.split('\r\n');
+    expect(COACH_LOG_CSV_HEADER.join(',')).toBe('date,athlete,exercise,weight,reps,rpe,bodyweight,notes');
+    expect(lines[0]).toBe('date,athlete,exercise,weight,reps,rpe,bodyweight,notes');
+    expect(lines[1]).toBe('2026-11-01,"Иван, М.",Присед,110,5,,,');
+    expect(lines[2]).toBe('2026-11-02,"Иван, М.",Жим,80,5,,,"тяжело, ""почти"""');
+    expect(lines[3]).toBe('2026-11-03,"Иван, М.",Подтягивания,,8,,,');
+    expect(lines[4]).toBe('2026-11-04,"Иван, М.",,,,,82.5,утром');
+    // Чужие записи в CSV не попадают.
+    expect(csv).not.toContain('300');
+    expect(csv.endsWith('\r\n')).toBe(true);
+  });
+
+  it('buildCoachLogCsv: формульная инъекция в athlete/exercise/notes нейтрализуется, числа не меняются', () => {
+    let s = emptyCoachLog();
+    s = addCoachLogEntry(
+      s,
+      {
+        athleteId: A,
+        date: '2026-11-01',
+        exercise: '=HYPERLINK("http://evil","x")',
+        sets: 3,
+        reps: 5,
+        weightKg: 100,
+        note: '+SUM(A1:A2)',
+      },
+      { id: 'f1', now: NOW },
+    ).store;
+    const lines = buildCoachLogCsv(s, A, '@Иван').split('\r\n');
+    expect(lines[1]).toBe(`2026-11-01,'@Иван,"'=HYPERLINK(""http://evil"",""x"")",100,5,,,'+SUM(A1:A2)`);
   });
 });
