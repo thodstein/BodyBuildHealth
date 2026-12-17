@@ -8,6 +8,8 @@ import { readPlanTargets } from './IndividualPlan/plan-targets-bridge';
 import { FOOD_DRUG_INTERACTIONS } from '../../../engines/nutrition-pharma-interactions';
 import { analyzeNutrientGaps } from '../../../engines/nutrient-gap-filler.engine';
 import { findFoodById } from '../../../core/nutrition-database';
+import { computeEA } from './IndividualPlan/planner-ea.engine';
+import { analyzeDailyMpsDistribution } from './diary/leucine-mps';
 
 /** Экспорт для Справочника: FAQ переиспользуются read-only, таб «Нутрициолог» живёт отдельно. */
 export const NUTRI_ADVISOR_FAQ: { q: string; a: string; icon: string; tag: string }[] = [
@@ -22,11 +24,23 @@ export const NUTRI_ADVISOR_FAQ: { q: string; a: string; icon: string; tag: strin
   { icon: '🔥', tag: 'воспаление', q: 'Как снизить CRP едой?',
     a: 'Омега-3 EPA/DHA (лосось, скумбрия, льняное масло) — +2.0 к рейтингу при CRP > 3.0. Полифенолы (ягоды, тёмный шоколад), флавоноиды (цитрусовые, лук). Избегайте AGEs (жарка, гриль) — штраф −4.0.' },
   { icon: '⚡', tag: 'энергия', q: 'Что есть до и после тренировки?',
-    a: 'До: банан + овсянка (средний ГИ) для энергии. После: сывороточный протеин + быстрые углеводы (рис, декстроза) для mTOR и восполнения гликогена. Лейциновый триггер > 3000мг +1.5 к meal score.' },
+    a: 'До: банан + овсянка (средний ГИ) для энергии. После: сывороточный протеин + быстрые углеводы (рис, декстроза) для mTOR и восполнения гликогена. Рабочее окно белка вокруг тренировки — 4–6 ч.' },
   { icon: '🧬', tag: 'mTOR', q: 'Что такое лейциновый триггер?',
-    a: 'Для активации mTOR и запуска синтеза белка нужно ≥3000 мг лейцина за приём. Это ~130г куриной грудки или 1.5 скупа изолята. Если меньше — бейдж «Низкий анаболизм» и подсказка сколько добавить.' },
+    a: 'Для максимальной стимуляции mTORC1 и синтеза белка нужно ~2500 мг лейцина за приём (3000 мг при возрасте 50+) или ~0.4 г/кг полноценного белка. Это ~120–140г куриной грудки или 1–1.5 скупа изолята. Важно распределить белок на 3–5 приёмов.' },
   { icon: '💧', tag: 'электролиты', q: 'Почему важно K/Na соотношение?',
-    a: 'Оптимальное K/Na > 2.0. При диуретиках и низком K <3500мг или Mg <400мг — риск судорог и аритмии. Шпинат, курага, авокадо — лучшие источники калия. При K/Na < 2.0 + E2 > 180 → штраф −2.5 к meal score.' },
+    a: 'Оптимальное K/Na ≥ 2.0. При диуретиках и низком K <3500мг или Mg <400мг — риск судорог и аритмии. Шпинат, курага, авокадо — лучшие источники калия. При K/Na < 2.0 + E2 > 180 → штраф −2.5 к meal score.' },
+  { icon: '🛡️', tag: 'REDs', q: 'Что такое REDs и порог 30 ккал/кг FFM?',
+    a: 'Относительный дефицит энергии в спорте (IOC 2023): EA = (Потреблённые ккал − Расход тренировки) / Сухая масса FFM. Падение ниже ~27–30 ккал/кг FFM снижает тестостерон/эстрадиол, T3, иммунитет и плотность костей. Требует увеличения углеводов/калорий или снижения объёма нагрузки.' },
+  { icon: '🔄', tag: 'обратная диета', q: 'Зачем нужна обратная диета (Reverse Diet) после сушки?',
+    a: 'Постепенное повышение калорий на +75–200 ккал/нед (преимущественно углеводами) восстанавливает лептин, T3, NEAT и силовые без резкого жиронакопления. Начальный прирост массы ~0.5–1.5 кг связан с восполнением гликогена и воды (~3 г воды на 1 г гликогена).' },
+  { icon: '🧠', tag: 'TDEE', q: 'Как работает адаптивный TDEE и EWMA-тренд веса?',
+    a: 'Формулы дают лишь старт. Алгоритм EWMA сглаживает водные колебания (после солёного/тренировок/лютеиновой фазы) и сравнивает наклон тренда веса с фактическим калоражем дневника за 14–28 дней, точно оценивая ваш реальный метаболизм.' },
+  { icon: '🍚', tag: 'рефиды', q: 'Когда нужны рефиды и перерывы в диете (Diet Break)?',
+    a: 'На длительном дефиците 2-дневный углеводный рефид или 1–2-недельный выход на поддержку каждые 4–8 недель поддерживают тренировочную работоспособность, удержание сухой массы и психологическую приверженность (MATADOR / ICECAP).' },
+  { icon: '🌾', tag: 'ЖКТ', q: 'Клетчатка, FODMAP и комфорт ЖКТ на высокой калорийности',
+    a: 'Базовый ориентир клетчатки — 14 г/1000 ккал (≥25–38 г/сут). На наборе 3500+ ккал не перегружайте приём перед тренировкой грубой клетчаткой и высоко-FODMAP продуктами; добавляйте её постепенно (+5 г раз в 3–4 дня) с достаточной водой.' },
+  { icon: '💊', tag: 'добавки', q: 'Какие спортивные добавки реально работают по ISSN?',
+    a: 'Максимум доказательности: креатин моногидрат 3–5 г/сут, кофеин 3–6 мг/кг за 30–60 мин до тренировки, бета-аланин 3.2–6.4 г/сут курсом для буферизации лактата и цитруллин малат 6–8 г. Витамин D, омега-3 и магний — по дефицитам в рационе и анализам.' },
 ];
 
 const tags = [...new Set(NUTRI_ADVISOR_FAQ.map(f => f.tag))];
@@ -169,6 +183,77 @@ export const NutriAdvisor: React.FC = () => {
         tone: '#f59e0b',
       });
     }
+
+    // 1. Live IOC REDs 2023 Energy Availability check
+    if (daysLogged > 0 && avgKcal > 0) {
+      const bf = Number(s?.personal?.bodyFat ?? s?.bodyFat);
+      const hasBf = Number.isFinite(bf) && bf > 3 && bf < 60;
+      const tr = s?.training || {};
+      const trainMinWeek = (Number(tr?.daysPerWeek ?? s?.workoutsPerWeek) || 0) * (Number(tr?.minutesPerSession ?? s?.avgWorkoutMinutes) || 60);
+      const ea = computeEA({
+        intakeKcal: avgKcal,
+        weightKg: weight,
+        lbmKg: hasBf ? weight * (1 - bf / 100) : 0,
+        bodyFatPct: hasBf ? bf : undefined,
+        bodyFatEstimated: !hasBf,
+        isTrainingDay: trainMinWeek > 0,
+        trainDurationMin: Math.round(trainMinWeek / 7),
+        trainIntensity: 'medium',
+        sex,
+      });
+      if (ea.status === 'severe' || ea.status === 'risk') {
+        recs.push({
+          icon: '🛡️',
+          title: `Низкая энергодоступность (REDs риск): EA ${ea.ea} ккал/кг FFM`,
+          body: ea.note || 'Повысьте калории (преимущественно углеводами) или запустите обратную диету.',
+          ctaLabel: 'Открыть обратную диету',
+          ctaTab: 'periodization',
+          tone: '#ef4444',
+        });
+      }
+    }
+
+    // 2. Live Today MPS Protein Distribution check
+    const todayMeals = diary?.[today]?.meals || {};
+    const ageNum = Number(s?.personal?.age ?? s?.age) || 30;
+    const mps = analyzeDailyMpsDistribution(todayMeals, { weightKg: weight, age: ageNum });
+    if (mps.totalMeals > 0 && mps.totalProteinG > 0) {
+      if (mps.grade === 'C') {
+        recs.push({
+          icon: '🧬',
+          title: `Импульсы MPS за сегодня: ${mps.anabolicMeals}/${mps.targetAnabolicMeals} (равномерность ${mps.evennessPct}%)`,
+          body: mps.tip,
+          ctaLabel: 'Открыть дневник',
+          ctaTab: 'diary',
+          tone: '#f59e0b',
+        });
+      } else if (mps.grade === 'A') {
+        recs.push({
+          icon: '🧬',
+          title: `Отличное распределение белка сегодня (${mps.anabolicMeals}/${mps.targetAnabolicMeals} приёмов ≥ mTOR)`,
+          body: mps.tip,
+          tone: '#22c55e',
+        });
+      }
+    }
+
+    // 3. Live Today Hydration check
+    try {
+      const wLog = JSON.parse(localStorage.getItem('he_water_log') || '[]');
+      const wRow = Array.isArray(wLog) ? wLog.find((r: any) => r?.date === today) : null;
+      const waterMl = Math.max(0, Number(wRow?.amountMl) || 0);
+      const waterGoalMl = Math.round(Math.max(1500, weight * 35));
+      if (waterMl < waterGoalMl * 0.6) {
+        recs.push({
+          icon: '💧',
+          title: `Вода за сегодня низкая: ${waterMl} / ${waterGoalMl} мл`,
+          body: 'Недобор воды снижает переносимость белка, когнитивную концентрацию и электролитный баланс.',
+          ctaLabel: 'Добавить воду в дневнике',
+          ctaTab: 'diary',
+          tone: '#3b82f6',
+        });
+      }
+    } catch {}
 
     return { recs, interactions, topGaps, daysLogged, avgKcal, avgP, weight };
   }, [linked]);

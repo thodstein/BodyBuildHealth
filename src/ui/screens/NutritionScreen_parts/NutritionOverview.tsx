@@ -7,6 +7,7 @@ import { nutritionMultipliers } from '../../../engines/risk-engine-v7-core';
 import type { UserProfile } from '../../../core/types';
 import { ModernHero, modernCardBg } from './nutrition-modern-kit';
 import { computeEA } from './IndividualPlan/planner-ea.engine';
+import { copyOrShareText } from '../../../core/apk-share';
 
 const WATER_LOG_KEY = 'he_water_log';
 
@@ -79,6 +80,7 @@ export const NutritionOverview: React.FC<{
 
   const todayIso = localIsoDate();
   const [waterMl, setWaterMl] = useState<number>(() => readTodayWaterMl(todayIso));
+  const [tplCopiedMsg, setTplCopiedMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const syncWater = () => setWaterMl(readTodayWaterMl(localIsoDate()));
@@ -546,21 +548,61 @@ export const NutritionOverview: React.FC<{
             ]},
           };
           const template = mealTemplates[goal] || mealTemplates.health;
-          const totalKcal = template.meals.reduce((s: number, m: any) => s + m.kcal, 0);
-          const totalProt = template.meals.reduce((s: number, m: any) => s + m.protein, 0);
+          const baseKcal = template.meals.reduce((s: number, m: any) => s + m.kcal, 0);
+          const baseProt = template.meals.reduce((s: number, m: any) => s + m.protein, 0);
+          const scaleKcal = effectiveTargets?.kcal && baseKcal > 0 ? effectiveTargets.kcal / baseKcal : 1;
+          const scaleProt = effectiveTargets?.protein && baseProt > 0 ? effectiveTargets.protein / baseProt : 1;
+          const scaledMeals = template.meals.map((m: any) => ({
+            ...m,
+            kcal: Math.round(m.kcal * scaleKcal),
+            protein: Math.round(m.protein * scaleProt),
+          }));
+          if (scaledMeals.length > 0 && effectiveTargets?.kcal) {
+            const diffKcal = Math.round(effectiveTargets.kcal) - scaledMeals.reduce((s: number, m: any) => s + m.kcal, 0);
+            const diffProt = effectiveTargets.protein ? Math.round(effectiveTargets.protein) - scaledMeals.reduce((s: number, m: any) => s + m.protein, 0) : 0;
+            let maxIdx = 0;
+            for (let idx = 1; idx < scaledMeals.length; idx++) {
+              if (scaledMeals[idx].kcal > scaledMeals[maxIdx].kcal) maxIdx = idx;
+            }
+            scaledMeals[maxIdx] = {
+              ...scaledMeals[maxIdx],
+              kcal: Math.max(0, scaledMeals[maxIdx].kcal + diffKcal),
+              protein: Math.max(0, scaledMeals[maxIdx].protein + diffProt),
+            };
+          }
+          const totalKcal = scaledMeals.reduce((s: number, m: any) => s + m.kcal, 0);
+          const totalProt = scaledMeals.reduce((s: number, m: any) => s + m.protein, 0);
+          const handleCopyTemplate = async () => {
+            const lines = [
+              `Шаблон дня (${template.name}): ${totalKcal} ккал | ${totalProt}г белка`,
+              ...scaledMeals.map((m: any) => `${m.time} ${m.name} — ${m.kcal} ккал, Б ${m.protein}г (${m.desc})`),
+            ];
+            const out = await copyOrShareText(lines.join('\n'), `Шаблон питания: ${template.name}`);
+            setTplCopiedMsg(
+              out === 'copied'
+                ? '📋 Шаблон скопирован'
+                : out === 'shared'
+                  ? '📤 Шаблон отправлен'
+                  : '⚠️ Не удалось скопировать',
+            );
+            window.setTimeout(() => setTplCopiedMsg(null), 2500);
+          };
           return (
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, padding: '6px 10px', background: 'rgba(0,230,138,0.06)', borderRadius: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, padding: '6px 10px', background: 'rgba(0,230,138,0.06)', borderRadius: 8, gap: 6, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>{template.name}</span>
-                <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>{totalKcal} ккал | {totalProt}г белка | {template.meals.length} приёмов</span>
+                <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>{totalKcal} ккал | {totalProt}г белка | {scaledMeals.length} приёмов</span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {template.meals.map((m: any, i: number) => (
-                  <div key={i} style={{ background: 'var(--bg-secondary)', padding: '8px 10px', borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                {scaledMeals.map((m: any, i: number) => (
+                  <div key={i} style={{ background: 'var(--bg-secondary)', padding: '8px 10px', borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                     <div style={{ flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <span style={{ fontSize: 10, color: 'var(--text-dim)', background: 'rgba(0,230,138,0.1)', padding: '2px 6px', borderRadius: 4, fontWeight: 600 }}>{m.time}</span>
                         <span style={{ fontSize: 11, fontWeight: 600 }}>{m.name}</span>
+                        {m.protein >= 28 && (
+                          <span style={{ fontSize: 10, color: '#00e68a', fontWeight: 700 }}>🧬 mTOR ✓</span>
+                        )}
                       </div>
                       <div style={{ fontSize: 10, color: 'var(--text-dim)', marginTop: 2 }}>{m.desc}</div>
                     </div>
@@ -571,6 +613,28 @@ export const NutritionOverview: React.FC<{
                   </div>
                 ))}
               </div>
+              <button
+                type="button"
+                onClick={handleCopyTemplate}
+                aria-label="Скопировать шаблон дня"
+                style={{
+                  marginTop: 8,
+                  width: '100%',
+                  minHeight: 44,
+                  borderRadius: 10,
+                  border: '1px solid rgba(0,230,138,0.28)',
+                  background: 'rgba(0,230,138,0.1)',
+                  color: '#00e68a',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                📋 Скопировать шаблон дня
+              </button>
+              {tplCopiedMsg && (
+                <div style={{ marginTop: 6, fontSize: 11, color: '#00e68a', fontWeight: 600 }}>{tplCopiedMsg}</div>
+              )}
             </div>
           );
         })()}

@@ -42,6 +42,7 @@ import {
 } from './NutritionScreen_parts/IndividualPlan';
 import { OrganLoadCalculator } from './NutritionScreen_parts/IndividualPlan/OrganLoadCalculator';
 import { PeakWeekTab } from './NutritionScreen_parts/IndividualPlan/PeakWeekTab';
+import { computeEA } from './NutritionScreen_parts/IndividualPlan/planner-ea.engine';
 import {
   readPlanTargets,
   PLAN_TARGETS_EVENT,
@@ -2548,17 +2549,11 @@ const RestaurantTab: React.FC = () => {
   };
   const [g, setG] = React.useState<'all' | 'russian' | 'asian' | 'italian' | 'fastfood'>('all');
   const [search, setSearch] = React.useState('');
+  const [highProteinOnly, setHighProteinOnly] = React.useState(false);
+  const [under500Only, setUnder500Only] = React.useState(false);
+  const [sortBy, setSortBy] = React.useState<'default' | 'protein' | 'kcal' | 'quality'>('default');
   const [portions, setPortions] = React.useState<Record<string, number>>({});
   const restaurantDishes = useMemo(() => FOOD_DB.filter((f) => f.category === 'fast_food'), []);
-  const filtered = useMemo(() => {
-    let list = g === 'all' ? restaurantDishes : restaurantDishes.filter((f) => detectCuisine(f.name) === g);
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      list = list.filter((f) => (f.name || '').toLowerCase().includes(q));
-    }
-    return list;
-  }, [g, search, restaurantDishes]);
-  const selectedIds = useMemo(() => Object.keys(portions), [portions]);
   // FIX (аудит NUT-08): FOOD_DB хранит КБЖУ на 100 г, а «Порция ×1» — это порция
   // из servingSize (220 г бургера, 350 г рамена), а не 100 г. Считаем фактор порции.
   const servingG = (food: any): number => {
@@ -2568,6 +2563,28 @@ const RestaurantTab: React.FC = () => {
     return Number.isFinite(n) && n > 0 && n <= 2000 ? n : 100;
   };
   const portionFactor = (food: any, portion: number | undefined): number => (servingG(food) * (portion || 1)) / 100;
+  const filtered = useMemo(() => {
+    let list = g === 'all' ? restaurantDishes : restaurantDishes.filter((f) => detectCuisine(f.name) === g);
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      list = list.filter((f) => (f.name || '').toLowerCase().includes(q));
+    }
+    if (highProteinOnly) {
+      list = list.filter((f) => f.protein * (servingG(f) / 100) >= 25);
+    }
+    if (under500Only) {
+      list = list.filter((f) => f.kcal * (servingG(f) / 100) <= 500);
+    }
+    if (sortBy === 'protein') {
+      list = [...list].sort((a, b) => b.protein * (servingG(b) / 100) - a.protein * (servingG(a) / 100));
+    } else if (sortBy === 'kcal') {
+      list = [...list].sort((a, b) => a.kcal * (servingG(a) / 100) - b.kcal * (servingG(b) / 100));
+    } else if (sortBy === 'quality') {
+      list = [...list].sort((a, b) => (b.bb_quality_score || 0) - (a.bb_quality_score || 0));
+    }
+    return list;
+  }, [g, search, restaurantDishes, highProteinOnly, under500Only, sortBy]);
+  const selectedIds = useMemo(() => Object.keys(portions), [portions]);
   const addRestaurantDishToDiary = (food: any, portion: number | undefined) => {
     try {
       const factor = portionFactor(food, portion);
@@ -2821,6 +2838,78 @@ const RestaurantTab: React.FC = () => {
           </ModernPill>
         </div>
         <ModernSearch value={search} onChange={setSearch} placeholder="Поиск блюд, например: шаурма, бургер, плов…" />
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+          <button
+            type="button"
+            aria-pressed={highProteinOnly}
+            onClick={() => setHighProteinOnly((v) => !v)}
+            style={{
+              minHeight: 44,
+              padding: '6px 12px',
+              borderRadius: 10,
+              border: highProteinOnly ? '1px solid rgba(59,130,246,0.45)' : '1px solid rgba(255,255,255,0.08)',
+              background: highProteinOnly ? 'rgba(59,130,246,0.16)' : '#202023',
+              color: highProteinOnly ? '#93c5fd' : 'rgba(255,255,255,0.78)',
+              fontSize: 11,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            🥩 Белок ≥25г/порц.
+          </button>
+          <button
+            type="button"
+            aria-pressed={under500Only}
+            onClick={() => setUnder500Only((v) => !v)}
+            style={{
+              minHeight: 44,
+              padding: '6px 12px',
+              borderRadius: 10,
+              border: under500Only ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.08)',
+              background: under500Only ? 'rgba(0,230,138,0.14)' : '#202023',
+              color: under500Only ? '#00e68a' : 'rgba(255,255,255,0.78)',
+              fontSize: 11,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            🔥 ≤500 ккал/порц.
+          </button>
+        </div>
+        <div role="radiogroup" aria-label="Сортировка блюд" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+          {(
+            [
+              { id: 'default', label: 'По умолчанию' },
+              { id: 'protein', label: '🥩 Макс. белок' },
+              { id: 'kcal', label: '🔥 Мин. ккал' },
+              { id: 'quality', label: '⭐ Качество' },
+            ] as const
+          ).map((opt) => {
+            const active = sortBy === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setSortBy(opt.id)}
+                style={{
+                  minHeight: 44,
+                  padding: '6px 10px',
+                  borderRadius: 10,
+                  border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.08)',
+                  background: active ? 'rgba(0,230,138,0.14)' : '#202023',
+                  color: active ? '#00e68a' : 'rgba(255,255,255,0.78)',
+                  fontSize: 11,
+                  fontWeight: active ? 700 : 500,
+                  cursor: 'pointer',
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
       <div style={{ ...modernCardBg, padding: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -5229,6 +5318,9 @@ const InfoTab: React.FC = () => {
   // Калькулятор 4: Electrolytes K:Na & Carb-Load
   const [elK, setElK] = useState('4200');
   const [elNa, setElNa] = useState('2000');
+  // Калькулятор 5: IOC REDs 2023 Energy Availability
+  const [eaKcal, setEaKcal] = useState(() => String(Math.round((10 * initProf.weight + 6.25 * initProf.height - 5 * initProf.age + (initProf.sex === 'male' ? 5 : -161)) * 1.55 * 0.8)));
+  const [eaTrainMin, setEaTrainMin] = useState('45');
 
   const wN = Math.max(40, Math.min(200, parseFloat(cWeight) || initProf.weight));
   const hN = Math.max(130, Math.min(220, parseFloat(cHeight) || initProf.height));
@@ -5253,6 +5345,16 @@ const InfoTab: React.FC = () => {
   const periPreC = Math.round(wN * (periInt === 'high' ? 1.0 : periInt === 'med' ? 0.7 : 0.4));
   const periPostC = Math.round(wN * (periInt === 'high' ? 1.2 : periInt === 'med' ? 0.8 : 0.4));
   const periProtMeal = Math.round(wN * 0.4);
+  const eaRes = computeEA({
+    intakeKcal: Math.max(800, parseFloat(eaKcal) || 1800),
+    weightKg: wN,
+    lbmKg: lbmN,
+    bodyFatPct: bfN,
+    isTrainingDay: (parseFloat(eaTrainMin) || 0) > 0,
+    trainDurationMin: Math.max(0, Math.min(240, parseFloat(eaTrainMin) || 0)),
+    trainIntensity: periInt === 'high' ? 'high' : periInt === 'low' ? 'low' : 'medium',
+    sex: cSex,
+  });
 
   const navTab = (tab: string) => {
     try {
@@ -5267,7 +5369,7 @@ const InfoTab: React.FC = () => {
     },
     {
       title: '🥗 Генерация плана и v2-скоринг',
-      body: '• План подбирается из FOOD_DB + ваших продуктов по КБЖУ, аллергенам, бюджету и профилю здоровья\n• Учитываются DIAAS белка, PRAL, mTOR/лейцин (1.8–2.5 г порог), ГН и взаимодействия с курсом препаратов\n• Переход к «Справочнику» и «Нутрициологу» открывает живые разборы под ваши анализы.',
+      body: '• План подбирается из FOOD_DB + ваших продуктов по КБЖУ, аллергенам, бюджету и профилю здоровья\n• Учитываются DIAAS белка, PRAL, mTOR/лейцин (2.5–3.0 г порог), ГН и взаимодействия с курсом препаратов\n• Переход к «Справочнику» и «Нутрициологу» открывает живые разборы под ваши анализы.',
     },
     {
       title: '🔄 Периодизация, рефиды и тайминг',
@@ -5284,13 +5386,15 @@ const InfoTab: React.FC = () => {
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <ModernHero icon="ℹ️" title="Инфо и калькуляторы" subtitle="Научная база, 4 быстрых калькулятора с автозаполнением из профиля и переходы в инструменты питания." />
+      <ModernHero icon="ℹ️" title="Инфо и калькуляторы" subtitle="Научная база, 5 быстрых калькуляторов с автозаполнением из профиля и переходы в инструменты питания." />
 
       {/* Быстрые переходы */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {[
           { tab: 'diary', label: '📓 Дневник' },
           { tab: 'individual', label: '🥗 План КБЖУ' },
+          { tab: 'periodization', label: '🔄 Периодизация' },
+          { tab: 'nutria', label: '🧑‍⚕️ Нутрициолог' },
           { tab: 'metabolic', label: '🔥 Метаболизм' },
           { tab: 'kidney', label: '🫘 Почки/белок' },
           { tab: 'usefulness', label: '🧮 Полезность' },
@@ -5303,7 +5407,7 @@ const InfoTab: React.FC = () => {
         ))}
       </div>
 
-      {/* 4 интерактивных калькулятора */}
+      {/* 5 интерактивных калькуляторов */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 8 }}>
         {/* 1. BMR/TDEE Comparator */}
         <div style={{ ...modernCardBg, padding: 12 }}>
@@ -5355,7 +5459,7 @@ const InfoTab: React.FC = () => {
           <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.65, background: '#202023', padding: 8, borderRadius: 10 }}>
             <div>До тренировки (за 1.5–2ч): <b>{periPreC} г У</b> + <b>{periProtMeal} г Б</b></div>
             <div>После тренировки: <b>{periPostC} г У</b> + <b>{periProtMeal} г Б</b></div>
-            <div>Лейцин-порог на приём: <b>1.8–2.5 г</b> (~{Math.round(periProtMeal * 0.08 * 10) / 10} г из {periProtMeal} г Б)</div>
+            <div>Лейцин-порог на приём: <b>{aN >= 50 ? '3.0 г (50+)' : '2.5 г'}</b> (~{Math.round(periProtMeal * 0.08 * 10) / 10} г из {periProtMeal} г Б)</div>
           </div>
         </div>
 
@@ -5382,6 +5486,21 @@ const InfoTab: React.FC = () => {
           <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.6, background: '#202023', padding: 8, borderRadius: 10 }}>
             <div>K:Na соотношение: <b style={{ color: knaRatio >= 2 ? '#22c55e' : '#f59e0b' }}>{knaRatio}:1</b> {knaRatio >= 2 ? '(норма ≥2:1)' : '(ниже 2:1)'}</div>
             <div>Углеводная загрузка (6–8 г/кг): <b>{carbLoadMin}–{carbLoadMax} г/сут</b></div>
+          </div>
+        </div>
+
+        {/* 5. IOC REDs 2023 Energy Availability */}
+        <div style={{ ...modernCardBg, padding: 12 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#ef4444', marginBottom: 8 }}>🛡️ Энергодоступность (IOC REDs EA)</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Калории/сут<input type="number" value={eaKcal} onChange={e => setEaKcal(e.target.value)} style={calcInputSt} /></label>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Трен. (мин/д)<input type="number" value={eaTrainMin} onChange={e => setEaTrainMin(e.target.value)} style={calcInputSt} /></label>
+          </div>
+          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.55, background: '#202023', padding: 8, borderRadius: 10 }}>
+            <div>
+              EA: <b style={{ color: eaRes.status === 'optimal' ? '#00e68a' : eaRes.status === 'reduced' ? '#fbbf24' : '#ef4444' }}>{eaRes.ea} ккал/кг FFM</b> ({eaRes.zoneLabel})
+            </div>
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.68)' }}>FFM {eaRes.ffm} кг · нагрузка ~{eaRes.eee} ккал/д</div>
           </div>
         </div>
       </div>
