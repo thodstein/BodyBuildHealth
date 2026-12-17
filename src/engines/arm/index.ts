@@ -129,3 +129,6 @@ export * from './arm-ped-methodology';
 export * from './arm-exercise-quality';
 export * from './arm-recommendations.engine';
 export * from './arm-program-library';
+// Волна 10: профили оборудования (зал/дом/поездка) + носимые данные (готовность)
+export * from './arm-gym-profiles';
+export * from './arm-wearable.engine';

@@ -24,6 +24,13 @@ import {
 import { replanArmMesoFromFact, armReplanLines } from '../../../engines/arm/arm-replan.engine';
 import { armExerciseWhy, type ArmExerciseWhy } from '../../../engines/arm/arm-exercise-why';
 import { armExerciseQuality, armExerciseQualityLine } from '../../../engines/arm/arm-exercise-quality';
+import {
+  ARM_GYM_PROFILES,
+  armGymProfileOrDefault,
+  buildArmTravelWeek,
+  summarizeArmGymFit,
+  type ArmGymProfileId,
+} from '../../../engines/arm/arm-gym-profiles';
 import { ARM_SPLIT_PATTERNS } from '../../../engines/arm/arm-split-patterns';
 import { armProgramToPlanInput, type ArmProgramEntry } from '../../../engines/arm/arm-program-library';
 import {
@@ -890,6 +897,27 @@ const ARM_SWAP_FALLBACK_GROUPS: Record<string, string[]> = {
   brachioradialis: ['hammer', 'reverse_curl'],
 };
 
+const ARM_SWAP_TIER_RANK: Record<string, number> = { S: 0, A: 1, B: 2, C: 3 };
+/** Wave 10: замены сортируются по эвристике качества (Tier S→A→B→C, SFR↓, имя/id);
+ *  равные ключи сохраняют исходный порядок каталога (стабильно). */
+function sortSwapCandidatesByQuality(cands: ArmSwapCandidate[]): ArmSwapCandidate[] {
+  return cands
+    .map((c, i) => {
+      const q = armExerciseQuality(c.id);
+      return { c, i, tier: q ? (ARM_SWAP_TIER_RANK[q.tier] ?? 9) : 9, sfr: q ? q.sfr : 0 };
+    })
+    .sort((a, b) => {
+      if (a.tier !== b.tier) return a.tier - b.tier;
+      if (a.sfr !== b.sfr) return b.sfr - a.sfr;
+      const an = String(a.c.name || '');
+      const bn = String(b.c.name || '');
+      if (an !== bn) return an < bn ? -1 : 1;
+      if (a.c.id !== b.c.id) return a.c.id < b.c.id ? -1 : 1;
+      return a.i - b.i;
+    })
+    .map((x) => x.c);
+}
+
 export function swapCandidatesFor(ex: any): ArmSwapCandidate[] {
   try {
     const all = ARM_EXERCISES as any[];
@@ -907,7 +935,7 @@ export function swapCandidatesFor(ex: any): ArmSwapCandidate[] {
       ...(fallback ? { fallback: true } : {}),
     });
     const pool = grp ? all.filter((e) => e.substitutionGroup === grp) : [];
-    const primary = pool.filter((e) => !isSelf(e)).map((e) => toCand(e));
+    const primary = sortSwapCandidatesByQuality(pool.filter((e) => !isSelf(e)).map((e) => toCand(e)));
     if (primary.length >= 2) return primary;
     // Fallback: та же мышца/движение (детерминированно, порядок каталога).
     const pattern = String((cur as any)?.movementPattern || (ex as any)?.movementPattern || '').toLowerCase();
@@ -928,7 +956,10 @@ export function swapCandidatesFor(ex: any): ArmSwapCandidate[] {
     const sameEquip = prefEquip ? alt.filter((e) => String(e.equipment || '').toLowerCase() === prefEquip) : [];
     const fallbackPool = sameEquip.length ? sameEquip : alt;
     const seen = new Set(primary.map((c) => c.id));
-    return [...primary, ...fallbackPool.filter((e) => !seen.has(e.id)).map((e) => toCand(e, true))];
+    return [
+      ...primary,
+      ...sortSwapCandidatesByQuality(fallbackPool.filter((e) => !seen.has(e.id)).map((e) => toCand(e, true))),
+    ];
   } catch {
     return [];
   }
@@ -1415,6 +1446,9 @@ export function ArmAutoConstructor() {
   const [focusGroup, setFocusGroup] = useState<string>('');
   const [specialization, setSpecialization] = useState<boolean>(false);
   const [patternId, setPatternId] = useState<string>('');
+  // Wave 10: профиль оборудования (зал/дом/поездка) и заметки адаптации недели.
+  const [gymProfileId, setGymProfileId] = useState<ArmGymProfileId>('full_gym');
+  const [gymAdaptNotes, setGymAdaptNotes] = useState<string[]>([]);
   // Аудит 2026-11: план/инъекция хаба переживают перезагрузку — ленивая
   // инициализация из he_arm_last_plan (без пересборки; шаг остаётся 'params',
   // weekSel=1 по умолчанию, snapshot уже пересчитан загрузчиком).
@@ -3504,6 +3538,15 @@ export function ArmAutoConstructor() {
     const candidate = applyArmEdits(base, armEdits, armWorkMax);
     return candidate === base ? base : refreshArmPlanSnapshot(candidate, level);
   }, [replanPlan, builtPlan, armEdits, armWorkMax, level]);
+  // Wave 10: профиль оборудования и сводка доступности плана под него.
+  const gymProfile = armGymProfileOrDefault(gymProfileId);
+  const gymFit = useMemo(() => {
+    try {
+      return summarizeArmGymFit(viewPlan, gymProfileId);
+    } catch {
+      return null;
+    }
+  }, [viewPlan, gymProfileId]);
   // P2-4: якорь календаря для пересчёта по факту — та же дата старта из
   // inputSnapshot.planStartWeek, что читает движок (arm-replan). Без неё
   // прожитого префикса по календарю нет: честно пересчитываем весь план с Н1.
@@ -3713,6 +3756,68 @@ export function ArmAutoConstructor() {
       }
     } catch (e: any) {
       flash(`⚠ Пересчёт по факту не удался: ${e?.message || e}`);
+    }
+  };
+
+  // Wave 10: адаптация выбранной недели под профиль оборудования (зал/дом/поездка):
+  // заменяет недоступные упражнения доступными той же мышцы/класса, остальные недели
+  // не трогает; overlay-правки/пересчёт снимаются, план пишется в хранилище.
+  const adaptArmWeekToGymProfile = () => {
+    try {
+      if (!builtPlan) {
+        flash('⚠ План не собран — сначала соберите план');
+        return;
+      }
+      const profile = armGymProfileOrDefault(gymProfileId);
+      const res = buildArmTravelWeek(viewPlan, weekSel, gymProfileId);
+      if (!res.week) {
+        setGymAdaptNotes(res.notes);
+        flash(`⚠ Неделя ${weekSel} не найдена — адаптация не применена`);
+        return;
+      }
+      setGymAdaptNotes(res.notes);
+      if (res.changed === 0 && res.removed === 0) {
+        flash(`✅ ${profile.label}: изменений нет — неделя ${weekSel} уже доступна`);
+        return;
+      }
+      // База — viewPlan (уже с ручными правками и активным replan-overlay): иначе
+      // правки/replan на остальных неделях молча терялись бы, а неделя 1 смешивалась
+      // с непересчитанным builtPlan. Overlay после применения снимается (правки «запекаются»).
+      let nextPlan: any;
+      try {
+        nextPlan = JSON.parse(JSON.stringify(viewPlan));
+      } catch {
+        nextPlan = { ...viewPlan, weeks: Array.isArray(viewPlan.weeks) ? [...viewPlan.weeks] : [] };
+      }
+      nextPlan.weeks = (Array.isArray(nextPlan.weeks) ? nextPlan.weeks : []).map((w: any) =>
+        w && Number(w.week) === Number(weekSel) ? res.week : w,
+      );
+      try {
+        const note = `Профиль «${profile.label}»: Н${weekSel} адаптирована (замен: ${res.changed}, снято: ${res.removed}).`;
+        nextPlan.rationale = [...(Array.isArray(nextPlan.rationale) ? nextPlan.rationale : []), note];
+      } catch {
+        /* rationale необязателен */
+      }
+      // После замен/снятий пересчитываем снимок плана (validation/report/metrics),
+      // иначе экспортный гейт и оценка качества остаются от старого состава недели.
+      try {
+        nextPlan = refreshArmPlanSnapshot(nextPlan, nextPlan?.level || nextPlan?.inputSnapshot?.level || level);
+      } catch {
+        /* пересчёт снимка недоступен — оставляем план как есть, честно */
+      }
+      setBuiltPlan(nextPlan);
+      resetArmEditsState();
+      setReplanPlan(null);
+      setReplanResult(null);
+      committedEditsRef.current = '';
+      const persisted = persistArmPlan(nextPlan);
+      flash(
+        persisted
+          ? `🏋️ ${profile.label}: Н${weekSel} адаптирована — замен: ${res.changed}, снято: ${res.removed}`
+          : `⚠ ${profile.label}: Н${weekSel} адаптирована (замен: ${res.changed}, снято: ${res.removed}), но не сохранено: хранилище недоступно/переполнено`,
+      );
+    } catch (e: any) {
+      flash(`⚠ Не удалось адаптировать неделю: ${e?.message || e}`);
     }
   };
 
@@ -5685,6 +5790,96 @@ export function ArmAutoConstructor() {
           >
             <ArmProgramLibraryPicker onPick={handleProgramPick} />
           </AdSec>
+          {/* Wave 10: профиль оборудования (зал/дом/поездка), сводка доступности и адаптация недели. */}
+          <AdSec
+            title="🏋️ Зал и поездки"
+            hint="Профиль оборудования: что доступно в плане и точечная адаптация выбранной недели под дом/поездку (эвристика по каталогу)."
+            hook="gym-profile"
+            collapsible
+            defaultOpen={false}
+            summary={gymProfile.label}
+          >
+            <div className="ad-chips" data-arm="gym-profiles">
+              {ARM_GYM_PROFILES.map((p) => (
+                <AdChip
+                  key={p.id}
+                  data-arm={`gym-profile-${p.id}`}
+                  active={gymProfileId === p.id}
+                  onClick={() => {
+                    setGymProfileId(p.id);
+                    setGymAdaptNotes([]);
+                  }}
+                >
+                  {p.label}
+                </AdChip>
+              ))}
+            </div>
+            <div className="ad-tip" data-arm="gym-profile-desc">
+              {gymProfile.description}
+            </div>
+            {!builtPlan || !viewPlan ? (
+              <div className="ad-tip" data-arm="gym-no-plan">
+                План ещё не собран — соберите план, чтобы увидеть доступность упражнений для профиля «{gymProfile.label}
+                ».
+              </div>
+            ) : (
+              <>
+                {gymFit && (
+                  <>
+                    <div className="ad-tip" data-arm="gym-fit" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                      Доступно {gymFit.available}/{gymFit.total} упражнений; замены:{' '}
+                      {gymFit.replacements.filter((r) => r.suggestion !== '').length}
+                      {gymFit.unavailable.length > 0 ? ` · недоступно: ${gymFit.unavailable.length}` : ''}
+                    </div>
+                    {gymFit.unavailable.length > 0 && (
+                      <div className="ad-muted" data-arm="gym-unavailable" style={{ fontSize: 10.5, lineHeight: 1.45 }}>
+                        Недоступно:{' '}
+                        {gymFit.unavailable
+                          .slice(0, 4)
+                          .map(
+                            (u) =>
+                              `${u.exerciseName} (Н${u.week}${u.muscle ? ` · ${ARM_MUSCLE_RU[u.muscle] || u.muscle}` : ''})`,
+                          )
+                          .join(' | ')}
+                        {gymFit.unavailable.length > 4 ? ` · +${gymFit.unavailable.length - 4}` : ''}
+                      </div>
+                    )}
+                  </>
+                )}
+                {gymFit &&
+                  gymFit.unavailable.length > 0 &&
+                  Array.isArray(viewPlan.weeks) &&
+                  viewPlan.weeks.some((w: any) => Number(w?.week) === Number(weekSel)) && (
+                    <AdBtn
+                      variant="dark"
+                      block
+                      type="button"
+                      data-arm="gym-adapt-week"
+                      onClick={adaptArmWeekToGymProfile}
+                    >
+                      🏋️ Адаптировать неделю {weekSel}
+                    </AdBtn>
+                  )}
+              </>
+            )}
+            {gymAdaptNotes.length > 0 && (
+              <div className="ad-tip" data-arm="gym-adapt-notes" role="status">
+                {gymAdaptNotes.map((n, i) => (
+                  <div key={i}>{n}</div>
+                ))}
+              </div>
+            )}
+            {gymProfile.notes.map((n, i) => (
+              <div
+                key={`gym-note-${i}`}
+                className="ad-muted"
+                data-arm="gym-profile-note"
+                style={{ fontSize: 10.5, lineHeight: 1.45 }}
+              >
+                {n}
+              </div>
+            ))}
+          </AdSec>
           {/* PRO-PLAN: стиль прогрессии, старты внутри плана, база-якорь. */}
           <AdSec
             title="🎯 Периодизация и старты"
@@ -6390,6 +6585,26 @@ export function ArmAutoConstructor() {
                                               )
                                               .join(' | ')}
                                           </div>
+                                          {shownCands.length > 0 && (
+                                            <div
+                                              className="ad-muted"
+                                              data-arm="swap-sfr"
+                                              style={{
+                                                fontSize: 10.5,
+                                                flexBasis: '100%',
+                                                fontVariantNumeric: 'tabular-nums',
+                                              }}
+                                            >
+                                              SFR-эвристика замен:{' '}
+                                              {shownCands
+                                                .slice(0, 4)
+                                                .map((c) => {
+                                                  const q = armExerciseQuality(c.id);
+                                                  return q ? `${c.name} — Tier ${q.tier} · SFR ${q.sfr}/5` : c.name;
+                                                })
+                                                .join(' | ')}
+                                            </div>
+                                          )}
                                           {swapQ && shownCands.length === 0 && (
                                             <div
                                               className="ad-muted"

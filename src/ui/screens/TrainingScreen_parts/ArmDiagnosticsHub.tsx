@@ -151,6 +151,15 @@ import {
   ARM_PAIN_MONITOR_DISCLAIMER,
 } from '../../../engines/arm/arm-pain-monitor.engine';
 import { assessArmReadiness } from '../../../engines/arm/arm-readiness.engine';
+import {
+  ARM_WEARABLE_STALE_NOTE,
+  armWearableFreshness,
+  armWearableSummary,
+  mergeWearableIntoArmReadiness,
+  readArmWearableDaily,
+  type ArmWearableDaily,
+} from '../../../engines/arm/arm-wearable.engine';
+import { WEARABLE_UPDATED_EVENT } from '../../../core/health-telemetry-bridge';
 
 const STORAGE_KEY = 'he_arm_diagnostics_hub_v4';
 
@@ -426,6 +435,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
   const [injectMsg, setInjectMsg] = useState('');
   const [planNonce, setPlanNonce] = useState(0);
   const [planHistoryNonce, setPlanHistoryNonce] = useState(0);
+  const [wearableTick, setWearableTick] = useState(0);
   // Паритет с ТА/стронгом: ⭐ предпочитаемое упражнение коррекции на мёртвую точку.
   // Реально влияет: идёт первым в rankedIds инъекции и в preferredExerciseIds моста.
   const [armPrefCorr, setArmPrefCorrState] = useState<Record<string, string>>(() => {
@@ -483,6 +493,22 @@ export const ArmDiagnosticsHub: React.FC = () => {
       try {
         window.removeEventListener('he-arm-plan-saved', bump as EventListener);
         window.removeEventListener('storage', bump as EventListener);
+      } catch {
+        /* noop */
+      }
+    };
+  }, []);
+  // wave 10: синхронизация носимого (health-telemetry-bridge) → перечитать карточку.
+  useEffect(() => {
+    const bumpWearable = () => setWearableTick((n) => n + 1);
+    try {
+      window.addEventListener(WEARABLE_UPDATED_EVENT, bumpWearable as EventListener);
+    } catch {
+      /* noop */
+    }
+    return () => {
+      try {
+        window.removeEventListener(WEARABLE_UPDATED_EVENT, bumpWearable as EventListener);
       } catch {
         /* noop */
       }
@@ -1385,7 +1411,46 @@ export const ArmDiagnosticsHub: React.FC = () => {
     }
   }, [planNonce, planHistoryNonce, forceHistoryTick, healthEpoch]);
 
-  // Готовность ARM из реальных полей хаба (сон/боль из P1, sRPE-дневник, ACWR).
+  // wave 10: носимые (HRV/сон) — health-данные: читаем только при явном согласии ARM
+  // и пересчитываем на тиках/событии синхронизации носимого.
+  const armWearable = useMemo<ArmWearableDaily | null>(() => {
+    if (!(consent && armConsentGranted())) return null;
+    try {
+      return readArmWearableDaily();
+    } catch {
+      return null;
+    }
+  }, [consent, forceHistoryTick, planNonce, healthEpoch, wearableTick]);
+
+  // Локальная дата пересчитывается на каждом рендере и входит в deps: хаб,
+  // оставленный открытым за полночь, не держит вчерашнюю «свежесть».
+  const todayIsoP0 = localIsoDate();
+  const armWearableInfo = useMemo(() => armWearableSummary(armWearable, todayIsoP0), [armWearable, todayIsoP0]);
+
+  // В готовность ARM носимые попадают только при согласии и свежей дате (сегодня):
+  // устаревшие данные показываем с предупреждением, но в оценке не используем.
+  const readinessWearable = useMemo(() => {
+    if (!(consent && armConsentGranted())) return null;
+    if (!armWearable) return null;
+    if (armWearableFreshness(armWearable, todayIsoP0) !== 'fresh') return null;
+    if (armWearable.morningHRV == null && armWearable.sleepHours == null) return null;
+    return armWearable;
+  }, [armWearable, consent, todayIsoP0]);
+
+  // Эффективный сон для готовности и причин слабых точек: свежие носимые
+  // перекрывают ручной P1-сон (та же семантика, что в armReadinessP0).
+  const effSleepP0 = useMemo(() => {
+    try {
+      const sl = parseSleepHours(sleepHours);
+      const base: { sleepHours?: number } = sl != null ? { sleepHours: sl } : {};
+      const merged = readinessWearable ? mergeWearableIntoArmReadiness(base, readinessWearable) : base;
+      return merged.sleepHours ?? null;
+    } catch {
+      return null;
+    }
+  }, [sleepHours, readinessWearable]);
+
+  // Готовность ARM из реальных полей хаба (сон/боль из P1, sRPE-дневник, ACWR, свежие носимые).
   // Пусто → unknown (честно, без выдуманных метрик).
   const armReadinessP0 = useMemo(() => {
     try {
@@ -1412,10 +1477,14 @@ export const ArmDiagnosticsHub: React.FC = () => {
         if (!days.length) days.push(last);
       }
       const sl = parseSleepHours(sleepHours);
+      const manualBase: { sleepHours?: number; hrvMs?: number } = sl != null ? { sleepHours: sl } : {};
+      const base =
+        readinessWearable != null ? mergeWearableIntoArmReadiness(manualBase, readinessWearable) : manualBase;
       const acwrRatio = acwr && Number.isFinite(Number((acwr as any).ratio)) ? Number((acwr as any).ratio) : undefined;
       return assessArmReadiness({
         diary: days.length ? days : null,
-        ...(sl != null ? { sleepHours: sl } : {}),
+        ...(base.sleepHours != null ? { sleepHours: base.sleepHours } : {}),
+        ...(base.hrvMs != null ? { hrvMs: base.hrvMs } : {}),
         ...(acwrRatio != null ? { acwrRatio } : {}),
       });
     } catch {
@@ -1425,7 +1494,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
         return null;
       }
     }
-  }, [sleepHours, painElbow, painWrist, acwr, forceHistoryTick, planNonce]);
+  }, [sleepHours, painElbow, painWrist, acwr, forceHistoryTick, planNonce, readinessWearable]);
 
   // Болевой монитор 24/48ч (локальный ввод, без storage).
   const painMonitor = useMemo(() => {
@@ -1788,8 +1857,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
         const pmz = worstArmAcwrZone(perMuscleAcwrP0, bio?.weakMuscles || []);
         const rankZ = (z: string) => (z === 'danger' || z === 'dangerous' ? 2 : z === 'caution' ? 1 : 0);
         const acwrMerged = [gz, pmz].filter((z): z is string => !!z).sort((a, b) => rankZ(b) - rankZ(a))[0] ?? null;
-        // D1: сон; D3: бенч-уровень + side/back vs ref
-        const sleepNum = parseFloat(sleepHours);
+        // D1: сон (эффективный: свежие носимые перекрывают ручной P1-сон); D3: бенч-уровень + side/back vs ref
+        const sleepNum = effSleepP0 ?? Number.NaN;
         const sideRef = Math.max(30, bwNum * 0.6);
         const backRef = Math.max(40, bwNum * 0.8);
         const sideKgNum = parseFloat(state.sideKg);
@@ -1841,6 +1910,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
     vbt.velocityLossPct,
     armMobility,
     perMuscleAcwrP0,
+    effSleepP0,
     sleepHours,
     benchRes.level,
     state.sideKg,
@@ -3226,6 +3296,15 @@ export const ArmDiagnosticsHub: React.FC = () => {
               {nextSummary[0]}
             </div>
           )}
+          {readinessWearable && (
+            <div className="ad-muted" data-arm="readiness-wearable">
+              Готовность учитывает носимое
+              {readinessWearable.sleepHours != null ? `: сон ${readinessWearable.sleepHours} ч` : ''}
+              {readinessWearable.morningHRV != null
+                ? `${readinessWearable.sleepHours != null ? ' · ' : ': '}HRV ${readinessWearable.morningHRV} мс`
+                : ''}
+            </div>
+          )}
           {nextActions.slice(0, 5).map((a) => {
             const tone = a.severity === 'stop' ? 'bad' : a.severity === 'warn' ? 'warn' : 'info';
             const target = a.targetTab && TAB_DEFS.some((t) => t.id === a.targetTab) ? (a.targetTab as HubTab) : null;
@@ -3326,7 +3405,59 @@ export const ArmDiagnosticsHub: React.FC = () => {
         </AdSec>
       </AdCard>
 
-      {/* 1e — болевой монитор 24/48ч: локальный ввод, правило Silbernagel/BB */}
+      {/* 1e — носимые (HRV/сон): health-данные, только при явном согласии ARM (wave 10) */}
+      <AdCard>
+        <AdSec
+          title="⌚ Носимые (HRV/сон)"
+          hook="wearable"
+          collapsible
+          defaultOpen={false}
+          summary={
+            !(consent && armConsentGranted())
+              ? 'нужно согласие'
+              : !armWearableInfo.available
+                ? 'нет данных'
+                : armWearableInfo.freshness === 'stale'
+                  ? 'устарели'
+                  : armWearableInfo.factor != null
+                    ? `фактор ${armWearableInfo.factor.toFixed(2)}`
+                    : 'есть данные'
+          }
+        >
+          {!(consent && armConsentGranted()) ? (
+            <div className="ad-muted" data-arm="wearable-consent">
+              Нужно согласие на локальное хранение замеров: данные носимого (HRV/сон) — health-данные и без согласия не
+              читаются.
+            </div>
+          ) : !armWearableInfo.available ? (
+            <div className="ad-muted" data-arm="wearable-empty">
+              Нет данных носимого — импорт из Health Connect/Apple Health/Garmin в профиле
+            </div>
+          ) : (
+            <>
+              <div data-arm="wearable-lines" data-freshness={armWearableInfo.freshness}>
+                {armWearableInfo.lines.map((line, idx) => (
+                  <div key={idx} className={idx === 0 ? undefined : 'ad-muted'}>
+                    {line}
+                  </div>
+                ))}
+              </div>
+              {armWearableInfo.freshness === 'stale' && (
+                <div style={{ marginTop: 8 }}>
+                  <AdBanner tone="warn" hook="wearable-stale">
+                    <div>{ARM_WEARABLE_STALE_NOTE}</div>
+                  </AdBanner>
+                </div>
+              )}
+              <div className="ad-muted" data-arm="wearable-note" style={{ marginTop: 6 }}>
+                {armWearableInfo.note}
+              </div>
+            </>
+          )}
+        </AdSec>
+      </AdCard>
+
+      {/* 1f — болевой монитор 24/48ч: локальный ввод, правило Silbernagel/BB */}
       <AdCard>
         <AdSec
           title="🩹 Болевой монитор 24/48ч"

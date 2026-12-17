@@ -529,6 +529,49 @@
   `arm-constructor-wave9-2026-12.test.tsx` (2),
   `arm-constructor-program-library-2026-12.test.tsx` (3).
 
+**Волна 10 — зал/поездки, носимые (wearable), разминка/заминка/мобилити**
+(не закоммичена — коммит не запрашивался; см. §21 аудита):
+- **Профили оборудования** (`arm-gym-profiles.ts` + карточка `hook="gym-profile"`
+  «🏋️ Зал и поездки» в шаге «Сплит и цикл» конструктора): 3 профиля
+  `full_gym` / `home_minimal` / `travel`; требование оборудования выводится из
+  поля `equipment` каталога ARM (cable/barbell/dumbbell/band/bodyweight/pullup/
+  special; неизвестное → только `full_gym`, консервативно);
+  `armExerciseAllowedForProfile`, `summarizeArmGymFit` (total/available/
+  unavailable/replacements по всем неделям, замены по той же мышце/классу
+  динамика↔статика, отсортированы по Tier/SFR), `buildArmTravelWeek` (новый
+  объект недели без мутации входа: замены сохраняют sets/workSets, вес → 0 для
+  bodyweight/band; без замены — снятие; честные notes). UI: чипы профиля,
+  `gym-fit`, список недоступных, кнопка `gym-adapt-week` «Адаптировать неделю
+  {N}» → `refreshArmPlanSnapshot` + `setBuiltPlan` + сброс правок/replan +
+  persist, честные flash/заметки, повторное нажатие — «изменений нет».
+- **SFR-подсказки замен**: `swapCandidatesFor` сортирует кандидатов по
+  `armExerciseQuality` (Tier S→A→B→C, SFR↓, имя/id; равные — порядок каталога),
+  в редакторе — строка `data-arm="swap-sfr"` «SFR-эвристика замен: name — Tier X ·
+  SFR N/5 | …».
+- **Носимые (wearable) для ARM** (`arm-wearable.engine.ts` + карточка
+  `hook="wearable"` «⌚ Носимые (HRV/сон)» в хабе): `readArmWearableDaily`
+  (санитизация: только конечные положительные числа), `mergeWearableIntoArmReadiness`,
+  `armWearableFreshness` (fresh/stale/unknown по локальной дате),
+  `armWearableSummary` (строки HRV/пульс/сон/дата/источник, фактор 0.80..1.05 из
+  BB-эвристики, заметка), `parseArmWearableImport`; без новых storage-ключей и
+  записей. Хаб: чтение только при согласии (без согласия значений в DOM нет),
+  подписка на `WEARABLE_UPDATED_EVENT`, свежие данные вливаются в
+  `armReadinessP0` (sleep/HRV) + маркер `readiness-wearable`; stale исключается,
+  пусто — честная подсказка.
+- **Разминка/заминка/мобилити** (`arm-warmup.engine.ts` + карточка
+  `hook="warmup-flow"` «🔥 Разминка · заминка · мобилити» в rulebook-панели,
+  в обеих ветках): `buildArmWarmup` не изменён (заморожен тестами); добавлены
+  `buildArmWarmupRamp` (3–4 фазы, сумма минут = минутам `buildArmWarmup`),
+  `ARM_COOLDOWN_PROTOCOL`/`buildArmCooldown` (6 шагов практики),
+  `ARM_MOBILITY_FLOWS`/`buildArmMobilityFlow` (union по fails + dedupe,
+  prototype-гард), `ARM_PRETABLE_ROUTINE` (6 мин pre-table). UI: чипы вида
+  сессии (Тяжёлая/Памп/Техника/Стол/Хват) и фокуса мобилити (Общая/Кисть/
+  Предплечье/Локоть), блоки `warmup-ramp`, `warmup-pretable`, `warmup-cooldown`,
+  `warmup-mobility`, notices.
+- **Тесты**: новые `arm-gym-profiles.test.ts`, `arm-wearable.test.ts`,
+  `arm-warmup-flow.test.ts`, `arm-constructor-wave10-2026-12.test.tsx`,
+  `arm-hub-wearable-2026-12.test.tsx`, `arm-rulebook-warmup-2026-12.test.tsx`.
+
 ## 6. Осознанные границы
 
 - SFR/персональный SFR, female-layer, contest-prep вода/натрий/углеводы, BFR/DC/методы BB —

@@ -1480,7 +1480,7 @@ contest-prep, BFR) осознанно не копируется.
 | reviewer волны 8 | **Fix first** (P2: женские PIDH/CPD без пометки; «WAF 2025» в панели при расчёте по 2026; JSON-импорт пропускал `weeks:[null]`; P3: prototype-`focus`, инвертированное окно взвешивания, barrel/симуляция, формулировки deload/PED) → всё исправлено фикс-воркерами (движки + UI) и покрыто тестами |
 | APK debug сборка | `npm run build:native` + `gradlew assembleDebug` → **BUILD SUCCESSFUL in 27s** (APK 137.6 МБ, 16:22:53) |
 | APK smoke (эмулятор `bbh_api36`, headless) | install `Success`, launch COLD 7.35 с; CDP (smoke10): ARM-конструктор → «4 Сплит и цикл» → «⚡ Собрать план»: **18 ex-why**; шаг «6 Веса и качество»: **8/8 карточек** (`plan-fact-card`, `plan-score` 63/100, `mev-calibration`, `weekly-report`, `corrective-block`, `plan-audit-card`, `adaptive-taper`, `gates`); шаг «Экспорт»: `export-json` = 1, **`import-json` = 1**, `export-xlsx` = 1; **0 JS-исключений**, logcat без FATAL/Uncaught/TypeError; эмулятор остановлен |
-| verifier волны 8 | **PASS функционально** (PARTIAL только из-за незаполненной строки `TBD_VERIFIER` — исправлено): скоуп 24 файла = заявленному, `git diff --check` 0, `verify:apk-design` OK, точечный vitest **14 файлов / 197 тестов**, логи 147/1978, 8/143, 53/499, type-check EXIT=0 (0 `error TS`), gradle `BUILD SUCCESSFUL in 27s`; code spot-check: WAF 2026 сетки/метки/approxNote/мульти-заявки, автокоуч (6 секций/31 подсказка, PMID/уровни, формулировки), PED (1.5/0.4/1.7 = билдер, ×1.00-клауза), 20 сплитов собираются, JSON-импорт (кап 2 МБ до parse, глубокая валидация), панель без «WAF 2025», нет raw hex/нативных контролов; доки сверены (мелкие неточности — счётчик тестов автокоуча 23, печатные страницы PDF — исправлены) |
+| verifier волны 8 | **PASS функционально** (PARTIAL только из-за незаполненной строки verifier — исправлено): скоуп 24 файла = заявленному, `git diff --check` 0, `verify:apk-design` OK, точечный vitest **14 файлов / 197 тестов**, логи 147/1978, 8/143, 53/499, type-check EXIT=0 (0 `error TS`), gradle `BUILD SUCCESSFUL in 27s`; code spot-check: WAF 2026 сетки/метки/approxNote/мульти-заявки, автокоуч (6 секций/31 подсказка, PMID/уровни, формулировки), PED (1.5/0.4/1.7 = билдер, ×1.00-клауза), 20 сплитов собираются, JSON-импорт (кап 2 МБ до parse, глубокая валидация), панель без «WAF 2025», нет raw hex/нативных контролов; доки сверены (мелкие неточности — счётчик тестов автокоуча 23, печатные страницы PDF — исправлены) |
 
 ### 19.3. Остаток и риски (после волны 8)
 
@@ -1608,3 +1608,106 @@ contest-prep, BFR) осознанно не копируется.
   `he_arm_plan_built_at` используется как якорь недели 1 только при отсутствии
   явной даты старта.
 - **Коммит**: волна 8 — `4dd053796`, волна 9 — отдельный коммит после проверок.
+
+
+## 21. Волна 10: профили оборудования (зал/дом/поездка), носимые (wearable) в готовности, разминка/заминка/мобилити (2026-12-18)
+
+Волна 9 закоммичена `55ee5b4c7`. Волна 10 сделана после неё и **не закоммичена**
+(коммит не запрашивался); изменения в рабочем дереве, чужой WIP не тронут.
+
+### 21.1. Что сделано
+
+- **Профили оборудования** (`arm-gym-profiles.ts` + карточка `hook="gym-profile"`
+  «🏋️ Зал и поездки» в шаге «Сплит и цикл» конструктора):
+  - 3 профиля: `full_gym` (всё), `home_minimal` (bodyweight/band/pullup/
+    dumbbell), `travel` (bodyweight/band); требование выводится из поля
+    `equipment` каталога ARM (cable/barbell/dumbbell/band/bodyweight; grip_tool/
+    machine/kettlebell → `special`; bodyweight с перекладиной/полотенцем → `pullup`;
+    неизвестное → только `full_gym`, консервативно).
+  - `armExerciseAllowedForProfile`, `summarizeArmGymFit` (total/available/
+    unavailable/replacements по всем неделям; замены — та же мышца/класс
+    динамика↔статика, отсортированы по Tier/SFR из `arm-exercise-quality`),
+    `buildArmTravelWeek(plan, week, profile)` — новый объект недели без мутации
+    входа; замены сохраняют `sets/workSets`, вес → 0 для bodyweight/band, старые
+    `warmupSets` сняты для noKg/статики; статика получает контракт билдера
+    (`isStatic:true`, `repsRange:[1,1]`, `workSets reps=1/technique='isometric'/
+    holdSeconds`), `isTable` пересчитывается по правилу билдера
+    (substitutionGroup/id), `syncArmExerciseWorkSets` выравнивает `sets ===
+    workSets.length`; без замены — снятие; честные notes.
+  - UI: чипы профиля (`gym-profile-<id>`), описание, `gym-fit` («Доступно X/Y…»),
+    список недоступных, кнопка `gym-adapt-week` «Адаптировать неделю {N}»:
+    база — `viewPlan` (ручные правки и активный replan-overlay остальных недель
+    сохраняются и «запекаются»), заметка в `plan.rationale`, затем
+    `refreshArmPlanSnapshot`, `setBuiltPlan` + сброс overlay-состояний +
+    persist + честные flash/заметки; повторное нажатие — «изменений нет».
+- **SFR-подсказки замен**: `swapCandidatesFor` сортирует кандидатов по
+  `armExerciseQuality` (Tier S→A→B→C, SFR↓, имя/id; равные — порядок каталога),
+  в редакторе строка `data-arm="swap-sfr"` «SFR-эвристика замен: … — Tier X ·
+  SFR N/5».
+- **Носимые (wearable) для ARM** (`arm-wearable.engine.ts` + карточка
+  `hook="wearable"` «⌚ Носимые (HRV/сон)» в хабе):
+  - `readArmWearableDaily` (санитизация: только конечные положительные числа),
+    `mergeWearableIntoArmReadiness`, `armWearableFreshness` (fresh/stale/unknown
+    по локальной дате), `armWearableSummary` (строки HRV/пульс/сон/дата/источник,
+    фактор 0.80..1.05 из BB-эвристики **только для свежих данных**; stale → null +
+    предупреждение), `parseArmWearableImport` (обёртка над `parseWearableImportText`,
+    без записи в хранилище); новых storage-ключей нет.
+  - Хаб: чтение только при ARM-согласии (без согласия значений/фактора в DOM нет),
+    подписка на `WEARABLE_UPDATED_EVENT`, локальная дата в deps мемо (свежесть не
+    застывает за полночь); свежие данные вливаются в `armReadinessP0` (sleep/HRV)
+    + маркер `readiness-wearable`; эффективный сон `effSleepP0` (свежие носимые
+    перекрывают ручной P1-сон) используется и в `armCausesP0`; stale исключается
+    из оценки, пусто — честная подсказка.
+- **Разминка/заминка/мобилити** (`arm-warmup.engine.ts` + карточка
+  `hook="warmup-flow"` «🔥 Разминка · заминка · мобилити» в rulebook-панели,
+  обе ветки): `buildArmWarmup` не изменён (заморожен тестами); добавлены
+  `buildArmWarmupRamp` (3–4 фазы, сумма минут = минутам `buildArmWarmup`),
+  `ARM_COOLDOWN_PROTOCOL`/`buildArmCooldown` (6 шагов практики),
+  `ARM_MOBILITY_FLOWS`/`buildArmMobilityFlow` (union по `fails` + dedupe,
+  prototype-гард фокуса), `ARM_PRETABLE_ROUTINE` (6 мин pre-table, шаги из
+  `buildArmWarmup('table')`); всё — практика (без мг/мл и новых мед-норм).
+- **Тесты**: новые `arm-gym-profiles.test.ts`, `arm-wearable.test.ts`,
+  `arm-warmup-flow.test.ts`, `arm-constructor-wave10-2026-12.test.tsx`,
+  `arm-hub-wearable-2026-12.test.tsx`, `arm-rulebook-warmup-2026-12.test.tsx`.
+- **Правки reviewer волны 10**: база адаптации недели — `viewPlan` (правки/replan
+  других недель не теряются) + регрессионный тест; класс статики как в билдере
+  (не по `holdSeconds`, который билдер ставит и динамическим grip); контракт
+  статики/снятие `warmupSets`/`isTable`/`syncArmExerciseWorkSets`;
+  prototype-гарды `clonePlain` и `MUSCLE_FALLBACK_GROUPS`; эффективный сон для
+  причин слабых точек; фактор носимого только для fresh; дата в deps мемо.
+
+### 21.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `vitest src/engines/arm` | **154 файла / 2090 тестов, 0 падений, EXIT=0** |
+| `vitest annual-training + pose-angles` | **8 / 143, EXIT=0** |
+| `vitest arm-* + apk-arm-pack + macrocycle-panel-*` | **61 файл / 547 тестов, EXIT=0** |
+| полный `npm run type-check` (волна 10 + фиксы) | **EXIT=0, 0 ошибок TS** (`arm_typecheck_w10b.log`) |
+| `npm run verify:apk-design` | OK |
+| `git diff --check` (ARM/docs) | 0 |
+| `npx prettier --check` изменённых файлов | OK |
+| reviewer волны 10 | **Fix first** (P1: адаптация недели клонировала `builtPlan` вместо `viewPlan` → терялись правки/replan других недель; P1: `replacementExercise` ломал контракт статики/динамики — `holdSeconds:10` у динамических grip считался статикой, не снимались `warmupSets`/`isTable`/`sets==workSets`; P2/P3: эффективный сон для `armCausesP0`, фактор носимого для stale, дата в deps, prototype-ключи) → всё исправлено и покрыто регрессионными тестами |
+| APK debug сборка | `npm run build:native` + `gradlew assembleDebug` → **BUILD SUCCESSFUL in 1m 3s** (APK 138.1 МБ, 00:51:45) |
+| APK smoke (эмулятор `bbh_api36`, headless) | install `Success`, launch COLD 17 с; CDP (smoke13): ARM-конструктор → «4 Сплит и цикл» → «⚡ Собрать план»: **18 `ex-why-short`, 18 `ex-quality`**; карточка `gym-profile` раскрывается: чипы профилей (`chips`=6 — AdChip обёртка+кнопка на профиль), `gym-fit` «Доступно 150/150 упражнений; замены: 0» → профиль «Поездка/отель»: «Доступно 0/150 упражнений; замены: 31 · недоступно: 150» + список `gym-unavailable` («Недоступно: Сгибание кисти через ремень (пояс) (Н1 · Сгибатели кисти (cup)) | … · +146»); клик `gym-adapt-week`: `gym-adapt-notes` «Замена по доступному оборудованию (Поездка/отель): 4 упр. — вес ориентир, пересчитайте под новый снаряд. Снято без замены: 15 упр. …», сводка обновилась «Доступно 4/135 упражнений; замены: 27 · недоступно: 131»; **0 JS-исключений**, logcat без FATAL/Uncaught/TypeError; эмулятор остановлен |
+| verifier волны 10 | **PASS**: скоуп = 15 заявленных путей (7 modified + 8 untracked; чужой WIP не затронут), `git diff --check` 0, Prettier по 15 файлам OK, `verify:apk-design` OK, точечный vitest **11 файлов / 108 тестов** (gym-profiles 15, wearable 18, warmup-flow 19, constructor-wave10 4, hub-wearable 8, rulebook-warmup 6, wave9 2, plan-correction 7, hub-recommendations 9, rulebook-panel 11, apk-controls 9), логи 154/2090, 8/143, 61/547, type-check EXIT=0 (0 `error TS`), gradle `BUILD SUCCESSFUL in 1m 3s` (APK 144 779 641 Б = 138.07 МБ, 00:51:45); code spot-check подтвердил все фиксы reviewer'а (viewPlan-база адаптации + rationale + refresh, статика по каталогу/isStatic, контракт статики/warmupSets/isTable/sync, prototype-гарды, consent-гейт носимых + `todayIsoP0` + `effSleepP0` в причинах, фактор только для fresh, ramp минуты = `buildArmWarmup`, карточка warmup в обеих ветках, exports без коллизий); замечания: CDP-smoke цифры и install/launch не имеют сохранённых лог-артефактов (по отчёту лида), тесты не входят в `tsconfig` (проверяются vitest/esbuild) |
+
+### 21.3. Остаток и риски (после волны 10)
+
+- **Вне ARM / не делалось**: contest-prep вода/натрий/поза (без источников не
+  переносим), отдельный экран библиотеки программ, ленивый `xlsx` внутри движка
+  (в UI импорт ленивый), остаточные raw-hex/BB-контролы `MacrocyclePanel` вне
+  ARM-секции.
+- **Риски/ограничения**: профили оборудования — эвристическая классификация по
+  полю `equipment` каталога (неизвестное → только full_gym); адаптация недели
+  снимает упражнения без замены (возможны пустые сессии — валидатор/экспорт не
+  падают, но план становится короче; заметка в rationale остаётся); `armWearableSummary`
+  при отсутствии `hrvBaseline` использует `wearableRecoveryFactor` BB-движка,
+  который может читать общую историю `he_wearable_history_v1` (гейт согласия — в
+  хабе; ключи носимого общие с BB и не входят в `ARM_HEALTH_STORAGE_KEYS` —
+  после ARM-wipe общие данные BB остаются, отображаются только с согласия);
+  фактор показывается только для свежих данных; мобилити-флоу — практика по
+  критериям `arm-mobility`, не лечение; SFR-сортировка замен — эвристика
+  `arm-exercise-quality`; вес после замены инструмента остаётся ориентиром
+  («пересчитайте»), для резины/своего веса — 0.
+- **Коммит**: волна 9 — `55ee5b4c7`, волна 10 не закоммичена.

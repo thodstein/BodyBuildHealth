@@ -25,11 +25,34 @@ import { buildAttemptStrategy, simulateImplementProtocol } from '../../../engine
 import { ARM_METHODOLOGY_PRINCIPLES } from '../../../engines/arm/arm-methodology';
 import { buildArmAutocoach } from '../../../engines/arm/arm-autocoach.engine';
 import { buildArmMeetDayPlan } from '../../../engines/arm/arm-competition-prep.engine';
+import {
+  ARM_PRETABLE_ROUTINE,
+  buildArmCooldown,
+  buildArmMobilityFlow,
+  buildArmWarmupRamp,
+  type ArmMobilityFocus,
+  type WarmupSessionKind,
+} from '../../../engines/arm/arm-warmup.engine';
 
 const IMPLEMENTS: Array<{ id: ArmliftingUsaImplement; label: string }> = [
   { id: 'apollon_axle', label: 'Axle (аполлон)' },
   { id: 'saxon_bar', label: 'Saxon' },
   { id: 'grandfather_clock', label: 'Grandfather Clock' },
+];
+
+const WARMUP_KIND_OPTIONS: Array<{ id: WarmupSessionKind; label: string }> = [
+  { id: 'heavy', label: 'Тяжёлая' },
+  { id: 'pump', label: 'Памп' },
+  { id: 'tech', label: 'Техника' },
+  { id: 'table', label: 'Стол' },
+  { id: 'grip', label: 'Хват' },
+];
+
+const MOBILITY_FOCUS_OPTIONS: Array<{ id: ArmMobilityFocus; label: string }> = [
+  { id: 'none', label: 'Общая' },
+  { id: 'wrist', label: 'Кисть' },
+  { id: 'forearm', label: 'Предплечье' },
+  { id: 'elbow', label: 'Локоть' },
 ];
 
 /** Para-классы WAF 2026 (как в arm-competition-prep/arm-waf); none — able-bodied. */
@@ -75,6 +98,9 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
   const [meetWeighInIso, setMeetWeighInIso] = React.useState('');
   const [meetClassKg, setMeetClassKg] = React.useState('');
   const [meetPara, setMeetPara] = React.useState('none');
+
+  const [warmKind, setWarmKind] = React.useState<WarmupSessionKind>('heavy');
+  const [warmMobFocus, setWarmMobFocus] = React.useState<ArmMobilityFocus>('none');
 
   const [impl, setImpl] = React.useState<ArmliftingUsaImplement>('apollon_axle');
   const [startKg, setStartKg] = React.useState('');
@@ -151,6 +177,38 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
       return buildArmMeetDayPlan(null);
     }
   }, [wafAge, wafWeight, wafSex, ageYears, weightKg, meetStartIso, meetWeighInIso, meetClassKg, meetPara]);
+
+  const warmupRamp = React.useMemo(() => {
+    try {
+      return buildArmWarmupRamp(warmKind);
+    } catch {
+      return buildArmWarmupRamp('heavy');
+    }
+  }, [warmKind]);
+
+  const warmupCooldown = React.useMemo(() => {
+    try {
+      return buildArmCooldown(warmKind);
+    } catch {
+      return buildArmCooldown('heavy');
+    }
+  }, [warmKind]);
+
+  const warmupMobility = React.useMemo(() => {
+    try {
+      return buildArmMobilityFlow(warmMobFocus);
+    } catch {
+      return buildArmMobilityFlow('none');
+    }
+  }, [warmMobFocus]);
+
+  const preTableRoutine = React.useMemo(() => {
+    try {
+      return ARM_PRETABLE_ROUTINE;
+    } catch {
+      return { minutes: 0, steps: [], note: 'Практика недоступна.' };
+    }
+  }, []);
 
   const methodologySection = (
     <AdSec
@@ -306,6 +364,108 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
     </AdSec>
   );
 
+  const warmupSection = (
+    <AdSec
+      title="🔥 Разминка · заминка · мобилити"
+      hook="warmup-flow"
+      collapsible
+      defaultOpen={false}
+      summary={`${warmupRamp.minutes} мин · ${warmupRamp.phases.length} фаз`}
+    >
+      <AdField label="Тип сессии">
+        <div className="ad-chips">
+          {WARMUP_KIND_OPTIONS.map((o) => (
+            <AdChip
+              key={o.id}
+              active={warmKind === o.id}
+              data-arm={`warmup-kind-${o.id}`}
+              onClick={() => setWarmKind(o.id)}
+            >
+              {o.label}
+            </AdChip>
+          ))}
+        </div>
+      </AdField>
+      <div className="ad-list" data-arm="warmup-ramp">
+        <div className="ad-finding" data-level="info">
+          <b>
+            Разминка-рампа: {warmupRamp.minutes} мин · {warmupRamp.phases.length} фаз
+          </b>
+        </div>
+        {warmupRamp.phases.map((phase, pi) => (
+          <div key={`warmup-phase-${pi}-${phase.name}`} data-arm={`warmup-phase-${pi}`}>
+            <div className="ad-muted">
+              {phase.name} · {phase.minutes} мин
+            </div>
+            {phase.steps.map((step) => (
+              <AdCard key={step.title}>
+                <div className="ad-muted">
+                  {step.title} — {step.dose}
+                </div>
+              </AdCard>
+            ))}
+          </div>
+        ))}
+        <div className="ad-muted" data-arm="warmup-ramp-note">
+          {warmupRamp.note}
+        </div>
+      </div>
+      <div className="ad-list" data-arm="warmup-pretable">
+        <div className="ad-finding" data-level="info">
+          <b>Готовность к столу: {preTableRoutine.minutes} мин</b>
+        </div>
+        {preTableRoutine.steps.map((step) => (
+          <div key={`pretable-${step.title}`} className="ad-muted">
+            {step.title} — {step.dose}
+          </div>
+        ))}
+        <div className="ad-muted" data-arm="warmup-pretable-note">
+          {preTableRoutine.note}
+        </div>
+      </div>
+      <div className="ad-list" data-arm="warmup-cooldown">
+        <div className="ad-finding" data-level="info">
+          <b>Заминка: {warmupCooldown.minutes} мин</b>
+        </div>
+        {warmupCooldown.steps.map((step) => (
+          <div key={`cooldown-${step.title}`} className="ad-muted">
+            {step.title} — {step.dose}
+          </div>
+        ))}
+        <div className="ad-muted" data-arm="warmup-cooldown-note">
+          {warmupCooldown.note}
+        </div>
+      </div>
+      <AdField label="Мобильность: фокус">
+        <div className="ad-chips">
+          {MOBILITY_FOCUS_OPTIONS.map((o) => (
+            <AdChip
+              key={o.id}
+              active={warmMobFocus === o.id}
+              data-arm={`warmup-mob-${o.id}`}
+              onClick={() => setWarmMobFocus(o.id)}
+            >
+              {o.label}
+            </AdChip>
+          ))}
+        </div>
+      </AdField>
+      <div className="ad-list" data-arm="warmup-mobility">
+        <div className="ad-finding" data-level="info">
+          <b>Мобилити-дриллы: {warmupMobility.focus.join(', ')}</b>
+        </div>
+        {warmupMobility.drills.map((drill) => (
+          <div key={drill.title} className="ad-muted">
+            {drill.title} — {drill.dose} · цель: {drill.target}
+          </div>
+        ))}
+        <div className="ad-muted" data-arm="warmup-mobility-note">
+          {warmupMobility.note}
+        </div>
+      </div>
+    </AdSec>
+  );
+
   if (isLift) {
     return (
       <>
@@ -447,6 +607,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
           </AdBanner>
         </AdSec>
         {methodologySection}
+        {warmupSection}
         {autocoachSection}
       </>
     );
@@ -543,6 +704,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
       </AdSec>
       {meetDaySection}
       {methodologySection}
+      {warmupSection}
       {autocoachSection}
     </>
   );
