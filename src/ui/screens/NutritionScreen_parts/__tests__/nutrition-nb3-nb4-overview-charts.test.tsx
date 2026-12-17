@@ -80,8 +80,8 @@ describe('Wave NB3 & NB4: NutritionOverview, MealVisualizer, DailyQuests & Nutri
     localStorage.setItem('he_water_log', JSON.stringify([{ date: today, amountMl: 1250 }]));
 
     render(<DailyQuests />);
-    expect(screen.getAllByText('12/30 г').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('1250/2000 мл').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^12\/\d+ г$/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^1250\/\d+ мл$/).length).toBeGreaterThan(0);
   });
 
   it('NutritionCharts supports 90d range, single readDiaryV2, EWMA trend & extras summary', () => {

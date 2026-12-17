@@ -7232,10 +7232,45 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
     return active;
   }, [tab, linked.profile, foodEntries]);
 
-  // B2: Build meal visualizer items from saved day plan or today's diary
+  // B2: Build meal visualizer items from selected diary date first, then saved day plan
   const visualizerItems = useMemo(() => {
     try {
-      // Try day plan first
+      const targetDate = readSelectedDiaryDate() || localIsoDate();
+      const diary = readDiaryV2();
+      const dayData = diary[targetDate];
+      if (dayData?.meals) {
+        const items = Object.values(dayData.meals)
+          .flat()
+          .map((it: any, i: number) => {
+            const weightG = Math.max(
+              1,
+              Math.round(Number(it?.qty) || Number(it?.amount) || (Number(it?.kcal) > 0 ? Number(it.kcal) / 2 : 100)),
+            );
+            const microFiber = Number(it?.micros?.fiber_g);
+            const topFiber = Number(it?.fiber);
+            const resolvedFiber =
+              Number.isFinite(microFiber) && microFiber >= 0
+                ? microFiber
+                : Number.isFinite(topFiber) && topFiber >= 0
+                  ? (topFiber * weightG) / 100
+                  : undefined;
+            return {
+              id: String(it?.foodId || it?.id || `${it?.name || 'food'}_${i}`),
+              name: String(it?.name || ''),
+              weightG,
+              ...(Number.isFinite(Number(it?.kcal)) ? { kcal: Math.round(Number(it.kcal)) } : {}),
+              ...(Number.isFinite(Number(it?.p)) ? { p: Number(it.p) } : {}),
+              ...(Number.isFinite(Number(it?.f)) ? { f: Number(it.f) } : {}),
+              ...(Number.isFinite(Number(it?.c)) ? { c: Number(it.c) } : {}),
+              ...(resolvedFiber !== undefined ? { fiber: resolvedFiber } : {}),
+              ...(it?.category ? { category: String(it.category) } : {}),
+            };
+          })
+          .filter((it: any) => it.name && it.weightG > 0);
+        if (items.length > 0) return items;
+      }
+    } catch {}
+    try {
       const planRaw = localStorage.getItem('he_day_plan');
       if (planRaw) {
         const plan = JSON.parse(planRaw);
@@ -7243,35 +7278,18 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
           const items = plan.meals
             .flatMap((m: any) =>
               (m.items || []).map((it: any) => ({
-                id: it.id || it.name,
-                name: it.name,
-                weightG: it.amount || 100,
+                id: String(it.id || it.name || ''),
+                name: String(it.name || ''),
+                weightG: Number(it.amount) || 100,
+                ...(Number.isFinite(Number(it?.kcal)) ? { kcal: Math.round(Number(it.kcal)) } : {}),
+                ...(Number.isFinite(Number(it?.protein ?? it?.p)) ? { p: Number(it.protein ?? it.p) } : {}),
+                ...(Number.isFinite(Number(it?.fat ?? it?.f)) ? { f: Number(it.fat ?? it.f) } : {}),
+                ...(Number.isFinite(Number(it?.carbs ?? it?.c)) ? { c: Number(it.carbs ?? it.c) } : {}),
               })),
             )
             .filter((it: any) => it.weightG > 0);
           if (items.length > 0) return items;
         }
-      }
-    } catch {}
-    // Fallback: today's diary entries (estimate weight from kcal using ~2 kcal/g average)
-    try {
-      const today = localIsoDate();
-      const diary = readDiaryV2();
-      const todayData = diary[today];
-      if (todayData?.meals) {
-        const items = Object.values(todayData.meals)
-          .flat()
-          .map((it: any, i: number) => ({
-            id: it.name + '_' + i,
-            name: it.name,
-            // FIX (аудит NUT-26): реальная граммовка дневника, а не kcal/2 (выдумка).
-            weightG: Math.max(
-              1,
-              Math.round(Number(it.qty) || Number(it.amount) || (Number(it.kcal) > 0 ? Number(it.kcal) / 2 : 100)),
-            ),
-          }))
-          .filter((it: any) => it.weightG > 0);
-        if (items.length > 0) return items;
       }
     } catch {}
     return [];

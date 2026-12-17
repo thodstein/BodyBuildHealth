@@ -1,5 +1,6 @@
 import { FOOD_DB, type FoodItem } from '../core/nutrition-database';
 import { loadCustomFoods, type CustomFoodEntry } from './meal-custom-food';
+import { getUsefulnessCatalogFoods } from './product-usefulness.engine';
 
 export interface NutrientTarget {
   nutrient: string;
@@ -108,14 +109,54 @@ const NUTRIENT_TARGETS: NutrientTarget[] = [
   { nutrient: 'flavonoids', label: 'Флавоноиды', target: 200, unit: 'мг', field: 'specific_compounds_100g.flavonoids_mg', field100: 'flavonoids_mg' },
 ];
 
+const MICRO_FALLBACK_MAP: Readonly<Record<string, string>> = {
+  potassium: 'K',
+  magnesium: 'Mg',
+  calcium: 'Ca',
+  phosphorus: 'P',
+  zinc: 'Zn',
+  iron: 'Fe',
+  selenium: 'Se',
+  copper: 'Cu',
+  manganese: 'Mn',
+  iodine: 'I',
+  chromium: 'Cr',
+  vitamin_a: 'VitA',
+  vitamin_c: 'VitC',
+  vitamin_d: 'VitD',
+  vitamin_e: 'VitE',
+  vitamin_k: 'VitK',
+  vitamin_b1: 'VitB1',
+  vitamin_b2: 'VitB2',
+  vitamin_b3: 'VitB3',
+  vitamin_b5: 'VitB5',
+  vitamin_b6: 'VitB6',
+  vitamin_b9: 'VitB9',
+  vitamin_b12: 'VitB12',
+  omega3: 'Omega3',
+};
+
 function getNutrientValue(food: FoodItem, target: NutrientTarget): number {
   const path = target.field.split('.');
   let val: any = food;
   for (const key of path) {
-    if (val == null) return 0;
+    if (val == null) {
+      val = undefined;
+      break;
+    }
     val = val[key];
   }
-  return typeof val === 'number' ? val : 0;
+  if (typeof val === 'number' && Number.isFinite(val) && val > 0) return val;
+  const microKey = MICRO_FALLBACK_MAP[target.nutrient];
+  if (microKey && food.micros) {
+    const rawMicro = Number((food.micros as Record<string, unknown>)[microKey]);
+    if (Number.isFinite(rawMicro) && rawMicro > 0) {
+      // В micros.Omega3 хранятся граммы (или мг, если >=10 в карточке; в каталогах обычно г → мг *1000 если <10)
+      if (microKey === 'Omega3' && rawMicro < 10) return rawMicro * 1000;
+      return rawMicro;
+    }
+  }
+  return 0;
 }
 
 function customFoodToFoodItem(entry: CustomFoodEntry): FoodItem {
@@ -193,11 +234,15 @@ export function analyzeNutrientGaps(
   products: { foodId: string; weightGrams: number }[],
   options?: { sex?: 'male' | 'female' },
 ): NutrientGapResult {
-  const allFoods: FoodItem[] = [
-    ...FOOD_DB,
-    ...loadCustomFoods().map(customFoodToFoodItem),
-  ];
-  const foodById = new Map<string, FoodItem>(allFoods.map((f) => [f.id, f]));
+  const customFoods = loadCustomFoods().map(customFoodToFoodItem);
+  const allFoods: FoodItem[] = [...FOOD_DB, ...customFoods];
+  const foodById = new Map<string, FoodItem>();
+  for (const f of getUsefulnessCatalogFoods()) {
+    if (f.id && !foodById.has(f.id)) foodById.set(f.id, f);
+  }
+  for (const f of allFoods) {
+    foodById.set(f.id, f);
+  }
 
   const entries = products
     .map(p => {

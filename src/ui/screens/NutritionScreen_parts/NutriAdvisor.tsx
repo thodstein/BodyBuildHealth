@@ -1,13 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ModernHero, modernCardBg } from './nutrition-modern-kit';
 import { useDataLink } from '../../../core/data-link';
 import { getProfile } from '../../../core/profile-manager';
 import { localIsoDate, shiftIsoDate } from '../../../core/local-date';
 import { readDiaryV2 } from './diary-storage-v2';
 import { readPlanTargets } from './IndividualPlan/plan-targets-bridge';
+import { loadCustomTargets } from '../../../engines/meal-custom-food';
+import { getUsefulnessCatalogFoods } from '../../../engines/product-usefulness.engine';
+import { type FoodItem } from '../../../core/nutrition-database';
 import { FOOD_DRUG_INTERACTIONS } from '../../../engines/nutrition-pharma-interactions';
 import { analyzeNutrientGaps } from '../../../engines/nutrient-gap-filler.engine';
-import { findFoodById } from '../../../core/nutrition-database';
 import { computeEA } from './IndividualPlan/planner-ea.engine';
 import { analyzeDailyMpsDistribution } from './diary/leucine-mps';
 
@@ -55,7 +57,22 @@ export const NutriAdvisor: React.FC = () => {
   const linked = useDataLink();
   const [filterTag, setFilterTag] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [liveTick, setLiveTick] = useState(0);
   const items = filterTag ? NUTRI_ADVISOR_FAQ.filter(f => f.tag === filterTag) : NUTRI_ADVISOR_FAQ;
+
+  useEffect(() => {
+    const bump = () => setLiveTick((v) => v + 1);
+    window.addEventListener('he-diary-updated', bump);
+    window.addEventListener('he-water-updated', bump);
+    window.addEventListener('he-targets-updated', bump);
+    window.addEventListener('storage', bump);
+    return () => {
+      window.removeEventListener('he-diary-updated', bump);
+      window.removeEventListener('he-water-updated', bump);
+      window.removeEventListener('he-targets-updated', bump);
+      window.removeEventListener('storage', bump);
+    };
+  }, []);
 
   const insights = useMemo(() => {
     const profile = getProfile();
@@ -69,9 +86,18 @@ export const NutriAdvisor: React.FC = () => {
 
     const today = localIsoDate();
     const diary = readDiaryV2();
-    const targets = readPlanTargets();
-    const targetKcal = Number(targets?.kcal) || Math.round(weight * 32);
-    const targetProt = Number(targets?.protein) || Math.round(weight * 1.8);
+    const planTargets = readPlanTargets();
+    const customTargets = loadCustomTargets();
+    const targetKcal = Number(planTargets?.kcal || customTargets?.kcal) || Math.round(weight * 32);
+    const targetProt = Number(planTargets?.protein || customTargets?.protein) || Math.round(weight * 1.8);
+
+    const catalogById = new Map<string, FoodItem>();
+    const catalogByName = new Map<string, FoodItem>();
+    for (const f of getUsefulnessCatalogFoods()) {
+      if (f.id && !catalogById.has(f.id)) catalogById.set(f.id, f);
+      const n = f.name?.trim().toLowerCase();
+      if (n && !catalogByName.has(n)) catalogByName.set(n, f);
+    }
 
     const last7Dates = Array.from({ length: 7 }, (_, i) => shiftIsoDate(today, -i));
     let daysLogged = 0;
@@ -89,8 +115,21 @@ export const NutriAdvisor: React.FC = () => {
         sumKcal += Number(it?.kcal) || 0;
         sumP += Number(it?.p) || 0;
         const g = Number(it?.qty ?? it?.amount) || 100;
-        const db = (it?.foodId || it?.id) ? findFoodById(it.foodId || it.id) : undefined;
-        const fib = Number(it?.fiber) || Number(it?.micros?.fiber_g) || (db?.fiber ? (db.fiber * g) / 100 : 0);
+        const rawId = it?.foodId || it?.id;
+        const nameLower = typeof it?.name === 'string' ? it.name.trim().toLowerCase() : '';
+        const db =
+          (rawId ? catalogById.get(String(rawId)) : undefined) ||
+          (nameLower ? catalogByName.get(nameLower) : undefined);
+        const microFib = Number(it?.micros?.fiber_g);
+        const topFib = Number(it?.fiber);
+        const fib =
+          Number.isFinite(microFib) && microFib > 0
+            ? microFib
+            : Number.isFinite(topFib) && topFib > 0
+              ? (topFib * g) / 100
+              : db?.fiber
+                ? (db.fiber * g) / 100
+                : 0;
         sumFiber += fib;
         if (d === today && db) {
           gapProducts.push({ foodId: db.id, weightGrams: g });
@@ -240,8 +279,13 @@ export const NutriAdvisor: React.FC = () => {
     // 3. Live Today Hydration check
     try {
       const wLog = JSON.parse(localStorage.getItem('he_water_log') || '[]');
-      const wRow = Array.isArray(wLog) ? wLog.find((r: any) => r?.date === today) : null;
-      const waterMl = Math.max(0, Number(wRow?.amountMl) || 0);
+      let waterMl = 0;
+      if (Array.isArray(wLog)) {
+        const wRow = wLog.find((r: any) => r?.date === today);
+        waterMl = Math.max(0, Number(wRow?.amountMl) || 0);
+      } else if (wLog && typeof wLog === 'object') {
+        waterMl = Math.max(0, Number((wLog as Record<string, unknown>)[today]) || 0);
+      }
       const waterGoalMl = Math.round(Math.max(1500, weight * 35));
       if (waterMl < waterGoalMl * 0.6) {
         recs.push({
@@ -256,7 +300,7 @@ export const NutriAdvisor: React.FC = () => {
     } catch {}
 
     return { recs, interactions, topGaps, daysLogged, avgKcal, avgP, weight };
-  }, [linked]);
+  }, [linked, liveTick]);
 
   return (
     <div className="nut-advisor" style={{ paddingBottom: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>

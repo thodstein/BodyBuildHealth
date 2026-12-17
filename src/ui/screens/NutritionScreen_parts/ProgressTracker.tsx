@@ -90,6 +90,7 @@ export const ProgressTracker: React.FC = () => {
   const entries = useMemo(() => allEntries.slice(-N), [allEntries]);
   const [weightInput, setWeightInput] = useState('');
   const [fatInput, setFatInput] = useState('');
+  const [dateInput, setDateInput] = useState(() => localIsoDate());
 
   useEffect(() => {
     const sync = () => setAllEntries(readAllWeightEntries());
@@ -107,20 +108,34 @@ export const ProgressTracker: React.FC = () => {
     if (!Number.isFinite(weight) || weight <= 0) return;
     const parsedFat = fatInput ? parseFloat(fatInput) : NaN;
     const validFat = Number.isFinite(parsedFat) && parsedFat > 0 && parsedFat < 80 ? parsedFat : undefined;
-    const today = localIsoDate();
+    const targetDate = /^\d{4}-\d{2}-\d{2}$/.test(dateInput) ? dateInput : localIsoDate();
     const copy = [...allEntries];
-    const existing = copy.findIndex((e) => e.date === today);
+    const existing = copy.findIndex((e) => e.date === targetDate);
     if (existing >= 0)
-      copy[existing] = { date: today, weight, fatPct: validFat ?? copy[existing].fatPct };
-    else copy.push({ date: today, weight, fatPct: validFat });
+      copy[existing] = { date: targetDate, weight, fatPct: validFat ?? copy[existing].fatPct };
+    else copy.push({ date: targetDate, weight, fatPct: validFat });
     copy.sort((a, b) => a.date.localeCompare(b.date));
     setAllEntries(copy);
     try {
       localStorage.setItem('he_progress_entries', JSON.stringify(copy.slice(-N)));
     } catch {}
-    writeWeightLog(today, weight, validFat);
+    writeWeightLog(targetDate, weight, validFat);
     setWeightInput('');
     setFatInput('');
+  };
+
+  const deleteEntry = (date: string) => {
+    const copy = allEntries.filter((e) => e.date !== date);
+    setAllEntries(copy);
+    try {
+      localStorage.setItem('he_progress_entries', JSON.stringify(copy.slice(-N)));
+    } catch {}
+    try {
+      const raw = JSON.parse(localStorage.getItem(WEIGHT_LOG_KEY) || '[]');
+      const next = Array.isArray(raw) ? raw.filter((r: any) => r?.date !== date) : [];
+      localStorage.setItem(WEIGHT_LOG_KEY, JSON.stringify(next));
+      window.dispatchEvent(new Event('he-weight-updated'));
+    } catch {}
   };
 
   const profile = getProfile();
@@ -212,7 +227,23 @@ export const ProgressTracker: React.FC = () => {
           marginBottom: 8,
         }}
       >
-        <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
+        <div style={{ display: 'flex', gap: 6, marginBottom: 6, flexWrap: 'wrap' }}>
+          <input
+            value={dateInput}
+            onChange={(e) => setDateInput(e.target.value)}
+            type="date"
+            aria-label="Дата измерения веса"
+            style={{
+              minHeight: 44,
+              padding: '8px 10px',
+              borderRadius: 8,
+              fontSize: 12,
+              background: '#202023',
+              border: '1px solid rgba(255,255,255,0.06)',
+              color: '#fff',
+              outline: 'none',
+            }}
+          />
           <input
             value={weightInput}
             onChange={(e) => setWeightInput(e.target.value)}
@@ -223,6 +254,7 @@ export const ProgressTracker: React.FC = () => {
             aria-label="Вес в кг"
             style={{
               flex: 1,
+              minWidth: 96,
               minHeight: 44,
               padding: '8px 10px',
               borderRadius: 8,
@@ -278,6 +310,64 @@ export const ProgressTracker: React.FC = () => {
             : 'Нет записей'}
         </div>
       </div>
+
+      {/* Recent entries history with delete */}
+      {entries.length > 0 && (
+        <div
+          className="nut-progress-history"
+          style={{
+            padding: '10px 12px',
+            borderRadius: 12,
+            background: 'rgba(24,24,27,0.6)',
+            border: '1px solid rgba(255,255,255,0.04)',
+            marginBottom: 8,
+          }}
+        >
+          <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.75)', marginBottom: 6 }}>
+            🗓️ Последние замеры
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {[...entries].slice(-5).reverse().map((e) => (
+              <div
+                key={e.date}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  padding: '4px 8px',
+                  borderRadius: 8,
+                  background: '#202023',
+                  fontSize: 11,
+                }}
+              >
+                <span style={{ color: 'rgba(255,255,255,0.7)' }}>{e.date}</span>
+                <span style={{ fontWeight: 700, color: '#fff', flex: 1 }}>
+                  {e.weight} кг{e.fatPct != null ? ` · ${e.fatPct}% жира` : ''}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => deleteEntry(e.date)}
+                  aria-label={`Удалить замер ${e.date}`}
+                  style={{
+                    minWidth: 44,
+                    minHeight: 44,
+                    borderRadius: 8,
+                    border: '1px solid rgba(239,68,68,0.22)',
+                    background: 'rgba(239,68,68,0.08)',
+                    color: '#f87171',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Weight chart */}
       {entries.length > 1 && (

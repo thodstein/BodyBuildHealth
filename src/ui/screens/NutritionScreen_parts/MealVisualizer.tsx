@@ -1,10 +1,22 @@
 import React, { useMemo, useState } from 'react';
-import { FOOD_DB, findFoodById } from '../../../core/nutrition-database';
+import { findFoodById, type FoodItem } from '../../../core/nutrition-database';
+import { getUsefulnessCatalogFoods } from '../../../engines/product-usefulness.engine';
 import { ModernHero, modernCardBg } from './nutrition-modern-kit';
 import { analyzeMealMps } from './diary/leucine-mps';
 
 interface VisualizerProps {
-  items: { id: string; name: string; weightG: number; color?: string }[];
+  items: {
+    id: string;
+    name: string;
+    weightG: number;
+    color?: string;
+    kcal?: number;
+    p?: number;
+    f?: number;
+    c?: number;
+    fiber?: number;
+    category?: string;
+  }[];
   maxItems?: number;
 }
 
@@ -70,6 +82,17 @@ export const MealVisualizer: React.FC<VisualizerProps> = ({ items, maxItems = 6 
   const [mode, setMode] = useState<ViewMode>('weight');
   const display = items.slice(0, maxItems);
 
+  const { catalogById, catalogByName } = useMemo(() => {
+    const byId = new Map<string, FoodItem>();
+    const byName = new Map<string, FoodItem>();
+    for (const f of getUsefulnessCatalogFoods()) {
+      if (f.id && !byId.has(f.id)) byId.set(f.id, f);
+      const n = f.name?.trim().toLowerCase();
+      if (n && !byName.has(n)) byName.set(n, f);
+    }
+    return { catalogById: byId, catalogByName: byName };
+  }, []);
+
   const enriched = useMemo(() => {
     return display.map((item, i) => {
       const nameClean = String(item.name || '').trim();
@@ -78,18 +101,36 @@ export const MealVisualizer: React.FC<VisualizerProps> = ({ items, maxItems = 6 
       const food =
         findFoodById(item.id) ||
         findFoodById(strippedId) ||
-        (lower ? FOOD_DB.find((f) => f.name.toLowerCase() === lower) : undefined);
+        catalogById.get(item.id) ||
+        catalogById.get(strippedId) ||
+        (lower ? catalogByName.get(lower) : undefined);
 
       const weightG = Math.max(0, Number(item.weightG) || 0);
       const factor = weightG / 100;
-      const kcal = Math.round((Number(food?.kcal) || 140) * factor);
-      const p = Math.round((Number(food?.protein) || 0) * factor * 10) / 10;
-      const f = Math.round((Number(food?.fat) || 0) * factor * 10) / 10;
-      const c = Math.round((Number(food?.carbs) || 0) * factor * 10) / 10;
-      const fiber = Math.round((Number(food?.fiber) || 0) * factor * 10) / 10;
+      const kcal =
+        typeof item.kcal === 'number' && Number.isFinite(item.kcal) && item.kcal >= 0
+          ? Math.round(item.kcal)
+          : Math.round((food ? Number(food.kcal) || 0 : 140) * factor);
+      const p =
+        typeof item.p === 'number' && Number.isFinite(item.p) && item.p >= 0
+          ? Math.round(item.p * 10) / 10
+          : Math.round((Number(food?.protein) || 0) * factor * 10) / 10;
+      const f =
+        typeof item.f === 'number' && Number.isFinite(item.f) && item.f >= 0
+          ? Math.round(item.f * 10) / 10
+          : Math.round((Number(food?.fat) || 0) * factor * 10) / 10;
+      const c =
+        typeof item.c === 'number' && Number.isFinite(item.c) && item.c >= 0
+          ? Math.round(item.c * 10) / 10
+          : Math.round((Number(food?.carbs) || 0) * factor * 10) / 10;
+      const fiber =
+        typeof item.fiber === 'number' && Number.isFinite(item.fiber) && item.fiber >= 0
+          ? Math.round(item.fiber * 10) / 10
+          : Math.round((Number(food?.fiber) || 0) * factor * 10) / 10;
       const bb = food?.bb_quality_score ?? null;
       const color = item.color || FOOD_COLORS[item.id] || FOOD_COLORS[strippedId] || `hsl(${(i * 57) % 360}, 65%, 52%)`;
-      const quadrant = classifyPlateQuadrant(food, nameClean);
+      const quadrantFood = food || { protein: factor > 0 ? p / factor : 0, fat: factor > 0 ? f / factor : 0, carbs: factor > 0 ? c / factor : 0, category: item.category };
+      const quadrant = classifyPlateQuadrant(quadrantFood, nameClean);
 
       return {
         ...item,
@@ -103,10 +144,10 @@ export const MealVisualizer: React.FC<VisualizerProps> = ({ items, maxItems = 6 
         color,
         quadrant,
         foodId: food?.id,
-        category: food?.category,
+        category: food?.category || item.category,
       };
     });
-  }, [display]);
+  }, [display, catalogById, catalogByName]);
 
   const totals = useMemo(() => {
     const totalW = enriched.reduce((s, it) => s + it.weightG, 0) || 1;
@@ -114,6 +155,7 @@ export const MealVisualizer: React.FC<VisualizerProps> = ({ items, maxItems = 6 
     const totalP = Math.round(enriched.reduce((s, it) => s + it.p, 0) * 10) / 10;
     const totalF = Math.round(enriched.reduce((s, it) => s + it.f, 0) * 10) / 10;
     const totalC = Math.round(enriched.reduce((s, it) => s + it.c, 0) * 10) / 10;
+    const totalFiber = Math.round(enriched.reduce((s, it) => s + it.fiber, 0) * 10) / 10;
     const density = Math.round((totalKcal / totalW) * 100);
     const bbItems = enriched.filter((it) => typeof it.bb === 'number');
     const avgBb = bbItems.length > 0 ? Math.round((bbItems.reduce((s, it) => s + Number(it.bb), 0) / bbItems.length) * 10) / 10 : null;
@@ -122,7 +164,7 @@ export const MealVisualizer: React.FC<VisualizerProps> = ({ items, maxItems = 6 
     );
     const quadrantW: Record<PlateQuadrant, number> = { protein: 0, carbs: 0, veg: 0, fat: 0 };
     for (const it of enriched) quadrantW[it.quadrant] += it.weightG;
-    return { totalW, totalKcal, totalP, totalF, totalC, density, avgBb, mps, quadrantW };
+    return { totalW, totalKcal, totalP, totalF, totalC, totalFiber, density, avgBb, mps, quadrantW };
   }, [enriched]);
 
   const modeDenom = useMemo(() => {
@@ -222,6 +264,11 @@ export const MealVisualizer: React.FC<VisualizerProps> = ({ items, maxItems = 6 
                 {totals.avgBb != null ? `BB ${totals.avgBb}/10` : `${enriched.length} поз.`}
               </div>
             </div>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: 'rgba(255,255,255,0.78)', padding: '6px 10px', borderRadius: 10, background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.18)' }}>
+            <span>🌾 Клетчатка: <b style={{ color: '#22c55e' }}>{totals.totalFiber} г</b></span>
+            <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>Вес тарелки: {Math.round(totals.totalW)} г</span>
           </div>
 
           {/* Segmented proportional bar */}
