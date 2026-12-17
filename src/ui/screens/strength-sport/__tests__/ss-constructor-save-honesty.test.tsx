@@ -39,13 +39,23 @@ beforeEach(() => {
         return k in store ? store[k] : null;
       },
       setItem: (k: string, v: string) => {
-        if (throwOnPlan && PLAN_KEYS.includes(k)) { const e: any = new Error('QuotaExceededError'); e.name = 'QuotaExceededError'; throw e; }
+        if (throwOnPlan && PLAN_KEYS.includes(k)) {
+          const e: any = new Error('QuotaExceededError');
+          e.name = 'QuotaExceededError';
+          throw e;
+        }
         store[k] = String(v);
       },
-      removeItem: (k: string) => { delete store[k]; },
-      clear: () => { for (const k of Object.keys(store)) delete store[k]; },
+      removeItem: (k: string) => {
+        delete store[k];
+      },
+      clear: () => {
+        for (const k of Object.keys(store)) delete store[k];
+      },
       key: (i: number) => Object.keys(store)[i] ?? null,
-      get length() { return Object.keys(store).length; },
+      get length() {
+        return Object.keys(store).length;
+      },
     } as any,
   });
 });
@@ -83,7 +93,7 @@ describe('конструктор: честность сохранения (кв�
     throwOnPlan = false;
     const container = await buildFirstPlan();
     // даём тостам отработать
-    await new Promise(r => setTimeout(r, 200));
+    await new Promise((r) => setTimeout(r, 200));
     expect(container.textContent).not.toMatch(/НЕ сохран/);
   });
 });
@@ -106,7 +116,7 @@ describe('конструктор: правка сета сохраняется (
   });
 
   it('при отказе хранилища правка предупреждает честно, а не пропадает молча', async () => {
-    throwOnPlan = true;   // любая запись плана падает
+    throwOnPlan = true; // любая запись плана падает
     const container = await buildFirstPlan();
     const input = firstSetInput(container);
     fireEvent.change(input, { target: { value: '77' } });
@@ -118,7 +128,7 @@ describe('конструктор: правка сета сохраняется (
     const container = await buildFirstPlan();
     const rirInput = container.querySelectorAll('input[placeholder="RIR"]')[0] as HTMLInputElement;
     expect(rirInput).toBeTruthy();
-    fireEvent.change(rirInput, { target: { value: '9' } });   // вне 0–5
+    fireEvent.change(rirInput, { target: { value: '9' } }); // вне 0–5
     await waitFor(() => expect(container.textContent).toMatch(/RIR 0–5/));
   });
 
@@ -127,22 +137,41 @@ describe('конструктор: правка сета сохраняется (
     // (проверено мутацией: тесты остаются зелёными). Ловит именно этот гард —
     // в updater-функциях, которые тут редактируют план, запрещены и запись,
     // и setMsg: updarter обязан быть чистым (StrictMode зовёт его дважды).
-    const src = readFileSync(resolve(process.cwd(), 'src/ui/screens/strength-sport/StrengthSportConstructor.tsx'), 'utf8');
+    const src = readFileSync(
+      resolve(process.cwd(), 'src/ui/screens/strength-sport/StrengthSportConstructor.tsx'),
+      'utf8',
+    );
     const updaterБлоки = src.split(/setPlan\s*\(\s*\(?\s*(prev|p)\s*\)?\s*=>/).slice(1);
     expect(updaterБлоки.length, 'не найдено ни одного setPlan(updater) — гард проверяет не то').toBeGreaterThan(0);
     const виновники: string[] = [];
     updaterБлоки.forEach((блок, i) => {
       const тело = блок.slice(0, блок.indexOf('\n  };') + 5 || блок.length);
-      if (/saveStrengthSportPlan\(|setMsg\(/.test(тело)) виновники.push(`#${i + 1}: ${тело.match(/saveStrengthSportPlan\(|setMsg\(/)?.[0]}`);
+      if (/saveStrengthSportPlan\(|setMsg\(/.test(тело))
+        виновники.push(`#${i + 1}: ${тело.match(/saveStrengthSportPlan\(|setMsg\(/)?.[0]}`);
     });
     expect(виновники, `side-effect внутри updater-функции:\n${виновники.join('\n')}`).toEqual([]);
+  });
+
+  it('source-guard: onReplaceExercise/onUpdatePlan сохраняют до setPlan и при false не меняют план', () => {
+    const src = readFileSync(
+      resolve(process.cwd(), 'src/ui/screens/strength-sport/StrengthSportConstructor.tsx'),
+      'utf8',
+    );
+    const rep = src.slice(src.indexOf('onReplaceExercise={(next) =>'), src.indexOf('onUpdatePlan={(next) =>'));
+    expect(rep).toMatch(
+      /const ok = saveStrengthSportPlan\(refreshed\);[\s\S]{0,220}if \(!ok\)[\s\S]{0,220}return false;[\s\S]{0,120}setPlan\(refreshed\);/,
+    );
+    const upd = src.slice(src.indexOf('onUpdatePlan={(next) =>'), src.indexOf('onUpdatePlan={(next) =>') + 1800);
+    expect(upd).toMatch(
+      /const ok = saveStrengthSportPlan\(refreshed\);[\s\S]{0,200}if \(!ok\)[\s\S]{0,220}return false;[\s\S]{0,120}setPlan\(refreshed\);/,
+    );
   });
 });
 
 describe('конструктор: год не собирается «из пустоты»', () => {
   it('битая история планов → год НЕ создаётся и показан честный провал', async () => {
-    throwOnPlan = false;   // запись плана идёт — фокус на истории
-    corruptList = true;    // список не читается → loadStrengthSportPlans() даёт []
+    throwOnPlan = false; // запись плана идёт — фокус на истории
+    corruptList = true; // список не читается → loadStrengthSportPlans() даёт []
     const container = await buildFirstPlan();
 
     await waitFor(() => expect(container.textContent).toMatch(/год не собран/));
@@ -157,7 +186,7 @@ describe('конструктор: год не собирается «из пус
     // Ошибка возникает ровно тогда, когда сохранить не удалось — тогда и года нет.
     throwOnPlan = true;
     corruptList = false;
-    backing['he_strength_sport_plans_v1'] = '[]';   // валидный пустой список, не битый
+    backing['he_strength_sport_plans_v1'] = '[]'; // валидный пустой список, не битый
     const container = await buildFirstPlan();
 
     await waitFor(() => expect(container.textContent).toMatch(/НЕ сохран/));

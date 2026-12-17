@@ -80,7 +80,7 @@ kit-контролы/44px/a11y-попапы, 7-шаговый мастер с `l
 
 ## 4. Внедрение волны 5 (2026-12-17)
 
-**Сделано (незакоммиченные изменения зоны + доки/CI/e2e):**
+**Сделано (коммит `50b364184` + доки/CI/e2e):**
 
 1. **P0 APK-safe выдача/печать/шаринг:** `strength-sport-export.ts`, `ta-ics`/`sm-ics`/`sm-export`/`sm-storage`/`wl-export`
    переведены на `core/apk-share` (`saveCsvApk`/`saveTextFileApk`/`saveBlobApk`/`printHtmlApk`/`copyOrShareText`);
@@ -137,15 +137,82 @@ kit-контролы/44px/a11y-попапы, 7-шаговый мастер с `l
 
 ---
 
+## 4a. Волна 6 — закрытие остаточных пунктов (2026-12-17)
+
+1. **PlanView: история правок, даты, прогресс и сравнение недель:** новый чистый движок
+   `strength-sport-plan-history.engine.ts` — `createPlanHistory`/`recordPlanHistory`/`undoPlanHistory`/`redoPlanHistory`
+   (глубокие клоны снимков, лимит 20, без мутаций), `shiftPlanDates(plan, days)` (валидация ISO, ±1д/±1н, сдвиг старта,
+   даты пика и `sessions[].date`, null при отсутствии/некорректности даты), `buildWeekProgress(plan, logs)` (сеты
+   план/факт/сделано, %, тоннаж и дедуп логов по planId+week по уникальному ключу сета), `comparePlanWeeks(plan, weekA, weekB)`
+   (A/B/Δ). В
+   `StrengthSportPlanView` — проп `onUpdatePlan?`, кнопки `data-ss="plan-undo"/"plan-redo"`, `history-msg` (role=status),
+   блок `date-shift` с `shift-minus-day/plus-day/minus-week/plus-week`, прогресс-бары `week-progress` в шапках недель,
+   карточка `weeks-compare` на kit-`StrengthPopupSelect`; Constructor пробрасывает `onUpdatePlan` (derived + save до
+   `setPlan`: при `false` состояние и история не меняются; сдвиг дат синкает дату пика и понедельничный старт мастера) и
+   показывает ошибку квоты; прогресс перечитывает журнал по `onLogChange` (`logTick`). Тесты `ta-plan-history-2026-12` (16)
+   и `ta-plan-history-ui-2026-12` (9).
+2. **Профиль техники 99 id и поиск:** в `strength-sport-exercise-instructions.engine.ts` у `SSExerciseInstruction`
+   появились обязательные `stretch/peak/mmc/tempo/order/progression` для всех 99 id (таблицы по 9 паттернам + `custom` +
+   23 точечных override; `mmc` помечен «ориентир, не диагноз», PMID не выдумывались), новые
+   `listAllInstructionSummaries()` (99) и `searchInstructionIds(query)` (case-insensitive, ё→е, AND по словам, RU-синонимы).
+   `StrengthTechniqueCard` получил поиск `technique-search` (type=search, ≥44px, статус `technique-search-status`,
+   результаты `technique-all-results`/`technique-result`), секции `technique-stretch|peak|mmc|tempo|order|progression`;
+   выбор из поиска работает без плана; копирование включает новые поля. Тесты `ta-exercise-profile-2026-12` (13) и
+   `ta-technique-search-ui-2026-12` (8).
+3. **Готовность к сборке, Quick-start, сравнение библиотеки:** в `strength-sport-wizard-nav.ts` — `SSReadinessFixId`
+   (`clear_cycle`/`clear_competition_date`), `applySSReadinessFix` (чистый патч одного поля + тексты), `fix` только у
+   warn-цикла и warn-дат; `SS_QUICK_STARTS` / `buildSSQuickStartPatch` (base/pro: только параметры сборки — goal/level/
+   weeks/days/методика/DUP/волна/делоды, без ПМ/дат/атлета/травм/контеста). В Constructor — кнопки
+   `data-ss="readiness-fix-*"` и `quick-base`/`quick-pro` (≥44px, честные сообщения, ПМ не трогаются). В
+   `strength-sport-plan-library.engine.ts` — `compareSSPlans(a, b)` (сводки/дельты, без мутаций), в
+   `StrengthPlansLibraryCard` — выбор до 2 планов `library-pick`, `library-compare-result` с Δ(B−A) и подписью
+   «Сравнение параметров, не рекомендация». Тесты: `ta-wizard-draft-nav-2026-12` (+юнит-кейсы), `ta-plan-compare-2026-12`,
+   `ta-wave6-constructor-2026-12`, `ta-plan-library-ui-2026-12`.
+4. **Словарь терминов/FAQ и guard хабов:** новый `StrengthGlossaryCard.tsx` — 37 терминов + 8 FAQ, 5 категорий,
+   поиск `glossary-search` (регистр/ё→е), `glossary-search-status` (role=status), `glossary-empty`, дисклеймер;
+   смонтирован в шаге «Качество» Constructor (`data-ss="glossary-host"`, свёрнут по умолчанию). В
+   `scripts/check-apk-markers.mjs` блок 7e-SS расширен: `SS_HUB_FILES` = `WLDiagnosticsHub.tsx` + `StrongmanDiagnosticsHub.tsx`
+   (сканируются `SS_HOSTILE`, добавлены 8 `mustContain` на `printHtmlApk/saveTextFileApk/saveCsvApk/shareOutcomeLabel`);
+   реальных hostile-вызовов в хабах нет (в WL — только комментарий, пропускается `isCommentLine`). Тесты
+   `ta-glossary-card-ui-2026-12` (6) и `ta-wave6-hub-guard-2026-12` (6).
+5. **Единый экспортный набор export+PlanView:** новый `StrengthExportActions.tsx` (`data-ss="export-actions"`) — 7 общих
+   действий (копировать отчёт, печать через `printHtmlApk` с demoBlocked-гейтом, дайджест, Telegram через
+   `copyOrShareText` без `window.open`, CSV, XLSX, ICS) с честными статусами и кнопками ≥44px; встроен в шаг export
+   Constructor и секцию `exports` PlanView, специфичные действия (JSON/пакет тренеру/облако/импорт/программа/сессия/старт)
+   остались на местах, дублей обработчиков в Constructor/PlanView нет (source-guard в `ta-export-actions-unified-2026-12`);
+   `mustContain` 7e-SS проверяет код без комментариев, `printHtmlApk`/`copyOrShareText` закреплены на
+   `StrengthExportActions.tsx`.
+6. **CI/доки:** шаг CI «Run TA/Strong planner regression tests» дополнен 9 новыми тестами волны 6 и 2 обновлёнными (всего 27 файлов в шаге);
+   обновлены числа/статусы в `TA-PLANNER-TOP-GAP-ANALYSIS-2026-12.md`, `TA-PLANNER-BB-AUTO-PARITY-2026-12.md`,
+   `TA-CONTENT-METHODOLOGY-2026-12.md`.
+
+7. **Фикс-раунд по независимому ревью волны 6:** Constructor→PlanView `onReplaceExercise`/`onUpdatePlan` сохраняют
+   план до `setPlan` и при `false` не меняют состояние/историю (плюс синк даты пика и понедельничного старта мастера при
+   сдвиге дат); прогресс недель перечитывает журнал по `logTick`/onLogChange; `buildWeekProgress` дедуплицирует тоннаж по
+   уникальным сетам и не затирает валидную нагрузку NaN-дублем; `mustContain` 7e-SS проверяет код без комментариев
+   (`printHtmlApk`/`copyOrShareText` закреплены на `StrengthExportActions.tsx`, PlanView — реальный `copyText`); поиск
+   синонимов — по границе слова/токена (`тяга` не цепляет `pullup`, `спина` — `back_squat`); `compareMsg` очищается при
+   удалении выбранного плана; в CI-шаг добавлены обновлённые `ta-plan-library-ui` и `ta-p1b-ui` (27 файлов); доки
+   уточнены (в т.ч. границы `TA-CONTENT-METHODOLOGY`). Тесты: `ta-plan-history-ui` +1 (обновление прогресса после раннера),
+   `ss-constructor-save-honesty` +1 source-guard, ассерты дедупа тоннажа/синонимов — всего 216 файлов / 2515 тестов.
+
+**Проверки (финальный снапшот волны 6):** `vitest run src/engines/strength-sport src/ui/screens/strength-sport` —
+**216 файлов / 2515 тестов passed**, exit 0; `npm run type-check` — **exit 0**; `npm run verify:apk-design` — OK;
+`node scripts/check-apk-workflow.mjs` — OK; `e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors;
+Prettier по изменённым/новым файлам зоны и докам — clean; `git diff --check` — 0.
+Итог зоны: движковых модулей 158, engine-тестов 153, UI-файлов 24 (19 `.tsx` + 5 `.ts`), UI-тестов 63.
+Коммит волны 5 — `50b364184`; волна 6 — отдельный коммит после зелёных проверок; пуш не выполнялся.
+
+---
+
 ## 5. Что осталось / следующие шаги
 
-- Undo/redo правок плана в PlanView (в раннере undo последнего сета уже есть), сдвиг дат ±1д/±1н, прогресс-бары и
-  сравнение недель (BB `bb-step-plan`).
-- «Готовность к сборке» с autofix-действиями (снизить объём и т.п.) и перенос экспортного набора в один компонент
-  для export+PlanView; Quick-start/Базовый-PRO; сравнение вариантов в библиотеке.
-- Расширение профиля техники (stretch/peak/MMC/tempo/order/progression) и поиск по 99 id в карточке техники.
-- Словарь терминов/FAQ ТА/стронга (RU); паритет guard'а на сами хабы (`WLDiagnosticsHub`/`StrongmanDiagnosticsHub`).
-- Внешние данные: Robi/BVDG/официальные рекорды — только при появлении проверяемого официального источника.
+- Внешние данные: Robi/BVDG/официальные рекорды — только при появлении проверяемого официального источника (сейчас
+  «нет данных»; поисковики/Google Play/iwf.sport недоступны из среды).
+- Вне паритета с BB-Auto/осознанно вне объёма: i18n (RU-only, как BB-Auto), CV/облако-коучинг/LLM (см.
+  `TA-PLANNER-TOP-GAP-ANALYSIS-2026-12.md` §6/P2-10).
+- Опциональные улучшения без разрыва паритета: undo/redo для годового редактора, сравнение недель по фактическому
+  журналу (сейчас план/факт по сетам и тоннажу — план), расширение сверх 99 id новыми семействами упражнений.
 
 ---
 

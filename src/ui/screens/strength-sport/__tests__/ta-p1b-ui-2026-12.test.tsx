@@ -170,7 +170,7 @@ describe('PlanView P1-10: Telegram-шаринг', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     try {
       const { container, props } = renderView(wlPlan());
-      fireEvent.click(screen.getByRole('button', { name: /✈ Telegram/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Поделиться в Telegram/ }));
       await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
       const url = String(writeText.mock.calls[0][0]);
       expect(url.startsWith('https://t.me/share/url?')).toBe(true);

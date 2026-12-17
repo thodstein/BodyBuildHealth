@@ -219,3 +219,140 @@ export function formatSSPlanSummary(plan: StrengthSportPlan): string {
     return '';
   }
 }
+
+// ─── Сравнение двух сохранённых планов (параметры, не рекомендация) ───
+
+export interface SSPlanCompareSide {
+  id: string;
+  name: string;
+  mode: StrengthSportMode;
+  goal?: string;
+  level?: string;
+  weeks: number;
+  daysPerWeek: number;
+  cycleId?: string;
+  totalSets: number;
+  totalTonnageKg: number;
+  topWeightKg: number;
+  keyPm: { snatch?: number; cleanJerk?: number; backSquat?: number; deadlift?: number };
+}
+
+export interface SSPlanCompareResult {
+  a: SSPlanCompareSide;
+  b: SSPlanCompareSide;
+  delta: {
+    weeks: number;
+    totalSets: number;
+    totalTonnageKg: number;
+    topWeightKg: number;
+    snatch?: number;
+    cleanJerk?: number;
+    backSquat?: number;
+    deadlift?: number;
+  };
+}
+
+const COMPARE_PM_KEYS = ['snatch', 'cleanJerk', 'backSquat', 'deadlift'] as const;
+
+/** Сводка стороны сравнения: недели/сеты/тоннаж/топ-вес считаются по workSets, ПМ — из workMax (>0). */
+function compareSideOf(raw: unknown): SSPlanCompareSide {
+  const plan: any = raw && typeof raw === 'object' ? raw : {};
+  const snap: any = plan.inputSnapshot && typeof plan.inputSnapshot === 'object' ? plan.inputSnapshot : {};
+  const mode: StrengthSportMode = knownMode(plan.mode) || knownMode(snap.mode) || 'weightlifting';
+  const wd: any[] = Array.isArray(plan.weeksData) ? plan.weeksData : [];
+
+  let totalSets = 0;
+  let totalTonnageKg = 0;
+  let topWeightKg = 0;
+  let maxSessions = 0;
+  for (const wk of wd) {
+    const sessions: any[] = Array.isArray(wk?.sessions) ? wk.sessions : [];
+    if (sessions.length > maxSessions) maxSessions = sessions.length;
+    for (const s of sessions) {
+      const exercises: any[] = Array.isArray(s?.exercises) ? s.exercises : [];
+      for (const ex of exercises) {
+        const workSets: any[] = Array.isArray(ex?.workSets) ? ex.workSets : [];
+        for (const ws of workSets) {
+          if (!ws || typeof ws !== 'object') continue;
+          totalSets += 1;
+          const w = Number(ws.weight);
+          const r = Number(ws.reps);
+          if (Number.isFinite(w) && w > 0) {
+            if (w > topWeightKg) topWeightKg = w;
+            if (Number.isFinite(r) && r > 0) totalTonnageKg += w * r;
+          }
+        }
+      }
+    }
+  }
+
+  const weeks = wd.length > 0 ? wd.length : weeksOf(plan);
+  const snapDays = Number(snap.daysPerWeek);
+  const daysPerWeek = Number.isFinite(snapDays) && snapDays > 0 ? Math.round(snapDays) : maxSessions;
+
+  const wm: any = plan.workMax && typeof plan.workMax === 'object' ? plan.workMax : {};
+  const keyPm: SSPlanCompareSide['keyPm'] = {};
+  for (const k of COMPARE_PM_KEYS) {
+    const v = wm[k];
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0) keyPm[k] = v;
+  }
+
+  const id = typeof plan.id === 'string' ? plan.id.trim() : plan.id != null ? String(plan.id) : '';
+  const rawName = typeof plan.name === 'string' ? plan.name.trim() : '';
+  const name = rawName || autoNameFor(plan) || id;
+  const goal =
+    typeof plan.goal === 'string' && plan.goal.trim()
+      ? plan.goal.trim()
+      : typeof snap.goal === 'string' && snap.goal.trim()
+        ? snap.goal.trim()
+        : undefined;
+  const level =
+    typeof plan.level === 'string' && plan.level.trim()
+      ? plan.level.trim()
+      : typeof snap.level === 'string' && snap.level.trim()
+        ? snap.level.trim()
+        : undefined;
+  const cycleId =
+    typeof snap.cycleId === 'string' && snap.cycleId.trim()
+      ? snap.cycleId.trim()
+      : typeof plan.cycleId === 'string' && plan.cycleId.trim()
+        ? plan.cycleId.trim()
+        : undefined;
+
+  const side: SSPlanCompareSide = {
+    id,
+    name,
+    mode,
+    weeks,
+    daysPerWeek,
+    totalSets,
+    totalTonnageKg,
+    topWeightKg,
+    keyPm,
+  };
+  if (goal) side.goal = goal;
+  if (level) side.level = level;
+  if (cycleId) side.cycleId = cycleId;
+  return side;
+}
+
+/**
+ * Сравнить два плана: сводки A/B по workSets + дельты B−A. Чистая функция без DOM/storage;
+ * входы не мутирует. Дельта ПМ — только если значение задано (>0) с обеих сторон.
+ */
+export function compareSSPlans(a: StrengthSportPlan, b: StrengthSportPlan): SSPlanCompareResult {
+  const sa = compareSideOf(a);
+  const sb = compareSideOf(b);
+  const delta: SSPlanCompareResult['delta'] = {
+    weeks: sb.weeks - sa.weeks,
+    totalSets: sb.totalSets - sa.totalSets,
+    totalTonnageKg: sb.totalTonnageKg - sa.totalTonnageKg,
+    topWeightKg: sb.topWeightKg - sa.topWeightKg,
+  };
+  for (const k of COMPARE_PM_KEYS) {
+    const x = sa.keyPm[k];
+    const y = sb.keyPm[k];
+    if (x !== undefined && y !== undefined) delta[k] = y - x;
+  }
+  return { a: sa, b: sb, delta };
+}

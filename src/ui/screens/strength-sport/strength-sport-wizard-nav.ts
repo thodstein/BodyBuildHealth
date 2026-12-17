@@ -68,6 +68,13 @@ export function serializeSsWizardDraft(d: Record<string, any>): string {
 
 export type SSReadinessStatus = 'ok' | 'warn';
 export type SSReadinessAction = 'params' | 'athlete';
+/** Честные autofix-действия готовности: только сброс выбранного цикла/даты пика (без выдуманных ПМ/контеста). */
+export type SSSReadinessFixId = 'clear_cycle' | 'clear_competition_date';
+
+export interface SSReadinessFix {
+  id: SSSReadinessFixId;
+  label: string;
+}
 
 export interface SSReadinessCheck {
   id: 'workmax' | 'cycle' | 'dates' | 'contest';
@@ -75,6 +82,34 @@ export interface SSReadinessCheck {
   text: string;
   action?: SSReadinessAction;
   actionLabel?: string;
+  fix?: SSReadinessFix;
+}
+
+export interface SSReadinessFixResult {
+  ok: boolean;
+  patch: { cycleId?: string; competitionDate?: string };
+  text: string;
+}
+
+/**
+ * Применить autofix готовности: чистое state-патч-действие (без DOM/storage).
+ * `clear_cycle` снимает выбранный цикл → параметрический план; `clear_competition_date`
+ * убирает дату пика (только competitionDate, meet2/meet3 не трогает).
+ */
+export function applySSReadinessFix(input: SSReadinessInput, fixId: SSSReadinessFixId): SSReadinessFixResult {
+  if (fixId === 'clear_cycle') {
+    if (typeof input?.cycleId === 'string' && input.cycleId.trim()) {
+      return { ok: true, patch: { cycleId: '' }, text: 'Цикл сброшен — будет параметрический план' };
+    }
+    return { ok: false, patch: {}, text: 'Цикл уже не выбран' };
+  }
+  if (fixId === 'clear_competition_date') {
+    if (typeof input?.competitionDate === 'string' && input.competitionDate.trim()) {
+      return { ok: true, patch: { competitionDate: '' }, text: 'Дата пика убрана — план без привязки к старту' };
+    }
+    return { ok: false, patch: {}, text: 'Дата пика не задана' };
+  }
+  return { ok: false, patch: {}, text: 'Действие недоступно' };
 }
 
 export interface SSReadinessInput {
@@ -199,6 +234,7 @@ export function buildSSReadinessChecks(input: SSReadinessInput): SSReadinessChec
         text: `Цикл заблокирован: ${input.cycleBlocked} — нужно подтверждение или другой выбор.`,
         action: 'params',
         actionLabel: 'К параметрам',
+        fix: { id: 'clear_cycle', label: 'Сбросить цикл' },
       });
     } else {
       checks.push({
@@ -221,6 +257,7 @@ export function buildSSReadinessChecks(input: SSReadinessInput): SSReadinessChec
       text: 'Дата старта позже даты соревнования — тейпер не построится',
       action: 'athlete',
       actionLabel: 'К атлету',
+      fix: { id: 'clear_competition_date', label: 'Убрать дату пика' },
     });
   } else if (comp) {
     checks.push({
@@ -244,4 +281,97 @@ export function buildSSReadinessChecks(input: SSReadinessInput): SSReadinessChec
   }
 
   return checks;
+}
+
+// ─── Quick-start пресеты параметров (заготовки, не рекомендация) ───
+
+export type SSQuickStartId = 'base' | 'pro';
+export type SSQuickStartWaveByLift = Record<'snatch' | 'cleanJerk' | 'squat' | 'pull', number>;
+
+export interface SSQuickStartPatch {
+  mode?: 'weightlifting' | 'strongman' | 'hybrid';
+  goal?: 'strength' | 'hypertrophy' | 'peaking' | 'technique' | 'maintenance';
+  level?: 'beginner' | 'intermediate' | 'advanced' | 'enhanced';
+  weeks?: number;
+  days?: number;
+  methodology?: 'compound_first' | 'pre_exhaust' | 'post_exhaust';
+  dupMode?: 'off' | 'heavy_light' | 'wave';
+  intensityTech?: 'none' | 'cluster';
+  volumeWaveScope?: 'all' | 'classics' | 'accessories';
+  waveMode?: 'all' | 'byLift';
+  volumeWavePct?: number;
+  waveByLift?: SSQuickStartWaveByLift;
+  autoDeload?: boolean;
+  conditioningDay?: boolean;
+  cycleId?: string;
+}
+
+export interface SSQuickStartPreset {
+  id: SSQuickStartId;
+  label: string;
+  note: string;
+  patch: SSQuickStartPatch;
+}
+
+/**
+ * Готовые заготовки параметров (не рекомендация и не медицинский совет).
+ * Не трогают ПМ/workMax, даты, пол/возраст, травмы, оборудование, контест, время сессий.
+ */
+export const SS_QUICK_STARTS: SSQuickStartPreset[] = [
+  {
+    id: 'base',
+    label: 'Базовый старт',
+    note: 'Заготовка параметров (не рекомендация): ТА, сила, 8 нед × 3 дн, база первой, без цикла/волны.',
+    patch: {
+      mode: 'weightlifting',
+      goal: 'strength',
+      level: 'beginner',
+      weeks: 8,
+      days: 3,
+      methodology: 'compound_first',
+      dupMode: 'off',
+      intensityTech: 'none',
+      volumeWaveScope: 'all',
+      waveMode: 'all',
+      volumeWavePct: 0,
+      waveByLift: { snatch: 0, cleanJerk: 0, squat: 0, pull: 0 },
+      autoDeload: true,
+      conditioningDay: false,
+      cycleId: '',
+    },
+  },
+  {
+    id: 'pro',
+    label: 'Силовой PRO',
+    note: 'Заготовка параметров (не рекомендация): сила, 12 нед × 4 дн, база первой, DUP тяж/лёгк, волна по лифтам ±10%, авто-делод; цикл не выбирается.',
+    patch: {
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 12,
+      days: 4,
+      methodology: 'compound_first',
+      dupMode: 'heavy_light',
+      intensityTech: 'none',
+      volumeWaveScope: 'all',
+      waveMode: 'byLift',
+      volumeWavePct: 10,
+      waveByLift: { snatch: 10, cleanJerk: 10, squat: 10, pull: 10 },
+      autoDeload: true,
+      conditioningDay: false,
+      cycleId: '',
+    },
+  },
+];
+
+/** Глубокая копия патча пресета (входы/константы не мутируются). */
+export function buildSSQuickStartPatch(id: SSQuickStartId): SSQuickStartPatch {
+  const preset = SS_QUICK_STARTS.find((p) => p.id === id);
+  if (!preset) return {};
+  const p = preset.patch;
+  return { ...p, ...(p.waveByLift ? { waveByLift: { ...p.waveByLift } } : {}) };
+}
+
+/** Честная подпись-дисклеймер пресета («заготовка, не рекомендация»); неизвестный id → ''. */
+export function quickStartNote(id: SSQuickStartId): string {
+  return SS_QUICK_STARTS.find((p) => p.id === id)?.note || '';
 }

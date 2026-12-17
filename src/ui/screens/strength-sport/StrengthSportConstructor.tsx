@@ -6,13 +6,12 @@ import React from 'react';
 import { ruCount, RU_BLOCKS, RU_EVENTS } from '../../../engines/ru-plural';
 import { useStrengthSportWizard, type StrengthSportStep } from './useStrengthSportWizard';
 import { StrengthSportPlanView } from './StrengthSportPlanView';
+import { StrengthExportActions } from './StrengthExportActions';
+import { StrengthGlossaryCard } from './StrengthGlossaryCard';
 import { buildStrengthSportPlan } from '../../../engines/strength-sport/strength-sport-builder.engine';
 import { buildStrengthPlanAsync } from '../../../engines/strength-sport/strength-sport-build-async';
 import { SM_SIMULATOR_NOTE } from '../../../engines/strength-sport/strength-sport-contest-simulator.engine';
-import {
-  finalizeStrengthSportPlan,
-  buildStrengthSportReport,
-} from '../../../engines/strength-sport/strength-sport-finalize.engine';
+import { finalizeStrengthSportPlan } from '../../../engines/strength-sport/strength-sport-finalize.engine';
 import { refreshStrengthSportDerived } from '../../../engines/strength-sport/strength-sport-derived.engine';
 import {
   STRENGTH_SPORT_PATTERNS,
@@ -22,16 +21,8 @@ import {
   weeklySessionEquivalent,
   type StrengthSportPattern,
 } from '../../../engines/strength-sport/strength-sport-split-patterns';
-import {
-  downloadStrengthCsv,
-  downloadStrengthXlsx,
-  buildStrengthPrintHtml,
-  shareStrengthDigest,
-  buildStrengthDigestWithHash,
-  buildStrengthTelegramUrl,
-  downloadStrengthIcs,
-} from '../../../engines/strength-sport/strength-sport-export';
-import { copyOrShareText, printHtmlApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { buildStrengthDigestWithHash } from '../../../engines/strength-sport/strength-sport-export';
+import { printHtmlApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { copyText } from './clipboard';
 import {
   basePmFallbackKey,
@@ -194,6 +185,11 @@ import {
   serializeSsWizardDraft,
   resolveSsOpenStep,
   buildSSReadinessChecks,
+  applySSReadinessFix,
+  SS_QUICK_STARTS,
+  buildSSQuickStartPatch,
+  type SSSReadinessFixId,
+  type SSQuickStartId,
 } from './strength-sport-wizard-nav';
 import { mastersInfo } from '../../../engines/strength-sport/strength-sport-ta-masters.engine';
 import {
@@ -2643,6 +2639,33 @@ export const StrengthSportConstructor: React.FC = () => {
     setMsg('План и сезон сброшены — параметры сохранены');
     clearMsgLater(2400);
   };
+  /**
+   * Волна 6: quick-start пресеты параметров («заготовка, не рекомендация»).
+   * Меняют только параметры плана (режим/цель/уровень/объём/методика/волна/цикл);
+   * ПМ, даты, пол/возраст, травмы, оборудование, контест и время сессий не трогаются.
+   */
+  const applyQuickStart = (id: SSQuickStartId) => {
+    const preset = SS_QUICK_STARTS.find((p) => p.id === id);
+    if (!preset) return;
+    const patch = buildSSQuickStartPatch(id);
+    if (patch.mode) setMode(patch.mode);
+    if (patch.goal) setGoal(patch.goal);
+    if (patch.level) setLevel(patch.level);
+    if (typeof patch.weeks === 'number') setWeeks(patch.weeks);
+    if (typeof patch.days === 'number') setDays(patch.days);
+    if (patch.methodology) setMethodology(patch.methodology);
+    if (patch.dupMode) setDupMode(patch.dupMode);
+    if (patch.intensityTech) setIntensityTech(patch.intensityTech);
+    if (patch.volumeWaveScope) setVolumeWaveScope(patch.volumeWaveScope);
+    if (patch.waveMode) setWaveMode(patch.waveMode);
+    if (typeof patch.volumeWavePct === 'number') setVolumeWavePct(patch.volumeWavePct);
+    if (patch.waveByLift) setWaveByLift({ ...patch.waveByLift });
+    if (typeof patch.autoDeload === 'boolean') setAutoDeload(patch.autoDeload);
+    if (typeof patch.conditioningDay === 'boolean') setConditioningDay(patch.conditioningDay);
+    if (typeof patch.cycleId === 'string') setCycleId(patch.cycleId);
+    setMsg(`⚡ Пресет «${preset.label}» применён — проверьте ПМ и дату`);
+    clearMsgLater(2800);
+  };
   /** Волна 5: deep-link в хабы тренировки (`training-open-tab` слушает TrainingScreen). */
   const openTrainingTab = (detail: string) => {
     try {
@@ -2665,6 +2688,31 @@ export const StrengthSportConstructor: React.FC = () => {
           hasContest: !!(contest && Array.isArray((contest as any).events) && (contest as any).events.length > 0),
         })
       : [];
+  /** Волна 6: autofix готовности — сброс цикла или даты пика (честные действия без выдуманных значений). */
+  const handleReadinessFix = (fix: { id: SSSReadinessFixId; label: string }) => {
+    const res = applySSReadinessFix(
+      {
+        mode,
+        workMax: workMax as any,
+        cycleId: cycleId || null,
+        cycleBlocked: readinessCycleRanked?.blocked || null,
+        cycleTitle:
+          readinessCycleRanked?.cycle.meta.title || (cycleId ? getSSCycleById(cycleId)?.meta.title || null : null),
+        startDate,
+        competitionDate,
+        hasContest: !!(contest && Array.isArray((contest as any).events) && (contest as any).events.length > 0),
+      },
+      fix.id,
+    );
+    if (res.ok) {
+      if (res.patch.cycleId !== undefined) setCycleId(res.patch.cycleId);
+      if (res.patch.competitionDate !== undefined) setCompetitionDate(res.patch.competitionDate);
+      setMsg('✓ ' + res.text);
+    } else {
+      setMsg('⚠ ' + res.text);
+    }
+    clearMsgLater(2400);
+  };
   const athleteSummary = `${sex === 'male' ? 'М' : 'Ж'} · ${bodyweight}кг · ${age} лет${acwr ? ` · ACWR ${acwr.ratio}` : ''}`;
   const methodologySummary = `${methodology === 'compound_first' ? 'База первой' : methodology === 'pre_exhaust' ? 'Предутомление' : 'Постутомление'} · ${dupMode === 'off' ? 'DUP выкл' : dupMode === 'heavy_light' ? 'Тяж/лёг' : 'Волна'} · ${intensityTech === 'none' ? 'чисто' : 'кластер'} · ${cycleId && cycleMode !== 'adapt' ? 'цикл faithful: волна выкл' : waveMode === 'byLift' ? 'волна по лифтам' : volumeWavePct > 0 ? `волна ±${volumeWavePct}%` : 'объём ровный'}`;
   const renderDemoBanner = () =>
@@ -2749,6 +2797,26 @@ export const StrengthSportConstructor: React.FC = () => {
           <Badge color={modeColor} bg={`${modeColor}14`} border={`${modeColor}30`}>
             {stepIndex}/7 · {STEP_LABEL_RU[step]}
           </Badge>
+          {SS_QUICK_STARTS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              data-ss={`quick-${p.id}`}
+              aria-label={`Пресет «${p.label}» — заготовка параметров, не рекомендация`}
+              title={p.note}
+              onClick={() => applyQuickStart(p.id)}
+              style={{
+                ...BTN_SMALL,
+                minHeight: 44,
+                padding: '8px 10px',
+                fontSize: 12,
+                background: 'rgba(255,255,255,0.06)',
+                color: '#fff',
+              }}
+            >
+              ⚡ {p.label}
+            </button>
+          ))}
           <button
             type="button"
             data-ss="reset-all"
@@ -4826,16 +4894,36 @@ export const StrengthSportConstructor: React.FC = () => {
                   <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
                     <span aria-hidden>{c.status === 'ok' ? '🟢' : '🟠'}</span> {c.text}
                   </div>
-                  {c.action && (
-                    <button
-                      type="button"
-                      data-ss={c.action === 'params' ? 'readiness-go-params' : 'readiness-go-athlete'}
-                      aria-label={c.actionLabel || 'Перейти'}
-                      onClick={() => go(c.action as Step)}
-                      style={{ ...BTN_SMALL, minHeight: 44, alignSelf: 'flex-start' }}
-                    >
-                      {c.actionLabel || (c.action === 'params' ? 'К параметрам' : 'К атлету')}
-                    </button>
+                  {(c.action || c.fix) && (
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                      {c.action && (
+                        <button
+                          type="button"
+                          data-ss={c.action === 'params' ? 'readiness-go-params' : 'readiness-go-athlete'}
+                          aria-label={c.actionLabel || 'Перейти'}
+                          onClick={() => go(c.action as Step)}
+                          style={{ ...BTN_SMALL, minHeight: 44, alignSelf: 'flex-start' }}
+                        >
+                          {c.actionLabel || (c.action === 'params' ? 'К параметрам' : 'К атлету')}
+                        </button>
+                      )}
+                      {c.fix && (
+                        <button
+                          type="button"
+                          data-ss={`readiness-fix-${c.fix.id}`}
+                          aria-label={c.fix.label}
+                          onClick={() => handleReadinessFix(c.fix!)}
+                          style={{
+                            ...BTN_SMALL,
+                            minHeight: 44,
+                            alignSelf: 'flex-start',
+                            background: 'rgba(255,255,255,0.06)',
+                          }}
+                        >
+                          {c.fix.label}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               ))}
@@ -5203,6 +5291,11 @@ export const StrengthSportConstructor: React.FC = () => {
             </SectionCard>
           </div>
 
+          {/* Волна 6: словарь терминов и FAQ (свёрнут по умолчанию, поиск внутри карточки). */}
+          <div data-ss="glossary-host">
+            <StrengthGlossaryCard defaultOpen={false} />
+          </div>
+
           {renderNavRow('plan', 'export')}
         </div>
       )}
@@ -5247,124 +5340,27 @@ export const StrengthSportConstructor: React.FC = () => {
                   <>
                     {renderDemoBanner()}
                     {renderWeightCutProtocol()}
+                    {/* Общие 7 действий (buildStrengthSportReport(plan), buildStrengthPrintHtml/printHtmlApk,
+                        shareStrengthDigest, copyOrShareText, CSV/XLSX/ICS) — в StrengthExportActions. */}
+                    <StrengthExportActions
+                      plan={plan}
+                      msg={msg}
+                      setMsg={setMsg}
+                      clearMsgLater={clearMsgLater}
+                      demoBlocked={demoBlocked}
+                      onDemoBlocked={() => {
+                        setMsg('⚠ Подтвердите демо-веса — план на placeholder-базе');
+                        clearMsgLater(2400);
+                      }}
+                    />
                     <div
-                      style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))', gap: 8 }}
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))',
+                        gap: 8,
+                        marginTop: 8,
+                      }}
                     >
-                      <button
-                        onClick={async () => {
-                          const txt = buildStrengthSportReport(plan);
-                          const ok = await copyText(txt);
-                          setMsg(ok ? 'Скопировано' : '⚠ Не удалось скопировать');
-                          clearMsgLater(2000);
-                        }}
-                        style={BTN}
-                      >
-                        ⎙ Копировать
-                      </button>
-                      <button
-                        onClick={async () => {
-                          if (demoBlocked) {
-                            setMsg('⚠ Подтвердите демо-веса — план на placeholder-базе');
-                            clearMsgLater(2400);
-                            return;
-                          }
-                          const html = buildStrengthPrintHtml(plan);
-                          const out = await printHtmlApk(
-                            html,
-                            `strength-plan-${plan.id}.html`,
-                            buildStrengthDigestWithHash(plan),
-                          );
-                          setMsg(
-                            out === 'failed'
-                              ? '⚠ Не удалось напечатать план'
-                              : out === 'saved'
-                                ? '🖨 Печать готова'
-                                : shareOutcomeLabel(out),
-                          );
-                          clearMsgLater(2400);
-                        }}
-                        disabled={demoBlocked}
-                        title={demoBlocked ? 'Подтвердите демо-веса' : undefined}
-                        style={{
-                          ...BTN,
-                          opacity: demoBlocked ? 0.45 : 1,
-                          cursor: demoBlocked ? 'not-allowed' : 'pointer',
-                        }}
-                      >
-                        🖨 Печать
-                      </button>
-                      <button
-                        onClick={async () => {
-                          const d = shareStrengthDigest(plan);
-                          const ok = await copyText(d);
-                          setMsg(ok ? 'Скопировано' : '⚠ Не удалось скопировать');
-                          clearMsgLater(2000);
-                        }}
-                        style={BTN}
-                      >
-                        📋 Дайджест
-                      </button>
-                    </div>
-                    <div
-                      style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))', gap: 8 }}
-                    >
-                      <button
-                        onClick={async () => {
-                          const ok = await downloadStrengthCsv(plan);
-                          setMsg(ok ? 'CSV сохранён' : '⚠ CSV не сохранён');
-                          clearMsgLater(2200);
-                        }}
-                        style={BTN}
-                      >
-                        📊 CSV
-                      </button>
-                      <button
-                        onClick={async () => {
-                          const kind = await downloadStrengthXlsx(plan);
-                          setMsg(
-                            kind === 'xlsx'
-                              ? 'XLSX сохранён'
-                              : kind === 'xls'
-                                ? 'XLS сохранён (HTML)'
-                                : '⚠ XLSX/XLS не сохранён',
-                          );
-                          clearMsgLater(2400);
-                        }}
-                        style={{
-                          ...BTN,
-                          background: 'rgba(48,209,88,0.12)',
-                          color: '#30d158',
-                          border: '0.5px solid rgba(48,209,88,0.20)',
-                        }}
-                      >
-                        📗 XLSX
-                      </button>
-                      <button
-                        onClick={async () => {
-                          const ok = await downloadStrengthIcs(plan, (plan as any).inputSnapshot?.startDate);
-                          setMsg(ok ? 'ICS сохранён' : '⚠ ICS не сохранён');
-                          clearMsgLater(2200);
-                        }}
-                        style={BTN}
-                      >
-                        📅 План .ics
-                      </button>
-                      <button
-                        onClick={async () => {
-                          const o = await copyOrShareText(buildStrengthTelegramUrl(plan), 'Telegram');
-                          setMsg(
-                            o === 'failed'
-                              ? '⚠ Не удалось поделиться ссылкой'
-                              : o === 'shared'
-                                ? 'Ссылка отправлена'
-                                : 'Ссылка скопирована — вставьте в Telegram',
-                          );
-                          clearMsgLater(2600);
-                        }}
-                        style={BTN}
-                      >
-                        ✈ Поделиться в Telegram
-                      </button>
                       <button
                         onClick={async () => {
                           const r = await syncStrengthSportToCloud();
@@ -5893,12 +5889,44 @@ export const StrengthSportConstructor: React.FC = () => {
             onBuildSeason={handleBuildSeason}
             onBuildAnnualFromCycles={handleBuildAnnualFromCycles}
             onReplaceExercise={(next) => {
+              // Контракт false: при отказе хранилища состояние плана не меняем,
+              // иначе история PlanView разойдётся с фактическим планом.
               const refreshed = refreshStrengthSportDerived(next as any) as StrengthSportPlan;
-              setPlan(refreshed);
               const ok = saveStrengthSportPlan(refreshed);
-              setMsg(ok ? 'План обновлён: замена упражнения' : '⚠ Замена не сохранена (квота)');
+              if (!ok) {
+                setMsg('⚠ Замена не сохранена (квота)');
+                clearMsgLater(2400);
+                return false;
+              }
+              setPlan(refreshed);
+              setMsg('План обновлён: замена упражнения');
               clearMsgLater(2400);
-              return ok;
+              return true;
+            }}
+            onUpdatePlan={(next) => {
+              // Волна 6: undo/redo и сдвиг дат из PlanView. Успешный статус показывает
+              // сам PlanView (doMsg), здесь — только ошибка сохранения.
+              const refreshed = refreshStrengthSportDerived(next as any) as StrengthSportPlan;
+              const ok = saveStrengthSportPlan(refreshed);
+              if (!ok) {
+                setMsg('⚠ Правка не сохранена (квота)');
+                clearMsgLater(2400);
+                return false;
+              }
+              setPlan(refreshed);
+              // Сдвиг дат в PlanView синкаем с мастером: дата пика — как в плане;
+              // дата старта — только если это понедельник (мастер нормализует старт к нему).
+              try {
+                const snap: any = (refreshed as any).inputSnapshot || {};
+                if (typeof snap.competitionDate === 'string' && snap.competitionDate !== competitionDate) {
+                  setCompetitionDate(snap.competitionDate);
+                }
+                if (typeof snap.startDate === 'string' && isIsoDate(snap.startDate)) {
+                  const mon = mondayOfIso(snap.startDate);
+                  if (mon && mon === snap.startDate && mon !== startDate) setStartDate(mon);
+                }
+              } catch {}
+              return true;
             }}
           />
           <TaReferencePanel />

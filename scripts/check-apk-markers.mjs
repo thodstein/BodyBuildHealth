@@ -1110,7 +1110,13 @@ mustContain('src/ui/screens/TrainingScreen_parts/PlanExportCard.tsx', 'copyOrSha
 
 // 7e-SS. ТА/стронг (Волна 5 после повторного аудита): экспорт/печать/шаринг
 // через core/apk-share, никаких a.download/window.open/print/clipboard.writeText.
+// Волна 6: хабы диагностики ТА/стронга сканируются тем же SS_HOSTILE и держат
+// те же вызовы core/apk-share (printHtmlApk/saveTextFileApk/saveCsvApk/shareOutcomeLabel).
 const SS_UI_DIR = 'src/ui/screens/strength-sport';
+const SS_HUB_FILES = [
+  'src/ui/screens/TrainingScreen_parts/WLDiagnosticsHub.tsx',
+  'src/ui/screens/TrainingScreen_parts/StrongmanDiagnosticsHub.tsx',
+];
 const SS_HOSTILE = [
   ...CARDIO_HOSTILE,
   [/navigator\.clipboard\??\.writeText/, 'clipboard write (copyOrShareText)'],
@@ -1120,6 +1126,7 @@ const SS_HOSTILE_FILES = readdirSync(join(root, SS_UI_DIR))
   .filter((f) => f.endsWith('.tsx') || f === 'clipboard.ts' || f === 'useStrengthSportWizard.ts')
   .map((f) => `${SS_UI_DIR}/${f}`)
   .concat([
+    ...SS_HUB_FILES,
     'src/engines/strength-sport/strength-sport-export.ts',
     'src/engines/strength-sport/strength-sport-ta-ics.engine.ts',
     'src/engines/strength-sport/strength-sport-sm-ics.engine.ts',
@@ -1144,19 +1151,34 @@ for (const f of SS_HOSTILE_FILES) {
 for (const [file, needle, label] of [
   [`${SS_UI_DIR}/StrengthSportConstructor.tsx`, 'printHtmlApk', 'ss print'],
   [`${SS_UI_DIR}/StrengthSportConstructor.tsx`, 'saveTextFileApk', 'ss json/ics'],
-  [`${SS_UI_DIR}/StrengthSportConstructor.tsx`, 'copyOrShareText', 'ss share'],
   [`${SS_UI_DIR}/StrengthSportConstructor.tsx`, 'shareOutcomeLabel', 'ss outcome label'],
   [`${SS_UI_DIR}/StrengthSportConstructor.tsx`, 'copyText', 'ss copy'],
-  [`${SS_UI_DIR}/StrengthSportPlanView.tsx`, 'printHtmlApk', 'ss plan print'],
-  [`${SS_UI_DIR}/StrengthSportPlanView.tsx`, 'copyOrShareText', 'ss plan share'],
   [`${SS_UI_DIR}/StrengthSportPlanView.tsx`, 'copyText', 'ss plan copy'],
+  [`${SS_UI_DIR}/StrengthExportActions.tsx`, 'printHtmlApk(', 'ss export print'],
+  [`${SS_UI_DIR}/StrengthExportActions.tsx`, 'copyOrShareText(', 'ss export share'],
+  [`${SS_UI_DIR}/StrengthExportActions.tsx`, 'shareOutcomeLabel(', 'ss export outcome label'],
+  [`${SS_UI_DIR}/StrengthExportActions.tsx`, 'copyText(', 'ss export copy'],
   [`${SS_UI_DIR}/StrengthCalendarCard.tsx`, 'downloadStrengthIcs', 'ss calendar ics'],
   ['src/engines/strength-sport/strength-sport-export.ts', 'saveCsvApk', 'ss export csv'],
   ['src/engines/strength-sport/strength-sport-export.ts', 'saveTextFileApk', 'ss export text/ics'],
   ['src/engines/strength-sport/strength-sport-export.ts', 'saveBlobApk', 'ss export blob/xlsx'],
   [`${SS_UI_DIR}/clipboard.ts`, 'copyOrShareText', 'ss clipboard apk-share'],
-])
-  mustContain(file, needle, `ss apk ${label}`);
+  ['src/ui/screens/TrainingScreen_parts/WLDiagnosticsHub.tsx', 'printHtmlApk', 'wl hub apk print'],
+  ['src/ui/screens/TrainingScreen_parts/WLDiagnosticsHub.tsx', 'saveTextFileApk', 'wl hub apk text/html/ics'],
+  ['src/ui/screens/TrainingScreen_parts/WLDiagnosticsHub.tsx', 'saveCsvApk', 'wl hub apk csv'],
+  ['src/ui/screens/TrainingScreen_parts/WLDiagnosticsHub.tsx', 'shareOutcomeLabel', 'wl hub apk outcome label'],
+  ['src/ui/screens/TrainingScreen_parts/StrongmanDiagnosticsHub.tsx', 'printHtmlApk', 'sm hub apk print'],
+  ['src/ui/screens/TrainingScreen_parts/StrongmanDiagnosticsHub.tsx', 'saveTextFileApk', 'sm hub apk text/html/ics'],
+  ['src/ui/screens/TrainingScreen_parts/StrongmanDiagnosticsHub.tsx', 'saveCsvApk', 'sm hub apk csv'],
+  ['src/ui/screens/TrainingScreen_parts/StrongmanDiagnosticsHub.tsx', 'shareOutcomeLabel', 'sm hub apk outcome label'],
+]) {
+  // Проверяем именно код без комментариев: иначе mustContain проходил бы по
+  // комментарию/подсказке, даже если реальный вызов вынесен/удалён.
+  const code = readFileSync(join(root, file), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+  if (!code.includes(needle)) fails.push(`MISS ss apk ${label} (code, not comments): ${file}`);
+}
 
 // 8. Секции native-слоя на месте (молчаливый откат хвоста файла).
 for (const sec of [

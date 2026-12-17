@@ -7,16 +7,16 @@
 > Все PMID из §9.3 сверены с PubMed; ключевые 16 перепроверены лидом через `evidence.citation` 2026-12-16 (отозванных нет), остальные новые ссылки — через `evidence.citation` в WS-B. Даты доступа к URL — 2026-12-16.
 > Утверждения о фичах приложений — «по описанию в сторе/на сайте» (маркетинг вендоров), не результат тестирования.
 >
-> **Статус на 2026-12-17 (после волн P0–P5):** документ — исследование 16.12; реализация и повторный аудит —
-> §10 ниже и `docs/TA-PLANNER-AUDIT-ROUND2-2026-12.md`. Актуальные числа: **157** движковых модулей, **150** engine-тестов,
-> **22** UI-файла (17 `.tsx` + 5 `.ts`), **57** UI-тестов; полный прогон зоны **207 файлов / 2416 тестов**, полный `tsc --noEmit` exit 0;
-> коммиты `2d974a37f`, `2efe44de9`, `f20cb7add` (пуш не выполнялся), волна 5 — незакоммиченные изменения.
+> **Статус на 2026-12-17 (после волн P0–P6):** документ — исследование 16.12; реализация и повторный аудит —
+> §10 ниже и `docs/TA-PLANNER-AUDIT-ROUND2-2026-12.md`. Актуальные числа: **158** движковых модулей, **153** engine-теста,
+> **24** UI-файла (19 `.tsx` + 5 `.ts`), **63** UI-теста; полный прогон зоны **216 файлов / 2515 тестов**, полный `tsc --noEmit` exit 0;
+> коммиты `2d974a37f`, `2efe44de9`, `f20cb7add`, `50b364184` созданы; волна 6 — отдельный коммит после зелёных проверок (пуш не выполнялся).
 
 ---
 
 ## 0. Резюме (TL;DR)
 
-**Что уже сильно (факт по коду, на 2026-12-17 — 157 движковых модулей, 150 engine- и 57 UI-тест-файлов; на 16.12 было 145/125/36):**
+**Что уже сильно (факт по коду, на 2026-12-17 — 158 движковых модулей, 153 engine- и 63 UI-тест-файла; на 16.12 было 145/125/36):**
 32 цикла (14 ТА + 14 стронг + 4 гибрид), 7-шаговый мастер, property-тест «192 комбинации»;
 среди просмотренных приложений рынка 2026 не найдено сочетания: офлайн без аккаунта, ТА + стронгмен в одном планировщике, цикл → сезон → год (мультипик),
 прозрачные правила периодизации/тейпера/попыток IWF, Sinclair/GAMX, дневник попыток с Beta-постериором,
@@ -59,7 +59,7 @@
    (включая этот документ); короткие имена файлов в отчёте (`builder.engine.ts`, `pool.engine.ts`, `storage.ts`, `taper.engine.ts`,
    `pose.engine.ts` и т.п.) — сокращения для `src/engines/strength-sport/strength-sport-<name>`, полные пути — в §9.1;
    грепы по `TODO/заглушк/placeholder/нет данных/облак/Notification/Wearable/Telegram/import/fetch` и ключевым полям.
-   Подсчёты ФС: 145 модулей, 125 engine-тест-файлов (~1522 `it/test`), 36 UI-тест-файлов (~223), в `src/data/ss-cycles` 32 цикла.
+   Подсчёты ФС (на 16.12): 145 модулей, 125 engine-тест-файлов (~1522 `it/test`), 36 UI-тест-файлов (~223), в `src/data/ss-cycles` 32 цикла; на 17.12 (после волн 1–6) — 158 движковых модулей, 153 engine-теста, 24 UI-файла (19 `.tsx` + 5 `.ts`) и 63 UI-теста.
 2. **Рынок приложений (2026):**
    - **Работало:** iTunes Search/Lookup API (US, ~40 запросов: `olympic weightlifting`, `snatch clean jerk`, `Sinclair`, `Robi points`,
      `GAMX`, `bar path`, `velocity based training`, `weightlifting meet`, `MeetCal`, `Catalyst Athletics`, `Team Aita`, `Olyftia` и др.);
@@ -87,12 +87,12 @@
 
 | Метрика | Значение | Источник |
 |---|---|---|
-| Движковые модули `.ts` | 145 (~29,8 тыс. строк) | `src/engines/strength-sport/*.ts` |
+| Движковые модули `.ts` | 158 (на 17.12; на 16.12 — 145) | `src/engines/strength-sport/*.ts` |
 | Циклы | 32 (14 ТА + 14 стронг + 4 гибрид) | `src/data/ss-cycles/*` |
-| UI-файлы планировщика | 11 (~10,2 тыс. строк) | `src/ui/screens/strength-sport/*.tsx|ts` |
+| UI-файлы планировщика | 24 (19 `.tsx` + 5 `.ts`; на 16.12 — 11) | `src/ui/screens/strength-sport/*.tsx|ts` |
 | Шаги мастера | 7: params → athlete → outside → split → plan → quality → export | `StrengthSportConstructor.tsx:187-195,1957` |
-| Engine-тесты | 125 файлов (~1522 `it/test`), property-тест «192 комбинации» | `src/engines/strength-sport/__tests__` |
-| UI-тесты | 36 файлов (~223), в т.ч. 5 e2e-подобных + guard'ы (`ss-apk-controls`, `ss-a11y-dialogs`, `ss-wiring`, `ss-smoke`) | `src/ui/screens/strength-sport/__tests__` |
+| Engine-тесты | 153 файла (на 17.12; на 16.12 — 125), property-тест «192 комбинации» | `src/engines/strength-sport/__tests__` |
+| UI-тесты | 63 файла (на 17.12; на 16.12 — 36), в т.ч. 5 e2e-подобных + guard'ы (`ss-apk-controls`, `ss-a11y-dialogs`, `ss-wiring`, `ss-smoke`) | `src/ui/screens/strength-sport/__tests__` |
 | Хабы (вне ядра мастера) | `WLDiagnosticsHub.tsx` (~6711 стр.), `StrongmanDiagnosticsHub.tsx` (~2367) | `TrainingScreen_parts/` |
 | Доки | 11 TA-доков (включая этот документ и `TA-CONTENT-METHODOLOGY-2026-12.md`) + смежные `STRONG_TA_*` | `docs/` |
 
@@ -125,7 +125,7 @@
 - 4 движковых модуля без прямых упоминаний в SS-тестах: `aggregates`, `builder-sets` (stub), `diagnostics`, `diary-integration`.
   Playwright-e2e для SS нет (`e2e/` — только BB/nutrition smoke).
 - Сравнение с BB-Auto: BB 154 движка / 340 engine-тестов / 273 UI-тест-файла, 10 шагов, Worker-сборка, closed-loop/autocoach/replan,
-  wearable, Exercise Lab, программы/импорт CSV, PED-панель, i18n=0; SS 145 / 125 / 36, 7 шагов, сборка в главном потоке.
+  wearable, Exercise Lab, программы/импорт CSV, PED-панель, i18n=0; SS 158 / 153 / 63 (на 17.12), 7 шагов, сборка в главном потоке.
   Часть отличий BB — специфика бодибилдинга, не пробелы SS.
 
 ---
@@ -598,8 +598,18 @@ Bosquet 2007; Helms (делод 45–50%); McNulty 2020; D'Souza 2026.
 tests»; полный прогон зоны **207 файлов / 2416 тестов pass**, полный `tsc --noEmit` exit 0; подробности —
 `docs/TA-PLANNER-AUDIT-ROUND2-2026-12.md`.
 
-**Осталось:** undo/redo правок плана в PlanView, сдвиг дат ±1д/±1н, прогресс-бары/сравнение недель; autofix в
-«Готовности к сборке»; Quick-start/Базовый-PRO; stretch/peak/MMC и поиск по 99 id в карточке техники; единый
-экспортный компонент export+PlanView; словарь терминов/FAQ; guard на сами хабы; i18n — как и BB-Auto (RU-only);
-официальные данные федераций/Robi/BVDG/рекорды — «нет данных» (P2-9); CV/облако/коучинг/LLM — осознанно вне (P2-10, §6).
-Коммиты `2d974a37f`, `2efe44de9`, `f20cb7add` созданы, пуш не выполнялся; волна 5 не закоммичена.
+**Волна 6 (2026-12-17, закрытие остатка аудита-раунда 2):** `strength-sport-plan-history.engine.ts` + PlanView —
+undo/redo правок плана (клоны/лимит 20), сдвиг дат ±1д/±1н (`shiftPlanDates`), прогресс-бары недель по журналу
+(`buildWeekProgress`) и сравнение недель (`comparePlanWeeks`, kit-селекты A/B, Δ); профиль техники для 99 id
+(`stretch/peak/mmc/tempo/order/progression`) + `searchInstructionIds`/поиск в `StrengthTechniqueCard`;
+readiness-autofix (`applySSReadinessFix`: `clear_cycle`/`clear_competition_date`), Quick-start `SS_QUICK_STARTS`
+(base/pro — только параметры сборки), сравнение планов в библиотеке (`compareSSPlans`, `library-compare-result`);
+`StrengthGlossaryCard` (37 терминов + 8 FAQ, поиск, шаг «Качество»); guard 7e-SS расширен на
+`WLDiagnosticsHub`/`StrongmanDiagnosticsHub`; единый `StrengthExportActions` для export+PlanView (7 общих действий,
+demoBlocked-гейт, Telegram без `window.open`); CI-шаг +9 новых тестов волны 6 (27 файлов в шаге); полный прогон зоны **216 файлов / 2515 тестов pass**,
+`npm run type-check` exit 0, `verify:apk-design` OK, e2e dev OK; подробности — `docs/TA-PLANNER-AUDIT-ROUND2-2026-12.md` §4a.
+
+**Осталось:** i18n — как и BB-Auto (RU-only); официальные данные федераций/Robi/BVDG/рекорды — «нет данных» (P2-9);
+CV/облако/коучинг/LLM — осознанно вне (P2-10, §6); опциональные улучшения без разрыва паритета — undo/redo годового
+редактора и расширение каталога сверх 99 id. Коммиты `2d974a37f`, `2efe44de9`, `f20cb7add`, `50b364184` созданы; волна 6 —
+отдельный коммит после зелёных проверок; пуш не выполнялся.

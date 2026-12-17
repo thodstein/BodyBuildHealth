@@ -316,7 +316,7 @@ describe('PlanView: печать, Telegram и копирование идут ч
     const exp = openSection(container, 'Экспорт и шаринг');
 
     share.copyOrShareText.mockResolvedValueOnce('copied');
-    fireEvent.click(within(exp).getByRole('button', { name: /✈ Telegram/ }));
+    fireEvent.click(within(exp).getByRole('button', { name: /Поделиться в Telegram/ }));
     await waitFor(() => expect(share.copyOrShareText).toHaveBeenCalledTimes(1));
     const [url, title] = share.copyOrShareText.mock.calls[0];
     expect(String(url)).toMatch(/^https:\/\/t\.me\/share\/url\?/);
@@ -325,7 +325,7 @@ describe('PlanView: печать, Telegram и копирование идут ч
     expect(openSpy).not.toHaveBeenCalled();
 
     share.copyOrShareText.mockResolvedValueOnce('failed');
-    fireEvent.click(within(exp).getByRole('button', { name: /✈ Telegram/ }));
+    fireEvent.click(within(exp).getByRole('button', { name: /Поделиться в Telegram/ }));
     await waitFor(() => expect(container.textContent || '').toContain('⚠ Не удалось поделиться ссылкой'));
     expect(openSpy).not.toHaveBeenCalled();
   });

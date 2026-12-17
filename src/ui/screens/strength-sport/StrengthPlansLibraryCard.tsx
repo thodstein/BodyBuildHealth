@@ -6,10 +6,12 @@
 import React from 'react';
 import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
 import {
+  compareSSPlans,
   deleteSavedSSPlan,
   formatSSPlanSummary,
   listSavedSSPlans,
   renameSavedSSPlan,
+  type SSPlanCompareResult,
   type SavedSSPlanView,
 } from '../../../engines/strength-sport/strength-sport-plan-library.engine';
 import { loadStrengthSportPlans } from '../../../engines/strength-sport/strength-sport-storage';
@@ -31,12 +33,30 @@ function formatSavedAt(iso: string | null): string {
   }
 }
 
+function fmtNum(v: number): string {
+  if (!Number.isFinite(v)) return '—';
+  const r = Math.round(v * 10) / 10;
+  return Number.isInteger(r) ? String(r) : r.toFixed(1).replace('.', ',');
+}
+
+function fmtDelta(v: number): string {
+  if (!Number.isFinite(v)) return '—';
+  const r = Math.round(v * 10) / 10;
+  if (r === 0) return '0';
+  const abs = Math.abs(r);
+  const txt = Number.isInteger(abs) ? String(abs) : abs.toFixed(1).replace('.', ',');
+  return `${r > 0 ? '+' : '−'}${txt}`;
+}
+
 export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> = ({ onLoad }) => {
   const [items, setItems] = React.useState<SavedSSPlanView[]>(() => listSavedSSPlans());
   const [plans, setPlans] = React.useState<StrengthSportPlan[]>(() => loadStrengthSportPlans());
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [editName, setEditName] = React.useState('');
   const [status, setStatus] = React.useState('');
+  // Сравнение до 2 планов: выбор переключателями (без select/checkbox).
+  const [pickedIds, setPickedIds] = React.useState<string[]>([]);
+  const [compareMsg, setCompareMsg] = React.useState('');
 
   const refresh = React.useCallback(() => {
     setItems(listSavedSSPlans());
@@ -101,7 +121,101 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
     else if (item.isCurrent) setStatus('Текущий план удалён из списка');
     else setStatus('План удалён');
     if (editingId === item.id) setEditingId(null);
+    if (pickedIds.includes(item.id)) {
+      setPickedIds(pickedIds.filter((x) => x !== item.id));
+      setCompareMsg('');
+    }
   };
+
+  const togglePick = (item: SavedSSPlanView) => {
+    const id = item.id;
+    if (pickedIds.includes(id)) {
+      setPickedIds(pickedIds.filter((x) => x !== id));
+      setCompareMsg('');
+      return;
+    }
+    if (pickedIds.length >= 2) {
+      const dropped = items.find((it) => it.id === pickedIds[0]);
+      setPickedIds([pickedIds[1], id]);
+      setCompareMsg(`В сравнении не больше 2 планов — «${dropped?.name || pickedIds[0]}» заменён на «${item.name}»`);
+      return;
+    }
+    setPickedIds([...pickedIds, id]);
+    setCompareMsg('');
+  };
+
+  const clearPicked = () => {
+    setPickedIds([]);
+    setCompareMsg('');
+  };
+
+  // Полные планы для сравнения читаем из хранилища по id выбранных; нет плана → честный статус.
+  let compareView: SSPlanCompareResult | null = null;
+  let compareMissing = false;
+  if (pickedIds.length === 2) {
+    try {
+      const all = loadStrengthSportPlans();
+      const pa = all.find((p) => p && p.id === pickedIds[0]);
+      const pb = all.find((p) => p && p.id === pickedIds[1]);
+      if (pa && pb) compareView = compareSSPlans(pa, pb);
+      else compareMissing = true;
+    } catch {
+      compareMissing = true;
+    }
+  }
+  const compareStatusText = compareMissing ? 'План не найден в хранилище' : compareMsg;
+  const compareRows: Array<{ metric: string; label: string; a: string; b: string; d: string }> = [];
+  if (compareView) {
+    const { a, b, delta } = compareView;
+    const pm = (side: typeof a, key: 'snatch' | 'cleanJerk' | 'backSquat' | 'deadlift') =>
+      side.keyPm[key] != null ? fmtNum(side.keyPm[key] as number) : '—';
+    compareRows.push(
+      { metric: 'weeks', label: 'Недели', a: fmtNum(a.weeks), b: fmtNum(b.weeks), d: fmtDelta(delta.weeks) },
+      { metric: 'sets', label: 'Сеты', a: fmtNum(a.totalSets), b: fmtNum(b.totalSets), d: fmtDelta(delta.totalSets) },
+      {
+        metric: 'tonnage',
+        label: 'Тоннаж, кг',
+        a: fmtNum(a.totalTonnageKg),
+        b: fmtNum(b.totalTonnageKg),
+        d: fmtDelta(delta.totalTonnageKg),
+      },
+      {
+        metric: 'top',
+        label: 'Топ вес, кг',
+        a: fmtNum(a.topWeightKg),
+        b: fmtNum(b.topWeightKg),
+        d: fmtDelta(delta.topWeightKg),
+      },
+      {
+        metric: 'snatch',
+        label: 'ПМ · рывок',
+        a: pm(a, 'snatch'),
+        b: pm(b, 'snatch'),
+        d: delta.snatch != null ? fmtDelta(delta.snatch) : '—',
+      },
+      {
+        metric: 'cleanJerk',
+        label: 'ПМ · толчок',
+        a: pm(a, 'cleanJerk'),
+        b: pm(b, 'cleanJerk'),
+        d: delta.cleanJerk != null ? fmtDelta(delta.cleanJerk) : '—',
+      },
+      {
+        metric: 'backSquat',
+        label: 'ПМ · присед',
+        a: pm(a, 'backSquat'),
+        b: pm(b, 'backSquat'),
+        d: delta.backSquat != null ? fmtDelta(delta.backSquat) : '—',
+      },
+      {
+        metric: 'deadlift',
+        label: 'ПМ · тяга',
+        a: pm(a, 'deadlift'),
+        b: pm(b, 'deadlift'),
+        d: delta.deadlift != null ? fmtDelta(delta.deadlift) : '—',
+      },
+    );
+  }
 
   return (
     <div data-ss="plans-library">
@@ -132,6 +246,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
           const summary = full ? formatSSPlanSummary(full) : '';
           const dateText = formatSavedAt(item.savedAt);
           const editing = editingId === item.id;
+          const picked = pickedIds.includes(item.id);
           return (
             <div
               key={item.id}
@@ -167,6 +282,23 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
               <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.4 }}>{item.autoName}</div>
               {summary && <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.4 }}>{summary}</div>}
               {dateText && <div style={{ fontSize: 11, color: TEXT_3 }}>Сохранён: {dateText}</div>}
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  data-ss="library-pick"
+                  aria-pressed={picked}
+                  onClick={() => togglePick(item)}
+                  style={{
+                    ...BTN_SMALL,
+                    minHeight: 44,
+                    ...(picked
+                      ? { border: `1px solid ${ACCENT}`, color: ACCENT, background: 'rgba(255,255,255,0.06)' }
+                      : { background: 'rgba(255,255,255,0.06)' }),
+                  }}
+                >
+                  {picked ? 'Убрать из сравнения' : 'В сравнение'}
+                </button>
+              </div>
               {editing ? (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                   <input
@@ -212,6 +344,105 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
             </div>
           );
         })}
+        {pickedIds.length > 0 && (
+          <div
+            data-ss="library-compare"
+            style={{
+              marginTop: 8,
+              padding: '10px 12px',
+              borderRadius: 12,
+              border: '0.5px solid rgba(84,84,88,0.34)',
+              background: 'rgba(58,58,60,0.30)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                gap: 6,
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.4 }}>
+                Сравнение планов: выбрано {pickedIds.length}/2
+              </div>
+              <button
+                type="button"
+                data-ss="library-compare-clear"
+                aria-label="Очистить выбор планов для сравнения"
+                onClick={clearPicked}
+                style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)' }}
+              >
+                Очистить выбор
+              </button>
+            </div>
+            {pickedIds.length < 2 && (
+              <div style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}>
+                Выберите второй план, чтобы сравнить недели, сеты, тоннаж, топ-вес и ПМ.
+              </div>
+            )}
+            {compareStatusText && (
+              <div
+                data-ss="library-compare-msg"
+                role="status"
+                style={{ fontSize: 12, fontWeight: 600, color: '#fff', lineHeight: 1.45 }}
+              >
+                {compareStatusText}
+              </div>
+            )}
+            {compareView && (
+              <div data-ss="library-compare-result" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.45 }}>
+                  A: {compareView.a.name} · B: {compareView.b.name}
+                </div>
+                <div style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}>
+                  Сравнение параметров, не рекомендация
+                </div>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'minmax(86px, 1.2fr) repeat(3, minmax(56px, 1fr))',
+                    gap: 6,
+                    fontSize: 11,
+                    color: TEXT_3,
+                    lineHeight: 1.4,
+                  }}
+                >
+                  <span>Показатель</span>
+                  <span>A</span>
+                  <span>B</span>
+                  <span>Δ (B−A)</span>
+                </div>
+                {compareRows.map((r) => (
+                  <div
+                    key={r.metric}
+                    data-ss="compare-row"
+                    data-metric={r.metric}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(86px, 1.2fr) repeat(3, minmax(56px, 1fr))',
+                      gap: 6,
+                      fontSize: 12,
+                      color: '#fff',
+                      lineHeight: 1.45,
+                      padding: '4px 0',
+                      borderTop: '0.5px solid rgba(255,255,255,0.08)',
+                    }}
+                  >
+                    <span>{r.label}</span>
+                    <span data-ss="compare-a">{r.a}</span>
+                    <span data-ss="compare-b">{r.b}</span>
+                    <span data-ss="compare-delta">{r.d}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </SectionCard>
     </div>
   );

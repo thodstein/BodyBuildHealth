@@ -10,10 +10,12 @@ import {
   formatExerciseInstruction,
   getExerciseInstructions,
   isKnownInstructionId,
+  listInstructionIds,
+  searchInstructionIds,
   type SSExerciseInstruction,
 } from '../../../engines/strength-sport/strength-sport-exercise-instructions.engine';
 import { evidenceTagText } from '../../../engines/strength-sport/strength-sport-evidence';
-import { SectionCard, Badge, InfoBanner, TEXT_3, CHIP, CHIP_ACTIVE, BTN_SMALL } from './StrengthUI';
+import { SectionCard, Badge, InfoBanner, TEXT_3, CHIP, CHIP_ACTIVE, BTN_SMALL, INPUT } from './StrengthUI';
 import { copyText } from './clipboard';
 
 export interface StrengthTechniqueCardProps {
@@ -28,6 +30,20 @@ interface PlanExerciseItem {
 }
 
 const MAX_PLAN_EXERCISES = 24;
+const TOTAL_INSTRUCTION_COUNT = listInstructionIds().length;
+const SEARCH_MIN_CHARS = 2;
+const PROFILE_FIELDS: Array<{
+  field: 'stretch' | 'peak' | 'mmc' | 'tempo' | 'order' | 'progression';
+  hook: string;
+  label: string;
+}> = [
+  { field: 'stretch', hook: 'technique-stretch', label: 'Растяжка/подготовка' },
+  { field: 'peak', hook: 'technique-peak', label: 'Пик движения' },
+  { field: 'mmc', hook: 'technique-mmc', label: 'Фокус (MMC)' },
+  { field: 'tempo', hook: 'technique-tempo', label: 'Темп' },
+  { field: 'order', hook: 'technique-order', label: 'Порядок' },
+  { field: 'progression', hook: 'technique-progression', label: 'Прогрессия' },
+];
 const LABEL_STYLE: React.CSSProperties = {
   fontSize: 11,
   fontWeight: 700,
@@ -80,10 +96,45 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
   const fixed = resolveFixedInstruction(exerciseId, exerciseName);
   const items = React.useMemo(() => collectPlanExercises(plan), [plan]);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [query, setQuery] = React.useState('');
   const [copyStatus, setCopyStatus] = React.useState<'ok' | 'fail' | null>(null);
 
-  const activeItem = items.find((it) => it.id === selectedId) || items[0] || null;
-  const instr = fixed || (activeItem ? resolvePlanInstruction(activeItem) : getExerciseInstructions('snatch'));
+  const trimmedQuery = query.trim();
+  const searchResults = React.useMemo(() => {
+    if (trimmedQuery.length < SEARCH_MIN_CHARS) return [];
+    return searchInstructionIds(trimmedQuery, { limit: 50 }).map((id) => ({
+      id,
+      name: getExerciseInstructions(id)?.name || id,
+    }));
+  }, [trimmedQuery]);
+
+  const searchStatusText =
+    trimmedQuery.length === 0
+      ? `Поиск по ${TOTAL_INSTRUCTION_COUNT} упражнениям`
+      : trimmedQuery.length < SEARCH_MIN_CHARS
+        ? 'Введите ещё символ — минимум 2 символа'
+        : searchResults.length === 0
+          ? 'Ничего не найдено — попробуйте другое название'
+          : `Найдено ${searchResults.length} из ${TOTAL_INSTRUCTION_COUNT}`;
+
+  const selectedPlanItem = selectedId ? items.find((it) => it.id === selectedId) || null : null;
+  const selectedInstruction = selectedId
+    ? selectedPlanItem
+      ? resolvePlanInstruction(selectedPlanItem)
+      : getExerciseInstructions(selectedId)
+    : null;
+  const activeItem = selectedPlanItem || items[0] || null;
+  // Явно выбранный из поиска id (даже вне плана) имеет приоритет над чипами плана.
+  const instr =
+    selectedInstruction ||
+    fixed ||
+    (activeItem ? resolvePlanInstruction(activeItem) : getExerciseInstructions('snatch'));
+  const activeExerciseId = instr?.exerciseId || activeItem?.id || '';
+  const profileRows = instr
+    ? PROFILE_FIELDS.map((f) => ({ hook: f.hook, label: f.label, value: String(instr[f.field] || '').trim() })).filter(
+        (row) => row.value.length > 0,
+      )
+    : [];
 
   React.useEffect(() => {
     setCopyStatus(null);
@@ -107,6 +158,58 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
         defaultOpen={false}
         summary={summary}
       >
+        <div data-ss="technique-search-wrap" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <input
+            type="search"
+            data-ss="technique-search"
+            aria-label="Поиск упражнения из 99"
+            placeholder="Поиск среди 99 упражнений…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            style={{ ...INPUT, minHeight: 44, fontSize: 15 }}
+          />
+          <div
+            data-ss="technique-search-status"
+            role="status"
+            aria-live="polite"
+            style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}
+          >
+            {searchStatusText}
+          </div>
+          {trimmedQuery.length >= SEARCH_MIN_CHARS && (
+            <div
+              data-ss="technique-search-results"
+              aria-label="Результаты поиска упражнений"
+              style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+            >
+              {searchResults.length > 0 && (
+                <div
+                  data-ss="technique-all-results"
+                  role="group"
+                  aria-label="Найденные упражнения"
+                  style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+                >
+                  {searchResults.map((r) => {
+                    const active = activeExerciseId === r.id;
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        data-ss="technique-result"
+                        data-ss-ex-id={r.id}
+                        aria-pressed={active}
+                        onClick={() => setSelectedId(r.id)}
+                        style={active ? CHIP_ACTIVE : CHIP}
+                      >
+                        {r.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
         {!fixed && items.length > 0 && (
           <div
             data-ss="technique-picker"
@@ -115,7 +218,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
             style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
           >
             {items.map((it) => {
-              const active = activeItem?.id === it.id;
+              const active = activeExerciseId === it.id;
               return (
                 <button
                   key={it.id}
@@ -172,6 +275,17 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
                 </div>
               ))}
             </div>
+
+            {profileRows.length > 0 && (
+              <div data-ss="technique-profile" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {profileRows.map((row) => (
+                  <div key={row.hook} data-ss={row.hook} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <div style={LABEL_STYLE}>{row.label}</div>
+                    <div style={{ fontSize: 13, color: '#fff', lineHeight: 1.45 }}>{row.value}</div>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {instr.alternatives.length > 0 && (
               <div data-ss="technique-alts" style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>

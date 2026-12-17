@@ -10,6 +10,10 @@ import {
   parseSsWizardDraft,
   serializeSsWizardDraft,
   buildSSReadinessChecks,
+  applySSReadinessFix,
+  SS_QUICK_STARTS,
+  buildSSQuickStartPatch,
+  quickStartNote,
 } from '../strength-sport-wizard-nav';
 
 describe('SS_STEPS / resolveSsOpenStep', () => {
@@ -257,5 +261,192 @@ describe('buildSSReadinessChecks — цикл, даты, контест', () => 
 
     const hasContest = buildSSReadinessChecks({ mode: 'strongman', hasContest: true }).find((c) => c.id === 'contest')!;
     expect(hasContest.status).toBe('ok');
+  });
+});
+
+describe('Волна 6: autofix готовности (applySSReadinessFix) и fix у warn-пунктов', () => {
+  it('fix есть только у warn-цикла (сброс цикла) и warn-дат (убрать дату пика); у ПМ/контеста — нет', () => {
+    const blocked = buildSSReadinessChecks({
+      mode: 'weightlifting',
+      workMax: {},
+      cycleId: 'ss-ta-bulgarian',
+      cycleBlocked: 'Болгарский daily-max — только advanced/enhanced',
+      startDate: '2027-02-08',
+      competitionDate: '2027-02-01',
+    });
+    const cycle = blocked.find((c) => c.id === 'cycle')!;
+    expect(cycle.status).toBe('warn');
+    expect(cycle.fix).toEqual({ id: 'clear_cycle', label: 'Сбросить цикл' });
+
+    const dates = blocked.find((c) => c.id === 'dates')!;
+    expect(dates.status).toBe('warn');
+    expect(dates.fix).toEqual({ id: 'clear_competition_date', label: 'Убрать дату пика' });
+
+    const workmax = blocked.find((c) => c.id === 'workmax')!;
+    expect(workmax.status).toBe('warn');
+    expect(workmax.fix).toBeUndefined();
+
+    const sm = buildSSReadinessChecks({ mode: 'strongman', hasContest: false });
+    const contest = sm.find((c) => c.id === 'contest')!;
+    expect(contest.status).toBe('warn');
+    expect(contest.fix).toBeUndefined();
+  });
+
+  it('ok-статусы (цикл не заблокирован / даты валидны / дата не задана) fix не получают', () => {
+    const okCycle = buildSSReadinessChecks({
+      mode: 'weightlifting',
+      cycleId: 'ss-ta-general-8',
+      cycleTitle: 'Общая база',
+    }).find((c) => c.id === 'cycle')!;
+    expect(okCycle.status).toBe('ok');
+    expect(okCycle.fix).toBeUndefined();
+
+    const okDates = buildSSReadinessChecks({
+      mode: 'weightlifting',
+      startDate: '2027-01-04',
+      competitionDate: '2027-03-01',
+    }).find((c) => c.id === 'dates')!;
+    expect(okDates.status).toBe('ok');
+    expect(okDates.fix).toBeUndefined();
+
+    const noDates = buildSSReadinessChecks({ mode: 'weightlifting' }).find((c) => c.id === 'dates')!;
+    expect(noDates.status).toBe('ok');
+    expect(noDates.fix).toBeUndefined();
+  });
+
+  it('applySSReadinessFix clear_cycle: ok с патчем и текстом; без цикла — ok:false без патча', () => {
+    const input = { mode: 'weightlifting' as const, cycleId: 'ss-ta-bulgarian' };
+    const frozen = JSON.stringify(input);
+    const res = applySSReadinessFix(input, 'clear_cycle');
+    expect(res).toEqual({ ok: true, patch: { cycleId: '' }, text: 'Цикл сброшен — будет параметрический план' });
+    expect(JSON.stringify(input)).toBe(frozen);
+    expect(applySSReadinessFix(input, 'clear_cycle')).toEqual(res);
+
+    for (const cycleId of ['', '   ', null, undefined]) {
+      expect(applySSReadinessFix({ mode: 'weightlifting', cycleId }, 'clear_cycle')).toEqual({
+        ok: false,
+        patch: {},
+        text: 'Цикл уже не выбран',
+      });
+    }
+  });
+
+  it('applySSReadinessFix clear_competition_date: ok при заданной дате; иначе ok:false', () => {
+    const input = { mode: 'weightlifting' as const, competitionDate: '2027-02-01' };
+    const res = applySSReadinessFix(input, 'clear_competition_date');
+    expect(res).toEqual({
+      ok: true,
+      patch: { competitionDate: '' },
+      text: 'Дата пика убрана — план без привязки к старту',
+    });
+    // Только competitionDate — ключа cycleId в патче нет.
+    expect(Object.keys(res.patch)).toEqual(['competitionDate']);
+    expect(input.competitionDate).toBe('2027-02-01');
+
+    for (const competitionDate of ['', '  ', null, undefined]) {
+      expect(applySSReadinessFix({ mode: 'weightlifting', competitionDate }, 'clear_competition_date')).toEqual({
+        ok: false,
+        patch: {},
+        text: 'Дата пика не задана',
+      });
+    }
+  });
+});
+
+describe('Волна 6: quick-start пресеты параметров (заготовки, не рекомендация)', () => {
+  it('SS_QUICK_STARTS: base и pro с метками и честными примечаниями', () => {
+    expect(SS_QUICK_STARTS.map((p) => p.id)).toEqual(['base', 'pro']);
+    const [base, pro] = SS_QUICK_STARTS;
+    expect(base.label).toBe('Базовый старт');
+    expect(base.note).toContain('не рекомендация');
+    expect(base.note).toContain('8 нед × 3 дн');
+    expect(pro.label).toBe('Силовой PRO');
+    expect(pro.note).toContain('не рекомендация');
+    expect(pro.note).toContain('12 нед × 4 дн');
+    expect(pro.note).toContain('DUP');
+  });
+
+  it('base: ТА, сила, новичок, 8×3, база первой, без цикла/волны, авто-делод', () => {
+    const p = buildSSQuickStartPatch('base');
+    expect(p).toMatchObject({
+      mode: 'weightlifting',
+      goal: 'strength',
+      level: 'beginner',
+      weeks: 8,
+      days: 3,
+      methodology: 'compound_first',
+      dupMode: 'off',
+      intensityTech: 'none',
+      volumeWaveScope: 'all',
+      waveMode: 'all',
+      volumeWavePct: 0,
+      waveByLift: { snatch: 0, cleanJerk: 0, squat: 0, pull: 0 },
+      autoDeload: true,
+      conditioningDay: false,
+      cycleId: '',
+    });
+  });
+
+  it('pro: 12×4, DUP тяж/лёгк, волна по лифтам ±10%, авто-делод, цикл не выбирается', () => {
+    const p = buildSSQuickStartPatch('pro');
+    expect(p).toMatchObject({
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 12,
+      days: 4,
+      methodology: 'compound_first',
+      dupMode: 'heavy_light',
+      intensityTech: 'none',
+      volumeWaveScope: 'all',
+      waveMode: 'byLift',
+      volumeWavePct: 10,
+      waveByLift: { snatch: 10, cleanJerk: 10, squat: 10, pull: 10 },
+      autoDeload: true,
+      conditioningDay: false,
+      cycleId: '',
+    });
+    expect('mode' in p).toBe(false);
+  });
+
+  it('пресеты не трогают ПМ/даты/пол/возраст/травмы/оборудование/контест/время сессий', () => {
+    const forbidden = [
+      'workMax',
+      'competitionDate',
+      'startDate',
+      'meet2Date',
+      'meet3Date',
+      'sex',
+      'bodyweight',
+      'age',
+      'injuries',
+      'equipment',
+      'mobility',
+      'contest',
+      'sessionTime',
+      'weightCutKg',
+    ];
+    for (const p of SS_QUICK_STARTS) {
+      for (const k of forbidden) expect(Object.prototype.hasOwnProperty.call(p.patch, k)).toBe(false);
+    }
+  });
+
+  it('buildSSQuickStartPatch возвращает глубокую копию: мутация результата не меняет пресет и следующий вызов', () => {
+    const a = buildSSQuickStartPatch('pro');
+    const preset = SS_QUICK_STARTS.find((p) => p.id === 'pro')!;
+    expect(a).not.toBe(preset.patch);
+    expect(a.waveByLift).not.toBe(preset.patch.waveByLift);
+    a.weeks = 99;
+    if (a.waveByLift) a.waveByLift.snatch = 99;
+    expect(preset.patch.weeks).toBe(12);
+    expect(preset.patch.waveByLift!.snatch).toBe(10);
+    const b = buildSSQuickStartPatch('pro');
+    expect(b.weeks).toBe(12);
+    expect(b.waveByLift!.snatch).toBe(10);
+  });
+
+  it('quickStartNote отдаёт примечание с дисклеймером; неизвестный id → пустая строка', () => {
+    expect(quickStartNote('base')).toContain('не рекомендация');
+    expect(quickStartNote('pro')).toContain('не рекомендация');
+    expect(quickStartNote('nope' as any)).toBe('');
   });
 });

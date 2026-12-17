@@ -7,16 +7,6 @@ import React from 'react';
 import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
 import type { OutsideLoad } from '../../../engines/outside-load.engine';
 import { buildStrengthSportReport } from '../../../engines/strength-sport/strength-sport-finalize.engine';
-import {
-  buildStrengthPrintHtml,
-  buildStrengthTelegramUrl,
-  shareStrengthDigest,
-  buildStrengthDigestWithHash,
-  downloadStrengthIcs,
-  downloadStrengthCsv,
-  downloadStrengthXlsx,
-} from '../../../engines/strength-sport/strength-sport-export';
-import { copyOrShareText, printHtmlApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { copyText } from './clipboard';
 import {
   buildWLMeetPlan,
@@ -53,6 +43,24 @@ import { activeSeasonBlockForDate } from '../../../engines/strength-sport/streng
 import { exerciseWhy } from '../../../engines/strength-sport/strength-sport-exercise-why';
 import { taMethodologyRows } from '../../../engines/strength-sport/strength-sport-ta-methodology';
 import {
+  buildWeekProgress,
+  canRedoPlanHistory,
+  canUndoPlanHistory,
+  clonePlanSnapshot,
+  comparePlanWeeks,
+  createPlanHistory,
+  planStartDateIso,
+  recordPlanHistory,
+  redoPlanHistory,
+  shiftPlanDates,
+  undoPlanHistory,
+  type SSPlanHistory,
+} from '../../../engines/strength-sport/strength-sport-plan-history.engine';
+import {
+  loadSessionLog,
+  type SSessionSetLog,
+} from '../../../engines/strength-sport/strength-sport-session-runner.engine';
+import {
   BTN,
   BTN_PRIMARY,
   BTN_SMALL,
@@ -73,13 +81,14 @@ import {
   Highlight,
   HighlightStrong,
   ChipToggle,
-  Divider,
+  StrengthPopupSelect,
 } from './StrengthUI';
 import { StrengthGantt, StrengthHeatmap, EventCard } from './StrengthUI';
 import { MODE_RU, LEVEL_RU, PHASE_RU, ruLabel } from './StrengthUI';
 import { SmEventPlanCard } from './SmEventPlanCard';
 import { StrengthSessionRunner } from './StrengthSessionRunner';
 import { StrengthMeetDay } from './StrengthMeetDay';
+import { StrengthExportActions } from './StrengthExportActions';
 import { StrengthTrendsCard } from './StrengthTrendsCard';
 import { StrengthCueLibraryCard } from './StrengthCueLibraryCard';
 import { StrengthCalendarCard } from './StrengthCalendarCard';
@@ -103,6 +112,34 @@ const SESSION_TAG_RU: Record<string, string> = {
   mock_meet: 'Mock-старт',
 };
 const sessionTagRu = (t: string) => SESSION_TAG_RU[t] || t;
+
+/** Волна 6: подпись фазы/типа недели для таблицы сравнения. */
+function weekComparePhaseLabel(row: { phase: string; deload: boolean; taper: boolean }): string {
+  const base = ruLabel(PHASE_RU, row.phase) || '—';
+  const extras: string[] = [];
+  if (row.deload) extras.push('разгрузка');
+  if (row.taper) extras.push('тапер');
+  return extras.length ? `${base} · ${extras.join(' · ')}` : base;
+}
+
+function signedDelta(n: number): string {
+  const v = Math.round((Number(n) || 0) * 10) / 10;
+  return `${v > 0 ? '+' : ''}${v}`;
+}
+
+const compareRowStyle: React.CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: '1.3fr 1fr 1fr 0.9fr',
+  gap: 6,
+  alignItems: 'center',
+  fontSize: 11.5,
+  color: TEXT_2,
+  background: 'rgba(255,255,255,0.04)',
+  border: '0.5px solid rgba(255,255,255,0.08)',
+  borderRadius: 8,
+  padding: '8px 10px',
+  fontVariantNumeric: 'tabular-nums',
+};
 
 /**
  * Фактический список placeholder-ПМ по упражнениям недель; без недель —
@@ -156,6 +193,8 @@ type Props = {
   onMoveEx: (wkIdx: number, day: number, exId: string, dir: -1 | 1) => void;
   /** P1-8: замена упражнения — новый план (вход не мутирован) сохраняется как правка. */
   onReplaceExercise?: (next: StrengthSportPlan) => boolean | void;
+  /** Волна 6: применить целый план (undo/redo, сдвиг дат); иначе fallback на onReplaceExercise. */
+  onUpdatePlan?: (next: StrengthSportPlan) => boolean | void;
   onMedleyChange: (id: string, patch: { distanceM?: number; timeCapS?: number }) => void;
   annual: any;
   onAnnualChange: (ann: any) => void;
@@ -186,11 +225,12 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   outsideMetrics,
   expandedWeek,
   onToggleWeek,
-  onUpdateEx,
-  onUpdateSet,
-  onMoveEx,
+  onUpdateEx: onUpdateExProp,
+  onUpdateSet: onUpdateSetProp,
+  onMoveEx: onMoveExProp,
   onReplaceExercise,
-  onMedleyChange,
+  onUpdatePlan,
+  onMedleyChange: onMedleyChangeProp,
   annual,
   onAnnualChange,
   annualCycleSel,
@@ -220,6 +260,156 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
     msgTimerRef.current = setTimeout(() => setMsg?.(''), ms);
   };
+  /** Волна 6: история правок плана (undo/redo), сдвиг дат, прогресс недель, сравнение. */
+  const [history, setHistoryState] = React.useState<SSPlanHistory>(() => createPlanHistory());
+  const historyRef = React.useRef<SSPlanHistory>(history);
+  const setHistory = (next: SSPlanHistory) => {
+    historyRef.current = next;
+    setHistoryState(next);
+  };
+  const [historyMsg, setHistoryMsg] = React.useState('');
+  const pendingBeforeRef = React.useRef<StrengthSportPlan | null>(null);
+  const lastPlanRef = React.useRef<StrengthSportPlan>(plan);
+  const lastPlanIdRef = React.useRef<string>(plan.id);
+
+  React.useEffect(() => {
+    if (lastPlanIdRef.current !== plan.id) {
+      lastPlanIdRef.current = plan.id;
+      lastPlanRef.current = plan;
+      pendingBeforeRef.current = null;
+      const reset = createPlanHistory();
+      historyRef.current = reset;
+      setHistoryState(reset);
+      setHistoryMsg('');
+      return;
+    }
+    const before = pendingBeforeRef.current;
+    pendingBeforeRef.current = null;
+    if (before && lastPlanRef.current !== plan && JSON.stringify(before) !== JSON.stringify(plan)) {
+      const nextHist = recordPlanHistory(historyRef.current, before);
+      historyRef.current = nextHist;
+      setHistoryState(nextHist);
+    }
+    lastPlanRef.current = plan;
+  }, [plan]);
+
+  const rememberBeforeEdit = () => {
+    pendingBeforeRef.current = clonePlanSnapshot(plan);
+  };
+
+  const commitWholePlan = (next: StrengthSportPlan): boolean => {
+    let res: boolean | void = false;
+    if (onUpdatePlan) res = onUpdatePlan(next);
+    else if (onReplaceExercise) res = onReplaceExercise(next);
+    else res = false;
+    return res !== false;
+  };
+
+  const handleUndo = () => {
+    const res = undoPlanHistory(historyRef.current, plan);
+    if (!res.plan) return;
+    pendingBeforeRef.current = null;
+    const ok = commitWholePlan(res.plan);
+    if (!ok) {
+      doMsg('⚠ Правка не сохранена', 2400);
+      setHistoryMsg('⚠ Правка не сохранена');
+      return;
+    }
+    setHistory(res.state);
+    doMsg('↶ Правка отменена', 1800);
+    setHistoryMsg('↶ Правка отменена');
+  };
+
+  const handleRedo = () => {
+    const res = redoPlanHistory(historyRef.current, plan);
+    if (!res.plan) return;
+    pendingBeforeRef.current = null;
+    const ok = commitWholePlan(res.plan);
+    if (!ok) {
+      doMsg('⚠ Правка не сохранена', 2400);
+      setHistoryMsg('⚠ Правка не сохранена');
+      return;
+    }
+    setHistory(res.state);
+    doMsg('↷ Правка повторена', 1800);
+    setHistoryMsg('↷ Правка повторена');
+  };
+
+  const handleShiftDates = (days: number) => {
+    const next = shiftPlanDates(plan, days);
+    if (!next) {
+      doMsg('⚠ Дата старта не задана или некорректна', 2200);
+      return;
+    }
+    rememberBeforeEdit();
+    const ok = commitWholePlan(next);
+    if (!ok) {
+      pendingBeforeRef.current = null;
+      doMsg('⚠ Правка не сохранена', 2400);
+      return;
+    }
+    doMsg(`Даты сдвинуты: старт ${planStartDateIso(next) || '—'}`, 2400);
+  };
+
+  const onUpdateEx: Props['onUpdateEx'] = (wkIdx, day, exId, patch) => {
+    rememberBeforeEdit();
+    onUpdateExProp(wkIdx, day, exId, patch);
+  };
+  const onUpdateSet: Props['onUpdateSet'] = (wkIdx, day, exId, setIdx, patch) => {
+    rememberBeforeEdit();
+    onUpdateSetProp(wkIdx, day, exId, setIdx, patch);
+  };
+  const onMoveEx: Props['onMoveEx'] = (wkIdx, day, exId, dir) => {
+    rememberBeforeEdit();
+    onMoveExProp(wkIdx, day, exId, dir);
+  };
+  const onMedleyChange: Props['onMedleyChange'] = (id, patch) => {
+    rememberBeforeEdit();
+    onMedleyChangeProp(id, patch);
+  };
+
+  const canUndoHistory = canUndoPlanHistory(history);
+  const canRedoHistory = canRedoPlanHistory(history);
+  // Волна 6 (fix ревью): журнал сессий пишется раннером в localStorage — тик
+  // перечитывает его после onLogChange, иначе полосы прогресса остаются старыми.
+  const [logTick, setLogTick] = React.useState(0);
+
+  const sessionLogs = React.useMemo<SSessionSetLog[]>(() => {
+    try {
+      return loadSessionLog();
+    } catch {
+      return [];
+    }
+  }, [plan, logTick]);
+  const weekProgress = React.useMemo(() => buildWeekProgress(plan, sessionLogs), [plan, sessionLogs]);
+  const progressByWeek = React.useMemo(() => {
+    const map = new Map<number, ReturnType<typeof buildWeekProgress>[number]>();
+    for (const p of weekProgress) map.set(p.week, p);
+    return map;
+  }, [weekProgress]);
+
+  const weekOptions = React.useMemo(
+    () =>
+      plan.weeksData.map((w) => ({
+        id: String(w.week),
+        label: `Неделя ${w.week}`,
+        desc: `${ruLabel(PHASE_RU, w.phase)}${w.deload ? ' · разгрузка' : ''}${(w as any).taper ? ' · тапер' : ''}`,
+      })),
+    [plan.weeksData],
+  );
+  const [cmpWeekA, setCmpWeekA] = React.useState<string | null>(null);
+  const [cmpWeekB, setCmpWeekB] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    setCmpWeekA(null);
+    setCmpWeekB(null);
+  }, [plan.id]);
+  const weekIds = plan.weeksData.map((w) => String(w.week));
+  const compareA = cmpWeekA && weekIds.includes(cmpWeekA) ? cmpWeekA : (weekIds[0] ?? '');
+  const compareB = cmpWeekB && weekIds.includes(cmpWeekB) ? cmpWeekB : (weekIds[weekIds.length - 1] ?? '');
+  const weekCompare = React.useMemo(
+    () => comparePlanWeeks(plan, Number(compareA), Number(compareB)),
+    [plan, compareA, compareB],
+  );
   /** Раскрытие дней/упражнений — как в ББ-плане: по умолчанию всё открыто. */
   const [collapsedDays, setCollapsedDays] = React.useState<Set<string>>(new Set());
   const [collapsedEx, setCollapsedEx] = React.useState<Set<string>>(new Set());
@@ -245,8 +435,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   const applyExerciseReplace = (week: number, day: number, exId: string, alt: ExerciseAlternative) => {
     const res = replaceExerciseInPlan(plan, { week, day, exerciseId: exId }, alt);
     if (res.ok && res.plan) {
-      const saved = onReplaceExercise?.(res.plan);
-      if (saved === false) {
+      rememberBeforeEdit();
+      const saved = commitWholePlan(res.plan);
+      if (!saved) {
+        pendingBeforeRef.current = null;
         doMsg('⚠ Замена не сохранена (квота)', 2400);
       } else {
         doMsg(`Заменено на «${alt.name}»${res.warnings.length ? ' · ' + res.warnings.join('; ') : ''}`, 2400);
@@ -316,6 +508,43 @@ export const StrengthSportPlanView: React.FC<Props> = ({
         subtitle={`${ruLabel(MODE_RU, plan.mode)} · ${ruLabel(PHASE_RU, plan.weeksData[0]?.phase || 'accumulation')} · ${plan.weeks} нед`}
         accent
       >
+        <div data-ss="plan-history" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <button
+            type="button"
+            data-ss="plan-undo"
+            aria-label="Отменить правку"
+            disabled={!canUndoHistory}
+            onClick={handleUndo}
+            style={{
+              ...BTN_SMALL,
+              minHeight: 44,
+              opacity: canUndoHistory ? 1 : 0.45,
+              cursor: canUndoHistory ? 'pointer' : 'not-allowed',
+            }}
+          >
+            ↶ Отменить правку
+          </button>
+          <button
+            type="button"
+            data-ss="plan-redo"
+            aria-label="Повторить правку"
+            disabled={!canRedoHistory}
+            onClick={handleRedo}
+            style={{
+              ...BTN_SMALL,
+              minHeight: 44,
+              opacity: canRedoHistory ? 1 : 0.45,
+              cursor: canRedoHistory ? 'pointer' : 'not-allowed',
+            }}
+          >
+            ↷ Повторить
+          </button>
+          {historyMsg && (
+            <span data-ss="history-msg" role="status" style={{ fontSize: 11.5, color: TEXT_2 }}>
+              {historyMsg}
+            </span>
+          )}
+        </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px,1fr))', gap: 10 }}>
           <StatTile label="Недель" value={String(plan.weeks)} color={modeColor} sub={plan.patternId} icon="📅" />
           <StatTile
@@ -362,6 +591,31 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               Фокус {plan.inputSnapshot.focus}
             </Badge>
           )}
+        </div>
+        <div data-ss="date-shift" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span data-ss="date-shift-start" style={{ fontSize: 12, fontWeight: 700, color: TEXT_2 }}>
+            Старт: {planStartDateIso(plan) ?? '—'}
+          </span>
+          {[
+            { days: -1, key: 'shift-minus-day', label: '−1д', aria: 'Сдвинуть старт на −1 день' },
+            { days: 1, key: 'shift-plus-day', label: '+1д', aria: 'Сдвинуть старт на +1 день' },
+            { days: -7, key: 'shift-minus-week', label: '−1н', aria: 'Сдвинуть старт на −1 неделю' },
+            { days: 7, key: 'shift-plus-week', label: '+1н', aria: 'Сдвинуть старт на +1 неделю' },
+          ].map((b) => (
+            <button
+              key={b.key}
+              type="button"
+              data-ss={b.key}
+              aria-label={b.aria}
+              onClick={() => handleShiftDates(b.days)}
+              style={{ ...BTN_SMALL, minHeight: 44, minWidth: 44, padding: '8px 10px' }}
+            >
+              {b.label}
+            </button>
+          ))}
+          <span style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.4, width: '100%' }}>
+            Сдвиг календаря текущего плана; дата старта мастера — по понедельникам.
+          </span>
         </div>
         <div
           style={{
@@ -975,6 +1229,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       {plan.weeksData.map((wk) => {
         const isOpen = expandedWeek === wk.week - 1;
         const tone = wk.deload ? '#f59e0b' : (wk as any).taper ? '#60a5fa' : '#30d158';
+        const prog = progressByWeek.get(wk.week);
         const tonnage = Math.round(
           wk.sessions.reduce(
             (a, s) => a + s.exercises.reduce((x, e) => x + e.workSets.reduce((q, w) => q + w.weight * w.reps, 0), 0),
@@ -1135,6 +1390,40 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 ▼
               </span>
             </button>
+            {prog && (
+              <div
+                data-ss="week-progress"
+                data-week={wk.week}
+                style={{ padding: '8px 16px 0', display: 'flex', flexDirection: 'column', gap: 4 }}
+              >
+                <div
+                  role="progressbar"
+                  aria-label={`Выполнение недели ${wk.week}`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={prog.donePct}
+                  style={{
+                    height: 8,
+                    background: 'rgba(255,255,255,0.08)',
+                    borderRadius: 999,
+                    overflow: 'hidden',
+                  }}
+                >
+                  <div
+                    style={{
+                      height: 8,
+                      width: `${prog.donePct}%`,
+                      background: tone,
+                      borderRadius: 999,
+                    }}
+                  />
+                </div>
+                <div style={{ fontSize: 11, color: TEXT_3, fontVariantNumeric: 'tabular-nums' }}>
+                  Выполнено {prog.doneSets}/{prog.plannedSets} сетов · {prog.donePct}%
+                  {prog.doneSets > 0 ? ` · сделано ${prog.madeSets}` : ''}
+                </div>
+              </div>
+            )}
             {!isOpen && (
               <div style={{ padding: '0 12px 12px', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {wk.sessions.map((s) => (
@@ -1571,7 +1860,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         type="number"
                                         value={ex.rir}
                                         onChange={(e) =>
-                                          onUpdateEx(wk.week - 1, sess.day, ex.id, { rir: Number(e.target.value) || 0 })
+                                          onUpdateEx(wk.week - 1, sess.day, ex.id, {
+                                            rir: Number(e.target.value) || 0,
+                                          })
                                         }
                                         style={{
                                           ...INPUT,
@@ -1904,6 +2195,86 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           </div>
         );
       })}
+
+      <div data-ss="weeks-compare">
+        <SectionCard
+          icon="⚖️"
+          title="Сравнение недель"
+          subtitle="Сеты · тоннаж · топ-вес по workSets"
+          collapsible
+          defaultOpen
+          summary={
+            plan.weeksData.length >= 2
+              ? `Неделя ${compareA} vs ${compareB} · Δ сеты ${weekCompare.deltas ? signedDelta(weekCompare.deltas.sets) : '—'}`
+              : 'Нужно минимум 2 недели'
+          }
+        >
+          {plan.weeksData.length < 2 || !weekCompare.a || !weekCompare.b || !weekCompare.deltas ? (
+            <div style={{ fontSize: 12.5, color: TEXT_2, lineHeight: 1.5 }}>Нужно минимум 2 недели</div>
+          ) : (
+            <>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <StrengthPopupSelect
+                  label="Неделя A"
+                  value={compareA}
+                  options={weekOptions}
+                  onChange={(v) => setCmpWeekA(v)}
+                />
+                <StrengthPopupSelect
+                  label="Неделя B"
+                  value={compareB}
+                  options={weekOptions}
+                  onChange={(v) => setCmpWeekB(v)}
+                />
+              </div>
+              <div
+                data-ss="weeks-compare-result"
+                style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}
+              >
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1.3fr 1fr 1fr 0.9fr',
+                    gap: 6,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: TEXT_3,
+                  }}
+                >
+                  <span>Метрика</span>
+                  <span>Неделя A · {weekCompare.a.week}</span>
+                  <span>Неделя B · {weekCompare.b.week}</span>
+                  <span>Δ (B−A)</span>
+                </div>
+                <div data-ss="compare-row" data-metric="phase" style={compareRowStyle}>
+                  <span style={{ color: TEXT_3 }}>Фаза/тип</span>
+                  <span>{weekComparePhaseLabel(weekCompare.a)}</span>
+                  <span>{weekComparePhaseLabel(weekCompare.b)}</span>
+                  <span>—</span>
+                </div>
+                <div data-ss="compare-row" data-metric="sets" style={compareRowStyle}>
+                  <span style={{ color: TEXT_3 }}>Сеты</span>
+                  <span>{weekCompare.a.sets}</span>
+                  <span>{weekCompare.b.sets}</span>
+                  <span>{signedDelta(weekCompare.deltas.sets)}</span>
+                </div>
+                <div data-ss="compare-row" data-metric="tonnage" style={compareRowStyle}>
+                  <span style={{ color: TEXT_3 }}>Тоннаж, кг</span>
+                  <span>{weekCompare.a.tonnageKg} кг</span>
+                  <span>{weekCompare.b.tonnageKg} кг</span>
+                  <span>{signedDelta(weekCompare.deltas.tonnageKg)} кг</span>
+                </div>
+                <div data-ss="compare-row" data-metric="topWeight" style={compareRowStyle}>
+                  <span style={{ color: TEXT_3 }}>Топ вес, кг</span>
+                  <span>{weekCompare.a.topWeightKg} кг</span>
+                  <span>{weekCompare.b.topWeightKg} кг</span>
+                  <span>{signedDelta(weekCompare.deltas.topWeightKg)} кг</span>
+                </div>
+              </div>
+            </>
+          )}
+        </SectionCard>
+      </div>
 
       {annual && (
         <>
@@ -2253,7 +2624,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
         <StrengthSessionRunner
           plan={plan}
           onClose={() => setRunnerOpen(false)}
-          onLogChange={() => doMsg('Сет записан в дневник сессии')}
+          onLogChange={() => {
+            setLogTick((t) => t + 1);
+            doMsg('Сет записан в дневник сессии');
+          }}
         />
       )}
       {meetOpen && <StrengthMeetDay plan={plan} onClose={() => setMeetOpen(false)} />}
@@ -2279,54 +2653,23 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               </ChipToggle>
             </div>
           )}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))', gap: 10 }}>
-            <button
-              onClick={async () => {
-                const txt = buildStrengthSportReport(plan);
-                const ok = await copyText(txt);
-                doMsg(ok ? 'Скопировано' : '⚠ Не удалось скопировать', 2200);
-              }}
-              style={BTN}
-            >
-              ⎙ Копировать
-            </button>
-            <button
-              onClick={async () => {
-                if (demoBlocked) {
-                  doMsg('⚠ Подтвердите демо-веса — план на placeholder-базе', 2400);
-                  return;
-                }
-                const html = buildStrengthPrintHtml(plan);
-                const out = await printHtmlApk(
-                  html,
-                  `strength-plan-${plan.id}.html`,
-                  buildStrengthDigestWithHash(plan),
-                );
-                doMsg(
-                  out === 'failed'
-                    ? '⚠ Не удалось напечатать план'
-                    : out === 'saved'
-                      ? '🖨 Печать готова'
-                      : shareOutcomeLabel(out),
-                  2400,
-                );
-              }}
-              disabled={demoBlocked}
-              title={demoBlocked ? 'Подтвердите демо-веса' : undefined}
-              style={{ ...BTN, opacity: demoBlocked ? 0.45 : 1, cursor: demoBlocked ? 'not-allowed' : 'pointer' }}
-            >
-              🖨 Печать
-            </button>
-            <button
-              onClick={async () => {
-                const d = shareStrengthDigest(plan);
-                const ok = await copyText(d);
-                doMsg(ok ? 'Скопировано' : '⚠ Не удалось скопировать', 2200);
-              }}
-              style={BTN}
-            >
-              📋 Дайджест
-            </button>
+          {/* Общие 7 действий (buildStrengthSportReport, buildStrengthPrintHtml/printHtmlApk,
+              shareStrengthDigest, copyOrShareText, CSV/XLSX/ICS) — в StrengthExportActions. */}
+          <StrengthExportActions
+            plan={plan}
+            msg={msg}
+            setMsg={setMsg}
+            demoBlocked={demoBlocked}
+            onDemoBlocked={() => doMsg('⚠ Подтвердите демо-веса — план на placeholder-базе', 2400)}
+          />
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))',
+              gap: 10,
+              marginTop: 10,
+            }}
+          >
             <button type="button" disabled={!plan} onClick={() => setRunnerOpen((v) => !v)} style={BTN}>
               🏋 Тренировка
             </button>
@@ -2337,65 +2680,6 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             )}
             <button
               type="button"
-              onClick={async () => {
-                try {
-                  const o = await copyOrShareText(buildStrengthTelegramUrl(plan), 'Telegram');
-                  doMsg(
-                    o === 'failed'
-                      ? '⚠ Не удалось поделиться ссылкой'
-                      : o === 'shared'
-                        ? 'Ссылка отправлена'
-                        : 'Ссылка скопирована — вставьте в Telegram',
-                    2800,
-                  );
-                } catch {
-                  doMsg('⚠ Не удалось поделиться ссылкой', 2400);
-                }
-              }}
-              style={BTN}
-            >
-              ✈ Telegram
-            </button>
-          </div>
-          <Divider />
-          <GroupHeading icon="📊" text="Файлы" desc="CSV / XLSX для Excel · ICS для календаря" />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))', gap: 10 }}>
-            <button
-              onClick={async () => {
-                const ok = await downloadStrengthCsv(plan);
-                doMsg(ok ? 'CSV сохранён' : '⚠ CSV не сохранён', 2200);
-              }}
-              style={BTN}
-            >
-              📊 CSV
-            </button>
-            <button
-              onClick={async () => {
-                const kind = await downloadStrengthXlsx(plan);
-                doMsg(
-                  kind === 'xlsx' ? 'XLSX сохранён' : kind === 'xls' ? 'XLS сохранён (HTML)' : '⚠ XLSX/XLS не сохранён',
-                  2400,
-                );
-              }}
-              style={{
-                ...BTN,
-                background: 'rgba(48,209,88,0.12)',
-                color: '#30d158',
-                border: '0.5px solid rgba(48,209,88,0.20)',
-              }}
-            >
-              📗 XLSX
-            </button>
-            <button
-              onClick={async () => {
-                const ok = await downloadStrengthIcs(plan, (plan as any).inputSnapshot?.startDate);
-                doMsg(ok ? 'ICS сохранён' : '⚠ ICS не сохранён', 2200);
-              }}
-              style={BTN}
-            >
-              📅 План .ics
-            </button>
-            <button
               onClick={() => {
                 if (demoBlocked) {
                   doMsg('⚠ Подтвердите демо-веса — план на placeholder-базе', 2400);
