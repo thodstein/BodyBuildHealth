@@ -3243,6 +3243,40 @@ const SessionListInner: React.FC<{
                     />
                     <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>⏱ мин</span>
                   </div>
+                  {/* DUP/PRO: переопределение фазы и характера сессии (экспорт/CSV/DUP читают эти поля). */}
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <EditorPopupSelect
+                      value={s.phaseOverride ?? ''}
+                      options={[
+                        { id: '', label: 'Фаза: как в неделе' },
+                        { id: 'accumulation', label: 'Накопление' },
+                        { id: 'intensification', label: 'Интенсификация' },
+                        { id: 'deload', label: 'Делод' },
+                        { id: 'peaking', label: 'Пик' },
+                      ]}
+                      onChange={(v) =>
+                        updateSession(si, {
+                          phaseOverride: v
+                            ? (v as 'accumulation' | 'intensification' | 'deload' | 'peaking')
+                            : undefined,
+                        })
+                      }
+                      title="Фаза сессии (override)"
+                      ariaLabel={`Фаза сессии ${si + 1}`}
+                    />
+                    <EditorPopupSelect
+                      value={s.character ?? ''}
+                      options={[
+                        { id: '', label: 'Характер: авто' },
+                        { id: 'тяж', label: 'Тяжёлый' },
+                        { id: 'памп', label: 'Памп' },
+                        { id: 'лёг', label: 'Лёгкий' },
+                      ]}
+                      onChange={(v) => updateSession(si, { character: v ? (v as 'тяж' | 'памп' | 'лёг') : null })}
+                      title="Характер сессии (DUP)"
+                      ariaLabel={`Характер сессии ${si + 1}`}
+                    />
+                  </div>
                 </>
               )}
               {/* PRO: VolumeMiniBar — показываем только проблемные (cur < MEV синий / >=MAV жёлтый/красный), иначе скрываем шум */}
@@ -5038,6 +5072,13 @@ const BlockList: React.FC<{
               value={b.note || ''}
               onChange={(e) => updateBlock(bi, { note: e.target.value })}
               placeholder="💬 Комментарий к упражнению (техника, цель, примечания)"
+            />
+            <input
+              style={{ ...IN, padding: '6px 10px', fontSize: 10.5, flex: '1 1 140px', minWidth: 110, minHeight: 44 }}
+              value={b.technique || ''}
+              onChange={(e) => updateBlock(bi, { technique: e.target.value || undefined })}
+              placeholder="🎯 Техника (cue): пауза, наклон, хват"
+              aria-label="Техника блока (cue)"
             />
             {b.rationale && (
               <span

@@ -270,7 +270,8 @@ const BB_META_VOLUME_OPTS = [
   { id: 'mav', label: 'MAV — оптимум' },
   { id: 'mrv', label: 'MRV — максимум' },
 ];
-/** Техники интенсивности из BB-авто (без 'none': пустое значение = авто-подбор движком). */
+/** Техники интенсивности из BB-авто. Пустое значение = авто-подбор движком;
+ *  явный `none` («Без техники») — осознанный запрет техник (как в INTENSITY_TECHNIQUES). */
 const BB_META_INTENSITY_OPTS = [
   { id: '', label: '🤖 Авто' },
   ...(
@@ -282,6 +283,7 @@ const BB_META_INTENSITY_OPTS = [
       'mechanical_drop',
       'negative',
       'twenty_ones',
+      'none',
     ] as IntensityTechnique[]
   ).map((id) => ({ id, label: INTENSITY_TECHNIQUES[id].label })),
 ];

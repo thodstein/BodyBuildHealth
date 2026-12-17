@@ -173,7 +173,7 @@ describe('ProgramEditor: ББ-параметры в шаге «Параметр�
     expect(options.some((t) => t.includes('Rest-pause'))).toBe(true);
     expect(options.some((t) => t.includes('Drop-set'))).toBe(true);
     expect(options.some((t) => t.includes('Myo-reps'))).toBe(true);
-    expect(options.some((t) => t.includes('Без техники'))).toBe(false);
+    expect(options.some((t) => t.includes('Без техники'))).toBe(true);
     fireEvent.click(screen.getByRole('option', { name: /Drop-set/ }));
     await waitFor(() => expect(getProgram().meta.intensityTechnique).toBe('drop_set'));
     expect(screen.getByLabelText('Интенсивность').textContent).toContain('Drop-set');
@@ -185,6 +185,17 @@ describe('ProgramEditor: ББ-параметры в шаге «Параметр�
     await waitFor(() => expect(getProgram().meta.intensityTechnique).toBeUndefined());
     expect(getProgram().meta.title).toBe(title);
     expect(screen.getByLabelText('Интенсивность').textContent).toContain('Авто');
+  });
+
+  it('интенсивность: явный none («Без техники») сохраняется в meta', async () => {
+    const program = makeProgram('bb');
+    setStep(program, 'params');
+    const { getProgram } = renderEditor(program);
+
+    fireEvent.click(screen.getByLabelText('Интенсивность'));
+    fireEvent.click(screen.getByRole('option', { name: /Без техники/ }));
+    await waitFor(() => expect(getProgram().meta.intensityTechnique).toBe('none'));
+    expect(screen.getByLabelText('Интенсивность').textContent).toContain('Без техники');
   });
 
   it('шапка показывает выбранную интенсивность (🔥 label)', () => {

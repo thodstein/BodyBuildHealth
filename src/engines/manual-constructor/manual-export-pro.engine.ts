@@ -339,6 +339,8 @@ const OPTIONAL_EXPORT_COLUMNS: ExportColumn[] = [
   { key: 'sessionFocus', header: 'Фокус дня', width: 14 },
   { key: 'blockTechnique', header: 'Техника блока', width: 14 },
   { key: 'taperApplied', header: 'Тапер применён', width: 10 },
+  { key: 'sessionPhase', header: 'Фаза сессии', width: 14 },
+  { key: 'sessionCharacter', header: 'Характер сессии', width: 10 },
 ];
 
 type TableRow = Record<string, string | number>;
@@ -391,6 +393,8 @@ function bbTableRows(weeks: UserWeek[]): TableRow[] {
             warmupActivator: b.warmupActivator === true ? 'да' : '',
             sessionFocus: typeof s.focus === 'string' && s.focus.trim() ? s.focus.trim() : '',
             blockTechnique: typeof b.technique === 'string' && b.technique.trim() ? b.technique.trim() : '',
+            sessionPhase: typeof s.phaseOverride === 'string' ? s.phaseOverride : '',
+            sessionCharacter: typeof s.character === 'string' ? s.character : '',
           });
         }
       }
@@ -441,6 +445,8 @@ function plTableRows(weeks: PLWeek[], opts?: { week?: number }): TableRow[] {
             isBodyweight: '',
             sessionFocus: '',
             blockTechnique: '',
+            sessionPhase: '',
+            sessionCharacter: '',
           });
         }
       }

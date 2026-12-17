@@ -110,7 +110,9 @@ type ColKey =
   | 'bodyweight'
   | 'warmupActivator'
   | 'sessionFocus'
-  | 'blockTechnique';
+  | 'blockTechnique'
+  | 'sessionPhase'
+  | 'sessionCharacter';
 
 const HEADER_ALIASES: Record<string, ColKey> = {
   неделя: 'week',
@@ -171,6 +173,14 @@ const HEADER_ALIASES: Record<string, ColKey> = {
   'technique block': 'blockTechnique',
   'technique cue': 'blockTechnique',
   cue: 'blockTechnique',
+  'фаза сессии': 'sessionPhase',
+  'фаза сессии (override)': 'sessionPhase',
+  phaseoverride: 'sessionPhase',
+  'phase override': 'sessionPhase',
+  'характер сессии': 'sessionCharacter',
+  характер: 'sessionCharacter',
+  sessioncharacter: 'sessionCharacter',
+  character: 'sessionCharacter',
 };
 
 const REQUIRED_COLUMNS: Array<{ key: ColKey; label: string }> = [
@@ -283,6 +293,8 @@ interface RowData {
   warmupActivator?: boolean;
   sessionFocus?: string;
   blockTechnique?: string;
+  sessionPhase?: 'accumulation' | 'intensification' | 'deload' | 'peaking';
+  sessionCharacter?: 'тяж' | 'памп' | 'лёг';
   /** 1-based маркер сессии из колонки «Сессия»; нет колонки/ячейки — undefined. */
   session?: number;
   /** В «Сессии» текст, а не индекс: не ошибка, строка идёт легаси-раном. */
@@ -584,6 +596,31 @@ function parseDataRow(
     }
   }
 
+  const sessionPhaseRaw = cell('sessionPhase');
+  let sessionPhase: RowData['sessionPhase'];
+  if (sessionPhaseRaw) {
+    const normalized = sessionPhaseRaw.toLowerCase();
+    if (!['accumulation', 'intensification', 'deload', 'peaking'].includes(normalized)) {
+      errors.push(
+        `Строка ${line}: «Фаза сессии» — ожидается accumulation/intensification/deload/peaking, получено «${show(sessionPhaseRaw)}».`,
+      );
+      return null;
+    }
+    sessionPhase = normalized as RowData['sessionPhase'];
+  }
+  const sessionCharacterRaw = cell('sessionCharacter');
+  let sessionCharacter: RowData['sessionCharacter'];
+  if (sessionCharacterRaw) {
+    const normalized = sessionCharacterRaw.toLowerCase();
+    if (!['тяж', 'памп', 'лёг'].includes(normalized)) {
+      errors.push(
+        `Строка ${line}: «Характер сессии» — ожидается тяж/памп/лёг, получено «${show(sessionCharacterRaw)}».`,
+      );
+      return null;
+    }
+    sessionCharacter = normalized as RowData['sessionCharacter'];
+  }
+
   return {
     week,
     phase,
@@ -617,6 +654,8 @@ function parseDataRow(
     warmupActivator: warmupActivatorField === undefined ? undefined : warmupActivatorField,
     sessionFocus: cell('sessionFocus') || undefined,
     blockTechnique: cell('blockTechnique') || undefined,
+    sessionPhase,
+    sessionCharacter,
     session,
     sessionText: sessionText || undefined,
     block: cell('block') || undefined,
@@ -698,6 +737,8 @@ function buildProgram(
       const cooldown = lines.map((line) => line.sessionCooldown).find((value) => value !== undefined);
       const estimatedMin = lines.map((line) => line.sessionMin).find((value) => value !== undefined);
       const focus = lines.map((line) => line.sessionFocus).find((value) => value !== undefined);
+      const phaseOverride = lines.map((line) => line.sessionPhase).find((value) => value !== undefined);
+      const character = lines.map((line) => line.sessionCharacter).find((value) => value !== undefined);
       return {
         id: newId('ses'),
         name,
@@ -707,6 +748,8 @@ function buildProgram(
         ...(warmup !== undefined ? { warmup } : {}),
         ...(cooldown !== undefined ? { cooldown } : {}),
         ...(estimatedMin !== undefined ? { estimatedMin } : {}),
+        ...(phaseOverride !== undefined ? { phaseOverride } : {}),
+        ...(character !== undefined ? { character } : {}),
         blocks: buildBlocks(lines, weekNumber, name, errors),
       };
     });

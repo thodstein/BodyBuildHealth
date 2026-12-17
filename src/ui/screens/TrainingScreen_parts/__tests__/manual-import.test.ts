@@ -1839,6 +1839,53 @@ describe('краевые случаи импорта: имена, %1RM, неде
     }
   });
 
+  it('CSV/XLSX: фаза сессии (phaseOverride) и характер (character) переносятся round-trip', () => {
+    const program = makeProgram();
+    const session = program.bb!.weeks[0].sessions[0];
+    session.phaseOverride = 'intensification';
+    session.character = 'тяж';
+    for (const variant of ['csv', 'xlsx'] as const) {
+      let result;
+      if (variant === 'csv') {
+        result = parseProgramCsv(buildProgramCsv(program));
+      } else {
+        const raw = buildProgramXlsx(program);
+        const bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw as unknown as ArrayBuffer);
+        result = parseProgramXlsx(bytes);
+      }
+      expect(result.ok, `${variant}: ${result.ok ? '' : result.error}`).toBe(true);
+      if (!result.ok) continue;
+      const imported = result.program.bb!.weeks[0].sessions[0];
+      expect(imported.phaseOverride).toBe('intensification');
+      expect(imported.character).toBe('тяж');
+    }
+    // Без полей — колонок нет (старые 18-колоночные файлы совместимы).
+    const header = buildProgramCsv(makeProgram()).split('\n')[0];
+    expect(header).not.toContain('Фаза сессии');
+    expect(header).not.toContain('Характер сессии');
+  });
+
+  it('XLSX: невалидные «Фаза сессии»/«Характер сессии» — ошибка строки', () => {
+    for (const [col, bad] of [
+      ['Фаза сессии', 'bogus'],
+      ['Характер сессии', 'тяжёлый'],
+    ] as const) {
+      const sheet = XLSX.utils.aoa_to_sheet([
+        ['Неделя', 'День', 'Упражнение', 'Сеты', 'Повт', col],
+        [1, 'День 1', 'Жим лёжа', 1, 8, bad],
+      ]);
+      const book = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book, sheet, 'Программа');
+      const bytes = XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+      const result = parseProgramXlsx(bytes);
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error).toContain('Строка 2');
+        expect(result.error).toContain(`«${col}»`);
+      }
+    }
+  });
+
   it('XLSX: логические TRUE/FALSE в tri-state колонках читаются как да/нет (не теряются)', () => {
     const sheet = XLSX.utils.aoa_to_sheet([
       ['Неделя', 'День', 'Упражнение', 'Сеты', 'Повт', 'Делод применён', 'Тапер применён'],
@@ -1968,7 +2015,9 @@ describe('ManualImportCard — APK-safe разметка', () => {
     expect(blockExtras).not.toContain('техника блока');
     const scheduleNotes = container.querySelector('[data-import-loss="schedule-notes"]')?.textContent ?? '';
     expect(scheduleNotes).toContain('микроцикл');
-    expect(scheduleNotes).toContain('phaseOverride, character');
+    // Флаги сессии phaseOverride/character переносятся колонками «Фаза сессии»/«Характер сессии».
+    expect(scheduleNotes).not.toContain('phaseOverride');
+    expect(scheduleNotes).not.toContain('character');
     // taperApplied переносится колонкой «Тапер применён», больше не потеря.
     expect(scheduleNotes).not.toContain('taperApplied');
     // Фокус дня переносится колонкой «Фокус дня», больше не потеря.

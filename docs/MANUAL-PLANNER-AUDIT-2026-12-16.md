@@ -375,7 +375,27 @@
   `manual-import.test.ts` (+XLSX boolean FALSE/TRUE), `manual-export-apk.test.ts` (+stale-cycle CSV/HTML/PDF),
   `manual-bb-content-parity.test.ts` (+ближайшая длина цикла).
 
-## 9. Что осталось (бэклог)
+## 9. Восьмая волна: PRO-поля редактора и полнота CSV/XLSX (2026-12-18)
+
+- **Редактор BB — поля, которые читают экспорт/DUP/движки** (`ProgramEditorComponents.tsx`):
+  - в панели «Заметка, разминка и заминка» сессии добавлены селекты «Фаза сессии» (`phaseOverride`:
+    как в неделе / накопление / интенсификация / делод / пик) и «Характер» (`character`: авто / тяжёлый / памп /
+    лёгкий; сброс → null) — DUP раньше менял `session.character`, а руками задать/снять было нельзя;
+  - в строке блока добавлен отдельный input «Техника блока (cue)» (`block.technique`) рядом с комментарием
+    (`block.note`): раньше cue жил только в тексте комментария, хотя экспорт/импорт/CSV/DUP уже читают `technique`.
+- **Явный `none` в селекте «Интенсивность» редактора** (`ProgramEditorView.tsx`): пункт «Без техники»
+  (`intensityTechnique: 'none'`) рядом с «Авто» — осознанный запрет техник, а не только авто-подбор движком.
+- **CSV/XLSX — флаги сессии** (`manual-export-pro.engine.ts`, `manual-import.ts`, `ManualImportCard.tsx`):
+  опциональные колонки в конец «Фаза сессии» (`session.phaseOverride`) и «Характер сессии» (`session.character`) с
+  алиасами импорта (`фаза сессии`, `фаза сессии (override)`, `phaseoverride`, `phase override`;
+  `характер сессии`, `характер`, `sessioncharacter`, `character`) и валидацией значений; из потери
+  `schedule-notes` убраны `phaseOverride`/`character` (остались только метаданные программы).
+- **Тесты:** новый `editor-session-block-extras.test.tsx` (фаза/характер сессии, техника блока, показ существующих
+  значений), расширены `editor-meta-params.test.tsx` (none → meta, сброс), `manual-import.test.ts`
+  (round-trip CSV/XLSX флагов сессии, невалидные значения → ошибка строки, отсутствие колонок без данных,
+  обновлён текст потерь).
+
+## 10. Что осталось (бэклог)
 
 - **Закрыто волной 5:** `touch-reorder-a11y.test.tsx` (раскрытие/фокус следуют за перемещённой неделей после
   клавиатурной перестановки), DUP-оверлей в редакторе (карточка «🧬 DUP», режимы `heavy_light`/
@@ -402,7 +422,7 @@
 - **PDF-печать PL LMS:** фазы берутся из `sourcePhases`/`phases`/`deloadWeeks`/`period` — как в HTML-экспорте, без
   отдельных per-muscle сводок.
 
-## 10. Как проверять
+## 11. Как проверять
 
 ```
 node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run <файлы> \
@@ -423,6 +443,9 @@ npm run type-check   # сейчас в дереве только чужая ош
 - web Playwright (412×915, dev server, 2026-12-17): главная → Тренинг → Планировщик → Ручной открывается за 0.8 с;
   `.manual-sticky-top` `top 86→86` при `scrollTop 0→248`; «новый ПЛ» → редактор: `.editor-compactbar` `top 304`
   под шапкой, `scrollHeight 1443 > 841`; `pageerror` — 0;
+- восьмая волна (PRO-поля редактора + CSV/XLSX фаза/характер сессии + none-интенсивность): целевой vitest
+  **147 файлов / 1628 тестов — `EXIT=0`**; `npm run type-check` (полный) — exit 0, 0 ошибок; `prettier --check` —
+  чисто; `verify:apk-design` — OK; `git diff --check` — чисто;
 - седьмая волна (баг-фикс после повторного аудита): целевой vitest **146 файлов / 1622 теста — `EXIT=0`**;
   `prettier --check` — чисто; `verify:apk-design` — OK; `git diff --check` — чисто; scoped `tsc --noEmit` по
   изменённым файлам и их импортам — exit 0 (полный `type-check` на момент отчёта не завершался из-за нехватки
