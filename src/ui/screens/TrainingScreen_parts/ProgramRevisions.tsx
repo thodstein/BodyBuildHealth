@@ -41,6 +41,8 @@ export type ProgramRevisionChange =
       unit: string;
       /** Для exercise: изменённые атрибуты подходов (вес/повторы/RIR/число подходов). */
       details?: ExerciseChangeDetail[];
+      /** Для exercise: номера недель, в которых упражнение изменилось (по неделям тела). */
+      weeks?: number[];
     }
   | { kind: 'field'; key: string; label: string; from: string; to: string };
 
@@ -205,6 +207,52 @@ function summarizePlWeeks(weeks: PLWeek[]): { days: number; exercises: Map<strin
   return { days, exercises };
 }
 
+/** Сигнатура упражнения за неделю — для «в каких неделях изменилось». */
+function summarySignature(summary: ExerciseSummary): string {
+  return `${summary.sets}|${summary.reps.join(',')}|${summary.rir.join(',')}|${summary.weight.join(',')}|${signaturesKey(summary.signatures)}`;
+}
+
+function weekNumberOrIndex(week: { week?: unknown }, index: number): number {
+  const n = Number(week?.week);
+  return Number.isFinite(n) && n > 0 ? n : index + 1;
+}
+
+/** Карта упражнение → (неделя → сигнатура) для UserWeek-тел (bb/arm/combat/hybrid). */
+function collectUserWeekExerciseSignatures(weeks: UserWeek[]): Map<string, Map<number, string>> {
+  const out = new Map<string, Map<number, string>>();
+  weeks.forEach((week, index) => {
+    const wn = weekNumberOrIndex(week, index);
+    const { exercises } = summarizeUserWeeks([week]);
+    for (const [name, summary] of exercises) {
+      let byWeek = out.get(name);
+      if (!byWeek) {
+        byWeek = new Map<number, string>();
+        out.set(name, byWeek);
+      }
+      byWeek.set(wn, summarySignature(summary));
+    }
+  });
+  return out;
+}
+
+/** Карта упражнение → (неделя → сигнатура) для custom-PL (PLWeek). */
+function collectPlWeekExerciseSignatures(weeks: PLWeek[]): Map<string, Map<number, string>> {
+  const out = new Map<string, Map<number, string>>();
+  weeks.forEach((week, index) => {
+    const wn = weekNumberOrIndex(week, index);
+    const { exercises } = summarizePlWeeks([week]);
+    for (const [name, summary] of exercises) {
+      let byWeek = out.get(name);
+      if (!byWeek) {
+        byWeek = new Map<number, string>();
+        out.set(name, byWeek);
+      }
+      byWeek.set(wn, summarySignature(summary));
+    }
+  });
+  return out;
+}
+
 function formatWorkMax(wm?: { squat?: number; bench?: number; dead?: number; deadlift?: number } | null): string {
   if (!wm) return '—';
   const parts: string[] = [];
@@ -240,6 +288,8 @@ interface ProgramSummary {
   weeksUnit: string;
   daysUnit: string;
   exercises: Map<string, ExerciseSummary>;
+  /** Упражнение → (номер недели → сигнатура за эту неделю) — для деталей «в каких неделях». */
+  weekExercises: Map<string, Map<number, string>>;
   fields: Map<string, SummaryField>;
 }
 
@@ -275,6 +325,7 @@ function summarizeProgram(program: UserProgram): ProgramSummary {
   let weeksUnit = 'нед';
   let daysUnit = 'дн';
   let exercises = new Map<string, ExerciseSummary>();
+  let weekExercises = new Map<string, Map<number, string>>();
 
   if (kind === 'hybrid' && program.hybrid) {
     const hybrid = program.hybrid;
@@ -284,6 +335,7 @@ function summarizeProgram(program: UserProgram): ProgramSummary {
     weeks = bbWeeks.length > 0 ? bbWeeks.length : Number.isFinite(override) ? override : null;
     days = bbWeeks.length > 0 ? summary.days : null;
     exercises = summary.exercises;
+    weekExercises = collectUserWeekExerciseSignatures(bbWeeks);
     addField('hybrid.cycle', 'ПЛ-цикл (сила)', hybrid.plRef?.sourceCycleId || '—');
     addField('hybrid.workMax', 'Рабочие максимумы', formatWorkMax(hybrid.workMax));
     addField('hybrid.level', 'Уровень (hybrid)', hybrid.level);
@@ -296,6 +348,7 @@ function summarizeProgram(program: UserProgram): ProgramSummary {
       weeks = customWeeks.length;
       days = summary.days;
       exercises = summary.exercises;
+      weekExercises = collectPlWeekExerciseSignatures(customWeeks);
     } else {
       const metaWeeks = Number(meta?.weeks);
       const metaDays = Number(meta?.daysPerWeek);
@@ -317,6 +370,7 @@ function summarizeProgram(program: UserProgram): ProgramSummary {
     weeks = bodyWeeks.length;
     days = summary.days;
     exercises = summary.exercises;
+    weekExercises = collectUserWeekExerciseSignatures(bodyWeeks);
     addField('meta.notes', 'Заметки', meta?.notes);
   } else {
     const metaWeeks = Number(meta?.weeks);
@@ -328,7 +382,7 @@ function summarizeProgram(program: UserProgram): ProgramSummary {
     addField('meta.notes', 'Заметки', meta?.notes);
   }
 
-  return { kind, weeks, days, weeksLabel, daysLabel, weeksUnit, daysUnit, exercises, fields };
+  return { kind, weeks, days, weeksLabel, daysLabel, weeksUnit, daysUnit, exercises, weekExercises, fields };
 }
 
 function formatExerciseAttr(values: string[] | undefined): string {
@@ -433,6 +487,13 @@ export function diffPrograms(saved: UserProgram, current: UserProgram): ProgramR
     const to = nextStats?.sets ?? 0;
     const details = buildExerciseDetails(prevStats, nextStats, from, to);
     if (from === to && hadBefore === hasNow && details.length === 0) continue;
+    // В каких неделях упражнение изменилось (сравниваем недельные сигнатуры).
+    const prevWeeks = prev.weekExercises.get(name);
+    const nextWeeks = next.weekExercises.get(name);
+    const weekNums = new Set<number>([...(prevWeeks?.keys() ?? []), ...(nextWeeks?.keys() ?? [])]);
+    const changedWeeks = Array.from(weekNums)
+      .filter((wn) => (prevWeeks?.get(wn) ?? '') !== (nextWeeks?.get(wn) ?? ''))
+      .sort((a, b) => a - b);
     changes.push({
       kind: 'exercise',
       key: `exercise:${name}`,
@@ -442,6 +503,7 @@ export function diffPrograms(saved: UserProgram, current: UserProgram): ProgramR
       delta: to - from,
       unit: 'подх.',
       ...(details.length > 0 ? { details } : {}),
+      ...(changedWeeks.length > 0 ? { weeks: changedWeeks } : {}),
     });
   }
 
@@ -615,6 +677,22 @@ export const ProgramRevisionsDiff: React.FC<{
                     >
                       <span>{change.from}</span> →{' '}
                       <span style={{ color: DIM_STRONG, fontWeight: 700 }}>{change.to}</span>
+                    </span>
+                  )}
+                  {change.kind === 'exercise' && change.weeks && change.weeks.length > 0 && (
+                    <span
+                      data-testid="revision-diff-weeks"
+                      title="Недели, в которых упражнение изменилось"
+                      style={{
+                        fontSize: 9,
+                        color: DIM,
+                        border: '1px solid rgba(255,255,255,0.08)',
+                        borderRadius: 5,
+                        padding: '1px 5px',
+                        flexShrink: 0,
+                      }}
+                    >
+                      нед {change.weeks.join(', ')}
                     </span>
                   )}
                   {details.length > 0 && (

@@ -10,9 +10,13 @@ import { computePlanQualityFor } from '../../../engines/manual-constructor';
 import { SPLIT_PATTERNS } from '../../../engines/bb/bb-split-patterns';
 import { ProgressBar, InfoBanner } from './ManualUI';
 import {
+  FOCUS_GROUP_OPTIONS,
+  SPECIALIZATION_MODE_OPTIONS,
+  focusGroupLabelRu,
   hybridDaySplit,
   intensityTechniqueOptions,
   isSplitPatternCompatible,
+  isValidFocusGroup,
   isValidIntensityTechnique,
   resolveSplitPatternForPlan,
   splitOptionsFor,
@@ -87,6 +91,12 @@ interface Props {
   /** Техника интенсивности (id из INTENSITY_TECHNIQUES); '' = авто-подбор. */
   intensityTechnique?: string;
   onIntensityTechnique?: (v: string) => void;
+  /** Фокус-мышца специализации ББ (canonical id); '' = без специализации. */
+  focusGroup?: string;
+  onFocusGroup?: (v: string) => void;
+  /** Режим специализации (перераспределение объёма на слабые группы профиля). */
+  specializationMode?: boolean;
+  onSpecializationMode?: (v: boolean) => void;
   onClose: () => void;
   onStep: (step: WizardStep) => void;
   onDirection: (direction: WizardDirection, defaultGoal: string) => void;
@@ -117,6 +127,10 @@ export const ManualProgramWizard: React.FC<Props> = ({
   onVolumeGoal,
   intensityTechnique = '',
   onIntensityTechnique,
+  focusGroup = '',
+  onFocusGroup,
+  specializationMode = false,
+  onSpecializationMode,
   onClose,
   onStep,
   onDirection,
@@ -138,6 +152,8 @@ export const ManualProgramWizard: React.FC<Props> = ({
   const effectiveSplitPattern = splitCompatible ? splitPattern : '';
   const trimmedIntensity = intensityTechnique.trim();
   const effectiveIntensityTechnique = isValidIntensityTechnique(trimmedIntensity) ? trimmedIntensity : '';
+  const trimmedFocusGroup = focusGroup.trim();
+  const effectiveFocusGroup = isValidFocusGroup(trimmedFocusGroup) ? trimmedFocusGroup : '';
   const lastSplitResetRef = useRef('');
   useEffect(() => {
     if (!open || !splitPattern || splitCompatible) {
@@ -220,6 +236,8 @@ export const ManualProgramWizard: React.FC<Props> = ({
         if (volumeGoal) bbExtras.volumeGoal = volumeGoal;
         if (effectiveIntensityTechnique) bbExtras.intensityTechnique = effectiveIntensityTechnique;
         if (direction === 'bb') {
+          if (effectiveFocusGroup) bbExtras.focusGroup = effectiveFocusGroup;
+          if (specializationMode) bbExtras.specialization = true;
           const prog = await buildBBUserProgramFromProfileAsync({
             title: 'Превью',
             goal,
@@ -277,6 +295,8 @@ export const ManualProgramWizard: React.FC<Props> = ({
     loadStrategy,
     volumeGoal,
     effectiveIntensityTechnique,
+    effectiveFocusGroup,
+    specializationMode,
   ]);
 
   // Черновики числовых полей: не клампим на каждом нажатии (иначе «12» / «45»
@@ -506,6 +526,22 @@ export const ManualProgramWizard: React.FC<Props> = ({
                     title="Цель объёма"
                     buttonStyle={{ width: '100%' }}
                   />
+                  <EditorPopupSelect
+                    value={effectiveFocusGroup}
+                    options={FOCUS_GROUP_OPTIONS.map((o) => ({ ...o }))}
+                    onChange={(v) => onFocusGroup?.(v)}
+                    ariaLabel="Специализация (мышца)"
+                    title="Мышца-фокус специализации (focusGroup)"
+                    buttonStyle={{ width: '100%' }}
+                  />
+                  <EditorPopupSelect
+                    value={specializationMode ? 'on' : ''}
+                    options={SPECIALIZATION_MODE_OPTIONS.map((o) => ({ ...o }))}
+                    onChange={(v) => onSpecializationMode?.(v === 'on')}
+                    ariaLabel="Режим специализации"
+                    title="Режим специализации: перераспределение объёма на слабые группы профиля"
+                    buttonStyle={{ width: '100%' }}
+                  />
                 </>
               )}
             </div>
@@ -534,7 +570,13 @@ export const ManualProgramWizard: React.FC<Props> = ({
               </b>{' '}
               · {goal} · {level} · {days}д × {weeks} нед
             </div>
-            {(effectiveSplitPattern || trainingFocus || loadStrategy || volumeGoal || effectiveIntensityTechnique) && (
+            {(effectiveSplitPattern ||
+              trainingFocus ||
+              loadStrategy ||
+              volumeGoal ||
+              effectiveIntensityTechnique ||
+              effectiveFocusGroup ||
+              specializationMode) && (
               <div
                 className="manual-wiz-bb-summary"
                 style={{ fontSize: 10, color: '#a78bfa', display: 'flex', flexWrap: 'wrap', gap: 4 }}
@@ -551,6 +593,8 @@ export const ManualProgramWizard: React.FC<Props> = ({
                 {effectiveIntensityTechnique && (
                   <span>⚡ Интенсивность: {bbIntensityRu(effectiveIntensityTechnique)}</span>
                 )}
+                {effectiveFocusGroup && <span>⭐ Специализация: {focusGroupLabelRu(effectiveFocusGroup)}</span>}
+                {specializationMode && <span>♻ Режим специализации</span>}
               </div>
             )}
             <div style={{ fontSize: 10, color: DIM, lineHeight: 1.45 }}>

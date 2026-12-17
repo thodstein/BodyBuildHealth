@@ -151,6 +151,93 @@ describe('ProgramRevisionsDiff — diff с последней сохранённ
     expect(row!.textContent).toContain('вес: — → 10 кг');
   });
 
+  it('несколько недель: изменение только во 2-й неделе → weeks [2] и бейдж «нед 2»', () => {
+    const saved = makeBB('rev-weeks', [makeBlock('b1', 'Жим лёжа', 3)]);
+    saved.meta.weeks = 2;
+    saved.bb!.weeks = [1, 2].map((week) => ({
+      week,
+      phase: 'accumulation' as const,
+      deload: false,
+      sessions: [{ id: `w${week}-s1`, name: 'День 1', focus: '', blocks: [makeBlock(`w${week}-b1`, 'Жим лёжа', 3)] }],
+    }));
+    saveUserProgram(saved, 'seed');
+
+    const live = clone(saved);
+    live.bb!.weeks[1].sessions[0].blocks[0].sets.forEach((s) => {
+      s.weight = 70;
+    });
+
+    const changes = diffPrograms(saved, live);
+    const bench = changes.find((c) => c.kind === 'exercise' && c.label === 'Жим лёжа');
+    expect(bench && 'weeks' in bench ? bench.weeks : undefined).toEqual([2]);
+
+    const { container } = render(<ProgramRevisionsDiff program={live} />);
+    const row = container.querySelector(
+      '[data-testid="revision-diff-row"][data-change-key="exercise:Жим лёжа"]',
+    ) as HTMLElement | null;
+    expect(row).toBeTruthy();
+    expect(row!.querySelector('[data-testid="revision-diff-weeks"]')?.textContent).toBe('нед 2');
+  });
+
+  it('новое упражнение только во 2-й неделе → weeks [2]', () => {
+    const saved = makeBB('rev-new-week2', [makeBlock('b1', 'Приседания', 3)]);
+    saved.meta.weeks = 2;
+    saved.bb!.weeks = [1, 2].map((week) => ({
+      week,
+      phase: 'accumulation' as const,
+      deload: false,
+      sessions: [{ id: `w${week}-s1`, name: 'День 1', focus: '', blocks: [makeBlock(`w${week}-b1`, 'Приседания', 3)] }],
+    }));
+    saveUserProgram(saved, 'seed');
+
+    const live = clone(saved);
+    live.bb!.weeks[1].sessions[0].blocks.push(makeBlock('w2-b2', 'Тяга', 4));
+
+    const changes = diffPrograms(saved, live);
+    const row = changes.find((c) => c.kind === 'exercise' && c.label === 'Тяга');
+    expect(row && 'weeks' in row ? row.weeks : undefined).toEqual([2]);
+    expect(row && 'delta' in row ? row.delta : undefined).toBe(4);
+  });
+
+  it('изменения в обеих неделях → weeks [1, 2] по возрастанию', () => {
+    const saved = makeBB('rev-both-weeks', [makeBlock('b1', 'Жим лёжа', 3)]);
+    saved.meta.weeks = 2;
+    saved.bb!.weeks = [1, 2].map((week) => ({
+      week,
+      phase: 'accumulation' as const,
+      deload: false,
+      sessions: [{ id: `w${week}-s1`, name: 'День 1', focus: '', blocks: [makeBlock(`w${week}-b1`, 'Жим лёжа', 3)] }],
+    }));
+    const live = clone(saved);
+    live.bb!.weeks[1].sessions[0].blocks[0].sets.forEach((s) => {
+      s.rir = 1;
+    });
+    live.bb!.weeks[0].sessions[0].blocks[0].sets.forEach((s) => {
+      s.weight = 62.5;
+    });
+
+    const changes = diffPrograms(saved, live);
+    const bench = changes.find((c) => c.kind === 'exercise' && c.label === 'Жим лёжа');
+    expect(bench && 'weeks' in bench ? bench.weeks : undefined).toEqual([1, 2]);
+  });
+
+  it('без изменений недельных сигнатур (число подходов то же, вес в одной неделе) — бейдж только у изменённой недели', () => {
+    const saved = makeBB('rev-unchanged-weeks', [makeBlock('b1', 'Жим лёжа', 2)]);
+    saved.meta.weeks = 2;
+    saved.bb!.weeks = [1, 2].map((week) => ({
+      week,
+      phase: 'accumulation' as const,
+      deload: false,
+      sessions: [{ id: `w${week}-s1`, name: 'День 1', focus: '', blocks: [makeBlock(`w${week}-b1`, 'Жим лёжа', 2)] }],
+    }));
+    const live = clone(saved);
+    live.bb!.weeks[0].sessions[0].blocks[0].sets[0].weight = 65;
+
+    const changes = diffPrograms(saved, live);
+    const bench = changes.find((c) => c.kind === 'exercise' && c.label === 'Жим лёжа');
+    expect(bench && 'weeks' in bench ? bench.weeks : undefined).toEqual([1]);
+  });
+
   it('сохранённая совпадает с текущей → «Изменений нет»', () => {
     const program = makeBB('rev-same', [makeBlock('b1', 'Жим лёжа', 3)]);
     saveUserProgram(program, 'seed');
@@ -219,6 +306,21 @@ describe('diffPrograms — PL custom и Hybrid', () => {
       expect(squat.to).toBe(5);
       expect(squat.delta).toBe(2);
     }
+  });
+
+  it('PL custom: изменение подходов во 2-й неделе → weeks [2]', () => {
+    const a = createBlank('pl');
+    a.meta.id = 'pl-diff-weeks';
+    a.pl!.customWeeks![0].days[0].exercises = [
+      { name: 'Присед', lift: 'squat', sets: [{ pct: 0.75, reps: 5, sets: 3, rir: 2 }] },
+    ];
+    a.pl!.customWeeks = [a.pl!.customWeeks![0], { ...clone(a.pl!.customWeeks![0]), week: 2 }];
+    const b = clone(a);
+    b.pl!.customWeeks![1].days[0].exercises[0].sets[0].sets = 5;
+
+    const changes = diffPrograms(a, b);
+    const squat = changes.find((c) => c.kind === 'exercise' && c.label === 'Присед');
+    expect(squat && 'weeks' in squat ? squat.weeks : undefined).toEqual([2]);
   });
 
   it('Hybrid: считает подходы из hybrid.bbWeeks и число недель', () => {

@@ -84,3 +84,46 @@ export function splitOptionsFor(daysPerWeek: number, level?: string): Array<{ id
   }
   return opts;
 }
+
+/**
+ * Канонические мышцы-цели специализации ББ (`ProgramMeta.focusGroup`) —
+ * ключи из `WEAK_TO_MUSCLE` / `canonicalMuscle` движка (BB-авто читает их же).
+ * '' = без фокус-мышцы (движок работает как обычно).
+ */
+export const FOCUS_GROUP_OPTIONS: ReadonlyArray<{ id: string; label: string }> = [
+  { id: '', label: '🤖 Авто (без специализации)' },
+  { id: 'chest', label: 'Грудь' },
+  { id: 'back', label: 'Спина' },
+  { id: 'shoulders', label: 'Плечи' },
+  { id: 'biceps', label: 'Бицепс' },
+  { id: 'triceps', label: 'Трицепс' },
+  { id: 'forearms', label: 'Предплечья' },
+  { id: 'quads', label: 'Квадрицепс' },
+  { id: 'hamstrings', label: 'Бицепс бедра' },
+  { id: 'glutes', label: 'Ягодицы' },
+  { id: 'calves', label: 'Икры' },
+  { id: 'abs', label: 'Пресс' },
+  { id: 'traps', label: 'Трапеции' },
+];
+
+const FOCUS_GROUP_IDS = new Set(FOCUS_GROUP_OPTIONS.map((o) => o.id).filter(Boolean));
+
+/** Whitelist канонических focusGroup-мышц ('' и мусор → false). */
+export function isValidFocusGroup(v: unknown): v is string {
+  return typeof v === 'string' && FOCUS_GROUP_IDS.has(v);
+}
+
+/** RU-подпись фокус-мышцы (для сводок/бейджей); неизвестное значение — как есть. */
+export function focusGroupLabelRu(v: string): string {
+  return FOCUS_GROUP_OPTIONS.find((o) => o.id === v)?.label ?? v;
+}
+
+/**
+ * Опции селекта «Режим специализации» (булев `ProgramMeta.specializationMode`):
+ * '' = выкл (обычный объём), 'on' = вкл (перераспределение объёма на слабые группы
+ * профиля; без слабых групп движок считает его no-op — см. resolveSpecialization).
+ */
+export const SPECIALIZATION_MODE_OPTIONS: ReadonlyArray<{ id: string; label: string }> = [
+  { id: '', label: 'Специализация: выкл' },
+  { id: 'on', label: 'Специализация: вкл (слабые группы)' },
+];

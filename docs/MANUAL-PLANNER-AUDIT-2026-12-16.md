@@ -395,18 +395,48 @@
   (round-trip CSV/XLSX флагов сессии, невалидные значения → ошибка строки, отсутствие колонок без данных,
   обновлён текст потерь).
 
-## 10. Что осталось (бэклог)
+## 10. Девятая волна: diff ревизий по неделям + специализация в визарде/редакторе (2026-12-18)
 
+- **История правок — в каких неделях изменилось упражнение** (`ProgramRevisions.tsx`): `summarizeProgram` теперь
+  хранит недельные сигнатуры упражнений (`weekExercises`: неделя → набор подходов/повторов/RIR/вес), а
+  `diffPrograms` для `kind: 'exercise'` добавляет `weeks: number[]` — номера недель, где сигнатура изменилась
+  (работает для bb/arm/combat/hybrid и custom-PL). В строке diff рядом с деталями показывается бейдж
+  `data-testid="revision-diff-weeks"` — «нед 2» / «нед 1, 2». Суммарные `from/to/delta` по-прежнему по всем
+  неделям — недельная детализация показывается отдельным бейджем, старые селекторы не меняются.
+- **Специализация ББ (focusGroup + specializationMode) — паритет визарда и редактора с ББ-авто**
+  (`manual-plan-params.ts`, `ManualProgramWizard.tsx`, `ProgramEditorView.tsx`, `ProgramManagerPanel.tsx`):
+  - единый whitelist канонических мышц `FOCUS_GROUP_OPTIONS` (ключи `WEAK_TO_MUSCLE`/`canonicalMuscle`:
+    chest, back, shoulders, biceps, triceps, forearms, quads, hamstrings, glutes, calves, abs, traps),
+    `isValidFocusGroup`, `focusGroupLabelRu`, `SPECIALIZATION_MODE_OPTIONS` (выкл/вкл);
+  - в шаге «Параметры» визарда (только `bb`) добавлены селекты «Специализация (мышца)» и «Режим специализации»;
+    сводка показывает «⭐ Специализация: …» и «♻ Режим специализации»; превью ББ передаёт `focusGroup` и
+    `specialization: true` в сборку (невалидный `focusGroup` игнорируется, hybrid/PL/arm их не получают);
+  - `wizardMetaPatchFor` пишет `meta.focusGroup` (только валидный) и `meta.specializationMode: true` для `bb`;
+  - в «Параметрах» редактора ББ — те же два селекта (`meta.focusGroup`, `meta.specializationMode`; сброс →
+    `undefined`), в шапке — бейджи «⭐ …» и «♻ Специализация»; повторная авто-сборка читает эти поля из meta
+    (`auto-fill-draft.ts` уже передавал их в ББ-движок).
+- **Тесты:** `program-revisions.test.tsx` (+5: недельные `weeks` для bb/hybrid и PL custom, бейдж «нед 2»,
+  добавление упражнения во 2-й неделе, обе недели, неизменная неделя); `manual-quick-templates-wizard.test.tsx`
+  (+2: `wizardMetaPatchFor` focusGroup/specializationMode по направлениям, невалидные значения; сброс состояния
+  визарда); `manual-wizard-params.test.tsx` (+3: селекты и колбэки, сводка, превью ББ/гибрида; скрытие у PL/arm/
+  hybrid); `editor-meta-params.test.tsx` (+1: выбор/сброс focusGroup и specializationMode, бейджи шапки).
+
+## 11. Что осталось (бэклог)
+
+- **Закрыто волной 8:** `none` в селекте «Интенсивность» редактора; флаги `phaseOverride`/`character` сессии в
+  CSV/XLSX (опциональные колонки с алиасами и валидацией); ручное редактирование `phaseOverride`/`character`/
+  `block.technique` в редакторе.
+- **Закрыто волной 9:** diff ревизий знает номера недель изменения упражнения; `focusGroup` +
+  `specializationMode` выбираются в визарде и редакторе ББ (паритет с ББ-авто, сохраняются в meta и переживают
+  повторную авто-сборку).
 - **Закрыто волной 5:** `touch-reorder-a11y.test.tsx` (раскрытие/фокус следуют за перемещённой неделей после
   клавиатурной перестановки), DUP-оверлей в редакторе (карточка «🧬 DUP», режимы `heavy_light`/
   `strength_hypertrophy`/`full_dup`, отмена через undo), недельная динамика (тоннаж/RIR/e1RM), точные дни силового
   цикла в `autoFillPLDraft`.
 - **Закрыто волной 6:** быстрые шаблоны (23 шт.: ARM + focusGroup-специализации), реальное ПЛ/ARM-превью визарда,
   PDF-печать (ПЛ-часть hybrid формы 2, детали сессии, заметка/техника блока), колонка CSV/XLSX `taperApplied`,
-  DUP для hybrid-ББ-части. Осталось: diff ревизий агрегирует упражнения по названию суммарно по неделям;
-  `none` в селекте «Интенсивность» редактора не выставляется (Авто = undefined; для старой записи 'none' бейдж
-  «Без техники»); флаги `phaseOverride`/`character` сессии в CSV/XLSX не переносятся (в отчёте импорта — честно).
-  Новые колонки опциональны — схема файла вариативна по составу (импорт читает по заголовку).
+  DUP для hybrid-ББ-части. Новые колонки опциональны — схема файла вариативна по составу (импорт читает по
+  заголовку).
 - **FocusGroup-шаблоны** (`glutes4`/`back4`/`chest4`/`glutes3`) используют `push_pull_legs_4`/`female_glute_3`:
   на более профильных 4-дневных сплитах движок с `focusGroup` даёт 11 упражнений в дне (кап 10) — при желании
   вернуть профильные сплиты после смягчения капа в BB-движке.
@@ -415,20 +445,20 @@
 - **`QualityChecklistCard.tsx`** содержит и чужие правки параллельной сессии (они вошли в коммит волны 2), и нашу
   строку `resizeTrainingSessionsTail` + проп `quality`.
 - **Ручной планировщик vs ББ-авто (наполнение):** библиотека/шаблоны/авто-заполнение/визард/редактор доведены до
-  паритета по контенту и параметрам (сплиты, фокус, прогрессия, объём, интенсивность, PED-профиль, BB-циклы),
-  добавлены DUP-оверлей (bb + hybrid ББ-часть) и недельная динамика. Вне ручного планировщика остаются
-  специфичные PRO-инструменты ББ-авто, требующие своих экранов/данных (MEV-калибровка, prep-season,
-  travel-адаптация, execution-corrections, калибровка весов).
+  паритета по контенту и параметрам (сплиты, фокус, прогрессия, объём, интенсивность, специализация focusGroup/
+  specializationMode, PED-профиль, BB-циклы), добавлены DUP-оверлей (bb + hybrid ББ-часть) и недельная динамика.
+  Вне ручного планировщика остаются специфичные PRO-инструменты ББ-авто, требующие своих экранов/данных
+  (MEV-калибровка, prep-season, travel-адаптация, execution-corrections, калибровка весов).
 - **PDF-печать PL LMS:** фазы берутся из `sourcePhases`/`phases`/`deloadWeeks`/`period` — как в HTML-экспорте, без
   отдельных per-muscle сводок.
 
-## 11. Как проверять
+## 12. Как проверять
 
 ```
 node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run <файлы> \
   --pool=forks --poolOptions.forks.maxForks=1 --poolOptions.forks.minForks=1
 npm run verify:apk-design
-npm run type-check   # сейчас в дереве только чужая ошибка NutritionScreen.tsx (fiber)
+npm run type-check   # полный tsc; при нехватке памяти — scoped .tmp-tsconfig-scope.json (удалить после)
 ```
 
 **Результаты проверок (2026-12-17):**
@@ -443,6 +473,11 @@ npm run type-check   # сейчас в дереве только чужая ош
 - web Playwright (412×915, dev server, 2026-12-17): главная → Тренинг → Планировщик → Ручной открывается за 0.8 с;
   `.manual-sticky-top` `top 86→86` при `scrollTop 0→248`; «новый ПЛ» → редактор: `.editor-compactbar` `top 304`
   под шапкой, `scrollHeight 1443 > 841`; `pageerror` — 0;
+- девятая волна (diff ревизий по неделям + специализация `focusGroup`/`specializationMode` в визарде и редакторе):
+  целевой vitest **147 файлов / 1639 тестов — `EXIT=0`**; scoped `tsc --noEmit` по изменённым файлам и их
+  импортам (включая тесты) — exit 0, 0 ошибок; полный `tsc --noEmit` в момент отчёта дважды прерывался по памяти
+  из-за параллельных `tsc`/vitest других сессий (exit 134 V8 OOM / exit -1) — перепроверить на свободной машине;
+  `prettier --check` — чисто; `verify:apk-design` — OK; `git diff --check` — чисто;
 - восьмая волна (PRO-поля редактора + CSV/XLSX фаза/характер сессии + none-интенсивность): целевой vitest
   **147 файлов / 1628 тестов — `EXIT=0`**; `npm run type-check` (полный) — exit 0, 0 ошибок; `prettier --check` —
   чисто; `verify:apk-design` — OK; `git diff --check` — чисто;

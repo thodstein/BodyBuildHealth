@@ -129,7 +129,32 @@ describe('ManualProgramWizard: ББ-параметры на шаге 2', () => {
     expect(onVolumeGoal).toHaveBeenCalledWith('mrv');
   });
 
-  it('сводка показывает выбранные сплит/фокус/прогрессию/объём/интенсивность', () => {
+  it('direction=bb: специализация (focusGroup) и режим специализации видны, выбор зовёт колбэк', () => {
+    const onFocusGroup = vi.fn();
+    const onSpecializationMode = vi.fn();
+    render(
+      <ManualProgramWizard
+        {...baseProps}
+        focusGroup=""
+        onFocusGroup={onFocusGroup}
+        specializationMode={false}
+        onSpecializationMode={onSpecializationMode}
+      />,
+    );
+    expect(screen.getByLabelText('Специализация (мышца)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Режим специализации')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Специализация (мышца)'));
+    const opts = screen.getAllByRole('option').map((o) => o.textContent ?? '');
+    expect(opts.some((t) => t.includes('Ягодицы'))).toBe(true);
+    expect(opts.some((t) => t.includes('Спина'))).toBe(true);
+    fireEvent.click(screen.getByRole('option', { name: /Ягодицы/ }));
+    expect(onFocusGroup).toHaveBeenCalledWith('glutes');
+    fireEvent.click(screen.getByLabelText('Режим специализации'));
+    fireEvent.click(screen.getByRole('option', { name: /вкл/ }));
+    expect(onSpecializationMode).toHaveBeenCalledWith(true);
+  });
+
+  it('сводка показывает выбранные сплит/фокус/прогрессию/объём/интенсивность/специализацию', () => {
     render(
       <ManualProgramWizard
         {...baseProps}
@@ -143,6 +168,10 @@ describe('ManualProgramWizard: ББ-параметры на шаге 2', () => {
         onVolumeGoal={vi.fn()}
         intensityTechnique="drop_set"
         onIntensityTechnique={vi.fn()}
+        focusGroup="glutes"
+        onFocusGroup={vi.fn()}
+        specializationMode
+        onSpecializationMode={vi.fn()}
       />,
     );
     const summary = document.querySelector('.manual-wiz-bb-summary');
@@ -152,6 +181,8 @@ describe('ManualProgramWizard: ББ-параметры на шаге 2', () => {
     expect(summary?.textContent).toContain('MRV');
     expect(summary?.textContent).toContain('Интенсивность');
     expect(summary?.textContent).toContain('Drop-set');
+    expect(summary?.textContent).toContain('Специализация: Ягодицы');
+    expect(summary?.textContent).toContain('Режим специализации');
   });
 
   it('без новых пропсов (старые вызовы) рендерится без ошибок, селекты в режиме Авто', () => {
@@ -177,6 +208,8 @@ describe('ManualProgramWizard: ББ-параметры на шаге 2', () => {
     expect(screen.queryByLabelText('Интенсивность')).toBeNull();
     expect(screen.queryByLabelText('Стратегия прогрессии')).toBeNull();
     expect(screen.queryByLabelText('Цель объёма')).toBeNull();
+    expect(screen.queryByLabelText('Специализация (мышца)')).toBeNull();
+    expect(screen.queryByLabelText('Режим специализации')).toBeNull();
   });
 
   it('direction=arm: селекты ББ-параметров не показываются', () => {
@@ -186,15 +219,19 @@ describe('ManualProgramWizard: ББ-параметры на шаге 2', () => {
     expect(screen.queryByLabelText('Интенсивность')).toBeNull();
     expect(screen.queryByLabelText('Стратегия прогрессии')).toBeNull();
     expect(screen.queryByLabelText('Цель объёма')).toBeNull();
+    expect(screen.queryByLabelText('Специализация (мышца)')).toBeNull();
+    expect(screen.queryByLabelText('Режим специализации')).toBeNull();
   });
 
-  it('direction=hybrid: только сплит, фокус и интенсивность', () => {
+  it('direction=hybrid: только сплит, фокус и интенсивность (без специализации/прогрессии/объёма)', () => {
     render(<ManualProgramWizard {...baseProps} direction="hybrid" goal="powerbuilding" />);
     expect(screen.getByLabelText('Сплит программы')).toBeInTheDocument();
     expect(screen.getByLabelText('Фокус тренировки')).toBeInTheDocument();
     expect(screen.getByLabelText('Интенсивность')).toBeInTheDocument();
     expect(screen.queryByLabelText('Стратегия прогрессии')).toBeNull();
     expect(screen.queryByLabelText('Цель объёма')).toBeNull();
+    expect(screen.queryByLabelText('Специализация (мышца)')).toBeNull();
+    expect(screen.queryByLabelText('Режим специализации')).toBeNull();
   });
 
   it('селект сплита показывает только паттерны под текущие дни (days=4: phul_4 есть, fullbody_3 нет)', () => {
@@ -279,6 +316,56 @@ describe('ManualProgramWizard: ББ-параметры на шаге 2', () => {
     const params = document.querySelector('.manual-wiz-preview-bb-params');
     expect(params?.textContent).toContain('Интенсивность');
     expect(params?.textContent).toContain('Rest-pause');
+  });
+
+  it('превью ББ передаёт focusGroup и specialization; невалидный focusGroup игнорируется', async () => {
+    const { unmount } = render(
+      <ManualProgramWizard
+        {...baseProps}
+        step={3}
+        direction="bb"
+        days={4}
+        weeks={8}
+        focusGroup="glutes"
+        specializationMode
+      />,
+    );
+    expect(await screen.findByText(/💪 ББ · 4д\/нед × 8 нед/)).toBeInTheDocument();
+    expect(buildMock.mock.calls[0][0]).toMatchObject({ focusGroup: 'glutes', specialization: true });
+    unmount();
+    buildMock.mockClear();
+    render(
+      <ManualProgramWizard
+        {...baseProps}
+        step={3}
+        direction="bb"
+        days={4}
+        weeks={8}
+        focusGroup="bogus"
+        specializationMode={false}
+      />,
+    );
+    expect(await screen.findByText(/💪 ББ · 4д\/нед × 8 нед/)).toBeInTheDocument();
+    expect(buildMock.mock.calls[0][0].focusGroup).toBeUndefined();
+    expect(buildMock.mock.calls[0][0].specialization).toBeUndefined();
+  });
+
+  it('превью гибрида не передаёт focusGroup/specialization (они только для ББ)', async () => {
+    render(
+      <ManualProgramWizard
+        {...baseProps}
+        step={3}
+        direction="hybrid"
+        goal="powerbuilding"
+        days={4}
+        weeks={8}
+        focusGroup="glutes"
+        specializationMode
+      />,
+    );
+    expect(await screen.findByText(/Powerbuilder · ПЛ 4д \+ ББ 2д/)).toBeInTheDocument();
+    expect(buildMock.mock.calls[0][0].focusGroup).toBeUndefined();
+    expect(buildMock.mock.calls[0][0].specialization).toBeUndefined();
   });
 
   it('превью ББ игнорирует невалидную интенсивность', async () => {

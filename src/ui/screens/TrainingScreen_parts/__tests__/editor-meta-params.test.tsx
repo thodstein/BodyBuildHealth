@@ -198,6 +198,39 @@ describe('ProgramEditor: ББ-параметры в шаге «Параметр�
     expect(screen.getByLabelText('Интенсивность').textContent).toContain('Без техники');
   });
 
+  it('специализация: выбор мышцы пишет meta.focusGroup, режим — meta.specializationMode, сброс очищает', async () => {
+    const program = makeProgram('bb');
+    program.meta.notes = 'заметка тренера';
+    setStep(program, 'params');
+    const { container, getProgram } = renderEditor(program);
+
+    expect(screen.getByLabelText('Специализация (мышца)').textContent).toContain('Авто');
+    expect(screen.getByLabelText('Режим специализации').textContent).toContain('выкл');
+
+    fireEvent.click(screen.getByLabelText('Специализация (мышца)'));
+    fireEvent.click(screen.getByRole('option', { name: /Ягодицы/ }));
+    await waitFor(() => expect(getProgram().meta.focusGroup).toBe('glutes'));
+
+    fireEvent.click(screen.getByLabelText('Режим специализации'));
+    fireEvent.click(screen.getByRole('option', { name: /вкл/ }));
+    await waitFor(() => expect(getProgram().meta.specializationMode).toBe(true));
+
+    const badge = container.querySelector('[data-bb-meta-summary]');
+    expect(badge?.textContent).toContain('⭐ Ягодицы');
+    expect(badge?.textContent).toContain('♻ Специализация');
+    expect(getProgram().meta.notes).toBe('заметка тренера');
+
+    fireEvent.click(screen.getByLabelText('Специализация (мышца)'));
+    fireEvent.click(screen.getByRole('option', { name: /Авто/ }));
+    await waitFor(() => expect(getProgram().meta.focusGroup).toBeUndefined());
+    expect(getProgram().meta.specializationMode).toBe(true);
+
+    fireEvent.click(screen.getByLabelText('Режим специализации'));
+    fireEvent.click(screen.getByRole('option', { name: /выкл/ }));
+    await waitFor(() => expect(getProgram().meta.specializationMode).toBeUndefined());
+    expect(getProgram().meta.notes).toBe('заметка тренера');
+  });
+
   it('шапка показывает выбранную интенсивность (🔥 label)', () => {
     const program = makeProgram('bb');
     program.meta.intensityTechnique = 'rest_pause';
@@ -217,6 +250,8 @@ describe('ProgramEditor: ББ-параметры в шаге «Параметр�
     expect(screen.queryByLabelText('Стратегия прогрессии')).toBeNull();
     expect(screen.queryByLabelText('Цель объёма')).toBeNull();
     expect(screen.queryByLabelText('Интенсивность')).toBeNull();
+    expect(screen.queryByLabelText('Специализация (мышца)')).toBeNull();
+    expect(screen.queryByLabelText('Режим специализации')).toBeNull();
   });
 
   it('селект сплита показывает только паттерны под текущие дни; смена дней 3→4 добавляет phul_4', async () => {

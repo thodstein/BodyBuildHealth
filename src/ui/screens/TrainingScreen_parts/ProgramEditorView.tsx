@@ -128,7 +128,14 @@ import { useOriginalPrograms } from './useOriginalPrograms';
 import { getCycleById } from '../../../data/lms-cycles/lms-cycle-index';
 import type { SRCycleTemplate } from '../../../data/lms-cycles/lms-types';
 import { buildManualLibraryPrograms, getStrengthLmsCycles } from './manual-library-sources';
-import { isSplitPatternCompatible, splitOptionsFor } from './manual-plan-params';
+import {
+  FOCUS_GROUP_OPTIONS,
+  SPECIALIZATION_MODE_OPTIONS,
+  focusGroupLabelRu,
+  isSplitPatternCompatible,
+  isValidFocusGroup,
+  splitOptionsFor,
+} from './manual-plan-params';
 import { expandCycleWeeks, lmsCycleToSchedule, type PLScheduledDay } from '../../../engines/lms/lms-to-pl';
 import {
   hybridPlDowBySession,
@@ -1247,11 +1254,21 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     },
     [onChangeWithUndo],
   );
-  /** ББ-параметры (сплит/фокус/прогрессия/объём/интенсивность): '' = авто → поле сбрасывается,
+  /** ББ-параметры (сплит/фокус/прогрессия/объём/интенсивность/специализация): '' = авто → поле сбрасывается,
    *  остальные поля meta сохраняются (spread в updateMeta). */
   const updateBBMeta = useCallback(
-    (key: 'splitPattern' | 'trainingFocus' | 'loadStrategy' | 'volumeGoal' | 'intensityTechnique', value: string) => {
+    (
+      key: 'splitPattern' | 'trainingFocus' | 'loadStrategy' | 'volumeGoal' | 'intensityTechnique' | 'focusGroup',
+      value: string,
+    ) => {
       updateMeta({ [key]: value || undefined } as Partial<UserProgram['meta']>);
+    },
+    [updateMeta],
+  );
+  /** Режим специализации (булев): выкл → поле удаляется (undefined = обычный объём). */
+  const updateBBSpecializationMode = useCallback(
+    (on: boolean) => {
+      updateMeta({ specializationMode: on ? true : undefined });
     },
     [updateMeta],
   );
@@ -2459,10 +2476,14 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
           {program.meta.daysPerWeek}д × {program.meta.weeks}н
         </span>
         {(dir === 'bb' || dir === 'hybrid') &&
-          (program.meta.splitPattern || program.meta.trainingFocus || program.meta.intensityTechnique) && (
+          (program.meta.splitPattern ||
+            program.meta.trainingFocus ||
+            program.meta.intensityTechnique ||
+            program.meta.focusGroup ||
+            program.meta.specializationMode) && (
             <span
               data-bb-meta-summary=""
-              title="Выбранный сплит / фокус / интенсивность ББ"
+              title="Выбранный сплит / фокус / интенсивность / специализация ББ"
               style={{
                 fontSize: 10,
                 color: '#a78bfa',
@@ -2475,6 +2496,8 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   `🧩 ${SPLIT_PATTERNS.find((p) => p.id === program.meta.splitPattern)?.name ?? program.meta.splitPattern}`,
                 program.meta.trainingFocus && `🎯 ${bbFocusLabelRu(program.meta.trainingFocus)}`,
                 program.meta.intensityTechnique && `🔥 ${bbIntensityLabelRu(program.meta.intensityTechnique)}`,
+                program.meta.focusGroup && `⭐ ${focusGroupLabelRu(program.meta.focusGroup)}`,
+                program.meta.specializationMode && '♻ Специализация',
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -5644,6 +5667,26 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   title="Интенсивность"
                   buttonStyle={{ width: '100%' }}
                 />
+                {dir === 'bb' && (
+                  <>
+                    <EditorPopupSelect
+                      value={isValidFocusGroup(program.meta.focusGroup) ? program.meta.focusGroup : ''}
+                      options={FOCUS_GROUP_OPTIONS.map((o) => ({ ...o }))}
+                      onChange={(v) => updateBBMeta('focusGroup', v)}
+                      ariaLabel="Специализация (мышца)"
+                      title="Мышца-фокус специализации (focusGroup)"
+                      buttonStyle={{ width: '100%' }}
+                    />
+                    <EditorPopupSelect
+                      value={program.meta.specializationMode ? 'on' : ''}
+                      options={SPECIALIZATION_MODE_OPTIONS.map((o) => ({ ...o }))}
+                      onChange={(v) => updateBBSpecializationMode(v === 'on')}
+                      ariaLabel="Режим специализации"
+                      title="Режим специализации: перераспределение объёма на слабые группы профиля"
+                      buttonStyle={{ width: '100%' }}
+                    />
+                  </>
+                )}
               </div>
             )}
             {metaSplitReason && (

@@ -59,6 +59,23 @@ describe('wizardMetaPatchFor: meta-поля по направлению', () => 
     expect(wizardMetaPatchFor('arm', all)).toEqual({});
   });
 
+  it('bb: focusGroup и specializationMode пишутся; hybrid/pl/arm их не получают', () => {
+    expect(wizardMetaPatchFor('bb', { focusGroup: 'glutes', specializationMode: true })).toEqual({
+      focusGroup: 'glutes',
+      specializationMode: true,
+    });
+    expect(wizardMetaPatchFor('hybrid', { focusGroup: 'glutes', specializationMode: true })).toEqual({});
+    expect(wizardMetaPatchFor('pl', { focusGroup: 'glutes', specializationMode: true })).toEqual({});
+    expect(wizardMetaPatchFor('arm', { focusGroup: 'glutes', specializationMode: true })).toEqual({});
+  });
+
+  it('bb: невалидный focusGroup и specializationMode=false не пишутся', () => {
+    expect(wizardMetaPatchFor('bb', { focusGroup: 'bogus', specializationMode: false })).toEqual({});
+    expect(wizardMetaPatchFor('bb', { focusGroup: '  ', specializationMode: true })).toEqual({
+      specializationMode: true,
+    });
+  });
+
   it('пустые и невалидные значения не пишутся', () => {
     expect(
       wizardMetaPatchFor('bb', {
@@ -132,15 +149,19 @@ describe('визард: состояния ББ-параметров сбрас�
     clickWizard(container);
     expect(await screen.findByText(/Визард — шаг 1 из 3/)).toBeInTheDocument();
 
-    // Шаг 2 (ББ): выбираем сплит, стратегию прогрессии и интенсивность.
+    // Шаг 2 (ББ): выбираем сплит, стратегию прогрессии, интенсивность и специализацию.
     fireEvent.click(screen.getByText('Далее →'));
     selectOption('Сплит программы', /Верх\/Низ 4×\/нед · 4д\/7дн/);
     selectOption('Стратегия прогрессии', /Wave/);
     selectOption('Интенсивность', /Drop-set/);
+    selectOption('Специализация (мышца)', /Ягодицы/);
+    selectOption('Режим специализации', /вкл/);
     const summary = container.querySelector('.manual-wiz-bb-summary');
     expect(summary?.textContent).toContain('Верх/Низ 4×/нед');
     expect(summary?.textContent).toContain('Wave');
     expect(summary?.textContent).toContain('Drop-set');
+    expect(summary?.textContent).toContain('Ягодицы');
+    expect(summary?.textContent).toContain('Режим специализации');
 
     // Меняем направление на ПЛ и обратно на ББ — ББ-параметры сброшены.
     fireEvent.click(screen.getByText('← Назад'));
@@ -156,6 +177,8 @@ describe('визард: состояния ББ-параметров сбрас�
     expect(screen.getByLabelText('Стратегия прогрессии').textContent).toContain('Авто');
     expect(screen.getByLabelText('Цель объёма').textContent).toContain('Авто');
     expect(screen.getByLabelText('Интенсивность').textContent).toContain('Авто');
+    expect(screen.getByLabelText('Специализация (мышца)').textContent).toContain('Авто');
+    expect(screen.getByLabelText('Режим специализации').textContent).toContain('выкл');
     expect(container.querySelector('.manual-wiz-bb-summary')).toBeNull();
 
     // Выбираем снова и закрываем через «Отмена» — после повторного открытия пусто.

@@ -20,7 +20,12 @@ import type { FullProgram } from '../../../engines/complete-program-library.engi
 import { SPLIT_PATTERNS } from '../../../engines/bb/bb-split-patterns';
 import { useOriginalPrograms } from './useOriginalPrograms';
 import { buildManualLibraryPrograms } from './manual-library-sources';
-import { hybridDaySplit, isValidIntensityTechnique, resolveSplitPatternForPlan } from './manual-plan-params';
+import {
+  hybridDaySplit,
+  isValidFocusGroup,
+  isValidIntensityTechnique,
+  resolveSplitPatternForPlan,
+} from './manual-plan-params';
 import { getReferencedCycle } from '../../../engines/user-program/program-store';
 import { removeCheckpointsForProgram } from './checkpoints';
 import { clearHistoryFor } from './hooks/program-undo-history';
@@ -884,6 +889,8 @@ export interface WizardMetaParams {
   loadStrategy?: string;
   volumeGoal?: string;
   intensityTechnique?: string;
+  focusGroup?: string;
+  specializationMode?: boolean;
 }
 
 const WIZARD_TRAINING_FOCUS_VALUES = new Set(['strength', 'hypertrophy', 'endurance']);
@@ -892,16 +899,32 @@ const WIZARD_VOLUME_GOAL_VALUES = new Set(['mev', 'mav', 'mrv']);
 
 /**
  * Какие ББ-параметры визарда писать в ProgramMeta для направления:
- * сплит/фокус/интенсивность — для bb/hybrid; стратегия/объём — только для bb;
- * PL/arm не получают чужих полей. Пустые/невалидные значения не пишутся.
+ * сплит/фокус/интенсивность — для bb/hybrid; стратегия/объём/специализация
+ * (focusGroup + specializationMode) — только для bb; PL/arm не получают чужих
+ * полей. Пустые/невалидные значения не пишутся.
  */
 export function wizardMetaPatchFor(
   dir: WizardDirection,
   params: WizardMetaParams,
-): Pick<ProgramMeta, 'splitPattern' | 'trainingFocus' | 'loadStrategy' | 'volumeGoal' | 'intensityTechnique'> {
+): Pick<
+  ProgramMeta,
+  | 'splitPattern'
+  | 'trainingFocus'
+  | 'loadStrategy'
+  | 'volumeGoal'
+  | 'intensityTechnique'
+  | 'focusGroup'
+  | 'specializationMode'
+> {
   const patch: Pick<
     ProgramMeta,
-    'splitPattern' | 'trainingFocus' | 'loadStrategy' | 'volumeGoal' | 'intensityTechnique'
+    | 'splitPattern'
+    | 'trainingFocus'
+    | 'loadStrategy'
+    | 'volumeGoal'
+    | 'intensityTechnique'
+    | 'focusGroup'
+    | 'specializationMode'
   > = {};
   if (dir === 'bb' || dir === 'hybrid') {
     const split = (params.splitPattern ?? '').trim();
@@ -916,6 +939,9 @@ export function wizardMetaPatchFor(
     if (WIZARD_LOAD_STRATEGY_VALUES.has(strategy)) patch.loadStrategy = strategy;
     const volume = (params.volumeGoal ?? '').trim();
     if (WIZARD_VOLUME_GOAL_VALUES.has(volume)) patch.volumeGoal = volume as ProgramMeta['volumeGoal'];
+    const focusGroup = (params.focusGroup ?? '').trim();
+    if (isValidFocusGroup(focusGroup)) patch.focusGroup = focusGroup;
+    if (params.specializationMode === true) patch.specializationMode = true;
   }
   return patch;
 }
@@ -1504,12 +1530,16 @@ export const ProgramManagerPanel: React.FC = () => {
   const [wizardLoadStrategy, setWizardLoadStrategy] = useState('');
   const [wizardVolumeGoal, setWizardVolumeGoal] = useState('');
   const [wizardIntensityTechnique, setWizardIntensityTechnique] = useState('');
+  const [wizardFocusGroup, setWizardFocusGroup] = useState('');
+  const [wizardSpecializationMode, setWizardSpecializationMode] = useState(false);
   const resetWizardMeta = () => {
     setWizardSplitPattern('');
     setWizardTrainingFocus('');
     setWizardLoadStrategy('');
     setWizardVolumeGoal('');
     setWizardIntensityTechnique('');
+    setWizardFocusGroup('');
+    setWizardSpecializationMode(false);
   };
   const openWizard = () => {
     resetWizardMeta();
@@ -1594,6 +1624,8 @@ export const ProgramManagerPanel: React.FC = () => {
         loadStrategy: wizardLoadStrategy,
         volumeGoal: wizardVolumeGoal,
         intensityTechnique: wizardIntensityTechnique,
+        focusGroup: wizardFocusGroup,
+        specializationMode: wizardSpecializationMode,
       }),
     );
     // Быстрый скелет без авто-сборки: заполняем структуру по выбранным дням/неделям, чтобы не было рассинхрона meta ↔ weeks
@@ -3224,6 +3256,10 @@ export const ProgramManagerPanel: React.FC = () => {
             onVolumeGoal={setWizardVolumeGoal}
             intensityTechnique={wizardIntensityTechnique}
             onIntensityTechnique={setWizardIntensityTechnique}
+            focusGroup={wizardFocusGroup}
+            onFocusGroup={setWizardFocusGroup}
+            specializationMode={wizardSpecializationMode}
+            onSpecializationMode={setWizardSpecializationMode}
             onCreate={finishWizard}
           />
         )}
@@ -4359,6 +4395,10 @@ export const ProgramManagerPanel: React.FC = () => {
           onVolumeGoal={setWizardVolumeGoal}
           intensityTechnique={wizardIntensityTechnique}
           onIntensityTechnique={setWizardIntensityTechnique}
+          focusGroup={wizardFocusGroup}
+          onFocusGroup={setWizardFocusGroup}
+          specializationMode={wizardSpecializationMode}
+          onSpecializationMode={setWizardSpecializationMode}
           onCreate={finishWizard}
         />
       )}
