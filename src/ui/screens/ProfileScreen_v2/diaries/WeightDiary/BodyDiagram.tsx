@@ -39,7 +39,11 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 const BAND_COLORS = ['#ef4444', '#f97316', '#fbbf24', '#22c55e'];
 
-const bandFor = (value: number | undefined, min: number, max: number): { width: number; color: string; pct: number } | null => {
+const bandFor = (
+  value: number | undefined,
+  min: number,
+  max: number,
+): { width: number; color: string; pct: number } | null => {
   if (typeof value !== 'number') return null;
   const t = clamp01((value - min) / (max - min));
   const idx = Math.min(3, Math.floor(t * 4));
@@ -50,7 +54,10 @@ const bandFor = (value: number | undefined, min: number, max: number): { width: 
   };
 };
 
-const measurementCfg: Record<string, { min: number; max: number; cx: number; cy: number; angle: number; label?: string }> = {
+const measurementCfg: Record<
+  string,
+  { min: number; max: number; cx: number; cy: number; angle: number; label?: string }
+> = {
   waistCm: { min: 60, max: 110, cx: 300, cy: 172, angle: -90, label: 'Талия' },
   chestCm: { min: 80, max: 130, cx: 300, cy: 125, angle: -90, label: 'Грудь' },
   hipCm: { min: 80, max: 130, cx: 300, cy: 202, angle: -90, label: 'Бёдра' },
@@ -70,38 +77,68 @@ const measurementCfg: Record<string, { min: number; max: number; cx: number; cy:
 };
 
 export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex }) => {
-  const latest = measurements.find(m => m.field === 'weight' || m.field === 'bodyFat' || m.field === 'muscleMass');
+  const latest = measurements.find((m) => m.field === 'weight' || m.field === 'bodyFat' || m.field === 'muscleMass');
   const ratios = useMemo(() => {
-    const map = new Map(measurements.map(m => [m.field, m.value]));
+    const map = new Map(measurements.map((m) => [m.field, m.value]));
     const w = (v: number | undefined) => (Number.isFinite(v) ? v : null);
     const waist = w(map.get('waistCm'));
     const chest = w(map.get('chestCm'));
     const hip = w(map.get('hipCm'));
     const bicep = w(map.get('bicepCm'));
     const thigh = w(map.get('thighCm'));
-    const out: { id: string; label: string; value: number; ideal: [number, number]; status: 'good' | 'warn' | 'bad' }[] = [];
+    const out: {
+      id: string;
+      label: string;
+      value: number;
+      ideal: [number, number];
+      status: 'good' | 'warn' | 'bad';
+    }[] = [];
     if (waist && hip) {
       const v = +(waist / hip).toFixed(2);
       const ideal: [number, number] = sex === 'female' ? [0.7, 0.8] : [0.85, 0.95];
-      out.push({ id: 'waist-hip', label: 'Талия/Бёдра', value: v, ideal, status: v >= ideal[0] && v <= ideal[1] ? 'good' : v < ideal[0] ? 'warn' : 'bad' });
+      out.push({
+        id: 'waist-hip',
+        label: 'Талия/Бёдра',
+        value: v,
+        ideal,
+        status: v >= ideal[0] && v <= ideal[1] ? 'good' : v < ideal[0] ? 'warn' : 'bad',
+      });
     }
     if (chest && waist) {
       const v = +(chest / waist).toFixed(2);
-      out.push({ id: 'chest-waist', label: 'Грудь/Талия', value: v, ideal: [1.2, 1.6] as [number, number], status: v >= 1.2 && v <= 1.6 ? 'good' : v < 1.2 ? 'warn' : 'bad' });
+      out.push({
+        id: 'chest-waist',
+        label: 'Грудь/Талия',
+        value: v,
+        ideal: [1.2, 1.6] as [number, number],
+        status: v >= 1.2 && v <= 1.6 ? 'good' : v < 1.2 ? 'warn' : 'bad',
+      });
     }
     if (bicep && waist) {
       const v = +(bicep / waist).toFixed(2);
-      out.push({ id: 'bicep-waist', label: 'Бицепс/Талия', value: v, ideal: [0.35, 0.55] as [number, number], status: v >= 0.35 && v <= 0.55 ? 'good' : v < 0.35 ? 'warn' : 'bad' });
+      out.push({
+        id: 'bicep-waist',
+        label: 'Бицепс/Талия',
+        value: v,
+        ideal: [0.35, 0.55] as [number, number],
+        status: v >= 0.35 && v <= 0.55 ? 'good' : v < 0.35 ? 'warn' : 'bad',
+      });
     }
     if (thigh && waist) {
       const v = +(thigh / waist).toFixed(2);
-      out.push({ id: 'thigh-waist', label: 'Бедро/Талия', value: v, ideal: [0.55, 0.8] as [number, number], status: v >= 0.55 && v <= 0.8 ? 'good' : v < 0.55 ? 'warn' : 'bad' });
+      out.push({
+        id: 'thigh-waist',
+        label: 'Бедро/Талия',
+        value: v,
+        ideal: [0.55, 0.8] as [number, number],
+        status: v >= 0.55 && v <= 0.8 ? 'good' : v < 0.55 ? 'warn' : 'bad',
+      });
     }
     return out;
   }, [measurements, sex]);
 
   const asymmetryWarnings = useMemo(() => {
-    const map = new Map(measurements.map(m => [m.field, m.value]));
+    const map = new Map(measurements.map((m) => [m.field, m.value]));
     const left = (f: string) => map.get(f);
     const r = (l: number | undefined, r: number | undefined) => {
       if (l === undefined || r === undefined || !Number.isFinite(l) || !Number.isFinite(r)) return null;
@@ -126,9 +163,9 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex }) =
         <path d={BODY_PATH} fill={BODY_PATH_FILL} stroke={BODY_PATH_STROKE} strokeWidth="2" />
 
         {measurements
-          .map(m => ({ ...m, cfg: measurementCfg[m.field] }))
-          .filter(m => m.cfg && Number.isFinite(m.value))
-          .map(m => {
+          .map((m) => ({ ...m, cfg: measurementCfg[m.field] }))
+          .filter((m) => m.cfg && Number.isFinite(m.value))
+          .map((m) => {
             const cfg = m.cfg!;
             const band = bandFor(m.value as number, cfg.min, cfg.max);
             if (!band) return null;
@@ -140,8 +177,16 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex }) =
                 {isHorizontal ? (
                   <>
                     <rect x={cfg.cx - 40} y={cfg.cy - 6} width={80} height={12} rx={6} fill="#3f3f46" opacity={0.4} />
-                    <rect x={cfg.cx - 40} y={cfg.cy - 6} width={band.width} height={12} rx={6} fill={band.color} opacity={0.9} />
-                    <text x={cfg.cx - 42} y={cfg.cy + 3} textAnchor="end" fill="#ffffff" fontSize="9">
+                    <rect
+                      x={cfg.cx - 40}
+                      y={cfg.cy - 6}
+                      width={band.width}
+                      height={12}
+                      rx={6}
+                      fill={band.color}
+                      opacity={0.9}
+                    />
+                    <text x={cfg.cx - 42} y={cfg.cy + 3} textAnchor="end" fill="#ffffff" fontSize="10">
                       {cfg.label}
                     </text>
                   </>
@@ -151,7 +196,7 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex }) =
                     <text x={cfg.cx} y={cfg.cy + 3} textAnchor="middle" fill="#000" fontSize="10" fontWeight={700}>
                       {Number(m.value).toFixed(1)}
                     </text>
-                    <text x={cfg.cx} y={cfg.cy - 10} textAnchor="middle" fill="#ffffff" fontSize="9">
+                    <text x={cfg.cx} y={cfg.cy - 10} textAnchor="middle" fill="#ffffff" fontSize="10">
                       {cfg.label}
                     </text>
                   </>
@@ -173,7 +218,7 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex }) =
 
       {ratios.length > 0 && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-          {ratios.map(r => (
+          {ratios.map((r) => (
             <div
               key={r.id}
               style={{
@@ -187,13 +232,25 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex }) =
             >
               <span style={{ color: '#ffffff' }}>{r.label}: </span>
               <b style={{ color: '#fff' }}>{r.value}</b>
-              <small style={{ color: 'rgba(255,255,255,0.65)', fontSize: 11 }}> (идеал {r.ideal[0]}-{r.ideal[1]})</small>
+              <small style={{ color: 'rgba(255,255,255,0.65)', fontSize: 11 }}>
+                {' '}
+                (идеал {r.ideal[0]}-{r.ideal[1]})
+              </small>
             </div>
           ))}
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', fontSize: 11, color: 'rgba(255,255,255,0.65)' }}>
+      <div
+        style={{
+          display: 'flex',
+          gap: 8,
+          marginTop: 10,
+          flexWrap: 'wrap',
+          fontSize: 11,
+          color: 'rgba(255,255,255,0.65)',
+        }}
+      >
         <span>🔴 &lt;35%</span>
         <span>🟠 35-65%</span>
         <span>🟡 65-85%</span>

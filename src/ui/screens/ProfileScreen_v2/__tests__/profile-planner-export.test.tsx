@@ -26,10 +26,17 @@ import {
   completeCoachTask,
   emptyCoachPlanner,
   readCoachPlanner,
+  updateCoachTask,
   writeCoachPlanner,
   type CoachTask,
 } from '../../../../engines/coach/coach-planner.engine';
-import { buildPlannerExportJson, buildPlannerIcs, mergePlannerImport, parsePlannerImport } from '../planner-export';
+import {
+  buildPlannerExportJson,
+  buildPlannerIcs,
+  mergePlannerImport,
+  parsePlannerIcs,
+  parsePlannerImport,
+} from '../planner-export';
 
 const share = vi.hoisted(() => ({
   calls: [] as { name: string; text: string; mime: string }[],
@@ -72,6 +79,15 @@ afterEach(() => {
 });
 
 const today = localIsoDate();
+
+/** Локальные дата и время для UTC-момента — ожидание не зависит от пояса машины. */
+const localDateTimeOf = (utcIso: string): { date: string; time: string } => {
+  const d = new Date(utcIso);
+  return {
+    date: localIsoDate(d),
+    time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+  };
+};
 
 const seedTwo = (): CoachTask[] => {
   let s = emptyCoachPlanner();
@@ -454,6 +470,396 @@ describe('импорт задач', () => {
     fireEvent.click(container.querySelector('[data-planner="import-confirm"]') as HTMLElement);
     expect(localStorage.getItem(COACH_PLANNER_DAMAGED_KEY)).toBe(corrupt);
     expect(readCoachPlanner(localStorage).items[0]).toMatchObject({ id: 'imp', title: 'После повреждения' });
+  });
+});
+
+describe('импорт ICS (parsePlannerIcs)', () => {
+  it('round-trip buildPlannerIcs → parsePlannerIcs: дата, время, заголовок, заметка и id', () => {
+    let s = emptyCoachPlanner();
+    s = addCoachTask(
+      s,
+      {
+        title: 'Присед, "тяжёлый"; тест',
+        date: '2026-12-17',
+        time: '18:30',
+        note: 'строка1\nстрока2',
+        repeat: 'daily',
+      },
+      { id: 'a', now: '2026-12-01T10:00:00.000Z' },
+    ).store;
+    s = addCoachTask(
+      s,
+      { title: 'Сдать ферритин', date: '2026-12-18', note: 'натощак' },
+      { id: 'b', now: '2026-12-01T10:00:00.000Z' },
+    ).store;
+    const res = parsePlannerIcs(buildPlannerIcs(s, new Date('2026-12-17T10:00:00Z')));
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.skipped).toBe(0);
+    expect(res.items).toHaveLength(2);
+    expect(res.items.find((t) => t.id === 'a')).toMatchObject({
+      title: 'Присед, "тяжёлый"; тест',
+      date: '2026-12-17',
+      time: '18:30',
+      note: 'строка1\nстрока2',
+      repeat: 'daily',
+    });
+    expect(res.items.find((t) => t.id === 'b')).toMatchObject({
+      title: 'Сдать ферритин',
+      date: '2026-12-18',
+      time: null,
+      note: 'натощак',
+      repeat: 'none',
+    });
+  });
+
+  it('round-trip повторов: daily/eod/weekly/biweekly/monthly/yearly/weekdays/custom', () => {
+    let s = emptyCoachPlanner();
+    const add = (id: string, extra: Parameters<typeof addCoachTask>[1]): void => {
+      s = addCoachTask(s, extra, { id, now: '2026-12-01T10:00:00.000Z' }).store;
+    };
+    add('daily', { title: 'Каждый день', date: '2026-12-17', repeat: 'daily' });
+    add('eod', { title: 'Через день', date: '2026-12-17', repeat: 'eod' });
+    add('weekly', { title: 'Каждую неделю', date: '2026-12-17', repeat: 'weekly' });
+    add('biweekly', { title: 'Каждые 2 недели', date: '2026-12-17', repeat: 'biweekly' });
+    add('monthly', { title: 'Каждый месяц', date: '2026-12-17', repeat: 'monthly' });
+    add('yearly', { title: 'Каждый год', date: '2026-12-17', repeat: 'yearly' });
+    add('weekdays', { title: 'Пн и Ср', date: '2026-12-17', repeat: 'weekdays', repeatDays: [0, 2] });
+    add('custom', { title: 'Каждые 10 дней', date: '2026-12-17', repeat: 'custom', repeatInterval: 10 });
+    // custom с интервалом 2 совпадает по RRULE с eod, но X-BBH-REPEAT сохраняет тип.
+    add('custom2', { title: 'Каждые 2 дня', date: '2026-12-17', repeat: 'custom', repeatInterval: 2 });
+
+    const res = parsePlannerIcs(buildPlannerIcs(s, new Date('2026-12-17T10:00:00Z')));
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const byId = Object.fromEntries(res.items.map((t) => [t.id, t]));
+    expect(byId.daily).toMatchObject({ repeat: 'daily', date: '2026-12-17', time: null });
+    expect(byId.eod).toMatchObject({ repeat: 'eod' });
+    expect(byId.weekly).toMatchObject({ repeat: 'weekly' });
+    expect(byId.biweekly).toMatchObject({ repeat: 'biweekly' });
+    expect(byId.monthly).toMatchObject({ repeat: 'monthly' });
+    expect(byId.yearly).toMatchObject({ repeat: 'yearly' });
+    expect(byId.weekdays).toMatchObject({ repeat: 'weekdays', repeatDays: [0, 2] });
+    expect(byId.custom).toMatchObject({ repeat: 'custom', repeatInterval: 10 });
+    expect(byId.custom2).toMatchObject({ repeat: 'custom', repeatInterval: 2 });
+    expect(res.skipped).toBe(0);
+  });
+
+  it('round-trip X-BBH-*: метаданные, подзадачи, done/pinned/order, заметка с «служебными» строками', () => {
+    const note = 'строка1\nСписок: Входящие\nПовтор: Каждые 5 дн.';
+    let s = emptyCoachPlanner();
+    s = addCoachTask(
+      s,
+      {
+        title: 'Полная задача',
+        date: '2026-12-17',
+        time: '08:05',
+        note,
+        athleteId: 'ath-1',
+        priority: 'high',
+        repeat: 'custom',
+        repeatInterval: 2,
+        list: 'training',
+        tags: ['зал', 'сила'],
+        subtasks: [
+          { id: 's1', title: 'Разминка', done: true },
+          { id: 's2', title: 'Подход', done: false },
+        ],
+        pinned: true,
+        reminder: '07:30',
+        order: 3,
+      },
+      { id: 'meta', now: '2026-12-01T10:00:00.000Z' },
+    ).store;
+    s = updateCoachTask(s, 'meta', { done: true }, { now: '2026-12-02T10:00:00.000Z' });
+
+    const ics = buildPlannerIcs(s, new Date('2026-12-17T10:00:00Z'));
+    const text = icsUnfold(ics);
+    expect(text).toContain('X-BBH-PLANNER:1');
+    expect(text).toContain('X-BBH-NOTE:');
+    expect(text).toContain('X-BBH-PRIORITY:high');
+    expect(text).toContain('X-BBH-LIST:training');
+    expect(text).toContain('X-BBH-ATHLETE:ath-1');
+    expect(text).toContain('X-BBH-REPEAT:custom');
+    expect(text).toContain('X-BBH-REPEAT-INTERVAL:2');
+    expect(text).toContain('X-BBH-DONE:1');
+    expect(text).toContain('X-BBH-REMINDER:07:30');
+    expect(text).toContain('X-BBH-PINNED:1');
+    expect(text).toContain('X-BBH-ORDER:3');
+    expect(text).toContain('X-BBH-TAGS:');
+    expect(text).toContain('X-BBH-SUBTASKS:');
+    // Человекочитаемые строки для внешних календарей остаются в DESCRIPTION.
+    expect(text).toContain('Список: Тренировки');
+    expect(text).toContain('Повтор: Каждые 2 дн.');
+    expect(text).toContain('Статус: выполнено');
+
+    const res = parsePlannerIcs(ics);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0]).toMatchObject({
+      id: 'meta',
+      title: 'Полная задача',
+      date: '2026-12-17',
+      time: '08:05',
+      note,
+      athleteId: 'ath-1',
+      priority: 'high',
+      repeat: 'custom',
+      repeatInterval: 2,
+      list: 'training',
+      tags: ['зал', 'сила'],
+      subtasks: [
+        { id: 's1', title: 'Разминка', done: true },
+        { id: 's2', title: 'Подход', done: false },
+      ],
+      reminder: '07:30',
+      done: true,
+      pinned: true,
+      order: 3,
+    });
+  });
+
+  it('экранированные SUMMARY/DESCRIPTION восстанавливаются, перенос строки заметки сохраняется', () => {
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      'UID:planner-esc@bodybuildhealth',
+      'DTSTART;VALUE=DATE:20261218',
+      'SUMMARY:Присед\\, "тяжёлый"\\; тест \\\\ путь',
+      'DESCRIPTION:Заметка\\, строка\\nвторая\\; часть',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const res = parsePlannerIcs(ics);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.items[0]).toMatchObject({
+      id: 'esc',
+      title: 'Присед, "тяжёлый"; тест \\ путь',
+      date: '2026-12-18',
+      time: null,
+      note: 'Заметка, строка\nвторая; часть',
+    });
+  });
+
+  it('RRULE и DTSTART с TZID/Z: eod/biweekly/weekdays/неизвестный повтор; время переводится в локальное', () => {
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      'UID:planner-tz@bodybuildhealth',
+      'DTSTART;TZID=Europe/Moscow:20261218T183000',
+      'SUMMARY:Созвон',
+      'RRULE:FREQ=DAILY;INTERVAL=2',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:planner-bi@bodybuildhealth',
+      'DTSTART:20261218T091500Z',
+      'SUMMARY:Раз в две недели',
+      'RRULE:FREQ=WEEKLY;INTERVAL=2',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:planner-wd@bodybuildhealth',
+      'DTSTART;VALUE=DATE:20261218',
+      'SUMMARY:Дни недели',
+      'RRULE:FREQ=WEEKLY;BYDAY=MO,WE,XX',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:planner-unk@bodybuildhealth',
+      'DTSTART:20261218',
+      'SUMMARY:Неизвестный повтор',
+      'RRULE:FREQ=HOURLY;INTERVAL=3',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const res = parsePlannerIcs(ics);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const byId = Object.fromEntries(res.items.map((t) => [t.id, t]));
+    // Europe/Moscow = UTC+3 (18:30 → 15:30Z), далее — локальное время устройства.
+    const moscowLocal = localDateTimeOf('2026-12-18T15:30:00Z');
+    const utcLocal = localDateTimeOf('2026-12-18T09:15:00Z');
+    expect(byId.tz).toMatchObject({ date: moscowLocal.date, time: moscowLocal.time, repeat: 'eod' });
+    expect(byId.bi).toMatchObject({ date: utcLocal.date, time: utcLocal.time, repeat: 'biweekly' });
+    expect(byId.wd).toMatchObject({ date: '2026-12-18', time: null, repeat: 'weekdays', repeatDays: [0, 2] });
+    expect(byId.unk).toMatchObject({ date: '2026-12-18', time: null, repeat: 'none' });
+  });
+
+  it('DTSTART со смещением ±HHMM переводится в локальное время, а T259900 пропускается', () => {
+    const plusLocal = localDateTimeOf('2026-12-18T06:15:00Z'); // 09:15+03:00
+    const minusLocal = localDateTimeOf('2026-12-18T14:15:00Z'); // 09:15-05:00
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      'UID:planner-plus@bodybuildhealth',
+      'DTSTART:20261218T091500+0300',
+      'SUMMARY:Плюс три',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:planner-minus@bodybuildhealth',
+      'DTSTART:20261218T091500-0500',
+      'SUMMARY:Минус пять',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:planner-bad@bodybuildhealth',
+      'DTSTART:20261218T259900',
+      'SUMMARY:Битое время',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const res = parsePlannerIcs(ics);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.skipped).toBe(1);
+    const byId = Object.fromEntries(res.items.map((t) => [t.id, t]));
+    expect(byId.bad).toBeUndefined();
+    expect(byId.plus).toMatchObject({ date: plusLocal.date, time: plusLocal.time });
+    expect(byId.minus).toMatchObject({ date: minusLocal.date, time: minusLocal.time });
+  });
+
+  it('RRULE: DAILY;INTERVAL>2 → custom, ограничения BYDAY/INTERVAL/COUNT/UNTIL не теряются молча', () => {
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      'UID:planner-d5@bodybuildhealth',
+      'DTSTART;VALUE=DATE:20261218',
+      'SUMMARY:Каждые 5 дней',
+      'RRULE:FREQ=DAILY;INTERVAL=5',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:planner-wbi@bodybuildhealth',
+      'DTSTART;VALUE=DATE:20261218',
+      'SUMMARY:Дни по две недели',
+      'DESCRIPTION:Своя заметка',
+      'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:planner-m2@bodybuildhealth',
+      'DTSTART;VALUE=DATE:20261218',
+      'SUMMARY:Раз в 2 месяца',
+      'RRULE:FREQ=MONTHLY;INTERVAL=2',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:planner-y2@bodybuildhealth',
+      'DTSTART;VALUE=DATE:20261218',
+      'SUMMARY:Раз в 2 года',
+      'RRULE:FREQ=YEARLY;INTERVAL=2',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:planner-cnt@bodybuildhealth',
+      'DTSTART;VALUE=DATE:20261218',
+      'SUMMARY:С COUNT',
+      'RRULE:FREQ=DAILY;COUNT=3',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:planner-until@bodybuildhealth',
+      'DTSTART;VALUE=DATE:20261218',
+      'SUMMARY:С UNTIL',
+      'RRULE:FREQ=WEEKLY;UNTIL=20270101T000000Z',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const res = parsePlannerIcs(ics);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const byId = Object.fromEntries(res.items.map((t) => [t.id, t]));
+    expect(byId.d5).toMatchObject({ repeat: 'custom', repeatInterval: 5 });
+    expect(byId.wbi).toMatchObject({ repeat: 'weekdays', repeatDays: [0] });
+    expect(byId.wbi.note).toContain('Своя заметка');
+    expect(byId.wbi.note).toContain('Повтор ограничен (INTERVAL)');
+    expect(byId.m2).toMatchObject({ repeat: 'monthly' });
+    expect(byId.m2.note).toContain('Повтор ограничен (INTERVAL)');
+    expect(byId.y2).toMatchObject({ repeat: 'yearly' });
+    expect(byId.y2.note).toContain('Повтор ограничен (INTERVAL)');
+    expect(byId.cnt).toMatchObject({ repeat: 'daily' });
+    expect(byId.cnt.note).toContain('Повтор ограничен (COUNT/UNTIL)');
+    expect(byId.until).toMatchObject({ repeat: 'weekly' });
+    expect(byId.until.note).toContain('Повтор ограничен (COUNT/UNTIL)');
+  });
+
+  it('внешний ICS: DESCRIPTION — заметка как есть, строки «Список:/Приоритет:/Повтор:» не вырезаются', () => {
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      'UID:planner-ext@bodybuildhealth',
+      'DTSTART;VALUE=DATE:20261218',
+      'SUMMARY:Внешняя задача',
+      'DESCRIPTION:Список: Входящие\\nПриоритет: Высокий\\nПовтор: Каждые 5 дн.\\nсвоя строка',
+      'RRULE:FREQ=DAILY;INTERVAL=3',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const res = parsePlannerIcs(ics);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.items[0]).toMatchObject({
+      id: 'ext',
+      note: 'Список: Входящие\nПриоритет: Высокий\nПовтор: Каждые 5 дн.\nсвоя строка',
+      repeat: 'custom',
+      repeatInterval: 3,
+    });
+  });
+
+  it('parseIcsLine не режет значение по двоеточию внутри кавычек параметра (ALTREP="cid:...")', () => {
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      'UID:planner-alt@bodybuildhealth',
+      'DTSTART;VALUE=DATE:20261218',
+      'SUMMARY:Вложение',
+      'DESCRIPTION;ALTREP="cid:abc:def":Заметка целиком',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const res = parsePlannerIcs(ics);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.items[0]).toMatchObject({ id: 'alt', note: 'Заметка целиком' });
+  });
+
+  it('пустой/битый календарь и календарь без корректных событий отклоняются честно', () => {
+    for (const [text, expected] of [
+      ['', 'VCALENDAR'],
+      ['не календарь', 'VCALENDAR'],
+      ['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n', 'VEVENT'],
+      [
+        'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:planner-x@bodybuildhealth\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n',
+        'корректных задач',
+      ],
+    ] as const) {
+      const res = parsePlannerIcs(text);
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.error).toContain(expected);
+    }
+  });
+
+  it('parsePlannerImport сам определяет ICS (BOM/пробелы) и не ломает JSON', () => {
+    const ics =
+      '\uFEFF  \r\nBEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:planner-auto@bodybuildhealth\r\n' +
+      'DTSTART;VALUE=DATE:20261219\r\nSUMMARY:Из ICS\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
+    const fromIcs = parsePlannerImport(ics);
+    expect(fromIcs.ok).toBe(true);
+    if (fromIcs.ok) expect(fromIcs.items[0]).toMatchObject({ id: 'auto', title: 'Из ICS', date: '2026-12-19' });
+    const fromJson = parsePlannerImport(
+      JSON.stringify({ version: 1, items: [{ id: 'j', title: 'JSON', date: '2026-12-19' }] }),
+    );
+    expect(fromJson.ok).toBe(true);
+  });
+
+  it('parsePlannerImport принимает JSON с UTF-8 BOM', () => {
+    const payload = JSON.stringify({
+      version: 1,
+      items: [{ id: 'bom', title: 'С BOM', date: '2026-12-19' }],
+    });
+    const res = parsePlannerImport(`\uFEFF${payload}`);
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.items[0]).toMatchObject({ id: 'bom', title: 'С BOM', date: '2026-12-19' });
   });
 });
 

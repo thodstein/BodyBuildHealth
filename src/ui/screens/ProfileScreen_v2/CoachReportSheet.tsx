@@ -20,6 +20,7 @@ import {
   buildCoachReportHtml,
   buildCoachReportText,
   readReportSessions,
+  type CoachReport,
   type ReportPeriod,
   type ReportSession,
 } from '../../../engines/coach/coach-report.engine';
@@ -124,6 +125,230 @@ export function readWeights(spaceId: string): { date: string; kg: number }[] {
     }
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export const COACH_REPORT_XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+type XlsxCellValue = string | number;
+const XLSX_FORMULA_TRIGGER = /^[=+\-@\t\r\n]/;
+const XLSX_NUMERIC_LIKE = /^[+-]?\d+(?:[.,]\d+)?(?:\s*%|\s+[a-zA-Zа-яА-ЯёЁ/]+)?$/u;
+
+/** Строковая ячейка XLSX: формульный префикс гасится апострофом, числа остаются числами. */
+function safeXlsxCell(value: unknown): XlsxCellValue {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : '';
+  if (value === null || value === undefined) return '';
+  const s = String(value);
+  if (XLSX_FORMULA_TRIGGER.test(s) && !XLSX_NUMERIC_LIKE.test(s)) return `'${s}`;
+  return s;
+}
+
+function escapeHtmlCell(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+const numRu = (n: number): string => String(n).replace('.', ',');
+
+/** Разбор строки выполнения недели (`выполнение: 2 из 3 за неделю, 67%`) в план/факт/процент. */
+function parseAdherenceSummary(
+  line: string | null | undefined,
+): { planned: number; done: number; percent: number | null } | null {
+  const raw = String(line ?? '');
+  const m = /выполнение:\s*(\d+)\s+из\s+(\d+)/.exec(raw);
+  if (!m) return null;
+  const done = Number(m[1]);
+  const planned = Number(m[2]);
+  if (!Number.isFinite(done) || !Number.isFinite(planned)) return null;
+  const pct = /(\d+)\s*%/.exec(raw);
+  const percent = pct ? Number(pct[1]) : null;
+  return { planned, done, percent: percent != null && Number.isFinite(percent) ? percent : null };
+}
+
+function buildCoachSummaryRows(report: CoachReport): unknown[][] {
+  const rows: unknown[][] = [
+    ['Показатель', 'Значение'],
+    ['Атлет', report.athlete.name || '—'],
+    ['Период', report.period.label],
+    ['Начало периода', report.period.from],
+    ['Конец периода', report.period.to],
+  ];
+  if (report.athlete.direction) rows.push(['Направление', report.athlete.direction]);
+  if (report.athlete.goal) rows.push(['Цель', report.athlete.goal]);
+  if (report.athlete.group) rows.push(['Группа', report.athlete.group]);
+  rows.push(['Выполнение', report.adherenceLine || '—']);
+  const adherence = parseAdherenceSummary(report.adherenceLine);
+  if (adherence) {
+    rows.push(['План, тренировок', adherence.planned]);
+    rows.push(['Сделано, тренировок', adherence.done]);
+    if (adherence.percent != null) rows.push(['Процент выполнения, %', adherence.percent]);
+  }
+  rows.push(['Сформирован', report.generatedAt || '—']);
+  return rows;
+}
+
+function buildCoachMetricsRows(report: CoachReport, weights: readonly { date: string; kg: number }[]): unknown[][] {
+  const rows: unknown[][] = [['Раздел', 'Показатель', 'Значение', 'Дата', 'Примечание']];
+  rows.push(['Итоги', 'Тренировок', report.sessions, '', '']);
+  rows.push(['Итоги', 'Дней с тренировками', report.trainingDays, '', '']);
+  rows.push(['Итоги', 'Тоннаж, кг', report.tonnage, '', '']);
+  if (report.weight.count) {
+    const f = report.weight.first!;
+    const l = report.weight.last!;
+    rows.push(['Вес', 'Начало периода', f.kg, f.date, '']);
+    rows.push(['Вес', 'Конец периода', l.kg, l.date, '']);
+    if (report.weight.changeKg != null) rows.push(['Вес', 'Изменение, кг', report.weight.changeKg, '', '']);
+  }
+  // Все взвешивания из readWeights (включая архив), дата + кг — сырьё для графика в Excel.
+  for (const w of weights) rows.push(['Вес', 'Взвешивание', w.kg, w.date, '']);
+  for (const e of report.exercises) {
+    const best = e.best ? `, лучший подход ${numRu(e.best.weight)} кг × ${e.best.reps}` : '';
+    rows.push(['Упражнение', e.exercise, e.tonnage, '', `подходов ${e.sets}${best}`]);
+  }
+  for (const b of report.personalBests) {
+    rows.push([
+      'Максимум по записям',
+      b.exercise,
+      `${numRu(b.weight)} кг × ${b.reps}`,
+      b.date,
+      'максимум по записям в дневнике, а не «настоящий ПМ»',
+    ]);
+  }
+  if (report.coachLogCount > 0) rows.push(['Журнал тренера', 'Записей за период', report.coachLogCount, '', '']);
+  for (const n of report.notes) {
+    rows.push(['Заметка тренера', n.title, n.body, (n.createdAt ?? '').slice(0, 10), '']);
+  }
+  return rows;
+}
+
+function buildCoachTextRows(text: string): unknown[][] {
+  return [['Текст отчёта'], ...text.split(/\r?\n/).map((line) => [line])];
+}
+
+export interface CoachReportSheetTable {
+  name: string;
+  rows: unknown[][];
+  widths: number[];
+}
+
+export function buildCoachReportXlsxSheets(
+  report: CoachReport,
+  weights: readonly { date: string; kg: number }[],
+  text: string,
+): CoachReportSheetTable[] {
+  return [
+    { name: 'Сводка', rows: buildCoachSummaryRows(report), widths: [28, 90] },
+    { name: 'Метрики', rows: buildCoachMetricsRows(report, weights), widths: [24, 28, 18, 14, 44] },
+    { name: 'Текст', rows: buildCoachTextRows(text), widths: [110] },
+  ];
+}
+
+/**
+ * Настоящий бинарный XLSX (SheetJS): листы «Сводка», «Метрики», «Текст».
+ * Строковые ячейки — с формульной защитой (тип `s`, без `f`); числа остаются числами.
+ */
+export async function buildCoachReportXlsxBuffer(
+  report: CoachReport,
+  weights: readonly { date: string; kg: number }[],
+  text: string,
+): Promise<Uint8Array> {
+  const XLSXNS = await import('xlsx');
+  const XLSX: any = (XLSXNS as any).default || XLSXNS;
+  const wb = XLSX.utils.book_new();
+  for (const table of buildCoachReportXlsxSheets(report, weights, text)) {
+    const safeRows: XlsxCellValue[][] = table.rows.map((row) => row.map(safeXlsxCell));
+    const ws = XLSX.utils.aoa_to_sheet(safeRows);
+    // Строковые ячейки — только данные: никаких формул (t='s', f отсутствует).
+    for (const key of Object.keys(ws)) {
+      if (key.startsWith('!')) continue;
+      const cell = ws[key];
+      if (!cell || typeof cell !== 'object') continue;
+      if (typeof cell.v === 'string') {
+        cell.t = 's';
+        delete cell.f;
+      }
+    }
+    if (table.widths.length) ws['!cols'] = table.widths.map((wch) => ({ wch }));
+    XLSX.utils.book_append_sheet(wb, ws, table.name);
+  }
+  const out: any = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+  if (out instanceof ArrayBuffer) return new Uint8Array(out);
+  if (out instanceof Uint8Array) return out;
+  if (Array.isArray(out)) return new Uint8Array(out as number[]);
+  if (out && typeof out.byteLength === 'number') return new Uint8Array(out as ArrayBuffer);
+  if (out && typeof out.length === 'number') return new Uint8Array(out);
+  throw new Error('xlsx write returned unexpected');
+}
+
+/**
+ * Резервный .xls (минимальная HTML-таблица для Excel), если SheetJS или бинарная
+ * запись не сработали: те же строки, все ячейки экранированы и защищены от формул.
+ */
+export function buildCoachReportXlsHtml(
+  report: CoachReport,
+  weights: readonly { date: string; kg: number }[],
+  text: string,
+): string {
+  const tables = buildCoachReportXlsxSheets(report, weights, text)
+    .map(
+      ({ name, rows }) =>
+        `<h3>${escapeHtmlCell(name)}</h3><table border="1" cellspacing="0" cellpadding="4">${rows
+          .map((row) => `<tr>${row.map((cell) => `<td>${escapeHtmlCell(safeXlsxCell(cell))}</td>`).join('')}</tr>`)
+          .join('')}</table>`,
+    )
+    .join('\n');
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Отчёт: ${escapeHtmlCell(report.athlete.name)}</title></head><body>${tables}</body></html>`;
+}
+
+interface CoachShareModule {
+  saveBlobApk(filename: string, blob: Blob): Promise<import('../../../core/apk-share').ApkShareOutcome>;
+  saveTextFileApk(
+    filename: string,
+    text: string,
+    mime?: string,
+  ): Promise<import('../../../core/apk-share').ApkShareOutcome>;
+  shareOutcomeLabel(outcome: import('../../../core/apk-share').ApkShareOutcome): string;
+}
+
+/**
+ * XLSX-экспорт отчёта: сначала бинарный .xlsx через saveBlobApk, при сбое
+ * SheetJS/записи — резервный HTML-XLS (.xls) через saveTextFileApk.
+ * Возвращает честную подпись для role=status (никакого «сохранено» при отказе).
+ */
+export async function saveCoachReportXlsx(
+  report: CoachReport,
+  weights: readonly { date: string; kg: number }[],
+  text: string,
+  fileBase: string,
+  shareMod: CoachShareModule,
+): Promise<string> {
+  try {
+    if (typeof Blob !== 'undefined') {
+      const buffer = await buildCoachReportXlsxBuffer(report, weights, text);
+      const res = await shareMod.saveBlobApk(
+        `${fileBase}.xlsx`,
+        new Blob([buffer as any], { type: COACH_REPORT_XLSX_MIME }),
+      );
+      if (res !== 'failed') return shareMod.shareOutcomeLabel(res);
+    }
+  } catch {
+    /* ниже — честный резервный HTML-XLS */
+  }
+  const fallbackName = `${fileBase}.xls`;
+  try {
+    const htmlXls = buildCoachReportXlsHtml(report, weights, text);
+    const fallback = await shareMod.saveTextFileApk(fallbackName, htmlXls, 'application/vnd.ms-excel;charset=utf-8');
+    if (fallback !== 'failed') {
+      return `${shareMod.shareOutcomeLabel(fallback)} · XLSX не собран — сохранена резервная HTML-таблица ${fallbackName} для Excel`;
+    }
+  } catch {
+    /* оба пути не сохранились */
+  }
+  return `${shareMod.shareOutcomeLabel('failed')} · Не удалось сохранить XLSX и резервный XLS (${fallbackName})`;
 }
 
 const shortRu = (iso: string): string => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
@@ -259,7 +484,7 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
   const fileBase = `${athlete.name.replace(/[^\p{L}\p{N}_-]+/gu, '_')}_${period?.from ?? today}_${period?.to ?? today}`;
   const printLabel = isNativeApp() ? 'Печать / HTML' : 'Печать / PDF';
 
-  const share = async (action: 'print' | 'save' | 'copy' | 'csv') => {
+  const share = async (action: 'print' | 'save' | 'copy' | 'csv' | 'xlsx') => {
     if (!report) return;
     setOutcome(null);
     try {
@@ -277,6 +502,8 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
           'text/csv;charset=utf-8;',
         );
         setOutcome(mod.shareOutcomeLabel(res));
+      } else if (action === 'xlsx') {
+        setOutcome(await saveCoachReportXlsx(report, weights, text, fileBase, mod));
       } else {
         const res = await mod.copyOrShareText(text, `Отчёт: ${athlete.name}`);
         setOutcome(mod.shareOutcomeLabel(res));
@@ -462,6 +689,14 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
             </button>
             <button
               type="button"
+              data-coach="report-xlsx"
+              onClick={() => void share('xlsx')}
+              style={{ ...btn('ghost'), fontSize: 11.5 }}
+            >
+              XLSX
+            </button>
+            <button
+              type="button"
               data-coach="report-copy"
               onClick={() => void share('copy')}
               style={{ ...btn('ghost'), fontSize: 11.5 }}
@@ -478,7 +713,7 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
               {outcome}
             </div>
           )}
-          <div style={{ marginTop: 6, fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.45 }}>
+          <div style={{ marginTop: 6, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}>
             Максимумы — по записям в дневнике на этом устройстве, а не «настоящий ПМ».
           </div>
         </>

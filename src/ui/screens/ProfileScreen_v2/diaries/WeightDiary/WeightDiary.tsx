@@ -428,6 +428,11 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
   const [undo, setUndo] = useState<{ rows: WeightEntry[]; photos?: WeightPhotoRecord[] } | null>(null);
   const [viewPhoto, setViewPhoto] = useState<{ src: string; date: string } | null>(null);
   const photoCloseRef = useRef<HTMLButtonElement | null>(null);
+  const diaryRootRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const modalOpenRef = useRef(false);
+  modalOpenRef.current = modal;
   const [training, setTraining] = useState<TrainingState | null>(null);
   const [goal, setGoal] = useState(() => readCurrentGoal(goals?.weightKg));
   const [goalDraft, setGoalDraft] = useState('');
@@ -614,6 +619,42 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     setEditing(null);
   });
   useAndroidBackHandler(!!viewPhoto, () => setViewPhoto(null));
+  // Окно дневника — модальный диалог: scroll-lock, Escape, фокус на «Назад» и возврат фокуса.
+  useEffect(() => {
+    if (!open) return;
+    const prevFocus = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    const prevOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
+    if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (modalOpenRef.current) return; // вложенная DiaryModalShell закрывается своим обработчиком
+      e.preventDefault();
+      onCloseRef.current?.();
+    };
+    window.addEventListener('keydown', onKey);
+    const closeBtn = diaryRootRef.current?.querySelector<HTMLElement>('[data-diary-close]');
+    try {
+      (closeBtn ?? diaryRootRef.current)?.focus?.();
+    } catch {
+      /* focus is best-effort */
+    }
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      const restoreOverflow = () => {
+        if (typeof document !== 'undefined' && !document.querySelector('.wd-diary')) {
+          document.body.style.overflow = prevOverflow;
+        }
+      };
+      restoreOverflow();
+      // Вложенная модалка могла синхронно вернуть 'hidden' после нашей очистки.
+      Promise.resolve().then(restoreOverflow);
+      try {
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+      } catch {
+        /* focus return is best-effort */
+      }
+    };
+  }, [open]);
   // Лайтбокс фото: Escape закрывает, фон не скроллится, фокус на кнопке закрытия
   // и возвращается на элемент-открыватель после закрытия.
   useEffect(() => {
@@ -624,13 +665,14 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopImmediatePropagation();
         setViewPhoto(null);
       }
     };
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
     photoCloseRef.current?.focus();
     return () => {
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
       if (typeof document !== 'undefined') document.body.style.overflow = prevOverflow;
       try {
         if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
@@ -1388,7 +1430,12 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
 
   return (
     <div
+      ref={diaryRootRef}
       className="wd-diary diary-scrollbar"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Дневник веса и замеров"
+      tabIndex={-1}
       style={{
         position: 'fixed',
         inset: 0,
@@ -2195,7 +2242,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                       justifyContent: 'center',
                     }}
                   >
-                    <small style={{ fontSize: 9, fontWeight: 700, color: '#ffffff' }}>
+                    <small style={{ fontSize: 10, fontWeight: 700, color: '#ffffff' }}>
                       {(dispW(cell.value) as number).toFixed(0)}
                     </small>
                   </div>

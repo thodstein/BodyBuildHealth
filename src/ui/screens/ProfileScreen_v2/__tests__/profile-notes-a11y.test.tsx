@@ -4,8 +4,9 @@
  * возврат фокуса, клик снаружи) и меню быстрого срока (Escape, клик снаружи).
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { render, fireEvent, cleanup } from '@testing-library/react';
+import { act, render, fireEvent, cleanup } from '@testing-library/react';
 import { ProfileNotesTab } from '../ProfileNotesTab';
+import { runBackInterceptors } from '../../../../core/native-bridge';
 import {
   addCoachAthlete,
   emptyCoachState,
@@ -109,6 +110,23 @@ describe('listbox фильтра по атлету', () => {
     fireEvent.click(document.body);
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
+
+  it('системная «назад» закрывает открытый список фильтра и возвращает фокус на триггер', () => {
+    seedAthletes();
+    seedNotes();
+    const { container } = render(<ProfileNotesTab />);
+    const trigger = container.querySelector('[data-notes="filter"]') as HTMLButtonElement;
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(container.querySelector('[data-notes="filter-wrap"] [role="listbox"]')).not.toBeNull();
+
+    act(() => {
+      expect(runBackInterceptors()).toBe(true);
+    });
+    expect(container.querySelector('[data-notes="filter-wrap"] [role="listbox"]')).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+  });
 });
 
 describe('listbox атлета в редакторе', () => {
@@ -142,6 +160,31 @@ describe('listbox атлета в редакторе', () => {
     fireEvent.pointerDown(document.body);
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
+
+  it('системная «назад» закрывает только список атлета, редактор остаётся; следующая — закрывает редактор', () => {
+    seedAthletes();
+    seedNotes();
+    const { container } = render(<ProfileNotesTab />);
+    fireEvent.click(container.querySelector('[data-note-id="n1"] [data-notes="edit"]') as HTMLElement);
+    expect(container.querySelector('[data-notes="editor"]')).not.toBeNull();
+    const trigger = container.querySelector('[data-notes="athlete"]') as HTMLButtonElement;
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(container.querySelector('#note-athlete-list')).not.toBeNull();
+
+    act(() => {
+      expect(runBackInterceptors()).toBe(true);
+    });
+    expect(container.querySelector('#note-athlete-list')).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(container.querySelector('[data-notes="editor"]')).not.toBeNull();
+    expect(document.activeElement).toBe(trigger);
+
+    act(() => {
+      expect(runBackInterceptors()).toBe(true);
+    });
+    expect(container.querySelector('[data-notes="editor"]')).toBeNull();
+  });
 });
 
 describe('меню быстрого срока', () => {
@@ -169,5 +212,23 @@ describe('меню быстрого срока', () => {
     expect(container.querySelector('[data-notes="due-menu"]')).not.toBeNull();
     fireEvent.click(document.body);
     expect(container.querySelector('[data-notes="due-menu"]')).toBeNull();
+  });
+
+  it('системная «назад» закрывает меню срока (не экран) и возвращает фокус на триггер', () => {
+    seedNotes();
+    const { container } = render(<ProfileNotesTab />);
+    const trigger = container.querySelector('[data-note-id="n1"] [data-notes="due-quick"]') as HTMLButtonElement;
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(container.querySelector('[data-notes="due-menu"]')).not.toBeNull();
+
+    act(() => {
+      expect(runBackInterceptors()).toBe(true);
+    });
+    expect(container.querySelector('[data-notes="due-menu"]')).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+    // Список заметок на месте — «назад» не ушёл на уровень экрана.
+    expect(container.querySelectorAll('[data-notes="item"]')).toHaveLength(2);
   });
 });

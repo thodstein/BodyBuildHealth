@@ -6,7 +6,7 @@
  *    (открывают ИМЕННО страницы отчётов с кнопками генерации, а не главные страницы блоков).
  *  - «Архив отчётов» — сохранённые отчёты всех блоков из localStorage.
  */
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { colors, inputStyle, withAlpha } from './ui';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 import { ReportsScreen, type ReportArchiveSnapshot } from '../ReportsScreen';
@@ -416,6 +416,10 @@ export const ProfileReportsTab: React.FC<{
   const [archiveSearch, setArchiveSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [pendingDelete, setPendingDelete] = useState<ReportArchiveEntry | null>(null);
+  /** Элемент, с которого открыли предпросмотр: после закрытия возвращаем фокус. */
+  const previewTriggerRef = useRef<HTMLElement | null>(null);
+  const previewDialogRef = useRef<HTMLDivElement | null>(null);
+  const previewCloseRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (initialView) setView(initialView);
@@ -449,16 +453,63 @@ export const ProfileReportsTab: React.FC<{
 
   useAndroidBackHandler(!!preview, closePreview);
 
+  /* ── Предпросмотр отчёта: dialog-семантика, focus trap, scroll-lock ── */
   useEffect(() => {
     if (!preview) return;
-    const onKeyDown = (e: KeyboardEvent) => {
+    const dialog = previewDialogRef.current;
+    const focusables = (): HTMLElement[] => {
+      if (!dialog) return [];
+      return Array.from(dialog.querySelectorAll<HTMLElement>('button, [href], [tabindex]:not([tabindex="-1"])')).filter(
+        (el) => !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true',
+      );
+    };
+    try {
+      (previewCloseRef.current ?? dialog)?.focus();
+    } catch {
+      /* ignore */
+    }
+    const prevOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
+    if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         closePreview();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const items = focusables();
+      if (items.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      const inside = Boolean(active && dialog && dialog.contains(active));
+      if (e.shiftKey) {
+        if (!inside || active === first) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!inside || active === last) {
+        e.preventDefault();
+        first.focus();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (typeof document !== 'undefined') document.body.style.overflow = prevOverflow;
+      const trigger = previewTriggerRef.current;
+      previewTriggerRef.current = null;
+      if (trigger && typeof trigger.focus === 'function' && document.contains(trigger)) {
+        try {
+          trigger.focus();
+        } catch {
+          /* ignore */
+        }
+      }
+    };
   }, [preview, closePreview]);
 
   const blockSummaries = useMemo(() => {
@@ -502,13 +553,16 @@ export const ProfileReportsTab: React.FC<{
   }, [archiveEntries, archiveSearch, typeFilter]);
 
   const openArchiveEntry = useCallback(
-    (entry: ReportArchiveEntry) => {
+    (entry: ReportArchiveEntry, trigger: HTMLElement | null = null) => {
       const snapshot = readReportSnapshot(entry.rep);
       setPendingDelete(null);
       if (!snapshot) {
         onNavigate?.(entry.src.target);
         return;
       }
+      const active =
+        trigger ?? (typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null);
+      previewTriggerRef.current = active && active !== document.body ? active : null;
       setArchiveMessage(null);
       setConfirmDelete(false);
       setPreview({ src: entry.src, rep: entry.rep, key: entry.key, snapshot });
@@ -1075,7 +1129,7 @@ export const ProfileReportsTab: React.FC<{
                       <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
                         <button
                           type="button"
-                          onClick={() => openArchiveEntry(entry)}
+                          onClick={(e) => openArchiveEntry(entry, e.currentTarget)}
                           aria-label={`Открыть архив: ${src.label}${dateLabel ? ` — ${dateLabel}` : ''}`}
                           className="profile-reports-item"
                           style={{
@@ -1108,7 +1162,7 @@ export const ProfileReportsTab: React.FC<{
                                 className="profile-report-template-badge"
                                 data-report-template={template}
                                 style={{
-                                  fontSize: 9.5,
+                                  fontSize: 10,
                                   fontWeight: 700,
                                   padding: '1px 7px',
                                   borderRadius: 999,
@@ -1188,9 +1242,11 @@ export const ProfileReportsTab: React.FC<{
           }}
         >
           <div
+            ref={previewDialogRef}
             role="dialog"
             aria-modal="true"
             aria-label={preview.snapshot.title || preview.src.label}
+            tabIndex={-1}
             style={{
               width: '100%',
               maxWidth: 720,
@@ -1321,6 +1377,7 @@ export const ProfileReportsTab: React.FC<{
                     Удалить
                   </button>
                   <button
+                    ref={previewCloseRef}
                     type="button"
                     onClick={closePreview}
                     style={{

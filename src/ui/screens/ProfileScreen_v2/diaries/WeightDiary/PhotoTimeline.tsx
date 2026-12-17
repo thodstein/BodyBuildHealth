@@ -27,14 +27,16 @@ export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ rows }) => {
     const prevOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
     if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setLightbox(null);
-      }
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // Capture + stopImmediatePropagation: лайтбокс — верхний слой, WeightDiary-окно
+      // (bubble-обработчик) не должно закрыться тем же Escape.
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setLightbox(null);
     };
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
     return () => {
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
       if (typeof document !== 'undefined') document.body.style.overflow = prevOverflow;
     };
   }, [lightbox]);

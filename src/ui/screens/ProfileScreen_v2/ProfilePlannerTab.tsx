@@ -129,6 +129,8 @@ import {
 
 const BLUE = '#60a5fa';
 const PLANNER_STORAGE_FAIL = 'Не хватило места в хранилище — изменение не сохранено. Освободите место и повторите.';
+/** Файл импорта задач больше этого размера не читаем: не тянем мегабайты в память. */
+const PLANNER_IMPORT_MAX_BYTES = 2 * 1024 * 1024;
 
 /** id атлета из пропа: принимаем и `athlete:<id>` (диплинк), и просто id. */
 const normalizeAthleteIdProp = (raw?: string): string | undefined => {
@@ -539,6 +541,11 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const readImportFile = async (file: File | null | undefined) => {
     if (!file) return;
     setError(null);
+    if (file.size > PLANNER_IMPORT_MAX_BYTES) {
+      setImportPending(null);
+      toastStore.error('Файл задач больше 2 МБ — импорт отменён. Выберите файл до 2 МБ.');
+      return;
+    }
     try {
       const text =
         typeof file.text === 'function'
@@ -1761,15 +1768,15 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             type="button"
             onClick={() => importInputRef.current?.click()}
             data-planner="import-trigger"
-            title="Импортировать задачи из JSON-файла экспорта планёра"
+            title="Импортировать задачи из файла JSON или ICS (экспорт планёра или календарь)"
             style={{ ...btn('ghost'), fontSize: 12 }}
           >
-            Импорт JSON
+            Импорт из файла (JSON/ICS)
           </button>
           <input
             ref={importInputRef}
             type="file"
-            accept=".json,application/json"
+            accept=".json,.ics,application/json,text/calendar"
             aria-hidden="true"
             tabIndex={-1}
             data-planner="import-file"
@@ -3261,7 +3268,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                         data-planner="auto-badge"
                         style={{
                           flexShrink: 0,
-                          fontSize: 9.5,
+                          fontSize: 10,
                           fontWeight: 800,
                           padding: '2px 6px',
                           borderRadius: 999,

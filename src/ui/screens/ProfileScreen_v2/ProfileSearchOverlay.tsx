@@ -454,7 +454,7 @@ export const ProfileSearchOverlay: React.FC<ProfileSearchOverlayProps> = ({
                         <span
                           style={{
                             flexShrink: 0,
-                            fontSize: 9,
+                            fontSize: 10,
                             fontWeight: 800,
                             padding: '3px 7px',
                             borderRadius: 999,

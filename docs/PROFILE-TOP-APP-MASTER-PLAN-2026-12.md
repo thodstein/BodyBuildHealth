@@ -172,3 +172,21 @@ Websearch/DuckDuckGo в сессии не давали выдачи (сеть р
 - Проверки после правок: точечный tsc 31 исходник exit 0; целевой прогон 140 файлов (ProfileScreen_v2 + движки тренера + notifications + profile-store + UI-профиль) — 139 файлов / 2007 тестов прошли, единственный флейк coach-device-invite (waitFor 1с под нагрузкой) исправлен configure 5с и перепроверен 21/21; verify:apk-design OK.
 
 Остаётся на будущее: сквозная EN-локализация, light/amoled-тема профиля на токенах, snooze напоминаний, архивы для капов Health/Injection/BP/Cardio и сравнение произвольных периодов, импорт ICS в планировщик, XLSX в листе отчёта тренера, резервирование id заметки до записи медиа, raw-зелёные акценты и мелкие шрифты <10px в части графиков, полный npm run type-check/APK-эмулятор на разгруженной машине.
+
+
+## 10. Волна 8 (2026-12-18)
+
+Реализовано поверх коммита 2c720eeda:
+- Дневники: SleepDiary — панель «Архив сна» (просмотр записей), архив включён в CSV и HTML-печать, сортируемые заголовки таблицы на кнопках с aria-sort и исправленным ключом «Заметка»; все 6 окон дневников получили role=dialog/aria-modal/scroll-lock/Escape/возврат фокуса, вложенные модалки (BPDiary/HealthDiary/InjectionDiary/WeightDiary) не закрывают окно дневника; DiaryHeader — меню экспорта с клавиатурой (Arrow/Home/End/Escape) и возвратом фокуса; HealthDiary — th без ложного cursor:pointer; шрифты <10px подняты до 10–11px в дневниках и графиках веса.
+- Планёр/заметки: импорт .ics (parsePlannerIcs + автодетект в parsePlannerImport: VEVENT, SUMMARY/DESCRIPTION с unescape, DTSTART дата/время/TZID, UID, RRULE→модель повтора, нормализация движком, честные ошибки), UI импорта JSON/ICS с превью и merge; аудио в заметках 44px + aria-label; шрифты 9–9.5px → 10px в Planner/Reports/TodayCheckin/SearchOverlay.
+- Тренер: CoachReportSheet — XLSX (листы Сводка/Метрики/Текст, формульная безопасность, вес из архива, adherence) с HTML-XLS фолбэком и честными статусами; CoachWeekView — дни недели стали кнопками 44px (aria-pressed/aria-label), блок выбранного дня показывает задачи (время/статус), тренировавшихся атлетов или «На этот день ничего нет»; логика напоминаний не затронута.
+- Проверки волны 8: точечный tsc 22 исходника exit 0; prettier 34 файла чисто; полный целевой прогон 142 файла / 2038 тестов зелёный; verify:apk-design OK.
+
+
+## 11. Правки по ревью волны 8 (2026-12-18)
+
+Ревьюер/верификатор волны 8: P0 нет, P1×3 и серия P2/P3 — исправлено:
+- Дневники: saveSleepEntries атомарен (снимок обоих ключей, восстановление при сбое, read-back) — overflow + квота live-ключа не оставляет дубль в архиве; Escape-слои: редакторы инъекций/здоровья не закрываются при открытых ConfirmDialog/CardioSelectSheet/меню, ScheduleItemEditor закрывается первым, лайтбокс PhotoTimeline (capture+stopImmediatePropagation) не закрывает WeightDiary; WeeklyHistogramImproved группирует недели по локальному календарю; read-only звёзды качества — не кнопки; CSV сна использует общий CSV_BOM/neutralizeCsvFormula (tab/CR/LF/формулы).
+- Планёр: ICS round-trip lossless через машиночитаемые X-BBH-* свойства (note/list/priority/tags/subtasks/repeat+interval+days/done/reminder/athlete/pinned/order) — заметки пользователя не переписываются; внешний ICS без X-BBH читается по RRULE/SUMMARY/DTSTART/DESCRIPTION; DTSTART с Z/±offset конвертируется в локальное время, TZID — через Intl (неизвестный — документированно настенное время); битое время отклоняется; RRULE-ограничения (DAILY INTERVAL>2→custom, BYDAY+INTERVAL, MONTHLY/YEARLY INTERVAL, COUNT/UNTIL) не теряются молча; JSON с BOM импортируется; параметры ICS с ':' в кавычках разбираются; импорт файлов >2 МБ отклоняется до чтения.
+- Отчёты/заметки/тренер: предпросмотр отчёта в архиве — модальный (focus trap, scroll-lock, возврат фокуса на строку); Android Back закрывает сначала listbox/меню срока заметок, затем редактор; тултипы WeightChart (clientX/clientY для fixed), RecompScatter/FfmiBmiTrend (координаты от rect SVG с масштабированием viewBox); reminders-status в «Неделе» — role=status/aria-live=polite.
+- Проверки после правок: точечный tsc 23 исходника exit 0; prettier 41 файл чисто; verify:apk-design OK; полный целевой прогон 142 файла — см. результаты прогона (итог в отчёте).

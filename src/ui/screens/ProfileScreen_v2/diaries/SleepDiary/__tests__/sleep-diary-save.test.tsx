@@ -83,6 +83,40 @@ describe('SleepDiary — квота и сохранение', () => {
     unsub();
   });
 
+  it('атомарность: overflow + quota на live-ключе — оба ключа остаются как были', () => {
+    const prevLiveRaw = JSON.stringify([sleepRow('2026-12-10')]);
+    const prevArchiveRaw = JSON.stringify([sleepRow('2019-01-01')]);
+    localStorage.setItem(KEY, prevLiveRaw);
+    localStorage.setItem(SLEEP_DIARY_ARCHIVE_KEY, prevArchiveRaw);
+    const { toasts, unsub } = collectToasts();
+    const originalSetItem = window.localStorage.setItem;
+    const setSpy = vi.spyOn(window.localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === KEY) throw new DOMException('QuotaExceededError');
+      return originalSetItem.call(window.localStorage, key, value);
+    });
+
+    // 2005 записей: 2000 live + 5 overflow — архив пишется первым, live падает по квоте.
+    expect(saveSleepEntries(makeEntries(2005) as never)).toBe(false);
+    expect(setSpy).toHaveBeenCalledWith(SLEEP_DIARY_ARCHIVE_KEY, expect.any(String));
+    expect(localStorage.getItem(KEY)).toBe(prevLiveRaw);
+    expect(localStorage.getItem(SLEEP_DIARY_ARCHIVE_KEY)).toBe(prevArchiveRaw);
+    expect(toasts.some((t) => t.message.includes('Не удалось сохранить дневник'))).toBe(true);
+    unsub();
+  });
+
+  it('read-only звёзды качества — span, не кнопки и не tabbable', () => {
+    localStorage.setItem(KEY, JSON.stringify([sleepRow(localIsoDate(), { quality: 4 })]));
+    renderDiary();
+    expect(screen.queryByRole('button', { name: /Качество \d из 5/ })).toBeNull();
+    const rating = screen.getByRole('img', { name: 'Качество 4 из 5' });
+    expect(rating.querySelectorAll('button')).toHaveLength(0);
+    const stars = Array.from(rating.querySelectorAll('span')).filter((el) => el.textContent === '★');
+    expect(stars).toHaveLength(5);
+    for (const star of stars) {
+      expect(star.getAttribute('tabindex')).toBeNull();
+    }
+  });
+
   it('хранит историю больше 365 записей и архивирует переполнение свыше 2000', () => {
     expect(SLEEP_DIARY_CAP).toBe(2000);
     const entries400 = makeEntries(400);

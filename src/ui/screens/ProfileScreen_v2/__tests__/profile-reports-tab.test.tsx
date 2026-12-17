@@ -278,13 +278,49 @@ describe('ProfileReportsTab — архив: снимок, предпросмот
     expect(screen.getByRole('dialog')).toBeTruthy();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.body.style.overflow).toBe('');
 
     fireEvent.click(row);
     expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(document.body.style.overflow).toBe('hidden');
     act(() => {
       expect(runBackInterceptors()).toBe(true);
     });
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('предпросмотр: scroll-lock, focus trap, возврат фокуса на строку архива', () => {
+    localStorage.setItem('he_profile_reports', JSON.stringify([snapshotEntry]));
+    render(<ProfileReportsTab initialView="archive" />);
+    const row = screen.getByRole('button', { name: /Открыть архив: Комплексный отчёт/ });
+    fireEvent.click(row);
+    const dialog = screen.getByRole('dialog', { name: 'Комплексный отчёт' });
+    expect(document.body.style.overflow).toBe('hidden');
+
+    const closeBtn = within(dialog).getByRole('button', { name: 'Закрыть' });
+    const deleteBtn = within(dialog).getByRole('button', { name: 'Удалить' });
+    // Начальный фокус — на кнопке закрытия, а не остаётся на фоне.
+    expect(document.activeElement).toBe(closeBtn);
+
+    // Tab с последней кнопки → первая, Shift+Tab с первой → последняя.
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(document.activeElement).toBe(deleteBtn);
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(closeBtn);
+
+    // Фокус вне диалога (body) тоже затягивается внутрь.
+    (document.activeElement as HTMLElement).blur();
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(document.activeElement).toBe(deleteBtn);
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(closeBtn);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+    expect(document.activeElement).toBe(row);
   });
 
   it('удаление из предпросмотра требует подтверждения и убирает только выбранную запись', () => {

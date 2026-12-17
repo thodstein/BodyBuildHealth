@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { colors } from '../../ui';
 import { calcFFMI, calcBMI, ffmiLabel } from '../../../../../engines/body-composition.engine';
 
@@ -18,6 +18,32 @@ const FFMI_MIN = 15;
 const FFMI_MAX = 30;
 const BMI_MIN = 15;
 const BMI_MAX = 40;
+
+export interface TrendRectLike {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Координаты указателя (clientX/clientY) → координаты viewBox SVG тренда.
+ * Тултип рисуется внутри SVG; rect берётся у самого svg, а не у круга-точки.
+ */
+export function trendClientToViewBox(
+  clientX: number,
+  clientY: number,
+  rect: TrendRectLike | null | undefined,
+  viewW: number,
+  viewH: number,
+): { x: number; y: number } {
+  const width = rect && rect.width > 0 ? rect.width : viewW;
+  const height = rect && rect.height > 0 ? rect.height : viewH;
+  return {
+    x: ((clientX - (rect?.left ?? 0)) * viewW) / width,
+    y: ((clientY - (rect?.top ?? 0)) * viewH) / height,
+  };
+}
 
 /** Y-координата значения на шкале графика (экспорт для тестов шкал). */
 export function trendPlotY(value: number, min: number, max: number, height = 120, pad = 35): number {
@@ -41,6 +67,7 @@ export const FfmiBmiTrend: React.FC<FfmiBmiTrendProps> = ({ rows, heightCm, sex 
     return points;
   }, [rows, heightCm]);
 
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const [tooltip, setTooltip] = useState<{ x: number; y: number; date: string; ffmi: number; bmi: number } | null>(
     null,
   );
@@ -59,10 +86,11 @@ export const FfmiBmiTrend: React.FC<FfmiBmiTrendProps> = ({ rows, heightCm, sex 
   const tyBMI = (v: number) => trendPlotY(v, BMI_MIN, BMI_MAX, H, PAD);
 
   const onMove = (ev: React.MouseEvent | React.TouchEvent, p: DataPoint, i: number) => {
-    const rect = (ev.currentTarget as SVGElement).getBoundingClientRect();
+    const rect = svgRef.current?.getBoundingClientRect();
     const clientX = 'touches' in ev ? ev.touches[0].clientX : ev.clientX;
     const clientY = 'touches' in ev ? ev.touches[0].clientY : ev.clientY;
-    setTooltip({ x: clientX - rect.left, y: clientY - rect.top, date: p.date, ffmi: p.ffmi, bmi: p.bmi });
+    const pt = trendClientToViewBox(clientX, clientY, rect, W, H);
+    setTooltip({ x: pt.x, y: pt.y, date: p.date, ffmi: p.ffmi, bmi: p.bmi });
   };
   const onLeave = () => setTooltip(null);
 
@@ -132,7 +160,7 @@ export const FfmiBmiTrend: React.FC<FfmiBmiTrendProps> = ({ rows, heightCm, sex 
           </div>
         </div>
         <div style={{ flex: 1, minWidth: 200 }}>
-          <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="FFMI и BMI тренд">
+          <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="FFMI и BMI тренд">
             <defs>
               <linearGradient id="ffmiGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={ffmiColor} stopOpacity="0.3" />
@@ -142,12 +170,12 @@ export const FfmiBmiTrend: React.FC<FfmiBmiTrendProps> = ({ rows, heightCm, sex 
             <line x1={PAD} y1={H - PAD} x2={W - PAD} y2={H - PAD} stroke="#555" />
             <line x1={PAD} y1={PAD} x2={PAD} y2={H - PAD} stroke="#555" />
             {[15, 20, 24, 26, 30].map((v) => (
-              <text key={`ffmi-${v}`} x={PAD - 4} y={tyFFMI(v)} textAnchor="end" fill="#888" fontSize="8">
+              <text key={`ffmi-${v}`} x={PAD - 4} y={tyFFMI(v)} textAnchor="end" fill="#888" fontSize="10">
                 {v}
               </text>
             ))}
             {[20, 30, 40].map((v) => (
-              <text key={`bmi-${v}`} x={W - PAD + 4} y={tyBMI(v)} textAnchor="start" fill="#a78bfa" fontSize="8">
+              <text key={`bmi-${v}`} x={W - PAD + 4} y={tyBMI(v)} textAnchor="start" fill="#a78bfa" fontSize="10">
                 {v}
               </text>
             ))}
@@ -224,10 +252,10 @@ export const FfmiBmiTrend: React.FC<FfmiBmiTrendProps> = ({ rows, heightCm, sex 
                 }}
               />
             ))}
-            <text x={W / 2} y={H - 4} textAnchor="middle" fill="#ffffff" fontSize="9">
+            <text x={W / 2} y={H - 4} textAnchor="middle" fill="#ffffff" fontSize="10">
               {data[0]?.date}
             </text>
-            <text x={W - PAD} y={H - 4} textAnchor="end" fill="#ffffff" fontSize="9">
+            <text x={W - PAD} y={H - 4} textAnchor="end" fill="#ffffff" fontSize="10">
               {data.at(-1)?.date}
             </text>
             {tooltip && (
@@ -241,18 +269,23 @@ export const FfmiBmiTrend: React.FC<FfmiBmiTrendProps> = ({ rows, heightCm, sex 
                   fill="rgba(0,0,0,0.9)"
                   stroke="#3f3f46"
                 />
-                <text x={Math.min(tooltip.x + 12, W - 136)} y={Math.max(tooltip.y - 32, 18)} fill="#fff" fontSize="9">
+                <text x={Math.min(tooltip.x + 12, W - 136)} y={Math.max(tooltip.y - 32, 18)} fill="#fff" fontSize="10">
                   {tooltip.date}
                 </text>
                 <text
                   x={Math.min(tooltip.x + 12, W - 136)}
                   y={Math.max(tooltip.y - 18, 32)}
                   fill={ffmiColor}
-                  fontSize="9"
+                  fontSize="10"
                 >
                   FFMI {tooltip.ffmi.toFixed(1)}
                 </text>
-                <text x={Math.min(tooltip.x + 12, W - 136)} y={Math.max(tooltip.y - 6, 46)} fill="#a78bfa" fontSize="9">
+                <text
+                  x={Math.min(tooltip.x + 12, W - 136)}
+                  y={Math.max(tooltip.y - 6, 46)}
+                  fill="#a78bfa"
+                  fontSize="10"
+                >
                   BMI {tooltip.bmi.toFixed(1)}
                 </text>
               </>

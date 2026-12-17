@@ -509,6 +509,12 @@ function useListboxNav({
     };
   }, [open, setOpen, triggerRef, wrapRef]);
 
+  // Аппаратная «назад» (APK) закрывает сначала открытый список, а не экран/редактор.
+  useAndroidBackHandler(open, () => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  });
+
   const moveActive = (next: number) => {
     if (optionCount <= 0) return;
     const clamped = Math.max(0, Math.min(optionCount - 1, next));
@@ -815,6 +821,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
       document.removeEventListener('click', onOutside);
     };
   }, [dueMenuFor]);
+
+  // Аппаратная «назад» (APK) закрывает меню срока, не выбрасывая с экрана.
+  useAndroidBackHandler(!!dueMenuFor, () => {
+    if (!dueMenuFor) return;
+    const id = dueMenuFor;
+    setDueMenuFor((cur) => (cur === id ? null : cur));
+    dueTriggerRefs.current.get(id)?.focus();
+  });
 
   /**
    * Предпросмотр вложения в редакторе: для нового файла — свой dataUrl/blob:,
@@ -3202,7 +3216,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                       <div style={{ fontSize: 11, color: colors.textSubtle, marginBottom: 4 }}>
                         Аудио {a.durationMs ? formatDuration(a.durationMs) : ''}
                       </div>
-                      <audio src={draftPreview(a)} controls preload="metadata" style={{ maxWidth: 190, height: 34 }} />
+                      <audio
+                        src={draftPreview(a)}
+                        controls
+                        preload="metadata"
+                        aria-label="Аудио вложение заметки"
+                        style={{ maxWidth: 190, height: 44 }}
+                      />
                     </div>
                   ) : (
                     <div style={{ fontSize: 11.5, color: colors.textSubtle }}>
@@ -3858,7 +3878,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                                 src={view.src}
                                 controls
                                 preload="metadata"
-                                style={{ flex: '1 1 220px', maxWidth: 320, height: 36 }}
+                                aria-label="Аудио вложение заметки"
+                                style={{ flex: '1 1 220px', maxWidth: 320, height: 44 }}
                               />
                               <button
                                 type="button"

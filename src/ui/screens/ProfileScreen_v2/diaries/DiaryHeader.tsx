@@ -2,7 +2,7 @@
  * DiaryHeader.tsx — премиальная шапка ПОЛНЫХ страниц дневников.
  * Стекло + акцентная полоска, единая типографика, меню экспорта — стекло.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { colors, withAlpha } from '../ui';
 import { btnBase, btnPrimary, btnGhost, menuItem } from './diary-page-styles';
 
@@ -50,6 +50,57 @@ export const DiaryHeader: React.FC<{
   extra,
 }) => {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const menuId = React.useId();
+  const closeMenu = (returnFocus: boolean) => {
+    setOpen(false);
+    if (returnFocus) {
+      try {
+        triggerRef.current?.focus();
+      } catch {
+        /* focus return is best-effort */
+      }
+    }
+  };
+  // Клавиатурное меню экспорта: Escape закрывает меню (не дневник) и возвращает
+  // фокус на триггер, стрелки/Home/End двигают по пунктам.
+  useEffect(() => {
+    if (!open) return;
+    const first = menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]');
+    try {
+      first?.focus();
+    } catch {
+      /* ignore */
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setOpen(false);
+      try {
+        triggerRef.current?.focus();
+      } catch {
+        /* ignore */
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [open]);
+  const onMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+    if (!items.length) return;
+    const current = items.indexOf(document.activeElement as HTMLElement);
+    let next = -1;
+    if (e.key === 'ArrowDown') next = current < 0 ? 0 : (current + 1) % items.length;
+    else if (e.key === 'ArrowUp') next = current < 0 ? items.length - 1 : (current - 1 + items.length) % items.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = items.length - 1;
+    if (next >= 0) {
+      e.preventDefault();
+      items[next]?.focus();
+    }
+  };
   return (
     <header
       className="diary-header"
@@ -105,11 +156,24 @@ export const DiaryHeader: React.FC<{
         }}
         onClick={onClose}
         aria-label="Назад к дневникам"
+        data-diary-close
       >
         ← Назад
       </button>
 
-      <b style={{ fontSize: 18, fontWeight: 800, letterSpacing: '-0.3px', display: 'flex', alignItems: 'center', gap: 8, color: '#fff', lineHeight: 1, flexWrap: 'wrap' }}>
+      <b
+        style={{
+          fontSize: 18,
+          fontWeight: 800,
+          letterSpacing: '-0.3px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          color: '#fff',
+          lineHeight: 1,
+          flexWrap: 'wrap',
+        }}
+      >
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>{title}</span>
         <span
           style={{
@@ -132,7 +196,15 @@ export const DiaryHeader: React.FC<{
       <div style={{ flex: 1, minWidth: 12 }} />
       {extra}
 
-      <button className="diary-header-btn" style={{ ...btnPrimary(accent), minHeight: 44, boxShadow: `0 6px 20px ${withAlpha(accent, '35')}, inset 0 1px 0 rgba(255,255,255,0.15)` }} onClick={onAdd}>
+      <button
+        className="diary-header-btn"
+        style={{
+          ...btnPrimary(accent),
+          minHeight: 44,
+          boxShadow: `0 6px 20px ${withAlpha(accent, '35')}, inset 0 1px 0 rgba(255,255,255,0.15)`,
+        }}
+        onClick={onAdd}
+      >
         {addLabel}
       </button>
 
@@ -145,7 +217,14 @@ export const DiaryHeader: React.FC<{
       {undoActive && onUndo && (
         <button
           className="diary-header-btn"
-          style={{ ...btnBase(accent), minHeight: 44, borderColor: `${withAlpha(accent, '55')}`, color: accent, background: `${withAlpha(accent, '10')}`, fontWeight: 700 }}
+          style={{
+            ...btnBase(accent),
+            minHeight: 44,
+            borderColor: `${withAlpha(accent, '55')}`,
+            color: accent,
+            background: `${withAlpha(accent, '10')}`,
+            fontWeight: 700,
+          }}
           onClick={onUndo}
         >
           {undoLabel}
@@ -154,20 +233,30 @@ export const DiaryHeader: React.FC<{
 
       <div style={{ position: 'relative', marginLeft: 2 }}>
         <button
+          ref={triggerRef}
           className="diary-header-btn"
           style={{ ...btnBase(accent), minHeight: 44, padding: '9px 14px' }}
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-haspopup="menu"
+          aria-controls={menuId}
           aria-label={exportLabel}
         >
           {exportLabel}
         </button>
         {open && (
           <>
-            <div style={{ position: 'fixed', inset: 0, zIndex: 4 }} onClick={() => setOpen(false)} aria-hidden="true" />
             <div
+              style={{ position: 'fixed', inset: 0, zIndex: 4 }}
+              onClick={() => closeMenu(false)}
+              aria-hidden="true"
+            />
+            <div
+              ref={menuRef}
+              id={menuId}
               role="menu"
+              aria-label={exportTitle}
+              onKeyDown={onMenuKeyDown}
               style={{
                 position: 'absolute',
                 right: 0,
@@ -210,7 +299,7 @@ export const DiaryHeader: React.FC<{
                   }
                   role="menuitem"
                   onClick={() => {
-                    setOpen(false);
+                    closeMenu(true);
                     a.onClick();
                   }}
                 >

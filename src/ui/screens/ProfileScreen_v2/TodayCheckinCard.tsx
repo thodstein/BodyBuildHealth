@@ -727,7 +727,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
               {todayItems.map((it) => (
                 <div key={it.label} style={statChipStyle}>
                   <div
-                    style={{ fontSize: 9.5, color: colors.textSubtle, textTransform: 'uppercase', letterSpacing: 0.4 }}
+                    style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase', letterSpacing: 0.4 }}
                   >
                     {it.label}
                   </div>
@@ -877,31 +877,31 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
               }}
             >
               <div style={statChipStyle} data-stat="streak">
-                <div style={{ fontSize: 9.5, color: colors.textSubtle, textTransform: 'uppercase' }}>Серия</div>
+                <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>Серия</div>
                 <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
                   🔥 {streak.current} дн.
                 </div>
               </div>
               <div style={statChipStyle} data-stat="best-streak">
-                <div style={{ fontSize: 9.5, color: colors.textSubtle, textTransform: 'uppercase' }}>Рекорд серии</div>
+                <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>Рекорд серии</div>
                 <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
                   {bestStreak} дн.
                 </div>
               </div>
               <div style={statChipStyle} data-stat="total-days">
-                <div style={{ fontSize: 9.5, color: colors.textSubtle, textTransform: 'uppercase' }}>Дней чек-ина</div>
+                <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>Дней чек-ина</div>
                 <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
                   {stats.totalDays}
                 </div>
               </div>
               <div style={statChipStyle} data-stat="best-sleep">
-                <div style={{ fontSize: 9.5, color: colors.textSubtle, textTransform: 'uppercase' }}>Лучший сон</div>
+                <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>Лучший сон</div>
                 <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
                   {stats.bestSleep > 0 ? `${fmtNum(stats.bestSleep)} ч` : '—'}
                 </div>
               </div>
               <div style={statChipStyle} data-stat="lowest-weight">
-                <div style={{ fontSize: 9.5, color: colors.textSubtle, textTransform: 'uppercase' }}>Мин. вес</div>
+                <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>Мин. вес</div>
                 <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
                   {stats.lowestWeight > 0 ? `${fmtNum(stats.lowestWeight)} кг` : '—'}
                 </div>
@@ -944,7 +944,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
             >
               {rollingItems.map((it) => (
                 <div key={it.label} style={statChipStyle} data-average={it.label}>
-                  <div style={{ fontSize: 9.5, color: colors.textSubtle, textTransform: 'uppercase' }}>{it.label}</div>
+                  <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>{it.label}</div>
                   <div
                     style={{
                       fontSize: 13,

@@ -50,6 +50,7 @@ import {
   type SortState,
 } from '../../diary-helpers';
 import { DiaryHeader } from '../DiaryHeader';
+import { CSV_BOM, neutralizeCsvFormula } from '../../diary-csv';
 import { readDiaryEntries, saveDiaryEntries } from '../../../../../engines/diary-storage';
 import { toastStore } from '../../../../../core/toast';
 import { isNativeApp } from '../../../../../core/app-platform';
@@ -214,6 +215,29 @@ export const saveSleepEntries = (entries: RichSleepEntry[], opts?: { silent?: bo
   const live = sorted.slice(0, SLEEP_DIARY_CAP);
   const overflow = sorted.slice(SLEEP_DIARY_CAP);
   const silent = !!opts?.silent;
+  // Снимок обоих ключей до записи: архив и live должны меняться атомарно.
+  let prevLiveRaw: string | null;
+  let prevArchiveRaw: string | null;
+  try {
+    prevLiveRaw = localStorage.getItem(KEY);
+    prevArchiveRaw = localStorage.getItem(SLEEP_DIARY_ARCHIVE_KEY);
+  } catch {
+    if (!silent) toastStore.error('⚠️ Не удалось сохранить дневник (хранилище переполнено)');
+    return false;
+  }
+  const restoreRaw = (key: string, raw: string | null) => {
+    try {
+      if (raw === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, raw);
+    } catch {
+      /* rollback is best-effort */
+    }
+  };
+  const rollback = () => {
+    restoreRaw(KEY, prevLiveRaw);
+    restoreRaw(SLEEP_DIARY_ARCHIVE_KEY, prevArchiveRaw);
+  };
+  let nextArchiveRaw: string | null = prevArchiveRaw;
   // История сверх лимита не пропадает молча: уезжает в архивный ключ.
   if (overflow.length > 0) {
     const existing = readSleepArchive();
@@ -221,9 +245,11 @@ export const saveSleepEntries = (entries: RichSleepEntry[], opts?: { silent?: bo
     for (const entry of [...existing, ...overflow]) {
       if (entry && typeof entry.date === 'string') byDate.set(entry.date, entry);
     }
+    nextArchiveRaw = JSON.stringify(sortSleepEntries([...byDate.values()]));
     try {
-      localStorage.setItem(SLEEP_DIARY_ARCHIVE_KEY, JSON.stringify(sortSleepEntries([...byDate.values()])));
+      localStorage.setItem(SLEEP_DIARY_ARCHIVE_KEY, nextArchiveRaw);
     } catch {
+      rollback();
       if (!silent) toastStore.error('⚠️ Не удалось сохранить архив сна (хранилище переполнено)');
       return false;
     }
@@ -231,7 +257,29 @@ export const saveSleepEntries = (entries: RichSleepEntry[], opts?: { silent?: bo
   // saveDiaryEntries больше не делает тихий hard-cut: false = старая запись цела.
   const ok = saveDiaryEntries<RichSleepEntry>(KEY, live, SLEEP_DIARY_CAP);
   if (!ok) {
+    rollback();
     if (!silent) toastStore.error('⚠️ Не удалось сохранить дневник (хранилище переполнено)');
+    return false;
+  }
+  // Read-back: оба ключа реально легли как задумано (а не были молча проигнорированы).
+  const liveRaw = JSON.stringify(live);
+  let liveAfter: string | null = null;
+  let archiveAfter: string | null = null;
+  try {
+    liveAfter = localStorage.getItem(KEY);
+    archiveAfter = localStorage.getItem(SLEEP_DIARY_ARCHIVE_KEY);
+  } catch {
+    liveAfter = null;
+    archiveAfter = null;
+  }
+  if (liveAfter !== liveRaw) {
+    rollback();
+    if (!silent) toastStore.error('⚠️ Не удалось сохранить дневник (хранилище переполнено)');
+    return false;
+  }
+  if (archiveAfter !== nextArchiveRaw) {
+    rollback();
+    if (!silent) toastStore.error('⚠️ Не удалось сохранить архив сна (хранилище переполнено)');
     return false;
   }
   return true;
@@ -259,6 +307,20 @@ const fieldsOf = (e: RichSleepEntry): DiaryEntryLike => ({
   ].map(([label, value, unit]) => ({ label: String(label), value: String(value), unit: String(unit) })),
 });
 
+/** Колонки таблицы сна: подпись → ключ поля в fieldsOf (иначе «Заметки» не сортируются). */
+const SLEEP_SORT_COLUMNS: ReadonlyArray<{ label: string; key: string }> = [
+  { label: 'Дата', key: 'date' },
+  { label: 'Часы', key: 'Часы' },
+  { label: 'Качество', key: 'Качество' },
+  { label: 'Пробуждений', key: 'Пробуждений' },
+  { label: 'Латентность', key: 'Латентность' },
+  { label: 'Кофеин до', key: 'Кофеин до' },
+  { label: 'Экран', key: 'Экран' },
+  { label: 'Стресс', key: 'Стресс' },
+  { label: 'Алкоголь', key: 'Алкоголь' },
+  { label: 'Заметки', key: 'Заметка' },
+];
+
 const blankEntry = (source?: Partial<RichSleepEntry>): RichSleepEntry => ({
   date: todayIso(),
   hours: 7.5,
@@ -284,40 +346,51 @@ const Stars: React.FC<{ value: number; onChange?: (v: number) => void; size?: nu
   size = 22,
 }) => {
   const interactive = !!onChange;
+  const starStyle = (n: number): React.CSSProperties => ({
+    fontSize: size,
+    lineHeight: 1,
+    padding: 0,
+    border: 'none',
+    background: 'none',
+    cursor: interactive ? 'pointer' : 'default',
+    color: n <= value ? '#fbbf24' : 'rgba(255,255,255,0.14)',
+    textShadow: n <= value ? '0 0 8px rgba(251,191,36,0.35)' : 'none',
+    ...(interactive
+      ? {
+          width: 44,
+          height: 44,
+          minWidth: 44,
+          minHeight: 44,
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }
+      : {}),
+  });
   return (
-    <div style={{ display: 'flex', gap: interactive ? 0 : 3, alignItems: 'center' }}>
-      {[1, 2, 3, 4, 5].map((n) => (
-        <button
-          key={n}
-          type="button"
-          aria-label={`Качество ${n} из 5`}
-          aria-pressed={interactive ? n <= value : undefined}
-          onClick={() => onChange?.(n)}
-          style={{
-            fontSize: size,
-            lineHeight: 1,
-            padding: 0,
-            border: 'none',
-            background: 'none',
-            cursor: onChange ? 'pointer' : 'default',
-            color: n <= value ? '#fbbf24' : 'rgba(255,255,255,0.14)',
-            textShadow: n <= value ? '0 0 8px rgba(251,191,36,0.35)' : 'none',
-            ...(interactive
-              ? {
-                  width: 44,
-                  height: 44,
-                  minWidth: 44,
-                  minHeight: 44,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }
-              : {}),
-          }}
-        >
-          ★
-        </button>
-      ))}
+    <div
+      role={interactive ? undefined : 'img'}
+      aria-label={interactive ? undefined : `Качество ${value} из 5`}
+      style={{ display: 'flex', gap: interactive ? 0 : 3, alignItems: 'center' }}
+    >
+      {[1, 2, 3, 4, 5].map((n) =>
+        interactive ? (
+          <button
+            key={n}
+            type="button"
+            aria-label={`Качество ${n} из 5`}
+            aria-pressed={n <= value}
+            onClick={() => onChange?.(n)}
+            style={starStyle(n)}
+          >
+            ★
+          </button>
+        ) : (
+          <span key={n} aria-hidden="true" style={starStyle(n)}>
+            ★
+          </span>
+        ),
+      )}
       <span style={{ fontSize: 12, color: colors.textMuted, marginLeft: interactive ? 4 : 6, minWidth: 26 }}>
         {value}/5
       </span>
@@ -659,7 +732,7 @@ const ScoreRing: React.FC<{ score: number; label: string }> = ({ score, label })
       <text x="50" y="50" textAnchor="middle" dominantBaseline="middle" fill="#fff" fontSize="26" fontWeight="800">
         {score}
       </text>
-      <text x="50" y="72" textAnchor="middle" dominantBaseline="middle" fill="rgba(255,255,255,0.45)" fontSize="9">
+      <text x="50" y="72" textAnchor="middle" dominantBaseline="middle" fill="rgba(255,255,255,0.45)" fontSize="10">
         {label}
       </text>
     </svg>
@@ -705,10 +778,51 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
   const [page, setPage] = useState(1);
   const [showGoals, setShowGoals] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [showArchive, setShowArchive] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   // АПК: системная «назад» закрывает форму записи, а не весь дневник.
   useAndroidBackHandler(open && !!form, () => setForm(null));
+
+  // Окно дневника — модальный диалог: scroll-lock, Escape, фокус на «Назад» и возврат фокуса.
+  useEffect(() => {
+    if (!open) return;
+    const prevFocus = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    const prevOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
+    if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      onCloseRef.current?.();
+    };
+    window.addEventListener('keydown', onKey);
+    const closeBtn = rootRef.current?.querySelector<HTMLElement>('[data-diary-close]');
+    try {
+      (closeBtn ?? rootRef.current)?.focus?.();
+    } catch {
+      /* focus is best-effort */
+    }
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      const restoreOverflow = () => {
+        if (typeof document !== 'undefined' && !document.querySelector('.sleep-window')) {
+          document.body.style.overflow = prevOverflow;
+        }
+      };
+      restoreOverflow();
+      // Вложенная модалка могла синхронно вернуть 'hidden' после нашей очистки —
+      // возвращаем исходный overflow следующим микротаском, если окно уже закрыто.
+      Promise.resolve().then(restoreOverflow);
+      try {
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+      } catch {
+        /* focus return is best-effort */
+      }
+    };
+  }, [open]);
 
   const commit = (next: RichSleepEntry[], remember = true): boolean => {
     const ordered = sortSleepEntries(next);
@@ -721,8 +835,17 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
     onDataChange?.();
     return true;
   };
-  // Архив (записи сверх лимита 2000) читаем безопасно и показываем счётчик в статистике.
-  const archivedCount = useMemo(() => readSleepArchive().length, [rows]);
+  // Архив (записи сверх лимита 2000) читаем безопасно, показываем панель и включаем в экспорт.
+  const archiveEntries = useMemo(() => sortSleepEntries(readSleepArchive()), [rows]);
+  const archivedCount = archiveEntries.length;
+  const exportEntries = useMemo(
+    () =>
+      [
+        ...rows.map((entry) => ({ entry, archived: false })),
+        ...archiveEntries.map((entry) => ({ entry, archived: true })),
+      ].sort((a, b) => b.entry.date.localeCompare(a.entry.date)),
+    [rows, archiveEntries],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -878,33 +1001,36 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
       'Стресс',
       'Тренировка',
       'Заметки',
+      'Архив',
     ];
-    // Защита от формульной инъекции (Excel): префикс «'» для полей, начинающихся с = + - @.
+    // Защита от формульной инъекции (Excel): префикс «'» для = + - @ tab CR LF; BOM для Excel.
     const csvCell = (v: unknown) => {
-      const s = String(v ?? '');
-      const guarded = /^[=+\-@]/.test(s) ? `'${s}` : s;
+      const guarded = neutralizeCsvFormula(String(v ?? ''));
       return `"${guarded.replace(/"/g, '""')}"`;
     };
-    const csv = [
-      headers,
-      ...rows.map((r) => [
-        r.date,
-        r.hours,
-        r.quality,
-        r.awakenings,
-        r.bedtime,
-        r.wakeTime,
-        r.latency ?? '',
-        r.caffeineCutoff || '',
-        r.alcohol ? 'да' : 'нет',
-        r.screenTime ?? '',
-        r.stressLevel ?? '',
-        r.exerciseTiming || '',
-        r.notes || '',
-      ]),
-    ]
-      .map((row) => row.map(csvCell).join(','))
-      .join('\n');
+    const csv =
+      CSV_BOM +
+      [
+        headers,
+        ...exportEntries.map(({ entry: r, archived }) => [
+          r.date,
+          r.hours,
+          r.quality,
+          r.awakenings,
+          r.bedtime,
+          r.wakeTime,
+          r.latency ?? '',
+          r.caffeineCutoff || '',
+          r.alcohol ? 'да' : 'нет',
+          r.screenTime ?? '',
+          r.stressLevel ?? '',
+          r.exerciseTiming || '',
+          r.notes || '',
+          archived ? 'да' : 'нет',
+        ]),
+      ]
+        .map((row) => row.map(csvCell).join(','))
+        .join('\n');
     // АПК: <a download> в WebView не сохраняет — Documents + Share.
     void saveCsvApk(`sleep-${todayIso()}.csv`, csv)
       .then((r) => {
@@ -915,7 +1041,11 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
   };
   const print = () => {
     const report = generateSleepReport(rows, { targetHours: goals.targetHours, targetQuality: goals.targetQuality });
-    const html = `<html><head><title>Дневник сна</title><style>body{font-family:Arial;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:5px;text-align:left}</style></head><body><h1>💤 Дневник сна</h1><pre>${escapeHtml(report)}</pre><table><tr><th>Дата</th><th>Часы</th><th>Качество</th><th>Проб.</th><th>Латентность</th><th>Стресс</th><th>Заметки</th></tr>${rows.map((r) => `<tr><td>${escapeHtml(r.date)}</td><td>${r.hours}</td><td>${r.quality}</td><td>${r.awakenings}</td><td>${r.latency ?? ''}</td><td>${r.stressLevel ?? ''}</td><td>${escapeHtml(r.notes)}</td></tr>`).join('')}</table></body></html>`;
+    const archiveNote =
+      archivedCount > 0
+        ? `<p>В таблицу включены записи архива сна: ${archivedCount} (старше лимита ${SLEEP_DIARY_CAP}).</p>`
+        : '';
+    const html = `<html><head><title>Дневник сна</title><style>body{font-family:Arial;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:5px;text-align:left}</style></head><body><h1>💤 Дневник сна</h1><pre>${escapeHtml(report)}</pre>${archiveNote}<table><tr><th>Дата</th><th>Часы</th><th>Качество</th><th>Проб.</th><th>Латентность</th><th>Стресс</th><th>Заметки</th><th>Архив</th></tr>${exportEntries.map(({ entry: r, archived }) => `<tr><td>${escapeHtml(r.date)}</td><td>${r.hours}</td><td>${r.quality}</td><td>${r.awakenings}</td><td>${r.latency ?? ''}</td><td>${r.stressLevel ?? ''}</td><td>${escapeHtml(r.notes)}</td><td>${archived ? 'да' : 'нет'}</td></tr>`).join('')}</table></body></html>`;
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
     void printHtmlApk(html, `sleep-${todayIso()}.html`, report)
       .then((r) => {
@@ -928,7 +1058,10 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
 
   if (!open) return null;
 
-  const changeSort = (key: string) => setSort((s) => ({ key, dir: s.key === key && s.dir === 'asc' ? 'desc' : 'asc' }));
+  const changeSort = (key: string) => {
+    setPage(1);
+    setSort((s) => ({ key, dir: s.key === key && s.dir === 'asc' ? 'desc' : 'asc' }));
+  };
 
   /* ── Геометрия графика (часы + качество) ── */
   const G = { w: 640, h: 240, padL: 44, padR: 56, padT: 14, padB: 26 };
@@ -975,7 +1108,12 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
 
   return (
     <div
+      ref={rootRef}
       className="sleep-window diary-scrollbar"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Дневник сна"
+      tabIndex={-1}
       style={{
         position: 'fixed',
         inset: 0,
@@ -1000,8 +1138,12 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
         .sleep-window::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 5px; }
         .sleep-window::-webkit-scrollbar-thumb:hover { background: rgba(167,139,250,0.4); }
         .sleep-table { width: 100%; border-collapse: collapse; }
-        .sleep-table th { text-align: left; padding: 9px 8px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.12); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; color: rgba(255,255,255,0.55); white-space: nowrap; }
-        .sleep-table th:hover { color: ${ACCENT}; }
+        .sleep-table th { text-align: left; padding: 9px 8px; border-bottom: 1px solid rgba(255,255,255,0.12); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; color: rgba(255,255,255,0.55); white-space: nowrap; }
+        .sleep-table th.sleep-th-sort { padding: 0; }
+        .sleep-sort-btn { display: inline-flex; align-items: center; gap: 4px; width: 100%; min-height: 44px; padding: 9px 8px; border: none; background: transparent; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; text-align: left; white-space: nowrap; }
+        .sleep-sort-btn:hover { color: ${ACCENT}; }
+        .sleep-sort-btn:focus-visible { outline: 2px solid ${ACCENT}; outline-offset: -2px; border-radius: 6px; }
+        .sleep-table th[aria-sort="ascending"] .sleep-sort-btn, .sleep-table th[aria-sort="descending"] .sleep-sort-btn { color: ${ACCENT}; }
         .sleep-table td { padding: 9px 8px; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 13px; }
         .sleep-table tbody tr:nth-child(odd) { background: rgba(255,255,255,0.02); }
         .sleep-table tbody tr:hover { background: rgba(167,139,250,0.07); }
@@ -1298,7 +1440,8 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
 
         {/* Статистика */}
         {archivedCount > 0 && (
-          <div
+          <section
+            aria-label="Архив сна"
             data-sleep-archive-count={archivedCount}
             style={{
               marginBottom: 8,
@@ -1310,9 +1453,44 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
               fontSize: 12,
             }}
           >
-            🗄 В архиве сна: {archivedCount} записей (старше лимита {SLEEP_DIARY_CAP}, сохранены в{' '}
-            {SLEEP_DIARY_ARCHIVE_KEY})
-          </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <span style={{ flex: 1, minWidth: 200 }}>
+                🗄 В архиве сна: {archivedCount} {ruCount(archivedCount, RU_ENTRIES)} (старше лимита {SLEEP_DIARY_CAP},
+                сохранены в {SLEEP_DIARY_ARCHIVE_KEY})
+              </span>
+              <button
+                type="button"
+                style={chip}
+                aria-expanded={showArchive}
+                aria-controls="sleep-archive-panel"
+                onClick={() => setShowArchive((v) => !v)}
+              >
+                {showArchive ? 'Скрыть архив сна' : 'Показать архив сна'}
+              </button>
+            </div>
+            {showArchive && (
+              <div id="sleep-archive-panel" style={{ marginTop: 10, overflowX: 'auto' }}>
+                <table className="sleep-table" aria-label="Записи архива сна">
+                  <thead>
+                    <tr>
+                      <th>Дата</th>
+                      <th>Часы</th>
+                      <th>Качество</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {archiveEntries.map((e) => (
+                      <tr key={e.date}>
+                        <td style={{ whiteSpace: 'nowrap' }}>{e.date}</td>
+                        <td style={{ fontWeight: 700 }}>{e.hours} ч</td>
+                        <td>{e.quality}/5</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
         )}
         <div
           className="sleep-stats"
@@ -1563,7 +1741,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                   {t}
                 </text>
               ))}
-              <text x={G.w - G.padR + 6} y={yQ(5) - 4} fill="rgba(56,189,248,0.4)" fontSize="8">
+              <text x={G.w - G.padR + 6} y={yQ(5) - 4} fill="rgba(56,189,248,0.4)" fontSize="10">
                 качество
               </text>
               {/* Зона нормы */}
@@ -1587,7 +1765,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                 y={yH(goals.targetHours) - 4}
                 textAnchor="end"
                 fill="rgba(34,197,94,0.8)"
-                fontSize="9"
+                fontSize="10"
               >
                 цель {goals.targetHours} ч
               </text>
@@ -1640,7 +1818,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                         y={G.h - 8}
                         textAnchor="middle"
                         fill="rgba(255,255,255,0.35)"
-                        fontSize="9"
+                        fontSize="10"
                       >
                         {p.date.slice(5)}
                       </text>
@@ -2108,22 +2286,23 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
           <table className="sleep-table">
             <thead>
               <tr>
-                {[
-                  'Дата',
-                  'Часы',
-                  'Качество',
-                  'Пробуждений',
-                  'Латентность',
-                  'Кофеин до',
-                  'Экран',
-                  'Стресс',
-                  'Алкоголь',
-                  'Заметки',
-                ].map((h) => (
-                  <th key={h} onClick={() => changeSort(h === 'Дата' ? 'date' : h)}>
-                    {h}
-                  </th>
-                ))}
+                {SLEEP_SORT_COLUMNS.map((col) => {
+                  const activeSort = sort.key === col.key;
+                  const ariaSort = activeSort ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none';
+                  return (
+                    <th key={col.label} className="sleep-th-sort" aria-sort={ariaSort}>
+                      <button
+                        type="button"
+                        className="sleep-sort-btn"
+                        onClick={() => changeSort(col.key)}
+                        title={`Сортировать по «${col.label}»`}
+                      >
+                        {col.label}
+                        <span aria-hidden="true">{activeSort ? (sort.dir === 'asc' ? '↑' : '↓') : '↕'}</span>
+                      </button>
+                    </th>
+                  );
+                })}
                 <th>Действия</th>
               </tr>
             </thead>

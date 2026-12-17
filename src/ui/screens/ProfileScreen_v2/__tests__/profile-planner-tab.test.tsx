@@ -7,10 +7,11 @@
  * из разделов: приходят на просмотр и выключаются выбором источника.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, fireEvent, cleanup, act } from '@testing-library/react';
+import { render, fireEvent, cleanup, act, waitFor } from '@testing-library/react';
 import { ProfilePlannerTab } from '../ProfilePlannerTab';
 import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
 import { runBackInterceptors } from '../../../../core/native-bridge';
+import { toastStore } from '../../../../core/toast';
 import {
   addCoachAthlete,
   emptyCoachState,
@@ -580,6 +581,64 @@ describe('время, хранение и аппаратная «назад»', 
     expect(container.querySelector('[data-planner="delete"]')?.textContent).not.toContain('Точно?');
     expect(items(container)).toHaveLength(1);
     expect(readCoachPlanner(localStorage).items).toHaveLength(1);
+  });
+});
+
+describe('импорт из файла', () => {
+  it('ICS: файл .ics → предпросмотр → подтверждение → слияние', async () => {
+    const { container } = render(<ProfilePlannerTab />);
+    const input = container.querySelector('[data-planner="import-file"]') as HTMLInputElement;
+    expect(input.getAttribute('accept')).toContain('.ics');
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      'UID:planner-ics1@bodybuildhealth',
+      `DTSTART:${today.replace(/-/g, '')}T183000`,
+      'SUMMARY:Задача из календаря',
+      'RRULE:FREQ=DAILY;INTERVAL=2',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const file = new File([ics], 'tasks.ics', { type: 'text/calendar' });
+    fireEvent.change(input, { target: { files: [file] } });
+
+    await waitFor(() => expect(container.querySelector('[data-planner="import-preview"]')).not.toBeNull());
+    expect(readCoachPlanner(localStorage).items).toHaveLength(0);
+    expect(container.querySelector('[data-planner="import-counts"]')?.textContent).toContain('Будет добавлено: 1');
+
+    fireEvent.click(container.querySelector('[data-planner="import-confirm"]') as HTMLElement);
+    const saved = readCoachPlanner(localStorage).items;
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({
+      id: 'ics1',
+      title: 'Задача из календаря',
+      date: today,
+      time: '18:30',
+      repeat: 'eod',
+    });
+    expect(items(container)).toHaveLength(1);
+    expect(items(container)[0].textContent).toContain('Задача из календаря');
+  });
+
+  it('файл больше 2 МБ отклоняется тостом до чтения (file.text не вызывается)', async () => {
+    const { container } = render(<ProfilePlannerTab />);
+    const toasts: { type?: string; message: string }[] = [];
+    const unsub = toastStore.subscribe((t) => toasts.push({ type: t.type, message: t.message }));
+    try {
+      const textSpy = vi.fn(async () => '{"version":1,"items":[]}');
+      const big = new File(['{}'], 'big.json', { type: 'application/json' });
+      Object.defineProperty(big, 'size', { value: 2 * 1024 * 1024 + 1 });
+      Object.defineProperty(big, 'text', { value: textSpy });
+      const input = container.querySelector('[data-planner="import-file"]') as HTMLInputElement;
+      fireEvent.change(input, { target: { files: [big] } });
+      await waitFor(() => expect(toasts.some((t) => t.type === 'error' && t.message.includes('2 МБ'))).toBe(true));
+      expect(textSpy).not.toHaveBeenCalled();
+      expect(container.querySelector('[data-planner="import-preview"]')).toBeNull();
+      expect(readCoachPlanner(localStorage).items).toHaveLength(0);
+    } finally {
+      unsub();
+    }
   });
 });
 

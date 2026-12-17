@@ -76,7 +76,7 @@ describe('BPDiary — quota-честность', () => {
     const spy = failSetItem(KEY);
 
     fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /Удалить запись/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
 
     await waitFor(() => expect(toasts.some((t) => t.type === 'error')).toBe(true));
@@ -95,7 +95,7 @@ describe('BPDiary — quota-честность', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Очистить дневник/ }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /Очистить дневник давления/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Очистить' }));
 
     await waitFor(() => expect(toasts.some((t) => t.type === 'error')).toBe(true));
@@ -111,7 +111,7 @@ describe('BPDiary — quota-честность', () => {
     await waitFor(() => expect(screen.getAllByText(/120\/80/).length).toBeGreaterThan(0));
     fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Очистить дневник/ }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /Очистить дневник давления/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Очистить' }));
     const undoBtn = await screen.findByRole('button', { name: /Отменить/ });
     expect(JSON.parse(localStorage.getItem(KEY) || '[]')).toHaveLength(0);

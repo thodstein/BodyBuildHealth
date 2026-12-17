@@ -102,6 +102,10 @@ function painTimeLabel(v: string | undefined): string {
   if (!v) return '';
   return PAIN_TIME_LABELS[v] || v;
 }
+/** Открыт вложенный слой (ConfirmDialog / CardioSelectSheet / меню), который сам обработает Escape. */
+const hasOpenNestedLayer = (): boolean =>
+  typeof document !== 'undefined' &&
+  !!document.querySelector('.train-confirm, [data-cardio="select-backdrop"], [role="menu"]');
 
 const button: React.CSSProperties = { ...btnBase(ACCENT) };
 const card: React.CSSProperties = { ...glassSection };
@@ -362,6 +366,39 @@ const EntryEditor: React.FC<{
   const [symptomName, setSymptomName] = useState('');
   const [symptomSeverity, setSymptomSeverity] = useState<1 | 2 | 3 | 4 | 5>(2);
   const [symptomDuration, setSymptomDuration] = useState('');
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
+  // Редактор записи — модальный диалог: scroll-lock, Escape, фокус на закрытии и возврат фокуса.
+  useEffect(() => {
+    const prevFocus = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    const prevOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
+    if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // Вложенный CardioSelectSheet (тяжесть симптома) закрывается своим обработчиком.
+      if (hasOpenNestedLayer()) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      onCancelRef.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    const closeBtn = dialogRef.current?.querySelector<HTMLElement>('[data-dialog-close]');
+    try {
+      (closeBtn ?? dialogRef.current)?.focus?.();
+    } catch {
+      /* focus is best-effort */
+    }
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      if (typeof document !== 'undefined') document.body.style.overflow = prevOverflow;
+      try {
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+      } catch {
+        /* focus return is best-effort */
+      }
+    };
+  }, []);
   // Черновик редактирования (переживает перезагрузку) — localStorage, ключ привязан к дате записи,
   // чтобы черновик одной даты не перетекал в другую. Автоочистка при успешном сохранении.
   const editDraftKey = `${EDIT_DRAFT_KEY}:${entry?.date ?? 'new'}`;
@@ -426,8 +463,11 @@ const EntryEditor: React.FC<{
       !!draft.notes?.trim());
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
+      aria-label={entry ? 'Изменить запись здоровья' : 'Запись здоровья'}
+      tabIndex={-1}
       style={{
         position: 'fixed',
         inset: 0,
@@ -453,7 +493,7 @@ const EntryEditor: React.FC<{
       >
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <b>{entry ? '✏️ Изменить запись здоровья' : '🩺 Запись здоровья'}</b>
-          <button style={button} onClick={onCancel}>
+          <button style={button} onClick={onCancel} aria-label="Закрыть" data-dialog-close>
             ✕
           </button>
         </header>
@@ -732,9 +772,51 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   const [mapZones, setMapZones] = useState<Record<string, number>>({});
   const [mapDirty, setMapDirty] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const innerModalOpenRef = useRef(false);
+  innerModalOpenRef.current = addOpen || !!edit;
   // АПК: системная «назад» закрывает верхний слой (модалка/редактор), а не дневник.
   useAndroidBackHandler(open && addOpen, () => setAddOpen(false));
   useAndroidBackHandler(open && !!edit, () => setEdit(null));
+  // Окно дневника — модальный диалог: scroll-lock, Escape, фокус на «Назад» и возврат фокуса.
+  useEffect(() => {
+    if (!open) return;
+    const prevFocus = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    const prevOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
+    if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // Вложенная модалка (DiaryModalShell/редактор) закрывается своим обработчиком.
+      if (innerModalOpenRef.current) return;
+      e.preventDefault();
+      onCloseRef.current?.();
+    };
+    window.addEventListener('keydown', onKey);
+    const closeBtn = rootRef.current?.querySelector<HTMLElement>('[data-diary-close]');
+    try {
+      (closeBtn ?? rootRef.current)?.focus?.();
+    } catch {
+      /* focus is best-effort */
+    }
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      const restoreOverflow = () => {
+        if (typeof document !== 'undefined' && !document.querySelector('.health-window')) {
+          document.body.style.overflow = prevOverflow;
+        }
+      };
+      restoreOverflow();
+      // Вложенная модалка могла синхронно вернуть 'hidden' после нашей очистки.
+      Promise.resolve().then(restoreOverflow);
+      try {
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+      } catch {
+        /* focus return is best-effort */
+      }
+    };
+  }, [open]);
   useEffect(() => {
     if (open) setRows(getUnifiedHealthEntries());
   }, [open]);
@@ -1104,7 +1186,12 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   if (!open) return null;
   return (
     <div
+      ref={rootRef}
       className="health-window diary-scrollbar"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Дневник здоровья"
+      tabIndex={-1}
       style={{
         position: 'fixed',
         inset: 0,
@@ -1545,7 +1632,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
               {[0, 10, 20, 30, 40, 50, 60, 70].map((value) => (
                 <g key={value}>
                   <line x1="40" y1={190 - value * 2.25} x2="580" y2={190 - value * 2.25} stroke="#ffffff12" />
-                  <text x="34" y={194 - value * 2.25} textAnchor="end" fill="#ffffff" fontSize="8">
+                  <text x="34" y={194 - value * 2.25} textAnchor="end" fill="#ffffff" fontSize="10">
                     {value}
                   </text>
                 </g>
@@ -1626,7 +1713,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                             y2={190 - v * (180 / maxVal)}
                             stroke="#ffffff12"
                           />
-                          <text x="34" y={194 - v * (180 / maxVal)} textAnchor="end" fill="#ffffff" fontSize="8">
+                          <text x="34" y={194 - v * (180 / maxVal)} textAnchor="end" fill="#ffffff" fontSize="10">
                             {v}
                           </text>
                         </g>
@@ -1755,7 +1842,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                   <div
                     key={w.weekStart}
                     title={`${w.weekStart}: ${w.mean.toFixed(1)}`}
-                    style={{ flex: 1, textAlign: 'center', fontSize: 9 }}
+                    style={{ flex: 1, textAlign: 'center', fontSize: 10 }}
                   >
                     <div
                       style={{
@@ -1875,7 +1962,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                     'Заметка',
                     'Действия',
                   ].map((h) => (
-                    <th key={h} style={tableTh}>
+                    <th key={h} style={{ ...tableTh, cursor: 'default' }}>
                       {h}
                     </th>
                   ))}

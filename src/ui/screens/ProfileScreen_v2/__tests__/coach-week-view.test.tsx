@@ -221,6 +221,96 @@ describe('неделя: дни и задачи', () => {
   });
 });
 
+describe('неделя: выбор дня и детали', () => {
+  it('дни — кнопки 44px с aria-label; клик выбирает день, показывает задачи/время/статус и тренировавшихся, повторный клик снимает выбор', () => {
+    const tasks = [
+      task({ title: 'Созвон', date: TODAY, time: '18:00', reminder: '17:30' }),
+      task({ title: 'Сдать анализы', date: TODAY, done: true }),
+    ];
+    const w = makeWeek({
+      tasks,
+      athletes: [
+        {
+          athlete: { id: 'a1', name: 'Иван', status: 'active' },
+          snapshot: snapshot({ hasPlan: true, hasAnyData: true, sessionDates: [TODAY] }),
+        },
+        {
+          athlete: { id: 'a2', name: 'Пётр', status: 'active' },
+          snapshot: snapshot({ hasPlan: true, hasAnyData: true, sessionDates: [TODAY] }),
+        },
+      ],
+    });
+    const { container } = render(<CoachWeekView week={w} tasks={[]} />);
+    const days = container.querySelectorAll('[data-coach="week-day"]');
+    expect(days).toHaveLength(7);
+    const todayBtn = days[2] as HTMLButtonElement;
+    expect(todayBtn.tagName).toBe('BUTTON');
+    expect(todayBtn.getAttribute('type')).toBe('button');
+    expect(parseFloat(todayBtn.style.minHeight) || 0).toBeGreaterThanOrEqual(44);
+    expect(todayBtn.getAttribute('aria-label')).toContain('04.11');
+    expect(todayBtn.getAttribute('aria-label')).toContain('сегодня');
+    expect(todayBtn.getAttribute('aria-label')).toContain('задач: 2');
+    expect(todayBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(container.querySelector('[data-coach="week-selected-day"]')).toBeNull();
+
+    fireEvent.click(todayBtn);
+    const selected = container.querySelector('[data-coach="week-selected-day"]');
+    expect(selected).not.toBeNull();
+    expect(selected?.getAttribute('role')).toBe('region');
+    expect(selected?.textContent).toContain('04.11');
+    expect(selected?.textContent).toContain('Созвон');
+    expect(selected?.textContent).toContain('18:00');
+    expect(selected?.textContent).toContain('17:30');
+    expect(selected?.textContent).toContain('открыто');
+    expect(selected?.textContent).toContain('Сдать анализы');
+    expect(selected?.textContent).toContain('сделано');
+    expect(selected?.textContent).toContain('Иван');
+    expect(selected?.textContent).toContain('Пётр');
+    expect(todayBtn.getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(container.querySelectorAll('[data-coach="week-day"]')[2] as HTMLElement);
+    expect(container.querySelector('[data-coach="week-selected-day"]')).toBeNull();
+    expect(container.querySelectorAll('[data-coach="week-day"]')[2].getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('пустой день честно пишет «На этот день ничего нет»', () => {
+    const w = makeWeek();
+    const { container } = render(<CoachWeekView week={w} tasks={[]} />);
+    const days = container.querySelectorAll('[data-coach="week-day"]');
+    fireEvent.click(days[4] as HTMLElement);
+    const selected = container.querySelector('[data-coach="week-selected-day"]');
+    expect(selected).not.toBeNull();
+    expect(selected?.textContent).toContain('06.11');
+    expect(selected?.textContent).toContain('На этот день ничего нет');
+    expect(selected?.textContent).not.toContain('Задачи');
+    expect(selected?.textContent).not.toContain('Тренировались');
+    expect(container.querySelectorAll('[data-coach="week-day"]')[4].getAttribute('aria-pressed')).toBe('true');
+    expect(container.querySelectorAll('[data-coach="week-day"]')[4].getAttribute('aria-label')).toContain('задач: 0');
+  });
+
+  it('выбор дня сбрасывается при смене недели (week.weekStart)', () => {
+    const w1 = makeWeek({ tasks: [task({ title: 'Созвон', date: TODAY, time: '18:00' })] });
+    const { container, rerender } = render(<CoachWeekView week={w1} tasks={[]} />);
+    fireEvent.click(container.querySelectorAll('[data-coach="week-day"]')[2] as HTMLElement);
+    expect(container.querySelector('[data-coach="week-selected-day"]')).not.toBeNull();
+
+    const nextWeek = buildCoachWeek({
+      today: TODAY,
+      weekStart: '2026-11-09',
+      tasks: [],
+      athletes: [],
+      notes: [],
+    });
+    rerender(<CoachWeekView week={nextWeek} tasks={[]} />);
+    expect(container.querySelector('[data-coach="week-selected-day"]')).toBeNull();
+    expect(
+      Array.from(container.querySelectorAll('[data-coach="week-day"]')).some(
+        (d) => d.getAttribute('aria-pressed') === 'true',
+      ),
+    ).toBe(false);
+  });
+});
+
 describe('обзор недели', () => {
   it('перечисляет поводы и ведёт к атлету по нажатию', () => {
     const w = makeWeek({
@@ -287,6 +377,9 @@ describe('напоминания: только по нажатию', () => {
       ),
     );
     expect(readCoachReminderSettings(localStorage).enabled).toBe(true);
+    const remindersStatus = container.querySelector('[data-coach="reminders-status"]') as HTMLElement;
+    expect(remindersStatus.getAttribute('role')).toBe('status');
+    expect(remindersStatus.getAttribute('aria-live')).toBe('polite');
     expect(notifyCore.syncDue).toHaveBeenCalledTimes(1);
     expect(onAudit).toHaveBeenCalledWith('reminders-enabled');
     // Компонент больше не вызывает native-bridge напрямую — только core.

@@ -228,9 +228,49 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
   const [tab, setTab] = useState<'journal' | 'stats' | 'analysis'>('journal');
   const [validationErrors, setValidationErrors] = useState<BPValidationError[]>([]);
   const svg = useRef<SVGSVGElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const modalRef = useRef<HTMLFormElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (open) setRows(sortEntriesByTimestamp(getBpEntries()));
+  }, [open]);
+
+  // Окно дневника — модальный диалог: scroll-lock, Escape, фокус на «Назад» и возврат фокуса.
+  useEffect(() => {
+    if (!open) return;
+    const prevFocus = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    const prevOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
+    if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      onCloseRef.current?.();
+    };
+    window.addEventListener('keydown', onKey);
+    const closeBtn = rootRef.current?.querySelector<HTMLElement>('[data-diary-close]');
+    try {
+      (closeBtn ?? rootRef.current)?.focus?.();
+    } catch {
+      /* focus is best-effort */
+    }
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      const restoreOverflow = () => {
+        if (typeof document !== 'undefined' && !document.querySelector('.bp-window')) {
+          document.body.style.overflow = prevOverflow;
+        }
+      };
+      restoreOverflow();
+      // Вложенная модалка могла синхронно вернуть 'hidden' после нашей очистки.
+      Promise.resolve().then(restoreOverflow);
+      try {
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+      } catch {
+        /* focus return is best-effort */
+      }
+    };
   }, [open]);
 
   const [alerts, dismissAlert, resetAlerts, dismissAllAlerts] = useBPAlerts({
@@ -242,14 +282,34 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
   useAndroidBackHandler(modal, () => setModal(false));
   useEffect(() => {
     if (!modal) return;
+    const prevFocus = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    const prevOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
+    if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopImmediatePropagation();
         setModal(false);
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    const firstField = modalRef.current?.querySelector<HTMLElement>(
+      'input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
+    );
+    try {
+      (firstField ?? modalRef.current)?.focus?.();
+    } catch {
+      /* focus is best-effort */
+    }
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      if (typeof document !== 'undefined') document.body.style.overflow = prevOverflow;
+      try {
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+      } catch {
+        /* focus return is best-effort */
+      }
+    };
   }, [modal]);
 
   /** Честная запись: state/undo/onDataChange меняются только после подтверждённой записи в storage. */
@@ -706,7 +766,12 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
 
   return (
     <div
+      ref={rootRef}
       className="bp-window diary-scrollbar"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Дневник давления"
+      tabIndex={-1}
       style={{
         position: 'fixed',
         inset: 0,
@@ -1819,9 +1884,11 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
           }}
         >
           <form
+            ref={modalRef}
             role="dialog"
             aria-modal="true"
             aria-label={editing ? 'Редактирование АД' : 'Добавить запись АД'}
+            tabIndex={-1}
             onSubmit={(e) => {
               e.preventDefault();
               save();

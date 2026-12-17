@@ -103,7 +103,7 @@ describe('HealthDiary — quota-честность', () => {
     const spy = failSetItem(KEY);
 
     fireEvent.click(screen.getByText('🗑'));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /Удалить запись/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
 
     await waitFor(() => expect(toasts.some((t) => t.type === 'error')).toBe(true));
@@ -119,7 +119,7 @@ describe('HealthDiary — quota-честность', () => {
     const clearFail = failSetItem(KEY);
     fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Очистить дневник/ }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /Очистить единый дневник здоровья/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Очистить' }));
 
     await waitFor(() => expect(toasts.some((t) => t.type === 'error')).toBe(true));
@@ -130,7 +130,7 @@ describe('HealthDiary — quota-честность', () => {
     // Успешная очистка, затем quota-сбой undo.
     fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Очистить дневник/ }));
-    const dialog2 = await screen.findByRole('dialog');
+    const dialog2 = await screen.findByRole('dialog', { name: /Очистить единый дневник здоровья/ });
     fireEvent.click(within(dialog2).getByRole('button', { name: 'Очистить' }));
     const undoBtn = await screen.findByRole('button', { name: /Отменить/ });
     expect(JSON.parse(localStorage.getItem(KEY) || '[]')).toHaveLength(0);

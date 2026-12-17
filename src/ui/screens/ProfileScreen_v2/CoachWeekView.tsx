@@ -15,7 +15,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
-import type { CoachWeek } from '../../../engines/coach/coach-week.engine';
+import type { CoachWeek, CoachWeekDay } from '../../../engines/coach/coach-week.engine';
 import { planCoachReminders } from '../../../engines/coach/coach-week.engine';
 import {
   readCoachReminderSettings,
@@ -79,6 +79,23 @@ const linkBtn: React.CSSProperties = {
 /** Честное сообщение, когда все задачи со временем уже в прошлом. */
 const PAST_REMINDERS_MESSAGE = 'Все задачи со временем уже прошли — напоминать не о чем.';
 
+/** Время задачи/напоминания для карточки выбранного дня. */
+function taskTimeLabel(task: { time?: string | null; reminder?: string | null }): string {
+  const time = String(task.time ?? '').trim();
+  const reminder = String(task.reminder ?? '').trim();
+  if (time && reminder && reminder !== time) return `${time} · напоминание ${reminder}`;
+  if (time) return time;
+  if (reminder) return `напоминание ${reminder}`;
+  return '';
+}
+
+function dayAriaLabel(day: CoachWeekDay): string {
+  const parts = [day.label];
+  if (day.isToday) parts.push('сегодня');
+  parts.push(`задач: ${day.tasks.length}`);
+  return parts.join(', ');
+}
+
 function ls(): Storage | null {
   try {
     return typeof localStorage === 'undefined' ? null : localStorage;
@@ -110,6 +127,7 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
   const [masterOn, setMasterOn] = useState(() => isMasterNotificationsEnabled());
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const lastSyncedSignatureRef = useRef<string | null>(null);
   const masterOffSyncRef = useRef(false);
   const toggleInProgressRef = useRef(false);
@@ -144,7 +162,13 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
     };
   }, []);
 
+  // Выбор дня относится к конкретной неделе: при смене недели сбрасываем.
+  useEffect(() => {
+    setSelectedDate(null);
+  }, [week.weekStart]);
+
   const today = week.days.find((d) => d.isToday)?.date ?? week.weekStart;
+  const selectedDay = selectedDate ? (week.days.find((d) => d.date === selectedDate) ?? null) : null;
   const planned = useMemo(() => planCoachReminders(tasks, { today, now: Date.now() }), [tasks, today]);
   // Были ли вообще задачи со временем (без учёта текущего часа) — нужно, чтобы
   // отличить «всё уже прошло» от «времени в задачах нет».
@@ -377,6 +401,8 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
       {result && (
         <div
           data-coach="reminders-status"
+          role="status"
+          aria-live="polite"
           style={{ marginTop: 7, fontSize: 10.5, color: colors.textMuted, lineHeight: 1.45 }}
         >
           {result}
@@ -410,41 +436,136 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
       <div style={{ display: 'flex', gap: 6, marginTop: 10, overflowX: 'auto', paddingBottom: 2 }}>
         {week.days.map((day) => {
           const hasSomething = day.tasks.length > 0 || day.trained.length > 0;
+          const isSelected = selectedDay?.date === day.date;
           return (
-            <div
+            <button
               key={day.date}
+              type="button"
               data-coach="week-day"
               data-today={day.isToday}
+              aria-pressed={isSelected}
+              aria-label={dayAriaLabel(day)}
+              onClick={() => setSelectedDate((prev) => (prev === day.date ? null : day.date))}
               style={{
+                appearance: 'none',
                 flex: '0 0 auto',
                 minWidth: 92,
+                minHeight: 44,
                 borderRadius: 11,
                 padding: '7px 8px',
-                border: `1px solid ${day.isToday ? withAlpha(ACCENT, '66') : 'rgba(255,255,255,0.09)'}`,
-                background: day.isToday ? withAlpha(ACCENT, '12') : 'rgba(255,255,255,0.03)',
+                textAlign: 'left',
+                fontFamily: 'inherit',
+                color: '#fff',
+                cursor: 'pointer',
+                border: `1px solid ${
+                  isSelected
+                    ? withAlpha(ACCENT, 'aa')
+                    : day.isToday
+                      ? withAlpha(ACCENT, '66')
+                      : 'rgba(255,255,255,0.09)'
+                }`,
+                background: isSelected
+                  ? withAlpha(ACCENT, '22')
+                  : day.isToday
+                    ? withAlpha(ACCENT, '12')
+                    : 'rgba(255,255,255,0.03)',
                 opacity: !hasSomething && day.isPast ? 0.55 : 1,
               }}
             >
-              <div style={{ fontSize: 10.5, fontWeight: 800, color: day.isToday ? ACCENT : colors.textMuted }}>
+              <span
+                style={{
+                  display: 'block',
+                  fontSize: 10.5,
+                  fontWeight: 800,
+                  color: isSelected || day.isToday ? ACCENT : colors.textMuted,
+                }}
+              >
                 {day.label}
-              </div>
+              </span>
               {day.tasks.length > 0 && (
-                <div style={{ marginTop: 3, fontSize: 10.5, color: 'rgba(255,255,255,0.82)', lineHeight: 1.35 }}>
+                <span
+                  style={{
+                    display: 'block',
+                    marginTop: 3,
+                    fontSize: 10.5,
+                    color: 'rgba(255,255,255,0.82)',
+                    lineHeight: 1.35,
+                  }}
+                >
                   {day.tasks.length === 1 ? day.tasks[0].title : `задач: ${day.tasks.length}`}
-                </div>
+                </span>
               )}
               {day.trained.length > 0 && (
-                <div style={{ marginTop: 3, fontSize: 10, color: colors.textMuted, lineHeight: 1.35 }}>
+                <span
+                  style={{
+                    display: 'block',
+                    marginTop: 3,
+                    fontSize: 10,
+                    color: colors.textMuted,
+                    lineHeight: 1.35,
+                  }}
+                >
                   {day.trained.length === 1
                     ? `тренировался: ${day.trained[0].athleteName}`
                     : `тренировались: ${day.trained.length}`}
-                </div>
+                </span>
               )}
-              {!hasSomething && <div style={{ marginTop: 3, fontSize: 10, color: colors.textSubtle }}>—</div>}
-            </div>
+              {!hasSomething && (
+                <span style={{ display: 'block', marginTop: 3, fontSize: 10, color: colors.textSubtle }}>—</span>
+              )}
+            </button>
           );
         })}
       </div>
+
+      {selectedDay && (
+        <div
+          data-coach="week-selected-day"
+          role="region"
+          aria-label={`Выбранный день: ${selectedDay.label}`}
+          style={{
+            marginTop: 10,
+            borderRadius: 12,
+            padding: 10,
+            border: '1px solid rgba(255,255,255,0.10)',
+            background: 'rgba(255,255,255,0.03)',
+          }}
+        >
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#fff' }}>
+            {selectedDay.label}
+            {selectedDay.isToday ? ' · сегодня' : ''}
+          </div>
+          {selectedDay.tasks.length > 0 && (
+            <div style={{ marginTop: 6 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: colors.textMuted }}>Задачи</div>
+              <div style={{ marginTop: 3, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                {selectedDay.tasks.map((t) => {
+                  const timeLabel = taskTimeLabel(t);
+                  return (
+                    <div key={t.id} style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.86)', lineHeight: 1.45 }}>
+                      <b style={{ color: '#fff' }}>{t.title}</b>
+                      {timeLabel ? ` · ${timeLabel}` : ''}
+                      {' · '}
+                      {t.done ? 'сделано' : 'открыто'}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {selectedDay.trained.length > 0 && (
+            <div style={{ marginTop: 6 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: colors.textMuted }}>Тренировались</div>
+              <div style={{ marginTop: 3, fontSize: 11.5, color: 'rgba(255,255,255,0.86)', lineHeight: 1.45 }}>
+                {selectedDay.trained.map((a) => a.athleteName).join(', ')}
+              </div>
+            </div>
+          )}
+          {selectedDay.tasks.length === 0 && selectedDay.trained.length === 0 && (
+            <div style={{ marginTop: 6, fontSize: 11.5, color: colors.textMuted }}>На этот день ничего нет</div>
+          )}
+        </div>
+      )}
 
       <div data-coach="week-review" style={{ marginTop: 4 }}>
         <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', marginTop: 8 }}>

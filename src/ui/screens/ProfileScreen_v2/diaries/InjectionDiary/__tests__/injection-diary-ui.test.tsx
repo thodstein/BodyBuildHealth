@@ -52,7 +52,7 @@ describe('InjectionDiary — нативные контролы и 44px', () => {
   it('в редакторе инъекции нет <select>/checkbox, есть listbox-шиты и BoolChip 44px', () => {
     renderDiary();
     fireEvent.click(screen.getByRole('button', { name: /Добавить/ }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = screen.getByRole('dialog', { name: 'Новая инъекция' });
     expect(dialog.querySelectorAll('select')).toHaveLength(0);
     expect(dialog.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
 
@@ -89,13 +89,14 @@ describe('InjectionDiary — toastStore, подтверждения, Android Bac
     unsub();
 
     fireEvent.click(screen.getByRole('button', { name: /Добавить/ }));
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Новая инъекция' })).toBeTruthy();
     let handled = false;
     act(() => {
       handled = runBackInterceptors();
     });
     expect(handled).toBe(true);
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Новая инъекция' })).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Дневник инъекций' })).toBeTruthy();
   });
 
   it('удаление записи — app-диалог, а не window.confirm', async () => {

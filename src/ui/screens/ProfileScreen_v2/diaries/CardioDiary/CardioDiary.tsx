@@ -5,7 +5,7 @@
  * план vs факт активного кардио-цикла (adherence текущей недели).
  * Единый источник с кардио-конструктором — записи видны и там, и здесь.
  */
-import React, { useCallback, useMemo, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { colors, glassCard, inputStyle, labelStyle, selectStyle } from '../../ui';
 import { NativeIcon } from '../../../../native/NativeIcons';
 import {
@@ -121,11 +121,47 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   const [importBusy, setImportBusy] = useState(false);
   const [showImportHelp, setShowImportHelp] = useState(false);
   const importInputRef = useRef<HTMLInputElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   // АПК: «назад» закрывает превью импорта/справку, а не уводит из дневника.
   useAndroidBackHandler(!!importPreview || showImportHelp, () => {
     if (importPreview) setImportPreview(null);
     else setShowImportHelp(false);
   });
+  // Окно дневника — модальный диалог: scroll-lock, Escape, фокус на «Назад» и возврат фокуса.
+  useEffect(() => {
+    if (open === false) return;
+    const prevFocus = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    const prevOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
+    if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      onCloseRef.current?.();
+    };
+    window.addEventListener('keydown', onKey);
+    const closeBtn = rootRef.current?.querySelector<HTMLElement>('[data-diary-close]');
+    try {
+      (closeBtn ?? rootRef.current)?.focus?.();
+    } catch {
+      /* focus is best-effort */
+    }
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      const restoreOverflow = () => {
+        if (typeof document !== 'undefined' && !document.querySelector('.cardio-window')) {
+          document.body.style.overflow = prevOverflow;
+        }
+      };
+      restoreOverflow();
+      Promise.resolve().then(restoreOverflow);
+      try {
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+      } catch {
+        /* focus return is best-effort */
+      }
+    };
+  }, [open]);
 
   const flashMsg = (m: string) => {
     if (m.startsWith('⚠')) toastStore.error(m);
@@ -523,6 +559,10 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     <div
       ref={rootRef}
       className="cardio-window diary-scrollbar"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Кардио-дневник"
+      tabIndex={-1}
       style={{
         ...diaryShell(ACCENT),
         background: `radial-gradient(1000px 560px at 14% -12%, rgba(74,222,128,0.14), transparent 64%), radial-gradient(760px 460px at 100% -6%, rgba(74,222,128,0.08), transparent 58%), radial-gradient(900px 520px at 50% 118%, rgba(255,255,255,0.04), transparent 62%), #08080a`,

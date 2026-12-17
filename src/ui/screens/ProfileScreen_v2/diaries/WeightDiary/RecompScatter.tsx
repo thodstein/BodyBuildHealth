@@ -1,5 +1,32 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { colors } from '../../ui';
+
+export interface RectLike {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Координаты указателя (clientX/clientY) → координаты viewBox SVG.
+ * Тултип рисуется внутри SVG, поэтому его позиция должна быть в единицах viewBox
+ * (а не относительно маленькой точки-круга и не в пикселях окна).
+ */
+export function clientToViewBoxPoint(
+  clientX: number,
+  clientY: number,
+  rect: RectLike | null | undefined,
+  viewW: number,
+  viewH: number,
+): { x: number; y: number } {
+  const width = rect && rect.width > 0 ? rect.width : viewW;
+  const height = rect && rect.height > 0 ? rect.height : viewH;
+  return {
+    x: ((clientX - (rect?.left ?? 0)) * viewW) / width,
+    y: ((clientY - (rect?.top ?? 0)) * viewH) / height,
+  };
+}
 
 interface Point {
   x: number;
@@ -23,8 +50,8 @@ const TICKS = 5;
 
 const toPoint = (pts: Point[]): Point[] => {
   if (!pts.length) return [];
-  const ws = pts.map(p => p.x);
-  const bs = pts.map(p => p.y);
+  const ws = pts.map((p) => p.x);
+  const bs = pts.map((p) => p.y);
   const minW = Math.min(...ws);
   const maxW = Math.max(...ws);
   const minB = Math.min(...bs);
@@ -37,7 +64,7 @@ const toPoint = (pts: Point[]): Point[] => {
   const hiB = maxB + padB;
   const tx = (v: number) => PAD + ((v - loW) / (hiW - loW)) * (SVG_W - PAD * 2);
   const ty = (v: number) => SVG_H - PAD - ((v - loB) / (hiB - loB)) * (SVG_H - PAD * 2);
-  return pts.map(p => ({
+  return pts.map((p) => ({
     ...p,
     x: tx(p.x),
     y: ty(p.y),
@@ -55,12 +82,14 @@ const tickValues = (min: number, max: number, n: number): number[] => {
 
 export const RecompScatter: React.FC<RecompScatterProps> = ({ points }) => {
   const data = useMemo(() => toPoint(points), [points]);
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const [tooltip, setTooltip] = useState<{ x: number; y: number; text: string; date: string } | null>(null);
 
-  if (!data.length) return <div style={{ padding: 20, color: colors.textMuted }}>Недостаточно данных. Нужен вес и % жира.</div>;
+  if (!data.length)
+    return <div style={{ padding: 20, color: colors.textMuted }}>Недостаточно данных. Нужен вес и % жира.</div>;
 
-  const ws = points.map(p => p.x);
-  const bs = points.map(p => p.y);
+  const ws = points.map((p) => p.x);
+  const bs = points.map((p) => p.y);
   const minW = Math.min(...ws);
   const maxW = Math.max(...ws);
   const minB = Math.min(...bs);
@@ -81,21 +110,26 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points }) => {
   const midX = (minW + maxW) / 2;
   const midY = (minB + maxB) / 2;
 
-  const onMove = (ev: React.MouseEvent | React.TouchEvent, p: typeof data[0]) => {
-    const rect = (ev.currentTarget as SVGElement).getBoundingClientRect();
+  const onMove = (ev: React.MouseEvent | React.TouchEvent, p: (typeof data)[0]) => {
+    const rect = svgRef.current?.getBoundingClientRect();
     const clientX = 'touches' in ev ? ev.touches[0].clientX : ev.clientX;
     const clientY = 'touches' in ev ? ev.touches[0].clientY : ev.clientY;
-    const relX = clientX - rect.left;
-    const relY = clientY - rect.top;
+    const pt = clientToViewBoxPoint(clientX, clientY, rect, SVG_W, SVG_H);
     const text = `${p.date}\n${p.weight} кг, ${p.bf}% жира${p.muscle ? `\nмышцы ${p.muscle} кг` : ''}`;
-    setTooltip({ x: relX, y: relY, text, date: p.date });
+    setTooltip({ x: pt.x, y: pt.y, text, date: p.date });
   };
 
   const onLeave = () => setTooltip(null);
 
   return (
     <div>
-      <svg viewBox={`0 0 ${SVG_W} ${SVG_H}`} width="100%" role="img" aria-label="Рекомпозиция: вес vs % жира">
+      <svg
+        ref={svgRef}
+        viewBox={`0 0 ${SVG_W} ${SVG_H}`}
+        width="100%"
+        role="img"
+        aria-label="Рекомпозиция: вес vs % жира"
+      >
         <defs>
           <linearGradient id="recompGrad" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#22c55e" stopOpacity="0.6" />
@@ -104,22 +138,71 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points }) => {
         </defs>
 
         {/* quadrants */}
-        <rect x={tx(midX)} y={PAD} width={SVG_W - PAD * 2 - tx(midX) + PAD} height={ty(midY) - PAD} fill="#22c55e" opacity={0.04} />
-        <rect x={PAD} y={ty(midY)} width={tx(midX) - PAD} height={SVG_H - PAD * 2 - ty(midY) + PAD} fill="#ef4444" opacity={0.04} />
-        <rect x={tx(midX)} y={ty(midY)} width={SVG_W - PAD * 2 - tx(midX) + PAD} height={SVG_H - PAD * 2 - ty(midY) + PAD} fill="#f59e0b" opacity={0.04} />
+        <rect
+          x={tx(midX)}
+          y={PAD}
+          width={SVG_W - PAD * 2 - tx(midX) + PAD}
+          height={ty(midY) - PAD}
+          fill="#22c55e"
+          opacity={0.04}
+        />
+        <rect
+          x={PAD}
+          y={ty(midY)}
+          width={tx(midX) - PAD}
+          height={SVG_H - PAD * 2 - ty(midY) + PAD}
+          fill="#ef4444"
+          opacity={0.04}
+        />
+        <rect
+          x={tx(midX)}
+          y={ty(midY)}
+          width={SVG_W - PAD * 2 - tx(midX) + PAD}
+          height={SVG_H - PAD * 2 - ty(midY) + PAD}
+          fill="#f59e0b"
+          opacity={0.04}
+        />
         <rect x={PAD} y={PAD} width={tx(midX) - PAD} height={ty(midY) - PAD} fill="#3b82f6" opacity={0.04} />
 
         {/* quadrant labels */}
-        <text x={tx(midX) + (SVG_W - PAD - tx(midX)) / 2} y={PAD + 14} textAnchor="middle" fill="#22c55e" fontSize="9" opacity={0.7}>
+        <text
+          x={tx(midX) + (SVG_W - PAD - tx(midX)) / 2}
+          y={PAD + 14}
+          textAnchor="middle"
+          fill="#22c55e"
+          fontSize="11"
+          opacity={0.7}
+        >
           ▲ Рекомпозиция
         </text>
-        <text x={PAD + (tx(midX) - PAD) / 2} y={PAD + 14} textAnchor="middle" fill="#3b82f6" fontSize="9" opacity={0.7}>
+        <text
+          x={PAD + (tx(midX) - PAD) / 2}
+          y={PAD + 14}
+          textAnchor="middle"
+          fill="#3b82f6"
+          fontSize="11"
+          opacity={0.7}
+        >
           ▼ Недостаток веса
         </text>
-        <text x={tx(midX) + (SVG_W - PAD - tx(midX)) / 2} y={SVG_H - PAD - 6} textAnchor="middle" fill="#f59e0b" fontSize="9" opacity={0.7}>
+        <text
+          x={tx(midX) + (SVG_W - PAD - tx(midX)) / 2}
+          y={SVG_H - PAD - 6}
+          textAnchor="middle"
+          fill="#f59e0b"
+          fontSize="11"
+          opacity={0.7}
+        >
           ▲ Bulk
         </text>
-        <text x={PAD + (tx(midX) - PAD) / 2} y={SVG_H - PAD - 6} textAnchor="middle" fill="#ef4444" fontSize="9" opacity={0.7}>
+        <text
+          x={PAD + (tx(midX) - PAD) / 2}
+          y={SVG_H - PAD - 6}
+          textAnchor="middle"
+          fill="#ef4444"
+          fontSize="11"
+          opacity={0.7}
+        >
           ▼ Cut
         </text>
 
@@ -157,10 +240,18 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points }) => {
             stroke="#000"
             strokeWidth={0.5}
             style={{ cursor: 'pointer', transition: 'r 0.15s' }}
-            onMouseEnter={(e) => { onMove(e, p); (e.target as SVGElement).setAttribute('r', '6'); }}
+            onMouseEnter={(e) => {
+              onMove(e, p);
+              (e.target as SVGElement).setAttribute('r', '6');
+            }}
             onMouseMove={(e) => onMove(e, p)}
-            onMouseLeave={(e) => { onLeave(); (e.target as SVGElement).setAttribute('r', String(p.size || 4)); }}
-            onTouchStart={(e) => { onMove(e, p); }}
+            onMouseLeave={(e) => {
+              onLeave();
+              (e.target as SVGElement).setAttribute('r', String(p.size || 4));
+            }}
+            onTouchStart={(e) => {
+              onMove(e, p);
+            }}
           />
         ))}
 
@@ -168,18 +259,25 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points }) => {
         <text x={SVG_W / 2} y={SVG_H - 6} textAnchor="middle" fill="#ffffff" fontSize="10">
           Вес, кг
         </text>
-        <text x={12} y={SVG_H / 2} textAnchor="middle" fill="#ffffff" fontSize="10" transform={`rotate(-90 12 ${SVG_H / 2})`}>
+        <text
+          x={12}
+          y={SVG_H / 2}
+          textAnchor="middle"
+          fill="#ffffff"
+          fontSize="10"
+          transform={`rotate(-90 12 ${SVG_H / 2})`}
+        >
           % жира
         </text>
 
         {/* tick labels */}
         {xTicks.map((v, i) => (
-          <text key={`xl-${i}`} x={tx(v)} y={SVG_H - PAD + 16} textAnchor="middle" fill="#888" fontSize="9">
+          <text key={`xl-${i}`} x={tx(v)} y={SVG_H - PAD + 16} textAnchor="middle" fill="#888" fontSize="10">
             {Number.isInteger(v) ? v : v.toFixed(1)}
           </text>
         ))}
         {yTicks.map((v, i) => (
-          <text key={`yl-${i}`} x={PAD - 6} y={ty(v) + 3} textAnchor="end" fill="#888" fontSize="9">
+          <text key={`yl-${i}`} x={PAD - 6} y={ty(v) + 3} textAnchor="end" fill="#888" fontSize="10">
             {Number.isInteger(v) ? v : v.toFixed(1)}%
           </text>
         ))}
@@ -187,9 +285,23 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points }) => {
         {/* tooltip */}
         {tooltip && (
           <>
-            <rect x={Math.min(tooltip.x + 12, SVG_W - 230)} y={Math.max(tooltip.y - 55, 5)} width={220} height={tooltip.text.split('\n').length * 16 + 10} rx={6} fill="rgba(0,0,0,0.9)" stroke="#3f3f46" />
+            <rect
+              x={Math.min(tooltip.x + 12, SVG_W - 230)}
+              y={Math.max(tooltip.y - 55, 5)}
+              width={220}
+              height={tooltip.text.split('\n').length * 16 + 10}
+              rx={6}
+              fill="rgba(0,0,0,0.9)"
+              stroke="#3f3f46"
+            />
             {tooltip.text.split('\n').map((line, i) => (
-              <text key={i} x={Math.min(tooltip.x + 18, SVG_W - 220)} y={Math.max(tooltip.y - 40 + i * 16, 18)} fill="#fff" fontSize="10">
+              <text
+                key={i}
+                x={Math.min(tooltip.x + 18, SVG_W - 220)}
+                y={Math.max(tooltip.y - 40 + i * 16, 18)}
+                fill="#fff"
+                fontSize="10"
+              >
                 {line}
               </text>
             ))}

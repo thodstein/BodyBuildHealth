@@ -74,7 +74,7 @@ describe('HealthDiary — нативные контролы и 44px', () => {
     renderDiary();
     const { toasts, unsub } = collectToasts();
     fireEvent.click(screen.getByRole('button', { name: 'Редактировать запись' }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = screen.getByRole('dialog', { name: 'Изменить запись здоровья' });
     expect(dialog.querySelectorAll('select')).toHaveLength(0);
     expect(dialog.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
 
@@ -120,12 +120,13 @@ describe('HealthDiary — подтверждения и Android Back', () => {
     localStorage.setItem(KEY, JSON.stringify([seedEntry(today, { notes: 'x' })]));
     renderDiary();
     fireEvent.click(screen.getByRole('button', { name: 'Редактировать запись' }));
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Изменить запись здоровья' })).toBeTruthy();
     let handled = false;
     act(() => {
       handled = runBackInterceptors();
     });
     expect(handled).toBe(true);
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Изменить запись здоровья' })).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Дневник здоровья' })).toBeTruthy();
   });
 });

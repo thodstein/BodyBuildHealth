@@ -11,6 +11,9 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import * as XLSXNS from 'xlsx';
+
+const XLSX: any = (XLSXNS as any).default || XLSXNS;
 
 const dbMock = vi.hoisted(() => ({
   readSpaceStores: vi.fn(async (_spaceId: string) => ({}) as Record<string, unknown[]>),
@@ -25,14 +28,22 @@ vi.mock('../../../../core/db', () => ({
 
 const shareMock = vi.hoisted(() => ({
   saved: [] as { name: string; text: string; mime?: string }[],
+  blobs: [] as { name: string; blob: Blob }[],
   printed: [] as string[],
   copied: [] as string[],
+  blobOutcome: 'saved' as 'saved' | 'shared' | 'failed',
+  textOutcome: 'saved' as 'saved' | 'shared' | 'failed',
 }));
 
 vi.mock('../../../../core/apk-share', () => ({
   saveTextFileApk: vi.fn(async (name: string, text: string, mime?: string) => {
+    if (shareMock.textOutcome === 'failed') return 'failed';
     shareMock.saved.push({ name, text, mime });
-    return 'saved';
+    return shareMock.textOutcome;
+  }),
+  saveBlobApk: vi.fn(async (name: string, blob: Blob) => {
+    shareMock.blobs.push({ name, blob });
+    return shareMock.blobOutcome;
   }),
   printHtmlApk: vi.fn(async (html: string, name: string) => {
     shareMock.printed.push(`${name}\n${html}`);
@@ -45,11 +56,17 @@ vi.mock('../../../../core/apk-share', () => ({
   shareOutcomeLabel: (o: string) => `[${o}]`,
 }));
 
-import { CoachReportSheet, customCoachReportPeriod, presetCoachReportPeriod } from '../CoachReportSheet';
+import {
+  COACH_REPORT_XLSX_MIME,
+  CoachReportSheet,
+  customCoachReportPeriod,
+  presetCoachReportPeriod,
+} from '../CoachReportSheet';
 import { addCoachAthlete, emptyCoachState } from '../../../../engines/coach/coach-mode.engine';
 import { addCoachNote, emptyCoachNotes } from '../../../../engines/coach/coach-notes.engine';
 import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
 import { resetAppPlatformCache } from '../../../../core/app-platform';
+import { toPhysicalKey } from '../../../../core/data-space';
 
 const makeAthlete = (name = 'Иван') => addCoachAthlete(emptyCoachState(), { name }, { id: 'a1' }).athlete!;
 
@@ -57,8 +74,11 @@ beforeEach(() => {
   dbMock.readSpaceStores.mockReset();
   dbMock.readSpaceStores.mockResolvedValue({});
   shareMock.saved.length = 0;
+  shareMock.blobs.length = 0;
   shareMock.printed.length = 0;
   shareMock.copied.length = 0;
+  shareMock.blobOutcome = 'saved';
+  shareMock.textOutcome = 'saved';
   try {
     localStorage.clear();
   } catch {
@@ -284,5 +304,147 @@ describe('отчёт: экспорт и доступность', () => {
       const size = Math.max(parseFloat(b.style.minHeight) || 0, parseFloat(b.style.height) || 0);
       expect(size, b.outerHTML.slice(0, 100)).toBeGreaterThanOrEqual(44);
     }
+  });
+});
+
+async function blobBytes(blob: Blob): Promise<Uint8Array> {
+  if (typeof (blob as any).arrayBuffer === 'function') {
+    return new Uint8Array(await (blob as any).arrayBuffer());
+  }
+  return await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => reject(reader.error || new Error('blob read failed'));
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
+function rowsOf(wb: any, name: string): any[][] {
+  return XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true }) as any[][];
+}
+
+describe('отчёт: XLSX-экспорт', () => {
+  it('кнопка XLSX 44px; бинарный .xlsx с листами Сводка/Метрики/Текст и весом из архива', async () => {
+    const today = localIsoDate();
+    localStorage.setItem(toPhysicalKey('asp_a1', 'he_weight_log'), JSON.stringify([{ date: today, weight: 82.5 }]));
+    localStorage.setItem(
+      toPhysicalKey('asp_a1', 'he_weight_log_archive'),
+      JSON.stringify([{ date: '2025-01-15', weight: 90 }]),
+    );
+    const { container } = render(
+      <CoachReportSheet
+        athlete={makeAthlete('Иван')}
+        spaceId="asp_a1"
+        notes={[]}
+        coachLog={[]}
+        adherenceLine="выполнение: 2 из 3 за неделю, 67% (неделя не закончена)"
+        onClose={() => {}}
+      />,
+    );
+    await waitFor(() => expect(container.querySelector('[data-coach="report-xlsx"]')).not.toBeNull());
+    const btn = container.querySelector('[data-coach="report-xlsx"]') as HTMLButtonElement;
+    expect(btn.textContent).toContain('XLSX');
+    expect(Math.max(parseFloat(btn.style.minHeight) || 0, parseFloat(btn.style.height) || 0)).toBeGreaterThanOrEqual(
+      44,
+    );
+
+    fireEvent.click(btn);
+    await waitFor(() => expect(shareMock.blobs).toHaveLength(1));
+    expect(shareMock.saved).toHaveLength(0);
+    expect(shareMock.blobs[0].name).toMatch(/\.xlsx$/);
+    expect(shareMock.blobs[0].blob.type).toBe(COACH_REPORT_XLSX_MIME);
+
+    const wb = XLSX.read(await blobBytes(shareMock.blobs[0].blob), { type: 'array' });
+    expect(wb.SheetNames).toEqual(['Сводка', 'Метрики', 'Текст']);
+
+    const summary = rowsOf(wb, 'Сводка');
+    const summaryByKey = new Map(summary.slice(1).map((r) => [String(r[0]), r[1]]));
+    expect(summaryByKey.get('Атлет')).toBe('Иван');
+    expect(String(summaryByKey.get('Период'))).toContain('неделя');
+    expect(String(summaryByKey.get('Выполнение'))).toContain('2 из 3');
+    expect(summaryByKey.get('План, тренировок')).toBe(3);
+    expect(summaryByKey.get('Сделано, тренировок')).toBe(2);
+    expect(summaryByKey.get('Процент выполнения, %')).toBe(67);
+    expect(summaryByKey.get('Сформирован')).toBe(today);
+
+    const metrics = rowsOf(wb, 'Метрики');
+    expect(metrics.some((r) => r[0] === 'Вес' && r[1] === 'Взвешивание' && r[2] === 82.5 && r[3] === today)).toBe(true);
+    expect(metrics.some((r) => r[0] === 'Вес' && r[1] === 'Взвешивание' && r[2] === 90 && r[3] === '2025-01-15')).toBe(
+      true,
+    );
+
+    const textJoined = JSON.stringify(rowsOf(wb, 'Текст'));
+    expect(textJoined).toContain('Отчёт: Иван');
+    expect(textJoined).toContain('2 из 3');
+
+    const outcome = container.querySelector('[data-coach="report-outcome"]');
+    expect(outcome?.getAttribute('role')).toBe('status');
+    expect(outcome?.textContent).toContain('[saved]');
+    expect(outcome?.textContent ?? '').not.toContain('[failed]');
+  });
+
+  it('saveBlobApk вернул failed → резервный HTML-XLS .xls с экранированием и честной подписью', async () => {
+    shareMock.blobOutcome = 'failed';
+    const { container } = render(
+      <CoachReportSheet athlete={makeAthlete('<Иван>')} spaceId="asp_a1" notes={[]} coachLog={[]} onClose={() => {}} />,
+    );
+    await waitFor(() => expect(container.querySelector('[data-coach="report-xlsx"]')).not.toBeNull());
+    fireEvent.click(container.querySelector('[data-coach="report-xlsx"]') as HTMLElement);
+    await waitFor(() => expect(shareMock.saved).toHaveLength(1));
+
+    expect(shareMock.blobs).toHaveLength(1);
+    expect(shareMock.saved[0].name).toMatch(/\.xls$/);
+    expect(shareMock.saved[0].mime).toContain('application/vnd.ms-excel');
+    const html = shareMock.saved[0].text;
+    expect(html).toContain('<html');
+    expect(html).toContain('<meta charset="UTF-8"');
+    expect(html).toContain('<table');
+    expect(html).toContain('&lt;Иван&gt;');
+    expect(html).not.toContain('<Иван>');
+
+    const outcome = container.querySelector('[data-coach="report-outcome"]');
+    expect(outcome?.getAttribute('role')).toBe('status');
+    expect(outcome?.textContent).toContain('[saved]');
+    expect(outcome?.textContent).toContain('резервн');
+    expect(outcome?.textContent).toContain('.xls');
+  });
+
+  it('сбой SheetJS при сборке книги → saveBlobApk не зовётся, уходим в HTML-XLS', async () => {
+    const spy = vi.spyOn(XLSX.utils, 'book_new').mockImplementation(() => {
+      throw new Error('xlsx boom');
+    });
+    try {
+      const { container } = render(
+        <CoachReportSheet athlete={makeAthlete()} spaceId="asp_a1" notes={[]} coachLog={[]} onClose={() => {}} />,
+      );
+      await waitFor(() => expect(container.querySelector('[data-coach="report-xlsx"]')).not.toBeNull());
+      fireEvent.click(container.querySelector('[data-coach="report-xlsx"]') as HTMLElement);
+      await waitFor(() => expect(shareMock.saved).toHaveLength(1));
+      expect(shareMock.blobs).toHaveLength(0);
+      expect(shareMock.saved[0].name).toMatch(/\.xls$/);
+      expect(shareMock.saved[0].text).toContain('<table');
+      expect(container.querySelector('[data-coach="report-outcome"]')?.textContent).toContain('резервн');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('оба пути не сохранились → честная ошибка role=status без [saved]', async () => {
+    shareMock.blobOutcome = 'failed';
+    shareMock.textOutcome = 'failed';
+    const { container } = render(
+      <CoachReportSheet athlete={makeAthlete()} spaceId="asp_a1" notes={[]} coachLog={[]} onClose={() => {}} />,
+    );
+    await waitFor(() => expect(container.querySelector('[data-coach="report-xlsx"]')).not.toBeNull());
+    fireEvent.click(container.querySelector('[data-coach="report-xlsx"]') as HTMLElement);
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="report-outcome"]')?.textContent).toContain('[failed]'),
+    );
+    const outcome = container.querySelector('[data-coach="report-outcome"]');
+    expect(outcome?.getAttribute('role')).toBe('status');
+    expect(outcome?.textContent).toContain('Не удалось сохранить XLSX');
+    expect(outcome?.textContent ?? '').not.toContain('[saved]');
+    expect(shareMock.saved).toHaveLength(0);
+    expect(shareMock.blobs).toHaveLength(1);
   });
 });

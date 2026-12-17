@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { colors } from '../../ui';
 import type { WeightEntry } from '../../../../../engines/profile-store';
-import { detectAnomalies, toLocalIso } from '../../diary-helpers';
+import { localIsoDate, parseLocalIsoDate } from '../../../../../core/local-date';
+import { detectAnomalies } from '../../diary-helpers';
 
 interface WeeklyHistogramImprovedProps {
   rows: WeightEntry[];
@@ -33,12 +34,14 @@ const WeeklyHistogramImproved: React.FC<WeeklyHistogramImprovedProps> = ({ rows 
     const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date));
     const groups: Record<string, { dates: string[]; values: number[] }> = {};
     for (const r of sorted) {
-      const d = new Date(r.date);
-      const start = new Date(d);
-      start.setHours(0, 0, 0, 0);
-      const dow = d.getDay() === 0 ? 6 : d.getDay() - 1;
+      // Локальный календарный разбор: new Date('YYYY-MM-DD') — UTC и в отрицательном
+      // поясе сдвигает понедельник на воскресенье (неделя уезжает на 7 дней назад).
+      const d = parseLocalIsoDate(r.date);
+      if (!d) continue;
+      const dow = (d.getDay() + 6) % 7; // 0 = Пн … 6 = Вс
+      const start = new Date(d.getTime());
       start.setDate(d.getDate() - dow);
-      const key = toLocalIso(start);
+      const key = localIsoDate(start);
       if (!groups[key]) groups[key] = { dates: [], values: [] };
       groups[key].dates.push(r.date);
       groups[key].values.push(r.weight);
@@ -135,7 +138,7 @@ const WeeklyHistogramImproved: React.FC<WeeklyHistogramImprovedProps> = ({ rows 
               >
                 <div
                   style={{
-                    fontSize: 9,
+                    fontSize: 10,
                     color: 'rgba(255,255,255,0.65)',
                     marginBottom: 2,
                     fontVariantNumeric: 'tabular-nums',
@@ -144,7 +147,7 @@ const WeeklyHistogramImproved: React.FC<WeeklyHistogramImprovedProps> = ({ rows 
                   {w.mean.toFixed(1)}
                 </div>
                 <div style={{ height: h, background: bg, borderRadius: '4px 4px 0 0', transition: 'opacity 0.15s' }} />
-                <div style={{ fontSize: 8.5, color: 'rgba(255,255,255,0.6)', marginTop: 3, whiteSpace: 'nowrap' }}>
+                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', marginTop: 3, whiteSpace: 'nowrap' }}>
                   {w.week.slice(5)}
                 </div>
               </div>

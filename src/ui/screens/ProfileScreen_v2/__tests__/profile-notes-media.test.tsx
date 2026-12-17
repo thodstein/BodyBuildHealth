@@ -181,6 +181,12 @@ describe('аудио в заметке', () => {
     await waitFor(() =>
       expect(container.querySelector('[data-notes="attach-item"][data-kind="audio"]')).not.toBeNull(),
     );
+    const draftAudio = container.querySelector(
+      '[data-notes="attach-item"][data-kind="audio"] audio',
+    ) as HTMLAudioElement;
+    expect(draftAudio).not.toBeNull();
+    expect(draftAudio.getAttribute('aria-label')).toBe('Аудио вложение заметки');
+    expect(parseInt(draftAudio.style.height, 10)).toBeGreaterThanOrEqual(44);
 
     save(container);
     await waitFor(() => expect(items(container)).toHaveLength(1));
@@ -371,6 +377,9 @@ describe('вложение можно забрать из приложения',
 
     const { container } = render(<ProfileNotesTab />);
     await waitFor(() => expect(container.querySelector('[data-notes="audio-player"]')).not.toBeNull());
+    const audioPlayer = container.querySelector('[data-notes="audio-player"]') as HTMLAudioElement;
+    expect(audioPlayer.getAttribute('aria-label')).toBe('Аудио вложение заметки');
+    expect(parseInt(audioPlayer.style.height, 10)).toBeGreaterThanOrEqual(44);
     fireEvent.click(container.querySelector('[data-notes="share"]') as HTMLElement);
     await waitFor(() =>
       expect(container.querySelector('[data-notes="share-status"]')?.textContent).toContain('Сохранено'),

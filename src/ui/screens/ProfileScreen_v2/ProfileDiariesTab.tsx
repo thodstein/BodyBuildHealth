@@ -777,9 +777,9 @@ export const ProfileDiariesTab: React.FC<{
   useEffect(() => {
     if (!activeDiary && !quickAddOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      // Окно активного дневника само обрабатывает Escape (и вложенные слои: меню/модалки).
       if (quickAddOpen) setQuickAddOpen(false);
-      else if (activeDiary) setActiveDiary(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -1931,7 +1931,7 @@ export const ProfileDiariesTab: React.FC<{
                           </span>
                           <span
                             style={{
-                              fontSize: 9.5,
+                              fontSize: 11,
                               color: 'rgba(255,255,255,0.65)',
                               fontWeight: 800,
                               textTransform: 'uppercase',
@@ -2154,7 +2154,7 @@ export const ProfileDiariesTab: React.FC<{
                             {h.goal && (
                               <div
                                 style={{
-                                  fontSize: 9,
+                                  fontSize: 11,
                                   color: h.goalStatus === 'met' || h.goalStatus === 'exceeded' ? '#4ade80' : '#fbbf24',
                                   marginBottom: 3,
                                   fontWeight: 800,

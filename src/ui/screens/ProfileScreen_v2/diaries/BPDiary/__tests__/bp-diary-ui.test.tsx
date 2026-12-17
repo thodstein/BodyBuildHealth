@@ -69,7 +69,7 @@ describe('BPDiary — форма без нативных select/checkbox', () =>
     );
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Добавить' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Добавить запись АД' })).toBeNull());
 
     const stored = JSON.parse(localStorage.getItem('he_bp_diary') || '[]');
     expect(stored).toHaveLength(1);
@@ -91,16 +91,17 @@ describe('BPDiary — форма без нативных select/checkbox', () =>
     act(() => {
       expect(runBackInterceptors()).toBe(true);
     });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Добавить запись АД' })).toBeNull();
     expect(document.querySelector('.bp-window')).not.toBeNull();
   });
 
-  it('Escape закрывает форму', () => {
+  it('Escape закрывает форму, а не окно дневника', () => {
     renderDiary();
     fireEvent.click(screen.getByRole('button', { name: '+ Добавить' }));
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Добавить запись АД' })).toBeTruthy();
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Добавить запись АД' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Дневник давления' })).toBeTruthy();
   });
 });
 
@@ -113,7 +114,7 @@ describe('BPDiary — app-style подтверждения удаления/оч
     renderDiary();
     await waitFor(() => expect(screen.getAllByText(/120\/80/).length).toBeGreaterThan(0));
     fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /Удалить запись/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
     await waitFor(() => expect(JSON.parse(localStorage.getItem('he_bp_diary') || '[]')).toHaveLength(0));
     expect(window.confirm).not.toHaveBeenCalled();
@@ -129,7 +130,7 @@ describe('BPDiary — app-style подтверждения удаления/оч
     await waitFor(() => expect(screen.getAllByText(/120\/80/).length).toBeGreaterThan(0));
     fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Очистить дневник/ }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /Очистить дневник давления/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Очистить' }));
 
     await waitFor(() => expect(JSON.parse(localStorage.getItem('he_bp_diary') || '[]')).toHaveLength(0));

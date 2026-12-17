@@ -109,6 +109,10 @@ const escapeHtml = (value: unknown) =>
         "'": '&#39;',
       })[char] || char,
   );
+/** Открыт вложенный слой (ConfirmDialog / CardioSelectSheet / меню), который сам обработает Escape. */
+const hasOpenNestedLayer = (): boolean =>
+  typeof document !== 'undefined' &&
+  !!document.querySelector('.train-confirm, [data-cardio="select-backdrop"], [role="menu"]');
 
 const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <label style={{ display: 'block' }}>
@@ -309,10 +313,45 @@ const InjectionEditor: React.FC<{
 }> = ({ open, initial, suggestedZone, editing, onClose, onSave, onSaveMore }) => {
   const { confirm } = useConfirmDialog();
   const [draft, setDraft] = useState<Draft>(initial);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (open) setDraft(initial);
   }, [open, initial]);
+
+  // Редактор инъекции — модальный диалог: scroll-lock, Escape, фокус на первом поле и возврат фокуса.
+  useEffect(() => {
+    if (!open) return;
+    const prevFocus = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    const prevOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
+    if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // Вложенный ConfirmDialog/CardioSelectSheet закрывается своим обработчиком.
+      if (hasOpenNestedLayer()) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      onCloseRef.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    const firstField = dialogRef.current?.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled])');
+    try {
+      (firstField ?? dialogRef.current)?.focus?.();
+    } catch {
+      /* focus is best-effort */
+    }
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      if (typeof document !== 'undefined') document.body.style.overflow = prevOverflow;
+      try {
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+      } catch {
+        /* focus return is best-effort */
+      }
+    };
+  }, [open]);
 
   if (!open) return null;
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
@@ -380,8 +419,11 @@ const InjectionEditor: React.FC<{
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        aria-label={editing ? 'Редактировать инъекцию' : 'Новая инъекция'}
+        tabIndex={-1}
         style={{
           ...card,
           width: 'min(760px, 100%)',
@@ -403,7 +445,6 @@ const InjectionEditor: React.FC<{
           </Field>
           <Field label="Препарат">
             <input
-              autoFocus
               value={draft.substance}
               onChange={(e) => set('substance', e.target.value)}
               placeholder="Тестостерон энантат"
@@ -758,6 +799,58 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
   });
   const [adviceSubstance, setAdviceSubstance] = useState('');
   const chartRef = useRef<SVGSVGElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const editorOpenRef = useRef(false);
+  editorOpenRef.current = editor.open;
+  const scheduleEditorOpenRef = useRef(false);
+  scheduleEditorOpenRef.current = scheduleEditor.open;
+
+  // Окно дневника — модальный диалог: scroll-lock, Escape, фокус на «Назад» и возврат фокуса.
+  useEffect(() => {
+    if (!open) return;
+    const prevFocus = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    const prevOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
+    if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // Верхний вложенный слой (ConfirmDialog/CardioSelectSheet/меню) закрывается своим обработчиком.
+      if (hasOpenNestedLayer()) return;
+      if (editorOpenRef.current) return; // редактор инъекции ловит Escape в capture
+      if (scheduleEditorOpenRef.current) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setScheduleEditor({ open: false });
+        return;
+      }
+      e.preventDefault();
+      onCloseRef.current?.();
+    };
+    window.addEventListener('keydown', onKey, true);
+    const closeBtn = rootRef.current?.querySelector<HTMLElement>('[data-diary-close]');
+    try {
+      (closeBtn ?? rootRef.current)?.focus?.();
+    } catch {
+      /* focus is best-effort */
+    }
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      const restoreOverflow = () => {
+        if (typeof document !== 'undefined' && !document.querySelector('.injection-window')) {
+          document.body.style.overflow = prevOverflow;
+        }
+      };
+      restoreOverflow();
+      // Вложенная модалка могла синхронно вернуть 'hidden' после нашей очистки.
+      Promise.resolve().then(restoreOverflow);
+      try {
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+      } catch {
+        /* focus return is best-effort */
+      }
+    };
+  }, [open]);
 
   // АПК: системная «назад» закрывает верхний слой (редактор/расписание), а не дневник.
   useAndroidBackHandler(open && editor.open, () => {
@@ -1027,7 +1120,12 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
   const chartMax = 10;
   return (
     <div
+      ref={rootRef}
       className="injection-window diary-scrollbar"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Дневник инъекций"
+      tabIndex={-1}
       style={{
         position: 'fixed',
         inset: 0,
@@ -1764,7 +1862,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                           stroke="#09090b"
                           strokeWidth="1.5"
                         />
-                        <text x={30 + index * 44} y="215" fill="#ffffff" fontSize="8" textAnchor="middle">
+                        <text x={30 + index * 44} y="215" fill="#ffffff" fontSize="10" textAnchor="middle">
                           {entry.date.slice(5)}
                         </text>
                       </g>
@@ -2041,7 +2139,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                     <text x={55 + index * 115} y={137 - height} textAnchor="middle" fill="#fff" fontSize="14">
                       {item.count}
                     </text>
-                    <text x={55 + index * 115} y="170" textAnchor="middle" fill="#ffffff" fontSize="9">
+                    <text x={55 + index * 115} y="170" textAnchor="middle" fill="#ffffff" fontSize="10">
                       {item.week.split('–')[0]}
                     </text>
                   </g>

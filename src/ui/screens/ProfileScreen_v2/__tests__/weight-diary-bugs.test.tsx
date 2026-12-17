@@ -156,6 +156,29 @@ describe('WeeklyHistogramImproved — аномалии веса', () => {
     fireEvent.mouseEnter(bars[0]);
     expect(screen.getByText(/Аномалия/)).toBeTruthy();
   });
+
+  it('недельная группировка устойчива к отрицательному поясу: Вс 13-е и Пн 14-е — разные недели', () => {
+    const prevTz = process.env.TZ;
+    try {
+      process.env.TZ = 'America/New_York';
+      // 2026-12-13 — воскресенье, 2026-12-14 — понедельник. new Date('2026-12-14')
+      // в отрицательном поясе — это ещё воскресенье 13-го, и неделя уезжала на 07.12.
+      const rows = [
+        { date: '2026-12-13', weight: 80 },
+        { date: '2026-12-14', weight: 84 },
+      ] as any[];
+      const { container } = render(<WeeklyHistogramImproved rows={rows} />);
+      const bars = Array.from(container.querySelectorAll<HTMLElement>('div[style*="cursor: pointer"]'));
+      expect(bars).toHaveLength(2);
+      expect(bars[0].textContent).toContain('12-07');
+      expect(bars[0].textContent).toContain('80.0');
+      expect(bars[1].textContent).toContain('12-14');
+      expect(bars[1].textContent).toContain('84.0');
+    } finally {
+      if (prevTz === undefined) delete process.env.TZ;
+      else process.env.TZ = prevTz;
+    }
+  });
 });
 
 describe('WeightDiary — честный commit и реальное удаление фото', () => {
@@ -225,7 +248,7 @@ describe('WeightDiary — честный commit и реальное удален
     fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Сбросить фото/ }));
 
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /Удалить все фото/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
     await waitFor(() => expect(toasts.some((t) => t.message === '🖼 Все фото удалены')).toBe(true));
     expect(toasts.find((t) => t.message === '🖼 Все фото удалены')!.type).toBe('success');
@@ -254,7 +277,7 @@ describe('WeightDiary — честный commit и реальное удален
 
     fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Сбросить фото/ }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /Удалить все фото/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
 
     await waitFor(() => expect(toasts.length).toBeGreaterThan(0));
@@ -293,7 +316,7 @@ describe('WeightDiary — честный commit и реальное удален
     fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Очистить дневник/ }));
 
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /Очистить дневник/ });
     expect(within(dialog).getByText(/Все записи веса/)).toBeTruthy();
     // Отмена — дневник не тронут.
     fireEvent.click(within(dialog).getByRole('button', { name: 'Отмена' }));
@@ -301,7 +324,7 @@ describe('WeightDiary — честный commit и реальное удален
 
     fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Очистить дневник/ }));
-    const dialog2 = await screen.findByRole('dialog');
+    const dialog2 = await screen.findByRole('dialog', { name: /Очистить дневник/ });
     fireEvent.click(within(dialog2).getByRole('button', { name: 'Очистить' }));
     await waitFor(() => expect(JSON.parse(localStorage.getItem('he_weight_log') || '[]')).toHaveLength(0));
     expect(toasts.some((t) => t.message === '🗑 Дневник очищен')).toBe(true);
@@ -360,7 +383,7 @@ describe('WeightDiary — нативный селект времени суто�
     const photo = 'data:image/jpeg;base64,RRRR';
     localStorage.setItem('he_weight_log', JSON.stringify([{ date, weight: 80 }]));
     memoryStore.set(date, { photos: [photo], updatedAt: Date.now() });
-    render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
+    const { unmount } = render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
     const opener = await screen.findByRole('button', { name: /Открыть фото за/ });
     opener.focus();
     fireEvent.click(opener);
@@ -372,8 +395,12 @@ describe('WeightDiary — нативный селект времени суто�
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Просмотр фото' })).toBeNull();
-    expect(document.body.style.overflow).toBe('');
+    // Окно дневника осталось открытым и продолжает удерживать scroll-lock.
+    expect(screen.getByRole('dialog', { name: 'Дневник веса и замеров' })).toBeTruthy();
+    expect(document.body.style.overflow).toBe('hidden');
     expect(document.activeElement).toBe(opener);
+    unmount();
+    await waitFor(() => expect(document.body.style.overflow).toBe(''));
   });
 });
 
@@ -604,5 +631,30 @@ describe('PhotoTimeline — lightbox по клику', () => {
       expect(runBackInterceptors()).toBe(true);
     });
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('Escape в лайтбоксе PhotoTimeline внутри WeightDiary закрывает только лайтбокс', async () => {
+    const date = '2026-08-15';
+    const photo = 'data:image/png;base64,TIMELINE';
+    memoryStore.clear();
+    localStorage.setItem('he_weight_log', JSON.stringify([{ date, weight: 80 }]));
+    memoryStore.set(date, { photos: [photo], updatedAt: Date.now() });
+    const onClose = vi.fn();
+    render(<WeightDiary open onClose={onClose} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
+
+    const timeline = await waitFor(() => {
+      const section = screen.getByText(/Лента прогресса/).closest('section') as HTMLElement | null;
+      if (!section || !within(section).queryByText(date)) throw new Error('timeline not ready');
+      return section;
+    });
+    fireEvent.click(within(timeline).getByText(date));
+    fireEvent.click(within(timeline).getByAltText(`Progress ${date} #1`));
+    const lightbox = screen.getByRole('dialog', { name: `Фото ${date}` });
+    expect(lightbox).toBeTruthy();
+
+    fireEvent.keyDown(lightbox, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: `Фото ${date}` })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Дневник веса и замеров' })).toBeTruthy();
   });
 });
