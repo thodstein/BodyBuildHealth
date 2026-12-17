@@ -93,6 +93,7 @@ function dayAriaLabel(day: CoachWeekDay): string {
   const parts = [day.label];
   if (day.isToday) parts.push('сегодня');
   parts.push(`задач: ${day.tasks.length}`);
+  if (day.trained.length > 0) parts.push(`тренировались ${day.trained.length}`);
   return parts.join(', ');
 }
 

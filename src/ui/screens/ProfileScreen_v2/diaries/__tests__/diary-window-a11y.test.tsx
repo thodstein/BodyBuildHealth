@@ -91,6 +91,18 @@ const windowCases: Array<{
   },
 ];
 
+const focusablesOf = (container: HTMLElement): HTMLElement[] =>
+  Array.from(
+    container.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+  ).filter(
+    (el) =>
+      !el.hasAttribute('disabled') &&
+      el.getAttribute('aria-hidden') !== 'true' &&
+      el.getAttribute('tabindex') !== '-1' &&
+      !(el instanceof HTMLInputElement && el.type === 'hidden') &&
+      !el.closest('[aria-hidden="true"]'),
+  );
+
 describe('Окна дневников — модальные диалоги', () => {
   for (const c of windowCases) {
     it(`${c.key}: role=dialog, aria-modal, scroll-lock, фокус на «Назад», Escape → onClose`, async () => {
@@ -109,6 +121,37 @@ describe('Окна дневников — модальные диалоги', ()
 
       unmount();
       await waitFor(() => expect(document.body.style.overflow).toBe(''));
+    });
+  }
+
+  for (const c of windowCases) {
+    it(`${c.key}: focus trap — Tab/Shift+Tab не выходят из диалога, фокус снаружи возвращается`, () => {
+      c.renderDiary(vi.fn());
+      const dialog = screen.getByRole('dialog', { name: c.label });
+      const items = focusablesOf(dialog);
+      expect(items.length).toBeGreaterThan(1);
+      const first = items[0];
+      const last = items[items.length - 1];
+
+      last.focus();
+      expect(document.activeElement).toBe(last);
+      fireEvent.keyDown(last, { key: 'Tab' });
+      expect(document.activeElement).toBe(first);
+
+      first.focus();
+      expect(document.activeElement).toBe(first);
+      fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+      expect(document.activeElement).toBe(last);
+
+      const outside = document.createElement('button');
+      document.body.appendChild(outside);
+      outside.focus();
+      fireEvent.keyDown(outside, { key: 'Tab' });
+      expect(document.activeElement).toBe(first);
+      outside.focus();
+      fireEvent.keyDown(outside, { key: 'Tab', shiftKey: true });
+      expect(document.activeElement).toBe(last);
+      outside.remove();
     });
   }
 
@@ -144,6 +187,47 @@ describe('Вложенные модалки дневников', () => {
     expect(screen.getByRole('dialog', { name: 'Дневник давления' })).toBeTruthy();
     expect(document.body.style.overflow).toBe('hidden');
     expect(document.activeElement).toBe(addBtn);
+  });
+
+  it('BPDiary: focus trap работает внутри вложенной формы, а не в фоновом окне', () => {
+    render(<BPDiary open onClose={noop} diaryKey="bp" goals={GOALS} onDataChange={noop} />);
+    fireEvent.click(screen.getByRole('button', { name: '+ Добавить' }));
+    const dialog = screen.getByRole('dialog', { name: 'Добавить запись АД' });
+    const items = focusablesOf(dialog);
+    expect(items.length).toBeGreaterThan(1);
+    const first = items[0];
+    const last = items[items.length - 1];
+
+    last.focus();
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(document.activeElement).toBe(first);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    first.focus();
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
+  it('InjectionDiary: focus trap в CardioSelectSheet (портал) не уводит фокус в дневник', () => {
+    render(<InjectionDiary open onClose={noop} diaryKey="injection" goals={GOALS} onDataChange={noop} />);
+    fireEvent.click(screen.getByRole('button', { name: /Добавить/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Зона инъекции' }));
+    const sheet = screen.getByRole('dialog', { name: 'Зона инъекции' });
+    const items = focusablesOf(sheet);
+    expect(items.length).toBeGreaterThan(1);
+    const first = items[0];
+    const last = items[items.length - 1];
+
+    last.focus();
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(document.activeElement).toBe(first);
+    expect(sheet.contains(document.activeElement)).toBe(true);
+
+    first.focus();
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+    expect(sheet.contains(document.activeElement)).toBe(true);
   });
 
   it('HealthDiary: редактор записи — Escape, scroll-lock и возврат фокуса; th без ложного cursor:pointer', () => {

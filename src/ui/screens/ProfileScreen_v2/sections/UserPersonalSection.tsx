@@ -307,7 +307,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
               <span
                 style={{
                   display: 'block',
-                  fontSize: 9,
+                  fontSize: 10,
                   fontWeight: 800,
                   letterSpacing: '0.8px',
                   color: 'rgba(255,255,255,0.55)',
@@ -341,7 +341,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
                     <span
                       style={{
                         display: 'block',
-                        fontSize: 9,
+                        fontSize: 10,
                         fontWeight: 800,
                         letterSpacing: '0.8px',
                         color: 'rgba(255,255,255,0.55)',
@@ -367,7 +367,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
                     <span
                       style={{
                         display: 'block',
-                        fontSize: 9,
+                        fontSize: 10,
                         fontWeight: 800,
                         letterSpacing: '0.8px',
                         color: 'rgba(255,255,255,0.55)',

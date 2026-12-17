@@ -190,3 +190,12 @@ Websearch/DuckDuckGo в сессии не давали выдачи (сеть р
 - Планёр: ICS round-trip lossless через машиночитаемые X-BBH-* свойства (note/list/priority/tags/subtasks/repeat+interval+days/done/reminder/athlete/pinned/order) — заметки пользователя не переписываются; внешний ICS без X-BBH читается по RRULE/SUMMARY/DTSTART/DESCRIPTION; DTSTART с Z/±offset конвертируется в локальное время, TZID — через Intl (неизвестный — документированно настенное время); битое время отклоняется; RRULE-ограничения (DAILY INTERVAL>2→custom, BYDAY+INTERVAL, MONTHLY/YEARLY INTERVAL, COUNT/UNTIL) не теряются молча; JSON с BOM импортируется; параметры ICS с ':' в кавычках разбираются; импорт файлов >2 МБ отклоняется до чтения.
 - Отчёты/заметки/тренер: предпросмотр отчёта в архиве — модальный (focus trap, scroll-lock, возврат фокуса на строку); Android Back закрывает сначала listbox/меню срока заметок, затем редактор; тултипы WeightChart (clientX/clientY для fixed), RecompScatter/FfmiBmiTrend (координаты от rect SVG с масштабированием viewBox); reminders-status в «Неделе» — role=status/aria-live=polite.
 - Проверки после правок: точечный tsc 23 исходника exit 0; prettier 41 файл чисто; verify:apk-design OK; полный целевой прогон 142 файла — см. результаты прогона (итог в отчёте).
+
+
+## 12. Волна 10 (2026-12-18)
+
+Реализовано поверх коммита ce6ebd3cc:
+- Дневники: во все 6 окон добавлен focus trap (Tab/Shift+Tab внутри диалога; при открытом вложенном ConfirmDialog/select-sheet/меню приоритет у верхнего слоя), тесты в diary-window-a11y.test.tsx (25 тестов).
+- Профиль: оставшиеся шрифты <10px подняты до 10–11px (ProfileHero, UserDietSection, UserPersonalSection, ui.tsx PopupValueEditor).
+- Тренер: CoachReportSheet XLSX пишет ячейки плоскими строками без видимого апострофа (формульные ячейки нормализуются в значение), HTML-XLS экранирует разметку и ставит «'» только для формульных префиксов кроме числоподобных (-5/+5 остаются текстом); aria-label дня недели включает «тренировались N».
+- Проверки волны 10: точечный tsc 13 исходников exit 0; prettier 15 файлов чисто; verify:apk-design OK; полный целевой прогон 143 файла — итог в отчёте.

@@ -243,7 +243,55 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
     const prevFocus = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
     const prevOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
     if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
+    const focusablesIn = (container: HTMLElement | null): HTMLElement[] => {
+      if (!container) return [];
+      return Array.from(
+        container.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter(
+        (el) =>
+          !el.hasAttribute('disabled') &&
+          el.getAttribute('aria-hidden') !== 'true' &&
+          el.getAttribute('tabindex') !== '-1' &&
+          !(el instanceof HTMLInputElement && el.type === 'hidden') &&
+          !el.closest('[aria-hidden="true"]'),
+      );
+    };
+    const trapTab = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const root = rootRef.current;
+      if (!root) return;
+      const nested = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.train-confirm, [data-cardio="select-backdrop"], [role="menu"], [role="dialog"][aria-modal="true"]',
+        ),
+      ).filter((el) => el !== root && !el.contains(root));
+      const container = nested.length ? nested[nested.length - 1] : root;
+      const items = focusablesIn(container);
+      if (items.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      const inside = Boolean(active && container.contains(active));
+      if (e.shiftKey) {
+        if (!inside || active === first || active === container) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!inside || active === last || active === container) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') {
+        trapTab(e);
+        return;
+      }
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       e.preventDefault();
       onCloseRef.current?.();

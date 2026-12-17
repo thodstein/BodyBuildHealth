@@ -133,13 +133,15 @@ type XlsxCellValue = string | number;
 const XLSX_FORMULA_TRIGGER = /^[=+\-@\t\r\n]/;
 const XLSX_NUMERIC_LIKE = /^[+-]?\d+(?:[.,]\d+)?(?:\s*%|\s+[a-zA-Zа-яА-ЯёЁ/]+)?$/u;
 
-/** Строковая ячейка XLSX: формульный префикс гасится апострофом, числа остаются числами. */
-function safeXlsxCell(value: unknown): XlsxCellValue {
+/**
+ * Ячейка настоящего XLSX: SheetJS пишет строки как shared strings (t='s'), а не
+ * как формулы, поэтому апостроф не добавляем — в Excel он стал бы видимым
+ * символом. Числа остаются числами, остальные значения — плоскими строками.
+ */
+function plainXlsxCell(value: unknown): XlsxCellValue {
   if (typeof value === 'number') return Number.isFinite(value) ? value : '';
   if (value === null || value === undefined) return '';
-  const s = String(value);
-  if (XLSX_FORMULA_TRIGGER.test(s) && !XLSX_NUMERIC_LIKE.test(s)) return `'${s}`;
-  return s;
+  return String(value);
 }
 
 function escapeHtmlCell(value: unknown): string {
@@ -150,6 +152,19 @@ function escapeHtmlCell(value: unknown): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+/**
+ * Ячейка резервной HTML-XLS-таблицы: экранируем разметку и гасим формульный
+ * префикс апострофом только у текста, который не выглядит числом
+ * ('-5'/'+5' остаются текстом без лишнего апострофа).
+ */
+function safeHtmlXlsCell(value: unknown): string {
+  const plain = plainXlsxCell(value);
+  if (typeof plain === 'string' && XLSX_FORMULA_TRIGGER.test(plain) && !XLSX_NUMERIC_LIKE.test(plain)) {
+    return `'${escapeHtmlCell(plain)}`;
+  }
+  return escapeHtmlCell(plain);
 }
 
 const numRu = (n: number): string => String(n).replace('.', ',');
@@ -249,7 +264,7 @@ export function buildCoachReportXlsxSheets(
 
 /**
  * Настоящий бинарный XLSX (SheetJS): листы «Сводка», «Метрики», «Текст».
- * Строковые ячейки — с формульной защитой (тип `s`, без `f`); числа остаются числами.
+ * Строковые ячейки — плоские строки (тип `s`, без `f`), без апострофа; числа остаются числами.
  */
 export async function buildCoachReportXlsxBuffer(
   report: CoachReport,
@@ -260,7 +275,7 @@ export async function buildCoachReportXlsxBuffer(
   const XLSX: any = (XLSXNS as any).default || XLSXNS;
   const wb = XLSX.utils.book_new();
   for (const table of buildCoachReportXlsxSheets(report, weights, text)) {
-    const safeRows: XlsxCellValue[][] = table.rows.map((row) => row.map(safeXlsxCell));
+    const safeRows: XlsxCellValue[][] = table.rows.map((row) => row.map(plainXlsxCell));
     const ws = XLSX.utils.aoa_to_sheet(safeRows);
     // Строковые ячейки — только данные: никаких формул (t='s', f отсутствует).
     for (const key of Object.keys(ws)) {
@@ -270,6 +285,10 @@ export async function buildCoachReportXlsxBuffer(
       if (typeof cell.v === 'string') {
         cell.t = 's';
         delete cell.f;
+      } else if (cell.f) {
+        // Формула без строкового значения (на всякий случай): оставляем только значение.
+        delete cell.f;
+        cell.t = typeof cell.v === 'number' ? 'n' : 's';
       }
     }
     if (table.widths.length) ws['!cols'] = table.widths.map((wch) => ({ wch }));
@@ -297,7 +316,7 @@ export function buildCoachReportXlsHtml(
     .map(
       ({ name, rows }) =>
         `<h3>${escapeHtmlCell(name)}</h3><table border="1" cellspacing="0" cellpadding="4">${rows
-          .map((row) => `<tr>${row.map((cell) => `<td>${escapeHtmlCell(safeXlsxCell(cell))}</td>`).join('')}</tr>`)
+          .map((row) => `<tr>${row.map((cell) => `<td>${safeHtmlXlsCell(cell)}</td>`).join('')}</tr>`)
           .join('')}</table>`,
     )
     .join('\n');

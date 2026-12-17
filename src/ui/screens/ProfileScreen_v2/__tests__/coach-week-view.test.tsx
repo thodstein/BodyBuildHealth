@@ -210,8 +210,32 @@ describe('неделя: дни и задачи', () => {
     const { container } = render(<CoachWeekView week={w} tasks={[]} />);
     const today = container.querySelectorAll('[data-coach="week-day"]')[2];
     expect(today.textContent).toContain('тренировался: Иван');
+    expect(today.getAttribute('aria-label')).toContain('тренировались 1');
     // В будущих днях ничего не «запланировано» — там прочерк.
-    expect(container.querySelectorAll('[data-coach="week-day"]')[4].textContent).toContain('—');
+    const future = container.querySelectorAll('[data-coach="week-day"]')[4];
+    expect(future.textContent).toContain('—');
+    expect(future.getAttribute('aria-label')).not.toContain('тренировались');
+  });
+
+  it('aria-label дня включает число тренировавшихся, когда их больше одного', () => {
+    const w = makeWeek({
+      athletes: [
+        {
+          athlete: { id: 'a1', name: 'Иван', status: 'active' },
+          snapshot: snapshot({ hasPlan: true, hasAnyData: true, sessionDates: [TODAY] }),
+        },
+        {
+          athlete: { id: 'a2', name: 'Пётр', status: 'active' },
+          snapshot: snapshot({ hasPlan: true, hasAnyData: true, sessionDates: [TODAY] }),
+        },
+      ],
+    });
+    const { container } = render(<CoachWeekView week={w} tasks={[]} />);
+    const today = container.querySelectorAll('[data-coach="week-day"]')[2];
+    const label = today.getAttribute('aria-label') ?? '';
+    expect(label).toContain('сегодня');
+    expect(label).toContain('задач: 0');
+    expect(label).toContain('тренировались 2');
   });
 
   it('просроченные задачи видны отдельным блоком с датами', () => {
@@ -250,6 +274,7 @@ describe('неделя: выбор дня и детали', () => {
     expect(todayBtn.getAttribute('aria-label')).toContain('04.11');
     expect(todayBtn.getAttribute('aria-label')).toContain('сегодня');
     expect(todayBtn.getAttribute('aria-label')).toContain('задач: 2');
+    expect(todayBtn.getAttribute('aria-label')).toContain('тренировались 2');
     expect(todayBtn.getAttribute('aria-pressed')).toBe('false');
     expect(container.querySelector('[data-coach="week-selected-day"]')).toBeNull();
 
@@ -286,6 +311,9 @@ describe('неделя: выбор дня и детали', () => {
     expect(selected?.textContent).not.toContain('Тренировались');
     expect(container.querySelectorAll('[data-coach="week-day"]')[4].getAttribute('aria-pressed')).toBe('true');
     expect(container.querySelectorAll('[data-coach="week-day"]')[4].getAttribute('aria-label')).toContain('задач: 0');
+    expect(container.querySelectorAll('[data-coach="week-day"]')[4].getAttribute('aria-label')).not.toContain(
+      'тренировались',
+    );
   });
 
   it('выбор дня сбрасывается при смене недели (week.weekStart)', () => {

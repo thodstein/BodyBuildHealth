@@ -1132,7 +1132,7 @@ export const PopupValueEditor: React.FC<{
       >
         <span
           style={{
-            fontSize: 9.5,
+            fontSize: 11,
             fontWeight: 800,
             color: hasValue ? (withAlpha(c, 'dd') as string) : 'rgba(255,255,255,0.5)',
             letterSpacing: '0.7px',

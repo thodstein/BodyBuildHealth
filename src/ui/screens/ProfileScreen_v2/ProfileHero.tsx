@@ -454,7 +454,7 @@ export const ProfileHero: React.FC<{
                 {phaseBadge && (
                   <span
                     style={{
-                      fontSize: 8.5,
+                      fontSize: 10,
                       fontWeight: 800,
                       padding: '2px 7px',
                       borderRadius: 999,
@@ -564,13 +564,13 @@ export const ProfileHero: React.FC<{
                   }}
                 >
                   <span
-                    style={{ fontSize: 9, fontWeight: 800, letterSpacing: '0.9px', color: 'rgba(255,255,255,0.62)' }}
+                    style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.9px', color: 'rgba(255,255,255,0.62)' }}
                   >
                     ЗАПОЛНЕНИЕ
                   </span>
                   <span style={{ fontSize: 12, color: '#fff', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
                     {completeness}%
-                    <span style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.5)' }}>
+                    <span style={{ fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.5)' }}>
                       {' '}
                       · {filled}/{COMPLETENESS_FIELDS}
                     </span>
@@ -621,7 +621,7 @@ export const ProfileHero: React.FC<{
                       </div>
                       <div
                         style={{
-                          fontSize: 7.5,
+                          fontSize: 10,
                           fontWeight: 700,
                           letterSpacing: '0.6px',
                           color: 'rgba(255,255,255,0.55)',
@@ -648,7 +648,7 @@ export const ProfileHero: React.FC<{
                       </div>
                       <div
                         style={{
-                          fontSize: 7.5,
+                          fontSize: 10,
                           fontWeight: 700,
                           letterSpacing: '0.6px',
                           color: 'rgba(255,255,255,0.55)',
@@ -758,7 +758,7 @@ export const ProfileHero: React.FC<{
                   </div>
                   <div
                     style={{
-                      fontSize: 9.5,
+                      fontSize: 11,
                       color: 'rgba(255,255,255,0.62)',
                       lineHeight: 1.25,
                       marginTop: 2,
@@ -790,7 +790,7 @@ export const ProfileHero: React.FC<{
           <div className="pf-quick" data-quick="root" style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             <div
               style={{
-                fontSize: 9,
+                fontSize: 10,
                 fontWeight: 800,
                 letterSpacing: '1px',
                 color: 'rgba(255,255,255,0.6)',
@@ -886,15 +886,15 @@ export const ProfileHero: React.FC<{
                           position: 'absolute',
                           top: 3,
                           right: 4,
-                          minWidth: 14,
-                          height: 14,
+                          minWidth: 16,
+                          height: 16,
                           padding: '0 4px',
                           boxSizing: 'border-box',
                           borderRadius: 999,
                           display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          fontSize: 8,
+                          fontSize: 10,
                           fontWeight: 900,
                           lineHeight: 1,
                           fontVariantNumeric: 'tabular-nums',
@@ -916,7 +916,7 @@ export const ProfileHero: React.FC<{
             role="status"
             aria-live="polite"
             style={{
-              fontSize: 8.5,
+              fontSize: 11,
               color: 'rgba(255,255,255,0.5)',
               textAlign: 'center',
               lineHeight: 1.2,

@@ -59,9 +59,12 @@ vi.mock('../../../../core/apk-share', () => ({
 import {
   COACH_REPORT_XLSX_MIME,
   CoachReportSheet,
+  buildCoachReportXlsHtml,
+  buildCoachReportXlsxBuffer,
   customCoachReportPeriod,
   presetCoachReportPeriod,
 } from '../CoachReportSheet';
+import { buildCoachReport } from '../../../../engines/coach/coach-report.engine';
 import { addCoachAthlete, emptyCoachState } from '../../../../engines/coach/coach-mode.engine';
 import { addCoachNote, emptyCoachNotes } from '../../../../engines/coach/coach-notes.engine';
 import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
@@ -426,6 +429,72 @@ describe('отчёт: XLSX-экспорт', () => {
       expect(container.querySelector('[data-coach="report-outcome"]')?.textContent).toContain('резервн');
     } finally {
       spy.mockRestore();
+    }
+  });
+
+  it("XLSX: формула-строка '=1+1' пишется плоской строкой без видимого апострофа", async () => {
+    const report = buildCoachReport({
+      athlete: { name: '=1+1', direction: '', goal: '', group: '', startedAt: '' },
+      period: presetCoachReportPeriod('7d', localIsoDate()),
+      sessions: [],
+      weights: [],
+      coachLog: [],
+      notes: [],
+      adherenceLine: null,
+      generatedAt: localIsoDate(),
+    });
+    const wb = XLSX.read(await buildCoachReportXlsxBuffer(report, [], ''), { type: 'array' });
+    const summary = rowsOf(wb, 'Сводка');
+    const athleteRow = summary.find((r) => r[0] === 'Атлет');
+    expect(athleteRow?.[1]).toBe('=1+1');
+    expect(athleteRow?.[1]).not.toBe("'=1+1");
+    const ws = wb.Sheets['Сводка'];
+    const cell = Object.keys(ws)
+      .filter((k) => !k.startsWith('!'))
+      .map((k) => ws[k])
+      .find((c: any) => c && c.v === '=1+1');
+    expect(cell).toBeTruthy();
+    expect(cell.t).toBe('s');
+    expect(cell.f).toBeUndefined();
+  });
+
+  it('HTML-XLS: формульный префикс гасится апострофом, а <script> экранируется', () => {
+    const report = buildCoachReport({
+      athlete: { name: '=1+1', direction: '', goal: '', group: '', startedAt: '' },
+      period: presetCoachReportPeriod('7d', localIsoDate()),
+      sessions: [],
+      weights: [],
+      coachLog: [],
+      notes: [{ createdAt: localIsoDate(), title: 'Заметка', body: '<script>alert(1)</script>' }],
+      adherenceLine: null,
+      generatedAt: localIsoDate(),
+    });
+    const html = buildCoachReportXlsHtml(report, [], '');
+    expect(html).toContain("<td>'=1+1</td>");
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).not.toContain('<script>');
+  });
+
+  it("HTML-XLS и XLSX: '-5'/'+5' остаются текстом и не получают апостроф", async () => {
+    for (const name of ['-5', '+5']) {
+      const report = buildCoachReport({
+        athlete: { name, direction: '', goal: '', group: '', startedAt: '' },
+        period: presetCoachReportPeriod('7d', localIsoDate()),
+        sessions: [],
+        weights: [],
+        coachLog: [],
+        notes: [],
+        adherenceLine: null,
+        generatedAt: localIsoDate(),
+      });
+      const html = buildCoachReportXlsHtml(report, [], '');
+      expect(html).toContain(`<td>${name}</td>`);
+      expect(html).not.toContain(`<td>'${name}</td>`);
+
+      const wb = XLSX.read(await buildCoachReportXlsxBuffer(report, [], ''), { type: 'array' });
+      const athleteRow = rowsOf(wb, 'Сводка').find((r) => r[0] === 'Атлет');
+      expect(athleteRow?.[1]).toBe(name);
+      expect(typeof athleteRow?.[1]).toBe('string');
     }
   });
 
