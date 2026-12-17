@@ -26,6 +26,7 @@ import {
 } from '../../../core/cloud-kv';
 import { getSyncIdentity } from '../../../core/app-platform';
 import { generateLinkCode, normalizeLinkCode, isValidLinkCodeFormat, LINK_CODE_TTL_MS } from '../../../core/link-code';
+import { toastStore } from '../../../core/toast';
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
@@ -92,6 +93,7 @@ export const SyncLinkSection: React.FC = () => {
   const [input, setInput] = useState('');
   const [syncState, setSyncState] = useState(() => getKvSyncState());
   const [linked, setLinked] = useState(() => !!getLinkedTgToken());
+  const [confirmUnlink, setConfirmUnlink] = useState(false);
 
   const syncStatus = syncState.status;
   const cloudConfigured = isKvCloudConfigured();
@@ -113,6 +115,10 @@ export const SyncLinkSection: React.FC = () => {
   useEffect(() => {
     setMode(resolveLinkMode());
   }, []);
+
+  useEffect(() => {
+    if (!linkedNow) setConfirmUnlink(false);
+  }, [linkedNow]);
 
   if (!cloudConfigured) {
     return (
@@ -232,10 +238,19 @@ export const SyncLinkSection: React.FC = () => {
   };
 
   const unlink = () => {
+    if (!confirmUnlink) {
+      // Токен привязки стирается безвозвратно — спрашиваем подтверждение в два шага.
+      setConfirmUnlink(true);
+      setMsg(null);
+      return;
+    }
+    setConfirmUnlink(false);
     stopKvSync();
     setLinked(false);
     setSyncState(getKvSyncState());
-    setMsg('Отвязано — дальше АПК работает локально.');
+    const text = 'Отвязано — дальше АПК работает локально.';
+    setMsg(text);
+    toastStore.info(text);
   };
 
   /** Ручная синхронизация: выгрузка локального + загрузка с другого устройства. */
@@ -356,9 +371,34 @@ export const SyncLinkSection: React.FC = () => {
       {mode !== 'telegram' && linkedNow && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={hint}>✅ Привязано к ТГ-аккаунту · облако: {syncStatusText(syncState)}</div>
-          <button onClick={unlink} style={btnGhost}>
-            ✕ Отвязать
-          </button>
+          {confirmUnlink ? (
+            <div role="group" aria-label="Подтверждение отвязки" style={confirmBox}>
+              <div style={confirmText}>
+                Отвязать устройство от Telegram? Токен привязки будет удалён без возможности восстановления. Облачные
+                данные останутся в Telegram; привязаться снова можно новым кодом.
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  onClick={unlink}
+                  style={{
+                    ...btnGhost,
+                    flex: 1,
+                    borderColor: 'rgba(239,68,68,0.5)',
+                    color: '#fecaca',
+                  }}
+                >
+                  Отвязать навсегда
+                </button>
+                <button onClick={() => setConfirmUnlink(false)} style={{ ...btnGhost, flex: 1 }}>
+                  Отмена
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button onClick={unlink} style={btnGhost}>
+              ✕ Отвязать
+            </button>
+          )}
         </div>
       )}
 
@@ -470,6 +510,22 @@ const msgBox: React.CSSProperties = {
   border: '1px solid rgba(255,255,255,0.12)',
   borderRadius: 12,
   padding: '8px 10px',
+  lineHeight: 1.5,
+};
+
+const confirmBox: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  padding: '10px 12px',
+  borderRadius: 12,
+  border: '1px solid rgba(239,68,68,0.35)',
+  background: 'rgba(239,68,68,0.10)',
+};
+
+const confirmText: React.CSSProperties = {
+  fontSize: 12,
+  color: '#fff',
   lineHeight: 1.5,
 };
 

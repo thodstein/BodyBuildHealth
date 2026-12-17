@@ -8,6 +8,7 @@ import React, { useMemo, useState } from 'react';
 import { colors } from './ui';
 import { todayIso } from './diary-helpers';
 import { getWeightLog } from '../../../engines/profile-store';
+import { toastStore } from '../../../core/toast';
 import {
   DiaryModalShell,
   SectionCard,
@@ -22,6 +23,8 @@ import {
   TodayChip,
   RepeatLastChip,
   daysSince,
+  commitModalSave,
+  type DiarySaveResult,
 } from './diary-modals';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 
@@ -97,11 +100,11 @@ interface WeightDraft {
   timeOfDay?: 'morning' | 'evening';
 }
 
-export const AddBodyMeasurementsModal: React.FC<{ open: boolean; onClose: () => void; onSave: (e: any) => void }> = ({
-  open,
-  onClose,
-  onSave,
-}) => {
+export const AddBodyMeasurementsModal: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  onSave: (e: any) => DiarySaveResult;
+}> = ({ open, onClose, onSave }) => {
   const initial = (): WeightDraft => {
     const last = lastEntryOf(getWeightLog() as { date?: string }[]);
     let fallbackWeight = '80';
@@ -136,7 +139,7 @@ export const AddBodyMeasurementsModal: React.FC<{ open: boolean; onClose: () => 
   const MAX_SIZE_MB = 2;
 
   const notify = (msg: string, type: 'success' | 'warning' | 'error' = 'warning') => {
-    if (typeof (window as any).showToast === 'function') (window as any).showToast(msg, type);
+    toastStore[type](msg);
   };
 
   const applyPreset = (presetId: string) => {
@@ -220,9 +223,10 @@ export const AddBodyMeasurementsModal: React.FC<{ open: boolean; onClose: () => 
       }
     }
     entry.weight = weightNum;
-    onSave(entry);
-    resetDraft();
-    onClose();
+    commitModalSave(onSave, entry, () => {
+      resetDraft();
+      onClose();
+    });
   };
 
   const spark = useMemo(
@@ -456,10 +460,10 @@ export const AddBodyMeasurementsModal: React.FC<{ open: boolean; onClose: () => 
                       color: '#fff',
                       border: '1px solid rgba(255,255,255,0.25)',
                       borderRadius: 10,
-                      width: 40,
-                      height: 40,
-                      minWidth: 40,
-                      minHeight: 40,
+                      width: 44,
+                      height: 44,
+                      minWidth: 44,
+                      minHeight: 44,
                       cursor: 'pointer',
                       fontSize: 14,
                       display: 'flex',
@@ -480,11 +484,11 @@ export const AddBodyMeasurementsModal: React.FC<{ open: boolean; onClose: () => 
 };
 
 /* ── Быстрый ввод ТОЛЬКО веса (упрощённая модалка) ── */
-export const AddWeightModal: React.FC<{ open: boolean; onClose: () => void; onSave: (e: any) => void }> = ({
-  open,
-  onClose,
-  onSave,
-}) => {
+export const AddWeightModal: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  onSave: (e: any) => DiarySaveResult;
+}> = ({ open, onClose, onSave }) => {
   const initial = (): WeightDraft => {
     const last = lastEntryOf(getWeightLog() as { date?: string }[]);
     let fallbackWeight = '80';
@@ -534,9 +538,10 @@ export const AddWeightModal: React.FC<{ open: boolean; onClose: () => void; onSa
   const handleSave = () => {
     if (weightInvalid) return;
     const entry = { date: draft.date, weight: weightNum, notes: draft.notes, timeOfDay: draft.timeOfDay };
-    onSave(entry);
-    resetDraft();
-    onClose();
+    commitModalSave(onSave, entry, () => {
+      resetDraft();
+      onClose();
+    });
   };
 
   const spark = useMemo(

@@ -3,25 +3,46 @@
  *
  * Это не экспорт профиля: профиль без дневников/анализов после смены телефона
  * почти бесполезен. Проверяем не только кнопки, но и границы: восстановление
- * спрашивает подтверждение и показывает, что именно заменит; чужой/битый файл
- * не запускает замену; в тексте честно сказано, чего в бэкапе нет.
+ * спрашивает подтверждение в app-style диалоге и показывает, что именно заменит;
+ * чужой/битый файл не запускает замену; частичный сбой не выдаётся за успех;
+ * в тексте честно сказано, чего в бэкапе нет.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+const OK_IMPORT_RESULT = {
+  ok: true,
+  keysWritten: 1,
+  keysRemoved: 0,
+  failedKeys: [] as string[],
+  failedRemovals: [] as string[],
+  photosWritten: 0,
+  failedPhotos: [] as string[],
+  spacesRemoved: 0,
+  noteMediaWritten: 0,
+  noteMediaFailed: 0,
+  errors: [] as string[],
+};
 
 const exportMock = vi.fn(async () => ({
   name: 'health-engine-backup-2026-11-02.json',
   text: '{"app":"health-engine","version":"2.0"}',
 }));
-const importMock = vi.fn(async () => {});
+const importMock = vi.fn(async () => OK_IMPORT_RESULT);
+const notifyCancel = vi.hoisted(() => vi.fn(async () => {}));
 
-vi.mock('../../../../core/data-backup', async importOriginal => {
+vi.mock('../../../../core/data-backup', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../core/data-backup')>();
   return {
     ...actual,
     backupFile: () => exportMock(),
     importBackup: (b: unknown) => importMock(b),
   };
+});
+
+vi.mock('../../../../core/notifications', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../core/notifications')>();
+  return { ...actual, cancelAllUserNotifications: notifyCancel };
 });
 
 vi.mock('../../../../core/apk-share', () => ({
@@ -31,6 +52,7 @@ vi.mock('../../../../core/apk-share', () => ({
 }));
 
 import { saveTextFileApk } from '../../../../core/apk-share';
+import { toastStore, type Toast } from '../../../../core/toast';
 
 const VALID_BACKUP = JSON.stringify({
   app: 'health-engine',
@@ -58,8 +80,8 @@ const BACKUP_WITH_PHOTOS = JSON.stringify({
 
 describe('настройки: полная резервная копия', () => {
   let createdInputs: HTMLInputElement[] = [];
-  let alertSpy: ReturnType<typeof vi.spyOn>;
-  let confirmSpy: ReturnType<typeof vi.spyOn>;
+  let toasts: Toast[] = [];
+  let unsubscribe: (() => void) | null = null;
   let originalCreate: typeof document.createElement;
   let reloadMock: ReturnType<typeof vi.fn>;
   let originalLocation: Location;
@@ -67,8 +89,18 @@ describe('настройки: полная резервная копия', () =>
   beforeEach(() => {
     localStorage.clear();
     createdInputs = [];
-    alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
-    confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    toasts = [];
+    unsubscribe = toastStore.subscribe((t) => toasts.push(t));
+    importMock.mockReset();
+    importMock.mockResolvedValue(OK_IMPORT_RESULT);
+    notifyCancel.mockClear();
+    exportMock.mockClear();
+    vi.mocked(saveTextFileApk).mockClear();
+    // Нативные alert/confirm в настройках больше не используются.
+    vi.spyOn(window, 'alert').mockImplementation(() => {});
+    vi.spyOn(window, 'confirm').mockImplementation(() => {
+      throw new Error('native confirm() не должен вызываться');
+    });
     // Восстановление заканчивается перезагрузкой: в jsdom это «navigation»,
     // которая на самом деле не реализована — подменяем, чтобы ловить вызов.
     originalLocation = window.location;
@@ -87,27 +119,34 @@ describe('настройки: полная резервная копия', () =>
 
   afterEach(() => {
     cleanup();
+    unsubscribe?.();
+    unsubscribe = null;
     vi.restoreAllMocks();
     Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
     localStorage.clear();
   });
 
   const openExportSection = (container: HTMLElement) => {
-    const header = Array.from(container.querySelectorAll('button')).find(b =>
+    const header = Array.from(container.querySelectorAll('button')).find((b) =>
       (b.textContent || '').includes('4.2 Экспорт'),
     );
     if (!header) throw new Error('секция 4.2 не найдена');
     fireEvent.click(header);
   };
 
-  const pickFile = async (container: HTMLElement, text: string) => {
+  const pickFile = async (container: HTMLElement, text: string): Promise<HTMLElement> => {
     fireEvent.click(container.querySelector('[data-backup="import"]') as HTMLElement);
-    const input = createdInputs.find(i => i.type === 'file');
+    const input = createdInputs.find((i) => i.type === 'file');
     expect(input).toBeTruthy();
     const file = new File([text], 'backup.json', { type: 'application/json' });
     Object.defineProperty(input as HTMLInputElement, 'files', { value: [file], configurable: true });
     fireEvent.change(input as HTMLInputElement);
-    await waitFor(() => expect(confirmSpy).toHaveBeenCalled());
+    return screen.findByRole('dialog');
+  };
+
+  const confirmRestore = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Восстановить' }));
+    await waitFor(() => expect(importMock).toHaveBeenCalledTimes(1));
   };
 
   it('кнопки полной копии есть, и текст честно говорит, что входит и чего нет', async () => {
@@ -133,6 +172,7 @@ describe('настройки: полная резервная копия', () =>
     const call = vi.mocked(saveTextFileApk).mock.calls[0];
     expect(call[0]).toBe('health-engine-backup-2026-11-02.json');
     expect(call[1]).toContain('"app":"health-engine"');
+    await waitFor(() => expect(toasts.some((t) => t.type === 'success')).toBe(true));
   });
 
   it('битый файл не запускает замену данных', async () => {
@@ -140,56 +180,109 @@ describe('настройки: полная резервная копия', () =>
     const { container } = render(<ProfileSettingsTab />);
     openExportSection(container);
     fireEvent.click(container.querySelector('[data-backup="import"]') as HTMLElement);
-    const input = createdInputs.find(i => i.type === 'file') as HTMLInputElement;
+    const input = createdInputs.find((i) => i.type === 'file') as HTMLInputElement;
     const file = new File(['{"hello":"world"}'], 'x.json', { type: 'application/json' });
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     fireEvent.change(input);
-    await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+    await waitFor(() => expect(toasts.some((t) => /не файл резервной копии/i.test(t.message))).toBe(true));
     expect(importMock).not.toHaveBeenCalled();
-    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('подтверждение называет дату, объём и последствия до восстановления', async () => {
     const { ProfileSettingsTab } = await import('../ProfileSettingsTab');
     const { container } = render(<ProfileSettingsTab />);
     openExportSection(container);
-    await pickFile(container, VALID_BACKUP);
+    const dialog = await pickFile(container, VALID_BACKUP);
 
-    const asked = String(confirmSpy.mock.calls[0][0]);
+    const asked = dialog.textContent ?? '';
     expect(asked).toContain('2026-11-01');
     expect(asked).toContain('2 пространств');
     expect(asked).toContain('4 записи в базе');
     expect(asked).toContain('1 настройка');
     expect(asked).toContain('ЗАМЕНИТ все данные');
     expect(asked).toContain('Фотографий веса в файле нет');
-    expect(importMock).toHaveBeenCalledTimes(1);
+    await confirmRestore();
   });
 
   it('если в файле есть фотографии веса — подтверждение называет их количество', async () => {
     const { ProfileSettingsTab } = await import('../ProfileSettingsTab');
     const { container } = render(<ProfileSettingsTab />);
     openExportSection(container);
-    await pickFile(container, BACKUP_WITH_PHOTOS);
+    const dialog = await pickFile(container, BACKUP_WITH_PHOTOS);
 
-    const asked = String(confirmSpy.mock.calls[0][0]);
+    const asked = dialog.textContent ?? '';
     expect(asked).toContain('Фотографий веса в файле: 2');
-    expect(importMock).toHaveBeenCalledTimes(1);
+    await confirmRestore();
   });
 
-  it('после восстановления перезагружает приложение, чтобы не осталось старых данных в памяти', async () => {    const { ProfileSettingsTab } = await import('../ProfileSettingsTab');
-    const { container } = render(<ProfileSettingsTab />);
-    openExportSection(container);
-    await pickFile(container, VALID_BACKUP);
-    await waitFor(() => expect(importMock).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(reloadMock).toHaveBeenCalled());
-  });
-
-  it('отказ в подтверждении оставляет данные как были', async () => {
-    confirmSpy.mockReturnValue(false);
+  it('после восстановления перезагружает приложение, чтобы не осталось старых данных в памяти', async () => {
     const { ProfileSettingsTab } = await import('../ProfileSettingsTab');
     const { container } = render(<ProfileSettingsTab />);
     openExportSection(container);
     await pickFile(container, VALID_BACKUP);
+    await confirmRestore();
+    await waitFor(() => expect(reloadMock).toHaveBeenCalled());
+    expect(toasts.some((t) => t.type === 'success')).toBe(true);
+    // старые напоминания прежнего профиля снимаются до перезапуска
+    expect(notifyCancel).toHaveBeenCalled();
+  });
+
+  it('частичный сбой импорта не выдаётся за успех и не перезагружает приложение', async () => {
+    importMock.mockResolvedValueOnce({
+      ...OK_IMPORT_RESULT,
+      ok: false,
+      failedKeys: ['he_profile_v2'],
+      errors: ['не удалось записать ключ he_profile_v2: QuotaExceededError'],
+    });
+    const { ProfileSettingsTab } = await import('../ProfileSettingsTab');
+    const { container } = render(<ProfileSettingsTab />);
+    openExportSection(container);
+    await pickFile(container, VALID_BACKUP);
+    await confirmRestore();
+    await waitFor(() =>
+      expect(toasts.some((t) => t.type === 'error' && /Восстановлено не полностью/i.test(t.message))).toBe(true),
+    );
+    expect(toasts.some((t) => t.type === 'success')).toBe(false);
+    expect(reloadMock).not.toHaveBeenCalled();
+    expect(notifyCancel).not.toHaveBeenCalled();
+    const err = toasts.find((t) => t.type === 'error');
+    expect(err?.message).toContain('не записано ключей: 1');
+  });
+
+  it('откат импорта честно говорит, что данные остались прежними, и не перезагружает', async () => {
+    importMock.mockResolvedValueOnce({
+      ...OK_IMPORT_RESULT,
+      ok: false,
+      rolledBack: true,
+      failedKeys: ['he_profile_v2'],
+      errors: ['не удалось записать ключ he_profile_v2: QuotaExceededError'],
+    });
+    const { ProfileSettingsTab } = await import('../ProfileSettingsTab');
+    const { container } = render(<ProfileSettingsTab />);
+    openExportSection(container);
+    await pickFile(container, VALID_BACKUP);
+    await confirmRestore();
+    await waitFor(() =>
+      expect(
+        toasts.some(
+          (t) =>
+            t.type === 'error' && /Восстановление отменено/i.test(t.message) && /остались прежними/i.test(t.message),
+        ),
+      ).toBe(true),
+    );
+    expect(reloadMock).not.toHaveBeenCalled();
+    expect(notifyCancel).not.toHaveBeenCalled();
+  });
+
+  it('отказ в подтверждении оставляет данные как были', async () => {
+    const { ProfileSettingsTab } = await import('../ProfileSettingsTab');
+    const { container } = render(<ProfileSettingsTab />);
+    openExportSection(container);
+    await pickFile(container, VALID_BACKUP);
+    fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(importMock).not.toHaveBeenCalled();
+    expect(reloadMock).not.toHaveBeenCalled();
   });
 });

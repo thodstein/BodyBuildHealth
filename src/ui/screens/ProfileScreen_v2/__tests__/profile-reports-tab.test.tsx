@@ -4,9 +4,16 @@
  * переходы ведут на страницы отчётов модулей (onNavigate), архив читается из localStorage.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { act, render, screen, fireEvent } from '@testing-library/react';
-import { ProfileReportsTab, REPORT_SOURCES, readReportEntries, readReportSnapshot } from '../ProfileReportsTab';
+import { act, render, screen, fireEvent, within } from '@testing-library/react';
+import {
+  ProfileReportsTab,
+  REPORT_SOURCES,
+  readReportEntries,
+  readReportSnapshot,
+  reportDateIso,
+} from '../ProfileReportsTab';
 import { runBackInterceptors } from '../../../../core/native-bridge';
+import { localIsoDate } from '../../../../core/local-date';
 
 vi.mock('../../../../engines/comprehensive-report.engine', () => ({
   generateComprehensiveReport: vi.fn(async () => ({
@@ -48,9 +55,9 @@ describe('ProfileReportsTab — структура вкладки', () => {
   it('клик по отчёту блока вызывает onNavigate с целевым экраном', () => {
     const spy = vi.fn();
     render(<ProfileReportsTab initialView="blocks" onNavigate={spy} />);
-    fireEvent.click(screen.getByRole('listitem', { name: /Открыть .*Фарма-отчёт/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Открыть .*Фарма-отчёт/ }));
     expect(spy).toHaveBeenCalledWith('pharma-reports');
-    fireEvent.click(screen.getByRole('listitem', { name: /Открыть .*Отчёт по рискам/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Открыть .*Отчёт по рискам/ }));
     expect(spy).toHaveBeenCalledWith('risk-reports');
   });
 
@@ -63,8 +70,8 @@ describe('ProfileReportsTab — структура вкладки', () => {
     localStorage.setItem('he_training_report_current', JSON.stringify({ date: '2026-08-17', overallNet: 12 }));
     localStorage.setItem('he_risk_reports', JSON.stringify([{ date: '2026-08-16', overallNet: 45 }]));
     render(<ProfileReportsTab initialView="archive" />);
-    expect(screen.getByText(/Тренер-отчёт/)).toBeTruthy();
-    expect(screen.getByText(/Отчёт по рискам/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Открыть архив: Тренер-отчёт/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Открыть архив: Отчёт по рискам/ })).toBeTruthy();
     expect(screen.getByText(/17\.08\.2026/)).toBeTruthy();
   });
 
@@ -198,6 +205,20 @@ describe('ProfileReportsTab — архив: даты и глобальная с�
     fireEvent.click(screen.getByRole('tab', { name: /Отчёты по блокам/ }));
     expect(screen.getByRole('tab', { name: /Отчёты по блокам/ }).getAttribute('aria-selected')).toBe('true');
   });
+
+  it('timestamp fallback считает локальную календарную дату, а не UTC', () => {
+    const local = new Date(2026, 7, 19, 0, 30);
+    expect(reportDateIso({ timestamp: local.getTime() })).toBe(localIsoDate(local));
+    expect(reportDateIso({ date: '2026-08-18T00:00:00' })).toBe('2026-08-18');
+  });
+
+  it('ISO datetime около полуночи UTC парсится в локальный день, а чистая дата берётся как есть', () => {
+    const nearMidnightUtc = '2026-08-18T23:30:00Z';
+    const expected = localIsoDate(new Date(nearMidnightUtc));
+    expect(reportDateIso({ date: nearMidnightUtc })).toBe(expected);
+    expect(reportDateIso({ generatedAt: nearMidnightUtc })).toBe(expected);
+    expect(reportDateIso({ date: '2026-08-18' })).toBe('2026-08-18');
+  });
 });
 
 describe('ProfileReportsTab — архив: снимок, предпросмотр, удаление, очистка', () => {
@@ -219,7 +240,7 @@ describe('ProfileReportsTab — архив: снимок, предпросмот
     localStorage.setItem('he_profile_reports', JSON.stringify([snapshotEntry]));
     const spy = vi.fn();
     render(<ProfileReportsTab initialView="archive" onNavigate={spy} />);
-    const row = screen.getByRole('listitem', { name: /Открыть архив: Комплексный отчёт/ });
+    const row = screen.getByRole('button', { name: /Открыть архив: Комплексный отчёт/ });
     expect(row.textContent).toContain('снимок');
     fireEvent.click(row);
     const dialog = screen.getByRole('dialog', { name: 'Комплексный отчёт' });
@@ -236,7 +257,7 @@ describe('ProfileReportsTab — архив: снимок, предпросмот
   it('Escape и системная «назад» закрывают предпросмотр', () => {
     localStorage.setItem('he_profile_reports', JSON.stringify([snapshotEntry]));
     render(<ProfileReportsTab initialView="archive" />);
-    const row = screen.getByRole('listitem', { name: /Открыть архив: Комплексный отчёт/ });
+    const row = screen.getByRole('button', { name: /Открыть архив: Комплексный отчёт/ });
     fireEvent.click(row);
     expect(screen.getByRole('dialog')).toBeTruthy();
     fireEvent.keyDown(window, { key: 'Escape' });
@@ -264,7 +285,7 @@ describe('ProfileReportsTab — архив: снимок, предпросмот
       ]),
     );
     render(<ProfileReportsTab initialView="archive" />);
-    fireEvent.click(screen.getByRole('listitem', { name: /Открыть архив: Комплексный отчёт — 07\.08\.2026/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Открыть архив: Комплексный отчёт — 07\.08\.2026/ }));
     const deleteBtn = screen.getByRole('button', { name: 'Удалить' });
     expect(deleteBtn.style.minHeight).toBe('44px');
     fireEvent.click(deleteBtn);
@@ -286,7 +307,7 @@ describe('ProfileReportsTab — архив: снимок, предпросмот
   it('удаление последней записи показывает пустой архив', () => {
     localStorage.setItem('he_profile_reports', JSON.stringify([snapshotEntry]));
     render(<ProfileReportsTab initialView="archive" />);
-    fireEvent.click(screen.getByRole('listitem', { name: /Открыть архив: Комплексный отчёт/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Открыть архив: Комплексный отчёт/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
     fireEvent.click(screen.getByRole('button', { name: 'Удалить навсегда' }));
     expect(screen.getByText(/Архив отчётов пуст/)).toBeTruthy();
@@ -320,9 +341,133 @@ describe('ProfileReportsTab — архив: снимок, предпросмот
     localStorage.setItem('he_risk_reports', JSON.stringify([{ id: 'r1', date: '2026-08-20' }]));
     const spy = vi.fn();
     render(<ProfileReportsTab initialView="archive" onNavigate={spy} />);
-    fireEvent.click(screen.getByRole('listitem', { name: /Открыть архив: Отчёт по рискам/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Открыть архив: Отчёт по рискам/ }));
     expect(spy).toHaveBeenCalledWith('risk-reports');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('ProfileReportsTab — семантика списков, поиск/фильтр, удаление и обновление архива', () => {
+  it('список блока — настоящий ul/li, кнопка без подмены role="listitem"', () => {
+    const { container } = render(<ProfileReportsTab initialView="blocks" />);
+    expect(container.querySelectorAll('button[role="listitem"]').length).toBe(0);
+    expect(screen.getByRole('list').tagName).toBe('UL');
+    const btn = screen.getByRole('button', { name: 'Открыть Фарма-отчёт' });
+    expect(btn.closest('li')).not.toBeNull();
+  });
+
+  it('архив — настоящий список, поиск по типу/названию/дате и фильтр по типу', () => {
+    localStorage.setItem(
+      'he_profile_reports',
+      JSON.stringify([
+        {
+          id: 'c1',
+          date: '2026-08-18',
+          type: 'weekly',
+          title: 'Комплексный отчёт',
+          snapshot: { title: 'Комплексный отчёт', text: 'Вес 80' },
+        },
+      ]),
+    );
+    localStorage.setItem('he_risk_reports', JSON.stringify([{ id: 'r1', date: '2026-08-20' }]));
+    localStorage.setItem('he_pharma_reports', JSON.stringify([{ id: 'p1', date: '2026-08-15' }]));
+    localStorage.setItem('he_training_report_current', JSON.stringify({ id: 't1', date: '2026-08-10' }));
+    const { container } = render(<ProfileReportsTab initialView="archive" />);
+    expect(container.querySelectorAll('button[role="listitem"]').length).toBe(0);
+    const list = screen.getByRole('list');
+    expect(list.tagName).toBe('UL');
+    expect(
+      within(list)
+        .getByRole('button', { name: /Открыть архив: Фарма-отчёт/ })
+        .closest('li'),
+    ).not.toBeNull();
+
+    const search = screen.getByLabelText('Поиск по архиву отчётов') as HTMLInputElement;
+    expect(search.style.minHeight).toBe('48px');
+    fireEvent.change(search, { target: { value: 'риск' } });
+    expect(screen.getByRole('button', { name: /Открыть архив: Отчёт по рискам/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Открыть архив: Фарма-отчёт/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Открыть архив: Тренер-отчёт/ })).toBeNull();
+
+    fireEvent.change(search, { target: { value: '15.08.2026' } });
+    expect(screen.getByRole('button', { name: /Открыть архив: Фарма-отчёт/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Открыть архив: Отчёт по рискам/ })).toBeNull();
+
+    fireEvent.change(search, { target: { value: '2026-08-10' } });
+    expect(screen.getByRole('button', { name: /Открыть архив: Тренер-отчёт/ })).toBeTruthy();
+
+    fireEvent.change(search, { target: { value: 'неделя' } });
+    expect(screen.getByRole('button', { name: /Открыть архив: Комплексный отчёт/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Открыть архив: Тренер-отчёт/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Очистить поиск по архиву' }));
+    expect(search.value).toBe('');
+    expect(screen.getAllByRole('button', { name: /Открыть архив:/ })).toHaveLength(4);
+
+    const filter = screen.getByRole('group', { name: 'Фильтр по типу отчёта' });
+    const pharmaChip = within(filter).getByRole('button', { name: 'Фарма-отчёт' });
+    expect(pharmaChip.style.minHeight).toBe('44px');
+    fireEvent.click(pharmaChip);
+    expect(pharmaChip.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: /Открыть архив: Фарма-отчёт/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Открыть архив: Отчёт по рискам/ })).toBeNull();
+    fireEvent.click(within(filter).getByRole('button', { name: 'Все' }));
+    expect(screen.getByRole('button', { name: /Открыть архив: Отчёт по рискам/ })).toBeTruthy();
+
+    fireEvent.change(search, { target: { value: 'несуществующий отчёт' } });
+    expect(screen.getByText(/Ничего не найдено по фильтру/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтр' }));
+    expect(search.value).toBe('');
+    expect(screen.getAllByRole('button', { name: /Открыть архив:/ })).toHaveLength(4);
+  });
+
+  it('запись без снимка можно удалить с подтверждением, не уходя к модулю', () => {
+    localStorage.setItem(
+      'he_risk_reports',
+      JSON.stringify([
+        { id: 'r1', date: '2026-08-20' },
+        { id: 'r2', date: '2026-08-05' },
+      ]),
+    );
+    const spy = vi.fn();
+    render(<ProfileReportsTab initialView="archive" onNavigate={spy} />);
+    const deleteBtn = screen.getByRole('button', { name: 'Удалить архив: Отчёт по рискам — 20.08.2026' });
+    expect(deleteBtn.style.minHeight).toBe('44px');
+    fireEvent.click(deleteBtn);
+    const group = screen.getByRole('group', { name: 'Подтверждение удаления отчёта' });
+    expect(group.textContent).toContain('20.08.2026');
+    expect(JSON.parse(localStorage.getItem('he_risk_reports') || '[]')).toHaveLength(2);
+    fireEvent.click(within(group).getByRole('button', { name: 'Отмена' }));
+    expect(screen.queryByRole('group', { name: 'Подтверждение удаления отчёта' })).toBeNull();
+    expect(JSON.parse(localStorage.getItem('he_risk_reports') || '[]')).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить архив: Отчёт по рискам — 20.08.2026' }));
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Подтверждение удаления отчёта' })).getByRole('button', {
+        name: 'Удалить',
+      }),
+    );
+    expect(spy).not.toHaveBeenCalled();
+    const left = JSON.parse(localStorage.getItem('he_risk_reports') || '[]');
+    expect(left).toHaveLength(1);
+    expect(left[0].id).toBe('r2');
+    expect(screen.queryByRole('button', { name: /Открыть архив: Отчёт по рискам — 20\.08\.2026/ })).toBeNull();
+    expect(screen.getByText('Отчёт удалён из архива')).toBeTruthy();
+  });
+
+  it('обновляет архив при возврате фокуса и событии storage', () => {
+    render(<ProfileReportsTab initialView="archive" />);
+    expect(screen.getByText(/Архив отчётов пуст/)).toBeTruthy();
+    localStorage.setItem('he_pharma_reports', JSON.stringify([{ id: 'p1', date: '2026-08-15' }]));
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(screen.getByRole('button', { name: /Открыть архив: Фарма-отчёт/ })).toBeTruthy();
+    localStorage.setItem('he_risk_reports', JSON.stringify([{ id: 'r1', date: '2026-08-20' }]));
+    act(() => {
+      window.dispatchEvent(new Event('storage'));
+    });
+    expect(screen.getByRole('button', { name: /Открыть архив: Отчёт по рискам/ })).toBeTruthy();
   });
 });
 

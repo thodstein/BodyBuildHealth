@@ -292,8 +292,9 @@ export function getUnifiedHealthEntries(): UnifiedHealthEntry[] {
       return [...existing].sort((a, b) => b.date.localeCompare(a.date));
     }
     const migrated = migrateLegacyEntries();
-    saveUnifiedHealthEntries(migrated);
-    markMigrated();
+    // Флаг миграции ставим только после подтверждённой записи — иначе при quota
+    // legacy-данные остались бы без unified-копии и потерялись бы на следующем чтении.
+    if (saveUnifiedHealthEntries(migrated)) markMigrated();
     return migrated;
   }
   let entries: UnifiedHealthEntry[] = safeParse(UNIFIED_KEY, []);
@@ -301,25 +302,40 @@ export function getUnifiedHealthEntries(): UnifiedHealthEntry[] {
     const before = JSON.stringify(entries);
     const merged = mergeSymptomDiary(entries);
     if (JSON.stringify(merged) !== before) {
-      saveUnifiedHealthEntries(merged);
+      if (saveUnifiedHealthEntries(merged)) {
+        try {
+          localStorage.setItem(SYMPTOMS_MERGED_FLAG, '1');
+        } catch {}
+        entries = merged;
+      }
+    } else {
+      try {
+        localStorage.setItem(SYMPTOMS_MERGED_FLAG, '1');
+      } catch {}
+      entries = merged;
     }
-    try {
-      localStorage.setItem(SYMPTOMS_MERGED_FLAG, '1');
-    } catch {}
-    entries = merged;
   }
   // Единый порядок: DESC (новейшая первая). Защита от ASC-записей из quick-add путей.
   return [...entries].sort((a, b) => b.date.localeCompare(a.date));
 }
 
-export function saveUnifiedHealthEntries(entries: UnifiedHealthEntry[]): void {
+/**
+ * Честное сохранение unified-дневника: true только после подтверждённой записи.
+ * При quota/ошибке прежнее значение в localStorage остаётся нетронутым, возвращается false.
+ */
+export function saveUnifiedHealthEntries(entries: UnifiedHealthEntry[]): boolean {
   try {
     // Единый порядок DESC; кап 365 — оставляем САМЫЕ НОВЫЕ (не хвост массива).
     const ordered = [...entries]
       .filter((e) => e && typeof e.date === 'string')
-      .sort((a, b) => b.date.localeCompare(a.date));
-    localStorage.setItem(UNIFIED_KEY, JSON.stringify(ordered.slice(0, 365)));
-  } catch {}
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 365);
+    const json = JSON.stringify(ordered);
+    localStorage.setItem(UNIFIED_KEY, json);
+    return localStorage.getItem(UNIFIED_KEY) === json;
+  } catch {
+    return false;
+  }
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -371,7 +387,7 @@ function sanitizeUnifiedHealthEntry(
   return { ...entry, date, pain, symptoms, neuro, acne, hemato };
 }
 
-export function addUnifiedHealthEntry(
+function buildAddedUnifiedHealthEntries(
   entry: Omit<UnifiedHealthEntry, 'id' | 'createdAt' | 'updatedAt'>,
 ): UnifiedHealthEntry[] {
   const clean = sanitizeUnifiedHealthEntry(entry);
@@ -393,26 +409,65 @@ export function addUnifiedHealthEntry(
   }
 
   entries.sort((a, b) => b.date.localeCompare(a.date));
+  return entries;
+}
+
+export function addUnifiedHealthEntry(
+  entry: Omit<UnifiedHealthEntry, 'id' | 'createdAt' | 'updatedAt'>,
+): UnifiedHealthEntry[] {
+  const entries = buildAddedUnifiedHealthEntries(entry);
   saveUnifiedHealthEntries(entries);
   return entries;
 }
 
-export function updateUnifiedHealthEntry(date: string, updater: (e: UnifiedHealthEntry) => void): UnifiedHealthEntry[] {
+/** Честное добавление: null при quota (старые данные целы, state экрана не меняется). */
+export function addUnifiedHealthEntryChecked(
+  entry: Omit<UnifiedHealthEntry, 'id' | 'createdAt' | 'updatedAt'>,
+): UnifiedHealthEntry[] | null {
+  const entries = buildAddedUnifiedHealthEntries(entry);
+  return saveUnifiedHealthEntries(entries) ? entries : null;
+}
+
+function applyUnifiedHealthUpdate(
+  date: string,
+  updater: (e: UnifiedHealthEntry) => void,
+): { entries: UnifiedHealthEntry[]; changed: boolean } {
   const entries = getUnifiedHealthEntries();
   const idx = entries.findIndex((e) => e.date === date);
-  if (idx < 0) return entries;
+  if (idx < 0) return { entries, changed: false };
 
   updater(entries[idx]);
   const cleaned = sanitizeUnifiedHealthEntry(entries[idx]);
   Object.assign(entries[idx], cleaned, { updatedAt: new Date().toISOString() });
-  saveUnifiedHealthEntries(entries);
+  return { entries, changed: true };
+}
+
+export function updateUnifiedHealthEntry(date: string, updater: (e: UnifiedHealthEntry) => void): UnifiedHealthEntry[] {
+  const { entries, changed } = applyUnifiedHealthUpdate(date, updater);
+  if (changed) saveUnifiedHealthEntries(entries);
   return entries;
+}
+
+/** Честное обновление: null при quota (старые данные целы, state экрана не меняется). */
+export function updateUnifiedHealthEntryChecked(
+  date: string,
+  updater: (e: UnifiedHealthEntry) => void,
+): UnifiedHealthEntry[] | null {
+  const { entries, changed } = applyUnifiedHealthUpdate(date, updater);
+  if (!changed) return entries;
+  return saveUnifiedHealthEntries(entries) ? entries : null;
 }
 
 export function deleteUnifiedHealthEntry(date: string): UnifiedHealthEntry[] {
   const entries = getUnifiedHealthEntries().filter((e) => e.date !== date);
   saveUnifiedHealthEntries(entries);
   return entries;
+}
+
+/** Честное удаление: null при quota (старые данные целы, state экрана не меняется). */
+export function deleteUnifiedHealthEntryChecked(date: string): UnifiedHealthEntry[] | null {
+  const entries = getUnifiedHealthEntries().filter((e) => e.date !== date);
+  return saveUnifiedHealthEntries(entries) ? entries : null;
 }
 
 export function getUnifiedEntryByDate(date: string): UnifiedHealthEntry | null {

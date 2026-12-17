@@ -13,6 +13,10 @@ const PHOTOS_KEY = 'he_progress_photos';
 const PROFILE_REPORTS_KEY = 'he_profile_reports';
 const PROFILE_REPORTS_MAX = 20;
 const REPORT_SNAPSHOT_MAX_CHARS = 60_000;
+const PROGRESS_PHOTOS_MAX = 4;
+const PROGRESS_PHOTO_MAX_FILE_BYTES = 12 * 1024 * 1024;
+const PROGRESS_PHOTO_MAX_DATA_URL_CHARS = 3_500_000;
+const PROGRESS_PHOTO_STORE_ERROR = '⚠ Не удалось сохранить фото: недостаточно места в хранилище';
 
 /** Компактный текстовый снимок отчёта для просмотра из «Архива отчётов» профиля. */
 export interface ReportArchiveSnapshot {
@@ -225,6 +229,48 @@ function readFileAsDataURL(file: File): Promise<string> {
   });
 }
 
+function readStoredProgressPhotos(): ProgressPhoto[] {
+  try {
+    const raw = localStorage.getItem(PHOTOS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is ProgressPhoto =>
+          !!item && typeof item === 'object' && typeof (item as ProgressPhoto).dataUrl === 'string',
+      )
+      .slice(-PROGRESS_PHOTOS_MAX);
+  } catch {
+    return [];
+  }
+}
+
+/** Сжать фото перед записью в localStorage; при недоступности canvas/ошибке — честный фолбэк на оригинал. */
+async function compressProgressPhoto(dataUrl: string): Promise<string> {
+  try {
+    const mod = await import('../../engines/note-media.engine');
+    const compressed = await mod.compressPhotoDataUrl(dataUrl);
+    return compressed || dataUrl;
+  } catch {
+    return dataUrl;
+  }
+}
+
+function copyTsvStatusLabel(outcome: ApkShareOutcome, filename: string): string {
+  if (outcome === 'copied') return `📋 Скопировано: TSV для Excel (${filename})`;
+  if (outcome === 'shared') return `📤 Отправлено: TSV для Excel (${filename})`;
+  if (outcome === 'saved') return `💾 Сохранено: TSV для Excel (${filename})`;
+  return '⚠ Не удалось скопировать TSV (буфер обмена недоступен)';
+}
+
+function printStatusLabel(outcome: ApkShareOutcome): string {
+  if (outcome === 'saved') return '🖨 HTML готов к печати: PDF сохраните через диалог печати';
+  if (outcome === 'shared') return '📤 HTML отправлен';
+  if (outcome === 'copied') return '📋 HTML/текст скопирован';
+  return '⚠ Не удалось открыть печать или сохранить HTML';
+}
+
 export const ReportsScreen: React.FC = () => {
   const [type, setType] = useState<'weekly' | 'monthly'>('weekly');
   const [report, setReport] = useState<ComprehensiveReport | null>(null);
@@ -243,9 +289,10 @@ export const ReportsScreen: React.FC = () => {
   });
   const userNotesRef = useRef(userNotes);
   userNotesRef.current = userNotes;
-  const [photos, setPhotos] = useState<ProgressPhoto[]>([]);
-  const photosRef = useRef<ProgressPhoto[]>([]);
+  const [photos, setPhotos] = useState<ProgressPhoto[]>(() => readStoredProgressPhotos());
+  const photosRef = useRef<ProgressPhoto[]>(photos);
   const reportRef = useRef<ComprehensiveReport | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [copyOutcome, setCopyOutcome] = useState<ApkShareOutcome | null>(null);
   const [ioStatus, setIoStatus] = useState<string | null>(null);
 
@@ -276,7 +323,8 @@ export const ReportsScreen: React.FC = () => {
           userNotesRef.current = notesNow;
           setUserNotes(notesNow);
         }
-        setPhotos(r.photos || []);
+        // Сохранённые фото прогресса не затираем пустым ответом движка.
+        if (Array.isArray(r.photos) && r.photos.length > 0) setPhotos(r.photos);
         setIoStatus(archiveSaveStatusLabel(saveOutcome));
       } catch (err) {
         if (cancelled) return;
@@ -291,16 +339,6 @@ export const ReportsScreen: React.FC = () => {
       clearTimeout(timer);
     };
   }, [type, attempt]);
-
-  useEffect(() => {
-    try {
-      const photosRaw = localStorage.getItem(PHOTOS_KEY);
-      if (photosRaw) {
-        const parsed = JSON.parse(photosRaw);
-        if (Array.isArray(parsed)) setPhotos(parsed);
-      }
-    } catch {}
-  }, []);
 
   useEffect(() => {
     try {
@@ -333,53 +371,96 @@ export const ReportsScreen: React.FC = () => {
     const html = generateComprehensiveReportHTML({ ...report, userNotes, photos });
     const filename = `health-report-${type}-${localIsoDate()}.html`;
     void printHtmlApk(html, filename, buildReportTSV(report))
-      .then((outcome) => setIoStatus(shareOutcomeLabel(outcome)))
-      .catch(() => setIoStatus(shareOutcomeLabel('failed')));
+      .then((outcome) => setIoStatus(printStatusLabel(outcome)))
+      .catch(() => setIoStatus(printStatusLabel('failed')));
   }, [report, userNotes, photos, type]);
 
   const handleCopyTSV = useCallback(() => {
     if (!report) return;
     const tsv = buildReportTSV(report);
+    const filename = `health-report-${type}-${localIsoDate()}.tsv`;
     void copyOrShareText(tsv, 'Комплексный отчёт')
       .then((outcome) => {
         setCopyOutcome(outcome);
-        setIoStatus(shareOutcomeLabel(outcome));
+        setIoStatus(copyTsvStatusLabel(outcome, filename));
       })
       .catch(() => {
         setCopyOutcome('failed');
-        setIoStatus(shareOutcomeLabel('failed'));
+        setIoStatus(copyTsvStatusLabel('failed', filename));
       });
-  }, [report]);
+  }, [report, type]);
 
-  const persistPhotos = useCallback((next: ProgressPhoto[]) => {
-    photosRef.current = next;
-    setPhotos(next);
+  const persistPhotos = useCallback((next: ProgressPhoto[]): boolean => {
     try {
       localStorage.setItem(PHOTOS_KEY, JSON.stringify(next));
-    } catch {}
+    } catch {
+      setIoStatus(PROGRESS_PHOTO_STORE_ERROR);
+      return false;
+    }
+    photosRef.current = next;
+    setPhotos(next);
+    return true;
   }, []);
 
   const handlePhotoUpload = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
       const input = e.target;
-      const files = input.files ? Array.from(input.files).slice(0, 4) : [];
+      const selected = input.files ? Array.from(input.files) : [];
+      const files = selected.slice(0, PROGRESS_PHOTOS_MAX);
+      const overflowCount = Math.max(0, selected.length - files.length);
       if (files.length === 0) return;
       try {
         const date = localIsoDate();
         const newPhotos: ProgressPhoto[] = [];
+        let tooLarge = 0;
+        let unreadable = 0;
         for (const file of files) {
+          if (file.size > PROGRESS_PHOTO_MAX_FILE_BYTES) {
+            tooLarge++;
+            continue;
+          }
           try {
-            const dataUrl = await readFileAsDataURL(file);
-            if (dataUrl) newPhotos.push({ date, dataUrl, angle: 'other' });
+            const raw = await readFileAsDataURL(file);
+            if (!raw) {
+              unreadable++;
+              continue;
+            }
+            const dataUrl = await compressProgressPhoto(raw);
+            if (dataUrl.length > PROGRESS_PHOTO_MAX_DATA_URL_CHARS) {
+              tooLarge++;
+              continue;
+            }
+            newPhotos.push({ date, dataUrl, angle: 'other' });
           } catch {
             // Нечитаемый файл пропускаем, остальные фото из выбора сохраняем.
+            unreadable++;
           }
         }
-        if (newPhotos.length === 0) return;
+        if (newPhotos.length === 0) {
+          const reason =
+            tooLarge > 0 && unreadable === 0
+              ? 'файл слишком большой'
+              : unreadable > 0 && tooLarge === 0
+                ? 'файл не читается'
+                : 'файлы слишком большие или не читаются';
+          setIoStatus(`⚠ Фото не загружены: ${reason}`);
+          return;
+        }
         // Функциональное обновление от актуального списка: onload-и больше не
         // перетирают друг друга замыканием на устаревший `photos`.
-        const updated = [...photosRef.current, ...newPhotos].slice(-4);
-        persistPhotos(updated);
+        const droppedOld = Math.max(0, photosRef.current.length + newPhotos.length - PROGRESS_PHOTOS_MAX);
+        const updated = [...photosRef.current, ...newPhotos].slice(-PROGRESS_PHOTOS_MAX);
+        const saved = persistPhotos(updated);
+        if (saved) {
+          const notes: string[] = [];
+          if (overflowCount > 0) {
+            notes.push(`выбрано больше ${PROGRESS_PHOTOS_MAX} фото — взяты первые ${PROGRESS_PHOTOS_MAX}`);
+          }
+          if (droppedOld > 0) notes.push(`вытеснено старых фото: ${droppedOld}`);
+          if (tooLarge > 0) notes.push(`пропущено слишком больших: ${tooLarge}`);
+          if (unreadable > 0) notes.push(`не прочитано: ${unreadable}`);
+          setIoStatus(`📸 Фото сохранены: ${newPhotos.length}${notes.length ? ` (${notes.join('; ')})` : ''}`);
+        }
       } finally {
         try {
           input.value = '';
@@ -442,7 +523,7 @@ export const ReportsScreen: React.FC = () => {
   const periodLabel = type === 'weekly' ? 'Неделя 7д' : 'Месяц 30д';
   const copyLabel =
     copyOutcome === null
-      ? '📋 Excel'
+      ? '📋 Копировать TSV (Excel)'
       : copyOutcome === 'copied'
         ? '✓ Скопировано'
         : copyOutcome === 'shared'
@@ -470,6 +551,8 @@ export const ReportsScreen: React.FC = () => {
         <div style={{ fontSize: 15, fontWeight: 700, color: '#fff' }}>📊 Комплексный отчёт</div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <button
+            type="button"
+            aria-pressed={type === 'weekly'}
             onClick={() => setType('weekly')}
             style={{
               padding: '6px 12px',
@@ -486,6 +569,8 @@ export const ReportsScreen: React.FC = () => {
             7д
           </button>
           <button
+            type="button"
+            aria-pressed={type === 'monthly'}
             onClick={() => setType('monthly')}
             style={{
               padding: '6px 12px',
@@ -502,6 +587,7 @@ export const ReportsScreen: React.FC = () => {
             30д
           </button>
           <button
+            type="button"
             onClick={handleCopyTSV}
             style={{
               padding: '6px 12px',
@@ -523,6 +609,7 @@ export const ReportsScreen: React.FC = () => {
             {copyLabel}
           </button>
           <button
+            type="button"
             onClick={handlePrint}
             style={{
               padding: '6px 12px',
@@ -536,7 +623,7 @@ export const ReportsScreen: React.FC = () => {
               cursor: 'pointer',
             }}
           >
-            🖨 PDF
+            🖨 Печать / HTML (PDF через печать)
           </button>
         </div>
       </div>
@@ -579,6 +666,8 @@ export const ReportsScreen: React.FC = () => {
                   style={{ width: '100%', borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)' }}
                 />
                 <button
+                  type="button"
+                  aria-label={`Удалить фото ${i + 1}`}
                   onClick={() => handleDeletePhoto(i)}
                   style={{
                     position: 'absolute',
@@ -597,7 +686,7 @@ export const ReportsScreen: React.FC = () => {
                     justifyContent: 'center',
                   }}
                 >
-                  ×
+                  <span aria-hidden="true">×</span>
                 </button>
                 <div style={{ fontSize: 9, color: colors.textMuted, marginTop: 2 }}>
                   {p.date} {p.label || ''}
@@ -608,7 +697,20 @@ export const ReportsScreen: React.FC = () => {
               <div style={{ fontSize: 11, color: colors.textMuted }}>Нет фото. Загрузите до 4 фото.</div>
             )}
           </div>
-          <label
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={handlePhotoUpload}
+            aria-hidden="true"
+            tabIndex={-1}
+            style={{ display: 'none' }}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Загрузить фото прогресса"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -624,8 +726,10 @@ export const ReportsScreen: React.FC = () => {
             }}
           >
             📷 Загрузить фото
-            <input type="file" accept="image/*" multiple onChange={handlePhotoUpload} style={{ display: 'none' }} />
-          </label>
+          </button>
+          <div style={{ fontSize: 10, color: colors.textMuted, marginTop: 6 }}>
+            До 4 фото; перед сохранением сжимаются (длинная сторона до 1600px), чтобы не переполнить память устройства.
+          </div>
         </div>
 
         {report.sections.map((section) => (
@@ -830,12 +934,23 @@ export const ReportsScreen: React.FC = () => {
   );
 };
 
-function buildReportTSV(report: ComprehensiveReport): string {
-  const rows: string[] = ['Секция\tМетрика\tЕд.\tНачало\tТекущее\tΔ\tΔ%\tСтатус'];
+/** Экранирование поля TSV: табы/переводы строк/кавычки оборачиваются в кавычки, `"` удваивается. */
+function escapeTsvField(value: string | number | null | undefined): string {
+  const s = value === undefined || value === null ? '' : String(value);
+  if (/[\t\r\n"]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+function tsvRow(cells: Array<string | number | null | undefined>): string {
+  return cells.map(escapeTsvField).join('\t');
+}
+
+export function buildReportTSV(report: ComprehensiveReport): string {
+  const rows: string[] = [tsvRow(['Секция', 'Метрика', 'Ед.', 'Начало', 'Текущее', 'Δ', 'Δ%', 'Статус'])];
   report.sections.forEach((s) => {
     s.metrics.forEach((m) => {
       rows.push(
-        [
+        tsvRow([
           s.title,
           m.label,
           m.unit || '',
@@ -846,49 +961,49 @@ function buildReportTSV(report: ComprehensiveReport): string {
             ? `${m.deltaPct > 0 ? '+' : ''}${m.deltaPct.toFixed(1)}%`
             : '',
           m.status || '',
-        ].join('\t'),
+        ]),
       );
     });
   });
   if (report.support.course.substances.length > 0) {
     rows.push('');
-    rows.push('Курс ААС');
-    rows.push('Вещество\tКласс\tДоза\tПуть\tКратность\tНедели');
+    rows.push(escapeTsvField('Курс ААС'));
+    rows.push(tsvRow(['Вещество', 'Класс', 'Доза', 'Путь', 'Кратность', 'Недели']));
     report.support.course.substances.forEach((s) => {
       rows.push(
-        [
+        tsvRow([
           s.name,
           s.className || '',
           s.doseDisplay,
           s.route === 'inject' ? 'Инъекция' : 'Орально',
           s.frequency,
           `${s.startWeek}-${s.endWeek}`,
-        ].join('\t'),
+        ]),
       );
     });
   }
   if (report.support.supplements.length > 0) {
     rows.push('');
-    rows.push('БАДы');
-    rows.push('ID\tНазвание\tДоза\tЕд.\tИсточник');
+    rows.push(escapeTsvField('БАДы'));
+    rows.push(tsvRow(['ID', 'Название', 'Доза', 'Ед.', 'Источник']));
     report.support.supplements.forEach((s) => {
-      rows.push([s.id, s.name, s.doseMg, s.unit, s.source].join('\t'));
+      rows.push(tsvRow([s.id, s.name, s.doseMg, s.unit, s.source]));
     });
   }
   if (report.support.monitoring.length > 0) {
     rows.push('');
-    rows.push('Мониторинг');
-    rows.push('Маркер\tКогда\tЦель');
+    rows.push(escapeTsvField('Мониторинг'));
+    rows.push(tsvRow(['Маркер', 'Когда', 'Цель']));
     report.support.monitoring.forEach((m) => {
-      rows.push([m.marker, m.when, m.targetRange || ''].join('\t'));
+      rows.push(tsvRow([m.marker, m.when, m.targetRange || '']));
     });
   }
   if (report.recommendations.length > 0) {
     rows.push('');
-    rows.push('Рекомендации');
-    rows.push('Приоритет\tСекция\tТекст');
+    rows.push(escapeTsvField('Рекомендации'));
+    rows.push(tsvRow(['Приоритет', 'Секция', 'Текст']));
     report.recommendations.forEach((r) => {
-      rows.push([r.priority, r.section, r.text].join('\t'));
+      rows.push(tsvRow([r.priority, r.section, r.text]));
     });
   }
   return rows.join('\n');

@@ -203,9 +203,10 @@ describe('фильтр и сортировка', () => {
         'тренировка сегодня',
       );
     });
-    fireEvent.change(container.querySelector('[data-coach="athlete-sort"]') as HTMLSelectElement, {
-      target: { value: 'inactive' },
-    });
+    fireEvent.click(container.querySelector('[data-coach="athlete-sort"]') as HTMLElement);
+    fireEvent.click(
+      container.querySelector('[data-coach="athlete-sort-option"][data-value="inactive"]') as HTMLElement,
+    );
     await waitFor(() => {
       const names = Array.from(cards(container)).map((c) => c.textContent ?? '');
       // без данных — наверх (Пётр и Анна), затем Иван

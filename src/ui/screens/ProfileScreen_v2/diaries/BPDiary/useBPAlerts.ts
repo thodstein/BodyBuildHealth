@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { BPEntry } from '../../../../../core/bp-hr-data';
-import { localIsoDate } from '../../../../../core/local-date';
+import { localIsoDate, parseLocalIsoDate } from '../../../../../core/local-date';
 
 export interface BPAlert {
   id: string;
@@ -24,14 +24,22 @@ function loadDismissed(): Set<string> {
   try {
     const raw = JSON.parse(localStorage.getItem(DISMISSED_KEY) || '[]');
     return Array.isArray(raw) ? new Set(raw) : new Set();
-  } catch { return new Set(); }
+  } catch {
+    return new Set();
+  }
 }
 
 function saveDismissed(ids: Set<string>): void {
-  try { localStorage.setItem(DISMISSED_KEY, JSON.stringify([...ids])); } catch {}
+  try {
+    localStorage.setItem(DISMISSED_KEY, JSON.stringify([...ids]));
+  } catch {}
 }
 
-export function useBPAlerts({ entries, medicationTaken, lastMeasurementDate }: UseBPAlertsOptions): [BPAlert[], (id: string) => void] {
+export function useBPAlerts({
+  entries,
+  medicationTaken,
+  lastMeasurementDate,
+}: UseBPAlertsOptions): [BPAlert[], (id: string) => void, () => void] {
   const [alerts, setAlerts] = useState<BPAlert[]>([]);
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(loadDismissed);
 
@@ -68,42 +76,53 @@ export function useBPAlerts({ entries, medicationTaken, lastMeasurementDate }: U
       }
     }
 
-    // 2. Trend alert (3 consecutive increases)
+    // 2. Trend alert (3 consecutive increases).
+    // entries приходят newest-first (как их отдаёт BPDiary/sortEntriesByTimestamp):
+    // [0] — свежее, [2] — самое старое из последних трёх. Рост — это когда
+    // каждое следующее по времени измерение выше предыдущего.
     if (entries.length >= 3) {
       const recent3 = entries.slice(0, 3);
-      const trendUp = recent3.every((entry, i) =>
-        i === 0 || (entry.systolic > recent3[i - 1].systolic)
-      );
-      if (trendUp && recent3[0].systolic - recent3[2].systolic > 10) {
+      const newest = recent3[0];
+      const middle = recent3[1];
+      const oldest = recent3[2];
+      const trendUp = middle.systolic > oldest.systolic && newest.systolic > middle.systolic;
+      const rise = newest.systolic - oldest.systolic;
+      if (trendUp && rise > 10) {
         const id = `trend-${today}`;
         newAlerts.push({
           id,
           type: 'trend_up',
           severity: 'warning',
           title: '📈 Тренд вверх',
-          message: `АД растёт 3 измерения подряд (+${recent3[0].systolic - recent3[2].systolic} мм рт.ст.)`,
+          message: `АД растёт 3 измерения подряд (+${rise} мм рт.ст.)`,
           timestamp: today,
           dismissed: dismissedIds.has(id),
         });
       }
     }
 
-    // 3. Missed measurement (no measurement today)
-    if (lastMeasurementDate !== today) {
-      const lastDate = new Date(lastMeasurementDate || '1970-01-01');
-      const todayDate = new Date(today);
-      const diffDays = Math.floor((todayDate.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24));
-      if (diffDays >= 1) {
-        const id = `missed-${today}`;
-        newAlerts.push({
-          id,
-          type: 'missed_measurement',
-          severity: 'info',
-          title: '📅 Пропущено измерение',
-          message: `Сегодня ещё не было измерения АД. Последнее: ${lastMeasurementDate || 'нет данных'}`,
-          timestamp: today,
-          dismissed: dismissedIds.has(id),
-        });
+    // 3. Missed measurement (no measurement today).
+    // На пустом дневнике (замеров ещё не было) алерт «пропущено» — ложный:
+    // показываем его только когда предыдущие измерения уже есть.
+    // Даты — календарные локальные (parseLocalIsoDate, не UTC-парсинг new Date).
+    const latestDate = lastMeasurementDate || entries[0]?.date;
+    if (entries.length > 0 && latestDate && latestDate !== today) {
+      const lastDate = parseLocalIsoDate(latestDate);
+      const todayDate = parseLocalIsoDate(today);
+      if (lastDate && todayDate) {
+        const diffDays = Math.round((todayDate.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24));
+        if (diffDays >= 1) {
+          const id = `missed-${today}`;
+          newAlerts.push({
+            id,
+            type: 'missed_measurement',
+            severity: 'info',
+            title: '📅 Пропущено измерение',
+            message: `Сегодня ещё не было измерения АД. Последнее: ${latestDate}`,
+            timestamp: today,
+            dismissed: dismissedIds.has(id),
+          });
+        }
       }
     }
 
@@ -128,8 +147,8 @@ export function useBPAlerts({ entries, medicationTaken, lastMeasurementDate }: U
   }, [entries, medicationTaken, lastMeasurementDate, dismissedIds]);
 
   const dismissAlert = useCallback((id: string) => {
-    setAlerts(prev => prev.map(a => a.id === id ? { ...a, dismissed: true } : a));
-    setDismissedIds(prev => {
+    setAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, dismissed: true } : a)));
+    setDismissedIds((prev) => {
       const next = new Set(prev);
       next.add(id);
       saveDismissed(next);
@@ -137,5 +156,16 @@ export function useBPAlerts({ entries, medicationTaken, lastMeasurementDate }: U
     });
   }, []);
 
-  return [alerts, dismissAlert] as const;
+  /** Сброс скрытых алертов (очистка дневника): чистит и localStorage-ключ. */
+  const resetAlerts = useCallback(() => {
+    try {
+      localStorage.removeItem(DISMISSED_KEY);
+    } catch {
+      /* ignore */
+    }
+    setDismissedIds(new Set());
+    setAlerts([]);
+  }, []);
+
+  return [alerts, dismissAlert, resetAlerts] as const;
 }

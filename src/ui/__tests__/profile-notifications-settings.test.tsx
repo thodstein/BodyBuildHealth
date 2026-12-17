@@ -5,7 +5,7 @@
  * пересобирают расписание; «Очистить дневники» чистит все ключи и напоминания.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react';
 
 const nm = vi.hoisted(() => {
   const state = {
@@ -17,17 +17,25 @@ const nm = vi.hoisted(() => {
     },
     requestResult: 'granted' as 'granted' | 'denied' | 'prompt' | 'unsupported',
     syncResult: { scheduled: 0, platform: 'web' as 'web' | 'native', permission: 'granted' },
-    prefs: { version: 1, notes: false, tasks: false },
+    prefs: { version: 1, notes: false, tasks: false } as {
+      version: number;
+      notes: boolean;
+      tasks: boolean;
+      noteTime?: string;
+    },
   };
   return {
     state,
+    DEFAULT_NOTE_REMINDER_TIME: '09:00',
     getNotifyCapability: vi.fn(async () => ({ ...state.capability })),
     requestNotifyPermission: vi.fn(async () => state.requestResult),
     sendTestNotification: vi.fn(async () => true),
     syncDueNotifications: vi.fn(async () => ({ ...state.syncResult })),
     loadFeatureNotifyPrefs: vi.fn(() => ({ ...state.prefs })),
-    saveFeatureNotifyPrefs: vi.fn((p: { notes?: boolean; tasks?: boolean }) => {
-      state.prefs = { version: 1, notes: p?.notes === true, tasks: p?.tasks === true };
+    saveFeatureNotifyPrefs: vi.fn((p: { notes?: boolean; tasks?: boolean; noteTime?: string }) => {
+      const next: typeof state.prefs = { version: 1, notes: p?.notes === true, tasks: p?.tasks === true };
+      if (typeof p?.noteTime === 'string') next.noteTime = p.noteTime;
+      state.prefs = next;
       return { ...state.prefs };
     }),
     isMasterNotificationsEnabled: vi.fn(() => false),
@@ -56,6 +64,7 @@ const bm = vi.hoisted(() => ({
   scheduleDailyReminders: vi.fn(async () => 0),
   scheduleWeeklyReminders: vi.fn(async () => 0),
   cancelScheduledReminders: vi.fn(async () => {}),
+  registerBackInterceptor: vi.fn(() => () => {}),
   openRestAlarmSettings: vi.fn(async () => true),
   jsDayToCapacitorWeekday: (d: number) => ((d + 1) % 7) + 1,
 }));
@@ -94,7 +103,7 @@ beforeEach(async () => {
   nm.getNotifyCapability.mockClear();
   nm.requestNotifyPermission.mockClear();
   nm.sendTestNotification.mockReset().mockResolvedValue(true);
-  nm.syncDueNotifications.mockClear();
+  nm.syncDueNotifications.mockReset().mockImplementation(async () => ({ ...nm.state.syncResult }));
   nm.loadFeatureNotifyPrefs.mockClear();
   nm.saveFeatureNotifyPrefs.mockClear();
   bm.scheduleDailyReminders.mockReset().mockResolvedValue(0);
@@ -180,6 +189,38 @@ describe('мастер-переключатель и напоминания', ()
     ]);
     expect(getProfile().settings.system.notificationsEnabled).toBe(true);
     expect(screen.getByText('работают, пока приложение открыто; фон — в APK')).not.toBeNull();
+  });
+
+  it('ON с permission=prompt: после выдачи разрешения syncDue повторяется, статус обновляется без устаревшей ошибки', async () => {
+    nm.state.capability = { platform: 'native', permission: 'prompt', supported: true, background: true };
+    nm.state.requestResult = 'granted';
+    nm.state.prefs = { version: 1, notes: true, tasks: false };
+    nm.syncDueNotifications
+      .mockImplementationOnce(async () => ({
+        scheduled: 0,
+        platform: 'native' as const,
+        permission: 'prompt' as const,
+      }))
+      .mockImplementation(async () => ({ scheduled: 1, platform: 'native' as const, permission: 'granted' as const }));
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Уведомления' }));
+    await waitFor(() => expect(nm.requestNotifyPermission).toHaveBeenCalled());
+    await waitFor(() => expect(nm.syncDueNotifications.mock.calls.length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(screen.getByText('Запланировано напоминаний: 1')).not.toBeNull());
+    expect(screen.queryByText('Напоминания не поставлены — нет разрешения')).toBeNull();
+  });
+
+  it('переключение мастера шлёт событие he-notify-master для других карточек', async () => {
+    render(<ProfileSettingsTab initialSection="notifications" />);
+    const listener = vi.fn();
+    window.addEventListener('he-notify-master', listener);
+    try {
+      fireEvent.click(screen.getByRole('switch', { name: 'Уведомления' }));
+      await waitFor(() => expect(listener).toHaveBeenCalled());
+    } finally {
+      window.removeEventListener('he-notify-master', listener);
+    }
   });
 
   it('свежая установка: включение мастера не тащит демо-дефолты в he_profile_v2', async () => {
@@ -339,14 +380,116 @@ describe('заметки/задачи и тестовое уведомление
     fireEvent.click(screen.getByRole('button', { name: 'Проверить уведомление' }));
     await waitFor(() => expect(screen.getByText(/Уведомление не показано/)).not.toBeNull());
   });
+
+  it('мастер OFF: параметры видны со значениями, но заблокированы и не меняются', () => {
+    seedProfile(false);
+    localStorage.setItem(
+      'he_reminders_v1',
+      JSON.stringify({
+        weigh: { enabled: true, time: '07:30' },
+        meals: { enabled: true, times: ['08:00', '13:00', '19:00'] },
+        workout: { enabled: true, time: '18:00', days: [0, 2, 4] },
+      }),
+    );
+    nm.state.prefs = { version: 1, notes: true, tasks: true, noteTime: '07:30' };
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    expect(screen.getByRole('switch', { name: 'Уведомления' })).not.toBeDisabled();
+    for (const name of [
+      'Включить напоминание о взвешивании',
+      'Включить напоминания о приёмах пищи',
+      'Включить напоминания о тренировках',
+      'Заметки со сроком',
+      'Задачи календаря',
+    ]) {
+      const sw = screen.getByRole('switch', { name });
+      expect(sw.getAttribute('aria-checked')).toBe('true');
+      expect(sw).toBeDisabled();
+      expect(sw.getAttribute('aria-disabled')).toBe('true');
+    }
+    const weighTime = screen.getByLabelText('Время напоминания о взвешивании') as HTMLInputElement;
+    expect(weighTime.value).toBe('07:30');
+    expect(weighTime).toBeDisabled();
+    const noteTime = screen.getByLabelText('Время напоминания о заметке') as HTMLInputElement;
+    expect(noteTime.value).toBe('07:30');
+    expect(noteTime).toBeDisabled();
+    expect(screen.getByLabelText('Тренировка в Пн')).toBeDisabled();
+    expect(screen.getByText(/Параметры ниже недоступны/)).not.toBeNull();
+    expect(screen.getByText('Уведомления выключены')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Заметки со сроком' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Задачи календаря' }));
+    fireEvent.click(screen.getByLabelText('Тренировка в Пн'));
+    expect(nm.saveFeatureNotifyPrefs).not.toHaveBeenCalled();
+    expect(JSON.parse(localStorage.getItem('he_reminders_v1') || '{}').workout.days).toEqual([0, 2, 4]);
+  });
+
+  it('мастер ON: время заметок настраивается, сохраняется и пересобирает расписание', async () => {
+    seedProfile(true);
+    nm.state.prefs = { version: 1, notes: true, tasks: false, noteTime: '09:00' };
+    nm.state.syncResult = { scheduled: 1, platform: 'web', permission: 'granted' };
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    expect(screen.getByRole('switch', { name: 'Заметки со сроком' })).not.toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Задачи календаря' })).not.toBeDisabled();
+    const noteTime = screen.getByLabelText('Время напоминания о заметке') as HTMLInputElement;
+    expect(noteTime.value).toBe('09:00');
+    expect(noteTime).not.toBeDisabled();
+    expect(noteTime.style.minHeight).toBe('44px');
+
+    fireEvent.change(noteTime, { target: { value: '07:30' } });
+    await waitFor(() =>
+      expect(nm.saveFeatureNotifyPrefs).toHaveBeenCalledWith({
+        version: 1,
+        notes: true,
+        tasks: false,
+        noteTime: '07:30',
+      }),
+    );
+    await waitFor(() => expect(nm.syncDueNotifications).toHaveBeenCalled());
+    expect((screen.getByLabelText('Время напоминания о заметке') as HTMLInputElement).value).toBe('07:30');
+  });
+
+  it('время заметок показывается только при включённых заметках', async () => {
+    seedProfile(true);
+    nm.state.prefs = { version: 1, notes: false, tasks: false };
+    render(<ProfileSettingsTab initialSection="notifications" />);
+    expect(screen.queryByLabelText('Время напоминания о заметке')).toBeNull();
+    fireEvent.click(screen.getByRole('switch', { name: 'Заметки со сроком' }));
+    await waitFor(() => expect(screen.getByLabelText('Время напоминания о заметке')).not.toBeNull());
+  });
+
+  it('напоминания тренера включены: задачи не дублируются, переключатель заблокирован и подписан честно', async () => {
+    seedProfile(true);
+    nm.state.prefs = { version: 1, notes: false, tasks: true };
+    nm.state.syncResult = { scheduled: 0, platform: 'web', permission: 'granted' };
+    localStorage.setItem(
+      'he_coach_reminders',
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-12-01T10:00:00.000Z' }),
+    );
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    const tasksSwitch = screen.getByRole('switch', { name: 'Задачи календаря' });
+    expect(tasksSwitch.getAttribute('aria-checked')).toBe('true');
+    expect(tasksSwitch).toBeDisabled();
+    expect(screen.getByText(/Сейчас задачи напоминает «Неделя» тренера/)).not.toBeNull();
+    expect(screen.getByRole('switch', { name: 'Заметки со сроком' })).not.toBeDisabled();
+    fireEvent.click(tasksSwitch);
+    expect(nm.saveFeatureNotifyPrefs).not.toHaveBeenCalled();
+
+    // При включении заметок sync возвращает 0 — статус честно говорит про канал тренера.
+    fireEvent.click(screen.getByRole('switch', { name: 'Заметки со сроком' }));
+    await waitFor(() =>
+      expect(screen.getByText(/задачи календаря напоминает «Неделя» тренера — дубли не создаются/i)).not.toBeNull(),
+    );
+  });
 });
 
 describe('Очистить дневники', () => {
   it('чистит все дневниковые ключи, черновики и снимает напоминания', async () => {
-    const confirmSpy = vi.fn(() => true);
-    const alertSpy = vi.fn();
-    vi.stubGlobal('confirm', confirmSpy);
-    vi.stubGlobal('alert', alertSpy);
+    const { toastStore } = await import('../../core/toast');
+    const toasts: { type?: string; message: string }[] = [];
+    const unsubToasts = toastStore.subscribe((t) => toasts.push(t));
     const keys = [
       'he_weight_log',
       'he_bp_diary',
@@ -383,13 +526,18 @@ describe('Очистить дневники', () => {
       render(<ProfileSettingsTab />);
       fireEvent.click(screen.getByRole('button', { name: /4\.3 Сброс/ }));
       fireEvent.click(screen.getByText('Очистить дневники'));
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Очистить дневники' }));
 
-      expect(confirmSpy).toHaveBeenCalled();
-      for (const k of keys) expect(localStorage.getItem(k), k).toBeNull();
+      await waitFor(() => {
+        for (const k of keys) expect(localStorage.getItem(k), k).toBeNull();
+      });
       expect(localStorage.getItem('he_draft_weight')).toBeNull();
       expect(sessionStorage.getItem('he_draft_sleep')).toBeNull();
       expect(localStorage.getItem('he_other_key')).toBe('keep');
-      expect(String(alertSpy.mock.calls[0]?.[0])).toMatch(/напоминания/i);
+      await waitFor(() =>
+        expect(toasts.some((t) => t.type === 'success' && /напоминания/i.test(t.message))).toBe(true),
+      );
 
       await waitFor(() => expect(nm.cancelAllUserNotifications).toHaveBeenCalled());
       expect(nm.cancelAllUserNotifications).toHaveBeenCalledWith([690000, 690001]);
@@ -399,7 +547,7 @@ describe('Очистить дневники', () => {
       await waitFor(() => expect(memoryStore.size).toBe(0));
     } finally {
       memoryStore.clear();
-      vi.unstubAllGlobals();
+      unsubToasts();
     }
   });
 });

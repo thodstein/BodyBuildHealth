@@ -30,6 +30,8 @@ import {
   TodayChip,
   RepeatLastChip,
   daysSince,
+  commitModalSave,
+  type DiarySaveResult,
 } from './diary-modals';
 
 /* ── Модалка инъекции ── */
@@ -79,11 +81,11 @@ interface InjectionDraft {
   notes: string;
 }
 
-export const AddInjectionModal: React.FC<{ open: boolean; onClose: () => void; onSave: (e: any) => void }> = ({
-  open,
-  onClose,
-  onSave,
-}) => {
+export const AddInjectionModal: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  onSave: (e: any) => DiarySaveResult;
+}> = ({ open, onClose, onSave }) => {
   const initial = (): InjectionDraft => {
     const last = lastEntryOf(readDiaryEntries<InjRec>('he_injection_diary'));
     const lastSide = last?.side === 'right' ? ('right' as const) : ('left' as const);
@@ -177,15 +179,17 @@ export const AddInjectionModal: React.FC<{ open: boolean; onClose: () => void; o
 
   const save = () => {
     if (!draft.date || substanceInvalid || doseInvalid) return;
-    onSave(buildEntry());
-    resetDraft();
-    onClose();
+    commitModalSave(onSave, buildEntry(), () => {
+      resetDraft();
+      onClose();
+    });
   };
 
   const saveAndContinue = () => {
     if (!draft.date || substanceInvalid || doseInvalid) return;
-    onSave(buildEntry());
-    resetDraft();
+    commitModalSave(onSave, buildEntry(), () => {
+      resetDraft();
+    });
   };
 
   const setScale = (key: 'painLevel' | 'pipLevel' | 'swelling') => (v: number) =>

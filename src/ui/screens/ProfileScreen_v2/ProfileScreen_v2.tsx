@@ -34,7 +34,7 @@ const ProfileReportsTab = lazyProfileTab(() => import('./ProfileReportsTab'), 'P
 const ProfileSettingsTab = lazyProfileTab(() => import('./ProfileSettingsTab'), 'ProfileSettingsTab');
 import { useProfileRefresh, getSnapshotsCount, undoLastSnapshot } from '../../../core/profile-manager';
 import { onAnyProfileChange } from '../../../core/profile-events';
-import { useAndroidBackHandler } from '../../../core/use-android-back';
+import { registerBackInterceptor } from '../../../core/native-bridge';
 
 type ProfileDiaryView = 'diary' | 'sleep' | 'bp' | 'weight' | 'measurements' | 'injection' | 'cardio' | 'health';
 const PROFILE_DIARY_VIEWS: ProfileDiaryView[] = [
@@ -68,10 +68,17 @@ class ProfileErrorBoundary extends React.Component<
     if (this.state.hasError) {
       return (
         <div style={{ padding: 20, color: colors.danger }}>
-          <h3>Ошибка в вкладке "{this.props.tabName}"</h3>
-          <pre style={{ fontSize: 11, whiteSpace: 'pre-wrap', maxHeight: 300, overflow: 'auto' }}>
-            {String(this.state.error)}
-          </pre>
+          <h3>Не удалось открыть вкладку «{this.props.tabName}»</h3>
+          <div style={{ fontSize: 12, color: colors.textMuted, lineHeight: 1.45, marginBottom: 10 }}>
+            Данные сохранены на устройстве. Попробуйте открыть вкладку заново — если ошибка повторится, перезагрузите
+            приложение.
+          </div>
+          <details style={{ marginBottom: 10 }}>
+            <summary style={{ cursor: 'pointer', fontSize: 11 }}>Технические детали</summary>
+            <pre style={{ fontSize: 10, whiteSpace: 'pre-wrap', maxHeight: 180, overflow: 'auto' }}>
+              {String(this.state.error)}
+            </pre>
+          </details>
           <button
             type="button"
             onClick={() => {
@@ -126,6 +133,8 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
   );
   const [undoAvailable, setUndoAvailable] = useState(false);
   const consumedSubRef = useRef('');
+  const tabRef = useRef<Tab | null>(null);
+  tabRef.current = tab;
 
   const openHero = () => {
     setTab(null);
@@ -196,8 +205,18 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
   }, []);
 
   // Android hardware Back в профиле: сначала закрывает вкладку до hero, а уже
-  // потом глобальный обработчик App уводит на главную.
-  useAndroidBackHandler(tab !== null, openHero);
+  // потом глобальный обработчик App уводит на главную. Регистрируем ОДИН раз
+  // при монтировании профиля (до эффектов дочерних вкладок), чтобы LIFO-
+  // перехватчики вложенных слоёв (дневник/модалка) всегда были выше этого.
+  const openHeroRef = useRef(openHero);
+  openHeroRef.current = openHero;
+  useEffect(() => {
+    return registerBackInterceptor(() => {
+      if (tabRef.current === null) return false;
+      openHeroRef.current();
+      return true;
+    });
+  }, []);
 
   if (tab === null) {
     return <ProfileHero onSelectTab={selectTab} onNavigate={onNavigate} />;
@@ -226,7 +245,8 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
           display: 'flex',
           alignItems: 'center',
           gap: 10,
-          padding: '10px 12px',
+          // Справа — место под глобальные Sync/EN (absolute top-right), сверху — TG safe-top на web.
+          padding: 'calc(var(--tg-safe-top, 0px) + 10px) 104px 10px 12px',
           flexShrink: 0,
           background: 'rgba(16,16,18,0.85)',
           backdropFilter: 'blur(20px) saturate(160%)',
@@ -358,7 +378,8 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
           minHeight: 0,
           overflowY: 'auto',
           overflowX: 'hidden',
-          padding: '12px 12px 96px',
+          padding:
+            '12px 12px calc(var(--nav-height, 68px) + max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom, 0px)) + 28px)',
           scrollbarWidth: 'thin',
           scrollbarColor: `${colors.border} transparent`,
           WebkitOverflowScrolling: 'touch',
@@ -367,8 +388,24 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
       >
         <Suspense
           fallback={
-            <div style={{ padding: '24px 16px', color: 'var(--text-dim)', fontSize: 12, textAlign: 'center' }}>
-              Загрузка…
+            <div
+              role="status"
+              aria-label="Загрузка раздела профиля"
+              style={{ padding: '16px 4px', display: 'flex', flexDirection: 'column', gap: 10 }}
+            >
+              {[72, 120, 92].map((h, i) => (
+                <div
+                  key={i}
+                  style={{
+                    height: h,
+                    borderRadius: 18,
+                    background: 'rgba(255,255,255,0.05)',
+                    border: '1px solid rgba(255,255,255,0.07)',
+                    animation: 'pf-pulse 1.4s ease-in-out infinite',
+                  }}
+                />
+              ))}
+              <style>{'@keyframes pf-pulse { 0%,100% { opacity: .55 } 50% { opacity: .95 } }'}</style>
             </div>
           }
         >

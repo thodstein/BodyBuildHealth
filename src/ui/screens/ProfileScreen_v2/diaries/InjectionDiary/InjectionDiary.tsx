@@ -1,17 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { colors, glassCard, inputStyle, labelStyle, selectStyle, withAlpha } from '../../ui';
+import { BoolChip, colors, glassCard, inputStyle, labelStyle, withAlpha } from '../../ui';
 import { NativeIcon } from '../../../../native/NativeIcons';
 import { btnBase, btnPrimary, chip, chipActive, main as pageMain } from '../diary-page-styles';
 import { DiaryHeader } from '../DiaryHeader';
 import { ruCount, RU_DAYS, RU_ENTRIES, RU_INJECTIONS } from '../../../../../engines/ru-plural';
+import { toastStore } from '../../../../../core/toast';
+import { isNativeApp } from '../../../../../core/app-platform';
+import { localIsoDateOffset } from '../../../../../core/local-date';
+import { ConfirmDialogProvider, useConfirmDialog } from '../../../TrainingScreen_parts/ConfirmDialog';
+import { CardioSelectSheet } from '../../../TrainingScreen_parts/CardioUI';
+import { useAndroidBackHandler } from '../../../../../core/use-android-back';
 import {
   INJECTION_ZONES,
   NEEDLE_GAUGES,
   TECHNIQUES,
-  addInjection,
-  clearInjectionDiary,
+  addInjectionChecked,
+  clearInjectionDiaryChecked,
   computeInjectionStats,
-  deleteInjection,
+  deleteInjectionChecked,
   detectInjectionAnomalies,
   getDaysSinceLastInjection,
   getDoseSummary,
@@ -28,11 +34,11 @@ import {
   getZoneTechniqueAdvice,
   migrateAllLegacyEntries,
   parseDose,
-  replaceInjectionDiary,
+  replaceInjectionDiaryChecked,
   suggestBetterTechnique,
   techniqueLabel,
   todayLocalStr,
-  updateInjection,
+  updateInjectionChecked,
   zoneLabel,
   type InjectionEntry,
   type InjectionTechniqueAdvice,
@@ -44,14 +50,13 @@ import {
 } from '../../../../../engines/injection-diary-integration';
 import {
   SCHEDULE_WEEKDAYS,
-  addScheduleItem,
+  addScheduleItemChecked,
   computeScheduleAdherence,
   getDueToday,
   getInjectionSchedule,
   getMissedInjections,
-  removeScheduleItem,
-  saveInjectionSchedule,
-  updateScheduleItem,
+  removeScheduleItemChecked,
+  updateScheduleItemChecked,
   type InjectionScheduleItem,
 } from '../../../../../engines/injection-schedule.engine';
 import type { DiaryWindowProps } from '../../DiaryWindow';
@@ -298,9 +303,10 @@ const InjectionEditor: React.FC<{
   suggestedZone: string;
   editing: boolean;
   onClose: () => void;
-  onSave: (draft: Draft) => void;
-  onSaveMore?: (draft: Draft) => void;
+  onSave: (draft: Draft) => boolean | void;
+  onSaveMore?: (draft: Draft) => boolean | void;
 }> = ({ open, initial, suggestedZone, editing, onClose, onSave, onSaveMore }) => {
+  const { confirm } = useConfirmDialog();
   const [draft, setDraft] = useState<Draft>(initial);
 
   useEffect(() => {
@@ -325,21 +331,24 @@ const InjectionEditor: React.FC<{
   const waterConflict =
     advice?.solutionType === 'водный' && (draft.technique === 'im' || draft.technique === 'subq_oil');
   const valid = () => !!draft.date && !!draft.substance.trim() && !!draft.dose.trim() && !overVolume;
-  const confirmIfWaterConflict = (): boolean => {
+  const confirmIfWaterConflict = async (): Promise<boolean> => {
     if (!waterConflict) return true;
-    return window.confirm(
-      `Зона «${advice ? zoneLabel(draft.zone) : draft.zone}» — только водные растворы. Масляный в/м не рекомендуется. Всё равно сохранить?`,
-    );
+    return confirm({
+      title: 'Зона только для водных растворов',
+      message: `Зона «${advice ? zoneLabel(draft.zone) : draft.zone}» — только водные растворы. Масляный в/м не рекомендуется. Всё равно сохранить?`,
+      confirmLabel: 'Сохранить',
+      danger: true,
+    });
   };
-  const save = () => {
+  const save = async () => {
     if (!valid()) return;
-    if (!confirmIfWaterConflict()) return;
+    if (!(await confirmIfWaterConflict())) return;
     onSave(clean(draft));
   };
-  const saveAndMore = () => {
+  const saveAndMore = async () => {
     if (!valid() || !onSaveMore) return;
-    if (!confirmIfWaterConflict()) return;
-    onSaveMore(clean(draft));
+    if (!(await confirmIfWaterConflict())) return;
+    if (onSaveMore(clean(draft)) === false) return;
     setDraft((current) => ({
       ...current,
       painLevel: 0,
@@ -409,13 +418,13 @@ const InjectionEditor: React.FC<{
             />
           </Field>
           <Field label="Зона">
-            <select value={draft.zone} onChange={(e) => set('zone', e.target.value)} style={selectStyle}>
-              {INJECTION_ZONES.map((zone) => (
-                <option key={zone.id} value={zone.id}>
-                  {zone.label}
-                </option>
-              ))}
-            </select>
+            <CardioSelectSheet
+              ariaLabel="Зона инъекции"
+              value={draft.zone}
+              onChange={(v) => set('zone', v)}
+              options={INJECTION_ZONES.map((zone) => ({ value: zone.id, label: zone.label }))}
+              width={220}
+            />
             {draft.zone === suggestedZone && <small style={{ color: colors.green }}>✓ рекомендована ротацией</small>}
             {(() => {
               const advice = getZoneTechniqueAdvice(draft.zone);
@@ -430,14 +439,16 @@ const InjectionEditor: React.FC<{
             })()}
           </Field>
           <Field label="Сторона">
-            <select
+            <CardioSelectSheet
+              ariaLabel="Сторона инъекции"
               value={draft.side}
-              onChange={(e) => set('side', e.target.value as Draft['side'])}
-              style={selectStyle}
-            >
-              <option value="left">Левая</option>
-              <option value="right">Правая</option>
-            </select>
+              onChange={(v) => set('side', v as Draft['side'])}
+              options={[
+                { value: 'left', label: 'Левая' },
+                { value: 'right', label: 'Правая' },
+              ]}
+              width={160}
+            />
           </Field>
           <Field label="Объём, мл">
             <input
@@ -450,20 +461,22 @@ const InjectionEditor: React.FC<{
             />
           </Field>
           <Field label="Игла">
-            <select value={draft.needleGauge} onChange={(e) => set('needleGauge', e.target.value)} style={selectStyle}>
-              {NEEDLE_GAUGES.map((gauge) => (
-                <option key={gauge}>{gauge}</option>
-              ))}
-            </select>
+            <CardioSelectSheet
+              ariaLabel="Игла"
+              value={draft.needleGauge}
+              onChange={(v) => set('needleGauge', v)}
+              options={NEEDLE_GAUGES.map((gauge) => ({ value: gauge, label: gauge }))}
+              width={120}
+            />
           </Field>
           <Field label="Техника">
-            <select value={draft.technique} onChange={(e) => set('technique', e.target.value)} style={selectStyle}>
-              {TECHNIQUES.map((technique) => (
-                <option key={technique.id} value={technique.id}>
-                  {technique.label}
-                </option>
-              ))}
-            </select>
+            <CardioSelectSheet
+              ariaLabel="Техника инъекции"
+              value={draft.technique}
+              onChange={(v) => set('technique', v)}
+              options={TECHNIQUES.map((technique) => ({ value: technique.id, label: technique.label }))}
+              width={220}
+            />
           </Field>
           <Field label="Боль при введении, 0–10">
             <input
@@ -496,7 +509,11 @@ const InjectionEditor: React.FC<{
             />
           </Field>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, margin: '14px 0' }}>
+        <div
+          role="group"
+          aria-label="Реакции после инъекции"
+          style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '14px 0' }}
+        >
           {(
             [
               ['redness', '🔴 Покраснение'],
@@ -505,9 +522,7 @@ const InjectionEditor: React.FC<{
               ['fever', '🌡 Температура'],
             ] as const
           ).map(([key, text]) => (
-            <label key={key} style={{ fontSize: 13 }}>
-              <input type="checkbox" checked={!!draft[key]} onChange={(e) => set(key, e.target.checked)} /> {text}
-            </label>
+            <BoolChip key={key} checked={!!draft[key]} onChange={(v) => set(key, v)} label={text} color={ACCENT} />
           ))}
         </div>
         {compatIssues.length > 0 && (
@@ -551,7 +566,7 @@ const InjectionEditor: React.FC<{
                 color: colors.primary,
                 opacity: overVolume ? 0.45 : 1,
               }}
-              onClick={saveAndMore}
+              onClick={() => void saveAndMore()}
               disabled={!draft.date || !draft.substance.trim() || !draft.dose.trim() || overVolume}
               title={overVolume ? `Объём превышает максимум ${advice?.maxVolumeMl} мл для зоны` : undefined}
             >
@@ -570,7 +585,7 @@ const InjectionEditor: React.FC<{
               gap: 6,
               justifyContent: 'center',
             }}
-            onClick={save}
+            onClick={() => void save()}
             disabled={!draft.date || !draft.substance.trim() || !draft.dose.trim() || overVolume}
             title={
               overVolume ? `Объём превышает максимум ${advice?.maxVolumeMl} мл для зоны — уменьшите объём` : undefined
@@ -650,30 +665,22 @@ const ScheduleItemEditor: React.FC<{
           />
         </Field>
         <Field label="Зона">
-          <select
+          <CardioSelectSheet
+            ariaLabel="Зона в расписании"
             value={item.zone || 'glute_dorsal'}
-            onChange={(e) => setItem((c) => ({ ...c, zone: e.target.value }))}
-            style={selectStyle}
-          >
-            {INJECTION_ZONES.map((z) => (
-              <option key={z.id} value={z.id}>
-                {z.label}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => setItem((c) => ({ ...c, zone: v }))}
+            options={INJECTION_ZONES.map((z) => ({ value: z.id, label: z.label }))}
+            width={220}
+          />
         </Field>
         <Field label="Техника">
-          <select
+          <CardioSelectSheet
+            ariaLabel="Техника в расписании"
             value={item.technique || 'im'}
-            onChange={(e) => setItem((c) => ({ ...c, technique: e.target.value }))}
-            style={selectStyle}
-          >
-            {TECHNIQUES.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => setItem((c) => ({ ...c, technique: v }))}
+            options={TECHNIQUES.map((t) => ({ value: t.id, label: t.label }))}
+            width={220}
+          />
         </Field>
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
@@ -727,7 +734,8 @@ const ScheduleItemEditor: React.FC<{
   );
 };
 
-export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataChange }) => {
+const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataChange }) => {
+  const { confirm } = useConfirmDialog();
   const [entries, setEntries] = useState<InjectionEntry[]>([]);
   const [mode, setMode] = useState<ViewMode>('journal');
   const [editor, setEditor] = useState<{ open: boolean; entry?: InjectionEntry }>({ open: false });
@@ -749,6 +757,13 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
   });
   const [adviceSubstance, setAdviceSubstance] = useState('');
   const chartRef = useRef<SVGSVGElement>(null);
+
+  // АПК: системная «назад» закрывает верхний слой (редактор/расписание), а не дневник.
+  useAndroidBackHandler(open && editor.open, () => {
+    setEditor({ open: false });
+    setRepeatDraft(null);
+  });
+  useAndroidBackHandler(open && scheduleEditor.open, () => setScheduleEditor({ open: false }));
 
   const today = todayLocalStr();
 
@@ -796,14 +811,8 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
   );
   const adherence = useMemo(() => computeScheduleAdherence(entries, schedule), [entries, schedule]);
 
-  const localDateDaysAgo = (days: number): string => {
-    const d = new Date();
-    d.setDate(d.getDate() - days);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
-
   const visible = useMemo(() => {
-    const cutoff = range === 'all' ? '' : localDateDaysAgo(Number(range));
+    const cutoff = range === 'all' ? '' : localIsoDateOffset(-Number(range));
     const search = query.trim().toLowerCase();
     return entries
       .filter(
@@ -844,26 +853,71 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
     if (page > pages) setPage(pages);
   }, [page, pages]);
 
+  const toastSaveFailed = () =>
+    toastStore.error('⚠ Не удалось сохранить дневник инъекций: недостаточно места на устройстве');
+  /** Применяет только уже подтверждённую запись (state/undo не трогаем до неё). */
   const commit = (next: InjectionEntry[], previous = entries) => {
     setEntries(next);
     setUndo(previous);
     onDataChange?.();
   };
-  const save = (draft: Draft, id?: string) => commit(id ? updateInjection(id, draft) : addInjection(draft));
+  const save = (draft: Draft, id?: string): boolean => {
+    const next = id ? updateInjectionChecked(id, draft) : addInjectionChecked(draft);
+    if (!next) {
+      toastSaveFailed();
+      return false;
+    }
+    commit(next);
+    toastStore.success(id ? '✏️ Инъекция обновлена' : '💉 Инъекция записана');
+    return true;
+  };
   const remove = (entry: InjectionEntry) => {
-    if (window.confirm(`Удалить запись от ${entry.date}?`)) commit(deleteInjection(entry.id));
+    void confirm({
+      title: 'Удалить запись инъекции?',
+      message: `Удалить запись от ${entry.date}?`,
+      confirmLabel: 'Удалить',
+      danger: true,
+    }).then((ok) => {
+      if (!ok) return;
+      const next = deleteInjectionChecked(entry.id);
+      if (!next) {
+        toastSaveFailed();
+        return;
+      }
+      commit(next);
+      toastStore.success('🗑 Запись удалена');
+    });
   };
   const clear = () => {
-    if (!entries.length || !window.confirm('Удалить весь журнал инъекций?')) return;
-    const previous = entries;
-    clearInjectionDiary();
-    commit([], previous);
+    if (!entries.length) return;
+    void confirm({
+      title: 'Удалить весь журнал инъекций?',
+      message: 'Все записи инъекций будут удалены. Действие можно отменить кнопкой «↩».',
+      confirmLabel: 'Удалить',
+      danger: true,
+    }).then((ok) => {
+      if (!ok) return;
+      const previous = entries;
+      const next = clearInjectionDiaryChecked();
+      if (!next) {
+        toastSaveFailed();
+        return;
+      }
+      commit(next, previous);
+      toastStore.success('🗑 Журнал очищен (можно отменить)');
+    });
   };
   const restore = () => {
     if (!undo) return;
-    setEntries(replaceInjectionDiary(undo));
+    const restored = replaceInjectionDiaryChecked(undo);
+    if (!restored) {
+      toastStore.error('⚠ Не удалось отменить изменение: недостаточно места на устройстве');
+      return;
+    }
+    setEntries(restored);
     setUndo(null);
     onDataChange?.();
+    toastStore.info('↩ Изменение отменено');
   };
 
   const exportCsv = () => {
@@ -909,20 +963,31 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
         .join(','),
     );
     // АПК: <a download> в WebView не сохраняет — Documents + Share (BOM внутри строки).
-    void import('../../../../../core/apk-share').then(({ saveTextFileApk }) =>
-      saveTextFileApk(
-        `injection-diary-${todayLocalStr()}.csv`,
-        `\ufeff${head.map(cell).join(',')}\n${body.join('\n')}`,
-        'text/csv;charset=utf-8',
-      ),
-    );
+    void import('../../../../../core/apk-share')
+      .then(({ saveTextFileApk }) =>
+        saveTextFileApk(
+          `injection-diary-${todayLocalStr()}.csv`,
+          `\ufeff${head.map(cell).join(',')}\n${body.join('\n')}`,
+          'text/csv;charset=utf-8',
+        ),
+      )
+      .then((r) => {
+        if (r === 'failed') toastStore.error('⚠ CSV не сохранён');
+        else toastStore.success('📥 CSV сохранён');
+      })
+      .catch(() => toastStore.error('⚠ CSV не сохранён'));
   };
   const print = () => {
     const html = `<html><head><title>Дневник инъекций</title><style>body{font:12px Arial;color:#111}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:5px}h1{color:#111}</style></head><body><h1>Дневник инъекций</h1><p>Всего: ${stats.totalInjections}; средняя боль: ${stats.avgPain ?? '—'}; PIP: ${stats.avgPip ?? '—'}</p><table><tr><th>Дата</th><th>Препарат</th><th>Доза</th><th>Зона</th><th>PIP</th><th>Боль</th><th>Осложнения</th></tr>${entries.map((entry) => `<tr><td>${escapeHtml(entry.date)}</td><td>${escapeHtml(entry.substance)}</td><td>${escapeHtml(entry.dose)}</td><td>${escapeHtml(zoneLabel(entry.zone))}</td><td>${entry.pipLevel}/10</td><td>${entry.painLevel}/10</td><td>${escapeHtml([entry.redness && 'краснота', entry.lump && 'уплотнение', entry.bruise && 'гематома', entry.fever && 'температура'].filter(Boolean).join(', ') || '—')}</td></tr>`).join('')}</table></body></html>`;
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
-    void import('../../../../../core/apk-share').then(({ printHtmlApk }) =>
-      printHtmlApk(html, `injection-diary-${todayLocalStr()}.html`),
-    );
+    void import('../../../../../core/apk-share')
+      .then(({ printHtmlApk }) => printHtmlApk(html, `injection-diary-${todayLocalStr()}.html`))
+      .then((r) => {
+        if (r === 'failed') toastStore.error('⚠ Печать недоступна');
+        else if (isNativeApp()) toastStore.success('💾 HTML-отчёт сохранён');
+        else toastStore.success('🖨 Отчёт открыт для печати');
+      })
+      .catch(() => toastStore.error('⚠ Печать недоступна'));
   };
   const exportChart = (png = false) => {
     const svg = chartRef.current;
@@ -930,9 +995,15 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
     const data = new XMLSerializer().serializeToString(svg);
     // АПК: <a download> в WebView не сохраняет — через общий слой выдачи.
     if (!png) {
-      void import('../../../../../core/apk-share').then(({ saveTextFileApk }) =>
-        saveTextFileApk(`injection-pain-${todayLocalStr()}.svg`, data, 'image/svg+xml;charset=utf-8'),
-      );
+      void import('../../../../../core/apk-share')
+        .then(({ saveTextFileApk }) =>
+          saveTextFileApk(`injection-pain-${todayLocalStr()}.svg`, data, 'image/svg+xml;charset=utf-8'),
+        )
+        .then((r) => {
+          if (r === 'failed') toastStore.error('⚠ График SVG не сохранён');
+          else toastStore.success('📈 График SVG сохранён');
+        })
+        .catch(() => toastStore.error('⚠ График SVG не сохранён'));
       return;
     }
     const url = URL.createObjectURL(new Blob([data], { type: 'image/svg+xml' }));
@@ -945,9 +1016,13 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
       URL.revokeObjectURL(url);
       canvas.toBlob((pngBlob) => {
         if (!pngBlob) return;
-        void import('../../../../../core/apk-share').then(({ saveBlobApk }) =>
-          saveBlobApk(`injection-pain-${todayLocalStr()}.png`, pngBlob),
-        );
+        void import('../../../../../core/apk-share')
+          .then(({ saveBlobApk }) => saveBlobApk(`injection-pain-${todayLocalStr()}.png`, pngBlob))
+          .then((r) => {
+            if (r === 'failed') toastStore.error('⚠ График PNG не сохранён');
+            else toastStore.success('🖼 График PNG сохранён');
+          })
+          .catch(() => toastStore.error('⚠ График PNG не сохранён'));
       }, 'image/png');
     };
     image.onerror = () => URL.revokeObjectURL(url);
@@ -1030,7 +1105,7 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
         onUndo={restore}
         exportActions={[
           { label: '📥 CSV-файл', onClick: exportCsv },
-          { label: '🖨 Печать / PDF', onClick: print },
+          { label: isNativeApp() ? '🖨 Печать / HTML' : '🖨 Печать / PDF', onClick: print },
           { label: '📈 График SVG', onClick: exportChart },
           { label: '🖼 График PNG', onClick: () => exportChart(true) },
           { label: '🗑 Очистить дневник', onClick: clear, danger: true },
@@ -1131,7 +1206,8 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                     setPage(1);
                   }}
                   placeholder="Поиск: препарат, зона, дата, заметка"
-                  style={{ ...inputStyle, flex: 1, fontSize: 16, minHeight: 44, paddingRight: query ? 38 : undefined }}
+                  aria-label="Поиск по журналу инъекций"
+                  style={{ ...inputStyle, flex: 1, fontSize: 16, minHeight: 44, paddingRight: query ? 48 : undefined }}
                 />
                 {query && (
                   <button
@@ -1142,16 +1218,16 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                     aria-label="Очистить поиск"
                     style={{
                       position: 'absolute',
-                      right: 7,
+                      right: 2,
                       background: 'rgba(255,255,255,0.08)',
                       border: '1px solid rgba(255,255,255,0.12)',
                       borderRadius: 10,
                       color: colors.textMuted,
                       cursor: 'pointer',
-                      width: 30,
-                      height: 30,
-                      minWidth: 30,
-                      minHeight: 30,
+                      width: 44,
+                      height: 44,
+                      minWidth: 44,
+                      minHeight: 44,
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -1178,33 +1254,37 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                   {value === 'all' ? 'Все' : `${value} дней`}
                 </button>
               ))}
-              <select
+              <CardioSelectSheet
+                ariaLabel="Сортировка журнала"
                 value={sortKey}
-                onChange={(e) => setSortKey(e.target.value as SortKey)}
-                style={{ ...selectStyle, width: 145 }}
-              >
-                <option value="date">Дата</option>
-                <option value="substance">Препарат</option>
-                <option value="dose">Доза</option>
-                <option value="pain">Боль</option>
-                <option value="pip">PIP</option>
-                <option value="volume">Объём</option>
-              </select>
+                onChange={(v) => setSortKey(v as SortKey)}
+                options={[
+                  { value: 'date', label: 'Дата' },
+                  { value: 'substance', label: 'Препарат' },
+                  { value: 'dose', label: 'Доза' },
+                  { value: 'pain', label: 'Боль' },
+                  { value: 'pip', label: 'PIP' },
+                  { value: 'volume', label: 'Объём' },
+                ]}
+                width={145}
+              />
               <button style={button} onClick={() => setSortDesc((value) => !value)}>
                 ↕ {sortDesc ? 'убыв.' : 'возр.'}
               </button>
-              <select
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
+              <CardioSelectSheet
+                ariaLabel="Записей на странице"
+                value={String(pageSize)}
+                onChange={(v) => {
+                  setPageSize(Number(v));
                   setPage(1);
                 }}
-                style={{ ...selectStyle, width: 90 }}
-              >
-                <option value="10">10 / стр</option>
-                <option value="25">25 / стр</option>
-                <option value="50">50 / стр</option>
-              </select>
+                options={[
+                  { value: '10', label: '10 / стр' },
+                  { value: '25', label: '25 / стр' },
+                  { value: '50', label: '50 / стр' },
+                ]}
+                width={120}
+              />
             </div>
             <div style={{ overflowX: 'auto', marginTop: 12 }}>
               <table className="inj-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
@@ -1286,12 +1366,14 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                         <button
                           style={{ ...button, minHeight: 44, minWidth: 44, padding: '8px 10px' }}
                           onClick={() => setEditor({ open: true, entry })}
+                          aria-label={`Редактировать запись от ${entry.date}`}
                         >
                           ✎
                         </button>{' '}
                         <button
                           style={{ ...dangerButton, minHeight: 44, minWidth: 44, padding: '8px 10px' }}
                           onClick={() => remove(entry)}
+                          aria-label={`Удалить запись от ${entry.date}`}
                         >
                           🗑
                         </button>
@@ -1388,14 +1470,16 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
             <div style={{ ...card, marginTop: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <h3 style={{ margin: 0 }}>💊 Суммарные дозы</h3>
-                <select
-                  value={doseRangeDays}
-                  onChange={(e) => setDoseRangeDays(Number(e.target.value))}
-                  style={{ ...selectStyle, width: 110, fontSize: 12 }}
-                >
-                  <option value="7">7 дней</option>
-                  <option value="30">30 дней</option>
-                </select>
+                <CardioSelectSheet
+                  ariaLabel="Период суммарных доз"
+                  value={String(doseRangeDays)}
+                  onChange={(v) => setDoseRangeDays(Number(v))}
+                  options={[
+                    { value: '7', label: '7 дней' },
+                    { value: '30', label: '30 дней' },
+                  ]}
+                  width={110}
+                />
               </div>
               {doseSummary.length > 0 ? (
                 <div style={{ marginTop: 8 }}>
@@ -1432,15 +1516,17 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
               <div style={{ ...card, marginTop: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <h3 style={{ margin: 0 }}>📈 Тренд PIP</h3>
-                  <select
-                    value={trendDays}
-                    onChange={(e) => setTrendDays(Number(e.target.value))}
-                    style={{ ...selectStyle, width: 100, fontSize: 12 }}
-                  >
-                    <option value="7">7 дней</option>
-                    <option value="14">14 дней</option>
-                    <option value="30">30 дней</option>
-                  </select>
+                  <CardioSelectSheet
+                    ariaLabel="Период тренда PIP"
+                    value={String(trendDays)}
+                    onChange={(v) => setTrendDays(Number(v))}
+                    options={[
+                      { value: '7', label: '7 дней' },
+                      { value: '14', label: '14 дней' },
+                      { value: '30', label: '30 дней' },
+                    ]}
+                    width={110}
+                  />
                   <span
                     style={{
                       fontSize: 12,
@@ -1889,9 +1975,21 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                           borderColor: 'rgba(239,68,68,0.35)',
                         }}
                         onClick={() => {
-                          if (window.confirm(`Удалить пункт расписания «${row.item.substance}»?`)) {
-                            setSchedule(removeScheduleItem(row.item.id));
-                          }
+                          void confirm({
+                            title: 'Удалить пункт расписания?',
+                            message: `Удалить пункт расписания «${row.item.substance}»?`,
+                            confirmLabel: 'Удалить',
+                            danger: true,
+                          }).then((ok) => {
+                            if (!ok) return;
+                            const next = removeScheduleItemChecked(row.item.id);
+                            if (!next) {
+                              toastSaveFailed();
+                              return;
+                            }
+                            setSchedule(next);
+                            toastStore.success('🗑 Пункт расписания удалён');
+                          });
                         }}
                         aria-label="Удалить пункт расписания"
                       >
@@ -1912,18 +2010,19 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                 initial={scheduleEditor.item}
                 onClose={() => setScheduleEditor({ open: false })}
                 onSave={(item) => {
-                  if (item.id) {
-                    setSchedule(updateScheduleItem(item.id, item));
-                  } else {
-                    setSchedule(addScheduleItem(item));
+                  const next = item.id ? updateScheduleItemChecked(item.id, item) : addScheduleItemChecked(item);
+                  if (!next) {
+                    toastSaveFailed();
+                    return;
                   }
+                  setSchedule(next);
                   setScheduleEditor({ open: false });
+                  toastStore.success('✅ Пункт расписания сохранён');
                 }}
               />
             )}
           </section>
         )}
-
 
         <section
           style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 12, marginTop: 12 }}
@@ -1975,17 +2074,13 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
             <h3 style={{ margin: '0 0 8px' }}>💉 Техника инъекций</h3>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8, alignItems: 'center' }}>
               <span style={{ fontSize: 12, color: colors.textMuted }}>Зона:</span>
-              <select
+              <CardioSelectSheet
+                ariaLabel="Зона для техники"
                 value={selectedZone}
-                onChange={(e) => setSelectedZone(e.target.value)}
-                style={{ ...selectStyle, width: 220, fontSize: 12 }}
-              >
-                {INJECTION_ZONES.map((z) => (
-                  <option key={z.id} value={z.id}>
-                    {zoneLabel(z.id)}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => setSelectedZone(v)}
+                options={INJECTION_ZONES.map((z) => ({ value: z.id, label: zoneLabel(z.id) }))}
+                width={220}
+              />
             </div>
             {zoneAdvice && (
               <div
@@ -2079,17 +2174,13 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2, flexWrap: 'wrap' }}>
                   <div style={{ fontSize: 12, fontWeight: 700, color: colors.blue }}>Рекомендации для препарата</div>
-                  <select
+                  <CardioSelectSheet
+                    ariaLabel="Препарат для рекомендаций"
                     value={adviceSubstance}
-                    onChange={(e) => setAdviceSubstance(e.target.value)}
-                    style={{ ...selectStyle, width: '100%', fontSize: 12, flex: '1 1 200px' }}
-                  >
-                    {uniqueSubstances.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(v) => setAdviceSubstance(v)}
+                    options={uniqueSubstances.map((s) => ({ value: s, label: s }))}
+                    width={240}
+                  />
                 </div>
                 <div style={{ fontSize: 12, color: colors.text }}>
                   <b>Техника:</b> {substanceAdvice.technique}
@@ -2165,13 +2256,12 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
           setRepeatDraft(null);
         }}
         onSave={(draft) => {
-          save(draft, editor.entry?.id);
+          if (!save(draft, editor.entry?.id)) return false;
           setEditor({ open: false });
           setRepeatDraft(null);
+          return true;
         }}
-        onSaveMore={(draft) => {
-          save(draft, editor.entry?.id);
-        }}
+        onSaveMore={(draft) => save(draft, editor.entry?.id)}
       />
       <style>{`
         @media (max-width: 640px) {
@@ -2188,3 +2278,10 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
     </div>
   );
 };
+
+/** Дневник инъекций с app-style подтверждениями (АПК: не window.confirm). */
+export const InjectionDiary: React.FC<DiaryWindowProps> = (props) => (
+  <ConfirmDialogProvider>
+    <InjectionDiaryInner {...props} />
+  </ConfirmDialogProvider>
+);

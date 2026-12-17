@@ -3,11 +3,12 @@
  * Встроенные дневники (в Профиле) с кнопками добавления записей + быстрый доступ
  * к дневникам в других блоках (открывает конкретный дневник/отчёт).
  */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { getWeightLog, saveWeightLog, WEIGHT_LOG_KEY } from '../../../engines/profile-store';
 import type { WeightPhotoRecord } from '../../../engines/weight-photo-store';
 import { readDiaryEntries, saveDiaryEntries } from '../../../engines/diary-storage';
 import { useProfileRefresh } from '../../../core/profile-manager';
+import { toastStore } from '../../../core/toast';
 import { AccordionSection, colors } from './ui';
 import {
   dailyCompletion,
@@ -28,7 +29,12 @@ import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { localIsoDate } from '../../../core/local-date';
 import { DiaryCard } from './diary-ui';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
-import { SleepDiary } from './diaries/SleepDiary/SleepDiary';
+import {
+  SleepDiary,
+  saveSleepEntries,
+  SLEEP_DIARY_CAP,
+  SLEEP_DIARY_ARCHIVE_KEY,
+} from './diaries/SleepDiary/SleepDiary';
 import { BPDiary } from './diaries/BPDiary/BPDiary';
 import { WeightDiary } from './diaries/WeightDiary/WeightDiary';
 import { InjectionDiary } from './diaries/InjectionDiary/InjectionDiary';
@@ -59,13 +65,14 @@ import {
   type UndoAction,
   AddWeightModal,
 } from './diary-modals';
+import { getUnifiedHealthEntries, type UnifiedHealthEntry } from '../../../engines/health-diary.engine';
 import {
-  getUnifiedHealthEntries,
-  saveUnifiedHealthEntries,
-  type UnifiedHealthEntry,
-} from '../../../engines/health-diary.engine';
-import { commitBpEntries, getBpEntries, generateEntryId, type BPEntry as CoreBPEntry } from '../../../core/bp-hr-data';
-import { loadCardioLog, replaceCardioLog, type CardioLogEntry } from '../../../engines/lms/cardio-diary.engine';
+  commitBpEntriesChecked,
+  getBpEntries,
+  generateEntryId,
+  type BPEntry as CoreBPEntry,
+} from '../../../core/bp-hr-data';
+import { loadCardioLog } from '../../../engines/lms/cardio-diary.engine';
 import { type WeightEntry } from '../../../engines/profile-store';
 
 /** Карта deep-link `initialView` → открытый дневник. Неизвестное значение → список. */
@@ -180,6 +187,10 @@ interface BuiltInDiaryRow {
 function loadDiary<T>(key: string): T[] {
   return readDiaryEntries<T>(key);
 }
+function toastSaveFailed(): void {
+  toastStore.error('⚠ Не удалось сохранить запись: недостаточно места на устройстве');
+}
+
 function saveDiary<T>(key: string, data: T[], silent = false): boolean {
   let ok: unknown = false;
   try {
@@ -188,23 +199,87 @@ function saveDiary<T>(key: string, data: T[], silent = false): boolean {
     ok = false;
   }
   if (ok === false) {
-    if (!silent) {
-      try {
-        (window as any).showToast?.('⚠ Не удалось сохранить запись: недостаточно места на устройстве');
-      } catch {
-        /* ignore */
-      }
-    }
+    if (!silent) toastSaveFailed();
     return false;
   }
   return true;
 }
 
 function toastWeightSaveError(): void {
+  toastStore.error('⚠ Не удалось сохранить вес: недостаточно места на устройстве');
+}
+
+const CARDIO_KEY = 'he_cardio_sessions';
+const DAILY_METRICS_KEY = 'he_daily_metrics';
+const WEIGHT_ARCHIVE_KEY = 'he_weight_log_archive';
+const BP_ALERTS_KEY = 'he_bp_alerts_dismissed';
+const REPORT_NOTES_KEY = 'he_comprehensive_report_notes';
+
+/** Запись JSON-значения в localStorage с честным результатом (без silent catch). */
+function writeJson(key: string, value: unknown): boolean {
   try {
-    (window as any).showToast?.('⚠ Не удалось сохранить вес: недостаточно места на устройстве');
+    const json = JSON.stringify(value);
+    localStorage.setItem(key, json);
+    return localStorage.getItem(key) === json;
   } catch {
-    /* ignore */
+    return false;
+  }
+}
+
+/** Core BPEntry → локальная UI-форма записи АД (pulse = hr для совместимости). */
+function coreBpToUi(entry: CoreBPEntry): BPEntry {
+  return {
+    id: entry.id,
+    date: entry.date,
+    timestamp: entry.timestamp,
+    systolic: entry.systolic,
+    diastolic: entry.diastolic,
+    hr: entry.hr,
+    pulse: entry.hr,
+    timeOfDay: entry.timeOfDay,
+    arm: entry.arm,
+    position: entry.position,
+    symptoms: entry.symptoms,
+    medicationTaken: entry.medicationTaken,
+    notes: entry.notes,
+  };
+}
+
+function snapshotKeys(keys: string[]): Record<string, string | null> {
+  const snap: Record<string, string | null> = {};
+  for (const k of keys) {
+    try {
+      snap[k] = localStorage.getItem(k);
+    } catch {
+      snap[k] = null;
+    }
+  }
+  return snap;
+}
+
+function restoreKeys(snap: Record<string, string | null>): void {
+  for (const [k, v] of Object.entries(snap)) {
+    try {
+      if (v === null) localStorage.removeItem(k);
+      else localStorage.setItem(k, v);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+/** Единый дневник здоровья: DESC, кап 365 — как в health-diary.engine, но с честным false при quota. */
+function persistHealthEntries(entries: UnifiedHealthEntry[]): boolean {
+  const ordered = [...entries]
+    .filter((e) => e && typeof e.date === 'string')
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 365);
+  const json = JSON.stringify(ordered);
+  try {
+    localStorage.setItem(HEALTH_DIARY_KEY, json);
+    return localStorage.getItem(HEALTH_DIARY_KEY) === json;
+  } catch {
+    return false;
   }
 }
 
@@ -252,8 +327,10 @@ const Snackbar: React.FC<{ action: UndoAction | null; onUndo: () => void; onDism
       style={{
         position: 'fixed',
         left: 12,
-        right: 12,
-        bottom: 80,
+        // Правый отступ под FAB (56px + 16px) и safe-area, чтобы плашка undo не перекрывалась.
+        right: 'calc(12px + max(env(safe-area-inset-right, 0px), var(--tg-safe-right, 0px)) + 64px)',
+        bottom:
+          'calc(var(--nav-height, 68px) + max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom, 0px)) + 14px)',
         zIndex: 1100,
         maxWidth: 480,
         margin: '0 auto',
@@ -511,6 +588,7 @@ export const ProfileDiariesTab: React.FC<{
   initialView?: string;
 }> = ({ onNavigate, initialView }) => {
   useProfileRefresh();
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const [activeDiary, setActiveDiary] = useState<DiaryKey | null>(() => resolveInitialDiaryView(initialView));
 
   useEffect(() => {
@@ -539,6 +617,17 @@ export const ProfileDiariesTab: React.FC<{
   const [searchQuery, setSearchQuery] = useState('');
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [undoQueue, setUndoQueue] = useState<UndoAction[]>([]);
+  /** Двухшаговое подтверждение сброса дневников (без нативного confirm). */
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  /** Подтверждение импорта: файл провалидирован, ждём явного выбора merge/replace. */
+  const [pendingImport, setPendingImport] = useState<{
+    fileName: string;
+    diaries: Record<string, unknown[]>;
+    reportNotes?: string;
+    goals?: Record<string, unknown>;
+  } | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importBusy, setImportBusy] = useState(false);
   /** Поколение операций с фото/дневниками: undo-восстановление фото
    *  прерывается, если после него начался новый сброс или новое undo. */
   const resetPhotoGeneration = React.useRef(0);
@@ -667,6 +756,55 @@ export const ProfileDiariesTab: React.FC<{
     return true;
   };
 
+  /** Честная запись АД: checked-вариант не врёт при quota и оставляет старые данные целыми. */
+  const writeBpEntries = (entries: CoreBPEntry[]): CoreBPEntry[] | null => {
+    const ordered = commitBpEntriesChecked(entries);
+    if (!ordered) {
+      toastSaveFailed();
+      return null;
+    }
+    return ordered;
+  };
+
+  const persistCardio = (entries: unknown[]): boolean => {
+    if (!writeJson(CARDIO_KEY, entries)) {
+      toastSaveFailed();
+      return false;
+    }
+    return true;
+  };
+
+  /** Атомарная запись здоровья + связанных дневников с откатом при сбое. */
+  const writeHealthSet = (next: {
+    unified: UnifiedHealthEntry[];
+    pain?: PainEntry[];
+    neuro?: NeuroEntry[];
+    acne?: AcneEntry[];
+    hemato?: HematoEntry[];
+    symptoms?: SymptomEntry[];
+  }): boolean => {
+    const rawSnap = snapshotKeys([
+      HEALTH_DIARY_KEY,
+      PAIN_DIARY_KEY,
+      NEURO_DIARY_KEY,
+      ACNE_DIARY_KEY,
+      HEMATO_DIARY_KEY,
+      SYMPTOMS_DIARY_KEY,
+    ]);
+    let ok = persistHealthEntries(next.unified);
+    if (ok && next.pain) ok = saveDiary(PAIN_DIARY_KEY, next.pain, true);
+    if (ok && next.neuro) ok = saveDiary(NEURO_DIARY_KEY, next.neuro, true);
+    if (ok && next.acne) ok = saveDiary(ACNE_DIARY_KEY, next.acne, true);
+    if (ok && next.hemato) ok = saveDiary(HEMATO_DIARY_KEY, next.hemato, true);
+    if (ok && next.symptoms) ok = saveDiary(SYMPTOMS_DIARY_KEY, next.symptoms, true);
+    if (!ok) {
+      restoreKeys(rawSnap);
+      toastSaveFailed();
+      return false;
+    }
+    return true;
+  };
+
   const setAddXxxOpenForKey = (key: DiaryKey) => {
     if (key === 'sleep') setAddSleepOpen(true);
     else if (key === 'bp') setAddBPOpen(true);
@@ -704,11 +842,13 @@ export const ProfileDiariesTab: React.FC<{
   });
   const importInputRef = React.useRef<HTMLInputElement | null>(null);
 
-  const saveGoals = (next: DiaryGoals) => {
+  /** Сохранить цели честно: состояние меняется только после успешной записи. */
+  const saveGoals = (next: DiaryGoals): boolean => {
+    if (!writeJson(GOALS_KEY, next)) {
+      toastStore.error('⚠ Не удалось сохранить цели: недостаточно места на устройстве');
+      return false;
+    }
     setGoals(next);
-    try {
-      localStorage.setItem(GOALS_KEY, JSON.stringify(next));
-    } catch {}
     // Двусторонняя синхронизация sleepHours ↔ he_sleep_goals.targetHours
     try {
       const sleepRaw = JSON.parse(localStorage.getItem('he_sleep_goals') || '{}');
@@ -716,6 +856,7 @@ export const ProfileDiariesTab: React.FC<{
         localStorage.setItem('he_sleep_goals', JSON.stringify({ ...sleepRaw, targetHours: next.sleepHours }));
       }
     } catch {}
+    return true;
   };
 
   const refresh = () => {
@@ -731,23 +872,7 @@ export const ProfileDiariesTab: React.FC<{
       setSleepEntries(loadDiary<SleepEntry>(SLEEP_DIARY_KEY));
     } catch {}
     try {
-      setBpEntries(
-        getBpEntries().map((entry): BPEntry => ({
-          id: entry.id,
-          date: entry.date,
-          timestamp: entry.timestamp,
-          systolic: entry.systolic,
-          diastolic: entry.diastolic,
-          hr: entry.hr,
-          pulse: entry.hr,
-          timeOfDay: entry.timeOfDay,
-          arm: entry.arm,
-          position: entry.position,
-          symptoms: entry.symptoms,
-          medicationTaken: entry.medicationTaken,
-          notes: entry.notes,
-        })),
-      );
+      setBpEntries(getBpEntries().map(coreBpToUi));
     } catch {}
     try {
       setInjectionEntries(loadDiary<InjectionEntry>(INJECTION_DIARY_KEY));
@@ -855,6 +980,22 @@ export const ProfileDiariesTab: React.FC<{
     if (Object.keys(sleepGoals).length === 0 && goals.sleepHours > 0) {
       sleepGoals = { targetHours: goals.sleepHours };
     }
+    // Кардио экспортируем целиком из хранилища (без молчаливого капа 500).
+    const cardioForExport = (() => {
+      try {
+        const raw = JSON.parse(localStorage.getItem(CARDIO_KEY) || 'null');
+        return Array.isArray(raw) ? raw : cardioLog;
+      } catch {
+        return cardioLog;
+      }
+    })();
+    const reportNotes = (() => {
+      try {
+        return localStorage.getItem(REPORT_NOTES_KEY) || '';
+      } catch {
+        return '';
+      }
+    })();
     const payload: Record<string, any> = {
       version: 1,
       exportedAt: new Date().toISOString(),
@@ -870,18 +1011,21 @@ export const ProfileDiariesTab: React.FC<{
         [ACNE_DIARY_KEY]: acneEntries,
         [HEMATO_DIARY_KEY]: hematoEntries,
         [WEIGHT_LOG_KEY]: weights,
-        he_cardio_sessions: cardioLog,
+        [CARDIO_KEY]: cardioForExport,
         he_injection_schedule: loadDiary<any>('he_injection_schedule'),
         he_sleep_goals: sleepGoals,
+        [DAILY_METRICS_KEY]: loadDiary<any>(DAILY_METRICS_KEY),
+        [WEIGHT_ARCHIVE_KEY]: loadDiary<any>(WEIGHT_ARCHIVE_KEY),
+        [SLEEP_DIARY_ARCHIVE_KEY]: loadDiary<any>(SLEEP_DIARY_ARCHIVE_KEY),
+        [BP_ALERTS_KEY]: loadDiary<string>(BP_ALERTS_KEY),
+        [REPORT_NOTES_KEY]: reportNotes,
       },
     };
     const json = JSON.stringify(payload, null, 2);
     // АПК: <a download> в WebView не сохраняет — Documents + Share.
     const outcome = await saveTextFileApk(`diaries-${localIsoDate()}.json`, json, 'application/json;charset=utf-8');
-    const showToast = (window as any).showToast;
-    if (typeof showToast !== 'function') return;
-    if (outcome === 'failed') showToast('⚠ Не удалось экспортировать дневники в JSON');
-    else showToast(`${shareOutcomeLabel(outcome)} · 📦 Все дневники экспортированы в JSON`);
+    if (outcome === 'failed') toastStore.error('⚠ Не удалось экспортировать дневники в JSON');
+    else toastStore.success(`${shareOutcomeLabel(outcome)} · 📦 Все дневники экспортированы в JSON`);
   };
 
   const exportAllDiariesPdf = () => {
@@ -900,7 +1044,13 @@ export const ProfileDiariesTab: React.FC<{
   /** Валидация структуры импортируемых дневников — защита от битых данных. */
   const validateDiaryImport = (
     data: unknown,
-  ): { valid: boolean; diaries: Record<string, unknown[]>; goals?: Record<string, unknown>; error?: string } => {
+  ): {
+    valid: boolean;
+    diaries: Record<string, unknown[]>;
+    reportNotes?: string;
+    goals?: Record<string, unknown>;
+    error?: string;
+  } => {
     if (!data || typeof data !== 'object') return { valid: false, diaries: {}, error: 'Корень не объект' };
     const d = data as Record<string, unknown>;
     if (!d.diaries || typeof d.diaries !== 'object')
@@ -918,8 +1068,12 @@ export const ProfileDiariesTab: React.FC<{
       ACNE_DIARY_KEY,
       HEMATO_DIARY_KEY,
       WEIGHT_LOG_KEY,
-      'he_cardio_sessions',
+      CARDIO_KEY,
       'he_injection_schedule',
+      DAILY_METRICS_KEY,
+      WEIGHT_ARCHIVE_KEY,
+      SLEEP_DIARY_ARCHIVE_KEY,
+      BP_ALERTS_KEY,
     ];
     for (const key of arrayKeys) {
       const val = diaries[key];
@@ -927,6 +1081,12 @@ export const ProfileDiariesTab: React.FC<{
         if (!Array.isArray(val)) return { valid: false, diaries: {}, error: `Поле ${key} должно быть массивом` };
         validated[key] = val;
       }
+    }
+    let reportNotes: string | undefined;
+    if (diaries[REPORT_NOTES_KEY] !== undefined && diaries[REPORT_NOTES_KEY] !== null) {
+      if (typeof diaries[REPORT_NOTES_KEY] !== 'string')
+        return { valid: false, diaries: {}, error: `${REPORT_NOTES_KEY} должен быть строкой` };
+      reportNotes = diaries[REPORT_NOTES_KEY] as string;
     }
     if (diaries['he_sleep_goals'] !== undefined && diaries['he_sleep_goals'] !== null) {
       if (typeof diaries['he_sleep_goals'] !== 'object')
@@ -938,115 +1098,175 @@ export const ProfileDiariesTab: React.FC<{
       if (typeof d.goals !== 'object') return { valid: false, diaries: {}, error: 'goals должен быть объектом' };
       goals = d.goals as Record<string, unknown>;
     }
-    return { valid: true, diaries: validated, goals };
+    return { valid: true, diaries: validated, reportNotes, goals };
   };
 
-  const importAllDiaries = (file: File) => {
+  /** Шаг 1 импорта: прочитать файл, провалидировать и показать подтверждение (без записи). */
+  const prepareImport = (file: File) => {
+    setImportError(null);
     const reader = new FileReader();
-    reader.onload = async () => {
+    reader.onload = () => {
       try {
         const raw = JSON.parse(String(reader.result || ''));
         const validation = validateDiaryImport(raw);
         if (!validation.valid) throw new Error(validation.error || 'Неверная структура');
-        const diaries = validation.diaries;
-        const importedGoals = validation.goals;
-        if (diaries[SLEEP_DIARY_KEY] && Array.isArray(diaries[SLEEP_DIARY_KEY])) {
-          saveDiary(SLEEP_DIARY_KEY, diaries[SLEEP_DIARY_KEY]);
-          setSleepEntries(diaries[SLEEP_DIARY_KEY] as SleepEntry[]);
-        }
-        if (diaries[BP_DIARY_KEY] && Array.isArray(diaries[BP_DIARY_KEY])) {
-          saveDiary(BP_DIARY_KEY, diaries[BP_DIARY_KEY]);
-          setBpEntries(diaries[BP_DIARY_KEY] as BPEntry[]);
-        }
-        if (diaries[INJECTION_DIARY_KEY] && Array.isArray(diaries[INJECTION_DIARY_KEY])) {
-          saveDiary(INJECTION_DIARY_KEY, diaries[INJECTION_DIARY_KEY]);
-          setInjectionEntries(diaries[INJECTION_DIARY_KEY] as InjectionEntry[]);
-        }
-        if (diaries[HEALTH_DIARY_KEY] && Array.isArray(diaries[HEALTH_DIARY_KEY])) {
-          saveUnifiedHealthEntries(diaries[HEALTH_DIARY_KEY] as UnifiedHealthEntry[]);
-          setHealthEntries(
-            [...(diaries[HEALTH_DIARY_KEY] as UnifiedHealthEntry[])].sort((a, b) =>
-              String(b.date).localeCompare(String(a.date)),
-            ),
-          );
-        }
-        if (diaries[SYMPTOMS_DIARY_KEY] && Array.isArray(diaries[SYMPTOMS_DIARY_KEY])) {
-          saveDiary(SYMPTOMS_DIARY_KEY, diaries[SYMPTOMS_DIARY_KEY]);
-          setSymptomEntries(diaries[SYMPTOMS_DIARY_KEY] as SymptomEntry[]);
-        }
-        if (diaries[PAIN_DIARY_KEY] && Array.isArray(diaries[PAIN_DIARY_KEY])) {
-          saveDiary(PAIN_DIARY_KEY, diaries[PAIN_DIARY_KEY]);
-          setPainEntries(diaries[PAIN_DIARY_KEY] as PainEntry[]);
-        }
-        if (diaries[NEURO_DIARY_KEY] && Array.isArray(diaries[NEURO_DIARY_KEY])) {
-          saveDiary(NEURO_DIARY_KEY, diaries[NEURO_DIARY_KEY]);
-          setNeuroEntries(diaries[NEURO_DIARY_KEY] as NeuroEntry[]);
-        }
-        if (diaries[ACNE_DIARY_KEY] && Array.isArray(diaries[ACNE_DIARY_KEY])) {
-          saveDiary(ACNE_DIARY_KEY, diaries[ACNE_DIARY_KEY]);
-          setAcneEntries(diaries[ACNE_DIARY_KEY] as AcneEntry[]);
-        }
-        if (diaries[HEMATO_DIARY_KEY] && Array.isArray(diaries[HEMATO_DIARY_KEY])) {
-          saveDiary(HEMATO_DIARY_KEY, diaries[HEMATO_DIARY_KEY]);
-          setHematoEntries(diaries[HEMATO_DIARY_KEY] as HematoEntry[]);
-        }
-        let weightImportFailed = false;
-        if (diaries[WEIGHT_LOG_KEY] && Array.isArray(diaries[WEIGHT_LOG_KEY])) {
-          const importedWeights = diaries[WEIGHT_LOG_KEY] as WeightEntry[];
-          try {
-            await saveWeightLog(importedWeights);
-            setWeights(importedWeights);
-          } catch {
-            weightImportFailed = true;
-            toastWeightSaveError();
-          }
-        }
-        if (diaries['he_cardio_sessions'] && Array.isArray(diaries['he_cardio_sessions'])) {
-          try {
-            localStorage.setItem('he_cardio_sessions', JSON.stringify(diaries['he_cardio_sessions'].slice(0, 500)));
-          } catch {}
-          setCardioLog(diaries['he_cardio_sessions'] as CardioLogEntry[]);
-        }
-        if (diaries['he_injection_schedule'] && Array.isArray(diaries['he_injection_schedule'])) {
-          try {
-            localStorage.setItem('he_injection_schedule', JSON.stringify(diaries['he_injection_schedule']));
-          } catch {}
-        }
-        if (
-          diaries['he_sleep_goals'] &&
-          Array.isArray(diaries['he_sleep_goals']) &&
-          diaries['he_sleep_goals'].length > 0
-        ) {
-          try {
-            localStorage.setItem('he_sleep_goals', JSON.stringify(diaries['he_sleep_goals'][0]));
-          } catch {}
-        }
-        if (importedGoals && typeof importedGoals === 'object') {
-          const merge = window.confirm(
-            'Объединить цели с импортированными?\n• OK = объединить (сохранить свои, добавить недостающие)\n• Отмена = полностью заменить на импортированные',
-          );
-          const pickGoal = (v: unknown): number | undefined =>
-            typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined;
-          const newGoals = merge
-            ? {
-                sleepHours: pickGoal(goals.sleepHours) ?? pickGoal(importedGoals.sleepHours) ?? 0,
-                weightKg: pickGoal(goals.weightKg) ?? pickGoal(importedGoals.weightKg) ?? 0,
-                systolicTarget: pickGoal(goals.systolicTarget) ?? pickGoal(importedGoals.systolicTarget) ?? 0,
-              }
-            : {
-                sleepHours: pickGoal(importedGoals.sleepHours) ?? 0,
-                weightKg: pickGoal(importedGoals.weightKg) ?? 0,
-                systolicTarget: pickGoal(importedGoals.systolicTarget) ?? 0,
-              };
-          saveGoals(newGoals);
-        }
-        if (!weightImportFailed && (window as any).showToast) (window as any).showToast('📥 Дневники импортированы');
+        setPendingImport({
+          fileName: file.name || 'diaries.json',
+          diaries: validation.diaries,
+          reportNotes: validation.reportNotes,
+          goals: validation.goals,
+        });
       } catch (e) {
-        if ((window as any).showToast)
-          (window as any).showToast('❌ Ошибка импорта: ' + (e instanceof Error ? e.message : 'неверный формат'));
+        const message = '❌ Ошибка импорта: ' + (e instanceof Error ? e.message : 'неверный формат');
+        setPendingImport(null);
+        setImportError(message);
+        toastStore.error(message);
       }
     };
+    reader.onerror = () => {
+      const message = '❌ Ошибка импорта: не удалось прочитать файл';
+      setPendingImport(null);
+      setImportError(message);
+      toastStore.error(message);
+    };
     reader.readAsText(file);
+  };
+
+  /** Шаг 2 импорта: подтверждённая запись с проверкой результата и откатом при сбое. */
+  const applyImport = async (mode: 'merge' | 'replace') => {
+    if (!pendingImport || importBusy) return;
+    setImportBusy(true);
+    const p = pendingImport;
+    const d = p.diaries;
+    const failures: string[] = [];
+    const rawSnap = snapshotKeys([
+      SLEEP_DIARY_KEY,
+      BP_DIARY_KEY,
+      INJECTION_DIARY_KEY,
+      HEALTH_DIARY_KEY,
+      SYMPTOMS_DIARY_KEY,
+      PAIN_DIARY_KEY,
+      NEURO_DIARY_KEY,
+      ACNE_DIARY_KEY,
+      HEMATO_DIARY_KEY,
+      WEIGHT_LOG_KEY,
+      CARDIO_KEY,
+      'he_injection_schedule',
+      'he_sleep_goals',
+      DAILY_METRICS_KEY,
+      WEIGHT_ARCHIVE_KEY,
+      SLEEP_DIARY_ARCHIVE_KEY,
+      BP_ALERTS_KEY,
+      REPORT_NOTES_KEY,
+      GOALS_KEY,
+    ]);
+    const has = (key: string) => Array.isArray(d[key]);
+    const arr = (key: string) => d[key] as unknown[];
+    // Сон и АД — через доменные лимиты (2000 + архив / 1000), без усечения экспорта до 365.
+    if (has(SLEEP_DIARY_ARCHIVE_KEY) && !writeJson(SLEEP_DIARY_ARCHIVE_KEY, arr(SLEEP_DIARY_ARCHIVE_KEY))) {
+      failures.push('архив сна');
+    }
+    if (has(SLEEP_DIARY_KEY)) {
+      const incoming = arr(SLEEP_DIARY_KEY);
+      const validCount = incoming.filter((e: any) => e && typeof e === 'object' && typeof e.date === 'string').length;
+      if (!saveSleepEntries(incoming as any, { silent: true })) {
+        failures.push('сон');
+      } else {
+        const stored = loadDiary<SleepEntry>(SLEEP_DIARY_KEY);
+        if (stored.length !== Math.min(validCount, SLEEP_DIARY_CAP)) failures.push('сон');
+      }
+    }
+    if (has(BP_DIARY_KEY)) {
+      const savedBp = commitBpEntriesChecked(arr(BP_DIARY_KEY) as CoreBPEntry[]);
+      if (!savedBp) failures.push('давление');
+      else if (getBpEntries().length !== savedBp.length) failures.push('давление');
+    }
+    const diaryTargets: [string, string][] = [
+      [INJECTION_DIARY_KEY, 'инъекции'],
+      [SYMPTOMS_DIARY_KEY, 'симптомы'],
+      [PAIN_DIARY_KEY, 'боль'],
+      [NEURO_DIARY_KEY, 'нейро'],
+      [ACNE_DIARY_KEY, 'акне'],
+      [HEMATO_DIARY_KEY, 'гематология'],
+    ];
+    for (const [key, label] of diaryTargets) {
+      if (has(key) && !saveDiary(key, arr(key), true)) failures.push(label);
+    }
+    if (has(HEALTH_DIARY_KEY) && !persistHealthEntries(arr(HEALTH_DIARY_KEY) as UnifiedHealthEntry[]))
+      failures.push('здоровье');
+    if (has(CARDIO_KEY) && !writeJson(CARDIO_KEY, arr(CARDIO_KEY))) failures.push('кардио');
+    if (has('he_injection_schedule') && !writeJson('he_injection_schedule', arr('he_injection_schedule')))
+      failures.push('расписание инъекций');
+    if (
+      has('he_sleep_goals') &&
+      arr('he_sleep_goals').length > 0 &&
+      !writeJson('he_sleep_goals', arr('he_sleep_goals')[0])
+    )
+      failures.push('цели сна');
+    if (has(DAILY_METRICS_KEY) && !writeJson(DAILY_METRICS_KEY, arr(DAILY_METRICS_KEY))) failures.push('метрики дня');
+    if (has(WEIGHT_ARCHIVE_KEY) && !writeJson(WEIGHT_ARCHIVE_KEY, arr(WEIGHT_ARCHIVE_KEY))) failures.push('архив веса');
+    if (has(BP_ALERTS_KEY) && !writeJson(BP_ALERTS_KEY, arr(BP_ALERTS_KEY))) failures.push('скрытые алерты АД');
+    if (p.reportNotes !== undefined) {
+      let notesOk = true;
+      try {
+        localStorage.setItem(REPORT_NOTES_KEY, p.reportNotes);
+      } catch {
+        notesOk = false;
+      }
+      if (!notesOk) failures.push('заметки отчёта');
+    }
+    let newGoals: DiaryGoals | undefined;
+    if (p.goals && typeof p.goals === 'object') {
+      const pickGoal = (v: unknown): number | undefined =>
+        typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined;
+      newGoals =
+        mode === 'merge'
+          ? {
+              sleepHours: pickGoal(goals.sleepHours) ?? pickGoal(p.goals.sleepHours) ?? 0,
+              weightKg: pickGoal(goals.weightKg) ?? pickGoal(p.goals.weightKg) ?? 0,
+              systolicTarget: pickGoal(goals.systolicTarget) ?? pickGoal(p.goals.systolicTarget) ?? 0,
+            }
+          : {
+              sleepHours: pickGoal(p.goals.sleepHours) ?? 0,
+              weightKg: pickGoal(p.goals.weightKg) ?? 0,
+              systolicTarget: pickGoal(p.goals.systolicTarget) ?? 0,
+            };
+      if (!writeJson(GOALS_KEY, newGoals)) failures.push('цели');
+    }
+    // Вес последним: при quota-ошибке saveWeightLog не трогает фото.
+    if (has(WEIGHT_LOG_KEY)) {
+      try {
+        await saveWeightLog(arr(WEIGHT_LOG_KEY) as WeightEntry[]);
+      } catch {
+        failures.push('вес');
+      }
+    }
+    if (failures.length > 0) {
+      restoreKeys(rawSnap);
+      if (failures.includes('вес')) toastWeightSaveError();
+      const message = `❌ Импорт не выполнен: не удалось сохранить — ${failures.join(', ')}. Данные не изменены.`;
+      setImportError(message);
+      toastStore.error(message);
+      setImportBusy(false);
+      return;
+    }
+    // Успех: состояние обновляется только после подтверждённой записи (из реально сохранённого).
+    if (has(SLEEP_DIARY_KEY)) setSleepEntries(loadDiary<SleepEntry>(SLEEP_DIARY_KEY));
+    if (has(BP_DIARY_KEY)) setBpEntries(getBpEntries().map(coreBpToUi));
+    if (has(INJECTION_DIARY_KEY)) setInjectionEntries(arr(INJECTION_DIARY_KEY) as InjectionEntry[]);
+    if (has(HEALTH_DIARY_KEY)) setHealthEntries(getUnifiedHealthEntries());
+    if (has(SYMPTOMS_DIARY_KEY)) setSymptomEntries(arr(SYMPTOMS_DIARY_KEY) as SymptomEntry[]);
+    if (has(PAIN_DIARY_KEY)) setPainEntries(arr(PAIN_DIARY_KEY) as PainEntry[]);
+    if (has(NEURO_DIARY_KEY)) setNeuroEntries(arr(NEURO_DIARY_KEY) as NeuroEntry[]);
+    if (has(ACNE_DIARY_KEY)) setAcneEntries(arr(ACNE_DIARY_KEY) as AcneEntry[]);
+    if (has(HEMATO_DIARY_KEY)) setHematoEntries(arr(HEMATO_DIARY_KEY) as HematoEntry[]);
+    if (has(WEIGHT_LOG_KEY)) setWeights(getWeightLog());
+    if (has(CARDIO_KEY)) setCardioLog(loadCardioLog());
+    if (newGoals) saveGoals(newGoals);
+    setPendingImport(null);
+    setImportError(null);
+    toastStore.success('📥 Дневники импортированы');
+    setImportBusy(false);
   };
 
   const quickAddChoices: { label: string; icon: NativeIconName; color: string; onPick: () => void }[] = [
@@ -1059,7 +1279,7 @@ export const ProfileDiariesTab: React.FC<{
   ];
 
   return (
-    <div className="profile-diaries" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div ref={rootRef} className="profile-diaries" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {activeDiary === 'sleep' ? (
         <SleepDiary open onClose={() => setActiveDiary(null)} diaryKey="sleep" goals={goals} onDataChange={refresh} />
       ) : activeDiary === 'bp' ? (
@@ -1861,9 +2081,40 @@ export const ProfileDiariesTab: React.FC<{
                   type="button"
                   onClick={() => {
                     try {
-                      const target = document.querySelector(`[data-diary-key="${d.key}"]`);
-                      if (target && typeof (target as HTMLElement).scrollIntoView === 'function') {
-                        (target as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      const scope: ParentNode = rootRef.current ?? document;
+                      const target = scope.querySelector(`[data-diary="${d.key}"]`) as HTMLElement | null;
+                      if (!target) return;
+                      const findScroller = (el: HTMLElement): HTMLElement | null => {
+                        let node: HTMLElement | null = el.parentElement;
+                        while (node) {
+                          if (node.classList.contains('profile-body')) return node;
+                          const style =
+                            typeof window.getComputedStyle === 'function' ? window.getComputedStyle(node) : null;
+                          if (style && (style.overflowY === 'auto' || style.overflowY === 'scroll')) return node;
+                          node = node.parentElement;
+                        }
+                        return null;
+                      };
+                      const scroller = findScroller(target);
+                      const smooth =
+                        typeof document !== 'undefined' &&
+                        'scrollBehavior' in (document.documentElement?.style || ({} as CSSStyleDeclaration));
+                      if (scroller) {
+                        const targetRect = target.getBoundingClientRect();
+                        const scrollerRect = scroller.getBoundingClientRect();
+                        const desired = Math.max(0, scroller.scrollTop + (targetRect.top - scrollerRect.top) - 12);
+                        if (smooth && typeof scroller.scrollTo === 'function') {
+                          scroller.scrollTo({ top: desired, behavior: 'smooth' });
+                        } else {
+                          scroller.scrollTop = desired;
+                        }
+                      } else if (typeof window.scrollTo === 'function') {
+                        const top = Math.max(
+                          0,
+                          target.getBoundingClientRect().top + (window.scrollY || window.pageYOffset || 0) - 12,
+                        );
+                        if (smooth) window.scrollTo({ top, behavior: 'smooth' });
+                        else window.scrollTo(0, top);
                       }
                     } catch {}
                   }}
@@ -2167,7 +2418,7 @@ export const ProfileDiariesTab: React.FC<{
                   boxShadow: '0 4px 16px rgba(239,68,68,0.14)',
                 }}
               >
-                <NativeIcon name="file" size={14} /> Экспорт всех дневников (PDF)
+                <NativeIcon name="file" size={14} /> Печать / HTML (PDF через печать)
               </button>
               <input
                 ref={importInputRef}
@@ -2175,7 +2426,7 @@ export const ProfileDiariesTab: React.FC<{
                 accept="application/json,.json"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) importAllDiaries(f);
+                  if (f) prepareImport(f);
                   e.target.value = '';
                 }}
                 style={{ display: 'none' }}
@@ -2204,15 +2455,27 @@ export const ProfileDiariesTab: React.FC<{
               </button>
               <button
                 onClick={async () => {
-                  if (!confirm('Удалить ВСЕ записи ВСЕХ встроенных дневников?')) return;
-                  const generation = ++resetPhotoGeneration.current;
-                  let archiveRaw: string | null = null;
-                  try {
-                    archiveRaw = localStorage.getItem('he_weight_log_archive');
-                  } catch {
-                    archiveRaw = null;
+                  if (!resetConfirmOpen) {
+                    setResetConfirmOpen(true);
+                    return;
                   }
-                  const archiveEntries = loadDiary<any>('he_weight_log_archive');
+                  setResetConfirmOpen(false);
+                  const generation = ++resetPhotoGeneration.current;
+                  const collectWdKeys = (): string[] => {
+                    const keys: string[] = [];
+                    try {
+                      for (let i = 0; i < localStorage.length; i++) {
+                        const k = localStorage.key(i);
+                        if (k && k.startsWith('he_wd_')) keys.push(k);
+                      }
+                    } catch {
+                      /* ignore */
+                    }
+                    return keys;
+                  };
+                  const wdKeys = collectWdKeys();
+                  const archiveEntries = loadDiary<any>(WEIGHT_ARCHIVE_KEY);
+                  const sleepArchiveEntries = loadDiary<any>(SLEEP_DIARY_ARCHIVE_KEY);
                   const snap = {
                     [SLEEP_DIARY_KEY]: [...sleepEntries] as any[],
                     [BP_DIARY_KEY]: [...bpEntries] as any[],
@@ -2227,7 +2490,11 @@ export const ProfileDiariesTab: React.FC<{
                     he_cardio_sessions: [...cardioLog] as any[],
                     he_injection_schedule: [...loadDiary<any>('he_injection_schedule')],
                   };
-                  const total = Object.values(snap).reduce((s, a) => s + a.length, 0) + archiveEntries.length;
+                  const goalsSnap = { ...goals };
+                  const total =
+                    Object.values(snap).reduce((s, a) => s + a.length, 0) +
+                    archiveEntries.length +
+                    sleepArchiveEntries.length;
                   const resetKeys = [
                     SLEEP_DIARY_KEY,
                     BP_DIARY_KEY,
@@ -2239,35 +2506,28 @@ export const ProfileDiariesTab: React.FC<{
                     HEMATO_DIARY_KEY,
                     HEALTH_DIARY_KEY,
                     WEIGHT_LOG_KEY,
-                    'he_cardio_sessions',
+                    CARDIO_KEY,
                     'he_injection_schedule',
                   ];
-                  const rawSnap: Record<string, string | null> = {};
-                  for (const k of [...resetKeys, 'he_weight_log_archive']) {
-                    try {
-                      rawSnap[k] = localStorage.getItem(k);
-                    } catch {
-                      rawSnap[k] = null;
-                    }
-                  }
-                  const restoreRaw = () => {
-                    for (const [k, v] of Object.entries(rawSnap)) {
-                      try {
-                        if (v === null) localStorage.removeItem(k);
-                        else localStorage.setItem(k, v);
-                      } catch {
-                        /* ignore */
-                      }
-                    }
-                  };
+                  // Канон ключей дневников (как в Settings): чистим и цели/метрики/фото/алерты/заметки/
+                  // настройки дневника веса и архивы — не только массивы записей.
+                  const removeKeys = [
+                    WEIGHT_ARCHIVE_KEY,
+                    SLEEP_DIARY_ARCHIVE_KEY,
+                    GOALS_KEY,
+                    'he_sleep_goals',
+                    DAILY_METRICS_KEY,
+                    'he_progress_photos',
+                    BP_ALERTS_KEY,
+                    REPORT_NOTES_KEY,
+                    ...wdKeys,
+                  ];
+                  const rawSnap = snapshotKeys([...resetKeys, ...removeKeys]);
+                  const restoreRaw = () => restoreKeys(rawSnap);
                   const toastResetFailed = () => {
-                    try {
-                      (window as any).showToast?.(
-                        '⚠ Не удалось сбросить дневники: недостаточно места на устройстве — данные не тронуты',
-                      );
-                    } catch {
-                      /* ignore */
-                    }
+                    toastStore.error(
+                      '⚠ Не удалось сбросить дневники: недостаточно места на устройстве — данные не тронуты',
+                    );
                   };
                   // Незавершённое восстановление undo должно завершиться/отмениться
                   // до снимка и очистки (поколение выше уже отменило его).
@@ -2283,11 +2543,7 @@ export const ProfileDiariesTab: React.FC<{
                     if (snapshot === null) throw new Error('weight photos unavailable');
                     photosSnap = snapshot;
                   } catch {
-                    try {
-                      (window as any).showToast?.('⚠ Не удалось очистить фото веса — дневники не тронуты');
-                    } catch {
-                      /* ignore */
-                    }
+                    toastStore.error('⚠ Не удалось очистить фото веса — дневники не тронуты');
                     return;
                   }
                   if (!loadedPhotoStore) return;
@@ -2301,11 +2557,17 @@ export const ProfileDiariesTab: React.FC<{
                     }
                   }
                   if (!failed) {
-                    try {
-                      localStorage.removeItem('he_weight_log_archive');
-                      if (localStorage.getItem('he_weight_log_archive') !== null) failed = true;
-                    } catch {
-                      failed = true;
+                    for (const k of removeKeys) {
+                      try {
+                        localStorage.removeItem(k);
+                        if (localStorage.getItem(k) !== null) {
+                          failed = true;
+                          break;
+                        }
+                      } catch {
+                        failed = true;
+                        break;
+                      }
                     }
                   }
                   if (failed) {
@@ -2332,11 +2594,7 @@ export const ProfileDiariesTab: React.FC<{
                         /* ignore */
                       }
                     }
-                    try {
-                      (window as any).showToast?.('⚠ Не удалось очистить фото веса — дневники не тронуты');
-                    } catch {
-                      /* ignore */
-                    }
+                    toastStore.error('⚠ Не удалось очистить фото веса — дневники не тронуты');
                     return;
                   }
                   if (resetPhotoGeneration.current !== generation) return;
@@ -2351,9 +2609,34 @@ export const ProfileDiariesTab: React.FC<{
                   setHealthEntries([]);
                   setWeights([]);
                   setCardioLog([]);
+                  setGoals({ sleepHours: 0, weightKg: 0, systolicTarget: 0 });
                   pushUndo(`🧹 Очищены все встроенные дневники (${total})`, () => {
                     void (async () => {
                       const undoGeneration = ++resetPhotoGeneration.current;
+                      const undoKeys = Object.keys(rawSnap);
+                      // Baseline = очищенное состояние: при частичном сбое undo откатываемся к нему,
+                      // чтобы UI (который ещё не меняли) и storage остались согласованными.
+                      const baseline = snapshotKeys(undoKeys);
+                      let undoFailed = false;
+                      for (const k of undoKeys) {
+                        const expected = rawSnap[k];
+                        try {
+                          if (expected === null) localStorage.removeItem(k);
+                          else localStorage.setItem(k, expected);
+                          if (localStorage.getItem(k) !== expected) {
+                            undoFailed = true;
+                            break;
+                          }
+                        } catch {
+                          undoFailed = true;
+                          break;
+                        }
+                      }
+                      if (undoFailed) {
+                        restoreKeys(baseline);
+                        toastStore.error('⚠ Не удалось восстановить дневники: недостаточно места на устройстве');
+                        return;
+                      }
                       setSleepEntries(snap[SLEEP_DIARY_KEY] as SleepEntry[]);
                       setBpEntries(snap[BP_DIARY_KEY] as BPEntry[]);
                       setInjectionEntries(snap[INJECTION_DIARY_KEY] as InjectionEntry[]);
@@ -2365,11 +2648,7 @@ export const ProfileDiariesTab: React.FC<{
                       setHealthEntries(snap[HEALTH_DIARY_KEY] as UnifiedHealthEntry[]);
                       setWeights(snap[WEIGHT_LOG_KEY] as ReturnType<typeof getWeightLog>);
                       setCardioLog(snap['he_cardio_sessions'] as ReturnType<typeof loadCardioLog>);
-                      Object.entries(snap).forEach(([k, v]) => saveDiary(k, v as any[]));
-                      try {
-                        if (archiveRaw !== null) localStorage.setItem('he_weight_log_archive', archiveRaw);
-                      } catch {}
-                      setCardioLog(loadCardioLog());
+                      setGoals(goalsSnap);
                       try {
                         await enqueuePhotoOp(async () => {
                           if (resetPhotoGeneration.current !== undoGeneration) return;
@@ -2377,11 +2656,7 @@ export const ProfileDiariesTab: React.FC<{
                         });
                       } catch {
                         if (resetPhotoGeneration.current === undoGeneration) {
-                          try {
-                            (window as any).showToast?.('⚠ Не удалось восстановить фото веса');
-                          } catch {
-                            /* ignore */
-                          }
+                          toastStore.error('⚠ Не удалось восстановить фото веса');
                         }
                       }
                     })();
@@ -2404,9 +2679,174 @@ export const ProfileDiariesTab: React.FC<{
                   boxShadow: '0 4px 16px rgba(239,68,68,0.14)',
                 }}
               >
-                <NativeIcon name="trash" size={14} /> Сбросить всё
+                <NativeIcon name="trash" size={14} /> {resetConfirmOpen ? 'Подтвердить сброс' : 'Сбросить всё'}
               </button>
+              {resetConfirmOpen && (
+                <button
+                  type="button"
+                  onClick={() => setResetConfirmOpen(false)}
+                  className="pf-data-btn"
+                  style={{
+                    padding: '10px 16px',
+                    borderRadius: 14,
+                    cursor: 'pointer',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    minHeight: 48,
+                    background: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.16)',
+                    color: '#fff',
+                  }}
+                >
+                  Отмена сброса
+                </button>
+              )}
             </div>
+            {resetConfirmOpen && (
+              <div
+                role="alertdialog"
+                aria-label="Подтверждение сброса дневников"
+                style={{
+                  marginTop: 10,
+                  padding: 12,
+                  borderRadius: 14,
+                  background: 'rgba(239,68,68,0.12)',
+                  border: '1px solid rgba(239,68,68,0.4)',
+                  color: '#fecaca',
+                  fontSize: 12.5,
+                  lineHeight: 1.5,
+                }}
+              >
+                Удалить ВСЕ записи ВСЕХ встроенных дневников? Сразу после сброса доступна отмена (undo).
+              </div>
+            )}
+            {importError && (
+              <div
+                role="alert"
+                style={{
+                  marginTop: 10,
+                  padding: 12,
+                  borderRadius: 14,
+                  background: 'rgba(239,68,68,0.12)',
+                  border: '1px solid rgba(239,68,68,0.4)',
+                  color: '#fecaca',
+                  fontSize: 12.5,
+                  lineHeight: 1.5,
+                }}
+              >
+                {importError}
+              </div>
+            )}
+            {pendingImport && (
+              <div
+                role="alertdialog"
+                aria-label="Подтверждение импорта дневников"
+                style={{
+                  marginTop: 10,
+                  padding: 12,
+                  borderRadius: 14,
+                  background: 'rgba(34,197,94,0.12)',
+                  border: '1px solid rgba(34,197,94,0.4)',
+                  color: '#fff',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
+              >
+                <div style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+                  Файл <b>{pendingImport.fileName}</b> проверен. Импорт заменит текущие записи дневников, которые есть в
+                  файле.
+                  {pendingImport.goals
+                    ? ' Выберите режим для целей: объединить со своими или заменить импортированными.'
+                    : ''}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {pendingImport.goals ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={importBusy}
+                        onClick={() => void applyImport('merge')}
+                        className="pf-data-btn"
+                        style={{
+                          padding: '10px 14px',
+                          borderRadius: 12,
+                          cursor: 'pointer',
+                          fontSize: 12.5,
+                          fontWeight: 800,
+                          minHeight: 48,
+                          background: 'linear-gradient(135deg, rgba(34,197,94,0.26), rgba(34,197,94,0.1))',
+                          border: '1px solid rgba(34,197,94,0.5)',
+                          color: '#fff',
+                        }}
+                      >
+                        Объединить цели и импортировать
+                      </button>
+                      <button
+                        type="button"
+                        disabled={importBusy}
+                        onClick={() => void applyImport('replace')}
+                        className="pf-data-btn"
+                        style={{
+                          padding: '10px 14px',
+                          borderRadius: 12,
+                          cursor: 'pointer',
+                          fontSize: 12.5,
+                          fontWeight: 800,
+                          minHeight: 48,
+                          background: 'linear-gradient(135deg, rgba(245,158,11,0.26), rgba(245,158,11,0.1))',
+                          border: '1px solid rgba(245,158,11,0.5)',
+                          color: '#fff',
+                        }}
+                      >
+                        Заменить цели и импортировать
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={importBusy}
+                      onClick={() => void applyImport('merge')}
+                      className="pf-data-btn"
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: 12,
+                        cursor: 'pointer',
+                        fontSize: 12.5,
+                        fontWeight: 800,
+                        minHeight: 48,
+                        background: 'linear-gradient(135deg, rgba(34,197,94,0.26), rgba(34,197,94,0.1))',
+                        border: '1px solid rgba(34,197,94,0.5)',
+                        color: '#fff',
+                      }}
+                    >
+                      Импортировать
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPendingImport(null);
+                      setImportError(null);
+                    }}
+                    className="pf-data-btn"
+                    style={{
+                      padding: '10px 14px',
+                      borderRadius: 12,
+                      cursor: 'pointer',
+                      fontSize: 12.5,
+                      fontWeight: 800,
+                      minHeight: 48,
+                      background: 'rgba(255,255,255,0.06)',
+                      border: '1px solid rgba(255,255,255,0.16)',
+                      color: '#fff',
+                    }}
+                  >
+                    Отмена импорта
+                  </button>
+                </div>
+              </div>
+            )}
           </AccordionSection>
 
           <AccordionSection
@@ -2432,13 +2872,13 @@ export const ProfileDiariesTab: React.FC<{
                 const updated = [...sleepEntries.filter((x) => x.date !== e.date), e].sort((a, b) =>
                   a.date.localeCompare(b.date),
                 );
-                saveDiary(SLEEP_DIARY_KEY, updated);
+                if (!saveDiary(SLEEP_DIARY_KEY, updated)) return false;
                 setSleepEntries(updated);
                 pushUndo(routineUndoLabel(replaced ? 'запись обновлена' : 'запись добавлена'), () => {
-                  saveDiary(SLEEP_DIARY_KEY, prev);
-                  setSleepEntries(prev);
+                  if (saveDiary(SLEEP_DIARY_KEY, prev)) setSleepEntries(prev);
                 });
                 if (routine?.step === 'sleep') advanceRoutine();
+                return true;
               }}
             />
           )}
@@ -2466,13 +2906,15 @@ export const ProfileDiariesTab: React.FC<{
                 };
                 const prev = getBpEntries();
                 const existing = prev.filter((x) => x.id !== entry.id);
-                const updated = commitBpEntries([...existing, entry]);
+                const updated = writeBpEntries([...existing, entry]);
+                if (!updated) return false;
                 setBpEntries(updated.map((x) => ({ ...x, pulse: x.hr })));
                 pushUndo(routineUndoLabel('давление записано'), () => {
-                  const restored = commitBpEntries(prev);
-                  setBpEntries(restored.map((x) => ({ ...x, pulse: x.hr })));
+                  const restored = writeBpEntries(prev);
+                  if (restored) setBpEntries(restored.map((x) => ({ ...x, pulse: x.hr })));
                 });
                 if (routine?.step === 'bp') advanceRoutine();
+                return true;
               }}
             />
           )}
@@ -2480,18 +2922,24 @@ export const ProfileDiariesTab: React.FC<{
             <AddBodyMeasurementsModal
               open={addBodyMeasurementsOpen}
               onClose={() => setAddBodyMeasurementsOpen(false)}
-              onSave={(e) => {
-                void commitWeightSave(e).catch(() => toastWeightSaveError());
-              }}
+              onSave={(e) =>
+                commitWeightSave(e).catch(() => {
+                  toastWeightSaveError();
+                  return false;
+                })
+              }
             />
           )}
           {addWeightOpen && (
             <AddWeightModal
               open={addWeightOpen}
               onClose={() => setAddWeightOpen(false)}
-              onSave={(e) => {
-                void commitWeightSave(e).catch(() => toastWeightSaveError());
-              }}
+              onSave={(e) =>
+                commitWeightSave(e).catch(() => {
+                  toastWeightSaveError();
+                  return false;
+                })
+              }
             />
           )}
           {addInjectionOpen && (
@@ -2508,12 +2956,12 @@ export const ProfileDiariesTab: React.FC<{
                 const updated = [...injectionEntries.filter((x) => !(x.date === e.date && sub(x) === sub(e))), e].sort(
                   (a, b) => a.date.localeCompare(b.date),
                 );
-                saveDiary(INJECTION_DIARY_KEY, updated);
+                if (!saveDiary(INJECTION_DIARY_KEY, updated)) return false;
                 setInjectionEntries(updated);
                 pushUndo(replaced ? 'Запись инъекции обновлена' : 'Запись инъекции добавлена', () => {
-                  saveDiary(INJECTION_DIARY_KEY, prev);
-                  setInjectionEntries(prev);
+                  if (saveDiary(INJECTION_DIARY_KEY, prev)) setInjectionEntries(prev);
                 });
+                return true;
               }}
             />
           )}
@@ -2537,69 +2985,71 @@ export const ProfileDiariesTab: React.FC<{
                 const updated = [...healthEntries.filter((x) => x.date !== e.date), mergedEntry].sort((a, b) =>
                   b.date.localeCompare(a.date),
                 );
-                saveUnifiedHealthEntries(updated);
+                const painNext = e.pain
+                  ? [...painEntries.filter((x) => x.date !== e.date), { date: e.date, ...e.pain }].sort((a, b) =>
+                      a.date.localeCompare(b.date),
+                    )
+                  : undefined;
+                const neuroNext = e.neuro
+                  ? [...neuroEntries.filter((x) => x.date !== e.date), { date: e.date, ...e.neuro }].sort((a, b) =>
+                      a.date.localeCompare(b.date),
+                    )
+                  : undefined;
+                const acneNext = e.acne
+                  ? [...acneEntries.filter((x) => x.date !== e.date), { date: e.date, ...e.acne }].sort((a, b) =>
+                      a.date.localeCompare(b.date),
+                    )
+                  : undefined;
+                const hematoNext = e.hemato
+                  ? [...hematoEntries.filter((x) => x.date !== e.date), { date: e.date, ...e.hemato }].sort((a, b) =>
+                      a.date.localeCompare(b.date),
+                    )
+                  : undefined;
+                const symptomsNext =
+                  e.symptoms && e.symptoms.length > 0
+                    ? [
+                        ...symptomEntries.filter((x) => x.date !== e.date),
+                        ...e.symptoms.map((s: any) => ({ date: e.date, ...s })),
+                      ].sort((a, b) => a.date.localeCompare(b.date))
+                    : undefined;
+                if (
+                  !writeHealthSet({
+                    unified: updated,
+                    pain: painNext,
+                    neuro: neuroNext,
+                    acne: acneNext,
+                    hemato: hematoNext,
+                    symptoms: symptomsNext,
+                  })
+                )
+                  return false;
                 setHealthEntries(updated);
-                if (e.pain) {
-                  const p = [...painEntries.filter((x) => x.date !== e.date), { date: e.date, ...e.pain }].sort(
-                    (a, b) => a.date.localeCompare(b.date),
-                  );
-                  saveDiary(PAIN_DIARY_KEY, p);
-                  setPainEntries(p);
-                }
-                if (e.neuro) {
-                  const n = [...neuroEntries.filter((x) => x.date !== e.date), { date: e.date, ...e.neuro }].sort(
-                    (a, b) => a.date.localeCompare(b.date),
-                  );
-                  saveDiary(NEURO_DIARY_KEY, n);
-                  setNeuroEntries(n);
-                }
-                if (e.acne) {
-                  const a = [...acneEntries.filter((x) => x.date !== e.date), { date: e.date, ...e.acne }].sort(
-                    (a, b) => a.date.localeCompare(b.date),
-                  );
-                  saveDiary(ACNE_DIARY_KEY, a);
-                  setAcneEntries(a);
-                }
-                if (e.hemato) {
-                  const h = [...hematoEntries.filter((x) => x.date !== e.date), { date: e.date, ...e.hemato }].sort(
-                    (a, b) => a.date.localeCompare(b.date),
-                  );
-                  saveDiary(HEMATO_DIARY_KEY, h);
-                  setHematoEntries(h);
-                }
-                if (e.symptoms && e.symptoms.length > 0) {
-                  const s = [
-                    ...symptomEntries.filter((x) => x.date !== e.date),
-                    ...e.symptoms.map((s: any) => ({ date: e.date, ...s })),
-                  ].sort((a, b) => a.date.localeCompare(b.date));
-                  saveDiary(SYMPTOMS_DIARY_KEY, s);
-                  setSymptomEntries(s);
-                }
+                if (painNext) setPainEntries(painNext);
+                if (neuroNext) setNeuroEntries(neuroNext);
+                if (acneNext) setAcneEntries(acneNext);
+                if (hematoNext) setHematoEntries(hematoNext);
+                if (symptomsNext) setSymptomEntries(symptomsNext);
                 pushUndo(routineUndoLabel(replacedHealth ? 'запись обновлена' : 'запись добавлена'), () => {
-                  saveUnifiedHealthEntries(prevUnified);
+                  if (
+                    !writeHealthSet({
+                      unified: prevUnified,
+                      pain: e.pain ? prevPain : undefined,
+                      neuro: e.neuro ? prevNeuro : undefined,
+                      acne: e.acne ? prevAcne : undefined,
+                      hemato: e.hemato ? prevHemato : undefined,
+                      symptoms: e.symptoms && e.symptoms.length > 0 ? prevSymptoms : undefined,
+                    })
+                  )
+                    return;
                   setHealthEntries(prevUnified);
-                  if (e.pain) {
-                    saveDiary(PAIN_DIARY_KEY, prevPain);
-                    setPainEntries(prevPain);
-                  }
-                  if (e.neuro) {
-                    saveDiary(NEURO_DIARY_KEY, prevNeuro);
-                    setNeuroEntries(prevNeuro);
-                  }
-                  if (e.acne) {
-                    saveDiary(ACNE_DIARY_KEY, prevAcne);
-                    setAcneEntries(prevAcne);
-                  }
-                  if (e.hemato) {
-                    saveDiary(HEMATO_DIARY_KEY, prevHemato);
-                    setHematoEntries(prevHemato);
-                  }
-                  if (e.symptoms && e.symptoms.length > 0) {
-                    saveDiary(SYMPTOMS_DIARY_KEY, prevSymptoms);
-                    setSymptomEntries(prevSymptoms);
-                  }
+                  if (e.pain) setPainEntries(prevPain);
+                  if (e.neuro) setNeuroEntries(prevNeuro);
+                  if (e.acne) setAcneEntries(prevAcne);
+                  if (e.hemato) setHematoEntries(prevHemato);
+                  if (e.symptoms && e.symptoms.length > 0) setSymptomEntries(prevSymptoms);
                 });
                 if (routine?.step === 'health') advanceRoutine();
+                return true;
               }}
             />
           )}
@@ -2615,12 +3065,12 @@ export const ProfileDiariesTab: React.FC<{
                 // Заменяем запись за ту же дату в хранилище (не только в UI):
                 // saveCardioLogEntry дедуплицирует по id и оставлял старую
                 // сессию за эту дату, которая всплывала после перезагрузки.
-                replaceCardioLog(updated);
+                if (!persistCardio(updated)) return false;
                 setCardioLog(updated);
                 pushUndo('Кардио-сессия добавлена', () => {
-                  localStorage.setItem('he_cardio_sessions', JSON.stringify(prev));
-                  setCardioLog(prev);
+                  if (persistCardio(prev)) setCardioLog(prev);
                 });
+                return true;
               }}
             />
           )}

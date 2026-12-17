@@ -48,6 +48,14 @@ const addTask = (c: HTMLElement, title: string): void => {
   fireEvent.click(c.querySelector('[data-planner="add"]') as HTMLElement);
 };
 
+/** Выбор в кастомном listbox: открыть триггер и нажать опцию. */
+const pickSelect = (c: HTMLElement, hook: string, value: string): void => {
+  fireEvent.click(c.querySelector(`[data-planner="${hook}"]`) as HTMLElement);
+  const option = c.querySelector(`[data-planner="${hook}-option"][data-value="${value}"]`) as HTMLElement;
+  expect(option).not.toBeNull();
+  fireEvent.click(option);
+};
+
 describe('быстрый ввод', () => {
   it('распознаёт дату, время, тег, список и приоритет', () => {
     const { container } = render(<ProfilePlannerTab />);
@@ -83,9 +91,7 @@ describe('быстрый ввод', () => {
     const { container } = render(<ProfilePlannerTab />);
     expect(container.querySelector('[data-planner="repeat-hint"]')).toBeNull();
 
-    fireEvent.change(container.querySelector('[data-planner="repeat"]') as HTMLSelectElement, {
-      target: { value: 'daily' },
-    });
+    pickSelect(container, 'repeat', 'daily');
     expect(container.querySelector('[data-planner="repeat-hint"]')?.textContent).toContain('после закрытия');
 
     addTask(container, 'Каждый день');
@@ -338,9 +344,7 @@ describe('карточка задачи', () => {
     expect(items(container)).toHaveLength(1);
 
     fireEvent.click(container.querySelector('[data-planner="open"]') as HTMLElement);
-    fireEvent.change(container.querySelector('[data-planner="detail-list"]') as HTMLSelectElement, {
-      target: { value: 'work' },
-    });
+    pickSelect(container, 'detail-list', 'work');
     fireEvent.click(container.querySelector('[data-planner="detail-save"]') as HTMLElement);
 
     expect(readCoachPlanner(localStorage).items.find((t) => t.id === 'a')?.list).toBe('work');
@@ -358,9 +362,7 @@ describe('карточка задачи', () => {
     expect(items(container)).toHaveLength(1);
 
     fireEvent.click(container.querySelector('[data-planner="open"]') as HTMLElement);
-    fireEvent.change(container.querySelector('[data-planner="detail-list"]') as HTMLSelectElement, {
-      target: { value: 'work' },
-    });
+    pickSelect(container, 'detail-list', 'work');
     fireEvent.click(container.querySelector('[data-planner="detail-save"]') as HTMLElement);
 
     expect(container.querySelector('[data-planner="day"]')?.getAttribute('data-smart')).toBe('all');
@@ -479,9 +481,7 @@ describe('виды и группировка', () => {
 
     const { container } = render(<ProfilePlannerTab />);
     expect(container.querySelectorAll('[data-planner="group"]')).toHaveLength(0);
-    fireEvent.change(container.querySelector('[data-planner="group-by"]') as HTMLSelectElement, {
-      target: { value: 'priority' },
-    });
+    pickSelect(container, 'group-by', 'priority');
     const groups = container.querySelectorAll('[data-planner="group"]');
     expect(groups).toHaveLength(2);
     expect(
@@ -499,9 +499,7 @@ describe('виды и группировка', () => {
     seed(s);
 
     const { container } = render(<ProfilePlannerTab />);
-    fireEvent.change(container.querySelector('[data-planner="group-by"]') as HTMLSelectElement, {
-      target: { value: 'priority' },
-    });
+    pickSelect(container, 'group-by', 'priority');
     const highGroup = (): HTMLElement =>
       container.querySelector('[data-planner="group"][data-group="high"]') as HTMLElement;
     expect(Array.from(highGroup().querySelectorAll('[data-planner="item"]')).map((el) => el.textContent)).toEqual([
@@ -509,9 +507,7 @@ describe('виды и группировка', () => {
       expect.stringContaining('Апельсин'),
     ]);
 
-    fireEvent.change(container.querySelector('[data-planner="sort-by"]') as HTMLSelectElement, {
-      target: { value: 'title' },
-    });
+    pickSelect(container, 'sort-by', 'title');
     expect(Array.from(highGroup().querySelectorAll('[data-planner="item"]')).map((el) => el.textContent)).toEqual([
       expect.stringContaining('Апельсин'),
       expect.stringContaining('Яблоко'),
@@ -599,16 +595,14 @@ describe('видимость новой задачи', () => {
   it('активные поиск и фильтр приоритета не прячут новую задачу', () => {
     seed(addCoachTask(emptyCoachPlanner(), { title: 'Старая', date: today, priority: 'high' }, { id: 'old' }).store);
     const { container } = render(<ProfilePlannerTab />);
-    fireEvent.change(container.querySelector('[data-planner="priority-filter"]') as HTMLSelectElement, {
-      target: { value: 'high' },
-    });
+    pickSelect(container, 'priority-filter', 'high');
     fireEvent.change(container.querySelector('[data-planner="search"]') as HTMLInputElement, {
       target: { value: 'нет-такого' },
     });
     expect(items(container)).toHaveLength(0);
 
     addTask(container, 'Новая задача');
-    expect((container.querySelector('[data-planner="priority-filter"]') as HTMLSelectElement).value).toBe('all');
+    expect((container.querySelector('[data-planner="priority-filter"]') as HTMLButtonElement).value).toBe('all');
     expect((container.querySelector('[data-planner="search"]') as HTMLInputElement).value).toBe('');
     expect(items(container)).toHaveLength(2);
   });
@@ -636,14 +630,12 @@ describe('ручной порядок и сортировка', () => {
     s = addCoachTask(s, { title: 'Бета', date: today, time: '10:00' }, { id: 'b' }).store;
     seed(s);
     const { container } = render(<ProfilePlannerTab />);
-    fireEvent.change(container.querySelector('[data-planner="sort-by"]') as HTMLSelectElement, {
-      target: { value: 'title' },
-    });
+    pickSelect(container, 'sort-by', 'title');
     expect(items(container)[0].textContent).toContain('Альфа');
 
     fireEvent.click(items(container)[0].querySelector('[data-planner="open"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-planner="detail-move-down"]') as HTMLElement);
-    expect((container.querySelector('[data-planner="sort-by"]') as HTMLSelectElement).value).toBe('manual');
+    expect((container.querySelector('[data-planner="sort-by"]') as HTMLButtonElement).value).toBe('manual');
     expect(items(container)[0].textContent).toContain('Бета');
   });
 
@@ -725,19 +717,13 @@ describe('просроченное', () => {
 describe('серия, залипшие фильтры, быстрый ввод и клавиатура', () => {
   it('после добавления повтор/приоритет/список не залипают на следующей задаче', () => {
     const { container } = render(<ProfilePlannerTab />);
-    fireEvent.change(container.querySelector('[data-planner="repeat"]') as HTMLSelectElement, {
-      target: { value: 'daily' },
-    });
-    fireEvent.change(container.querySelector('[data-planner="priority"]') as HTMLSelectElement, {
-      target: { value: 'high' },
-    });
-    fireEvent.change(container.querySelector('[data-planner="list"]') as HTMLSelectElement, {
-      target: { value: 'training' },
-    });
+    pickSelect(container, 'repeat', 'daily');
+    pickSelect(container, 'priority', 'high');
+    pickSelect(container, 'list', 'training');
     addTask(container, 'Первая');
-    expect((container.querySelector('[data-planner="repeat"]') as HTMLSelectElement).value).toBe('none');
-    expect((container.querySelector('[data-planner="priority"]') as HTMLSelectElement).value).toBe('none');
-    expect((container.querySelector('[data-planner="list"]') as HTMLSelectElement).value).toBe('inbox');
+    expect((container.querySelector('[data-planner="repeat"]') as HTMLButtonElement).value).toBe('none');
+    expect((container.querySelector('[data-planner="priority"]') as HTMLButtonElement).value).toBe('none');
+    expect((container.querySelector('[data-planner="list"]') as HTMLButtonElement).value).toBe('inbox');
 
     addTask(container, 'Вторая');
     const second = readCoachPlanner(localStorage).items.find((t) => t.title === 'Вторая');
@@ -966,9 +952,7 @@ describe('фильтры не врут про пустой день', () => {
     const chip = (): HTMLElement => container.querySelector('[data-planner="filter-chip"]') as HTMLElement;
     expect(chip().getAttribute('data-active')).toBe('true');
 
-    fireEvent.change(container.querySelector('[data-planner="priority-filter"]') as HTMLSelectElement, {
-      target: { value: 'high' },
-    });
+    pickSelect(container, 'priority-filter', 'high');
     expect(chip().getAttribute('data-active')).toBe('false');
 
     fireEvent.click(chip());
@@ -982,9 +966,7 @@ describe('фильтры не врут про пустой день', () => {
     const { container } = render(<ProfilePlannerTab />);
     fireEvent.click(container.querySelector('[data-planner="tag-chip"][data-tag="зал"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-planner="view"][data-view="kanban"]') as HTMLElement);
-    fireEvent.change(container.querySelector('[data-planner="sort-by"]') as HTMLSelectElement, {
-      target: { value: 'title' },
-    });
+    pickSelect(container, 'sort-by', 'title');
     fireEvent.change(container.querySelector('[data-planner="filter-name"]') as HTMLInputElement, {
       target: { value: 'Канбан' },
     });
@@ -993,15 +975,13 @@ describe('фильтры не врут про пустой день', () => {
 
     // Вернулись в список с обычной сортировкой — фильтр больше не «применён».
     fireEvent.click(container.querySelector('[data-planner="view"][data-view="list"]') as HTMLElement);
-    fireEvent.change(container.querySelector('[data-planner="sort-by"]') as HTMLSelectElement, {
-      target: { value: 'smart' },
-    });
+    pickSelect(container, 'sort-by', 'smart');
     const chip = (): HTMLElement => container.querySelector('[data-planner="filter-chip"]') as HTMLElement;
     expect(chip().getAttribute('data-active')).toBe('false');
 
     fireEvent.click(chip());
     expect(container.querySelector('[data-planner="day"]')?.getAttribute('data-view')).toBe('kanban');
-    expect((container.querySelector('[data-planner="sort-by"]') as HTMLSelectElement).value).toBe('title');
+    expect((container.querySelector('[data-planner="sort-by"]') as HTMLButtonElement).value).toBe('title');
     expect(chip().getAttribute('data-active')).toBe('true');
   });
 });

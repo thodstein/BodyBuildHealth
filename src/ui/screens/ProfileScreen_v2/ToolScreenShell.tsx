@@ -52,7 +52,9 @@ export const ToolScreenShell: React.FC<ToolScreenShellProps> = ({
           display: 'flex',
           alignItems: 'center',
           gap: 10,
-          padding: '10px 12px',
+          // Справа всегда резервируем место под глобальные Sync/EN (absolute top-right),
+          // сверху — TG safe-top на web/TG (в APK safe-area уже держит #app).
+          padding: 'calc(var(--tg-safe-top, 0px) + 10px) 104px 10px 12px',
           flexShrink: 0,
           background: 'rgba(16,16,18,0.85)',
           backdropFilter: 'blur(20px) saturate(160%)',

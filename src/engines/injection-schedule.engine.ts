@@ -94,17 +94,13 @@ function readStorage(): InjectionScheduleItem[] {
   );
 }
 
-function writeStorage(items: InjectionScheduleItem[]): void {
+/** Честная запись расписания: true только при успехе; при quota старое значение цело. */
+function writeStorage(items: InjectionScheduleItem[]): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    return true;
   } catch {
-    // quota: пробуем очистить и повторить
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(-20)));
-    } catch {
-      /* noop */
-    }
+    return false;
   }
 }
 
@@ -117,15 +113,29 @@ export function saveInjectionSchedule(items: InjectionScheduleItem[]): Injection
   return items;
 }
 
+/** Честное сохранение расписания: null при quota. */
+export function saveInjectionScheduleChecked(items: InjectionScheduleItem[]): InjectionScheduleItem[] | null {
+  return writeStorage(items) ? items : null;
+}
+
 export function addScheduleItem(item: Omit<InjectionScheduleItem, 'id'>): InjectionScheduleItem[] {
-  const current = readStorage();
   const next: InjectionScheduleItem = {
     ...item,
     id: `sch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
   };
-  const updated = [...current, next];
+  const updated = [...readStorage(), next];
   writeStorage(updated);
   return updated;
+}
+
+/** Честное добавление пункта: null при quota (старое расписание цело). */
+export function addScheduleItemChecked(item: Omit<InjectionScheduleItem, 'id'>): InjectionScheduleItem[] | null {
+  const next: InjectionScheduleItem = {
+    ...item,
+    id: `sch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+  };
+  const updated = [...readStorage(), next];
+  return writeStorage(updated) ? updated : null;
 }
 
 export function updateScheduleItem(id: string, patch: Partial<InjectionScheduleItem>): InjectionScheduleItem[] {
@@ -134,16 +144,38 @@ export function updateScheduleItem(id: string, patch: Partial<InjectionScheduleI
   return updated;
 }
 
+/** Честное обновление пункта: null при quota (старое расписание цело). */
+export function updateScheduleItemChecked(
+  id: string,
+  patch: Partial<InjectionScheduleItem>,
+): InjectionScheduleItem[] | null {
+  const updated = readStorage().map((e) => (e.id === id ? { ...e, ...patch } : e));
+  return writeStorage(updated) ? updated : null;
+}
+
 export function removeScheduleItem(id: string): InjectionScheduleItem[] {
   const updated = readStorage().filter((e) => e.id !== id);
   writeStorage(updated);
   return updated;
 }
 
+/** Честное удаление пункта: null при quota (старое расписание цело). */
+export function removeScheduleItemChecked(id: string): InjectionScheduleItem[] | null {
+  const updated = readStorage().filter((e) => e.id !== id);
+  return writeStorage(updated) ? updated : null;
+}
+
 /* ── Соблюдение и напоминания ── */
 
 function matchesSubstance(entrySubstance: string, itemSubstance: string): boolean {
-  return String(entrySubstance || '').trim().toLowerCase() === String(itemSubstance || '').trim().toLowerCase();
+  return (
+    String(entrySubstance || '')
+      .trim()
+      .toLowerCase() ===
+    String(itemSubstance || '')
+      .trim()
+      .toLowerCase()
+  );
 }
 
 /** Плановые инъекции на сегодня. */
@@ -182,7 +214,9 @@ export function computeScheduleAdherence(
     for (let d = start; d <= end; d = shiftDate(d, 1)) {
       if (item.daysOfWeek.includes(mondayDayOf(d))) planned++;
     }
-    const actual = entries.filter((e) => e.date >= start && e.date <= end && matchesSubstance(e.substance, item.substance)).length;
+    const actual = entries.filter(
+      (e) => e.date >= start && e.date <= end && matchesSubstance(e.substance, item.substance),
+    ).length;
     rows.push({
       item,
       planned,

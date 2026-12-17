@@ -15,8 +15,8 @@ import {
 } from '../diary-page-styles';
 import { DiaryHeader } from '../DiaryHeader';
 import {
-  addUnifiedHealthEntry,
-  deleteUnifiedHealthEntry,
+  addUnifiedHealthEntryChecked,
+  deleteUnifiedHealthEntryChecked,
   getUnifiedAcneStats,
   getUnifiedHealthEntries,
   getUnifiedHematoStats,
@@ -26,7 +26,7 @@ import {
   getUnifiedSymptomSummary,
   getUnifiedTodayStatus,
   saveUnifiedHealthEntries,
-  updateUnifiedHealthEntry,
+  updateUnifiedHealthEntryChecked,
   type UnifiedHealthEntry,
 } from '../../../../../engines/health-diary.engine';
 import { analyzePainEntries } from '../../../../../engines/pain-insights.engine';
@@ -78,6 +78,12 @@ import type { UnifiedSettings } from '../../../../../core/types';
 import { calculateRiskScore } from '../../../../../engines/risk-calculator.engine';
 import { getLabDiary } from '../../../../../engines/lab-diary.engine';
 import { loadSessions } from '../../../../../engines/workout-logger.engine';
+import { toastStore } from '../../../../../core/toast';
+import { isNativeApp } from '../../../../../core/app-platform';
+import { localIsoDateOffset } from '../../../../../core/local-date';
+import { ConfirmDialogProvider, useConfirmDialog } from '../../../TrainingScreen_parts/ConfirmDialog';
+import { CardioSelectSheet } from '../../../TrainingScreen_parts/CardioUI';
+import { useAndroidBackHandler } from '../../../../../core/use-android-back';
 import type { DiaryWindowProps } from '../../DiaryWindow';
 
 const ACCENT = '#ec4899';
@@ -331,7 +337,7 @@ const ToggleGrid: React.FC<{
 const EntryEditor: React.FC<{
   entry?: UnifiedHealthEntry;
   onCancel: () => void;
-  onSave: (draft: EntryDraft) => void;
+  onSave: (draft: EntryDraft) => boolean | void;
 }> = ({ entry, onCancel, onSave }) => {
   const [draft, setDraft] = useState<EntryDraft>(() =>
     entry
@@ -570,24 +576,20 @@ const EntryEditor: React.FC<{
           </FieldGroup>
         )}
         <FieldGroup title="Симптомы" color="#ec4899">
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 70px 110px auto', gap: 5 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 86px 110px auto', gap: 5 }}>
             <input
               placeholder="Название симптома"
               value={symptomName}
               onChange={(e) => setSymptomName(e.target.value)}
               style={input}
             />
-            <select
-              value={symptomSeverity}
-              onChange={(e) => setSymptomSeverity(Number(e.target.value) as 1 | 2 | 3 | 4 | 5)}
-              style={input}
-            >
-              {[1, 2, 3, 4, 5].map((n) => (
-                <option key={n} value={n}>
-                  {n}/5
-                </option>
-              ))}
-            </select>
+            <CardioSelectSheet
+              ariaLabel="Тяжесть симптома"
+              value={String(symptomSeverity)}
+              onChange={(v) => setSymptomSeverity(Number(v) as 1 | 2 | 3 | 4 | 5)}
+              options={[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `${n}/5` }))}
+              width={86}
+            />
             <input
               placeholder="Длительность"
               value={symptomDuration}
@@ -696,10 +698,9 @@ const EntryEditor: React.FC<{
               color: valid ? '#07130d' : '#ffffff',
             }}
             onClick={() => {
-              if (valid) {
-                clearEditDraft();
-                onSave(draft);
-              }
+              if (!valid) return;
+              // Черновик чистим только после подтверждённой записи (false = quota-ошибка).
+              if (onSave(draft) !== false) clearEditDraft();
             }}
           >
             Сохранить
@@ -710,7 +711,8 @@ const EntryEditor: React.FC<{
   );
 };
 
-export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataChange, onNavigate }) => {
+const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataChange, onNavigate }) => {
+  const { confirm } = useConfirmDialog();
   const [rows, setRows] = useState<UnifiedHealthEntry[]>([]);
   const [addOpen, setAddOpen] = useState(false);
   const [edit, setEdit] = useState<UnifiedHealthEntry | null>(null);
@@ -723,6 +725,9 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
   const [mapZones, setMapZones] = useState<Record<string, number>>({});
   const [mapDirty, setMapDirty] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
+  // АПК: системная «назад» закрывает верхний слой (модалка/редактор), а не дневник.
+  useAndroidBackHandler(open && addOpen, () => setAddOpen(false));
+  useAndroidBackHandler(open && !!edit, () => setEdit(null));
   useEffect(() => {
     if (open) setRows(getUnifiedHealthEntries());
   }, [open]);
@@ -731,17 +736,34 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
     const last = rows[0]?.pain?.zones || {};
     setMapZones((prev) => (Object.keys(prev).length ? prev : last));
   }, [open, rows]);
-  const commit = (next: UnifiedHealthEntry[], remember = true) => {
+  const toastSaveFailed = () =>
+    toastStore.error('⚠ Не удалось сохранить запись здоровья: недостаточно места на устройстве');
+  /** Обновляет state/undo только для уже подтверждённой записи в storage. */
+  const applyPersisted = (next: UnifiedHealthEntry[], remember = true) => {
     const ordered = [...next].sort((a, b) => b.date.localeCompare(a.date));
     if (remember) setUndo(clone(rows));
-    saveUnifiedHealthEntries(ordered);
     setRows(ordered);
     onDataChange?.();
   };
+  const commit = (next: UnifiedHealthEntry[], remember = true): boolean => {
+    const ordered = [...next].sort((a, b) => b.date.localeCompare(a.date));
+    if (!saveUnifiedHealthEntries(ordered)) {
+      toastSaveFailed();
+      return false;
+    }
+    applyPersisted(ordered, remember);
+    return true;
+  };
   const saveNew = (entry: UnifiedHealthEntry) => {
-    commit(addUnifiedHealthEntry(entry as EntryDraft), true);
+    const next = addUnifiedHealthEntryChecked(entry as EntryDraft);
+    if (!next) {
+      toastSaveFailed();
+      return false;
+    }
+    applyPersisted(next, true);
     setAddOpen(false);
-    (window as any).showToast?.('✅ Запись здоровья добавлена');
+    toastStore.success('✅ Запись здоровья добавлена');
+    return true;
   };
   const saveEdit = (draft: EntryDraft) => {
     const current = edit ? rows.find((r) => r.date === edit.date) : undefined;
@@ -761,18 +783,25 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
         } as UnifiedHealthEntry);
     // Пустая дата недопустима: движок (sanitize) подставил бы «сегодня» молча — делаем явно.
     if (!merged.date) merged.date = todayIso();
+    let next: UnifiedHealthEntry[] | null;
     if (current && merged.date === current.date) {
       // Дата не менялась — обычное обновление.
-      const result = updateUnifiedHealthEntry(current.date, (entry) => Object.assign(entry, merged));
-      commit(result);
+      next = updateUnifiedHealthEntryChecked(current.date, (entry) => Object.assign(entry, merged));
     } else {
       // Дата изменилась: удаляем запись со старой даты (и любую на новой),
       // вставляем перенесённую — инвариант «одна запись на дату» сохраняется.
       const rest = rows.filter((r) => r.date !== edit!.date && r.date !== merged.date);
-      commit([...rest, merged]);
+      const ordered = [...rest, merged].sort((a, b) => b.date.localeCompare(a.date));
+      next = saveUnifiedHealthEntries(ordered) ? ordered : null;
     }
+    if (!next) {
+      toastSaveFailed();
+      return false;
+    }
+    applyPersisted(next, true);
     setEdit(null);
-    (window as any).showToast?.('✅ Запись здоровья обновлена');
+    toastStore.success('✅ Запись здоровья обновлена');
+    return true;
   };
   const savePainZones = () => {
     const today = todayIso();
@@ -780,7 +809,7 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
     const existing = rows.find((r) => r.date === today);
     // Не затираем реальную боль нулями, если пользователь не редактировал карту.
     if (existing?.pain && existing.pain.totalScore > 0 && totalScore === 0 && !mapDirty) {
-      (window as any).showToast?.('⚠️ Нет отмеченных зон — существующая боль сохранена');
+      toastStore.warning('⚠️ Нет отмеченных зон — существующая боль сохранена');
       return;
     }
     const draft: EntryDraft = {
@@ -792,19 +821,21 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
       hemato: existing?.hemato || null,
       notes: existing?.notes || '',
     };
-    if (existing) {
-      const result = updateUnifiedHealthEntry(today, (current) =>
-        Object.assign(current, clone(draft), {
-          id: current.id,
-          createdAt: current.createdAt,
-          updatedAt: new Date().toISOString(),
-        }),
-      );
-      commit(result);
-    } else {
-      commit(addUnifiedHealthEntry(draft), true);
+    const next = existing
+      ? updateUnifiedHealthEntryChecked(today, (current) =>
+          Object.assign(current, clone(draft), {
+            id: current.id,
+            createdAt: current.createdAt,
+            updatedAt: new Date().toISOString(),
+          }),
+        )
+      : addUnifiedHealthEntryChecked(draft);
+    if (!next) {
+      toastSaveFailed();
+      return;
     }
-    (window as any).showToast?.('🗺 Зоны боли сохранены в запись за сегодня');
+    applyPersisted(next, true);
+    toastStore.success('🗺 Зоны боли сохранены в запись за сегодня');
   };
   const fields = useMemo(() => rows.map(entryFields), [rows]);
   // Диапазон (7/30/90) для статов, диаграмм и инсайтов; поиск влияет только на таблицу
@@ -947,7 +978,7 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
       exportHealthPlanText(plan, analyzeHealthProfile(rows, planCtx)),
       'text/plain;charset=utf-8',
     );
-    (window as any).showToast?.('📄 План улучшений экспортирован');
+    toastStore.success('📄 План улучшений экспортирован');
   };
   const exportReport = () => {
     downloadText(
@@ -955,7 +986,7 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
       exportHealthReportText(analyzeHealthProfile(rows, planCtx), plan),
       'text/plain;charset=utf-8',
     );
-    (window as any).showToast?.('📄 Отчёт по здоровью сохранён');
+    toastStore.success('📄 Отчёт по здоровью сохранён');
   };
   const doneCount = plan.recommendations.filter((r) => planDone.includes(r.id)).length;
   const planProgressPct = plan.recommendations.length ? Math.round((doneCount / plan.recommendations.length) * 100) : 0;
@@ -963,9 +994,7 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
     if (allPoints.length < 4) return null;
     const fit = fitLinearTrend(allPoints);
     if (!fit) return null;
-    const d = new Date();
-    d.setDate(d.getDate() + 7);
-    const target = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const target = localIsoDateOffset(7);
     return {
       value: Math.max(0, Math.round(projectToDate(fit, target))),
       rising: fit.slopePerDay > 0.05,
@@ -1012,7 +1041,7 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
       `\ufeff${header.map(csvCell).join(',')}\n${body.join('\n')}`,
       'text/csv;charset=utf-8',
     );
-    (window as any).showToast?.('📥 CSV экспортирован');
+    toastStore.success('📥 CSV экспортирован');
   };
   const printPdf = () => {
     const zoneCols = PAIN_ZONES.map((z) => `<th>${escapeHtml(z.label)}</th>`).join('');
@@ -1025,9 +1054,14 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
       .join('');
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>Дневник здоровья</title><style>body{font:12px Arial;padding:20px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:5px;text-align:left}th{background:#eee}@media print{button{display:none}}</style></head><body><h1>Дневник здоровья</h1><p>Сформирован ${new Date().toLocaleString('ru-RU')}</p><table><tr><th>Дата</th><th>Боль</th>${zoneCols}<th>Симптомы</th><th>Нейро</th><th>Акне</th><th>Гемат</th><th>Заметка</th></tr>${rowsHtml}</table></body></html>`;
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
-    void import('../../../../../core/apk-share').then(({ printHtmlApk }) =>
-      printHtmlApk(html, `health-${todayIso()}.html`),
-    );
+    void import('../../../../../core/apk-share')
+      .then(({ printHtmlApk }) => printHtmlApk(html, `health-${todayIso()}.html`))
+      .then((r) => {
+        if (r === 'failed') toastStore.error('⚠ Печать недоступна');
+        else if (isNativeApp()) toastStore.success('💾 HTML-отчёт сохранён');
+        else toastStore.success('🖨 Отчёт открыт для печати');
+      })
+      .catch(() => toastStore.error('⚠ Печать недоступна'));
   };
   const symptomSeries = useMemo(
     () => rangeRows.map((e) => ({ date: e.date, value: e.symptoms.reduce((s, x) => s + x.severity, 0) })),
@@ -1108,10 +1142,7 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
         onToday={() => setAddOpen(true)}
         undoActive={!!undo}
         onUndo={() => {
-          if (undo) {
-            commit(undo, false);
-            setUndo(null);
-          }
+          if (undo && commit(undo, false)) setUndo(null);
         }}
         badge={
           <div
@@ -1134,29 +1165,34 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
         }
         exportActions={[
           { label: '📥 CSV-файл', onClick: exportCsv },
-          { label: '🖨 Печать / PDF', onClick: printPdf },
+          { label: isNativeApp() ? '🖨 Печать / HTML' : '🖨 Печать / PDF', onClick: printPdf },
           { label: '📄 Отчёт TXT', onClick: exportReport },
           {
             label: '📈 График SVG',
             onClick: () => {
               if (svgRef.current) exportSvgAsFile(svgRef.current, `health-${todayIso()}.svg`);
-              (window as any).showToast?.('📈 График SVG сохранён');
+              toastStore.success('📈 График SVG сохранён');
             },
           },
           {
             label: '🖼 График PNG',
             onClick: () => {
               if (svgRef.current) exportSvgAsPng(svgRef.current, `health-${todayIso()}.png`);
-              (window as any).showToast?.('🖼 График PNG сохранён');
+              toastStore.success('🖼 График PNG сохранён');
             },
           },
           {
             label: '🗑 Очистить дневник',
             onClick: () => {
-              if (confirm('Очистить единый дневник здоровья?')) {
-                commit([]);
-                (window as any).showToast?.('🗑 Дневник очищен (можно отменить)');
-              }
+              void confirm({
+                title: 'Очистить единый дневник здоровья?',
+                message: 'Все записи дневника здоровья будут удалены. Действие можно отменить кнопкой «↩».',
+                confirmLabel: 'Очистить',
+                danger: true,
+              }).then((ok) => {
+                if (!ok) return;
+                if (commit([])) toastStore.success('🗑 Дневник очищен (можно отменить)');
+              });
             },
             danger: true,
           },
@@ -1304,23 +1340,42 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
                           opacity: done ? 0.6 : 1,
                         }}
                       >
-                        <label
+                        <div
                           style={{
                             display: 'flex',
                             gap: 9,
                             alignItems: 'center',
-                            cursor: 'pointer',
                             fontSize: 12,
                             minHeight: 44,
                           }}
                         >
-                          <input
-                            type="checkbox"
-                            checked={done}
-                            onChange={() => togglePlanItem(r.id)}
-                            style={{ width: 20, height: 20, accentColor: c, flexShrink: 0, cursor: 'pointer' }}
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={done}
                             aria-label={`Выполнено: ${r.title}`}
-                          />
+                            onClick={() => togglePlanItem(r.id)}
+                            style={{
+                              width: 44,
+                              height: 44,
+                              minWidth: 44,
+                              minHeight: 44,
+                              flexShrink: 0,
+                              cursor: 'pointer',
+                              borderRadius: 12,
+                              border: `1px solid ${done ? c : 'rgba(255,255,255,0.18)'}`,
+                              background: done ? `${c}26` : 'rgba(255,255,255,0.04)',
+                              color: done ? c : 'rgba(255,255,255,0.4)',
+                              fontSize: 18,
+                              fontWeight: 800,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontFamily: 'inherit',
+                            }}
+                          >
+                            {done ? '✓' : ''}
+                          </button>
                           <span style={{ flex: 1, minWidth: 0 }}>
                             <span style={{ display: 'block', lineHeight: 1.35 }}>
                               <b style={{ color: c }}>{r.title}</b>
@@ -1338,7 +1393,7 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
                               {r.rationale}
                             </span>
                           </span>
-                        </label>
+                        </div>
                         {supportable && (
                           <div style={{ marginTop: 3, paddingLeft: 29 }}>
                             <button
@@ -1754,7 +1809,8 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
                     setPage(1);
                   }}
                   placeholder="🔍 Поиск по дате/показателю"
-                  style={{ ...input, flex: 1, paddingRight: query ? 38 : undefined }}
+                  aria-label="Поиск по дневнику здоровья"
+                  style={{ ...input, flex: 1, paddingRight: query ? 48 : undefined }}
                 />
                 {query && (
                   <button
@@ -1861,10 +1917,21 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
                             borderColor: 'rgba(239,68,68,0.35)',
                           }}
                           onClick={() => {
-                            if (confirm(`Удалить запись ${row.date}?`)) {
-                              commit(deleteUnifiedHealthEntry(row.date));
-                              (window as any).showToast?.('🗑 Запись удалена');
-                            }
+                            void confirm({
+                              title: 'Удалить запись?',
+                              message: `Удалить запись ${row.date}?`,
+                              confirmLabel: 'Удалить',
+                              danger: true,
+                            }).then((ok) => {
+                              if (!ok) return;
+                              const next = deleteUnifiedHealthEntryChecked(row.date);
+                              if (!next) {
+                                toastSaveFailed();
+                                return;
+                              }
+                              applyPersisted(next, true);
+                              toastStore.success('🗑 Запись удалена');
+                            });
                           }}
                         >
                           🗑
@@ -1984,3 +2051,10 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
     </div>
   );
 };
+
+/** Дневник здоровья с app-style подтверждениями (АПК: не window.confirm). */
+export const HealthDiary: React.FC<DiaryWindowProps> = (props) => (
+  <ConfirmDialogProvider>
+    <HealthDiaryInner {...props} />
+  </ConfirmDialogProvider>
+);

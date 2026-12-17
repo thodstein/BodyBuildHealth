@@ -7,10 +7,18 @@ const localStorageMock = (() => {
   let store: Record<string, string> = {};
   return {
     getItem: (key: string) => store[key] || null,
-    setItem: (key: string, value: string) => { store[key] = String(value); },
-    removeItem: (key: string) => { delete store[key]; },
-    clear: () => { store = {}; },
-    get length() { return Object.keys(store).length; },
+    setItem: (key: string, value: string) => {
+      store[key] = String(value);
+    },
+    removeItem: (key: string) => {
+      delete store[key];
+    },
+    clear: () => {
+      store = {};
+    },
+    get length() {
+      return Object.keys(store).length;
+    },
     key: (i: number) => Object.keys(store)[i] ?? null,
   };
 })();
@@ -18,9 +26,14 @@ vi.stubGlobal('localStorage', localStorageMock);
 import {
   getInjectionDiary,
   addInjection,
+  addInjectionChecked,
   updateInjection,
+  updateInjectionChecked,
   deleteInjection,
+  deleteInjectionChecked,
   clearInjectionDiary,
+  clearInjectionDiaryChecked,
+  replaceInjectionDiaryChecked,
   todayLocalStr,
   zoneLabel,
   techniqueLabel,
@@ -130,6 +143,23 @@ describe('injection-diary.engine', () => {
       expect(cleared).toEqual([]);
       expect(getInjectionDiary()).toEqual([]);
     });
+
+    it('quota: checked-операции возвращают null, старое значение не стирается и не теряет записи', () => {
+      addInjection(mockEntry({ substance: 'Старая' }));
+      const before = localStorage.getItem(STORAGE_KEY);
+      const spy = vi.spyOn(localStorageMock, 'setItem').mockImplementation((key: string) => {
+        if (key === STORAGE_KEY) throw new DOMException('QuotaExceededError');
+      });
+      expect(addInjectionChecked(mockEntry({ substance: 'Новая' }))).toBeNull();
+      const oldId = JSON.parse(before || '[]')[0].id;
+      expect(updateInjectionChecked(oldId, { painLevel: 9 })).toBeNull();
+      expect(deleteInjectionChecked(oldId)).toBeNull();
+      expect(clearInjectionDiaryChecked()).toBeNull();
+      expect(replaceInjectionDiaryChecked([{ ...mockEntry(), id: 'repl' }])).toBeNull();
+      expect(localStorage.getItem(STORAGE_KEY)).toBe(before);
+      expect(getInjectionDiary().map((e) => e.substance)).toEqual(['Старая']);
+      spy.mockRestore();
+    });
   });
 
   describe('Helpers', () => {
@@ -194,7 +224,7 @@ describe('injection-diary.engine', () => {
     it('no warnings for recently used zones', () => {
       addInjection(mockEntry({ zone: 'glute_dorsal' }));
       const warnings = getRotationWarnings(getInjectionDiary());
-      expect(warnings.filter(w => w.zone === 'glute_dorsal')).toHaveLength(0);
+      expect(warnings.filter((w) => w.zone === 'glute_dorsal')).toHaveLength(0);
     });
   });
 
@@ -270,41 +300,31 @@ describe('injection-diary.engine', () => {
     });
 
     it('detects high PIP', () => {
-      const anomalies = detectInjectionAnomalies([
-        mockEntry({ pipLevel: 8, zone: 'glute_dorsal' }),
-      ]);
+      const anomalies = detectInjectionAnomalies([mockEntry({ pipLevel: 8, zone: 'glute_dorsal' })]);
       expect(anomalies.length).toBeGreaterThanOrEqual(1);
       expect(anomalies[0].category).toBe('pip');
       expect(anomalies[0].severity).toBe('danger');
     });
 
     it('detects moderate PIP', () => {
-      const anomalies = detectInjectionAnomalies([
-        mockEntry({ pipLevel: 5 }),
-      ]);
-      expect(anomalies.some(a => a.category === 'pip' && a.severity === 'warn')).toBe(true);
+      const anomalies = detectInjectionAnomalies([mockEntry({ pipLevel: 5 })]);
+      expect(anomalies.some((a) => a.category === 'pip' && a.severity === 'warn')).toBe(true);
     });
 
     it('detects swelling', () => {
-      const anomalies = detectInjectionAnomalies([
-        mockEntry({ swelling: 6 }),
-      ]);
-      expect(anomalies.some(a => a.category === 'swelling')).toBe(true);
+      const anomalies = detectInjectionAnomalies([mockEntry({ swelling: 6 })]);
+      expect(anomalies.some((a) => a.category === 'swelling')).toBe(true);
     });
 
     it('detects infection signs (redness + lump)', () => {
-      const anomalies = detectInjectionAnomalies([
-        mockEntry({ redness: true, lump: true }),
-      ]);
-      expect(anomalies.some(a => a.category === 'infection' && a.severity === 'danger')).toBe(true);
+      const anomalies = detectInjectionAnomalies([mockEntry({ redness: true, lump: true })]);
+      expect(anomalies.some((a) => a.category === 'infection' && a.severity === 'danger')).toBe(true);
     });
 
     it('detects rotation warnings', () => {
       const fifteenDaysAgo = new Date(Date.now() - 15 * 86400000).toISOString().slice(0, 10);
-      const anomalies = detectInjectionAnomalies([
-        mockEntry({ zone: 'glute_dorsal', date: fifteenDaysAgo }),
-      ]);
-      expect(anomalies.some(a => a.category === 'rotation')).toBe(true);
+      const anomalies = detectInjectionAnomalies([mockEntry({ zone: 'glute_dorsal', date: fifteenDaysAgo })]);
+      expect(anomalies.some((a) => a.category === 'rotation')).toBe(true);
     });
 
     it('detects high frequency (3+ per zone per week)', () => {
@@ -314,7 +334,7 @@ describe('injection-diary.engine', () => {
         mockEntry({ zone: 'glute_dorsal', date: today }),
         mockEntry({ zone: 'glute_dorsal', date: today }),
       ]);
-      expect(anomalies.some(a => a.category === 'frequency')).toBe(true);
+      expect(anomalies.some((a) => a.category === 'frequency')).toBe(true);
     });
 
     it('sorts by severity then date', () => {
@@ -382,9 +402,10 @@ describe('injection-diary.engine', () => {
     });
 
     it('migrates legacy entries in storage', () => {
-      localStorageMock.setItem(STORAGE_KEY, JSON.stringify([
-        { date: '2024-01-15', substance: 'Тест', dose: '1 мл', site: 'Дельта' },
-      ]));
+      localStorageMock.setItem(
+        STORAGE_KEY,
+        JSON.stringify([{ date: '2024-01-15', substance: 'Тест', dose: '1 мл', site: 'Дельта' }]),
+      );
       const migrated = migrateAllLegacyEntries();
       expect(migrated).toHaveLength(1);
       expect(migrated[0].zone).toBe('glute_dorsal');
@@ -403,7 +424,7 @@ describe('injection-diary.engine', () => {
   describe('Constants', () => {
     it('INJECTION_ZONES has 15 zones with sides', () => {
       expect(INJECTION_ZONES.length).toBeGreaterThanOrEqual(10);
-      const withSide = INJECTION_ZONES.filter(z => z.side !== 'any');
+      const withSide = INJECTION_ZONES.filter((z) => z.side !== 'any');
       expect(withSide.length).toBeGreaterThanOrEqual(8);
     });
 
@@ -414,8 +435,8 @@ describe('injection-diary.engine', () => {
     });
 
     it('TECHNIQUES has IM and subq', () => {
-      expect(TECHNIQUES.map(t => t.id)).toContain('im');
-      expect(TECHNIQUES.map(t => t.id)).toContain('subq');
+      expect(TECHNIQUES.map((t) => t.id)).toContain('im');
+      expect(TECHNIQUES.map((t) => t.id)).toContain('subq');
     });
   });
 
@@ -464,7 +485,7 @@ describe('injection-diary.engine', () => {
       addInjection(mockEntry({ zone: 'glute_dorsal', technique: 'subq', pipLevel: 1 }));
       const matrix = getZoneTechniqueMatrix(getInjectionDiary());
       expect(matrix).toHaveLength(2);
-      const imRow = matrix.find(r => r.technique === 'im');
+      const imRow = matrix.find((r) => r.technique === 'im');
       expect(imRow!.avgPip).toBe(3);
       expect(imRow!.count).toBe(2);
     });
@@ -520,13 +541,13 @@ describe('injection-diary.engine', () => {
         mockEntry({ redness: true, lump: true }),
         mockEntry({ redness: true, lump: true }),
       ]);
-      expect(recs.some(r => r.category === 'safety' && r.priority === 'high')).toBe(true);
+      expect(recs.some((r) => r.category === 'safety' && r.priority === 'high')).toBe(true);
     });
 
     it('flags high complication rate', () => {
       const entries = Array.from({ length: 10 }, () => mockEntry({ redness: true, lump: false }));
       const recs = getInjectionRecommendations(entries);
-      expect(recs.some(r => r.category === 'safety' && r.message.includes('осложнений'))).toBe(true);
+      expect(recs.some((r) => r.category === 'safety' && r.message.includes('осложнений'))).toBe(true);
     });
 
     it('flags high PIP zones', () => {
@@ -534,13 +555,13 @@ describe('injection-diary.engine', () => {
         mockEntry({ zone: 'glute_dorsal', pipLevel: 8 }),
         mockEntry({ zone: 'glute_dorsal', pipLevel: 9 }),
       ]);
-      expect(recs.some(r => r.category === 'technique' && r.priority === 'high')).toBe(true);
+      expect(recs.some((r) => r.category === 'technique' && r.priority === 'high')).toBe(true);
     });
 
     it('flags long rest zones', () => {
       const fifteenDaysAgo = new Date(Date.now() - 15 * 86400000).toISOString().slice(0, 10);
       const recs = getInjectionRecommendations([mockEntry({ zone: 'glute_dorsal', date: fifteenDaysAgo })]);
-      expect(recs.some(r => r.category === 'rotation' && r.message.includes('≥14 дней'))).toBe(true);
+      expect(recs.some((r) => r.category === 'rotation' && r.message.includes('≥14 дней'))).toBe(true);
     });
 
     it('flags overused zones', () => {
@@ -550,7 +571,7 @@ describe('injection-diary.engine', () => {
         mockEntry({ zone: 'glute_dorsal', date: today }),
         mockEntry({ zone: 'glute_dorsal', date: today }),
       ]);
-      expect(recs.some(r => r.category === 'rotation' && r.message.includes('переиспользуются'))).toBe(true);
+      expect(recs.some((r) => r.category === 'rotation' && r.message.includes('переиспользуются'))).toBe(true);
     });
 
     it('flags rising PIP trend', () => {
@@ -562,7 +583,9 @@ describe('injection-diary.engine', () => {
         mockEntry({ date: oldDate, pipLevel: 1 }),
         mockEntry({ date: now, pipLevel: 8 }),
       ]);
-      expect(recs.some(r => r.category === 'technique' && r.message.toLowerCase().includes('тренд pip растёт'))).toBe(true);
+      expect(recs.some((r) => r.category === 'technique' && r.message.toLowerCase().includes('тренд pip растёт'))).toBe(
+        true,
+      );
     });
 
     it('suggests technique improvement when available', () => {
@@ -572,25 +595,27 @@ describe('injection-diary.engine', () => {
         mockEntry({ zone: 'glute_dorsal', technique: 'subq', pipLevel: 2 }),
         mockEntry({ zone: 'glute_dorsal', technique: 'subq', pipLevel: 1 }),
       ]);
-      expect(recs.some(r => r.category === 'technique' && r.message.includes('техника'))).toBe(true);
+      expect(recs.some((r) => r.category === 'technique' && r.message.includes('техника'))).toBe(true);
     });
 
     it('flags too many injections today', () => {
       const today = todayLocalStr();
       const entries = Array.from({ length: 3 }, (_, i) => mockEntry({ date: today, zone: `zone_${i}` }));
       const recs = getInjectionRecommendations(entries);
-      expect(recs.some(r => r.category === 'schedule' && r.message.includes('сегодня'))).toBe(true);
+      expect(recs.some((r) => r.category === 'schedule' && r.message.includes('сегодня'))).toBe(true);
     });
 
     it('flags narrow zone usage over time', () => {
       const entries = Array.from({ length: 30 }, () => mockEntry({ zone: 'glute_dorsal' }));
       const recs = getInjectionRecommendations(entries);
-      expect(recs.some(r => r.category === 'rotation' && r.message.toLowerCase().includes('используются только'))).toBe(true);
+      expect(
+        recs.some((r) => r.category === 'rotation' && r.message.toLowerCase().includes('используются только')),
+      ).toBe(true);
     });
 
     it('returns positive message when no issues', () => {
       const recs = getInjectionRecommendations([mockEntry({ painLevel: 1, pipLevel: 1 })]);
-      expect(recs.some(r => r.message.includes('адекватная'))).toBe(true);
+      expect(recs.some((r) => r.message.includes('адекватная'))).toBe(true);
     });
 
     it('sorts high priority first', () => {
@@ -628,13 +653,13 @@ describe('injection-diary.engine', () => {
       const advice = getZoneTechniqueAdvice('biceps_l');
       expect(advice).not.toBeNull();
       expect(advice!.risk).toBe('Очень высокий');
-      expect(advice!.warnings.some(w => w.includes('ОЧЕНЬ ОПАСНО'))).toBe(true);
+      expect(advice!.warnings.some((w) => w.includes('ОЧЕНЬ ОПАСНО'))).toBe(true);
     });
 
     it('returns advice for calves with oil warning', () => {
       const advice = getZoneTechniqueAdvice('calves_l');
       expect(advice).not.toBeNull();
-      expect(advice!.tips.some(t => t.includes('масляные'))).toBe(true);
+      expect(advice!.tips.some((t) => t.includes('масляные'))).toBe(true);
     });
   });
 

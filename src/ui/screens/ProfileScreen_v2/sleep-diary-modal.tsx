@@ -22,6 +22,8 @@ import {
   TodayChip,
   RepeatLastChip,
   daysSince,
+  commitModalSave,
+  type DiarySaveResult,
 } from './diary-modals';
 
 const SLEEP_QUALITY_EMOJI = ['😖', '😞', '😐', '🙂', '😴'];
@@ -55,11 +57,11 @@ interface SleepDraft {
   stressLevel: string;
 }
 
-export const AddSleepModal: React.FC<{ open: boolean; onClose: () => void; onSave: (e: any) => void }> = ({
-  open,
-  onClose,
-  onSave,
-}) => {
+export const AddSleepModal: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  onSave: (e: any) => DiarySaveResult;
+}> = ({ open, onClose, onSave }) => {
   const initial = (): SleepDraft => {
     const last = lastEntryOf(readDiaryEntries<SleepRec>('he_sleep_diary'));
     return {
@@ -117,7 +119,7 @@ export const AddSleepModal: React.FC<{ open: boolean; onClose: () => void; onSav
       stressInvalid
     )
       return;
-    onSave({
+    const entry = {
       date: draft.date,
       hours: h,
       quality: q,
@@ -130,9 +132,12 @@ export const AddSleepModal: React.FC<{ open: boolean; onClose: () => void; onSav
       alcohol: draft.alcohol,
       screenTime: draft.screenTime.trim() !== '' && Number.isFinite(screen) ? screen : undefined,
       stressLevel: draft.stressLevel.trim() !== '' && Number.isFinite(stress) ? stress : undefined,
+    };
+    // При quota-ошибке (false) черновик и модалка остаются — данные не теряются.
+    commitModalSave(onSave, entry, () => {
+      resetDraft();
+      onClose();
     });
-    resetDraft();
-    onClose();
   };
 
   const spark = useMemo(

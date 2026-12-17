@@ -22,7 +22,7 @@ import {
   setCoachRemindersEnabled,
   writeCoachReminderSettingsChecked,
 } from '../../../engines/coach/coach-reminders.engine';
-import { isMasterNotificationsEnabled } from '../../../core/notifications';
+import { isMasterNotificationsEnabled, syncDueNotifications } from '../../../core/notifications';
 
 const ACCENT = '#22d3ee';
 
@@ -97,16 +97,40 @@ function WeekNote(props: { title: string; children: React.ReactNode; tone?: 'war
 
 export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWeekViewProps) {
   const [reminders, setReminders] = useState(() => readCoachReminderSettings(ls()));
+  const [masterOn, setMasterOn] = useState(() => isMasterNotificationsEnabled());
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const busyRef = useRef(false);
   busyRef.current = busy;
   const lastSyncedSignatureRef = useRef<string | null>(null);
+  const masterOffCancelledRef = useRef(false);
   const aliveRef = useRef(true);
   useEffect(() => {
     aliveRef.current = true;
     return () => {
       aliveRef.current = false;
+    };
+  }, []);
+  // Мастер-переключатель уведомлений может менять карточка RemindersCard
+  // (событие he-notify-master) или другая вкладка/возврат в приложение.
+  useEffect(() => {
+    const refreshMasterState = () => {
+      setMasterOn(isMasterNotificationsEnabled());
+      const stored = readCoachReminderSettings(ls());
+      setReminders((prev) => (prev.enabled === stored.enabled && prev.enabledAt === stored.enabledAt ? prev : stored));
+    };
+    window.addEventListener('he-notify-master', refreshMasterState);
+    window.addEventListener('storage', refreshMasterState);
+    window.addEventListener('focus', refreshMasterState);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'hidden') refreshMasterState();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('he-notify-master', refreshMasterState);
+      window.removeEventListener('storage', refreshMasterState);
+      window.removeEventListener('focus', refreshMasterState);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, []);
 
@@ -141,8 +165,23 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
   // Пока напоминания включены, правка планера пересобирает расписание
   // (debounce схлопывает серию изменений в один пересчёт).
   useEffect(() => {
+    if (masterOn) masterOffCancelledRef.current = false;
     if (!reminders.enabled) {
       lastSyncedSignatureRef.current = null;
+      return;
+    }
+    if (!masterOn) {
+      // Мастер уведомлений выключен: не ставим 730000+ и снимаем возможный
+      // «хвост» диапазона. Саму настройку enabled не трогаем — когда мастер
+      // снова включат, авто-эффект пересоберёт расписание.
+      lastSyncedSignatureRef.current = null;
+      setResult('Уведомления выключены в настройках профиля — напоминания тренера не ставятся.');
+      if (!masterOffCancelledRef.current) {
+        masterOffCancelledRef.current = true;
+        void import('../../../core/native-bridge')
+          .then((bridge) => bridge.cancelScheduledReminders(REMINDER_IDs))
+          .catch(() => undefined);
+      }
       return;
     }
     if (lastSyncedSignatureRef.current === tasksSignature) return;
@@ -198,7 +237,7 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
       stopped = true;
       if (timer) clearTimeout(timer);
     };
-  }, [tasksSignature, reminders.enabled, planned, hasTimedTasks]);
+  }, [tasksSignature, reminders.enabled, masterOn, planned, hasTimedTasks]);
 
   const reviewCount =
     week.review.withoutPlan.length +
@@ -212,6 +251,7 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
     setResult(null);
     try {
       if (!reminders.enabled && !isMasterNotificationsEnabled()) {
+        setMasterOn(false);
         setResult('Уведомления выключены в настройках профиля — включите мастер-переключатель.');
         return;
       }
@@ -233,6 +273,9 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
         lastSyncedSignatureRef.current = null;
         onAudit?.('reminders-disabled');
         setResult('Напоминания выключены.');
+        // Тренер выключил канал 730000+ — core пересобирает свой канал:
+        // задачи вернутся в 690000+, если включён переключатель «Задачи календаря».
+        void syncDueNotifications().catch(() => undefined);
         return;
       }
       const freshPlanned = planCoachReminders(tasks, { today, now: Date.now() });
@@ -290,6 +333,9 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
       if (n >= freshPlanned.length) lastSyncedSignatureRef.current = tasksSignature;
       onAudit?.('reminders-enabled');
       setResult(`Поставлено напоминаний: ${n}${n < freshPlanned.length ? ` из ${freshPlanned.length}` : ''}.`);
+      // Канал тренера стал владельцем задач — core снимает старые 690000+ задачи
+      // (заметки при этом пересобираются без дублей).
+      void syncDueNotifications().catch(() => undefined);
     } catch {
       if (aliveRef.current) setResult('Не удалось поставить напоминания. Задачи остаются в планере.');
     } finally {

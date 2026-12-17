@@ -1,7 +1,7 @@
 /**
  * diary-storage.test.ts — единый слой localStorage дневников.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   readDiaryEntries,
   readJSONSafe,
@@ -13,6 +13,10 @@ import {
 
 beforeEach(() => {
   localStorage.clear();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe('diary-storage — чтение', () => {
@@ -64,6 +68,41 @@ describe('diary-storage — запись и кап', () => {
     const out = capEntriesByDate([{ date: '2026-02-01' }, { date: '2026-01-01' }, { date: '2026-03-01' }], 2);
     expect(out.map((e) => e.date)).toEqual(['2026-03-01', '2026-02-01']);
     expect(DEFAULT_DIARY_CAP).toBe(365);
+  });
+
+  it('quota-ошибка: возвращает false, не пишет усечённые 90 записей и сохраняет старые данные', () => {
+    const old = [{ date: '2025-06-01', marker: 'old' }];
+    expect(saveDiaryEntries('he_x', old)).toBe(true);
+    const original = localStorage.getItem('he_x');
+
+    const many = [];
+    for (let i = 0; i < 200; i++) {
+      many.push({ date: `2025-08-${String((i % 28) + 1).padStart(2, '0')}`, i });
+    }
+    const origSetItem = localStorage.setItem.bind(localStorage);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'he_x') throw new DOMException('QuotaExceededError');
+      origSetItem(key, value);
+    });
+
+    expect(saveDiaryEntries('he_x', many)).toBe(false);
+    expect(localStorage.getItem('he_x')).toBe(original);
+    expect(readDiaryEntries('he_x')).toEqual(old);
+    spy.mockRestore();
+  });
+
+  it('quota-ошибка без прежних данных: false и ключ не создаётся', () => {
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string) => {
+      if (key === 'he_new') throw new DOMException('QuotaExceededError');
+    });
+    expect(
+      saveDiaryEntries(
+        'he_new',
+        Array.from({ length: 120 }, (_, i) => ({ date: `2025-01-${String((i % 28) + 1).padStart(2, '0')}` })),
+      ),
+    ).toBe(false);
+    expect(localStorage.getItem('he_new')).toBeNull();
+    spy.mockRestore();
   });
 
   it('diaryStorageBytes: 0 для отсутствующего ключа, >0 для записанного', () => {

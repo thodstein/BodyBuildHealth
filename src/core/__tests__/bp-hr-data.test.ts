@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   BPEntry,
   BPGoals,
@@ -22,6 +22,7 @@ import {
   getAvgBp,
   getBpEntries,
   commitBpEntries,
+  commitBpEntriesChecked,
   getPulseDaypartAverages,
   getPulseTrend,
   getOrthostaticPairs,
@@ -106,9 +107,7 @@ describe('bp-hr-data', () => {
     });
 
     it('should return 0 for less than 2 entries', () => {
-      const { sysSD, diaSD } = calcVariability([
-        { date: '2024-01-01', systolic: 120, diastolic: 80, hr: 70 },
-      ]);
+      const { sysSD, diaSD } = calcVariability([{ date: '2024-01-01', systolic: 120, diastolic: 80, hr: 70 }]);
       expect(sysSD).toBe(0);
       expect(diaSD).toBe(0);
     });
@@ -183,9 +182,7 @@ describe('bp-hr-data', () => {
     });
 
     it('should return not detected when no sitting or standing entries', () => {
-      const entries: BPEntry[] = [
-        { date: '2024-01-01', systolic: 120, diastolic: 80, hr: 70, position: 'lying' },
-      ];
+      const entries: BPEntry[] = [{ date: '2024-01-01', systolic: 120, diastolic: 80, hr: 70, position: 'lying' }];
       const result = checkOrthostatic(entries);
       expect(result.detected).toBe(false);
     });
@@ -208,9 +205,7 @@ describe('bp-hr-data', () => {
     });
 
     it('should handle all entries on meds', () => {
-      const entries: BPEntry[] = [
-        { date: '2024-01-01', systolic: 130, diastolic: 85, hr: 70, medicationTaken: true },
-      ];
+      const entries: BPEntry[] = [{ date: '2024-01-01', systolic: 130, diastolic: 85, hr: 70, medicationTaken: true }];
       const result = compareMedsVsNoMeds(entries);
       expect(result.onMeds.count).toBe(1);
       expect(result.onMeds.avgS).toBe(130);
@@ -303,12 +298,8 @@ describe('bp-hr-data', () => {
     });
 
     it('should return null for insufficient data', () => {
-      const entries: BPEntry[] = [
-        { date: '2024-01-01', systolic: 120, diastolic: 80, hr: 70 },
-      ];
-      const weightData = [
-        { date: '2024-01-01', weight: 80 },
-      ];
+      const entries: BPEntry[] = [{ date: '2024-01-01', systolic: 120, diastolic: 80, hr: 70 }];
+      const weightData = [{ date: '2024-01-01', weight: 80 }];
       const result = calculateWeightCorrelation(entries, weightData);
       expect(result).toBeNull();
     });
@@ -372,9 +363,74 @@ describe('bp-hr-data', () => {
     });
   });
 
+  describe('quota-честность записи АД', () => {
+    beforeEach(() => {
+      localStorage.clear();
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+      localStorage.clear();
+    });
+
+    it('commitBpEntriesChecked при quota возвращает null и сохраняет прежние записи', () => {
+      const old: BPEntry[] = [{ id: 'old1', date: '2024-01-01', systolic: 120, diastolic: 80, hr: 70 }];
+      expect(commitBpEntriesChecked(old)).not.toBeNull();
+      const before = localStorage.getItem('he_bp_diary');
+      const origSetItem = localStorage.setItem.bind(localStorage);
+      const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+        if (key === 'he_bp_diary') throw new DOMException('QuotaExceededError');
+        origSetItem(key, value);
+      });
+
+      const result = commitBpEntriesChecked([{ id: 'new1', date: '2024-02-01', systolic: 130, diastolic: 85, hr: 72 }]);
+      expect(result).toBeNull();
+      expect(localStorage.getItem('he_bp_diary')).toBe(before);
+      expect(getBpEntries().map((e) => e.id)).toEqual(['old1']);
+      spy.mockRestore();
+    });
+
+    it('commitBpEntries при quota не затирает старые данные (без тихого усечения)', () => {
+      const old: BPEntry[] = [{ id: 'old1', date: '2024-01-01', systolic: 120, diastolic: 80, hr: 70 }];
+      commitBpEntries(old);
+      const before = localStorage.getItem('he_bp_diary');
+      const origSetItem = localStorage.setItem.bind(localStorage);
+      const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+        if (key === 'he_bp_diary') throw new DOMException('QuotaExceededError');
+        origSetItem(key, value);
+      });
+
+      commitBpEntries([{ id: 'new1', date: '2024-02-01', systolic: 130, diastolic: 85, hr: 72 }]);
+      expect(localStorage.getItem('he_bp_diary')).toBe(before);
+      expect(getBpEntries().map((e) => e.id)).toEqual(['old1']);
+      spy.mockRestore();
+    });
+
+    it('importBPData при quota возвращает ошибку сохранения и не трогает старые данные', async () => {
+      commitBpEntries([{ id: 'old1', date: '2024-01-01', systolic: 120, diastolic: 80, hr: 70 }]);
+      const before = localStorage.getItem('he_bp_diary');
+      const origSetItem = localStorage.setItem.bind(localStorage);
+      const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+        if (key === 'he_bp_diary') throw new DOMException('QuotaExceededError');
+        origSetItem(key, value);
+      });
+
+      const res = await importBPData(
+        JSON.stringify({ entries: [{ date: '2024-02-01', systolic: 130, diastolic: 85, hr: 72 }] }),
+      );
+      expect(res.success).toBe(false);
+      expect(res.message).toMatch(/Не удалось сохранить/);
+      expect(localStorage.getItem('he_bp_diary')).toBe(before);
+      spy.mockRestore();
+    });
+  });
+
   describe('getAvgBp', () => {
-    beforeEach(() => { localStorage.clear(); });
-    afterEach(() => { localStorage.clear(); });
+    beforeEach(() => {
+      localStorage.clear();
+    });
+    afterEach(() => {
+      localStorage.clear();
+    });
 
     it('uses local-date cutoff (includes today and recent days)', () => {
       const today = new Date();
@@ -412,7 +468,12 @@ describe('bp-hr-data', () => {
       return `${y}-${m}-${day}`;
     };
     const mk = (date: string, timeOfDay: string, hr: number): BPEntry => ({
-      id: `x_${date}_${timeOfDay}`, date, systolic: 120, diastolic: 80, hr, timeOfDay,
+      id: `x_${date}_${timeOfDay}`,
+      date,
+      systolic: 120,
+      diastolic: 80,
+      hr,
+      timeOfDay,
     });
 
     it('getPulseDaypartAverages: средние утро/вечер за 7 дней, пульс 0 игнорируется', () => {
@@ -468,7 +529,13 @@ describe('bp-hr-data', () => {
       return `${y}-${m}-${day}`;
     };
     const mk = (date: string, timeOfDay: string, s: number, d: number, hr = 70, position?: string): BPEntry => ({
-      id: `x_${date}_${timeOfDay}_${s}`, date, systolic: s, diastolic: d, hr, timeOfDay, position,
+      id: `x_${date}_${timeOfDay}_${s}`,
+      date,
+      systolic: s,
+      diastolic: d,
+      hr,
+      timeOfDay,
+      position,
     });
 
     it('getOrthostaticPairs: пары сидя/стоя группируются в одном дне', () => {
@@ -515,12 +582,12 @@ describe('bp-hr-data', () => {
       const a = getHomeBPAdherence(entries, 7);
       expect(a.completeDays).toBe(1);
       expect(a.morningOnlyDays).toBe(1);
-      expect(a.completenessPct).toBe(Math.round(1 / 7 * 100));
+      expect(a.completenessPct).toBe(Math.round((1 / 7) * 100));
     });
 
     it('classifyHomeBP: домашние пороги ниже кабинетных', () => {
-      expect(classifyHomeBP(132, 84)).toBe('elevated');  // дома уже повышенное (≥130/80)
-      expect(classifyHomeBP(136, 86)).toBe('stage1');    // дома гипертензия (≥135/85)
+      expect(classifyHomeBP(132, 84)).toBe('elevated'); // дома уже повышенное (≥130/80)
+      expect(classifyHomeBP(136, 86)).toBe('stage1'); // дома гипертензия (≥135/85)
       expect(classifyHomeBP(128, 79)).toBe('normal');
       expect(classifyHomeBP(185, 120)).toBe('crisis');
     });
@@ -559,10 +626,7 @@ describe('bp-hr-data', () => {
     });
 
     it('estimateCardioRisk: возрастной порог по полу — 55 ♂ / 65 ♀', () => {
-      const entries = [
-        mk(localIso(0), 'morning', 120, 78),
-        mk(localIso(1), 'morning', 118, 76),
-      ];
+      const entries = [mk(localIso(0), 'morning', 120, 78), mk(localIso(1), 'morning', 118, 76)];
       const male60 = estimateCardioRisk(entries, { age: 60, sex: 'male' });
       const female60 = estimateCardioRisk(entries, { age: 60, sex: 'female' });
       const female70 = estimateCardioRisk(entries, { age: 70, sex: 'female' });

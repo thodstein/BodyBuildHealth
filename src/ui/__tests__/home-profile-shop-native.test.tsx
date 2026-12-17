@@ -67,10 +67,14 @@ describe('ProfileHero CTA (волна B)', () => {
     expect(calls).toEqual(['user']);
   });
 
-  it('web → CTA нет (классика 1-в-1)', async () => {
+  it('web → CTA «Дозаполнить» тоже есть и ведёт в Пользователя', async () => {
     await resetPlatform();
-    render(<ProfileHero onSelectTab={() => {}} />);
-    expect(document.querySelector('.profile-hero-cta')).toBeNull();
+    const calls: string[] = [];
+    render(<ProfileHero onSelectTab={(id) => calls.push(id)} />);
+    const cta = document.querySelector('.profile-hero-cta') as HTMLElement | null;
+    expect(cta).not.toBeNull();
+    fireEvent.click(cta as HTMLElement);
+    expect(calls).toEqual(['user']);
   });
 });
 
@@ -168,7 +172,15 @@ describe('DiaryCard и отчёты на SVG', () => {
 
   it('DiaryCard рендерит svg-иконку типа', () => {
     const { container } = render(
-      <DiaryCard diaryKey="sleep" count={0} last="" daysSinceLast={null} loggedToday={false} onAdd={() => {}} onOpen={() => {}} />,
+      <DiaryCard
+        diaryKey="sleep"
+        count={0}
+        last=""
+        daysSinceLast={null}
+        loggedToday={false}
+        onAdd={() => {}}
+        onOpen={() => {}}
+      />,
     );
     const svg = container.querySelector('svg');
     expect(svg).not.toBeNull();
@@ -260,7 +272,10 @@ describe('CSS §67 + §70 (вторичный контент PRO)', () => {
       if (!t.endsWith('{')) continue;
       const sel = t.slice(0, -1).trim();
       if (!sel || sel.startsWith('@')) continue;
-      for (const p of sel.split(',').map((s) => s.trim()).filter(Boolean)) {
+      for (const p of sel
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)) {
         expect(p.startsWith('html.app-native'), p).toBe(true);
       }
     }

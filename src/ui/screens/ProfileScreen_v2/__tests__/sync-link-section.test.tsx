@@ -106,6 +106,30 @@ describe('SyncLinkSection — видимость ввода кода', () => {
     expect(screen.getAllByText(/только на этом телефоне/).length).toBeGreaterThanOrEqual(1);
   });
 
+  it('отвязка сначала просит подтверждение (токен стирается безвозвратно)', async () => {
+    setCapacitorNative(true);
+    vi.resetModules();
+    const kv = await import('../../../../core/cloud-kv');
+    try {
+      kv.saveLinkedTgToken('tk_linked');
+      const { SyncLinkSection } = await import('../SyncLinkSection');
+      render(<SyncLinkSection />);
+      expect(screen.getAllByText(/Привязано/).length).toBeGreaterThanOrEqual(1);
+
+      fireEvent.click(screen.getByRole('button', { name: /Отвязать/ }));
+      // Первый клик только открывает подтверждение — токен ещё на месте.
+      expect(screen.getByText(/Токен привязки будет удалён без возможности восстановления/)).toBeTruthy();
+      expect(kv.getLinkedTgToken()).toBe('tk_linked');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+      expect(screen.queryByText(/Токен привязки будет удалён/)).toBeNull();
+      expect(kv.getLinkedTgToken()).toBe('tk_linked');
+      expect(screen.getByRole('button', { name: /Отвязать/ })).toBeTruthy();
+    } finally {
+      kv._resetKvForTests();
+    }
+  });
+
   it('отвязка останавливает синк: токен снят, статус off, пуллов больше нет', async () => {
     setCapacitorNative(true);
     vi.resetModules();
@@ -135,6 +159,11 @@ describe('SyncLinkSection — видимость ввода кода', () => {
 
       const before = pullCalls;
       fireEvent.click(screen.getByRole('button', { name: /Отвязать/ }));
+      // Пока подтверждение не нажато — синк и токен живы.
+      expect(kv.getLinkedTgToken()).toBe('tk_linked');
+      expect(kv.getKvSyncState().status).not.toBe('off');
+
+      fireEvent.click(screen.getByRole('button', { name: /Отвязать навсегда/ }));
 
       expect(kv.getLinkedTgToken()).toBeNull();
       expect(kv.getKvSyncState().status).toBe('off');

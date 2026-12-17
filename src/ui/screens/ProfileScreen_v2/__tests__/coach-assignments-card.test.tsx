@@ -195,7 +195,7 @@ describe('питание и БАДы', () => {
     fireEvent.click(container.querySelector('[data-coach="assign-take"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-coach="assign-issue"]') as HTMLElement);
 
-    const picks = Array.from(container.querySelectorAll('[data-coach="assign-pick"] input')) as HTMLElement[];
+    const picks = Array.from(container.querySelectorAll('[data-coach="assign-pick"]')) as HTMLElement[];
     expect(picks).toHaveLength(2);
     fireEvent.click(picks[1]); // Пётр
     const confirm = container.querySelector('[data-coach="assign-issue-confirm"]') as HTMLElement;
@@ -219,7 +219,7 @@ describe('питание и БАДы', () => {
     fireEvent.click(container.querySelector('[data-tab="supplements"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-coach="assign-take"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-coach="assign-issue"]') as HTMLElement);
-    fireEvent.click((container.querySelectorAll('[data-coach="assign-pick"] input') as NodeListOf<HTMLElement>)[1]);
+    fireEvent.click((container.querySelectorAll('[data-coach="assign-pick"]') as NodeListOf<HTMLElement>)[1]);
     fireEvent.click(container.querySelector('[data-coach="assign-issue-confirm"]') as HTMLElement);
 
     const to = athleteSpaceId('a2');
@@ -235,7 +235,7 @@ describe('анализы', () => {
     const { container } = render(<CoachAssignmentsCard athletes={list} activeAthleteId="a1" onAudit={onAudit} />);
     fireEvent.click(container.querySelector('[data-tab="labs"]') as HTMLElement);
 
-    const boxes = container.querySelectorAll('[data-coach="assign-lab-marker"] input');
+    const boxes = container.querySelectorAll('[data-coach="assign-lab-marker"]');
     expect(boxes.length).toBeGreaterThan(0);
     fireEvent.click(boxes[0] as HTMLElement);
     // Дата приёма — в будущем от «сегодня»: фиксированная дата со временем
@@ -275,7 +275,7 @@ describe('анализы', () => {
   it('удаление назначения анализов — в два шага', () => {
     const { container } = render(<CoachAssignmentsCard athletes={athletes()} activeAthleteId="a1" />);
     fireEvent.click(container.querySelector('[data-tab="labs"]') as HTMLElement);
-    fireEvent.click(container.querySelector('[data-coach="assign-lab-marker"] input') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-coach="assign-lab-marker"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-coach="assign-lab-create"]') as HTMLElement);
     expect(readCoachLabOrders(localStorage).items).toHaveLength(1);
 
@@ -342,7 +342,7 @@ describe('курс', () => {
     fireEvent.click(container.querySelector('[data-coach="assign-course-save"]') as HTMLElement);
 
     fireEvent.click(container.querySelector('[data-coach="assign-issue"]') as HTMLElement);
-    fireEvent.click((container.querySelectorAll('[data-coach="assign-pick"] input') as NodeListOf<HTMLElement>)[1]);
+    fireEvent.click((container.querySelectorAll('[data-coach="assign-pick"]') as NodeListOf<HTMLElement>)[1]);
     fireEvent.click(container.querySelector('[data-coach="assign-issue-confirm"]') as HTMLElement);
 
     await waitFor(() => expect(courseStore.writes).toHaveLength(1));
@@ -434,7 +434,7 @@ describe('курс', () => {
 
     courseStore.readError = 'read';
     fireEvent.click(container.querySelector('[data-coach="assign-issue"]') as HTMLElement);
-    fireEvent.click((container.querySelectorAll('[data-coach="assign-pick"] input') as NodeListOf<HTMLElement>)[1]);
+    fireEvent.click((container.querySelectorAll('[data-coach="assign-pick"]') as NodeListOf<HTMLElement>)[1]);
     fireEvent.click(container.querySelector('[data-coach="assign-issue-confirm"]') as HTMLElement);
 
     await waitFor(() =>
@@ -469,7 +469,7 @@ describe('курс', () => {
     fireEvent.click(container.querySelector('[data-coach="assign-course-save"]') as HTMLElement);
 
     fireEvent.click(container.querySelector('[data-coach="assign-issue"]') as HTMLElement);
-    fireEvent.click((container.querySelectorAll('[data-coach="assign-pick"] input') as NodeListOf<HTMLElement>)[1]);
+    fireEvent.click((container.querySelectorAll('[data-coach="assign-pick"]') as NodeListOf<HTMLElement>)[1]);
     const spy = installThrowingStorage((key) => key === toPhysicalKey(to, 'he_course_start_date'));
     try {
       fireEvent.click(container.querySelector('[data-coach="assign-issue-confirm"]') as HTMLElement);
@@ -509,7 +509,7 @@ describe('курс', () => {
     fireEvent.click(container.querySelector('[data-coach="assign-course-save"]') as HTMLElement);
 
     fireEvent.click(container.querySelector('[data-coach="assign-issue"]') as HTMLElement);
-    fireEvent.click((container.querySelectorAll('[data-coach="assign-pick"] input') as NodeListOf<HTMLElement>)[1]);
+    fireEvent.click((container.querySelectorAll('[data-coach="assign-pick"]') as NodeListOf<HTMLElement>)[1]);
     const spy = installThrowingStorage((key) => key === toPhysicalKey(to, 'he_course_start_date'));
     courseStore.failWriteAt = 2; // первая запись (новый курс) — успешна, откат — нет
     try {
@@ -645,5 +645,75 @@ describe('лист назначения', () => {
     await waitFor(() =>
       expect(container.querySelector('[data-coach="assign-notice"]')?.textContent).toContain('[copied]'),
     );
+  });
+});
+
+describe('нативные безопасные контролы назначений', () => {
+  it('нет нативных select/checkbox; listbox «Кому» и единицы курса выбирают значение', async () => {
+    const list = athletes();
+    const { container } = render(<CoachAssignmentsCard athletes={list} activeAthleteId="a1" />);
+    expect(container.querySelector('select')).toBeNull();
+    expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
+
+    const who = container.querySelector('[data-coach="assign-athlete"]') as HTMLButtonElement;
+    expect(who.tagName).toBe('BUTTON');
+    expect(who.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(who.value).toBe('a1');
+    fireEvent.click(who);
+    const options = Array.from(container.querySelectorAll('[data-coach="assign-athlete-option"]')) as HTMLElement[];
+    expect(options).toHaveLength(2);
+    for (const opt of options) {
+      expect(opt.getAttribute('role')).toBe('option');
+      expect(parseFloat(opt.style.minHeight) || 0).toBeGreaterThanOrEqual(44);
+    }
+    fireEvent.click(container.querySelector('[data-coach="assign-athlete-option"][data-value="a2"]') as HTMLElement);
+    expect(who.value).toBe('a2');
+
+    // Вкладка «Курс»: единица дозы — listbox, без select.
+    await waitFor(() => expect(container.querySelector('[data-tab="course"]')).not.toBeNull());
+    fireEvent.click(container.querySelector('[data-tab="course"]') as HTMLElement);
+    await waitFor(() => expect(container.querySelector('[data-coach="assign-unit"]')).not.toBeNull());
+    const unit = container.querySelector('[data-coach="assign-unit"]') as HTMLButtonElement;
+    expect(unit.value).toBe('мг');
+    fireEvent.click(unit);
+    fireEvent.click(container.querySelector('[data-coach="assign-unit-option"][data-value="мкг"]') as HTMLElement);
+    expect(unit.value).toBe('мкг');
+    expect(container.querySelector('select')).toBeNull();
+  });
+
+  it('выбор атлетов для выдачи и маркеров анализов — кнопки role=checkbox 44px', async () => {
+    const list = athletes();
+    const from = athleteSpaceId('a1');
+    localStorage.setItem(toPhysicalKey(from, PLANS), planJson);
+    const { container } = render(<CoachAssignmentsCard athletes={list} activeAthleteId="a1" />);
+    fireEvent.click(container.querySelector('[data-coach="assign-take"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-coach="assign-issue"]') as HTMLElement);
+    const picks = Array.from(container.querySelectorAll('[data-coach="assign-pick"]')) as HTMLButtonElement[];
+    expect(picks).toHaveLength(2);
+    for (const pick of picks) {
+      expect(pick.getAttribute('role')).toBe('checkbox');
+      expect(pick.getAttribute('aria-checked')).toBe('false');
+      expect(parseFloat(pick.style.minHeight) || 0).toBeGreaterThanOrEqual(44);
+    }
+    fireEvent.click(picks[1]);
+    expect(picks[1].getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(container.querySelector('[data-tab="labs"]') as HTMLElement);
+    const markers = Array.from(container.querySelectorAll('[data-coach="assign-lab-marker"]')) as HTMLButtonElement[];
+    expect(markers.length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
+    const marker = markers[0];
+    expect(marker.getAttribute('role')).toBe('checkbox');
+    expect(marker.getAttribute('aria-checked')).toBe('false');
+    expect(parseFloat(marker.style.minHeight) || 0).toBeGreaterThanOrEqual(44);
+    fireEvent.click(marker);
+    expect(marker.getAttribute('aria-checked')).toBe('true');
+    expect(container.querySelector('[data-coach="assign-lab-create"]')?.textContent).toContain('(1)');
+
+    // Все кнопки карточки — тап-цели ≥44px.
+    for (const btn of Array.from(container.querySelectorAll('button'))) {
+      const size = Math.max(parseFloat(btn.style.minHeight) || 0, parseFloat(btn.style.height) || 0);
+      expect(size, btn.outerHTML.slice(0, 100)).toBeGreaterThanOrEqual(44);
+    }
   });
 });

@@ -35,6 +35,7 @@ vi.mock('@capacitor/local-notifications', () => ({
 }));
 
 import {
+  DEFAULT_NOTE_REMINDER_TIME,
   NOTIFY_DUE_ID_BASE,
   NOTIFY_DUE_IDS_KEY,
   NOTIFY_PREFS_KEY,
@@ -45,6 +46,7 @@ import {
   initDueNotificationsSync,
   isMasterNotificationsEnabled,
   loadFeatureNotifyPrefs,
+  normalizeNoteReminderTime,
   planDueNotifications,
   requestNotifyPermission,
   saveFeatureNotifyPrefs,
@@ -153,6 +155,39 @@ describe('planDueNotifications', () => {
     expect(rem.atMs).toBe(new Date(2026, 11, 16, 14, 30, 0, 0).getTime());
     const time = out.find((x) => x.key.startsWith('task:time:'))!;
     expect(time.atMs).toBe(new Date(2026, 11, 16, 12, 15, 0, 0).getTime());
+  });
+
+  it('заметки: своё время noteTime (HH:MM), невалидное время → 09:00', () => {
+    const notes = [{ id: 'n1', title: 'Проверить анализы', dueAt: '2026-12-16' }];
+    const custom = planDueNotifications({
+      now,
+      notesEnabled: true,
+      tasksEnabled: false,
+      noteTime: '07:30',
+      notes,
+    });
+    expect(custom).toHaveLength(1);
+    expect(custom[0].atMs).toBe(new Date(2026, 11, 16, 7, 30, 0, 0).getTime());
+
+    const invalid = planDueNotifications({
+      now,
+      notesEnabled: true,
+      tasksEnabled: false,
+      noteTime: '99:99',
+      notes,
+    });
+    expect(invalid[0].atMs).toBe(new Date(2026, 11, 16, 9, 0, 0, 0).getTime());
+
+    const defaultTime = planDueNotifications({
+      now,
+      notesEnabled: true,
+      tasksEnabled: false,
+      notes,
+    });
+    expect(defaultTime[0].atMs).toBe(new Date(2026, 11, 16, 9, 0, 0, 0).getTime());
+    expect(DEFAULT_NOTE_REMINDER_TIME).toBe('09:00');
+    expect(normalizeNoteReminderTime('7:05')).toBe('07:05');
+    expect(normalizeNoteReminderTime(undefined)).toBe('09:00');
   });
 
   it('выключенные функции не дают напоминаний', () => {
@@ -348,6 +383,83 @@ describe('syncDueNotifications', () => {
     expect(localStorage.getItem(NOTIFY_DUE_IDS_KEY)).toBe('[]');
   });
 
+  it('оба канала включены: задачи ведёт тренер (730000+), core ставит только заметки и снимает старые 690000-задачи', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: true });
+    localStorage.setItem(
+      'he_coach_reminders',
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-12-01T10:00:00.000Z' }),
+    );
+    writeNotesAndTasks();
+    localStorage.setItem(NOTIFY_DUE_IDS_KEY, JSON.stringify([NOTIFY_DUE_ID_BASE, NOTIFY_DUE_ID_BASE + 1]));
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({ scheduled: 1, platform: 'native', permission: 'granted' });
+    // Старые id (в т.ч. задачи из 690000+) сняты перед пересборкой.
+    expect(h.cancelReminders).toHaveBeenCalledWith([NOTIFY_DUE_ID_BASE, NOTIFY_DUE_ID_BASE + 1]);
+    expect(h.scheduleAt).toHaveBeenCalledTimes(1);
+    expect(h.scheduleAt.mock.calls[0][0]).toBe(NOTIFY_DUE_ID_BASE);
+    expect(h.scheduleAt.mock.calls[0][1]).toBe('Заметка: Заметка');
+    const scheduledIds = h.scheduleAt.mock.calls.map((c) => c[0] as number);
+    expect(scheduledIds.some((id) => id >= 730_000 && id < 730_050)).toBe(false);
+    expect(JSON.parse(localStorage.getItem(NOTIFY_DUE_IDS_KEY) || '[]')).toEqual([NOTIFY_DUE_ID_BASE]);
+  });
+
+  it('оба канала включены, но заметки выключены: core не ставит задачи-дубли и очищает старые id', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: false, tasks: true });
+    localStorage.setItem(
+      'he_coach_reminders',
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-12-01T10:00:00.000Z' }),
+    );
+    writeNotesAndTasks();
+    localStorage.setItem(NOTIFY_DUE_IDS_KEY, JSON.stringify([NOTIFY_DUE_ID_BASE, NOTIFY_DUE_ID_BASE + 1]));
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({ scheduled: 0, platform: 'native', permission: 'granted' });
+    expect(h.cancelReminders).toHaveBeenCalledWith([NOTIFY_DUE_ID_BASE, NOTIFY_DUE_ID_BASE + 1]);
+    expect(h.scheduleAt).not.toHaveBeenCalled();
+    expect(localStorage.getItem(NOTIFY_DUE_IDS_KEY)).toBe('[]');
+  });
+
+  it('тренер выключен → core сам ставит задачи в 690000+', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: false, tasks: true });
+    localStorage.setItem('he_coach_reminders', JSON.stringify({ version: 1, enabled: false, enabledAt: null }));
+    writeNotesAndTasks();
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({ scheduled: 1, platform: 'native', permission: 'granted' });
+    expect(h.scheduleAt).toHaveBeenCalledTimes(1);
+    expect(h.scheduleAt.mock.calls[0][0]).toBe(NOTIFY_DUE_ID_BASE);
+    expect(h.scheduleAt.mock.calls[0][1]).toBe('Задача: Задача');
+    expect(JSON.parse(localStorage.getItem(NOTIFY_DUE_IDS_KEY) || '[]')).toEqual([NOTIFY_DUE_ID_BASE]);
+  });
+
+  it('sync передаёт noteTime из префов в расписание заметок', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false, noteTime: '07:30' });
+    writeNotesAndTasks();
+
+    const res = await syncDueNotifications();
+
+    expect(res.scheduled).toBe(1);
+    const due = futureDate(2);
+    expect(h.scheduleAt).toHaveBeenCalledWith(
+      NOTIFY_DUE_ID_BASE,
+      'Заметка: Заметка',
+      expect.any(String),
+      new Date(`${due}T07:30:00`).getTime(),
+    );
+  });
+
   it('web: фона нет (background=false), ближайшее в 24ч ставится таймером', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
@@ -384,10 +496,30 @@ describe('syncDueNotifications', () => {
 
   it('префы функций читаются/пишутся и переживают битый JSON', () => {
     localStorage.setItem(NOTIFY_PREFS_KEY, '{битый');
-    expect(loadFeatureNotifyPrefs()).toEqual({ version: 1, notes: false, tasks: false });
+    expect(loadFeatureNotifyPrefs()).toEqual({
+      version: 1,
+      notes: false,
+      tasks: false,
+      noteTime: DEFAULT_NOTE_REMINDER_TIME,
+    });
     const saved = saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: true });
-    expect(saved).toEqual({ version: 1, notes: true, tasks: true });
-    expect(loadFeatureNotifyPrefs()).toEqual({ version: 1, notes: true, tasks: true });
+    expect(saved).toEqual({ version: 1, notes: true, tasks: true, noteTime: '09:00' });
+    expect(loadFeatureNotifyPrefs()).toEqual({ version: 1, notes: true, tasks: true, noteTime: '09:00' });
+  });
+
+  it('старые префы без noteTime получают 09:00, битое время нормализуется', () => {
+    localStorage.setItem(NOTIFY_PREFS_KEY, JSON.stringify({ version: 1, notes: true, tasks: false }));
+    expect(loadFeatureNotifyPrefs()).toEqual({ version: 1, notes: true, tasks: false, noteTime: '09:00' });
+
+    localStorage.setItem(
+      NOTIFY_PREFS_KEY,
+      JSON.stringify({ version: 1, notes: true, tasks: false, noteTime: '25:99' }),
+    );
+    expect(loadFeatureNotifyPrefs().noteTime).toBe('09:00');
+
+    const saved = saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false, noteTime: '7:05' });
+    expect(saved.noteTime).toBe('07:05');
+    expect(loadFeatureNotifyPrefs().noteTime).toBe('07:05');
   });
 });
 

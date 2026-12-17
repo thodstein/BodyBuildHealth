@@ -4,9 +4,11 @@
  * переполнения по вертикали на телефоне (контент прижат к низу, есть fallback
  * прокрутки только для очень маленьких экранов/ландшафта).
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { ProfileHero } from '../screens/ProfileScreen_v2/ProfileHero';
+import { cancelPendingProfileSectionOpen } from '../screens/ProfileScreen_v2/profile-completeness';
+import { _resetProfileModuleStateForTests } from '../../core/profile-manager';
 import { localIsoDate, shiftIsoDate } from '../../core/local-date';
 import {
   addCoachTask,
@@ -24,6 +26,7 @@ beforeEach(() => {
   }
 });
 afterEach(() => {
+  cancelPendingProfileSectionOpen();
   cleanup();
   try {
     localStorage.clear();
@@ -71,13 +74,9 @@ describe('ProfileHero — компактная главная', () => {
     expect(stack.style.marginTop).toBe('auto');
   });
 
-  it('CTA «Дозаполнить» на native просит открыть первый незаполненный раздел', async () => {
-    (window as unknown as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true };
-    const { resetAppPlatformCache } = await import('../../core/app-platform');
-    const { _resetProfileModuleStateForTests } = await import('../../core/profile-manager');
-    resetAppPlatformCache();
+  it('CTA «Дозаполнить» показывается на web и просит открыть первый незаполненный раздел', async () => {
     // Настоящий аккордеон открывается на событие; здесь его замещаем, чтобы
-    // openUserSection остановил ретраи и не оставил таймеры после теста.
+    // проверить немедленное открытие и остановку наблюдателя без ожидания таймаутов.
     const section = document.createElement('div');
     section.id = 'profile-section-1-1';
     section.setAttribute('data-open', 'false');
@@ -103,20 +102,156 @@ describe('ProfileHero — компактная главная', () => {
       };
       window.addEventListener('profile-accordion-open', onOpen);
       _resetProfileModuleStateForTests();
-      const { container, unmount } = render(<ProfileHero onSelectTab={() => {}} />);
+      const onSelectTab = vi.fn();
+      const { container, unmount } = render(<ProfileHero onSelectTab={onSelectTab} />);
       const cta = container.querySelector('.profile-hero-cta') as HTMLElement | null;
       expect(cta).not.toBeNull();
       fireEvent.click(cta as HTMLElement);
+      expect(onSelectTab).toHaveBeenCalledWith('user');
       await waitFor(() => expect(opened).toContain('profile-section-1-1'), { timeout: 1500 });
-      // Второй заход ретрая видит data-open=true и больше не планирует таймер.
-      await waitFor(() => expect(scrollCalls).toBeGreaterThanOrEqual(2), { timeout: 1500 });
+      await waitFor(() => expect(scrollCalls).toBe(1), { timeout: 1500 });
+      // После раскрытия секции наблюдатель остановлен: повторов события/скролла нет.
+      await new Promise((r) => setTimeout(r, 250));
+      expect(opened).toHaveLength(1);
+      expect(scrollCalls).toBe(1);
       window.removeEventListener('profile-accordion-open', onOpen);
       unmount();
     } finally {
       section.remove();
-      delete (window as unknown as { Capacitor?: unknown }).Capacitor;
-      await resetAppPlatformCache();
     }
+  });
+
+  it('CTA: ленивая вкладка монтируется после размонтирования hero — секция всё равно открывается', async () => {
+    localStorage.setItem(
+      'he_profile_v2',
+      JSON.stringify({
+        name: '',
+        id: '',
+        role: 'user',
+        settings: { personal: {}, training: {}, lifestyle: {}, health: {}, nutrition: {}, goals: {}, pharma: {} },
+      }),
+    );
+    _resetProfileModuleStateForTests();
+    const { container, unmount } = render(<ProfileHero onSelectTab={() => {}} />);
+    const cta = container.querySelector('.profile-hero-cta') as HTMLElement | null;
+    expect(cta).not.toBeNull();
+    fireEvent.click(cta as HTMLElement);
+    // ProfileScreen_v2 заменяет hero вкладкой: наблюдатель обязан пережить unmount.
+    unmount();
+
+    const section = document.createElement('div');
+    section.id = 'profile-section-1-1';
+    section.setAttribute('data-open', 'false');
+    let scrollCalls = 0;
+    section.scrollIntoView = () => {
+      scrollCalls += 1;
+    };
+    const opened: string[] = [];
+    const onOpen = (e: Event) => {
+      opened.push(String((e as CustomEvent).detail));
+      section.setAttribute('data-open', 'true');
+    };
+    try {
+      // Секция появилась в DOM, но эффект аккордеона подписался на событие позже.
+      document.body.appendChild(section);
+      await new Promise((r) => setTimeout(r, 650));
+      window.addEventListener('profile-accordion-open', onOpen);
+      await waitFor(() => expect(opened).toContain('profile-section-1-1'), { timeout: 3000 });
+      await waitFor(() => expect(scrollCalls).toBe(1), { timeout: 3000 });
+      const count = opened.length;
+      await new Promise((r) => setTimeout(r, 250));
+      expect(opened).toHaveLength(count);
+      expect(scrollCalls).toBe(1);
+    } finally {
+      window.removeEventListener('profile-accordion-open', onOpen);
+      section.remove();
+    }
+  });
+
+  it('заполненный профиль скрывает CTA «Дозаполнить»', async () => {
+    localStorage.setItem(
+      'he_profile_v2',
+      JSON.stringify({
+        name: '',
+        id: '',
+        role: 'user',
+        settings: {
+          personal: { age: 30, sex: 'male', height: 180, weight: 80 },
+          training: { primaryGoal: 'bulk', level: 'intermediate', daysPerWeek: 4 },
+          lifestyle: { sleepHours: 8, stressLevel: 3 },
+          health: { bpStage: 'normal' },
+          nutrition: { dietType: 'omni', proteinPerKg: 2 },
+          goals: { primaryGoal: 'bulk' },
+        },
+      }),
+    );
+    _resetProfileModuleStateForTests();
+    const { container } = render(<ProfileHero onSelectTab={() => {}} />);
+    await waitFor(() => expect(container.querySelector('.profile-hero-cta')).toBeNull());
+  });
+
+  it('вес из дневника важнее personal.weight: hero показывает свежий вес/ИМТ и засчитывает вес в заполнение', async () => {
+    localStorage.setItem(
+      'he_profile_v2',
+      JSON.stringify({
+        name: 'Тест',
+        id: '',
+        role: 'user',
+        settings: { personal: { age: 30, sex: 'male', height: 180, weight: 85, bodyFat: 15 } },
+      }),
+    );
+    localStorage.setItem(
+      'he_weight_log',
+      JSON.stringify([
+        { date: '2026-12-01', weight: 83 },
+        { date: '2026-12-10', weight: 79.5 },
+        { date: '2026-11-20', weight: 86 },
+      ]),
+    );
+    _resetProfileModuleStateForTests();
+    const { container, unmount } = render(<ProfileHero onSelectTab={() => {}} />);
+    await waitFor(() => expect(container.textContent).toContain('79.5 кг'));
+    expect(container.textContent).not.toContain('85 кг');
+    // ИМТ = 79.5 / 1.8² = 24.5
+    expect(container.textContent).toContain('24.5');
+    expect(container.textContent).toContain('4/13');
+    unmount();
+
+    // Без personal.weight вес дневника всё равно закрывает проверку веса (age+sex+height+weight = 4).
+    localStorage.setItem(
+      'he_profile_v2',
+      JSON.stringify({
+        name: 'Тест',
+        id: '',
+        role: 'user',
+        settings: { personal: { age: 30, sex: 'male', height: 180 } },
+      }),
+    );
+    _resetProfileModuleStateForTests();
+    const second = render(<ProfileHero onSelectTab={() => {}} />);
+    await waitFor(() => expect(second.container.textContent).toContain('4/13'));
+    expect(second.container.querySelector('.profile-hero')?.getAttribute('data-complete')).toBe('4');
+    expect(second.container.textContent).toContain('79.5 кг');
+  });
+
+  it('фолбэк на personal.weight без дневника и aria-live у подписи синхронизации', async () => {
+    localStorage.setItem(
+      'he_profile_v2',
+      JSON.stringify({
+        name: 'Тест',
+        id: '',
+        role: 'user',
+        settings: { personal: { age: 30, sex: 'male', height: 180, weight: 85 } },
+      }),
+    );
+    _resetProfileModuleStateForTests();
+    const { container } = render(<ProfileHero onSelectTab={() => {}} />);
+    await waitFor(() => expect(container.textContent).toContain('85 кг'));
+    // ИМТ = 85 / 1.8² = 26.2
+    expect(container.textContent).toContain('26.2');
+    const sync = container.querySelector('[role="status"][aria-live="polite"]') as HTMLElement | null;
+    expect(sync).not.toBeNull();
+    expect(sync?.textContent).toContain('Авто-сохранение');
   });
 
   it('без задач и заметок бейджи на плитках не показываются и ничего не ломают', async () => {
@@ -124,7 +259,8 @@ describe('ProfileHero — компактная главная', () => {
     await waitFor(() => {
       expect(container.querySelectorAll('[data-quick-badge]')).toHaveLength(0);
       expect(container.querySelectorAll('.pf-quick-link')).toHaveLength(6);
-      expect(container.querySelector('.profile-hero-cta')).toBeNull();
+      // CTA «Дозаполнить» доступна на всех платформах (включая web).
+      expect(container.querySelector('.profile-hero-cta')).not.toBeNull();
     });
     const calendarTile = container.querySelector('.pf-quick-link[data-quick="calendar"]') as HTMLElement;
     const notesTile = container.querySelector('.pf-quick-link[data-quick="notes"]') as HTMLElement;

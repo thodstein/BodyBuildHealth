@@ -742,6 +742,36 @@ export const ChipGroup: React.FC<{
   );
 };
 
+/** Результат onSave quick-add модалки: false / отклонённый промис оставляют модалку открытой. */
+export type DiarySaveResult = boolean | void | Promise<boolean | void>;
+
+/**
+ * Вызывает onSave и запускает onSuccess (resetDraft + onClose) только при успехе.
+ * Синхронный onSave закрывает модалку синхронно (важно для цепочки рутинга),
+ * промис — после разрешения с true/undefined; false/ошибка оставляют ввод.
+ */
+export function commitModalSave(onSave: (entry: any) => DiarySaveResult, entry: any, onSuccess: () => void): void {
+  let result: DiarySaveResult;
+  try {
+    result = onSave(entry);
+  } catch {
+    return;
+  }
+  if (result === false) return;
+  if (result && typeof (result as Promise<unknown>).then === 'function') {
+    void (result as Promise<boolean | void>).then(
+      (ok) => {
+        if (ok !== false) onSuccess();
+      },
+      () => {
+        /* ошибка уже показана обработчиком — модалка остаётся открытой */
+      },
+    );
+    return;
+  }
+  onSuccess();
+}
+
 /** Единое поле ввода с лейблом */
 export const TextField: React.FC<{
   label: string;
@@ -773,31 +803,74 @@ export const TextField: React.FC<{
   accent,
   invalid,
   list,
-}) => (
-  <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-    <span
-      style={{ fontSize: 11, color: colors.textMuted, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}
-    >
-      {label}
-    </span>
-    {type === 'select' && options ? (
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        style={{
-          ...fieldInput,
-          cursor: 'pointer',
-          borderColor: invalid ? '#ef444466' : undefined,
-          boxShadow: invalid ? '0 0 0 3px rgba(239,68,68,0.12)' : undefined,
-        }}
-      >
-        {options.map((o) => (
-          <option key={o.id} value={o.id} style={{ background: '#1c1c20' }}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    ) : (
+}) => {
+  const labelStyle: React.CSSProperties = {
+    fontSize: 11,
+    color: colors.textMuted,
+    fontWeight: 700,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  };
+  if (type === 'select' && options) {
+    // APK/WebView: никакого нативного <select> — список чипов 44px (role=radiogroup/radio).
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <span style={labelStyle}>{label}</span>
+        <div
+          role="radiogroup"
+          aria-label={label}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(88px, 1fr))',
+            gap: 6,
+            maxHeight: 220,
+            overflowY: 'auto',
+            padding: 2,
+            border: `1px solid ${invalid ? '#ef444466' : colors.border}`,
+            borderRadius: 14,
+            background: 'rgba(255,255,255,0.03)',
+            boxShadow: invalid ? '0 0 0 3px rgba(239,68,68,0.12)' : undefined,
+          }}
+        >
+          {options.map((o) => {
+            const active = o.id === value;
+            const tone = accent || colors.primary;
+            return (
+              <button
+                key={o.id || '__empty'}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className="dm-option-chip"
+                onClick={() => onChange(o.id)}
+                style={{
+                  minHeight: 44,
+                  padding: '8px 10px',
+                  borderRadius: 11,
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  fontWeight: active ? 800 : 600,
+                  textAlign: 'left',
+                  border: `1px solid ${active ? tone : 'rgba(255,255,255,0.12)'}`,
+                  background: active ? `${withAlpha(tone, '2e')}` : 'rgba(255,255,255,0.04)',
+                  color: active ? '#fff' : colors.textMuted,
+                  boxShadow: active ? `0 3px 14px ${withAlpha(tone, '36')}` : undefined,
+                  transition: 'all 0.15s',
+                }}
+              >
+                {active ? '✓ ' : ''}
+                {o.label}
+              </button>
+            );
+          })}
+        </div>
+        {hint && <span style={{ fontSize: 10.5, color: colors.textSubtle }}>{hint}</span>}
+      </div>
+    );
+  }
+  return (
+    <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <span style={labelStyle}>{label}</span>
       <div style={{ position: 'relative' }}>
         <input
           type={type}
@@ -834,10 +907,10 @@ export const TextField: React.FC<{
           </span>
         )}
       </div>
-    )}
-    {hint && <span style={{ fontSize: 10.5, color: colors.textSubtle }}>{hint}</span>}
-  </label>
-);
+      {hint && <span style={{ fontSize: 10.5, color: colors.textSubtle }}>{hint}</span>}
+    </label>
+  );
+};
 
 /** Стеклянный контейнер модалки: шапка в цвет дневника, bottom-sheet на мобильных,
  *  фокус-трап, блокировка скролла, autofocus, Escape, спарклайн, stale-чип. */
@@ -857,14 +930,17 @@ export const DiaryModalShell: React.FC<{
   children: React.ReactNode;
 }> = ({ open, onClose, title, icon, color, subtitle, width = 420, onSubmit, footer, spark, stale, fill, children }) => {
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   // АПК: системная «назад» закрывает верхний слой (модалку), а не уводит из Профиля.
   useAndroidBackHandler(open, onClose);
 
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
       if (e.key === 'Tab' && cardRef.current) {
         const focusables = cardRef.current.querySelectorAll<HTMLElement>(
           'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])',
@@ -888,9 +964,9 @@ export const DiaryModalShell: React.FC<{
     return () => {
       window.removeEventListener('keydown', onKey);
       clearTimeout(t);
-      document.body.style.overflow = '';
+      document.body.style.overflow = prevOverflow;
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
   const staleColor = stale ? staleColorFor(stale.days, color) : null;
@@ -938,6 +1014,7 @@ export const DiaryModalShell: React.FC<{
           .dm-card { width: 100vw !important; max-width: 100vw !important; max-height: 100vh !important; max-height: 100dvh !important; border-radius: 0 0 26px 26px !important; margin: 0 auto !important; animation: dm-slide-down 0.26s cubic-bezier(0.32, 0.72, 0.28, 1) !important; }
           .dm-card form { max-height: 100vh !important; max-height: 100dvh !important; }
           .dm-grabber { display: none !important; }
+          .dm-head { padding-top: calc(18px + max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px))) !important; }
         }
       `}</style>
       <div
@@ -1014,6 +1091,7 @@ export const DiaryModalShell: React.FC<{
               }}
             />
             <div
+              className="dm-head"
               style={{
                 padding: '18px 20px',
                 borderRadius: '26px 26px 0 0',

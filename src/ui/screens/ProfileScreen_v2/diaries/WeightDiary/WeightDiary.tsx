@@ -21,7 +21,10 @@ import {
   restoreWeightPhotos,
   type WeightPhotoRecord,
 } from '../../../../../engines/weight-photo-store';
-import { getFreshInstallSettings, updateSection } from '../../../../../core/profile-manager';
+import { getFreshInstallSettings, getProfile, updateSection } from '../../../../../core/profile-manager';
+import { toastStore } from '../../../../../core/toast';
+import { useAndroidBackHandler } from '../../../../../core/use-android-back';
+import { ConfirmDialogProvider, useConfirmDialog } from '../../../TrainingScreen_parts/ConfirmDialog';
 import { strengthDiary } from '../../../../../engines/strength-diary.engine';
 import { generateInsights, type DiarySession, type DiarySet } from '../../../../../engines/diary-insights.engine';
 import { ruCount, RU_ENTRIES } from '../../../../../engines/ru-plural';
@@ -174,6 +177,7 @@ const sum: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 8,
+  minHeight: 44,
   fontSize: 13,
   fontWeight: 600,
   color: c.text,
@@ -322,6 +326,8 @@ interface ProfilePersonalSnapshot {
   height?: number;
   sex?: 'male' | 'female';
   name?: string;
+  weight?: number;
+  bodyFat?: number;
 }
 
 /**
@@ -333,6 +339,8 @@ function readProfilePersonal(): ProfilePersonalSnapshot {
   let height: number | undefined;
   let sex: 'male' | 'female' | undefined;
   let name: string | undefined;
+  let weight: number | undefined;
+  let bodyFat: number | undefined;
   try {
     const unifiedRaw = localStorage.getItem('he_profile_v2');
     if (unifiedRaw) {
@@ -343,11 +351,15 @@ function readProfilePersonal(): ProfilePersonalSnapshot {
       if (personal?.sex === 'female' || personal?.sex === 'male') sex = personal.sex;
       const n = personal?.name ?? unified?.name;
       if (typeof n === 'string' && n.trim()) name = n.trim();
+      const w = Number(personal?.weight);
+      if (Number.isFinite(w) && w > 0) weight = w;
+      const bf = Number(personal?.bodyFat);
+      if (Number.isFinite(bf) && bf > 0 && bf < 100) bodyFat = bf;
     }
   } catch {
     /* ignore */
   }
-  if (!height || !sex || !name) {
+  if (!height || !sex || !name || !weight || !bodyFat) {
     try {
       const fresh = getFreshInstallSettings()?.personal as unknown as Record<string, unknown> | undefined;
       if (fresh) {
@@ -357,15 +369,53 @@ function readProfilePersonal(): ProfilePersonalSnapshot {
         }
         if (!sex && (fresh.sex === 'female' || fresh.sex === 'male')) sex = fresh.sex;
         if (!name && typeof fresh.name === 'string' && fresh.name.trim()) name = fresh.name.trim();
+        if (!weight) {
+          const fw = Number(fresh.weight);
+          if (Number.isFinite(fw) && fw > 0) weight = fw;
+        }
+        if (!bodyFat) {
+          const fbf = Number(fresh.bodyFat);
+          if (Number.isFinite(fbf) && fbf > 0 && fbf < 100) bodyFat = fbf;
+        }
       }
     } catch {
       /* ignore */
     }
   }
-  return { height, sex, name };
+  return { height, sex, name, weight, bodyFat };
 }
 
-export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDataChange }) => {
+/** Целевой вес профиля (settings.goals.targetWeight; legacy-плоский targetWeight через proxy). */
+function readProfileTargetWeight(): number {
+  try {
+    const settings = getProfile().settings as unknown as Record<string, any>;
+    const tw = Number(settings?.goals?.targetWeight ?? settings?.targetWeight);
+    if (Number.isFinite(tw) && tw > 0) return tw;
+  } catch {
+    /* ignore */
+  }
+  return 0;
+}
+
+/** Цель: сначала дневник (he_diary_goals.weightKg), затем профиль (goals.targetWeight), затем проп родителя. */
+function readCurrentGoal(propGoal?: unknown): number {
+  let loadedGoal = 0;
+  try {
+    const stored = Number(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').weightKg);
+    if (Number.isFinite(stored) && stored > 0) loadedGoal = stored;
+  } catch {
+    loadedGoal = 0;
+  }
+  if (loadedGoal <= 0) loadedGoal = readProfileTargetWeight();
+  if (loadedGoal <= 0) {
+    const p = Number(propGoal);
+    if (Number.isFinite(p) && p > 0) loadedGoal = p;
+  }
+  return loadedGoal;
+}
+
+const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDataChange }) => {
+  const { confirm } = useConfirmDialog();
   const [rows, setRows] = useState<WeightEntry[]>([]);
   const [modal, setModal] = useState(false);
   const [range, setRange] = useState<RangeKey>('all');
@@ -377,7 +427,9 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
   const [undo, setUndo] = useState<{ rows: WeightEntry[]; photos?: WeightPhotoRecord[] } | null>(null);
   const [viewPhoto, setViewPhoto] = useState<{ src: string; date: string } | null>(null);
   const [training, setTraining] = useState<TrainingState | null>(null);
-  const [goal, setGoal] = useState(goals?.weightKg || 0);
+  const [goal, setGoal] = useState(() => readCurrentGoal(goals?.weightKg));
+  const [goalDraft, setGoalDraft] = useState('');
+  const goalFocusedRef = useRef(false);
   const [activeChartFields, setActiveChartFields] = useState<Field[]>(['weight', 'bodyFat', 'muscleMass']);
   const [showMA, setShowMA] = useState(true);
   const [comparePos, setComparePos] = useState(50);
@@ -427,6 +479,34 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
     const v = dispW(kg);
     return v === null ? '—' : `${v.toFixed(digits)} ${wUnit}`;
   };
+  // Черновик поля цели: набор свободный (8 → 80 не превращается в 8.0 на лету),
+  // коммит — только на blur/Enter, синхронизация с целью — когда поле не в фокусе.
+  useEffect(() => {
+    if (goalFocusedRef.current) return;
+    const v = goal > 0 ? (units === 'lbs' ? goal / KG_IN_LB : goal) : 0;
+    setGoalDraft(v > 0 ? v.toFixed(1) : '');
+  }, [goal, units]);
+  const commitGoalDraft = () => {
+    const raw = goalDraft.trim().replace(',', '.');
+    const currentDisp = goal > 0 ? (units === 'lbs' ? goal / KG_IN_LB : goal) : 0;
+    const canonical = currentDisp > 0 ? currentDisp.toFixed(1) : '';
+    if (raw === canonical) {
+      setGoalDraft(canonical);
+      return;
+    }
+    let nextGoal = 0;
+    if (raw !== '') {
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed) && parsed > 0) nextGoal = isLbs ? parsed * KG_IN_LB : parsed;
+    }
+    setGoal(nextGoal);
+    if (nextGoal > 0) {
+      const v = isLbs ? nextGoal / KG_IN_LB : nextGoal;
+      setGoalDraft(v.toFixed(1));
+    } else {
+      setGoalDraft('');
+    }
+  };
   useEffect(() => {
     try {
       localStorage.setItem('he_wd_cols_v1', JSON.stringify(visibleCols));
@@ -440,12 +520,9 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
   useEffect(() => {
     if (!open) return;
     let mounted = true;
-    try {
-      const stored = Number(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').weightKg);
-      setGoal(Number.isFinite(stored) && stored > 0 ? stored : goals?.weightKg || 0);
-    } catch {
-      setGoal(goals?.weightKg || 0);
-    }
+    // Цель: сначала дневник (he_diary_goals.weightKg), затем профиль
+    // (goals.targetWeight), затем проп из родителя.
+    setGoal(readCurrentGoal(goals?.weightKg));
     try {
       // Приоритет: UnifiedSettings (he_profile_v2) → seed свежего пространства атлета → legacy he_training_profile.
       const { height: seedHeight, sex: seedSex } = readProfilePersonal();
@@ -484,14 +561,37 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
       mounted = false;
     };
   }, [open, goals?.weightKg]);
+  // Цель сохраняется в дневник и зеркалируется в профиль (goals.targetWeight).
+  // Пишем только при реальном расхождении — без петель «дневник ↔ профиль».
+  // Очистка поля (goal <= 0) удаляет weightKg и profile.goals.targetWeight.
   useEffect(() => {
-    if (goal > 0) {
-      try {
-        const current = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
-        localStorage.setItem('he_diary_goals', JSON.stringify({ ...current, weightKg: goal }));
-      } catch {
-        /* storage is optional */
+    try {
+      const raw = localStorage.getItem('he_diary_goals');
+      const parsed = raw ? JSON.parse(raw) : {};
+      const current = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+      if (goal > 0) {
+        if (Number(current.weightKg) !== goal) {
+          localStorage.setItem('he_diary_goals', JSON.stringify({ ...current, weightKg: goal }));
+        }
+      } else if ('weightKg' in current) {
+        const next = { ...current };
+        delete next.weightKg;
+        localStorage.setItem('he_diary_goals', JSON.stringify(next));
       }
+    } catch {
+      /* storage is optional */
+    }
+    try {
+      const profileGoal = readProfileTargetWeight();
+      if (goal > 0) {
+        if (Math.abs(profileGoal - goal) > 1e-6) {
+          updateSection('goals', { targetWeight: goal });
+        }
+      } else if (profileGoal > 0) {
+        updateSection('goals', { targetWeight: undefined });
+      }
+    } catch {
+      /* профиль недоступен — цель остаётся в дневнике */
     }
   }, [goal]);
   useEffect(() => {
@@ -504,6 +604,14 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
       cancelled = true;
     };
   }, [open]);
+  // АПК: «назад» закрывает верхний внутренний слой дневника, а не весь экран.
+  useAndroidBackHandler(showArchive, () => setShowArchive(false));
+  useAndroidBackHandler(showCols, () => setShowCols(false));
+  useAndroidBackHandler(editing !== null, () => {
+    setDraft({});
+    setEditing(null);
+  });
+  useAndroidBackHandler(!!viewPhoto, () => setViewPhoto(null));
   const commit = async (next: WeightEntry[], remember = true): Promise<boolean> => {
     // Дедупликация по дате: последняя запись на дату выигрывает.
     // Нормализация до state — чтобы NaN/невалидные не попадали в таблицу.
@@ -524,17 +632,24 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
       return true;
     } catch {
       setRows(prevRows);
-      (window as any).showToast?.('⚠️ Не удалось сохранить (хранилище переполнено)');
+      toastStore.error('⚠️ Не удалось сохранить (хранилище переполнено)');
       return false;
     }
   };
   /** Удалить ВСЕ фото из лога (photos раздувают localStorage). */
   const clearAllPhotos = async () => {
     if (!rows.some((r) => r.photos && r.photos.length)) {
-      (window as any).showToast?.('📷 Фото в дневнике нет');
+      toastStore.info('📷 Фото в дневнике нет');
       return;
     }
-    if (!window.confirm('Удалить ВСЕ фото из всех записей веса? Это освободит место в хранилище.')) return;
+    const confirmed = await confirm({
+      title: 'Удалить все фото?',
+      message: 'Удалить ВСЕ фото из всех записей веса? Это освободит место в хранилище.',
+      confirmLabel: 'Удалить',
+      cancelLabel: 'Отмена',
+      danger: true,
+    });
+    if (!confirmed) return;
     let photosSnap: WeightPhotoRecord[] = [];
     try {
       const snapshot = await getAllWeightPhotosSnapshot();
@@ -549,7 +664,7 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
           /* ignore */
         }
       }
-      (window as any).showToast?.('⚠️ Не удалось удалить фото (хранилище недоступно)');
+      toastStore.error('⚠️ Не удалось удалить фото (хранилище недоступно)');
       return;
     }
     const prevRows = rows;
@@ -560,20 +675,20 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
       try {
         await restoreWeightPhotos(photosSnap);
       } catch {
-        (window as any).showToast?.('⚠️ Не удалось восстановить фото');
+        toastStore.error('⚠️ Не удалось восстановить фото');
       }
       return;
     }
     // Undo этого действия обязан вернуть и фото (включая архивные даты),
     // поэтому храним снимок рядом со строками.
     setUndo({ rows: prevRows, photos: photosSnap });
-    (window as any).showToast?.('🖼 Все фото удалены');
+    toastStore.success('🖼 Все фото удалены');
   };
   /** Импорт фото из архива в основные записи (по совпадающим датам, если фото нет). */
   const importArchivePhotos = async () => {
     const withPhotos = archiveRows.filter((a) => a.photos && a.photos.length);
     if (!withPhotos.length) {
-      (window as any).showToast?.('🗄 В архиве нет записей с фото');
+      toastStore.info('🗄 В архиве нет записей с фото');
       return;
     }
     let changed = false;
@@ -585,12 +700,12 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
       return { ...r, photos: arch.photos };
     });
     if (!changed) {
-      (window as any).showToast?.('Нет совпадающих дат с фото в архиве');
+      toastStore.info('Нет совпадающих дат с фото в архиве');
       return;
     }
     const ok = await commit(next);
     if (!ok) return;
-    (window as any).showToast?.('📥 Фото импортированы из архива');
+    toastStore.success('📥 Фото импортированы из архива');
   };
   const quickAdd = async () => {
     const raw = Number(quickW);
@@ -604,7 +719,7 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
     const ok = await commit(next);
     if (!ok) return;
     setQuickW('');
-    (window as any).showToast?.(`✅ Вес записан (${quickTod === 'morning' ? 'утро' : 'вечер'})`);
+    toastStore.success(`✅ Вес записан (${quickTod === 'morning' ? 'утро' : 'вечер'})`);
   };
   const entries = useMemo<DiaryEntryLike[]>(
     () =>
@@ -803,29 +918,37 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
     () => (goalDate && goal > 0 && body ? paceToTarget(body.latest.weight, goal, goalDate) : null),
     [goalDate, goal, body],
   );
-  const syncFromProfile = () => {
-    let freshGoal = 0;
+  const syncFromProfile = async () => {
+    // Цель: дневник → профиль (goals.targetWeight) → проп родителя.
+    setGoal(readCurrentGoal(goals?.weightKg));
+    let snapshot: ProfilePersonalSnapshot = {};
     try {
-      const stored = Number(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').weightKg);
-      if (Number.isFinite(stored) && stored > 0) freshGoal = stored;
-    } catch {
-      freshGoal = 0;
-    }
-    setGoal(freshGoal);
-    try {
-      const { height, sex } = readProfilePersonal();
-      if (height) setProfileHeight(height);
-      if (sex) setProfileSex(sex);
+      snapshot = readProfilePersonal();
+      if (snapshot.height) setProfileHeight(snapshot.height);
+      if (snapshot.sex) setProfileSex(snapshot.sex);
     } catch {
       /* ignore */
     }
+    // Пустой дневник: первая запись из веса профиля (если он указан).
+    if (rows.length === 0 && snapshot.weight && snapshot.weight > 0) {
+      const entry: WeightEntry = { date: todayIso(), weight: snapshot.weight } as WeightEntry;
+      if (snapshot.bodyFat && snapshot.bodyFat > 0) entry.bodyFat = snapshot.bodyFat;
+      const ok = await commit([entry], true);
+      if (ok) toastStore.success('📋 Вес из профиля добавлен в дневник');
+      return;
+    }
+    toastStore.info('📋 Данные профиля загружены');
   };
   const syncToProfile = () => {
-    if (!body) return;
+    if (!body) {
+      toastStore.info('📋 Нет записей веса для синхронизации');
+      return;
+    }
     try {
       updateSection('personal', { weight: body.latest.weight });
+      toastStore.success(`💾 Вес ${fmtW(body.latest.weight)} сохранён в профиль`);
     } catch {
-      /* ignore */
+      toastStore.error('⚠️ Не удалось сохранить вес в профиль');
     }
   };
 
@@ -922,7 +1045,7 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
       const text = await file.text();
       const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
       if (lines.length < 2) {
-        (window as any).showToast?.('⚠️ CSV пуст или без заголовка');
+        toastStore.warning('⚠️ CSV пуст или без заголовка');
         return;
       }
       const parseLine = (line: string): string[] => {
@@ -961,7 +1084,7 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
       const colDate = findIdx('date', 'дата');
       const colWeight = findIdx('weight', 'вес', 'вес, кг', 'weight, kg');
       if (colDate < 0 || colWeight < 0) {
-        (window as any).showToast?.('⚠️ Нужны колонки date/дата и weight/вес');
+        toastStore.warning('⚠️ Нужны колонки date/дата и weight/вес');
         return;
       }
       const colMap: Record<string, number> = {
@@ -1005,15 +1128,15 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
         if (n) imported.push(n);
       }
       if (imported.length === 0) {
-        (window as any).showToast?.('⚠️ Нет валидных строк для импорта');
+        toastStore.warning('⚠️ Нет валидных строк для импорта');
         return;
       }
       const merged = [...rows, ...imported];
       const ok = await commit(merged);
       if (!ok) return;
-      (window as any).showToast?.(`📥 Импортировано: ${ruCount(imported.length, RU_ENTRIES)}`);
+      toastStore.success(`📥 Импортировано: ${ruCount(imported.length, RU_ENTRIES)}`);
     } catch {
-      (window as any).showToast?.('⚠️ Ошибка чтения CSV');
+      toastStore.error('⚠️ Ошибка чтения CSV');
     } finally {
       if (importInputRef.current) importInputRef.current.value = '';
     }
@@ -1124,9 +1247,10 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
   const fieldCell = (row: WeightEntry, field: Field) =>
     editing === row.date ? (
       <input
-        style={{ ...input, minWidth: 70, padding: 5 }}
+        style={{ ...input, minWidth: 70, minHeight: 44, padding: 5 }}
         type="number"
         step="0.1"
+        aria-label={LABELS[field]}
         value={
           field === 'weight' && draft.weight !== undefined
             ? (dispW(draft.weight) as number).toFixed(1)
@@ -1229,7 +1353,7 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
               try {
                 await restoreWeightPhotos(snapshot.photos);
               } catch {
-                (window as any).showToast?.('⚠️ Не удалось восстановить фото');
+                toastStore.error('⚠️ Не удалось восстановить фото');
               }
             }
             setUndo(null);
@@ -1238,8 +1362,8 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
         exportActions={[
           { label: '📥 CSV-файл', onClick: doExportCsv },
           { label: '📤 Импорт CSV', onClick: () => importInputRef.current?.click() },
-          { label: '🖨 Печать / PDF (вес)', onClick: doPrint },
-          { label: '📄 PDF: все дневники', onClick: exportAllDiaries },
+          { label: '🖨 Печать / HTML (PDF через печать)', onClick: doPrint },
+          { label: '📄 HTML: все дневники (PDF через печать)', onClick: exportAllDiaries },
           { label: '🗄 Архив', onClick: () => setShowArchive((v: boolean) => !v), danger: false },
           { label: '📥 Фото из архива', onClick: importArchivePhotos },
           { label: '🖼 Сбросить фото', onClick: clearAllPhotos, danger: true },
@@ -1248,7 +1372,18 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
           {
             label: '🗑 Очистить дневник',
             onClick: () => {
-              if (rows.length && confirm('Очистить весь дневник?')) void commit([]);
+              if (!rows.length) return;
+              void (async () => {
+                const confirmed = await confirm({
+                  title: 'Очистить дневник?',
+                  message: 'Все записи веса и замеров будут удалены. Действие можно отменить кнопкой «Отменить».',
+                  confirmLabel: 'Очистить',
+                  cancelLabel: 'Отмена',
+                  danger: true,
+                });
+                if (!confirmed) return;
+                if (await commit([])) toastStore.success('🗑 Дневник очищен');
+              })();
             },
             danger: true,
           },
@@ -1326,11 +1461,12 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
 
         {/* ── Инструменты: диапазон · поиск · цель · единицы ── */}
         <section style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '14px 0 2px' }}>
-          <div style={segWrap}>
+          <div style={segWrap} role="group" aria-label="Диапазон">
             {(['all', '7', '30', '90'] as const).map((r) => (
               <button
                 key={r}
-                style={segBtn(range === r)}
+                style={{ ...segBtn(range === r), minHeight: 44 }}
+                aria-pressed={range === r}
                 onClick={() => {
                   setRange(r);
                   setPage(1);
@@ -1344,7 +1480,7 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
             style={{ position: 'relative', flex: '1 1 140px', minWidth: 120, display: 'flex', alignItems: 'center' }}
           >
             <input
-              style={{ ...input, flex: 1, paddingRight: query ? 30 : undefined }}
+              style={{ ...input, flex: 1, paddingRight: query ? 48 : undefined }}
               placeholder="Поиск"
               value={query}
               onChange={(e) => {
@@ -1355,6 +1491,7 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
             />
             {query && (
               <button
+                type="button"
                 onClick={() => {
                   setQuery('');
                   setPage(1);
@@ -1362,20 +1499,20 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                 aria-label="Очистить поиск"
                 style={{
                   position: 'absolute',
-                  right: 7,
+                  right: 2,
                   background: 'rgba(255,255,255,0.08)',
                   border: '1px solid rgba(255,255,255,0.12)',
-                  borderRadius: 10,
+                  borderRadius: 12,
                   color: c.text3,
                   cursor: 'pointer',
-                  width: 30,
-                  height: 30,
-                  minWidth: 30,
-                  minHeight: 30,
+                  width: 44,
+                  height: 44,
+                  minWidth: 44,
+                  minHeight: 44,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: 12,
+                  fontSize: 14,
                 }}
               >
                 ✕
@@ -1386,9 +1523,11 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
             {(['kg', 'lbs'] as const).map((u) => (
               <button
                 key={u}
-                style={segBtn(units === u)}
+                type="button"
+                role="radio"
+                aria-checked={units === u}
+                style={{ ...segBtn(units === u), minHeight: 44 }}
                 onClick={() => setUnits(u)}
-                aria-pressed={units === u}
                 title={u === 'kg' ? 'Килограммы' : 'Фунты'}
               >
                 {u === 'kg' ? 'кг' : 'lbs'}
@@ -1411,10 +1550,20 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
               type="number"
               step="0.1"
               min={0}
-              value={goal > 0 ? (dispW(goal) as number).toFixed(1) : ''}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                setGoal(Number.isFinite(v) && v > 0 ? (isLbs ? v * KG_IN_LB : v) : 0);
+              value={goalDraft}
+              onChange={(e) => setGoalDraft(e.target.value)}
+              onFocus={() => {
+                goalFocusedRef.current = true;
+              }}
+              onBlur={() => {
+                goalFocusedRef.current = false;
+                commitGoalDraft();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  commitGoalDraft();
+                }
               }}
               aria-label="Целевой вес"
             />
@@ -1670,9 +1819,10 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                   К дате
                   <input
                     type="date"
-                    style={{ ...input, width: 140, height: 32, display: 'inline-block', marginLeft: 6 }}
+                    style={{ ...input, width: 150, minHeight: 44, display: 'inline-block', marginLeft: 6 }}
                     value={goalDate}
                     onChange={(e) => setGoalDate(e.target.value)}
+                    aria-label="Дата достижения цели"
                   />
                 </label>
                 {eta ? (
@@ -1731,14 +1881,18 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
         <h2 style={sectionHeader}>График{range !== 'all' ? ` · последние ${range} дн` : ''}</h2>
         <section style={card}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
-            <button style={chip(showMA, c.green)} onClick={() => setShowMA((v) => !v)} aria-pressed={showMA}>
+            <button
+              style={{ ...chip(showMA, c.green), minHeight: 44 }}
+              onClick={() => setShowMA((v) => !v)}
+              aria-pressed={showMA}
+            >
               MA 7д
             </button>
             <span style={{ width: 1, height: 18, background: c.hairline }} />
             {FIELDS.map((f) => (
               <button
                 key={f}
-                style={chip(activeChartFields.includes(f), FIELD_COLORS[f] || c.green)}
+                style={{ ...chip(activeChartFields.includes(f), FIELD_COLORS[f] || c.green), minHeight: 44 }}
                 onClick={() => toggleChartField(f)}
                 aria-pressed={activeChartFields.includes(f)}
               >
@@ -2275,7 +2429,7 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                   return (
                     <button
                       key={f}
-                      style={chip(on, FIELD_COLORS[f] || c.green)}
+                      style={{ ...chip(on, FIELD_COLORS[f] || c.green), minHeight: 44 }}
                       onClick={() => setVisibleCols((prev) => (on ? prev.filter((x) => x !== f) : [...prev, f]))}
                       aria-pressed={on}
                     >
@@ -2309,7 +2463,7 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                         fontWeight: 800,
                         textTransform: 'uppercase',
                         letterSpacing: '0.6px',
-                        minHeight: 32,
+                        minHeight: 44,
                       }}
                       onClick={() =>
                         setSort({ key: 'date', dir: sort.key === 'date' && sort.dir === 'asc' ? 'desc' : 'asc' })
@@ -2332,7 +2486,7 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                           fontWeight: 800,
                           textTransform: 'uppercase',
                           letterSpacing: '0.6px',
-                          minHeight: 32,
+                          minHeight: 44,
                         }}
                         onClick={() =>
                           setSort({
@@ -2367,6 +2521,7 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                             type="date"
                             value={String(draft.date || row.date)}
                             onChange={(x) => setDraft({ ...draft, date: x.target.value })}
+                            aria-label="Дата записи"
                           />
                         ) : (
                           row.date
@@ -2382,15 +2537,33 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                       ))}
                       <td data-label="Время" style={{ whiteSpace: 'nowrap' }}>
                         {editing === row.date ? (
-                          <select
-                            style={input}
-                            value={draft.timeOfDay || 'morning'}
-                            onChange={(e) => setDraft({ ...draft, timeOfDay: e.target.value as 'morning' | 'evening' })}
-                            aria-label="Время суток"
-                          >
-                            <option value="morning">🌅 Утро</option>
-                            <option value="evening">🌙 Вечер</option>
-                          </select>
+                          <div role="radiogroup" aria-label="Время суток" style={{ display: 'inline-flex', gap: 4 }}>
+                            {(['morning', 'evening'] as const).map((t) => {
+                              const active = (draft.timeOfDay || 'morning') === t;
+                              return (
+                                <button
+                                  key={t}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={active}
+                                  onClick={() => setDraft({ ...draft, timeOfDay: t })}
+                                  style={{
+                                    ...btn,
+                                    minHeight: 44,
+                                    minWidth: 44,
+                                    padding: '8px 10px',
+                                    fontSize: 12,
+                                    border: active ? `1px solid ${c.green}88` : `1px solid ${c.cardBorder}`,
+                                    background: active ? 'rgba(48,209,88,0.16)' : 'rgba(255,255,255,0.05)',
+                                    color: active ? c.green : c.text,
+                                    fontWeight: active ? 800 : 600,
+                                  }}
+                                >
+                                  {t === 'morning' ? '🌅 Утро' : '🌙 Вечер'}
+                                </button>
+                              );
+                            })}
+                          </div>
                         ) : row.timeOfDay === 'morning' ? (
                           '🌅 Утро'
                         ) : row.timeOfDay === 'evening' ? (
@@ -2405,6 +2578,7 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                             style={input}
                             value={draft.notes || ''}
                             onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+                            aria-label="Заметка"
                           />
                         ) : (
                           row.notes || '—'
@@ -2414,22 +2588,40 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                         {row.photos && row.photos.length > 0 ? (
                           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                             {row.photos.map((src, i) => (
-                              <img
+                              <button
                                 key={i}
-                                src={src}
-                                alt=""
-                                loading="lazy"
-                                decoding="async"
-                                style={{
-                                  width: 36,
-                                  height: 36,
-                                  borderRadius: 10,
-                                  objectFit: 'cover',
-                                  cursor: 'pointer',
-                                  border: '1px solid rgba(255,255,255,0.1)',
-                                }}
+                                type="button"
+                                aria-label={`Открыть фото за ${row.date}`}
                                 onClick={() => setViewPhoto({ src, date: row.date })}
-                              />
+                                style={{
+                                  width: 44,
+                                  height: 44,
+                                  minWidth: 44,
+                                  minHeight: 44,
+                                  padding: 0,
+                                  background: 'transparent',
+                                  border: 'none',
+                                  borderRadius: 10,
+                                  cursor: 'pointer',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                }}
+                              >
+                                <img
+                                  src={src}
+                                  alt=""
+                                  loading="lazy"
+                                  decoding="async"
+                                  style={{
+                                    width: 40,
+                                    height: 40,
+                                    borderRadius: 10,
+                                    objectFit: 'cover',
+                                    border: '1px solid rgba(255,255,255,0.1)',
+                                  }}
+                                />
+                              </button>
                             ))}
                           </div>
                         ) : (
@@ -2487,6 +2679,9 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
       />
       {viewPhoto && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Просмотр фото"
           style={{
             position: 'fixed',
             inset: 0,
@@ -2550,3 +2745,10 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
     </div>
   );
 };
+
+/** Дневник веса с app-style подтверждениями (АПК: без системного confirm). */
+export const WeightDiary: React.FC<DiaryWindowProps> = (props) => (
+  <ConfirmDialogProvider>
+    <WeightDiaryInner {...props} />
+  </ConfirmDialogProvider>
+);

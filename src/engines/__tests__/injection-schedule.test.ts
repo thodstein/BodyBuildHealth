@@ -8,10 +8,18 @@ const localStorageMock = (() => {
   let store: Record<string, string> = {};
   return {
     getItem: (key: string) => store[key] || null,
-    setItem: (key: string, value: string) => { store[key] = String(value); },
-    removeItem: (key: string) => { delete store[key]; },
-    clear: () => { store = {}; },
-    get length() { return Object.keys(store).length; },
+    setItem: (key: string, value: string) => {
+      store[key] = String(value);
+    },
+    removeItem: (key: string) => {
+      delete store[key];
+    },
+    clear: () => {
+      store = {};
+    },
+    get length() {
+      return Object.keys(store).length;
+    },
     key: (i: number) => Object.keys(store)[i] ?? null,
   };
 })();
@@ -20,6 +28,7 @@ vi.stubGlobal('localStorage', localStorageMock);
 import {
   SCHEDULE_WEEKDAYS,
   addScheduleItem,
+  addScheduleItemChecked,
   computeScheduleAdherence,
   getDueToday,
   getInjectionSchedule,
@@ -29,9 +38,12 @@ import {
   mondayDayOf,
   nextDateWithWeekday,
   removeScheduleItem,
+  removeScheduleItemChecked,
   saveInjectionSchedule,
+  saveInjectionScheduleChecked,
   shiftDate,
   updateScheduleItem,
+  updateScheduleItemChecked,
   type InjectionScheduleItem,
 } from '../injection-schedule.engine';
 
@@ -112,14 +124,27 @@ describe('injection-schedule.engine', () => {
       const id = getInjectionSchedule()[0].id;
       expect(removeScheduleItem(id)).toEqual([]);
     });
+
+    it('quota: checked-операции возвращают null, старое расписание не стирается', () => {
+      const added = addScheduleItem(scheduleItem({ id: 'keep' }));
+      const id = added[0].id;
+      const before = localStorage.getItem('he_injection_schedule');
+      const spy = vi.spyOn(localStorageMock, 'setItem').mockImplementation((key: string) => {
+        if (key === 'he_injection_schedule') throw new DOMException('QuotaExceededError');
+      });
+      expect(addScheduleItemChecked(scheduleItem())).toBeNull();
+      expect(updateScheduleItemChecked(id, { dose: '300 мг' })).toBeNull();
+      expect(removeScheduleItemChecked(id)).toBeNull();
+      expect(saveInjectionScheduleChecked([scheduleItem()])).toBeNull();
+      expect(localStorage.getItem('he_injection_schedule')).toBe(before);
+      expect(getInjectionSchedule().map((e) => e.id)).toEqual([id]);
+      spy.mockRestore();
+    });
   });
 
   describe('getDueToday', () => {
     it('возвращает пункты с днём недели = сегодня', () => {
-      const items = [
-        scheduleItem({ id: 'mon', daysOfWeek: [0] }),
-        scheduleItem({ id: 'tue', daysOfWeek: [1] }),
-      ];
+      const items = [scheduleItem({ id: 'mon', daysOfWeek: [0] }), scheduleItem({ id: 'tue', daysOfWeek: [1] })];
       const due = getDueToday(items, MONDAY);
       expect(due.map((e) => e.id)).toEqual(['mon']);
     });
@@ -191,7 +216,7 @@ describe('injection-schedule.engine', () => {
         [{ date: '2026-08-10', substance: 'Тест энантат' }],
         [
           scheduleItem({ id: 'a', substance: 'Тест энантат', daysOfWeek: [0] }), // 100%
-          scheduleItem({ id: 'b', substance: 'Нандролон', daysOfWeek: [0] }),   // 0%
+          scheduleItem({ id: 'b', substance: 'Нандролон', daysOfWeek: [0] }), // 0%
         ],
         1,
         MONDAY,
@@ -204,9 +229,7 @@ describe('injection-schedule.engine', () => {
     it('находит пропущенные плановые даты', () => {
       const entries = [{ date: '2026-08-10', substance: 'Тест энантат' }]; // Пн сделано
       const missed = getMissedInjections(entries, [scheduleItem({ daysOfWeek: [0, 2] })], 7, MONDAY);
-      expect(missed).toEqual([
-        { item: expect.objectContaining({ substance: 'Тест энантат' }), date: '2026-08-05' },
-      ]);
+      expect(missed).toEqual([{ item: expect.objectContaining({ substance: 'Тест энантат' }), date: '2026-08-05' }]);
     });
 
     it('не считает пропуском сделанные даты', () => {

@@ -339,16 +339,6 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
   return showLargeIcon ? (
     // Large icon state (empty or forced for weight/measurements)
     <div
-      onClick={onOpen}
-      onKeyDown={(e: React.KeyboardEvent) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
-      role="button"
-      tabIndex={0}
-      aria-label={`Открыть дневник «${meta.title}»`}
       className="diary-card"
       data-diary={diaryKey}
       data-stale={stale}
@@ -357,16 +347,31 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
         ...cardStyles.normal(meta.color),
         borderLeftColor: meta.color,
         borderColor: `${meta.color}44`,
+        padding: 0,
+        gap: 0,
+        cursor: 'default',
       }}
     >
-      <div
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Открыть дневник «${meta.title}»`}
+        className="diary-card-main"
         style={{
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '26px 16px 20px',
+          padding: '26px 16px 14px',
           gap: 12,
+          width: '100%',
+          background: 'transparent',
+          border: 'none',
+          color: 'inherit',
+          font: 'inherit',
+          cursor: 'pointer',
+          textAlign: 'center',
+          minHeight: 44,
         }}
       >
         <div
@@ -408,65 +413,54 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
             </>
           )}
         </div>
-        <div style={{ display: 'flex', gap: 8, marginTop: 16, width: '100%', justifyContent: 'center' }}>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onAdd();
-            }}
-            aria-label={`Добавить запись в дневник ${meta.title}`}
-            className="diary-card-add"
-            style={{
-              flex: 1,
-              minHeight: 44,
-              padding: '10px 16px',
-              borderRadius: 10,
-              fontSize: 13,
-              fontWeight: 700,
-              background: `${meta.color}26`,
-              color: meta.color,
-              border: `1px solid ${meta.color}55`,
-              cursor: 'pointer',
-              transition: 'all 0.15s',
-            }}
-          >
-            + Добавить первую запись
-          </button>
-          <button
-            onClick={onOpen}
-            aria-label={`Открыть дневник ${meta.title}`}
-            className="diary-card-open"
-            style={{
-              flex: 1,
-              minHeight: 44,
-              padding: '10px 16px',
-              borderRadius: 10,
-              fontSize: 13,
-              fontWeight: 600,
-              background: 'rgba(255,255,255,0.04)',
-              color: '#ffffff',
-              border: `1px solid rgba(255,255,255,0.16)`,
-              cursor: 'pointer',
-              transition: 'all 0.15s',
-            }}
-          >
-            📋 Открыть дневник
-          </button>
-        </div>
+      </button>
+      <div style={{ display: 'flex', gap: 8, width: '100%', justifyContent: 'center', padding: '0 16px 20px' }}>
+        <button
+          type="button"
+          onClick={onAdd}
+          aria-label={`Добавить запись в дневник ${meta.title}`}
+          className="diary-card-add"
+          style={{
+            flex: 1,
+            minHeight: 44,
+            padding: '10px 16px',
+            borderRadius: 10,
+            fontSize: 13,
+            fontWeight: 700,
+            background: `${meta.color}26`,
+            color: meta.color,
+            border: `1px solid ${meta.color}55`,
+            cursor: 'pointer',
+            transition: 'all 0.15s',
+          }}
+        >
+          + Добавить первую запись
+        </button>
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={`Открыть дневник ${meta.title}`}
+          className="diary-card-open"
+          style={{
+            flex: 1,
+            minHeight: 44,
+            padding: '10px 16px',
+            borderRadius: 10,
+            fontSize: 13,
+            fontWeight: 600,
+            background: 'rgba(255,255,255,0.04)',
+            color: '#ffffff',
+            border: `1px solid rgba(255,255,255,0.16)`,
+            cursor: 'pointer',
+            transition: 'all 0.15s',
+          }}
+        >
+          📋 Открыть дневник
+        </button>
       </div>
     </div>
   ) : (
     <div
-      onClick={onOpen}
-      onKeyDown={(e: React.KeyboardEvent) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
-      role="button"
-      tabIndex={0}
-      aria-label={`Открыть дневник «${meta.title}»`}
       className="diary-card"
       data-diary={diaryKey}
       data-stale={stale}
@@ -479,113 +473,143 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
         boxShadow: stale
           ? `0 4px 14px ${staleColor}22, 0 2px 8px rgba(0,0,0,0.3)`
           : '0 4px 14px rgba(0,0,0,0.35), 0 1px 3px rgba(0,0,0,0.25)',
+        padding: 0,
+        gap: 0,
+        cursor: 'default',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-        <div aria-hidden="true" style={iconBadge(meta.color, diaryKey)}>
-          <span style={{ display: 'inline-block', lineHeight: 1 }}>
-            <NativeIcon name={meta.icon} size={21} />
-          </span>
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 7, flexWrap: 'wrap' }}>
-            <span
-              style={{ fontSize: 15, fontWeight: 800, color: '#fff', whiteSpace: 'nowrap', letterSpacing: '-0.2px' }}
-            >
-              {meta.title}
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Открыть дневник «${meta.title}»`}
+        className="diary-card-main"
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 9,
+          padding: '15px 14px 9px',
+          width: '100%',
+          background: 'transparent',
+          border: 'none',
+          color: 'inherit',
+          font: 'inherit',
+          textAlign: 'left',
+          cursor: 'pointer',
+          minHeight: 44,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+          <div aria-hidden="true" style={iconBadge(meta.color, diaryKey)}>
+            <span style={{ display: 'inline-block', lineHeight: 1 }}>
+              <NativeIcon name={meta.icon} size={21} />
             </span>
-            {stale && (
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 7, flexWrap: 'wrap' }}>
               <span
-                style={{
-                  fontSize: 10,
-                  fontWeight: 800,
-                  padding: '3px 9px',
-                  borderRadius: 999,
-                  background: `${staleColor}22`,
-                  color: '#fff',
-                  border: `1px solid ${staleColor}55`,
-                  letterSpacing: '0.2px',
-                }}
+                style={{ fontSize: 15, fontWeight: 800, color: '#fff', whiteSpace: 'nowrap', letterSpacing: '-0.2px' }}
               >
-                {daysSinceLast !== null ? `${daysSinceLast} дн. назад` : 'устарел'}
+                {meta.title}
               </span>
-            )}
-          </div>
-          <div
-            style={{ fontSize: 12, color: 'rgba(255,255,255,0.65)', marginTop: 3, fontVariantNumeric: 'tabular-nums' }}
-          >
-            {count} {count === 1 ? 'запись' : count < 5 ? 'записи' : 'записей'}
-            {last ? ` · ${last}` : ''}
-          </div>
-        </div>
-        <div
-          style={{
-            flexShrink: 0,
-            width: 32,
-            height: 32,
-            borderRadius: 10,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: `${meta.color}14`,
-            border: `1px solid ${meta.color}30`,
-            color: '#fff',
-          }}
-        >
-          <span style={{ display: 'inline-block', lineHeight: 1 }}>
-            <NativeIcon name={meta.icon} size={16} />
-          </span>
-        </div>
-      </div>
-
-      <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginTop: 5, alignItems: 'center' }}>
-        <span style={{ ...statusChip(meta.color, true), flexShrink: 0 }}>{count > 0 ? '✓' : '+'}</span>
-        {extra && (
-          <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)', flex: 1, lineHeight: 1.45 }}>{extra}</span>
-        )}
-      </div>
-
-      {history && history.length > 0 && (
-        <div style={{ marginTop: 9, paddingTop: 9, borderTop: '1px solid rgba(255,255,255,0.07)' }}>
-          <div
-            style={{
-              fontSize: 10,
-              fontWeight: 800,
-              letterSpacing: '0.7px',
-              color: 'rgba(255,255,255,0.45)',
-              marginBottom: 6,
-            }}
-          >
-            ИСТОРИЯ · ПОСЛЕДНИЕ 5
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {[...history]
-              .sort((a, b) => String(b.date).localeCompare(String(a.date)))
-              .slice(0, 5)
-              .map((h, i) => (
-                <div
-                  key={i}
+              {stale && (
+                <span
                   style={{
-                    fontSize: 10.5,
-                    fontWeight: 600,
-                    padding: '4px 9px',
+                    fontSize: 10,
+                    fontWeight: 800,
+                    padding: '3px 9px',
                     borderRadius: 999,
-                    background: 'rgba(255,255,255,0.05)',
-                    border: '1px solid rgba(255,255,255,0.09)',
-                    color: 'rgba(255,255,255,0.8)',
-                    whiteSpace: 'nowrap',
-                    fontVariantNumeric: 'tabular-nums',
+                    background: `${staleColor}22`,
+                    color: '#fff',
+                    border: `1px solid ${staleColor}55`,
+                    letterSpacing: '0.2px',
                   }}
                 >
-                  {h.date}
-                </div>
-              ))}
+                  {daysSinceLast !== null ? `${daysSinceLast} дн. назад` : 'устарел'}
+                </span>
+              )}
+            </div>
+            <div
+              style={{
+                fontSize: 12,
+                color: 'rgba(255,255,255,0.65)',
+                marginTop: 3,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {count} {count === 1 ? 'запись' : count < 5 ? 'записи' : 'записей'}
+              {last ? ` · ${last}` : ''}
+            </div>
+          </div>
+          <div
+            style={{
+              flexShrink: 0,
+              width: 32,
+              height: 32,
+              borderRadius: 10,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: `${meta.color}14`,
+              border: `1px solid ${meta.color}30`,
+              color: '#fff',
+            }}
+          >
+            <span style={{ display: 'inline-block', lineHeight: 1 }}>
+              <NativeIcon name={meta.icon} size={16} />
+            </span>
           </div>
         </div>
-      )}
 
-      <div style={{ display: 'flex', gap: 8, marginTop: 'auto', paddingTop: 2 }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginTop: 5, alignItems: 'center' }}>
+          <span style={{ ...statusChip(meta.color, true), flexShrink: 0 }}>{count > 0 ? '✓' : '+'}</span>
+          {extra && (
+            <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)', flex: 1, lineHeight: 1.45 }}>{extra}</span>
+          )}
+        </div>
+
+        {history && history.length > 0 && (
+          <div style={{ marginTop: 9, paddingTop: 9, borderTop: '1px solid rgba(255,255,255,0.07)' }}>
+            <div
+              style={{
+                fontSize: 10,
+                fontWeight: 800,
+                letterSpacing: '0.7px',
+                color: 'rgba(255,255,255,0.45)',
+                marginBottom: 6,
+              }}
+            >
+              ИСТОРИЯ · ПОСЛЕДНИЕ 5
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {[...history]
+                .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+                .slice(0, 5)
+                .map((h, i) => (
+                  <div
+                    key={i}
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 600,
+                      padding: '4px 9px',
+                      borderRadius: 999,
+                      background: 'rgba(255,255,255,0.05)',
+                      border: '1px solid rgba(255,255,255,0.09)',
+                      color: 'rgba(255,255,255,0.8)',
+                      whiteSpace: 'nowrap',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {h.date}
+                  </div>
+                ))}
+            </div>
+          </div>
+        )}
+      </button>
+
+      <div style={{ display: 'flex', gap: 8, marginTop: 'auto', padding: '2px 14px 14px' }}>
         <button
+          type="button"
           onClick={onAdd}
           aria-label={`Добавить запись в дневник ${meta.title}`}
           className="diary-card-add"
@@ -606,6 +630,7 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
           + Добавить
         </button>
         <button
+          type="button"
           onClick={onOpen}
           aria-label={`Открыть дневник ${meta.title}`}
           className="diary-card-open"

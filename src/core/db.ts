@@ -236,13 +236,46 @@ export async function readSpaceStores(spaceId: string): Promise<Record<string, a
  * Заменить содержимое базы пространства (восстановление бэкапа). Пишем именно
  * в базу этого пространства: иначе данные атлета оказались бы в базе другого.
  */
-export async function writeSpaceStores(spaceId: string, stores: Record<string, any[]>): Promise<void> {
+export interface WriteSpaceStoresOptions {
+  /**
+   * Бросать ошибку при сбое открытия/записи. Нужно восстановлению бэкапа: там
+   * сбой обязан откатить старые данные, а не притвориться успехом.
+   * По умолчанию false — совместимость с прежними вызовами.
+   */
+  throwOnError?: boolean;
+}
+
+export async function writeSpaceStores(
+  spaceId: string,
+  stores: Record<string, any[]>,
+  opts: WriteSpaceStoresOptions = {},
+): Promise<void> {
+  const strict = opts.throwOnError === true;
   const database = await openSpaceDb(spaceId, true);
-  if (!database) return;
+  if (!database) {
+    if (strict) throw new Error(`не удалось открыть базу пространства ${spaceId}`);
+    return;
+  }
+  let writeFailure: unknown = null;
   try {
     const names = STORES.filter((s) => database.objectStoreNames.contains(s));
-    if (!names.length) return;
+    if (!names.length) {
+      if (strict && Object.values(stores).some((list) => Array.isArray(list) && list.length > 0)) {
+        throw new Error(`в базе пространства ${spaceId} нет хранилищ`);
+      }
+      return;
+    }
     const tx = database.transaction(names, 'readwrite');
+    const fail = (e: unknown) => {
+      if (writeFailure == null) writeFailure = e;
+      if (strict) {
+        try {
+          (tx as IDBTransaction & { abort?: () => void }).abort?.();
+        } catch {
+          /* транзакция уже завершилась */
+        }
+      }
+    };
     for (const s of names) {
       try {
         const os = tx.objectStore(s);
@@ -250,20 +283,31 @@ export async function writeSpaceStores(spaceId: string, stores: Record<string, a
         for (const rec of stores[s] || []) {
           try {
             os.put(withStorageLabCode(s, rec));
-          } catch {
+          } catch (e) {
+            if (strict) {
+              fail(e);
+              break;
+            }
             /* сбойная запись не должна срывать восстановление остальных */
           }
         }
-      } catch {
+        if (strict && writeFailure != null) break;
+      } catch (e) {
+        if (strict) {
+          fail(e);
+          break;
+        }
         /* ignore */
       }
     }
-    await new Promise<void>((res) => {
+    await new Promise<void>((res, rej) => {
       tx.oncomplete = () => res();
-      tx.onerror = () => res();
-      tx.onabort = () => res();
+      tx.onerror = () => (strict ? rej(writeFailure ?? tx.error ?? new Error('transaction failed')) : res());
+      tx.onabort = () => (strict ? rej(writeFailure ?? tx.error ?? new Error('transaction aborted')) : res());
     });
-  } catch {
+    if (strict && writeFailure != null) throw writeFailure;
+  } catch (e) {
+    if (strict) throw e;
     /* ignore */
   } finally {
     try {

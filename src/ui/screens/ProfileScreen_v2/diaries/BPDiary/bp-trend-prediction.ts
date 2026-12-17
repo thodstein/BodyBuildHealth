@@ -1,4 +1,5 @@
 import { BPEntry } from '../../../../../core/bp-hr-data';
+import { parseLocalIsoDate } from '../../../../../core/local-date';
 
 interface TrendResult {
   slope: number; // наклон (изменение АД в день)
@@ -17,18 +18,22 @@ interface TrendResult {
 export function calculateTrend(entries: BPEntry[], key: 'systolic' | 'diastolic'): TrendResult {
   if (entries.length < 3) {
     return {
-      slope: 0, intercept: 0, r2: 0,
+      slope: 0,
+      intercept: 0,
+      r2: 0,
       prediction7d: entries[0]?.[key] || 0,
       prediction14d: entries[0]?.[key] || 0,
       trend: 'stable',
     };
   }
 
-  // Преобразуем даты в числа (дни от первого измерения)
+  // Преобразуем даты в числа (дни от первого измерения).
+  // Календарные даты — по местному времени (parseLocalIsoDate), не UTC-полночь new Date().
   const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
-  const firstDate = new Date(sorted[0].date).getTime();
-  const points = sorted.map(e => ({
-    x: (new Date(e.date).getTime() - firstDate) / (1000 * 60 * 60 * 24), // дни
+  const times = sorted.map((e) => parseLocalIsoDate(e.date)?.getTime() ?? NaN);
+  const firstDate = times[0];
+  const points = sorted.map((e, i) => ({
+    x: (times[i] - firstDate) / (1000 * 60 * 60 * 24), // дни
     y: e[key],
   }));
 
@@ -53,5 +58,12 @@ export function calculateTrend(entries: BPEntry[], key: 'systolic' | 'diastolic'
 
   const trend = Math.abs(slope) < 0.5 ? 'stable' : slope > 0 ? 'rising' : 'falling';
 
-  return { slope, intercept, r2, prediction7d: Math.round(prediction7d), prediction14d: Math.round(prediction14d), trend };
+  return {
+    slope,
+    intercept,
+    r2,
+    prediction7d: Math.round(prediction7d),
+    prediction14d: Math.round(prediction14d),
+    trend,
+  };
 }

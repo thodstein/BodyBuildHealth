@@ -51,6 +51,10 @@ import {
 } from '../../diary-helpers';
 import { DiaryHeader } from '../DiaryHeader';
 import { readDiaryEntries, saveDiaryEntries } from '../../../../../engines/diary-storage';
+import { toastStore } from '../../../../../core/toast';
+import { isNativeApp } from '../../../../../core/app-platform';
+import { ConfirmDialogProvider, useConfirmDialog } from '../../../TrainingScreen_parts/ConfirmDialog';
+import { useAndroidBackHandler } from '../../../../../core/use-android-back';
 import type { DiaryWindowProps } from '../../DiaryWindow';
 
 const KEY = 'he_sleep_diary';
@@ -185,13 +189,52 @@ const safeSet = (key: string, value: unknown, fallbackMsg: string) => {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    if ((window as any).showToast) (window as any).showToast(`⚠️ ${fallbackMsg}`);
+    toastStore.error(`⚠️ ${fallbackMsg}`);
   }
 };
-const save = (entries: RichSleepEntry[]) => {
-  const ok = saveDiaryEntries<RichSleepEntry>(KEY, entries, 365);
-  if (!ok && (window as any).showToast)
-    (window as any).showToast('⚠️ Не удалось сохранить дневник (хранилище переполнено)');
+export const SLEEP_DIARY_CAP = 2000;
+export const SLEEP_DIARY_ARCHIVE_KEY = 'he_sleep_diary_archive';
+const sortSleepEntries = (entries: RichSleepEntry[]) => [...entries].sort((a, b) => b.date.localeCompare(a.date));
+/** Безопасное чтение архива сна (не падает на битом/не-массиве). */
+export const readSleepArchive = (): RichSleepEntry[] => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SLEEP_DIARY_ARCHIVE_KEY) || '[]');
+    return Array.isArray(raw)
+      ? (raw.filter((e) => e && typeof e === 'object' && typeof e.date === 'string') as RichSleepEntry[])
+      : [];
+  } catch {
+    return [];
+  }
+};
+export const saveSleepEntries = (entries: RichSleepEntry[], opts?: { silent?: boolean }): boolean => {
+  const safe = (Array.isArray(entries) ? entries : []).filter(
+    (e): e is RichSleepEntry => !!e && typeof e === 'object' && typeof e.date === 'string',
+  );
+  const sorted = sortSleepEntries(safe);
+  const live = sorted.slice(0, SLEEP_DIARY_CAP);
+  const overflow = sorted.slice(SLEEP_DIARY_CAP);
+  const silent = !!opts?.silent;
+  // История сверх лимита не пропадает молча: уезжает в архивный ключ.
+  if (overflow.length > 0) {
+    const existing = readSleepArchive();
+    const byDate = new Map<string, RichSleepEntry>();
+    for (const entry of [...existing, ...overflow]) {
+      if (entry && typeof entry.date === 'string') byDate.set(entry.date, entry);
+    }
+    try {
+      localStorage.setItem(SLEEP_DIARY_ARCHIVE_KEY, JSON.stringify(sortSleepEntries([...byDate.values()])));
+    } catch {
+      if (!silent) toastStore.error('⚠️ Не удалось сохранить архив сна (хранилище переполнено)');
+      return false;
+    }
+  }
+  // saveDiaryEntries больше не делает тихий hard-cut: false = старая запись цела.
+  const ok = saveDiaryEntries<RichSleepEntry>(KEY, live, SLEEP_DIARY_CAP);
+  if (!ok) {
+    if (!silent) toastStore.error('⚠️ Не удалось сохранить дневник (хранилище переполнено)');
+    return false;
+  }
+  return true;
 };
 const escapeHtml = (value: unknown) =>
   String(value ?? '').replace(
@@ -239,31 +282,48 @@ const Stars: React.FC<{ value: number; onChange?: (v: number) => void; size?: nu
   value,
   onChange,
   size = 22,
-}) => (
-  <div style={{ display: 'flex', gap: 3, alignItems: 'center' }}>
-    {[1, 2, 3, 4, 5].map((n) => (
-      <button
-        key={n}
-        type="button"
-        aria-label={`Качество ${n} из 5`}
-        onClick={() => onChange?.(n)}
-        style={{
-          fontSize: size,
-          lineHeight: 1,
-          padding: 0,
-          border: 'none',
-          background: 'none',
-          cursor: onChange ? 'pointer' : 'default',
-          color: n <= value ? '#fbbf24' : 'rgba(255,255,255,0.14)',
-          textShadow: n <= value ? '0 0 8px rgba(251,191,36,0.35)' : 'none',
-        }}
-      >
-        ★
-      </button>
-    ))}
-    <span style={{ fontSize: 12, color: colors.textMuted, marginLeft: 6, minWidth: 26 }}>{value}/5</span>
-  </div>
-);
+}) => {
+  const interactive = !!onChange;
+  return (
+    <div style={{ display: 'flex', gap: interactive ? 0 : 3, alignItems: 'center' }}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          aria-label={`Качество ${n} из 5`}
+          aria-pressed={interactive ? n <= value : undefined}
+          onClick={() => onChange?.(n)}
+          style={{
+            fontSize: size,
+            lineHeight: 1,
+            padding: 0,
+            border: 'none',
+            background: 'none',
+            cursor: onChange ? 'pointer' : 'default',
+            color: n <= value ? '#fbbf24' : 'rgba(255,255,255,0.14)',
+            textShadow: n <= value ? '0 0 8px rgba(251,191,36,0.35)' : 'none',
+            ...(interactive
+              ? {
+                  width: 44,
+                  height: 44,
+                  minWidth: 44,
+                  minHeight: 44,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }
+              : {}),
+          }}
+        >
+          ★
+        </button>
+      ))}
+      <span style={{ fontSize: 12, color: colors.textMuted, marginLeft: interactive ? 4 : 6, minWidth: 26 }}>
+        {value}/5
+      </span>
+    </div>
+  );
+};
 
 /* ── Форма записи ──────────────────────────────────────────────────────── */
 
@@ -272,7 +332,7 @@ const SLEEP_FORM_DRAFT_KEY = 'he_draft_sleep_inline';
 const SleepForm: React.FC<{
   value: RichSleepEntry;
   onCancel: () => void;
-  onSave: (entry: RichSleepEntry) => boolean | void;
+  onSave: (entry: RichSleepEntry) => boolean | void | Promise<boolean | void>;
   targetHours?: number;
 }> = ({ value, onCancel, onSave, targetHours = 8 }) => {
   // Персистентный черновик: введённое переживает закрытие формы и переключение вкладок.
@@ -289,7 +349,7 @@ const SleepForm: React.FC<{
       const [hh, mm] = t.split(':').map(Number);
       return hh >= 0 && hh < 24 && mm >= 0 && mm < 60;
     })();
-  const submit = () => {
+  const submit = async () => {
     const h = Number(draft.hours);
     if (!draft.date) return setError('Укажите дату');
     if (!Number.isFinite(h) || h < 0 || h > 24) return setError('Часы сна: число от 0 до 24');
@@ -308,7 +368,7 @@ const SleepForm: React.FC<{
     if (draft.bedtime && !isValidTime(draft.bedtime)) return setError('Легли: формат ЧЧ:ММ');
     if (draft.wakeTime && !isValidTime(draft.wakeTime)) return setError('Подъём: формат ЧЧ:ММ');
     setError(null);
-    const saved = onSave({
+    const saved = await onSave({
       ...draft,
       hours: h,
       quality: Number(draft.quality),
@@ -318,7 +378,7 @@ const SleepForm: React.FC<{
       stressLevel: Math.min(10, Math.max(1, Number(draft.stressLevel) || 5)),
       notes: draft.notes?.trim() || '',
     });
-    // Отмена подтверждения перезаписи не должна стирать черновик.
+    // Отмена подтверждения перезаписи/ошибка сохранения не должны стирать черновик.
     if (saved !== false) resetDraft();
   };
 
@@ -491,7 +551,10 @@ const SleepForm: React.FC<{
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button style={{ ...btnPrimary, display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={submit}>
+          <button
+            style={{ ...btnPrimary, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            onClick={() => void submit()}
+          >
             <NativeIcon name="check" size={13} /> Сохранить
           </button>
           <button style={btnGhost} onClick={onCancel}>
@@ -605,8 +668,18 @@ const ScoreRing: React.FC<{ score: number; label: string }> = ({ score, label })
 
 /* ── Основной экран ────────────────────────────────────────────────────── */
 
-export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: profileGoals, onDataChange }) => {
-  const [rows, setRows] = useState<RichSleepEntry[]>(() => read(KEY, []).map(blankEntry));
+const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: profileGoals, onDataChange }) => {
+  const { confirm } = useConfirmDialog();
+  const [rows, setRows] = useState<RichSleepEntry[]>(() => {
+    const initial = read<unknown[]>(KEY, []);
+    return Array.isArray(initial)
+      ? (
+          initial.filter(
+            (e) => e && typeof e === 'object' && typeof (e as { date?: unknown }).date === 'string',
+          ) as RichSleepEntry[]
+        ).map(blankEntry)
+      : [];
+  });
   const [goals, setGoals] = useState<SleepGoals>(() => ({
     ...defaultGoals,
     targetHours: profileGoals.sleepHours || defaultGoals.targetHours,
@@ -624,6 +697,8 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
     setForm(source);
   };
   const [undo, setUndo] = useState<RichSleepEntry[] | null>(null);
+  /** Снимок архива для undo очистки (undefined — очистка архив не трогала). */
+  const [undoArchiveRaw, setUndoArchiveRaw] = useState<string | null | undefined>(undefined);
   const [range, setRange] = useState<'all' | '7' | '30' | '90'>('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortState>({ key: 'date', dir: 'desc' });
@@ -632,12 +707,22 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
   const [exportOpen, setExportOpen] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
 
-  const commit = (next: RichSleepEntry[], remember = true) => {
-    if (remember) setUndo(rows);
-    save(next);
-    setRows([...next].sort((a, b) => b.date.localeCompare(a.date)));
+  // АПК: системная «назад» закрывает форму записи, а не весь дневник.
+  useAndroidBackHandler(open && !!form, () => setForm(null));
+
+  const commit = (next: RichSleepEntry[], remember = true): boolean => {
+    const ordered = sortSleepEntries(next);
+    if (!saveSleepEntries(ordered)) return false;
+    if (remember) {
+      setUndo(rows);
+      setUndoArchiveRaw(undefined);
+    }
+    setRows(ordered);
     onDataChange?.();
+    return true;
   };
+  // Архив (записи сверх лимита 2000) читаем безопасно и показываем счётчик в статистике.
+  const archivedCount = useMemo(() => readSleepArchive().length, [rows]);
 
   useEffect(() => {
     if (!open) return;
@@ -647,7 +732,7 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
       /* профиль-синк не должен ронять дневник */
     }
   }, [rows, open]);
-  const add = (entry: RichSleepEntry): boolean => {
+  const add = async (entry: RichSleepEntry): Promise<boolean> => {
     const existing = rows.find((r) => r.date === entry.date);
     if (existing) {
       const same =
@@ -659,13 +744,30 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
         existing.notes === entry.notes &&
         existing.latency === entry.latency &&
         existing.alcohol === entry.alcohol;
-      if (!same && !window.confirm(`Запись от ${entry.date} уже существует (${existing.hours} ч). Заменить её?`)) {
-        return false;
+      if (!same) {
+        const ok = await confirm({
+          title: 'Запись уже существует',
+          message: `Запись от ${entry.date} уже существует (${existing.hours} ч). Заменить её?`,
+          confirmLabel: 'Заменить',
+        });
+        if (!ok) return false;
       }
     }
-    commit([entry, ...rows.filter((r) => r.date !== entry.date)]);
+    if (!commit([entry, ...rows.filter((r) => r.date !== entry.date)])) return false;
     setForm(null);
+    toastStore.success('✅ Запись сна сохранена');
     return true;
+  };
+  const removeRow = (entry: RichSleepEntry) => {
+    void confirm({
+      title: 'Удалить запись сна?',
+      message: `Удалить запись от ${entry.date}?`,
+      confirmLabel: 'Удалить',
+      danger: true,
+    }).then((ok) => {
+      if (!ok) return;
+      if (commit(rows.filter((x) => x.date !== entry.date))) toastStore.success('🗑 Запись удалена');
+    });
   };
 
   const entries = useMemo(() => rows.map(fieldsOf), [rows]);
@@ -804,13 +906,24 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
       .map((row) => row.map(csvCell).join(','))
       .join('\n');
     // АПК: <a download> в WebView не сохраняет — Documents + Share.
-    void saveCsvApk(`sleep-${todayIso()}.csv`, csv);
+    void saveCsvApk(`sleep-${todayIso()}.csv`, csv)
+      .then((r) => {
+        if (r === 'failed') toastStore.error('⚠ CSV не сохранён');
+        else toastStore.success('📥 CSV сохранён');
+      })
+      .catch(() => toastStore.error('⚠ CSV не сохранён'));
   };
   const print = () => {
     const report = generateSleepReport(rows, { targetHours: goals.targetHours, targetQuality: goals.targetQuality });
     const html = `<html><head><title>Дневник сна</title><style>body{font-family:Arial;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:5px;text-align:left}</style></head><body><h1>💤 Дневник сна</h1><pre>${escapeHtml(report)}</pre><table><tr><th>Дата</th><th>Часы</th><th>Качество</th><th>Проб.</th><th>Латентность</th><th>Стресс</th><th>Заметки</th></tr>${rows.map((r) => `<tr><td>${escapeHtml(r.date)}</td><td>${r.hours}</td><td>${r.quality}</td><td>${r.awakenings}</td><td>${r.latency ?? ''}</td><td>${r.stressLevel ?? ''}</td><td>${escapeHtml(r.notes)}</td></tr>`).join('')}</table></body></html>`;
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
-    void printHtmlApk(html, `sleep-${todayIso()}.html`, report);
+    void printHtmlApk(html, `sleep-${todayIso()}.html`, report)
+      .then((r) => {
+        if (r === 'failed') toastStore.error('⚠ Печать недоступна');
+        else if (isNativeApp()) toastStore.success('💾 HTML-отчёт сохранён');
+        else toastStore.success('🖨 Отчёт открыт для печати');
+      })
+      .catch(() => toastStore.error('⚠ Печать недоступна'));
   };
 
   if (!open) return null;
@@ -923,12 +1036,23 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
         undoActive={!!undo}
         onUndo={() => {
           if (!undo) return;
-          commit(undo, false);
+          if (!commit(undo, false)) return;
+          if (undoArchiveRaw !== undefined) {
+            try {
+              if (undoArchiveRaw === null) localStorage.removeItem(SLEEP_DIARY_ARCHIVE_KEY);
+              else localStorage.setItem(SLEEP_DIARY_ARCHIVE_KEY, undoArchiveRaw);
+              if (localStorage.getItem(SLEEP_DIARY_ARCHIVE_KEY) !== undoArchiveRaw) throw new Error('archive');
+            } catch {
+              toastStore.error('⚠️ Не удалось восстановить архив сна');
+            }
+          }
           setUndo(null);
+          setUndoArchiveRaw(undefined);
+          toastStore.info('↩ Изменение отменено');
         }}
         exportActions={[
           { label: '📥 CSV-файл', onClick: exportCsv },
-          { label: '🖨 Печать / PDF', onClick: print },
+          { label: isNativeApp() ? '🖨 Печать / HTML' : '🖨 Печать / PDF', onClick: print },
           {
             label: '📈 График SVG',
             onClick: () => {
@@ -944,7 +1068,36 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
           {
             label: '🗑 Очистить дневник',
             onClick: () => {
-              if (window.confirm('Очистить дневник сна? Можно будет отменить кнопкой «Отменить».')) commit([]);
+              const archiveRaw = (() => {
+                try {
+                  return localStorage.getItem(SLEEP_DIARY_ARCHIVE_KEY);
+                } catch {
+                  return null;
+                }
+              })();
+              const archiveCount = readSleepArchive().length;
+              if (!rows.length && archiveCount === 0) {
+                toastStore.info('ℹ️ Дневник уже пуст');
+                return;
+              }
+              void confirm({
+                title: 'Очистить дневник сна?',
+                message: 'Все записи сна будут удалены. Можно будет отменить кнопкой «Отменить».',
+                confirmLabel: 'Очистить',
+                danger: true,
+              }).then((ok) => {
+                if (!ok) return;
+                if (!commit([])) return;
+                try {
+                  localStorage.removeItem(SLEEP_DIARY_ARCHIVE_KEY);
+                  if (localStorage.getItem(SLEEP_DIARY_ARCHIVE_KEY) !== null) throw new Error('archive');
+                } catch {
+                  toastStore.error('⚠️ Не удалось очистить архив сна');
+                  return;
+                }
+                setUndoArchiveRaw(archiveRaw);
+                toastStore.success('🗑 Дневник очищен (можно отменить)');
+              });
             },
             danger: true,
           },
@@ -971,8 +1124,9 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
           <div style={{ flex: 1 }} />
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <input
-              style={{ ...inputStyle, width: 200, minHeight: 44, fontSize: 16, paddingRight: query ? 36 : undefined }}
+              style={{ ...inputStyle, width: 200, minHeight: 44, fontSize: 16, paddingRight: query ? 48 : undefined }}
               placeholder="🔍 Поиск"
+              aria-label="Поиск по дневнику сна"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -988,16 +1142,16 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                 aria-label="Очистить поиск"
                 style={{
                   position: 'absolute',
-                  right: 7,
+                  right: 2,
                   background: 'rgba(255,255,255,0.08)',
                   border: '1px solid rgba(255,255,255,0.12)',
                   borderRadius: 10,
                   color: colors.textMuted,
                   cursor: 'pointer',
-                  width: 30,
-                  height: 30,
-                  minWidth: 30,
-                  minHeight: 30,
+                  width: 44,
+                  height: 44,
+                  minWidth: 44,
+                  minHeight: 44,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1143,6 +1297,23 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
         })()}
 
         {/* Статистика */}
+        {archivedCount > 0 && (
+          <div
+            data-sleep-archive-count={archivedCount}
+            style={{
+              marginBottom: 8,
+              padding: '8px 12px',
+              borderRadius: 12,
+              border: '1px solid rgba(167,139,250,0.3)',
+              background: 'rgba(167,139,250,0.08)',
+              color: colors.textMuted,
+              fontSize: 12,
+            }}
+          >
+            🗄 В архиве сна: {archivedCount} записей (старше лимита {SLEEP_DIARY_CAP}, сохранены в{' '}
+            {SLEEP_DIARY_ARCHIVE_KEY})
+          </div>
+        )}
         <div
           className="sleep-stats"
           style={{
@@ -2038,7 +2209,7 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                       </button>{' '}
                       <button
                         style={{ ...btnBase, minHeight: 44, minWidth: 44, padding: '10px 12px', color: '#f87171' }}
-                        onClick={() => commit(rows.filter((x) => x.date !== r.date))}
+                        onClick={() => removeRow(r)}
                         aria-label="Удалить запись"
                       >
                         🗑
@@ -2145,3 +2316,10 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
     </div>
   );
 };
+
+/** Дневник сна с app-style подтверждениями (АПК: не window.confirm). */
+export const SleepDiary: React.FC<DiaryWindowProps> = (props) => (
+  <ConfirmDialogProvider>
+    <SleepDiaryInner {...props} />
+  </ConfirmDialogProvider>
+);

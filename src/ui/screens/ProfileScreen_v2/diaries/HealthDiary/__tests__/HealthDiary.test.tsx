@@ -63,14 +63,14 @@ describe('HealthDiary UI', () => {
     expect(screen.getByText(/💚 \d+/)).toBeTruthy();
   });
 
-  it('чекбокс плана сохраняет выполнение в localStorage', () => {
+  it('переключатель плана (role=switch) сохраняет выполнение в localStorage', () => {
     seedTwoDays();
     renderDiary();
-    const boxes = screen.getAllByRole('checkbox');
-    expect(boxes.length).toBeGreaterThan(0);
-    fireEvent.click(boxes[0]);
+    const switches = screen.getAllByRole('switch');
+    expect(switches.length).toBeGreaterThan(0);
+    fireEvent.click(switches[0]);
     expect(loadPlanDone().length).toBe(1);
-    expect(boxes[0].checked).toBe(true);
+    expect(screen.getAllByRole('switch')[0].getAttribute('aria-checked')).toBe('true');
   });
 
   it('пустой дневник — без секции плана, с пустой таблицей', () => {
@@ -82,7 +82,16 @@ describe('HealthDiary UI', () => {
   it('кнопка «Протокол поддержки» вызывает onNavigate("support")', () => {
     seedTwoDays();
     const spy = vi.fn();
-    render(<HealthDiary open onClose={() => {}} diaryKey="health" goals={defaultGoals()} onDataChange={() => {}} onNavigate={spy} />);
+    render(
+      <HealthDiary
+        open
+        onClose={() => {}}
+        diaryKey="health"
+        goals={defaultGoals()}
+        onDataChange={() => {}}
+        onNavigate={spy}
+      />,
+    );
     const btn = screen.getAllByText('🛡 Протокол поддержки');
     expect(btn.length).toBeGreaterThan(0);
     fireEvent.click(btn[0]);
@@ -93,7 +102,7 @@ describe('HealthDiary UI', () => {
     seedTwoDays();
     renderDiary();
     expect(screen.getByText(/Выполнено: 0 из \d+/)).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('checkbox')[0]);
+    fireEvent.click(screen.getAllByRole('switch')[0]);
     expect(screen.getByText(/Выполнено: 1 из \d+/)).toBeTruthy();
   });
 });

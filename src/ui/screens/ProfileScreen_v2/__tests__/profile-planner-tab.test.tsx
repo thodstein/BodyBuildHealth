@@ -59,6 +59,14 @@ const addTask = (c: HTMLElement, title: string, time = '') => {
   fireEvent.click(c.querySelector('[data-planner="add"]') as HTMLElement);
 };
 
+/** Выбор в кастомном listbox: открыть триггер и нажать опцию. */
+const pickSelect = (c: HTMLElement, hook: string, value: string) => {
+  fireEvent.click(c.querySelector(`[data-planner="${hook}"]`) as HTMLElement);
+  const option = c.querySelector(`[data-planner="${hook}-option"][data-value="${value}"]`) as HTMLElement;
+  expect(option).not.toBeNull();
+  fireEvent.click(option);
+};
+
 describe('задачи дня', () => {
   it('пустой день объясняется, а не выглядит сломанным', () => {
     const { container } = render(<ProfilePlannerTab />);
@@ -219,17 +227,15 @@ describe('пришли из карточки атлета', () => {
 
     const { container } = render(<ProfilePlannerTab />);
     fireEvent.click(container.querySelector('[data-planner="open"]') as HTMLElement);
-    const select = container.querySelector('[data-planner="detail-athlete"]') as HTMLSelectElement;
+    const select = container.querySelector('[data-planner="detail-athlete"]') as HTMLButtonElement;
     expect(select.value).toBe('a1');
 
-    fireEvent.change(select, { target: { value: 'a2' } });
+    pickSelect(container, 'detail-athlete', 'a2');
     fireEvent.click(container.querySelector('[data-planner="detail-save"]') as HTMLElement);
     expect(readCoachPlanner(localStorage).items[0].athleteId).toBe('a2');
 
     fireEvent.click(container.querySelector('[data-planner="open"]') as HTMLElement);
-    fireEvent.change(container.querySelector('[data-planner="detail-athlete"]') as HTMLSelectElement, {
-      target: { value: '' },
-    });
+    pickSelect(container, 'detail-athlete', '');
     fireEvent.click(container.querySelector('[data-planner="detail-save"]') as HTMLElement);
     expect(readCoachPlanner(localStorage).items[0].athleteId).toBeNull();
   });
@@ -242,7 +248,7 @@ describe('пришли из карточки атлета', () => {
     );
     const { container } = render(<ProfilePlannerTab />);
     fireEvent.click(container.querySelector('[data-planner="open"]') as HTMLElement);
-    const select = container.querySelector('[data-planner="detail-athlete"]') as HTMLSelectElement;
+    const select = container.querySelector('[data-planner="detail-athlete"]') as HTMLButtonElement;
     // Привязка не врёт: показан «атлет удалён», а не пустой выбор.
     expect(select.value).toBe('ghost');
     expect(select.textContent).toContain('атлет удалён');
@@ -255,11 +261,11 @@ describe('пришли из карточки атлета', () => {
     );
     const { container } = render(<ProfilePlannerTab />);
     fireEvent.click(container.querySelector('[data-planner="open"]') as HTMLElement);
-    const select = container.querySelector('[data-planner="detail-athlete"]') as HTMLSelectElement;
+    const select = container.querySelector('[data-planner="detail-athlete"]') as HTMLButtonElement;
     expect(select).not.toBeNull();
     expect(select.value).toBe('ghost');
     expect(select.textContent).toContain('атлет удалён');
-    fireEvent.change(select, { target: { value: '' } });
+    pickSelect(container, 'detail-athlete', '');
     fireEvent.click(container.querySelector('[data-planner="detail-save"]') as HTMLElement);
     expect(readCoachPlanner(localStorage).items[0].athleteId).toBeNull();
   });
@@ -287,21 +293,21 @@ describe('пришли из карточки атлета', () => {
     writeCoachPlanner(localStorage, s);
 
     const { container } = render(<ProfilePlannerTab initialAthleteId="a2" />);
-    const filter = container.querySelector('[data-planner="athlete-filter"]') as HTMLSelectElement;
+    const filter = container.querySelector('[data-planner="athlete-filter"]') as HTMLButtonElement;
     expect(filter).not.toBeNull();
     expect(filter.value).toBe('a2');
     expect(items(container)).toHaveLength(1);
     expect(items(container)[0].textContent).toContain('Задача Петра');
-    expect((container.querySelector('[data-planner="athlete"]') as HTMLSelectElement).value).toBe('a2');
+    expect((container.querySelector('[data-planner="athlete"]') as HTMLButtonElement).value).toBe('a2');
 
-    fireEvent.change(filter, { target: { value: 'all' } });
+    pickSelect(container, 'athlete-filter', 'all');
     expect(items(container)).toHaveLength(3);
-    fireEvent.change(filter, { target: { value: 'none' } });
+    pickSelect(container, 'athlete-filter', 'none');
     expect(items(container)).toHaveLength(1);
     expect(items(container)[0].textContent).toContain('Общая');
 
     // Новая задача остаётся на атлете из карточки, даже когда фильтр сброшен.
-    fireEvent.change(filter, { target: { value: 'a1' } });
+    pickSelect(container, 'athlete-filter', 'a1');
     addTask(container, 'Новая');
     expect(readCoachPlanner(localStorage).items.find((t) => t.title === 'Новая')?.athleteId).toBe('a2');
   });
@@ -312,9 +318,9 @@ describe('пришли из карточки атлета', () => {
     coach = addCoachAthlete(coach, { name: 'Пётр' }, { id: 'a2' }).state;
     writeCoachState(localStorage, coach);
     const { container } = render(<ProfilePlannerTab initialAthleteId="a1" />);
-    const formAthlete = () => container.querySelector('[data-planner="athlete"]') as HTMLSelectElement;
+    const formAthlete = () => container.querySelector('[data-planner="athlete"]') as HTMLButtonElement;
     expect(formAthlete().value).toBe('a1');
-    fireEvent.change(formAthlete(), { target: { value: 'a2' } });
+    pickSelect(container, 'athlete', 'a2');
     fireEvent(window, new Event('focus'));
     expect(formAthlete().value).toBe('a2');
   });
@@ -454,8 +460,7 @@ describe('повтор задачи', () => {
 
   it('дни недели: день задачи выбран сразу, выбор сохраняется и виден в бейдже', () => {
     const { container } = render(<ProfilePlannerTab />);
-    const repeat = container.querySelector('[data-planner="repeat"]') as HTMLSelectElement;
-    fireEvent.change(repeat, { target: { value: 'weekdays' } });
+    pickSelect(container, 'repeat', 'weekdays');
 
     const days = container.querySelectorAll('[data-planner="repeat-day"]');
     expect(days).toHaveLength(7);
@@ -477,9 +482,7 @@ describe('повтор задачи', () => {
 
   it('свой интервал сохраняется и показывается в бейдже', () => {
     const { container } = render(<ProfilePlannerTab />);
-    fireEvent.change(container.querySelector('[data-planner="repeat"]') as HTMLSelectElement, {
-      target: { value: 'custom' },
-    });
+    pickSelect(container, 'repeat', 'custom');
     fireEvent.change(container.querySelector('[data-planner="repeat-interval"]') as HTMLInputElement, {
       target: { value: '10' },
     });
@@ -491,15 +494,14 @@ describe('повтор задачи', () => {
 
   it('«через день» и «каждые 2 недели» доступны в выборе', () => {
     const { container } = render(<ProfilePlannerTab />);
-    const options = Array.from((container.querySelector('[data-planner="repeat"]') as HTMLSelectElement).options).map(
-      (o) => o.value,
+    fireEvent.click(container.querySelector('[data-planner="repeat"]') as HTMLElement);
+    const options = Array.from(container.querySelectorAll('[data-planner="repeat-option"]')).map((o) =>
+      o.getAttribute('data-value'),
     );
     expect(options).toEqual(
       expect.arrayContaining(['none', 'daily', 'eod', 'weekdays', 'weekly', 'biweekly', 'monthly', 'yearly', 'custom']),
     );
-    fireEvent.change(container.querySelector('[data-planner="repeat"]') as HTMLSelectElement, {
-      target: { value: 'eod' },
-    });
+    fireEvent.click(container.querySelector('[data-planner="repeat-option"][data-value="eod"]') as HTMLElement);
     addTask(container, 'Через день');
     expect(readCoachPlanner(localStorage).items[0].repeat).toBe('eod');
   });

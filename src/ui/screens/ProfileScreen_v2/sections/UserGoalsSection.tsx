@@ -2,10 +2,39 @@
  * UserGoalsSection — секция "Цели" вкладки Пользователь.
  * Использует PopupValueEditor для ввода значений через попап.
  */
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSectionState } from '../hooks/useSectionState';
 import { AccordionSection, FieldRow, PopupValueEditor, colors } from '../ui';
 import { NativeIcon } from '../../../native/NativeIcons';
+import { readLatestDiaryWeight } from '../profile-completeness';
+
+const DIARY_GOALS_KEY = 'he_diary_goals';
+
+/** Целевой вес из дневника веса (`he_diary_goals.weightKg`) — лёгкое чтение. */
+function readDiaryWeightGoal(): number | undefined {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DIARY_GOALS_KEY) || '{}') as { weightKg?: unknown } | null;
+    const w = Number(raw?.weightKg);
+    return Number.isFinite(w) && w > 0 ? w : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Зеркалит целевой вес в `he_diary_goals.weightKg`, сохраняя остальные ключи. */
+function writeDiaryWeightGoal(weight: number | undefined): void {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DIARY_GOALS_KEY) || '{}');
+    const current = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const next: Record<string, unknown> = { ...current };
+    const w = typeof weight === 'number' ? weight : Number(weight);
+    if (Number.isFinite(w) && w > 0) next.weightKg = w;
+    else delete next.weightKg;
+    localStorage.setItem(DIARY_GOALS_KEY, JSON.stringify(next));
+  } catch {
+    /* хранилище необязательно */
+  }
+}
 
 const PRIMARY_GOALS = [
   { id: 'bulk', label: 'Набор массы' },
@@ -49,11 +78,33 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
   // Тот же честный источник, что и в «1.1 Личные данные»: на чистой установке
   // не показываем демо-вес 70 кг как текущий (seed тренера при этом виден).
   const [personal] = useSectionState('personal');
+  // Свежий вес из дневника важнее устаревшего personal.weight; цель зеркалится
+  // с he_diary_goals.weightKg, если в профиле ещё не задана.
+  const [diaryWeight, setDiaryWeight] = useState<number | null>(() => readLatestDiaryWeight());
+  const [diaryWeightGoal, setDiaryWeightGoal] = useState<number | undefined>(() => readDiaryWeightGoal());
+  useEffect(() => {
+    const refresh = () => {
+      setDiaryWeight(readLatestDiaryWeight());
+      setDiaryWeightGoal(readDiaryWeightGoal());
+    };
+    window.addEventListener('storage', refresh);
+    window.addEventListener('focus', refresh);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') refresh();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('storage', refresh);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
-  const delta =
-    goals.targetWeight && personal.weight && personal.weight > 0
-      ? Math.round((goals.targetWeight - personal.weight) * 10) / 10
-      : null;
+  const currentWeight =
+    diaryWeight && diaryWeight > 0 ? diaryWeight : personal.weight && personal.weight > 0 ? personal.weight : undefined;
+  const targetWeight = goals.targetWeight ?? diaryWeightGoal;
+
+  const delta = targetWeight && currentWeight ? Math.round((targetWeight - currentWeight) * 10) / 10 : null;
 
   return (
     <AccordionSection
@@ -109,13 +160,20 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
         />
         <PopupValueEditor
           label="Целевой вес"
-          value={goals.targetWeight}
+          value={targetWeight}
           unit="кг"
           type="number"
           min={30}
           max={250}
           step={0.5}
-          onChange={(v) => updateGoals({ targetWeight: v })}
+          onChange={(v) => {
+            const next = typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+            // Синхронизируем локальное состояние с записью/очисткой: иначе после
+            // очистки targetWeight ?? diaryWeightGoal вернёт старое значение.
+            setDiaryWeightGoal(next);
+            updateGoals({ targetWeight: next });
+            writeDiaryWeightGoal(next);
+          }}
           placeholder="—"
         />
         <PopupValueEditor
@@ -209,7 +267,7 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              Текущий вес: {personal.weight} кг → цель: {goals.targetWeight} кг
+              Текущий вес: {currentWeight} кг → цель: {targetWeight} кг
             </div>
           </div>
         </div>

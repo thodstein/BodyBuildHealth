@@ -31,7 +31,8 @@ export function readJSONSafe<T>(key: string, fallback: T): T {
 /**
  * Безопасная запись массива записей: валидные элементы, кап N новейших по дате
  * (устойчив к любому порядку входа — как ASC от quick-add, так и DESC от страниц).
- * Возвращает true при успехе, false при quota-ошибке.
+ * Возвращает true при успехе, false при quota-ошибке. При ошибке прежнее значение
+ * в localStorage не трогается: никакого «тихого» усечения до 90 записей нет.
  */
 export function saveDiaryEntries<T>(key: string, entries: T[], cap = DEFAULT_DIARY_CAP): boolean {
   try {
@@ -40,14 +41,7 @@ export function saveDiaryEntries<T>(key: string, entries: T[], cap = DEFAULT_DIA
     localStorage.setItem(key, JSON.stringify(trimmed));
     return true;
   } catch {
-    try {
-      // Quota: жёсткий кап по дате — только элементы с корректной датой.
-      const hardCut = capEntriesByDate(Array.isArray(entries) ? entries : [], 90);
-      localStorage.setItem(key, JSON.stringify(hardCut));
-      return true;
-    } catch {
-      return false;
-    }
+    return false;
   }
 }
 

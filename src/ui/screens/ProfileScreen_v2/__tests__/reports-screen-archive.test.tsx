@@ -9,18 +9,23 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
-import { ReportsScreen } from '../../ReportsScreen';
+import { ReportsScreen, buildReportTSV } from '../../ReportsScreen';
 import { ProfileReportsTab } from '../ProfileReportsTab';
 import { localIsoDate } from '../../../../core/local-date';
 
-const { generateMock, copyMock, printMock } = vi.hoisted(() => ({
+const { generateMock, copyMock, printMock, compressMock } = vi.hoisted(() => ({
   generateMock: vi.fn(),
   copyMock: vi.fn(),
   printMock: vi.fn(),
+  compressMock: vi.fn(),
 }));
 
 vi.mock('../../../../engines/comprehensive-report.engine', () => ({
   generateComprehensiveReport: generateMock,
+}));
+
+vi.mock('../../../../engines/note-media.engine', () => ({
+  compressPhotoDataUrl: compressMock,
 }));
 
 vi.mock('../../../../core/apk-share', () => ({
@@ -96,9 +101,11 @@ beforeEach(() => {
   generateMock.mockReset();
   copyMock.mockReset();
   printMock.mockReset();
+  compressMock.mockReset();
   generateMock.mockImplementation(async (input: { type: 'weekly' | 'monthly' }) => makeReport(input.type));
   copyMock.mockResolvedValue('copied');
   printMock.mockResolvedValue('saved');
+  compressMock.mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -124,8 +131,10 @@ describe('ReportsScreen — архив he_profile_reports', () => {
     cleanup();
 
     render(<ProfileReportsTab initialView="archive" />);
-    const row = screen.getByRole('listitem', { name: /Открыть архив: Комплексный отчёт/ });
+    expect(screen.getByRole('list')).toBeTruthy();
+    const row = screen.getByRole('button', { name: /Открыть архив: Комплексный отчёт/ });
     expect(row.textContent).toContain('07.08.2026');
+    expect(row.closest('li')).not.toBeNull();
   });
 
   it('сохранённые заметки не затираются генерацией, попадают в снимок и обновляют его при правке', async () => {
@@ -231,6 +240,57 @@ describe('ReportsScreen — ошибки, фото и снимок', () => {
     expect(decoded).toEqual(['one', 'two', 'three', 'four']);
   });
 
+  it('загруженное фото сжимается перед сохранением в localStorage', async () => {
+    compressMock.mockResolvedValueOnce('data:image/jpeg;base64,Y29tcHJlc3NlZA==');
+    render(<ReportsScreen />);
+    await screen.findByRole('button', { name: /PDF/ });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(['raw-image'], '1.png', { type: 'image/png' });
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    fireEvent.change(input);
+    await waitFor(() => {
+      expect(JSON.parse(localStorage.getItem('he_progress_photos') || '[]')).toHaveLength(1);
+    });
+    const saved = JSON.parse(localStorage.getItem('he_progress_photos') || '[]') as Array<{ dataUrl: string }>;
+    expect(saved[0].dataUrl).toBe('data:image/jpeg;base64,Y29tcHJlc3NlZA==');
+    expect(compressMock).toHaveBeenCalledTimes(1);
+    expect(String(compressMock.mock.calls[0][0])).toMatch(/^data:image\/png;base64,/);
+  });
+
+  it('переполнение квоты при сохранении фото показывает честную ошибку и не меняет список', async () => {
+    render(<ReportsScreen />);
+    await screen.findByRole('button', { name: /PDF/ });
+    const originalSetItem = localStorage.setItem.bind(localStorage);
+    const setSpy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'he_progress_photos') throw new Error('QuotaExceededError');
+      originalSetItem(key, value);
+    });
+    try {
+      const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+      const file = new File(['one'], '1.png', { type: 'image/png' });
+      Object.defineProperty(input, 'files', { value: [file], configurable: true });
+      fireEvent.change(input);
+      await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Не удалось сохранить фото'));
+      expect(localStorage.getItem('he_progress_photos')).toBeNull();
+      expect(screen.getByText(/Нет фото/)).toBeTruthy();
+    } finally {
+      setSpy.mockRestore();
+    }
+  });
+
+  it('кнопка загрузки фото доступна с клавиатуры и открывает скрытый file-input', async () => {
+    render(<ReportsScreen />);
+    await screen.findByRole('button', { name: /PDF/ });
+    const uploadBtn = screen.getByRole('button', { name: /Загрузить фото/ });
+    expect(uploadBtn.tagName).toBe('BUTTON');
+    expect(uploadBtn.style.minHeight).toBe('44px');
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const clickSpy = vi.spyOn(input, 'click').mockImplementation(() => {});
+    fireEvent.click(uploadBtn);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    clickSpy.mockRestore();
+  });
+
   it('в архив пишется текстовый снимок без base64-фото и с ограничением размера', async () => {
     generateMock.mockImplementationOnce(async () => ({
       ...makeReport('weekly'),
@@ -256,7 +316,7 @@ describe('ReportsScreen — ошибки, фото и снимок', () => {
     cleanup();
 
     render(<ProfileReportsTab initialView="archive" />);
-    const row = screen.getByRole('listitem', { name: /Открыть архив: Комплексный отчёт/ });
+    const row = screen.getByRole('button', { name: /Открыть архив: Комплексный отчёт/ });
     expect(row.textContent).toContain('снимок');
     fireEvent.click(row);
     const dialog = screen.getByRole('dialog', { name: 'Комплексный отчёт' });
@@ -287,31 +347,45 @@ describe('ReportsScreen — ошибки, фото и снимок', () => {
 });
 
 describe('ReportsScreen — APK-safe выдача', () => {
-  it('Excel/PDF идут через apk-share, показывают статус; кнопки 44px', async () => {
+  it('TSV/HTML идут через apk-share, честные подписи и статусы; кнопки 44px', async () => {
     render(<ReportsScreen />);
-    const excelBtn = await screen.findByRole('button', { name: /Excel/ });
-    const pdfBtn = screen.getByRole('button', { name: /PDF/ });
-    expect(excelBtn.style.minHeight).toBe('44px');
-    expect(pdfBtn.style.minHeight).toBe('44px');
+    const tsvBtn = await screen.findByRole('button', { name: /Копировать TSV \(Excel\)/ });
+    const printBtn = screen.getByRole('button', { name: /Печать \/ HTML \(PDF через печать\)/ });
+    expect(tsvBtn.textContent).toBe('📋 Копировать TSV (Excel)');
+    expect(printBtn.textContent).toBe('🖨 Печать / HTML (PDF через печать)');
+    expect(tsvBtn.style.minHeight).toBe('44px');
+    expect(printBtn.style.minHeight).toBe('44px');
     expect(screen.getByRole('button', { name: '7д' }).style.minHeight).toBe('44px');
     expect(screen.getByRole('button', { name: '30д' }).style.minHeight).toBe('44px');
 
-    fireEvent.click(excelBtn);
+    fireEvent.click(tsvBtn);
     await waitFor(() => expect(copyMock).toHaveBeenCalledTimes(1));
     const [tsv, title] = copyMock.mock.calls[0];
     expect(tsv).toContain('Секция\tМетрика');
     expect(tsv).toContain('Вес');
     expect(title).toBe('Комплексный отчёт');
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Скопировано'));
+    expect(screen.getByRole('status').textContent).toContain('TSV для Excel');
+    expect(screen.getByRole('status').textContent).toContain(`health-report-weekly-${localIsoDate()}.tsv`);
     expect(screen.getByRole('button', { name: /Скопировано/ })).toBeTruthy();
 
-    fireEvent.click(pdfBtn);
+    fireEvent.click(printBtn);
     await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
     const [html, filename, fallback] = printMock.mock.calls[0];
     expect(html).toContain('<!DOCTYPE html>');
     expect(filename).toBe(`health-report-weekly-${localIsoDate()}.html`);
     expect(String(fallback)).toContain('Вес');
-    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Сохранено'));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('HTML готов к печати'));
+  });
+
+  it('ошибка печати/сохранения HTML показывается честно', async () => {
+    printMock.mockResolvedValueOnce('failed');
+    render(<ReportsScreen />);
+    const printBtn = await screen.findByRole('button', { name: /Печать \/ HTML/ });
+    fireEvent.click(printBtn);
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toContain('Не удалось открыть печать или сохранить HTML'),
+    );
   });
 
   it('исходник не использует iframe-печать и navigator.clipboard', () => {
@@ -320,5 +394,21 @@ describe('ReportsScreen — APK-safe выдача', () => {
     expect(src).not.toContain("createElement('iframe')");
     expect(src).toContain('copyOrShareText');
     expect(src).toContain('printHtmlApk');
+  });
+});
+
+describe('buildReportTSV — экранирование', () => {
+  it('экранирует табы, переводы строк и кавычки в текстовых полях', () => {
+    const report = makeReport();
+    report.sections[0].title = 'Вес\tутро';
+    report.sections[0].metrics[0].label = 'Вес\t"утро"\nвес';
+    report.recommendations[0].section = 'Вес "утро"';
+    report.recommendations[0].text = 'Строка "1"\tи\nстрока 2';
+    const tsv = buildReportTSV(report as never);
+    expect(tsv.split('\n')[0]).toBe('Секция\tМетрика\tЕд.\tНачало\tТекущее\tΔ\tΔ%\tСтатус');
+    expect(tsv).toContain('"Вес\tутро"\t"Вес\t""утро""\nвес"\tкг\t80\t79');
+    expect(tsv).toContain('"Строка ""1""\tи\nстрока 2"');
+    // Простые значения остаются без лишних кавычек.
+    expect(tsv).toContain('ЛПНП\tраз в 3 мес\t< 3.0');
   });
 });

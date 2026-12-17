@@ -1,4 +1,6 @@
 const STORAGE_KEY = 'he_bp_diary';
+/** Максимум записей АД в localStorage (новейшие по timestamp). */
+export const BP_DIARY_CAP = 1000;
 
 /** Локальная дата YYYY-MM-DD (в записях используется локальная, не UTC). */
 function localIso(date: Date): string {
@@ -24,13 +26,23 @@ export interface BPEntry {
 }
 
 export const BP_SYMPTOMS = [
-  'Головная боль', 'Головокружение', 'Шум в ушах',
-  'Боль в груди', 'Одышка', 'Тошнота', 'Мелькание мушек',
-  'Слабость', 'Отёки', 'Потливость', 'Учащённое сердцебиение',
-  'Нарушение зрения', 'Боль в спине', 'Чувство тревоги',
+  'Головная боль',
+  'Головокружение',
+  'Шум в ушах',
+  'Боль в груди',
+  'Одышка',
+  'Тошнота',
+  'Мелькание мушек',
+  'Слабость',
+  'Отёки',
+  'Потливость',
+  'Учащённое сердцебиение',
+  'Нарушение зрения',
+  'Боль в спине',
+  'Чувство тревоги',
 ] as const;
 
-export type BPSymptom = typeof BP_SYMPTOMS[number];
+export type BPSymptom = (typeof BP_SYMPTOMS)[number];
 
 export function generateEntryId(): string {
   return `bp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -44,15 +56,21 @@ export function sortEntriesByTimestamp(entries: BPEntry[]): BPEntry[] {
   });
 }
 
-export interface BPValidationError { field: string; message: string; }
+export interface BPValidationError {
+  field: string;
+  message: string;
+}
 
 export function validateBpEntry(s: number, d: number, p: number, date: string): BPValidationError[] {
   const errors: BPValidationError[] = [];
   if (!date) errors.push({ field: 'date', message: 'Дата обязательна' });
-  if (!Number.isFinite(s) || s < 50 || s > 250) errors.push({ field: 'systolic', message: 'Систола: 50–250 мм рт.ст.' });
-  if (!Number.isFinite(d) || d < 30 || d > 180) errors.push({ field: 'diastolic', message: 'Диастола: 30–180 мм рт.ст.' });
+  if (!Number.isFinite(s) || s < 50 || s > 250)
+    errors.push({ field: 'systolic', message: 'Систола: 50–250 мм рт.ст.' });
+  if (!Number.isFinite(d) || d < 30 || d > 180)
+    errors.push({ field: 'diastolic', message: 'Диастола: 30–180 мм рт.ст.' });
   if (!Number.isFinite(p) || p < 20 || p > 250) errors.push({ field: 'pulse', message: 'Пульс: 20–250 уд/мин' });
-  if (Number.isFinite(s) && Number.isFinite(d) && d >= s) errors.push({ field: 'diastolic', message: 'Диастола должна быть меньше систолы' });
+  if (Number.isFinite(s) && Number.isFinite(d) && d >= s)
+    errors.push({ field: 'diastolic', message: 'Диастола должна быть меньше систолы' });
   return errors;
 }
 
@@ -76,7 +94,7 @@ export function calcPulsePressure(systolic: number, diastolic: number): number {
 
 export function calcBPLoad(entries: BPEntry[]): number {
   if (!entries.length) return 0;
-  return Math.round(entries.filter(e => e.systolic > 130 || e.diastolic > 80).length / entries.length * 100);
+  return Math.round((entries.filter((e) => e.systolic > 130 || e.diastolic > 80).length / entries.length) * 100);
 }
 
 export function calcVariability(entries: BPEntry[]): { sysSD: number; diaSD: number } {
@@ -85,11 +103,17 @@ export function calcVariability(entries: BPEntry[]): { sysSD: number; diaSD: num
     const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
     return Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length);
   };
-  return { sysSD: sd(entries.map(e => e.systolic)), diaSD: sd(entries.map(e => e.diastolic)) };
+  return { sysSD: sd(entries.map((e) => e.systolic)), diaSD: sd(entries.map((e) => e.diastolic)) };
 }
 
 export function getBpClassificationLabel(value: BPClassification): string {
-  return { normal: 'Норма', elevated: 'Повышенное', stage1: 'Гипертензия 1 ст.', stage2: 'Гипертензия 2 ст.', crisis: 'Кризис' }[value];
+  return {
+    normal: 'Норма',
+    elevated: 'Повышенное',
+    stage1: 'Гипертензия 1 ст.',
+    stage2: 'Гипертензия 2 ст.',
+    crisis: 'Кризис',
+  }[value];
 }
 
 export function getBpClassificationColor(value: BPClassification): string {
@@ -99,18 +123,24 @@ export function getBpClassificationColor(value: BPClassification): string {
 export function normalizeBpEntry(raw: Partial<BPEntry>): BPEntry {
   const date = raw.date || '';
   return {
-    id: raw.id || generateEntryId(), date,
+    id: raw.id || generateEntryId(),
+    date,
     timestamp: raw.timestamp ?? (Date.parse(date) || Date.now()),
-    systolic: Number(raw.systolic) || 0, diastolic: Number(raw.diastolic) || 0,
-    hr: Number(raw.hr ?? (raw as any).pulse) || 0, notes: raw.notes,
-    timeOfDay: raw.timeOfDay, position: raw.position, arm: raw.arm,
-    symptoms: Array.isArray(raw.symptoms) ? raw.symptoms : [], medicationTaken: raw.medicationTaken,
+    systolic: Number(raw.systolic) || 0,
+    diastolic: Number(raw.diastolic) || 0,
+    hr: Number(raw.hr ?? (raw as any).pulse) || 0,
+    notes: raw.notes,
+    timeOfDay: raw.timeOfDay,
+    position: raw.position,
+    arm: raw.arm,
+    symptoms: Array.isArray(raw.symptoms) ? raw.symptoms : [],
+    medicationTaken: raw.medicationTaken,
   };
 }
 
 export function checkOrthostatic(entries: BPEntry[]) {
-  const sitting = entries.find(e => e.position === 'sitting');
-  const standing = entries.find(e => e.position === 'standing');
+  const sitting = entries.find((e) => e.position === 'sitting');
+  const standing = entries.find((e) => e.position === 'standing');
   if (!sitting || !standing) return { detected: false, dropS: 0, dropD: 0 };
   const dropS = sitting.systolic - standing.systolic;
   const dropD = sitting.diastolic - standing.diastolic;
@@ -125,22 +155,36 @@ const average = (entries: BPEntry[]) => ({
 });
 
 export function compareMedsVsNoMeds(entries: BPEntry[]) {
-  const onMeds = average(entries.filter(e => e.medicationTaken));
-  const offMeds = average(entries.filter(e => e.medicationTaken === false));
+  const onMeds = average(entries.filter((e) => e.medicationTaken));
+  const offMeds = average(entries.filter((e) => e.medicationTaken === false));
   return { onMeds, offMeds, diffS: offMeds.avgS - onMeds.avgS, diffD: offMeds.avgD - onMeds.avgD };
 }
 
 export function getCircadianPattern(entries: BPEntry[]) {
-  const groups = (['morning', 'afternoon', 'evening', 'night'] as const).reduce((out, key) => { out[key] = average(entries.filter(e => e.timeOfDay === key)); return out; }, {} as Record<'morning' | 'afternoon' | 'evening' | 'night', ReturnType<typeof average>>);
+  const groups = (['morning', 'afternoon', 'evening', 'night'] as const).reduce(
+    (out, key) => {
+      out[key] = average(entries.filter((e) => e.timeOfDay === key));
+      return out;
+    },
+    {} as Record<'morning' | 'afternoon' | 'evening' | 'night', ReturnType<typeof average>>,
+  );
   const morning = groups.morning.avgS;
   const night = groups.night.avgS;
   return { ...groups, isNonDipper: morning > 0 && night > 0 && (morning - night) / morning < 0.1 };
 }
 
-export function calculateGoalAchievement(entries: BPEntry[], goals: { systolicTarget: number; diastolicTarget: number; hrTarget: number }) {
+export function calculateGoalAchievement(
+  entries: BPEntry[],
+  goals: { systolicTarget: number; diastolicTarget: number; hrTarget: number },
+) {
   if (!entries.length) return { totalReadings: 0, systolicAchieved: 0, diastolicAchieved: 0, hrAchieved: 0 };
-  const pct = (count: number) => Math.round(count / entries.length * 100);
-  return { totalReadings: entries.length, systolicAchieved: pct(entries.filter(e => e.systolic <= goals.systolicTarget).length), diastolicAchieved: pct(entries.filter(e => e.diastolic <= goals.diastolicTarget).length), hrAchieved: pct(entries.filter(e => e.hr <= goals.hrTarget).length) };
+  const pct = (count: number) => Math.round((count / entries.length) * 100);
+  return {
+    totalReadings: entries.length,
+    systolicAchieved: pct(entries.filter((e) => e.systolic <= goals.systolicTarget).length),
+    diastolicAchieved: pct(entries.filter((e) => e.diastolic <= goals.diastolicTarget).length),
+    hrAchieved: pct(entries.filter((e) => e.hr <= goals.hrTarget).length),
+  };
 }
 
 export function getDefaultGoals(classification: BPClassification) {
@@ -150,62 +194,107 @@ export function getDefaultGoals(classification: BPClassification) {
 
 function correlate(a: number[], b: number[]) {
   if (a.length < 2 || a.length !== b.length) return null;
-  const ma = a.reduce((s, x) => s + x, 0) / a.length, mb = b.reduce((s, x) => s + x, 0) / b.length;
+  const ma = a.reduce((s, x) => s + x, 0) / a.length,
+    mb = b.reduce((s, x) => s + x, 0) / b.length;
   const numerator = a.reduce((s, x, i) => s + (x - ma) * (b[i] - mb), 0);
   const denominator = Math.sqrt(a.reduce((s, x) => s + (x - ma) ** 2, 0) * b.reduce((s, x) => s + (x - mb) ** 2, 0));
   return denominator ? numerator / denominator : 0;
 }
 
 export function calculateWeightCorrelation(entries: BPEntry[], weights: { date: string; weight: number }[]) {
-  const map = new Map(weights.map(x => [x.date, x.weight])); const pairs = entries.filter(e => map.has(e.date));
-  const r = correlate(pairs.map(e => e.systolic), pairs.map(e => map.get(e.date)!));
+  const map = new Map(weights.map((x) => [x.date, x.weight]));
+  const pairs = entries.filter((e) => map.has(e.date));
+  const r = correlate(
+    pairs.map((e) => e.systolic),
+    pairs.map((e) => map.get(e.date)!),
+  );
   return r === null || pairs.length < 2 ? null : { r, n: pairs.length, positive: r > 0 };
 }
 
 export function calculateSleepCorrelation(entries: BPEntry[], sleep: { date: string; quality: number }[]) {
-  const map = new Map(sleep.map(x => [x.date, x.quality])); const pairs = entries.filter(e => map.has(e.date));
-  const r = correlate(pairs.map(e => e.systolic), pairs.map(e => map.get(e.date)!));
+  const map = new Map(sleep.map((x) => [x.date, x.quality]));
+  const pairs = entries.filter((e) => map.has(e.date));
+  const r = correlate(
+    pairs.map((e) => e.systolic),
+    pairs.map((e) => map.get(e.date)!),
+  );
   return r === null || pairs.length < 2 ? null : { r, n: pairs.length, positive: r > 0 };
 }
 
 export async function exportBPData(): Promise<string> {
-  return JSON.stringify({ version: '1.0', exportDate: new Date().toISOString(), entryCount: getBpEntries().length, entries: getBpEntries() });
+  return JSON.stringify({
+    version: '1.0',
+    exportDate: new Date().toISOString(),
+    entryCount: getBpEntries().length,
+    entries: getBpEntries(),
+  });
 }
 
-export async function importBPData(json: string): Promise<{ success: boolean; message: string; importedCount?: number }> {
-  try { const parsed = JSON.parse(json); if (!Array.isArray(parsed.entries)) return { success: false, message: 'отсутствует массив entries' }; const entries = parsed.entries.map(normalizeBpEntry); localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); return { success: true, message: 'Импорт выполнен', importedCount: entries.length }; } catch { return { success: false, message: 'Ошибка при разборе JSON' }; }
+export async function importBPData(
+  json: string,
+): Promise<{ success: boolean; message: string; importedCount?: number }> {
+  let parsed: any;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return { success: false, message: 'Ошибка при разборе JSON' };
+  }
+  if (!parsed || !Array.isArray(parsed.entries)) return { success: false, message: 'отсутствует массив entries' };
+  const saved = commitBpEntriesChecked(parsed.entries as BPEntry[]);
+  if (!saved) return { success: false, message: 'Не удалось сохранить данные (хранилище переполнено)' };
+  return { success: true, message: 'Импорт выполнен', importedCount: saved.length };
 }
 
 export function getBpEntries(): BPEntry[] {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
     if (!Array.isArray(raw)) return [];
-    const list = raw.map(normalizeBpEntry).filter(e => Number.isFinite(e.systolic) && Number.isFinite(e.diastolic) && Number.isFinite(e.hr));
+    const list = raw
+      .map(normalizeBpEntry)
+      .filter((e) => Number.isFinite(e.systolic) && Number.isFinite(e.diastolic) && Number.isFinite(e.hr));
     return sortEntriesByTimestamp(list);
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }
 
-export function saveBpEntry(entry: BPEntry): void {
+export function saveBpEntry(entry: BPEntry): boolean {
   const entries = getBpEntries();
   const normalized = normalizeBpEntry(entry);
   entries.push(normalized);
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sortEntriesByTimestamp(entries).slice(0, 1000))); } catch {}
+  return commitBpEntriesChecked(entries) !== null;
+}
+
+/** Честная запись АД: ordered-массив только после подтверждённой записи; иначе null (старые данные целы). */
+export function commitBpEntriesChecked(entries: BPEntry[]): BPEntry[] | null {
+  try {
+    const normalized = (Array.isArray(entries) ? entries : [])
+      .filter((e): e is BPEntry => !!e && typeof e === 'object')
+      .map(normalizeBpEntry);
+    const ordered = sortEntriesByTimestamp(normalized).slice(0, BP_DIARY_CAP);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(ordered));
+    return ordered;
+  } catch {
+    return null;
+  }
 }
 
 export function commitBpEntries(entries: BPEntry[]): BPEntry[] {
   const normalized = entries.map(normalizeBpEntry);
-  const ordered = sortEntriesByTimestamp(normalized).slice(0, 1000);
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(ordered)); } catch {}
+  const ordered = sortEntriesByTimestamp(normalized).slice(0, BP_DIARY_CAP);
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(ordered));
+  } catch {}
   return ordered;
 }
 
-export function updateBpEntry(entry: BPEntry): void {
+export function updateBpEntry(entry: BPEntry): boolean {
   const normalized = normalizeBpEntry(entry);
-  commitBpEntries(getBpEntries().map(x => x.id === normalized.id ? normalized : x));
+  return commitBpEntriesChecked(getBpEntries().map((x) => (x.id === normalized.id ? normalized : x))) !== null;
 }
 
-export function deleteBpEntry(id: string): void {
-  commitBpEntries(getBpEntries().filter(x => x.id !== id));
+export function deleteBpEntry(id: string): boolean {
+  return commitBpEntriesChecked(getBpEntries().filter((x) => x.id !== id)) !== null;
 }
 
 export function getLatestBp(): { systolic: number; diastolic: number; hr: number } | null {
@@ -223,7 +312,7 @@ export function getAvgBp(days: number = 7): { systolic: number; diastolic: numbe
   cutoffDate.setHours(0, 0, 0, 0);
   cutoffDate.setDate(cutoffDate.getDate() - (days - 1));
   const cutoff = localIso(cutoffDate);
-  const recent = entries.filter(e => e.date >= cutoff);
+  const recent = entries.filter((e) => e.date >= cutoff);
   if (recent.length === 0) return null;
   return {
     systolic: Math.round(recent.reduce((s, e) => s + e.systolic, 0) / recent.length),
@@ -260,13 +349,21 @@ export function getPulseDaypartAverages(entries: BPEntry[], days = 7): PulseDayp
     return Math.round(vals.reduce((s, v) => s + v, 0) / vals.length);
   };
   return {
-    morning: { avg: avg(inWindow.filter((e) => e.timeOfDay === 'morning')), count: inWindow.filter((e) => e.timeOfDay === 'morning').length },
-    evening: { avg: avg(inWindow.filter((e) => e.timeOfDay === 'evening')), count: inWindow.filter((e) => e.timeOfDay === 'evening').length },
+    morning: {
+      avg: avg(inWindow.filter((e) => e.timeOfDay === 'morning')),
+      count: inWindow.filter((e) => e.timeOfDay === 'morning').length,
+    },
+    evening: {
+      avg: avg(inWindow.filter((e) => e.timeOfDay === 'evening')),
+      count: inWindow.filter((e) => e.timeOfDay === 'evening').length,
+    },
   };
 }
 
 /** Тренд утреннего пульса: последние 7 дней vs предыдущие 7 (только утренние замеры). */
-export function getPulseTrend(entries: BPEntry[]): { direction: 'up' | 'down' | 'stable'; delta: number | null } | null {
+export function getPulseTrend(
+  entries: BPEntry[],
+): { direction: 'up' | 'down' | 'stable'; delta: number | null } | null {
   const mornings = entries
     .filter((e) => e.timeOfDay === 'morning' && (Number(e.hr) || 0) > 0)
     .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
@@ -332,12 +429,12 @@ export interface HomeBPDay {
 export interface HomeBPAdherence {
   daysWindow: number;
   days: HomeBPDay[];
-  completeDays: number;      // дни с утренним И вечерним замером
+  completeDays: number; // дни с утренним И вечерним замером
   morningOnlyDays: number;
   eveningOnlyDays: number;
   anyDays: number;
-  completenessPct: number;   // доля дней с полной парой замеров
-  homeMeanS: number;         // среднее АД по ВСЕМ замерам окна
+  completenessPct: number; // доля дней с полной парой замеров
+  homeMeanS: number; // среднее АД по ВСЕМ замерам окна
   homeMeanD: number;
   homeMeanHr: number;
 }
@@ -371,7 +468,10 @@ export function getHomeBPAdherence(entries: BPEntry[], daysWindow = 7): HomeBPAd
     const morning = list.find((e) => e.timeOfDay === 'morning') || null;
     const evening = list.find((e) => e.timeOfDay === 'evening') || null;
     days.push({
-      date: iso, morning, evening, readings: list,
+      date: iso,
+      morning,
+      evening,
+      readings: list,
       dailyAvgS: list.length ? Math.round(list.reduce((a, b) => a + b.systolic, 0) / list.length) : 0,
       dailyAvgD: list.length ? Math.round(list.reduce((a, b) => a + b.diastolic, 0) / list.length) : 0,
     });
@@ -387,10 +487,16 @@ export function getHomeBPAdherence(entries: BPEntry[], daysWindow = 7): HomeBPAd
     allReadings.length ? Math.round(allReadings.reduce((a, b) => a + Number(b[k] || 0), 0) / allReadings.length) : 0;
 
   return {
-    daysWindow, days,
-    completeDays, morningOnlyDays, eveningOnlyDays, anyDays,
+    daysWindow,
+    days,
+    completeDays,
+    morningOnlyDays,
+    eveningOnlyDays,
+    anyDays,
     completenessPct: Math.round((completeDays / daysWindow) * 100),
-    homeMeanS: mean('systolic'), homeMeanD: mean('diastolic'), homeMeanHr: mean('hr'),
+    homeMeanS: mean('systolic'),
+    homeMeanD: mean('diastolic'),
+    homeMeanHr: mean('hr'),
   };
 }
 
@@ -408,8 +514,12 @@ export function classifyHomeBP(systolic: number, diastolic: number): BPClassific
 export type MorningEveningPattern = 'morning_surge' | 'evening_higher' | 'similar' | 'insufficient';
 
 export interface MorningEveningComparison {
-  morningS: number; morningD: number; morningCount: number;
-  eveningS: number; eveningD: number; eveningCount: number;
+  morningS: number;
+  morningD: number;
+  morningCount: number;
+  eveningS: number;
+  eveningD: number;
+  eveningCount: number;
   diffS: number;
   pattern: MorningEveningPattern;
 }
@@ -422,17 +532,36 @@ export function getMorningEveningComparison(entries: BPEntry[], days = 7): Morni
   const cutoff = localIso(cutoffDate);
   const morning = entries.filter((e) => e.date >= cutoff && e.timeOfDay === 'morning');
   const evening = entries.filter((e) => e.date >= cutoff && e.timeOfDay === 'evening');
-  const avg = (l: BPEntry[], k: 'systolic' | 'diastolic') => (l.length ? Math.round(l.reduce((a, b) => a + b[k], 0) / l.length) : 0);
+  const avg = (l: BPEntry[], k: 'systolic' | 'diastolic') =>
+    l.length ? Math.round(l.reduce((a, b) => a + b[k], 0) / l.length) : 0;
   const morningS = avg(morning, 'systolic');
   const morningD = avg(morning, 'diastolic');
   const eveningS = avg(evening, 'systolic');
   const eveningD = avg(evening, 'diastolic');
   const diffS = morningS - eveningS;
   if (!morning.length || !evening.length) {
-    return { morningS, morningD, morningCount: morning.length, eveningS, eveningD, eveningCount: evening.length, diffS, pattern: 'insufficient' };
+    return {
+      morningS,
+      morningD,
+      morningCount: morning.length,
+      eveningS,
+      eveningD,
+      eveningCount: evening.length,
+      diffS,
+      pattern: 'insufficient',
+    };
   }
   const pattern: MorningEveningPattern = diffS >= 10 ? 'morning_surge' : diffS <= -10 ? 'evening_higher' : 'similar';
-  return { morningS, morningD, morningCount: morning.length, eveningS, eveningD, eveningCount: evening.length, diffS, pattern };
+  return {
+    morningS,
+    morningD,
+    morningCount: morning.length,
+    eveningS,
+    eveningD,
+    eveningCount: evening.length,
+    diffS,
+    pattern,
+  };
 }
 
 function meanOver(entries: BPEntry[], days: number, k: 'systolic' | 'diastolic' | 'hr'): number {
@@ -491,11 +620,27 @@ export function estimateCardioRisk(
     if (active) points += w;
   };
 
-  add(`Среднее АД (7д): ${avgS}/${avgD}`, cls === 'stage1' || cls === 'stage2' || cls === 'crisis', 'цель < 130/80 мм рт.ст.', 2);
-  add(`Вариабельность (SD систолы ${variability.sysSD.toFixed(1)})`, variability.sysSD > 15 || variability.diaSD > 10, 'высокая вариабельность связана с риском событий', 1);
+  add(
+    `Среднее АД (7д): ${avgS}/${avgD}`,
+    cls === 'stage1' || cls === 'stage2' || cls === 'crisis',
+    'цель < 130/80 мм рт.ст.',
+    2,
+  );
+  add(
+    `Вариабельность (SD систолы ${variability.sysSD.toFixed(1)})`,
+    variability.sysSD > 15 || variability.diaSD > 10,
+    'высокая вариабельность связана с риском событий',
+    1,
+  );
   add(`BP Load ${load}%`, load > 50, 'больше половины измерений выше цели', 1);
   if (avgHr > 90) add(`ЧСС в покое ${avgHr}`, true, 'тахикардия покоя', 1);
-  if (age >= ageThreshold) add(`Возраст ${age} лет`, true, sex === 'female' ? 'возрастной фактор риска (♀ порог 65 лет)' : 'возрастной фактор риска', 1);
+  if (age >= ageThreshold)
+    add(
+      `Возраст ${age} лет`,
+      true,
+      sex === 'female' ? 'возрастной фактор риска (♀ порог 65 лет)' : 'возрастной фактор риска',
+      1,
+    );
   if (smoking) add('Курение', true, 'активное курение', 1);
 
   const level: CardioRiskProfile['level'] = points >= 4 ? 'high' : points >= 2 ? 'moderate' : 'low';

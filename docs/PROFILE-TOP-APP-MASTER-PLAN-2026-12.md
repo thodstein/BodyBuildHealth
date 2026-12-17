@@ -1,0 +1,119 @@
+# Профиль и контент профиля: мастер-план до топ-уровня (2026-12)
+
+Задача: максимально полный аудит блока «Профиль» (hero, вкладки Пользователь/Дневники/Отчёты/Настройки,
+самостоятельные экраны Календарь/Заметки/Журнал/Режим тренера, напоминания/синхронизация, офлайн/APK),
+полный план доработок существующего контента и новых фич, исполнение волнами с проверками.
+
+## 0. Внешние ориентиры (интернет)
+
+Websearch/DuckDuckGo в сессии не давали выдачи (сеть режет поиск), поэтому использованы прямые `webfetch`
+официальных страниц (2026-12-17) и ранее проверенные источники из `docs/PROFILE-PLANNERS-RESEARCH-2026-12.md`:
+
+| Продукт | Что берём как ориентир | Источник |
+| --- | --- | --- |
+| Hevy | лог тренировок, прошлые веса/повторы, RPE, заметки к упражнениям, таймер отдыха, графики прогресса, PR, 1ПМ, история упражнений, офлайн-тренировки, виджеты/WearOS, режим тренера, публичный API | https://www.hevyapp.com/ (webfetch 2026-12-17) |
+| TickTick | NLP/голосовой ввод, несколько напоминаний, повторения, календарь (год/месяц/неделя/agenda), канбан/таймлайн, привычки, Pomodoro, матрица Эйзенхауэра, статистика, виджеты, совместная работа | https://ticktick.com/about/features (webfetch 2026-12-17) |
+| Todoist | быстрый ввод, фильтры/метки/приоритеты, виды Сегодня/Предстоящее, календарь/канбан | docs/PROFILE-PLANNERS-RESEARCH-2026-12.md |
+| Notion Calendar | единый календарь, несколько календарей, командное меню/шорткаты, виджеты | docs/PROFILE-PLANNERS-RESEARCH-2026-12.md |
+| MacroFactor | адаптивный расход, трекинг питания/веса, рецепты, обновления дневника, связка тренировок и питания | docs/PROFILE-PLANNERS-RESEARCH-2026-12.md |
+
+Ограничение: это UX-бенчмарки, не медицинские утверждения; медицинские числа/дозы в этой волне не добавляются.
+
+## 1. Инвентаризация текущего контента (факты по коду)
+
+| Область | Что уже есть | Где |
+| --- | --- | --- |
+| Hero | обложка, аватар-инициалы, имя/пол/возраст/вес/%жира/цель/бейдж курса, undo, полоса 13 полей + ИМТ + жир, CTA «Дозаполнить» (только APK), 4 плитки 2×2, 6 быстрых переходов 3×2 с бейджами задач/заметок, статус облака | `ProfileHero.tsx` |
+| Экран профиля | 4 lazy-вкладки, subnav-пилюли, профильный ErrorBoundary, Android Back до hero, Ctrl+Z undo, deep-link `initialSubTab` (reports/archive/settings/notifications/дневники/старые coach\|notes\|planner\|log) | `ProfileScreen_v2.tsx` |
+| Пользователь (9 аккордеонов) | Personal (возраст/пол/кровь/рост/вес/%жира/антропометрия/хват-локти-мост, композиция), Health (хроника/SNP/кардио/неврология/ЖКТ/психология/ОДА с редактором травм/эпикриз/стоматология/токсины/аллергии), Diet (тип/авто-приёмы/готовка/аллергии/белок/клетчатка/омега-3/натрий/калий/алкоголь/гистамин), Lifestyle (сон/качество/пробуждения/хронотип/времена/стресс/усталость/активность/HRV/шаги/вода/женский цикл/курение), Pharma (фаза/дата/опыт/курсы/время с курса/тип цикла/ХГЧ/ИА), Goals (цель/цикл/срок/таргеты/ББ-категория/этап/шоу/прогресс), Training profile (цель/уровень/спорт/стаж/дни/минуты/восстановление/мотивация/DOMS/любимые), ПМ и workMax, слабые группы и оборудование | `ProfileUserTab.tsx`, `sections/*.tsx` |
+| Дневники | «Сегодня» 6/6, рутины утро/вечер с persist, стрики/темп целей, недельная гистограмма/корреляции/тренды, quick-jump, «Быстро добавить» 6, поиск, `DiaryCard`, экспорт JSON/HTML, импорт JSON, сброс с undo+фото, 7 quick-модалок, Snackbar undo | `ProfileDiariesTab.tsx`, `diary-ui.tsx`, `diary-modals.tsx`, `*-diary-modal.tsx` |
+| Полные дневники | Sleep (2147 стр.: статистика, регулярность, балл, графики, heatmap, корреляции, цели, таблица), Weight (2552 стр.: сводка, цель/pace/ETA, график, фото до/после, heatmap, визуалы, импорт CSV), BP (1954 стр.: алерты, статистика, графики, циркадный паттерн), Injection (2190 стр.: ротация, совместимость, расписание, матрица), Health (1986 стр.: 3D-карта боли, статистики, план, health score), Cardio (728 стр.: импорт TCX/GPX/FIT/ZIP, план vs факт, композиция) | `diaries/**` |
+| Отчёты | 3 подвкладки, 7 источников, архив с дедупом/снимками/превью/удалением/очисткой; комплексный отчёт 7д/30д, фото до 4, заметки, HTML-печать/TSV, повтор/ошибки | `ProfileReportsTab.tsx`, `ReportsScreen.tsx` |
+| Настройки | Уведомления (мастер/разрешение/параметры/тест), Системные (Monte Carlo, имя), Экспорт/Импорт (профиль/полный бэкап), Сброс (дневники/снимки/профиль), Телефон·APK (оформление/виджеты/биометрия/фичи/обновления), Синхронизация (код/привязка/ sync now/force push/отвязать) | `ProfileSettingsTab.tsx`, `RemindersCard.tsx`, `SyncLinkSection.tsx` |
+| Календарь | месяц-сетка, список/канбан/матрица, smart-lists, фильтры/теги/приоритеты, повторения, подзадачи, быстрый ввод на русском, 13 источников авто-событий, поиск по всем дням, undo | `ProfilePlannerTab.tsx`, `engines/coach/coach-planner.engine.ts`, `coach-agenda.engine.ts` |
+| Заметки | список/корзина, поиск/фильтры/сортировка, теги, чек-листы, сроки, приоритеты, вложения (IndexedDB+AES), голос/диктовка/озвучка, bulk-операции, шаринг, Android Back | `ProfileNotesTab.tsx`, `coach-notes.engine.ts` |
+| Журнал | выбор атлета, сводка, лучший подход, форма, редактирование/удаление, пагинация, пустые состояния | `ProfileAthleteLogTab.tsx`, `coach-athlete-log.engine.ts` |
+| Тренер | режим/направления, атлеты/поиск/инбокс/снапшоты, программы/назначения, неделя/напоминания, отчёт, PIN/биометрия/автоблок, инвайт устройства, аудит, «забыть всех», сироты | `ProfileCoachTab.tsx`, `Coach*.tsx`, `engines/coach/*` |
+| Напоминания/синк | мастер+параметры, локальные id 41000/42000/730000/8801/690000, web-таймеры, планирование заметок/задач, Kv-синк с поколениями | `core/notifications.ts`, `core/cloud-kv.ts`, `RemindersCard.tsx` |
+
+## 2. P0 — ломает доверие/данные/полируемость (делать первыми)
+
+1. **Мёртвый канал тостов.** `window.showToast` назначается только в `IndividualPlan/index.tsx:35`; в профиле/дневниках 29+ вызовов `window.showToast?.()` (`ProfileSettingsTab.tsx:74`, `ProfileDiariesTab.tsx:193,205,881-884,1043-1046,2265,2287,2336,2381`, `body-measurements-modal.tsx:139`, `SleepDiary.tsx:188,193`, `WeightDiary.tsx:527-1232`, `HealthDiary.tsx:744-1866`). Прод-канал — `toastStore` + `ToastContainer`. Тесты маскируют баг, подменяя `window.showToast`.
+   - Проверка: unit-тесты через `toastStore.subscribe`; `npm test -- src/ui/screens/ProfileScreen_v2`.
+2. **Порядок слоёв/перекрытия.** `.tabs` (`z-index:100`, `styles.css:1318-1333`) поверх всего в `main` (`zIndex:1`, `App.tsx:1061-1071`): футер `DiaryModalShell` (`diary-modals.tsx:934-940,1128-1184`), превью отчётов (`ProfileReportsTab.tsx:730-762`), viewer заметок (`ProfileNotesTab.tsx:3682-3698`), `CoachPinDialog` уходят под док. FAB (`z 1200`) перекрывает плитку hero «Уведомления», PVE-лист, футер дневников и viewer; `CoachCornerButton` (`z 1180`) — над модалками; Sync/EN (`App.tsx:1100-1120`) без правого отступа в web/TG-шапках и `ToolScreenShell`.
+   - Проверка: тест/наблюдение z-index, скрытие FAB на профиле/тул-экранах или портал оверлеев; `verify:apk-design`.
+3. **`RemindersCard` без стилей на web/TG** — вся вёрстка на `.native-feature-*` только под `html.app-native` (`styles-native.css:1751-1946`), секция «Уведомления» на web = голый список.
+   - Проверка: нейтральные стили/вёрстка в `RemindersCard` или `styles.css`; визуальный тест/классы.
+4. **Honest-бэкап и восстановление.** `importBackup` (`data-backup.ts:383-453`) не удаляет старые ключи/фото, не входящие в файл, глотает ошибки по ключам; `ProfileSettingsTab.tsx:214-236` обещает «заменит все данные» и показывает ✅ даже при частичном провале. `handleReset` (`ProfileSettingsTab.tsx:134-144`) обещает «все данные», но чистит только профиль+снимки.
+   - Проверка: тесты `data-backup*` (старые ключи/фото удалены; ошибка видна), UI-статус через `toastStore`.
+5. **Quota-обман в дневниках.** `SleepDiary.commit` (`SleepDiary.tsx:191-195,635-640`), `ProfileDiariesTab` onSave модалок (`2425-2605`) и импорт (`953-1014`) обновляют state/undo без проверки записи. Эталон — `WeightDiary.commit`.
+   - Проверка: тесты с quota-throw на модалках; состояние/undo не меняются при false.
+6. **Дубль-напоминания задач.** `CoachWeekView` ставит задачи через 730000+ (`he_coach_reminders`), `core/notifications` — независимо 690000+ (`he_notify_prefs_v1.tasks`); при обоих включённых — два уведомления на задачу.
+   - Проверка: тест «оба флага → один канал/диапазон id» (`notifications.test.ts`, `coach-week-view.test.tsx`).
+7. **Нативные `confirm()/alert()` в профиле** (Settings 16+, Diaries, Sleep/BP/Weight/Injection/Health) при наличии `ConfirmDialogProvider/useConfirmDialog` (CardioDiary — эталон).
+   - Проверка: grep hostile-контролов, тесты подтверждений.
+8. **Онлайн-офлайн обман воды**: FAB на web/TG пишет в `he_widget_fallback_queue`, которую web не вычитывает (`NativeFab.tsx:131-151`); либо реально читать на Главной, либо честное сообщение/локальный лог воды.
+9. **Навигация Профиля**: `PRIMARY_NAV` (7 табов) профиля не содержит, `nav-badges` считает мёртвый `profile:'!'`; `role-management` ведёт в profile при существующем `RoleManagementScreen`. Решить: видимая точка входа/бейдж или убрать мёртвый код.
+
+## 3. P1 — APK-качество, целостность, доступность
+
+10. Нативные `<select>`/checkbox/`<datalist>`: Planner (12), CoachTab (3+checkbox), CoachAssignmentsCard (2+checkbox), BP/Injection/Health/Weight, модалки (`diary-modals.tsx:784`, `bp-diary-modal:412`, `injection-diary-modal:392...`, `health-diary-modal:579`, `cardio-diary-modal:177`). Паттерны замены: `PopupValueEditor`, `useListboxNav`, чипы, `BoolChip`.
+11. Тач-таргеты <44: Planner (26–40px: `ProfilePlannerTab.tsx:1301-1374,1575,1621,1680,1701,2108-2117,2598,2824,2980,3017,3168,3182`), `diary-modals ScalePicker dense 40`, `health-diary-modal ScalePicker 32`, Sleep звёзды 22, clear-кнопки 30, photo-delete 40, injection chips, `KvSyncButton` 30, EN-кнопка 27, PVE clear 28–30, аудио 34, switch коуча 62×34, inbox-строки.
+12. Шрифт инпутов 13.5px inline против APK-правила 16px (iOS-зум): `ProfileNotesTab.tsx:209`, `ProfileAthleteLogTab.tsx:55`, planner `inputStyle`.
+13. Android Back для вложенных слоёв: внутренние формы/вьюеры BPDiary/Injection/Health/Sleep/Weight, отчёты/подтверждения/комментарии недели в CoachTab; web/PWA `history/popstate`; `DiaryModalShell` перезапуск эффекта из-за `onClose` в deps и сброс `body.overflow` в `''`.
+14. Вес/цели/вес hero: `personal.weight` vs последний вес `he_weight_log`; `goals.targetWeight` vs `he_diary_goals.weightKg`; «В профиль» без тоста; hero/BMI/цели не видят свежий вес дневника.
+15. Сбросы неполные/рассинхрон: `ProfileSettingsTab.handleClearDiaries` vs `ProfileDiariesTab` reset (нет `he_daily_metrics`, `he_progress_photos`, `he_comprehensive_report_notes`, `he_bp_alerts_dismissed`, `he_wd_*`); `he_cardio_sessions` режется до 500 молча.
+16. Экспорт/импорт дневников: нет confirm/merge-replace; экспорт без `he_daily_metrics`/архива/алертов/фото/заметок отчётов; импорт без проверки записи; «PDF» фактически `.html` (`ReportsScreen:539`, Diaries/Sleep/Weight/BP/Health/Cardio/CoachReport).
+17. `ProfileReportsTab`: `<button role="listitem">` (`461,691`), записи без снимка нельзя удалить, архив без поиска/фильтра/обновления по focus, localStorage читается на каждый рендер.
+18. `ReportsScreen`: «Excel» = TSV-буфер, фото прогресса сырой base64 без сжатия/квоты, UTC-дата через `toISOString`, фото-input под label без клавиатурного фокуса, нет произвольного периода/шаблонов.
+19. `SyncLinkSection`: «Отвязать» без подтверждения (токен стирается), статический `@supabase/supabase-js` в профильном чанке (есть REST-транспорт `cloud-kv`), статус/pending не в hero.
+20. A11y/семантика: поиск BP/Sleep без aria-label, file-input под label, вложенные кнопки в `DiaryCard role="button"`, ошибки без человеческого текста (`ProfileErrorBoundary`), focus-visible/outline:none, `aria-live` для синк-лейбла, Suspense без скелетона.
+21. Локализация EN: переключатель EN в App не влияет на профиль/экраны (хардкод RU, `ru-RU`), даты/числа вне `Intl`/канона.
+22. Ошибки/стейт: `ProfileAthleteLogTab` не перечитывает стор по storage/focus; `BPDiary` алерт «пропущено» на пустом дневнике; `ProfileDiariesTab` quick-jump `scrollIntoView` может не работать в APK; `CardioDiary` `window.scrollTo` внутри `.cardio-window`; `SleepDiary` режет историю 365 без архива; черновики sessionStorage с base64-фото до ~13 МБ.
+23. Тема/акценты: хардкод-тёмные поверхности/белый текст в профиле при APK light/TG-теме; raw `#34d399/#22c55e` мимо `--profile-accent`; `styles-native.css` дубли/конфликты padding 132/150, мёртвые селекторы; `tool-screen/pf-notes/pf-log/pf-planner/pf-coach` без CSS.
+24. Инпуты-даты/время свободным текстом: `UserLifestyle` bedtime/waketime/менструация, `UserPharma` дата старта, `UserGoals` дата шоу; аллергии/исключения в Health кодами через запятую; дубли `totalCycles`/`previousCycles`; мёртвые поля Diet (`excludedFoods/preferredFoods/tasteProfile/...`).
+25. Completeness дублируется (`ProfileHero` 13 полей vs `nav-badges`), CTA только APK (`home-profile-shop-native` фиксирует отсутствие — тест нужно обновить осознанно), `openUserSection` поллит DOM 8×180мс.
+26. Deep-link неполный (`profile-settings-export`, diary injection/cardio/health, archive), `role-management` орфан; `ProfileTrainingTab.tsx`, `useProfileAutoSave`, `SelectInput` мёртвые.
+27. Планировщик/Заметки/Тренер фичи: нет экспорта/импорта задач (ICS/JSON), заметок (JSON/MD), подписок журнала; `CoachReportSheet` только 7д/30д; `ProfileCoachTab` select/back.
+
+## 4. P2/P3 — продуктовые фичи и качество (роадмап)
+
+- **F1. «Сегодня» / чек-ин / серии / достижения** на готовом `profile-settings.engine` (`getTodayMetric`, `quickCheckin`, `getAllTimeStats`, `pushToProfileDiaries`, `weightTrend`, `goalProgress`, `weeksToGoal`) + стрики `diary-helpers.computeStreak/computePace`: карточка в hero/дневниках, дневной прогресс, достижения.
+- **F2. Completeness v2**: единый модуль проверок (больше полей: антропометрия, ПМ, контакты, цели), CTA на всех платформах, переход к первой пропущенной секции без поллинга.
+- **F3. Единый вес/цели**: последний вес дневника → hero/BMI/цели; `goals.targetWeight` ↔ `he_diary_goals.weightKg`; «В профиль/Из профиля» с тостами и авто-синком.
+- **F4. Напоминания 2.0**: единый канал задач, quiet hours, snooze, настраиваемое время заметок (сейчас 09:00), добавки/инъекции/анализы в центре, статус pending в hero.
+- **F5. Отчёты 2.0**: произвольный период, шаблоны «врач/тренер», реальный CSV/XLSX-файл, честные подписи PDF/HTML, поиск/фильтр/удаление любых записей архива, фото прогресса в IndexedDB со сжатием, произвольный период тренерского отчёта.
+- **F6. Календарь/Заметки/Журнал**: экспорт/импорт ICS/JSON задач, экспорт/импорт заметок (JSON/MD), папки/шаблоны заметок, журнал — график прогресса/e1RM, CSV-экспорт, подписка на storage/focus, переходы к календарю/заметкам.
+- **F7. Глобальный поиск по профилю** (заметки/задачи/дневники/атлеты/отчёты) + командное меню/шорткаты (как Notion/TickTick).
+- **F8. Кастомизация профиля**: аватар/фото, обложка/тема, акценты `--profile-accent` везде, EN-локализация (словарь+Intl), крупный шрифт/reduced-motion.
+- **F9. Данные/экспорт/приватность**: экспорт всех данных в JSON/CSV/ZIP, PWA offline-индикатор, честная очередь воды на web, подтверждение отвязки и удаления данных, аудит разрешений.
+- **F10. Виджеты/глубокие ссылки**: виджет-календарь на `collectAgenda`, deep-links на все дневники/настройки/архив, иконки быстрых действий.
+- **F11. Качество кода/тесты**: развязать хрупкие тесты (inline minHeight counts, касты button→select, `window.showToast`), расширить `check-apk-markers.mjs` сканерами профиля (raw accent hex, hostile controls, 44px), вынести тяжёлые экраны/визуалы в lazy-чанки, удалить мёртвый код/дубли (`DIARY_META`/`SectionCard`, `ProfileTrainingTab`, `useProfileAutoSave`, `SelectInput`, `COMPLETENESS_CHECKS`).
+
+## 5. Волна исполнения 1 (эта сессия)
+
+Воркстримы без пересечения файлов (общие `App.tsx`, `ProfileScreen_v2.tsx`, `ToolScreenShell`, `styles*.css`, `scripts/check-apk-markers.mjs`, shared-тесты — у lead):
+
+1. **Settings/backup/sync** — `ProfileSettingsTab.tsx`, `data-backup.ts`, `SyncLinkSection.tsx`, `RemindersCard.tsx` (toastStore, app-style подтверждения, честный restore/сброс, подтверждение отвязки, стили центра уведомлений на web/TG, тесты).
+2. **Дневники: вкладка/модалки** — `ProfileDiariesTab.tsx`, `diary-modals.tsx`, `diary-ui.tsx`, `*-diary-modal.tsx` (toastStore, quota-гейты, полный export/import + подтверждение, quick-jump, back/overflow, a11y семантика, тесты).
+3. **Weight/BP дневники** — `diaries/WeightDiary/*`, `diaries/BPDiary/*`, `useBPAlerts` (toastStore, app-диалоги, нативные селекты/чекбоксы→44px, back-слои, синк веса/целей, пустой алерт, aria/taps, тесты).
+4. **Sleep/Injection/Health/Cardio дневники** — соответствующие файлы `diaries/**`, `useBPAlerts` не трогать; toastStore, confirm→ConfirmDialog, select/checkbox→safe, taps, back, Sleep quota/архив, Cardio скролл/подписи, тесты.
+5. **Планер + тренер UI** — `ProfilePlannerTab.tsx`, `ProfileCoachTab.tsx`, `CoachAssignmentsCard.tsx` (нативные select/checkbox→listbox/chips 44px, мелкие тапы, back-слои, экспорт/импорт задач JSON/ICS, тесты).
+6. **Отчёты 2.0** — `ReportsScreen.tsx`, `ProfileReportsTab.tsx` (role/кнопки, удаление записей без снимка, поиск/фильтр архива, честные подписи CSV/HTML, сжатие фото/квота, локальные даты, тесты).
+7. **Hero/completeness/вес/цели** — `ProfileHero.tsx`, `UserGoalsSection.tsx`, `nav-badges.ts`, новый `profile-completeness.ts`, `profile-settings.engine` при необходимости (единый completeness, CTA на всех платформах, переход к секции без поллинга, свежий вес дневника в hero/целях, aria-live синка, тесты; shared-тест `home-profile-shop-native` обновляет lead).
+8. **Напоминания 2.0 (минимум)** — `core/notifications.ts`, `CoachWeekView.tsx`, `coach-reminders.engine.ts`, `RemindersCard.tsx`? (конфликт с п.1: `RemindersCard.tsx` оставляем lead/или в п.8, п.1 без него) — единый канал задач (убрать дубль 690000/730000), честные переключатели при выключенном мастере, тест «один набор id».
+9. **Lead** — `App.tsx` (FAB/док/навигация/настройки слоёв), `ProfileScreen_v2.tsx` (padding под safe-area/док, скелетон Suspense, человеческий ErrorBoundary), `ToolScreenShell.tsx` (CSS/заголовок/правый отступ/TG safe-top), `styles.css`/`styles-native.css` (z-index/слои/стили ToolScreenShell/RemindersCard web), обновление shared-тестов, `docs/`-план.
+
+### Критерии приёмки волны 1
+
+- `npm run type-check` — exit 0 (целевой tsc всех изменённых файлов + полный при освобождении памяти).
+- Целевые vitest: `src/ui/screens/ProfileScreen_v2`, `src/core/__tests__` (profile/notifications/cloud-kv/data-backup), `src/engines/coach/__tests__`, `src/ui/__tests__/profile-*`, `home-profile-shop-native`, `apk-top-pack`, `data-space-banner` — зелёные.
+- `npm run verify:apk-design` — OK; новые интерактивные элементы ≥44px, без raw accent hex в новых стилях.
+- Наблюдения: тосты видны через `toastStore`; FAB/док не перекрывают модалки/футер/viewer; `RemindersCard` читаем на web/TG; одна задача = один канал напоминаний; импорт бэкапа/дневников честный (ошибки/замена); нативные select/checkbox в затронутых экранах отсутствуют; вес/цели синхронизированы; `reviewer` P0/P1 нет, `verifier` PASS.
+- Посторонние файлы не тронуты; без явной просьбы — без commit/push.
+
+### Волны 2–4 (после волны 1, отражены в §4)
+
+- Волна 2: F1 «Сегодня»/чек-ин/достижения, F4 напоминания 2.0 (quiet hours/snooze/время заметок/все типы), F5 отчёты 2.0 (период/шаблоны/реальные CSV/XLSX/IndexedDB-фото), F6 календарь/заметки/журнал экспорт-импорт и графики.
+- Волна 3: F7 глобальный поиск/командное меню, F8 кастомизация/локализация EN, F9 экспорт/приватность/PWA offline, F10 виджеты/deep-links.
+- Волна 4: F11 развязка хрупких тестов, расширение APK-маркеров на профиль, разбиение тяжёлых экранов, чистка мёртвого кода/CSS-дублей, производительность.

@@ -32,6 +32,8 @@ import {
   lastEntryOf,
   findByDate,
   daysSince,
+  commitModalSave,
+  type DiarySaveResult,
 } from './diary-modals';
 
 const DRAFT_KEY = 'he_draft_health';
@@ -85,7 +87,7 @@ type TabId = 'pain' | 'symptoms' | 'neuro' | 'acne' | 'hemato';
 export const AddHealthModal: React.FC<{
   open: boolean;
   onClose: () => void;
-  onSave: (entry: UnifiedHealthEntry) => void;
+  onSave: (entry: UnifiedHealthEntry) => DiarySaveResult;
 }> = ({ open, onClose, onSave }) => {
   const [date, setDate] = useState(todayIso());
   const [notes, setNotes] = useState('');
@@ -213,6 +215,9 @@ export const AddHealthModal: React.FC<{
     hematoTotal > 0 ||
     notes.trim().length > 0;
 
+  const symptomQuery = newSymptomName.trim().toLowerCase();
+  const symptomSuggestions = SYMPTOM_PRESETS.filter((s) => !symptomQuery || s.toLowerCase().includes(symptomQuery));
+
   const toggleArr = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 
   const submit = () => {
@@ -269,31 +274,31 @@ export const AddHealthModal: React.FC<{
     // Merge with existing entry for the same date (id/createdAt/updatedAt — реальные, не пустые)
     const merged = mergeHealthEntry(existingHealth as any, entry);
 
-    onSave({ ...merged, updatedAt: new Date().toISOString() } as any);
+    commitModalSave(onSave, { ...merged, updatedAt: new Date().toISOString() } as any, () => {
+      savedRef.current = true;
+      try {
+        sessionStorage.removeItem(DRAFT_KEY);
+      } catch {}
 
-    savedRef.current = true;
-    try {
-      sessionStorage.removeItem(DRAFT_KEY);
-    } catch {}
-
-    // Reset
-    setPainZones({});
-    setPainTimeOfDay(undefined);
-    setPainType(undefined);
-    setPainTriggers([]);
-    setPainRelief([]);
-    setPainDuration('');
-    setLinkedExercise('');
-    setSymptoms([]);
-    setNewSymptomName('');
-    setNewSymptomSeverity(2);
-    setNewSymptomDuration('');
-    setNeuroSymptoms({});
-    setAcneAreas({});
-    setHematoSymptoms({});
-    setNotes('');
-    setTab('pain');
-    onClose();
+      // Reset
+      setPainZones({});
+      setPainTimeOfDay(undefined);
+      setPainType(undefined);
+      setPainTriggers([]);
+      setPainRelief([]);
+      setPainDuration('');
+      setLinkedExercise('');
+      setSymptoms([]);
+      setNewSymptomName('');
+      setNewSymptomSeverity(2);
+      setNewSymptomDuration('');
+      setNeuroSymptoms({});
+      setAcneAreas({});
+      setHematoSymptoms({});
+      setNotes('');
+      setTab('pain');
+      onClose();
+    });
   };
 
   const addSymptom = () => {
@@ -603,15 +608,9 @@ export const AddHealthModal: React.FC<{
                 value={newSymptomName}
                 onChange={setNewSymptomName}
                 placeholder="Симптом…"
-                hint="Список подскажет варианты"
-                list="he-symptom-presets"
+                hint="Выберите подсказку или введите свой"
               />
             </div>
-            <datalist id="he-symptom-presets">
-              {SYMPTOM_PRESETS.map((s) => (
-                <option key={s} value={s} />
-              ))}
-            </datalist>
             <div style={{ flex: '1 1 130px' }}>
               <span
                 style={{
@@ -658,6 +657,40 @@ export const AddHealthModal: React.FC<{
               + Добавить
             </button>
           </div>
+          {symptomSuggestions.length > 0 && (
+            <div
+              role="listbox"
+              aria-label="Подсказки симптомов"
+              style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}
+            >
+              {symptomSuggestions.map((s) => {
+                const active = newSymptomName.trim().toLowerCase() === s.toLowerCase();
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    data-symptom-suggestion={s}
+                    onClick={() => setNewSymptomName(s)}
+                    style={{
+                      minHeight: 44,
+                      padding: '8px 13px',
+                      borderRadius: 999,
+                      cursor: 'pointer',
+                      fontSize: 12.5,
+                      fontWeight: active ? 800 : 600,
+                      border: `1px solid ${active ? '#ec4899' : 'rgba(255,255,255,0.12)'}`,
+                      background: active ? 'rgba(236,72,153,0.22)' : 'rgba(255,255,255,0.05)',
+                      color: active ? '#fff' : colors.text,
+                    }}
+                  >
+                    {s}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {symptoms.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
               {symptoms.map((s) => (

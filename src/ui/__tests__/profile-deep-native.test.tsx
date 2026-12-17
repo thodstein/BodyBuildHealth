@@ -49,12 +49,28 @@ describe('profile deep hooks', () => {
   it('3. DiaryCard: классы, data-diary, stale-флаг', () => {
     const noop = () => {};
     const { container, rerender } = render(
-      <DiaryCard diaryKey="sleep" count={0} last="" daysSinceLast={null} loggedToday={false} onAdd={noop} onOpen={noop} />,
+      <DiaryCard
+        diaryKey="sleep"
+        count={0}
+        last=""
+        daysSinceLast={null}
+        loggedToday={false}
+        onAdd={noop}
+        onOpen={noop}
+      />,
     );
     const card = container.querySelector('.diary-card') as HTMLElement;
     expect(card?.dataset.diary).toBe('sleep');
     rerender(
-      <DiaryCard diaryKey="weight" count={5} last="2026-01-01" daysSinceLast={10} loggedToday={false} onAdd={noop} onOpen={noop} />,
+      <DiaryCard
+        diaryKey="weight"
+        count={5}
+        last="2026-01-01"
+        daysSinceLast={10}
+        loggedToday={false}
+        onAdd={noop}
+        onOpen={noop}
+      />,
     );
     const stale = container.querySelector('.diary-card') as HTMLElement;
     expect(stale?.dataset.diary).toBe('weight');
@@ -65,9 +81,18 @@ describe('profile deep hooks', () => {
     const onOpen = vi.fn();
     const noop = () => {};
     const { container } = render(
-      <DiaryCard diaryKey="bp" count={3} last="2026-01-02" daysSinceLast={1} loggedToday={true} onAdd={noop} onOpen={onOpen} />,
+      <DiaryCard
+        diaryKey="bp"
+        count={3}
+        last="2026-01-02"
+        daysSinceLast={1}
+        loggedToday={true}
+        onAdd={noop}
+        onOpen={onOpen}
+      />,
     );
-    fireEvent.click(container.querySelector('.diary-card') as HTMLElement);
+    // Основная область карточки — настоящая кнопка (без вложенных кнопок в role=button).
+    fireEvent.click(container.querySelector('.diary-card-open') as HTMLElement);
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 

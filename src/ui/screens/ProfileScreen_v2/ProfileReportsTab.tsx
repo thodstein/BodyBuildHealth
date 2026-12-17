@@ -7,10 +7,11 @@
  *  - «Архив отчётов» — сохранённые отчёты всех блоков из localStorage.
  */
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { colors } from './ui';
+import { colors, inputStyle } from './ui';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 import { ReportsScreen, type ReportArchiveSnapshot } from '../ReportsScreen';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
+import { localIsoDate } from '../../../core/local-date';
 
 /* ── Источники отчётов блоков (единый список для подвкладок) ── */
 
@@ -129,16 +130,19 @@ export function reportDateIso(rep: StoredReport): string {
     if (typeof raw === 'number') {
       if (!Number.isFinite(raw)) continue;
       const d = new Date(raw);
-      if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+      if (!Number.isNaN(d.getTime())) return localIsoDate(d);
       continue;
     }
     if (typeof raw !== 'string') continue;
     const s = raw.trim();
     if (!s) continue;
-    const iso = /^(\d{4}-\d{2}-\d{2})/.exec(s);
+    // Только чистая календарная дата YYYY-MM-DD возвращается как есть.
+    // ISO datetime парсим через Date и берём локальный день (UTC-префикс
+    // около полуночи мог бы отнести отчёт к соседнему дню).
+    const iso = /^(\d{4}-\d{2}-\d{2})$/.exec(s);
     if (iso) return iso[1];
     const d = /^\d{10,}$/.test(s) ? new Date(Number(s)) : new Date(s);
-    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+    if (!Number.isNaN(d.getTime())) return localIsoDate(d);
   }
   return '';
 }
@@ -270,6 +274,36 @@ export function clearReportArchive(): boolean {
   return ok;
 }
 
+export interface ReportArchiveEntry {
+  src: ReportSource;
+  rep: StoredReport;
+  key: string;
+  dateLabel: string;
+  hasSnapshot: boolean;
+  searchText: string;
+}
+
+function archiveEntrySearchText(
+  rep: StoredReport,
+  src: ReportSource,
+  snapshot: ReportArchiveSnapshot | null,
+  dateLabel: string,
+): string {
+  const bits: string[] = [src.label, src.target, src.desc, reportDateIso(rep), dateLabel];
+  if (typeof rep.title === 'string' && rep.title) bits.push(rep.title);
+  if (typeof rep.period === 'string' && rep.period) bits.push(rep.period);
+  if (snapshot?.title) bits.push(snapshot.title);
+  if (snapshot?.period) bits.push(snapshot.period);
+  const type = typeof rep.type === 'string' ? rep.type : '';
+  if (type) {
+    bits.push(type);
+    if (type === 'weekly') bits.push('неделя', '7д');
+    if (type === 'monthly') bits.push('месяц', '30д');
+  }
+  if (typeof rep.generatedAt === 'string') bits.push(rep.generatedAt);
+  return bits.join(' ').toLowerCase();
+}
+
 export type ReportsView = 'comprehensive' | 'blocks' | 'archive';
 
 const VIEW_TABS: { id: ReportsView; label: string; icon: NativeIconName; color: string }[] = [
@@ -293,6 +327,9 @@ export const ProfileReportsTab: React.FC<{
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [archiveMessage, setArchiveMessage] = useState<string | null>(null);
+  const [archiveSearch, setArchiveSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState<string>('all');
+  const [pendingDelete, setPendingDelete] = useState<ReportArchiveEntry | null>(null);
 
   useEffect(() => {
     if (initialView) setView(initialView);
@@ -300,7 +337,24 @@ export const ProfileReportsTab: React.FC<{
 
   useEffect(() => {
     setConfirmClear(false);
+    setPendingDelete(null);
   }, [view]);
+
+  // Архив лежит в localStorage: обновляем его при возврате фокуса/изменении из другой вкладки.
+  useEffect(() => {
+    const refreshArchive = () => setArchiveVersion((v) => v + 1);
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'hidden') refreshArchive();
+    };
+    window.addEventListener('focus', refreshArchive);
+    window.addEventListener('storage', refreshArchive);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('focus', refreshArchive);
+      window.removeEventListener('storage', refreshArchive);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
 
   const closePreview = useCallback(() => {
     setPreview(null);
@@ -321,26 +375,53 @@ export const ProfileReportsTab: React.FC<{
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [preview, closePreview]);
 
-  const archiveEntries = useMemo(
-    () =>
-      view === 'archive'
-        ? REPORT_SOURCES.flatMap((src) =>
-            readReportEntries(src).map((rep, i) => ({ src, rep, key: `${src.target}-${i}` })),
-          ).sort((a, b) => reportDateIso(b.rep).localeCompare(reportDateIso(a.rep)))
-        : [],
-    [view, archiveVersion],
-  );
+  const blockSummaries = useMemo(() => {
+    if (view !== 'blocks') return [];
+    return REPORT_SOURCES.map((src) => {
+      const list = readReportEntries(src);
+      const last = list[0];
+      return { src, count: list.length, lastDate: last ? formatReportDate(last) : '' };
+    });
+  }, [view, archiveVersion]);
+
+  const archiveEntries = useMemo<ReportArchiveEntry[]>(() => {
+    if (view !== 'archive') return [];
+    return REPORT_SOURCES.flatMap((src): ReportArchiveEntry[] =>
+      readReportEntries(src).map((rep, i) => {
+        const snapshot = readReportSnapshot(rep);
+        const dateLabel = formatReportDate(rep);
+        return {
+          src,
+          rep,
+          key: `${src.target}-${i}`,
+          dateLabel,
+          hasSnapshot: !!snapshot,
+          searchText: archiveEntrySearchText(rep, src, snapshot, dateLabel),
+        };
+      }),
+    ).sort((a, b) => reportDateIso(b.rep).localeCompare(reportDateIso(a.rep)));
+  }, [view, archiveVersion]);
+
+  const filteredArchiveEntries = useMemo(() => {
+    const q = archiveSearch.trim().toLowerCase();
+    return archiveEntries.filter((entry) => {
+      if (typeFilter !== 'all' && entry.src.target !== typeFilter) return false;
+      if (!q) return true;
+      return entry.searchText.includes(q);
+    });
+  }, [archiveEntries, archiveSearch, typeFilter]);
 
   const openArchiveEntry = useCallback(
-    (entry: { src: ReportSource; rep: StoredReport; key: string }) => {
+    (entry: ReportArchiveEntry) => {
       const snapshot = readReportSnapshot(entry.rep);
+      setPendingDelete(null);
       if (!snapshot) {
         onNavigate?.(entry.src.target);
         return;
       }
       setArchiveMessage(null);
       setConfirmDelete(false);
-      setPreview({ ...entry, snapshot });
+      setPreview({ src: entry.src, rep: entry.rep, key: entry.key, snapshot });
     },
     [onNavigate],
   );
@@ -353,10 +434,22 @@ export const ProfileReportsTab: React.FC<{
     setArchiveMessage(removed ? 'Отчёт удалён из архива' : 'Не удалось удалить отчёт из архива');
   }, [preview, closePreview]);
 
+  const handleDeleteListEntry = useCallback((entry: ReportArchiveEntry) => {
+    const removed = deleteReportEntry(entry.src, entry.rep);
+    setPendingDelete(null);
+    setArchiveVersion((v) => v + 1);
+    setArchiveMessage(removed ? 'Отчёт удалён из архива' : 'Не удалось удалить отчёт из архива');
+  }, []);
+
   const handleClearArchive = useCallback(() => {
     const ok = clearReportArchive();
     setConfirmClear(false);
+    setPendingDelete(null);
     setArchiveVersion((v) => v + 1);
+    if (ok) {
+      setArchiveSearch('');
+      setTypeFilter('all');
+    }
     setArchiveMessage(ok ? 'Архив отчётов очищен' : 'Не удалось очистить архив отчётов');
   }, []);
 
@@ -447,108 +540,108 @@ export const ProfileReportsTab: React.FC<{
             Переход к страницам отчётов модулей: откроется именно отчёт с кнопкой генерации, а не главная страница
             блока.
           </div>
-          <div
+          <ul
             role="list"
             className="profile-reports-list"
-            style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+            style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}
           >
-            {REPORT_SOURCES.map((src) => {
-              const list = readReportEntries(src);
-              const last = list[0];
-              const lastDate = last ? formatReportDate(last) : '';
+            {blockSummaries.map(({ src, count, lastDate }) => {
               return (
-                <button
-                  key={src.target}
-                  onClick={() => onNavigate?.(src.target)}
-                  className="profile-reports-item"
-                  role="listitem"
-                  aria-label={`Открыть ${src.label}`}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 13,
-                    padding: '13px 14px',
-                    borderRadius: 18,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    minHeight: 68,
-                    background: `linear-gradient(135deg, ${src.color}1f, ${src.color}08)`,
-                    border: `1px solid ${src.color}40`,
-                    boxShadow: '0 8px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)',
-                    color: colors.text,
-                    transition: 'transform 0.15s, box-shadow 0.15s',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.transform = 'translateY(-1px)';
-                    e.currentTarget.style.boxShadow = '0 12px 28px rgba(0,0,0,0.4)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.transform = 'translateY(0)';
-                    e.currentTarget.style.boxShadow =
-                      '0 8px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)';
-                  }}
-                >
-                  <div
-                    aria-hidden="true"
+                <li key={src.target} style={{ listStyle: 'none' }}>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.(src.target)}
+                    className="profile-reports-item"
+                    aria-label={`Открыть ${src.label}`}
                     style={{
-                      width: 46,
-                      height: 46,
-                      borderRadius: 14,
                       display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                      background: `linear-gradient(135deg, ${src.color}30, ${src.color}10)`,
-                      border: `1px solid ${src.color}45`,
-                      boxShadow: `0 4px 14px ${src.color}28, inset 0 1px 0 rgba(255,255,255,0.12)`,
-                      color: '#fff',
+                      gap: 13,
+                      width: '100%',
+                      boxSizing: 'border-box',
+                      padding: '13px 14px',
+                      borderRadius: 18,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      minHeight: 68,
+                      background: `linear-gradient(135deg, ${src.color}1f, ${src.color}08)`,
+                      border: `1px solid ${src.color}40`,
+                      boxShadow: '0 8px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)',
+                      color: colors.text,
+                      transition: 'transform 0.15s, box-shadow 0.15s',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.transform = 'translateY(-1px)';
+                      e.currentTarget.style.boxShadow = '0 12px 28px rgba(0,0,0,0.4)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.transform = 'translateY(0)';
+                      e.currentTarget.style.boxShadow =
+                        '0 8px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)';
                     }}
                   >
-                    <NativeIcon name={src.icon} size={21} />
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff', letterSpacing: '-0.1px' }}>
-                      {src.label}
-                    </div>
-                    <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.4 }}>
-                      {src.desc}
-                    </div>
                     <div
+                      aria-hidden="true"
                       style={{
-                        fontSize: 10,
-                        color: 'rgba(255,255,255,0.45)',
-                        marginTop: 4,
-                        fontVariantNumeric: 'tabular-nums',
+                        width: 46,
+                        height: 46,
+                        borderRadius: 14,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                        background: `linear-gradient(135deg, ${src.color}30, ${src.color}10)`,
+                        border: `1px solid ${src.color}45`,
+                        boxShadow: `0 4px 14px ${src.color}28, inset 0 1px 0 rgba(255,255,255,0.12)`,
+                        color: '#fff',
                       }}
                     >
-                      {list.length === 0
-                        ? 'Нет отчётов'
-                        : `${list.length} ${list.length === 1 ? 'отчёт' : list.length < 5 ? 'отчёта' : 'отчётов'}${lastDate ? ` · последний ${lastDate}` : ''}`}
+                      <NativeIcon name={src.icon} size={21} />
                     </div>
-                  </div>
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: 11,
-                      flexShrink: 0,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      background: `${src.color}1a`,
-                      border: `1px solid ${src.color}35`,
-                      color: '#fff',
-                      fontSize: 14,
-                      fontWeight: 800,
-                    }}
-                  >
-                    →
-                  </span>
-                </button>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff', letterSpacing: '-0.1px' }}>
+                        {src.label}
+                      </div>
+                      <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.4 }}>
+                        {src.desc}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 10,
+                          color: 'rgba(255,255,255,0.45)',
+                          marginTop: 4,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {count === 0
+                          ? 'Нет отчётов'
+                          : `${count} ${count === 1 ? 'отчёт' : count < 5 ? 'отчёта' : 'отчётов'}${lastDate ? ` · последний ${lastDate}` : ''}`}
+                      </div>
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 11,
+                        flexShrink: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        background: `${src.color}1a`,
+                        border: `1px solid ${src.color}35`,
+                        color: '#fff',
+                        fontSize: 14,
+                        fontWeight: 800,
+                      }}
+                    >
+                      →
+                    </span>
+                  </button>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </div>
       )}
 
@@ -584,6 +677,7 @@ export const ProfileReportsTab: React.FC<{
                 type="button"
                 onClick={() => {
                   setArchiveMessage(null);
+                  setPendingDelete(null);
                   setConfirmClear(true);
                 }}
                 style={{
@@ -605,8 +699,109 @@ export const ProfileReportsTab: React.FC<{
           </div>
           <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginBottom: 12, lineHeight: 1.5 }}>
             Сохранённые отчёты всех блоков. Отчёты со снимком открываются для просмотра; остальные ведут к странице
-            отчёта своего модуля.
+            отчёта своего модуля. Любую запись можно удалить.
           </div>
+          {archiveEntries.length > 0 && (
+            <div style={{ marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ position: 'relative' }}>
+                <input
+                  type="search"
+                  value={archiveSearch}
+                  onChange={(e) => setArchiveSearch(e.target.value)}
+                  placeholder="Поиск: тип, название, дата (ДД.ММ.ГГГГ)"
+                  aria-label="Поиск по архиву отчётов"
+                  style={{
+                    ...inputStyle,
+                    width: '100%',
+                    minHeight: 48,
+                    padding: '12px 52px 12px 14px',
+                    boxSizing: 'border-box',
+                  }}
+                />
+                {archiveSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setArchiveSearch('')}
+                    aria-label="Очистить поиск по архиву"
+                    style={{
+                      position: 'absolute',
+                      right: 6,
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      width: 44,
+                      height: 44,
+                      minWidth: 44,
+                      minHeight: 44,
+                      borderRadius: 10,
+                      background: 'rgba(255,255,255,0.08)',
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      color: colors.textMuted,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 12,
+                      lineHeight: 1,
+                    }}
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+              <div
+                role="group"
+                aria-label="Фильтр по типу отчёта"
+                style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}
+              >
+                <button
+                  type="button"
+                  aria-pressed={typeFilter === 'all'}
+                  onClick={() => setTypeFilter('all')}
+                  style={{
+                    minHeight: 44,
+                    padding: '8px 12px',
+                    borderRadius: 999,
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                    cursor: 'pointer',
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    border: `1px solid ${typeFilter === 'all' ? colors.primary : 'rgba(255,255,255,0.12)'}`,
+                    background:
+                      typeFilter === 'all'
+                        ? 'rgba(var(--profile-accent-rgb, 52, 211, 153), 0.18)'
+                        : 'rgba(255,255,255,0.04)',
+                    color: typeFilter === 'all' ? '#fff' : 'rgba(255,255,255,0.7)',
+                  }}
+                >
+                  Все
+                </button>
+                {REPORT_SOURCES.map((src) => (
+                  <button
+                    key={src.target}
+                    type="button"
+                    aria-pressed={typeFilter === src.target}
+                    onClick={() => setTypeFilter(src.target)}
+                    style={{
+                      minHeight: 44,
+                      padding: '8px 12px',
+                      borderRadius: 999,
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                      cursor: 'pointer',
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      border: `1px solid ${typeFilter === src.target ? src.color : 'rgba(255,255,255,0.12)'}`,
+                      background: typeFilter === src.target ? `${src.color}26` : 'rgba(255,255,255,0.04)',
+                      color: typeFilter === src.target ? '#fff' : 'rgba(255,255,255,0.7)',
+                    }}
+                  >
+                    {src.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {confirmClear && (
             <div
               role="group"
@@ -681,47 +876,172 @@ export const ProfileReportsTab: React.FC<{
             >
               📭 Архив отчётов пуст.
             </div>
+          ) : filteredArchiveEntries.length === 0 ? (
+            <div
+              style={{
+                color: 'rgba(255,255,255,0.6)',
+                fontSize: 12.5,
+                padding: 16,
+                textAlign: 'center',
+                borderRadius: 16,
+                background: 'rgba(255,255,255,0.03)',
+                border: '1px dashed rgba(255,255,255,0.14)',
+              }}
+            >
+              <div>🔎 Ничего не найдено по фильтру.</div>
+              <button
+                type="button"
+                onClick={() => {
+                  setArchiveSearch('');
+                  setTypeFilter('all');
+                }}
+                style={{
+                  marginTop: 10,
+                  minHeight: 44,
+                  padding: '8px 14px',
+                  borderRadius: 10,
+                  background: 'rgba(255,255,255,0.08)',
+                  border: '1px solid rgba(255,255,255,0.14)',
+                  color: '#fff',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Сбросить фильтр
+              </button>
+            </div>
           ) : (
-            <div role="list" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {archiveEntries.map((entry) => {
-                const { src, rep, key } = entry;
-                const dateLabel = formatReportDate(rep);
-                const hasSnapshot = !!readReportSnapshot(rep);
+            <ul
+              role="list"
+              className="profile-reports-list"
+              style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}
+            >
+              {filteredArchiveEntries.map((entry) => {
+                const { src, rep, key, dateLabel, hasSnapshot } = entry;
+                const confirmingThis =
+                  pendingDelete?.key === key && reportEntryIdentity(pendingDelete.rep) === reportEntryIdentity(rep);
                 return (
-                  <button
-                    key={key}
-                    type="button"
-                    role="listitem"
-                    onClick={() => openArchiveEntry(entry)}
-                    aria-label={`Открыть архив: ${src.label}${dateLabel ? ` — ${dateLabel}` : ''}`}
-                    className="profile-reports-item"
-                    style={{
-                      padding: '12px 14px',
-                      borderRadius: 15,
-                      textAlign: 'left',
-                      cursor: 'pointer',
-                      background: 'rgba(255,255,255,0.03)',
-                      border: '1px solid rgba(255,255,255,0.09)',
-                      color: colors.text,
-                      minHeight: 56,
-                    }}
-                  >
-                    <div style={{ color: '#fff', fontWeight: 800, fontSize: 12.5 }}>{src.label}</div>
-                    <div
-                      style={{
-                        color: 'rgba(255,255,255,0.55)',
-                        fontSize: 11,
-                        marginTop: 3,
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
-                    >
-                      {dateLabel || 'Архивный отчёт'}
-                      {hasSnapshot ? ' · 📄 снимок' : ''}
-                    </div>
-                  </button>
+                  <li key={key} style={{ listStyle: 'none' }}>
+                    {confirmingThis ? (
+                      <div
+                        role="group"
+                        aria-label="Подтверждение удаления отчёта"
+                        style={{
+                          padding: 12,
+                          borderRadius: 14,
+                          background: 'rgba(239,68,68,0.08)',
+                          border: '1px solid rgba(239,68,68,0.25)',
+                        }}
+                      >
+                        <div style={{ fontSize: 12, color: '#fff', marginBottom: 10, lineHeight: 1.45 }}>
+                          Удалить отчёт «{src.label}
+                          {dateLabel ? ` — ${dateLabel}` : ''}» из архива? Это действие нельзя отменить.
+                        </div>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button
+                            type="button"
+                            onClick={() => setPendingDelete(null)}
+                            style={{
+                              flex: 1,
+                              minHeight: 44,
+                              padding: '8px 12px',
+                              borderRadius: 10,
+                              background: 'rgba(255,255,255,0.08)',
+                              border: '1px solid rgba(255,255,255,0.14)',
+                              color: '#fff',
+                              fontSize: 12,
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Отмена
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteListEntry(entry)}
+                            style={{
+                              flex: 1,
+                              minHeight: 44,
+                              padding: '8px 12px',
+                              borderRadius: 10,
+                              background: colors.danger,
+                              border: 'none',
+                              color: '#fff',
+                              fontSize: 12,
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Удалить
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+                        <button
+                          type="button"
+                          onClick={() => openArchiveEntry(entry)}
+                          aria-label={`Открыть архив: ${src.label}${dateLabel ? ` — ${dateLabel}` : ''}`}
+                          className="profile-reports-item"
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            padding: '12px 14px',
+                            borderRadius: 15,
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                            background: 'rgba(255,255,255,0.03)',
+                            border: '1px solid rgba(255,255,255,0.09)',
+                            color: colors.text,
+                            minHeight: 56,
+                          }}
+                        >
+                          <div style={{ color: '#fff', fontWeight: 800, fontSize: 12.5 }}>{src.label}</div>
+                          <div
+                            style={{
+                              color: 'rgba(255,255,255,0.55)',
+                              fontSize: 11,
+                              marginTop: 3,
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
+                          >
+                            {dateLabel || 'Архивный отчёт'}
+                            {hasSnapshot ? ' · 📄 снимок' : ''}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setArchiveMessage(null);
+                            setConfirmClear(false);
+                            setPendingDelete(entry);
+                          }}
+                          aria-label={`Удалить архив: ${src.label}${dateLabel ? ` — ${dateLabel}` : ''}`}
+                          style={{
+                            width: 44,
+                            minWidth: 44,
+                            minHeight: 44,
+                            borderRadius: 12,
+                            background: 'rgba(239,68,68,0.12)',
+                            border: '1px solid rgba(239,68,68,0.3)',
+                            color: '#fca5a5',
+                            fontSize: 16,
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <span aria-hidden="true">🗑</span>
+                        </button>
+                      </div>
+                    )}
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
         </div>
       )}

@@ -19,6 +19,8 @@ import {
   lastEntryOf,
   findByDate,
   daysSince,
+  commitModalSave,
+  type DiarySaveResult,
 } from './diary-modals';
 import {
   validateCardioLogFields,
@@ -51,7 +53,7 @@ type CardioDraft = {
 interface AddCardioModalProps {
   open: boolean;
   onClose: () => void;
-  onSave: (entry: any) => void;
+  onSave: (entry: any) => DiarySaveResult;
 }
 
 const initialDraft = (): CardioDraft => {
@@ -134,9 +136,10 @@ export const AddCardioModal: React.FC<AddCardioModalProps> = ({ open, onClose, o
       sport: sanitizeCardioSport(draft.sport),
       source: 'manual',
     };
-    onSave(entry);
-    resetDraft();
-    onClose();
+    commitModalSave(onSave, entry, () => {
+      resetDraft();
+      onClose();
+    });
   };
 
   const lastDate = prev?.date ? String(prev.date) : undefined;
@@ -172,20 +175,42 @@ export const AddCardioModal: React.FC<AddCardioModalProps> = ({ open, onClose, o
             onChange={(e) => setDraft((p) => ({ ...p, date: e.target.value }))}
           />
         </label>
-        <label style={{ display: 'grid', gap: 4, fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>
-          Тип
-          <select
-            style={{ ...fieldInput, width: '100%' }}
-            value={draft.type}
-            onChange={(e) => setDraft((p) => ({ ...p, type: e.target.value }))}
+        <div style={{ display: 'grid', gap: 4, fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>
+          <span>Тип</span>
+          <div
+            role="radiogroup"
+            aria-label="Тип кардио"
+            style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+            data-cardio="modal-type"
           >
-            {CARDIO_TYPES.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            {CARDIO_TYPES.map((t) => {
+              const active = draft.type === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setDraft((p) => ({ ...p, type: t.id }))}
+                  style={{
+                    minHeight: 44,
+                    padding: '0 12px',
+                    borderRadius: 12,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    color: active ? '#fff' : colors.textMuted,
+                    background: active ? `${t.color}26` : 'rgba(255,255,255,0.05)',
+                    border: `1px solid ${active ? t.color : 'rgba(255,255,255,0.14)'}`,
+                  }}
+                >
+                  {active ? '✓ ' : ''}
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       <div

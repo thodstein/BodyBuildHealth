@@ -3,7 +3,7 @@
  * 1) 3D-карта получает зоны последней записи (mapZones не читает пустой rows[0]);
  * 2) таблица показывает русские подписи триггеров, а не raw id;
  * 3) сохранение пустой карты не затирает реальную боль без правки карты;
- * 4) модалка: datalist привязан к полю симптома, есть UI «Что облегчает».
+ * 4) модалка: подсказки симптомов — 44px чипы-листбокс без datalist, есть UI «Что облегчает».
  */
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -100,14 +100,26 @@ describe('HealthDiary — карта зон, триггеры, защита от
   });
 });
 
-describe('AddHealthModal — datalist и «Что облегчает»', () => {
-  it('поле симптома привязано к datalist, есть чипы облегчения', () => {
+describe('AddHealthModal — подсказки симптомов и «Что облегчает»', () => {
+  it('подсказки — 44px чипы-листбокс с фильтром по вводу, без нативного datalist', () => {
     render(<AddHealthModal open onClose={noop} onSave={noop} />);
     // «Что облегчает» живёт на вкладке боли.
     expect(screen.getByRole('button', { name: /Отдых/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: /Симптомы/ }));
     const input = screen.getByPlaceholderText('Симптом…') as HTMLInputElement;
-    expect(input.getAttribute('list')).toBe('he-symptom-presets');
-    expect(document.getElementById('he-symptom-presets')).not.toBeNull();
+    expect(input.getAttribute('list')).toBeNull();
+    expect(document.querySelector('datalist')).toBeNull();
+
+    const list = screen.getByRole('listbox', { name: 'Подсказки симптомов' });
+    expect(list).toBeTruthy();
+    const headache = screen.getByRole('option', { name: 'Головная боль' });
+    expect(headache.style.minHeight).toBe('44px');
+    fireEvent.click(headache);
+    expect(input.value).toBe('Головная боль');
+    expect(headache.getAttribute('aria-selected')).toBe('true');
+
+    fireEvent.change(input, { target: { value: 'тош' } });
+    expect(screen.getByRole('option', { name: 'Тошнота' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'Головная боль' })).toBeNull();
   });
 });

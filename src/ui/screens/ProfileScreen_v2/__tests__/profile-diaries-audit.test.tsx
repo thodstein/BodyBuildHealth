@@ -54,8 +54,11 @@ import { ProfileDiariesTab } from '../ProfileDiariesTab';
 import { DiaryModalShell } from '../diary-modals';
 import { AddWeightModal } from '../body-measurements-modal';
 import { todayIso } from '../diary-helpers';
+import { toastStore, type Toast } from '../../../../core/toast';
 
 const noop = () => {};
+let toasts: Toast[] = [];
+let unsubToasts: (() => void) | null = null;
 
 beforeEach(() => {
   localStorage.clear();
@@ -65,12 +68,14 @@ beforeEach(() => {
   backState.stack = [];
   vi.restoreAllMocks();
   window.confirm = vi.fn(() => true);
-  (window as any).showToast = vi.fn();
+  toasts = [];
+  unsubToasts = toastStore.subscribe((t) => toasts.push(t));
 });
 
 afterEach(() => {
   cleanup();
-  delete (window as any).showToast;
+  unsubToasts?.();
+  unsubToasts = null;
 });
 
 const openDataSectionAndImport = (payload: unknown) => {
@@ -130,12 +135,21 @@ describe('ProfileDiariesTab — заполненность и метрики «�
 });
 
 describe('ProfileDiariesTab — импорт целей', () => {
-  it('merge (OK) сохраняет свои цели и добирает недостающие из импорта', async () => {
+  it('подтверждение импорта: merge сохраняет свои цели и добирает недостающие из импорта', async () => {
     localStorage.setItem('he_diary_goals', JSON.stringify({ sleepHours: 9, weightKg: 0, systolicTarget: 130 }));
     openDataSectionAndImport({
       diaries: {},
       goals: { sleepHours: 6, weightKg: 75, systolicTarget: 0 },
     });
+    // До подтверждения ничего не записывается и не показывается нативный confirm.
+    expect(window.confirm).not.toHaveBeenCalled();
+    const mergeBtn = await screen.findByRole('button', { name: 'Объединить цели и импортировать' });
+    expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}')).toEqual({
+      sleepHours: 9,
+      weightKg: 0,
+      systolicTarget: 130,
+    });
+    fireEvent.click(mergeBtn);
     await waitFor(() => {
       const goals = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
       expect(goals.weightKg).toBe(75);
@@ -144,13 +158,15 @@ describe('ProfileDiariesTab — импорт целей', () => {
     expect(goals).toEqual({ sleepHours: 9, weightKg: 75, systolicTarget: 130 });
   });
 
-  it('replace (Отмена) берёт импортированные цели и честно ставит 0 вместо 80/8/120', async () => {
-    window.confirm = vi.fn(() => false);
+  it('подтверждение импорта: replace берёт импортированные цели и честно ставит 0 вместо 80/8/120', async () => {
     localStorage.setItem('he_diary_goals', JSON.stringify({ sleepHours: 9, weightKg: 85, systolicTarget: 130 }));
     openDataSectionAndImport({
       diaries: {},
       goals: { sleepHours: 6 },
     });
+    expect(window.confirm).not.toHaveBeenCalled();
+    const replaceBtn = await screen.findByRole('button', { name: 'Заменить цели и импортировать' });
+    fireEvent.click(replaceBtn);
     await waitFor(() => {
       const goals = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
       expect(goals.sleepHours).toBe(6);
@@ -177,10 +193,9 @@ describe('ProfileDiariesTab — экспорт всех дневников', () 
       { id: 's1', substance: 'Тестостерон энантат', dose: '250 мг', daysOfWeek: [1] },
     ]);
     expect(exported.diaries.he_sleep_goals).toEqual({ targetHours: 7.5, targetQuality: 4 });
-    const toast = (window as any).showToast as ReturnType<typeof vi.fn>;
-    await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(String(toast.mock.calls[0][0])).toMatch(/Сохранено/);
-    expect(String(toast.mock.calls[0][0])).toMatch(/экспортированы/);
+    await waitFor(() => expect(toasts.length).toBeGreaterThan(0));
+    expect(toasts[0].message).toMatch(/Сохранено/);
+    expect(toasts[0].message).toMatch(/экспортированы/);
   });
 
   it('при failed показывает сообщение об ошибке, а не успех', async () => {
@@ -189,10 +204,9 @@ describe('ProfileDiariesTab — экспорт всех дневников', () 
     fireEvent.click(screen.getByText('Данные'));
     fireEvent.click(screen.getByRole('button', { name: /Экспорт всех дневников \(JSON\)/ }));
 
-    const toast = (window as any).showToast as ReturnType<typeof vi.fn>;
-    await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(String(toast.mock.calls[0][0])).toMatch(/Не удалось/);
-    expect(String(toast.mock.calls[0][0])).not.toMatch(/Сохранено/);
+    await waitFor(() => expect(toasts.length).toBeGreaterThan(0));
+    expect(toasts[0].message).toMatch(/Не удалось/);
+    expect(toasts[0].message).not.toMatch(/Сохранено/);
   });
 });
 

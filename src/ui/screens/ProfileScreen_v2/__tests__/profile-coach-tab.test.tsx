@@ -8,8 +8,9 @@
  *  • удаление — через подтверждение, а не «одним тапом навсегда».
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { act, render, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { setSpacePurgeHandler } from '../../../../core/space-purge';
+import { runBackInterceptors } from '../../../../core/native-bridge';
 
 /**
  * База IndexedDB подменена: тесту нужно управлять числом записей в пространстве
@@ -57,6 +58,11 @@ import {
 } from '../../../../core/data-space';
 import { _resetSpaceTokensCache, ensureSpaceToken, spaceTokenRecord } from '../../../../core/space-tokens';
 import { readCoachLabOrders, writeCoachLabOrders } from '../../../../engines/coach/coach-lab-order.engine';
+import {
+  addCoachProgram,
+  emptyCoachPrograms,
+  writeCoachPrograms,
+} from '../../../../engines/coach/coach-program-library.engine';
 
 beforeEach(() => {
   try {
@@ -1119,5 +1125,174 @@ describe('быстрое переключение атлета', () => {
 
     const { container } = render(<ProfileCoachTab />);
     expect(chips(container).map((chip) => chip.getAttribute('data-athlete-id'))).toEqual(['a1', 'a3']);
+  });
+});
+
+describe('нативные безопасные контролы и аппаратная «назад»', () => {
+  const pressBack = () => {
+    let handled = false;
+    act(() => {
+      handled = runBackInterceptors();
+    });
+    return handled;
+  };
+
+  it('нет нативных select/checkbox; импорт файлов — кнопки с клавиатурным фокусом; переключатель 44px', () => {
+    seed(1);
+    const { container } = render(<ProfileCoachTab />);
+    const root = container.querySelector('[data-coach="root"]') as HTMLElement;
+    expect(root.querySelector('select')).toBeNull();
+    expect(root.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
+
+    for (const hook of ['athlete-copy-import-label', 'program-import-label']) {
+      const trigger = root.querySelector(`[data-coach="${hook}"]`) as HTMLElement;
+      expect(trigger.tagName).toBe('BUTTON');
+      expect(trigger.getAttribute('type')).toBe('button');
+    }
+    // Скрытые input'ы остались в DOM (выбор файла и тестовые change-события).
+    expect(root.querySelector('[data-coach="athlete-copy-import"]')).not.toBeNull();
+    expect(root.querySelector('[data-coach="program-import"]')).not.toBeNull();
+
+    const toggle = root.querySelector('[data-coach="toggle"]') as HTMLElement;
+    expect(
+      Math.max(parseFloat(toggle.style.minHeight) || 0, parseFloat(toggle.style.height) || 0),
+    ).toBeGreaterThanOrEqual(44);
+
+    // Все кнопки вкладки — тап-цели ≥44px.
+    for (const btn of Array.from(root.querySelectorAll('button'))) {
+      const size = Math.max(parseFloat(btn.style.minHeight) || 0, parseFloat(btn.style.height) || 0);
+      expect(size, btn.outerHTML.slice(0, 100)).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  it('пол и статус выбираются listbox-ом (без select) и сохраняются в карточке', () => {
+    const { container } = render(<ProfileCoachTab />);
+    fireEvent.click(container.querySelector('[data-coach="toggle"]') as HTMLElement);
+    fireEvent.change(container.querySelector('[data-coach="name"]') as HTMLInputElement, {
+      target: { value: 'Анна' },
+    });
+    const sex = container.querySelector('[data-coach="sex"]') as HTMLButtonElement;
+    expect(sex.getAttribute('aria-haspopup')).toBe('listbox');
+    fireEvent.click(sex);
+    fireEvent.click(container.querySelector('[data-coach="sex-option"][data-value="female"]') as HTMLElement);
+    expect(sex.value).toBe('female');
+    const status = container.querySelector('[data-coach="status"]') as HTMLButtonElement;
+    fireEvent.click(status);
+    fireEvent.click(container.querySelector('[data-coach="status-option"][data-value="paused"]') as HTMLElement);
+    expect(status.value).toBe('paused');
+    fireEvent.click(container.querySelector('[data-coach="save"]') as HTMLElement);
+
+    const stored = readCoachState(localStorage).athletes.find((a) => a.name === 'Анна');
+    expect(stored).toMatchObject({ sex: 'female', status: 'paused' });
+  });
+
+  it('выбор атлета для выдачи — кнопка role=checkbox 44px с aria-checked, без нативного checkbox', () => {
+    seed(2);
+    const built = addCoachProgram(
+      emptyCoachPrograms(),
+      {
+        name: 'База',
+        bundle: {
+          app: 'bodybuildhealth',
+          kind: 'coach-program',
+          version: 1,
+          createdAt: '',
+          keys: { he_pl_macro: JSON.stringify({ v: 7, b: ['жим'], t: 12 }) },
+        },
+        sourceLabel: 'Атлет 1',
+      },
+      { id: 'p1', now: '2026-11-05T10:00:00.000Z' },
+    );
+    writeCoachPrograms(localStorage, built.store);
+    const { container } = render(<ProfileCoachTab />);
+    fireEvent.click(container.querySelector('[data-coach="program-issue"]') as HTMLElement);
+    const boxes = Array.from(container.querySelectorAll('[data-coach="issue-athlete"]')) as HTMLButtonElement[];
+    expect(boxes).toHaveLength(2);
+    expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
+    for (const box of boxes) {
+      expect(box.getAttribute('role')).toBe('checkbox');
+      expect(box.getAttribute('aria-checked')).toBe('false');
+      expect(parseFloat(box.style.minHeight) || 0).toBeGreaterThanOrEqual(44);
+    }
+    fireEvent.click(boxes[1]);
+    expect(boxes[1].getAttribute('aria-checked')).toBe('true');
+    expect(container.querySelector('[data-coach="issue-ask"]')?.textContent).toContain('(1)');
+
+    // Второй шаг подтверждения: назад снимает только подтверждение, панель остаётся.
+    fireEvent.click(container.querySelector('[data-coach="issue-ask"]') as HTMLElement);
+    expect(container.querySelector('[data-coach="issue-warning"]')).not.toBeNull();
+    expect(pressBack()).toBe(true);
+    expect(container.querySelector('[data-coach="issue-warning"]')).toBeNull();
+    expect(container.querySelector('[data-coach="issue"]')).not.toBeNull();
+    expect(pressBack()).toBe(true);
+    expect(container.querySelector('[data-coach="issue"]')).toBeNull();
+  });
+
+  it('аппаратная «назад» снимает подтверждение удаления программы из библиотеки', () => {
+    seed(1);
+    const built = addCoachProgram(
+      emptyCoachPrograms(),
+      {
+        name: 'База',
+        bundle: {
+          app: 'bodybuildhealth',
+          kind: 'coach-program',
+          version: 1,
+          createdAt: '',
+          keys: { he_pl_macro: JSON.stringify({ v: 7, b: ['жим'], t: 12 }) },
+        },
+        sourceLabel: 'Атлет 1',
+      },
+      { id: 'p1', now: '2026-11-05T10:00:00.000Z' },
+    );
+    expect(built.error).toBeNull();
+    writeCoachPrograms(localStorage, built.store);
+    const { container } = render(<ProfileCoachTab />);
+    fireEvent.click(container.querySelector('[data-coach="program-delete"]') as HTMLElement);
+    expect(container.querySelector('[data-coach="program-delete-confirm"]')).not.toBeNull();
+    expect(pressBack()).toBe(true);
+    expect(container.querySelector('[data-coach="program-delete-confirm"]')).toBeNull();
+    expect(container.querySelectorAll('[data-coach="program"]')).toHaveLength(1);
+  });
+
+  it('аппаратная «назад» закрывает комментарий недели, отчёт и подтверждение удаления по одному слою', async () => {
+    seed(1);
+    const { container } = render(<ProfileCoachTab />);
+
+    // Комментарий к неделе.
+    fireEvent.click(container.querySelector('[data-coach="week-comment-open"]') as HTMLElement);
+    expect(container.querySelector('[data-coach="week-comment-editor"]')).not.toBeNull();
+    expect(pressBack()).toBe(true);
+    expect(container.querySelector('[data-coach="week-comment-editor"]')).toBeNull();
+    expect(container.querySelector('[data-coach="week-comment-open"]')).not.toBeNull();
+
+    // Подтверждение удаления карточки: назад снимает только подтверждение.
+    fireEvent.click(container.querySelector('[data-coach="delete"]') as HTMLElement);
+    expect(container.querySelector('[data-coach="delete-hint"]')).not.toBeNull();
+    expect(pressBack()).toBe(true);
+    expect(container.querySelector('[data-coach="delete-hint"]')).toBeNull();
+    expect(athleteCards(container)).toHaveLength(1);
+
+    // Отчёт.
+    await waitFor(() => expect(container.querySelector('[data-coach="report-open"]')).not.toBeNull());
+    fireEvent.click(container.querySelector('[data-coach="report-open"]') as HTMLElement);
+    await waitFor(() => expect(container.querySelector('[data-coach="report"]')).not.toBeNull());
+    expect(pressBack()).toBe(true);
+    expect(container.querySelector('[data-coach="report"]')).toBeNull();
+  });
+
+  it('аппаратная «назад» отменяет правку карточки и подтверждение «Забыть всех»', () => {
+    seed(1);
+    const { container } = render(<ProfileCoachTab />);
+    fireEvent.click(container.querySelector('[data-coach="edit"]') as HTMLElement);
+    expect(container.querySelector('[data-coach="form"]')?.textContent).toContain('Правка карточки');
+    expect(pressBack()).toBe(true);
+    expect(container.querySelector('[data-coach="form"]')?.textContent).toContain('Новый атлет');
+
+    fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
+    expect(container.querySelector('[data-coach="forget-all-cancel"]')).not.toBeNull();
+    expect(pressBack()).toBe(true);
+    expect(container.querySelector('[data-coach="forget-all-cancel"]')).toBeNull();
+    expect(athleteCards(container)).toHaveLength(1);
   });
 });

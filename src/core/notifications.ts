@@ -18,22 +18,34 @@
 import { getProfile } from './profile-manager';
 import { isIsoDate } from './local-date';
 import { isCapacitorNative } from './app-platform';
+import { readCoachReminderSettings } from '../engines/coach/coach-reminders.engine';
 
 export const NOTIFY_PREFS_KEY = 'he_notify_prefs_v1';
 export const NOTIFY_DUE_IDS_KEY = 'he_notify_due_ids_v1';
 /** База id разовых напоминаний о заметках/задачах (не пересекается с 41000/42000/730000). */
 export const NOTIFY_DUE_ID_BASE = 690_000;
+/** Время напоминания о заметках со сроком по умолчанию (локальное). */
+export const DEFAULT_NOTE_REMINDER_TIME = '09:00';
 
 export interface FeatureNotifyPrefs {
   version: 1;
-  /** Напоминать о заметках со сроком (dueAt) в 09:00 по местному времени. */
+  /** Напоминать о заметках со сроком (dueAt) в noteTime по местному времени. */
   notes: boolean;
   /** Напоминать о задачах планера со временем напоминания. */
   tasks: boolean;
+  /** Время напоминания о заметках со сроком, `HH:MM` (по умолчанию 09:00). */
+  noteTime?: string;
+}
+
+/** `HH:MM` из пользовательского ввода/хранилища; битое значение → 09:00. */
+export function normalizeNoteReminderTime(value: unknown): string {
+  const hm = parseHm(value);
+  if (!hm) return DEFAULT_NOTE_REMINDER_TIME;
+  return `${String(hm.hour).padStart(2, '0')}:${String(hm.minute).padStart(2, '0')}`;
 }
 
 export function emptyFeatureNotifyPrefs(): FeatureNotifyPrefs {
-  return { version: 1, notes: false, tasks: false };
+  return { version: 1, notes: false, tasks: false, noteTime: DEFAULT_NOTE_REMINDER_TIME };
 }
 
 export function loadFeatureNotifyPrefs(): FeatureNotifyPrefs {
@@ -42,14 +54,24 @@ export function loadFeatureNotifyPrefs(): FeatureNotifyPrefs {
     if (!raw) return emptyFeatureNotifyPrefs();
     const p = JSON.parse(raw) as Partial<FeatureNotifyPrefs> | null;
     if (!p || typeof p !== 'object') return emptyFeatureNotifyPrefs();
-    return { version: 1, notes: p.notes === true, tasks: p.tasks === true };
+    return {
+      version: 1,
+      notes: p.notes === true,
+      tasks: p.tasks === true,
+      noteTime: normalizeNoteReminderTime(p.noteTime),
+    };
   } catch {
     return emptyFeatureNotifyPrefs();
   }
 }
 
 export function saveFeatureNotifyPrefs(p: FeatureNotifyPrefs): FeatureNotifyPrefs {
-  const next: FeatureNotifyPrefs = { version: 1, notes: p.notes === true, tasks: p.tasks === true };
+  const next: FeatureNotifyPrefs = {
+    version: 1,
+    notes: p.notes === true,
+    tasks: p.tasks === true,
+    noteTime: normalizeNoteReminderTime(p.noteTime),
+  };
   try {
     if (typeof localStorage !== 'undefined') localStorage.setItem(NOTIFY_PREFS_KEY, JSON.stringify(next));
   } catch {
@@ -222,6 +244,8 @@ export interface PlanDueOptions {
   tasksEnabled: boolean;
   notes?: readonly DueNoteLike[];
   tasks?: readonly DueTaskLike[];
+  /** Время напоминания о заметках, `HH:MM` (по умолчанию 09:00). */
+  noteTime?: string;
   limit?: number;
 }
 
@@ -246,7 +270,7 @@ function parseHm(v: unknown): { hour: number; minute: number } | null {
 
 /**
  * Чистое планирование ближайших напоминаний.
- *  • заметка: срок — дата (`YYYY-MM-DD`), напоминание в 09:00 по местному времени;
+ *  • заметка: срок — дата (`YYYY-MM-DD`), напоминание в `noteTime` (по умолчанию 09:00) по местному времени;
  *  • задача: дата + `reminder` (или `time`), выполненные и без времени пропускаются;
  *  • прошедшие моменты не планируются (не «догоняем» пользователя пачкой).
  */
@@ -254,13 +278,14 @@ export function planDueNotifications(opts: PlanDueOptions): PlannedDueNotificati
   const now = Number.isFinite(opts.now) ? Number(opts.now) : Date.now();
   const limit = Math.max(0, Math.min(200, opts.limit ?? 60));
   const out: PlannedDueNotification[] = [];
+  const noteTime = parseHm(opts.noteTime) ?? { hour: 9, minute: 0 };
 
   if (opts.notesEnabled && Array.isArray(opts.notes)) {
     for (const n of opts.notes) {
       if (!n || !n.id || n.deletedAt) continue;
       const due = typeof n.dueAt === 'string' ? n.dueAt.slice(0, 10) : '';
       if (!due) continue;
-      const atMs = localDateTimeMs(due, 9, 0);
+      const atMs = localDateTimeMs(due, noteTime.hour, noteTime.minute);
       if (atMs == null || atMs <= now) continue;
       const title = (n.title || '').trim() || 'Заметка со сроком';
       out.push({
@@ -486,6 +511,14 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
   const tracked = readTrackedIds();
   clearWebTimers();
 
+  // Единственный владелец напоминаний о задачах: если тренер включил
+  // напоминания в «Неделе» (канал 730000+, he_coach_reminders), core не ставит
+  // их повторно в 690000+. Старые tracked id (включая прежние задачи) всё равно
+  // снимаются ниже, а заметки продолжают планироваться в своём диапазоне.
+  const coachOwnsTasks = prefs.tasks && readCoachReminderSettings(ls()).enabled;
+  const notesEnabled = prefs.notes;
+  const tasksEnabled = prefs.tasks && !coachOwnsTasks;
+
   const cancelNative = async () => {
     if (cap.platform !== 'native' || tracked.length === 0) return;
     try {
@@ -497,16 +530,16 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
     if (epoch === dueSyncEpoch) writeTrackedIds([]);
   };
 
-  if (!master || (!prefs.notes && !prefs.tasks) || !cap.supported || cap.permission !== 'granted') {
+  if (!master || (!notesEnabled && !tasksEnabled) || !cap.supported || cap.permission !== 'granted') {
     await cancelNative();
-    if (!master && epoch === dueSyncEpoch) writeTrackedIds([]);
+    if ((!master || (!notesEnabled && !tasksEnabled)) && epoch === dueSyncEpoch) writeTrackedIds([]);
     return { scheduled: 0, platform: cap.platform, permission: cap.permission };
   }
 
   let notes: DueNoteLike[] = [];
   let tasks: DueTaskLike[] = [];
   try {
-    if (prefs.notes) {
+    if (notesEnabled) {
       const mod = await import('../engines/coach/coach-notes.engine');
       const res = mod.readCoachNotesResult(ls());
       notes = (res?.store?.items ?? []) as unknown as DueNoteLike[];
@@ -515,7 +548,7 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
     notes = [];
   }
   try {
-    if (prefs.tasks) {
+    if (tasksEnabled) {
       const mod = await import('../engines/coach/coach-planner.engine');
       const st = mod.readCoachPlanner(ls());
       tasks = (st?.items ?? []) as unknown as DueTaskLike[];
@@ -525,10 +558,11 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
   }
 
   const planned = planDueNotifications({
-    notesEnabled: prefs.notes,
-    tasksEnabled: prefs.tasks,
+    notesEnabled,
+    tasksEnabled,
     notes,
     tasks,
+    noteTime: prefs.noteTime,
   });
 
   if (cap.platform === 'native') {

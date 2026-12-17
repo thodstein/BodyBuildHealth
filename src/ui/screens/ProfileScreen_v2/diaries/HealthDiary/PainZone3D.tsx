@@ -257,8 +257,13 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
         baseMesh.add(overlay);
 
         sceneRef.current = {
-          camera, renderer, controls, animId: 0,
-          colorAttr, zoneIdx, anchorToZone,
+          camera,
+          renderer,
+          controls,
+          animId: 0,
+          colorAttr,
+          zoneIdx,
+          anchorToZone,
           zonesRef: zonesRef.current,
           hoverRef: hoverRef.current,
           selectedRef: selectedRef.current,
@@ -323,7 +328,7 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
     // ── Raycast: hover + клик ──
     const raycaster = new THREE.Raycaster();
     const mouse = new THREE.Vector2();
-    const rayTargets = () => (baseMesh ? [baseMesh, overlay].filter(Boolean) as THREE.Object3D[] : []);
+    const rayTargets = () => (baseMesh ? ([baseMesh, overlay].filter(Boolean) as THREE.Object3D[]) : []);
 
     const zoneAt = (event: MouseEvent): string | null => {
       if (!containerRef.current) return null;
@@ -433,10 +438,13 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
     });
   }, []);
 
-  const setZoneValue = useCallback((base: string, v: number) => {
-    if (!onChange) return;
-    onChange({ ...zones, [base]: v });
-  }, [zones, onChange]);
+  const setZoneValue = useCallback(
+    (base: string, v: number) => {
+      if (!onChange) return;
+      onChange({ ...zones, [base]: v });
+    },
+    [zones, onChange],
+  );
 
   const selectAll = useCallback(() => {
     if (!onChange) return;
@@ -473,35 +481,63 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
         aria-label="3D карта зон боли"
       >
         {failed && (
-          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10, fontSize: 12, color: '#ffffff' }}>
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 10,
+              fontSize: 12,
+              color: '#ffffff',
+            }}
+          >
             3D недоступно в этом окружении
           </div>
         )}
         {!loaded && !failed && (
-          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10 }}>
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 10,
+            }}
+          >
             <div className="loading-spinner" style={{ marginRight: 8 }} />
             <span style={{ fontSize: 12, color: '#ffffff' }}>Загрузка 3D модели…</span>
           </div>
         )}
-        {hoverInfo && !failed && (() => {
-          const val = zones[hoverInfo.base] || 0;
-          return (
-            <div style={{
-              position: 'absolute', top: 10, left: 10,
-              background: 'rgba(0,0,0,0.85)', color: '#fff',
-              padding: '8px 13px', borderRadius: 12, fontSize: 12.5,
-              pointerEvents: 'none', zIndex: 10,
-              border: `1px solid ${painZoneColor(val)}66`,
-              boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
-              fontVariantNumeric: 'tabular-nums',
-            }}>
-              <b>{hoverInfo.label}</b>
-              <span style={{ marginLeft: 7, fontWeight: 800, color: '#fff' }}>
-                {val}/10
-              </span>
-            </div>
-          );
-        })()}
+        {hoverInfo &&
+          !failed &&
+          (() => {
+            const val = zones[hoverInfo.base] || 0;
+            return (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 10,
+                  left: 10,
+                  background: 'rgba(0,0,0,0.85)',
+                  color: '#fff',
+                  padding: '8px 13px',
+                  borderRadius: 12,
+                  fontSize: 12.5,
+                  pointerEvents: 'none',
+                  zIndex: 10,
+                  border: `1px solid ${painZoneColor(val)}66`,
+                  boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                <b>{hoverInfo.label}</b>
+                <span style={{ marginLeft: 7, fontWeight: 800, color: '#fff' }}>{val}/10</span>
+              </div>
+            );
+          })()}
       </div>
 
       {/* Управление */}
@@ -510,9 +546,15 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
           <button
             onClick={selectAll}
             style={{
-              minHeight: 44, padding: '9px 16px', borderRadius: 13, cursor: 'pointer',
-              background: 'linear-gradient(135deg, rgba(236,72,153,0.24), rgba(236,72,153,0.1))', border: '1px solid rgba(236,72,153,0.45)',
-              color: '#fff', fontSize: 12.5, fontWeight: 800,
+              minHeight: 44,
+              padding: '9px 16px',
+              borderRadius: 13,
+              cursor: 'pointer',
+              background: 'linear-gradient(135deg, rgba(236,72,153,0.24), rgba(236,72,153,0.1))',
+              border: '1px solid rgba(236,72,153,0.45)',
+              color: '#fff',
+              fontSize: 12.5,
+              fontWeight: 800,
               boxShadow: '0 4px 14px rgba(236,72,153,0.22)',
             }}
           >
@@ -521,9 +563,15 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
           <button
             onClick={clearAll}
             style={{
-              minHeight: 44, padding: '9px 16px', borderRadius: 13, cursor: 'pointer',
-              background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.13)',
-              color: '#ffffff', fontSize: 12.5, fontWeight: 700,
+              minHeight: 44,
+              padding: '9px 16px',
+              borderRadius: 13,
+              cursor: 'pointer',
+              background: 'rgba(255,255,255,0.05)',
+              border: '1px solid rgba(255,255,255,0.13)',
+              color: '#ffffff',
+              fontSize: 12.5,
+              fontWeight: 700,
             }}
           >
             🧹 Сбросить
@@ -535,69 +583,118 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
       )}
 
       {/* Панель выбранной зоны: отметка боли + сводный анализ */}
-      {selectedZone && (() => {
-        const meta = SIDE_ZONES.find((z) => z.id === selectedZone);
-        if (!meta) return null;
-        const base = meta.base;
-        const val = zones[base] || 0;
-        const analysis = analysisFor ? analysisFor(base) : null;
-        const c = painZoneColor(val);
-        return (
-          <div style={{ marginTop: 10, padding: 13, borderRadius: 15, background: 'linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015))', border: `1px solid ${c}45`, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <b style={{ fontSize: 13.5, color: '#fff' }}>{meta.label}</b>
-              <button
-                onClick={() => selectZone(selectedZone)}
-                style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#ffffff', cursor: 'pointer', fontSize: 13, minWidth: 44, minHeight: 44, borderRadius: 11 }}
-                aria-label="Закрыть"
-              >
-                ✕
-              </button>
-            </div>
-            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 9, alignItems: 'center' }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.65)', marginRight: 3 }}>Боль:</span>
-              {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => (
+      {selectedZone &&
+        (() => {
+          const meta = SIDE_ZONES.find((z) => z.id === selectedZone);
+          if (!meta) return null;
+          const base = meta.base;
+          const val = zones[base] || 0;
+          const analysis = analysisFor ? analysisFor(base) : null;
+          const c = painZoneColor(val);
+          return (
+            <div
+              style={{
+                marginTop: 10,
+                padding: 13,
+                borderRadius: 15,
+                background: 'linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015))',
+                border: `1px solid ${c}45`,
+                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <b style={{ fontSize: 13.5, color: '#fff' }}>{meta.label}</b>
                 <button
-                  key={v}
-                  onClick={() => setZoneValue(base, v)}
-                  disabled={!onChange}
+                  onClick={() => selectZone(selectedZone)}
                   style={{
-                    minWidth: 32, height: 36, borderRadius: 10, fontSize: 12, fontWeight: 800,
-                    cursor: onChange ? 'pointer' : 'default', fontFamily: 'inherit',
-                    background: val === v ? `${painZoneColor(v)}30` : 'rgba(255,255,255,0.04)',
-                    border: `1px solid ${val === v ? painZoneColor(v) : 'rgba(255,255,255,0.1)'}`,
-                    boxShadow: val === v ? `0 0 0 2px ${painZoneColor(v)}33` : 'none',
-                    color: val === v ? '#fff' : 'rgba(255,255,255,0.6)',
+                    background: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.12)',
+                    color: '#ffffff',
+                    cursor: 'pointer',
+                    fontSize: 13,
+                    minWidth: 44,
+                    minHeight: 44,
+                    borderRadius: 11,
+                  }}
+                  aria-label="Закрыть"
+                >
+                  ✕
+                </button>
+              </div>
+              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 9, alignItems: 'center' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.65)', marginRight: 3 }}>
+                  Боль:
+                </span>
+                {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => (
+                  <button
+                    key={v}
+                    onClick={() => setZoneValue(base, v)}
+                    disabled={!onChange}
+                    style={{
+                      minWidth: 44,
+                      height: 44,
+                      minHeight: 44,
+                      borderRadius: 10,
+                      fontSize: 12,
+                      fontWeight: 800,
+                      cursor: onChange ? 'pointer' : 'default',
+                      fontFamily: 'inherit',
+                      background: val === v ? `${painZoneColor(v)}30` : 'rgba(255,255,255,0.04)',
+                      border: `1px solid ${val === v ? painZoneColor(v) : 'rgba(255,255,255,0.1)'}`,
+                      boxShadow: val === v ? `0 0 0 2px ${painZoneColor(v)}33` : 'none',
+                      color: val === v ? '#fff' : 'rgba(255,255,255,0.6)',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                    aria-pressed={val === v}
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
+              {analysis && (
+                <div
+                  style={{
+                    marginTop: 10,
+                    padding: 11,
+                    borderRadius: 12,
+                    background: 'rgba(0,0,0,0.25)',
+                    fontSize: 12,
+                    color: '#ffffff',
+                    lineHeight: 1.55,
                     fontVariantNumeric: 'tabular-nums',
                   }}
-                  aria-pressed={val === v}
                 >
-                  {v}
-                </button>
-              ))}
+                  <div
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 800,
+                      color: '#fff',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.7px',
+                      marginBottom: 5,
+                    }}
+                  >
+                    📊 Сводный анализ
+                  </div>
+                  <div>
+                    Последняя запись: {analysis.last ?? '—'}/10 · среднее за 30 дней: {analysis.avg30 ?? '—'}/10
+                  </div>
+                  <div style={{ marginTop: 3 }}>
+                    Записей с зоной: {analysis.count ?? 0}
+                    {analysis.trend
+                      ? ` · динамика: ${analysis.trend === 'up' ? '📈 ухудшение' : analysis.trend === 'down' ? '📉 улучшение' : '➡️ стабильно'}`
+                      : ''}
+                  </div>
+                </div>
+              )}
+              {!analysis && (
+                <div style={{ marginTop: 8, fontSize: 11.5, color: 'rgba(255,255,255,0.6)', lineHeight: 1.5 }}>
+                  Записей с этой зоной пока нет — отметьте уровень боли выше.
+                </div>
+              )}
             </div>
-            {analysis && (
-              <div style={{ marginTop: 10, padding: 11, borderRadius: 12, background: 'rgba(0,0,0,0.25)', fontSize: 12, color: '#ffffff', lineHeight: 1.55, fontVariantNumeric: 'tabular-nums' }}>
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', textTransform: 'uppercase', letterSpacing: '0.7px', marginBottom: 5 }}>
-                  📊 Сводный анализ
-                </div>
-                <div>Последняя запись: {analysis.last ?? '—'}/10 · среднее за 30 дней: {analysis.avg30 ?? '—'}/10</div>
-                <div style={{ marginTop: 3 }}>
-                  Записей с зоной: {analysis.count ?? 0}
-                  {analysis.trend
-                    ? ` · динамика: ${analysis.trend === 'up' ? '📈 ухудшение' : analysis.trend === 'down' ? '📉 улучшение' : '➡️ стабильно'}`
-                    : ''}
-                </div>
-              </div>
-            )}
-            {!analysis && (
-              <div style={{ marginTop: 8, fontSize: 11.5, color: 'rgba(255,255,255,0.6)', lineHeight: 1.5 }}>
-                Записей с этой зоной пока нет — отметьте уровень боли выше.
-              </div>
-            )}
-          </div>
-        );
-      })()}
+          );
+        })()}
 
       {/* Чипы зон: 13 (левая/правая стороны) */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 9 }}>
@@ -610,8 +707,16 @@ export const PainZone3D: React.FC<PainZone3DProps> = ({ zones, onChange, height 
               key={z.id}
               onClick={() => selectZone(z.id)}
               style={{
-                display: 'flex', alignItems: 'center', gap: 5, padding: '10px 12px', borderRadius: 999,
-                fontSize: 11.5, fontWeight: active ? 800 : 600, cursor: 'pointer', minHeight: 40,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '10px 12px',
+                borderRadius: 999,
+                fontSize: 11.5,
+                fontWeight: active ? 800 : 600,
+                cursor: 'pointer',
+                minHeight: 44,
+                minWidth: 44,
                 background: active ? `${c}2e` : 'rgba(255,255,255,0.03)',
                 border: `1px solid ${active ? c : 'rgba(255,255,255,0.09)'}`,
                 color: active ? '#fff' : 'rgba(255,255,255,0.65)',

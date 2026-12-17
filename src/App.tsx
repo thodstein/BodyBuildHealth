@@ -1062,7 +1062,9 @@ export default function App() {
         ref={mainRef}
         style={{
           position: 'relative',
-          zIndex: 1,
+          // Без z-index: main не должен создавать stacking context, иначе
+          // position:fixed модалки/оверлеи внутри main оказываются НИЖЕ
+          // фиксированного дока .tabs (z-index:100), несмотря на свои z-index.
           flex: 1,
           overflow: 'hidden',
           display: 'flex',
@@ -1089,7 +1091,6 @@ export default function App() {
           className={slideDir ? `tab-slide-${slideDir}` : undefined}
           style={{
             position: 'relative',
-            zIndex: 1,
             flex: 1,
             display: 'flex',
             flexDirection: 'column',
@@ -1097,7 +1098,16 @@ export default function App() {
           }}
         >
           {/* Sync + locale toggles (top-right) */}
-          <div style={{ position: 'absolute', top: 8, right: 8, zIndex: 1000, display: 'flex', gap: 6 }}>
+          <div
+            style={{
+              position: 'absolute',
+              top: 'calc(var(--tg-safe-top, 0px) + 8px)',
+              right: 8,
+              zIndex: 1000,
+              display: 'flex',
+              gap: 6,
+            }}
+          >
             <KvSyncButton />
             <button
               onClick={() => setLocale(getLocale() === 'ru' ? 'en' : 'ru')}
@@ -1132,7 +1142,16 @@ export default function App() {
           для APK и в styles.css для web/TG). */}
       {!appLocked && initialized && (
         <NativeFab
-          hidden={fabHidden}
+          // Глобальный FAB не должен перекрывать модалки/футер/viewer и плитки
+          // hero на профиле и самостоятельных экранах — там свои действия.
+          hidden={
+            fabHidden ||
+            tab === 'profile' ||
+            tab === 'calendar' ||
+            tab === 'notes' ||
+            tab === 'journal' ||
+            tab === 'coach'
+          }
           onQuickLog={() => go('training', 'diary')}
           onQuickMeal={() => handleNavigate('add-meal')}
           onQuickCalendar={() => go('calendar')}
@@ -1145,10 +1164,7 @@ export default function App() {
       {/* Режим тренера: угловая кнопка «в свой профиль» — пока режим включён.
           На самом экране тренера (и на hero профиля) она не нужна. */}
       {!appLocked && initialized && (
-        <CoachCornerButton
-          hidden={tab === 'coach' || (tab === 'profile' && subTab == null)}
-          onOpenCoach={() => go('coach')}
-        />
+        <CoachCornerButton hidden={tab === 'coach' || tab === 'profile'} onOpenCoach={() => go('coach')} />
       )}
       <nav className="tabs" aria-label="Основная навигация">
         {PRIMARY_NAV.map((item) => (

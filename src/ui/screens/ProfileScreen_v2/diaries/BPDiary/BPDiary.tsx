@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ruCount, RU_MEASUREMENTS } from '../../../../../engines/ru-plural';
 import { colors } from '../../ui';
 import { NativeIcon } from '../../../../native/NativeIcons';
@@ -55,7 +55,7 @@ import {
   sortEntriesByTimestamp,
   validateBpEntry,
   getBpEntries,
-  commitBpEntries,
+  commitBpEntriesChecked,
   getPulseDaypartAverages,
   getPulseTrend,
   getOrthostaticPairs,
@@ -69,7 +69,10 @@ import { BPChart } from './BPChart';
 import { useBPAlerts } from './useBPAlerts';
 import { calculateTrend } from './bp-trend-prediction';
 import { AnimatedCounter } from '@/ui/components/AnimatedCounter';
-import { getProfile } from '../../../../../core/profile-manager';
+import { getProfile, getProfileVersion, onProfileChange } from '../../../../../core/profile-manager';
+import { ConfirmDialogProvider, useConfirmDialog } from '../../../TrainingScreen_parts/ConfirmDialog';
+import { useAndroidBackHandler } from '../../../../../core/use-android-back';
+import { toastStore } from '../../../../../core/toast';
 
 const KEY = 'he_bp_diary';
 type BPForm = {
@@ -91,6 +94,62 @@ const BP_POSITION_LABEL: Record<string, string> = { sitting: 'Сидя', standin
 const BP_TIME_LABEL: Record<string, string> = { morning: 'Утро', afternoon: 'День', evening: 'Вечер', night: 'Ночь' };
 const bpPositionLabel = (v?: string) => (v ? BP_POSITION_LABEL[v] || v : '—');
 const bpTimeLabel = (v?: string) => (v ? BP_TIME_LABEL[v] || v : '—');
+
+const BP_POSITION_OPTIONS = [
+  ['sitting', 'Сидя'],
+  ['standing', 'Стоя'],
+  ['lying', 'Лёжа'],
+] as const;
+const BP_ARM_OPTIONS = [
+  ['left', 'Левая'],
+  ['right', 'Правая'],
+] as const;
+const BP_TIME_OPTIONS = [
+  ['morning', 'Утро'],
+  ['afternoon', 'День'],
+  ['evening', 'Вечер'],
+  ['night', 'Ночь'],
+] as const;
+
+/** Нативный селект → 44px чипы-радио (APK-safe, без нативного списка). */
+function ChoiceChips<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly (readonly [T, string])[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label}>
+      <div style={{ fontSize: 11, color: colors.textMuted, marginBottom: 4 }}>{label}</div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+        {options.map(([val, text]) => {
+          const active = value === val;
+          return (
+            <button
+              key={val}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onChange(val)}
+              style={{
+                ...(active ? chipActive(ACCENT) : chip(ACCENT)),
+                borderColor: active ? 'rgba(239,68,68,0.6)' : 'rgba(255,255,255,0.11)',
+                padding: '8px 10px',
+              }}
+            >
+              {text}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 const btn: React.CSSProperties = {
   ...btnBase(ACCENT),
@@ -145,7 +204,9 @@ const defaultDraft = (): BPForm => ({
   selectedSymptoms: [],
 });
 
-export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDataChange }) => {
+const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDataChange }) => {
+  const { confirm } = useConfirmDialog();
+  const profileVersion = useSyncExternalStore(onProfileChange, getProfileVersion);
   const [rows, setRows] = useState<BPEntry[]>([]);
   // Персистентный черновик модалки: ввод не теряется при случайном закрытии/переключении вкладок.
   const [draft, setDraft, resetDraft] = useDiaryDraft<BPForm>('he_draft_bp_inline', defaultDraft);
@@ -171,17 +232,36 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
     if (open) setRows(sortEntriesByTimestamp(getBpEntries()));
   }, [open]);
 
-  const [alerts, dismissAlert] = useBPAlerts({
+  const [alerts, dismissAlert, resetAlerts] = useBPAlerts({
     entries: rows,
     medicationTaken: rows[0]?.medicationTaken,
     lastMeasurementDate: rows[0]?.date,
   });
+  // АПК: «назад» закрывает форму добавления/редактирования, а не весь дневник.
+  useAndroidBackHandler(modal, () => setModal(false));
+  useEffect(() => {
+    if (!modal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [modal]);
 
-  const commit = (next: BPEntry[], remember = true) => {
-    const ordered = commitBpEntries(next);
+  /** Честная запись: state/undo/onDataChange меняются только после подтверждённой записи в storage. */
+  const commit = (next: BPEntry[], remember = true): boolean => {
+    const ordered = commitBpEntriesChecked(next);
+    if (!ordered) {
+      toastStore.error('⚠ Не удалось сохранить запись АД: недостаточно места на устройстве');
+      return false;
+    }
     setRows(ordered);
     if (remember) setUndo(rows);
     onDataChange?.();
+    return true;
   };
 
   const openNew = () => {
@@ -254,7 +334,9 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
       symptoms: draft.selectedSymptoms,
       notes: noteCombined || undefined,
     };
-    commit(editing ? rows.map((x) => (x.id === editing ? entry : x)) : sortEntriesByTimestamp([entry, ...rows]));
+    // При quota-ошибке форма остаётся открытой с введёнными данными (новый замер не теряется).
+    if (!commit(editing ? rows.map((x) => (x.id === editing ? entry : x)) : sortEntriesByTimestamp([entry, ...rows])))
+      return;
     setModal(false);
     setEditing(null);
     setSessionMode(false);
@@ -289,11 +371,36 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
   };
 
   const deleteRow = (id: string) => {
-    setUndo(rows);
     commit(
       rows.filter((r) => r.id !== id),
       true,
     );
+  };
+
+  const askDeleteRow = async (id: string) => {
+    const confirmed = await confirm({
+      title: 'Удалить запись?',
+      message: 'Запись измерения АД будет удалена.',
+      confirmLabel: 'Удалить',
+      cancelLabel: 'Отмена',
+      danger: true,
+    });
+    if (confirmed) deleteRow(id);
+  };
+
+  const clearDiary = async () => {
+    const confirmed = await confirm({
+      title: 'Очистить дневник давления?',
+      message: 'Все записи АД будут удалены. Действие можно отменить кнопкой «Отменить».',
+      confirmLabel: 'Очистить',
+      cancelLabel: 'Отмена',
+      danger: true,
+    });
+    if (!confirmed) return;
+    // Сброс дневника чистит и запомненные скрытия алертов (he_bp_alerts_dismissed)
+    // только после подтверждённой записи пустого дневника.
+    if (!commit([])) return;
+    resetAlerts();
   };
 
   // --- computed values ---
@@ -399,10 +506,12 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
   const homeClassLabel = homeClass ? getBpClassificationLabel(homeClass) : null;
   const homeClassColor = homeClass ? getBpClassificationColor(homeClass) : '#ffffff';
   const cardioRisk = useMemo(() => {
+    // Перечитываем профиль свежим (не кэш useMemo только по rows):
+    // смена возраста/пола в профиле обновляет сердечно-сосудистый профиль.
     const profile = getProfile();
     const personal = profile.settings?.personal || {};
     return estimateCardioRisk(rows, { age: Number(personal.age) || 0, sex: personal.sex });
-  }, [rows]);
+  }, [rows, profileVersion]);
 
   // ЧСС (утро/вечер) — ведётся в записях АД (поле hr)
   const pulseDayparts = useMemo(() => getPulseDaypartAverages(rows, 7), [rows]);
@@ -626,10 +735,7 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
         onToday={openNew}
         undoActive={!!undo}
         onUndo={() => {
-          if (undo) {
-            commit(undo, false);
-            setUndo(null);
-          }
+          if (undo && commit(undo, false)) setUndo(null);
         }}
         exportActions={[
           { label: '📥 CSV-файл', onClick: exportCsv },
@@ -649,7 +755,7 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
           {
             label: '🗑 Очистить дневник',
             onClick: () => {
-              if (window.confirm('Очистить дневник давления?')) commit([]);
+              void clearDiary();
             },
             danger: true,
           },
@@ -699,7 +805,9 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
           {(['all', '7', '30', '90'] as const).map((x) => (
             <button
               key={x}
+              type="button"
               style={range === x ? chipActive(ACCENT) : chip(ACCENT)}
+              aria-pressed={range === x}
               onClick={() => {
                 setRange(x);
                 setPage(1);
@@ -711,16 +819,18 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
           <div style={{ flex: 1 }} />
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <input
-              style={{ ...input, width: 180, paddingRight: query ? 38 : undefined }}
+              style={{ ...input, width: 180, paddingRight: query ? 48 : undefined }}
               placeholder="🔍 Поиск"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
                 setPage(1);
               }}
+              aria-label="Поиск по дате и показателям АД"
             />
             {query && (
               <button
+                type="button"
                 onClick={() => {
                   setQuery('');
                   setPage(1);
@@ -728,20 +838,20 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
                 aria-label="Очистить поиск"
                 style={{
                   position: 'absolute',
-                  right: 7,
+                  right: 2,
                   background: 'rgba(255,255,255,0.08)',
                   border: '1px solid rgba(255,255,255,0.12)',
-                  borderRadius: 10,
+                  borderRadius: 12,
                   color: colors.textMuted,
                   cursor: 'pointer',
-                  width: 30,
-                  height: 30,
-                  minWidth: 30,
-                  minHeight: 30,
+                  width: 44,
+                  height: 44,
+                  minWidth: 44,
+                  minHeight: 44,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: 12,
+                  fontSize: 14,
                 }}
               >
                 ✕
@@ -749,13 +859,21 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
             )}
           </div>
           <button
+            type="button"
             style={chip(ACCENT)}
+            aria-label="Сортировать по дате"
             onClick={() => setSort({ key: 'date', dir: sort.dir === 'asc' ? 'desc' : 'asc' })}
           >
             ↕ Дата
           </button>
           {(['journal', 'stats', 'analysis'] as const).map((t) => (
-            <button key={t} style={tab === t ? chipActive(ACCENT) : chip(ACCENT)} onClick={() => setTab(t)}>
+            <button
+              key={t}
+              type="button"
+              style={tab === t ? chipActive(ACCENT) : chip(ACCENT)}
+              aria-pressed={tab === t}
+              onClick={() => setTab(t)}
+            >
               {t === 'journal' ? '📋 Журнал' : t === 'stats' ? '📊 Статистика' : '🔬 Анализ'}
             </button>
           ))}
@@ -972,12 +1090,7 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
                           <button style={btn} onClick={() => editRow(x)}>
                             Изменить
                           </button>{' '}
-                          <button
-                            style={btn}
-                            onClick={() => {
-                              if (window.confirm('Удалить запись?')) deleteRow(x.id || x.date);
-                            }}
-                          >
+                          <button style={btn} onClick={() => void askDeleteRow(x.id || x.date)}>
                             Удалить
                           </button>
                         </td>
@@ -1671,6 +1784,9 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
           }}
         >
           <form
+            role="dialog"
+            aria-modal="true"
+            aria-label={editing ? 'Редактирование АД' : 'Добавить запись АД'}
             onSubmit={(e) => {
               e.preventDefault();
               save();
@@ -1726,20 +1842,58 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
                 </label>
               ))}
             </div>
-            <label
-              style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, cursor: 'pointer', fontSize: 13 }}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={sessionMode}
+              onClick={() => setSessionMode((v) => !v)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                marginTop: 10,
+                width: '100%',
+                minHeight: 44,
+                padding: '8px 10px',
+                borderRadius: 12,
+                border: `1px solid ${sessionMode ? 'rgba(239,68,68,0.45)' : 'rgba(255,255,255,0.11)'}`,
+                background: sessionMode ? 'rgba(239,68,68,0.12)' : 'rgba(255,255,255,0.04)',
+                color: sessionMode ? '#f87171' : colors.textMuted,
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                textAlign: 'left',
+              }}
             >
-              <input
-                type="checkbox"
-                checked={sessionMode}
-                onChange={(e) => setSessionMode(e.target.checked)}
-                style={{ accentColor: ACCENT }}
-              />
-              <span style={{ fontWeight: 700, color: sessionMode ? '#f87171' : colors.textMuted }}>
-                Сессия 2-3 замера (усреднение)
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 44,
+                  height: 26,
+                  borderRadius: 999,
+                  background: sessionMode ? ACCENT : 'rgba(255,255,255,0.16)',
+                  position: 'relative',
+                  flexShrink: 0,
+                  transition: 'background 0.15s',
+                }}
+              >
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: 3,
+                    left: sessionMode ? 21 : 3,
+                    width: 20,
+                    height: 20,
+                    borderRadius: '50%',
+                    background: '#fff',
+                    transition: 'left 0.15s',
+                  }}
+                />
               </span>
-              <span style={{ fontSize: 11, color: colors.textMuted }}>ESC: 2-3 измерения → среднее</span>
-            </label>
+              <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <span style={{ fontWeight: 700, fontSize: 13 }}>Сессия 2-3 замера (усреднение)</span>
+                <span style={{ fontSize: 11 }}>ESC: 2-3 измерения → среднее</span>
+              </span>
+            </button>
             {sessionMode && (
               <div
                 style={{
@@ -1757,6 +1911,7 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
                   <input
                     style={input}
                     placeholder="Систола 2"
+                    aria-label="Систола 2"
                     value={s2}
                     onChange={(e) => setS2(e.target.value)}
                     inputMode="numeric"
@@ -1764,6 +1919,7 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
                   <input
                     style={input}
                     placeholder="Диастола 2"
+                    aria-label="Диастола 2"
                     value={d2}
                     onChange={(e) => setD2(e.target.value)}
                     inputMode="numeric"
@@ -1771,6 +1927,7 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
                   <input
                     style={input}
                     placeholder="Пульс 2"
+                    aria-label="Пульс 2"
                     value={p2}
                     onChange={(e) => setP2(e.target.value)}
                     inputMode="numeric"
@@ -1778,6 +1935,7 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
                   <input
                     style={input}
                     placeholder="Систола 3 (опц.)"
+                    aria-label="Систола 3"
                     value={s3}
                     onChange={(e) => setS3(e.target.value)}
                     inputMode="numeric"
@@ -1785,6 +1943,7 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
                   <input
                     style={input}
                     placeholder="Диастола 3"
+                    aria-label="Диастола 3"
                     value={d3}
                     onChange={(e) => setD3(e.target.value)}
                     inputMode="numeric"
@@ -1792,6 +1951,7 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
                   <input
                     style={input}
                     placeholder="Пульс 3"
+                    aria-label="Пульс 3"
                     value={p3}
                     onChange={(e) => setP3(e.target.value)}
                     inputMode="numeric"
@@ -1845,52 +2005,57 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
                 </div>
               </div>
             )}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginTop: 8 }}>
-              <label>
-                Положение
-                <select
-                  style={input}
-                  value={draft.position as string}
-                  onChange={(e) => setDraft({ ...draft, position: e.target.value })}
-                >
-                  <option value="sitting">Сидя</option>
-                  <option value="standing">Стоя</option>
-                  <option value="lying">Лёжа</option>
-                </select>
-              </label>
-              <label>
-                Рука
-                <select
-                  style={input}
-                  value={draft.arm as string}
-                  onChange={(e) => setDraft({ ...draft, arm: e.target.value })}
-                >
-                  <option value="left">Левая</option>
-                  <option value="right">Правая</option>
-                </select>
-              </label>
-              <label>
-                Время
-                <select
-                  style={input}
-                  value={draft.timeOfDay as string}
-                  onChange={(e) => setDraft({ ...draft, timeOfDay: e.target.value })}
-                >
-                  <option value="morning">Утро</option>
-                  <option value="afternoon">День</option>
-                  <option value="evening">Вечер</option>
-                  <option value="night">Ночь</option>
-                </select>
-              </label>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))',
+                gap: 8,
+                marginTop: 8,
+              }}
+            >
+              <ChoiceChips
+                label="Положение"
+                value={draft.position || 'sitting'}
+                options={BP_POSITION_OPTIONS}
+                onChange={(v) => setDraft({ ...draft, position: v })}
+              />
+              <ChoiceChips
+                label="Рука"
+                value={draft.arm || 'left'}
+                options={BP_ARM_OPTIONS}
+                onChange={(v) => setDraft({ ...draft, arm: v })}
+              />
+              <ChoiceChips
+                label="Время"
+                value={draft.timeOfDay || 'morning'}
+                options={BP_TIME_OPTIONS}
+                onChange={(v) => setDraft({ ...draft, timeOfDay: v })}
+              />
             </div>
-            <label style={{ display: 'block', marginTop: 8 }}>
-              <input
-                type="checkbox"
-                checked={!!draft.medicationTaken}
-                onChange={(e) => setDraft({ ...draft, medicationTaken: e.target.checked })}
-              />{' '}
-              Лекарство принято
-            </label>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={!!draft.medicationTaken}
+              onClick={() => setDraft({ ...draft, medicationTaken: !draft.medicationTaken })}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                marginTop: 8,
+                minHeight: 44,
+                padding: '8px 12px',
+                borderRadius: 12,
+                border: `1px solid ${draft.medicationTaken ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.11)'}`,
+                background: draft.medicationTaken ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.04)',
+                color: draft.medicationTaken ? '#86efac' : colors.text,
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                fontWeight: 600,
+                fontSize: 13,
+              }}
+            >
+              <span aria-hidden="true">{draft.medicationTaken ? '✓' : '○'}</span> Лекарство принято
+            </button>
             <div style={{ display: 'block', marginTop: 10 }}>
               <div style={{ marginBottom: 8, fontSize: 12, fontWeight: 700, color: '#fff' }}>Симптомы</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -1952,3 +2117,10 @@ export const BPDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDa
     </div>
   );
 };
+
+/** Дневник АД с app-style подтверждениями (АПК: без системного confirm). */
+export const BPDiary: React.FC<DiaryWindowProps> = (props) => (
+  <ConfirmDialogProvider>
+    <BPDiaryInner {...props} />
+  </ConfirmDialogProvider>
+);

@@ -71,4 +71,51 @@ describe('DiaryCard — аудит рендера', () => {
     expect(screen.getByText('Ещё нет записей')).toBeTruthy();
     expect(screen.getByText('Единицы: кг / см')).toBeTruthy();
   });
+
+  it('нет вложенных интерактивных элементов: карточка — контейнер, действия — отдельные кнопки 44px', () => {
+    const { container, unmount } = render(
+      <DiaryCard
+        diaryKey="sleep"
+        count={2}
+        last="2026-09-01"
+        daysSinceLast={1}
+        loggedToday={false}
+        onAdd={noop}
+        onOpen={noop}
+        history={[{ date: '2026-09-01' }]}
+      />,
+    );
+    const card = container.querySelector('.diary-card') as HTMLElement;
+    expect(card.tagName).toBe('DIV');
+    expect(card.getAttribute('role')).toBeNull();
+    expect(container.querySelectorAll('[role="button"]')).toHaveLength(0);
+    expect(container.querySelectorAll('button button')).toHaveLength(0);
+    expect(container.querySelectorAll('a button, button a')).toHaveLength(0);
+    const main = container.querySelector('.diary-card-main') as HTMLElement;
+    expect(main.tagName).toBe('BUTTON');
+    expect(main.getAttribute('aria-label')).toContain('Открыть дневник «Сон»');
+    const add = container.querySelector('.diary-card-add') as HTMLElement;
+    const open = container.querySelector('.diary-card-open') as HTMLElement;
+    expect(add.style.minHeight).toBe('44px');
+    expect(open.style.minHeight).toBe('44px');
+    // Карточка не содержит кнопку внутри кнопки: main — сиблинг нижнего ряда.
+    expect(main.contains(add)).toBe(false);
+    expect(main.contains(open)).toBe(false);
+    unmount();
+
+    const large = render(
+      <DiaryCard
+        diaryKey="weight"
+        count={0}
+        last=""
+        daysSinceLast={null}
+        loggedToday={false}
+        onAdd={noop}
+        onOpen={noop}
+      />,
+    );
+    expect(large.container.querySelectorAll('button button')).toHaveLength(0);
+    expect(large.container.querySelectorAll('[role="button"]')).toHaveLength(0);
+    expect((large.container.querySelector('.diary-card') as HTMLElement).getAttribute('role')).toBeNull();
+  });
 });

@@ -26,8 +26,7 @@ vi.mock('../db', () => ({
   deleteSpaceDatabases: vi.fn(async () => {}),
   deleteWeightPhotoDatabase: vi.fn(async () => {}),
   readSpaceStores: (spaceId: string) => readSpaceStores(spaceId),
-  writeSpaceStores: (spaceId: string, stores: Record<string, any[]>) =>
-    writeSpaceStores(spaceId, stores),
+  writeSpaceStores: (spaceId: string, stores: Record<string, any[]>) => writeSpaceStores(spaceId, stores),
 }));
 
 /**
@@ -79,7 +78,7 @@ describe('бэкап уносит базы всех пространств', () 
 
     const b = await collectBackup();
 
-    const asked = readSpaceStores.mock.calls.map(c => c[0]);
+    const asked = readSpaceStores.mock.calls.map((c) => c[0]);
     expect(asked).toContain('home');
     expect(asked).toContain(a1);
     // спрашиваем ровно пространства устройства: домашнее + атлет из реестра
@@ -110,12 +109,12 @@ describe('бэкап уносит базы всех пространств', () 
 
     await importBackup(file);
 
-    const written = writeSpaceStores.mock.calls.map(c => c[0]);
+    const written = writeSpaceStores.mock.calls.map((c) => c[0]);
     expect(written).toContain('home');
     expect(written).toContain(a1);
     // данные атлета — в базу атлета, домашние — в домашнюю
-    const homeCall = writeSpaceStores.mock.calls.find(c => c[0] === 'home');
-    const athleteCall = writeSpaceStores.mock.calls.find(c => c[0] === a1);
+    const homeCall = writeSpaceStores.mock.calls.find((c) => c[0] === 'home');
+    const athleteCall = writeSpaceStores.mock.calls.find((c) => c[0] === a1);
     expect(homeCall?.[1].diary).toEqual([{ id: 'h' }]);
     expect(athleteCall?.[1].diary).toEqual([{ id: 'a' }]);
   });
@@ -131,15 +130,12 @@ describe('бэкап уносит базы всех пространств', () 
 
     await importBackup(legacy);
 
-    expect(writeSpaceStores.mock.calls.map(c => c[0])).toEqual(['home']);
+    expect(writeSpaceStores.mock.calls.map((c) => c[0])).toEqual(['home']);
   });
 
   it('ключи пишутся физическими: домашний профиль не попадает в пространство атлета', async () => {
     const a1 = athleteSpaceId('a1');
-    const reg = setActiveSpace(
-      upsertSpace(emptyRegistry(), { id: a1, athleteId: 'a1', label: 'Иван' }).registry,
-      a1,
-    );
+    const reg = setActiveSpace(upsertSpace(emptyRegistry(), { id: a1, athleteId: 'a1', label: 'Иван' }).registry, a1);
     localStorage.setItem(DATA_SPACE_KEY, serializeRegistry(reg));
 
     // Шов в этом файле не стоит, поэтому проверяем именно сырые ключи: файл хранит
@@ -160,30 +156,29 @@ describe('бэкап уносит базы всех пространств', () 
     expect(localStorage.getItem(toPhysicalKey(a1, 'he_profile_v2'))).toBe('{"name":"Иван"}');
     // и ни один ключ не «удвоился» префиксом
     const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? '');
-    expect(keys.filter(k => k.startsWith('he_ath_he_ath_'))).toEqual([]);
+    expect(keys.filter((k) => k.startsWith('he_ath_he_ath_'))).toEqual([]);
   });
 
   it('«удалить все данные» из пространства атлета чистит и домашнюю базу', async () => {
     const { softClear } = await import('../data-backup');
     const { deleteSpaceDatabases, deleteWeightPhotoDatabase } = await import('../db');
     const a1 = athleteSpaceId('a1');
-    const reg = setActiveSpace(
-      upsertSpace(emptyRegistry(), { id: a1, athleteId: 'a1', label: 'Иван' }).registry,
-      a1,
-    );
+    const reg = setActiveSpace(upsertSpace(emptyRegistry(), { id: a1, athleteId: 'a1', label: 'Иван' }).registry, a1);
     localStorage.setItem(DATA_SPACE_KEY, serializeRegistry(reg));
     localStorage.setItem('he_profile_v2', 'тренер');
     localStorage.setItem('he_session_v2', 'сессия');
     localStorage.setItem(toPhysicalKey(a1, 'he_profile_v2'), 'иван');
     writeSpaceStores.mockClear();
     const purged: string[][] = [];
-    setSpacePurgeHandler(ids => { purged.push([...ids]); });
+    setSpacePurgeHandler((ids) => {
+      purged.push([...ids]);
+    });
 
     await softClear();
 
     // домашняя база чистится по сторам — чистить только открытое пространство
     // (а открыт атлет) значило бы оставить домашние дневники на диске
-    const homeWrite = writeSpaceStores.mock.calls.find(c => c[0] === 'home');
+    const homeWrite = writeSpaceStores.mock.calls.find((c) => c[0] === 'home');
     expect(homeWrite).toBeTruthy();
     // база атлета удаляется целиком
     // аргумент — массив пространств, поэтому разворачиваем на два уровня
@@ -273,7 +268,11 @@ describe('файл копии для пользователя', () => {
 describe('забыть всех атлетов', () => {
   beforeEach(() => {
     localStorage.clear();
-    try { sessionStorage.clear(); } catch { /* ignore */ }
+    try {
+      sessionStorage.clear();
+    } catch {
+      /* ignore */
+    }
     readSpaceStores.mockClear();
     writeSpaceStores.mockClear();
     _resetSpaceTokensCache();
@@ -304,7 +303,9 @@ describe('забыть всех атлетов', () => {
     // приложения; в тесте ставим явно (окно настоящее, jsdom).
     expect(installDataSpaceStorage(window)).not.toBeNull();
     const purged: string[][] = [];
-    setSpacePurgeHandler(ids => { purged.push([...ids]); });
+    setSpacePurgeHandler((ids) => {
+      purged.push([...ids]);
+    });
     const res = await forgetAllAthletes();
 
     expect(res.spaces).toBe(2);
@@ -343,7 +344,9 @@ describe('забыть всех атлетов', () => {
     const { installDataSpaceStorage } = await import('../data-space');
     expect(installDataSpaceStorage(window)).not.toBeNull();
     const purged: string[][] = [];
-    setSpacePurgeHandler(ids => { purged.push([...ids]); });
+    setSpacePurgeHandler((ids) => {
+      purged.push([...ids]);
+    });
 
     const res = await forgetAllAthletes();
 
@@ -448,8 +451,10 @@ describe('копия уносит фотографии веса', () => {
     expect(describeBackup(b).photosOmitted).toBe(false);
   });
 
-  it('файл формата 2.0 (без фото) восстанавливается и фото не трогает', async () => {
+  it('файл формата 2.0 (без фото) не пишет фото из файла, а старые фото заменяет', async () => {
     const { importBackup } = await import('../data-backup');
+    const { deleteWeightPhotoDatabase } = await import('../db');
+    vi.mocked(deleteWeightPhotoDatabase).mockClear();
     await importBackup({
       app: 'health-engine',
       version: '2.0',
@@ -459,5 +464,6 @@ describe('копия уносит фотографии веса', () => {
       localStorage: {},
     });
     expect(photos.written).toEqual([]);
+    expect(vi.mocked(deleteWeightPhotoDatabase).mock.calls.flat()).toContain('home');
   });
 });

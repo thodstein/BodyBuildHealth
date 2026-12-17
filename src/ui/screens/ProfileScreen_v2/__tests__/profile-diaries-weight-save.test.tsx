@@ -8,6 +8,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import { ProfileDiariesTab } from '../ProfileDiariesTab';
 import { memoryStore } from '../../../../engines/weight-photo-store';
+import { toastStore, type Toast } from '../../../../core/toast';
+
+let toasts: Toast[] = [];
+let unsubToasts: (() => void) | null = null;
 
 beforeEach(() => {
   localStorage.clear();
@@ -15,13 +19,15 @@ beforeEach(() => {
   memoryStore.clear();
   vi.restoreAllMocks();
   window.confirm = vi.fn(() => true);
-  (window as any).showToast = vi.fn();
+  toasts = [];
+  unsubToasts = toastStore.subscribe((t) => toasts.push(t));
 });
 
 afterEach(() => {
   cleanup();
+  unsubToasts?.();
+  unsubToasts = null;
   vi.restoreAllMocks();
-  delete (window as any).showToast;
 });
 
 const openQuickWeight = () => {
@@ -63,11 +69,12 @@ describe('ProfileDiariesTab — честное сохранение веса', (
     openQuickWeight();
     fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
 
-    const toast = (window as any).showToast as ReturnType<typeof vi.fn>;
-    await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(String(toast.mock.calls[0][0])).toMatch(/Не удалось сохранить вес/);
+    await waitFor(() => expect(toasts.length).toBeGreaterThan(0));
+    expect(toasts.map((t) => t.message).join(' ')).toMatch(/Не удалось сохранить вес/);
     expect(JSON.parse(localStorage.getItem('he_weight_log') || '[]')).toHaveLength(1);
-    expect(screen.queryByRole('status')).toBeNull();
+    // Модалка остаётся открытой при сбое — ввод не теряется.
+    expect(screen.getByRole('dialog', { name: 'Быстрый ввод веса' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Отменить/ })).toBeNull();
   });
 
   it('импорт: сбой сохранения веса не рапортует успех и не меняет лог', async () => {
@@ -85,10 +92,11 @@ describe('ProfileDiariesTab — честное сохранение веса', (
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     fireEvent.change(input);
 
-    const toast = (window as any).showToast as ReturnType<typeof vi.fn>;
-    await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(toast.mock.calls.some((c: unknown[]) => /Не удалось сохранить вес/.test(String(c[0])))).toBe(true);
-    expect(toast.mock.calls.some((c: unknown[]) => /Дневники импортированы/.test(String(c[0])))).toBe(false);
+    fireEvent.click(await screen.findByRole('button', { name: 'Импортировать' }));
+    await waitFor(() => expect(toasts.length).toBeGreaterThan(0));
+    const messages = toasts.map((t) => t.message);
+    expect(messages.some((m) => /Не удалось сохранить вес/.test(m))).toBe(true);
+    expect(messages.some((m) => /Дневники импортированы/.test(m))).toBe(false);
     expect(JSON.parse(localStorage.getItem('he_weight_log') || '[]')).toEqual([{ date: '2020-01-01', weight: 80 }]);
   });
 });

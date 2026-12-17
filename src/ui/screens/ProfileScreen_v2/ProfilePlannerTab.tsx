@@ -34,8 +34,11 @@ import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
 import { localIsoDate, shiftIsoDate } from '../../../core/local-date';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
+import { toastStore } from '../../../core/toast';
 import { readCoachState } from '../../../engines/coach/coach-mode.engine';
 import { queueDueNotificationSync } from '../../../core/notifications';
+import { PlannerSelect } from './planner-controls';
+import { buildPlannerExportJson, buildPlannerIcs, mergePlannerImport, parsePlannerImport } from './planner-export';
 import {
   COACH_MONTH_LABELS,
   COACH_PLANNER_MAX,
@@ -213,7 +216,8 @@ const inputStyle: React.CSSProperties = {
   minHeight: 44,
   borderRadius: 12,
   padding: '10px 12px',
-  fontSize: 13.5,
+  // 16px — порог iOS: меньший шрифт в поле включает авто-зум страницы.
+  fontSize: 16,
   color: '#fff',
   background: 'rgba(255,255,255,0.06)',
   border: '1px solid rgba(255,255,255,0.12)',
@@ -345,6 +349,13 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const initialAthleteAppliedRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  // Импорт задач: сначала читаем и проверяем файл, затем подтверждение.
+  const [importPending, setImportPending] = useState<{
+    items: CoachTask[];
+    skipped: number;
+    fileName: string;
+  } | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
   // Последняя удалённая задача — для «Вернуть» (удаление подтверждается, но не безвозвратно).
   const [lastDeleted, setLastDeleted] = useState<CoachTask | null>(null);
   // Ошибку карточки показываем рядом с «Сохранить», а не только в быстром вводе внизу.
@@ -418,6 +429,10 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       setConfirmDeleteId(null);
       return;
     }
+    if (importPending) {
+      setImportPending(null);
+      return;
+    }
     if (detailId) {
       setDetailId(null);
       setDraft(null);
@@ -432,8 +447,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [confirmDeleteId, detailId]);
-  useAndroidBackHandler(!!confirmDeleteId || !!detailId, closeTopLayer);
+  }, [confirmDeleteId, detailId, importPending]);
+  useAndroidBackHandler(!!confirmDeleteId || !!importPending || !!detailId, closeTopLayer);
 
   const nameOf = (id: string | null): string => (id ? (athletes.find((a) => a.id === id)?.name ?? 'атлет удалён') : '');
 
@@ -453,6 +468,83 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     // серия быстрых изменений схлопывается в один пересчёт расписания).
     queueDueNotificationSync();
     return true;
+  };
+
+  /** Экспорт задач: JSON для переноса/бэкапа, ICS для календаря. */
+  const exportTasks = async (format: 'json' | 'ics') => {
+    setError(null);
+    try {
+      const mod = await import('../../../core/apk-share');
+      const filename = `planner-tasks-${localIsoDate()}.${format}`;
+      const text = format === 'json' ? buildPlannerExportJson(store) : buildPlannerIcs(store);
+      const mime = format === 'json' ? 'application/json;charset=utf-8' : 'text/calendar;charset=utf-8';
+      const res = await mod.saveTextFileApk(filename, text, mime);
+      if (res === 'failed') {
+        toastStore.error('Не удалось сохранить файл задач — попробуйте ещё раз.');
+        return;
+      }
+      toastStore.success(
+        `Задачи экспортированы (${format.toUpperCase()}, ${store.items.length} шт.): ${mod.shareOutcomeLabel(res)}`,
+      );
+    } catch {
+      toastStore.error('Не удалось сохранить файл задач — попробуйте ещё раз.');
+    }
+  };
+
+  /** Шаг 1 импорта: прочитать файл и показать подтверждение (ничего не пишем). */
+  const readImportFile = async (file: File | null | undefined) => {
+    if (!file) return;
+    setError(null);
+    try {
+      const text =
+        typeof file.text === 'function'
+          ? await file.text()
+          : await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result ?? ''));
+              reader.onerror = () => reject(reader.error);
+              reader.readAsText(file);
+            });
+      const parsed = parsePlannerImport(text);
+      if (!parsed.ok) {
+        setImportPending(null);
+        toastStore.error(parsed.error);
+        return;
+      }
+      setImportPending({ items: parsed.items, skipped: parsed.skipped, fileName: file.name || 'файл' });
+      toastStore.info(
+        `Файл задач прочитан: ${parsed.items.length}. Проверьте и подтвердите импорт — существующие задачи не заменяются.`,
+      );
+    } catch {
+      setImportPending(null);
+      toastStore.error('Не удалось прочитать файл задач.');
+    }
+  };
+
+  /** Шаг 2 импорта: слияние с текущими задачами через честный писатель планёра. */
+  const confirmImport = () => {
+    if (!importPending) return;
+    const merged = mergePlannerImport(store, importPending.items);
+    if (merged.added === 0) {
+      toastStore.warning(
+        merged.dropped > 0
+          ? `Лимит ${COACH_PLANNER_MAX} задач — новым задачам из файла нет места.`
+          : 'Такие задачи уже есть в планёре — добавлять нечего.',
+      );
+      return;
+    }
+    if (!apply(merged.store)) {
+      toastStore.error(PLANNER_STORAGE_FAIL);
+      return;
+    }
+    const parts = [`Добавлено задач: ${merged.added}`];
+    if (merged.renamed > 0) parts.push(`с новыми id: ${merged.renamed}`);
+    if (merged.duplicates > 0) parts.push(`уже были: ${merged.duplicates}`);
+    if (merged.dropped > 0) parts.push(`не влезло по лимиту: ${merged.dropped}`);
+    if (importPending.skipped > 0) parts.push(`некорректных строк: ${importPending.skipped}`);
+    setImportPending(null);
+    setError(null);
+    toastStore.success(`Импорт задач: ${parts.join(' · ')}.`);
   };
 
   const matchesAthleteFilter = (t: CoachTask): boolean => {
@@ -599,6 +691,10 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   );
   const stats = useMemo(() => coachPlannerStats(store, today), [store, today]);
   const overdue = useMemo(() => overdueCoachTasks(store, today), [store, today]);
+  const importPreview = useMemo(
+    () => (importPending ? mergePlannerImport(store, importPending.items) : null),
+    [importPending, store],
+  );
   // Быстрый ввод: разбор не меняет форму, пока пользователь не нажмёт «+ Задача».
   // Если служебные слова съели весь заголовок («Через день»), считаем строку
   // обычным названием: задача не должна пропадать из-за разбора.
@@ -1262,7 +1358,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                   style={{
                     font: 'inherit',
                     fontSize: 10,
-                    padding: '2px 7px',
+                    minHeight: 44,
+                    padding: '4px 10px',
                     borderRadius: 999,
                     cursor: 'pointer',
                     color: '#fde68a',
@@ -1298,7 +1395,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             data-planner="pin"
             data-pinned={t.pinned === true}
             style={{
-              minHeight: 32,
+              minHeight: 44,
               padding: '4px 8px',
               borderRadius: 9,
               cursor: 'pointer',
@@ -1320,7 +1417,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             data-planner="open"
             data-open={isOpen}
             style={{
-              minHeight: 32,
+              minHeight: 44,
               padding: '4px 8px',
               borderRadius: 9,
               cursor: 'pointer',
@@ -1340,7 +1437,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             title={smart === 'all' ? 'Перенести на следующий день' : 'Перенести на завтра'}
             data-planner="move"
             style={{
-              minHeight: 32,
+              minHeight: 44,
               padding: '4px 8px',
               borderRadius: 9,
               cursor: 'pointer',
@@ -1359,7 +1456,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             aria-label="Удалить задачу"
             data-planner="delete"
             style={{
-              minHeight: 32,
+              minHeight: 44,
               padding: '4px 9px',
               borderRadius: 9,
               cursor: 'pointer',
@@ -1539,6 +1636,102 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             Завтра
           </button>
         </div>
+
+        <div
+          data-planner="export-bar"
+          style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}
+        >
+          <button
+            type="button"
+            onClick={() => void exportTasks('json')}
+            data-planner="export-json"
+            title="Скачать все задачи планёра файлом JSON (для переноса или резервной копии)"
+            style={{ ...btn('ghost'), fontSize: 12 }}
+          >
+            Экспорт JSON
+          </button>
+          <button
+            type="button"
+            onClick={() => void exportTasks('ics')}
+            data-planner="export-ics"
+            title="Скачать задачи календарём .ics (iPhone/Android/Google Calendar)"
+            style={{ ...btn('ghost'), fontSize: 12 }}
+          >
+            Экспорт ICS
+          </button>
+          <button
+            type="button"
+            onClick={() => importInputRef.current?.click()}
+            data-planner="import-trigger"
+            title="Импортировать задачи из JSON-файла экспорта планёра"
+            style={{ ...btn('ghost'), fontSize: 12 }}
+          >
+            Импорт JSON
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".json,application/json"
+            aria-hidden="true"
+            tabIndex={-1}
+            data-planner="import-file"
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              e.target.value = '';
+              void readImportFile(file);
+            }}
+            style={{ display: 'none' }}
+          />
+        </div>
+        {importPending && importPreview && (
+          <div
+            data-planner="import-preview"
+            role="group"
+            aria-label="Подтверждение импорта задач"
+            style={{
+              marginTop: 8,
+              padding: '10px 12px',
+              borderRadius: 12,
+              border: `1px solid ${withAlpha(BLUE, '55')}`,
+              background: withAlpha(BLUE, '12'),
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.45 }}>
+              Файл «{importPending.fileName}»: задач {importPending.items.length}
+              {importPending.skipped > 0 ? `, пропущено строк: ${importPending.skipped}` : ''}. Существующие задачи не
+              заменяются: совпадающие дубликаты пропускаются, а задачи с занятым id и другим содержимым получают новый
+              id.
+            </div>
+            <div data-planner="import-counts" style={{ fontSize: 11.5, color: '#fff', lineHeight: 1.45 }}>
+              Будет добавлено: {importPreview.added}
+              {importPreview.renamed > 0 ? ` · с новыми id: ${importPreview.renamed}` : ''}
+              {importPreview.duplicates > 0 ? ` · уже были: ${importPreview.duplicates}` : ''}
+              {importPreview.dropped > 0 ? ` · не влезет по лимиту: ${importPreview.dropped}` : ''}
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={confirmImport}
+                disabled={importPreview.added === 0}
+                data-planner="import-confirm"
+                style={{ ...btn('primary'), opacity: importPreview.added === 0 ? 0.55 : 1 }}
+              >
+                Добавить в планёр
+              </button>
+              <button
+                type="button"
+                onClick={() => setImportPending(null)}
+                data-planner="import-cancel"
+                style={btn('ghost')}
+              >
+                Отмена
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Умные списки, списки, теги и вид (TickTick) */}
@@ -1572,7 +1765,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 data-count-scope={dayChip ? 'day' : 'smart'}
                 data-global-search={dayChip && globalSearch ? 'true' : undefined}
                 style={{
-                  minHeight: 36,
+                  minHeight: 44,
                   padding: '6px 11px',
                   borderRadius: 999,
                   cursor: 'pointer',
@@ -1618,7 +1811,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 data-list={chip.id}
                 data-count={chip.count}
                 style={{
-                  minHeight: 36,
+                  minHeight: 44,
                   padding: '6px 11px',
                   borderRadius: 999,
                   cursor: 'pointer',
@@ -1638,24 +1831,21 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
 
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
           <span style={{ fontSize: 10.5, color: colors.textSubtle }}>Атлет:</span>
-          <select
+          <PlannerSelect
             value={athleteFilter}
-            onChange={(e) => setAthleteFilter(e.target.value)}
-            aria-label="Фильтр задач по атлету"
-            data-planner="athlete-filter"
-            style={{ ...inputStyle, minHeight: 36, flex: '0 1 auto' }}
-          >
-            <option value="all">Все атлеты</option>
-            <option value="none">Без атлета</option>
-            {athleteFilter !== 'all' && athleteFilter !== 'none' && !athletes.some((a) => a.id === athleteFilter) && (
-              <option value={athleteFilter}>{nameOf(athleteFilter)}</option>
-            )}
-            {athletes.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => setAthleteFilter(value)}
+            ariaLabel="Фильтр задач по атлету"
+            plannerHook="athlete-filter"
+            options={[
+              { value: 'all', label: 'Все атлеты' },
+              { value: 'none', label: 'Без атлета' },
+              ...(athleteFilter !== 'all' && athleteFilter !== 'none' && !athletes.some((a) => a.id === athleteFilter)
+                ? [{ value: athleteFilter, label: nameOf(athleteFilter) }]
+                : []),
+              ...athletes.map((a) => ({ value: a.id, label: a.name })),
+            ]}
+            style={{ flex: '0 1 auto', minWidth: 150 }}
+          />
         </div>
 
         {tagChips.length > 0 && (
@@ -1677,7 +1867,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                   data-active={active}
                   data-count={count}
                   style={{
-                    minHeight: 32,
+                    minHeight: 44,
                     padding: '4px 10px',
                     borderRadius: 999,
                     cursor: 'pointer',
@@ -1698,7 +1888,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 type="button"
                 onClick={() => setFilterTags([])}
                 data-planner="tag-clear"
-                style={{ ...btn('ghost'), minHeight: 32, padding: '4px 10px', fontSize: 11 }}
+                style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11 }}
               >
                 Сбросить теги
               </button>
@@ -1707,33 +1897,33 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
         )}
 
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}>
-          <select
+          <PlannerSelect
             value={filterPriority}
-            onChange={(e) => setFilterPriority(e.target.value as CoachTaskPriority | 'all')}
-            aria-label="Фильтр по приоритету"
-            data-planner="priority-filter"
-            style={{ ...inputStyle, minHeight: 36, flex: '0 1 auto' }}
-          >
-            <option value="all">Любой приоритет</option>
-            {COACH_PRIORITIES.filter((p) => p !== 'none').map((p) => (
-              <option key={p} value={p}>
-                {COACH_PRIORITY_LABELS[p]}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => setFilterPriority(value as CoachTaskPriority | 'all')}
+            ariaLabel="Фильтр по приоритету"
+            plannerHook="priority-filter"
+            options={[
+              { value: 'all', label: 'Любой приоритет' },
+              ...COACH_PRIORITIES.filter((p) => p !== 'none').map((p) => ({
+                value: p,
+                label: COACH_PRIORITY_LABELS[p],
+              })),
+            ]}
+            style={{ flex: '0 1 auto' }}
+          />
           <input
             value={filterName}
             onChange={(e) => setFilterName(e.target.value)}
             placeholder="Название фильтра"
             aria-label="Название фильтра"
             data-planner="filter-name"
-            style={{ ...inputStyle, minHeight: 36, flex: '1 1 140px' }}
+            style={{ ...inputStyle, minHeight: 44, flex: '1 1 140px' }}
           />
           <button
             type="button"
             onClick={saveFilter}
             data-planner="filter-save"
-            style={{ ...btn('ghost'), minHeight: 36, padding: '4px 10px', fontSize: 11 }}
+            style={{ ...btn('ghost'), minHeight: 44, padding: '6px 10px', fontSize: 11 }}
           >
             Сохранить фильтр
           </button>
@@ -1766,7 +1956,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                     data-filter={f.id}
                     data-active={active}
                     style={{
-                      minHeight: 32,
+                      minHeight: 44,
                       padding: '4px 10px',
                       cursor: 'pointer',
                       border: 'none',
@@ -1785,7 +1975,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                     data-planner="filter-remove"
                     data-filter={f.id}
                     style={{
-                      minHeight: 32,
+                      minHeight: 44,
                       padding: '4px 9px',
                       cursor: 'pointer',
                       border: 'none',
@@ -1846,7 +2036,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
               type="button"
               onClick={resetFilters}
               data-planner="filter-reset"
-              style={{ ...btn('ghost'), minHeight: 32, padding: '2px 10px', fontSize: 11 }}
+              style={{ ...btn('ghost'), minHeight: 44, padding: '2px 10px', fontSize: 11 }}
             >
               Сбросить фильтры
             </button>
@@ -1872,7 +2062,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                   data-view={v}
                   data-active={active}
                   style={{
-                    minHeight: 36,
+                    minHeight: 44,
                     padding: '6px 11px',
                     borderRadius: 10,
                     cursor: 'pointer',
@@ -1889,33 +2079,23 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             })}
           </div>
           {view === 'list' && (
-            <select
+            <PlannerSelect
               value={groupBy}
-              onChange={(e) => setGroupBy(e.target.value as CoachGroupBy)}
-              aria-label="Группировка задач"
-              data-planner="group-by"
-              style={{ ...inputStyle, minHeight: 36, flex: '0 1 auto' }}
-            >
-              {GROUP_OPTIONS.map((g) => (
-                <option key={g} value={g}>
-                  {GROUP_LABELS[g]}
-                </option>
-              ))}
-            </select>
+              onChange={(value) => setGroupBy(value as CoachGroupBy)}
+              ariaLabel="Группировка задач"
+              plannerHook="group-by"
+              options={GROUP_OPTIONS.map((g) => ({ value: g, label: GROUP_LABELS[g] }))}
+              style={{ flex: '0 1 auto' }}
+            />
           )}
-          <select
+          <PlannerSelect
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as CoachSortBy)}
-            aria-label="Сортировка задач"
-            data-planner="sort-by"
-            style={{ ...inputStyle, minHeight: 36, flex: '0 1 auto' }}
-          >
-            {SORT_OPTIONS.map((s) => (
-              <option key={s} value={s}>
-                {SORT_LABELS[s]}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => setSortBy(value as CoachSortBy)}
+            ariaLabel="Сортировка задач"
+            plannerHook="sort-by"
+            options={SORT_OPTIONS.map((s) => ({ value: s, label: SORT_LABELS[s] }))}
+            style={{ flex: '0 1 auto' }}
+          />
           {smart === 'done' ? (
             <span
               data-planner="show-done-note"
@@ -1930,7 +2110,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
               aria-pressed={!showDone}
               data-planner="show-done"
               data-hidden={!showDone}
-              style={{ ...btn('ghost'), minHeight: 36, padding: '4px 10px', fontSize: 11 }}
+              style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11 }}
             >
               {showDone ? 'Скрыть сделанные' : 'Показать сделанные'}
             </button>
@@ -1964,7 +2144,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 data-source={src.id}
                 data-active={active}
                 style={{
-                  minHeight: 36,
+                  minHeight: 44,
                   padding: '6px 11px',
                   borderRadius: 999,
                   cursor: 'pointer',
@@ -2105,7 +2285,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
               type="button"
               onClick={undoDelete}
               data-planner="undo-delete-button"
-              style={{ ...btn('ghost'), minHeight: 32, padding: '2px 10px', fontSize: 11, color: '#fff' }}
+              style={{ ...btn('ghost'), minHeight: 44, padding: '2px 10px', fontSize: 11, color: '#fff' }}
             >
               Вернуть
             </button>
@@ -2114,7 +2294,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
               onClick={() => setLastDeleted(null)}
               aria-label="Скрыть сообщение об удалении"
               data-planner="undo-dismiss"
-              style={{ ...btn('ghost'), minHeight: 32, padding: '2px 8px', fontSize: 11 }}
+              style={{ ...btn('ghost'), minHeight: 44, padding: '2px 8px', fontSize: 11 }}
             >
               ✕
             </button>
@@ -2298,7 +2478,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 type="button"
                 onClick={closeDetails}
                 data-planner="detail-close"
-                style={{ ...btn('ghost'), minHeight: 32, padding: '2px 10px', fontSize: 11 }}
+                style={{ ...btn('ghost'), minHeight: 44, padding: '2px 10px', fontSize: 11 }}
               >
                 Закрыть
               </button>
@@ -2363,59 +2543,45 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 data-planner="detail-reminder"
                 style={{ ...inputStyle, minWidth: 108 }}
               />
-              <select
+              <PlannerSelect
                 value={draft.priority}
-                onChange={(e) => setDraft((d) => (d ? { ...d, priority: e.target.value as CoachTaskPriority } : d))}
-                aria-label="Приоритет задачи в карточке"
-                data-planner="detail-priority"
-                style={{ ...inputStyle, flex: '0 0 auto' }}
-              >
-                {COACH_PRIORITIES.map((p) => (
-                  <option key={p} value={p}>
-                    {COACH_PRIORITY_LABELS[p]}
-                  </option>
-                ))}
-              </select>
-              <select
+                onChange={(value) => setDraft((d) => (d ? { ...d, priority: value as CoachTaskPriority } : d))}
+                ariaLabel="Приоритет задачи в карточке"
+                plannerHook="detail-priority"
+                options={COACH_PRIORITIES.map((p) => ({ value: p, label: COACH_PRIORITY_LABELS[p] }))}
+                style={{ flex: '0 0 auto' }}
+              />
+              <PlannerSelect
                 value={draft.list}
-                onChange={(e) => setDraft((d) => (d ? { ...d, list: e.target.value as CoachTaskList } : d))}
-                aria-label="Список задачи в карточке"
-                data-planner="detail-list"
-                style={{ ...inputStyle, flex: '0 0 auto' }}
-              >
-                {COACH_TASK_LISTS.map((l) => (
-                  <option key={l} value={l}>
-                    {COACH_TASK_LIST_LABELS[l]}
-                  </option>
-                ))}
-              </select>
-              <select
+                onChange={(value) => setDraft((d) => (d ? { ...d, list: value as CoachTaskList } : d))}
+                ariaLabel="Список задачи в карточке"
+                plannerHook="detail-list"
+                options={COACH_TASK_LISTS.map((l) => ({ value: l, label: COACH_TASK_LIST_LABELS[l] }))}
+                style={{ flex: '0 0 auto' }}
+              />
+              <PlannerSelect
                 value={draft.athleteId}
-                onChange={(e) => setDraft((d) => (d ? { ...d, athleteId: e.target.value } : d))}
-                aria-label="Атлет задачи в карточке"
-                data-planner="detail-athlete"
-                style={{ ...inputStyle, flex: '0 1 auto' }}
-              >
-                <option value="">Без атлета</option>
-                {/* Удалённого атлета показываем, чтобы привязка не «врала» пустым полем, и её можно снять. */}
-                {draft.athleteId && !athletes.some((a) => a.id === draft.athleteId) && (
-                  <option value={draft.athleteId}>{nameOf(draft.athleteId)}</option>
-                )}
-                {athletes.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-              <select
+                onChange={(value) => setDraft((d) => (d ? { ...d, athleteId: value } : d))}
+                ariaLabel="Атлет задачи в карточке"
+                plannerHook="detail-athlete"
+                // Удалённого атлета показываем, чтобы привязка не «врала» пустым полем, и её можно снять.
+                options={[
+                  { value: '', label: 'Без атлета' },
+                  ...(draft.athleteId && !athletes.some((a) => a.id === draft.athleteId)
+                    ? [{ value: draft.athleteId, label: nameOf(draft.athleteId) }]
+                    : []),
+                  ...athletes.map((a) => ({ value: a.id, label: a.name })),
+                ]}
+                style={{ flex: '0 1 auto', minWidth: 120 }}
+              />
+              <PlannerSelect
                 value={draft.repeat}
-                onChange={(e) => {
-                  const value = e.target.value as CoachRepeat;
+                onChange={(value) => {
                   setDraft((d) =>
                     d
                       ? {
                           ...d,
-                          repeat: value,
+                          repeat: value as CoachRepeat,
                           repeatDays:
                             value === 'weekdays' && d.repeatDays.length === 0
                               ? [coachWeekdayIndex(d.date)]
@@ -2424,16 +2590,11 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                       : d,
                   );
                 }}
-                aria-label="Повтор задачи в карточке"
-                data-planner="detail-repeat"
-                style={{ ...inputStyle, flex: '0 0 auto' }}
-              >
-                {COACH_REPEATS.map((r) => (
-                  <option key={r} value={r}>
-                    {COACH_REPEAT_LABELS[r]}
-                  </option>
-                ))}
-              </select>
+                ariaLabel="Повтор задачи в карточке"
+                plannerHook="detail-repeat"
+                options={COACH_REPEATS.map((r) => ({ value: r, label: COACH_REPEAT_LABELS[r] }))}
+                style={{ flex: '0 0 auto' }}
+              />
             </div>
             {draft.repeat === 'weekdays' && (
               <div
@@ -2466,8 +2627,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                       data-day={day}
                       data-active={active}
                       style={{
-                        minHeight: 32,
-                        minWidth: 32,
+                        minHeight: 44,
+                        minWidth: 44,
                         padding: '3px 6px',
                         borderRadius: 8,
                         cursor: 'pointer',
@@ -2507,7 +2668,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                   }
                   aria-label="Интервал повтора в карточке"
                   data-planner="detail-repeat-interval"
-                  style={{ ...inputStyle, width: 78, minHeight: 40 }}
+                  style={{ ...inputStyle, width: 78, minHeight: 44 }}
                 />
                 дн.
               </label>
@@ -2519,7 +2680,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                   onClick={skipOccurrence}
                   data-planner="detail-skip"
                   title="Сдвинуть серию на следующую дату, не отмечая задачу сделанной"
-                  style={{ ...btn('ghost'), minHeight: 36, padding: '4px 10px', fontSize: 11.5 }}
+                  style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11.5 }}
                 >
                   → Следующее вхождение
                 </button>
@@ -2562,9 +2723,9 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                       data-done={s.done}
                       style={{
                         flexShrink: 0,
-                        width: 26,
-                        height: 26,
-                        borderRadius: 8,
+                        width: 44,
+                        height: 44,
+                        borderRadius: 10,
                         cursor: 'pointer',
                         border: `1px solid ${s.done ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.22)'}`,
                         background: s.done ? withAlpha(BLUE, '33') : 'transparent',
@@ -2595,8 +2756,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                       data-subtask-id={s.id}
                       style={{
                         flexShrink: 0,
-                        minHeight: 28,
-                        padding: '2px 8px',
+                        minHeight: 44,
+                        padding: '4px 10px',
                         borderRadius: 8,
                         cursor: 'pointer',
                         fontSize: 10.5,
@@ -2626,7 +2787,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                   maxLength={COACH_SUBTASK_TITLE_MAX}
                   disabled={coachTaskSubtasks(detailTask).length >= COACH_SUBTASKS_MAX}
                   data-planner="subtask-input"
-                  style={{ ...inputStyle, flex: 1, minHeight: 40 }}
+                  style={{ ...inputStyle, flex: 1, minHeight: 44 }}
                 />
                 <button
                   type="button"
@@ -2634,7 +2795,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                   aria-label="Добавить подзадачу"
                   disabled={coachTaskSubtasks(detailTask).length >= COACH_SUBTASKS_MAX}
                   data-planner="subtask-add"
-                  style={{ ...btn('ghost'), minHeight: 40, padding: '4px 12px', fontSize: 12 }}
+                  style={{ ...btn('ghost'), minHeight: 44, padding: '4px 12px', fontSize: 12 }}
                 >
                   +
                 </button>
@@ -2659,7 +2820,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 data-planner="detail-move-up"
                 style={{
                   ...btn('ghost'),
-                  minHeight: 34,
+                  minHeight: 44,
                   padding: '3px 10px',
                   fontSize: 11,
                   opacity: canMoveUp ? 1 : 0.45,
@@ -2676,7 +2837,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 data-planner="detail-move-down"
                 style={{
                   ...btn('ghost'),
-                  minHeight: 34,
+                  minHeight: 44,
                   padding: '3px 10px',
                   fontSize: 11,
                   opacity: canMoveDown ? 1 : 0.45,
@@ -2800,11 +2961,12 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                         data-planner="auto-time"
                         data-event-id={ev.id}
                         style={{
-                          width: 92,
-                          minHeight: 32,
+                          width: 104,
+                          minHeight: 44,
                           borderRadius: 9,
                           padding: '2px 6px',
-                          fontSize: 11.5,
+                          // 16px — порог iOS: меньше — авто-зум страницы при фокусе.
+                          fontSize: 16,
                           color: meta.color,
                           fontVariantNumeric: 'tabular-nums',
                           background: 'rgba(255,255,255,0.04)',
@@ -2821,7 +2983,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                           title="Вернуть время из источника"
                           data-planner="auto-time-reset"
                           style={{
-                            minHeight: 26,
+                            minHeight: 44,
                             padding: '1px 7px',
                             borderRadius: 8,
                             cursor: 'pointer',
@@ -2918,45 +3080,30 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
               data-planner="time"
               style={{ ...inputStyle, flex: '0 0 auto', minWidth: 110 }}
             />
-            <select
+            <PlannerSelect
               value={priority}
-              onChange={(e) => setPriority(e.target.value as CoachTaskPriority)}
-              aria-label="Приоритет задачи"
-              data-planner="priority"
-              style={{ ...inputStyle, flex: '0 0 auto' }}
-            >
-              {COACH_PRIORITIES.map((p) => (
-                <option key={p} value={p}>
-                  {COACH_PRIORITY_LABELS[p]}
-                </option>
-              ))}
-            </select>
-            <select
+              onChange={(value) => setPriority(value as CoachTaskPriority)}
+              ariaLabel="Приоритет задачи"
+              plannerHook="priority"
+              options={COACH_PRIORITIES.map((p) => ({ value: p, label: COACH_PRIORITY_LABELS[p] }))}
+              style={{ flex: '0 0 auto' }}
+            />
+            <PlannerSelect
               value={list}
-              onChange={(e) => setList(e.target.value as CoachTaskList)}
-              aria-label="Список задачи"
-              data-planner="list"
-              style={{ ...inputStyle, flex: '0 0 auto' }}
-            >
-              {COACH_TASK_LISTS.map((l) => (
-                <option key={l} value={l}>
-                  {COACH_TASK_LIST_LABELS[l]}
-                </option>
-              ))}
-            </select>
-            <select
+              onChange={(value) => setList(value as CoachTaskList)}
+              ariaLabel="Список задачи"
+              plannerHook="list"
+              options={COACH_TASK_LISTS.map((l) => ({ value: l, label: COACH_TASK_LIST_LABELS[l] }))}
+              style={{ flex: '0 0 auto' }}
+            />
+            <PlannerSelect
               value={repeat}
-              onChange={(e) => changeRepeat(e.target.value as CoachRepeat)}
-              aria-label="Повтор задачи"
-              data-planner="repeat"
-              style={{ ...inputStyle, flex: '0 0 auto' }}
-            >
-              {COACH_REPEATS.map((r) => (
-                <option key={r} value={r}>
-                  {COACH_REPEAT_LABELS[r]}
-                </option>
-              ))}
-            </select>
+              onChange={(value) => changeRepeat(value as CoachRepeat)}
+              ariaLabel="Повтор задачи"
+              plannerHook="repeat"
+              options={COACH_REPEATS.map((r) => ({ value: r, label: COACH_REPEAT_LABELS[r] }))}
+              style={{ flex: '0 0 auto' }}
+            />
             {repeat === 'weekdays' && (
               <div
                 role="group"
@@ -2977,7 +3124,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                       data-day={day}
                       data-active={active}
                       style={{
-                        minHeight: 34,
+                        minHeight: 44,
                         minWidth: 34,
                         padding: '4px 6px',
                         borderRadius: 9,
@@ -3014,28 +3161,25 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                   onChange={(e) => setRepeatInterval(Number(e.target.value) || COACH_REPEAT_INTERVAL_DEFAULT)}
                   aria-label="Интервал повтора в днях"
                   data-planner="repeat-interval"
-                  style={{ ...inputStyle, width: 78, flex: '0 0 auto', minHeight: 40 }}
+                  style={{ ...inputStyle, width: 78, flex: '0 0 auto', minHeight: 44 }}
                 />
                 дн.
               </label>
             )}
-            <select
+            <PlannerSelect
               value={athleteId}
-              onChange={(e) => setAthleteId(e.target.value)}
-              aria-label="Атлет задачи"
-              data-planner="athlete"
-              style={{ ...inputStyle, flex: '1 1 140px' }}
-            >
-              <option value="">Без атлета</option>
-              {athleteId && !athletes.some((a) => a.id === athleteId) && (
-                <option value={athleteId}>{nameOf(athleteId)}</option>
-              )}
-              {athletes.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
+              onChange={(value) => setAthleteId(value)}
+              ariaLabel="Атлет задачи"
+              plannerHook="athlete"
+              options={[
+                { value: '', label: 'Без атлета' },
+                ...(athleteId && !athletes.some((a) => a.id === athleteId)
+                  ? [{ value: athleteId, label: nameOf(athleteId) }]
+                  : []),
+                ...athletes.map((a) => ({ value: a.id, label: a.name })),
+              ]}
+              style={{ flex: '1 1 140px' }}
+            />
             <button type="button" onClick={add} data-planner="add" style={btn('primary')}>
               + Задача
             </button>
@@ -3125,7 +3269,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                       alignItems: 'baseline',
                       gap: 7,
                       textAlign: 'left',
-                      minHeight: 40,
+                      minHeight: 44,
                       padding: '8px 10px',
                       borderRadius: 10,
                       cursor: 'pointer',
@@ -3165,7 +3309,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                     data-task-id={t.id}
                     aria-label={`Перенести «${t.title}» на сегодня`}
                     title="Перенести на сегодня (вручную)"
-                    style={{ ...btn('ghost'), minHeight: 40, padding: '4px 9px', fontSize: 10.5 }}
+                    style={{ ...btn('ghost'), minHeight: 44, padding: '4px 9px', fontSize: 10.5 }}
                   >
                     → сегодня
                   </button>
@@ -3179,7 +3323,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
               onClick={() => setShowAllOverdue((v) => !v)}
               data-planner="overdue-more"
               data-expanded={showAllOverdue}
-              style={{ ...btn('ghost'), marginTop: 8, minHeight: 36, padding: '4px 10px', fontSize: 11 }}
+              style={{ ...btn('ghost'), marginTop: 8, minHeight: 44, padding: '4px 10px', fontSize: 11 }}
             >
               {showAllOverdue ? 'Свернуть до 6' : `Показать все (${overdue.length})`}
             </button>

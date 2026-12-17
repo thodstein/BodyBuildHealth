@@ -22,10 +22,10 @@ import {
   getFreshInstallSettings,
 } from '../../../core/profile-manager';
 import { onAnyProfileChange } from '../../../core/profile-events';
-import { isNativeApp } from '../../../core/app-platform';
 import { localIsoDate } from '../../../core/local-date';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
+import { COMPLETENESS_FIELDS, calcProfileGap, openProfileSection, readLatestDiaryWeight } from './profile-completeness';
 import { coachSummary, readCoachState } from '../../../engines/coach/coach-mode.engine';
 
 const COACH_COLOR = '#22d3ee';
@@ -132,71 +132,6 @@ const QUICK_LINKS: QuickLinkDef[] = [
   },
 ];
 
-/** Проверки заполнения профиля в порядке важности + раздел-аккордеон вкладки «Пользователь». */
-const COMPLETENESS_CHECKS: Array<{ pick: (s: any) => unknown; section: string }> = [
-  { pick: (s) => s.personal?.age, section: 'profile-section-1-1' },
-  { pick: (s) => s.personal?.sex, section: 'profile-section-1-1' },
-  { pick: (s) => s.personal?.height, section: 'profile-section-1-1' },
-  { pick: (s) => s.personal?.weight, section: 'profile-section-1-1' },
-  { pick: (s) => s.training?.primaryGoal, section: 'profile-section-1-7' },
-  { pick: (s) => s.training?.level, section: 'profile-section-1-7' },
-  { pick: (s) => s.training?.daysPerWeek, section: 'profile-section-1-7' },
-  { pick: (s) => s.lifestyle?.sleepHours, section: 'profile-section-1-4' },
-  { pick: (s) => s.lifestyle?.stressLevel, section: 'profile-section-1-4' },
-  { pick: (s) => s.health?.bpStage, section: 'profile-section-1-2' },
-  { pick: (s) => s.nutrition?.dietType, section: 'profile-section-1-3' },
-  { pick: (s) => s.nutrition?.proteinPerKg, section: 'profile-section-1-3' },
-  { pick: (s) => s.goals?.primaryGoal, section: 'profile-section-1-6' },
-];
-
-function calcGap(s: any): { percent: number; filled: number; firstSection?: string } {
-  if (!s) return { percent: 0, filled: 0, firstSection: COMPLETENESS_CHECKS[0].section };
-  let filled = 0;
-  let firstSection: string | undefined;
-  for (const check of COMPLETENESS_CHECKS) {
-    const v = check.pick(s);
-    if (v !== undefined && v !== null && v !== '') filled += 1;
-    else if (!firstSection) firstSection = check.section;
-  }
-  return {
-    percent: Math.round((filled / COMPLETENESS_CHECKS.length) * 100),
-    filled,
-    firstSection,
-  };
-}
-
-/** Открывает нужный аккордеон на вкладке «Пользователь» (ленивый чанк мог ещё не смонтироваться). */
-function openUserSection(section: string | undefined): void {
-  if (!section || typeof window === 'undefined') return;
-  let tries = 0;
-  const attempt = () => {
-    tries += 1;
-    try {
-      const el = document.getElementById(section);
-      if (el && el.getAttribute('data-open') === 'true') {
-        try {
-          el.scrollIntoView({ block: 'start', behavior: 'smooth' });
-        } catch {
-          /* старый WebView */
-        }
-        return;
-      }
-      window.dispatchEvent(new CustomEvent('profile-accordion-open', { detail: section }));
-      if (el) {
-        try {
-          el.scrollIntoView({ block: 'start', behavior: 'smooth' });
-        } catch {
-          /* ignore */
-        }
-      }
-    } catch {
-      /* ignore */
-    }
-    if (tries < 8) window.setTimeout(attempt, 180);
-  };
-  window.setTimeout(attempt, 140);
-}
-
 const GOAL_LABELS: Record<string, string> = {
   bulk: 'Набор',
   cut: 'Сушка',
@@ -223,13 +158,31 @@ export const ProfileHero: React.FC<{
   const tr = settings.training || {};
   const ph = settings.pharma || {};
   const goals = settings.goals || {};
-  const COMPLETENESS_FIELDS = 13;
 
   const [completeness, setCompleteness] = useState(0);
   const [filledCount, setFilledCount] = useState(0);
   const [firstMissingSection, setFirstMissingSection] = useState<string | undefined>(undefined);
   const [undoAvailable, setUndoAvailable] = useState(false);
   const [syncLabel, setSyncLabel] = useState('Авто-сохранение · данные на устройстве');
+  // Последний вес из дневника важнее устаревшего personal.weight в профиле.
+  const [diaryWeight, setDiaryWeight] = useState<number | null>(() => readLatestDiaryWeight());
+  useEffect(() => {
+    const refresh = () => setDiaryWeight(readLatestDiaryWeight());
+    refresh();
+    window.addEventListener('storage', refresh);
+    window.addEventListener('focus', refresh);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') refresh();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    const unsubProfile = onAnyProfileChange(refresh);
+    return () => {
+      window.removeEventListener('storage', refresh);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', onVisibility);
+      unsubProfile();
+    };
+  }, []);
 
   // Честный статус облачной синхронизации: не пишем «данные на устройстве»,
   // когда Kv-синк реально включён и синхронизирует.
@@ -288,11 +241,15 @@ export const ProfileHero: React.FC<{
   }, []);
 
   useEffect(() => {
-    const gap = calcGap(settings);
+    // Вес из дневника засчитывается в заполнение, даже если personal.weight ещё не введён.
+    const gap = calcProfileGap({
+      ...settings,
+      personal: { ...(settings.personal || {}), weight: diaryWeight ?? settings.personal?.weight },
+    });
     setCompleteness(gap.percent);
     setFilledCount(gap.filled);
     setFirstMissingSection(gap.firstSection);
-  }, [settings]);
+  }, [settings, diaryWeight]);
 
   useEffect(() => {
     const refresh = () => setUndoAvailable(getSnapshotsCount() > 0);
@@ -370,9 +327,10 @@ export const ProfileHero: React.FC<{
 
   const sexIcon = p.sex === 'female' ? '♀' : p.sex === 'male' ? '♂' : '';
 
+  const effectiveWeight = diaryWeight ?? p.weight;
   const parts: string[] = [];
   if (p.age) parts.push(`${p.age} лет`);
-  if (p.weight) parts.push(`${p.weight} кг`);
+  if (effectiveWeight) parts.push(`${effectiveWeight} кг`);
   if (p.bodyFat) parts.push(`${p.bodyFat}% жира`);
   const goalCode = tr.primaryGoal || goals.primaryGoal || '';
   const goalLabel = goalCode ? GOAL_LABELS[goalCode] || goalCode : '';
@@ -386,7 +344,10 @@ export const ProfileHero: React.FC<{
       .slice(0, 2)
       .map((w) => w[0]?.toUpperCase())
       .join('') || 'П';
-  const bmi = p.weight && p.height && p.height > 0 ? (p.weight / Math.pow(p.height / 100, 2)).toFixed(1) : null;
+  const bmi =
+    effectiveWeight && p.height && p.height > 0
+      ? (Number(effectiveWeight) / Math.pow(Number(p.height) / 100, 2)).toFixed(1)
+      : null;
   const barColor =
     completeness < 50 ? colors.danger : completeness < 80 ? colors.warning : 'var(--profile-accent, #34d399)';
 
@@ -435,7 +396,7 @@ export const ProfileHero: React.FC<{
           // APK-шелл уже резервирует --app-safe-top (max(env, tg, 32px)); на
           // web/TG переменной нет — работает fallback env(safe-area-inset-top).
           padding:
-            'calc(var(--app-safe-top, env(safe-area-inset-top, 0px)) + 8px) 12px calc(var(--nav-height, 68px) + max(env(safe-area-inset-bottom, 0px), 8px) + 10px)',
+            'calc(max(var(--app-safe-top, 0px), env(safe-area-inset-top, 0px), var(--tg-safe-top, 0px)) + 8px) 12px calc(var(--nav-height, 68px) + max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom, 0px), 8px) + 10px)',
           gap: 8,
           overflowY: 'auto',
           scrollbarWidth: 'none',
@@ -679,12 +640,12 @@ export const ProfileHero: React.FC<{
                 </div>
               )}
             </div>
-            {isNativeApp() && filled < COMPLETENESS_FIELDS && (
+            {filled < COMPLETENESS_FIELDS && (
               <button
                 type="button"
                 onClick={() => {
                   onSelectTab('user');
-                  openUserSection(firstMissingSection);
+                  openProfileSection(firstMissingSection);
                 }}
                 className="profile-hero-cta pf-hero-cta"
                 style={{
@@ -931,6 +892,8 @@ export const ProfileHero: React.FC<{
           </div>
 
           <div
+            role="status"
+            aria-live="polite"
             style={{
               fontSize: 8.5,
               color: 'rgba(255,255,255,0.5)',

@@ -2,7 +2,7 @@
  * ProfileSettingsTab — вкладка "Настройки" + контакты + экспорт/импорт + сброс.
  * Использует PopupValueEditor для ввода значений через попап.
  */
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   useProfileRefresh,
   updateProfile,
@@ -24,6 +24,8 @@ import { UpdateCheckCard } from '../../../ui/native/UpdateCheckCard';
 import { RemindersCard } from '../../../ui/native/RemindersCard';
 import { SyncLinkSection } from './SyncLinkSection';
 import { copyOrShareText, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { toastStore } from '../../../core/toast';
+import { ConfirmDialogProvider, useConfirmDialog } from '../TrainingScreen_parts/ConfirmDialog';
 
 const EMPTY_SETTINGS = {} as any;
 
@@ -34,10 +36,30 @@ const MC_RUNS = [
   { id: '10000', label: '10000' },
 ];
 
-export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => void; initialSection?: string }> = ({
-  onNavigate,
-  initialSection,
-}) => {
+type ProfileSettingsTabProps = { onNavigate?: (screen: string) => void; initialSection?: string };
+
+type BusyAction = 'export' | 'import' | 'copy' | 'full-export' | 'full-import' | 'reset' | 'clear-diaries' | null;
+
+interface ImportFailureSummary {
+  failedKeys?: string[];
+  failedRemovals?: string[];
+  failedPhotos?: string[];
+  noteMediaFailed?: number;
+  errors?: string[];
+}
+
+function describeImportFailure(r: ImportFailureSummary): string {
+  const parts: string[] = [];
+  if (r.failedKeys?.length) parts.push(`не записано ключей: ${r.failedKeys.length}`);
+  if (r.failedRemovals?.length) parts.push(`не удалено старых ключей: ${r.failedRemovals.length}`);
+  if (r.failedPhotos?.length) parts.push(`не восстановлено фото веса: ${r.failedPhotos.length}`);
+  if (r.noteMediaFailed) parts.push(`не восстановлено вложений заметок: ${r.noteMediaFailed}`);
+  if (!parts.length && r.errors?.length) parts.push(r.errors[0]);
+  return parts.join('; ') || 'часть данных не записана';
+}
+
+const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSection }) => {
+  const { confirm: confirmDialog } = useConfirmDialog();
   const profile = useProfileRefresh();
   // Свежая установка: getProfile() отдаёт seeded-дефолты для движков, но настройки
   // не должны показывать/сохранять их как введённые пользователем.
@@ -69,77 +91,187 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
     updateProfile({ settings: { ...cur, system: next } });
   };
 
-  const toast = (msg: string) => {
-    try {
-      (window as any).showToast?.(msg);
-    } catch {}
-  };
-
   // Экспорт/копия на чистой установке не должны уносить seeded-дефолты
   // (30 лет / 70 кг / 15% жира): иначе импорт на другом устройстве сделает
   // демо-числа «настоящими» данными пользователя.
   const exportProfile = hasStoredProfile() ? profile : { ...profile, settings: getFreshInstallSettings() };
 
-  const handleExport = () => {
-    try {
-      const data = JSON.stringify(exportProfile, null, 2);
-      // АПК: <a download> в WebView не сохраняет — Documents + Share.
-      void saveTextFileApk(`profile_backup_${localIsoDate()}.json`, data, 'application/json;charset=utf-8').then((o) =>
-        toast(shareOutcomeLabel(o)),
-      );
-    } catch (e) {
-      toast('Ошибка экспорта: ' + (e as Error).message);
-    }
+  const [busyAction, setBusyAction] = useState<BusyAction>(null);
+  const busyRef = useRef<BusyAction>(null);
+  const beginBusy = (action: Exclude<BusyAction, null>): boolean => {
+    if (busyRef.current) return false;
+    busyRef.current = action;
+    setBusyAction(action);
+    return true;
   };
+  const endBusy = () => {
+    busyRef.current = null;
+    setBusyAction(null);
+  };
+  const busy = busyAction !== null;
+  const backupBusy = busyAction === 'full-export';
+  const fullImportBusy = busyAction === 'full-import';
 
-  const handleImport = () => {
+  /**
+   * Общий выбор JSON-файла: пока системный диалог открыт или файл читается,
+   * повторный запуск заблокирован (busyRef), а отмена снимает блокировку.
+   */
+  const openJsonFile = (
+    accept: string,
+    action: Exclude<BusyAction, null>,
+    onFile: (file: File, release: () => void) => void,
+  ) => {
+    if (busyRef.current) return;
+    if (!beginBusy(action)) return;
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = 'application/json';
+    input.accept = accept;
+    let settled = false;
+    let picked = false;
+    function release() {
+      if (settled) return;
+      settled = true;
+      window.removeEventListener('focus', onFocus);
+      input.removeEventListener('cancel', onCancel);
+      endBusy();
+    }
+    function onFocus() {
+      // Страховка для старых WebView без события cancel: фокус вернулся, файл не выбран.
+      window.setTimeout(() => {
+        if (!picked && (!input.files || input.files.length === 0)) release();
+      }, 250);
+    }
+    function onCancel() {
+      release();
+    }
+    input.addEventListener('cancel', onCancel);
+    window.addEventListener('focus', onFocus, { once: true });
     input.onchange = (e: Event) => {
-      const target = e.target as HTMLInputElement;
-      const file = target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        try {
-          const data = JSON.parse(String(ev.target?.result || '{}'));
-          if (!data.settings) {
-            alert('Файл не содержит профиль');
-            return;
-          }
-          if (!confirm('Импортировать профиль? Текущие данные будут заменены.')) return;
-          updateProfile(data);
-          clearSnapshots();
-          alert('✅ Профиль импортирован');
-        } catch (err: any) {
-          alert('Ошибка импорта: ' + err.message);
-        }
-      };
-      reader.readAsText(file);
+      picked = true;
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) {
+        release();
+        return;
+      }
+      window.removeEventListener('focus', onFocus);
+      try {
+        onFile(file, release);
+      } catch (err) {
+        toastStore.error('Ошибка: ' + (err as Error).message);
+        release();
+      }
     };
     input.click();
   };
 
-  const handleCopy = () => {
+  const handleExport = async () => {
+    if (!beginBusy('export')) return;
     try {
       const data = JSON.stringify(exportProfile, null, 2);
-      // АПК: clipboard в WebView ненадёжен — Share-диалог как основной путь.
-      void copyOrShareText(data, 'Профиль').then((o) => toast(shareOutcomeLabel(o)));
+      // АПК: <a download> в WebView не сохраняет — Documents + Share.
+      const o = await saveTextFileApk(`profile_backup_${localIsoDate()}.json`, data, 'application/json;charset=utf-8');
+      const label = shareOutcomeLabel(o);
+      if (o === 'failed') toastStore.error('Не удалось экспортировать профиль: ' + label);
+      else toastStore.success(label);
     } catch (e) {
-      toast('Ошибка: ' + (e as Error).message);
+      toastStore.error('Ошибка экспорта: ' + (e as Error).message);
+    } finally {
+      endBusy();
     }
   };
 
-  const handleReset = () => {
-    if (!confirm('⚠ Сбросить профиль до дефолтных значений? Это действие необратимо.')) return;
-    if (!confirm('Точно сбросить? Все данные будут потеряны.')) return;
+  const handleImport = () => {
+    openJsonFile('application/json', 'import', (file, release) => {
+      const reader = new FileReader();
+      reader.onerror = () => {
+        toastStore.error('Не удалось прочитать файл профиля');
+        release();
+      };
+      reader.onload = (ev) => {
+        void (async () => {
+          try {
+            const data = JSON.parse(String(ev.target?.result || '{}'));
+            if (!data.settings) {
+              toastStore.warning('Файл не содержит профиль');
+              return;
+            }
+            const ok = await confirmDialog({
+              title: 'Импортировать профиль?',
+              message:
+                'Текущий профиль будет заменён данными из файла, снимки истории очистятся. ' +
+                'Дневники, заметки, анализы и данные атлетов останутся как есть.',
+              confirmLabel: 'Импортировать',
+              danger: true,
+            });
+            if (!ok) return;
+            updateProfile(data);
+            clearSnapshots();
+            toastStore.success('✅ Профиль импортирован');
+          } catch (err) {
+            toastStore.error('Ошибка импорта: ' + (err as Error).message);
+          } finally {
+            release();
+          }
+        })();
+      };
+      reader.readAsText(file);
+    });
+  };
+
+  const handleCopy = async () => {
+    if (!beginBusy('copy')) return;
     try {
+      const data = JSON.stringify(exportProfile, null, 2);
+      // АПК: clipboard в WebView ненадёжен — Share-диалог как основной путь.
+      const o = await copyOrShareText(data, 'Профиль');
+      const label = shareOutcomeLabel(o);
+      if (o === 'failed') toastStore.error('Не удалось скопировать профиль: ' + label);
+      else toastStore.success(label);
+    } catch (e) {
+      toastStore.error('Ошибка: ' + (e as Error).message);
+    } finally {
+      endBusy();
+    }
+  };
+
+  const handleReset = async () => {
+    if (!beginBusy('reset')) return;
+    try {
+      const ok = await confirmDialog({
+        title: 'Сбросить профиль?',
+        message:
+          'Профиль и снимки истории вернутся к значениям по умолчанию. ' +
+          'Дневники, заметки, анализы и данные атлетов останутся. Отменить это нельзя.',
+        confirmLabel: 'Сбросить профиль',
+        danger: true,
+      });
+      if (!ok) return;
       localStorage.removeItem('he_profile_v2');
       localStorage.removeItem('he_profile_snapshots_v1');
-      window.location.reload();
+      // Профиль станет «свежим» (мастер уведомлений выключен), но старые
+      // будильники в системе остались бы — снимаем все диапазоны до reload.
+      // cancelAllUserNotifications заодно гасит he_coach_reminders.
+      let notifyFailed = false;
+      try {
+        const mod = await import('../../../core/notifications');
+        await mod.cancelAllUserNotifications();
+      } catch {
+        notifyFailed = true;
+      }
+      if (notifyFailed) {
+        toastStore.warning('Профиль и снимки сброшены, но старые напоминания отключить не удалось — перезагружаю…');
+      } else {
+        toastStore.success('Профиль и снимки сброшены — перезагружаю…');
+      }
+      try {
+        window.location.reload();
+      } catch {
+        /* среда без перезагрузки */
+      }
     } catch (e) {
-      alert('Ошибка: ' + (e as Error).message);
+      toastStore.error('Ошибка: ' + (e as Error).message);
+    } finally {
+      endBusy();
     }
   };
 
@@ -152,10 +284,8 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
    * статический импорт вернул бы тяжёлый движок в граф экрана профиля (это уже
    * проходили с `core/db` в карточке тренера — холодный старт страдал).
    */
-  const [backupBusy, setBackupBusy] = useState(false);
   const handleFullExport = async () => {
-    if (backupBusy) return;
-    setBackupBusy(true);
+    if (!beginBusy('full-export')) return;
     try {
       const { backupFile } = await import('../../../core/data-backup');
       const { name, text, info } = await backupFile();
@@ -166,84 +296,124 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
         : info && info.noteMedia > 0
           ? ` Вложений заметок в копии: ${info.noteMedia}.`
           : '';
-      toast(shareOutcomeLabel(outcome) + media);
+      const label = shareOutcomeLabel(outcome) + media;
+      if (outcome === 'failed') toastStore.error(label);
+      else if (info?.noteMediaOmitted) toastStore.warning(label);
+      else toastStore.success(label);
     } catch (e) {
-      toast('Ошибка экспорта: ' + (e as Error).message);
+      toastStore.error('Ошибка экспорта: ' + (e as Error).message);
     } finally {
-      setBackupBusy(false);
+      endBusy();
     }
   };
 
   /** Файл больше этого не читаем: JSON.parse такого размера подвесит вкладку. */
   const BACKUP_MAX_BYTES = 60 * 1024 * 1024;
   const handleFullImport = () => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'application/json,.json';
-    input.onchange = (e: Event) => {
-      const file = (e.target as HTMLInputElement).files?.[0];
-      if (!file) return;
+    openJsonFile('application/json,.json', 'full-import', (file, release) => {
       if (file.size > BACKUP_MAX_BYTES) {
-        alert('Файл слишком большой для восстановления на этом устройстве.');
+        toastStore.error('Файл слишком большой для восстановления на этом устройстве.');
+        release();
         return;
       }
       const reader = new FileReader();
+      reader.onerror = () => {
+        toastStore.error('Не удалось прочитать файл копии');
+        release();
+      };
       reader.onload = (ev) => {
         void (async () => {
-          const { describeBackup, importBackup, parseBackup } = await import('../../../core/data-backup');
-          let parsed;
           try {
-            parsed = parseBackup(String(ev.target?.result || ''));
-          } catch (err) {
-            alert('Это не файл резервной копии Health Engine.\n' + (err as Error).message);
-            return;
-          }
-          const info = describeBackup(parsed);
-          const date = info.createdAt.slice(0, 10) || 'без даты';
-          const spaces = info.spaces === 1 ? '1 пространство данных' : `${info.spaces} пространств(а)`;
-          const photos = info.photosOmitted
-            ? 'Фотографии веса в файл не вошли (слишком большой объём).'
-            : info.photos > 0
-              ? `Фотографий веса в файле: ${info.photos}.`
-              : 'Фотографий веса в файле нет.';
-          const noteFiles = info.noteMediaOmitted
-            ? 'Фото и голос заметок в файл не вошли (слишком большой объём).'
-            : info.noteMedia > 0
-              ? `Вложений заметок в файле: ${info.noteMedia}.`
-              : 'Вложений заметок (фото/голос) в файле нет.';
-          const ok = confirm(
-            `Копия от ${date}: ${spaces}, ${ruCount(info.records, RU_ENTRIES)} в базе, ${ruCount(info.keys, RU_SETTINGS)}.\n\n` +
-              'Восстановление ЗАМЕНИТ все данные на этом устройстве — профиль, дневники, анализы и ' +
-              'данные всех атлетов. ' +
-              photos +
-              ' ' +
-              noteFiles +
-              ' ' +
-              'Черновики в файл не входят и останутся как есть. ' +
-              'Отменить это нельзя.\n\nПродолжить?',
-          );
-          if (!ok) return;
-          try {
-            await importBackup(parsed);
-            alert('✅ Данные восстановлены — приложение перезапустится.');
+            const { describeBackup, importBackup, parseBackup } = await import('../../../core/data-backup');
+            let parsed;
             try {
-              window.location.reload();
-            } catch {
-              /* среда без перезагрузки */
+              parsed = parseBackup(String(ev.target?.result || ''));
+            } catch (err) {
+              toastStore.warning('Это не файл резервной копии Health Engine.\n' + (err as Error).message);
+              return;
             }
-          } catch (err) {
-            alert('Ошибка восстановления: ' + (err as Error).message);
+            const info = describeBackup(parsed);
+            const date = info.createdAt.slice(0, 10) || 'без даты';
+            const spaces = info.spaces === 1 ? '1 пространство данных' : `${info.spaces} пространств(а)`;
+            const photos = info.photosOmitted
+              ? 'Фотографии веса в файл не вошли (слишком большой объём).'
+              : info.photos > 0
+                ? `Фотографий веса в файле: ${info.photos}.`
+                : 'Фотографий веса в файле нет.';
+            const noteFiles = info.noteMediaOmitted
+              ? 'Фото и голос заметок в файл не вошли (слишком большой объём).'
+              : info.noteMedia > 0
+                ? `Вложений заметок в файле: ${info.noteMedia}.`
+                : 'Вложений заметок (фото/голос) в файле нет.';
+            const ok = await confirmDialog({
+              title: 'Восстановить всё из копии?',
+              message:
+                `Копия от ${date}: ${spaces}, ${ruCount(info.records, RU_ENTRIES)} в базе, ${ruCount(info.keys, RU_SETTINGS)}.\n\n` +
+                'Восстановление ЗАМЕНИТ все данные на этом устройстве — профиль, дневники, анализы и ' +
+                'данные всех атлетов; старые ключи и фото веса, которых нет в файле, будут удалены. ' +
+                photos +
+                ' ' +
+                noteFiles +
+                ' ' +
+                'Черновики в файл не входят и будут очищены. ' +
+                'Отменить это нельзя.\n\nПродолжить?',
+              confirmLabel: 'Восстановить',
+              danger: true,
+            });
+            if (!ok) return;
+            try {
+              const result = await importBackup(parsed);
+              if (result && result.ok === false) {
+                const rolledBack = result.rolledBack === true;
+                toastStore.error(
+                  (rolledBack ? 'Восстановление отменено: ' : 'Восстановлено не полностью: ') +
+                    describeImportFailure(result) +
+                    (rolledBack
+                      ? '. Данные на устройстве остались прежними.'
+                      : '. Данные на устройстве могли измениться частично.'),
+                );
+                return;
+              }
+              // После замены всех данных старые напоминания прежнего профиля
+              // не должны сработать: снимаем все диапазоны до перезапуска
+              // (при включённом мастере приложение после reload пересоберёт нужные).
+              try {
+                const mod = await import('../../../core/notifications');
+                await mod.cancelAllUserNotifications();
+              } catch {
+                /* напоминания — необязательный слой; данные уже восстановлены */
+              }
+              toastStore.success('✅ Данные восстановлены — приложение перезапустится.');
+              try {
+                window.location.reload();
+              } catch {
+                /* среда без перезагрузки */
+              }
+            } catch (err) {
+              toastStore.error('Ошибка восстановления: ' + (err as Error).message);
+            }
+          } finally {
+            release();
           }
         })();
       };
       reader.readAsText(file);
-    };
-    input.click();
+    });
   };
 
-  const handleClearDiaries = () => {
-    if (!confirm('Удалить все дневниковые записи (сон, АД, инъекции, замеры)?')) return;
+  const handleClearDiaries = async () => {
+    if (!beginBusy('clear-diaries')) return;
     try {
+      const ok = await confirmDialog({
+        title: 'Очистить дневники?',
+        message:
+          'Будут удалены записи всех дневников (вес, сон, АД, инъекции, здоровье, кардио), цели, ' +
+          'фото прогресса, заметки отчётов, черновики и фото веса, а напоминания отключены. ' +
+          'Профиль, заметки и данные атлетов останутся. Отменить это нельзя.',
+        confirmLabel: 'Очистить дневники',
+        danger: true,
+      });
+      if (!ok) return;
       // Забираем id разовых напоминаний (заметки/задачи) ДО удаления ключа:
       // cancelAllUserNotifications вызывается асинхронно уже после чистки
       // localStorage, поэтому без этого отмена не узнала бы, что снимать.
@@ -261,6 +431,7 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
         'he_weight_log',
         'he_bp_diary',
         'he_sleep_diary',
+        'he_sleep_diary_archive',
         'he_injection_diary',
         'he_injection_schedule',
         'he_health_diary',
@@ -273,6 +444,9 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
         'he_sleep_goals',
         'he_diary_goals',
         'he_bp_alerts_dismissed',
+        'he_daily_metrics',
+        'he_progress_photos',
+        'he_comprehensive_report_notes',
         // Настройки напоминаний снимаем вместе с дневниками — иначе остались бы
         // напоминания о взвешивании/еде/инъекциях без самих записей.
         'he_reminders_v1',
@@ -282,6 +456,13 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
         'he_notify_due_ids_v1',
       ];
       for (const k of DIARY_KEYS) localStorage.removeItem(k);
+      // he_wd_* — настройки/состояние дневника веса (колонки, единицы).
+      const wdKeys: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('he_wd_')) wdKeys.push(k);
+      }
+      for (const k of wdKeys) localStorage.removeItem(k);
       // Черновики дневников лежат в sessionStorage (и иногда в localStorage) — чистим оба.
       for (const storage of [localStorage, sessionStorage]) {
         try {
@@ -295,16 +476,32 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
       }
       // Снимаем ВСЕ пользовательские напоминания (взвешивание/еда/тренировка,
       // инъекции, тренер, заметки/задачи, таймер отдыха) — вне APK тихий no-op.
-      void import('../../../core/notifications')
-        .then((mod) => mod.cancelAllUserNotifications(trackedDue))
-        .catch(() => {});
+      let notifyFailed = false;
+      try {
+        const mod = await import('../../../core/notifications');
+        await mod.cancelAllUserNotifications(trackedDue);
+      } catch {
+        notifyFailed = true;
+      }
       // Фото веса лежат в отдельной IndexedDB — без их очистки «дневники» остаются не пустыми.
-      void import('../../../engines/weight-photo-store')
-        .then((mod) => (typeof mod.clearAllWeightPhotos === 'function' ? mod.clearAllWeightPhotos() : undefined))
-        .catch(() => {});
-      alert('✅ Дневники, черновики и фото веса очищены, напоминания отключены');
+      let photoFailed = false;
+      try {
+        const mod = await import('../../../engines/weight-photo-store');
+        if (typeof mod.clearAllWeightPhotos === 'function') await mod.clearAllWeightPhotos();
+      } catch {
+        photoFailed = true;
+      }
+      if (photoFailed) {
+        toastStore.error('Дневники очищены, но фото веса удалить не удалось');
+      } else if (notifyFailed) {
+        toastStore.warning('Дневники и фото веса очищены, но напоминания отключить не удалось');
+      } else {
+        toastStore.success('✅ Дневники, черновики и фото веса очищены, напоминания отключены');
+      }
     } catch (e) {
-      alert('Ошибка: ' + (e as Error).message);
+      toastStore.error('Ошибка: ' + (e as Error).message);
+    } finally {
+      endBusy();
     }
   };
 
@@ -354,10 +551,14 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
           <button
-            onClick={handleExport}
+            onClick={() => {
+              void handleExport();
+            }}
+            disabled={busy}
             className="pf-set-btn"
             style={{
               ...btnStyle,
+              opacity: busy ? 0.6 : 1,
               borderColor: 'rgba(52,211,153,0.4)',
               color: '#fff',
               background: 'linear-gradient(135deg, rgba(52,211,153,0.22), rgba(52,211,153,0.07))',
@@ -382,9 +583,11 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
           </button>
           <button
             onClick={handleImport}
+            disabled={busy}
             className="pf-set-btn"
             style={{
               ...btnStyle,
+              opacity: busy ? 0.6 : 1,
               borderColor: 'rgba(59,130,246,0.4)',
               color: '#fff',
               background: 'linear-gradient(135deg, rgba(59,130,246,0.22), rgba(59,130,246,0.07))',
@@ -408,10 +611,14 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
             Импорт из файла
           </button>
           <button
-            onClick={handleCopy}
+            onClick={() => {
+              void handleCopy();
+            }}
+            disabled={busy}
             className="pf-set-btn"
             style={{
               ...btnStyle,
+              opacity: busy ? 0.6 : 1,
               borderColor: 'rgba(139,92,246,0.4)',
               color: '#fff',
               background: 'linear-gradient(135deg, rgba(139,92,246,0.22), rgba(139,92,246,0.07))',
@@ -455,12 +662,12 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
             onClick={() => {
               void handleFullExport();
             }}
-            disabled={backupBusy}
+            disabled={busy}
             data-backup="export"
             className="pf-set-btn"
             style={{
               ...btnStyle,
-              opacity: backupBusy ? 0.6 : 1,
+              opacity: busy ? 0.6 : 1,
               borderColor: 'rgba(34,211,238,0.4)',
               color: '#fff',
               background: 'linear-gradient(135deg, rgba(34,211,238,0.22), rgba(34,211,238,0.07))',
@@ -485,10 +692,12 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
           </button>
           <button
             onClick={handleFullImport}
+            disabled={busy}
             data-backup="import"
             className="pf-set-btn"
             style={{
               ...btnStyle,
+              opacity: busy ? 0.6 : 1,
               borderColor: 'rgba(59,130,246,0.4)',
               color: '#fff',
               background: 'linear-gradient(135deg, rgba(59,130,246,0.22), rgba(59,130,246,0.07))',
@@ -509,14 +718,15 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
             >
               <NativeIcon name="inbox" size={14} />
             </span>
-            Восстановить всё из файла
+            {fullImportBusy ? 'Восстанавливаем…' : 'Восстановить всё из файла'}
           </button>
         </div>
         <div style={{ marginTop: 8, fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.5 }} data-backup="note">
           В копию входят все пространства: ваши данные и данные всех атлетов, включая фотографии веса, а также фото и
           голос из заметок — пока они влезают в лимит копии (иначе файл прямо скажет, что вложения не вошли). Чего в
-          файле нет: недописанных черновиков — они остаются на устройстве. Внутри лежит ключ шифрования базы, поэтому
-          файл стоит хранить как пароль.
+          файле нет: недописанных черновиков и ключей входа, биометрии, PIN, синхронизации и самого устройства — они
+          остаются на этом телефоне, а при восстановлении локальные значения не перетираются (старый файл мог их
+          содержать, такие ключи игнорируются). Но личные данные в копии всё равно есть: храните файл как документ.
         </div>
       </AccordionSection>
 
@@ -528,10 +738,14 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
           <button
-            onClick={handleClearDiaries}
+            onClick={() => {
+              void handleClearDiaries();
+            }}
+            disabled={busy}
             className="pf-set-btn"
             style={{
               ...btnStyle,
+              opacity: busy ? 0.6 : 1,
               borderColor: 'rgba(245,158,11,0.4)',
               color: '#fff',
               background: 'linear-gradient(135deg, rgba(245,158,11,0.20), rgba(245,158,11,0.06))',
@@ -556,12 +770,18 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
           </button>
           <button
             onClick={() => {
-              clearSnapshots();
-              alert('✅ Снимки истории очищены');
+              try {
+                clearSnapshots();
+                toastStore.success('✅ Снимки истории очищены');
+              } catch (e) {
+                toastStore.error('Ошибка: ' + (e as Error).message);
+              }
             }}
+            disabled={busy}
             className="pf-set-btn"
             style={{
               ...btnStyle,
+              opacity: busy ? 0.6 : 1,
               borderColor: 'rgba(255,255,255,0.14)',
               color: 'rgba(255,255,255,0.8)',
               background: 'rgba(255,255,255,0.04)',
@@ -585,10 +805,14 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
             Очистить историю
           </button>
           <button
-            onClick={handleReset}
+            onClick={() => {
+              void handleReset();
+            }}
+            disabled={busy}
             className="pf-set-btn pf-set-danger"
             style={{
               ...btnStyle,
+              opacity: busy ? 0.6 : 1,
               borderColor: 'rgba(239,68,68,0.45)',
               color: '#fff',
               background: 'linear-gradient(135deg, rgba(239,68,68,0.22), rgba(239,68,68,0.07))',
@@ -646,6 +870,12 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
     </div>
   );
 };
+
+export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = (props) => (
+  <ConfirmDialogProvider>
+    <ProfileSettingsTabInner {...props} />
+  </ConfirmDialogProvider>
+);
 
 const btnStyle: React.CSSProperties = {
   display: 'flex',

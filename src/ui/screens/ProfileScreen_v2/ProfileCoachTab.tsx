@@ -18,6 +18,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ruCount, RU_SECTIONS } from '../../../engines/ru-plural';
 import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
+import { useAndroidBackHandler } from '../../../core/use-android-back';
+import { PlannerCheckButton, PlannerSelect } from './planner-controls';
 import {
   COACH_SECTIONS,
   COACH_STATUS_LABELS,
@@ -316,7 +318,8 @@ const inputStyle: React.CSSProperties = {
   minHeight: 44,
   borderRadius: 12,
   padding: '10px 12px',
-  fontSize: 13.5,
+  // 16px — порог iOS: меньший шрифт в поле включает авто-зум страницы.
+  fontSize: 16,
   color: '#fff',
   background: 'rgba(255,255,255,0.06)',
   border: '1px solid rgba(255,255,255,0.12)',
@@ -422,6 +425,10 @@ export const ProfileCoachTab: React.FC<{
   /** PIN-подтверждение перед входом в данные атлета (действие, а не экран). */
   const [pinFor, setPinFor] = useState<{ purpose: string; run: () => void } | null>(null);
   const lastBumpRef = useRef(0);
+  // Скрытые file-input'ы: триггер — обычная кнопка (клавиатурный фокус, 44px),
+  // сам input остаётся в DOM для выбора файла и тестовых change-событий.
+  const copyImportInputRef = useRef<HTMLInputElement | null>(null);
+  const programImportInputRef = useRef<HTMLInputElement | null>(null);
 
   /**
    * Если PIN включён — спрашиваем его ПЕРЕД переключением в пространство
@@ -1851,6 +1858,74 @@ export const ProfileCoachTab: React.FC<{
 
   const sectionLabel = (id: CoachSectionId): string => COACH_SECTIONS.find((s) => s.id === id)?.label ?? id;
 
+  /**
+   * Аппаратная «назад» (APK, LIFO) закрывает верхний слой режима тренера, а не
+   * выбрасывает с вкладки: сначала PIN-диалог, затем подтверждение выдачи,
+   * панель выдачи, отчёт, комментарий недели, подтверждения удаления/отмены
+   * переименования и правка карточки — строго по одному слою за нажатие.
+   */
+  const coachLayerOpen =
+    !!pinFor ||
+    issueConfirm ||
+    !!issue ||
+    !!reportFor ||
+    !!weekCommentFor ||
+    !!confirmProgramDelete ||
+    !!confirmDeleteId ||
+    !!confirmOrphanId ||
+    confirmForgetAll ||
+    !!renameProgramId ||
+    !!editingId;
+  const closeCoachTopLayer = () => {
+    if (pinFor) {
+      setPinFor(null);
+      return;
+    }
+    if (issueConfirm) {
+      setIssueConfirm(false);
+      return;
+    }
+    if (issue) {
+      setIssue(null);
+      setIssuePick(new Set());
+      return;
+    }
+    if (reportFor) {
+      setReportFor(null);
+      return;
+    }
+    if (weekCommentFor) {
+      setWeekCommentFor(null);
+      setWeekError(null);
+      return;
+    }
+    if (confirmProgramDelete) {
+      setConfirmProgramDelete(null);
+      return;
+    }
+    if (confirmDeleteId) {
+      setConfirmDeleteId(null);
+      return;
+    }
+    if (confirmOrphanId) {
+      setConfirmOrphanId(null);
+      return;
+    }
+    if (confirmForgetAll) {
+      setConfirmForgetAll(false);
+      return;
+    }
+    if (renameProgramId) {
+      setRenameProgramId(null);
+      setRenameValue('');
+      return;
+    }
+    if (editingId) {
+      cancelEdit();
+    }
+  };
+  useAndroidBackHandler(coachLayerOpen, closeCoachTopLayer);
+
   // Замок: если включён PIN и сессия не разблокирована, наружу показываем
   // ТОЛЬКО экран входа. Никакого «частично видно» — иначе PIN бессмысленен.
   if (state.enabled && lock.enabled && !unlocked) {
@@ -1963,21 +2038,36 @@ export const ProfileCoachTab: React.FC<{
             onClick={toggleEnabled}
             style={{
               flexShrink: 0,
+              // Тап-цель 44px: сам трек 62×34 остаётся компактным внутри.
               width: 62,
-              height: 34,
+              height: 44,
+              padding: 0,
               borderRadius: 999,
               cursor: 'pointer',
-              border: `1px solid ${state.enabled ? withAlpha(ACCENT, '99') : 'rgba(255,255,255,0.14)'}`,
-              background: state.enabled ? `linear-gradient(135deg, ${ACCENT}, #0ea5e9)` : 'rgba(255,255,255,0.08)',
+              border: 'none',
+              background: 'transparent',
               position: 'relative',
-              transition: 'background 0.18s ease, border 0.18s ease',
             }}
           >
             <span
               aria-hidden="true"
               style={{
                 position: 'absolute',
-                top: 3,
+                left: 0,
+                right: 0,
+                top: 5,
+                height: 34,
+                borderRadius: 999,
+                border: `1px solid ${state.enabled ? withAlpha(ACCENT, '99') : 'rgba(255,255,255,0.14)'}`,
+                background: state.enabled ? `linear-gradient(135deg, ${ACCENT}, #0ea5e9)` : 'rgba(255,255,255,0.08)',
+                transition: 'background 0.18s ease, border 0.18s ease',
+              }}
+            />
+            <span
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                top: 9,
                 left: state.enabled ? 31 : 4,
                 width: 26,
                 height: 26,
@@ -2315,33 +2405,36 @@ export const ProfileCoachTab: React.FC<{
                 data-coach="search"
                 style={{ ...inputStyle, width: 180, flex: '0 1 180px' }}
               />
-              <label
+              <button
+                type="button"
                 data-coach="athlete-copy-import-label"
+                disabled={copyBusy}
+                onClick={() => copyImportInputRef.current?.click()}
                 style={{
                   ...btn('ghost'),
                   fontSize: 11.5,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
                   cursor: copyBusy ? 'default' : 'pointer',
                   opacity: copyBusy ? 0.6 : 1,
                 }}
                 title="Восстановить атлета из файла копии — всегда в новую карточку"
               >
                 {copyBusy ? 'Читаем…' : 'Из копии'}
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  data-coach="athlete-copy-import"
-                  disabled={copyBusy}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0] ?? null;
-                    e.target.value = '';
-                    void importAthleteCopy(file);
-                  }}
-                  style={{ display: 'none' }}
-                />
-              </label>
+              </button>
+              <input
+                ref={copyImportInputRef}
+                type="file"
+                accept=".json,application/json"
+                data-coach="athlete-copy-import"
+                disabled={copyBusy}
+                aria-hidden="true"
+                tabIndex={-1}
+                onChange={(e) => {
+                  const file = e.target.files?.[0] ?? null;
+                  e.target.value = '';
+                  void importAthleteCopy(file);
+                }}
+                style={{ display: 'none' }}
+              />
             </div>
 
             {copyNotice && (
@@ -2373,17 +2466,19 @@ export const ProfileCoachTab: React.FC<{
               >
                 Требуют внимания ({attentionCount})
               </button>
-              <select
-                aria-label="Сортировка атлетов"
-                data-coach="athlete-sort"
+              <PlannerSelect
+                ariaLabel="Сортировка атлетов"
+                coachHook="athlete-sort"
                 value={sortMode}
-                onChange={(e) => setSortMode(e.target.value as 'default' | 'name' | 'inactive')}
-                style={{ ...inputStyle, width: 'auto', flex: '0 1 auto' }}
-              >
-                <option value="default">Как добавлены</option>
-                <option value="inactive">Давно не тренировался</option>
-                <option value="name">По имени</option>
-              </select>
+                onChange={(value) => setSortMode(value as 'default' | 'name' | 'inactive')}
+                options={[
+                  { value: 'default', label: 'Как добавлены' },
+                  { value: 'inactive', label: 'Давно не тренировался' },
+                  { value: 'name', label: 'По имени' },
+                ]}
+                accent={ACCENT}
+                style={{ flex: '0 1 auto' }}
+              />
               <button
                 type="button"
                 data-coach="snapshots-refresh"
@@ -2470,7 +2565,8 @@ export const ProfileCoachTab: React.FC<{
                         textAlign: 'left',
                         background: 'transparent',
                         border: 'none',
-                        padding: '2px 0',
+                        minHeight: 44,
+                        padding: '6px 0',
                         cursor: 'pointer',
                         color: 'rgba(255,255,255,0.86)',
                         fontSize: 11.5,
@@ -2521,17 +2617,19 @@ export const ProfileCoachTab: React.FC<{
                   <label style={labelStyle} htmlFor="coach-sex">
                     Пол
                   </label>
-                  <select
+                  <PlannerSelect
                     id="coach-sex"
+                    ariaLabel="Пол"
+                    coachHook="sex"
                     value={form.sex}
-                    onChange={(e) => setForm((f) => ({ ...f, sex: e.target.value as CoachSex }))}
-                    style={inputStyle}
-                    data-coach="sex"
-                  >
-                    <option value="unspecified">Не указан</option>
-                    <option value="male">Мужской</option>
-                    <option value="female">Женский</option>
-                  </select>
+                    onChange={(value) => setForm((f) => ({ ...f, sex: value as CoachSex }))}
+                    options={[
+                      { value: 'unspecified', label: 'Не указан' },
+                      { value: 'male', label: 'Мужской' },
+                      { value: 'female', label: 'Женский' },
+                    ]}
+                    accent={ACCENT}
+                  />
                 </div>
                 <div>
                   <label style={labelStyle} htmlFor="coach-age">
@@ -2631,17 +2729,19 @@ export const ProfileCoachTab: React.FC<{
                   <label style={labelStyle} htmlFor="coach-status">
                     Статус
                   </label>
-                  <select
+                  <PlannerSelect
                     id="coach-status"
+                    ariaLabel="Статус"
+                    coachHook="status"
                     value={form.status}
-                    onChange={(e) => setForm((f) => ({ ...f, status: e.target.value as CoachAthleteStatus }))}
-                    style={{ ...inputStyle, appearance: 'none' }}
-                    data-coach="status"
-                  >
-                    <option value="active">Активен</option>
-                    <option value="paused">Пауза</option>
-                    <option value="archived">Архив</option>
-                  </select>
+                    onChange={(value) => setForm((f) => ({ ...f, status: value as CoachAthleteStatus }))}
+                    options={[
+                      { value: 'active', label: 'Активен' },
+                      { value: 'paused', label: 'Пауза' },
+                      { value: 'archived', label: 'Архив' },
+                    ]}
+                    accent={ACCENT}
+                  />
                 </div>
                 <div style={{ gridColumn: '1 / -1' }}>
                   <label style={labelStyle} htmlFor="coach-contact">
@@ -3191,34 +3291,37 @@ export const ProfileCoachTab: React.FC<{
                     : 'Снимите программу с атлета и выдайте её другому — без повторной сборки блока.'}
                 </div>
               </div>
-              <label
+              <button
+                type="button"
                 data-coach="program-import-label"
+                disabled={programFileBusy}
+                onClick={() => programImportInputRef.current?.click()}
                 style={{
                   ...btn('ghost'),
                   fontSize: 11.5,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
                   cursor: programFileBusy ? 'default' : 'pointer',
                   opacity: programFileBusy ? 0.6 : 1,
                 }}
                 title="Добавить программу из файла в «Мои программы» (атлета не трогает)"
               >
                 {programFileBusy ? 'Читаем…' : 'Из файла'}
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  data-coach="program-import"
-                  disabled={programFileBusy}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0] ?? null;
-                    // Сбрасываем input: иначе повторный выбор того же файла не сработает.
-                    e.target.value = '';
-                    void importProgramFile(file);
-                  }}
-                  style={{ display: 'none' }}
-                />
-              </label>
+              </button>
+              <input
+                ref={programImportInputRef}
+                type="file"
+                accept=".json,application/json"
+                data-coach="program-import"
+                disabled={programFileBusy}
+                aria-hidden="true"
+                tabIndex={-1}
+                onChange={(e) => {
+                  const file = e.target.files?.[0] ?? null;
+                  // Сбрасываем input: иначе повторный выбор того же файла не сработает.
+                  e.target.value = '';
+                  void importProgramFile(file);
+                }}
+                style={{ display: 'none' }}
+              />
             </div>
 
             {programNotice && (
@@ -3386,30 +3489,19 @@ export const ProfileCoachTab: React.FC<{
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 8 }}>
                     {state.athletes.map((a) => (
-                      <label
+                      <PlannerCheckButton
                         key={a.id}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 9,
-                          minHeight: 44,
-                          fontSize: 12.5,
-                          color: 'rgba(255,255,255,0.85)',
-                          cursor: 'pointer',
-                        }}
+                        checked={issuePick.has(a.id)}
+                        onChange={() => toggleIssuePick(a.id)}
+                        coachHook="issue-athlete"
+                        ariaLabel={`Выбрать атлета ${a.name}`}
+                        accent={ACCENT}
+                        extraData={{ 'data-athlete-id': a.id }}
+                        style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12.5 }}
+                        trailing={<span style={{ fontSize: 10.5, color: colors.textMuted }}>заменит текущую</span>}
                       >
-                        <input
-                          type="checkbox"
-                          checked={issuePick.has(a.id)}
-                          onChange={() => toggleIssuePick(a.id)}
-                          data-coach="issue-athlete"
-                          style={{ width: 18, height: 18, accentColor: ACCENT }}
-                        />
-                        <span>{a.name}</span>
-                        {issuePick.has(a.id) && (
-                          <span style={{ fontSize: 10.5, color: colors.textMuted }}>заменит текущую</span>
-                        )}
-                      </label>
+                        {a.name}
+                      </PlannerCheckButton>
                     ))}
                   </div>
                 )}

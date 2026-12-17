@@ -11,6 +11,7 @@ import {
 } from '../screens/ProfileScreen_v2/hooks/useSectionState';
 import { _resetProfileModuleStateForTests, clearSnapshots, updateSection } from '../../core/profile-manager';
 import { getNavBadges } from '../native/nav-badges';
+import { COMPLETENESS_FIELDS, calcProfileGap } from '../screens/ProfileScreen_v2/profile-completeness';
 import { UserGoalsSection } from '../screens/ProfileScreen_v2/sections/UserGoalsSection';
 import { toastStore } from '../../core/toast';
 import { activateAthleteSpace, activateHomeSpace, _resetDataSpaceCache } from '../../core/data-space';
@@ -43,6 +44,31 @@ describe('fresh install defaults', () => {
         },
       }),
     );
+    expect(getNavBadges().profile).toBe('');
+  });
+
+  it('profile-completeness: 13 полей, пустой профиль → 0% и секция 1.1, полный → 100%', () => {
+    expect(COMPLETENESS_FIELDS).toBe(13);
+    expect(calcProfileGap(null)).toEqual({ percent: 0, filled: 0, firstSection: 'profile-section-1-1' });
+    expect(calcProfileGap({})).toEqual({ percent: 0, filled: 0, firstSection: 'profile-section-1-1' });
+    expect(calcProfileGap({ personal: { age: 30 } })).toEqual({
+      percent: 8,
+      filled: 1,
+      firstSection: 'profile-section-1-1',
+    });
+
+    const full = {
+      personal: { age: 30, sex: 'male', height: 180, weight: 80 },
+      training: { primaryGoal: 'bulk', level: 'intermediate', daysPerWeek: 4 },
+      lifestyle: { sleepHours: 8, stressLevel: 3 },
+      health: { bpStage: 'normal' },
+      nutrition: { dietType: 'omni', proteinPerKg: 2 },
+      goals: { primaryGoal: 'bulk' },
+    };
+    expect(calcProfileGap(full)).toEqual({ percent: 100, filled: 13, firstSection: undefined });
+    // Тот же расчёт, что и в nav-badges: совпадение с 100% профилем.
+    expect(getNavBadges().profile).toBe('!');
+    localStorage.setItem('he_profile_v2', JSON.stringify({ settings: full }));
     expect(getNavBadges().profile).toBe('');
   });
 

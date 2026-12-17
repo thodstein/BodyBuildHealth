@@ -8,16 +8,21 @@
  */
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup, within, act } from '@testing-library/react';
 import { WeightDiary } from '../diaries/WeightDiary/WeightDiary';
 import { FfmiBmiTrend, trendPlotY } from '../diaries/WeightDiary/FfmiBmiTrend';
 import { PhotoTimeline } from '../diaries/WeightDiary/PhotoTimeline';
 import { WeeklyHistogramImproved } from '../diaries/WeightDiary/WeeklyHistogramImproved';
 import { activateAthleteSpace, activateHomeSpace, _resetDataSpaceCache } from '../../../../core/data-space';
 import { memoryStore } from '../../../../engines/weight-photo-store';
+import { toastStore, type Toast } from '../../../../core/toast';
+import { localIsoDate } from '../../../../core/local-date';
+import { runBackInterceptors } from '../../../../core/native-bridge';
 
 const GOALS = { sleepHours: 8, weightKg: 80, systolicTarget: 120 };
 const noop = () => {};
+const toasts: Toast[] = [];
+let stopToasts: (() => void) | null = null;
 
 beforeEach(() => {
   localStorage.clear();
@@ -25,9 +30,16 @@ beforeEach(() => {
   _resetDataSpaceCache();
   activateHomeSpace();
   _resetDataSpaceCache();
+  toasts.length = 0;
+  stopToasts = toastStore.subscribe((t) => toasts.push(t));
+  window.confirm = vi.fn(() => true);
 });
 afterEach(() => {
+  stopToasts?.();
+  stopToasts = null;
   cleanup();
+  vi.restoreAllMocks();
+  delete (window as any).showToast;
   activateHomeSpace();
   _resetDataSpaceCache();
 });
@@ -150,12 +162,7 @@ describe('WeightDiary — честный commit и реальное удален
   beforeEach(() => {
     memoryStore.clear();
     vi.restoreAllMocks();
-    window.confirm = vi.fn(() => true);
-    (window as any).showToast = vi.fn();
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
-    delete (window as any).showToast;
+    toasts.length = 0;
   });
 
   it('quota при быстром добавлении: ввод и строки сохраняются, успешного тоста и undo нет', async () => {
@@ -172,10 +179,10 @@ describe('WeightDiary — честный commit и реальное удален
     fireEvent.change(input, { target: { value: '82' } });
     fireEvent.click(screen.getByRole('button', { name: '+ Записать' }));
 
-    const toast = (window as any).showToast as ReturnType<typeof vi.fn>;
-    await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(String(toast.mock.calls[0][0])).toMatch(/Не удалось сохранить/);
-    expect(toast.mock.calls.some((c: unknown[]) => /Вес записан/.test(String(c[0])))).toBe(false);
+    await waitFor(() => expect(toasts.length).toBeGreaterThan(0));
+    expect(toasts[0].type).toBe('error');
+    expect(toasts[0].message).toMatch(/Не удалось сохранить/);
+    expect(toasts.some((t) => /Вес записан/.test(t.message))).toBe(false);
     expect(input.value).toBe('82');
     expect(screen.queryByRole('button', { name: /Отменить/ })).toBeNull();
     expect(JSON.parse(localStorage.getItem('he_weight_log') || '[]')).toHaveLength(1);
@@ -197,9 +204,9 @@ describe('WeightDiary — честный commit и реальное удален
     fireEvent.change(weightInput, { target: { value: '85' } });
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
 
-    const toast = (window as any).showToast as ReturnType<typeof vi.fn>;
-    await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(String(toast.mock.calls[0][0])).toMatch(/Не удалось сохранить/);
+    await waitFor(() => expect(toasts.length).toBeGreaterThan(0));
+    expect(toasts[0].type).toBe('error');
+    expect(toasts[0].message).toMatch(/Не удалось сохранить/);
     expect(screen.getByRole('button', { name: 'Отмена' })).toBeTruthy();
     expect(JSON.parse(localStorage.getItem('he_weight_log') || '[]')[0].weight).toBe(80);
   });
@@ -218,8 +225,11 @@ describe('WeightDiary — честный commit и реальное удален
     fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Сбросить фото/ }));
 
-    const toast = (window as any).showToast as ReturnType<typeof vi.fn>;
-    await waitFor(() => expect(toast).toHaveBeenCalledWith('🖼 Все фото удалены'));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
+    await waitFor(() => expect(toasts.some((t) => t.message === '🖼 Все фото удалены')).toBe(true));
+    expect(toasts.find((t) => t.message === '🖼 Все фото удалены')!.type).toBe('success');
+    expect(window.confirm).not.toHaveBeenCalled();
     expect(memoryStore.has(date)).toBe(false);
     expect(JSON.parse(localStorage.getItem('he_weight_log') || '[]')).toHaveLength(1);
     await waitFor(() => expect(hasPhoto()).toBe(false));
@@ -244,13 +254,235 @@ describe('WeightDiary — честный commit и реальное удален
 
     fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Сбросить фото/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
 
-    const toast = (window as any).showToast as ReturnType<typeof vi.fn>;
-    await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(String(toast.mock.calls[0][0])).toMatch(/Не удалось сохранить/);
-    expect(toast.mock.calls.some((c: unknown[]) => /Все фото удалены/.test(String(c[0])))).toBe(false);
+    await waitFor(() => expect(toasts.length).toBeGreaterThan(0));
+    expect(toasts[0].type).toBe('error');
+    expect(toasts[0].message).toMatch(/Не удалось сохранить/);
+    expect(toasts.some((t) => /Все фото удалены/.test(t.message))).toBe(false);
     await waitFor(() => expect(memoryStore.get(date)?.photos).toEqual([photo]));
     expect(JSON.parse(localStorage.getItem('he_weight_log') || '[]')).toHaveLength(1);
+  });
+
+  it('«Очистить дневник»: подтверждение app-style (не window.confirm), очистка и тост', async () => {
+    localStorage.setItem('he_weight_log', JSON.stringify([{ date: '2026-09-01', weight: 80 }]));
+    render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
+    await waitFor(() => expect(document.querySelector('td[data-label="Дата"]')?.textContent).toContain('2026-09-01'));
+    fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Очистить дневник/ }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Все записи веса/)).toBeTruthy();
+    // Отмена — дневник не тронут.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Отмена' }));
+    expect(JSON.parse(localStorage.getItem('he_weight_log') || '[]')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Очистить дневник/ }));
+    const dialog2 = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog2).getByRole('button', { name: 'Очистить' }));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('he_weight_log') || '[]')).toHaveLength(0));
+    expect(toasts.some((t) => t.message === '🗑 Дневник очищен')).toBe(true);
+    expect(window.confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe('WeightDiary — нативный селект времени суток заменён на 44px радио', () => {
+  it('редактирование записи: нет <select>, время переключается кнопками', async () => {
+    localStorage.setItem('he_weight_log', JSON.stringify([{ date: '2026-09-01', weight: 80, timeOfDay: 'morning' }]));
+    render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
+    await waitFor(() => expect(document.querySelector('td[data-label="Дата"]')?.textContent).toContain('2026-09-01'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Изменить' }));
+    expect(document.querySelector('select')).toBeNull();
+    const table = document.querySelector('.wd-table-wrap') as HTMLElement;
+    const group = within(table).getByRole('radiogroup', { name: 'Время суток' });
+    const evening = within(group).getByRole('radio', { name: /Вечер/ });
+    expect(evening.style.minHeight).toBe('44px');
+    fireEvent.click(evening);
+    expect(evening.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+    await waitFor(() => {
+      const log = JSON.parse(localStorage.getItem('he_weight_log') || '[]');
+      expect(log[0].timeOfDay).toBe('evening');
+    });
+  });
+
+  it('аппаратная «назад» закрывает просмотр фото и режим правки, не дневник', async () => {
+    const date = '2026-09-01';
+    const photo = 'data:image/jpeg;base64,QQQQ';
+    localStorage.setItem('he_weight_log', JSON.stringify([{ date, weight: 80 }]));
+    memoryStore.set(date, { photos: [photo], updatedAt: Date.now() });
+    render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /Открыть фото за/ }).length).toBeGreaterThan(0));
+
+    fireEvent.click(screen.getByRole('button', { name: /Открыть фото за/ }));
+    expect(screen.getByRole('dialog', { name: 'Просмотр фото' })).toBeTruthy();
+    act(() => {
+      expect(runBackInterceptors()).toBe(true);
+    });
+    expect(screen.queryByRole('dialog', { name: 'Просмотр фото' })).toBeNull();
+    expect(document.querySelector('.wd-diary')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Изменить' }));
+    expect(screen.getByRole('button', { name: 'Сохранить' })).toBeTruthy();
+    act(() => {
+      expect(runBackInterceptors()).toBe(true);
+    });
+    expect(screen.queryByRole('button', { name: 'Сохранить' })).toBeNull();
+    expect(document.querySelector('.wd-diary')).not.toBeNull();
+  });
+});
+
+describe('WeightDiary — синхронизация веса и цели с профилем', () => {
+  it('«В профиль» пишет personal.weight и показывает успешный тост toastStore', async () => {
+    localStorage.setItem('he_profile_v2', JSON.stringify({ settings: { personal: { height: 180, sex: 'male' } } }));
+    localStorage.setItem(
+      'he_weight_log',
+      JSON.stringify([
+        { date: '2026-09-01', weight: 82.5 },
+        { date: '2026-09-02', weight: 80.5 },
+      ]),
+    );
+    render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
+    await waitFor(() => expect(screen.getAllByText(/80\.5/).length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /В профиль/ }));
+
+    await waitFor(() => {
+      const profile = JSON.parse(localStorage.getItem('he_profile_v2') || '{}');
+      expect(profile.settings.personal.weight).toBe(80.5);
+    });
+    const t = toasts.find((x) => /сохранён в профиль/.test(x.message));
+    expect(t).toBeTruthy();
+    expect(t!.type).toBe('success');
+  });
+
+  it('сохранение целевого веса зеркалируется в profile.goals.targetWeight', async () => {
+    localStorage.setItem('he_profile_v2', JSON.stringify({ settings: { personal: { height: 180, sex: 'male' } } }));
+    localStorage.setItem('he_diary_goals', JSON.stringify({ sleepHours: 8, weightKg: 0, systolicTarget: 120 }));
+    localStorage.setItem('he_weight_log', JSON.stringify([{ date: '2026-09-01', weight: 80 }]));
+    render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
+    await waitFor(() => expect(document.querySelector('td[data-label="Дата"]')?.textContent).toContain('2026-09-01'));
+    const input = screen.getByLabelText('Целевой вес') as HTMLInputElement;
+    await waitFor(() => expect(input.value).toBe('80.0'));
+
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '77' } });
+    expect(input.value).toBe('77');
+    fireEvent.blur(input);
+    await waitFor(() => {
+      expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').weightKg).toBe(77);
+      expect(JSON.parse(localStorage.getItem('he_profile_v2') || '{}').settings.goals.targetWeight).toBe(77);
+    });
+    expect(input.value).toBe('77.0');
+  });
+
+  it('ввод цели: набор «8» → «80» не превращается в 8.0 и коммитится по Enter', async () => {
+    localStorage.setItem('he_profile_v2', JSON.stringify({ settings: { personal: { height: 180, sex: 'male' } } }));
+    localStorage.setItem('he_diary_goals', JSON.stringify({ sleepHours: 8, weightKg: 0, systolicTarget: 120 }));
+    localStorage.setItem('he_weight_log', JSON.stringify([{ date: '2026-09-01', weight: 80 }]));
+    render(<WeightDiary open onClose={noop} goals={{ ...GOALS, weightKg: 0 }} onDataChange={noop} diaryKey="weight" />);
+    const input = screen.getByLabelText('Целевой вес') as HTMLInputElement;
+    await waitFor(() => expect(input.value).toBe(''));
+
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '8' } });
+    expect(input.value).toBe('8');
+    expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').weightKg).toBeUndefined();
+    expect(JSON.parse(localStorage.getItem('he_profile_v2') || '{}').settings.goals?.targetWeight).toBeUndefined();
+
+    fireEvent.change(input, { target: { value: '80' } });
+    expect(input.value).toBe('80');
+    expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').weightKg).toBeUndefined();
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => {
+      expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').weightKg).toBe(80);
+      expect(JSON.parse(localStorage.getItem('he_profile_v2') || '{}').settings.goals.targetWeight).toBe(80);
+    });
+    expect(input.value).toBe('80.0');
+  });
+
+  it('очистка цели удаляет weightKg и profile.goals.targetWeight, поле остаётся пустым', async () => {
+    localStorage.setItem(
+      'he_profile_v2',
+      JSON.stringify({ settings: { personal: { height: 180, sex: 'male' }, goals: { targetWeight: 70 } } }),
+    );
+    localStorage.setItem('he_diary_goals', JSON.stringify({ sleepHours: 8, weightKg: 70, systolicTarget: 120 }));
+    localStorage.setItem('he_weight_log', JSON.stringify([{ date: '2026-09-01', weight: 80 }]));
+    render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
+    const input = screen.getByLabelText('Целевой вес') as HTMLInputElement;
+    await waitFor(() => expect(input.value).toBe('70.0'));
+
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+    await waitFor(() => {
+      const dg = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
+      expect('weightKg' in dg).toBe(false);
+      expect(dg.sleepHours).toBe(8);
+      const prof = JSON.parse(localStorage.getItem('he_profile_v2') || '{}');
+      expect(prof.settings.goals?.targetWeight).toBeUndefined();
+      expect('targetWeight' in (prof.settings.goals || {})).toBe(false);
+    });
+    expect(input.value).toBe('');
+  });
+
+  it('загрузка цели: при отсутствии he_diary_goals.weightKg берётся profile.goals.targetWeight', async () => {
+    localStorage.setItem(
+      'he_profile_v2',
+      JSON.stringify({
+        settings: { personal: { height: 180, sex: 'male' }, goals: { targetWeight: 71 } },
+      }),
+    );
+    render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
+    await waitFor(() => {
+      expect((screen.getByLabelText('Целевой вес') as HTMLInputElement).value).toBe('71.0');
+    });
+    await waitFor(() => {
+      expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').weightKg).toBe(71);
+    });
+  });
+
+  it('«Из профиля» на пустом дневнике берёт вес и цель из профиля и показывает тост', async () => {
+    localStorage.setItem(
+      'he_profile_v2',
+      JSON.stringify({
+        settings: {
+          personal: { height: 180, sex: 'male', weight: 79.3, bodyFat: 18 },
+          goals: { targetWeight: 74 },
+        },
+      }),
+    );
+    render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
+    await waitFor(() => expect(screen.getByText('Пока нет записей веса')).toBeTruthy());
+
+    fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Из профиля/ }));
+
+    await waitFor(() => {
+      const log = JSON.parse(localStorage.getItem('he_weight_log') || '[]');
+      expect(log).toHaveLength(1);
+      expect(log[0]).toMatchObject({ date: localIsoDate(), weight: 79.3, bodyFat: 18 });
+    });
+    expect((screen.getByLabelText('Целевой вес') as HTMLInputElement).value).toBe('74.0');
+    const t = toasts.find((x) => /из профиля/.test(x.message));
+    expect(t).toBeTruthy();
+    expect(t!.type).toBe('success');
+  });
+});
+
+describe('WeightDiary — честные подписи экспорта', () => {
+  it('меню помечает печать и все дневники как HTML (PDF через печать), без «PDF»-обещаний', () => {
+    localStorage.setItem('he_weight_log', JSON.stringify([{ date: '2026-09-01', weight: 80 }]));
+    render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
+    fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
+    expect(screen.getByRole('menuitem', { name: '🖨 Печать / HTML (PDF через печать)' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: '📄 HTML: все дневники (PDF через печать)' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: /Печать \/ PDF/ })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /PDF: все дневники/ })).toBeNull();
   });
 });
 

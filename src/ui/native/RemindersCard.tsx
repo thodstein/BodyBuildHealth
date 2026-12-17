@@ -30,6 +30,7 @@ import {
 import { getProfile, updateProfile, useProfileRefresh, hasStoredProfile } from '../../core/profile-manager';
 import {
   cancelAllUserNotifications,
+  DEFAULT_NOTE_REMINDER_TIME,
   getNotifyCapability,
   loadFeatureNotifyPrefs,
   requestNotifyPermission,
@@ -39,6 +40,7 @@ import {
   type FeatureNotifyPrefs,
   type NotifyCapability,
 } from '../../core/notifications';
+import { readCoachReminderSettings } from '../../engines/coach/coach-reminders.engine';
 
 const MEAL_TITLES = ['Завтрак', 'Обед', 'Ужин'];
 
@@ -75,6 +77,7 @@ const Switch: React.FC<{
     type="button"
     role="switch"
     aria-checked={checked}
+    aria-disabled={disabled || undefined}
     aria-label={label}
     disabled={disabled}
     onClick={() => onChange(!checked)}
@@ -129,9 +132,28 @@ function masterEnabledNow(): boolean {
   }
 }
 
+function coachRemindersEnabledNow(): boolean {
+  try {
+    return readCoachReminderSettings(typeof localStorage !== 'undefined' ? localStorage : null).enabled;
+  } catch {
+    return false;
+  }
+}
+
+function notifyMasterChanged(): void {
+  try {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('he-notify-master'));
+  } catch {
+    /* ignore */
+  }
+}
+
 export const RemindersCard: React.FC = () => {
   const profile = useProfileRefresh();
   const masterOn = (profile.settings as any)?.system?.notificationsEnabled === true;
+  const controlsDisabled = !masterOn;
+  const coachOwnsTasks = masterOn && coachRemindersEnabledNow();
+  const dimmedRowStyle: React.CSSProperties | undefined = controlsDisabled ? { opacity: 0.55 } : undefined;
 
   const [prefs, setPrefsState] = useState<ReminderPrefs>(() => loadReminderPrefs() || defaultReminderPrefs());
   const prefsRef = useRef(prefs);
@@ -172,7 +194,7 @@ export const RemindersCard: React.FC = () => {
     }
   };
 
-  const syncDueAndUpdateStatus = () => {
+  const syncDueAndUpdateStatus = (suppressPermissionError = false) => {
     featureChainRef.current = featureChainRef.current.then(async () => {
       try {
         const res = await syncDueNotifications();
@@ -181,7 +203,10 @@ export const RemindersCard: React.FC = () => {
         if (!masterEnabledNow()) {
           setFeatureStatus('Напоминания о заметках и задачах не ставятся — мастер-переключатель выключен');
         } else if (res && res.permission !== 'granted') {
-          setFeatureStatus('Напоминания не поставлены — нет разрешения');
+          // При включении мастера разрешение может ещё запрашиваться в
+          // applyPrefs — не показываем устаревшую ошибку от гонки; после
+          // выдачи разрешения синк повторится и обновит статус.
+          if (!suppressPermissionError) setFeatureStatus('Напоминания не поставлены — нет разрешения');
         } else if (res && res.scheduled > 0) {
           setFeatureStatus(
             res.platform === 'web'
@@ -189,11 +214,19 @@ export const RemindersCard: React.FC = () => {
               : `Запланировано напоминаний: ${res.scheduled}`,
           );
         } else if (latest.notes || latest.tasks) {
-          setFeatureStatus(
-            res?.platform === 'web'
-              ? 'Ближайших напоминаний нет — в браузере работают только ближайшие 24 ч, пока приложение открыто'
-              : 'Ближайших напоминаний нет',
-          );
+          if (coachRemindersEnabledNow() && latest.tasks) {
+            setFeatureStatus(
+              latest.notes
+                ? 'Ближайших заметок нет; задачи календаря напоминает «Неделя» тренера — дубли не создаются'
+                : 'Задачи календаря напоминает «Неделя» тренера — дубли не создаются',
+            );
+          } else {
+            setFeatureStatus(
+              res?.platform === 'web'
+                ? 'Ближайших напоминаний нет — в браузере работают только ближайшие 24 ч, пока приложение открыто'
+                : 'Ближайших напоминаний нет',
+            );
+          }
         } else {
           setFeatureStatus('Напоминания о заметках и задачах выключены');
         }
@@ -254,7 +287,9 @@ export const RemindersCard: React.FC = () => {
       if (mountedRef.current) setStatus(null);
       return;
     }
+    let permissionRequested = false;
     if (cap.permission !== 'granted') {
+      permissionRequested = true;
       const perm = await requestNotifyPermission();
       cap = { ...cap, permission: perm };
       if (mountedRef.current) setCapability(cap);
@@ -317,6 +352,11 @@ export const RemindersCard: React.FC = () => {
       }
     } catch {
       if (mountedRef.current) setStatus('Не удалось поставить напоминания');
+    } finally {
+      // Мастер включили при permission='prompt': первый syncDue в toggleMaster
+      // мог успеть до запроса разрешения — после выдачи разрешения пересобираем
+      // разовые напоминания и обновляем featureStatus.
+      if (permissionRequested) syncDueAndUpdateStatus();
     }
   };
 
@@ -339,6 +379,7 @@ export const RemindersCard: React.FC = () => {
   }
 
   const scheduleApply = (next: ReminderPrefs) => {
+    if (!masterEnabledNow()) return;
     saveReminderPrefs(next);
     setPrefs(next);
     void runApply(next);
@@ -362,26 +403,19 @@ export const RemindersCard: React.FC = () => {
     if (!next) {
       setFeatureStatus(null);
       // Мастер выключен — снимаем и напоминания курса/тренера, и разовые заметки/задачи.
-      void cancelAllUserNotifications().catch(() => {});
+      void cancelAllUserNotifications()
+        .catch(() => {})
+        .finally(() => notifyMasterChanged());
+    } else {
+      setFeatureStatus(null);
+      // Включили мастер: если разрешение уже выдано, первичный пересчёт сразу
+      // покажет статус. Если разрешение будет запрашиваться в applyPrefs,
+      // промежуточный отказ от этого синка не показываем — applyPrefs повторит
+      // syncDue после выдачи разрешения и обновит featureStatus.
+      syncDueAndUpdateStatus(true);
     }
+    notifyMasterChanged();
     void runApply(prefsRef.current);
-    if (next) {
-      // Включили мастер: ранее выбранные напоминания заметок/задач должны
-      // пересобраться сразу, а не ждать следующей правки заметки/задачи.
-      void syncDueNotifications()
-        .then((res) => {
-          if (!mountedRef.current) return;
-          if (res.permission !== 'granted') setFeatureStatus('Напоминания не поставлены — нет разрешения');
-          else if (res.scheduled > 0) {
-            setFeatureStatus(
-              res.platform === 'web'
-                ? `Запланировано напоминаний: ${res.scheduled} (пока приложение открыто)`
-                : `Запланировано напоминаний: ${res.scheduled}`,
-            );
-          }
-        })
-        .catch(() => {});
-    }
   };
 
   const askPermission = async () => {
@@ -424,8 +458,21 @@ export const RemindersCard: React.FC = () => {
   };
 
   const toggleFeature = (key: 'notes' | 'tasks', value: boolean) => {
+    if (!masterEnabledNow()) return;
+    // Пока задачи ведёт канал тренера (730000+), не даём включить дубль в core.
+    if (key === 'tasks' && coachRemindersEnabledNow()) return;
     const cur = loadFeatureNotifyPrefs();
     const saved = saveFeatureNotifyPrefs({ ...cur, [key]: value });
+    featureRef.current = saved;
+    setFeaturePrefsState(saved);
+    setFeatureStatus(null);
+    syncDueAndUpdateStatus();
+  };
+
+  const setNoteTime = (time: string) => {
+    if (!time || !masterEnabledNow()) return;
+    const cur = loadFeatureNotifyPrefs();
+    const saved = saveFeatureNotifyPrefs({ ...cur, noteTime: time });
     featureRef.current = saved;
     setFeaturePrefsState(saved);
     setFeatureStatus(null);
@@ -501,9 +548,15 @@ export const RemindersCard: React.FC = () => {
         </div>
 
         {!masterOn ? (
-          <div className="native-feature-msg" role="status">
-            Уведомления выключены
-          </div>
+          <>
+            <div className="native-feature-msg" role="status">
+              Уведомления выключены
+            </div>
+            <div className="native-feature-row-desc" data-notify="master-off-hint" style={{ padding: '2px 2px 0' }}>
+              Параметры ниже недоступны, пока мастер-переключатель выключен — включите уведомления, чтобы менять
+              расписание.
+            </div>
+          </>
         ) : (
           <>
             <div className="native-feature-msg" role="status">
@@ -536,7 +589,7 @@ export const RemindersCard: React.FC = () => {
           </>
         )}
 
-        <div className="native-feature-row">
+        <div className="native-feature-row" data-disabled={controlsDisabled || undefined} style={dimmedRowStyle}>
           <span className="native-feature-row-icon">
             <NativeIcon name="activity" size={15} />
           </span>
@@ -553,17 +606,23 @@ export const RemindersCard: React.FC = () => {
                 if (time) scheduleApply({ ...prefsRef.current, weigh: { ...prefsRef.current.weigh, time } });
               }}
               aria-label="Время напоминания о взвешивании"
+              disabled={controlsDisabled}
               style={timeStyle}
             />
             <Switch
               checked={prefs.weigh.enabled}
               onChange={(v) => scheduleApply({ ...prefsRef.current, weigh: { ...prefsRef.current.weigh, enabled: v } })}
               label="Включить напоминание о взвешивании"
+              disabled={controlsDisabled}
             />
           </div>
         </div>
 
-        <div className="native-feature-row" style={{ alignItems: 'flex-start' }}>
+        <div
+          className="native-feature-row"
+          data-disabled={controlsDisabled || undefined}
+          style={{ alignItems: 'flex-start', ...(dimmedRowStyle ?? {}) }}
+        >
           <span className="native-feature-row-icon">
             <NativeIcon name="bowl" size={15} />
           </span>
@@ -583,6 +642,7 @@ export const RemindersCard: React.FC = () => {
                       value={prefs.meals.times[i] || '12:00'}
                       onChange={(e) => setMealTime(i, e.target.value)}
                       aria-label={`Время: ${label}`}
+                      disabled={controlsDisabled}
                       style={timeStyle}
                     />
                   </label>
@@ -594,10 +654,15 @@ export const RemindersCard: React.FC = () => {
             checked={prefs.meals.enabled}
             onChange={(v) => scheduleApply({ ...prefsRef.current, meals: { ...prefsRef.current.meals, enabled: v } })}
             label="Включить напоминания о приёмах пищи"
+            disabled={controlsDisabled}
           />
         </div>
 
-        <div className="native-feature-row" style={{ alignItems: 'flex-start' }}>
+        <div
+          className="native-feature-row"
+          data-disabled={controlsDisabled || undefined}
+          style={{ alignItems: 'flex-start', ...(dimmedRowStyle ?? {}) }}
+        >
           <span className="native-feature-row-icon">
             <NativeIcon name="dumbbell" size={15} />
           </span>
@@ -615,13 +680,15 @@ export const RemindersCard: React.FC = () => {
                       onClick={() => toggleDay(d)}
                       aria-pressed={on}
                       aria-label={`Тренировка в ${label}`}
+                      disabled={controlsDisabled}
                       style={{
                         minWidth: 44,
                         minHeight: 44,
                         borderRadius: 999,
                         fontSize: 11.5,
                         fontWeight: 700,
-                        cursor: 'pointer',
+                        cursor: controlsDisabled ? 'default' : 'pointer',
+                        opacity: controlsDisabled ? 0.6 : 1,
                         color: on ? 'var(--accent-contrast)' : '#fff',
                         background: on ? 'var(--accent)' : 'rgba(255,255,255,0.08)',
                         border: on ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.18)',
@@ -639,6 +706,7 @@ export const RemindersCard: React.FC = () => {
                     if (time) scheduleApply({ ...prefsRef.current, workout: { ...prefsRef.current.workout, time } });
                   }}
                   aria-label="Время напоминания о тренировке"
+                  disabled={controlsDisabled}
                   style={{ ...timeStyle, marginLeft: 4 }}
                 />
               </div>
@@ -650,29 +718,64 @@ export const RemindersCard: React.FC = () => {
               scheduleApply({ ...prefsRef.current, workout: { ...prefsRef.current.workout, enabled: v } })
             }
             label="Включить напоминания о тренировках"
+            disabled={controlsDisabled}
           />
         </div>
 
-        <div className="native-feature-row">
+        <div className="native-feature-row" data-disabled={controlsDisabled || undefined} style={dimmedRowStyle}>
           <span className="native-feature-row-icon">
             <NativeIcon name="notebook" size={15} />
           </span>
           <div className="native-feature-row-body">
             <div className="native-feature-row-name">Заметки со сроком</div>
-            <div className="native-feature-row-desc">Напомнить в 09:00 в день срока заметки</div>
+            <div className="native-feature-row-desc">Напомнить в выбранное время в день срока заметки</div>
+            {featurePrefs.notes && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8, alignItems: 'center' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, opacity: 0.85 }}>
+                  <span>Время</span>
+                  <input
+                    type="time"
+                    value={featurePrefs.noteTime || DEFAULT_NOTE_REMINDER_TIME}
+                    onChange={(e) => setNoteTime(e.target.value)}
+                    aria-label="Время напоминания о заметке"
+                    disabled={controlsDisabled}
+                    style={timeStyle}
+                  />
+                </label>
+              </div>
+            )}
           </div>
-          <Switch checked={featurePrefs.notes} onChange={(v) => toggleFeature('notes', v)} label="Заметки со сроком" />
+          <Switch
+            checked={featurePrefs.notes}
+            onChange={(v) => toggleFeature('notes', v)}
+            label="Заметки со сроком"
+            disabled={controlsDisabled}
+          />
         </div>
 
-        <div className="native-feature-row">
+        <div
+          className="native-feature-row"
+          data-disabled={controlsDisabled || undefined}
+          data-coach-owned={coachOwnsTasks || undefined}
+          style={dimmedRowStyle}
+        >
           <span className="native-feature-row-icon">
             <NativeIcon name="clock" size={15} />
           </span>
           <div className="native-feature-row-body">
             <div className="native-feature-row-name">Задачи календаря</div>
-            <div className="native-feature-row-desc">Напомнить в дату и время задачи планера</div>
+            <div className="native-feature-row-desc">
+              {coachOwnsTasks
+                ? 'Сейчас задачи напоминает «Неделя» тренера — дубли не создаются. Переключатель снова заработает после выключения напоминаний там.'
+                : 'Напомнить в дату и время задачи планера'}
+            </div>
           </div>
-          <Switch checked={featurePrefs.tasks} onChange={(v) => toggleFeature('tasks', v)} label="Задачи календаря" />
+          <Switch
+            checked={featurePrefs.tasks}
+            onChange={(v) => toggleFeature('tasks', v)}
+            label="Задачи календаря"
+            disabled={controlsDisabled || coachOwnsTasks}
+          />
         </div>
 
         {featureStatus && (

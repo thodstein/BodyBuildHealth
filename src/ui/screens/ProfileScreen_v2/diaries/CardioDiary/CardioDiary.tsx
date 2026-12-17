@@ -8,22 +8,63 @@
 import React, { useCallback, useMemo, useState, useRef } from 'react';
 import { colors, glassCard, inputStyle, labelStyle, selectStyle } from '../../ui';
 import { NativeIcon } from '../../../../native/NativeIcons';
-import { btnBase, btnPrimary, chip, chipActive, diaryShell, header as diaryHeaderStyle, glassSection, heroCard, main as pageMain, sectionTitle, statCard, tableTh, tableTd } from '../diary-page-styles';
+import {
+  btnBase,
+  btnPrimary,
+  chip,
+  chipActive,
+  diaryShell,
+  header as diaryHeaderStyle,
+  glassSection,
+  heroCard,
+  main as pageMain,
+  sectionTitle,
+  statCard,
+  tableTh,
+  tableTd,
+} from '../diary-page-styles';
 import { DiaryHeader } from '../DiaryHeader';
 import { saveCsvApk, printHtmlApk, shareOutcomeLabel } from '../../../../../core/apk-share';
 import { ruCount, RU_TRAININGS } from '../../../../../engines/ru-plural';
 import { ConfirmDialogProvider, useConfirmDialog } from '../../../TrainingScreen_parts/ConfirmDialog';
 import { useAndroidBackHandler } from '../../../../../core/use-android-back';
+import { toastStore } from '../../../../../core/toast';
+import { isNativeApp } from '../../../../../core/app-platform';
+import { localIsoDate, localIsoDateOffset } from '../../../../../core/local-date';
 import {
-  loadCardioLog, saveCardioLogEntry, removeCardioLogEntry, replaceCardioLog, importCardioEntries,
-  cardioLogStats, cardioWeekAdherence, estimateCardioEntryKcal, cardioPaceOrSpeed,
-  validateCardioLogFields, cardioHrCompliance,
-  sanitizeCardioSport, CARDIO_SPORTS, CARDIO_SPORT_RU, type CardioSport,
+  loadCardioLog,
+  saveCardioLogEntryChecked,
+  removeCardioLogEntryChecked,
+  replaceCardioLogChecked as replaceCardioLog,
+  importCardioEntriesChecked,
+  cardioLogStats,
+  cardioWeekAdherence,
+  estimateCardioEntryKcal,
+  cardioPaceOrSpeed,
+  validateCardioLogFields,
+  cardioHrCompliance,
+  sanitizeCardioSport,
+  CARDIO_SPORTS,
+  CARDIO_SPORT_RU,
+  type CardioSport,
   type CardioLogEntry,
 } from '../../../../../engines/lms/cardio-diary.engine';
-import { loadActiveCardioCycle, cardioWeekForDate, cardioCoachHints, cardioLegDayForDate, CARDIO_PHASE_LABELS, type CardioType } from '../../../../../engines/lms/cardio.engine';
+import {
+  loadActiveCardioCycle,
+  cardioWeekForDate,
+  cardioCoachHints,
+  cardioLegDayForDate,
+  CARDIO_PHASE_LABELS,
+  type CardioType,
+} from '../../../../../engines/lms/cardio.engine';
 import { getWeightLog } from '../../../../../engines/profile-store';
-import { buildWeeklyHistogram, computeDistribution, computeExtremes, computeStreak, escapeHtml } from '../../diary-helpers';
+import {
+  buildWeeklyHistogram,
+  computeDistribution,
+  computeExtremes,
+  computeStreak,
+  escapeHtml,
+} from '../../diary-helpers';
 import type { DiaryWindowProps } from '../../DiaryWindow';
 import { parseCardioImport, CARDIO_IMPORT_INSTRUCTIONS } from '../../../../../engines/cardio-import.engine';
 
@@ -40,8 +81,7 @@ const TYPES: { id: CardioType; label: string; color: string }[] = [
 ];
 
 function todayIso(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return localIsoDate();
 }
 
 function newId(): string {
@@ -67,12 +107,17 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   // По умолчанию <другое>: не выдумываем — чип в один тап.
   const [sport, setSport] = useState<CardioSport>('other');
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [flash, setFlash] = useState<string | null>(null);
   const [undo, setUndo] = useState<CardioLogEntry[] | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState<'all' | '7' | '30' | '90'>('all');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
-  const [importPreview, setImportPreview] = useState<{ entries: CardioLogEntry[]; warnings: string[]; format: string; fileName: string } | null>(null);
+  const [importPreview, setImportPreview] = useState<{
+    entries: CardioLogEntry[];
+    warnings: string[];
+    format: string;
+    fileName: string;
+  } | null>(null);
   const [importBusy, setImportBusy] = useState(false);
   const [showImportHelp, setShowImportHelp] = useState(false);
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -82,9 +127,22 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     else setShowImportHelp(false);
   });
 
-  const flashMsg = (m: string) => { setFlash(m); window.setTimeout(() => setFlash(null), 3000); };
+  const flashMsg = (m: string) => {
+    if (m.startsWith('⚠')) toastStore.error(m);
+    else if (/^[✅💾✏️↩]/.test(m)) toastStore.success(m);
+    else toastStore.info(m);
+  };
+  const scrollToTop = () => {
+    const el = rootRef.current;
+    if (!el) return;
+    if (typeof el.scrollTo === 'function') el.scrollTo({ top: 0, behavior: 'smooth' });
+    else el.scrollTop = 0;
+  };
 
-  const reload = useCallback(() => { setLog(loadCardioLog()); onDataChange?.(); }, [onDataChange]);
+  const reload = useCallback(() => {
+    setLog(loadCardioLog());
+    onDataChange?.();
+  }, [onDataChange]);
 
   const handleImportFile = async (file: File) => {
     const lowName = file.name.toLowerCase();
@@ -103,8 +161,15 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
         flashMsg(`⚠️ Импорт не удался: ${parsed.warnings[0] || 'нет записей'}`);
         setImportPreview({ entries: [], warnings: parsed.warnings, format: parsed.format, fileName: file.name });
       } else {
-        setImportPreview({ entries: parsed.entries, warnings: parsed.warnings, format: parsed.format, fileName: file.name });
-        flashMsg(`📥 Распознано: ${ruCount(parsed.entries.length, RU_TRAININGS)} (${parsed.format}) — проверьте превью`);
+        setImportPreview({
+          entries: parsed.entries,
+          warnings: parsed.warnings,
+          format: parsed.format,
+          fileName: file.name,
+        });
+        flashMsg(
+          `📥 Распознано: ${ruCount(parsed.entries.length, RU_TRAININGS)} (${parsed.format}) — проверьте превью`,
+        );
       }
     } catch (e) {
       flashMsg(`⚠️ Ошибка чтения файла: ${(e as Error).message}`);
@@ -116,16 +181,22 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   const confirmImport = () => {
     if (!importPreview || importPreview.entries.length === 0) return;
     const prev = loadCardioLog();
-    setUndo(prev);
     // P2-аудит: один атомарный вызов + ДЕДУП. Раньше импорт просто склеивал
     // массивы: повторный импорт того же .fit/.tcx удваивал журнал.
     const incoming = importPreview.entries;
-    const merged = importCardioEntries(incoming);
+    const merged = importCardioEntriesChecked(incoming);
+    if (!merged) {
+      flashMsg('⚠ Не удалось импортировать кардио: недостаточно места на устройстве');
+      return;
+    }
+    setUndo(prev);
     const added = merged.length - prev.length;
     reload();
-    flashMsg(added > 0
-      ? `✅ Импортировано: ${ruCount(added, RU_TRAININGS)}`
-      : `ℹ️ Новых записей нет — дубликаты пропущены (${incoming.length})`);
+    flashMsg(
+      added > 0
+        ? `✅ Импортировано: ${ruCount(added, RU_TRAININGS)}`
+        : `ℹ️ Новых записей нет — дубликаты пропущены (${incoming.length})`,
+    );
     setImportPreview(null);
   };
 
@@ -155,9 +226,11 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       if (!cycle) return null;
       const weekForDate = cardioWeekForDate(cycle, todayIso(), cycle.startDate);
       const currentWeek = Math.min(weekForDate ? weekForDate.week : 1, cycle.totalWeeks);
-      const weekPhase = cycle.weeks.find(w => w.week === currentWeek)?.phase ?? null;
+      const weekPhase = cycle.weeks.find((w) => w.week === currentWeek)?.phase ?? null;
       return { cycle, weekPhase, ...cardioWeekAdherence(cycle, currentWeek, log, cycle.startDate) };
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   }, [log]);
 
   // Тренерская подсказка текущей недели (замер/делод/taper/пик).
@@ -167,16 +240,27 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       if (!cycle) return null;
       const weekForDate = cardioWeekForDate(cycle, todayIso(), cycle.startDate);
       const currentWeek = Math.min(weekForDate ? weekForDate.week : 1, cycle.totalWeeks);
-      return cardioCoachHints(cycle).find(h => h.week === currentWeek && h.kind !== 'work') ?? null;
-    } catch { return null; }
+      return cardioCoachHints(cycle).find((h) => h.week === currentWeek && h.kind !== 'work') ?? null;
+    } catch {
+      return null;
+    }
   }, []);
 
   // Дни тяжёлых ног активного цикла: Set дат журнала-дней ног + «сегодня».
-  const activeCycle = useMemo(() => { try { return loadActiveCardioCycle(); } catch { return null; } }, []);
+  const activeCycle = useMemo(() => {
+    try {
+      return loadActiveCardioCycle();
+    } catch {
+      return null;
+    }
+  }, []);
   const legDayDates = useMemo(() => {
     const s = new Set<string>();
     if (!activeCycle) return s;
-    for (const e of log) { const info = cardioLegDayForDate(activeCycle, e.date); if (info?.isLegDay) s.add(e.date); }
+    for (const e of log) {
+      const info = cardioLegDayForDate(activeCycle, e.date);
+      if (info?.isLegDay) s.add(e.date);
+    }
     return s;
   }, [activeCycle, log]);
   const todayLegDay = useMemo(() => (activeCycle ? cardioLegDayForDate(activeCycle, todayIso()) : null), [activeCycle]);
@@ -188,14 +272,19 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     let out = log;
     if (range !== 'all') {
       const days = Number(range);
-      const cutoff = new Date();
-      cutoff.setHours(0, 0, 0, 0);
-      cutoff.setDate(cutoff.getDate() - (days - 1));
-      const cutoffIso = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(cutoff.getDate()).padStart(2, '0')}`;
-      out = out.filter(e => e.date >= cutoffIso);
+      const cutoffIso = localIsoDateOffset(-(days - 1));
+      out = out.filter((e) => e.date >= cutoffIso);
     }
     const q = query.trim().toLowerCase();
-    if (q) out = out.filter(e => e.date.includes(q) || e.type.toLowerCase().includes(q) || String(e.notes ?? '').toLowerCase().includes(q));
+    if (q)
+      out = out.filter(
+        (e) =>
+          e.date.includes(q) ||
+          e.type.toLowerCase().includes(q) ||
+          String(e.notes ?? '')
+            .toLowerCase()
+            .includes(q),
+      );
     return out;
   }, [log, range, query]);
   const pageSize = 10;
@@ -205,13 +294,27 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
 
   const hrCompliance = useMemo(() => {
     if (!activeCycle) return null;
-    try { return cardioHrCompliance(activeCycle, log, { days: 28 }); } catch { return null; }
+    try {
+      return cardioHrCompliance(activeCycle, log, { days: 28 });
+    } catch {
+      return null;
+    }
   }, [activeCycle, log]);
 
-  const weeklyHistogram = useMemo(() => buildWeeklyHistogram(log.map(e => ({ date: e.date, value: e.durationMin }))), [log]);
-  const distribution = useMemo(() => computeDistribution(log.filter(e => e.completed).map(e => e.durationMin)), [log]);
+  const weeklyHistogram = useMemo(
+    () => buildWeeklyHistogram(log.map((e) => ({ date: e.date, value: e.durationMin }))),
+    [log],
+  );
+  const distribution = useMemo(
+    () => computeDistribution(log.filter((e) => e.completed).map((e) => e.durationMin)),
+    [log],
+  );
   const extremes = useMemo(() => {
-    if (log.length === 0) return { min: null, max: null } as { min: { date: string; value: number } | null; max: { date: string; value: number } | null };
+    if (log.length === 0)
+      return { min: null, max: null } as {
+        min: { date: string; value: number } | null;
+        max: { date: string; value: number } | null;
+      };
     let min: { date: string; value: number } | null = null;
     let max: { date: string; value: number } | null = null;
     for (const e of log) {
@@ -222,7 +325,7 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     }
     return { min, max };
   }, [log]);
-  const streak = useMemo(() => computeStreak(log.filter(e => e.completed).map(e => ({ date: e.date }))), [log]);
+  const streak = useMemo(() => computeStreak(log.filter((e) => e.completed).map((e) => ({ date: e.date }))), [log]);
 
   const add = () => {
     const w = validateCardioLogFields({ rpe, hr, km, minutes });
@@ -241,30 +344,50 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     let weight: number | null = null;
     try {
       const weights = getWeightLog();
-      const sorted = Array.isArray(weights) ? [...weights].filter(e => Number.isFinite(e.weight)).sort((a, b) => (a.date < b.date ? 1 : -1)) : [];
+      const sorted = Array.isArray(weights)
+        ? [...weights].filter((e) => Number.isFinite(e.weight)).sort((a, b) => (a.date < b.date ? 1 : -1))
+        : [];
       if (sorted.length > 0) weight = sorted[0].weight;
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     // Правка существующей записи: сохраняем поля, которых нет в форме
     // (мощность, decoupling из FIT, source/updatedAt). Раньше редактирование
     // пересоздавало запись с нуля и теряло импортированные метрики.
-    const prev = editingId ? log.find(e => e.id === editingId) : undefined;
+    const prev = editingId ? log.find((e) => e.id === editingId) : undefined;
     // Подходы: план обязателен, пустое «сделано» = все по плану (так в placeholder).
     const plannedN = Number(intPlanned) > 0 ? Math.min(30, Math.max(1, Math.round(Number(intPlanned)))) : undefined;
-    const doneN = plannedN != null
-      ? (intDone.trim() === '' ? plannedN : Math.max(0, Math.min(plannedN, Math.round(Number(intDone) || 0))))
-      : undefined;
+    const doneN =
+      plannedN != null
+        ? intDone.trim() === ''
+          ? plannedN
+          : Math.max(0, Math.min(plannedN, Math.round(Number(intDone) || 0)))
+        : undefined;
     const entry: CardioLogEntry = {
       ...(prev ?? {}),
-      id: editingId ?? newId(), date, type, durationMin: dur,
+      id: editingId ?? newId(),
+      date,
+      type,
+      durationMin: dur,
       completed: prev?.completed ?? true,
-      rpe: Number(String(rpe).replace(',', '.')) > 0 ? Math.max(1, Math.min(10, Math.round(Number(String(rpe).replace(',', '.'))))) : undefined,
-      avgHr: Number(String(hr).replace(',', '.')) > 0 ? Math.max(20, Math.min(260, Math.round(Number(String(hr).replace(',', '.'))))) : undefined,
+      rpe:
+        Number(String(rpe).replace(',', '.')) > 0
+          ? Math.max(1, Math.min(10, Math.round(Number(String(rpe).replace(',', '.')))))
+          : undefined,
+      avgHr:
+        Number(String(hr).replace(',', '.')) > 0
+          ? Math.max(20, Math.min(260, Math.round(Number(String(hr).replace(',', '.')))))
+          : undefined,
       // Ккал: если правится только заметка/RPE (тип и минуты те же) — импортированное
       // значение не пересчитываем, иначе правка текста меняет расход и TSS.
-      calories: prev && prev.type === type && prev.durationMin === dur && prev.calories != null
-        ? prev.calories
-        : estimateCardioEntryKcal(type, dur, weight ?? undefined, { sport: sanitizeCardioSport(sport) }),
-      distanceKm: Number(String(km).replace(',', '.')) > 0 ? Math.max(0, Math.min(200, Math.round(Number(String(km).replace(',', '.')) * 10) / 10)) : undefined,
+      calories:
+        prev && prev.type === type && prev.durationMin === dur && prev.calories != null
+          ? prev.calories
+          : estimateCardioEntryKcal(type, dur, weight ?? undefined, { sport: sanitizeCardioSport(sport) }),
+      distanceKm:
+        Number(String(km).replace(',', '.')) > 0
+          ? Math.max(0, Math.min(200, Math.round(Number(String(km).replace(',', '.')) * 10) / 10))
+          : undefined,
       intervalsPlanned: plannedN,
       intervalsDone: doneN,
       notes: notes.trim() ? notes.trim().slice(0, 300) : undefined,
@@ -273,8 +396,12 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       sport: sanitizeCardioSport(sport),
       source: prev?.source ?? 'manual',
     };
+    const saved = saveCardioLogEntryChecked(entry);
+    if (!saved) {
+      flashMsg('⚠ Не удалось сохранить сессию: недостаточно места на устройстве');
+      return;
+    }
     setUndo(log);
-    saveCardioLogEntry(entry);
     setEditingId(null);
     setNotes('');
     setIntPlanned('');
@@ -284,8 +411,12 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   };
 
   const remove = (id: string) => {
+    const next = removeCardioLogEntryChecked(id);
+    if (!next) {
+      flashMsg('⚠ Не удалось удалить сессию: недостаточно места на устройстве');
+      return;
+    }
     setUndo(log);
-    removeCardioLogEntry(id);
     reload();
   };
 
@@ -294,7 +425,11 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   // два представления расходились. Теперь через движок (зеркало обновляется).
   const restoreUndo = () => {
     if (!undo) return;
-    replaceCardioLog(undo);
+    const restored = replaceCardioLog(undo);
+    if (!restored) {
+      flashMsg('⚠ Не удалось отменить изменение: недостаточно места на устройстве');
+      return;
+    }
     setUndo(null);
     reload();
     flashMsg('↩ Изменение отменено');
@@ -310,24 +445,42 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     // Спринт 5.2: колонка «Дисциплина» — иначе данные уходят из приложения, а
     // круговой импорт теряет дисциплину (её больше некуда восстановить).
     const head = 'Дата,Тип,Дисциплина,Минуты,Км,Темп/скорость,Ккал,ЧСС ср.,RPE,День ног,Заметка,Завершено\n';
-    const body = log.map(e =>
-      [e.date, TYPES.find(t => t.id === e.type)?.label ?? e.type, CARDIO_SPORT_RU[sanitizeCardioSport(e.sport)], e.durationMin,
-        e.distanceKm ?? '', cardioPaceOrSpeed(e.sport, e.distanceKm, e.durationMin) ?? '', e.calories ?? '', e.avgHr ?? '', e.rpe ?? '',
-        legDayDates.has(e.date) ? 'да' : '', e.notes ?? '', e.completed ? 'да' : 'нет'].map(csvCell).join(','),
-    ).join('\n');
+    const body = log
+      .map((e) =>
+        [
+          e.date,
+          TYPES.find((t) => t.id === e.type)?.label ?? e.type,
+          CARDIO_SPORT_RU[sanitizeCardioSport(e.sport)],
+          e.durationMin,
+          e.distanceKm ?? '',
+          cardioPaceOrSpeed(e.sport, e.distanceKm, e.durationMin) ?? '',
+          e.calories ?? '',
+          e.avgHr ?? '',
+          e.rpe ?? '',
+          legDayDates.has(e.date) ? 'да' : '',
+          e.notes ?? '',
+          e.completed ? 'да' : 'нет',
+        ]
+          .map(csvCell)
+          .join(','),
+      )
+      .join('\n');
     // АПК: `&lt;a download&gt;` в WebView не сохраняет — Documents + Share.
     void saveCsvApk(`cardio-${todayIso()}.csv`, head + body)
-      .then(r => flashMsg(r === 'failed' ? '⚠ CSV не сохранён' : `${shareOutcomeLabel(r)} CSV`))
+      .then((r) => flashMsg(r === 'failed' ? '⚠ CSV не сохранён' : `${shareOutcomeLabel(r)} CSV`))
       .catch(() => flashMsg('⚠ CSV не сохранён'));
   };
 
   const printPdf = () => {
-    const typeLabel = (id: CardioType) => TYPES.find(t => t.id === id)?.label ?? id;
-    const rows = log.map(e =>
-      `<tr><td>${escapeHtml(e.date)}</td><td>${escapeHtml(typeLabel(e.type))}</td><td>${escapeHtml(CARDIO_SPORT_RU[sanitizeCardioSport(e.sport)])}</td><td>${e.durationMin}</td>` +
-      `<td>${e.distanceKm != null ? e.distanceKm : ''}</td><td>${cardioPaceOrSpeed(e.sport, e.distanceKm, e.durationMin) ?? ''}</td><td>${e.calories != null ? e.calories : ''}</td>` +
-      `<td>${e.avgHr ?? ''}</td><td>${e.rpe ?? ''}</td><td>${legDayDates.has(e.date) ? '🦵' : ''}</td><td>${escapeHtml(e.notes ?? '')}</td></tr>`,
-    ).join('');
+    const typeLabel = (id: CardioType) => TYPES.find((t) => t.id === id)?.label ?? id;
+    const rows = log
+      .map(
+        (e) =>
+          `<tr><td>${escapeHtml(e.date)}</td><td>${escapeHtml(typeLabel(e.type))}</td><td>${escapeHtml(CARDIO_SPORT_RU[sanitizeCardioSport(e.sport)])}</td><td>${e.durationMin}</td>` +
+          `<td>${e.distanceKm != null ? e.distanceKm : ''}</td><td>${cardioPaceOrSpeed(e.sport, e.distanceKm, e.durationMin) ?? ''}</td><td>${e.calories != null ? e.calories : ''}</td>` +
+          `<td>${e.avgHr ?? ''}</td><td>${e.rpe ?? ''}</td><td>${legDayDates.has(e.date) ? '🦵' : ''}</td><td>${escapeHtml(e.notes ?? '')}</td></tr>`,
+      )
+      .join('');
     const html = `<!doctype html>
 <meta charset="utf-8">
 <title>Кардио-дневник</title>
@@ -353,17 +506,28 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
 </table>`;
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
     void printHtmlApk(html, `cardio-${todayIso()}.html`)
-      .then(r => flashMsg(r === 'failed' ? '⚠ Печать недоступна' : '🖨 Отчёт открыт для печати'))
+      .then((r) => {
+        if (r === 'failed') flashMsg('⚠ Печать недоступна');
+        else if (isNativeApp()) toastStore.success('💾 HTML-отчёт сохранён');
+        else toastStore.success('🖨 Отчёт открыт для печати');
+      })
       .catch(() => flashMsg('⚠ Печать недоступна'));
   };
 
   const totalMinutes = log.reduce((s, e) => s + e.durationMin, 0);
-  const doneSessions = log.filter(e => e.completed).length;
+  const doneSessions = log.filter((e) => e.completed).length;
 
   if (open === false) return null;
 
   return (
-    <div className="cardio-window diary-scrollbar" style={{ ...diaryShell(ACCENT), background: `radial-gradient(1000px 560px at 14% -12%, rgba(74,222,128,0.14), transparent 64%), radial-gradient(760px 460px at 100% -6%, rgba(74,222,128,0.08), transparent 58%), radial-gradient(900px 520px at 50% 118%, rgba(255,255,255,0.04), transparent 62%), #08080a` }}>
+    <div
+      ref={rootRef}
+      className="cardio-window diary-scrollbar"
+      style={{
+        ...diaryShell(ACCENT),
+        background: `radial-gradient(1000px 560px at 14% -12%, rgba(74,222,128,0.14), transparent 64%), radial-gradient(760px 460px at 100% -6%, rgba(74,222,128,0.08), transparent 58%), radial-gradient(900px 520px at 50% 118%, rgba(255,255,255,0.04), transparent 62%), #08080a`,
+      }}
+    >
       <style>{`
         .cardio-window button { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; }
         .cardio-window::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -375,353 +539,946 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       `}</style>
       <DiaryHeader
         accent={ACCENT}
-        title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><NativeIcon name="activity" size={18} /> Кардио-дневник</span>}
+        title={
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <NativeIcon name="activity" size={18} /> Кардио-дневник
+          </span>
+        }
         count={log.length}
         countLabel="сессий"
         onClose={onClose}
         onAdd={add}
         addLabel="+ Записать сессию"
-        onToday={() => { setDate(todayIso()); setEditingId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+        onToday={() => {
+          setDate(todayIso());
+          setEditingId(null);
+          scrollToTop();
+        }}
         todayLabel="⚡ Сегодня"
         exportActions={[
           { label: '📥 CSV-файл', onClick: exportCsv },
-          { label: '🖨 Печать / PDF', onClick: printPdf },
-          { label: '🗑 Очистить дневник', danger: true, onClick: () => {
-            if (!log.length) { flashMsg('⚠️ Дневник уже пуст'); return; }
-            // АПК: app-style диалог. Действие транзакционное (одна запись в storage)
-            // и отменяемое — раньше удаляли по одной записи в цикле.
-            void confirm({
-              title: 'Очистить кардио-дневник?',
-              message: `Будет удалено ${log.length} ${log.length === 1 ? 'запись' : 'записей'}. Действие можно отменить кнопкой «↩».`,
-              confirmLabel: 'Очистить',
-              danger: true,
-            }).then(ok => {
-              if (!ok) return;
-              setUndo(log);
-              replaceCardioLog([]);
-              reload();
-              flashMsg('🗑 Дневник очищен (можно отменить)');
-            });
-          } },
+          { label: isNativeApp() ? '🖨 Печать / HTML' : '🖨 Печать / PDF', onClick: printPdf },
+          {
+            label: '🗑 Очистить дневник',
+            danger: true,
+            onClick: () => {
+              if (!log.length) {
+                flashMsg('⚠️ Дневник уже пуст');
+                return;
+              }
+              // АПК: app-style диалог. Действие транзакционное (одна запись в storage)
+              // и отменяемое — раньше удаляли по одной записи в цикле.
+              void confirm({
+                title: 'Очистить кардио-дневник?',
+                message: `Будет удалено ${log.length} ${log.length === 1 ? 'запись' : 'записей'}. Действие можно отменить кнопкой «↩».`,
+                confirmLabel: 'Очистить',
+                danger: true,
+              }).then((ok) => {
+                if (!ok) return;
+                const cleared = replaceCardioLog([]);
+                if (!cleared) {
+                  flashMsg('⚠ Не удалось очистить дневник: недостаточно места на устройстве');
+                  return;
+                }
+                setUndo(log);
+                reload();
+                flashMsg('🗑 Дневник очищен (можно отменить)');
+              });
+            },
+          },
         ]}
-        badge={adherence ? (
-          <span style={{ fontSize: 11, fontWeight: 700, color: ACCENT, background: `${ACCENT}14`, border: `1px solid ${ACCENT}30`, borderRadius: 999, padding: '3px 10px', letterSpacing: '0.2px' }}>
-            {adherence.cycle.name}: {adherence.doneSessions}/{adherence.plannedSessions} · нед {adherence.week}
-          </span>
-        ) : undefined}
+        badge={
+          adherence ? (
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                color: ACCENT,
+                background: `${ACCENT}14`,
+                border: `1px solid ${ACCENT}30`,
+                borderRadius: 999,
+                padding: '3px 10px',
+                letterSpacing: '0.2px',
+              }}
+            >
+              {adherence.cycle.name}: {adherence.doneSessions}/{adherence.plannedSessions} · нед {adherence.week}
+            </span>
+          ) : undefined
+        }
         undoActive={!!undo}
         onUndo={restoreUndo}
         undoLabel="↩ Отменить запись"
       />
       <div style={{ ...pageMain, paddingBottom: 72 }}>
-
-      {flash && <div style={{ color: '#fff', fontSize: 13, fontWeight: 700, padding: '11px 14px', marginTop: 8, background: `linear-gradient(135deg, ${ACCENT}26, ${ACCENT}0d)`, border: `1px solid ${ACCENT}45`, borderRadius: 14, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.07)' }} role="status">{flash}</div>}
-
-      {weekHint && (
-        <div style={{ fontSize: 12.5, fontWeight: 600, lineHeight: 1.55, color: 'rgba(255,255,255,0.85)', background: 'rgba(255,255,255,0.05)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 15, padding: '12px 14px', marginTop: 12, marginBottom: 12, boxShadow: '0 6px 20px rgba(0,0,0,0.2)' }}>
-          {HINT_ICON[weekHint.kind] ?? '💡'} Нед {weekHint.week}: {weekHint.text}
-        </div>
-      )}
-
-      {adherence && (
-        <div className="diary-card" style={{ ...heroCard(ACCENT), padding: 16, marginBottom: 12 }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 8 }}>📈 Активный цикл — план vs факт · нед {adherence.week}</div>
-          <div style={{ fontSize: 20, fontWeight: 800, color: '#fff', letterSpacing: '-0.4px', fontVariantNumeric: 'tabular-nums' }}>
-            {adherence.doneSessions}/{adherence.plannedSessions} сессий · {adherence.doneMinutes}/{adherence.plannedMinutes} мин <span style={{ fontWeight: 800, color: ACCENT, fontSize: 15 }}>· {adherence.pctMinutes}%</span>
-          </div>
-          <div style={{ height: 8, borderRadius: 999, background: 'rgba(255,255,255,0.08)', overflow: 'hidden', marginTop: 10, boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.3)' }}>
-            <div style={{ height: '100%', width: `${Math.max(6, Math.min(100, adherence.pctMinutes))}%`, background: `linear-gradient(90deg, ${ACCENT}99, ${ACCENT})`, borderRadius: 999, boxShadow: `0 0 12px ${ACCENT}66`, transition: 'width 0.4s ease' }} />
-          </div>
-          <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>
-            Фаза: {adherence.weekPhase ? CARDIO_PHASE_LABELS[adherence.weekPhase] : '—'} · прогресс цикла {Math.round((adherence.week / adherence.cycle.totalWeeks) * 100)}%
-          </div>
-        </div>
-      )}
-      {hrCompliance && hrCompliance.checks.length > 0 && hrCompliance.advice && (
-        <div style={{ ...glassCard, padding: 15, marginBottom: 12, borderColor: 'rgba(74,222,128,0.4)', boxShadow: '0 10px 28px rgba(0,0,0,0.3), 0 0 0 1px rgba(74,222,128,0.08)' }}>
-          <div style={{ ...labelStyle, marginBottom: 7, fontSize: 12 }}>🎯 Пульс по факту (28д, n={hrCompliance.checks.length}, в зоне {hrCompliance.inZonePct}%)</div>
-          <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.8)', lineHeight: 1.55 }}>{hrCompliance.advice}</div>
-          <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginTop: 7, fontVariantNumeric: 'tabular-nums' }}>Среднее отклонение: {hrCompliance.avgDelta != null ? `${hrCompliance.avgDelta > 0 ? '+' : ''}${hrCompliance.avgDelta} уд` : '—'}</div>
-        </div>
-      )}
-
-      {/* Статистика — премиум */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10, marginBottom: 14 }}>
-        {[
-          { label: '7 дней', val: `${stats7.sessions} сесс.`, sub: `${stats7.minutes} мин${stats7.km > 0 ? ` · ${stats7.km} км` : ''}${stats7.avgPace ? ` · ${stats7.avgPace}` : ''}${stats7.kcal > 0 ? ` · ${stats7.kcal} ккал` : ''}${stats7.avgRpe != null ? ` · RPE ${stats7.avgRpe}` : ''}${stats7.avgHr != null ? ` · ЧСС ${stats7.avgHr}` : ''}` },
-          { label: '28 дней', val: `${stats28.sessions} сесс.`, sub: `${stats28.minutes} мин${stats28.km > 0 ? ` · ${stats28.km} км` : ''}${stats28.avgPace ? ` · ${stats28.avgPace}` : ''}${stats28.kcal > 0 ? ` · ${stats28.kcal} ккал` : ''}` },
-          { label: 'Всего', val: `${doneSessions} сесс.`, sub: `${totalMinutes} мин` },
-        ].map((c) => (
-          <div key={c.label} className="diary-card" style={{ ...statCard, background: `linear-gradient(135deg, ${ACCENT}15, transparent 68%), rgba(24,24,30,0.8)`, borderLeft: `2px solid ${ACCENT}88`, position: 'relative', overflow: 'hidden' }}>
-            <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `radial-gradient(420px 90px at 14% 0%, ${ACCENT}14, transparent 62%)`, pointerEvents: 'none' }} />
-            <div style={{ ...labelStyle, position: 'relative', color: 'rgba(255,255,255,0.55)', fontWeight: 800 }}>{c.label}</div>
-            <strong style={{ fontSize: 22, color: '#fff', position: 'relative', letterSpacing: '-0.3px', fontVariantNumeric: 'tabular-nums' }}>{c.val}</strong>
-            <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', position: 'relative', marginTop: 3, lineHeight: 1.45, fontVariantNumeric: 'tabular-nums' }}>{c.sub}</div>
-          </div>
-        ))}
-      </div>
-
-      {weeklyHistogram.length > 0 && (() => {
-        const maxMean = Math.max(...weeklyHistogram.map(x => x.mean), 1);
-        return (
-          <div style={{ ...glassCard, padding: 15, marginBottom: 12 }}>
-            <div style={{ ...labelStyle, marginBottom: 9, fontSize: 12 }}>📊 Недельная гистограмма (мин/нед)</div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-              {weeklyHistogram.slice(-8).map(w => (
-                <div key={w.weekStart} title={`${w.weekStart}: ${w.mean.toFixed(0)} мин, ${w.count} сесс`} style={{ flex: '1 1 84px', textAlign: 'center', padding: '8px 5px', borderRadius: 12, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', minHeight: 68 }}>
-                  <div style={{ height: `${Math.max(8, (w.mean / maxMean) * 30)}px`, background: `linear-gradient(180deg, ${ACCENT}, #16a34a)`, borderRadius: 5, marginBottom: 5, opacity: 0.92 }} />
-                  <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)', fontVariantNumeric: 'tabular-nums' }}>{w.weekStart.slice(5)}</div>
-                  <div style={{ fontSize: 15, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>{w.mean.toFixed(0)}</div>
-                  <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)', fontVariantNumeric: 'tabular-nums' }}>{w.count} сесс</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      })()}
-      {(distribution || streak.current > 0) && (
-        <div style={{ ...glassCard, padding: 12, marginBottom: 12, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-          {distribution && (
-            <div style={{ flex: '1 1 140px' }}>
-              <div style={labelStyle}>Распределение (мин)</div>
-              <div style={{ fontSize: 12, color: colors.textMuted }}>ср {distribution.mean.toFixed(0)} · мед {distribution.median.toFixed(0)} · σ {distribution.stdDev.toFixed(1)}</div>
-              <div style={{ fontSize: 11, color: colors.textMuted }}>мин {distribution.min} · макс {distribution.max}</div>
-            </div>
-          )}
-          <div style={{ flex: '1 1 100px' }}>
-            <div style={labelStyle}>Серия</div>
-            <div style={{ fontSize: 14, fontWeight: 700, color: streak.current >= 3 ? ACCENT : colors.textMuted }}>{streak.current} дн. подряд</div>
-            <div style={{ fontSize: 11, color: colors.textMuted }}>лучшая {streak.best} · всего {streak.totalDays}д</div>
-          </div>
-          {extremes && extremes.min && extremes.max && (
-            <div style={{ flex: '1 1 140px' }}>
-              <div style={labelStyle}>Экстремумы</div>
-              <div style={{ fontSize: 11, color: colors.textMuted }}>мин {extremes.min.value} ({extremes.min.date.slice(5)})</div>
-              <div style={{ fontSize: 11, color: colors.textMuted }}>макс {extremes.max.value} ({extremes.max.date.slice(5)})</div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Форма записи — премиум */}
-      <div className="diary-card" style={{ ...glassCard, padding: 15, marginBottom: 14, border: `1px solid ${ACCENT}22`, background: `linear-gradient(135deg, ${ACCENT}0f, transparent 68%), rgba(28,28,32,0.74)` }}>
-        <div style={{ ...sectionTitle, color: ACCENT, marginBottom: 10 }}>✍️ Записать сессию</div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
-          <label style={{ display: 'block' }}>
-            <span style={labelStyle}>Дата</span>
-            <input type="date" value={date} onChange={e => setDate(e.target.value)} style={inputStyle} aria-label="Дата сессии" />
-          </label>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', paddingBottom: 6 }}>
-            {TYPES.map(t => (
-              <button
-                key={t.id}
-                style={type === t.id ? { ...chipActive(ACCENT), color: t.color, borderColor: `${t.color}88` } : chip(ACCENT)}
-                onClick={() => setType(t.id)}
-                aria-label={`Тип: ${t.label}`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', paddingBottom: 6 }} data-cardio="diary-sport">
-            <span style={{ fontSize: 10, color: '#fff' }}>Дисциплина:</span>
-            {CARDIO_SPORTS.map(s => (
-              <button
-                key={s}
-                data-sport={s}
-                style={sport === s ? chipActive(ACCENT) : chip(ACCENT)}
-                onClick={() => setSport(s)}
-                aria-pressed={sport === s}
-                aria-label={`Дисциплина: ${CARDIO_SPORT_RU[s]}`}
-              >
-                {CARDIO_SPORT_RU[s]}
-              </button>
-            ))}
-          </div>
-          <label style={{ display: 'block' }}>
-            <span style={labelStyle}>Минуты</span>
-            <input value={minutes} onChange={e => setMinutes(e.target.value)} inputMode="numeric" style={{ ...inputStyle, width: 70, borderColor: warnings.minutes ? '#f87171' : undefined }} aria-label="Минуты сессии" />
-          </label>
-          <label style={{ display: 'block' }}>
-            <span style={labelStyle}>ЧСС ср.</span>
-            <input value={hr} onChange={e => setHr(e.target.value)} inputMode="numeric" style={{ ...inputStyle, width: 70, borderColor: warnings.hr ? '#f87171' : undefined }} aria-label="ЧСС сессии" />
-          </label>
-          <label style={{ display: 'block' }}>
-            <span style={labelStyle}>RPE 1-10</span>
-            <input value={rpe} onChange={e => setRpe(e.target.value)} inputMode="numeric" style={{ ...inputStyle, width: 70, borderColor: warnings.rpe ? '#f87171' : undefined }} aria-label="RPE сессии" />
-          </label>
-          <label style={{ display: 'block' }}>
-            <span style={labelStyle}>км</span>
-            <input value={km} onChange={e => setKm(e.target.value)} inputMode="decimal" style={{ ...inputStyle, width: 70, borderColor: warnings.km ? '#f87171' : undefined }} aria-label="Км сессии" title="Дистанция (для бега/езды)" />
-          </label>
-          <label style={{ display: 'block' }}>
-            <span style={labelStyle}>Подходов</span>
-            <input value={intPlanned} onChange={e => setIntPlanned(e.target.value)} inputMode="numeric" style={{ ...inputStyle, width: 70 }} aria-label="Подходов план" title="Сколько отрезков было в плане (если записываете без таймера)" />
-          </label>
-          <label style={{ display: 'block' }}>
-            <span style={labelStyle}>Сделано</span>
-            <input value={intDone} onChange={e => setIntDone(e.target.value)} inputMode="numeric" style={{ ...inputStyle, width: 70 }} aria-label="Подходов сделано" title="Сколько отрезков выполнено; пусто = все по плану" />
-          </label>
-          <label style={{ display: 'block', flex: '1 1 180px', minWidth: 160 }}>
-            <span style={labelStyle}>Заметка</span>
-            <input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Самочувствие, погода, интервалы…" style={{ ...inputStyle, width: '100%' }} aria-label="Заметка сессии" maxLength={300} />
-          </label>
-          <button style={{ ...btnPrimary(ACCENT), display:'inline-flex', alignItems:'center', gap:6 }} onClick={add}><NativeIcon name="check" size={13} />{editingId ? 'Обновить' : 'Записать'}</button>
-          {editingId && (
-            <button style={{ ...btnBase(ACCENT), background: 'rgba(255,255,255,0.06)' }} onClick={() => { setEditingId(null); setNotes(''); setIntPlanned(''); setIntDone(''); }}>
-              ✕ Отмена
-            </button>
-          )}
-        </div>
-        {Object.keys(warnings).length > 0 && (
-          <div role="alert" style={{ marginTop: 10, padding: '11px 14px', borderRadius: 14, background: 'linear-gradient(135deg, rgba(248,113,113,0.15), rgba(248,113,113,0.05))', border: '1px solid rgba(248,113,113,0.35)', color: '#fecaca', fontSize: 12.5, lineHeight: 1.55, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}>
-            {Object.entries(warnings).map(([k, v]) => <div key={k}>⚠ {v}</div>)}
+        {weekHint && (
+          <div
+            style={{
+              fontSize: 12.5,
+              fontWeight: 600,
+              lineHeight: 1.55,
+              color: 'rgba(255,255,255,0.85)',
+              background: 'rgba(255,255,255,0.05)',
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
+              border: '1px solid rgba(255,255,255,0.1)',
+              borderRadius: 15,
+              padding: '12px 14px',
+              marginTop: 12,
+              marginBottom: 12,
+              boxShadow: '0 6px 20px rgba(0,0,0,0.2)',
+            }}
+          >
+            {HINT_ICON[weekHint.kind] ?? '💡'} Нед {weekHint.week}: {weekHint.text}
           </div>
         )}
-        {todayLegDay?.isLegDay && (
-          <div role="status" style={{ marginTop: 10, padding: '11px 14px', borderRadius: 14, background: 'linear-gradient(135deg, rgba(245,158,11,0.15), rgba(245,158,11,0.05))', border: '1px solid rgba(245,158,11,0.35)', color: '#fde68a', fontSize: 12.5, lineHeight: 1.55, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}>
-            🦵 Сегодня день тяжёлых ног — интенсивное кардио лучше перенести (recovery — можно)
+
+        {adherence && (
+          <div className="diary-card" style={{ ...heroCard(ACCENT), padding: 16, marginBottom: 12 }}>
+            <div
+              style={{
+                fontSize: 11,
+                fontWeight: 800,
+                color: '#fff',
+                textTransform: 'uppercase',
+                letterSpacing: '0.8px',
+                marginBottom: 8,
+              }}
+            >
+              📈 Активный цикл — план vs факт · нед {adherence.week}
+            </div>
+            <div
+              style={{
+                fontSize: 20,
+                fontWeight: 800,
+                color: '#fff',
+                letterSpacing: '-0.4px',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {adherence.doneSessions}/{adherence.plannedSessions} сессий · {adherence.doneMinutes}/
+              {adherence.plannedMinutes} мин{' '}
+              <span style={{ fontWeight: 800, color: ACCENT, fontSize: 15 }}>· {adherence.pctMinutes}%</span>
+            </div>
+            <div
+              style={{
+                height: 8,
+                borderRadius: 999,
+                background: 'rgba(255,255,255,0.08)',
+                overflow: 'hidden',
+                marginTop: 10,
+                boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.3)',
+              }}
+            >
+              <div
+                style={{
+                  height: '100%',
+                  width: `${Math.max(6, Math.min(100, adherence.pctMinutes))}%`,
+                  background: `linear-gradient(90deg, ${ACCENT}99, ${ACCENT})`,
+                  borderRadius: 999,
+                  boxShadow: `0 0 12px ${ACCENT}66`,
+                  transition: 'width 0.4s ease',
+                }}
+              />
+            </div>
+            <div
+              style={{
+                fontSize: 11.5,
+                color: 'rgba(255,255,255,0.6)',
+                marginTop: 8,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              Фаза: {adherence.weekPhase ? CARDIO_PHASE_LABELS[adherence.weekPhase] : '—'} · прогресс цикла{' '}
+              {Math.round((adherence.week / adherence.cycle.totalWeeks) * 100)}%
+            </div>
           </div>
         )}
-      </div>
-
-      {/* Импорт с часов — Apple / Huawei / Samsung / Garmin / Polar / Xiaomi */}
-      <div className="diary-card" style={{ ...glassCard, padding: 16, marginBottom: 14, border: `1px solid ${ACCENT}22`, background: `linear-gradient(135deg, ${ACCENT}0d, transparent 70%), rgba(24,24,30,0.8)` }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-          <div style={{ ...sectionTitle, color: '#fff', marginBottom: 0 }}>⌚ Импорт с часов</div>
-          <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>Apple Watch · Huawei · Samsung · Garmin · Polar · Suunto · Fitbit · Xiaomi</span>
-          <span style={{ marginLeft: 'auto', fontSize: 11, color: 'rgba(255,255,255,0.45)', fontVariantNumeric: 'tabular-nums' }}>CSV · TCX · GPX · Apple export.xml · JSON · FIT</span>
-        </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <input ref={importInputRef} type="file" accept=".csv,.tcx,.gpx,.xml,.json,.fit,.zip,text/csv,application/json,application/xml,text/xml,application/gpx+xml,application/zip,application/octet-stream" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) handleImportFile(f); }} />
-          <button style={btnPrimary(ACCENT)} disabled={importBusy} onClick={() => importInputRef.current?.click()}>
-            {importBusy ? '⏳ Чтение…' : '📥 Выбрать файл'}
-          </button>
-          <button style={btnBase(ACCENT)} onClick={() => setShowImportHelp(v => !v)}>{showImportHelp ? 'Скрыть справку' : 'ℹ️ Как экспортировать'}</button>
-          {importPreview && importPreview.entries.length > 0 && (
-            <button style={{ ...btnBase(ACCENT), background: ACCENT, color: '#07130e', fontWeight: 800 }} onClick={confirmImport}>
-              ✅ Импортировать: {ruCount(importPreview.entries.length, RU_TRAININGS)}
-            </button>
-          )}
-          {importPreview && (
-            <button style={btnBase(ACCENT)} onClick={() => setImportPreview(null)}>✕ Очистить превью</button>
-          )}
-        </div>
-        {importPreview && (
-          <div style={{ marginTop: 12, padding: 13, borderRadius: 14, background: importPreview.entries.length ? 'rgba(74,222,128,0.09)' : 'rgba(239,68,68,0.09)', border: `1px solid ${importPreview.entries.length ? 'rgba(74,222,128,0.28)' : 'rgba(239,68,68,0.28)'}` }}>
-            <div style={{ fontSize: 12.5, fontWeight: 800, color: importPreview.entries.length ? '#4ade80' : '#f87171', marginBottom: 7, fontVariantNumeric: 'tabular-nums' }}>
-              {importPreview.fileName} → {importPreview.format} · найдено {ruCount(importPreview.entries.length, RU_TRAININGS)}
+        {hrCompliance && hrCompliance.checks.length > 0 && hrCompliance.advice && (
+          <div
+            style={{
+              ...glassCard,
+              padding: 15,
+              marginBottom: 12,
+              borderColor: 'rgba(74,222,128,0.4)',
+              boxShadow: '0 10px 28px rgba(0,0,0,0.3), 0 0 0 1px rgba(74,222,128,0.08)',
+            }}
+          >
+            <div style={{ ...labelStyle, marginBottom: 7, fontSize: 12 }}>
+              🎯 Пульс по факту (28д, n={hrCompliance.checks.length}, в зоне {hrCompliance.inZonePct}%)
             </div>
-            {importPreview.warnings.length > 0 && (
-              <div style={{ fontSize: 11.5, color: '#fbbf24', marginBottom: 7, lineHeight: 1.5 }}>
-                {importPreview.warnings.slice(0, 4).map((w, i) => <div key={i}>⚠ {w}</div>)}
-                {importPreview.warnings.length > 4 && <div>… и ещё {importPreview.warnings.length - 4}</div>}
+            <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.8)', lineHeight: 1.55 }}>
+              {hrCompliance.advice}
+            </div>
+            <div
+              style={{
+                fontSize: 11.5,
+                color: 'rgba(255,255,255,0.6)',
+                marginTop: 7,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              Среднее отклонение:{' '}
+              {hrCompliance.avgDelta != null
+                ? `${hrCompliance.avgDelta > 0 ? '+' : ''}${hrCompliance.avgDelta} уд`
+                : '—'}
+            </div>
+          </div>
+        )}
+
+        {/* Статистика — премиум */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))',
+            gap: 10,
+            marginBottom: 14,
+          }}
+        >
+          {[
+            {
+              label: '7 дней',
+              val: `${stats7.sessions} сесс.`,
+              sub: `${stats7.minutes} мин${stats7.km > 0 ? ` · ${stats7.km} км` : ''}${stats7.avgPace ? ` · ${stats7.avgPace}` : ''}${stats7.kcal > 0 ? ` · ${stats7.kcal} ккал` : ''}${stats7.avgRpe != null ? ` · RPE ${stats7.avgRpe}` : ''}${stats7.avgHr != null ? ` · ЧСС ${stats7.avgHr}` : ''}`,
+            },
+            {
+              label: '28 дней',
+              val: `${stats28.sessions} сесс.`,
+              sub: `${stats28.minutes} мин${stats28.km > 0 ? ` · ${stats28.km} км` : ''}${stats28.avgPace ? ` · ${stats28.avgPace}` : ''}${stats28.kcal > 0 ? ` · ${stats28.kcal} ккал` : ''}`,
+            },
+            { label: 'Всего', val: `${doneSessions} сесс.`, sub: `${totalMinutes} мин` },
+          ].map((c) => (
+            <div
+              key={c.label}
+              className="diary-card"
+              style={{
+                ...statCard,
+                background: `linear-gradient(135deg, ${ACCENT}15, transparent 68%), rgba(24,24,30,0.8)`,
+                borderLeft: `2px solid ${ACCENT}88`,
+                position: 'relative',
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  background: `radial-gradient(420px 90px at 14% 0%, ${ACCENT}14, transparent 62%)`,
+                  pointerEvents: 'none',
+                }}
+              />
+              <div style={{ ...labelStyle, position: 'relative', color: 'rgba(255,255,255,0.55)', fontWeight: 800 }}>
+                {c.label}
               </div>
-            )}
-            {importPreview.entries.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxHeight: 220, overflowY: 'auto' }}>
-                {importPreview.entries.slice(0, 5).map(e => (
-                  <div key={e.id} style={{ display: 'flex', gap: 8, fontSize: 12.5, padding: '9px 12px', borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)', fontVariantNumeric: 'tabular-nums' }}>
-                    <span style={{ color: 'rgba(255,255,255,0.6)' }}>{e.date}</span>
-                    <span style={{ fontWeight: 800, color: '#fff' }}>{TYPES.find(t=>t.id===e.type)?.label || e.type}</span>
-                    <span>{e.durationMin} мин</span>
-                    {e.distanceKm && <span>{e.distanceKm} км</span>}
-                    {e.avgHr && <span>{e.avgHr} уд</span>}
-                    {e.calories && <span>{e.calories} ккал</span>}
-                    {e.notes && <span style={{ color: 'rgba(255,255,255,0.55)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 120 }}>{e.notes}</span>}
-                  </div>
-                ))}
-                {importPreview.entries.length > 5 && <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)' }}>… и ещё {ruCount(importPreview.entries.length - 5, RU_TRAININGS)}</div>}
+              <strong
+                style={{
+                  fontSize: 22,
+                  color: '#fff',
+                  position: 'relative',
+                  letterSpacing: '-0.3px',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {c.val}
+              </strong>
+              <div
+                style={{
+                  fontSize: 11.5,
+                  color: 'rgba(255,255,255,0.6)',
+                  position: 'relative',
+                  marginTop: 3,
+                  lineHeight: 1.45,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {c.sub}
               </div>
-            )}
-          </div>
-        )}
-        {showImportHelp && (
-          <div style={{ marginTop: 12, display: 'grid', gap: 8 }}>
-            {CARDIO_IMPORT_INSTRUCTIONS.map(b => (
-              <details key={b.brand} style={{ padding: 10, borderRadius: 10, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 13, color: ACCENT }}>{b.brand} — {b.formats.join(', ')}</summary>
-                <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 12, color: colors.textMuted, lineHeight: 1.5 }}>
-                  {b.steps.map((s, i) => <li key={i}>{s}</li>)}
-                </ul>
-              </details>
-            ))}
-            <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', padding: '10px 12px', borderRadius: 12, background: 'rgba(96,165,250,0.09)', border: '1px solid rgba(96,165,250,0.22)', lineHeight: 1.55 }}>
-              💡 CSV — самый надёжный: экспортируйте таблицу из приложения часов (Huawei Health / Samsung Health / Fitbit / Zepp) и загрузите её. TCX/GPX — для треков с GPS, Apple export.xml — весь архив Здоровья.
             </div>
-          </div>
-        )}
-      </div>
-
-      {/* Журнал — фильтры как в остальных дневниках */}
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
-        {(['all', '7', '30', '90'] as const).map(r => (
-          <button key={r} style={range === r ? chipActive(ACCENT) : chip(ACCENT)} onClick={() => { setRange(r); setPage(1); }}>{r === 'all' ? 'Всё' : `${r}д`}</button>
-        ))}
-        <div style={{ flex: 1 }} />
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-          <input style={{ ...inputStyle, width: 180, fontSize: 16, minHeight: 44, paddingRight: query ? 38 : undefined }} placeholder="🔍 Поиск" value={query} onChange={e => { setQuery(e.target.value); setPage(1); }} />
-          {query && (
-            <button onClick={() => { setQuery(''); setPage(1); }} aria-label="Очистить поиск" style={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, color: colors.textMuted, cursor: 'pointer', width: 44, height: 44, minWidth: 44, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13 }}>✕</button>
-          )}
+          ))}
         </div>
-      </div>
-      <div className="diary-card" style={{ ...glassCard, padding: 16 }}>
-        <div style={{ ...sectionTitle, marginBottom: 12, fontSize: 12 }}>📓 Журнал <span style={{ color: ACCENT, fontWeight: 800 }}>{filteredLog.length}</span><span style={{ color: 'rgba(255,255,255,0.4)', fontWeight: 600 }}>/{log.length}</span></div>
-        {filteredLog.length === 0 && <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', padding: '14px 4px' }}>{log.length === 0 ? 'Пока пусто — запишите первую кардио-сессию.' : 'Нет записей по фильтру.'}</div>}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {pageItems.map(e => {
-            const t = TYPES.find(x => x.id === e.type);
+
+        {weeklyHistogram.length > 0 &&
+          (() => {
+            const maxMean = Math.max(...weeklyHistogram.map((x) => x.mean), 1);
             return (
-              <div key={e.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 14, background: 'linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015))', border: '1px solid rgba(255,255,255,0.08)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04)', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontVariantNumeric: 'tabular-nums' }}>{e.date}</span>
-                <span style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>{t?.label ?? e.type}</span>
-                <span style={{ fontSize: 12.5, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>{e.durationMin} мин</span>
-                {e.calories != null && e.calories > 0 && <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontVariantNumeric: 'tabular-nums' }}>{e.calories} ккал</span>}
-                {e.distanceKm != null && e.distanceKm > 0 && (
-                  <>
-                    <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontVariantNumeric: 'tabular-nums' }}>{e.distanceKm} км</span>
-                    <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontVariantNumeric: 'tabular-nums' }}>{cardioPaceOrSpeed(e.sport, e.distanceKm, e.durationMin)}</span>
-                  </>
-                )}
-                {e.avgHr != null && <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontVariantNumeric: 'tabular-nums' }}>{e.avgHr} уд</span>}
-                {e.rpe != null && <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontVariantNumeric: 'tabular-nums' }}>RPE {e.rpe}</span>}
-                {e.notes && <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.55)', maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={e.notes}>{e.notes}</span>}
-                {!e.completed && <span style={{ fontSize: 11, fontWeight: 800, color: '#fbbf24', background: 'rgba(245,158,11,0.14)', border: '1px solid rgba(245,158,11,0.3)', padding: '3px 9px', borderRadius: 999 }}>пропущена</span>}
-                <span style={{ flex: 1 }} />
-                <button
-                  onClick={() => startEdit(e)}
-                  aria-label={`Редактировать ${e.date}`}
-                  style={{ ...btnBase(ACCENT), minHeight: 44, minWidth: 44, padding: '10px 12px', color: '#fff', borderColor: 'rgba(245,158,11,0.4)' }}
-                >
-                  ✎
-                </button>
-                <button
-                  onClick={() => { if (editingId === e.id) setEditingId(null); remove(e.id); }}
-                  aria-label={`Удалить ${e.date}`}
-                  style={{ ...btnBase(ACCENT), minHeight: 44, minWidth: 44, padding: '10px 12px', color: '#fca5a5', borderColor: 'rgba(239,68,68,0.35)' }}
-                >
-                  ✕
-                </button>
+              <div style={{ ...glassCard, padding: 15, marginBottom: 12 }}>
+                <div style={{ ...labelStyle, marginBottom: 9, fontSize: 12 }}>📊 Недельная гистограмма (мин/нед)</div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                  {weeklyHistogram.slice(-8).map((w) => (
+                    <div
+                      key={w.weekStart}
+                      title={`${w.weekStart}: ${w.mean.toFixed(0)} мин, ${w.count} сесс`}
+                      style={{
+                        flex: '1 1 84px',
+                        textAlign: 'center',
+                        padding: '8px 5px',
+                        borderRadius: 12,
+                        background: 'rgba(255,255,255,0.04)',
+                        border: '1px solid rgba(255,255,255,0.08)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'flex-end',
+                        minHeight: 68,
+                      }}
+                    >
+                      <div
+                        style={{
+                          height: `${Math.max(8, (w.mean / maxMean) * 30)}px`,
+                          background: `linear-gradient(180deg, ${ACCENT}, #16a34a)`,
+                          borderRadius: 5,
+                          marginBottom: 5,
+                          opacity: 0.92,
+                        }}
+                      />
+                      <div
+                        style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)', fontVariantNumeric: 'tabular-nums' }}
+                      >
+                        {w.weekStart.slice(5)}
+                      </div>
+                      <div style={{ fontSize: 15, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
+                        {w.mean.toFixed(0)}
+                      </div>
+                      <div
+                        style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)', fontVariantNumeric: 'tabular-nums' }}
+                      >
+                        {w.count} сесс
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             );
-          })}
-        </div>
-        {totalPages > 1 && (
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'center', marginTop: 10 }}>
-            <button style={btnBase(ACCENT)} disabled={safePage <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>←</button>
-            <span style={{ fontSize: 12, color: colors.textMuted }}>{safePage} / {totalPages} · {filteredLog.length} зап.</span>
-            <button style={btnBase(ACCENT)} disabled={safePage >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))}>→</button>
+          })()}
+        {(distribution || streak.current > 0) && (
+          <div style={{ ...glassCard, padding: 12, marginBottom: 12, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {distribution && (
+              <div style={{ flex: '1 1 140px' }}>
+                <div style={labelStyle}>Распределение (мин)</div>
+                <div style={{ fontSize: 12, color: colors.textMuted }}>
+                  ср {distribution.mean.toFixed(0)} · мед {distribution.median.toFixed(0)} · σ{' '}
+                  {distribution.stdDev.toFixed(1)}
+                </div>
+                <div style={{ fontSize: 11, color: colors.textMuted }}>
+                  мин {distribution.min} · макс {distribution.max}
+                </div>
+              </div>
+            )}
+            <div style={{ flex: '1 1 100px' }}>
+              <div style={labelStyle}>Серия</div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: streak.current >= 3 ? ACCENT : colors.textMuted }}>
+                {streak.current} дн. подряд
+              </div>
+              <div style={{ fontSize: 11, color: colors.textMuted }}>
+                лучшая {streak.best} · всего {streak.totalDays}д
+              </div>
+            </div>
+            {extremes && extremes.min && extremes.max && (
+              <div style={{ flex: '1 1 140px' }}>
+                <div style={labelStyle}>Экстремумы</div>
+                <div style={{ fontSize: 11, color: colors.textMuted }}>
+                  мин {extremes.min.value} ({extremes.min.date.slice(5)})
+                </div>
+                <div style={{ fontSize: 11, color: colors.textMuted }}>
+                  макс {extremes.max.value} ({extremes.max.date.slice(5)})
+                </div>
+              </div>
+            )}
           </div>
         )}
-      </div>
+
+        {/* Форма записи — премиум */}
+        <div
+          className="diary-card"
+          style={{
+            ...glassCard,
+            padding: 15,
+            marginBottom: 14,
+            border: `1px solid ${ACCENT}22`,
+            background: `linear-gradient(135deg, ${ACCENT}0f, transparent 68%), rgba(28,28,32,0.74)`,
+          }}
+        >
+          <div style={{ ...sectionTitle, color: ACCENT, marginBottom: 10 }}>✍️ Записать сессию</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
+            <label style={{ display: 'block' }}>
+              <span style={labelStyle}>Дата</span>
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                style={inputStyle}
+                aria-label="Дата сессии"
+              />
+            </label>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', paddingBottom: 6 }}>
+              {TYPES.map((t) => (
+                <button
+                  key={t.id}
+                  style={
+                    type === t.id
+                      ? { ...chipActive(ACCENT), color: t.color, borderColor: `${t.color}88` }
+                      : chip(ACCENT)
+                  }
+                  onClick={() => setType(t.id)}
+                  aria-label={`Тип: ${t.label}`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <div
+              style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', paddingBottom: 6 }}
+              data-cardio="diary-sport"
+            >
+              <span style={{ fontSize: 10, color: '#fff' }}>Дисциплина:</span>
+              {CARDIO_SPORTS.map((s) => (
+                <button
+                  key={s}
+                  data-sport={s}
+                  style={sport === s ? chipActive(ACCENT) : chip(ACCENT)}
+                  onClick={() => setSport(s)}
+                  aria-pressed={sport === s}
+                  aria-label={`Дисциплина: ${CARDIO_SPORT_RU[s]}`}
+                >
+                  {CARDIO_SPORT_RU[s]}
+                </button>
+              ))}
+            </div>
+            <label style={{ display: 'block' }}>
+              <span style={labelStyle}>Минуты</span>
+              <input
+                value={minutes}
+                onChange={(e) => setMinutes(e.target.value)}
+                inputMode="numeric"
+                style={{ ...inputStyle, width: 70, borderColor: warnings.minutes ? '#f87171' : undefined }}
+                aria-label="Минуты сессии"
+              />
+            </label>
+            <label style={{ display: 'block' }}>
+              <span style={labelStyle}>ЧСС ср.</span>
+              <input
+                value={hr}
+                onChange={(e) => setHr(e.target.value)}
+                inputMode="numeric"
+                style={{ ...inputStyle, width: 70, borderColor: warnings.hr ? '#f87171' : undefined }}
+                aria-label="ЧСС сессии"
+              />
+            </label>
+            <label style={{ display: 'block' }}>
+              <span style={labelStyle}>RPE 1-10</span>
+              <input
+                value={rpe}
+                onChange={(e) => setRpe(e.target.value)}
+                inputMode="numeric"
+                style={{ ...inputStyle, width: 70, borderColor: warnings.rpe ? '#f87171' : undefined }}
+                aria-label="RPE сессии"
+              />
+            </label>
+            <label style={{ display: 'block' }}>
+              <span style={labelStyle}>км</span>
+              <input
+                value={km}
+                onChange={(e) => setKm(e.target.value)}
+                inputMode="decimal"
+                style={{ ...inputStyle, width: 70, borderColor: warnings.km ? '#f87171' : undefined }}
+                aria-label="Км сессии"
+                title="Дистанция (для бега/езды)"
+              />
+            </label>
+            <label style={{ display: 'block' }}>
+              <span style={labelStyle}>Подходов</span>
+              <input
+                value={intPlanned}
+                onChange={(e) => setIntPlanned(e.target.value)}
+                inputMode="numeric"
+                style={{ ...inputStyle, width: 70 }}
+                aria-label="Подходов план"
+                title="Сколько отрезков было в плане (если записываете без таймера)"
+              />
+            </label>
+            <label style={{ display: 'block' }}>
+              <span style={labelStyle}>Сделано</span>
+              <input
+                value={intDone}
+                onChange={(e) => setIntDone(e.target.value)}
+                inputMode="numeric"
+                style={{ ...inputStyle, width: 70 }}
+                aria-label="Подходов сделано"
+                title="Сколько отрезков выполнено; пусто = все по плану"
+              />
+            </label>
+            <label style={{ display: 'block', flex: '1 1 180px', minWidth: 160 }}>
+              <span style={labelStyle}>Заметка</span>
+              <input
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Самочувствие, погода, интервалы…"
+                style={{ ...inputStyle, width: '100%' }}
+                aria-label="Заметка сессии"
+                maxLength={300}
+              />
+            </label>
+            <button
+              style={{ ...btnPrimary(ACCENT), display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              onClick={add}
+            >
+              <NativeIcon name="check" size={13} />
+              {editingId ? 'Обновить' : 'Записать'}
+            </button>
+            {editingId && (
+              <button
+                style={{ ...btnBase(ACCENT), background: 'rgba(255,255,255,0.06)' }}
+                onClick={() => {
+                  setEditingId(null);
+                  setNotes('');
+                  setIntPlanned('');
+                  setIntDone('');
+                }}
+              >
+                ✕ Отмена
+              </button>
+            )}
+          </div>
+          {Object.keys(warnings).length > 0 && (
+            <div
+              role="alert"
+              style={{
+                marginTop: 10,
+                padding: '11px 14px',
+                borderRadius: 14,
+                background: 'linear-gradient(135deg, rgba(248,113,113,0.15), rgba(248,113,113,0.05))',
+                border: '1px solid rgba(248,113,113,0.35)',
+                color: '#fecaca',
+                fontSize: 12.5,
+                lineHeight: 1.55,
+                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+              }}
+            >
+              {Object.entries(warnings).map(([k, v]) => (
+                <div key={k}>⚠ {v}</div>
+              ))}
+            </div>
+          )}
+          {todayLegDay?.isLegDay && (
+            <div
+              role="status"
+              style={{
+                marginTop: 10,
+                padding: '11px 14px',
+                borderRadius: 14,
+                background: 'linear-gradient(135deg, rgba(245,158,11,0.15), rgba(245,158,11,0.05))',
+                border: '1px solid rgba(245,158,11,0.35)',
+                color: '#fde68a',
+                fontSize: 12.5,
+                lineHeight: 1.55,
+                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+              }}
+            >
+              🦵 Сегодня день тяжёлых ног — интенсивное кардио лучше перенести (recovery — можно)
+            </div>
+          )}
+        </div>
+
+        {/* Импорт с часов — Apple / Huawei / Samsung / Garmin / Polar / Xiaomi */}
+        <div
+          className="diary-card"
+          style={{
+            ...glassCard,
+            padding: 16,
+            marginBottom: 14,
+            border: `1px solid ${ACCENT}22`,
+            background: `linear-gradient(135deg, ${ACCENT}0d, transparent 70%), rgba(24,24,30,0.8)`,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+            <div style={{ ...sectionTitle, color: '#fff', marginBottom: 0 }}>⌚ Импорт с часов</div>
+            <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>
+              Apple Watch · Huawei · Samsung · Garmin · Polar · Suunto · Fitbit · Xiaomi
+            </span>
+            <span
+              style={{
+                marginLeft: 'auto',
+                fontSize: 11,
+                color: 'rgba(255,255,255,0.45)',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              CSV · TCX · GPX · Apple export.xml · JSON · FIT
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".csv,.tcx,.gpx,.xml,.json,.fit,.zip,text/csv,application/json,application/xml,text/xml,application/gpx+xml,application/zip,application/octet-stream"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleImportFile(f);
+              }}
+            />
+            <button style={btnPrimary(ACCENT)} disabled={importBusy} onClick={() => importInputRef.current?.click()}>
+              {importBusy ? '⏳ Чтение…' : '📥 Выбрать файл'}
+            </button>
+            <button style={btnBase(ACCENT)} onClick={() => setShowImportHelp((v) => !v)}>
+              {showImportHelp ? 'Скрыть справку' : 'ℹ️ Как экспортировать'}
+            </button>
+            {importPreview && importPreview.entries.length > 0 && (
+              <button
+                style={{ ...btnBase(ACCENT), background: ACCENT, color: '#07130e', fontWeight: 800 }}
+                onClick={confirmImport}
+              >
+                ✅ Импортировать: {ruCount(importPreview.entries.length, RU_TRAININGS)}
+              </button>
+            )}
+            {importPreview && (
+              <button style={btnBase(ACCENT)} onClick={() => setImportPreview(null)}>
+                ✕ Очистить превью
+              </button>
+            )}
+          </div>
+          {importPreview && (
+            <div
+              style={{
+                marginTop: 12,
+                padding: 13,
+                borderRadius: 14,
+                background: importPreview.entries.length ? 'rgba(74,222,128,0.09)' : 'rgba(239,68,68,0.09)',
+                border: `1px solid ${importPreview.entries.length ? 'rgba(74,222,128,0.28)' : 'rgba(239,68,68,0.28)'}`,
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 12.5,
+                  fontWeight: 800,
+                  color: importPreview.entries.length ? '#4ade80' : '#f87171',
+                  marginBottom: 7,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {importPreview.fileName} → {importPreview.format} · найдено{' '}
+                {ruCount(importPreview.entries.length, RU_TRAININGS)}
+              </div>
+              {importPreview.warnings.length > 0 && (
+                <div style={{ fontSize: 11.5, color: '#fbbf24', marginBottom: 7, lineHeight: 1.5 }}>
+                  {importPreview.warnings.slice(0, 4).map((w, i) => (
+                    <div key={i}>⚠ {w}</div>
+                  ))}
+                  {importPreview.warnings.length > 4 && <div>… и ещё {importPreview.warnings.length - 4}</div>}
+                </div>
+              )}
+              {importPreview.entries.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxHeight: 220, overflowY: 'auto' }}>
+                  {importPreview.entries.slice(0, 5).map((e) => (
+                    <div
+                      key={e.id}
+                      style={{
+                        display: 'flex',
+                        gap: 8,
+                        fontSize: 12.5,
+                        padding: '9px 12px',
+                        borderRadius: 14,
+                        background: 'rgba(255,255,255,0.04)',
+                        border: '1px solid rgba(255,255,255,0.07)',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      <span style={{ color: 'rgba(255,255,255,0.6)' }}>{e.date}</span>
+                      <span style={{ fontWeight: 800, color: '#fff' }}>
+                        {TYPES.find((t) => t.id === e.type)?.label || e.type}
+                      </span>
+                      <span>{e.durationMin} мин</span>
+                      {e.distanceKm && <span>{e.distanceKm} км</span>}
+                      {e.avgHr && <span>{e.avgHr} уд</span>}
+                      {e.calories && <span>{e.calories} ккал</span>}
+                      {e.notes && (
+                        <span
+                          style={{
+                            color: 'rgba(255,255,255,0.55)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            maxWidth: 120,
+                          }}
+                        >
+                          {e.notes}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                  {importPreview.entries.length > 5 && (
+                    <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)' }}>
+                      … и ещё {ruCount(importPreview.entries.length - 5, RU_TRAININGS)}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          {showImportHelp && (
+            <div style={{ marginTop: 12, display: 'grid', gap: 8 }}>
+              {CARDIO_IMPORT_INSTRUCTIONS.map((b) => (
+                <details
+                  key={b.brand}
+                  style={{
+                    padding: 10,
+                    borderRadius: 10,
+                    background: 'rgba(255,255,255,0.04)',
+                    border: '1px solid rgba(255,255,255,0.06)',
+                  }}
+                >
+                  <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 13, color: ACCENT }}>
+                    {b.brand} — {b.formats.join(', ')}
+                  </summary>
+                  <ul
+                    style={{
+                      margin: '8px 0 0',
+                      paddingLeft: 18,
+                      fontSize: 12,
+                      color: colors.textMuted,
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    {b.steps.map((s, i) => (
+                      <li key={i}>{s}</li>
+                    ))}
+                  </ul>
+                </details>
+              ))}
+              <div
+                style={{
+                  fontSize: 11.5,
+                  color: 'rgba(255,255,255,0.6)',
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  background: 'rgba(96,165,250,0.09)',
+                  border: '1px solid rgba(96,165,250,0.22)',
+                  lineHeight: 1.55,
+                }}
+              >
+                💡 CSV — самый надёжный: экспортируйте таблицу из приложения часов (Huawei Health / Samsung Health /
+                Fitbit / Zepp) и загрузите её. TCX/GPX — для треков с GPS, Apple export.xml — весь архив Здоровья.
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Журнал — фильтры как в остальных дневниках */}
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
+          {(['all', '7', '30', '90'] as const).map((r) => (
+            <button
+              key={r}
+              style={range === r ? chipActive(ACCENT) : chip(ACCENT)}
+              onClick={() => {
+                setRange(r);
+                setPage(1);
+              }}
+            >
+              {r === 'all' ? 'Всё' : `${r}д`}
+            </button>
+          ))}
+          <div style={{ flex: 1 }} />
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <input
+              style={{ ...inputStyle, width: 180, fontSize: 16, minHeight: 44, paddingRight: query ? 38 : undefined }}
+              placeholder="🔍 Поиск"
+              aria-label="Поиск по кардио-журналу"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(1);
+              }}
+            />
+            {query && (
+              <button
+                onClick={() => {
+                  setQuery('');
+                  setPage(1);
+                }}
+                aria-label="Очистить поиск"
+                style={{
+                  position: 'absolute',
+                  right: 0,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'rgba(255,255,255,0.08)',
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  borderRadius: 10,
+                  color: colors.textMuted,
+                  cursor: 'pointer',
+                  width: 44,
+                  height: 44,
+                  minWidth: 44,
+                  minHeight: 44,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 13,
+                }}
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="diary-card" style={{ ...glassCard, padding: 16 }}>
+          <div style={{ ...sectionTitle, marginBottom: 12, fontSize: 12 }}>
+            📓 Журнал <span style={{ color: ACCENT, fontWeight: 800 }}>{filteredLog.length}</span>
+            <span style={{ color: 'rgba(255,255,255,0.4)', fontWeight: 600 }}>/{log.length}</span>
+          </div>
+          {filteredLog.length === 0 && (
+            <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', padding: '14px 4px' }}>
+              {log.length === 0 ? 'Пока пусто — запишите первую кардио-сессию.' : 'Нет записей по фильтру.'}
+            </div>
+          )}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {pageItems.map((e) => {
+              const t = TYPES.find((x) => x.id === e.type);
+              return (
+                <div
+                  key={e.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '10px 12px',
+                    borderRadius: 14,
+                    background: 'linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015))',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04)',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontVariantNumeric: 'tabular-nums' }}>
+                    {e.date}
+                  </span>
+                  <span style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>{t?.label ?? e.type}</span>
+                  <span style={{ fontSize: 12.5, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
+                    {e.durationMin} мин
+                  </span>
+                  {e.calories != null && e.calories > 0 && (
+                    <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontVariantNumeric: 'tabular-nums' }}>
+                      {e.calories} ккал
+                    </span>
+                  )}
+                  {e.distanceKm != null && e.distanceKm > 0 && (
+                    <>
+                      <span
+                        style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontVariantNumeric: 'tabular-nums' }}
+                      >
+                        {e.distanceKm} км
+                      </span>
+                      <span
+                        style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontVariantNumeric: 'tabular-nums' }}
+                      >
+                        {cardioPaceOrSpeed(e.sport, e.distanceKm, e.durationMin)}
+                      </span>
+                    </>
+                  )}
+                  {e.avgHr != null && (
+                    <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontVariantNumeric: 'tabular-nums' }}>
+                      {e.avgHr} уд
+                    </span>
+                  )}
+                  {e.rpe != null && (
+                    <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontVariantNumeric: 'tabular-nums' }}>
+                      RPE {e.rpe}
+                    </span>
+                  )}
+                  {e.notes && (
+                    <span
+                      style={{
+                        fontSize: 11.5,
+                        color: 'rgba(255,255,255,0.55)',
+                        maxWidth: 140,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                      title={e.notes}
+                    >
+                      {e.notes}
+                    </span>
+                  )}
+                  {!e.completed && (
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color: '#fbbf24',
+                        background: 'rgba(245,158,11,0.14)',
+                        border: '1px solid rgba(245,158,11,0.3)',
+                        padding: '3px 9px',
+                        borderRadius: 999,
+                      }}
+                    >
+                      пропущена
+                    </span>
+                  )}
+                  <span style={{ flex: 1 }} />
+                  <button
+                    onClick={() => startEdit(e)}
+                    aria-label={`Редактировать ${e.date}`}
+                    style={{
+                      ...btnBase(ACCENT),
+                      minHeight: 44,
+                      minWidth: 44,
+                      padding: '10px 12px',
+                      color: '#fff',
+                      borderColor: 'rgba(245,158,11,0.4)',
+                    }}
+                  >
+                    ✎
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (editingId === e.id) setEditingId(null);
+                      remove(e.id);
+                    }}
+                    aria-label={`Удалить ${e.date}`}
+                    style={{
+                      ...btnBase(ACCENT),
+                      minHeight: 44,
+                      minWidth: 44,
+                      padding: '10px 12px',
+                      color: '#fca5a5',
+                      borderColor: 'rgba(239,68,68,0.35)',
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          {totalPages > 1 && (
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'center', marginTop: 10 }}>
+              <button
+                style={btnBase(ACCENT)}
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                ←
+              </button>
+              <span style={{ fontSize: 12, color: colors.textMuted }}>
+                {safePage} / {totalPages} · {filteredLog.length} зап.
+              </span>
+              <button
+                style={btnBase(ACCENT)}
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                →
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 };
 
 /** Кардио-дневник с app-style подтверждениями (АПК: не window.confirm). */
-export const CardioDiary: React.FC<DiaryWindowProps> = props => (
+export const CardioDiary: React.FC<DiaryWindowProps> = (props) => (
   <ConfirmDialogProvider>
     <CardioDiaryInner {...props} />
   </ConfirmDialogProvider>

@@ -135,21 +135,16 @@ function withIds(entries: any[]): { entries: InjectionEntry[]; changed: boolean 
   return { entries: out, changed };
 }
 
-function writeStorage(data: InjectionEntry[]): void {
+/**
+ * Честная запись дневника: true только при успешной записи. При quota прежнее
+ * значение остаётся нетронутым — никакого удаления ключа и тихого сброса записей.
+ */
+function writeStorage(data: InjectionEntry[]): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data.slice(-365)));
-  } catch (error) {
-    if ((error as Error)?.name === 'QuotaExceededError' || (error as any)?.code === 22) {
-      try {
-        const existing = readRawStorage();
-        const cutoff = localDateDaysAgo(180);
-        const trimmed = existing.filter((e: any) => e.date && e.date >= cutoff);
-        const valid = trimmed.filter((e: any): e is InjectionEntry => !!e?.date && !!e?.substance && !!e?.zone);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(valid.length > 0 ? valid : []));
-      } catch {
-        localStorage.removeItem(STORAGE_KEY);
-      }
-    }
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -163,34 +158,59 @@ export function getInjectionDiary(): InjectionEntry[] {
 }
 
 export function addInjection(entry: Omit<InjectionEntry, 'id'>): InjectionEntry[] {
+  return addInjectionChecked(entry) ?? buildAddedInjection(entry);
+}
+
+function buildAddedInjection(entry: Omit<InjectionEntry, 'id'>): InjectionEntry[] {
   const diary = getInjectionDiary();
   const newEntry: InjectionEntry = {
     ...entry,
     id: generateInjectionId(),
   };
-  const updated = [...diary, newEntry].sort((a, b) => a.date.localeCompare(b.date));
-  writeStorage(updated);
-  return updated;
+  return [...diary, newEntry].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Честное добавление: null при quota (старые данные целы, state экрана не меняется). */
+export function addInjectionChecked(entry: Omit<InjectionEntry, 'id'>): InjectionEntry[] | null {
+  const updated = buildAddedInjection(entry);
+  return writeStorage(updated) ? updated : null;
 }
 
 export function updateInjection(id: string, patch: Partial<InjectionEntry>): InjectionEntry[] {
-  const diary = getInjectionDiary();
-  // Защита от id-less legacy-записей: не патчим все записи с пустым id.
-  if (!id) return diary;
-  const updated = diary
-    .map((e) => (e.id === id ? { ...e, ...patch, id: e.id } : e))
-    .sort((a, b) => a.date.localeCompare(b.date));
+  if (!id) return getInjectionDiary();
+  const updated = buildUpdatedInjection(id, patch);
   writeStorage(updated);
   return updated;
 }
 
-export function deleteInjection(id: string): InjectionEntry[] {
+function buildUpdatedInjection(id: string, patch: Partial<InjectionEntry>): InjectionEntry[] {
   const diary = getInjectionDiary();
+  return diary
+    .map((e) => (e.id === id ? { ...e, ...patch, id: e.id } : e))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Честное обновление: null при quota (старые данные целы). */
+export function updateInjectionChecked(id: string, patch: Partial<InjectionEntry>): InjectionEntry[] | null {
+  // Защита от id-less legacy-записей: не патчим все записи с пустым id.
+  if (!id) return getInjectionDiary();
+  const updated = buildUpdatedInjection(id, patch);
+  return writeStorage(updated) ? updated : null;
+}
+
+export function deleteInjection(id: string): InjectionEntry[] {
   // Защита от id-less legacy-записей: пустой id не должен удалять чужие записи.
-  if (!id) return diary;
-  const updated = diary.filter((e) => e.id !== id);
+  if (!id) return getInjectionDiary();
+  const updated = getInjectionDiary().filter((e) => e.id !== id);
   writeStorage(updated);
   return updated;
+}
+
+/** Честное удаление: null при quota (старые данные целы). */
+export function deleteInjectionChecked(id: string): InjectionEntry[] | null {
+  if (!id) return getInjectionDiary();
+  const updated = getInjectionDiary().filter((e) => e.id !== id);
+  return writeStorage(updated) ? updated : null;
 }
 
 export function clearInjectionDiary(): InjectionEntry[] {
@@ -198,11 +218,22 @@ export function clearInjectionDiary(): InjectionEntry[] {
   return [];
 }
 
+/** Честная очистка: null при quota (старые данные целы). */
+export function clearInjectionDiaryChecked(): InjectionEntry[] | null {
+  return writeStorage([]) ? [] : null;
+}
+
 /** Полная замена дневника с сохранением id (используется для undo/импорта). */
 export function replaceInjectionDiary(entries: InjectionEntry[]): InjectionEntry[] {
   const valid = withIds(Array.isArray(entries) ? entries : []).entries;
   writeStorage(valid);
   return valid;
+}
+
+/** Честная замена (undo/импорт): null при quota (старые данные целы). */
+export function replaceInjectionDiaryChecked(entries: InjectionEntry[]): InjectionEntry[] | null {
+  const valid = withIds(Array.isArray(entries) ? entries : []).entries;
+  return writeStorage(valid) ? valid : null;
 }
 
 /* ── Helpers ── */

@@ -3,7 +3,7 @@
  * undo-очередь, утренний рутинг, bpCategory, daysAgo/stale, useDiaryDraft reset-guard,
  * stale-чип в шапке модалки, findByDate + баннеры замены записи (Round 4).
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, act, waitFor, render, screen, fireEvent, within } from '@testing-library/react';
 import {
   bpCategory,
@@ -18,6 +18,7 @@ import {
   UNDO_TTL_MS,
   useDiaryDraft,
   DiaryModalShell,
+  TextField,
 } from '../diary-modals';
 import { AddSleepModal } from '../sleep-diary-modal';
 import { AddBodyMeasurementsModal } from '../body-measurements-modal';
@@ -408,5 +409,93 @@ describe('AddSleepModal — секция «Факторы» (паритет с �
     fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
     expect(screen.getByRole('alert').textContent).toMatch(/0 до 20/);
     expect(saved).toBe(false);
+  });
+});
+
+describe('DiaryModalShell — стабильный onClose, overflow, safe-top', () => {
+  it('новый колбэк onClose не перезапускает эффект; overflow восстанавливается к прежнему значению', () => {
+    document.body.style.overflow = 'scroll';
+    const first = vi.fn();
+    const second = vi.fn();
+    const base = { open: true, title: 'Тест', icon: <span>i</span>, color: '#a78bfa', onSubmit: () => {} };
+    const { rerender, unmount } = render(
+      <DiaryModalShell {...base} onClose={first}>
+        x
+      </DiaryModalShell>,
+    );
+    expect(document.body.style.overflow).toBe('hidden');
+    rerender(
+      <DiaryModalShell {...base} onClose={second}>
+        x
+      </DiaryModalShell>,
+    );
+    expect(document.body.style.overflow).toBe('hidden');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(first).not.toHaveBeenCalled();
+    unmount();
+    expect(document.body.style.overflow).toBe('scroll');
+    document.body.style.overflow = '';
+  });
+
+  it('mobile top-sheet: шапка получает dm-head и safe-top padding', () => {
+    const { container, unmount } = render(
+      <DiaryModalShell open onClose={() => {}} title="Тест" icon={<span>i</span>} color="#a78bfa" onSubmit={() => {}}>
+        x
+      </DiaryModalShell>,
+    );
+    expect(container.querySelector('.dm-head')).toBeTruthy();
+    const css = container.querySelector('style')?.textContent || '';
+    expect(css).toMatch(/\.dm-head/);
+    expect(css).toMatch(/--app-safe-top/);
+    unmount();
+    document.body.style.overflow = '';
+  });
+});
+
+describe('TextField — native-safe select', () => {
+  it('не рендерит <select>, показывает radiogroup-чипы 44px и меняет значение', () => {
+    const onChange = vi.fn();
+    const { container, unmount } = render(
+      <TextField
+        label="Зона"
+        value="a"
+        onChange={onChange}
+        type="select"
+        options={[
+          { id: 'a', label: 'Ягодица' },
+          { id: 'b', label: 'Плечо' },
+        ]}
+      />,
+    );
+    expect(container.querySelector('select')).toBeNull();
+    const group = screen.getByRole('radiogroup', { name: 'Зона' });
+    const radios = within(group).getAllByRole('radio');
+    expect(radios).toHaveLength(2);
+    expect(radios[0].getAttribute('aria-checked')).toBe('true');
+    expect(radios[1].getAttribute('aria-checked')).toBe('false');
+    radios.forEach((r) => expect((r as HTMLElement).style.minHeight).toBe('44px'));
+    fireEvent.click(radios[1]);
+    expect(onChange).toHaveBeenCalledWith('b');
+    unmount();
+  });
+});
+
+describe('AddSleepModal — честный onSave', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('onSave=false оставляет модалку открытой, черновик не сбрасывается', () => {
+    const onClose = vi.fn();
+    const { unmount } = render(<AddSleepModal open onClose={onClose} onSave={() => false} />);
+    const hours = screen.getByDisplayValue('7.5') as HTMLInputElement;
+    fireEvent.change(hours, { target: { value: '6' } });
+    fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect((screen.getByDisplayValue('6') as HTMLInputElement).value).toBe('6');
+    unmount();
+    document.body.style.overflow = '';
   });
 });

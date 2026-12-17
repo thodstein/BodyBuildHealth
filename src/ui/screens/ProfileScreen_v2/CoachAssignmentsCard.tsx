@@ -20,9 +20,10 @@
  * пустой блок. И ничего не отправляет на телефон атлета сама — доезжает синком
  * пространства при следующем открытии приложения у атлета.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
+import { PlannerCheckButton, PlannerSelect } from './planner-controls';
 import { localIsoDate } from '../../../core/local-date';
 import { COACH_COURSE_ID_PREFIX } from '../../../engines/coach/coach-course.engine';
 import { athleteSpaceId, readRegistryFromStorage, upsertSpace, writeRegistryToStorage } from '../../../core/data-space';
@@ -120,8 +121,10 @@ const inputStyle: React.CSSProperties = {
   borderRadius: 10,
   padding: '9px 11px',
   color: '#fff',
-  fontSize: 12,
+  // 16px — порог iOS: меньший шрифт в поле включает авто-зум страницы.
+  fontSize: 16,
   minHeight: 44,
+  boxSizing: 'border-box',
 };
 
 function ls(): Storage | null {
@@ -203,6 +206,8 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
   const [courseRev, setCourseRev] = useState(0);
   const [confirmDeleteTemplate, setConfirmDeleteTemplate] = useState<string | null>(null);
   const [confirmLabDeleteId, setConfirmLabDeleteId] = useState<string | null>(null);
+  // Скрытый file-input: триггер — кнопка 44px с клавиатурным фокусом.
+  const assignImportInputRef = useRef<HTMLInputElement | null>(null);
 
   const athlete = useMemo(() => athletes.find((a) => a.id === athleteId) ?? athletes[0] ?? null, [athletes, athleteId]);
 
@@ -221,10 +226,11 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
   }, [notice]);
 
   useEffect(() => {
-    if (activeAthleteId && activeAthleteId !== athleteId && athletes.some((a) => a.id === activeAthleteId)) {
-      setAthleteId(activeAthleteId);
-    }
-  }, [activeAthleteId, athleteId, athletes]);
+    // Синхронизируем выбор только когда сменился активный атлет (проп), а не на
+    // каждый рендер: иначе ручной выбор в «Кому» тут же откатывался бы назад.
+    if (!activeAthleteId || !athletes.some((a) => a.id === activeAthleteId)) return;
+    setAthleteId((current) => (current === activeAthleteId ? current : activeAthleteId));
+  }, [activeAthleteId, athletes]);
 
   useEffect(() => {
     // Инлайн-стили после монтирования: если атлета удалили, не остаёмся на пустом.
@@ -839,29 +845,32 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
         </div>
       ) : (
         <>
-          <label style={{ display: 'block', marginTop: 10, fontSize: 11, color: colors.textSubtle, fontWeight: 700 }}>
+          <label
+            htmlFor="coach-assign-athlete"
+            style={{ display: 'block', marginTop: 10, fontSize: 11, color: colors.textSubtle, fontWeight: 700 }}
+          >
             Кому
-            <select
-              data-coach="assign-athlete"
-              value={athlete?.id ?? ''}
-              onChange={(e) => {
-                setAthleteId(e.target.value);
-                setConfirmDeleteTemplate(null);
-                setConfirmLabDeleteId(null);
-                setIssuing(null);
-                setNotice(null);
-                setError(null);
-              }}
-              style={{ ...inputStyle, marginTop: 4 }}
-            >
-              {athletes.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                  {a.status === 'archived' ? ' (архив)' : a.status === 'paused' ? ' (пауза)' : ''}
-                </option>
-              ))}
-            </select>
           </label>
+          <PlannerSelect
+            id="coach-assign-athlete"
+            ariaLabel="Кому"
+            coachHook="assign-athlete"
+            value={athlete?.id ?? ''}
+            onChange={(value) => {
+              setAthleteId(value);
+              setConfirmDeleteTemplate(null);
+              setConfirmLabDeleteId(null);
+              setIssuing(null);
+              setNotice(null);
+              setError(null);
+            }}
+            options={athletes.map((a) => ({
+              value: a.id,
+              label: `${a.name}${a.status === 'archived' ? ' (архив)' : a.status === 'paused' ? ' (пауза)' : ''}`,
+            }))}
+            accent={ACCENT}
+            style={{ marginTop: 4 }}
+          />
 
           <div
             role="tablist"
@@ -935,21 +944,30 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                 >
                   Взять у атлета
                 </button>
-                <label style={{ ...btn('ghost'), cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>
+                <button
+                  type="button"
+                  data-coach="assign-import-label"
+                  disabled={busy}
+                  onClick={() => assignImportInputRef.current?.click()}
+                  style={{ ...btn('ghost'), cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}
+                >
                   {busy ? 'Читаем…' : 'Из файла'}
-                  <input
-                    type="file"
-                    accept=".json,application/json"
-                    data-coach="assign-import"
-                    disabled={busy}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0] ?? null;
-                      e.target.value = '';
-                      void importTemplate(file);
-                    }}
-                    style={{ display: 'none' }}
-                  />
-                </label>
+                </button>
+                <input
+                  ref={assignImportInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  data-coach="assign-import"
+                  disabled={busy}
+                  aria-hidden="true"
+                  tabIndex={-1}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] ?? null;
+                    e.target.value = '';
+                    void importTemplate(file);
+                  }}
+                  style={{ display: 'none' }}
+                />
               </div>
 
               {panel === 'course' && (
@@ -1056,20 +1074,17 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                         style={{ ...inputStyle, marginTop: 4 }}
                       />
                     </label>
-                    <label style={{ flex: '0 1 90px', fontSize: 11, color: colors.textSubtle }}>
-                      Единица
-                      <select
+                    <div style={{ flex: '0 1 90px', fontSize: 11, color: colors.textSubtle }}>
+                      <div style={{ marginBottom: 4 }}>Единица</div>
+                      <PlannerSelect
+                        ariaLabel="Единица дозы"
+                        coachHook="assign-unit"
                         value={courseUnit}
-                        onChange={(e) => setCourseUnit(e.target.value)}
-                        style={{ ...inputStyle, marginTop: 4 }}
-                      >
-                        {['мг', 'мкг', 'МЕ', 'таб'].map((u) => (
-                          <option key={u} value={u}>
-                            {u}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                        onChange={(value) => setCourseUnit(value)}
+                        options={['мг', 'мкг', 'МЕ', 'таб'].map((u) => ({ value: u, label: u }))}
+                        accent={ACCENT}
+                      />
+                    </div>
                     <label style={{ flex: '0 1 100px', fontSize: 11, color: colors.textSubtle }}>
                       В неделю
                       <input
@@ -1295,27 +1310,18 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                   </div>
                   <div style={{ marginTop: 8, display: 'grid', gap: 4, maxHeight: 190, overflowY: 'auto' }}>
                     {athletes.map((a) => (
-                      <label
+                      <PlannerCheckButton
                         key={a.id}
-                        data-coach="assign-pick"
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8,
-                          fontSize: 12,
-                          color: '#fff',
-                          minHeight: 44,
-                          cursor: 'pointer',
-                        }}
+                        coachHook="assign-pick"
+                        checked={pick.has(a.id)}
+                        onChange={() => togglePick(a.id)}
+                        ariaLabel={`Выбрать атлета ${a.name}`}
+                        accent={ACCENT}
+                        extraData={{ 'data-athlete-id': a.id }}
+                        style={{ color: '#fff', fontSize: 12 }}
                       >
-                        <input
-                          type="checkbox"
-                          checked={pick.has(a.id)}
-                          onChange={() => togglePick(a.id)}
-                          style={{ width: 18, height: 18 }}
-                        />
                         {a.name}
-                      </label>
+                      </PlannerCheckButton>
                     ))}
                   </div>
                   <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
@@ -1387,32 +1393,30 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                 {markerRows.map((m) => {
                   const on = labCodes.includes(m.marker);
                   return (
-                    <label
+                    <PlannerCheckButton
                       key={m.marker}
-                      data-coach="assign-lab-marker"
+                      coachHook="assign-lab-marker"
+                      checked={on}
+                      onChange={() => toggleLabCode(m.marker)}
+                      ariaLabel={`Маркер ${m.name}`}
+                      accent={AMBER}
+                      extraData={{ 'data-marker': m.marker }}
                       style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
                         padding: '7px 10px',
+                        borderRadius: 0,
                         fontSize: 12,
                         color: on ? '#fff' : 'rgba(255,255,255,0.78)',
                         background: on ? withAlpha(AMBER, '18') : 'transparent',
-                        minHeight: 44,
-                        cursor: 'pointer',
                       }}
+                      trailingAlways
+                      trailing={
+                        <span style={{ fontSize: 10.5, color: colors.textMuted }}>
+                          {m.marker} · {m.unit}
+                        </span>
+                      }
                     >
-                      <input
-                        type="checkbox"
-                        checked={on}
-                        onChange={() => toggleLabCode(m.marker)}
-                        style={{ width: 16, height: 16 }}
-                      />
-                      <span style={{ flex: 1 }}>{m.name}</span>
-                      <span style={{ fontSize: 10.5, color: colors.textMuted }}>
-                        {m.marker} · {m.unit}
-                      </span>
-                    </label>
+                      {m.name}
+                    </PlannerCheckButton>
                   );
                 })}
                 {markerRows.length === 0 && (

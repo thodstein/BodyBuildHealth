@@ -1,13 +1,32 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { buildCardioCycle } from '../cardio.engine';
 import {
-  loadCardioLog, saveCardioLogEntry, removeCardioLogEntry, clearCardioLog,
-  cardioLogStats, dateDaysAgo, weekStartIso,
-  cardioWeekAdherence, cardioAdherenceSummary, computeCardioAdvice,
-  cardioWeekFact, cardioCycleCompliance,
-  cardioDayFact, cardioDayLoad, cardioHrCompliance,
-  estimateCardioEntryKcal, cardioPaceMinPerKm, cardioAvgPaceMinPerKm, cardioExpectedDistanceHint,
-  cardioSpeedKmh, cardioPaceOrSpeed, cardioAvgPaceOrSpeed,
+  loadCardioLog,
+  saveCardioLogEntry,
+  removeCardioLogEntry,
+  clearCardioLog,
+  saveCardioLogEntryChecked,
+  removeCardioLogEntryChecked,
+  replaceCardioLogChecked,
+  importCardioEntriesChecked,
+  cardioLogStats,
+  dateDaysAgo,
+  weekStartIso,
+  cardioWeekAdherence,
+  cardioAdherenceSummary,
+  computeCardioAdvice,
+  cardioWeekFact,
+  cardioCycleCompliance,
+  cardioDayFact,
+  cardioDayLoad,
+  cardioHrCompliance,
+  estimateCardioEntryKcal,
+  cardioPaceMinPerKm,
+  cardioAvgPaceMinPerKm,
+  cardioExpectedDistanceHint,
+  cardioSpeedKmh,
+  cardioPaceOrSpeed,
+  cardioAvgPaceOrSpeed,
   type CardioLogEntry,
 } from '../cardio-diary.engine';
 
@@ -19,7 +38,11 @@ function entry(patch: Partial<CardioLogEntry>): CardioLogEntry {
 }
 
 beforeEach(() => {
-  try { localStorage.removeItem(LOG_KEY); } catch { /* ignore */ }
+  try {
+    localStorage.removeItem(LOG_KEY);
+  } catch {
+    /* ignore */
+  }
 });
 
 describe('CRUD журнала', () => {
@@ -36,7 +59,11 @@ describe('CRUD журнала', () => {
     saveCardioLogEntry(e);
     removeCardioLogEntry(e.id);
     expect(loadCardioLog()).toHaveLength(0);
-    try { localStorage.setItem(LOG_KEY, '{bad'); } catch { /* ignore */ }
+    try {
+      localStorage.setItem(LOG_KEY, '{bad');
+    } catch {
+      /* ignore */
+    }
     expect(loadCardioLog()).toEqual([]);
   });
 
@@ -50,12 +77,43 @@ describe('CRUD журнала', () => {
     clearCardioLog();
     expect(loadCardioLog()).toHaveLength(0);
   });
+
+  it('quota: checked-операции возвращают null и не трогают старый журнал', () => {
+    const existing = entry({ id: 'keep', date: '2026-01-05' });
+    saveCardioLogEntry(existing);
+    const before = localStorage.getItem(LOG_KEY);
+    const orig = localStorage.setItem.bind(localStorage);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === LOG_KEY) throw new DOMException('QuotaExceededError');
+      orig(key, value);
+    });
+    expect(saveCardioLogEntryChecked(entry({ id: 'new', date: '2026-01-06' }))).toBeNull();
+    expect(removeCardioLogEntryChecked('keep')).toBeNull();
+    expect(replaceCardioLogChecked([entry({ id: 'repl' })])).toBeNull();
+    expect(importCardioEntriesChecked([entry({ id: 'imp', date: '2026-01-07' })])).toBeNull();
+    expect(localStorage.getItem(LOG_KEY)).toBe(before);
+    expect(loadCardioLog().map((e) => e.id)).toEqual(['keep']);
+    spy.mockRestore();
+  });
 });
 
 describe('статистика', () => {
   it('cardioLogStats 7 дней: только выполненные и в окне', () => {
-    saveCardioLogEntry(entry({ date: '2026-01-05', durationMin: 30, rpe: 6, avgHr: 130, calories: 200, distanceKm: 5, completed: true }));
-    saveCardioLogEntry(entry({ date: '2026-01-06', durationMin: 15, type: 'hiit', rpe: 9, avgHr: 160, calories: 220, distanceKm: 2.5, completed: true }));
+    saveCardioLogEntry(
+      entry({ date: '2026-01-05', durationMin: 30, rpe: 6, avgHr: 130, calories: 200, distanceKm: 5, completed: true }),
+    );
+    saveCardioLogEntry(
+      entry({
+        date: '2026-01-06',
+        durationMin: 15,
+        type: 'hiit',
+        rpe: 9,
+        avgHr: 160,
+        calories: 220,
+        distanceKm: 2.5,
+        completed: true,
+      }),
+    );
     saveCardioLogEntry(entry({ date: '2025-12-01', durationMin: 999, completed: true }));
     saveCardioLogEntry(entry({ date: '2026-01-07', durationMin: 10, completed: false }));
     const s = cardioLogStats(loadCardioLog(), 7, REF);
@@ -107,7 +165,7 @@ describe('estimateCardioEntryKcal', () => {
   });
 
   it('вес влияет линейно (кг × поправка)', () => {
-    expect(estimateCardioEntryKcal('zone2', 45, 100)).toBe(Math.round(315 * 100 / 80));
+    expect(estimateCardioEntryKcal('zone2', 45, 100)).toBe(Math.round((315 * 100) / 80));
   });
 
   it('вес 0/отрицательный → дефолт 80', () => {
@@ -126,7 +184,7 @@ describe('estimateCardioEntryKcal', () => {
     expect(row).toBe(estimateCardioEntryKcal('zone2', 60, 80, { equipment: 'rowing' }));
   });
 
-  it("sport приоритетнее equipment: план на бег, факт на вело → MET вело", () => {
+  it('sport приоритетнее equipment: план на бег, факт на вело → MET вело', () => {
     const plannedRun = estimateCardioEntryKcal('zone2', 60, 80, { equipment: 'running' });
     const actualBike = estimateCardioEntryKcal('zone2', 60, 80, { equipment: 'running', sport: 'bike' });
     expect(actualBike).toBeLessThan(plannedRun);
@@ -314,10 +372,7 @@ describe('computeCardioAdvice', () => {
   });
 
   it('пропуски за 7 дней → keep с упоминанием пропусков', () => {
-    const log = [
-      entry({ date: '2026-01-05', completed: false }),
-      entry({ date: '2026-01-06', completed: false }),
-    ];
+    const log = [entry({ date: '2026-01-05', completed: false }), entry({ date: '2026-01-06', completed: false })];
     const a = computeCardioAdvice(c, log, { referenceIso: REF });
     expect(a.action).toBe('keep');
     expect(a.reason).toContain('пропущено 2');
@@ -356,7 +411,7 @@ describe('computeCardioAdvice', () => {
     cw.weeks = cw.weeks.map((w, i) => ({
       ...w,
       totalMinutes: i === 2 ? 15 : 60,
-      sessions: w.sessions.map(s => ({ ...s, durationMin: i === 2 ? 15 : 60 })),
+      sessions: w.sessions.map((s) => ({ ...s, durationMin: i === 2 ? 15 : 60 })),
       phase: i === 2 ? 'taper' : 'maintenance',
     }));
     const log = [entry({ date: '2026-01-05', durationMin: 25, completed: true })];
@@ -389,13 +444,13 @@ describe('план vs факт (cardioWeekFact / cardioCycleCompliance)', () => 
     expect(all.weeks).toHaveLength(4);
     expect(all.totalDoneSessions).toBe(1);
     // Только неделя 1: 30 мин из 75 (health base 3×25) → 40%.
-    const w1 = cardioCycleCompliance(c, log, w => w === 1, REF);
+    const w1 = cardioCycleCompliance(c, log, (w) => w === 1, REF);
     expect(w1.overallPctMinutes).toBe(40);
   });
 
   it('пустой журнал → 0% без ошибок', () => {
     const c = buildCardioCycle({ goal: 'health', totalWeeks: 4 });
-    const r = cardioCycleCompliance(c, [], w => w === 1, REF);
+    const r = cardioCycleCompliance(c, [], (w) => w === 1, REF);
     expect(r.overallPctMinutes).toBe(0);
     expect(r.totalDoneSessions).toBe(0);
   });
@@ -405,7 +460,15 @@ describe('день: план, факт, нагрузка (кардио-слой 
   it('cardioDayFact: выполненные сессии за дату', () => {
     const log = [
       entry({ date: '2026-01-05', durationMin: 30, rpe: 6, calories: 210, distanceKm: 5, completed: true }),
-      entry({ date: '2026-01-05', durationMin: 15, type: 'hiit', rpe: 9, calories: 220, distanceKm: 2.5, completed: true }),
+      entry({
+        date: '2026-01-05',
+        durationMin: 15,
+        type: 'hiit',
+        rpe: 9,
+        calories: 220,
+        distanceKm: 2.5,
+        completed: true,
+      }),
       entry({ date: '2026-01-06', durationMin: 60, completed: true }),
       entry({ date: '2026-01-05', durationMin: 20, completed: false }),
     ];
@@ -450,7 +513,7 @@ describe('cardioHrCompliance — факт-ЧСС vs целевые зоны', ()
       entry({ date: '2026-01-05', durationMin: 25, avgHr: 120, completed: true }), // в зоне
       entry({ date: '2026-01-06', durationMin: 25, avgHr: 160, completed: true }), // выше
       entry({ date: '2026-01-07', durationMin: 25, avgHr: 100, completed: true }), // ниже
-      entry({ date: '2026-01-08', durationMin: 25, completed: true }),             // без ЧСС — пропуск
+      entry({ date: '2026-01-08', durationMin: 25, completed: true }), // без ЧСС — пропуск
     ];
     const r = cardioHrCompliance(c, log, { days: 28, referenceIso: '2026-01-05' });
     expect(r.checks).toHaveLength(3);

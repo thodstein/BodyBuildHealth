@@ -21,10 +21,20 @@ vi.mock('../../../../engines/weight-photo-store', async (importOriginal) => {
 
 import { ProfileDiariesTab } from '../ProfileDiariesTab';
 import { memoryStore } from '../../../../engines/weight-photo-store';
+import { toastStore, type Toast } from '../../../../core/toast';
 
 const TODAY = new Date();
 const todayIso = () =>
   `${TODAY.getFullYear()}-${String(TODAY.getMonth() + 1).padStart(2, '0')}-${String(TODAY.getDate()).padStart(2, '0')}`;
+
+let toasts: Toast[] = [];
+let unsubToasts: (() => void) | null = null;
+
+/** Двухшаговый сброс без нативного confirm: «Сбросить всё» → «Подтвердить сброс». */
+const clickResetAll = () => {
+  fireEvent.click(screen.getByRole('button', { name: /Сбросить всё/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Подтвердить сброс/ }));
+};
 
 beforeEach(() => {
   localStorage.clear();
@@ -32,14 +42,15 @@ beforeEach(() => {
   memoryStore.clear();
   photoState.failClear = false;
   vi.restoreAllMocks();
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
   window.confirm = vi.fn(() => true);
-  (window as any).showToast = vi.fn();
+  toasts = [];
+  unsubToasts = toastStore.subscribe((t) => toasts.push(t));
 });
 
 afterEach(() => {
   cleanup();
-  delete (window as any).showToast;
+  unsubToasts?.();
+  unsubToasts = null;
 });
 
 describe('ProfileDiariesTab — «Сбросить всё»', () => {
@@ -65,7 +76,7 @@ describe('ProfileDiariesTab — «Сбросить всё»', () => {
     const dataSection = screen.getByText('Данные');
     fireEvent.click(dataSection);
 
-    fireEvent.click(screen.getByRole('button', { name: /Сбросить всё/ }));
+    clickResetAll();
 
     await waitFor(() => {
       expect(localStorage.getItem('he_health_diary')).toBe('[]');
@@ -91,7 +102,7 @@ describe('ProfileDiariesTab — «Сбросить всё»', () => {
 
     render(<ProfileDiariesTab />);
     fireEvent.click(screen.getByText('Данные'));
-    fireEvent.click(screen.getByRole('button', { name: /Сбросить всё/ }));
+    clickResetAll();
 
     await waitFor(() => expect(memoryStore.has(today)).toBe(false));
     const undoBtn = await screen.findByRole('button', { name: /Отменить/ });
@@ -122,11 +133,10 @@ describe('ProfileDiariesTab — «Сбросить всё»', () => {
 
     render(<ProfileDiariesTab />);
     fireEvent.click(screen.getByText('Данные'));
-    fireEvent.click(screen.getByRole('button', { name: /Сбросить всё/ }));
+    clickResetAll();
 
-    const toast = (window as any).showToast as ReturnType<typeof vi.fn>;
-    await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(String(toast.mock.calls[0][0])).toMatch(/Не удалось очистить фото веса/);
+    await waitFor(() => expect(toasts.length).toBeGreaterThan(0));
+    expect(toasts.map((t) => t.message).join(' ')).toMatch(/Не удалось очистить фото веса/);
     expect(JSON.parse(localStorage.getItem('he_sleep_diary') || '[]')).toHaveLength(1);
     expect(JSON.parse(localStorage.getItem('he_weight_log') || '[]')).toHaveLength(1);
     expect(memoryStore.get(today)?.photos).toEqual([photo]);
@@ -153,17 +163,95 @@ describe('ProfileDiariesTab — «Сбросить всё»', () => {
 
     render(<ProfileDiariesTab />);
     fireEvent.click(screen.getByText('Данные'));
-    fireEvent.click(screen.getByRole('button', { name: /Сбросить всё/ }));
+    clickResetAll();
 
-    const toast = (window as any).showToast as ReturnType<typeof vi.fn>;
-    await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(String(toast.mock.calls[0][0])).toMatch(/Не удалось сбросить дневники/);
+    await waitFor(() => expect(toasts.length).toBeGreaterThan(0));
+    expect(toasts.map((t) => t.message).join(' ')).toMatch(/Не удалось сбросить дневники/);
     expect(JSON.parse(localStorage.getItem('he_sleep_diary') || '[]')).toHaveLength(1);
     expect(JSON.parse(localStorage.getItem('he_bp_diary') || '[]')).toHaveLength(1);
     expect(JSON.parse(localStorage.getItem('he_health_diary') || '[]')).toHaveLength(1);
     expect(JSON.parse(localStorage.getItem('he_weight_log') || '[]')).toHaveLength(1);
     expect(JSON.parse(localStorage.getItem('he_weight_log_archive') || '[]')).toHaveLength(1);
     expect(memoryStore.get(today)?.photos).toEqual([photo]);
+    expect(screen.queryByRole('button', { name: /Отменить/ })).toBeNull();
+    spy.mockRestore();
+  });
+
+  it('сброс чистит канонические ключи дневников (цели/метрики/фото/алерты/заметки/he_wd_*/архив сна), undo восстанавливает их', async () => {
+    const today = todayIso();
+    localStorage.setItem('he_sleep_diary', JSON.stringify([{ date: today, hours: 7.5, quality: 4 }]));
+    localStorage.setItem('he_sleep_diary_archive', JSON.stringify([{ date: '2019-01-01', hours: 6, quality: 3 }]));
+    localStorage.setItem('he_diary_goals', JSON.stringify({ sleepHours: 8, weightKg: 80, systolicTarget: 120 }));
+    localStorage.setItem('he_sleep_goals', JSON.stringify({ targetHours: 8, targetQuality: 4 }));
+    localStorage.setItem('he_daily_metrics', JSON.stringify([{ date: today, weightKg: 80 }]));
+    localStorage.setItem(
+      'he_progress_photos',
+      JSON.stringify([{ date: today, dataUrl: 'data:image/jpeg;base64,AAAA' }]),
+    );
+    localStorage.setItem('he_bp_alerts_dismissed', JSON.stringify(['missed-2026-01-01']));
+    localStorage.setItem('he_comprehensive_report_notes', 'Заметка врачу');
+    localStorage.setItem('he_wd_units_v1', 'lbs');
+    localStorage.setItem('he_wd_cols_v1', JSON.stringify(['weight', 'bodyFat']));
+
+    render(<ProfileDiariesTab />);
+    fireEvent.click(screen.getByText('Данные'));
+    clickResetAll();
+
+    await waitFor(() => expect(localStorage.getItem('he_sleep_diary')).toBe('[]'));
+    for (const k of [
+      'he_sleep_diary_archive',
+      'he_diary_goals',
+      'he_sleep_goals',
+      'he_daily_metrics',
+      'he_progress_photos',
+      'he_bp_alerts_dismissed',
+      'he_comprehensive_report_notes',
+      'he_wd_units_v1',
+      'he_wd_cols_v1',
+    ]) {
+      expect(localStorage.getItem(k), k).toBeNull();
+    }
+
+    const undoBtn = await screen.findByRole('button', { name: /Отменить/ });
+    fireEvent.click(undoBtn);
+    await waitFor(() => expect(localStorage.getItem('he_diary_goals')).not.toBeNull());
+    expect(JSON.parse(localStorage.getItem('he_sleep_diary') || '[]')).toHaveLength(1);
+    expect(JSON.parse(localStorage.getItem('he_sleep_diary_archive') || '[]')).toHaveLength(1);
+    expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}')).toEqual({
+      sleepHours: 8,
+      weightKg: 80,
+      systolicTarget: 120,
+    });
+    expect(JSON.parse(localStorage.getItem('he_sleep_goals') || '{}')).toEqual({ targetHours: 8, targetQuality: 4 });
+    expect(JSON.parse(localStorage.getItem('he_daily_metrics') || '[]')).toHaveLength(1);
+    expect(JSON.parse(localStorage.getItem('he_progress_photos') || '[]')).toHaveLength(1);
+    expect(JSON.parse(localStorage.getItem('he_bp_alerts_dismissed') || '[]')).toEqual(['missed-2026-01-01']);
+    expect(localStorage.getItem('he_comprehensive_report_notes')).toBe('Заметка врачу');
+    expect(localStorage.getItem('he_wd_units_v1')).toBe('lbs');
+    expect(localStorage.getItem('he_wd_cols_v1')).toBe(JSON.stringify(['weight', 'bodyFat']));
+  });
+
+  it('undo при quota-сбое: UI и storage остаются очищенными, тост-ошибка', async () => {
+    const today = todayIso();
+    localStorage.setItem('he_sleep_diary', JSON.stringify([{ date: today, hours: 7.5, quality: 4 }]));
+    localStorage.setItem('he_sleep_diary_archive', JSON.stringify([{ date: '2019-01-01', hours: 6, quality: 3 }]));
+
+    render(<ProfileDiariesTab />);
+    fireEvent.click(screen.getByText('Данные'));
+    clickResetAll();
+    await waitFor(() => expect(localStorage.getItem('he_sleep_diary')).toBe('[]'));
+    const undoBtn = await screen.findByRole('button', { name: /Отменить/ });
+
+    const orig = localStorage.setItem.bind(localStorage);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'he_sleep_diary') throw new Error('QuotaExceededError');
+      orig(key, value);
+    });
+    fireEvent.click(undoBtn);
+
+    await waitFor(() => expect(toasts.some((t) => /Не удалось восстановить дневники/.test(t.message))).toBe(true));
+    expect(localStorage.getItem('he_sleep_diary')).toBe('[]');
+    expect(localStorage.getItem('he_sleep_diary_archive')).toBeNull();
     expect(screen.queryByRole('button', { name: /Отменить/ })).toBeNull();
     spy.mockRestore();
   });
@@ -181,13 +269,13 @@ describe('ProfileDiariesTab — «Сбросить всё»', () => {
 
     render(<ProfileDiariesTab />);
     fireEvent.click(screen.getByText('Данные'));
-    fireEvent.click(screen.getByRole('button', { name: /Сбросить всё/ }));
+    clickResetAll();
     const undoBtn = await screen.findByRole('button', { name: /Отменить/ });
     expect(memoryStore.has(today)).toBe(false);
 
     fireEvent.click(undoBtn);
     expect(screen.queryByRole('button', { name: /Отменить/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Сбросить всё/ }));
+    clickResetAll();
     // второй сброс завершён, когда появилась новая плашка undo
     await screen.findByRole('button', { name: /Отменить/ });
     await act(async () => {

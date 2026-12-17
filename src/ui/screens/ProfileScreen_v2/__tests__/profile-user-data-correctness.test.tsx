@@ -11,6 +11,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, renderHook, fireEvent, screen, act, cleanup, within } from '@testing-library/react';
 import { ProfileUserTab } from '../ProfileUserTab';
+import { UserGoalsSection } from '../sections/UserGoalsSection';
 import { SNP_GENOTYPE_OPTIONS } from '../sections/UserHealthSection';
 import { COOKING_SKILLS, normalizeCookingSkill } from '../sections/UserDietSection';
 import { useSectionState, _resetSectionStateSnapshotThrottleForTests } from '../hooks/useSectionState';
@@ -300,6 +301,92 @@ describe('cookingSkill — совместимость с планировщик�
 });
 
 describe('«Пользователь»: синхронизация целей, судороги, очистка полей, гонки секций', () => {
+  it('UserGoalsSection: дельта и текущий вес берутся из последнего веса дневника, а не personal.weight', () => {
+    const p = baseProfile();
+    p.settings.personal.weight = 85;
+    p.settings.goals.targetWeight = 75;
+    localStorage.setItem('he_profile_v2', JSON.stringify(p));
+    localStorage.setItem(
+      'he_weight_log',
+      JSON.stringify([
+        { date: '2026-12-01', weight: 83 },
+        { date: '2026-12-10', weight: 79.5 },
+        { date: '2026-11-15', weight: 86 },
+      ]),
+    );
+    _resetProfileModuleStateForTests();
+
+    const { unmount } = render(<UserGoalsSection />);
+    openAccordion(/1\.6 Цели/);
+    expect(screen.getByText(/До цели: сбросить 4\.5 кг/)).toBeTruthy();
+    expect(screen.getByText(/Текущий вес: 79\.5 кг → цель: 75 кг/)).toBeTruthy();
+    expect(screen.queryByText(/Текущий вес: 85 кг/)).toBeNull();
+    unmount();
+
+    // Без дневника — фолбэк на personal.weight.
+    localStorage.removeItem('he_weight_log');
+    _resetProfileModuleStateForTests();
+    render(<UserGoalsSection />);
+    openAccordion(/1\.6 Цели/);
+    expect(screen.getByText(/До цели: сбросить 10 кг/)).toBeTruthy();
+    expect(screen.getByText(/Текущий вес: 85 кг → цель: 75 кг/)).toBeTruthy();
+  });
+
+  it('UserGoalsSection: целевой вес зеркалится с he_diary_goals.weightKg и пишется обратно с сохранением ключей', async () => {
+    const p = baseProfile();
+    p.settings.goals = {};
+    localStorage.setItem('he_profile_v2', JSON.stringify(p));
+    localStorage.setItem('he_diary_goals', JSON.stringify({ weightKg: 78, waterMl: 2000 }));
+    _resetProfileModuleStateForTests();
+
+    render(<UserGoalsSection />);
+    openAccordion(/1\.6 Цели/);
+    expect(screen.getByRole('button', { name: /^Целевой вес: 78 кг$/ })).toBeTruthy();
+    expect(screen.getByText(/До цели: сбросить 7 кг/)).toBeTruthy();
+    expect(screen.getByText(/Текущий вес: 85 кг → цель: 78 кг/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Целевой вес: 78 кг$/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Целевой вес' });
+    fireEvent.change(within(dialog).getByRole('spinbutton'), { target: { value: '80' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
+    await flushDebounce();
+
+    expect(readSaved().settings.goals.targetWeight).toBe(80);
+    const diaryGoals = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
+    expect(diaryGoals.weightKg).toBe(80);
+    expect(diaryGoals.waterMl).toBe(2000);
+    expect(screen.getByText(/Текущий вес: 85 кг → цель: 80 кг/)).toBeTruthy();
+  });
+
+  it('UserGoalsSection: очистка целевого веса убирает его из профиля и дневника, поле и дельта скрываются', async () => {
+    const p = baseProfile();
+    p.settings.goals = { targetWeight: 78 };
+    localStorage.setItem('he_profile_v2', JSON.stringify(p));
+    localStorage.setItem('he_diary_goals', JSON.stringify({ weightKg: 78, waterMl: 2000 }));
+    _resetProfileModuleStateForTests();
+
+    render(<UserGoalsSection />);
+    openAccordion(/1\.6 Цели/);
+    expect(screen.getByRole('button', { name: /^Целевой вес: 78 кг$/ })).toBeTruthy();
+    expect(screen.getByText(/До цели: сбросить 7 кг/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Целевой вес: 78 кг$/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Целевой вес' });
+    fireEvent.change(within(dialog).getByRole('spinbutton'), { target: { value: '' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
+    await flushDebounce();
+
+    const savedGoals = readSaved().settings.goals;
+    expect(savedGoals.targetWeight).toBeUndefined();
+    expect('targetWeight' in savedGoals).toBe(false);
+    const diaryGoals = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
+    expect('weightKg' in diaryGoals).toBe(false);
+    expect(diaryGoals.waterMl).toBe(2000);
+    expect(screen.getByRole('button', { name: /^Целевой вес: —$/ })).toBeTruthy();
+    expect(screen.queryByText(/До цели/)).toBeNull();
+    expect(screen.queryByText(/Текущий вес: 85 кг → цель/)).toBeNull();
+  });
+
   it('UserGoalsSection: основная цель пишется и в goals, и в training, не затирая поля', async () => {
     render(<ProfileUserTab />);
     openAccordion(/1\.6 Цели/);

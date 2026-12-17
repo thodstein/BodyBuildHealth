@@ -25,7 +25,10 @@ export const CARDIO_LOG_CAP = 500;
 export type CardioSport = 'run' | 'bike' | 'row' | 'other';
 export const CARDIO_SPORTS: readonly CardioSport[] = ['run', 'bike', 'row', 'other'];
 export const CARDIO_SPORT_RU: Record<CardioSport, string> = {
-  run: 'бег', bike: 'велосипед', row: 'гребля', other: 'другое',
+  run: 'бег',
+  bike: 'велосипед',
+  row: 'гребля',
+  other: 'другое',
 };
 
 /** Санация дисциплины: неизвестное/битое → 'other' (не выдумываем «бег»). */
@@ -43,7 +46,7 @@ export function sanitizeCardioSport(v: unknown): CardioSport {
 
 export interface CardioLogEntry {
   id: string;
-  date: string;            // ISO YYYY-MM-DD (локальная)
+  date: string; // ISO YYYY-MM-DD (локальная)
   type: CardioType;
   durationMin: number;
   distanceKm?: number;
@@ -79,15 +82,20 @@ export function loadCardioLog(): CardioLogEntry[] {
     const v = JSON.parse(localStorage.getItem(CARDIO_LOG_KEY) ?? '[]');
     if (!Array.isArray(v)) return [];
     return v
-      .filter((e): e is CardioLogEntry => !!e && typeof e === 'object' && typeof e.date === 'string' && typeof e.durationMin === 'number')
-      .map(e => ({
+      .filter(
+        (e): e is CardioLogEntry =>
+          !!e && typeof e === 'object' && typeof e.date === 'string' && typeof e.durationMin === 'number',
+      )
+      .map((e) => ({
         ...e,
         sport: sanitizeCardioSport(e.sport),
         source: (['manual', 'import', 'wearable', 'derived'] as const).includes(e.source as any) ? e.source : 'manual',
         updatedAt: typeof e.updatedAt === 'string' ? e.updatedAt : undefined,
       }))
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }
 
 export const CARDIO_LOG_EVENT = 'cardio-log-updated';
@@ -98,36 +106,99 @@ export const CARDIO_LOG_EVENT = 'cardio-log-updated';
 function notifyLogChanged(): void {
   try {
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(CARDIO_LOG_EVENT));
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
-export function saveCardioLogEntry(entry: CardioLogEntry): CardioLogEntry[] {
-  const all = loadCardioLog().filter(e => e.id !== entry.id);
+/** Честная запись журнала: true только при успехе; при quota старое значение цело. */
+function persistCardioLog(list: CardioLogEntry[]): boolean {
+  try {
+    localStorage.setItem(CARDIO_LOG_KEY, JSON.stringify(list));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function buildSavedCardioLogEntry(entry: CardioLogEntry): CardioLogEntry[] {
+  const all = loadCardioLog().filter((e) => e.id !== entry.id);
   all.unshift({ ...entry, updatedAt: toLocalIso(new Date()) });
-  const list = all.slice(0, CARDIO_LOG_CAP);
-  try { localStorage.setItem(CARDIO_LOG_KEY, JSON.stringify(list)); } catch { /* ignore */ }
+  return all.slice(0, CARDIO_LOG_CAP);
+}
+
+/** Честное сохранение записи: null при quota (старый журнал цел). */
+export function saveCardioLogEntryChecked(entry: CardioLogEntry): CardioLogEntry[] | null {
+  const list = buildSavedCardioLogEntry(entry);
+  if (!persistCardioLog(list)) return null;
   notifyLogChanged();
   return list;
 }
 
-export function removeCardioLogEntry(id: string): CardioLogEntry[] {
-  const all = loadCardioLog().filter(e => e.id !== id);
-  try { localStorage.setItem(CARDIO_LOG_KEY, JSON.stringify(all)); } catch { /* ignore */ }
+export function saveCardioLogEntry(entry: CardioLogEntry): CardioLogEntry[] {
+  const list = buildSavedCardioLogEntry(entry);
+  persistCardioLog(list);
+  notifyLogChanged();
+  return list;
+}
+
+/** Честное удаление: null при quota (старый журнал цел). */
+export function removeCardioLogEntryChecked(id: string): CardioLogEntry[] | null {
+  const all = loadCardioLog().filter((e) => e.id !== id);
+  if (!persistCardioLog(all)) return null;
   notifyLogChanged();
   return all;
 }
 
-export function clearCardioLog(): void {
-  try { localStorage.removeItem(CARDIO_LOG_KEY); } catch { /* ignore */ }
+export function removeCardioLogEntry(id: string): CardioLogEntry[] {
+  const all = loadCardioLog().filter((e) => e.id !== id);
+  persistCardioLog(all);
   notifyLogChanged();
+  return all;
+}
+
+/** Честная очистка: false при ошибке (журнал остаётся). */
+export function clearCardioLogChecked(): boolean {
+  try {
+    localStorage.removeItem(CARDIO_LOG_KEY);
+    if (localStorage.getItem(CARDIO_LOG_KEY) !== null) return false;
+    notifyLogChanged();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearCardioLog(): void {
+  try {
+    localStorage.removeItem(CARDIO_LOG_KEY);
+  } catch {
+    /* ignore */
+  }
+  notifyLogChanged();
+}
+
+function normalizeCardioLogForReplace(entries: CardioLogEntry[]): CardioLogEntry[] {
+  return (Array.isArray(entries) ? entries : [])
+    .filter(
+      (e): e is CardioLogEntry =>
+        !!e && typeof e === 'object' && typeof e.date === 'string' && typeof e.durationMin === 'number',
+    )
+    .slice(0, CARDIO_LOG_CAP);
+}
+
+/** Честная полная замена журнала (undo/снимок): null при quota (старый журнал цел). */
+export function replaceCardioLogChecked(entries: CardioLogEntry[]): CardioLogEntry[] | null {
+  const list = normalizeCardioLogForReplace(entries);
+  if (!persistCardioLog(list)) return null;
+  notifyLogChanged();
+  return list;
 }
 
 /** Полная замена журнала (для undo/восстановления снимка). */
 export function replaceCardioLog(entries: CardioLogEntry[]): CardioLogEntry[] {
-  const list = (Array.isArray(entries) ? entries : [])
-    .filter((e): e is CardioLogEntry => !!e && typeof e === 'object' && typeof e.date === 'string' && typeof e.durationMin === 'number')
-    .slice(0, CARDIO_LOG_CAP);
-  try { localStorage.setItem(CARDIO_LOG_KEY, JSON.stringify(list)); } catch { /* ignore */ }
+  const list = normalizeCardioLogForReplace(entries);
+  persistCardioLog(list);
   notifyLogChanged();
   return list;
 }
@@ -193,7 +264,11 @@ export function dateDaysAgo(days: number, referenceIso?: string): string {
 }
 
 /** Статистика журнала за последние N дней. */
-export function cardioLogStats(log: CardioLogEntry[], days: number, referenceIso?: string): {
+export function cardioLogStats(
+  log: CardioLogEntry[],
+  days: number,
+  referenceIso?: string,
+): {
   sessions: number;
   minutes: number;
   avgRpe: number | null;
@@ -203,14 +278,14 @@ export function cardioLogStats(log: CardioLogEntry[], days: number, referenceIso
   avgPace: string | null;
 } {
   const from = dateDaysAgo(days, referenceIso);
-  const rows = log.filter(e => e.completed && e.date >= from);
+  const rows = log.filter((e) => e.completed && e.date >= from);
   const minutes = rows.reduce((s, e) => s + e.durationMin, 0);
-  const rpes = rows.filter(e => typeof e.rpe === 'number' && e.rpe > 0);
-  const hrs = rows.filter(e => typeof e.avgHr === 'number' && e.avgHr > 0);
+  const rpes = rows.filter((e) => typeof e.rpe === 'number' && e.rpe > 0);
+  const hrs = rows.filter((e) => typeof e.avgHr === 'number' && e.avgHr > 0);
   return {
     sessions: rows.length,
     minutes,
-    avgRpe: rpes.length > 0 ? Math.round(rpes.reduce((s, e) => s + (e.rpe ?? 0), 0) / rpes.length * 10) / 10 : null,
+    avgRpe: rpes.length > 0 ? Math.round((rpes.reduce((s, e) => s + (e.rpe ?? 0), 0) / rpes.length) * 10) / 10 : null,
     avgHr: hrs.length > 0 ? Math.round(hrs.reduce((s, e) => s + (e.avgHr ?? 0), 0) / hrs.length) : null,
     kcal: rows.reduce((s, e) => s + (e.calories ?? 0), 0),
     km: Math.round(rows.reduce((s, e) => s + (e.distanceKm ?? 0), 0) * 10) / 10,
@@ -244,7 +319,7 @@ export function cardioIntervalAdherence(
   referenceIso?: string,
 ): CardioIntervalAdherence {
   const from = dateDaysAgo(days, referenceIso);
-  const rows = log.filter(e => e.completed && e.date >= from && (e.intervalsPlanned ?? 0) > 0);
+  const rows = log.filter((e) => e.completed && e.date >= from && (e.intervalsPlanned ?? 0) > 0);
   const planned = rows.reduce((s, e) => s + (e.intervalsPlanned ?? 0), 0);
   // Клампим факт по каждой записи: вручную введённые 9 из 8 не должны
   // «компенсировать» брошенную сессию.
@@ -254,11 +329,14 @@ export function cardioIntervalAdherence(
     planned,
     done,
     pct: planned > 0 ? Math.round((done / planned) * 100) : 0,
-    shortSessions: rows.filter(e => (e.intervalsDone ?? 0) < (e.intervalsPlanned ?? 0)).length,
+    shortSessions: rows.filter((e) => (e.intervalsDone ?? 0) < (e.intervalsPlanned ?? 0)).length,
   };
 }
 
-/** Сопоставить неделю цикла с датой (неделя 1 = reference). */export function weekStartIso(week: number, referenceIso?: string): string {
+/** Сопоставить неделю цикла с датой (неделя 1 = reference). */ export function weekStartIso(
+  week: number,
+  referenceIso?: string,
+): string {
   // P1-аудит: UTC-парс якоря → неделя уезжала на сутки при отрицательном смещении.
   return addDaysIso(referenceIso ?? todayLocalIso(), (week - 1) * 7);
 }
@@ -275,13 +353,18 @@ export interface CardioAdherence {
 }
 
 /** Adherence конкретной недели цикла против журнала. */
-export function cardioWeekAdherence(cycle: CardioCycle, week: number, log: CardioLogEntry[], referenceIso?: string): CardioAdherence {
-  const cw = cycle.weeks.find(w => w.week === week);
+export function cardioWeekAdherence(
+  cycle: CardioCycle,
+  week: number,
+  log: CardioLogEntry[],
+  referenceIso?: string,
+): CardioAdherence {
+  const cw = cycle.weeks.find((w) => w.week === week);
   const start = weekStartIso(week, referenceIso);
   const end = weekStartIso(week + 1, referenceIso);
   const plannedSessions = cw ? cw.sessions.reduce((s, x) => s + x.weeklyFrequency, 0) : 0;
   const plannedMinutes = cw?.totalMinutes ?? 0;
-  const done = log.filter(e => e.completed && e.date >= start && e.date < end);
+  const done = log.filter((e) => e.completed && e.date >= start && e.date < end);
   const doneSessions = done.length;
   const doneMinutes = done.reduce((s, e) => s + e.durationMin, 0);
   return {
@@ -297,19 +380,27 @@ export function cardioWeekAdherence(cycle: CardioCycle, week: number, log: Cardi
 }
 
 /** Сводная adherence за N недель цикла. */
-export function cardioAdherenceSummary(cycle: CardioCycle, log: CardioLogEntry[], weeks: number, referenceIso?: string): {
+export function cardioAdherenceSummary(
+  cycle: CardioCycle,
+  log: CardioLogEntry[],
+  weeks: number,
+  referenceIso?: string,
+): {
   weeks: CardioAdherence[];
   avgPctSessions: number;
   avgPctMinutes: number;
   totalPlanned: number;
   totalDone: number;
 } {
-  const weekList = cycle.weeks.filter(w => w.week <= weeks).map(w => cardioWeekAdherence(cycle, w.week, log, referenceIso));
-  const avg = (f: (a: CardioAdherence) => number) => weekList.length > 0 ? Math.round(weekList.reduce((s, a) => s + f(a), 0) / weekList.length) : 0;
+  const weekList = cycle.weeks
+    .filter((w) => w.week <= weeks)
+    .map((w) => cardioWeekAdherence(cycle, w.week, log, referenceIso));
+  const avg = (f: (a: CardioAdherence) => number) =>
+    weekList.length > 0 ? Math.round(weekList.reduce((s, a) => s + f(a), 0) / weekList.length) : 0;
   return {
     weeks: weekList,
-    avgPctSessions: avg(a => a.pctSessions),
-    avgPctMinutes: avg(a => a.pctMinutes),
+    avgPctSessions: avg((a) => a.pctSessions),
+    avgPctMinutes: avg((a) => a.pctMinutes),
     totalPlanned: weekList.reduce((s, a) => s + a.plannedSessions, 0),
     totalDone: weekList.reduce((s, a) => s + a.doneSessions, 0),
   };
@@ -340,10 +431,14 @@ export interface CardioEntryKcalOpts {
 /** Дисциплина журнала → оборудование двигателя (для MET). `other` — не знаем. */
 export function cardioSportEquipment(sport?: CardioSport | null): CardioEquipment | undefined {
   switch (sport) {
-    case 'run': return 'running';
-    case 'bike': return 'cycling';
-    case 'row': return 'rowing';
-    default: return undefined;
+    case 'run':
+      return 'running';
+    case 'bike':
+      return 'cycling';
+    case 'row':
+      return 'rowing';
+    default:
+      return undefined;
   }
 }
 
@@ -399,7 +494,11 @@ export function cardioSpeedKmh(distanceKm?: number, minutes?: number): string | 
  * верно, но райдер думает в км/ч, а не в минутах на километр.
  * Аудит 2026-11 (восьмой проход).
  */
-export function cardioPaceOrSpeed(sport: CardioSport | undefined | null, distanceKm?: number, minutes?: number): string | null {
+export function cardioPaceOrSpeed(
+  sport: CardioSport | undefined | null,
+  distanceKm?: number,
+  minutes?: number,
+): string | null {
   const s = sport ?? 'other';
   if (s === 'bike' || s === 'row') return cardioSpeedKmh(distanceKm, minutes);
   return cardioPaceMinPerKm(distanceKm, minutes);
@@ -411,11 +510,16 @@ export function cardioPaceOrSpeed(sport: CardioSport | undefined | null, distanc
  * скорость. Смешивать 5 км бега и 24 км вело в один «темп» нельзя: цифра
  * выходит правдоподобной и бессмысленной.
  */
-export function cardioAvgPaceOrSpeed(entries: { sport?: CardioSport; distanceKm?: number; durationMin: number }[]): string | null {
+export function cardioAvgPaceOrSpeed(
+  entries: { sport?: CardioSport; distanceKm?: number; durationMin: number }[],
+): string | null {
   // Только записи с реальной дистанцией: сессия на дорожке без км не должна
   // разбавлять темп своими минутами.
-  const withKm = entries.filter(e => (e.distanceKm ?? 0) > 0);
-  const paceable = withKm.filter(e => { const s = e.sport ?? 'other'; return s !== 'bike' && s !== 'row'; });
+  const withKm = entries.filter((e) => (e.distanceKm ?? 0) > 0);
+  const paceable = withKm.filter((e) => {
+    const s = e.sport ?? 'other';
+    return s !== 'bike' && s !== 'row';
+  });
   const paceKm = paceable.reduce((s, e) => s + (e.distanceKm ?? 0), 0);
   const paceMin = paceable.reduce((s, e) => s + e.durationMin, 0);
   if (paceKm > 0 && paceMin > 0) return cardioPaceMinPerKm(paceKm, paceMin);
@@ -426,7 +530,10 @@ export function cardioAvgPaceOrSpeed(entries: { sport?: CardioSport; distanceKm?
 
 /** Типичная скорость по типу сессии (км/ч) — ориентир для бега/ходьбы. */
 const CARDIO_TYPICAL_SPEED_KMH: Record<CardioType, number> = {
-  zone2: 9, miss: 10, hiit: 8, recovery: 5,
+  zone2: 9,
+  miss: 10,
+  hiit: 8,
+  recovery: 5,
 };
 
 /**
@@ -441,11 +548,17 @@ const CARDIO_SPORT_SPEED_KMH: Partial<Record<CardioSport, Record<CardioType, num
 };
 
 const CARDIO_SPORT_HINT_RU: Record<CardioSport, string> = {
-  run: 'бег', bike: 'вело', row: 'гребля', other: 'если бег/ходьба',
+  run: 'бег',
+  bike: 'вело',
+  row: 'гребля',
+  other: 'если бег/ходьба',
 };
 
 const CARDIO_TYPE_HINT_LABEL: Record<CardioType, string> = {
-  zone2: 'Zone 2', miss: 'MISS', hiit: 'HIIT (с учётом отдыха)', recovery: 'Recovery',
+  zone2: 'Zone 2',
+  miss: 'MISS',
+  hiit: 'HIIT (с учётом отдыха)',
+  recovery: 'Recovery',
 };
 
 /**
@@ -454,11 +567,15 @@ const CARDIO_TYPE_HINT_LABEL: Record<CardioType, string> = {
  * (`other`) подсказка условная — «если бег/ходьба», а не выдуманный вид.
  * Возвращает null для некорректной длительности.
  */
-export function cardioExpectedDistanceHint(type: CardioType, durationMin: number, sport: CardioSport = 'other'): string | null {
+export function cardioExpectedDistanceHint(
+  type: CardioType,
+  durationMin: number,
+  sport: CardioSport = 'other',
+): string | null {
   const speeds = CARDIO_SPORT_SPEED_KMH[sport] ?? CARDIO_TYPICAL_SPEED_KMH;
   const kmh = speeds[type];
   if (!kmh || !durationMin || durationMin <= 0) return null;
-  const km = Math.round((kmh * durationMin / 60) * 10) / 10;
+  const km = Math.round(((kmh * durationMin) / 60) * 10) / 10;
   const lo = Math.round(km * 0.85 * 10) / 10;
   const hi = Math.round(km * 1.15 * 10) / 10;
   if (sport === 'other') return `~${km} км, если бег/ходьба (${kmh} км/ч) — ${lo}–${hi}`;
@@ -481,25 +598,37 @@ export function computeCardioAdvice(
   // База рекомендации — РАБОЧИЕ недели (base/build/maintenance/contest_prep):
   // taper/peak/transition специально снижены по объёму и искажали бы план вниз,
   // делая его "легче достижимым" и занижая реальную нагрузку.
-  const workWeeks = cycle.weeks.filter(w => w.phase === 'base' || w.phase === 'build' || w.phase === 'maintenance' || w.phase === 'contest_prep');
-  const plannedWeekly = workWeeks.length > 0 ? Math.round(workWeeks.reduce((s, w) => s + w.totalMinutes, 0) / workWeeks.length) : 0;
+  const workWeeks = cycle.weeks.filter(
+    (w) => w.phase === 'base' || w.phase === 'build' || w.phase === 'maintenance' || w.phase === 'contest_prep',
+  );
+  const plannedWeekly =
+    workWeeks.length > 0 ? Math.round(workWeeks.reduce((s, w) => s + w.totalMinutes, 0) / workWeeks.length) : 0;
   if (opts.acwr != null && opts.acwr >= 1.5) {
-    return { action: 'reduce', reason: `ACWR ${opts.acwr.toFixed(2)} — опасная зона: кардио-объём снизить, HIIT исключить.` };
+    return {
+      action: 'reduce',
+      reason: `ACWR ${opts.acwr.toFixed(2)} — опасная зона: кардио-объём снизить, HIIT исключить.`,
+    };
   }
   if (opts.recoveryLow) {
     return { action: 'reduce', reason: 'Низкое восстановление: убрать HIIT, оставить лёгкое кардио.' };
   }
   if (stats.sessions === 0) {
     const from = dateDaysAgo(7, opts.referenceIso);
-    const skipped = log.filter(e => !e.completed && e.date >= from).length;
+    const skipped = log.filter((e) => !e.completed && e.date >= from).length;
     if (skipped > 0) {
-      return { action: 'keep', reason: `За 7 дней пропущено ${ruCount(skipped, RU_SESSIONS)} — начните со следующей по плану.` };
+      return {
+        action: 'keep',
+        reason: `За 7 дней пропущено ${ruCount(skipped, RU_SESSIONS)} — начните со следующей по плану.`,
+      };
     }
     return { action: 'keep', reason: 'За 7 дней кардио не записано — начните с плана недели.' };
   }
   const ratio = plannedWeekly > 0 ? stats.minutes / plannedWeekly : 1;
   if (stats.avgRpe != null && stats.avgRpe >= 8) {
-    return { action: 'reduce', reason: `Средний RPE ${stats.avgRpe} — кардио перегружает: снизить интенсивность/минуты.` };
+    return {
+      action: 'reduce',
+      reason: `Средний RPE ${stats.avgRpe} — кардио перегружает: снизить интенсивность/минуты.`,
+    };
   }
   // Интервалы проверяем ДО процента плана: недобранные подходы сами уменьшают
   // минуты, и «добавьте Zone 2» было бы советом добавлять объём атлету, который
@@ -512,7 +641,10 @@ export function computeCardioAdvice(
     };
   }
   if (ratio < 0.6) {
-    return { action: 'increase', reason: `Выполнено ${Math.round(ratio * 100)}% плана — добавьте недостающие сессии Zone 2.` };
+    return {
+      action: 'increase',
+      reason: `Выполнено ${Math.round(ratio * 100)}% плана — добавьте недостающие сессии Zone 2.`,
+    };
   }
   return { action: 'keep', reason: 'Нагрузка соответствует плану — продолжайте.' };
 }
@@ -527,11 +659,16 @@ export interface CardioWeekFact extends CardioAdherence {
 }
 
 /** Факт недели цикла: план/выполнено/минуты/ккал/км (0 если не записывались). */
-export function cardioWeekFact(cycle: CardioCycle, week: number, log: CardioLogEntry[], referenceIso?: string): CardioWeekFact {
+export function cardioWeekFact(
+  cycle: CardioCycle,
+  week: number,
+  log: CardioLogEntry[],
+  referenceIso?: string,
+): CardioWeekFact {
   const a = cardioWeekAdherence(cycle, week, log, referenceIso);
   const start = weekStartIso(week, referenceIso);
   const end = weekStartIso(week + 1, referenceIso);
-  const done = log.filter(e => e.completed && e.date >= start && e.date < end);
+  const done = log.filter((e) => e.completed && e.date >= start && e.date < end);
   const factKcal = done.reduce((s, e) => s + (e.calories ?? 0), 0);
   const factKm = Math.round(done.reduce((s, e) => s + (e.distanceKm ?? 0), 0) * 10) / 10;
   return { ...a, factKcal, factKm };
@@ -546,8 +683,15 @@ export interface CardioCycleCompliance {
 }
 
 /** Сводная compliance по неделям цикла (диапазон задаёт вызывающий код). */
-export function cardioCycleCompliance(cycle: CardioCycle, log: CardioLogEntry[], weekFilter?: (w: number) => boolean, referenceIso?: string): CardioCycleCompliance {
-  const weeks = cycle.weeks.filter(w => !weekFilter || weekFilter(w.week)).map(w => cardioWeekFact(cycle, w.week, log, referenceIso));
+export function cardioCycleCompliance(
+  cycle: CardioCycle,
+  log: CardioLogEntry[],
+  weekFilter?: (w: number) => boolean,
+  referenceIso?: string,
+): CardioCycleCompliance {
+  const weeks = cycle.weeks
+    .filter((w) => !weekFilter || weekFilter(w.week))
+    .map((w) => cardioWeekFact(cycle, w.week, log, referenceIso));
   const plannedMinutes = weeks.reduce((s, w) => s + w.plannedMinutes, 0);
   const doneMinutes = weeks.reduce((s, w) => s + w.doneMinutes, 0);
   const plannedSessions = weeks.reduce((s, w) => s + w.plannedSessions, 0);
@@ -572,11 +716,11 @@ export interface CardioDayFact {
 
 /** Факт дня из кардио-журнала (выполненные сессии за дату). */
 export function cardioDayFact(log: CardioLogEntry[], dateIso: string): CardioDayFact {
-  const done = log.filter(e => e.completed && e.date === dateIso);
+  const done = log.filter((e) => e.completed && e.date === dateIso);
   const minutes = done.reduce((s, e) => s + e.durationMin, 0);
   const kcal = done.reduce((s, e) => s + (e.calories ?? 0), 0);
   const km = Math.round(done.reduce((s, e) => s + (e.distanceKm ?? 0), 0) * 10) / 10;
-  const rpes = done.filter(e => typeof e.rpe === 'number' && e.rpe > 0);
+  const rpes = done.filter((e) => typeof e.rpe === 'number' && e.rpe > 0);
   return {
     done,
     minutes,
@@ -615,7 +759,7 @@ export function cardioDayLoad(
   // та же, что в ACWR и монотонности: «Нагрузка дня» больше не вдвое
   // расходится с ACWR из-за дефолта 5 и другой формулы.
   const cardioLoad = fact.done.reduce((s, e) => s + cardioEntryLoad(e.durationMin, e.rpe), 0);
-  const strength = srpe.filter(s => s.date === dateIso);
+  const strength = srpe.filter((s) => s.date === dateIso);
   const strengthLoad = strength.reduce((s, x) => s + x.sRPE * x.durationMin, 0);
   return {
     planned,
@@ -662,12 +806,12 @@ export function cardioHrCompliance(
 ): CardioHrComplianceResult {
   const days = Math.max(1, Math.round(opts.days ?? 28));
   const from = dateDaysAgo(days, opts.referenceIso);
-  const rows = log.filter(e => e.completed && typeof e.avgHr === 'number' && e.avgHr > 0 && e.date >= from);
+  const rows = log.filter((e) => e.completed && typeof e.avgHr === 'number' && e.avgHr > 0 && e.date >= from);
   const checks: CardioHrCheck[] = [];
   for (const e of rows) {
     const week = cardioWeekForDate(cycle, e.date, cycle.startDate);
     if (!week) continue;
-    const plan = week.sessions.find(s => s.type === e.type) ?? week.sessions[0];
+    const plan = week.sessions.find((s) => s.type === e.type) ?? week.sessions[0];
     const t = plan?.targetHr;
     if (!t || t.min == null || t.max == null) continue;
     const hr = e.avgHr as number;
@@ -683,9 +827,11 @@ export function cardioHrCompliance(
     });
   }
   if (checks.length === 0) return { checks, inZonePct: null, avgDelta: null, advice: null };
-  const inZone = checks.filter(c => c.inZone).length;
+  const inZone = checks.filter((c) => c.inZone).length;
   const inZonePct = Math.round((inZone / checks.length) * 100);
-  const avgDelta = Math.round(checks.reduce((s, c) => s + (c.avgHr - ((c.targetMin ?? 0) + (c.targetMax ?? 0)) / 2), 0) / checks.length);
+  const avgDelta = Math.round(
+    checks.reduce((s, c) => s + (c.avgHr - ((c.targetMin ?? 0) + (c.targetMax ?? 0)) / 2), 0) / checks.length,
+  );
   let advice: string;
   if (inZonePct >= 70) {
     advice = `Попадание в пульс-зону ${inZonePct}% (${ruCount(checks.length, RU_SESSIONS)}) — точность хорошая, среднее отклонение ${avgDelta > 0 ? '+' : ''}${avgDelta} уд.`;
@@ -725,16 +871,20 @@ export function saveCardioWellness(entry: CardioWellness): void {
   try {
     const arr = JSON.parse(localStorage.getItem(key) ?? '[]');
     const list: CardioWellness[] = Array.isArray(arr) ? arr : [];
-    const next = [entry, ...list.filter(x => x.date !== entry.date)].slice(0, 90);
+    const next = [entry, ...list.filter((x) => x.date !== entry.date)].slice(0, 90);
     localStorage.setItem(key, JSON.stringify(next));
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 export function loadCardioWellness(): CardioWellness[] {
   try {
     const v = JSON.parse(localStorage.getItem('he_cardio_wellness') ?? '[]');
     return Array.isArray(v) ? v : [];
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }
 
 /** Транзакционный импорт: все записи за один localStorage write (атомарно).
@@ -743,9 +893,9 @@ export function loadCardioWellness(): CardioWellness[] {
  *  (парсеры уже дают sport, но UI-панель собирала запись руками и теряла его,
  *  а `saveCardioLogEntry` source не ставит → чипы «Импорт»/дисциплина были мертвы).
  */
-export function importCardioEntries(entries: CardioLogEntry[]): CardioLogEntry[] {
+function buildImportedCardioEntries(entries: CardioLogEntry[]): CardioLogEntry[] {
   const existing = loadCardioLog();
-  const seen = new Set(existing.map(e => `${e.date}|${e.type}|${e.durationMin}|${e.distanceKm ?? ''}`));
+  const seen = new Set(existing.map((e) => `${e.date}|${e.type}|${e.durationMin}|${e.distanceKm ?? ''}`));
   const stamp = toLocalIso(new Date());
   const toAdd: CardioLogEntry[] = [];
   for (const raw of Array.isArray(entries) ? entries : []) {
@@ -767,8 +917,20 @@ export function importCardioEntries(entries: CardioLogEntry[]): CardioLogEntry[]
       toAdd.push(e);
     }
   }
-  const merged = [...toAdd, ...existing].slice(0, CARDIO_LOG_CAP).sort((a, b) => (a.date < b.date ? 1 : -1));
-  try { localStorage.setItem(CARDIO_LOG_KEY, JSON.stringify(merged)); } catch { /* ignore */ }
+  return [...toAdd, ...existing].slice(0, CARDIO_LOG_CAP).sort((a, b) => (a.date < b.date ? 1 : -1));
+}
+
+/** Честный импорт: null при quota (старый журнал цел). */
+export function importCardioEntriesChecked(entries: CardioLogEntry[]): CardioLogEntry[] | null {
+  const merged = buildImportedCardioEntries(entries);
+  if (!persistCardioLog(merged)) return null;
+  notifyLogChanged();
+  return merged;
+}
+
+export function importCardioEntries(entries: CardioLogEntry[]): CardioLogEntry[] {
+  const merged = buildImportedCardioEntries(entries);
+  persistCardioLog(merged);
   notifyLogChanged();
   return merged;
 }
@@ -777,8 +939,12 @@ export function importCardioEntries(entries: CardioLogEntry[]): CardioLogEntry[]
  *  P1-аудит: было `new Date().toISOString().slice(0,10)` — UTC-сдвиг давал
  *  «вчера» при UTC+X после 20:00 (и «завтра» при UTC−X вечером).
  *  Канон проекта — todayLocalIso из cardio-date-utils. */
-export function cardioLogStatsCutoff(log: CardioLogEntry[], days: number, referenceIso?: string): ReturnType<typeof cardioLogStats> {
+export function cardioLogStatsCutoff(
+  log: CardioLogEntry[],
+  days: number,
+  referenceIso?: string,
+): ReturnType<typeof cardioLogStats> {
   const ref = referenceIso ?? todayLocalIso();
-  const filtered = log.filter(e => e.date <= ref);
+  const filtered = log.filter((e) => e.date <= ref);
   return cardioLogStats(filtered, days, referenceIso);
 }

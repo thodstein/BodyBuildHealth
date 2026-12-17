@@ -388,7 +388,7 @@ describe('CoachAssignmentsCard: честная запись', () => {
     const onAudit = vi.fn();
     const { container } = render(<CoachAssignmentsCard athletes={athletes} activeAthleteId="a1" onAudit={onAudit} />);
     fireEvent.click(container.querySelector('[data-tab="labs"]') as HTMLElement);
-    const marker = container.querySelector('[data-coach="assign-lab-marker"] input') as HTMLElement;
+    const marker = container.querySelector('[data-coach="assign-lab-marker"]') as HTMLElement;
 
     const { spy } = installThrowingStorage((key) => key === COACH_LAB_ORDERS_KEY);
     try {
@@ -448,7 +448,7 @@ describe('CoachAssignmentsCard: честная запись', () => {
     const onAudit = vi.fn();
     const { container } = render(<CoachAssignmentsCard athletes={athletes} activeAthleteId="a1" onAudit={onAudit} />);
     fireEvent.click(container.querySelector('[data-coach="assign-issue"]') as HTMLElement);
-    const picks = Array.from(container.querySelectorAll('[data-coach="assign-pick"] input')) as HTMLElement[];
+    const picks = Array.from(container.querySelectorAll('[data-coach="assign-pick"]')) as HTMLElement[];
     fireEvent.click(picks[1]); // Пётр
     const { spy } = installThrowingStorage((key) => key === toPhysicalKey(to, ACTIVE_PLAN));
     try {
