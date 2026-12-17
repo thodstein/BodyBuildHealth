@@ -692,6 +692,31 @@ describe('HTML/XSS', () => {
     expect(html).toContain('6×110кг');
   });
 
+  it('PL с отсутствующим sourceCycleId и customWeeks: CSV/HTML/PDF берут customWeeks, а не пустоту', () => {
+    const program = createBlank('pl');
+    program.meta.id = 'pl-stale-cycle';
+    program.pl!.sourceCycleId = 'no-such-cycle';
+    program.pl!.customWeeks = [
+      {
+        week: 1,
+        phase: 'accumulation',
+        deload: false,
+        days: [
+          {
+            name: 'День A',
+            exercises: [{ name: 'Присед', lift: 'squat', sets: [{ pct: 0.75, reps: 5, sets: 3, rir: 2 }] }],
+          },
+        ],
+      },
+    ];
+
+    expect(buildProgramCsv(program)).toContain('Присед');
+    expect(buildProgramPrintHtmlFile(program)).toContain('Присед');
+    const pdf = buildPrintedProgramHtml(program);
+    expect(pdf).toContain('Неделя 1');
+    expect(pdf).toContain('Присед');
+  });
+
   it('HTML печатает заметки тренера: экранирует теги и сохраняет перенос строки', () => {
     const program = bbProgram();
     program.meta.notes = 'Первая строка\n<b>вторая</b> & "кавычки"';

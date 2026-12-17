@@ -961,7 +961,10 @@ function cellText(value: unknown): string {
   // Неконечное число не должно становиться пустой ячейкой: отдаём «Infinity»/«NaN»
   // текстом, чтобы readNumber пометил строку ошибкой, а не потерял значение.
   if (typeof value === 'number') return String(value);
-  if (typeof value === 'boolean') return value ? 'да' : '';
+  // Excel-логическое FALSE — это явное «нет» (tri-state колонки «Делод применён»/
+  // «Тапер применён»/«Свой вес»/«Разминочный активатор»), а не пустая ячейка:
+  // раньше false превращался в '' и терялся как «не задано».
+  if (typeof value === 'boolean') return value ? 'да' : 'нет';
   if (value instanceof Date) return value.toISOString();
   return String(value);
 }

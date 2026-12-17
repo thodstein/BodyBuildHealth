@@ -354,7 +354,28 @@
   - `onDirection` визарда выставляет `defaultGoal`; ARM-скелет раскладывает дни недели `si % 7`; из ARM-превью
     убрано упоминание несуществующего `armMetadata`.
 
-## 8. Что осталось (бэклог)
+## 8. Седьмая волна: баг-фикс после повторного аудита (2026-12-17)
+
+- **ICS: цикл по кругу + фаза недели.** `ManualExport.addLmsWeeks` передавал `weekNumber` прямо в
+  `lmsCycleToSchedule`, который клампит недели сверх длины цикла на последнюю (часто делод) — в ICS гибрида с
+  `weeksOverride` > длины цикла недели 5+ повторяли последнюю/делод-неделю. Теперь `cycleWeek =
+  ((weekNumber-1) % cycleWeeks)+1` (длина — `expandCycleWeeks`), а фаза/делод недели считается по фактической
+  неделе цикла (`lmsIcsWeekPhase`: `sourcePhases`/`phases`/`deloadWeeks`/`period`) вместо общего `period`.
+- **ICS/CSV/HTML/PDF: «протухший» `sourceCycleId`.** Если у PL-программы `sourceCycleId` указывает на
+  отсутствующий в каталоге цикл, но есть `customWeeks` — экспорт больше не отдаёт пустоту: ICS/CSV/HTML/PDF
+  берут `customWeeks` (в `manual-export-pro.engine` `tableWeeks`/`customPlWeeks` и в `buildPrintedProgramHtml`
+  проверяется наличие цикла).
+- **XLSX: логическое `FALSE` в tri-state колонках.** `cellText(false)` возвращал `''`, и Excel-ячейка FALSE в
+  «Делод применён»/«Тапер применён»/«Свой вес»/«Разминочный активатор» терялась как «не задано». Теперь
+  `false → 'нет'` (`true → 'да'`), tri-state читается корректно.
+- **ПЛ-авто-заполнение: ближайшая длина цикла.** `pickPlCycleForAutoFill` среди циклов того же уровня и точного
+  числа дней выбирает ближайший по неделям к запрошенному (шаблон/визард обещают N недель; порядок `rankCycles`
+  сохраняется при равенстве; `weeks ≤ 1` — дефолт `createBlank` — не считается пожеланием).
+- **Тесты:** `manual-export-ics.test.ts` (+3: гибрид-обёртка цикла, deload-фаза, stale-cycle fallback),
+  `manual-import.test.ts` (+XLSX boolean FALSE/TRUE), `manual-export-apk.test.ts` (+stale-cycle CSV/HTML/PDF),
+  `manual-bb-content-parity.test.ts` (+ближайшая длина цикла).
+
+## 9. Что осталось (бэклог)
 
 - **Закрыто волной 5:** `touch-reorder-a11y.test.tsx` (раскрытие/фокус следуют за перемещённой неделей после
   клавиатурной перестановки), DUP-оверлей в редакторе (карточка «🧬 DUP», режимы `heavy_light`/
@@ -381,7 +402,7 @@
 - **PDF-печать PL LMS:** фазы берутся из `sourcePhases`/`phases`/`deloadWeeks`/`period` — как в HTML-экспорте, без
   отдельных per-muscle сводок.
 
-## 9. Как проверять
+## 10. Как проверять
 
 ```
 node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run <файлы> \
@@ -402,6 +423,10 @@ npm run type-check   # сейчас в дереве только чужая ош
 - web Playwright (412×915, dev server, 2026-12-17): главная → Тренинг → Планировщик → Ручной открывается за 0.8 с;
   `.manual-sticky-top` `top 86→86` при `scrollTop 0→248`; «новый ПЛ» → редактор: `.editor-compactbar` `top 304`
   под шапкой, `scrollHeight 1443 > 841`; `pageerror` — 0;
+- седьмая волна (баг-фикс после повторного аудита): целевой vitest **146 файлов / 1622 теста — `EXIT=0`**;
+  `prettier --check` — чисто; `verify:apk-design` — OK; `git diff --check` — чисто; scoped `tsc --noEmit` по
+  изменённым файлам и их импортам — exit 0 (полный `type-check` на момент отчёта не завершался из-за нехватки
+  памяти при параллельных `vite build`/vitest других сессий);
 - шестая волна (23 шаблона, ПЛ/ARM-превью, полнота PDF, `taperApplied`, DUP hybrid, с добором по review): целевой
   vitest **146 файлов / 1616 тестов — `EXIT=0`**; `npm run type-check` — exit 0; `prettier --check` — чисто;
   `verify:apk-design` — OK; `git diff --check` — чисто;

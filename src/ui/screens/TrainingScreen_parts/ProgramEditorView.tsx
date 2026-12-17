@@ -820,8 +820,11 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
       }
     }
   } else if (program.pl) {
-    // P4-4: PL в PDF — customWeeks (таблицы) или LMS-расписание
-    if (program.pl.sourceCycleId == null && program.pl.customWeeks) {
+    // P4-4: PL в PDF — customWeeks (таблицы) или LMS-расписание.
+    // Если sourceCycleId «протух» (цикла больше нет в каталоге), но есть customWeeks —
+    // печатаем их, а не пустой заголовок LMS-цикла.
+    const plLmsCycle = program.pl.sourceCycleId ? getReferencedCycle(program) : null;
+    if ((!program.pl.sourceCycleId || !plLmsCycle) && program.pl.customWeeks?.length) {
       // Свой PL-цикл — таблицы как BB
       for (const w of program.pl.customWeeks) {
         html.push(
@@ -848,7 +851,7 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
     } else {
       // LMS-цикл: печатаем ВСЕ недели цикла. Раньше plLmsScheduleDays брал только
       // activeWeek ?? 1 — 12-недельный цикл в PDF был одной неделей без номера.
-      const cycle = getReferencedCycle(program);
+      const cycle = plLmsCycle ?? undefined;
       const cycleId = program.pl.sourceCycleId;
       const dowBySession: Record<number, number> = {};
       for (const s of program.pl.schedule ?? []) dowBySession[s.sessionIdx] = s.dayOfWeek;

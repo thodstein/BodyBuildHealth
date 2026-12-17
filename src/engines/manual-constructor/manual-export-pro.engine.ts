@@ -226,13 +226,18 @@ function tableWeeks(program: UserProgram): UserWeek[] {
   }
   const weeks = programWeeks(program);
   if (weeks.length > 0) return weeks;
-  if (program.pl?.sourceCycleId) return lmsWeeksAsUserWeeks(program);
+  if (program.pl?.sourceCycleId) {
+    const lms = lmsWeeksAsUserWeeks(program);
+    if (lms.length > 0) return lms;
+  }
   return [];
 }
 
-/** Custom-ПЛ недели для fallback-веток CSV/XLSX/HTML: только когда нет LMS-ссылки. */
+/** Custom-ПЛ недели для fallback-веток CSV/XLSX/HTML: когда нет рабочей LMS-ссылки
+ *  (sourceCycleId пуст или цикл не найден в каталоге — тогда customWeeks остаются
+ *  единственным содержимым программы). */
 function customPlWeeks(program: UserProgram): PLWeek[] {
-  if (program.pl?.sourceCycleId) return [];
+  if (program.pl?.sourceCycleId && getReferencedCycle(program)) return [];
   return program.pl?.customWeeks ?? [];
 }
 

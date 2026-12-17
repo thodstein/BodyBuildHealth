@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { buildProgramIcs } from '../ManualExport';
 import { createBlank } from '../../../../engines/user-program/program-store';
 import { getCycleById } from '../../../../data/lms-cycles/lms-cycle-index';
+import { expandCycleWeeks } from '../../../../engines/lms/lms-to-pl';
+import { getStrengthLmsCycles } from '../manual-library-sources';
 import type { UserProgram } from '../../../../engines/user-program/user-program.types';
 
 /** Развернуть RFC5545-складывание (CRLF + пробел) обратно в логическую строку. */
@@ -385,6 +387,74 @@ describe('ManualExport ICS', () => {
     expect(bbDates).toContain(5);
     expect(bbDates).toEqual(expect.arrayContaining([13, 14, 15, 16, 17, 18]));
     expect([...plW1, ...plW2].some((date) => bbDates.includes(date))).toBe(false);
+  });
+
+  it('гибрид: недели сверх длины цикла повторяют цикл по кругу, а не последнюю/делод-неделю', () => {
+    const cycle = getStrengthLmsCycles().find((c) => {
+      const len = expandCycleWeeks(c).length || c.meta.weeks;
+      return len === 4 && c.meta.sessionsPerWeek >= 2;
+    });
+    expect(cycle, 'нужен 4-недельный силовой цикл').toBeTruthy();
+    const cycleLen = expandCycleWeeks(cycle!).length || cycle!.meta.weeks;
+    const program = createBlank('hybrid');
+    program.meta.id = 'hybrid-cycle-wrap';
+    program.hybrid!.bbWeeks = [];
+    program.hybrid!.weeksOverride = 12;
+    program.hybrid!.plRef = { sourceCycleId: cycle!.meta.id, sessionIndices: [0, 1] };
+
+    const ics = buildProgramIcs(program, '2026-01-05');
+    const evs = events(ics);
+    const descOf = (week: number) => {
+      const chunk = evs.find((e) => e.includes(`-pl-w${week}-d0@`)) ?? '';
+      return chunk.split('\r\n').find((l) => l.startsWith('DESCRIPTION:')) ?? '';
+    };
+    expect(evs.length).toBe(12 * cycle!.meta.sessionsPerWeek);
+    expect(descOf(1)).toBeTruthy();
+    // Неделя 5 = неделя 1 цикла (при длине 4), а не клон последней/делод-недели.
+    expect(descOf(1 + cycleLen)).toBe(descOf(1));
+    expect(descOf(1 + 2 * cycleLen)).toBe(descOf(1));
+    expect(descOf(2 + cycleLen)).toBe(descOf(2));
+  });
+
+  it('PL LMS: делод-неделя цикла помечается фазой deload в ICS (а не общим period)', () => {
+    const cycle = getStrengthLmsCycles().find((c) => (c.meta.deloadWeeks?.length ?? 0) > 0);
+    expect(cycle, 'нужен силовой цикл с deloadWeeks').toBeTruthy();
+    const deloadWeek = cycle!.meta.deloadWeeks![0];
+    expect(deloadWeek).toBeLessThanOrEqual(cycle!.meta.weeks);
+    const program = createBlank('pl');
+    program.meta.id = 'pl-deload-phase';
+    program.pl!.sourceCycleId = cycle!.meta.id;
+
+    const ics = buildProgramIcs(program, '2026-01-05');
+    const evs = events(ics);
+    const chunk = evs.find((e) => e.includes(`-w${deloadWeek}-d0@`)) ?? '';
+    expect(chunk).toBeTruthy();
+    const desc = chunk.split('\r\n').find((l) => l.startsWith('DESCRIPTION:')) ?? '';
+    expect(desc).toContain('Фаза: deload');
+  });
+
+  it('PL с отсутствующим sourceCycleId и customWeeks: ICS берёт customWeeks, а не пустоту', () => {
+    const program = createBlank('pl');
+    program.meta.id = 'pl-stale-cycle';
+    program.pl!.sourceCycleId = 'no-such-cycle';
+    program.pl!.customWeeks = [
+      {
+        week: 1,
+        phase: 'accumulation',
+        deload: false,
+        days: [
+          {
+            name: 'День A',
+            exercises: [{ name: 'Присед', lift: 'squat', sets: [{ pct: 0.75, reps: 5, sets: 3, rir: 2 }] }],
+          },
+        ],
+      },
+    ];
+
+    const ics = buildProgramIcs(program, '2026-01-05');
+
+    expect(events(ics).length).toBe(1);
+    expect(unfoldIcs(ics)).toContain('Присед');
   });
 
   it('не оставляет сырой CR внутри свойств', () => {

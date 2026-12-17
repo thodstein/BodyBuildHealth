@@ -420,6 +420,20 @@ describe('(в) ПЛ-шаблоны используют только powerliftin
       expect(adv.patch.meta.weeks).toBe(adv.cycle!.meta.weeks);
     }
   });
+
+  it('pickPlCycleForAutoFill предпочитает ближайшую длину цикла среди того же уровня/дней', () => {
+    for (const weeks of [4, 12]) {
+      const chosen = pickPlCycleForAutoFill({ goal: 'powerlifting', level: 'intermediate', days: 4, weeks })!;
+      expect(chosen).toBeTruthy();
+      expect(chosen.meta.sessionsPerWeek).toBe(4);
+      expect(chosen.meta.direction).toBe('powerlifting');
+      const pool = getStrengthLmsCycles().filter(
+        (c) => c.meta.sessionsPerWeek === 4 && c.meta.level === chosen.meta.level,
+      );
+      const minDiff = Math.min(...pool.map((c) => Math.abs((c.meta.weeks || 0) - weeks)));
+      expect(Math.abs((chosen.meta.weeks || 0) - weeks), `weeks=${weeks}: выбрана не ближайшая длина`).toBe(minDiff);
+    }
+  });
 });
 
 describe('(в2) Hybrid: быстрые шаблоны валидны, авто-заполнение использует hybridDaySplit', () => {

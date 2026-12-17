@@ -100,7 +100,7 @@ export function pickStrengthLmsCycle(
   if (pool.length === 0) pool = exactDays;
   if (pool.length === 0) pool = sameLevel(cycles);
   if (pool.length === 0) pool = cycles;
-  if (preferredWeeks && preferredWeeks > 0) {
+  if (preferredWeeks && preferredWeeks > 1) {
     const diff = (c: SRCycleTemplate) => Math.abs((c.meta.weeks || 0) - preferredWeeks);
     return [...pool].sort((a, b) => diff(a) - diff(b))[0];
   }
@@ -140,7 +140,29 @@ export function pickPlCycleForAutoFill(params: PickPlCycleParams): SRCycleTempla
     });
     const plRanked = ranked.filter((r) => plIds.has(r.cycle.meta.id));
     const exactDays = plRanked.filter((r) => r.cycle.meta.sessionsPerWeek === sessCount);
-    const top = (exactDays[0] ?? plRanked[0])?.cycle;
+    const pool = exactDays.length ? exactDays : plRanked;
+    let top = pool[0]?.cycle;
+    // Длина цикла: среди того же уровня (как у лучшего по rankCycles) предпочитаем
+    // ближайшую к запрошенной (шаблон/визард обещают N недель); при равенстве
+    // сохраняется порядок rankCycles.
+    // weeks=1 — дефолт createBlank, а не пожелание пользователя: не переопределяем
+    // порядок rankCycles по нему.
+    if (top && weeks && weeks > 1 && pool.length > 1) {
+      const topLevel = top.meta.level;
+      const sameLevel = pool.filter((r) => r.cycle.meta.level === topLevel);
+      if (sameLevel.length > 1) {
+        let best = sameLevel[0];
+        let bestDiff = Math.abs((best.cycle.meta.weeks || 0) - weeks);
+        for (let i = 1; i < sameLevel.length; i += 1) {
+          const diff = Math.abs((sameLevel[i].cycle.meta.weeks || 0) - weeks);
+          if (diff < bestDiff) {
+            best = sameLevel[i];
+            bestDiff = diff;
+          }
+        }
+        top = best.cycle;
+      }
+    }
     if (top) return top;
   } catch {
     /* fallback ниже */

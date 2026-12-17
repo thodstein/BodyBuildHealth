@@ -1839,6 +1839,24 @@ describe('краевые случаи импорта: имена, %1RM, неде
     }
   });
 
+  it('XLSX: логические TRUE/FALSE в tri-state колонках читаются как да/нет (не теряются)', () => {
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ['Неделя', 'День', 'Упражнение', 'Сеты', 'Повт', 'Делод применён', 'Тапер применён'],
+      [1, 'День 1', 'Жим лёжа', 1, 8, false, true],
+    ]);
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, sheet, 'Программа');
+    const bytes = XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+
+    const result = parseProgramXlsx(bytes);
+
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+    const week = result.program.bb!.weeks[0];
+    expect(week.deloadApplied).toBe(false);
+    expect(week.taperApplied).toBe(true);
+  });
+
   it('«accumulation (deload)» — фаза accumulation с флагом deload', () => {
     const result = parseProgramCsv([HEADER, csvRow({ phase: 'accumulation (deload)' })].join('\n'));
 

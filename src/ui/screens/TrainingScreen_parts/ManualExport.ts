@@ -3,7 +3,8 @@
  */
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
 import { getReferencedCycle } from '../../../engines/user-program/program-store';
-import { lmsCycleToSchedule } from '../../../engines/lms/lms-to-pl';
+import { expandCycleWeeks, lmsCycleToSchedule } from '../../../engines/lms/lms-to-pl';
+import type { SRCycleTemplate } from '../../../data/lms-cycles/lms-types';
 import {
   hybridPlDowBySession,
   hybridPlEmbeddedInBbWeeks,
@@ -89,6 +90,17 @@ function mondayOnOrAfter(date: Date): Date {
   d.setDate(d.getDate() + diff);
   d.setHours(9, 0, 0, 0);
   return d;
+}
+
+/** Фаза/делод недели LMS-цикла для ICS (та же логика, что в CSV/HTML/PDF). */
+function lmsIcsWeekPhase(cycle: SRCycleTemplate, weekNumber: number): { phase: string; deload: boolean } {
+  const blocks = cycle.meta.sourcePhases?.length ? cycle.meta.sourcePhases : cycle.meta.phases;
+  const block = blocks?.find((b) => weekNumber >= b.weekStart && weekNumber <= b.weekEnd);
+  const inDeload = cycle.meta.deloadWeeks?.includes(weekNumber) === true;
+  if (block?.phase === 'deload' || inDeload) return { phase: 'deload', deload: true };
+  if (block?.phase === 'peak' || cycle.meta.period === 'peak') return { phase: 'peaking', deload: false };
+  if (block?.phase === 'build') return { phase: 'intensification', deload: false };
+  return { phase: 'accumulation', deload: false };
 }
 
 /**
@@ -185,9 +197,14 @@ export function buildProgramIcs(
     phaseLabel: string,
     uidPrefix = '',
   ) => {
+    const cycle = getCycleById(cycleId);
+    // Недели сверх длины цикла повторяют цикл по кругу (1..N), а не клонятся в
+    // последнюю/делод-неделю: lmsCycleToSchedule сам клампит номер недели.
+    const cycleWeeks = cycle ? Math.max(1, expandCycleWeeks(cycle).length || cycle.meta.weeks || 1) : 1;
     for (let weekNumber = 1; weekNumber <= totalWeeks; weekNumber++) {
+      const cycleWeek = ((weekNumber - 1) % cycleWeeks) + 1;
       const dow = typeof dowBySession === 'function' ? dowBySession(weekNumber) : dowBySession;
-      const days = lmsCycleToSchedule(cycleId, workMax, dow, weekNumber);
+      const days = lmsCycleToSchedule(cycleId, workMax, dow, cycleWeek);
       if (days.length === 0) break;
       const sessions = days.map((day, di) => ({
         name: day.dowLabel ? `${day.label} (${day.dowLabel})` : day.label,
@@ -205,7 +222,9 @@ export function buildProgramIcs(
           ),
         })),
       }));
-      addWeek(weekNumber, sessions as any, phaseLabel, uidPrefix);
+      // Фаза/делод — по фактической неделе цикла (cycleWeek), а не общим периодом.
+      const ph = cycle ? lmsIcsWeekPhase(cycle, cycleWeek) : { phase: phaseLabel, deload: false };
+      addWeek(weekNumber, sessions as any, ph.deload ? 'deload' : ph.phase, uidPrefix);
     }
   };
 
@@ -213,7 +232,7 @@ export function buildProgramIcs(
     for (const w of program.bb.weeks) {
       addWeek(w.week, w.sessions as any, w.phase);
     }
-  } else if (program.pl?.sourceCycleId) {
+  } else if (program.pl?.sourceCycleId && getReferencedCycle(program)) {
     // ПЛ-ссылка на LMS-цикл: недели берём из самого цикла, а не из пустого оверлея —
     // иначе в календарь уезжала одна неделя стартера с тремя пустыми упражнениями.
     const cycleId = program.pl.sourceCycleId;
