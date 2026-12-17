@@ -161,7 +161,12 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
         para: (input.paraClass as never) ?? 'none',
         strapExpected: input.strapExpected,
       });
-      wafLine = `WAF ${card.ageGroup} · кат. ${card.weightClass.label} кг · зачётов: ${card.entriesCount} (${card.arms.join('+')}) · ${card.weighInNote}`;
+      const wafParts = [
+        `WAF ${card.ageGroup} · кат. ${card.weightClass.label} кг · зачётов: ${card.entriesCount} (${card.arms.join('+')}) · ${card.weighInNote}`,
+      ];
+      if (card.eligibilityNote) wafParts.push(card.eligibilityNote);
+      if (card.approxNote) wafParts.push(card.approxNote);
+      wafLine = wafParts.join(' · ');
       rationale.push(wafLine);
       if (!card.weightClass.fits) warnings.push(`WAF: перевес ${Math.abs(card.weightClass.deltaKg).toFixed(1)} кг — см. весогонку.`);
       else if (card.weightClass.label !== 'Open' && card.weightClass.deltaKg < 1)
@@ -560,7 +565,7 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
 // ── Структурированная PRO-сводка для тренера (JSON-экспорт, печать, UI) ──
 
 export interface ArmProSummary {
-  waf: { ageGroup: string; weightClass: string; entries: number; weighInNote: string } | null;
+  waf: { ageGroup: string; weightClass: string; entries: number; weighInNote: string; eligibilityNote?: string | null; simplified?: boolean; approxNote?: string | null } | null;
   bilateral: { asymmetryPct: number; weakArm: string; weakSets: number; strongSets: number } | null;
   cut: { weeksOut: number; phase: string; status: string; note: string } | null;
   supermatch: { rounds: number; tutSec: number } | null;
@@ -602,7 +607,7 @@ export function buildArmProSummary(input: ArmBuilderInput): ArmProSummary {
         para: (input.paraClass as never) ?? 'none',
         strapExpected: input.strapExpected,
       });
-      out.waf = { ageGroup: card.ageGroup, weightClass: card.weightClass.label, entries: card.entriesCount, weighInNote: card.weighInNote };
+      out.waf = { ageGroup: card.ageGroup, weightClass: card.weightClass.label, entries: card.entriesCount, weighInNote: card.weighInNote, eligibilityNote: card.eligibilityNote ?? null, simplified: !!card.simplified, approxNote: card.approxNote ?? null };
     }
   } catch { /* опционально */ }
   try {

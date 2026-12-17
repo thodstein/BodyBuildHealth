@@ -289,6 +289,102 @@
   Adherence, вне плана) и `set-feedback` (per-exercise подсказки behind→missed→ahead,
   до 4 строк + summary) + тест `arm-plan-fact-ui-2026-12.test.tsx`.
 
+**Волна 6 — финальное доведение «топ-планировщика»** (в этом запросе коммит не
+запрашивался; изменения лежат в рабочем дереве, см. §17 аудита):
+- **Конструктор** (`ArmAutoConstructor.tsx`):
+  - «🔄 Пересчитать остаток по факту» (`data-arm="replan-from-fact"`) →
+    `replanArmMesoFromFact(viewPlan, diaryFacts, { fromWeek: weekSel > 1 ? weekSel : undefined })`
+    (при неделе 1 — календарная заморозка движка); `replanPlan`/`replanResult`
+    как overlay над `builtPlan`, `replanNonce` в сигнатуре persist (повторный
+    пересчёт пишется в хранилище; сброс overlay возвращает базу/правки),
+    сброс при сборке/варианте/сбросе правок/инъекции хаба; блок
+    `data-arm="replan-result"` (`armReplanLines`, честное «Изменений нет»);
+    «Добить худшую точку» считается от `replanPlan ?? builtPlan` и не теряет
+    активный overlay.
+  - Undo/redo правок: 20 снимков, `edit-undo`/`edit-redo` (disabled/aria),
+    redo очищается при новой правке, сброс стеков при сборке; все мутации
+    `armEdits` идут через общий wrapper.
+  - Замена упражнений: фолбэк при <2 кандидатах в substitutionGroup (паттерн/
+    мышца/`ARM_SWAP_FALLBACK_GROUPS`, предпочтение оборудованию, self исключён),
+    метаданные `name · equipment · difficulty`, поиск `swapQuery` (имя/оборудование/
+    сложность), строка `swap-meta`; `EditorPopupSelect` для legacy-тестов
+    сохраняет простое имя в одной группе.
+  - JSON-бэкап плана: `data-arm="export-json"` («🗄 JSON плана»), payload
+    `{ version: 1, exportedAt, plan }` (один `inputSnapshot` внутри `plan`,
+    цепочка `previousPlan` вырезана), гейт `exportBlocked` +
+    `assertArmPlanExportable`, `saveTextFileApk(..., 'application/json')` +
+    `shareOutcomeLabel`/`flashExportError`.
+  - Оверлей армлифтинга на шаге «Год»: read-only блок
+    `data-arm="armlift-annual-overlay"` (spec-недели `focus`/«спец», покрытие
+    ВСЕМИ пересекающимися блоками — full/partial/none, подсказка «учесть как
+    ориентир / перенести вручную»), перечитывается на рендере при `step === 'year'`
+    (отзыв согласия скрывает без смены шага; сам loader consent-гейт).
+  - Карточка качества плана `plan-score`: `scoreArmPlan(viewPlan)` →
+    «Качество плана: N/100 · band», top-3 summary, пометка «практика/эвристика,
+    не медицинская норма».
+  - WAF start-card: вывод `eligibilityNote` (`data-arm="waf-eligibility-note"`) и
+    `approxNote` (`data-arm="waf-approx-note"`) для Para/70+.
+- **Хаб диагностики** (`ArmDiagnosticsHub.tsx`):
+  - Карточка `data-arm="hub-next-actions"` — top-5 действий `armDiagNextActions`
+    (severity → AdBanner, `armDiagNextActionsSummary`, переход по `targetTab`
+    только для валидных вкладок `TAB_DEFS`, red flags читаются только при
+    согласии).
+  - Журнал плана `data-arm="plan-history"` (`he_arm_plan_saved_history`, cap 5,
+    соседний dedupe): `pushArmPlanHistory` перед перезаписью в инъекции и откате;
+    `restoreArmPlanHistory(idx)` валидирует JSON (non-null object, не массив),
+    пишет `he_arm_plan_saved` + `he_arm_last_plan`, срезает стек до idx, при
+    сбое storage откатывает полу-запись и возвращает null; prev-first откат;
+    успех-тост только после успешной записи, иначе честный failure-тост;
+    `skippedInjury` в счётчике «Не вставлено (… травма/мобильность)».
+  - Хранение снимков: журнал сохраняет raw план (может включать health-derived
+    `inputSnapshot`), хранится локально как план-данные (cap 5) и НЕ входит в
+    health-consent wipe (та же политика, что `he_arm_plan_saved*`).
+- **Движки волны 6** (детерминированные, экспорт из `arm/index.ts`):
+  - `arm-corrective-block.engine.ts` — `buildArmCorrectiveBlock`: микро-блок
+    4–8 нед, фазы learn→isometric→load→integrate, 1–3 слабые точки
+    (`ARM_WEAK_POINTS`/`ARM_MUSCLES`, legacy-алиасы), пул `ARM_CORRECTIONS`/
+    каталог, дозы `doseForCauseV2`/`waveSetsFor`, капы `perExerciseCap`/
+    `sessionLimitsForArm`, фильтры оборудования/травм, cues из `armExerciseWhy`/
+    каталога; битый вход/prototype-ключи → `weeks: []` + предупреждения
+    (гарды `Array.isArray(injuries)`, `hasOwnProperty`); фазы/дозы — практика.
+  - `arm-pain-monitor.engine.ts` — `armPainMonitor`: 24/48ч поля
+    `painBefore/painDuring/painNextMorning`, `day`, `painScale` → 0–10,
+    опциональные `nightPain/sharp`; пороги BB/Silbernagel (≤5 during, <5 утро,
+    night/sharp → stop), verdict `ok|caution|deload|stop|no_data`, `shouldTrain`,
+    `nextStep`, `reasons` (предупреждение о битой шкале сохраняется и в no_data),
+    дисклеймер «не диагноз / врач».
+  - `arm-plan-score.engine.ts` — `scoreArmPlan` 0–100 + `band`
+    (`QUALITY_GRADE_THRESHOLDS` 85/65/45), sub-scores safety/volume/tendon/side/
+    table/balance/structure/acwr, weekly `{week, sets, flags}`, summary; blocked/
+    errors/valid=false/MRV-overflow → 0; тест-неделя засчитывается только в
+    окнах `planArmTestWeeks` (±2 нед); веса помечены как эвристика.
+- **WAF честность**: `arm-waf.engine.ts` additive `simplified`/`approxNote` в
+  `WafStartCard` (Para, 70+→Open — упрощённая сетка, «уточните у организаторов»),
+  классы не менялись; `arm-pro-integration.engine.ts` `wafLine` и
+  `ArmProSummary.waf` (опциональные поля); `arm-export.engine.ts` печатная
+  PRO-сводка добавляет `approxNote`/`eligibilityNote`.
+- **Прочее**: `arm-grip.engine.ts` `estimateGripMax` делегирует `holdE1RM`
+  (`arm-load-quant`, пол 0.7, шаг 0.5 кг, комментарий «не evidence-based»,
+  `implement` оставлен для совместимости API); `arm-video-tracker.tsx` —
+  ревок blob-URL при замене/unmount, `disabled={busy}` + поколение загрузки
+  (`loadSeqRef`); `MacrocyclePanel.tsx` — read-only `armlift-annual-overlay` в
+  ARM-блоке, `#fff` ARM-секции → `var(--text)`, тест-гард запрещает raw hex.
+- **Hardening после reviewer (Ship)**: persist-effect с честным flash при сбое
+  хранилища и ретраем; повторный replan идемпотентен (считается от
+  `applyArmEdits(builtPlan, …)`, не от overlay); без даты старта — `fromWeek:1` +
+  честная подсказка `replan-hint`; «Добить худшую точку» аудитит `injectionBase`;
+  `+N` фокус-недель; `restoreArmPlanHistory` валидирует форму (`weeks`) и пишет
+  `he_arm_plan_saved`+`he_arm_last_plan` атомарно с откатом; инъекция/откат в хабе
+  пишут план до журнала/prev с failure-тостом; видео-трекер инвалидирует
+  `loadSeqRef` на unmount; `arm-pain-monitor` предупреждает о нечисловой `painScale`.
+- **Тесты**: новые `arm-constructor-wave6-2026-12.test.tsx`,
+  `arm-constructor-plan-score-2026-12.test.tsx`,
+  `arm-hub-next-actions-2026-12.test.tsx`, `arm-corrective-block.test.ts`,
+  `arm-pain-monitor.test.ts`, `arm-plan-score.test.ts`; расширены
+  `arm-diagnostics-injection.test.ts`, `arm-grip.test.ts`, `arm-waf.test.ts`,
+  `arm-video-tracker.test.tsx`, `macrocycle-panel-arm-chrome-2026-12.test.tsx`,
+  `arm-pro-integration.test.ts`.
+
 ## 6. Осознанные границы
 
 - SFR/персональный SFR, female-layer, contest-prep вода/натрий/углеводы, BFR/DC/методы BB —

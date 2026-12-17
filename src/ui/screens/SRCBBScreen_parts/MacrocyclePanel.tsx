@@ -60,6 +60,7 @@ import { loadAnnualTrainingPlan, saveAnnualTrainingPlan } from '../../../engines
 import { ARM_CYCLE_LIBRARY } from '../../../engines/arm/arm-cycle-library.engine';
 import { annualBlockCycleSuggestion, armWorkMaxOnly } from '../../../engines/arm/arm-annual';
 import { armProfileSnapshot } from '../../../engines/arm/arm-profile.adapter';
+import { loadArmliftAnnualOverlay } from '../../../engines/arm/armlift-annual-bridge.engine';
 import { ruAdjCount, ruCount, RU_ADJ_BUILT, RU_BLOCKS, RU_CYCLES, RU_SESSIONS, RU_WEEKS } from '../../../engines/ru-plural';
 
 /** Единый канон недели для даты (P2-1): движок block-builders.engine, не дублируем. */
@@ -2400,6 +2401,36 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                   );
                 })()}
               {annualPlan && (() => {
+                // Read-only потребитель годового overlay армлифтинга (armlift-annual-bridge):
+                // показываем ориентир для ARM-блока, план автоматически не мутируем.
+                const hasArm = annualPlan.blocks.some((b) => b.ref.kind === 'ARM');
+                if (!hasArm) return null;
+                const overlay = loadArmliftAnnualOverlay();
+                if (!overlay || !Array.isArray(overlay.weeks) || overlay.weeks.length === 0) return null;
+                const weeks = overlay.weeks;
+                const focusWeeks = weeks.filter((w) =>
+                  w && ((Array.isArray(w.focus) && w.focus.length > 0) || (typeof w.note === 'string' && /спец/i.test(w.note))),
+                );
+                const shown = focusWeeks.slice(0, 4);
+                const rest = focusWeeks.length - shown.length;
+                return (
+                  <div data-arm="armlift-annual-overlay" style={{ marginTop: 6, padding: '6px 8px', borderRadius: 8, fontSize: 10, lineHeight: 1.5, background: 'rgba(255,255,255,0.03)', border: '1px dashed rgba(255,255,255,0.14)', color: 'var(--text)' }}>
+                    <div>🎯 Армлифтинг-ориентир года: старт с нед {overlay.startWeek} · {weeks.length} нед</div>
+                    {shown.length > 0 && (
+                      <div>
+                        {shown.map((w) => {
+                          const focus = Array.isArray(w.focus) && w.focus.length > 0 ? `${w.focus.join(', ')} — ` : '';
+                          const note = typeof w.note === 'string' ? w.note : '';
+                          return `нед ${w.week}: ${focus}${note}`;
+                        }).join(' · ')}
+                        {rest > 0 ? ` · +${rest} нед` : ''}
+                      </div>
+                    )}
+                    <div style={{ opacity: 0.75 }}>Учтено как ориентир для ARM-блока (план автоматически не меняется).</div>
+                  </div>
+                );
+              })()}
+              {annualPlan && (() => {
                 const v = validateAnnualPlan(annualPlan);
                 if (v.warnings.length === 0) return null;
                 return (
@@ -2687,7 +2718,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                           onChange={v => applyAnnualConfig(b.ref.blockKey, { hookCapSets: v > 0 ? Math.round(v) : undefined })} />
                         <button type="button" aria-pressed={!!b.config.rpeParity} aria-label="PRO-5 RIR-паритет"
                           onClick={() => applyAnnualConfig(b.ref.blockKey, { rpeParity: !b.config.rpeParity ? true : undefined })}
-                          style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: b.config.rpeParity ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.12)', color: b.config.rpeParity ? 'var(--success)' : '#fff' }}>
+                          style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: b.config.rpeParity ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.12)', color: b.config.rpeParity ? 'var(--success)' : 'var(--text)' }}>
                           📊 RIR-паритет{b.config.rpeParity ? ' ✓' : ''}
                         </button>
                       </div>
@@ -2708,7 +2739,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                           return (
                             <div
                               data-arm="arm-profile"
-                              style={{ fontSize: 10, color: '#fff', marginBottom: 4, lineHeight: 1.4 }}
+                              style={{ fontSize: 10, color: 'var(--text)', marginBottom: 4, lineHeight: 1.4 }}
                             >
                               {`профиль: ${parts.join(' · ')}`}
                             </div>

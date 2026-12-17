@@ -21,6 +21,7 @@ import {
   assertArmPlanExportable,
   ArmPlanExportBlockedError,
 } from '../../../engines/arm/arm-export.engine';
+import { replanArmMesoFromFact, armReplanLines } from '../../../engines/arm/arm-replan.engine';
 import { armExerciseWhy, type ArmExerciseWhy } from '../../../engines/arm/arm-exercise-why';
 import { ARM_SPLIT_PATTERNS } from '../../../engines/arm/arm-split-patterns';
 import {
@@ -60,12 +61,13 @@ import { planArmPeaks } from '../../../engines/arm/arm-periodization.engine';
 import { armFactFeedback, armPlanCompliance } from '../../../engines/arm/arm-plan-feedback.engine';
 import { armSetFeedbackFromFacts, armSetFeedbackSummary } from '../../../engines/arm/arm-set-feedback.engine';
 import { loadHubDiarySessions } from '../../../engines/hub-diary.engine';
-import { localIsoDate } from '../../../core/local-date';
+import { localIsoDate, isIsoDate } from '../../../core/local-date';
 import { GRIP_IMPLEMENTS, type ArmImplement } from '../../../engines/arm/arm-grip.engine';
 import { ARM_MEDLEYS, getMedley } from '../../../engines/arm/arm-medley.engine';
 import { buildArmProSummary } from '../../../engines/arm/arm-pro-integration.engine';
 import { resolveArmMovementIntake } from '../../../engines/arm/arm-movement-intake.engine';
 import { armliftMovementFlashLines, readArmliftMovementPack } from '../../../engines/arm/armlift-movement-lines.engine';
+import { loadArmliftAnnualOverlay } from '../../../engines/arm/armlift-annual-bridge.engine';
 import { planBilateralVolume } from '../../../engines/arm/arm-bilateral.engine';
 import { planWeightCut, weeksUntilStart } from '../../../engines/arm/arm-competition-prep.engine';
 import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
@@ -112,6 +114,7 @@ import {
 } from '../../../engines/arm/arm-force-history.store';
 import { ARM_WEAK_POINTS, type ArmWeakPoint } from '../../../engines/arm/arm-biomechanics.engine';
 import { auditArmPlan, worstArmPoint } from '../../../engines/arm/arm-plan-audit.engine';
+import { scoreArmPlan } from '../../../engines/arm/arm-plan-score.engine';
 import { ArmTechniqueCard } from './ArmTechniqueCard';
 import { ArmGripCard } from './ArmGripCard';
 import { ArmHeatmap } from './ArmHeatmap';
@@ -150,6 +153,14 @@ import { EditorPopupSelect } from './EditorPopup';
 import { isNativeApp } from '../../../core/app-platform';
 import { ensureArmApkStyles } from './arm-apk-loader';
 import { ruCount, RU_SETS, RU_BLOCKS } from '../../../engines/ru-plural';
+
+/** Русские подписи грейда оценки качества ARM-плана (scoreArmPlan). */
+const ARM_PLAN_SCORE_BAND_RU: Record<string, string> = {
+  excellent: '🟢 отлично',
+  good: '🟡 хорошо',
+  fair: '🟠 удовлетворительно',
+  weak: '🔴 слабо',
+};
 
 /** Health/measurement keys конструктора: читаем/пишем только с согласием
  *  (armConsentGranted), без него работаем в памяти. План/варианты/даты сборки
@@ -819,16 +830,76 @@ export type ArmExerciseEdit = { sets?: number; reps?: number; weight?: number; s
 export function armEditKey(week: number, si: number, ei: number): string {
   return `${week}:${si}:${ei}`;
 }
-export function swapCandidatesFor(ex: any): Array<{ id: string; name: string }> {
+export type ArmSwapCandidate = {
+  id: string;
+  name: string;
+  equipment?: string;
+  difficulty?: string;
+  /** true — кандидат из fallback-пула (та же мышца/паттерн), а не из substitutionGroup. */
+  fallback?: boolean;
+};
+
+/** substitutionGroup-группы каталога по ARM-мышце (тот же маппинг, что pickExerciseForMuscle). */
+const ARM_SWAP_FALLBACK_GROUPS: Record<string, string[]> = {
+  wrist_flexors: ['cup_iso'],
+  wrist_extensors: ['wrist_ext'],
+  pronators: ['pronation'],
+  supinators: ['supination'],
+  brachialis: ['hammer'],
+  grip_support: ['grip_support'],
+  grip_pinch: ['grip_pinch'],
+  grip_crush: ['grip_crush'],
+  risers: ['rising'],
+  side_pressure: ['side_press'],
+  back_pressure: ['back_drag'],
+  thumb: ['grip_pinch', 'thumb_iso'],
+  shoulder_stab: ['shoulder_int', 'shoulder_ext'],
+  core_anchor: ['core_anti'],
+  ulnar_deviators: ['ulnar_iso'],
+  radial_deviators: ['radial_iso'],
+  biceps_long: ['bicep_curl', 'hammer'],
+  brachioradialis: ['hammer', 'reverse_curl'],
+};
+
+export function swapCandidatesFor(ex: any): ArmSwapCandidate[] {
   try {
     const all = ARM_EXERCISES as any[];
     const cur = (ex as any)?.exerciseId
       ? all.find((e) => e.id === (ex as any).exerciseId)
       : all.find((e) => e.name === ex.name);
     const grp = (cur as any)?.substitutionGroup || (ex as any)?.substitutionGroup;
-    const pool = grp ? all.filter((e) => e.substitutionGroup === grp) : [];
     const curId = (cur as any)?.id;
-    return pool.filter((e) => e.id !== curId && e.name !== ex.name).map((e) => ({ id: e.id, name: e.name }));
+    const isSelf = (e: any) => (curId && e.id === curId) || e.name === ex.name;
+    const toCand = (e: any, fallback?: boolean): ArmSwapCandidate => ({
+      id: e.id,
+      name: e.name,
+      ...(e.equipment ? { equipment: String(e.equipment) } : {}),
+      ...(e.difficulty ? { difficulty: String(e.difficulty) } : {}),
+      ...(fallback ? { fallback: true } : {}),
+    });
+    const pool = grp ? all.filter((e) => e.substitutionGroup === grp) : [];
+    const primary = pool.filter((e) => !isSelf(e)).map((e) => toCand(e));
+    if (primary.length >= 2) return primary;
+    // Fallback: та же мышца/движение (детерминированно, порядок каталога).
+    const pattern = String((cur as any)?.movementPattern || (ex as any)?.movementPattern || '').toLowerCase();
+    const muscle = String((ex as any)?.muscle || '').toLowerCase();
+    const allowedGroups = muscle ? ARM_SWAP_FALLBACK_GROUPS[muscle] || [muscle] : [];
+    const curTarget = String((cur as any)?.targetMuscle || '').toLowerCase();
+    const alt = all.filter((e) => {
+      if (isSelf(e)) return false;
+      const sg = String(e.substitutionGroup || '').toLowerCase();
+      const mp = String(e.movementPattern || '').toLowerCase();
+      if (pattern && mp && mp === pattern) return true;
+      if (allowedGroups.length && allowedGroups.some((g) => sg === g || sg.includes(g))) return true;
+      if (!pattern && !allowedGroups.length && curTarget && String(e.targetMuscle || '').toLowerCase() === curTarget)
+        return true;
+      return false;
+    });
+    const prefEquip = String((ex as any)?.equipment || (cur as any)?.equipment || '').toLowerCase();
+    const sameEquip = prefEquip ? alt.filter((e) => String(e.equipment || '').toLowerCase() === prefEquip) : [];
+    const fallbackPool = sameEquip.length ? sameEquip : alt;
+    const seen = new Set(primary.map((c) => c.id));
+    return [...primary, ...fallbackPool.filter((e) => !seen.has(e.id)).map((e) => toCand(e, true))];
   } catch {
     return [];
   }
@@ -3093,8 +3164,9 @@ export function ArmAutoConstructor() {
         }
       }
       setWeekSel(1);
-      setArmEdits({});
-      setEditOpen(null);
+      resetArmEditsState();
+      setReplanPlan(null);
+      setReplanResult(null);
       setStep('plan');
       const injInfo = diagWeakPoints.length ? ` + ${diagWeakPoints.join(', ')} инъекция` : '';
       flash(
@@ -3134,8 +3206,58 @@ export function ArmAutoConstructor() {
 
   // №1: ручные правки упражнений (overlay; сбрасываются при пересборке)
   const [armEdits, setArmEdits] = useState<Record<string, ArmExerciseEdit>>({});
+  // Wave 6: undo/redo правок (снимки armEdits, до 20 шагов) + поиск замены.
+  const [armEditsUndo, setArmEditsUndo] = useState<Array<Record<string, ArmExerciseEdit>>>([]);
+  const [armEditsRedo, setArmEditsRedo] = useState<Array<Record<string, ArmExerciseEdit>>>([]);
   const committedEditsRef = React.useRef('');
+  // P2-2: подпись последней неудачной записи плана — ошибку хранилища показываем один раз.
+  const persistFailRef = React.useRef('');
   const [editOpen, setEditOpen] = useState<string | null>(null);
+  const [swapQuery, setSwapQuery] = useState<string>('');
+  // Wave 6: пересчёт остатка по факту дневника (overlay поверх базы, как правки).
+  const [replanPlan, setReplanPlan] = useState<any>(null);
+  const [replanResult, setReplanResult] = useState<any>(null);
+  // P1a: монотонный счётчик применённых пересчётов — сигнатура persist-эффекта
+  // должна меняться на каждом новом replan (иначе второй пересчёт не сохранялся).
+  const [replanNonce, setReplanNonce] = useState<number>(0);
+  const armEditsRef = React.useRef<Record<string, ArmExerciseEdit>>({});
+  armEditsRef.current = armEdits;
+  const EDIT_HISTORY_LIMIT = 20;
+  const applyArmEditsEdit = (updater: (prev: Record<string, ArmExerciseEdit>) => Record<string, ArmExerciseEdit>) => {
+    const prev = armEditsRef.current;
+    const next = updater(prev);
+    if (next === prev) return;
+    armEditsRef.current = next;
+    setArmEditsUndo((stack) => [...stack.slice(-(EDIT_HISTORY_LIMIT - 1)), prev]);
+    setArmEditsRedo([]);
+    setArmEdits(next);
+  };
+  const resetArmEditsState = () => {
+    armEditsRef.current = {};
+    setArmEdits({});
+    setArmEditsUndo([]);
+    setArmEditsRedo([]);
+    setEditOpen(null);
+    setSwapQuery('');
+  };
+  const undoArmEdit = () => {
+    if (armEditsUndo.length === 0) return;
+    const prev = armEditsUndo[armEditsUndo.length - 1];
+    const current = armEditsRef.current;
+    armEditsRef.current = prev;
+    setArmEditsUndo(armEditsUndo.slice(0, -1));
+    setArmEditsRedo((stack) => [...stack.slice(-(EDIT_HISTORY_LIMIT - 1)), current]);
+    setArmEdits(prev);
+  };
+  const redoArmEdit = () => {
+    if (armEditsRedo.length === 0) return;
+    const next = armEditsRedo[armEditsRedo.length - 1];
+    const current = armEditsRef.current;
+    armEditsRef.current = next;
+    setArmEditsRedo(armEditsRedo.slice(0, -1));
+    setArmEditsUndo((stack) => [...stack.slice(-(EDIT_HISTORY_LIMIT - 1)), current]);
+    setArmEdits(next);
+  };
   // №2: сохранённые варианты
   const [armVariants, setArmVariants] = useState<ArmPlanVariant[]>(() => loadArmVariants());
   const [variantName, setVariantName] = useState('');
@@ -3176,11 +3298,102 @@ export function ArmAutoConstructor() {
     { id: 'east_vs_west', label: 'East-vs-West' },
     { id: 'super_series', label: 'Super Series' },
   ] as const;
+  // Wave 6: read-only потребитель годового оверлея армлифтинга (пишет армлифтинг-хаб;
+  // перенос в блоки — вручную, без авто-мутации).
+  // P3: читаем на каждом рендере шага «Год» (хелпер дешёвый, без согласия → null) —
+  // иначе отзыв согласия не сбрасывал бы закешированный overlay до смены шага.
+  let armliftAnnualOverlay: ReturnType<typeof loadArmliftAnnualOverlay> = null;
+  if (step === 'year') {
+    try {
+      armliftAnnualOverlay = loadArmliftAnnualOverlay();
+    } catch {
+      armliftAnnualOverlay = null;
+    }
+  }
+  const armliftAnnualRange = useMemo(() => {
+    if (!armliftAnnualOverlay) return null;
+    const start = Number(armliftAnnualOverlay.startWeek) > 0 ? Math.round(Number(armliftAnnualOverlay.startWeek)) : 1;
+    const weeksList = Array.isArray(armliftAnnualOverlay.weeks) ? armliftAnnualOverlay.weeks : [];
+    const end = weeksList.length
+      ? Math.max(start, ...weeksList.map((w: any) => (Number(w?.week) > 0 ? Number(w.week) : start)))
+      : start;
+    // P3: учитываем ВСЕ пересекающиеся блоки года, а не только первый.
+    const overlaps: Array<{ phase: string; from: number; to: number; blockFrom: number; blockTo: number }> = [];
+    let from = 1;
+    for (const b of yearBlocks as any[]) {
+      const len = Number(b?.weeks) || 0;
+      if (len <= 0) continue;
+      const to = from + len - 1;
+      if (start <= to && end >= from) {
+        overlaps.push({
+          phase: String(b.phase || ''),
+          from: Math.max(start, from),
+          to: Math.min(end, to),
+          blockFrom: from,
+          blockTo: to,
+        });
+      }
+      from = to + 1;
+    }
+    const coveredSet = new Set<number>();
+    for (const o of overlaps) for (let w = o.from; w <= o.to; w++) coveredSet.add(w);
+    const totalWeeks = Math.max(0, end - start + 1);
+    const coveredCount = Math.min(totalWeeks, coveredSet.size);
+    const coverage: 'full' | 'partial' | 'none' =
+      totalWeeks > 0 && coveredCount >= totalWeeks ? 'full' : coveredCount > 0 ? 'partial' : 'none';
+    const rangesText = (weeks: number[]): string => {
+      const sorted = [...weeks].sort((a, b) => a - b);
+      const out: string[] = [];
+      let lo: number | null = null;
+      let hi: number | null = null;
+      for (const w of sorted) {
+        if (lo == null || hi == null) {
+          lo = w;
+          hi = w;
+          continue;
+        }
+        if (w === hi + 1) {
+          hi = w;
+          continue;
+        }
+        out.push(lo === hi ? `${lo}` : `${lo}–${hi}`);
+        lo = w;
+        hi = w;
+      }
+      if (lo != null && hi != null) out.push(lo === hi ? `${lo}` : `${lo}–${hi}`);
+      return out.join(', ');
+    };
+    const coveredRanges = rangesText(Array.from(coveredSet));
+    const uncovered: number[] = [];
+    for (let w = start; w <= end; w++) if (!coveredSet.has(w)) uncovered.push(w);
+    const uncoveredRanges = rangesText(uncovered);
+    // P3: только спец-недели (фокус или note «…спец…»), не поддержание фаз.
+    const allFocusWeeks = weeksList.filter(
+      (w: any) => (Array.isArray(w?.focus) && w.focus.length > 0) || /спец/i.test(String(w?.note || '')),
+    );
+    const focusWeeks = allFocusWeeks.slice(0, 6).map((w: any) => {
+      const bits: string[] = [];
+      if (Array.isArray(w.focus) && w.focus.length) bits.push(w.focus.join('/'));
+      if (w.note) bits.push(String(w.note));
+      return `Н${w.week}${bits.length ? `: ${bits.join(' — ')}` : ''}`;
+    });
+    // P3-7: не обрезаем список молча — показываем счётчик остатка.
+    if (allFocusWeeks.length > 6) focusWeeks.push(`+${allFocusWeeks.length - 6}`);
+    return { start, end, overlaps, coverage, coveredRanges, uncoveredRanges, focusWeeks };
+  }, [armliftAnnualOverlay, yearBlocks]);
   const editsCount = Object.keys(armEdits).length;
   const viewPlan = useMemo(() => {
-    const candidate = applyArmEdits(builtPlan, armEdits, armWorkMax);
-    return candidate === builtPlan ? builtPlan : refreshArmPlanSnapshot(candidate, level);
-  }, [builtPlan, armEdits, armWorkMax, level]);
+    const base = replanPlan ?? builtPlan;
+    const candidate = applyArmEdits(base, armEdits, armWorkMax);
+    return candidate === base ? base : refreshArmPlanSnapshot(candidate, level);
+  }, [replanPlan, builtPlan, armEdits, armWorkMax, level]);
+  // P2-4: якорь календаря для пересчёта по факту — та же дата старта из
+  // inputSnapshot.planStartWeek, что читает движок (arm-replan). Без неё
+  // прожитого префикса по календарю нет: честно пересчитываем весь план с Н1.
+  const replanHasStartAnchor = (() => {
+    const raw = String((viewPlan as any)?.inputSnapshot?.planStartWeek || (viewPlan as any)?.planStartWeek || '');
+    return isIsoDate(raw);
+  })();
   // Замкнутый контур калибровки: заполненные замеры тестовой недели → workMax.
   const testWeekCal = useMemo(() => {
     try {
@@ -3250,22 +3463,60 @@ export function ArmAutoConstructor() {
       return null;
     }
   }, [viewPlan]);
+  // P2: оценка качества/безопасности плана 0–100 (scoreArmPlan) — компактная
+  // карточка рядом с «План vs факт»; веса подшкал — практика/эвристика.
+  const planScore = useMemo(() => {
+    try {
+      return viewPlan ? scoreArmPlan(viewPlan) : null;
+    } catch {
+      return null;
+    }
+  }, [viewPlan]);
+  // P3-6: добивка идёт в injectionBase (replanPlan ?? builtPlan), а не во viewPlan —
+  // аудит для кнопки/подписи считаем по той же базе, иначе «худшая точка» расходится
+  // с реальным планом инъекции.
+  const injectionBase = replanPlan ?? builtPlan;
+  const injectionAudit = useMemo(() => {
+    try {
+      return injectionBase ? auditArmPlan(injectionBase) : null;
+    } catch {
+      return null;
+    }
+  }, [injectionBase]);
+  const injectionMissing = injectionAudit?.missing ?? [];
   // P1-5 было→стало: overlay-правки больше НЕ запекаются обратно в builtPlan.
   // Раньше effect коммитил viewPlan в builtPlan, и «Сбросить правки»/↩ возвращал
   // уже правленый план. Теперь builtPlan — база, viewPlan — база+правки;
   // в хранилище пишется актуальный план (правленый), а при снятии правок — база.
   useEffect(() => {
     if (!builtPlan || !viewPlan) return;
-    const signature = editsCount > 0 ? JSON.stringify(armEdits) : '';
+    // P1a: replanNonce в сигнатуре — каждый новый применённый пересчёт меняет
+    // подпись (``replan#1`` → ``replan#2``); снятие replan возвращает базовую подпись.
+    const replanTag = replanPlan ? `replan#${replanNonce}` : '';
+    const signature = `${replanTag}${editsCount > 0 ? JSON.stringify(armEdits) : ''}`;
     if (signature === committedEditsRef.current) return;
     const hadEdits = committedEditsRef.current !== '';
+    const prevSignature = committedEditsRef.current;
     committedEditsRef.current = signature;
+    // P2-2: запись может не удаться (quota/private mode) — не теряем изменение молча:
+    // откатываем подпись (следующий рендер повторит запись) и показываем ошибку один
+    // раз на подпись.
+    let saved = true;
     if (!signature) {
-      if (hadEdits) persistArmPlan(builtPlan);
+      if (hadEdits) saved = persistArmPlan(builtPlan);
+    } else {
+      saved = persistArmPlan(viewPlan);
+    }
+    if (saved) {
+      persistFailRef.current = '';
       return;
     }
-    persistArmPlan(viewPlan);
-  }, [builtPlan, viewPlan, editsCount, armEdits]);
+    committedEditsRef.current = prevSignature;
+    if (persistFailRef.current !== signature) {
+      persistFailRef.current = signature;
+      flash('⚠ Не удалось сохранить план в хранилище (доступно/переполнено)');
+    }
+  }, [builtPlan, viewPlan, editsCount, armEdits, replanPlan, replanNonce]);
   // Гейт экспорта — единый движковый helper: только safety-blocked[] и структурные
   // errors[]; MRV-overflow (status blocked без blocked[]) экспорт не запрещает (аудит 2026-12).
   const exportBlockReasons = useMemo(() => {
@@ -3282,6 +3533,43 @@ export function ArmAutoConstructor() {
       return;
     }
     flash(fallback);
+  };
+  // Wave 6: пересчёт остатка мезоцикла по факту дневника (с выбранной недели).
+  const replanFromFact = () => {
+    try {
+      if (!viewPlan) {
+        flash('⚠ План не собран — пересчёт по факту недоступен');
+        return;
+      }
+      const facts = Array.isArray(diarySessions) ? (diarySessions as any) : [];
+      if (facts.length === 0) {
+        flash('⚠ Нет записей дневника — пересчёт по факту недоступен');
+        return;
+      }
+      // P2-3: вход всегда из базы без overlay пересчёта — иначе повторный клик
+      // накапливал бы шаг RIR/весов по тем же фактам.
+      const baseForReplan = replanPlan && builtPlan ? applyArmEdits(builtPlan, armEdits, armWorkMax) : viewPlan;
+      const result = replanArmMesoFromFact(baseForReplan, facts, {
+        // P1b: при заданной дате старта и weekSel=1 не фиксируем fromWeek — движок
+        // берёт первую незавершённую неделю по календарю (прожитые недели заморожены).
+        // P2-4: без даты старта календаря нет — явный Н1 и честная подсказка в UI.
+        fromWeek: weekSel > 1 ? weekSel : replanHasStartAnchor ? undefined : 1,
+        todayIso: localIsoDate(),
+      });
+      setReplanResult(result);
+      if (result.changed) {
+        // Правки уже учтены в viewPlan → после пересчёта overlay-правки снимаем,
+        // чтобы не применить их повторно поверх нового плана.
+        resetArmEditsState();
+        setReplanNonce((n) => n + 1);
+        setReplanPlan(result.plan);
+        flash(`🔄 Остаток пересчитан по факту: с Н${result.fromWeek}, изменений ${result.changes.length}`);
+      } else {
+        flash('🔄 Изменений нет — план оставлен без изменений');
+      }
+    } catch (e: any) {
+      flash(`⚠ Пересчёт по факту не удался: ${e?.message || e}`);
+    }
   };
 
   const curWeek = viewPlan?.weeks?.find((w: any) => w.week === weekSel) || viewPlan?.weeks?.[0];
@@ -4363,6 +4651,16 @@ export function ArmAutoConstructor() {
                       WAF {card.ageGroup} · кат. {card.weightClass.label}
                       {card.weightClass.label !== 'Open' ? ' кг' : ''} · {card.weighInNote}
                       {proPara !== 'none' ? ` · Para ${proPara}` : ''}
+                      {card.eligibilityNote ? (
+                        <div className="ad-finding" data-level="warn" data-arm="waf-eligibility-note">
+                          {card.eligibilityNote}
+                        </div>
+                      ) : null}
+                      {card.approxNote ? (
+                        <div className="ad-finding" data-level="warn" data-arm="waf-approx-note">
+                          ⚠ {card.approxNote}
+                        </div>
+                      ) : null}
                     </div>
                   );
                 } catch {
@@ -5319,6 +5617,56 @@ export function ArmAutoConstructor() {
                     );
                   })}
                 </div>
+                <div
+                  className="ad-row"
+                  data-arm="replan-bar"
+                  style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}
+                >
+                  <AdBtn
+                    variant="dark"
+                    type="button"
+                    data-arm="replan-from-fact"
+                    disabled={!viewPlan || diarySessions.length === 0}
+                    aria-label="Пересчитать остаток по факту дневника"
+                    title={
+                      diarySessions.length
+                        ? weekSel > 1
+                          ? `Пересчитать остаток плана с недели ${weekSel} по факту дневника`
+                          : replanHasStartAnchor
+                            ? 'Пересчитать остаток плана с первой незавершённой недели по календарю'
+                            : 'Дата старта не задана — пересчитать весь план с недели 1 по факту дневника'
+                        : 'Нет записей дневника — пересчёт по факту недоступен'
+                    }
+                    onClick={replanFromFact}
+                  >
+                    🔄 Пересчитать остаток по факту
+                  </AdBtn>
+                  <span className="ad-muted" data-arm="replan-hint" style={{ fontSize: 10.5 }}>
+                    {diarySessions.length
+                      ? weekSel > 1
+                        ? `Остаток с Н${weekSel}; недели до Н${weekSel} не меняются`
+                        : replanHasStartAnchor
+                          ? 'Остаток с первой незавершённой недели по календарю; прожитые недели не меняются'
+                          : 'Дата старта не задана — пересчёт всего плана с недели 1'
+                      : 'Нет записей дневника — пересчёт недоступен'}
+                  </span>
+                </div>
+                {replanResult && (
+                  <div className="ad-tip" data-arm="replan-result" role="status">
+                    <b>
+                      {replanResult.changed
+                        ? `🔄 Пересчитано с Н${replanResult.fromWeek}: заморожено нед ${replanResult.frozenWeeks}, остаток нед ${replanResult.rebuiltWeeks}`
+                        : '🔄 Изменений нет — план оставлен без изменений'}
+                    </b>
+                    {armReplanLines(replanResult).length > 0 && (
+                      <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                        {armReplanLines(replanResult).map((line, i) => (
+                          <li key={i}>{line}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
               </AdSec>
               {curWeek && (
                 <AdSec
@@ -5335,21 +5683,47 @@ export function ArmAutoConstructor() {
                       🏁 Старт ({curWeek.peak.priority}): {curWeek.peak.name} — тейпер-окно, объём срезан, RIR поднят.
                     </div>
                   )}
-                  {editsCount > 0 && (
-                    <div className="ad-row" style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-                      <span className="ad-tag">✏️ Правки: {editsCount} упр.</span>
+                  <div
+                    className="ad-row"
+                    data-arm="edit-history"
+                    style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}
+                  >
+                    {editsCount > 0 && <span className="ad-tag">✏️ Правки: {editsCount} упр.</span>}
+                    <AdBtn
+                      variant="ghost"
+                      type="button"
+                      data-arm="edit-undo"
+                      disabled={armEditsUndo.length === 0}
+                      aria-label="Отменить последнюю правку"
+                      onClick={undoArmEdit}
+                    >
+                      ↶ Отменить
+                    </AdBtn>
+                    <AdBtn
+                      variant="ghost"
+                      type="button"
+                      data-arm="edit-redo"
+                      disabled={armEditsRedo.length === 0}
+                      aria-label="Повторить отменённую правку"
+                      onClick={redoArmEdit}
+                    >
+                      ↷ Повторить
+                    </AdBtn>
+                    {editsCount > 0 && (
                       <AdBtn
                         variant="ghost"
+                        type="button"
                         data-arm="edits-reset"
                         onClick={() => {
-                          setArmEdits({});
-                          setEditOpen(null);
+                          resetArmEditsState();
+                          setReplanPlan(null);
+                          setReplanResult(null);
                         }}
                       >
                         Сбросить правки
                       </AdBtn>
-                    </div>
-                  )}
+                    )}
+                  </div>
                   {curWeek.note && <div className="ad-tip">📝 {curWeek.note}</div>}
                   <div className="ad-sess-list">
                     {curWeek.sessions.map((sess: any, si: number) => (
@@ -5426,13 +5800,15 @@ export function ArmAutoConstructor() {
                                     data-arm="ex-edit-toggle"
                                     aria-expanded={editOpen === armEditKey(curWeek.week, si, ei)}
                                     aria-label={`Править ${ex.name}`}
-                                    onClick={() =>
-                                      setEditOpen((prev) =>
-                                        prev === armEditKey(curWeek.week, si, ei)
-                                          ? null
-                                          : armEditKey(curWeek.week, si, ei),
-                                      )
-                                    }
+                                    onClick={() => {
+                                      const key = armEditKey(curWeek.week, si, ei);
+                                      if (editOpen === key) {
+                                        setEditOpen(null);
+                                      } else {
+                                        setEditOpen(key);
+                                        setSwapQuery('');
+                                      }
+                                    }}
                                     style={{ minHeight: 44, padding: '8px 12px' }}
                                   >
                                     ✏️
@@ -5495,8 +5871,19 @@ export function ArmAutoConstructor() {
                                   const ekey = armEditKey(curWeek.week, si, ei);
                                   const cur = armEdits[ekey] || {};
                                   const cands = swapCandidatesFor(ex);
+                                  const swapQ = swapQuery.trim().toLowerCase();
+                                  const shownCands = swapQ
+                                    ? cands.filter((c) =>
+                                        `${c.name} ${c.equipment || ''} ${c.difficulty || ''}`
+                                          .toLowerCase()
+                                          .includes(swapQ),
+                                      )
+                                    : cands;
                                   const setEd = (patch: Partial<ArmExerciseEdit>) =>
-                                    setArmEdits((prev) => ({ ...prev, [ekey]: { ...cur, ...patch } }));
+                                    applyArmEditsEdit((prev) => ({
+                                      ...prev,
+                                      [ekey]: { ...(prev[ekey] || cur), ...patch },
+                                    }));
                                   return (
                                     <div
                                       data-arm="ex-editor"
@@ -5560,37 +5947,79 @@ export function ArmAutoConstructor() {
                                         />
                                       </AdField>
                                       {cands.length > 0 && (
-                                        <AdField label="Замена (та же группа)">
-                                          <EditorPopupSelect
-                                            ariaLabel={`Замена для ${ex.name}`}
-                                            title="Замена (та же группа)"
-                                            value={cur.swapId ?? ''}
-                                            options={[
-                                              { id: '', label: '— как в плане —' },
-                                              ...cands.map((c) => ({ id: c.id, label: c.name })),
-                                            ]}
-                                            onChange={(v) => setEd({ swapId: v || undefined })}
-                                            buttonStyle={{
-                                              width: '100%',
-                                              maxWidth: 220,
-                                              minHeight: 48,
-                                              padding: '10px 12px',
-                                              borderRadius: 'var(--ad-r-sm, 10px)',
-                                              background: 'var(--ad-field)',
-                                              border: '1px solid var(--ad-edge2)',
-                                              color: 'var(--ad-text)',
-                                              fontSize: 15,
-                                              textAlign: 'left',
-                                            }}
-                                          />
-                                        </AdField>
+                                        <>
+                                          <AdField label="Поиск замены">
+                                            <input
+                                              type="search"
+                                              aria-label={`Поиск замены для ${ex.name}`}
+                                              placeholder="имя или снаряд"
+                                              value={swapQuery}
+                                              onChange={(e) => setSwapQuery(e.target.value)}
+                                              style={{ width: 140 }}
+                                            />
+                                          </AdField>
+                                          <AdField label="Замена (та же группа / по мышце)">
+                                            <EditorPopupSelect
+                                              ariaLabel={`Замена для ${ex.name}`}
+                                              title="Замена упражнения"
+                                              value={cur.swapId ?? ''}
+                                              options={[
+                                                { id: '', label: '— как в плане —' },
+                                                ...shownCands.map((c) => ({
+                                                  id: c.id,
+                                                  label:
+                                                    c.fallback && c.equipment
+                                                      ? `${c.name} · ${c.equipment}${c.difficulty ? ` · ${c.difficulty}` : ''}`
+                                                      : c.name,
+                                                })),
+                                              ]}
+                                              onChange={(v) => setEd({ swapId: v || undefined })}
+                                              buttonStyle={{
+                                                width: '100%',
+                                                maxWidth: 220,
+                                                minHeight: 48,
+                                                padding: '10px 12px',
+                                                borderRadius: 'var(--ad-r-sm, 10px)',
+                                                background: 'var(--ad-field)',
+                                                border: '1px solid var(--ad-edge2)',
+                                                color: 'var(--ad-text)',
+                                                fontSize: 15,
+                                                textAlign: 'left',
+                                              }}
+                                            />
+                                          </AdField>
+                                          <div
+                                            className="ad-muted"
+                                            data-arm="swap-meta"
+                                            style={{ fontSize: 10.5, flexBasis: '100%' }}
+                                          >
+                                            Замены:{' '}
+                                            {cands
+                                              .slice(0, 4)
+                                              .map(
+                                                (c) =>
+                                                  `${c.name}${c.equipment ? ` · ${c.equipment}` : ''}${c.difficulty ? ` · ${c.difficulty}` : ''}`,
+                                              )
+                                              .join(' | ')}
+                                          </div>
+                                          {swapQ && shownCands.length === 0 && (
+                                            <div
+                                              className="ad-muted"
+                                              data-arm="swap-no-match"
+                                              style={{ fontSize: 10.5, flexBasis: '100%' }}
+                                            >
+                                              Нет замен по запросу «{swapQuery}»
+                                            </div>
+                                          )}
+                                        </>
                                       )}
                                       <button
                                         type="button"
                                         className="ad-chip"
                                         aria-label={`Сбросить правку ${ex.name}`}
                                         onClick={() =>
-                                          setArmEdits((prev) => {
+                                          applyArmEditsEdit((prev) => {
+                                            if (!(ekey in prev)) return prev;
                                             const n = { ...prev };
                                             delete n[ekey];
                                             return n;
@@ -6113,6 +6542,39 @@ export function ArmAutoConstructor() {
                 </div>
               </AdSec>
             </div>
+            {/* P2: качество/безопасность плана 0–100 (scoreArmPlan) — компактно рядом с «План vs факт». */}
+            <AdSec
+              title="⭐ Качество плана"
+              hook="plan-score"
+              collapsible
+              defaultOpen={false}
+              summary={
+                planScore
+                  ? `${planScore.score}/100 · ${ARM_PLAN_SCORE_BAND_RU[planScore.band] || planScore.band}`
+                  : 'нет плана'
+              }
+              status={planScore && planScore.band === 'weak' ? 'warn' : undefined}
+            >
+              {planScore ? (
+                <>
+                  <div className="ad-tip" data-arm="plan-score-line" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    Качество плана: {planScore.score}/100 · {ARM_PLAN_SCORE_BAND_RU[planScore.band] || planScore.band}
+                  </div>
+                  <div className="ad-list" data-arm="plan-score-summary">
+                    {planScore.summary.slice(0, 3).map((line, i) => (
+                      <div key={i} className="ad-muted" style={{ fontSize: 11 }}>
+                        {line}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="ad-muted" data-arm="plan-score-note" style={{ fontSize: 10.5 }}>
+                    Веса подшкал — практика/эвристика репозитория, не медицинское заключение.
+                  </div>
+                </>
+              ) : (
+                <div className="ad-muted">Оценка появится после сборки плана.</div>
+              )}
+            </AdSec>
             {/* Паритет ББ/ТА: аудит покрытия 12 мёртвых точек (+ добивка в 1 клик). */}
             <div data-arm="plan-audit-card">
               <AdSec
@@ -6146,7 +6608,7 @@ export function ArmAutoConstructor() {
                         </span>
                       ))}
                     </div>
-                    {planAudit.missing.length > 0 && (
+                    {injectionMissing.length > 0 && (
                       <AdBtn
                         variant="dark"
                         block
@@ -6155,18 +6617,27 @@ export function ArmAutoConstructor() {
                           try {
                             // P1-5: добивка идёт в БАЗУ (builtPlan), правки остаются overlay —
                             // иначе «Сбросить правки» уже не вернёт план без добивки.
-                            const worst = worstArmPoint(builtPlan, planAudit.missing);
+                            // P1c: при активном пересчёте база — replanPlan: аудит и добивка
+                            // не должны молча терять overlay пересчёта.
+                            // P3-6: missing берём из аудита injectionBase, а не viewPlan.
+                            const worst = worstArmPoint(injectionBase, injectionMissing);
                             if (!worst) {
                               flash('⚠ Дыра не определена');
                               return;
                             }
-                            const inj = injectArmCorrections(builtPlan, [worst], {
+                            const inj = injectArmCorrections(injectionBase, [worst], {
                               level,
                               workMax: armWorkMax,
-                              weekIdxs: (builtPlan.weeks || []).map((_: any, i: number) => i),
+                              weekIdxs: (injectionBase.weeks || []).map((_: any, i: number) => i),
                             });
                             const next = refreshArmPlanSnapshot(inj.plan, level);
-                            setBuiltPlan(next);
+                            if (replanPlan) {
+                              setReplanPlan(next);
+                            } else {
+                              setBuiltPlan(next);
+                              setReplanPlan(null);
+                              setReplanResult(null);
+                            }
                             // Правки остаются overlay на новой базе — сбрасываем подпись,
                             // чтобы effect переписал в хранилище актуальный viewPlan.
                             committedEditsRef.current = '';
@@ -6177,7 +6648,7 @@ export function ArmAutoConstructor() {
                           }
                         }}
                       >
-                        💉 Добить худшую точку ({planAudit.missing[0]}) во все недели
+                        💉 Добить худшую точку ({injectionMissing[0]}) во все недели
                       </AdBtn>
                     )}
                     {planAudit.duplicates.length > 0 && (
@@ -6540,6 +7011,51 @@ export function ArmAutoConstructor() {
                   <AdBtn
                     variant="ghost"
                     disabled={exportBlocked}
+                    data-arm="export-json"
+                    style={{ minHeight: 48 }}
+                    onClick={async () => {
+                      try {
+                        assertArmPlanExportable(viewPlan);
+                        const pat = String(viewPlan?.pattern?.id || viewPlan?.pattern?.name || 'plan').replace(
+                          /[^\w.-]+/g,
+                          '-',
+                        );
+                        const weeksN = Array.isArray(viewPlan?.weeks) ? viewPlan.weeks.length : 0;
+                        // P3: inputSnapshot — один раз (внутри plan) и без цепочки previousPlan.
+                        let exportSnapshot: any = viewPlan?.inputSnapshot;
+                        if (exportSnapshot && typeof exportSnapshot === 'object' && 'previousPlan' in exportSnapshot) {
+                          exportSnapshot = { ...exportSnapshot };
+                          delete exportSnapshot.previousPlan;
+                        }
+                        const exportPlan =
+                          exportSnapshot && exportSnapshot !== viewPlan?.inputSnapshot
+                            ? { ...viewPlan, inputSnapshot: exportSnapshot }
+                            : viewPlan;
+                        const json = JSON.stringify(
+                          {
+                            version: 1,
+                            exportedAt: new Date().toISOString(),
+                            plan: exportPlan,
+                          },
+                          null,
+                          2,
+                        );
+                        const out = await saveTextFileApk(
+                          `arm-plan-${pat}-${weeksN}w.json`,
+                          json,
+                          'application/json;charset=utf-8',
+                        );
+                        flash(shareOutcomeLabel(out));
+                      } catch (e) {
+                        flashExportError(e, `⚠ JSON: ${(e as any)?.message || e}`);
+                      }
+                    }}
+                  >
+                    🗄 JSON плана
+                  </AdBtn>
+                  <AdBtn
+                    variant="ghost"
+                    disabled={exportBlocked}
                     onClick={async () => {
                       const tot = (viewPlan.weeks || []).reduce(
                         (a: number, w: any) =>
@@ -6701,8 +7217,9 @@ export function ArmAutoConstructor() {
                               } catch {
                                 /* тихо */
                               }
-                              setArmEdits({});
-                              setEditOpen(null);
+                              resetArmEditsState();
+                              setReplanPlan(null);
+                              setReplanResult(null);
                               setWeekSel(1);
                               setStep('plan');
                               flash(`📥 Вариант загружен: ${v.name}`);
@@ -6948,6 +7465,51 @@ export function ArmAutoConstructor() {
             title="🗓 Год по блокам"
             hint="Серия → блоки base/strength/peaking (+тейпер A/B) → сборка каждым buildArmBlock. Год собирается в общий годовой план (annual-training, направление «Арм») — плюс остаётся превью здесь."
           >
+            {armliftAnnualOverlay && armliftAnnualRange && (
+              <div className="ad-tip" data-arm="armlift-annual-overlay">
+                <b>🏋️ Армлифтинг-оверлей:</b> старт нед {armliftAnnualRange.start}
+                {armliftAnnualRange.focusWeeks.length
+                  ? ` · фокус: ${armliftAnnualRange.focusWeeks.join(' · ')}`
+                  : ' · фокус: поддержание фаз'}
+                {' · '}перенесите/учтите в блоке вручную (авто-мутации нет).
+                {armliftAnnualRange.coverage === 'none' ? (
+                  <div className="ad-muted" data-arm="armlift-annual-overlay-hint" data-coverage="none">
+                    Блоки года не покрывают недели оверлея {`${armliftAnnualRange.start}–${armliftAnnualRange.end}`} —
+                    перенесите фокус вручную.
+                  </div>
+                ) : armliftAnnualRange.coverage === 'partial' ? (
+                  <div className="ad-muted" data-arm="armlift-annual-overlay-hint" data-coverage="partial">
+                    Блоки года{' '}
+                    {armliftAnnualRange.overlaps
+                      .map((o) => `«${o.phase}» (нед ${o.blockFrom}–${o.blockTo})`)
+                      .join(', ')}{' '}
+                    покрывают недели оверлея {`${armliftAnnualRange.start}–${armliftAnnualRange.end}`} частично: покрыто{' '}
+                    {armliftAnnualRange.coveredRanges}, не покрыто {armliftAnnualRange.uncoveredRanges} — учтите фокус
+                    при сборке.
+                  </div>
+                ) : (
+                  <div className="ad-muted" data-arm="armlift-annual-overlay-hint" data-coverage="full">
+                    {armliftAnnualRange.overlaps.length === 1 ? (
+                      <>
+                        Блок года «{armliftAnnualRange.overlaps[0].phase}» (нед{' '}
+                        {`${armliftAnnualRange.overlaps[0].blockFrom}–${armliftAnnualRange.overlaps[0].blockTo}`})
+                        покрывает недели оверлея {`${armliftAnnualRange.start}–${armliftAnnualRange.end}`} — учтите
+                        фокус при сборке.
+                      </>
+                    ) : (
+                      <>
+                        Блоки года{' '}
+                        {armliftAnnualRange.overlaps
+                          .map((o) => `«${o.phase}» (нед ${o.blockFrom}–${o.blockTo})`)
+                          .join(', ')}{' '}
+                        покрывают недели оверлея {`${armliftAnnualRange.start}–${armliftAnnualRange.end}`} — учтите
+                        фокус при сборке.
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             <AdGrid cols="2">
               <div>
                 <div className="ad-fl">Серия</div>

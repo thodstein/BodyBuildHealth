@@ -54,4 +54,29 @@ describe('arm-waf (эпик A)', () => {
     const c = wafClassFor(70, 'male', 'senior', 'PID');
     expect(c.label).toBe('75');
   });
+  it('честные пометки об упрощении: 70+ → Open и Para — не официальный WAF', () => {
+    const senior = buildWafStartCard({ sex: 'male', ageYears: 30, bodyWeightKg: 84, arm: 'both' });
+    expect(senior.simplified).toBe(false);
+    expect(senior.approxNote).toBeNull();
+
+    const old = buildWafStartCard({ sex: 'male', ageYears: 75, bodyWeightKg: 84, arm: 'right' });
+    expect(old.ageGroup).toBe('ssgrandmaster70');
+    expect(old.weightClass.label).toBe('Open');
+    expect(old.simplified).toBe(true);
+    expect(old.approxNote).toMatch(/упрощ/i);
+    expect(old.approxNote).toMatch(/70\+/);
+    expect(old.approxNote).toMatch(/не официальн/i);
+    expect(old.approxNote).toMatch(/уточните у организаторов/i);
+
+    const para = buildWafStartCard({ sex: 'male', ageYears: 30, bodyWeightKg: 70, para: 'PID' });
+    expect(para.weightClass.label).toBe('75');
+    expect(para.simplified).toBe(true);
+    expect(para.approxNote).toMatch(/Para PID/);
+    expect(para.approxNote).toMatch(/уточните у организаторов/i);
+
+    const both = buildWafStartCard({ sex: 'male', ageYears: 75, bodyWeightKg: 70, para: 'PID' });
+    expect(both.simplified).toBe(true);
+    expect(both.approxNote).toMatch(/Para PID/);
+    expect(both.approxNote).toMatch(/70\+/);
+  });
 });

@@ -8,10 +8,20 @@
  *
  * Вся математика — в `arm-video-tracking.engine` (чистая, покрыта юнитами).
  */
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AdBtn, AdField, AdSec, AdGrid } from './arm-design-system';
-import { buildTrackFromFrames, calibratePixelsPerCm, videoTrackLine, type FrameObservation, type VideoTrackCycle } from '../../../engines/arm/arm-video-tracking.engine';
-import { classifyArmTrajectory, suggestWeakPointsForTrack, type ArmTrajectoryType } from '../../../engines/arm/arm-video-analysis.engine';
+import {
+  buildTrackFromFrames,
+  calibratePixelsPerCm,
+  videoTrackLine,
+  type FrameObservation,
+  type VideoTrackCycle,
+} from '../../../engines/arm/arm-video-tracking.engine';
+import {
+  classifyArmTrajectory,
+  suggestWeakPointsForTrack,
+  type ArmTrajectoryType,
+} from '../../../engines/arm/arm-video-analysis.engine';
 
 const SAMPLE_W = 160;
 const SAMPLE_H = 90;
@@ -19,25 +29,48 @@ const MAX_FRAMES = 150;
 const DIFF_THRESHOLD = 25;
 const MIN_AREA = 6;
 
+/** Освободить blob-URL видео, не роняя трекер при отсутствии API. */
+function revokeBlobUrl(url: string | null): void {
+  if (!url) return;
+  try {
+    if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
+  } catch {
+    /* noop */
+  }
+}
+
 function waitSeeked(v: HTMLVideoElement): Promise<void> {
   return new Promise((resolve) => {
     let done = false;
-    const on = () => { if (!done) { done = true; v.removeEventListener('seeked', on); resolve(); } };
+    const on = () => {
+      if (!done) {
+        done = true;
+        v.removeEventListener('seeked', on);
+        resolve();
+      }
+    };
     v.addEventListener('seeked', on);
     setTimeout(on, 1200);
   });
 }
 
 /** Покадровая разность → centroid движения (px) + площадь. */
-function frameMotion(prev: Uint8ClampedArray | null, cur: Uint8ClampedArray): { cx: number; cy: number; area: number } | null {
+function frameMotion(
+  prev: Uint8ClampedArray | null,
+  cur: Uint8ClampedArray,
+): { cx: number; cy: number; area: number } | null {
   if (!prev) return null;
-  let sx = 0, sy = 0, area = 0;
+  let sx = 0,
+    sy = 0,
+    area = 0;
   for (let i = 0; i < cur.length; i += 4) {
     const d = Math.abs(cur[i] - prev[i]) + Math.abs(cur[i + 1] - prev[i + 1]) + Math.abs(cur[i + 2] - prev[i + 2]);
     if (d > DIFF_THRESHOLD) {
       const px = (i / 4) % SAMPLE_W;
-      const py = Math.floor((i / 4) / SAMPLE_W);
-      sx += px; sy += py; area++;
+      const py = Math.floor(i / 4 / SAMPLE_W);
+      sx += px;
+      sy += py;
+      area++;
     }
   }
   if (area < MIN_AREA) return null;
@@ -58,6 +91,9 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
   const [knownCm, setKnownCm] = useState('10');
   const [dragSpanPx, setDragSpanPx] = useState<number | null>(null);
   const dragRef = useRef<{ x0: number; x1: number } | null>(null);
+  const objectUrlRef = useRef<string | null>(null);
+  // Поколение загрузки: второй выбор файла отменяет продолжение первого (review wave 6).
+  const loadSeqRef = useRef(0);
   const [hasVideo, setHasVideo] = useState(false);
   const [summary, setSummary] = useState<string>('');
   const [trackType, setTrackType] = useState<ArmTrajectoryType | null>(null);
@@ -65,21 +101,52 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
   const [notes, setNotes] = useState<string[]>([]);
   const [reason, setReason] = useState<string>('');
 
+  useEffect(() => {
+    return () => {
+      // Отменяем незавершённый onPick: после размонтирования продолжение не должно
+      // трогать состояние/превью (review wave 6).
+      loadSeqRef.current++;
+      const u = objectUrlRef.current;
+      objectUrlRef.current = null;
+      revokeBlobUrl(u);
+    };
+  }, []);
+
   const onPick = async (f: File | null | undefined) => {
     if (!f) return;
     const v = videoRef.current;
     if (!v) return;
+    const seq = ++loadSeqRef.current;
     try {
-      setBusy(true); setStatus('Готовим кадры…'); setSummary(''); setReason(''); setSuggestions([]); setNotes([]); setTrackType(null); setDragSpanPx(null);
+      setBusy(true);
+      setStatus('Готовим кадры…');
+      setSummary('');
+      setReason('');
+      setSuggestions([]);
+      setNotes([]);
+      setTrackType(null);
+      setDragSpanPx(null);
+      // Предыдущий blob-URL освобождаем при смене файла (иначе утечка памяти).
+      const prevUrl = objectUrlRef.current;
+      objectUrlRef.current = null;
+      revokeBlobUrl(prevUrl);
       const url = URL.createObjectURL(f);
+      objectUrlRef.current = url;
       v.src = url;
       v.muted = true;
       await new Promise<void>((res) => {
         let done = false;
-        const on = () => { if (!done) { done = true; v.removeEventListener('loadeddata', on); res(); } };
+        const on = () => {
+          if (!done) {
+            done = true;
+            v.removeEventListener('loadeddata', on);
+            res();
+          }
+        };
         v.addEventListener('loadeddata', on);
         setTimeout(on, 2500);
       });
+      if (seq !== loadSeqRef.current) return;
       const dur = Number.isFinite(v.duration) && v.duration > 0.3 ? v.duration : 1;
       setHasVideo(true);
       setStatus(`Видео ${dur.toFixed(1)}с · отметьте известный размер на кадре (drag), затем «Разобрать»`);
@@ -88,17 +155,22 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
       if (cv) {
         v.currentTime = Math.min(0.1, dur / 2);
         await waitSeeked(v);
+        if (seq !== loadSeqRef.current) return;
         const ctx = cv.getContext('2d');
         if (ctx) {
-          ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.fillStyle = '#000';
+          ctx.fillRect(0, 0, cv.width, cv.height);
           const scale = Math.min(cv.width / (v.videoWidth || cv.width), cv.height / (v.videoHeight || cv.height));
-          const w = (v.videoWidth || cv.width) * scale, h = (v.videoHeight || cv.height) * scale;
+          const w = (v.videoWidth || cv.width) * scale,
+            h = (v.videoHeight || cv.height) * scale;
           ctx.drawImage(v, (cv.width - w) / 2, (cv.height - h) / 2, w, h);
         }
       }
     } catch (e: any) {
-      setStatus(`Не удалось открыть видео: ${e?.message || e}`);
-    } finally { setBusy(false); }
+      if (seq === loadSeqRef.current) setStatus(`Не удалось открыть видео: ${e?.message || e}`);
+    } finally {
+      if (seq === loadSeqRef.current) setBusy(false);
+    }
   };
 
   const onDragStart = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -127,27 +199,39 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
 
   const onAnalyze = async () => {
     const v = videoRef.current;
-    if (!v || !hasVideo) { setStatus('Сначала выберите видеофайл'); return; }
+    if (!v || !hasVideo) {
+      setStatus('Сначала выберите видеофайл');
+      return;
+    }
     const pxPerCm = calibratePixelsPerCm(parseFloat(knownCm), dragSpanPx || 0);
-    if (!(pxPerCm > 0)) { setReason('нет калибровки — отметьте известный размер на кадре (drag) и укажите, сколько это см'); setSummary(''); return; }
-    setBusy(true); setStatus('Считаем движение по кадрам…');
+    if (!(pxPerCm > 0)) {
+      setReason('нет калибровки — отметьте известный размер на кадре (drag) и укажите, сколько это см');
+      setSummary('');
+      return;
+    }
+    setBusy(true);
+    setStatus('Считаем движение по кадрам…');
     try {
       const dur = Number.isFinite(v.duration) && v.duration > 0.3 ? v.duration : 1;
       const n = Math.min(MAX_FRAMES, Math.max(12, Math.floor(dur * 15)));
       const cv = document.createElement('canvas');
-      cv.width = SAMPLE_W; cv.height = SAMPLE_H;
+      cv.width = SAMPLE_W;
+      cv.height = SAMPLE_H;
       const ctx = cv.getContext('2d', { willReadFrequently: true });
       if (!ctx) throw new Error('canvas недоступен');
       const scaleFit = Math.min(cv.width / (v.videoWidth || cv.width), cv.height / (v.videoHeight || cv.height));
-      const dw = (v.videoWidth || cv.width) * scaleFit, dh = (v.videoHeight || cv.height) * scaleFit;
-      const dx = (cv.width - dw) / 2, dy = (cv.height - dh) / 2;
+      const dw = (v.videoWidth || cv.width) * scaleFit,
+        dh = (v.videoHeight || cv.height) * scaleFit;
+      const dx = (cv.width - dw) / 2,
+        dy = (cv.height - dh) / 2;
       const frames: FrameObservation[] = [];
       let prev: Uint8ClampedArray | null = null;
       for (let i = 0; i < n; i++) {
         const t = (dur * (i + 0.5)) / n;
         v.currentTime = Math.min(t, Math.max(0, dur - 0.05));
         await waitSeeked(v);
-        ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, cv.width, cv.height);
         ctx.drawImage(v, dx, dy, dw, dh);
         const img = ctx.getImageData(0, 0, cv.width, cv.height);
         const m = frameMotion(prev, img.data);
@@ -158,26 +242,40 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
       const res = buildTrackFromFrames(frames, { pixelsPerCm: pxPerCm });
       setSummary(videoTrackLine(res));
       setNotes(res.notes);
-      if (!res.quality.ok) { setReason(res.quality.reason || 'трек не построен'); return; }
+      if (!res.quality.ok) {
+        setReason(res.quality.reason || 'трек не построен');
+        return;
+      }
       setReason('');
       // Аудит 2026-10 раунд-3: циклы трека уезжают в хаб (vMax → VBT-потеря)
-      try { onCycles?.(res.cycles); } catch { /* noop — трекер самодостаточен */ }
+      try {
+        onCycles?.(res.cycles);
+      } catch {
+        /* noop — трекер самодостаточен */
+      }
       const type = classifyArmTrajectory(res.points);
       setTrackType(type);
       setSuggestions((suggestWeakPointsForTrack(type) || []).map((s) => s.point));
       setStatus('Готово — метрики ниже (единицы см по калибровке)');
     } catch (e: any) {
       setStatus(`Ошибка разбора: ${e?.message || e}`);
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <AdSec title="📹 Разбор видео (трек кисти)" hint="оффлайн: файл → кадры → траектория. Без CDN/поз-моделей" hook="video-track">
+    <AdSec
+      title="📹 Разбор видео (трек кисти)"
+      hint="оффлайн: файл → кадры → траектория. Без CDN/поз-моделей"
+      hook="video-track"
+    >
       <div className="ad-row" style={{ flexWrap: 'wrap' }}>
         <input
           type="file"
           accept="video/*"
           aria-label="Видео файл схватки"
+          disabled={busy}
           onChange={(e) => onPick(e.target.files?.[0])}
           style={{ minHeight: 44, fontSize: 13 }}
         />
@@ -185,7 +283,14 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
       </div>
       <AdGrid cols="2">
         <AdField label="Известный размер в кадре, см">
-          <input value={knownCm} onChange={(e) => setKnownCm(e.target.value)} inputMode="decimal" aria-label="Известный размер в кадре см" placeholder="10" style={{ minHeight: 44 }} />
+          <input
+            value={knownCm}
+            onChange={(e) => setKnownCm(e.target.value)}
+            inputMode="decimal"
+            aria-label="Известный размер в кадре см"
+            placeholder="10"
+            style={{ minHeight: 44 }}
+          />
         </AdField>
         <div>
           <div className="ad-fl">Отметка размера (drag по кадру)</div>
@@ -197,24 +302,54 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
             onPointerDown={onDragStart}
             onPointerMove={onDragMove}
             onPointerUp={onDragEnd}
-            style={{ width: '100%', maxWidth: 260, border: '1px solid rgba(255,255,255,0.2)', borderRadius: 10, touchAction: 'none', background: '#000' }}
+            style={{
+              width: '100%',
+              maxWidth: 260,
+              border: '1px solid rgba(255,255,255,0.2)',
+              borderRadius: 10,
+              touchAction: 'none',
+              background: '#000',
+            }}
           />
-          <div className="ad-muted" data-arm="video-cal">{dragSpanPx ? `Отрезок ${dragSpanPx}px` : 'Проведите drag по известному объекту'}</div>
+          <div className="ad-muted" data-arm="video-cal">
+            {dragSpanPx ? `Отрезок ${dragSpanPx}px` : 'Проведите drag по известному объекту'}
+          </div>
         </div>
       </AdGrid>
       <div className="ad-row">
-        <AdBtn variant="primary" disabled={busy || !hasVideo} onClick={onAnalyze} aria-label="Разобрать видео">{busy ? '⏳ …' : '▶ Разобрать'}</AdBtn>
-        <span className="ad-muted" data-arm="video-status">{status}</span>
+        <AdBtn variant="primary" disabled={busy || !hasVideo} onClick={onAnalyze} aria-label="Разобрать видео">
+          {busy ? '⏳ …' : '▶ Разобрать'}
+        </AdBtn>
+        <span className="ad-muted" data-arm="video-status">
+          {status}
+        </span>
       </div>
-      {summary && <div className="ad-muted" data-arm="video-summary">{summary}</div>}
-      {reason && <div className="ad-finding" data-level="warn" data-arm="video-reason">⚠ {reason}</div>}
+      {summary && (
+        <div className="ad-muted" data-arm="video-summary">
+          {summary}
+        </div>
+      )}
+      {reason && (
+        <div className="ad-finding" data-level="warn" data-arm="video-reason">
+          ⚠ {reason}
+        </div>
+      )}
       {trackType && (
         <div className="ad-muted" data-arm="video-type">
-          Тип траектории: {trackType === 'inside_hook' ? 'hook (внутрь)' : trackType === 'outside_toproll' ? 'toproll (наружу)' : 'press (прямо)'}
+          Тип траектории:{' '}
+          {trackType === 'inside_hook'
+            ? 'hook (внутрь)'
+            : trackType === 'outside_toproll'
+              ? 'toproll (наружу)'
+              : 'press (прямо)'}
           {suggestions.length > 0 && <> · кандидаты в мёртвые точки: {suggestions.join(', ')} (подтвердите вручную)</>}
         </div>
       )}
-      {notes.length > 0 && <div className="ad-muted" data-arm="video-notes">{notes.join(' · ')}</div>}
+      {notes.length > 0 && (
+        <div className="ad-muted" data-arm="video-notes">
+          {notes.join(' · ')}
+        </div>
+      )}
       <video ref={videoRef} playsInline style={{ display: 'none' }} />
     </AdSec>
   );

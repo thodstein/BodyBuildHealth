@@ -2,6 +2,8 @@
  * arm-grip.engine.ts — модель хватов армлифтинга (как bb-grip).
  * Rolling Thunder / Apollon Axle / Saxon Bar / Hub / Pinch / CoC.
  */
+import { holdE1RM } from './arm-load-quant.engine';
+
 export type ArmGripType = 'support' | 'pinch' | 'crush' | 'hub';
 export type ArmImplement = 'rolling_thunder' | 'apollon_axle' | 'saxon_bar' | 'hub' | 'pinch_block' | 'coc_bullet' | 'farmer_handles' | 'fat_gripz';
 
@@ -52,9 +54,15 @@ export function gripProgression(week: number, maxWeight: number, implement: ArmI
   return Math.round(maxWeight * pct * 2) / 2;
 }
 
+/**
+ * Грубая практическая оценка 1RM по удержанию (НЕ доказательный протокол):
+ * 10 с ≈ 100 %, далее −1 %/с с полом 0.7. Единый канон `holdE1RM`
+ * (arm-load-quant.engine), чтобы родственные оценки не расходились по полу.
+ * `implement` оставлен в сигнатуре для совместимости API — формула от него не зависит.
+ */
 export function estimateGripMax(weight: number, holdSeconds: number, implement: ArmImplement): number {
-  // упрощённо: hold 10с = 100%, 20с = 90%
-  if (holdSeconds <= 10) return weight;
-  const factor = Math.max(0.85, 1 - (holdSeconds - 10) * 0.01);
-  return Math.round(weight / factor);
+  const est = holdE1RM(weight, holdSeconds);
+  if (est != null) return est;
+  const w = Number(weight);
+  return Number.isFinite(w) && w > 0 ? Math.round(w * 2) / 2 : 0;
 }

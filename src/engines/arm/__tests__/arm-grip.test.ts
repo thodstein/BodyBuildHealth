@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { GRIP_IMPLEMENTS, getGripSpec, gripVolumeFor, gripProgression, estimateGripMax } from '../arm-grip.engine';
+import { holdE1RM } from '../arm-load-quant.engine';
 
 describe('arm-grip', () => {
   it('Rolling Thunder spec', () => {
@@ -35,8 +36,17 @@ describe('arm-grip', () => {
     expect(w3).toBeGreaterThan(w1);
     expect(w1).toBe(100);
   });
-  it('estimateGripMax', () => {
+  it('estimateGripMax: 10с = вес, >10с — рост оценки с полом 0.7', () => {
     expect(estimateGripMax(100,10,'rolling_thunder')).toBe(100);
     expect(estimateGripMax(100,20,'rolling_thunder')).toBeGreaterThan(100);
+    expect(estimateGripMax(100,30,'rolling_thunder')).toBeGreaterThan(estimateGripMax(100,20,'rolling_thunder'));
+    // пол 0.7: дальше 40с фактор не падает — оценка упирается в weight / 0.7 (округление до 0.5 кг)
+    expect(estimateGripMax(100,200,'rolling_thunder')).toBe(Math.round((100 / 0.7) * 2) / 2);
+    expect(estimateGripMax(100,500,'saxon_bar')).toBe(estimateGripMax(100,200,'saxon_bar'));
+  });
+  it('estimateGripMax согласован с holdE1RM (единый канон)', () => {
+    for (const [w, h] of [[60, 10], [100, 20], [84, 45], [120, 200]] as const) {
+      expect(estimateGripMax(w,h,'rolling_thunder')).toBe(holdE1RM(w,h));
+    }
   });
 });

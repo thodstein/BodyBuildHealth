@@ -114,3 +114,7 @@ export * from './arm-indirect-rebalance.engine';
 // Волна 5 (parity BB-Auto): пересчёт остатка мезоцикла по факту + цепочка действий диагностики
 export * from './arm-replan.engine';
 export * from './arm-diag-next-actions.engine';
+// Волна 6 (parity BB-Auto): корректирующий микро-блок, боль-мониторинг 24/48ч, оценка плана
+export * from './arm-corrective-block.engine';
+export * from './arm-pain-monitor.engine';
+export * from './arm-plan-score.engine';

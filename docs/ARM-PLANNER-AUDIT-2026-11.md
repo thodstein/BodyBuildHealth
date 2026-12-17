@@ -1121,3 +1121,169 @@ contest-prep, BFR) осознанно не копируется.
   капы только при наличии `inputSnapshot.returnToLoad`.
 - **Коммит**: волны 3–4 закоммичены (`0a88e4e6c`, `b2f38c704`), волна 5 —
   отдельным коммитом; пуш/релиз не выполнялись. В дереве рядом остаётся чужой WIP.
+
+
+## 17. Волна 6 «топ-планировщик»: replan/undo/swap/JSON/overlay в конструкторе, next-actions и журнал в хабе, corrective/pain/score движки, WAF/видео/hold→1RM (2026-12-17)
+
+Волны 1–5 закоммичены (`e4cb77e5e` — волна 5). Волна 6 сделана в этом запросе и
+**не закоммичена** (коммит в запросе не запрашивался); изменения лежат в рабочем
+дереве поверх `e4cb77e5e` (текущий HEAD — чужой nutrition-коммит `0a5255378`,
+родителем которого является волна 5), чужой WIP не трогали.
+
+### 17.1. Что сделано
+
+- **Конструктор** (`ArmAutoConstructor.tsx`):
+  - Replan по факту: кнопка/блок `replan-from-fact` («🔄 Пересчитать остаток по факту»)
+    → `replanArmMesoFromFact(viewPlan, diaryFacts, { fromWeek: weekSel > 1 ? weekSel : undefined })`
+    (при неделе 1 — календарная заморозка движка, а не перезапись прожитых недель);
+    `replanPlan`/`replanResult` как overlay над `builtPlan`; `replanNonce` входит в
+    сигнатуру persist — повторный пересчёт пишется в хранилище, сброс overlay
+    возвращает базу/правки; сброс при сборке/варианте/сбросе правок/инъекции хаба;
+    результат `replan-result` (`armReplanLines`, честное «Изменений нет»);
+    «Добить худшую точку» считается от `replanPlan ?? builtPlan` и сохраняет overlay
+    (`setReplanPlan(next)`), а не сбрасывает его.
+  - Undo/redo правок: 20 снимков, `edit-undo`/`edit-redo` (disabled/aria), redo
+    очищается при новой правке, стеки сбрасываются при сборке; мутации `armEdits`
+    идут через общий wrapper.
+  - Замена упражнений: фолбэк при <2 кандидатах в substitutionGroup (паттерн/мышца/
+    `ARM_SWAP_FALLBACK_GROUPS`, предпочтение оборудованию, self исключён),
+    метаданные `name · equipment · difficulty`, поиск `swapQuery` (имя/оборудование/
+    сложность), строка `swap-meta`; в одной substitutionGroup опции остаются простым
+    именем (legacy-тесты зелёные).
+  - JSON-бэкап: `export-json` («🗄 JSON плана»), payload `{ version: 1, exportedAt, plan }`
+    (один `inputSnapshot` внутри `plan`, цепочка `previousPlan` вырезана), гейт
+    `exportBlocked` + `assertArmPlanExportable`, `saveTextFileApk(..., 'application/json')`
+    + `shareOutcomeLabel`/`flashExportError`.
+  - Оверлей армлифтинга на шаге «Год»: read-only `armlift-annual-overlay` (spec-недели
+    `focus`/«спец», покрытие ВСЕМИ пересекающимися блоками — full/partial/none,
+    подсказка «учесть как ориентир / перенести вручную»), перечитывается на рендере
+    при `step === 'year'` (отзыв согласия скрывает без смены шага; loader consent-гейт).
+  - Карточка `plan-score` (`AdSec hook="plan-score"`, шаг «6 Веса и качество»):
+    `scoreArmPlan(viewPlan)` → «Качество плана: N/100 · band», top-3 summary,
+    пометка «Веса подшкал — практика/эвристика репозитория, не медицинское заключение».
+  - WAF start-card: `eligibilityNote` (`waf-eligibility-note`) и `approxNote`
+    (`waf-approx-note`) для Para/70+.
+- **Хаб** (`ArmDiagnosticsHub.tsx`, `arm-diagnostics-injection.engine.ts`):
+  - `hub-next-actions`: top-5 `armDiagNextActions`, severity→AdBanner,
+    `armDiagNextActionsSummary`, переход по `targetTab` только для валидных вкладок
+    `TAB_DEFS`, red flags читаются только при согласии.
+  - Журнал плана `plan-history`: `ARM_PLAN_HISTORY_KEY = 'he_arm_plan_saved_history'`,
+    cap 5, соседний dedupe; `pushArmPlanHistory` перед перезаписью при инъекции, при
+    откате — план пишется первым, снимок текущего плана пушится в журнал после
+    успешной записи; `restoreArmPlanHistory(idx)` валидирует JSON (non-null object, не массив), пишет
+    `he_arm_plan_saved` + `he_arm_last_plan`, срезает стек до idx; при сбое storage
+    откатывает полу-запись и возвращает null; prev-first откат; успех-тост только
+    после успешной записи, иначе честный failure-тост; `skippedInjury` добавлен в
+    счётчик и текст «Не вставлено (… травма/мобильность)».
+  - **Решение по хранению**: снимки плана (включая health-derived `inputSnapshot`)
+    хранятся локально как план-данные (cap 5) и НЕ входят в health-consent wipe —
+    та же политика, что `he_arm_plan_saved*`; зафиксировано в JSDoc движка и здесь.
+- **Движки волны 6** (детерминированные, экспорт из `arm/index.ts`, с тестами):
+  - `arm-corrective-block.engine.ts` — `buildArmCorrectiveBlock`: микро-блок 4–8 нед,
+    фазы learn→isometric→load→integrate, 1–3 слабые точки (`ARM_WEAK_POINTS`/
+    `ARM_MUSCLES`, legacy-алиасы), пул `ARM_CORRECTIONS`/каталог, дозы
+    `doseForCauseV2`/`waveSetsFor`, капы `perExerciseCap`/`sessionLimitsForArm`,
+    фильтры оборудования/травм, cues из `armExerciseWhy`/каталога; битый вход,
+    не-массив `injuries`, prototype-ключи (`constructor`/`__proto__`/`toString`) →
+    без throw, `weeks: []` + честные предупреждения; фазы/дозы — практика/эвристика.
+  - `arm-pain-monitor.engine.ts` — `armPainMonitor`: 24/48ч поля `painBefore/painDuring/
+    painNextMorning`, `day`, `painScale` → 0–10, опциональные `nightPain/sharp`;
+    пороги BB/Silbernagel (≤5 during, <5 утро, night/sharp → stop), verdict
+    `ok|caution|deload|stop|no_data`, `shouldTrain`, `nextStep`, `reasons`
+    (предупреждение о битой шкале сохраняется и в no_data), дисклеймер «не диагноз / врач».
+  - `arm-plan-score.engine.ts` — `scoreArmPlan` 0–100 + `band` (`QUALITY_GRADE_THRESHOLDS`
+    85/65/45), sub-scores safety/volume/tendon/side/table/balance/structure/acwr,
+    weekly `{week, sets, flags}`, summary; blocked/errors/valid=false/MRV-overflow → 0;
+    тест-неделя засчитывается только в окнах `planArmTestWeeks` (±2 нед); веса
+    помечены как эвристика.
+- **WAF честность**: `arm-waf.engine.ts` additive `simplified`/`approxNote` в
+  `WafStartCard` (Para, 70+→Open — упрощённая сетка, «уточните у организаторов»),
+  классы не менялись; `arm-pro-integration.engine.ts` — `wafLine` и
+  `ArmProSummary.waf` (опциональные `eligibilityNote/simplified/approxNote`);
+  `arm-export.engine.ts` печатная PRO-сводка добавляет notes.
+- **Прочее**: `arm-grip.engine.ts` `estimateGripMax` делегирует `holdE1RM`
+  (`arm-load-quant`, пол 0.7, шаг 0.5 кг, комментарий «не evidence-based»,
+  `implement` оставлен для совместимости API); `arm-video-tracker.tsx` — ревок
+  blob-URL при замене/unmount, `disabled={busy}` + поколение загрузки (`loadSeqRef`);
+  `MacrocyclePanel.tsx` — read-only `armlift-annual-overlay` в ARM-блоке,
+  `#fff` ARM-секции → `var(--text)`, тест-гард запрещает raw hex в ARM-блоке.
+- **Тесты**: новые `arm-constructor-wave6-2026-12.test.tsx`,
+  `arm-constructor-plan-score-2026-12.test.tsx`, `arm-hub-next-actions-2026-12.test.tsx`,
+  `arm-corrective-block.test.ts`, `arm-pain-monitor.test.ts`, `arm-plan-score.test.ts`;
+  расширены `arm-diagnostics-injection.test.ts`, `arm-grip.test.ts`, `arm-waf.test.ts`,
+  `arm-video-tracker.test.tsx`, `macrocycle-panel-arm-chrome-2026-12.test.tsx`,
+  `arm-pro-integration.test.ts`.
+
+- **Доработка по повторному reviewer (verdict Ship, не-блокирующие P2/P3)**:
+  - Конструктор: persist-effect проверяет результат `persistArmPlan` — при сбое
+    хранилища откатывает `committedEditsRef` (ретрай на следующем рендере) и один
+    раз на сигнатуру показывает честный flash «⚠ Не удалось сохранить план в
+    хранилище (доступно/переполнено)»; повторный replan считается от базы
+    `applyArmEdits(builtPlan, armEdits, armWorkMax)`, а не от уже пересчитанного
+    overlay (идемпотентность по тем же фактам, тест); при отсутствии даты старта
+    `fromWeek: 1` + честная подсказка `replan-hint` («дата старта не задана —
+    пересчёт всего плана с недели 1»), с датой — прежняя календарная заморозка;
+    «Добить худшую точку» использует аудит `injectionBase` (`injectionAudit`/
+    `injectionMissing`) для условия, подписи и `worstArmPoint`; фокус-недели
+    оверлея — первые 6 + счётчик `+N` (подписки на событие согласия в файле нет —
+    перечитывание на рендере); тесты: `previousPlan` вырезается из JSON-экспорта
+    при сохранённом `inputSnapshot`, сброс после replan возвращает базу в
+    хранилище, null-ветка `plan-score` (source-guard + empty-state).
+  - Хаб/движок/видео/боль: `restoreArmPlanHistory` валидирует форму снимка
+    (непустые `weeks` у плана или `plan.weeks`, как в `loadPersistedArmPlan`) и
+    пишет `he_arm_plan_saved` + `he_arm_last_plan` одним required-блоком с откатом
+    saved/last/history при любом сбое до обрезки журнала; `handleInjectP0`/
+    `handleRollbackP0` пишут план первым (оба ключа обязательны), журнал/prev —
+    только после успешной записи, при сбое — failure-тост без истории/prev/
+    «вставлено»/«восстановлено»; `arm-video-tracker` cleanup инкрементит
+    `loadSeqRef` (stale-продолжение после unmount/замены ничего не пишет; тесты
+    stale success/catch/unmount); `arm-pain-monitor` даёт предупреждение
+    «некорректен» для нечисловой/`Infinity`/`NaN`/`≤0` `painScale`, в т.ч. в
+    `no_data`.
+
+### 17.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `vitest src/engines/arm` (после hardening-раунда) | **142 файла / 1877 тестов, 0 падений, EXIT=0** |
+| `vitest annual-training + pose-angles` | **8 / 143, EXIT=0** |
+| `vitest arm-* + arm-apk-pack + macrocycle-panel-*` | **49 файлов / 445 тестов, EXIT=0** |
+| точечно `arm-export + arm-cycle-r6 + arm-pro-integration` | **3 / 31, EXIT=0** |
+| полный `npm run type-check` (волна 6 + фиксы + hardening) | **EXIT=0, 0 ошибок TS** (повторный прогон после hardening-раунда: лог `arm_typecheck_w6c.log`, `EXIT=0`; чужой WIP `ReverseDietCard.tsx` к этому моменту исправлен/закоммичен его владельцем) |
+| `npm run verify:apk-design` | **OK** |
+| `git diff --check` (ARM/docs) | **0** |
+| `npx prettier --check` изменённых файлов | новые/мелкие правки — OK; 4 файла не-Prettier-чистые **pre-existing** (падали и на HEAD): `arm-grip.engine.ts`, `arm-waf.engine.ts`, `arm-pro-integration.engine.ts`, `MacrocyclePanel.tsx` — их диффы минимальны, в окружающем стиле; `arm-video-tracker.tsx` отформатирован Prettier (baseline был однострочным) |
+| reviewer волны 6 (1-й проход, read-only) | **Fix first**: (P1) повторный replan не персистился (сигнатура `'replan'`), `fromWeek: weekSel` обходит календарную заморозку, «Добить худшую точку» теряет overlay; (P2) WAF `approxNote` не выводится, план-скор/корректирующий/болевой движки без потребителя, журнал не в consent-wipe; (P3) гарды corrective-block, `skippedInjury`, валидация откатов, `disabled={busy}`, `painScale`, тест-неделя, overlay-подсказка, JSON-дубль |
+| фиксы после reviewer | P1a `replanNonce` в сигнатуре persist (+тест двойного replan); P1b `fromWeek: weekSel > 1 ? weekSel : undefined` (+тест календарной заморозки); P1c `injectionBase = replanPlan ?? builtPlan` + `setReplanPlan(next)`; P2 WAF notes в start-card/`wafLine`/print; `plan-score` карточка в конструкторе (+тест); P2-решение по хранению журнала в JSDoc+доке; P3 все исправлены и покрыты тестами |
+| reviewer волны 6 (повторный проход по фиксам) | **Ship**: все P1 закрыты, P0/P1-регрессий нет; не-блокирующие P2/P3 (атомарность `he_arm_last_plan`, тихий сбой persist, компаундинг повторного replan, честность без даты старта, форма снимка, stale unmount видео, нечисловой `painScale`) — все закрыты hardening-раундом (воркеры C/D), кроме подписки на событие согласия (в коде конструктора такого события нет; перечитывание на рендере) |
+| verifier волны 6 (1-й проход) | **PARTIAL** до фиксов (все запускаемые проверки зелёные; нашёл те же 3 дефекта replan-интеграции + WAF-honesty) |
+| verifier волны 6 (2-й проход, post-fix) | **PASS**: скоуп = заявленному списку, `git diff --check` 0, `verify:apk-design` OK, точечный vitest **13 файлов / 156 тестов, exit 0**, логи 142/1874, 8/143, 49/430, type-check EXIT=0 (0 `error TS`), gradle `BUILD SUCCESSFUL in 51s`; все фиксы reviewer подтверждены по коду и тестам; доки сверил (неточности §17 — HEAD, pre-existing prettier-файлы, порядок push/откат — исправлены; добавлен тест на печатную WAF-сводку: `arm-export.test.ts` 16/16) |
+| APK debug сборка (после hardening) | `npm run build:native` + `gradlew assembleDebug` → **BUILD SUCCESSFUL in 35s** (APK 137.6 МБ, 09:51:41) |
+| APK smoke (эмулятор `bbh_api36`, headless) | install `Success`, launch COLD 7.3 с; CDP: ARM-конструктор → «4 Сплит и цикл» → «⚡ Собрать план»: **18 ex-why, 18 cues**, `replan-from-fact` = 1, `edit-undo`/`edit-redo` = 1/1, `export-json`/`export-xlsx` = 1/1, overlay без согласия = 0; шаг «6 Веса и качество»: `plan-fact-card` = 1, `plan-score` = 1 («Качество плана: 63/100 · 🟠 удовлетворительно», пометка «практика/эвристика… не медицинское заключение»), `plan-audit-card` = 1, `gates` = 1; **0 JS-исключений**, logcat без FATAL/Uncaught/TypeError; эмулятор остановлен |
+
+### 17.3. Остаток и риски (после волны 6)
+
+- **Не закоммичено**: волна 6 в рабочем дереве (коммит не запрашивался); рядом
+  чужой WIP и устаревший untracked `tsc-out.txt` (не наш).
+- **Движки без UI-потребителя**: `buildArmCorrectiveBlock` и `armPainMonitor`
+  готовы (тесты, экспорт), но пока не подключены к экранам (кандидаты: карточка
+  корректирующего микро-блока в хабе/конструкторе, 24/48ч болевой опрос в дневнике
+  или хабе); `scoreArmPlan` уже выведен в конструкторе.
+- **Хаб next-actions**: `readiness`/`returnToLoad` не передаются (хаб их не считает),
+  поэтому приоритетные действия по готовности/RTL там не появляются; ACWR в хабе
+  мемоизирован `[]`.
+- **PRO-сводка/PDF/WAF**: официальной сетки WAF Para/70+ по-прежнему нет — только
+  честная пометка «упрощённая/не официальная, уточните у организаторов».
+- **Прочее из паритет-скана, не входившее в волну 6**: персональная MEV-калибровка,
+  wearable-синк, адаптивный тейпер, пикер сохранённых ARM-программ, углубление
+  autocoach/PED/split-контента, история/эффект диагностики, журнал плана в UI
+  конструктора (N-шаговый есть в хабе), ленивый xlsx внутри движка (в UI — ленивый),
+  bulk-edit недели/propagate правок, остаточные raw-hex/BB-контролы
+  `MacrocyclePanel` вне ARM-секции, «В годовой план» в армлифтинг-хабе (ручной
+  снапшот).
+- **Мелкие риски**: React `act(...)` предупреждение в одном legacy UI-тесте
+  (`arm-top-ui`) — прогон зелёный; `arm-replan` для `reason:'time'|'equipment'`
+  только rationale, `reason:'pain'` — капы при наличии `inputSnapshot.returnToLoad`;
+  базовая сборка плана даёт 63/100 («удовлетворительно») — честный результат
+  эвристики (много MEV-дефицитов/side-прогрессии в дефолтном вводе), не подгонялся;
+  `plan-score` и plan-fact живут на шаге «6 Веса и качество».

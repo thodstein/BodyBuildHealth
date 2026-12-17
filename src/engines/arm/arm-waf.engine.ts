@@ -4,6 +4,7 @@
  * Источник: WAF 2025 Rules (waf-armwrestling.com): Senior M11 / F8,
  * Master 40-49, Grand 50-59, SeniorGrand 60-69, SuperSenior 70+,
  * SubJunior 14-15, Junior 16-18, Youth 19-23 + Para (PID/PIU/VI/HI/CP, упрощённо).
+ * Упрощения (Para-сетка, 70+ → Open) явно помечаются в карточке старта (simplified/approxNote).
  * Левая и правая руки — отдельные зачёты.
  *
  * Чистый модуль без импортов (изолирован). Все веса в кг.
@@ -139,6 +140,10 @@ export interface WafStartCard {
   weighInNote: string;
   /** 26.10.2026: непусто, если возраст вне зачётных групп WAF (<14). */
   eligibilityNote?: string | null;
+  /** Честный флаг: сетка для этого зачёта упрощена (Para или 70+) — не официальный WAF. */
+  simplified?: boolean;
+  /** Пометка об упрощении (Para / 70+); null, если упрощённые ветки не задействованы. */
+  approxNote?: string | null;
 }
 
 /**
@@ -180,6 +185,17 @@ export function buildWafStartCard(input: {
   const eligibilityNote = ageYears < 14
     ? '⚠ WAF Sub-Junior — 14–15 лет: до 14 лет зачётной категории нет (тренировка/локальные старры).'
     : null;
+  // Честность сетки: Para-классы и 70+ (сведены к Open) — упрощение, а не
+  // официальные правила WAF; не выдумываем числа, а явно говорим об этом в карточке.
+  const paraSimplified = para !== 'none';
+  const ageSimplified = ageGroup === 'ssgrandmaster70';
+  const simplified = paraSimplified || ageSimplified;
+  const approxNote = simplified
+    ? `Сетка упрощённая (не официальный WAF): ${[
+        paraSimplified ? `Para ${para} — весовые классы упрощены` : '',
+        ageSimplified ? '70+ — весовые сведены к Open' : '',
+      ].filter(Boolean).join('; ')}. Уточните у организаторов.`
+    : null;
   return {
     sex,
     ageYears,
@@ -192,6 +208,8 @@ export function buildWafStartCard(input: {
     strapNote,
     weighInNote,
     eligibilityNote,
+    simplified,
+    approxNote,
   };
 }
 

@@ -11,7 +11,7 @@
  *  - macrocycle-control-popup: aria-modal + aria-labelledby, начальный фокус,
  *    Escape, Tab-ловушка, возврат фокуса на открывший контрол, Android back;
  *  - ARM-контролы и кнопки годовой сборки — minHeight 44px;
- *  - в ARM-специфичном блоке нет сырых акцентных hex.
+ *  - в ARM-специфичном блоке нет сырых hex (любых).
  */
 import React from 'react';
 import fs from 'node:fs';
@@ -22,6 +22,8 @@ import { MacrocyclePanel } from '../MacrocyclePanel';
 import { buildBbMacrocycle, serializeBbMacro } from '../../../../engines/lms/macrocycle.engine';
 import { annualPlanFromMacro } from '../../../../engines/annual-training/block-builders.engine';
 import { saveAnnualTrainingPlan } from '../../../../engines/annual-training/annual-training-storage';
+import { ARM_CONSENT_KEY } from '../../../../engines/arm/arm-consent';
+import { ARMLIFT_ANNUAL_SYNC_KEY } from '../../../../engines/arm/armlift-annual-bridge.engine';
 
 const printHtmlApkMock = vi.hoisted(() => vi.fn(async () => 'saved' as const));
 const saveTextFileApkMock = vi.hoisted(() => vi.fn(async () => 'saved' as const));
@@ -93,13 +95,13 @@ describe('MacrocyclePanel — APK-safe source guards', () => {
     expect(SOURCE).not.toContain('--macro-card-border');
   });
 
-  it('ARM-специфичный блок без сырых акцентных hex; годовые кнопки ≥44px', () => {
+  it('ARM-специфичный блок без сырых hex; годовые кнопки ≥44px', () => {
     const armStart = SOURCE.indexOf("b.ref.kind === 'ARM' && (() => {");
     const armEnd = SOURCE.indexOf("b.ref.kind === 'BB' && (", armStart);
     expect(armStart).toBeGreaterThan(0);
     expect(armEnd).toBeGreaterThan(armStart);
     const armBlock = SOURCE.slice(armStart, armEnd);
-    expect(armBlock).not.toMatch(/#(?:00e68a|c9f73a|22c55e|34d399|60a5fa|a78bfa|c084fc|3b82f6|8b5cf6)\b/i);
+    expect(armBlock).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
 
     const annualStart = SOURCE.indexOf('{/* 🧩 Сборка года по конструкторам');
     const annualEnd = SOURCE.indexOf('{/* 📖 Обоснование (rationale)');
@@ -317,5 +319,53 @@ describe('MacrocyclePanel — ARM touch targets', () => {
     expect(rirBtn.style.minHeight).toBe('44px');
     expect(screen.getByLabelText('Переместить блок влево').style.minWidth).toBe('44px');
     expect(screen.getByLabelText('Переместить блок вправо').style.minWidth).toBe('44px');
+  });
+});
+
+async function openArmBlockForOverlay(): Promise<void> {
+  render(<MacrocyclePanel level="II-KMS" goal="powerlifting" onApplyCycle={() => {}} />);
+  fireEvent.click(screen.getByText('Построить макроцикл'));
+  await waitFor(() => expect(screen.getByText('Сборка года по конструкторам')).toBeTruthy());
+  fireEvent.click(screen.getByLabelText(/^Блок .*недели 1-/));
+  await waitFor(() => expect(screen.getByText('💪 Арм (арм-авто)')).toBeTruthy());
+  fireEvent.click(screen.getByText('💪 Арм (арм-авто)'));
+  await waitFor(() => expect(screen.getByText(/Конструктор блока изменён на .*Арм/)).toBeTruthy());
+}
+
+describe('MacrocyclePanel — armlift annual overlay (read-only)', () => {
+  it('показывает компактный ориентир из he_armlift_annual_sync_v1 для ARM-блока', async () => {
+    localStorage.setItem(ARM_CONSENT_KEY, '1');
+    localStorage.setItem(
+      ARMLIFT_ANNUAL_SYNC_KEY,
+      JSON.stringify({
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        startWeek: 3,
+        weeks: [
+          { week: 3, focus: ['thumb', 'pronation'], note: 'Армлифтинг спец: Rolling Thunder' },
+          { week: 4, focus: [], note: 'Армлифтинг: поддержание фаз' },
+        ],
+      }),
+    );
+    await openArmBlockForOverlay();
+    const overlay = document.querySelector('[data-arm="armlift-annual-overlay"]') as HTMLElement | null;
+    expect(overlay).toBeTruthy();
+    expect(overlay!.textContent).toContain('старт с нед 3');
+    expect(overlay!.textContent).toContain('thumb, pronation');
+    expect(overlay!.textContent).toContain('Армлифтинг спец: Rolling Thunder');
+    expect(overlay!.textContent).toMatch(/учтено как ориентир для ARM-блока/i);
+  });
+
+  it('без overlay блок ориентира отсутствует', async () => {
+    await openArmBlockForOverlay();
+    expect(document.querySelector('[data-arm="armlift-annual-overlay"]')).toBeNull();
+  });
+
+  it('без согласия ARM overlay не читается и не показывается', async () => {
+    localStorage.setItem(
+      ARMLIFT_ANNUAL_SYNC_KEY,
+      JSON.stringify({ startWeek: 3, weeks: [{ week: 3, focus: ['thumb'], note: 'Армлифтинг спец: RT' }] }),
+    );
+    await openArmBlockForOverlay();
+    expect(document.querySelector('[data-arm="armlift-annual-overlay"]')).toBeNull();
   });
 });

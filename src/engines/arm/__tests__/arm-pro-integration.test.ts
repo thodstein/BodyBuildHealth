@@ -46,13 +46,20 @@ describe('arm-pro-integration (A–J сквозной)', () => {
       diary: [{ dateIso: '2026-09-01', srpe: 9, elbowPain: 6 }],
     });
     const vol = (pl: any) =>
-      pl.weeks[0].sessions.reduce((a: number, s: any) => a + s.exercises.reduce((aa: number, e: any) => aa + e.sets, 0), 0);
+      pl.weeks[0].sessions.reduce(
+        (a: number, s: any) => a + s.exercises.reduce((aa: number, e: any) => aa + e.sets, 0),
+        0,
+      );
     expect(vol(pain)).toBeLessThan(vol(clean));
     expect(pain.rationale.join(' ')).toMatch(/Дневник/);
     expect(pain.safetyWarnings.join(' ')).toMatch(/Авторегуляция/);
   });
   it('спарринг 100% в делоад — запрет', () => {
-    const pro = applyArmPro({ ...BASE, sparring: { intensityPct: 100, partnerDeltaKg: 0 }, diary: [{ dateIso: '2026-09-01', srpe: 9 }] } as any);
+    const pro = applyArmPro({
+      ...BASE,
+      sparring: { intensityPct: 100, partnerDeltaKg: 0 },
+      diary: [{ dateIso: '2026-09-01', srpe: 9 }],
+    } as any);
     // diary-sRPE не запрещает спарринг сам по себе; делоад запрещает:
     const pro2 = applyArmPro({ ...BASE, sparring: { intensityPct: 100, partnerDeltaKg: 0 } } as any);
     expect(pro2.sparringLine).toMatch(/допущен/);
@@ -117,9 +124,70 @@ describe('arm-pro-integration (A–J сквозной)', () => {
   });
   it('сводка пустая без PRO-ввода; попытки для лифтинга', () => {
     const empty = buildArmProSummary({ ...BASE } as any);
-    expect(empty).toEqual({ waf: null, bilateral: null, cut: null, supermatch: null, sparring: null, attempts: null, video: null, autoreg: null, cns: null, cycle: null, medley: null, coc: null, regimen: null });
-    const lift = buildArmProSummary({ ...BASE, discipline: 'armlifting', workMax: { grip_support: 100 }, sex: 'male' } as any);
+    expect(empty).toEqual({
+      waf: null,
+      bilateral: null,
+      cut: null,
+      supermatch: null,
+      sparring: null,
+      attempts: null,
+      video: null,
+      autoreg: null,
+      cns: null,
+      cycle: null,
+      medley: null,
+      coc: null,
+      regimen: null,
+    });
+    const lift = buildArmProSummary({
+      ...BASE,
+      discipline: 'armlifting',
+      workMax: { grip_support: 100 },
+      sex: 'male',
+    } as any);
     expect(lift.attempts?.attempts).toEqual([90, 96, 102]);
     expect(lift.attempts?.wrPct).toBeCloseTo((100 / 130.5) * 100, 0);
+  });
+  it('WAF 70+/Para/<14: approxNote и eligibilityNote попадают в wafLine и сводку', () => {
+    const pro70 = applyArmPro({ ...BASE, bodyWeightKg: 80, ageYears: 72, arm: 'both', sex: 'male' } as any);
+    expect(pro70.wafLine).toMatch(/упрощ/i);
+    expect(pro70.wafLine).toMatch(/70\+/);
+    expect(pro70.wafLine).toMatch(/не официальн/i);
+    expect(pro70.rationale.join(' ')).toMatch(/упрощ/i);
+    const sum70 = buildArmProSummary({ ...BASE, bodyWeightKg: 80, ageYears: 72, arm: 'both', sex: 'male' } as any);
+    expect(sum70.waf?.simplified).toBe(true);
+    expect(sum70.waf?.approxNote).toMatch(/70\+/);
+
+    const proPara = applyArmPro({
+      ...BASE,
+      bodyWeightKg: 70,
+      ageYears: 30,
+      arm: 'left',
+      sex: 'male',
+      paraClass: 'PID',
+    } as any);
+    expect(proPara.wafLine).toMatch(/Para PID/);
+    expect(proPara.wafLine).toMatch(/упрощ/i);
+    const sumPara = buildArmProSummary({
+      ...BASE,
+      bodyWeightKg: 70,
+      ageYears: 30,
+      arm: 'left',
+      sex: 'male',
+      paraClass: 'PID',
+    } as any);
+    expect(sumPara.waf?.simplified).toBe(true);
+    expect(sumPara.waf?.approxNote).toMatch(/Para PID/);
+
+    const proYoung = applyArmPro({ ...BASE, bodyWeightKg: 80, ageYears: 12, arm: 'both', sex: 'male' } as any);
+    expect(proYoung.wafLine).toMatch(/зачётной категории нет/i);
+    const sumYoung = buildArmProSummary({ ...BASE, bodyWeightKg: 80, ageYears: 12, arm: 'both', sex: 'male' } as any);
+    expect(sumYoung.waf?.eligibilityNote).toMatch(/14/);
+    expect(sumYoung.waf?.approxNote).toBeNull();
+
+    const normal = buildArmProSummary({ ...BASE, bodyWeightKg: 84.5, ageYears: 30, arm: 'both', sex: 'male' } as any);
+    expect(normal.waf?.simplified).toBe(false);
+    expect(normal.waf?.approxNote).toBeNull();
+    expect(normal.waf?.eligibilityNote).toBeNull();
   });
 });

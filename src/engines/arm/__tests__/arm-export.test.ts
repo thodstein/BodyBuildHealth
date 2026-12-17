@@ -8,6 +8,7 @@ import {
   armPlanExportBlockReasons,
   ArmPlanExportBlockedError,
   buildArmPrintHtml,
+  buildArmProSummaryHtml,
   buildArmIcs,
   buildArmPlanCsv,
   isArmPlanExportBlocked,
@@ -260,5 +261,42 @@ describe('arm-export', () => {
     };
     expect(isArmPlanExportBlocked(broken)).toBe(true);
     expect(armPlanExportBlockReasons(broken)).toEqual(['Н1: sets != workSets']);
+  });
+
+  it('PRO-сводка WAF: approxNote/eligibilityNote добавляются и экранируются', () => {
+    const base: any = {
+      cycle: null,
+      medley: null,
+      coc: null,
+      bilateral: null,
+      cut: null,
+      supermatch: null,
+      sparring: null,
+      attempts: null,
+      video: null,
+      autoreg: null,
+      cns: null,
+      regimen: null,
+    };
+    const old = buildArmProSummaryHtml({
+      ...base,
+      waf: {
+        ageGroup: 'ssgrandmaster70',
+        weightClass: 'Open',
+        entries: 1,
+        weighInNote: 'ок',
+        simplified: true,
+        approxNote: 'упрощённая сетка <x>',
+        eligibilityNote: 'возраст <14 — уточните',
+      },
+    } as any);
+    expect(old).toContain('упрощённая сетка &lt;x&gt;');
+    expect(old).toContain('возраст &lt;14 — уточните');
+    const senior = buildArmProSummaryHtml({
+      ...base,
+      waf: { ageGroup: 'senior', weightClass: '80', entries: 1, weighInNote: 'ок', approxNote: null },
+    } as any);
+    expect(senior).toContain('WAF senior');
+    expect(senior).not.toContain('упрощённая');
   });
 });

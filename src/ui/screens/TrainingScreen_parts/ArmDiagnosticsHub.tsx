@@ -41,7 +41,7 @@ import {
 import { resolveArmLevelByTests } from '../../../engines/arm/arm-benchmarks.engine';
 import { ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
 import { applyToPlanner } from './planner-bridge';
-import { AdRoot, AdCard, AdBtn, AdSteps, AdChip } from './arm-design-system';
+import { AdRoot, AdCard, AdBtn, AdSteps, AdChip, AdSec, AdBanner } from './arm-design-system';
 import { TAB_DEFS } from './arm-hub-shared';
 import type { HubTab, TiqBout } from './arm-hub-shared';
 import { HubHead, HubOutput, HubP0Panel, HubAction, HubActionBar, HubTabNext, HubScenarios } from './arm-hub-panels';
@@ -59,6 +59,8 @@ import {
 } from '../../../engines/arm/arm-biomechanics.engine';
 import { ARM_CORRECTIONS } from '../../../engines/arm/arm-weakpoint-corrections';
 import { auditArmPlan, worstArmPoint } from '../../../engines/arm/arm-plan-audit.engine';
+import { buildArmReport } from '../../../engines/arm/arm-report.engine';
+import { armDiagNextActions, armDiagNextActionsSummary } from '../../../engines/arm/arm-diag-next-actions.engine';
 import { diagnoseArmWeakCause } from '../../../engines/arm/arm-weak-cause.engine';
 import { rankCorrectionsForArm } from '../../../engines/arm/arm-correction-rank.engine';
 import { doseLabel } from '../../../engines/arm/arm-correction-dose.engine';
@@ -75,6 +77,9 @@ import {
   saveArmPlanPrev,
   loadArmPlanPrev,
   clearArmPlanPrev,
+  pushArmPlanHistory,
+  loadArmPlanHistory,
+  restoreArmPlanHistory,
 } from '../../../engines/arm/arm-diagnostics-injection.engine';
 import {
   detectArmWeakByE1rm,
@@ -193,6 +198,25 @@ function clearArmHealthKeys(): void {
   // Единый список ARM health-ключей (включая армлифтинг-хаб): смена согласия
   // в одном хабе не открывает скрытые данные другого.
   clearArmHealthStorage();
+}
+
+/** Короткая подпись снимка плана из журнала: паттерн/недели/дата/размер (если парсится). */
+function planHistoryPreview(raw: string): string {
+  try {
+    const j = JSON.parse(raw);
+    const plan = j?.plan?.weeks ? j.plan : j?.weeks ? j : null;
+    if (!plan) return 'план не распознан';
+    const bits: string[] = [];
+    const pat = plan.pattern?.name || plan.pattern?.id || plan.name;
+    if (pat) bits.push(String(pat));
+    if (Array.isArray(plan.weeks) && plan.weeks.length) bits.push(`${plan.weeks.length} нед`);
+    const date = String(plan.planStartDate || plan.inputSnapshot?.planStartWeek || j?.planStartDate || '').slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) bits.push(date);
+    bits.push(`${Math.max(0.1, Math.round((raw.length / 1024) * 10) / 10)} КБ`);
+    return bits.join(' · ');
+  } catch {
+    return 'битый JSON';
+  }
 }
 
 type ArmDiagState = {
@@ -357,6 +381,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
   const [specWeeks, setSpecWeeks] = useState(String((p1saved as any).specWeeks ?? '6'));
   const [injectMsg, setInjectMsg] = useState('');
   const [planNonce, setPlanNonce] = useState(0);
+  const [planHistoryNonce, setPlanHistoryNonce] = useState(0);
   // Паритет с ТА/стронгом: ⭐ предпочитаемое упражнение коррекции на мёртвую точку.
   // Реально влияет: идёт первым в rankedIds инъекции и в preferredExerciseIds моста.
   const [armPrefCorr, setArmPrefCorrState] = useState<Record<string, string>>(() => {
@@ -1229,6 +1254,96 @@ export const ArmDiagnosticsHub: React.FC = () => {
     }
   }, [armPlan, state.weakPoints]);
 
+  // ── «Что делать дальше»: приоритетная цепочка из данных хаба ──────────────
+  // Отчёт плана: сохранённый snapshot.report или честный пересчёт buildArmReport
+  // (минимальный план без pattern может не пересчитаться — тогда null, не падаем).
+  const armNextReport = useMemo(() => {
+    if (!armPlan) return null;
+    try {
+      const existing = (armPlan as any).report;
+      if (existing && typeof existing === 'object' && Array.isArray(existing.warnings)) return existing;
+      return buildArmReport(armPlan as any);
+    } catch {
+      return null;
+    }
+  }, [armPlan]);
+
+  // Аудит для next-actions: покрытие/дубли из auditArmPlan + предупреждения
+  // validation (включая blocked/errors) + humerus/balance из отчёта диагностики.
+  // Движок при наличии audit не читает plan.validation сам — поэтому сливаем сюда.
+  const armNextAudit = useMemo(() => {
+    const out: any = {};
+    if (armAudit) {
+      for (const k of [
+        'missing',
+        'duplicates',
+        'coveragePct',
+        'warnings',
+        'tendonWarnings',
+        'humerusWarnings',
+        'balanceWarnings',
+      ]) {
+        if ((armAudit as any)[k] !== undefined) out[k] = (armAudit as any)[k];
+      }
+    }
+    const addList = (key: string, values: unknown) => {
+      if (!Array.isArray(values) || values.length === 0) return;
+      const prev: any[] = Array.isArray(out[key]) ? out[key] : [];
+      const seen = new Set(prev.map((v) => String(JSON.stringify(v))));
+      const next = [...prev];
+      for (const v of values) {
+        const sig = String(JSON.stringify(v));
+        if (v == null || seen.has(sig)) continue;
+        seen.add(sig);
+        next.push(v);
+      }
+      if (next.length) out[key] = next;
+    };
+    const v = (armPlan as any)?.validation;
+    if (v && typeof v === 'object') {
+      addList('warnings', v.warnings);
+      addList('warnings', v.blocked);
+      addList('warnings', v.errors);
+      addList('tendonWarnings', v.tendonWarnings);
+      addList('humerusWarnings', v.humerusWarnings);
+      addList('balanceWarnings', v.balanceWarnings);
+      addList('mrvOverflow', v.mrvOverflow);
+    }
+    const diagReport: any = report;
+    if (diagReport && typeof diagReport === 'object') {
+      addList('humerusWarnings', diagReport.humerusWarnings);
+      addList('balanceWarnings', diagReport.balanceWarnings);
+    }
+    return Object.keys(out).length ? out : null;
+  }, [armAudit, armPlan, report]);
+
+  // Журнал снимков плана (N-шаговая история перезаписей; не health-данные — без consent-гейта).
+  const planHistory = useMemo(() => {
+    try {
+      return loadArmPlanHistory();
+    } catch {
+      return [];
+    }
+  }, [planNonce, planHistoryNonce, forceHistoryTick, healthEpoch]);
+
+  const nextActions = (() => {
+    try {
+      const flags = consent && armConsentGranted() ? redFlagLabels(loadRedFlags()) : [];
+      return armDiagNextActions({
+        redFlags: flags,
+        report: armNextReport as any,
+        acwr: acwr ? { ratio: (acwr as any).ratio } : null,
+        audit: armNextAudit,
+        plan: armPlan as any,
+        hasConsent: consent,
+        hasData: !!armPlan,
+      });
+    } catch {
+      return [];
+    }
+  })();
+  const nextSummary = armDiagNextActionsSummary(nextActions);
+
   const diarySessionsP0 = useMemo(() => {
     // ROUND-10: живой дневник — he_workout_log_v2; легаси-ключи больше не пишутся,
     // а пустой `'[]'` в них раньше глушил чтение (единый адаптер — hub-diary.engine).
@@ -1657,11 +1772,6 @@ export const ArmDiagnosticsHub: React.FC = () => {
       setTimeout(() => setInjectMsg(''), 2500);
       return;
     }
-    try {
-      saveArmPlanPrev(raw);
-    } catch {
-      /* noop */
-    }
     const idx = (plan.weeks || []).map((_: any, i: number) => i).filter((i: number) => !(plan.weeks[i] as any)?.deload);
     const targetSets: Record<string, number> = {};
     const targetSetsByWeek: Record<number, Record<string, number>> = {};
@@ -1743,12 +1853,12 @@ export const ArmDiagnosticsHub: React.FC = () => {
       });
       working = r.plan;
       injected = r.injected;
-      skipped = r.skippedBudget + r.skippedDup + r.skippedHumerus;
+      skipped = r.skippedBudget + r.skippedDup + r.skippedHumerus + (r.skippedInjury ?? 0);
     } catch {
       /* noop */
     }
     if (!injected) {
-      setInjectMsg(`⊘ Не вставлено (скипов: ${skipped} — бюджет/дубли/humerus)`);
+      setInjectMsg(`⊘ Не вставлено (скипов: ${skipped} — бюджет/дубли/humerus/травма-мобильность)`);
       setTimeout(() => setInjectMsg(''), 3000);
       return;
     }
@@ -1773,14 +1883,39 @@ export const ArmDiagnosticsHub: React.FC = () => {
         /* опционально */
       }
       const payload = JSON.stringify(parsed?.plan?.weeks ? { ...parsed, plan: working } : working);
-      localStorage.setItem('he_arm_plan_saved', payload);
+      // План — обязателен: конструктор читает he_arm_last_plan, поэтому оба ключа
+      // пишем в одном required-блоке; при сбое полу-запись откатываем (review wave 6).
+      const prevSavedRaw = localStorage.getItem('he_arm_plan_saved');
+      const prevLastRaw = localStorage.getItem('he_arm_last_plan');
+      const restoreKey = (key: string, value: string | null): void => {
+        try {
+          if (value == null) localStorage.removeItem(key);
+          else localStorage.setItem(key, value);
+        } catch {
+          /* noop — best-effort откат полу-записи */
+        }
+      };
       try {
+        localStorage.setItem('he_arm_plan_saved', payload);
         localStorage.setItem('he_arm_last_plan', payload);
+      } catch {
+        restoreKey('he_arm_plan_saved', prevSavedRaw);
+        restoreKey('he_arm_last_plan', prevLastRaw);
+        throw new Error('plan write failed');
+      }
+      // Журнал/prev: снимок текущего (до инъекции) плана — только после успешной записи плана.
+      try {
+        pushArmPlanHistory(raw);
+      } catch {
+        /* noop */
+      }
+      try {
+        saveArmPlanPrev(raw);
       } catch {
         /* noop */
       }
     } catch {
-      setInjectMsg('Не влезло в хранилище — очисти старые планы');
+      setInjectMsg('Не удалось записать план (хранилище недоступно/переполнено)');
       setTimeout(() => setInjectMsg(''), 2500);
       return;
     }
@@ -1798,27 +1933,103 @@ export const ArmDiagnosticsHub: React.FC = () => {
   };
 
   const handleRollbackP0 = () => {
+    let message = '↩ План восстановлен до инъекции';
+    let ok = false;
     try {
       const prev = loadArmPlanPrev();
-      if (!prev) return;
-      localStorage.setItem('he_arm_plan_saved', prev);
-      try {
-        localStorage.setItem('he_arm_last_plan', prev);
-      } catch {
-        /* noop */
+      if (prev) {
+        let cur: string | null = null;
+        try {
+          cur = localStorage.getItem('he_arm_plan_saved') || localStorage.getItem('he_arm_last_plan');
+        } catch {
+          /* noop */
+        }
+        // Оба ключа плана обязательны (конструктор читает he_arm_last_plan): при сбое
+        // полу-запись откатываем, журнал/prev не трогаем (review wave 6).
+        const prevSavedRaw = localStorage.getItem('he_arm_plan_saved');
+        const prevLastRaw = localStorage.getItem('he_arm_last_plan');
+        const restoreKey = (key: string, value: string | null): void => {
+          try {
+            if (value == null) localStorage.removeItem(key);
+            else localStorage.setItem(key, value);
+          } catch {
+            /* noop — best-effort откат полу-записи */
+          }
+        };
+        try {
+          localStorage.setItem('he_arm_plan_saved', prev);
+          localStorage.setItem('he_arm_last_plan', prev);
+        } catch {
+          restoreKey('he_arm_plan_saved', prevSavedRaw);
+          restoreKey('he_arm_last_plan', prevLastRaw);
+          throw new Error('plan write failed');
+        }
+        // Журнал: текущий план перед перезаписью — снимком, только после успешной записи плана.
+        try {
+          if (cur && cur !== prev) pushArmPlanHistory(cur);
+        } catch {
+          /* noop */
+        }
+        clearArmPlanPrev();
+        ok = true;
+      } else {
+        // 1-шагового снимка нет — откат по последнему снимку журнала.
+        const hist = loadArmPlanHistory();
+        if (!hist.length) {
+          setInjectMsg('⚠ Не удалось восстановить план: снимков нет');
+          setTimeout(() => setInjectMsg(''), 2500);
+          return;
+        }
+        if (!restoreArmPlanHistory(hist.length - 1)) {
+          setInjectMsg('⚠ Не удалось записать план (хранилище недоступно/переполнено)');
+          setTimeout(() => setInjectMsg(''), 2500);
+          return;
+        }
+        message = '↩ План восстановлен из журнала';
+        ok = true;
       }
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      setInjectMsg('⚠ Не удалось записать план (хранилище недоступно/переполнено)');
+      setTimeout(() => setInjectMsg(''), 2500);
+      return;
+    }
+    setHasInjectPrev(false);
+    setPlanNonce((n) => n + 1);
+    setPlanHistoryNonce((n) => n + 1);
+    try {
+      window.dispatchEvent(new Event('he-arm-plan-saved'));
+    } catch {
+      /* noop */
+    }
+    setInjectMsg(message);
+    setTimeout(() => setInjectMsg(''), 2500);
+  };
+
+  /** Откат к снимку журнала (новые снимки — сверху, кнопка у 3 новейших). */
+  const handleRollbackHistoryP0 = (idx: number) => {
+    const restored = restoreArmPlanHistory(idx);
+    if (!restored) {
+      setInjectMsg('⚠ Не удалось восстановить снимок плана');
+      setTimeout(() => setInjectMsg(''), 2500);
+      return;
+    }
+    try {
       clearArmPlanPrev();
     } catch {
       /* noop */
     }
     setHasInjectPrev(false);
     setPlanNonce((n) => n + 1);
+    setPlanHistoryNonce((n) => n + 1);
     try {
       window.dispatchEvent(new Event('he-arm-plan-saved'));
     } catch {
       /* noop */
     }
-    setInjectMsg('↩ План восстановлен до инъекции');
+    setInjectMsg(`↩ План восстановлен из журнала (снимок ${idx + 1})`);
     setTimeout(() => setInjectMsg(''), 2500);
   };
 
@@ -2810,6 +3021,50 @@ export const ArmDiagnosticsHub: React.FC = () => {
         </div>
       </AdCard>
 
+      {/* 1c — что делать дальше: приоритетная цепочка шагов из данных диагностики */}
+      <AdCard>
+        <div data-arm="hub-next-actions">
+          <div className="ad-sec-t">🧭 Что делать дальше</div>
+          {nextSummary.length > 0 && (
+            <div className="ad-muted" data-arm="hub-next-actions-summary">
+              {nextSummary[0]}
+            </div>
+          )}
+          {nextActions.slice(0, 5).map((a) => {
+            const tone = a.severity === 'stop' ? 'bad' : a.severity === 'warn' ? 'warn' : 'info';
+            const target = a.targetTab && TAB_DEFS.some((t) => t.id === a.targetTab) ? (a.targetTab as HubTab) : null;
+            return (
+              <div
+                key={a.id}
+                data-arm="next-action"
+                data-action-id={a.id}
+                data-severity={a.severity}
+                style={{ marginTop: 6 }}
+              >
+                <AdBanner tone={tone}>
+                  <div>
+                    <b>{a.title}</b>
+                  </div>
+                  <div className="ad-muted">{a.detail}</div>
+                  {target ? (
+                    <AdBtn
+                      variant={a.severity === 'stop' ? 'danger' : 'dark'}
+                      data-arm="next-action-go"
+                      data-target-tab={target}
+                      onClick={() => setTab(target)}
+                    >
+                      {a.actionLabel}
+                    </AdBtn>
+                  ) : (
+                    <div className="ad-tip">{a.actionLabel}</div>
+                  )}
+                </AdBanner>
+              </div>
+            );
+          })}
+        </div>
+      </AdCard>
+
       {/* 2 — ряд табов + «Применить» (1-в-1 с ТА) */}
       <AdCard>
         <div className="ad-hub-tabbar" data-arm="hub-tabbar">
@@ -2856,6 +3111,54 @@ export const ArmDiagnosticsHub: React.FC = () => {
       <AdCard>
         <HubOutput H={H} />
         <HubP0Panel key={`p0-${consent ? '1' : '0'}-${healthEpoch}`} H={H} />
+        <AdSec
+          key={`plan-history-${planHistory.length ? 'has' : 'empty'}`}
+          title="🗂 Журнал плана"
+          hook="plan-history"
+          collapsible
+          defaultOpen={planHistory.length > 0}
+          summary={planHistory.length ? `снимков: ${planHistory.length}` : 'пусто'}
+        >
+          {planHistory.length === 0 ? (
+            <div className="ad-muted">
+              Пока пусто: снимок текущего плана сохраняется перед инъекцией коррекций и откатом.
+            </div>
+          ) : (
+            <div className="ad-list">
+              {planHistory
+                .map((raw, idx) => ({ raw, idx }))
+                .reverse()
+                .map(({ raw, idx }, pos) => (
+                  <div
+                    key={idx}
+                    data-arm="plan-history-entry"
+                    data-index={idx}
+                    style={{
+                      display: 'flex',
+                      gap: 8,
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div className="ad-muted" style={{ fontSize: 11 }}>
+                      <b>Снимок {idx + 1}</b> · {planHistoryPreview(raw)}
+                    </div>
+                    {pos < 3 && (
+                      <AdBtn
+                        variant="dark"
+                        data-arm="plan-history-rollback"
+                        data-index={idx}
+                        onClick={() => handleRollbackHistoryP0(idx)}
+                      >
+                        Откатить
+                      </AdBtn>
+                    )}
+                  </div>
+                ))}
+            </div>
+          )}
+        </AdSec>
         <HubScenarios key={`scen-${consent ? '1' : '0'}-${healthEpoch}`} H={H} />
         <HubAction H={H} />
       </AdCard>

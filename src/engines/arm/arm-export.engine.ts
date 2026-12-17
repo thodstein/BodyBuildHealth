@@ -95,10 +95,16 @@ export function assertArmPlanExportable(plan: Pick<ArmPlan, 'validation'>): void
 export function buildArmProSummaryHtml(s: ArmProSummary | null | undefined): string {
   if (!s) return '';
   const rows: string[] = [];
-  if (s.waf)
-    rows.push(
-      `WAF ${esc(s.waf.ageGroup)} · кат. ${esc(s.waf.weightClass)} кг · зачётов ${s.waf.entries} — ${esc(s.waf.weighInNote)}`,
+  if (s.waf) {
+    const wafNotes = [s.waf.approxNote, s.waf.eligibilityNote].filter(
+      (x): x is string => typeof x === 'string' && x.trim().length > 0,
     );
+    rows.push(
+      `WAF ${esc(s.waf.ageGroup)} · кат. ${esc(s.waf.weightClass)} кг · зачётов ${s.waf.entries} — ${esc(s.waf.weighInNote)}${
+        wafNotes.length ? ` · ${wafNotes.map((n) => esc(n)).join(' · ')}` : ''
+      }`,
+    );
+  }
   if (s.bilateral)
     rows.push(
       `L/R: асимметрия ${s.bilateral.asymmetryPct}% (слабая ${esc(s.bilateral.weakArm)} ${s.bilateral.weakSets}/${s.bilateral.strongSets})`,

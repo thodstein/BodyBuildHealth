@@ -117,6 +117,115 @@ export function clearArmPlanPrev(): void {
   }
 }
 
+/**
+ * Журнал снимков плана (2026-12): N-шаговая история перезаписей плана
+ * (инъекция/откат). Хранит массив raw JSON-строк плана, newest в конце;
+ * соседние дубли не пишутся, хвост режется до cap. Снимки плана — данные
+ * тренировочного плана (не health-замеры), поэтому consent-гейта нет —
+ * как и у 1-шагового ARM_PLAN_PREV_KEY.
+ *
+ * P2 (review wave 6, retention decision): снимки могут включать builder
+ * `inputSnapshot` с health-derived полями (diary/hrv/sleep/pedDoses).
+ * Решение: журнал хранится как данные плана (cap 5, только локально) и НЕ
+ * вычищается health-consent wipe — та же политика, что у `he_arm_plan_saved` /
+ * `he_arm_plan_saved_prev`; в ARM_HEALTH_STORAGE_KEYS не входит. Зафиксировано
+ * в docs/ARM-PLANNER-AUDIT-2026-11.md.
+ */
+export const ARM_PLAN_HISTORY_KEY = 'he_arm_plan_saved_history';
+export const ARM_PLAN_HISTORY_CAP = 5;
+
+export function pushArmPlanHistory(rawJson: string, cap: number = ARM_PLAN_HISTORY_CAP): string[] {
+  try {
+    if (typeof rawJson !== 'string' || !rawJson.trim()) return loadArmPlanHistory();
+    if (typeof localStorage === 'undefined') return [];
+    const limit = Math.max(1, Math.floor(Number(cap)) || ARM_PLAN_HISTORY_CAP);
+    const list = loadArmPlanHistory();
+    if (list[list.length - 1] === rawJson) return list;
+    const next = [...list, rawJson].slice(-limit);
+    localStorage.setItem(ARM_PLAN_HISTORY_KEY, JSON.stringify(next));
+    return next;
+  } catch {
+    return [];
+  }
+}
+
+export function loadArmPlanHistory(): string[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(ARM_PLAN_HISTORY_KEY);
+    if (!raw) return [];
+    const j = JSON.parse(raw);
+    if (!Array.isArray(j)) return [];
+    return j.filter((s): s is string => typeof s === 'string' && s.trim().length > 0).slice(-ARM_PLAN_HISTORY_CAP);
+  } catch {
+    return [];
+  }
+}
+
+export function clearArmPlanHistory(): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(ARM_PLAN_HISTORY_KEY);
+  } catch {
+    /* noop */
+  }
+}
+
+/**
+ * Откат к снимку idx (0-based, хронологический порядок): пишет снимок в
+ * he_arm_plan_saved + he_arm_last_plan, отбрасывает сам снимок и более новые
+ * (стек перемотан назад). Возвращает восстановленный raw JSON или null.
+ * Сбой хранилища/невалидный idx → null (вызывающий показывает честный тост).
+ */
+export function restoreArmPlanHistory(idx: number): string | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const list = loadArmPlanHistory();
+    if (!Number.isInteger(idx) || idx < 0 || idx >= list.length) return null;
+    const entry = list[idx];
+    // Снимок обязан быть JSON-объектом плана с непустыми weeks (как в
+    // ArmAutoConstructor.loadPersistedArmPlan): битый JSON/null/массив/примитив/
+    // пустая форма не восстанавливаем и хранилище не трогаем (review wave 6).
+    try {
+      const parsed = JSON.parse(entry);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+      const plan = Array.isArray((parsed as any).plan?.weeks) ? (parsed as any).plan : parsed;
+      if (!plan || typeof plan !== 'object' || !Array.isArray((plan as any).weeks) || (plan as any).weeks.length === 0)
+        return null;
+    } catch {
+      return null;
+    }
+    const prevSaved = localStorage.getItem('he_arm_plan_saved');
+    const prevLast = localStorage.getItem('he_arm_last_plan');
+    const prevHistory = localStorage.getItem(ARM_PLAN_HISTORY_KEY);
+    const restoreKey = (key: string, value: string | null): void => {
+      try {
+        if (value == null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+      } catch {
+        /* noop — best-effort откат полу-записи */
+      }
+    };
+    try {
+      // Оба ключа плана обязательны: конструктор читает he_arm_last_plan (review wave 6).
+      localStorage.setItem('he_arm_plan_saved', entry);
+      localStorage.setItem('he_arm_last_plan', entry);
+      const remaining = list.slice(0, idx);
+      if (remaining.length) localStorage.setItem(ARM_PLAN_HISTORY_KEY, JSON.stringify(remaining));
+      else localStorage.removeItem(ARM_PLAN_HISTORY_KEY);
+    } catch {
+      // Сбой записи/квоты: возвращаем сохранённые ключи как были, чтобы не
+      // оставлять полу-состояние (план записан, журнал не обрезан и т.п.).
+      restoreKey('he_arm_plan_saved', prevSaved);
+      restoreKey('he_arm_last_plan', prevLast);
+      restoreKey(ARM_PLAN_HISTORY_KEY, prevHistory);
+      return null;
+    }
+    return entry;
+  } catch {
+    return null;
+  }
+}
+
 export interface ArmInjectionResult {
   plan: ArmPlan;
   injected: number;
