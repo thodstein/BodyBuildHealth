@@ -8,7 +8,11 @@
  *  • подключённое пространство можно отключить (локальная копия уходит).
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { render, fireEvent, cleanup, waitFor, screen, configure } from '@testing-library/react';
+
+// Под нагрузкой (общий прогон) динамические импорты и IndexedDB-заглушки могут
+// занимать больше секунды — дефолтный waitFor 1s давал ложные падения.
+configure({ asyncUtilTimeout: 5000 });
 
 const kv = vi.hoisted(() => ({
   migrate: vi.fn(async (_sid: string) => true),
@@ -222,6 +226,148 @@ describe('тренер: код для телефона атлета', () => {
     // Пётра убрали из реестра — выбор обязан вернуться на существующее пространство.
     rerender(<CoachDeviceInviteCard spaces={spaces.filter((s) => s.id !== SID2)} onAudit={() => {}} />);
     expect(trigger().value).toBe(SID);
+  });
+
+  it('список пространств: стрелки/Home/End/Enter, Escape и клик снаружи, возврат фокуса', () => {
+    const SID2 = athleteSpaceId('petrov');
+    let reg = upsertSpace(emptyRegistry(), { id: SID, athleteId: 'ivanov', label: 'Иван' }).registry;
+    reg = upsertSpace(reg, { id: SID2, athleteId: 'petrov', label: 'Пётр' }).registry;
+    writeRegistryToStorage(setActiveSpace(reg, 'home'));
+    _resetDataSpaceCache();
+    const spaces = readRegistryFromStorage().spaces;
+    const { container } = render(<CoachDeviceInviteCard spaces={spaces} onAudit={() => {}} />);
+    const trigger = () => container.querySelector('[data-coach="device-invite-space"]') as HTMLButtonElement;
+    const option = (id: string) =>
+      container.querySelector(`[data-coach="device-invite-space-option"][data-value="${id}"]`) as HTMLElement;
+
+    trigger().focus();
+    fireEvent.keyDown(trigger(), { key: 'ArrowDown' });
+    expect(trigger().getAttribute('aria-expanded')).toBe('true');
+    // Активная строка стартует с выбранной; стрелка вниз ведёт на следующую и фокусирует её.
+    fireEvent.keyDown(trigger(), { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(option(SID2));
+    fireEvent.keyDown(option(SID2), { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(option(SID));
+    fireEvent.keyDown(option(SID), { key: 'End' });
+    expect(document.activeElement).toBe(option(SID2));
+    fireEvent.keyDown(option(SID2), { key: 'Home' });
+    expect(document.activeElement).toBe(option(SID));
+    fireEvent.keyDown(option(SID), { key: 'ArrowDown' });
+    fireEvent.keyDown(option(SID2), { key: 'Enter' });
+    expect(trigger().value).toBe(SID2);
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger());
+
+    // Escape закрывает список и возвращает фокус на триггер.
+    fireEvent.click(trigger());
+    expect(trigger().getAttribute('aria-expanded')).toBe('true');
+    fireEvent.keyDown(trigger(), { key: 'Escape' });
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger());
+
+    // Клик снаружи закрывает список.
+    fireEvent.click(trigger());
+    expect(trigger().getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(document.body);
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('выбранное пространство входит в доступное имя триггера списка', () => {
+    const SID2 = athleteSpaceId('petrov');
+    let reg = upsertSpace(emptyRegistry(), { id: SID, athleteId: 'ivanov', label: 'Иван' }).registry;
+    reg = upsertSpace(reg, { id: SID2, athleteId: 'petrov', label: 'Пётр' }).registry;
+    writeRegistryToStorage(setActiveSpace(reg, 'home'));
+    _resetDataSpaceCache();
+    const spaces = readRegistryFromStorage().spaces;
+
+    const { container } = render(<CoachDeviceInviteCard spaces={spaces} onAudit={() => {}} />);
+    const trigger = () => container.querySelector('[data-coach="device-invite-space"]') as HTMLButtonElement;
+    const labelledBy = (trigger().getAttribute('aria-labelledby') ?? '').split(/\s+/);
+    expect(labelledBy).toContain('coach-invite-space-label');
+    expect(labelledBy).toContain('coach-invite-space-value');
+    const valueEl = () => document.getElementById('coach-invite-space-value');
+    expect(valueEl()?.textContent).toContain('Иван');
+    // Триггер не должен читаться только как «Пространство атлета» без выбора.
+    expect(screen.getByRole('button', { name: /Иван/ })).toBe(trigger());
+
+    fireEvent.click(trigger());
+    fireEvent.click(
+      container.querySelector(`[data-coach="device-invite-space-option"][data-value="${SID2}"]`) as HTMLElement,
+    );
+    expect(valueEl()?.textContent).toContain('Пётр');
+    expect(screen.getByRole('button', { name: /Пётр/ })).toBe(trigger());
+  });
+
+  it('сбой сети при создании кода показывается ошибкой, а не падением', async () => {
+    const spaces = seededRegistry();
+    kv.migrate.mockRejectedValueOnce(new Error('network down'));
+    const { container } = render(<CoachDeviceInviteCard spaces={spaces} onAudit={() => {}} />);
+    const create = container.querySelector('[data-coach="device-invite-create"]') as HTMLButtonElement;
+    fireEvent.click(create);
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="device-invite-error"]')?.textContent).toContain(
+        'Не удалось создать код',
+      ),
+    );
+    expect(container.querySelector('[data-coach="device-invite-code"]')).toBeNull();
+    expect(create.disabled).toBe(false);
+  });
+
+  it('сбой сети при смене кода показывается честно и старый код остаётся', async () => {
+    const spaces = seededRegistry();
+    const old = 'tk_' + '3'.repeat(48);
+    ensureSpaceToken(SID, { token: old, label: 'Иван' });
+    markSpaceTokenMigrated(SID, '2026-11-06T10:00:00.000Z');
+    kv.rotate.mockRejectedValueOnce(new Error('network down'));
+    const { container } = render(<CoachDeviceInviteCard spaces={spaces} onAudit={() => {}} />);
+    const rotate = () => container.querySelector('[data-coach="device-invite-rotate"]') as HTMLButtonElement;
+    fireEvent.click(rotate());
+    fireEvent.click(rotate());
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="device-invite-error"]')?.textContent).toContain(
+        'Не удалось сменить код',
+      ),
+    );
+    expect(spaceTokenRecord(SID)?.token).toBe(old);
+    expect(rotate().disabled).toBe(false);
+  });
+
+  it('сбой сети при отключении телефона показывается ошибкой и токен не отозван', async () => {
+    const spaces = seededRegistry();
+    ensureSpaceToken(SID, { token: 'tk_' + '3'.repeat(48), label: 'Иван' });
+    markSpaceTokenMigrated(SID, '2026-11-06T10:00:00.000Z');
+    kv.purge.mockRejectedValueOnce(new Error('network down'));
+    const { container } = render(<CoachDeviceInviteCard spaces={spaces} onAudit={() => {}} />);
+    const revoke = () => container.querySelector('[data-coach="device-invite-revoke"]') as HTMLButtonElement;
+    fireEvent.click(revoke());
+    fireEvent.click(revoke());
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="device-invite-error"]')?.textContent).toContain(
+        'Не удалось отключить телефон',
+      ),
+    );
+    expect(spaceTokenRecord(SID)?.revokedAt).toBeFalsy();
+    expect(revoke().disabled).toBe(false);
+  });
+
+  it('поля 16px, код читаемый (>=11px), notice объявляется role=status', async () => {
+    const spaces = seededRegistry();
+    const { container } = render(<CoachDeviceInviteCard spaces={spaces} onAudit={() => {}} />);
+    const join = container.querySelector('[data-coach="device-join-code"]') as HTMLTextAreaElement;
+    expect(join.style.fontSize).toBe('16px');
+
+    fireEvent.click(container.querySelector('[data-coach="device-invite-create"]') as HTMLElement);
+    await waitFor(() => expect(container.querySelector('[data-coach="device-invite-code"]')).not.toBeNull());
+    const codeEl = container.querySelector('[data-coach="device-invite-code"]') as HTMLTextAreaElement;
+    expect(parseFloat(codeEl.style.fontSize)).toBeGreaterThanOrEqual(11);
+
+    const share = await import('../../../../core/apk-share');
+    vi.mocked(share.copyOrShareText).mockResolvedValueOnce('failed' as never);
+    fireEvent.click(container.querySelector('[data-coach="device-invite-copy"]') as HTMLElement);
+    await waitFor(() => expect(container.querySelector('[data-coach="device-invite-notice"]')).not.toBeNull());
+    const notice = container.querySelector('[data-coach="device-invite-notice"]') as HTMLElement;
+    expect(notice.getAttribute('role')).toBe('status');
+    expect(notice.textContent).toContain('Не удалось скопировать');
   });
 });
 

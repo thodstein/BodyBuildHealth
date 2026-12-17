@@ -22,6 +22,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NativeIcon } from '../../native/NativeIcons';
+import { isNativeApp } from '../../../core/app-platform';
 import { colors, withAlpha } from './ui';
 import { PlannerCheckButton, PlannerSelect } from './planner-controls';
 import { localIsoDate } from '../../../core/local-date';
@@ -163,12 +164,15 @@ export interface CoachAssignmentsCardProps {
   activeAthleteId?: string | null;
   /** Журнал действий тренера. */
   onAudit?: (kind: CoachAuditKind, athleteId?: string | null) => void;
+  /** Назначения анализов изменились (созданы/закрыты/удалены) — родитель обновляет инбокс. */
+  onLabOrdersChange?: () => void;
 }
 
 export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
   athletes,
   activeAthleteId = null,
   onAudit,
+  onLabOrdersChange,
 }) => {
   const [panel, setPanel] = useState<PanelTab>('nutrition');
   const [athleteId, setAthleteId] = useState<string>(() => activeAthleteId ?? athletes[0]?.id ?? '');
@@ -193,6 +197,9 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
   const [courseDraft, setCourseDraft] = useState<CoachCoursePlan>(() => emptyCoursePlan(localIsoDate()));
   const [courseQuery, setCourseQuery] = useState('');
   const [courseCatalog, setCourseCatalog] = useState<{ id: string; name: string }[]>([]);
+  /** Ленивый чанк каталога: пока грузится — не притворяемся, что он «не загрузился». */
+  const [courseCatalogStatus, setCourseCatalogStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [courseCatalogRetry, setCourseCatalogRetry] = useState(0);
   const [coursePickId, setCoursePickId] = useState('');
   const [courseDose, setCourseDose] = useState('500');
   const [courseUnit, setCourseUnit] = useState('мг');
@@ -208,6 +215,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
   const [confirmLabDeleteId, setConfirmLabDeleteId] = useState<string | null>(null);
   // Скрытый file-input: триггер — кнопка 44px с клавиатурным фокусом.
   const assignImportInputRef = useRef<HTMLInputElement | null>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const athlete = useMemo(() => athletes.find((a) => a.id === athleteId) ?? athletes[0] ?? null, [athletes, athleteId]);
 
@@ -259,18 +267,21 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
     // граф вкладки тренера незачем, поэтому это отдельный чанк по требованию.
     if (panel !== 'course' || courseCatalog.length) return;
     let alive = true;
+    setCourseCatalogStatus('loading');
     void import('../../../core/pharma-database')
       .then((m) => {
         if (!alive) return;
         setCourseCatalog(Object.entries(m.PHARMA_DB).map(([id, sub]) => ({ id, name: sub?.name ?? id })));
+        setCourseCatalogStatus('ready');
       })
       .catch(() => {
-        /* без каталога препарат не выбрать — карточка скажет это словами */
+        if (!alive) return;
+        setCourseCatalogStatus('error');
       });
     return () => {
       alive = false;
     };
-  }, [panel, courseCatalog.length]);
+  }, [panel, courseCatalog.length, courseCatalogRetry]);
 
   useEffect(() => {
     // Курс живёт в базе атлета, а не в localStorage: читаем лениво и только
@@ -336,12 +347,35 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
     return rows.slice(0, 60);
   }, [labQuery]);
 
+  const selectPanel = (id: PanelTab) => {
+    setPanel(id);
+    setConfirmDeleteTemplate(null);
+    setConfirmLabDeleteId(null);
+    setIssuing(null);
+    setNotice(null);
+    setError(null);
+  };
+
+  const onTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex = -1;
+    if (e.key === 'ArrowRight') nextIndex = (index + 1) % PANEL_TABS.length;
+    else if (e.key === 'ArrowLeft') nextIndex = (index - 1 + PANEL_TABS.length) % PANEL_TABS.length;
+    else if (e.key === 'Home') nextIndex = 0;
+    else if (e.key === 'End') nextIndex = PANEL_TABS.length - 1;
+    if (nextIndex < 0) return;
+    e.preventDefault();
+    const next = PANEL_TABS[nextIndex];
+    selectPanel(next.id);
+    tabRefs.current[next.id]?.focus();
+  };
+
   const refreshOrders = (store: CoachLabOrdersStore): boolean => {
     if (!writeCoachLabOrdersChecked(ls(), store)) {
       setError('Не хватило места в хранилище — назначение анализов не сохранено. Освободите место и повторите.');
       return false;
     }
     setOrders(store);
+    onLabOrdersChange?.();
     return true;
   };
 
@@ -630,6 +664,10 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
         JSON.stringify(template.bundle, null, 2),
         'application/json;charset=utf-8',
       );
+      if (res === 'failed') {
+        setError('Не удалось сохранить файл назначения — устройство отклонило запись.');
+        return;
+      }
       setNotice(`Файл назначения: ${mod.shareOutcomeLabel(res)}`);
       onAudit?.('assignment-exported');
     } catch {
@@ -800,6 +838,10 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
       const html = buildAssignmentSheetHtml(input);
       const text = buildAssignmentSheetText(input);
       const res = await printHtmlApk(html, assignmentSheetFileName(athlete.name, localIsoDate()), text);
+      if (res === 'failed') {
+        setError('Не удалось открыть лист назначения — устройство отклонило печать/сохранение.');
+        return;
+      }
       setNotice(`Лист назначения: ${shareOutcomeLabel(res)}`);
       onAudit?.('sheet-printed', athlete.id);
     } catch {
@@ -877,24 +919,24 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
             aria-label="Тип назначения"
             style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}
           >
-            {PANEL_TABS.map((t) => {
+            {PANEL_TABS.map((t, index) => {
               const on = panel === t.id;
               return (
                 <button
                   key={t.id}
                   type="button"
                   role="tab"
+                  id={`coach-assign-tab-${t.id}`}
                   aria-selected={on}
+                  aria-controls={`coach-assign-panel-${t.id}`}
+                  tabIndex={on ? 0 : -1}
+                  ref={(el) => {
+                    tabRefs.current[t.id] = el;
+                  }}
                   data-coach="assign-tab"
                   data-tab={t.id}
-                  onClick={() => {
-                    setPanel(t.id);
-                    setConfirmDeleteTemplate(null);
-                    setConfirmLabDeleteId(null);
-                    setIssuing(null);
-                    setNotice(null);
-                    setError(null);
-                  }}
+                  onClick={() => selectPanel(t.id)}
+                  onKeyDown={(e) => onTabKeyDown(e, index)}
                   style={{
                     ...btn('ghost'),
                     border: `1px solid ${on ? withAlpha(ACCENT, '70') : 'rgba(255,255,255,0.12)'}`,
@@ -932,7 +974,13 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
           )}
 
           {showAssignmentPanel && (
-            <div style={{ marginTop: 10 }}>
+            <div
+              role="tabpanel"
+              id={`coach-assign-panel-${panel}`}
+              aria-labelledby={`coach-assign-tab-${panel}`}
+              tabIndex={0}
+              style={{ marginTop: 10 }}
+            >
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <button
                   type="button"
@@ -1019,9 +1067,34 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                       borderRadius: 10,
                     }}
                   >
-                    {courseCatalog.length === 0 ? (
-                      <div style={{ padding: 10, fontSize: 11.5, color: colors.textMuted }}>
+                    {courseCatalogStatus !== 'ready' && courseCatalogStatus !== 'error' ? (
+                      <div
+                        data-coach="assign-course-loading"
+                        role="status"
+                        style={{ padding: 10, fontSize: 11.5, color: colors.textMuted }}
+                      >
+                        Загружаем каталог препаратов…
+                      </div>
+                    ) : courseCatalogStatus === 'error' ? (
+                      <div
+                        data-coach="assign-course-error"
+                        role="alert"
+                        style={{ padding: 10, fontSize: 11.5, color: colors.danger, lineHeight: 1.45 }}
+                      >
                         Каталог препаратов не загрузился — без него выбрать препарат нельзя.
+                        <div style={{ marginTop: 6 }}>
+                          <button
+                            type="button"
+                            data-coach="assign-course-retry"
+                            onClick={() => {
+                              setCourseCatalogStatus('loading');
+                              setCourseCatalogRetry((v) => v + 1);
+                            }}
+                            style={{ ...btn('ghost'), fontSize: 11 }}
+                          >
+                            Повторить
+                          </button>
+                        </div>
                       </div>
                     ) : courseCatalogRows.length === 0 ? (
                       <div style={{ padding: 10, fontSize: 11.5, color: colors.textMuted }}>
@@ -1352,7 +1425,14 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
           )}
 
           {panel === 'labs' && athlete && (
-            <div style={{ marginTop: 10 }} data-coach="assign-labs">
+            <div
+              role="tabpanel"
+              id="coach-assign-panel-labs"
+              aria-labelledby="coach-assign-tab-labs"
+              tabIndex={0}
+              style={{ marginTop: 10 }}
+              data-coach="assign-labs"
+            >
               <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>Назначить анализы</div>
               <div style={{ marginTop: 2, fontSize: 11, color: colors.textMuted, lineHeight: 1.45 }}>
                 Маркеры из каталога приложения. Это список к сдаче, а не медицинское назначение.
@@ -1552,7 +1632,14 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
           )}
 
           {panel === 'sheet' && athlete && (
-            <div style={{ marginTop: 10 }} data-coach="assign-sheet">
+            <div
+              role="tabpanel"
+              id="coach-assign-panel-sheet"
+              aria-labelledby="coach-assign-tab-sheet"
+              tabIndex={0}
+              style={{ marginTop: 10 }}
+              data-coach="assign-sheet"
+            >
               <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>Лист назначения</div>
               <div style={{ marginTop: 2, fontSize: 11, color: colors.textMuted, lineHeight: 1.45 }}>
                 Одна страница: тренировка, рацион, БАДы, курс, анализы и ваш комментарий. Печать → «Сохранить как PDF».
@@ -1567,7 +1654,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                   onClick={() => void printSheet()}
                   style={btn('primary')}
                 >
-                  Печать / PDF
+                  {isNativeApp() ? 'Печать / HTML' : 'Печать / PDF'}
                 </button>
                 <button type="button" onClick={() => void copySheet()} style={btn('ghost')} disabled={!sheetText}>
                   Копировать
@@ -1576,6 +1663,8 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
               {sheetText && (
                 <pre
                   data-coach="assign-sheet-text"
+                  tabIndex={0}
+                  aria-label="Текст листа назначения"
                   style={{
                     marginTop: 10,
                     padding: 10,

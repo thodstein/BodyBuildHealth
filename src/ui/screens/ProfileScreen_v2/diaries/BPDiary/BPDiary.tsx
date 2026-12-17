@@ -15,6 +15,7 @@ import {
 } from '../diary-page-styles';
 import { DiaryHeader } from '../DiaryHeader';
 import { saveCsvApk, printHtmlApk } from '../../../../../core/apk-share';
+import { buildCsv } from '../../diary-csv';
 import { useDiaryDraft } from '../../diary-modals';
 import {
   buildWeeklyHistogram,
@@ -232,7 +233,7 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
     if (open) setRows(sortEntriesByTimestamp(getBpEntries()));
   }, [open]);
 
-  const [alerts, dismissAlert, resetAlerts] = useBPAlerts({
+  const [alerts, dismissAlert, resetAlerts, dismissAllAlerts] = useBPAlerts({
     entries: rows,
     medicationTaken: rows[0]?.medicationTaken,
     lastMeasurementDate: rows[0]?.date,
@@ -562,29 +563,46 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
   }, [points]);
 
   const exportCsv = () => {
-    const head = 'Дата,Систола,Диастола,Пульс,MAP,ПД,Положение,Рука,Время,Лекарство,Симптомы,Заметки\n';
-    const body = rows
-      .map((x) =>
-        [
-          x.date,
-          x.systolic,
-          x.diastolic,
-          x.hr,
-          calcMAP(x.systolic, x.diastolic),
-          calcPulsePressure(x.systolic, x.diastolic),
-          x.position || '',
-          x.arm || '',
-          x.timeOfDay || '',
-          x.medicationTaken ? 'да' : 'нет',
-          (x.symptoms || []).join('; '),
-          x.notes || '',
-        ]
-          .map(esc)
-          .join(','),
-      )
-      .join('\n');
+    const header = [
+      'Дата',
+      'Систола',
+      'Диастола',
+      'Пульс',
+      'MAP',
+      'ПД',
+      'Положение',
+      'Рука',
+      'Время',
+      'Лекарство',
+      'Симптомы',
+      'Заметки',
+    ];
+    // Единый CSV-слой: RFC 4180 (запятые/кавычки/переносы в заметках не ломают
+    // колонки) + нейтрализация формул Excel; раньше escapeHtml давал `&quot;`.
+    const csv = buildCsv([
+      header,
+      ...rows.map((x) => [
+        x.date,
+        x.systolic,
+        x.diastolic,
+        x.hr,
+        calcMAP(x.systolic, x.diastolic),
+        calcPulsePressure(x.systolic, x.diastolic),
+        x.position || '',
+        x.arm || '',
+        x.timeOfDay || '',
+        x.medicationTaken ? 'да' : 'нет',
+        (x.symptoms || []).join('; '),
+        x.notes || '',
+      ]),
+    ]);
     // АПК: <a download> в WebView не сохраняет — Documents + Share.
-    void saveCsvApk(`bp-${todayIso()}.csv`, head + body);
+    void saveCsvApk(`bp-${todayIso()}.csv`, csv)
+      .then((r) => {
+        if (r === 'failed') toastStore.error('⚠ CSV не сохранён');
+        else toastStore.success('📥 CSV сохранён');
+      })
+      .catch(() => toastStore.error('⚠ CSV не сохранён'));
   };
 
   const print = () => {
@@ -764,12 +782,29 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
 
       {/* Alerts */}
       {alerts.filter((a) => !a.dismissed).length > 0 && (
-        <div style={{ padding: '0 16px', maxWidth: 1100, margin: 'auto' }}>
+        <div
+          data-bp="alerts"
+          role="alert"
+          aria-live="polite"
+          style={{ padding: '0 16px', maxWidth: 1100, margin: 'auto' }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>
+            <button
+              type="button"
+              data-bp="alerts-dismiss-all"
+              onClick={() => dismissAllAlerts()}
+              style={{ ...btn, padding: '10px 12px', minHeight: 44, minWidth: 44, fontSize: 12.5 }}
+            >
+              Скрыть все
+            </button>
+          </div>
           {alerts
             .filter((a) => !a.dismissed)
             .map((alert) => (
               <div
                 key={alert.id}
+                data-bp="alert"
+                data-alert-type={alert.type}
                 style={{
                   padding: 14,
                   borderRadius: 14,

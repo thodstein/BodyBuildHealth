@@ -37,3 +37,32 @@ describe('PIN-диалог: аппаратная «назад»', () => {
     expect(cancel).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('PIN-диалог: модальная доступность', () => {
+  it('Escape отменяет из любого места, Tab не выходит за диалог, фокус возвращается', () => {
+    const cancel = vi.fn();
+    const trigger = document.createElement('button');
+    document.body.appendChild(trigger);
+    trigger.focus();
+    const { container, unmount } = render(<CoachPinDialog purpose="Войти" onCancel={cancel} onConfirm={() => {}} />);
+    const dialog = container.querySelector('[data-coach="pin-dialog"]') as HTMLElement;
+    const input = container.querySelector('[data-coach="pin-dialog-input"]') as HTMLInputElement;
+    input.focus();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    // Escape работает, даже когда фокус на кнопке, а не в поле PIN.
+    fireEvent.keyDown(container.querySelector('[data-coach="pin-dialog-cancel"]') as HTMLElement, { key: 'Escape' });
+    expect(cancel).toHaveBeenCalledTimes(1);
+
+    unmount();
+    expect(document.activeElement).toBe(trigger);
+    trigger.remove();
+  });
+});

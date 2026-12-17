@@ -20,11 +20,14 @@ vi.mock('../../../../core/db', () => ({
 
 const shareCalls = vi.hoisted(() => ({ saved: [] as { name: string; text: string }[] }));
 
-vi.mock('../../../../core/native-bridge', () => ({
-  isBiometricAvailable: vi.fn(async () => true),
-  authenticateWithBiometrics: vi.fn(async () => true),
-  registerBackInterceptor: () => () => {},
-}));
+vi.mock('../../../../core/native-bridge', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../core/native-bridge')>();
+  return {
+    ...actual,
+    isBiometricAvailable: vi.fn(async () => true),
+    authenticateWithBiometrics: vi.fn(async () => true),
+  };
+});
 
 vi.mock('../../../../core/apk-share', () => ({
   saveTextFileApk: vi.fn(async (name: string, text: string) => {
@@ -46,11 +49,15 @@ import {
 import {
   COACH_UNLOCK_KEY,
   createCoachLock,
+  emptyCoachPinThrottle,
   readCoachLock,
+  readCoachPinThrottle,
   writeCoachLock,
+  writeCoachPinThrottle,
 } from '../../../../engines/coach/coach-lock.engine';
 import { readCoachAudit } from '../../../../engines/coach/coach-audit.engine';
 import { _resetDataSpaceCache } from '../../../../core/data-space';
+import { runBackInterceptors } from '../../../../core/native-bridge';
 
 const seedAthletes = (n = 1) => {
   let s = setCoachEnabled(emptyCoachState(), true);
@@ -207,6 +214,73 @@ describe('PIN по желанию', () => {
       // А без активности дольше минуты — замок закрывается.
       act(() => {
         vi.advanceTimersByTime(100_000);
+      });
+      expect(container.querySelector('[data-coach="locked"]')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('включение нового PIN сбрасывает старую паузу после неверных попыток', async () => {
+    seedAthletes(0);
+    writeCoachPinThrottle(localStorage, { version: 1, fails: 4, lockedUntil: Date.now() + 30_000 });
+    const { container } = render(<ProfileCoachTab />);
+    fireEvent.click(container.querySelector('[data-coach="lock-enable-open"]') as HTMLElement);
+    fireEvent.change(container.querySelector('[data-coach="lock-pin"]') as HTMLElement, { target: { value: '2468' } });
+    fireEvent.change(container.querySelector('[data-coach="lock-pin-confirm"]') as HTMLElement, {
+      target: { value: '2468' },
+    });
+    fireEvent.click(container.querySelector('[data-coach="lock-enable-save"]') as HTMLElement);
+
+    await waitFor(() => expect(readCoachLock(localStorage).enabled).toBe(true), { timeout: 10_000 });
+    expect(readCoachPinThrottle(localStorage)).toEqual(emptyCoachPinThrottle());
+  });
+
+  it('возврат на вкладку закрывает профиль сразу после истечения автовыхода', async () => {
+    seedAthletes(1);
+    const { settings } = await createCoachLock('1357', { salt: 'fixed', autoLockMin: 1 });
+    writeCoachLock(localStorage, settings!);
+    vi.useFakeTimers({
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+      now: new Date('2026-11-05T10:00:00.000Z'),
+    });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    try {
+      sessionStorage.setItem(COACH_UNLOCK_KEY, '2026-11-05T10:00:00.000Z');
+      const { container } = render(<ProfileCoachTab />);
+      expect(container.querySelector('[data-coach="locked"]')).toBeNull();
+      expect(container.querySelector('[data-coach="athlete"]')).not.toBeNull();
+
+      // 30-секундный таймер не тикал: время ушло, пока вкладка была в фоне.
+      vi.setSystemTime(new Date('2026-11-05T10:01:05.000Z'));
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(container.querySelector('[data-coach="locked"]')).not.toBeNull();
+      expect(container.querySelector('[data-coach="athlete"]')).toBeNull();
+      expect(sessionStorage.getItem(COACH_UNLOCK_KEY)).toBeNull();
+    } finally {
+      Reflect.deleteProperty(document, 'visibilityState');
+      vi.useRealTimers();
+    }
+  });
+
+  it('фокус окна после истечения автовыхода закрывает профиль сразу', async () => {
+    seedAthletes(1);
+    const { settings } = await createCoachLock('1357', { salt: 'fixed', autoLockMin: 1 });
+    writeCoachLock(localStorage, settings!);
+    vi.useFakeTimers({
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+      now: new Date('2026-11-05T10:00:00.000Z'),
+    });
+    try {
+      sessionStorage.setItem(COACH_UNLOCK_KEY, '2026-11-05T10:00:00.000Z');
+      const { container } = render(<ProfileCoachTab />);
+      expect(container.querySelector('[data-coach="locked"]')).toBeNull();
+
+      vi.setSystemTime(new Date('2026-11-05T10:01:05.000Z'));
+      act(() => {
+        window.dispatchEvent(new Event('focus'));
       });
       expect(container.querySelector('[data-coach="locked"]')).not.toBeNull();
     } finally {
@@ -396,6 +470,166 @@ describe('PIN по желанию', () => {
   });
 });
 
+describe('забыли PIN: сброс доступа, пауза после перебора, аппаратная «назад»', () => {
+  it('двухшаговый сброс: предупреждение честное, «Оставить PIN» не меняет, подтверждение снимает PIN', async () => {
+    seedAthletes(1);
+    const { settings } = await createCoachLock('1357', { salt: 'fixed' });
+    writeCoachLock(localStorage, settings!);
+    writeCoachPinThrottle(localStorage, { version: 1, fails: 4, lockedUntil: Date.now() + 30_000 });
+
+    const { container } = render(<ProfileCoachTab />);
+    expect(container.querySelector('[data-coach="locked"]')).not.toBeNull();
+    const ask = container.querySelector('[data-coach="lock-reset-ask"]') as HTMLElement;
+    expect(ask).not.toBeNull();
+    expect(ask.textContent).toContain('Забыли PIN');
+    expect(Math.max(parseFloat(ask.style.minHeight) || 0, parseFloat(ask.style.height) || 0)).toBeGreaterThanOrEqual(
+      44,
+    );
+
+    fireEvent.click(ask);
+    const confirm = container.querySelector('[data-coach="lock-reset-confirm"]') as HTMLElement;
+    expect(confirm).not.toBeNull();
+    expect(confirm.textContent).toContain('не шифровал');
+    expect(confirm.textContent).toContain('останутся на месте');
+    // Первый шаг ещё ничего не сбросил.
+    expect(readCoachLock(localStorage).enabled).toBe(true);
+
+    const cancel = container.querySelector('[data-coach="lock-reset-cancel"]') as HTMLElement;
+    expect(
+      Math.max(parseFloat(cancel.style.minHeight) || 0, parseFloat(cancel.style.height) || 0),
+    ).toBeGreaterThanOrEqual(44);
+    fireEvent.click(cancel);
+    expect(container.querySelector('[data-coach="lock-reset-confirm"]')).toBeNull();
+    expect(container.querySelector('[data-coach="locked"]')).not.toBeNull();
+    expect(readCoachLock(localStorage).enabled).toBe(true);
+
+    fireEvent.click(container.querySelector('[data-coach="lock-reset-ask"]') as HTMLElement);
+    const confirmBtn = container.querySelector('[data-coach="lock-reset-confirm-btn"]') as HTMLElement;
+    expect(
+      Math.max(parseFloat(confirmBtn.style.minHeight) || 0, parseFloat(confirmBtn.style.height) || 0),
+    ).toBeGreaterThanOrEqual(44);
+    fireEvent.click(confirmBtn);
+
+    expect(container.querySelector('[data-coach="locked"]')).toBeNull();
+    expect(container.querySelector('[data-coach="root"]')).not.toBeNull();
+    expect(readCoachLock(localStorage).enabled).toBe(false);
+    expect(readCoachPinThrottle(localStorage)).toEqual(emptyCoachPinThrottle());
+    expect(readCoachAudit(localStorage).items.map((e) => e.kind)).toContain('pin-disabled');
+    // Данные атлета остались на месте: сброс открыл вход, а не стёр базу.
+    expect(container.querySelector('[data-coach="athlete"]')).not.toBeNull();
+  });
+
+  it('после 5 неверных попыток — пауза 30 с с остатком, затем верный PIN снова открывает', async () => {
+    seedAthletes(1);
+    const { settings } = await createCoachLock('1357', { salt: 'fixed' });
+    writeCoachLock(localStorage, settings!);
+    let now = Date.parse('2026-11-05T10:00:00.000Z');
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      const { container } = render(<ProfileCoachTab />);
+      const input = () => container.querySelector('[data-coach="lock-unlock-pin"]') as HTMLInputElement;
+      const submit = () => container.querySelector('[data-coach="lock-unlock"]') as HTMLElement;
+
+      for (let i = 1; i <= 4; i++) {
+        fireEvent.change(input(), { target: { value: '0000' } });
+        fireEvent.click(submit());
+        await waitFor(
+          () =>
+            expect(container.querySelector('[data-coach="lock-unlock-error"]')?.textContent).toContain(
+              `Осталось попыток: ${5 - i}`,
+            ),
+          { timeout: 10_000 },
+        );
+      }
+      expect(readCoachPinThrottle(localStorage).fails).toBe(4);
+
+      fireEvent.change(input(), { target: { value: '0000' } });
+      fireEvent.click(submit());
+      await waitFor(
+        () =>
+          expect(container.querySelector('[data-coach="lock-unlock-error"]')?.textContent).toContain(
+            'Повторите через 30 с',
+          ),
+        { timeout: 10_000 },
+      );
+      expect(readCoachPinThrottle(localStorage).lockedUntil).toBe(now + 30_000);
+
+      // Во время паузы даже верный PIN не проверяется — честный остаток времени.
+      now += 12_000;
+      fireEvent.change(input(), { target: { value: '1357' } });
+      fireEvent.click(submit());
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="lock-unlock-error"]')?.textContent).toContain(
+          'Повторите через 18 с',
+        ),
+      );
+      expect(container.querySelector('[data-coach="locked"]')).not.toBeNull();
+
+      // Пауза не навсегда: через 30 с верный PIN открывает.
+      now += 19_000;
+      fireEvent.click(submit());
+      await waitFor(() => expect(container.querySelector('[data-coach="locked"]')).toBeNull(), { timeout: 10_000 });
+      expect(readCoachPinThrottle(localStorage)).toMatchObject({ fails: 0, lockedUntil: 0 });
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('исправная форма PIN: поля 16px, фокус подсвечен, подсказка про данные и сброс', async () => {
+    seedAthletes(1);
+    const { container } = render(<ProfileCoachTab />);
+    fireEvent.click(container.querySelector('[data-coach="lock-enable-open"]') as HTMLElement);
+    const pin = container.querySelector('[data-coach="lock-pin"]') as HTMLInputElement;
+    const confirm = container.querySelector('[data-coach="lock-pin-confirm"]') as HTMLInputElement;
+    expect(pin.style.fontSize).toBe('16px');
+    expect(confirm.style.fontSize).toBe('16px');
+    expect(pin.style.boxShadow).toBe('none');
+    fireEvent.focus(pin);
+    expect(pin.style.boxShadow).not.toBe('');
+    expect(pin.style.boxShadow).not.toBe('none');
+    expect(pin.style.borderColor).not.toBe('');
+    fireEvent.blur(pin);
+    expect(pin.style.boxShadow).toBe('none');
+    expect(container.querySelector('[data-coach="lock-pin-hint"]')?.textContent).toContain('не шифрует');
+    expect(container.querySelector('[data-coach="lock-card"]')?.textContent).toContain('сбросить');
+  });
+
+  const pressBack = () => {
+    let handled = false;
+    act(() => {
+      handled = runBackInterceptors();
+    });
+    return handled;
+  };
+
+  it('аппаратная «назад» закрывает форму включения/выключения PIN, а не экран', async () => {
+    seedAthletes(1);
+    const first = render(<ProfileCoachTab />);
+    fireEvent.click(first.container.querySelector('[data-coach="lock-enable-open"]') as HTMLElement);
+    fireEvent.change(first.container.querySelector('[data-coach="lock-pin"]') as HTMLInputElement, {
+      target: { value: '2468' },
+    });
+    expect(first.container.querySelector('[data-coach="lock-enable"]')).not.toBeNull();
+    expect(pressBack()).toBe(true);
+    expect(first.container.querySelector('[data-coach="lock-enable"]')).toBeNull();
+    expect(first.container.querySelector('[data-coach="root"]')).not.toBeNull();
+    // После закрытия «назад» введённый PIN в форме не остаётся.
+    fireEvent.click(first.container.querySelector('[data-coach="lock-enable-open"]') as HTMLElement);
+    expect((first.container.querySelector('[data-coach="lock-pin"]') as HTMLInputElement).value).toBe('');
+    cleanup();
+
+    const { settings } = await createCoachLock('1357', { salt: 'fixed' });
+    writeCoachLock(localStorage, settings!);
+    sessionStorage.setItem(COACH_UNLOCK_KEY, new Date().toISOString());
+    const second = render(<ProfileCoachTab />);
+    fireEvent.click(second.container.querySelector('[data-coach="lock-disable-open"]') as HTMLElement);
+    expect(second.container.querySelector('[data-coach="lock-disable"]')).not.toBeNull();
+    expect(pressBack()).toBe(true);
+    expect(second.container.querySelector('[data-coach="lock-disable"]')).toBeNull();
+    expect(second.container.querySelector('[data-coach="root"]')).not.toBeNull();
+  });
+});
+
 describe('журнал действий', () => {
   it('добавление атлета пишется без имени, только вид и id', () => {
     seedAthletes(0);
@@ -440,5 +674,127 @@ describe('журнал действий', () => {
     await waitFor(() =>
       expect(container.querySelector('[data-coach="audit-notice"]')?.textContent).toContain('файл сохранён'),
     );
+  });
+});
+
+describe('общая пауза после перебора PIN', () => {
+  it('форма выключения PIN уважает паузу и не выключает замок даже верным PIN во время неё', async () => {
+    seedAthletes(1);
+    const { settings } = await createCoachLock('1357', { salt: 'fixed' });
+    writeCoachLock(localStorage, settings!);
+    sessionStorage.setItem(COACH_UNLOCK_KEY, new Date().toISOString());
+    let now = Date.parse('2026-11-05T10:00:00.000Z');
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      const { container } = render(<ProfileCoachTab />);
+      fireEvent.click(container.querySelector('[data-coach="lock-disable-open"]') as HTMLElement);
+      const input = () => container.querySelector('[data-coach="lock-disable-pin"]') as HTMLInputElement;
+      const save = () => container.querySelector('[data-coach="lock-disable-save"]') as HTMLElement;
+
+      for (let i = 1; i <= 4; i++) {
+        fireEvent.change(input(), { target: { value: '0000' } });
+        fireEvent.click(save());
+        await waitFor(
+          () =>
+            expect(container.querySelector('[data-coach="lock-error"]')?.textContent).toContain(
+              `Осталось попыток: ${5 - i}`,
+            ),
+          { timeout: 10_000 },
+        );
+      }
+      fireEvent.change(input(), { target: { value: '0000' } });
+      fireEvent.click(save());
+      await waitFor(
+        () =>
+          expect(container.querySelector('[data-coach="lock-error"]')?.textContent).toContain('Повторите через 30 с'),
+        { timeout: 10_000 },
+      );
+      expect(readCoachLock(localStorage).enabled).toBe(true);
+      expect(readCoachPinThrottle(localStorage).lockedUntil).toBe(now + 30_000);
+
+      // Во время паузы даже верный PIN не выключает замок.
+      now += 12_000;
+      fireEvent.change(input(), { target: { value: '1357' } });
+      fireEvent.click(save());
+      await waitFor(
+        () =>
+          expect(container.querySelector('[data-coach="lock-error"]')?.textContent).toContain('Повторите через 18 с'),
+        { timeout: 10_000 },
+      );
+      expect(readCoachLock(localStorage).enabled).toBe(true);
+
+      // После паузы верный PIN выключает и очищает счётчик.
+      now += 19_000;
+      fireEvent.click(save());
+      await waitFor(() => expect(readCoachLock(localStorage).enabled).toBe(false), { timeout: 10_000 });
+      expect(readCoachPinThrottle(localStorage)).toEqual(emptyCoachPinThrottle());
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('диалог PIN перед входом в чужое пространство уважает ту же паузу', async () => {
+    seedAthletes(1);
+    const { settings } = await createCoachLock('1357', { salt: 'fixed' });
+    writeCoachLock(localStorage, settings!);
+    sessionStorage.setItem(COACH_UNLOCK_KEY, new Date().toISOString());
+    let now = Date.parse('2026-11-05T10:00:00.000Z');
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const reload = vi.fn();
+    const originalLocation = Object.getOwnPropertyDescriptor(window, 'location');
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...window.location, reload } });
+    try {
+      const { container } = render(<ProfileCoachTab />);
+      fireEvent.click(container.querySelector('[data-coach="enter-space"]') as HTMLElement);
+      expect(container.querySelector('[data-coach="pin-dialog"]')).not.toBeNull();
+      const input = () => container.querySelector('[data-coach="pin-dialog-input"]') as HTMLInputElement;
+      const ok = () => container.querySelector('[data-coach="pin-dialog-ok"]') as HTMLElement;
+
+      for (let i = 1; i <= 4; i++) {
+        fireEvent.change(input(), { target: { value: '0000' } });
+        fireEvent.click(ok());
+        await waitFor(
+          () =>
+            expect(container.querySelector('[data-coach="pin-dialog-error"]')?.textContent).toContain(
+              `Осталось попыток: ${5 - i}`,
+            ),
+          { timeout: 10_000 },
+        );
+      }
+      fireEvent.change(input(), { target: { value: '0000' } });
+      fireEvent.click(ok());
+      await waitFor(
+        () =>
+          expect(container.querySelector('[data-coach="pin-dialog-error"]')?.textContent).toContain(
+            'Повторите через 30 с',
+          ),
+        { timeout: 10_000 },
+      );
+      expect(reload).not.toHaveBeenCalled();
+
+      // Пауза общая с экраном входа: даже верный PIN ждёт остаток.
+      now += 10_000;
+      fireEvent.change(input(), { target: { value: '1357' } });
+      fireEvent.click(ok());
+      await waitFor(
+        () =>
+          expect(container.querySelector('[data-coach="pin-dialog-error"]')?.textContent).toContain(
+            'Повторите через 20 с',
+          ),
+        { timeout: 10_000 },
+      );
+      expect(container.querySelector('[data-coach="pin-dialog"]')).not.toBeNull();
+      expect(reload).not.toHaveBeenCalled();
+
+      now += 20_000;
+      fireEvent.click(ok());
+      await waitFor(() => expect(container.querySelector('[data-coach="pin-dialog"]')).toBeNull(), {
+        timeout: 10_000,
+      });
+      expect(reload).toHaveBeenCalled();
+    } finally {
+      nowSpy.mockRestore();
+      if (originalLocation) Object.defineProperty(window, 'location', originalLocation);
+    }
   });
 });

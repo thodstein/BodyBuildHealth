@@ -20,6 +20,7 @@ import { runBackInterceptors } from '../../../../core/native-bridge';
 const dbCounts = vi.hoisted(() => ({
   counts: {} as Record<string, number | null>,
   disks: null as string[] | null,
+  deleteFail: null as Error | null,
 }));
 vi.mock('../../../../core/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../core/db')>();
@@ -28,12 +29,17 @@ vi.mock('../../../../core/db', async (importOriginal) => {
     spaceDbRecordCount: vi.fn(async (sid: string) => dbCounts.counts[sid] ?? 0),
     // Список баз «на диске»: null — среда не даёт список (проверить нельзя).
     listSpaceDatabaseIds: vi.fn(async () => dbCounts.disks),
+    deleteSpaceDatabases: vi.fn(async (ids: readonly string[]) => {
+      if (dbCounts.deleteFail) throw dbCounts.deleteFail;
+      return actual.deleteSpaceDatabases(ids);
+    }),
   };
 });
 
 import { ProfileCoachTab } from '../ProfileCoachTab';
 import {
   COACH_SECTIONS,
+  COACH_STORE_KEY,
   addCoachAthlete,
   emptyCoachState,
   readCoachState,
@@ -59,10 +65,19 @@ import {
 import { _resetSpaceTokensCache, ensureSpaceToken, spaceTokenRecord } from '../../../../core/space-tokens';
 import { readCoachLabOrders, writeCoachLabOrders } from '../../../../engines/coach/coach-lab-order.engine';
 import {
+  COACH_PROGRAMS_KEY,
   addCoachProgram,
   emptyCoachPrograms,
+  readCoachPrograms,
   writeCoachPrograms,
 } from '../../../../engines/coach/coach-program-library.engine';
+import {
+  COACH_ASSIGNMENTS_KEY,
+  addCoachAssignment,
+  emptyCoachAssignments,
+  readCoachAssignments,
+  writeCoachAssignments,
+} from '../../../../engines/coach/coach-assignment-library.engine';
 
 beforeEach(() => {
   try {
@@ -72,6 +87,7 @@ beforeEach(() => {
   }
   dbCounts.counts = {};
   dbCounts.disks = null;
+  dbCounts.deleteFail = null;
   _resetDataSpaceCache();
   _resetSpaceTokensCache();
 });
@@ -681,6 +697,40 @@ describe('забыть всех атлетов', () => {
     expect(container.querySelector('[data-coach="forget-all-done"]')).not.toBeNull();
   });
 
+  it('сбой удаления базы не теряет ключи атлета и реестр, записи тренера восстановлены', async () => {
+    seed(1);
+    const sid = athleteSpaceId('a1');
+    writeRegistryToStorage(upsertSpace(emptyRegistry(), { id: sid, athleteId: 'a1', label: 'Атлет 1' }).registry);
+    localStorage.setItem(toPhysicalKey(sid, 'he_profile_v2'), '{"name":"Иван"}');
+    localStorage.setItem(
+      COACH_NOTES_KEY,
+      JSON.stringify({ version: 1, items: [{ id: 'n1', title: 'Колено', athleteId: 'a1' }] }),
+    );
+    const purged: string[][] = [];
+    setSpacePurgeHandler((ids) => {
+      purged.push([...ids]);
+    });
+    dbCounts.deleteFail = new Error('deleteDatabase blocked');
+
+    const { container } = render(<ProfileCoachTab />);
+    fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
+
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="forget-all-error"]')?.textContent).toContain(
+        'Не удалось завершить удаление',
+      ),
+    );
+    expect(container.querySelector('[data-coach="forget-all-done"]')).toBeNull();
+    // Пространство и его ключи на месте, реестр не тронут.
+    expect(localStorage.getItem(toPhysicalKey(sid, 'he_profile_v2'))).toBe('{"name":"Иван"}');
+    expect(readRegistryFromStorage().spaces.some((s) => s.id === sid)).toBe(true);
+    // Записи тренера восстановлены после отката.
+    expect(readCoachNotes(localStorage).items).toHaveLength(1);
+    expect(readCoachState(localStorage).athletes).toHaveLength(1);
+    expect(purged).toHaveLength(0);
+  });
+
   it('«Оставить» после вопроса ничего не удаляет', () => {
     seed(1);
     const sid = athleteSpaceId('a1');
@@ -690,6 +740,138 @@ describe('забыть всех атлетов', () => {
     fireEvent.click(container.querySelector('[data-coach="forget-all-cancel"]') as HTMLElement);
     expect(readCoachState(localStorage).athletes).toHaveLength(1);
     expect(readRegistryFromStorage().spaces.some((s) => s.id === sid)).toBe(true);
+  });
+
+  it('удаляет библиотеки программ и назначений: имён атлетов в них не остаётся', async () => {
+    seed(1);
+    const builtProgram = addCoachProgram(
+      emptyCoachPrograms(),
+      {
+        name: 'База Ивана',
+        bundle: {
+          app: 'bodybuildhealth',
+          kind: 'coach-program',
+          version: 1,
+          createdAt: '',
+          keys: { he_pl_macro: JSON.stringify({ v: 7, b: ['жим'], t: 12 }) },
+        },
+        sourceLabel: 'Иван',
+      },
+      { id: 'p1', now: '2026-11-05T10:00:00.000Z' },
+    );
+    writeCoachPrograms(localStorage, builtProgram.store);
+    const builtAssignment = addCoachAssignment(
+      emptyCoachAssignments(),
+      {
+        name: 'Рацион Ивана',
+        bundle: {
+          app: 'bodybuildhealth',
+          kind: 'coach-assignment',
+          version: 1,
+          assignmentKind: 'nutrition',
+          createdAt: '',
+          keys: { he_saved_nutrition_plans: '[]' },
+        },
+        sourceLabel: 'Иван',
+      },
+      { id: 'as1', now: '2026-11-05T10:00:00.000Z' },
+    );
+    expect(builtAssignment.error).toBeNull();
+    writeCoachAssignments(localStorage, builtAssignment.store);
+    expect(localStorage.getItem(COACH_PROGRAMS_KEY)).toContain('Иван');
+    expect(localStorage.getItem(COACH_ASSIGNMENTS_KEY)).toContain('Иван');
+
+    const { container } = render(<ProfileCoachTab />);
+    expect(container.querySelectorAll('[data-coach="program"]')).toHaveLength(1);
+    fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
+    await waitFor(() => expect(container.querySelector('[data-coach="forget-all-done"]')).not.toBeNull());
+
+    expect(readCoachPrograms(localStorage).items).toHaveLength(0);
+    expect(readCoachAssignments(localStorage).items).toHaveLength(0);
+    expect(localStorage.getItem(COACH_PROGRAMS_KEY) ?? '').not.toContain('Иван');
+    expect(localStorage.getItem(COACH_ASSIGNMENTS_KEY) ?? '').not.toContain('Иван');
+    expect(container.querySelectorAll('[data-coach="program"]')).toHaveLength(0);
+    expect(container.textContent).not.toContain('База Ивана');
+    expect(container.textContent).not.toContain('Рацион Ивана');
+  });
+
+  it('сбой после очистки библиотек восстанавливает шаблоны и не трогает пространства атлетов', async () => {
+    seed(1);
+    const sid = athleteSpaceId('a1');
+    writeRegistryToStorage(upsertSpace(emptyRegistry(), { id: sid, athleteId: 'a1', label: 'Иван' }).registry);
+    localStorage.setItem(toPhysicalKey(sid, 'he_profile_v2'), '{"name":"Иван"}');
+    const builtProgram = addCoachProgram(
+      emptyCoachPrograms(),
+      {
+        name: 'База Ивана',
+        bundle: {
+          app: 'bodybuildhealth',
+          kind: 'coach-program',
+          version: 1,
+          createdAt: '',
+          keys: { he_pl_macro: JSON.stringify({ v: 7, b: ['жим'], t: 12 }) },
+        },
+        sourceLabel: 'Иван',
+      },
+      { id: 'p1', now: '2026-11-05T10:00:00.000Z' },
+    );
+    writeCoachPrograms(localStorage, builtProgram.store);
+    const builtAssignment = addCoachAssignment(
+      emptyCoachAssignments(),
+      {
+        name: 'Рацион Ивана',
+        bundle: {
+          app: 'bodybuildhealth',
+          kind: 'coach-assignment',
+          version: 1,
+          assignmentKind: 'nutrition',
+          createdAt: '',
+          keys: { he_saved_nutrition_plans: '[]' },
+        },
+        sourceLabel: 'Иван',
+      },
+      { id: 'as1', now: '2026-11-05T10:00:00.000Z' },
+    );
+    writeCoachAssignments(localStorage, builtAssignment.store);
+    const programsRaw = localStorage.getItem(COACH_PROGRAMS_KEY);
+    const assignmentsRaw = localStorage.getItem(COACH_ASSIGNMENTS_KEY);
+
+    const { container } = render(<ProfileCoachTab />);
+    fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
+    const real = window.localStorage;
+    const fake = {
+      getItem: (key: string) => real.getItem(key),
+      setItem: (key: string, value: string) => {
+        if (key === COACH_STORE_KEY) throw new Error('QuotaExceededError');
+        real.setItem(key, value);
+      },
+      removeItem: (key: string) => real.removeItem(key),
+      clear: () => real.clear(),
+      key: (i: number) => real.key(i),
+      get length() {
+        return real.length;
+      },
+    } as unknown as Storage;
+    const spy = vi.spyOn(globalThis, 'localStorage', 'get').mockReturnValue(fake);
+    try {
+      fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="forget-all-error"]')?.textContent).toContain('Не хватило места'),
+      );
+      expect(container.querySelector('[data-coach="forget-all-done"]')).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+    // Откат вернул библиотеки как было, атлет и его данные на месте.
+    expect(localStorage.getItem(COACH_PROGRAMS_KEY)).toBe(programsRaw);
+    expect(localStorage.getItem(COACH_ASSIGNMENTS_KEY)).toBe(assignmentsRaw);
+    expect(readCoachPrograms(localStorage).items[0]?.name).toBe('База Ивана');
+    expect(readCoachAssignments(localStorage).items[0]?.name).toBe('Рацион Ивана');
+    expect(readCoachState(localStorage).athletes).toHaveLength(1);
+    expect(localStorage.getItem(toPhysicalKey(sid, 'he_profile_v2'))).toBe('{"name":"Иван"}');
+    expect(readRegistryFromStorage().spaces.some((s) => s.id === sid)).toBe(true);
+    expect(container.querySelectorAll('[data-coach="program"]')).toHaveLength(1);
   });
 
   it('чистит назначения анализов и отзывает токены удалённых пространств', async () => {

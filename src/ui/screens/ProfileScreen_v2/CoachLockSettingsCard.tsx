@@ -10,7 +10,7 @@
  *  • на старых WebView без WebCrypto используется слабый хэш — это написано;
  *  • забытый PIN нельзя «подобрать обратно»: данные на месте, но вход закрыт.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { colors, withAlpha } from './ui';
 import { isBiometricAvailable } from '../../../core/native-bridge';
 import { localIsoDate } from '../../../core/local-date';
@@ -18,12 +18,13 @@ import {
   COACH_PIN_MAX,
   COACH_PIN_MIN,
   clampAutoLock,
+  clearCoachPinThrottle,
   createCoachLock,
   disableCoachLock,
   pinPolicyError,
   pinPolicyErrorText,
   setCoachLockBiometry,
-  verifyCoachPin,
+  verifyCoachPinThrottled,
   type CoachLockSettings,
 } from '../../../engines/coach/coach-lock.engine';
 import {
@@ -36,22 +37,41 @@ import {
 
 const ACCENT = '#22d3ee';
 
+export type CoachLockCardMode = 'idle' | 'enable' | 'disable';
+
 interface Props {
   settings: CoachLockSettings;
   audit: CoachAuditStore;
   /** Возвращает true, только если настройка реально сохранилась в хранилище. */
   onChange: (next: CoachLockSettings) => boolean;
   onEvent: (kind: 'pin-enabled' | 'pin-disabled') => void;
+  /** Режим формы ведёт родитель: аппаратная «назад» закрывает форму PIN. */
+  mode?: CoachLockCardMode;
+  onModeChange?: (mode: CoachLockCardMode) => void;
 }
 
 const SAVE_ERROR_TEXT = 'Не хватило места в хранилище — настройка доступа не сохранена. Освободите место и повторите.';
+
+const ls = (): Storage | null => {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+};
+
+const pinCooldownText = (remainingMs: number): string => {
+  const sec = Math.max(1, Math.ceil(remainingMs / 1000));
+  return `Слишком много неверных попыток. Повторите через ${sec} с.`;
+};
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
   minHeight: 44,
   borderRadius: 12,
   padding: '10px 12px',
-  fontSize: 14,
+  // 16px — порог iOS: меньший шрифт в поле включает авто-зум страницы.
+  fontSize: 16,
   color: '#fff',
   background: 'rgba(255,255,255,0.06)',
   border: '1px solid rgba(255,255,255,0.12)',
@@ -113,8 +133,20 @@ const SPACE_EXIT_OPTIONS: { value: number; label: string }[] = [
   { value: 60, label: 'через час без действий' },
 ];
 
-export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Props) {
-  const [mode, setMode] = useState<'idle' | 'enable' | 'disable'>('idle');
+export function CoachLockSettingsCard({
+  settings,
+  audit,
+  onChange,
+  onEvent,
+  mode: controlledMode,
+  onModeChange,
+}: Props) {
+  const [innerMode, setInnerMode] = useState<CoachLockCardMode>('idle');
+  const mode = controlledMode ?? innerMode;
+  const setMode = (next: CoachLockCardMode) => {
+    if (controlledMode === undefined) setInnerMode(next);
+    onModeChange?.(next);
+  };
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -122,6 +154,24 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
   const [auditNotice, setAuditNotice] = useState<string | null>(null);
   /** Есть ли на телефоне отпечаток/Face — спрашиваем ОС, а не угадываем. */
   const [bioAvailable, setBioAvailable] = useState(false);
+  const [focusedField, setFocusedField] = useState<'pin' | 'confirm' | 'off' | null>(null);
+
+  // Родитель закрыл форму (аппаратная «назад») — введённый PIN не оставляем в памяти.
+  const prevModeRef = useRef<CoachLockCardMode>(mode);
+  useEffect(() => {
+    if (prevModeRef.current !== 'idle' && mode === 'idle') {
+      setPin('');
+      setConfirmPin('');
+      setError(null);
+    }
+    prevModeRef.current = mode;
+  }, [mode]);
+
+  const fieldStyle = (field: 'pin' | 'confirm' | 'off'): React.CSSProperties => ({
+    ...inputStyle,
+    borderColor: focusedField === field ? withAlpha(ACCENT, '99') : 'rgba(255,255,255,0.12)',
+    boxShadow: focusedField === field ? `0 0 0 3px ${withAlpha(ACCENT, '22')}` : 'none',
+  });
 
   useEffect(() => {
     let alive = true;
@@ -194,6 +244,7 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
         setError(SAVE_ERROR_TEXT);
         return;
       }
+      clearCoachPinThrottle(ls());
       onEvent('pin-enabled');
       reset();
     } finally {
@@ -205,15 +256,22 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
     setError(null);
     setBusy(true);
     try {
-      const ok = await verifyCoachPin(settings, pin);
-      if (!ok) {
-        setError('PIN не подошёл — выключение отменено.');
+      const res = await verifyCoachPinThrottled(ls(), pin, Date.now(), settings);
+      if (!res.ok) {
+        setError(
+          res.throttled
+            ? pinCooldownText(res.remainingMs)
+            : res.remainingMs > 0
+              ? `PIN не подошёл — выключение отменено. ${pinCooldownText(res.remainingMs)}`
+              : `PIN не подошёл — выключение отменено. Осталось попыток: ${res.attemptsLeft}.`,
+        );
         return;
       }
       if (!onChange(disableCoachLock(settings, { now: new Date().toISOString() }))) {
         setError(SAVE_ERROR_TEXT);
         return;
       }
+      clearCoachPinThrottle(ls());
       onEvent('pin-disabled');
       reset();
     } finally {
@@ -386,8 +444,11 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
               maxLength={COACH_PIN_MAX}
               value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+              onFocus={() => setFocusedField('pin')}
+              onBlur={() => setFocusedField((f) => (f === 'pin' ? null : f))}
               data-coach="lock-pin"
-              style={inputStyle}
+              aria-describedby="coach-pin-hint"
+              style={fieldStyle('pin')}
             />
           </div>
           <div>
@@ -402,9 +463,20 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
               maxLength={COACH_PIN_MAX}
               value={confirmPin}
               onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ''))}
+              onFocus={() => setFocusedField('confirm')}
+              onBlur={() => setFocusedField((f) => (f === 'confirm' ? null : f))}
               data-coach="lock-pin-confirm"
-              style={inputStyle}
+              aria-describedby="coach-pin-hint"
+              style={fieldStyle('confirm')}
             />
+          </div>
+          <div
+            id="coach-pin-hint"
+            data-coach="lock-pin-hint"
+            style={{ fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
+          >
+            PIN — только цифры, {COACH_PIN_MIN}–{COACH_PIN_MAX} знаков. Он защищает вход в профиль на этом устройстве и
+            не шифрует базу.
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <button
@@ -437,9 +509,15 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
               maxLength={COACH_PIN_MAX}
               value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+              onFocus={() => setFocusedField('off')}
+              onBlur={() => setFocusedField((f) => (f === 'off' ? null : f))}
               data-coach="lock-disable-pin"
-              style={inputStyle}
+              style={fieldStyle('off')}
             />
+          </div>
+          <div data-coach="lock-disable-hint" style={{ fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}>
+            Забыли PIN? Его можно сбросить на экране входа кнопкой «Забыли PIN? Сбросить доступ к тренеру» — данные при
+            этом остаются на месте.
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <button
@@ -469,8 +547,8 @@ export function CoachLockSettingsCard({ settings, audit, onChange, onEvent }: Pr
       )}
 
       <div style={{ marginTop: 8, fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.45 }}>
-        PIN защищает вход в профиль на этом устройстве, но не шифрует базу. Забытый PIN не восстанавливается: данные
-        остаются на месте, вход закрыт.
+        PIN защищает вход в профиль на этом устройстве, но не шифрует базу. Забытый PIN можно сбросить на экране входа:
+        вход откроется без кода, данные останутся на месте.
         {settings.enabled && settings.algo === 'fnv1a'
           ? ' На этом устройстве нет WebCrypto — используется слабый хэш.'
           : ''}

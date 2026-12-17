@@ -5,7 +5,11 @@
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { getWeightLog, saveWeightLog, WEIGHT_LOG_KEY } from '../../../engines/profile-store';
-import type { WeightPhotoRecord } from '../../../engines/weight-photo-store';
+import {
+  getAllWeightPhotosSnapshot,
+  restoreWeightPhotos,
+  type WeightPhotoRecord,
+} from '../../../engines/weight-photo-store';
 import { readDiaryEntries, saveDiaryEntries } from '../../../engines/diary-storage';
 import { useProfileRefresh } from '../../../core/profile-manager';
 import { toastStore } from '../../../core/toast';
@@ -26,7 +30,8 @@ import { calculateTrend } from './diaries/BPDiary/bp-trend-prediction';
 import { buildDiariesExportHtml } from './diary-pdf-export';
 import { saveTextFileApk, printHtmlApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
-import { localIsoDate } from '../../../core/local-date';
+import { localIsoDate, parseLocalIsoDate } from '../../../core/local-date';
+import { replaceInjectionDiaryChecked } from '../../../engines/injection-diary.engine';
 import { DiaryCard } from './diary-ui';
 import { TodayCheckinCard } from './TodayCheckinCard';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
@@ -269,6 +274,126 @@ function restoreKeys(snap: Record<string, string | null>): void {
   }
 }
 
+function readRawKey(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function restoreRawKey(key: string, raw: string | null): void {
+  try {
+    if (raw === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, raw);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Восстановить raw-снимок ключей сна READ-BACK проверкой (для undo/отката). */
+function restoreSleepSnapshot(diaryRaw: string | null, archiveRaw: string | null): boolean {
+  // Восстанавливаем ключи независимо: при квоте setItem живого ключа может
+  // бросить, но архив (который пишется первым) всё равно обязан откатиться.
+  const pairs: [string, string | null][] = [
+    [SLEEP_DIARY_KEY, diaryRaw],
+    [SLEEP_DIARY_ARCHIVE_KEY, archiveRaw],
+  ];
+  let ok = true;
+  for (const [key, raw] of pairs) {
+    try {
+      if (raw === null) {
+        if (localStorage.getItem(key) !== null) localStorage.removeItem(key);
+      } else if (localStorage.getItem(key) !== raw) {
+        localStorage.setItem(key, raw);
+      }
+      if (localStorage.getItem(key) !== raw) ok = false;
+    } catch {
+      ok = false;
+    }
+  }
+  return ok;
+}
+
+/**
+ * Честное сохранение сна из quick-add: доменный лимит 2000 + архив переполнения
+ * (saveSleepEntries), нормализация DESC как в SleepDiary, read-back проверка
+ * и откат обоих ключей при любом сбое (включая сбой записи архива/основного ключа).
+ */
+function commitSleepEntriesFromQuickAdd(entries: SleepEntry[]): SleepEntry[] | null {
+  const prevDiaryRaw = readRawKey(SLEEP_DIARY_KEY);
+  const prevArchiveRaw = readRawKey(SLEEP_DIARY_ARCHIVE_KEY);
+  const ordered = [...entries]
+    .filter((e): e is SleepEntry => !!e && typeof e === 'object' && typeof e.date === 'string')
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const expectedLive = ordered.slice(0, SLEEP_DIARY_CAP);
+  const overflow = ordered.slice(SLEEP_DIARY_CAP);
+  try {
+    if (!saveSleepEntries(ordered as any, { silent: true })) throw new Error('sleep save failed');
+    const stored = loadDiary<SleepEntry>(SLEEP_DIARY_KEY);
+    if (stored.length !== expectedLive.length) throw new Error('sleep read-back length');
+    for (let i = 0; i < expectedLive.length; i++) {
+      if (stored[i]?.date !== expectedLive[i].date) throw new Error('sleep read-back order');
+    }
+    const archive = loadDiary<{ date?: unknown }>(SLEEP_DIARY_ARCHIVE_KEY);
+    const archiveDates = new Set(archive.filter((e) => e && typeof e.date === 'string').map((e) => e.date as string));
+    for (const e of overflow) {
+      if (!archiveDates.has(e.date)) throw new Error('sleep archive lost overflow');
+    }
+    let prevArchive: unknown = null;
+    try {
+      prevArchive = prevArchiveRaw ? JSON.parse(prevArchiveRaw) : null;
+    } catch {
+      prevArchive = null;
+    }
+    if (Array.isArray(prevArchive)) {
+      for (const e of prevArchive) {
+        const date = e && typeof e === 'object' ? (e as { date?: unknown }).date : undefined;
+        if (typeof date === 'string' && !archiveDates.has(date)) throw new Error('sleep archive lost entries');
+      }
+    }
+    return stored;
+  } catch {
+    restoreSleepSnapshot(prevDiaryRaw, prevArchiveRaw);
+    return null;
+  }
+}
+
+/**
+ * Честное сохранение инъекций из quick-add через checked-движок: порядок ASC
+ * (как ждёт InjectionDiary: последняя запись — самая свежая), read-back проверка
+ * и откат ключа при любом сбое.
+ */
+function commitInjectionEntriesFromQuickAdd(entries: InjectionEntry[]): InjectionEntry[] | null {
+  const prevRaw = readRawKey(INJECTION_DIARY_KEY);
+  const ordered = [...entries]
+    .filter((e) => e && typeof e === 'object' && !!e.date && !!e.substance && !!e.zone)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const expected = ordered.slice(-365);
+  try {
+    if (!replaceInjectionDiaryChecked(ordered as any)) throw new Error('injection save failed');
+    const storedRaw = localStorage.getItem(INJECTION_DIARY_KEY);
+    const stored: unknown = storedRaw ? JSON.parse(storedRaw) : [];
+    if (!Array.isArray(stored) || stored.length !== expected.length) throw new Error('injection read-back length');
+    const expectedLast = expected[expected.length - 1];
+    if (expectedLast) {
+      const storedLast = stored[stored.length - 1] as Partial<InjectionEntry> | undefined;
+      if (
+        !storedLast ||
+        storedLast.date !== expectedLast.date ||
+        storedLast.substance !== expectedLast.substance ||
+        storedLast.dose !== expectedLast.dose
+      ) {
+        throw new Error('injection read-back tail');
+      }
+    }
+    return stored as InjectionEntry[];
+  } catch {
+    restoreRawKey(INJECTION_DIARY_KEY, prevRaw);
+    return null;
+  }
+}
+
 /** Единый дневник здоровья: DESC, кап 365 — как в health-diary.engine, но с честным false при quota. */
 function persistHealthEntries(entries: UnifiedHealthEntry[]): boolean {
   const ordered = [...entries]
@@ -284,12 +409,21 @@ function persistHealthEntries(entries: UnifiedHealthEntry[]): boolean {
   }
 }
 
+function diaryEntryTime(entry: { date: string; timestamp?: number }): number {
+  return entry.timestamp ?? parseLocalIsoDate(entry.date)?.getTime() ?? 0;
+}
+
 function latestDiaryDate(arr: { date: string; timestamp?: number }[]): string {
-  return (
-    [...arr].sort(
-      (a, b) => (b.timestamp ?? new Date(b.date).getTime()) - (a.timestamp ?? new Date(a.date).getTime()),
-    )[0]?.date || ''
-  );
+  return [...arr].sort((a, b) => diaryEntryTime(b) - diaryEntryTime(a))[0]?.date || '';
+}
+
+/** Дней с последней записи по ЛОКАЛЬНОМУ календарю (parseLocalIsoDate/localIsoDate, без UTC-сдвига). */
+export function daysSinceLast(arr: { date: string }[]): number | null {
+  if (arr.length === 0) return null;
+  const last = parseLocalIsoDate(latestDiaryDate(arr));
+  const today = parseLocalIsoDate(localIsoDate());
+  if (!last || !today) return null;
+  return Math.round((today.getTime() - last.getTime()) / 86400000);
 }
 
 let undoTimer: ReturnType<typeof setTimeout> | null = null;
@@ -843,21 +977,46 @@ export const ProfileDiariesTab: React.FC<{
   });
   const importInputRef = React.useRef<HTMLInputElement | null>(null);
 
-  /** Сохранить цели честно: состояние меняется только после успешной записи. */
-  const saveGoals = (next: DiaryGoals): boolean => {
-    if (!writeJson(GOALS_KEY, next)) {
-      toastStore.error('⚠ Не удалось сохранить цели: недостаточно места на устройстве');
+  const readStoredGoalsObject = (): Record<string, unknown> => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(GOALS_KEY) || '{}');
+      return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  };
+
+  /** Двусторонняя синхронизация sleepHours ↔ he_sleep_goals.targetHours.
+   *  sleepHours <= 0 снимает цель сна (targetHours удаляется), иначе SleepDiary
+   *  продолжал бы показывать старую цель; запись проверяется read-back. */
+  const syncSleepGoalHours = (sleepHours: number): boolean => {
+    try {
+      const raw = localStorage.getItem('he_sleep_goals');
+      let parsed: unknown = {};
+      if (raw) {
+        try {
+          parsed = JSON.parse(raw);
+        } catch {
+          parsed = {};
+        }
+      }
+      const sleepRaw =
+        parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+      if (Number.isFinite(sleepHours) && sleepHours > 0) {
+        if (sleepRaw.targetHours === sleepHours) return true;
+        return writeJson('he_sleep_goals', { ...sleepRaw, targetHours: sleepHours });
+      }
+      if (!('targetHours' in sleepRaw)) return true;
+      const next = { ...sleepRaw };
+      delete next.targetHours;
+      if (Object.keys(next).length === 0) {
+        localStorage.removeItem('he_sleep_goals');
+        return localStorage.getItem('he_sleep_goals') === null;
+      }
+      return writeJson('he_sleep_goals', next);
+    } catch {
       return false;
     }
-    setGoals(next);
-    // Двусторонняя синхронизация sleepHours ↔ he_sleep_goals.targetHours
-    try {
-      const sleepRaw = JSON.parse(localStorage.getItem('he_sleep_goals') || '{}');
-      if (Number.isFinite(next.sleepHours) && next.sleepHours > 0 && sleepRaw.targetHours !== next.sleepHours) {
-        localStorage.setItem('he_sleep_goals', JSON.stringify({ ...sleepRaw, targetHours: next.sleepHours }));
-      }
-    } catch {}
-    return true;
   };
 
   const refresh = () => {
@@ -937,16 +1096,6 @@ export const ProfileDiariesTab: React.FC<{
     )
       return healthEntries;
     return [];
-  };
-
-  const daysSinceLast = (arr: { date: string }[]): number | null => {
-    if (arr.length === 0) return null;
-    const last = new Date(latestDiaryDate(arr));
-    if (isNaN(last.getTime())) return null;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    last.setHours(0, 0, 0, 0);
-    return Math.floor((today.getTime() - last.getTime()) / 86400000);
   };
 
   const todayEntry = (arr: { date: string }[]): boolean => {
@@ -1244,10 +1393,29 @@ export const ProfileDiariesTab: React.FC<{
               weightKg: pickGoal(p.goals.weightKg) ?? 0,
               systolicTarget: pickGoal(p.goals.systolicTarget) ?? 0,
             };
-      if (!writeJson(GOALS_KEY, newGoals)) failures.push('цели');
+      // Импорт целей не должен терять неизвестные ключи (waterMl и др.):
+      // merge — сохраняем свои приоритетно, replace — заменяем известные, неизвестные из файла применяем.
+      const existingGoals = readStoredGoalsObject();
+      const importedGoals = p.goals as Record<string, unknown>;
+      const unknownGoals =
+        mode === 'merge' ? { ...importedGoals, ...existingGoals } : { ...existingGoals, ...importedGoals };
+      if (!writeJson(GOALS_KEY, { ...unknownGoals, ...newGoals })) failures.push('цели');
+      else if (!syncSleepGoalHours(newGoals.sleepHours)) failures.push('цели сна');
     }
-    // Вес последним: при quota-ошибке saveWeightLog не трогает фото.
+    // Снимок фото веса до любых записей: saveWeightLog убирает фото дат, которых
+    // нет в новом логе, поэтому при откате импорта фото нужно вернуть.
+    let photosSnap: WeightPhotoRecord[] | null = null;
     if (has(WEIGHT_LOG_KEY)) {
+      try {
+        photosSnap = await getAllWeightPhotosSnapshot();
+      } catch {
+        photosSnap = null;
+      }
+      if (photosSnap === null) failures.push('вес');
+    }
+    // Вес последним и только если предыдущие шаги уже не упали: при quota-ошибке
+    // saveWeightLog не трогает фото, а при сбое любого шага фото восстанавливаются из снимка.
+    if (has(WEIGHT_LOG_KEY) && failures.length === 0) {
       try {
         await saveWeightLog(arr(WEIGHT_LOG_KEY) as WeightEntry[]);
       } catch {
@@ -1256,6 +1424,13 @@ export const ProfileDiariesTab: React.FC<{
     }
     if (failures.length > 0) {
       restoreKeys(rawSnap);
+      if (photosSnap) {
+        try {
+          await restoreWeightPhotos(photosSnap);
+        } catch {
+          /* ignore */
+        }
+      }
       if (failures.includes('вес')) toastWeightSaveError();
       const message = `❌ Импорт не выполнен: не удалось сохранить — ${failures.join(', ')}. Данные не изменены.`;
       setImportError(message);
@@ -1275,7 +1450,7 @@ export const ProfileDiariesTab: React.FC<{
     if (has(HEMATO_DIARY_KEY)) setHematoEntries(arr(HEMATO_DIARY_KEY) as HematoEntry[]);
     if (has(WEIGHT_LOG_KEY)) setWeights(getWeightLog());
     if (has(CARDIO_KEY)) setCardioLog(loadCardioLog());
-    if (newGoals) saveGoals(newGoals);
+    if (newGoals) setGoals(newGoals);
     setPendingImport(null);
     setImportError(null);
     toastStore.success('📥 Дневники импортированы');
@@ -2890,15 +3065,25 @@ export const ProfileDiariesTab: React.FC<{
               open={addSleepOpen}
               onClose={() => setAddSleepOpen(false)}
               onSave={(e) => {
+                const prevDiaryRaw = readRawKey(SLEEP_DIARY_KEY);
+                const prevArchiveRaw = readRawKey(SLEEP_DIARY_ARCHIVE_KEY);
                 const prev = sleepEntries;
                 const replaced = prev.some((x) => x.date === e.date);
-                const updated = [...sleepEntries.filter((x) => x.date !== e.date), e].sort((a, b) =>
-                  a.date.localeCompare(b.date),
+                const updated = [...prev.filter((x) => x.date !== e.date), e].sort((a, b) =>
+                  b.date.localeCompare(a.date),
                 );
-                if (!saveDiary(SLEEP_DIARY_KEY, updated)) return false;
-                setSleepEntries(updated);
+                const saved = commitSleepEntriesFromQuickAdd(updated);
+                if (!saved) {
+                  toastSaveFailed();
+                  return false;
+                }
+                setSleepEntries(saved);
                 pushUndo(routineUndoLabel(replaced ? 'запись обновлена' : 'запись добавлена'), () => {
-                  if (saveDiary(SLEEP_DIARY_KEY, prev)) setSleepEntries(prev);
+                  if (restoreSleepSnapshot(prevDiaryRaw, prevArchiveRaw)) {
+                    setSleepEntries(loadDiary<SleepEntry>(SLEEP_DIARY_KEY));
+                  } else {
+                    toastSaveFailed();
+                  }
                 });
                 if (routine?.step === 'sleep') advanceRoutine();
                 return true;
@@ -2976,13 +3161,19 @@ export const ProfileDiariesTab: React.FC<{
                     .trim()
                     .toLowerCase();
                 const replaced = prev.some((x) => x.date === e.date && sub(x) === sub(e));
-                const updated = [...injectionEntries.filter((x) => !(x.date === e.date && sub(x) === sub(e))), e].sort(
-                  (a, b) => a.date.localeCompare(b.date),
+                const updated = [...prev.filter((x) => !(x.date === e.date && sub(x) === sub(e))), e].sort((a, b) =>
+                  a.date.localeCompare(b.date),
                 );
-                if (!saveDiary(INJECTION_DIARY_KEY, updated)) return false;
-                setInjectionEntries(updated);
+                const saved = commitInjectionEntriesFromQuickAdd(updated);
+                if (!saved) {
+                  toastSaveFailed();
+                  return false;
+                }
+                setInjectionEntries(saved);
                 pushUndo(replaced ? 'Запись инъекции обновлена' : 'Запись инъекции добавлена', () => {
-                  if (saveDiary(INJECTION_DIARY_KEY, prev)) setInjectionEntries(prev);
+                  const restored = commitInjectionEntriesFromQuickAdd(prev);
+                  if (restored) setInjectionEntries(restored);
+                  else toastSaveFailed();
                 });
                 return true;
               }}

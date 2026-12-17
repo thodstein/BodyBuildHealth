@@ -20,6 +20,9 @@
  */
 export const COACH_LOCK_KEY = 'he_coach_lock';
 export const COACH_UNLOCK_KEY = 'he_coach_unlocked_at';
+export const COACH_PIN_THROTTLE_KEY = 'he_coach_pin_throttle';
+export const COACH_PIN_MAX_ATTEMPTS = 5;
+export const COACH_PIN_COOLDOWN_MS = 30_000;
 export const COACH_PIN_MIN = 4;
 export const COACH_PIN_MAX = 8;
 export const COACH_LOCK_MAX_MIN = 240;
@@ -99,7 +102,7 @@ export function pinPolicyErrorText(error: CoachPinError): string {
 
 const hex = (bytes: Uint8Array): string =>
   Array.from(bytes)
-    .map(b => b.toString(16).padStart(2, '0'))
+    .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
 
 function randomSalt(): string {
@@ -255,7 +258,9 @@ export function parseCoachLock(raw: string | null | undefined): CoachLockSetting
   }
 }
 
-export function readCoachLock(storage: { getItem?: (k: string) => string | null } | null | undefined): CoachLockSettings {
+export function readCoachLock(
+  storage: { getItem?: (k: string) => string | null } | null | undefined,
+): CoachLockSettings {
   if (!storage || typeof storage.getItem !== 'function') return emptyCoachLock();
   try {
     return parseCoachLock(storage.getItem(COACH_LOCK_KEY));
@@ -309,17 +314,216 @@ export function writeUnlockedAt(
  * Без PIN — всегда true. С PIN — только если была разблокировка и не истёк
  * автовыход.
  */
-export function isCoachUnlocked(
-  settings: CoachLockSettings,
-  unlockedAt: string | null,
-  nowMs: number,
-): boolean {
+export function isCoachUnlocked(settings: CoachLockSettings, unlockedAt: string | null, nowMs: number): boolean {
   if (!settings.enabled) return true;
   if (!unlockedAt) return false;
   const at = Date.parse(unlockedAt);
   if (!Number.isFinite(at)) return false;
   if (settings.autoLockMin <= 0) return true;
   return nowMs - at <= settings.autoLockMin * 60_000;
+}
+
+/* ------------------------------------------------------------------ */
+/* Перебор PIN и сброс доступа («забыли PIN»)                          */
+/* ------------------------------------------------------------------ */
+
+export interface CoachPinThrottle {
+  version: 1;
+  /** Сколько неверных попыток подряд накопилось. */
+  fails: number;
+  /** До какого момента (мс epoch) новые попытки не проверяются; 0 — не ждём. */
+  lockedUntil: number;
+}
+
+export function emptyCoachPinThrottle(): CoachPinThrottle {
+  return { version: 1, fails: 0, lockedUntil: 0 };
+}
+
+export function parseCoachPinThrottle(raw: string | null | undefined): CoachPinThrottle {
+  if (!raw) return emptyCoachPinThrottle();
+  try {
+    const parsed = JSON.parse(raw) as Partial<CoachPinThrottle> | null;
+    if (!parsed || typeof parsed !== 'object' || parsed.version !== 1) return emptyCoachPinThrottle();
+    const rawFails = Number(parsed.fails);
+    const fails = Number.isFinite(rawFails) ? Math.max(0, Math.min(COACH_PIN_MAX_ATTEMPTS, Math.trunc(rawFails))) : 0;
+    const rawUntil = Number(parsed.lockedUntil);
+    const lockedUntil = Number.isFinite(rawUntil) ? Math.max(0, Math.trunc(rawUntil)) : 0;
+    return { version: 1, fails, lockedUntil };
+  } catch {
+    return emptyCoachPinThrottle();
+  }
+}
+
+export function readCoachPinThrottle(
+  storage: { getItem?: (k: string) => string | null } | null | undefined,
+): CoachPinThrottle {
+  if (!storage || typeof storage.getItem !== 'function') return emptyCoachPinThrottle();
+  try {
+    return parseCoachPinThrottle(storage.getItem(COACH_PIN_THROTTLE_KEY));
+  } catch {
+    return emptyCoachPinThrottle();
+  }
+}
+
+export function writeCoachPinThrottle(
+  storage:
+    | {
+        setItem?: (k: string, v: string) => void;
+        removeItem?: (k: string) => void;
+      }
+    | null
+    | undefined,
+  throttle: CoachPinThrottle,
+): void {
+  if (!storage) return;
+  try {
+    if (throttle.fails <= 0 && throttle.lockedUntil <= 0 && typeof storage.removeItem === 'function') {
+      storage.removeItem(COACH_PIN_THROTTLE_KEY);
+      return;
+    }
+    storage.setItem?.(COACH_PIN_THROTTLE_KEY, JSON.stringify(throttle));
+  } catch {
+    /* счётчик попыток не важнее входа */
+  }
+}
+
+export function clearCoachPinThrottle(
+  storage: { setItem?: (k: string, v: string) => void; removeItem?: (k: string) => void } | null | undefined,
+): void {
+  writeCoachPinThrottle(storage, emptyCoachPinThrottle());
+}
+
+/** Сколько ещё ждать после серии неверных попыток (мс); 0 — можно пробовать. */
+export function pinThrottleRemainingMs(throttle: CoachPinThrottle, nowMs: number): number {
+  if (!throttle.lockedUntil || !Number.isFinite(nowMs)) return 0;
+  return Math.max(0, throttle.lockedUntil - nowMs);
+}
+
+/**
+ * Зафиксировать неверную попытку. После COACH_PIN_MAX_ATTEMPTS подряд —
+ * пауза COACH_PIN_COOLDOWN_MS, затем счётчик начинается заново: навсегда
+ * профиль не блокируется.
+ */
+export function registerCoachPinFailure(throttle: CoachPinThrottle, nowMs: number): CoachPinThrottle {
+  const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+  if (pinThrottleRemainingMs(throttle, now) > 0) return throttle;
+  const base = throttle.lockedUntil > 0 ? emptyCoachPinThrottle() : throttle;
+  const fails = base.fails + 1;
+  if (fails >= COACH_PIN_MAX_ATTEMPTS) {
+    return { version: 1, fails: 0, lockedUntil: now + COACH_PIN_COOLDOWN_MS };
+  }
+  return { version: 1, fails, lockedUntil: 0 };
+}
+
+/** Хранилище для проверки PIN с общей паузой после серии неверных попыток. */
+export interface CoachPinThrottleStorage {
+  getItem?: (k: string) => string | null;
+  setItem?: (k: string, v: string) => void;
+  removeItem?: (k: string) => void;
+}
+
+export interface CoachPinThrottledResult {
+  ok: boolean;
+  /** true — PIN не проверялся, потому что идёт пауза после перебора. */
+  throttled: boolean;
+  /** Сколько ещё ждать (мс); 0 — можно пробовать. */
+  remainingMs: number;
+  /** Сколько попыток осталось до паузы (после неверного PIN). */
+  attemptsLeft: number;
+}
+
+/**
+ * Единая проверка PIN с общей паузой для всех экранов: вход, выключение PIN,
+ * подтверждение перехода в чужое пространство. Счётчик попыток живёт в
+ * устройственном `he_coach_pin_throttle`, поэтому обойти паузу другим экраном
+ * нельзя. Верный PIN очищает счётчик; неверный — увеличивает и после
+ * COACH_PIN_MAX_ATTEMPTS включает паузу COACH_PIN_COOLDOWN_MS.
+ */
+export async function verifyCoachPinThrottled(
+  storage: CoachPinThrottleStorage | null | undefined,
+  pin: string,
+  nowMs: number = Date.now(),
+  settings?: CoachLockSettings,
+): Promise<CoachPinThrottledResult> {
+  const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const throttle = readCoachPinThrottle(storage);
+  const waitMs = pinThrottleRemainingMs(throttle, now);
+  if (waitMs > 0) return { ok: false, throttled: true, remainingMs: waitMs, attemptsLeft: 0 };
+  const actual = settings ?? readCoachLock(storage);
+  const ok = await verifyCoachPin(actual, pin);
+  if (ok) {
+    clearCoachPinThrottle(storage);
+    return { ok: true, throttled: false, remainingMs: 0, attemptsLeft: COACH_PIN_MAX_ATTEMPTS };
+  }
+  const next = registerCoachPinFailure(throttle, now);
+  writeCoachPinThrottle(storage, next);
+  const remainingMs = pinThrottleRemainingMs(next, now);
+  return {
+    ok: false,
+    throttled: false,
+    remainingMs,
+    attemptsLeft: remainingMs > 0 ? 0 : Math.max(0, COACH_PIN_MAX_ATTEMPTS - next.fails),
+  };
+}
+
+/**
+ * Сброс доступа к тренеру («забыли PIN»): снимает PIN-настройку, отметку
+ * разблокировки и счётчик попыток. Данные PIN-ом не шифровались и остаются на
+ * месте. Возвращает false, если хранилище не подтвердило снятие.
+ */
+export function resetCoachLock(
+  storage:
+    | {
+        getItem?: (k: string) => string | null;
+        setItem?: (k: string, v: string) => void;
+        removeItem?: (k: string) => void;
+      }
+    | null
+    | undefined,
+  opts: { now?: string } = {},
+): boolean {
+  if (!storage) return false;
+  const clearKey = (key: string, fallback: string): boolean => {
+    let ok = false;
+    if (typeof storage.removeItem === 'function') {
+      try {
+        storage.removeItem(key);
+        ok = true;
+      } catch {
+        ok = false;
+      }
+    }
+    if (!ok && typeof storage.setItem === 'function') {
+      try {
+        storage.setItem(key, fallback);
+        ok = true;
+      } catch {
+        ok = false;
+      }
+    }
+    if (!ok) return false;
+    if (typeof storage.getItem === 'function') {
+      try {
+        const after = storage.getItem(key);
+        return fallback === '' ? after === null || after === '' : after === null || after === fallback;
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  };
+  let ok = true;
+  if (!clearKey(COACH_LOCK_KEY, JSON.stringify(disableCoachLock(emptyCoachLock(), opts)))) ok = false;
+  if (!clearKey(COACH_UNLOCK_KEY, '')) ok = false;
+  if (!clearKey(COACH_PIN_THROTTLE_KEY, '')) ok = false;
+  if (typeof storage.getItem === 'function') {
+    try {
+      if (readCoachLock(storage).enabled) ok = false;
+    } catch {
+      ok = false;
+    }
+  }
+  return ok;
 }
 
 /**

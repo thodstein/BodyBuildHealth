@@ -1,17 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import {
+  COACH_PIN_COOLDOWN_MS,
+  COACH_PIN_MAX_ATTEMPTS,
+  COACH_PIN_THROTTLE_KEY,
   clampAutoLock,
+  clearCoachPinThrottle,
   createCoachLock,
   disableCoachLock,
   emptyCoachLock,
+  emptyCoachPinThrottle,
   isCoachUnlocked,
   parseCoachLock,
+  parseCoachPinThrottle,
   pinPolicyError,
+  pinThrottleRemainingMs,
   readCoachLock,
+  readCoachPinThrottle,
+  readUnlockedAt,
+  registerCoachPinFailure,
+  resetCoachLock,
   setCoachLockBiometry,
   spaceIdleExpired,
   verifyCoachPin,
+  verifyCoachPinThrottled,
   writeCoachLock,
+  writeCoachPinThrottle,
   writeUnlockedAt,
 } from '../coach-lock.engine';
 
@@ -19,8 +32,12 @@ const memory = () => {
   const map = new Map<string, string>();
   return {
     getItem: (k: string) => map.get(k) ?? null,
-    setItem: (k: string, v: string) => { map.set(k, v); },
-    removeItem: (k: string) => { map.delete(k); },
+    setItem: (k: string, v: string) => {
+      map.set(k, v);
+    },
+    removeItem: (k: string) => {
+      map.delete(k);
+    },
     dump: () => map,
   };
 };
@@ -151,5 +168,142 @@ describe('возврат из данных атлета', () => {
     expect(setCoachLockBiometry(emptyCoachLock(), true).biometry).toBe(false);
     // Выключение PIN снимает и биометрию.
     expect(disableCoachLock(settings!).biometry).toBe(false);
+  });
+});
+
+describe('сброс доступа («забыли PIN»)', () => {
+  it('снимает PIN-настройку, отметку разблокировки и счётчик попыток', async () => {
+    const storage = memory();
+    const { settings } = await createCoachLock('1357', { salt: 's' });
+    writeCoachLock(storage, settings!);
+    writeUnlockedAt(storage, '2026-11-05T10:00:00.000Z');
+    writeCoachPinThrottle(storage, { version: 1, fails: 3, lockedUntil: 0 });
+
+    expect(resetCoachLock(storage)).toBe(true);
+    expect(readCoachLock(storage).enabled).toBe(false);
+    expect(readCoachLock(storage).hash).toBe('');
+    expect(readUnlockedAt(storage)).toBeNull();
+    expect(readCoachPinThrottle(storage)).toEqual(emptyCoachPinThrottle());
+    expect(isCoachUnlocked(readCoachLock(storage), null, Date.now())).toBe(true);
+  });
+
+  it('если хранилище не даёт снять — возвращает false и не врёт об успехе', () => {
+    const storage = memory();
+    const locked = {
+      ...storage,
+      removeItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+    };
+    writeCoachLock(storage, {
+      ...emptyCoachLock(),
+      enabled: true,
+      hash: 'h',
+      salt: 's',
+    });
+    expect(resetCoachLock(locked)).toBe(false);
+    expect(readCoachLock(storage).enabled).toBe(true);
+  });
+});
+
+describe('защита от перебора PIN', () => {
+  const now = Date.parse('2026-11-05T10:00:00.000Z');
+
+  it('после 5 неверных попыток — пауза 30 с, затем счёт заново', () => {
+    let throttle = emptyCoachPinThrottle();
+    for (let i = 1; i < COACH_PIN_MAX_ATTEMPTS; i++) {
+      throttle = registerCoachPinFailure(throttle, now);
+      expect(throttle.fails).toBe(i);
+      expect(throttle.lockedUntil).toBe(0);
+      expect(pinThrottleRemainingMs(throttle, now)).toBe(0);
+    }
+    throttle = registerCoachPinFailure(throttle, now);
+    expect(throttle.fails).toBe(0);
+    expect(throttle.lockedUntil).toBe(now + COACH_PIN_COOLDOWN_MS);
+    expect(pinThrottleRemainingMs(throttle, now)).toBe(COACH_PIN_COOLDOWN_MS);
+    // Во время паузы новые «неверные» попытки не продлевают её.
+    expect(registerCoachPinFailure(throttle, now + 5_000)).toEqual(throttle);
+    // Пауза не навсегда: через 30 с снова можно пробовать.
+    const after = now + COACH_PIN_COOLDOWN_MS;
+    expect(pinThrottleRemainingMs(throttle, after)).toBe(0);
+    const again = registerCoachPinFailure(throttle, after);
+    expect(again.fails).toBe(1);
+    expect(again.lockedUntil).toBe(0);
+  });
+
+  it('счётчик читается/пишется, битый JSON и очистка — безопасны', () => {
+    const storage = memory();
+    writeCoachPinThrottle(storage, { version: 1, fails: 4, lockedUntil: 0 });
+    expect(readCoachPinThrottle(storage)).toEqual({ version: 1, fails: 4, lockedUntil: 0 });
+    expect(parseCoachPinThrottle('{oops')).toEqual(emptyCoachPinThrottle());
+    expect(parseCoachPinThrottle(JSON.stringify({ version: 2, fails: 9 }))).toEqual(emptyCoachPinThrottle());
+    // Значения ограничены, чтобы битый файл не заблокировал навсегда.
+    expect(parseCoachPinThrottle(JSON.stringify({ version: 1, fails: 99, lockedUntil: -5 }))).toEqual({
+      version: 1,
+      fails: COACH_PIN_MAX_ATTEMPTS,
+      lockedUntil: 0,
+    });
+    clearCoachPinThrottle(storage);
+    expect(storage.dump().has(COACH_PIN_THROTTLE_KEY)).toBe(false);
+    expect(readCoachPinThrottle(storage)).toEqual(emptyCoachPinThrottle());
+  });
+
+  it('resetCoachLock очищает и счётчик попыток', () => {
+    const storage = memory();
+    writeCoachPinThrottle(storage, { version: 1, fails: 5, lockedUntil: 123 });
+    expect(resetCoachLock(storage)).toBe(true);
+    expect(storage.dump().has(COACH_PIN_THROTTLE_KEY)).toBe(false);
+  });
+
+  it('время в прошлом не запирает навсегда', () => {
+    const throttle = { version: 1 as const, fails: 0, lockedUntil: now - 1 };
+    expect(pinThrottleRemainingMs(throttle, now)).toBe(0);
+    expect(registerCoachPinFailure(throttle, now).fails).toBe(1);
+  });
+
+  it('verifyCoachPinThrottled: после 5 неверных — пауза, во время неё даже верный PIN не проверяется', async () => {
+    const storage = memory();
+    const { settings } = await createCoachLock('2468', { salt: 's' });
+    writeCoachLock(storage, settings!);
+
+    for (let i = 1; i < COACH_PIN_MAX_ATTEMPTS; i++) {
+      const r = await verifyCoachPinThrottled(storage, '0000', now);
+      expect(r).toMatchObject({
+        ok: false,
+        throttled: false,
+        remainingMs: 0,
+        attemptsLeft: COACH_PIN_MAX_ATTEMPTS - i,
+      });
+    }
+    const locked = await verifyCoachPinThrottled(storage, '0000', now);
+    expect(locked).toMatchObject({ ok: false, throttled: false, attemptsLeft: 0 });
+    expect(locked.remainingMs).toBe(COACH_PIN_COOLDOWN_MS);
+    expect(readCoachPinThrottle(storage).lockedUntil).toBe(now + COACH_PIN_COOLDOWN_MS);
+
+    const during = await verifyCoachPinThrottled(storage, '2468', now + 10_000);
+    expect(during).toMatchObject({
+      ok: false,
+      throttled: true,
+      remainingMs: COACH_PIN_COOLDOWN_MS - 10_000,
+      attemptsLeft: 0,
+    });
+
+    const after = await verifyCoachPinThrottled(storage, '2468', now + COACH_PIN_COOLDOWN_MS);
+    expect(after).toMatchObject({ ok: true, throttled: false, remainingMs: 0 });
+    expect(readCoachPinThrottle(storage)).toEqual(emptyCoachPinThrottle());
+  });
+
+  it('verifyCoachPinThrottled: верный PIN до паузы очищает счётчик неверных попыток', async () => {
+    const storage = memory();
+    const { settings } = await createCoachLock('2468', { salt: 's' });
+    writeCoachLock(storage, settings!);
+    await verifyCoachPinThrottled(storage, '1111', now);
+    expect(readCoachPinThrottle(storage).fails).toBe(1);
+    const ok = await verifyCoachPinThrottled(storage, '2468', now + 1000);
+    expect(ok).toMatchObject({ ok: true, throttled: false, remainingMs: 0 });
+    expect(readCoachPinThrottle(storage)).toEqual(emptyCoachPinThrottle());
   });
 });

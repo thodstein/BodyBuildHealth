@@ -4,7 +4,17 @@
  */
 
 import { ruCount, RU_ENTRIES } from '../../../engines/ru-plural';
-import { localIsoDate, parseLocalIsoDate, shiftIsoDate } from '../../../core/local-date';
+import { isIsoDate, localIsoDate, mondayOfIso, parseLocalIsoDate, shiftIsoDate } from '../../../core/local-date';
+
+/**
+ * Календарный день записи (`YYYY-MM-DD`) без UTC-сдвига: `Date.parse('2026-01-01')`
+ * даёт UTC-полночь, и в отрицательных часовых поясах день уезжает на сутки назад.
+ * Возвращает null для невалидной/неполной даты.
+ */
+const entryDayKey = (raw: unknown): string | null => {
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(raw ?? ''));
+  return m && isIsoDate(m[1]) ? m[1] : null;
+};
 
 export type DiaryEntryLike = { id?: string; date: string; fields: { label: string; value: string; unit: string }[] };
 
@@ -291,13 +301,11 @@ export const groupEntriesByPeriod = (entries: DiaryEntryLike[]): { label: string
   const groups: Record<string, DiaryEntryLike[]> = {};
   const order: string[] = [];
   for (const e of entries) {
-    const d = new Date(e.date);
-    if (isNaN(d.getTime())) continue;
-    const startOfWeek = new Date(d);
-    startOfWeek.setHours(0, 0, 0, 0);
-    const dow = d.getDay() === 0 ? 6 : d.getDay() - 1;
-    startOfWeek.setDate(d.getDate() - dow);
-    const key = localDateKey(startOfWeek);
+    // Календарная дата по местному времени: UTC-разбор `new Date('YYYY-MM-DD')`
+    // в отрицательных поясах относил запись к соседнему дню/неделе.
+    const day = entryDayKey(e.date);
+    const key = day ? mondayOfIso(day) : null;
+    if (!key) continue;
     if (!groups[key]) {
       groups[key] = [];
       order.push(key);
@@ -305,10 +313,9 @@ export const groupEntriesByPeriod = (entries: DiaryEntryLike[]): { label: string
     groups[key].push(e);
   }
   return order.reverse().map((k) => {
-    const start = new Date(k);
-    const end = new Date(start);
-    end.setDate(start.getDate() + 6);
-    const fmt = (d: Date) => d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+    const start = parseLocalIsoDate(k);
+    const end = parseLocalIsoDate(shiftIsoDate(k, 6));
+    const fmt = (d: Date | null) => (d ? d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : '');
     return {
       label: `Неделя ${fmt(start)} – ${fmt(end)}`,
       entries: groups[k],
@@ -634,11 +641,12 @@ export const detectAnomalies = (
 
 export const filterByRange = (entries: DiaryEntryLike[], rangeDays: 'all' | '7' | '30' | '90'): DiaryEntryLike[] => {
   if (rangeDays === 'all') return entries;
-  const cutoff = Date.now() - Number(rangeDays) * 86400000;
+  // Календарное окно: сегодня и (N-1) предыдущих дней по местному календарю.
+  const cutoff = shiftIsoDate(localIsoDate(), -(Number(rangeDays) - 1));
   return entries.filter((e) => {
-    const d = Date.parse(e.date);
-    if (Number.isNaN(d)) return true;
-    return d >= cutoff;
+    const day = entryDayKey(e.date);
+    if (!day) return true;
+    return day >= cutoff;
   });
 };
 
@@ -654,16 +662,18 @@ export const compareWithLastWeek = (
   better: 'up' | 'down' | 'same' | null;
 } => {
   if (entries.length < 2) return { thisWeek: null, lastWeek: null, delta: null, pct: null, better: null };
-  const now = Date.now();
-  const weekAgoStart = now - 7 * 86400000;
-  const twoWeeksAgoStart = now - 14 * 86400000;
+  // Границы недель — календарные дни: эта неделя = сегодня и 6 дней до,
+  // прошлая = 7 дней перед ней. UTC-разбор дат путал границы в поясах.
+  const today = localIsoDate();
+  const thisStart = shiftIsoDate(today, -6);
+  const lastStart = shiftIsoDate(today, -13);
   const thisWeekValues: number[] = [];
   const lastWeekValues: number[] = [];
   for (const e of entries) {
-    const t = Date.parse(e.date);
-    if (!Number.isFinite(t) || !Number.isFinite(e.value)) continue;
-    if (t >= weekAgoStart) thisWeekValues.push(e.value);
-    else if (t >= twoWeeksAgoStart) lastWeekValues.push(e.value);
+    const day = entryDayKey(e.date);
+    if (!day || !Number.isFinite(e.value)) continue;
+    if (day >= thisStart) thisWeekValues.push(e.value);
+    else if (day >= lastStart) lastWeekValues.push(e.value);
   }
   if (thisWeekValues.length === 0 && lastWeekValues.length === 0) {
     return { thisWeek: null, lastWeek: null, delta: null, pct: null, better: null };
@@ -926,11 +936,11 @@ export const computePace = (
 ): { target: PaceTarget | null; achieved: number; needed: number; pct: number; ok: boolean } | null => {
   const t = PACE_TARGETS[key];
   if (!t) return null;
-  const now = Date.now();
-  const cutoff = now - t.windowDays * 86400000;
+  // Окно — календарные дни (сегодня и windowDays-1 предыдущих).
+  const cutoff = shiftIsoDate(localIsoDate(), -(t.windowDays - 1));
   const inWindow = entries.filter((e) => {
-    const d = Date.parse(e.date);
-    return Number.isFinite(d) && d >= cutoff;
+    const day = entryDayKey(e.date);
+    return !!day && day >= cutoff;
   });
   // Считаем уникальные дни
   const uniqDays = new Set(inWindow.map((e) => e.date));
@@ -1058,13 +1068,11 @@ export const buildWeeklyHistogram = (
   if (values.length === 0) return [];
   const groups: Record<string, number[]> = {};
   for (const v of values) {
-    const d = new Date(v.date);
-    if (isNaN(d.getTime())) continue;
-    const start = new Date(d);
-    start.setHours(0, 0, 0, 0);
+    const day = entryDayKey(v.date);
+    const d = day ? parseLocalIsoDate(day) : null;
+    if (!day || !d) continue;
     const dow = d.getDay() === 0 ? 6 : d.getDay() - 1;
-    start.setDate(d.getDate() - dow);
-    const key = localDateKey(start);
+    const key = shiftIsoDate(day, -dow);
     if (!groups[key]) groups[key] = [];
     if (Number.isFinite(v.value)) groups[key].push(v.value);
   }
@@ -1252,9 +1260,11 @@ export const computeWeekdayAverages = (entries: DiaryEntryLike[]): WeekdayAvg[] 
     { dayName: 'Вс', idx: 0, hours: [], quality: [] },
   ];
   for (const e of entries) {
-    const d = new Date(e.date);
-    if (isNaN(d.getTime())) continue;
-    const day = days.find((x) => x.idx === d.getDay());
+    // Локальный календарный день: UTC-полночь `YYYY-MM-DD` в поясах западнее
+    // UTC давала предыдущий день недели.
+    const local = parseLocalIsoDate(entryDayKey(e.date) ?? '');
+    if (!local) continue;
+    const day = days.find((x) => x.idx === local.getDay());
     if (!day) continue;
     const h = extractValue('sleep', e);
     const q = parseFloat(e.fields.find((f) => f.label === 'Качество')?.value || 'NaN');
@@ -1323,22 +1333,22 @@ export interface MetricTrend {
 
 export const computeSleepTrends = (entries: DiaryEntryLike[]): MetricTrend[] => {
   const metrics = ['Часы', 'Качество', 'Латентность', 'Пробуждений'] as const;
-  const now = Date.now();
-  const weekAgo = now - 7 * 86400000;
-  const twoWeeks = now - 14 * 86400000;
+  const today = localIsoDate();
+  const thisStart = shiftIsoDate(today, -6);
+  const lastStart = shiftIsoDate(today, -13);
   const avg = (arr: number[]) => (arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : null);
   return metrics.map((label) => {
     const thisVals: number[] = [];
     const lastVals: number[] = [];
     for (const e of entries) {
-      const t = Date.parse(e.date);
-      if (!Number.isFinite(t)) continue;
+      const day = entryDayKey(e.date);
+      if (!day) continue;
       const f = e.fields.find((x) => x.label === label);
       if (!f) continue;
       const v = parseFloat(f.value);
       if (!Number.isFinite(v)) continue;
-      if (t >= weekAgo) thisVals.push(v);
-      else if (t >= twoWeeks) lastVals.push(v);
+      if (day >= thisStart) thisVals.push(v);
+      else if (day >= lastStart) lastVals.push(v);
     }
     const thisWeek = avg(thisVals);
     const lastWeek = avg(lastVals);

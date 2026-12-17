@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
 import {
   rowsInRange,
   deltaVsPrev,
@@ -9,11 +10,7 @@ import {
 } from '../diaries/WeightDiary/weight-insights';
 
 describe('rowsInRange', () => {
-  const now = Date.now();
-  const iso = (daysAgo: number) => {
-    const d = new Date(now - daysAgo * 86400000);
-    return d.toISOString().slice(0, 10);
-  };
+  const iso = (daysAgo: number) => shiftIsoDate(localIsoDate(), -daysAgo);
 
   it('возвращает все записи для all', () => {
     const rows = [{ date: iso(400) }, { date: iso(2) }];
@@ -23,7 +20,13 @@ describe('rowsInRange', () => {
   it('фильтрует по 7 дням', () => {
     const rows = [{ date: iso(1) }, { date: iso(6) }, { date: iso(10) }];
     const out = rowsInRange(rows, '7');
-    expect(out.map(r => r.date)).toEqual([iso(1), iso(6)]);
+    expect(out.map((r) => r.date)).toEqual([iso(1), iso(6)]);
+  });
+
+  it('граница 7 дней: день −7 исключён, день −6 включён (локальный календарь)', () => {
+    const today = localIsoDate();
+    const rows = [{ date: shiftIsoDate(today, -7) }, { date: shiftIsoDate(today, -6) }, { date: today }];
+    expect(rowsInRange(rows, '7').map((r) => r.date)).toEqual([shiftIsoDate(today, -6), today]);
   });
 
   it('фильтрует по 90 дням', () => {
@@ -67,8 +70,14 @@ describe('deltaVsPrev', () => {
   });
 
   it('не зависит от порядка входного массива', () => {
-    const a = deltaVsPrev([{ date: '2026-08-10', weight: 80 }, { date: '2026-08-03', weight: 79.5 }]);
-    const b = deltaVsPrev([{ date: '2026-08-03', weight: 79.5 }, { date: '2026-08-10', weight: 80 }]);
+    const a = deltaVsPrev([
+      { date: '2026-08-10', weight: 80 },
+      { date: '2026-08-03', weight: 79.5 },
+    ]);
+    const b = deltaVsPrev([
+      { date: '2026-08-03', weight: 79.5 },
+      { date: '2026-08-10', weight: 80 },
+    ]);
     expect(a.get('2026-08-10')).toBeCloseTo(b.get('2026-08-10')!);
   });
 });

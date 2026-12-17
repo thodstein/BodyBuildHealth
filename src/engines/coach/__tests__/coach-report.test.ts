@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCoachReport,
+  buildCoachReportCsv,
   buildCoachReportHtml,
   buildCoachReportText,
   readReportSessions,
@@ -31,14 +32,17 @@ describe('отчёт: арифметика', () => {
       ...base,
       sessions: [
         session('2026-10-30', [['присед', 100, 5]]),
-        session('2026-11-02', [['присед', 100, 5], ['жим', 80, 5]]),
+        session('2026-11-02', [
+          ['присед', 100, 5],
+          ['жим', 80, 5],
+        ]),
         session('2026-11-04', [['присед', 110, 3]]),
       ],
     });
     expect(r.sessions).toBe(2);
     expect(r.trainingDays).toBe(2);
     expect(r.tonnage).toBe(500 + 400 + 330);
-    const squat = r.exercises.find(e => e.exercise === 'присед')!;
+    const squat = r.exercises.find((e) => e.exercise === 'присед')!;
     expect(squat.tonnage).toBe(500 + 330);
     expect(squat.sets).toBe(2);
     expect(squat.best).toEqual({ exercise: 'присед', weight: 110, reps: 3 });
@@ -58,12 +62,14 @@ describe('отчёт: арифметика', () => {
 
     const withPr = buildCoachReport({
       ...base,
-      sessions: [
-        session('2026-10-30', [['присед', 100, 5]]),
-        session('2026-11-04', [['присед', 120, 3]]),
-      ],
+      sessions: [session('2026-10-30', [['присед', 100, 5]]), session('2026-11-04', [['присед', 120, 3]])],
     });
-    expect(withPr.personalBests[0]).toMatchObject({ exercise: 'присед', weight: 120, date: '2026-11-04', inPeriod: true });
+    expect(withPr.personalBests[0]).toMatchObject({
+      exercise: 'присед',
+      weight: 120,
+      date: '2026-11-04',
+      inPeriod: true,
+    });
     expect(buildCoachReportText(withPr)).toContain('а не «настоящий ПМ»');
   });
 
@@ -92,6 +98,17 @@ describe('отчёт: арифметика', () => {
     const text = buildCoachReportText(r);
     expect(text).toContain('Тренировок в дневнике за период нет');
     expect(text).toContain('Вес');
+  });
+
+  it('выполнение недели печатается даже без тренировок в периоде (текст и HTML)', () => {
+    const r = buildCoachReport({
+      ...base,
+      sessions: [],
+      adherenceLine: 'выполнение: плана нет — не считаем',
+    });
+    expect(r.adherenceLine).toBe('выполнение: плана нет — не считаем');
+    expect(buildCoachReportText(r)).toContain('выполнение: плана нет — не считаем');
+    expect(buildCoachReportHtml(r)).toContain('выполнение: плана нет — не считаем');
   });
 
   it('заметки и журнал фильтруются периодом', () => {
@@ -159,6 +176,26 @@ describe('отчёт: безопасность и читаемость', () => {
     });
     expect(buildCoachReportText(r)).toContain('102,5');
   });
+
+  it('CSV: экранирует кавычки/запятые и гасит формульные инъекции', () => {
+    const r = buildCoachReport({
+      ...base,
+      athlete: { ...base.athlete, name: '=HYPERLINK("http://x","Иван")' },
+      sessions: [session('2026-11-03', [['присед, "тяжёлый"', 100, 5]])],
+      notes: [{ createdAt: '2026-11-03T10:00:00.000Z', title: '+SUM(A1)', body: '@cmd|test\nвторая строка' }],
+      adherenceLine: '-1+1',
+    });
+    const csv = buildCoachReportCsv(r);
+    // Формульные префиксы получают ведущий апостроф внутри кавычек.
+    expect(csv).toContain(`"'=HYPERLINK(""http://x"",""Иван"")"`);
+    expect(csv).toContain(`"'+SUM(A1)"`);
+    expect(csv).toContain(`"'@cmd|test\nвторая строка"`);
+    expect(csv).toContain(`"'-1+1"`);
+    // Запятая и кавычки в имени упражнения экранируются.
+    expect(csv).toContain(`"присед, ""тяжёлый"""`);
+    // Обычные значения не получают лишний апостроф.
+    expect(csv).toContain('"Итоги","Тоннаж, кг","500","",""');
+  });
 });
 
 describe('разбор дневника', () => {
@@ -166,7 +203,15 @@ describe('разбор дневника', () => {
     const sessions = readReportSessions({
       training_log: [
         { id: '1', date: '2026-11-03', exerciseName: 'Присед', sets: [{ weight: 100, reps: 5 }] },
-        { id: '2', date: '2026-11-03', exerciseName: 'Жим', sets: [{ weight: 80, reps: 5 }, { weight: 85, reps: 3 }] },
+        {
+          id: '2',
+          date: '2026-11-03',
+          exerciseName: 'Жим',
+          sets: [
+            { weight: 80, reps: 5 },
+            { weight: 85, reps: 3 },
+          ],
+        },
       ],
     });
     expect(sessions).toHaveLength(2);

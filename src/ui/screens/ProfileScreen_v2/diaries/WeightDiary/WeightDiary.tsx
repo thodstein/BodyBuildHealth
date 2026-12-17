@@ -3,7 +3,8 @@ import { colors } from '../../ui';
 import { NativeIcon } from '../../../../native/NativeIcons';
 import { DiaryHeader } from '../DiaryHeader';
 import { saveCsvApk, printHtmlApk } from '../../../../../core/apk-share';
-import { localIsoDate } from '../../../../../core/local-date';
+import { isIsoDate, localIsoDate } from '../../../../../core/local-date';
+import { buildCsv, normalizeCsvHeader, parseCsv, unwrapCsvFormula } from '../../diary-csv';
 import { AddBodyMeasurementsModal } from '../../diary-modals';
 import {
   getWeightLog,
@@ -426,6 +427,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
   const [draft, setDraft] = useState<Partial<WeightEntry>>({});
   const [undo, setUndo] = useState<{ rows: WeightEntry[]; photos?: WeightPhotoRecord[] } | null>(null);
   const [viewPhoto, setViewPhoto] = useState<{ src: string; date: string } | null>(null);
+  const photoCloseRef = useRef<HTMLButtonElement | null>(null);
   const [training, setTraining] = useState<TrainingState | null>(null);
   const [goal, setGoal] = useState(() => readCurrentGoal(goals?.weightKg));
   const [goalDraft, setGoalDraft] = useState('');
@@ -612,6 +614,31 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     setEditing(null);
   });
   useAndroidBackHandler(!!viewPhoto, () => setViewPhoto(null));
+  // Лайтбокс фото: Escape закрывает, фон не скроллится, фокус на кнопке закрытия
+  // и возвращается на элемент-открыватель после закрытия.
+  useEffect(() => {
+    if (!viewPhoto) return;
+    const prevFocus = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    const prevOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
+    if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setViewPhoto(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    photoCloseRef.current?.focus();
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (typeof document !== 'undefined') document.body.style.overflow = prevOverflow;
+      try {
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+      } catch {
+        /* focus return is best-effort */
+      }
+    };
+  }, [viewPhoto]);
   const commit = async (next: WeightEntry[], remember = true): Promise<boolean> => {
     // Дедупликация по дате: последняя запись на дату выигрывает.
     // Нормализация до state — чтобы NaN/невалидные не попадали в таблицу.
@@ -1004,17 +1031,44 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     [training, weightPoints],
   );
   const doExportCsv = () => {
-    const cols = ['date', ...FIELDS, 'timeOfDay', 'notes'];
-    const csv = [cols.join(','), ...rows.map((r) => cols.map((c) => csvEscape((r as any)[c])).join(','))].join('\n');
+    // Экспорт в единицах, которые видит пользователь: при lbs вес в фунтах и
+    // заголовок `weight (lbs)` — импорт распознает единицы и вернёт кг.
+    const cols = ['date', isLbs ? 'weight (lbs)' : 'weight (kg)', ...FIELDS.slice(1), 'timeOfDay', 'notes'];
+    const csv = buildCsv([
+      cols,
+      ...rows.map((r) => [
+        r.date,
+        isLbs && typeof r.weight === 'number' ? Math.round((r.weight / KG_IN_LB) * 10) / 10 : r.weight,
+        ...FIELDS.slice(1).map((f) => (r as any)[f]),
+        (r as any).timeOfDay,
+        (r as any).notes,
+      ]),
+    ]);
     // АПК: <a download> в WebView не сохраняет — Documents + Share (BOM добавит хелпер).
-    void saveCsvApk(`${svgName}.csv`, csv);
+    void saveCsvApk(`${svgName}.csv`, csv)
+      .then((outcome) => {
+        if (outcome === 'failed') toastStore.error('⚠ CSV не сохранён');
+        else toastStore.success('📥 CSV сохранён');
+      })
+      .catch(() => toastStore.error('⚠ CSV не сохранён'));
   };
   const exportArchiveCsv = () => {
-    const cols = ['date', 'weight', 'bodyFat', 'notes'];
-    const csv = [cols.join(','), ...archiveRows.map((r) => cols.map((c) => csvEscape((r as any)[c])).join(','))].join(
-      '\n',
-    );
-    void saveCsvApk(`${svgName}-archive.csv`, csv);
+    const cols = ['date', isLbs ? 'weight (lbs)' : 'weight (kg)', 'bodyFat', 'notes'];
+    const csv = buildCsv([
+      cols,
+      ...archiveRows.map((r) => [
+        r.date,
+        isLbs && typeof r.weight === 'number' ? Math.round((r.weight / KG_IN_LB) * 10) / 10 : r.weight,
+        r.bodyFat,
+        r.notes,
+      ]),
+    ]);
+    void saveCsvApk(`${svgName}-archive.csv`, csv)
+      .then((outcome) => {
+        if (outcome === 'failed') toastStore.error('⚠ CSV не сохранён');
+        else toastStore.success('📥 CSV сохранён');
+      })
+      .catch(() => toastStore.error('⚠ CSV не сохранён'));
   };
   const doPrint = () => {
     const html = `<!doctype html><html><head><title>Вес и замеры</title><style>body{font:12px sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px}</style></head><body><h1>Вес и замеры</h1><table><tr>${['Дата', ...FIELDS.map((f) => LABELS[f]), 'Заметка'].map((x) => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map((r) => `<tr><td>${esc(r.date)}</td>${FIELDS.map((f) => `<td>${esc(r[f])}</td>`).join('')}<td>${esc(r.notes)}</td></tr>`).join('')}</table></body></html>`;
@@ -1043,46 +1097,49 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
   const handleImportCsv = async (file: File) => {
     try {
       const text = await file.text();
-      const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
-      if (lines.length < 2) {
+      const matrix = parseCsv(text);
+      if (matrix.length < 2) {
         toastStore.warning('⚠️ CSV пуст или без заголовка');
         return;
       }
-      const parseLine = (line: string): string[] => {
-        const out: string[] = [];
-        let cur = '';
-        let inQ = false;
-        for (let i = 0; i < line.length; i++) {
-          const ch = line[i];
-          if (ch === '"') {
-            if (inQ && line[i + 1] === '"') {
-              cur += '"';
-              i++;
-            } else inQ = !inQ;
-          } else if (ch === ',' && !inQ) {
-            out.push(cur);
-            cur = '';
-          } else cur += ch;
-        }
-        out.push(cur);
-        return out.map((s) => s.trim().replace(/^'?(.*?)'?$/, '$1'));
-      };
-      const header = parseLine(lines[0]).map((h) =>
+      const headerRaw = matrix[0].map((h) => normalizeCsvHeader(h));
+      // Заголовок без единиц в скобках и хвоста после запятой: `weight (lbs)`,
+      // `вес, кг`, `waist (cm)` → `weight`/`вес`/`waist`.
+      const baseHeader = (h: string): string =>
         h
-          .toLowerCase()
-          .replace(/^\uFEFF/, '')
-          .trim(),
-      );
+          .replace(/\([^)]*\)/g, ' ')
+          .replace(/,.*$/, '')
+          .replace(/\s+/g, ' ')
+          .trim();
       const idx: Record<string, number> = {};
-      header.forEach((h, i) => {
-        idx[h] = i;
+      headerRaw.forEach((h, i) => {
+        if (h && idx[h] === undefined) idx[h] = i;
+        const base = baseHeader(h);
+        if (base && idx[base] === undefined) idx[base] = i;
       });
       const findIdx = (...names: string[]) => {
         for (const n of names) if (idx[n] !== undefined) return idx[n];
         return -1;
       };
       const colDate = findIdx('date', 'дата');
-      const colWeight = findIdx('weight', 'вес', 'вес, кг', 'weight, kg');
+      // Колонку веса ищем с единицами: `weight (lbs)` / `вес (lbs)` / `weight_lbs`.
+      let colWeight = -1;
+      let weightFactor = 1;
+      for (let i = 0; i < headerRaw.length; i++) {
+        const h = headerRaw[i];
+        const base = baseHeader(h);
+        if (base === 'weight' || base === 'вес' || h.startsWith('weight ') || h.startsWith('вес ')) {
+          if (base === 'weight' || base === 'вес') {
+            colWeight = i;
+            if (/(lbs?|фунт)/.test(h)) weightFactor = KG_IN_LB;
+            break;
+          }
+        }
+      }
+      if (colWeight < 0) colWeight = findIdx('weight', 'вес', 'weight_lbs', 'weight_lb', 'weight_kg');
+      if (colWeight >= 0 && weightFactor === 1 && /(lbs?|фунт)/.test(headerRaw[colWeight] || '')) {
+        weightFactor = KG_IN_LB;
+      }
       if (colDate < 0 || colWeight < 0) {
         toastStore.warning('⚠️ Нужны колонки date/дата и weight/вес');
         return;
@@ -1106,19 +1163,20 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         timeOfDay: findIdx('timeofday', 'время суток', 'tod', 'time_of_day'),
       };
       const imported: WeightEntry[] = [];
-      for (let li = 1; li < lines.length; li++) {
-        const cols = parseLine(lines[li]);
+      for (let li = 1; li < matrix.length; li++) {
+        const cols = matrix[li];
         if (!cols[colDate] || !cols[colWeight]) continue;
         const date = cols[colDate].trim();
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-        const w = Number(String(cols[colWeight]).replace(',', '.'));
+        // Настоящая календарная дата: `2026-02-31` регулярка пропускала.
+        if (!isIsoDate(date)) continue;
+        const w = Number(String(cols[colWeight]).replace(',', '.')) * weightFactor;
         if (!Number.isFinite(w) || w <= 0) continue;
         const e: WeightEntry = { date, weight: w } as WeightEntry;
         for (const [field, cIdx] of Object.entries(colMap)) {
           if (cIdx < 0 || !cols[cIdx]) continue;
           const raw = cols[cIdx].trim();
           if (!raw) continue;
-          if (field === 'notes' || field === 'timeOfDay') (e as any)[field] = raw.slice(0, 500);
+          if (field === 'notes' || field === 'timeOfDay') (e as any)[field] = unwrapCsvFormula(raw).slice(0, 500);
           else {
             const n = Number(raw.replace(',', '.'));
             if (Number.isFinite(n)) (e as any)[field] = n;
@@ -1131,8 +1189,26 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         toastStore.warning('⚠️ Нет валидных строк для импорта');
         return;
       }
-      const merged = [...rows, ...imported];
-      const ok = await commit(merged);
+      const mergedByDate = new Map<string, WeightEntry>(rows.map((r) => [r.date, r]));
+      for (const imp of imported) {
+        const existing = mergedByDate.get(imp.date);
+        if (!existing) {
+          mergedByDate.set(imp.date, imp);
+          continue;
+        }
+        // Мерж по дате: импортированный вес обновляет запись, пустые поля импорта
+        // не затирают существующие, а фото из IndexedDB сохраняются всегда.
+        const next: WeightEntry = { ...existing, weight: imp.weight, date: imp.date };
+        for (const [field, value] of Object.entries(imp)) {
+          if (value === undefined || value === null) continue;
+          if (field === 'date' || field === 'weight' || field === 'photos') continue;
+          (next as unknown as Record<string, unknown>)[field] = value;
+        }
+        if (existing.photos !== undefined) next.photos = existing.photos;
+        else delete next.photos;
+        mergedByDate.set(imp.date, next);
+      }
+      const ok = await commit([...mergedByDate.values()]);
       if (!ok) return;
       toastStore.success(`📥 Импортировано: ${ruCount(imported.length, RU_ENTRIES)}`);
     } catch {
@@ -2673,9 +2749,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       <AddBodyMeasurementsModal
         open={modal}
         onClose={() => setModal(false)}
-        onSave={(x) => {
-          void commit([x as WeightEntry, ...rows.filter((r) => r.date !== x.date)]);
-        }}
+        onSave={(x) => commit([x as WeightEntry, ...rows.filter((r) => r.date !== x.date)])}
       />
       {viewPhoto && (
         <div
@@ -2695,6 +2769,8 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
           onClick={() => setViewPhoto(null)}
         >
           <button
+            ref={photoCloseRef}
+            type="button"
             style={{
               position: 'absolute',
               top: 16,

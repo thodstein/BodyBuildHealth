@@ -16,7 +16,7 @@
  * permission, интерфейс показывает это прямо.
  */
 import { getProfile } from './profile-manager';
-import { isIsoDate } from './local-date';
+import { isIsoDate, localIsoDate } from './local-date';
 import { isCapacitorNative } from './app-platform';
 import { readCoachReminderSettings } from '../engines/coach/coach-reminders.engine';
 
@@ -28,6 +28,12 @@ const SS_REMINDER_ID_BASE = 640_000;
 const SS_REMINDER_ID_END = 640_200;
 /** База id разовых напоминаний о заметках/задачах (не пересекается с 41000/42000/730000). */
 export const NOTIFY_DUE_ID_BASE = 690_000;
+/** Фиксированный диапазон разовых напоминаний тренера: 730000..730049. */
+const COACH_REMINDER_ID_BASE = 730_000;
+const COACH_REMINDER_ID_COUNT = 50;
+function coachReminderIdRange(): number[] {
+  return Array.from({ length: COACH_REMINDER_ID_COUNT }, (_, i) => COACH_REMINDER_ID_BASE + i);
+}
 /** Время напоминания о заметках со сроком по умолчанию (локальное). */
 export const DEFAULT_NOTE_REMINDER_TIME = '09:00';
 /** Границы тихих часов по умолчанию (локальное время): 22:00–08:00. */
@@ -448,10 +454,22 @@ function writeTrackedIds(ids: number[]): void {
   }
 }
 
+export interface CoachSyncSummary {
+  /** Сколько напоминаний тренера реально поставлено в 730000+. */
+  scheduled: number;
+  /** Сколько задач со временем в будущем (после тихих часов). */
+  planned: number;
+  /** Есть ли у задач время вообще — чтобы честно отличить «всё уже прошло». */
+  hasTimed: boolean;
+}
+
 export interface SyncDueResult {
+  /** Всего поставлено напоминаний (заметки/задачи core + канал тренера). */
   scheduled: number;
   platform: 'native' | 'web';
   permission: NotifyPermission;
+  /** Итог канала тренера (730000+), если he_coach_reminders.enabled. */
+  coach?: CoachSyncSummary;
 }
 
 const ls = (): Storage | null => {
@@ -492,29 +510,74 @@ export function syncDueNotifications(): Promise<SyncDueResult> {
 }
 
 let queuedSyncTimer: ReturnType<typeof setTimeout> | null = null;
+let queuedSyncWaiters: Array<(result: SyncDueResult | null) => void> = [];
+
+function flushQueuedSyncWaiters(result: SyncDueResult | null): void {
+  const waiters = queuedSyncWaiters;
+  queuedSyncWaiters = [];
+  for (const waiter of waiters) {
+    try {
+      waiter(result);
+    } catch {
+      /* ignore */
+    }
+  }
+}
 
 /**
  * Отложенная пересборка расписания для частых правок (планер/заметки):
  * несколько сохранений подряд схлопываются в один пересчёт, а не дёргают
  * cancel/schedule нативных уведомлений на каждое изменение.
+ *
+ * Возвращает промис с результатом фактической пересборки (или null при сбое):
+ * вызывающий UI может показать честный итог, не запуская второй синк.
  */
-export function queueDueNotificationSync(delayMs = 350): void {
+export function queueDueNotificationSync(delayMs = 350): Promise<SyncDueResult | null> {
+  const promise = new Promise<SyncDueResult | null>((resolve) => {
+    queuedSyncWaiters.push(resolve);
+  });
   try {
     if (queuedSyncTimer) clearTimeout(queuedSyncTimer);
   } catch {
     /* ignore */
   }
+  const runQueuedSync = () => {
+    const waiters = queuedSyncWaiters;
+    queuedSyncWaiters = [];
+    void syncDueNotifications().then(
+      (res) => {
+        for (const waiter of waiters) {
+          try {
+            waiter(res);
+          } catch {
+            /* ignore */
+          }
+        }
+      },
+      () => {
+        for (const waiter of waiters) {
+          try {
+            waiter(null);
+          } catch {
+            /* ignore */
+          }
+        }
+      },
+    );
+  };
   try {
     queuedSyncTimer = setTimeout(
       () => {
         queuedSyncTimer = null;
-        void syncDueNotifications().catch(() => undefined);
+        runQueuedSync();
       },
       Math.max(0, Number(delayMs) || 0),
     );
   } catch {
-    void syncDueNotifications().catch(() => undefined);
+    queuedSyncTimer = null;
+    runQueuedSync();
   }
+  return promise;
 }
 
 /** Только для тестов: снять отложенный таймер очереди. */
@@ -527,6 +590,7 @@ export function _resetQueuedDueNotificationSyncForTests(): void {
     }
   }
   queuedSyncTimer = null;
+  flushQueuedSyncWaiters(null);
 }
 
 let dueVisibilityHandler: (() => void) | null = null;
@@ -546,6 +610,15 @@ export function initDueNotificationsSync(): void {
     // Мастер выключен, но в хранилище могли остаться id от прерванной
     // пересборки/импорта — снимаем их, чтобы напоминания не всплыли.
     void cancelDueNotifications().catch(() => undefined);
+    if (isCapacitorNative()) {
+      try {
+        void import('./native-bridge')
+          .then((bridge) => bridge.cancelScheduledReminders(coachReminderIdRange()))
+          .catch(() => undefined);
+      } catch {
+        /* ignore */
+      }
+    }
   }
   if (typeof document === 'undefined' || dueVisibilityHandler) return;
   const handler = () => {
@@ -619,12 +692,18 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
   clearWebTimers();
 
   // Единственный владелец напоминаний о задачах: если тренер включил
-  // напоминания в «Неделе» (канал 730000+, he_coach_reminders), core не ставит
-  // их повторно в 690000+. Старые tracked id (включая прежние задачи) всё равно
-  // снимаются ниже, а заметки продолжают планироваться в своём диапазоне.
-  const coachOwnsTasks = prefs.tasks && readCoachReminderSettings(ls()).enabled;
+  // напоминания в «Неделе» (канал 730000+, he_coach_reminders), core на
+  // native пересобирает их диапазон и не ставит задачи дублем в 690000+.
+  // Но на web/TG канал тренера — честный no-op (фоновой доставки нет), поэтому
+  // там задачи остаются в core-канале (web-таймеры): иначе устаревший флаг
+  // тренера молча гасил бы напоминания о задачах. Старые tracked id (включая
+  // прежние задачи) всё равно снимаются ниже, а заметки продолжают планироваться
+  // в своём диапазоне.
+  const coachEnabled = readCoachReminderSettings(ls()).enabled;
   const notesEnabled = prefs.notes;
-  const tasksEnabled = prefs.tasks && !coachOwnsTasks;
+  const tasksEnabled = prefs.tasks && !(coachEnabled && cap.platform === 'native');
+  const coachActive = master && coachEnabled;
+  const anyActive = notesEnabled || tasksEnabled || coachActive;
 
   const cancelNative = async () => {
     if (cap.platform !== 'native' || tracked.length === 0) return;
@@ -637,10 +716,28 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
     if (epoch === dueSyncEpoch) writeTrackedIds([]);
   };
 
-  if (!master || (!notesEnabled && !tasksEnabled) || !cap.supported || cap.permission !== 'granted') {
+  const cancelCoachRange = async () => {
+    if (cap.platform !== 'native') return;
+    try {
+      const { cancelScheduledReminders } = await import('./native-bridge');
+      await cancelScheduledReminders(coachReminderIdRange());
+    } catch {
+      /* ignore */
+    }
+  };
+
+  if (!master || !anyActive || !cap.supported || cap.permission !== 'granted') {
     await cancelNative();
-    if ((!master || (!notesEnabled && !tasksEnabled)) && epoch === dueSyncEpoch) writeTrackedIds([]);
-    return { scheduled: 0, platform: cap.platform, permission: cap.permission };
+    // Мастер выключен/канал тренера выключен/нет разрешения — старый диапазон
+    // 730000+ не должен остаться в системе.
+    await cancelCoachRange();
+    if ((!master || !anyActive) && epoch === dueSyncEpoch) writeTrackedIds([]);
+    return {
+      scheduled: 0,
+      platform: cap.platform,
+      permission: cap.permission,
+      ...(coachEnabled ? { coach: { scheduled: 0, planned: 0, hasTimed: false } } : {}),
+    };
   }
 
   let notes: DueNoteLike[] = [];
@@ -664,6 +761,41 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
     tasks = [];
   }
 
+  // Канал тренера: те же правила, что были в CoachWeekView (только незакрытые
+  // задачи со временем, начиная с сегодня, разово на дату+время), плюс тихие
+  // часы из общих префов. Планирование — чистое; планировщик ниже только
+  // раскладывает готовые atMs по фиксированным id 730000+.
+  let coachItems: Array<{ title: string; body: string; atMs: number }> = [];
+  let coachHasTimed = false;
+  if (coachEnabled) {
+    try {
+      const [plannerMod, weekMod] = await Promise.all([
+        import('../engines/coach/coach-planner.engine'),
+        import('../engines/coach/coach-week.engine'),
+      ]);
+      const st = plannerMod.readCoachPlanner(ls());
+      const coachTasks = (st?.items ?? []) as unknown as import('../engines/coach/coach-planner.engine').CoachTask[];
+      const today = localIsoDate();
+      const now = Date.now();
+      const raw = weekMod.planCoachReminders(coachTasks, { today, now });
+      const quiet: QuietHoursPrefs = {
+        quietEnabled: prefs.quietEnabled === true,
+        quietStart: prefs.quietStart,
+        quietEnd: prefs.quietEnd,
+      };
+      const shifted: typeof raw = [];
+      for (const item of raw) {
+        const atMs = shiftTimeOutOfQuietHours(item.atMs, quiet, now);
+        if (atMs > now) shifted.push({ ...item, atMs });
+      }
+      coachItems = shifted;
+      coachHasTimed = weekMod.planCoachReminders(coachTasks, { today }).length > 0;
+    } catch {
+      coachItems = [];
+      coachHasTimed = false;
+    }
+  }
+
   const planned = planDueNotifications({
     notesEnabled,
     tasksEnabled,
@@ -675,23 +807,40 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
     quietEnd: prefs.quietEnd,
   });
 
+  const coachSummary: CoachSyncSummary | undefined = coachEnabled
+    ? { scheduled: 0, planned: coachItems.length, hasTimed: coachHasTimed }
+    : undefined;
+
   if (cap.platform === 'native') {
     await cancelNative();
+    // Старый диапазон тренера снимаем целиком перед пересборкой: так не
+    // остаётся хвостов от удалённых задач и отключённого канала.
+    await cancelCoachRange();
     const ids: number[] = [];
     let scheduled = 0;
+    const coachIds: number[] = [];
+    let coachScheduled = 0;
+    const abort = async (bridge: typeof import('./native-bridge')) => {
+      const toCancel = [...ids, ...coachIds];
+      if (toCancel.length === 0) return;
+      try {
+        await bridge.cancelScheduledReminders(toCancel);
+      } catch {
+        /* ignore */
+      }
+    };
     try {
       const bridge = await import('./native-bridge');
       for (let i = 0; i < planned.length; i++) {
         if (epoch !== dueSyncEpoch || !isMasterNotificationsEnabled()) {
           // Мастер выключили/отменили, пока шёл синк — не планируем новые id.
-          if (ids.length > 0) {
-            try {
-              await bridge.cancelScheduledReminders(ids);
-            } catch {
-              /* ignore */
-            }
-          }
-          return { scheduled: 0, platform: 'native', permission: cap.permission };
+          await abort(bridge);
+          return {
+            scheduled: 0,
+            platform: 'native',
+            permission: cap.permission,
+            ...(coachSummary ? { coach: { ...coachSummary, scheduled: 0 } } : {}),
+          };
         }
         const item = planned[i];
         const id = NOTIFY_DUE_ID_BASE + i;
@@ -701,20 +850,52 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
           scheduled += 1;
         }
       }
+      if (coachEnabled) {
+        for (let i = 0; i < coachItems.length; i++) {
+          if (epoch !== dueSyncEpoch || !isMasterNotificationsEnabled() || !readCoachReminderSettings(ls()).enabled) {
+            await abort(bridge);
+            return {
+              scheduled: 0,
+              platform: 'native',
+              permission: cap.permission,
+              ...(coachSummary ? { coach: { ...coachSummary, scheduled: 0 } } : {}),
+            };
+          }
+          if (i >= COACH_REMINDER_ID_COUNT) break;
+          const item = coachItems[i];
+          const id = COACH_REMINDER_ID_BASE + i;
+          const ok = await bridge.scheduleLocalNotificationAt(id, item.title, item.body, item.atMs);
+          if (ok) {
+            coachIds.push(id);
+            coachScheduled += 1;
+          }
+        }
+      }
     } catch {
       /* ignore */
     }
     if (epoch !== dueSyncEpoch || !isMasterNotificationsEnabled()) {
       try {
         const bridge = await import('./native-bridge');
-        if (ids.length > 0) await bridge.cancelScheduledReminders(ids);
+        const toCancel = [...ids, ...coachIds];
+        if (toCancel.length > 0) await bridge.cancelScheduledReminders(toCancel);
       } catch {
         /* ignore */
       }
-      return { scheduled: 0, platform: 'native', permission: cap.permission };
+      return {
+        scheduled: 0,
+        platform: 'native',
+        permission: cap.permission,
+        ...(coachSummary ? { coach: { ...coachSummary, scheduled: 0 } } : {}),
+      };
     }
     writeTrackedIds(ids);
-    return { scheduled, platform: 'native', permission: cap.permission };
+    return {
+      scheduled: scheduled + coachScheduled,
+      platform: 'native',
+      permission: cap.permission,
+      ...(coachSummary ? { coach: { ...coachSummary, scheduled: coachScheduled } } : {}),
+    };
   }
 
   // Web/TG: фоновых уведомлений нет — ставим таймеры только на ближайшие 24 ч,
@@ -722,7 +903,12 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
   // Мастер могли выключить/отменить, пока шли await'ы выше — не планируем.
   if (epoch !== dueSyncEpoch || !isMasterNotificationsEnabled()) {
     clearWebTimers();
-    return { scheduled: 0, platform: 'web', permission: cap.permission };
+    return {
+      scheduled: 0,
+      platform: 'web',
+      permission: cap.permission,
+      ...(coachSummary ? { coach: { ...coachSummary, scheduled: 0 } } : {}),
+    };
   }
   let scheduled = 0;
   const horizon = Date.now() + 24 * 3600 * 1000;
@@ -739,7 +925,14 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
     webTimers.push(timer);
     scheduled += 1;
   }
-  return { scheduled, platform: 'web', permission: cap.permission };
+  // В web/TG напоминания тренера — честный no-op: фоновой доставки нет,
+  // поэтому scheduled=0, а planned/hasTimed показывают, что было в плане.
+  return {
+    scheduled,
+    platform: 'web',
+    permission: cap.permission,
+    ...(coachSummary ? { coach: { ...coachSummary, scheduled: 0 } } : {}),
+  };
 }
 
 /**
@@ -764,7 +957,7 @@ export async function cancelDueNotifications(trackedOverride?: number[], epochTo
 
 /** Фиксированные диапазоны id всех пользовательских напоминаний устройства. */
 export const PHARMA_REMINDER_IDS: readonly number[] = [0, 1, 2, 3, 4, 5, 6].map((d) => 41000 + d);
-export const COACH_REMINDER_IDS: readonly number[] = Array.from({ length: 50 }, (_, i) => 730_000 + i);
+export const COACH_REMINDER_IDS: readonly number[] = coachReminderIdRange();
 /** Таймер отдыха между подходами (SessionPlayer). */
 export const REST_TIMER_NOTIFICATION_ID = 8801;
 

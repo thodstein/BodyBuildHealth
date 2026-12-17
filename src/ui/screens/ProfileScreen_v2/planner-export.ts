@@ -5,11 +5,15 @@
  *  • JSON — самодостаточный снимок: `{ version: 1, exportedAt, items }`;
  *    импорт проверяет формат/версию и нормализует строки движком планёра
  *    (`parseCoachPlanner`), чтобы битые поля не попали в хранилище;
- *  • слияние безопасно для id: совпадающий id с тем же содержимым — дубликат
- *    (пропускается), совпадающий id с другим содержимым получает новый
- *    уникальный id, лимит `COACH_PLANNER_MAX` соблюдается;
+ *  • слияние безопасно для id и содержимого: та же задача (по id или
+ *    семантическому отпечатку) — дубликат (пропускается) независимо от id,
+ *    совпадающий id с другим содержимым получает новый уникальный id, лимит
+ *    `COACH_PLANNER_MAX` соблюдается;
  *  • ICS — минимальный, но честный: VEVENT на задачу, всё-время-дня
  *    (`VALUE=DATE` + следующий день как DTEND) или время (`DTSTART` + 30 минут),
+ *    RRULE по модели повтора планёра (daily/eod/weekdays/weekly/biweekly/
+ *    monthly/yearly/custom → FREQ/INTERVAL/BYDAY; для none RRULE нет, текст
+ *    «Повтор: …» остаётся в DESCRIPTION), стабильный UID от id задачи,
  *    напоминание — VALARM с абсолютным UTC-триггером, текст экранируется и
  *    складывается через общий `ics-format`, строки разделяются CRLF;
  *  • даты — календарные (`YYYY-MM-DD`), без `toISOString()`-сдвига дня.
@@ -24,8 +28,12 @@ import {
   coachTaskList,
   coachTaskPriority,
   coachTaskRepeat,
+  coachTaskRepeatDays,
   coachTaskSubtasks,
   coachTaskTags,
+  coachWeekdayIndex,
+  normalizeRepeatDays,
+  normalizeRepeatInterval,
   parseCoachPlanner,
   type CoachPlannerStore,
   type CoachTask,
@@ -67,7 +75,58 @@ const utcStamp = (d: Date): string =>
     d.getUTCMinutes(),
   )}${pad2(d.getUTCSeconds())}Z`;
 
-const icsUid = (id: string): string => `planner-${id.replace(/[^A-Za-z0-9_.-]/g, '_')}@bodybuildhealth`;
+const icsUid = (id: string): string => {
+  const safe = id.replace(/[^A-Za-z0-9_.-]/g, '_');
+  // Для «чистых» id формат стабилен; если санитизация что-то заменила,
+  // добавляем короткий хэш исходного id — иначе `a:b` и `a_b` дали бы один UID.
+  if (safe === id) return `planner-${safe}@bodybuildhealth`;
+  let h = 5381;
+  for (let i = 0; i < id.length; i++) h = ((h * 33) ^ id.charCodeAt(i)) >>> 0;
+  return `planner-${safe}-${h.toString(36)}@bodybuildhealth`;
+};
+
+/** Дни недели RFC 5545 BYDAY: 0 = Пн … 6 = Вс — та же нумерация, что в планёре. */
+const RRULE_WEEKDAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
+
+/**
+ * RRULE по модели повтора планёра (RFC 5545 §3.3.10).
+ *  • daily/eod → FREQ=DAILY (INTERVAL=2 для «через день»);
+ *  • weekly/biweekly → FREQ=WEEKLY (INTERVAL=2);
+ *  • weekdays → FREQ=WEEKLY;BYDAY=… по выбранным дням (пусто — день задачи);
+ *  • monthly/yearly → FREQ=MONTHLY / FREQ=YEARLY;
+ *  • custom — «каждые N дней» — честно FREQ=DAILY;INTERVAL=N;
+ *  • none (или неизвестное значение) → null: RRULE не пишем, остаётся текст
+ *    «Повтор: …» в DESCRIPTION.
+ */
+function plannerRrule(task: CoachTask): string | null {
+  const repeat = coachTaskRepeat(task);
+  switch (repeat) {
+    case 'daily':
+      return 'FREQ=DAILY';
+    case 'eod':
+      return 'FREQ=DAILY;INTERVAL=2';
+    case 'weekly':
+      return 'FREQ=WEEKLY';
+    case 'biweekly':
+      return 'FREQ=WEEKLY;INTERVAL=2';
+    case 'monthly':
+      return 'FREQ=MONTHLY';
+    case 'yearly':
+      return 'FREQ=YEARLY';
+    case 'weekdays': {
+      const days = normalizeRepeatDays(coachTaskRepeatDays(task));
+      const chosen = days.length > 0 ? days : [coachWeekdayIndex(task.date)];
+      return `FREQ=WEEKLY;BYDAY=${chosen.map((d) => RRULE_WEEKDAYS[d]).join(',')}`;
+    }
+    case 'custom': {
+      const interval = normalizeRepeatInterval(task.repeatInterval);
+      return interval === 1 ? 'FREQ=DAILY' : `FREQ=DAILY;INTERVAL=${interval}`;
+    }
+    case 'none':
+    default:
+      return null;
+  }
+}
 
 /** Минимальный ICS-календарь задач (RFC 5545): VEVENT + VALARM, CRLF. */
 export function buildPlannerIcs(store: CoachPlannerStore, now: Date = new Date()): string {
@@ -85,13 +144,16 @@ export function buildPlannerIcs(store: CoachPlannerStore, now: Date = new Date()
     if (!dateCompact) continue;
     const time = timeParts(task.time);
     const reminder = timeParts(task.reminder);
-    lines.push('BEGIN:VEVENT', `UID:${icsUid(task.id)}`, `DTSTAMP:${stamp}`);
+    lines.push('BEGIN:VEVENT', icsProperty('UID', icsUid(task.id)), `DTSTAMP:${stamp}`);
     if (time) {
       lines.push(`DTSTART:${dateCompact}T${time[0]}${time[1]}00`, 'DURATION:PT30M');
     } else {
       const next = isoCompact(shiftIsoDate(task.date, 1)) ?? dateCompact;
       lines.push(`DTSTART;VALUE=DATE:${dateCompact}`, `DTEND;VALUE=DATE:${next}`);
     }
+    // RRULE не экранируем: `;` и `,` здесь разделители правила, а не текст.
+    const rrule = plannerRrule(task);
+    if (rrule) lines.push(`RRULE:${rrule}`);
     lines.push(icsProperty('SUMMARY', task.title));
     const desc: string[] = [];
     if (task.note) desc.push(task.note);
@@ -171,15 +233,17 @@ export interface PlannerMergeResult {
   store: CoachPlannerStore;
   added: number;
   renamed: number;
-  /** Совпали id и содержимое — такие задачи не дублируются. */
+  /** Та же задача уже была (по id или содержимому) — такие не дублируются. */
   duplicates: number;
   /** Не влезли в лимит планёра. */
   dropped: number;
 }
 
 /**
- * Семантический отпечаток задачи: без id и служебных createdAt/updatedAt —
- * повторный импорт того же файла не плодит копии, даже если id пришлось сменить.
+ * Семантический отпечаток задачи для импорта: без id, служебных
+ * createdAt/updatedAt, статуса выполнения, ручного порядка и spawnedFrom —
+ * повторный импорт того же файла не плодит копии, даже если id пришлось
+ * сменить. Подзадачи сравниваются по содержимому (title + done), без их id.
  */
 function taskFingerprint(t: CoachTask): string {
   return JSON.stringify([
@@ -187,7 +251,6 @@ function taskFingerprint(t: CoachTask): string {
     t.date,
     t.time ?? null,
     t.athleteId ?? null,
-    t.done,
     t.note ?? '',
     t.priority ?? 'none',
     t.repeat ?? 'none',
@@ -195,54 +258,52 @@ function taskFingerprint(t: CoachTask): string {
     t.repeatInterval ?? null,
     t.list ?? 'inbox',
     t.tags ?? [],
-    t.subtasks ?? [],
+    (t.subtasks ?? []).map((s) => [s.title, s.done === true]),
     t.pinned === true,
-    t.order ?? null,
     t.reminder ?? null,
-    t.completedAt ?? null,
   ]);
 }
 
 /**
  * Слияние импортированных задач с текущими: существующие не меняются,
- * совпадающие id с другим содержимым получают новый уникальный id,
- * одинаковые дубликаты пропускаются, лимит соблюдается.
+ * задача с тем же содержимым — дубликат (пропускается) независимо от id,
+ * совпадающий id с другим содержимым получает новый уникальный id,
+ * лимит соблюдается. Вход не мутируется.
  */
 export function mergePlannerImport(current: CoachPlannerStore, incoming: readonly CoachTask[]): PlannerMergeResult {
   const items: CoachTask[] = [...current.items];
   const byId = new Map(current.items.map((t) => [t.id, t]));
   const used = new Set(byId.keys());
+  const fingerprints = new Set(current.items.map(taskFingerprint));
   let added = 0;
   let renamed = 0;
   let duplicates = 0;
   let dropped = 0;
   for (const raw of incoming) {
+    const fp = taskFingerprint(raw);
+    // Дубликат по содержимому пропускаем независимо от id: иначе тот же текст
+    // из файла с другими id плодил бы копии. Совпадающий id с тем же
+    // содержимым тоже попадает сюда (его отпечаток уже в множестве).
+    if (fingerprints.has(fp)) {
+      duplicates += 1;
+      continue;
+    }
     if (items.length >= COACH_PLANNER_MAX) {
       dropped += 1;
       continue;
     }
     const task = { ...raw };
-    const existing = byId.get(task.id);
-    if (existing) {
-      const fp = taskFingerprint(task);
-      if (taskFingerprint(existing) === fp || items.some((t) => taskFingerprint(t) === fp)) {
-        duplicates += 1;
-        continue;
-      }
+    if (byId.has(task.id)) {
       const base = task.id.slice(0, 60);
       let nextId = `${base}_imp`;
       let n = 2;
       while (used.has(nextId)) nextId = `${base}_imp${n++}`;
       task.id = nextId;
-      used.add(nextId);
-      byId.set(nextId, task);
-      items.push(task);
-      added += 1;
       renamed += 1;
-      continue;
     }
     used.add(task.id);
     byId.set(task.id, task);
+    fingerprints.add(fp);
     items.push(task);
     added += 1;
   }

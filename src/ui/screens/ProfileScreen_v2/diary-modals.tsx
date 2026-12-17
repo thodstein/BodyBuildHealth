@@ -15,6 +15,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback, useId } from 
 import { colors, BoolChip, withAlpha } from './ui';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 import { todayIso } from './diary-helpers';
+import { parseLocalIsoDate } from '../../../core/local-date';
 import { getWeightLog } from '../../../engines/profile-store';
 import { readDiaryEntries as readDiaryEntriesFromStorage } from '../../../engines/diary-storage';
 import { INJECTION_ZONES, NEEDLE_GAUGES, TECHNIQUES } from '../../../engines/injection-diary.engine';
@@ -103,15 +104,14 @@ export const daysAgoLabel = (days: number): string =>
 export const staleColorFor = (days: number, base: string): string =>
   days >= 14 ? '#ef4444' : days >= 7 ? '#f97316' : days >= 3 ? '#f59e0b' : base;
 
-/** Дней с последней записи (0 = сегодня, null — записей нет). */
+/** Дней с последней записи (0 = сегодня, null — записей нет). Даты — локальный календарь. */
 export const daysSince = (lastDate: string | undefined): number | null => {
   if (!lastDate) return null;
-  const last = new Date(lastDate);
-  if (isNaN(last.getTime())) return null;
+  const last = parseLocalIsoDate(lastDate);
+  if (!last) return null;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  last.setHours(0, 0, 0, 0);
-  return Math.max(0, Math.floor((today.getTime() - last.getTime()) / 86400000));
+  return Math.max(0, Math.round((today.getTime() - last.getTime()) / 86400000));
 };
 
 /* ── Legacy style exports (backward-compat) ── */

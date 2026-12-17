@@ -17,8 +17,9 @@
  *  • телефон получает изменения при открытии приложения/возврате в него;
  *  • PIN защищает этот телефон, но не заменяет код.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { colors } from './ui';
+import { useAndroidBackHandler } from '../../../core/use-android-back';
 import type { DataSpaceRecord } from '../../../core/data-space';
 import {
   HOME_SPACE_ID,
@@ -61,7 +62,8 @@ const inputStyle: React.CSSProperties = {
   minHeight: 44,
   borderRadius: 12,
   padding: '10px 12px',
-  fontSize: 13,
+  // 16px — порог iOS: меньший шрифт в поле включает авто-зум страницы.
+  fontSize: 16,
   color: '#fff',
   background: 'rgba(255,255,255,0.06)',
   border: '1px solid rgba(255,255,255,0.12)',
@@ -100,7 +102,8 @@ const codeStyle: React.CSSProperties = {
   ...inputStyle,
   minHeight: 64,
   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-  fontSize: 10.5,
+  // Код читают глазами и выделяют вручную — не мельче 11px.
+  fontSize: 12,
   lineHeight: 1.5,
   letterSpacing: 0,
   resize: 'vertical',
@@ -114,6 +117,10 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
   const [selected, setSelected] = useState<string>('');
   /** Раскрытый список пространств (нативный select в APK-WebView неудобен). */
   const [spaceOpen, setSpaceOpen] = useState(false);
+  const [activeSpaceIndex, setActiveSpaceIndex] = useState(0);
+  const spaceWrapRef = useRef<HTMLDivElement | null>(null);
+  const spaceTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const spaceOptionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [rev, setRev] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -160,7 +167,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
   const code = record ? encodeSpaceInvite(record) : '';
   const migrated = !!record?.migratedAt;
   const hasTokenCount = tokens.length;
-
+  const selectedSpaceIndex = athleteSpaces.findIndex((s) => s.id === spaceId);
   const bump = () => setRev((v) => v + 1);
   const clearMessages = () => {
     setError(null);
@@ -168,6 +175,97 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
     setConfirmRotate(false);
     setConfirmRevoke(false);
     setConfirmLeaveId(null);
+  };
+
+  useEffect(() => {
+    if (!spaceOpen) return;
+    setActiveSpaceIndex(selectedSpaceIndex >= 0 && selectedSpaceIndex < athleteSpaces.length ? selectedSpaceIndex : 0);
+    // Список открыт: активная строка стартует с выбранной; пересчитываем только при открытии.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spaceOpen]);
+
+  useEffect(() => {
+    if (!spaceOpen) return;
+    const onOutside = (event: Event) => {
+      const wrap = spaceWrapRef.current;
+      const target = event.target as Node | null;
+      if (wrap && target && wrap.contains(target)) return;
+      setSpaceOpen(false);
+    };
+    document.addEventListener('pointerdown', onOutside);
+    document.addEventListener('click', onOutside);
+    return () => {
+      document.removeEventListener('pointerdown', onOutside);
+      document.removeEventListener('click', onOutside);
+    };
+  }, [spaceOpen]);
+
+  const closeSpaceList = (returnFocus: boolean) => {
+    setSpaceOpen(false);
+    if (returnFocus) spaceTriggerRef.current?.focus();
+  };
+
+  // Аппаратная «назад» в APK закрывает список, а не экран под ним.
+  useAndroidBackHandler(spaceOpen, () => closeSpaceList(true));
+
+  const selectSpaceIndex = (index: number) => {
+    const option = athleteSpaces[index];
+    if (!option) return;
+    setSelected(option.id);
+    setSpaceOpen(false);
+    clearMessages();
+    spaceTriggerRef.current?.focus();
+  };
+
+  const moveSpaceActive = (next: number) => {
+    if (!athleteSpaces.length) return;
+    const clamped = Math.max(0, Math.min(athleteSpaces.length - 1, next));
+    setActiveSpaceIndex(clamped);
+    const el = spaceOptionRefs.current[clamped];
+    if (el && typeof el.focus === 'function') el.focus();
+  };
+
+  const onSpaceKeyDown = (event: React.KeyboardEvent) => {
+    const key = event.key;
+    if (!spaceOpen) {
+      if (key === 'ArrowDown' || key === 'ArrowUp') {
+        if (!athleteSpaces.length) return;
+        event.preventDefault();
+        setSpaceOpen(true);
+      }
+      return;
+    }
+    if (key === 'ArrowDown') {
+      event.preventDefault();
+      moveSpaceActive(activeSpaceIndex + 1);
+    } else if (key === 'ArrowUp') {
+      event.preventDefault();
+      moveSpaceActive(activeSpaceIndex - 1);
+    } else if (key === 'Home') {
+      event.preventDefault();
+      moveSpaceActive(0);
+    } else if (key === 'End') {
+      event.preventDefault();
+      moveSpaceActive(athleteSpaces.length - 1);
+    } else if (key === 'Enter' || key === ' ' || key === 'Spacebar') {
+      event.preventDefault();
+      const idx =
+        activeSpaceIndex >= 0 && activeSpaceIndex < athleteSpaces.length
+          ? activeSpaceIndex
+          : Math.max(0, selectedSpaceIndex);
+      selectSpaceIndex(idx);
+    } else if (key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeSpaceList(true);
+    }
+  };
+
+  const onSpaceBlur = (event: React.FocusEvent<HTMLDivElement>) => {
+    if (!spaceOpen) return;
+    const next = event.relatedTarget as Node | null;
+    if (next && spaceWrapRef.current?.contains(next)) return;
+    setSpaceOpen(false);
   };
 
   const copy = async (text: string) => {
@@ -218,6 +316,8 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
       onAudit('invite-created', space.athleteId);
       setNotice('Код создан. Данные этого пространства перенесены в облако — телефон атлета получит их целиком.');
       bump();
+    } catch {
+      setError('Не удалось создать код — проверьте связь и повторите.');
     } finally {
       setBusy(false);
     }
@@ -248,6 +348,8 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
         'Код сменён. Телефон, который был подключён по старому коду, при следующем открытии очистит эти данные.',
       );
       bump();
+    } catch {
+      setError('Не удалось сменить код — старый продолжает работать. Проверьте связь и повторите.');
     } finally {
       setBusy(false);
     }
@@ -282,6 +384,8 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
         'Телефон отключён. Его данные этого пространства удалены и на телефоне при следующем открытии. У вас данные остаются.',
       );
       bump();
+    } catch {
+      setError('Не удалось отключить телефон: проверьте связь и повторите.');
     } finally {
       setBusy(false);
     }
@@ -383,36 +487,44 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
         ) : (
           <>
             <div
+              ref={spaceWrapRef}
+              data-coach="device-invite-space-wrap"
               style={{ marginTop: 10 }}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') setSpaceOpen(false);
-              }}
+              onKeyDown={onSpaceKeyDown}
+              onBlur={onSpaceBlur}
             >
               <div id="coach-invite-space-label" style={{ ...hint, display: 'block', marginBottom: 4 }}>
                 Пространство атлета
               </div>
               <button
+                ref={spaceTriggerRef}
                 type="button"
                 id="coach-invite-space"
                 value={spaceId}
-                aria-labelledby="coach-invite-space-label"
+                aria-labelledby="coach-invite-space-label coach-invite-space-value"
                 aria-haspopup="listbox"
                 aria-expanded={spaceOpen}
                 aria-controls={spaceOpen ? 'coach-invite-space-list' : undefined}
                 data-coach="device-invite-space"
+                data-open={spaceOpen ? 'true' : 'false'}
                 onClick={() => setSpaceOpen((o) => !o)}
                 style={{
                   ...inputStyle,
-                  fontSize: 12.5,
+                  fontSize: 13.5,
+                  fontWeight: 700,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   gap: 8,
                   textAlign: 'left',
                   cursor: 'pointer',
+                  fontFamily: 'inherit',
                 }}
               >
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span
+                  id="coach-invite-space-value"
+                  style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                >
                   {space
                     ? `${space.label}${space.lastOpenedAt ? ' · открывался' : ' · ещё не открывался'}`
                     : 'Выберите пространство'}
@@ -439,33 +551,39 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
                     background: colors.bgSolid,
                   }}
                 >
-                  {athleteSpaces.map((s) => {
+                  {athleteSpaces.map((s, index) => {
                     const active = s.id === spaceId;
+                    const highlighted = index === activeSpaceIndex;
                     return (
                       <button
                         key={s.id}
+                        ref={(el) => {
+                          spaceOptionRefs.current[index] = el;
+                        }}
                         type="button"
                         role="option"
                         aria-selected={active}
+                        tabIndex={highlighted ? 0 : -1}
                         data-coach="device-invite-space-option"
                         data-value={s.id}
-                        onClick={() => {
-                          setSelected(s.id);
-                          setSpaceOpen(false);
-                          clearMessages();
-                        }}
+                        data-active={highlighted ? 'true' : undefined}
+                        onFocus={() => setActiveSpaceIndex(index)}
+                        onClick={() => selectSpaceIndex(index)}
                         style={{
                           minHeight: 44,
                           textAlign: 'left',
                           padding: '8px 10px',
                           borderRadius: 10,
-                          border: `1px solid ${active ? 'rgba(34,211,238,0.5)' : 'transparent'}`,
+                          border: `1px solid ${
+                            active ? 'rgba(34,211,238,0.5)' : highlighted ? 'rgba(34,211,238,0.25)' : 'transparent'
+                          }`,
                           background: active ? 'rgba(34,211,238,0.16)' : 'rgba(255,255,255,0.03)',
                           color: '#fff',
                           fontSize: 12.5,
                           fontWeight: active ? 800 : 600,
                           cursor: 'pointer',
                           flexShrink: 0,
+                          fontFamily: 'inherit',
                         }}
                       >
                         {s.label}
@@ -600,7 +718,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
             placeholder="BBA1.asp_… .tk_… .a.Имя"
             spellCheck={false}
             aria-label="Код приглашения от тренера"
-            style={{ ...codeStyle, minHeight: 54 }}
+            style={{ ...codeStyle, minHeight: 54, fontSize: 16 }}
           />
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             <button
@@ -640,6 +758,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
       {notice && (
         <div
           data-coach="device-invite-notice"
+          role="status"
           style={{ marginTop: 8, fontSize: 11, color: colors.textMuted, lineHeight: 1.45 }}
         >
           {notice}

@@ -251,6 +251,11 @@ export async function forgetAllAthletes(): Promise<{ spaces: number }> {
       .map((r) => r.spaceId),
   );
   const ids = reg.spaces.filter((s) => s.id !== HOME_SPACE_ID && !joined.has(s.id)).map((s) => s.id);
+  // Базы удаляем ДО локальных ключей и записи реестра: если IndexedDB откажет,
+  // данные атлетов на телефоне останутся целиком, а реестр — прежним. Пока кэш
+  // активного пространства прежний, `deleteSpaceDatabases` закроет соединение
+  // этого пространства (иначе удаление упрётся в «блокировано»).
+  if (ids.length) await deleteSpaceDatabases(ids);
   const raw = rawLs();
   for (const id of ids) {
     // Ключи чистим по префиксу, а не по наличию записи в реестре: осиротевшие
@@ -259,10 +264,6 @@ export async function forgetAllAthletes(): Promise<{ spaces: number }> {
     // Черновики в sessionStorage — тоже его данные.
     clearSessionSpaceData(id);
   }
-  // Базы удаляем ДО записи реестра: пока кэш активного пространства прежний,
-  // `deleteSpaceDatabases` закроет соединение этого пространства. Иначе
-  // удаление упрётся в «блокировано» и база останется на диске.
-  if (ids.length) await deleteSpaceDatabases(ids);
   writeRegistryToStorage({
     ...reg,
     // Открытое подключённое пространство нельзя «выкинуть» молча: активность

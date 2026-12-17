@@ -111,8 +111,8 @@ function better(a: ReportSetFact, b: ReportSetFact | null): boolean {
 
 export function buildCoachReport(input: ReportInput): CoachReport {
   const { period } = input;
-  const periodSessions = input.sessions.filter(s => inPeriod(s.date, period));
-  const trainingDays = new Set(periodSessions.map(s => s.date)).size;
+  const periodSessions = input.sessions.filter((s) => inPeriod(s.date, period));
+  const trainingDays = new Set(periodSessions.map((s) => s.date)).size;
   const tonnage = Math.round(periodSessions.reduce((sum, s) => sum + s.tonnage, 0));
 
   const byExercise = new Map<string, ExerciseTotal>();
@@ -128,7 +128,7 @@ export function buildCoachReport(input: ReportInput): CoachReport {
     }
   }
   const exercises = [...byExercise.values()]
-    .map(e => ({ ...e, tonnage: Math.round(e.tonnage) }))
+    .map((e) => ({ ...e, tonnage: Math.round(e.tonnage) }))
     .sort((a, b) => b.tonnage - a.tonnage || a.exercise.localeCompare(b.exercise, 'ru'));
 
   // Личные максимумы по ЗАПИСЯМ за всю историю, что есть в дневнике.
@@ -150,20 +150,18 @@ export function buildCoachReport(input: ReportInput): CoachReport {
     }
   }
   const personalBests = [...allTimeBest.values()]
-    .filter(b => b.inPeriod)
+    .filter((b) => b.inPeriod)
     .sort((a, b) => b.weight - a.weight || a.exercise.localeCompare(b.exercise, 'ru'));
 
   const periodWeights = input.weights
-    .filter(w => inPeriod(w.date, period))
+    .filter((w) => inPeriod(w.date, period))
     .sort((a, b) => a.date.localeCompare(b.date));
   const first = periodWeights[0] ?? null;
   const last = periodWeights[periodWeights.length - 1] ?? null;
 
-  const notes = (input.notes ?? [])
-    .filter(n => inPeriod((n.createdAt ?? '').slice(0, 10), period))
-    .slice(0, 50);
+  const notes = (input.notes ?? []).filter((n) => inPeriod((n.createdAt ?? '').slice(0, 10), period)).slice(0, 50);
 
-  const coachLogCount = (input.coachLog ?? []).filter(e => inPeriod(e.date, period)).length;
+  const coachLogCount = (input.coachLog ?? []).filter((e) => inPeriod(e.date, period)).length;
 
   return {
     period,
@@ -269,6 +267,9 @@ export function buildCoachReportText(report: CoachReport): string {
 
   if (report.sessions === 0) {
     lines.push('Тренировок в дневнике за период нет.');
+    // Выполнение недели — отдельный факт: оно известно и без тренировок в периоде
+    // (например, «плана нет» или «0 из 3»), поэтому не прячем его за веткой с сессиями.
+    if (report.adherenceLine) lines.push(report.adherenceLine);
   } else {
     lines.push(`Тренировок: ${report.sessions} (дней: ${report.trainingDays})`);
     lines.push(`Тоннаж: ${report.tonnage} кг`);
@@ -297,7 +298,9 @@ export function buildCoachReportText(report: CoachReport): string {
     const l = report.weight.last!;
     lines.push(
       `Вес: ${num(f.kg)} кг (${f.date}) → ${num(l.kg)} кг (${l.date})` +
-        (report.weight.changeKg == null ? '' : `, изменение ${report.weight.changeKg > 0 ? '+' : ''}${num(report.weight.changeKg)} кг`),
+        (report.weight.changeKg == null
+          ? ''
+          : `, изменение ${report.weight.changeKg > 0 ? '+' : ''}${num(report.weight.changeKg)} кг`),
     );
   }
 
@@ -327,7 +330,8 @@ const esc = (v: unknown): string =>
 
 export function buildCoachReportHtml(report: CoachReport): string {
   const title = `Отчёт: ${esc(report.athlete.name)}`;
-  const head = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>${title}</title>` +
+  const head =
+    `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>${title}</title>` +
     '<style>body{font-family:system-ui,sans-serif;margin:24px;color:#111}h1{font-size:20px}h2{font-size:15px;margin-top:20px}' +
     'table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:5px;font-size:12px;text-align:left}' +
     '.muted{color:#666;font-size:12px}</style></head><body>';
@@ -347,6 +351,7 @@ export function buildCoachReportHtml(report: CoachReport): string {
 
   if (report.sessions === 0) {
     parts.push('<p>Тренировок в дневнике за период нет.</p>');
+    if (report.adherenceLine) parts.push(`<p>${esc(report.adherenceLine)}</p>`);
   } else {
     parts.push(
       `<h2>Итоги</h2><table><tr><th>Тренировок</th><th>Дней</th><th>Тоннаж, кг</th></tr>` +
@@ -358,7 +363,7 @@ export function buildCoachReportHtml(report: CoachReport): string {
       const rows = report.exercises
         .slice(0, 20)
         .map(
-          e =>
+          (e) =>
             `<tr><td>${esc(e.exercise)}</td><td>${e.tonnage}</td><td>${e.sets}</td><td>${
               e.best ? `${esc(num(e.best.weight))} × ${e.best.reps}` : '—'
             }</td></tr>`,
@@ -373,7 +378,7 @@ export function buildCoachReportHtml(report: CoachReport): string {
       const rows = report.personalBests
         .slice(0, 20)
         .map(
-          b =>
+          (b) =>
             `<tr><td>${esc(b.exercise)}</td><td>${esc(num(b.weight))} кг × ${b.reps}</td><td>${esc(b.date)}</td></tr>`,
         )
         .join('');
@@ -403,14 +408,75 @@ export function buildCoachReportHtml(report: CoachReport): string {
   if (report.notes.length) {
     const rows = report.notes
       .slice(0, 50)
-      .map(n => `<tr><td>${esc((n.createdAt ?? '').slice(0, 10))}</td><td>${esc(n.title)}</td><td>${esc(n.body)}</td></tr>`)
+      .map(
+        (n) =>
+          `<tr><td>${esc((n.createdAt ?? '').slice(0, 10))}</td><td>${esc(n.title)}</td><td>${esc(n.body)}</td></tr>`,
+      )
       .join('');
-    parts.push(
-      `<h2>Заметки тренера</h2><table><tr><th>Дата</th><th>Заголовок</th><th>Текст</th></tr>${rows}</table>`,
-    );
+    parts.push(`<h2>Заметки тренера</h2><table><tr><th>Дата</th><th>Заголовок</th><th>Текст</th></tr>${rows}</table>`);
   }
 
   if (report.generatedAt) parts.push(`<p class="muted">Сформировано: ${esc(report.generatedAt)}</p>`);
   parts.push('</body></html>');
   return parts.join('');
+}
+
+/* ------------------------------------------------------------------ */
+/* CSV                                                                 */
+/* ------------------------------------------------------------------ */
+
+const CSV_FORMULA_TRIGGER = /^[=+\-@\t\r\n]/;
+const CSV_NUMERIC_LIKE = /^[+-]?\d+(?:[.,]\d+)?$/;
+
+/**
+ * Ячейка CSV: всегда в кавычках, кавычки удваиваются, ведущий формульный
+ * символ (= + - @ таб/CR/LF) гасится апострофом — Excel/Sheets не исполняют
+ * имя атлета или заметку как формулу. Обычные отрицательные числа не трогаем.
+ */
+function csvCell(value: unknown): string {
+  const raw = value === null || value === undefined ? '' : String(value);
+  const safe = CSV_FORMULA_TRIGGER.test(raw) && !CSV_NUMERIC_LIKE.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+/** Табличный CSV отчёта: шапка, итоги, упражнения, максимумы, вес, заметки. */
+export function buildCoachReportCsv(report: CoachReport): string {
+  const rows: unknown[][] = [
+    ['Раздел', 'Показатель', 'Значение', 'Дата', 'Примечание'],
+    ['Отчёт', 'Атлет', report.athlete.name, '', ''],
+    ['Отчёт', 'Период', report.period.label, `${report.period.from} — ${report.period.to}`, ''],
+  ];
+  if (report.athlete.direction) rows.push(['Отчёт', 'Направление', report.athlete.direction, '', '']);
+  if (report.athlete.goal) rows.push(['Отчёт', 'Цель', report.athlete.goal, '', '']);
+  if (report.athlete.group) rows.push(['Отчёт', 'Группа', report.athlete.group, '', '']);
+  rows.push(['Итоги', 'Тренировок', report.sessions, '', '']);
+  rows.push(['Итоги', 'Дней', report.trainingDays, '', '']);
+  rows.push(['Итоги', 'Тоннаж, кг', report.tonnage, '', '']);
+  if (report.adherenceLine) rows.push(['Итоги', 'Выполнение', report.adherenceLine, '', '']);
+  for (const e of report.exercises) {
+    const best = e.best ? `, лучший подход ${num(e.best.weight)} кг × ${e.best.reps}` : '';
+    rows.push(['Упражнение', e.exercise, e.tonnage, '', `подходов ${e.sets}${best}`]);
+  }
+  for (const b of report.personalBests) {
+    rows.push([
+      'Максимум по записям',
+      b.exercise,
+      `${num(b.weight)} кг × ${b.reps}`,
+      b.date,
+      'максимум по записям в дневнике, а не «настоящий ПМ»',
+    ]);
+  }
+  if (report.weight.count) {
+    const f = report.weight.first!;
+    const l = report.weight.last!;
+    rows.push(['Вес', 'Начало', f.kg, f.date, '']);
+    rows.push(['Вес', 'Конец', l.kg, l.date, '']);
+    if (report.weight.changeKg != null) rows.push(['Вес', 'Изменение, кг', report.weight.changeKg, '', '']);
+  }
+  if (report.coachLogCount > 0) rows.push(['Журнал тренера', 'Записей за период', report.coachLogCount, '', '']);
+  for (const n of report.notes) {
+    rows.push(['Заметка тренера', n.title, n.body, (n.createdAt ?? '').slice(0, 10), '']);
+  }
+  if (report.generatedAt) rows.push(['Отчёт', 'Сформировано', report.generatedAt, '', '']);
+  return rows.map((row) => row.map(csvCell).join(',')).join('\n');
 }

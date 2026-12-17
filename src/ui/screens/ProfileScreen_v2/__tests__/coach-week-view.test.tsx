@@ -24,6 +24,7 @@ const bridge = vi.hoisted(() => ({
 
 const notifyCore = vi.hoisted(() => ({
   syncDue: vi.fn(async () => ({ scheduled: 0, platform: 'web' as const, permission: 'granted' as const })),
+  queue: vi.fn(async () => ({ scheduled: 0, platform: 'web' as const, permission: 'granted' as const })),
 }));
 
 vi.mock('../../../../core/native-bridge', () => ({
@@ -44,7 +45,11 @@ vi.mock('../../../../core/native-bridge', () => ({
 
 vi.mock('../../../../core/notifications', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../core/notifications')>();
-  return { ...actual, syncDueNotifications: notifyCore.syncDue };
+  return {
+    ...actual,
+    syncDueNotifications: notifyCore.syncDue,
+    queueDueNotificationSync: notifyCore.queue,
+  };
 });
 
 import { CoachWeekView } from '../CoachWeekView';
@@ -161,7 +166,8 @@ beforeEach(() => {
   bridge.acceptLimit = Infinity;
   bridge.gate = null;
   bridge.cancelGate = null;
-  notifyCore.syncDue.mockClear();
+  notifyCore.syncDue.mockReset().mockResolvedValue({ scheduled: 0, platform: 'web', permission: 'granted' });
+  notifyCore.queue.mockReset().mockResolvedValue({ scheduled: 0, platform: 'web', permission: 'granted' });
 });
 afterEach(() => {
   cleanup();
@@ -246,20 +252,33 @@ describe('обзор недели', () => {
 });
 
 describe('напоминания: только по нажатию', () => {
-  it('до нажатия ничего не ставится и настройка выключена', () => {
-    const w = makeWeek({ tasks: [task({ title: 'Созвон', date: TODAY, time: '18:00' })] });
-    render(<CoachWeekView week={w} tasks={[{ ...task({ title: 'Созвон', date: TODAY, time: '18:00' }) }]} />);
-    expect(bridge.atScheduled).toHaveLength(0);
-    expect(readCoachReminderSettings(localStorage).enabled).toBe(false);
+  /** Итог core-синка с каналом тренера (730000+). */
+  const coachResult = (over: Partial<{ scheduled: number; planned: number; hasTimed: boolean }> = {}) => ({
+    scheduled: 0,
+    platform: 'native' as const,
+    permission: 'granted' as const,
+    coach: { scheduled: 1, planned: 1, hasTimed: true, ...over },
   });
 
-  it('включение ставит разовые напоминания на дату+время и сохраняет настройку', async () => {
+  it('до нажатия ничего не ставится и настройка выключена', () => {
+    const tasks = [task({ title: 'Созвон', date: TODAY, time: '18:00' })];
+    const w = makeWeek({ tasks });
+    render(<CoachWeekView week={w} tasks={tasks} />);
+    expect(bridge.atScheduled).toHaveLength(0);
+    expect(readCoachReminderSettings(localStorage).enabled).toBe(false);
+    expect(notifyCore.syncDue).not.toHaveBeenCalled();
+    expect(notifyCore.queue).not.toHaveBeenCalled();
+  });
+
+  it('включение пишет настройку и делегирует постановку в core-синк (сам не ставит 730000+)', async () => {
     const tasks = [
       task({ title: 'Созвон', date: TODAY, time: '18:00' }),
       task({ title: 'Присед', date: '2026-11-05', time: '07:30' }),
     ];
+    notifyCore.syncDue.mockResolvedValue(coachResult({ scheduled: 2, planned: 2 }));
     const w = makeWeek({ tasks });
-    const { container } = render(<CoachWeekView week={w} tasks={tasks} />);
+    const onAudit = vi.fn();
+    const { container } = render(<CoachWeekView week={w} tasks={tasks} onAudit={onAudit} />);
 
     fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
     await waitFor(() =>
@@ -268,56 +287,32 @@ describe('напоминания: только по нажатию', () => {
       ),
     );
     expect(readCoachReminderSettings(localStorage).enabled).toBe(true);
-    const sent = bridge.atScheduled;
-    expect(sent).toHaveLength(2);
-    expect(sent[0]).toMatchObject({
-      id: 730_000,
-      title: 'Тренер: задача',
-      body: 'Созвон',
-      atMs: new Date(2026, 10, 4, 18, 0, 0, 0).getTime(),
-    });
-    expect(sent[1]).toMatchObject({
-      id: 730_001,
-      body: 'Присед',
-      atMs: new Date(2026, 10, 5, 7, 30, 0, 0).getTime(),
-    });
-    // Перед постановкой снимается весь фиксированный диапазон id, а не только 2 текущих.
-    const cancelled = bridge.cancelled[0];
-    expect(cancelled).toHaveLength(50);
-    expect(cancelled).toContain(730_000);
-    expect(cancelled).toContain(730_049);
+    expect(notifyCore.syncDue).toHaveBeenCalledTimes(1);
+    expect(onAudit).toHaveBeenCalledWith('reminders-enabled');
+    // Компонент больше не вызывает native-bridge напрямую — только core.
+    expect(bridge.atScheduled).toHaveLength(0);
+    expect(bridge.cancelled).toHaveLength(0);
+    expect(bridge.started).toBe(0);
   });
 
-  it('включение/выключение напоминаний тренера пересобирает и core-канал (один владелец задач)', async () => {
+  it('выключение делегирует снятие в core-синк и не трогает native-bridge само', async () => {
     const tasks = [task({ title: 'Созвон', date: TODAY, time: '18:00' })];
+    notifyCore.syncDue.mockResolvedValue(coachResult({ scheduled: 1, planned: 1 }));
     const w = makeWeek({ tasks });
     const { container } = render(<CoachWeekView week={w} tasks={tasks} />);
 
     fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
     await waitFor(() => expect(readCoachReminderSettings(localStorage).enabled).toBe(true));
-    await waitFor(() => expect(notifyCore.syncDue).toHaveBeenCalledTimes(1));
-    expect(bridge.atScheduled.map((x) => x.id)).toEqual([730_000]);
 
+    notifyCore.syncDue.mockResolvedValue({ scheduled: 0, platform: 'native', permission: 'granted' });
     fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
     await waitFor(() => expect(readCoachReminderSettings(localStorage).enabled).toBe(false));
     await waitFor(() => expect(notifyCore.syncDue).toHaveBeenCalledTimes(2));
-  });
-
-  it('выключение снимает поставленные напоминания (весь диапазон id)', async () => {
-    const tasks = [task({ title: 'Созвон', date: TODAY, time: '18:00' })];
-    const w = makeWeek({ tasks });
-    const { container } = render(<CoachWeekView week={w} tasks={tasks} />);
-
-    fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
-    await waitFor(() => expect(readCoachReminderSettings(localStorage).enabled).toBe(true));
-    fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
-    await waitFor(() => expect(readCoachReminderSettings(localStorage).enabled).toBe(false));
-    expect(bridge.cancelled.length).toBeGreaterThan(0);
-    const last = bridge.cancelled[bridge.cancelled.length - 1];
-    expect(last).toHaveLength(50);
-    expect(last).toContain(730_000);
-    expect(last).toContain(730_049);
-    expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('выключены');
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('выключены'),
+    );
+    expect(bridge.cancelled).toHaveLength(0);
+    expect(bridge.atScheduled).toHaveLength(0);
   });
 
   it('задачи без времени — нечего напоминать, настройка остаётся выключенной', async () => {
@@ -328,7 +323,7 @@ describe('напоминания: только по нажатию', () => {
     await waitFor(() =>
       expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('нет времени'),
     );
-    expect(bridge.atScheduled).toHaveLength(0);
+    expect(notifyCore.syncDue).not.toHaveBeenCalled();
     // Не обещаем включённые напоминания, которых нет.
     expect(readCoachReminderSettings(localStorage).enabled).toBe(false);
     const toggle = container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement;
@@ -345,6 +340,7 @@ describe('напоминания: только по нажатию', () => {
     await waitFor(() =>
       expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('уже прошли'),
     );
+    expect(notifyCore.syncDue).not.toHaveBeenCalled();
     expect(bridge.atScheduled).toHaveLength(0);
     expect(bridge.cancelled).toHaveLength(0);
     expect(bridge.started).toBe(0);
@@ -356,13 +352,14 @@ describe('напоминания: только по нажатию', () => {
     );
   });
 
-  it('прошедшее сегодня пропускается, а будущее сегодня и завтра ставится', async () => {
+  it('прошедшее сегодня пропускается, а будущее сегодня и завтра ставится (через core)', async () => {
     vi.setSystemTime(new Date(2026, 10, 4, 19, 0, 0));
     const tasks = [
       task({ title: 'Прошло', date: TODAY, time: '18:00' }),
       task({ title: 'Позже сегодня', date: TODAY, time: '21:00' }),
       task({ title: 'Завтра', date: '2026-11-05', time: '07:30' }),
     ];
+    notifyCore.syncDue.mockResolvedValue(coachResult({ scheduled: 2, planned: 2 }));
     const w = makeWeek({ tasks });
     const { container } = render(<CoachWeekView week={w} tasks={tasks} />);
     fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
@@ -371,21 +368,13 @@ describe('напоминания: только по нажатию', () => {
         'Поставлено напоминаний: 2',
       ),
     );
-    expect(bridge.atScheduled).toHaveLength(2);
-    expect(bridge.atScheduled[0]).toMatchObject({
-      id: 730_000,
-      body: 'Позже сегодня',
-      atMs: new Date(2026, 10, 4, 21, 0, 0, 0).getTime(),
-    });
-    expect(bridge.atScheduled[1]).toMatchObject({
-      id: 730_001,
-      body: 'Завтра',
-      atMs: new Date(2026, 10, 5, 7, 30, 0, 0).getTime(),
-    });
+    expect(readCoachReminderSettings(localStorage).enabled).toBe(true);
+    expect(notifyCore.syncDue).toHaveBeenCalledTimes(1);
+    expect(bridge.atScheduled).toHaveLength(0);
   });
 
   it('устройство не приняло напоминания — честно, задачи остаются', async () => {
-    bridge.accepted = false;
+    notifyCore.syncDue.mockResolvedValue(coachResult({ scheduled: 0, planned: 1 }));
     const tasks = [task({ title: 'Созвон', date: TODAY, time: '18:00' })];
     const w = makeWeek({ tasks });
     const { container } = render(<CoachWeekView week={w} tasks={tasks} />);
@@ -394,6 +383,28 @@ describe('напоминания: только по нажатию', () => {
       expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('Ничего не потеряно'),
     );
     expect(readCoachReminderSettings(localStorage).enabled).toBe(false);
+    // После отката core обязан восстановить свои web-таймеры/канал 690000+.
+    await waitFor(() => expect(notifyCore.queue).toHaveBeenCalledWith(0));
+    const toggle = container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement;
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('core-синк упал — настройка откатывается, сообщение честное', async () => {
+    notifyCore.syncDue.mockRejectedValueOnce(new Error('boom'));
+    const tasks = [task({ title: 'Созвон', date: TODAY, time: '18:00' })];
+    const w = makeWeek({ tasks });
+    const onAudit = vi.fn();
+    const { container } = render(<CoachWeekView week={w} tasks={tasks} onAudit={onAudit} />);
+    fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain(
+        'Не удалось поставить напоминания',
+      ),
+    );
+    expect(readCoachReminderSettings(localStorage).enabled).toBe(false);
+    expect(onAudit).not.toHaveBeenCalled();
+    // Сбой синка тоже откатывает настройку — прежний канал core возвращаем.
+    await waitFor(() => expect(notifyCore.queue).toHaveBeenCalledWith(0));
   });
 
   it('мастер уведомлений выключен — напоминания тренера не ставятся', async () => {
@@ -405,11 +416,12 @@ describe('напоминания: только по нажатию', () => {
     await waitFor(() =>
       expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('выключены'),
     );
+    expect(notifyCore.syncDue).not.toHaveBeenCalled();
     expect(bridge.atScheduled).toHaveLength(0);
     expect(readCoachReminderSettings(localStorage).enabled).toBe(false);
   });
 
-  it('мастер выключен при enabled-настройке тренера — авто-синк не ставит 730000+ и честно пишет статус', async () => {
+  it('мастер выключен при enabled-настройке — авто-синк не ставит 730000+ и честно пишет статус', async () => {
     localStorage.setItem('he_profile_v2', JSON.stringify({ settings: { system: { notificationsEnabled: false } } }));
     localStorage.setItem(
       COACH_REMINDERS_KEY,
@@ -421,7 +433,7 @@ describe('напоминания: только по нажатию', () => {
     await waitFor(() =>
       expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('выключены'),
     );
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    await waitFor(() => expect(notifyCore.queue).toHaveBeenCalledWith(0));
     expect(bridge.atScheduled).toHaveLength(0);
     expect(bridge.started).toBe(0);
     // Настройка enabled сохраняется, чтобы после включения мастера расписание пересобралось.
@@ -434,6 +446,7 @@ describe('напоминания: только по нажатию', () => {
       COACH_REMINDERS_KEY,
       JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-11-01T10:00:00.000Z' }),
     );
+    notifyCore.queue.mockResolvedValue(coachResult({ scheduled: 1, planned: 1 }));
     const tasks = [task({ title: 'Созвон', date: TODAY, time: '18:00' })];
     const w = makeWeek({ tasks });
     const { container } = render(<CoachWeekView week={w} tasks={tasks} />);
@@ -446,69 +459,88 @@ describe('напоминания: только по нажатию', () => {
     act(() => {
       window.dispatchEvent(new Event('he-notify-master'));
     });
-    await waitFor(() => expect(bridge.atScheduled).toHaveLength(1), { timeout: 2500 });
-    expect(bridge.atScheduled[0]).toMatchObject({ id: 730_000, body: 'Созвон' });
-    await waitFor(() =>
-      expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('обновлено'),
+    await waitFor(
+      () => expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('обновлено'),
+      { timeout: 2500 },
     );
+    expect(notifyCore.queue).toHaveBeenCalled();
+    expect(readCoachReminderSettings(localStorage).enabled).toBe(true);
+    expect(bridge.atScheduled).toHaveLength(0);
   });
 
-  it('правка/удаление задачи при включённых напоминаниях пересобирает расписание', async () => {
+  it('правка/удаление задачи при включённых напоминаниях пересобирает расписание через core', async () => {
+    localStorage.setItem(
+      COACH_REMINDERS_KEY,
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-11-01T10:00:00.000Z' }),
+    );
+    notifyCore.queue.mockResolvedValue(coachResult({ scheduled: 2, planned: 2 }));
     const tasks = [
       task({ title: 'Созвон', date: TODAY, time: '18:00' }),
       task({ title: 'Присед', date: '2026-11-05', time: '07:30' }),
     ];
     const w = makeWeek({ tasks });
     const { container, rerender } = render(<CoachWeekView week={w} tasks={tasks} />);
-    fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
-    await waitFor(() => expect(bridge.atScheduled).toHaveLength(2));
+    await waitFor(
+      () => expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('напоминаний 2'),
+      { timeout: 2500 },
+    );
 
-    bridge.atScheduled = [];
+    notifyCore.queue.mockResolvedValue(coachResult({ scheduled: 1, planned: 1 }));
     const left = [tasks[0]];
     const w2 = makeWeek({ tasks: left });
     rerender(<CoachWeekView week={w2} tasks={left} />);
-    await waitFor(() => expect(bridge.atScheduled).toHaveLength(1), { timeout: 2000 });
-    expect(bridge.atScheduled[0].body).toBe('Созвон');
-    expect(bridge.cancelled.length).toBeGreaterThanOrEqual(2);
-    expect(bridge.cancelled[bridge.cancelled.length - 1]).toHaveLength(50);
-    await waitFor(() =>
-      expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('обновлено'),
+    await waitFor(
+      () => expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('напоминаний 1'),
+      { timeout: 2500 },
     );
+    expect(notifyCore.queue.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(notifyCore.syncDue).not.toHaveBeenCalled();
+    expect(bridge.atScheduled).toHaveLength(0);
   });
 
   it('авто-пересборка при всех прошедших временах честно говорит «уже прошли», а не отказ устройства', async () => {
+    localStorage.setItem(
+      COACH_REMINDERS_KEY,
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-11-01T10:00:00.000Z' }),
+    );
+    notifyCore.queue.mockResolvedValue(coachResult({ scheduled: 1, planned: 1, hasTimed: true }));
     const initial = [task({ title: 'Созвон', date: TODAY, time: '21:00' })];
     const w0 = makeWeek({ tasks: initial });
     const { container, rerender } = render(<CoachWeekView week={w0} tasks={initial} />);
-    fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
-    await waitFor(() => expect(bridge.atScheduled).toHaveLength(1));
+    await waitFor(
+      () => expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('напоминаний 1'),
+      { timeout: 2500 },
+    );
 
     vi.setSystemTime(new Date(2026, 10, 4, 22, 0, 0));
-    bridge.atScheduled = [];
-    bridge.cancelled = [];
+    notifyCore.queue.mockResolvedValue(coachResult({ scheduled: 0, planned: 0, hasTimed: true }));
     const past = [task({ title: 'Созвон (перенесён)', date: TODAY, time: '21:00' })];
     const w1 = makeWeek({ tasks: past });
     rerender(<CoachWeekView week={w1} tasks={past} />);
     await waitFor(
       () => expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('уже прошли'),
-      { timeout: 2000 },
+      { timeout: 2500 },
     );
-    expect(bridge.atScheduled).toHaveLength(0);
     expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).not.toContain(
       'Устройство не приняло',
     );
   });
 
   it('авто-пересборка: будущие задачи есть, но устройство не приняло — честный отказ', async () => {
+    localStorage.setItem(
+      COACH_REMINDERS_KEY,
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-11-01T10:00:00.000Z' }),
+    );
+    notifyCore.queue.mockResolvedValue(coachResult({ scheduled: 1, planned: 1, hasTimed: true }));
     const initial = [task({ title: 'Созвон', date: TODAY, time: '18:00' })];
     const w0 = makeWeek({ tasks: initial });
     const { container, rerender } = render(<CoachWeekView week={w0} tasks={initial} />);
-    fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
-    await waitFor(() => expect(bridge.atScheduled).toHaveLength(1));
+    await waitFor(
+      () => expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('напоминаний 1'),
+      { timeout: 2500 },
+    );
 
-    bridge.accepted = false;
-    bridge.atScheduled = [];
-    bridge.cancelled = [];
+    notifyCore.queue.mockResolvedValue(coachResult({ scheduled: 0, planned: 1, hasTimed: true }));
     const edited = [task({ title: 'Созвон', date: TODAY, time: '19:00' })];
     const w1 = makeWeek({ tasks: edited });
     rerender(<CoachWeekView week={w1} tasks={edited} />);
@@ -517,88 +549,23 @@ describe('напоминания: только по нажатию', () => {
         expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain(
           'Устройство не приняло',
         ),
-      { timeout: 2000 },
+      { timeout: 2500 },
     );
-    expect(bridge.atScheduled).toHaveLength(0);
     expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).not.toContain('нет в будущем');
   });
 
-  it('правка во время пересборки не теряется: ждёт освобождения и ставит актуальные задачи', async () => {
-    const initial = [
-      task({ title: 'Созвон', date: TODAY, time: '18:00' }),
-      task({ title: 'Присед', date: '2026-11-05', time: '07:30' }),
-    ];
-    const w0 = makeWeek({ tasks: initial });
-    const { container, rerender } = render(<CoachWeekView week={w0} tasks={initial} />);
-    fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
-    await waitFor(() => expect(readCoachReminderSettings(localStorage).enabled).toBe(true));
-    expect(bridge.atScheduled).toHaveLength(2);
-
-    bridge.atScheduled = [];
-    bridge.cancelled = [];
-    let release!: () => void;
-    bridge.gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-
-    // Первая правка запускает пересборку и «зависает» в постановке.
-    bridge.started = 0;
-    const edit1 = [initial[0]];
-    const w1 = makeWeek({ tasks: edit1 });
-    rerender(<CoachWeekView week={w1} tasks={edit1} />);
-    await waitFor(() => expect(bridge.started).toBeGreaterThan(0), { timeout: 2000 });
-    expect(bridge.cancelled).toHaveLength(1);
-
-    // Вторая правка приходит, пока устройство ещё не ответило.
-    const edited = task({ title: 'Новый созвон', date: TODAY, time: '21:00' });
-    const edit2 = [edited];
-    const w2 = makeWeek({ tasks: edit2 });
-    rerender(<CoachWeekView week={w2} tasks={edit2} />);
-
-    // Debounce (300 мс) + хотя бы один повтор ожидания занятости (250 мс).
-    await new Promise((resolve) => setTimeout(resolve, 700));
-    // Пока первая пересборка занята, вторая не начинает отмену/постановку.
-    expect(bridge.cancelled).toHaveLength(1);
-
-    release();
-    bridge.gate = null;
-
-    await waitFor(
-      () => {
-        expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('обновлено');
-      },
-      { timeout: 3000 },
-    );
-    // Последняя поставленная задача — из актуальной правки.
-    expect(bridge.atScheduled[bridge.atScheduled.length - 1]).toMatchObject({
-      id: 730_000,
-      body: 'Новый созвон',
-      atMs: new Date(2026, 10, 4, 21, 0, 0, 0).getTime(),
-    });
-    expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('напоминаний 1');
-  });
-
   it('частичная постановка показывает «1 из 2» и не считается полностью синхронизированной', async () => {
+    localStorage.setItem(
+      COACH_REMINDERS_KEY,
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-11-01T10:00:00.000Z' }),
+    );
+    notifyCore.queue.mockResolvedValue(coachResult({ scheduled: 1, planned: 2 }));
     const initial = [
       task({ title: 'Созвон', date: TODAY, time: '18:00' }),
       task({ title: 'Присед', date: '2026-11-05', time: '07:30' }),
     ];
     const w0 = makeWeek({ tasks: initial });
     const { container, rerender } = render(<CoachWeekView week={w0} tasks={initial} />);
-    fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
-    await waitFor(() => expect(readCoachReminderSettings(localStorage).enabled).toBe(true));
-
-    bridge.atScheduled = [];
-    bridge.cancelled = [];
-    bridge.started = 0;
-    bridge.calls = 0;
-    bridge.acceptLimit = 1;
-    const edited = [
-      task({ title: 'Созвон (перенесён)', date: TODAY, time: '19:00' }),
-      task({ title: 'Присед (перенесён)', date: '2026-11-05', time: '08:00' }),
-    ];
-    const w1 = makeWeek({ tasks: edited });
-    rerender(<CoachWeekView week={w1} tasks={edited} />);
     await waitFor(
       () =>
         expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain(
@@ -606,82 +573,72 @@ describe('напоминания: только по нажатию', () => {
         ),
       { timeout: 2500 },
     );
-    expect(bridge.atScheduled).toHaveLength(1);
 
     // Та же подпись задач, но новый массив: если подпись не «полностью
     // синхронизирована», эффект попробует разложить напоминания ещё раз.
-    bridge.atScheduled = [];
-    bridge.cancelled = [];
-    bridge.started = 0;
-    bridge.calls = 0;
-    bridge.acceptLimit = Infinity;
-    const retry = edited.map((t) => ({ ...t }));
-    const w2 = makeWeek({ tasks: retry });
-    rerender(<CoachWeekView week={w2} tasks={retry} />);
-    await waitFor(() => expect(bridge.atScheduled).toHaveLength(2), { timeout: 2500 });
-    expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('напоминаний 2');
+    notifyCore.queue.mockResolvedValue(coachResult({ scheduled: 2, planned: 2 }));
+    const retry = initial.map((t) => ({ ...t }));
+    const w1 = makeWeek({ tasks: retry });
+    rerender(<CoachWeekView week={w1} tasks={retry} />);
+    await waitFor(
+      () => expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('напоминаний 2'),
+      { timeout: 2500 },
+    );
+    expect(notifyCore.queue.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('размонтирование во время отмены не ставит устаревшие напоминания', async () => {
-    const tasks = [task({ title: 'Созвон', date: TODAY, time: '18:00' })];
-    const w0 = makeWeek({ tasks });
-    const { container, rerender, unmount } = render(<CoachWeekView week={w0} tasks={tasks} />);
-    fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
-    await waitFor(() => expect(readCoachReminderSettings(localStorage).enabled).toBe(true));
+  it('смена задач во время пересборки не применяет устаревший результат', async () => {
+    localStorage.setItem(
+      COACH_REMINDERS_KEY,
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-11-01T10:00:00.000Z' }),
+    );
+    let resolveFirst!: (v: unknown) => void;
+    let resolveSecond!: (v: unknown) => void;
+    notifyCore.queue
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)) as never)
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveSecond = resolve)) as never);
+    const initial = [task({ title: 'Созвон', date: TODAY, time: '18:00' })];
+    const w0 = makeWeek({ tasks: initial });
+    const { container, rerender } = render(<CoachWeekView week={w0} tasks={initial} />);
+    await waitFor(() => expect(notifyCore.queue).toHaveBeenCalledTimes(1));
 
-    bridge.atScheduled = [];
-    bridge.cancelled = [];
-    bridge.started = 0;
-    let releaseCancel!: () => void;
-    bridge.cancelGate = new Promise<void>((resolve) => {
-      releaseCancel = resolve;
-    });
-    const edited = [task({ title: 'Созвон (позже)', date: TODAY, time: '20:00' })];
+    const edited = [task({ title: 'Новый созвон', date: TODAY, time: '21:00' })];
     const w1 = makeWeek({ tasks: edited });
     rerender(<CoachWeekView week={w1} tasks={edited} />);
-    await waitFor(() => expect(bridge.cancelled).toHaveLength(1), { timeout: 2000 });
+    await waitFor(() => expect(notifyCore.queue).toHaveBeenCalledTimes(2));
 
+    // Первая (устаревшая) пересборка вернулась позже второй — её результат не применяется.
+    resolveFirst(coachResult({ scheduled: 1, planned: 5 }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(container.querySelector('[data-coach="reminders-status"]')?.textContent ?? '').not.toContain('из 5');
+
+    resolveSecond(coachResult({ scheduled: 1, planned: 1 }));
+    await waitFor(
+      () => expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('напоминаний 1'),
+      { timeout: 2500 },
+    );
+    expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).not.toContain('из 5');
+  });
+
+  it('размонтирование во время пересборки не обновляет состояние и не трогает bridge', async () => {
+    localStorage.setItem(
+      COACH_REMINDERS_KEY,
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-11-01T10:00:00.000Z' }),
+    );
+    let resolvePending!: (v: unknown) => void;
+    notifyCore.queue.mockImplementationOnce(() => new Promise((resolve) => (resolvePending = resolve)) as never);
+    const tasks = [task({ title: 'Созвон', date: TODAY, time: '18:00' })];
+    const w0 = makeWeek({ tasks });
+    const { unmount } = render(<CoachWeekView week={w0} tasks={tasks} />);
+    await waitFor(() => expect(notifyCore.queue).toHaveBeenCalledTimes(1));
     unmount();
-    releaseCancel();
-    bridge.cancelGate = null;
-    await new Promise((resolve) => setTimeout(resolve, 80));
+    resolvePending(coachResult({ scheduled: 1, planned: 1 }));
+    await new Promise((resolve) => setTimeout(resolve, 30));
     expect(bridge.started).toBe(0);
     expect(bridge.atScheduled).toHaveLength(0);
   });
 
-  it('смена задач во время отмены не ставит старый набор — только актуальный', async () => {
-    const tasks = [task({ title: 'Созвон', date: TODAY, time: '18:00' })];
-    const w0 = makeWeek({ tasks });
-    const { container, rerender } = render(<CoachWeekView week={w0} tasks={tasks} />);
-    fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
-    await waitFor(() => expect(readCoachReminderSettings(localStorage).enabled).toBe(true));
-
-    bridge.atScheduled = [];
-    bridge.cancelled = [];
-    bridge.started = 0;
-    let releaseCancel!: () => void;
-    bridge.cancelGate = new Promise<void>((resolve) => {
-      releaseCancel = resolve;
-    });
-    const edit1 = [task({ title: 'Первая правка', date: TODAY, time: '19:00' })];
-    const w1 = makeWeek({ tasks: edit1 });
-    rerender(<CoachWeekView week={w1} tasks={edit1} />);
-    await waitFor(() => expect(bridge.cancelled).toHaveLength(1), { timeout: 2000 });
-
-    const edit2 = [task({ title: 'Вторая правка', date: TODAY, time: '21:00' })];
-    const w2 = makeWeek({ tasks: edit2 });
-    rerender(<CoachWeekView week={w2} tasks={edit2} />);
-    releaseCancel();
-    bridge.cancelGate = null;
-
-    await waitFor(() => expect(bridge.atScheduled).toHaveLength(1), { timeout: 3000 });
-    expect(bridge.atScheduled[0].body).toBe('Вторая правка');
-    await waitFor(() =>
-      expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('напоминаний 1'),
-    );
-  });
-
-  it('квота при сохранении настройки: напоминания сняты, состояние и журнал не меняются', async () => {
+  it('квота при сохранении настройки: напоминания не включаются, состояние и журнал не меняются', async () => {
     const tasks = [task({ title: 'Созвон', date: TODAY, time: '18:00' })];
     const w = makeWeek({ tasks });
     const onAudit = vi.fn();
@@ -700,10 +657,9 @@ describe('напоминания: только по нажатию', () => {
       expect(toggle.getAttribute('aria-pressed')).toBe('false');
       expect(toggle.textContent).toContain('Напоминать о задачах');
       expect(onAudit).not.toHaveBeenCalled();
+      expect(notifyCore.syncDue).not.toHaveBeenCalled();
       expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).not.toContain('Поставлено');
-      // Первая отмена — перед постановкой, вторая — откат только что поставленных.
-      expect(bridge.cancelled.length).toBeGreaterThanOrEqual(2);
-      expect(bridge.cancelled[bridge.cancelled.length - 1]).toContain(730_000);
+      expect(bridge.cancelled).toHaveLength(0);
     } finally {
       spy.mockRestore();
     }

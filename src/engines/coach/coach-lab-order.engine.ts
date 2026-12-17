@@ -14,6 +14,8 @@
  * ГРАНИЦА. Здесь НЕТ медицинских нормативов и «обязательных панелей»: тренер
  * выбирает маркеры из каталога приложения сам. Приложение не назначает лечение.
  */
+import { isIsoDate } from '../../core/local-date';
+
 export const COACH_LAB_ORDERS_KEY = 'he_coach_lab_orders';
 export const COACH_LAB_ORDERS_MAX = 300;
 export const LAB_ORDER_MARKERS_MAX = 40;
@@ -59,7 +61,16 @@ export function emptyCoachLabOrders(): CoachLabOrdersStore {
 const clean = (v: unknown, max: number): string =>
   typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
 
-const isIsoDate = (v: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(v);
+/**
+ * Срок сдачи: только настоящая календарная дата `YYYY-MM-DD` (канон
+ * `core/local-date`, `2026-02-31` и `2026-13-01` отклоняются). Пустая строка —
+ * «без срока». Пробелы по краям нормализуем.
+ */
+function normalizeDueDate(v: unknown): string {
+  if (typeof v !== 'string') return '';
+  const trimmed = v.trim();
+  return isIsoDate(trimmed) ? trimmed : '';
+}
 
 function nextId(items: CoachLabOrder[], now: string): string {
   const base = `l_${now.replace(/[^0-9]/g, '').slice(0, 14)}`;
@@ -105,7 +116,7 @@ export function parseCoachLabOrders(raw: string | null | undefined): CoachLabOrd
       const markers = cleanMarkers(r.markers);
       if (!id || !athleteId || !markers.length || seen.has(id)) continue;
       seen.add(id);
-      const dueDate = typeof r.dueDate === 'string' && isIsoDate(r.dueDate) ? r.dueDate : '';
+      const dueDate = normalizeDueDate(r.dueDate);
       items.push({
         id,
         athleteId,
@@ -232,7 +243,7 @@ export function addCoachLabOrder(
   if (!markers.length) return { store, order: null, error: 'markers' };
   if (store.items.length >= COACH_LAB_ORDERS_MAX) return { store, order: null, error: 'limit' };
   const now = opts.now ?? new Date().toISOString();
-  const dueDate = typeof input.dueDate === 'string' && isIsoDate(input.dueDate) ? input.dueDate : '';
+  const dueDate = normalizeDueDate(input.dueDate);
   const order: CoachLabOrder = {
     id: opts.id ?? nextId(store.items, now),
     athleteId,
@@ -257,7 +268,7 @@ export function updateCoachLabOrder(
   const prev = store.items[idx];
   const markers = patch.markers === undefined ? prev.markers : cleanMarkers(patch.markers);
   if (!markers.length) return { store, order: null, error: 'markers' };
-  const dueDate = patch.dueDate === undefined ? prev.dueDate : isIsoDate(patch.dueDate) ? patch.dueDate : '';
+  const dueDate = patch.dueDate === undefined ? prev.dueDate : normalizeDueDate(patch.dueDate);
   const items = [...store.items];
   const order: CoachLabOrder = {
     ...prev,

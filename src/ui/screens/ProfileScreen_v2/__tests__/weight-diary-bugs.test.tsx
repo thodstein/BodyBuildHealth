@@ -265,6 +265,27 @@ describe('WeightDiary — честный commit и реальное удален
     expect(JSON.parse(localStorage.getItem('he_weight_log') || '[]')).toHaveLength(1);
   });
 
+  it('quota в модалке «Вес и замеры тела»: модалка остаётся открытой, черновик не сброшен', async () => {
+    localStorage.setItem('he_weight_log', JSON.stringify([{ date: '2026-09-01', weight: 80 }]));
+    const origSetItem = localStorage.setItem.bind(localStorage);
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'he_weight_log') throw new Error('QuotaExceededError');
+      origSetItem(key, value);
+    });
+    render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
+    await waitFor(() => expect(document.querySelector('td[data-label="Дата"]')?.textContent).toContain('2026-09-01'));
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Добавить' }));
+    expect(screen.getByRole('dialog', { name: 'Вес и замеры тела' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
+
+    await waitFor(() => expect(toasts.length).toBeGreaterThan(0));
+    expect(toasts[0].type).toBe('error');
+    expect(toasts[0].message).toMatch(/Не удалось сохранить/);
+    expect(screen.getByRole('dialog', { name: 'Вес и замеры тела' })).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem('he_weight_log') || '[]')).toHaveLength(1);
+  });
+
   it('«Очистить дневник»: подтверждение app-style (не window.confirm), очистка и тост', async () => {
     localStorage.setItem('he_weight_log', JSON.stringify([{ date: '2026-09-01', weight: 80 }]));
     render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
@@ -332,6 +353,70 @@ describe('WeightDiary — нативный селект времени суто�
     });
     expect(screen.queryByRole('button', { name: 'Сохранить' })).toBeNull();
     expect(document.querySelector('.wd-diary')).not.toBeNull();
+  });
+
+  it('лайтбокс фото: Escape, блокировка скролла, фокус на закрытии и возврат фокуса', async () => {
+    const date = '2026-09-01';
+    const photo = 'data:image/jpeg;base64,RRRR';
+    localStorage.setItem('he_weight_log', JSON.stringify([{ date, weight: 80 }]));
+    memoryStore.set(date, { photos: [photo], updatedAt: Date.now() });
+    render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
+    const opener = await screen.findByRole('button', { name: /Открыть фото за/ });
+    opener.focus();
+    fireEvent.click(opener);
+
+    const dialog = screen.getByRole('dialog', { name: 'Просмотр фото' });
+    const close = within(dialog).getByRole('button', { name: 'Закрыть просмотр фото' });
+    expect(document.activeElement).toBe(close);
+    expect(document.body.style.overflow).toBe('hidden');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Просмотр фото' })).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+    expect(document.activeElement).toBe(opener);
+  });
+});
+
+describe('WeightDiary — импорт CSV мержит по дате без потери данных', () => {
+  beforeEach(() => {
+    memoryStore.clear();
+    toasts.length = 0;
+  });
+
+  it('обновляет вес, сохраняет существующие поля/заметку и фото, добавляет новые даты', async () => {
+    const date = '2026-09-01';
+    const photo = 'data:image/jpeg;base64,CSV';
+    localStorage.setItem(
+      'he_weight_log',
+      JSON.stringify([{ date, weight: 80, bodyFat: 18, waistCm: 82, notes: 'утро' }]),
+    );
+    memoryStore.set(date, { photos: [photo], updatedAt: Date.now() });
+    render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
+    await waitFor(() => expect(document.querySelector('td[data-label="Дата"]')?.textContent).toContain(date));
+
+    const input = document.querySelector('input[type="file"][accept=".csv,text/csv"]') as HTMLInputElement;
+    expect(input).toBeTruthy();
+    const csv = 'date,weight,notes\n2026-09-01,79.5,\n2026-09-02,78.5,после\n';
+    const file = new File([csv], 'weight.csv', { type: 'text/csv' });
+    Object.defineProperty(file, 'text', { value: async () => csv });
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    fireEvent.change(input);
+
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('he_weight_log') || '[]')).toHaveLength(2));
+    const log = JSON.parse(localStorage.getItem('he_weight_log') || '[]') as any[];
+    expect(log.find((e) => e.date === date)).toMatchObject({
+      date,
+      weight: 79.5,
+      bodyFat: 18,
+      waistCm: 82,
+      notes: 'утро',
+    });
+    expect(log.find((e) => e.date === '2026-09-02')).toMatchObject({
+      date: '2026-09-02',
+      weight: 78.5,
+      notes: 'после',
+    });
+    expect(memoryStore.get(date)?.photos).toEqual([photo]);
   });
 });
 
@@ -498,6 +583,26 @@ describe('PhotoTimeline — lightbox по клику', () => {
     expect(close.style.minHeight).toBe('44px');
     expect(close.style.minWidth).toBe('44px');
     fireEvent.click(close);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('Escape и аппаратная «назад» закрывают просмотр, фон не скроллится', () => {
+    render(
+      <PhotoTimeline rows={[{ date: '2026-09-01', weight: 80, photos: ['data:image/png;base64,AAAA'] } as any]} />,
+    );
+    fireEvent.click(screen.getByText('2026-09-01'));
+    fireEvent.click(screen.getByAltText('Progress 2026-09-01 #1'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(document.body.style.overflow).toBe('hidden');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+
+    fireEvent.click(screen.getByAltText('Progress 2026-09-01 #1'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    act(() => {
+      expect(runBackInterceptors()).toBe(true);
+    });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

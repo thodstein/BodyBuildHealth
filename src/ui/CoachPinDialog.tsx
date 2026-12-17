@@ -11,14 +11,19 @@
  * ЧЕСТНАЯ ГРАНИЦА: диалог проверяет PIN и закрывается. Он не прячет данные,
  * которые уже открыты, и не заменяет шифрование базы.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { colors } from './screens/ProfileScreen_v2/ui';
 import { useAndroidBackHandler } from '../core/use-android-back';
 import { HOME_SPACE_ID } from '../core/data-space';
-import { readCoachLock, verifyCoachPin, type CoachLockSettings } from '../engines/coach/coach-lock.engine';
+import { readCoachLock, verifyCoachPinThrottled, type CoachLockSettings } from '../engines/coach/coach-lock.engine';
 import { authenticateWithBiometrics, isBiometricAvailable } from '../core/native-bridge';
 
 const ACCENT = '#22d3ee';
+
+const pinCooldownText = (remainingMs: number): string => {
+  const sec = Math.max(1, Math.ceil(remainingMs / 1000));
+  return `Слишком много неверных попыток. Повторите через ${sec} с.`;
+};
 
 /** Нужен ли PIN для входа в это пространство (сейчас, а не «когда включали»). */
 export function coachPinRequiredForSpace(targetSpaceId: string): boolean {
@@ -45,11 +50,67 @@ export function CoachPinDialog({ purpose, onConfirm, onCancel, settings }: Props
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [bioAvailable, setBioAvailable] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  // Снимок фокуса до открытия: autoFocus инпута случается в commit раньше эффектов.
+  const prevActiveRef = useRef<HTMLElement | null>(
+    typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null,
+  );
+  const cancelRef = useRef(onCancel);
+  cancelRef.current = onCancel;
 
   const actual = settings ?? readCoachLock(typeof localStorage !== 'undefined' ? localStorage : null);
 
   // Аппаратная «назад» в APK отменяет диалог PIN, а не уводит с экрана.
   useAndroidBackHandler(true, onCancel);
+
+  // Модальный диалог: глобальный Escape, focus trap по Tab и возврат фокуса.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const prevActive = prevActiveRef.current;
+    const focusables = (): HTMLElement[] => {
+      if (!dialog) return [];
+      return Array.from(
+        dialog.querySelectorAll<HTMLElement>('input, button, [href], [tabindex]:not([tabindex="-1"])'),
+      ).filter((el) => !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true');
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        cancelRef.current();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const items = focusables();
+      if (items.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      const inside = Boolean(active && dialog && dialog.contains(active));
+      if (e.shiftKey) {
+        if (!inside || active === first) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!inside || active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (prevActive && typeof prevActive.focus === 'function' && document.contains(prevActive)) {
+        try {
+          prevActive.focus();
+        } catch {
+          /* ignore */
+        }
+      }
+    };
+  }, []);
 
   React.useEffect(() => {
     if (!actual.biometry) return;
@@ -81,9 +142,18 @@ export function CoachPinDialog({ purpose, onConfirm, onCancel, settings }: Props
     setError(null);
     setBusy(true);
     try {
-      const ok = await verifyCoachPin(actual, pin);
-      if (!ok) {
-        setError('PIN не подошёл. Данные не открыты.');
+      const storage = typeof localStorage !== 'undefined' ? localStorage : null;
+      // Та же общая пауза после перебора, что и на экране входа: диалог не
+      // должен давать новые попытки в обход счётчика.
+      const res = await verifyCoachPinThrottled(storage, pin, Date.now(), actual);
+      if (!res.ok) {
+        setError(
+          res.throttled
+            ? pinCooldownText(res.remainingMs)
+            : res.remainingMs > 0
+              ? `PIN не подошёл. Данные не открыты. ${pinCooldownText(res.remainingMs)}`
+              : `PIN не подошёл. Данные не открыты. Осталось попыток: ${res.attemptsLeft}.`,
+        );
         return;
       }
       setPin('');
@@ -114,6 +184,7 @@ export function CoachPinDialog({ purpose, onConfirm, onCancel, settings }: Props
       }}
     >
       <div
+        ref={dialogRef}
         style={{
           width: '100%',
           maxWidth: 360,
@@ -141,7 +212,12 @@ export function CoachPinDialog({ purpose, onConfirm, onCancel, settings }: Props
           onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
           onKeyDown={(e) => {
             if (e.key === 'Enter') void submit();
-            if (e.key === 'Escape') onCancel();
+          }}
+          onFocus={(e) => {
+            e.currentTarget.style.boxShadow = '0 0 0 2px rgba(34,211,238,0.55)';
+          }}
+          onBlur={(e) => {
+            e.currentTarget.style.boxShadow = 'none';
           }}
           style={{
             width: '100%',

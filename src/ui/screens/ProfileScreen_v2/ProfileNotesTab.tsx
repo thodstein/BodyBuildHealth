@@ -56,6 +56,7 @@ import {
   filterCoachNotes,
   isCoachNoteDeleted,
   mergeCoachNotesImport,
+  nextCoachNoteId,
   noteAttachmentIds,
   noteAttachments,
   noteChecklistProgress,
@@ -65,6 +66,7 @@ import {
   purgeCoachNote,
   purgeCoachTrash,
   readCoachNotesResult,
+  rebaseCoachNotes,
   restoreCoachNote,
   restoreCoachNotes,
   toggleCoachNotePin,
@@ -206,6 +208,35 @@ const EMPTY_EDITOR: EditorState = {
   attachments: [],
 };
 
+/**
+ * Снимок сохраняемых полей заметки на момент открытия редактора. `commitSave`
+ * сравнивает с ним черновик и отдаёт в движок только локально изменённые поля:
+ * чужие правки (другая вкладка/синк) — текст, закрепление и т.п. — не затираются.
+ */
+interface EditorBase {
+  title: string;
+  body: string;
+  athleteId: string | null;
+  pinned: boolean;
+  dueAt: string | null;
+  priority: CoachNotePriority;
+  checklist: CoachNoteChecklistItem[];
+  attachments: CoachNoteAttachment[];
+  tags: string[];
+}
+
+const editorBaseOf = (n: CoachNote): EditorBase => ({
+  title: n.title,
+  body: n.body,
+  athleteId: n.athleteId ?? null,
+  pinned: n.pinned === true,
+  dueAt: n.dueAt ?? null,
+  priority: n.priority ?? 'normal',
+  checklist: (n.checklist ?? []).map((c) => ({ ...c })),
+  attachments: noteAttachments(n),
+  tags: noteTags(n),
+});
+
 const inputStyle: React.CSSProperties = {
   width: '100%',
   minHeight: 44,
@@ -277,13 +308,73 @@ const BODY_PREVIEW_CHARS = 320;
 /** Длинный чек-лист в списке показываем первыми пунктами, остальное — по кнопке. */
 const CHECKLIST_PREVIEW_COUNT = 6;
 
+/** Быстрые фильтры списка заметок (срок/приоритет/закрепление). */
+type QuickFilter = 'all' | 'overdue' | 'today' | 'week' | 'high' | 'pinned';
+
+const QUICK_FILTERS: ReadonlyArray<readonly [QuickFilter, string]> = [
+  ['all', 'Все'],
+  ['overdue', 'Просрочено'],
+  ['today', 'Сегодня'],
+  ['week', 'Неделя'],
+  ['high', 'Высокий приоритет'],
+  ['pinned', 'Закреплённые'],
+];
+
+/** Шаблоны новой заметки: заполняют пустые поля, пользователь дописывает своё. */
+interface NoteTemplate {
+  key: string;
+  label: string;
+  title: string;
+  tags: string;
+  checklist: string[];
+  priority: CoachNotePriority;
+}
+
+const NOTE_TEMPLATES: readonly NoteTemplate[] = [
+  {
+    key: 'workout',
+    label: 'Тренировка',
+    title: 'Тренировка',
+    tags: 'тренировка',
+    checklist: ['Разминка 10 минут', 'Основная работа', 'Заминка и растяжка'],
+    priority: 'normal',
+  },
+  {
+    key: 'nutrition',
+    label: 'Питание',
+    title: 'Питание',
+    tags: 'питание',
+    checklist: ['План на день', 'Вода', 'Витамины и БАДы'],
+    priority: 'normal',
+  },
+  {
+    key: 'labs',
+    label: 'Анализы/врач',
+    title: 'Анализы и врач',
+    tags: 'здоровье',
+    checklist: ['Сдать анализы', 'Записаться к врачу', 'Обсудить результаты'],
+    priority: 'high',
+  },
+  {
+    key: 'idea',
+    label: 'Идея',
+    title: 'Идея',
+    tags: 'идея',
+    checklist: [],
+    priority: 'normal',
+  },
+];
+
+const templateChecklist = (lines: readonly string[]): CoachNoteChecklistItem[] =>
+  lines.map((text, i) => ({ id: `c_${i + 1}`, text, done: false }));
+
 /** Выбранная сортировка запоминается на устройстве — как в списках TickTick. */
 const COACH_NOTES_SORT_KEY = 'he_coach_notes_sort';
 
 const readStoredSort = (): CoachNoteSort => {
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(COACH_NOTES_SORT_KEY) : null;
-    return raw === 'created' || raw === 'title' ? raw : 'updated';
+    return raw === 'created' || raw === 'title' || raw === 'due' || raw === 'priority' ? raw : 'updated';
   } catch {
     return 'updated';
   }
@@ -497,7 +588,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     if (!initialAthleteId) return 'all';
     return athletes.some((a) => a.id === initialAthleteId) ? initialAthleteId : 'all';
   });
-  // Список атлетов мог измениться, пока экран заметок открыт/в фоне.
+  // Список атлетов и заметки могли измениться, пока экран заметок открыт/в фоне
+  // (другая вкладка, синхронизация). Перечитываем стор без затирания черновика
+  // редактора: он живёт отдельно, а при сохранении rebase-логика сольёт правки.
   useEffect(() => {
     const refresh = () => {
       const next = readCoachState(ls()).athletes;
@@ -506,6 +599,16 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
         if (cur === 'all' || cur === 'none') return cur;
         return next.some((a) => a.id === cur) ? cur : 'all';
       });
+      try {
+        const read = readCoachNotesResult(ls());
+        if (read.damaged) return;
+        if (JSON.stringify(read.store.items) !== JSON.stringify(storeRef.current.items)) {
+          storeRef.current = read.store;
+          setStore(read.store);
+        }
+      } catch {
+        /* хранилище недоступно — оставляем текущее состояние */
+      }
     };
     const onVisible = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') refresh();
@@ -520,10 +623,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     };
   }, []);
   const [editor, setEditor] = useState<EditorState | null>(null);
+  /** Поля заметки на момент открытия редактора — база для частичного патча. */
+  const editorBaseRef = useRef<EditorBase | null>(null);
   /** Активные заметки или корзина — как два списка TickTick. */
   const [viewMode, setViewMode] = useState<'active' | 'trash'>('active');
   /** Выбранный тег; 'all' — без фильтра. */
   const [tagFilter, setTagFilter] = useState<string>('all');
+  /** Быстрый фильтр по сроку/приоритету/закреплению (только для активных заметок). */
+  const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
   const [sortBy, setSortBy] = useState<CoachNoteSort>(readStoredSort);
   const [error, setError] = useState<string | null>(null);
   const [voiceError, setVoiceError] = useState<string | null>(null);
@@ -566,7 +673,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
   // висело бы над чужой (или уже скрытой) строкой.
   useEffect(() => {
     setDueMenuFor(null);
-  }, [viewMode, selectMode, query, athleteFilter, tagFilter, sortBy]);
+  }, [viewMode, selectMode, query, athleteFilter, tagFilter, quickFilter, sortBy]);
   /** Сколько занимают файлы заметок — по нему видно, что квота не бесконечна. */
   const [mediaTotal, setMediaTotal] = useState(0);
   /** Второй тап по «удалить все вложения» — подтверждение (как у заметки). */
@@ -577,6 +684,15 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
   /** Тик перезагрузки медиа после копирования байтов (кэш уже сброшен). */
   const [mediaReload, setMediaReload] = useState(0);
   const [viewer, setViewer] = useState<ViewerState | null>(null);
+  /** Элемент, с которого открыли просмотр: после закрытия возвращаем фокус. */
+  const viewerTriggerRef = useRef<HTMLElement | null>(null);
+  const viewerDialogRef = useRef<HTMLDivElement | null>(null);
+  const viewerCloseRef = useRef<HTMLButtonElement | null>(null);
+  const openViewer = (next: ViewerState) => {
+    const active = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    viewerTriggerRef.current = active && active !== document.body ? active : null;
+    setViewer(next);
+  };
 
   /* ── Запись голоса ───────────────────────────────────────────────── */
   const [recording, setRecording] = useState(false);
@@ -707,16 +823,29 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
   const draftPreview = (a: DraftAttachment): string => a.previewUrl || (a.pending ? '' : (media[a.id]?.src ?? ''));
 
   const apply = (next: CoachNotesStore): boolean => {
+    // Другая вкладка/синк могли изменить стор, пока мы не смотрели: перед
+    // записью накатываем локальное действие на актуальные данные, чтобы не
+    // потерять чужие добавления/правки (rebase не мутирует входы).
+    const base = storeRef.current;
+    let toWrite = next;
+    try {
+      const latest = readCoachNotesResult(ls());
+      if (!latest.damaged && JSON.stringify(latest.store.items) !== JSON.stringify(base.items)) {
+        toWrite = rebaseCoachNotes(base, next, latest.store);
+      }
+    } catch {
+      /* не удалось перечитать — пишем как есть */
+    }
     // Копию повреждённого значения движок откладывает сам — при любой записи.
-    if (!writeCoachNotesChecked(ls(), next)) {
+    if (!writeCoachNotesChecked(ls(), toWrite)) {
       setError(QUOTA_FAIL);
       // Действия из списка (закрепить/в корзину) не показывают блок ошибки редактора —
       // поэтому то же сообщение уходит в общий статус.
       setNotice(QUOTA_FAIL);
       return false;
     }
-    storeRef.current = next;
-    setStore(next);
+    storeRef.current = toWrite;
+    setStore(toWrite);
     // Прошлые отказы больше не актуальны: запись состоялась.
     setError((prev) => (prev === QUOTA_FAIL ? null : prev));
     setNotice((prev) => (prev === QUOTA_FAIL || prev === DAMAGED_NOTICE ? null : prev));
@@ -905,8 +1034,19 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
         tag: tagFilter === 'all' ? null : tagFilter,
         deleted: viewMode === 'trash',
         sort: sortBy,
+        ...(quickFilter === 'overdue'
+          ? { due: 'overdue' as const }
+          : quickFilter === 'today'
+            ? { due: 'today' as const }
+            : quickFilter === 'week'
+              ? { due: 'week' as const }
+              : quickFilter === 'high'
+                ? { priority: 'high' as const }
+                : quickFilter === 'pinned'
+                  ? { pinned: true }
+                  : {}),
       }),
-    [store, query, athleteFilter, tagFilter, viewMode, sortBy],
+    [store, query, athleteFilter, tagFilter, viewMode, sortBy, quickFilter],
   );
   /** Сколько заметок в текущем списке (живые или корзина) — база для «показано X из Y». */
   const viewTotal = viewMode === 'trash' ? trashCount : liveCount;
@@ -1021,16 +1161,65 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     setConfirmPurgeId(null);
     setConfirmPurgeTrash(false);
     setConfirmClearMedia(false);
-  }, [query, athleteFilter, tagFilter, viewMode]);
+  }, [query, athleteFilter, tagFilter, quickFilter, viewMode]);
 
-  /* ── Esc закрывает просмотр фото (клавиатура/desktop) ─────────────── */
+  /* ── Просмотр вложения: dialog-семантика, focus trap, scroll-lock ── */
   useEffect(() => {
     if (!viewer) return;
+    const dialog = viewerDialogRef.current;
+    const focusables = (): HTMLElement[] => {
+      if (!dialog) return [];
+      return Array.from(dialog.querySelectorAll<HTMLElement>('button, [href], [tabindex]:not([tabindex="-1"])')).filter(
+        (el) => !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true',
+      );
+    };
+    try {
+      viewerCloseRef.current?.focus();
+    } catch {
+      /* ignore */
+    }
+    const prevOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
+    if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setViewer(null);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setViewer(null);
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const items = focusables();
+      if (items.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      const inside = Boolean(active && dialog && dialog.contains(active));
+      if (e.shiftKey) {
+        if (!inside || active === first) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!inside || active === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (typeof document !== 'undefined') document.body.style.overflow = prevOverflow;
+      const trigger = viewerTriggerRef.current;
+      viewerTriggerRef.current = null;
+      if (trigger && typeof trigger.focus === 'function' && document.contains(trigger)) {
+        try {
+          trigger.focus();
+        } catch {
+          /* ignore */
+        }
+      }
+    };
   }, [viewer]);
 
   /* ── Уборка сирот, постоянное хранилище, нативные возможности ─────── */
@@ -1086,6 +1275,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
   );
 
   const openNew = () => {
+    editorBaseRef.current = null;
     setEditor({ ...EMPTY_EDITOR, attachments: [] });
     setEditorAthleteOpen(false);
     // Подтверждение удаления, «взведённое» на другой заметке, не должно
@@ -1093,6 +1283,24 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     setConfirmDeleteId(null);
     setError(null);
     setVoiceError(null);
+  };
+
+  /** Пустая новая заметка: только для неё показываем шаблоны. */
+  const editorIsBlank = (s: EditorState): boolean =>
+    !s.id && !s.title.trim() && !s.body.trim() && s.checklist.length === 0 && s.attachments.length === 0;
+
+  /** Шаблон заполняет только пустые поля: уже набранное не затирается. */
+  const applyTemplate = (tpl: NoteTemplate) => {
+    setEditor((s) => {
+      if (!s || s.id) return s;
+      return {
+        ...s,
+        title: s.title.trim() ? s.title : tpl.title,
+        tagsText: s.tagsText.trim() ? s.tagsText : tpl.tags,
+        checklist: s.checklist.length > 0 ? s.checklist : templateChecklist(tpl.checklist),
+        priority: tpl.priority === 'high' ? 'high' : s.priority,
+      };
+    });
   };
 
   const openEdit = (n: CoachNote) => {
@@ -1117,6 +1325,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
       checklist: (n.checklist ?? []).map((c) => ({ ...c })),
       attachments,
     });
+    editorBaseRef.current = editorBaseOf(n);
     setEditorAthleteOpen(false);
     setError(null);
     setVoiceError(null);
@@ -1124,6 +1333,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
   };
 
   const closeEditor = () => {
+    editorBaseRef.current = null;
     if (editor) {
       for (const a of editor.attachments) {
         if (a.pending) revokeBlobUrl(a.previewUrl);
@@ -1559,7 +1769,26 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     };
     const current = storeRef.current;
     if (draft.id) {
-      const next = updateCoachNote(current, draft.id, payload);
+      // Только локально изменённые поля: если пока редактор открыт, другая
+      // вкладка/синк поменяли текст или закрепление, они сохранятся. Без
+      // снимка базы (или без изменений) — прежний полный payload.
+      const base = editorBaseRef.current;
+      let patch: Parameters<typeof updateCoachNote>[2] | null = null;
+      if (base) {
+        const changed: Parameters<typeof updateCoachNote>[2] = {};
+        const differs = (a: unknown, b: unknown): boolean => JSON.stringify(a) !== JSON.stringify(b);
+        if (payload.title !== base.title) changed.title = payload.title;
+        if (payload.body !== base.body) changed.body = payload.body;
+        if (payload.athleteId !== base.athleteId) changed.athleteId = payload.athleteId;
+        if (payload.pinned !== base.pinned) changed.pinned = payload.pinned;
+        if (payload.dueAt !== base.dueAt) changed.dueAt = payload.dueAt;
+        if (payload.priority !== base.priority) changed.priority = payload.priority;
+        if (differs(payload.checklist, base.checklist)) changed.checklist = payload.checklist;
+        if (differs(payload.attachments, base.attachments)) changed.attachments = payload.attachments;
+        if (differs(payload.tags, base.tags)) changed.tags = payload.tags;
+        if (Object.keys(changed).length > 0) patch = changed;
+      }
+      const next = updateCoachNote(current, draft.id, patch ?? payload);
       if (next === current) {
         setError('Пустая заметка не сохраняется — заполните заголовок, текст или приложите фото/аудио.');
         return false;
@@ -1579,6 +1808,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
       }
       if (!apply(res.store)) return false;
     }
+    editorBaseRef.current = null;
     setEditor(null);
     setEditorAthleteOpen(false);
     setError(null);
@@ -1605,7 +1835,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
   const save = () => {
     if (!editor || savingRef.current) return;
     const draft = editor;
-    const noteId = draft.id ?? `n_${Date.now().toString(36)}_${storeRef.current.items.length + 1}`;
+    // id выдаёт движок: он учитывает занятые id, поэтому совпадение (после
+    // удаления заметки или правки из другой вкладки) не повредит стор.
+    const noteId = draft.id ?? nextCoachNoteId(storeRef.current);
     const attachments = strippedAttachments(draft);
     const pending = draft.attachments.filter((a) => a.pending && (a.blob || a.bytes));
 
@@ -1941,7 +2173,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
 
   // Поиск/фильтр — «честные»: видно, сколько скрыто, и есть чем вернуть всё.
   const queryText = query.trim();
-  const filtersActive = queryText.length > 0 || athleteFilter !== 'all' || tagFilter !== 'all';
+  const filtersActive = queryText.length > 0 || athleteFilter !== 'all' || tagFilter !== 'all' || quickFilter !== 'all';
   // Пустые строки чек-листа не сохраняются, поэтому лимит считаем по заполненным:
   // иначе кнопка «+ Пункт» запрещала бы добавление из-за черновиков.
   const checklistUsed = editor ? editor.checklist.filter((c) => c.text.trim().length > 0).length : 0;
@@ -1954,6 +2186,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     setQuery('');
     setAthleteFilter('all');
     setTagFilter('all');
+    setQuickFilter('all');
     setFilterOpen(false);
   };
   const athleteFilterLabel =
@@ -1971,6 +2204,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
       return `Ничего не найдено по запросу «${queryText}». Поиск идёт по заголовку, тексту, пунктам чек-листа и тегам.`;
     }
     if (tagFilter !== 'all') return `Заметок с тегом «${tagFilter}» нет.`;
+    if (quickFilter === 'overdue') return 'Просроченных заметок нет.';
+    if (quickFilter === 'today') return 'Заметок со сроком на сегодня нет.';
+    if (quickFilter === 'week') return 'Заметок со сроком на ближайшую неделю нет.';
+    if (quickFilter === 'high') return 'Заметок с высоким приоритетом нет.';
+    if (quickFilter === 'pinned') return 'Закреплённых заметок нет.';
     if (liveCount === 0 && trashCount > 0) {
       return 'Все заметки сейчас в корзине — откройте «Корзина» и восстановите нужные.';
     }
@@ -2196,9 +2434,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
           <button
             type="button"
             onClick={() => {
-              // Теги живых заметок в корзине не фильтруют — иначе список
-              // выглядел бы пустым без видимой причины.
+              // Теги и быстрые фильтры живых заметок в корзине не фильтруют —
+              // иначе список выглядел бы пустым без видимой причины.
               setTagFilter('all');
+              setQuickFilter('all');
               setViewMode('trash');
               setSelected([]);
               setBatchPurge(false);
@@ -2221,6 +2460,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                 ['updated', 'Изменённые', 'Сначала изменённые'],
                 ['created', 'Новые', 'Сначала новые'],
                 ['title', 'А–Я', 'По заголовку (А–Я)'],
+                ['due', 'По сроку', 'Сначала по сроку'],
+                ['priority', 'Приоритет', 'Сначала по приоритету'],
               ] as const
             ).map(([value, short, full]) => {
               const active = sortBy === value;
@@ -2427,6 +2668,41 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
             </div>
           )}
         </div>
+        {viewMode === 'active' && (
+          <div
+            role="group"
+            aria-label="Быстрые фильтры заметок"
+            data-notes="quick-filters"
+            style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}
+          >
+            {QUICK_FILTERS.map(([value, label]) => {
+              const active = quickFilter === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  data-notes="quick-filter"
+                  data-filter={value}
+                  aria-pressed={active}
+                  onClick={() => setQuickFilter(active && value !== 'all' ? 'all' : value)}
+                  style={{
+                    minHeight: 44,
+                    padding: '4px 12px',
+                    borderRadius: 999,
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    border: `1px solid ${active ? withAlpha(AMBER, '88') : 'rgba(255,255,255,0.14)'}`,
+                    background: active ? withAlpha(AMBER, '26') : 'rgba(255,255,255,0.05)',
+                    color: active ? AMBER : 'rgba(255,255,255,0.82)',
+                  }}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {tagSummary.length > 0 && viewMode === 'active' && (
           <div
             data-notes="tag-list"
@@ -2553,6 +2829,28 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
           <div style={{ fontSize: 12, fontWeight: 800, color: colors.textMuted, marginBottom: 10 }}>
             {editor.id ? 'Правка заметки' : 'Новая заметка'}
           </div>
+          {editorIsBlank(editor) && (
+            <div
+              data-notes="templates"
+              role="group"
+              aria-label="Шаблоны заметки"
+              style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}
+            >
+              <span style={{ fontSize: 11, color: colors.textSubtle }}>Шаблон:</span>
+              {NOTE_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.key}
+                  type="button"
+                  data-notes="template"
+                  data-template={tpl.key}
+                  onClick={() => applyTemplate(tpl)}
+                  style={{ ...btn('ghost'), minHeight: 44, padding: '4px 12px', fontSize: 11.5 }}
+                >
+                  {tpl.label}
+                </button>
+              ))}
+            </div>
+          )}
           <label
             style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: colors.textMuted, marginBottom: 5 }}
             htmlFor="note-title"
@@ -3485,7 +3783,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                                     data-notes="photo"
                                     aria-label={a.name ? `Открыть фото: ${a.name}` : 'Открыть фото заметки'}
                                     onClick={() =>
-                                      setViewer({ attachmentId: a.id, url: view.src as string, kind: 'photo' })
+                                      openViewer({ attachmentId: a.id, url: view.src as string, kind: 'photo' })
                                     }
                                     style={{
                                       padding: 0,
@@ -3902,14 +4200,18 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
 
       {viewer && (
         <div
+          ref={viewerDialogRef}
           data-notes="viewer"
           role="dialog"
+          aria-modal="true"
           aria-label="Просмотр вложения"
           onClick={() => setViewer(null)}
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 60,
+            // Выше нижней навигации (100), FAB (1200) и оверлеев поиска (2400):
+            // полноэкранный просмотр вложения — верхний слой вкладки.
+            zIndex: 3000,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -3923,6 +4225,33 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
             alt="Вложение заметки"
             style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 12, objectFit: 'contain' }}
           />
+          <button
+            ref={viewerCloseRef}
+            type="button"
+            data-notes="viewer-close"
+            aria-label="Закрыть просмотр"
+            onClick={(e) => {
+              e.stopPropagation();
+              setViewer(null);
+            }}
+            style={{
+              position: 'absolute',
+              top: 16,
+              right: 16,
+              minWidth: 44,
+              minHeight: 44,
+              padding: '10px 14px',
+              borderRadius: 12,
+              border: '1px solid rgba(255,255,255,0.2)',
+              background: 'rgba(0,0,0,0.6)',
+              color: '#fff',
+              fontSize: 14,
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            ✕
+          </button>
           <button
             type="button"
             data-notes="viewer-share"

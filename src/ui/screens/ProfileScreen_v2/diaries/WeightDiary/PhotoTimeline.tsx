@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { WeightEntry } from '../../../../../engines/profile-store';
 import { ruCount, RU_ENTRIES } from '../../../../../engines/ru-plural';
+import { useAndroidBackHandler } from '../../../../../core/use-android-back';
 import { c, glassCard, glassTile, metricLabel, metricValue, flexBetween, glowRing, FONT } from './design';
 
 interface PhotoTimelineProps {
@@ -18,6 +19,25 @@ interface PhotoEntry {
 export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ rows }) => {
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
   const [lightbox, setLightbox] = useState<{ src: string; date: string } | null>(null);
+
+  // Лайтбокс: Escape и аппаратная «назад» закрывают просмотр, фон не скроллится.
+  useAndroidBackHandler(!!lightbox, () => setLightbox(null));
+  useEffect(() => {
+    if (!lightbox) return;
+    const prevOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
+    if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setLightbox(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (typeof document !== 'undefined') document.body.style.overflow = prevOverflow;
+    };
+  }, [lightbox]);
 
   const photoEntries = useMemo<PhotoEntry[]>(() => {
     return rows

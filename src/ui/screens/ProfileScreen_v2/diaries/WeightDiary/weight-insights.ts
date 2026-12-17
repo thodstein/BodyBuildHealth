@@ -3,16 +3,17 @@
  * Без React, без UI, без localStorage. Покрыты тестами.
  */
 
+import { isIsoDate, localIsoDate, shiftIsoDate } from '../../../../../core/local-date';
+
 export type RangeKey = 'all' | '7' | '30' | '90';
 
-/** Фильтр записей по диапазону дней (для графика и статистик). */
+/** Фильтр записей по диапазону дней (для графика и статистик). Границы — локальный календарь. */
 export function rowsInRange<T extends { date: string }>(rows: T[], range: RangeKey): T[] {
   if (range === 'all' || rows.length === 0) return rows;
-  const cutoff = Date.now() - Number(range) * 86400000;
-  return rows.filter(r => {
-    const d = Date.parse(r.date);
-    if (Number.isNaN(d)) return true;
-    return d >= cutoff;
+  const cutoffIso = shiftIsoDate(localIsoDate(), -(Number(range) - 1));
+  return rows.filter((r) => {
+    if (!isIsoDate(r.date)) return true;
+    return r.date >= cutoffIso;
   });
 }
 
@@ -42,9 +43,7 @@ export interface TimeOfDayInsight {
 }
 
 /** Средний вес по времени суток (утро/вечер). */
-export function timeOfDayBreakdown(
-  rows: { timeOfDay?: 'morning' | 'evening'; weight: number }[],
-): TimeOfDayInsight {
+export function timeOfDayBreakdown(rows: { timeOfDay?: 'morning' | 'evening'; weight: number }[]): TimeOfDayInsight {
   const morning: number[] = [];
   const evening: number[] = [];
   for (const r of rows) {
@@ -52,8 +51,7 @@ export function timeOfDayBreakdown(
     if (r.timeOfDay === 'morning') morning.push(r.weight);
     else if (r.timeOfDay === 'evening') evening.push(r.weight);
   }
-  const avg = (arr: number[]): number | null =>
-    arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : null;
+  const avg = (arr: number[]): number | null => (arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : null);
   const m = avg(morning);
   const e = avg(evening);
   return {
@@ -81,12 +79,7 @@ export interface GoalProgressResult {
  * Прогресс к цели. Безопасно при goal === start (возвращает pct: null,
  * а не Infinity), обрезает pct до ±200.
  */
-export function goalProgressSafe(
-  start: number,
-  cur: number,
-  goal: number,
-  tolerance = 0.5,
-): GoalProgressResult | null {
+export function goalProgressSafe(start: number, cur: number, goal: number, tolerance = 0.5): GoalProgressResult | null {
   if (!Number.isFinite(start) || !Number.isFinite(cur) || !Number.isFinite(goal) || goal <= 0) return null;
   const done = Math.abs(cur - goal) < tolerance;
   if (Math.abs(goal - start) < 0.01) {
@@ -113,10 +106,5 @@ export function preferMorning<T extends { timeOfDay?: 'morning' | 'evening' }>(r
   return morning.length >= 3 && morning.length >= rows.length * 0.6 ? morning : rows;
 }
 
-/** RFC 4180 escape для CSV: поле с разделителем/кавычками/переносами оборачивается в кавычки.
- *  Защита от формульной инъекции (Excel): префикс «'» для полей, начинающихся с = + - @. */
-export function csvEscape(value: unknown): string {
-  const s = value === undefined || value === null ? '' : String(value);
-  const guarded = /^[=+\-@]/.test(s) ? `'${s}` : s;
-  return /[",\n\r]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
-}
+/** RFC 4180 escape + защита от формульной инъекции — общий слой diary-csv (реэкспорт). */
+export { csvEscape } from '../../diary-csv';

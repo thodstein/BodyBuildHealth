@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   getWeightLog,
   saveWeightLog,
+  saveWeightLogSync,
   getWeightLogArchived,
   migrateWeightLogLegacy,
   getMeasurementsLog,
@@ -236,6 +237,32 @@ describe('migrateWeightLogLegacy — слияние без потерь', () => 
     await migrateWeightLogLegacy();
     expect(getWeightLog()[0].weight).toBe(90);
   });
+
+  it('quota-сбой saveWeightLog не удаляет legacy-ключи, миграция повторится', async () => {
+    const measRaw = JSON.stringify([{ date: '2026-01-01', weightKg: 81, waistCm: 80 }]);
+    const compRaw = JSON.stringify([{ date: '2026-01-02', weightKg: 82, bodyFatPercent: 15 }]);
+    localStorage.setItem('he_measurements', measRaw);
+    localStorage.setItem('he_body_comp', compRaw);
+    const origSetItem = localStorage.setItem.bind(localStorage);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === KEY) throw new Error('QuotaExceededError');
+      origSetItem(key, value);
+    });
+    try {
+      await migrateWeightLogLegacy();
+      expect(localStorage.getItem('he_measurements')).toBe(measRaw);
+      expect(localStorage.getItem('he_body_comp')).toBe(compRaw);
+      expect(localStorage.getItem(MIGRATED)).toBeNull();
+      expect(getWeightLog()).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
+    await migrateWeightLogLegacy();
+    expect(getWeightLog()).toHaveLength(2);
+    expect(localStorage.getItem('he_measurements')).toBeNull();
+    expect(localStorage.getItem('he_body_comp')).toBeNull();
+    expect(localStorage.getItem(MIGRATED)).toBe('1');
+  });
 });
 
 describe('saveWeightLog — квота не теряет фото', () => {
@@ -266,6 +293,88 @@ describe('saveWeightLog — квота не теряет фото', () => {
     await saveWeightLog([{ date: '2026-01-01', weight: 81 }]);
     expect(memoryStore.has('2020-01-01')).toBe(false);
     expect(getWeightLog()).toHaveLength(1);
+  });
+});
+
+describe('saveWeightLog — архив без фото и атомарность', () => {
+  it('quota-ошибка записи архива: saveWeightLog отклоняется, основной лог не усечён', async () => {
+    const entries: WeightEntry[] = [];
+    for (let i = 0; i < 370; i++) entries.push({ date: daysAgo(i), weight: 80 + i * 0.01 });
+    const existingRaw = JSON.stringify([...entries].sort((a, b) => a.date.localeCompare(b.date)));
+    localStorage.setItem(KEY, existingRaw);
+    const photo = 'data:image/jpeg;base64,OLD';
+    memoryStore.set(entries[0].date, { photos: [photo], updatedAt: Date.now() });
+    const origSetItem = localStorage.setItem.bind(localStorage);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === ARCHIVE) throw new Error('QuotaExceededError');
+      origSetItem(key, value);
+    });
+    try {
+      await expect(saveWeightLog(entries)).rejects.toThrow();
+      expect(localStorage.getItem(KEY)).toBe(existingRaw);
+      expect(JSON.parse(localStorage.getItem(KEY) || '[]')).toHaveLength(370);
+      expect(localStorage.getItem(ARCHIVE)).toBeNull();
+      expect(memoryStore.get(entries[0].date)?.photos).toEqual([photo]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('quota-ошибка архива в saveWeightLogSync: бросает, основной лог не усечён', () => {
+    const entries: WeightEntry[] = [];
+    for (let i = 0; i < 370; i++) entries.push({ date: daysAgo(i), weight: 80 + i * 0.01 });
+    const existingRaw = JSON.stringify([...entries].sort((a, b) => a.date.localeCompare(b.date)));
+    localStorage.setItem(KEY, existingRaw);
+    const origSetItem = localStorage.setItem.bind(localStorage);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === ARCHIVE) throw new Error('QuotaExceededError');
+      origSetItem(key, value);
+    });
+    try {
+      expect(() => saveWeightLogSync(entries)).toThrow();
+      expect(localStorage.getItem(KEY)).toBe(existingRaw);
+      expect(JSON.parse(localStorage.getItem(KEY) || '[]')).toHaveLength(370);
+      expect(localStorage.getItem(ARCHIVE)).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('архив не содержит base64-фото, а фото ушедших в архив дат сохраняются в IndexedDB', async () => {
+    const entries: WeightEntry[] = [];
+    for (let i = 0; i < 370; i++) entries.push({ date: daysAgo(i), weight: 80 });
+    const archivedDate = entries[369].date; // самая старая запись → overflow в архив
+    const liveDate = entries[0].date;
+    const photoArchived = 'data:image/jpeg;base64,ARCHIVED';
+    const photoLive = 'data:image/jpeg;base64,LIVE';
+    entries[369].photos = [photoArchived];
+    entries[0].photos = [photoLive];
+
+    await saveWeightLog(entries);
+
+    expect(JSON.parse(localStorage.getItem(KEY) || '[]')).toHaveLength(365);
+    expect(localStorage.getItem(KEY)).not.toContain('data:image');
+    const archiveRaw = localStorage.getItem(ARCHIVE) || '[]';
+    expect(archiveRaw).not.toContain('data:image');
+    const archive = JSON.parse(archiveRaw) as WeightEntry[];
+    expect(archive).toHaveLength(5);
+    expect(archive.every((e) => e.photos === undefined)).toBe(true);
+    expect(getWeightLogArchived().some((e) => e.date === archivedDate)).toBe(true);
+    expect(memoryStore.get(archivedDate)?.photos).toEqual([photoArchived]);
+    expect(memoryStore.get(liveDate)?.photos).toEqual([photoLive]);
+  });
+
+  it('cleanup сохраняет фото дат из существующего архива и удаляет только осиротевшие', async () => {
+    const archivedPhoto = 'data:image/jpeg;base64,KEEP';
+    const orphanPhoto = 'data:image/jpeg;base64,ORPHAN';
+    localStorage.setItem(ARCHIVE, JSON.stringify([{ date: '2020-01-01', weight: 70 }]));
+    memoryStore.set('2020-01-01', { photos: [archivedPhoto], updatedAt: Date.now() });
+    memoryStore.set('2019-01-01', { photos: [orphanPhoto], updatedAt: Date.now() });
+
+    await saveWeightLog([{ date: '2026-01-01', weight: 81 }]);
+
+    expect(memoryStore.get('2020-01-01')?.photos).toEqual([archivedPhoto]);
+    expect(memoryStore.has('2019-01-01')).toBe(false);
   });
 });
 

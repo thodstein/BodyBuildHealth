@@ -52,6 +52,7 @@ import {
   normalizeNoteReminderTime,
   normalizeQuietTime,
   planDueNotifications,
+  queueDueNotificationSync,
   requestNotifyPermission,
   saveFeatureNotifyPrefs,
   sendTestNotification,
@@ -72,6 +73,52 @@ function futureDate(daysAhead = 2): string {
   const d = new Date();
   d.setDate(d.getDate() + daysAhead);
   return localIsoDate(d);
+}
+
+function coachReminderRange(): number[] {
+  return Array.from({ length: 50 }, (_, i) => 730_000 + i);
+}
+
+function writeCoachRemindersEnabled(enabled = true): void {
+  localStorage.setItem(
+    'he_coach_reminders',
+    JSON.stringify({
+      version: 1,
+      enabled,
+      enabledAt: enabled ? '2026-12-01T10:00:00.000Z' : null,
+    }),
+  );
+}
+
+function writePlannerTasks(
+  items: Array<{
+    id: string;
+    title: string;
+    date: string;
+    time?: string | null;
+    reminder?: string | null;
+    done?: boolean;
+  }>,
+): void {
+  const iso = new Date().toISOString();
+  localStorage.setItem(
+    'he_coach_planner',
+    JSON.stringify({
+      version: 1,
+      items: items.map((t) => ({
+        id: t.id,
+        title: t.title,
+        date: t.date,
+        time: t.time ?? null,
+        ...(t.reminder ? { reminder: t.reminder } : {}),
+        athleteId: null,
+        done: t.done === true,
+        note: '',
+        createdAt: iso,
+        updatedAt: iso,
+      })),
+    }),
+  );
 }
 
 function stubNotification(permission: string, requestResult?: () => Promise<string>) {
@@ -471,47 +518,319 @@ describe('syncDueNotifications', () => {
     expect(localStorage.getItem(NOTIFY_DUE_IDS_KEY)).toBe('[]');
   });
 
-  it('оба канала включены: задачи ведёт тренер (730000+), core ставит только заметки и снимает старые 690000-задачи', async () => {
+  it('оба канала включены: заметки в 690000+, задачи ведёт канал тренера (730000+) без дублей', async () => {
     setMaster(true);
     h.native = true;
     saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: true });
-    localStorage.setItem(
-      'he_coach_reminders',
-      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-12-01T10:00:00.000Z' }),
-    );
+    writeCoachRemindersEnabled(true);
     writeNotesAndTasks();
     localStorage.setItem(NOTIFY_DUE_IDS_KEY, JSON.stringify([NOTIFY_DUE_ID_BASE, NOTIFY_DUE_ID_BASE + 1]));
 
     const res = await syncDueNotifications();
 
-    expect(res).toEqual({ scheduled: 1, platform: 'native', permission: 'granted' });
+    expect(res).toEqual({
+      scheduled: 2,
+      platform: 'native',
+      permission: 'granted',
+      coach: { scheduled: 1, planned: 1, hasTimed: true },
+    });
     // Старые id (в т.ч. задачи из 690000+) сняты перед пересборкой.
     expect(h.cancelReminders).toHaveBeenCalledWith([NOTIFY_DUE_ID_BASE, NOTIFY_DUE_ID_BASE + 1]);
-    expect(h.scheduleAt).toHaveBeenCalledTimes(1);
-    expect(h.scheduleAt.mock.calls[0][0]).toBe(NOTIFY_DUE_ID_BASE);
-    expect(h.scheduleAt.mock.calls[0][1]).toBe('Заметка: Заметка');
-    const scheduledIds = h.scheduleAt.mock.calls.map((c) => c[0] as number);
-    expect(scheduledIds.some((id) => id >= 730_000 && id < 730_050)).toBe(false);
+    // Диапазон тренера снимается целиком перед пересборкой.
+    expect(h.cancelReminders).toHaveBeenCalledWith(coachReminderRange());
+    expect(h.scheduleAt).toHaveBeenCalledTimes(2);
+    const calls = h.scheduleAt.mock.calls;
+    expect(calls[0][0]).toBe(NOTIFY_DUE_ID_BASE);
+    expect(calls[0][1]).toBe('Заметка: Заметка');
+    expect(calls[1][0]).toBe(730_000);
+    expect(calls[1][1]).toBe('Тренер: задача');
+    expect(calls[1][2]).toBe('Задача');
+    const due = futureDate(2);
+    expect(calls[1][3]).toBe(new Date(`${due}T11:00:00`).getTime());
+    // Задача не продублирована в 690000+.
+    expect(calls.some((c) => c[0] === NOTIFY_DUE_ID_BASE + 1)).toBe(false);
     expect(JSON.parse(localStorage.getItem(NOTIFY_DUE_IDS_KEY) || '[]')).toEqual([NOTIFY_DUE_ID_BASE]);
   });
 
-  it('оба канала включены, но заметки выключены: core не ставит задачи-дубли и очищает старые id', async () => {
+  it('web: флаг тренера включён, но задачи остаются в core-канале и ставятся web-таймерами', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    setMaster(true);
+    h.native = false;
+    stubNotification('granted');
+    saveFeatureNotifyPrefs({ version: 1, notes: false, tasks: true });
+    writeCoachRemindersEnabled(true);
+    writePlannerTasks([{ id: 'w1', title: 'Созвон', date: '2026-12-15', time: '18:00' }]);
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({
+      scheduled: 1,
+      platform: 'web',
+      permission: 'granted',
+      coach: { scheduled: 0, planned: 1, hasTimed: true },
+    });
+    expect(h.scheduleAt).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBeGreaterThanOrEqual(1);
+  });
+
+  it('оба канала включены, но заметки выключены: задачи ставит канал тренера 730000+, старые 690000-задачи снимаются', async () => {
     setMaster(true);
     h.native = true;
     saveFeatureNotifyPrefs({ version: 1, notes: false, tasks: true });
-    localStorage.setItem(
-      'he_coach_reminders',
-      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-12-01T10:00:00.000Z' }),
-    );
+    writeCoachRemindersEnabled(true);
     writeNotesAndTasks();
     localStorage.setItem(NOTIFY_DUE_IDS_KEY, JSON.stringify([NOTIFY_DUE_ID_BASE, NOTIFY_DUE_ID_BASE + 1]));
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({
+      scheduled: 1,
+      platform: 'native',
+      permission: 'granted',
+      coach: { scheduled: 1, planned: 1, hasTimed: true },
+    });
+    expect(h.cancelReminders).toHaveBeenCalledWith([NOTIFY_DUE_ID_BASE, NOTIFY_DUE_ID_BASE + 1]);
+    expect(h.cancelReminders).toHaveBeenCalledWith(coachReminderRange());
+    expect(h.scheduleAt).toHaveBeenCalledTimes(1);
+    expect(h.scheduleAt.mock.calls[0][0]).toBe(730_000);
+    expect(h.scheduleAt.mock.calls[0][1]).toBe('Тренер: задача');
+    expect(h.scheduleAt.mock.calls[0][2]).toBe('Задача');
+    expect(localStorage.getItem(NOTIFY_DUE_IDS_KEY)).toBe('[]');
+  });
+
+  it('канал тренера включён (задачи/заметки core выключены): ставит 730000+ и снимает старый диапазон первым', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: false, tasks: false });
+    writeCoachRemindersEnabled(true);
+    const due = futureDate(2);
+    const next = futureDate(3);
+    writePlannerTasks([
+      { id: 'c1', title: 'Созвон', date: due, time: '18:00' },
+      { id: 'c2', title: 'Присед', date: next, time: '07:30' },
+      { id: 'c3', title: 'Закрыта', date: due, time: '19:00', done: true },
+      { id: 'c4', title: 'Без времени', date: due },
+    ]);
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({
+      scheduled: 2,
+      platform: 'native',
+      permission: 'granted',
+      coach: { scheduled: 2, planned: 2, hasTimed: true },
+    });
+    const range = coachReminderRange();
+    expect(h.cancelReminders).toHaveBeenCalledWith(range);
+    const rangeCallIdx = h.cancelReminders.mock.calls.findIndex(
+      (c) => Array.isArray(c[0]) && c[0].length === 50 && c[0][0] === 730_000,
+    );
+    expect(rangeCallIdx).toBeGreaterThanOrEqual(0);
+    expect(h.cancelReminders.mock.invocationCallOrder[rangeCallIdx]).toBeLessThan(
+      h.scheduleAt.mock.invocationCallOrder[0],
+    );
+    expect(h.scheduleAt.mock.calls.map((c) => c[0])).toEqual([730_000, 730_001]);
+    expect(h.scheduleAt.mock.calls[0][1]).toBe('Тренер: задача');
+    expect(h.scheduleAt.mock.calls[0][2]).toBe('Созвон');
+    expect(h.scheduleAt.mock.calls[0][3]).toBe(new Date(`${due}T18:00:00`).getTime());
+    expect(h.scheduleAt.mock.calls[1][2]).toBe('Присед');
+    expect(h.scheduleAt.mock.calls[1][3]).toBe(new Date(`${next}T07:30:00`).getTime());
+    // Задачи тренера не попадают в tracked-ids core (690000+).
+    expect(localStorage.getItem(NOTIFY_DUE_IDS_KEY)).toBe('[]');
+  });
+
+  it('тихие часы: задача тренера 07:00 → 08:00, 22:00 → 08:00 следующего дня, 08:00/21:59 без сдвига', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({
+      version: 1,
+      notes: false,
+      tasks: false,
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    });
+    writeCoachRemindersEnabled(true);
+    writePlannerTasks([
+      { id: 'q1', title: 'Рано', date: '2026-12-16', time: '07:00' },
+      { id: 'q2', title: 'Граница утро', date: '2026-12-16', time: '08:00' },
+      { id: 'q3', title: 'Перед тишиной', date: '2026-12-16', time: '21:59' },
+      { id: 'q4', title: 'Поздно', date: '2026-12-16', time: '22:00' },
+    ]);
+
+    const res = await syncDueNotifications();
+
+    expect(res.coach).toEqual({ scheduled: 4, planned: 4, hasTimed: true });
+    const calls = h.scheduleAt.mock.calls;
+    expect(calls.map((c) => c[0])).toEqual([730_000, 730_001, 730_002, 730_003]);
+    expect(calls[0][3]).toBe(new Date(2026, 11, 16, 8, 0, 0).getTime());
+    expect(calls[1][3]).toBe(new Date(2026, 11, 16, 8, 0, 0).getTime());
+    expect(calls[2][3]).toBe(new Date(2026, 11, 16, 21, 59, 0).getTime());
+    expect(calls[3][3]).toBe(new Date(2026, 11, 17, 8, 0, 0).getTime());
+  });
+
+  it('правка/удаление задач планера при включённом канале тренера пересобирает 730000+ без старых id', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: false, tasks: false });
+    writeCoachRemindersEnabled(true);
+    const d1 = futureDate(2);
+    const d2 = futureDate(3);
+    writePlannerTasks([
+      { id: 'p1', title: 'Созвон', date: d1, time: '18:00' },
+      { id: 'p2', title: 'Присед', date: d2, time: '07:30' },
+    ]);
+
+    const first = await syncDueNotifications();
+    expect(first.coach).toEqual({ scheduled: 2, planned: 2, hasTimed: true });
+    expect(h.scheduleAt.mock.calls.map((c) => c[0])).toEqual([730_000, 730_001]);
+
+    // Планер сохранил правку: одну задачу удалили, второй изменили время.
+    h.cancelReminders.mockClear();
+    h.scheduleAt.mockClear();
+    writePlannerTasks([{ id: 'p1', title: 'Созвон', date: d1, time: '20:15' }]);
+
+    const second = await syncDueNotifications();
+
+    expect(second.coach).toEqual({ scheduled: 1, planned: 1, hasTimed: true });
+    expect(h.cancelReminders).toHaveBeenCalledWith(coachReminderRange());
+    expect(h.scheduleAt).toHaveBeenCalledTimes(1);
+    expect(h.scheduleAt.mock.calls[0][0]).toBe(730_000);
+    expect(h.scheduleAt.mock.calls[0][2]).toBe('Созвон');
+    expect(h.scheduleAt.mock.calls[0][3]).toBe(new Date(`${d1}T20:15:00`).getTime());
+    // Старый id 730001 не переназначается и снят вместе со всем диапазоном.
+    expect(h.scheduleAt.mock.calls.some((c) => c[0] === 730_001)).toBe(false);
+  });
+
+  it('мастер выключен при включённом канале тренера → 0 и снимает диапазон 730000+', async () => {
+    setMaster(false);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: false, tasks: false });
+    writeCoachRemindersEnabled(true);
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({
+      scheduled: 0,
+      platform: 'native',
+      permission: 'granted',
+      coach: { scheduled: 0, planned: 0, hasTimed: false },
+    });
+    expect(h.cancelReminders).toHaveBeenCalledWith(coachReminderRange());
+    expect(h.scheduleAt).not.toHaveBeenCalled();
+  });
+
+  it('настройка тренера выключена → диапазон 730000+ снимается, напоминания не ставятся', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: false, tasks: false });
+    writeCoachRemindersEnabled(false);
 
     const res = await syncDueNotifications();
 
     expect(res).toEqual({ scheduled: 0, platform: 'native', permission: 'granted' });
-    expect(h.cancelReminders).toHaveBeenCalledWith([NOTIFY_DUE_ID_BASE, NOTIFY_DUE_ID_BASE + 1]);
+    expect(h.cancelReminders).toHaveBeenCalledWith(coachReminderRange());
     expect(h.scheduleAt).not.toHaveBeenCalled();
-    expect(localStorage.getItem(NOTIFY_DUE_IDS_KEY)).toBe('[]');
+  });
+
+  it('настройка тренера выключена, но заметки включены: заметки ставятся, диапазон 730000+ снимается', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false });
+    writeCoachRemindersEnabled(false);
+    writeNotesAndTasks();
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({ scheduled: 1, platform: 'native', permission: 'granted' });
+    expect(h.cancelReminders).toHaveBeenCalledWith(coachReminderRange());
+    expect(h.scheduleAt).toHaveBeenCalledTimes(1);
+    expect(h.scheduleAt.mock.calls[0][0]).toBe(NOTIFY_DUE_ID_BASE);
+  });
+
+  it('web: напоминания тренера — честный no-op (0 запланировано, planned/hasTimed видны)', async () => {
+    setMaster(true);
+    h.native = false;
+    stubNotification('granted');
+    saveFeatureNotifyPrefs({ version: 1, notes: false, tasks: false });
+    writeCoachRemindersEnabled(true);
+    writePlannerTasks([{ id: 'w1', title: 'Созвон', date: futureDate(2), time: '18:00' }]);
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({
+      scheduled: 0,
+      platform: 'web',
+      permission: 'granted',
+      coach: { scheduled: 0, planned: 1, hasTimed: true },
+    });
+    expect(h.scheduleAt).not.toHaveBeenCalled();
+  });
+
+  it('задача тренера сегодня с прошедшим временем пропускается; hasTimed честно говорит, что время было', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 19, 0, 0));
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: false, tasks: false });
+    writeCoachRemindersEnabled(true);
+    writePlannerTasks([{ id: 'past', title: 'Созвон', date: '2026-12-15', time: '18:00' }]);
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({
+      scheduled: 0,
+      platform: 'native',
+      permission: 'granted',
+      coach: { scheduled: 0, planned: 0, hasTimed: true },
+    });
+    expect(h.cancelReminders).toHaveBeenCalledWith(coachReminderRange());
+    expect(h.scheduleAt).not.toHaveBeenCalled();
+  });
+
+  it('частичная постановка канала тренера: scheduled 1 из 2, повторный синк переставляет всё', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: false, tasks: false });
+    writeCoachRemindersEnabled(true);
+    const due = futureDate(2);
+    writePlannerTasks([
+      { id: 's1', title: 'Первая', date: due, time: '10:00' },
+      { id: 's2', title: 'Вторая', date: due, time: '11:00' },
+    ]);
+    h.scheduleAt.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+
+    const first = await syncDueNotifications();
+    expect(first).toEqual({
+      scheduled: 1,
+      platform: 'native',
+      permission: 'granted',
+      coach: { scheduled: 1, planned: 2, hasTimed: true },
+    });
+
+    h.scheduleAt.mockResolvedValue(true);
+    const second = await syncDueNotifications();
+    expect(second.coach).toEqual({ scheduled: 2, planned: 2, hasTimed: true });
+    expect(h.scheduleAt.mock.calls.map((c) => c[0])).toEqual([730_000, 730_001, 730_000, 730_001]);
+  });
+
+  it('queueDueNotificationSync схлопывает вызовы и возвращает результат синка', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: false, tasks: false });
+    writeCoachRemindersEnabled(true);
+    writePlannerTasks([{ id: 'q', title: 'Созвон', date: futureDate(2), time: '18:00' }]);
+
+    const p1 = queueDueNotificationSync(10);
+    const p2 = queueDueNotificationSync(10);
+    const [r1, r2] = await Promise.all([p1, p2]);
+
+    expect(r1?.coach).toEqual({ scheduled: 1, planned: 1, hasTimed: true });
+    expect(r2).toEqual(r1);
+    expect(h.scheduleAt).toHaveBeenCalledTimes(1);
   });
 
   it('тренер выключен → core сам ставит задачи в 690000+', async () => {

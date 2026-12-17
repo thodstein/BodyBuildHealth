@@ -7,6 +7,7 @@ import { ruCount, RU_DAYS, RU_ENTRIES, RU_INJECTIONS } from '../../../../../engi
 import { toastStore } from '../../../../../core/toast';
 import { isNativeApp } from '../../../../../core/app-platform';
 import { localIsoDateOffset } from '../../../../../core/local-date';
+import { buildCsv } from '../../diary-csv';
 import { ConfirmDialogProvider, useConfirmDialog } from '../../../TrainingScreen_parts/ConfirmDialog';
 import { CardioSelectSheet } from '../../../TrainingScreen_parts/CardioUI';
 import { useAndroidBackHandler } from '../../../../../core/use-android-back';
@@ -939,37 +940,30 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
       'Температура',
       'Заметки',
     ];
-    const cell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-    const body = entries.map((entry) =>
-      [
-        entry.date,
-        entry.substance,
-        entry.dose,
-        zoneLabel(entry.zone),
-        entry.side,
-        entry.volumeMl,
-        entry.needleGauge,
-        techniqueLabel(entry.technique),
-        entry.painLevel,
-        entry.pipLevel,
-        entry.swelling,
-        entry.redness ? 'да' : '',
-        entry.lump ? 'да' : '',
-        entry.bruise ? 'да' : '',
-        entry.fever ? 'да' : '',
-        entry.notes || '',
-      ]
-        .map(cell)
-        .join(','),
-    );
-    // АПК: <a download> в WebView не сохраняет — Documents + Share (BOM внутри строки).
+    // Единый CSV-слой: RFC 4180 + защита от формульной инъекции (= + - @).
+    const body = entries.map((entry) => [
+      entry.date,
+      entry.substance,
+      entry.dose,
+      zoneLabel(entry.zone),
+      entry.side,
+      entry.volumeMl,
+      entry.needleGauge,
+      techniqueLabel(entry.technique),
+      entry.painLevel,
+      entry.pipLevel,
+      entry.swelling,
+      entry.redness ? 'да' : '',
+      entry.lump ? 'да' : '',
+      entry.bruise ? 'да' : '',
+      entry.fever ? 'да' : '',
+      entry.notes || '',
+    ]);
+    const csv = buildCsv([head, ...body]);
+    // АПК: <a download> в WebView не сохраняет — Documents + Share (BOM добавит хелпер).
     void import('../../../../../core/apk-share')
       .then(({ saveTextFileApk }) =>
-        saveTextFileApk(
-          `injection-diary-${todayLocalStr()}.csv`,
-          `\ufeff${head.map(cell).join(',')}\n${body.join('\n')}`,
-          'text/csv;charset=utf-8',
-        ),
+        saveTextFileApk(`injection-diary-${todayLocalStr()}.csv`, csv, 'text/csv;charset=utf-8'),
       )
       .then((r) => {
         if (r === 'failed') toastStore.error('⚠ CSV не сохранён');

@@ -7,6 +7,7 @@
  *
  * Наружу (в файл/печать/буфер) уходит то же, что видно на экране: текст и HTML
  * из `coach-report.engine`. Никаких «красивых» оценок формы и прогнозов.
+ * Ошибка чтения базы — честная ошибка с кнопкой «Повторить», а не пустой отчёт.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { NativeIcon } from '../../native/NativeIcons';
@@ -15,19 +16,30 @@ import { loadDb } from '../../../core/lazy-db';
 import { toPhysicalKey } from '../../../core/data-space';
 import {
   buildCoachReport,
+  buildCoachReportCsv,
   buildCoachReportHtml,
   buildCoachReportText,
   readReportSessions,
+  type ReportPeriod,
   type ReportSession,
 } from '../../../engines/coach/coach-report.engine';
-import { localIsoDate, shiftIsoDate } from '../../../core/local-date';
+import { isIsoDate, localIsoDate, parseLocalIsoDate, shiftIsoDate } from '../../../core/local-date';
+import { formatIsoDateRu, reportDaySpan } from '../../../engines/comprehensive-report-html';
+import { isNativeApp } from '../../../core/app-platform';
 import { coachLocalDayOf, type CoachAthlete } from '../../../engines/coach/coach-mode.engine';
 import type { CoachNote } from '../../../engines/coach/coach-notes.engine';
 import type { CoachLogEntry } from '../../../engines/coach/coach-athlete-log.engine';
 
 const ACCENT = '#22d3ee';
 
-type PeriodKind = 'week' | 'month';
+export type CoachReportPeriodKind = '7d' | '30d' | '90d' | 'custom';
+
+const PERIOD_PRESETS: { kind: CoachReportPeriodKind; label: string }[] = [
+  { kind: '7d', label: '7 дней' },
+  { kind: '30d', label: '30 дней' },
+  { kind: '90d', label: '90 дней' },
+  { kind: 'custom', label: 'Свой период' },
+];
 
 interface CoachReportSheetProps {
   athlete: CoachAthlete;
@@ -58,6 +70,19 @@ const btn = (kind: 'primary' | 'ghost'): React.CSSProperties => ({
   minHeight: 44,
 });
 
+const dateInputStyle: React.CSSProperties = {
+  width: '100%',
+  background: 'rgba(255,255,255,0.05)',
+  border: '1px solid rgba(255,255,255,0.12)',
+  borderRadius: 10,
+  padding: '9px 11px',
+  color: '#fff',
+  // 16px — порог iOS: меньший шрифт в поле включает авто-зум страницы.
+  fontSize: 16,
+  minHeight: 44,
+  boxSizing: 'border-box',
+};
+
 function ls(): Storage | null {
   try {
     return typeof localStorage === 'undefined' ? null : localStorage;
@@ -66,118 +91,176 @@ function ls(): Storage | null {
   }
 }
 
-function readWeights(spaceId: string): { date: string; kg: number }[] {
+export function readWeights(spaceId: string): { date: string; kg: number }[] {
   const storage = ls();
   if (!storage) return [];
-  let raw: string | null = null;
-  try {
-    raw = storage.getItem(toPhysicalKey(spaceId, 'he_weight_log'));
-  } catch {
-    return [];
-  }
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    const out: { date: string; kg: number }[] = [];
-    for (const row of parsed) {
-      if (!row || typeof row !== 'object') continue;
-      const r = row as Record<string, unknown>;
-      const date = typeof r.date === 'string' ? r.date.slice(0, 10) : '';
-      const kg = typeof r.weight === 'number' ? r.weight : Number(r.weight);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(kg) || kg <= 0) continue;
-      out.push({ date, kg });
+  const out: { date: string; kg: number }[] = [];
+  const seen = new Set<string>();
+  // Живой лог и архив: период старше 365 дней не должен показывать пустой вес.
+  for (const key of ['he_weight_log', 'he_weight_log_archive']) {
+    let raw: string | null = null;
+    try {
+      raw = storage.getItem(toPhysicalKey(spaceId, key));
+    } catch {
+      continue;
     }
-    return out.sort((a, b) => a.date.localeCompare(b.date));
-  } catch {
-    return [];
+    if (!raw) continue;
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (!Array.isArray(parsed)) continue;
+      for (const row of parsed) {
+        if (!row || typeof row !== 'object') continue;
+        const r = row as Record<string, unknown>;
+        const date = typeof r.date === 'string' ? r.date.slice(0, 10) : '';
+        const kg = typeof r.weight === 'number' ? r.weight : Number(r.weight);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(kg) || kg <= 0) continue;
+        // Живой лог идёт первым и имеет приоритет при совпадении даты.
+        if (seen.has(date)) continue;
+        seen.add(date);
+        out.push({ date, kg });
+      }
+    } catch {
+      /* битый ключ — пропускаем */
+    }
   }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-function periodFor(kind: PeriodKind, today: string): { from: string; to: string; label: string } {
-  if (kind === 'week') {
-    const d = new Date(`${today}T00:00:00`);
-    const offset = (d.getDay() + 6) % 7;
-    const from = shiftIsoDate(today, -offset);
+const shortRu = (iso: string): string => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
+
+/** DD.MM–DD.MM в пределах года; на стыке лет добавляем годы, чтобы не путать. */
+function rangeRu(from: string, to: string): string {
+  return from.slice(0, 4) === to.slice(0, 4)
+    ? `${shortRu(from)}–${shortRu(to)}`
+    : `${formatIsoDateRu(from)}–${formatIsoDateRu(to)}`;
+}
+
+/** Пресет периода: 7д — календарная неделя Пн–Вс от weekAnchor, 30/90д — по сегодня. */
+export function presetCoachReportPeriod(
+  kind: Exclude<CoachReportPeriodKind, 'custom'>,
+  today: string,
+  weekAnchor?: string,
+): ReportPeriod {
+  const base = isIsoDate(today) ? today : localIsoDate();
+  if (kind === '7d') {
+    const anchor = weekAnchor && isIsoDate(weekAnchor) ? weekAnchor : base;
+    const d = parseLocalIsoDate(anchor);
+    const offset = d ? (d.getDay() + 6) % 7 : 0;
+    const from = shiftIsoDate(anchor, -offset);
     const to = shiftIsoDate(from, 6);
-    return {
-      from,
-      to,
-      label: `неделя ${from.slice(8, 10)}.${from.slice(5, 7)}–${to.slice(8, 10)}.${to.slice(5, 7)}`,
-    };
+    return { from, to, label: `неделя ${rangeRu(from, to)}` };
   }
-  const from = shiftIsoDate(today, -29);
+  const days = kind === '30d' ? 30 : 90;
+  const from = shiftIsoDate(base, -(days - 1));
+  return { from, to: base, label: `${days} дней ${rangeRu(from, base)}` };
+}
+
+/** Произвольный период: обе даты — настоящие календарные, начало не позже конца. */
+export function customCoachReportPeriod(
+  fromRaw: string,
+  toRaw: string,
+): { period: ReportPeriod | null; error: string | null } {
+  const from = String(fromRaw ?? '').trim();
+  const to = String(toRaw ?? '').trim();
+  if (!from || !to) return { period: null, error: 'Укажите начало и конец периода.' };
+  if (!isIsoDate(from) || !isIsoDate(to)) {
+    return { period: null, error: 'Дата должна быть настоящей календарной датой (ГГГГ-ММ-ДД).' };
+  }
+  const span = reportDaySpan(from, to);
+  if (span === null || span < 0) {
+    return { period: null, error: 'Дата начала позже даты окончания.' };
+  }
+  if (to > localIsoDate()) {
+    return { period: null, error: 'Дата окончания в будущем — отчёт строится по прошедшим дням.' };
+  }
+  if (span > 365) {
+    return { period: null, error: 'Период длиннее 366 дней — выберите диапазон короче.' };
+  }
   return {
-    from,
-    to: today,
-    label: `30 дней ${from.slice(8, 10)}.${from.slice(5, 7)}–${today.slice(8, 10)}.${today.slice(5, 7)}`,
+    period: { from, to, label: `свой период ${formatIsoDateRu(from)}–${formatIsoDateRu(to)}` },
+    error: null,
   };
 }
 
 export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceLine, onClose }: CoachReportSheetProps) {
-  const [kind, setKind] = useState<PeriodKind>('week');
+  const today = localIsoDate();
+  const [kind, setKind] = useState<CoachReportPeriodKind>('7d');
+  const [weekAnchor, setWeekAnchor] = useState<string>(() => localIsoDate());
+  const [customFrom, setCustomFrom] = useState<string>(() => shiftIsoDate(localIsoDate(), -29));
+  const [customTo, setCustomTo] = useState<string>(() => localIsoDate());
   const [sessions, setSessions] = useState<ReportSession[] | null>(null);
   const [weights, setWeights] = useState<{ date: string; kg: number }[]>([]);
   const [busy, setBusy] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [outcome, setOutcome] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setBusy(true);
+    setLoadError(null);
     void (async () => {
-      let next: ReportSession[] = [];
       try {
         const mod = await loadDb();
         const stores = await mod.readSpaceStores(spaceId);
-        next = readReportSessions(stores as Record<string, unknown[]>);
+        const next = readReportSessions(stores as Record<string, unknown[]>);
+        if (cancelled) return;
+        setSessions(next);
+        setWeights(readWeights(spaceId));
+        setLoadError(null);
       } catch {
-        next = [];
+        if (cancelled) return;
+        setSessions(null);
+        setLoadError('Не удалось прочитать дневник атлета — отчёт не собран. Попробуйте ещё раз.');
+      } finally {
+        if (!cancelled) setBusy(false);
       }
-      if (cancelled) return;
-      setSessions(next);
-      setWeights(readWeights(spaceId));
-      setBusy(false);
     })();
     return () => {
       cancelled = true;
     };
-  }, [spaceId]);
+  }, [spaceId, reloadTick]);
 
-  const today = localIsoDate();
-  const period = useMemo(() => periodFor(kind, today), [kind, today]);
+  const periodResult = useMemo(() => {
+    if (kind === 'custom') return customCoachReportPeriod(customFrom, customTo);
+    return { period: presetCoachReportPeriod(kind, today, weekAnchor), error: null as string | null };
+  }, [kind, today, weekAnchor, customFrom, customTo]);
+  const period = periodResult.period;
+  const periodError = periodResult.error;
 
-  const report = useMemo(
-    () =>
-      buildCoachReport({
-        athlete: {
-          name: athlete.name,
-          direction: athlete.direction,
-          goal: athlete.goal,
-          group: athlete.group,
-          startedAt: athlete.startedAt,
-        },
-        period,
-        sessions: sessions ?? [],
-        weights,
-        coachLog: coachLog as CoachLogEntry[],
-        // Неделя/период — календарные локальные дни: у ISO-момента createdAt
-        // берём местный день, иначе заметка у границы суток уезжает на сутки.
-        notes: notes.map((n) => ({
-          createdAt: coachLocalDayOf(n.createdAt) ?? n.createdAt,
-          title: n.title,
-          body: n.body,
-        })),
-        adherenceLine,
-        generatedAt: today,
-      }),
-    [athlete, period, sessions, weights, coachLog, notes, adherenceLine, today],
-  );
+  const report = useMemo(() => {
+    if (!period) return null;
+    return buildCoachReport({
+      athlete: {
+        name: athlete.name,
+        direction: athlete.direction,
+        goal: athlete.goal,
+        group: athlete.group,
+        startedAt: athlete.startedAt,
+      },
+      period,
+      sessions: sessions ?? [],
+      weights,
+      coachLog: coachLog as CoachLogEntry[],
+      // Неделя/период — календарные локальные дни: у ISO-момента createdAt
+      // берём местный день, иначе заметка у границы суток уезжает на сутки.
+      notes: notes.map((n) => ({
+        createdAt: coachLocalDayOf(n.createdAt) ?? n.createdAt,
+        title: n.title,
+        body: n.body,
+      })),
+      adherenceLine,
+      generatedAt: today,
+    });
+  }, [athlete, period, sessions, weights, coachLog, notes, adherenceLine, today]);
 
-  const text = useMemo(() => buildCoachReportText(report), [report]);
-  const html = useMemo(() => buildCoachReportHtml(report), [report]);
-  const fileBase = `${athlete.name.replace(/[^\p{L}\p{N}_-]+/gu, '_')}_${period.from}_${period.to}`;
+  const text = useMemo(() => (report ? buildCoachReportText(report) : ''), [report]);
+  const html = useMemo(() => (report ? buildCoachReportHtml(report) : ''), [report]);
+  const fileBase = `${athlete.name.replace(/[^\p{L}\p{N}_-]+/gu, '_')}_${period?.from ?? today}_${period?.to ?? today}`;
+  const printLabel = isNativeApp() ? 'Печать / HTML' : 'Печать / PDF';
 
-  const share = async (action: 'print' | 'save' | 'copy') => {
+  const share = async (action: 'print' | 'save' | 'copy' | 'csv') => {
+    if (!report) return;
     setOutcome(null);
     try {
       const mod = await import('../../../core/apk-share');
@@ -186,6 +269,13 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
         setOutcome(mod.shareOutcomeLabel(res));
       } else if (action === 'save') {
         const res = await mod.saveTextFileApk(`${fileBase}.html`, html, 'text/html;charset=utf-8');
+        setOutcome(mod.shareOutcomeLabel(res));
+      } else if (action === 'csv') {
+        const res = await mod.saveTextFileApk(
+          `${fileBase}.csv`,
+          buildCoachReportCsv(report),
+          'text/csv;charset=utf-8;',
+        );
         setOutcome(mod.shareOutcomeLabel(res));
       } else {
         const res = await mod.copyOrShareText(text, `Отчёт: ${athlete.name}`);
@@ -206,7 +296,9 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
             </span>
             Отчёт: {athlete.name}
           </div>
-          <div style={{ fontSize: 11, color: colors.textMuted }}>{period.label}</div>
+          <div data-coach="report-period-label" style={{ fontSize: 11, color: colors.textMuted }}>
+            {period?.label ?? 'период не выбран'}
+          </div>
         </div>
         <button type="button" data-coach="report-close" onClick={onClose} style={{ ...btn('ghost'), fontSize: 11.5 }}>
           Закрыть
@@ -214,32 +306,117 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
       </div>
 
       <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-        {(['week', 'month'] as const).map((k) => (
+        {PERIOD_PRESETS.map((p) => (
           <button
-            key={k}
+            key={p.kind}
             type="button"
-            data-coach={`report-period-${k}`}
-            aria-pressed={kind === k}
-            onClick={() => setKind(k)}
+            data-coach={`report-period-${p.kind}`}
+            aria-pressed={kind === p.kind}
+            onClick={() => setKind(p.kind)}
             style={{
-              ...btn(kind === k ? 'primary' : 'ghost'),
+              ...btn(kind === p.kind ? 'primary' : 'ghost'),
               fontSize: 11.5,
               padding: '6px 10px',
             }}
           >
-            {k === 'week' ? 'Неделя' : '30 дней'}
+            {p.label}
           </button>
         ))}
       </div>
 
+      {kind === '7d' && (
+        <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            data-coach="report-prev-week"
+            aria-label="Предыдущая неделя"
+            onClick={() => setWeekAnchor((d) => shiftIsoDate(d, -7))}
+            style={{ ...btn('ghost'), fontSize: 11.5, padding: '6px 10px' }}
+          >
+            ← Неделя
+          </button>
+          <button
+            type="button"
+            data-coach="report-next-week"
+            aria-label="Следующая неделя"
+            onClick={() => setWeekAnchor((d) => shiftIsoDate(d, 7))}
+            style={{ ...btn('ghost'), fontSize: 11.5, padding: '6px 10px' }}
+          >
+            Неделя →
+          </button>
+        </div>
+      )}
+
+      {kind === 'custom' && (
+        <div data-coach="report-custom" style={{ marginTop: 8 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <label style={{ flex: '1 1 130px', fontSize: 11, color: colors.textSubtle }}>
+              С даты
+              <input
+                type="date"
+                data-coach="report-custom-from"
+                aria-label="Начало периода"
+                value={customFrom}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                style={{ ...dateInputStyle, marginTop: 4 }}
+              />
+            </label>
+            <label style={{ flex: '1 1 130px', fontSize: 11, color: colors.textSubtle }}>
+              По дату
+              <input
+                type="date"
+                data-coach="report-custom-to"
+                aria-label="Конец периода"
+                value={customTo}
+                onChange={(e) => setCustomTo(e.target.value)}
+                style={{ ...dateInputStyle, marginTop: 4 }}
+              />
+            </label>
+          </div>
+          {periodError && (
+            <div
+              data-coach="report-period-error"
+              role="alert"
+              style={{ marginTop: 6, fontSize: 11.5, color: colors.danger, lineHeight: 1.45 }}
+            >
+              {periodError}
+            </div>
+          )}
+        </div>
+      )}
+
       {busy ? (
-        <div data-coach="report-loading" style={{ marginTop: 10, fontSize: 11.5, color: colors.textMuted }}>
+        <div
+          data-coach="report-loading"
+          role="status"
+          style={{ marginTop: 10, fontSize: 11.5, color: colors.textMuted }}
+        >
           считаем по дневнику атлета…
         </div>
-      ) : (
+      ) : loadError ? (
+        <div
+          data-coach="report-error"
+          role="alert"
+          style={{ marginTop: 10, fontSize: 11.5, color: colors.danger, lineHeight: 1.45 }}
+        >
+          {loadError}
+          <div style={{ marginTop: 6 }}>
+            <button
+              type="button"
+              data-coach="report-retry"
+              onClick={() => setReloadTick((v) => v + 1)}
+              style={{ ...btn('ghost'), fontSize: 11.5 }}
+            >
+              Повторить
+            </button>
+          </div>
+        </div>
+      ) : !report ? null : (
         <>
           <pre
             data-coach="report-text"
+            tabIndex={0}
+            aria-label="Текст отчёта"
             style={{
               marginTop: 10,
               whiteSpace: 'pre-wrap',
@@ -265,7 +442,7 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
               onClick={() => void share('print')}
               style={{ ...btn('primary'), fontSize: 11.5 }}
             >
-              Печать / PDF
+              {printLabel}
             </button>
             <button
               type="button"
@@ -277,6 +454,14 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
             </button>
             <button
               type="button"
+              data-coach="report-csv"
+              onClick={() => void share('csv')}
+              style={{ ...btn('ghost'), fontSize: 11.5 }}
+            >
+              CSV
+            </button>
+            <button
+              type="button"
               data-coach="report-copy"
               onClick={() => void share('copy')}
               style={{ ...btn('ghost'), fontSize: 11.5 }}
@@ -285,7 +470,11 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
             </button>
           </div>
           {outcome && (
-            <div data-coach="report-outcome" style={{ marginTop: 6, fontSize: 11, color: colors.textMuted }}>
+            <div
+              data-coach="report-outcome"
+              role="status"
+              style={{ marginTop: 6, fontSize: 11, color: colors.textMuted }}
+            >
               {outcome}
             </div>
           )}

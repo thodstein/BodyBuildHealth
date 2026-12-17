@@ -30,6 +30,13 @@ import {
   type UnifiedHealthEntry,
 } from '../../../../../engines/health-diary.engine';
 import { analyzePainEntries } from '../../../../../engines/pain-insights.engine';
+import { isIsoDate, localIsoDate, shiftIsoDate } from '../../../../../core/local-date';
+
+/** Календарный день записи (`YYYY-MM-DD`) без UTC-сдвига; null для невалидной даты. */
+const entryDay = (raw?: string): string | null => {
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(raw ?? ''));
+  return m && isIsoDate(m[1]) ? m[1] : null;
+};
 import { computeHealthScore, type HealthScoreOutput } from '../../../../../engines/health-score-v2.engine';
 import {
   analyzeHealthProfile,
@@ -223,10 +230,10 @@ function computeRealHealthScore(): HealthScoreOutput {
 
   let trainingConsistency = 0;
   try {
-    const cutoff = Date.now() - 28 * 86400000;
+    const cutoff = shiftIsoDate(localIsoDate(), -27);
     const recent = loadSessions().filter((s) => {
-      const t = Date.parse(s.date || '');
-      return Number.isFinite(t) && t >= cutoff;
+      const day = entryDay(s.date || '');
+      return !!day && day >= cutoff;
     }).length;
     trainingConsistency = Math.min(100, Math.round((recent / (4 * 3.5)) * 100));
   } catch {}
@@ -248,11 +255,11 @@ function computeRealHealthScore(): HealthScoreOutput {
 function buildPlanCtx(): HealthPlanCtx {
   let sleepAvg7: number | null = null;
   try {
-    const cutoff = Date.now() - 7 * 86400000;
+    const cutoff = shiftIsoDate(localIsoDate(), -6);
     const hours = readDiaryEntries<{ date?: string; hours?: number }>('he_sleep_diary')
       .filter((r) => {
-        const t = Date.parse(r.date || '');
-        return Number.isFinite(t) && t >= cutoff;
+        const day = entryDay(r.date);
+        return !!day && day >= cutoff;
       })
       .map((r) => Number(r.hours))
       .filter((v) => Number.isFinite(v) && v > 0);
@@ -841,11 +848,11 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   // Диапазон (7/30/90) для статов, диаграмм и инсайтов; поиск влияет только на таблицу
   const rangeFields = useMemo(() => {
     if (range === 'all') return fields;
-    const cutoff = Date.now() - Number(range) * 86400000;
+    const cutoff = shiftIsoDate(localIsoDate(), -(Number(range) - 1));
     return fields.filter((e) => {
-      const d = Date.parse(e.date);
-      if (Number.isNaN(d)) return true;
-      return d >= cutoff;
+      const day = entryDay(e.date);
+      if (!day) return true;
+      return day >= cutoff;
     });
   }, [fields, range]);
   const visible = useMemo(() => {
@@ -918,24 +925,24 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       string,
       { last?: number; avg30?: number; count?: number; trend?: 'up' | 'down' | 'stable' | null }
     > = {};
-    const now = Date.now();
-    const cutoff30 = now - 30 * 86400000;
-    const cutoff14 = now - 14 * 86400000;
+    const today = localIsoDate();
+    const cutoff30 = shiftIsoDate(today, -29);
+    const cutoff14 = shiftIsoDate(today, -13);
     for (const [base, vals] of Object.entries(byBase)) {
       const sorted = [...vals].sort((a, b) => a.date.localeCompare(b.date));
       const recent30 = sorted.filter((x) => {
-        const t = Date.parse(x.date);
-        return Number.isFinite(t) && t >= cutoff30;
+        const day = entryDay(x.date);
+        return !!day && day >= cutoff30;
       });
       // Тайм-взвешенный тренд: последние 14д vs предыдущие 14д (30-14). Fallback — половина массива если окон недостаточно.
       let trend: 'up' | 'down' | 'stable' | null = null;
       const recent14 = sorted.filter((x) => {
-        const t = Date.parse(x.date);
-        return Number.isFinite(t) && t >= cutoff14;
+        const day = entryDay(x.date);
+        return !!day && day >= cutoff14;
       });
       const prior14 = sorted.filter((x) => {
-        const t = Date.parse(x.date);
-        return Number.isFinite(t) && t >= cutoff30 && t < cutoff14;
+        const day = entryDay(x.date);
+        return !!day && day >= cutoff30 && day < cutoff14;
       });
       if (recent14.length && prior14.length) {
         const avgR = recent14.reduce((s, x) => s + x.v, 0) / recent14.length;

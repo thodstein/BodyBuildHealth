@@ -28,7 +28,7 @@ import {
 
 const NOW = '2026-11-15T10:00:00.000Z';
 
-const markers = (...codes: string[]) => codes.map(code => ({ code, name: code }));
+const markers = (...codes: string[]) => codes.map((code) => ({ code, name: code }));
 
 function withOrder(codes: string[] = ['ALT'], dueDate = '') {
   return addCoachLabOrder(
@@ -78,14 +78,38 @@ describe('создание назначения анализов', () => {
     expect(res.order?.dueDate).toBe('');
   });
 
+  it('строгая проверка календарной даты: 2026-02-31 и 2026-13-01 отклоняются, пустой срок разрешён', () => {
+    const invalid = ['2026-02-31', '2026-13-01', '2026-00-10', '2026-04-31', '2026-2-3', '  '];
+    for (const dueDate of invalid) {
+      const res = addCoachLabOrder(
+        emptyCoachLabOrders(),
+        { athleteId: 'a1', markers: markers('ALT'), dueDate },
+        { now: NOW },
+      );
+      expect(res.error, dueDate).toBeNull();
+      expect(res.order?.dueDate, dueDate).toBe('');
+    }
+    const empty = addCoachLabOrder(
+      emptyCoachLabOrders(),
+      { athleteId: 'a1', markers: markers('ALT'), dueDate: '' },
+      { now: NOW },
+    );
+    expect(empty.order?.dueDate).toBe('');
+  });
+
+  it('валидный срок нормализуется по краям и сохраняется', () => {
+    const res = addCoachLabOrder(
+      emptyCoachLabOrders(),
+      { athleteId: 'a1', markers: markers('ALT'), dueDate: ' 2026-12-01 ' },
+      { now: NOW },
+    );
+    expect(res.order?.dueDate).toBe('2026-12-01');
+  });
+
   it('потолок назначений — технический, с понятным сообщением', () => {
     let store = emptyCoachLabOrders();
     for (let i = 0; i < COACH_LAB_ORDERS_MAX; i++) {
-      store = addCoachLabOrder(
-        store,
-        { athleteId: 'a1', markers: markers('ALT') },
-        { now: NOW, id: `l${i}` },
-      ).store;
+      store = addCoachLabOrder(store, { athleteId: 'a1', markers: markers('ALT') }, { now: NOW, id: `l${i}` }).store;
     }
     const over = addCoachLabOrder(store, { athleteId: 'a1', markers: markers('ALT') }, { now: NOW });
     expect(over.error).toBe('limit');
@@ -109,7 +133,7 @@ describe('список назначений', () => {
     ).store;
     store = toggleCoachLabOrderDone(store, 'soon', { now: NOW });
 
-    expect(listCoachLabOrders(store, 'a1').map(o => o.id)).toEqual(['late', 'noDate', 'soon']);
+    expect(listCoachLabOrders(store, 'a1').map((o) => o.id)).toEqual(['late', 'noDate', 'soon']);
   });
 
   it('назначения разных атлетов не смешиваются', () => {
@@ -120,8 +144,8 @@ describe('список назначений', () => {
     ).store;
     store = addCoachLabOrder(store, { athleteId: 'a2', markers: markers('TT') }, { now: NOW, id: 'l2' }).store;
 
-    expect(listCoachLabOrders(store, 'a1').map(o => o.id)).toEqual(['l1']);
-    expect(listCoachLabOrders(store, 'a2').map(o => o.id)).toEqual(['l2']);
+    expect(listCoachLabOrders(store, 'a1').map((o) => o.id)).toEqual(['l1']);
+    expect(listCoachLabOrders(store, 'a2').map((o) => o.id)).toEqual(['l2']);
     expect(countOpenLabOrders(store, 'a1')).toBe(1);
   });
 
@@ -131,11 +155,7 @@ describe('список назначений', () => {
       { athleteId: 'a1', markers: markers('ALT', 'AST') },
       { now: NOW, id: 'l1' },
     ).store;
-    store = addCoachLabOrder(
-      store,
-      { athleteId: 'a1', markers: markers('ALT') },
-      { now: NOW, id: 'l2' },
-    ).store;
+    store = addCoachLabOrder(store, { athleteId: 'a1', markers: markers('ALT') }, { now: NOW, id: 'l2' }).store;
     store = toggleCoachLabOrderDone(store, 'l2', { now: NOW });
 
     expect(pendingLabMarkerCodes(store, 'a1').sort()).toEqual(['ALT', 'AST']);
@@ -166,6 +186,16 @@ describe('состояние и правки', () => {
     const updated = updateCoachLabOrder(store, 'l1', { comment: 'натощак', dueDate: '2026-12-05' });
     expect(updated.order?.comment).toBe('натощак');
     expect(updated.order?.dueDate).toBe('2026-12-05');
+  });
+
+  it('правка с несуществующей датой отклоняет её, а не переносит на другой день', () => {
+    const store = withOrder(['ALT'], '2026-12-05');
+    const bad = updateCoachLabOrder(store, 'l1', { dueDate: '2026-02-31' });
+    expect(bad.order?.dueDate).toBe('');
+    const empty = updateCoachLabOrder(store, 'l1', { dueDate: '' });
+    expect(empty.order?.dueDate).toBe('');
+    const kept = updateCoachLabOrder(store, 'l1', { comment: 'утром' });
+    expect(kept.order?.dueDate).toBe('2026-12-05');
   });
 
   it('удаление идемпотентно', () => {
@@ -200,7 +230,7 @@ describe('терпимость хранилища', () => {
     const parsed = parseCoachLabOrders(
       `{"version":1,"items":[${good},null,{"id":"x"},{"id":"l9","athleteId":"a1","markers":[]},42]}`,
     );
-    expect(parsed.items.map(o => o.id)).toEqual(['l1']);
+    expect(parsed.items.map((o) => o.id)).toEqual(['l1']);
   });
 
   it('не JSON — пустой список, а не падение', () => {
@@ -211,5 +241,16 @@ describe('терпимость хранилища', () => {
   it('круг сериализации сохраняет назначение', () => {
     const store = withOrder(['ALT', 'AST'], '2026-12-01');
     expect(parseCoachLabOrders(serializeCoachLabOrders(store))).toEqual(store);
+  });
+
+  it('битый срок в хранилище (2026-02-31) читается как «без срока»', () => {
+    const good = JSON.parse(JSON.stringify(withOrder(['ALT']).items[0]));
+    good.dueDate = '2026-02-31';
+    const parsed = parseCoachLabOrders(JSON.stringify({ version: 1, items: [good] }));
+    expect(parsed.items[0].dueDate).toBe('');
+    const padded = JSON.parse(JSON.stringify(withOrder(['ALT']).items[0]));
+    padded.dueDate = ' 2026-12-01 ';
+    const parsedPadded = parseCoachLabOrders(JSON.stringify({ version: 1, items: [padded] }));
+    expect(parsedPadded.items[0].dueDate).toBe('2026-12-01');
   });
 });

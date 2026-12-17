@@ -53,9 +53,11 @@ import {
   type CoachProgramBundle,
 } from '../../../engines/coach/coach-program-bundle.engine';
 import {
+  COACH_PROGRAMS_KEY,
   COACH_PROGRAMS_MAX,
   addCoachProgram,
   coachProgramErrorText,
+  emptyCoachPrograms,
   markCoachProgramIssued,
   readCoachPrograms,
   removeCoachProgram,
@@ -64,6 +66,11 @@ import {
   type CoachProgramsStore,
   type CoachProgramTemplate,
 } from '../../../engines/coach/coach-program-library.engine';
+import {
+  COACH_ASSIGNMENTS_KEY,
+  emptyCoachAssignments,
+  writeCoachAssignmentsChecked,
+} from '../../../engines/coach/coach-assignment-library.engine';
 import {
   buildAthleteSnapshot,
   snapshotLine,
@@ -87,7 +94,7 @@ import { buildCoachInbox, inboxSummary } from '../../../engines/coach/coach-inbo
 import { buildCoachWeek } from '../../../engines/coach/coach-week.engine';
 import { CoachWeekView } from './CoachWeekView';
 import { CoachReportSheet } from './CoachReportSheet';
-import { CoachLockSettingsCard } from './CoachLockSettingsCard';
+import { CoachLockSettingsCard, type CoachLockCardMode } from './CoachLockSettingsCard';
 import { CoachDeviceInviteCard } from './CoachDeviceInviteCard';
 import { CoachAssignmentsCard } from './CoachAssignmentsCard';
 import { isJoinedSpace } from '../../../core/space-invite';
@@ -101,10 +108,12 @@ import {
 } from '../../../engines/coach/coach-audit.engine';
 import {
   COACH_LOCK_KEY,
+  clearCoachPinThrottle,
   isCoachUnlocked,
   readCoachLock,
   readUnlockedAt,
-  verifyCoachPin,
+  resetCoachLock,
+  verifyCoachPinThrottled,
   writeUnlockedAt,
   type CoachLockSettings,
 } from '../../../engines/coach/coach-lock.engine';
@@ -144,6 +153,7 @@ import {
 } from '../../../engines/coach/coach-lab-order.engine';
 import { listLiveSpaceTokens, removeSpaceToken } from '../../../core/space-tokens';
 import {
+  DATA_SPACE_KEY,
   HOME_SPACE_ID,
   activateAthleteSpace,
   activateHomeSpace,
@@ -153,9 +163,11 @@ import {
   clearSessionSpaceData,
   clearSpaceData,
   deviceRawOrFallback,
+  rawKeys,
   readRegistryFromStorage,
   reloadToApplySpace,
   removeSpace,
+  spaceKeyPrefix,
   spaceUsageMap,
   toPhysicalKey,
   upsertSpace,
@@ -403,6 +415,8 @@ export const ProfileCoachTab: React.FC<{
   /** Какой атлет открыт в отчёте (по одному за раз — меньше шума на экране). */
   const [reportFor, setReportFor] = useState<string | null>(null);
   const [programFileBusy, setProgramFileBusy] = useState(false);
+  /** Пересоздаёт карточку назначений после «Забыть всех»: её библиотека в памяти. */
+  const [assignmentsRev, setAssignmentsRev] = useState(0);
   /** Копия ОДНОГО атлета — отдельное действие и отдельные сообщения. */
   const [copyNotice, setCopyNotice] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
@@ -419,6 +433,10 @@ export const ProfileCoachTab: React.FC<{
   );
   const [pinAttempt, setPinAttempt] = useState('');
   const [pinAttemptError, setPinAttemptError] = useState<string | null>(null);
+  /** Двухшаговый сброс доступа с экрана входа, когда PIN забыт. */
+  const [resetPinAsk, setResetPinAsk] = useState(false);
+  /** Режим формы PIN в карточке настроек: нужен аппаратной «назад». */
+  const [lockMode, setLockMode] = useState<CoachLockCardMode>('idle');
   /** Есть ли на телефоне биометрия и разрешена ли она в настройке PIN. */
   const [bioAvailable, setBioAvailable] = useState(false);
   const [bioBusy, setBioBusy] = useState(false);
@@ -494,6 +512,9 @@ export const ProfileCoachTab: React.FC<{
       return false;
     }
     setStateError(null);
+    // Успешное включение/выключение/правка PIN-настройки — не повод держать
+    // чужую паузу после неверных попыток: состояние замка сменил человек у экрана.
+    clearCoachPinThrottle(storage);
     setLock(next);
     if (!next.enabled) {
       writeUnlockedAt(ss(), null);
@@ -510,16 +531,50 @@ export const ProfileCoachTab: React.FC<{
     return true;
   };
 
+  /** Честный остаток паузы после серии неверных попыток. */
+  const pinCooldownText = (remainingMs: number): string => {
+    const sec = Math.max(1, Math.ceil(remainingMs / 1000));
+    return `Слишком много неверных попыток. Повторите через ${sec} с.`;
+  };
+
   const tryUnlock = async () => {
-    const ok = await verifyCoachPin(lock, pinAttempt);
-    if (!ok) {
-      setPinAttemptError('PIN не подошёл.');
+    const storage = ls();
+    const res = await verifyCoachPinThrottled(storage, pinAttempt, Date.now(), lock);
+    if (!res.ok) {
+      if (res.throttled) {
+        setPinAttemptError(pinCooldownText(res.remainingMs));
+      } else if (res.remainingMs > 0) {
+        setPinAttemptError(`PIN не подошёл. ${pinCooldownText(res.remainingMs)}`);
+      } else {
+        setPinAttemptError(`PIN не подошёл. Осталось попыток: ${res.attemptsLeft}.`);
+      }
       return;
     }
     writeUnlockedAt(ss(), new Date().toISOString());
     setPinAttempt('');
     setPinAttemptError(null);
     setUnlocked(true);
+  };
+
+  /**
+   * «Забыли PIN?» — сбрасывает PIN-настройку устройства и открывает профиль.
+   * Данные атлетов не шифровались PIN-ом и остаются на месте; в журнал пишем
+   * существующим событием «PIN выключен», без имён и текстов.
+   */
+  const resetCoachPinAccess = () => {
+    const storage = ls();
+    if (!resetCoachLock(storage)) {
+      setPinAttemptError('Не удалось сбросить PIN: хранилище недоступно. Освободите место и повторите.');
+      return;
+    }
+    writeUnlockedAt(ss(), null);
+    setLock(readCoachLock(storage));
+    setUnlocked(true);
+    setPinAttempt('');
+    setPinAttemptError(null);
+    setResetPinAsk(false);
+    setStateError(null);
+    auditEvent('pin-disabled');
   };
 
   /** Биометрия — только если она включена в настройке PIN и доступна в WebView. */
@@ -559,6 +614,13 @@ export const ProfileCoachTab: React.FC<{
    */
   useEffect(() => {
     if (!lock.enabled || !unlocked) return;
+    const checkLock = () => {
+      if (!isCoachUnlocked(lock, readUnlockedAt(ss()), Date.now())) {
+        writeUnlockedAt(ss(), null);
+        setUnlocked(false);
+        auditEvent('locked');
+      }
+    };
     const bump = () => {
       const now = Date.now();
       // `lastBumpRef.current > 0` — чтобы первое же действие после включения PIN
@@ -567,18 +629,21 @@ export const ProfileCoachTab: React.FC<{
       lastBumpRef.current = now;
       if (isCoachUnlocked(lock, readUnlockedAt(ss()), now)) writeUnlockedAt(ss(), new Date(now).toISOString());
     };
-    const timer = setInterval(() => {
-      if (!isCoachUnlocked(lock, readUnlockedAt(ss()), Date.now())) {
-        writeUnlockedAt(ss(), null);
-        setUnlocked(false);
-        auditEvent('locked');
-      }
-    }, 30_000);
+    const timer = setInterval(checkLock, 30_000);
+    // Возврат на вкладку/в приложение не должен ждать следующего тика таймера:
+    // если автовыход уже истёк, закрываем профиль сразу, а не через до 30 с.
+    const onVisibility = () => {
+      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') checkLock();
+    };
     window.addEventListener('pointerdown', bump);
     window.addEventListener('keydown', bump);
+    window.addEventListener('focus', checkLock);
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('pointerdown', bump);
       window.removeEventListener('keydown', bump);
+      window.removeEventListener('focus', checkLock);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
       clearInterval(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1060,12 +1125,16 @@ export const ProfileCoachTab: React.FC<{
     setCopyBusy(true);
     try {
       const sid = athleteSpaceId(athlete.id);
-      let stores: Record<string, unknown[]> = {};
+      let stores: Record<string, unknown[]>;
       try {
         const mod = await loadDb();
         stores = await mod.readSpaceStores(sid);
       } catch {
-        stores = {};
+        // Без записей базы копия была бы неполной, а подпись «готово» — ложью.
+        setCopyError(
+          'Не удалось прочитать записи базы атлета — копия не собрана, чтобы не потерять данные. Повторите попытку.',
+        );
+        return;
       }
       const { copy, bytes } = collectAthleteCopy({ storage, spaceId: sid, stores, label: athlete.name });
       if (bytes > ATHLETE_COPY_MAX_BYTES) {
@@ -1084,6 +1153,10 @@ export const ProfileCoachTab: React.FC<{
         JSON.stringify(copy, null, 2),
         'application/json;charset=utf-8',
       );
+      if (res === 'failed') {
+        setCopyError('Не удалось сохранить файл копии — копия не выгружена. Проверьте свободное место и повторите.');
+        return;
+      }
       setCopyNotice(
         `Копия: ${d.keys} ${plural(d.keys, 'ключ', 'ключа', 'ключей')}, ${d.records} ${plural(d.records, 'запись', 'записи', 'записей')} · ${share.shareOutcomeLabel(res)}. Фото веса в копию не входят.`,
       );
@@ -1145,29 +1218,87 @@ export const ProfileCoachTab: React.FC<{
         setCopyError('Не удалось создать карточку для копии.');
         return;
       }
+      const createdAthlete = created.athlete;
+      const sid = athleteSpaceId(createdAthlete.id);
+      const expectedKeys = Object.keys(copy.keys).length;
+      const written = applyAthleteCopyKeys(storage, sid, copy);
+      if (written !== expectedKeys) {
+        // Часть ключей не записалась (квота/приватный режим): не оставляем
+        // «наполовину восстановленного» и не создаём карточку.
+        clearSpaceData(deviceRawOrFallback(storage), sid);
+        clearSessionSpaceData(sid);
+        setCopyError(
+          `Не удалось записать настройки копии (${written} из ${expectedKeys}) — копия не восстановлена. Проверьте свободное место и повторите.`,
+        );
+        return;
+      }
+      const d = describeAthleteCopy(copy);
+      let dbMod: Awaited<ReturnType<typeof loadDb>> | null = null;
+      const rollbackSpace = async () => {
+        try {
+          if (dbMod) await dbMod.deleteSpaceDatabases([sid]);
+        } catch {
+          /* база могла не успеть создаться */
+        }
+        clearSpaceData(deviceRawOrFallback(storage), sid);
+        clearSessionSpaceData(sid);
+      };
+      try {
+        dbMod = await loadDb();
+        await dbMod.writeSpaceStores(sid, copy.stores as Record<string, any[]>, { throwOnError: true });
+      } catch {
+        // Не оставляем «наполовину восстановленного»: карточку не создаём,
+        // уже записанные ключи и возможную базу убираем.
+        await rollbackSpace();
+        setCopyError(
+          'Не удалось записать записи базы атлета — копия не восстановлена. Проверьте свободное место и повторите.',
+        );
+        return;
+      }
+      const prevRegistry = readRegistryFromStorage();
+      let prevStateRaw: string | null = null;
+      try {
+        prevStateRaw = storage.getItem(COACH_STORE_KEY);
+      } catch {
+        prevStateRaw = null;
+      }
       if (!apply(created.state, { silent: true })) {
+        await rollbackSpace();
         setCopyError(STORAGE_ERROR_TEXT);
         return;
       }
-      const sid = athleteSpaceId(created.athlete.id);
-      const written = applyAthleteCopyKeys(storage, sid, copy);
-      let records = 0;
-      try {
-        const mod = await loadDb();
-        await mod.writeSpaceStores(sid, copy.stores as Record<string, any[]>);
-        records = describeAthleteCopy(copy).records;
-      } catch {
-        /* настройки уже записаны; честно скажем про базу ниже */
-      }
       writeRegistryToStorage(
-        upsertSpace(readRegistryFromStorage(), { id: sid, athleteId: created.athlete.id, label: created.athlete.name })
-          .registry,
+        upsertSpace(prevRegistry, { id: sid, athleteId: createdAthlete.id, label: createdAthlete.name }).registry,
       );
+      const regAfter = readRegistryFromStorage();
+      if (!regAfter.spaces.some((s) => s.id === sid && s.athleteId === createdAthlete.id)) {
+        // Реестр не сохранился (квота/сбой): откатываем карточку, ключи и базу,
+        // чтобы не оставить атлета без пространства в реестре.
+        let restored = true;
+        try {
+          if (prevStateRaw !== null) storage.setItem(COACH_STORE_KEY, prevStateRaw);
+          else storage.removeItem(COACH_STORE_KEY);
+          if ((storage.getItem(COACH_STORE_KEY) ?? null) !== prevStateRaw) restored = false;
+        } catch {
+          restored = false;
+        }
+        setState(readCoachState(storage));
+        await rollbackSpace();
+        writeRegistryToStorage(prevRegistry);
+        setCopyError(
+          `Не удалось сохранить реестр пространств — копия не восстановлена${
+            restored ? '' : ' (прежнее состояние карточек могло не восстановиться)'
+          }. Проверьте свободное место и повторите.`,
+        );
+        return;
+      }
       setRegistryRev((v) => v + 1);
       setSnapshotsRev((v) => v + 1);
       setCopyNotice(
         `Восстановлено в нового атлета «${created.athlete.name}»: ${written} ${plural(written, 'ключ', 'ключа', 'ключей')}` +
-          (records ? `, ${records} ${plural(records, 'запись', 'записи', 'записей')} в базе` : ', записей базы нет') +
+          (d.records
+            ? `, ${d.records} ${plural(d.records, 'запись', 'записи', 'записей')} в базе`
+            : ', записей базы нет') +
           '. Фото веса копия не содержит.',
       );
       auditEvent('copy-imported', created.athlete.id);
@@ -1552,6 +1683,8 @@ export const ProfileCoachTab: React.FC<{
       COACH_PLANNER_KEY,
       COACH_LOG_KEY,
       COACH_LAB_ORDERS_KEY,
+      COACH_PROGRAMS_KEY,
+      COACH_ASSIGNMENTS_KEY,
       COACH_STORE_KEY,
     ] as const;
     const backups: Record<string, string | null> = {};
@@ -1582,6 +1715,63 @@ export const ProfileCoachTab: React.FC<{
       return ok;
     };
 
+    // Снимок пространств атлетов и реестра: если удаление не завершится,
+    // возвращаем не только записи тренера, но и ключи пространств/реестр.
+    const regBeforeForget = readRegistryFromStorage();
+    const joinedBeforeForget = new Set(
+      listLiveSpaceTokens()
+        .filter((r) => r.role === 'athlete')
+        .map((r) => r.spaceId),
+    );
+    const forgetIds = regBeforeForget.spaces
+      .filter((s) => s.id !== HOME_SPACE_ID && !joinedBeforeForget.has(s.id))
+      .map((s) => s.id);
+    const spaceBackup: Array<{ key: string; value: string }> = [];
+    try {
+      const rawBefore = deviceRawOrFallback(storage);
+      const prefixes = forgetIds.map((id) => spaceKeyPrefix(id));
+      for (const key of rawKeys(rawBefore)) {
+        if (!prefixes.some((p) => key.startsWith(p))) continue;
+        const value = rawBefore.getItem(key);
+        if (value !== null) spaceBackup.push({ key, value });
+      }
+    } catch {
+      /* снимок ключей не прочитался — откат вернёт хотя бы записи тренера */
+    }
+    let registrySnapshot: { raw: string | null } | null = null;
+    try {
+      registrySnapshot = { raw: storage.getItem(DATA_SPACE_KEY) };
+    } catch {
+      registrySnapshot = null;
+    }
+    const restoreSpaces = (): boolean => {
+      let ok = true;
+      if (registrySnapshot) {
+        try {
+          if (registrySnapshot.raw === null) storage.removeItem(DATA_SPACE_KEY);
+          else storage.setItem(DATA_SPACE_KEY, registrySnapshot.raw);
+        } catch {
+          ok = false;
+        }
+      }
+      for (const { key, value } of spaceBackup) {
+        try {
+          if (storage.getItem(key) === value) continue;
+          storage.setItem(key, value);
+          if (storage.getItem(key) !== value) ok = false;
+        } catch {
+          ok = false;
+        }
+      }
+      if (registrySnapshot) {
+        const restoredReg = readRegistryFromStorage();
+        for (const id of forgetIds) {
+          if (!restoredReg.spaces.some((s) => s.id === id)) ok = false;
+        }
+      }
+      return ok;
+    };
+
     const clearedState: CoachState = { ...state, athletes: [], activeAthleteId: null };
     const stateProbeRaw = backups[COACH_STORE_KEY] ?? serializeCoachState(state);
     const steps: { key: string; label: string; write: () => boolean }[] = [
@@ -1597,6 +1787,18 @@ export const ProfileCoachTab: React.FC<{
         key: COACH_LAB_ORDERS_KEY,
         label: 'назначения анализов',
         write: () => writeCoachLabOrdersChecked(storage, emptyCoachLabOrders()),
+      },
+      // В библиотеках сохраняются имена атлетов (названия/источник шаблонов):
+      // после «забыли людей» их тоже не должно остаться.
+      {
+        key: COACH_PROGRAMS_KEY,
+        label: 'библиотека программ',
+        write: () => writeCoachProgramsChecked(storage, emptyCoachPrograms()),
+      },
+      {
+        key: COACH_ASSIGNMENTS_KEY,
+        label: 'библиотека назначений',
+        write: () => writeCoachAssignmentsChecked(storage, emptyCoachAssignments()),
       },
       {
         key: COACH_STORE_KEY,
@@ -1642,11 +1844,13 @@ export const ProfileCoachTab: React.FC<{
       await forgetAllAthletes();
     } catch {
       const restored = restoreKeys(steps.map((s) => s.key));
+      const spacesRestored = restoreSpaces();
+      setRegistryRev((v) => v + 1);
       setForgetBusy(false);
       setForgetError(
-        restored
-          ? 'Не удалось завершить удаление данных атлетов. Записи тренера восстановлены; проверьте список и повторите.'
-          : 'Не удалось завершить удаление данных атлетов, и прежние записи тренера восстановить полностью не удалось. Проверьте заметки, задачи и журнал и повторите.',
+        restored && spacesRestored
+          ? 'Не удалось завершить удаление данных атлетов. Записи тренера, ключи пространств и реестр восстановлены; проверьте список и повторите.'
+          : 'Не удалось завершить удаление данных атлетов, и прежние записи восстановить полностью не удалось. Проверьте заметки, задачи, журнал и список атлетов и повторите.',
       );
       return;
     }
@@ -1668,14 +1872,28 @@ export const ProfileCoachTab: React.FC<{
     // Карточки очищаем после удаления пространств (пробная запись выше уже
     // проверила, что ключ пишется). Если запись всё же не прошла — не врём
     // «готово»: пространства удалены, но карточки остались.
+    const clearLibraryUi = () => {
+      setPrograms(emptyCoachPrograms());
+      setIssue(null);
+      setIssuePick(new Set());
+      setIssueConfirm(false);
+      setProgramNotice(null);
+      setProgramError(null);
+      setConfirmProgramDelete(null);
+      setRenameProgramId(null);
+      setAssignmentsRev((v) => v + 1);
+    };
     if (!writeCoachStateChecked(storage, clearedState)) {
+      // Библиотеки уже очищены в хранилище — не держим их имена в памяти.
+      clearLibraryUi();
       setForgetBusy(false);
       setForgetError(
-        'Данные атлетов удалены, но карточки атлетов не удалось очистить: не хватило места в хранилище. Освободите место и повторите «Забыть всех».',
+        'Данные атлетов удалены, библиотеки программ и назначений очищены, но карточки атлетов не удалось очистить: не хватило места в хранилище. Освободите место и повторите «Забыть всех».',
       );
       setRegistryRev((v) => v + 1);
       return;
     }
+    clearLibraryUi();
     setState(clearedState);
     setStateError(null);
     setSpaceDbRecords({});
@@ -1782,6 +2000,8 @@ export const ProfileCoachTab: React.FC<{
    * Инбокс — те же факты, что на карточках, но одной строкой «к кому идти».
    * Строится из уже загруженных сводок: ни одного лишнего чтения базы.
    */
+  /** Ревизия назначений анализов: инбокс перечитывает их после правок в карточке. */
+  const [labOrdersRev, setLabOrdersRev] = useState(0);
   const inbox = useMemo(
     () =>
       buildCoachInbox(
@@ -1791,7 +2011,10 @@ export const ProfileCoachTab: React.FC<{
           adherence: adherence[a.id],
         })),
       ),
-    [state.athletes, snapshots, adherence],
+    // labOrdersRev: buildCoachInbox читает назначения анализов из устройства —
+    // без ревизии строка «анализы просрочены» не обновлялась после их правки.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.athletes, snapshots, adherence, labOrdersRev],
   );
 
   /** Недельный вид: задачи по дням + факты атлетов. Считается из уже загруженного. */
@@ -1858,27 +2081,42 @@ export const ProfileCoachTab: React.FC<{
 
   const sectionLabel = (id: CoachSectionId): string => COACH_SECTIONS.find((s) => s.id === id)?.label ?? id;
 
+  /** Замок активен: наружу показываем только экран входа. */
+  const lockGate = state.enabled && lock.enabled && !unlocked;
+
   /**
    * Аппаратная «назад» (APK, LIFO) закрывает верхний слой режима тренера, а не
-   * выбрасывает с вкладки: сначала PIN-диалог, затем подтверждение выдачи,
-   * панель выдачи, отчёт, комментарий недели, подтверждения удаления/отмены
-   * переименования и правка карточки — строго по одному слою за нажатие.
+   * выбрасывает с вкладки: сначала подтверждение сброса PIN и PIN-диалог, затем
+   * форма PIN в карточке настроек, подтверждение выдачи, панель выдачи, отчёт,
+   * комментарий недели, подтверждения удаления/отмены переименования и правка
+   * карточки — строго по одному слою за нажатие.
    */
-  const coachLayerOpen =
-    !!pinFor ||
-    issueConfirm ||
-    !!issue ||
-    !!reportFor ||
-    !!weekCommentFor ||
-    !!confirmProgramDelete ||
-    !!confirmDeleteId ||
-    !!confirmOrphanId ||
-    confirmForgetAll ||
-    !!renameProgramId ||
-    !!editingId;
+  const coachLayerOpen = lockGate
+    ? resetPinAsk
+    : resetPinAsk ||
+      !!pinFor ||
+      lockMode !== 'idle' ||
+      issueConfirm ||
+      !!issue ||
+      !!reportFor ||
+      !!weekCommentFor ||
+      !!confirmProgramDelete ||
+      !!confirmDeleteId ||
+      !!confirmOrphanId ||
+      confirmForgetAll ||
+      !!renameProgramId ||
+      !!editingId;
   const closeCoachTopLayer = () => {
+    if (resetPinAsk) {
+      setResetPinAsk(false);
+      return;
+    }
     if (pinFor) {
       setPinFor(null);
+      return;
+    }
+    if (!lockGate && lockMode !== 'idle') {
+      setLockMode('idle');
       return;
     }
     if (issueConfirm) {
@@ -1928,7 +2166,7 @@ export const ProfileCoachTab: React.FC<{
 
   // Замок: если включён PIN и сессия не разблокирована, наружу показываем
   // ТОЛЬКО экран входа. Никакого «частично видно» — иначе PIN бессмысленен.
-  if (state.enabled && lock.enabled && !unlocked) {
+  if (lockGate) {
     return (
       <div
         className="pf-coach"
@@ -1988,8 +2226,56 @@ export const ProfileCoachTab: React.FC<{
             {bioBusy ? 'Проверяем…' : 'Отпечаток или Face'}
           </button>
         )}
+        {!resetPinAsk ? (
+          <button
+            type="button"
+            data-coach="lock-reset-ask"
+            onClick={() => {
+              setResetPinAsk(true);
+              setPinAttemptError(null);
+            }}
+            style={{ ...btn('ghost'), alignSelf: 'flex-start' }}
+          >
+            Забыли PIN? Сбросить доступ к тренеру
+          </button>
+        ) : (
+          <div
+            data-coach="lock-reset-confirm"
+            style={{
+              display: 'grid',
+              gap: 8,
+              padding: 10,
+              borderRadius: 12,
+              border: '1px solid rgba(239,68,68,0.35)',
+              background: 'rgba(239,68,68,0.08)',
+            }}
+          >
+            <div role="alert" style={{ fontSize: 11.5, color: '#fecaca', lineHeight: 1.5 }}>
+              Сбросить доступ к тренеру? PIN выключится, и профиль откроется без кода на этом устройстве. Данные атлетов
+              PIN-ом не шифровались и останутся на месте — их увидит любой, кто возьмёт телефон.
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                data-coach="lock-reset-confirm-btn"
+                onClick={resetCoachPinAccess}
+                style={btn('danger')}
+              >
+                Сбросить доступ
+              </button>
+              <button
+                type="button"
+                data-coach="lock-reset-cancel"
+                onClick={() => setResetPinAsk(false)}
+                style={btn('ghost')}
+              >
+                Оставить PIN
+              </button>
+            </div>
+          </div>
+        )}
         <div style={{ fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.45 }}>
-          Забыли PIN? Восстановить его нельзя, но данные остаются на месте.
+          PIN не шифрует данные: если он забыт, доступ можно сбросить — данные останутся на месте.
         </div>
       </div>
     );
@@ -2342,12 +2628,20 @@ export const ProfileCoachTab: React.FC<{
 
           {/* Назначения: рацион, БАДы, анализы и лист назначения. Выдача — как
               у тренировки: объект + библиотека, а не «зайди в его профиль». */}
-          <CoachAssignmentsCard athletes={state.athletes} activeAthleteId={active?.id ?? null} onAudit={auditEvent} />
+          <CoachAssignmentsCard
+            key={`assignments-${assignmentsRev}`}
+            athletes={state.athletes}
+            activeAthleteId={active?.id ?? null}
+            onAudit={auditEvent}
+            onLabOrdersChange={() => setLabOrdersRev((n) => n + 1)}
+          />
 
           <CoachLockSettingsCard
             settings={lock}
             audit={audit}
             onChange={applyLock}
+            mode={lockMode}
+            onModeChange={setLockMode}
             onEvent={(kind) => {
               auditEvent(kind);
             }}
@@ -3795,8 +4089,8 @@ export const ProfileCoachTab: React.FC<{
                   data-coach="forget-all-done"
                   style={{ fontSize: 12, color: colors.textMuted, marginTop: 6, lineHeight: 1.5 }}
                 >
-                  Данные атлетов удалены: пространства, базы, карточки, заметки, задачи и журнал. Ваши собственные
-                  данные на месте.
+                  Данные атлетов удалены: пространства, базы, карточки, заметки, задачи, журнал и библиотеки программ и
+                  назначений. Ваши собственные данные на месте.
                 </div>
               ) : (
                 <>
@@ -3806,8 +4100,8 @@ export const ProfileCoachTab: React.FC<{
                   >
                     Удалит данные атлетов ({athleteSpaces.length}{' '}
                     {plural(athleteSpaces.length, 'пространство', 'пространства', 'пространств')}: профили, дневники,
-                    планы, анализы, фото веса) вместе с карточками, заметками, задачами и журналом. Ваши собственные
-                    данные останутся. Отменить это нельзя.
+                    планы, анализы, фото веса) вместе с карточками, заметками, задачами, журналом и библиотеками
+                    программ и назначений. Ваши собственные данные останутся. Отменить это нельзя.
                   </div>
                   <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
                     <button

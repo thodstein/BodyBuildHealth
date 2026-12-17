@@ -197,6 +197,78 @@ describe('экспорт задач', () => {
       '"exportedAt": "2026-12-17T10:00:00.000Z"',
     );
   });
+
+  it('ICS: RRULE для daily/weekly/monthly, у неповторяющейся задачи RRULE нет', () => {
+    let s = emptyCoachPlanner();
+    s = addCoachTask(
+      s,
+      { title: 'Ежедневно', date: '2026-12-17', repeat: 'daily' },
+      { id: 'd', now: '2026-12-01T10:00:00.000Z' },
+    ).store;
+    s = addCoachTask(
+      s,
+      { title: 'Еженедельно', date: '2026-12-17', repeat: 'weekly' },
+      { id: 'w', now: '2026-12-01T10:00:00.000Z' },
+    ).store;
+    s = addCoachTask(
+      s,
+      { title: 'Ежемесячно', date: '2026-12-17', repeat: 'monthly' },
+      { id: 'm', now: '2026-12-01T10:00:00.000Z' },
+    ).store;
+    s = addCoachTask(s, { title: 'Один раз', date: '2026-12-17' }, { id: 'n', now: '2026-12-01T10:00:00.000Z' }).store;
+    const text = icsUnfold(buildPlannerIcs(s, new Date('2026-12-17T10:00:00Z')));
+    const blocks = text
+      .split('BEGIN:VEVENT')
+      .slice(1)
+      .map((b) => b.split('END:VEVENT')[0]);
+    const blockOf = (uid: string): string => blocks.find((b) => b.includes(`UID:${uid}`)) ?? '';
+    expect(blockOf('planner-d@bodybuildhealth')).toContain('RRULE:FREQ=DAILY');
+    expect(blockOf('planner-w@bodybuildhealth')).toContain('RRULE:FREQ=WEEKLY');
+    expect(blockOf('planner-m@bodybuildhealth')).toContain('RRULE:FREQ=MONTHLY');
+    expect(blockOf('planner-n@bodybuildhealth')).not.toContain('RRULE:');
+    expect(text.match(/RRULE:/g)).toHaveLength(3);
+  });
+
+  it('ICS: остальные повторы — eod/biweekly/yearly/weekdays/custom и текст повтора в DESCRIPTION', () => {
+    let s = emptyCoachPlanner();
+    const add = (id: string, extra: Parameters<typeof addCoachTask>[1]): void => {
+      s = addCoachTask(s, extra, { id, now: '2026-12-01T10:00:00.000Z' }).store;
+    };
+    add('eod', { title: 'Через день', date: '2026-12-17', repeat: 'eod' });
+    add('bi', { title: 'Раз в 2 недели', date: '2026-12-17', repeat: 'biweekly' });
+    add('year', { title: 'Каждый год', date: '2026-12-17', repeat: 'yearly' });
+    add('wd', { title: 'Пн и Ср', date: '2026-12-17', repeat: 'weekdays', repeatDays: [0, 2] });
+    add('cust', { title: 'Каждые 10 дней', date: '2026-12-17', repeat: 'custom', repeatInterval: 10 });
+    const text = icsUnfold(buildPlannerIcs(s, new Date('2026-12-17T10:00:00Z')));
+    const blocks = text
+      .split('BEGIN:VEVENT')
+      .slice(1)
+      .map((b) => b.split('END:VEVENT')[0]);
+    const blockOf = (uid: string): string => blocks.find((b) => b.includes(`UID:${uid}`)) ?? '';
+    expect(blockOf('planner-eod@bodybuildhealth')).toContain('RRULE:FREQ=DAILY;INTERVAL=2');
+    expect(blockOf('planner-bi@bodybuildhealth')).toContain('RRULE:FREQ=WEEKLY;INTERVAL=2');
+    expect(blockOf('planner-year@bodybuildhealth')).toContain('RRULE:FREQ=YEARLY');
+    expect(blockOf('planner-wd@bodybuildhealth')).toContain('RRULE:FREQ=WEEKLY;BYDAY=MO,WE');
+    expect(blockOf('planner-cust@bodybuildhealth')).toContain('RRULE:FREQ=DAILY;INTERVAL=10');
+    expect(blockOf('planner-cust@bodybuildhealth')).toContain('Повтор: Каждые 10 дн.');
+  });
+
+  it('ICS: UID стабилен между экспортами и не зависит от времени выгрузки', () => {
+    const s = addCoachTask(
+      emptyCoachPlanner(),
+      { title: 'Стабильная', date: '2026-12-17' },
+      { id: 'stable-id', now: '2026-12-01T10:00:00.000Z' },
+    ).store;
+    const uidsAt = (now: string): string[] =>
+      icsUnfold(buildPlannerIcs(s, new Date(now)))
+        .split('\r\n')
+        .filter((line) => line.startsWith('UID:'))
+        .map((line) => line.slice(4));
+    const first = uidsAt('2026-12-17T10:00:00Z');
+    const second = uidsAt('2027-01-01T23:59:59Z');
+    expect(first).toEqual(['planner-stable-id@bodybuildhealth']);
+    expect(second).toEqual(first);
+  });
 });
 
 describe('импорт задач', () => {
@@ -279,6 +351,22 @@ describe('импорт задач', () => {
     const confirm = container.querySelector('[data-planner="import-confirm"]') as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
     expect(localStorage.getItem(COACH_PLANNER_KEY)).toBe(before);
+  });
+
+  it('дубликат с другим id пропускается: та же задача из файла не плодит копию', async () => {
+    seedTwo();
+    const exported = buildPlannerExportJson(readCoachPlanner(localStorage));
+    const parsed = JSON.parse(exported) as { version: number; exportedAt: string; items: CoachTask[] };
+    parsed.items = parsed.items.map((t) => ({ ...t, id: `${t.id}_renamed` }));
+    const { container } = render(<ProfilePlannerTab />);
+    importFile(container, JSON.stringify(parsed));
+    await waitFor(() => expect(container.querySelector('[data-planner="import-preview"]')).not.toBeNull());
+    const counts = container.querySelector('[data-planner="import-counts"]')?.textContent ?? '';
+    expect(counts).toContain('Будет добавлено: 0');
+    expect(counts).toContain('уже были: 2');
+    const confirm = container.querySelector('[data-planner="import-confirm"]') as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    expect(readCoachPlanner(localStorage).items.map((t) => t.id)).toEqual(['a', 'b']);
   });
 
   it('«Отмена» на шаге подтверждения ничего не пишет', async () => {
@@ -396,5 +484,66 @@ describe('чистые helpers planner-export', () => {
     expect(res.added).toBe(1);
     expect(res.duplicates).toBe(0);
     expect(current.items).toHaveLength(1);
+  });
+
+  it('mergePlannerImport пропускает ту же задачу с другим id (дубликат по содержимому)', () => {
+    const input = {
+      title: 'Присед',
+      date: '2026-12-17',
+      time: '18:30',
+      tags: ['зал'],
+      priority: 'high' as const,
+      list: 'training' as const,
+      note: 'тяжёлый',
+      reminder: '09:30',
+      athleteId: 'a1',
+    };
+    const current = addCoachTask(emptyCoachPlanner(), input, { id: 'x', now: '2026-12-01T10:00:00.000Z' }).store;
+    const renamedId = addCoachTask(emptyCoachPlanner(), input, {
+      id: 'other-id',
+      now: '2027-01-05T12:00:00.000Z',
+    }).store.items;
+    const res = mergePlannerImport(current, renamedId);
+    expect(res.added).toBe(0);
+    expect(res.duplicates).toBe(1);
+    expect(res.renamed).toBe(0);
+    expect(res.store.items.map((t) => t.id)).toEqual(['x']);
+  });
+
+  it('mergePlannerImport: тот же id с другим содержимым получает новый id, существующая не меняется', () => {
+    const current = addCoachTask(emptyCoachPlanner(), { title: 'Старая', date: '2026-12-17' }, { id: 'x' }).store;
+    const incoming = addCoachTask(emptyCoachPlanner(), { title: 'Новая', date: '2026-12-17' }, { id: 'x' }).store.items;
+    const res = mergePlannerImport(current, incoming);
+    expect(res.added).toBe(1);
+    expect(res.renamed).toBe(1);
+    expect(res.duplicates).toBe(0);
+    expect(res.store.items.map((t) => t.id).sort()).toEqual(['x', 'x_imp']);
+    expect(res.store.items.find((t) => t.id === 'x')?.title).toBe('Старая');
+    expect(res.store.items.find((t) => t.id === 'x_imp')?.title).toBe('Новая');
+  });
+
+  it('mergePlannerImport: дубликаты по содержимому внутри самого файла тоже пропускаются', () => {
+    const current = emptyCoachPlanner();
+    const incoming = [
+      ...addCoachTask(emptyCoachPlanner(), { title: 'Одна', date: '2026-12-17' }, { id: 'a1' }).store.items,
+      ...addCoachTask(emptyCoachPlanner(), { title: 'Одна', date: '2026-12-17' }, { id: 'a2' }).store.items,
+    ];
+    const res = mergePlannerImport(current, incoming);
+    expect(res.added).toBe(1);
+    expect(res.duplicates).toBe(1);
+    expect(res.store.items.map((t) => t.id)).toEqual(['a1']);
+  });
+
+  it('mergePlannerImport: выполнена та же задача или нет — это не новое содержимое', () => {
+    const current = completeCoachTask(
+      addCoachTask(emptyCoachPlanner(), { title: 'Витамин D', date: '2026-12-17' }, { id: 'v1' }).store,
+      'v1',
+    );
+    const incoming = addCoachTask(emptyCoachPlanner(), { title: 'Витамин D', date: '2026-12-17' }, { id: 'v2' }).store
+      .items;
+    const res = mergePlannerImport(current, incoming);
+    expect(res.added).toBe(0);
+    expect(res.duplicates).toBe(1);
+    expect(res.store.items).toHaveLength(1);
   });
 });

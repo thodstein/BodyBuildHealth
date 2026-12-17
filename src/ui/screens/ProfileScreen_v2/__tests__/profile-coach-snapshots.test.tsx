@@ -16,7 +16,11 @@ const spaceStores = vi.hoisted(() => ({
   failFor: new Set<string>(),
 }));
 
-const dbWrites = vi.hoisted(() => ({ written: [] as { sid: string; stores: Record<string, unknown[]> }[] }));
+const dbWrites = vi.hoisted(() => ({
+  written: [] as { sid: string; stores: Record<string, unknown[]> }[],
+  failWrite: null as Error | null,
+  deleted: [] as string[][],
+}));
 
 vi.mock('../../../../core/db', () => ({
   readSpaceStores: vi.fn(async (sid: string) => {
@@ -24,7 +28,11 @@ vi.mock('../../../../core/db', () => ({
     return spaceStores.bySpace[sid] ?? {};
   }),
   writeSpaceStores: vi.fn(async (sid: string, stores: Record<string, unknown[]>) => {
+    if (dbWrites.failWrite) throw dbWrites.failWrite;
     dbWrites.written.push({ sid, stores });
+  }),
+  deleteSpaceDatabases: vi.fn(async (ids: readonly string[]) => {
+    dbWrites.deleted.push([...ids]);
   }),
   spaceDbRecordCount: vi.fn(async () => 0),
   listSpaceDatabaseIds: vi.fn(async () => null),
@@ -60,7 +68,14 @@ import {
   setCoachEnabled,
   writeCoachState,
 } from '../../../../engines/coach/coach-mode.engine';
-import { _resetDataSpaceCache, athleteSpaceId, toPhysicalKey } from '../../../../core/data-space';
+import {
+  DATA_SPACE_KEY,
+  _resetDataSpaceCache,
+  athleteSpaceId,
+  readRegistryFromStorage,
+  toPhysicalKey,
+} from '../../../../core/data-space';
+import { readCoachAudit } from '../../../../engines/coach/coach-audit.engine';
 import { readCoachNotes } from '../../../../engines/coach/coach-notes.engine';
 import { readCoachPrograms } from '../../../../engines/coach/coach-program-library.engine';
 import { readCoachState } from '../../../../engines/coach/coach-mode.engine';
@@ -75,6 +90,8 @@ beforeEach(() => {
   spaceStores.bySpace = {};
   spaceStores.failFor = new Set();
   dbWrites.written = [];
+  dbWrites.failWrite = null;
+  dbWrites.deleted = [];
   shareCalls.printed = [];
   shareCalls.saved = [];
   shareCalls.copied = [];
@@ -529,6 +546,80 @@ describe('копия одного атлета', () => {
     expect(after.athletes.map((a) => a.name)).toContain('Иван');
   });
 
+  it('ошибка чтения базы при выгрузке — честная ошибка, файл не создаётся', async () => {
+    seed(['Иван']);
+    const sid = athleteSpaceId('a1');
+    spaceStores.failFor = new Set([sid]);
+    const { container } = render(<ProfileCoachTab />);
+    const ivan = cardByName(container, 'Иван')!;
+    fireEvent.click(ivan.querySelector('[data-coach="athlete-copy-export"]') as HTMLElement);
+
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="copy-error"]')?.textContent).toContain(
+        'Не удалось прочитать записи базы атлета',
+      ),
+    );
+    expect(container.querySelector('[data-coach="copy-error"]')?.textContent).toContain('копия не собрана');
+    expect(container.querySelector('[data-coach="copy-notice"]')).toBeNull();
+    expect(shareCalls.saved).toHaveLength(0);
+
+    // Связь с базой вернулась — повтор собирает полную копию.
+    spaceStores.failFor = new Set();
+    spaceStores.bySpace[sid] = { training_log: [{ id: 'l1', date: coachToday(), sets: [{ weight: 100, reps: 5 }] }] };
+    fireEvent.click(ivan.querySelector('[data-coach="athlete-copy-export"]') as HTMLElement);
+    await waitFor(() => expect(shareCalls.saved).toHaveLength(1));
+    expect(container.querySelector('[data-coach="copy-error"]')).toBeNull();
+  });
+
+  it('ошибка записи базы при восстановлении не создаёт карточку и честно говорит об этом', async () => {
+    seed(['Иван']);
+    const copy = {
+      app: 'bodybuildhealth',
+      kind: 'coach-athlete-copy',
+      version: 1,
+      createdAt: '2026-11-01T10:00:00.000Z',
+      label: 'Сергей',
+      keys: { he_weight_log: JSON.stringify([{ date: coachToday(), weight: 90 }]) },
+      stores: { training_log: [{ id: 'l1', date: coachToday(), sets: [{ weight: 120, reps: 3 }] }] },
+    };
+    const file = new File([JSON.stringify(copy)], 'sergey.coach-athlete.json', { type: 'application/json' });
+    dbWrites.failWrite = new Error('QuotaExceededError');
+
+    const { container } = render(<ProfileCoachTab />);
+    fireEvent.change(container.querySelector('[data-coach="athlete-copy-import"]') as HTMLElement, {
+      target: { files: [file] },
+    });
+
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="copy-error"]')?.textContent).toContain(
+        'Не удалось записать записи базы',
+      ),
+    );
+    expect(container.querySelector('[data-coach="copy-notice"]')).toBeNull();
+    // Карточка не появилась, настройки-сироты убраны, реестр не тронут.
+    const after = readCoachState(localStorage);
+    expect(after.athletes.map((a) => a.name)).toEqual(['Иван']);
+    const leftover: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i) ?? '';
+      if (k.startsWith('he_ath_') && k.includes('he_weight_log')) leftover.push(k);
+    }
+    expect(leftover).toEqual([]);
+    expect(dbWrites.deleted.flat().length).toBeGreaterThan(0);
+
+    // Сбой устранён — повтор восстанавливает копию целиком.
+    dbWrites.failWrite = null;
+    const file2 = new File([JSON.stringify(copy)], 'sergey.coach-athlete.json', { type: 'application/json' });
+    fireEvent.change(container.querySelector('[data-coach="athlete-copy-import"]') as HTMLElement, {
+      target: { files: [file2] },
+    });
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="copy-notice"]')?.textContent).toContain('Сергей (копия)'),
+    );
+    expect(readCoachState(localStorage).athletes.map((a) => a.name)).toContain('Сергей (копия)');
+    expect(dbWrites.written).toHaveLength(1);
+  });
+
   it('чужой файл отклоняется и ничего не создаёт', async () => {
     seed(['Иван']);
     const file = new File([JSON.stringify({ app: 'bodybuildhealth', kind: 'coach-program', version: 1 })], 'x.json', {
@@ -542,5 +633,138 @@ describe('копия одного атлета', () => {
     expect(container.querySelector('[data-coach="copy-error"]')?.textContent).toContain('не копия атлета');
     expect(readCoachState(localStorage).athletes).toHaveLength(1);
     expect(dbWrites.written).toHaveLength(0);
+  });
+
+  it('ошибка сохранения файла копии — ошибка без «готово» и без записи в журнал', async () => {
+    seed(['Иван']);
+    const sid = athleteSpaceId('a1');
+    localStorage.setItem(toPhysicalKey(sid, 'he_weight_log'), JSON.stringify([{ date: coachToday(), weight: 82.5 }]));
+    const share = await import('../../../../core/apk-share');
+    vi.mocked(share.saveTextFileApk).mockResolvedValueOnce('failed' as never);
+
+    const { container } = render(<ProfileCoachTab />);
+    const ivan = cardByName(container, 'Иван')!;
+    fireEvent.click(ivan.querySelector('[data-coach="athlete-copy-export"]') as HTMLElement);
+
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="copy-error"]')?.textContent).toContain(
+        'Не удалось сохранить файл копии',
+      ),
+    );
+    expect(container.querySelector('[data-coach="copy-notice"]')).toBeNull();
+    expect(container.querySelector('[data-coach="copy-error"]')?.textContent).not.toContain('Копия:');
+    expect(readCoachAudit(localStorage).items.map((e) => e.kind)).not.toContain('copy-exported');
+  });
+
+  it('нехватка места на части ключей при восстановлении откатывает запись и не создаёт карточку', async () => {
+    seed(['Иван']);
+    const copy = {
+      app: 'bodybuildhealth',
+      kind: 'coach-athlete-copy',
+      version: 1,
+      createdAt: '2026-11-01T10:00:00.000Z',
+      label: 'Сергей',
+      keys: {
+        he_weight_log: JSON.stringify([{ date: coachToday(), weight: 90 }]),
+        he_profile_v2: JSON.stringify({ name: 'Сергей' }),
+      },
+      stores: {},
+    };
+    const file = new File([JSON.stringify(copy)], 'sergey.coach-athlete.json', { type: 'application/json' });
+    const { container } = render(<ProfileCoachTab />);
+    const real = window.localStorage;
+    const fake = {
+      getItem: (key: string) => real.getItem(key),
+      setItem: (key: string, value: string) => {
+        if (key.includes('__he_weight_log')) throw new Error('QuotaExceededError');
+        real.setItem(key, value);
+      },
+      removeItem: (key: string) => real.removeItem(key),
+      clear: () => real.clear(),
+      key: (i: number) => real.key(i),
+      get length() {
+        return real.length;
+      },
+    } as unknown as Storage;
+    const spy = vi.spyOn(globalThis, 'localStorage', 'get').mockReturnValue(fake);
+    try {
+      fireEvent.change(container.querySelector('[data-coach="athlete-copy-import"]') as HTMLElement, {
+        target: { files: [file] },
+      });
+      await waitFor(
+        () =>
+          expect(container.querySelector('[data-coach="copy-error"]')?.textContent).toContain(
+            'Не удалось записать настройки копии',
+          ),
+        { timeout: 10_000 },
+      );
+    } finally {
+      spy.mockRestore();
+    }
+    expect(container.querySelector('[data-coach="copy-notice"]')).toBeNull();
+    expect(readCoachState(localStorage).athletes.map((a) => a.name)).toEqual(['Иван']);
+    // Ни один ключ нового пространства не остался (частичная запись откачена).
+    const leftovers: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i) ?? '';
+      if (k.startsWith('he_ath_')) leftovers.push(k);
+    }
+    expect(leftovers).toEqual([]);
+    expect(dbWrites.written).toHaveLength(0);
+  });
+
+  it('сбой записи реестра при восстановлении откатывает карточку, ключи и базу', async () => {
+    seed(['Иван']);
+    const copy = {
+      app: 'bodybuildhealth',
+      kind: 'coach-athlete-copy',
+      version: 1,
+      createdAt: '2026-11-01T10:00:00.000Z',
+      label: 'Сергей',
+      keys: { he_weight_log: JSON.stringify([{ date: coachToday(), weight: 91 }]) },
+      stores: { training_log: [{ id: 'l1', date: coachToday(), sets: [{ weight: 120, reps: 3 }] }] },
+    };
+    const file = new File([JSON.stringify(copy)], 'sergey.coach-athlete.json', { type: 'application/json' });
+    const { container } = render(<ProfileCoachTab />);
+    const real = window.localStorage;
+    const fake = {
+      getItem: (key: string) => real.getItem(key),
+      setItem: (key: string, value: string) => {
+        if (key === DATA_SPACE_KEY) throw new Error('QuotaExceededError');
+        real.setItem(key, value);
+      },
+      removeItem: (key: string) => real.removeItem(key),
+      clear: () => real.clear(),
+      key: (i: number) => real.key(i),
+      get length() {
+        return real.length;
+      },
+    } as unknown as Storage;
+    const spy = vi.spyOn(globalThis, 'localStorage', 'get').mockReturnValue(fake);
+    try {
+      fireEvent.change(container.querySelector('[data-coach="athlete-copy-import"]') as HTMLElement, {
+        target: { files: [file] },
+      });
+      await waitFor(
+        () =>
+          expect(container.querySelector('[data-coach="copy-error"]')?.textContent).toContain(
+            'Не удалось сохранить реестр',
+          ),
+        { timeout: 10_000 },
+      );
+    } finally {
+      spy.mockRestore();
+    }
+    expect(container.querySelector('[data-coach="copy-notice"]')).toBeNull();
+    expect(readCoachState(localStorage).athletes.map((a) => a.name)).toEqual(['Иван']);
+    expect(readRegistryFromStorage().spaces).toHaveLength(1);
+    const leftoverKeys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i) ?? '';
+      if (k.startsWith('he_ath_')) leftoverKeys.push(k);
+    }
+    expect(leftoverKeys).toEqual([]);
+    expect(dbWrites.written).toHaveLength(1);
+    expect(dbWrites.deleted.flat().length).toBeGreaterThan(0);
   });
 });

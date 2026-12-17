@@ -118,66 +118,123 @@ export async function getWeightLogWithPhotos(): Promise<WeightEntry[]> {
   return entries;
 }
 
-/**
- * Сохранение лога: дедупликация по дате, сортировка по дате (asc),
- * обрезка до 365 самых СВЕЖИХ записей; старшие уходят в архив.
- * Фото хранятся в IndexedDB (weight-photo-store), в localStorage — только метаданные.
- * Устойчив к любому порядку входящего массива.
- */
-export async function saveWeightLog(log: WeightEntry[]): Promise<void> {
+function readRawKey(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function restoreRawKey(key: string, raw: string | null): void {
+  try {
+    if (raw === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, raw);
+  } catch {
+    /* quota — прежнее значение восстановить не удалось */
+  }
+}
+
+/** Убрать base64-фото из записи перед записью в localStorage (фото живут в IndexedDB). */
+function withoutPhotos(entry: WeightEntry): WeightEntry {
+  const { photos: _photos, ...rest } = entry;
+  return rest;
+}
+
+function planWeightLogSave(log: WeightEntry[]): {
+  deduped: WeightEntry[];
+  trimmed: WeightEntry[];
+  overflow: WeightEntry[];
+} {
   const byDate = new Map<string, WeightEntry>();
   for (const e of log) {
     const n = normalizeWeightEntry(e);
     if (n) byDate.set(n.date, n);
   }
   const deduped = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
-  const trimmed = deduped.slice(-365);
+  return {
+    deduped,
+    trimmed: deduped.slice(-365),
+    overflow: deduped.slice(0, Math.max(0, deduped.length - 365)),
+  };
+}
 
-  // Архив старших записей
-  if (trimmed.length < deduped.length) {
-    const overflow = deduped.slice(0, deduped.length - 365);
-    try {
-      const archive = getWeightLogArchived();
-      const arcByDate = new Map<string, WeightEntry>();
-      for (const e of [...archive, ...overflow]) if (e && e.date) arcByDate.set(e.date, e);
-      localStorage.setItem(KEYS.weightArchive, JSON.stringify([...arcByDate.values()]));
-    } catch {
-      /* quota — silent */
-    }
+/**
+ * Записать вытесненные записи в архив (без base64-фото) ДО усечения основного лога.
+ * Бросает при ошибке записи/read-back: вызывающий не должен трогать основной лог.
+ * Возвращает снимок прежнего значения архива для отката.
+ */
+function writeWeightArchive(overflow: WeightEntry[]): { prevRaw: string | null } {
+  const prevRaw = readRawKey(KEYS.weightArchive);
+  const arcByDate = new Map<string, WeightEntry>();
+  for (const e of [...getWeightLogArchived(), ...overflow]) {
+    if (e && e.date) arcByDate.set(e.date, withoutPhotos(e));
   }
+  const nextRaw = JSON.stringify([...arcByDate.values()]);
+  try {
+    localStorage.setItem(KEYS.weightArchive, nextRaw);
+    if (localStorage.getItem(KEYS.weightArchive) !== nextRaw) throw new Error('weight archive write failed');
+  } catch (err) {
+    restoreRawKey(KEYS.weightArchive, prevRaw);
+    throw err;
+  }
+  return { prevRaw };
+}
+
+/** Даты, фото которых нельзя удалять: живой лог + архив. */
+function collectWeightPhotoDates(trimmed: WeightEntry[]): Set<string> {
+  const keep = new Set(trimmed.map((e) => e.date));
+  for (const e of getWeightLogArchived()) if (e.date) keep.add(e.date);
+  return keep;
+}
+
+/**
+ * Сохранение лога: дедупликация по дате, сортировка по дате (asc),
+ * обрезка до 365 самых СВЕЖИХ записей; старшие уходят в архив.
+ * Фото хранятся в IndexedDB (weight-photo-store), в localStorage — только метаданные.
+ * Архив пишется первым (без base64-фото): при его сбое основной лог не усекается.
+ * Устойчив к любому порядку входящего массива.
+ */
+export async function saveWeightLog(log: WeightEntry[]): Promise<void> {
+  const { deduped, trimmed, overflow } = planWeightLogSave(log);
+
+  // Архив старших записей — до усечения основного лога: quota-ошибка архивa
+  // прерывает сохранение, старые записи остаются в логе целиком.
+  const archiveSnap = overflow.length > 0 ? writeWeightArchive(overflow) : null;
 
   // Сначала фиксируем канонические записи в localStorage: при quota-ошибке
   // IndexedDB не трогаем, старые фото остаются на месте.
-  const forStorage = trimmed.map((e) => {
-    const { photos, ...rest } = e;
-    return rest;
-  });
-  const prevRaw = localStorage.getItem(KEYS.weight);
-  const datesToKeep = new Set(trimmed.map((e) => e.date));
-  localStorage.setItem(KEYS.weight, JSON.stringify(forStorage));
+  const forStorage = trimmed.map(withoutPhotos);
+  const prevRaw = readRawKey(KEYS.weight);
+  const nextRaw = JSON.stringify(forStorage);
+  try {
+    localStorage.setItem(KEYS.weight, nextRaw);
+    if (localStorage.getItem(KEYS.weight) !== nextRaw) throw new Error('weight log write failed');
+  } catch (err) {
+    if (archiveSnap) restoreRawKey(KEYS.weightArchive, archiveSnap.prevRaw);
+    restoreRawKey(KEYS.weight, prevRaw);
+    throw err;
+  }
 
   try {
-    // Фото новых/обновлённых записей — после успешной записи метаданных.
-    for (const entry of trimmed) {
+    // Фото новых/обновлённых записей (включая ушедшие в архив) — после успешной
+    // записи метаданных; в localStorage и архиве base64 не храним.
+    for (const entry of deduped) {
       if (entry.photos && entry.photos.length > 0) {
         await saveWeightPhotos(entry.date, entry.photos);
       }
     }
   } catch (err) {
-    // Метаданные уже записались, но фото — нет: возвращаем прежний лог,
+    // Метаданные уже записались, но фото — нет: возвращаем прежний лог и архив,
     // старые фото ещё не удалены (cleanup идёт последним).
-    try {
-      if (prevRaw === null) localStorage.removeItem(KEYS.weight);
-      else localStorage.setItem(KEYS.weight, prevRaw);
-    } catch {
-      /* ignore */
-    }
+    restoreRawKey(KEYS.weight, prevRaw);
+    if (archiveSnap) restoreRawKey(KEYS.weightArchive, archiveSnap.prevRaw);
     throw err;
   }
-  // Удаляем фото для дат, которых больше нет в trimmed (старше 365 дней/удалены).
+  // Удаляем фото для дат, которых нет ни в trimmed, ни в архиве.
   // Метаданные уже зафиксированы: сбой уборки оставляет лишь осиротевшие фото.
   try {
-    await cleanupOldWeightPhotos(datesToKeep);
+    await cleanupOldWeightPhotos(collectWeightPhotoDates(trimmed));
   } catch {
     /* ignore */
   }
@@ -195,33 +252,24 @@ export function getWeightLogArchived(): WeightEntry[] {
 
 /**
  * Синхронная каноническая запись: дедуп по дате, сортировка asc, обрезка до 365
- * (старшие в архив). Без IndexedDB-фото — для точечных апдейтов (чек-ин, замеры),
- * где важно гарантировать персистентность до возврата.
+ * (старшие в архив без фото). Без IndexedDB-фото — для точечных апдейтов
+ * (чек-ин, замеры), где важно гарантировать персистентность до возврата.
+ * При ошибке записи архива или лога бросает, не усекая лог.
  */
 export function saveWeightLogSync(log: WeightEntry[]): void {
-  const byDate = new Map<string, WeightEntry>();
-  for (const e of log) {
-    const n = normalizeWeightEntry(e);
-    if (n) byDate.set(n.date, n);
+  const { trimmed, overflow } = planWeightLogSave(log);
+  const archiveSnap = overflow.length > 0 ? writeWeightArchive(overflow) : null;
+  const forStorage = trimmed.map(withoutPhotos);
+  const prevRaw = readRawKey(KEYS.weight);
+  const nextRaw = JSON.stringify(forStorage);
+  try {
+    localStorage.setItem(KEYS.weight, nextRaw);
+    if (localStorage.getItem(KEYS.weight) !== nextRaw) throw new Error('weight log write failed');
+  } catch (err) {
+    if (archiveSnap) restoreRawKey(KEYS.weightArchive, archiveSnap.prevRaw);
+    restoreRawKey(KEYS.weight, prevRaw);
+    throw err;
   }
-  const deduped = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
-  const trimmed = deduped.slice(-365);
-  if (trimmed.length < deduped.length) {
-    const overflow = deduped.slice(0, deduped.length - 365);
-    try {
-      const archive = getWeightLogArchived();
-      const arcByDate = new Map<string, WeightEntry>();
-      for (const e of [...archive, ...overflow]) if (e && e.date) arcByDate.set(e.date, e);
-      localStorage.setItem(KEYS.weightArchive, JSON.stringify([...arcByDate.values()]));
-    } catch {
-      /* quota — silent */
-    }
-  }
-  const forStorage = trimmed.map((e) => {
-    const { photos, ...rest } = e;
-    return rest;
-  });
-  localStorage.setItem(KEYS.weight, JSON.stringify(forStorage));
 }
 
 /* ── Однократная миграция legacy-дублей веса/замеров в канонический лог ── */
@@ -253,6 +301,9 @@ export async function migrateWeightLogLegacy(): Promise<void> {
       byDate.set(date, { ...existing, ...clean, date });
     };
 
+    let removeMeasurements = false;
+    let removeBodyComp = false;
+
     // 1) he_measurements (BodyMeasurement: weightKg, bodyFatPercent, neckCm...)
     try {
       const raw = JSON.parse(localStorage.getItem('he_measurements') || '[]');
@@ -280,7 +331,7 @@ export async function migrateWeightLogLegacy(): Promise<void> {
             notes: typeof m.notes === 'string' ? m.notes : undefined,
           });
         }
-        localStorage.removeItem('he_measurements');
+        removeMeasurements = true;
       }
     } catch {
       /* ignore */
@@ -307,7 +358,7 @@ export async function migrateWeightLogLegacy(): Promise<void> {
             notes: typeof e.notes === 'string' ? e.notes : undefined,
           });
         }
-        localStorage.removeItem('he_body_comp');
+        removeBodyComp = true;
       }
     } catch {
       /* ignore */
@@ -347,8 +398,12 @@ export async function migrateWeightLogLegacy(): Promise<void> {
     // Сохраняем не только при появлении новых записей, но и при изменении полей
     // существующих (legacy-замеры на даты канонических записей).
     if (merged.length !== log.length || JSON.stringify(merged) !== JSON.stringify(log)) {
-      saveWeightLog(merged);
+      await saveWeightLog(merged);
     }
+    // Legacy-ключи удаляем только после успешной записи канонического лога:
+    // при quota-сбое saveWeightLog данные остаются в legacy-хранилищах и миграция повторится.
+    if (removeMeasurements) localStorage.removeItem('he_measurements');
+    if (removeBodyComp) localStorage.removeItem('he_body_comp');
     localStorage.setItem(KEYS.weightMigrated, '1');
   } catch {
     /* quota/parse — silent, повторится при следующем открытии */

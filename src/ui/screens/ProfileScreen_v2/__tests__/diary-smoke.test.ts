@@ -16,18 +16,22 @@ import {
 
 const makeEntry = (date: string, fields: { label: string; value: string; unit?: string }[]): DiaryEntryLike => ({
   date,
-  fields: fields.map(f => ({ label: f.label, value: f.value, unit: f.unit || '' })),
+  fields: fields.map((f) => ({ label: f.label, value: f.value, unit: f.unit || '' })),
 });
 
-const sleepEntry = (date: string, hours: number) => makeEntry(date, [{ label: 'Часы', value: String(hours), unit: 'ч' }]);
-const bpEntry = (date: string, sys: number, dia: number, pulse = 70) => makeEntry(date, [
-  { label: 'Систола', value: String(sys), unit: 'мм рт.ст.' },
-  { label: 'Диастола', value: String(dia), unit: 'мм рт.ст.' },
-  { label: 'Пульс', value: String(pulse), unit: 'уд/мин' },
-]);
-const painEntry = (date: string, total: number) => makeEntry(date, [{ label: 'Суммарно', value: String(total), unit: '/70' }]);
+const sleepEntry = (date: string, hours: number) =>
+  makeEntry(date, [{ label: 'Часы', value: String(hours), unit: 'ч' }]);
+const bpEntry = (date: string, sys: number, dia: number, pulse = 70) =>
+  makeEntry(date, [
+    { label: 'Систола', value: String(sys), unit: 'мм рт.ст.' },
+    { label: 'Диастола', value: String(dia), unit: 'мм рт.ст.' },
+    { label: 'Пульс', value: String(pulse), unit: 'уд/мин' },
+  ]);
+const painEntry = (date: string, total: number) =>
+  makeEntry(date, [{ label: 'Суммарно', value: String(total), unit: '/70' }]);
 const weightEntry = (date: string, kg: number) => makeEntry(date, [{ label: 'Вес', value: String(kg), unit: 'кг' }]);
-const neuroEntry = (date: string, count: number) => makeEntry(date, [{ label: 'Симптомов', value: String(count), unit: '/10' }]);
+const neuroEntry = (date: string, count: number) =>
+  makeEntry(date, [{ label: 'Симптомов', value: String(count), unit: '/10' }]);
 
 const dayOffset = (offset: number): string => {
   const d = new Date();
@@ -53,8 +57,13 @@ describe('smoke: сценарий «ввод снов за 7 дней»', () => 
 
   it('детектирует одну ночь с 4ч сна как danger', () => {
     const entries = [
-      sleepEntry(dayOffset(-6), 7), sleepEntry(dayOffset(-5), 7.5), sleepEntry(dayOffset(-4), 4),
-      sleepEntry(dayOffset(-3), 7), sleepEntry(dayOffset(-2), 7.5), sleepEntry(dayOffset(-1), 8), sleepEntry(dayOffset(0), 7.5),
+      sleepEntry(dayOffset(-6), 7),
+      sleepEntry(dayOffset(-5), 7.5),
+      sleepEntry(dayOffset(-4), 4),
+      sleepEntry(dayOffset(-3), 7),
+      sleepEntry(dayOffset(-2), 7.5),
+      sleepEntry(dayOffset(-1), 8),
+      sleepEntry(dayOffset(0), 7.5),
     ];
     const anomalies = detectAnomalies('sleep', entries);
     expect(anomalies).toHaveLength(1);
@@ -75,14 +84,14 @@ describe('smoke: сценарий «АД под контролем»', () => {
   it('гипертонический криз помечается как danger', () => {
     const entries = [bpEntry(dayOffset(0), 180, 110, 95)];
     const issues = detectAnomalies('bp', entries);
-    expect(issues.some(i => i.severity === 'danger' && i.message.includes('180'))).toBe(true);
-    expect(issues.some(i => i.message.includes('высокая'))).toBe(true);
+    expect(issues.some((i) => i.severity === 'danger' && i.message.includes('180'))).toBe(true);
+    expect(issues.some((i) => i.message.includes('высокая'))).toBe(true);
   });
 
   it('тахикардия 110+ помечается отдельно', () => {
     const entries = [bpEntry(dayOffset(0), 120, 80, 110)];
     const issues = detectAnomalies('bp', entries);
-    expect(issues.some(i => i.message.includes('Пульс'))).toBe(true);
+    expect(issues.some((i) => i.message.includes('Пульс'))).toBe(true);
   });
 });
 
@@ -130,7 +139,7 @@ describe('smoke: сценарий «боль в суставах при нанд
       entries.push(painEntry(date.toISOString().slice(0, 10), 30 + w * 12));
     }
     const anomalies = detectAnomalies('pain', entries);
-    expect(anomalies.some(a => a.severity === 'danger')).toBe(true);
+    expect(anomalies.some((a) => a.severity === 'danger')).toBe(true);
   });
 });
 
@@ -138,9 +147,8 @@ describe('smoke: фильтрация по диапазону', () => {
   it('30 дней оставляет записи за последние 30 суток', () => {
     const entries: DiaryEntryLike[] = [];
     for (let d = 0; d < 60; d++) {
-      const date = new Date();
-      date.setDate(date.getDate() - d);
-      entries.push(sleepEntry(date.toISOString().slice(0, 10), 7));
+      // Локальный календарный день: toISOString() в UTC+поясах даёт вчерашнюю дату.
+      entries.push(sleepEntry(dayOffset(-d), 7));
     }
     const r = filterByRange(entries, '30');
     expect(r.length).toBeGreaterThanOrEqual(30);

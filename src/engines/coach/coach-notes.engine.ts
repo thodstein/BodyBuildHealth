@@ -16,7 +16,7 @@
  *    Иначе одно фото в base64 раздуло бы localStorage и убило все заметки;
  *  • парсер терпимый, чужая версия/битый JSON → пусто, без исключений.
  */
-import { isIsoDate } from '../../core/local-date';
+import { isIsoDate, localIsoDate, shiftIsoDate } from '../../core/local-date';
 
 export const COACH_NOTES_KEY = 'he_coach_notes';
 export const COACH_NOTES_MAX = 500;
@@ -95,10 +95,23 @@ export interface CoachNote {
 }
 
 /** Порядок сортировки заметок внутри групп закреплённых/обычных. */
-export type CoachNoteSort = 'updated' | 'created' | 'title';
+export type CoachNoteSort = 'updated' | 'created' | 'title' | 'due' | 'priority';
 
 /** Важность заметки: `high` выше `normal` выше `low` — влияет на сортировку. */
 export type CoachNotePriority = 'low' | 'normal' | 'high';
+
+/**
+ * Быстрый фильтр по сроку: `overdue` — срок раньше сегодняшнего дня,
+ * `today` — сегодня, `week` — с сегодня по ближайшие 7 дней включительно,
+ * `none` — без срока, `any` — без ограничения.
+ */
+export type CoachNoteDueFilter = 'any' | 'overdue' | 'today' | 'week' | 'none';
+
+/** Корзина срока заметки для чипов/фильтров. */
+export type CoachNoteDueBucket = 'none' | 'overdue' | 'today' | 'week' | 'later';
+
+/** Фильтр по чек-листу: `has` — есть пункты, `open` — есть невыполненные, `done` — все выполнены. */
+export type CoachNoteChecklistFilter = 'any' | 'has' | 'open' | 'done';
 
 export interface CoachNotesStore {
   version: 1;
@@ -192,6 +205,21 @@ const parseDueAt = (v: unknown): string | null => {
 
 /** Приоритет заметки: только `low`/`high`; всё остальное → `normal`. */
 const parsePriority = (v: unknown): CoachNotePriority => (v === 'low' || v === 'high' ? v : 'normal');
+
+/**
+ * Корзина срока заметки относительно календарного «сегодня» (локальный день
+ * `YYYY-MM-DD`, его можно передать для тестов). `dueAt` — календарный день,
+ * поэтому сравниваем строки, а не моменты времени. Без срока/битый срок → `none`.
+ */
+export function coachNoteDueBucket(note: Pick<CoachNote, 'dueAt'>, today: string = localIsoDate()): CoachNoteDueBucket {
+  const day = parseDueAt(note.dueAt);
+  if (!day) return 'none';
+  const todayDay = isIsoDate(today) ? today : localIsoDate();
+  if (day < todayDay) return 'overdue';
+  if (day === todayDay) return 'today';
+  if (day <= shiftIsoDate(todayDay, 7)) return 'week';
+  return 'later';
+}
 
 /**
  * Терпимый парсер вложений: id обязателен, mime — только image/* или audio/*,
@@ -439,6 +467,24 @@ export interface AddCoachNoteResult {
   error: CoachNoteError;
 }
 
+/**
+ * Свободный id новой заметки для стора: `n_<timestamp>_<n>`. Нужен и
+ * `addCoachNote`, и UI, который пишет байты вложения под id заметки ДО
+ * сохранения метаданных — id обязан быть уникальным, иначе чтение выбросит
+ * дубль и пометит стор повреждённым.
+ */
+export function nextCoachNoteId(store: CoachNotesStore, opts: { now?: string } = {}): string {
+  const now = opts.now ?? nowIso();
+  const stamp = now.replace(/[^0-9]/g, '').slice(0, 14);
+  let id = `n_${stamp}_${store.items.length + 1}`;
+  // После удаления длина стора уменьшается, и тот же timestamp дал бы id,
+  // который уже занят: чтение выбросило бы заметку как дубль.
+  for (let k = 2; store.items.some((x) => x.id === id); k++) {
+    id = `n_${stamp}_${store.items.length + k}`;
+  }
+  return id;
+}
+
 export function addCoachNote(
   store: CoachNotesStore,
   input: {
@@ -470,15 +516,10 @@ export function addCoachNote(
   // лимит считает только живые заметки: корзина не мешает добавить новую
   if (countLiveCoachNotes(store) >= COACH_NOTES_MAX) return { store, note: null, error: 'limit' };
   const now = opts.now ?? nowIso();
-  const stamp = now.replace(/[^0-9]/g, '').slice(0, 14);
-  let id = opts.id ?? `n_${stamp}_${store.items.length + 1}`;
-  if (!opts.id) {
-    // После удаления длина стора уменьшается, и тот же timestamp дал бы id,
-    // который уже занят: чтение выбросило бы заметку как дубль.
-    for (let k = 2; store.items.some((x) => x.id === id); k++) {
-      id = `n_${stamp}_${store.items.length + k}`;
-    }
-  }
+  const provided = opts.id !== undefined ? text(opts.id, 80) : '';
+  // Занятый (или пустой) переданный id — не повод писать дубль: чтение
+  // выбросило бы одну из заметок и пометило стор повреждённым. Выдаём свободный.
+  const id = provided && !store.items.some((x) => x.id === provided) ? provided : nextCoachNoteId(store, { now });
   const note: CoachNote = {
     id,
     title,
@@ -640,26 +681,41 @@ export function toggleCoachNotePin(store: CoachNotesStore, id: string): CoachNot
  * Закреплённые всегда сверху; внутри — по сроку (возрастание, без срока — в конец),
  * по приоритету (`high` первым, `low` последним), затем по выбранному порядку:
  * `updated` (по умолчанию) — свежие правки первыми, `created` — свежие созданные,
- * `title` — по алфавиту (русская локаль).
+ * `title` — по алфавиту (русская локаль), `due` — явная сортировка по сроку
+ * (тот же порядок, хвост по свежести правки), `priority` — приоритет первым,
+ * затем срок, затем свежесть правки. Закреплённые всегда сверху.
  */
 export function sortCoachNotes(items: CoachNote[], sortBy: CoachNoteSort = 'updated'): CoachNote[] {
+  // `high` выше `normal`, `low` последним.
+  const priorityRank = (p: CoachNotePriority): number => (p === 'high' ? 0 : p === 'low' ? 2 : 1);
+  const byUpdated = (a: CoachNote, b: CoachNote): number => (b.updatedAt || '').localeCompare(a.updatedAt || '');
   const compare: (a: CoachNote, b: CoachNote) => number =
     sortBy === 'title'
       ? (a, b) => (a.title || a.body).localeCompare(b.title || b.body, 'ru')
       : sortBy === 'created'
         ? (a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')
-        : (a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '');
-  // `high` выше `normal`, `low` последним.
-  const priorityRank = (p: CoachNotePriority): number => (p === 'high' ? 0 : p === 'low' ? 2 : 1);
-  return [...items].sort((a, b) => {
-    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        : byUpdated;
+  const byDue = (a: CoachNote, b: CoachNote): number => {
     // Срок: `YYYY-MM-DD` — лексикографически = хронологически, возрастание;
     // без срока — в конец.
-    if (a.dueAt && b.dueAt) {
-      const byDue = a.dueAt.localeCompare(b.dueAt);
-      if (byDue !== 0) return byDue;
-    } else if (a.dueAt && !b.dueAt) return -1;
-    else if (!a.dueAt && b.dueAt) return 1;
+    if (a.dueAt && b.dueAt) return a.dueAt.localeCompare(b.dueAt);
+    if (a.dueAt && !b.dueAt) return -1;
+    if (!a.dueAt && b.dueAt) return 1;
+    return 0;
+  };
+  if (sortBy === 'priority') {
+    return [...items].sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      if (a.priority !== b.priority) return priorityRank(a.priority) - priorityRank(b.priority);
+      const due = byDue(a, b);
+      if (due !== 0) return due;
+      return byUpdated(a, b);
+    });
+  }
+  return [...items].sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    const due = byDue(a, b);
+    if (due !== 0) return due;
     if (a.priority !== b.priority) return priorityRank(a.priority) - priorityRank(b.priority);
     return compare(a, b);
   });
@@ -670,6 +726,8 @@ export function sortCoachNotes(items: CoachNote[], sortBy: CoachNoteSort = 'upda
  * пунктам чек-листа и тегам. По умолчанию корзина в выдачу не попадает:
  * `deleted: true` — только корзина, `includeDeleted: true` — и живые, и корзина.
  * `athleteId: 'none'` — только общие заметки, `tag` — регистронезависимо.
+ * Быстрые фильтры: `priority`, `pinned`, `checklist`, `due` (по сроку;
+ * `today` можно зафиксировать в `opts.today` — локальный день `YYYY-MM-DD`).
  */
 export function filterCoachNotes(
   store: CoachNotesStore,
@@ -680,6 +738,12 @@ export function filterCoachNotes(
     deleted?: boolean;
     includeDeleted?: boolean;
     sort?: CoachNoteSort;
+    priority?: CoachNotePriority;
+    pinned?: boolean;
+    checklist?: CoachNoteChecklistFilter;
+    due?: CoachNoteDueFilter;
+    /** Календарный «сегодня» для due-фильтра (`YYYY-MM-DD`); по умолчанию локальная дата. */
+    today?: string;
   } = {},
 ): CoachNote[] {
   const q = text(opts.query, 200).replace(/^#+/, '').toLowerCase();
@@ -692,6 +756,28 @@ export function filterCoachNotes(
   if (opts.athleteId === 'none') items = items.filter((n) => !n.athleteId);
   else if (opts.athleteId) items = items.filter((n) => n.athleteId === opts.athleteId);
   if (tagKey) items = items.filter((n) => noteTags(n).some((t) => t.toLowerCase() === tagKey));
+  if (opts.priority) items = items.filter((n) => n.priority === opts.priority);
+  if (opts.pinned !== undefined) items = items.filter((n) => n.pinned === opts.pinned);
+  if (opts.checklist && opts.checklist !== 'any') {
+    const mode = opts.checklist;
+    items = items.filter((n) => {
+      const list = normalizeChecklist(n.checklist);
+      if (mode === 'has') return list.length > 0;
+      if (mode === 'open') return list.some((c) => !c.done);
+      return list.length > 0 && list.every((c) => c.done);
+    });
+  }
+  const due = opts.due ?? 'any';
+  if (due !== 'any') {
+    const today = opts.today ?? localIsoDate();
+    items = items.filter((n) => {
+      const bucket = coachNoteDueBucket(n, today);
+      if (due === 'none') return bucket === 'none';
+      if (due === 'overdue') return bucket === 'overdue';
+      if (due === 'today') return bucket === 'today';
+      return bucket === 'today' || bucket === 'week';
+    });
+  }
   if (q) {
     const hay = (n: CoachNote): string => {
       const checkText = normalizeChecklist(n.checklist)
@@ -1084,4 +1170,184 @@ export function mergeCoachNotesImport(current: CoachNotesStore, incoming: readon
     duplicates,
     dropped,
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Rebase локального действия на актуальный стор (другая вкладка/синк)  */
+/* ------------------------------------------------------------------ */
+
+const NOTE_REBASE_FIELDS = [
+  'title',
+  'body',
+  'athleteId',
+  'week',
+  'pinned',
+  'dueAt',
+  'priority',
+  'createdAt',
+  'updatedAt',
+  'checklist',
+  'attachments',
+  'tags',
+  'deletedAt',
+] as const;
+
+const canonicalNotes = (store: CoachNotesStore): CoachNote[] => parseCoachNotes(serializeCoachNotes(store)).items;
+
+const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+const sameNote = (a: CoachNote, b: CoachNote): boolean => sameJson(a, b);
+
+/**
+ * Полевой 3-way merge заметки: поля, которые локальное действие изменило
+ * относительно base, берутся из next (действие пользователя важнее), остальные —
+ * из latest (внешняя правка другой вкладки/синка сохраняется).
+ */
+function mergeRebasedNote(base: CoachNote, next: CoachNote, latest: CoachNote): CoachNote {
+  const out: Record<string, unknown> = { ...(latest as unknown as Record<string, unknown>) };
+  const baseRec = base as unknown as Record<string, unknown>;
+  const nextRec = next as unknown as Record<string, unknown>;
+  for (const field of NOTE_REBASE_FIELDS) {
+    const localValue = nextRec[field];
+    if (sameJson(localValue, baseRec[field])) continue; // локально не менялось — берём latest
+    if (localValue === undefined) delete out[field];
+    else out[field] = localValue;
+  }
+  return out as unknown as CoachNote;
+}
+
+/** Есть ли в сыром сторе перебор по живым или удалённым заметкам. */
+const exceedsNotesCap = (store: CoachNotesStore): boolean => {
+  let live = 0;
+  let trash = 0;
+  for (const n of store.items) {
+    if (isCoachNoteDeleted(n)) trash += 1;
+    else live += 1;
+    if (live > COACH_NOTES_MAX || trash > COACH_NOTES_MAX) return true;
+  }
+  return false;
+};
+
+interface RebasedNoteEntry {
+  note: CoachNote;
+  /** Добавлено/изменено локальным действием — при переполнении сохраняем в первую очередь. */
+  local: boolean;
+  /** Внешнее добавление (заметки не было в base) — при переполнении жертвуем им первым. */
+  externalAdd: boolean;
+}
+
+/**
+ * Держит результат rebase в тех же лимитах, что и `parseCoachNotes`: не больше
+ * `COACH_NOTES_MAX` живых и столько же удалённых. Иначе следующее чтение молча
+ * отбросило бы хвост и пометило стор повреждённым. Вытеснение детерминировано:
+ * сначала внешние добавления, затем прочие внешние заметки, в последнюю очередь
+ * локальные — внутри класса с конца списка.
+ */
+function capRebasedNotes(entries: RebasedNoteEntry[]): CoachNote[] {
+  const drop = new Set<number>();
+  const trim = (indices: number[]) => {
+    let overflow = indices.length - COACH_NOTES_MAX;
+    if (overflow <= 0) return;
+    const tiers: Array<(e: RebasedNoteEntry) => boolean> = [
+      (e) => !e.local && e.externalAdd,
+      (e) => !e.local && !e.externalAdd,
+      (e) => e.local,
+    ];
+    for (const inTier of tiers) {
+      for (let k = indices.length - 1; k >= 0 && overflow > 0; k--) {
+        const i = indices[k];
+        if (drop.has(i) || !inTier(entries[i])) continue;
+        drop.add(i);
+        overflow -= 1;
+      }
+    }
+  };
+  const liveIdx: number[] = [];
+  const trashIdx: number[] = [];
+  entries.forEach((e, i) => {
+    if (isCoachNoteDeleted(e.note)) trashIdx.push(i);
+    else liveIdx.push(i);
+  });
+  trim(liveIdx);
+  trim(trashIdx);
+  if (drop.size === 0) return entries.map((e) => e.note);
+  return entries.filter((_, i) => !drop.has(i)).map((e) => e.note);
+}
+
+/**
+ * Rebase локального действия на актуальный стор (другая вкладка/синк):
+ *  • внешние добавления в latest сохраняются;
+ *  • заметки, не тронутые локально, остаются в версии latest (включая внешние
+ *    правки и удаления);
+ *  • локально изменённые заметки сливаются по полям: изменённые поля — из next,
+ *    остальные — из latest (конфликт по одному полю решается в пользу локального);
+ *  • локальные добавления попадают в начало; при коллизии id с latest заметка
+ *    получает свободный id (дубль id повредил бы стор при чтении);
+ *  • локальная правка заметки, которую внешне удалили, сохраняется (правка
+ *    пользователя не теряется); если локальной правки не было — внешнее удаление
+ *    уважается;
+ *  • результат не превышает лимитов `COACH_NOTES_MAX` для живых и для удалённых
+ *    заметок (как при чтении): при переполнении вытесняются сначала внешние
+ *    добавления, потом прочие внешние заметки, локальные — в последнюю очередь.
+ *
+ * Если внешних изменений нет (latest совпадает с base) — возвращается next как
+ * есть (или его обрезанная до лимитов каноническая версия); если локальных
+ * изменений нет (next совпадает с base) — возвращается latest. Вход не мутируется.
+ */
+export function rebaseCoachNotes(
+  base: CoachNotesStore,
+  next: CoachNotesStore,
+  latest: CoachNotesStore,
+): CoachNotesStore {
+  const baseItems = canonicalNotes(base);
+  const nextItems = canonicalNotes(next);
+  const latestItems = canonicalNotes(latest);
+  const baseKey = JSON.stringify(baseItems);
+  const nextKey = JSON.stringify(nextItems);
+  const latestKey = JSON.stringify(latestItems);
+  if (latestKey === baseKey) {
+    return exceedsNotesCap(next) ? { version: 1, items: nextItems } : next;
+  }
+  if (nextKey === baseKey) {
+    return exceedsNotesCap(latest) ? { version: 1, items: latestItems } : latest;
+  }
+  const baseById = new Map(baseItems.map((n) => [n.id, n]));
+  const nextById = new Map(nextItems.map((n) => [n.id, n]));
+  const latestById = new Map(latestItems.map((n) => [n.id, n]));
+  const usedIds = new Set(latestItems.map((n) => n.id));
+  const entries: RebasedNoteEntry[] = [];
+  for (const l of latestItems) {
+    const b = baseById.get(l.id);
+    const n = nextById.get(l.id);
+    if (b && !n) continue; // локально удалено (purge) — применяем удаление
+    if (b && n) {
+      entries.push({ note: mergeRebasedNote(b, n, l), local: !sameNote(b, n), externalAdd: false });
+      continue;
+    }
+    // Заметка добавлена внешне (нет в base) — сохраняем версию latest.
+    entries.push({ note: l, local: false, externalAdd: true });
+  }
+  const prepend: RebasedNoteEntry[] = [];
+  for (const n of nextItems) {
+    const b = baseById.get(n.id);
+    if (!b) {
+      // Локальное добавление. Коллизия id с внешней заметкой — новый свободный id.
+      let note = n;
+      if (usedIds.has(note.id)) {
+        const stem = note.id.slice(0, 70);
+        let suffix = 2;
+        let candidate = `${stem}_r${suffix}`;
+        while (usedIds.has(candidate)) candidate = `${stem}_r${++suffix}`;
+        note = { ...note, id: candidate };
+      }
+      usedIds.add(note.id);
+      prepend.push({ note, local: true, externalAdd: false });
+      continue;
+    }
+    if (latestById.has(n.id)) continue; // уже слито выше
+    if (sameNote(b, n)) continue; // внешнее удаление уважаем
+    // Локальная правка внешне удалённой заметки — сохраняем правку.
+    prepend.push({ note: n, local: true, externalAdd: false });
+  }
+  return { version: 1, items: capRebasedNotes([...prepend, ...entries]) };
 }

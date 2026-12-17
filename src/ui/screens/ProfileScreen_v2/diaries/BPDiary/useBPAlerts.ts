@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { BPEntry } from '../../../../../core/bp-hr-data';
-import { localIsoDate, parseLocalIsoDate } from '../../../../../core/local-date';
+import { localIsoDate, mondayOfIso, parseLocalIsoDate } from '../../../../../core/local-date';
 
 export interface BPAlert {
   id: string;
@@ -39,7 +39,7 @@ export function useBPAlerts({
   entries,
   medicationTaken,
   lastMeasurementDate,
-}: UseBPAlertsOptions): [BPAlert[], (id: string) => void, () => void] {
+}: UseBPAlertsOptions): [BPAlert[], (id: string) => void, () => void, () => void] {
   const [alerts, setAlerts] = useState<BPAlert[]>([]);
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(loadDismissed);
 
@@ -112,7 +112,9 @@ export function useBPAlerts({
       if (lastDate && todayDate) {
         const diffDays = Math.round((todayDate.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24));
         if (diffDays >= 1) {
-          const id = `missed-${today}`;
+          // Один id на календарную неделю: скрыл — не напоминает каждый день
+          // заново, а новая неделя честно возвращает напоминание.
+          const id = `missed-${mondayOfIso(today) ?? today}`;
           newAlerts.push({
             id,
             type: 'missed_measurement',
@@ -127,9 +129,12 @@ export function useBPAlerts({
     }
 
     // 4. Medication reminder (if medication was expected but not taken)
-    if (entries.length > 0 && entries[0].medicationTaken === false) {
+    // Только по СЕГОДНЯШНЕМУ повышенному замеру и явной отметке «лекарство не
+    // принято»: старые записи и незаполненное поле не должны слать напоминания.
+    if (entries.length > 0) {
       const latest = entries[0];
-      if (latest.systolic >= 140 || latest.diastolic >= 90) {
+      const notTaken = latest.medicationTaken === false || medicationTaken === false;
+      if (latest.date === today && notTaken && (latest.systolic >= 140 || latest.diastolic >= 90)) {
         const id = `med-${latest.date}`;
         newAlerts.push({
           id,
@@ -156,6 +161,19 @@ export function useBPAlerts({
     });
   }, []);
 
+  /** Скрыть все текущие алерты разом (недельные id не вернутся до новой недели). */
+  const dismissAll = useCallback(() => {
+    const visible = alerts.filter((a) => !a.dismissed).map((a) => a.id);
+    if (visible.length === 0) return;
+    setAlerts((prev) => prev.map((a) => (a.dismissed ? a : { ...a, dismissed: true })));
+    setDismissedIds((prev) => {
+      const next = new Set(prev);
+      for (const id of visible) next.add(id);
+      saveDismissed(next);
+      return next;
+    });
+  }, [alerts]);
+
   /** Сброс скрытых алертов (очистка дневника): чистит и localStorage-ключ. */
   const resetAlerts = useCallback(() => {
     try {
@@ -167,5 +185,5 @@ export function useBPAlerts({
     setAlerts([]);
   }, []);
 
-  return [alerts, dismissAlert, resetAlerts] as const;
+  return [alerts, dismissAlert, resetAlerts, dismissAll] as const;
 }

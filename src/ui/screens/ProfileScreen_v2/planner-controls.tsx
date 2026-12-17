@@ -64,6 +64,8 @@ export const PlannerSelect: React.FC<{
 }) => {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [triggerFocused, setTriggerFocused] = useState(false);
+  const [focusedOptionIndex, setFocusedOptionIndex] = useState<number | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -71,6 +73,9 @@ export const PlannerSelect: React.FC<{
   const selectedIndex = options.findIndex((o) => o.value === value);
   const selectedOption = selectedIndex >= 0 ? options[selectedIndex] : null;
   const optionHook = plannerHook ? `${plannerHook}-option` : coachHook ? `${coachHook}-option` : undefined;
+  const optionId = (index: number): string => `${listId}-option-${index}`;
+  const activeOptionId =
+    options.length > 0 ? optionId(Math.min(Math.max(activeIndex, 0), options.length - 1)) : undefined;
   const optionAttrs = (index: number): ButtonAttrs => {
     const attrs: Record<string, string | undefined> = {
       'data-value': options[index]?.value,
@@ -84,6 +89,7 @@ export const PlannerSelect: React.FC<{
   useEffect(() => {
     if (!open) return;
     setActiveIndex(selectedIndex >= 0 && selectedIndex < options.length ? selectedIndex : 0);
+    setFocusedOptionIndex(null);
     // options.length — чтобы не переставлять активную опцию на каждый новый массив.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, selectedIndex, options.length]);
@@ -106,6 +112,7 @@ export const PlannerSelect: React.FC<{
 
   const closeList = (returnFocus: boolean) => {
     setOpen(false);
+    setFocusedOptionIndex(null);
     if (returnFocus) triggerRef.current?.focus();
   };
 
@@ -117,6 +124,7 @@ export const PlannerSelect: React.FC<{
     if (!option) return;
     onChange(option.value);
     setOpen(false);
+    setFocusedOptionIndex(null);
     triggerRef.current?.focus();
   };
 
@@ -187,9 +195,14 @@ export const PlannerSelect: React.FC<{
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
+        aria-activedescendant={open ? activeOptionId : undefined}
         data-value={value}
         data-open={open ? 'true' : 'false'}
+        data-focused={triggerFocused ? 'true' : undefined}
+        className="planner-select-trigger"
         {...hookAttrs(plannerHook, coachHook)}
+        onFocus={() => setTriggerFocused(true)}
+        onBlur={() => setTriggerFocused(false)}
         onClick={() => {
           if (disabled) return;
           if (open) setOpen(false);
@@ -205,7 +218,6 @@ export const PlannerSelect: React.FC<{
           color: '#fff',
           background: 'rgba(255,255,255,0.06)',
           border: `1px solid ${open ? withAlpha(accent, '99') : 'rgba(255,255,255,0.12)'}`,
-          outline: 'none',
           boxSizing: 'border-box',
           display: 'flex',
           alignItems: 'center',
@@ -217,6 +229,15 @@ export const PlannerSelect: React.FC<{
           fontFamily: 'inherit',
           opacity: disabled ? 0.6 : 1,
           ...triggerStyle,
+          // Видимое кольцо фокуса (в т.ч. focus-visible с клавиатуры): без
+          // подавления outline, поверх любого triggerStyle.
+          ...(triggerFocused
+            ? {
+                outline: `2px solid ${withAlpha(accent, 'cc')}`,
+                outlineOffset: 2,
+                boxShadow: `0 0 0 4px ${withAlpha(accent, '33')}`,
+              }
+            : null),
         }}
       >
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -231,6 +252,8 @@ export const PlannerSelect: React.FC<{
           id={listId}
           role="listbox"
           aria-label={ariaLabel}
+          aria-activedescendant={activeOptionId}
+          data-planner-select="listbox"
           style={{
             marginTop: 6,
             display: 'flex',
@@ -248,32 +271,54 @@ export const PlannerSelect: React.FC<{
           {options.map((o, index) => {
             const active = o.value === value;
             const highlighted = index === activeIndex;
+            const focused = focusedOptionIndex === index;
             return (
               <button
                 key={o.value}
                 ref={(el) => {
                   optionRefs.current[index] = el;
                 }}
+                id={optionId(index)}
                 type="button"
                 role="option"
                 aria-selected={active}
                 tabIndex={highlighted ? 0 : -1}
+                data-focused={focused ? 'true' : undefined}
+                className="planner-select-option"
                 {...optionAttrs(index)}
-                onFocus={() => setActiveIndex(index)}
+                onFocus={() => {
+                  setActiveIndex(index);
+                  setFocusedOptionIndex(index);
+                }}
+                onBlur={() => setFocusedOptionIndex((prev) => (prev === index ? null : prev))}
                 onClick={() => selectIndex(index)}
                 style={{
                   minHeight: 44,
                   textAlign: 'left',
                   padding: '8px 10px',
                   borderRadius: 10,
-                  border: `1px solid ${active ? withAlpha(accent, '66') : 'transparent'}`,
-                  background: active ? withAlpha(accent, '20') : 'rgba(255,255,255,0.03)',
+                  border: `1px solid ${
+                    active ? withAlpha(accent, '66') : highlighted ? withAlpha(accent, '55') : 'transparent'
+                  }`,
+                  background: active
+                    ? withAlpha(accent, '20')
+                    : highlighted
+                      ? withAlpha(accent, '14')
+                      : 'rgba(255,255,255,0.03)',
                   color: '#fff',
                   fontSize: 12.5,
                   fontWeight: active ? 800 : 600,
                   cursor: 'pointer',
                   flexShrink: 0,
                   fontFamily: 'inherit',
+                  // Клавиатурно-активная опция подсвечена, фокус — кольцом.
+                  boxShadow: highlighted ? `inset 0 0 0 1px ${withAlpha(accent, '66')}` : undefined,
+                  ...(focused
+                    ? {
+                        outline: `2px solid ${withAlpha(accent, 'cc')}`,
+                        outlineOffset: -2,
+                      }
+                    : null),
                 }}
               >
                 {o.label}

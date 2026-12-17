@@ -94,7 +94,9 @@ describe('планёр: без нативных select/checkbox и с тап-ц�
   it('клавиатура: ArrowDown/End/Home/Enter выбирают, Escape и клик снаружи закрывают', () => {
     const { container } = render(<ProfilePlannerTab />);
     const trigger = container.querySelector('[data-planner="priority"]') as HTMLButtonElement;
-    trigger.focus();
+    act(() => {
+      trigger.focus();
+    });
 
     fireEvent.keyDown(trigger, { key: 'ArrowDown' });
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
@@ -132,6 +134,58 @@ describe('планёр: без нативных select/checkbox и с тап-ц�
     fireEvent.keyDown(container.querySelector('[data-planner="repeat-option"]') as HTMLElement, { key: 'Enter' });
     expect(trigger.value).toBe('none');
     expect(readCoachPlanner(localStorage).items).toHaveLength(0);
+  });
+});
+
+describe('фокус и клавиатура listbox: видимое кольцо и aria-activedescendant', () => {
+  it('триггер фокусируем, без inline outline:none; фокус показывает outline/box-shadow', () => {
+    const { container } = render(<ProfilePlannerTab />);
+    const trigger = container.querySelector('[data-planner="priority"]') as HTMLButtonElement;
+    expect(trigger.tabIndex).toBe(0);
+    expect(trigger.style.outline).not.toBe('none');
+    expect(trigger.style.outline).toBe('');
+    act(() => {
+      trigger.focus();
+    });
+    expect(trigger.getAttribute('data-focused')).toBe('true');
+    expect(trigger.style.outline).toContain('2px solid');
+    expect(trigger.style.boxShadow).not.toBe('');
+    fireEvent.blur(trigger);
+    expect(trigger.getAttribute('data-focused')).toBeNull();
+    expect(trigger.style.outline).toBe('');
+  });
+
+  it('aria-activedescendant указывает на активную опцию, roving tabIndex и подсветка', () => {
+    const { container } = render(<ProfilePlannerTab />);
+    const trigger = container.querySelector('[data-planner="priority"]') as HTMLButtonElement;
+    act(() => {
+      trigger.focus();
+    });
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const list = container.querySelector('[role="listbox"][aria-label="Приоритет задачи"]') as HTMLElement;
+    expect(list).not.toBeNull();
+    const options = Array.from(container.querySelectorAll('[data-planner="priority-option"]')) as HTMLButtonElement[];
+    expect(options).toHaveLength(4);
+    // Открыли на текущем значении (none) — активна первая опция.
+    expect(trigger.getAttribute('aria-activedescendant')).toBe(options[0].id);
+    expect(list.getAttribute('aria-activedescendant')).toBe(options[0].id);
+    expect(options[0].tabIndex).toBe(0);
+    expect(options.slice(1).every((o) => o.tabIndex === -1)).toBe(true);
+    expect(options[0].getAttribute('data-active')).toBe('true');
+
+    // Стрелка вниз двигает активную опцию: id меняется, фокус на опции, видна подсветка.
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    const after = Array.from(container.querySelectorAll('[data-planner="priority-option"]')) as HTMLButtonElement[];
+    expect(trigger.getAttribute('aria-activedescendant')).toBe(after[1].id);
+    expect(list.getAttribute('aria-activedescendant')).toBe(after[1].id);
+    expect(after[1].tabIndex).toBe(0);
+    expect(after[0].tabIndex).toBe(-1);
+    expect(after[1].getAttribute('data-active')).toBe('true');
+    expect(after[1].getAttribute('data-focused')).toBe('true');
+    expect(document.activeElement).toBe(after[1]);
+    expect(after[1].style.outline).toContain('2px solid');
+    expect(after[1].style.boxShadow).not.toBe('');
   });
 });
 

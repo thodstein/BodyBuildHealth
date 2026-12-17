@@ -15,14 +15,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
-import type { CoachWeek, PlannedCoachReminder } from '../../../engines/coach/coach-week.engine';
+import type { CoachWeek } from '../../../engines/coach/coach-week.engine';
 import { planCoachReminders } from '../../../engines/coach/coach-week.engine';
 import {
   readCoachReminderSettings,
   setCoachRemindersEnabled,
   writeCoachReminderSettingsChecked,
 } from '../../../engines/coach/coach-reminders.engine';
-import { isMasterNotificationsEnabled, syncDueNotifications } from '../../../core/notifications';
+import type { SyncDueResult } from '../../../core/notifications';
+import {
+  isMasterNotificationsEnabled,
+  queueDueNotificationSync,
+  syncDueNotifications,
+} from '../../../core/notifications';
 
 const ACCENT = '#22d3ee';
 
@@ -71,11 +76,16 @@ const linkBtn: React.CSSProperties = {
   cursor: 'pointer',
 };
 
-/** Стабильный диапазон id, чтобы повторная запись заменяла старые напоминания. */
-const REMINDER_ID_BASE = 730_000;
-/** Полный фиксированный диапазон: снимаем его целиком, а не только текущие задачи. */
-const REMINDER_IDs = Array.from({ length: 50 }, (_, i) => REMINDER_ID_BASE + i);
+/** Честное сообщение, когда все задачи со временем уже в прошлом. */
 const PAST_REMINDERS_MESSAGE = 'Все задачи со временем уже прошли — напоминать не о чем.';
+
+function ls(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
 
 function WeekNote(props: { title: string; children: React.ReactNode; tone?: 'warn' | 'muted' }) {
   return (
@@ -100,10 +110,10 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
   const [masterOn, setMasterOn] = useState(() => isMasterNotificationsEnabled());
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
-  const busyRef = useRef(false);
-  busyRef.current = busy;
   const lastSyncedSignatureRef = useRef<string | null>(null);
-  const masterOffCancelledRef = useRef(false);
+  const masterOffSyncRef = useRef(false);
+  const toggleInProgressRef = useRef(false);
+  const autoRunIdRef = useRef(0);
   const aliveRef = useRef(true);
   useEffect(() => {
     aliveRef.current = true;
@@ -146,26 +156,13 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
     [tasks],
   );
 
-  const scheduleOneShots = async (
-    bridge: typeof import('../../../core/native-bridge'),
-    items: readonly PlannedCoachReminder[],
-    isCancelled: () => boolean = () => false,
-  ): Promise<number> => {
-    let n = 0;
-    for (let i = 0; i < items.length; i++) {
-      if (isCancelled()) return n;
-      const item = items[i];
-      const ok = await bridge.scheduleLocalNotificationAt(REMINDER_ID_BASE + i, item.title, item.body, item.atMs);
-      if (isCancelled()) return n;
-      if (ok) n += 1;
-    }
-    return n;
-  };
+  // (планировщик вынесен в core/notifications)
 
   // Пока напоминания включены, правка планера пересобирает расписание
   // (debounce схлопывает серию изменений в один пересчёт).
   useEffect(() => {
-    if (masterOn) masterOffCancelledRef.current = false;
+    if (masterOn) masterOffSyncRef.current = false;
+    if (toggleInProgressRef.current) return;
     if (!reminders.enabled) {
       lastSyncedSignatureRef.current = null;
       return;
@@ -176,66 +173,59 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
       // снова включат, авто-эффект пересоберёт расписание.
       lastSyncedSignatureRef.current = null;
       setResult('Уведомления выключены в настройках профиля — напоминания тренера не ставятся.');
-      if (!masterOffCancelledRef.current) {
-        masterOffCancelledRef.current = true;
-        void import('../../../core/native-bridge')
-          .then((bridge) => bridge.cancelScheduledReminders(REMINDER_IDs))
-          .catch(() => undefined);
+      if (!masterOffSyncRef.current) {
+        masterOffSyncRef.current = true;
+        try {
+          void Promise.resolve(queueDueNotificationSync(0)).catch(() => undefined);
+        } catch {
+          /* ignore */
+        }
       }
       return;
     }
     if (lastSyncedSignatureRef.current === tasksSignature) return;
+    const runId = ++autoRunIdRef.current;
     let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const attempt = () => {
-      if (stopped) return;
-      // Правка могла прийти во время другой пересборки: не выходим молча
-      // (иначе она никогда не перепланировалась бы), а ждём освобождения и
-      // повторяем с актуальным набором задач этого эффекта.
-      if (busyRef.current) {
-        timer = setTimeout(attempt, 250);
-        return;
-      }
-      busyRef.current = true;
-      setBusy(true);
-      // Старое расписание сейчас будет снято: до успешной пересборки подпись
-      // не должна считать его актуальным (иначе правка «назад» потеряется).
-      lastSyncedSignatureRef.current = null;
-      void (async () => {
-        try {
-          const bridge = await import('../../../core/native-bridge');
-          if (stopped) return;
-          await bridge.cancelScheduledReminders(REMINDER_IDs);
-          if (stopped) return;
-          // Пока ждали дебаунс/освобождения, часть времён могла уже пройти —
-          // в прошлое напоминания не ставим.
-          const current = planned.filter((item) => item.atMs > Date.now());
-          const n = await scheduleOneShots(bridge, current, () => stopped);
-          if (stopped) return;
-          // Частичная постановка — не «полностью синхронизировано»: следующий
-          // повод (правка задач/перемонтирование) попробует снова.
-          if (n >= current.length) lastSyncedSignatureRef.current = tasksSignature;
-          if (n > 0) {
-            setResult(`Расписание обновлено: напоминаний ${n}${n < current.length ? ` из ${current.length}` : ''}.`);
-          } else if (current.length > 0) {
-            setResult('Устройство не приняло напоминания (веб-сборка или нет разрешения). Задачи остаются в планере.');
-          } else if (hasTimedTasks) {
-            setResult(PAST_REMINDERS_MESSAGE);
-          } else {
-            setResult('Задач с временем в будущем нет — напоминания сняты.');
-          }
-        } catch {
-          if (!stopped) setResult('Не удалось обновить напоминания. Задачи остаются в планере.');
-        } finally {
-          busyRef.current = false;
-          if (!stopped) setBusy(false);
+    // Старое расписание сейчас будет пересобрано: до успешного результата
+    // подпись не должна считать его актуальным (иначе правка «назад» потеряется).
+    lastSyncedSignatureRef.current = null;
+    setBusy(true);
+    void (async () => {
+      try {
+        const res = await Promise.resolve(queueDueNotificationSync(300));
+        if (stopped || !aliveRef.current || runId !== autoRunIdRef.current) return;
+        if (!res) {
+          setResult('Не удалось обновить напоминания. Задачи остаются в планере.');
+          return;
         }
-      })();
-    };
-    timer = setTimeout(attempt, 300);
+        const coach = res.coach;
+        const plannedCount = coach && coach.planned > 0 ? coach.planned : planned.length;
+        const scheduledCount = coach?.scheduled ?? 0;
+        const hasTimed = coach?.hasTimed === true || hasTimedTasks;
+        // Частичная постановка — не «полностью синхронизировано»: следующий
+        // повод (правка задач/перемонтирование) попробует снова.
+        if (scheduledCount >= plannedCount) lastSyncedSignatureRef.current = tasksSignature;
+        if (scheduledCount > 0) {
+          setResult(
+            `Расписание обновлено: напоминаний ${scheduledCount}${scheduledCount < plannedCount ? ` из ${plannedCount}` : ''}.`,
+          );
+        } else if (plannedCount > 0) {
+          setResult('Устройство не приняло напоминания (веб-сборка или нет разрешения). Задачи остаются в планере.');
+        } else if (hasTimed) {
+          setResult(PAST_REMINDERS_MESSAGE);
+        } else {
+          setResult('Задач с временем в будущем нет — напоминания сняты.');
+        }
+      } catch {
+        if (!stopped && aliveRef.current && runId === autoRunIdRef.current) {
+          setResult('Не удалось обновить напоминания. Задачи остаются в планере.');
+        }
+      } finally {
+        if (aliveRef.current && runId === autoRunIdRef.current) setBusy(false);
+      }
+    })();
     return () => {
       stopped = true;
-      if (timer) clearTimeout(timer);
     };
   }, [tasksSignature, reminders.enabled, masterOn, planned, hasTimedTasks]);
 
@@ -245,8 +235,23 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
     week.review.noCheckinThisWeek.length +
     week.review.comments.length;
 
+  /**
+   * После отката включённых напоминаний тренера возвращаем core его канал:
+   * иначе старые web-таймеры/задачи в 690000+ остались бы снятыми, а новые
+   * не пересобраны (на native задачи снова должны ставиться core, на web —
+   * таймерами). Настройка уже откатана в false до вызова.
+   */
+  const restoreCoreChannelAfterRollback = () => {
+    try {
+      void Promise.resolve(queueDueNotificationSync(0)).catch(() => undefined);
+    } catch {
+      /* ignore */
+    }
+  };
+
   const toggleReminders = async () => {
     if (busy) return;
+    toggleInProgressRef.current = true;
     setBusy(true);
     setResult(null);
     try {
@@ -256,16 +261,10 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
         return;
       }
       if (reminders.enabled) {
-        const bridge = await import('../../../core/native-bridge');
-        if (!aliveRef.current) return;
-        // Гасим весь диапазон id: если задачи удалили, их старые напоминания
-        // остались бы в системе, потому что текущая длина списка меньше.
-        await bridge.cancelScheduledReminders(REMINDER_IDs);
-        if (!aliveRef.current) return;
         const next = setCoachRemindersEnabled(reminders, false);
         if (!writeCoachReminderSettingsChecked(ls(), next)) {
           setResult(
-            'Не хватило места в хранилище — настройка напоминаний не сохранена. Напоминания сняты, но переключатель остался включённым — освободите место и повторите.',
+            'Не хватило места в хранилище — настройка напоминаний не сохранена. Напоминания остались включёнными — освободите место и повторите.',
           );
           return;
         }
@@ -273,9 +272,10 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
         lastSyncedSignatureRef.current = null;
         onAudit?.('reminders-disabled');
         setResult('Напоминания выключены.');
-        // Тренер выключил канал 730000+ — core пересобирает свой канал:
-        // задачи вернутся в 690000+, если включён переключатель «Задачи календаря».
-        void syncDueNotifications().catch(() => undefined);
+        // Тренер выключил канал 730000+ — core сам снимает его диапазон и
+        // пересобирает свой канал (задачи вернутся в 690000+, если включён
+        // переключатель «Задачи календаря»).
+        await Promise.resolve(syncDueNotifications()).catch(() => undefined);
         return;
       }
       const freshPlanned = planCoachReminders(tasks, { today, now: Date.now() });
@@ -290,55 +290,57 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
         );
         return;
       }
-      const bridge = await import('../../../core/native-bridge');
-      if (!aliveRef.current) return;
-      // Сначала снимаем прежние (весь диапазон), чтобы не копились дубли.
-      await bridge.cancelScheduledReminders(REMINDER_IDs);
-      if (!aliveRef.current) return;
-      // Разовое напоминание на дату+время задачи, а не еженедельный повтор:
-      // задача на 05.11 не должна звенеть каждую неделю.
-      const n = await scheduleOneShots(bridge, freshPlanned, () => !aliveRef.current);
-      if (!aliveRef.current) {
-        // Размонтировали посреди постановки: снимаем возможный «хвост».
-        try {
-          await bridge.cancelScheduledReminders(REMINDER_IDs);
-        } catch {
-          /* best-effort */
-        }
-        return;
-      }
-      if (n <= 0) {
+      const next = setCoachRemindersEnabled(reminders, true);
+      if (!writeCoachReminderSettingsChecked(ls(), next)) {
         setResult(
-          'Устройство не приняло напоминания (веб-сборка или нет разрешения). Ничего не потеряно — задачи остаются в планере.',
+          'Не хватило места в хранилище — настройка напоминаний не сохранена. Напоминания не поставлены — освободите место и повторите.',
         );
         return;
       }
-      const next = setCoachRemindersEnabled(reminders, true);
-      if (!writeCoachReminderSettingsChecked(ls(), next)) {
-        // Настройка не сохранилась — снимаем только что поставленные напоминания,
-        // чтобы телефон не напоминал о выключенной функции.
-        try {
-          await bridge.cancelScheduledReminders(REMINDER_IDs);
-        } catch {
-          /* best-effort */
-        }
-        if (aliveRef.current) {
-          setResult(
-            'Не хватило места в хранилище — настройка напоминаний не сохранена. Поставленные напоминания сняты — освободите место и повторите.',
-          );
-        }
+      setReminders(next);
+      lastSyncedSignatureRef.current = null;
+      let res: SyncDueResult | null = null;
+      try {
+        res = await Promise.resolve(syncDueNotifications());
+      } catch {
+        res = null;
+      }
+      if (!aliveRef.current) return;
+      if (!res) {
+        // Не удалось пересчитать расписание — откатываем настройку, чтобы не
+        // обещать напоминания, которых нет.
+        const off = setCoachRemindersEnabled(next, false);
+        writeCoachReminderSettingsChecked(ls(), off);
+        setReminders(off);
+        setResult('Не удалось поставить напоминания. Задачи остаются в планере.');
+        restoreCoreChannelAfterRollback();
         return;
       }
-      setReminders(next);
-      if (n >= freshPlanned.length) lastSyncedSignatureRef.current = tasksSignature;
+      const coach = res.coach;
+      const plannedCount = coach && coach.planned > 0 ? coach.planned : freshPlanned.length;
+      const scheduledCount = coach?.scheduled ?? 0;
+      if (scheduledCount <= 0) {
+        // Устройство не приняло (web/нет разрешения/отказ): не оставляем
+        // настройку включённой, чтобы не обещать напоминания впустую.
+        const off = setCoachRemindersEnabled(next, false);
+        writeCoachReminderSettingsChecked(ls(), off);
+        setReminders(off);
+        setResult(
+          'Устройство не приняло напоминания (веб-сборка или нет разрешения). Ничего не потеряно — задачи остаются в планере.',
+        );
+        restoreCoreChannelAfterRollback();
+        return;
+      }
+      if (scheduledCount >= plannedCount) lastSyncedSignatureRef.current = tasksSignature;
       onAudit?.('reminders-enabled');
-      setResult(`Поставлено напоминаний: ${n}${n < freshPlanned.length ? ` из ${freshPlanned.length}` : ''}.`);
-      // Канал тренера стал владельцем задач — core снимает старые 690000+ задачи
-      // (заметки при этом пересобираются без дублей).
-      void syncDueNotifications().catch(() => undefined);
+      setResult(
+        `Поставлено напоминаний: ${scheduledCount}${scheduledCount < plannedCount ? ` из ${plannedCount}` : ''}.`,
+      );
+      // Core sync уже пересобрал и свой канал 690000+ (задачи-дубли не создаются).
     } catch {
       if (aliveRef.current) setResult('Не удалось поставить напоминания. Задачи остаются в планере.');
     } finally {
+      toggleInProgressRef.current = false;
       if (aliveRef.current) setBusy(false);
     }
   };
@@ -514,13 +516,4 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
       </div>
     </div>
   );
-}
-
-/** localStorage, но без исключений в приватном режиме/при переполнении. */
-function ls(): Storage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
 }

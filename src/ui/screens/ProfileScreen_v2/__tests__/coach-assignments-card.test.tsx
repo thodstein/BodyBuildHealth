@@ -45,8 +45,12 @@ vi.mock('../../../../data/support-names', () => ({
 }));
 
 // Каталог фармы тяжёлый и грузится отдельным чанком — в тесте он не нужен.
+const pharmaMock = vi.hoisted(() => ({ fail: false }));
 vi.mock('../../../../core/pharma-database', () => ({
-  PHARMA_DB: { test_e: { id: 'test_e', name: 'Тестостерон энантат', class: 'testosterone' } },
+  get PHARMA_DB() {
+    if (pharmaMock.fail) throw new Error('catalog unavailable');
+    return { test_e: { id: 'test_e', name: 'Тестостерон энантат', class: 'testosterone' } };
+  },
 }));
 
 // База атлета: в тесте её заменяет память — проверяем контракт выдачи курса.
@@ -135,6 +139,7 @@ beforeEach(() => {
   courseStore.writeCalls = 0;
   courseStore.failWriteAt = null;
   courseStore.readError = null;
+  pharmaMock.fail = false;
   try {
     localStorage.clear();
   } catch {
@@ -155,6 +160,95 @@ describe('пустое состояние', () => {
     const { container } = render(<CoachAssignmentsCard athletes={[]} />);
     expect(container.querySelector('[data-coach="assign-no-athletes"]')).not.toBeNull();
     expect(container.querySelector('[data-coach="assign-tab"]')).toBeNull();
+  });
+});
+
+describe('каталог препаратов: загрузка, ошибка, повтор', () => {
+  it('пока каталог грузится — «Загружаем…», а не «не загрузился»; при сбое есть «Повторить»', async () => {
+    pharmaMock.fail = true;
+    const { container } = render(<CoachAssignmentsCard athletes={athletes()} activeAthleteId="a1" />);
+    fireEvent.click(container.querySelector('[data-tab="course"]') as HTMLElement);
+    expect(container.querySelector('[data-coach="assign-course-loading"]')).not.toBeNull();
+    expect(container.querySelector('[data-coach="assign-course-catalog"]')?.textContent).not.toContain('не загрузился');
+
+    await waitFor(() => expect(container.querySelector('[data-coach="assign-course-error"]')).not.toBeNull());
+    expect(container.querySelector('[data-coach="assign-course-error"]')?.textContent).toContain('не загрузился');
+    expect(container.querySelector('[data-coach="assign-course-error"]')?.getAttribute('role')).toBe('alert');
+    const retry = container.querySelector('[data-coach="assign-course-retry"]') as HTMLElement;
+    expect(retry).not.toBeNull();
+    expect(parseFloat(retry.style.minHeight) || 0).toBeGreaterThanOrEqual(44);
+
+    pharmaMock.fail = false;
+    fireEvent.click(retry);
+    await waitFor(() => expect(container.querySelector('[data-coach="assign-course-item"]')).not.toBeNull());
+    expect(container.querySelector('[data-coach="assign-course-error"]')).toBeNull();
+    expect(container.querySelector('[data-coach="assign-course-loading"]')).toBeNull();
+  });
+});
+
+describe('доступность вкладок и панелей', () => {
+  it('role=tablist/tab/tabpanel, aria-controls, roving tabIndex и стрелки клавиатуры', async () => {
+    const { container } = render(<CoachAssignmentsCard athletes={athletes()} activeAthleteId="a1" />);
+    const tablist = container.querySelector('[role="tablist"]') as HTMLElement;
+    expect(tablist).not.toBeNull();
+    const tabs = Array.from(container.querySelectorAll('[role="tab"]')) as HTMLButtonElement[];
+    expect(tabs).toHaveLength(5);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(tabs[0].tabIndex).toBe(0);
+    expect(tabs[1].tabIndex).toBe(-1);
+    expect(tabs[0].getAttribute('aria-controls')).toBe('coach-assign-panel-nutrition');
+    expect(tabs[0].id).toBe('coach-assign-tab-nutrition');
+    const panel = container.querySelector('#coach-assign-panel-nutrition') as HTMLElement;
+    expect(panel.getAttribute('role')).toBe('tabpanel');
+    expect(panel.getAttribute('aria-labelledby')).toBe(tabs[0].id);
+    expect(panel.getAttribute('tabindex')).toBe('0');
+
+    tabs[0].focus();
+    fireEvent.keyDown(tabs[0], { key: 'ArrowRight' });
+    await waitFor(() =>
+      expect(container.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('data-tab')).toBe(
+        'supplements',
+      ),
+    );
+    let current = Array.from(container.querySelectorAll('[role="tab"]')) as HTMLButtonElement[];
+    expect(document.activeElement).toBe(current[1]);
+    expect(current[1].tabIndex).toBe(0);
+    expect(current[0].tabIndex).toBe(-1);
+    expect(container.querySelector('#coach-assign-panel-supplements')?.getAttribute('aria-labelledby')).toBe(
+      'coach-assign-tab-supplements',
+    );
+
+    fireEvent.keyDown(current[1], { key: 'ArrowLeft' });
+    await waitFor(() =>
+      expect(container.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('data-tab')).toBe('nutrition'),
+    );
+    current = Array.from(container.querySelectorAll('[role="tab"]')) as HTMLButtonElement[];
+    fireEvent.keyDown(current[0], { key: 'End' });
+    await waitFor(() =>
+      expect(container.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('data-tab')).toBe('sheet'),
+    );
+    expect(container.querySelector('#coach-assign-panel-sheet')?.getAttribute('role')).toBe('tabpanel');
+    expect(container.querySelector('#coach-assign-panel-sheet')?.getAttribute('aria-labelledby')).toBe(
+      'coach-assign-tab-sheet',
+    );
+
+    current = Array.from(container.querySelectorAll('[role="tab"]')) as HTMLButtonElement[];
+    fireEvent.keyDown(current[4], { key: 'Home' });
+    await waitFor(() =>
+      expect(container.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('data-tab')).toBe('nutrition'),
+    );
+  });
+
+  it('pre листа назначения доступен с клавиатуры (tabIndex и aria-label)', async () => {
+    const list = athletes();
+    localStorage.setItem(toPhysicalKey(athleteSpaceId('a1'), PLANS), planJson);
+    const { container } = render(<CoachAssignmentsCard athletes={list} activeAthleteId="a1" />);
+    fireEvent.click(container.querySelector('[data-tab="sheet"]') as HTMLElement);
+    await waitFor(() => expect(container.querySelector('[data-coach="assign-sheet-text"]')).not.toBeNull());
+    const pre = container.querySelector('[data-coach="assign-sheet-text"]') as HTMLElement;
+    expect(pre.tagName).toBe('PRE');
+    expect(pre.getAttribute('tabindex')).toBe('0');
+    expect(pre.getAttribute('aria-label')).toBeTruthy();
   });
 });
 

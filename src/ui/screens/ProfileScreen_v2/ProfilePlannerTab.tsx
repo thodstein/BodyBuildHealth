@@ -23,8 +23,8 @@
  *
  * TickTick-паритет (локальный, без облака и совместного доступа): теги,
  * подзадачи, закрепление, умные списки, фильтры, группировка/сортировка,
- * виды «список / канбан / матрица Эйзенхауэра», быстрый ввод на русском
- * («завтра 18:30 #здоровье !высокий») и честная статистика.
+ * виды «список / неделя / канбан / матрица Эйзенхауэра», быстрый ввод на
+ * русском («завтра 18:30 #здоровье !высокий») и честная статистика.
  *
  * Даты — только через канон core/local-date: `toISOString()` в UTC+10 вечером
  * даёт вчера и уводит задачу на сутки.
@@ -105,6 +105,7 @@ import {
   type CoachFilterStore,
   type CoachGroupBy,
   type CoachPlannerStore,
+  type CoachPlannerView,
   type CoachRepeat,
   type CoachSavedFilter,
   type CoachSmartListId,
@@ -166,12 +167,50 @@ const SORT_LABELS: Record<CoachSortBy, string> = {
 const GROUP_OPTIONS = Object.keys(GROUP_LABELS) as CoachGroupBy[];
 const SORT_OPTIONS = Object.keys(SORT_LABELS) as CoachSortBy[];
 
-type PlannerView = 'list' | 'kanban' | 'matrix';
+type PlannerView = 'list' | 'week' | 'kanban' | 'matrix';
 
 const VIEW_LABELS: Record<PlannerView, string> = {
   list: 'Список',
+  week: 'Неделя',
   kanban: 'Канбан',
   matrix: 'Матрица',
+};
+
+/**
+ * Атлет выбранного фильтра хранится рядом с фильтрами отдельным ключом:
+ * старые фильтры без поля читаются как «Все атлеты», а схема
+ * CoachSavedFilter в движке не меняется.
+ */
+const FILTER_ATHLETES_KEY = 'he_coach_planner_filter_athletes';
+
+const readFilterAthletes = (storage: Storage | null): Record<string, string> => {
+  if (!storage) return {};
+  try {
+    const raw = storage.getItem(FILTER_ATHLETES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const obj = parsed as { version?: unknown; items?: unknown };
+    if (obj.version !== 1 || !obj.items || typeof obj.items !== 'object' || Array.isArray(obj.items)) return {};
+    const out: Record<string, string> = {};
+    for (const [id, value] of Object.entries(obj.items as Record<string, unknown>)) {
+      if (id && typeof value === 'string' && value.trim()) out[id] = value.trim();
+    }
+    return out;
+  } catch {
+    return {};
+  }
+};
+
+const writeFilterAthletes = (storage: Storage | null, items: Record<string, string>): Record<string, string> => {
+  if (storage && typeof storage.setItem === 'function') {
+    try {
+      storage.setItem(FILTER_ATHLETES_KEY, JSON.stringify({ version: 1, items }));
+    } catch {
+      /* quota */
+    }
+  }
+  return items;
 };
 
 interface CoachTaskDraft {
@@ -309,6 +348,9 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     return { year: d.getFullYear(), month: d.getMonth() };
   });
   const [selected, setSelected] = useState<string>(today);
+  // Начало 7-дневного окна вида «Неделя»: выбранная дата при входе в вид,
+  // клик по дню внутри окна двигает выбранную дату, не сдвигая полосу.
+  const [weekAnchor, setWeekAnchor] = useState<string>(today);
   const [title, setTitle] = useState('');
   const [time, setTime] = useState('');
   const [priority, setPriority] = useState<CoachTaskPriority>('none');
@@ -329,6 +371,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const [showDone, setShowDone] = useState(true);
   // Сохранённые фильтры (TickTick «Filters»).
   const [filters, setFilters] = useState<CoachFilterStore>(() => readCoachFilters(ls()));
+  const [filterAthletes, setFilterAthletes] = useState<Record<string, string>>(() => readFilterAthletes(ls()));
   const [filterName, setFilterName] = useState('');
   // Карточка задачи: черновик правки и строка новой подзадачи.
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -380,6 +423,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
         setAthletes(readCoachState(ls()).athletes);
         setStore(readCoachPlanner(ls()));
         setFilters(readCoachFilters(ls()));
+        setFilterAthletes(readFilterAthletes(ls()));
         setSources(readAgendaSources(ls()));
       }
       setTimeOverrides(readAgendaTimeOverrides(ls()));
@@ -563,16 +607,25 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   }, [grid, store, selected, showDone]);
 
   /**
-   * Рабочая область: выбранный день или умный список (TickTick smart list).
-   * Умный список заменяет день, пока его не сбросят кликом по дате.
-   * Поиск в режиме «День» идёт по всем дням, а не только по выбранной дате.
+   * Рабочая область: выбранный день, 7-дневная полоса вида «Неделя» или
+   * умный список (TickTick smart list). Умный список заменяет день, пока его
+   * не сбросят кликом по дате. Поиск в режиме «День» идёт по всем дням, а не
+   * только по выбранной дате.
    */
   const globalSearch = smart === 'all' && query.trim().length > 0;
+  const weekDays = useMemo(() => Array.from({ length: 7 }, (_, i) => shiftIsoDate(weekAnchor, i)), [weekAnchor]);
+  const weekFrom = weekDays[0];
+  const weekTo = weekDays[weekDays.length - 1];
+  // Вид «Неделя» показывает 7 дней от выбранной даты (или сегодня), если не
+  // выбран умный список/поиск — они сохраняют свою область.
+  const weekScoped = view === 'week' && smart === 'all' && !globalSearch;
+  const scopeFrom = smart === 'all' && !globalSearch ? (weekScoped ? weekFrom : selected) : undefined;
+  const scopeTo = smart === 'all' && !globalSearch ? (weekScoped ? weekTo : selected) : undefined;
   const scopeTasks = useMemo(() => {
     const base = filterCoachTasks(store, {
       smart: smart === 'all' ? undefined : smart,
-      from: smart === 'all' && !globalSearch ? selected : undefined,
-      to: smart === 'all' && !globalSearch ? selected : undefined,
+      from: scopeFrom,
+      to: scopeTo,
       list: filterList,
       priority: filterPriority,
       tags: filterTags,
@@ -584,7 +637,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   }, [
     store,
     smart,
-    selected,
+    scopeFrom,
+    scopeTo,
     filterList,
     filterPriority,
     filterTags,
@@ -593,16 +647,15 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     sortBy,
     today,
     athleteFilter,
-    globalSearch,
   ]);
   const listChipCounts = useMemo(() => {
-    // Счётчик списка — по текущему дню/умному списку (а при поиске по всем
-    // дням — по всей выдаче), иначе цифра на чипе не совпадает с тем, что
-    // видно после нажатия.
+    // Счётчик списка — по текущей области (день/неделя/умный список, а при
+    // поиске по всем дням — по всей выдаче), иначе цифра на чипе не совпадает
+    // с тем, что видно после нажатия.
     const base = filterCoachTasks(store, {
       smart: smart === 'all' ? undefined : smart,
-      from: smart === 'all' && !globalSearch ? selected : undefined,
-      to: smart === 'all' && !globalSearch ? selected : undefined,
+      from: scopeFrom,
+      to: scopeTo,
       priority: filterPriority,
       tags: filterTags,
       query,
@@ -612,14 +665,14 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     const out = { all: base.length, inbox: 0, training: 0, health: 0, work: 0, personal: 0 };
     for (const t of base) out[coachTaskList(t)] += 1;
     return out;
-  }, [store, smart, selected, filterPriority, filterTags, query, showDone, today, athleteFilter, globalSearch]);
+  }, [store, smart, scopeFrom, scopeTo, filterPriority, filterTags, query, showDone, today, athleteFilter]);
   // Прогресс не должен зависеть от «скрыть сделанные»: иначе две закрытые
   // задачи дают «0/5 сделано». Считаем по тем же фильтрам, но со всеми.
   const scopeProgress = useMemo(() => {
     const all = filterCoachTasks(store, {
       smart: smart === 'all' ? undefined : smart,
-      from: smart === 'all' && !globalSearch ? selected : undefined,
-      to: smart === 'all' && !globalSearch ? selected : undefined,
+      from: scopeFrom,
+      to: scopeTo,
       list: filterList,
       priority: filterPriority,
       tags: filterTags,
@@ -628,19 +681,19 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       today,
     }).filter(matchesAthleteFilter);
     return { done: all.filter((t) => t.done).length, total: all.length };
-  }, [store, smart, selected, filterList, filterPriority, filterTags, query, today, athleteFilter, globalSearch]);
+  }, [store, smart, scopeFrom, scopeTo, filterList, filterPriority, filterTags, query, today, athleteFilter]);
   // Сколько задач в этой области прячет именно фильтр (а не «сделано»):
   // пустой экран не должен притворяться «на этот день задач нет».
   const unfilteredTotal = useMemo(
     () =>
       filterCoachTasks(store, {
         smart: smart === 'all' ? undefined : smart,
-        from: smart === 'all' && !globalSearch ? selected : undefined,
-        to: smart === 'all' && !globalSearch ? selected : undefined,
+        from: scopeFrom,
+        to: scopeTo,
         includeDone: true,
         today,
       }).filter(matchesAthleteFilter).length,
-    [store, smart, selected, today, athleteFilter, globalSearch],
+    [store, smart, scopeFrom, scopeTo, today, athleteFilter],
   );
   const filtersActive =
     filterList !== 'all' ||
@@ -650,18 +703,18 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     athleteFilter !== 'all';
   const hiddenByFilters = filtersActive ? Math.max(0, unfilteredTotal - scopeProgress.total) : 0;
   // Тег-чип должен быть кликабельным не в пустоту: считаем теги только по
-  // текущему дню/умному списку (остальные фильтры не учитываем, иначе чипы
-  // исчезали бы во время поиска и было бы нечем расширить выборку).
+  // текущей области (остальные фильтры не учитываем, иначе чипы исчезали бы
+  // во время поиска и было бы нечем расширить выборку).
   const allTags = useMemo(() => {
     const base = filterCoachTasks(store, {
       smart: smart === 'all' ? undefined : smart,
-      from: smart === 'all' && !globalSearch ? selected : undefined,
-      to: smart === 'all' && !globalSearch ? selected : undefined,
+      from: scopeFrom,
+      to: scopeTo,
       includeDone: smart === 'done' ? true : showDone,
       today,
     }).filter(matchesAthleteFilter);
     return collectCoachTags({ version: 1, items: base }, { includeDone: true });
-  }, [store, smart, selected, showDone, today, athleteFilter, globalSearch]);
+  }, [store, smart, scopeFrom, scopeTo, showDone, today, athleteFilter]);
   // Активный тег может исчезнуть из видимого дня — тогда его чип с нулём
   // всё равно показываем, иначе фильтр «залипает» без кнопки сброса.
   const tagChips = useMemo(() => {
@@ -719,7 +772,9 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const scopeLabel = globalSearch
     ? 'Поиск по всем дням'
     : smart === 'all'
-      ? fmtHuman(selected)
+      ? view === 'week'
+        ? `Неделя · ${fmtCoachDateLabel(weekFrom, today)} — ${fmtCoachDateLabel(weekTo, today)}`
+        : fmtHuman(selected)
       : (COACH_SMART_LISTS.find((s) => s.id === smart)?.label ?? 'Все');
   const detailTask = detailId ? (store.items.find((t) => t.id === detailId) ?? null) : null;
   // Границы ручного порядка: на первом/последнем месте кнопка честно выключается,
@@ -731,19 +786,25 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
 
   // Авто-события из других разделов. Только чтение: планёр их не отмечает и
   // не копирует в задачи. Диапазон — вся видимая сетка, чтобы точки в
-  // календаре были честными и для соседних месяцев.
+  // календаре были честными и для соседних месяцев; в виде «Неделя» — ещё и
+  // 7-дневная полоса от weekAnchor.
   const agenda = useMemo(() => {
     const flat = grid.flat();
     const first = flat[0]?.iso ?? selected;
     const last = flat[flat.length - 1]?.iso ?? selected;
     // Диапазон сетки + выбранный день: при листании месяца выбранный день
     // может оказаться вне сетки, и его события не должны пропадать.
-    const from = first < selected ? first : selected;
-    const to = last > selected ? last : selected;
+    let from = first < selected ? first : selected;
+    let to = last > selected ? last : selected;
+    if (view === 'week') {
+      const weekLast = shiftIsoDate(weekAnchor, 6);
+      if (weekAnchor < from) from = weekAnchor;
+      if (weekLast > to) to = weekLast;
+    }
     return collectAgenda(ls(), { from, to, today, sources });
     // refreshTick — осознанная зависимость: другие модули пишут в свои ключи,
     // поэтому перечитываем при возврате на вкладку, а не по таймеру.
-  }, [grid, today, sources, refreshTick, selected]);
+  }, [grid, today, sources, refreshTick, selected, view, weekAnchor]);
   const agendaCounts = useMemo(() => countAgendaByDate(agenda), [agenda]);
   const agendaInGrid = useMemo(() => {
     const flat = grid.flat();
@@ -751,8 +812,25 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     const last = flat[flat.length - 1]?.iso ?? selected;
     return agenda.filter((ev) => ev.date >= first && ev.date <= last);
   }, [agenda, grid, selected]);
-  const sourceCounts = useMemo(() => countAgendaBySource(agenda), [agenda]);
+  // Счётчики источников — по видимой сетке: диапазон недели не должен менять
+  // цифры на чипах источников при переключении вида.
+  const sourceCounts = useMemo(() => countAgendaBySource(agendaInGrid), [agendaInGrid]);
   const dayAgenda = useMemo(() => agenda.filter((ev) => ev.date === selected), [agenda, selected]);
+  // Вид «Неделя»: 7 дней от weekAnchor с задачами (по текущим фильтрам,
+  // поиску, сортировке и атлету) и авто-событиями. В умном списке/поиске
+  // задачи могут быть вне окна — добавляем их даты, чтобы ничего не пропало.
+  const weekGroups = useMemo(() => {
+    const dates = [...weekDays];
+    if (!weekScoped) {
+      for (const t of scopeTasks) if (!dates.includes(t.date)) dates.push(t.date);
+      dates.sort();
+    }
+    return dates.map((date) => ({
+      date,
+      tasks: scopeTasks.filter((t) => t.date === date),
+      auto: agenda.filter((ev) => ev.date === date),
+    }));
+  }, [weekDays, weekScoped, scopeTasks, agenda]);
 
   const toggleSource = (id: AgendaSourceId) => {
     const next = sources.includes(id) ? sources.filter((s) => s !== id) : [...sources, id];
@@ -908,6 +986,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     const d = new Date(`${today}T00:00:00`);
     setCursor({ year: d.getFullYear(), month: d.getMonth() });
     setSelected(today);
+    setWeekAnchor(today);
     setSmart('all');
     setConfirmDeleteId(null);
   };
@@ -918,6 +997,9 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     setConfirmDeleteId(null);
     const d = new Date(`${iso}T00:00:00`);
     if (!Number.isNaN(d.getTime())) setCursor({ year: d.getFullYear(), month: d.getMonth() });
+    // В виде «Неделя» клик по дате внутри полосы только выбирает день;
+    // дата вне окна переякоривает неделю на себя.
+    if (view === 'week' && (iso < weekAnchor || iso > shiftIsoDate(weekAnchor, 6))) setWeekAnchor(iso);
   };
 
   const selectSmart = (id: CoachSmartListId) => {
@@ -944,6 +1026,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     setFilterTags([...filter.tags]);
     setQuery(filter.query);
     setShowDone(filter.includeDone);
+    // Атлет из сохранённого фильтра; старые фильтры без поля — «Все атлеты».
+    setAthleteFilter(filterAthletes[id] ?? 'all');
     // Старые фильтры вид не запоминали — в этом случае оставляем текущий.
     if (filter.view) setView(filter.view);
     if (filter.groupBy) setGroupBy(filter.groupBy);
@@ -968,6 +1052,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     query.trim() === f.query.trim() &&
     filterTags.length === f.tags.length &&
     filterTags.every((t) => f.tags.some((x) => x.toLowerCase() === t.toLowerCase())) &&
+    athleteFilter === (filterAthletes[f.id] ?? 'all') &&
     (f.view === undefined || view === f.view) &&
     (f.groupBy === undefined || groupBy === f.groupBy) &&
     (f.sortBy === undefined || sortBy === f.sortBy);
@@ -981,7 +1066,10 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       tags: filterTags,
       query,
       includeDone: showDone,
-      view,
+      // Вид «Неделя» — обзорный и не сохраняется: старые клиенты планёра
+      // знают только list/kanban/matrix, поэтому при сохранении из недели
+      // поле view не пишем (фильтр применится в текущем виде).
+      view: view === 'week' ? undefined : (view as CoachPlannerView),
       groupBy,
       sortBy,
     });
@@ -994,11 +1082,21 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       return;
     }
     setFilters(writeCoachFilters(ls(), res.store));
+    if (res.filter) {
+      setFilterAthletes(writeFilterAthletes(ls(), { ...filterAthletes, [res.filter.id]: athleteFilter }));
+    }
     setFilterName('');
     setError(null);
   };
 
-  const deleteFilter = (id: string) => setFilters(writeCoachFilters(ls(), removeCoachFilter(filters, id)));
+  const deleteFilter = (id: string) => {
+    setFilters(writeCoachFilters(ls(), removeCoachFilter(filters, id)));
+    if (id in filterAthletes) {
+      const rest = { ...filterAthletes };
+      delete rest[id];
+      setFilterAthletes(writeFilterAthletes(ls(), rest));
+    }
+  };
 
   /** Ручной порядок: поднять/опустить задачу в своём дне (аналог drag). */
   const moveInDay = (t: CoachTask, direction: -1 | 1) => {
@@ -2056,7 +2154,15 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 <button
                   key={v}
                   type="button"
-                  onClick={() => setView(v)}
+                  onClick={() => {
+                    if (v === 'week') {
+                      // Вход в «Неделю» — обзор 7 дней от выбранной даты;
+                      // умный список уступает место полосе дней.
+                      setSmart('all');
+                      setWeekAnchor(selected);
+                    }
+                    setView(v);
+                  }}
                   aria-pressed={active}
                   data-planner="view"
                   data-view={v}
@@ -2453,6 +2559,160 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                     </div>
                   )}
                   {items.map((t) => renderTask(t))}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {view === 'week' && (
+          <div
+            data-planner="week"
+            style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10, minWidth: 0 }}
+          >
+            {weekGroups.map((g) => {
+              const isSelectedDay = g.date === selected;
+              const dayTitle =
+                g.date === today
+                  ? `Сегодня · ${fmtCoachDateLabel(g.date, today)}`
+                  : g.date === shiftIsoDate(today, 1)
+                    ? `Завтра · ${fmtCoachDateLabel(g.date, today)}`
+                    : fmtCoachDateLabel(g.date, today);
+              return (
+                <div
+                  key={g.date}
+                  data-planner="week-day"
+                  data-date={g.date}
+                  data-count={g.tasks.length}
+                  data-auto-count={g.auto.length}
+                  data-selected={isSelectedDay}
+                  data-today={g.date === today}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                    padding: 8,
+                    borderRadius: 12,
+                    border: `1px solid ${isSelectedDay ? withAlpha(BLUE, '66') : 'rgba(255,255,255,0.08)'}`,
+                    background: isSelectedDay ? withAlpha(BLUE, '0f') : 'rgba(255,255,255,0.02)',
+                    minWidth: 0,
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => selectIso(g.date)}
+                    aria-pressed={isSelectedDay}
+                    aria-label={`${dayTitle}: задач ${g.tasks.length}${
+                      g.auto.length > 0 ? `, событий ${g.auto.length}` : ''
+                    }`}
+                    data-planner="week-day-head"
+                    data-date={g.date}
+                    data-selected={isSelectedDay}
+                    style={{
+                      minHeight: 44,
+                      width: '100%',
+                      boxSizing: 'border-box',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      cursor: 'pointer',
+                      border: `1px solid ${isSelectedDay ? withAlpha(BLUE, '88') : 'rgba(255,255,255,0.12)'}`,
+                      background: isSelectedDay ? withAlpha(BLUE, '22') : 'rgba(255,255,255,0.04)',
+                      color: '#fff',
+                      fontFamily: 'inherit',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <span style={{ fontSize: 12, fontWeight: 800 }}>{dayTitle}</span>
+                    <span
+                      style={{
+                        fontSize: 10.5,
+                        color: colors.textSubtle,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {g.tasks.length > 0 ? `задач: ${g.tasks.length}` : 'нет задач'}
+                      {g.auto.length > 0 ? ` · событий: ${g.auto.length}` : ''}
+                    </span>
+                  </button>
+                  {g.tasks.length === 0 && g.auto.length === 0 && (
+                    <div
+                      data-planner="week-empty"
+                      style={{ fontSize: 11.5, color: colors.textMuted, padding: '2px 2px' }}
+                    >
+                      На этот день задач нет.
+                    </div>
+                  )}
+                  {g.tasks.length === 0 && g.auto.length > 0 && (
+                    <div
+                      data-planner="week-empty"
+                      style={{ fontSize: 11.5, color: colors.textMuted, padding: '2px 2px' }}
+                    >
+                      Своих задач нет — ниже события из приложения.
+                    </div>
+                  )}
+                  {g.tasks.map((t) => renderTask(t))}
+                  {g.auto.map((ev) => {
+                    const meta = agendaSourceMeta(ev.source);
+                    return (
+                      <div
+                        key={ev.id}
+                        data-planner="week-auto"
+                        data-date={g.date}
+                        data-source={ev.source}
+                        data-done={ev.done}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: 8,
+                          padding: '8px 10px',
+                          borderRadius: 10,
+                          border: `1px solid ${withAlpha(meta.color, '33')}`,
+                          background: ev.done ? 'rgba(255,255,255,0.02)' : withAlpha(meta.color, '14'),
+                          opacity: ev.done ? 0.62 : 1,
+                          boxShadow: `inset 3px 0 0 ${meta.color}`,
+                          minWidth: 0,
+                        }}
+                      >
+                        <span aria-hidden="true" style={{ fontSize: 12, lineHeight: '17px' }}>
+                          {meta.icon}
+                        </span>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontSize: 12,
+                              fontWeight: 700,
+                              color: '#fff',
+                              wordBreak: 'break-word',
+                              textDecoration: ev.done ? 'line-through' : undefined,
+                            }}
+                          >
+                            {ev.title}
+                          </div>
+                          {ev.detail && (
+                            <div style={{ fontSize: 10.5, color: colors.textMuted, marginTop: 2, lineHeight: 1.4 }}>
+                              {ev.detail}
+                            </div>
+                          )}
+                        </div>
+                        <span
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                            color: meta.color,
+                            fontVariantNumeric: 'tabular-nums',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {ev.time}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               );
             })}
@@ -2892,7 +3152,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
           </div>
         )}
 
-        {smart === 'all' && dayAgenda.length > 0 && (
+        {view !== 'week' && smart === 'all' && dayAgenda.length > 0 && (
           <div
             data-planner="auto"
             style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.08)' }}

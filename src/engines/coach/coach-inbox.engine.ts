@@ -8,20 +8,30 @@
  *
  * ЧЕСТНЫЕ ГРАНИЦЫ:
  *  • никаких «мало/много», «плохо/хорошо» — только «нет программы», «нет
- *    тренировок в дневнике», «план прошлой недели не выполнен: X из Y»;
+ *    тренировок в дневнике», «план прошлой недели не выполнен: X из Y»,
+ *    «анализы просрочены: …»;
  *  • архивных атлетов в инбокс не берём: работа с ними закончена;
  *  • если у атлета нет данных вообще, это не повод для тревоги, а «смотреть
  *    нечего» — такой повод уже покрыт «нет программы»/«нет тренировок».
  *
  * Инбокс НЕ пишет данные и не ходит в базу: ему передают уже посчитанные
- * снапшот и выполнение недели. Один и тот же атлет может дать два пункта; это
- * не дубль, а два разных повода.
+ * снапшот и выполнение недели. Назначения анализов лежат в устройственном
+ * ключе (не в базе): их читаем только на чтение, если не передали готовый
+ * store в `opts`. Один и тот же атлет может дать несколько пунктов; это не
+ * дубль, а разные поводы.
  */
 import type { AthleteSnapshot } from './coach-athlete-snapshot.engine';
 import type { AdherenceResult } from './coach-adherence.engine';
 import type { CoachAthlete } from './coach-mode.engine';
+import {
+  labOrderState,
+  listCoachLabOrders,
+  readCoachLabOrders,
+  type CoachLabOrdersStore,
+} from './coach-lab-order.engine';
+import { isIsoDate, localIsoDate } from '../../core/local-date';
 
-export type CoachInboxKind = 'week-plan-missed' | 'no-plan' | 'no-training';
+export type CoachInboxKind = 'week-plan-missed' | 'lab-order-overdue' | 'no-plan' | 'no-training';
 
 export interface CoachInboxItem {
   /** Уникальный ключ: `athleteId:kind`. Гарантирует отсутствие дублей. */
@@ -39,16 +49,40 @@ export interface CoachInboxRow {
   adherence?: AdherenceResult;
 }
 
+export interface CoachInboxOptions {
+  /** Сегодняшняя календарная дата `YYYY-MM-DD`; по умолчанию — локальное сегодня. */
+  today?: string;
+  /** Готовый store назначений анализов; по умолчанию читается из localStorage (read-only). */
+  labOrders?: CoachLabOrdersStore;
+}
+
 /** Порядок в списке: сначала то, что случилось на закончившейся неделе. */
 const KIND_ORDER: Record<CoachInboxKind, number> = {
   'week-plan-missed': 0,
-  'no-plan': 1,
-  'no-training': 2,
+  'lab-order-overdue': 1,
+  'no-plan': 2,
+  'no-training': 3,
 };
 
-export function buildCoachInbox(rows: readonly CoachInboxRow[]): CoachInboxItem[] {
+function deviceStorage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** `2026-11-10` → `10.11.2026`; невалидную строку возвращаем как есть. */
+const ruDate = (iso: string): string => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : iso;
+};
+
+export function buildCoachInbox(rows: readonly CoachInboxRow[], opts: CoachInboxOptions = {}): CoachInboxItem[] {
   const seen = new Set<string>();
   const items: CoachInboxItem[] = [];
+  const today = opts.today && isIsoDate(opts.today) ? opts.today : localIsoDate();
+  const labOrders = opts.labOrders ?? readCoachLabOrders(deviceStorage());
 
   const push = (row: CoachInboxRow, kind: CoachInboxKind, text: string) => {
     const key = `${row.athlete.id}:${kind}`;
@@ -67,6 +101,18 @@ export function buildCoachInbox(rows: readonly CoachInboxRow[]): CoachInboxItem[
         'week-plan-missed',
         `прошлая неделя: ${row.adherence.previous.done} из ${row.adherence.previous.planned}`,
       );
+    }
+
+    // Просроченные назначения анализов: срок прошёл, а результат не отмечен.
+    const overdue = listCoachLabOrders(labOrders, row.athlete.id).filter(
+      (order) => labOrderState(order, today) === 'overdue',
+    );
+    if (overdue.length) {
+      const first = overdue[0];
+      const names = first.markers.map((m) => m.name).join(', ');
+      const more = overdue.length > 1 ? ` и ещё ${overdue.length - 1}` : '';
+      const due = first.dueDate ? ` (срок ${ruDate(first.dueDate)})` : '';
+      push(row, 'lab-order-overdue', `анализы просрочены${due}: ${names}${more}`);
     }
 
     if (row.snapshot && !row.snapshot.hasPlan) {
@@ -89,6 +135,6 @@ export function buildCoachInbox(rows: readonly CoachInboxRow[]): CoachInboxItem[
 /** Короткая подпись для заголовка инбокса. */
 export function inboxSummary(items: readonly CoachInboxItem[]): string {
   if (!items.length) return 'Всё под контролем — поводов нет.';
-  const people = new Set(items.map(i => i.athleteId)).size;
+  const people = new Set(items.map((i) => i.athleteId)).size;
   return `${people} ${people === 1 ? 'атлет' : people < 5 ? 'атлета' : 'атлетов'}, ${items.length} ${items.length === 1 ? 'повод' : items.length < 5 ? 'повода' : 'поводов'}`;
 }
