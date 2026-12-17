@@ -10,11 +10,12 @@ interface MealCardProps {
   onDeleteItem: (meal: string, idx: number) => void;
   onCopyMeal: (meal: string) => void;
   onSavePreset: (meal: string, items: any[]) => void;
+  onAddToMeal?: (meal: string) => void;
   userWeightKg?: number;
   userAge?: number;
 }
 
-export const MealCard: React.FC<MealCardProps> = ({ mealName, items, onEditItem, onDeleteItem, onCopyMeal, onSavePreset, userWeightKg, userAge }) => {
+export const MealCard: React.FC<MealCardProps> = ({ mealName, items, onEditItem, onDeleteItem, onCopyMeal, onSavePreset, onAddToMeal, userWeightKg, userAge }) => {
   const mealKcal = items.reduce((s: number, i: any) => s + (i.kcal || 0), 0);
   const mealP = items.reduce((s: number, i: any) => s + (i.p || 0), 0);
   const mealF = items.reduce((s: number, i: any) => s + (i.f || 0), 0);
@@ -146,7 +147,33 @@ export const MealCard: React.FC<MealCardProps> = ({ mealName, items, onEditItem,
         })}
       </div>
       
-      <div className="nd-mealfoot" style={{ display: 'flex', gap: 6, padding: '0 8px 8px' }}>
+      <div className="nd-mealfoot" style={{ display: 'flex', gap: 6, padding: '0 8px 8px', flexWrap: 'wrap' }}>
+        {onAddToMeal && (
+          <button
+            type="button"
+            onClick={() => onAddToMeal(mealName)}
+            aria-label={`Добавить в ${mealName}`}
+            className="nd-mealbtn nd-mealbtn-add"
+            style={{
+              flex: 1,
+              padding: '10px',
+              borderRadius: 12,
+              border: '1px solid rgba(59,130,246,0.28)',
+              background: 'rgba(59,130,246,0.12)',
+              color: '#93c5fd',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+              minHeight: 44,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 4,
+            }}
+          >
+            ＋ Добавить
+          </button>
+        )}
         <button onClick={() => onCopyMeal(mealName)} aria-label="Копировать приём" className="nd-mealbtn"
           style={{ flex: 1, padding: '10px', borderRadius: 12, border: '1px solid rgba(139,92,246,0.2)',
           background: 'rgba(139,92,246,0.08)', color: '#8b5cf6', fontSize: 12, fontWeight: 700, cursor: 'pointer', minHeight: 44,

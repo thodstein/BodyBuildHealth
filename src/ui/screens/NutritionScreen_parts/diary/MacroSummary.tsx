@@ -166,64 +166,112 @@ export const MacroSummary: React.FC<MacroSummaryProps> = ({ dayTotals, targets, 
               }}
             />
           </div>
-          <div style={{ marginTop: 3, fontSize: 8, color: 'rgba(255,255,255,0.4)' }}>
+          <div style={{ marginTop: 3, fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>
             норма 14 г на 1000 ккал (AI) · из продуктов и сухой клетчатки
           </div>
         </div>
       )}
-      <div
-        className="nd-macro-remain"
-        data-over={isOverKcal}
-        style={{
-          marginTop: 6,
-          padding: '8px 12px',
-          borderRadius: 12,
-          background: isOverKcal ? 'rgba(239,68,68,0.08)' : 'rgba(0,230,138,0.06)',
-          border: `1px solid ${isOverKcal ? 'rgba(239,68,68,0.2)' : 'rgba(0,230,138,0.12)'}`,
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-        }}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontSize: 10, color: isOverKcal ? '#ef4444' : '#00e68a', fontWeight: 700 }}>
-            {isOverKcal ? `Перебор ${Math.abs(remainingKcal)} ккал` : `Осталось ${remainingKcal} ккал`}
-          </span>
-          <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)' }}>
-            {isOverKcal ? '˃ цель' : t.kcal > 0 ? `${Math.round((remainingKcal / t.kcal) * 100)}% от цели` : 'Цель не задана'}
-          </span>
-        </div>
-        <div style={{ position: 'relative', width: 36, height: 36, flexShrink: 0 }}>
-          <svg width={36} height={36} style={{ transform: 'rotate(-90deg)' }}>
-            <circle cx={18} cy={18} r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={3} />
-            <circle
-              cx={18}
-              cy={18}
-              r={r}
-              fill="none"
-              stroke={isOverKcal ? '#ef4444' : '#00e68a'}
-              strokeWidth={3}
-              strokeLinecap="round"
-              strokeDasharray={`${dash} ${circ - dash}`}
-              style={{ transition: 'stroke-dasharray 0.5s' }}
-            />
-          </svg>
-          <span
+      {(() => {
+        const dp = Number(dayTotals?.p) || 0;
+        const df = Number(dayTotals?.f) || 0;
+        const dc = Number(dayTotals?.c) || 0;
+        const tp = Number(t?.protein) || 0;
+        const tf = Number(t?.fats) || 0;
+        const tc = Number(t?.carbs) || 0;
+        const remP = Math.round((tp - dp) * 10) / 10;
+        const remF = Math.round((tf - df) * 10) / 10;
+        const remC = Math.round((tc - dc) * 10) / 10;
+        const macroE = dp * 4 + df * 9 + dc * 4;
+        const pctP = macroE > 0 ? Math.round(((dp * 4) / macroE) * 100) : 0;
+        const pctF = macroE > 0 ? Math.round(((df * 9) / macroE) * 100) : 0;
+        const pctC = macroE > 0 ? Math.max(0, 100 - pctP - pctF) : 0;
+        const fmtRem = (val: number, label: string) =>
+          val < 0 ? `${label} +${Math.abs(val)}г` : `${label} ${val}г`;
+        return (
+          <div
+            className="nd-macro-remain"
+            data-over={isOverKcal}
             style={{
-              position: 'absolute',
-              inset: 0,
+              marginTop: 6,
+              padding: '8px 12px',
+              borderRadius: 12,
+              background: isOverKcal ? 'rgba(239,68,68,0.08)' : 'rgba(0,230,138,0.06)',
+              border: `1px solid ${isOverKcal ? 'rgba(239,68,68,0.2)' : 'rgba(0,230,138,0.12)'}`,
               display: 'flex',
+              justifyContent: 'space-between',
               alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 8,
-              fontWeight: 800,
-              color: isOverKcal ? '#ef4444' : '#00e68a',
+              gap: 10,
             }}
           >
-            {kcalPct}%
-          </span>
-        </div>
-      </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1, minWidth: 0 }}>
+              <span style={{ fontSize: 11, color: isOverKcal ? '#ef4444' : '#00e68a', fontWeight: 700 }}>
+                {isOverKcal ? `Перебор ${Math.abs(remainingKcal)} ккал` : `Осталось ${remainingKcal} ккал`}
+              </span>
+              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>
+                {isOverKcal ? '˃ цель' : t.kcal > 0 ? `${Math.round((remainingKcal / t.kcal) * 100)}% от цели` : 'Цель не задана'}
+                {(tp > 0 || tf > 0 || tc > 0) && (
+                  <>
+                    {' '}· Остаток БЖУ:{' '}
+                    <span style={{ color: remP < 0 ? '#ef4444' : '#60a5fa', fontWeight: 600 }}>{fmtRem(remP, 'Б')}</span> ·{' '}
+                    <span style={{ color: remF < 0 ? '#ef4444' : '#fbbf24', fontWeight: 600 }}>{fmtRem(remF, 'Ж')}</span> ·{' '}
+                    <span style={{ color: remC < 0 ? '#ef4444' : '#fb923c', fontWeight: 600 }}>{fmtRem(remC, 'У')}</span>
+                  </>
+                )}
+              </span>
+              {macroE > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 2 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      height: 4,
+                      borderRadius: 99,
+                      overflow: 'hidden',
+                      background: 'rgba(255,255,255,0.08)',
+                    }}
+                  >
+                    <div style={{ width: `${pctP}%`, background: '#60a5fa' }} />
+                    <div style={{ width: `${pctF}%`, background: '#fbbf24' }} />
+                    <div style={{ width: `${pctC}%`, background: '#fb923c' }} />
+                  </div>
+                  <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)' }}>
+                    Энергия: Б {pctP}% · Ж {pctF}% · У {pctC}%
+                  </span>
+                </div>
+              )}
+            </div>
+            <div style={{ position: 'relative', width: 36, height: 36, flexShrink: 0 }}>
+              <svg width={36} height={36} style={{ transform: 'rotate(-90deg)' }}>
+                <circle cx={18} cy={18} r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={3} />
+                <circle
+                  cx={18}
+                  cy={18}
+                  r={r}
+                  fill="none"
+                  stroke={isOverKcal ? '#ef4444' : '#00e68a'}
+                  strokeWidth={3}
+                  strokeLinecap="round"
+                  strokeDasharray={`${dash} ${circ - dash}`}
+                  style={{ transition: 'stroke-dasharray 0.5s' }}
+                />
+              </svg>
+              <span
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 10,
+                  fontWeight: 800,
+                  color: isOverKcal ? '#ef4444' : '#00e68a',
+                }}
+              >
+                {kcalPct}%
+              </span>
+            </div>
+          </div>
+        );
+      })()}
     </>
   );
 };

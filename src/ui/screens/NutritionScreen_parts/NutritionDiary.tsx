@@ -187,6 +187,8 @@ export const NutritionDiary: React.FC<{
     setEditItem,
     editQty,
     setEditQty,
+    editTargetMeal,
+    setEditTargetMeal,
     copySource,
     setCopySource,
     copiedDay,
@@ -312,6 +314,87 @@ export const NutritionDiary: React.FC<{
     [dayWaterMl, selectedDate],
   );
 
+  const [quickMacroOpen, setQuickMacroOpen] = useState(false);
+  const [quickMacroName, setQuickMacroName] = useState('');
+  const [quickMacroMeal, setQuickMacroMeal] = useState('');
+  const [quickMacroP, setQuickMacroP] = useState('');
+  const [quickMacroF, setQuickMacroF] = useState('');
+  const [quickMacroC, setQuickMacroC] = useState('');
+  const [quickMacroKcal, setQuickMacroKcal] = useState('');
+
+  const parsedQuickP = Math.max(0, Number.parseFloat(quickMacroP.replace(',', '.')) || 0);
+  const parsedQuickF = Math.max(0, Number.parseFloat(quickMacroF.replace(',', '.')) || 0);
+  const parsedQuickC = Math.max(0, Number.parseFloat(quickMacroC.replace(',', '.')) || 0);
+  const autoQuickKcal = Math.round(parsedQuickP * 4 + parsedQuickF * 9 + parsedQuickC * 4);
+  const parsedManualKcal = Number.parseFloat(quickMacroKcal.replace(',', '.'));
+  const effectiveQuickKcal =
+    quickMacroKcal.trim() !== '' && Number.isFinite(parsedManualKcal)
+      ? Math.max(0, Math.round(parsedManualKcal))
+      : autoQuickKcal;
+
+  const submitQuickMacro = useCallback(() => {
+    const p = Math.round(parsedQuickP * 10) / 10;
+    const f = Math.round(parsedQuickF * 10) / 10;
+    const c = Math.round(parsedQuickC * 10) / 10;
+    const kcal = effectiveQuickKcal;
+    if (kcal <= 0 && p <= 0 && f <= 0 && c <= 0) {
+      showToast('❌ Укажите белки, жиры, углеводы или калории');
+      return;
+    }
+    const targetMeal = (quickMacroMeal || mealType || 'Перекус').trim() || 'Перекус';
+    const itemName = quickMacroName.trim() || `Быстрые макросы (${kcal} ккал)`;
+    const data = { ...diaryData };
+    const day = data[selectedDate]
+      ? { ...data[selectedDate], meals: { ...(data[selectedDate].meals || {}) } }
+      : { meals: {} as Record<string, any[]> };
+    day.meals[targetMeal] = [
+      ...(day.meals[targetMeal] || []),
+      {
+        name: itemName,
+        qty: 100,
+        kcal,
+        p,
+        f,
+        c,
+        category: 'quick_macros',
+      },
+    ];
+    data[selectedDate] = day;
+    if (saveDiary(data) === false) {
+      showToast(DIARY_SAVE_FAILED_TOAST);
+      return;
+    }
+    bumpRefresh();
+    setQuickMacroName('');
+    setQuickMacroP('');
+    setQuickMacroF('');
+    setQuickMacroC('');
+    setQuickMacroKcal('');
+    setQuickMacroOpen(false);
+    showToast(`⚡ Добавлено в «${targetMeal}» (${kcal} ккал)`);
+  }, [
+    parsedQuickP,
+    parsedQuickF,
+    parsedQuickC,
+    effectiveQuickKcal,
+    quickMacroMeal,
+    mealType,
+    quickMacroName,
+    diaryData,
+    selectedDate,
+    saveDiary,
+    bumpRefresh,
+    showToast,
+  ]);
+
+  const handleAddToMeal = useCallback(
+    (meal: string) => {
+      setMealType(meal);
+      setTab('add');
+    },
+    [setMealType],
+  );
+
   // Состояние поиска/очереди/дня/пресетов — см. diary/hooks/* (разрез без смены поведения)
 
   // Запись дневника хранит КБЖУ на ВСЮ порцию (не на 100 г), поэтому превью
@@ -346,6 +429,7 @@ export const NutritionDiary: React.FC<{
   useAndroidBackHandler(
     tab === 'add' ||
       !!editItem ||
+      quickMacroOpen ||
       !!presetDialog ||
       dayPresetDialogOpen ||
       clearDayConfirmOpen ||
@@ -374,6 +458,10 @@ export const NutritionDiary: React.FC<{
       }
       if (editItem) {
         setEditItem(null);
+        return;
+      }
+      if (quickMacroOpen) {
+        setQuickMacroOpen(false);
         return;
       }
       if (showBarcode) {
@@ -968,6 +1056,209 @@ export const NutritionDiary: React.FC<{
               </div>
             </div>
           )}
+
+          {/* Быстрый ввод макросов (Quick-Add КБЖУ без поиска продукта) */}
+          <div
+            className="nd-quick-macros"
+            style={{
+              padding: '8px 12px',
+              borderRadius: 14,
+              background: 'rgba(16,185,129,0.06)',
+              border: '1px solid rgba(16,185,129,0.18)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setQuickMacroMeal((prev) => prev || mealType || 'Перекус');
+                setQuickMacroOpen((v) => !v);
+              }}
+              aria-expanded={quickMacroOpen}
+              aria-label="Быстрые КБЖУ"
+              style={{
+                width: '100%',
+                minHeight: 44,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                background: 'transparent',
+                border: 'none',
+                padding: 0,
+                color: '#00e68a',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <span>⚡ Быстрые КБЖУ (без поиска продукта)</span>
+              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>
+                {quickMacroOpen ? 'Свернуть ▲' : 'Открыть ▼'}
+              </span>
+            </button>
+            {quickMacroOpen && (
+              <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div
+                  role="radiogroup"
+                  aria-label="Приём пищи для быстрых КБЖУ"
+                  style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+                >
+                  {allMealTypes.slice(0, 6).map((m) => {
+                    const active = (quickMacroMeal || mealType || 'Перекус') === m;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setQuickMacroMeal(m)}
+                        style={{
+                          padding: '6px 10px',
+                          minHeight: 44,
+                          borderRadius: 10,
+                          border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.08)',
+                          background: active ? 'rgba(0,230,138,0.16)' : '#202023',
+                          color: active ? '#00e68a' : 'rgba(255,255,255,0.78)',
+                          fontSize: 11,
+                          fontWeight: active ? 700 : 500,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {m}
+                      </button>
+                    );
+                  })}
+                </div>
+                <input
+                  type="text"
+                  value={quickMacroName}
+                  onChange={(e) => setQuickMacroName(e.target.value)}
+                  placeholder="Название (необязательно)"
+                  aria-label="Название для быстрых КБЖУ"
+                  style={{
+                    width: '100%',
+                    minHeight: 44,
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    background: '#18181b',
+                    color: '#fff',
+                    fontSize: 12,
+                    outline: 'none',
+                    boxSizing: 'border-box',
+                  }}
+                />
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    value={quickMacroP}
+                    onChange={(e) => setQuickMacroP(e.target.value)}
+                    placeholder="Б (г)"
+                    aria-label="Белки (г)"
+                    style={{
+                      width: '100%',
+                      minHeight: 44,
+                      padding: '8px 6px',
+                      borderRadius: 10,
+                      border: '1px solid rgba(96,165,250,0.28)',
+                      background: '#18181b',
+                      color: '#60a5fa',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      textAlign: 'center',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    value={quickMacroF}
+                    onChange={(e) => setQuickMacroF(e.target.value)}
+                    placeholder="Ж (г)"
+                    aria-label="Жиры (г)"
+                    style={{
+                      width: '100%',
+                      minHeight: 44,
+                      padding: '8px 6px',
+                      borderRadius: 10,
+                      border: '1px solid rgba(251,191,36,0.28)',
+                      background: '#18181b',
+                      color: '#fbbf24',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      textAlign: 'center',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    value={quickMacroC}
+                    onChange={(e) => setQuickMacroC(e.target.value)}
+                    placeholder="У (г)"
+                    aria-label="Углеводы (г)"
+                    style={{
+                      width: '100%',
+                      minHeight: 44,
+                      padding: '8px 6px',
+                      borderRadius: 10,
+                      border: '1px solid rgba(251,146,60,0.28)',
+                      background: '#18181b',
+                      color: '#fb923c',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      textAlign: 'center',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    value={quickMacroKcal}
+                    onChange={(e) => setQuickMacroKcal(e.target.value)}
+                    placeholder={`Ккал (${autoQuickKcal})`}
+                    aria-label="Калории (ккал)"
+                    style={{
+                      width: '100%',
+                      minHeight: 44,
+                      padding: '8px 6px',
+                      borderRadius: 10,
+                      border: '1px solid rgba(0,230,138,0.28)',
+                      background: '#18181b',
+                      color: '#00e68a',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      textAlign: 'center',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={submitQuickMacro}
+                  aria-label="Записать быстрые КБЖУ"
+                  style={{
+                    width: '100%',
+                    minHeight: 44,
+                    borderRadius: 12,
+                    border: 'none',
+                    background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                    color: '#000',
+                    fontSize: 13,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ✓ Записать ({effectiveQuickKcal} ккал)
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -1601,6 +1892,7 @@ export const NutritionDiary: React.FC<{
               onCancelCopy={() => setCopySource(null)}
               onRepeatYesterday={repeatPreviousDay}
               onAddFood={() => setTab('add')}
+              onAddToMeal={handleAddToMeal}
               userWeightKg={userProfileData.weightKg}
               userAge={userProfileData.age}
             />
@@ -1913,6 +2205,44 @@ export const NutritionDiary: React.FC<{
               ·<span style={{ color: '#60a5fa' }}> {Math.round((editItem.item.p || 0) * editFactor * 10) / 10}г Б</span>{' '}
               ·<span style={{ color: '#fbbf24' }}> {Math.round((editItem.item.f || 0) * editFactor * 10) / 10}г Ж</span>{' '}
               ·<span style={{ color: '#fb923c' }}> {Math.round((editItem.item.c || 0) * editFactor * 10) / 10}г У</span>
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', marginBottom: 6 }}>
+                Перенести в приём пищи:
+              </div>
+              <div
+                role="radiogroup"
+                aria-label="Приём пищи для позиции"
+                style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+              >
+                {Array.from(new Set([editItem.meal, ...allMealTypes]))
+                  .slice(0, 7)
+                  .map((m) => {
+                    const active = (editTargetMeal || editItem.meal) === m;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setEditTargetMeal(m)}
+                        style={{
+                          padding: '6px 10px',
+                          minHeight: 44,
+                          borderRadius: 10,
+                          border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.08)',
+                          background: active ? 'rgba(0,230,138,0.14)' : '#202023',
+                          color: active ? '#00e68a' : 'rgba(255,255,255,0.8)',
+                          fontSize: 11,
+                          fontWeight: active ? 700 : 500,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {m}
+                      </button>
+                    );
+                  })}
+              </div>
             </div>
             <button
               onClick={saveEdit}

@@ -391,6 +391,131 @@ export const WeekView: React.FC<WeekViewProps> = ({
         )}
       </div>
 
+      {/* Weekly Calorie Banking & Protein Adherence */}
+      {(() => {
+        const weeklyTargetKcal = Math.round((targets.kcal || 0) * 7);
+        const remainingBankKcal = Math.round(weeklyTargetKcal - weeklyTotals.kcal);
+        const unfilledDays = Math.max(0, 7 - weeklyTotals.days);
+        const perRemainingDayKcal = unfilledDays > 0 ? Math.round(remainingBankKcal / unfilledDays) : remainingBankKcal;
+        const proteinAdherenceDays =
+          targets.protein > 0
+            ? daysData.filter((d) => d.items > 0 && d.p >= targets.protein * 0.85).length
+            : 0;
+        const kcalInRangeDays =
+          targets.kcal > 0
+            ? daysData.filter((d) => d.items > 0 && Math.abs(d.kcal - targets.kcal) <= targets.kcal * 0.15).length
+            : 0;
+        let weekWaterAvgMl = 0;
+        let waterLoggedDays = 0;
+        try {
+          const raw = JSON.parse(localStorage.getItem('he_water_log') || '[]');
+          if (Array.isArray(raw)) {
+            const matched = raw.filter(
+              (r: any) => weekDays.includes(String(r?.date || '')) && Number(r?.amountMl) > 0,
+            );
+            waterLoggedDays = matched.length;
+            if (waterLoggedDays > 0) {
+              const totalWater = matched.reduce((s: number, r: any) => s + Number(r.amountMl || 0), 0);
+              weekWaterAvgMl = Math.round(totalWater / waterLoggedDays);
+            }
+          }
+        } catch {
+          /* ignore */
+        }
+        const overBank = remainingBankKcal < 0;
+        return (
+          <div
+            className="nd-week-banking"
+            style={{
+              padding: 14,
+              borderRadius: 18,
+              background: 'linear-gradient(135deg, rgba(16,185,129,0.08), rgba(24,24,27,0.95))',
+              border: `1px solid ${overBank ? 'rgba(239,68,68,0.25)' : 'rgba(0,230,138,0.18)'}`,
+              boxShadow: '0 4px 16px rgba(0,0,0,0.15)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
+              <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>🏦 Недельный бюджет</span>
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  padding: '3px 8px',
+                  borderRadius: 999,
+                  background: overBank ? 'rgba(239,68,68,0.14)' : 'rgba(0,230,138,0.14)',
+                  color: overBank ? '#f87171' : '#00e68a',
+                }}
+              >
+                {overBank
+                  ? `Перебор ${Math.abs(remainingBankKcal)} ккал`
+                  : `Запас ${remainingBankKcal} ккал`}
+              </span>
+            </div>
+            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.75)', marginBottom: 10, lineHeight: 1.45 }}>
+              {weeklyTargetKcal > 0 ? (
+                unfilledDays > 0 ? (
+                  <>
+                    Факт <strong style={{ color: '#fff' }}>{Math.round(weeklyTotals.kcal)}</strong> из{' '}
+                    <strong style={{ color: '#fff' }}>{weeklyTargetKcal}</strong> ккал · на оставшиеся {unfilledDays} дн. по{' '}
+                    <strong style={{ color: overBank ? '#f87171' : '#00e68a' }}>
+                      {Math.max(0, perRemainingDayKcal)} ккал/день
+                    </strong>
+                  </>
+                ) : (
+                  <>
+                    Итог за 7 дн.: <strong style={{ color: '#fff' }}>{Math.round(weeklyTotals.kcal)}</strong> из{' '}
+                    <strong style={{ color: '#fff' }}>{weeklyTargetKcal}</strong> ккал
+                  </>
+                )
+              ) : (
+                'Задайте целевую калорийность для расчёта недельного бюджета'
+              )}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 12,
+                  background: 'rgba(59,130,246,0.08)',
+                  border: '1px solid rgba(59,130,246,0.18)',
+                }}
+              >
+                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>Белок ≥85%</div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#60a5fa' }}>
+                  {proteinAdherenceDays}/{weeklyTotals.days || 0} дн
+                </div>
+              </div>
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 12,
+                  background: 'rgba(0,230,138,0.08)',
+                  border: '1px solid rgba(0,230,138,0.18)',
+                }}
+              >
+                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>Ккал ±15%</div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#00e68a' }}>
+                  {kcalInRangeDays}/{weeklyTotals.days || 0} дн
+                </div>
+              </div>
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 12,
+                  background: 'rgba(56,189,248,0.08)',
+                  border: '1px solid rgba(56,189,248,0.18)',
+                }}
+              >
+                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>Вода средн.</div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#38bdf8' }}>
+                  {waterLoggedDays > 0 ? `${weekWaterAvgMl} мл` : '—'}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Day-by-day breakdown — enhanced */}
       <div
         style={{

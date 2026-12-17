@@ -39,6 +39,7 @@ export function useDiaryDayOps({
 }) {
   const [editItem, setEditItem] = useState<{ meal: string; idx: number; item: any } | null>(null);
   const [editQty, setEditQty] = useState(100);
+  const [editTargetMeal, setEditTargetMeal] = useState('');
   // FIX (аудит NUT-36): снимок последнего удаления для «↩ Вернуть».
   const [undoDeleteState, setUndoDeleteState] = useState<UndoSnapshot | null>(null);
   useEffect(() => {
@@ -163,6 +164,7 @@ export function useDiaryDayOps({
 
   const openEdit = useCallback((meal: string, idx: number, item: any) => {
     setEditItem({ meal, idx, item });
+    setEditTargetMeal(meal);
     // qty бывает и строкой «100 г» (продукты), и числом (рецепт из «Кухни»).
     const match =
       typeof item.qty === 'number'
@@ -176,13 +178,27 @@ export function useDiaryDayOps({
     const data = { ...diaryData };
     if (!data[selectedDate]?.meals?.[editItem.meal]) return;
     const day = data[selectedDate];
-    const items = [...day.meals[editItem.meal]];
-    const current = items[editItem.idx];
+    const sourceItems = [...day.meals[editItem.meal]];
+    const current = sourceItems[editItem.idx];
     if (!current) return;
     // Пересчёт порции живёт в `diary-item-qty`: тем же кодом правит запись
     // виджет, иначе дневник и домашний экран показывали бы разные числа.
-    items[editItem.idx] = withDiaryItemQty(current, editQty);
-    data[selectedDate] = { ...day, meals: { ...day.meals, [editItem.meal]: items } };
+    const updatedItem = withDiaryItemQty(current, editQty);
+    const targetMeal = (editTargetMeal || editItem.meal).trim() || editItem.meal;
+    const moved = targetMeal !== editItem.meal;
+    const nextMeals: Record<string, any[]> = { ...day.meals };
+    if (!moved) {
+      sourceItems[editItem.idx] = updatedItem;
+      nextMeals[editItem.meal] = sourceItems;
+    } else {
+      sourceItems.splice(editItem.idx, 1);
+      if (sourceItems.length === 0) delete nextMeals[editItem.meal];
+      else nextMeals[editItem.meal] = sourceItems;
+      const destItems = Array.isArray(nextMeals[targetMeal]) ? [...nextMeals[targetMeal]] : [];
+      destItems.push(updatedItem);
+      nextMeals[targetMeal] = destItems;
+    }
+    data[selectedDate] = { ...day, meals: nextMeals };
     // FIX button-audit: при провале записи редактор остаётся открытым, а
     // «Количество обновлено» не показывается — иначе цифры расходятся.
     if (saveDiary(data) === false) {
@@ -190,8 +206,8 @@ export function useDiaryDayOps({
       return;
     }
     setEditItem(null);
-    showToast('✅ Количество обновлено');
-  }, [editItem, diaryData, selectedDate, editQty, saveDiary, showToast]);
+    showToast(moved ? `✅ Перенесено в «${targetMeal}»` : '✅ Количество обновлено');
+  }, [editItem, editTargetMeal, diaryData, selectedDate, editQty, saveDiary, showToast]);
 
   const copyMeal = useCallback(
     (meal: string) => {
@@ -450,6 +466,8 @@ export function useDiaryDayOps({
     setEditItem,
     editQty,
     setEditQty,
+    editTargetMeal,
+    setEditTargetMeal,
     copySource,
     setCopySource,
     copiedDay,
