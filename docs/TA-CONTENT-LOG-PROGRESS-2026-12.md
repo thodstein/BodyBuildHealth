@@ -7,15 +7,22 @@
 > `buildWeekProgress` (`strength-sport-plan-history.engine.ts`) и `estimateE1RM`.
 > Волна 11 добавила недельную динамику по каждому лифту (`byWeek`: попытки/засчитано/лучший
 > e1RM/лучший вес по неделям, из уникальных сетов `uniquePlanLogsByWeek` + `estimateE1RM`).
+> Волна 12 вывела в отчёт/UI личные рекорды (PR-события по e1RM) по существующему критерию
+> `cycleReport` (`prevWeekMaxE1rmMap`/`collectPrHits` → новый экспорт `cyclePrEvents`, без
+> изменения `cycleReport`) и добавила кнопку «📋 Копировать отчёт» (`formatLogProgressText`)
+> с честным статусом.
 > Монтаж в `StrengthSportPlanView.tsx` (рядом с `StrengthTrendsCard`) выполняет лид.
 
 ## 1. Файлы
 
+- `src/engines/strength-sport/strength-sport-session-runner.engine.ts` — новый экспорт
+  `CyclePrEvent`/`cyclePrEvents` (существующие `cycleReport`/`sessionSummary`/`sessionLogAnalytics`/
+  `bandForPct`/`plannedPctForLogEntry` не менялись).
 - `src/engines/strength-sport/strength-sport-log-progress.engine.ts` — чистый движок
   `buildLogProgress(plan, logs?, opts?)`, `formatLogProgressText(report)`.
 - `src/ui/screens/strength-sport/StrengthLogProgressCard.tsx` — карточка `data-ss="log-progress"`.
-- `src/engines/strength-sport/__tests__/ta-log-progress-2026-12.test.ts` — 12 движковых тестов.
-- `src/ui/screens/strength-sport/__tests__/ta-log-progress-ui-2026-12.test.tsx` — 9 UI-тестов.
+- `src/engines/strength-sport/__tests__/ta-log-progress-2026-12.test.ts` — движковые тесты (волны 8–12).
+- `src/ui/screens/strength-sport/__tests__/ta-log-progress-ui-2026-12.test.tsx` — UI-тесты (волны 8–12).
 - `docs/TA-CONTENT-LOG-PROGRESS-2026-12.md` — этот документ.
 
 ## 2. Контракт движка
@@ -28,20 +35,32 @@ LogSessionProgress { week; day; date; sessionTag; plannedSets; loggedSets; madeS
 LogWeekProgress extends SSWeekProgress { bestE1rmKg; bestWeightKg }
 LogProgressTotals { plannedSets; doneSets; madeSets; donePct; madePct;
   tonnagePlannedKg; tonnageDoneKg }
+CyclePrEvent { week; exerciseId; exerciseName; e1rmKg; prevBestKg } // round1 (0.1)
 LogProgressReport { planId; hasLogs; analytics: SessionLogAnalytics; cycle: CycleReport;
   lifts: LogLiftProgress[]; bands: SessionAnalyticsBand[]; sessions: LogSessionProgress[];
   weeks: LogWeekProgress[]; totals: LogProgressTotals;
-  totalPrs; warnings: string[]; note: string }
+  totalPrs; prEvents: CyclePrEvent[]; warnings: string[]; note: string }
+cyclePrEvents(plan: StrengthSportPlan, log: SSessionSetLog[]): CyclePrEvent[]
 buildLogProgress(plan, logs?, opts?: { nowMs?; sessionLimit? }): LogProgressReport | null
 formatLogProgressText(report): string
 ```
+
+- `cyclePrEvents` (волна 12, `strength-sport-session-runner.engine.ts`): PR-события по e1RM по тому же
+  критерию, что `cycleReport.weeks[].prs` — лог плана (`planId === plan.id`) с e1RM выше лучшего e1RM того
+  же упражнения в строго более ранних неделях (`prevWeekMaxE1rmMap` + `collectPrHits`); только недели из
+  `plan.weeksData`. Первая неделя (нет истории) — база, не PR. Поля: `week`, `exerciseId`, `exerciseName`,
+  `e1rmKg`/`prevBestKg` (round 0.1). Порядок: неделя ↑, `e1rmKg` ↓, `exerciseId`; вход не мутируется;
+  сырые записи журнала без дедупа (как в `cycleReport`). `cycleReport` не изменён.
+- `prEvents` (волна 12): `cyclePrEvents(plan, list)` в `buildLogProgress`; `totalPrs` оставлен как сумма
+  `cycle.weeks[].prs`; на нормальном плане `prEvents.length === totalPrs`. PR-события — существующий критерий,
+  не новый «рекорд».
 
 - `plan == null` → `null`; иначе всё считается по логам с `planId === plan.id` (фильтр внутри
   `sessionLogAnalytics`/`cycleReport`/`sessionSummary`).
 - `lifts` (волна 11): строятся по УНИКАЛЬНЫМ сетам (`uniquePlanLogsByWeek` из plan-history; дубль того же
   сета с другим id/нагрузкой и логи с невалидной неделей не входят): `exerciseId`, `exerciseName`,
   `attempts`/`made`/`makePct` (round 0.1) по уникальным сетам, `bestE1rmKg` = максимум
-  `estimateE1RM(actualWeightKg, actualReps)` (та же формула, что в `sessionSummary:150-155,272`; округление
+  `estimateE1RM(actualWeightKg, actualReps)` (та же формула `estimateE1RM` в session-runner; округление
   до 0.1) и `bestWeightKg` = максимум `actualWeightKg`. Сырая аналитика журнала (все записи, включая дубли)
   остаётся отдельно в `report.analytics` (`sessionLogAnalytics`). PR по лифтам НЕ вводится отдельным
   критерием — общий `totalPrs` берётся как сумма `cycleReport.weeks[].prs`.
@@ -78,6 +97,13 @@ formatLogProgressText(report): string
   Волна 11: после строки лифта при `byWeek.length > 0` добавляется вторая строка
   «  по неделям: нед N — {bestE1rmKg > 0 ? `{bestE1rmKg} кг` : `—`}» (все недели `byWeek` через ` · `;
   при 0 e1RM — честное «—», без ложного «0 кг»).
+  Волна 12: после строки «PR по неделям (cycleReport): X», если `report.prEvents.length > 0`, добавляется
+  блок:
+  ```
+  PR (e1RM выше лучшего в более ранних неделях):
+  - нед {week} · {exerciseName}: e1RM {e1rmKg} кг (было {prevBestKg > 0 ? `{prevBestKg} кг` : `—`})
+  ```
+  Если `prEvents` пуст — блок не выводится (строка итога остаётся). Без PMID/http.
 
 ## 3. UI
 
@@ -112,12 +138,37 @@ formatLogProgressText(report): string
 после записи сета в раннере); при прямом использовании без `logs` читает `loadSessionLog()` и «Обновить».
 Прежние блоки/кнопки/`lazyBody`/44px не меняются.
 
+Волна 12:
+- PR-блок (в непустом состоянии, после `log-progress-lifts` и до `log-progress-sessions`): если
+  `report.prEvents.length > 0` рендерится `log-progress-prs` с подзаголовком «Личные рекорды (e1RM)» и
+  элементами `log-progress-pr[data-week][data-ex]` (уникальный ключ
+  `${week}:${exerciseId}:${e1rmKg}:${i}`, стиль `entryStyle`) с текстом
+  «Нед {week} · {exerciseName}: e1RM {e1rmKg} кг (было {prevBestKg > 0 ? `{prevBestKg} кг` : `—`})». При пустом `prEvents` блок не
+  рендерится.
+- Кнопка «📋 Копировать отчёт» (`data-ss="log-progress-copy"`, `type="button"`, `minHeight: 44`) в панели
+  кнопок рядом с «🔄 Обновить»/«🏋 К тренировке» — доступна и при пустом журнале (копируется честный текст
+  «Журнал сессий пуст…»). Использует `copyText` из `./clipboard` и `formatLogProgressText(report)`;
+  устаревший ответ не перетирает свежий (`copySeqRef`).
+- Статус копирования: `log-progress-copy-status[data-copy-ok="ok"|"fail"]` (`role="status"`,
+  `aria-live="polite"`): ok — «Скопировано: отчёт прогресса» (`#30D158`), fail — «Не удалось скопировать —
+  буфер недоступен» (`#FF9F0A`). В исходнике карточки нет `navigator.clipboard`/`clipboard.writeText`/
+  `window.open`/`a.download`/`URL.createObjectURL`/`<select>`/checkbox.
+
 ## 4. Честные границы
 
 - Только журнал `he_ss_session_log_v1` (локально на устройстве); пустой журнал — честное пустое
   состояние, без демо-чисел.
 - e1RM — оценка Эпли (`w*(1+r/30)`), ориентир, не результат; PR — существующий критерий недель
   `cycleReport`, не новый «рекорд».
+- Волна 12: `prevBestKg === 0` (в более ранних неделях были только нулевые/невалидные логи) выводится как
+  «(было —)», а не ложное «0 кг»; критерий и `totalPrs` при этом не меняются. Несколько хитов одной недели и
+  сырые дубли записей дают несколько событий — как в `cycleReport`; `prEvents.length === totalPrs` на плане
+  с уникальными номерами недель (дубли `weeksData[].week` отклоняются импортом JSON).
+- Волна 12: `prEvents` — ровно существующий критерий `cycleReport` (e1RM лога выше лучшего в строго более
+  ранних неделях того же упражнения; первая неделя — база, не PR; сырые записи журнала, без дедупа, как в
+  `cycleReport`). PR-события не являются новым медицинским/спортивным порогом и не меняют `cycleReport`.
+- Копирование отчёта — только через `copyText` (единый честный слой выдачи, на APK — native Share/clipboard/
+  fallback); статус «Скопировано» показывается только при подтверждённом копировании.
 - Новых порогов/формул/PMID/медицинских рекомендаций нет; advisories — эвристики приложения
   (РКИ в ТА нет), не автоправка веса.
 
@@ -152,3 +203,18 @@ formatLogProgressText(report): string
   без валидного e1RM — «—» и без «0 кг»; лифт с нулевым e1RM/весом показывает «Лучший e1RM: — · лучший вес: —»
   без «0 кг»; прежние кейсы (пустое состояние, план vs факт, недели, свёрнутая summary, обновление, 44px,
   hostile-API) остаются зелёными.
+- Волна 12 (движок): `cyclePrEvents` напрямую — первая/единственная неделя без истории → пусто; неделя 1
+  e1RM 88 (80×3), неделя 2 90×3 (e1RM 99) → одно событие
+  `{week:2, exerciseId:'snatch', exerciseName:'Рывок', e1rmKg:99, prevBestKg:88}`; лог ниже/равный рекорду —
+  не событие; чужой `planId` и неделя вне плана — не события; сортировка (неделя ↑, e1rmKg ↓, exerciseId);
+  вход не мутирован. В `buildLogProgress`: `prEvents.length === totalPrs`, `cycle` по-прежнему совпадает с
+  `cycleReport`; `formatLogProgressText` содержит строку «PR (e1RM выше лучшего в более ранних неделях):» и
+  «- нед 2 · Рывок: e1RM 99 кг (было 88 кг)»; без PR — строки нет; без PMID/http.
+- Волна 12 (UI): при логах в 2 неделях рендерятся `log-progress-prs` и
+  `log-progress-pr[data-week="2"][data-ex="snatch"]` с текстом «Нед 2 · Рывок: e1RM 99 кг (было 88 кг)»;
+  без PR блок отсутствует; кнопка `log-progress-copy` (`type="button"`, `minHeight ≥ 44`) при моке
+  `navigator.clipboard.writeText` → `log-progress-copy-status[data-copy-ok="ok"]` (`role="status"`, текст
+  «Скопировано: отчёт прогресса», в `writeText` — текст с «Прогресс по журналу»); при reject —
+  `data-copy-ok="fail"` и «Не удалось скопировать — буфер недоступен»; кнопка работает и при пустом журнале;
+  прежние кейсы (пустое состояние, план vs факт, недели, лифты, обновление, `lazyBody`, 44px/hostile-API)
+  остаются зелёными.

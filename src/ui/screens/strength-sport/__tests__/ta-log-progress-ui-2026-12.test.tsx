@@ -7,7 +7,7 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { StrengthLogProgressCard } from '../StrengthLogProgressCard';
 import {
   SESSION_LOG_KEY,
@@ -20,6 +20,21 @@ const SOURCE = readFileSync(resolve(__dirname, '..', 'StrengthLogProgressCard.ts
 
 function textOf(el: Element | null): string {
   return (el?.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function setClipboard(value: unknown) {
+  Object.defineProperty(navigator, 'clipboard', { value, configurable: true });
+}
+
+function restoreClipboard(orig: PropertyDescriptor | undefined) {
+  if (orig) Object.defineProperty(navigator, 'clipboard', orig);
+  else {
+    try {
+      delete (navigator as any).clipboard;
+    } catch {
+      /* noop */
+    }
+  }
 }
 
 function planFixture(over: Record<string, any> = {}): StrengthSportPlan {
@@ -338,6 +353,180 @@ describe('StrengthLogProgressCard: рендер и данные', () => {
     expect(head.getAttribute('aria-expanded')).toBe('true');
     expect(container.querySelector('[data-ss="log-progress-total"]')).toBeTruthy();
   });
+
+  it('PR-блок: лог недели 2 (90×3 = 99) выше недели 1 (80×3 = 88) → log-progress-prs и строка рекорда', () => {
+    const plan = twoWeekPlanFixture();
+    const logs = [
+      logRow({ id: 'a', week: 1, setIndex: 0, actualWeightKg: 80, actualReps: 3, made: true }),
+      logRow({
+        id: 'b',
+        week: 2,
+        setIndex: 0,
+        targetWeightKg: 85,
+        targetReps: 2,
+        actualWeightKg: 90,
+        actualReps: 3,
+        made: true,
+      }),
+    ];
+    const { container } = render(<StrengthLogProgressCard plan={plan} logs={logs} defaultOpen />);
+    const prs = container.querySelector('[data-ss="log-progress-prs"]') as HTMLElement | null;
+    expect(prs).toBeTruthy();
+    expect(textOf(prs)).toContain('Личные рекорды (e1RM)');
+    const pr = prs!.querySelector('[data-ss="log-progress-pr"][data-week="2"][data-ex="snatch"]') as HTMLElement | null;
+    expect(pr).toBeTruthy();
+    expect(textOf(pr)).toBe('Нед 2 · Рывок: e1RM 99 кг (было 88 кг)');
+    expect(prs!.querySelectorAll('[data-ss="log-progress-pr"]').length).toBe(1);
+  });
+
+  it('PR: предыдущий максимум 0 → «(было —)» без ложного «0 кг»', () => {
+    const plan = twoWeekPlanFixture();
+    const logs = [
+      logRow({ id: 'zero-w1', week: 1, setIndex: 0, actualWeightKg: 0, actualReps: 0, made: false, missedReps: 1 }),
+      logRow({
+        id: 'w2',
+        week: 2,
+        setIndex: 0,
+        targetWeightKg: 80,
+        targetReps: 3,
+        actualWeightKg: 80,
+        actualReps: 3,
+        made: true,
+      }),
+    ];
+    const report = buildLogProgress(plan, logs)!;
+    expect(report.prEvents.length).toBe(1);
+    const { container } = render(<StrengthLogProgressCard plan={plan} logs={logs} defaultOpen />);
+    const pr = container.querySelector('[data-ss="log-progress-pr"]') as HTMLElement | null;
+    expect(pr).toBeTruthy();
+    expect(textOf(pr)).toContain('(было —)');
+    expect(textOf(pr)).not.toContain('0 кг');
+  });
+
+  it('PR-блок отсутствует, если рекордов нет (только первая неделя — база)', () => {
+    const plan = twoWeekPlanFixture();
+    const logs = [logRow({ id: 'a', week: 1, setIndex: 0, actualWeightKg: 80, actualReps: 3, made: true })];
+    const { container } = render(<StrengthLogProgressCard plan={plan} logs={logs} defaultOpen />);
+    expect(container.querySelector('[data-ss="log-progress-prs"]')).toBeNull();
+    expect(container.querySelector('[data-ss="log-progress-pr"]')).toBeNull();
+  });
+
+  it('кнопка «Копировать отчёт»: copyText → status ok, role=status, текст formatLogProgressText, type=button и ≥44px', async () => {
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    try {
+      setClipboard({ writeText });
+      const { container } = render(<StrengthLogProgressCard plan={planFixture()} logs={[logRow()]} defaultOpen />);
+      const btn = container.querySelector('[data-ss="log-progress-copy"]') as HTMLButtonElement | null;
+      expect(btn).toBeTruthy();
+      expect(btn!.getAttribute('type')).toBe('button');
+      expect(parseFloat(btn!.style.minHeight || '0')).toBeGreaterThanOrEqual(44);
+      expect(textOf(btn)).toBe('📋 Копировать отчёт');
+      expect(container.querySelector('[data-ss="log-progress-copy-status"]')).toBeNull();
+
+      fireEvent.click(btn!);
+      await waitFor(() => {
+        const st = container.querySelector('[data-ss="log-progress-copy-status"]');
+        expect(st).toBeTruthy();
+        expect(st!.getAttribute('data-copy-ok')).toBe('ok');
+      });
+      const status = container.querySelector('[data-ss="log-progress-copy-status"]') as HTMLElement;
+      expect(status.getAttribute('data-copy-ok')).toBe('ok');
+      expect(status.getAttribute('role')).toBe('status');
+      expect(status.getAttribute('aria-live')).toBe('polite');
+      expect(textOf(status)).toBe('Скопировано: отчёт прогресса');
+      expect(writeText).toHaveBeenCalledTimes(1);
+      const copied = String(writeText.mock.calls[0][0]);
+      expect(copied).toContain('Прогресс по журналу');
+      expect(copied).toContain('PR по неделям (cycleReport)');
+    } finally {
+      restoreClipboard(orig);
+    }
+  });
+
+  it('кнопка «Копировать отчёт»: reject буфера → data-copy-ok="fail" и «Не удалось скопировать — буфер недоступен»', async () => {
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+    try {
+      setClipboard({ writeText });
+      const { container } = render(<StrengthLogProgressCard plan={planFixture()} logs={[logRow()]} defaultOpen />);
+      const btn = container.querySelector('[data-ss="log-progress-copy"]') as HTMLButtonElement;
+      expect(btn).toBeTruthy();
+      fireEvent.click(btn);
+      await waitFor(() => {
+        expect(container.querySelector('[data-ss="log-progress-copy-status"]')?.textContent).toBe(
+          'Не удалось скопировать — буфер недоступен',
+        );
+      });
+      const status = container.querySelector('[data-ss="log-progress-copy-status"]') as HTMLElement;
+      expect(status.getAttribute('data-copy-ok')).toBe('fail');
+      expect(status.getAttribute('role')).toBe('status');
+      expect(status.getAttribute('aria-live')).toBe('polite');
+      expect(container.querySelectorAll('[data-ss="log-progress-copy-status"]')).toHaveLength(1);
+      expect(writeText).toHaveBeenCalledTimes(1);
+    } finally {
+      restoreClipboard(orig);
+    }
+  });
+
+  it('кнопка «Копировать отчёт»: гонка двух кликов — статус от последнего (copySeqRef)', async () => {
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    let rejectFirst: ((e: Error) => void) | null = null;
+    const first = new Promise<void>((_res, rej) => {
+      rejectFirst = rej;
+    });
+    const writeText = vi
+      .fn()
+      .mockImplementationOnce(() => first)
+      .mockImplementationOnce(() => Promise.resolve());
+    try {
+      setClipboard({ writeText });
+      const { container } = render(<StrengthLogProgressCard plan={planFixture()} logs={[logRow()]} defaultOpen />);
+      const btn = container.querySelector('[data-ss="log-progress-copy"]') as HTMLButtonElement;
+      fireEvent.click(btn);
+      fireEvent.click(btn);
+      await waitFor(() => {
+        expect(container.querySelector('[data-ss="log-progress-copy-status"]')?.getAttribute('data-copy-ok')).toBe(
+          'ok',
+        );
+      });
+      // Устаревший первый клик завершается отказом позже — статус не должен смениться на fail.
+      rejectFirst!(new Error('late fail'));
+      await new Promise((r) => setTimeout(r, 0));
+      const status = container.querySelector('[data-ss="log-progress-copy-status"]') as HTMLElement;
+      expect(status.getAttribute('data-copy-ok')).toBe('ok');
+      expect(textOf(status)).toBe('Скопировано: отчёт прогресса');
+      expect(writeText).toHaveBeenCalledTimes(2);
+    } finally {
+      restoreClipboard(orig);
+    }
+  });
+
+  it('кнопка «Копировать отчёт» доступна при пустом журнале и копирует честный текст', async () => {
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    try {
+      setClipboard({ writeText });
+      const { container } = render(<StrengthLogProgressCard plan={planFixture()} logs={[]} defaultOpen />);
+      expect(container.querySelector('[data-ss="log-progress-empty"]')).toBeTruthy();
+      const btn = container.querySelector('[data-ss="log-progress-copy"]') as HTMLButtonElement | null;
+      expect(btn).toBeTruthy();
+      expect(btn!.getAttribute('type')).toBe('button');
+      expect(parseFloat(btn!.style.minHeight || '0')).toBeGreaterThanOrEqual(44);
+      fireEvent.click(btn!);
+      await waitFor(() => {
+        expect(container.querySelector('[data-ss="log-progress-copy-status"]')?.getAttribute('data-copy-ok')).toBe(
+          'ok',
+        );
+      });
+      expect(writeText).toHaveBeenCalledTimes(1);
+      const copied = String(writeText.mock.calls[0][0]);
+      expect(copied).toContain('Прогресс по журналу');
+      expect(copied).toContain('Журнал сессий пуст');
+    } finally {
+      restoreClipboard(orig);
+    }
+  });
 });
 
 describe('StrengthLogProgressCard: APK-контракт', () => {
@@ -350,6 +539,8 @@ describe('StrengthLogProgressCard: APK-контракт', () => {
     expect(SOURCE).not.toMatch(/a\.download\s*=/);
     expect(SOURCE).not.toMatch(/<a[^>]+\bdownload\b/);
     expect(SOURCE).not.toMatch(/navigator\.clipboard/);
+    expect(SOURCE).not.toMatch(/clipboard\.writeText/);
+    expect(SOURCE).not.toMatch(/URL\.createObjectURL/);
 
     const { container } = render(
       <StrengthLogProgressCard plan={planFixture()} logs={[logRow()]} onOpenRunner={() => {}} defaultOpen />,

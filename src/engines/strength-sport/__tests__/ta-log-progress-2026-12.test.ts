@@ -8,6 +8,7 @@ import { buildLogProgress, formatLogProgressText } from '../strength-sport-log-p
 import { buildWeekProgress, uniquePlanLogsByWeek } from '../strength-sport-plan-history.engine';
 import {
   SESSION_LOG_KEY,
+  cyclePrEvents,
   cycleReport,
   estimateE1RM,
   sessionLogAnalytics,
@@ -157,6 +158,7 @@ describe('log progress: движок', () => {
     expect(r.cycle).toEqual(cycleReport(plan, logs));
     expect(r.totalPrs).toBe(r.cycle.weeks.reduce((a, w) => a + w.prs, 0));
     expect(r.totalPrs).toBeGreaterThan(0);
+    expect(r.prEvents.length).toBe(r.totalPrs);
     expect(r.lifts.map((l) => l.exerciseId)).toEqual(['snatch']);
     const lift = r.lifts[0];
     expect(lift.attempts).toBe(4);
@@ -504,5 +506,260 @@ describe('log progress: движок', () => {
 
   it('SESSION_LOG_KEY доступен для UI-теста (контракт ключа не менялся)', () => {
     expect(SESSION_LOG_KEY).toBe('he_ss_session_log_v1');
+  });
+
+  it('cyclePrEvents: первая/единственная неделя — база без истории, PR-событий нет', () => {
+    const plan = makePlan();
+    const logs = [log({ id: 'w1', week: 1, setIndex: 0, actualWeightKg: 80, actualReps: 3, ts: NOW - 3 * DAY })];
+    expect(cyclePrEvents(plan, logs)).toEqual([]);
+    expect(cyclePrEvents(plan, [])).toEqual([]);
+  });
+
+  it('cyclePrEvents: неделя 2 e1RM 99 > недели 1 e1RM 88 → одно событие с round1', () => {
+    const plan = makePlan();
+    const logs = [
+      log({ id: 'w1', week: 1, setIndex: 0, actualWeightKg: 80, actualReps: 3, ts: NOW - 3 * DAY }),
+      log({
+        id: 'w2',
+        week: 2,
+        setIndex: 0,
+        actualWeightKg: 90,
+        actualReps: 3,
+        targetWeightKg: 90,
+        targetReps: 3,
+        ts: NOW - 10 * DAY,
+      }),
+    ];
+    const before = JSON.stringify(logs);
+    const events = cyclePrEvents(plan, logs);
+    expect(JSON.stringify(logs)).toBe(before);
+    expect(events).toEqual([{ week: 2, exerciseId: 'snatch', exerciseName: 'Рывок', e1rmKg: 99, prevBestKg: 88 }]);
+  });
+
+  it('cyclePrEvents: лог ниже/равный рекорду — не событие; чужой planId и неделя вне плана отфильтрованы', () => {
+    const plan = makePlan();
+    // Равный рекорд (90×3 = 99 в обеих неделях) и нижний (80×3 = 88) — не PR.
+    const equalLogs = [
+      log({ id: 'eq1', week: 1, setIndex: 0, actualWeightKg: 90, actualReps: 3, ts: NOW - 3 * DAY }),
+      log({ id: 'eq2', week: 2, setIndex: 0, actualWeightKg: 90, actualReps: 3, ts: NOW - 2 * DAY }),
+    ];
+    expect(cyclePrEvents(plan, equalLogs)).toEqual([]);
+    const lowerLogs = [
+      log({ id: 'lo1', week: 1, setIndex: 0, actualWeightKg: 90, actualReps: 3, ts: NOW - 3 * DAY }),
+      log({ id: 'lo2', week: 2, setIndex: 0, actualWeightKg: 80, actualReps: 3, ts: NOW - 2 * DAY }),
+    ];
+    expect(cyclePrEvents(plan, lowerLogs)).toEqual([]);
+
+    // Чужой planId (200×5) не даёт истории и не попадает в события; неделя 5 вне плана — не событие.
+    const filtered = cyclePrEvents(plan, [
+      log({ id: 'w1', week: 1, setIndex: 0, actualWeightKg: 80, actualReps: 3, ts: NOW - 3 * DAY }),
+      log({
+        id: 'foreign',
+        planId: 'other-plan',
+        week: 2,
+        setIndex: 0,
+        exerciseId: 'snatch',
+        actualWeightKg: 200,
+        actualReps: 5,
+        ts: NOW - 2 * DAY,
+      }),
+      log({ id: 'w5', week: 5, setIndex: 0, actualWeightKg: 100, actualReps: 3, ts: NOW - 1 * DAY }),
+    ]);
+    expect(filtered).toEqual([]);
+    // Лог плана в неделе 2 ниже, но чужой planId не должен завышать prevBestKg.
+    const mixed = cyclePrEvents(plan, [
+      log({ id: 'w1', week: 1, setIndex: 0, actualWeightKg: 80, actualReps: 3, ts: NOW - 3 * DAY }),
+      log({
+        id: 'foreign',
+        planId: 'other-plan',
+        week: 1,
+        setIndex: 0,
+        exerciseId: 'snatch',
+        actualWeightKg: 200,
+        actualReps: 5,
+        ts: NOW - 2 * DAY,
+      }),
+      log({ id: 'w2', week: 2, setIndex: 0, actualWeightKg: 90, actualReps: 3, ts: NOW - 1 * DAY }),
+    ]);
+    expect(mixed).toEqual([{ week: 2, exerciseId: 'snatch', exerciseName: 'Рывок', e1rmKg: 99, prevBestKg: 88 }]);
+  });
+
+  it('cyclePrEvents: сортировка неделя ↑, e1rmKg ↓, exerciseId; вход не мутирован', () => {
+    const plan = makePlan();
+    const logs = [
+      log({
+        id: 'w2-sn',
+        week: 2,
+        setIndex: 0,
+        exerciseId: 'snatch',
+        exerciseName: 'Рывок',
+        actualWeightKg: 90,
+        actualReps: 3,
+        ts: NOW - 1 * DAY,
+      }),
+      log({
+        id: 'w2-cj',
+        week: 2,
+        setIndex: 0,
+        exerciseId: 'cleanJerk',
+        exerciseName: 'Толчок',
+        actualWeightKg: 110,
+        actualReps: 3,
+        ts: NOW - 1 * DAY,
+      }),
+      log({
+        id: 'w1-sn',
+        week: 1,
+        setIndex: 0,
+        exerciseId: 'snatch',
+        exerciseName: 'Рывок',
+        actualWeightKg: 80,
+        actualReps: 3,
+        ts: NOW - 3 * DAY,
+      }),
+      log({
+        id: 'w1-cj',
+        week: 1,
+        setIndex: 0,
+        exerciseId: 'cleanJerk',
+        exerciseName: 'Толчок',
+        actualWeightKg: 100,
+        actualReps: 3,
+        ts: NOW - 3 * DAY,
+      }),
+      log({
+        id: 'w2-bs',
+        week: 2,
+        setIndex: 0,
+        exerciseId: 'backSquat',
+        exerciseName: 'Присед',
+        actualWeightKg: 140,
+        actualReps: 3,
+        ts: NOW - 1 * DAY,
+      }),
+      log({
+        id: 'w1-bs',
+        week: 1,
+        setIndex: 0,
+        exerciseId: 'backSquat',
+        exerciseName: 'Присед',
+        actualWeightKg: 130,
+        actualReps: 3,
+        ts: NOW - 3 * DAY,
+      }),
+    ];
+    const planBefore = JSON.stringify(plan);
+    const logsBefore = JSON.stringify(logs);
+    const events = cyclePrEvents(plan, logs);
+    expect(JSON.stringify(plan)).toBe(planBefore);
+    expect(JSON.stringify(logs)).toBe(logsBefore);
+    expect(events.map((e) => e.exerciseId)).toEqual(['backSquat', 'cleanJerk', 'snatch']);
+    expect(events.every((e) => e.week === 2)).toBe(true);
+    expect(events.map((e) => e.e1rmKg)).toEqual([154, 121, 99]);
+  });
+
+  it('cyclePrEvents: предыдущий максимум 0 (0×0 в неделе 1) → событие есть, но текст без ложного «0 кг»', () => {
+    const plan = makePlan();
+    const logs = [
+      log({
+        id: 'zero-w1',
+        week: 1,
+        setIndex: 0,
+        actualWeightKg: 0,
+        actualReps: 0,
+        made: false,
+        missedReps: 1,
+        ts: NOW - 2 * DAY,
+      }),
+      log({ id: 'w2', week: 2, setIndex: 0, actualWeightKg: 80, actualReps: 3, ts: NOW - 1 * DAY }),
+    ];
+    const events = cyclePrEvents(plan, logs);
+    expect(events).toEqual([{ week: 2, exerciseId: 'snatch', exerciseName: 'Рывок', e1rmKg: 88, prevBestKg: 0 }]);
+    const r = buildLogProgress(plan, logs, { nowMs: NOW })!;
+    expect(r.totalPrs).toBe(1);
+    expect(r.prEvents.length).toBe(r.totalPrs);
+    const text = formatLogProgressText(r);
+    expect(text).toContain('- нед 2 · Рывок: e1RM 88 кг (было —)');
+    expect(text).not.toContain('было 0 кг');
+  });
+
+  it('cyclePrEvents: несколько хитов в одной неделе/упражнении и сырой дубль — как в cycleReport', () => {
+    const plan = makePlan();
+    const logs = [
+      log({ id: 'base', week: 1, setIndex: 0, actualWeightKg: 80, actualReps: 3, ts: NOW - 3 * DAY }),
+      log({
+        id: 'hi1',
+        week: 2,
+        setIndex: 0,
+        actualWeightKg: 90,
+        actualReps: 3,
+        targetWeightKg: 90,
+        targetReps: 3,
+        ts: NOW - 2 * DAY,
+      }),
+      log({
+        id: 'hi2',
+        week: 2,
+        setIndex: 1,
+        actualWeightKg: 95,
+        actualReps: 3,
+        targetWeightKg: 95,
+        targetReps: 3,
+        ts: NOW - 2 * DAY,
+      }),
+      log({
+        id: 'hi2-dup',
+        week: 2,
+        setIndex: 1,
+        actualWeightKg: 95,
+        actualReps: 3,
+        targetWeightKg: 95,
+        targetReps: 3,
+        ts: NOW - 1 * DAY,
+      }),
+    ];
+    const events = cyclePrEvents(plan, logs);
+    const r = buildLogProgress(plan, logs, { nowMs: NOW })!;
+    expect(events.map((e) => e.e1rmKg)).toEqual([104.5, 104.5, 99]);
+    expect(r.totalPrs).toBe(3);
+    expect(r.prEvents.length).toBe(r.totalPrs);
+  });
+
+  it('buildLogProgress: prEvents согласован с totalPrs/cycleReport; текст содержит блок PR и без PMID/http', () => {
+    const plan = makePlan();
+    const logs = [
+      log({ id: 'w1', week: 1, setIndex: 0, actualWeightKg: 80, actualReps: 3, ts: NOW - 3 * DAY }),
+      log({
+        id: 'w2',
+        week: 2,
+        setIndex: 0,
+        actualWeightKg: 90,
+        actualReps: 3,
+        targetWeightKg: 90,
+        targetReps: 3,
+        ts: NOW - 2 * DAY,
+      }),
+    ];
+    const r = buildLogProgress(plan, logs, { nowMs: NOW })!;
+    expect(r.cycle).toEqual(cycleReport(plan, logs));
+    expect(r.totalPrs).toBe(1);
+    expect(r.prEvents.length).toBe(r.totalPrs);
+    expect(r.prEvents).toEqual([{ week: 2, exerciseId: 'snatch', exerciseName: 'Рывок', e1rmKg: 99, prevBestKg: 88 }]);
+    const text = formatLogProgressText(r);
+    expect(text).toContain('PR по неделям (cycleReport): 1');
+    expect(text).toContain('PR (e1RM выше лучшего в более ранних неделях):');
+    expect(text).toContain('- нед 2 · Рывок: e1RM 99 кг (было 88 кг)');
+    expect(text).not.toMatch(/PMID/i);
+    expect(text).not.toMatch(/https?:\/\//i);
+
+    // Без PR (только неделя 1 — база) заголовка блока нет, строка итога остаётся.
+    const noPr = buildLogProgress(plan, [log({ id: 'only-w1', week: 1, ts: NOW - 1 * DAY })], { nowMs: NOW })!;
+    const noPrText = formatLogProgressText(noPr);
+    expect(noPr.totalPrs).toBe(0);
+    expect(noPr.prEvents).toEqual([]);
+    expect(noPrText).toContain('PR по неделям (cycleReport): 0');
+    expect(noPrText).not.toContain('PR (e1RM выше лучшего в более ранних неделях):');
+    expect(noPrText).not.toMatch(/PMID/i);
+    expect(noPrText).not.toMatch(/https?:\/\//i);
   });
 });

@@ -10,16 +10,20 @@
 import type { StrengthSportPlan } from './strength-sport.types';
 import { buildWeekProgress, uniquePlanLogsByWeek, type SSWeekProgress } from './strength-sport-plan-history.engine';
 import {
+  cyclePrEvents,
   cycleReport,
   estimateE1RM,
   sessionLogAnalytics,
   sessionSummary,
+  type CyclePrEvent,
   type CycleReport,
   type SSessionSetLog,
   type SessionAnalyticsBand,
   type SessionAnalyticsExercise,
   type SessionLogAnalytics,
 } from './strength-sport-session-runner.engine';
+
+export type { CyclePrEvent };
 
 export interface LogLiftWeekProgress {
   week: number;
@@ -84,6 +88,7 @@ export interface LogProgressReport {
   weeks: LogWeekProgress[];
   totals: LogProgressTotals;
   totalPrs: number;
+  prEvents: CyclePrEvent[];
   warnings: string[];
   note: string;
 }
@@ -292,6 +297,7 @@ export function buildLogProgress(
   })();
 
   const totalPrs = cycle.weeks.reduce((a, w) => a + (Number.isFinite(Number(w.prs)) ? Number(w.prs) : 0), 0);
+  const prEvents = cyclePrEvents(plan, list);
   const warnings = analytics.advisories.map((a) => a.text).filter(Boolean);
   const note = `${analytics.note} e1RM — оценка Эпли (ориентир, не результат); данные только на устройстве; не медицинская рекомендация.`;
 
@@ -306,6 +312,7 @@ export function buildLogProgress(
     weeks,
     totals,
     totalPrs,
+    prEvents,
     warnings,
     note,
   };
@@ -362,6 +369,14 @@ export function formatLogProgressText(report: LogProgressReport | null | undefin
     }
   }
   lines.push(`PR по неделям (cycleReport): ${report.totalPrs}`);
+  if (report.prEvents.length > 0) {
+    lines.push('PR (e1RM выше лучшего в более ранних неделях):');
+    for (const p of report.prEvents) {
+      lines.push(
+        `- нед ${p.week} · ${p.exerciseName}: e1RM ${p.e1rmKg} кг (было ${p.prevBestKg > 0 ? `${p.prevBestKg} кг` : '—'})`,
+      );
+    }
+  }
   if (report.sessions.length > 0) {
     lines.push('Последние сессии:');
     for (const s of report.sessions) {

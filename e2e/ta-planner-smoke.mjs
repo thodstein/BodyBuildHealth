@@ -261,6 +261,28 @@ async function run() {
       throw new Error(`Log Progress: пустое состояние без текста «Журнал сессий пуст»: ${logEmptyText.slice(0, 160)}`);
     }
 
+    // Волна 12: копирование отчёта прогресса на чистом профиле — честный текст «Журнал сессий пуст».
+    const logProgressCopyBtn = logProgressRoot.locator('[data-ss="log-progress-copy"]').first();
+    await logProgressCopyBtn.waitFor({ state: 'visible', timeout: 45000 });
+    await logProgressCopyBtn.click();
+    const logProgressCopyStatus = logProgressRoot.locator('[data-ss="log-progress-copy-status"]').first();
+    await logProgressCopyStatus.waitFor({ state: 'visible', timeout: 45000 });
+    const logCopyStatusText = ((await logProgressCopyStatus.textContent()) || '').trim();
+    if (!logCopyStatusText.includes('Скопировано:')) {
+      throw new Error(`Log Progress: статус копирования без «Скопировано:» — «${logCopyStatusText.slice(0, 160)}»`);
+    }
+    const logCopyProbe = await page.evaluate(async () => {
+      if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') return null;
+      try {
+        return await navigator.clipboard.readText();
+      } catch {
+        return null;
+      }
+    });
+    if (logCopyProbe === null || !logCopyProbe.includes('Журнал сессий пуст')) {
+      throw new Error(`Log Progress: буфер без «Журнал сессий пуст»: «${String(logCopyProbe ?? '').slice(0, 120)}»`);
+    }
+
     // 3) «Сравнение недель» (карточка открыта defaultOpen): при пустом журнале — честная заметка
     // «За эти недели записей в журнале нет», а не выдуманный факт.
     const compareRoot = page.locator('[data-ss="weeks-compare"]').first();
@@ -311,6 +333,31 @@ async function run() {
     const intensityNoteText = (await intensityNote.textContent()) || '';
     if (!intensityNoteText.includes('Ориентир методики')) {
       throw new Error(`Профиль интенсивности: заметка без «Ориентир методики»: ${intensityNoteText.slice(0, 160)}`);
+    }
+    // Волна 12: копирование профиля интенсивности — честный статус и текст в буфере.
+    const intensityCopyBtn = intensityRoot.locator('[data-ss="plan-intensity-copy"]').first();
+    await intensityCopyBtn.waitFor({ state: 'visible', timeout: 45000 });
+    await intensityCopyBtn.click();
+    const intensityCopyStatus = intensityRoot.locator('[data-ss="plan-intensity-copy-status"]').first();
+    await intensityCopyStatus.waitFor({ state: 'visible', timeout: 45000 });
+    const intensityCopyStatusText = ((await intensityCopyStatus.textContent()) || '').trim();
+    if (!intensityCopyStatusText.includes('Скопировано:')) {
+      throw new Error(
+        `Профиль интенсивности: статус копирования без «Скопировано:» — «${intensityCopyStatusText.slice(0, 160)}»`,
+      );
+    }
+    const intensityCopyProbe = await page.evaluate(async () => {
+      if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') return null;
+      try {
+        return await navigator.clipboard.readText();
+      } catch {
+        return null;
+      }
+    });
+    if (intensityCopyProbe === null || !intensityCopyProbe.includes('Профиль интенсивности плана')) {
+      throw new Error(
+        `Профиль интенсивности: буфер без «Профиль интенсивности плана»: «${String(intensityCopyProbe ?? '').slice(0, 120)}»`,
+      );
     }
     // Волна 11: на чистом профиле факт по зонам честно «нет записей», факт-заметки нет.
     const intensityFactTotal = intensityRoot.locator('[data-ss="plan-intensity-fact-total"]').first();

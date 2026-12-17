@@ -2,6 +2,7 @@
  * StrengthPlanIntensityCard.tsx — профиль интенсивности плана ТА/стронга (волна 10):
  * распределение плановых workSets[].pct по %-зонам аналитики журнала и ср./max % ПМ по неделям.
  * Только kit/div/span, без hostile-API; workSets без pct честно уходят в unknown.
+ * Волна 12: копирование профиля (план + факт при логах) через copyText с честным статусом.
  */
 import React from 'react';
 import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
@@ -12,8 +13,11 @@ import {
 import {
   buildPlanIntensity,
   buildPlanIntensityFact,
+  formatPlanIntensityText,
+  formatPlanIntensityFactText,
 } from '../../../engines/strength-sport/strength-sport-plan-intensity.engine';
-import { SectionCard, TEXT_3 } from './StrengthUI';
+import { BTN_SMALL, SectionCard, TEXT_3 } from './StrengthUI';
+import { copyText } from './clipboard';
 
 const BAND_ORDER = ['<70', '70-80', '80-90', '>=90', 'unknown'] as const;
 
@@ -120,10 +124,22 @@ export const StrengthPlanIntensityCard: React.FC<StrengthPlanIntensityCardProps>
   }, [plan, logs]);
   const report = React.useMemo(() => buildPlanIntensity(plan ?? null), [plan]);
   const fact = React.useMemo(() => buildPlanIntensityFact(plan ?? null, resolvedLogs), [plan, resolvedLogs]);
+  const [copyStatus, setCopyStatus] = React.useState<{ ok: boolean } | null>(null);
+  const copySeqRef = React.useRef(0);
   const hasData = !!report && report.totals.sets > 0;
   const summary = hasData
     ? `${report.weeks.length} нед · ср. % ${report.totals.avgPct ?? '—'} · max ${report.totals.maxPct ?? '—'}%`
     : 'нет данных';
+
+  const handleCopy = async () => {
+    if (!report) return;
+    const seq = ++copySeqRef.current;
+    const reportText = formatPlanIntensityText(report);
+    const text = fact?.hasLogs ? `${reportText}\n\n${formatPlanIntensityFactText(fact)}` : reportText;
+    const ok = await copyText(text);
+    if (seq !== copySeqRef.current) return;
+    setCopyStatus({ ok });
+  };
 
   return (
     <div data-ss="plan-intensity">
@@ -216,6 +232,26 @@ export const StrengthPlanIntensityCard: React.FC<StrengthPlanIntensityCardProps>
             {fact?.hasLogs ? (
               <div data-ss="plan-intensity-fact-note" style={noteStyle}>
                 {fact.note}
+              </div>
+            ) : null}
+
+            <button
+              type="button"
+              data-ss="plan-intensity-copy"
+              onClick={() => void handleCopy()}
+              style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
+            >
+              📋 Копировать профиль
+            </button>
+            {copyStatus != null ? (
+              <div
+                data-ss="plan-intensity-copy-status"
+                data-copy-ok={copyStatus.ok ? 'ok' : 'fail'}
+                role="status"
+                aria-live="polite"
+                style={{ fontSize: 11, color: copyStatus.ok ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
+              >
+                {copyStatus.ok ? 'Скопировано: профиль интенсивности' : 'Не удалось скопировать — буфер недоступен'}
               </div>
             ) : null}
           </div>

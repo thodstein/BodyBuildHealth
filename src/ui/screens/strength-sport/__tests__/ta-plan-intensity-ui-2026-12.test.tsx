@@ -6,8 +6,8 @@
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { StrengthPlanIntensityCard } from '../StrengthPlanIntensityCard';
 import { SESSION_LOG_KEY } from '../../../../engines/strength-sport/strength-sport-session-runner.engine';
 import type { StrengthSportPlan } from '../../../../engines/strength-sport/strength-sport.types';
@@ -16,6 +16,21 @@ const SOURCE = readFileSync(resolve(__dirname, '..', 'StrengthPlanIntensityCard.
 
 function textOf(el: Element | null): string {
   return (el?.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function setClipboard(value: unknown) {
+  Object.defineProperty(navigator, 'clipboard', { value, configurable: true });
+}
+
+function restoreClipboard(orig: PropertyDescriptor | undefined) {
+  if (orig) Object.defineProperty(navigator, 'clipboard', orig);
+  else {
+    try {
+      delete (navigator as any).clipboard;
+    } catch {
+      /* noop */
+    }
+  }
 }
 
 function ex(workSets: Array<{ pct?: number }>) {
@@ -316,6 +331,148 @@ describe('StrengthPlanIntensityCard: факт по журналу', () => {
     } finally {
       localStorage.clear();
     }
+  });
+});
+
+describe('StrengthPlanIntensityCard: копирование профиля (волна 12)', () => {
+  it('без логов копирует только профиль плана; статус ok, role=status', async () => {
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    try {
+      setClipboard({ writeText });
+      const { container } = render(<StrengthPlanIntensityCard plan={planFixture()} logs={[]} defaultOpen />);
+      const btn = container.querySelector('[data-ss="plan-intensity-copy"]') as HTMLButtonElement | null;
+      expect(btn).toBeTruthy();
+      expect(btn!.getAttribute('type')).toBe('button');
+      expect(parseFloat(btn!.style.minHeight || '0')).toBeGreaterThanOrEqual(44);
+      expect(textOf(btn)).toBe('📋 Копировать профиль');
+      expect(container.querySelector('[data-ss="plan-intensity-copy-status"]')).toBeNull();
+
+      fireEvent.click(btn!);
+      await waitFor(() => {
+        const status = container.querySelector('[data-ss="plan-intensity-copy-status"]');
+        expect(status?.textContent).toBe('Скопировано: профиль интенсивности');
+      });
+      const status = container.querySelector('[data-ss="plan-intensity-copy-status"]') as HTMLElement;
+      expect(status.getAttribute('data-copy-ok')).toBe('ok');
+      expect(status.getAttribute('role')).toBe('status');
+      expect(status.getAttribute('aria-live')).toBe('polite');
+      expect(container.querySelectorAll('[data-ss="plan-intensity-copy-status"]')).toHaveLength(1);
+      expect(writeText).toHaveBeenCalledTimes(1);
+      const copied = String(writeText.mock.calls[0][0]);
+      expect(copied).toContain('Профиль интенсивности плана');
+      expect(copied).toContain('Итого: 6 сетов (с pct 5)');
+      expect(copied).not.toContain('Факт по журналу');
+    } finally {
+      restoreClipboard(orig);
+    }
+  });
+
+  it('с логами копирует профиль плана и факт по журналу; статус ok', async () => {
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const logs = [
+      uiLog({ id: 'w1-s0', setIndex: 0, made: true }),
+      uiLog({ id: 'w1-s1', setIndex: 1, made: false }),
+      uiLog({ id: 'w1-s2', setIndex: 2, made: true }),
+      uiLog({ id: 'w1-s3', setIndex: 3, made: true }),
+    ];
+    try {
+      setClipboard({ writeText });
+      const { container } = render(<StrengthPlanIntensityCard plan={planFixture()} logs={logs} defaultOpen />);
+      const btn = container.querySelector('[data-ss="plan-intensity-copy"]') as HTMLButtonElement;
+      expect(btn).toBeTruthy();
+      fireEvent.click(btn);
+      await waitFor(() => {
+        expect(container.querySelector('[data-ss="plan-intensity-copy-status"]')?.textContent).toBe(
+          'Скопировано: профиль интенсивности',
+        );
+      });
+      expect(writeText).toHaveBeenCalledTimes(1);
+      const copied = String(writeText.mock.calls[0][0]);
+      expect(copied).toContain('Профиль интенсивности плана');
+      expect(copied).toContain('Факт по журналу');
+      expect(copied).toContain('Факт по журналу: 3/4 сетов · make 75%');
+      expect(copied).toContain('Нед 1: 3/4 · make 75%');
+    } finally {
+      restoreClipboard(orig);
+    }
+  });
+
+  it('reject → data-copy-ok=fail и «Не удалось скопировать — буфер недоступен»', async () => {
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    try {
+      setClipboard({ writeText: vi.fn().mockRejectedValue(new Error('denied')) });
+      const { container } = render(<StrengthPlanIntensityCard plan={planFixture()} logs={[]} defaultOpen />);
+      fireEvent.click(container.querySelector('[data-ss="plan-intensity-copy"]') as HTMLButtonElement);
+      await waitFor(() => {
+        expect(container.querySelector('[data-ss="plan-intensity-copy-status"]')?.textContent).toBe(
+          'Не удалось скопировать — буфер недоступен',
+        );
+      });
+      const status = container.querySelector('[data-ss="plan-intensity-copy-status"]') as HTMLElement;
+      expect(status.getAttribute('data-copy-ok')).toBe('fail');
+      expect(status.getAttribute('role')).toBe('status');
+      expect(status.getAttribute('aria-live')).toBe('polite');
+      expect(container.querySelectorAll('[data-ss="plan-intensity-copy-status"]')).toHaveLength(1);
+    } finally {
+      restoreClipboard(orig);
+    }
+  });
+
+  it('гонка двух кликов копирования: статус от последнего (copySeqRef)', async () => {
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    let rejectFirst: ((e: Error) => void) | null = null;
+    const first = new Promise<void>((_res, rej) => {
+      rejectFirst = rej;
+    });
+    const writeText = vi
+      .fn()
+      .mockImplementationOnce(() => first)
+      .mockImplementationOnce(() => Promise.resolve());
+    try {
+      setClipboard({ writeText });
+      const { container } = render(<StrengthPlanIntensityCard plan={planFixture()} logs={[]} defaultOpen />);
+      const btn = container.querySelector('[data-ss="plan-intensity-copy"]') as HTMLButtonElement;
+      fireEvent.click(btn);
+      fireEvent.click(btn);
+      await waitFor(() => {
+        expect(container.querySelector('[data-ss="plan-intensity-copy-status"]')?.getAttribute('data-copy-ok')).toBe(
+          'ok',
+        );
+      });
+      rejectFirst!(new Error('late fail'));
+      await new Promise((r) => setTimeout(r, 0));
+      const status = container.querySelector('[data-ss="plan-intensity-copy-status"]') as HTMLElement;
+      expect(status.getAttribute('data-copy-ok')).toBe('ok');
+      expect(textOf(status)).toBe('Скопировано: профиль интенсивности');
+      expect(writeText).toHaveBeenCalledTimes(2);
+    } finally {
+      restoreClipboard(orig);
+    }
+  });
+
+  it('в пустом состоянии (plan=null / без workSets) кнопки копирования нет', () => {
+    const nullView = render(<StrengthPlanIntensityCard plan={null} defaultOpen />);
+    expect(nullView.container.querySelector('[data-ss="plan-intensity-copy"]')).toBeNull();
+    expect(nullView.container.querySelector('[data-ss="plan-intensity-copy-status"]')).toBeNull();
+    nullView.unmount();
+
+    const emptyPlan: StrengthSportPlan = {
+      ...planFixture(),
+      weeksData: [{ week: 1, phase: 'accumulation', sessions: [] }],
+    };
+    const empty = render(<StrengthPlanIntensityCard plan={emptyPlan} logs={[]} defaultOpen />);
+    expect(empty.container.querySelector('[data-ss="plan-intensity-empty"]')).toBeTruthy();
+    expect(empty.container.querySelector('[data-ss="plan-intensity-copy"]')).toBeNull();
+    expect(empty.container.querySelector('[data-ss="plan-intensity-copy-status"]')).toBeNull();
+  });
+
+  it('lazyBody: в свёрнутой карточке кнопки нет до клика по .ss-sec-head', () => {
+    const { container } = render(<StrengthPlanIntensityCard plan={planFixture()} logs={[]} />);
+    expect(container.querySelector('[data-ss="plan-intensity-copy"]')).toBeNull();
+    fireEvent.click(container.querySelector('.ss-sec-head') as HTMLButtonElement);
+    expect(container.querySelector('[data-ss="plan-intensity-copy"]')).toBeTruthy();
   });
 });
 

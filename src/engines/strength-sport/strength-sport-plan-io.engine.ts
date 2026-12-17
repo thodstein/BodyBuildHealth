@@ -236,6 +236,7 @@ function sumWeekTonnage(wk: any): number {
  */
 function validateImportedPlanStructure(plan: any, added: Set<string>): string | null {
   if (!Array.isArray(plan.weeksData)) return 'weeksData отсутствует или не массив';
+  const seenWeekNos = new Set<number>();
   for (let wi = 0; wi < plan.weeksData.length; wi++) {
     const wk = plan.weeksData[wi];
     if (!wk || typeof wk !== 'object' || Array.isArray(wk)) {
@@ -247,6 +248,10 @@ function validateImportedPlanStructure(plan: any, added: Set<string>): string | 
     } else if (typeof wk.week !== 'number' || !Number.isFinite(wk.week)) {
       return `weeksData[${wi}].week должен быть конечным числом`;
     }
+    if (seenWeekNos.has(wk.week)) {
+      return `weeksData[${wi}].week ${wk.week} повторяется`;
+    }
+    seenWeekNos.add(wk.week);
     if (wk.sessions === undefined || wk.sessions === null) {
       wk.sessions = [];
       added.add('weeksData[].sessions');

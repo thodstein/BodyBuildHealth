@@ -445,6 +445,41 @@ export function cycleReport(plan: StrengthSportPlan, log: SSessionSetLog[]): Cyc
   };
 }
 
+export interface CyclePrEvent {
+  week: number;
+  exerciseId: string;
+  exerciseName: string;
+  e1rmKg: number; // round1 (0.1)
+  prevBestKg: number; // round1 (0.1) — лучший e1RM в строго более ранних неделях
+}
+
+/**
+ * PR-события по e1RM по тому же критерию, что cycleReport.weeks[].prs:
+ * лог плана (planId === plan.id) с e1RM > лучшего e1RM того же упражнения в строго более
+ * ранних неделях (prevWeekMaxE1rmMap + collectPrHits); только недели из plan.weeksData.
+ * Порядок: неделя ↑, e1rmKg ↓, exerciseId. Вход не мутируется.
+ */
+export function cyclePrEvents(plan: StrengthSportPlan, log: SSessionSetLog[]): CyclePrEvent[] {
+  const list = (Array.isArray(log) ? log : []).filter((e) => e && e.planId === plan?.id);
+  const prevMap = prevWeekMaxE1rmMap(list);
+  const hits = collectPrHits(list, prevMap);
+  const planWeekNos = new Set<number>();
+  for (const w of plan?.weeksData || []) {
+    const no = Number(w?.week);
+    if (Number.isFinite(no)) planWeekNos.add(Math.trunc(no));
+  }
+  return hits
+    .filter((h) => planWeekNos.has(h.week))
+    .map((h) => ({
+      week: h.week,
+      exerciseId: h.exerciseId,
+      exerciseName: h.exerciseName,
+      e1rmKg: round1(h.e1rmKg),
+      prevBestKg: round1(h.prevBestKg),
+    }))
+    .sort((a, b) => a.week - b.week || b.e1rmKg - a.e1rmKg || a.exerciseId.localeCompare(b.exerciseId));
+}
+
 const REPORT_PHASE_RU: Record<string, string> = {
   accumulation: 'накопление',
   intensification: 'интенсификация',

@@ -1,26 +1,32 @@
-# Профиль интенсивности плана ТА/стронга (2026-12, волны 10–11)
+# Профиль интенсивности плана ТА/стронга (2026-12, волны 10–12)
 
 > Цель: показать распределение плановых рабочих сетов (`workSets[].pct`) по %-зонам
 > аналитики журнала и средний/максимальный % ПМ по неделям плана (волна 10), а в волне 11 —
 > слой ФАКТА по локальному журналу сессий: попытки/засчитано/make% по тем же %-зонам и по
-> неделям плана — без новых числовых порогов, PMID и URL. Карточка смонтирована в
-> `StrengthSportPlanView` (`data-ss="plan-intensity-host"`, свёрнута, `lazyBody`), source-guard в
-> `ss-wiring`; CI-шаг включает 2 новых тест-файла волны 10.
+> неделям плана — без новых числовых порогов, PMID и URL. В волне 12 добавлена кнопка
+> «📋 Копировать профиль» (`plan-intensity-copy`) с честным статусом `plan-intensity-copy-status`:
+> копируется `formatPlanIntensityText` и при наличии логов `formatPlanIntensityFactText`.
+> Карточка смонтирована в `StrengthSportPlanView` (`data-ss="plan-intensity-host"`, свёрнута,
+> `lazyBody`), source-guard в `ss-wiring`; CI-шаг включает 2 новых тест-файла волны 10.
 
 ## 1. Файлы
 
 - `src/engines/strength-sport/strength-sport-session-runner.engine.ts` — только `export`
-  у существующих `bandForPct` (волна 10) и `plannedPctForLogEntry` (волна 11; поведение не менялось).
+  у существующих `bandForPct` (волна 10) и `plannedPctForLogEntry` (волна 11; поведение не менялось); там же
+  волной 12 добавлены `CyclePrEvent`/`cyclePrEvents` (PR-события для Log Progress — см.
+  `docs/TA-CONTENT-LOG-PROGRESS-2026-12.md`).
 - `src/engines/strength-sport/strength-sport-plan-intensity.engine.ts` — новый чистый движок
   `buildPlanIntensity(plan)` / `formatPlanIntensityText(report)` (волна 10) и слой факта
   `buildPlanIntensityFact(plan, logs)` / `formatPlanIntensityFactText(fact)` (волна 11;
   без DOM/storage, вход не мутируется).
 - `src/ui/screens/strength-sport/StrengthPlanIntensityCard.tsx` — карточка `data-ss="plan-intensity"`
-  (`SectionCard`: `collapsible`, `lazyBody`, `defaultOpen`), в волне 11 — блоки факта по журналу.
+  (`SectionCard`: `collapsible`, `lazyBody`, `defaultOpen`), в волне 11 — блоки факта по журналу,
+  в волне 12 — кнопка `plan-intensity-copy` («📋 Копировать профиль») и статус
+  `plan-intensity-copy-status` (копирование через `copyText` из `./clipboard`).
 - `src/engines/strength-sport/__tests__/ta-plan-intensity-2026-12.test.ts` — движковые тесты
   (план + факт).
 - `src/ui/screens/strength-sport/__tests__/ta-plan-intensity-ui-2026-12.test.tsx` — UI-тесты
-  (план + факт).
+  (план + факт + копирование).
 - `docs/TA-CONTENT-PLAN-INTENSITY-2026-12.md` — этот документ.
 
 ## 2. Контракт движка
@@ -194,9 +200,18 @@ export function formatPlanIntensityFactText(fact: PlanIntensityFact | null | und
     (null `makePct` → «—»);
   - при `fact?.hasLogs` — `data-ss="plan-intensity-fact-note"` с `fact.note` (шрифт `TEXT_3`);
     `data-ss="plan-intensity-note"` с `report.note` остаётся.
-- Только kit/`div`/`span`/обычные `button` (`type="button"`, `minHeight >= 44`). Без hostile-API:
+- Копирование (волна 12, только в непустом состоянии после `plan-intensity-note`/`plan-intensity-fact-note`):
+  - кнопка `data-ss="plan-intensity-copy"` — «📋 Копировать профиль», `type="button"`, `BTN_SMALL`
+    с `minHeight: 44`; в пустом состоянии (`report == null` или `totals.sets === 0`) кнопки нет;
+  - текст: `formatPlanIntensityText(report)`, а при `fact?.hasLogs` — плюс `\n\n` и
+    `formatPlanIntensityFactText(fact)`; копирование идёт через `copyText` из `./clipboard`
+    (общий слой `core/apk-share`), без прямого `navigator.clipboard`;
+  - статус `data-ss="plan-intensity-copy-status"` (`data-copy-ok="ok|fail"`, `role="status"`,
+    `aria-live="polite"`), условный рендер после клика: «Скопировано: профиль интенсивности» либо
+    «Не удалось скопировать — буфер недоступен»; устаревший ответ отбрасывается через `copySeqRef`.
+- Только kit/`div`/`span`/обычные `button` (`type="button"`, `minHeight >= 44`). Без прямых hostile-API:
   `<select>`, checkbox, `window.confirm/open/print`, `a.download`, `navigator.clipboard`,
-  `URL.createObjectURL`.
+  `URL.createObjectURL`; копирование — только через `copyText` из `./clipboard`.
 
 ## 5. Честные границы
 
@@ -216,6 +231,8 @@ export function formatPlanIntensityFactText(fact: PlanIntensityFact | null | und
   `weeks` (дробная неделя нормализуется `Math.trunc` как в `findWeek`). Записи с несуществующим
   `exerciseId`/`setIndex`/невалидным `pct` попадают в `unknown`.
 - Пустой журнал честно показывается как «нет записей в журнале»: нули не выдаются за результат.
+- Копирование честное: успех показывается только при подтверждённом `copyText` (буфер/APK-share),
+  reject даёт «Не удалось скопировать — буфер недоступен»; в пустом состоянии кнопка не показывается.
 
 ## 6. Тесты и проверки
 
@@ -242,6 +259,14 @@ export function formatPlanIntensityFactText(fact: PlanIntensityFact | null | und
   неделе 2 с «нет записей», `plan-intensity-fact-note`; `logs={[]}` / без `logs` при пустом
   `localStorage` → «нет записей в журнале» и отсутствие факт-нота; чтение `loadSessionLog()`
   из `localStorage` при `logs === undefined`.
+  В волне 12 — копирование с моком `navigator.clipboard.writeText`: кнопка
+  `[data-ss="plan-intensity-copy"]` (`type="button"`, `minHeight >= 44`) без логов копирует
+  «Профиль интенсивности плана» без факта, с логами — профиль и «Факт по журналу»; статус
+  `[data-ss="plan-intensity-copy-status"]` (`data-copy-ok="ok"`, `role="status"`,
+  `aria-live="polite"`) → «Скопировано: профиль интенсивности»; reject →
+  `data-copy-ok="fail"` и «Не удалось скопировать — буфер недоступен»; в пустом состоянии
+  (`plan={null}` / без workSets) кнопки и статуса нет; в свёрнутой карточке (`lazyBody`) кнопки
+  нет до клика по `.ss-sec-head`.
 - Команды:
 
 ```bash

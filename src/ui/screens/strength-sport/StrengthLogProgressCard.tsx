@@ -9,8 +9,12 @@ import {
   loadSessionLog,
   type SSessionSetLog,
 } from '../../../engines/strength-sport/strength-sport-session-runner.engine';
-import { buildLogProgress } from '../../../engines/strength-sport/strength-sport-log-progress.engine';
+import {
+  buildLogProgress,
+  formatLogProgressText,
+} from '../../../engines/strength-sport/strength-sport-log-progress.engine';
 import { ACCENT, Badge, BTN_SMALL, SectionCard, TEXT_3 } from './StrengthUI';
+import { copyText } from './clipboard';
 
 const cardStyle: React.CSSProperties = {
   display: 'flex',
@@ -66,6 +70,8 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
   defaultOpen = false,
 }) => {
   const [tick, setTick] = React.useState(0);
+  const [copyStatus, setCopyStatus] = React.useState<{ ok: boolean } | null>(null);
+  const copySeqRef = React.useRef(0);
   const resolvedLogs = React.useMemo<SSessionSetLog[]>(() => {
     if (logs !== undefined) return logs;
     try {
@@ -81,6 +87,13 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
     !report || !report.hasLogs
       ? 'журнал пуст'
       : `${analytics!.totalSets} сетов · make ${analytics!.makePct != null ? `${analytics!.makePct}%` : '—'}`;
+
+  const handleCopyReport = async () => {
+    const seq = ++copySeqRef.current;
+    const ok = await copyText(formatLogProgressText(report));
+    if (seq !== copySeqRef.current) return;
+    setCopyStatus({ ok });
+  };
 
   return (
     <div data-ss="log-progress">
@@ -202,6 +215,23 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                 </div>
               )}
 
+              {report.prEvents.length > 0 && (
+                <div data-ss="log-progress-prs" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={subHeadingStyle}>Личные рекорды (e1RM)</div>
+                  {report.prEvents.map((p, i) => (
+                    <div
+                      key={`${p.week}:${p.exerciseId}:${p.e1rmKg}:${i}`}
+                      data-ss="log-progress-pr"
+                      data-week={p.week}
+                      data-ex={p.exerciseId}
+                      style={entryStyle}
+                    >
+                      {`Нед ${p.week} · ${p.exerciseName}: e1RM ${p.e1rmKg} кг (было ${p.prevBestKg > 0 ? `${p.prevBestKg} кг` : '—'})`}
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {report.sessions.length > 0 && (
                 <div data-ss="log-progress-sessions" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <div style={subHeadingStyle}>Последние сессии</div>
@@ -261,6 +291,14 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
             >
               🔄 Обновить
             </button>
+            <button
+              type="button"
+              data-ss="log-progress-copy"
+              onClick={() => void handleCopyReport()}
+              style={{ ...BTN_SMALL, minHeight: 44 }}
+            >
+              📋 Копировать отчёт
+            </button>
             {onOpenRunner && (
               <button
                 type="button"
@@ -272,6 +310,17 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
               </button>
             )}
           </div>
+          {copyStatus && (
+            <div
+              data-ss="log-progress-copy-status"
+              data-copy-ok={copyStatus.ok ? 'ok' : 'fail'}
+              role="status"
+              aria-live="polite"
+              style={{ fontSize: 11, color: copyStatus.ok ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
+            >
+              {copyStatus.ok ? 'Скопировано: отчёт прогресса' : 'Не удалось скопировать — буфер недоступен'}
+            </div>
+          )}
         </div>
       </SectionCard>
     </div>

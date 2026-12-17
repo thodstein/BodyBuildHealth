@@ -361,13 +361,44 @@ Prettier по изменённым/новым файлам зоны и дока�
    Фикс-раунд по ревью: выравнивание лифтов по уникальным сетам, «—» вместо «0 кг», нормализация дробной
    недели/пустой `plan.id` в факте, `logs={sessionLogs}` для LogProgress, строгие e2e-проверки факта.
 
+## 4g. Волна 12 — PR-события по журналу и копирование отчётов (2026-12-18)
+
+1. **PR-события (e1RM) в «Прогрессе по журналу»:** в `strength-sport-session-runner.engine.ts` добавлены
+   `CyclePrEvent` и `cyclePrEvents(plan, log)` (существующие `prevWeekMaxE1rmMap` + `collectPrHits`, round1,
+   фильтр `planId`, только недели `plan.weeksData`, сортировка неделя↑/e1rm↓/exerciseId; `cycleReport` не
+   менялся); `LogProgressReport.prEvents`, `formatLogProgressText` — блок «PR (e1RM выше лучшего в более ранних
+   неделях):» (при `prevBestKg === 0` — «(было —)», без ложного «0 кг»; несколько хитов/сырые дубли — как в
+   `cycleReport`); `StrengthLogProgressCard` — блок `log-progress-prs`/`log-progress-pr[data-week][data-ex]`.
+2. **Копирование отчётов:** `StrengthLogProgressCard` — кнопка `log-progress-copy` (доступна и при пустом журнале)
+   → `copyText(formatLogProgressText(report))`, статус `log-progress-copy-status` (`data-copy-ok`, `role=status`,
+   `aria-live=polite`, «Скопировано: отчёт прогресса» / «Не удалось скопировать — буфер недоступен»); `copySeqRef`
+   отбрасывает устаревшие ответы; `StrengthPlanIntensityCard` — кнопка `plan-intensity-copy` (в непустом
+   состоянии) → `formatPlanIntensityText` (+ `formatPlanIntensityFactText` при логах), статус
+   `plan-intensity-copy-status`.
+3. **Импорт/устойчивость:** `validateImportedPlanStructure` (`strength-sport-plan-io.engine.ts`) отклоняет
+   дублирующиеся номера `weeksData[].week` (инвариант `prEvents.length === totalPrs` на плане с уникальными
+   неделями).
+4. **E2E/тесты/доки:** `e2e/ta-planner-smoke.mjs` — клик `plan-intensity-copy` (статус «Скопировано:» + буфер
+   содержит «Профиль интенсивности плана») и `log-progress-copy` на чистом профиле (буфер содержит «Журнал
+   сессий пуст»); дописаны тесты движка/UI (`ta-log-progress*` 21+17, `ta-plan-intensity-ui*`, `ta-plan-io`),
+   гонка `copySeqRef`, множественные PR-хиты/сырые дубли; обновлены `TA-CONTENT-LOG-PROGRESS-2026-12.md`,
+   `TA-CONTENT-PLAN-INTENSITY-2026-12.md`, `TA-PLANNER-*`. Фикс-раунд по ревью: «(было —)» при `prevBestKg = 0`,
+   тесты гонки копирования и мульти-PR/дублей, валидация дублей недель при импорте, точность ссылок в доках.
+
+**Проверки (финальный снапшот волны 12):** `vitest run src/engines/strength-sport src/ui/screens/strength-sport` —
+**239 файлов / 2774 теста passed**, exit 0; `npm run type-check` — exit 0; `npm run verify:apk-design` — OK;
+`node scripts/check-apk-workflow.mjs` — OK; `e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors;
+Prettier по изменённым/новым файлам зоны — clean; `git diff --check` — 0.
+Итог зоны без изменений: движковых модулей 167, engine-тестов 165, UI-файлов 33 (28 `.tsx` + 5 `.ts`),
+UI-тестов 74. Волна 11 закоммичена — `985409a9c` (18 файлов); волна 12 — изменения в рабочем дереве (коммит не
+выполнялся; пуш не выполнялся).
+
 **Проверки (финальный снапшот волны 11):** `vitest run src/engines/strength-sport src/ui/screens/strength-sport` —
 **239 файлов / 2753 теста passed**, exit 0; `npm run type-check` — exit 0; `npm run verify:apk-design` — OK;
 `node scripts/check-apk-workflow.mjs` — OK; `e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors;
 Prettier по изменённым/новым файлам зоны — clean; `git diff --check` — 0.
 Итог зоны без изменений: движковых модулей 167, engine-тестов 165, UI-файлов 33 (28 `.tsx` + 5 `.ts`),
-UI-тестов 74. Волна 10 закоммичена — `a865760f2` (20 файлов); волна 11 — изменения в рабочем дереве
-(коммит не выполнялся; пуш не выполнялся).
+UI-тестов 74. Волна 10 закоммичена — `a865760f2` (20 файлов); волна 11 позже закоммичена — `985409a9c` (18 файлов); пуш не выполнялся.
 
 **Проверки (финальный снапшот волны 10):** `vitest run src/engines/strength-sport src/ui/screens/strength-sport` —
 **239 файлов / 2735 теста passed**, exit 0; `npm run type-check` — exit 0; `npm run verify:apk-design` — OK;
@@ -419,6 +450,10 @@ Prettier/ `git diff --check` — clean.
 - Код/доки: `src/engines/strength-sport/**`, `src/ui/screens/strength-sport/**`, `src/engines/bb/**`,
   `src/ui/screens/TrainingScreen_parts/BbAutoConstructor.tsx`, `bb-step-*.tsx`, `src/core/apk-share.ts`,
   `scripts/check-apk-markers.mjs`, `.github/workflows/ci.yml`, `docs/TA-PLANNER-*.md`, `docs/AGENTS-MEMORY.md`.
+- Контент волны 12: `docs/TA-CONTENT-LOG-PROGRESS-2026-12.md` (PR-события/копирование отчёта),
+  `docs/TA-CONTENT-PLAN-INTENSITY-2026-12.md` (копирование профиля); движки/карточки — `CyclePrEvent`/
+  `cyclePrEvents`, `LogProgressReport.prEvents`, `validateImportedPlanStructure` (дубли недель),
+  `log-progress-copy`/`plan-intensity-copy` + статусы, e2e-проверки буфера.
 - Контент волны 11: `docs/TA-CONTENT-PLAN-INTENSITY-2026-12.md` (раздел факта), `docs/TA-CONTENT-LOG-PROGRESS-2026-12.md`
   (byWeek/уникальные лифты); движки/карточки — экспорт `plannedPctForLogEntry`, `buildPlanIntensityFact`,
   `LogLiftProgress.byWeek`, `plan-intensity-fact-*`/`plan-intensity-week-fact`, `log-progress-lift-weeks`,

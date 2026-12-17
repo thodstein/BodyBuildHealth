@@ -293,6 +293,16 @@ describe('JSON export/import', () => {
     expect(noPlan.ok).toBe(false);
   });
 
+  it('импорт отклоняет дублирующиеся номера недель weeksData[].week', () => {
+    const p = makePlan();
+    const base = JSON.parse(exportPlanJson(p, { exportedAt: '2026-12-16T00:00:00.000Z' }));
+    const dup = JSON.parse(JSON.stringify(base));
+    dup.plan.weeksData[1].week = dup.plan.weeksData[0].week;
+    const res = importPlanJson(JSON.stringify(dup));
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error).toContain('повторяется');
+  });
+
   it('миграция старого плана: rationale/validation/inputSnapshot/taper/phase/workSets/тотал/weeks', () => {
     const oldPlan: any = {
       id: 'old_plan',
