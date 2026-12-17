@@ -726,6 +726,79 @@ describe('HTML/XSS', () => {
     expect(html).not.toContain('<b>вторая</b>');
     expect(html).toContain('white-space:pre-wrap');
   });
+
+  it('печать: PDF и HTML выводят ББ-параметры и специализацию, экранируя значения', () => {
+    const program = bbProgram();
+    program.meta.splitPattern = 'fullbody_3';
+    program.meta.trainingFocus = 'strength';
+    program.meta.loadStrategy = 'wave';
+    program.meta.volumeGoal = 'mrv';
+    program.meta.intensityTechnique = 'drop_set';
+    program.meta.focusGroup = 'glutes';
+    program.meta.specializationMode = true;
+
+    const pdf = buildPrintedProgramHtml(program);
+    expect(pdf).toContain('Сплит: Фулбоди 3×/нед');
+    expect(pdf).toContain('Фокус: Сила');
+    expect(pdf).toContain('Прогрессия: Wave');
+    expect(pdf).toContain('Объём: MRV');
+    expect(pdf).toContain('Интенсивность: Drop-set');
+    expect(pdf).toContain('Специализация: Ягодицы');
+    expect(pdf).toContain('Режим специализации');
+
+    const html = buildProgramPrintHtmlFile(program);
+    expect(html).toContain('сплит Фулбоди 3×/нед');
+    expect(html).toContain('фокус Сила');
+    expect(html).toContain('прогрессия Wave');
+    expect(html).toContain('объём MRV');
+    expect(html).toContain('интенсивность Drop-set');
+    expect(html).toContain('специализация Ягодицы');
+    expect(html).toContain('режим специализации');
+
+    // Без параметров строки нет (не выводим пустых значений).
+    const bare = buildPrintedProgramHtml(bbProgram());
+    expect(bare).not.toContain('Сплит:');
+    expect(bare).not.toContain('Режим специализации');
+    expect(buildProgramPrintHtmlFile(bbProgram())).not.toContain('режим специализации');
+
+    // Неизвестное/вредоносное значение экранируется, а не вставляется как HTML.
+    const xss = bbProgram();
+    xss.meta.focusGroup = '<img src=x onerror=alert(1)>';
+    expect(buildPrintedProgramHtml(xss)).not.toContain('<img');
+    expect(buildProgramPrintHtmlFile(xss)).not.toContain('<img');
+    expect(buildPrintedProgramHtml(xss)).toContain('&lt;img src=x onerror=alert(1)&gt;');
+  });
+
+  it('печать PDF: сводка объёма с RU-подписями мышц (паритет с HTML)', () => {
+    const pdf = buildPrintedProgramHtml(bbProgram());
+    expect(pdf).toContain('Сводка объёма (effective, пик/нед)');
+    expect(pdf).toContain('<th>Мышца</th>');
+    expect(pdf).toContain('<td>Грудь</td>');
+    const html = buildProgramPrintHtmlFile(bbProgram());
+    expect(html).toContain('<td>Грудь</td>');
+  });
+
+  it('печать сессии: phaseOverride/character в PDF и HTML, техника блока в HTML-комментарии (экранировано)', () => {
+    const program = bbProgram();
+    const session = program.bb!.weeks[0].sessions[0];
+    session.phaseOverride = 'intensification';
+    session.character = 'тяж';
+    session.blocks[0].technique = 'пауза 2с <b>внизу</b>';
+    session.blocks[0].note = 'Лопатки сведены';
+
+    const pdf = buildPrintedProgramHtml(program);
+    expect(pdf).toContain('фаза: intensification');
+    expect(pdf).toContain('· тяж');
+    expect(pdf).toContain('Техника: пауза 2с &lt;b&gt;внизу&lt;/b&gt;');
+    expect(pdf).toContain('Лопатки сведены');
+
+    const html = buildProgramPrintHtmlFile(program);
+    expect(html).toContain('фаза: intensification');
+    expect(html).toContain('>тяж</span>');
+    expect(html).toContain('Техника: пауза 2с &lt;b&gt;внизу&lt;/b&gt;');
+    expect(html).toContain('Лопатки сведены');
+    expect(html).not.toContain('<b>внизу</b>');
+  });
 });
 
 describe('JSON-импорт снимает BOM', () => {

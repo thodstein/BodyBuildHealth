@@ -238,6 +238,76 @@ describe('ProgramRevisionsDiff — diff с последней сохранённ
     expect(bench && 'weeks' in bench ? bench.weeks : undefined).toEqual([1]);
   });
 
+  it('правки заметок/техники/флагов/темпа видны как field-строки, а не «Изменений нет»', () => {
+    const saved = makeBB('rev-extras', [makeBlock('b1', 'Жим лёжа', 3)]);
+    saved.bb!.weeks[0].note = 'неделя старая';
+    saved.bb!.weeks[0].sessions[0].note = 'старая заметка';
+    saved.bb!.weeks[0].sessions[0].character = 'тяж';
+    saved.bb!.weeks[0].sessions[0].blocks[0].technique = 'пауза 1с';
+    saved.bb!.weeks[0].sessions[0].blocks[0].sets[0].tempo = '3-1-1';
+    saveUserProgram(saved, 'seed');
+
+    const live = clone(saved);
+    live.bb!.weeks[0].note = 'неделя новая';
+    live.bb!.weeks[0].sessions[0].note = 'новая заметка';
+    live.bb!.weeks[0].sessions[0].character = 'памп';
+    live.bb!.weeks[0].sessions[0].blocks[0].technique = 'пауза 2с';
+    live.bb!.weeks[0].sessions[0].blocks[0].sets[0].tempo = '4-1-1';
+
+    const changes = diffPrograms(saved, live);
+    const byKey = new Map(changes.map((c) => [c.key, c]));
+    expect(byKey.get('content:week:1:note')).toMatchObject({
+      kind: 'field',
+      from: 'неделя старая',
+      to: 'неделя новая',
+    });
+    expect(byKey.get('content:session:1:0:note')).toMatchObject({
+      from: 'старая заметка',
+      to: 'новая заметка',
+    });
+    expect(byKey.get('content:session:1:0:character')).toMatchObject({ from: 'тяж', to: 'памп' });
+    expect(byKey.get('content:block:1:0:0:technique')).toMatchObject({ from: 'пауза 1с', to: 'пауза 2с' });
+    expect(byKey.get('content:block:1:0:0:setTempo')).toMatchObject({ from: '3-1-1', to: '4-1-1' });
+
+    const { container } = render(<ProgramRevisionsDiff program={live} />);
+    expect(container.querySelector('[data-testid="revision-diff-none"]')).toBeNull();
+    expect(container.textContent).toContain('заметка сессии');
+    expect(container.textContent).toContain('техника');
+    // Число подходов/вес не менялись — строки exercise нет.
+    expect(
+      container.querySelector('[data-testid="revision-diff-row"][data-change-key="exercise:Жим лёжа"]'),
+    ).toBeNull();
+  });
+
+  it('удаление заметки и смена дня недели — field-строки; добавление целой недели не дублирует её поля', () => {
+    const saved = makeBB('rev-extra-remove', [makeBlock('b1', 'Жим лёжа', 2)]);
+    saved.bb!.weeks[0].sessions[0].dayOfWeek = 0;
+    saved.bb!.weeks[0].note = 'удалить';
+    saveUserProgram(saved, 'seed');
+
+    const live = clone(saved);
+    delete live.bb!.weeks[0].note;
+    live.bb!.weeks[0].sessions[0].dayOfWeek = 2;
+    const changes = diffPrograms(saved, live);
+    const byKey = new Map(changes.map((c) => [c.key, c]));
+    expect(byKey.get('content:week:1:note')).toMatchObject({ from: 'удалить', to: '—' });
+    expect(byKey.get('content:session:1:0:dow')).toMatchObject({ from: 'Пн', to: 'Ср' });
+
+    // Добавление новой недели не порождает content:week:2:* / content:block:2:* строк.
+    const twoWeeks = clone(saved);
+    twoWeeks.meta.weeks = 2;
+    twoWeeks.bb!.weeks.push({
+      week: 2,
+      phase: 'accumulation',
+      deload: false,
+      sessions: [{ id: 'w2-s1', name: 'День 1', focus: '', blocks: [makeBlock('w2-b1', 'Жим лёжа', 2)] }],
+    });
+    const changes2 = diffPrograms(saved, twoWeeks);
+    expect(changes2.some((c) => c.key.startsWith('content:week:2:'))).toBe(false);
+    expect(changes2.some((c) => c.key.startsWith('content:block:2:'))).toBe(false);
+    expect(changes2.some((c) => c.kind === 'weeks')).toBe(true);
+  });
+
   it('сохранённая совпадает с текущей → «Изменений нет»', () => {
     const program = makeBB('rev-same', [makeBlock('b1', 'Жим лёжа', 3)]);
     saveUserProgram(program, 'seed');
@@ -321,6 +391,28 @@ describe('diffPrograms — PL custom и Hybrid', () => {
     const changes = diffPrograms(a, b);
     const squat = changes.find((c) => c.kind === 'exercise' && c.label === 'Присед');
     expect(squat && 'weeks' in squat ? squat.weeks : undefined).toEqual([2]);
+  });
+
+  it('PL custom: заметка упражнения и название дня видны в diff (content:pl-*)', () => {
+    const a = createBlank('pl');
+    a.meta.id = 'pl-extras';
+    a.pl!.customWeeks![0].days[0].exercises = [
+      {
+        name: 'Присед',
+        lift: 'squat',
+        note: 'старая',
+        sets: [{ pct: 0.75, reps: 5, sets: 3, rir: 2 }],
+      },
+    ];
+    const b = clone(a);
+    b.pl!.customWeeks![0].days[0].exercises[0].note = 'новая';
+    b.pl!.customWeeks![0].days[0].name = 'День Б';
+
+    const changes = diffPrograms(a, b);
+    const note = changes.find((c) => c.key === 'content:pl-ex:1:0:0:note');
+    expect(note).toMatchObject({ kind: 'field', from: 'старая', to: 'новая' });
+    const day = changes.find((c) => c.key === 'content:pl-day:1:0:name');
+    expect(day).toMatchObject({ kind: 'field', to: 'День Б' });
   });
 
   it('Hybrid: считает подходы из hybrid.bbWeeks и число недель', () => {

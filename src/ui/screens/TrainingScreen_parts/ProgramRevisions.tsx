@@ -212,6 +212,168 @@ function summarySignature(summary: ExerciseSummary): string {
   return `${summary.sets}|${summary.reps.join(',')}|${summary.rir.join(',')}|${summary.weight.join(',')}|${signaturesKey(summary.signatures)}`;
 }
 
+/** Текстовые/флаговые изменения вне подходов (заметки, техника, разминка, фазы, день недели). */
+interface ExtraItem {
+  label: string;
+  value: string;
+}
+
+function extraText(value: unknown): string {
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return '';
+}
+
+function triBoolText(value: unknown): string {
+  return value === true ? 'да' : value === false ? 'нет' : '';
+}
+
+function uniqJoined(values: unknown[]): string {
+  const out: string[] = [];
+  for (const v of values) {
+    const text = extraText(v);
+    if (text && !out.includes(text)) out.push(text);
+  }
+  return out.join(', ');
+}
+
+function effectiveSetTechniquesText(st: { technique?: unknown; techniques?: unknown } | null | undefined): string {
+  if (!st || typeof st !== 'object') return '';
+  const list: string[] = [];
+  const add = (v: unknown) => {
+    const text = extraText(v);
+    if (text && text !== 'none' && !list.includes(text)) list.push(text);
+  };
+  add(st.technique);
+  if (Array.isArray(st.techniques)) for (const t of st.techniques) add(t);
+  return list.join('/');
+}
+
+/** Содержимое недель/сессий/блоков, не отражаемое числом подходов: заметки, техника, флаги, дни. */
+function collectUserWeekExtras(weeks: UserWeek[]): Map<string, ExtraItem> {
+  const out = new Map<string, ExtraItem>();
+  const put = (key: string, label: string, value: unknown) => {
+    const text = extraText(value);
+    if (text) out.set(key, { label, value: text });
+  };
+  const putRaw = (key: string, label: string, value: string) => {
+    if (value) out.set(key, { label, value });
+  };
+  weeks.forEach((week, wi) => {
+    const wn = weekNumberOrIndex(week, wi);
+    const weekLabel = `Неделя ${wn}`;
+    const w = week as unknown as Record<string, unknown>;
+    put(`week:${wn}:phase`, `${weekLabel} · фаза`, w.phase);
+    putRaw(`week:${wn}:deload`, `${weekLabel} · делод`, triBoolText(w.deload));
+    putRaw(`week:${wn}:deloadApplied`, `${weekLabel} · делод применён`, triBoolText(w.deloadApplied));
+    putRaw(`week:${wn}:taperApplied`, `${weekLabel} · тапер применён`, triBoolText(w.taperApplied));
+    put(`week:${wn}:note`, `${weekLabel} · заметка недели`, w.note);
+    for (const [si, session] of (week.sessions ?? []).entries()) {
+      const sName = session.name || `День ${si + 1}`;
+      const sLabel = `${weekLabel} · ${sName}`;
+      const s = session as unknown as Record<string, unknown>;
+      const sk = `session:${wn}:${si}`;
+      put(`${sk}:focus`, `${sLabel} · фокус дня`, s.focus);
+      put(`${sk}:note`, `${sLabel} · заметка сессии`, s.note);
+      put(`${sk}:warmup`, `${sLabel} · разминка`, s.warmup);
+      put(`${sk}:cooldown`, `${sLabel} · заминка`, s.cooldown);
+      putRaw(
+        `${sk}:min`,
+        `${sLabel} · длительность`,
+        typeof s.estimatedMin === 'number' && Number.isFinite(s.estimatedMin) ? `${s.estimatedMin} мин` : '',
+      );
+      put(`${sk}:phaseOverride`, `${sLabel} · фаза сессии`, s.phaseOverride);
+      put(`${sk}:character`, `${sLabel} · характер сессии`, s.character);
+      putRaw(
+        `${sk}:dow`,
+        `${sLabel} · день недели`,
+        typeof s.dayOfWeek === 'number' ? (DAY_SHORT[s.dayOfWeek] ?? String(s.dayOfWeek)) : '',
+      );
+      for (const [bi, block] of (session.blocks ?? []).entries()) {
+        const b = block as unknown as Record<string, unknown>;
+        const bName = block.exerciseName || `Блок ${bi + 1}`;
+        const bLabel = `${sLabel} · ${bName}`;
+        const bk = `block:${wn}:${si}:${bi}`;
+        put(`${bk}:muscle`, `${bLabel} · группа`, b.muscle);
+        put(`${bk}:technique`, `${bLabel} · техника`, b.technique);
+        put(`${bk}:note`, `${bLabel} · заметка`, b.note || b.comment);
+        put(`${bk}:tempoSpec`, `${bLabel} · темп`, b.tempoSpec);
+        putRaw(
+          `${bk}:superset`,
+          `${bLabel} · суперсет`,
+          typeof b.supersetWith === 'boolean' || typeof b.supersetWith === 'string'
+            ? b.supersetWith
+              ? 'да'
+              : 'нет'
+            : '',
+        );
+        putRaw(`${bk}:bodyweight`, `${bLabel} · свой вес`, triBoolText(b.isBodyweight));
+        putRaw(`${bk}:activator`, `${bLabel} · разминочный активатор`, triBoolText(b.warmupActivator));
+        const sets = Array.isArray(block.sets) ? (block.sets as unknown as Array<Record<string, unknown>>) : [];
+        putRaw(`${bk}:setTempo`, `${bLabel} · темп подходов`, uniqJoined(sets.map((st) => st?.tempo)));
+        putRaw(`${bk}:setRest`, `${bLabel} · отдых`, uniqJoined(sets.map((st) => st?.restSec)));
+        putRaw(
+          `${bk}:setTechnique`,
+          `${bLabel} · техники подходов`,
+          uniqJoined(sets.map((st) => effectiveSetTechniquesText(st as never))),
+        );
+        putRaw(
+          `${bk}:setKind`,
+          `${bLabel} · тип подходов`,
+          uniqJoined(sets.filter((st) => st?.setKind && st.setKind !== 'normal').map((st) => st?.setKind)),
+        );
+        putRaw(`${bk}:hold`, `${bLabel} · холд`, uniqJoined(sets.map((st) => st?.holdSeconds)));
+      }
+    }
+  });
+  return out;
+}
+
+/** Содержимое custom-PL: фазы/делод, дни, заметки упражнений. */
+function collectPlWeekExtras(weeks: PLWeek[]): Map<string, ExtraItem> {
+  const out = new Map<string, ExtraItem>();
+  const put = (key: string, label: string, value: unknown) => {
+    const text = extraText(value);
+    if (text) out.set(key, { label, value: text });
+  };
+  const putRaw = (key: string, label: string, value: string) => {
+    if (value) out.set(key, { label, value });
+  };
+  weeks.forEach((week, wi) => {
+    const wn = weekNumberOrIndex(week, wi);
+    const weekLabel = `Неделя ${wn}`;
+    put(`pl-week:${wn}:phase`, `${weekLabel} · фаза`, week.phase);
+    putRaw(`pl-week:${wn}:deload`, `${weekLabel} · делод`, triBoolText(week.deload));
+    putRaw(`pl-week:${wn}:deloadApplied`, `${weekLabel} · делод применён`, triBoolText(week.deloadApplied));
+    for (const [di, day] of (week.days ?? []).entries()) {
+      const dLabel = `${weekLabel} · ${day.name || `День ${di + 1}`}`;
+      const dk = `pl-day:${wn}:${di}`;
+      put(`${dk}:name`, `${weekLabel} · день ${di + 1} · название`, day.name);
+      putRaw(
+        `${dk}:dow`,
+        `${dLabel} · день недели`,
+        typeof day.dayOfWeek === 'number' ? (DAY_SHORT[day.dayOfWeek] ?? String(day.dayOfWeek)) : '',
+      );
+      for (const [ei, exercise] of (day.exercises ?? []).entries()) {
+        const ex = exercise as unknown as Record<string, unknown>;
+        const eLabel = `${dLabel} · ${exercise.name || String(ex.lift || `Упражнение ${ei + 1}`)}`;
+        put(`pl-ex:${wn}:${di}:${ei}:note`, `${eLabel} · заметка`, ex.note);
+      }
+    }
+  });
+  return out;
+}
+
+/** Ключ extras → номер недели (для подавления шума при добавлении/удалении целой недели). */
+function extraWeekOfKey(key: string): number | null {
+  const m = /^(?:week|session|block|pl-week|pl-day|pl-ex):(\d+):/.exec(key);
+  return m ? Number(m[1]) : null;
+}
+
+function collectWeekNumbers(weeks: Array<{ week?: unknown }>): Set<number> {
+  return new Set(weeks.map((week, index) => weekNumberOrIndex(week, index)));
+}
+
 function weekNumberOrIndex(week: { week?: unknown }, index: number): number {
   const n = Number(week?.week);
   return Number.isFinite(n) && n > 0 ? n : index + 1;
@@ -290,6 +452,10 @@ interface ProgramSummary {
   exercises: Map<string, ExerciseSummary>;
   /** Упражнение → (номер недели → сигнатура за эту неделю) — для деталей «в каких неделях». */
   weekExercises: Map<string, Map<number, string>>;
+  /** Заметки/техника/флаги вне подходов — чтобы diff видел правки текста и настроек. */
+  extras: Map<string, ExtraItem>;
+  /** Номера недель программы (для фильтра extras при добавлении/удалении недели). */
+  weekNumbers: Set<number>;
   fields: Map<string, SummaryField>;
 }
 
@@ -326,6 +492,8 @@ function summarizeProgram(program: UserProgram): ProgramSummary {
   let daysUnit = 'дн';
   let exercises = new Map<string, ExerciseSummary>();
   let weekExercises = new Map<string, Map<number, string>>();
+  let extras = new Map<string, ExtraItem>();
+  let weekNumbers = new Set<number>();
 
   if (kind === 'hybrid' && program.hybrid) {
     const hybrid = program.hybrid;
@@ -336,6 +504,8 @@ function summarizeProgram(program: UserProgram): ProgramSummary {
     days = bbWeeks.length > 0 ? summary.days : null;
     exercises = summary.exercises;
     weekExercises = collectUserWeekExerciseSignatures(bbWeeks);
+    extras = collectUserWeekExtras(bbWeeks);
+    weekNumbers = collectWeekNumbers(bbWeeks);
     addField('hybrid.cycle', 'ПЛ-цикл (сила)', hybrid.plRef?.sourceCycleId || '—');
     addField('hybrid.workMax', 'Рабочие максимумы', formatWorkMax(hybrid.workMax));
     addField('hybrid.level', 'Уровень (hybrid)', hybrid.level);
@@ -349,6 +519,8 @@ function summarizeProgram(program: UserProgram): ProgramSummary {
       days = summary.days;
       exercises = summary.exercises;
       weekExercises = collectPlWeekExerciseSignatures(customWeeks);
+      extras = collectPlWeekExtras(customWeeks);
+      weekNumbers = collectWeekNumbers(customWeeks);
     } else {
       const metaWeeks = Number(meta?.weeks);
       const metaDays = Number(meta?.daysPerWeek);
@@ -371,6 +543,8 @@ function summarizeProgram(program: UserProgram): ProgramSummary {
     days = summary.days;
     exercises = summary.exercises;
     weekExercises = collectUserWeekExerciseSignatures(bodyWeeks);
+    extras = collectUserWeekExtras(bodyWeeks);
+    weekNumbers = collectWeekNumbers(bodyWeeks);
     addField('meta.notes', 'Заметки', meta?.notes);
   } else {
     const metaWeeks = Number(meta?.weeks);
@@ -382,7 +556,20 @@ function summarizeProgram(program: UserProgram): ProgramSummary {
     addField('meta.notes', 'Заметки', meta?.notes);
   }
 
-  return { kind, weeks, days, weeksLabel, daysLabel, weeksUnit, daysUnit, exercises, weekExercises, fields };
+  return {
+    kind,
+    weeks,
+    days,
+    weeksLabel,
+    daysLabel,
+    weeksUnit,
+    daysUnit,
+    exercises,
+    weekExercises,
+    extras,
+    weekNumbers,
+    fields,
+  };
 }
 
 function formatExerciseAttr(values: string[] | undefined): string {
@@ -517,6 +704,26 @@ export function diffPrograms(saved: UserProgram, current: UserProgram): ProgramR
     changes.push({
       kind: 'field',
       key,
+      label: after?.label ?? before?.label ?? key,
+      from,
+      to,
+    });
+  }
+
+  // Текстовые/флаговые правки вне подходов: заметки, техника, разминка/заминка, фазы, дни.
+  const extraKeys = new Set<string>([...prev.extras.keys(), ...next.extras.keys()]);
+  for (const key of Array.from(extraKeys).sort()) {
+    const weekNr = extraWeekOfKey(key);
+    // Целиком добавленная/удалённая неделя уже отражена в changes.weeks — не дублируем её поля.
+    if (weekNr != null && (!prev.weekNumbers.has(weekNr) || !next.weekNumbers.has(weekNr))) continue;
+    const before = prev.extras.get(key);
+    const after = next.extras.get(key);
+    const from = before?.value ?? '—';
+    const to = after?.value ?? '—';
+    if (from === to) continue;
+    changes.push({
+      kind: 'field',
+      key: `content:${key}`,
       label: after?.label ?? before?.label ?? key,
       from,
       to,

@@ -162,7 +162,9 @@ import {
   muscleAwareSets,
   makeSetsFromTemplate,
   suggestExercisesForGroup,
+  analyzeManualVolume,
 } from '../../../engines/manual-constructor';
+import { getVolumeLandmarks, MUSCLE_LABEL_RU } from '../../../engines/volume-landmarks.engine';
 import { GROUP_RU } from './program-types';
 import { SPLIT_PATTERNS } from '../../../engines/bb/bb-split-patterns';
 import {
@@ -768,6 +770,65 @@ function printLmsCycleDays(dayList: PLScheduledDay[]): string[] {
   return out;
 }
 
+/** ББ-параметры печатной шапки: только заданные значения (без выдумок). */
+const PRINTED_LOAD_LABEL_RU: Record<string, string> = {
+  double_progression: 'Double progression',
+  linear: 'Linear',
+  wave: 'Wave',
+  rpe_based: 'RPE-based',
+};
+const PRINTED_VOLUME_LABEL_RU: Record<string, string> = { mev: 'MEV', mav: 'MAV', mrv: 'MRV' };
+
+function printedMetaParams(program: UserProgram): string[] {
+  const m = program.meta;
+  const parts: string[] = [];
+  const split = typeof m.splitPattern === 'string' ? m.splitPattern.trim() : '';
+  if (split) {
+    parts.push(`Сплит: ${SPLIT_PATTERNS.find((p) => p.id === split)?.name ?? split}`);
+  }
+  const focus = typeof m.trainingFocus === 'string' ? m.trainingFocus.trim() : '';
+  if (focus) parts.push(`Фокус: ${bbFocusLabelRu(focus)}`);
+  const load = typeof m.loadStrategy === 'string' ? m.loadStrategy.trim() : '';
+  if (load) parts.push(`Прогрессия: ${PRINTED_LOAD_LABEL_RU[load] ?? load}`);
+  const volume = typeof m.volumeGoal === 'string' ? m.volumeGoal.trim() : '';
+  if (volume) parts.push(`Объём: ${PRINTED_VOLUME_LABEL_RU[volume] ?? volume}`);
+  const intensity = typeof m.intensityTechnique === 'string' ? m.intensityTechnique.trim() : '';
+  if (intensity) parts.push(`Интенсивность: ${bbIntensityLabelRu(intensity)}`);
+  const focusGroup = typeof m.focusGroup === 'string' ? m.focusGroup.trim() : '';
+  if (focusGroup) parts.push(`Специализация: ${focusGroupLabelRu(focusGroup)}`);
+  if (m.specializationMode === true) parts.push('Режим специализации');
+  return parts;
+}
+
+/** Бейджи сессии для печати: phaseOverride/character — только заданные. */
+function printedSessionBadges(s: { phaseOverride?: unknown; character?: unknown }): string {
+  const parts: string[] = [];
+  if (typeof s.phaseOverride === 'string' && s.phaseOverride.trim()) parts.push(`фаза: ${s.phaseOverride.trim()}`);
+  if (typeof s.character === 'string' && s.character.trim()) parts.push(s.character.trim());
+  return parts.join(' · ');
+}
+
+/** Сводка объёма для PDF (паритет с HTML/XLSX): пик effective vs MEV/MAV/MRV. */
+function printedVolumeSummaryHtml(program: UserProgram): string {
+  try {
+    const level = program.meta.level || 'intermediate';
+    const ana = analyzeManualVolume(program, level);
+    const muscles = Object.keys(ana.peakEffective).sort();
+    if (muscles.length === 0) return '';
+    const rows = muscles
+      .map((muscle) => {
+        const lm = getVolumeLandmarks(level, muscle);
+        const peak = Math.round(ana.peakEffective[muscle] || 0);
+        const status = lm ? (peak > lm.mrv ? '🔴' : peak >= lm.mav ? '🟡' : peak >= lm.mev ? '🟢' : '🔵') : '';
+        return `<tr><td>${escapeHtml(MUSCLE_LABEL_RU[muscle] ?? muscle)}</td><td>${peak}</td><td>${lm ? `${lm.mev}/${lm.mav}/${lm.mrv}` : '-'}</td><td>${status}</td></tr>`;
+      })
+      .join('');
+    return `<h2>Сводка объёма (effective, пик/нед)</h2><table><thead><tr><th>Мышца</th><th>Пик</th><th>MEV/MAV/MRV</th><th>Статус</th></tr></thead><tbody>${rows}</tbody></table>`;
+  } catch {
+    return '';
+  }
+}
+
 export function buildPrintedProgramHtml(program: UserProgram): string {
   const safeTitle = escapeHtml(program.meta.title);
   const html: string[] = [];
@@ -787,12 +848,18 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
   html.push(
     `<div class="meta">Цель: ${escapeHtml(goalLabelOf(program.meta.goal))} · Уровень: ${escapeHtml(LEVEL_OPTS.find((l) => l.id === program.meta.level)?.label ?? program.meta.level)} · ${program.meta.daysPerWeek} дн/нед × ${program.meta.weeks} нед</div>`,
   );
+  const metaParams = printedMetaParams(program);
+  if (metaParams.length > 0) {
+    html.push(`<div class="meta">${escapeHtml(metaParams.join(' · '))}</div>`);
+  }
   // F2.5: тренерские заметки в PDF
   if (program.meta.notes) {
     html.push(
       `<div style="white-space:pre-wrap;background:#f5f5f5;padding:10px;border-left:3px solid #60a5fa;margin:10px 0;font-size:11px;color:#333;">📝 <b>Заметки тренера:</b><br>${escapeHtml(program.meta.notes)}</div>`,
     );
   }
+  const volumeSummary = printedVolumeSummaryHtml(program);
+  if (volumeSummary) html.push(volumeSummary);
   const weekBodyWeeks = program.bb?.weeks ?? program.arm?.weeks ?? program.combat?.weeks;
   if (weekBodyWeeks) {
     for (const w of weekBodyWeeks) {
@@ -804,8 +871,9 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
           `<p style="margin:2px 0 8px;padding:6px 10px;background:#f0fdf4;border-left:3px solid #00e68a;font-size:11px;color:#166534;white-space:pre-wrap">🗓 Неделя: ${escapeHtml(w.note)}</p>`,
         );
       for (const s of w.sessions) {
+        const sessionBadges = printedSessionBadges(s);
         html.push(
-          `<table><thead><tr><th colspan="9">${escapeHtml(s.name || 'День')} ${s.focus ? '· ' + escapeHtml(s.focus) : ''}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Сет</th><th>Повт</th><th>RIR</th><th>Вес</th><th>Темп</th><th>Суперсет</th><th>Заметка/техника</th></tr></thead><tbody>`,
+          `<table><thead><tr><th colspan="9">${escapeHtml(s.name || 'День')} ${s.focus ? '· ' + escapeHtml(s.focus) : ''}${sessionBadges ? ' · ' + escapeHtml(sessionBadges) : ''}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Сет</th><th>Повт</th><th>RIR</th><th>Вес</th><th>Темп</th><th>Суперсет</th><th>Заметка/техника</th></tr></thead><tbody>`,
         );
         for (const b of s.blocks) {
           if (!b.exerciseName) continue;
@@ -896,8 +964,9 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
           `<p style="margin:2px 0 8px;padding:6px 10px;background:#eff6ff;border-left:3px solid #3b82f6;font-size:11px;color:#1e40af;white-space:pre-wrap">🗓 Неделя: ${escapeHtml(w.note)}</p>`,
         );
       for (const s of w.sessions ?? []) {
+        const sessionBadges = printedSessionBadges(s);
         html.push(
-          `<table><thead><tr><th colspan="9">${escapeHtml(s.name || 'День')} ${s.focus ? '· ' + escapeHtml(s.focus) : ''}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Сет</th><th>Повт</th><th>RIR</th><th>Вес</th><th>Темп</th><th>Суперсет</th><th>Заметка/техника</th></tr></thead><tbody>`,
+          `<table><thead><tr><th colspan="9">${escapeHtml(s.name || 'День')} ${s.focus ? '· ' + escapeHtml(s.focus) : ''}${sessionBadges ? ' · ' + escapeHtml(sessionBadges) : ''}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Сет</th><th>Повт</th><th>RIR</th><th>Вес</th><th>Темп</th><th>Суперсет</th><th>Заметка/техника</th></tr></thead><tbody>`,
         );
         for (const b of s.blocks ?? []) {
           if (!b.exerciseName) continue;

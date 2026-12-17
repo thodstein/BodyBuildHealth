@@ -12,7 +12,9 @@ import { lmsCycleToSchedule, expandCycleWeeks } from '../lms/lms-to-pl';
 import type { SRCycleTemplate } from '../../data/lms-cycles/lms-types';
 import { hybridPlDowBySession, hybridPlEmbeddedInBbWeeks } from './hybrid-export.shared';
 import { analyzeManualVolume } from './manual-volume.engine';
-import { getVolumeLandmarks } from '../volume-landmarks.engine';
+import { getVolumeLandmarks, MUSCLE_LABEL_RU } from '../volume-landmarks.engine';
+import { INTENSITY_TECHNIQUES, type IntensityTechnique } from '../bb/bb-autocoach.engine';
+import { SPLIT_PATTERNS } from '../bb/bb-split-patterns';
 import { isNativeApp } from '../../core/app-platform';
 import { saveBlobApk, saveTextFileApk, type ApkShareOutcome } from '../../core/apk-share';
 import * as XLSX from 'xlsx';
@@ -50,6 +52,54 @@ function blockNote(block: { note?: unknown; comment?: unknown } | null | undefin
   if (typeof block?.note === 'string' && block.note.trim().length > 0) return block.note;
   if (typeof block?.comment === 'string' && block.comment.trim().length > 0) return block.comment;
   return '';
+}
+
+/** Комментарий блока для HTML-таблицы: техника (b.technique) + заметка (note || comment). */
+function blockPrintComment(
+  block: { technique?: unknown; note?: unknown; comment?: unknown } | null | undefined,
+): string {
+  const parts: string[] = [];
+  if (typeof block?.technique === 'string' && block.technique.trim()) parts.push(`Техника: ${block.technique.trim()}`);
+  const note = blockNote(block).trim();
+  if (note) parts.push(note);
+  return parts.join(' · ');
+}
+
+const PRINT_FOCUS_LABEL_RU: Record<string, string> = {
+  strength: 'Сила',
+  hypertrophy: 'Масса',
+  endurance: 'Выносливость',
+};
+const PRINT_LOAD_LABEL_RU: Record<string, string> = {
+  double_progression: 'Double progression',
+  linear: 'Linear',
+  wave: 'Wave',
+  rpe_based: 'RPE-based',
+};
+const PRINT_VOLUME_LABEL_RU: Record<string, string> = { mev: 'MEV', mav: 'MAV', mrv: 'MRV' };
+
+/** ББ-параметры программы для печатной шапки (пустые значения не печатаются). */
+function printMetaParams(program: UserProgram): string[] {
+  const m = program.meta;
+  const parts: string[] = [];
+  const split = typeof m.splitPattern === 'string' ? m.splitPattern.trim() : '';
+  if (split) parts.push(`сплит ${SPLIT_PATTERNS.find((p) => p.id === split)?.name ?? split}`);
+  const focus = typeof m.trainingFocus === 'string' ? m.trainingFocus.trim() : '';
+  if (focus) parts.push(`фокус ${PRINT_FOCUS_LABEL_RU[focus] ?? focus}`);
+  const load = typeof m.loadStrategy === 'string' ? m.loadStrategy.trim() : '';
+  if (load) parts.push(`прогрессия ${PRINT_LOAD_LABEL_RU[load] ?? load}`);
+  const vol = typeof m.volumeGoal === 'string' ? m.volumeGoal.trim() : '';
+  if (vol) parts.push(`объём ${PRINT_VOLUME_LABEL_RU[vol] ?? vol}`);
+  const technique = typeof m.intensityTechnique === 'string' ? m.intensityTechnique.trim() : '';
+  if (technique) {
+    const label =
+      technique in INTENSITY_TECHNIQUES ? INTENSITY_TECHNIQUES[technique as IntensityTechnique].label : technique;
+    parts.push(`интенсивность ${label}`);
+  }
+  const focusGroup = typeof m.focusGroup === 'string' ? m.focusGroup.trim() : '';
+  if (focusGroup) parts.push(`специализация ${MUSCLE_LABEL_RU[focusGroup] ?? focusGroup}`);
+  if (m.specializationMode === true) parts.push('режим специализации');
+  return parts;
 }
 
 /** Эффективный список техник сета: `technique` + `techniques[]`, без дублей и 'none'. */
@@ -625,7 +675,7 @@ export function buildProgramPrintHtmlFile(program: UserProgram, level?: string, 
         const lm = getVolumeLandmarks(lvl, m);
         const peak = Math.round(ana.peakEffective[m] || 0);
         const status = lm ? (peak > lm.mrv ? '🔴' : peak >= lm.mav ? '🟡' : peak >= lm.mev ? '🟢' : '🔵') : '';
-        return `<tr><td>${escHtml(m)}</td><td>${peak}</td><td>${lm ? `${lm.mev}/${lm.mav}/${lm.mrv}` : '-'}</td><td>${status}</td></tr>`;
+        return `<tr><td>${escHtml(MUSCLE_LABEL_RU[m] ?? m)}</td><td>${peak}</td><td>${lm ? `${lm.mev}/${lm.mav}/${lm.mrv}` : '-'}</td><td>${status}</td></tr>`;
       })
       .join('');
   } catch {
@@ -668,10 +718,13 @@ export function buildProgramPrintHtmlFile(program: UserProgram, level?: string, 
                 })
                 .join(' | ');
               const sup = b.supersetWith ? ' ⊕' : '';
-              return `<tr><td>${escHtml(b.exerciseName)}${sup}</td><td>${escHtml(b.muscle)}</td><td>${b.sets.length}</td><td>${escHtml(setsStr)}</td><td>${escHtml(blockNote(b))}</td></tr>`;
+              return `<tr><td>${escHtml(b.exerciseName)}${sup}</td><td>${escHtml(b.muscle)}</td><td>${b.sets.length}</td><td>${escHtml(setsStr)}</td><td>${escHtml(blockPrintComment(b))}</td></tr>`;
             })
             .join('');
-          return `<h4>${escHtml(s.name)} ${s.focus ? `<span style="color:#6b7280">(${escHtml(s.focus)})</span>` : ''} ${(s as any).character ? `<span style="font-size:11px;background:#f3f4f6;padding:2px 6px;border-radius:4px">${escHtml(String((s as any).character))}</span>` : ''}</h4>
+          const phaseBadge = (s as any).phaseOverride
+            ? ` <span style="font-size:11px;background:#eef2ff;padding:2px 6px;border-radius:4px">фаза: ${escHtml(String((s as any).phaseOverride))}</span>`
+            : '';
+          return `<h4>${escHtml(s.name)} ${s.focus ? `<span style="color:#6b7280">(${escHtml(s.focus)})</span>` : ''} ${(s as any).character ? `<span style="font-size:11px;background:#f3f4f6;padding:2px 6px;border-radius:4px">${escHtml(String((s as any).character))}</span>` : ''}${phaseBadge}</h4>
       <table border="1" cellpadding="4" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:#f9fafb"><th>Упражнение</th><th>Группа</th><th>Сеты</th><th>Схема</th><th>Комментарий</th></tr></thead><tbody>${blocksHtml || '<tr><td colspan="5">—</td></tr>'}</tbody></table>`;
         })
         .join('');
@@ -710,6 +763,7 @@ export function buildProgramPrintHtmlFile(program: UserProgram, level?: string, 
     typeof program.meta.notes === 'string' && program.meta.notes.trim()
       ? `<div class="meta" style="white-space:pre-wrap"><strong>Заметки:</strong> ${escHtml(program.meta.notes)}</div>`
       : '';
+  const metaParams = printMetaParams(program);
 
   return `<!doctype html><html><head><meta charset="utf-8"><title>${title} — печать</title><style>
     body{font-family:Inter,system-ui,Arial,sans-serif;max-width:900px;margin:0 auto;padding:16px;color:#111}
@@ -720,6 +774,7 @@ export function buildProgramPrintHtmlFile(program: UserProgram, level?: string, 
     </style></head><body>
     <h1>${title}</h1>
     <div class="meta">${escHtml(program.meta.goal)} · ${escHtml(program.meta.level)} · ${program.meta.daysPerWeek}д/нед · ${program.meta.weeks}нед · ${escHtml(program.meta.direction)} ${program.meta.cycleLength ? `· cycle ${program.meta.cycleLength}д` : ''} ${specializationList.length ? `· спец ${escHtml(specializationList.join(','))}` : ''}</div>
+    ${metaParams.length ? `<div class="meta">${escHtml(metaParams.join(' · '))}</div>` : ''}
     ${metaNotes}
     ${volRows ? `<h3>Сводка объёма (effective, пик/нед)</h3><table border="1" cellpadding="4" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:#f9fafb"><th>Мышца</th><th>Пик</th><th>MEV/MAV/MRV</th><th></th></tr></thead><tbody>${volRows}</tbody></table>` : ''}
     ${weeksHtml || fallbackPl || '<p>Нет недель</p>'}
