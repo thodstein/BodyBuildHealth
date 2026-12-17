@@ -754,6 +754,8 @@ export const ProfileDiariesTab: React.FC<{
   const [undoQueue, setUndoQueue] = useState<UndoAction[]>([]);
   /** Двухшаговое подтверждение сброса дневников (без нативного confirm). */
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const resetConfirmDialogRef = useRef<HTMLDivElement | null>(null);
+  const resetTriggerRef = useRef<HTMLButtonElement | null>(null);
   /** Авто-снятие подтверждения сброса через 5 с: случайный первый клик не «заряжает» сброс навсегда. */
   const RESET_CONFIRM_DISARM_MS = 5000;
   const resetDisarmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -784,6 +786,16 @@ export const ProfileDiariesTab: React.FC<{
     },
     [],
   );
+  // Подтверждение сброса — alertdialog: переводим фокус в него при открытии и
+  // возвращаем на кнопку «Сбросить всё» при отмене/подтверждении/авто-снятии.
+  useEffect(() => {
+    if (!resetConfirmOpen) return;
+    resetConfirmDialogRef.current?.focus();
+    return () => {
+      const trigger = resetTriggerRef.current;
+      if (trigger && trigger.isConnected) trigger.focus();
+    };
+  }, [resetConfirmOpen]);
   /** Подтверждение импорта: файл провалидирован, ждём явного выбора merge/replace. */
   const [pendingImport, setPendingImport] = useState<{
     fileName: string;
@@ -2682,6 +2694,7 @@ export const ProfileDiariesTab: React.FC<{
                 📥 Импорт
               </button>
               <button
+                ref={resetTriggerRef}
                 type="button"
                 onClick={async () => {
                   if (!resetConfirmOpen) {
@@ -2935,10 +2948,12 @@ export const ProfileDiariesTab: React.FC<{
             </div>
             {resetConfirmOpen && (
               <div
+                ref={resetConfirmDialogRef}
                 role="alertdialog"
                 aria-modal="false"
                 aria-label="Подтверждение сброса дневников"
                 aria-describedby="pf-reset-confirm-desc"
+                tabIndex={-1}
                 style={{
                   marginTop: 10,
                   padding: 12,
@@ -2950,7 +2965,7 @@ export const ProfileDiariesTab: React.FC<{
                   lineHeight: 1.5,
                 }}
               >
-                <span id="pf-reset-confirm-desc">
+                <span id="pf-reset-confirm-desc" role="alert" aria-live="assertive">
                   Удалить ВСЕ записи ВСЕХ встроенных дневников? Сразу после сброса доступна отмена (undo). Подтверждение
                   автоматически отменится через 5 секунд.
                 </span>

@@ -713,6 +713,19 @@ describe('WeightDiary — архив: поиск, честный счётчик 
     expect(reopened.querySelectorAll('tbody tr')).toHaveLength(50);
   });
 
+  it('пустой архив показывает честное пустое состояние, а не пустоту', async () => {
+    render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    openArchive();
+    const empty = document.querySelector('[data-archive="empty"]') as HTMLElement | null;
+    expect(empty).not.toBeNull();
+    expect(empty?.textContent).toContain('Архив пуст');
+    expect(empty?.textContent).toContain('старше 365 дней');
+    expect(screen.queryByLabelText('Поиск по архиву веса')).toBeNull();
+  });
+
   it('поиск фильтрует по дате и заметке, сбрасывает страницу и показывает пустой результат', async () => {
     const entries = seedArchive();
     render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);

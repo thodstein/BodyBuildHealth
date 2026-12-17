@@ -1677,6 +1677,17 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
           </details>
         )}
 
+        {showArchive && archiveRows.length === 0 && (
+          <div
+            data-archive="empty"
+            role="status"
+            aria-live="polite"
+            style={{ ...card, color: c.text3, fontSize: 12.5, lineHeight: 1.45 }}
+          >
+            Архив пуст — записи старше 365 дней появятся здесь
+          </div>
+        )}
+
         {/* ── Инструменты: диапазон · поиск · цель · единицы ── */}
         <section style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '14px 0 2px' }}>
           <div style={segWrap} role="group" aria-label="Диапазон">

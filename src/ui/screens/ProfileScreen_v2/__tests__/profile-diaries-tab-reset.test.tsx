@@ -327,25 +327,67 @@ describe('ProfileDiariesTab — подтверждение сброса: ARIA и
     }
   });
 
+  it('фокус переходит в alertdialog, предупреждение в live-region; отмена и авто-снятие возвращают фокус на кнопку сброса', () => {
+    vi.useFakeTimers();
+    try {
+      render(<ProfileDiariesTab />);
+      fireEvent.click(screen.getByText('Данные'));
+      const trigger = screen.getByRole('button', { name: /Сбросить всё/ });
+      fireEvent.click(trigger);
+
+      const dialog = screen.getByRole('alertdialog', { name: 'Подтверждение сброса дневников' });
+      expect(document.activeElement).toBe(dialog);
+      const warning = dialog.querySelector('[role="alert"][aria-live="assertive"]') as HTMLElement | null;
+      expect(warning).not.toBeNull();
+      expect(warning?.textContent).toMatch(/Удалить ВСЕ записи/);
+
+      // Отмена снимает подтверждение и возвращает фокус на кнопку сброса.
+      fireEvent.click(screen.getByRole('button', { name: 'Отмена сброса' }));
+      expect(screen.queryByRole('alertdialog', { name: 'Подтверждение сброса дневников' })).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: /Сбросить всё/ }));
+
+      // Авто-снятие через 5 секунд тоже возвращает фокус на триггер.
+      fireEvent.click(screen.getByRole('button', { name: /Сбросить всё/ }));
+      expect(document.activeElement).toBe(screen.getByRole('alertdialog', { name: 'Подтверждение сброса дневников' }));
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.queryByRole('alertdialog', { name: 'Подтверждение сброса дневников' })).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: /Сбросить всё/ }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('таймер авто-снятия очищается при отмене и размонтировании', () => {
     vi.useFakeTimers();
+    /** jsdom планирует свой selectionchange-таймер при focus() — сбрасываем его, чтобы считать только таймеры компонента. */
+    const flushFocusArtifact = () => {
+      act(() => {
+        vi.advanceTimersByTime(0);
+      });
+    };
     try {
       const { unmount } = render(<ProfileDiariesTab />);
       fireEvent.click(screen.getByText('Данные'));
       const baseline = vi.getTimerCount();
       fireEvent.click(screen.getByRole('button', { name: /Сбросить всё/ }));
+      flushFocusArtifact();
       expect(screen.getByRole('alertdialog', { name: 'Подтверждение сброса дневников' })).toBeTruthy();
       expect(vi.getTimerCount()).toBeGreaterThan(baseline);
 
       fireEvent.click(screen.getByRole('button', { name: 'Отмена сброса' }));
+      flushFocusArtifact();
       expect(screen.queryByRole('alertdialog', { name: 'Подтверждение сброса дневников' })).toBeNull();
       expect(vi.getTimerCount()).toBe(baseline);
 
       // Повторно раскрываем подтверждение и размонтируем — таймер обязан очиститься.
       fireEvent.click(screen.getByRole('button', { name: /Сбросить всё/ }));
+      flushFocusArtifact();
       expect(screen.getByRole('alertdialog', { name: 'Подтверждение сброса дневников' })).toBeTruthy();
       expect(vi.getTimerCount()).toBeGreaterThan(baseline);
       unmount();
+      flushFocusArtifact();
       expect(vi.getTimerCount()).toBe(baseline);
 
       act(() => {
@@ -364,8 +406,14 @@ describe('ProfileDiariesTab — подтверждение сброса: ARIA и
       fireEvent.click(screen.getByText('Данные'));
       const baseline = vi.getTimerCount();
       fireEvent.click(screen.getByRole('button', { name: /Сбросить всё/ }));
+      act(() => {
+        vi.advanceTimersByTime(0);
+      });
       expect(vi.getTimerCount()).toBeGreaterThan(baseline);
       fireEvent.click(screen.getByRole('button', { name: /Подтвердить сброс/ }));
+      act(() => {
+        vi.advanceTimersByTime(0);
+      });
       expect(screen.queryByRole('alertdialog', { name: 'Подтверждение сброса дневников' })).toBeNull();
       expect(vi.getTimerCount()).toBe(baseline);
     } finally {

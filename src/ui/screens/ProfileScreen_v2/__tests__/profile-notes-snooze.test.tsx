@@ -37,12 +37,32 @@ import {
   trashCoachNote,
   writeCoachNotes,
 } from '../../../../engines/coach/coach-notes.engine';
-import { NOTIFY_SNOOZE_KEY, noteSnoozeKey, readNotifySnooze, setNotifySnooze } from '../../../../core/notifications';
+import {
+  NOTIFY_SNOOZE_KEY,
+  noteSnoozeKey,
+  readNotifySnooze,
+  saveFeatureNotifyPrefs,
+  setNotifySnooze,
+} from '../../../../core/notifications';
+import { getDefaultSettings } from '../../../../core/types';
 import { localIsoDate } from '../../../../core/local-date';
+
+function setMasterNotifications(on: boolean): void {
+  const settings = getDefaultSettings();
+  settings.system.notificationsEnabled = on;
+  localStorage.setItem('he_profile_v2', JSON.stringify({ name: 'Тест', id: 't1', role: 'user', settings }));
+}
+
+/** Snooze пишется только при включённом мастере и включённых напоминаниях заметок. */
+function enableNotesNotifications(): void {
+  setMasterNotifications(true);
+  saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false });
+}
 
 /** Срок «сегодня»: snooze предлагается только для сегодняшних/просроченных заметок. */
 let seededDue = '';
 const seed = (): void => {
+  enableNotesNotifications();
   const today = localIsoDate();
   seededDue = today;
   let s = emptyCoachNotes();
@@ -223,6 +243,90 @@ describe('выбор snooze', () => {
     expect(readNotifySnooze(localStorage)).toEqual({
       [noteSnoozeKey('n1', seededDue)]: new Date(2026, 11, 16, 9, 0, 0, 0).getTime(),
     });
+  });
+
+  it('тихие часы 22:00–08:00: в 23:30 «+1 час» показывает 08:00 следующего дня, а не 00:30', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 23, 30, 0));
+    seed();
+    saveFeatureNotifyPrefs({
+      version: 1,
+      notes: true,
+      tasks: false,
+      noteTime: '09:00',
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    });
+    const { container } = render(<ProfileNotesTab />);
+    openSnooze(container);
+    fireEvent.click(container.querySelector('[data-notes="snooze-1h"]') as HTMLElement);
+
+    const key = noteSnoozeKey('n1', localIsoDate());
+    expect(readNotifySnooze(localStorage)).toEqual({ [key]: new Date(2026, 11, 16, 0, 30, 0, 0).getTime() });
+    const notice = container.querySelector('[data-notes="notice"]')?.textContent || '';
+    expect(notice).toContain('08:00');
+    expect(notice).toContain('16.12');
+    expect(notice).not.toContain('00:30');
+    expect(notify.queue).toHaveBeenCalledTimes(1);
+  });
+
+  it('сырой срок в будущем внутри тихих часов (07:00) считается от 08:00: «+1 час» → 09:00', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 6, 0, 0));
+    seed();
+    saveFeatureNotifyPrefs({
+      version: 1,
+      notes: true,
+      tasks: false,
+      noteTime: '07:00',
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    });
+    const { container } = render(<ProfileNotesTab />);
+    openSnooze(container);
+    fireEvent.click(container.querySelector('[data-notes="snooze-1h"]') as HTMLElement);
+
+    const key = noteSnoozeKey('n1', localIsoDate());
+    expect(readNotifySnooze(localStorage)).toEqual({ [key]: new Date(2026, 11, 15, 9, 0, 0, 0).getTime() });
+    expect(container.querySelector('[data-notes="notice"]')?.textContent).toContain('до 09:00');
+  });
+
+  it('мастер уведомлений выключен: snooze не пишет карту, честный notice, без синка', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    setMasterNotifications(false);
+    saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false });
+    const { container } = render(<ProfileNotesTab />);
+    const trigger = openSnooze(container);
+    fireEvent.click(container.querySelector('[data-notes="snooze-1h"]') as HTMLElement);
+
+    expect(localStorage.getItem(NOTIFY_SNOOZE_KEY)).toBeNull();
+    expect(readNotifySnooze(localStorage)).toEqual({});
+    expect(container.querySelector('[data-notes="notice"]')?.textContent).toContain('Напоминания заметок выключены');
+    expect(notify.queue).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-notes="snooze-menu"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('напоминания заметок выключены (notes=false): snooze не пишет карту и честно сообщает', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    setMasterNotifications(true);
+    saveFeatureNotifyPrefs({ version: 1, notes: false, tasks: false });
+    const { container } = render(<ProfileNotesTab />);
+    const trigger = openSnooze(container);
+    fireEvent.click(container.querySelector('[data-notes="snooze-1h"]') as HTMLElement);
+
+    expect(localStorage.getItem(NOTIFY_SNOOZE_KEY)).toBeNull();
+    expect(readNotifySnooze(localStorage)).toEqual({});
+    expect(container.querySelector('[data-notes="notice"]')?.textContent).toContain('Напоминания заметок выключены');
+    expect(notify.queue).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-notes="snooze-menu"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('квота: честная ошибка в notice, без синка и без изменения карты', () => {

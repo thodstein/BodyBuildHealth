@@ -47,6 +47,7 @@ import {
   cancelAllUserNotifications,
   cancelDueNotifications,
   clearNotifySnooze,
+  coachSnoozeKey,
   getNotifyCapability,
   initDueNotificationsSync,
   isMasterNotificationsEnabled,
@@ -57,6 +58,7 @@ import {
   planDueNotifications,
   queueDueNotificationSync,
   readNotifySnooze,
+  readNotifySnoozeRaw,
   requestNotifyPermission,
   saveFeatureNotifyPrefs,
   sendTestNotification,
@@ -121,6 +123,28 @@ function writePlannerTasks(
         athleteId: null,
         done: t.done === true,
         note: '',
+        createdAt: iso,
+        updatedAt: iso,
+      })),
+    }),
+  );
+}
+
+function writeNotes(items: Array<{ id: string; title: string; dueAt: string }>): void {
+  const iso = new Date().toISOString();
+  localStorage.setItem(
+    'he_coach_notes',
+    JSON.stringify({
+      version: 1,
+      items: items.map((n) => ({
+        id: n.id,
+        title: n.title,
+        body: '',
+        athleteId: null,
+        week: null,
+        pinned: false,
+        dueAt: n.dueAt,
+        priority: 'normal',
         createdAt: iso,
         updatedAt: iso,
       })),
@@ -414,6 +438,78 @@ describe('snooze разовых напоминаний', () => {
     expect(readNotifySnooze(localStorage, now)).toEqual({ keep: now + 10_000 });
   });
 
+  it('setNotifySnooze: пустой/нестроковый ключ или нечисловой/<=0 until → false без записи', () => {
+    const now = local(2026, 11, 15, 10, 0);
+    const key = 'note:n1:2026-12-16';
+    expect(setNotifySnooze(key, now + 60_000, localStorage, now)).toBe(true);
+    const before = localStorage.getItem(NOTIFY_SNOOZE_KEY);
+    const spy = vi.spyOn(localStorage, 'setItem');
+    try {
+      expect(setNotifySnooze('', now + 60_000, localStorage, now)).toBe(false);
+      expect(setNotifySnooze(null as unknown as string, now + 60_000, localStorage, now)).toBe(false);
+      expect(setNotifySnooze(123 as unknown as string, now + 60_000, localStorage, now)).toBe(false);
+      expect(setNotifySnooze(key, Number.NaN, localStorage, now)).toBe(false);
+      expect(setNotifySnooze(key, Number.POSITIVE_INFINITY, localStorage, now)).toBe(false);
+      expect(setNotifySnooze(key, 0, localStorage, now)).toBe(false);
+      expect(setNotifySnooze(key, -1, localStorage, now)).toBe(false);
+      expect(spy).not.toHaveBeenCalled();
+      expect(localStorage.getItem(NOTIFY_SNOOZE_KEY)).toBe(before);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('set/clear: сбой getItem → false и карта в хранилище не затирается пустым {}', () => {
+    const now = local(2026, 11, 15, 10, 0);
+    localStorage.setItem(NOTIFY_SNOOZE_KEY, JSON.stringify({ keep: now + 60_000 }));
+    const originalGet = localStorage.getItem.bind(localStorage);
+    const before = originalGet(NOTIFY_SNOOZE_KEY);
+    const getSpy = vi.spyOn(localStorage, 'getItem').mockImplementation((k: string) => {
+      if (k === NOTIFY_SNOOZE_KEY) throw new Error('SecurityError');
+      return null;
+    });
+    try {
+      expect(setNotifySnooze('note:n1:2026-12-16', now + 120_000, localStorage, now)).toBe(false);
+      expect(clearNotifySnooze('note:n1:2026-12-16', localStorage, now)).toBe(false);
+      expect(originalGet(NOTIFY_SNOOZE_KEY)).toBe(before);
+    } finally {
+      getSpy.mockRestore();
+    }
+
+    const throwingGet = {
+      getItem: () => {
+        throw new Error('SecurityError');
+      },
+      setItem: vi.fn(),
+    } as unknown as Storage;
+    expect(setNotifySnooze('note:n1:2026-12-16', now + 60_000, throwingGet, now)).toBe(false);
+    expect(clearNotifySnooze('note:n1:2026-12-16', throwingGet, now)).toBe(false);
+    expect((throwingGet as unknown as { setItem: ReturnType<typeof vi.fn> }).setItem).not.toHaveBeenCalled();
+  });
+
+  it('readNotifySnoozeRaw не отбрасывает истёкшее; readNotifySnooze чистит и сохраняет карту best-effort', () => {
+    const now = local(2026, 11, 15, 10, 0);
+    localStorage.setItem(NOTIFY_SNOOZE_KEY, JSON.stringify({ expired: now - 1, fresh: now + 60_000 }));
+    expect(readNotifySnoozeRaw(localStorage)).toEqual({ expired: now - 1, fresh: now + 60_000 });
+    expect(readNotifySnooze(localStorage, now)).toEqual({ fresh: now + 60_000 });
+    // Очищенная карта записана обратно в хранилище.
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).toEqual({ fresh: now + 60_000 });
+
+    const raw = JSON.stringify({ expired: now - 1, fresh: now + 60_000 });
+    const quota = {
+      getItem: () => raw,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+    } as unknown as Storage;
+    expect(readNotifySnooze(quota, now)).toEqual({ fresh: now + 60_000 });
+  });
+
+  it('coachSnoozeKey стабилен и совпадает с форматом coach:<key из planCoachReminders>', () => {
+    expect(coachSnoozeKey('2026-12-16:18:00:созвон')).toBe('coach:2026-12-16:18:00:созвон');
+    expect(coachSnoozeKey('2026-12-16:18:00:созвон')).toBe(coachSnoozeKey('2026-12-16:18:00:созвон'));
+  });
+
   it('writeNotifySnooze честно возвращает false при квоте/без хранилища', () => {
     const now = local(2026, 11, 15, 10, 0);
     const failing = {
@@ -509,6 +605,65 @@ describe('тихие часы', () => {
       ...quiet,
     });
     expect(out).toEqual([]);
+  });
+
+  it('planDueNotifications: в 07:05 raw 07:00 остаётся на 08:00; вчерашний raw в 06:00 не воскрешается', () => {
+    const base = {
+      notesEnabled: true,
+      tasksEnabled: true,
+      noteTime: '07:00',
+      notes: [{ id: 'today', title: 'Сегодня', dueAt: '2026-12-16' }],
+      tasks: [{ id: 'todayTask', title: 'Задача', date: '2026-12-16', reminder: '07:00', done: false }],
+      ...quiet,
+    };
+    const at0705 = planDueNotifications({ ...base, now: local(2026, 11, 16, 7, 5) });
+    expect(at0705).toHaveLength(2);
+    expect(at0705.every((x) => x.atMs === local(2026, 11, 16, 8, 0))).toBe(true);
+
+    const yesterday = planDueNotifications({
+      ...base,
+      now: local(2026, 11, 16, 6, 0),
+      notes: [{ id: 'y', title: 'Вчера', dueAt: '2026-12-15' }],
+      tasks: [{ id: 'yt', title: 'Вчера', date: '2026-12-15', reminder: '07:00', done: false }],
+    });
+    expect(yesterday).toEqual([]);
+  });
+
+  it('planDueNotifications: snooze 02:00 в тихих часах в 02:01 → 08:00; истёкший snooze вне тихих часов игнорируется', () => {
+    const note = { id: 'n1', title: 'Сон', dueAt: '2026-12-15' };
+    const key = noteSnoozeKey('n1', '2026-12-15');
+    const at0201 = planDueNotifications({
+      now: local(2026, 11, 16, 2, 1),
+      notesEnabled: true,
+      tasksEnabled: false,
+      notes: [note],
+      snooze: { [key]: local(2026, 11, 16, 2, 0) },
+      ...quiet,
+    });
+    expect(at0201).toHaveLength(1);
+    expect(at0201[0].atMs).toBe(local(2026, 11, 16, 8, 0));
+    expect(at0201[0].key).toBe(`note:n1:${local(2026, 11, 16, 8, 0)}`);
+
+    const expired = planDueNotifications({
+      now: local(2026, 11, 16, 12, 0),
+      notesEnabled: true,
+      tasksEnabled: false,
+      notes: [note],
+      snooze: { [key]: local(2026, 11, 16, 11, 0) },
+      ...quiet,
+    });
+    expect(expired).toEqual([]);
+
+    const future = planDueNotifications({
+      now: local(2026, 11, 16, 12, 0),
+      notesEnabled: true,
+      tasksEnabled: false,
+      notes: [{ id: 'n2', title: 'Завтра', dueAt: '2026-12-17' }],
+      snooze: { [noteSnoozeKey('n2', '2026-12-17')]: local(2026, 11, 16, 11, 0) },
+      ...quiet,
+    });
+    expect(future).toHaveLength(1);
+    expect(future[0].atMs).toBe(local(2026, 11, 17, 9, 0));
   });
 });
 
@@ -645,6 +800,43 @@ describe('syncDueNotifications', () => {
     expect(h.cancelReminders).toHaveBeenCalledWith([NOTIFY_DUE_ID_BASE]);
     expect(h.scheduleAt).not.toHaveBeenCalled();
     expect(localStorage.getItem(NOTIFY_DUE_IDS_KEY)).toBe('[]');
+  });
+
+  it('сбой отмены tracked ids при выключенном мастере не теряет их: следующий синк отменяет снова', async () => {
+    setMaster(false);
+    h.native = true;
+    localStorage.setItem(NOTIFY_DUE_IDS_KEY, JSON.stringify([NOTIFY_DUE_ID_BASE]));
+    h.cancelReminders.mockRejectedValueOnce(new Error('cancel failed'));
+
+    const first = await syncDueNotifications();
+    expect(first.scheduled).toBe(0);
+    expect(localStorage.getItem(NOTIFY_DUE_IDS_KEY)).toBe(JSON.stringify([NOTIFY_DUE_ID_BASE]));
+
+    h.cancelReminders.mockClear();
+    await syncDueNotifications();
+    expect(h.cancelReminders).toHaveBeenCalledWith([NOTIFY_DUE_ID_BASE]);
+    expect(localStorage.getItem(NOTIFY_DUE_IDS_KEY)).toBe('[]');
+  });
+
+  it('сбой отмены при пересборке сохраняет старые tracked ids до следующего синка', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false });
+    writeNotes([{ id: 'n1', title: 'Заметка', dueAt: '2026-12-18' }]);
+    const oldId = NOTIFY_DUE_ID_BASE + 1;
+    localStorage.setItem(NOTIFY_DUE_IDS_KEY, JSON.stringify([oldId]));
+    h.cancelReminders.mockRejectedValueOnce(new Error('cancel failed'));
+
+    const first = await syncDueNotifications();
+    expect(first.scheduled).toBe(1);
+    expect(JSON.parse(localStorage.getItem(NOTIFY_DUE_IDS_KEY) || '[]')).toEqual([oldId, NOTIFY_DUE_ID_BASE]);
+
+    h.cancelReminders.mockClear();
+    h.scheduleAt.mockClear();
+    await syncDueNotifications();
+    expect(h.cancelReminders).toHaveBeenCalledWith([oldId, NOTIFY_DUE_ID_BASE]);
+    expect(h.scheduleAt.mock.calls.map((c) => c[0])).toEqual([NOTIFY_DUE_ID_BASE]);
+    expect(JSON.parse(localStorage.getItem(NOTIFY_DUE_IDS_KEY) || '[]')).toEqual([NOTIFY_DUE_ID_BASE]);
   });
 
   it('нет разрешения на native → 0 и не планирует', async () => {
@@ -1119,6 +1311,148 @@ describe('syncDueNotifications', () => {
     expect(h.scheduleAt).toHaveBeenCalledWith(730_000, 'Тренер: задача', 'Созвон', until);
   });
 
+  it('resync 07:05: заметка и задача с raw 07:00 в тихих 22:00–08:00 остаются на 08:00', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 16, 6, 0, 0));
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({
+      version: 1,
+      notes: true,
+      tasks: true,
+      noteTime: '07:00',
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    });
+    writeNotes([{ id: 'n1', title: 'Заметка', dueAt: '2026-12-16' }]);
+    writePlannerTasks([{ id: 't1', title: 'Задача', date: '2026-12-16', time: '07:00' }]);
+    const at0800 = new Date(2026, 11, 16, 8, 0, 0, 0).getTime();
+
+    const first = await syncDueNotifications();
+    expect(first).toEqual({ scheduled: 2, platform: 'native', permission: 'granted' });
+    expect(h.scheduleAt.mock.calls.map((c) => c[3])).toEqual([at0800, at0800]);
+
+    // Пересборка в 07:05, когда raw 07:00 уже прошёл, а quietEnd 08:00 впереди.
+    vi.setSystemTime(new Date(2026, 11, 16, 7, 5, 0));
+    h.scheduleAt.mockClear();
+    h.cancelReminders.mockClear();
+    const resync = await syncDueNotifications();
+    expect(resync).toEqual({ scheduled: 2, platform: 'native', permission: 'granted' });
+    expect(h.scheduleAt).toHaveBeenCalledTimes(2);
+    expect(h.scheduleAt.mock.calls.map((c) => [c[0], c[3]])).toEqual([
+      [NOTIFY_DUE_ID_BASE, at0800],
+      [NOTIFY_DUE_ID_BASE + 1, at0800],
+    ]);
+  });
+
+  it('resync 07:05 канала тренера: задача 07:00 в тихих часах остаётся на 08:00', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 16, 6, 0, 0));
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({
+      version: 1,
+      notes: false,
+      tasks: false,
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    });
+    writeCoachRemindersEnabled(true);
+    writePlannerTasks([{ id: 'c1', title: 'Созвон', date: '2026-12-16', time: '07:00' }]);
+    const at0800 = new Date(2026, 11, 16, 8, 0, 0, 0).getTime();
+
+    const first = await syncDueNotifications();
+    expect(first.coach).toEqual({ scheduled: 1, planned: 1, hasTimed: true });
+    expect(h.scheduleAt.mock.calls[0][3]).toBe(at0800);
+
+    vi.setSystemTime(new Date(2026, 11, 16, 7, 5, 0));
+    h.scheduleAt.mockClear();
+    const resync = await syncDueNotifications();
+    expect(resync.coach).toEqual({ scheduled: 1, planned: 1, hasTimed: true });
+    expect(h.scheduleAt).toHaveBeenCalledWith(730_000, 'Тренер: задача', 'Созвон', at0800);
+  });
+
+  it('вчерашнее сырое в тихих часах не воскрешается при синке в 06:00', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 16, 6, 0, 0));
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({
+      version: 1,
+      notes: true,
+      tasks: true,
+      noteTime: '07:00',
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    });
+    writeNotes([{ id: 'old', title: 'Вчера', dueAt: '2026-12-15' }]);
+    writePlannerTasks([{ id: 'oldTask', title: 'Вчера', date: '2026-12-15', time: '07:00' }]);
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({ scheduled: 0, platform: 'native', permission: 'granted' });
+    expect(h.scheduleAt).not.toHaveBeenCalled();
+  });
+
+  it('snooze внутри тихих часов (until 02:00) при синке в 02:01 всё ещё планирует 08:00', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 23, 30, 0));
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({
+      version: 1,
+      notes: true,
+      tasks: true,
+      noteTime: '09:00',
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    });
+    writeNotes([{ id: 'n1', title: 'Ночная', dueAt: '2026-12-15' }]);
+    writePlannerTasks([{ id: 't1', title: 'Ночная задача', date: '2026-12-15', time: '09:00' }]);
+    const until = new Date(2026, 11, 16, 2, 0, 0, 0).getTime();
+    expect(setNotifySnooze(noteSnoozeKey('n1', '2026-12-15'), until, localStorage)).toBe(true);
+    expect(setNotifySnooze(taskSnoozeKey('t1', '2026-12-15', '09:00'), until, localStorage)).toBe(true);
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).toMatchObject({
+      [noteSnoozeKey('n1', '2026-12-15')]: until,
+      [taskSnoozeKey('t1', '2026-12-15', '09:00')]: until,
+    });
+
+    vi.setSystemTime(new Date(2026, 11, 16, 2, 1, 0));
+    const res = await syncDueNotifications();
+    const at0800 = new Date(2026, 11, 16, 8, 0, 0, 0).getTime();
+    expect(res).toEqual({ scheduled: 2, platform: 'native', permission: 'granted' });
+    expect(h.scheduleAt.mock.calls.map((c) => c[3])).toEqual([at0800, at0800]);
+  });
+
+  it('истёкшая отложка вне тихих часов при синке игнорируется', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 16, 10, 0, 0));
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({
+      version: 1,
+      notes: true,
+      tasks: false,
+      noteTime: '09:00',
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    });
+    writeNotes([{ id: 'n1', title: 'Прошлая', dueAt: '2026-12-15' }]);
+    const until = new Date(2026, 11, 16, 11, 0, 0, 0).getTime();
+    expect(setNotifySnooze(noteSnoozeKey('n1', '2026-12-15'), until, localStorage)).toBe(true);
+
+    vi.setSystemTime(new Date(2026, 11, 16, 12, 0, 0));
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({ scheduled: 0, platform: 'native', permission: 'granted' });
+    expect(h.scheduleAt).not.toHaveBeenCalled();
+  });
+
   it('web: фона нет (background=false), ближайшее в 24ч ставится таймером', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
@@ -1239,6 +1573,22 @@ describe('syncDueNotifications', () => {
   });
 });
 
+describe('cancelDueNotifications', () => {
+  it('сбой отмены сохраняет tracked ids, следующий вызов снимает снова', async () => {
+    localStorage.setItem(NOTIFY_DUE_IDS_KEY, JSON.stringify([NOTIFY_DUE_ID_BASE]));
+    h.cancelReminders.mockRejectedValueOnce(new Error('cancel failed'));
+
+    await cancelDueNotifications();
+    expect(h.cancelReminders).toHaveBeenCalledWith([NOTIFY_DUE_ID_BASE]);
+    expect(localStorage.getItem(NOTIFY_DUE_IDS_KEY)).toBe(JSON.stringify([NOTIFY_DUE_ID_BASE]));
+
+    h.cancelReminders.mockClear();
+    await cancelDueNotifications();
+    expect(h.cancelReminders).toHaveBeenCalledWith([NOTIFY_DUE_ID_BASE]);
+    expect(localStorage.getItem(NOTIFY_DUE_IDS_KEY)).toBe('[]');
+  });
+});
+
 describe('cancelAllUserNotifications', () => {
   it('снимает все диапазоны включая 8801, сбрасывает he_coach_reminders и tracked ids', async () => {
     localStorage.setItem(
@@ -1279,9 +1629,59 @@ describe('cancelAllUserNotifications', () => {
     expect(h.cancelReminders).toHaveBeenCalled();
     expect(localStorage.getItem(SS_REMINDER_IDS_KEY)).toBeNull();
   });
+
+  it('сбой отмены не чистит SS/tracked и не гасит he_coach_reminders; следующий вызов доводит до конца', async () => {
+    h.native = true;
+    localStorage.setItem(
+      'he_coach_reminders',
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-12-01T10:00:00.000Z' }),
+    );
+    localStorage.setItem(NOTIFY_DUE_IDS_KEY, JSON.stringify([NOTIFY_DUE_ID_BASE]));
+    localStorage.setItem(SS_REMINDER_IDS_KEY, JSON.stringify([640000]));
+    h.cancelReminders.mockRejectedValueOnce(new Error('cancel failed'));
+
+    await cancelAllUserNotifications();
+
+    expect(JSON.parse(localStorage.getItem('he_coach_reminders') || '{}')).toMatchObject({ enabled: true });
+    expect(localStorage.getItem(NOTIFY_DUE_IDS_KEY)).toBe(JSON.stringify([NOTIFY_DUE_ID_BASE]));
+    expect(localStorage.getItem(SS_REMINDER_IDS_KEY)).toBe(JSON.stringify([640000]));
+    expect(h.cancelReminders).toHaveBeenCalledTimes(1);
+
+    h.cancelReminders.mockClear();
+    await cancelAllUserNotifications();
+    const allIds = h.cancelReminders.mock.calls.flatMap((c: unknown[]) => c[0] as number[]);
+    expect(allIds).toEqual(expect.arrayContaining([NOTIFY_DUE_ID_BASE, 640000, 8801]));
+    expect(JSON.parse(localStorage.getItem('he_coach_reminders') || '{}')).toMatchObject({ enabled: false });
+    expect(localStorage.getItem(NOTIFY_DUE_IDS_KEY)).toBe('[]');
+    expect(localStorage.getItem(SS_REMINDER_IDS_KEY)).toBeNull();
+  });
 });
 
 describe('initDueNotificationsSync', () => {
+  it('мастер выключен: снимает все диапазоны и чистит SS/tracked ключи', async () => {
+    setMaster(false);
+    h.native = true;
+    localStorage.setItem(SS_REMINDER_IDS_KEY, JSON.stringify([640000, 640001]));
+    localStorage.setItem(NOTIFY_DUE_IDS_KEY, JSON.stringify([NOTIFY_DUE_ID_BASE]));
+    localStorage.setItem(
+      'he_coach_reminders',
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-12-01T10:00:00.000Z' }),
+    );
+
+    initDueNotificationsSync();
+    await new Promise((r) => setTimeout(r, 80));
+
+    const allIds = h.cancelReminders.mock.calls.flatMap((c: unknown[]) => c[0] as number[]);
+    expect(allIds).toEqual(
+      expect.arrayContaining([42000, 42010, 41000, 41006, 730000, 730049, 8801, 640000, 640001, NOTIFY_DUE_ID_BASE]),
+    );
+    expect(localStorage.getItem(SS_REMINDER_IDS_KEY)).toBeNull();
+    expect(localStorage.getItem(NOTIFY_DUE_IDS_KEY)).toBe('[]');
+    expect(JSON.parse(localStorage.getItem('he_coach_reminders') || '{}')).toMatchObject({ enabled: false });
+    expect(h.scheduleAt).not.toHaveBeenCalled();
+    _resetDueNotificationsSyncForTests();
+  });
+
   it('мастер включён: сразу пересобирает расписание и по visibilitychange(visible) с debounce', async () => {
     setMaster(true);
     h.native = true;

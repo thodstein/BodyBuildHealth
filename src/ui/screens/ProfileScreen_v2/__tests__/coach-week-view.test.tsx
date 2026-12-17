@@ -887,4 +887,82 @@ describe('напоминания: только по нажатию', () => {
       spy.mockRestore();
     }
   });
+
+  it('сбой синка при выключении — честная ошибка, а не «выключены»', async () => {
+    const tasks = [task({ title: 'Созвон', date: TODAY, time: '18:00' })];
+    notifyCore.syncDue.mockResolvedValueOnce(coachResult({ scheduled: 1, planned: 1 }));
+    const w = makeWeek({ tasks });
+    const { container } = render(<CoachWeekView week={w} tasks={tasks} />);
+
+    const toggle = () => container.querySelector('[data-coach="reminders-toggle"]') as HTMLButtonElement;
+    fireEvent.click(toggle());
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('Поставлено'),
+    );
+    await waitFor(() => expect(toggle().disabled).toBe(false));
+    expect(readCoachReminderSettings(localStorage).enabled).toBe(true);
+
+    notifyCore.syncDue.mockRejectedValueOnce(new Error('sync failed'));
+    fireEvent.click(toggle());
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain(
+        'Не удалось пересобрать расписание',
+      ),
+    );
+    const status = container.querySelector('[data-coach="reminders-status"]')?.textContent ?? '';
+    expect(status).toContain('старые напоминания могли остаться');
+    expect(status).not.toContain('выключены');
+    expect(readCoachReminderSettings(localStorage).enabled).toBe(false);
+  });
+
+  it('размонтирование до ответа синка при отказе устройства откатывает настройку в false', async () => {
+    let resolveSync!: (v: unknown) => void;
+    notifyCore.syncDue.mockImplementationOnce(() => new Promise((resolve) => (resolveSync = resolve)) as never);
+    const tasks = [task({ title: 'Созвон', date: TODAY, time: '18:00' })];
+    const w = makeWeek({ tasks });
+    const { container, unmount } = render(<CoachWeekView week={w} tasks={tasks} />);
+
+    fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
+    await waitFor(() => expect(notifyCore.syncDue).toHaveBeenCalledTimes(1));
+    expect(readCoachReminderSettings(localStorage).enabled).toBe(true);
+
+    unmount();
+    resolveSync(coachResult({ scheduled: 0, planned: 1 }));
+    await waitFor(() => expect(readCoachReminderSettings(localStorage).enabled).toBe(false));
+    await waitFor(() => expect(notifyCore.queue).toHaveBeenCalledWith(0));
+  });
+
+  it('квота при откате включения: честно сообщает, что настройка могла остаться включённой', async () => {
+    let resolveSync!: (v: unknown) => void;
+    let failReminderWrites = false;
+    notifyCore.syncDue.mockImplementationOnce(() => new Promise((resolve) => (resolveSync = resolve)) as never);
+    const tasks = [task({ title: 'Созвон', date: TODAY, time: '18:00' })];
+    const w = makeWeek({ tasks });
+    const { container } = render(<CoachWeekView week={w} tasks={tasks} />);
+    const spy = installThrowingStorage((key) => failReminderWrites && key === COACH_REMINDERS_KEY);
+    try {
+      fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
+      await waitFor(() => expect(notifyCore.syncDue).toHaveBeenCalledTimes(1));
+      expect(readCoachReminderSettings(localStorage).enabled).toBe(true);
+
+      failReminderWrites = true;
+      await act(async () => {
+        resolveSync(coachResult({ scheduled: 0, planned: 1 }));
+        await Promise.resolve();
+      });
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain(
+          'Не удалось откатить настройку напоминаний',
+        ),
+      );
+      const status = container.querySelector('[data-coach="reminders-status"]')?.textContent ?? '';
+      expect(status).toContain('могли остаться включёнными');
+      expect(status).not.toContain('Ничего не потеряно');
+      expect(status).not.toContain('Поставлено');
+      expect(readCoachReminderSettings(localStorage).enabled).toBe(true);
+      expect(container.querySelector('[data-coach="reminders-toggle"]')?.getAttribute('aria-pressed')).toBe('true');
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

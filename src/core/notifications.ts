@@ -336,27 +336,80 @@ function finiteNow(nowMs?: number): number {
   return typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
 }
 
-/** Только конечные положительные и ещё не истёкшие (`until > now`) записи. */
-function pruneSnoozeMap(raw: unknown, nowMs: number): Record<string, number> {
+/** Только конечные положительные записи (без проверки срока). */
+function validSnoozeEntries(raw: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (!key || typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || value <= nowMs) continue;
+    if (!key || typeof value !== 'number' || !Number.isFinite(value) || value <= 0) continue;
     out[key] = value;
   }
   return out;
 }
 
-/** Чтение карты snooze: битый JSON/мусор → {}, истёкшие записи отбрасываются. */
-export function readNotifySnooze(storage?: Storage | null, nowMs?: number): Record<string, number> {
+/** Только конечные положительные и ещё не истёкшие (`until > now`) записи. */
+function pruneSnoozeMap(raw: unknown, nowMs: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [key, value] of Object.entries(validSnoozeEntries(raw))) {
+    if (value <= nowMs) continue;
+    out[key] = value;
+  }
+  return out;
+}
+
+/** Чтение карты snooze без отбрасывания истёкших записей (нужно синку перед сдвигом тихих часов). */
+export function readNotifySnoozeRaw(storage?: Storage | null): Record<string, number> {
   const st = resolveSnoozeStorage(storage);
-  if (!st) return {};
+  if (!st || typeof st.getItem !== 'function') return {};
   try {
     const raw = st.getItem(NOTIFY_SNOOZE_KEY);
     if (!raw) return {};
-    return pruneSnoozeMap(JSON.parse(raw) as unknown, finiteNow(nowMs));
+    return validSnoozeEntries(JSON.parse(raw) as unknown);
   } catch {
     return {};
+  }
+}
+
+/** Чтение карты snooze: битый JSON/мусор → {}, истёкшие записи отбрасываются. */
+export function readNotifySnooze(storage?: Storage | null, nowMs?: number): Record<string, number> {
+  const st = resolveSnoozeStorage(storage);
+  if (!st || typeof st.getItem !== 'function') return {};
+  try {
+    const raw = st.getItem(NOTIFY_SNOOZE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    const pruned = pruneSnoozeMap(parsed, finiteNow(nowMs));
+    // Best-effort: очищенную карту сохраняем обратно, чтобы истёкшее не копилось;
+    // квота/приватный режим не должны ломать само чтение.
+    const isMap = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
+    try {
+      if (isMap && JSON.stringify(pruned) !== JSON.stringify(parsed) && typeof st.setItem === 'function') {
+        st.setItem(NOTIFY_SNOOZE_KEY, JSON.stringify(pruned));
+      }
+    } catch {
+      /* ignore quota */
+    }
+    return pruned;
+  } catch {
+    return {};
+  }
+}
+
+/** Чтение карты для изменения: отличает сбой getItem от пустого/битого значения. */
+function readSnoozeForMutation(st: Storage | null, nowMs: number): { ok: boolean; map: Record<string, number> } {
+  if (!st || typeof st.getItem !== 'function') return { ok: false, map: {} };
+  let raw: string | null;
+  try {
+    raw = st.getItem(NOTIFY_SNOOZE_KEY);
+  } catch {
+    return { ok: false, map: {} };
+  }
+  if (!raw) return { ok: true, map: {} };
+  try {
+    return { ok: true, map: pruneSnoozeMap(JSON.parse(raw) as unknown, nowMs) };
+  } catch {
+    // Битый JSON: валидной карты нет, но сам getItem не падал — можно записать заново.
+    return { ok: true, map: {} };
   }
 }
 
@@ -375,20 +428,23 @@ export function writeNotifySnooze(map: Record<string, number>, storage?: Storage
   }
 }
 
-/** Отложить напоминание `key` до `untilMs`; false — запись не удалась (квота/нет хранилища). */
+/** Отложить напоминание `key` до `untilMs`; false — невалидные аргументы/сбой хранилища (без записи). */
 export function setNotifySnooze(key: string, untilMs: number, storage?: Storage | null, nowMs?: number): boolean {
+  if (
+    typeof key !== 'string' ||
+    key.length === 0 ||
+    typeof untilMs !== 'number' ||
+    !Number.isFinite(untilMs) ||
+    untilMs <= 0
+  ) {
+    return false;
+  }
   const now = finiteNow(nowMs);
   const st = resolveSnoozeStorage(storage);
-  const map = readNotifySnooze(st, now);
-  if (
-    typeof key === 'string' &&
-    key.length > 0 &&
-    typeof untilMs === 'number' &&
-    Number.isFinite(untilMs) &&
-    untilMs > 0
-  ) {
-    map[key] = untilMs;
-  }
+  if (!st || typeof st.setItem !== 'function') return false;
+  const { ok, map } = readSnoozeForMutation(st, now);
+  if (!ok) return false;
+  map[key] = untilMs;
   return writeNotifySnooze(map, st, now);
 }
 
@@ -396,7 +452,9 @@ export function setNotifySnooze(key: string, untilMs: number, storage?: Storage 
 export function clearNotifySnooze(key: string, storage?: Storage | null, nowMs?: number): boolean {
   const now = finiteNow(nowMs);
   const st = resolveSnoozeStorage(storage);
-  const map = readNotifySnooze(st, now);
+  if (!st || typeof st.setItem !== 'function') return false;
+  const { ok, map } = readSnoozeForMutation(st, now);
+  if (!ok) return false;
   if (typeof key === 'string' && key.length > 0) delete map[key];
   return writeNotifySnooze(map, st, now);
 }
@@ -415,21 +473,23 @@ export function taskSnoozeKey(id: string, date: string, hm: string): string {
   return `task:${id}:${String(date ?? '').slice(0, 10)}:${time}`;
 }
 
+/** Базовый ключ snooze канала тренера: `coach:<key из planCoachReminders>`. */
+export function coachSnoozeKey(key: string): string {
+  return `coach:${String(key ?? '')}`;
+}
+
 /**
- * Одна семантика snooze для заметок/задач/канала тренера: пока отложенное
- * время `until` в будущем и позже raw-срабатывания, кандидат — `until`
- * (это же «поднимает» уже прошедшее сегодня напоминание). Иначе — raw.
+ * Одна семантика snooze для заметок/задач/канала тренера: если отложенное
+ * время `until` позже raw-срабатывания, кандидат — `until` (даже если `until`
+ * уже в прошлом — его отсеет проверка `<= now`/тихие часы; так snooze
+ * «поднимает» уже прошедшее сегодня напоминание и переживает resync внутри
+ * тихих часов). Иначе — raw.
  */
-function snoozedCandidateAt(
-  rawAtMs: number,
-  baseKey: string,
-  snooze: Record<string, number> | undefined,
-  now: number,
-): number {
+function snoozedCandidateAt(rawAtMs: number, baseKey: string, snooze: Record<string, number> | undefined): number {
   if (!snooze) return rawAtMs;
   const until = snooze[baseKey];
   if (typeof until !== 'number' || !Number.isFinite(until) || until <= 0) return rawAtMs;
-  if (until > now && until > rawAtMs) return until;
+  if (until > rawAtMs) return until;
   return rawAtMs;
 }
 
@@ -487,12 +547,44 @@ export function shiftTimeOutOfQuietHours(
 }
 
 /**
+ * Перенос из тихих часов на естественный конец интервала, но БЕЗ переноса
+ * прошедших суток на будущее: если естественный конец уже прошёл (вчерашнее
+ * сырое срабатывание), возвращается исходное время — вызывающий отбросит его
+ * как прошедшее. Нужен для пересборки расписания: напоминание 07:00 в тихих
+ * 22:00–08:00, пересобранное в 07:05, остаётся на 08:00, а вчерашнее 07:00
+ * в 06:00 не «воскресает» на сегодняшние 08:00.
+ */
+function quietShiftNoResurrect(atMs: number, prefs: QuietHoursPrefs | null | undefined, now: number): number {
+  if (!Number.isFinite(atMs) || !prefs || prefs.quietEnabled !== true) return atMs;
+  const start = parseHm(prefs.quietStart ?? DEFAULT_QUIET_START);
+  const end = parseHm(prefs.quietEnd ?? DEFAULT_QUIET_END);
+  if (!start || !end) return atMs;
+  const startMin = start.hour * 60 + start.minute;
+  const endMin = end.hour * 60 + end.minute;
+  if (startMin === endMin) return atMs;
+  const at = new Date(atMs);
+  if (!Number.isFinite(at.getTime())) return atMs;
+  const curMs = (at.getHours() * 60 + at.getMinutes()) * 60_000 + at.getSeconds() * 1000 + at.getMilliseconds();
+  const startMs = startMin * 60_000;
+  const endMs = endMin * 60_000;
+  const overnight = startMin > endMin;
+  const inQuiet = overnight ? curMs >= startMs || curMs < endMs : curMs >= startMs && curMs < endMs;
+  if (!inQuiet) return atMs;
+  const endDate = new Date(at.getFullYear(), at.getMonth(), at.getDate(), end.hour, end.minute, 0, 0);
+  if (overnight && curMs >= startMs) endDate.setDate(endDate.getDate() + 1);
+  const naturalEnd = endDate.getTime();
+  if (!Number.isFinite(naturalEnd) || naturalEnd <= now) return atMs;
+  return naturalEnd;
+}
+
+/**
  * Чистое планирование ближайших напоминаний.
  *  • заметка: срок — дата (`YYYY-MM-DD`), напоминание в `noteTime` (по умолчанию 09:00) по местному времени;
  *  • задача: дата + `reminder` (или `time`), выполненные и без времени пропускаются;
- *  • snooze (`opts.snooze`): отложенное время `until > now && until > rawAtMs` становится
+ *  • snooze (`opts.snooze`): отложенное время `until > rawAtMs` становится
  *    кандидатом (в т.ч. для уже прошедшего сегодня raw-напоминания); разово — после `until` не повторяется;
- *  • срабатывания, попавшие в тихие часы, переносятся на время их окончания (и snooze-кандидат тоже);
+ *  • срабатывания, попавшие в тихие часы, переносятся на время их окончания (и snooze-кандидат тоже),
+ *    но только если этот конец ещё впереди (вчерашнее сырое не «воскрешается»);
  *  • прошедшие моменты не планируются (не «догоняем» пользователя пачкой).
  */
 export function planDueNotifications(opts: PlanDueOptions): PlannedDueNotification[] {
@@ -505,7 +597,6 @@ export function planDueNotifications(opts: PlanDueOptions): PlannedDueNotificati
     quietStart: opts.quietStart,
     quietEnd: opts.quietEnd,
   };
-  const shift = (rawAtMs: number): number => shiftTimeOutOfQuietHours(rawAtMs, quiet, now);
 
   if (opts.notesEnabled && Array.isArray(opts.notes)) {
     for (const n of opts.notes) {
@@ -514,9 +605,8 @@ export function planDueNotifications(opts: PlanDueOptions): PlannedDueNotificati
       if (!due) continue;
       const rawAtMs = localDateTimeMs(due, noteTime.hour, noteTime.minute);
       if (rawAtMs == null) continue;
-      const candidateAt = snoozedCandidateAt(rawAtMs, noteSnoozeKey(n.id, due), opts.snooze, now);
-      if (candidateAt <= now) continue;
-      const atMs = shift(candidateAt);
+      const candidateAt = snoozedCandidateAt(rawAtMs, noteSnoozeKey(n.id, due), opts.snooze);
+      const atMs = quietShiftNoResurrect(candidateAt, quiet, now);
       if (atMs <= now) continue;
       const title = (n.title || '').trim() || 'Заметка со сроком';
       out.push({
@@ -539,9 +629,8 @@ export function planDueNotifications(opts: PlanDueOptions): PlannedDueNotificati
       const rawAtMs = localDateTimeMs(date, hm.hour, hm.minute);
       if (rawAtMs == null) continue;
       const hmText = `${String(hm.hour).padStart(2, '0')}:${String(hm.minute).padStart(2, '0')}`;
-      const candidateAt = snoozedCandidateAt(rawAtMs, taskSnoozeKey(t.id, date, hmText), opts.snooze, now);
-      if (candidateAt <= now) continue;
-      const atMs = shift(candidateAt);
+      const candidateAt = snoozedCandidateAt(rawAtMs, taskSnoozeKey(t.id, date, hmText), opts.snooze);
+      const atMs = quietShiftNoResurrect(candidateAt, quiet, now);
       if (atMs <= now) continue;
       const title = (t.title || '').trim() || 'Задача';
       out.push({
@@ -730,18 +819,13 @@ export function initDueNotificationsSync(): void {
   if (isMasterNotificationsEnabled()) {
     void syncDueNotifications().catch(() => undefined);
   } else {
-    // Мастер выключен, но в хранилище могли остаться id от прерванной
-    // пересборки/импорта — снимаем их, чтобы напоминания не всплыли.
-    void cancelDueNotifications().catch(() => undefined);
-    if (isCapacitorNative()) {
-      try {
-        void import('./native-bridge')
-          .then((bridge) => bridge.cancelScheduledReminders(coachReminderIdRange()))
-          .catch(() => undefined);
-      } catch {
-        /* ignore */
-      }
-    }
+    // Мастер выключен: в системе могли остаться будильники любого канала
+    // (взвешивание/еда/тренировка 42000+, инъекции 41000+, тренер 730000+,
+    // отдых 8801, силовой план 640000+, заметки/задачи 690000+). Снимаем все
+    // через cancelAllUserNotifications — он же чистит tracked/SS-ключи и гасит
+    // he_coach_reminders, чтобы UI не показывал включённый канал при выключенном
+    // мастере. Сбой отмены оставляет id/ключи до следующего запуска.
+    void cancelAllUserNotifications().catch(() => undefined);
   }
   if (typeof document === 'undefined' || dueVisibilityHandler) return;
   const handler = () => {
@@ -811,7 +895,7 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
   const epoch = ++dueSyncEpoch;
   const master = isMasterNotificationsEnabled();
   const prefs = loadFeatureNotifyPrefs();
-  const snooze = readNotifySnooze(ls());
+  const snooze = readNotifySnoozeRaw(ls());
   const tracked = readTrackedIds();
   clearWebTimers();
 
@@ -829,15 +913,17 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
   const coachActive = master && coachEnabled;
   const anyActive = notesEnabled || tasksEnabled || coachActive;
 
-  const cancelNative = async () => {
-    if (cap.platform !== 'native' || tracked.length === 0) return;
+  const cancelNative = async (): Promise<boolean> => {
+    if (cap.platform !== 'native' || tracked.length === 0) return true;
     try {
       const { cancelScheduledReminders } = await import('./native-bridge');
       await cancelScheduledReminders(tracked);
     } catch {
-      /* ignore */
+      // Сбой отмены: tracked ids не чистим — следующий синк повторит отмену.
+      return false;
     }
     if (epoch === dueSyncEpoch) writeTrackedIds([]);
+    return true;
   };
 
   const cancelCoachRange = async () => {
@@ -851,11 +937,15 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
   };
 
   if (!master || !anyActive || !cap.supported || cap.permission !== 'granted') {
-    await cancelNative();
+    const trackedCancelled = await cancelNative();
     // Мастер выключен/канал тренера выключен/нет разрешения — старый диапазон
     // 730000+ не должен остаться в системе.
     await cancelCoachRange();
-    if ((!master || !anyActive) && epoch === dueSyncEpoch) writeTrackedIds([]);
+    // Если отменять было нечего (web/TG или пустой список) или отмена прошла —
+    // чистим tracked-хвост; при сбое native-отмены id остаются до следующего синка.
+    if ((!master || !anyActive) && trackedCancelled && epoch === dueSyncEpoch) {
+      writeTrackedIds([]);
+    }
     return {
       scheduled: 0,
       platform: cap.platform,
@@ -901,38 +991,22 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
       const coachTasks = (st?.items ?? []) as unknown as import('../engines/coach/coach-planner.engine').CoachTask[];
       const today = localIsoDate();
       const now = Date.now();
-      const raw = weekMod.planCoachReminders(coachTasks, { today, now });
-      // Snooze может «поднять» и сегодняшнее уже прошедшее напоминание тренера,
-      // которое planCoachReminders с now отбрасывает. Проверяем точечно только
-      // при наличии coach:-записей (по одной задаче), чтобы не менять лимит max
-      // и поведение без snooze.
-      const rawForPlan: typeof raw = [...raw];
-      if (Object.keys(snooze).some((key) => key.startsWith('coach:'))) {
-        const seen = new Set(raw.map((item) => item.key));
-        for (const task of coachTasks) {
-          if (!task || task.done || !task.date || task.date < today) continue;
-          for (const item of weekMod.planCoachReminders([task], { today })) {
-            if (seen.has(item.key)) continue;
-            const until = snooze[`coach:${item.key}`];
-            if (typeof until === 'number' && Number.isFinite(until) && until > now && until > item.atMs) {
-              seen.add(item.key);
-              rawForPlan.push(item);
-            }
-          }
-        }
-      }
+      // Без now: сегодняшние прошедшие напоминания не отбрасываем здесь — их
+      // «спасает» quietShiftNoResurrect (конец тихих часов ещё впереди) или
+      // snooze; вчерашние отсекаются по date >= today, а всё оставшееся в
+      // прошлом — проверкой atMs <= now ниже.
+      const raw = weekMod.planCoachReminders(coachTasks, { today });
       const quiet: QuietHoursPrefs = {
         quietEnabled: prefs.quietEnabled === true,
         quietStart: prefs.quietStart,
         quietEnd: prefs.quietEnd,
       };
       const shifted: typeof raw = [];
-      for (const item of rawForPlan) {
+      for (const item of raw) {
         // Snooze канала тренера: тот же контракт, что у заметок/задач, базовый
-        // ключ `coach:<key>` (planCoachReminders отдаёт стабильный key).
-        const candidateAt = snoozedCandidateAt(item.atMs, `coach:${item.key}`, snooze, now);
-        if (candidateAt <= now) continue;
-        const atMs = shiftTimeOutOfQuietHours(candidateAt, quiet, now);
+        // ключ coachSnoozeKey(item.key) (`coach:<key>` из planCoachReminders).
+        const candidateAt = snoozedCandidateAt(item.atMs, coachSnoozeKey(item.key), snooze);
+        const atMs = quietShiftNoResurrect(candidateAt, quiet, now);
         if (atMs > now) shifted.push({ ...item, atMs });
       }
       coachItems = shifted;
@@ -960,7 +1034,7 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
     : undefined;
 
   if (cap.platform === 'native') {
-    await cancelNative();
+    const trackedCancelled = await cancelNative();
     // Старый диапазон тренера снимаем целиком перед пересборкой: так не
     // остаётся хвостов от удалённых задач и отключённого канала.
     await cancelCoachRange();
@@ -1037,7 +1111,9 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
         ...(coachSummary ? { coach: { ...coachSummary, scheduled: 0 } } : {}),
       };
     }
-    writeTrackedIds(ids);
+    // Если отмена старых id не удалась — не теряем их: следующий синк снова
+    // попробует снять и старые, и только что поставленные.
+    writeTrackedIds(trackedCancelled ? ids : Array.from(new Set([...tracked, ...ids])));
     return {
       scheduled: scheduled + coachScheduled,
       platform: 'native',
@@ -1097,7 +1173,8 @@ export async function cancelDueNotifications(trackedOverride?: number[], epochTo
     const bridge = await import('./native-bridge');
     await bridge.cancelScheduledReminders(tracked);
   } catch {
-    /* ignore */
+    // Сбой отмены: tracked ids не чистим — следующий синк повторит отмену.
+    return;
   }
   // Не затираем tracked ids, если за время await уже стартовал новый синк/отмена.
   if (dueSyncEpoch === myEpoch) writeTrackedIds([]);
@@ -1164,23 +1241,32 @@ export async function cancelAllUserNotifications(
   const ssIds =
     trackedSSOverride && trackedSSOverride.length > 0 ? normalizeSSReminderIds(trackedSSOverride) : readSSReminderIds();
   const ids = [...paramsIds, ...PHARMA_REMINDER_IDS, ...COACH_REMINDER_IDS, REST_TIMER_NOTIFICATION_ID, ...ssIds];
+  let cancelOk = false;
   try {
     const bridge = await import('./native-bridge');
     await bridge.cancelScheduledReminders(ids);
+    cancelOk = true;
   } catch {
-    /* ignore */
+    // Сбой отмены: не гасим настройку тренера и не чистим SS/tracked-ключи —
+    // следующий вызов повторит отмену.
+    cancelOk = false;
   }
-  try {
-    const coach = await import('../engines/coach/coach-reminders.engine');
-    const storage = typeof localStorage !== 'undefined' ? localStorage : null;
-    const cur = coach.readCoachReminderSettings(storage);
-    coach.writeCoachReminderSettings(storage, coach.setCoachRemindersEnabled(cur, false));
-  } catch {
-    /* ignore */
+  if (cancelOk) {
+    try {
+      const coach = await import('../engines/coach/coach-reminders.engine');
+      const storage = typeof localStorage !== 'undefined' ? localStorage : null;
+      const cur = coach.readCoachReminderSettings(storage);
+      coach.writeCoachReminderSettings(storage, coach.setCoachRemindersEnabled(cur, false));
+    } catch {
+      /* ignore */
+    }
+    // cancelDueNotifications сам очистит tracked ids только после успешной отмены.
+    await cancelDueNotifications(trackedDueOverride, myEpoch);
   }
-  await cancelDueNotifications(trackedDueOverride, myEpoch);
-  if (dueSyncEpoch === myEpoch) {
-    writeTrackedIds([]);
+  if (cancelOk && dueSyncEpoch === myEpoch) {
+    // tracked-ключ очищает cancelDueNotifications после успешной отмены; если
+    // записей не было — фиксируем пустой список, как раньше.
+    if (readTrackedIds().length === 0) writeTrackedIds([]);
     clearSSReminderIds();
   }
 }

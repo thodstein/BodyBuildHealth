@@ -21,6 +21,7 @@ import {
   readCoachReminderSettings,
   setCoachRemindersEnabled,
   writeCoachReminderSettingsChecked,
+  type CoachReminderSettings,
 } from '../../../engines/coach/coach-reminders.engine';
 import type { SyncDueResult } from '../../../core/notifications';
 import {
@@ -320,6 +321,31 @@ export function CoachWeekView({
     }
   };
 
+  /**
+   * Откат только что записанной настройки enabled=true, если напоминания не
+   * поставлены. Если хранилище не приняло false (квота), не обещаем «ничего не
+   * потеряно»: настройка могла остаться включённой, и локальное состояние
+   * показывает то же самое, чтобы переключатель мог её честно выключить.
+   */
+  const rollbackEnabledSetting = (next: CoachReminderSettings, failureMessage: string): void => {
+    const off = setCoachRemindersEnabled(next, false);
+    const rolledBack = writeCoachReminderSettingsChecked(ls(), off);
+    if (!rolledBack) {
+      if (aliveRef.current) {
+        setReminders(next);
+        setResult(
+          'Не удалось откатить настройку напоминаний (нет места в хранилище) — напоминания могли остаться включёнными. Выключите их переключателем или освободите место и повторите.',
+        );
+      }
+      return;
+    }
+    if (aliveRef.current) {
+      setReminders(off);
+      setResult(failureMessage);
+    }
+    restoreCoreChannelAfterRollback();
+  };
+
   const toggleReminders = async () => {
     if (busy || !isCurrentWeek) return;
     toggleInProgressRef.current = true;
@@ -342,11 +368,22 @@ export function CoachWeekView({
         setReminders(next);
         lastSyncedSignatureRef.current = null;
         onAudit?.('reminders-disabled');
-        setResult('Напоминания выключены.');
         // Тренер выключил канал 730000+ — core сам снимает его диапазон и
         // пересобирает свой канал (задачи вернутся в 690000+, если включён
-        // переключатель «Задачи календаря»).
-        await Promise.resolve(syncDueNotifications()).catch(() => undefined);
+        // переключатель «Задачи календаря»). Успех показываем только после
+        // фактической пересборки: сбой мог оставить старые напоминания.
+        let res: SyncDueResult | null = null;
+        try {
+          res = await Promise.resolve(syncDueNotifications());
+        } catch {
+          res = null;
+        }
+        if (!aliveRef.current) return;
+        if (!res || (res.coach?.scheduled ?? 0) > 0) {
+          setResult('Не удалось пересобрать расписание — старые напоминания могли остаться. Повторите.');
+          return;
+        }
+        setResult('Напоминания выключены.');
         return;
       }
       const freshPlanned = planCoachReminders(tasks, { today: remindersToday, now: Date.now() });
@@ -376,30 +413,30 @@ export function CoachWeekView({
       } catch {
         res = null;
       }
-      if (!aliveRef.current) return;
+      const coach = res?.coach;
+      const plannedCount = coach && coach.planned > 0 ? coach.planned : freshPlanned.length;
+      const scheduledCount = coach?.scheduled ?? 0;
+      const failedToSchedule = !res || scheduledCount <= 0;
+      if (!aliveRef.current) {
+        // Размонтировались до ответа синка: если напоминания не поставлены,
+        // enabled=true не должен остаться в хранилище — иначе при следующем
+        // открытии настройка обещала бы напоминания, которых нет.
+        if (failedToSchedule) rollbackEnabledSetting(next, '');
+        return;
+      }
       if (!res) {
         // Не удалось пересчитать расписание — откатываем настройку, чтобы не
         // обещать напоминания, которых нет.
-        const off = setCoachRemindersEnabled(next, false);
-        writeCoachReminderSettingsChecked(ls(), off);
-        setReminders(off);
-        setResult('Не удалось поставить напоминания. Задачи остаются в планере.');
-        restoreCoreChannelAfterRollback();
+        rollbackEnabledSetting(next, 'Не удалось поставить напоминания. Задачи остаются в планере.');
         return;
       }
-      const coach = res.coach;
-      const plannedCount = coach && coach.planned > 0 ? coach.planned : freshPlanned.length;
-      const scheduledCount = coach?.scheduled ?? 0;
       if (scheduledCount <= 0) {
         // Устройство не приняло (web/нет разрешения/отказ): не оставляем
         // настройку включённой, чтобы не обещать напоминания впустую.
-        const off = setCoachRemindersEnabled(next, false);
-        writeCoachReminderSettingsChecked(ls(), off);
-        setReminders(off);
-        setResult(
+        rollbackEnabledSetting(
+          next,
           'Устройство не приняло напоминания (веб-сборка или нет разрешения). Ничего не потеряно — задачи остаются в планере.',
         );
-        restoreCoreChannelAfterRollback();
         return;
       }
       if (scheduledCount >= plannedCount) lastSyncedSignatureRef.current = tasksSignature;

@@ -121,11 +121,13 @@ import {
 import { copyOrShareText, saveBlobApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import {
   clearNotifySnooze,
+  isMasterNotificationsEnabled,
   loadFeatureNotifyPrefs,
   noteSnoozeKey,
   queueDueNotificationSync,
   readNotifySnooze,
   setNotifySnooze,
+  shiftTimeOutOfQuietHours,
 } from '../../../core/notifications';
 import { toastStore } from '../../../core/toast';
 
@@ -315,10 +317,12 @@ const nextMorningMs = (nowMs: number): number => {
 };
 
 /**
- * База для snooze заметки: ближайшее запланированное срабатывание — срок в
- * `noteTime` (по умолчанию 09:00), но не раньше «сейчас». Так «+1 час» и
+ * База для snooze заметки: ближайшее фактическое срабатывание — срок в
+ * `noteTime` (по умолчанию 09:00), сдвинутый из тихих часов, если сырой момент
+ * ещё впереди и попадает в них; но не раньше «сейчас». Так «+1 час» и
  * «До утра» всегда позже исходного напоминания (иначе ядро справедливо
- * проигнорировало бы отложку как более раннюю, чем сам срок).
+ * проигнорировало бы отложку как более раннюю, чем сам срок) и считаются от
+ * реального времени, а не от сырого, которое ядро всё равно перенесло бы.
  */
 const noteReminderBaseMs = (note: CoachNote): number => {
   const due = typeof note.dueAt === 'string' ? note.dueAt.slice(0, 10) : '';
@@ -326,18 +330,24 @@ const noteReminderBaseMs = (note: CoachNote): number => {
   if (!due) return now;
   let hour = 9;
   let minute = 0;
+  let prefs: ReturnType<typeof loadFeatureNotifyPrefs>;
   try {
-    const m = /^(\d{1,2}):(\d{2})$/.exec(String(loadFeatureNotifyPrefs().noteTime ?? ''));
+    prefs = loadFeatureNotifyPrefs();
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(prefs.noteTime ?? ''));
     if (m) {
       hour = Number(m[1]);
       minute = Number(m[2]);
     }
   } catch {
-    /* по умолчанию 09:00 */
+    prefs = { version: 1, notes: false, tasks: false };
   }
   const [y, mo, d] = due.split('-').map(Number);
   const raw = new Date(y, (mo || 1) - 1, d || 1, hour, minute, 0, 0).getTime();
-  return Number.isFinite(raw) ? Math.max(now, raw) : now;
+  if (!Number.isFinite(raw)) return now;
+  // Прошедший raw не сдвигаем: shiftTimeOutOfQuietHours не должен «воскрешать»
+  // вчерашний срок переносом на будущие сутки.
+  const effectiveRaw = raw > now ? shiftTimeOutOfQuietHours(raw, prefs, now) : raw;
+  return Math.max(now, effectiveRaw);
 };
 
 /** Срок сегодня или раньше: только для таких заметок snooze имеет смысл. */
@@ -1026,6 +1036,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
       snoozeTriggerRefs.current.get(note.id)?.focus();
       return;
     }
+    const prefs = loadFeatureNotifyPrefs();
+    if (!isMasterNotificationsEnabled() || prefs.notes !== true) {
+      snoozeTriggerRefs.current.get(note.id)?.focus();
+      setNotice('Напоминания заметок выключены — отложить нельзя');
+      return;
+    }
     const key = noteSnoozeKey(note.id, due);
     const ok = untilMs == null ? clearNotifySnooze(key, ls()) : setNotifySnooze(key, untilMs, ls());
     snoozeTriggerRefs.current.get(note.id)?.focus();
@@ -1038,7 +1054,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     if (untilMs == null) {
       setNotice('Отложенное напоминание снято');
     } else {
-      const d = new Date(untilMs);
+      // Показываем реальное время: если отложенное время попадёт в тихие часы,
+      // ядро перенесёт его на конец интервала — notice не должен врать «00:30»,
+      // когда напоминание придёт в 08:00.
+      const effectiveMs = shiftTimeOutOfQuietHours(untilMs, prefs, Date.now());
+      const d = new Date(effectiveMs);
       const hh = String(d.getHours()).padStart(2, '0');
       const mm = String(d.getMinutes()).padStart(2, '0');
       const sameDay = d.toDateString() === new Date().toDateString();
