@@ -4,6 +4,8 @@ import { TrainingModal } from './TrainingModal';
 import { EditorPopupSelect } from './EditorPopup';
 import { buildBBUserProgramFromProfileAsync } from './auto-fill-draft';
 import { loadTrainingProfile } from './training-profile';
+import { pickPlCycleForAutoFill } from './manual-library-sources';
+import { periodLabelRu } from '../../../data/lms-cycles/period-labels';
 import { computePlanQualityFor } from '../../../engines/manual-constructor';
 import { SPLIT_PATTERNS } from '../../../engines/bb/bb-split-patterns';
 import { ProgressBar, InfoBanner } from './ManualUI';
@@ -149,17 +151,43 @@ export const ManualProgramWizard: React.FC<Props> = ({
   }, [open, splitPattern, days, level, splitCompatible, onSplitPattern]);
 
   // ARM/ПЛ — превью без сборки плана (миллисекунды): считаем синхронно.
+  // ПЛ-превью — единый селектор pickPlCycleForAutoFill: тот же цикл (и те же
+  // meta.weeks/daysPerWeek), что создадут buildQuickTemplateProgram/autoFillPLDraft.
   const cheapPreview = useMemo(() => {
     if (effStep !== 3) return null;
     if (direction === 'arm') {
-      return { kind: 'arm' as const, info: `${days} дн/нед × ${weeks} нед · уровень ${level}` };
+      return {
+        kind: 'arm' as const,
+        info: `${days} дн/нед × ${weeks} нед · уровень ${level}`,
+        days,
+        weeks,
+        level,
+      };
     }
     if (direction === 'pl') {
-      // PL preview: show selected cycle info would be here; simplified
-      return { kind: 'pl' as const, info: `${days} дн/нед × ${weeks} нед · уровень ${level}` };
+      const cycle = pickPlCycleForAutoFill({ goal, level, days, weeks });
+      if (!cycle) {
+        return {
+          kind: 'pl' as const,
+          cycle: null,
+          info: 'Силовой цикл не найден — после создания выберите вручную',
+        };
+      }
+      const m = cycle.meta;
+      const periodLabel = periodLabelRu(m.period);
+      const deloadWeeks = Array.isArray(m.deloadWeeks) && m.deloadWeeks.length > 0 ? m.deloadWeeks : null;
+      const phases = Array.isArray(m.sourcePhases) && m.sourcePhases.length > 0 ? m.sourcePhases : null;
+      return {
+        kind: 'pl' as const,
+        cycle,
+        periodLabel,
+        deloadWeeks,
+        phases,
+        info: `${m.title} · ${m.sessionsPerWeek} дн/нед × ${m.weeks} нед · ${periodLabel} · уровень ${m.level}`,
+      };
     }
     return undefined; // ББ/Powerbuilder — ниже, асинхронно
-  }, [effStep, direction, days, weeks, level]);
+  }, [effStep, direction, days, weeks, level, goal]);
 
   // ББ/Powerbuilder: превью = полная сборка плана (~240 мс). Считаем в воркере,
   // иначе переход на шаг «Превью» замирал на четверть секунды (на телефоне —
@@ -673,20 +701,62 @@ export const ManualProgramWizard: React.FC<Props> = ({
               </div>
             </>
           ) : (preview as any).kind === 'arm' ? (
-            <div style={{ ...CARD, padding: 10, borderLeft: '3px solid #f59e0b' }}>
+            <div
+              className="manual-wiz-preview-arm"
+              data-wiz-arm-preview="1"
+              style={{ ...CARD, padding: 10, borderLeft: '3px solid #f59e0b' }}
+            >
               <div style={{ fontSize: 12, fontWeight: 800, color: '#f59e0b' }}>💪 Арм · {(preview as any).info}</div>
               <div style={{ fontSize: 10, color: DIM, marginTop: 4 }}>
-                Создаётся редактируемый ARM-каркас с неделями, сессиями и armMetadata. После создания можно перенести
-                готовый годовой ARM-блок.
+                Создаётся редактируемый ARM-каркас: {(preview as any).weeks} нед × {(preview as any).days} дн/нед,
+                сессии. После создания можно перенести готовый годовой ARM-блок.
               </div>
             </div>
           ) : (preview as any).kind === 'pl' ? (
-            <div style={{ ...CARD, padding: 10, borderLeft: '3px solid #a78bfa' }}>
+            <div
+              className="manual-wiz-preview-pl"
+              data-wiz-pl-cycle={(preview as any).cycle?.meta?.id ?? 'none'}
+              style={{
+                ...CARD,
+                padding: 10,
+                borderLeft: '3px solid #a78bfa',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+              }}
+            >
               <div style={{ fontSize: 12, fontWeight: 800, color: '#a78bfa' }}>🏆 ПЛ · {(preview as any).info}</div>
-              <div style={{ fontSize: 10, color: DIM, marginTop: 4 }}>
-                В превью: будет подобран LMS-цикл под уровень/дни + ваш оверлей (ПМ, заметки). Процентки цикла
-                immutable.
-              </div>
+              {(preview as any).cycle ? (
+                <>
+                  {(preview as any).cycle.meta.description && (
+                    <div style={{ fontSize: 10, color: DIM, lineHeight: 1.45 }}>
+                      {String((preview as any).cycle.meta.description).length > 140
+                        ? String((preview as any).cycle.meta.description)
+                            .slice(0, 140)
+                            .trimEnd() + '…'
+                        : (preview as any).cycle.meta.description}
+                    </div>
+                  )}
+                  {(preview as any).deloadWeeks && (
+                    <div style={{ fontSize: 10, color: '#f59e0b' }}>
+                      🛌 Делод-недели: {(preview as any).deloadWeeks.join(', ')}
+                    </div>
+                  )}
+                  {(preview as any).phases && (
+                    <div style={{ fontSize: 10, color: '#a78bfa' }}>
+                      🧩 Фазы:{' '}
+                      {(preview as any).phases
+                        .map((p: any) => `${p.title ?? p.phase ?? 'фаза'} (${p.weekStart}–${p.weekEnd})`)
+                        .join(' · ')}
+                    </div>
+                  )}
+                  <div style={{ fontSize: 10, color: DIM }}>Процентки цикла неизменны.</div>
+                </>
+              ) : (
+                <div style={{ fontSize: 10, color: DIM, marginTop: 4 }}>
+                  Можно создать пустой каркас или подключить ПЛ-цикл вручную в редакторе.
+                </div>
+              )}
             </div>
           ) : (
             <div style={{ ...CARD, padding: 10, borderLeft: '3px solid #3b82f6' }}>

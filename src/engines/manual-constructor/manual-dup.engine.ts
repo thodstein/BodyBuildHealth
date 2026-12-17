@@ -9,6 +9,7 @@
 import type { UserProgram, UserWeek, UserBlock, UserSet } from '../user-program/user-program.types';
 import { DUP_PRESETS, recommendDUPMode, type DUPConfig, type DUPMode } from '../bb/bb-dup.engine';
 import { toBBGoal } from '../goals';
+import { hybridPlEmbeddedInBbWeeks } from './hybrid-export.shared';
 
 export type { DUPConfig, DUPMode } from '../bb/bb-dup.engine';
 
@@ -35,6 +36,9 @@ function isSkippedWeek(w: UserWeek): boolean {
 
 /** Спец-протоколы (DC/BFR/…): зеркало guard из bb-dup.engine — DUP их не переписывает. */
 const PROTOCOL_COMMENT_RE = /DC Rest-Pause|DoggCrapp|widowmaker|BFR|30-15-15-15/i;
+
+/** Фокусы тяжёлых ПЛ-сессий в embedded-гибриде (HybridPlanPanel.apply). */
+const EMBEDDED_PL_FOCUS = new Set(['squat', 'bench', 'deadlift', 'other']);
 
 function hasActiveTechnique(value: unknown): boolean {
   if (typeof value !== 'string') return false;
@@ -133,6 +137,11 @@ export function applyDupToManualProgram(
   const clonedWeeks = JSON.parse(JSON.stringify(sourceWeeks)) as UserWeek[];
   const dupCounterByMuscle: Record<string, number> = {};
   const workingWeeks = clonedWeeks.filter((w) => !isSkippedWeek(w)).length;
+  // Embedded-гибрид (`plInBbWeeks`): тяжёлые ПЛ-сессии уже лежат в bbWeeks
+  // (focus squat/bench/deadlift/other) — DUP-оверлей обещает «ПЛ-цикл не
+  // меняется», поэтому их пропускаем целиком (блоки/счётчики не трогаем).
+  // Форма (2) (plRef + ББ-недели) идёт прежним путём: меняются только ББ-сессии.
+  const skipEmbeddedPlSessions = dir === 'hybrid' && hybridPlEmbeddedInBbWeeks(program.hybrid);
   let workingWeekIdx = 0;
   let changedBlocks = 0;
   let changedSessions = 0;
@@ -145,6 +154,9 @@ export function applyDupToManualProgram(
     const weekRirFloor = (w as unknown as { cruiseWeek?: boolean }).cruiseWeek ? Math.max(2, rirFloor) : rirFloor;
 
     for (const s of w.sessions) {
+      if (skipEmbeddedPlSessions && EMBEDDED_PL_FOCUS.has(String((s as { focus?: unknown }).focus ?? ''))) {
+        continue;
+      }
       let sessionChar: UserBlock['character'] | null = null;
       const seenMusclesInSession = new Set<string>();
       const sessionBefore = JSON.stringify(s);

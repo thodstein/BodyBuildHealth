@@ -313,32 +313,75 @@
   - `applyDupToProgram` при 0 изменённых блоках/сессиях не мутирует программу и не врёт тостом «обновлено 0», а
     показывает информационное сообщение.
 
-## 7. Что осталось (бэклог)
+## 7. Шестая волна: максимальное наполнение (2026-12-17)
+
+- **Быстрые шаблоны — 23 шт.** (`ProgramQuickTemplates.tsx`): добавлены ARM (`arm3` — «Стол + кисть + хват», открывает
+  ARM-каркас в редакторе через вынесенный `buildArmSkeleton`) и focusGroup-специализации (`glutes4`, `glutes3`,
+  `back4`, `chest4`; валидные сплиты `push_pull_legs_4`/`female_glute_3`, реально собираются без ошибок, фокус-мышца
+  получает объём). `QuickTemplate.dir` расширен `'arm'`, добавлены `focusGroup`/`specialization`, передаваемые
+  в ББ-сборку (`applyQuickTemplate`).
+- **Визард — реальное ПЛ/ARM-превью** (`ManualProgramWizard.tsx`): для ПЛ показывается подобранный силовой цикл
+  (`pickStrengthLmsCycle(level, days, weeks)`) — название, дни/недели, период, уровень, описание, делод-недели/фазы
+  (только из `cycle.meta`), подсказка «Процентки цикла неизменны»; при смене уровня/дней цикл меняется; без цикла —
+  честное сообщение. ARM-превью показывает дни/недели/уровень и размер каркаса.
+- **PDF-печать (`buildPrintedProgramHtml`) — полнота:** для hybrid формы (2) печатается «ПЛ-часть (цикл …)» по всем
+  неделям (`lmsCycleToSchedule` + `hybridPlDowBySession`, фазы/делод как в PL LMS), embedded-гибрид не дублируется;
+  в таблицы добавлены колонка «Заметка/техника» (`technique` + `note || comment`, экранировано) и строки деталей
+  сессии (`~N мин`, «Разминка:», «Заминка:» — только если заданы); custom-PL — колонка «Заметка»; PL LMS-ветка
+  переведена на общие хелперы.
+- **CSV/XLSX — последняя колонка `taperApplied`:** опциональная «Тапер применён» (`да`/`нет`/пусто) в конце;
+  импорт по заголовку (алиасы `тапер применён/тапер применен/taperapplied/тапер`), tri-state → `week.taperApplied`;
+  из `schedule-notes` потери `taperApplied` убран (остались `phaseOverride`, `character`).
+- **DUP для hybrid:** карточка «🧬 DUP» доступна и для `direction === 'hybrid'` (подсказка «DUP применяется к ББ-части
+  (ПЛ-цикл не меняется)»), движок меняет только `hybrid.bbWeeks`, `plRef`/`bb` не затрагиваются.
+- **Тесты:** обновлены `manual-bb-content-parity.test.ts` (23 шаблона, ARM-сборка, focusGroup), `manual-wizard-params`
+  (ПЛ-цикл в превью, ARM), `manual-export-apk.test.ts` (гибрид/детали сессии/заметка-техника), `manual-import.test.ts`
+  (round-trip `taperApplied`), `manual-export-hybrid-weeks.test.ts`, `editor-dup-pro.test.tsx` (DUP hybrid),
+  `manual-wave6-ui-fixes.test.tsx`.
+- **Добор по review волны 6 (8 находок):**
+  - `getStrengthLmsCycles()` — только `meta.direction === 'powerlifting'` (и не endurance): bench/arm/`cycle-03`/
+    `cycle-05` исключены; `pickStrengthLmsCycle` ранжирует только по ним;
+  - единый `pickPlCycleForAutoFill({goal, level, days, weeks})` для ПЛ-превью визарда, `autoFillPLDraft` и
+    PL quick-template → превью и созданная программа дают один и тот же `sourceCycleId`/`meta.weeks`;
+  - DUP на embedded-hybrid (`hybridPlEmbeddedInBbWeeks`, `plInBbWeeks: true`) пропускает тяжёлые ПЛ-сессии
+    (`focus`: squat/bench/deadlift/other) — «ПЛ-цикл не меняется» честно; форма (2) — как раньше;
+  - печатный HTML: экранирование `workMax` (PL LMS и hybrid) от XSS; ARM добавлен в `DIR_COLOR`/`DIR_LABEL`
+    редактора (`#f59e0b`/«АРМ»); день недели (`dowLabel`) в заголовках таблиц PL/hybrid;
+  - `focusGroup`/`specialization`-режим сохраняются в `ProgramMeta.focusGroup`/`specializationMode` (булев режим
+    вынесен из конфликтовавшего `specialization?: string[]` — целевых мышц) и переживают повторное авто-заполнение;
+  - повтор недель цикла при `weeksOverride` > длины цикла — по кругу `((N-1) % cycleWeeks)+1` с аннотацией
+    `(цикл W)` вместо повтора последней/делод-недели (PDF и HTML/CSV);
+  - `onDirection` визарда выставляет `defaultGoal`; ARM-скелет раскладывает дни недели `si % 7`; из ARM-превью
+    убрано упоминание несуществующего `armMetadata`.
+
+## 8. Что осталось (бэклог)
 
 - **Закрыто волной 5:** `touch-reorder-a11y.test.tsx` (раскрытие/фокус следуют за перемещённой неделей после
   клавиатурной перестановки), DUP-оверлей в редакторе (карточка «🧬 DUP», режимы `heavy_light`/
   `strength_hypertrophy`/`full_dup`, отмена через undo), недельная динамика (тоннаж/RIR/e1RM), точные дни силового
   цикла в `autoFillPLDraft`.
-- **Закрыто волной 4:** числовой undo-коалесцинг, детали diff ревизий (веса/повторы/RIR), перенос
-  `session.focus`/`block.technique` в CSV/XLSX, редкая ветка `pastAt` (`clearHistoryFuture`). Осталось: diff
-  ревизий агрегирует упражнения по названию суммарно по неделям (без привязки к конкретной неделе); `taperApplied`
-  отдельной колонкой CSV/XLSX не переносится (в merged-hybrid неделях и JSON — да); `none` в селекте
-  «Интенсивность» редактора не выставляется (Авто = undefined; для старой записи 'none' бейдж «Без техники»).
+- **Закрыто волной 6:** быстрые шаблоны (23 шт.: ARM + focusGroup-специализации), реальное ПЛ/ARM-превью визарда,
+  PDF-печать (ПЛ-часть hybrid формы 2, детали сессии, заметка/техника блока), колонка CSV/XLSX `taperApplied`,
+  DUP для hybrid-ББ-части. Осталось: diff ревизий агрегирует упражнения по названию суммарно по неделям;
+  `none` в селекте «Интенсивность» редактора не выставляется (Авто = undefined; для старой записи 'none' бейдж
+  «Без техники»); флаги `phaseOverride`/`character` сессии в CSV/XLSX не переносятся (в отчёте импорта — честно).
   Новые колонки опциональны — схема файла вариативна по составу (импорт читает по заголовку).
+- **FocusGroup-шаблоны** (`glutes4`/`back4`/`chest4`/`glutes3`) используют `push_pull_legs_4`/`female_glute_3`:
+  на более профильных 4-дневных сплитах движок с `focusGroup` даёт 11 упражнений в дне (кап 10) — при желании
+  вернуть профильные сплиты после смягчения капа в BB-движке.
 - **Гибрид:** ПР-группа цикла в hybrid-объёме маппится в `quads` (как у embedded), тогда как чистый PL LMS
   считает `legs` (композит) — осознанно для совместимости ключей; ОФП/СФП цикла не оцениваются.
 - **`QualityChecklistCard.tsx`** содержит и чужие правки параллельной сессии (они вошли в коммит волны 2), и нашу
   строку `resizeTrainingSessionsTail` + проп `quality`.
 - **Ручной планировщик vs ББ-авто (наполнение):** библиотека/шаблоны/авто-заполнение/визард/редактор доведены до
   паритета по контенту и параметрам (сплиты, фокус, прогрессия, объём, интенсивность, PED-профиль, BB-циклы),
-  добавлены DUP-оверлей и недельная динамика. Вне ручного планировщика остаются специфичные PRO-инструменты
-  ББ-авто, требующие своих экранов/данных (MEV-калибровка, prep-season, travel-адаптация, execution-corrections,
-  калибровка весов). `DupOverlayCard` в UI показывается только для `direction === 'bb'` (движок поддерживает и
-  `hybrid.bbWeeks`).
+  добавлены DUP-оверлей (bb + hybrid ББ-часть) и недельная динамика. Вне ручного планировщика остаются
+  специфичные PRO-инструменты ББ-авто, требующие своих экранов/данных (MEV-калибровка, prep-season,
+  travel-адаптация, execution-corrections, калибровка весов).
 - **PDF-печать PL LMS:** фазы берутся из `sourcePhases`/`phases`/`deloadWeeks`/`period` — как в HTML-экспорте, без
   отдельных per-muscle сводок.
 
-## 8. Как проверять
+## 9. Как проверять
 
 ```
 node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run <файлы> \
@@ -359,6 +402,9 @@ npm run type-check   # сейчас в дереве только чужая ош
 - web Playwright (412×915, dev server, 2026-12-17): главная → Тренинг → Планировщик → Ручной открывается за 0.8 с;
   `.manual-sticky-top` `top 86→86` при `scrollTop 0→248`; «новый ПЛ» → редактор: `.editor-compactbar` `top 304`
   под шапкой, `scrollHeight 1443 > 841`; `pageerror` — 0;
+- шестая волна (23 шаблона, ПЛ/ARM-превью, полнота PDF, `taperApplied`, DUP hybrid, с добором по review): целевой
+  vitest **146 файлов / 1616 тестов — `EXIT=0`**; `npm run type-check` — exit 0; `prettier --check` — чисто;
+  `verify:apk-design` — OK; `git diff --check` — чисто;
 - пятая волна (DUP, недельная динамика, a11y touch-перестановки, с добором по review): целевой vitest
   **145 файлов / 1586 тестов — `EXIT=0`**; `npm run type-check` — exit 0; `prettier --check` — чисто;
   `verify:apk-design` — OK; web Playwright 412×915: в «Параметрах» редактора ББ — карточка «🧬 DUP» с рекомендацией

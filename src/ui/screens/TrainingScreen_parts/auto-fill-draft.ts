@@ -9,15 +9,13 @@ import { newId } from '../../../engines/user-program/user-program.types';
 import { autodraftBBPlan, applyPhaseModulation } from '../../../engines/manual-constructor';
 import { autodraftBBPlanAsync } from '../../../engines/bb/bb-build-async';
 import { createFromBuild } from '../../../engines/user-program/program-store';
-import { normalizeCycleDirection } from '../../../data/lms-cycles/lms-cycle-index';
 import type { SRCycleTemplate } from '../../../data/lms-cycles/lms-types';
 import { localIsoDate } from '../../../core/local-date';
-import { rankCycles } from '../../../engines/lms/lms-selector.engine';
 import type { TrainingProfile } from './training-profile';
-import { getStrengthLmsCycles, lmsLevelsForUiLevel, pickStrengthLmsCycle } from './manual-library-sources';
+import { getStrengthLmsCycles, pickPlCycleForAutoFill, pickStrengthLmsCycle } from './manual-library-sources';
 import { hybridDaySplit, isValidIntensityTechnique, resolveSplitPatternForPlan } from './manual-plan-params';
 
-export { getStrengthLmsCycles, pickStrengthLmsCycle };
+export { getStrengthLmsCycles, pickPlCycleForAutoFill, pickStrengthLmsCycle };
 
 export interface AutoFillCtx {
   program: UserProgram;
@@ -68,6 +66,20 @@ export interface BBUserProgramOptions {
 function normalizeIntensityTechnique(value: unknown): string | undefined {
   const v = typeof value === 'string' ? value.trim() : '';
   return isValidIntensityTechnique(v) ? v : undefined;
+}
+
+/** Валидная focusGroup-специализация ББ (непустая строка, обрезанная) или undefined. */
+function normalizeFocusGroup(value: unknown): string | undefined {
+  const v = typeof value === 'string' ? value.trim() : '';
+  return v || undefined;
+}
+
+/**
+ * specialization-флаг из meta/options. В ProgramMeta исторически встречался
+ * string[]-вариант (список целевых мышц), поэтому читаем только boolean.
+ */
+function normalizeSpecializationFlag(value: unknown): boolean | undefined {
+  return typeof value === 'boolean' ? value : undefined;
 }
 
 /** Вход авто-черновика (общий для синхронной и воркерной сборки). */
@@ -145,6 +157,8 @@ function finishBBUserProgram(bbPlan: any, options: BBUserProgramOptions): UserPr
     loadStrategy,
     volumeGoal,
     intensityTechnique,
+    focusGroup,
+    specialization,
   } = options;
   const userProgram = createFromBuild(bbPlan, {
     title,
@@ -165,6 +179,12 @@ function finishBBUserProgram(bbPlan: any, options: BBUserProgramOptions): UserPr
   if (volumeGoal) userProgram.meta.volumeGoal = volumeGoal;
   const validIntensity = normalizeIntensityTechnique(intensityTechnique);
   if (validIntensity) userProgram.meta.intensityTechnique = validIntensity;
+  // Специализация ББ (focusGroup-шаблоны) переживает сборку и повторный auto-fill.
+  const validFocusGroup = normalizeFocusGroup(focusGroup);
+  if (validFocusGroup) userProgram.meta.focusGroup = validFocusGroup;
+  if (normalizeSpecializationFlag(specialization) === true) {
+    userProgram.meta.specializationMode = true;
+  }
   if (userProgram.bb && userProgram.bb.weeks.length >= 4) {
     userProgram.bb.weeks = applyPhaseModulation(userProgram.bb.weeks, {
       goal,
@@ -230,6 +250,8 @@ function bbDraftOptionsFromCtx(ctx: AutoFillCtx): BBUserProgramOptions {
     loadStrategy: resolveLoadStrategy(meta.loadStrategy, prof.loadStrategy),
     volumeGoal: meta.volumeGoal,
     intensityTechnique: normalizeIntensityTechnique(meta.intensityTechnique),
+    focusGroup: normalizeFocusGroup(meta.focusGroup),
+    specialization: normalizeSpecializationFlag(meta.specializationMode),
     peds,
     pedDoses,
     courseIntensity: prof.courseIntensity,
@@ -247,6 +269,13 @@ function bbDraftOptionsFromCtx(ctx: AutoFillCtx): BBUserProgramOptions {
 function applyBBDraft(ctx: AutoFillCtx, userProg: UserProgram): boolean {
   const { prof, program, update } = ctx;
   if (program.meta.goal) userProg.meta.goal = program.meta.goal;
+  // Специализация, уже записанная в программе, не теряется при повторной сборке.
+  const existingFocusGroup = normalizeFocusGroup(program.meta.focusGroup);
+  if (existingFocusGroup) userProg.meta.focusGroup = existingFocusGroup;
+  const existingSpecialization = normalizeSpecializationFlag(program.meta.specializationMode);
+  if (existingSpecialization !== undefined) {
+    userProg.meta.specializationMode = existingSpecialization;
+  }
   if (userProg.bb) {
     userProg.bb.constraints = {
       equipment: (prof.equipment ?? []) as string[],
@@ -329,48 +358,19 @@ export async function autoFillBBDraftAsync(ctx: AutoFillCtx): Promise<boolean> {
   }
 }
 
-/** Map PL manual goal → UserGoal for LMS selector (speed/new). */
-function plGoalToUserGoal(goal: string): import('../../../engines/lms/lms-selector.engine').UserGoal {
-  const g = (goal || '').toLowerCase();
-  if (g === 'pl_endurance' || g === 'endurance') return 'endurance';
-  if (g === 'pl_speed' || g === 'speed') return 'speed';
-  if (g === 'pl_peaking' || g === 'peaking' || g === 'peak') return 'peak';
-  if (g === 'pl_strength' || g === 'strength' || g === 'powerlifting') return 'strength';
-  return 'strength';
-}
-
 /** PL direction: auto-select LMS cycle by level, days и цели (speed/coordin). */
 export function autoFillPLDraft(ctx: AutoFillCtx): boolean {
   const { program, prof, days, update, showToast } = ctx;
   if (!program.pl) return false;
   const sessCount = Math.max(2, Math.min(6, days));
-  // rankCycles с учётом цели — speed получит strength/mixed/endurance блок (Verkhoshansky speed block)
-  let foundCycle: SRCycleTemplate | undefined;
-  try {
-    const goal = plGoalToUserGoal(program.meta.goal);
-    // rankCycles понимает LMS-шкалу (novice/intermediate/II-KMS/KMS-MS/…), а в meta.level
-    // лежит UI-уровень (beginner/intermediate/advanced/enhanced): без маппинга неизвестный
-    // уровень получал ранг intermediate и продвинутым подбирался средний цикл.
-    const lmsLevel = lmsLevelsForUiLevel(program.meta.level)[0] ?? program.meta.level;
-    const ranked = rankCycles({
-      goal,
-      level: lmsLevel as any,
-      daysPerWeek: sessCount,
-      direction: 'powerlifting',
-      mode: 'natural',
-    });
-    // ПЛ-путь не должен подставить ББ-цикл (cycle-bb-*), а среди силовых сначала берём
-    // точное число дней (rankCycles может вернуть 3-дневный цикл на вход 4д), затем — порядок rankCycles.
-    const strengthRanked = ranked.filter((r) => normalizeCycleDirection(r.cycle.meta.direction) === 'strength');
-    const exactDays = strengthRanked.filter((r) => r.cycle.meta.sessionsPerWeek === sessCount);
-    const top = (exactDays[0] ?? strengthRanked[0])?.cycle;
-    if (top) foundCycle = top;
-  } catch {
-    /* fallback */
-  }
-  if (!foundCycle) {
-    foundCycle = pickStrengthLmsCycle(program.meta.level, sessCount, program.meta.weeks || undefined);
-  }
+  // Единый селектор с превью визарда и ПЛ-шаблонами: только powerlifting-циклы,
+  // точное число дней, цель speed/endurance/peak учитывается rankCycles.
+  const foundCycle = pickPlCycleForAutoFill({
+    goal: program.meta.goal,
+    level: program.meta.level,
+    days: sessCount,
+    weeks: program.meta.weeks || undefined,
+  });
   // Дни/недели/расписание честно берём из выбранного цикла (как cloneFromCycle),
   // а не из входа: иначе meta.daysPerWeek и schedule расходятся с рантаймом.
   const cycleDays = foundCycle ? foundCycle.meta.sessionsPerWeek : sessCount;

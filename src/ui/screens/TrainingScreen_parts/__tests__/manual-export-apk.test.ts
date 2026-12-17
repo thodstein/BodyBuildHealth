@@ -23,6 +23,7 @@ import { resetAppPlatformCache } from '../../../../core/app-platform';
 import { saveTextFileApk } from '../../../../core/apk-share';
 import { parseProgramCsv, parseProgramXlsx } from '../manual-import';
 import { getCycleById } from '../../../../data/lms-cycles/lms-cycle-index';
+import { hybridPlDowBySession } from '../../../../engines/manual-constructor/hybrid-export.shared';
 import { loadUserPrograms, createBlank, saveUserProgram } from '../../../../engines/user-program/program-store';
 import { ProgramManagerPanelWithProvider } from '../ProgramManagerPanel';
 import type { UserProgram, UserWeek } from '../../../../engines/user-program/user-program.types';
@@ -173,6 +174,54 @@ function combatProgram(): UserProgram {
   program.combat = { ...program.bb!, direction: 'combat', combatMeta: { discipline: 'boxing' } };
   delete program.bb;
   return program;
+}
+
+/** Hybrid: форма (2) — bbWeeks только ББ, сила в plRef; embedded — ПЛ-дни уже в bbWeeks. */
+function hybridProgram(embedded: boolean): UserProgram {
+  return {
+    meta: meta({
+      id: 'hybrid_print',
+      title: 'Гибрид печать',
+      direction: 'hybrid',
+      goal: 'powerbuilding',
+      daysPerWeek: 4,
+      weeks: 2,
+    }),
+    hybrid: {
+      direction: 'hybrid',
+      plRef: { sourceCycleId: 'cycle-01', sessionIndices: [0, 1, 2] },
+      bbWeeks: [
+        {
+          week: 1,
+          phase: 'accumulation',
+          deload: false,
+          sessions: [
+            {
+              id: 'hyb_s1',
+              name: 'ББ: Жим',
+              focus: 'chest',
+              dayOfWeek: 0,
+              blocks: [
+                {
+                  id: 'hyb_b1',
+                  type: 'compound',
+                  exerciseName: 'Жим штанги лёжа',
+                  muscle: 'chest',
+                  role: 'primary',
+                  sets: [{ reps: 8, rir: 2, weight: 100 }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      notes: '',
+      workMax: { squat: 150, bench: 100, deadlift: 180 },
+      level: 'intermediate',
+      weeksOverride: 2,
+      plInBbWeeks: embedded,
+    },
+  };
 }
 
 /** Две ББ-недели с разными упражнениями — для проверки экспорта только недели 2. */
@@ -522,6 +571,113 @@ describe('HTML/XSS', () => {
     expect(html).toContain('Неделя 1');
     expect(html).toContain(`Неделя ${cycle.meta.weeks} `);
     expect(html).toContain('Присед');
+  });
+
+  it('печать hybrid: форма (2) добавляет ПЛ-часть цикла, embedded — только bbWeeks', () => {
+    const form2Html = buildPrintedProgramHtml(hybridProgram(false));
+    expect(form2Html).toContain('ПЛ-часть (цикл');
+    expect(form2Html).toContain('ПЛ-часть · Неделя 1');
+    expect(form2Html).toContain('ПЛ-часть · Неделя 2');
+    expect(form2Html).toContain('Становая тяга');
+    expect(form2Html).toContain('Жим штанги лёжа');
+
+    const embeddedHtml = buildPrintedProgramHtml(hybridProgram(true));
+    expect(embeddedHtml).not.toContain('ПЛ-часть (цикл');
+    expect(embeddedHtml).not.toContain('Становая тяга');
+    expect(embeddedHtml).toContain('Жим штанги лёжа');
+  });
+
+  it('печать сессии выводит длительность/разминку/заминку только когда они заданы', () => {
+    const program = bbProgram();
+    const session = program.bb!.weeks[0].sessions[0];
+    session.estimatedMin = 65;
+    session.warmup = '10 мин дорожка + суставная';
+    session.cooldown = '5 мин растяжка';
+    const html = buildPrintedProgramHtml(program);
+    expect(html).toContain('~65 мин');
+    expect(html).toContain('Разминка: 10 мин дорожка + суставная');
+    expect(html).toContain('Заминка: 5 мин растяжка');
+
+    const bare = buildPrintedProgramHtml(bbProgram());
+    expect(bare).not.toContain('~65 мин');
+    expect(bare).not.toContain('Разминка:');
+    expect(bare).not.toContain('Заминка:');
+  });
+
+  it('печать блока выводит технику и заметку (note || comment) с экранированием', () => {
+    const program = bbProgram();
+    const block = program.bb!.weeks[0].sessions[0].blocks[0];
+    block.note = 'Лопатки сведены <b>жёстко</b>';
+    block.technique = 'Локти под 45° <img src=x onerror=alert(1)>';
+    const html = buildPrintedProgramHtml(program);
+    expect(html).toContain('Заметка/техника');
+    expect(html).toContain('Техника: Локти под 45° &lt;img src=x onerror=alert(1)&gt;');
+    expect(html).toContain('Лопатки сведены &lt;b&gt;жёстко&lt;/b&gt;');
+    expect(html).not.toContain('<img src=x');
+
+    const fallback = bbProgram();
+    fallback.bb!.weeks[0].sessions[0].blocks[0].comment = 'Комментарий из BB-плана';
+    expect(buildPrintedProgramHtml(fallback)).toContain('Комментарий из BB-плана');
+  });
+
+  it('печать экранирует workMax (PL LMS и hybrid форма 2): нет сырого <img из импорта', () => {
+    const xss = '<img src=x onerror=alert(1)>';
+    const pl = lmsPlProgram('cycle-01');
+    (pl.pl!.workMax as unknown as { squat: string }).squat = xss;
+    const plHtml = buildPrintedProgramHtml(pl);
+    expect(plHtml).not.toContain('<img');
+    expect(plHtml).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(plHtml).toContain('ПМ: присед &lt;img src=x onerror=alert(1)&gt;');
+
+    const hyb = hybridProgram(false);
+    (hyb.hybrid!.workMax as unknown as { squat: string }).squat = xss;
+    (hyb.hybrid!.workMax as unknown as { deadlift: string }).deadlift = xss;
+    const hybHtml = buildPrintedProgramHtml(hyb);
+    expect(hybHtml).not.toContain('<img');
+    expect(hybHtml).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(hybHtml).toContain('ПМ: присед &lt;img src=x onerror=alert(1)&gt;');
+  });
+
+  it('печать дней LMS-цикла показывает день недели согласованно с schedule/hybridPlDowBySession', () => {
+    const plHtml = buildPrintedProgramHtml(lmsPlProgram('cycle-01'));
+    expect(plHtml).toContain('День 1 · Пн');
+    expect(plHtml).toContain('День 2 · Ср');
+    expect(plHtml).toContain('День 3 · Пт');
+
+    const hyb = hybridProgram(false);
+    const cycle = getCycleById('cycle-01')!;
+    const dowMap = hybridPlDowBySession(hyb.hybrid, cycle.meta.sessionsPerWeek, 1);
+    const dowLabels = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    const hybHtml = buildPrintedProgramHtml(hyb);
+    expect(hybHtml).toContain(`День 1 · ${dowLabels[dowMap[0]]}`);
+    expect(hybHtml).toContain(`День 2 · ${dowLabels[dowMap[1]]}`);
+  });
+
+  it('печать hybrid форма 2: недели сверх цикла повторяют его по кругу (нед 5 = нед 1, не делод-4)', () => {
+    const program = hybridProgram(false);
+    program.hybrid!.plRef = { sourceCycleId: 'wendler-531', sessionIndices: [0, 1, 2, 3] };
+    program.hybrid!.bbWeeks = [];
+    program.hybrid!.weeksOverride = 12;
+    program.hybrid!.workMax = { squat: 150, bench: 100, deadlift: 180 };
+    const html = buildPrintedProgramHtml(program);
+    expect(html).toContain('ПЛ-часть · Неделя 1');
+    expect(html).toContain('ПЛ-часть · Неделя 5 (цикл 1)');
+    const chunk = (n: number) => {
+      const marker = `ПЛ-часть · Неделя ${n}`;
+      const start = html.indexOf(marker);
+      expect(start, `нет недели ${n}`).toBeGreaterThanOrEqual(0);
+      const rest = html.slice(start);
+      const tableStart = rest.indexOf('<table>');
+      const next = rest.indexOf('<h2>', 1);
+      return rest.slice(tableStart, next > 0 ? next : undefined);
+    };
+    expect(chunk(4)).not.toBe(chunk(1));
+    expect(chunk(5)).toBe(chunk(1));
+    expect(chunk(9)).toBe(chunk(1));
+    const phaseOf = (n: number) =>
+      html.match(new RegExp(`ПЛ-часть · Неделя ${n}[^<]*<span class="phase"[^>]*>([^<]+)`))?.[1] ?? '';
+    expect(phaseOf(1)).toBeTruthy();
+    expect(phaseOf(5)).toBe(phaseOf(1));
   });
 
   it('HTML не печатает RIRundefined, если у подхода нет RIR', () => {

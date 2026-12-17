@@ -381,6 +381,11 @@ export interface ProgramMeta {
   volumeGoal?: 'mev' | 'mav' | 'mrv';
   /** Техника интенсивности основной работы (rest_pause/drop_set/myo_reps/…), как в BB-авто. */
   intensityTechnique?: string;
+  /** Группа-специализация ББ-программы (focusGroup, напр. glutes/back/chest) — сохраняется между авто-заполнениями. */
+  focusGroup?: string;
+  /** Режим специализации BB-авто: слабые группы на MAV+10%, остальные — на MEV×1.5.
+   *  Отдельно от `specialization?: string[]` (список целевых мышц). */
+  specializationMode?: boolean;
   /** Связь с дизайном периодизации (периодизационный дизайнер): id + имя + хэш содержимого.
    *  Хэш меняется при правке дизайна — по нему UI определяет «дизайн изменён» (stale). */
   designRef?: { id: string; name: string; hash: string };

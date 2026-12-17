@@ -12,13 +12,19 @@
 import type { FullProgram } from '../../../engines/complete-program-library.engine';
 import { FULL_PROGRAM_LIBRARY } from '../../../engines/complete-program-library.engine';
 import { cycleTemplateToFullProgram } from '../../../engines/bb/cycle-to-plan';
-import { getCyclesByDirection, getCyclesByTrainingDirection } from '../../../data/lms-cycles/lms-cycle-index';
+import { getCyclesByDirection } from '../../../data/lms-cycles/lms-cycle-index';
 import type { SRCycleTemplate } from '../../../data/lms-cycles/lms-types';
+import { rankCycles, type UserGoal } from '../../../engines/lms/lms-selector.engine';
 import { WOMENS_PROGRAMS, CUSTOM_PROGRAMS } from './programs-data';
 
-/** Только силовые (ПЛ) LMS-циклы — ББ-циклы (`direction: 'bodybuilding'`) исключены. */
+/**
+ * Только пауэрлифтинг-циклы LMS (`direction: 'powerlifting'`).
+ * `normalizeCycleDirection === 'strength'` слишком широк: туда попадают
+ * bench-циклы (cycle-03/05/…), армрестлинг (cycle-04), выносливость и
+ * жим-специализации — в ПЛ-пикеры и ПЛ-шаблоны они попадать не должны.
+ */
 export function getStrengthLmsCycles(): SRCycleTemplate[] {
-  return getCyclesByTrainingDirection('strength');
+  return getCyclesByDirection('powerlifting').filter((c) => c.meta.period !== 'endurance');
 }
 
 /** BB-циклы LMS, приведённые к FullProgram (как в ББ-авто); embed-циклы не берём. */
@@ -63,10 +69,21 @@ export function lmsLevelsForUiLevel(level: string): string[] {
   return level ? [level] : [];
 }
 
+/** Map PL manual goal → UserGoal for LMS selector (speed/new). */
+export function plGoalToUserGoal(goal: string): UserGoal {
+  const g = (goal || '').toLowerCase();
+  if (g === 'pl_endurance' || g === 'endurance') return 'endurance';
+  if (g === 'pl_speed' || g === 'speed') return 'speed';
+  if (g === 'pl_peaking' || g === 'peaking' || g === 'peak') return 'peak';
+  if (g === 'pl_strength' || g === 'strength' || g === 'powerlifting') return 'strength';
+  return 'strength';
+}
+
 /**
  * Подобрать силовой LMS-цикл под UI-уровень, дни и (желательно) недели.
  * Приоритет: точное число дней/нед → совместимый уровень → ближайшие недели;
  * если точных дней нет — сначала циклы того же уровня, затем любой силовой.
+ * Работает только по пауэрлифтинг-циклам (`getStrengthLmsCycles`).
  */
 export function pickStrengthLmsCycle(
   level: string,
@@ -88,4 +105,45 @@ export function pickStrengthLmsCycle(
     return [...pool].sort((a, b) => diff(a) - diff(b))[0];
   }
   return pool[0];
+}
+
+export interface PickPlCycleParams {
+  goal: string;
+  level: string;
+  days: number;
+  weeks?: number;
+}
+
+/**
+ * Единый селектор ПЛ-цикла для визарда (превью), `autoFillPLDraft` и
+ * ПЛ-шаблонов быстрого старта. Один и тот же вход → один и тот же цикл,
+ * поэтому превью (`data-wiz-pl-cycle`, недели/дни) совпадает с тем, что
+ * создаёт «⚡ Создать и заполнить».
+ *
+ * Уровень маппится UI → LMS (`lmsLevelsForUiLevel`), `rankCycles` ранжирует
+ * по цели/уровню/дням, затем оставляем только `direction === 'powerlifting'`
+ * и приоритетно берём точное число дней; fallback — `pickStrengthLmsCycle`.
+ */
+export function pickPlCycleForAutoFill(params: PickPlCycleParams): SRCycleTemplate | undefined {
+  const { goal, level, days, weeks } = params;
+  const sessCount = Math.max(2, Math.min(6, Math.round(days) || 3));
+  const plCycles = getStrengthLmsCycles();
+  const plIds = new Set(plCycles.map((c) => c.meta.id));
+  try {
+    const lmsLevel = lmsLevelsForUiLevel(level)[0] ?? level;
+    const ranked = rankCycles({
+      goal: plGoalToUserGoal(goal),
+      level: lmsLevel as any,
+      daysPerWeek: sessCount,
+      direction: 'powerlifting',
+      mode: 'natural',
+    });
+    const plRanked = ranked.filter((r) => plIds.has(r.cycle.meta.id));
+    const exactDays = plRanked.filter((r) => r.cycle.meta.sessionsPerWeek === sessCount);
+    const top = (exactDays[0] ?? plRanked[0])?.cycle;
+    if (top) return top;
+  } catch {
+    /* fallback ниже */
+  }
+  return pickStrengthLmsCycle(level, days, weeks);
 }

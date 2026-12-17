@@ -14,7 +14,7 @@ export interface QuickTemplate {
   title: string;
   icon: string;
   desc: string;
-  dir: 'bb' | 'pl' | 'hybrid';
+  dir: 'bb' | 'pl' | 'hybrid' | 'arm';
   goal: string;
   level: string;
   days: number;
@@ -28,6 +28,12 @@ export interface QuickTemplate {
   loadStrategy?: string;
   /** Целевой объём мезоцикла (MEV/MAV/MRV). */
   volumeGoal?: 'mev' | 'mav' | 'mrv';
+  /** Группа-фокус (специализация) для ББ-шаблонов: glutes/back/chest/shoulders… */
+  focusGroup?: string;
+  /** Режим специализации (фокус-группа получает акцент объёма). */
+  specialization?: boolean;
+  /** Короткая заметка/пояснение к шаблону. */
+  note?: string;
 }
 
 export const QUICK_TEMPLATES: QuickTemplate[] = [
@@ -305,6 +311,100 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
     days: 5,
     weeks: 12,
     color: '#db2777',
+  },
+  // ── ARM: армрестлинг / армлифтинг ──
+  {
+    id: 'arm3',
+    title: 'Арм 3д/нед',
+    icon: '🦾',
+    desc: 'Стол + кисть + хват, 8 нед, средний',
+    dir: 'arm',
+    goal: 'strength',
+    level: 'intermediate',
+    days: 3,
+    weeks: 8,
+    color: '#f59e0b',
+    note: 'ARM-каркас: стол, кисть, хват — заполните упражнения в редакторе',
+  },
+  // ── ББ: специализация (focusGroup) ──
+  // Сплит push_pull_legs_4 / female_glute_3 выбраны по реальной сборке:
+  // с focusGroup на upper_lower_4/phul_4/glute_focus_4 движок даёт 11 упр. в
+  // отдельных днях (DAY_CAP_EXCEEDED), а эти сплиты проходят validateProgram без error.
+  {
+    id: 'glutes4',
+    title: 'Ягодицы 4д/нед',
+    icon: '🍑',
+    desc: 'PPL, 8 нед, средний',
+    dir: 'bb',
+    goal: 'hypertrophy',
+    level: 'intermediate',
+    days: 4,
+    weeks: 8,
+    color: '#ec4899',
+    splitPattern: 'push_pull_legs_4',
+    trainingFocus: 'hypertrophy',
+    loadStrategy: 'double_progression',
+    volumeGoal: 'mav',
+    focusGroup: 'glutes',
+    specialization: true,
+    note: 'Фокус: ягодицы (специализация)',
+  },
+  {
+    id: 'glutes3',
+    title: 'Ягодицы 3д/нед',
+    icon: '🍑',
+    desc: 'Glute Focus, 8 нед, новичок',
+    dir: 'bb',
+    goal: 'hypertrophy',
+    level: 'beginner',
+    days: 3,
+    weeks: 8,
+    color: '#f472b6',
+    splitPattern: 'female_glute_3',
+    trainingFocus: 'hypertrophy',
+    loadStrategy: 'double_progression',
+    volumeGoal: 'mav',
+    focusGroup: 'glutes',
+    specialization: true,
+    note: 'Фокус: ягодицы (специализация)',
+  },
+  {
+    id: 'back4',
+    title: 'Спина 4д/нед',
+    icon: '🔙',
+    desc: 'PPL, 8 нед, средний',
+    dir: 'bb',
+    goal: 'hypertrophy',
+    level: 'intermediate',
+    days: 4,
+    weeks: 8,
+    color: '#0ea5e9',
+    splitPattern: 'push_pull_legs_4',
+    trainingFocus: 'hypertrophy',
+    loadStrategy: 'double_progression',
+    volumeGoal: 'mav',
+    focusGroup: 'back',
+    specialization: true,
+    note: 'Фокус: спина (специализация)',
+  },
+  {
+    id: 'chest4',
+    title: 'Грудь 4д/нед',
+    icon: '🛡️',
+    desc: 'PPL, 8 нед, средний',
+    dir: 'bb',
+    goal: 'hypertrophy',
+    level: 'intermediate',
+    days: 4,
+    weeks: 8,
+    color: '#14b8a6',
+    splitPattern: 'push_pull_legs_4',
+    trainingFocus: 'hypertrophy',
+    loadStrategy: 'double_progression',
+    volumeGoal: 'mav',
+    focusGroup: 'chest',
+    specialization: true,
+    note: 'Фокус: грудь (специализация)',
   },
 ];
 

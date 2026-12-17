@@ -8,9 +8,12 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { ManualProgramWizard } from '../ManualProgramWizard';
+import { pickPlCycleForAutoFill } from '../manual-library-sources';
+import { autoFillDraftDispatch } from '../auto-fill-draft';
 import { intensityTechniqueOptions, isValidIntensityTechnique } from '../manual-plan-params';
 import { INTENSITY_TECHNIQUES } from '../../../../engines/bb/bb-autocoach.engine';
 import { createBlank } from '../../../../engines/user-program/program-store';
+import { DEFAULT_PROFILE } from '../training-profile';
 
 const buildMock = vi.hoisted(() => vi.fn());
 
@@ -315,5 +318,147 @@ describe('ManualProgramWizard: ББ-параметры на шаге 2', () => {
     });
     render(<ManualProgramWizard {...baseProps} step={3} days={4} weeks={8} />);
     expect(await screen.findByText(/💪 ББ · 3д\/нед × 8 нед/)).toBeInTheDocument();
+  });
+
+  it('превью ПЛ (step 3, embedded): показывает реальный силовой цикл, его недели/дни/период и подсказку', () => {
+    const cycle = pickPlCycleForAutoFill({ goal: 'pl_strength', level: 'intermediate', days: 4, weeks: 12 })!;
+    expect(cycle).toBeTruthy();
+    expect(cycle.meta.id.startsWith('cycle-bb-')).toBe(false);
+    expect(cycle.meta.direction).toBe('powerlifting');
+    const { container } = render(
+      <ManualProgramWizard
+        {...baseProps}
+        embedded
+        step={3}
+        direction="pl"
+        goal="pl_strength"
+        level="intermediate"
+        days={4}
+        weeks={12}
+      />,
+    );
+    const card = container.querySelector('.manual-wiz-preview-pl') as HTMLElement;
+    expect(card).toBeTruthy();
+    expect(card.getAttribute('data-wiz-pl-cycle')).toBe(cycle.meta.id);
+    expect(card.getAttribute('data-wiz-pl-cycle')).not.toMatch(/^cycle-bb-/);
+    expect(card.textContent).toContain(cycle.meta.title);
+    expect(card.textContent).toContain(`${cycle.meta.sessionsPerWeek} дн/нед`);
+    expect(card.textContent).toContain(`${cycle.meta.weeks} нед`);
+    expect(card.textContent).toContain(cycle.meta.level);
+    expect(card.textContent).toContain('Процентки цикла неизменны');
+    // ПЛ-превью синхронное: тяжёлая ББ-сборка не вызывается.
+    expect(buildMock).not.toHaveBeenCalled();
+  });
+
+  it('превью ПЛ: смена уровня/дней меняет подобранный цикл', () => {
+    const beginner3 = pickPlCycleForAutoFill({ goal: 'pl_strength', level: 'beginner', days: 3, weeks: 12 })!;
+    const advanced4 = pickPlCycleForAutoFill({ goal: 'pl_strength', level: 'advanced', days: 4, weeks: 12 })!;
+    expect(beginner3.meta.id).not.toBe(advanced4.meta.id);
+    expect(beginner3.meta.direction).toBe('powerlifting');
+    expect(advanced4.meta.direction).toBe('powerlifting');
+    const { container, rerender } = render(
+      <ManualProgramWizard
+        {...baseProps}
+        embedded
+        step={3}
+        direction="pl"
+        goal="pl_strength"
+        level="beginner"
+        days={3}
+        weeks={12}
+      />,
+    );
+    const card1 = container.querySelector('.manual-wiz-preview-pl') as HTMLElement;
+    expect(card1.getAttribute('data-wiz-pl-cycle')).toBe(beginner3.meta.id);
+    expect(card1.textContent).toContain(beginner3.meta.title);
+    expect(card1.textContent).toContain('3 дн/нед');
+
+    rerender(
+      <ManualProgramWizard
+        {...baseProps}
+        embedded
+        step={3}
+        direction="pl"
+        goal="pl_strength"
+        level="advanced"
+        days={4}
+        weeks={12}
+      />,
+    );
+    const card2 = container.querySelector('.manual-wiz-preview-pl') as HTMLElement;
+    expect(card2.getAttribute('data-wiz-pl-cycle')).toBe(advanced4.meta.id);
+    expect(card2.textContent).toContain(advanced4.meta.title);
+    expect(card2.textContent).toContain('4 дн/нед');
+  });
+
+  it('ПЛ-превью = autoFillDraftDispatch: тот же sourceCycleId, powerlifting-цикл, точные дни и недели', () => {
+    for (const level of ['beginner', 'intermediate', 'advanced']) {
+      for (const days of [3, 4, 5]) {
+        const { container, unmount } = render(
+          <ManualProgramWizard
+            {...baseProps}
+            embedded
+            step={3}
+            direction="pl"
+            goal="powerlifting"
+            level={level}
+            days={days}
+            weeks={12}
+          />,
+        );
+        const card = container.querySelector('.manual-wiz-preview-pl') as HTMLElement;
+        const previewId = card.getAttribute('data-wiz-pl-cycle');
+        expect(previewId, `${level}/${days}: превью без цикла`).toBeTruthy();
+        expect(previewId).not.toBe('none');
+        unmount();
+
+        const program = createBlank('pl');
+        program.meta.goal = 'powerlifting';
+        program.meta.level = level;
+        program.meta.weeks = 12;
+        let patch: any;
+        autoFillDraftDispatch({
+          program,
+          prof: DEFAULT_PROFILE,
+          days,
+          labMrvMultiplier: 1,
+          update: (p) => {
+            patch = p;
+          },
+          showToast: () => undefined,
+        });
+        const autoId = patch?.pl?.sourceCycleId;
+        expect(autoId, `${level}/${days}: auto-fill без цикла`).toBe(previewId);
+        const cycle = pickPlCycleForAutoFill({ goal: 'powerlifting', level, days, weeks: 12 })!;
+        expect(cycle.meta.direction, `${level}/${days}: не powerlifting`).toBe('powerlifting');
+        expect(cycle.meta.sessionsPerWeek, `${level}/${days}: дни не совпали`).toBe(days);
+        expect(cycle.meta.id).toBe(previewId);
+        expect(patch?.meta?.daysPerWeek).toBe(cycle.meta.sessionsPerWeek);
+        expect(patch?.meta?.weeks).toBe(cycle.meta.weeks);
+      }
+    }
+  });
+
+  it('превью ARM (step 3, embedded): дни/недели и каркас без падений', () => {
+    const { container } = render(
+      <ManualProgramWizard
+        {...baseProps}
+        embedded
+        step={3}
+        direction="arm"
+        goal="strength"
+        level="intermediate"
+        days={3}
+        weeks={8}
+      />,
+    );
+    const card = container.querySelector('[data-wiz-arm-preview]') as HTMLElement;
+    expect(card).toBeTruthy();
+    expect(card.textContent).toContain('Арм');
+    expect(card.textContent).toContain('3 дн/нед');
+    expect(card.textContent).toContain('8 нед');
+    expect(card.textContent).toContain('ARM-каркас');
+    expect(card.textContent).not.toContain('armMetadata');
+    expect(buildMock).not.toHaveBeenCalled();
   });
 });

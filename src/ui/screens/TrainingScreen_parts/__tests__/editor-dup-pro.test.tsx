@@ -111,6 +111,61 @@ function makePlProgram(id: string): UserProgram {
   return p;
 }
 
+function makeHybridProgram(id: string): UserProgram {
+  return {
+    meta: {
+      id,
+      title: 'Гибрид DUP',
+      author: '',
+      goal: 'pb_mass',
+      level: 'intermediate',
+      daysPerWeek: 4,
+      weeks: 1,
+      direction: 'hybrid',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      source: 'custom',
+    },
+    hybrid: {
+      direction: 'hybrid',
+      plRef: { sourceCycleId: 'cycle-01', sessionIndices: [0, 1, 2] },
+      bbWeeks: [
+        {
+          week: 1,
+          phase: 'accumulation',
+          deload: false,
+          sessions: [
+            {
+              id: `${id}-s1`,
+              name: 'ББ: Жим',
+              focus: 'chest',
+              dayOfWeek: 0,
+              blocks: [
+                {
+                  id: `${id}-b1`,
+                  type: 'compound',
+                  exerciseName: 'Жим штанги лёжа',
+                  muscle: 'chest',
+                  role: 'primary',
+                  sets: [
+                    { reps: 10, rir: 2, weight: 100, restSec: 90 },
+                    { reps: 10, rir: 2, weight: 100, restSec: 90 },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      notes: '',
+      workMax: { squat: 150, bench: 100, deadlift: 180 },
+      level: 'intermediate',
+      weeksOverride: 1,
+      plInBbWeeks: false,
+    },
+  };
+}
+
 function setStep(program: UserProgram, step: 'profile' | 'params' | 'weeks') {
   sessionStorage.setItem(MANUAL_STORAGE_KEYS.EDITOR_STEP, JSON.stringify({ id: program.meta.id, step }));
 }
@@ -263,6 +318,99 @@ describe('DupOverlayCard в шаге «Параметры»', () => {
     const { container } = renderEditor(program);
     expect(container.querySelector('[data-dup-card]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Применить DUP' })).toBeNull();
+  });
+
+  it('hybrid: карточка DUP с подсказкой про ББ-часть; применение меняет bbWeeks и не трогает plRef', async () => {
+    const program = makeHybridProgram('dup-hybrid');
+    const plRefBefore = { sourceCycleId: 'cycle-01', sessionIndices: [0, 1, 2] };
+    setStep(program, 'params');
+    const { container, getProgram } = renderEditor(program);
+
+    const card = container.querySelector('[data-dup-card]');
+    expect(card).toBeTruthy();
+    expect(card!.textContent).toContain('DUP применяется к ББ-части (ПЛ-цикл не меняется)');
+
+    fireEvent.click(screen.getByLabelText('Режим DUP'));
+    fireEvent.click(screen.getByRole('option', { name: /Полный DUP/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Применить DUP' }));
+
+    await waitFor(() => {
+      expect(getProgram().hybrid!.bbWeeks[0].sessions[0].blocks[0].character).toBe('тяж');
+    });
+
+    const next = getProgram();
+    expect(next.meta.direction).toBe('hybrid');
+    expect(next.bb).toBeUndefined();
+    expect(next.hybrid!.plRef).toEqual(plRefBefore);
+    expect(next.hybrid!.plRef.sessionIndices).toEqual([0, 1, 2]);
+    const block = next.hybrid!.bbWeeks[0].sessions[0].blocks[0];
+    expect(block.repsRange).toEqual([3, 5]);
+    expect(block.comment).toContain('[DUP: Силовой день (5×5, RIR 1)]');
+    expect(next.hybrid!.bbWeeks[0].sessions[0].character).toBe('тяж');
+    expect(block.sets[0].reps).toBe(5);
+    expect(block.sets[0].rir).toBe(1);
+    expect(block.sets[0].weight).toBe(116.7);
+    expect(await screen.findByText(/DUP: обновлено блоков 1, сессий 1/)).toBeInTheDocument();
+  });
+
+  it('embedded-hybrid (plInBbWeeks: true): DUP не меняет тяжёлые ПЛ-сессии (focus squat)', async () => {
+    const program = makeHybridProgram('dup-hybrid-embedded');
+    program.hybrid!.plInBbWeeks = true;
+    program.hybrid!.bbWeeks = [
+      {
+        week: 1,
+        phase: 'accumulation',
+        deload: false,
+        sessions: [
+          {
+            id: 'emb-heavy',
+            name: 'Тяжёлый присед',
+            focus: 'squat',
+            dayOfWeek: 0,
+            blocks: [
+              {
+                id: 'emb-b-heavy',
+                type: 'compound',
+                exerciseName: 'Приседания со штангой',
+                muscle: 'quads',
+                role: 'primary',
+                sets: [{ reps: 5, rir: 2, weight: 120, restSec: 180 }],
+              },
+            ],
+          },
+          {
+            id: 'emb-acc',
+            name: 'ББ: Жим',
+            focus: '',
+            dayOfWeek: 2,
+            blocks: [
+              {
+                id: 'emb-b-acc',
+                type: 'compound',
+                exerciseName: 'Жим штанги лёжа',
+                muscle: 'chest',
+                role: 'primary',
+                sets: [{ reps: 10, rir: 2, weight: 100, restSec: 90 }],
+              },
+            ],
+          },
+        ],
+      },
+    ];
+    const heavyBefore = JSON.parse(JSON.stringify(program.hybrid!.bbWeeks[0].sessions[0]));
+    setStep(program, 'params');
+    const { getProgram } = renderEditor(program);
+
+    fireEvent.click(screen.getByLabelText('Режим DUP'));
+    fireEvent.click(screen.getByRole('option', { name: /Полный DUP/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Применить DUP' }));
+
+    await waitFor(() => {
+      expect(getProgram().hybrid!.bbWeeks[0].sessions[1].blocks[0].character).toBe('тяж');
+    });
+    expect(getProgram().hybrid!.bbWeeks[0].sessions[0]).toEqual(heavyBefore);
+    expect(getProgram().hybrid!.bbWeeks[0].sessions[1].blocks[0].sets[0].reps).toBe(5);
+    expect(await screen.findByText(/DUP: обновлено блоков 1, сессий 1/)).toBeInTheDocument();
   });
 
   it('отмена (Ctrl+Z) возвращает программу до DUP', async () => {

@@ -234,7 +234,12 @@ describe('hybrid форма (2): bbWeeks + LMS-цикл в CSV/XLSX/HTML', () =>
     expect(parsedXlsx.program.bb!.weeks[0].deloadApplied).toBe(true);
     expect(parsedXlsx.program.bb!.weeks[1].deloadApplied).toBeUndefined();
 
-    // taperApplied не имеет колонки CSV/XLSX, но merged-неделя в JSON тренеру его сохраняет.
+    // taperApplied пишется колонкой «Тапер применён» и читается импортом; JSON тренеру тоже сохраняет.
+    expect(csv.split('\n')[0]).toContain('Тапер применён');
+    expect(parsedCsv.program.bb!.weeks[0].taperApplied).toBe(true);
+    expect(parsedCsv.program.bb!.weeks[1].taperApplied).toBeUndefined();
+    expect(parsedXlsx.program.bb!.weeks[0].taperApplied).toBe(true);
+    expect(parsedXlsx.program.bb!.weeks[1].taperApplied).toBeUndefined();
     const json = JSON.parse(buildProgramJsonForCoach(program));
     expect(json.weeks[0].deloadApplied).toBe(true);
     expect(json.weeks[0].taperApplied).toBe(true);
@@ -246,5 +251,65 @@ describe('hybrid форма (2): bbWeeks + LMS-цикл в CSV/XLSX/HTML', () =>
     const csv = buildProgramCsv(blank);
     expect(csv.trim().split('\n').length).toBeGreaterThan(1);
     expect(csv).toContain('Присед');
+  });
+
+  it('weeksOverride 12 с 4-недельным циклом (wendler-531): неделя 5 повторяет неделю 1 (не делод-4), фаза как у недели 1', () => {
+    const program = hybridProgram({
+      plRef: { sourceCycleId: 'wendler-531', sessionIndices: [0, 1, 2, 3] },
+      bbWeeks: [],
+      weeksOverride: 12,
+    });
+    const cycle = getCycleById('wendler-531')!;
+    expect(cycle.meta.weeks).toBe(4);
+
+    const csv = buildProgramCsv(program);
+    const parsed = parseProgramCsv(csv);
+    expect(parsed.ok, parsed.ok ? '' : parsed.error).toBe(true);
+    if (!parsed.ok) return;
+    const weeks = parsed.program.bb!.weeks;
+    expect(weeks).toHaveLength(12);
+    const sig = (w: UserWeek) =>
+      w.sessions.map((s) => ({
+        name: s.name,
+        blocks: s.blocks.map((b) => ({
+          exerciseName: b.exerciseName,
+          sets: b.sets.map((st) => ({ reps: st.reps, pct: st.pctOf1RM, weight: st.weight })),
+        })),
+      }));
+    // Неделя 4 — делод (40–60%), неделя 5 — снова неделя 1 (65/75/85%).
+    expect(sig(weeks[0])).not.toEqual(sig(weeks[3]));
+    expect(sig(weeks[4])).toEqual(sig(weeks[0]));
+    expect(sig(weeks[8])).toEqual(sig(weeks[0]));
+    expect(weeks[4].phase).toBe(weeks[0].phase);
+    expect(weeks[4].deload).toBe(weeks[0].deload);
+
+    const html = buildProgramPrintHtmlFile(program);
+    const sections = html.match(/<section[\s\S]*?<\/section>/g) ?? [];
+    expect(sections).toHaveLength(12);
+    const normalizeWeek = (s: string) => s.replace(/<strong>Неделя \d+<\/strong>/, '<strong>Неделя X</strong>');
+    expect(normalizeWeek(sections[3])).not.toBe(normalizeWeek(sections[0]));
+    expect(normalizeWeek(sections[4])).toBe(normalizeWeek(sections[0]));
+    expect(normalizeWeek(sections[8])).toBe(normalizeWeek(sections[0]));
+  });
+
+  it('PL LMS с totalWeeks <= длины цикла разворачивает недели как раньше (week 12 ≠ week 1)', () => {
+    const program = createBlank('pl');
+    program.meta.id = 'pl-lms-unchanged';
+    program.meta.weeks = 12;
+    program.pl!.sourceCycleId = 'cycle-01';
+    const cycle = getCycleById('cycle-01')!;
+    expect(cycle.meta.weeks).toBe(12);
+    const csv = buildProgramCsv(program);
+    const parsed = parseProgramCsv(csv);
+    expect(parsed.ok, parsed.ok ? '' : parsed.error).toBe(true);
+    if (!parsed.ok) return;
+    const weeks = parsed.program.bb!.weeks;
+    expect(weeks).toHaveLength(12);
+    const firstExercise = (w: UserWeek) => w.sessions[0]?.blocks[0]?.exerciseName ?? '';
+    const firstSetPct = (w: UserWeek) => w.sessions[0]?.blocks[0]?.sets[0]?.pctOf1RM ?? 0;
+    const expectedLast = expandCycleWeeks(cycle)[11][0].exercises[0];
+    expect(firstExercise(weeks[11])).toBe(expectedLast.name);
+    expect(firstSetPct(weeks[11])).toBeCloseTo(expectedLast.sets[0].pct, 4);
+    expect(JSON.stringify(weeks[11].sessions)).not.toBe(JSON.stringify(weeks[0].sessions));
   });
 });

@@ -1019,6 +1019,84 @@ describe('расширенный round-trip CSV/XLSX (холд, setKind, тех�
   });
 });
 
+describe('taperApplied — опциональная колонка «Тапер применён»', () => {
+  function programWithTaper(): UserProgram {
+    const program = makeFeatureRichProgram();
+    program.meta = { ...program.meta, id: 'prog_taper', title: 'Тапер round-trip' };
+    program.bb!.weeks[0] = { ...program.bb!.weeks[0], taperApplied: true };
+    program.bb!.weeks[1] = { ...program.bb!.weeks[1], taperApplied: false };
+    return program;
+  }
+
+  it('CSV: колонка в конце, «да»/«нет», round-trip сохраняет true/false', () => {
+    const csv = buildProgramCsv(programWithTaper());
+    const lines = csv.trim().split('\n');
+    const header = lines[0].split(',');
+    expect(header[header.length - 1]).toBe('Тапер применён');
+    const dataRows = lines.slice(1);
+    expect(dataRows.some((line) => line.endsWith(',да'))).toBe(true);
+    expect(dataRows.some((line) => line.endsWith(',нет'))).toBe(true);
+
+    const parsed = parseProgramCsv(csv);
+    expect(parsed.ok, parsed.ok ? '' : parsed.error).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.program.bb!.weeks[0].taperApplied).toBe(true);
+    expect(parsed.program.bb!.weeks[1].taperApplied).toBe(false);
+  });
+
+  it('XLSX: колонка в конце, «да»/«нет», round-trip сохраняет true/false', () => {
+    const exported = buildProgramXlsx(programWithTaper());
+    const bytes = exported instanceof Uint8Array ? exported : new Uint8Array(exported as unknown as ArrayBuffer);
+    const wb = XLSX.read(bytes, { type: 'array' });
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets['Программа'], { header: 1 });
+    expect(rows[0][rows[0].length - 1]).toBe('Тапер применён');
+    expect(rows.slice(1).some((row) => row[row.length - 1] === 'да')).toBe(true);
+    expect(rows.slice(1).some((row) => row[row.length - 1] === 'нет')).toBe(true);
+
+    const parsed = parseProgramXlsx(bytes);
+    expect(parsed.ok, parsed.ok ? '' : parsed.error).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.program.bb!.weeks[0].taperApplied).toBe(true);
+    expect(parsed.program.bb!.weeks[1].taperApplied).toBe(false);
+  });
+
+  it('без поля колонки нет, старый 18-колоночный файл читается, taperApplied не выставляется', () => {
+    const csv = buildProgramCsv(makeProgram());
+    const header = csv.split('\n')[0].split(',');
+    expect(header).toHaveLength(18);
+    expect(header).not.toContain('Тапер применён');
+
+    const parsed = parseProgramCsv(csv);
+    expect(parsed.ok, parsed.ok ? '' : parsed.error).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.program.bb!.weeks[0].taperApplied).toBeUndefined();
+  });
+
+  it('алиасы заголовка (тапер применён/применен, taperapplied, тапер) и пустая ячейка', () => {
+    for (const headerName of ['Тапер применён', 'Тапер применен', 'taperApplied', 'Тапер']) {
+      const csv = [`${HEADER},${headerName}`, `${csvRow({})},да`, `${csvRow({ exercise: 'Приседания' })},`].join('\n');
+      const result = parseProgramCsv(csv);
+      expect(result.ok, `${headerName}: ${result.ok ? '' : result.error}`).toBe(true);
+      if (!result.ok) continue;
+      expect(result.program.bb!.weeks[0].taperApplied).toBe(true);
+    }
+
+    const emptyOnly = parseProgramCsv([`${HEADER},Тапер применён`, `${csvRow({})},`].join('\n'));
+    expect(emptyOnly.ok, emptyOnly.ok ? '' : emptyOnly.error).toBe(true);
+    if (!emptyOnly.ok) return;
+    expect('taperApplied' in emptyOnly.program.bb!.weeks[0]).toBe(false);
+  });
+
+  it('битое значение «Тапер применён» — ошибка строки с номером и колонкой', () => {
+    const result = parseProgramCsv([`${HEADER},Тапер применён`, `${csvRow({})},может`].join('\n'));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain('Строка 2');
+      expect(result.error).toContain('«Тапер применён»');
+    }
+  });
+});
+
 describe('parseProgramCsv — несколько сессий с одинаковым «День»', () => {
   it('две сессии «День 1» в одной неделе не сливаются в один день', () => {
     const csv = [
@@ -1872,6 +1950,9 @@ describe('ManualImportCard — APK-safe разметка', () => {
     expect(blockExtras).not.toContain('техника блока');
     const scheduleNotes = container.querySelector('[data-import-loss="schedule-notes"]')?.textContent ?? '';
     expect(scheduleNotes).toContain('микроцикл');
+    expect(scheduleNotes).toContain('phaseOverride, character');
+    // taperApplied переносится колонкой «Тапер применён», больше не потеря.
+    expect(scheduleNotes).not.toContain('taperApplied');
     // Фокус дня переносится колонкой «Фокус дня», больше не потеря.
     expect(scheduleNotes).not.toContain('Фокус дня');
   });

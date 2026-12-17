@@ -464,6 +464,72 @@ describe('applyDupToManualProgram — пропуски, beginner, отсутст
     expect(res.program.hybrid!.bbWeeks[0].sessions[0].blocks[0].character).toBe('тяж');
     expect(res.program.hybrid!.bbWeeks[0].sessions[0].character).toBe('тяж');
     expect(res.changedBlocks).toBe(1);
+    // Форма (2): plRef не трогается.
+    expect(res.program.hybrid!.plRef).toEqual(p.hybrid!.plRef);
+  });
+
+  it('embedded-hybrid (plInBbWeeks): тяжёлые ПЛ-сессии (squat/bench/deadlift/other) не меняются, ББ-сессии меняются', () => {
+    const p = createBlank('hybrid');
+    p.meta.id = 'dup-hybrid-embedded';
+    p.meta.daysPerWeek = 4;
+    p.meta.level = 'advanced';
+    p.meta.weeks = 1;
+    p.hybrid!.plInBbWeeks = true;
+    const heavy = mkSession('heavy', [mkBlock('hs', 'quads', [{ reps: 5, rir: 2, weight: 120, restSec: 180 }])]);
+    heavy.focus = 'squat';
+    const bench = mkSession('bench', [mkBlock('hb', 'chest', [{ reps: 3, rir: 1, weight: 100, restSec: 180 }])]);
+    bench.focus = 'bench';
+    const accessory = mkSession('acc', [mkBlock('ab', 'chest', [{ reps: 10, rir: 2, weight: 60, restSec: 90 }])]);
+    accessory.focus = '';
+    p.hybrid!.bbWeeks = [mkWeek(1, [heavy, bench, accessory])];
+    const snapshot = clone(p);
+
+    const res = applyDupToManualProgram(p, { mode: 'full_dup', cycleDays: 3 });
+    expect(p).toEqual(snapshot);
+    const sessions = res.program.hybrid!.bbWeeks[0].sessions;
+    // Тяжёлые ПЛ-сессии не изменены ни в блоках, ни в character/comment.
+    expect(sessions[0]).toEqual(snapshot.hybrid!.bbWeeks[0].sessions[0]);
+    expect(sessions[1]).toEqual(snapshot.hybrid!.bbWeeks[0].sessions[1]);
+    expect(sessions[0].blocks[0].character).toBeUndefined();
+    expect(sessions[1].blocks[0].character).toBeUndefined();
+    // ББ-сессия изменена (первый DUP-день мышцы — тяжёлый).
+    expect(sessions[2].blocks[0].character).toBe('тяж');
+    expect(sessions[2].character).toBe('тяж');
+    expect(sessions[2].blocks[0].sets[0].reps).toBe(5);
+    expect(res.changedBlocks).toBe(1);
+    expect(res.changedSessions).toBe(1);
+  });
+
+  it('embedded-hybrid: плиточные focus other/deadlift тоже пропускаются', () => {
+    const p = createBlank('hybrid');
+    p.meta.id = 'dup-hybrid-embedded-other';
+    p.meta.level = 'advanced';
+    p.hybrid!.plInBbWeeks = true;
+    const dl = mkSession('dl', [mkBlock('d1', 'back', [{ reps: 3, rir: 2, weight: 180 }])]);
+    dl.focus = 'deadlift';
+    const other = mkSession('other', [mkBlock('o1', 'shoulders', [{ reps: 8, rir: 2, weight: 40 }])]);
+    other.focus = 'other';
+    p.hybrid!.bbWeeks = [mkWeek(1, [dl, other])];
+    const res = applyDupToManualProgram(p, { mode: 'heavy_light', cycleDays: 2 });
+    expect(res.changedBlocks).toBe(0);
+    expect(res.changedSessions).toBe(0);
+    expect(res.program.hybrid!.bbWeeks[0].sessions[0].blocks[0].character).toBeUndefined();
+    expect(res.program.hybrid!.bbWeeks[0].sessions[1].blocks[0].character).toBeUndefined();
+  });
+
+  it('форма (2) hybrid (plInBbWeeks=false): меняются только ББ-блоки, plRef не трогается', () => {
+    const p = createBlank('hybrid');
+    p.meta.id = 'dup-hybrid-form2';
+    p.meta.level = 'advanced';
+    p.hybrid!.plInBbWeeks = false;
+    p.hybrid!.plRef = { sourceCycleId: 'cycle-01', sessionIndices: [0, 1, 2] };
+    p.hybrid!.bbWeeks = [mkWeek(1, [mkSession('s1', [mkBlock('b1', 'chest', [{ reps: 10, rir: 2, weight: 60 }])])])];
+    const plRefBefore = clone(p.hybrid!.plRef);
+    const res = applyDupToManualProgram(p, { mode: 'full_dup', cycleDays: 3 });
+    expect(res.program.hybrid!.plRef).toEqual(plRefBefore);
+    expect(res.program.hybrid!.bbWeeks[0].sessions[0].blocks[0].character).toBe('тяж');
+    expect(res.changedBlocks).toBe(1);
+    expect(res.changedSessions).toBe(1);
   });
 
   it('не-bb (pl) → без изменений + note', () => {

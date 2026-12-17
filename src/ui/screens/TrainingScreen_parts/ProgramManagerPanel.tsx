@@ -155,6 +155,7 @@ import type { Exercise } from '../../../core/types';
 import { detectLift } from '../../../engines/lms/lms-to-pl';
 import { ManualProgramWizard, type WizardStep, type WizardDirection } from './ManualProgramWizard';
 import { buildBBUserProgramFromProfileAsync, getStrengthLmsCycles, pickStrengthLmsCycle } from './auto-fill-draft';
+import { pickPlCycleForAutoFill } from './manual-library-sources';
 import { applyPlDeloadProtocol, sessionDayOfWeek } from './program-editor-logic';
 import { periodLabelRu } from '../../../data/lms-cycles/period-labels';
 import { MANUAL_STORAGE_KEYS } from '../../../engines/manual-constructor/manual-storage';
@@ -952,9 +953,27 @@ export function buildBBSkeleton(days: number, weeks: number, splitPattern?: stri
   }));
 }
 
+/** ARM-каркас: недели × дни с тегами (TableHeavy/GripHeavy/Support/…), блоки пустые. */
+export function buildArmSkeleton(days: number, weeks: number): UserWeek[] {
+  const tags = ['TableHeavy', 'GripHeavy', 'Support', 'Technique', 'Strength'];
+  return Array.from({ length: weeks }, (_, wi) => ({
+    week: wi + 1,
+    phase: 'accumulation' as const,
+    deload: false,
+    sessions: Array.from({ length: days }, (_, si) => ({
+      id: newId('ses'),
+      name: `Арм День ${si + 1}`,
+      focus: tags[si % tags.length],
+      dayOfWeek: si % 7,
+      blocks: [],
+    })),
+  }));
+}
+
 /**
  * Собрать программу из быстрого шаблона (общая логика applyQuickTemplate и тестов):
- * ББ — сборка в воркере, ПЛ — силовой LMS-цикл, hybrid — ПЛ-цикл + ББ-недели.
+ * ББ — сборка в воркере, ПЛ — силовой LMS-цикл, hybrid — ПЛ-цикл + ББ-недели,
+ * ARM — редактируемый каркас недель/дней (buildArmSkeleton).
  * meta.daysPerWeek/weeks/weeksOverride согласованы с телом (для ПЛ — с циклом).
  */
 export async function buildQuickTemplateProgram(tpl: QuickTemplate, prof: TrainingProfile): Promise<UserProgram> {
@@ -970,10 +989,34 @@ export async function buildQuickTemplateProgram(tpl: QuickTemplate, prof: Traini
       trainingFocus: tpl.trainingFocus,
       loadStrategy: tpl.loadStrategy,
       volumeGoal: tpl.volumeGoal,
+      focusGroup: tpl.focusGroup,
+      specialization: tpl.specialization,
     });
   }
+  if (tpl.dir === 'arm') {
+    const p = createBlank('arm');
+    p.meta.title = tpl.title;
+    p.meta.goal = tpl.goal || 'strength';
+    p.meta.level = tpl.level;
+    p.meta.daysPerWeek = tpl.days;
+    p.meta.weeks = tpl.weeks;
+    if (p.arm) {
+      p.arm.weeks = buildArmSkeleton(tpl.days, tpl.weeks);
+      p.arm.microcycleTemplate = {
+        daySlots:
+          p.arm.weeks[0]?.sessions.map((session, index) => ({ day: index + 1, label: session.name, muscles: [] })) ??
+          [],
+      };
+    }
+    return p;
+  }
   if (tpl.dir === 'pl') {
-    const foundCycle = pickStrengthLmsCycle(tpl.level, tpl.days, tpl.weeks);
+    const foundCycle = pickPlCycleForAutoFill({
+      goal: tpl.goal,
+      level: tpl.level,
+      days: tpl.days,
+      weeks: tpl.weeks,
+    });
     const p = createBlank('pl');
     p.meta.title = tpl.title;
     p.meta.goal = 'powerlifting';
@@ -1475,21 +1518,6 @@ export const ProgramManagerPanel: React.FC = () => {
   const closeWizard = () => {
     resetWizardMeta();
     setWizardOpen(false);
-  };
-  const buildArmSkeleton = (days: number, weeks: number): UserWeek[] => {
-    const tags = ['TableHeavy', 'GripHeavy', 'Support', 'Technique', 'Strength'];
-    return Array.from({ length: weeks }, (_, wi) => ({
-      week: wi + 1,
-      phase: 'accumulation' as const,
-      deload: false,
-      sessions: Array.from({ length: days }, (_, si) => ({
-        id: newId('ses'),
-        name: `Арм День ${si + 1}`,
-        focus: tags[si % tags.length],
-        dayOfWeek: [0, 2, 4, 1, 3][si % 5],
-        blocks: [],
-      })),
-    }));
   };
 
   const startCreate = (dir: 'bb' | 'pl' | 'hybrid' | 'arm') => {
@@ -2878,6 +2906,8 @@ export const ProgramManagerPanel: React.FC = () => {
         const cycleId = program.pl?.sourceCycleId || '';
         const cycle = cycleId ? getStrengthLmsCycles().find((c) => c.meta.id === cycleId) : undefined;
         flash('🏆 ' + tpl.title + (cycle ? ' — цикл «' + cycle.meta.title + '»' : ' — цикл не подобран'));
+      } else if (tpl.dir === 'arm') {
+        flash('🚀 ' + tpl.title + ' — готово');
       } else {
         const cycleId = program.hybrid?.plRef?.sourceCycleId || '';
         const cycle = cycleId ? getStrengthLmsCycles().find((c) => c.meta.id === cycleId) : undefined;
@@ -2897,6 +2927,14 @@ export const ProgramManagerPanel: React.FC = () => {
       p.meta.level = tpl.level;
       p.meta.daysPerWeek = tpl.days;
       p.meta.weeks = tpl.weeks;
+      if (tpl.dir === 'arm' && p.arm) {
+        p.arm.weeks = buildArmSkeleton(tpl.days, tpl.weeks);
+        p.arm.microcycleTemplate = {
+          daySlots:
+            p.arm.weeks[0]?.sessions.map((session, index) => ({ day: index + 1, label: session.name, muscles: [] })) ??
+            [],
+        };
+      }
       openTemplateProgram(p);
       flash('⚠ ' + tpl.title + ' — заполните упражнения в редакторе (авто-сборка не удалась)');
     } finally {

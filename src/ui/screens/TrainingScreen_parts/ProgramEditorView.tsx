@@ -129,8 +129,11 @@ import { getCycleById } from '../../../data/lms-cycles/lms-cycle-index';
 import type { SRCycleTemplate } from '../../../data/lms-cycles/lms-types';
 import { buildManualLibraryPrograms, getStrengthLmsCycles } from './manual-library-sources';
 import { isSplitPatternCompatible, splitOptionsFor } from './manual-plan-params';
-import { lmsCycleToSchedule } from '../../../engines/lms/lms-to-pl';
-import { hybridPlEmbeddedInBbWeeks } from '../../../engines/manual-constructor/hybrid-export.shared';
+import { expandCycleWeeks, lmsCycleToSchedule, type PLScheduledDay } from '../../../engines/lms/lms-to-pl';
+import {
+  hybridPlDowBySession,
+  hybridPlEmbeddedInBbWeeks,
+} from '../../../engines/manual-constructor/hybrid-export.shared';
 import { programCounts } from './program-counts';
 import {
   getReferencedCycle,
@@ -286,8 +289,20 @@ const bbFocusLabelRu = (v: string): string =>
   (({ strength: 'Сила', hypertrophy: 'Масса', endurance: 'Выносливость' }) as Record<string, string>)[v] ?? v;
 const bbIntensityLabelRu = (v: string): string =>
   (INTENSITY_TECHNIQUES as Record<string, { label?: string } | undefined>)[v]?.label ?? v;
-const DIR_COLOR: Record<string, string> = { bb: '#00e68a', pl: '#a78bfa', hybrid: '#3b82f6', combat: '#f97316' };
-const DIR_LABEL: Record<string, string> = { bb: 'ББ', pl: 'ПЛ', hybrid: 'Hybrid', combat: '🥊 Единоборства' };
+const DIR_COLOR: Record<string, string> = {
+  bb: '#00e68a',
+  pl: '#a78bfa',
+  hybrid: '#3b82f6',
+  arm: '#f59e0b',
+  combat: '#f97316',
+};
+const DIR_LABEL: Record<string, string> = {
+  bb: 'ББ',
+  pl: 'ПЛ',
+  hybrid: 'Hybrid',
+  arm: 'АРМ',
+  combat: '🥊 Единоборства',
+};
 const SOURCE_LABEL: Record<string, string> = {
   custom: 'своя',
   cloned_library: 'из библиотеки',
@@ -676,6 +691,74 @@ const PL_LIFT_LABEL: Record<string, string> = {
   accessory: 'Аксессуар',
 };
 
+/** Заметка/техника блока для печати: `technique` + `note || comment`, без выдуманных полей. */
+function printedBlockDetails(b: { technique?: unknown; note?: unknown; comment?: unknown }): string {
+  const parts: string[] = [];
+  if (typeof b.technique === 'string' && b.technique.trim()) parts.push(`Техника: ${b.technique.trim()}`);
+  const note =
+    typeof b.note === 'string' && b.note.trim()
+      ? b.note.trim()
+      : typeof b.comment === 'string' && b.comment.trim()
+        ? b.comment.trim()
+        : '';
+  if (note) parts.push(note);
+  return parts.join(' · ');
+}
+
+/** Детали сессии для печати: длительность/разминка/заминка — только заданные. */
+function printedSessionDetails(s: { estimatedMin?: unknown; warmup?: unknown; cooldown?: unknown }): string {
+  const parts: string[] = [];
+  if (typeof s.estimatedMin === 'number' && Number.isFinite(s.estimatedMin) && s.estimatedMin > 0) {
+    parts.push(`~${s.estimatedMin} мин`);
+  }
+  if (typeof s.warmup === 'string' && s.warmup.trim()) parts.push(`Разминка: ${s.warmup.trim()}`);
+  if (typeof s.cooldown === 'string' && s.cooldown.trim()) parts.push(`Заминка: ${s.cooldown.trim()}`);
+  if (!parts.length) return '';
+  return `<p style="margin:2px 0 8px;padding:6px 10px;background:#f5f5f5;border-left:3px solid #9ca3af;font-size:11px;color:#374151;white-space:pre-wrap">${escapeHtml(parts.join(' · '))}</p>`;
+}
+
+/** Фаза/делод LMS-недели по авторской разметке цикла (sourcePhases/phases/deloadWeeks/period). */
+function cycleWeekPhaseInfo(
+  cycle: SRCycleTemplate | undefined,
+  weekNumber: number,
+): { phaseLabel: string; deload: boolean } {
+  const phaseBlocks = cycle?.meta.sourcePhases?.length ? cycle.meta.sourcePhases : cycle?.meta.phases;
+  const block = phaseBlocks?.find((b) => weekNumber >= b.weekStart && weekNumber <= b.weekEnd);
+  const deload = block?.phase === 'deload' || cycle?.meta.deloadWeeks?.includes(weekNumber) === true;
+  const phaseLabel =
+    block?.phase === 'build'
+      ? 'intensification'
+      : block?.phase === 'peak'
+        ? 'peaking'
+        : block?.phase === 'deload' || deload
+          ? 'deload'
+          : cycle?.meta.period === 'peak'
+            ? 'peaking'
+            : 'accumulation';
+  return { phaseLabel, deload };
+}
+
+/** Таблицы дней LMS-цикла для печати (PL LMS и ПЛ-часть hybrid формы 2). */
+function printLmsCycleDays(dayList: PLScheduledDay[]): string[] {
+  const out: string[] = [];
+  for (const pd of dayList) {
+    const dayTitle = pd.dowLabel ? `${pd.label} · ${pd.dowLabel}` : pd.label;
+    out.push(
+      `<table><thead><tr><th colspan="7">${escapeHtml(dayTitle)}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>%1RM</th><th>Повт</th><th>Сетов</th><th>RIR</th><th>Вес</th></tr></thead><tbody>`,
+    );
+    for (const ex of pd.exercises as any[]) {
+      const groups = Array.isArray(ex.sets) && ex.sets.length ? ex.sets : [null];
+      groups.forEach((st: any, si: number) => {
+        out.push(
+          `<tr><td>${si === 0 ? escapeHtml(ex.name) : ''}</td><td>${si === 0 ? escapeHtml(ex.muscleGroup || '') : ''}</td><td>${typeof st?.pct === 'number' && st.pct > 0 ? fmtPct(st.pct) + '%' : '-'}</td><td>${escapeHtml(st?.reps ?? '-')}</td><td>${escapeHtml(st?.sets ?? '-')}</td><td>${escapeHtml(st?.rir ?? '-')}</td><td>${typeof st?.weight === 'number' && st.weight > 0 ? escapeHtml(st.weight) + ' кг' : '-'}</td></tr>`,
+        );
+      });
+    }
+    out.push('</tbody></table>');
+  }
+  return out;
+}
+
 export function buildPrintedProgramHtml(program: UserProgram): string {
   const safeTitle = escapeHtml(program.meta.title);
   const html: string[] = [];
@@ -713,20 +796,23 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
         );
       for (const s of w.sessions) {
         html.push(
-          `<table><thead><tr><th colspan="8">${escapeHtml(s.name || 'День')} ${s.focus ? '· ' + escapeHtml(s.focus) : ''}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Сет</th><th>Повт</th><th>RIR</th><th>Вес</th><th>Темп</th><th>Суперсет</th></tr></thead><tbody>`,
+          `<table><thead><tr><th colspan="9">${escapeHtml(s.name || 'День')} ${s.focus ? '· ' + escapeHtml(s.focus) : ''}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Сет</th><th>Повт</th><th>RIR</th><th>Вес</th><th>Темп</th><th>Суперсет</th><th>Заметка/техника</th></tr></thead><tbody>`,
         );
         for (const b of s.blocks) {
           if (!b.exerciseName) continue;
           const sup = b.supersetWith ? '⊕' : '-';
           const sets: Array<(typeof b.sets)[number] | null> = b.sets.length ? b.sets : [null];
+          const blockDetails = printedBlockDetails(b);
           sets.forEach((st, si) => {
             const tempo = st?.tempo || b.tempoSpec || '-';
             html.push(
-              `<tr><td>${si === 0 ? escapeHtml(b.exerciseName) : ''}</td><td>${si === 0 ? escapeHtml(GROUP_RU[b.muscle] ?? b.muscle) : ''}</td><td>${si + 1}</td><td>${escapeHtml(st?.reps ?? '-')}</td><td>${escapeHtml(st?.rir ?? '-')}</td><td>${st && typeof st.weight === 'number' ? escapeHtml(st.weight) + ' кг' : '-'}</td><td>${escapeHtml(tempo)}</td><td>${si === 0 ? escapeHtml(sup) : ''}</td></tr>`,
+              `<tr><td>${si === 0 ? escapeHtml(b.exerciseName) : ''}</td><td>${si === 0 ? escapeHtml(GROUP_RU[b.muscle] ?? b.muscle) : ''}</td><td>${si + 1}</td><td>${escapeHtml(st?.reps ?? '-')}</td><td>${escapeHtml(st?.rir ?? '-')}</td><td>${st && typeof st.weight === 'number' ? escapeHtml(st.weight) + ' кг' : '-'}</td><td>${escapeHtml(tempo)}</td><td>${si === 0 ? escapeHtml(sup) : ''}</td><td>${si === 0 ? escapeHtml(blockDetails) : ''}</td></tr>`,
             );
           });
         }
         html.push('</tbody></table>');
+        const sessionDetails = printedSessionDetails(s);
+        if (sessionDetails) html.push(sessionDetails);
         if (s.note)
           html.push(
             `<p style="margin:2px 0 8px;padding:6px 10px;background:#f0fdf4;border-left:3px solid #00e68a;font-size:11px;color:#166534;white-space:pre-wrap">💬 ${escapeHtml(s.note)}</p>`,
@@ -743,7 +829,7 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
         );
         for (const d of w.days) {
           html.push(
-            `<table><thead><tr><th colspan="6">${escapeHtml(d.name)}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>%1RM</th><th>Повт</th><th>Сетов</th><th>RIR</th></tr></thead><tbody>`,
+            `<table><thead><tr><th colspan="7">${escapeHtml(d.name)}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>%1RM</th><th>Повт</th><th>Сетов</th><th>RIR</th><th>Заметка</th></tr></thead><tbody>`,
           );
           for (const ex of d.exercises) {
             // Стартовые/визард-упражнения ПЛ могут быть без имени (только `lift`):
@@ -752,7 +838,7 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
             const groups = ex.sets.length ? ex.sets : [null];
             groups.forEach((st, si) => {
               html.push(
-                `<tr><td>${si === 0 ? escapeHtml(exLabel) : ''}</td><td>${si === 0 ? escapeHtml(ex.muscle || ex.lift || '') : ''}</td><td>${st && typeof st.pct === 'number' ? fmtPct(st.pct) + '%' : '-'}</td><td>${escapeHtml(st?.reps ?? '-')}</td><td>${escapeHtml(st?.sets ?? '-')}</td><td>${escapeHtml(st?.rir ?? '-')}</td></tr>`,
+                `<tr><td>${si === 0 ? escapeHtml(exLabel) : ''}</td><td>${si === 0 ? escapeHtml(ex.muscle || ex.lift || '') : ''}</td><td>${st && typeof st.pct === 'number' ? fmtPct(st.pct) + '%' : '-'}</td><td>${escapeHtml(st?.reps ?? '-')}</td><td>${escapeHtml(st?.sets ?? '-')}</td><td>${escapeHtml(st?.rir ?? '-')}</td><td>${si === 0 && ex.note ? escapeHtml(ex.note) : ''}</td></tr>`,
               );
             });
           }
@@ -769,41 +855,18 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
       const totalWeeks = Math.max(1, Math.min(52, cycle?.meta.weeks ?? program.meta.weeks ?? 4));
       html.push(`<h2>ПЛ-цикл: ${escapeHtml(cycle?.meta.title || String(cycleId))}</h2>`);
       html.push(
-        `<div class="meta">ПМ: присед ${program.pl.workMax?.squat ?? '-'} · жим ${program.pl.workMax?.bench ?? '-'} · тяга ${program.pl.workMax?.dead ?? '-'} кг</div>`,
+        `<div class="meta">ПМ: присед ${escapeHtml(program.pl.workMax?.squat ?? '-')} · жим ${escapeHtml(program.pl.workMax?.bench ?? '-')} · тяга ${escapeHtml(program.pl.workMax?.dead ?? '-')} кг</div>`,
       );
-      const phaseBlocks = cycle?.meta.sourcePhases?.length ? cycle.meta.sourcePhases : cycle?.meta.phases;
+      const plCycleWeeks = cycle ? Math.max(1, expandCycleWeeks(cycle).length || cycle.meta.weeks || 1) : 1;
       for (let weekNumber = 1; weekNumber <= totalWeeks; weekNumber++) {
-        const weekDays = cycleId ? lmsCycleToSchedule(cycleId, program.pl.workMax ?? {}, dowBySession, weekNumber) : [];
+        const cycleWeek = ((weekNumber - 1) % plCycleWeeks) + 1;
+        const weekDays = cycleId ? lmsCycleToSchedule(cycleId, program.pl.workMax ?? {}, dowBySession, cycleWeek) : [];
         if (weekDays.length === 0) break;
-        const block = phaseBlocks?.find((b) => weekNumber >= b.weekStart && weekNumber <= b.weekEnd);
-        const deload = block?.phase === 'deload' || cycle?.meta.deloadWeeks?.includes(weekNumber) === true;
-        const phaseLabel =
-          block?.phase === 'build'
-            ? 'intensification'
-            : block?.phase === 'peak'
-              ? 'peaking'
-              : block?.phase === 'deload' || deload
-                ? 'deload'
-                : cycle?.meta.period === 'peak'
-                  ? 'peaking'
-                  : 'accumulation';
+        const { phaseLabel, deload } = cycleWeekPhaseInfo(cycle, cycleWeek);
         html.push(
-          `<h2>Неделя ${weekNumber} <span class="phase" style="background:${deload ? '#f59e0b20' : '#a78bfa20'};color:${deload ? '#f59e0b' : '#a78bfa'}">${escapeHtml(phaseLabel)}${deload ? ' · делод' : ''}</span></h2>`,
+          `<h2>Неделя ${weekNumber}${cycleWeek !== weekNumber ? ` (цикл ${cycleWeek})` : ''} <span class="phase" style="background:${deload ? '#f59e0b20' : '#a78bfa20'};color:${deload ? '#f59e0b' : '#a78bfa'}">${escapeHtml(phaseLabel)}${deload ? ' · делод' : ''}</span></h2>`,
         );
-        for (const pd of weekDays) {
-          html.push(
-            `<table><thead><tr><th colspan="7">${escapeHtml(pd.label)}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>%1RM</th><th>Повт</th><th>Сетов</th><th>RIR</th><th>Вес</th></tr></thead><tbody>`,
-          );
-          for (const ex of pd.exercises as any[]) {
-            const groups = Array.isArray(ex.sets) && ex.sets.length ? ex.sets : [null];
-            groups.forEach((st: any, si: number) => {
-              html.push(
-                `<tr><td>${si === 0 ? escapeHtml(ex.name) : ''}</td><td>${si === 0 ? escapeHtml(ex.muscleGroup || '') : ''}</td><td>${typeof st?.pct === 'number' && st.pct > 0 ? fmtPct(st.pct) + '%' : '-'}</td><td>${escapeHtml(st?.reps ?? '-')}</td><td>${escapeHtml(st?.sets ?? '-')}</td><td>${escapeHtml(st?.rir ?? '-')}</td><td>${typeof st?.weight === 'number' && st.weight > 0 ? escapeHtml(st.weight) + ' кг' : '-'}</td></tr>`,
-              );
-            });
-          }
-          html.push('</tbody></table>');
-        }
+        html.push(...printLmsCycleDays(weekDays));
       }
     }
     if (program.pl.notes) html.push(`<p>${escapeHtml(program.pl.notes)}</p>`);
@@ -822,24 +885,62 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
         );
       for (const s of w.sessions ?? []) {
         html.push(
-          `<table><thead><tr><th colspan="8">${escapeHtml(s.name || 'День')} ${s.focus ? '· ' + escapeHtml(s.focus) : ''}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Сет</th><th>Повт</th><th>RIR</th><th>Вес</th><th>Темп</th><th>Суперсет</th></tr></thead><tbody>`,
+          `<table><thead><tr><th colspan="9">${escapeHtml(s.name || 'День')} ${s.focus ? '· ' + escapeHtml(s.focus) : ''}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Сет</th><th>Повт</th><th>RIR</th><th>Вес</th><th>Темп</th><th>Суперсет</th><th>Заметка/техника</th></tr></thead><tbody>`,
         );
         for (const b of s.blocks ?? []) {
           if (!b.exerciseName) continue;
           const sup = (b as any).supersetWith ? '⊕' : '-';
           const sets: Array<(typeof b.sets)[number] | null> = b.sets?.length ? b.sets : [null];
+          const blockDetails = printedBlockDetails(b);
           sets.forEach((st, si) => {
             const tempo = st?.tempo || (b as any).tempoSpec || '-';
             html.push(
-              `<tr><td>${si === 0 ? escapeHtml(b.exerciseName) : ''}</td><td>${si === 0 ? escapeHtml(GROUP_RU[b.muscle] ?? b.muscle) : ''}</td><td>${si + 1}</td><td>${escapeHtml(st?.reps ?? '-')}</td><td>${escapeHtml(st?.rir ?? '-')}</td><td>${st && typeof st.weight === 'number' ? escapeHtml(st.weight) + ' кг' : '-'}</td><td>${escapeHtml(tempo)}</td><td>${si === 0 ? escapeHtml(sup) : ''}</td></tr>`,
+              `<tr><td>${si === 0 ? escapeHtml(b.exerciseName) : ''}</td><td>${si === 0 ? escapeHtml(GROUP_RU[b.muscle] ?? b.muscle) : ''}</td><td>${si + 1}</td><td>${escapeHtml(st?.reps ?? '-')}</td><td>${escapeHtml(st?.rir ?? '-')}</td><td>${st && typeof st.weight === 'number' ? escapeHtml(st.weight) + ' кг' : '-'}</td><td>${escapeHtml(tempo)}</td><td>${si === 0 ? escapeHtml(sup) : ''}</td><td>${si === 0 ? escapeHtml(blockDetails) : ''}</td></tr>`,
             );
           });
         }
         html.push('</tbody></table>');
+        const sessionDetails = printedSessionDetails(s);
+        if (sessionDetails) html.push(sessionDetails);
         if (s.note)
           html.push(
             `<p style="margin:2px 0 8px;padding:6px 10px;background:#eff6ff;border-left:3px solid #3b82f6;font-size:11px;color:#1e40af;white-space:pre-wrap">💬 ${escapeHtml(s.note)}</p>`,
           );
+      }
+    }
+    // Hybrid формы (2): bbWeeks несут только ББ-дни, сила живёт в plRef.sourceCycleId —
+    // печатаем ПЛ-часть цикла теми же неделями/фазами, что и PL LMS-ветка.
+    // Embedded-гибрид уже содержит тяжёлые ПЛ-дни в bbWeeks — цикл не разворачиваем.
+    const hybrid = program.hybrid;
+    const hybridCycleId = hybrid.plRef?.sourceCycleId;
+    if (!hybridPlEmbeddedInBbWeeks(hybrid) && hybridCycleId) {
+      const cycle = getCycleById(hybridCycleId);
+      const wm = hybrid.workMax;
+      const totalWeeks = Math.max(
+        1,
+        Math.min(52, hybrid.weeksOverride ?? cycle?.meta.weeks ?? program.meta.weeks ?? 4),
+      );
+      html.push(`<h2>ПЛ-часть (цикл ${escapeHtml(cycle?.meta.title || String(hybridCycleId))})</h2>`);
+      html.push(
+        `<div class="meta">ПМ: присед ${escapeHtml(wm?.squat ?? '-')} · жим ${escapeHtml(wm?.bench ?? '-')} · тяга ${escapeHtml(wm?.deadlift ?? '-')} кг</div>`,
+      );
+      const hybridCycleWeeks = cycle ? Math.max(1, expandCycleWeeks(cycle).length || cycle.meta.weeks || 1) : 1;
+      for (let weekNumber = 1; weekNumber <= totalWeeks; weekNumber++) {
+        // Недели сверх длины цикла повторяют его по кругу (1..N), а не клонируют
+        // последнюю (для 4-нед цикла это была бы делод-неделя 4).
+        const cycleWeek = ((weekNumber - 1) % hybridCycleWeeks) + 1;
+        const weekDays = lmsCycleToSchedule(
+          hybridCycleId,
+          { squat: wm?.squat, bench: wm?.bench, dead: wm?.deadlift },
+          hybridPlDowBySession(hybrid, cycle?.meta.sessionsPerWeek ?? program.meta.daysPerWeek ?? 3, weekNumber),
+          cycleWeek,
+        );
+        if (weekDays.length === 0) break;
+        const { phaseLabel, deload } = cycleWeekPhaseInfo(cycle, cycleWeek);
+        html.push(
+          `<h2>ПЛ-часть · Неделя ${weekNumber}${cycleWeek !== weekNumber ? ` (цикл ${cycleWeek})` : ''} <span class="phase" style="background:${deload ? '#f59e0b20' : '#a78bfa20'};color:${deload ? '#f59e0b' : '#a78bfa'}">${escapeHtml(phaseLabel)}${deload ? ' · делод' : ''}</span></h2>`,
+        );
+        html.push(...printLmsCycleDays(weekDays));
       }
     }
     if (program.hybrid.notes) html.push(`<p>${escapeHtml(program.hybrid.notes)}</p>`);
@@ -5559,7 +5660,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               </div>
             )}
           </div>
-          {dir === 'bb' && program.bb && <DupOverlayCard program={program} onApply={applyDupToProgram} />}
+          {((dir === 'bb' && !!program.bb) || (dir === 'hybrid' && !!program.hybrid)) && (
+            <DupOverlayCard program={program} onApply={applyDupToProgram} />
+          )}
           <div style={{ fontSize: 10, color: DIM, display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 2 }}>
             <span style={{ color: program.meta.daysPerWeek < 3 || program.meta.daysPerWeek > 6 ? '#f59e0b' : DIM }}>
               {program.meta.daysPerWeek < 3

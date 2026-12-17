@@ -108,12 +108,16 @@ function lmsCycleUserWeeks(
   totalWeeks: number,
 ): UserWeek[] {
   if (!cycle || totalWeeks < 1) return [];
+  // Недели сверх длины цикла повторяют цикл по кругу (1..N), а не клонятся
+  // в последнюю неделю: lmsCycleToSchedule сам клампит номер недели.
+  const cycleWeeks = Math.max(1, expandCycleWeeks(cycle).length || cycle.meta.weeks || 1);
   const weeks: UserWeek[] = [];
   for (let weekNumber = 1; weekNumber <= totalWeeks; weekNumber++) {
+    const cycleWeek = ((weekNumber - 1) % cycleWeeks) + 1;
     const dow = typeof dowBySession === 'function' ? dowBySession(weekNumber) : dowBySession;
-    const days = lmsCycleToSchedule(cycleId, workMax, dow, weekNumber);
+    const days = lmsCycleToSchedule(cycleId, workMax, dow, cycleWeek);
     if (days.length === 0) break;
-    const { phase, deload } = lmsWeekPhase(cycle, weekNumber);
+    const { phase, deload } = lmsWeekPhase(cycle, cycleWeek);
     weeks.push({
       week: weekNumber,
       phase,
@@ -329,6 +333,7 @@ const OPTIONAL_EXPORT_COLUMNS: ExportColumn[] = [
   { key: 'warmupActivator', header: 'Разминочный активатор', width: 10 },
   { key: 'sessionFocus', header: 'Фокус дня', width: 14 },
   { key: 'blockTechnique', header: 'Техника блока', width: 14 },
+  { key: 'taperApplied', header: 'Тапер применён', width: 10 },
 ];
 
 type TableRow = Record<string, string | number>;
@@ -376,6 +381,7 @@ function bbTableRows(weeks: UserWeek[]): TableRow[] {
             setKind: typeof st.setKind === 'string' && st.setKind ? st.setKind : '',
             weightMode: typeof st.weightMode === 'string' && st.weightMode ? st.weightMode : '',
             deloadApplied: w.deloadApplied === true ? 'да' : w.deloadApplied === false ? 'нет' : '',
+            taperApplied: w.taperApplied === true ? 'да' : w.taperApplied === false ? 'нет' : '',
             isBodyweight: b.isBodyweight === true ? 'да' : b.isBodyweight === false ? 'нет' : '',
             warmupActivator: b.warmupActivator === true ? 'да' : '',
             sessionFocus: typeof s.focus === 'string' && s.focus.trim() ? s.focus.trim() : '',
@@ -426,6 +432,7 @@ function plTableRows(weeks: PLWeek[], opts?: { week?: number }): TableRow[] {
             setKind: '',
             weightMode: '',
             deloadApplied: w.deloadApplied === true ? 'да' : w.deloadApplied === false ? 'нет' : '',
+            taperApplied: '',
             isBodyweight: '',
             sessionFocus: '',
             blockTechnique: '',
@@ -461,7 +468,7 @@ function buildProgramTable(
 /**
  * CSV строки программы: Неделя, Фаза, День, Упражнение, Группа, Сеты, Повт, RIR, кг, %1RM,
  * Скорость м/с, Темп, Отдых с, Суперсет, Техника, Комментарий, Сессия, Блок (+ опциональные
- * колонки холда/setKind/режима веса/дня недели/заметок/делода/собственного веса в конце).
+ * колонки холда/setKind/режима веса/дня недели/заметок/делода/тапера/собственного веса в конце).
  *
  * «Сессия» — 1-based индекс сессии внутри недели (для ПЛ — индекс дня).
  * «Блок» — только для компактных ПЛ-строк: 1-based индекс упражнения внутри дня.
@@ -594,6 +601,10 @@ export async function downloadJson(filename: string, json: string): Promise<ApkS
 export function buildProgramPrintHtmlFile(program: UserProgram, level?: string, opts?: { week?: number }): string {
   const title = escHtml(program.meta.title || 'Программа');
   const lvl = level || program.meta.level || 'intermediate';
+  // specialization в meta бывает boolean-флагом (новая специализация) или
+  // legacy-списком целевых мышц — печатаем список только если он реально массив.
+  const rawSpecialization = (program.meta as unknown as { specialization?: unknown }).specialization;
+  const specializationList = Array.isArray(rawSpecialization) ? rawSpecialization.map(String) : [];
   let volRows = '';
   try {
     const ana = analyzeManualVolume(program, lvl);
@@ -697,7 +708,7 @@ export function buildProgramPrintHtmlFile(program: UserProgram, level?: string, 
     @media print{body{padding:0} section{break-inside:avoid}}
     </style></head><body>
     <h1>${title}</h1>
-    <div class="meta">${escHtml(program.meta.goal)} · ${escHtml(program.meta.level)} · ${program.meta.daysPerWeek}д/нед · ${program.meta.weeks}нед · ${escHtml(program.meta.direction)} ${program.meta.cycleLength ? `· cycle ${program.meta.cycleLength}д` : ''} ${program.meta.specialization?.length ? `· спец ${escHtml(program.meta.specialization.join(','))}` : ''}</div>
+    <div class="meta">${escHtml(program.meta.goal)} · ${escHtml(program.meta.level)} · ${program.meta.daysPerWeek}д/нед · ${program.meta.weeks}нед · ${escHtml(program.meta.direction)} ${program.meta.cycleLength ? `· cycle ${program.meta.cycleLength}д` : ''} ${specializationList.length ? `· спец ${escHtml(specializationList.join(','))}` : ''}</div>
     ${metaNotes}
     ${volRows ? `<h3>Сводка объёма (effective, пик/нед)</h3><table border="1" cellpadding="4" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:#f9fafb"><th>Мышца</th><th>Пик</th><th>MEV/MAV/MRV</th><th></th></tr></thead><tbody>${volRows}</tbody></table>` : ''}
     ${weeksHtml || fallbackPl || '<p>Нет недель</p>'}

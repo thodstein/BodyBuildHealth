@@ -10,7 +10,12 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { ProgramManagerPanelWithProvider, buildBBSkeleton, wizardMetaPatchFor } from '../ProgramManagerPanel';
+import {
+  ProgramManagerPanelWithProvider,
+  buildArmSkeleton,
+  buildBBSkeleton,
+  wizardMetaPatchFor,
+} from '../ProgramManagerPanel';
 
 beforeEach(() => {
   localStorage.clear();
@@ -94,6 +99,30 @@ describe('buildBBSkeleton: явный splitPattern', () => {
     expect(weeks[0].sessions).toHaveLength(4);
     expect(weeks[0].sessions.map((s) => s.name)).toEqual(['День 1', 'День 2', 'День 3', 'День 4']);
     expect(weeks[0].sessions.map((s) => s.focus)).toEqual(['Upper', 'Lower', 'Upper', 'Lower']);
+  });
+});
+
+describe('buildArmSkeleton: дни недели без повторов', () => {
+  it('6 дней получают dayOfWeek 0..5 по кругу, а не повторяющуюся «Пн»', () => {
+    const weeks = buildArmSkeleton(6, 1);
+    const dows = weeks[0].sessions.map((s) => s.dayOfWeek);
+    expect(dows).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(new Set(dows).size).toBe(6);
+    expect(buildArmSkeleton(3, 1)[0].sessions.map((s) => s.dayOfWeek)).toEqual([0, 1, 2]);
+  });
+});
+
+describe('визард: выбор Пауэрлифтинга переключает цель на powerlifting', () => {
+  it('на шаге параметров цель = powerlifting, селект цели disabled', async () => {
+    const { container } = render(<ProgramManagerPanelWithProvider />);
+    clickWizard(container);
+    expect(await screen.findByText(/Визард — шаг 1 из 3/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Пауэрлифтинг/ }));
+    fireEvent.click(screen.getByText('Далее →'));
+    const summary = container.querySelector('.manual-wiz-summary')?.textContent ?? '';
+    expect(summary).toContain('powerlifting');
+    expect(summary).not.toContain('hypertrophy');
+    expect(screen.getByLabelText('Цель программы')).toBeDisabled();
   });
 });
 

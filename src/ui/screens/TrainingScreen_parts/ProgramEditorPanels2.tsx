@@ -357,7 +357,7 @@ export const PlanStatsPanel: React.FC<PlanStatsPanelProps> = ({ program, execWee
   }
 };
 
-/* ─── DupOverlayCard (PRO: DUP-оверлей для ручной ББ-программы) ─── */
+/* ─── DupOverlayCard (PRO: DUP-оверлей для ручной ББ/hybrid-программы) ─── */
 
 const DUP_SELECT_MODES: Array<Exclude<DUPMode, 'none'>> = ['heavy_light', 'strength_hypertrophy', 'full_dup'];
 
@@ -368,8 +368,10 @@ interface DupOverlayCardProps {
 
 export const DupOverlayCard: React.FC<DupOverlayCardProps> = ({ program, onApply }) => {
   const [picked, setPicked] = React.useState<DUPMode | null>(null);
-  // Карточка — только для ручной ББ-программы (hybrid-цели pb_* живут отдельно).
-  if (program.meta.direction !== 'bb' || !program.bb) return null;
+  // Карточка — для ручной ББ-программы и hybrid (DUP меняет только ББ-часть:
+  // `bb` или `hybrid.bbWeeks`; ПЛ-цикл/plRef не трогается).
+  const isHybrid = program.meta.direction === 'hybrid' && !!program.hybrid;
+  if (!((program.meta.direction === 'bb' && program.bb) || isHybrid)) return null;
   const isBeginner = program.meta.level === 'beginner';
   const recommended = recommendDupForProgram(program);
   const effectiveMode: DUPMode = picked ?? (recommended.mode !== 'none' ? recommended.mode : 'heavy_light');
@@ -387,6 +389,11 @@ export const DupOverlayCard: React.FC<DupOverlayCardProps> = ({ program, onApply
         Чередование тяжёлых/памп/лёгких дней внутри недели (Schoenfeld 2017) — характер, повторы, RIR и вес.{' '}
         Рекомендуем: <b style={{ color: '#fff' }}>{DUP_MODE_LABELS[recommended.mode]}</b>
       </div>
+      {isHybrid && (
+        <div data-dup-hybrid-hint="" style={{ fontSize: 11, color: DIM, lineHeight: 1.45, marginBottom: 8 }}>
+          DUP применяется к ББ-части (ПЛ-цикл не меняется).
+        </div>
+      )}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <EditorPopupSelect
           value={effectiveMode}

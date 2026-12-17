@@ -10,7 +10,7 @@
  * опциональные колонки, только если в данных есть соответствующее поле:
  *   День недели, Заметка недели, Заметка сессии, Разминка сессии, Заминка сессии,
  *   Длительность мин, Холд с, Тип сета, Режим веса, Делод применён, Свой вес,
- *   Разминочный активатор, Фокус дня, Техника блока.
+ *   Разминочный активатор, Фокус дня, Техника блока, Тапер применён.
  * Импорт ищет колонки по заголовку (порядок не важен) и читает их опционально:
  * старые 18-колоночные файлы продолжают читаться без изменений.
  *
@@ -27,8 +27,8 @@
  * — прежняя логика: одна строка = один подход. Старые файлы без колонки читаются
  * так же, как раньше.
  *
- * Что восстанавливается однозначно: недели/фазы/делод (включая deloadApplied из
- * колонки «Делод применён»), дни/день недели, упражнения, группа мышц, число
+ * Что восстанавливается однозначно: недели/фазы/делод (включая deloadApplied и
+ * taperApplied из колонок «Делод применён»/«Тапер применён»), дни/день недели, упражнения, группа мышц, число
  * подходов, повторы, RIR, вес, %1RM, скорость, темп, отдых, техника (включая
  * мульти-техники через `/`), холд, тип сета, режим веса, заметка/комментарий
  * блока, заметки/разминка/заминка/длительность сессии, заметка недели,
@@ -106,6 +106,7 @@ type ColKey =
   | 'sessionCooldown'
   | 'sessionMin'
   | 'deloadApplied'
+  | 'taperApplied'
   | 'bodyweight'
   | 'warmupActivator'
   | 'sessionFocus'
@@ -153,6 +154,10 @@ const HEADER_ALIASES: Record<string, ColKey> = {
   длительность: 'sessionMin',
   'делод применён': 'deloadApplied',
   'делод применен': 'deloadApplied',
+  'тапер применён': 'taperApplied',
+  'тапер применен': 'taperApplied',
+  taperapplied: 'taperApplied',
+  тапер: 'taperApplied',
   'свой вес': 'bodyweight',
   'разминочный активатор': 'warmupActivator',
   warmupactivator: 'warmupActivator',
@@ -273,6 +278,7 @@ interface RowData {
   sessionCooldown?: string;
   sessionMin?: number;
   deloadApplied?: boolean;
+  taperApplied?: boolean;
   bodyweight?: boolean;
   warmupActivator?: boolean;
   sessionFocus?: string;
@@ -310,7 +316,13 @@ function tableToProgram(rows: string[][], opts?: ParseProgramOptions): ParseProg
   if (!parsed.length) {
     return fail('В файле нет строк с упражнениями — проверьте, что это экспорт программы, а не пустой шаблон.');
   }
-  return buildProgram(parsed, opts, header.cols.session !== undefined, header.cols.deloadApplied !== undefined);
+  return buildProgram(
+    parsed,
+    opts,
+    header.cols.session !== undefined,
+    header.cols.deloadApplied !== undefined,
+    header.cols.taperApplied !== undefined,
+  );
 }
 
 function locateHeader(
@@ -542,6 +554,8 @@ function parseDataRow(
   };
   const deloadAppliedField = readTriStateBool('deloadApplied', 'Делод применён');
   if (deloadAppliedField === null) return null;
+  const taperAppliedField = readTriStateBool('taperApplied', 'Тапер применён');
+  if (taperAppliedField === null) return null;
   const bodyweightField = readTriStateBool('bodyweight', 'Свой вес');
   if (bodyweightField === null) return null;
   const warmupActivatorField = readTriStateBool('warmupActivator', 'Разминочный активатор');
@@ -598,6 +612,7 @@ function parseDataRow(
     sessionCooldown: cell('sessionCooldown') || undefined,
     sessionMin: sessionMin === undefined ? undefined : sessionMin,
     deloadApplied: deloadAppliedField === undefined ? undefined : deloadAppliedField,
+    taperApplied: taperAppliedField === undefined ? undefined : taperAppliedField,
     bodyweight: bodyweightField === undefined ? undefined : bodyweightField,
     warmupActivator: warmupActivatorField === undefined ? undefined : warmupActivatorField,
     sessionFocus: cell('sessionFocus') || undefined,
@@ -614,6 +629,7 @@ function buildProgram(
   opts?: ParseProgramOptions,
   hasSessionColumn = false,
   hasDeloadAppliedColumn = false,
+  hasTaperAppliedColumn = false,
 ): ParseProgramResult {
   const errors: string[] = [];
 
@@ -705,11 +721,16 @@ function buildProgram(
       // повторно протокол не режем.
       deloadApplied = true;
     }
+    let taperApplied: boolean | undefined;
+    if (hasTaperAppliedColumn) {
+      taperApplied = allLines.map((line) => line.taperApplied).find((value) => value !== undefined);
+    }
     weeks.push({
       week: weekNumber,
       phase: allLines[0]?.phase ?? 'accumulation',
       deload,
       ...(deloadApplied !== undefined ? { deloadApplied } : {}),
+      ...(taperApplied !== undefined ? { taperApplied } : {}),
       ...(weekNote !== undefined ? { note: weekNote } : {}),
       sessions,
     });
