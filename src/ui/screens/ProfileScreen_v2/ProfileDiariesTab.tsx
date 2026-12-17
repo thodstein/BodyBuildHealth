@@ -31,7 +31,7 @@ import { buildDiariesExportHtml } from './diary-pdf-export';
 import { saveTextFileApk, printHtmlApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { localIsoDate, parseLocalIsoDate } from '../../../core/local-date';
-import { replaceInjectionDiaryChecked } from '../../../engines/injection-diary.engine';
+import { INJECTION_DIARY_CAP, replaceInjectionDiaryChecked } from '../../../engines/injection-diary.engine';
 import { DiaryCard } from './diary-ui';
 import { TodayCheckinCard } from './TodayCheckinCard';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
@@ -71,7 +71,12 @@ import {
   type UndoAction,
   AddWeightModal,
 } from './diary-modals';
-import { getUnifiedHealthEntries, type UnifiedHealthEntry } from '../../../engines/health-diary.engine';
+import {
+  getUnifiedHealthEntries,
+  saveUnifiedHealthEntries,
+  UNIFIED_HEALTH_ARCHIVE_KEY,
+  type UnifiedHealthEntry,
+} from '../../../engines/health-diary.engine';
 import {
   commitBpEntriesChecked,
   getBpEntries,
@@ -126,6 +131,8 @@ interface BPEntry {
   notes?: string;
 }
 const INJECTION_DIARY_KEY = 'he_injection_diary';
+/** Архив переполнения дневника инъекций (записи старше 365) — см. injection-diary.engine. */
+const INJECTION_DIARY_ARCHIVE_KEY = 'he_injection_diary_archive';
 interface InjectionEntry {
   date: string;
   substance: string;
@@ -366,10 +373,11 @@ function commitSleepEntriesFromQuickAdd(entries: SleepEntry[]): SleepEntry[] | n
  */
 function commitInjectionEntriesFromQuickAdd(entries: InjectionEntry[]): InjectionEntry[] | null {
   const prevRaw = readRawKey(INJECTION_DIARY_KEY);
+  const prevArchiveRaw = readRawKey(INJECTION_DIARY_ARCHIVE_KEY);
   const ordered = [...entries]
     .filter((e) => e && typeof e === 'object' && !!e.date && !!e.substance && !!e.zone)
     .sort((a, b) => a.date.localeCompare(b.date));
-  const expected = ordered.slice(-365);
+  const expected = ordered.slice(-INJECTION_DIARY_CAP);
   try {
     if (!replaceInjectionDiaryChecked(ordered as any)) throw new Error('injection save failed');
     const storedRaw = localStorage.getItem(INJECTION_DIARY_KEY);
@@ -389,24 +397,22 @@ function commitInjectionEntriesFromQuickAdd(entries: InjectionEntry[]): Injectio
     }
     return stored as InjectionEntry[];
   } catch {
+    // Движок мог успеть записать архив переполнения — откатываем оба ключа.
     restoreRawKey(INJECTION_DIARY_KEY, prevRaw);
+    restoreRawKey(INJECTION_DIARY_ARCHIVE_KEY, prevArchiveRaw);
     return null;
   }
 }
 
-/** Единый дневник здоровья: DESC, кап 365 — как в health-diary.engine, но с честным false при quota. */
+/** Единый дневник здоровья: DESC, кап 365 + архив переполнения через движок (атомарно). */
 function persistHealthEntries(entries: UnifiedHealthEntry[]): boolean {
-  const ordered = [...entries]
-    .filter((e) => e && typeof e.date === 'string')
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 365);
-  const json = JSON.stringify(ordered);
-  try {
-    localStorage.setItem(HEALTH_DIARY_KEY, json);
-    return localStorage.getItem(HEALTH_DIARY_KEY) === json;
-  } catch {
-    return false;
-  }
+  return saveUnifiedHealthEntries(entries);
+}
+
+/** Восстановить raw-снимок архива здоровья READ-BACK проверкой. */
+function restoreHealthArchiveRaw(raw: string | null): boolean {
+  restoreRawKey(UNIFIED_HEALTH_ARCHIVE_KEY, raw);
+  return readRawKey(UNIFIED_HEALTH_ARCHIVE_KEY) === raw;
 }
 
 function diaryEntryTime(entry: { date: string; timestamp?: number }): number {
@@ -962,6 +968,7 @@ export const ProfileDiariesTab: React.FC<{
   }): boolean => {
     const rawSnap = snapshotKeys([
       HEALTH_DIARY_KEY,
+      UNIFIED_HEALTH_ARCHIVE_KEY,
       PAIN_DIARY_KEY,
       NEURO_DIARY_KEY,
       ACNE_DIARY_KEY,
@@ -1221,6 +1228,8 @@ export const ProfileDiariesTab: React.FC<{
         [DAILY_METRICS_KEY]: loadDiary<any>(DAILY_METRICS_KEY),
         [WEIGHT_ARCHIVE_KEY]: loadDiary<any>(WEIGHT_ARCHIVE_KEY),
         [SLEEP_DIARY_ARCHIVE_KEY]: loadDiary<any>(SLEEP_DIARY_ARCHIVE_KEY),
+        [INJECTION_DIARY_ARCHIVE_KEY]: loadDiary<any>(INJECTION_DIARY_ARCHIVE_KEY),
+        [UNIFIED_HEALTH_ARCHIVE_KEY]: loadDiary<any>(UNIFIED_HEALTH_ARCHIVE_KEY),
         [BP_ALERTS_KEY]: loadDiary<string>(BP_ALERTS_KEY),
         [REPORT_NOTES_KEY]: reportNotes,
       },
@@ -1277,6 +1286,8 @@ export const ProfileDiariesTab: React.FC<{
       DAILY_METRICS_KEY,
       WEIGHT_ARCHIVE_KEY,
       SLEEP_DIARY_ARCHIVE_KEY,
+      INJECTION_DIARY_ARCHIVE_KEY,
+      UNIFIED_HEALTH_ARCHIVE_KEY,
       BP_ALERTS_KEY,
     ];
     for (const key of arrayKeys) {
@@ -1360,6 +1371,8 @@ export const ProfileDiariesTab: React.FC<{
       DAILY_METRICS_KEY,
       WEIGHT_ARCHIVE_KEY,
       SLEEP_DIARY_ARCHIVE_KEY,
+      INJECTION_DIARY_ARCHIVE_KEY,
+      UNIFIED_HEALTH_ARCHIVE_KEY,
       BP_ALERTS_KEY,
       REPORT_NOTES_KEY,
       GOALS_KEY,
@@ -1385,8 +1398,15 @@ export const ProfileDiariesTab: React.FC<{
       if (!savedBp) failures.push('давление');
       else if (getBpEntries().length !== savedBp.length) failures.push('давление');
     }
+    // Архив инъекций пишем до живого ключа: если живой не влезет, откат вернёт оба.
+    if (has(INJECTION_DIARY_ARCHIVE_KEY) && !writeJson(INJECTION_DIARY_ARCHIVE_KEY, arr(INJECTION_DIARY_ARCHIVE_KEY))) {
+      failures.push('архив инъекций');
+    }
+    // Инъекции — через движок: ASC-порядок и overflow в архив вместо обрезки.
+    if (has(INJECTION_DIARY_KEY) && !replaceInjectionDiaryChecked(arr(INJECTION_DIARY_KEY) as any)) {
+      failures.push('инъекции');
+    }
     const diaryTargets: [string, string][] = [
-      [INJECTION_DIARY_KEY, 'инъекции'],
       [SYMPTOMS_DIARY_KEY, 'симптомы'],
       [PAIN_DIARY_KEY, 'боль'],
       [NEURO_DIARY_KEY, 'нейро'],
@@ -1395,6 +1415,9 @@ export const ProfileDiariesTab: React.FC<{
     ];
     for (const [key, label] of diaryTargets) {
       if (has(key) && !saveDiary(key, arr(key), true)) failures.push(label);
+    }
+    if (has(UNIFIED_HEALTH_ARCHIVE_KEY) && !writeJson(UNIFIED_HEALTH_ARCHIVE_KEY, arr(UNIFIED_HEALTH_ARCHIVE_KEY))) {
+      failures.push('архив здоровья');
     }
     if (has(HEALTH_DIARY_KEY) && !persistHealthEntries(arr(HEALTH_DIARY_KEY) as UnifiedHealthEntry[]))
       failures.push('здоровье');
@@ -2718,6 +2741,8 @@ export const ProfileDiariesTab: React.FC<{
                   const wdKeys = collectWdKeys();
                   const archiveEntries = loadDiary<any>(WEIGHT_ARCHIVE_KEY);
                   const sleepArchiveEntries = loadDiary<any>(SLEEP_DIARY_ARCHIVE_KEY);
+                  const injectionArchiveEntries = loadDiary<any>(INJECTION_DIARY_ARCHIVE_KEY);
+                  const healthArchiveEntries = loadDiary<any>(UNIFIED_HEALTH_ARCHIVE_KEY);
                   const snap = {
                     [SLEEP_DIARY_KEY]: [...sleepEntries] as any[],
                     [BP_DIARY_KEY]: [...bpEntries] as any[],
@@ -2736,7 +2761,9 @@ export const ProfileDiariesTab: React.FC<{
                   const total =
                     Object.values(snap).reduce((s, a) => s + a.length, 0) +
                     archiveEntries.length +
-                    sleepArchiveEntries.length;
+                    sleepArchiveEntries.length +
+                    injectionArchiveEntries.length +
+                    healthArchiveEntries.length;
                   const resetKeys = [
                     SLEEP_DIARY_KEY,
                     BP_DIARY_KEY,
@@ -2756,6 +2783,8 @@ export const ProfileDiariesTab: React.FC<{
                   const removeKeys = [
                     WEIGHT_ARCHIVE_KEY,
                     SLEEP_DIARY_ARCHIVE_KEY,
+                    INJECTION_DIARY_ARCHIVE_KEY,
+                    UNIFIED_HEALTH_ARCHIVE_KEY,
                     GOALS_KEY,
                     'he_sleep_goals',
                     DAILY_METRICS_KEY,
@@ -3238,6 +3267,7 @@ export const ProfileDiariesTab: React.FC<{
               onClose={() => setAddHealthOpen(false)}
               onSave={(e) => {
                 const prevUnified = healthEntries;
+                const prevHealthArchiveRaw = readRawKey(UNIFIED_HEALTH_ARCHIVE_KEY);
                 const prevPain = painEntries;
                 const prevNeuro = neuroEntries;
                 const prevAcne = acneEntries;
@@ -3290,7 +3320,7 @@ export const ProfileDiariesTab: React.FC<{
                   })
                 )
                   return false;
-                setHealthEntries(updated);
+                setHealthEntries(getUnifiedHealthEntries());
                 if (painNext) setPainEntries(painNext);
                 if (neuroNext) setNeuroEntries(neuroNext);
                 if (acneNext) setAcneEntries(acneNext);
@@ -3308,7 +3338,10 @@ export const ProfileDiariesTab: React.FC<{
                     })
                   )
                     return;
-                  setHealthEntries(prevUnified);
+                  if (!restoreHealthArchiveRaw(prevHealthArchiveRaw)) {
+                    toastStore.error('⚠ Не удалось восстановить архив здоровья');
+                  }
+                  setHealthEntries(getUnifiedHealthEntries());
                   if (e.pain) setPainEntries(prevPain);
                   if (e.neuro) setNeuroEntries(prevNeuro);
                   if (e.acne) setAcneEntries(prevAcne);

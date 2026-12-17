@@ -12,6 +12,8 @@ import { ConfirmDialogProvider, useConfirmDialog } from '../../../TrainingScreen
 import { CardioSelectSheet } from '../../../TrainingScreen_parts/CardioUI';
 import { useAndroidBackHandler } from '../../../../../core/use-android-back';
 import {
+  INJECTION_DIARY_ARCHIVE_KEY,
+  INJECTION_DIARY_CAP,
   INJECTION_ZONES,
   NEEDLE_GAUGES,
   TECHNIQUES,
@@ -23,6 +25,7 @@ import {
   getDaysSinceLastInjection,
   getDoseSummary,
   getInjectionDiary,
+  getInjectionDiaryArchived,
   getInjectionTrend,
   getLastInjection,
   getRotationRecommendations,
@@ -44,6 +47,8 @@ import {
   type InjectionEntry,
   type InjectionTechniqueAdvice,
 } from '../../../../../engines/injection-diary.engine';
+
+export { INJECTION_DIARY_ARCHIVE_KEY, INJECTION_DIARY_CAP };
 import {
   getInjectionDiaryForPharma,
   getInjectionDiaryForRiskEngine,
@@ -784,6 +789,8 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
   const [repeatDraft, setRepeatDraft] = useState<Draft | null>(null);
   const [selectedZone, setSelectedZone] = useState<string>('glute_dorsal');
   const [undo, setUndo] = useState<InjectionEntry[] | null>(null);
+  const [undoArchiveRaw, setUndoArchiveRaw] = useState<string | null | undefined>(undefined);
+  const [showArchive, setShowArchive] = useState(false);
   const [range, setRange] = useState<Range>('all');
   const [query, setQuery] = useState('');
   const [sortKey, setSortKey] = useState<SortKey>('date');
@@ -806,6 +813,8 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
   editorOpenRef.current = editor.open;
   const scheduleEditorOpenRef = useRef(false);
   scheduleEditorOpenRef.current = scheduleEditor.open;
+  const archiveOpenRef = useRef(false);
+  archiveOpenRef.current = showArchive;
 
   // Окно дневника — модальный диалог: scroll-lock, Escape, фокус на «Назад» и возврат фокуса.
   useEffect(() => {
@@ -872,6 +881,12 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
         setScheduleEditor({ open: false });
         return;
       }
+      if (archiveOpenRef.current) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setShowArchive(false);
+        return;
+      }
       e.preventDefault();
       onCloseRef.current?.();
     };
@@ -900,12 +915,13 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
     };
   }, [open]);
 
-  // АПК: системная «назад» закрывает верхний слой (редактор/расписание), а не дневник.
+  // АПК: системная «назад» закрывает верхний слой (редактор/расписание/архив), а не дневник.
   useAndroidBackHandler(open && editor.open, () => {
     setEditor({ open: false });
     setRepeatDraft(null);
   });
   useAndroidBackHandler(open && scheduleEditor.open, () => setScheduleEditor({ open: false }));
+  useAndroidBackHandler(open && showArchive && !editor.open && !scheduleEditor.open, () => setShowArchive(false));
 
   const today = todayLocalStr();
 
@@ -917,6 +933,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
     setMode('journal');
     setSchedule(getInjectionSchedule());
     setScheduleEditor({ open: false });
+    setShowArchive(false);
   }, [open]);
 
   const stats = useMemo(() => computeInjectionStats(entries), [entries]);
@@ -928,6 +945,15 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
   const pharma = useMemo(() => getInjectionDiaryForPharma(), [entries]);
   const suggestedZone = useMemo(() => getSuggestedZone(entries), [entries]);
   const chartData = useMemo(() => [...entries].sort((a, b) => a.date.localeCompare(b.date)), [entries]);
+  // Архив (записи сверх лимита 365) читаем безопасно, показываем панель и включаем в экспорт.
+  const archiveEntries = useMemo(() => getInjectionDiaryArchived(), [entries, showArchive, open]);
+  const exportEntries = useMemo(
+    () => [
+      ...entries.map((entry) => ({ entry, archived: false })),
+      ...archiveEntries.map((entry) => ({ entry, archived: true })),
+    ],
+    [entries, archiveEntries],
+  );
   const trend = useMemo(() => getInjectionTrend(entries, trendDays), [entries, trendDays]);
   const zoneTechniqueMatrix = useMemo(() => getZoneTechniqueMatrix(entries), [entries]);
   const repeatLast = useMemo(() => getLastInjection(entries), [entries]);
@@ -997,10 +1023,12 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
 
   const toastSaveFailed = () =>
     toastStore.error('⚠ Не удалось сохранить дневник инъекций: недостаточно места на устройстве');
-  /** Применяет только уже подтверждённую запись (state/undo не трогаем до неё). */
-  const commit = (next: InjectionEntry[], previous = entries) => {
+  /** Применяет только уже подтверждённую запись (state/undo не трогаем до неё).
+   *  archiveUndo: undefined — архив не менялся; null/raw — снимок архива для undo очистки. */
+  const commit = (next: InjectionEntry[], previous = entries, archiveUndo?: string | null) => {
     setEntries(next);
     setUndo(previous);
+    setUndoArchiveRaw(archiveUndo);
     onDataChange?.();
   };
   const save = (draft: Draft, id?: string): boolean => {
@@ -1031,10 +1059,20 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
     });
   };
   const clear = () => {
-    if (!entries.length) return;
+    const archiveRaw = (() => {
+      try {
+        return localStorage.getItem(INJECTION_DIARY_ARCHIVE_KEY);
+      } catch {
+        return null;
+      }
+    })();
+    if (!entries.length && !getInjectionDiaryArchived().length) {
+      toastStore.info('ℹ️ Дневник уже пуст');
+      return;
+    }
     void confirm({
       title: 'Удалить весь журнал инъекций?',
-      message: 'Все записи инъекций будут удалены. Действие можно отменить кнопкой «↩».',
+      message: 'Все записи инъекций и архив будут удалены. Действие можно отменить кнопкой «↩».',
       confirmLabel: 'Удалить',
       danger: true,
     }).then((ok) => {
@@ -1045,7 +1083,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
         toastSaveFailed();
         return;
       }
-      commit(next, previous);
+      commit(next, previous, archiveRaw);
       toastStore.success('🗑 Журнал очищен (можно отменить)');
     });
   };
@@ -1056,10 +1094,22 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
       toastStore.error('⚠ Не удалось отменить изменение: недостаточно места на устройстве');
       return;
     }
+    let archiveRestored = true;
+    if (undoArchiveRaw !== undefined) {
+      try {
+        if (undoArchiveRaw === null) localStorage.removeItem(INJECTION_DIARY_ARCHIVE_KEY);
+        else localStorage.setItem(INJECTION_DIARY_ARCHIVE_KEY, undoArchiveRaw);
+        if (localStorage.getItem(INJECTION_DIARY_ARCHIVE_KEY) !== undoArchiveRaw) throw new Error('archive');
+      } catch {
+        archiveRestored = false;
+      }
+    }
     setEntries(restored);
     setUndo(null);
+    setUndoArchiveRaw(undefined);
     onDataChange?.();
-    toastStore.info('↩ Изменение отменено');
+    if (archiveRestored) toastStore.info('↩ Изменение отменено');
+    else toastStore.error('⚠ Не удалось восстановить архив инъекций');
   };
 
   const exportCsv = () => {
@@ -1080,25 +1130,27 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
       'Гематома',
       'Температура',
       'Заметки',
+      'Архив',
     ];
     // Единый CSV-слой: RFC 4180 + защита от формульной инъекции (= + - @).
-    const body = entries.map((entry) => [
+    const body = exportEntries.map(({ entry, archived }) => [
       entry.date,
       entry.substance,
-      entry.dose,
+      entry.dose ?? '',
       zoneLabel(entry.zone),
-      entry.side,
-      entry.volumeMl,
-      entry.needleGauge,
-      techniqueLabel(entry.technique),
-      entry.painLevel,
-      entry.pipLevel,
-      entry.swelling,
+      entry.side ?? '',
+      entry.volumeMl ?? '',
+      entry.needleGauge ?? '',
+      techniqueLabel(entry.technique ?? ''),
+      entry.painLevel ?? '',
+      entry.pipLevel ?? '',
+      entry.swelling ?? '',
       entry.redness ? 'да' : '',
       entry.lump ? 'да' : '',
       entry.bruise ? 'да' : '',
       entry.fever ? 'да' : '',
       entry.notes || '',
+      archived ? 'да' : 'нет',
     ]);
     const csv = buildCsv([head, ...body]);
     // АПК: <a download> в WebView не сохраняет — Documents + Share (BOM добавит хелпер).
@@ -1113,7 +1165,11 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
       .catch(() => toastStore.error('⚠ CSV не сохранён'));
   };
   const print = () => {
-    const html = `<html><head><title>Дневник инъекций</title><style>body{font:12px Arial;color:#111}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:5px}h1{color:#111}</style></head><body><h1>Дневник инъекций</h1><p>Всего: ${stats.totalInjections}; средняя боль: ${stats.avgPain ?? '—'}; PIP: ${stats.avgPip ?? '—'}</p><table><tr><th>Дата</th><th>Препарат</th><th>Доза</th><th>Зона</th><th>PIP</th><th>Боль</th><th>Осложнения</th></tr>${entries.map((entry) => `<tr><td>${escapeHtml(entry.date)}</td><td>${escapeHtml(entry.substance)}</td><td>${escapeHtml(entry.dose)}</td><td>${escapeHtml(zoneLabel(entry.zone))}</td><td>${entry.pipLevel}/10</td><td>${entry.painLevel}/10</td><td>${escapeHtml([entry.redness && 'краснота', entry.lump && 'уплотнение', entry.bruise && 'гематома', entry.fever && 'температура'].filter(Boolean).join(', ') || '—')}</td></tr>`).join('')}</table></body></html>`;
+    const archiveNote =
+      archiveEntries.length > 0
+        ? `<p>В таблицу включены записи архива инъекций: ${archiveEntries.length} (старше лимита ${INJECTION_DIARY_CAP}).</p>`
+        : '';
+    const html = `<html><head><title>Дневник инъекций</title><style>body{font:12px Arial;color:#111}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:5px}h1{color:#111}</style></head><body><h1>Дневник инъекций</h1><p>Всего: ${stats.totalInjections}; средняя боль: ${stats.avgPain ?? '—'}; PIP: ${stats.avgPip ?? '—'}</p>${archiveNote}<table><tr><th>Дата</th><th>Препарат</th><th>Доза</th><th>Зона</th><th>PIP</th><th>Боль</th><th>Осложнения</th><th>Архив</th></tr>${exportEntries.map(({ entry, archived }) => `<tr><td>${escapeHtml(entry.date)}</td><td>${escapeHtml(entry.substance)}</td><td>${escapeHtml(entry.dose ?? '')}</td><td>${escapeHtml(zoneLabel(entry.zone))}</td><td>${entry.pipLevel ?? '—'}/10</td><td>${entry.painLevel ?? '—'}/10</td><td>${escapeHtml([entry.redness && 'краснота', entry.lump && 'уплотнение', entry.bruise && 'гематома', entry.fever && 'температура'].filter(Boolean).join(', ') || '—')}</td><td>${archived ? 'да' : 'нет'}</td></tr>`).join('')}</table></body></html>`;
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
     void import('../../../../../core/apk-share')
       .then(({ printHtmlApk }) => printHtmlApk(html, `injection-diary-${todayLocalStr()}.html`))
@@ -1248,10 +1304,91 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
           { label: isNativeApp() ? '🖨 Печать / HTML' : '🖨 Печать / PDF', onClick: print },
           { label: '📈 График SVG', onClick: exportChart },
           { label: '🖼 График PNG', onClick: () => exportChart(true) },
+          { label: '🗄 Архив', onClick: () => setShowArchive((v) => !v) },
           { label: '🗑 Очистить дневник', onClick: clear, danger: true },
         ]}
       />
       <main style={{ ...pageMain, maxWidth: 1180, paddingBottom: 72 }}>
+        {showArchive && (
+          <section
+            id="injection-archive-panel"
+            aria-label="Архив инъекций"
+            data-injection-archive-count={archiveEntries.length}
+            style={{ ...card, marginBottom: 12, borderColor: 'rgba(245,158,11,.35)' }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+              <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>🗄 Архив инъекций</h3>
+              <span style={{ fontSize: 12, color: colors.textMuted }}>
+                В архиве: {archiveEntries.length} {ruCount(archiveEntries.length, RU_ENTRIES)} (старше лимита{' '}
+                {INJECTION_DIARY_CAP})
+              </span>
+              <div style={{ flex: 1, minWidth: 8 }} />
+              <button
+                type="button"
+                style={{ ...button, minHeight: 44, minWidth: 44, padding: '8px 12px' }}
+                onClick={() => setShowArchive(false)}
+                aria-label="Закрыть архив инъекций"
+              >
+                ✕ Закрыть
+              </button>
+            </div>
+            {archiveEntries.length === 0 ? (
+              <div
+                role="status"
+                data-archive="empty"
+                style={{ color: colors.textMuted, fontSize: 12.5, lineHeight: 1.5 }}
+              >
+                Архив пуст — записи старше {INJECTION_DIARY_CAP} инъекций появятся здесь
+              </div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table
+                  aria-label="Записи архива инъекций"
+                  style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}
+                >
+                  <thead>
+                    <tr>
+                      {['Дата', 'Препарат', 'Доза', 'Зона', 'Заметки'].map((title) => (
+                        <th
+                          key={title}
+                          style={{
+                            textAlign: 'left',
+                            padding: 8,
+                            color: colors.textMuted,
+                            borderBottom: `1px solid ${colors.border}`,
+                          }}
+                        >
+                          {title}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...archiveEntries].reverse().map((entry, index) => (
+                      <tr key={entry.id || `${entry.date}-${entry.substance}-${index}`}>
+                        <td data-label="Дата" style={{ padding: 8, whiteSpace: 'nowrap' }}>
+                          {entry.date}
+                        </td>
+                        <td data-label="Препарат" style={{ padding: 8 }}>
+                          {entry.substance}
+                        </td>
+                        <td data-label="Доза" style={{ padding: 8 }}>
+                          {entry.dose || '—'}
+                        </td>
+                        <td data-label="Зона" style={{ padding: 8 }}>
+                          {zoneLabel(entry.zone)}
+                        </td>
+                        <td data-label="Заметки" style={{ padding: 8 }}>
+                          {entry.notes || '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
         <div style={{ display: 'flex', gap: 7, marginBottom: 12, flexWrap: 'wrap' }}>
           {(['journal', 'stats', 'chart', 'schedule'] as ViewMode[]).map((value) => (
             <button

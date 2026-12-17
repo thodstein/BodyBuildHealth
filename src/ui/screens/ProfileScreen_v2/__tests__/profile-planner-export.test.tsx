@@ -53,9 +53,13 @@ vi.mock('../../../../core/apk-share', () => ({
 }));
 
 const notify = vi.hoisted(() => ({ queue: vi.fn() }));
-vi.mock('../../../../core/notifications', () => ({
-  queueDueNotificationSync: notify.queue,
-}));
+vi.mock('../../../../core/notifications', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../core/notifications')>();
+  return {
+    ...actual,
+    queueDueNotificationSync: notify.queue,
+  };
+});
 
 import { ProfilePlannerTab } from '../ProfilePlannerTab';
 

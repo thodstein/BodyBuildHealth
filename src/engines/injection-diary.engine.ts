@@ -2,11 +2,14 @@
  * injection-diary.engine.ts — Дневник инъекций
  *
  * Полноценный движок: CRUD, статистика, аномалии, ротация зон, рекомендации.
- * Хранилище: localStorage key `he_injection_diary`.
+ * Хранилище: live `he_injection_diary` (до 365 свежих записей), overflow —
+ * в архивном ключе `he_injection_diary_archive` (атомарно, с откатом при quota).
  */
 import { ruCount, RU_DAYS, RU_INJECTIONS } from './ru-plural';
 
 const STORAGE_KEY = 'he_injection_diary';
+export const INJECTION_DIARY_CAP = 365;
+export const INJECTION_DIARY_ARCHIVE_KEY = 'he_injection_diary_archive';
 
 export const INJECTION_ZONES = [
   { id: 'glute_dorsal', label: 'Ягодица (дорсальная)', side: 'any' as const },
@@ -135,17 +138,138 @@ function withIds(entries: any[]): { entries: InjectionEntry[]; changed: boolean 
   return { entries: out, changed };
 }
 
-/**
- * Честная запись дневника: true только при успешной записи. При quota прежнее
- * значение остаётся нетронутым — никакого удаления ключа и тихого сброса записей.
- */
-function writeStorage(data: InjectionEntry[]): boolean {
+function isArchiveEntry(value: any): value is InjectionEntry {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    typeof value.date === 'string' &&
+    value.date.length > 0 &&
+    typeof value.substance === 'string' &&
+    value.substance.length > 0 &&
+    typeof value.zone === 'string' &&
+    value.zone.length > 0
+  );
+}
+
+function parseArchiveRaw(raw: string | null): InjectionEntry[] {
+  if (!raw) return [];
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data.slice(-365)));
-    return true;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter(isArchiveEntry) : [];
   } catch {
-    return false;
+    return [];
   }
+}
+
+/** Безопасное чтение архива инъекций (ASC по дате; битый JSON/не-массив → []). */
+export function getInjectionDiaryArchived(): InjectionEntry[] {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(INJECTION_DIARY_ARCHIVE_KEY);
+  } catch {
+    return [];
+  }
+  return parseArchiveRaw(raw).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function injectionEntryIdentity(entry: InjectionEntry): string {
+  const id = typeof entry.id === 'string' ? entry.id.trim() : '';
+  if (id) return `id:${id}`;
+  const timestamp = (entry as any).timestamp;
+  const ts = typeof timestamp === 'number' || typeof timestamp === 'string' ? String(timestamp) : '';
+  return `entry:${entry.date}|${entry.substance}|${entry.dose ?? ''}|${ts}`;
+}
+
+function mergeInjectionArchive(existing: InjectionEntry[], overflow: InjectionEntry[]): InjectionEntry[] {
+  const byIdentity = new Map<string, InjectionEntry>();
+  for (const entry of [...existing, ...overflow]) {
+    if (!isArchiveEntry(entry)) continue;
+    byIdentity.set(injectionEntryIdentity(entry), entry);
+  }
+  return [...byIdentity.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+interface InjectionPersistResult {
+  ok: boolean;
+  live: InjectionEntry[];
+  archive: InjectionEntry[];
+}
+
+/**
+ * Атомарная запись дневника: live хранит не больше 365 самых свежих записей,
+ * старшие вытесняются в архив (merge без дублей, ASC). Архив пишется первым;
+ * при любом сбое записи или read-back-расхождении оба ключа откатываются к снимку.
+ * clearArchive=true очищает и live, и архив (полная очистка дневника).
+ */
+function persistEntries(data: InjectionEntry[], opts: { clearArchive?: boolean } = {}): InjectionPersistResult {
+  const ordered = [...(Array.isArray(data) ? data : [])].sort((a, b) => a.date.localeCompare(b.date));
+  const live = ordered.length > INJECTION_DIARY_CAP ? ordered.slice(-INJECTION_DIARY_CAP) : ordered;
+  const overflow = ordered.length > INJECTION_DIARY_CAP ? ordered.slice(0, ordered.length - INJECTION_DIARY_CAP) : [];
+  const liveRaw = JSON.stringify(live);
+  const clearArchive = !!opts.clearArchive;
+
+  // Снимок обоих ключей до записи: архив и live должны меняться атомарно.
+  let prevLiveRaw: string | null;
+  let prevArchiveRaw: string | null;
+  try {
+    prevLiveRaw = localStorage.getItem(STORAGE_KEY);
+    prevArchiveRaw = localStorage.getItem(INJECTION_DIARY_ARCHIVE_KEY);
+  } catch {
+    return { ok: false, live, archive: [] };
+  }
+  const restoreRaw = (key: string, raw: string | null) => {
+    try {
+      if (raw === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, raw);
+    } catch {
+      /* rollback is best-effort */
+    }
+  };
+  const rollback = () => {
+    restoreRaw(STORAGE_KEY, prevLiveRaw);
+    restoreRaw(INJECTION_DIARY_ARCHIVE_KEY, prevArchiveRaw);
+  };
+
+  let nextArchive: InjectionEntry[] = clearArchive ? [] : parseArchiveRaw(prevArchiveRaw);
+  if (!clearArchive && overflow.length > 0) {
+    nextArchive = mergeInjectionArchive(nextArchive, overflow);
+  }
+  const touchArchive = clearArchive || overflow.length > 0;
+  const nextArchiveRaw = clearArchive ? null : overflow.length > 0 ? JSON.stringify(nextArchive) : prevArchiveRaw;
+
+  // Архив пишется первым: сбой на архиве не трогает live.
+  if (touchArchive) {
+    try {
+      if (clearArchive) localStorage.removeItem(INJECTION_DIARY_ARCHIVE_KEY);
+      else localStorage.setItem(INJECTION_DIARY_ARCHIVE_KEY, nextArchiveRaw as string);
+    } catch {
+      rollback();
+      return { ok: false, live, archive: nextArchive };
+    }
+  }
+
+  try {
+    localStorage.setItem(STORAGE_KEY, liveRaw);
+  } catch {
+    rollback();
+    return { ok: false, live, archive: nextArchive };
+  }
+
+  // Read-back: оба ключа реально легли как задумано (а не были молча проигнорированы).
+  let liveAfter: string | null;
+  let archiveAfter: string | null;
+  try {
+    liveAfter = localStorage.getItem(STORAGE_KEY);
+    archiveAfter = localStorage.getItem(INJECTION_DIARY_ARCHIVE_KEY);
+  } catch {
+    rollback();
+    return { ok: false, live, archive: nextArchive };
+  }
+  if (liveAfter !== liveRaw || archiveAfter !== nextArchiveRaw) {
+    rollback();
+    return { ok: false, live, archive: nextArchive };
+  }
+  return { ok: true, live, archive: nextArchive };
 }
 
 /* ── CRUD ── */
@@ -153,7 +277,10 @@ function writeStorage(data: InjectionEntry[]): boolean {
 export function getInjectionDiary(): InjectionEntry[] {
   const raw = readStorage();
   const { entries, changed } = withIds(raw);
-  if (changed) writeStorage(entries);
+  if (changed || entries.length > INJECTION_DIARY_CAP) {
+    const persisted = persistEntries(entries);
+    if (persisted.ok) return persisted.live;
+  }
   return entries;
 }
 
@@ -173,14 +300,15 @@ function buildAddedInjection(entry: Omit<InjectionEntry, 'id'>): InjectionEntry[
 /** Честное добавление: null при quota (старые данные целы, state экрана не меняется). */
 export function addInjectionChecked(entry: Omit<InjectionEntry, 'id'>): InjectionEntry[] | null {
   const updated = buildAddedInjection(entry);
-  return writeStorage(updated) ? updated : null;
+  const persisted = persistEntries(updated);
+  return persisted.ok ? persisted.live : null;
 }
 
 export function updateInjection(id: string, patch: Partial<InjectionEntry>): InjectionEntry[] {
   if (!id) return getInjectionDiary();
   const updated = buildUpdatedInjection(id, patch);
-  writeStorage(updated);
-  return updated;
+  const persisted = persistEntries(updated);
+  return persisted.ok ? persisted.live : updated;
 }
 
 function buildUpdatedInjection(id: string, patch: Partial<InjectionEntry>): InjectionEntry[] {
@@ -195,45 +323,49 @@ export function updateInjectionChecked(id: string, patch: Partial<InjectionEntry
   // Защита от id-less legacy-записей: не патчим все записи с пустым id.
   if (!id) return getInjectionDiary();
   const updated = buildUpdatedInjection(id, patch);
-  return writeStorage(updated) ? updated : null;
+  const persisted = persistEntries(updated);
+  return persisted.ok ? persisted.live : null;
 }
 
 export function deleteInjection(id: string): InjectionEntry[] {
   // Защита от id-less legacy-записей: пустой id не должен удалять чужие записи.
   if (!id) return getInjectionDiary();
   const updated = getInjectionDiary().filter((e) => e.id !== id);
-  writeStorage(updated);
-  return updated;
+  const persisted = persistEntries(updated);
+  return persisted.ok ? persisted.live : updated;
 }
 
 /** Честное удаление: null при quota (старые данные целы). */
 export function deleteInjectionChecked(id: string): InjectionEntry[] | null {
   if (!id) return getInjectionDiary();
   const updated = getInjectionDiary().filter((e) => e.id !== id);
-  return writeStorage(updated) ? updated : null;
+  const persisted = persistEntries(updated);
+  return persisted.ok ? persisted.live : null;
 }
 
+/** Полная очистка дневника: live и архив стираются атомарно. */
 export function clearInjectionDiary(): InjectionEntry[] {
-  writeStorage([]);
+  persistEntries([], { clearArchive: true });
   return [];
 }
 
-/** Честная очистка: null при quota (старые данные целы). */
+/** Честная очистка (live + архив): null при quota (старые данные и архив целы). */
 export function clearInjectionDiaryChecked(): InjectionEntry[] | null {
-  return writeStorage([]) ? [] : null;
+  return persistEntries([], { clearArchive: true }).ok ? [] : null;
 }
 
-/** Полная замена дневника с сохранением id (используется для undo/импорта). */
+/** Полная замена дневника с сохранением id (используется для undo/импорта); overflow уходит в архив. */
 export function replaceInjectionDiary(entries: InjectionEntry[]): InjectionEntry[] {
   const valid = withIds(Array.isArray(entries) ? entries : []).entries;
-  writeStorage(valid);
-  return valid;
+  const persisted = persistEntries(valid);
+  return persisted.ok ? persisted.live : valid;
 }
 
-/** Честная замена (undo/импорт): null при quota (старые данные целы). */
+/** Честная замена (undo/импорт): null при quota (старые данные целы); overflow уходит в архив. */
 export function replaceInjectionDiaryChecked(entries: InjectionEntry[]): InjectionEntry[] | null {
   const valid = withIds(Array.isArray(entries) ? entries : []).entries;
-  return writeStorage(valid) ? valid : null;
+  const persisted = persistEntries(valid);
+  return persisted.ok ? persisted.live : null;
 }
 
 /* ── Helpers ── */
@@ -1081,8 +1213,9 @@ export function migrateAllLegacyEntries(): InjectionEntry[] {
     }
   }
   const { entries: ensured, changed } = withIds(migrated);
-  if (changed || ensured.some((e, i) => e !== raw[i])) {
-    writeStorage(ensured);
+  if (changed || ensured.length > INJECTION_DIARY_CAP || ensured.some((e, i) => e !== raw[i])) {
+    const persisted = persistEntries(ensured);
+    if (persisted.ok) return persisted.live;
   }
   return ensured;
 }

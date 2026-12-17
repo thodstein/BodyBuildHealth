@@ -18,6 +18,7 @@ import {
   addUnifiedHealthEntryChecked,
   deleteUnifiedHealthEntryChecked,
   getUnifiedAcneStats,
+  getUnifiedHealthArchived,
   getUnifiedHealthEntries,
   getUnifiedHematoStats,
   getUnifiedNeuroStats,
@@ -27,6 +28,9 @@ import {
   getUnifiedTodayStatus,
   saveUnifiedHealthEntries,
   updateUnifiedHealthEntryChecked,
+  UNIFIED_HEALTH_ARCHIVE_KEY,
+  UNIFIED_HEALTH_CAP,
+  UNIFIED_HEALTH_KEY,
   type UnifiedHealthEntry,
 } from '../../../../../engines/health-diary.engine';
 import { analyzePainEntries } from '../../../../../engines/pain-insights.engine';
@@ -165,6 +169,34 @@ function entryFields(entry: UnifiedHealthEntry): DiaryEntryLike {
 function downloadText(name: string, text: string, type: string) {
   // АПК: <a download> в WebView не сохраняет — Documents + Share, web — как было.
   void import('../../../../../core/apk-share').then(({ saveTextFileApk }) => saveTextFileApk(name, text, type));
+}
+
+const readRaw = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+const restoreRaw = (key: string, raw: string | null): void => {
+  try {
+    if (raw === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, raw);
+  } catch {
+    /* rollback is best-effort */
+  }
+};
+
+function archiveEntrySummary(entry: UnifiedHealthEntry): string {
+  const parts: string[] = [];
+  if (entry.pain?.totalScore) parts.push(`Боль ${entry.pain.totalScore}/${PAIN_MAX}`);
+  if (entry.neuro?.totalScore) parts.push(`Нейро ${entry.neuro.totalScore}/10`);
+  if (entry.acne?.totalScore) parts.push(`Акне ${entry.acne.totalScore}/12`);
+  if (entry.hemato?.totalScore) parts.push(`Гемат ${entry.hemato.totalScore}/8`);
+  const symptoms = Array.isArray(entry.symptoms) ? entry.symptoms.length : 0;
+  if (symptoms) parts.push(`Симптомы ${symptoms}`);
+  return parts.length ? parts.join(' · ') : 'Без показателей';
 }
 
 /** Индекс здоровья из реальных данных (профиль v2, дневники, labs, тренировки) с безопасными фолбэками. */
@@ -758,16 +790,138 @@ const EntryEditor: React.FC<{
   );
 };
 
+const ArchiveModal: React.FC<{ entries: UnifiedHealthEntry[]; onClose: () => void }> = ({ entries, onClose }) => {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    const prevFocus = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    const prevOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
+    if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (hasOpenNestedLayer()) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      onCloseRef.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    const closeBtn = dialogRef.current?.querySelector<HTMLElement>('[data-archive-close]');
+    try {
+      (closeBtn ?? dialogRef.current)?.focus?.();
+    } catch {
+      /* focus is best-effort */
+    }
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      if (typeof document !== 'undefined') document.body.style.overflow = prevOverflow;
+      try {
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+      } catch {
+        /* focus return is best-effort */
+      }
+    };
+  }, []);
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 2200,
+        background: 'rgba(0,0,0,.78)',
+        display: 'flex',
+        overflowY: 'auto',
+        padding: 14,
+      }}
+      onClick={onClose}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Архив дневника здоровья"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          maxWidth: 650,
+          width: '100%',
+          margin: 'auto',
+          background: '#1a1a1d',
+          color: colors.text,
+          borderRadius: 15,
+          padding: 16,
+          maxHeight: '90vh',
+          overflowY: 'auto',
+        }}
+      >
+        <header
+          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}
+        >
+          <b>🗄 Архив дневника здоровья</b>
+          <button
+            type="button"
+            style={{ ...button, minWidth: 44, minHeight: 44 }}
+            onClick={onClose}
+            aria-label="Закрыть архив"
+            data-archive-close
+          >
+            ✕
+          </button>
+        </header>
+        <p style={{ margin: '0 0 10px', fontSize: 12, color: colors.textMuted }}>
+          Записей в архиве: {entries.length}. Сюда попадают записи старше лимита {UNIFIED_HEALTH_CAP} (самые новые
+          остаются в дневнике).
+        </p>
+        {entries.length === 0 ? (
+          <p style={{ margin: 0, fontSize: 13, color: colors.textMuted }}>
+            Архив пуст — записей старше лимита {UNIFIED_HEALTH_CAP} нет.
+          </p>
+        ) : (
+          <ul aria-label="Записи архива" style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+            {entries.map((entry, index) => (
+              <li
+                key={`${entry.id || ''}-${entry.date}-${index}`}
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  background: 'rgba(255,255,255,0.03)',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                  <b>{entry.date}</b>
+                  {entry.pain?.timeOfDay && (
+                    <span style={{ fontSize: 11, color: colors.textMuted }}>{painTimeLabel(entry.pain.timeOfDay)}</span>
+                  )}
+                </div>
+                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)', marginTop: 3 }}>
+                  {archiveEntrySummary(entry)}
+                </div>
+                {entry.notes && (
+                  <div style={{ fontSize: 12, color: colors.textMuted, marginTop: 3 }}>Заметка: {entry.notes}</div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+};
+
 const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataChange, onNavigate }) => {
   const { confirm } = useConfirmDialog();
   const [rows, setRows] = useState<UnifiedHealthEntry[]>([]);
   const [addOpen, setAddOpen] = useState(false);
   const [edit, setEdit] = useState<UnifiedHealthEntry | null>(null);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [undo, setUndo] = useState<UnifiedHealthEntry[] | null>(null);
+  /** Снимок архива для undo очистки (undefined — очистка архив не трогала). */
+  const [undoArchiveRaw, setUndoArchiveRaw] = useState<string | null | undefined>(undefined);
   const [range, setRange] = useState<'all' | '7' | '30' | '90'>('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortState>({ key: 'date', dir: 'desc' });
   const [page, setPage] = useState(1);
-  const [undo, setUndo] = useState<UnifiedHealthEntry[] | null>(null);
   const [subTab, setSubTab] = useState<'overview' | 'painmap'>('overview');
   const [mapZones, setMapZones] = useState<Record<string, number>>({});
   const [mapDirty, setMapDirty] = useState(false);
@@ -776,10 +930,11 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const innerModalOpenRef = useRef(false);
-  innerModalOpenRef.current = addOpen || !!edit;
-  // АПК: системная «назад» закрывает верхний слой (модалка/редактор), а не дневник.
+  innerModalOpenRef.current = addOpen || !!edit || archiveOpen;
+  // АПК: системная «назад» закрывает верхний слой (модалка/редактор/архив), а не дневник.
   useAndroidBackHandler(open && addOpen, () => setAddOpen(false));
   useAndroidBackHandler(open && !!edit, () => setEdit(null));
+  useAndroidBackHandler(open && archiveOpen, () => setArchiveOpen(false));
   // Окно дневника — модальный диалог: scroll-lock, Escape, фокус на «Назад» и возврат фокуса.
   useEffect(() => {
     if (!open) return;
@@ -878,7 +1033,10 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   /** Обновляет state/undo только для уже подтверждённой записи в storage. */
   const applyPersisted = (next: UnifiedHealthEntry[], remember = true) => {
     const ordered = [...next].sort((a, b) => b.date.localeCompare(a.date));
-    if (remember) setUndo(clone(rows));
+    if (remember) {
+      setUndo(clone(rows));
+      setUndoArchiveRaw(undefined);
+    }
     setRows(ordered);
     onDataChange?.();
   };
@@ -975,6 +1133,17 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     toastStore.success('🗺 Зоны боли сохранены в запись за сегодня');
   };
   const fields = useMemo(() => rows.map(entryFields), [rows]);
+  // Архив (записи сверх лимита 365) читаем безопасно, показываем панель и включаем в экспорт.
+  const archiveEntries = useMemo(() => getUnifiedHealthArchived(), [rows]);
+  const archivedCount = archiveEntries.length;
+  const exportEntries = useMemo(
+    () =>
+      [
+        ...rows.map((entry) => ({ entry, archived: false })),
+        ...archiveEntries.map((entry) => ({ entry, archived: true })),
+      ].sort((a, b) => b.entry.date.localeCompare(a.entry.date)),
+    [rows, archiveEntries],
+  );
   // Диапазон (7/30/90) для статов, диаграмм и инсайтов; поиск влияет только на таблицу
   const rangeFields = useMemo(() => {
     if (range === 'all') return fields;
@@ -1149,15 +1318,15 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     .join(' ');
   const exportCsv = () => {
     const zoneLabels = PAIN_ZONES.map((z) => z.label);
-    const header = ['Дата', 'Боль', ...zoneLabels, 'Симптомы', 'Нейро', 'Акне', 'Гемат', 'Заметка'];
+    const header = ['Дата', 'Боль', ...zoneLabels, 'Симптомы', 'Нейро', 'Акне', 'Гемат', 'Заметка', 'Архив'];
     const csvCell = (v: unknown) => {
       const s = String(v ?? '');
       const guarded = /^[=+\-@]/.test(s) ? `'${s}` : s;
       return `"${guarded.replace(/"/g, '""')}"`;
     };
-    const body = rows.map((e) => {
-      const zones = PAIN_ZONES.map((z) => e.pain?.zones[z.id] || 0);
-      const symptoms = e.symptoms
+    const body = exportEntries.map(({ entry: e, archived }) => {
+      const zones = PAIN_ZONES.map((z) => e.pain?.zones?.[z.id] || 0);
+      const symptoms = (Array.isArray(e.symptoms) ? e.symptoms : [])
         .map((s) => `${s.name} ${s.severity}/5${s.duration ? ` (${s.duration})` : ''}`)
         .join('; ');
       return [
@@ -1169,6 +1338,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
         e.acne?.totalScore || 0,
         e.hemato?.totalScore || 0,
         e.notes || '',
+        archived ? 'да' : 'нет',
       ]
         .map(csvCell)
         .join(',');
@@ -1182,14 +1352,20 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   };
   const printPdf = () => {
     const zoneCols = PAIN_ZONES.map((z) => `<th>${escapeHtml(z.label)}</th>`).join('');
-    const rowsHtml = rows
-      .map((e) => {
-        const zones = PAIN_ZONES.map((z) => `<td>${e.pain?.zones[z.id] || 0}</td>`).join('');
-        const symptoms = e.symptoms.map((s) => `${escapeHtml(s.name)} ${s.severity}/5`).join('<br>');
-        return `<tr><td>${escapeHtml(e.date)}</td><td>${e.pain?.totalScore || 0}/${PAIN_MAX}</td>${zones}<td>${symptoms}</td><td>${e.neuro?.totalScore || 0}/10</td><td>${e.acne?.totalScore || 0}/12</td><td>${e.hemato?.totalScore || 0}/8</td><td>${escapeHtml(e.notes || '')}</td></tr>`;
+    const archiveNote =
+      archivedCount > 0
+        ? `<p>В таблицу включены записи архива: ${archivedCount} (старше лимита ${UNIFIED_HEALTH_CAP}).</p>`
+        : '';
+    const rowsHtml = exportEntries
+      .map(({ entry: e, archived }) => {
+        const zones = PAIN_ZONES.map((z) => `<td>${e.pain?.zones?.[z.id] || 0}</td>`).join('');
+        const symptoms = (Array.isArray(e.symptoms) ? e.symptoms : [])
+          .map((s) => `${escapeHtml(s.name)} ${s.severity}/5`)
+          .join('<br>');
+        return `<tr><td>${escapeHtml(e.date)}</td><td>${e.pain?.totalScore || 0}/${PAIN_MAX}</td>${zones}<td>${symptoms}</td><td>${e.neuro?.totalScore || 0}/10</td><td>${e.acne?.totalScore || 0}/12</td><td>${e.hemato?.totalScore || 0}/8</td><td>${escapeHtml(e.notes || '')}</td><td>${archived ? 'да' : 'нет'}</td></tr>`;
       })
       .join('');
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Дневник здоровья</title><style>body{font:12px Arial;padding:20px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:5px;text-align:left}th{background:#eee}@media print{button{display:none}}</style></head><body><h1>Дневник здоровья</h1><p>Сформирован ${new Date().toLocaleString('ru-RU')}</p><table><tr><th>Дата</th><th>Боль</th>${zoneCols}<th>Симптомы</th><th>Нейро</th><th>Акне</th><th>Гемат</th><th>Заметка</th></tr>${rowsHtml}</table></body></html>`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Дневник здоровья</title><style>body{font:12px Arial;padding:20px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:5px;text-align:left}th{background:#eee}@media print{button{display:none}}</style></head><body><h1>Дневник здоровья</h1><p>Сформирован ${new Date().toLocaleString('ru-RU')}</p>${archiveNote}<table><tr><th>Дата</th><th>Боль</th>${zoneCols}<th>Симптомы</th><th>Нейро</th><th>Акне</th><th>Гемат</th><th>Заметка</th><th>Архив</th></tr>${rowsHtml}</table></body></html>`;
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
     void import('../../../../../core/apk-share')
       .then(({ printHtmlApk }) => printHtmlApk(html, `health-${todayIso()}.html`))
@@ -1199,6 +1375,65 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
         else toastStore.success('🖨 Отчёт открыт для печати');
       })
       .catch(() => toastStore.error('⚠ Печать недоступна'));
+  };
+  const handleUndo = () => {
+    if (!undo) return;
+    const prevLiveRaw = readRaw(UNIFIED_HEALTH_KEY);
+    const prevArchiveRaw = readRaw(UNIFIED_HEALTH_ARCHIVE_KEY);
+    if (!commit(undo, false)) return;
+    if (undoArchiveRaw !== undefined) {
+      try {
+        if (undoArchiveRaw === null) localStorage.removeItem(UNIFIED_HEALTH_ARCHIVE_KEY);
+        else localStorage.setItem(UNIFIED_HEALTH_ARCHIVE_KEY, undoArchiveRaw);
+        if (localStorage.getItem(UNIFIED_HEALTH_ARCHIVE_KEY) !== undoArchiveRaw) throw new Error('archive');
+      } catch {
+        restoreRaw(UNIFIED_HEALTH_KEY, prevLiveRaw);
+        restoreRaw(UNIFIED_HEALTH_ARCHIVE_KEY, prevArchiveRaw);
+        setRows(getUnifiedHealthEntries());
+        toastStore.error('⚠ Не удалось восстановить архив дневника');
+        return;
+      }
+    }
+    setUndo(null);
+    setUndoArchiveRaw(undefined);
+    toastStore.info('↩ Изменение отменено');
+  };
+  const clearDiary = () => {
+    const archiveCount = getUnifiedHealthArchived().length;
+    if (rows.length === 0 && archiveCount === 0) {
+      toastStore.info('ℹ️ Дневник уже пуст');
+      return;
+    }
+    const prevLiveRaw = readRaw(UNIFIED_HEALTH_KEY);
+    const prevArchiveRaw = readRaw(UNIFIED_HEALTH_ARCHIVE_KEY);
+    void confirm({
+      title: 'Очистить единый дневник здоровья?',
+      message:
+        archiveCount > 0
+          ? `Все записи дневника здоровья и архива (${archiveCount}) будут удалены. Действие можно отменить кнопкой «↩».`
+          : 'Все записи дневника здоровья будут удалены. Действие можно отменить кнопкой «↩».',
+      confirmLabel: 'Очистить',
+      danger: true,
+    }).then((ok) => {
+      if (!ok) return;
+      if (!saveUnifiedHealthEntries([])) {
+        toastSaveFailed();
+        return;
+      }
+      try {
+        localStorage.removeItem(UNIFIED_HEALTH_ARCHIVE_KEY);
+        if (localStorage.getItem(UNIFIED_HEALTH_ARCHIVE_KEY) !== null) throw new Error('archive');
+      } catch {
+        restoreRaw(UNIFIED_HEALTH_KEY, prevLiveRaw);
+        restoreRaw(UNIFIED_HEALTH_ARCHIVE_KEY, prevArchiveRaw);
+        setRows(getUnifiedHealthEntries());
+        toastStore.error('⚠ Не удалось очистить архив дневника: недостаточно места на устройстве');
+        return;
+      }
+      applyPersisted([], true);
+      setUndoArchiveRaw(prevArchiveRaw);
+      toastStore.success('🗑 Дневник очищен (можно отменить)');
+    });
   };
   const symptomSeries = useMemo(
     () => rangeRows.map((e) => ({ date: e.date, value: e.symptoms.reduce((s, x) => s + x.severity, 0) })),
@@ -1283,9 +1518,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
         addLabel="+ Добавить"
         onToday={() => setAddOpen(true)}
         undoActive={!!undo}
-        onUndo={() => {
-          if (undo && commit(undo, false)) setUndo(null);
-        }}
+        onUndo={handleUndo}
         badge={
           <div
             style={{
@@ -1306,6 +1539,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
           </div>
         }
         exportActions={[
+          { label: `🗄 Архив (${archivedCount})`, onClick: () => setArchiveOpen(true) },
           { label: '📥 CSV-файл', onClick: exportCsv },
           { label: isNativeApp() ? '🖨 Печать / HTML' : '🖨 Печать / PDF', onClick: printPdf },
           { label: '📄 Отчёт TXT', onClick: exportReport },
@@ -1325,17 +1559,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
           },
           {
             label: '🗑 Очистить дневник',
-            onClick: () => {
-              void confirm({
-                title: 'Очистить единый дневник здоровья?',
-                message: 'Все записи дневника здоровья будут удалены. Действие можно отменить кнопкой «↩».',
-                confirmLabel: 'Очистить',
-                danger: true,
-              }).then((ok) => {
-                if (!ok) return;
-                if (commit([])) toastStore.success('🗑 Дневник очищен (можно отменить)');
-              });
-            },
+            onClick: clearDiary,
             danger: true,
           },
         ]}
@@ -1360,6 +1584,29 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
           ))}
         </div>
         <div style={{ display: subTab === 'painmap' ? 'none' : undefined }}>
+          {archivedCount > 0 && (
+            <section
+              aria-label="Архив дневника здоровья"
+              data-health-archive-count={archivedCount}
+              style={{
+                ...card,
+                marginBottom: 10,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                flexWrap: 'wrap',
+                borderColor: 'rgba(236,72,153,0.3)',
+                background: 'rgba(236,72,153,0.07)',
+              }}
+            >
+              <span style={{ flex: 1, minWidth: 200, fontSize: 12, color: colors.textMuted }}>
+                🗄 В архиве: {archivedCount} записей (старше лимита {UNIFIED_HEALTH_CAP}, сохранены в архиве)
+              </span>
+              <button type="button" style={{ ...chip(ACCENT), minHeight: 44 }} onClick={() => setArchiveOpen(true)}>
+                Показать архив
+              </button>
+            </section>
+          )}
           {status && (
             <div role="status" style={{ ...card, marginBottom: 10, color: status.color, borderColor: status.color }}>
               ⚠ {status.message}
@@ -2190,6 +2437,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       </main>
       {addOpen && <AddHealthModal open onClose={() => setAddOpen(false)} onSave={saveNew} />}
       {edit && <EntryEditor entry={edit} onCancel={() => setEdit(null)} onSave={saveEdit} />}
+      {archiveOpen && <ArchiveModal entries={archiveEntries} onClose={() => setArchiveOpen(false)} />}
     </div>
   );
 };

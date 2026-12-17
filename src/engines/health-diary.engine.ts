@@ -17,6 +17,9 @@ const LEGACY_KEYS = [
 ];
 
 const UNIFIED_KEY = 'he_health_diary';
+export const UNIFIED_HEALTH_KEY = UNIFIED_KEY;
+export const UNIFIED_HEALTH_ARCHIVE_KEY = 'he_health_diary_archive';
+export const UNIFIED_HEALTH_CAP = 365;
 const MIGRATION_FLAG = 'he_health_diary_migrated_v1';
 const SYMPTOMS_MERGED_FLAG = 'he_health_diary_symptoms_merged_v1';
 
@@ -118,6 +121,43 @@ function safeParse<T>(key: string, fallback: T): T {
   } catch {
     return fallback;
   }
+}
+
+function compareHealthDateDesc(a: UnifiedHealthEntry, b: UnifiedHealthEntry): number {
+  const byDate = b.date.localeCompare(a.date);
+  if (byDate !== 0) return byDate;
+  const byUpdated = String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
+  if (byUpdated !== 0) return byUpdated;
+  return String(b.id || '').localeCompare(String(a.id || ''));
+}
+
+function isUnifiedHealthEntryLike(value: unknown): value is UnifiedHealthEntry {
+  if (!value || typeof value !== 'object') return false;
+  return typeof (value as { date?: unknown }).date === 'string';
+}
+
+function readUnifiedHealthArchiveRaw(): UnifiedHealthEntry[] {
+  try {
+    const raw = localStorage.getItem(UNIFIED_HEALTH_ARCHIVE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(isUnifiedHealthEntryLike);
+  } catch {
+    return [];
+  }
+}
+
+/** Стабильная идентичность записи архива: id, иначе дата + createdAt/updatedAt. */
+function unifiedArchiveIdentity(e: UnifiedHealthEntry): string {
+  const id = typeof e.id === 'string' ? e.id.trim() : '';
+  if (id) return `id:${id}`;
+  return `row:${e.date}|${e.createdAt || ''}|${e.updatedAt || ''}`;
+}
+
+/** Архив дневника здоровья (записи, вытесненные сверх лимита 365), DESC. */
+export function getUnifiedHealthArchived(): UnifiedHealthEntry[] {
+  return [...readUnifiedHealthArchiveRaw()].sort(compareHealthDateDesc);
 }
 
 function hasMigrated(): boolean {
@@ -321,21 +361,77 @@ export function getUnifiedHealthEntries(): UnifiedHealthEntry[] {
 
 /**
  * Честное сохранение unified-дневника: true только после подтверждённой записи.
- * При quota/ошибке прежнее значение в localStorage остаётся нетронутым, возвращается false.
+ * Единый порядок DESC; кап 365 — в основном ключе остаются САМЫЕ НОВЫЕ,
+ * вытесненные старшие записи уходят в архив (мерж + дедуп по стабильной идентичности).
+ * Атомарно: снимок обоих ключей, архив пишется первым, затем live, read-back обоих;
+ * при любом сбое оба ключа откатываются и возвращается false.
  */
 export function saveUnifiedHealthEntries(entries: UnifiedHealthEntry[]): boolean {
+  const ordered = (Array.isArray(entries) ? entries : [])
+    .filter((e) => e && typeof e.date === 'string')
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const live = ordered.slice(0, UNIFIED_HEALTH_CAP);
+  const overflow = ordered.slice(UNIFIED_HEALTH_CAP);
+
+  let prevLiveRaw: string | null;
+  let prevArchiveRaw: string | null;
   try {
-    // Единый порядок DESC; кап 365 — оставляем САМЫЕ НОВЫЕ (не хвост массива).
-    const ordered = [...entries]
-      .filter((e) => e && typeof e.date === 'string')
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .slice(0, 365);
-    const json = JSON.stringify(ordered);
-    localStorage.setItem(UNIFIED_KEY, json);
-    return localStorage.getItem(UNIFIED_KEY) === json;
+    prevLiveRaw = localStorage.getItem(UNIFIED_KEY);
+    prevArchiveRaw = localStorage.getItem(UNIFIED_HEALTH_ARCHIVE_KEY);
   } catch {
     return false;
   }
+  const restoreRaw = (key: string, raw: string | null) => {
+    try {
+      if (raw === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, raw);
+    } catch {
+      /* rollback is best-effort */
+    }
+  };
+  const rollback = () => {
+    restoreRaw(UNIFIED_KEY, prevLiveRaw);
+    restoreRaw(UNIFIED_HEALTH_ARCHIVE_KEY, prevArchiveRaw);
+  };
+
+  let nextArchiveRaw = prevArchiveRaw;
+  if (overflow.length > 0) {
+    const byIdentity = new Map<string, UnifiedHealthEntry>();
+    for (const e of [...readUnifiedHealthArchiveRaw(), ...overflow]) {
+      byIdentity.set(unifiedArchiveIdentity(e), e);
+    }
+    nextArchiveRaw = JSON.stringify([...byIdentity.values()].sort(compareHealthDateDesc));
+    try {
+      localStorage.setItem(UNIFIED_HEALTH_ARCHIVE_KEY, nextArchiveRaw);
+    } catch {
+      rollback();
+      return false;
+    }
+  }
+
+  const nextLiveRaw = JSON.stringify(live);
+  try {
+    localStorage.setItem(UNIFIED_KEY, nextLiveRaw);
+  } catch {
+    rollback();
+    return false;
+  }
+
+  // Read-back: оба ключа реально легли как задумано, а не были молча проигнорированы.
+  let liveAfter: string | null = null;
+  let archiveAfter: string | null = null;
+  try {
+    liveAfter = localStorage.getItem(UNIFIED_KEY);
+    archiveAfter = localStorage.getItem(UNIFIED_HEALTH_ARCHIVE_KEY);
+  } catch {
+    liveAfter = null;
+    archiveAfter = null;
+  }
+  if (liveAfter !== nextLiveRaw || archiveAfter !== nextArchiveRaw) {
+    rollback();
+    return false;
+  }
+  return true;
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -417,7 +513,7 @@ export function addUnifiedHealthEntry(
 ): UnifiedHealthEntry[] {
   const entries = buildAddedUnifiedHealthEntries(entry);
   saveUnifiedHealthEntries(entries);
-  return entries;
+  return entries.slice(0, UNIFIED_HEALTH_CAP);
 }
 
 /** Честное добавление: null при quota (старые данные целы, state экрана не меняется). */
@@ -425,7 +521,7 @@ export function addUnifiedHealthEntryChecked(
   entry: Omit<UnifiedHealthEntry, 'id' | 'createdAt' | 'updatedAt'>,
 ): UnifiedHealthEntry[] | null {
   const entries = buildAddedUnifiedHealthEntries(entry);
-  return saveUnifiedHealthEntries(entries) ? entries : null;
+  return saveUnifiedHealthEntries(entries) ? entries.slice(0, UNIFIED_HEALTH_CAP) : null;
 }
 
 function applyUnifiedHealthUpdate(
@@ -525,6 +621,7 @@ export function mergeHealthEntry(
 export function resetUnifiedHealthDiary(): void {
   try {
     localStorage.removeItem(UNIFIED_KEY);
+    localStorage.removeItem(UNIFIED_HEALTH_ARCHIVE_KEY);
     localStorage.removeItem(MIGRATION_FLAG);
     localStorage.removeItem(SYMPTOMS_MERGED_FLAG);
   } catch {}
