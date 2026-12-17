@@ -22,6 +22,8 @@ import { readCoachReminderSettings } from '../engines/coach/coach-reminders.engi
 
 export const NOTIFY_PREFS_KEY = 'he_notify_prefs_v1';
 export const NOTIFY_DUE_IDS_KEY = 'he_notify_due_ids_v1';
+/** Отложенные разовые напоминания: `{ [baseKey]: untilMs }` (key — note:/task:/coach:). */
+export const NOTIFY_SNOOZE_KEY = 'he_notify_snooze_v1';
 /** Отслеживаемые напоминания силового плана (`he_ss_reminder_ids_v1`, канал 640000+). */
 export const SS_REMINDER_IDS_KEY = 'he_ss_reminder_ids_v1';
 const SS_REMINDER_ID_BASE = 640_000;
@@ -292,6 +294,8 @@ export interface PlanDueOptions {
   quietEnabled?: boolean;
   quietStart?: string;
   quietEnd?: string;
+  /** Отложенные срабатывания: baseKey (`note:<id>:<due>`, `task:<id>:<date>:<hm>`) → untilMs. */
+  snooze?: Record<string, number>;
   limit?: number;
 }
 
@@ -315,6 +319,118 @@ function parseHm(v: unknown): { hour: number; minute: number } | null {
   const minute = Number(m[2]);
   if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
   return { hour, minute };
+}
+
+/* ── Отложенные разовые напоминания (snooze) ───────────────────────── */
+
+function resolveSnoozeStorage(storage?: Storage | null): Storage | null {
+  if (storage !== undefined) return storage ?? null;
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function finiteNow(nowMs?: number): number {
+  return typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+}
+
+/** Только конечные положительные и ещё не истёкшие (`until > now`) записи. */
+function pruneSnoozeMap(raw: unknown, nowMs: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!key || typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || value <= nowMs) continue;
+    out[key] = value;
+  }
+  return out;
+}
+
+/** Чтение карты snooze: битый JSON/мусор → {}, истёкшие записи отбрасываются. */
+export function readNotifySnooze(storage?: Storage | null, nowMs?: number): Record<string, number> {
+  const st = resolveSnoozeStorage(storage);
+  if (!st) return {};
+  try {
+    const raw = st.getItem(NOTIFY_SNOOZE_KEY);
+    if (!raw) return {};
+    return pruneSnoozeMap(JSON.parse(raw) as unknown, finiteNow(nowMs));
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Запись карты snooze с честным итогом: `false` — хранилище не приняло данные
+ * (квота/приватный режим/нет storage). Истёкшие записи вычищаются перед записью.
+ */
+export function writeNotifySnooze(map: Record<string, number>, storage?: Storage | null, nowMs?: number): boolean {
+  const st = resolveSnoozeStorage(storage);
+  if (!st || typeof st.setItem !== 'function') return false;
+  try {
+    st.setItem(NOTIFY_SNOOZE_KEY, JSON.stringify(pruneSnoozeMap(map, finiteNow(nowMs))));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Отложить напоминание `key` до `untilMs`; false — запись не удалась (квота/нет хранилища). */
+export function setNotifySnooze(key: string, untilMs: number, storage?: Storage | null, nowMs?: number): boolean {
+  const now = finiteNow(nowMs);
+  const st = resolveSnoozeStorage(storage);
+  const map = readNotifySnooze(st, now);
+  if (
+    typeof key === 'string' &&
+    key.length > 0 &&
+    typeof untilMs === 'number' &&
+    Number.isFinite(untilMs) &&
+    untilMs > 0
+  ) {
+    map[key] = untilMs;
+  }
+  return writeNotifySnooze(map, st, now);
+}
+
+/** Снять отложенное напоминание `key` (остальные записи сохраняются, истёкшие чистятся). */
+export function clearNotifySnooze(key: string, storage?: Storage | null, nowMs?: number): boolean {
+  const now = finiteNow(nowMs);
+  const st = resolveSnoozeStorage(storage);
+  const map = readNotifySnooze(st, now);
+  if (typeof key === 'string' && key.length > 0) delete map[key];
+  return writeNotifySnooze(map, st, now);
+}
+
+/** Базовый ключ snooze заметки: `note:<id>:<due YYYY-MM-DD>`. */
+export function noteSnoozeKey(id: string, due: string): string {
+  return `note:${id}:${String(due ?? '').slice(0, 10)}`;
+}
+
+/** Базовый ключ snooze задачи: `task:<id>:<date YYYY-MM-DD>:<HH:MM>`. */
+export function taskSnoozeKey(id: string, date: string, hm: string): string {
+  const parsed = parseHm(hm);
+  const time = parsed
+    ? `${String(parsed.hour).padStart(2, '0')}:${String(parsed.minute).padStart(2, '0')}`
+    : String(hm ?? '').trim();
+  return `task:${id}:${String(date ?? '').slice(0, 10)}:${time}`;
+}
+
+/**
+ * Одна семантика snooze для заметок/задач/канала тренера: пока отложенное
+ * время `until` в будущем и позже raw-срабатывания, кандидат — `until`
+ * (это же «поднимает» уже прошедшее сегодня напоминание). Иначе — raw.
+ */
+function snoozedCandidateAt(
+  rawAtMs: number,
+  baseKey: string,
+  snooze: Record<string, number> | undefined,
+  now: number,
+): number {
+  if (!snooze) return rawAtMs;
+  const until = snooze[baseKey];
+  if (typeof until !== 'number' || !Number.isFinite(until) || until <= 0) return rawAtMs;
+  if (until > now && until > rawAtMs) return until;
+  return rawAtMs;
 }
 
 /**
@@ -374,7 +490,9 @@ export function shiftTimeOutOfQuietHours(
  * Чистое планирование ближайших напоминаний.
  *  • заметка: срок — дата (`YYYY-MM-DD`), напоминание в `noteTime` (по умолчанию 09:00) по местному времени;
  *  • задача: дата + `reminder` (или `time`), выполненные и без времени пропускаются;
- *  • срабатывания, попавшие в тихие часы, переносятся на время их окончания;
+ *  • snooze (`opts.snooze`): отложенное время `until > now && until > rawAtMs` становится
+ *    кандидатом (в т.ч. для уже прошедшего сегодня raw-напоминания); разово — после `until` не повторяется;
+ *  • срабатывания, попавшие в тихие часы, переносятся на время их окончания (и snooze-кандидат тоже);
  *  • прошедшие моменты не планируются (не «догоняем» пользователя пачкой).
  */
 export function planDueNotifications(opts: PlanDueOptions): PlannedDueNotification[] {
@@ -395,8 +513,10 @@ export function planDueNotifications(opts: PlanDueOptions): PlannedDueNotificati
       const due = typeof n.dueAt === 'string' ? n.dueAt.slice(0, 10) : '';
       if (!due) continue;
       const rawAtMs = localDateTimeMs(due, noteTime.hour, noteTime.minute);
-      if (rawAtMs == null || rawAtMs <= now) continue;
-      const atMs = shift(rawAtMs);
+      if (rawAtMs == null) continue;
+      const candidateAt = snoozedCandidateAt(rawAtMs, noteSnoozeKey(n.id, due), opts.snooze, now);
+      if (candidateAt <= now) continue;
+      const atMs = shift(candidateAt);
       if (atMs <= now) continue;
       const title = (n.title || '').trim() || 'Заметка со сроком';
       out.push({
@@ -417,8 +537,11 @@ export function planDueNotifications(opts: PlanDueOptions): PlannedDueNotificati
       const hm = parseHm(t.reminder) || parseHm(t.time);
       if (!hm) continue;
       const rawAtMs = localDateTimeMs(date, hm.hour, hm.minute);
-      if (rawAtMs == null || rawAtMs <= now) continue;
-      const atMs = shift(rawAtMs);
+      if (rawAtMs == null) continue;
+      const hmText = `${String(hm.hour).padStart(2, '0')}:${String(hm.minute).padStart(2, '0')}`;
+      const candidateAt = snoozedCandidateAt(rawAtMs, taskSnoozeKey(t.id, date, hmText), opts.snooze, now);
+      if (candidateAt <= now) continue;
+      const atMs = shift(candidateAt);
       if (atMs <= now) continue;
       const title = (t.title || '').trim() || 'Задача';
       out.push({
@@ -688,6 +811,7 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
   const epoch = ++dueSyncEpoch;
   const master = isMasterNotificationsEnabled();
   const prefs = loadFeatureNotifyPrefs();
+  const snooze = readNotifySnooze(ls());
   const tracked = readTrackedIds();
   clearWebTimers();
 
@@ -778,14 +902,37 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
       const today = localIsoDate();
       const now = Date.now();
       const raw = weekMod.planCoachReminders(coachTasks, { today, now });
+      // Snooze может «поднять» и сегодняшнее уже прошедшее напоминание тренера,
+      // которое planCoachReminders с now отбрасывает. Проверяем точечно только
+      // при наличии coach:-записей (по одной задаче), чтобы не менять лимит max
+      // и поведение без snooze.
+      const rawForPlan: typeof raw = [...raw];
+      if (Object.keys(snooze).some((key) => key.startsWith('coach:'))) {
+        const seen = new Set(raw.map((item) => item.key));
+        for (const task of coachTasks) {
+          if (!task || task.done || !task.date || task.date < today) continue;
+          for (const item of weekMod.planCoachReminders([task], { today })) {
+            if (seen.has(item.key)) continue;
+            const until = snooze[`coach:${item.key}`];
+            if (typeof until === 'number' && Number.isFinite(until) && until > now && until > item.atMs) {
+              seen.add(item.key);
+              rawForPlan.push(item);
+            }
+          }
+        }
+      }
       const quiet: QuietHoursPrefs = {
         quietEnabled: prefs.quietEnabled === true,
         quietStart: prefs.quietStart,
         quietEnd: prefs.quietEnd,
       };
       const shifted: typeof raw = [];
-      for (const item of raw) {
-        const atMs = shiftTimeOutOfQuietHours(item.atMs, quiet, now);
+      for (const item of rawForPlan) {
+        // Snooze канала тренера: тот же контракт, что у заметок/задач, базовый
+        // ключ `coach:<key>` (planCoachReminders отдаёт стабильный key).
+        const candidateAt = snoozedCandidateAt(item.atMs, `coach:${item.key}`, snooze, now);
+        if (candidateAt <= now) continue;
+        const atMs = shiftTimeOutOfQuietHours(candidateAt, quiet, now);
         if (atMs > now) shifted.push({ ...item, atMs });
       }
       coachItems = shifted;
@@ -805,6 +952,7 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
     quietEnabled: prefs.quietEnabled === true,
     quietStart: prefs.quietStart,
     quietEnd: prefs.quietEnd,
+    snooze,
   });
 
   const coachSummary: CoachSyncSummary | undefined = coachEnabled

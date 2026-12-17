@@ -19,6 +19,7 @@ import { ruCount, RU_SECTIONS } from '../../../engines/ru-plural';
 import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
+import { shiftIsoDate } from '../../../core/local-date';
 import { PlannerCheckButton, PlannerSelect } from './planner-controls';
 import {
   COACH_SECTIONS,
@@ -665,6 +666,8 @@ export const ProfileCoachTab: React.FC<{
   const [weekCommentFor, setWeekCommentFor] = useState<string | null>(null);
   const [weekDraft, setWeekDraft] = useState('');
   const [weekError, setWeekError] = useState<string | null>(null);
+  // Неделя тренера: 0 — текущая, отрицательное — просмотр прошлых недель.
+  const [coachWeekOffset, setCoachWeekOffset] = useState(0);
   const [notesRev, setNotesRev] = useState(0);
 
   const notes = useMemo<CoachNotesStore>(() => readCoachNotes(ls()), [state, notesRev]);
@@ -2017,12 +2020,26 @@ export const ProfileCoachTab: React.FC<{
     [state.athletes, snapshots, adherence, labOrdersRev],
   );
 
+  /** Начало просматриваемой недели (0 — текущая, отрицательное — прошлые). */
+  const coachWeekStart = shiftIsoDate(weekStartOf(coachToday()), coachWeekOffset * 7);
+
+  const stepCoachWeek = (delta: -1 | 1) => {
+    const next = Math.min(0, coachWeekOffset + delta);
+    if (next === coachWeekOffset) return;
+    setCoachWeekOffset(next);
+    // Черновик комментария относится к неделе, которую смотрели: не переносим
+    // его молча на другую неделю.
+    setWeekCommentFor(null);
+    setWeekDraft('');
+    setWeekError(null);
+  };
+
   /** Недельный вид: задачи по дням + факты атлетов. Считается из уже загруженного. */
   const week = useMemo(
     () =>
       buildCoachWeek({
         today: coachToday(),
-        weekStart: weekStartOf(coachToday()),
+        weekStart: coachWeekStart,
         tasks: planner.items,
         athletes: state.athletes.map((a) => ({
           athlete: a,
@@ -2031,7 +2048,7 @@ export const ProfileCoachTab: React.FC<{
         })),
         notes: filterCoachNotes(notes, {}),
       }),
-    [planner.items, state.athletes, snapshots, adherence, notes],
+    [planner.items, state.athletes, snapshots, adherence, notes, coachWeekStart],
   );
 
   const changeStatus = (athlete: CoachAthlete, status: CoachAthleteStatus) => {
@@ -2044,7 +2061,7 @@ export const ProfileCoachTab: React.FC<{
       setWeekCommentFor(null);
       return;
     }
-    const weekStart = weekStartOf(coachToday());
+    const weekStart = coachWeekStart;
     const existing = weekNoteFor(notes, a.id, weekStart);
     setWeekDraft(existing?.body ?? '');
     setWeekError(null);
@@ -2052,7 +2069,7 @@ export const ProfileCoachTab: React.FC<{
   };
 
   const saveWeekComment = (a: CoachAthlete) => {
-    const weekStart = weekStartOf(coachToday());
+    const weekStart = coachWeekStart;
     const body = weekDraft.trim();
     if (!body) {
       setWeekError('Пустой комментарий не сохраняем.');
@@ -2671,6 +2688,10 @@ export const ProfileCoachTab: React.FC<{
           <CoachWeekView
             week={week}
             tasks={planner.items}
+            weekOffset={coachWeekOffset}
+            currentToday={coachToday()}
+            onPrevWeek={() => stepCoachWeek(-1)}
+            onNextWeek={() => stepCoachWeek(1)}
             onAudit={(kind) => auditEvent(kind)}
             onSelectAthlete={(_id, name) => {
               setQuery(name);
@@ -3333,7 +3354,7 @@ export const ProfileCoachTab: React.FC<{
                         >
                           Комментарий к неделе
                         </button>
-                        {weekNoteFor(notes, a.id, weekStartOf(coachToday())) && (
+                        {weekNoteFor(notes, a.id, coachWeekStart) && (
                           <span data-coach="week-comment-has" style={{ fontSize: 10.5, color: colors.textSubtle }}>
                             комментарий есть
                           </span>

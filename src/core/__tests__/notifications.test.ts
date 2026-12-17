@@ -41,23 +41,30 @@ import {
   NOTIFY_DUE_ID_BASE,
   NOTIFY_DUE_IDS_KEY,
   NOTIFY_PREFS_KEY,
+  NOTIFY_SNOOZE_KEY,
   REST_TIMER_NOTIFICATION_ID,
   SS_REMINDER_IDS_KEY,
   cancelAllUserNotifications,
   cancelDueNotifications,
+  clearNotifySnooze,
   getNotifyCapability,
   initDueNotificationsSync,
   isMasterNotificationsEnabled,
   loadFeatureNotifyPrefs,
   normalizeNoteReminderTime,
   normalizeQuietTime,
+  noteSnoozeKey,
   planDueNotifications,
   queueDueNotificationSync,
+  readNotifySnooze,
   requestNotifyPermission,
   saveFeatureNotifyPrefs,
   sendTestNotification,
+  setNotifySnooze,
   shiftTimeOutOfQuietHours,
   syncDueNotifications,
+  taskSnoozeKey,
+  writeNotifySnooze,
   _resetDueNotificationsSyncForTests,
 } from '../notifications';
 import { getDefaultSettings } from '../types';
@@ -251,6 +258,174 @@ describe('planDueNotifications', () => {
       tasks: [{ id: 't1', title: 'Т', date: '2026-12-20', time: '10:00', done: false }],
     });
     expect(out).toEqual([]);
+  });
+});
+
+describe('snooze разовых напоминаний', () => {
+  const local = (y: number, mo: number, d: number, h: number, mi: number) => new Date(y, mo, d, h, mi, 0, 0).getTime();
+
+  it('заметка: snooze переносит будущее срабатывание на until, ключ — с финальным atMs и стабилен', () => {
+    const now = local(2026, 11, 15, 10, 0);
+    const raw = local(2026, 11, 16, 9, 0);
+    const until = local(2026, 11, 16, 11, 30);
+    const key = noteSnoozeKey('n1', '2026-12-16');
+    expect(key).toBe('note:n1:2026-12-16');
+    const opts = {
+      now,
+      notesEnabled: true,
+      tasksEnabled: false,
+      notes: [{ id: 'n1', title: 'Проверить', dueAt: '2026-12-16' }],
+      snooze: { [key]: until },
+    };
+    const first = planDueNotifications(opts);
+    expect(first).toHaveLength(1);
+    expect(first[0].atMs).toBe(until);
+    expect(first[0].key).toBe(`note:n1:${until}`);
+    expect(first[0].key).not.toContain(String(raw));
+    expect(planDueNotifications(opts)[0].key).toBe(first[0].key);
+  });
+
+  it('задача: snooze по taskSnoozeKey переносит срабатывание, ключ с финальным atMs', () => {
+    const now = local(2026, 11, 15, 10, 0);
+    const until = local(2026, 11, 16, 16, 45);
+    const key = taskSnoozeKey('t1', '2026-12-16', '14:30');
+    expect(key).toBe('task:t1:2026-12-16:14:30');
+    expect(taskSnoozeKey('t1', '2026-12-16', '9:05')).toBe('task:t1:2026-12-16:09:05');
+    const out = planDueNotifications({
+      now,
+      notesEnabled: false,
+      tasksEnabled: true,
+      tasks: [{ id: 't1', title: 'Созвон', date: '2026-12-16', reminder: '14:30', done: false }],
+      snooze: { [key]: until },
+    });
+    expect(out).toHaveLength(1);
+    expect(out[0].atMs).toBe(until);
+    expect(out[0].key).toBe(`task:t1:${until}`);
+  });
+
+  it('уже прошедшее сегодня raw-напоминание срабатывает в until (разово), после until — не повторяется', () => {
+    const key = noteSnoozeKey('n1', '2026-12-15');
+    const until = local(2026, 11, 15, 11, 0);
+    const base = {
+      notesEnabled: true,
+      tasksEnabled: false,
+      notes: [{ id: 'n1', title: 'Сегодня', dueAt: '2026-12-15' }],
+    };
+    // 10:00 — raw 09:00 уже прошло, snooze до 11:00 поднимает напоминание.
+    const at10 = planDueNotifications({
+      ...base,
+      now: local(2026, 11, 15, 10, 0),
+      snooze: { [key]: until },
+    });
+    expect(at10).toHaveLength(1);
+    expect(at10[0].atMs).toBe(until);
+    expect(at10[0].key).toBe(`note:n1:${until}`);
+    // После until (12:00) — срабатывания нет, «догонять» нечего.
+    const at12 = planDueNotifications({
+      ...base,
+      now: local(2026, 11, 15, 12, 0),
+      snooze: { [key]: until },
+    });
+    expect(at12).toEqual([]);
+    // Без snooze прошедшее сегодня не планируется (прежнее поведение).
+    expect(planDueNotifications({ ...base, now: local(2026, 11, 15, 10, 0) })).toEqual([]);
+  });
+
+  it('тихие часы применяются к snooze-кандидату, ключ — по финальному времени', () => {
+    const now = local(2026, 11, 15, 10, 0);
+    const until = local(2026, 11, 15, 22, 30);
+    const key = noteSnoozeKey('n1', '2026-12-15');
+    const out = planDueNotifications({
+      now,
+      notesEnabled: true,
+      tasksEnabled: false,
+      noteTime: '09:00',
+      notes: [{ id: 'n1', title: 'Поздно', dueAt: '2026-12-15' }],
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+      snooze: { [key]: until },
+    });
+    const expected = local(2026, 11, 16, 8, 0);
+    expect(out).toHaveLength(1);
+    expect(out[0].atMs).toBe(expected);
+    expect(out[0].key).toBe(`note:n1:${expected}`);
+  });
+
+  it('snooze раньше raw или в прошлом игнорируется', () => {
+    const now = local(2026, 11, 15, 10, 0);
+    const raw = local(2026, 11, 16, 9, 0);
+    const key = noteSnoozeKey('n1', '2026-12-16');
+    const note = { id: 'n1', title: 'Завтра', dueAt: '2026-12-16' };
+    expect(
+      planDueNotifications({
+        now,
+        notesEnabled: true,
+        tasksEnabled: false,
+        notes: [note],
+        snooze: { [key]: local(2026, 11, 16, 8, 0) },
+      })[0].atMs,
+    ).toBe(raw);
+    expect(
+      planDueNotifications({
+        now,
+        notesEnabled: true,
+        tasksEnabled: false,
+        notes: [note],
+        snooze: { [key]: local(2026, 11, 15, 9, 0) },
+      })[0].atMs,
+    ).toBe(raw);
+  });
+
+  it('чтение/запись: битый JSON, нечисловые и истёкшие значения отбрасываются и чистятся', () => {
+    const now = local(2026, 11, 15, 10, 0);
+    localStorage.setItem(
+      NOTIFY_SNOOZE_KEY,
+      JSON.stringify({
+        expired: now - 1,
+        zero: 0,
+        negative: -5,
+        str: '123',
+        nullish: null,
+        fresh: now + 60_000,
+      }),
+    );
+    expect(readNotifySnooze(localStorage, now)).toEqual({ fresh: now + 60_000 });
+
+    localStorage.setItem(NOTIFY_SNOOZE_KEY, '{битый');
+    expect(readNotifySnooze(localStorage, now)).toEqual({});
+    localStorage.setItem(NOTIFY_SNOOZE_KEY, JSON.stringify([1, 2]));
+    expect(readNotifySnooze(localStorage, now)).toEqual({});
+
+    expect(writeNotifySnooze({ old: now - 1, bad: Number.NaN, good: now + 5000 }, localStorage, now)).toBe(true);
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).toEqual({ good: now + 5000 });
+    expect(readNotifySnooze(localStorage, now)).toEqual({ good: now + 5000 });
+  });
+
+  it('setNotifySnooze/clearNotifySnooze: добавляют, снимают и чистят истёкшее', () => {
+    const now = local(2026, 11, 15, 10, 0);
+    localStorage.setItem(NOTIFY_SNOOZE_KEY, JSON.stringify({ expired: now - 10, keep: now + 10_000 }));
+    expect(setNotifySnooze('note:n1:2026-12-16', now + 60_000, localStorage, now)).toBe(true);
+    expect(readNotifySnooze(localStorage, now)).toEqual({
+      keep: now + 10_000,
+      'note:n1:2026-12-16': now + 60_000,
+    });
+    expect(clearNotifySnooze('note:n1:2026-12-16', localStorage, now)).toBe(true);
+    expect(readNotifySnooze(localStorage, now)).toEqual({ keep: now + 10_000 });
+  });
+
+  it('writeNotifySnooze честно возвращает false при квоте/без хранилища', () => {
+    const now = local(2026, 11, 15, 10, 0);
+    const failing = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+    } as unknown as Storage;
+    expect(writeNotifySnooze({ 'note:n1:2026-12-16': now + 1000 }, failing, now)).toBe(false);
+    expect(setNotifySnooze('note:n1:2026-12-16', now + 1000, failing, now)).toBe(false);
+    expect(writeNotifySnooze({ 'note:n1:2026-12-16': now + 1000 }, null, now)).toBe(false);
+    expect(readNotifySnooze(null)).toEqual({});
   });
 });
 
@@ -891,6 +1066,57 @@ describe('syncDueNotifications', () => {
       expect.any(String),
       new Date(`${due}T08:00:00`).getTime(),
     );
+  });
+
+  it('sync читает snooze из localStorage и переносит напоминание заметки (native)', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false });
+    writeNotesAndTasks();
+    const due = futureDate(2);
+    const until = new Date(`${due}T12:30:00`).getTime();
+    expect(setNotifySnooze(noteSnoozeKey('n1', due), until, localStorage)).toBe(true);
+
+    const res = await syncDueNotifications();
+
+    expect(res.scheduled).toBe(1);
+    expect(h.scheduleAt).toHaveBeenCalledTimes(1);
+    expect(h.scheduleAt.mock.calls[0][0]).toBe(NOTIFY_DUE_ID_BASE);
+    expect(h.scheduleAt.mock.calls[0][3]).toBe(until);
+  });
+
+  it('sync канала тренера: snooze coach:<key> переносит задачу 730000+', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: false, tasks: false });
+    writeCoachRemindersEnabled(true);
+    writePlannerTasks([{ id: 'c1', title: 'Созвон', date: '2026-12-16', time: '18:00' }]);
+    const until = new Date(2026, 11, 16, 20, 0, 0, 0).getTime();
+    expect(setNotifySnooze('coach:2026-12-16:18:00:созвон', until, localStorage)).toBe(true);
+
+    const res = await syncDueNotifications();
+
+    expect(res.coach).toEqual({ scheduled: 1, planned: 1, hasTimed: true });
+    expect(h.scheduleAt).toHaveBeenCalledWith(730_000, 'Тренер: задача', 'Созвон', until);
+  });
+
+  it('sync канала тренера: snooze поднимает сегодняшнюю прошедшую задачу на until', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: false, tasks: false });
+    writeCoachRemindersEnabled(true);
+    writePlannerTasks([{ id: 'c1', title: 'Созвон', date: '2026-12-15', time: '09:00' }]);
+    const until = new Date(2026, 11, 15, 11, 0, 0, 0).getTime();
+    expect(setNotifySnooze('coach:2026-12-15:09:00:созвон', until, localStorage)).toBe(true);
+
+    const res = await syncDueNotifications();
+
+    expect(res.coach).toEqual({ scheduled: 1, planned: 1, hasTimed: true });
+    expect(h.scheduleAt).toHaveBeenCalledWith(730_000, 'Тренер: задача', 'Созвон', until);
   });
 
   it('web: фона нет (background=false), ближайшее в 24ч ставится таймером', async () => {

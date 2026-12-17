@@ -9,6 +9,7 @@
  *    это сказано прямо, а не «включено» впустую.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { useState } from 'react';
 import { render, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
 
 const bridge = vi.hoisted(() => ({
@@ -53,6 +54,7 @@ vi.mock('../../../../core/notifications', async (importOriginal) => {
 });
 
 import { CoachWeekView } from '../CoachWeekView';
+import { shiftIsoDate } from '../../../../core/local-date';
 import { buildCoachWeek } from '../../../../engines/coach/coach-week.engine';
 import type { CoachTask } from '../../../../engines/coach/coach-planner.engine';
 import type { AthleteSnapshot } from '../../../../engines/coach/coach-athlete-snapshot.engine';
@@ -125,6 +127,28 @@ const makeWeek = (
     athletes: over.athletes ?? [],
     notes: [],
   });
+
+/** Мини-стенд: листание недель так же, как в ProfileCoachTab (смещение 0..-N). */
+function WeekNavHarness({ tasks = [] }: { tasks?: CoachTask[] }) {
+  const [offset, setOffset] = useState(0);
+  const week = buildCoachWeek({
+    today: TODAY,
+    weekStart: shiftIsoDate(WEEK_START, offset * 7),
+    tasks,
+    athletes: [],
+    notes: [],
+  });
+  return (
+    <CoachWeekView
+      week={week}
+      tasks={tasks}
+      weekOffset={offset}
+      currentToday={TODAY}
+      onPrevWeek={() => setOffset((o) => Math.max(-4, o - 1))}
+      onNextWeek={() => setOffset((o) => Math.min(0, o + 1))}
+    />
+  );
+}
 
 /** Подменяет только localStorage.setItem: читает/пишет остальное в настоящий. */
 function installThrowingStorage(shouldThrow: (key: string) => boolean) {
@@ -339,6 +363,62 @@ describe('неделя: выбор дня и детали', () => {
   });
 });
 
+describe('неделя: навигация по неделям', () => {
+  it('стрелки 44px с доступными подписями; на текущей неделе «вперёд» недоступна', () => {
+    const w = makeWeek();
+    const onPrev = vi.fn();
+    const onNext = vi.fn();
+    const { container } = render(
+      <CoachWeekView week={w} tasks={[]} weekOffset={0} onPrevWeek={onPrev} onNextWeek={onNext} />,
+    );
+    const prev = container.querySelector('[data-coach="week-prev"]') as HTMLButtonElement;
+    const next = container.querySelector('[data-coach="week-next"]') as HTMLButtonElement;
+    expect(prev).not.toBeNull();
+    expect(next).not.toBeNull();
+    expect(prev.tagName).toBe('BUTTON');
+    expect(prev.getAttribute('type')).toBe('button');
+    expect(prev.getAttribute('aria-label')).toBe('Предыдущая неделя');
+    expect(next.getAttribute('aria-label')).toBe('Следующая неделя');
+    for (const btn of [prev, next]) {
+      expect(parseFloat(btn.style.minHeight) || 0).toBeGreaterThanOrEqual(44);
+      expect(parseFloat(btn.style.minWidth) || 0).toBeGreaterThanOrEqual(44);
+    }
+    expect(next.disabled).toBe(true);
+    fireEvent.click(next);
+    expect(onNext).not.toHaveBeenCalled();
+    fireEvent.click(prev);
+    expect(onPrev).toHaveBeenCalledTimes(1);
+  });
+
+  it('prev показывает прошлую неделю, next возвращает; выбранный день сбрасывается при смене недели', () => {
+    const { container } = render(<WeekNavHarness />);
+    const root = () => container.querySelector('[data-coach="week"]') as HTMLElement;
+    expect(root().getAttribute('data-week-start')).toBe(WEEK_START);
+    expect(root().textContent).toContain('02.11–08.11');
+    expect((container.querySelector('[data-coach="week-next"]') as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(container.querySelector('[data-coach="week-prev"]') as HTMLElement);
+    expect(root().getAttribute('data-week-start')).toBe('2026-10-26');
+    expect(root().getAttribute('data-week-offset')).toBe('-1');
+    expect(root().textContent).toContain('26.10–01.11');
+    expect(container.querySelector('[data-coach="week-relative"]')?.textContent).toContain('Прошлая неделя');
+    // В прошлой неделе нет «сегодня» — подсветки текущего дня быть не должно.
+    expect(container.querySelectorAll('[data-coach="week-day"][data-today="true"]')).toHaveLength(0);
+
+    fireEvent.click(container.querySelectorAll('[data-coach="week-day"]')[0] as HTMLElement);
+    expect(container.querySelector('[data-coach="week-selected-day"]')).not.toBeNull();
+    const next = container.querySelector('[data-coach="week-next"]') as HTMLButtonElement;
+    expect(next.disabled).toBe(false);
+    fireEvent.click(next);
+
+    expect(root().getAttribute('data-week-start')).toBe(WEEK_START);
+    expect(root().getAttribute('data-week-offset')).toBe('0');
+    expect(root().textContent).toContain('02.11–08.11');
+    expect(container.querySelector('[data-coach="week-selected-day"]')).toBeNull();
+    expect((container.querySelector('[data-coach="week-next"]') as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
 describe('обзор недели', () => {
   it('перечисляет поводы и ведёт к атлету по нажатию', () => {
     const w = makeWeek({
@@ -370,6 +450,28 @@ describe('обзор недели', () => {
 });
 
 describe('напоминания: только по нажатию', () => {
+  it('просмотр прошлой недели не трогает напоминания: переключателя нет, авто-синк молчит', async () => {
+    localStorage.setItem(
+      COACH_REMINDERS_KEY,
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-11-01T10:00:00.000Z' }),
+    );
+    const tasks = [task({ title: 'Созвон', date: TODAY, time: '18:00' })];
+    const pastWeek = buildCoachWeek({
+      today: TODAY,
+      weekStart: '2026-10-26',
+      tasks,
+      athletes: [],
+      notes: [],
+    });
+    const { container } = render(<CoachWeekView week={pastWeek} tasks={tasks} weekOffset={-1} currentToday={TODAY} />);
+    expect(container.querySelector('[data-coach="reminders-toggle"]')).toBeNull();
+    expect(container.querySelector('[data-coach="week-past-hint"]')?.textContent).toContain('на текущей');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(notifyCore.queue).not.toHaveBeenCalled();
+    expect(notifyCore.syncDue).not.toHaveBeenCalled();
+    expect(readCoachReminderSettings(localStorage).enabled).toBe(true);
+  });
+
   /** Итог core-синка с каналом тренера (730000+). */
   const coachResult = (over: Partial<{ scheduled: number; planned: number; hasTimed: boolean }> = {}) => ({
     scheduled: 0,

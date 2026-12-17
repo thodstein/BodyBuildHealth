@@ -28,6 +28,7 @@ import {
   queueDueNotificationSync,
   syncDueNotifications,
 } from '../../../core/notifications';
+import { localIsoDate } from '../../../core/local-date';
 
 const ACCENT = '#22d3ee';
 
@@ -35,6 +36,14 @@ interface CoachWeekViewProps {
   week: CoachWeek;
   /** Задачи (для напоминаний) — тот же массив, что в неделе. */
   tasks: readonly import('../../../engines/coach/coach-planner.engine').CoachTask[];
+  /** Смещение показанной недели от текущей: 0 — текущая, -1 — прошлая… */
+  weekOffset?: number;
+  /** Настоящая «сегодня» для напоминаний (не зависит от показанной недели). */
+  currentToday?: string;
+  /** Пролистать на прошлую неделю. */
+  onPrevWeek?: () => void;
+  /** Вернуться к более поздней неделе (до текущей). */
+  onNextWeek?: () => void;
   /** Переход к карточке атлета (фильтр списка по имени). */
   onSelectAthlete?: (athleteId: string, athleteName: string) => void;
   /** Журнал действий: напоминания — тоже действие тренера. */
@@ -61,6 +70,15 @@ const ghostBtn: React.CSSProperties = {
   fontSize: 11.5,
   fontWeight: 700,
   cursor: 'pointer',
+};
+
+const weekNavBtn: React.CSSProperties = {
+  ...ghostBtn,
+  minWidth: 44,
+  minHeight: 44,
+  justifyContent: 'center',
+  padding: '7px 10px',
+  fontFamily: 'inherit',
 };
 
 const linkBtn: React.CSSProperties = {
@@ -123,7 +141,16 @@ function WeekNote(props: { title: string; children: React.ReactNode; tone?: 'war
   );
 }
 
-export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWeekViewProps) {
+export function CoachWeekView({
+  week,
+  tasks,
+  weekOffset = 0,
+  currentToday,
+  onPrevWeek,
+  onNextWeek,
+  onSelectAthlete,
+  onAudit,
+}: CoachWeekViewProps) {
   const [reminders, setReminders] = useState(() => readCoachReminderSettings(ls()));
   const [masterOn, setMasterOn] = useState(() => isMasterNotificationsEnabled());
   const [busy, setBusy] = useState(false);
@@ -168,12 +195,28 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
     setSelectedDate(null);
   }, [week.weekStart]);
 
-  const today = week.days.find((d) => d.isToday)?.date ?? week.weekStart;
+  // Статус напоминаний относится к текущей неделе: при листании недель старый
+  // результат не должен висеть на чужой неделе.
+  useEffect(() => {
+    setResult(null);
+  }, [weekOffset]);
+
+  // Напоминания всегда считаются от НАСТОЯЩЕЙ текущей даты, даже если тренер
+  // пролистал неделю назад: в прошлой неделе `isToday` отсутствует, и брать
+  // «сегодня» из weekStart было бы ошибкой (расписание бы пересобралось/снялось).
+  const remindersToday = currentToday ?? localIsoDate();
+  const isCurrentWeek = weekOffset === 0;
   const selectedDay = selectedDate ? (week.days.find((d) => d.date === selectedDate) ?? null) : null;
-  const planned = useMemo(() => planCoachReminders(tasks, { today, now: Date.now() }), [tasks, today]);
+  const planned = useMemo(
+    () => planCoachReminders(tasks, { today: remindersToday, now: Date.now() }),
+    [tasks, remindersToday],
+  );
   // Были ли вообще задачи со временем (без учёта текущего часа) — нужно, чтобы
   // отличить «всё уже прошло» от «времени в задачах нет».
-  const hasTimedTasks = useMemo(() => planCoachReminders(tasks, { today }).length > 0, [tasks, today]);
+  const hasTimedTasks = useMemo(
+    () => planCoachReminders(tasks, { today: remindersToday }).length > 0,
+    [tasks, remindersToday],
+  );
   // Подпись набора задач: меняется при правке/закрытии/удалении — тогда
   // включённые напоминания пересобираются, чтобы старые не висели.
   const tasksSignature = useMemo(
@@ -186,6 +229,9 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
   // Пока напоминания включены, правка планера пересобирает расписание
   // (debounce схлопывает серию изменений в один пересчёт).
   useEffect(() => {
+    // Просмотр прошлой недели — только чтение: напоминания относятся к
+    // настоящей текущей неделе, поэтому ничего не пересобираем и не снимаем.
+    if (!isCurrentWeek) return;
     if (masterOn) masterOffSyncRef.current = false;
     if (toggleInProgressRef.current) return;
     if (!reminders.enabled) {
@@ -252,7 +298,7 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
     return () => {
       stopped = true;
     };
-  }, [tasksSignature, reminders.enabled, masterOn, planned, hasTimedTasks]);
+  }, [isCurrentWeek, tasksSignature, reminders.enabled, masterOn, planned, hasTimedTasks]);
 
   const reviewCount =
     week.review.withoutPlan.length +
@@ -275,7 +321,7 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
   };
 
   const toggleReminders = async () => {
-    if (busy) return;
+    if (busy || !isCurrentWeek) return;
     toggleInProgressRef.current = true;
     setBusy(true);
     setResult(null);
@@ -303,7 +349,7 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
         await Promise.resolve(syncDueNotifications()).catch(() => undefined);
         return;
       }
-      const freshPlanned = planCoachReminders(tasks, { today, now: Date.now() });
+      const freshPlanned = planCoachReminders(tasks, { today: remindersToday, now: Date.now() });
       if (!freshPlanned.length) {
         // Включать нечего: не пишем enabled=true и не журналируем включение,
         // иначе кнопка обещала бы напоминания, которых нет. Отдельно честно
@@ -371,7 +417,7 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
   };
 
   return (
-    <div data-coach="week" style={cardStyle}>
+    <div data-coach="week" data-week-start={week.weekStart} data-week-offset={String(weekOffset)} style={cardStyle}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 140 }}>
           <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>Неделя</div>
@@ -381,25 +427,79 @@ export function CoachWeekView({ week, tasks, onSelectAthlete, onAudit }: CoachWe
             {' · '}задач: {week.tasksTotal}, закрыто: {week.tasksDone}
           </div>
         </div>
+        {isCurrentWeek ? (
+          <button
+            type="button"
+            data-coach="reminders-toggle"
+            aria-pressed={reminders.enabled}
+            onClick={() => void toggleReminders()}
+            disabled={busy}
+            style={{
+              ...ghostBtn,
+              borderColor: reminders.enabled ? withAlpha(ACCENT, '66') : 'rgba(255,255,255,0.14)',
+              background: reminders.enabled ? withAlpha(ACCENT, '18') : 'rgba(255,255,255,0.05)',
+              color: reminders.enabled ? ACCENT : '#fff',
+              opacity: busy ? 0.6 : 1,
+            }}
+            title="Ставит разовые напоминания на дату и время задач (time или reminder)"
+          >
+            {busy ? 'Ставим…' : reminders.enabled ? 'Напоминания включены' : 'Напоминать о задачах'}
+          </button>
+        ) : (
+          <div
+            data-coach="week-past-hint"
+            style={{ fontSize: 10.5, color: colors.textMuted, lineHeight: 1.45, textAlign: 'right', maxWidth: 190 }}
+          >
+            Просмотр прошлой недели · напоминания — на текущей
+          </div>
+        )}
+      </div>
+      <div
+        data-coach="week-nav"
+        style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, flexWrap: 'wrap' }}
+      >
         <button
           type="button"
-          data-coach="reminders-toggle"
-          aria-pressed={reminders.enabled}
-          onClick={() => void toggleReminders()}
-          disabled={busy}
+          data-coach="week-prev"
+          aria-label="Предыдущая неделя"
+          title="Предыдущая неделя"
+          onClick={() => onPrevWeek?.()}
+          disabled={!onPrevWeek}
           style={{
-            ...ghostBtn,
-            borderColor: reminders.enabled ? withAlpha(ACCENT, '66') : 'rgba(255,255,255,0.14)',
-            background: reminders.enabled ? withAlpha(ACCENT, '18') : 'rgba(255,255,255,0.05)',
-            color: reminders.enabled ? ACCENT : '#fff',
-            opacity: busy ? 0.6 : 1,
+            ...weekNavBtn,
+            opacity: onPrevWeek ? 1 : 0.45,
+            cursor: onPrevWeek ? 'pointer' : 'default',
           }}
-          title="Ставит разовые напоминания на дату и время задач (time или reminder)"
         >
-          {busy ? 'Ставим…' : reminders.enabled ? 'Напоминания включены' : 'Напоминать о задачах'}
+          ←
         </button>
+        <button
+          type="button"
+          data-coach="week-next"
+          aria-label="Следующая неделя"
+          title={weekOffset >= 0 ? 'Текущая неделя — вперёд нельзя' : 'Следующая неделя'}
+          onClick={() => onNextWeek?.()}
+          disabled={weekOffset >= 0 || !onNextWeek}
+          style={{
+            ...weekNavBtn,
+            opacity: weekOffset >= 0 || !onNextWeek ? 0.45 : 1,
+            cursor: weekOffset >= 0 || !onNextWeek ? 'default' : 'pointer',
+          }}
+        >
+          →
+        </button>
+        <span
+          data-coach="week-relative"
+          style={{ fontSize: 10.5, color: colors.textMuted, fontVariantNumeric: 'tabular-nums' }}
+        >
+          {weekOffset === 0
+            ? 'Текущая неделя'
+            : weekOffset === -1
+              ? 'Прошлая неделя'
+              : `${Math.abs(weekOffset)} нед. назад`}
+        </span>
       </div>
-      {result && (
+      {isCurrentWeek && result && (
         <div
           data-coach="reminders-status"
           role="status"

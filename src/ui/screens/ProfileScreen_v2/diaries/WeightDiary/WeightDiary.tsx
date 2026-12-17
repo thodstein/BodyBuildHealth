@@ -187,6 +187,8 @@ const sum: React.CSSProperties = {
   fontFamily: FONT,
 };
 
+const ARCHIVE_PAGE_SIZE = 50;
+
 const FIELDS = [
   'weight',
   'waistCm',
@@ -446,6 +448,22 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
   const [goalDate, setGoalDate] = useState('');
   const [showCols, setShowCols] = useState(false);
   const [archiveRows, setArchiveRows] = useState<WeightEntry[]>(() => getWeightLogArchived());
+  const [archiveQuery, setArchiveQuery] = useState('');
+  const [archivePage, setArchivePage] = useState(1);
+  const archiveFiltered = useMemo(() => {
+    const q = archiveQuery.trim().toLowerCase();
+    if (!q) return archiveRows;
+    return archiveRows.filter((r) => r.date.toLowerCase().includes(q) || (r.notes || '').toLowerCase().includes(q));
+  }, [archiveRows, archiveQuery]);
+  const archiveVisible = archiveFiltered.slice(0, archivePage * ARCHIVE_PAGE_SIZE);
+  useEffect(() => {
+    if (!showArchive) {
+      setArchivePage(1);
+      // Поиск не должен переживать закрытие архива: при повторном открытии
+      // пользователь ждёт полный список, а не старый фильтр.
+      setArchiveQuery('');
+    }
+  }, [showArchive]);
   const [profileHeight, setProfileHeight] = useState<number | undefined>();
   const [profileSex, setProfileSex] = useState<'male' | 'female' | undefined>();
   const [visibleCols, setVisibleCols] = useState<Field[]>(() => {
@@ -1598,35 +1616,64 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 CSV архива
               </button>
             </div>
-            <div
-              style={{
-                maxHeight: 320,
-                overflowY: 'auto',
-                border: '1px solid rgba(255,255,255,0.06)',
-                borderRadius: 12,
+            <input
+              type="text"
+              style={{ ...input, minHeight: 44, width: '100%', boxSizing: 'border-box', marginBottom: 8 }}
+              placeholder="Поиск по дате или заметке"
+              aria-label="Поиск по архиву веса"
+              value={archiveQuery}
+              onChange={(e) => {
+                setArchiveQuery(e.target.value);
+                setArchivePage(1);
               }}
-            >
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                <thead>
-                  <tr>
-                    <th style={thStyle}>Дата</th>
-                    <th style={thStyle}>Вес</th>
-                    <th style={thStyle}>Жир %</th>
-                    <th style={thStyle}>Заметка</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {archiveRows.slice(0, 100).map((r) => (
-                    <tr key={r.date} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                      <td style={{ padding: 6 }}>{r.date}</td>
-                      <td style={{ padding: 6 }}>{fmtW(r.weight)}</td>
-                      <td style={{ padding: 6 }}>{r.bodyFat !== undefined ? r.bodyFat + '%' : '—'}</td>
-                      <td style={{ padding: 6 }}>{r.notes || '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            />
+            <div role="status" aria-live="polite" style={{ fontSize: 12, color: c.text3, marginBottom: 8 }}>
+              {archiveFiltered.length === 0
+                ? `Ничего не найдено по запросу «${archiveQuery.trim()}»`
+                : `Показано ${archiveVisible.length} из ${archiveFiltered.length}`}
             </div>
+            {archiveFiltered.length > 0 && (
+              <div
+                style={{
+                  maxHeight: 320,
+                  overflowY: 'auto',
+                  border: '1px solid rgba(255,255,255,0.06)',
+                  borderRadius: 12,
+                }}
+              >
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                  <thead>
+                    <tr>
+                      <th style={thStyle}>Дата</th>
+                      <th style={thStyle}>Вес</th>
+                      <th style={thStyle}>Жир %</th>
+                      <th style={thStyle}>Заметка</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {archiveVisible.map((r) => (
+                      <tr key={r.date} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                        <td style={{ padding: 6 }}>{r.date}</td>
+                        <td style={{ padding: 6 }}>{fmtW(r.weight)}</td>
+                        <td style={{ padding: 6 }}>{r.bodyFat !== undefined ? r.bodyFat + '%' : '—'}</td>
+                        <td style={{ padding: 6 }}>{r.notes || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {archiveVisible.length < archiveFiltered.length && (
+              <div style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>
+                <button
+                  type="button"
+                  style={{ ...btn, minHeight: 44, minWidth: 44 }}
+                  onClick={() => setArchivePage((p) => p + 1)}
+                >
+                  Показать ещё
+                </button>
+              </div>
+            )}
           </details>
         )}
 

@@ -287,3 +287,90 @@ describe('ProfileDiariesTab — «Сбросить всё»', () => {
     expect(localStorage.getItem('he_weight_log_archive')).toBeNull();
   });
 });
+
+describe('ProfileDiariesTab — подтверждение сброса: ARIA и авто-снятие', () => {
+  it('alertdialog описывает предупреждение, кнопки ≥44px, подтверждение снимается через 5 с', () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem('he_sleep_diary', JSON.stringify([{ date: '2026-09-01', hours: 7, quality: 4 }]));
+      render(<ProfileDiariesTab />);
+      fireEvent.click(screen.getByText('Данные'));
+      fireEvent.click(screen.getByRole('button', { name: /Сбросить всё/ }));
+
+      const dialog = screen.getByRole('alertdialog', { name: 'Подтверждение сброса дневников' });
+      expect(dialog.getAttribute('aria-modal')).toBe('false');
+      const describedBy = dialog.getAttribute('aria-describedby');
+      expect(describedBy).toBeTruthy();
+      const desc = document.getElementById(describedBy!);
+      expect(desc?.textContent).toMatch(/Удалить ВСЕ записи/);
+      expect(desc?.textContent).toMatch(/5 секунд/);
+
+      const confirm = screen.getByRole('button', { name: /Подтвердить сброс/ });
+      const cancel = screen.getByRole('button', { name: 'Отмена сброса' });
+      expect(parseFloat(confirm.style.minHeight)).toBeGreaterThanOrEqual(44);
+      expect(parseFloat(cancel.style.minHeight)).toBeGreaterThanOrEqual(44);
+      expect(parseFloat(confirm.style.minWidth)).toBeGreaterThanOrEqual(44);
+      expect(parseFloat(cancel.style.minWidth)).toBeGreaterThanOrEqual(44);
+
+      act(() => {
+        vi.advanceTimersByTime(4999);
+      });
+      expect(screen.getByRole('alertdialog', { name: 'Подтверждение сброса дневников' })).toBeTruthy();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.queryByRole('alertdialog', { name: 'Подтверждение сброса дневников' })).toBeNull();
+      expect(screen.getByRole('button', { name: /Сбросить всё/ })).toBeTruthy();
+      expect(JSON.parse(localStorage.getItem('he_sleep_diary') || '[]')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('таймер авто-снятия очищается при отмене и размонтировании', () => {
+    vi.useFakeTimers();
+    try {
+      const { unmount } = render(<ProfileDiariesTab />);
+      fireEvent.click(screen.getByText('Данные'));
+      const baseline = vi.getTimerCount();
+      fireEvent.click(screen.getByRole('button', { name: /Сбросить всё/ }));
+      expect(screen.getByRole('alertdialog', { name: 'Подтверждение сброса дневников' })).toBeTruthy();
+      expect(vi.getTimerCount()).toBeGreaterThan(baseline);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Отмена сброса' }));
+      expect(screen.queryByRole('alertdialog', { name: 'Подтверждение сброса дневников' })).toBeNull();
+      expect(vi.getTimerCount()).toBe(baseline);
+
+      // Повторно раскрываем подтверждение и размонтируем — таймер обязан очиститься.
+      fireEvent.click(screen.getByRole('button', { name: /Сбросить всё/ }));
+      expect(screen.getByRole('alertdialog', { name: 'Подтверждение сброса дневников' })).toBeTruthy();
+      expect(vi.getTimerCount()).toBeGreaterThan(baseline);
+      unmount();
+      expect(vi.getTimerCount()).toBe(baseline);
+
+      act(() => {
+        vi.advanceTimersByTime(10000);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('таймер авто-снятия очищается при подтверждении сброса', async () => {
+    localStorage.setItem('he_sleep_diary', JSON.stringify([{ date: '2026-09-01', hours: 7, quality: 4 }]));
+    vi.useFakeTimers();
+    try {
+      render(<ProfileDiariesTab />);
+      fireEvent.click(screen.getByText('Данные'));
+      const baseline = vi.getTimerCount();
+      fireEvent.click(screen.getByRole('button', { name: /Сбросить всё/ }));
+      expect(vi.getTimerCount()).toBeGreaterThan(baseline);
+      fireEvent.click(screen.getByRole('button', { name: /Подтвердить сброс/ }));
+      expect(screen.queryByRole('alertdialog', { name: 'Подтверждение сброса дневников' })).toBeNull();
+      expect(vi.getTimerCount()).toBe(baseline);
+    } finally {
+      vi.useRealTimers();
+    }
+    await waitFor(() => expect(localStorage.getItem('he_sleep_diary')).toBe('[]'));
+  });
+});

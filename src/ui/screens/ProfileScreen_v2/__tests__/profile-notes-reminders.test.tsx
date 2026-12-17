@@ -9,7 +9,10 @@ const syncDueNotifications = vi.hoisted(() =>
   vi.fn(async () => ({ scheduled: 0, platform: 'web' as const, permission: 'unsupported' as const })),
 );
 const queueDueNotificationSync = vi.hoisted(() => vi.fn());
-vi.mock('../../../../core/notifications', () => ({ syncDueNotifications, queueDueNotificationSync }));
+vi.mock('../../../../core/notifications', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../core/notifications')>();
+  return { ...actual, syncDueNotifications, queueDueNotificationSync };
+});
 
 import { ProfileNotesTab } from '../ProfileNotesTab';
 import { addCoachNote, emptyCoachNotes, writeCoachNotes } from '../../../../engines/coach/coach-notes.engine';

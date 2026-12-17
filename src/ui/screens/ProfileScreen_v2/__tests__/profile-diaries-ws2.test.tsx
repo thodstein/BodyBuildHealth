@@ -316,9 +316,15 @@ describe('ProfileDiariesTab WS2 — quick-jump и сброс', () => {
     fireEvent.click(screen.getByText('Данные'));
     fireEvent.click(screen.getByRole('button', { name: /Сбросить всё/ }));
     expect(window.confirm).not.toHaveBeenCalled();
-    expect(screen.getByRole('alertdialog', { name: 'Подтверждение сброса дневников' })).toBeTruthy();
+    const alert = screen.getByRole('alertdialog', { name: 'Подтверждение сброса дневников' });
+    expect(alert.getAttribute('aria-modal')).toBe('false');
+    expect(alert.getAttribute('aria-describedby')).toBeTruthy();
+    const confirmBtn = screen.getByRole('button', { name: /Подтвердить сброс/ });
+    const cancelBtn = screen.getByRole('button', { name: 'Отмена сброса' });
+    expect(parseFloat(confirmBtn.style.minHeight)).toBeGreaterThanOrEqual(44);
+    expect(parseFloat(cancelBtn.style.minHeight)).toBeGreaterThanOrEqual(44);
     expect(JSON.parse(localStorage.getItem('he_sleep_diary') || '[]')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Отмена сброса' }));
+    fireEvent.click(cancelBtn);
     expect(screen.getByRole('button', { name: /Сбросить всё/ })).toBeTruthy();
     expect(window.confirm).not.toHaveBeenCalled();
   });

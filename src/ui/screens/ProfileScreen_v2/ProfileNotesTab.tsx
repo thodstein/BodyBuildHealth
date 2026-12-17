@@ -119,7 +119,14 @@ import {
   type NoteMediaRecord,
 } from '../../../engines/note-media-store';
 import { copyOrShareText, saveBlobApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
-import { queueDueNotificationSync } from '../../../core/notifications';
+import {
+  clearNotifySnooze,
+  loadFeatureNotifyPrefs,
+  noteSnoozeKey,
+  queueDueNotificationSync,
+  readNotifySnooze,
+  setNotifySnooze,
+} from '../../../core/notifications';
 import { toastStore } from '../../../core/toast';
 
 const AMBER = '#f59e0b';
@@ -297,6 +304,46 @@ const localDayISO = (offsetDays = 0): string => {
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   const dd = String(d.getDate()).padStart(2, '0');
   return `${d.getFullYear()}-${mm}-${dd}`;
+};
+
+/** Ближайшее локальное 09:00 (сегодня, если ещё не наступило, иначе завтра) — для «До утра». */
+const nextMorningMs = (nowMs: number): number => {
+  const now = new Date(nowMs);
+  const morning = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 0, 0);
+  if (morning.getTime() <= now.getTime()) morning.setDate(morning.getDate() + 1);
+  return morning.getTime();
+};
+
+/**
+ * База для snooze заметки: ближайшее запланированное срабатывание — срок в
+ * `noteTime` (по умолчанию 09:00), но не раньше «сейчас». Так «+1 час» и
+ * «До утра» всегда позже исходного напоминания (иначе ядро справедливо
+ * проигнорировало бы отложку как более раннюю, чем сам срок).
+ */
+const noteReminderBaseMs = (note: CoachNote): number => {
+  const due = typeof note.dueAt === 'string' ? note.dueAt.slice(0, 10) : '';
+  const now = Date.now();
+  if (!due) return now;
+  let hour = 9;
+  let minute = 0;
+  try {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(loadFeatureNotifyPrefs().noteTime ?? ''));
+    if (m) {
+      hour = Number(m[1]);
+      minute = Number(m[2]);
+    }
+  } catch {
+    /* по умолчанию 09:00 */
+  }
+  const [y, mo, d] = due.split('-').map(Number);
+  const raw = new Date(y, (mo || 1) - 1, d || 1, hour, minute, 0, 0).getTime();
+  return Number.isFinite(raw) ? Math.max(now, raw) : now;
+};
+
+/** Срок сегодня или раньше: только для таких заметок snooze имеет смысл. */
+const isSnoozableDue = (dueAt: string | null | undefined): boolean => {
+  const due = typeof dueAt === 'string' ? dueAt.slice(0, 10) : '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(due) && due <= localDayISO();
 };
 
 /**
@@ -661,6 +708,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
   const [shareNote, setShareNote] = useState<string | null>(null);
   /** Заметка, у которой открыт быстрый срок: «Сегодня» / «На неделю». */
   const [dueMenuFor, setDueMenuFor] = useState<string | null>(null);
+  /** Заметка, у которой открыто меню «Отложить напоминание» (snooze). */
+  const [snoozeMenuFor, setSnoozeMenuFor] = useState<string | null>(null);
   /** Раскрытые списки выбора (нативный select в APK-WebView неудобен). */
   const [filterOpen, setFilterOpen] = useState(false);
   const [editorAthleteOpen, setEditorAthleteOpen] = useState(false);
@@ -679,7 +728,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
   // висело бы над чужой (или уже скрытой) строкой.
   useEffect(() => {
     setDueMenuFor(null);
+    setSnoozeMenuFor(null);
   }, [viewMode, selectMode, query, athleteFilter, tagFilter, quickFilter, sortBy]);
+  /** Активные отложенные напоминания — нужны меню, чтобы честно показать «Сбросить». */
+  const snoozeMap = useMemo<Record<string, number>>(
+    () => (snoozeMenuFor ? readNotifySnooze(ls()) : {}),
+    [snoozeMenuFor],
+  );
   /** Сколько занимают файлы заметок — по нему видно, что квота не бесконечна. */
   const [mediaTotal, setMediaTotal] = useState(0);
   /** Второй тап по «удалить все вложения» — подтверждение (как у заметки). */
@@ -830,6 +885,83 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     dueTriggerRefs.current.get(id)?.focus();
   });
 
+  /* ── Snooze: компактное меню «Отложить напоминание» ───────────────── */
+  const snoozeTriggerRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map());
+  const snoozeMenuRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!snoozeMenuFor) return;
+    const id = snoozeMenuFor;
+    const closeMenu = (returnFocus: boolean) => {
+      setSnoozeMenuFor((cur) => (cur === id ? null : cur));
+      if (returnFocus) snoozeTriggerRefs.current.get(id)?.focus();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMenu(true);
+        return;
+      }
+      const menu = snoozeMenuRef.current;
+      if (!menu) return;
+      const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+      if (items.length === 0) return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const active = document.activeElement as HTMLElement | null;
+        const idx = active ? items.indexOf(active as HTMLButtonElement) : -1;
+        const next =
+          event.key === 'ArrowDown'
+            ? idx < 0
+              ? 0
+              : (idx + 1) % items.length
+            : idx < 0
+              ? items.length - 1
+              : (idx - 1 + items.length) % items.length;
+        items[next]?.focus();
+        return;
+      }
+      if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        (event.key === 'Home' ? items[0] : items[items.length - 1])?.focus();
+        return;
+      }
+      if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+        const active = document.activeElement as HTMLElement | null;
+        if (active && menu.contains(active) && active.getAttribute('role') === 'menuitem') {
+          event.preventDefault();
+          active.click();
+        }
+      }
+    };
+    const onOutside = (event: Event) => {
+      const target = event.target as Element | null;
+      if (
+        target &&
+        typeof target.closest === 'function' &&
+        target.closest('[data-notes="snooze"], [data-notes="snooze-menu"]')
+      ) {
+        return;
+      }
+      closeMenu(false);
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onOutside);
+    document.addEventListener('click', onOutside);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onOutside);
+      document.removeEventListener('click', onOutside);
+    };
+  }, [snoozeMenuFor]);
+
+  // Аппаратная «назад» (APK) закрывает меню snooze и возвращает фокус на кнопку.
+  useAndroidBackHandler(!!snoozeMenuFor, () => {
+    if (!snoozeMenuFor) return;
+    const id = snoozeMenuFor;
+    setSnoozeMenuFor((cur) => (cur === id ? null : cur));
+    snoozeTriggerRefs.current.get(id)?.focus();
+  });
+
   /**
    * Предпросмотр вложения в редакторе: для нового файла — свой dataUrl/blob:,
    * для уже сохранённого — из кэша (он мог догрузиться уже после открытия).
@@ -880,6 +1012,43 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     if (!apply(next)) return;
     dueTriggerRefs.current.get(note.id)?.focus();
     setNotice(dueAt ? `Срок: ${dueAt === localDayISO() ? 'сегодня' : `до ${fmtDate(dueAt)}`}` : 'Срок снят');
+  };
+
+  /**
+   * Snooze разового напоминания заметки: срок и сама заметка не меняются,
+   * откладывается только ближайшее срабатывание (`he_notify_snooze_v1`).
+   * null — снять отложенное. Запись честная: при отказе хранилища — QUOTA_FAIL.
+   */
+  const applyNoteSnooze = (note: CoachNote, untilMs: number | null) => {
+    setSnoozeMenuFor(null);
+    const due = typeof note.dueAt === 'string' ? note.dueAt.slice(0, 10) : '';
+    if (!due) {
+      snoozeTriggerRefs.current.get(note.id)?.focus();
+      return;
+    }
+    const key = noteSnoozeKey(note.id, due);
+    const ok = untilMs == null ? clearNotifySnooze(key, ls()) : setNotifySnooze(key, untilMs, ls());
+    snoozeTriggerRefs.current.get(note.id)?.focus();
+    if (!ok) {
+      setError(QUOTA_FAIL);
+      setNotice(QUOTA_FAIL);
+      return;
+    }
+    setError((prev) => (prev === QUOTA_FAIL ? null : prev));
+    if (untilMs == null) {
+      setNotice('Отложенное напоминание снято');
+    } else {
+      const d = new Date(untilMs);
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      const sameDay = d.toDateString() === new Date().toDateString();
+      setNotice(
+        sameDay
+          ? `Напоминание отложено до ${hh}:${mm}`
+          : `Напоминание отложено до ${hh}:${mm} (${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')})`,
+      );
+    }
+    queueDueNotificationSync();
   };
 
   /** Переключить выделение строки в списке; пустой выбор снимает и подтверждение удаления. */
@@ -3688,10 +3857,34 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                         aria-label="Срок: сегодня или на неделю"
                         aria-expanded={dueMenuFor === n.id}
                         aria-controls={dueMenuFor === n.id ? `note-due-menu-${n.id}` : undefined}
-                        onClick={() => setDueMenuFor((cur) => (cur === n.id ? null : n.id))}
+                        onClick={() => {
+                          setSnoozeMenuFor(null);
+                          setDueMenuFor((cur) => (cur === n.id ? null : n.id));
+                        }}
                         style={{ ...btn('ghost'), minWidth: 44, padding: '2px 10px', fontSize: 11.5 }}
                       >
                         📅
+                      </button>
+                    )}
+                    {viewMode === 'active' && editor?.id !== n.id && isSnoozableDue(n.dueAt) && (
+                      <button
+                        ref={(el) => {
+                          if (el) snoozeTriggerRefs.current.set(n.id, el);
+                          else snoozeTriggerRefs.current.delete(n.id);
+                        }}
+                        type="button"
+                        data-notes="snooze"
+                        aria-label="Отложить напоминание"
+                        aria-haspopup="menu"
+                        aria-expanded={snoozeMenuFor === n.id}
+                        aria-controls={snoozeMenuFor === n.id ? `note-snooze-menu-${n.id}` : undefined}
+                        onClick={() => {
+                          setDueMenuFor(null);
+                          setSnoozeMenuFor((cur) => (cur === n.id ? null : n.id));
+                        }}
+                        style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
+                      >
+                        ⏰
                       </button>
                     )}
                     <button
@@ -3743,6 +3936,54 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                           Снять срок
                         </button>
                       )}
+                    </div>
+                  )}
+                  {viewMode === 'active' && editor?.id !== n.id && snoozeMenuFor === n.id && (
+                    <div
+                      ref={snoozeMenuRef}
+                      id={`note-snooze-menu-${n.id}`}
+                      data-notes="snooze-menu"
+                      role="menu"
+                      aria-label="Отложить напоминание"
+                      style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}
+                    >
+                      {(
+                        [
+                          ['snooze-1h', '+1 час', 60 * 60 * 1000],
+                          ['snooze-3h', '+3 часа', 3 * 60 * 60 * 1000],
+                        ] as const
+                      ).map(([tag, label, delta]) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          role="menuitem"
+                          data-notes={tag}
+                          onClick={() => applyNoteSnooze(n, noteReminderBaseMs(n) + delta)}
+                          style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-notes="snooze-morning"
+                        onClick={() => applyNoteSnooze(n, nextMorningMs(noteReminderBaseMs(n)))}
+                        style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
+                      >
+                        До утра (09:00)
+                      </button>
+                      {n.dueAt && snoozeMap[noteSnoozeKey(n.id, n.dueAt.slice(0, 10))] ? (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          data-notes="snooze-clear"
+                          onClick={() => applyNoteSnooze(n, null)}
+                          style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
+                        >
+                          Сбросить отложенное
+                        </button>
+                      ) : null}
                     </div>
                   )}
                   {n.body &&

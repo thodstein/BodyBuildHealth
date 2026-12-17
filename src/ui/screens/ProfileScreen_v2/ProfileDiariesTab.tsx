@@ -754,6 +754,36 @@ export const ProfileDiariesTab: React.FC<{
   const [undoQueue, setUndoQueue] = useState<UndoAction[]>([]);
   /** Двухшаговое подтверждение сброса дневников (без нативного confirm). */
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  /** Авто-снятие подтверждения сброса через 5 с: случайный первый клик не «заряжает» сброс навсегда. */
+  const RESET_CONFIRM_DISARM_MS = 5000;
+  const resetDisarmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearResetDisarmTimer = () => {
+    if (resetDisarmTimerRef.current !== null) {
+      clearTimeout(resetDisarmTimerRef.current);
+      resetDisarmTimerRef.current = null;
+    }
+  };
+  const armResetConfirm = () => {
+    clearResetDisarmTimer();
+    setResetConfirmOpen(true);
+    resetDisarmTimerRef.current = setTimeout(() => {
+      resetDisarmTimerRef.current = null;
+      setResetConfirmOpen(false);
+    }, RESET_CONFIRM_DISARM_MS);
+  };
+  const disarmResetConfirm = () => {
+    clearResetDisarmTimer();
+    setResetConfirmOpen(false);
+  };
+  useEffect(
+    () => () => {
+      if (resetDisarmTimerRef.current !== null) {
+        clearTimeout(resetDisarmTimerRef.current);
+        resetDisarmTimerRef.current = null;
+      }
+    },
+    [],
+  );
   /** Подтверждение импорта: файл провалидирован, ждём явного выбора merge/replace. */
   const [pendingImport, setPendingImport] = useState<{
     fileName: string;
@@ -2652,12 +2682,13 @@ export const ProfileDiariesTab: React.FC<{
                 📥 Импорт
               </button>
               <button
+                type="button"
                 onClick={async () => {
                   if (!resetConfirmOpen) {
-                    setResetConfirmOpen(true);
+                    armResetConfirm();
                     return;
                   }
-                  setResetConfirmOpen(false);
+                  disarmResetConfirm();
                   const generation = ++resetPhotoGeneration.current;
                   const collectWdKeys = (): string[] => {
                     const keys: string[] = [];
@@ -2868,6 +2899,7 @@ export const ProfileDiariesTab: React.FC<{
                   fontSize: 12.5,
                   fontWeight: 800,
                   minHeight: 48,
+                  minWidth: 44,
                   background: 'linear-gradient(135deg, rgba(239,68,68,0.2), rgba(239,68,68,0.06))',
                   border: '1px solid rgba(239,68,68,0.4)',
                   color: '#fff',
@@ -2882,7 +2914,7 @@ export const ProfileDiariesTab: React.FC<{
               {resetConfirmOpen && (
                 <button
                   type="button"
-                  onClick={() => setResetConfirmOpen(false)}
+                  onClick={() => disarmResetConfirm()}
                   className="pf-data-btn"
                   style={{
                     padding: '10px 16px',
@@ -2891,6 +2923,7 @@ export const ProfileDiariesTab: React.FC<{
                     fontSize: 12.5,
                     fontWeight: 800,
                     minHeight: 48,
+                    minWidth: 44,
                     background: 'rgba(255,255,255,0.06)',
                     border: '1px solid rgba(255,255,255,0.16)',
                     color: '#fff',
@@ -2903,7 +2936,9 @@ export const ProfileDiariesTab: React.FC<{
             {resetConfirmOpen && (
               <div
                 role="alertdialog"
+                aria-modal="false"
                 aria-label="Подтверждение сброса дневников"
+                aria-describedby="pf-reset-confirm-desc"
                 style={{
                   marginTop: 10,
                   padding: 12,
@@ -2915,7 +2950,10 @@ export const ProfileDiariesTab: React.FC<{
                   lineHeight: 1.5,
                 }}
               >
-                Удалить ВСЕ записи ВСЕХ встроенных дневников? Сразу после сброса доступна отмена (undo).
+                <span id="pf-reset-confirm-desc">
+                  Удалить ВСЕ записи ВСЕХ встроенных дневников? Сразу после сброса доступна отмена (undo). Подтверждение
+                  автоматически отменится через 5 секунд.
+                </span>
               </div>
             )}
             {importError && (

@@ -78,6 +78,8 @@ import {
   readCoachAssignments,
   writeCoachAssignments,
 } from '../../../../engines/coach/coach-assignment-library.engine';
+import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
+import { weekStartOf } from '../../../../engines/coach/coach-adherence.engine';
 
 beforeEach(() => {
   try {
@@ -1158,6 +1160,58 @@ describe('недельный вид в вкладке', () => {
     expect(week?.textContent).toContain('задач: 0');
     // Напоминания по умолчанию выключены — никакого «мы уже включили».
     expect(week?.querySelector('[data-coach="reminders-toggle"]')?.textContent).toContain('Напоминать о задачах');
+  });
+
+  it('стрелки листают неделю назад и возвращают к текущей, шапка с датами меняется', () => {
+    seed(1);
+    const today = localIsoDate();
+    const currentStart = weekStartOf(today);
+    const prevStart = shiftIsoDate(currentStart, -7);
+    const header = (start: string) => {
+      const end = shiftIsoDate(start, 6);
+      return `${start.slice(8, 10)}.${start.slice(5, 7)}–${end.slice(8, 10)}.${end.slice(5, 7)}`;
+    };
+    const { container } = render(<ProfileCoachTab />);
+    const root = () => container.querySelector('[data-coach="week"]') as HTMLElement;
+    expect(root().getAttribute('data-week-start')).toBe(currentStart);
+    expect(root().textContent).toContain(header(currentStart));
+    expect((container.querySelector('[data-coach="week-next"]') as HTMLButtonElement).disabled).toBe(true);
+    expect(container.querySelector('[data-coach="reminders-toggle"]')).not.toBeNull();
+
+    fireEvent.click(container.querySelector('[data-coach="week-prev"]') as HTMLElement);
+    expect(root().getAttribute('data-week-start')).toBe(prevStart);
+    expect(root().getAttribute('data-week-offset')).toBe('-1');
+    expect(root().textContent).toContain(header(prevStart));
+    // В прошлой неделе напоминания не показываем — они про текущую неделю.
+    expect(container.querySelector('[data-coach="reminders-toggle"]')).toBeNull();
+    expect(container.querySelector('[data-coach="week-past-hint"]')).not.toBeNull();
+    expect((container.querySelector('[data-coach="week-next"]') as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.click(container.querySelector('[data-coach="week-next"]') as HTMLElement);
+    expect(root().getAttribute('data-week-start')).toBe(currentStart);
+    expect(root().getAttribute('data-week-offset')).toBe('0');
+    expect(root().textContent).toContain(header(currentStart));
+    expect(container.querySelector('[data-coach="reminders-toggle"]')).not.toBeNull();
+  });
+
+  it('комментарий к неделе сохраняется за просматриваемой неделей, а не за текущей', () => {
+    seed(1);
+    const prevStart = shiftIsoDate(weekStartOf(localIsoDate()), -7);
+    const { container } = render(<ProfileCoachTab />);
+    fireEvent.click(container.querySelector('[data-coach="week-prev"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-coach="week-comment-open"]') as HTMLElement);
+    fireEvent.change(container.querySelector('[data-coach="week-comment-input"]') as HTMLTextAreaElement, {
+      target: { value: 'Прошлая неделя: недосып' },
+    });
+    fireEvent.click(container.querySelector('[data-coach="week-comment-save"]') as HTMLElement);
+    const saved = readCoachNotes(localStorage).items;
+    expect(saved).toHaveLength(1);
+    expect(saved[0].week).toBe(prevStart);
+    expect(container.querySelector('[data-coach="week-comment-has"]')).not.toBeNull();
+
+    // Возврат на текущую неделю: комментарий прошлой недели не выдаётся за текущий.
+    fireEvent.click(container.querySelector('[data-coach="week-next"]') as HTMLElement);
+    expect(container.querySelector('[data-coach="week-comment-has"]')).toBeNull();
   });
 });
 

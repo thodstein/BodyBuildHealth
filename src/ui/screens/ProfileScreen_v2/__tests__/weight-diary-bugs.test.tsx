@@ -658,3 +658,98 @@ describe('PhotoTimeline — lightbox по клику', () => {
     expect(screen.getByRole('dialog', { name: 'Дневник веса и замеров' })).toBeTruthy();
   });
 });
+
+describe('WeightDiary — архив: поиск, честный счётчик и пагинация', () => {
+  const openArchive = () => {
+    fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Архив/ }));
+  };
+  const seedArchive = () => {
+    const entries = Array.from({ length: 120 }, (_, i) => {
+      const d = new Date(Date.UTC(2020, 0, 1 + i));
+      const date = d.toISOString().slice(0, 10);
+      return {
+        date,
+        weight: 80 + (i % 10),
+        bodyFat: 15 + (i % 5),
+        notes: i === 5 ? 'отпуск на море' : i % 2 === 0 ? 'утро' : undefined,
+      };
+    });
+    localStorage.setItem('he_weight_log_archive', JSON.stringify(entries));
+    return entries;
+  };
+
+  it('«Показано X из Y», «Показать ещё» открывает следующую страницу и сбрасывается при закрытии архива', async () => {
+    seedArchive();
+    render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    openArchive();
+
+    const search = screen.getByLabelText('Поиск по архиву веса') as HTMLInputElement;
+    expect(search.style.minHeight).toBe('44px');
+    const details = search.closest('details') as HTMLElement;
+    expect(within(details).getByRole('status').textContent).toBe('Показано 50 из 120');
+    expect(details.querySelectorAll('tbody tr')).toHaveLength(50);
+
+    const more = within(details).getByRole('button', { name: 'Показать ещё' });
+    expect(more.style.minHeight).toBe('44px');
+    fireEvent.click(more);
+    expect(within(details).getByRole('status').textContent).toBe('Показано 100 из 120');
+    expect(details.querySelectorAll('tbody tr')).toHaveLength(100);
+
+    fireEvent.click(within(details).getByRole('button', { name: 'Показать ещё' }));
+    expect(within(details).getByRole('status').textContent).toBe('Показано 120 из 120');
+    expect(details.querySelectorAll('tbody tr')).toHaveLength(120);
+    expect(within(details).queryByRole('button', { name: 'Показать ещё' })).toBeNull();
+
+    // Закрыть архив и открыть снова — пагинация начинается с первой страницы.
+    openArchive();
+    expect(screen.queryByLabelText('Поиск по архиву веса')).toBeNull();
+    openArchive();
+    const reopened = screen.getByLabelText('Поиск по архиву веса').closest('details') as HTMLElement;
+    expect(within(reopened).getByRole('status').textContent).toBe('Показано 50 из 120');
+    expect(reopened.querySelectorAll('tbody tr')).toHaveLength(50);
+  });
+
+  it('поиск фильтрует по дате и заметке, сбрасывает страницу и показывает пустой результат', async () => {
+    const entries = seedArchive();
+    render(<WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    openArchive();
+
+    const search = screen.getByLabelText('Поиск по архиву веса') as HTMLInputElement;
+    const details = search.closest('details') as HTMLElement;
+    // Уходим на вторую страницу — поиск обязан вернуть первую.
+    fireEvent.click(within(details).getByRole('button', { name: 'Показать ещё' }));
+    expect(within(details).getByRole('status').textContent).toBe('Показано 100 из 120');
+
+    fireEvent.change(search, { target: { value: 'отпуск' } });
+    expect(within(details).getByRole('status').textContent).toBe('Показано 1 из 1');
+    const noteRows = details.querySelectorAll('tbody tr');
+    expect(noteRows).toHaveLength(1);
+    expect(noteRows[0].textContent).toContain('отпуск на море');
+    expect(noteRows[0].textContent).toContain(entries[5].date);
+    expect(within(details).queryByRole('button', { name: 'Показать ещё' })).toBeNull();
+
+    const uniqueDate = entries[110].date;
+    fireEvent.change(search, { target: { value: uniqueDate } });
+    expect(within(details).getByRole('status').textContent).toBe('Показано 1 из 1');
+    const dateRows = details.querySelectorAll('tbody tr');
+    expect(dateRows).toHaveLength(1);
+    expect(dateRows[0].textContent).toContain(uniqueDate);
+
+    fireEvent.change(search, { target: { value: 'нет такого запроса' } });
+    expect(within(details).getByRole('status').textContent).toBe('Ничего не найдено по запросу «нет такого запроса»');
+    expect(details.querySelectorAll('tbody tr')).toHaveLength(0);
+    expect(within(details).queryByRole('button', { name: 'Показать ещё' })).toBeNull();
+
+    // Очистка поиска возвращает первую страницу, а не оставшуюся вторую.
+    fireEvent.change(search, { target: { value: '' } });
+    expect(within(details).getByRole('status').textContent).toBe('Показано 50 из 120');
+    expect(details.querySelectorAll('tbody tr')).toHaveLength(50);
+  });
+});
