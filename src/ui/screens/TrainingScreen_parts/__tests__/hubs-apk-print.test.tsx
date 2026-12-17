@@ -48,7 +48,7 @@ describe('АПК: печать хабов диагностики идёт чер
 
   // Вторая половина той же поломки: файловые выгрузки. Blob + a[download] в Capacitor
   // WebView не сохраняет файл, поэтому хабы не должны звать движковые download*.
-  const DOWNLOADERS = ['downloadArmFile', 'downloadArmliftIcs', 'downloadSMHtml', 'downloadSMCsv', 'downloadSMIcs', 'downloadSMBackup', 'downloadWLHtml', 'downloadWLCsv'];
+  const DOWNLOADERS = ['downloadArmFile', 'downloadArmliftIcs', 'downloadSMHtml', 'downloadSMCsv', 'downloadSMIcs', 'downloadSMBackup', 'downloadWLHtml', 'downloadWLCsv', 'downloadTAIcs'];
   for (const { file, label } of HUBS) {
     it(`${label}: файловые выгрузки идут через saveTextFileApk/saveCsvApk, не через Blob-download`, () => {
       const src = read(file);

@@ -16,7 +16,8 @@ import { loadStrengthSportPlans } from '../../../engines/strength-sport/strength
 import { ACCENT, ACCENT_BORDER, ACCENT_SOFT, Badge, BTN_SMALL, INPUT, SectionCard, TEXT_3 } from './StrengthUI';
 
 export interface StrengthPlansLibraryCardProps {
-  onLoad?: (plan: StrengthSportPlan) => void;
+  /** true/void — план загружен; false — загружен, но не сохранён (квота/хранилище). */
+  onLoad?: (plan: StrengthSportPlan) => boolean | void;
 }
 
 function formatSavedAt(iso: string | null): string {
@@ -64,8 +65,8 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
       if (!plan) {
         setStatus('План не найден в хранилище');
       } else if (onLoad) {
-        onLoad(plan);
-        setStatus(`План «${item.name}» загружен`);
+        const res = onLoad(plan);
+        setStatus(res === false ? 'План загружен, но не сохранён (квота)' : 'План загружен');
       } else {
         setStatus('Загрузка плана доступна из конструктора');
       }
@@ -88,15 +89,15 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
       setEditingId(null);
       setStatus('Имя сохранено');
     } else {
-      setStatus('Не сохранено');
+      setStatus('Имя не сохранено (пустое или хранилище недоступно)');
     }
   };
 
   const handleDelete = (item: SavedSSPlanView) => {
-    deleteSavedSSPlan(item.id);
+    const ok = deleteSavedSSPlan(item.id);
     const stillThere = listSavedSSPlans().some((v) => v.id === item.id);
     refresh();
-    if (stillThere) setStatus('Не удалось удалить план');
+    if (!ok || stillThere) setStatus('Не удалось удалить план');
     else if (item.isCurrent) setStatus('Текущий план удалён из списка');
     else setStatus('План удалён');
     if (editingId === item.id) setEditingId(null);
@@ -147,7 +148,16 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
               }}
             >
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                <Badge>{item.name}</Badge>
+                <Badge
+                  style={{
+                    maxWidth: '100%',
+                    whiteSpace: 'normal',
+                    overflowWrap: 'anywhere',
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  {item.name}
+                </Badge>
                 {item.isCurrent && (
                   <Badge color={ACCENT} bg={ACCENT_SOFT} border={ACCENT_BORDER}>
                     Текущий

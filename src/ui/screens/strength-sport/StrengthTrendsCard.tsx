@@ -10,6 +10,7 @@ import {
   weeklyLoadVolatility,
 } from '../../../engines/strength-sport/strength-sport-trends.engine';
 import { SectionCard, Badge, InfoBanner, Highlight, TEXT_3, BTN_SMALL } from './StrengthUI';
+import { copyText } from './clipboard';
 
 export interface StrengthTrendsCardProps {
   plan?: StrengthSportPlan | null;
@@ -17,10 +18,15 @@ export interface StrengthTrendsCardProps {
 
 export const StrengthTrendsCard: React.FC<StrengthTrendsCardProps> = ({ plan }) => {
   const [tick, setTick] = React.useState(0);
+  const [copyStatus, setCopyStatus] = React.useState<'ok' | 'fail' | null>(null);
   const report = React.useMemo(() => buildRecoveryTrendsFromStorage(), [tick]);
   const vol = React.useMemo(() => weeklyLoadVolatility(plan?.weeksData), [plan]);
   const fmt = (v: number | null, suffix = ''): string => (v == null ? 'нет данных' : `${v}${suffix}`);
   const sign = (v: number | null): string => (v == null ? '' : ` (${v > 0 ? '+' : ''}${v})`);
+  const copyTrends = async () => {
+    const ok = await copyText(buildTrendsText(report));
+    setCopyStatus(ok ? 'ok' : 'fail');
+  };
 
   return (
     <div data-ss="trends-card">
@@ -87,19 +93,22 @@ export const StrengthTrendsCard: React.FC<StrengthTrendsCardProps> = ({ plan }) 
           </button>
           <button
             type="button"
-            onClick={() => {
-              try {
-                const p = navigator.clipboard?.writeText(buildTrendsText(report));
-                if (p && typeof p.catch === 'function') p.catch(() => {});
-              } catch {
-                /* no-op */
-              }
-            }}
+            onClick={() => void copyTrends()}
             style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
           >
             Копировать тренды
           </button>
         </div>
+        {copyStatus && (
+          <div
+            data-trends-copy-status={copyStatus}
+            role="status"
+            aria-live="polite"
+            style={{ fontSize: 11, color: copyStatus === 'ok' ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
+          >
+            {copyStatus === 'ok' ? 'Скопировано' : 'Не удалось скопировать'}
+          </div>
+        )}
 
         <div style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.45 }}>
           {report.note} {report.source}

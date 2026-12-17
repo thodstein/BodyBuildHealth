@@ -10,7 +10,7 @@ import { SectionCard, Badge, PHASE_RU, SESSION_TAG_RU, TEXT_3, BTN_SMALL } from 
 
 export interface StrengthCalendarCardProps {
   plan: StrengthSportPlan | null;
-  onExportIcs?: () => void;
+  onExportIcs?: () => boolean | void | Promise<boolean | void>;
 }
 
 const VOLUME_TAG_RU: Record<string, string> = {
@@ -146,11 +146,12 @@ export const StrengthCalendarCard: React.FC<StrengthCalendarCardProps> = ({ plan
             <button
               type="button"
               data-ss="calendar-ics"
-              onClick={() => {
+              onClick={async () => {
                 try {
-                  if (onExportIcs) onExportIcs();
-                  else downloadStrengthIcs(plan, (plan.inputSnapshot as any)?.startDate);
-                  setIcsMsg('Файл .ics сформирован');
+                  const r = onExportIcs
+                    ? await onExportIcs()
+                    : await downloadStrengthIcs(plan, (plan.inputSnapshot as any)?.startDate);
+                  setIcsMsg(r === false ? '⚠ .ics не сформирован' : 'Файл .ics сформирован');
                 } catch {
                   setIcsMsg('⚠ .ics не сформирован');
                 }

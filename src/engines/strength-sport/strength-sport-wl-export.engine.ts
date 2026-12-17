@@ -4,6 +4,7 @@
  */
 
 import { localIsoDate } from '../workout-logger.engine';
+import { saveTextFileApk } from '../../core/apk-share';
 
 function esc(s: string): string {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -55,18 +56,28 @@ export interface WLDiagnosticSnapshot {
 }
 
 export function buildWLDiagnosticsHtml(snap: WLDiagnosticSnapshot, opts?: { apkHeader?: boolean }): string {
-  const rows = snap.weakPoints.map(wp => {
-    const cause = snap.causes?.[wp];
-    return `<tr><td>${esc(wp)}</td><td>${esc(cause || '—')}</td></tr>`;
-  }).join('');
-  const findings = snap.findings.map(f => `<li>${esc(f)}</li>`).join('');
-  const bioRows = (snap.biomech || []).map(b =>
-    `<tr><td>${esc(b.weakPoint)}</td><td>${esc(b.label || '')}</td><td>${esc(b.joint || '')} ${esc(b.angleRange || '')}</td><td>${esc(b.weakMuscles || '')}</td><td>${esc(b.reason || '')}</td></tr>`).join('');
-  const corrRows = (snap.corrections || []).map(c =>
-    `<tr><td>${esc(c.weakPoint)}</td><td>${esc(c.name || c.corrId)}</td><td>${esc(c.protocol || '')}</td><td>${esc(c.cue || '')}</td><td>${esc(c.source || '')}</td></tr>`).join('');
-  const corrDetail = (snap.correctiveDetail || []).map(l => `<li>${esc(l)}</li>`).join('');
-  const injRows = (snap.injectionNotes || []).map(n => `<li>${esc(n)}</li>`).join('');
-  const noteRows = (snap.notes || []).map(n => `<li>${esc(n)}</li>`).join('');
+  const rows = snap.weakPoints
+    .map((wp) => {
+      const cause = snap.causes?.[wp];
+      return `<tr><td>${esc(wp)}</td><td>${esc(cause || '—')}</td></tr>`;
+    })
+    .join('');
+  const findings = snap.findings.map((f) => `<li>${esc(f)}</li>`).join('');
+  const bioRows = (snap.biomech || [])
+    .map(
+      (b) =>
+        `<tr><td>${esc(b.weakPoint)}</td><td>${esc(b.label || '')}</td><td>${esc(b.joint || '')} ${esc(b.angleRange || '')}</td><td>${esc(b.weakMuscles || '')}</td><td>${esc(b.reason || '')}</td></tr>`,
+    )
+    .join('');
+  const corrRows = (snap.corrections || [])
+    .map(
+      (c) =>
+        `<tr><td>${esc(c.weakPoint)}</td><td>${esc(c.name || c.corrId)}</td><td>${esc(c.protocol || '')}</td><td>${esc(c.cue || '')}</td><td>${esc(c.source || '')}</td></tr>`,
+    )
+    .join('');
+  const corrDetail = (snap.correctiveDetail || []).map((l) => `<li>${esc(l)}</li>`).join('');
+  const injRows = (snap.injectionNotes || []).map((n) => `<li>${esc(n)}</li>`).join('');
+  const noteRows = (snap.notes || []).map((n) => `<li>${esc(n)}</li>`).join('');
   const att = snap.attempts;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>ТА-диагностика</title><style>body{font-family:system-ui;padding:24px;color:#111}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:8px}h1{font-size:18px}h2{font-size:15px;margin-top:18px}</style></head><body>
  <h1>ТА-диагностика — отчёт ${esc(localIsoDate())}</h1>
@@ -108,35 +119,59 @@ export function buildWLCsv(snap: WLDiagnosticSnapshot): string {
     ['vbt', snap.vbt || ''],
     ['ohs', snap.ohs ? `${snap.ohs.totalScore}/6` : ''],
     ['asymmetry', snap.asymmetryPct != null ? String(snap.asymmetryPct) : ''],
-    ['causes', snap.causes ? Object.entries(snap.causes).map(([k, v]) => `${k}=${v}`).join(';') : ''],
-    ['corrections', (snap.corrections || []).map(c => `${c.weakPoint}:${c.corrId}@${c.protocol || ''}${c.cue ? `|${c.cue}` : ''}`).join(';')],
+    [
+      'causes',
+      snap.causes
+        ? Object.entries(snap.causes)
+            .map(([k, v]) => `${k}=${v}`)
+            .join(';')
+        : '',
+    ],
+    [
+      'corrections',
+      (snap.corrections || [])
+        .map((c) => `${c.weakPoint}:${c.corrId}@${c.protocol || ''}${c.cue ? `|${c.cue}` : ''}`)
+        .join(';'),
+    ],
     ['correctiveDetail', (snap.correctiveDetail || []).join('; ')],
-    ['attempts', snap.attempts ? [snap.attempts.snatch ? `snatch=${snap.attempts.snatch.join('/')}` : '', snap.attempts.cj ? `cj=${snap.attempts.cj.join('/')}` : ''].filter(Boolean).join(';') : ''],
-    ['sinclair', snap.sinclair ? `${snap.sinclair.total}/${snap.sinclair.coeff ?? ''}/${snap.sinclair.value}/${snap.sinclair.cycle ?? ''}${snap.sinclair.qm != null ? `/QM${snap.sinclair.qm}` : ''}` : ''],
+    [
+      'attempts',
+      snap.attempts
+        ? [
+            snap.attempts.snatch ? `snatch=${snap.attempts.snatch.join('/')}` : '',
+            snap.attempts.cj ? `cj=${snap.attempts.cj.join('/')}` : '',
+          ]
+            .filter(Boolean)
+            .join(';')
+        : '',
+    ],
+    [
+      'sinclair',
+      snap.sinclair
+        ? `${snap.sinclair.total}/${snap.sinclair.coeff ?? ''}/${snap.sinclair.value}/${snap.sinclair.cycle ?? ''}${snap.sinclair.qm != null ? `/QM${snap.sinclair.qm}` : ''}`
+        : '',
+    ],
     ['notes', (snap.notes || []).join('; ')],
     ['findings', snap.findings.join('; ')],
   ];
   // BOM в строке — иначе APK-native пишет кириллицу без него (Excel-мохибейк),
   // а web-ветка apk-share strips ведущий BOM перед своим префиксом.
-  return '\uFEFF' + rows.map(r => r.map(escCsv).join(',')).join('\n');
+  return '\uFEFF' + rows.map((r) => r.map(escCsv).join(',')).join('\n');
 }
 
-export function downloadWLHtml(html: string, filename = 'ta-report.html'): void {
+export async function downloadWLHtml(html: string, filename = 'ta-report.html'): Promise<boolean> {
   try {
-    const blob = new Blob([html], { type: 'text/html' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = filename; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-  } catch {}
+    const out = await saveTextFileApk(filename, html, 'text/html');
+    return out !== 'failed';
+  } catch {
+    return false;
+  }
 }
-export function downloadWLCsv(snap: WLDiagnosticSnapshot, filename = 'ta-diagnostics.csv'): void {
+export async function downloadWLCsv(snap: WLDiagnosticSnapshot, filename = 'ta-diagnostics.csv'): Promise<boolean> {
   try {
-    const csv = buildWLCsv(snap);
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = filename; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-  } catch {}
+    const out = await saveTextFileApk(filename, buildWLCsv(snap), 'text/csv;charset=utf-8;');
+    return out !== 'failed';
+  } catch {
+    return false;
+  }
 }

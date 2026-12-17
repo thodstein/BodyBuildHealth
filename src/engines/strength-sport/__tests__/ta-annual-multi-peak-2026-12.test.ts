@@ -56,10 +56,14 @@ describe('P0-6/P1-3: мультипик наследует режим сезон
       transitionWeeks: 2,
     });
     const peak = ann.blocks.find((b) => b.status === 'built')!;
-    const edited = updateAnnualBlockWeeks(ann, peak.id, 8)!;
+    // Блок с собранным планом: расширять без пересборки недель нельзя, сжатие синхронизирует plan.
+    expect(updateAnnualBlockWeeks(ann, peak.id, 8)).toBeNull();
+    const edited = updateAnnualBlockWeeks(ann, peak.id, 4)!;
     expect(edited).not.toBeNull();
-    expect(edited.blocks.find((b) => b.id === peak.id)!.weeks).toBe(8);
-    expect(edited.totalWeeks).toBe(ann.totalWeeks + 2);
+    expect(edited.blocks.find((b) => b.id === peak.id)!.weeks).toBe(4);
+    expect(edited.blocks.find((b) => b.id === peak.id)!.plan!.weeks).toBe(4);
+    expect(edited.blocks.find((b) => b.id === peak.id)!.plan!.weeksData).toHaveLength(4);
+    expect(edited.totalWeeks).toBe(ann.totalWeeks - 2);
     expect(validateAnnualSS(edited).ok).toBe(true);
     const removed = removeAnnualBlock(edited, peak.id)!;
     expect(removed.blocks.some((b) => b.id === peak.id)).toBe(false);

@@ -46,6 +46,7 @@ import {
   TEXT_1,
   TEXT_3,
 } from './StrengthUI';
+import { copyText } from './clipboard';
 
 export interface StrengthMeetDayProps {
   plan: StrengthSportPlan;
@@ -95,9 +96,18 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
   const [drafts, setDrafts] = React.useState<Record<string, string>>({});
   const [saveError, setSaveError] = React.useState(false);
   const [setupRunning, setSetupRunning] = React.useState(false);
+  const [copyStatus, setCopyStatus] = React.useState<'ok' | 'fail' | null>(null);
+  const planMountedRef = React.useRef(false);
+  const hydratedRef = React.useRef(false);
 
-  // Смена плана перезагружает сессию старта.
+  // Смена плана перезагружает сессию старта (первый рендер уже прочитан в useState).
   React.useEffect(() => {
+    if (!planMountedRef.current) {
+      planMountedRef.current = true;
+      return;
+    }
+    // Загруженная из хранилища сессия не перезаписывает хранилище до действий пользователя.
+    hydratedRef.current = false;
     setState(loadMeetSession(planId) ?? emptyMeetSession(plan));
     setWeightWarning(null);
     setDraftErr(null);
@@ -106,6 +116,16 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
     setSetupRunning(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planId]);
+
+  // Единая точка сохранения: любое изменение сессии (клик/таймер/гидратация плана) пишется здесь.
+  React.useEffect(() => {
+    if (!hydratedRef.current) {
+      hydratedRef.current = true;
+      return;
+    }
+    const ok = saveMeetSession(state);
+    setSaveError(!ok);
+  }, [state]);
 
   const timerRunning = state.timerRunning === true;
   const timerElapsedSec = Number.isFinite(state.timerElapsedSec) ? Math.max(0, state.timerElapsedSec as number) : 0;
@@ -126,17 +146,12 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
         const allowance = prev.followingSelf ? IWF_TIME_ALLOWANCE_FOLLOWING_SELF_SEC : IWF_TIME_ALLOWANCE_SEC;
         const cur = Number.isFinite(prev.timerElapsedSec) ? Math.max(0, prev.timerElapsedSec as number) : 0;
         if (cur >= allowance) {
-          const stopped: MeetSessionState = { ...prev, timerElapsedSec: allowance, timerRunning: false };
-          saveMeetSession(stopped);
-          return stopped;
+          return { ...prev, timerElapsedSec: allowance, timerRunning: false };
         }
         const nextElapsed = cur + 1;
-        const next: MeetSessionState =
-          nextElapsed >= allowance
-            ? { ...prev, timerElapsedSec: allowance, timerRunning: false }
-            : { ...prev, timerElapsedSec: nextElapsed };
-        saveMeetSession(next);
-        return next;
+        return nextElapsed >= allowance
+          ? { ...prev, timerElapsedSec: allowance, timerRunning: false }
+          : { ...prev, timerElapsedSec: nextElapsed };
       });
     }, 1000);
     return () => window.clearInterval(id);
@@ -156,9 +171,7 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
           ? Math.max(0, Math.trunc(prev.setupCountdownSec as number))
           : SETUP_COUNTDOWN_DEFAULT_SEC;
         if (cur <= 0) return prev;
-        const next: MeetSessionState = { ...prev, setupCountdownSec: Math.max(0, cur - 1) };
-        saveMeetSession(next);
-        return next;
+        return { ...prev, setupCountdownSec: Math.max(0, cur - 1) };
       });
     }, 1000);
     return () => window.clearInterval(id);
@@ -176,7 +189,6 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
 
   const setSession = (next: MeetSessionState) => {
     setState(next);
-    setSaveError(!saveMeetSession(next));
   };
 
   const startSetup = () => {
@@ -276,16 +288,9 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
   };
 
   const protocolText = buildAttemptSheetText(state, { athlete: state.athlete, date: state.date });
-  const copyProtocol = () => {
-    try {
-      const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
-      if (clipboard?.writeText) {
-        const p = clipboard.writeText(protocolText);
-        if (p && typeof p.catch === 'function') p.catch(() => {});
-      }
-    } catch {
-      // Превью протокола всегда в DOM — текст можно скопировать вручную.
-    }
+  const copyProtocol = async () => {
+    const ok = await copyText(protocolText);
+    setCopyStatus(ok ? 'ok' : 'fail');
   };
 
   return (
@@ -609,10 +614,20 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
 
       <SectionCard icon="📤" title="Протокол старта" subtitle="Attempt sheet — копирование и превью">
         <div style={ROW}>
-          <button type="button" onClick={copyProtocol} style={BTN_SMALL}>
+          <button type="button" onClick={() => void copyProtocol()} style={BTN_SMALL}>
             Копировать протокол старта
           </button>
         </div>
+        {copyStatus && (
+          <div
+            data-meet-copy-status={copyStatus}
+            role="status"
+            aria-live="polite"
+            style={{ fontSize: 12, color: copyStatus === 'ok' ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
+          >
+            {copyStatus === 'ok' ? 'Протокол скопирован' : 'Не удалось скопировать — текст протокола ниже'}
+          </div>
+        )}
         <pre
           data-meet-protocol
           style={{

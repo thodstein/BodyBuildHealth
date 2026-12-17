@@ -37,7 +37,7 @@ import { diagnoseTAAnthro } from '../../../engines/strength-sport/strength-sport
 import { diagnoseSplitJerkAsymmetry, appendSplitJerkSnapshot, splitJerkTrend, type SplitJerkSnapshot } from '../../../engines/strength-sport/strength-sport-ta-asymmetry.engine';
 import { planTAAttempts, taTotalsJumpNote } from '../../../engines/strength-sport/strength-sport-ta-attempts.engine';
 import { diagnoseTAImtp, IMTP_PROTOCOL_CHECKLIST, IMTP_CLEAN_TRANSFER_NOTE, impulseVerdict } from '../../../engines/strength-sport/strength-sport-ta-imtp.engine';
-import { buildTAIcs, downloadTAIcs } from '../../../engines/strength-sport/strength-sport-ta-ics.engine';
+import { buildTAIcs } from '../../../engines/strength-sport/strength-sport-ta-ics.engine';
 import { buildTAAnnualOverlay, saveTAAnnualOverlay } from '../../../engines/strength-sport/strength-sport-ta-annual-bridge.engine';
 import { OrthoScreenCard } from './OrthoScreenCard';
 import { injectTAWeakPoints, snapshotTAPlanForInject, rollbackTAPlanInject, hasTAPlanPrev } from '../../../engines/strength-sport/strength-sport-ta-injection.engine';
@@ -1224,9 +1224,19 @@ export const WLDiagnosticsHub: React.FC = () => {
       setTimeout(() => setToast(''), 2000);
       return;
     }
-    downloadTAIcs(ics, `ta-spec-${localIsoDate()}.ics`);
-    setToast(`✓ ICS календарь (${specPreview.totalWeeks} нед)`);
-    setTimeout(() => setToast(''), 2000);
+    saveTextFileApk(`ta-spec-${localIsoDate()}.ics`, ics, 'text/calendar;charset=utf-8')
+      .then((o) => {
+        setToast(
+          o === 'failed'
+            ? '⚠ ICS календарь не сохранён'
+            : `${shareOutcomeLabel(o)} · ICS календарь (${specPreview.totalWeeks} нед)`,
+        );
+        setTimeout(() => setToast(''), 2000);
+      })
+      .catch(() => {
+        setToast('⚠ ICS календарь не сохранён');
+        setTimeout(() => setToast(''), 2000);
+      });
   };
 
   // E16: годовой синк (overlay своим ключом, чужой annual не трогаем)

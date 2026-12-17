@@ -372,11 +372,34 @@ export function moveAnnualBlock(annual: AnnualSS, fromIdx: number, toIdx: number
 }
 
 export function updateAnnualBlockWeeks(annual: AnnualSS, blockId: string, weeks: number): AnnualSS | null {
-  if (!annual || !Number.isFinite(weeks) || weeks < 1 || weeks > 16) return null;
-  const blocks = annual.blocks.map((b) => ({
-    ...b,
-    ...(b.id === blockId ? { weeks: Math.max(1, Math.min(16, Math.round(weeks))) } : {}),
-  }));
+  if (!annual || !Array.isArray(annual.blocks) || !Number.isFinite(weeks) || weeks < 2 || weeks > 16) return null;
+  let targetWeeks = Math.max(2, Math.min(16, Math.round(weeks)));
+  const target = annual.blocks.find((b) => b && b.id === blockId);
+  // Блок с собранным планом: нельзя выдумывать недели без пересборки плана.
+  // Легаси-блоки (weeks > weeksData.length, старый update не синкал план) при уменьшении
+  // подрезаем к длине плана, иначе их нельзя привести в согласие с weeksData.
+  if (target?.plan && typeof target.plan === 'object') {
+    const data = Array.isArray(target.plan.weeksData) ? target.plan.weeksData : [];
+    if (targetWeeks > data.length) {
+      const curWeeks = Number(target.weeks) || 0;
+      if (data.length >= 2 && curWeeks > data.length) targetWeeks = data.length;
+      else return null;
+    }
+  }
+  const blocks = annual.blocks.map((b) => {
+    if (b.id !== blockId) return { ...b };
+    const next: AnnualSSBlock = { ...b, weeks: targetWeeks };
+    if (b.plan && typeof b.plan === 'object') {
+      const data = Array.isArray(b.plan.weeksData) ? b.plan.weeksData : [];
+      next.plan = {
+        ...b.plan,
+        weeks: targetWeeks,
+        weeksData: data.slice(0, targetWeeks),
+        inputSnapshot: b.plan.inputSnapshot ? { ...b.plan.inputSnapshot, weeks: targetWeeks } : b.plan.inputSnapshot,
+      };
+    }
+    return next;
+  });
   let w = 1;
   for (const b of blocks) {
     b.startWeek = w;

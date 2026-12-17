@@ -6,6 +6,8 @@
  * cloud-модуля; здесь — атомарный локальный слой с валидацией формы.
  */
 
+import { saveTextFileApk } from '../../core/apk-share';
+
 export const SM_STORAGE_KEYS = [
   'he_strongman_diagnostics_hub_v1', // состояние хаба
   'he_lv_sm_v1', // LVP-калибровки SM
@@ -63,7 +65,9 @@ export function trimSMHistory(): void {
     trim('he_sm_progress_hist_v1', 30);
     trim('he_sm_grip_hist_v1', 10);
     trim('he_sm_ohs_hist_v1', 10);
-  } catch { /* noop */ }
+  } catch {
+    /* noop */
+  }
 }
 
 /** Собрать бэкап всех SM-ключей (только существующие). */
@@ -114,14 +118,11 @@ export function smStorageBytes(): { total: number; byKey: Record<string, number>
   return { total, byKey };
 }
 
-export function downloadSMBackup(filename = 'sm-diagnostics-backup.json'): void {
+export async function downloadSMBackup(filename = 'sm-diagnostics-backup.json'): Promise<boolean> {
   try {
-    const blob = new Blob([JSON.stringify(buildSMBackup())], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-  } catch { /* noop */ }
+    const out = await saveTextFileApk(filename, JSON.stringify(buildSMBackup()), 'application/json');
+    return out !== 'failed';
+  } catch {
+    return false;
+  }
 }

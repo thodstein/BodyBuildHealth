@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { buildWLDiagnosticsHtml, buildWLCsv } from '../strength-sport-wl-export.engine';
+import { downloadStrengthCsv, downloadStrengthIcs } from '../strength-sport-export';
 
 const BASE: any = { weakPoints: ['snatch_mid'], score: 88, level: 'ok', verification: 0.3, findings: ['ok'] };
 
@@ -15,7 +16,16 @@ describe('TA export v2 E14', () => {
     const html = buildWLDiagnosticsHtml({
       ...BASE,
       causes: { snatch_mid: 'volume' },
-      biomech: [{ weakPoint: 'snatch_mid', label: 'Середина', joint: 'колено', angleRange: '60-90', weakMuscles: 'hams', reason: 'transition' }],
+      biomech: [
+        {
+          weakPoint: 'snatch_mid',
+          label: 'Середина',
+          joint: 'колено',
+          angleRange: '60-90',
+          weakMuscles: 'hams',
+          reason: 'transition',
+        },
+      ],
       corrections: [{ weakPoint: 'snatch_mid', corrId: 'pause_snatch', name: 'Рывок с паузой', protocol: '4×5 @70%' }],
       attempts: { snatch: [90, 96, 102] },
     });
@@ -30,7 +40,12 @@ describe('TA export v2 E14', () => {
     expect(html).toContain('&lt;script&gt;');
   });
   it('CSV новые строки', () => {
-    const csv = buildWLCsv({ ...BASE, causes: { snatch_mid: 'volume' }, corrections: [{ weakPoint: 'snatch_mid', corrId: 'pause_snatch', protocol: '4×5' }], attempts: { cj: [100, 106, 112] } });
+    const csv = buildWLCsv({
+      ...BASE,
+      causes: { snatch_mid: 'volume' },
+      corrections: [{ weakPoint: 'snatch_mid', corrId: 'pause_snatch', protocol: '4×5' }],
+      attempts: { cj: [100, 106, 112] },
+    });
     expect(csv).toContain('pause_snatch');
     expect(csv).toContain('cj=100/106/112');
   });
@@ -53,7 +68,16 @@ describe('TA export v2 E14', () => {
   it('C3/C5: кью+источник в HTML-таблице коррекций', () => {
     const html = buildWLDiagnosticsHtml({
       ...BASE,
-      corrections: [{ weakPoint: 'snatch_mid', corrId: 'pause_snatch', name: 'Рывок с паузой', protocol: '3×3 @65%', cue: 'Замри, не качай', source: 'Everett halting' }],
+      corrections: [
+        {
+          weakPoint: 'snatch_mid',
+          corrId: 'pause_snatch',
+          name: 'Рывок с паузой',
+          protocol: '3×3 @65%',
+          cue: 'Замри, не качай',
+          source: 'Everett halting',
+        },
+      ],
     });
     expect(html).toContain('Замри, не качай');
     expect(html).toContain('Everett halting');
@@ -67,11 +91,66 @@ describe('TA export v2 E14', () => {
     expect(buildWLCsv({ ...BASE, correctiveDetail: [line] })).toContain('correctiveDetail');
   });
   it('C5: cue в CSV-строке коррекций + XSS в cue', () => {
-    const csv = buildWLCsv({ ...BASE, corrections: [{ weakPoint: 'snatch_mid', corrId: 'pause_snatch', protocol: '3×3', cue: 'держи <угол>' }] });
+    const csv = buildWLCsv({
+      ...BASE,
+      corrections: [{ weakPoint: 'snatch_mid', corrId: 'pause_snatch', protocol: '3×3', cue: 'держи <угол>' }],
+    });
     expect(csv).toContain('pause_snatch');
     expect(csv).toContain('держи <угол>');
-    const html = buildWLDiagnosticsHtml({ ...BASE, corrections: [{ weakPoint: 'snatch_mid', corrId: 'x', cue: '<script>alert(1)</script>' }] });
+    const html = buildWLDiagnosticsHtml({
+      ...BASE,
+      corrections: [{ weakPoint: 'snatch_mid', corrId: 'x', cue: '<script>alert(1)</script>' }],
+    });
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;script&gt;');
+  });
+});
+
+describe('downloadStrengthCsv / downloadStrengthIcs: честный статус', () => {
+  const plan: any = {
+    id: 'plan-export',
+    mode: 'weightlifting',
+    goal: 'strength',
+    level: 'intermediate',
+    weeks: 1,
+    patternId: 'x',
+    workMax: {},
+    rationale: [],
+    weeksData: [{ week: 1, phase: 'accumulation', sessions: [] }],
+  };
+
+  it('успешное скачивание возвращает true (createObjectURL/click вызваны)', async () => {
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    const origClick = HTMLAnchorElement.prototype.click;
+    const create = vi.fn(() => 'blob:test');
+    const revoke = vi.fn();
+    const click = vi.fn();
+    URL.createObjectURL = create as any;
+    URL.revokeObjectURL = revoke as any;
+    HTMLAnchorElement.prototype.click = click as any;
+    try {
+      expect(await downloadStrengthCsv(plan)).toBe(true);
+      expect(await downloadStrengthIcs(plan, '2026-12-16')).toBe(true);
+      expect(create).toHaveBeenCalledTimes(2);
+      expect(click).toHaveBeenCalledTimes(2);
+    } finally {
+      URL.createObjectURL = origCreate;
+      URL.revokeObjectURL = origRevoke;
+      HTMLAnchorElement.prototype.click = origClick;
+    }
+  });
+
+  it('ошибка/недоступный URL.createObjectURL → false, не бросает', async () => {
+    const origCreate = URL.createObjectURL;
+    URL.createObjectURL = vi.fn(() => {
+      throw new Error('no blob');
+    }) as any;
+    try {
+      expect(await downloadStrengthCsv(plan)).toBe(false);
+      expect(await downloadStrengthIcs(plan)).toBe(false);
+    } finally {
+      URL.createObjectURL = origCreate;
+    }
   });
 });

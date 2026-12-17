@@ -9,6 +9,7 @@ import { basePmFor } from './strength-sport-pool.engine';
 import { CONTEST_FORMAT_RU } from './strength-sport-contest.types';
 import { SM_SIMULATOR_NOTE } from './strength-sport-contest-simulator.engine';
 import { isIsoDate, localIsoDate, parseLocalIsoDate } from '../../core/local-date';
+import { saveBlobApk, saveCsvApk, saveTextFileApk } from '../../core/apk-share';
 import { sessionDateFor } from './strength-sport-ta-dates.engine';
 import { exerciseWhy } from './strength-sport-exercise-why';
 import { taMethodologyRows, type TaMethodologyMode } from './strength-sport-ta-methodology';
@@ -555,21 +556,18 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
   return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;padding:20px;max-width:1020px;margin:0 auto;color:#111;line-height:1.45} table{border-collapse:collapse;width:100%} table tr:nth-child(even) td{background:#f8fafc} @media print{body{padding:0;max-width:none} header{break-inside:avoid} section.gantt{break-inside:avoid} table{break-inside:auto} tr{break-inside:avoid}}</style></head><body>${headerHtml}${placeholderBanner}${gantt}${extra}${smAttemptsSection}${proSection}${medleySection}${methodologySection}${whySection}${evidenceSection}${summary}<table>${header}${body}</table><script>window.onload=()=> setTimeout(()=> window.print(), 300)</script></body></html>`;
 }
 
-export function downloadStrengthCsv(plan: StrengthSportPlan) {
+/**
+ * Скачивание CSV плана через core/apk-share (native — Documents+Share, web —
+ * <a download>). Честный статус для UI: true если выдача не завершилась
+ * ошибкой; false — при сбое (не бросает).
+ */
+export async function downloadStrengthCsv(plan: StrengthSportPlan): Promise<boolean> {
   try {
-    const csv = buildStrengthCsv(plan);
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `strength_${plan.mode}_${plan.weeks}w.csv`;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      URL.revokeObjectURL(url);
-      a.remove();
-    }, 1000);
-  } catch {}
+    const out = await saveCsvApk(`strength_${plan.mode}_${plan.weeks}w.csv`, buildStrengthCsv(plan));
+    return out !== 'failed';
+  } catch {
+    return false;
+  }
 }
 
 export function buildStrengthXlsxHtml(plan: StrengthSportPlan): string {
@@ -768,40 +766,21 @@ export function buildStrengthXlsxBuffer(plan: StrengthSportPlan): Uint8Array {
   }
 }
 
-export function downloadStrengthXlsx(plan: StrengthSportPlan): 'xlsx' | 'xls' | false {
+export async function downloadStrengthXlsx(plan: StrengthSportPlan): Promise<'xlsx' | 'xls' | false> {
   try {
     const buf = buildStrengthXlsxBuffer(plan);
     const blob = new Blob([buf as any], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `strength_${plan.mode}_${plan.weeks}w.xlsx`;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      URL.revokeObjectURL(url);
-      a.remove();
-    }, 1000);
-    return 'xlsx';
+    const out = await saveBlobApk(`strength_${plan.mode}_${plan.weeks}w.xlsx`, blob);
+    if (out !== 'failed') return 'xlsx';
   } catch {
-    /* буфер не собрался — честный фолбэк на HTML-XLS ниже */
+    /* буфер не собрался или выдача не удалась — честный фолбэк на HTML-XLS ниже */
   }
   try {
     const html = buildStrengthXlsxHtml(plan);
-    const blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `strength_${plan.mode}_${plan.weeks}w.xls`;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      URL.revokeObjectURL(url);
-      a.remove();
-    }, 1000);
-    return 'xls';
+    const out = await saveTextFileApk(`strength_${plan.mode}_${plan.weeks}w.xls`, html, 'application/vnd.ms-excel');
+    return out !== 'failed' ? 'xls' : false;
   } catch {
     return false;
   }
@@ -891,19 +870,17 @@ export function buildStrengthIcs(plan: StrengthSportPlan, startDate?: string): s
   return lines.join('\r\n');
 }
 
-export function downloadStrengthIcs(plan: StrengthSportPlan, startDate?: string) {
+/**
+ * Скачивание .ics плана через core/apk-share (native — Documents+Share, web —
+ * <a download>). Честный статус для UI: true если выдача не завершилась
+ * ошибкой; false — при сбое (не бросает).
+ */
+export async function downloadStrengthIcs(plan: StrengthSportPlan, startDate?: string): Promise<boolean> {
   try {
     const ics = buildStrengthIcs(plan, startDate);
-    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `strength_${plan.mode}_${plan.weeks}w.ics`;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      URL.revokeObjectURL(url);
-      a.remove();
-    }, 1000);
-  } catch {}
+    const out = await saveTextFileApk(`strength_${plan.mode}_${plan.weeks}w.ics`, ics, 'text/calendar;charset=utf-8');
+    return out !== 'failed';
+  } catch {
+    return false;
+  }
 }

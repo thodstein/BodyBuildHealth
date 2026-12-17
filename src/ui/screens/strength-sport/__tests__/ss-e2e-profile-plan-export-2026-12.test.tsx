@@ -255,10 +255,10 @@ describe('SS e2e: шаг 7 «Экспорт» — копирование, печ
       expect(report).toContain('cycle:ss-ta-general-8');
       expect(report).toMatch(/нед/);
 
-      // Дайджест: короткая сводка в clipboard + тост.
+      // Дайджест: короткая сводка в clipboard + тост «Скопировано».
       fireEvent.click(within(exportCard).getByText(/Дайджест/));
-      await waitFor(() => expect(toastText(container)).toContain('Дайджест'));
-      expect(writeText).toHaveBeenCalledTimes(2);
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(toastText(container)).toContain('Скопировано'));
       const digest = String(writeText.mock.calls[1][0]);
       expect(digest.length).toBeGreaterThan(10);
       expect(digest).toContain('weightlifting');

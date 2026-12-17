@@ -109,13 +109,26 @@ describe('P2-6 UI: StrengthPlansLibraryCard', () => {
     const renamed = container.querySelector('[data-ss="library-item"]') as HTMLElement;
     expect(renamed.textContent || '').toContain('Мой план');
 
-    // Пустое имя → «Не сохранено», имя не меняется.
+    // Пустое имя → «Имя не сохранено…», имя не меняется.
     fireEvent.click(within(renamed).getByRole('button', { name: 'Переименовать' }));
     const input2 = screen.getByLabelText('Название плана') as HTMLInputElement;
     fireEvent.change(input2, { target: { value: '   ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить имя' }));
-    expect(container.querySelector('[data-ss="library-status"]')?.textContent).toContain('Не сохранено');
+    expect(container.querySelector('[data-ss="library-status"]')?.textContent).toContain(
+      'Имя не сохранено (пустое или хранилище недоступно)',
+    );
     expect(JSON.parse(store[LIST_KEY]).find((p: any) => p.id === 'plan-b').name).toBe('Мой план');
+  });
+
+  it('удаление при недоступном хранилище → «Не удалось удалить план»', () => {
+    seed();
+    const { container } = render(<StrengthPlansLibraryCard />);
+    openCard();
+    const first = container.querySelector('[data-ss="library-item"]') as HTMLElement;
+    delete store[LIST_KEY];
+    delete store[PLAN_KEY];
+    fireEvent.click(within(first).getByRole('button', { name: 'Удалить' }));
+    expect(container.querySelector('[data-ss="library-status"]')?.textContent).toContain('Не удалось удалить план');
   });
 
   it('удаление текущего плана: список стал 1, честное сообщение', () => {

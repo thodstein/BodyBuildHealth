@@ -479,8 +479,9 @@ describe('StrengthSessionRunner: отчёт цикла', () => {
       expect(text).toContain('оценк');
       expect(text).toContain('данные локальны');
       await waitFor(() => {
-        expect(container.querySelector('[data-ss="copy-msg"]')!.textContent).toContain('скопирован');
+        expect(container.querySelector('[data-ss="copy-msg"]')!.textContent).toContain('Скопировано');
       });
+      expect(container.querySelector('[data-runner-copy-status]')?.getAttribute('data-runner-copy-status')).toBe('ok');
 
       fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
       expect(onClose).toHaveBeenCalledTimes(1);
@@ -493,19 +494,27 @@ describe('StrengthSessionRunner: отчёт цикла', () => {
     }
   });
 
-  it('без clipboard копирование не бросает и сообщает о недоступности', () => {
+  it('без clipboard копирование не бросает и сообщает «Не удалось скопировать»', async () => {
     const origClipboard = (navigator as any).clipboard;
+    const origExec = (document as any).execCommand;
     try {
       Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true, writable: true });
+      (document as any).execCommand = undefined;
       const { container } = render(<StrengthSessionRunner plan={planFixture()} />);
       expect(() => fireEvent.click(screen.getByRole('button', { name: 'Копировать отчёт' }))).not.toThrow();
-      expect(container.querySelector('[data-ss="copy-msg"]')!.textContent).toContain('недоступен');
+      await waitFor(() => {
+        expect(container.querySelector('[data-ss="copy-msg"]')!.textContent).toContain('Не удалось скопировать');
+      });
+      expect(container.querySelector('[data-runner-copy-status]')?.getAttribute('data-runner-copy-status')).toBe(
+        'fail',
+      );
     } finally {
       Object.defineProperty(navigator, 'clipboard', {
         value: origClipboard,
         configurable: true,
         writable: true,
       });
+      (document as any).execCommand = origExec;
     }
   });
 });

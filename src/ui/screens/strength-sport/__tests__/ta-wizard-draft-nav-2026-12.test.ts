@@ -1,0 +1,261 @@
+/**
+ * ta-wizard-draft-nav-2026-12.test.ts — юнит-тесты навигации/черновика мастера ТА-стронг
+ * и чек-листа «Готовность к сборке» (Волна 5, паритет с BB-Auto: bb-auto-nav).
+ */
+import { describe, it, expect } from 'vitest';
+import {
+  SS_WIZARD_DRAFT_KEY,
+  SS_STEPS,
+  resolveSsOpenStep,
+  parseSsWizardDraft,
+  serializeSsWizardDraft,
+  buildSSReadinessChecks,
+} from '../strength-sport-wizard-nav';
+
+describe('SS_STEPS / resolveSsOpenStep', () => {
+  it('ключ черновика и порядок шагов 1–7', () => {
+    expect(SS_WIZARD_DRAFT_KEY).toBe('he_ss_wizard_draft_v1');
+    expect(SS_STEPS).toEqual(['params', 'athlete', 'outside', 'split', 'plan', 'quality', 'export']);
+  });
+
+  it('валидные шаги возвращаются как есть при наличии плана', () => {
+    for (const s of SS_STEPS) expect(resolveSsOpenStep(s, true)).toBe(s);
+  });
+
+  it('без плана шаги plan/quality/export откатываются на split; params/athlete/outside/split остаются', () => {
+    for (const s of ['params', 'athlete', 'outside', 'split'] as const) {
+      expect(resolveSsOpenStep(s, false)).toBe(s);
+    }
+    for (const s of ['plan', 'quality', 'export'] as const) {
+      expect(resolveSsOpenStep(s, false)).toBe('split');
+    }
+  });
+
+  it('мусор/не-строка/неизвестный шаг → params (независимо от hasPlan)', () => {
+    for (const bad of [null, undefined, 0, 42, '', 'nope', 'PLAN', {}, []]) {
+      expect(resolveSsOpenStep(bad, false)).toBe('params');
+      expect(resolveSsOpenStep(bad, true)).toBe('params');
+    }
+  });
+});
+
+describe('parseSsWizardDraft / serializeSsWizardDraft', () => {
+  it('round-trip: step + поля сохраняются, v=1, step/v не утекают в data', () => {
+    const draft = {
+      step: 'quality',
+      mode: 'strongman',
+      goal: 'peaking',
+      weeks: 8,
+      days: 4,
+      weakPoints: ['jerk_drive'],
+      outsideEnabled: true,
+    };
+    const raw = serializeSsWizardDraft(draft as any);
+    const parsedObj = JSON.parse(raw);
+    expect(parsedObj.v).toBe(1);
+    expect(parsedObj.step).toBe('quality');
+
+    const parsed = parseSsWizardDraft(raw);
+    expect(parsed).toBeTruthy();
+    expect(parsed!.step).toBe('quality');
+    expect(parsed!.data).toEqual({
+      mode: 'strongman',
+      goal: 'peaking',
+      weeks: 8,
+      days: 4,
+      weakPoints: ['jerk_drive'],
+      outsideEnabled: true,
+    });
+    expect('v' in parsed!.data).toBe(false);
+    expect('step' in parsed!.data).toBe(false);
+  });
+
+  it('null/пустая строка/битый JSON/не-объект → null', () => {
+    expect(parseSsWizardDraft(null)).toBeNull();
+    expect(parseSsWizardDraft('')).toBeNull();
+    expect(parseSsWizardDraft('   ')).toBeNull();
+    expect(parseSsWizardDraft('{bad')).toBeNull();
+    expect(parseSsWizardDraft('null')).toBeNull();
+    expect(parseSsWizardDraft('42')).toBeNull();
+    expect(parseSsWizardDraft('"строка"')).toBeNull();
+    expect(parseSsWizardDraft('[]')).toBeNull();
+  });
+
+  it('чужой/отсутствующий v → null', () => {
+    expect(parseSsWizardDraft(JSON.stringify({ step: 'split', mode: 'strongman' }))).toBeNull();
+    expect(parseSsWizardDraft(JSON.stringify({ v: 2, step: 'split' }))).toBeNull();
+    expect(parseSsWizardDraft(JSON.stringify({ v: '1', step: 'split' }))).toBeNull();
+    expect(parseSsWizardDraft(JSON.stringify({ v: 99 }))).toBeNull();
+  });
+
+  it('валидный v без step / с чужим step → { data } без step', () => {
+    const noStep = parseSsWizardDraft(JSON.stringify({ v: 1, mode: 'hybrid' }));
+    expect(noStep).toEqual({ data: { mode: 'hybrid' } });
+    const badStep = parseSsWizardDraft(JSON.stringify({ v: 1, step: 'nope', weeks: 6 }));
+    expect(badStep).toEqual({ data: { weeks: 6 } });
+    expect(badStep!.step).toBeUndefined();
+  });
+
+  it('терпимо читает вложенный data-объект', () => {
+    const parsed = parseSsWizardDraft(JSON.stringify({ v: 1, step: 'athlete', data: { goal: 'peaking' }, weeks: 5 }));
+    expect(parsed).toEqual({ step: 'athlete', data: { goal: 'peaking', weeks: 5 } });
+  });
+});
+
+describe('buildSSReadinessChecks — ПМ', () => {
+  const fullWL = { backSquat: 140, frontSquat: 120, deadlift: 180, snatch: 80, cleanJerk: 100, overheadPress: 70 };
+
+  it('пустой workMax (ТА) → warn с placeholder/ПМ и переходом к параметрам', () => {
+    const checks = buildSSReadinessChecks({ mode: 'weightlifting', workMax: {} });
+    const wm = checks.find((c) => c.id === 'workmax')!;
+    expect(wm.status).toBe('warn');
+    expect(wm.text).toContain('placeholder');
+    expect(wm.text).toContain('ПМ не заданы');
+    expect(wm.action).toBe('params');
+    expect(wm.actionLabel).toBe('К ПМ');
+  });
+
+  it('частичный workMax (ТА): frontSquat выводится из backSquat (85%) — не placeholder; warn по реально недостающим', () => {
+    const checks = buildSSReadinessChecks({
+      mode: 'weightlifting',
+      workMax: { snatch: 80, cleanJerk: 100, backSquat: 140 },
+    });
+    const wm = checks.find((c) => c.id === 'workmax')!;
+    expect(wm.status).toBe('warn');
+    expect(wm.text).toContain('частичны');
+    expect(wm.text).toContain('placeholder');
+    expect(wm.text).toContain('deadlift');
+    expect(wm.text).toContain('overheadPress');
+    expect(wm.text).not.toContain('frontSquat');
+    expect(wm.action).toBe('params');
+  });
+
+  it('ТА без явного frontSquat (есть backSquat) → ok без placeholder; скрытые SM-дефолты не дают «частичны»', () => {
+    const wm = buildSSReadinessChecks({
+      mode: 'weightlifting',
+      workMax: {
+        snatch: 80,
+        cleanJerk: 100,
+        backSquat: 140,
+        deadlift: 180,
+        overheadPress: 70,
+        yokeWalk: 200,
+      },
+    }).find((c) => c.id === 'workmax')!;
+    expect(wm.status).toBe('ok');
+    expect(wm.text).toContain('ПМ заданы полностью');
+    expect(wm.text).not.toContain('placeholder');
+
+    const hidden = buildSSReadinessChecks({
+      mode: 'weightlifting',
+      workMax: { yokeWalk: 200, farmersWalk: 140 },
+    }).find((c) => c.id === 'workmax')!;
+    expect(hidden.status).toBe('warn');
+    expect(hidden.text).toContain('ПМ не заданы');
+    expect(hidden.text).not.toContain('частичны');
+  });
+
+  it('полный workMax (ТА) → ok без кнопки', () => {
+    const checks = buildSSReadinessChecks({ mode: 'weightlifting', workMax: fullWL });
+    const wm = checks.find((c) => c.id === 'workmax')!;
+    expect(wm.status).toBe('ok');
+    expect(wm.text).toContain('ПМ заданы');
+    expect(wm.action).toBeUndefined();
+  });
+
+  it('стронг: нужен хотя бы 1 ивент + присед/тяга; пустой/частичный/полный', () => {
+    const empty = buildSSReadinessChecks({ mode: 'strongman', workMax: {} }).find((c) => c.id === 'workmax')!;
+    expect(empty.status).toBe('warn');
+    expect(empty.text).toContain('ПМ не заданы');
+
+    const eventOnly = buildSSReadinessChecks({
+      mode: 'strongman',
+      workMax: { yokeWalk: 200 } as any,
+    }).find((c) => c.id === 'workmax')!;
+    expect(eventOnly.status).toBe('warn');
+    expect(eventOnly.text).toContain('частичны');
+
+    const baseOnly = buildSSReadinessChecks({
+      mode: 'strongman',
+      workMax: { backSquat: 160 } as any,
+    }).find((c) => c.id === 'workmax')!;
+    expect(baseOnly.status).toBe('warn');
+    expect(baseOnly.text).toContain('ивент');
+
+    const full = buildSSReadinessChecks({
+      mode: 'strongman',
+      workMax: { yokeWalk: 200, deadlift: 200 } as any,
+    }).find((c) => c.id === 'workmax')!;
+    expect(full.status).toBe('ok');
+    expect(full.action).toBeUndefined();
+  });
+});
+
+describe('buildSSReadinessChecks — цикл, даты, контест', () => {
+  it('цикл выбран и не заблокирован → ok с названием; без цикла → нейтральный ok', () => {
+    const ok = buildSSReadinessChecks({
+      mode: 'weightlifting',
+      cycleId: 'c1',
+      cycleTitle: 'Общая база',
+    }).find((c) => c.id === 'cycle')!;
+    expect(ok.status).toBe('ok');
+    expect(ok.text).toContain('Общая база');
+
+    const none = buildSSReadinessChecks({ mode: 'weightlifting' }).find((c) => c.id === 'cycle')!;
+    expect(none.status).toBe('ok');
+    expect(none.text).toContain('параметрический');
+  });
+
+  it('заблокированный цикл → warn с «заблокирован»/«подтверждение» и кнопкой к параметрам', () => {
+    const blocked = buildSSReadinessChecks({
+      mode: 'weightlifting',
+      cycleId: 'bg',
+      cycleBlocked: 'Болгарский daily-max — нужно явное согласие (чекбокс)',
+    }).find((c) => c.id === 'cycle')!;
+    expect(blocked.status).toBe('warn');
+    expect(blocked.text).toMatch(/заблокирован/i);
+    expect(blocked.text).toMatch(/подтверждение/i);
+    expect(blocked.action).toBe('params');
+  });
+
+  it('даты: старт позже конкурса → warn «тейпер не построится» + переход к атлету', () => {
+    const bad = buildSSReadinessChecks({
+      mode: 'weightlifting',
+      startDate: '2027-01-10',
+      competitionDate: '2027-01-05',
+    }).find((c) => c.id === 'dates')!;
+    expect(bad.status).toBe('warn');
+    expect(bad.text).toContain('позже даты соревнования');
+    expect(bad.text).toContain('тейпер не построится');
+    expect(bad.action).toBe('athlete');
+    expect(bad.actionLabel).toBe('К атлету');
+  });
+
+  it('даты: валидный порядок → ok с датой; без даты → нейтрально ok', () => {
+    const good = buildSSReadinessChecks({
+      mode: 'weightlifting',
+      startDate: '2027-01-04',
+      competitionDate: '2027-03-01',
+    }).find((c) => c.id === 'dates')!;
+    expect(good.status).toBe('ok');
+    expect(good.text).toContain('2027-03-01');
+    expect(good.text).toContain('учтена');
+
+    const neutral = buildSSReadinessChecks({ mode: 'weightlifting' }).find((c) => c.id === 'dates')!;
+    expect(neutral.status).toBe('ok');
+    expect(neutral.text).toContain('не задана');
+  });
+
+  it('стронг: контест отсутствует → warning (не блок), задан → ok; у ТА пункта контеста нет', () => {
+    const wl = buildSSReadinessChecks({ mode: 'weightlifting' });
+    expect(wl.find((c) => c.id === 'contest')).toBeUndefined();
+
+    const noContest = buildSSReadinessChecks({ mode: 'strongman', hasContest: false }).find((c) => c.id === 'contest')!;
+    expect(noContest.status).toBe('warn');
+    expect(noContest.text).toContain('Контест не задан');
+    expect(noContest.action).toBeUndefined();
+
+    const hasContest = buildSSReadinessChecks({ mode: 'strongman', hasContest: true }).find((c) => c.id === 'contest')!;
+    expect(hasContest.status).toBe('ok');
+  });
+});

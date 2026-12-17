@@ -242,7 +242,9 @@ describe('ТА e2e: год из циклов → блоки в UI и перем�
       expect(chip, `чип блока ${b.id}`).toBeTruthy();
       expect(chip!).toContain(`Тяжёлая атлетика ×${b.weeks}`);
     }
-    expect(within(card).getAllByRole('button', { name: '▶' }).length).toBe(annual!.blocks.length);
+    expect(within(card).getAllByRole('button', { name: /Переместить блок \d+ позже/ }).length).toBe(
+      annual!.blocks.length,
+    );
   }, 30000);
 
   it('перемещение блока года ▶ меняет порядок в localStorage, UI и переживает ремаунт', async () => {
@@ -262,7 +264,7 @@ describe('ТА e2e: год из циклов → блоки в UI и перем�
     if (head.getAttribute('aria-expanded') !== 'true') fireEvent.click(head);
     expect(head.getAttribute('aria-expanded')).toBe('true');
 
-    const rightBtns = within(card).getAllByRole('button', { name: '▶' });
+    const rightBtns = within(card).getAllByRole('button', { name: /Переместить блок \d+ позже/ });
     expect(rightBtns.length).toBe(before!.blocks.length);
     expect((rightBtns[0] as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(rightBtns[0]);

@@ -363,6 +363,10 @@ export const TrainingScreen: React.FC<{
       // VBT/анализ силы, дневник). Только белый список — иначе событие из
       // localStorage-мусора могло открыть любую «вкладку».
       else if (BB_DIAG_DEEP_LINKS.has(String(t))) goTab(t as TrainingTab);
+      // TA/Strong planner: переходы из конструктора ТА/стронга в профильные хабы (белый список).
+      else if (t === 'wl_diagnostics_hub' || t === 'wl_diagnostics') goTab('wl_diagnostics_hub' as TrainingTab);
+      else if (t === 'strongman_diagnostics_hub') goTab('strongman_diagnostics_hub' as TrainingTab);
+      else if (t === 'exercise_lab') goTab('exercise_lab' as TrainingTab);
     };
     window.addEventListener('training-open-tab', h);
     return () => window.removeEventListener('training-open-tab', h);

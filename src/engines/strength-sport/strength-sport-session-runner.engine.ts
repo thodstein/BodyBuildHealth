@@ -499,3 +499,253 @@ export function buildSessionReportText(plan: StrengthSportPlan, log: SSessionSet
   lines.push('Все данные локальны: хранятся только на этом устройстве.');
   return lines.join('\n');
 }
+
+export type SessionAnalyticsBandId = '<70' | '70-80' | '80-90' | '>=90' | 'unknown';
+
+export interface SessionAnalyticsBand {
+  band: SessionAnalyticsBandId;
+  attempts: number;
+  made: number;
+  makePct: number | null;
+}
+
+export interface SessionAnalyticsExercise {
+  exerciseId: string;
+  exerciseName: string;
+  attempts: number;
+  made: number;
+  makePct: number | null;
+}
+
+export interface SessionLogAnalytics {
+  totalSets: number;
+  madeSets: number;
+  missedSets: number;
+  makePct: number | null;
+  byExercise: SessionAnalyticsExercise[];
+  byBand: SessionAnalyticsBand[];
+  recent7dVolumeKg: number;
+  prev7dVolumeKg: number;
+  volumeDeltaPct: number | null;
+  advisories: Array<{ id: string; text: string }>;
+  note: string;
+}
+
+const ANALYTICS_BANDS: SessionAnalyticsBandId[] = ['<70', '70-80', '80-90', '>=90', 'unknown'];
+const ANALYTICS_DAY_MS = 86_400_000;
+const ANALYTICS_NOTE =
+  'make/miss и объём — из вашего локального дневника сессий; эвристики приложения (РКИ в ТА нет), не автоправка веса.';
+
+function makePctOf(made: number, attempts: number): number | null {
+  if (!(attempts > 0)) return null;
+  return Math.round((made / attempts) * 1000) / 10;
+}
+
+/** Запланированный % от ПМ для записи лога: неделя → день → упражнение → workSets[setIndex].pct. */
+function plannedPctForLogEntry(plan: StrengthSportPlan | null | undefined, entry: SSessionSetLog): number | null {
+  if (!plan || !Array.isArray(plan.weeksData)) return null;
+  const weekNo = Number(entry.week);
+  const dayNo = Number(entry.day);
+  const setNo = Number(entry.setIndex);
+  if (!Number.isFinite(weekNo) || !Number.isFinite(dayNo) || !Number.isFinite(setNo)) return null;
+  const week = findWeek(plan, Math.trunc(weekNo));
+  const session = findSession(week, Math.trunc(dayNo));
+  if (!session) return null;
+  const exId = String(entry.exerciseId ?? '');
+  const ex = (session.exercises || []).find((x) => x && String(x.id) === exId);
+  if (!ex) return null;
+  const ws = Array.isArray(ex.workSets) ? ex.workSets[Math.trunc(setNo)] : undefined;
+  const pct = Number(ws?.pct);
+  return Number.isFinite(pct) && pct > 0 ? pct : null;
+}
+
+function bandForPct(pct: number | null): SessionAnalyticsBandId {
+  if (pct == null) return 'unknown';
+  if (pct < 70) return '<70';
+  if (pct < 80) return '70-80';
+  if (pct < 90) return '80-90';
+  return '>=90';
+}
+
+/**
+ * Аналитика журнала сессий: make/miss по упражнениям и %-зонам плана, объём за 7 д
+ * против предыдущих 7 д и эвристические advisory. Только факты локального дневника;
+ * эвристики приложения (РКИ в ТА нет), не автоправка веса и не медицинские нормы.
+ */
+export function sessionLogAnalytics(
+  plan: StrengthSportPlan | null | undefined,
+  log: SSessionSetLog[],
+  opts?: { nowMs?: number },
+): SessionLogAnalytics {
+  const all = Array.isArray(log) ? log.filter((e) => !!e && typeof e === 'object') : [];
+  const planId = plan?.id;
+  const entries = planId ? all.filter((e) => e.planId === planId) : all;
+  const totalSets = entries.length;
+  let madeSets = 0;
+  for (const e of entries) if (e.made === true) madeSets += 1;
+  const missedSets = totalSets - madeSets;
+  const makePct = makePctOf(madeSets, totalSets);
+
+  const exMap = new Map<string, { exerciseName: string; attempts: number; made: number }>();
+  const bandAcc = new Map<SessionAnalyticsBandId, { attempts: number; made: number }>();
+  for (const b of ANALYTICS_BANDS) bandAcc.set(b, { attempts: 0, made: 0 });
+  for (const e of entries) {
+    const exId = String(e.exerciseId ?? '');
+    let row = exMap.get(exId);
+    if (!row) {
+      row = { exerciseName: '', attempts: 0, made: 0 };
+      exMap.set(exId, row);
+    }
+    row.attempts += 1;
+    if (e.made === true) row.made += 1;
+    const name = String(e.exerciseName ?? '').trim();
+    if (name) row.exerciseName = name;
+
+    const band = bandForPct(plannedPctForLogEntry(plan, e));
+    const acc = bandAcc.get(band)!;
+    acc.attempts += 1;
+    if (e.made === true) acc.made += 1;
+  }
+
+  const byExercise: SessionAnalyticsExercise[] = Array.from(exMap.entries()).map(([exerciseId, row]) => ({
+    exerciseId,
+    exerciseName: row.exerciseName || exerciseId,
+    attempts: row.attempts,
+    made: row.made,
+    makePct: makePctOf(row.made, row.attempts),
+  }));
+  byExercise.sort((a, b) => b.attempts - a.attempts || a.exerciseName.localeCompare(b.exerciseName, 'ru'));
+
+  const byBand: SessionAnalyticsBand[] = ANALYTICS_BANDS.map((band) => {
+    const acc = bandAcc.get(band)!;
+    return {
+      band,
+      attempts: acc.attempts,
+      made: acc.made,
+      makePct: makePctOf(acc.made, acc.attempts),
+    };
+  });
+
+  const nowMs = typeof opts?.nowMs === 'number' && Number.isFinite(opts.nowMs) ? opts.nowMs : Date.now();
+  const weekAgoMs = nowMs - 7 * ANALYTICS_DAY_MS;
+  const twoWeeksAgoMs = nowMs - 14 * ANALYTICS_DAY_MS;
+  let recentVol = 0;
+  let prevVol = 0;
+  for (const e of entries) {
+    const ts = Number(e.ts);
+    if (!Number.isFinite(ts)) continue;
+    const vol = Math.max(0, numOrZero(e.actualWeightKg)) * Math.max(0, numOrZero(e.actualReps));
+    if (ts >= weekAgoMs && ts <= nowMs) recentVol += vol;
+    else if (ts >= twoWeeksAgoMs && ts < weekAgoMs) prevVol += vol;
+  }
+  const recent7dVolumeKg = round1(recentVol);
+  const prev7dVolumeKg = round1(prevVol);
+  const volumeDeltaPct =
+    prev7dVolumeKg > 0 ? round1(((recent7dVolumeKg - prev7dVolumeKg) / prev7dVolumeKg) * 100) : null;
+
+  const advisories: Array<{ id: string; text: string }> = [];
+  for (const ex of byExercise) {
+    if (ex.attempts >= 6 && ex.makePct != null && ex.makePct < 70) {
+      advisories.push({
+        id: `backoff_${ex.exerciseId}`,
+        text: `«${ex.exerciseName}»: засчитано ${ex.makePct}% попыток — эвристика приложения (РКИ в ТА нет): рассмотрите разгрузку/снижение интенсивности и обсудите с тренером.`,
+      });
+    }
+  }
+  const topBand = byBand.find((b) => b.band === '>=90');
+  if (topBand && topBand.attempts >= 4 && topBand.makePct != null && topBand.makePct < 60) {
+    advisories.push({
+      id: 'top_band',
+      text: `В зоне ≥90% засчитано ${topBand.makePct}% (${topBand.made}/${topBand.attempts}) — эвристика приложения: проверьте восстановление/свежесть и обсудите с тренером.`,
+    });
+  }
+  if (volumeDeltaPct != null && prev7dVolumeKg > 0 && volumeDeltaPct <= -30) {
+    const drop = round1(Math.abs(volumeDeltaPct));
+    advisories.push({
+      id: 'volume_drop',
+      text: `Объём за 7 д упал на ${drop}% к прошлой неделе — эвристика приложения: запланированная разгрузка или повод обсудить план с тренером.`,
+    });
+  }
+
+  return {
+    totalSets,
+    madeSets,
+    missedSets,
+    makePct,
+    byExercise,
+    byBand,
+    recent7dVolumeKg,
+    prev7dVolumeKg,
+    volumeDeltaPct,
+    advisories,
+    note: ANALYTICS_NOTE,
+  };
+}
+
+/** Текстовая версия аналитики журнала (для копирования/отчёта). */
+export function formatSessionAnalyticsText(
+  plan: StrengthSportPlan | null | undefined,
+  log: SSessionSetLog[],
+  opts?: { nowMs?: number },
+): string {
+  const a = sessionLogAnalytics(plan, log, opts);
+  const pctText = (p: number | null) => (p == null ? '—' : `${p}%`);
+  const lines: string[] = [];
+  lines.push(`Make/miss: сделано ${a.madeSets}/${a.totalSets} (${pctText(a.makePct)})`);
+  if (a.byExercise.length) {
+    lines.push('По упражнениям:');
+    for (const ex of a.byExercise) {
+      lines.push(`${ex.exerciseName}: ${ex.made}/${ex.attempts} (${pctText(ex.makePct)})`);
+    }
+  }
+  const bands = a.byBand.filter((b) => b.attempts > 0);
+  if (bands.length) {
+    lines.push('По зонам %:');
+    for (const b of bands) {
+      lines.push(`Зона ${b.band}: ${b.made}/${b.attempts} (${pctText(b.makePct)})`);
+    }
+  }
+  if (a.recent7dVolumeKg === 0 && a.prev7dVolumeKg === 0) {
+    lines.push('Объём 7 д: нет данных');
+  } else if (a.volumeDeltaPct == null) {
+    lines.push(`Объём 7 д: ${a.recent7dVolumeKg} кг (Δ нет данных к прошлой неделе)`);
+  } else {
+    const sign = a.volumeDeltaPct > 0 ? '+' : '';
+    lines.push(`Объём 7 д: ${a.recent7dVolumeKg} кг (Δ ${sign}${a.volumeDeltaPct}% к прошлой неделе)`);
+  }
+  for (const adv of a.advisories) lines.push(`! ${adv.text}`);
+  lines.push(a.note);
+  return lines.join('\n');
+}
+
+/**
+ * Убирает последнюю по ts запись журнала (при равных ts — последнюю в массиве),
+ * при необходимости только среди записей фильтра planId/week/day.
+ * Входной массив не мутируется; если подходящих записей нет — removed=null.
+ */
+export function popLastSessionSetLog(
+  log: SSessionSetLog[],
+  filter?: { planId?: string; week?: number; day?: number },
+): { log: SSessionSetLog[]; removed: SSessionSetLog | null } {
+  const arr = Array.isArray(log) ? log : [];
+  let bestIdx = -1;
+  let bestTs = -Infinity;
+  for (let i = 0; i < arr.length; i++) {
+    const e = arr[i];
+    if (!e || typeof e !== 'object') continue;
+    if (filter) {
+      if (filter.planId !== undefined && e.planId !== filter.planId) continue;
+      if (filter.week !== undefined && Number(e.week) !== Number(filter.week)) continue;
+      if (filter.day !== undefined && Number(e.day) !== Number(filter.day)) continue;
+    }
+    const ts = Number(e.ts);
+    const safeTs = Number.isFinite(ts) ? ts : -Infinity;
+    if (bestIdx === -1 || safeTs >= bestTs) {
+      bestIdx = i;
+      bestTs = safeTs;
+    }
+  }
+  if (bestIdx === -1) return { log: [...arr], removed: null };
+  const removed = arr[bestIdx];
+  return { log: [...arr.slice(0, bestIdx), ...arr.slice(bestIdx + 1)], removed };
+}

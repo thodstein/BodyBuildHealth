@@ -177,7 +177,9 @@ describe('P0-3: демо-ПМ — баннер и подтверждение п�
     expect(openSpy).toHaveBeenCalledTimes(1);
     fireEvent.click(coachBtn);
     expect(openSpy).toHaveBeenCalledTimes(2);
-    expect(second.container.querySelector('[data-ss="msg"]')?.textContent || '').toContain('Пакет тренеру');
+    await waitFor(() =>
+      expect(second.container.querySelector('[data-ss="msg"]')?.textContent || '').toContain('Пакет тренеру'),
+    );
     second.unmount();
   }, 30000);
 
@@ -262,8 +264,14 @@ describe('P0-4: весогонка в UI конструктора', () => {
 
     // Значение восстанавливается из снимка плана после ремаунта
     unmount();
-    render(<StrengthSportConstructor />);
-    fireEvent.click(screen.getByText(/Далее → 2 Атлет/));
+    const second = render(<StrengthSportConstructor />);
+    // Волна 5: шаг переживает remount (черновик → «5 План»), открываем «2 Атлет» пилюлей.
+    await waitFor(() => {
+      const b = stepBtn(second.container, 'athlete');
+      expect(b).toBeTruthy();
+      expect(b!.disabled).toBe(false);
+    });
+    fireEvent.click(stepBtn(second.container, 'athlete')!);
     const restored = (await screen.findByLabelText('Весогонка: целевая потеря, кг')) as HTMLInputElement;
     expect(restored.value).toBe('4');
   }, 30000);

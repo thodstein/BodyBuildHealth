@@ -151,12 +151,22 @@ export const StrengthPelvicFloorCard: React.FC = () => {
               })}
             </div>
             {savedMsg && (
-              <div data-pelvic-saved style={{ fontSize: 11, color: TEXT_3, marginTop: 4 }}>
+              <div
+                data-pelvic-saved
+                role="status"
+                aria-live="polite"
+                style={{ fontSize: 11, color: TEXT_3, marginTop: 4 }}
+              >
                 Запись сохранена локально.
               </div>
             )}
             {saveError && (
-              <div data-pelvic-save-error style={{ fontSize: 11, color: '#FF9F0A', marginTop: 4 }}>
+              <div
+                data-pelvic-save-error
+                role="status"
+                aria-live="polite"
+                style={{ fontSize: 11, color: '#FF9F0A', marginTop: 4 }}
+              >
                 ⚠ Не сохранено локально (квота)
               </div>
             )}

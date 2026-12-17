@@ -14,6 +14,7 @@ import {
 } from '../../../engines/strength-sport/strength-sport-exercise-instructions.engine';
 import { evidenceTagText } from '../../../engines/strength-sport/strength-sport-evidence';
 import { SectionCard, Badge, InfoBanner, TEXT_3, CHIP, CHIP_ACTIVE, BTN_SMALL } from './StrengthUI';
+import { copyText } from './clipboard';
 
 export interface StrengthTechniqueCardProps {
   plan?: StrengthSportPlan | null;
@@ -79,24 +80,19 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
   const fixed = resolveFixedInstruction(exerciseId, exerciseName);
   const items = React.useMemo(() => collectPlanExercises(plan), [plan]);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
-  const [copied, setCopied] = React.useState(false);
+  const [copyStatus, setCopyStatus] = React.useState<'ok' | 'fail' | null>(null);
 
   const activeItem = items.find((it) => it.id === selectedId) || items[0] || null;
   const instr = fixed || (activeItem ? resolvePlanInstruction(activeItem) : getExerciseInstructions('snatch'));
 
   React.useEffect(() => {
-    setCopied(false);
+    setCopyStatus(null);
   }, [instr?.exerciseId]);
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     if (!instr) return;
-    try {
-      const p = navigator.clipboard?.writeText(formatExerciseInstruction(instr));
-      if (p && typeof p.catch === 'function') p.catch(() => {});
-      setCopied(true);
-    } catch {
-      /* no-op */
-    }
+    const ok = await copyText(formatExerciseInstruction(instr));
+    setCopyStatus(ok ? 'ok' : 'fail');
   };
 
   const summary = instr?.name || 'Выберите упражнение плана';
@@ -197,14 +193,24 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
               Источник: {instr.sourceNote} · {evidenceTagText(instr.evidence)}
             </div>
 
-            <div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <button
                 type="button"
-                onClick={handleCopy}
+                onClick={() => void handleCopy()}
                 style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
               >
-                {copied ? 'Скопировано' : 'Копировать технику'}
+                {copyStatus === 'ok' ? 'Скопировано' : 'Копировать технику'}
               </button>
+              {copyStatus && (
+                <span
+                  data-copy-status={copyStatus}
+                  role="status"
+                  aria-live="polite"
+                  style={{ fontSize: 11, color: copyStatus === 'ok' ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
+                >
+                  {copyStatus === 'ok' ? 'Скопировано' : 'Не удалось скопировать'}
+                </span>
+              )}
             </div>
           </div>
         )}

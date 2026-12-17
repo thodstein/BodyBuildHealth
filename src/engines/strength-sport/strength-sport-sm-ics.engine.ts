@@ -7,13 +7,10 @@
  */
 
 import type { SMSpecBlock } from './strength-sport-sm-spec-block.engine';
+import { saveTextFileApk } from '../../core/apk-share';
 
 function escIcs(s: string): string {
-  return String(s)
-    .replace(/\\/g, '\\\\')
-    .replace(/;/g, '\\;')
-    .replace(/,/g, '\\,')
-    .replace(/\r?\n/g, '\\n');
+  return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 }
 
 function toDateStr(d: Date): string {
@@ -52,19 +49,26 @@ export function buildSMIcs(spec: SMSpecBlock | null | undefined, opts: SMIcsOpts
       .join(', ');
     const summary = escIcs(`${title}: нед ${w.week} — ${sets || 'техника'}`);
     const desc = escIcs(`${w.note}\nФазы: ${spec.weakPoints.join(', ') || '—'}`);
-    return ['BEGIN:VEVENT', `UID:sm-spec-w${w.week}-${stamp}@bodybuildhealth`, `DTSTAMP:${stamp}T000000`, `DTSTART;VALUE=DATE:${dt}`, `SUMMARY:${summary}`, `DESCRIPTION:${desc}`, 'END:VEVENT'].join('\r\n');
+    return [
+      'BEGIN:VEVENT',
+      `UID:sm-spec-w${w.week}-${stamp}@bodybuildhealth`,
+      `DTSTAMP:${stamp}T000000`,
+      `DTSTART;VALUE=DATE:${dt}`,
+      `SUMMARY:${summary}`,
+      `DESCRIPTION:${desc}`,
+      'END:VEVENT',
+    ].join('\r\n');
   });
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//BodyBuildHealth//SM Spec//RU', ...events, 'END:VCALENDAR'].join('\r\n');
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//BodyBuildHealth//SM Spec//RU', ...events, 'END:VCALENDAR'].join(
+    '\r\n',
+  );
 }
 
-export function downloadSMIcs(ics: string, filename = 'sm-spec-block.ics'): void {
+export async function downloadSMIcs(ics: string, filename = 'sm-spec-block.ics'): Promise<boolean> {
   try {
-    const blob = new Blob([ics], { type: 'text/calendar' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-  } catch { /* noop */ }
+    const out = await saveTextFileApk(filename, ics, 'text/calendar;charset=utf-8');
+    return out !== 'failed';
+  } catch {
+    return false;
+  }
 }

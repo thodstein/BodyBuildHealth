@@ -12,6 +12,7 @@ import {
 } from '../../../engines/strength-sport/strength-sport-cue-library.engine';
 import { evidenceTagText } from '../../../engines/strength-sport/strength-sport-evidence';
 import { SectionCard, Badge, InfoBanner, Highlight, TEXT_3, CHIP, CHIP_ACTIVE, BTN_SMALL } from './StrengthUI';
+import { copyText } from './clipboard';
 
 const LIFTS: Array<{ id: CueLift | 'all'; label: string }> = [
   { id: 'all', label: 'Все' },
@@ -26,7 +27,12 @@ const LIFTS: Array<{ id: CueLift | 'all'; label: string }> = [
 export const StrengthCueLibraryCard: React.FC = () => {
   const [lift, setLift] = React.useState<CueLift | 'all'>('all');
   const [query, setQuery] = React.useState('');
-  const [copied, setCopied] = React.useState<string | null>(null);
+  const [copyStatus, setCopyStatus] = React.useState<{ id: string; ok: boolean } | null>(null);
+
+  const handleCopy = async (id: string, text: string) => {
+    const ok = await copyText(text);
+    setCopyStatus({ id, ok });
+  };
 
   const q = query.trim();
   const list = (q.length >= 2 ? searchCues(q) : CUE_LIBRARY).filter((e) => lift === 'all' || e.lifts.includes(lift));
@@ -112,19 +118,21 @@ export const StrengthCueLibraryCard: React.FC = () => {
               <Badge>{e.lifts.join(' / ')}</Badge>
               <button
                 type="button"
-                onClick={() => {
-                  try {
-                    const p = navigator.clipboard?.writeText(cuesAsText(e));
-                    if (p && typeof p.catch === 'function') p.catch(() => {});
-                    setCopied(e.id);
-                  } catch {
-                    /* no-op */
-                  }
-                }}
+                onClick={() => void handleCopy(e.id, cuesAsText(e))}
                 style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)', color: '#fff', minHeight: 44 }}
               >
-                {copied === e.id ? 'Скопировано' : 'Копировать cue'}
+                {copyStatus?.id === e.id && copyStatus.ok ? 'Скопировано' : 'Копировать cue'}
               </button>
+              {copyStatus?.id === e.id && (
+                <span
+                  data-copy-status={copyStatus.ok ? 'ok' : 'fail'}
+                  role="status"
+                  aria-live="polite"
+                  style={{ fontSize: 11, color: copyStatus.ok ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
+                >
+                  {copyStatus.ok ? 'Скопировано' : 'Не удалось скопировать'}
+                </span>
+              )}
             </div>
           </div>
         ))}

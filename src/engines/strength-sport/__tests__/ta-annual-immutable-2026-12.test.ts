@@ -7,7 +7,13 @@ import { describe, expect, it } from 'vitest';
 import { moveAnnualBlock, removeAnnualBlock, updateAnnualBlockWeeks, type AnnualSS } from '../strength-sport-annual';
 
 function makeAnnual(): AnnualSS {
-  const plan = (id: string) => ({ id, weeks: 4, mode: 'weightlifting', weeksData: [] }) as any;
+  const plan = (id: string) =>
+    ({
+      id,
+      weeks: 4,
+      mode: 'weightlifting',
+      weeksData: Array.from({ length: 16 }, (_, i) => ({ week: i + 1 })),
+    }) as any;
   return {
     id: 'ann_test',
     totalWeeks: 12,
@@ -81,13 +87,113 @@ describe('год ТА: операции с блоками иммутабельн
     }
   });
 
-  it('updateAnnualBlockWeeks: NaN/0/17 → null (не порождает NaN в startWeek/totalWeeks)', () => {
+  it('updateAnnualBlockWeeks: NaN/0/1/17 → null (минимум 2 нед, не порождает NaN в startWeek/totalWeeks)', () => {
     const annual = makeAnnual();
     expect(updateAnnualBlockWeeks(annual, 'b', NaN)).toBeNull();
     expect(updateAnnualBlockWeeks(annual, 'b', 0)).toBeNull();
+    expect(updateAnnualBlockWeeks(annual, 'b', 1)).toBeNull();
     expect(updateAnnualBlockWeeks(annual, 'b', 17)).toBeNull();
     expect(annual.blocks.map((b) => b.weeks)).toEqual([4, 4, 4]);
     expect(annual.blocks.map((b) => b.startWeek)).toEqual([1, 5, 9]);
+  });
+
+  it('updateAnnualBlockWeeks: блок с plan синхронизирует plan.weeks/weeksData/inputSnapshot и не мутирует вход', () => {
+    const mkPlan = (id: string, weeks: number) =>
+      ({
+        id,
+        mode: 'weightlifting',
+        weeks,
+        weeksData: Array.from({ length: weeks }, (_, i) => ({ week: i + 1, phase: 'accumulation', sessions: [] })),
+        inputSnapshot: { weeks },
+      }) as any;
+    const annual = {
+      id: 'ann_plan_sync',
+      totalWeeks: 12,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      blocks: [
+        {
+          id: 'b1',
+          startWeek: 1,
+          weeks: 6,
+          mode: 'weightlifting',
+          status: 'built',
+          plan: mkPlan('p1', 6),
+        },
+        {
+          id: 'b2',
+          startWeek: 7,
+          weeks: 6,
+          mode: 'strongman',
+          status: 'built',
+          plan: mkPlan('p2', 6),
+        },
+      ],
+    } as AnnualSS;
+    const before = snap(annual);
+
+    // 6 → 4: обрезка недель плана, сдвиг второго блока
+    const shrunk = updateAnnualBlockWeeks(annual, 'b1', 4);
+    expect(shrunk).not.toBeNull();
+    const b1 = shrunk!.blocks[0];
+    expect(b1.weeks).toBe(4);
+    expect(b1.plan!.weeks).toBe(4);
+    expect(b1.plan!.weeksData).toHaveLength(4);
+    expect(b1.plan!.weeksData.map((w: any) => w.week)).toEqual([1, 2, 3, 4]);
+    expect((b1.plan!.inputSnapshot as any).weeks).toBe(4);
+    expect(b1.plan).not.toBe(annual.blocks[0].plan);
+    expect(shrunk!.blocks[1].startWeek).toBe(5);
+    expect(shrunk!.totalWeeks).toBe(10);
+    // исходный год и его планы не тронуты
+    expect(snap(annual)).toEqual(before);
+    expect(annual.blocks[0].plan!.weeks).toBe(6);
+    expect(annual.blocks[0].plan!.weeksData).toHaveLength(6);
+    expect((annual.blocks[0].plan!.inputSnapshot as any).weeks).toBe(6);
+
+    // 6 → 8: нельзя выдумывать недели без пересборки плана
+    expect(updateAnnualBlockWeeks(annual, 'b1', 8)).toBeNull();
+    expect(snap(annual)).toEqual(before);
+
+    // Легаси-блок: weeks=8, а в плане только 6 недель (старый update не синкал plan).
+    // При уменьшении подрезаем к длине weeksData, чтобы блок можно было привести в согласие.
+    const legacy = {
+      ...annual,
+      totalWeeks: 14,
+      blocks: [
+        { id: 'b1', startWeek: 1, weeks: 8, mode: 'weightlifting', status: 'built', plan: mkPlan('p1', 6) },
+        { id: 'b2', startWeek: 9, weeks: 6, mode: 'strongman', status: 'built', plan: mkPlan('p2', 6) },
+      ],
+    } as AnnualSS;
+    const legacyBefore = snap(legacy);
+    const fixed = updateAnnualBlockWeeks(legacy, 'b1', 7);
+    expect(fixed).not.toBeNull();
+    expect(fixed!.blocks[0].weeks).toBe(6);
+    expect(fixed!.blocks[0].plan!.weeks).toBe(6);
+    expect(fixed!.blocks[0].plan!.weeksData).toHaveLength(6);
+    expect((fixed!.blocks[0].plan!.inputSnapshot as any).weeks).toBe(6);
+    expect(fixed!.blocks[1].startWeek).toBe(7);
+    expect(fixed!.totalWeeks).toBe(12);
+    expect(snap(legacy)).toEqual(legacyBefore);
+  });
+
+  it('updateAnnualBlockWeeks без plan: 2 нед — ok, 1 нед — null', () => {
+    const annual = {
+      id: 'ann_no_plan',
+      totalWeeks: 6,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      blocks: [
+        { id: 'b1', startWeek: 1, weeks: 4, mode: 'weightlifting', status: 'planned' },
+        { id: 'b2', startWeek: 5, weeks: 2, mode: 'weightlifting', status: 'planned' },
+      ],
+    } as AnnualSS;
+    const before = snap(annual);
+    const ok = updateAnnualBlockWeeks(annual, 'b1', 2);
+    expect(ok).not.toBeNull();
+    expect(ok!.blocks.map((b) => b.weeks)).toEqual([2, 2]);
+    expect(ok!.blocks.map((b) => b.startWeek)).toEqual([1, 3]);
+    expect(ok!.totalWeeks).toBe(4);
+    expect(snap(annual)).toEqual(before);
+    expect(updateAnnualBlockWeeks(annual, 'b1', 1)).toBeNull();
+    expect(updateAnnualBlockWeeks(annual, 'b1', 17)).toBeNull();
   });
 
   it('removeAnnualBlock: пересчитывает startWeek у оставшихся без мутации входного года', () => {

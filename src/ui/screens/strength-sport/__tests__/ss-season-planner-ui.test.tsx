@@ -9,9 +9,15 @@ import React from 'react';
 import { StrengthSportConstructor } from '../StrengthSportConstructor';
 import { loadAnnualSS } from '../../../../engines/strength-sport/strength-sport-annual';
 import { loadStrengthSportPlan } from '../../../../engines/strength-sport/strength-sport-storage';
-import { loadSeasonPlan, recommendSeasonPlan, saveSeasonPlan } from '../../../../engines/strength-sport/strength-sport-season-planner.engine';
+import {
+  loadSeasonPlan,
+  recommendSeasonPlan,
+  saveSeasonPlan,
+} from '../../../../engines/strength-sport/strength-sport-season-planner.engine';
 
-beforeEach(() => { localStorage.clear(); });
+beforeEach(() => {
+  localStorage.clear();
+});
 
 async function buildPlanAndGoExport(container: HTMLElement) {
   fireEvent.click(screen.getByText(/Далее → 2 Атлет/));
@@ -40,12 +46,15 @@ describe('PRO-планировщик сезона: UI', () => {
     expect(screen.getByLabelText('Пресет сезона')).toBeTruthy();
     fireEvent.click(screen.getByText('🧭 Рассчитать сезон'));
 
-    await waitFor(() => {
-      const blocks = container.querySelectorAll('[data-ss="season-block"]');
-      expect(blocks.length).toBeGreaterThanOrEqual(3);
-    }, { timeout: 5000 });
+    await waitFor(
+      () => {
+        const blocks = container.querySelectorAll('[data-ss="season-block"]');
+        expect(blocks.length).toBeGreaterThanOrEqual(3);
+      },
+      { timeout: 5000 },
+    );
     // Пилюли блоков показывают «фаза·Nн» с неделями
-    const chips = Array.from(container.querySelectorAll('[data-ss="season-block"]')).map(el => el.textContent || '');
+    const chips = Array.from(container.querySelectorAll('[data-ss="season-block"]')).map((el) => el.textContent || '');
     for (const c of chips) expect(c, c).toMatch(/^(GPP|База|Наращ\.|Пик|Тейп\.|Перех\.)·\d+н$/);
     expect(container.textContent).toMatch(/Нед 1–/);
   });
@@ -75,7 +84,9 @@ describe('PRO-планировщик сезона: UI', () => {
     await openSeasonCard(container);
 
     fireEvent.click(screen.getByText('🧭 Рассчитать сезон'));
-    await waitFor(() => expect(container.querySelectorAll('[data-ss="season-block"]').length).toBeGreaterThanOrEqual(3));
+    await waitFor(() =>
+      expect(container.querySelectorAll('[data-ss="season-block"]').length).toBeGreaterThanOrEqual(3),
+    );
 
     // Открываем селект пресета и выбираем «Один пик к старту»
     fireEvent.click(screen.getByLabelText('Пресет сезона'));
@@ -90,7 +101,9 @@ describe('PRO-планировщик сезона: UI', () => {
     await buildPlanAndGoExport(container);
     await openSeasonCard(container);
     fireEvent.click(screen.getByText('🧭 Рассчитать сезон'));
-    await waitFor(() => expect(container.querySelectorAll('[data-ss="season-block"]').length).toBeGreaterThanOrEqual(3));
+    await waitFor(() =>
+      expect(container.querySelectorAll('[data-ss="season-block"]').length).toBeGreaterThanOrEqual(3),
+    );
 
     const blocks = container.querySelectorAll('[data-ss="season-block"]').length;
     const cells = container.querySelectorAll('[data-ss="season-week"]');
@@ -103,8 +116,8 @@ describe('PRO-планировщик сезона: UI', () => {
     // Ремаунт: сезон восстановлен из персиста без «Рассчитать»
     unmount();
     const { container: c2 } = render(<StrengthSportConstructor />);
-    await buildPlanAndGoExport(c2);
-    await waitFor(() => expect(c2.textContent).toMatch(/Профессиональный сезон ТА\/стронг/));
+    // Волна 5: шаг переживает remount (черновик → «Экспорт»), план гидратируется из хранилища.
+    await waitFor(() => expect(c2.textContent).toMatch(/Профессиональный сезон ТА\/стронг/), { timeout: 5000 });
     expect(c2.textContent).toMatch(/блоков/);
     fireEvent.click(screen.getByText(/Профессиональный сезон ТА\/стронг/));
     await waitFor(() => expect(c2.querySelectorAll('[data-ss="season-block"]').length).toBe(blocks));
@@ -117,7 +130,9 @@ describe('PRO-планировщик сезона: UI', () => {
     await buildPlanAndGoExport(container);
     await openSeasonCard(container);
     fireEvent.click(screen.getByText('🧭 Рассчитать сезон'));
-    await waitFor(() => expect(container.querySelectorAll('[data-ss="season-block"]').length).toBeGreaterThanOrEqual(3));
+    await waitFor(() =>
+      expect(container.querySelectorAll('[data-ss="season-block"]').length).toBeGreaterThanOrEqual(3),
+    );
 
     fireEvent.click(container.querySelector('[data-ss="season-copy"]') as HTMLElement);
     await waitFor(() => expect(container.textContent).toMatch(/Сводка сезона скопирована/));
@@ -132,7 +147,9 @@ describe('PRO-планировщик сезона: UI', () => {
     await buildPlanAndGoExport(container);
     await openSeasonCard(container);
     fireEvent.click(screen.getByText('🧭 Рассчитать сезон'));
-    await waitFor(() => expect(container.querySelectorAll('[data-ss="season-block"]').length).toBeGreaterThanOrEqual(3));
+    await waitFor(() =>
+      expect(container.querySelectorAll('[data-ss="season-block"]').length).toBeGreaterThanOrEqual(3),
+    );
     expect(loadSeasonPlan()).toBeTruthy();
 
     fireEvent.click(container.querySelector('[data-ss="season-clear"]') as HTMLElement);
@@ -147,7 +164,9 @@ describe('PRO-планировщик сезона: UI', () => {
     await buildPlanAndGoExport(container);
     await openSeasonCard(container);
     fireEvent.click(screen.getByText('🧭 Рассчитать сезон'));
-    await waitFor(() => expect(container.querySelectorAll('[data-ss="season-block"]').length).toBeGreaterThanOrEqual(3));
+    await waitFor(() =>
+      expect(container.querySelectorAll('[data-ss="season-block"]').length).toBeGreaterThanOrEqual(3),
+    );
 
     fireEvent.click(container.querySelector('[data-ss="season-ics"]') as HTMLElement);
     await waitFor(() => expect(container.textContent).toMatch(/Календарь сезона выгружен/));
@@ -175,7 +194,13 @@ describe('PRO-планировщик сезона: UI', () => {
   });
 
   it('stale-детект: сезон из стора с чужой сигнатурой → плашка, пересчёт убирает', async () => {
-    const seed = recommendSeasonPlan({ mode: 'weightlifting', level: 'intermediate', daysPerWeek: 5, weeks: 12, goal: 'strength' } as any);
+    const seed = recommendSeasonPlan({
+      mode: 'weightlifting',
+      level: 'intermediate',
+      daysPerWeek: 5,
+      weeks: 12,
+      goal: 'strength',
+    } as any);
     saveSeasonPlan({ ...seed, inputSig: 'stale-signature' });
 
     const { container } = render(<StrengthSportConstructor />);

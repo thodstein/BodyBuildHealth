@@ -115,30 +115,27 @@ function testFile(name: string, text: string, type = 'application/json') {
 
 describe('P1-10: Telegram-шаринг в экспортной карточке', () => {
   it(
-    'кнопка «Поделиться в Telegram» открывает share-URL и показывает тост',
+    'кнопка «Поделиться в Telegram» отдаёт share-URL через copyOrShareText, без window.open',
     async () => {
       const plan = makePlan('weightlifting');
       localStorage.setItem(PLAN_KEY, JSON.stringify(plan));
-      const openSpy = vi.fn().mockReturnValue({
-        document: { write: vi.fn(), close: vi.fn() },
-        print: vi.fn(),
-        focus: vi.fn(),
-      });
+      const openSpy = vi.fn();
       window.open = openSpy as any;
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 
       const { container } = render(<StrengthSportConstructor />);
       await openExport(container);
 
       const btn = await screen.findByRole('button', { name: /Поделиться в Telegram/ });
       fireEvent.click(btn);
-      await waitFor(() => expect(toastText(container)).toContain('Telegram'));
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
 
-      expect(openSpy).toHaveBeenCalledTimes(1);
-      const url = String(openSpy.mock.calls[0][0]);
+      const url = String(writeText.mock.calls[0][0]);
       expect(url).toMatch(/^https:\/\/t\.me\/share\/url\?/);
       expect(url).toContain('strength-');
-      expect(openSpy.mock.calls[0][1]).toBe('_blank');
-      expect(openSpy.mock.calls[0][2]).toBe('noopener,noreferrer');
+      await waitFor(() => expect(toastText(container)).toContain('Ссылка скопирована'));
+      expect(openSpy).not.toHaveBeenCalled();
     },
     TEST_TIMEOUT,
   );
@@ -279,7 +276,8 @@ describe('P1-6: женский режим «По самочувствию» + к
       // Ремаунт: режим и % восстанавливаются из inputSnapshot (эффект гидратации).
       view.unmount();
       const second = render(<StrengthSportConstructor />);
-      fireEvent.click(screen.getByText(/Далее → 2 Атлет/));
+      // Волна 5: шаг тоже переживает remount (черновик → «5 План»), открываем «2 Атлет» пилюлей.
+      await openStep(second.container, 'athlete');
       await waitFor(
         () => {
           const sym = screen.queryByLabelText('Снижение по самочувствию');
@@ -350,16 +348,16 @@ describe('P1-3: мультистарт 2–3 стартов', () => {
       await waitFor(() => expect(toastText(container)).toContain('Укажите дату 2-го старта'));
       expect(localStorage.getItem(ANNUAL_KEY)).toBeNull();
 
-      // 2 старта: 2027-01-15 (из competitionDate) + 2027-02-15.
-      fireEvent.change(input2, { target: { value: '2027-02-15' } });
-      expect(input2.value).toBe('2027-02-15');
+      // 2 старта: 2027-01-15 (из competitionDate) + 2027-03-20.
+      fireEvent.change(input2, { target: { value: '2027-03-20' } });
+      expect(input2.value).toBe('2027-03-20');
       fireEvent.click(buildBtn);
       await waitFor(() => expect(localStorage.getItem(ANNUAL_KEY)).toBeTruthy(), { timeout: 15000 });
 
       let ann = JSON.parse(localStorage.getItem(ANNUAL_KEY)!);
       let built = ann.blocks.filter((b: any) => b.status === 'built');
       expect(built.length).toBe(2);
-      expect(built.map((b: any) => b.competitionDate)).toEqual(['2027-01-15', '2027-02-15']);
+      expect(built.map((b: any) => b.competitionDate)).toEqual(['2027-01-15', '2027-03-20']);
       expect(built.every((b: any) => b.plan?.mode === 'weightlifting')).toBe(true);
       expect(ann.blocks.every((b: any) => b.mode === 'weightlifting')).toBe(true);
       expect(ann.blocks.some((b: any) => b.mode === 'strongman')).toBe(false);
@@ -392,9 +390,9 @@ describe('P1-3: мультистарт 2–3 стартов', () => {
       }
       expect(built[0].plan.inputSnapshot.startDate).not.toBe(built[1].plan.inputSnapshot.startDate);
 
-      // 3 старта: + 2027-03-20.
-      fireEvent.change(input3, { target: { value: '2027-03-20' } });
-      expect(input3.value).toBe('2027-03-20');
+      // 3 старта: + 2027-05-30.
+      fireEvent.change(input3, { target: { value: '2027-05-30' } });
+      expect(input3.value).toBe('2027-05-30');
       fireEvent.click(buildBtn);
       await waitFor(
         () => {
@@ -407,10 +405,32 @@ describe('P1-3: мультистарт 2–3 стартов', () => {
 
       ann = JSON.parse(localStorage.getItem(ANNUAL_KEY)!);
       built = ann.blocks.filter((b: any) => b.status === 'built');
-      expect(built.map((b: any) => b.competitionDate)).toEqual(['2027-01-15', '2027-02-15', '2027-03-20']);
+      expect(built.map((b: any) => b.competitionDate)).toEqual(['2027-01-15', '2027-03-20', '2027-05-30']);
       expect(ann.blocks.every((b: any) => b.mode === 'weightlifting')).toBe(true);
       expect(ann.blocks.some((b: any) => b.mode === 'strongman')).toBe(false);
       expect(ann.totalWeeks).toBeGreaterThan(0);
+    },
+    TEST_TIMEOUT,
+  );
+
+  it(
+    'слишком близкие даты стартов → ошибка, annual не пишется',
+    async () => {
+      const plan = makePlan('weightlifting');
+      plan.inputSnapshot = { ...(plan.inputSnapshot || {}), competitionDate: '2027-01-15' };
+      localStorage.setItem(PLAN_KEY, JSON.stringify(plan));
+      localStorage.removeItem(ANNUAL_KEY);
+
+      const { container } = render(<StrengthSportConstructor />);
+      await openExport(container);
+
+      const block = container.querySelector('[data-ss="multi-meet"]') as HTMLElement;
+      const input2 = within(block).getByLabelText('Дата 2-го старта') as HTMLInputElement;
+      fireEvent.change(input2, { target: { value: '2027-02-15' } });
+      fireEvent.click(within(block).getByRole('button', { name: /Собрать сезон из 2–3 стартов/ }) as HTMLButtonElement);
+      await waitFor(() => expect(toastText(container)).toContain('Даты стартов пересекаются'));
+      expect(toastText(container)).toContain('минимум 56 дн');
+      expect(localStorage.getItem(ANNUAL_KEY)).toBeNull();
     },
     TEST_TIMEOUT,
   );
@@ -452,7 +472,7 @@ describe('P1-9: экспорт JSON, импорт JSON/CSV, «Пакет тре�
       expect(downloads.length).toBe(1);
       expect(downloads[0].download).toBe(`strength-plan-${plan.id}.json`);
       expect(downloads[0].href).toBe('blob:json');
-      expect(revokeObjectURL).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledTimes(1), { timeout: 2500 });
 
       fireEvent.click(screen.getByText(/Пакет тренеру/));
       await waitFor(() => expect(toastText(container)).toContain('Пакет тренеру'));

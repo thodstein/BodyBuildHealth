@@ -4,7 +4,7 @@
  * без селектора, generic-пометка, копирование текста, без <select>/checkbox.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 import { StrengthTechniqueCard } from '../StrengthTechniqueCard';
 import { buildStrengthSportPlan } from '../../../../engines/strength-sport/strength-sport-builder.engine';
@@ -133,7 +133,7 @@ describe('карточка техники упражнения ТА/стронг
     expect(text).toContain(instr.steps[0]);
   });
 
-  it('без <select>/checkbox; копирование передаёт текст инструкции и не падает', () => {
+  it('без <select>/checkbox; копирование передаёт текст инструкции и не падает', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 
@@ -145,12 +145,13 @@ describe('карточка техники упражнения ТА/стронг
     const copyBtn = screen.getByRole('button', { name: 'Копировать технику' });
     expect(copyBtn.style.minHeight).toBe('44px');
     fireEvent.click(copyBtn);
-    expect(writeText).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     const written = String(writeText.mock.calls[0][0]);
     expect(written).toContain('Техника');
     expect(written).toContain('Ошибки');
     expect(written).toContain('Источник');
-    expect(screen.getByRole('button', { name: 'Скопировано' })).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Скопировано' })).toBeTruthy());
+    expect(container.querySelector('[data-copy-status]')?.textContent).toBe('Скопировано');
   });
 
   it('неизвестный exerciseId показывает generic-пометку «нет данных каталога — общий ориентир»', () => {

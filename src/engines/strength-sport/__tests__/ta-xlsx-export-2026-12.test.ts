@@ -291,10 +291,10 @@ describe('бинарный XLSX экспорта Стронг+ТА', () => {
 });
 
 describe('downloadStrengthXlsx: бинарный .xlsx, фолбэк HTML-XLS и честный результат для тоста', () => {
-  it('пишет .xlsx (MIME spreadsheetml, имя .xlsx) и возвращает "xlsx"', () => {
+  it('пишет .xlsx (MIME spreadsheetml, имя .xlsx) и возвращает "xlsx"', async () => {
     const m = mockDownloads();
     try {
-      const res = downloadStrengthXlsx(makePlan());
+      const res = await downloadStrengthXlsx(makePlan());
       expect(res).toBe('xlsx');
       expect(m.blobs).toHaveLength(1);
       expect(m.blobs[0].type).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -307,14 +307,14 @@ describe('downloadStrengthXlsx: бинарный .xlsx, фолбэк HTML-XLS и
     }
   });
 
-  it('при сбое сборки XLSX — фолбэк на HTML-XLS (.xls) и возврат "xls"', () => {
+  it('при сбое сборки XLSX — фолбэк на HTML-XLS (.xls) и возврат "xls"', async () => {
     const m = mockDownloads();
     let spy: ReturnType<typeof vi.spyOn> | undefined;
     try {
       spy = vi.spyOn(XLSX.utils, 'book_new').mockImplementation(() => {
         throw new Error('xlsx boom');
       });
-      const res = downloadStrengthXlsx(makePlan());
+      const res = await downloadStrengthXlsx(makePlan());
       expect(spy).toHaveBeenCalled();
       expect(res).toBe('xls');
       expect(m.blobs).toHaveLength(1);
@@ -328,7 +328,7 @@ describe('downloadStrengthXlsx: бинарный .xlsx, фолбэк HTML-XLS и
     }
   });
 
-  it('если не удалось ни XLSX, ни фолбэк — возвращает false (UI не врёт про XLSX)', () => {
+  it('если не удалось ни XLSX, ни фолбэк — возвращает false (UI не врёт про XLSX)', async () => {
     const m = mockDownloads();
     let spy: ReturnType<typeof vi.spyOn> | undefined;
     try {
@@ -336,7 +336,7 @@ describe('downloadStrengthXlsx: бинарный .xlsx, фолбэк HTML-XLS и
         throw new Error('boom');
       });
       m.setThrowCreate(true);
-      expect(downloadStrengthXlsx(makePlan())).toBe(false);
+      expect(await downloadStrengthXlsx(makePlan())).toBe(false);
       expect(m.blobs).toHaveLength(0);
       expect(m.downloads).toHaveLength(0);
     } finally {

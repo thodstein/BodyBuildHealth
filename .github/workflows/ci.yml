@@ -34,13 +34,17 @@ jobs:
         run: npx vitest run src/engines/bb/__tests__/bb-pro-evolution.test.ts src/ui/screens/TrainingScreen_parts/__tests__/bb-pro-evolution-ui.test.tsx src/ui/screens/TrainingScreen_parts/__tests__/bb-auto-wiring.test.ts
         env:
           NODE_OPTIONS: "--max-old-space-size=4096"
+      - name: Run TA/Strong planner regression tests
+        run: npx vitest run src/engines/strength-sport/__tests__/ta-placeholder-central-2026-12.test.ts src/engines/strength-sport/__tests__/ta-evidence-registry-2026-12.test.ts src/engines/strength-sport/__tests__/ta-annual-multi-peak-2026-12.test.ts src/engines/strength-sport/__tests__/ta-build-worker-2026-12.test.ts src/engines/strength-sport/__tests__/ta-session-analytics-2026-12.test.ts src/ui/screens/strength-sport/__tests__/ss-apk-controls.test.ts src/ui/screens/strength-sport/__tests__/ss-a11y-dialogs.test.ts src/ui/screens/strength-sport/__tests__/ss-wiring.test.ts src/ui/screens/strength-sport/__tests__/ta-wave5-apk-share-2026-12.test.tsx src/ui/screens/strength-sport/__tests__/ta-wave3-ui-2026-12.test.tsx src/engines/strength-sport/__tests__/ta-annual-immutable-2026-12.test.ts src/ui/screens/strength-sport/__tests__/ta-runner-analytics-ui-2026-12.test.tsx src/ui/screens/strength-sport/__tests__/ta-wave5-ui-honesty-2026-12.test.tsx src/ui/screens/strength-sport/__tests__/ta-wave5-bb-parity-ui-2026-12.test.tsx src/ui/screens/strength-sport/__tests__/ta-wizard-draft-nav-2026-12.test.ts src/ui/screens/strength-sport/__tests__/ta-tools-deeplinks-2026-12.test.ts
+        env:
+          NODE_OPTIONS: "--max-old-space-size=4096"
       - name: Build
         run: npm run build
         env:
           NODE_OPTIONS: "--max-old-space-size=2048"
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-key' }}
-      - name: Run BB-Auto and Nutrition Playwright E2E smokes
+      - name: Run Playwright E2E smokes (BB-Auto, Nutrition, TA-Strong)
         run: |
           npx playwright install --with-deps chromium
           npm run e2e:bb-auto

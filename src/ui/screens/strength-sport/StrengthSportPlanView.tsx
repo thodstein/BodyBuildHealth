@@ -11,10 +11,13 @@ import {
   buildStrengthPrintHtml,
   buildStrengthTelegramUrl,
   shareStrengthDigest,
+  buildStrengthDigestWithHash,
   downloadStrengthIcs,
   downloadStrengthCsv,
   downloadStrengthXlsx,
 } from '../../../engines/strength-sport/strength-sport-export';
+import { copyOrShareText, printHtmlApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { copyText } from './clipboard';
 import {
   buildWLMeetPlan,
   wlAttemptRationale,
@@ -1164,7 +1167,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               >
                 <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                   <button
-                    onClick={() => {
+                    onClick={async () => {
                       const txt = wk.sessions
                         .map(
                           (s) =>
@@ -1174,8 +1177,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                               .join('\n'),
                         )
                         .join('\n\n');
-                      navigator.clipboard?.writeText(`Неделя ${wk.week} ${wk.phase}\n` + txt);
-                      doMsg(`Неделя ${wk.week} скопирована`);
+                      const ok = await copyText(`Неделя ${wk.week} ${wk.phase}\n` + txt);
+                      doMsg(ok ? `Неделя ${wk.week} скопирована` : '⚠ Не удалось скопировать', 2000);
                     }}
                     style={{
                       ...BTN_SMALL,
@@ -1942,121 +1945,130 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               })}
             </div>
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-              {annual.blocks.map((b: any, idx: number) => (
-                <div
-                  key={b.id}
-                  style={{
-                    display: 'flex',
-                    gap: 6,
-                    alignItems: 'center',
-                    background: 'rgba(255,255,255,0.045)',
-                    padding: '8px 10px',
-                    borderRadius: 12,
-                    border: '0.5px solid rgba(255,255,255,0.07)',
-                  }}
-                >
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
-                    {idx + 1}. {b.weeks}нед
-                  </span>
-                  <button
-                    disabled={idx === 0}
-                    onClick={() => {
-                      const n = moveAnnualBlock(annual, idx, idx - 1);
-                      if (n) {
-                        onAnnualChange(n);
-                        doMsg(`◀ блок ${idx + 1} → ${idx}`, 1500);
-                      }
-                    }}
-                    style={{ ...BTN_SMALL, padding: '8px 12px', fontSize: 13, opacity: idx === 0 ? 0.4 : 1 }}
-                  >
-                    ◀
-                  </button>
-                  <button
-                    disabled={idx === annual.blocks.length - 1}
-                    onClick={() => {
-                      const n = moveAnnualBlock(annual, idx, idx + 1);
-                      if (n) {
-                        onAnnualChange(n);
-                        doMsg(`▶ блок ${idx + 1} → ${idx + 2}`, 1500);
-                      }
-                    }}
+              {annual.blocks.map((b: any, idx: number) => {
+                const planWeeksLen = b.plan && Array.isArray(b.plan.weeksData) ? b.plan.weeksData.length : null;
+                const incDisabled = b.weeks >= 16 || (planWeeksLen != null && b.weeks >= planWeeksLen);
+                const decDisabled = b.weeks <= 2;
+                return (
+                  <div
+                    key={b.id}
                     style={{
-                      ...BTN_SMALL,
-                      padding: '8px 12px',
-                      fontSize: 13,
-                      opacity: idx === annual.blocks.length - 1 ? 0.4 : 1,
-                    }}
-                  >
-                    ▶
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Уменьшить недели блока ${idx + 1}`}
-                    data-annual-id={b.id}
-                    data-annual-action="weeks-dec"
-                    disabled={b.weeks <= 1}
-                    onClick={() => {
-                      const n = updateAnnualBlockWeeks(annual, b.id, b.weeks - 1);
-                      if (n) {
-                        onAnnualChange(n);
-                        doMsg(`Блок ${idx + 1}: ${b.weeks} → ${b.weeks - 1} нед`, 1500);
-                      } else doMsg('Блок не изменён', 1800);
-                    }}
-                    style={{
-                      ...BTN_SMALL,
+                      display: 'flex',
+                      gap: 6,
+                      alignItems: 'center',
+                      background: 'rgba(255,255,255,0.045)',
                       padding: '8px 10px',
-                      fontSize: 12,
-                      opacity: b.weeks <= 1 ? 0.4 : 1,
+                      borderRadius: 12,
+                      border: '0.5px solid rgba(255,255,255,0.07)',
                     }}
                   >
-                    −1 нед
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Увеличить недели блока ${idx + 1}`}
-                    data-annual-id={b.id}
-                    data-annual-action="weeks-inc"
-                    disabled={b.weeks >= 16}
-                    onClick={() => {
-                      const n = updateAnnualBlockWeeks(annual, b.id, b.weeks + 1);
-                      if (n) {
-                        onAnnualChange(n);
-                        doMsg(`Блок ${idx + 1}: ${b.weeks} → ${b.weeks + 1} нед`, 1500);
-                      } else doMsg('Блок не изменён', 1800);
-                    }}
-                    style={{
-                      ...BTN_SMALL,
-                      padding: '8px 10px',
-                      fontSize: 12,
-                      opacity: b.weeks >= 16 ? 0.4 : 1,
-                    }}
-                  >
-                    +1 нед
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Удалить блок ${idx + 1}`}
-                    data-annual-id={b.id}
-                    data-annual-action="remove"
-                    disabled={annual.blocks.length <= 1}
-                    onClick={() => {
-                      const n = removeAnnualBlock(annual, b.id);
-                      if (n) {
-                        onAnnualChange(n);
-                        doMsg(`Блок ${idx + 1} удалён`, 1500);
-                      } else doMsg('Блок не удалён', 1800);
-                    }}
-                    style={{
-                      ...BTN_SMALL,
-                      padding: '8px 10px',
-                      fontSize: 12,
-                      opacity: annual.blocks.length <= 1 ? 0.4 : 1,
-                    }}
-                  >
-                    ✕ Удалить
-                  </button>
-                </div>
-              ))}
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
+                      {idx + 1}. {b.weeks}нед
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Переместить блок ${idx + 1} раньше`}
+                      disabled={idx === 0}
+                      onClick={() => {
+                        const n = moveAnnualBlock(annual, idx, idx - 1);
+                        if (n) {
+                          onAnnualChange(n);
+                          doMsg(`◀ блок ${idx + 1} → ${idx}`, 1500);
+                        }
+                      }}
+                      style={{ ...BTN_SMALL, padding: '8px 12px', fontSize: 13, opacity: idx === 0 ? 0.4 : 1 }}
+                    >
+                      ◀
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Переместить блок ${idx + 1} позже`}
+                      disabled={idx === annual.blocks.length - 1}
+                      onClick={() => {
+                        const n = moveAnnualBlock(annual, idx, idx + 1);
+                        if (n) {
+                          onAnnualChange(n);
+                          doMsg(`▶ блок ${idx + 1} → ${idx + 2}`, 1500);
+                        }
+                      }}
+                      style={{
+                        ...BTN_SMALL,
+                        padding: '8px 12px',
+                        fontSize: 13,
+                        opacity: idx === annual.blocks.length - 1 ? 0.4 : 1,
+                      }}
+                    >
+                      ▶
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Уменьшить недели блока ${idx + 1}`}
+                      data-annual-id={b.id}
+                      data-annual-action="weeks-dec"
+                      disabled={decDisabled}
+                      onClick={() => {
+                        const n = updateAnnualBlockWeeks(annual, b.id, b.weeks - 1);
+                        if (n) {
+                          onAnnualChange(n);
+                          doMsg(`Блок ${idx + 1}: ${b.weeks} → ${b.weeks - 1} нед`, 1500);
+                        } else doMsg('Блок не изменён (нельзя выйти за недели плана)', 2400);
+                      }}
+                      style={{
+                        ...BTN_SMALL,
+                        padding: '8px 10px',
+                        fontSize: 12,
+                        opacity: decDisabled ? 0.4 : 1,
+                      }}
+                    >
+                      −1 нед
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Увеличить недели блока ${idx + 1}`}
+                      data-annual-id={b.id}
+                      data-annual-action="weeks-inc"
+                      disabled={incDisabled}
+                      onClick={() => {
+                        const n = updateAnnualBlockWeeks(annual, b.id, b.weeks + 1);
+                        if (n) {
+                          onAnnualChange(n);
+                          doMsg(`Блок ${idx + 1}: ${b.weeks} → ${b.weeks + 1} нед`, 1500);
+                        } else doMsg('Блок не изменён (нельзя выйти за недели плана)', 2400);
+                      }}
+                      style={{
+                        ...BTN_SMALL,
+                        padding: '8px 10px',
+                        fontSize: 12,
+                        opacity: incDisabled ? 0.4 : 1,
+                      }}
+                    >
+                      +1 нед
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Удалить блок ${idx + 1}`}
+                      data-annual-id={b.id}
+                      data-annual-action="remove"
+                      disabled={annual.blocks.length <= 1}
+                      onClick={() => {
+                        const n = removeAnnualBlock(annual, b.id);
+                        if (n) {
+                          onAnnualChange(n);
+                          doMsg(`Блок ${idx + 1} удалён`, 1500);
+                        } else doMsg('Блок не удалён', 1800);
+                      }}
+                      style={{
+                        ...BTN_SMALL,
+                        padding: '8px 10px',
+                        fontSize: 12,
+                        opacity: annual.blocks.length <= 1 ? 0.4 : 1,
+                      }}
+                    >
+                      ✕ Удалить
+                    </button>
+                  </div>
+                );
+              })}
             </div>
             <div
               style={{
@@ -2269,29 +2281,35 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           )}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))', gap: 10 }}>
             <button
-              onClick={() => {
+              onClick={async () => {
                 const txt = buildStrengthSportReport(plan);
-                navigator.clipboard?.writeText(txt);
-                doMsg('Скопировано');
+                const ok = await copyText(txt);
+                doMsg(ok ? 'Скопировано' : '⚠ Не удалось скопировать', 2200);
               }}
               style={BTN}
             >
               ⎙ Копировать
             </button>
             <button
-              onClick={() => {
+              onClick={async () => {
                 if (demoBlocked) {
                   doMsg('⚠ Подтвердите демо-веса — план на placeholder-базе', 2400);
                   return;
                 }
                 const html = buildStrengthPrintHtml(plan);
-                const w = window.open('', '_blank');
-                if (w) {
-                  w.document.write(html);
-                  w.document.close();
-                  w.print();
-                }
-                setMsg('Печать');
+                const out = await printHtmlApk(
+                  html,
+                  `strength-plan-${plan.id}.html`,
+                  buildStrengthDigestWithHash(plan),
+                );
+                doMsg(
+                  out === 'failed'
+                    ? '⚠ Не удалось напечатать план'
+                    : out === 'saved'
+                      ? '🖨 Печать готова'
+                      : shareOutcomeLabel(out),
+                  2400,
+                );
               }}
               disabled={demoBlocked}
               title={demoBlocked ? 'Подтвердите демо-веса' : undefined}
@@ -2300,10 +2318,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               🖨 Печать
             </button>
             <button
-              onClick={() => {
+              onClick={async () => {
                 const d = shareStrengthDigest(plan);
-                navigator.clipboard?.writeText(d);
-                setMsg('Дайджест');
+                const ok = await copyText(d);
+                doMsg(ok ? 'Скопировано' : '⚠ Не удалось скопировать', 2200);
               }}
               style={BTN}
             >
@@ -2319,12 +2337,19 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             )}
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 try {
-                  window.open(buildStrengthTelegramUrl(plan), '_blank', 'noopener,noreferrer');
-                  doMsg('Telegram');
+                  const o = await copyOrShareText(buildStrengthTelegramUrl(plan), 'Telegram');
+                  doMsg(
+                    o === 'failed'
+                      ? '⚠ Не удалось поделиться ссылкой'
+                      : o === 'shared'
+                        ? 'Ссылка отправлена'
+                        : 'Ссылка скопирована — вставьте в Telegram',
+                    2800,
+                  );
                 } catch {
-                  doMsg('Telegram недоступен', 2400);
+                  doMsg('⚠ Не удалось поделиться ссылкой', 2400);
                 }
               }}
               style={BTN}
@@ -2336,18 +2361,21 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           <GroupHeading icon="📊" text="Файлы" desc="CSV / XLSX для Excel · ICS для календаря" />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))', gap: 10 }}>
             <button
-              onClick={() => {
-                downloadStrengthCsv(plan);
-                setMsg('CSV');
+              onClick={async () => {
+                const ok = await downloadStrengthCsv(plan);
+                doMsg(ok ? 'CSV сохранён' : '⚠ CSV не сохранён', 2200);
               }}
               style={BTN}
             >
               📊 CSV
             </button>
             <button
-              onClick={() => {
-                const kind = downloadStrengthXlsx(plan);
-                setMsg(kind === 'xlsx' ? 'XLSX' : kind === 'xls' ? 'XLS (HTML)' : 'XLSX не удалось');
+              onClick={async () => {
+                const kind = await downloadStrengthXlsx(plan);
+                doMsg(
+                  kind === 'xlsx' ? 'XLSX сохранён' : kind === 'xls' ? 'XLS сохранён (HTML)' : '⚠ XLSX/XLS не сохранён',
+                  2400,
+                );
               }}
               style={{
                 ...BTN,
@@ -2359,9 +2387,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               📗 XLSX
             </button>
             <button
-              onClick={() => {
-                downloadStrengthIcs(plan, (plan as any).inputSnapshot?.startDate);
-                setMsg('ICS');
+              onClick={async () => {
+                const ok = await downloadStrengthIcs(plan, (plan as any).inputSnapshot?.startDate);
+                doMsg(ok ? 'ICS сохранён' : '⚠ ICS не сохранён', 2200);
               }}
               style={BTN}
             >

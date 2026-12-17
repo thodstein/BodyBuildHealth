@@ -20,7 +20,9 @@ import {
   cycleReport,
   loadSessionLog,
   makeSetLog,
+  popLastSessionSetLog,
   saveSessionLog,
+  sessionLogAnalytics,
   sessionSummary,
   suggestNextWeight,
   type SSessionSetLog,
@@ -51,6 +53,7 @@ import {
   TEXT_1,
   TEXT_3,
 } from './StrengthUI';
+import { copyText } from './clipboard';
 
 export interface StrengthSessionRunnerProps {
   plan: StrengthSportPlan;
@@ -145,6 +148,8 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
   const [logs, setLogs] = React.useState<SSessionSetLog[]>(() => loadSessionLog());
   const [drafts, setDrafts] = React.useState<Record<string, { weight?: string; reps?: string; rpe?: string }>>({});
   const [copyMsg, setCopyMsg] = React.useState<string | null>(null);
+  const [copyStatus, setCopyStatus] = React.useState<'ok' | 'fail' | null>(null);
+  const [undoMsg, setUndoMsg] = React.useState<string | null>(null);
   const [saveError, setSaveError] = React.useState(false);
   const [restDuration, setRestDuration] = React.useState<number>(fallbackRest);
   const [restLeft, setRestLeft] = React.useState<number>(fallbackRest);
@@ -156,6 +161,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
   React.useEffect(() => {
     setLogs(loadSessionLog());
     setSaveError(false);
+    setUndoMsg(null);
   }, [planId]);
 
   // Эффективная неделя/сессия: если сохранённый выбор исчез (например, сменился план) —
@@ -176,6 +182,8 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     setRestLeft(next);
     setRestRunning(false);
     setCopyMsg(null);
+    setCopyStatus(null);
+    setUndoMsg(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planId, effWeek, effDay]);
 
@@ -202,6 +210,25 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     [plan, logs, effWeek, effDay],
   );
   const report = React.useMemo(() => cycleReport(plan, logs), [plan, logs]);
+  const analytics = React.useMemo(() => sessionLogAnalytics(plan, logs), [plan, logs]);
+  const hasPlanLogs = React.useMemo(() => logs.some((l) => l && l.planId === planId), [logs, planId]);
+
+  const undoLastSet = () => {
+    const { log: nextLog, removed } = popLastSessionSetLog(logs, { planId: plan.id });
+    if (!removed) return;
+    const ok = saveSessionLog(nextLog);
+    if (!ok) {
+      // Не применяем удаление в UI, если storage отказал: иначе следующий
+      // recordSet перечитает старый лог и «воскресит» сет.
+      setSaveError(true);
+      return;
+    }
+    setLogs(nextLog);
+    setSaveError(false);
+    const name = removed.exerciseName || removed.exerciseId || 'сет';
+    setUndoMsg(`Сет отменён: ${name} · нед. ${removed.week}, день ${removed.day}, сет ${Number(removed.setIndex) + 1}`);
+    onLogChange?.();
+  };
 
   const selectWeek = (w: StrengthSportWeek) => {
     setWeekNo(w.week);
@@ -303,25 +330,15 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     setRestLeft(restDuration);
   };
 
-  const copyReport = () => {
+  const copyReport = async () => {
     try {
       const text = buildSessionReportText(plan, logs);
-      const clip = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
-      if (clip && typeof clip.writeText === 'function') {
-        const res = clip.writeText(text);
-        if (res && typeof (res as Promise<void>).then === 'function') {
-          (res as Promise<void>).then(
-            () => setCopyMsg('Отчёт скопирован в буфер обмена.'),
-            () => setCopyMsg('Не удалось скопировать — буфер обмена недоступен.'),
-          );
-        } else {
-          setCopyMsg('Отчёт скопирован в буфер обмена.');
-        }
-      } else {
-        setCopyMsg('Буфер обмена недоступен — текст отчёта не скопирован.');
-      }
+      const ok = await copyText(text);
+      setCopyStatus(ok ? 'ok' : 'fail');
+      setCopyMsg(ok ? 'Скопировано' : 'Не удалось скопировать');
     } catch {
-      setCopyMsg('Буфер обмена недоступен — текст отчёта не скопирован.');
+      setCopyStatus('fail');
+      setCopyMsg('Не удалось скопировать');
     }
   };
 
@@ -737,6 +754,98 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
           </div>
           <div style={HINT_SM}>e1RM — оценка (формула Эпли), ориентир, не результат.</div>
         </div>
+
+        <div
+          data-runner-analytics
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+            padding: '10px 12px',
+            borderRadius: RADIUS_MD,
+            background: 'rgba(58,58,60,0.36)',
+            border: `0.5px solid ${SEPARATOR}`,
+          }}
+        >
+          <span style={LABEL}>Аналитика make/miss и объёма</span>
+          {analytics.totalSets === 0 ? (
+            <div data-runner-analytics-empty style={HINT_SM}>
+              Аналитика появится после первых сетов
+            </div>
+          ) : (
+            <>
+              <div
+                data-runner-analytics-total
+                style={{ fontSize: 12, fontWeight: 700, color: TEXT_1, fontVariantNumeric: 'tabular-nums' }}
+              >
+                Сделано {analytics.madeSets}/{analytics.totalSets} · make{' '}
+                {analytics.makePct == null ? '—' : `${analytics.makePct}%`}
+              </div>
+              <div data-runner-analytics-exercises style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                {analytics.byExercise.map((ex) => (
+                  <div
+                    key={ex.exerciseId}
+                    data-runner-analytics-ex={ex.exerciseId}
+                    style={{ fontSize: 12, color: TEXT_1, fontVariantNumeric: 'tabular-nums' }}
+                  >
+                    {ex.exerciseName}: {ex.made}/{ex.attempts} · {ex.makePct == null ? '—' : `${ex.makePct}%`}
+                  </div>
+                ))}
+              </div>
+              <div data-runner-analytics-bands style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                {analytics.byBand
+                  .filter((b) => b.attempts > 0)
+                  .map((b) => (
+                    <div
+                      key={b.band}
+                      data-runner-analytics-band={b.band}
+                      style={{ fontSize: 12, color: TEXT_1, fontVariantNumeric: 'tabular-nums' }}
+                    >
+                      Зона {b.band}: {b.made}/{b.attempts} · {b.makePct == null ? '—' : `${b.makePct}%`}
+                    </div>
+                  ))}
+              </div>
+              <div data-runner-analytics-volume style={HINT_SM}>
+                Объём 7 д:{' '}
+                {analytics.recent7dVolumeKg === 0 && analytics.prev7dVolumeKg === 0
+                  ? 'нет данных'
+                  : `${analytics.recent7dVolumeKg} кг${
+                      analytics.volumeDeltaPct != null
+                        ? ` (Δ ${analytics.volumeDeltaPct > 0 ? '+' : ''}${analytics.volumeDeltaPct}% к прошлой неделе)`
+                        : ''
+                    }`}
+              </div>
+              {analytics.advisories.map((a) => (
+                <div
+                  key={a.id}
+                  data-runner-analytics-advisory={a.id}
+                  style={{ fontSize: 12, color: TEXT_1, lineHeight: 1.45 }}
+                >
+                  ⚠ {a.text}
+                </div>
+              ))}
+              <div style={HINT_SM}>{analytics.note}</div>
+            </>
+          )}
+        </div>
+
+        <div style={{ ...ROW, gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <button
+            type="button"
+            data-runner-undo
+            aria-label="Отменить последний сет"
+            disabled={!hasPlanLogs}
+            onClick={undoLastSet}
+            style={{ ...BTN_SMALL, minHeight: 44, opacity: hasPlanLogs ? 1 : 0.45 }}
+          >
+            ↶ Отменить последний сет
+          </button>
+          {undoMsg && (
+            <span data-runner-undo-msg role="status" style={HINT_SM}>
+              {undoMsg}
+            </span>
+          )}
+        </div>
       </SectionCard>
 
       <SectionCard
@@ -809,7 +918,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
             )}
           </div>
           {copyMsg && (
-            <div data-ss="copy-msg" role="status" style={HINT_SM}>
+            <div data-ss="copy-msg" data-runner-copy-status={copyStatus} role="status" style={HINT_SM}>
               {copyMsg}
             </div>
           )}

@@ -56,7 +56,7 @@ export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ pl
         status: 'error',
         scheduled: 0,
         ids: [],
-        note: 'Не удалось запланировать напоминания',
+        note: 'Не удалось включить напоминания (ошибка)',
         reminders,
       });
     } finally {
@@ -165,12 +165,22 @@ export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ pl
         </div>
 
         {status && (
-          <div data-reminders-status={status.status} style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+          <div
+            data-reminders-status={status.status}
+            role="status"
+            aria-live="polite"
+            style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}
+          >
             {statusText(status)}
           </div>
         )}
         {cancelMsg && (
-          <div data-reminders-cancel style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}>
+          <div
+            data-reminders-cancel
+            role="status"
+            aria-live="polite"
+            style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}
+          >
             {cancelMsg}
           </div>
         )}

@@ -1108,6 +1108,56 @@ mustContain(
 );
 mustContain('src/ui/screens/TrainingScreen_parts/PlanExportCard.tsx', 'copyOrShareText', 'bb-auto export copy/share');
 
+// 7e-SS. ТА/стронг (Волна 5 после повторного аудита): экспорт/печать/шаринг
+// через core/apk-share, никаких a.download/window.open/print/clipboard.writeText.
+const SS_UI_DIR = 'src/ui/screens/strength-sport';
+const SS_HOSTILE = [
+  ...CARDIO_HOSTILE,
+  [/navigator\.clipboard\??\.writeText/, 'clipboard write (copyOrShareText)'],
+  [/setAttribute\(\s*['"]download['"]/, '<a download> attribute'],
+];
+const SS_HOSTILE_FILES = readdirSync(join(root, SS_UI_DIR))
+  .filter((f) => f.endsWith('.tsx') || f === 'clipboard.ts' || f === 'useStrengthSportWizard.ts')
+  .map((f) => `${SS_UI_DIR}/${f}`)
+  .concat([
+    'src/engines/strength-sport/strength-sport-export.ts',
+    'src/engines/strength-sport/strength-sport-ta-ics.engine.ts',
+    'src/engines/strength-sport/strength-sport-sm-ics.engine.ts',
+    'src/engines/strength-sport/strength-sport-sm-export.engine.ts',
+    'src/engines/strength-sport/strength-sport-sm-storage.engine.ts',
+    'src/engines/strength-sport/strength-sport-wl-export.engine.ts',
+  ]);
+for (const f of SS_HOSTILE_FILES) {
+  const lines = readFileSync(join(root, f), 'utf8').split(/\r?\n/);
+  for (const [re, label] of SS_HOSTILE) {
+    const i = lines.findIndex(
+      (l) =>
+        re.test(l) &&
+        !isCommentLine(l) &&
+        // Печатный HTML-шаблон движка (window.onload → window.print) — контент
+        // для окна printHtmlApk, а не прямой вызов из UI/движка.
+        !(String(re).includes('window\\.print') && /<script>/.test(l) && /window\.onload/.test(l)),
+    );
+    if (i >= 0) fails.push(`SS HOSTILE ${label} → ${f}:${i + 1}: ${lines[i].trim().slice(0, 70)}`);
+  }
+}
+for (const [file, needle, label] of [
+  [`${SS_UI_DIR}/StrengthSportConstructor.tsx`, 'printHtmlApk', 'ss print'],
+  [`${SS_UI_DIR}/StrengthSportConstructor.tsx`, 'saveTextFileApk', 'ss json/ics'],
+  [`${SS_UI_DIR}/StrengthSportConstructor.tsx`, 'copyOrShareText', 'ss share'],
+  [`${SS_UI_DIR}/StrengthSportConstructor.tsx`, 'shareOutcomeLabel', 'ss outcome label'],
+  [`${SS_UI_DIR}/StrengthSportConstructor.tsx`, 'copyText', 'ss copy'],
+  [`${SS_UI_DIR}/StrengthSportPlanView.tsx`, 'printHtmlApk', 'ss plan print'],
+  [`${SS_UI_DIR}/StrengthSportPlanView.tsx`, 'copyOrShareText', 'ss plan share'],
+  [`${SS_UI_DIR}/StrengthSportPlanView.tsx`, 'copyText', 'ss plan copy'],
+  [`${SS_UI_DIR}/StrengthCalendarCard.tsx`, 'downloadStrengthIcs', 'ss calendar ics'],
+  ['src/engines/strength-sport/strength-sport-export.ts', 'saveCsvApk', 'ss export csv'],
+  ['src/engines/strength-sport/strength-sport-export.ts', 'saveTextFileApk', 'ss export text/ics'],
+  ['src/engines/strength-sport/strength-sport-export.ts', 'saveBlobApk', 'ss export blob/xlsx'],
+  [`${SS_UI_DIR}/clipboard.ts`, 'copyOrShareText', 'ss clipboard apk-share'],
+])
+  mustContain(file, needle, `ss apk ${label}`);
+
 // 8. Секции native-слоя на месте (молчаливый откат хвоста файла).
 for (const sec of [
   '67. SUPPORT + SECONDARY HEADS',

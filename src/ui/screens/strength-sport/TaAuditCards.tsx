@@ -28,6 +28,7 @@ import { localIsoDate } from '../../../core/local-date';
 import { platesFor, platesLabel } from '../../../engines/strength-sport/strength-sport-plates.engine';
 import { TaGamxCard } from './TaGamxCard';
 import { TaStrongmanMockCard } from './TaStrongmanMockCard';
+import { copyText } from './clipboard';
 import {
   evidenceTagText,
   EVIDENCE_TAPER,
@@ -45,24 +46,35 @@ const pct = (v: number): string => `${Math.round(v * 100)}%`;
 const ci80Text = (ci: [number, number]): string => `80% ДИ ${pct(ci[0])}–${pct(ci[1])}`;
 
 const entryBtnStyle: React.CSSProperties = {
-  padding: '2px 7px',
-  borderRadius: 7,
+  padding: '10px 12px',
+  borderRadius: 9,
   border: '0.5px solid rgba(255,255,255,0.18)',
   background: 'rgba(255,255,255,0.06)',
   color: '#fff',
   fontSize: 11,
   fontVariantNumeric: 'tabular-nums',
   cursor: 'pointer',
+  minHeight: 44,
+  minWidth: 44,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
 };
 
 const actionBtnStyle: React.CSSProperties = {
-  padding: '6px 10px',
-  borderRadius: 9,
+  padding: '10px 14px',
+  borderRadius: 10,
   border: '0.5px solid rgba(255,255,255,0.18)',
   background: 'rgba(255,255,255,0.06)',
   color: '#fff',
   fontSize: 12,
   fontWeight: 600,
+  cursor: 'pointer',
+  minHeight: 44,
+  minWidth: 44,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
 };
 
 export const TaAuditCards: React.FC<Props> = ({ plan }) => {
@@ -82,11 +94,19 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
   const auto = plan.autoregulation;
   // Дневник попыток: личная статистика обновляет групповую априорку (модель).
   const [attemptLog, setAttemptLog] = React.useState<AttemptLogEntry[]>(() => loadAttemptLog());
+  const [saveError, setSaveError] = React.useState(false);
   const [snatchWins, setSnatchWins] = React.useState<number[]>([1, 1, 1]);
   const [cjWins, setCjWins] = React.useState<number[]>([1, 1, 1]);
   const [exportFallback, setExportFallback] = React.useState<string | null>(null);
+  const [copyStatus, setCopyStatus] = React.useState<'ok' | 'failed' | null>(null);
   const [importError, setImportError] = React.useState<string | null>(null);
   const [mockHint, setMockHint] = React.useState(false);
+  /** Единая честная запись дневника: state меняется всегда, ошибка хранилища — видима. */
+  const persistAttempts = (next: AttemptLogEntry[]) => {
+    const ok = saveAttemptLog(next);
+    setAttemptLog(next);
+    setSaveError(!ok);
+  };
   // Симулированные (mock) записи по умолчанию не входят в статистику.
   const attemptStats = attemptLogStats(attemptLog);
   const age = (plan.inputSnapshot as any)?.age as number | undefined;
@@ -118,12 +138,11 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
       snatchWins,
       cleanJerkWins: cjWins,
     });
-    setAttemptLog(next);
+    persistAttempts(next);
     setMockHint(false);
   };
   const clearAttemptLog = () => {
-    saveAttemptLog([]);
-    setAttemptLog([]);
+    persistAttempts([]);
   };
   const cycleEntry = (index: number, field: 'snatchMade' | 'cleanJerkMade') => {
     const cur = attemptLog[index]?.[field] ?? 0;
@@ -131,27 +150,19 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
     const wins = [n >= 1 ? 1 : 0, n >= 2 ? 1 : 0, n >= 3 ? 1 : 0];
     const patch =
       field === 'snatchMade' ? { snatchMade: n, snatchWins: wins } : { cleanJerkMade: n, cleanJerkWins: wins };
-    setAttemptLog(updateAttemptEntry(attemptLog, index, patch));
+    persistAttempts(updateAttemptEntry(attemptLog, index, patch));
   };
   const deleteEntry = (index: number) => {
-    setAttemptLog(removeAttemptEntry(attemptLog, index));
+    persistAttempts(removeAttemptEntry(attemptLog, index));
   };
   const copyExportLog = () => {
     const raw = exportAttemptLog(attemptLog);
     setImportError(null);
-    try {
-      const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
-      if (clipboard?.writeText) {
-        clipboard.writeText(raw).then(
-          () => setExportFallback(null),
-          () => setExportFallback(raw),
-        );
-        return;
-      }
-    } catch {
-      // ниже фолбэк — текст в readOnly-textarea
-    }
-    setExportFallback(raw);
+    setCopyStatus(null);
+    void copyText(raw).then((ok) => {
+      setExportFallback(ok ? null : raw);
+      setCopyStatus(ok ? 'ok' : 'failed');
+    });
   };
   const readImportLog = () => {
     setImportError(null);
@@ -162,7 +173,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
         setImportError('не удалось импортировать: нужен JSON дневника (version 1)');
         return;
       }
-      setAttemptLog(parsed);
+      persistAttempts(parsed);
       setMockHint(false);
     };
     try {
@@ -502,29 +513,53 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                 </div>
               ))}
             </div>
-            <button onClick={addAttemptMeet} style={actionBtnStyle}>
+            <button type="button" onClick={addAttemptMeet} style={actionBtnStyle}>
               + старт
             </button>
             {mock && (
-              <button onClick={takeMockAttempts} style={actionBtnStyle}>
+              <button type="button" onClick={takeMockAttempts} style={actionBtnStyle}>
                 взять из mock
               </button>
             )}
-            <button onClick={copyExportLog} style={actionBtnStyle}>
+            <button type="button" onClick={copyExportLog} style={actionBtnStyle}>
               экспорт
             </button>
-            <button onClick={readImportLog} style={actionBtnStyle}>
+            <button type="button" onClick={readImportLog} style={actionBtnStyle}>
               импорт
             </button>
             {attemptLog.length > 0 && (
-              <button onClick={clearAttemptLog} style={{ ...actionBtnStyle, opacity: 0.7 }}>
+              <button type="button" onClick={clearAttemptLog} style={{ ...actionBtnStyle, opacity: 0.7 }}>
                 очистить
               </button>
             )}
           </div>
+          {saveError && (
+            <div
+              data-attempts-save-error
+              role="status"
+              aria-live="polite"
+              style={{ fontSize: 11, color: '#ff9f0a', lineHeight: 1.45 }}
+            >
+              ⚠ Дневник попыток не сохранён (квота/приватный режим) — изменения пропадут после перезагрузки.
+            </div>
+          )}
           {mockHint && (
             <div style={{ fontSize: 10, color: '#ff9f0a' }}>
               mock — план, а не результат; поправьте перед добавлением
+            </div>
+          )}
+          {copyStatus && (
+            <div
+              data-attempts-copy-status={copyStatus}
+              role="status"
+              aria-live="polite"
+              style={{
+                fontSize: 10.5,
+                color: copyStatus === 'ok' ? '#30d158' : '#ff9f0a',
+                lineHeight: 1.45,
+              }}
+            >
+              {copyStatus === 'ok' ? 'Скопировано' : 'Не удалось скопировать'}
             </div>
           )}
           {exportFallback && (

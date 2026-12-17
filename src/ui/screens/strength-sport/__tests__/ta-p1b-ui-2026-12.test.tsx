@@ -2,7 +2,7 @@
  * ta-p1b-ui-2026-12.test.tsx — P1 UI-гейты PlanView/аудита (docs/TA-PLANNER-TOP-GAP-ANALYSIS-2026-12.md §5.2/§5.1):
  *  P1-1: «🏋 Тренировка» → StrengthSessionRunner (открытие/закрытие по onClose).
  *  P1-2: «🏁 Старт» → StrengthMeetDay только для ТА / плана с wlMeetPlan.
- *  P1-10: «✈ Telegram» → window.open(buildStrengthTelegramUrl), футер про Telegram-шаринг.
+ *  P1-10: «✈ Telegram» → copyOrShareText(buildStrengthTelegramUrl) через apk-share, футер про Telegram-шаринг.
  *  P1-3: редактор года в PlanView («−1/+1 нед», «✕ Удалить») → updateAnnualBlockWeeks / removeAnnualBlock.
  *  P1-8: «⇄ Заменить» → подсказки альтернатив, replaceExerciseInPlan, персистентность.
  *  P1-11: контест-пакет считает ПМ через basePmFor/basePmFallbackKey (без дублей, с демо-пометкой).
@@ -10,7 +10,7 @@
  *  P0-5: уровни доказательности в TaAuditCards (auto.evidence + блок порогов).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { StrengthSportPlanView } from '../StrengthSportPlanView';
 import { TaAuditCards } from '../TaAuditCards';
@@ -162,20 +162,33 @@ describe('PlanView P1-2: экран старта', () => {
 });
 
 describe('PlanView P1-10: Telegram-шаринг', () => {
-  it('«✈ Telegram» вызывает window.open(t.me/share/url), футер — Telegram-шаринг', () => {
+  it('«✈ Telegram» отдаёт t.me/share/url через copyOrShareText без window.open, футер — Telegram-шаринг', async () => {
     const openSpy = vi.fn();
     window.open = openSpy as any;
-    const { container } = renderView(wlPlan());
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    try {
+      const { container, props } = renderView(wlPlan());
+      fireEvent.click(screen.getByRole('button', { name: /✈ Telegram/ }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      const url = String(writeText.mock.calls[0][0]);
+      expect(url.startsWith('https://t.me/share/url?')).toBe(true);
+      await waitFor(() => expect(props.setMsg).toHaveBeenCalledWith('Ссылка скопирована — вставьте в Telegram'));
 
-    fireEvent.click(screen.getByRole('button', { name: /✈ Telegram/ }));
-    expect(openSpy).toHaveBeenCalledTimes(1);
-    const [url, target, features] = openSpy.mock.calls[0];
-    expect(String(url).startsWith('https://t.me/share/url?')).toBe(true);
-    expect(target).toBe('_blank');
-    expect(String(features)).toContain('noopener');
-
-    expect(container.textContent).toContain('Telegram-шаринг');
-    expect(container.textContent).not.toContain('шаринг в ТГ');
+      expect(openSpy).not.toHaveBeenCalled();
+      expect(container.textContent).toContain('Telegram-шаринг');
+      expect(container.textContent).not.toContain('шаринг в ТГ');
+    } finally {
+      if (orig) Object.defineProperty(navigator, 'clipboard', orig);
+      else {
+        try {
+          delete (navigator as any).clipboard;
+        } catch {
+          /* noop */
+        }
+      }
+    }
   });
 });
 

@@ -172,7 +172,7 @@ describe('StrengthCalendarCard', () => {
     expect(icsBtn.style.minHeight).toBe('44px');
   });
 
-  it('кнопка .ics вызывает onExportIcs и показывает статус', () => {
+  it('кнопка .ics вызывает onExportIcs и показывает статус', async () => {
     const plan = makePlan('weightlifting');
     const onExportIcs = vi.fn();
     const { container } = render(<StrengthCalendarCard plan={plan} onExportIcs={onExportIcs} />);
@@ -180,13 +180,15 @@ describe('StrengthCalendarCard', () => {
     const btn = container.querySelector('[data-ss="calendar-ics"]') as HTMLButtonElement;
     fireEvent.click(btn);
     expect(onExportIcs).toHaveBeenCalledTimes(1);
-    const status = container.querySelector('[data-calendar-ics-status]');
-    expect(status).toBeTruthy();
-    expect(status!.textContent).toContain('.ics');
-    expect(status!.textContent).not.toContain('⚠');
+    await waitFor(() => {
+      const status = container.querySelector('[data-calendar-ics-status]');
+      expect(status).toBeTruthy();
+      expect(status!.textContent).toContain('.ics');
+      expect(status!.textContent).not.toContain('⚠');
+    });
   });
 
-  it('без onExportIcs скачивает .ics через downloadStrengthIcs и не падает', () => {
+  it('без onExportIcs скачивает .ics через downloadStrengthIcs и не падает', async () => {
     const create = vi.fn().mockReturnValue('blob:ics');
     const revoke = vi.fn();
     const clickSpy = vi.fn();
@@ -201,11 +203,13 @@ describe('StrengthCalendarCard', () => {
       const { container } = render(<StrengthCalendarCard plan={plan} />);
       openCard(container);
       fireEvent.click(container.querySelector('[data-ss="calendar-ics"]') as HTMLButtonElement);
-      expect(create).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
       const blob = create.mock.calls[0][0] as Blob;
       expect(blob.type).toContain('text/calendar');
       expect(clickSpy).toHaveBeenCalledTimes(1);
-      expect(container.querySelector('[data-calendar-ics-status]')!.textContent).not.toContain('⚠');
+      await waitFor(() =>
+        expect(container.querySelector('[data-calendar-ics-status]')!.textContent).not.toContain('⚠'),
+      );
     } finally {
       URL.createObjectURL = origCreate;
       URL.revokeObjectURL = origRevoke;
@@ -213,7 +217,7 @@ describe('StrengthCalendarCard', () => {
     }
   });
 
-  it('ошибка onExportIcs → сообщение «⚠ .ics не сформирован»', () => {
+  it('ошибка onExportIcs → сообщение «⚠ .ics не сформирован»', async () => {
     const plan = makePlan('weightlifting');
     const onExportIcs = vi.fn(() => {
       throw new Error('boom');
@@ -221,8 +225,10 @@ describe('StrengthCalendarCard', () => {
     const { container } = render(<StrengthCalendarCard plan={plan} onExportIcs={onExportIcs} />);
     openCard(container);
     fireEvent.click(container.querySelector('[data-ss="calendar-ics"]') as HTMLButtonElement);
-    const status = container.querySelector('[data-calendar-ics-status]') as HTMLElement;
-    expect(status.textContent).toContain('⚠ .ics не сформирован');
+    await waitFor(() => {
+      const status = container.querySelector('[data-calendar-ics-status]') as HTMLElement;
+      expect(status.textContent).toContain('⚠ .ics не сформирован');
+    });
   });
 
   it('без plan рендерит null', () => {

@@ -8,13 +8,10 @@
  */
 
 import type { TASpecBlock } from './strength-sport-ta-spec-block.engine';
+import { saveTextFileApk } from '../../core/apk-share';
 
 function escIcs(s: string): string {
-  return String(s)
-    .replace(/\\/g, '\\\\')
-    .replace(/;/g, '\\;')
-    .replace(/,/g, '\\,')
-    .replace(/\r?\n/g, '\\n');
+  return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 }
 
 function toDateStr(d: Date): string {
@@ -48,20 +45,31 @@ export function buildTAIcs(spec: TASpecBlock | null | undefined, opts: TAIcsOpts
   const stamp = toDateStr(new Date());
   const events = spec.weeks.map((w, i) => {
     const dt = toDateStr(mondayOfWeek(ref, i));
-    const sets = Object.entries(w.targetSets).map(([k, v]) => `${k} ${v}×5`).join(', ');
+    const sets = Object.entries(w.targetSets)
+      .map(([k, v]) => `${k} ${v}×5`)
+      .join(', ');
     const summary = escIcs(`${title}: нед ${w.week} — ${sets || 'техника'}`);
     const desc = escIcs(`${w.note}\nФазы: ${spec.weakPoints.join(', ') || '—'}`);
-    return ['BEGIN:VEVENT', `UID:ta-spec-w${w.week}-${stamp}@bodybuildhealth`, `DTSTAMP:${stamp}T000000`, `DTSTART;VALUE=DATE:${dt}`, `SUMMARY:${summary}`, `DESCRIPTION:${desc}`, 'END:VEVENT'].join('\r\n');
+    return [
+      'BEGIN:VEVENT',
+      `UID:ta-spec-w${w.week}-${stamp}@bodybuildhealth`,
+      `DTSTAMP:${stamp}T000000`,
+      `DTSTART;VALUE=DATE:${dt}`,
+      `SUMMARY:${summary}`,
+      `DESCRIPTION:${desc}`,
+      'END:VEVENT',
+    ].join('\r\n');
   });
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//BodyBuildHealth//TA Spec//RU', ...events, 'END:VCALENDAR'].join('\r\n');
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//BodyBuildHealth//TA Spec//RU', ...events, 'END:VCALENDAR'].join(
+    '\r\n',
+  );
 }
 
-export function downloadTAIcs(ics: string, filename = 'ta-spec-block.ics'): void {
+export async function downloadTAIcs(ics: string, filename = 'ta-spec-block.ics'): Promise<boolean> {
   try {
-    const blob = new Blob([ics], { type: 'text/calendar' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = filename; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-  } catch { /* noop */ }
+    const out = await saveTextFileApk(filename, ics, 'text/calendar;charset=utf-8');
+    return out !== 'failed';
+  } catch {
+    return false;
+  }
 }
