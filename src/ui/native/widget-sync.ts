@@ -83,14 +83,23 @@ import { addFiberMicros } from '../../core/nutrition-micros';
 import { ruCount, RU_APPROACHES } from '../../engines/ru-plural';
 import {
   readCoachPlanner,
-  writeCoachPlanner,
+  writeCoachPlannerChecked,
   tasksForDate,
   tasksInRange,
   overdueCoachTasks,
-  updateCoachTask,
+  completeCoachTask,
   addCoachTask,
   coachTaskPriority,
+  type CoachTask,
 } from '../../engines/coach/coach-planner.engine';
+import { coachTaskReminderKey } from '../../engines/coach/coach-week.engine';
+import {
+  clearNotifySnooze,
+  coachSnoozeKey,
+  queueDueNotificationSync,
+  readNotifySnoozeRaw,
+  taskSnoozeKey,
+} from '../../core/notifications';
 import {
   readCoachNotes,
   writeCoachNotes,
@@ -162,6 +171,15 @@ export interface WidgetSyncResult {
    * честный уровень, который показываем в ручном синке.
    */
   setsPending: number;
+  /**
+   * Сколько задач/быстрых задач из виджета лежит в том же отложенном буфере и
+   * ждёт записи (квота/приватный режим). Поле появляется, когда есть ожидающие.
+   */
+  tasksPending?: number;
+  /** Не удалось сохранить отложенный буфер (квота/приватный режим): элементы не переживут проход. */
+  retryWriteFailed?: boolean;
+  /** Не удалось снять snooze-ключи закрытой задачи (квота/приватный режим). */
+  snoozeClearFailed?: boolean;
   trainingOk: boolean;
   workoutOk: boolean;
   complianceOk: boolean;
@@ -1693,6 +1711,67 @@ function addRank(item: { type?: string } | null | undefined): number {
   return type === 'task_add' || type === 'note_add' ? 0 : 1;
 }
 
+const TASK_REMINDER_HM_RE = /^(\d{1,2}):(\d{2})$/;
+
+/** Время напоминания задачи как в планировщике: `reminder` приоритетнее `time`. */
+function taskReminderHm(task: Pick<CoachTask, 'reminder' | 'time'>): string | null {
+  for (const candidate of [task.reminder, task.time]) {
+    const m = TASK_REMINDER_HM_RE.exec(String(candidate ?? '').trim());
+    if (!m) continue;
+    const hour = Number(m[1]);
+    const minute = Number(m[2]);
+    if (hour > 23 || minute > 59) continue;
+    return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+  }
+  return null;
+}
+
+/** Snooze-ключи задачи: канал планера (`task:...`) и канал тренера (`coach:...`). */
+function taskSnoozeKeysOf(task: CoachTask): string[] {
+  const keys: string[] = [];
+  const date = typeof task.date === 'string' ? task.date.slice(0, 10) : '';
+  const hm = taskReminderHm(task);
+  if (task.id && isIsoDate(date) && hm) keys.push(taskSnoozeKey(task.id, date, hm));
+  const coachKey = coachTaskReminderKey(task);
+  if (coachKey) keys.push(coachSnoozeKey(coachKey));
+  return keys;
+}
+
+/** Снять устаревшие snooze-ключи закрытой задачи (как UI при отметке «сделано»). */
+function clearDoneTaskSnoozes(task: CoachTask, storage: Storage | null): boolean {
+  if (!storage) return false;
+  try {
+    const keys = taskSnoozeKeysOf(task);
+    if (keys.length === 0) return true;
+    const stored = readNotifySnoozeRaw(storage);
+    let ok = true;
+    for (const key of keys) {
+      if (!(key in stored)) continue;
+      if (!clearNotifySnooze(key, storage)) ok = false;
+    }
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Пересобрать расписание уведомлений после правки задачи из виджета. */
+function queueTaskNotificationSync(): void {
+  try {
+    const pending = queueDueNotificationSync();
+    if (pending && typeof pending.catch === 'function') void pending.catch(() => undefined);
+  } catch {
+    /* уведомления — необязательный слой */
+  }
+}
+
+/** Валидный ISO-штамп из ts очереди; битый/вне диапазона → undefined (возьмём now). */
+function safeWidgetIsoFromTs(ts: unknown): string | undefined {
+  if (typeof ts !== 'number' || !ts || !Number.isFinite(ts)) return undefined;
+  const d = new Date(ts);
+  return Number.isFinite(d.getTime()) ? d.toISOString() : undefined;
+}
+
 /**
  * Приёмы пищи в дневнике — русские подписи («Завтрак», «Обед»…), а нативные
  * виджеты и старые очереди присылают английские ключи. Приводим к дневнику,
@@ -1742,11 +1821,11 @@ export function setWorkoutPlayerActive(active: boolean): void {
 const playerActive = (): boolean => workoutPlayerActive && typeof window !== 'undefined';
 
 /**
- * Отложенные подходы виджета. Очередь нативной стороны уже выдрана, когда
- * `applyWidgetQueue` начинает разбор: если архив вчерашней сессии не лёг
- * (квота/приватный режим), элемент некуда вернуть, и раньше подход исчезал
- * молча. Держим его здесь и повторяем на следующем синке — дата чужого дня
- * при этом не портится.
+ * Отложенные элементы виджета. Очередь нативной стороны уже выдрана, когда
+ * `applyWidgetQueue` начинает разбор: если запись не легла (квота/приватный
+ * режим), элемент некуда вернуть, и раньше он исчезал молча. Держим его здесь
+ * и повторяем на следующем синке. Буфер общий для подходов и задач виджета
+ * (историческое имя ключа `he_widget_set_retry_v1` сохранено для совместимости).
  */
 const WIDGET_SET_RETRY_KEY = 'he_widget_set_retry_v1';
 
@@ -1755,28 +1834,73 @@ function widgetSetSignature(it: QueuedItem): string {
   return `${Number(it.ts) || 0}|${String(it.exerciseName || '')}|${Number(it.weight) || 0}|${Number(it.reps) || 0}`;
 }
 
+/** Типы элементов, которые переживают неудачную запись в отложенном буфере. */
+function isRetryableWidgetItem(it: unknown): it is QueuedItem {
+  if (!it || typeof it !== 'object') return false;
+  const type = (it as { type?: unknown }).type;
+  return type === 'set_add' || type === 'task' || type === 'task_add';
+}
+
 function readWidgetSetRetry(): QueuedItem[] {
   const storage = localStorageRef();
   if (!storage) return [];
   try {
     const parsed = JSON.parse(storage.getItem(WIDGET_SET_RETRY_KEY) || '[]');
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((it): it is QueuedItem => !!it && typeof it === 'object' && it.type === 'set_add');
+    return parsed.filter(isRetryableWidgetItem);
   } catch {
     return [];
   }
 }
 
-function writeWidgetSetRetry(items: QueuedItem[]): void {
+function writeWidgetSetRetry(items: QueuedItem[]): boolean {
   const storage = localStorageRef();
-  if (!storage) return;
+  if (!storage) return false;
   try {
     if (items.length === 0) storage.removeItem(WIDGET_SET_RETRY_KEY);
     // Держим до 200 — столько же, сколько нативная очередь тренировки: иначе при
     // долгом отказе хранилища ack уже снял бы элементы, а буфер молча терял старые.
     else storage.setItem(WIDGET_SET_RETRY_KEY, JSON.stringify(items.slice(-200)));
+    return true;
   } catch {
-    /* хранилище недоступно — повторять некуда, элемент останется только в памяти этого прохода */
+    return false;
+  }
+}
+
+/** Подпись элемента буфера для дедупа повторной доставки из очереди. */
+function widgetRetrySignature(it: QueuedItem): string | null {
+  if (it.type === 'set_add') return `set|${widgetSetSignature(it)}`;
+  if (it.type === 'task') return `task|${String(it.id ?? '')}|${it.done === true ? '1' : '0'}`;
+  if (it.type === 'task_add') return `task_add|${String(it.id ?? '')}|${String(it.ts ?? '')}`;
+  return null;
+}
+
+function taskQueueItemId(it: QueuedItem | null | undefined): string {
+  return it && typeof it.id === 'string' ? it.id.slice(0, 80) : '';
+}
+
+/**
+ * Перекрывает ли свежий элемент очереди старую отложенную запись той же задачи.
+ * Новая отметка перекрывает только старую отметку (отложенное создание task_add —
+ * предпосылка, его сохраняем), а новое создание с тем же id — и старое создание,
+ * и старую отметку (последнее намерение важнее).
+ */
+function supersedesPendingTask(retry: QueuedItem, fresh: QueuedItem): boolean {
+  if (!retry || !fresh) return false;
+  if (retry.type !== 'task' && retry.type !== 'task_add') return false;
+  const id = taskQueueItemId(fresh);
+  if (!id || taskQueueItemId(retry) !== id) return false;
+  if (fresh.type === 'task') return retry.type === 'task';
+  if (fresh.type === 'task_add') return retry.type === 'task' || retry.type === 'task_add';
+  return false;
+}
+
+/** Убрать из списка отложенные записи той же задачи (последнее намерение важнее). */
+function dropPendingTaskRetries(list: QueuedItem[], id: string, includeTaskAdd: boolean): void {
+  for (let i = list.length - 1; i >= 0; i -= 1) {
+    const it = list[i];
+    if (!it || taskQueueItemId(it) !== id) continue;
+    if (it.type === 'task' || (includeTaskAdd && it.type === 'task_add')) list.splice(i, 1);
   }
 }
 
@@ -1882,6 +2006,12 @@ export function applyWidgetQueue(items: QueuedItem[]): {
   setsAdded: number;
   /** Подходы, оставшиеся в отложенном буфере (не легли в хранилище). */
   setsPending: number;
+  /** Задачи/быстрые задачи, оставшиеся в отложенном буфере (не легли в хранилище). */
+  tasksPending?: number;
+  /** Отложенный буфер не сохранился (квота/приватный режим): элементы не переживут проход. */
+  retryWriteFailed?: boolean;
+  /** Не удалось снять snooze-ключи закрытой задачи (квота/приватный режим). */
+  snoozeClearFailed?: boolean;
   workoutsStarted: number;
   workoutsFinished: number;
 } {
@@ -1896,24 +2026,32 @@ export function applyWidgetQueue(items: QueuedItem[]): {
   let setsAdded = 0;
   let workoutsStarted = 0;
   let workoutsFinished = 0;
+  let snoozeClearFailed = false;
   // Сначала создаём быстрые задачи/заметки, потом применяем остальное:
   // иначе отметка «сделано» у только что добавленной с виджета задачи
   // пришла бы раньше создания и потерялась бы.
-  // Отложенные подходы (провал архива на прошлом синке) идут в том же проходе:
-  // они уже выдран из нативной очереди, и без повтора подход исчез бы навсегда.
-  const retryPending = readWidgetSetRetry();
+  // Отложенные элементы (провал записи на прошлом синке) идут в том же проходе:
+  // они уже выдран из нативной очереди, и без повтора элемент исчез бы навсегда.
+  const retryPendingAll = readWidgetSetRetry();
+  // Свежий элемент той же задачи перекрывает старую отложенную отметку — даже
+  // если сам окажется no-op: иначе устаревший retry применится позже и откатит.
+  const retryPending = retryPendingAll.filter(
+    (pending) => !items.some((fresh) => supersedesPendingTask(pending, fresh)),
+  );
   const merged: QueuedItem[] = [];
-  const seenSets = new Set<string>();
+  const seenRetry = new Set<string>();
   for (const it of [...retryPending, ...items]) {
-    if (it && it.type === 'set_add') {
-      const sig = widgetSetSignature(it);
-      if (seenSets.has(sig)) continue;
-      seenSets.add(sig);
+    if (it) {
+      const sig = widgetRetrySignature(it);
+      if (sig) {
+        if (seenRetry.has(sig)) continue;
+        seenRetry.add(sig);
+      }
     }
     merged.push(it);
   }
   const ordered = merged.sort((a, b) => addRank(a) - addRank(b));
-  /** Подходы, которые не удалось записать из-за хранилища: повтор на следующем синке. */
+  /** Элементы (подходы/задачи), которые не удалось записать из-за хранилища: повтор на следующем синке. */
   const keepRetry: QueuedItem[] = [];
   for (const it of ordered) {
     try {
@@ -2027,33 +2165,68 @@ export function applyWidgetQueue(items: QueuedItem[]): {
       } else if (it.type === 'task' && it.id) {
         const storage = localStorageRef();
         const store = readCoachPlanner(storage);
-        const next = updateCoachTask(store, String(it.id), { done: it.done === true });
-        if (next !== store) {
-          writeCoachPlanner(storage, next);
-          tasks += 1;
+        const id = String(it.id);
+        const taskId = taskQueueItemId(it);
+        // Новая отметка той же задачи перекрывает старые отложенные отметки
+        // (последнее намерение важнее) — включая случай, когда сам новый пункт no-op.
+        if (taskId) dropPendingTaskRetries(keepRetry, taskId, false);
+        const current = store.items.find((t) => t.id === id) ?? null;
+        const targetDone = it.done === true;
+        // Та же семантика, что у UI (`completeCoachTask`): повторяющаяся задача
+        // при закрытии создаёт следующее вхождение, а снятие галочки снимает
+        // нетронутый дочерний дубль. Сверяем целевое состояние с текущим:
+        // `completeCoachTask` — toggle, повтор с тем же done не должен откатывать.
+        if (current && current.done !== targetDone) {
+          const next = completeCoachTask(store, id);
+          if (next !== store) {
+            // Квота/приватный режим: не считаем применение и не чистим snooze,
+            // пока задача не легла в хранилище; элемент ждёт повтора в буфере.
+            if (writeCoachPlannerChecked(storage, next)) {
+              tasks += 1;
+              if (targetDone && !clearDoneTaskSnoozes(current, storage)) snoozeClearFailed = true;
+            } else {
+              keepRetry.push(it);
+            }
+          }
+        } else if (!current) {
+          // Создание этой задачи ещё ждёт в буфере (task_add не лёг из-за квоты):
+          // отметку нельзя терять — на следующем синке она применится после создания.
+          const idKey = taskId || id.slice(0, 80);
+          const pendingAdd = [...retryPending, ...keepRetry].some(
+            (p) => p && p.type === 'task_add' && taskQueueItemId(p) === idKey,
+          );
+          if (pendingAdd) keepRetry.push(it);
         }
       } else if (it.type === 'task_add' && it.title) {
         // Быстрый редактор виджета: задача создаётся без открытия приложения,
         // id пришёл с нативной стороны — повторный drain не плодит дубли.
         const storage = localStorageRef();
         const store = readCoachPlanner(storage);
-        const res = addCoachTask(
-          store,
-          {
-            title: it.title,
-            date: it.date,
-            time: it.time ?? null,
-            priority: (it.priority as 'none' | 'low' | 'medium' | 'high' | undefined) ?? 'none',
-            list: 'inbox',
-          },
-          {
-            id: it.id,
-            now: it.ts ? new Date(it.ts).toISOString() : undefined,
-          },
-        );
-        if (res.task) {
-          writeCoachPlanner(storage, res.store);
-          tasksAdded += 1;
+        const rawId = typeof it.id === 'string' ? it.id.slice(0, 80) : '';
+        const taskId = taskQueueItemId(it);
+        // Новое создание с тем же id перекрывает старые отложенные записи этой задачи.
+        if (taskId) dropPendingTaskRetries(keepRetry, taskId, true);
+        // id уже есть в планшете (повторная доставка/коллизия) — не добавляем
+        // второй дубль: parseCoachPlanner всё равно отбросил бы его при чтении.
+        if (!rawId || !store.items.some((t) => t.id === rawId)) {
+          const res = addCoachTask(
+            store,
+            {
+              title: it.title,
+              date: it.date,
+              time: it.time ?? null,
+              priority: (it.priority as 'none' | 'low' | 'medium' | 'high' | undefined) ?? 'none',
+              list: 'inbox',
+            },
+            {
+              id: rawId || undefined,
+              now: safeWidgetIsoFromTs(it.ts),
+            },
+          );
+          if (res.task) {
+            if (writeCoachPlannerChecked(storage, res.store)) tasksAdded += 1;
+            else keepRetry.push(it);
+          }
         }
       } else if (it.type === 'note_add' && (it.title || it.body || it.checklist?.length)) {
         const storage = localStorageRef();
@@ -2071,7 +2244,7 @@ export function applyWidgetQueue(items: QueuedItem[]): {
           },
           {
             id: it.id,
-            now: it.ts ? new Date(it.ts).toISOString() : undefined,
+            now: safeWidgetIsoFromTs(it.ts),
           },
         );
         if (res.note) {
@@ -2519,14 +2692,28 @@ export function applyWidgetQueue(items: QueuedItem[]): {
         }
       }
     } catch {
-      // Один битый элемент не роняет остальные, но подход из очереди уже выдран из
+      // Один битый элемент не роняет остальные, но элемент из очереди уже выдран из
       // нативной стороны: без возврата в буфер он исчез бы молча. Повторим на следующем синке.
       if (it && it.type === 'set_add' && it.exerciseName) keepRetry.push(it);
+      else if (it && (it.type === 'task' || it.type === 'task_add')) {
+        const taskId = taskQueueItemId(it);
+        if (taskId) dropPendingTaskRetries(keepRetry, taskId, it.type === 'task_add');
+        keepRetry.push(it);
+      }
     }
   }
-  // Отложенные подходы переживают синк: успешные исчезают из списка, неудачные
+  // Отложенные элементы переживают синк: успешные исчезают из списка, неудачные
   // остаются до следующего прохода (архив/квота могли освободиться).
-  if (retryPending.length > 0 || keepRetry.length > 0) writeWidgetSetRetry(keepRetry);
+  let retryWriteFailed = false;
+  if (retryPendingAll.length > 0 || keepRetry.length > 0) {
+    retryWriteFailed = !writeWidgetSetRetry(keepRetry);
+  }
+  // Задачи из виджета меняют расписание напоминаний: пересобираем отложенно,
+  // чтобы серия быстрых правок схлопнулась в один пересчёт (как в UI).
+  if (tasks > 0 || tasksAdded > 0) queueTaskNotificationSync();
+  const persistedKeep = retryWriteFailed ? [] : keepRetry;
+  const setsPending = persistedKeep.filter((it) => it && it.type === 'set_add').length;
+  const tasksPending = persistedKeep.filter((it) => it && (it.type === 'task' || it.type === 'task_add')).length;
   return {
     waterMl,
     waterRemovedMl,
@@ -2537,7 +2724,10 @@ export function applyWidgetQueue(items: QueuedItem[]): {
     tasksAdded,
     notesAdded,
     setsAdded,
-    setsPending: keepRetry.length,
+    setsPending,
+    ...(tasksPending > 0 ? { tasksPending } : {}),
+    ...(retryWriteFailed ? { retryWriteFailed: true } : {}),
+    ...(snoozeClearFailed ? { snoozeClearFailed: true } : {}),
     workoutsStarted,
     workoutsFinished,
   };
@@ -2652,6 +2842,11 @@ function mergeWidgetSyncResult(total: WidgetSyncResult, pass: WidgetSyncResult):
     setsAdded: total.setsAdded + pass.setsAdded,
     // Уровень, а не сумма: сколько подходов ждёт записи после прохода.
     setsPending: Math.max(total.setsPending, pass.setsPending),
+    ...(Math.max(total.tasksPending ?? 0, pass.tasksPending ?? 0) > 0
+      ? { tasksPending: Math.max(total.tasksPending ?? 0, pass.tasksPending ?? 0) }
+      : {}),
+    ...(total.retryWriteFailed || pass.retryWriteFailed ? { retryWriteFailed: true } : {}),
+    ...(total.snoozeClearFailed || pass.snoozeClearFailed ? { snoozeClearFailed: true } : {}),
     workoutsStarted: total.workoutsStarted + pass.workoutsStarted,
     workoutsFinished: total.workoutsFinished + pass.workoutsFinished,
     trainingOk: total.trainingOk || pass.trainingOk,
@@ -2673,6 +2868,9 @@ async function doSyncAllWidgets(): Promise<WidgetSyncResult> {
   let notesAdded = 0;
   let setsAdded = 0;
   let setsPending = 0;
+  let tasksPending = 0;
+  let retryWriteFailed = false;
+  let snoozeClearFailed = false;
   let workoutsStarted = 0;
   let workoutsFinished = 0;
   try {
@@ -2700,13 +2898,16 @@ async function doSyncAllWidgets(): Promise<WidgetSyncResult> {
     notesAdded = applied.notesAdded;
     setsAdded = applied.setsAdded;
     setsPending = applied.setsPending;
+    tasksPending = applied.tasksPending ?? 0;
+    retryWriteFailed = applied.retryWriteFailed === true;
+    snoozeClearFailed = applied.snoozeClearFailed === true;
     workoutsStarted = applied.workoutsStarted;
     workoutsFinished = applied.workoutsFinished;
     // Подтверждаем ВСЕ пришедшие id, включая отброшенные дубли: иначе сбой ack
     // оставлял бы элемент в нативной очереди навсегда. Иды питания native-ack
     // игнорирует — он фильтрует только workout-очередь. Элементы, которые
-    // `applyWidgetQueue` не смог сохранить, тоже подтверждаем: они уже лежат в
-    // `he_widget_set_retry_v1` и будут повторены оттуда.
+    // `applyWidgetQueue` не смог сохранить (подходы/задачи), тоже подтверждаем:
+    // они уже лежат в `he_widget_set_retry_v1` и будут повторены оттуда.
     const ids = widgetQueueIds(items);
     if (ids.length > 0) {
       // В applied-ids — только id элементов workout-очереди: id питания к ней
@@ -2771,6 +2972,9 @@ async function doSyncAllWidgets(): Promise<WidgetSyncResult> {
     notesAdded,
     setsAdded,
     setsPending,
+    ...(tasksPending > 0 ? { tasksPending } : {}),
+    ...(retryWriteFailed ? { retryWriteFailed: true } : {}),
+    ...(snoozeClearFailed ? { snoozeClearFailed: true } : {}),
     workoutsStarted,
     workoutsFinished,
     trainingOk,

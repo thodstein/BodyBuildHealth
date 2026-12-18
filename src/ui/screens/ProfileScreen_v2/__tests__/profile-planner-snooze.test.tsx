@@ -34,7 +34,7 @@ vi.mock('../../../../core/notifications', async (importOriginal) => {
   };
 });
 
-import { ProfilePlannerTab, taskReminderHm } from '../ProfilePlannerTab';
+import { ProfilePlannerTab, addLocalDaysMs, taskReminderHm } from '../ProfilePlannerTab';
 import { runBackInterceptors } from '../../../../core/native-bridge';
 import { resetAppPlatformCache } from '../../../../core/app-platform';
 import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
@@ -47,6 +47,7 @@ import {
   taskSnoozeKey,
 } from '../../../../core/notifications';
 import { getDefaultSettings } from '../../../../core/types';
+import { toastStore } from '../../../../core/toast';
 import {
   emptyCoachReminderSettings,
   setCoachRemindersEnabled,
@@ -170,7 +171,7 @@ describe('кнопка и меню snooze', () => {
     expect(triggerOf(container, 't6')).not.toBeNull();
   });
 
-  it('меню: role=menu, три опции 44px, без нативных контролов; «Сбросить» только при активном snooze', () => {
+  it('меню: role=menu, пять опций 44px, без нативных контролов; «Сбросить» только при активном snooze', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
     seed();
@@ -182,13 +183,15 @@ describe('кнопка и меню snooze', () => {
     expect(menu.getAttribute('role')).toBe('menu');
     expect(menu.querySelector('select, input[type="checkbox"], input[type="radio"]')).toBeNull();
     const items = menuItems(container);
-    expect(items.map((el) => el.textContent)).toEqual(['+1 час', '+3 часа', 'До утра (09:00)']);
+    expect(items.map((el) => el.textContent)).toEqual(['+1 час', '+3 часа', '+1 день', '+3 дня', 'До утра (09:00)']);
     for (const el of items) {
       expect(el.getAttribute('role')).toBe('menuitem');
       expect(parseInt(el.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
       expect(parseInt(el.style.minWidth, 10)).toBeGreaterThanOrEqual(44);
     }
     expect(menu.querySelector('[data-planner="snooze-clear"]')).toBeNull();
+    // Мышь открывает меню с фокусом на первом пункте — как клавиатура.
+    expect(document.activeElement).toBe(items[0]);
   });
 
   it('с активной записью snooze в меню появляется «Сбросить отложенное»', () => {
@@ -229,6 +232,60 @@ describe('выбор snooze', () => {
     const after = taskOf('t1');
     expect(after?.date).toBe(before?.date);
     expect(after?.time).toBe('18:30');
+  });
+
+  it('«+1 день» и «+3 дня» ставят тот же час следующих суток и честно показывают дату', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    const { container } = render(<ProfilePlannerTab />);
+    const key = taskSnoozeKey('t1', seededToday, '18:30');
+
+    openSnooze(container, 't1');
+    expect(menuItems(container).map((el) => el.textContent)).toEqual(expect.arrayContaining(['+1 день', '+3 дня']));
+    fireEvent.click(container.querySelector('[data-planner="snooze-1d"]') as HTMLElement);
+    expect(readNotifySnooze(localStorage)).toEqual({
+      [key]: new Date(2026, 11, 16, 18, 30, 0, 0).getTime(),
+    });
+    expect(noticeText(container)).toContain('до 18:30');
+    expect(noticeText(container)).toContain('16.12');
+    expect(notify.queue).toHaveBeenCalledTimes(1);
+
+    openSnooze(container, 't1');
+    fireEvent.click(container.querySelector('[data-planner="snooze-3d"]') as HTMLElement);
+    expect(readNotifySnooze(localStorage)).toEqual({
+      [key]: new Date(2026, 11, 18, 18, 30, 0, 0).getTime(),
+    });
+    expect(noticeText(container)).toContain('до 18:30');
+    expect(noticeText(container)).toContain('18.12');
+    expect(notify.queue).toHaveBeenCalledTimes(2);
+  });
+
+  it('«+1 день» в тихих часах сдвигается на их конец, как и остальные пресеты', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 23, 30, 0));
+    seed();
+    saveFeatureNotifyPrefs({
+      version: 1,
+      notes: false,
+      tasks: true,
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    });
+    const { container } = render(<ProfilePlannerTab />);
+    openSnooze(container, 't1');
+    fireEvent.click(container.querySelector('[data-planner="snooze-1d"]') as HTMLElement);
+
+    const key = taskSnoozeKey('t1', seededToday, '18:30');
+    // 23:30 сегодня + сутки = 23:30 завтра (тихие часы) → эффективно 08:00 послезавтра.
+    expect(readNotifySnooze(localStorage)).toEqual({
+      [key]: new Date(2026, 11, 16, 23, 30, 0, 0).getTime(),
+    });
+    const notice = noticeText(container);
+    expect(notice).toContain('08:00');
+    expect(notice).toContain('17.12');
+    expect(notice).not.toContain('23:30');
   });
 
   it('ключ строится по reminder (09:00), даже если у задачи есть time', () => {
@@ -506,29 +563,48 @@ describe('снятие отложенного snooze', () => {
     }
   });
 
-  it('выполненная задача с отложенным напоминанием: только «Сбросить отложенное» и снятие работает', () => {
+  it('выполненная задача с отложенным напоминанием: «Снять напоминание» чистит task- и coach-ключи', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
     seed();
+    const task5 = taskOf('t5')!;
     const key = taskSnoozeKey('t5', seededToday, '12:00');
+    const coachKey = coachSnoozeKey(coachTaskReminderKey(task5)!);
     const until = new Date(2026, 11, 15, 12, 30, 0, 0).getTime();
     setNotifySnooze(key, until, localStorage);
+    setNotifySnooze(coachKey, until, localStorage);
     const { container } = render(<ProfilePlannerTab />);
     const trigger = triggerOf(container, 't5');
     expect(trigger).not.toBeNull();
     expect(parseInt(trigger.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
     expect(parseInt(trigger.style.minWidth, 10)).toBeGreaterThanOrEqual(44);
     fireEvent.click(trigger);
-    expect(menuItems(container).map((el) => el.textContent)).toEqual(['Сбросить отложенное']);
-    fireEvent.click(container.querySelector('[data-planner="snooze-clear"]') as HTMLElement);
+    const clear = container.querySelector('[data-planner="snooze-clear"]') as HTMLElement;
+    expect(menuItems(container).map((el) => el.textContent)).toEqual(['Снять напоминание']);
+    expect(clear.getAttribute('aria-label')).toContain('Снять');
+    fireEvent.click(clear);
 
     expect(readNotifySnooze(localStorage)).toEqual({});
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).toEqual({});
     expect(notify.queue).toHaveBeenCalledTimes(1);
     expect(noticeText(container)).toContain('Отложенное напоминание снято');
     expect(container.querySelector('[data-planner="snooze-menu"]')).toBeNull();
     // Запись снята — кнопка у выполненной задачи исчезает, задача остаётся выполненной.
     expect(triggerOf(container, 't5')).toBeNull();
     expect(taskOf('t5')?.done).toBe(true);
+  });
+});
+
+describe('локальные сутки snooze', () => {
+  it('addLocalDaysMs прибавляет календарные дни, сохраняя локальное HH:MM (DST-safe)', () => {
+    const base = new Date(2026, 2, 28, 9, 30, 0, 0);
+    expect(addLocalDaysMs(base.getTime(), 1)).toBe(new Date(2026, 2, 29, 9, 30, 0, 0).getTime());
+    expect(addLocalDaysMs(base.getTime(), 3)).toBe(new Date(2026, 2, 31, 9, 30, 0, 0).getTime());
+    const plus3 = new Date(addLocalDaysMs(base.getTime(), 3));
+    expect([plus3.getFullYear(), plus3.getMonth(), plus3.getDate(), plus3.getHours(), plus3.getMinutes()]).toEqual([
+      2026, 2, 31, 9, 30,
+    ]);
+    expect(addLocalDaysMs(Number.NaN, 1)).toBeNaN();
   });
 });
 
@@ -608,15 +684,14 @@ describe('клавиатура и закрытие меню snooze', () => {
     const { container } = render(<ProfilePlannerTab />);
     const trigger = openSnooze(container, 't1');
     const items = () => menuItems(container);
-
-    fireEvent.keyDown(window, { key: 'ArrowDown' });
+    // Мышь открыла меню с фокусом на первом пункте; стрелка вниз идёт ко второму.
     expect(document.activeElement).toBe(items()[0]);
     fireEvent.keyDown(window, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(items()[1]);
     fireEvent.keyDown(window, { key: 'ArrowUp' });
     expect(document.activeElement).toBe(items()[0]);
     fireEvent.keyDown(window, { key: 'End' });
-    expect(document.activeElement).toBe(items()[2]);
+    expect(document.activeElement).toBe(items()[4]);
     fireEvent.keyDown(window, { key: 'Home' });
     expect(document.activeElement).toBe(items()[0]);
 
@@ -878,5 +953,58 @@ describe('очистка устаревших snooze-ключей задачи',
     expect(notify.queue).toHaveBeenCalledTimes(1);
     expect(taskOf('t1')).toBeUndefined();
     expect(container.querySelector('[data-task-id="t1"]')).toBeNull();
+  });
+
+  it('ошибка очистки устаревшего snooze при отметке «сделано» показывается честно', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    const { container } = render(<ProfilePlannerTab />);
+    const { taskKey } = seedTaskAndCoachSnoozes();
+    const toasts: { type?: string; message: string }[] = [];
+    const unsub = toastStore.subscribe((t) => toasts.push({ type: t.type, message: t.message }));
+    const originalSetItem = localStorage.setItem.bind(localStorage);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === NOTIFY_SNOOZE_KEY) throw new Error('QuotaExceededError');
+      originalSetItem(key, value);
+    });
+    try {
+      fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="toggle"]') as HTMLElement);
+      expect(taskOf('t1')?.done).toBe(true);
+      // Запись осталась (очистка не прошла), но UI не молчит об этом.
+      expect(readNotifySnooze(localStorage)).toHaveProperty(taskKey);
+      expect(container.querySelector('[data-planner="notice"]')?.textContent).toContain('Не удалось снять устаревшие');
+      expect(container.querySelector('[data-planner="error"]')?.textContent).toContain('Не удалось снять устаревшие');
+      expect(toasts.some((t) => t.type === 'error' && t.message.includes('Не удалось снять устаревшие'))).toBe(true);
+    } finally {
+      spy.mockRestore();
+      unsub();
+    }
+  });
+
+  it('ошибка очистки при внешнем удалении (storage) тоже показывается честно', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    const { container } = render(<ProfilePlannerTab />);
+    const { taskKey } = seedTaskAndCoachSnoozes();
+    const toasts: { type?: string; message: string }[] = [];
+    const unsub = toastStore.subscribe((t) => toasts.push({ type: t.type, message: t.message }));
+    writeCoachPlanner(localStorage, emptyCoachPlanner());
+    const originalSetItem = localStorage.setItem.bind(localStorage);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === NOTIFY_SNOOZE_KEY) throw new Error('QuotaExceededError');
+      originalSetItem(key, value);
+    });
+    try {
+      fireEvent(window, new Event('storage'));
+      expect(readNotifySnooze(localStorage)).toHaveProperty(taskKey);
+      expect(container.querySelector('[data-planner="notice"]')?.textContent).toContain('Не удалось снять устаревшие');
+      expect(container.querySelector('[data-planner="error"]')?.textContent).toContain('Не удалось снять устаревшие');
+      expect(toasts.some((t) => t.type === 'error' && t.message.includes('Не удалось снять устаревшие'))).toBe(true);
+    } finally {
+      spy.mockRestore();
+      unsub();
+    }
   });
 });

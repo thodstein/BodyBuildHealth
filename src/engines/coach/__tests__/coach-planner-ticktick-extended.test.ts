@@ -145,7 +145,7 @@ describe('подзадачи', () => {
       },
       { id: 't', now: NOW },
     );
-    const done = completeCoachTask(r.store, 't', { now: NOW });
+    const done = completeCoachTask(r.store, 't', { now: NOW, today: TODAY });
     const next = done.items.find((t) => t.id !== 't')!;
     expect(next.subtasks).toEqual([{ id: 's1', title: 'Разминка', done: false }]);
     expect(next.tags).toEqual(['зал']);
@@ -415,12 +415,12 @@ describe('серия и снятая галочка', () => {
       { title: 'Кардио', date: TODAY, repeat: 'daily' },
       { id: 't', now: NOW },
     ).store;
-    s = completeCoachTask(s, 't', { now: NOW });
+    s = completeCoachTask(s, 't', { now: NOW, today: TODAY });
     expect(s.items).toHaveLength(2);
     const spawned = s.items.find((t) => t.id !== 't')!;
     expect(spawned).toMatchObject({ date: '2026-11-05', done: false, spawnedFrom: 't' });
 
-    s = completeCoachTask(s, 't', { now: NOW });
+    s = completeCoachTask(s, 't', { now: NOW, today: TODAY });
     expect(s.items).toHaveLength(1);
     expect(s.items[0]).toMatchObject({ id: 't', done: false });
     expect(s.items[0].completedAt).toBeUndefined();
@@ -432,10 +432,10 @@ describe('серия и снятая галочка', () => {
       { title: 'Кардио', date: TODAY, repeat: 'daily' },
       { id: 't', now: NOW },
     ).store;
-    s = completeCoachTask(s, 't', { now: NOW });
+    s = completeCoachTask(s, 't', { now: NOW, today: TODAY });
     const childId = s.items.find((t) => t.id !== 't')!.id;
     s = updateCoachTask(s, childId, { title: 'Кардио (важное)' }, { now: NOW });
-    s = completeCoachTask(s, 't', { now: NOW });
+    s = completeCoachTask(s, 't', { now: NOW, today: TODAY });
     expect(s.items).toHaveLength(2);
     expect(s.items.find((t) => t.id === childId)?.title).toBe('Кардио (важное)');
   });
@@ -446,10 +446,10 @@ describe('серия и снятая галочка', () => {
       { title: 'Кардио', date: TODAY, repeat: 'daily' },
       { id: 't', now: NOW },
     ).store;
-    s = completeCoachTask(s, 't', { now: NOW });
+    s = completeCoachTask(s, 't', { now: NOW, today: TODAY });
     const childId = s.items.find((t) => t.id !== 't')!.id;
     s = moveCoachTask(s, childId, '2026-11-10', { now: NOW });
-    s = completeCoachTask(s, 't', { now: NOW });
+    s = completeCoachTask(s, 't', { now: NOW, today: TODAY });
     expect(s.items).toHaveLength(2);
   });
 
@@ -459,11 +459,11 @@ describe('серия и снятая галочка', () => {
       { title: 'Кардио', date: TODAY, repeat: 'daily' },
       { id: 't', now: NOW },
     ).store;
-    s = completeCoachTask(s, 't', { now: NOW });
+    s = completeCoachTask(s, 't', { now: NOW, today: TODAY });
     const childId = s.items.find((t) => t.id !== 't')!.id;
     s = updateCoachTask(s, childId, { repeat: 'none' }, { now: NOW });
     expect(s.items.find((t) => t.id === childId)?.spawnedFrom).toBeUndefined();
-    s = completeCoachTask(s, 't', { now: NOW });
+    s = completeCoachTask(s, 't', { now: NOW, today: TODAY });
     expect(s.items).toHaveLength(2);
   });
 });
@@ -736,13 +736,13 @@ describe('пропуск вхождения серии', () => {
       { title: 'Кардио', date: TODAY, repeat: 'daily' },
       { id: 't', now: NOW },
     ).store;
-    const skipped = skipCoachRepeat(s, 't', { now: NOW });
+    const skipped = skipCoachRepeat(s, 't', { now: NOW, today: TODAY });
     expect(skipped.items).toHaveLength(1);
     expect(skipped.items[0]).toMatchObject({ date: '2026-11-05', done: false });
     expect(skipped.items[0].completedAt).toBeUndefined();
     // Второй пропуск — ещё дальше: можно «догнать» отставшую серию.
-    expect(skipCoachRepeat(skipped, 't', { now: NOW }).items[0].date).toBe('2026-11-06');
-    expect(skipCoachRepeat(s, 't', { now: NOW, times: 2 }).items[0].date).toBe('2026-11-06');
+    expect(skipCoachRepeat(skipped, 't', { now: NOW, today: TODAY }).items[0].date).toBe('2026-11-06');
+    expect(skipCoachRepeat(s, 't', { now: NOW, times: 2, today: TODAY }).items[0].date).toBe('2026-11-06');
   });
 
   it('по дням недели берёт следующий выбранный день', () => {
@@ -752,7 +752,7 @@ describe('пропуск вхождения серии', () => {
       { id: 't', now: NOW },
     ).store;
     // TODAY — среда; ближайшая пятница — 6 ноября.
-    expect(skipCoachRepeat(s, 't', { now: NOW }).items[0].date).toBe('2026-11-06');
+    expect(skipCoachRepeat(s, 't', { now: NOW, today: TODAY }).items[0].date).toBe('2026-11-06');
   });
 
   it('новое вхождение начинает чеклист заново и не тащит ручной порядок', () => {
@@ -769,7 +769,7 @@ describe('пропуск вхождения серии', () => {
     expect(coachSubtaskProgress(s.items.find((t) => t.id === 't')!)).toMatchObject({ done: 1, total: 2 });
     expect(s.items.find((t) => t.id === 't')?.order).toBe(0);
 
-    const skipped = skipCoachRepeat(s, 't', { now: NOW });
+    const skipped = skipCoachRepeat(s, 't', { now: NOW, today: TODAY });
     const moved = skipped.items.find((t) => t.id === 't')!;
     expect(moved.date).toBe('2026-11-05');
     expect(moved.done).toBe(false);

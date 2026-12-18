@@ -258,6 +258,36 @@ export function readAgendaSources(storage: AgendaStorage | null | undefined): Ag
   }
 }
 
+export interface AgendaSourcesWriteResult {
+  ok: boolean;
+  enabled: AgendaSourceId[];
+}
+
+/**
+ * Честная запись выбора источников: `ok=false` при квоте/приватном режиме,
+ * чтобы UI не показывал «сохранено» и откатил чипы. Старый writeAgendaSources
+ * оставлен для совместимости (возвращает только массив).
+ */
+export function writeAgendaSourcesChecked(
+  storage:
+    { getItem?: (key: string) => string | null; setItem?: (key: string, value: string) => void } | null | undefined,
+  enabled: readonly AgendaSourceId[],
+): AgendaSourcesWriteResult {
+  const prev = readAgendaSources(storage as AgendaStorage | null | undefined);
+  const next = sanitizeAgendaSources(enabled);
+  if (!storage || typeof storage.setItem !== 'function') return { ok: false, enabled: prev };
+  const payload = JSON.stringify({ version: 1, enabled: next });
+  try {
+    storage.setItem(AGENDA_SOURCES_KEY, payload);
+    if (typeof storage.getItem === 'function' && storage.getItem(AGENDA_SOURCES_KEY) !== payload) {
+      return { ok: false, enabled: prev };
+    }
+    return { ok: true, enabled: next };
+  } catch {
+    return { ok: false, enabled: prev };
+  }
+}
+
 export function writeAgendaSources(
   storage: { setItem?: (key: string, value: string) => void } | null | undefined,
   enabled: readonly AgendaSourceId[],
@@ -267,7 +297,7 @@ export function writeAgendaSources(
     try {
       storage.setItem(AGENDA_SOURCES_KEY, JSON.stringify({ version: 1, enabled: next }));
     } catch {
-      /* quota/private — выбор не критичен для чтения данных */
+      /* legacy-обёртка: ошибку квоты игнорирует, UI использует Checked-вариант */
     }
   }
   return next;
@@ -1273,16 +1303,28 @@ export function readAgendaTimeOverrides(storage: AgendaStorage | null | undefine
  * Поставить/сбросить время события. `null` или `''` — вернуть время источника.
  * Возвращает актуальную карту (для состояния UI).
  */
-export function writeAgendaTimeOverride(
+export interface AgendaTimeOverrideWriteResult {
+  ok: boolean;
+  times: Record<string, string>;
+}
+
+/**
+ * Честная запись поправки времени: при квоте возвращает ok=false и карту до
+ * записи, чтобы UI не оставлял «применённое» время, которого нет в хранилище.
+ */
+export function writeAgendaTimeOverrideChecked(
   storage:
     { getItem?: (key: string) => string | null; setItem?: (key: string, value: string) => void } | null | undefined,
   eventId: string,
   time: string | null,
-): Record<string, string> {
+): AgendaTimeOverrideWriteResult {
+  const prev = readAgendaTimeOverrides(storage as AgendaStorage | null | undefined);
+  const next: Record<string, string> = { ...prev };
   const id = text(eventId, 160);
-  const next = readAgendaTimeOverrides(storage as AgendaStorage | null | undefined);
   const valid = time ? validTime(time) : '';
-  if (!id) return next;
+  if (!id) return { ok: false, times: prev };
+  // Невалидное непустое время — отвергаем, не сбрасывая существующую поправку.
+  if (time && !valid) return { ok: false, times: prev };
   if (valid) next[id] = valid;
   else delete next[id];
   // localStorage не резиновый: старые поправки не должны расти вечно.
@@ -1290,14 +1332,26 @@ export function writeAgendaTimeOverride(
   if (keys.length > AGENDA_TIME_MAX) {
     for (const stale of keys.slice(0, keys.length - AGENDA_TIME_MAX)) delete next[stale];
   }
-  if (storage && typeof storage.setItem === 'function') {
-    try {
-      storage.setItem(AGENDA_TIME_KEY, JSON.stringify({ version: 1, times: next }));
-    } catch {
-      /* quota/private — поправка не критична для чтения данных */
+  if (!storage || typeof storage.setItem !== 'function') return { ok: false, times: prev };
+  const payload = JSON.stringify({ version: 1, times: next });
+  try {
+    storage.setItem(AGENDA_TIME_KEY, payload);
+    if (typeof storage.getItem === 'function' && storage.getItem(AGENDA_TIME_KEY) !== payload) {
+      return { ok: false, times: prev };
     }
+    return { ok: true, times: next };
+  } catch {
+    return { ok: false, times: prev };
   }
-  return next;
+}
+
+export function writeAgendaTimeOverride(
+  storage:
+    { getItem?: (key: string) => string | null; setItem?: (key: string, value: string) => void } | null | undefined,
+  eventId: string,
+  time: string | null,
+): Record<string, string> {
+  return writeAgendaTimeOverrideChecked(storage, eventId, time).times;
 }
 
 /** Применить поправки времени (и вернуть новые объекты только там, где меняли). */

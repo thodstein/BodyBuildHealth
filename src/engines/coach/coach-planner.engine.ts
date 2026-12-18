@@ -163,6 +163,10 @@ export interface CoachTask {
   repeatDays?: number[];
   /** Интервал в днях для `repeat: 'custom'`: 1..365. */
   repeatInterval?: number;
+  /** День месяца якоря для `repeat: 'monthly' | 'yearly'`: 1..31. */
+  repeatAnchorDay?: number;
+  /** Месяц якоря для `repeat: 'yearly'`: 1..12. */
+  repeatAnchorMonth?: number;
   /** Список/папка задачи. */
   list?: CoachTaskList;
   /** Теги (TickTick tag), без `#`, без дублей. */
@@ -183,6 +187,13 @@ export interface CoachTask {
    * трогала уже начатую/изменённую задачу.
    */
   spawnedFrom?: string;
+  /**
+   * Целевая дата, на которую серия породила это вхождение (YYYY-MM-DD).
+   * У нетронутого вхождения совпадает с `date`; при переносе ребёнка
+   * сбрасывается. Нужен, чтобы снятие галочки у просроченного родителя
+   * находило догоняющее вхождение, а не только «следующее от даты».
+   */
+  spawnedFor?: string;
 }
 
 export const coachTaskPriority = (t: CoachTask): CoachTaskPriority => t.priority ?? 'none';
@@ -263,6 +274,41 @@ export function normalizeRepeatInterval(v: unknown): number {
   const n = Math.trunc(Number(v));
   if (!Number.isFinite(n) || n <= 0) return COACH_REPEAT_INTERVAL_DEFAULT;
   return Math.min(COACH_REPEAT_INTERVAL_MAX, Math.max(COACH_REPEAT_INTERVAL_MIN, n));
+}
+
+function anchorNumber(v: unknown): number {
+  return typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+}
+
+/** День месяца-якоря повтора: целое 1..31, иначе undefined. */
+function normalizeRepeatAnchorDay(v: unknown): number | undefined {
+  const n = anchorNumber(v);
+  return Number.isInteger(n) && n >= 1 && n <= 31 ? n : undefined;
+}
+
+/** Месяц-якорь годового повтора: целое 1..12, иначе undefined. */
+function normalizeRepeatAnchorMonth(v: unknown): number | undefined {
+  const n = anchorNumber(v);
+  return Number.isInteger(n) && n >= 1 && n <= 12 ? n : undefined;
+}
+
+/**
+ * Поля-якоря повтора для даты: «31 января» остаётся 31-м числом и после
+ * короткого февраля, а «29 февраля» возвращается в високосный год.
+ * Для остальных правил якорей нет.
+ */
+function repeatAnchorFields(
+  date: string,
+  repeat: CoachRepeat,
+  keep?: { repeatAnchorDay?: unknown; repeatAnchorMonth?: unknown },
+): Pick<CoachTask, 'repeatAnchorDay' | 'repeatAnchorMonth'> {
+  if (repeat !== 'monthly' && repeat !== 'yearly') return {};
+  const d = parseLocalIsoDate(date);
+  if (!d) return {};
+  const day = normalizeRepeatAnchorDay(keep?.repeatAnchorDay) ?? d.getDate();
+  if (repeat === 'monthly') return { repeatAnchorDay: day };
+  const month = normalizeRepeatAnchorMonth(keep?.repeatAnchorMonth) ?? d.getMonth() + 1;
+  return { repeatAnchorDay: day, repeatAnchorMonth: month };
 }
 
 /**
@@ -407,6 +453,16 @@ function dateFromParts(year: number, month: number, day: number): string | null 
   return localIsoDate(d);
 }
 
+/** Календарный сдвиг на N месяцев с зажимом дня (31 января + 1 месяц = 28 февраля). */
+function addMonthsIso(iso: string, months: number): string {
+  const d = parseLocalIsoDate(iso);
+  if (!d) return iso;
+  const y = d.getFullYear();
+  const m = d.getMonth() + months;
+  const lastDay = new Date(y, m + 1, 0).getDate();
+  return localIsoDate(new Date(y, m, Math.min(d.getDate(), lastDay)));
+}
+
 /** Короткая дата для подсказки: `22.11`. */
 export function fmtCoachDateShort(iso: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}` : iso;
@@ -439,12 +495,13 @@ export function parseCoachQuickAdd(input: string, today = localIsoDate()): Coach
   let work = String(input ?? '');
   const matched: string[] = [];
 
-  // `//` — заметка (как в TickTick).
+  // `//` — заметка (как в TickTick), только с границы токена: `https://…` и `a//b` — не заметка.
   let note = '';
-  const noteIdx = work.indexOf('//');
-  if (noteIdx >= 0) {
+  const noteMatch = /(^|\s)\/\//.exec(work);
+  if (noteMatch) {
+    const noteIdx = noteMatch.index;
     note = work
-      .slice(noteIdx + 2)
+      .slice(noteIdx + noteMatch[0].length)
       .trim()
       .slice(0, COACH_TASK_NOTE_MAX);
     work = work.slice(0, noteIdx);
@@ -468,7 +525,8 @@ export function parseCoachQuickAdd(input: string, today = localIsoDate()): Coach
     return space;
   });
 
-  // `!высокий` / `!!` (2 — средний, 3 и больше — высокий).
+  // `!высокий` / `!!` (2 — средний, 3 — высокий). Одиночный `!` — пунктуация,
+  // а не низкий приоритет (низкий — только `!низк…`).
   let priority: CoachTaskPriority | null = null;
   work = work.replace(/(^|\s)!(высок\p{L}*|средн\p{L}*|низк\p{L}*)(?=\s|$)/giu, (m, space: string, word: string) => {
     if (priority !== null) return m;
@@ -477,9 +535,9 @@ export function parseCoachQuickAdd(input: string, today = localIsoDate()): Coach
     return space;
   });
   if (priority === null) {
-    work = work.replace(/(^|\s)(!{1,3})(?=\s|$)/g, (m, space: string, marks: string) => {
+    work = work.replace(/(^|\s)(!{2,3})(?=\s|$)/g, (m, space: string, marks: string) => {
       if (priority !== null) return m;
-      priority = marks.length >= 3 ? 'high' : marks.length === 2 ? 'medium' : 'low';
+      priority = marks.length >= 3 ? 'high' : 'medium';
       matched.push(`приоритет: ${COACH_PRIORITY_LABELS[priority]}`);
       return space;
     });
@@ -539,6 +597,19 @@ export function parseCoachQuickAdd(input: string, today = localIsoDate()): Coach
       },
     );
   }
+  if (repeat === null) {
+    // «каждые N недель» — свой интервал в днях (7*N, зажат в 1..365).
+    work = work.replace(
+      /(^|\s)(каждые|раз в)\s+(\d{1,3})\s+недел\p{L}*(?=\s|$)/giu,
+      (m, space: string, _w: string, num: string) => {
+        if (repeat !== null) return m;
+        repeat = 'custom';
+        repeatInterval = normalizeRepeatInterval(Math.max(1, Math.trunc(Number(num))) * 7);
+        matched.push(`Каждые ${repeatInterval} дн.`);
+        return space;
+      },
+    );
+  }
 
   // Даты. Первая распознанная побеждает, остальные остаются в заголовке.
   let date: string | null = null;
@@ -568,6 +639,19 @@ export function parseCoachQuickAdd(input: string, today = localIsoDate()): Coach
     return space;
   });
 
+  work = work.replace(/(^|\s)через\s+(\d{1,3})\s+недел\p{L}*(?=\s|$)/giu, (m, space: string, num: string) => {
+    if (date !== null) return m;
+    rememberDate(shiftIsoDate(today, Math.max(1, Math.trunc(Number(num))) * 7));
+    return space;
+  });
+
+  work = work.replace(/(^|\s)через\s+(\d{1,3}\s+)?месяц\p{L}*(?=\s|$)/giu, (m, space: string, numRaw?: string) => {
+    if (date !== null) return m;
+    const months = numRaw ? Math.max(1, Math.trunc(Number(numRaw))) : 1;
+    rememberDate(addMonthsIso(today, months));
+    return space;
+  });
+
   work = work.replace(
     /(^|\s)(?:(?:в|во)\s+(?:эту|этот|это|ближайш\p{L}*|следующ\p{L}*)\s+)?(?:(?:в|во)\s+)?(пн|вт|ср|чт|пт|сб|вс|понед\p{L}*|вторн\p{L}*|сред\p{L}*|четвер\p{L}*|пятниц\p{L}*|суббот\p{L}*|воскрес\p{L}*)(?=\s|$)/giu,
     (m, space: string, word: string) => {
@@ -587,13 +671,29 @@ export function parseCoachQuickAdd(input: string, today = localIsoDate()): Coach
       // «1.5» — это дробь, а не дата: без года месяц пишем двумя цифрами
       // («22.11»), иначе день/месяц не отличить от десятичного числа.
       if (!yRaw && mRaw.length < 2) return m;
-      // «12.05 кг» — вес, а не дата.
+      // «12.05 кг» / «10.25 км» / «12.05 %» — вес/дистанция/процент, а не дата.
       const tail = whole.slice(offset + m.length);
-      if (/^\s*(?:кг|kg|%|см|мм)(?=\s|$|[.,;)])/i.test(tail)) return m;
+      if (
+        /^\s*(?:кг|kg|ккал|kcal|км|km|см|мм|мл|ml|мин|сек|шт|раз|гр|г|л|l|м|с|ч|%|lbs|lb)(?=\s|$|[.,;)/])/i.test(tail)
+      ) {
+        return m;
+      }
       const todayDate = new Date(`${today}T00:00:00`);
       const day = Number(dRaw);
       const month = Number(mRaw) - 1;
-      let year = yRaw ? (yRaw.length === 2 ? 2000 + Number(yRaw) : Number(yRaw)) : todayDate.getFullYear();
+      if (month < 0 || month > 11) return m;
+      let year: number;
+      if (yRaw) {
+        // Год — только двузначный (2000+yy) или четыре цифры 1900..2100:
+        // «026»/«0026» — мусор, а не 1926 (new Date(26, …) даёт 1926).
+        if (yRaw.length === 2) year = 2000 + Number(yRaw);
+        else if (yRaw.length === 4) {
+          year = Number(yRaw);
+          if (year < 1900 || year > 2100) return m;
+        } else return m;
+      } else {
+        year = todayDate.getFullYear();
+      }
       let iso = dateFromParts(year, month, day);
       if (!iso) return m;
       // Год не назвали, а дата уже прошла — значит, следующий год.
@@ -608,14 +708,23 @@ export function parseCoachQuickAdd(input: string, today = localIsoDate()): Coach
   );
 
   work = work.replace(
-    /(^|\s)(\d{1,2})\s+(январ\p{L}*|феврал\p{L}*|март\p{L}*|апрел\p{L}*|ма[йя]|июн\p{L}*|июл\p{L}*|август\p{L}*|сентябр\p{L}*|октябр\p{L}*|ноябр\p{L}*|декабр\p{L}*)(?:\s+(\d{4}))?(?=\s|$)/giu,
-    (m, space: string, dRaw: string, monthWord: string, yRaw?: string) => {
+    /(^|\s)(\d{1,2})\s+(январ\p{L}*|феврал\p{L}*|март\p{L}*|апрел\p{L}*|ма[йя]|июн\p{L}*|июл\p{L}*|август\p{L}*|сентябр\p{L}*|октябр\p{L}*|ноябр\p{L}*|декабр\p{L}*)(?:\s+(\d+)(?=$|\s|[.,;:!?)])|(?!\s+\d)(?=$|\s|[.,;:!?)]))/giu,
+    (m, space: string, dRaw: string, monthWord: string, yRaw: string | undefined) => {
       if (date !== null) return m;
       const month = monthFromWord(monthWord);
       if (month === null) return m;
       const todayDate = new Date(`${today}T00:00:00`);
       const day = Number(dRaw);
-      let year = yRaw ? Number(yRaw) : todayDate.getFullYear();
+      let year = todayDate.getFullYear();
+      if (yRaw) {
+        // Год после месяца: только двузначный (2000+yy) или 4 цифры 1900..2100;
+        // «026», «20266», «2026г» и прочий мусор — не дата, текст остаётся как есть.
+        if (yRaw.length === 2) year = 2000 + Number(yRaw);
+        else if (yRaw.length === 4) {
+          year = Number(yRaw);
+          if (year < 1900 || year > 2100) return m;
+        } else return m;
+      }
       let iso = dateFromParts(year, month, day);
       if (!iso) return m;
       if (!yRaw && iso < today) {
@@ -650,8 +759,11 @@ export function parseCoachQuickAdd(input: string, today = localIsoDate()): Coach
     if (base === null) return null;
     let h = Number(base.slice(0, 2));
     const p = period.toLowerCase();
-    if (p.startsWith('ноч')) h = h === 12 ? 0 : h < 12 ? h + 12 : h;
-    else if (p.startsWith('вечер') || p.startsWith('дн')) h = h < 12 ? h + 12 : h;
+    if (p.startsWith('ноч')) {
+      // «2 ночи» = 02:00 (после полуночи), «11 ночи» = 23:00, «12 ночи» = 00:00.
+      if (h === 12) h = 0;
+      else if (h >= 6 && h < 12) h += 12;
+    } else if (p.startsWith('вечер') || p.startsWith('дн')) h = h < 12 ? h + 12 : h;
     else if (p.startsWith('утр')) h = h === 12 ? 0 : h;
     return `${String(h).padStart(2, '0')}:${base.slice(3)}`;
   };
@@ -795,6 +907,9 @@ function normalizeTask(raw: unknown): CoachTask | null {
   const subtasks = normalizeSubtasks(t.subtasks);
   const reminder = normalizeCoachTime(t.reminder);
   const order = Number.isFinite(Number(t.order)) && Number(t.order) >= 0 ? Math.trunc(Number(t.order)) : undefined;
+  const spawnedFrom = repeat !== 'none' ? text(t.spawnedFrom, 80) : '';
+  const spawnedForRaw = text(t.spawnedFor, 10);
+  const spawnedFor = repeat !== 'none' && isValidCoachDate(spawnedForRaw) ? spawnedForRaw : '';
   return {
     id,
     title,
@@ -809,6 +924,7 @@ function normalizeTask(raw: unknown): CoachTask | null {
     repeat,
     ...(repeat === 'weekdays' ? { repeatDays: repeatDays.length > 0 ? repeatDays : [coachWeekdayIndex(date)] } : {}),
     ...(repeat === 'custom' ? { repeatInterval: normalizeRepeatInterval(t.repeatInterval) } : {}),
+    ...repeatAnchorFields(date, repeat, t),
     list: normalizeList(t.list),
     ...(tags.length > 0 ? { tags } : {}),
     ...(subtasks.length > 0 ? { subtasks } : {}),
@@ -816,7 +932,8 @@ function normalizeTask(raw: unknown): CoachTask | null {
     ...(order !== undefined ? { order } : {}),
     ...(reminder ? { reminder } : {}),
     ...(t.completedAt ? { completedAt: text(t.completedAt, 40) } : {}),
-    ...(repeat !== 'none' && text(t.spawnedFrom, 80) ? { spawnedFrom: text(t.spawnedFrom, 80) } : {}),
+    ...(spawnedFrom ? { spawnedFrom } : {}),
+    ...(spawnedFor ? { spawnedFor } : {}),
   };
 }
 
@@ -999,6 +1116,7 @@ export function addCoachTask(
     repeat,
     ...(repeat === 'weekdays' ? { repeatDays: repeatDays.length > 0 ? repeatDays : [coachWeekdayIndex(date)] } : {}),
     ...(repeat === 'custom' ? { repeatInterval: normalizeRepeatInterval(input.repeatInterval) } : {}),
+    ...repeatAnchorFields(date, repeat),
     list: normalizeList(input.list),
     ...(tags.length > 0 ? { tags } : {}),
     ...(subtasks.length > 0 ? { subtasks } : {}),
@@ -1051,6 +1169,7 @@ export function updateCoachTask(
   const reminder = patch.reminder === undefined ? (prev.reminder ?? null) : normalizeCoachTime(patch.reminder);
   const pinned = patch.pinned === undefined ? prev.pinned === true : patch.pinned === true;
   const dateChanged = date !== prev.date;
+  const repeatChanged = repeat !== coachTaskRepeat(prev);
   const order =
     patch.order === undefined
       ? prev.order
@@ -1073,10 +1192,16 @@ export function updateCoachTask(
   // Выключаем повтор / меняем тип — не тащим «хвосты» прошлой настройки.
   delete next.repeatDays;
   delete next.repeatInterval;
+  delete next.repeatAnchorDay;
+  delete next.repeatAnchorMonth;
   if (repeat === 'weekdays') {
     next.repeatDays = repeatDays.length > 0 ? repeatDays : [coachWeekdayIndex(date)];
   } else if (repeat === 'custom') {
     next.repeatInterval = repeatInterval;
+  } else if (repeat === 'monthly' || repeat === 'yearly') {
+    // Якорь сохраняем, пока дата и правило не менялись; при явной смене даты
+    // пересчитываем от неё, чтобы серия не «плыла» (31 янв → 28 фев → 31 мар).
+    Object.assign(next, repeatAnchorFields(date, repeat, !dateChanged && !repeatChanged ? prev : undefined));
   }
   // Теги/подзадачи/закрепление/напоминание/порядок: пустые не храним.
   delete next.tags;
@@ -1089,7 +1214,14 @@ export function updateCoachTask(
   if (pinned) next.pinned = true;
   if (reminder) next.reminder = reminder;
   // Отключили повтор — вхождение больше не «хвост» серии: снимать его нельзя.
-  if (repeat === 'none') delete next.spawnedFrom;
+  // Перенос на другую дату сбрасывает целевую дату порождения: вхождение
+  // больше не «нетронутый ребёнок» и чисткой серии не стирается.
+  if (repeat === 'none') {
+    delete next.spawnedFrom;
+    delete next.spawnedFor;
+  } else if (dateChanged || (next.spawnedFor !== undefined && next.spawnedFor !== date)) {
+    delete next.spawnedFor;
+  }
   // Ручной порядок — свойство конкретного дня: перенос на другой день его не тащит.
   if (order !== undefined && !dateChanged) next.order = order;
   if (patch.done !== undefined) {
@@ -1146,11 +1278,14 @@ export function coachTaskSeriesIds(store: CoachPlannerStore, id: string): string
 
 /**
  * Правка задачи с областью действия для повторяющейся серии:
- *  • `occurrence` — меняется только это вхождение; повтор снимается
- *    (`repeat: 'none'`), `spawnedFrom` отцепляется — серия его больше не трогает;
+ *  • `occurrence` — меняется только это вхождение; если патч явно задаёт
+ *    другое не-none правило повтора, вхождение отцепляется от серии
+ *    (`spawnedFrom` снимается) и продолжает самостоятельную серию с выбранным
+ *    правилом (якоря — от его даты); иначе повтор снимается (`repeat: 'none'`),
+ *    `spawnedFrom` отцепляется — серия его больше не трогает;
  *  • `series` — патч применяется к самой задаче и ко всем связанным вхождениям
- *    серии (`spawnedFrom`), но дата, галочка и ручной порядок остаются
- *    свойством конкретного вхождения.
+ *    серии (`spawnedFrom`), включая теги; дата, галочка и ручной порядок
+ *    остаются свойством конкретного вхождения.
  * Для несерийной задачи (repeat: 'none') — обычный `updateCoachTask`.
  */
 export function updateCoachTaskWithScope(
@@ -1164,8 +1299,26 @@ export function updateCoachTaskWithScope(
   if (!target) return store;
   const nowOpts = opts.now === undefined ? { now: nowIso() } : opts;
   if (scope !== 'series') {
+    const currentRepeat = coachTaskRepeat(target);
     // Не повторяющаяся задача — отцеплять нечего.
-    if (coachTaskRepeat(target) === 'none') return updateCoachTask(store, id, patch, nowOpts);
+    if (currentRepeat === 'none') return updateCoachTask(store, id, patch, nowOpts);
+    const chosenRepeat = patch.repeat === undefined ? null : normalizeRepeat(patch.repeat);
+    if (chosenRepeat && chosenRepeat !== 'none' && chosenRepeat !== currentRepeat) {
+      // Пользователь явно выбрал другое правило повтора для вхождения:
+      // отцепляем от старой серии и начинаем самостоятельную серию.
+      const edited = updateCoachTask(store, id, patch, nowOpts);
+      if (edited === store) return store;
+      return {
+        version: 1,
+        items: edited.items.map((t) => {
+          if (t.id !== id || !t.spawnedFrom) return t;
+          const detached: CoachTask = { ...t };
+          delete detached.spawnedFrom;
+          delete detached.spawnedFor;
+          return detached;
+        }),
+      };
+    }
     // «Только это вхождение»: выключаем повтор и отцепляем от цепочки серии.
     return updateCoachTask(store, id, { ...patch, repeat: 'none' }, nowOpts);
   }
@@ -1175,10 +1328,10 @@ export function updateCoachTaskWithScope(
   // валидация патча: при пустом названии/битой дате store не меняется.
   let next = updateCoachTask(store, id, patch, nowOpts);
   if (next === store) return store;
-  // Остальным вхождениям — общие поля; дата/галочка/порядок/теги у каждого свои.
+  // Остальным вхождениям — общие поля (включая теги); дата/галочка/порядок у каждого свои.
   const shared: Parameters<typeof updateCoachTask>[2] = {};
   for (const key of Object.keys(patch) as Array<keyof typeof patch>) {
-    if (key === 'date' || key === 'done' || key === 'order' || key === 'tags') continue;
+    if (key === 'date' || key === 'done' || key === 'order') continue;
     const value = patch[key];
     if (value === undefined) continue;
     Object.assign(shared, { [key]: value });
@@ -1196,24 +1349,39 @@ export interface CoachRepeatConfig {
   days?: readonly number[];
   /** Интервал в днях для `custom`. */
   interval?: number;
+  /** День месяца-якоря для `monthly`/`yearly` (1..31): 31 янв → 28 фев → 31 мар. */
+  anchorDay?: number;
+  /** Месяц-якорь для `yearly` (1..12): 29 фев → 28 фев → 29 фев в високосный. */
+  anchorMonth?: number;
+}
+
+/** Конфиг повтора задачи с якорями (для старых записей якорь выводим из даты). */
+function repeatConfigFromTask(t: CoachTask): CoachRepeatConfig {
+  const d = parseLocalIsoDate(t.date);
+  return {
+    days: t.repeatDays,
+    interval: t.repeatInterval,
+    anchorDay: normalizeRepeatAnchorDay(t.repeatAnchorDay) ?? d?.getDate(),
+    anchorMonth: normalizeRepeatAnchorMonth(t.repeatAnchorMonth) ?? (d ? d.getMonth() + 1 : undefined),
+  };
 }
 
 /**
  * Следующее вхождение повтора (локальная дата), либо null.
  * Для `weekdays` — ближайший выбранный день после текущего (сканируем 1..7),
- * для `custom` — через `interval` дней.
+ * для `custom` — через `interval` дней. Для `monthly`/`yearly` якорь
+ * (`anchorDay`/`anchorMonth`) не даёт серии «сползти» после короткого месяца.
  */
 export function nextRepeatDate(iso: string, repeat: CoachRepeat, config: CoachRepeatConfig = {}): string | null {
   if (!isValidCoachDate(iso) || repeat === 'none') return null;
   const d = parseLocalIsoDate(iso);
   if (!d) return null;
   const plus = (days: number): string => localIsoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days));
-  // Месяц/год: 31 января + 1 месяц = 28/29 февраля, а не «3 марта».
-  const plusMonths = (months: number): string => {
-    const y = d.getFullYear();
-    const m = d.getMonth() + months;
-    const lastDay = new Date(y, m + 1, 0).getDate();
-    return localIsoDate(new Date(y, m, Math.min(d.getDate(), lastDay)));
+  const anchorDay = normalizeRepeatAnchorDay(config.anchorDay);
+  const anchorMonth = normalizeRepeatAnchorMonth(config.anchorMonth);
+  const inMonth = (year: number, month: number, day: number): string => {
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    return localIsoDate(new Date(year, month, Math.min(day, lastDay)));
   };
   switch (repeat) {
     case 'daily':
@@ -1236,57 +1404,182 @@ export function nextRepeatDate(iso: string, repeat: CoachRepeat, config: CoachRe
       return null;
     }
     case 'monthly':
-      return plusMonths(1);
+      return inMonth(d.getFullYear(), d.getMonth() + 1, anchorDay ?? d.getDate());
     case 'yearly':
-      return plusMonths(12);
+      return inMonth(
+        d.getFullYear() + 1,
+        anchorMonth !== undefined ? anchorMonth - 1 : d.getMonth(),
+        anchorDay ?? d.getDate(),
+      );
+    default:
+      return null;
+  }
+}
+
+/** Предохранитель циклов догона для weekdays/monthly/yearly: максимум шагов nextRepeatDate. */
+const COACH_REPEAT_CATCHUP_MAX = 10000;
+/** Предохранитель арифметического догона fixed-step повторов: максимум шагов. */
+const COACH_REPEAT_ARITH_MAX_STEPS = 1_000_000;
+
+/** Длина шага в днях для повторов с фиксированным интервалом (иначе null). */
+function fixedRepeatStepDays(repeat: CoachRepeat, config: CoachRepeatConfig): number | null {
+  switch (repeat) {
+    case 'daily':
+      return 1;
+    case 'eod':
+      return 2;
+    case 'weekly':
+      return 7;
+    case 'biweekly':
+      return 14;
+    case 'custom':
+      return normalizeRepeatInterval(config.interval);
     default:
       return null;
   }
 }
 
 /**
+ * Первое вхождение серии строго после `today`, начиная с `from` (дата задачи).
+ * Фиксированные интервалы (день/неделя/свой) догоняются арифметикой — без
+ * цикла и без зависимости от древности даты; `weekdays`/`monthly`/`yearly`
+ * идут шагами `nextRepeatDate`, чтобы не сбить фазу и якорь. null — лимит шагов.
+ */
+function nextRepeatAfter(from: string, today: string, repeat: CoachRepeat, config: CoachRepeatConfig): string | null {
+  const stepDays = fixedRepeatStepDays(repeat, config);
+  if (stepDays !== null) {
+    let steps = 1;
+    if (from < today) {
+      const diff = daysBetweenIso(from, today);
+      if (diff === null) return null;
+      steps = Math.floor(Math.max(0, diff) / stepDays) + 1;
+    }
+    if (!Number.isFinite(steps) || steps > COACH_REPEAT_ARITH_MAX_STEPS) return null;
+    const candidate = shiftIsoDate(from, steps * stepDays);
+    return isValidCoachDate(candidate) ? candidate : null;
+  }
+  let cursor = from;
+  for (let step = 0; step < COACH_REPEAT_CATCHUP_MAX; step += 1) {
+    const next = nextRepeatDate(cursor, repeat, config);
+    if (!next) return null;
+    if (next > today) return next;
+    cursor = next;
+  }
+  return null;
+}
+
+const sameListValues = <T>(a: readonly T[], b: readonly T[]): boolean =>
+  a.length === b.length && a.every((value, index) => value === b[index]);
+
+/**
+ * Ребёнок серии нетронут человеком относительно родителя: поля скопированы
+ * spawn'ом (чеклист начинается заново, порядок дня и завершение не тащим),
+ * а дата — цель порождения (`spawnedFor`, для старых записей — следующий шаг
+ * серии от даты родителя). Любая правка (название, заметка, время, пин и т.п.)
+ * при чистке оставляет задачу человека в покое.
+ */
+function isUntouchedSpawnedChild(child: CoachTask, parent: CoachTask): boolean {
+  if (child.done) return false;
+  if (child.date <= parent.date) return false;
+  const spawnedDateMatches = child.spawnedFor
+    ? child.spawnedFor === child.date
+    : child.date === nextRepeatDate(parent.date, coachTaskRepeat(parent), repeatConfigFromTask(parent));
+  if (!spawnedDateMatches) return false;
+  const repeat = coachTaskRepeat(parent);
+  if (coachTaskRepeat(child) !== repeat) return false;
+  if (child.title !== parent.title) return false;
+  if ((child.note ?? '') !== (parent.note ?? '')) return false;
+  if ((child.time ?? null) !== (parent.time ?? null)) return false;
+  if ((child.reminder ?? null) !== (parent.reminder ?? null)) return false;
+  if (coachTaskPriority(child) !== coachTaskPriority(parent)) return false;
+  if (coachTaskList(child) !== coachTaskList(parent)) return false;
+  if ((child.athleteId ?? null) !== (parent.athleteId ?? null)) return false;
+  if ((child.pinned === true) !== (parent.pinned === true)) return false;
+  if (!sameListValues(coachTaskTags(child), coachTaskTags(parent))) return false;
+  if (repeat === 'weekdays' && !sameListValues(coachTaskRepeatDays(child), coachTaskRepeatDays(parent))) return false;
+  if (
+    repeat === 'custom' &&
+    normalizeRepeatInterval(child.repeatInterval) !== normalizeRepeatInterval(parent.repeatInterval)
+  ) {
+    return false;
+  }
+  if (repeat === 'monthly' || repeat === 'yearly') {
+    const childDate = parseLocalIsoDate(child.date);
+    const parentDate = parseLocalIsoDate(parent.date);
+    const childAnchorDay = normalizeRepeatAnchorDay(child.repeatAnchorDay) ?? childDate?.getDate();
+    const parentAnchorDay = normalizeRepeatAnchorDay(parent.repeatAnchorDay) ?? parentDate?.getDate();
+    if (childAnchorDay !== parentAnchorDay) return false;
+    if (repeat === 'yearly') {
+      const childAnchorMonth =
+        normalizeRepeatAnchorMonth(child.repeatAnchorMonth) ?? (childDate ? childDate.getMonth() + 1 : undefined);
+      const parentAnchorMonth =
+        normalizeRepeatAnchorMonth(parent.repeatAnchorMonth) ?? (parentDate ? parentDate.getMonth() + 1 : undefined);
+      if (childAnchorMonth !== parentAnchorMonth) return false;
+    }
+  }
+  // Порядок дня и завершение — свойства конкретной строки: spawn их не тащит.
+  if (child.order !== undefined) return false;
+  if (child.completedAt !== undefined) return false;
+  // Чеклист при spawn начинается заново: те же шаги, все done=false.
+  const childSubtasks = coachTaskSubtasks(child);
+  const parentSubtasks = coachTaskSubtasks(parent);
+  if (childSubtasks.length !== parentSubtasks.length) return false;
+  return childSubtasks.every(
+    (s, index) => s.id === parentSubtasks[index].id && s.title === parentSubtasks[index].title && s.done === false,
+  );
+}
+
+/**
  * Закрыть/открыть задачу. Повторяющаяся задача при закрытии создаёт
- * следующее вхождение (без дублей: одно и то же название + дата не плодим).
+ * следующее вхождение (без дублей: только своё вхождение серии на целевую
+ * дату, чужая ручная задача с тем же названием серию не блокирует).
+ * Просроченная задача догоняет серию шагами от исходной даты до первого
+ * вхождения строго после `today` — фаза недели и будущие числа не теряются.
  */
 export function completeCoachTask(
   store: CoachPlannerStore,
   id: string,
-  opts: { now?: string } = {},
+  opts: { now?: string; today?: string } = {},
 ): CoachPlannerStore {
   const idx = store.items.findIndex((t) => t.id === id);
   if (idx < 0) return store;
   const prev = store.items[idx];
   const nextDone = !prev.done;
   const now = opts.now ?? nowIso();
+  const today = opts.today && isValidCoachDate(opts.today) ? opts.today : localIsoDate();
+  const repeat = coachTaskRepeat(prev);
+  const repeatConfig = repeatConfigFromTask(prev);
+  // Закрытие: следующее вхождение строго после сегодня (для будущих/сегодня —
+  // ровно один шаг, как раньше). Лимит шагов исчерпан — store не меняем.
+  let nextDate: string | null = null;
+  if (nextDone && repeat !== 'none') {
+    nextDate = nextRepeatAfter(prev.date, today, repeat, repeatConfig);
+    if (nextDate === null) return store;
+  }
   const items = [...store.items];
   const toggled: CoachTask = { ...prev, done: nextDone, updatedAt: now };
   if (nextDone) toggled.completedAt = now;
   else delete toggled.completedAt;
   items[idx] = toggled;
-  const repeat = coachTaskRepeat(prev);
-  const repeatConfig = { days: prev.repeatDays, interval: prev.repeatInterval };
-  // Снятая галочка: если серия только что создала вхождение и его ещё не
-  // трогали, убираем его — иначе «передумал» оставляет фантомную задачу.
+  // Снятая галочка: если серия только что создала вхождения и их ещё не
+  // трогали, убираем их — иначе «передумал» оставляет фантомные задачи.
+  // Чистим и прямых детей, и потомков по цепочке `spawnedFrom`; день снятия
+  // галочки не важен — дату порождения помнит `spawnedFor` (у старых записей
+  // без него — ожидаемый следующий шаг серии от даты родителя).
   if (!nextDone && repeat !== 'none') {
-    const expected = nextRepeatDate(prev.date, repeat, repeatConfig);
+    const byId = new Map(items.map((t) => [t.id, t]));
     const remove = new Set<string>();
     let grew = true;
     while (grew) {
       grew = false;
       for (const t of items) {
         if (t.id === prev.id || t.done || remove.has(t.id)) continue;
-        const parent = t.spawnedFrom;
-        if (!parent || (parent !== prev.id && !remove.has(parent))) continue;
-        // Прямого ребёнка удаляем, только если его не сдвинули и не переименовали:
-        // изменённую человеком задачу серия не имеет права стирать.
-        if (
-          parent === prev.id &&
-          (t.title !== prev.title ||
-            coachTaskList(t) !== coachTaskList(prev) ||
-            (expected !== null && t.date !== expected))
-        ) {
-          continue;
-        }
+        const parentId = t.spawnedFrom;
+        if (!parentId) continue;
+        const parentTask = parentId === prev.id ? prev : remove.has(parentId) ? byId.get(parentId) : undefined;
+        if (!parentTask) continue;
+        // Изменённую человеком задачу (и её потомков) серия не имеет права стирать.
+        if (!isUntouchedSpawnedChild(t, parentTask)) continue;
         remove.add(t.id);
         grew = true;
       }
@@ -1295,12 +1588,23 @@ export function completeCoachTask(
       return { version: 1, items: items.filter((t) => !remove.has(t.id)) };
     }
   }
-  if (nextDone && repeat !== 'none') {
-    const nextDate = nextRepeatDate(prev.date, repeat, repeatConfig);
-    const exists = nextDate
-      ? items.some((t) => t.date === nextDate && t.title === prev.title && coachTaskList(t) === coachTaskList(prev))
-      : false;
-    if (nextDate && !exists && items.length < COACH_PLANNER_MAX) {
+  if (nextDone && repeat !== 'none' && nextDate !== null) {
+    // Дубль — только своё вхождение серии на целевую дату (spawnedFrom === prev.id
+    // или потомок в той же цепочке). Ручная задача с тем же названием/датой/списком
+    // серию не блокирует.
+    const byId = new Map(items.map((t) => [t.id, t]));
+    const alreadySpawned = items.some((t) => {
+      if (t.date !== nextDate || t.id === prev.id) return false;
+      let cursor: CoachTask | undefined = t;
+      const seen = new Set<string>();
+      while (cursor?.spawnedFrom && !seen.has(cursor.id)) {
+        if (cursor.spawnedFrom === prev.id) return true;
+        seen.add(cursor.id);
+        cursor = byId.get(cursor.spawnedFrom);
+      }
+      return false;
+    });
+    if (!alreadySpawned && items.length < COACH_PLANNER_MAX) {
       const nextSubtasks = coachTaskSubtasks(prev).map((s) => ({ ...s, done: false }));
       const spawned: CoachTask = {
         ...prev,
@@ -1313,10 +1617,18 @@ export function completeCoachTask(
         ...(nextSubtasks.length > 0 ? { subtasks: nextSubtasks } : {}),
         tags: [...coachTaskTags(prev)],
         spawnedFrom: prev.id,
+        // Целевая дата порождения: по ней чистка находит догоняющее вхождение
+        // даже если галочку сняли на следующий день или родитель был просрочен.
+        spawnedFor: nextDate,
       };
       // Ручной порядок — свойство конкретного дня, а не серии.
       delete spawned.order;
       delete spawned.completedAt;
+      // Якорь повтора переносим в следующее вхождение (или выводим из даты,
+      // если задача пришла из старого хранилища без якоря).
+      delete spawned.repeatAnchorDay;
+      delete spawned.repeatAnchorMonth;
+      Object.assign(spawned, repeatAnchorFields(prev.date, repeat, prev));
       items.push(spawned);
     }
   }
@@ -1337,6 +1649,9 @@ export function moveCoachTask(
 /**
  * Пропустить текущее вхождение серии: следующая дата повтора, без отметки
  * «сделано». Задача без повтора (или уже закрытая) не меняется.
+ * Просроченное вхождение догоняет серию шагами от исходной даты: минимум
+ * `times` шагов и до первого вхождения строго после `today` (будущее — ровно
+ * `times` шагов, как раньше).
  *
  * Перенос — это новое вхождение: чеклист начинается заново (как при закрытии
  * серии), ручной порядок не тащится — он принадлежит конкретному дню.
@@ -1344,7 +1659,7 @@ export function moveCoachTask(
 export function skipCoachRepeat(
   store: CoachPlannerStore,
   id: string,
-  opts: { now?: string; times?: number } = {},
+  opts: { now?: string; times?: number; today?: string } = {},
 ): CoachPlannerStore {
   const idx = store.items.findIndex((t) => t.id === id);
   if (idx < 0) return store;
@@ -1353,14 +1668,35 @@ export function skipCoachRepeat(
   const repeat = coachTaskRepeat(task);
   if (repeat === 'none') return store;
   const times = Math.max(1, Math.trunc(Number(opts.times ?? 1)) || 1);
-  let date = task.date;
-  for (let i = 0; i < times; i += 1) {
-    const next = nextRepeatDate(date, repeat, {
-      days: task.repeatDays,
-      interval: task.repeatInterval,
-    });
-    if (!next) return store;
-    date = next;
+  const today = opts.today && isValidCoachDate(opts.today) ? opts.today : localIsoDate();
+  const overdue = task.date < today;
+  const repeatConfig = repeatConfigFromTask(task);
+  const fixedStep = fixedRepeatStepDays(repeat, repeatConfig);
+  let date: string;
+  if (fixedStep !== null) {
+    // Фиксированный шаг (день/неделя/свой интервал): арифметика вместо цикла.
+    // Просроченной нужно минимум `times` шагов и строго после сегодня;
+    // будущей/сегодня — ровно `times` шагов, как раньше.
+    let steps = times;
+    if (overdue) {
+      const diff = daysBetweenIso(task.date, today);
+      if (diff === null) return store;
+      steps = Math.max(times, Math.floor(Math.max(0, diff) / fixedStep) + 1);
+    }
+    if (!Number.isFinite(steps) || steps > COACH_REPEAT_ARITH_MAX_STEPS) return store;
+    const shifted = shiftIsoDate(task.date, steps * fixedStep);
+    if (!isValidCoachDate(shifted)) return store;
+    date = shifted;
+  } else {
+    date = task.date;
+    let steps = 0;
+    while (steps < times || (overdue && date <= today)) {
+      if (steps >= COACH_REPEAT_CATCHUP_MAX) return store;
+      const next = nextRepeatDate(date, repeat, repeatConfig);
+      if (!next) return store;
+      date = next;
+      steps += 1;
+    }
   }
   if (date === task.date) return store;
   const next: CoachTask = {
@@ -1371,9 +1707,15 @@ export function skipCoachRepeat(
   };
   delete next.completedAt;
   delete next.order;
+  // Перенос — новая дата вхождения: старая цель порождения больше не актуальна.
+  delete next.spawnedFor;
   const subtasks = coachTaskSubtasks(task).map((s) => ({ ...s, done: false }));
   if (subtasks.length > 0) next.subtasks = subtasks;
   else delete next.subtasks;
+  // Якорь повтора сохраняем (или выводим из исходной даты для старых задач).
+  delete next.repeatAnchorDay;
+  delete next.repeatAnchorMonth;
+  Object.assign(next, repeatAnchorFields(task.date, repeat, task));
   const items = [...store.items];
   items[idx] = next;
   return { version: 1, items };
@@ -1396,6 +1738,43 @@ export function toggleCoachTaskDone(store: CoachPlannerStore, id: string): Coach
 export function removeCoachTask(store: CoachPlannerStore, id: string): CoachPlannerStore {
   const items = store.items.filter((t) => t.id !== id);
   return items.length === store.items.length ? store : { version: 1, items };
+}
+
+/**
+ * Удаление с областью действия для повторяющейся серии:
+ *  • `occurrence` — убирает только это вхождение; прямые потомки
+ *    (`spawnedFrom === id`) переподвешиваются к родителю удалённой задачи
+ *    (или теряют `spawnedFrom`, если родителя не было) — цепочка серии жива;
+ *  • `series` — убирает все вхождения из `coachTaskSeriesIds(store, id)`.
+ * Неизвестный id возвращает тот же store.
+ */
+export function removeCoachTaskWithScope(
+  store: CoachPlannerStore,
+  id: string,
+  scope: CoachTaskEditScope,
+): CoachPlannerStore {
+  const target = store.items.find((t) => t.id === id);
+  if (!target) return store;
+  if (scope === 'series') {
+    const ids = new Set(coachTaskSeriesIds(store, id));
+    ids.add(id);
+    const items = store.items.filter((t) => !ids.has(t.id));
+    return items.length === store.items.length ? store : { version: 1, items };
+  }
+  const parentId = target.spawnedFrom;
+  const items: CoachTask[] = [];
+  for (const t of store.items) {
+    if (t.id === id) continue;
+    if (t.spawnedFrom === id) {
+      const reparented: CoachTask = { ...t };
+      if (parentId) reparented.spawnedFrom = parentId;
+      else delete reparented.spawnedFrom;
+      items.push(reparented);
+    } else {
+      items.push(t);
+    }
+  }
+  return { version: 1, items };
 }
 
 /**
@@ -1434,6 +1813,7 @@ export function duplicateCoachTask(
   };
   delete copy.completedAt;
   delete copy.spawnedFrom;
+  delete copy.spawnedFor;
   delete copy.order;
   delete copy.subtasks;
   if (subtasks.length > 0) copy.subtasks = subtasks;
@@ -1715,6 +2095,27 @@ export function writeCoachFilters(
     }
   }
   return store;
+}
+
+/**
+ * Запись фильтров с честным результатом: `false` — квота/исключение или
+ * хранилище не подтвердило запись обратным чтением (если `getItem` есть).
+ */
+export function writeCoachFiltersChecked(
+  storage: { getItem?: (k: string) => string | null; setItem?: (k: string, v: string) => void } | null | undefined,
+  store: CoachFilterStore,
+): boolean {
+  if (!storage || typeof storage.setItem !== 'function') return false;
+  const payload = JSON.stringify({ version: 1, items: store.items });
+  try {
+    storage.setItem(COACH_FILTERS_KEY, payload);
+    if (typeof storage.getItem === 'function') {
+      if (storage.getItem(COACH_FILTERS_KEY) !== payload) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export interface AddCoachFilterResult {

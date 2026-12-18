@@ -28,10 +28,10 @@ function seedSeries(): { store: CoachPlannerStore; t2Id: string; t3Id: string } 
     { title: 'Кардио', date: TODAY, repeat: 'daily', note: 'старая заметка' },
     { id: 't1', now: NOW },
   ).store;
-  s = completeCoachTask(s, 't1', { now: NOW });
+  s = completeCoachTask(s, 't1', { now: NOW, today: TODAY });
   const t2 = s.items.find((t) => t.spawnedFrom === 't1');
   if (!t2) throw new Error('t2 not spawned');
-  s = completeCoachTask(s, t2.id, { now: NOW });
+  s = completeCoachTask(s, t2.id, { now: NOW, today: TODAY });
   const t3 = s.items.find((t) => t.spawnedFrom === t2.id);
   if (!t3) throw new Error('t3 not spawned');
   return { store: s, t2Id: t2.id, t3Id: t3.id };
@@ -139,10 +139,10 @@ describe('правка «вся серия»', () => {
       expect(coachTaskRepeat(t)).toBe('daily');
       expect(t.updatedAt).toBe(LATER);
     }
-    // Теги — свойство вхождения: патч применился к выбранному t2, у соседей свои.
+    // Теги теперь общее свойство серии: патч применился ко всем вхождениям.
     expect(coachTaskTags(t2)).toEqual(['утро', 'дом']);
-    expect(coachTaskTags(t1)).toEqual([]);
-    expect(coachTaskTags(t3)).toEqual([]);
+    expect(coachTaskTags(t1)).toEqual(['утро', 'дом']);
+    expect(coachTaskTags(t3)).toEqual(['утро', 'дом']);
     // Дата — свойство конкретного вхождения: сдвинулось только выбранное.
     expect(t1.date).toBe(TODAY);
     expect(t2.date).toBe('2026-11-08');

@@ -12,6 +12,7 @@ import { ProfilePlannerTab } from '../ProfilePlannerTab';
 import { runBackInterceptors } from '../../../../core/native-bridge';
 import { localIsoDate } from '../../../../core/local-date';
 import {
+  addCoachSubtask,
   addCoachTask,
   emptyCoachPlanner,
   readCoachPlanner,
@@ -61,6 +62,84 @@ describe('планёр: без нативных select/checkbox и с тап-ц�
       expect(parseFloat(input.style.minHeight) || 0, input.outerHTML.slice(0, 120)).toBeGreaterThanOrEqual(44);
       expect(parseFloat(input.style.fontSize) || 0, input.outerHTML.slice(0, 120)).toBeGreaterThanOrEqual(16);
     }
+  });
+
+  it('поля помечены pf-input и не глушат фокус inline outline:none; ячейки/строки — pf-focus', () => {
+    writeCoachPlanner(
+      localStorage,
+      addCoachTask(emptyCoachPlanner(), { title: 'Проверка', date: today, time: '10:00' }, { id: 't1' }).store,
+    );
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="open"]') as HTMLElement);
+
+    const fields = Array.from(
+      container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type="file"]), textarea'),
+    );
+    expect(fields.length).toBeGreaterThan(8);
+    for (const field of fields) {
+      expect(field.classList.contains('pf-input'), field.outerHTML.slice(0, 140)).toBe(true);
+      expect(field.style.outline, field.outerHTML.slice(0, 140)).not.toBe('none');
+    }
+    for (const cell of Array.from(container.querySelectorAll('[data-planner="cell"]'))) {
+      expect(cell.classList.contains('pf-focus'), cell.outerHTML.slice(0, 120)).toBe(true);
+    }
+    const rowButtons = Array.from(container.querySelectorAll('[data-planner="item"] button'));
+    expect(rowButtons.length).toBeGreaterThan(0);
+    for (const rowButton of rowButtons) {
+      expect(rowButton.classList.contains('pf-focus'), rowButton.outerHTML.slice(0, 120)).toBe(true);
+    }
+  });
+
+  it('узкие иконочные кнопки не меньше 44px по ширине', () => {
+    const seeded = addCoachSubtask(
+      addCoachTask(emptyCoachPlanner(), { title: 'Проверка', date: today, time: '10:00' }, { id: 't1' }).store,
+      't1',
+      'Шаг',
+      { id: 's1' },
+    );
+    writeCoachPlanner(localStorage, seeded);
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.change(container.querySelector('[data-planner="filter-name"]') as HTMLInputElement, {
+      target: { value: 'Ф' },
+    });
+    fireEvent.click(container.querySelector('[data-planner="filter-save"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="open"]') as HTMLElement);
+
+    const hooks = [
+      'prev',
+      'next',
+      'pin',
+      'open',
+      'move',
+      'delete',
+      'snooze',
+      'toggle',
+      'filter-remove',
+      'subtask-add',
+      'subtask-remove',
+      'subtask-toggle',
+    ];
+    const isNarrow = (btn: HTMLElement): boolean => {
+      if (hooks.includes(btn.getAttribute('data-planner') ?? '')) return true;
+      const text = (btn.textContent ?? '').trim();
+      return text.length > 0 && /^[^\p{L}\p{N}]+$/u.test(text);
+    };
+    const narrow = Array.from(container.querySelectorAll<HTMLElement>('button')).filter(isNarrow);
+    expect(narrow.length).toBeGreaterThan(8);
+    for (const btn of narrow) {
+      const width = Math.max(parseFloat(btn.style.minWidth) || 0, parseFloat(btn.style.width) || 0);
+      expect(width, btn.outerHTML.slice(0, 140)).toBeGreaterThanOrEqual(44);
+    }
+
+    // После удаления видна кнопка закрытия сообщения об удалении — тоже 44px.
+    fireEvent.click(container.querySelector('[data-planner="detail-close"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="delete"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="delete"]') as HTMLElement);
+    const dismiss = container.querySelector('[data-planner="undo-dismiss"]') as HTMLElement;
+    expect(dismiss).not.toBeNull();
+    expect(
+      Math.max(parseFloat(dismiss.style.minWidth) || 0, parseFloat(dismiss.style.width) || 0),
+    ).toBeGreaterThanOrEqual(44);
   });
 
   it('listbox: aria-атрибуты, выбор опции, 44px опции', () => {

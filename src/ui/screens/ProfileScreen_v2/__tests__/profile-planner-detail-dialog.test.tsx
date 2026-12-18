@@ -9,10 +9,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { act, render, fireEvent, cleanup } from '@testing-library/react';
 import { ProfilePlannerTab } from '../ProfilePlannerTab';
-import { localIsoDate } from '../../../../core/local-date';
+import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
 import { runBackInterceptors } from '../../../../core/native-bridge';
 import {
   COACH_PLANNER_KEY,
+  addCoachSubtask,
   addCoachTask,
   emptyCoachPlanner,
   readCoachPlanner,
@@ -337,5 +338,98 @@ describe('карточка задачи — модальный диалог', ()
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it('ошибка записи при закреплении, отметке и удалении подзадачи остаётся в карточке', () => {
+    const seeded = addCoachSubtask(
+      addCoachTask(emptyCoachPlanner(), { title: 'Созвон', date: today }, { id: 't1' }).store,
+      't1',
+      'Позвонить',
+      { id: 's1' },
+    );
+    writeCoachPlanner(localStorage, seeded);
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="open"]') as HTMLElement);
+    const spy = failPlannerWrites();
+    try {
+      fireEvent.click(container.querySelector('[data-planner="detail-pin"]') as HTMLElement);
+      expect(detail(container)).not.toBeNull();
+      expect(container.querySelector('[data-planner="detail-error"]')?.textContent).toBe(STORAGE_FAIL);
+      expect(readCoachPlanner(localStorage).items[0].pinned).not.toBe(true);
+
+      fireEvent.click(container.querySelector('[data-planner="subtask-toggle"]') as HTMLElement);
+      expect(detail(container)).not.toBeNull();
+      expect(container.querySelector('[data-planner="detail-error"]')?.textContent).toBe(STORAGE_FAIL);
+      expect(readCoachPlanner(localStorage).items[0].subtasks?.[0]?.done).toBe(false);
+
+      fireEvent.click(container.querySelector('[data-planner="subtask-remove"]') as HTMLElement);
+      expect(detail(container)).not.toBeNull();
+      expect(container.querySelector('[data-planner="detail-error"]')?.textContent).toBe(STORAGE_FAIL);
+      expect(readCoachPlanner(localStorage).items[0].subtasks).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('после «Сохранить» с переносом на другой день фокус уходит на выбранную ячейку нового дня', () => {
+    seed();
+    const next = shiftIsoDate(today, 1);
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="open"]') as HTMLElement);
+    fireEvent.change(container.querySelector('[data-planner="detail-date"]') as HTMLInputElement, {
+      target: { value: next },
+    });
+    fireEvent.click(container.querySelector('[data-planner="detail-save"]') as HTMLElement);
+    expect(detail(container)).toBeNull();
+    const cell = container.querySelector(
+      `[data-planner="cell"][data-date="${next}"][data-selected="true"]`,
+    ) as HTMLElement;
+    expect(cell).not.toBeNull();
+    expect(document.activeElement).toBe(cell);
+  });
+
+  it('после «Следующее вхождение» фокус на выбранной ячейке нового дня', () => {
+    writeCoachPlanner(
+      localStorage,
+      addCoachTask(emptyCoachPlanner(), { title: 'Зарядка', date: today, repeat: 'daily' }, { id: 'r' }).store,
+    );
+    const next = shiftIsoDate(today, 1);
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-task-id="r"] [data-planner="open"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-planner="detail-skip"]') as HTMLElement);
+    expect(detail(container)).toBeNull();
+    const cell = container.querySelector(
+      `[data-planner="cell"][data-date="${next}"][data-selected="true"]`,
+    ) as HTMLElement;
+    expect(cell).not.toBeNull();
+    expect(document.activeElement).toBe(cell);
+  });
+
+  it('после «Дублировать» фокус остаётся в карточке и Tab-ловушка работает', () => {
+    seed();
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="open"]') as HTMLElement);
+    const duplicate = container.querySelector('[data-planner="detail-duplicate"]') as HTMLElement;
+    duplicate.focus();
+    fireEvent.click(duplicate);
+    const dialog = detail(container) as HTMLElement;
+    expect(dialog).not.toBeNull();
+    expect(dialog.getAttribute('data-task-id')).not.toBe('t1');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    const focusables = Array.from(
+      dialog.querySelectorAll<HTMLElement>('button, input, select, textarea, [tabindex]'),
+    ).filter((el) => {
+      if (el.hasAttribute('disabled') || el.tabIndex < 0) return false;
+      if (el.getAttribute('aria-hidden') === 'true') return false;
+      return !(el instanceof HTMLInputElement && el.type === 'hidden');
+    });
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    last.focus();
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
   });
 });

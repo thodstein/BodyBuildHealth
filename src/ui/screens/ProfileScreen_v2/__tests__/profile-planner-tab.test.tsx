@@ -22,8 +22,11 @@ import {
   COACH_MONTH_LABELS,
   COACH_PLANNER_DAMAGED_KEY,
   COACH_PLANNER_KEY,
+  COACH_PLANNER_MAX,
+  COACH_REPEAT_LABELS,
   COACH_WEEKDAY_LABELS,
   addCoachTask,
+  coachTaskSeriesIds,
   completeCoachTask,
   emptyCoachPlanner,
   readCoachPlanner,
@@ -45,6 +48,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   try {
     localStorage.clear();
   } catch {
@@ -142,6 +146,47 @@ describe('календарь', () => {
     expect(container.querySelector('[data-planner="month"]')?.textContent).toContain(
       `${COACH_MONTH_LABELS[prev.month]} ${prev.year}`,
     );
+  });
+
+  it('переключение месяца переносит выбор в видимый месяц и список идёт за ним', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 0, 31, 12, 0, 0)); // 31 января 2026
+      let s = emptyCoachPlanner();
+      s = addCoachTask(s, { title: 'Январская', date: '2026-01-31' }, { id: 'jan' }).store;
+      s = addCoachTask(s, { title: 'Февральская', date: '2026-02-28' }, { id: 'feb' }).store;
+      writeCoachPlanner(localStorage, s);
+      const { container } = render(<ProfilePlannerTab />);
+      expect(items(container)).toHaveLength(1);
+      expect(items(container)[0].textContent).toContain('Январская');
+
+      fireEvent.click(container.querySelector('[data-planner="next"]') as HTMLElement);
+      expect(container.querySelector('[data-planner="month"]')?.textContent).toContain('Февраль 2026');
+      const feb = container.querySelector(
+        '[data-planner="cell"][data-date="2026-02-28"][data-selected="true"]',
+      ) as HTMLElement;
+      expect(feb).not.toBeNull();
+      expect(container.querySelector('[data-planner="cell"][data-selected="true"]')).toBe(feb);
+      expect(items(container)).toHaveLength(1);
+      expect(items(container)[0].textContent).toContain('Февральская');
+
+      // «Сегодня» возвращает 31 января, «Завтра» — 1 февраля.
+      fireEvent.click(container.querySelector('[data-planner="today"]') as HTMLElement);
+      expect(container.querySelector('[data-planner="month"]')?.textContent).toContain('Январь 2026');
+      expect(
+        container.querySelector('[data-planner="cell"][data-date="2026-01-31"][data-selected="true"]'),
+      ).not.toBeNull();
+      expect(items(container)[0].textContent).toContain('Январская');
+
+      fireEvent.click(container.querySelector('[data-planner="tomorrow"]') as HTMLElement);
+      expect(container.querySelector('[data-planner="month"]')?.textContent).toContain('Февраль 2026');
+      expect(
+        container.querySelector('[data-planner="cell"][data-date="2026-02-01"][data-selected="true"]'),
+      ).not.toBeNull();
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
   });
 
   it('задача ставится в выбранный день, а не в сегодня', () => {
@@ -641,6 +686,96 @@ describe('импорт из файла', () => {
       unsub();
     }
   });
+
+  it('повторный импорт (всё уже есть) закрывает предпросмотр, не оставляет мёртвую кнопку и предупреждает', async () => {
+    writeCoachPlanner(
+      localStorage,
+      addCoachTask(emptyCoachPlanner(), { title: 'Уже есть', date: today, time: '18:30' }, { id: 't1' }).store,
+    );
+    const seeded = readCoachPlanner(localStorage).items[0];
+    const payload = { version: 1, items: [{ ...seeded, id: 'from-file' }] };
+    const toasts: { type?: string; message: string }[] = [];
+    const unsub = toastStore.subscribe((t) => toasts.push({ type: t.type, message: t.message }));
+    try {
+      const { container } = render(<ProfilePlannerTab />);
+      const input = container.querySelector('[data-planner="import-file"]') as HTMLInputElement;
+      const file = new File([JSON.stringify(payload)], 'dup.json', { type: 'application/json' });
+      fireEvent.change(input, { target: { files: [file] } });
+      await waitFor(() => expect(container.querySelector('[data-planner="import-preview"]')).not.toBeNull());
+      expect(container.querySelector('[data-planner="import-counts"]')?.textContent).toContain('Будет добавлено: 0');
+      expect(container.querySelector('[data-planner="import-none"]')?.textContent).toContain('уже есть');
+
+      const confirm = container.querySelector('[data-planner="import-confirm"]') as HTMLButtonElement;
+      expect(confirm.disabled).toBe(false);
+      fireEvent.click(confirm);
+      expect(container.querySelector('[data-planner="import-preview"]')).toBeNull();
+      expect(confirm.isConnected).toBe(false);
+      expect(readCoachPlanner(localStorage).items).toHaveLength(1);
+      expect(toasts.some((t) => t.type === 'warning' && t.message.includes('добавлять нечего'))).toBe(true);
+    } finally {
+      unsub();
+    }
+  });
+
+  it('некорректный файл импорта не оставляет предпросмотр и сообщает ошибку', async () => {
+    const toasts: { type?: string; message: string }[] = [];
+    const unsub = toastStore.subscribe((t) => toasts.push({ type: t.type, message: t.message }));
+    try {
+      const { container } = render(<ProfilePlannerTab />);
+      const input = container.querySelector('[data-planner="import-file"]') as HTMLInputElement;
+      const file = new File(
+        [JSON.stringify({ version: 1, items: [{ id: 'x', title: '', date: 'bad' }] })],
+        'bad.json',
+        { type: 'application/json' },
+      );
+      fireEvent.change(input, { target: { files: [file] } });
+      await waitFor(() =>
+        expect(toasts.some((t) => t.type === 'error' && t.message.includes('нет корректных задач'))).toBe(true),
+      );
+      expect(container.querySelector('[data-planner="import-preview"]')).toBeNull();
+      expect(readCoachPlanner(localStorage).items).toHaveLength(0);
+    } finally {
+      unsub();
+    }
+  });
+
+  it('отказ записи при подтверждении импорта показывает ошибку и оставляет рабочий предпросмотр', async () => {
+    const real = window.localStorage;
+    const fake = {
+      getItem: (key: string) => real.getItem(key),
+      setItem: (key: string, value: string) => {
+        if (key === COACH_PLANNER_KEY) throw new Error('QuotaExceededError');
+        real.setItem(key, value);
+      },
+      removeItem: (key: string) => real.removeItem(key),
+      clear: () => real.clear(),
+      key: (i: number) => real.key(i),
+      get length() {
+        return real.length;
+      },
+    } as unknown as Storage;
+    const payload = {
+      version: 1,
+      items: [{ id: 'new1', title: 'Новая из файла', date: today }],
+    };
+    const { container } = render(<ProfilePlannerTab />);
+    const input = container.querySelector('[data-planner="import-file"]') as HTMLInputElement;
+    const file = new File([JSON.stringify(payload)], 'new.json', { type: 'application/json' });
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() => expect(container.querySelector('[data-planner="import-preview"]')).not.toBeNull());
+
+    const spy = vi.spyOn(globalThis, 'localStorage', 'get').mockReturnValue(fake);
+    try {
+      fireEvent.click(container.querySelector('[data-planner="import-confirm"]') as HTMLElement);
+      expect(container.querySelector('[data-planner="import-preview"]')).not.toBeNull();
+      expect(container.querySelector('[data-planner="error"]')?.textContent).toContain('не сохранено');
+      const confirm = container.querySelector('[data-planner="import-confirm"]') as HTMLButtonElement;
+      expect(confirm.disabled).toBe(false);
+      expect(readCoachPlanner(localStorage).items).toHaveLength(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
 
 describe('поиск по всем дням', () => {
@@ -798,6 +933,9 @@ describe('область правки повторяющейся задачи', 
     fireEvent.change(container.querySelector('[data-planner="detail-note"]') as HTMLTextAreaElement, {
       target: { value: 'общая заметка' },
     });
+    fireEvent.change(container.querySelector('[data-planner="detail-tags"]') as HTMLInputElement, {
+      target: { value: 'общая, зал' },
+    });
     fireEvent.click(container.querySelector('[data-planner="detail-save"]') as HTMLElement);
 
     const saved = readCoachPlanner(localStorage).items;
@@ -805,11 +943,321 @@ describe('область правки повторяющейся задачи', 
       const task = saved.find((t) => t.id === id)!;
       expect(task.title).toBe('Новая зарядка');
       expect(task.note).toBe('общая заметка');
+      expect(task.tags).toEqual(['общая', 'зал']);
       expect(task.repeat).toBe('daily');
       expect(task.date).toBe(dates.get(id));
     }
     expect(saved.find((t) => t.id === t2Id)?.spawnedFrom).toBe('t1');
     expect(saved.find((t) => t.id === t3Id)?.spawnedFrom).toBe(t2Id);
     expect(container.querySelector('[data-task-id="t1"]')?.textContent).toContain('Новая зарядка');
+  });
+
+  it('выбор другого повтора для вхождения показывает подсказку и создаёт отдельную серию', () => {
+    const { t2Id, t3Id } = seedSeries();
+    const seeded = readCoachPlanner(localStorage).items;
+    const beforeT2 = seeded.find((t) => t.id === t2Id);
+    const beforeT3 = seeded.find((t) => t.id === t3Id);
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="open"]') as HTMLElement);
+    fireEvent.click(
+      container.querySelector('[data-planner="detail-scope-option"][data-scope="occurrence"]') as HTMLElement,
+    );
+    // Пока повтор не меняли — подсказки об отдельной серии нет.
+    expect(container.querySelector('[data-planner="detail-occurrence-repeat-hint"]')).toBeNull();
+
+    pickSelect(container, 'detail-repeat', 'weekly');
+    const hint = container.querySelector('[data-planner="detail-occurrence-repeat-hint"]');
+    expect(hint?.textContent).toContain('отдельной серией с этим повтором');
+    expect(hint?.textContent).toContain(COACH_REPEAT_LABELS.weekly);
+    expect(hint?.getAttribute('role')).toBe('status');
+
+    fireEvent.click(container.querySelector('[data-planner="detail-save"]') as HTMLElement);
+    const saved = readCoachPlanner(localStorage).items;
+    const edited = saved.find((t) => t.id === 't1')!;
+    expect(edited.repeat).toBe('weekly');
+    expect(edited.spawnedFrom).toBeUndefined();
+    // Остальные вхождения старой серии не тронуты.
+    expect(saved.find((t) => t.id === t2Id)).toEqual(beforeT2);
+    expect(saved.find((t) => t.id === t3Id)).toEqual(beforeT3);
+  });
+
+  it('серия: подтверждение предлагает «Это вхождение»/«Вся серия» 44px, Escape и «назад» отменяют', () => {
+    seedSeries();
+    const { container } = render(<ProfilePlannerTab />);
+    const row = () => container.querySelector('[data-task-id="t1"]') as HTMLElement;
+    const deleteButton = () => row().querySelector('[data-planner="delete"]') as HTMLElement;
+
+    fireEvent.click(deleteButton());
+    // У серии не показываем «Точно?»: выбор области честнее.
+    expect(deleteButton().textContent).not.toContain('Точно?');
+    const choice = container.querySelector('[data-planner="delete-choice"]') as HTMLElement;
+    expect(choice).not.toBeNull();
+    expect(choice.getAttribute('role')).toBe('group');
+    expect(choice.getAttribute('aria-label')).toContain('Удалить повторяющуюся задачу');
+    const occurrence = choice.querySelector('[data-planner="delete-occurrence"]') as HTMLButtonElement;
+    const series = choice.querySelector('[data-planner="delete-series"]') as HTMLButtonElement;
+    expect(occurrence.textContent).toBe('Это вхождение');
+    expect(series.textContent).toBe('Вся серия');
+    for (const button of [occurrence, series]) {
+      expect(parseFloat(button.style.minHeight)).toBeGreaterThanOrEqual(44);
+      expect(parseFloat(button.style.minWidth)).toBeGreaterThanOrEqual(44);
+      expect(button.getAttribute('aria-label')).toContain('Удалить');
+    }
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(container.querySelector('[data-planner="delete-choice"]')).toBeNull();
+    expect(readCoachPlanner(localStorage).items).toHaveLength(3);
+
+    fireEvent.click(deleteButton());
+    expect(container.querySelector('[data-planner="delete-choice"]')).not.toBeNull();
+    act(() => {
+      expect(runBackInterceptors()).toBe(true);
+    });
+    expect(container.querySelector('[data-planner="delete-choice"]')).toBeNull();
+    expect(readCoachPlanner(localStorage).items).toHaveLength(3);
+
+    // Повторный клик по ✕ тоже отменяет, а не удаляет наугад.
+    fireEvent.click(deleteButton());
+    fireEvent.click(deleteButton());
+    expect(container.querySelector('[data-planner="delete-choice"]')).toBeNull();
+    expect(readCoachPlanner(localStorage).items).toHaveLength(3);
+  });
+
+  it('подсказка удаления серии сама сбрасывается по таймеру', () => {
+    vi.useFakeTimers();
+    try {
+      const [y, m, d] = today.split('-').map(Number);
+      vi.setSystemTime(new Date(y, m - 1, d, 10, 0, 0));
+      seedSeries();
+      const { container } = render(<ProfilePlannerTab />);
+      fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="delete"]') as HTMLElement);
+      expect(container.querySelector('[data-planner="delete-choice"]')).not.toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(4100);
+      });
+      expect(container.querySelector('[data-planner="delete-choice"]')).toBeNull();
+      expect(readCoachPlanner(localStorage).items).toHaveLength(3);
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
+  });
+
+  it('«Это вхождение» удаляет одно вхождение, переподвешивает ребёнка; «Вернуть» восстанавливает цепочку', () => {
+    const { t2Id, t3Id } = seedSeries();
+    const before = readCoachPlanner(localStorage).items;
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="delete"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-planner="delete-occurrence"]') as HTMLElement);
+
+    let saved = readCoachPlanner(localStorage).items;
+    expect(saved.some((t) => t.id === 't1')).toBe(false);
+    expect(saved.find((t) => t.id === t2Id)?.spawnedFrom).toBeUndefined();
+    expect(saved.find((t) => t.id === t3Id)?.spawnedFrom).toBe(t2Id);
+    // Серия продолжается с ребёнка: t2 → t3.
+    expect(coachTaskSeriesIds({ version: 1, items: saved }, t2Id).sort()).toEqual([t2Id, t3Id].sort());
+    expect(container.querySelector('[data-planner="undo-delete"]')?.textContent).toContain('Зарядка');
+
+    fireEvent.click(container.querySelector('[data-planner="undo-delete-button"]') as HTMLElement);
+    saved = readCoachPlanner(localStorage).items;
+    expect(saved).toHaveLength(3);
+    expect(saved.find((t) => t.id === 't1')).toEqual(before.find((t) => t.id === 't1'));
+    expect(saved.find((t) => t.id === t2Id)?.spawnedFrom).toBe('t1');
+    expect(saved.find((t) => t.id === t3Id)?.spawnedFrom).toBe(t2Id);
+    expect(coachTaskSeriesIds({ version: 1, items: saved }, 't1').sort()).toEqual(['t1', t2Id, t3Id].sort());
+  });
+
+  it('серия: «Вся серия» удаляет все вхождения, «Вернуть» восстанавливает их как были', () => {
+    const { t2Id, t3Id } = seedSeries();
+    const before = readCoachPlanner(localStorage).items;
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="delete"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-planner="delete-series"]') as HTMLElement);
+
+    expect(readCoachPlanner(localStorage).items).toHaveLength(0);
+    const banner = container.querySelector('[data-planner="undo-delete"]');
+    expect(banner?.textContent).toContain('Удалено вхождений серии: 3');
+    expect(banner?.textContent).toContain('Зарядка');
+
+    fireEvent.click(container.querySelector('[data-planner="undo-delete-button"]') as HTMLElement);
+    const saved = readCoachPlanner(localStorage).items;
+    expect(saved).toHaveLength(3);
+    for (const task of before) expect(saved.find((t) => t.id === task.id)).toEqual(task);
+    expect(saved.find((t) => t.id === t2Id)?.spawnedFrom).toBe('t1');
+    expect(saved.find((t) => t.id === t3Id)?.spawnedFrom).toBe(t2Id);
+    expect(container.querySelector('[data-planner="undo-delete"]')).toBeNull();
+  });
+
+  it('удаление вхождения + правка ребёнка как отдельного: undo не перепривязывает отцепленного', () => {
+    const { t2Id, t3Id } = seedSeries();
+    const { container } = render(<ProfilePlannerTab />);
+    // «7 дней» показывает все три вхождения серии в одном списке.
+    fireEvent.click(container.querySelector('[data-planner="smart-chip"][data-smart="next7"]') as HTMLElement);
+    expect(items(container)).toHaveLength(3);
+
+    fireEvent.click(container.querySelector(`[data-task-id="${t2Id}"] [data-planner="delete"]`) as HTMLElement);
+    fireEvent.click(container.querySelector('[data-planner="delete-occurrence"]') as HTMLElement);
+    let saved = readCoachPlanner(localStorage).items;
+    expect(saved.some((t) => t.id === t2Id)).toBe(false);
+    // Ребёнок t3 переподвешен к t1 — серия жива.
+    expect(saved.find((t) => t.id === t3Id)?.spawnedFrom).toBe('t1');
+
+    // Пользователь редактирует t3 как отдельное вхождение: repeat none, без spawnedFrom.
+    fireEvent.click(container.querySelector(`[data-task-id="${t3Id}"] [data-planner="open"]`) as HTMLElement);
+    fireEvent.click(
+      container.querySelector('[data-planner="detail-scope-option"][data-scope="occurrence"]') as HTMLElement,
+    );
+    fireEvent.change(container.querySelector('[data-planner="detail-title"]') as HTMLInputElement, {
+      target: { value: 'Отросток' },
+    });
+    fireEvent.click(container.querySelector('[data-planner="detail-save"]') as HTMLElement);
+    saved = readCoachPlanner(localStorage).items;
+    expect(saved.find((t) => t.id === t3Id)).toMatchObject({ title: 'Отросток', repeat: 'none' });
+    expect(saved.find((t) => t.id === t3Id)?.spawnedFrom).toBeUndefined();
+
+    fireEvent.click(container.querySelector('[data-planner="undo-delete-button"]') as HTMLElement);
+    saved = readCoachPlanner(localStorage).items;
+    // t2 вернулся в цепочку t1 → t2; t3 остался отцепленным и без spawnedFrom.
+    expect(saved.find((t) => t.id === t2Id)?.spawnedFrom).toBe('t1');
+    expect(saved.find((t) => t.id === t3Id)).toMatchObject({ title: 'Отросток', repeat: 'none' });
+    expect(saved.find((t) => t.id === t3Id)?.spawnedFrom).toBeUndefined();
+    expect(saved.find((t) => t.id === t2Id)?.repeat).toBe('daily');
+  });
+
+  it('undo при конфликте id честно отказывает и не перепривязывает ребёнка к чужой задаче', () => {
+    const { t2Id, t3Id } = seedSeries();
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="delete"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-planner="delete-occurrence"]') as HTMLElement);
+    expect(container.querySelector('[data-planner="undo-delete"]')).not.toBeNull();
+
+    // В хранилище появляется чужая задача с тем же id t1 (импорт/виджет).
+    const foreign = addCoachTask(emptyCoachPlanner(), { title: 'Чужая задача', date: today }, { id: 't1' }).store
+      .items[0];
+    writeCoachPlanner(localStorage, { version: 1, items: [...readCoachPlanner(localStorage).items, foreign] });
+    fireEvent(window, new Event('focus'));
+
+    fireEvent.click(container.querySelector('[data-planner="undo-delete-button"]') as HTMLElement);
+    const saved = readCoachPlanner(localStorage).items;
+    expect(saved.find((t) => t.id === 't1')).toMatchObject({ title: 'Чужая задача' });
+    // t2 не привязан к чужой t1, t3 остался под t2.
+    expect(saved.find((t) => t.id === t2Id)?.spawnedFrom).toBeUndefined();
+    expect(saved.find((t) => t.id === t3Id)?.spawnedFrom).toBe(t2Id);
+    // Снимок снят, ошибка честно показана.
+    expect(container.querySelector('[data-planner="undo-delete"]')).toBeNull();
+    expect(container.querySelector('[data-planner="error"]')?.textContent).toContain('Не удалось вернуть');
+  });
+
+  it('отказ записи при «Вернуть» оставляет снимок для повтора и показывает ошибку', () => {
+    writeCoachPlanner(
+      localStorage,
+      addCoachTask(emptyCoachPlanner(), { title: 'Возвратная', date: today }, { id: 'r1' }).store,
+    );
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-task-id="r1"] [data-planner="delete"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-task-id="r1"] [data-planner="delete"]') as HTMLElement);
+    expect(readCoachPlanner(localStorage).items).toHaveLength(0);
+
+    const real = window.localStorage;
+    const fake = {
+      getItem: (key: string) => real.getItem(key),
+      setItem: (key: string, value: string) => {
+        if (key === COACH_PLANNER_KEY) throw new Error('QuotaExceededError');
+        real.setItem(key, value);
+      },
+      removeItem: (key: string) => real.removeItem(key),
+      clear: () => real.clear(),
+      key: (i: number) => real.key(i),
+      get length() {
+        return real.length;
+      },
+    } as unknown as Storage;
+    const spy = vi.spyOn(globalThis, 'localStorage', 'get').mockReturnValue(fake);
+    try {
+      fireEvent.click(container.querySelector('[data-planner="undo-delete-button"]') as HTMLElement);
+      expect(readCoachPlanner(localStorage).items).toHaveLength(0);
+      expect(container.querySelector('[data-planner="undo-delete"]')).not.toBeNull();
+      expect(container.querySelector('[data-planner="error"]')?.textContent).toContain('не сохранено');
+    } finally {
+      spy.mockRestore();
+    }
+    fireEvent.click(container.querySelector('[data-planner="undo-delete-button"]') as HTMLElement);
+    expect(readCoachPlanner(localStorage).items).toHaveLength(1);
+    expect(container.querySelector('[data-planner="undo-delete"]')).toBeNull();
+  });
+
+  it('удаление вхождения + перенос ребёнка: undo не перепривязывает перенесённого ребёнка', () => {
+    const { t2Id, t3Id } = seedSeries();
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-planner="smart-chip"][data-smart="next7"]') as HTMLElement);
+
+    fireEvent.click(container.querySelector(`[data-task-id="${t2Id}"] [data-planner="delete"]`) as HTMLElement);
+    fireEvent.click(container.querySelector('[data-planner="delete-occurrence"]') as HTMLElement);
+    expect(readCoachPlanner(localStorage).items.find((t) => t.id === t3Id)?.spawnedFrom).toBe('t1');
+
+    // Ребёнок t3 перенесён на другой день после удаления t2: содержимое изменилось.
+    fireEvent.click(container.querySelector(`[data-task-id="${t3Id}"] [data-planner="move"]`) as HTMLElement);
+    const beforeUndo = readCoachPlanner(localStorage).items.find((t) => t.id === t3Id)!;
+    expect(beforeUndo.date).toBe(shiftIsoDate(today, 1));
+    expect(beforeUndo.spawnedFrom).toBe('t1');
+
+    fireEvent.click(container.querySelector('[data-planner="undo-delete-button"]') as HTMLElement);
+    const saved = readCoachPlanner(localStorage).items;
+    expect(saved.find((t) => t.id === t2Id)?.spawnedFrom).toBe('t1');
+    // t3 остался перенесённым и не перепривязан к восстановленной t2.
+    expect(saved.find((t) => t.id === t3Id)).toMatchObject({
+      date: shiftIsoDate(today, 1),
+      spawnedFrom: 't1',
+    });
+  });
+
+  it('удаление вхождения + пин ребёнка: undo не перепривязывает изменённого ребёнка', () => {
+    const { t2Id, t3Id } = seedSeries();
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-planner="smart-chip"][data-smart="next7"]') as HTMLElement);
+    fireEvent.click(container.querySelector(`[data-task-id="${t2Id}"] [data-planner="delete"]`) as HTMLElement);
+    fireEvent.click(container.querySelector('[data-planner="delete-occurrence"]') as HTMLElement);
+
+    fireEvent.click(container.querySelector(`[data-task-id="${t3Id}"] [data-planner="pin"]`) as HTMLElement);
+    expect(readCoachPlanner(localStorage).items.find((t) => t.id === t3Id)?.pinned).toBe(true);
+
+    fireEvent.click(container.querySelector('[data-planner="undo-delete-button"]') as HTMLElement);
+    const saved = readCoachPlanner(localStorage).items;
+    expect(saved.find((t) => t.id === t2Id)?.spawnedFrom).toBe('t1');
+    expect(saved.find((t) => t.id === t3Id)).toMatchObject({ pinned: true, spawnedFrom: 't1' });
+  });
+
+  it('undo при достигнутом лимите задач: снимок остаётся, ошибка честная, частичного восстановления нет', () => {
+    writeCoachPlanner(
+      localStorage,
+      addCoachTask(emptyCoachPlanner(), { title: 'Возврат', date: today }, { id: 'r1' }).store,
+    );
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-task-id="r1"] [data-planner="delete"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-task-id="r1"] [data-planner="delete"]') as HTMLElement);
+    expect(readCoachPlanner(localStorage).items).toHaveLength(0);
+
+    // После удаления планёр заполнен до предела другими задачами (вне выбранного дня).
+    const bulk = Array.from({ length: COACH_PLANNER_MAX }, (_, i) => ({
+      id: `bulk_${i}`,
+      title: `Задача ${i}`,
+      date: '2030-01-01',
+      time: null,
+      athleteId: null,
+      done: false,
+      note: '',
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    }));
+    writeCoachPlanner(localStorage, { version: 1, items: bulk });
+    fireEvent(window, new Event('focus'));
+    expect(readCoachPlanner(localStorage).items).toHaveLength(COACH_PLANNER_MAX);
+
+    fireEvent.click(container.querySelector('[data-planner="undo-delete-button"]') as HTMLElement);
+    const saved = readCoachPlanner(localStorage).items;
+    expect(saved).toHaveLength(COACH_PLANNER_MAX);
+    expect(saved.some((t) => t.id === 'r1')).toBe(false);
+    expect(container.querySelector('[data-planner="undo-delete"]')).not.toBeNull();
+    expect(container.querySelector('[data-planner="error"]')?.textContent).toContain('лимит');
   });
 });

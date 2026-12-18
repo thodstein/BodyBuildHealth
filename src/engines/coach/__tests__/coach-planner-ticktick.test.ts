@@ -39,9 +39,13 @@ describe('TickTick-поля задачи', () => {
   it('фильтр по списку и поиск по заметке', () => {
     let s = emptyCoachPlanner();
     s = addCoachTask(s, { title: 'Присед', date: '2026-11-04', list: 'training' }, { id: 'a', now: NOW }).store;
-    s = addCoachTask(s, { title: 'Созвон', date: '2026-11-05', list: 'work', note: 'с тренером' }, { id: 'b', now: NOW }).store;
-    expect(filterCoachTasks(s, { list: 'training' }).map(t => t.id)).toEqual(['a']);
-    expect(filterCoachTasks(s, { query: 'тренер' }).map(t => t.id)).toEqual(['b']);
+    s = addCoachTask(
+      s,
+      { title: 'Созвон', date: '2026-11-05', list: 'work', note: 'с тренером' },
+      { id: 'b', now: NOW },
+    ).store;
+    expect(filterCoachTasks(s, { list: 'training' }).map((t) => t.id)).toEqual(['a']);
+    expect(filterCoachTasks(s, { query: 'тренер' }).map((t) => t.id)).toEqual(['b']);
     expect(countTasksByList(s).training).toBe(1);
     expect(countTasksByList(s).work).toBe(1);
   });
@@ -80,8 +84,8 @@ describe('повторы', () => {
       { id: 't1', now: NOW },
     );
     expect(r.task?.repeatDays).toEqual([0, 4]);
-    const done = completeCoachTask(r.store, 't1', { now: NOW });
-    const next = done.items.find(t => t.id !== 't1');
+    const done = completeCoachTask(r.store, 't1', { now: NOW, today: '2026-11-02' });
+    const next = done.items.find((t) => t.id !== 't1');
     expect(next?.date).toBe('2026-11-06');
     expect(next?.repeat).toBe('weekdays');
     expect(next?.repeatDays).toEqual([0, 4]);
@@ -93,8 +97,8 @@ describe('повторы', () => {
       { title: 'Готовка', date: '2026-11-04', repeat: 'custom', repeatInterval: 10 },
       { id: 't1', now: NOW },
     );
-    const done = completeCoachTask(r.store, 't1', { now: NOW });
-    expect(done.items.find(t => t.id !== 't1')?.date).toBe('2026-11-14');
+    const done = completeCoachTask(r.store, 't1', { now: NOW, today: '2026-11-04' });
+    expect(done.items.find((t) => t.id !== 't1')?.date).toBe('2026-11-14');
   });
 
   it('закрытие повторяющейся задачи создаёт следующее вхождение без дублей', () => {
@@ -103,14 +107,18 @@ describe('повторы', () => {
       { title: 'Присед', date: '2026-11-04', repeat: 'weekly' },
       { id: 't1', now: NOW },
     );
-    const done = completeCoachTask(r.store, 't1', { now: NOW });
-    expect(done.items.find(t => t.id === 't1')?.done).toBe(true);
+    const done = completeCoachTask(r.store, 't1', { now: NOW, today: '2026-11-04' });
+    expect(done.items.find((t) => t.id === 't1')?.done).toBe(true);
     expect(done.items).toHaveLength(2);
     expect(done.items[1].date).toBe('2026-11-11');
     expect(done.items[1].done).toBe(false);
 
     // Повторное закрытие не плодит третье вхождение.
-    const again = completeCoachTask({ version: 1, items: done.items.map(t => (t.id === 't1' ? { ...t, done: false } : t)) }, 't1', { now: NOW });
+    const again = completeCoachTask(
+      { version: 1, items: done.items.map((t) => (t.id === 't1' ? { ...t, done: false } : t)) },
+      't1',
+      { now: NOW, today: '2026-11-04' },
+    );
     expect(again.items).toHaveLength(2);
   });
 

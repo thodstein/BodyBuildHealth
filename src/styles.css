@@ -4035,6 +4035,18 @@ input[type='range']::-moz-range-thumb {
   outline-offset: 2px;
   border-radius: 8px;
 }
+/* Планировщик профиля: текстовые/датовые input'ы без inline outline:none
+ * получают видимое фокус-кольцо (класс .pf-input ставится в ProfilePlannerTab). */
+.pf-input:focus-visible {
+  outline: 2px solid var(--profile-accent, var(--accent, #34d399));
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+/* Ячейки календаря, заголовки дней недели и строки-кнопки планировщика. */
+.pf-focus:focus-visible {
+  outline: 2px solid var(--profile-accent, var(--accent, #34d399));
+  outline-offset: 2px;
+}
 
 /* === DASHBOARD RESPONSIVE === */
 @media (max-width: 480px) {

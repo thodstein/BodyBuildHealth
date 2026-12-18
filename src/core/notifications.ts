@@ -347,14 +347,33 @@ function validSnoozeEntries(raw: unknown): Record<string, number> {
   return out;
 }
 
-/** Только конечные положительные и ещё не истёкшие (`until > now`) записи. */
-function pruneSnoozeMap(raw: unknown, nowMs: number): Record<string, number> {
+/**
+ * Только конечные положительные записи. Истёкшие (`until <= now`) отбрасываются,
+ * кроме quiet-deferred: если `quietShiftNoResurrect(value, quiet, now) > now`,
+ * планировщик ещё перенесёт срабатывание на конец текущих тихих часов.
+ */
+function pruneSnoozeMap(raw: unknown, nowMs: number, quiet?: QuietHoursPrefs): Record<string, number> {
   const out: Record<string, number> = {};
   for (const [key, value] of Object.entries(validSnoozeEntries(raw))) {
-    if (value <= nowMs) continue;
+    if (value <= nowMs && (!quiet || quietShiftNoResurrect(value, quiet, nowMs) <= nowMs)) continue;
     out[key] = value;
   }
   return out;
+}
+
+function quietPrefsOf(
+  prefs: Pick<FeatureNotifyPrefs, 'quietEnabled' | 'quietStart' | 'quietEnd'> | null | undefined,
+): QuietHoursPrefs {
+  return {
+    quietEnabled: prefs?.quietEnabled === true,
+    quietStart: prefs?.quietStart,
+    quietEnd: prefs?.quietEnd,
+  };
+}
+
+/** Тихие часы из сохранённых префов (только чтение storage). */
+function currentQuietPrefs(): QuietHoursPrefs {
+  return quietPrefsOf(loadFeatureNotifyPrefs());
 }
 
 /** Чтение карты snooze без отбрасывания истёкших записей (нужно синку перед сдвигом тихих часов). */
@@ -370,7 +389,11 @@ export function readNotifySnoozeRaw(storage?: Storage | null): Record<string, nu
   }
 }
 
-/** Чтение карты snooze: битый JSON/мусор → {}, истёкшие записи отбрасываются. */
+/**
+ * Чтение карты snooze: битый JSON/мусор → {}, истёкшие записи отбрасываются
+ * (кроме ещё активных quiet-deferred, которые sync перенесёт на конец тихих часов).
+ * Побочных эффектов нет.
+ */
 export function readNotifySnooze(storage?: Storage | null, nowMs?: number): Record<string, number> {
   const st = resolveSnoozeStorage(storage);
   if (!st || typeof st.getItem !== 'function') return {};
@@ -378,21 +401,35 @@ export function readNotifySnooze(storage?: Storage | null, nowMs?: number): Reco
     const raw = st.getItem(NOTIFY_SNOOZE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as unknown;
-    const pruned = pruneSnoozeMap(parsed, finiteNow(nowMs));
-    // Best-effort: очищенную карту сохраняем обратно, чтобы истёкшее не копилось;
-    // квота/приватный режим не должны ломать само чтение.
-    const isMap = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
-    try {
-      if (isMap && JSON.stringify(pruned) !== JSON.stringify(parsed) && typeof st.setItem === 'function') {
-        st.setItem(NOTIFY_SNOOZE_KEY, JSON.stringify(pruned));
+    const valid = validSnoozeEntries(parsed);
+    const now = finiteNow(nowMs);
+    // Быстрый путь: все записи ещё в будущем — префы тихих часов не нужны.
+    let hasExpired = false;
+    for (const value of Object.values(valid)) {
+      if (value <= now) {
+        hasExpired = true;
+        break;
       }
-    } catch {
-      /* ignore quota */
     }
-    return pruned;
+    if (!hasExpired) return valid;
+    return pruneSnoozeMap(parsed, now, currentQuietPrefs());
   } catch {
     return {};
   }
+}
+
+/**
+ * Чтение карты snooze для синка + best-effort чистка истёкших записей.
+ * Quiet-deferred записи (которые ещё переносятся на конец текущих тихих часов)
+ * сохраняются; чистятся только действительно прошедшие. Само чтение sync
+ * по-прежнему не побочное — запись лишь best-effort явная.
+ */
+function readSnoozeForSync(storage: Storage | null, prefs: FeatureNotifyPrefs): Record<string, number> {
+  const raw = readNotifySnoozeRaw(storage);
+  const nowMs = Date.now();
+  const pruned = pruneSnoozeMap(raw, nowMs, quietPrefsOf(prefs));
+  if (JSON.stringify(pruned) !== JSON.stringify(raw)) writeNotifySnooze(pruned, storage, nowMs);
+  return pruned;
 }
 
 /** Чтение карты для изменения: отличает сбой getItem от пустого/битого значения. */
@@ -406,7 +443,7 @@ function readSnoozeForMutation(st: Storage | null, nowMs: number): { ok: boolean
   }
   if (!raw) return { ok: true, map: {} };
   try {
-    return { ok: true, map: pruneSnoozeMap(JSON.parse(raw) as unknown, nowMs) };
+    return { ok: true, map: pruneSnoozeMap(JSON.parse(raw) as unknown, nowMs, currentQuietPrefs()) };
   } catch {
     // Битый JSON: валидной карты нет, но сам getItem не падал — можно записать заново.
     return { ok: true, map: {} };
@@ -415,13 +452,15 @@ function readSnoozeForMutation(st: Storage | null, nowMs: number): { ok: boolean
 
 /**
  * Запись карты snooze с честным итогом: `false` — хранилище не приняло данные
- * (квота/приватный режим/нет storage). Истёкшие записи вычищаются перед записью.
+ * (квота/приватный режим/нет storage). Истёкшие записи вычищаются перед записью,
+ * но quiet-deferred (ещё переносимые на конец текущих тихих часов) сохраняются.
  */
 export function writeNotifySnooze(map: Record<string, number>, storage?: Storage | null, nowMs?: number): boolean {
   const st = resolveSnoozeStorage(storage);
   if (!st || typeof st.setItem !== 'function') return false;
   try {
-    st.setItem(NOTIFY_SNOOZE_KEY, JSON.stringify(pruneSnoozeMap(map, finiteNow(nowMs))));
+    const now = finiteNow(nowMs);
+    st.setItem(NOTIFY_SNOOZE_KEY, JSON.stringify(pruneSnoozeMap(map, now, currentQuietPrefs())));
     return true;
   } catch {
     return false;
@@ -895,7 +934,7 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
   const epoch = ++dueSyncEpoch;
   const master = isMasterNotificationsEnabled();
   const prefs = loadFeatureNotifyPrefs();
-  const snooze = readNotifySnoozeRaw(ls());
+  const snooze = readSnoozeForSync(ls(), prefs);
   const tracked = readTrackedIds();
   clearWebTimers();
 

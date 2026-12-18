@@ -13,7 +13,7 @@
  *  • сохранённый фильтр помнит выбранного атлета после перемонтирования,
  *    а старый фильтр без поля читается как «Все атлеты».
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 import { ProfilePlannerTab } from '../ProfilePlannerTab';
 import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
@@ -43,6 +43,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   try {
     localStorage.clear();
   } catch {
@@ -184,6 +185,33 @@ describe('вид «Неделя»', () => {
     expect(items(container)).toHaveLength(3);
   });
 
+  it('счётчики источников в неделе включают события за пределами месячной сетки', () => {
+    vi.useFakeTimers();
+    try {
+      // Среда 30.12.2026: полоса недели 30.12–05.01, а сетка декабря кончается 03.01.
+      vi.setSystemTime(new Date(2026, 11, 30, 12, 0, 0));
+      localStorage.setItem(
+        'he_injection_schedule',
+        JSON.stringify([{ id: 'inj1', substance: 'Test E', dose: '250', daysOfWeek: [1], active: true }]),
+      );
+      const { container } = render(<ProfilePlannerTab />);
+      const chip = (): HTMLElement =>
+        container.querySelector('[data-planner="source-chip"][data-source="injections"]') as HTMLElement;
+      const listCount = Number(chip().getAttribute('data-count'));
+      expect(listCount).toBeGreaterThan(1);
+
+      openWeek(container);
+      // В окне недели только вторник 05.01 — событие обязано попасть в счётчик чипа.
+      expect(chip().getAttribute('data-count')).toBe('1');
+      const lastDay = container.querySelector('[data-planner="week-day"][data-date="2027-01-05"]') as HTMLElement;
+      expect(lastDay).not.toBeNull();
+      expect(lastDay.getAttribute('data-auto-count')).toBe('1');
+      expect(lastDay.querySelector('[data-planner="week-auto"]')?.textContent).toContain('Test E');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('авто-события из приложения видны в дне недели и остаются только для чтения', () => {
     const todayDow = (new Date(`${today}T00:00:00`).getDay() + 6) % 7;
     localStorage.setItem(
@@ -262,7 +290,7 @@ describe('сохранённые фильтры: атлет', () => {
     expect(chip.getAttribute('data-active')).toBe('false');
   });
 
-  it('удаление фильтра убирает и его атлета из хранилища', () => {
+  it('удаление фильтра требует подтверждения и убирает его атлета из хранилища', () => {
     seedAthletes();
     seed(addCoachTask(emptyCoachPlanner(), { title: 'Задача', date: today, athleteId: 'a2' }, { id: 't1' }).store);
     const { container } = render(<ProfilePlannerTab />);
@@ -274,11 +302,48 @@ describe('сохранённые фильтры: атлет', () => {
     const filterId = container.querySelector('[data-planner="filter-item"]')?.getAttribute('data-filter') ?? '';
     expect(JSON.parse(localStorage.getItem('he_coach_planner_filter_athletes') as string).items[filterId]).toBe('a2');
 
-    fireEvent.click(container.querySelector('[data-planner="filter-remove"]') as HTMLElement);
+    const remove = (): HTMLElement => container.querySelector('[data-planner="filter-remove"]') as HTMLElement;
+    fireEvent.click(remove());
+    // Первый клик только спрашивает «Точно?» — фильтр и его атлет на месте.
+    expect(remove().textContent).toBe('Точно?');
+    expect(remove().getAttribute('data-confirm')).toBe('true');
+    expect(remove().getAttribute('aria-label')).toContain('Подтвердить удаление');
+    expect(container.querySelector('[data-planner="filter-item"]')).not.toBeNull();
+    expect(JSON.parse(localStorage.getItem('he_coach_planner_filter_athletes') as string).items[filterId]).toBe('a2');
+
+    fireEvent.click(remove());
     expect(container.querySelector('[data-planner="filter-item"]')).toBeNull();
     expect(
       JSON.parse(localStorage.getItem('he_coach_planner_filter_athletes') as string).items[filterId],
     ).toBeUndefined();
+  });
+
+  it('подтверждение удаления фильтра сбрасывается по Escape и по второму клику на другой фильтр', () => {
+    seed(addCoachTask(emptyCoachPlanner(), { title: 'Зал', date: today, tags: ['зал'] }, { id: 't1' }).store);
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.change(container.querySelector('[data-planner="filter-name"]') as HTMLInputElement, {
+      target: { value: 'Фильтр 1' },
+    });
+    fireEvent.click(container.querySelector('[data-planner="filter-save"]') as HTMLElement);
+    fireEvent.change(container.querySelector('[data-planner="filter-name"]') as HTMLInputElement, {
+      target: { value: 'Фильтр 2' },
+    });
+    fireEvent.click(container.querySelector('[data-planner="filter-save"]') as HTMLElement);
+    const removes = (): HTMLElement[] =>
+      Array.from(container.querySelectorAll('[data-planner="filter-remove"]')) as HTMLElement[];
+    expect(removes()).toHaveLength(2);
+
+    fireEvent.click(removes()[0]);
+    expect(removes()[0]?.textContent).toBe('Точно?');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(removes()[0]?.textContent).toBe('✕');
+    expect(removes()).toHaveLength(2);
+
+    fireEvent.click(removes()[0]);
+    fireEvent.click(removes()[1]);
+    expect(removes()[0]?.textContent).toBe('✕');
+    expect(removes()[1]?.textContent).toBe('Точно?');
+    expect(removes()).toHaveLength(2);
   });
 
   it('сохранение фильтра из вида «Неделя» не пишет неизвестный движку view', () => {

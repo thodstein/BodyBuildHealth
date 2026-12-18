@@ -25,13 +25,29 @@
  *    восстанавливаются из них без потерь; человекочитаемые строки
  *    DESCRIPTION остаются для внешних календарей, а внешний ICS без `X-BBH-*`
  *    читается как есть: DESCRIPTION — заметка целиком, повтор — из RRULE;
+ *  • теги дополнительно пишутся как `CATEGORIES:<escaped comma-separated>`
+ *    (RFC 5545 §3.8.1.2) для внешних календарей; при импорте своих файлов
+ *    `X-BBH-TAGS` приоритетнее `CATEGORIES` (round-trip точен), а внешние
+ *    `CATEGORIES` (в т.ч. несколько свойств) режутся по неэкранированным
+ *    запятым и нормализуются движком;
+ *  • UID обратимый: «чистые» id → `planner-<id>@bodybuildhealth` (как раньше),
+ *    id со спецсимволами → `planner-<safe>-~<encodeURIComponent(id)>@…`;
+ *    старый `planner-<safe>-<hash>@…` и внешние UID тоже читаются; совпавший
+ *    id получает суффикс `_2`…, не выходя за лимит id в 80 символов;
+ *  • ограничения импорта (без расширения схемы): DTEND/DURATION принимаются,
+ *    но не хранятся (у задачи только дата/время старта); внешний VALARM не
+ *    импортируется и не протекает в заметку (заметка — только DESCRIPTION
+ *    события, напоминание — из `X-BBH-REMINDER`); `STATUS:CANCELLED` события
+ *    пропускаются; COUNT/UNTIL и прочие неподдерживаемые части RRULE
+ *    остаются текстом в note; LOCATION/TZID не хранятся (время переводится
+ *    в локальное при импорте);
  *  • даты — календарные (`YYYY-MM-DD`), без `toISOString()`-сдвига дня;
  *    `Z` и `±HHMM` в DTSTART переводятся в локальное время устройства,
  *    TZID — через Intl (неизвестный TZID остаётся настенным временем файла,
  *    т.е. читается как локальное — без догадочного сдвига даты).
  */
 import { isIsoDate, localIsoDate, shiftIsoDate } from '../../../core/local-date';
-import { icsProperty, icsUnfold } from '../../../engines/ics-format';
+import { icsEscape, icsFoldLine, icsProperty, icsUnfold } from '../../../engines/ics-format';
 import {
   COACH_PLANNER_MAX,
   COACH_PRIORITY_LABELS,
@@ -47,6 +63,7 @@ import {
   normalizeRepeat,
   normalizeRepeatDays,
   normalizeRepeatInterval,
+  normalizeTags,
   parseCoachPlanner,
   type CoachPlannerStore,
   type CoachRepeat,
@@ -89,14 +106,26 @@ const utcStamp = (d: Date): string =>
     d.getUTCMinutes(),
   )}${pad2(d.getUTCSeconds())}Z`;
 
+const ICS_UID_DOMAIN = '@bodybuildhealth';
+const safeUidPart = (id: string): string => id.replace(/[^A-Za-z0-9_.-]/g, '_');
+
 const icsUid = (id: string): string => {
-  const safe = id.replace(/[^A-Za-z0-9_.-]/g, '_');
-  // Для «чистых» id формат стабилен; если санитизация что-то заменила,
-  // добавляем короткий хэш исходного id — иначе `a:b` и `a_b` дали бы один UID.
-  if (safe === id) return `planner-${safe}@bodybuildhealth`;
+  const safe = safeUidPart(id);
+  // Для «чистых» id формат прежний и стабильный.
+  if (safe === id) return `planner-${safe}${ICS_UID_DOMAIN}`;
+  // Спецсимволы кодируем обратимо: encodeURIComponent не оставляет `@`, `;`,
+  // `,`, пробелов и переводов строк, а `~` не встречается в старых форматах
+  // (`planner-<safe>-<hash>@…`), поэтому новый UID однозначно отличим.
+  try {
+    const encoded = encodeURIComponent(id);
+    if (encoded) return `planner-${safe}-~${encoded}${ICS_UID_DOMAIN}`;
+  } catch {
+    /* одиночный суррогат в id — уходим в legacy-хеш ниже */
+  }
+  // Legacy-фолбэк: старые импорты читают его как `safe-hash` (как и раньше).
   let h = 5381;
   for (let i = 0; i < id.length; i++) h = ((h * 33) ^ id.charCodeAt(i)) >>> 0;
-  return `planner-${safe}-${h.toString(36)}@bodybuildhealth`;
+  return `planner-${safe}-${h.toString(36)}${ICS_UID_DOMAIN}`;
 };
 
 /** Дни недели RFC 5545 BYDAY: 0 = Пн … 6 = Вс — та же нумерация, что в планёре. */
@@ -197,6 +226,11 @@ export function buildPlannerIcs(store: CoachPlannerStore, now: Date = new Date()
     const tags = coachTaskTags(task);
     if (tags.length > 0) {
       lines.push(icsProperty('X-BBH-TAGS', JSON.stringify(tags)));
+      // RFC 5545 §3.8.1.2: CATEGORIES — список TEXT через запятую; запятые
+      // внутри тега экранируются, строка складывается по 75 октетов. Нужно
+      // внешним календарям; свои файлы восстанавливают точный JSON из
+      // X-BBH-TAGS (он приоритетнее при импорте).
+      lines.push(icsFoldLine(`CATEGORIES:${tags.map((t) => icsEscape(t)).join(',')}`));
       desc.push(`Теги: ${tags.map((t) => `#${t}`).join(' ')}`);
     }
     const repeat = coachTaskRepeat(task);
@@ -271,6 +305,47 @@ function icsUnescape(value: string): string {
     else out += next;
   }
   return out;
+}
+
+/**
+ * Список TEXT через запятую (RFC 5545: CATEGORIES/RESOURCES/…): режем только
+ * по НЕэкранированным запятым, `\,` и `\\` остаются в токене для icsUnescape.
+ */
+function splitIcsList(value: string): string[] {
+  const parts: string[] = [];
+  let current = '';
+  for (let i = 0; i < value.length; i += 1) {
+    const ch = value[i];
+    if (ch === '\\' && i + 1 < value.length) {
+      current += ch + value[i + 1];
+      i += 1;
+      continue;
+    }
+    if (ch === ',') {
+      parts.push(current);
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  parts.push(current);
+  return parts;
+}
+
+/**
+ * `CATEGORIES` (возможно, несколько свойств) → теги: unescape каждого токена,
+ * trim, дедупликация без учёта регистра и лимиты — через `normalizeTags` движка.
+ */
+function parseIcsCategories(values: readonly string[]): string[] {
+  if (values.length === 0) return [];
+  const raw: string[] = [];
+  for (const value of values) {
+    for (const token of splitIcsList(value)) {
+      const tag = icsUnescape(token).trim();
+      if (tag) raw.push(tag);
+    }
+  }
+  return normalizeTags(raw);
 }
 
 const localTimeOf = (d: Date): string => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
@@ -575,11 +650,14 @@ function parseJsonArray(value: string): unknown[] | null {
 /**
  * Разбор ICS-календаря (экспорт планёра или внешний календарь): VEVENT →
  * задача, SUMMARY → заголовок, DTSTART → дата/время, UID
- * `planner-<id>@bodybuildhealth` → исходный id. Свои файлы (`X-BBH-*`)
- * восстанавливают метаданные планёра из машиночитаемых свойств и заметку из
- * `X-BBH-NOTE`; внешний ICS без `X-BBH-*` читает DESCRIPTION как заметку
- * целиком (без вырезания строк) и повтор из RRULE. Задачи нормализуются
- * движком планёра, чтобы битые поля не попали в стор.
+ * `planner-<id>@bodybuildhealth` / обратимый `planner-<safe>-~<encoded>@…` →
+ * исходный id. Свои файлы (`X-BBH-*`) восстанавливают метаданные планёра из
+ * машиночитаемых свойств и заметку из `X-BBH-NOTE`; внешний ICS без `X-BBH-*`
+ * читает DESCRIPTION как заметку целиком (без вырезания строк), повтор из
+ * RRULE, теги из `CATEGORIES`. VALARM внешних событий игнорируется целиком
+ * (`extractIcsEventBlocks`), DTEND/DURATION принимаются без ошибок, но не
+ * хранятся, `STATUS:CANCELLED` пропускается. Задачи нормализуются движком
+ * планёра, чтобы битые поля не попали в стор.
  */
 export function parsePlannerIcs(text: string): PlannerImportResult {
   const normalized = String(text ?? '')
@@ -598,13 +676,21 @@ export function parsePlannerIcs(text: string): PlannerImportResult {
   const rows: Array<Record<string, unknown>> = [];
   blocks.forEach((block, index) => {
     const props = new Map<string, { value: string; params: string }>();
+    // CATEGORIES может встречаться несколько раз — копим все значения.
+    const categories: string[] = [];
     for (const line of block) {
       const parsedLine = parseIcsLine(line);
       if (!parsedLine) continue;
+      if (parsedLine.name === 'CATEGORIES') categories.push(parsedLine.value);
       if (
         (parsedLine.name === 'SUMMARY' ||
           parsedLine.name === 'DESCRIPTION' ||
           parsedLine.name === 'DTSTART' ||
+          // Принимаем молча: модель планёра хранит только старт (дата/время),
+          // поэтому DTEND/DURATION/STATUS не расширяют схему.
+          parsedLine.name === 'DTEND' ||
+          parsedLine.name === 'DURATION' ||
+          parsedLine.name === 'STATUS' ||
           parsedLine.name === 'UID' ||
           parsedLine.name === 'RRULE' ||
           parsedLine.name.startsWith('X-BBH-')) &&
@@ -613,6 +699,8 @@ export function parsePlannerIcs(text: string): PlannerImportResult {
         props.set(parsedLine.name, { value: parsedLine.value, params: parsedLine.params });
       }
     }
+    // Отменённое событие — не активная задача: пропускаем (попадёт в skipped).
+    if ((props.get('STATUS')?.value ?? '').trim().toUpperCase() === 'CANCELLED') return;
     const propValue = (name: string): string | undefined => props.get(name)?.value;
     const ownMeta = (name: string): string | undefined => {
       const raw = propValue(name);
@@ -661,9 +749,13 @@ export function parsePlannerIcs(text: string): PlannerImportResult {
         if (Number.isFinite(parsedOrder) && parsedOrder >= 0) extra.order = Math.trunc(parsedOrder);
       }
       const tags = ownMeta('X-BBH-TAGS');
-      if (tags !== undefined) {
-        const parsedTags = parseJsonArray(tags);
-        if (parsedTags) extra.tags = parsedTags;
+      const parsedTags = tags === undefined ? null : parseJsonArray(tags);
+      if (parsedTags) {
+        // Свой точный JSON приоритетнее человекочитаемых/внешних CATEGORIES.
+        extra.tags = parsedTags;
+      } else {
+        const categoryTags = parseIcsCategories(categories);
+        if (categoryTags.length > 0) extra.tags = categoryTags;
       }
       const subtasks = ownMeta('X-BBH-SUBTASKS');
       if (subtasks !== undefined) {
@@ -672,8 +764,8 @@ export function parsePlannerIcs(text: string): PlannerImportResult {
       }
     } else {
       // Внешний календарь: DESCRIPTION — заметка как есть (без вырезания строк
-      // «Список:/Приоритет:/…»), повтор — из RRULE; ограничения RRULE
-      // дописываем в заметку, чтобы не потерять их молча.
+      // «Список:/Приоритет:/…»), повтор — из RRULE, теги — из CATEGORIES;
+      // ограничения RRULE дописываем в заметку, чтобы не потерять их молча.
       note = icsUnescape(propValue('DESCRIPTION') ?? '');
       repeat = rule.repeat;
       repeatDays = rule.repeatDays;
@@ -681,10 +773,35 @@ export function parsePlannerIcs(text: string): PlannerImportResult {
       if (rule.notes.length > 0) {
         note = [note, ...rule.notes].filter((part) => part.length > 0).join('\n');
       }
+      const categoryTags = parseIcsCategories(categories);
+      if (categoryTags.length > 0) extra.tags = categoryTags;
     }
     const uid = (propValue('UID') ?? '').trim();
-    const recovered = /^planner-([A-Za-z0-9_.-]+)@bodybuildhealth$/i.exec(uid);
-    let baseId = recovered?.[1] ?? '';
+    // 1) Новый обратимый UID `planner-<safe>-~<encodeURIComponent(id)>@…`.
+    // 2) Прежние `planner-<id>@…` (чистые id) и `planner-<safe>-<hash>@…`
+    //    (старые спецсимволы, необратимо) — читаются как раньше.
+    // 3) Произвольный внешний UID → `ics_<safe>`.
+    let baseId = '';
+    let idMax = 70;
+    const encodedUid = /^planner-[A-Za-z0-9_.-]+-~(.+)@bodybuildhealth$/i.exec(uid);
+    if (encodedUid) {
+      try {
+        const decoded = decodeURIComponent(encodedUid[1]).trim();
+        if (decoded) {
+          baseId = decoded;
+          idMax = 80; // лимит id в движке планёра (normalizeTask)
+        }
+      } catch {
+        /* битый percentage-код → пробуем legacy-шаблоны ниже */
+      }
+    }
+    if (!baseId) {
+      const recovered = /^planner-([A-Za-z0-9_.-]+)@bodybuildhealth$/i.exec(uid);
+      if (recovered?.[1]) {
+        baseId = recovered[1];
+        idMax = 80;
+      }
+    }
     if (!baseId) {
       const safeUid = uid
         .replace(/^urn:uuid:/i, '')
@@ -692,11 +809,18 @@ export function parsePlannerIcs(text: string): PlannerImportResult {
         .slice(0, 60);
       baseId = safeUid ? `ics_${safeUid}` : `ics_${index + 1}`;
     }
-    let id = baseId.slice(0, 70) || `ics_${index + 1}`;
+    let id = baseId.slice(0, idMax) || `ics_${index + 1}`;
     if (used.has(id)) {
       let n = 2;
-      while (used.has(`${id}_${n}`)) n += 1;
-      id = `${id.slice(0, 75)}_${n}`;
+      let candidate = '';
+      do {
+        // Суффикс не выводит id за лимит движка (80): иначе parseCoachPlanner
+        // обрежет id и два события сольются в дубликат.
+        const suffix = `_${n}`;
+        candidate = `${id.slice(0, 80 - suffix.length)}${suffix}`;
+        n += 1;
+      } while (used.has(candidate));
+      id = candidate;
     }
     used.add(id);
     rows.push({

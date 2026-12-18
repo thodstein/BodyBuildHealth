@@ -368,8 +368,19 @@ describe('импорт задач', () => {
     importFile(container, JSON.stringify(payload));
     await waitFor(() => expect(container.querySelector('[data-planner="import-preview"]')).not.toBeNull());
     expect(container.querySelector('[data-planner="import-counts"]')?.textContent).toContain('Будет добавлено: 0');
+    // Ноль к добавлению — не мёртвая кнопка: честное предупреждение, «Добавить»
+    // закрывает предпросмотр без записи, «Отмена» тоже доступна.
+    expect(container.querySelector('[data-planner="import-none"]')?.textContent).toContain('уже есть');
     const confirm = container.querySelector('[data-planner="import-confirm"]') as HTMLButtonElement;
-    expect(confirm.disabled).toBe(true);
+    expect(confirm.disabled).toBe(false);
+    const { toasts: dupToasts, unsub: unsubDup } = captureToasts();
+    try {
+      fireEvent.click(confirm);
+      expect(container.querySelector('[data-planner="import-preview"]')).toBeNull();
+      expect(dupToasts.some((t) => t.type === 'warning')).toBe(true);
+    } finally {
+      unsubDup();
+    }
     expect(localStorage.getItem(COACH_PLANNER_KEY)).toBe(before);
   });
 
@@ -384,8 +395,11 @@ describe('импорт задач', () => {
     const counts = container.querySelector('[data-planner="import-counts"]')?.textContent ?? '';
     expect(counts).toContain('Будет добавлено: 0');
     expect(counts).toContain('уже были: 2');
+    expect(container.querySelector('[data-planner="import-none"]')?.textContent).toContain('уже есть');
     const confirm = container.querySelector('[data-planner="import-confirm"]') as HTMLButtonElement;
-    expect(confirm.disabled).toBe(true);
+    expect(confirm.disabled).toBe(false);
+    fireEvent.click(confirm);
+    expect(container.querySelector('[data-planner="import-preview"]')).toBeNull();
     expect(readCoachPlanner(localStorage).items.map((t) => t.id)).toEqual(['a', 'b']);
   });
 

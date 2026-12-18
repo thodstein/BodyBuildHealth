@@ -23,7 +23,9 @@ import {
   readAgendaTimeOverrides,
   sanitizeAgendaSources,
   writeAgendaSources,
+  writeAgendaSourcesChecked,
   writeAgendaTimeOverride,
+  writeAgendaTimeOverrideChecked,
 } from '../coach-agenda.engine';
 import { supportNameRu } from '../../../data/support-names';
 
@@ -77,6 +79,37 @@ describe('выбор источников', () => {
   it('sanitize отбрасывает повторы и неизвестные id', () => {
     expect(sanitizeAgendaSources(['labs', 'labs', 'nope', 42])).toEqual(['labs']);
     expect(sanitizeAgendaSources('что-то')).toEqual(defaultAgendaSources());
+  });
+
+  it('checked-запись источников: квота → ok=false, состояние не считается сохранённым', () => {
+    const storage = mem();
+    const ok = writeAgendaSourcesChecked(storage, ['labs', 'training']);
+    expect(ok).toEqual({ ok: true, enabled: ['training', 'labs'] });
+    expect(readAgendaSources(storage)).toEqual(['training', 'labs']);
+
+    const broken = {
+      getItem: (k: string) => storage.raw.get(k) ?? null,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+    };
+    const fail = writeAgendaSourcesChecked(broken, ['labs']);
+    expect(fail.ok).toBe(false);
+    // При ошибке возвращается прежний список — UI обязан откатиться.
+    expect(fail.enabled).toEqual(['training', 'labs']);
+    // В хранилище осталось прежнее значение.
+    expect(readAgendaSources(storage)).toEqual(['training', 'labs']);
+
+    // Нет доступной записи (приватный режим/SecurityError) → не врём об успехе.
+    expect(writeAgendaSourcesChecked(null, ['labs']).ok).toBe(false);
+    const readOnly = { getItem: (k: string) => storage.raw.get(k) ?? null };
+    expect(writeAgendaSourcesChecked(readOnly, ['labs']).ok).toBe(false);
+    // Молча не пишущая Storage (без исключения) ловится read-back'ом.
+    const silent = {
+      getItem: (k: string) => storage.raw.get(k) ?? null,
+      setItem: () => {},
+    };
+    expect(writeAgendaSourcesChecked(silent, ['labs']).ok).toBe(false);
   });
 });
 
@@ -516,6 +549,46 @@ describe('сбор событий', () => {
       writeAgendaTimeOverride(storage, 'agenda:training:2026-11-02', '06:00');
       const saved = JSON.parse(storage.raw.get(AGENDA_TIME_KEY) as string);
       expect(saved).toEqual({ version: 1, times: { 'agenda:training:2026-11-02': '06:00' } });
+    });
+
+    it('checked-поправка времени: квота → ok=false и прежняя карта (UI откатывается)', () => {
+      const storage = withOverride('06:00');
+      const broken = {
+        getItem: (k: string) => storage.raw.get(k) ?? null,
+        setItem: () => {
+          throw new Error('QuotaExceededError');
+        },
+      };
+      const res = writeAgendaTimeOverrideChecked(broken, `agenda:training:${MON}`, '07:30');
+      expect(res.ok).toBe(false);
+      expect(res.times[`agenda:training:${MON}`]).toBe('06:00');
+      expect(readAgendaTimeOverrides(broken)[`agenda:training:${MON}`]).toBe('06:00');
+
+      // Пустой id события — не «успех»: возвращаем false и прежнюю карту.
+      expect(writeAgendaTimeOverrideChecked(storage, '', '07:30')).toEqual({
+        ok: false,
+        times: { [`agenda:training:${MON}`]: '06:00' },
+      });
+      // Невалидное непустое время отвергается и НЕ сбрасывает текущую поправку.
+      const badTime = writeAgendaTimeOverrideChecked(storage, `agenda:training:${MON}`, '25:99');
+      expect(badTime).toEqual({ ok: false, times: { [`agenda:training:${MON}`]: '06:00' } });
+      expect(readAgendaTimeOverrides(storage)[`agenda:training:${MON}`]).toBe('06:00');
+      // Нет writer'а/молчаливый Storage → ok=false, прежняя карта.
+      expect(writeAgendaTimeOverrideChecked(null, `agenda:training:${MON}`, '07:30').ok).toBe(false);
+      const silent = {
+        getItem: (k: string) => storage.raw.get(k) ?? null,
+        setItem: () => {},
+      };
+      expect(writeAgendaTimeOverrideChecked(silent, `agenda:training:${MON}`, '07:30')).toEqual({
+        ok: false,
+        times: { [`agenda:training:${MON}`]: '06:00' },
+      });
+
+      const ok = writeAgendaTimeOverrideChecked(storage, `agenda:training:${MON}`, '07:30');
+      expect(ok.ok).toBe(true);
+      expect(ok.times[`agenda:training:${MON}`]).toBe('07:30');
+      const cleared = writeAgendaTimeOverrideChecked(storage, `agenda:training:${MON}`, null);
+      expect(cleared).toEqual({ ok: true, times: {} });
     });
   });
 });

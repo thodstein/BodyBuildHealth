@@ -83,6 +83,7 @@ import {
   coachTaskList,
   coachTaskPriority,
   coachTaskRepeat,
+  coachTaskSeriesIds,
   coachTaskSubtasks,
   coachTaskTags,
   coachWeekdayIndex,
@@ -104,6 +105,7 @@ import {
   removeCoachFilter,
   removeCoachSubtask,
   removeCoachTask,
+  removeCoachTaskWithScope,
   reorderCoachTasks,
   restoreCoachTask,
   setCoachTaskPinned,
@@ -114,7 +116,7 @@ import {
   toggleCoachSubtask,
   updateCoachTask,
   updateCoachTaskWithScope,
-  writeCoachFilters,
+  writeCoachFiltersChecked,
   writeCoachPlannerChecked,
   type CoachFilterStore,
   type CoachGroupBy,
@@ -138,8 +140,8 @@ import {
   countAgendaBySource,
   readAgendaSources,
   readAgendaTimeOverrides,
-  writeAgendaSources,
-  writeAgendaTimeOverride,
+  writeAgendaSourcesChecked,
+  writeAgendaTimeOverrideChecked,
   type AgendaSourceId,
 } from '../../../engines/coach/coach-agenda.engine';
 
@@ -147,8 +149,15 @@ const BLUE = '#60a5fa';
 const PLANNER_STORAGE_FAIL = 'Не хватило места в хранилище — изменение не сохранено. Освободите место и повторите.';
 const TASKS_NOTIFY_OFF = 'Напоминания задач выключены — отложить нельзя';
 const COACH_REMINDERS_OWN = 'Напоминания задач управляются в режиме тренера — отложить здесь нельзя';
+const STALE_SNOOZE_CLEANUP_FAIL =
+  'Не удалось снять устаревшие отложенные напоминания — освободите место в хранилище и повторите.';
+const AGENDA_TIME_FORMAT_FAIL = 'Время в формате ЧЧ:ММ — поправка не сохранена.';
+/** Тот же формат, что принимает движок повестки (`validTime`). */
+const AGENDA_HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** Файл импорта задач больше этого размера не читаем: не тянем мегабайты в память. */
 const PLANNER_IMPORT_MAX_BYTES = 2 * 1024 * 1024;
+/** Сколько результатов глобального поиска рисуем за раз: остальные — через уточнение запроса. */
+const SEARCH_RENDER_CAP = 200;
 
 /** id атлета из пропа: принимаем и `athlete:<id>` (диплинк), и просто id. */
 const normalizeAthleteIdProp = (raw?: string): string | undefined => {
@@ -222,16 +231,37 @@ const readFilterAthletes = (storage: Storage | null): Record<string, string> => 
   }
 };
 
-const writeFilterAthletes = (storage: Storage | null, items: Record<string, string>): Record<string, string> => {
-  if (storage && typeof storage.setItem === 'function') {
-    try {
-      storage.setItem(FILTER_ATHLETES_KEY, JSON.stringify({ version: 1, items }));
-    } catch {
-      /* quota */
-    }
+const writeFilterAthletes = (storage: Storage | null, items: Record<string, string>): boolean => {
+  if (!storage || typeof storage.setItem !== 'function') return false;
+  const payload = JSON.stringify({ version: 1, items });
+  try {
+    storage.setItem(FILTER_ATHLETES_KEY, payload);
+    // Если хранилище умеет читать обратно — подтверждаем, что запись легла.
+    if (typeof storage.getItem === 'function' && storage.getItem(FILTER_ATHLETES_KEY) !== payload) return false;
+    return true;
+  } catch {
+    return false;
   }
-  return items;
 };
+
+interface DeletedSnapshot {
+  /** Удалённые задачи (первая — целевая): для «Вернуть» через restoreCoachTask. */
+  removed: CoachTask[];
+  /** Дети, чей `spawnedFrom` переподвесили при удалении одного вхождения. */
+  reparented: Array<{
+    id: string;
+    /** Ожидаемая связь после удаления (undefined — ребёнок стал корнем). */
+    expectedSpawnedFrom?: string;
+    /** Куда вернуть ребёнка при отмене (id удалённой задачи). */
+    originalSpawnedFrom: string;
+    /** Правило повтора ребёнка на момент удаления — сменившееся не перепривязываем. */
+    repeat: CoachRepeat;
+    /** Отпечаток содержимого/updatedAt на момент удаления (без spawnedFrom). */
+    fingerprint: string;
+  }>;
+  date: string;
+  scope: 'single' | 'occurrence' | 'series';
+}
 
 interface CoachTaskDraft {
   title: string;
@@ -280,7 +310,6 @@ const inputStyle: React.CSSProperties = {
   color: '#fff',
   background: 'rgba(255,255,255,0.06)',
   border: '1px solid rgba(255,255,255,0.12)',
-  outline: 'none',
   boxSizing: 'border-box',
 };
 
@@ -360,13 +389,34 @@ const localTaskReminderMs = (date: string, hm: TaskReminderHm): number | null =>
   return Number.isFinite(ms) ? ms : null;
 };
 
-/** Ближайшее локальное 09:00 (сегодня, если ещё не наступило, иначе завтра) — для «До утра». */
+/**
+ * Ближайшее локальное 09:00 (сегодня, если ещё не наступило, иначе завтра) — для «До утра».
+ */
 const nextMorningMs = (nowMs: number): number => {
   const now = new Date(nowMs);
   const morning = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 0, 0);
   if (morning.getTime() <= now.getTime()) morning.setDate(morning.getDate() + 1);
   return morning.getTime();
 };
+
+/**
+ * Прибавить N локальных календарных дней, сохраняя локальное HH:MM.
+ * `+N * 24ч` на переходе на летнее/зимнее время сдвигает час — здесь `setDate`.
+ */
+export const addLocalDaysMs = (baseMs: number, days: number): number => {
+  const d = new Date(baseMs);
+  if (!Number.isFinite(d.getTime())) return baseMs;
+  d.setDate(d.getDate() + days);
+  return d.getTime();
+};
+
+/** Пресеты меню «Отложить напоминание» (порядок важен для тестов и клавиатуры). */
+const SNOOZE_PRESETS: readonly { tag: string; label: string; next: (baseMs: number) => number }[] = [
+  { tag: 'snooze-1h', label: '+1 час', next: (baseMs) => baseMs + 60 * 60 * 1000 },
+  { tag: 'snooze-3h', label: '+3 часа', next: (baseMs) => baseMs + 3 * 60 * 60 * 1000 },
+  { tag: 'snooze-1d', label: '+1 день', next: (baseMs) => addLocalDaysMs(baseMs, 1) },
+  { tag: 'snooze-3d', label: '+3 дня', next: (baseMs) => addLocalDaysMs(baseMs, 3) },
+];
 
 /**
  * База для snooze задачи: ближайшее фактическое срабатывание — дата+время
@@ -410,8 +460,14 @@ const taskSnoozeKeysOf = (task: CoachTask): string[] => {
  * Ключи, совпадающие с новой задачей (например, task-ключ после
  * переименования), остаются; чужие записи не трогаем.
  */
-const clearStaleTaskSnoozes = (prev: CoachPlannerStore, next: CoachPlannerStore): boolean => {
-  if (prev === next) return false;
+interface StaleSnoozeCleanupResult {
+  /** false — хотя бы один устаревший ключ не удалось снять (квота/хранилище). */
+  ok: boolean;
+  cleared: boolean;
+}
+
+const clearStaleTaskSnoozes = (prev: CoachPlannerStore, next: CoachPlannerStore): StaleSnoozeCleanupResult => {
+  if (prev === next) return { ok: true, cleared: false };
   const active = new Set<string>();
   for (const task of next.items) {
     if (task.done) continue;
@@ -423,16 +479,21 @@ const clearStaleTaskSnoozes = (prev: CoachPlannerStore, next: CoachPlannerStore)
       if (!active.has(key)) stale.add(key);
     }
   }
-  if (stale.size === 0) return false;
+  if (stale.size === 0) return { ok: true, cleared: false };
   const storage = ls();
-  if (!storage) return false;
+  if (!storage) return { ok: false, cleared: false };
   const stored = readNotifySnoozeRaw(storage);
   let cleared = false;
+  let ok = true;
   for (const key of stale) {
     if (!(key in stored)) continue;
     if (clearNotifySnooze(key, storage)) cleared = true;
+    else {
+      ok = false;
+      break;
+    }
   }
-  return cleared;
+  return { ok, cleared };
 };
 
 /**
@@ -474,10 +535,90 @@ const rebasePlannerChange = (
   return { version: 1, items: out };
 };
 
+/**
+ * Отпечаток содержимого ребёнка без `spawnedFrom` (его меняет само удаление).
+ * Ключи сортируем: после перечитывания из JSON порядок полей может отличаться,
+ * но правка (перенос/пин/заметка/подзадачи/название/updatedAt) меняет отпечаток.
+ */
+const deletedChildFingerprint = (task: CoachTask): string => {
+  const copy: Record<string, unknown> = { ...(task as unknown as Record<string, unknown>) };
+  delete copy.spawnedFrom;
+  return JSON.stringify(
+    Object.entries(copy)
+      .filter(([, value]) => value !== undefined)
+      .sort(([a], [b]) => a.localeCompare(b)),
+  );
+};
+
+/**
+ * Восстановить удалённый снимок (одно вхождение или серию):
+ *  • при конфликте id (задача с тем же id уже появилась) / несовпадении
+ *    восстановленной задачи — честный отказ без частичного применения;
+ *  • переподвешенных детей возвращаем только если они всё ещё в серии
+ *    (repeat не none и не менялся) и их `spawnedFrom` всё ещё равен
+ *    ожидаемому после удаления — иначе отцепленное/чужое не трогаем;
+ *  • restoreCoachTask уважает лимит/id; лимит и отказ записи (квота) оставляют
+ *    снимок для повтора, конфликт — снимает его.
+ */
+const restoreDeletedSnapshot = (
+  current: CoachPlannerStore,
+  snapshot: DeletedSnapshot,
+): { ok: true; store: CoachPlannerStore } | { ok: false; keepSnapshot: boolean; message: string } => {
+  const currentById = new Map(current.items.map((t) => [t.id, t]));
+  const conflicts = snapshot.removed.filter((task) => currentById.has(task.id));
+  if (conflicts.length > 0) {
+    return {
+      ok: false,
+      keepSnapshot: false,
+      message: `Не удалось вернуть: задача «${conflicts[0].title}» с тем же id уже появилась в планёре.`,
+    };
+  }
+  if (current.items.length + snapshot.removed.length > COACH_PLANNER_MAX) {
+    return {
+      ok: false,
+      keepSnapshot: true,
+      message: `Не удалось вернуть: лимит ${COACH_PLANNER_MAX} задач — удалите старые и повторите.`,
+    };
+  }
+  const reattach = new Map<string, string>();
+  for (const entry of snapshot.reparented) {
+    const child = currentById.get(entry.id);
+    if (!child) continue;
+    if (coachTaskRepeat(child) === 'none' || coachTaskRepeat(child) !== entry.repeat) continue;
+    const currentParent = child.spawnedFrom ?? undefined;
+    if (currentParent !== entry.expectedSpawnedFrom) continue;
+    // Любая правка ребёнка (перенос/пин/заметка/подзадачи/название) меняет
+    // содержимое/updatedAt — такой ребёнок уже живёт своей жизнью, не трогаем.
+    if (deletedChildFingerprint(child) !== entry.fingerprint) continue;
+    reattach.set(entry.id, entry.originalSpawnedFrom);
+  }
+  let next: CoachPlannerStore = {
+    version: 1,
+    items: current.items.map((t) => {
+      const originalParent = reattach.get(t.id);
+      return originalParent ? { ...t, spawnedFrom: originalParent } : t;
+    }),
+  };
+  for (const task of snapshot.removed) next = restoreCoachTask(next, task);
+  for (const task of snapshot.removed) {
+    const restored = next.items.find((t) => t.id === task.id);
+    if (!restored || JSON.stringify(restored) !== JSON.stringify(task)) {
+      return {
+        ok: false,
+        keepSnapshot: false,
+        message: `Не удалось вернуть задачу «${task.title}»: конфликт id или данных.`,
+      };
+    }
+  }
+  return { ok: true, store: next };
+};
+
 export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ initialAthleteId }) => {
-  // Не мемоизируем: приложение может жить открытым через полночь — «сегодня»
-  // должно пересчитываться на следующем рендере, а не застывать на дате входа.
-  const today = localIsoDate();
+  // «Сегодня» обновляется таймером на ближайшую локальную полночь: приложение
+  // может оставаться открытым через сутки, и дата входа не должна застывать.
+  const [today, setToday] = useState<string>(() => localIsoDate());
+  const todayRef = useRef(today);
+  todayRef.current = today;
   const [athletes, setAthletes] = useState(() => readCoachState(ls()).athletes);
   const [store, setStore] = useState<CoachPlannerStore>(() => readCoachPlanner(ls()));
   /** Актуальный стор для refresh/apply: state внутри обработчика события может быть устаревшим. */
@@ -487,9 +628,14 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     return { year: d.getFullYear(), month: d.getMonth() };
   });
   const [selected, setSelected] = useState<string>(today);
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
   // Начало 7-дневного окна вида «Неделя»: выбранная дата при входе в вид,
   // клик по дню внутри окна двигает выбранную дату, не сдвигая полосу.
   const [weekAnchor, setWeekAnchor] = useState<string>(today);
+  const weekAnchorRef = useRef(weekAnchor);
+  weekAnchorRef.current = weekAnchor;
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const [title, setTitle] = useState('');
   const [time, setTime] = useState('');
   const [priority, setPriority] = useState<CoachTaskPriority>('none');
@@ -521,6 +667,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const detailDialogRef = useRef<HTMLDivElement | null>(null);
   const detailCloseRef = useRef<HTMLButtonElement | null>(null);
   const detailTriggerRef = useRef<HTMLElement | null>(null);
+  /** После переноса/пропуска выбор дня сменился — фокус на выбранную ячейку, а не на строку. */
+  const detailFocusSelectedRef = useRef(false);
   // Атлет, к которому пришли из карточки тренера; удалённая карточка — не подставляем.
   const [athleteId, setAthleteId] = useState<string>(() => {
     const initial = normalizeAthleteIdProp(initialAthleteId);
@@ -536,6 +684,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const initialAthleteAppliedRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  // Удаление сохранённого фильтра тоже подтверждается вторым кликом (без native confirm).
+  const [confirmFilterDeleteId, setConfirmFilterDeleteId] = useState<string | null>(null);
   // Импорт задач: сначала читаем и проверяем файл, затем подтверждение.
   const [importPending, setImportPending] = useState<{
     items: CoachTask[];
@@ -543,8 +693,9 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     fileName: string;
   } | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
-  // Последняя удалённая задача — для «Вернуть» (удаление подтверждается, но не безвозвратно).
-  const [lastDeleted, setLastDeleted] = useState<CoachTask | null>(null);
+  const [deleteNeedsScope, setDeleteNeedsScope] = useState(false);
+  // Последняя удалённая задача/серия — для «Вернуть» (удаление подтверждается, но не безвозвратно).
+  const [lastDeleted, setLastDeleted] = useState<DeletedSnapshot | null>(null);
   // Ошибку карточки показываем рядом с «Сохранить», а не только в быстром вводе внизу.
   const [detailError, setDetailError] = useState<string | null>(null);
   // Просроченных бывает много: карточка показывает 6, остальные — по явному нажатию.
@@ -582,7 +733,14 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
         setAthletes(readCoachState(ls()).athletes);
         const nextStore = readCoachPlanner(ls());
         if (JSON.stringify(nextStore) !== JSON.stringify(storeRef.current)) {
-          clearStaleTaskSnoozes(storeRef.current, nextStore);
+          const cleanup = clearStaleTaskSnoozes(storeRef.current, nextStore);
+          if (!cleanup.ok) {
+            setSnoozeNotice(STALE_SNOOZE_CLEANUP_FAIL);
+            setError(STALE_SNOOZE_CLEANUP_FAIL);
+            toastStore.error(STALE_SNOOZE_CLEANUP_FAIL);
+          } else {
+            setSnoozeNotice((prev) => (prev === STALE_SNOOZE_CLEANUP_FAIL ? null : prev));
+          }
           storeRef.current = nextStore;
           setStore(nextStore);
           queueDueNotificationSync();
@@ -622,15 +780,60 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     if (valid) setAthleteFilter(target);
   }, [initialAthleteId, athletes]);
 
-  // «Точно?» не должно жить вечно: спустя время подтверждение сбрасывается,
-  // иначе случайное нажатие ✕ гораздо позже удалит задачу без второго клика.
+  // Полночь: пока экран открыт, «сегодня» и выбор, следовавший за ним,
+  // переезжают на новый локальный день; таймер снимается при размонтировании.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = () => {
+      const now = new Date();
+      const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+      const delay = Math.max(100, nextMidnight.getTime() - now.getTime() + 50);
+      timer = setTimeout(() => {
+        const prevToday = todayRef.current;
+        const nextToday = localIsoDate();
+        if (nextToday !== prevToday) {
+          todayRef.current = nextToday;
+          setToday(nextToday);
+          if (selectedRef.current === prevToday) {
+            selectedRef.current = nextToday;
+            setSelected(nextToday);
+            const d = parseLocalIsoDate(nextToday);
+            if (d) setCursor({ year: d.getFullYear(), month: d.getMonth() });
+          }
+          if (weekAnchorRef.current === prevToday) {
+            weekAnchorRef.current = nextToday;
+            setWeekAnchor(nextToday);
+          }
+        }
+        schedule();
+      }, delay);
+    };
+    schedule();
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
+
+  // «Точно?»/выбор области удаления не должны жить вечно: спустя время
+  // подтверждение сбрасывается, иначе случайное нажатие ✕ гораздо позже
+  // удалит задачу (или серию) без второго клика.
   useEffect(() => {
     if (!confirmDeleteId) return;
     const timer = setTimeout(() => {
-      setConfirmDeleteId((current) => (current === confirmDeleteId ? null : current));
+      setConfirmDeleteId(null);
+      setDeleteNeedsScope(false);
     }, 4000);
     return () => clearTimeout(timer);
   }, [confirmDeleteId]);
+
+  // То же самое для подтверждения удаления сохранённого фильтра.
+  useEffect(() => {
+    if (!confirmFilterDeleteId) return;
+    const timer = setTimeout(() => {
+      setConfirmFilterDeleteId((current) => (current === confirmFilterDeleteId ? null : current));
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [confirmFilterDeleteId]);
 
   // Esc и аппаратная «назад» (APK) закрывают верхний слой, а не экран.
   // Карточка задачи — модальный диалог, поэтому она закрывается первой.
@@ -641,6 +844,11 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     }
     if (confirmDeleteId) {
       setConfirmDeleteId(null);
+      setDeleteNeedsScope(false);
+      return;
+    }
+    if (confirmFilterDeleteId) {
+      setConfirmFilterDeleteId(null);
       return;
     }
     if (importPending) {
@@ -657,8 +865,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [confirmDeleteId, detailId, importPending, snoozeMenuFor]);
-  useAndroidBackHandler(!!confirmDeleteId || !!importPending || !!detailId, closeTopLayer);
+  }, [confirmDeleteId, confirmFilterDeleteId, detailId, importPending, snoozeMenuFor]);
+  useAndroidBackHandler(!!confirmDeleteId || !!confirmFilterDeleteId || !!importPending || !!detailId, closeTopLayer);
 
   /* ── Snooze: компактное меню «Отложить напоминание» ───────────────── */
   useEffect(() => {
@@ -785,14 +993,33 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     }
     // Старые snooze-ключи изменённых/удалённых/закрытых задач больше не
     // соответствуют расписанию — снимаем их до пересборки уведомлений.
-    clearStaleTaskSnoozes(base, merged);
+    // Ошибку очистки не глотаем: иначе «сделано»/перенос выглядел бы успешным,
+    // а старое напоминание осталось бы в хранилище.
+    const cleanup = clearStaleTaskSnoozes(base, merged);
     storeRef.current = merged;
     setStore(merged);
-    setError((prev) => (prev === PLANNER_STORAGE_FAIL ? null : prev));
+    if (!cleanup.ok) {
+      setError(STALE_SNOOZE_CLEANUP_FAIL);
+      setSnoozeNotice(STALE_SNOOZE_CLEANUP_FAIL);
+      toastStore.error(STALE_SNOOZE_CLEANUP_FAIL);
+    } else {
+      setError((prev) => (prev === PLANNER_STORAGE_FAIL || prev === STALE_SNOOZE_CLEANUP_FAIL ? null : prev));
+      setSnoozeNotice((prev) => (prev === STALE_SNOOZE_CLEANUP_FAIL ? null : prev));
+    }
     // Напоминания задач пересобираются после правки планера (отложенно:
     // серия быстрых изменений схлопывается в один пересчёт расписания).
     queueDueNotificationSync();
     return true;
+  };
+
+  /** Действие из карточки задачи: ошибка хранилища остаётся в карточке, а не прячется под ней. */
+  const applyDetail = (next: CoachPlannerStore): boolean => {
+    if (apply(next)) {
+      setDetailError(null);
+      return true;
+    }
+    setDetailError(PLANNER_STORAGE_FAIL);
+    return false;
   };
 
   /** Экспорт задач: JSON для переноса/бэкапа, ICS для календаря. */
@@ -855,7 +1082,10 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const confirmImport = () => {
     if (!importPending) return;
     const merged = mergePlannerImport(store, importPending.items);
+    // Предпросмотр не должен залипать с мёртвой кнопкой: если добавлять нечего
+    // (всё уже есть или не влезло по лимиту) — закрываем его и говорим почему.
     if (merged.added === 0) {
+      setImportPending(null);
       toastStore.warning(
         merged.dropped > 0
           ? `Лимит ${COACH_PLANNER_MAX} задач — новым задачам из файла нет места.`
@@ -864,6 +1094,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       return;
     }
     if (!apply(merged.store)) {
+      // Ошибка хранилища (квота): предпросмотр остаётся с рабочей кнопкой —
+      // можно освободить место и повторить; причина уже показана ошибкой и тостом.
       toastStore.error(PLANNER_STORAGE_FAIL);
       return;
     }
@@ -907,70 +1139,10 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const weekScoped = view === 'week' && smart === 'all' && !globalSearch;
   const scopeFrom = smart === 'all' && !globalSearch ? (weekScoped ? weekFrom : selected) : undefined;
   const scopeTo = smart === 'all' && !globalSearch ? (weekScoped ? weekTo : selected) : undefined;
-  const scopeTasks = useMemo(() => {
-    const base = filterCoachTasks(store, {
-      smart: smart === 'all' ? undefined : smart,
-      from: scopeFrom,
-      to: scopeTo,
-      list: filterList,
-      priority: filterPriority,
-      tags: filterTags,
-      query,
-      includeDone: smart === 'done' ? true : showDone,
-      today,
-    }).filter(matchesAthleteFilter);
-    return sortBy === 'smart' ? base : sortCoachTasksBy(base, sortBy);
-  }, [
-    store,
-    smart,
-    scopeFrom,
-    scopeTo,
-    filterList,
-    filterPriority,
-    filterTags,
-    query,
-    showDone,
-    sortBy,
-    today,
-    athleteFilter,
-  ]);
-  const listChipCounts = useMemo(() => {
-    // Счётчик списка — по текущей области (день/неделя/умный список, а при
-    // поиске по всем дням — по всей выдаче), иначе цифра на чипе не совпадает
-    // с тем, что видно после нажатия.
-    const base = filterCoachTasks(store, {
-      smart: smart === 'all' ? undefined : smart,
-      from: scopeFrom,
-      to: scopeTo,
-      priority: filterPriority,
-      tags: filterTags,
-      query,
-      includeDone: smart === 'done' ? true : showDone,
-      today,
-    }).filter(matchesAthleteFilter);
-    const out = { all: base.length, inbox: 0, training: 0, health: 0, work: 0, personal: 0 };
-    for (const t of base) out[coachTaskList(t)] += 1;
-    return out;
-  }, [store, smart, scopeFrom, scopeTo, filterPriority, filterTags, query, showDone, today, athleteFilter]);
-  // Прогресс не должен зависеть от «скрыть сделанные»: иначе две закрытые
-  // задачи дают «0/5 сделано». Считаем по тем же фильтрам, но со всеми.
-  const scopeProgress = useMemo(() => {
-    const all = filterCoachTasks(store, {
-      smart: smart === 'all' ? undefined : smart,
-      from: scopeFrom,
-      to: scopeTo,
-      list: filterList,
-      priority: filterPriority,
-      tags: filterTags,
-      query,
-      includeDone: true,
-      today,
-    }).filter(matchesAthleteFilter);
-    return { done: all.filter((t) => t.done).length, total: all.length };
-  }, [store, smart, scopeFrom, scopeTo, filterList, filterPriority, filterTags, query, today, athleteFilter]);
-  // Сколько задач в этой области прячет именно фильтр (а не «сделано»):
-  // пустой экран не должен притворяться «на этот день задач нет».
-  const unfilteredTotal = useMemo(
+  // Один проход по области (умный список + день/неделя + атлет) со всеми
+  // статусами: дальше фильтры применяются к уже готовому срезу, а не гоняют
+  // хранилище отдельно на каждый счётчик при каждом нажатии клавиши.
+  const scopeUnfilteredAll = useMemo(
     () =>
       filterCoachTasks(store, {
         smart: smart === 'all' ? undefined : smart,
@@ -978,9 +1150,97 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
         to: scopeTo,
         includeDone: true,
         today,
-      }).filter(matchesAthleteFilter).length,
+      }).filter(matchesAthleteFilter),
     [store, smart, scopeFrom, scopeTo, today, athleteFilter],
   );
+
+  /** Общий предикат активных фильтров (приоритет/теги/поиск; список — отдельно). */
+  const activeFilterMatcher = useMemo(() => {
+    const priorityFilter = filterPriority;
+    const tagFilters = normalizeTags(filterTags).map((tag) => tag.toLowerCase());
+    const needle = query.trim().slice(0, 200).toLowerCase();
+    return (t: CoachTask): boolean => {
+      if (priorityFilter !== 'all' && coachTaskPriority(t) !== priorityFilter) return false;
+      if (tagFilters.length > 0) {
+        const tags = coachTaskTags(t).map((tag) => tag.toLowerCase());
+        if (!tagFilters.some((tag) => tags.includes(tag))) return false;
+      }
+      if (needle) {
+        const hay = [
+          t.title,
+          t.note,
+          coachTaskTags(t).join(' '),
+          coachTaskSubtasks(t)
+            .map((s) => s.title)
+            .join(' '),
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(needle)) return false;
+      }
+      return true;
+    };
+  }, [filterPriority, filterTags, query]);
+
+  /** Тот же предикат без поисковой строки — для дневного счётчика при глобальном поиске. */
+  const activeFilterMatcherNoQuery = useMemo(() => {
+    const priorityFilter = filterPriority;
+    const tagFilters = normalizeTags(filterTags).map((tag) => tag.toLowerCase());
+    return (t: CoachTask): boolean => {
+      if (priorityFilter !== 'all' && coachTaskPriority(t) !== priorityFilter) return false;
+      if (tagFilters.length > 0) {
+        const tags = coachTaskTags(t).map((tag) => tag.toLowerCase());
+        if (!tagFilters.some((tag) => tags.includes(tag))) return false;
+      }
+      return true;
+    };
+  }, [filterPriority, filterTags]);
+
+  const scopeFilteredByAttrs = useMemo(() => {
+    // «Сделано» и список done показывают сделанные независимо от «скрыть сделанные».
+    const includeDone = smart === 'done' ? true : showDone;
+    return includeDone
+      ? scopeUnfilteredAll.filter(activeFilterMatcher)
+      : scopeUnfilteredAll.filter((t) => !t.done && activeFilterMatcher(t));
+  }, [scopeUnfilteredAll, activeFilterMatcher, smart, showDone]);
+
+  const scopeTasks = useMemo(() => {
+    const base =
+      filterList === 'all' ? scopeFilteredByAttrs : scopeFilteredByAttrs.filter((t) => coachTaskList(t) === filterList);
+    return sortBy === 'smart' ? base : sortCoachTasksBy(base, sortBy);
+  }, [scopeFilteredByAttrs, filterList, sortBy]);
+
+  // Глобальный поиск рисует первые SEARCH_RENDER_CAP результатов; остальные
+  // доступны через уточнение запроса — честное число «показано N из M».
+  const searchCapped = globalSearch && scopeTasks.length > SEARCH_RENDER_CAP;
+  const renderedTasks = useMemo(
+    () => (searchCapped ? scopeTasks.slice(0, SEARCH_RENDER_CAP) : scopeTasks),
+    [searchCapped, scopeTasks],
+  );
+
+  const listChipCounts = useMemo(() => {
+    // Счётчик списка — по текущей области (день/неделя/умный список, а при
+    // поиске по всем дням — по всей выдаче), иначе цифра на чипе не совпадает
+    // с тем, что видно после нажатия. Текущий фильтр списка не учитываем —
+    // иначе остальные чипы показывали бы 0 и переключить список было бы нельзя.
+    const out = { all: scopeFilteredByAttrs.length, inbox: 0, training: 0, health: 0, work: 0, personal: 0 };
+    for (const t of scopeFilteredByAttrs) out[coachTaskList(t)] += 1;
+    return out;
+  }, [scopeFilteredByAttrs]);
+
+  // Прогресс не должен зависеть от «скрыть сделанные»: иначе две закрытые
+  // задачи дают «0/5 сделано». Считаем по тем же фильтрам, но со всеми.
+  const scopeProgress = useMemo(() => {
+    const all = scopeUnfilteredAll
+      .filter(activeFilterMatcher)
+      .filter((t) => filterList === 'all' || coachTaskList(t) === filterList);
+    return { done: all.filter((t) => t.done).length, total: all.length };
+  }, [scopeUnfilteredAll, activeFilterMatcher, filterList]);
+
+  // Сколько задач в этой области прячет именно фильтр (а не «сделано»):
+  // пустой экран не должен притворяться «на этот день задач нет».
+  const unfilteredTotal = scopeUnfilteredAll.length;
+
   const filtersActive =
     filterList !== 'all' ||
     filterPriority !== 'all' ||
@@ -992,15 +1252,10 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   // текущей области (остальные фильтры не учитываем, иначе чипы исчезали бы
   // во время поиска и было бы нечем расширить выборку).
   const allTags = useMemo(() => {
-    const base = filterCoachTasks(store, {
-      smart: smart === 'all' ? undefined : smart,
-      from: scopeFrom,
-      to: scopeTo,
-      includeDone: smart === 'done' ? true : showDone,
-      today,
-    }).filter(matchesAthleteFilter);
+    const includeDone = smart === 'done' ? true : showDone;
+    const base = includeDone ? scopeUnfilteredAll : scopeUnfilteredAll.filter((t) => !t.done);
     return collectCoachTags({ version: 1, items: base }, { includeDone: true });
-  }, [store, smart, scopeFrom, scopeTo, showDone, today, athleteFilter]);
+  }, [scopeUnfilteredAll, smart, showDone]);
   // Активный тег может исчезнуть из видимого дня — тогда его чип с нулём
   // всё равно показываем, иначе фильтр «залипает» без кнопки сброса.
   const tagChips = useMemo(() => {
@@ -1010,26 +1265,69 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     }
     return rows;
   }, [allTags, filterTags]);
+  // Базовые наборы умных списков считаются один раз на смену данных/дня, а не
+  // заново на каждое нажатие клавиши в поиске: фильтры применяются к готовым rows.
+  const smartBaseRows = useMemo(
+    () =>
+      Object.fromEntries(
+        COACH_SMART_LISTS.map((s) => {
+          const dayChip = s.id === 'all';
+          const rows = filterCoachTasks(store, {
+            smart: dayChip ? undefined : s.id,
+            from: dayChip ? selected : undefined,
+            to: dayChip ? selected : undefined,
+            includeDone: s.id === 'done' || showDone,
+            today,
+          }).filter(matchesAthleteFilter);
+          return [s.id, rows];
+        }),
+      ) as Record<CoachSmartListId, CoachTask[]>,
+    [store, today, selected, showDone, athleteFilter],
+  );
   const smartCounts = useMemo(
     () =>
       Object.fromEntries(
-        COACH_SMART_LISTS.map((s) => [
-          s.id,
-          // «Все» в этом планёре — выбранный день, поэтому и счётчик дневной:
-          // общий счётчик по всем дням не совпадал бы со списком под чипом.
-          filterCoachTasks(store, {
-            smart: s.id === 'all' ? undefined : s.id,
-            from: s.id === 'all' ? selected : undefined,
-            to: s.id === 'all' ? selected : undefined,
-            includeDone: s.id === 'done' || showDone,
-            today,
-          }).filter(matchesAthleteFilter).length,
-        ]),
+        COACH_SMART_LISTS.map((s) => {
+          const dayChip = s.id === 'all';
+          // «Все» в этом планёре — выбранный день; при глобальном поиске он
+          // остаётся дневным счётчиком и не выдаёт себя за выдачу по всем дням.
+          const matcher = dayChip && globalSearch ? activeFilterMatcherNoQuery : activeFilterMatcher;
+          // Активные фильтры списка/приоритета/тегов/атлета сохраняются при
+          // переключении умного списка — значит и цифра на чипе обязана их учитывать.
+          const rows = smartBaseRows[s.id].filter(
+            (t) => (filterList === 'all' || coachTaskList(t) === filterList) && matcher(t),
+          );
+          return [s.id, rows.length];
+        }),
       ) as Record<CoachSmartListId, number>,
-    [store, today, selected, showDone, athleteFilter],
+    [smartBaseRows, globalSearch, filterList, activeFilterMatcher, activeFilterMatcherNoQuery],
   );
-  const stats = useMemo(() => coachPlannerStats(store, today), [store, today]);
-  const overdue = useMemo(() => overdueCoachTasks(store, today), [store, today]);
+  /**
+   * Задачи под активными фильтрами (без умного списка/дня) — для статистики и
+   * блока «Просрочено»: иначе они врут о числах, пока список отфильтрован.
+   */
+  const filteredAllStore = useMemo<CoachPlannerStore>(() => {
+    if (
+      filterList === 'all' &&
+      filterPriority === 'all' &&
+      filterTags.length === 0 &&
+      !query.trim() &&
+      athleteFilter === 'all'
+    ) {
+      return store;
+    }
+    return {
+      version: 1,
+      items: store.items.filter(
+        (t) =>
+          matchesAthleteFilter(t) &&
+          activeFilterMatcher(t) &&
+          (filterList === 'all' || coachTaskList(t) === filterList),
+      ),
+    };
+  }, [store, filterList, filterPriority, filterTags, query, athleteFilter, activeFilterMatcher]);
+  const stats = useMemo(() => coachPlannerStats(filteredAllStore, today), [filteredAllStore, today]);
+  const overdue = useMemo(() => overdueCoachTasks(filteredAllStore, today), [filteredAllStore, today]);
   const importPreview = useMemo(
     () => (importPending ? mergePlannerImport(store, importPending.items) : null),
     [importPending, store],
@@ -1070,6 +1368,14 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const canMoveUp = detailIndex > 0;
   const canMoveDown = detailIndex >= 0 && detailIndex < detailDayList.length - 1;
 
+  const detailOccurrenceRepeatSwitch = Boolean(
+    detailTask &&
+    draft &&
+    detailScope === 'occurrence' &&
+    coachTaskRepeat(detailTask) !== 'none' &&
+    draft.repeat !== 'none' &&
+    draft.repeat !== coachTaskRepeat(detailTask),
+  );
   // Карточка задачи — доступный модальный диалог: фокус переезжает внутрь,
   // Tab не выходит за пределы карточки, фон не скроллится, а при закрытии
   // фокус возвращается на кнопку «Открыть задачу».
@@ -1121,13 +1427,22 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       if (typeof document !== 'undefined') document.body.style.overflow = prevOverflow;
+      const preferSelected = detailFocusSelectedRef.current;
+      detailFocusSelectedRef.current = false;
       const trigger = detailTriggerRef.current;
-      if (trigger && trigger.isConnected) {
-        try {
-          trigger.focus();
-        } catch {
-          /* focus is best-effort */
-        }
+      // Строка задачи могла исчезнуть из списка (перенос на другой день/пропуск
+      // вхождения) — тогда фокус уходит на выбранный день, а не в body.
+      const selectedCell =
+        rootRef.current?.querySelector<HTMLElement>('[data-planner="cell"][data-selected="true"]') ?? null;
+      const titleInput = rootRef.current?.querySelector<HTMLElement>('[data-planner="title"]') ?? null;
+      const target =
+        preferSelected || !trigger || !trigger.isConnected
+          ? (selectedCell ?? titleInput ?? (trigger && trigger.isConnected ? trigger : null))
+          : trigger;
+      try {
+        target?.focus?.();
+      } catch {
+        /* focus is best-effort */
       }
     };
   }, [detailOpen]);
@@ -1160,9 +1475,6 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     const last = flat[flat.length - 1]?.iso ?? selected;
     return agenda.filter((ev) => ev.date >= first && ev.date <= last);
   }, [agenda, grid, selected]);
-  // Счётчики источников — по видимой сетке: диапазон недели не должен менять
-  // цифры на чипах источников при переключении вида.
-  const sourceCounts = useMemo(() => countAgendaBySource(agendaInGrid), [agendaInGrid]);
   const dayAgenda = useMemo(() => agenda.filter((ev) => ev.date === selected), [agenda, selected]);
   // Вид «Неделя»: 7 дней от weekAnchor с задачами (по текущим фильтрам,
   // поиску, сортировке и атлету) и авто-событиями. В умном списке/поиске
@@ -1170,28 +1482,52 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const weekGroups = useMemo(() => {
     const dates = [...weekDays];
     if (!weekScoped) {
-      for (const t of scopeTasks) if (!dates.includes(t.date)) dates.push(t.date);
+      for (const t of renderedTasks) if (!dates.includes(t.date)) dates.push(t.date);
       dates.sort();
     }
     return dates.map((date) => ({
       date,
-      tasks: scopeTasks.filter((t) => t.date === date),
+      tasks: renderedTasks.filter((t) => t.date === date),
       auto: agenda.filter((ev) => ev.date === date),
     }));
-  }, [weekDays, weekScoped, scopeTasks, agenda]);
+  }, [weekDays, weekScoped, renderedTasks, agenda]);
+  // Счётчики источников — по видимой сетке; в виде «Неделя» — по событиям,
+  // реально показанным в 7-дневной полосе (включая дни за пределами сетки).
+  const sourceCounts = useMemo(() => {
+    if (view !== 'week') return countAgendaBySource(agendaInGrid);
+    const dates = new Set(weekGroups.map((group) => group.date));
+    return countAgendaBySource(agenda.filter((ev) => dates.has(ev.date)));
+  }, [view, agenda, agendaInGrid, weekGroups]);
+
+  const showStorageFail = () => {
+    setError(PLANNER_STORAGE_FAIL);
+    toastStore.error(PLANNER_STORAGE_FAIL);
+  };
 
   const toggleSource = (id: AgendaSourceId) => {
     const next = sources.includes(id) ? sources.filter((s) => s !== id) : [...sources, id];
-    setSources(writeAgendaSources(ls(), next));
+    const res = writeAgendaSourcesChecked(ls(), next);
+    if (!res.ok) {
+      // Квота/приватный режим: чипы не должны врать, что выбор сохранён.
+      showStorageFail();
+      return;
+    }
+    setSources(res.enabled);
+    setError((prev) => (prev === PLANNER_STORAGE_FAIL ? null : prev));
   };
 
-  const enableAllSources = () =>
-    setSources(
-      writeAgendaSources(
-        ls(),
-        AGENDA_SOURCES.map((s) => s.id),
-      ),
+  const enableAllSources = () => {
+    const res = writeAgendaSourcesChecked(
+      ls(),
+      AGENDA_SOURCES.map((s) => s.id),
     );
+    if (!res.ok) {
+      showStorageFail();
+      return;
+    }
+    setSources(res.enabled);
+    setError((prev) => (prev === PLANNER_STORAGE_FAIL ? null : prev));
+  };
 
   /** Выбор повтора: для «дни недели» сразу подставляем день задачи. */
   const changeRepeat = (value: CoachRepeat) => {
@@ -1207,7 +1543,20 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
 
   /** Поправить время авто-события (пусто — вернуть время источника). */
   const setAutoTime = (eventId: string, value: string) => {
-    setTimeOverrides(writeAgendaTimeOverride(ls(), eventId, value || null));
+    const clean = String(value ?? '').trim();
+    // Формат проверяем до писателя: «25:99» — ошибка ввода, а не квота хранилища.
+    if (clean && !AGENDA_HM_RE.test(clean)) {
+      setError(AGENDA_TIME_FORMAT_FAIL);
+      toastStore.error(AGENDA_TIME_FORMAT_FAIL);
+      return;
+    }
+    const res = writeAgendaTimeOverrideChecked(ls(), eventId, clean || null);
+    if (!res.ok) {
+      showStorageFail();
+      return;
+    }
+    setTimeOverrides(res.times);
+    setError((prev) => (prev === PLANNER_STORAGE_FAIL || prev === AGENDA_TIME_FORMAT_FAIL ? null : prev));
     setRefreshTick((t) => t + 1);
   };
 
@@ -1301,34 +1650,105 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     setAthleteId(initial && athletes.some((a) => a.id === initial) ? initial : '');
   };
 
-  const askDelete = (id: string) => {
-    if (confirmDeleteId === id) {
-      const victim = store.items.find((t) => t.id === id) ?? null;
-      if (!apply(removeCoachTask(store, id))) return;
-      if (victim) setLastDeleted(victim);
+  const deleteTaskWithScope = (id: string, scope: DeletedSnapshot['scope']) => {
+    const target = store.items.find((t) => t.id === id) ?? null;
+    if (!target) {
       setConfirmDeleteId(null);
+      setDeleteNeedsScope(false);
       return;
     }
+    const next =
+      scope === 'series'
+        ? removeCoachTaskWithScope(store, id, 'series')
+        : scope === 'occurrence'
+          ? removeCoachTaskWithScope(store, id, 'occurrence')
+          : removeCoachTask(store, id);
+    if (next === store) {
+      setConfirmDeleteId(null);
+      setDeleteNeedsScope(false);
+      return;
+    }
+    const removedIds =
+      scope === 'series' ? new Set<string>([id, ...coachTaskSeriesIds(store, id)]) : new Set<string>([id]);
+    const removed = [target, ...store.items.filter((t) => t.id !== id && removedIds.has(t.id))];
+    // Удаление одного вхождения переподвешивает его прямых детей — запоминаем,
+    // куда именно (ожидаемая связь после удаления) и куда вернуть при отмене;
+    // сменившийся/отцепленный ребёнок при отмене останется как есть.
+    const expectedParent = target.spawnedFrom;
+    const reparented =
+      scope === 'occurrence'
+        ? store.items
+            .filter((t) => t.spawnedFrom === id)
+            .map((t) => ({
+              id: t.id,
+              expectedSpawnedFrom: expectedParent,
+              originalSpawnedFrom: id,
+              repeat: coachTaskRepeat(t),
+              fingerprint: deletedChildFingerprint(t),
+            }))
+        : [];
+    if (!apply(next)) return;
+    setLastDeleted({ removed, reparented, date: target.date, scope });
+    setConfirmDeleteId(null);
+    setDeleteNeedsScope(false);
+  };
+
+  const askDelete = (id: string) => {
+    if (confirmDeleteId === id) {
+      // Для серии повторный клик по ✕ отменяет выбор, а не удаляет наугад.
+      if (deleteNeedsScope) {
+        setConfirmDeleteId(null);
+        setDeleteNeedsScope(false);
+        return;
+      }
+      deleteTaskWithScope(id, 'single');
+      return;
+    }
+    setDeleteNeedsScope(coachTaskSeriesIds(store, id).length > 1);
     setConfirmDeleteId(id);
   };
 
-  /** Отмена последнего удаления: задача возвращается как была. */
+  /** Отмена последнего удаления: задача/вхождения серии возвращаются как были. */
   const undoDelete = () => {
     if (!lastDeleted) return;
-    const next = restoreCoachTask(store, lastDeleted);
-    if (next === store) {
-      setError(`Не удалось вернуть задачу: лимит ${COACH_PLANNER_MAX} или она уже существует.`);
+    const snapshot = lastDeleted;
+    const outcome = restoreDeletedSnapshot(store, snapshot);
+    if (!outcome.ok) {
+      // Конфликт id снимает снимок (повторять бессмысленно), лимит — оставляет
+      // для повтора после освобождения места.
+      if (!outcome.keepSnapshot) setLastDeleted(null);
+      setError(outcome.message);
+      toastStore.error(outcome.message);
       return;
     }
-    const back = lastDeleted;
-    if (!apply(next)) return;
+    if (!apply(outcome.store)) {
+      // Квота/отказ записи: снимок остаётся, можно повторить после освобождения места.
+      return;
+    }
     setLastDeleted(null);
     setError(null);
     // Задачу вернули в её день: показываем его, иначе «Вернуть» выглядит как no-op.
-    selectIso(back.date);
+    selectIso(snapshot.date);
   };
 
-  const goMonth = (delta: number) => setCursor((c) => shiftCoachMonth(c.year, c.month, delta));
+  const goMonth = (delta: number) => {
+    const next = shiftCoachMonth(cursor.year, cursor.month, delta);
+    setCursor(next);
+    // Выбор переезжает в видимый месяц тем же числом, прижатым к длине
+    // целевого месяца: в сетке всегда есть выбранная ячейка, а список идёт за ней.
+    const original = parseLocalIsoDate(selected);
+    const day = original ? original.getDate() : 1;
+    const daysInMonth = new Date(next.year, next.month + 1, 0).getDate();
+    const iso = localIsoDate(new Date(next.year, next.month, Math.min(day, daysInMonth)));
+    setSelected(iso);
+    selectedRef.current = iso;
+    setConfirmDeleteId(null);
+    setConfirmFilterDeleteId(null);
+    if (view === 'week') {
+      setWeekAnchor(iso);
+      weekAnchorRef.current = iso;
+    }
+  };
 
   const jumpToday = () => {
     const d = new Date(`${today}T00:00:00`);
@@ -1337,12 +1757,14 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     setWeekAnchor(today);
     setSmart('all');
     setConfirmDeleteId(null);
+    setConfirmFilterDeleteId(null);
   };
 
   const selectIso = (iso: string) => {
     setSelected(iso);
     setSmart('all');
     setConfirmDeleteId(null);
+    setConfirmFilterDeleteId(null);
     const d = new Date(`${iso}T00:00:00`);
     if (!Number.isNaN(d.getTime())) setCursor({ year: d.getFullYear(), month: d.getMonth() });
     // В виде «Неделя» клик по дате внутри полосы только выбирает день;
@@ -1353,6 +1775,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const selectSmart = (id: CoachSmartListId) => {
     setSmart(id);
     setConfirmDeleteId(null);
+    setConfirmFilterDeleteId(null);
     if (id === 'done') setShowDone(true);
   };
 
@@ -1368,6 +1791,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const applySavedFilter = (id: string) => {
     const filter = filters.items.find((f) => f.id === id);
     if (!filter) return;
+    setConfirmFilterDeleteId(null);
     setSmart(filter.smart);
     setFilterList(filter.list);
     setFilterPriority(filter.priority);
@@ -1384,6 +1808,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
 
   /** Сбросить фильтры, не трогая выбранный день и умный список. */
   const resetFilters = () => {
+    setConfirmFilterDeleteId(null);
     setFilterList('all');
     setFilterPriority('all');
     setFilterTags([]);
@@ -1429,21 +1854,59 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       setError('Слишком много фильтров — удалите один из старых.');
       return;
     }
-    setFilters(writeCoachFilters(ls(), res.store));
-    if (res.filter) {
-      setFilterAthletes(writeFilterAthletes(ls(), { ...filterAthletes, [res.filter.id]: athleteFilter }));
+    const storage = ls();
+    // Сначала пишем фильтры с подтверждением; при квоте состояние не меняем.
+    if (!writeCoachFiltersChecked(storage, res.store)) {
+      showStorageFail();
+      return;
     }
+    if (res.filter) {
+      const nextAthletes = { ...filterAthletes, [res.filter.id]: athleteFilter };
+      if (!writeFilterAthletes(storage, nextAthletes)) {
+        // Откат уже записанного фильтра, чтобы хранилище и экран не разошлись.
+        writeCoachFiltersChecked(storage, filters);
+        showStorageFail();
+        return;
+      }
+      setFilterAthletes(nextAthletes);
+    }
+    setFilters(res.store);
     setFilterName('');
     setError(null);
+    setConfirmFilterDeleteId(null);
   };
 
   const deleteFilter = (id: string) => {
-    setFilters(writeCoachFilters(ls(), removeCoachFilter(filters, id)));
+    const storage = ls();
+    const nextFilters = removeCoachFilter(filters, id);
+    if (!writeCoachFiltersChecked(storage, nextFilters)) {
+      setConfirmFilterDeleteId(null);
+      showStorageFail();
+      return;
+    }
     if (id in filterAthletes) {
       const rest = { ...filterAthletes };
       delete rest[id];
-      setFilterAthletes(writeFilterAthletes(ls(), rest));
+      if (!writeFilterAthletes(storage, rest)) {
+        writeCoachFiltersChecked(storage, filters);
+        setConfirmFilterDeleteId(null);
+        showStorageFail();
+        return;
+      }
+      setFilterAthletes(rest);
     }
+    setFilters(nextFilters);
+    setConfirmFilterDeleteId(null);
+    setError((prev) => (prev === PLANNER_STORAGE_FAIL ? null : prev));
+  };
+
+  /** Удаление сохранённого фильтра — два шага (как «Точно?» у задач), без native confirm. */
+  const askDeleteFilter = (id: string) => {
+    if (confirmFilterDeleteId === id) {
+      deleteFilter(id);
+      return;
+    }
+    setConfirmFilterDeleteId(id);
   };
 
   /** Ручной порядок: поднять/опустить задачу в своём дне (аналог drag). */
@@ -1456,10 +1919,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       direction === -1
         ? reorderCoachTasks(store, t.id, list[index - 1].id)
         : reorderCoachTasks(store, t.id, list[index + 2] ? list[index + 2].id : null);
-    if (!apply(next)) {
-      if (detailId === t.id) setDetailError(PLANNER_STORAGE_FAIL);
-      return;
-    }
+    if (!applyDetail(next)) return;
     // Иначе при сортировке «по названию» нажатие выглядело бы как «ничего не произошло».
     setSortBy('manual');
   };
@@ -1471,6 +1931,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       return;
     }
     detailTriggerRef.current = trigger ?? null;
+    detailFocusSelectedRef.current = false;
     setDetailScope('series');
     setDetailId(t.id);
     setDraft(draftFromTask(t));
@@ -1505,17 +1966,12 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     const nextStore = skipCoachRepeat(updated, detailId);
     if (nextStore === updated) {
       // Сдвинуть нечего (например, повтор снят в черновике) — сохраняем правки.
-      if (!apply(updated)) {
-        setDetailError(PLANNER_STORAGE_FAIL);
-        return;
-      }
+      if (!applyDetail(updated)) return;
       return;
     }
     const moved = nextStore.items.find((t) => t.id === detailId);
-    if (!apply(nextStore)) {
-      setDetailError(PLANNER_STORAGE_FAIL);
-      return;
-    }
+    if (!applyDetail(nextStore)) return;
+    if (moved) detailFocusSelectedRef.current = true;
     closeDetails();
     // Задача не должна «исчезнуть»: показываем день, куда она уехала.
     if (moved) selectIso(moved.date);
@@ -1553,10 +2009,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     }
     const movedToAnotherDay = draft.date !== detailTask.date;
     const saved = next.items.find((t) => t.id === detailId);
-    if (!apply(next)) {
-      setDetailError(PLANNER_STORAGE_FAIL);
-      return;
-    }
+    if (!applyDetail(next)) return;
     setError(null);
     // Правка не должна «терять» задачу под фильтром, который её больше не показывает.
     if (saved) {
@@ -1576,21 +2029,21 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
         if (!filterTags.some((tag) => savedTags.includes(tag.toLowerCase()))) setFilterTags([]);
       }
     }
-    closeDetails();
     // Перенесли на другой день или убрали из «Входящих» — показываем день задачи,
     // иначе она «исчезнет» из текущего списка без объяснения.
     const leftInbox = smart === 'inbox' && saved !== undefined && coachTaskList(saved) !== 'inbox';
-    if (movedToAnotherDay || leftInbox) selectIso(saved ? saved.date : draft.date);
+    if (movedToAnotherDay || leftInbox) {
+      detailFocusSelectedRef.current = true;
+      selectIso(saved ? saved.date : draft.date);
+    }
+    closeDetails();
   };
 
   const addSubtask = () => {
     if (!detailId) return;
     const clean = subtaskDraft.trim();
     if (!clean) return;
-    if (!apply(addCoachSubtask(store, detailId, clean))) {
-      setDetailError(PLANNER_STORAGE_FAIL);
-      return;
-    }
+    if (!applyDetail(addCoachSubtask(store, detailId, clean))) return;
     setSubtaskDraft('');
   };
 
@@ -1611,12 +2064,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       setDetailError(`Не удалось дублировать: лимит ${COACH_PLANNER_MAX} задач.`);
       return;
     }
-    if (!apply(next)) {
-      setDetailError(PLANNER_STORAGE_FAIL);
-      return;
-    }
+    if (!applyDetail(next)) return;
     setError(null);
-    setDetailError(null);
     // Копию обычно переименовывают — открываем её вместо оригинала.
     const copy = next.items[next.items.length - 1];
     setDetailId(copy.id);
@@ -1655,7 +2104,17 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       // мастер/tasks/native-coach здесь не гейты, иначе после выключения
       // напоминаний или закрытия задачи запись осталась бы навсегда и
       // сработала позже при повторном включении. Ошибку квоты сообщаем честно.
-      const ok = clearNotifySnooze(key, ls());
+      // Чистим и task-ключ, и coach-ключ (если он есть у этой задачи).
+      const storage = ls();
+      const stored = readNotifySnoozeRaw(storage);
+      let ok = true;
+      for (const snoozeKey of taskSnoozeKeysOf(task)) {
+        if (!(snoozeKey in stored)) continue;
+        if (!clearNotifySnooze(snoozeKey, storage)) {
+          ok = false;
+          break;
+        }
+      }
       focusTrigger();
       if (!ok) {
         setSnoozeNotice(PLANNER_STORAGE_FAIL);
@@ -1704,6 +2163,13 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     const isOpen = detailId === t.id;
     const canSnooze = isTaskSnoozable(t, today);
     const reminderHm = taskReminderHm(t);
+    // Явное напоминание vs время задачи: по времени задача тоже напоминает
+    // (time-fallback), поэтому строка обязана честно показать этот срок.
+    const reminderKind: 'explicit' | 'time' | null = taskReminderHm({ reminder: t.reminder, time: null })
+      ? 'explicit'
+      : reminderHm
+        ? 'time'
+        : null;
     const snoozeKey = reminderHm && isIsoDate(t.date) ? taskSnoozeKey(t.id, t.date.slice(0, 10), reminderHm.hm) : null;
     const hasSnooze = Boolean(snoozeKey && snoozeMap[snoozeKey]);
     // Снять отложенное можно и у выполненной задачи: иначе запись осталась бы
@@ -1731,6 +2197,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       >
         <button
           type="button"
+          className="pf-focus"
           onClick={() => apply(completeCoachTask(store, t.id))}
           aria-label={t.done ? 'Отметить невыполненной' : 'Отметить выполненной'}
           aria-pressed={t.done}
@@ -1738,6 +2205,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
           style={{
             flexShrink: 0,
             width: 44,
+            minWidth: 44,
             height: 44,
             marginTop: 0,
             borderRadius: 12,
@@ -1795,7 +2263,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             coachTaskRepeat(t) !== 'none' ||
             tags.length > 0 ||
             sub.total > 0 ||
-            t.reminder) && (
+            reminderHm !== null) && (
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 5 }}>
               {/* В умном списке и в поиске по всем дням строки из разных дней — дата обязана быть видна. */}
               {(smart !== 'all' || globalSearch) && (
@@ -1864,10 +2332,20 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                   ☑ {sub.done}/{sub.total}
                 </span>
               )}
-              {t.reminder && (
+              {reminderHm && (
                 <span
                   data-planner="task-reminder"
-                  title="Время напоминания: уведомление ставится при включённых уведомлениях и разрешении"
+                  data-reminder-kind={reminderKind}
+                  aria-label={
+                    reminderKind === 'explicit'
+                      ? `Напоминание в ${reminderHm.hm}`
+                      : `Время задачи ${reminderHm.hm} — напоминание сработает по времени задачи`
+                  }
+                  title={
+                    reminderKind === 'explicit'
+                      ? `Время напоминания: ${reminderHm.hm} (уведомление ставится при включённых уведомлениях и разрешении)`
+                      : `Отдельное напоминание не задано — уведомление сработает по времени задачи ${reminderHm.hm} при включённых уведомлениях`
+                  }
                   style={{
                     fontSize: 10,
                     padding: '2px 7px',
@@ -1875,15 +2353,17 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                     color: '#fbcfe8',
                     background: 'rgba(236,72,153,0.12)',
                     border: '1px solid rgba(236,72,153,0.3)',
+                    fontVariantNumeric: 'tabular-nums',
                   }}
                 >
-                  ⏰ {t.reminder}
+                  ⏰ {reminderHm.hm}
                 </span>
               )}
               {tags.map((tag) => (
                 <button
                   key={tag}
                   type="button"
+                  className="pf-focus"
                   data-planner="tag"
                   data-tag={tag}
                   aria-label={`Фильтр по тегу ${formatCoachTag(tag)}`}
@@ -1923,30 +2403,27 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
               style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}
             >
               {canSnooze &&
-                (
-                  [
-                    ['snooze-1h', '+1 час', 60 * 60 * 1000],
-                    ['snooze-3h', '+3 часа', 3 * 60 * 60 * 1000],
-                  ] as const
-                ).map(([tag, label, delta]) => (
+                SNOOZE_PRESETS.map((preset) => (
                   <button
-                    key={tag}
+                    key={preset.tag}
                     type="button"
                     role="menuitem"
-                    data-planner={tag}
+                    className="pf-focus"
+                    data-planner={preset.tag}
                     onClick={() => {
                       const now = Date.now();
-                      applyTaskSnooze(t, taskReminderBaseMs(t, reminderHm, now) + delta);
+                      applyTaskSnooze(t, preset.next(taskReminderBaseMs(t, reminderHm, now)));
                     }}
                     style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
                   >
-                    {label}
+                    {preset.label}
                   </button>
                 ))}
               {canSnooze && (
                 <button
                   type="button"
                   role="menuitem"
+                  className="pf-focus"
                   data-planner="snooze-morning"
                   onClick={() => {
                     const now = Date.now();
@@ -1961,13 +2438,44 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 <button
                   type="button"
                   role="menuitem"
+                  className="pf-focus"
                   data-planner="snooze-clear"
+                  aria-label={clearOnlySnooze ? 'Снять отложенное напоминание' : 'Сбросить отложенное напоминание'}
                   onClick={() => applyTaskSnooze(t, null)}
                   style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
                 >
-                  Сбросить отложенное
+                  {clearOnlySnooze ? 'Снять напоминание' : 'Сбросить отложенное'}
                 </button>
               ) : null}
+            </div>
+          )}
+          {confirmDeleteId === t.id && deleteNeedsScope && (
+            <div
+              data-planner="delete-choice"
+              role="group"
+              aria-label={`Удалить повторяющуюся задачу «${t.title}»: выбрать, что удалить`}
+              style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}
+            >
+              <button
+                type="button"
+                className="pf-focus"
+                data-planner="delete-occurrence"
+                aria-label="Удалить только это вхождение"
+                onClick={() => deleteTaskWithScope(t.id, 'occurrence')}
+                style={{ ...btn('danger'), minWidth: 44, minHeight: 44, padding: '4px 10px', fontSize: 11 }}
+              >
+                Это вхождение
+              </button>
+              <button
+                type="button"
+                className="pf-focus"
+                data-planner="delete-series"
+                aria-label="Удалить всю серию"
+                onClick={() => deleteTaskWithScope(t.id, 'series')}
+                style={{ ...btn('danger'), minWidth: 44, minHeight: 44, padding: '4px 10px', fontSize: 11 }}
+              >
+                Вся серия
+              </button>
             </div>
           )}
         </div>
@@ -1982,6 +2490,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
         >
           <button
             type="button"
+            className="pf-focus"
             onClick={() => apply(setCoachTaskPinned(store, t.id, t.pinned !== true))}
             aria-label={t.pinned === true ? 'Открепить задачу' : 'Закрепить задачу'}
             aria-pressed={t.pinned === true}
@@ -1990,6 +2499,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             data-pinned={t.pinned === true}
             style={{
               minHeight: 44,
+              minWidth: 44,
               padding: '4px 8px',
               borderRadius: 9,
               cursor: 'pointer',
@@ -2009,12 +2519,21 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 else snoozeTriggerRefs.current.delete(t.id);
               }}
               type="button"
+              className="pf-focus"
               data-planner="snooze"
-              aria-label={clearOnlySnooze ? 'Сбросить отложенное напоминание' : 'Отложить напоминание'}
+              aria-label={clearOnlySnooze ? 'Снять отложенное напоминание' : 'Отложить напоминание'}
               aria-haspopup="menu"
               aria-expanded={snoozeMenuFor === t.id}
               aria-controls={snoozeMenuFor === t.id ? `planner-snooze-menu-${t.id}` : undefined}
-              onClick={() => setSnoozeMenuFor((cur) => (cur === t.id ? null : t.id))}
+              onClick={() => {
+                if (snoozeMenuFor === t.id) {
+                  setSnoozeMenuFor(null);
+                  return;
+                }
+                // Мышь открывает меню так же, как клавиатура: фокус едет на первый пункт.
+                snoozeFocusFirstRef.current = true;
+                setSnoozeMenuFor(t.id);
+              }}
               onKeyDown={(event) => {
                 if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
                 event.preventDefault();
@@ -2044,6 +2563,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
           )}
           <button
             type="button"
+            className="pf-focus"
             onClick={(event) => openDetails(t, event.currentTarget)}
             aria-label="Открыть задачу"
             aria-expanded={isOpen}
@@ -2052,6 +2572,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             data-open={isOpen}
             style={{
               minHeight: 44,
+              minWidth: 44,
               padding: '4px 8px',
               borderRadius: 9,
               cursor: 'pointer',
@@ -2066,12 +2587,14 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
           </button>
           <button
             type="button"
+            className="pf-focus"
             onClick={() => moveTomorrow(t)}
             aria-label={smart === 'all' ? 'Перенести на следующий день' : 'Перенести на завтра'}
             title={smart === 'all' ? 'Перенести на следующий день' : 'Перенести на завтра'}
             data-planner="move"
             style={{
               minHeight: 44,
+              minWidth: 44,
               padding: '4px 8px',
               borderRadius: 9,
               cursor: 'pointer',
@@ -2086,11 +2609,15 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
           </button>
           <button
             type="button"
+            className="pf-focus"
             onClick={() => askDelete(t.id)}
-            aria-label="Удалить задачу"
+            aria-label={confirmDeleteId === t.id && deleteNeedsScope ? 'Отменить удаление задачи' : 'Удалить задачу'}
+            aria-expanded={confirmDeleteId === t.id && deleteNeedsScope ? true : undefined}
             data-planner="delete"
+            data-needs-scope={confirmDeleteId === t.id && deleteNeedsScope ? 'true' : undefined}
             style={{
               minHeight: 44,
+              minWidth: 44,
               padding: '4px 9px',
               borderRadius: 9,
               cursor: 'pointer',
@@ -2101,7 +2628,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
               color: confirmDeleteId === t.id ? '#fecaca' : colors.textMuted,
             }}
           >
-            {confirmDeleteId === t.id ? 'Точно?' : '✕'}
+            {confirmDeleteId === t.id && !deleteNeedsScope ? 'Точно?' : '✕'}
           </button>
         </div>
       </div>
@@ -2109,7 +2636,12 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   };
 
   return (
-    <div className="pf-planner" data-planner="root" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div
+      ref={rootRef}
+      className="pf-planner"
+      data-planner="root"
+      style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+    >
       {/* Календарь */}
       <div style={cardStyle}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -2118,7 +2650,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             onClick={() => goMonth(-1)}
             aria-label="Предыдущий месяц"
             data-planner="prev"
-            style={{ ...btn('ghost'), padding: '8px 12px' }}
+            style={{ ...btn('ghost'), minWidth: 44, padding: '8px 12px' }}
           >
             ←
           </button>
@@ -2136,7 +2668,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             onClick={() => goMonth(1)}
             aria-label="Следующий месяц"
             data-planner="next"
-            style={{ ...btn('ghost'), padding: '8px 12px' }}
+            style={{ ...btn('ghost'), minWidth: 44, padding: '8px 12px' }}
           >
             →
           </button>
@@ -2171,6 +2703,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                   <button
                     key={cell.iso}
                     type="button"
+                    className="pf-focus"
                     onClick={() => selectIso(cell.iso)}
                     aria-label={`${cell.iso}${count ? `, задач: ${count}` : ''}${autoCount ? `, событий: ${autoCount}` : ''}`}
                     aria-pressed={isSelected}
@@ -2180,6 +2713,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                     data-auto-count={autoCount}
                     data-in-month={cell.inMonth}
                     data-selected={isSelected}
+                    data-today={cell.isToday}
                     style={{
                       position: 'relative',
                       minHeight: 44,
@@ -2345,14 +2879,19 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
               {importPreview.duplicates > 0 ? ` · уже были: ${importPreview.duplicates}` : ''}
               {importPreview.dropped > 0 ? ` · не влезет по лимиту: ${importPreview.dropped}` : ''}
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={confirmImport}
-                disabled={importPreview.added === 0}
-                data-planner="import-confirm"
-                style={{ ...btn('primary'), opacity: importPreview.added === 0 ? 0.55 : 1 }}
+            {importPreview.added === 0 && (
+              <div
+                data-planner="import-none"
+                role="status"
+                style={{ fontSize: 11.5, color: '#fde68a', lineHeight: 1.45 }}
               >
+                {importPreview.dropped > 0
+                  ? `Лимит ${COACH_PLANNER_MAX} задач — новым задачам из файла нет места.`
+                  : 'Все задачи из файла уже есть в планёре — добавлять нечего.'}
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" onClick={confirmImport} data-planner="import-confirm" style={btn('primary')}>
                 Добавить в планёр
               </button>
               <button
@@ -2546,6 +3085,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             style={{ flex: '0 1 auto' }}
           />
           <input
+            className="pf-input"
             value={filterName}
             onChange={(e) => setFilterName(e.target.value)}
             placeholder="Название фильтра"
@@ -2604,23 +3144,29 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                   </button>
                   <button
                     type="button"
-                    onClick={() => deleteFilter(f.id)}
-                    aria-label={`Удалить фильтр: ${f.name}`}
+                    onClick={() => askDeleteFilter(f.id)}
+                    aria-label={
+                      confirmFilterDeleteId === f.id
+                        ? `Подтвердить удаление фильтра: ${f.name}`
+                        : `Удалить фильтр: ${f.name}`
+                    }
                     data-planner="filter-remove"
                     data-filter={f.id}
+                    data-confirm={confirmFilterDeleteId === f.id ? 'true' : undefined}
                     style={{
                       minHeight: 44,
+                      minWidth: 44,
                       padding: '4px 9px',
                       cursor: 'pointer',
                       border: 'none',
                       borderLeft: '1px solid rgba(167,139,250,0.3)',
-                      background: 'transparent',
-                      color: colors.textMuted,
+                      background: confirmFilterDeleteId === f.id ? 'rgba(239,68,68,0.22)' : 'transparent',
+                      color: confirmFilterDeleteId === f.id ? '#fecaca' : colors.textMuted,
                       fontSize: 10.5,
                       fontWeight: 800,
                     }}
                   >
-                    ✕
+                    {confirmFilterDeleteId === f.id ? 'Точно?' : '✕'}
                   </button>
                 </span>
               );
@@ -2630,6 +3176,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
 
         <input
           type="search"
+          className="pf-input"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Поиск по задачам, заметкам, тегам"
@@ -2785,6 +3332,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 data-planner="source-chip"
                 data-source={src.id}
                 data-active={active}
+                data-count={sourceCounts[src.id]}
                 style={{
                   minHeight: 44,
                   padding: '6px 11px',
@@ -2854,6 +3402,9 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
           <div
             data-planner="search-all"
             data-planner-search="all"
+            data-capped={searchCapped ? 'true' : undefined}
+            data-shown={renderedTasks.length}
+            data-total={scopeTasks.length}
             role="status"
             style={{
               display: 'flex',
@@ -2870,7 +3421,9 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             }}
           >
             <span style={{ flex: '1 1 auto', minWidth: 0, lineHeight: 1.45 }}>
-              Поиск по всем дням: {scopeTasks.length} — показаны все дни.
+              {searchCapped
+                ? `Показано ${renderedTasks.length} из ${scopeTasks.length} — уточните запрос, чтобы увидеть остальные.`
+                : `Поиск по всем дням: ${scopeTasks.length} — показаны все дни.`}
             </span>
             <button
               type="button"
@@ -2952,7 +3505,9 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             }}
           >
             <span style={{ flex: '1 1 auto', minWidth: 0, wordBreak: 'break-word' }}>
-              Удалено: «{lastDeleted.title}»
+              {lastDeleted.removed.length > 1
+                ? `Удалено вхождений серии: ${lastDeleted.removed.length} · «${lastDeleted.removed[0]?.title ?? ''}»`
+                : `Удалено: «${lastDeleted.removed[0]?.title ?? ''}»`}
             </span>
             <button
               type="button"
@@ -2967,7 +3522,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
               onClick={() => setLastDeleted(null)}
               aria-label="Скрыть сообщение об удалении"
               data-planner="undo-dismiss"
-              style={{ ...btn('ghost'), minHeight: 44, padding: '2px 8px', fontSize: 11 }}
+              style={{ ...btn('ghost'), minHeight: 44, minWidth: 44, padding: '2px 8px', fontSize: 11 }}
             >
               ✕
             </button>
@@ -2993,7 +3548,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                       : 'На этот день задач нет.'}
               </div>
             )}
-            {scopeTasks.map((t) => renderTask(t))}
+            {renderedTasks.map((t) => renderTask(t))}
           </div>
         )}
 
@@ -3008,7 +3563,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                     : 'На этот день задач нет.'}
               </div>
             )}
-            {groupCoachTasks(scopeTasks, groupBy, sortBy).map((group) => (
+            {groupCoachTasks(renderedTasks, groupBy, sortBy).map((group) => (
               <div key={group.key} data-planner="group" data-group={group.key} style={{ marginTop: 10 }}>
                 <div
                   style={{
@@ -3040,7 +3595,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             style={{ display: 'flex', gap: 8, overflowX: 'auto', marginTop: 10, paddingBottom: 4 }}
           >
             {COACH_TASK_LISTS.map((listId) => {
-              const items = scopeTasks.filter((t) => coachTaskList(t) === listId);
+              const items = renderedTasks.filter((t) => coachTaskList(t) === listId);
               return (
                 <div
                   key={listId}
@@ -3093,7 +3648,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginTop: 10 }}
           >
             {COACH_QUADRANTS.map((q) => {
-              const items = scopeTasks.filter((t) => coachQuadrant(t, today) === q.id);
+              const items = renderedTasks.filter((t) => coachQuadrant(t, today) === q.id);
               return (
                 <div
                   key={q.id}
@@ -3167,6 +3722,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 >
                   <button
                     type="button"
+                    className="pf-focus"
                     onClick={() => selectIso(g.date)}
                     aria-pressed={isSelectedDay}
                     aria-label={`${dayTitle}: задач ${g.tasks.length}${
@@ -3345,6 +3901,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 </button>
               </div>
               <input
+                className="pf-input"
                 value={draft.title}
                 onChange={(e) => setDraft((d) => (d ? { ...d, title: e.target.value } : d))}
                 placeholder="Название"
@@ -3368,6 +3925,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 {draft.title.trim().length}/{COACH_TASK_TITLE_MAX}
               </div>
               <textarea
+                className="pf-input"
                 value={draft.note}
                 onChange={(e) => setDraft((d) => (d ? { ...d, note: e.target.value } : d))}
                 placeholder="Заметка"
@@ -3380,6 +3938,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <input
                   type="date"
+                  className="pf-input"
                   value={draft.date}
                   onChange={(e) => setDraft((d) => (d ? { ...d, date: e.target.value } : d))}
                   aria-label="Дата задачи в карточке"
@@ -3388,6 +3947,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 />
                 <input
                   type="time"
+                  className="pf-input"
                   value={draft.time}
                   onChange={(e) => setDraft((d) => (d ? { ...d, time: e.target.value } : d))}
                   aria-label="Время задачи в карточке"
@@ -3397,6 +3957,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 />
                 <input
                   type="time"
+                  className="pf-input"
                   value={draft.reminder}
                   onChange={(e) => setDraft((d) => (d ? { ...d, reminder: e.target.value } : d))}
                   aria-label="Время напоминания задачи"
@@ -3519,6 +4080,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                   каждые
                   <input
                     type="number"
+                    className="pf-input"
                     min={COACH_REPEAT_INTERVAL_MIN}
                     max={COACH_REPEAT_INTERVAL_MAX}
                     value={draft.repeatInterval}
@@ -3603,9 +4165,21 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                   </div>
                   <div style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 4, lineHeight: 1.45 }}>
                     {detailScope === 'occurrence'
-                      ? 'Изменится только эта задача; повтор у неё снимется, остальные вхождения серии останутся как были.'
+                      ? detailOccurrenceRepeatSwitch
+                        ? 'Изменится только эта задача; она отцепится от старой серии и станет отдельной серией с выбранным повтором.'
+                        : 'Изменится только эта задача; повтор у неё снимется, остальные вхождения серии останутся как были.'
                       : 'Изменения применятся ко всем связанным вхождениям серии; дата, галочка и порядок остаются у каждого свои.'}
                   </div>
+                  {detailOccurrenceRepeatSwitch && draft && (
+                    <div
+                      data-planner="detail-occurrence-repeat-hint"
+                      role="status"
+                      style={{ fontSize: 10.5, color: '#fde68a', marginTop: 4, lineHeight: 1.45 }}
+                    >
+                      Вхождение станет отдельной серией с этим повтором — «{COACH_REPEAT_LABELS[draft.repeat]}».
+                      Остальные вхождения старой серии не изменятся.
+                    </div>
+                  )}
                 </div>
               )}
               {coachTaskRepeat(detailTask) !== 'none' && !detailTask.done && (
@@ -3626,6 +4200,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 </div>
               )}
               <input
+                className="pf-input"
                 value={draft.tagsText}
                 onChange={(e) => setDraft((d) => (d ? { ...d, tagsText: e.target.value } : d))}
                 placeholder="Теги: здоровье, зал"
@@ -3650,7 +4225,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                     <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <button
                         type="button"
-                        onClick={() => apply(toggleCoachSubtask(store, detailTask.id, s.id))}
+                        className="pf-focus"
+                        onClick={() => applyDetail(toggleCoachSubtask(store, detailTask.id, s.id))}
                         aria-pressed={s.done}
                         aria-label={s.done ? 'Снять отметку подзадачи' : 'Отметить подзадачу'}
                         data-planner="subtask-toggle"
@@ -3659,6 +4235,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                         style={{
                           flexShrink: 0,
                           width: 44,
+                          minWidth: 44,
                           height: 44,
                           borderRadius: 10,
                           cursor: 'pointer',
@@ -3685,13 +4262,15 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                       </span>
                       <button
                         type="button"
-                        onClick={() => apply(removeCoachSubtask(store, detailTask.id, s.id))}
+                        className="pf-focus"
+                        onClick={() => applyDetail(removeCoachSubtask(store, detailTask.id, s.id))}
                         aria-label="Удалить подзадачу"
                         data-planner="subtask-remove"
                         data-subtask-id={s.id}
                         style={{
                           flexShrink: 0,
                           minHeight: 44,
+                          minWidth: 44,
                           padding: '4px 10px',
                           borderRadius: 8,
                           cursor: 'pointer',
@@ -3712,6 +4291,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 </div>
                 <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
                   <input
+                    className="pf-input"
                     value={subtaskDraft}
                     onChange={(e) => setSubtaskDraft(e.target.value)}
                     onKeyDown={(e) => {
@@ -3730,7 +4310,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                     aria-label="Добавить подзадачу"
                     disabled={coachTaskSubtasks(detailTask).length >= COACH_SUBTASKS_MAX}
                     data-planner="subtask-add"
-                    style={{ ...btn('ghost'), minHeight: 44, padding: '4px 12px', fontSize: 12 }}
+                    style={{ ...btn('ghost'), minHeight: 44, minWidth: 44, padding: '4px 12px', fontSize: 12 }}
                   >
                     +
                   </button>
@@ -3803,8 +4383,9 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 </button>
                 <button
                   type="button"
+                  className="pf-focus"
                   onClick={() => {
-                    apply(setCoachTaskPinned(store, detailTask.id, detailTask.pinned !== true));
+                    if (!applyDetail(setCoachTaskPinned(store, detailTask.id, detailTask.pinned !== true))) return;
                     setDraft((d) => (d ? { ...d } : d));
                   }}
                   data-planner="detail-pin"
@@ -3890,6 +4471,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                     >
                       <input
                         type="time"
+                        className="pf-input"
                         value={ev.time}
                         onChange={(e) => setAutoTime(ev.id, e.target.value)}
                         aria-label={`Время события: ${ev.title}`}
@@ -3907,7 +4489,6 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                           fontVariantNumeric: 'tabular-nums',
                           background: 'rgba(255,255,255,0.04)',
                           border: `1px solid ${withAlpha(meta.color, '3d')}`,
-                          outline: 'none',
                           boxSizing: 'border-box',
                         }}
                       />
@@ -3920,6 +4501,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                           data-planner="auto-time-reset"
                           style={{
                             minHeight: 44,
+                            minWidth: 44,
                             padding: '1px 7px',
                             borderRadius: 8,
                             cursor: 'pointer',
@@ -3968,6 +4550,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
           }}
         >
           <input
+            className="pf-input"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => {
@@ -4010,6 +4593,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <input
               type="time"
+              className="pf-input"
               value={time}
               onChange={(e) => setTime(e.target.value)}
               aria-label="Время задачи"
@@ -4091,6 +4675,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 каждые
                 <input
                   type="number"
+                  className="pf-input"
                   min={COACH_REPEAT_INTERVAL_MIN}
                   max={COACH_REPEAT_INTERVAL_MAX}
                   value={repeatInterval}
@@ -4139,6 +4724,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
         <div style={{ fontSize: 11, color: colors.textSubtle, marginTop: 3, lineHeight: 1.45 }}>
           Считается только по задачам планера. «Закрыто» — по времени отметки, а не по дате задачи; «Вовремя» — закрыто
           в день срока или раньше, среди задач с известным временем закрытия (если таких нет — «—», а не 0%).
+          {filtersActive ? ' Сейчас — с учётом активных фильтров.' : ''}
         </div>
         <div
           style={{
@@ -4187,6 +4773,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
           <div style={{ fontSize: 13, fontWeight: 800, color: colors.warning }}>Просрочено: {overdue.length}</div>
           <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 4, lineHeight: 1.5 }}>
             Эти задачи не переносятся автоматически и не пропадают — откройте день и закройте их или перенесите вручную.
+            {filtersActive ? ' Показаны с учётом активных фильтров.' : ''}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
             {(showAllOverdue ? overdue : overdue.slice(0, 6)).map((t) => {
@@ -4195,6 +4782,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 <div key={t.id} style={{ display: 'flex', gap: 6, alignItems: 'stretch' }}>
                   <button
                     type="button"
+                    className="pf-focus"
                     onClick={() => selectIso(t.date)}
                     data-planner="overdue-item"
                     data-date={t.date}
@@ -4237,6 +4825,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                   </button>
                   <button
                     type="button"
+                    className="pf-focus"
                     onClick={() => {
                       // Только по явному нажатию: автопереноса просроченных нет.
                       if (apply(moveCoachTask(store, t.id, today))) selectIso(today);

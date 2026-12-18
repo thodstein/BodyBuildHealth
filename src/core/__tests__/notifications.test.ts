@@ -487,22 +487,115 @@ describe('snooze разовых напоминаний', () => {
     expect((throwingGet as unknown as { setItem: ReturnType<typeof vi.fn> }).setItem).not.toHaveBeenCalled();
   });
 
-  it('readNotifySnoozeRaw не отбрасывает истёкшее; readNotifySnooze чистит и сохраняет карту best-effort', () => {
+  it('readNotifySnoozeRaw не отбрасывает истёкшее; readNotifySnooze — чистое чтение, чистка — явной записью', () => {
     const now = local(2026, 11, 15, 10, 0);
-    localStorage.setItem(NOTIFY_SNOOZE_KEY, JSON.stringify({ expired: now - 1, fresh: now + 60_000 }));
-    expect(readNotifySnoozeRaw(localStorage)).toEqual({ expired: now - 1, fresh: now + 60_000 });
-    expect(readNotifySnooze(localStorage, now)).toEqual({ fresh: now + 60_000 });
-    // Очищенная карта записана обратно в хранилище.
-    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).toEqual({ fresh: now + 60_000 });
+    const initial = { expired: now - 1, fresh: now + 60_000 };
+    localStorage.setItem(NOTIFY_SNOOZE_KEY, JSON.stringify(initial));
+    expect(readNotifySnoozeRaw(localStorage)).toEqual(initial);
+    const setSpy = vi.spyOn(localStorage, 'setItem');
+    try {
+      expect(readNotifySnooze(localStorage, now)).toEqual({ fresh: now + 60_000 });
+      // Чтение истёкшее фильтрует в результате, но в хранилище не пишет (рендер без побочных эффектов).
+      expect(setSpy).not.toHaveBeenCalled();
+      expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).toEqual(initial);
+      // Явная запись (setNotifySnooze) заодно чистит истёкшие записи.
+      expect(setNotifySnooze('note:n1:2026-12-16', now + 120_000, localStorage, now)).toBe(true);
+      expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).toEqual({
+        fresh: now + 60_000,
+        'note:n1:2026-12-16': now + 120_000,
+      });
+    } finally {
+      setSpy.mockRestore();
+    }
 
-    const raw = JSON.stringify({ expired: now - 1, fresh: now + 60_000 });
-    const quota = {
-      getItem: () => raw,
-      setItem: () => {
-        throw new Error('QuotaExceededError');
-      },
-    } as unknown as Storage;
+    const raw = JSON.stringify(initial);
+    const quotaSetItem = vi.fn(() => {
+      throw new Error('QuotaExceededError');
+    });
+    const quota = { getItem: () => raw, setItem: quotaSetItem } as unknown as Storage;
     expect(readNotifySnooze(quota, now)).toEqual({ fresh: now + 60_000 });
+    expect(quotaSetItem).not.toHaveBeenCalled();
+  });
+
+  it('quiet-deferred snooze виден в readNotifySnooze до конца тихих часов; прошедший вне них — скрыт', () => {
+    const now = local(2026, 11, 16, 2, 1);
+    const deferredKey = noteSnoozeKey('n1', '2026-12-15');
+    const futureKey = noteSnoozeKey('n2', '2026-12-16');
+    const pastKey = noteSnoozeKey('old', '2026-12-14');
+    const deferredUntil = local(2026, 11, 16, 2, 0); // уже прошло, но тихие 22:00–08:00 переносят на 08:00
+    const futureUntil = local(2026, 11, 16, 2, 2);
+    const pastUntil = local(2026, 11, 15, 12, 0); // вчера днём, вне тихих часов
+    saveFeatureNotifyPrefs({
+      version: 1,
+      notes: true,
+      tasks: true,
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    });
+    localStorage.setItem(
+      NOTIFY_SNOOZE_KEY,
+      JSON.stringify({ [deferredKey]: deferredUntil, [futureKey]: futureUntil, [pastKey]: pastUntil }),
+    );
+    const setSpy = vi.spyOn(localStorage, 'setItem');
+    try {
+      expect(readNotifySnooze(localStorage, now)).toEqual({
+        [deferredKey]: deferredUntil,
+        [futureKey]: futureUntil,
+      });
+      expect(setSpy).not.toHaveBeenCalled();
+      // После окончания тихих часов (08:00) перенесённое срабатывание уже прошло.
+      expect(readNotifySnooze(localStorage, local(2026, 11, 16, 10, 0))).toEqual({});
+      expect(setSpy).not.toHaveBeenCalled();
+    } finally {
+      setSpy.mockRestore();
+    }
+  });
+
+  it('quiet-deferred snooze A переживает set/clear B и чистку чужого ключа; sync планирует A на 08:00', async () => {
+    vi.useFakeTimers();
+    const now = local(2026, 11, 16, 7, 35);
+    vi.setSystemTime(now);
+    saveFeatureNotifyPrefs({
+      version: 1,
+      notes: true,
+      tasks: false,
+      noteTime: '07:00',
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    });
+    setMaster(true);
+    h.native = true;
+    writeNotes([{ id: 'a', title: 'A', dueAt: '2026-11-16' }]);
+    const keyA = noteSnoozeKey('a', '2026-11-16');
+    const untilA = local(2026, 11, 16, 7, 30);
+    const keyB = noteSnoozeKey('b', '2026-11-16');
+    const untilB = local(2026, 11, 16, 9, 0);
+    const keyStale = noteSnoozeKey('stale', '2026-11-16');
+    const untilStale = local(2026, 11, 16, 9, 30);
+    localStorage.setItem(NOTIFY_SNOOZE_KEY, JSON.stringify({ [keyA]: untilA, [keyStale]: untilStale }));
+
+    expect(setNotifySnooze(keyB, untilB, localStorage)).toBe(true);
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).toEqual({
+      [keyA]: untilA,
+      [keyB]: untilB,
+      [keyStale]: untilStale,
+    });
+
+    expect(clearNotifySnooze(keyB, localStorage)).toBe(true);
+    const afterClearB = JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}');
+    expect(afterClearB).toEqual({ [keyA]: untilA, [keyStale]: untilStale });
+
+    // Чистка чужого (устаревшего) ключа не должна задеть quiet-deferred A.
+    expect(clearNotifySnooze(keyStale, localStorage)).toBe(true);
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).toEqual({ [keyA]: untilA });
+
+    const res = await syncDueNotifications();
+    const at0800 = local(2026, 11, 16, 8, 0);
+    expect(res.scheduled).toBe(1);
+    expect(h.scheduleAt).toHaveBeenCalledWith(NOTIFY_DUE_ID_BASE, 'Заметка: A', expect.any(String), at0800);
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).toEqual({ [keyA]: untilA });
   });
 
   it('coachSnoozeKey стабилен и совпадает с форматом coach:<key из planCoachReminders>', () => {
@@ -1276,6 +1369,25 @@ describe('syncDueNotifications', () => {
     expect(h.scheduleAt).toHaveBeenCalledTimes(1);
     expect(h.scheduleAt.mock.calls[0][0]).toBe(NOTIFY_DUE_ID_BASE);
     expect(h.scheduleAt.mock.calls[0][3]).toBe(until);
+  });
+
+  it('sync чистит истёкшие snooze вне тихих часов, сохраняя активные', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false });
+    writeNotes([{ id: 'n1', title: 'Заметка', dueAt: '2026-12-17' }]);
+    const expired = new Date(2026, 11, 15, 9, 0, 0).getTime();
+    const until = new Date(2026, 11, 17, 12, 0, 0).getTime();
+    const key = noteSnoozeKey('n1', '2026-12-17');
+    localStorage.setItem(NOTIFY_SNOOZE_KEY, JSON.stringify({ 'note:old:2026-12-15': expired, [key]: until }));
+
+    const res = await syncDueNotifications();
+
+    expect(res.scheduled).toBe(1);
+    expect(h.scheduleAt).toHaveBeenCalledWith(NOTIFY_DUE_ID_BASE, 'Заметка: Заметка', expect.any(String), until);
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).toEqual({ [key]: until });
   });
 
   it('sync канала тренера: snooze coach:<key> переносит задачу 730000+', async () => {
