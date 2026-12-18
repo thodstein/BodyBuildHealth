@@ -7,7 +7,8 @@
  *  - reps строкой ('8-10', 'AMRAP') → первое целое /\d+/; без цифр сет не идёт в тоннаж/e1RM;
  *  - RIR только числовой (`typeof === 'number'`);
  *  - e1RM — Epley+RIR по канону DUP/прогрессии: w*(1+(reps+rir)/30), при отсутствии
- *    числового RIR считается с rir=0 (w*(1+reps/30));
+ *    числового RIR — дефолт 2 (w*(1+(reps+2)/30), как `rir ?? 2` у потребителей),
+ *    не 0 («до отказа»);
  *  - tonnage округляется до 0.1, e1rmMax — до 0.1;
  *  - hybrid формы 2 (bbWeeks — только ББ-часть, сила в plRef.sourceCycleId): partial=true.
  */
@@ -24,7 +25,7 @@ export interface WeeklyProgressionRow {
   tonnage: number | null;
   /** Средний RIR по сета́м с числовым rir, иначе null. */
   avgRir: number | null;
-  /** max Epley+RIR w*(1+(reps+rir)/30) по сетам weight>0 (rir нет → 0), иначе null. */
+  /** max Epley+RIR w*(1+(reps+rir)/30) по сетам weight>0 (rir нет → 2), иначе null. */
   e1rmMax: number | null;
 }
 
@@ -93,7 +94,7 @@ export function computeWeeklyProgressionMetrics(program: UserProgram): WeeklyPro
           if (weight > 0 && reps != null) {
             hasWeightedValidSet = true;
             tonnageSum += weight * reps;
-            const rir = typeof set.rir === 'number' && Number.isFinite(set.rir) ? set.rir : 0;
+            const rir = typeof set.rir === 'number' && Number.isFinite(set.rir) ? set.rir : 2;
             const e1rm = weight * (1 + (reps + rir) / 30);
             if (e1rmMaxRaw == null || e1rm > e1rmMaxRaw) e1rmMaxRaw = e1rm;
           }

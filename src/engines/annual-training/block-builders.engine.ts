@@ -405,7 +405,7 @@ export function applyBlockPhaseToWeeks(
           const sets: UserSet[] = Array.from({ length: targetCount }, (_, i) => {
             const src = block.sets[i] ?? block.sets[0];
             if (!src) return { reps: 8, rir: clampRir((rirRange[0] + rirRange[1]) / 2) };
-            const cur = Number.isFinite(src.rir) ? src.rir : 2;
+            const cur = typeof src.rir === 'number' && Number.isFinite(src.rir) ? src.rir : 2;
             const target = cur < rirRange[0] ? rirRange[0] : cur > rirRange[1] ? rirRange[1] : cur;
             return { ...src, rir: clampRir(target) };
           });
@@ -445,7 +445,10 @@ export function applyBlockTaperToWeeks(weeks: UserWeek[], taperWeeks: number = 2
           const sets: UserSet[] = Array.from({ length: targetCount }, (_, i) => {
             const src = block.sets[i] ?? block.sets[0];
             if (!src) return { reps: 8, rir: 3 };
-            return { ...src, rir: clampRir((Number.isFinite(src.rir) ? src.rir : 2) + spec.rirShift) };
+            return {
+              ...src,
+              rir: clampRir((typeof src.rir === 'number' && Number.isFinite(src.rir) ? src.rir : 2) + spec.rirShift),
+            };
           });
           return { ...block, sets, note: [block.note, mark].filter(Boolean).join(' · ') };
         }),
@@ -492,7 +495,9 @@ export function applyPLBlockTaperToWeeks(
             const src = block.sets[i] ?? block.sets[0];
             if (!src) return { reps: 8, rir: 3 };
             const rir =
-              pt.rirTarget != null ? pt.rirTarget : clampRir((Number.isFinite(src.rir) ? src.rir : 2) + pt.rirShift);
+              pt.rirTarget != null
+                ? pt.rirTarget
+                : clampRir((typeof src.rir === 'number' && Number.isFinite(src.rir) ? src.rir : 2) + pt.rirShift);
             return { ...src, rir };
           });
           return { ...block, sets, note: [block.note, mark].filter(Boolean).join(' · ') };
@@ -1256,7 +1261,10 @@ function applyJunctionDeloadToWeek(week: UserWeek): UserWeek {
         const sets: UserSet[] = Array.from({ length: targetCount }, (_, i) => {
           const src = block.sets[i] ?? block.sets[0];
           if (!src) return { reps: 8, rir: 3 };
-          return { ...src, rir: clampRir((Number.isFinite(src.rir) ? src.rir : 2) + 2) };
+          return {
+            ...src,
+            rir: clampRir((typeof src.rir === 'number' && Number.isFinite(src.rir) ? src.rir : 2) + 2),
+          };
         });
         return { ...block, sets, note: [block.note, mark].filter(Boolean).join(' · ') };
       }),

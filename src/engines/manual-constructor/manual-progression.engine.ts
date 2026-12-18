@@ -247,8 +247,8 @@ export function diffBulkProgress(
         const bSet = bb.sets[0],
           aSet = ab.sets[0];
         if (!bSet || !aSet) continue;
-        const bStr = `${bSet.weight ?? 0}кг×${bSet.reps} RIR${bSet.rir}`;
-        const aStr = `${aSet.weight ?? 0}кг×${aSet.reps} RIR${aSet.rir}`;
+        const bStr = `${bSet.weight ?? 0}кг×${bSet.reps} RIR${bSet.rir ?? '—'}`;
+        const aStr = `${aSet.weight ?? 0}кг×${aSet.reps} RIR${aSet.rir ?? '—'}`;
         if (bStr !== aStr) out.push({ week: aw.week, exercise: ab.exerciseName, before: bStr, after: aStr });
       }
     }

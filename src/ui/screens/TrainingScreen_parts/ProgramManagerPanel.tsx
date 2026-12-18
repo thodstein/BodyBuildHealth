@@ -91,7 +91,14 @@ import {
   CheckinGuardPanel,
   BiomechanicsPanel,
 } from './ProGuardPanels';
-import { QUICK_TEMPLATES, type QuickTemplate } from './ProgramQuickTemplates';
+import {
+  QUICK_TEMPLATES,
+  QUICK_TEMPLATE_DIRS,
+  filterQuickTemplates,
+  isQuickTemplateRecommended,
+  type QuickTemplate,
+  type QuickTemplateDirFilter,
+} from './ProgramQuickTemplates';
 import { ProPanelsGroup } from './ProPanelSection';
 import { MesoHeatmap } from './MesoHeatmap';
 import { ProgramNotes, ProgramMetricsCSV, RecoveryBadge, ProgramStrengthScore } from './ProgramExtras';
@@ -695,6 +702,7 @@ const ManualQuickTile: React.FC<{
     type="button"
     className="editor-chip manual-quick-tile"
     data-quick-tpl={tpl.id}
+    data-quick-tpl-dir={tpl.dir}
     onClick={onApply}
     disabled={disabled}
     aria-busy={busy ? 'true' : undefined}
@@ -735,6 +743,116 @@ const ManualQuickTile: React.FC<{
     </span>
     <span style={{ fontSize: 9.5, color: DIM, ...ONE_LINE }}>{tpl.days + ' дн/нед · ' + levelLabel}</span>
   </button>
+);
+
+/** Единый блок поиска/фильтра быстрых шаблонов (пустой хаб и списочная ветка).
+ *  Только кнопки-чипы с aria-pressed — нативные select/checkbox в APK запрещены; тач-цели 44px. */
+const QuickTemplateFilters: React.FC<{
+  dir: QuickTemplateDirFilter;
+  query: string;
+  onlyRecommended: boolean;
+  filteredCount: number;
+  totalCount: number;
+  hasActiveFilter: boolean;
+  onDirChange: (dir: QuickTemplateDirFilter) => void;
+  onQueryChange: (query: string) => void;
+  onOnlyRecommendedChange: (v: boolean) => void;
+}> = ({
+  dir,
+  query,
+  onlyRecommended,
+  filteredCount,
+  totalCount,
+  hasActiveFilter,
+  onDirChange,
+  onQueryChange,
+  onOnlyRecommendedChange,
+}) => {
+  const chipStyle = (active: boolean): React.CSSProperties => ({
+    ...BTN_GHOST,
+    minHeight: 44,
+    padding: '6px 10px',
+    fontSize: 11,
+    fontWeight: active ? 800 : 600,
+    background: active ? 'var(--accent-soft, rgba(0,230,138,0.16))' : 'rgba(255,255,255,0.04)',
+    border: active ? '1px solid ' + ACCENT : '1px solid rgba(255,255,255,0.12)',
+    color: active ? ACCENT : DIM_STRONG,
+    boxShadow: 'none',
+    flexShrink: 0,
+  });
+  return (
+    <div
+      className="manual-quick-filters"
+      data-quick-filters="1"
+      style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}
+    >
+      <input
+        type="search"
+        data-quick-search="1"
+        value={query}
+        onChange={(e) => onQueryChange(e.target.value)}
+        placeholder="🔍 Поиск шаблона…"
+        aria-label="Поиск шаблона"
+        style={{ ...IN, width: '100%', minHeight: 44, fontSize: 12, padding: '8px 10px' }}
+      />
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, minWidth: 0 }}>
+        {QUICK_TEMPLATE_DIRS.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            data-quick-dir={d.id}
+            aria-pressed={dir === d.id}
+            onClick={() => onDirChange(d.id)}
+            style={chipStyle(dir === d.id)}
+          >
+            {d.label}
+          </button>
+        ))}
+        <button
+          type="button"
+          data-quick-recommended="1"
+          aria-pressed={onlyRecommended}
+          onClick={() => onOnlyRecommendedChange(!onlyRecommended)}
+          title="Подобрано под ваш профиль"
+          style={chipStyle(onlyRecommended)}
+        >
+          ★ Рекомендованные
+        </button>
+      </div>
+      {hasActiveFilter && (
+        <span data-quick-count="1" style={{ fontSize: 10, color: DIM, whiteSpace: 'nowrap' }}>
+          Найдено: {filteredCount} из {totalCount}
+        </span>
+      )}
+    </div>
+  );
+};
+
+/** Пустой результат фильтра быстрых шаблонов + кнопка сброса. */
+const QuickTemplatesEmptyState: React.FC<{ onReset: () => void }> = ({ onReset }) => (
+  <div
+    data-quick-empty="1"
+    style={{
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      gap: 8,
+      padding: '10px 8px',
+      borderRadius: 12,
+      border: '1px dashed rgba(255,255,255,0.14)',
+      background: 'rgba(255,255,255,0.02)',
+    }}
+  >
+    <span style={{ fontSize: 11, color: DIM }}>Ничего не найдено</span>
+    <button
+      type="button"
+      data-quick-reset="1"
+      onClick={onReset}
+      style={{ ...BTN_GHOST, minHeight: 44, padding: '8px 12px', fontSize: 11, fontWeight: 700 }}
+    >
+      Сбросить фильтр
+    </button>
+  </div>
 );
 
 /** Ряд действий ручного конструктора: иконка + подпись, высота 44-48px. */
@@ -1207,6 +1325,10 @@ export const ProgramManagerPanel: React.FC = () => {
     } catch {}
   }, [quickTplCollapsed]);
   const [emptyQuickExpanded, setEmptyQuickExpanded] = useState(false);
+  // Единые фильтры быстрых шаблонов (пустой хаб + списочная ветка).
+  const [quickTplDir, setQuickTplDir] = useState<QuickTemplateDirFilter>('all');
+  const [quickTplQuery, setQuickTplQuery] = useState('');
+  const [quickTplOnlyRecommended, setQuickTplOnlyRecommended] = useState(false);
   // Отчёт импорта CSV/XLSX поднят сюда: после первого импорта empty-state
   // размонтируется вместе со своей карточкой, а статус должен остаться виден
   // в обычной ветке (карточка получает его через status/onStatusChange).
@@ -3008,6 +3130,29 @@ export const ProgramManagerPanel: React.FC = () => {
     }
   };
 
+  // P15.1: поиск/фильтр быстрых шаблонов — один расчёт для пустого хаба и списка.
+  const resetQuickTplFilters = () => {
+    setQuickTplDir('all');
+    setQuickTplQuery('');
+    setQuickTplOnlyRecommended(false);
+  };
+  const quickTplProf = (() => {
+    try {
+      return loadTrainingProfile();
+    } catch {
+      return { level: 'intermediate', daysPerWeek: 4 } as any;
+    }
+  })();
+  const hasActiveQuickFilters = quickTplDir !== 'all' || quickTplQuery.trim() !== '' || quickTplOnlyRecommended;
+  const quickTemplatesFound = hasActiveQuickFilters
+    ? filterQuickTemplates(QUICK_TEMPLATES, {
+        dir: quickTplDir,
+        query: quickTplQuery,
+        onlyRecommended: quickTplOnlyRecommended,
+        prof: quickTplProf,
+      })
+    : QUICK_TEMPLATES;
+
   if (programs.length === 0) {
     return (
       <div ref={rootRef} className="manual-constructor" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -3130,19 +3275,15 @@ export const ProgramManagerPanel: React.FC = () => {
             программы», а карточки импорта/бэкапа нужны раз в жизни. Раньше
             плитки уезжали под нижнюю навигацию на 411 dp. */}
         {(() => {
-          const prof = (() => {
-            try {
-              return loadTrainingProfile();
-            } catch {
-              return { level: 'intermediate', daysPerWeek: 4 } as any;
-            }
-          })();
-          const isRecommended = (tpl: (typeof QUICK_TEMPLATES)[0]) =>
-            tpl.days === prof.daysPerWeek && tpl.level === prof.level;
-          const visible = emptyQuickExpanded ? QUICK_TEMPLATES : QUICK_TEMPLATES.slice(0, 4);
+          const visible = hasActiveQuickFilters
+            ? quickTemplatesFound
+            : emptyQuickExpanded
+              ? QUICK_TEMPLATES
+              : QUICK_TEMPLATES.slice(0, 4);
           return (
             <div
               className="manual-quick"
+              data-manual-quick="empty"
               style={{
                 ...CARD,
                 padding: 10,
@@ -3159,31 +3300,48 @@ export const ProgramManagerPanel: React.FC = () => {
                 <span style={{ fontSize: 10, color: DIM, whiteSpace: 'nowrap' }}>
                   {QUICK_TEMPLATES.length} шаблонов
                 </span>
-                <button
-                  type="button"
-                  style={{ ...BTN_GHOST, padding: '4px 8px', fontSize: 10, minHeight: 32, flexShrink: 0 }}
-                  title="Показать все шаблоны быстрого старта"
-                  onClick={() => setEmptyQuickExpanded((v) => !v)}
+                {!hasActiveQuickFilters && (
+                  <button
+                    type="button"
+                    style={{ ...BTN_GHOST, padding: '4px 10px', fontSize: 10, minHeight: 44, flexShrink: 0 }}
+                    title="Показать все шаблоны быстрого старта"
+                    onClick={() => setEmptyQuickExpanded((v) => !v)}
+                  >
+                    {emptyQuickExpanded ? 'Скрыть' : 'Ещё ' + (QUICK_TEMPLATES.length - 4)}
+                  </button>
+                )}
+              </div>
+              <QuickTemplateFilters
+                dir={quickTplDir}
+                query={quickTplQuery}
+                onlyRecommended={quickTplOnlyRecommended}
+                filteredCount={quickTemplatesFound.length}
+                totalCount={QUICK_TEMPLATES.length}
+                hasActiveFilter={hasActiveQuickFilters}
+                onDirChange={setQuickTplDir}
+                onQueryChange={setQuickTplQuery}
+                onOnlyRecommendedChange={setQuickTplOnlyRecommended}
+              />
+              {visible.length === 0 ? (
+                <QuickTemplatesEmptyState onReset={resetQuickTplFilters} />
+              ) : (
+                <div
+                  className="manual-quick-grid"
+                  style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}
                 >
-                  {emptyQuickExpanded ? 'Скрыть' : 'Ещё ' + (QUICK_TEMPLATES.length - 4)}
-                </button>
-              </div>
-              <div
-                className="manual-quick-grid"
-                style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}
-              >
-                {visible.map((tpl) => (
-                  <ManualQuickTile
-                    key={tpl.id}
-                    tpl={tpl}
-                    recommended={isRecommended(tpl)}
-                    levelLabel={LEVEL_OPTS.find((l) => l.id === tpl.level)?.label ?? tpl.level}
-                    onApply={() => void applyQuickTemplate(tpl)}
-                    disabled={quickTemplateBusy !== null}
-                    busy={quickTemplateBusy === tpl.id}
-                  />
-                ))}
-              </div>
+                  {visible.map((tpl) => (
+                    <ManualQuickTile
+                      key={tpl.id}
+                      tpl={tpl}
+                      recommended={isQuickTemplateRecommended(tpl, quickTplProf)}
+                      levelLabel={LEVEL_OPTS.find((l) => l.id === tpl.level)?.label ?? tpl.level}
+                      onApply={() => void applyQuickTemplate(tpl)}
+                      disabled={quickTemplateBusy !== null}
+                      busy={quickTemplateBusy === tpl.id}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           );
         })()}
@@ -3388,57 +3546,84 @@ export const ProgramManagerPanel: React.FC = () => {
 
       <ManualUnifiedNote open={unifiedOpen} />
 
-      <div
-        className="manual-quick"
-        style={{ ...CARD, padding: quickTplCollapsed ? '6px 10px' : 10, borderLeft: '3px solid #00e68a' }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-          <span style={{ fontSize: 11, fontWeight: 800, color: '#00e68a', flex: 1, minWidth: 0, ...ONE_LINE }}>
-            🚀 Быстрый старт
-          </span>
-          {!quickTplCollapsed && (
-            <span style={{ fontSize: 10, color: DIM, whiteSpace: 'nowrap' }}>{QUICK_TEMPLATES.length} шаблонов</span>
-          )}
-          <button
-            type="button"
-            style={{ ...BTN_GHOST, padding: '4px 8px', fontSize: 10, minHeight: 32, flexShrink: 0 }}
-            aria-expanded={!quickTplCollapsed}
-            onClick={() => setQuickTplCollapsed((v) => !v)}
+      {(() => {
+        // Активный фильтр показывает совпадения даже в свёрнутом блоке (без «Показать»);
+        // сброс/«Скрыть» возвращает прежнее свёрнутое состояние.
+        const quickGridVisible = !quickTplCollapsed || hasActiveQuickFilters;
+        const toggleQuickTplList = () => {
+          if (quickGridVisible) {
+            resetQuickTplFilters();
+            setQuickTplCollapsed(true);
+          } else {
+            setQuickTplCollapsed(false);
+          }
+        };
+        return (
+          <div
+            className="manual-quick"
+            data-manual-quick="list"
+            style={{
+              ...CARD,
+              padding: quickGridVisible ? 10 : '6px 10px',
+              borderLeft: '3px solid #00e68a',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+            }}
           >
-            {quickTplCollapsed ? 'Показать' : 'Скрыть'}
-          </button>
-        </div>
-        {!quickTplCollapsed &&
-          (() => {
-            const prof = (() => {
-              try {
-                return loadTrainingProfile();
-              } catch {
-                return { level: 'intermediate', daysPerWeek: 4 } as any;
-              }
-            })();
-            const isRecommended = (tpl: (typeof QUICK_TEMPLATES)[0]) =>
-              tpl.days === prof.daysPerWeek && tpl.level === prof.level;
-            return (
-              <div
-                className="manual-quick-grid"
-                style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, marginTop: 6 }}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+              <span style={{ fontSize: 11, fontWeight: 800, color: '#00e68a', flex: 1, minWidth: 0, ...ONE_LINE }}>
+                🚀 Быстрый старт
+              </span>
+              {quickGridVisible && !hasActiveQuickFilters && (
+                <span style={{ fontSize: 10, color: DIM, whiteSpace: 'nowrap' }}>
+                  {QUICK_TEMPLATES.length} шаблонов
+                </span>
+              )}
+              <button
+                type="button"
+                style={{ ...BTN_GHOST, padding: '4px 10px', fontSize: 10, minHeight: 44, flexShrink: 0 }}
+                aria-expanded={quickGridVisible}
+                onClick={toggleQuickTplList}
               >
-                {QUICK_TEMPLATES.map((tpl) => (
-                  <ManualQuickTile
-                    key={tpl.id}
-                    tpl={tpl}
-                    recommended={isRecommended(tpl)}
-                    levelLabel={LEVEL_OPTS.find((l) => l.id === tpl.level)?.label ?? tpl.level}
-                    onApply={() => void applyQuickTemplate(tpl)}
-                    disabled={quickTemplateBusy !== null}
-                    busy={quickTemplateBusy === tpl.id}
-                  />
-                ))}
-              </div>
-            );
-          })()}
-      </div>
+                {quickGridVisible ? 'Скрыть' : 'Показать'}
+              </button>
+            </div>
+            <QuickTemplateFilters
+              dir={quickTplDir}
+              query={quickTplQuery}
+              onlyRecommended={quickTplOnlyRecommended}
+              filteredCount={quickTemplatesFound.length}
+              totalCount={QUICK_TEMPLATES.length}
+              hasActiveFilter={hasActiveQuickFilters}
+              onDirChange={setQuickTplDir}
+              onQueryChange={setQuickTplQuery}
+              onOnlyRecommendedChange={setQuickTplOnlyRecommended}
+            />
+            {quickGridVisible &&
+              (quickTemplatesFound.length === 0 ? (
+                <QuickTemplatesEmptyState onReset={resetQuickTplFilters} />
+              ) : (
+                <div
+                  className="manual-quick-grid"
+                  style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}
+                >
+                  {quickTemplatesFound.map((tpl) => (
+                    <ManualQuickTile
+                      key={tpl.id}
+                      tpl={tpl}
+                      recommended={isQuickTemplateRecommended(tpl, quickTplProf)}
+                      levelLabel={LEVEL_OPTS.find((l) => l.id === tpl.level)?.label ?? tpl.level}
+                      onApply={() => void applyQuickTemplate(tpl)}
+                      disabled={quickTemplateBusy !== null}
+                      busy={quickTemplateBusy === tpl.id}
+                    />
+                  ))}
+                </div>
+              ))}
+          </div>
+        );
+      })()}
 
       <div className="manual-actions" style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
         <ManualCreateRow onNew={startCreate} />

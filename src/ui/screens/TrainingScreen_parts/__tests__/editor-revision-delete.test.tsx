@@ -173,6 +173,40 @@ describe('ProgramEditor: удаление ревизии', () => {
     unmount();
   });
 
+  it('удаление ревизии — ровно один шаг undo; Ctrl+Z восстанавливает ревизию, dirty честный', async () => {
+    const base = makeBBProgram('rev-del-undo');
+    base.meta.revisions = [
+      { ts: '2026-01-01T00:00:00.000Z', note: 'rev1' },
+      { ts: '2026-01-02T00:00:00.000Z', note: 'rev2' },
+    ];
+    saveUserProgram(base, 'seed');
+    const stored = loadUserPrograms().find((p) => p.meta.id === 'rev-del-undo')!;
+    expect(stored.meta.revisions?.map((r) => r.note)).toEqual(['rev1', 'rev2', 'seed']);
+
+    openWeeksStep(stored);
+    const { getProgram, unmount } = renderEditor(stored);
+    await waitFor(() => expect(dirtyText()).toBe('сохранено'));
+    const histKey = 'he_editor_history:rev-del-undo';
+    const readPast = () =>
+      (JSON.parse(localStorage.getItem(histKey) || '{"past":[],"future":[]}') as { past: string[] }).past;
+    expect(readPast()).toHaveLength(0);
+
+    const delButtons = await openRevisionsHistory();
+    fireEvent.click(delButtons[0]);
+
+    await waitFor(() => expect(getProgram().meta.revisions?.map((r) => r.note)).toEqual(['rev1', 'rev2']));
+    // Ровно один снапшот «до» (без дубля от второго слоя undo-хука).
+    expect(readPast()).toHaveLength(1);
+    expect(dirtyText()).toBe('сохранено');
+
+    fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ', ctrlKey: true });
+    await waitFor(() => expect(getProgram().meta.revisions?.map((r) => r.note)).toEqual(['rev1', 'rev2', 'seed']));
+    expect(readPast()).toHaveLength(0);
+    // В хранилище ревизия удалена — после undo редактор честно «не сохранено».
+    await waitFor(() => expect(dirtyText()).toBe('не сохранено'));
+    unmount();
+  });
+
   it('удаление уже изменённой ревизии — тост и без порчи состояния', async () => {
     const program = makeBBProgram('rev-del-stale');
     program.meta.revisions = [

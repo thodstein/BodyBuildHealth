@@ -140,6 +140,15 @@ function migrateUserProgram(value: any): UserProgram | null {
         else if (typeof s.velocityMs === 'number') s.weightMode = 'velocity';
         else s.weightMode = 'kg';
       }
+      // RIR-гигиена: битое значение из JSON ('3', NaN, Infinity, вне 0..5) и
+      // `null` (явное «не задано») удаляем, а не подменяем на 2; отсутствие/
+      // undefined не трогаем. `null` = не задано (см. pushSetValueIssues).
+      if ('rir' in s && s.rir !== undefined) {
+        const rir = s.rir;
+        if (!(typeof rir === 'number' && Number.isFinite(rir) && rir >= 0 && rir <= 5)) {
+          delete s.rir;
+        }
+      }
     }
     return sets;
   };
@@ -554,7 +563,15 @@ function pushSetValueIssues(issues: ValidationIssue[], exerciseName: string, set
   for (const rawSet of sets) {
     if (!rawSet || typeof rawSet !== 'object' || Array.isArray(rawSet)) continue;
     const set = rawSet as UserSet;
-    if (typeof set.rir === 'number' && (!Number.isFinite(set.rir) || set.rir < 0 || set.rir > 5)) {
+    // `null`/`undefined` = RIR не задан (не ошибка; симметрично migrateSets,
+    // где null удаляется при миграции). Строка/нечисло и вне 0..5 — RIR_RANGE.
+    if (set.rir != null && typeof set.rir !== 'number') {
+      issues.push({
+        level: 'error',
+        code: 'RIR_RANGE',
+        message: `${exerciseName}: RIR «${String(set.rir)}» — не число`,
+      });
+    } else if (typeof set.rir === 'number' && (!Number.isFinite(set.rir) || set.rir < 0 || set.rir > 5)) {
       issues.push({ level: 'error', code: 'RIR_RANGE', message: `${exerciseName}: RIR ${set.rir} вне 0-5` });
     }
     if (typeof set.weight === 'number' && set.weight < 0) {
@@ -867,7 +884,16 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
       for (const w of customWeeks) {
         for (const d of w.days ?? []) {
           const dayLabel = `Нед ${w.week} ${d.name || 'День'}`;
-          for (const ex of d.exercises ?? []) {
+          const dayExercises = Array.isArray(d.exercises) ? d.exercises : [];
+          // dayCap 10 (как в BB/ARM/COMBAT/hybrid: DAY_CAP_EXCEEDED).
+          if (dayExercises.length > 10) {
+            issues.push({
+              level: 'error',
+              code: 'DAY_CAP_EXCEEDED',
+              message: `${dayLabel}: ${dayExercises.length} упражнений (лимит 10) — уберите лишние`,
+            });
+          }
+          for (const ex of dayExercises) {
             totalPLEx++;
             // Имя в ПЛ — подпись поверх lift; runtime сохраняет безымянные упражнения
             // (данные не теряются), поэтому пустое имя — предупреждение, не блокер.
@@ -881,6 +907,7 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
               });
             }
             const exSets = Array.isArray(ex.sets) ? ex.sets : [];
+            pushSetValueIssues(issues, `${dayLabel} ${label}`, exSets);
             if (exSets.length === 0) {
               issues.push({
                 level: 'error',

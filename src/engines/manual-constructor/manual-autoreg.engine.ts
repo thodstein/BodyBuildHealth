@@ -190,7 +190,7 @@ export function buildManualDiaryFeedback(
       plannedWeight: (b.sets[0]?.weight as number) || 0,
       plannedReps: typeof b.sets[0]?.reps === 'number' ? (b.sets[0].reps as number) : 8,
       plannedSets: b.sets.length,
-      plannedRir: (b.sets[0]?.rir as number) ?? 2,
+      plannedRir: b.sets[0]?.rir ?? 2,
       isMain: b.type === 'compound',
     })),
   );

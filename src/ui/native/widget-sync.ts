@@ -699,6 +699,16 @@ function planDayAt(days: any[], index: number): any {
   return days[i];
 }
 
+/**
+ * RIR подхода плана для движка готовности: `null`/пусто/нечисло — «не задано»
+ * (базовый RIR 2, как в плеере), а не 0 («до отказа», что давал Number(null)).
+ */
+function planRirNumber(raw: unknown): number {
+  if (raw === null || raw === undefined || raw === '') return 2;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : 2;
+}
+
 /** Подпись дня плана для конкретной даты (или общая «Тренировка»). */
 function planLabelForDate(
   days: any[],
@@ -734,7 +744,7 @@ function planLabelForDate(
           targetSets: (Array.isArray(e?.targetSets) ? e.targetSets : []).map((s: any) => ({
             weight: Number(s?.weight) || 0,
             reps: Number(s?.reps) || 0,
-            rir: Number.isFinite(Number(s?.rir)) ? Number(s?.rir) : 2,
+            rir: planRirNumber(s?.rir),
           })),
         })),
         checkin.verdict,
@@ -1292,18 +1302,36 @@ export function resolveWorkoutPlan(
   const readiness = safe(() => readPLCheckin(localStorageRef(), dateIso), null);
   if (readiness && readiness.verdict.level !== 'green') {
     // Движок работает по форме `{ targetSets }`, а виджет хранит `sets`: туда и
-    // обратно, значения не меняя. `rir: null` («не назначали») для движка — то же
-    // отсутствие значения, что и в плеере (он берёт базовый RIR 2).
-    const withTargetSets = exercises.map((ex) => ({
+    // обратно. `rir: null` («не назначали») для движка — базовый RIR 2 (как в
+    // плеере), но обратно в план возвращаем `null`, а не 2 + rirShift: иначе
+    // виджет печатал бы «RIR 3/4» там, где RIR не назначался (инвариант «без RIR
+    // нет RPE»). `adjustSetsForReadiness` урезает подходы С КОНЦА, поэтому
+    // выходной сет k соответствует исходному k.
+    const hadRirByExercise = exercises.map((ex) =>
+      ex.sets.map((s) => typeof s.rir === 'number' && Number.isFinite(s.rir)),
+    );
+    const withTargetSets = exercises.map((ex, exIdx) => ({
       ...ex,
-      targetSets: ex.sets.map((s) => ({ weight: s.weight, reps: s.reps, rir: s.rir as number })),
+      targetSets: ex.sets.map((s, setIdx) => ({
+        weight: s.weight,
+        reps: s.reps,
+        // `rir: null` («не назначали») → базовый RIR 2 для движка, без `as number`.
+        rir: hadRirByExercise[exIdx][setIdx] ? planRirNumber(s.rir) : 2,
+      })),
     }));
-    finalExercises = applyReadinessToDay(withTargetSets, readiness.verdict).map((ex) => ({
-      name: ex.name,
-      muscleGroup: ex.muscleGroup,
-      restSec: ex.restSec,
-      sets: ex.targetSets.map((s) => ({ weight: s.weight, reps: s.reps, rir: s.rir })),
-    }));
+    finalExercises = applyReadinessToDay(withTargetSets, readiness.verdict).map((ex, exIdx) => {
+      const hadRir = hadRirByExercise[exIdx] ?? [];
+      return {
+        name: ex.name,
+        muscleGroup: ex.muscleGroup,
+        restSec: ex.restSec,
+        sets: ex.targetSets.map((s, setIdx) => ({
+          weight: s.weight,
+          reps: s.reps,
+          rir: hadRir[setIdx] ? s.rir : null,
+        })),
+      };
+    });
   }
   return {
     dayIndex,

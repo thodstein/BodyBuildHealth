@@ -108,7 +108,7 @@ export type CycleLength = 5 | 6 | 7 | 8 | 9;
 
 export interface UserSet {
   reps: number | string; // число или 'AMRAP'
-  rir: number; // repetitions in reserve (0-5)
+  rir?: number; // repetitions in reserve (0-5); undefined = «не задано» (потребители читают ?? 2)
   weight?: number; // кг (рабочий вес); для ПЛ может быть не задан → считается из %1RM
   pctOf1RM?: number; // ПЛ-стиль: доля от предельного максимума (0.68 = 68%)
   weightMode?: WeightMode; // как задан вес: кг / % / RPE / velocity

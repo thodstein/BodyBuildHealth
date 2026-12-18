@@ -146,17 +146,32 @@ describe('computeWeeklyProgressionMetrics', () => {
     expect(m.rows[0].e1rmMax).toBe(109.3);
   });
 
-  it('без числового RIR e1RM считается как rir=0: w*(1+reps/30)', () => {
+  it('без числового RIR e1RM считается с дефолтным rir=2 (не как rir=0): w*(1+(reps+2)/30)', () => {
     const program = bbProgram([
       mkWeek(1, [
         mkSession('s1', [
-          mkBlock('b1', 'chest', [{ reps: 8, weight: 100 } as UserSet, { reps: 8, rir: 2, weight: 100 }]),
+          mkBlock('b1', 'chest', [{ reps: 8, weight: 100 } as UserSet]),
+          mkBlock('b2', 'chest', [{ reps: 8, rir: 2, weight: 100 }]),
+          mkBlock('b3', 'chest', [{ reps: 8, rir: 0, weight: 100 }]),
         ]),
       ]),
     ]);
     const m = computeWeeklyProgressionMetrics(program);
-    // 100*(1+(8+2)/30)=133.333… > 100*(1+8/30)=126.667
+    // 100*(1+(8+2)/30)=133.333… → 133.3; отсутствие RIR даёт тот же e1RM, что и rir=2,
+    // и не 126.7 (rir=0 «до отказа»), как считалось раньше.
     expect(m.rows[0].e1rmMax).toBe(133.3);
+
+    // Один сет без RIR: тот же дефолт 2, а не 0.
+    const onlyMissing = bbProgram([
+      mkWeek(1, [mkSession('s1', [mkBlock('b1', 'chest', [{ reps: 8, weight: 100 } as UserSet])])]),
+    ]);
+    expect(computeWeeklyProgressionMetrics(onlyMissing).rows[0].e1rmMax).toBe(133.3);
+
+    // Явный rir=0 по-прежнему честный отказ: 100*(1+8/30)=126.667 → 126.7.
+    const zero = bbProgram([
+      mkWeek(1, [mkSession('s1', [mkBlock('b1', 'chest', [{ reps: 8, rir: 0, weight: 100 }])])]),
+    ]);
+    expect(computeWeeklyProgressionMetrics(zero).rows[0].e1rmMax).toBe(126.7);
   });
 
   it('e1RM (Epley+RIR) сохраняется до/после DUP: 100×10 RIR2 → 140; heavy DUP 5×RIR1 ≈ 140', () => {

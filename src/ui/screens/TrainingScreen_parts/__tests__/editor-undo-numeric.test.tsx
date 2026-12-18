@@ -95,6 +95,15 @@ const repsOfFirst = (p: UserProgram) => p.bb!.weeks[0].sessions[0].blocks[0].set
 const rirOfFirst = (p: UserProgram) => p.bb!.weeks[0].sessions[0].blocks[0].sets[0].rir;
 const weightOfFirst = (p: UserProgram) => p.bb!.weeks[0].sessions[0].blocks[0].sets[0].weight;
 
+/** Кнопка-степпер (▲/▼ или +2.5/−2.5) поля подхода: 0 — верхняя, 1 — нижняя. */
+function stepperButton(label: string, index: 0 | 1): HTMLButtonElement {
+  const input = screen.getByLabelText(label);
+  const field = input.closest('.bb-set-field') as HTMLElement | null;
+  const buttons = Array.from(field?.querySelectorAll<HTMLButtonElement>('.bb-set-steppers button') ?? []);
+  expect(buttons, `нет кнопок-степперов у поля «${label}»`).toHaveLength(2);
+  return buttons[index];
+}
+
 let now = 1_000_000;
 const advanceNow = (ms: number) => {
   now += ms;
@@ -241,5 +250,153 @@ describe('Undo: коалесцинг числовых правок', () => {
     fireEvent.change(title, { target: { value: 'Числ' } });
     expect(readHistory('undo-text-focus').past).toHaveLength(2);
     expect(getProgram().meta.title).toBe('Числ');
+  });
+});
+
+describe('Undo: степперы и no-op (волна 15)', () => {
+  it('3 клика RIR ▲ (<500 мс) дают один шаг undo; Ctrl+Z возвращает исходный RIR', async () => {
+    const program = makeProgram('undo-rir-stepper');
+    setStep(program);
+    const { getProgram } = renderEditor(program);
+
+    const up = stepperButton('RIR подхода 1', 0);
+    expect(up.getAttribute('data-editor-stepper')).toBeTruthy();
+    for (let i = 0; i < 3; i += 1) {
+      advanceNow(50);
+      fireEvent.click(up);
+    }
+    // 3 → 4 → 5 → 5 (третий клик на границе клампа — no-op без нового шага).
+    expect(rirOfFirst(getProgram())).toBe(5);
+    expect(readHistory('undo-rir-stepper').past).toHaveLength(1);
+
+    ctrlZ();
+    await waitFor(() => expect(rirOfFirst(getProgram())).toBe(3));
+  });
+
+  it('live-ввод RIR «4» + клик ▲ с focusout на кнопку-степпер — один шаг undo', async () => {
+    const program = makeProgram('undo-rir-focus-stepper');
+    setStep(program);
+    const { getProgram } = renderEditor(program);
+
+    const rir = screen.getByLabelText('RIR подхода 1') as HTMLInputElement;
+    const up = stepperButton('RIR подхода 1', 0);
+    advanceNow(50);
+    fireEvent.change(rir, { target: { value: '4' } });
+    advanceNow(50);
+    // Браузер переносит фокус с input на кнопку ▲ (relatedTarget внутри степпера).
+    fireEvent.focusOut(rir, { relatedTarget: up });
+    fireEvent.click(up);
+
+    expect(rirOfFirst(getProgram())).toBe(5);
+    expect(readHistory('undo-rir-focus-stepper').past).toHaveLength(1);
+
+    ctrlZ();
+    await waitFor(() => expect(rirOfFirst(getProgram())).toBe(3));
+  });
+
+  it('тач-клик ▲ (pointerdown + focusout с relatedTarget=null) не рвёт серию undo', async () => {
+    const program = makeProgram('undo-rir-touch-stepper');
+    setStep(program);
+    const { getProgram } = renderEditor(program);
+
+    const rir = screen.getByLabelText('RIR подхода 1') as HTMLInputElement;
+    const up = stepperButton('RIR подхода 1', 0);
+    fireEvent.change(rir, { target: { value: '4' } });
+    advanceNow(50);
+    fireEvent.pointerDown(up);
+    fireEvent.focusOut(rir); // relatedTarget = null, как на тач-браузере
+    fireEvent.click(up);
+
+    expect(rirOfFirst(getProgram())).toBe(5);
+    expect(readHistory('undo-rir-touch-stepper').past).toHaveLength(1);
+
+    ctrlZ();
+    await waitFor(() => expect(rirOfFirst(getProgram())).toBe(3));
+  });
+
+  it('клик ▲ при RIR=5 (no-op), затем ▼ — один шаг undo, а не два', async () => {
+    const program = makeProgram('undo-rir-clamp');
+    program.bb!.weeks[0].sessions[0].blocks[0].sets[0].rir = 5;
+    setStep(program);
+    const { getProgram } = renderEditor(program);
+
+    const up = stepperButton('RIR подхода 1', 0);
+    const down = stepperButton('RIR подхода 1', 1);
+    fireEvent.click(up); // 5 → 5: no-op
+    expect(rirOfFirst(getProgram())).toBe(5);
+    expect(readHistory('undo-rir-clamp').past).toHaveLength(0);
+    advanceNow(50);
+    fireEvent.click(down); // 5 → 4
+
+    expect(rirOfFirst(getProgram())).toBe(4);
+    expect(readHistory('undo-rir-clamp').past).toHaveLength(1);
+
+    ctrlZ();
+    await waitFor(() => expect(rirOfFirst(getProgram())).toBe(5));
+  });
+
+  it('blur веса без изменения, затем клик +2.5 — один шаг undo', async () => {
+    const program = makeProgram('undo-weight-blur');
+    setStep(program);
+    const { getProgram } = renderEditor(program);
+
+    const weightInput = screen.getByLabelText('Вес подхода 1 в килограммах') as HTMLInputElement;
+    const plus = stepperButton('Вес подхода 1 в килограммах', 0);
+    fireEvent.blur(weightInput); // commit без изменения — no-op
+    expect(readHistory('undo-weight-blur').past).toHaveLength(0);
+    advanceNow(50);
+    fireEvent.click(plus);
+
+    expect(weightOfFirst(getProgram())).toBe(62.5);
+    expect(readHistory('undo-weight-blur').past).toHaveLength(1);
+
+    ctrlZ();
+    await waitFor(() => expect(weightOfFirst(getProgram())).toBe(60));
+  });
+
+  it('🧮 при weightMode=pct и неизменном весе: меняется только weightMode — правка не отбрасывается как no-op', async () => {
+    const program = makeProgram('undo-weightmode');
+    // chest workMax по умолчанию 100, RIR 3, 8 повторов → 🧮 даёт 87.5 кг;
+    // вес уже 87.5, поэтому единственное реальное изменение — weightMode pct → kg.
+    const set0 = program.bb!.weeks[0].sessions[0].blocks[0].sets[0];
+    set0.weight = 87.5;
+    set0.weightMode = 'pct';
+    set0.pctOf1RM = 0.75;
+    setStep(program);
+    const { getProgram } = renderEditor(program);
+
+    fireEvent.click(screen.getAllByLabelText('calc')[0]);
+
+    const after = getProgram().bb!.weeks[0].sessions[0].blocks[0].sets[0];
+    expect(after.weight).toBe(87.5);
+    expect(after.weightMode).toBe('kg');
+    // Правка только weightMode — отдельный (не скалярный) шаг undo, не потеряна.
+    expect(readHistory('undo-weightmode').past).toHaveLength(1);
+
+    ctrlZ();
+    await waitFor(() => expect(getProgram().bb!.weeks[0].sessions[0].blocks[0].sets[0].weightMode).toBe('pct'));
+    expect(getProgram().bb!.weeks[0].sessions[0].blocks[0].sets[0].weight).toBe(87.5);
+  });
+
+  it('клик RIR ▲, затем клик веса +2.5 — два шага undo (разные поля)', async () => {
+    const program = makeProgram('undo-two-fields');
+    setStep(program);
+    const { getProgram } = renderEditor(program);
+
+    const rirUp = stepperButton('RIR подхода 1', 0);
+    const weightPlus = stepperButton('Вес подхода 1 в килограммах', 0);
+    fireEvent.click(rirUp);
+    advanceNow(50);
+    fireEvent.click(weightPlus);
+
+    expect(rirOfFirst(getProgram())).toBe(4);
+    expect(weightOfFirst(getProgram())).toBe(62.5);
+    expect(readHistory('undo-two-fields').past).toHaveLength(2);
+
+    ctrlZ();
+    await waitFor(() => expect(weightOfFirst(getProgram())).toBe(60));
+    expect(rirOfFirst(getProgram())).toBe(4);
+    ctrlZ();
+    await waitFor(() => expect(rirOfFirst(getProgram())).toBe(3));
   });
 });

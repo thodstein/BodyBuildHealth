@@ -408,6 +408,54 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
   },
 ];
 
+export type QuickTemplateDir = QuickTemplate['dir'];
+export type QuickTemplateDirFilter = 'all' | QuickTemplateDir;
+
+/** Направления быстрых шаблонов для чипов-фильтров (порядок = порядок в UI). */
+export const QUICK_TEMPLATE_DIRS: ReadonlyArray<{ id: QuickTemplateDirFilter; label: string }> = [
+  { id: 'all', label: 'Все' },
+  { id: 'bb', label: 'ББ' },
+  { id: 'pl', label: 'ПЛ' },
+  { id: 'hybrid', label: 'Гибрид' },
+  { id: 'arm', label: 'ARM' },
+];
+
+/** Рекомендация шаблона под профиль — прежняя формула isRecommended 1-в-1. */
+export function isQuickTemplateRecommended(
+  tpl: QuickTemplate,
+  prof: { daysPerWeek?: number; level?: string },
+): boolean {
+  if (!prof) return false;
+  return tpl.days === prof.daysPerWeek && tpl.level === prof.level;
+}
+
+export interface QuickTemplateFilterOptions {
+  /** Направление (`all`/пусто = все). */
+  dir?: string;
+  /** Поиск (case-insensitive) по title/desc/note. */
+  query?: string;
+  /** Оставить только рекомендованные под профиль. */
+  onlyRecommended?: boolean;
+  prof?: { daysPerWeek?: number; level?: string };
+}
+
+/** Фильтр быстрых шаблонов без сортировки: порядок QUICK_TEMPLATES сохраняется. */
+export function filterQuickTemplates(list: QuickTemplate[], opts: QuickTemplateFilterOptions = {}): QuickTemplate[] {
+  const dir = (opts.dir ?? '').trim();
+  const dirFilter = dir === 'all' ? '' : dir;
+  const query = (opts.query ?? '').trim().toLowerCase();
+  const prof = opts.prof ?? {};
+  return list.filter((tpl) => {
+    if (dirFilter && tpl.dir !== dirFilter) return false;
+    if (opts.onlyRecommended && !isQuickTemplateRecommended(tpl, prof)) return false;
+    if (query) {
+      const haystack = (tpl.title + ' ' + tpl.desc + ' ' + (tpl.note ?? '')).toLowerCase();
+      if (!haystack.includes(query)) return false;
+    }
+    return true;
+  });
+}
+
 export const QuickTemplatesGrid: React.FC<{
   onApply: (tpl: QuickTemplate) => void;
 }> = ({ onApply }) => (

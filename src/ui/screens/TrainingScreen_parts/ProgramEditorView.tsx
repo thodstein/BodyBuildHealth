@@ -474,15 +474,25 @@ function collectScalarLeafChanges(a: unknown, b: unknown, prefix: string, out: s
   return true;
 }
 
+/** Sentinel `singleScalarEditKey`: состояния семантически равны (no-op, не структурная правка). */
+const NOOP_SCALAR_EDIT_KEY = '';
+
 /**
  * Если два состояния программы отличаются только скалярными полями (набор
  * текста/чисел в одном поле или связанных полях вроде %1RM + пересчитанный вес) —
- * возвращает ключ для коалесцирования undo-снапшотов. `undefined` — изменений нет
- * или они структурные (добавление/удаление сета/блока/недели, смена длины массива).
+ * возвращает ключ для коалесцирования undo-снапшотов. `NOOP_SCALAR_EDIT_KEY` —
+ * изменений нет (например, клик степпера на границе клампа или blur без правки),
+ * `undefined` — правка структурная (добавление/удаление сета/блока/недели, смена длины массива)
+ * либо изменились только игнорируемые `weightMode`-поля (🧮/VBT→кг): такую правку
+ * нельзя отбрасывать как no-op — модель обязана обновиться.
  */
 function singleScalarEditKey(a: unknown, b: unknown): string | undefined {
   const paths: string[] = [];
-  if (!collectScalarLeafChanges(a, b, '', paths) || paths.length === 0) return undefined;
+  if (!collectScalarLeafChanges(a, b, '', paths)) return undefined;
+  // Пути пусты, когда скалярных листьев нет вообще: это либо настоящий no-op
+  // (степпер на границе клампа, blur без правки), либо правка только `weightMode`.
+  // Глубокое равенство (та же семантика, что у JSON.stringify) отличает одно от другого.
+  if (paths.length === 0) return programsEqual(a, b) ? NOOP_SCALAR_EDIT_KEY : undefined;
   return paths.length === 1 ? paths[0] : paths.sort().join('|');
 }
 
@@ -1349,6 +1359,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   // вес/повторы/RIR/%1RM/отдых) коалесцируется: один снапшот «до серии» на 500 мс,
   // а не полный JSON программы на каждое изменение.
   const lastEditKindRef = useRef<{ key: string; at: number } | null>(null);
+  // Идёт нажатие на кнопку-степпер подхода (▲/▼/+2.5/−2.5): на тач-браузерах
+  // focusout с relatedTarget=null не должен рвать числовую серию undo.
+  const stepperPressRef = useRef(false);
   // P4: Undo/Redo — snapshot перед каждым onChange, чтобы Ctrl+Z работал из редактора
   // Undo/redo — это ЗАМЕНА состояния, а не правка: идти через onChange нельзя,
   // иначе onChange пушит снапшот отменяемого состояния обратно в историю и
@@ -1364,6 +1377,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       let scalarPath: string | null = null;
       if (cur.meta.id === p.meta.id) {
         const result = singleScalarEditKey(cur, p);
+        // No-op (значение не изменилось): не пушим снапшот, не зовём onChange и НЕ
+        // трогаем lastEditKindRef — иначе клик степпера на границе клампа или blur
+        // без изменения рвали бы серию коалесцирования undo.
+        if (result === NOOP_SCALAR_EDIT_KEY) return;
         if (typeof result === 'string') scalarPath = result;
       }
       const last = lastEditKindRef.current;
@@ -1988,7 +2005,11 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     baselineParsedRef.current = nextBase;
     rememberSavedBaseline(nextBase, nextBaseJson);
     programRef.current = nextProgram;
-    onChangeWithUndo(nextProgram);
+    // Удаление ревизии — отдельный (не скалярный) шаг undo: programRef.current уже
+    // указывает на nextProgram, поэтому diff в onChangeWithUndo был бы no-op.
+    lastEditKindRef.current = null;
+    pushSnapshot(nextProgram);
+    onChange(nextProgram);
     setSaveTick((value) => value + 1);
   };
 
@@ -2027,19 +2048,51 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [program.meta.id]);
   // Сброс коалесцирования undo при уходе фокуса и Ctrl+Z.
+  // Исключение — фокус уходит на кнопку-степпер подхода (.bb-set-steppers /
+  // [data-editor-stepper]): клик ▲/▼/+2.5/−2.5 продолжает числовую серию, а не рвёт её.
+  // На тач-браузерах relatedTarget у focusout = null, поэтому дополнительно запоминаем
+  // pointer/mouse/touch-нажатие на степпере (capture на window).
   useEffect(() => {
     const resetCoalesce = () => {
       lastEditKindRef.current = null;
+    };
+    const isStepperTarget = (target: EventTarget | null): boolean => {
+      const el = target instanceof Element ? target : null;
+      return !!el?.closest?.('.bb-set-steppers, [data-editor-stepper]');
+    };
+    const onFocusOut = (e: FocusEvent) => {
+      if (isStepperTarget(e.relatedTarget)) return;
+      if (stepperPressRef.current) {
+        // Нажатие на степпер уже началось (тач: relatedTarget=null) — не рвём серию;
+        // флаг одноразовый: следующий focusout вне степпера сбросит серию как обычно.
+        stepperPressRef.current = false;
+        return;
+      }
+      resetCoalesce();
+    };
+    const onPressCapture = (e: Event) => {
+      stepperPressRef.current = isStepperTarget(e.target);
+    };
+    const onClickCapture = (e: Event) => {
+      if (isStepperTarget(e.target)) stepperPressRef.current = false;
     };
     const onKeyCapture = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && (keyMatches(e, 'KeyZ', 'z', 'я') || keyMatches(e, 'KeyY', 'y', 'н'))) {
         resetCoalesce();
       }
     };
-    window.addEventListener('focusout', resetCoalesce, true);
+    window.addEventListener('focusout', onFocusOut, true);
+    window.addEventListener('pointerdown', onPressCapture, true);
+    window.addEventListener('mousedown', onPressCapture, true);
+    window.addEventListener('touchstart', onPressCapture, true);
+    window.addEventListener('click', onClickCapture, true);
     window.addEventListener('keydown', onKeyCapture, true);
     return () => {
-      window.removeEventListener('focusout', resetCoalesce, true);
+      window.removeEventListener('focusout', onFocusOut, true);
+      window.removeEventListener('pointerdown', onPressCapture, true);
+      window.removeEventListener('mousedown', onPressCapture, true);
+      window.removeEventListener('touchstart', onPressCapture, true);
+      window.removeEventListener('click', onClickCapture, true);
       window.removeEventListener('keydown', onKeyCapture, true);
     };
   }, []);

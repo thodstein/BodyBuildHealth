@@ -581,6 +581,14 @@
 
 ## 14. Что осталось (бэклог)
 
+- **Закрыто волной 15 (2026-12-19):** `UserSet.rir?: number` + RIR-гигиена (миграция удаляет битый `rir`,
+  PL custom-валидация `RIR_RANGE`/`DAY_CAP_EXCEEDED`, e1RM без RIR = дефолт 2, `widget-sync` сохраняет `rir: null`
+  после чек-ина); undo-коалесцинг степперов/чисел (no-op sentinel через deep-equality, `focusout`/pointer-флаг
+  степперов, `DecimalInput` не пишет 0 при `value == null`, `removeRev` без потери шага); BBEditor — автоскролл
+  к раскрытой неделе (не на маунте), `copySessionIntoWeek`/«Объём» закрывают `showAllWeeks`; PLEditor — слабые
+  точки в выбранную неделю/день, быстрое добавление по группам/поиску, клонирование и ↑/↓ упражнений/дней,
+  лимит 10, 44px; хаб — поиск/чипы направлений/«★ Рекомендованные»/сброс для 23 быстрых шаблонов, 44px;
+  quality PL LMS `ПР→quads` и MRV-over по среднему рабочих недель.
 - **Закрыто волной 14 (2026-12-19):** единый каталог `EXERCISE_CATALOG_FULL` в лаборатории (Шаги 1–4/Shared/Pro/
   калькулятор), быстром добавлении и `canReplace` (TA/SS-упражнения больше не теряются в других вкладках);
   цель визарда для PL/Hybrid/ARM показывает RU-подпись (не «—»/сырой id); тост редактора fixed + `role=status`;
@@ -826,6 +834,57 @@
   наши правки (плюс Prettier-форматирование целиком). Внимание: `src/styles.css` в рабочем дереве содержит и чужие
   незакоммиченные хунки (`.pf-range-hit`, форматирование PROFILE REMINDERS) — не индексировать/не коммитить
   чужое; наша правка — только `.editor-week-toggle`.
+
+### Волна 15 (2026-12-19): RIR-контракт, undo-степперы, PLEditor UX, фильтр шаблонов, PL quality
+
+- **`UserSet.rir?: number`** (`user-program.types.ts`): `undefined` = «не задано» (потребители читают `?? 2`).
+  `annual-training/block-builders.engine.ts` — 4 call-site переведены на `typeof src.rir === 'number' &&
+  Number.isFinite(src.rir) ? src.rir : 2` (без `as number`).
+- **RIR-гигиена:** `program-store.ts` `migrateSets` удаляет битый `rir` (строка/NaN/Infinity/null/вне 0..5;
+  валидные 0..5 и отсутствие сохраняет), `pushSetValueIssues` даёт `RIR_RANGE` на нечисловой `rir`, PL
+  custom-сеты `validateProgram` теперь проходят `pushSetValueIssues` + проверку `DAY_CAP_EXCEEDED` (>10 упражнений
+  в дне, как в BB/ARM/COMBAT/hybrid); `null` трактуется как «не задано» (validate пропускает, normalize удаляет);
+  `manual-progression.engine.ts` diff печатает `RIR—` вместо `RIRundefined`; `manual-autoreg.engine.ts` без
+  `as number`; `manual-import.ts` комментарий; `widget-sync.ts` сохраняет `rir: null` после чек-ина для
+  неназначенных сетов (назначенный сдвигается как раньше; `planLabelForDate` `null`→2); `manual-weekly-metrics.ts`
+  e1RM без RIR считается с дефолтом 2 (раньше 0 — завышало «до отказа»).
+- **Undo-коалесцинг (`ProgramEditorView.tsx`, `ProgramEditorComponents.tsx`):** `singleScalarEditKey` при пустом
+  списке путей проверяет реальное равенство (`programsEqual`): no-op → sentinel `''` (не пушит, не рвёт
+  `lastEditKindRef`), а `weightMode`-only правка (🧮/`VBT→кг` при том же весе) доходит до модели; `focusout`-сброс
+  не срабатывает при `relatedTarget` внутри `.bb-set-steppers`/`[data-editor-stepper]` и по pointer/touch-флагу
+  нажатия степпера; `data-editor-stepper` на ▲/▼ повторов/RIR/веса; `DecimalInput.commit` не зовёт `onChange`
+  при неизменном значении и при `value == null` не пишет `0` на пустом/отрицательном blur; `removeRev` —
+  явный `pushSnapshot + onChange` (один шаг undo, Ctrl+Z возвращает ревизию).
+- **BBEditor:** `copySessionIntoWeek` и «📊 Объём» снимают `showAllWeeks` (целевая неделя реально раскрывается);
+  автоскролл `scrollIntoView({ block: 'nearest' })` к карточке раскрытой недели только после смены
+  `expandedWeekIdx`/`showAllWeeks` (не на маунте; пропуск при `showAllWeeks`, keyboard-reorder focus).
+- **PLEditor:** «🎯 Слабые точки ПЛ-движений» добавляют ассистентов в `expandedWeek ?? 0` и выбранный день (не
+  жёстко `weeks[0].days[0]`; дедуп по имени, лимит 10, честные сообщения); «⚡ Быстрое добавление упражнений»
+  (чипы `GROUP_RU`, поиск по всему каталогу, порция 48 + «Показать ещё», `lift` через `detectLift`, `muscle` из
+  группы); клонирование упражнения; ↑/↓ перестановка упражнений и дней (дни через `updateWeek` с пересборкой
+  schedule), `updateDay` пересобирает schedule только при смене `dayOfWeek`; `addExercise` упирается в лимит 10
+  (disabled-кнопка + подсказка); удаление упражнения 44×44.
+- **Хаб быстрых шаблонов:** `ProgramQuickTemplates.tsx` экспортирует `QUICK_TEMPLATE_DIRS`,
+  `isQuickTemplateRecommended` (формула days+level прежняя), `filterQuickTemplates` (dir/query/onlyRecommended,
+  порядок сохраняется); `ProgramManagerPanel.tsx` — поиск «🔍 Поиск шаблона…», чипы направлений (`aria-pressed`),
+  «★ Рекомендованные», счётчик «Найдено: N из 23», пустое состояние «Ничего не найдено» + «Сбросить фильтр» в
+  обеих ветках `.manual-quick`; дефолт (4 плитки + «Ещё 19» в пустом хабе; свёрнутый список с фильтрами) сохранён;
+  кнопки «Ещё N»/«Показать»/«Скрыть» — 44px.
+- **Quality PL LMS (`manual-quality.engine.ts`, `manual-volume.engine.ts`):** `LMS_GROUP_TO_MUSCLE`/
+  `lmsGroupToMuscleKey` экспортированы из volume и используются в quality (`ПР/ноги → quads`, как в hybrid-объёме);
+  для pure PL LMS MRV-over считается по неокруглённому среднему рабочих недель без делодов/пустых (пик остаётся
+  в `peakSets`/`high`, issue формулируется «средний объём … выше MRV»), BB/hybrid — прежний peak-over.
+- **Тесты:** новые `manual-wave15-quality-rir.test.ts` (PL LMS/hybrid `quads`, `over` по среднему на синтетическом
+  цикле, делод/пустые недели, RIR-миграция/валидация, PL `DAY_CAP_EXCEEDED`, widget чек-ин `rir: null`),
+  `manual-wave15-pl-editor.test.tsx` (автоскролл недель/маунт, слабые точки, быстрое добавление, клон, ↑/↓,
+  лимит 10, DecimalInput workMax), `manual-hub-quick-filters.test.tsx` (16+); расширены `editor-undo-numeric`
+  (+6: степперы/фокус/границы/weightMode/DecimalInput), `editor-revision-delete` (undo удаления ревизии),
+  `manual-weekly-metrics` (e1RM без RIR = 2).
+- **Проверки:** целевой vitest 71 файл / 914 тестов — `Test Files 71 passed (71)`, `Tests 914 passed (914)`,
+  `VITEST_EXIT=0`; полный `npm run type-check` — exit 0, 0 ошибок; `verify:apk-design` — OK; `prettier --check`
+  по 20 файлам — `All matched files use Prettier code style!`; `git diff --check` — exit 0. Внимание:
+  `src/ui/native/widget-sync.ts` в рабочем дереве содержит и чужие WIP-хунки — наша правка только `targetSets`/
+  `planLabelForDate` RIR.
 
 ## 16. Как проверять
 

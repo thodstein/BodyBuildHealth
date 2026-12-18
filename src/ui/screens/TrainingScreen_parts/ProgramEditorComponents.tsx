@@ -1267,6 +1267,9 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
     const next = copySessionToWeek(current.weeks, fromWi, si, toWi);
     if (next === current.weeks) return;
     setWeeks(next);
+    // Целевая неделя должна раскрыться: режим «все недели развёрнуты» снимаем,
+    // иначе карточка остаётся в showAllWeeks и автоскролл к копии не срабатывает.
+    setShowAllWeeks(false);
     setExpandedWeekIdx(toWi);
   };
   // F2.3: swap two weeks (drag-and-drop lite — кнопка переставляет соседние недели)
@@ -1320,6 +1323,24 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
   // Touch-фолбэк: long-press на ручке «☰» перетаскивает неделю (desktop — HTML5 DnD выше).
   const weekCardRefs = React.useRef<(HTMLDivElement | null)[]>([]);
   const weekTouch = useTouchReorder(weekCardRefs, moveWeek);
+  // Автоскролл к раскрытой неделе: после клика по табу/«перейти к» карточка может
+  // быть за пределами вьюпорта. В режиме «все недели» (showAllWeeks) не скроллим,
+  // и при клавиатурной перестановке (фокус на ручке ☰ / ожидает возврата) не мешаем.
+  // На монтировании не скроллим вовсе: ProgramEditorView сам прокручивает наверх при
+  // открытии шага, а прежние значения ref'а отличают маунт (и StrictMode-двойной запуск)
+  // от реальной смены недели/режима.
+  const weekScrollPrevRef = React.useRef<{ expanded: number; all: boolean } | null>(null);
+  React.useEffect(() => {
+    const prev = weekScrollPrevRef.current;
+    weekScrollPrevRef.current = { expanded: expandedWeekIdx, all: showAllWeeks };
+    if (!prev) return;
+    if (prev.expanded === expandedWeekIdx && prev.all === showAllWeeks) return;
+    if (showAllWeeks || expandedWeekIdx < 0) return;
+    if (weekFocusIdxRef.current != null) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active !== document.body && active.closest?.('[data-week-drag-index]')) return;
+    weekCardRefs.current[expandedWeekIdx]?.scrollIntoView?.({ block: 'nearest' });
+  }, [expandedWeekIdx, showAllWeeks]);
 
   // Стабильные колбэки и weekTargets для мемоизированного SessionList: новые ссылки
   // на каждый рендер BBEditor сводили бы memo на нет.
@@ -2316,6 +2337,7 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
                   marginLeft: 'auto',
                 }}
                 onClick={() => {
+                  setShowAllWeeks(false);
                   setExpandedWeekIdx(wi);
                   setVolWeekIdx(volWeekIdx === wi ? null : wi);
                 }}
@@ -5438,21 +5460,31 @@ const DecimalInput: React.FC<{
   }, [value]);
   const commit = () => {
     const t = draft.trim().replace(',', '.');
-    if (t === '' || t === '.' || t === '-') {
-      const fallback = value ?? 0;
-      onChange(fallback);
-      setDraft(value != null ? String(fallback) : '');
+    const hasValue = value != null;
+    if (t === '' || t === '.' || t === '-' || t === '-.') {
+      // Пусто/недописано: с заданным value — вернуть прежнее значение (no-op без
+      // onChange, чтобы blur не рвал undo-коалесцинг); без value (workMax нового
+      // custom PL) — оставить поле пустым, не выдумывая 0.
+      setDraft(hasValue ? String(value) : '');
       return;
     }
     const n = Number(t);
     if (!Number.isFinite(n)) {
-      setDraft(value != null ? String(value) : '');
+      setDraft(hasValue ? String(value) : '');
+      return;
+    }
+    // Без заданного значения отрицательный ввод (-5) не превращаем в 0: пустое
+    // поле workMax не должно становиться 0 от простого blur/фокуса.
+    if (!hasValue && (n < 0 || t.startsWith('-'))) {
+      setDraft('');
       return;
     }
     // Вес/рабочие максимумы не бывают отрицательными: ручной ввод «-5» в number-поле
     // (минус не проходит посимвольную маску) не должен сохранять отрицательный вес.
     const clamped = Math.max(0, n);
-    onChange(clamped);
+    // Blur без фактического изменения (или «-5» → 0 при уже нулевом весе) — no-op:
+    // onChange(new object) ломал бы коалесцирование undo у родителя.
+    if (!hasValue || clamped !== value) onChange(clamped);
     setDraft(String(clamped));
   };
   return (
@@ -5849,6 +5881,7 @@ const SetEditor: React.FC<{
               <div className="bb-set-steppers" style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                 <button
                   type="button"
+                  data-editor-stepper="reps-up"
                   onClick={() => {
                     clearRepsDraft(i);
                     const cur = typeof s.reps === 'number' ? s.reps : 10;
@@ -5871,6 +5904,7 @@ const SetEditor: React.FC<{
                 </button>
                 <button
                   type="button"
+                  data-editor-stepper="reps-down"
                   onClick={() => {
                     clearRepsDraft(i);
                     const cur = typeof s.reps === 'number' ? s.reps : 10;
@@ -5914,6 +5948,7 @@ const SetEditor: React.FC<{
               <div className="bb-set-steppers" style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                 <button
                   type="button"
+                  data-editor-stepper="rir-up"
                   onClick={() => upd(i, { rir: Math.min(5, (s.rir ?? 2) + 1) })}
                   style={{
                     width: 16,
@@ -5932,6 +5967,7 @@ const SetEditor: React.FC<{
                 </button>
                 <button
                   type="button"
+                  data-editor-stepper="rir-down"
                   onClick={() => upd(i, { rir: Math.max(0, (s.rir ?? 2) - 1) })}
                   style={{
                     width: 16,
@@ -6038,6 +6074,7 @@ const SetEditor: React.FC<{
               >
                 <button
                   type="button"
+                  data-editor-stepper="weight-up"
                   onClick={() => upd(i, { weight: Math.round(((s.weight ?? 0) + 2.5) / 2.5) * 2.5 })}
                   style={{
                     width: 16,
@@ -6056,6 +6093,7 @@ const SetEditor: React.FC<{
                 </button>
                 <button
                   type="button"
+                  data-editor-stepper="weight-down"
                   onClick={() => upd(i, { weight: Math.max(0, Math.round(((s.weight ?? 0) - 2.5) / 2.5) * 2.5) })}
                   style={{
                     width: 16,
@@ -6622,6 +6660,13 @@ const ArmEditor: React.FC<{ body: ArmProgramBody; onChange: (b: ArmProgramBody) 
   />
 );
 
+/** Подпись дня ПЛ: «День N · Имя» (или просто «День N», если имя пустое/совпадает). */
+function plDayLabel(day: Pick<PLDay, 'name'> | undefined, index: number): string {
+  const fallback = `День ${index + 1}`;
+  const name = (day?.name ?? '').trim();
+  return !name || name === fallback ? fallback : `${fallback} · ${name}`;
+}
+
 const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => void }> = ({ body, onChange }) => {
   const { confirm } = useConfirmDialog();
   const bodyRef = React.useRef(body);
@@ -6670,6 +6715,38 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
 
   // ── Custom PL: fully editable weeks/days/exercises ──
   const [expandedWeek, setExpandedWeek] = useState<number | null>(null);
+  // День-цель для «Слабых точек» и «Быстрого добавления» (неделя = expandedWeek ?? 0;
+  // индекс клампится по числу дней выбранной недели — недели могут быть разной ширины).
+  const [plTargetDayIdx, setPlTargetDayIdx] = useState(0);
+  // Быстрое добавление упражнений в ПЛ-день (как в ББ-редакторе): чип группы / поиск,
+  // порция QUICK_ADD_PAGE + «Показать ещё».
+  const [plQuickGroup, setPlQuickGroup] = useState<string | null>(null);
+  const [plQuickSearch, setPlQuickSearch] = useState('');
+  const [plQuickLimit, setPlQuickLimit] = useState(QUICK_ADD_PAGE);
+  const [quickNotice, setQuickNotice] = useState<string | null>(null);
+  const [weakNotice, setWeakNotice] = useState<string | null>(null);
+  const plQuickSearching = plQuickSearch.trim().length > 0;
+  const plQuickBase = useMemo<QuickAddExercise[]>(() => {
+    // Без выбранной группы поиск идёт по всему каталогу («Общее»).
+    const key = plQuickGroup ?? (plQuickSearching ? 'full' : null);
+    if (!key) return [];
+    try {
+      return quickAddExercisesForGroup(key, loadTrainingProfile());
+    } catch {
+      return [];
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plQuickGroup, plQuickSearching]);
+  const plQuickExercises = useMemo<QuickAddExercise[]>(() => {
+    const q = plQuickSearch.toLowerCase().trim();
+    return q ? plQuickBase.filter((e) => e.name.toLowerCase().includes(q)) : plQuickBase;
+  }, [plQuickBase, plQuickSearch]);
+  const plQuickVisible = plQuickExercises.slice(0, plQuickLimit);
+  // Смена раскрытой недели — прежние уведомления о добавлении уже не про неё.
+  React.useEffect(() => {
+    setQuickNotice(null);
+    setWeakNotice(null);
+  }, [expandedWeek]);
 
   const addWeek = () => {
     const current = bodyRef.current;
@@ -6773,7 +6850,9 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
     );
     set({
       customWeeks: weeks,
-      schedule: buildPlSchedule(weeks),
+      // buildPlSchedule зависит только от состава дней и dayOfWeek (не от имени и
+      // упражнений): пересобираем расписание только когда патч меняет день недели.
+      ...('dayOfWeek' in patch ? { schedule: buildPlSchedule(weeks) } : {}),
     });
   };
   const addDay = (wi: number) => {
@@ -6844,6 +6923,12 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
     set({ customWeeks: weeks });
   };
   const addExercise = (wi: number, di: number) => {
+    const day = bodyRef.current.customWeeks?.[wi]?.days?.[di];
+    if (!day) return;
+    if ((day.exercises?.length ?? 0) >= MAX_BLOCKS_PER_DAY) {
+      setQuickNotice(`⚠ Лимит ${MAX_BLOCKS_PER_DAY} упражнений в дне — удалите лишнее`);
+      return;
+    }
     const weeks = (bodyRef.current.customWeeks ?? []).map((w, i) =>
       i === wi
         ? {
@@ -6888,6 +6973,124 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
         : w,
     );
     set({ customWeeks: weeks });
+  };
+  /** Клонировать упражнение: копия (сеты — новые объекты) сразу после оригинала; лимит 10/день. */
+  const cloneExercise = (wi: number, di: number, ei: number) => {
+    const current = bodyRef.current;
+    const day = current.customWeeks?.[wi]?.days?.[di];
+    const src = day?.exercises?.[ei];
+    if (!day || !src) return;
+    if (day.exercises.length >= MAX_BLOCKS_PER_DAY) return;
+    const copy: PLExercise = { ...src, sets: (src.sets ?? []).map((s) => ({ ...s })) };
+    const weeks = (current.customWeeks ?? []).map((w, i) =>
+      i === wi
+        ? {
+            ...w,
+            days: w.days.map((d, j) =>
+              j === di ? { ...d, exercises: [...d.exercises.slice(0, ei + 1), copy, ...d.exercises.slice(ei + 1)] } : d,
+            ),
+          }
+        : w,
+    );
+    set({ customWeeks: weeks });
+  };
+  /** Перестановка упражнения в дне на ±1 (↑/↓); расписание не меняется. */
+  const moveExercise = (wi: number, di: number, ei: number, delta: -1 | 1) => {
+    const current = bodyRef.current;
+    const day = current.customWeeks?.[wi]?.days?.[di];
+    if (!day) return;
+    const to = ei + delta;
+    if (to < 0 || to >= day.exercises.length) return;
+    const weeks = (current.customWeeks ?? []).map((w, i) =>
+      i === wi
+        ? {
+            ...w,
+            days: w.days.map((d, j) => {
+              if (j !== di) return d;
+              const exercises = [...d.exercises];
+              const [moved] = exercises.splice(ei, 1);
+              exercises.splice(to, 0, moved);
+              return { ...d, exercises };
+            }),
+          }
+        : w,
+    );
+    set({ customWeeks: weeks });
+  };
+  /** Перестановка дня в неделе на ±1 (↑/↓); updateWeek пересобирает плоское расписание. */
+  const moveDay = (wi: number, di: number, delta: -1 | 1) => {
+    const week = bodyRef.current.customWeeks?.[wi];
+    if (!week) return;
+    const to = di + delta;
+    if (to < 0 || to >= week.days.length) return;
+    const days = [...week.days];
+    const [moved] = days.splice(di, 1);
+    days.splice(to, 0, moved);
+    updateWeek(wi, { days });
+  };
+  /** Добавить упражнения диагностики слабой точки в выбранный день недели (expandedWeek ?? 0). */
+  const addWeakPointAssistance = (names: string[], intensityPct: number, muscle: string) => {
+    const current = bodyRef.current;
+    const allWeeks = current.customWeeks ?? [];
+    const wi = expandedWeek != null && expandedWeek >= 0 && expandedWeek < allWeeks.length ? expandedWeek : 0;
+    const week = allWeeks[wi];
+    if (!week || (week.days?.length ?? 0) === 0) {
+      setWeakNotice('⚠ Сначала добавьте неделю и тренировочный день — добавлять некуда');
+      return;
+    }
+    const di = Math.min(plTargetDayIdx, week.days.length - 1);
+    const day = week.days[di];
+    const existing = new Set((day.exercises ?? []).map((e) => (e.name ?? '').trim().toLowerCase()));
+    const unique = names.filter((n) => {
+      const key = n.trim().toLowerCase();
+      if (!key || existing.has(key)) return false;
+      existing.add(key);
+      return true;
+    });
+    if (unique.length === 0) {
+      setWeakNotice(`ℹ В дне «${plDayLabel(day, di)}» эти упражнения уже есть`);
+      return;
+    }
+    const room = Math.max(0, MAX_BLOCKS_PER_DAY - (day.exercises?.length ?? 0));
+    if (room === 0) {
+      setWeakNotice(`⚠ Лимит ${MAX_BLOCKS_PER_DAY} упражнений в дне — удалите лишнее`);
+      return;
+    }
+    const toAdd = unique.slice(0, room);
+    const newExercises: PLExercise[] = toAdd.map((name) => ({
+      name,
+      lift: 'accessory' as const,
+      muscle,
+      sets: [{ pct: intensityPct, reps: 6, sets: 3, rir: 2 }],
+    }));
+    updateDay(wi, di, { exercises: [...(day.exercises ?? []), ...newExercises] });
+    setWeakNotice(`✅ Добавлено в «${plDayLabel(day, di)}» (нед. ${week.week}): ${toAdd.join(', ')}`);
+  };
+  /** Быстрое добавление упражнения из каталога в выбранный день раскрытой недели. */
+  const addPlQuickExercise = (ex: QuickAddExercise) => {
+    const current = bodyRef.current;
+    const allWeeks = current.customWeeks ?? [];
+    const wi = expandedWeek != null && expandedWeek >= 0 && expandedWeek < allWeeks.length ? expandedWeek : 0;
+    const week = allWeeks[wi];
+    if (!week || (week.days?.length ?? 0) === 0) {
+      setQuickNotice('⚠ В неделе нет тренировочного дня — сначала добавьте день');
+      return;
+    }
+    const di = Math.min(plTargetDayIdx, week.days.length - 1);
+    const day = week.days[di];
+    if ((day.exercises?.length ?? 0) >= MAX_BLOCKS_PER_DAY) {
+      setQuickNotice(`⚠ Лимит ${MAX_BLOCKS_PER_DAY} упражнений в дне — удалите лишнее`);
+      return;
+    }
+    const newExercise: PLExercise = {
+      name: ex.name,
+      // Дисциплина — по каноническому detectLift (как ExerciseLabPicker), не угадываем.
+      lift: plLiftForCatalogExercise({ name: ex.name, group: ex.group ?? '' }),
+      muscle: ex.group ?? '',
+      sets: [{ pct: 0.7, reps: 5, sets: 3, rir: 2 }],
+    };
+    updateDay(wi, di, { exercises: [...(day.exercises ?? []), newExercise] });
+    setQuickNotice(`✅ «${ex.name}» → «${plDayLabel(day, di)}» (нед. ${week.week})`);
   };
 
   // ── Immutable cycle: current overlay-only behavior ──
@@ -7032,6 +7235,11 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
   // ── Custom PL: full editable structure ──
   const weeks = body.customWeeks ?? [];
   const firstWeekFull = (weeks[0]?.days.length ?? 0) >= MAX_SESSIONS_PER_WEEK;
+  // Цель «Слабых точек»: выбранная раскрытая неделя (или первая), выбранный день (или первый).
+  const weakWeekIdx = expandedWeek != null && expandedWeek >= 0 && expandedWeek < weeks.length ? expandedWeek : 0;
+  const weakWeek = weeks[weakWeekIdx];
+  const weakDays = weakWeek?.days ?? [];
+  const weakDayIdx = weakDays.length > 0 ? Math.min(plTargetDayIdx, weakDays.length - 1) : 0;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ ...panelStyle('#a78bfa'), padding: 10 }}>
@@ -7223,9 +7431,53 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
 
       {/* Слабые точки ПЛ — диагностика по движениям */}
       <div style={{ ...CARD, padding: 10, borderLeft: '2px solid #ef4444' }}>
-        <div style={{ fontSize: 12, fontWeight: 800, color: '#ef4444', marginBottom: 6 }}>
-          🎯 Слабые точки ПЛ-движений
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#ef4444' }}>🎯 Слабые точки ПЛ-движений</div>
+          <span style={{ fontSize: 10, color: DIM }}>{weakWeek ? `→ Неделя ${weakWeek.week}` : '→ нет недель'}</span>
         </div>
+        {weakWeek && weakDays.length > 0 ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
+            <span style={{ fontSize: 10, color: DIM_STRONG, fontWeight: 700 }}>День:</span>
+            {weakDays.map((day, di) => {
+              const active = weakDayIdx === di;
+              return (
+                <button
+                  key={di}
+                  type="button"
+                  aria-pressed={active}
+                  aria-label={`День для слабых точек: ${plDayLabel(day, di)}`}
+                  onClick={() => {
+                    setPlTargetDayIdx(di);
+                    setWeakNotice(null);
+                  }}
+                  style={{
+                    padding: '6px 10px',
+                    borderRadius: 8,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    minHeight: 44,
+                    minWidth: 44,
+                    background: active ? 'rgba(239,68,68,0.16)' : 'rgba(255,255,255,0.04)',
+                    border: active ? '1px solid rgba(239,68,68,0.45)' : '1px solid rgba(255,255,255,0.08)',
+                    color: active ? '#fca5a5' : DIM_STRONG,
+                  }}
+                >
+                  {plDayLabel(day, di)}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div style={{ fontSize: 10, color: DIM_STRONG, marginBottom: 6 }}>
+            Добавьте неделю и тренировочный день — упражнения слабых точек добавляются в выбранный день.
+          </div>
+        )}
+        {weakNotice && (
+          <div role="status" aria-live="polite" style={{ fontSize: 10, color: '#fcd34d', marginBottom: 6 }}>
+            {weakNotice}
+          </div>
+        )}
         {(['bench', 'squat', 'deadlift', 'ohp', 'row', 'pulldown', 'incline_press'] as Lift[]).map((lift) => {
           const liftLabel: Record<string, string> = {
             bench: 'Жим лёжа',
@@ -7250,26 +7502,17 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                     <button
                       key={wp}
                       onClick={() => {
-                        if (!weeks[0]?.days[0]) return;
-                        const d0 = weeks[0].days[0];
-                        const newExercises = diag.assistance.slice(0, 2).map((name) => ({
-                          name,
-                          lift: 'accessory' as const,
-                          muscle:
-                            lift === 'bench' || lift === 'incline_press'
-                              ? 'chest'
-                              : lift === 'squat'
-                                ? 'legs'
-                                : lift === 'deadlift'
-                                  ? 'back'
-                                  : lift === 'ohp'
-                                    ? 'shoulders'
-                                    : lift === 'row' || lift === 'pulldown'
-                                      ? 'back'
-                                      : 'back',
-                          sets: [{ pct: diag.intensityPct, reps: 6, sets: 3, rir: 2 }],
-                        }));
-                        updateDay(0, 0, { exercises: [...d0.exercises, ...newExercises] });
+                        const muscle =
+                          lift === 'bench' || lift === 'incline_press'
+                            ? 'chest'
+                            : lift === 'squat'
+                              ? 'legs'
+                              : lift === 'deadlift'
+                                ? 'back'
+                                : lift === 'ohp'
+                                  ? 'shoulders'
+                                  : 'back';
+                        addWeakPointAssistance(diag.assistance.slice(0, 2), diag.intensityPct, muscle);
                       }}
                       title={diag.description + '\n' + diag.rationale + '\nУпр: ' + diag.assistance.join(', ')}
                       style={{
@@ -7394,7 +7637,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                       border: '1px solid rgba(255,255,255,0.05)',
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6, flexWrap: 'wrap' }}>
                       <input
                         style={{ ...IN, padding: '5px 8px', fontSize: 11, flex: 1, minHeight: 44 }}
                         value={d.name}
@@ -7435,6 +7678,36 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                       <span style={{ fontSize: 10, color: DIM }}>
                         {d.exercises.length} упр. · {TRAINING_DAY_NAMES[validDowOr(d.dayOfWeek, di)]}
                       </span>
+                      <button
+                        type="button"
+                        aria-label={`Переместить день ${di + 1} выше`}
+                        title="Переместить день выше"
+                        disabled={di === 0}
+                        onClick={() => moveDay(wi, di, -1)}
+                        style={{
+                          ...ICON_CARD_BTN,
+                          fontSize: 12,
+                          opacity: di === 0 ? 0.35 : 1,
+                          cursor: di === 0 ? 'not-allowed' : 'pointer',
+                        }}
+                      >
+                        ▲
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Переместить день ${di + 1} ниже`}
+                        title="Переместить день ниже"
+                        disabled={di >= w.days.length - 1}
+                        onClick={() => moveDay(wi, di, 1)}
+                        style={{
+                          ...ICON_CARD_BTN,
+                          fontSize: 12,
+                          opacity: di >= w.days.length - 1 ? 0.35 : 1,
+                          cursor: di >= w.days.length - 1 ? 'not-allowed' : 'pointer',
+                        }}
+                      >
+                        ▼
+                      </button>
                       <button
                         aria-label={`Удалить день ${d.name || di + 1}`}
                         style={{
@@ -7515,12 +7788,62 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                             buttonStyle={{ flex: '0 0 110px' }}
                           />
                           <button
+                            type="button"
+                            aria-label={`Переместить упражнение ${ei + 1} выше`}
+                            title="Переместить упражнение выше"
+                            disabled={ei === 0}
+                            onClick={() => moveExercise(wi, di, ei, -1)}
+                            style={{
+                              ...ICON_CARD_BTN,
+                              fontSize: 12,
+                              opacity: ei === 0 ? 0.35 : 1,
+                              cursor: ei === 0 ? 'not-allowed' : 'pointer',
+                            }}
+                          >
+                            ▲
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Переместить упражнение ${ei + 1} ниже`}
+                            title="Переместить упражнение ниже"
+                            disabled={ei >= d.exercises.length - 1}
+                            onClick={() => moveExercise(wi, di, ei, 1)}
+                            style={{
+                              ...ICON_CARD_BTN,
+                              fontSize: 12,
+                              opacity: ei >= d.exercises.length - 1 ? 0.35 : 1,
+                              cursor: ei >= d.exercises.length - 1 ? 'not-allowed' : 'pointer',
+                            }}
+                          >
+                            ▼
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Клонировать упражнение"
+                            title={
+                              d.exercises.length >= MAX_BLOCKS_PER_DAY
+                                ? `Лимит ${MAX_BLOCKS_PER_DAY} упражнений в дне — копия не добавится`
+                                : 'Клонировать упражнение (копия после оригинала)'
+                            }
+                            disabled={d.exercises.length >= MAX_BLOCKS_PER_DAY}
+                            onClick={() => cloneExercise(wi, di, ei)}
+                            style={{
+                              ...ICON_CARD_BTN,
+                              fontSize: 12,
+                              opacity: d.exercises.length >= MAX_BLOCKS_PER_DAY ? 0.35 : 1,
+                              cursor: d.exercises.length >= MAX_BLOCKS_PER_DAY ? 'not-allowed' : 'pointer',
+                            }}
+                          >
+                            ⧉
+                          </button>
+                          <button
                             aria-label={`Удалить упражнение ${ei + 1}`}
                             style={{
                               ...ICON_CARD_BTN,
-                              width: 36,
-                              minWidth: 36,
-                              height: 36,
+                              width: 44,
+                              minWidth: 44,
+                              height: 44,
+                              minHeight: 44,
                               color: '#ef4444',
                               borderColor: 'rgba(239,68,68,0.22)',
                               background: 'rgba(239,68,68,0.08)',
@@ -7558,12 +7881,24 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                         borderColor: 'rgba(0,230,138,0.18)',
                         background: 'rgba(0,230,138,0.06)',
                         padding: '8px 12px',
+                        ...(d.exercises.length >= MAX_BLOCKS_PER_DAY ? { opacity: 0.45, cursor: 'not-allowed' } : {}),
                       }}
                       onClick={() => addExercise(wi, di)}
+                      disabled={d.exercises.length >= MAX_BLOCKS_PER_DAY}
+                      title={
+                        d.exercises.length >= MAX_BLOCKS_PER_DAY
+                          ? `Лимит ${MAX_BLOCKS_PER_DAY} упражнений в дне — удалите лишнее`
+                          : 'Добавить упражнение'
+                      }
                     >
                       <span style={{ fontSize: 14, color: '#00e68a' }}>＋</span>
                       <span style={{ fontSize: 11, fontWeight: 700, color: '#00e68a' }}>Упражнение</span>
                     </button>
+                    {d.exercises.length >= MAX_BLOCKS_PER_DAY && (
+                      <div role="status" aria-live="polite" style={{ fontSize: 10, color: '#fcd34d', marginTop: 2 }}>
+                        ⚠ Лимит {MAX_BLOCKS_PER_DAY} упражнений в дне — удалите лишнее, иначе программа не сохранится
+                      </div>
+                    )}
                   </div>
                 ))}
                 <button
@@ -7586,6 +7921,206 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                   <span style={{ fontSize: 11, fontWeight: 700, color: '#a78bfa' }}>День</span>
                   <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>Пн–Вс + фокус</span>
                 </button>
+                {/* Быстрое добавление упражнений из каталога в выбранный день недели */}
+                <div
+                  data-pl-quick-add="1"
+                  style={{
+                    ...CARD,
+                    padding: 8,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                    borderLeft: '3px solid #00e68a',
+                  }}
+                >
+                  <div style={{ fontSize: 11, fontWeight: 800, color: '#00e68a' }}>
+                    ⚡ Быстрое добавление упражнений
+                  </div>
+                  {w.days.length === 0 ? (
+                    <div style={{ fontSize: 10, color: DIM_STRONG }}>
+                      Сначала добавьте тренировочный день в неделю — упражнения добавляются в выбранный день.
+                    </div>
+                  ) : (
+                    <>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 10, color: DIM_STRONG, fontWeight: 700 }}>День:</span>
+                        {w.days.map((day, di) => {
+                          const active = Math.min(plTargetDayIdx, w.days.length - 1) === di;
+                          return (
+                            <button
+                              key={di}
+                              type="button"
+                              data-pl-quick-day={di}
+                              aria-pressed={active}
+                              aria-label={`День для быстрого добавления: ${plDayLabel(day, di)}`}
+                              onClick={() => {
+                                setPlTargetDayIdx(di);
+                                setQuickNotice(null);
+                              }}
+                              style={{
+                                padding: '6px 10px',
+                                borderRadius: 8,
+                                fontSize: 11,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                minHeight: 44,
+                                minWidth: 44,
+                                background: active ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
+                                border: active ? '1px solid rgba(0,230,138,0.4)' : '1px solid rgba(255,255,255,0.08)',
+                                color: active ? '#00e68a' : DIM_STRONG,
+                              }}
+                            >
+                              {plDayLabel(day, di)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                        {Object.entries(GROUP_RU).map(([key, label]) => {
+                          const active = plQuickGroup === key;
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              data-pl-quick-group={key}
+                              aria-pressed={active}
+                              aria-label={`Быстрое добавление ПЛ: ${label}`}
+                              onClick={() => {
+                                const nxt = plQuickGroup === key ? null : key;
+                                setPlQuickGroup(nxt);
+                                setPlQuickSearch('');
+                                setPlQuickLimit(QUICK_ADD_PAGE);
+                                setQuickNotice(null);
+                              }}
+                              style={{
+                                padding: '6px 10px',
+                                borderRadius: 8,
+                                fontSize: 11,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                minHeight: 44,
+                                minWidth: 44,
+                                background: active ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
+                                border: active ? '1px solid rgba(0,230,138,0.4)' : '1px solid rgba(255,255,255,0.08)',
+                                color: active ? '#00e68a' : '#fff',
+                              }}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <input
+                        type="search"
+                        value={plQuickSearch}
+                        onChange={(e) => {
+                          setPlQuickSearch(e.target.value);
+                          setPlQuickLimit(QUICK_ADD_PAGE);
+                          setQuickNotice(null);
+                        }}
+                        placeholder="🔍 Поиск упражнения по названию…"
+                        aria-label="Поиск упражнения для быстрого добавления"
+                        style={{ ...IN, minHeight: 44, fontSize: 11 }}
+                      />
+                      {quickNotice && (
+                        <div role="status" aria-live="polite" style={{ fontSize: 10, color: '#fcd34d' }}>
+                          {quickNotice}
+                        </div>
+                      )}
+                      {(plQuickGroup || plQuickSearching) && (
+                        <>
+                          <div style={{ fontSize: 10, color: DIM, fontWeight: 600 }}>
+                            {plQuickExercises.length} упр. · добавляем в «
+                            {plDayLabel(
+                              w.days[Math.min(plTargetDayIdx, w.days.length - 1)],
+                              Math.min(plTargetDayIdx, w.days.length - 1),
+                            )}
+                            »
+                          </div>
+                          <div
+                            data-pl-quick-list={plQuickGroup ?? 'search'}
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
+                              gap: 6,
+                              maxHeight: 300,
+                              overflowY: 'auto',
+                              paddingRight: 2,
+                            }}
+                          >
+                            {plQuickExercises.length === 0 && (
+                              <span
+                                style={{
+                                  gridColumn: '1/-1',
+                                  fontSize: 10,
+                                  color: DIM,
+                                  textAlign: 'center',
+                                  padding: 4,
+                                }}
+                              >
+                                нет упражнений — выберите другую группу или измените поиск
+                              </span>
+                            )}
+                            {plQuickVisible.map((ex) => (
+                              <button
+                                key={ex.id}
+                                type="button"
+                                data-quick-ex={ex.id}
+                                onClick={() => addPlQuickExercise(ex)}
+                                title={`Добавить «${ex.name}»`}
+                                style={{
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'flex-start',
+                                  gap: 2,
+                                  padding: '6px 8px',
+                                  borderRadius: 8,
+                                  cursor: 'pointer',
+                                  minHeight: 44,
+                                  textAlign: 'left',
+                                  background: 'rgba(0,230,138,0.06)',
+                                  border: '1px solid rgba(0,230,138,0.18)',
+                                  color: '#fff',
+                                }}
+                              >
+                                <span style={{ fontSize: 11, fontWeight: 700, color: '#00e68a' }}>+ {ex.name}</span>
+                                <span style={{ fontSize: 10, color: DIM }}>
+                                  {ex.type === 'compound'
+                                    ? '🏋️ База'
+                                    : ex.type === 'isolation'
+                                      ? '🎯 Изоляция'
+                                      : '🔧 Доп.'}
+                                  {ex.equipment ? ` · ${ex.equipment}` : ''}
+                                </span>
+                              </button>
+                            ))}
+                            {plQuickExercises.length > plQuickVisible.length && (
+                              <button
+                                type="button"
+                                data-pl-quick-more="1"
+                                onClick={() => setPlQuickLimit((v) => v + QUICK_ADD_PAGE)}
+                                style={{
+                                  gridColumn: '1/-1',
+                                  padding: '8px 10px',
+                                  borderRadius: 8,
+                                  border: '1px solid rgba(0,230,138,0.25)',
+                                  background: 'rgba(0,230,138,0.06)',
+                                  color: '#00e68a',
+                                  fontSize: 11,
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                  minHeight: 44,
+                                }}
+                              >
+                                ▼ Показать ещё ({plQuickExercises.length - plQuickVisible.length})
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
             )}
           </div>

@@ -896,8 +896,8 @@ function buildBlocks(lines: RowData[], weekNumber: number, dayName: string, erro
 }
 
 function rowToSet(row: RowData): UserSet {
-  // `rir` в типе обязателен, но в файле его может не быть. Не подставляем 2 —
-  // это было бы выдуманное число; потребители читают `set.rir ?? 2`.
+  // `rir` опционален (undefined = не задано); записывается только если определён.
+  // Не подставляем 2 — это было бы выдуманное число; потребители читают `set.rir ?? 2`.
   const set = { reps: row.reps } as UserSet;
   if (row.rir !== undefined) set.rir = row.rir;
   if (row.weight !== undefined) set.weight = row.weight;

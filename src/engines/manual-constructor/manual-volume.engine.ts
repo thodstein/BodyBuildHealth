@@ -246,7 +246,7 @@ function getWeekBase(w: UserWeek): ManualVolumeWeekBase {
 /** LMS-группа цикла (ПР/ЖМ/ТГ…) → мышечный ключ BB-ориентиров (ЖМ→грудь,
  *  ПР→квадрицепсы как тяжёлый squat в embedded-hybrid, ТГ→спина; вторичные
  *  бицепс бедра/ягодицы добавляет indirect по имени упражнения). */
-const LMS_GROUP_TO_MUSCLE: Record<string, string> = {
+export const LMS_GROUP_TO_MUSCLE: Record<string, string> = {
   жм: 'chest',
   жим: 'chest',
   грудь: 'chest',
@@ -277,7 +277,8 @@ const KNOWN_VOLUME_MUSCLES = new Set([
   'forearms',
 ]);
 
-function lmsGroupToVolumeMuscle(group: string): string | undefined {
+/** LMS-группа → мышечный ключ BB-ориентиров. Общий для объёма и quality. */
+export function lmsGroupToMuscleKey(group: string): string | undefined {
   const g = (group || '').trim().toLowerCase();
   if (!g) return undefined;
   if (LMS_GROUP_TO_MUSCLE[g]) return LMS_GROUP_TO_MUSCLE[g];
@@ -331,7 +332,7 @@ function lmsCycleToVolumeWeeks(
       const blocks: UserBlock[] = [];
       for (let ei = 0; ei < day.exercises.length; ei++) {
         const e = day.exercises[ei];
-        const muscle = lmsGroupToVolumeMuscle(e.muscleGroup);
+        const muscle = lmsGroupToMuscleKey(e.muscleGroup);
         if (!muscle) continue;
         const sets: UserSet[] = e.sets.flatMap((set) =>
           Array.from({ length: Math.max(1, Number(set.sets) || 1) }, () => {
