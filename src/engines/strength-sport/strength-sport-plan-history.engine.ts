@@ -166,7 +166,7 @@ export interface SSWeekProgress {
 }
 
 function finiteNum(v: unknown): number | null {
-  if (v === null || v === undefined || v === '') return null;
+  if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
@@ -184,7 +184,11 @@ function clampPct(n: number): number {
 function sessionLogUniqueKey(log: Partial<SSessionSetLog>): string | null {
   const exId = log.exerciseId != null ? String(log.exerciseId) : '';
   if (exId !== '') {
-    return `k:${String(log.planId ?? '')}|${Number(log.week)}|${log.day != null ? Number(log.day) : ''}|${exId}|${log.setIndex != null ? Number(log.setIndex) : ''}`;
+    const week = Number(log.week);
+    // Невалидная неделя (undefined/NaN) не должна давать общий ключ `...|NaN|...`
+    // разным записям: такие битые записи не дедуплицируем (ключ null → как запись без ключа).
+    if (!Number.isFinite(week)) return null;
+    return `k:${String(log.planId ?? '')}|${week}|${log.day != null ? Number(log.day) : ''}|${exId}|${log.setIndex != null ? Number(log.setIndex) : ''}`;
   }
   if (typeof log.id === 'string' && log.id !== '') return `id:${log.id}`;
   return null;
@@ -204,10 +208,14 @@ function finiteLogTs(log: Partial<SSessionSetLog>): number | null {
  * Канонический список записей журнала сессий — единая политика для всех аналитик/отчётов ТА/стронга.
  *
  * - Вход не мутируется; не-объекты (null/undefined/примитивы/массивы) отбрасываются.
- * - Если у плана есть непустой id — остаются только записи с этим planId; если plan == null
- *   или без id — берутся все записи (как в sessionLogAnalytics(plan=null)).
+ *   Если plan == null/undefined — фильтр по плану не применяется (все записи, как
+ *   sessionLogAnalytics(null, logs) и волна 14).
+ *   Если у плана есть непустой id — остаются записи с этим planId по строковому
+ *   сравнению (`String(item.planId ?? '') === String(plan.id)` — числовой/строковый id матчатся).
+ *   Если у плана object с пустым/отсутствующим id — сохраняется старая строгая семантика
+ *   `item.planId === plan?.id`: логи разных планов не смешиваются.
  * - Дедуп по sessionLogUniqueKey: композит planId|week|day|exerciseId|setIndex, иначе id.
- *   Записи без ключа сохраняются как есть (не дедуплицируются).
+ *   Записи без ключа (в т.ч. с невалидной week) сохраняются как есть (не дедуплицируются).
  * - При дубле: запись с валидной нагрузкой (конечные actualWeightKg И actualReps) побеждает
  *   невалидную; среди равных по валидности побеждает запись с бо́льшим конечным ts; если ts
  *   нет/равны/невалидны — более поздняя по позиции в исходном массиве; при полном равенстве —
@@ -219,8 +227,11 @@ export function canonicalPlanLogs<T extends Partial<SSessionSetLog>>(
   logs: T[],
 ): T[] {
   const list = Array.isArray(logs) ? logs : [];
-  const rawPlanId = plan && typeof plan === 'object' ? (plan as StrengthSportPlan).id : undefined;
-  const planId = rawPlanId !== undefined && rawPlanId !== null && String(rawPlanId) !== '' ? rawPlanId : null;
+  const planObj = plan && typeof plan === 'object' ? plan : null;
+  const rawPlanId = planObj ? (planObj as StrengthSportPlan).id : undefined;
+  const hasPlanId = planObj !== null && rawPlanId !== undefined && rawPlanId !== null && String(rawPlanId) !== '';
+  const planIdStr = hasPlanId ? String(rawPlanId) : '';
+  const legacyPlanId = planObj ? (planObj as { id?: unknown }).id : undefined;
   const winners = new Map<string, { item: T; index: number; loadValid: boolean; ts: number | null }>();
   const keys: Array<string | null> = new Array(list.length).fill(null);
   // 0 — отброшена (не-объект/чужой planId), 1 — без ключа (оставить как есть), 2 — с ключом (дедуп).
@@ -228,7 +239,14 @@ export function canonicalPlanLogs<T extends Partial<SSessionSetLog>>(
   for (let i = 0; i < list.length; i++) {
     const item = list[i];
     if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
-    if (planId !== null && item.planId !== planId) continue;
+    if (planObj === null) {
+      // plan == null/undefined — как sessionLogAnalytics(null, logs): все записи (без фильтра плана).
+    } else if (hasPlanId) {
+      if (String((item as { planId?: unknown }).planId ?? '') !== planIdStr) continue;
+    } else if ((item as { planId?: unknown }).planId !== legacyPlanId) {
+      // План object без id: старая строгая семантика — не смешиваем логи разных планов.
+      continue;
+    }
     const key = sessionLogUniqueKey(item);
     if (key === null) {
       mode[i] = 1;

@@ -15,7 +15,6 @@ import type {
   StrengthSportWeek,
 } from '../../../engines/strength-sport/strength-sport.types';
 import {
-  appendSessionSetLog,
   buildSessionReportText,
   cycleReport,
   loadSessionLog,
@@ -25,6 +24,7 @@ import {
   sessionLogAnalytics,
   sessionSummary,
   suggestNextWeight,
+  upsertSessionSetLog,
   type SSessionSetLog,
 } from '../../../engines/strength-sport/strength-sport-session-runner.engine';
 import { platesFor, platesLabel } from '../../../engines/strength-sport/strength-sport-plates.engine';
@@ -61,6 +61,8 @@ export interface StrengthSessionRunnerProps {
   initialDay?: number;
   onClose?: () => void;
   onLogChange?: (action?: 'recorded' | 'undone') => void;
+  /** Открыт из карточки прогресса: прокрутить к раннеру и сфокусировать «Закрыть». */
+  autoFocusClose?: boolean;
 }
 
 const MADE_BTN_STYLE: React.CSSProperties = {
@@ -132,6 +134,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
   initialDay,
   onClose,
   onLogChange,
+  autoFocusClose,
 }) => {
   const weeks = Array.isArray(plan?.weeksData) ? plan.weeksData : [];
   const findInitialWeek = (): StrengthSportWeek | undefined =>
@@ -150,6 +153,8 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
   const [copyMsg, setCopyMsg] = React.useState<string | null>(null);
   const [copyStatus, setCopyStatus] = React.useState<'ok' | 'fail' | null>(null);
   const [undoMsg, setUndoMsg] = React.useState<string | null>(null);
+  /** Отдельное состояние отказа отмены: не смешивается с баннером «сет в памяти» (saveError). */
+  const [undoError, setUndoError] = React.useState<string | null>(null);
   const [saveError, setSaveError] = React.useState(false);
   // Очередь сетов, которые не удалось записать в localStorage: не теряем их
   // и досохраняем вместе со следующим успешным сохранением.
@@ -157,17 +162,57 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
   const [restDuration, setRestDuration] = React.useState<number>(fallbackRest);
   const [restLeft, setRestLeft] = React.useState<number>(fallbackRest);
   const [restRunning, setRestRunning] = React.useState<boolean>(false);
+  /** Дедлайн таймера отдыха (Date.now()+ms): остаток считается от него, не накоплением тиков. */
+  const restEndsAtRef = React.useRef<number | null>(null);
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  const closeBtnRef = React.useRef<HTMLButtonElement>(null);
 
   const planId = plan?.id;
 
-  // Смена плана — перечитать локальный журнал и сбросить pending старого плана,
-  // иначе он «воскреснет» при следующем успешном сохранении нового плана.
+  // Смена плана — перечитать локальный журнал, сбросить pending/черновики/выбор
+  // недели-сессии старого плана, иначе они «воскреснут» или покажут чужой план.
   React.useEffect(() => {
     pendingRef.current = [];
     setLogs(loadSessionLog());
     setSaveError(false);
     setUndoMsg(null);
+    setUndoError(null);
+    setDrafts({});
+    setCopyMsg(null);
+    setCopyStatus(null);
+    setRestRunning(false);
+    restEndsAtRef.current = null;
+    const w0 = (initialWeek != null ? weeks.find((w) => w.week === initialWeek) : undefined) ?? weeks[0];
+    const s0 = (initialDay != null ? w0?.sessions.find((s) => s.day === initialDay) : undefined) ?? w0?.sessions[0];
+    setWeekNo(w0?.week);
+    setDayNo(s0?.day);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planId]);
+
+  // Открытие из «Прогресса по журналу»: прокрутить к раннеру и сфокусировать кнопку закрытия.
+  React.useEffect(() => {
+    if (!autoFocusClose) return;
+    const root = rootRef.current;
+    if (root && typeof (root as any).scrollIntoView === 'function') {
+      try {
+        (root as any).scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch {
+        /* среда без scrollIntoView */
+      }
+    }
+    const btn = closeBtnRef.current;
+    if (btn && typeof btn.focus === 'function') {
+      try {
+        btn.focus({ preventScroll: true } as any);
+      } catch {
+        try {
+          btn.focus();
+        } catch {
+          /* фокус недоступен */
+        }
+      }
+    }
+  }, [autoFocusClose]);
 
   // Эффективная неделя/сессия: если сохранённый выбор исчез (например, сменился план) —
   // безопасный фолбэк на первую неделю/первую сессию; пустое состояние не ломает рендер.
@@ -186,19 +231,36 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     setRestDuration(next);
     setRestLeft(next);
     setRestRunning(false);
+    restEndsAtRef.current = null;
     setCopyMsg(null);
     setCopyStatus(null);
     setUndoMsg(null);
+    setUndoError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planId, effWeek, effDay]);
 
-  // 1-секундный тик таймера отдыха; cleanup обязателен.
+  // Таймер отдыха по дедлайну (Date.now()+ms): в фоне WebView интервалы дрейфуют,
+  // поэтому остаток на каждом тике и на visibilitychange считается от дедлайна.
   React.useEffect(() => {
     if (!restRunning) return;
-    const id = window.setInterval(() => {
-      setRestLeft((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => window.clearInterval(id);
+    const tick = () => {
+      const end = restEndsAtRef.current;
+      if (end == null) return;
+      const remaining = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      setRestLeft(remaining);
+      if (remaining <= 0) {
+        restEndsAtRef.current = null;
+        setRestRunning(false);
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    const onVisible = () => tick();
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(id);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [restRunning]);
 
   React.useEffect(() => {
@@ -221,6 +283,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     React.useMemo(() => logs.some((l) => l && l.planId === planId), [logs, planId]) || hasPendingForPlan;
 
   const undoLastSet = () => {
+    setUndoError(null);
     // Pending-сеты живут только в памяти: отмена снимает последний из них без записи
     // в localStorage (сохранённый журнал не меняем).
     const pending = pendingRef.current;
@@ -247,13 +310,16 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     const ok = saveSessionLog(nextLog);
     if (!ok) {
       // Не применяем удаление в UI, если storage отказал: иначе следующий
-      // recordSet перечитает старый лог и «воскресит» сет.
-      setSaveError(true);
+      // recordSet перечитает старый лог и «воскресит» сет. Это отдельное состояние
+      // (undoError), а не «сет в памяти» (saveError) — тексты не смешиваются.
+      setUndoMsg(null);
+      setUndoError('⚠ Не удалось отменить сет: журнал не перезаписан (квота)');
       return;
     }
     pendingRef.current = [];
     setLogs(nextLog);
     setSaveError(false);
+    setUndoError(null);
     const name = removed.exerciseName || removed.exerciseId || 'сет';
     setUndoMsg(`Сет отменён: ${name} · нед. ${removed.week}, день ${removed.day}, сет ${Number(removed.setIndex) + 1}`);
     onLogChange?.('undone');
@@ -273,6 +339,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     setRestDuration(next);
     setRestLeft(next);
     setRestRunning(false);
+    restEndsAtRef.current = null;
   };
 
   const recordSet = (
@@ -282,6 +349,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     ws: StrengthSportSet,
     kind: 'made' | 'miss',
   ) => {
+    setUndoError(null);
     if (!sessionObj) return;
     const targetWeight = Math.max(0, Number(ws.weight) || 0);
     const targetReps = Math.max(0, Math.round(Number(ws.reps) || 0));
@@ -330,13 +398,15 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     const stored = loadSessionLog();
     let next = stored.length ? stored : logs;
     // Несохранённые ранее сеты (pending) не теряем: досохраняем их вместе с новым.
-    for (const pending of pendingRef.current) next = appendSessionSetLog(next, pending);
-    next = appendSessionSetLog(next, entry);
+    // Upsert по слоту (planId|week|day|exerciseId|setIndex): повторное «Сделано/Промах»
+    // по тому же сету заменяет запись, а не плодит дубль.
+    for (const pending of pendingRef.current) next = upsertSessionSetLog(next, pending);
+    next = upsertSessionSetLog(next, entry);
     const ok = saveSessionLog(next);
     if (!ok) {
       // Storage отказал: не выдаём сет за сохранённый (UI/итоги/таймер отдыха
       // не трогаем), но держим запись в памяти до следующего успешного сохранения.
-      pendingRef.current = appendSessionSetLog(pendingRef.current, entry);
+      pendingRef.current = upsertSessionSetLog(pendingRef.current, entry);
       setSaveError(true);
       return;
     }
@@ -344,6 +414,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     setLogs(next);
     applyRestForSet(ws, ex);
     setSaveError(false);
+    setUndoError(null);
     onLogChange?.('recorded');
   };
 
@@ -357,11 +428,21 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
   };
 
   const startRest = () => {
-    if (restLeft <= 0) setRestLeft(restDuration);
+    if (restRunning) return;
+    const nextLeft = restLeft <= 0 ? restDuration : restLeft;
+    if (restLeft <= 0) setRestLeft(nextLeft);
+    restEndsAtRef.current = Date.now() + Math.max(0, nextLeft) * 1000;
     setRestRunning(true);
   };
-  const pauseRest = () => setRestRunning(false);
+  const pauseRest = () => {
+    if (!restRunning) return;
+    const end = restEndsAtRef.current;
+    if (end != null) setRestLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000)));
+    restEndsAtRef.current = null;
+    setRestRunning(false);
+  };
   const resetRest = () => {
+    restEndsAtRef.current = null;
     setRestRunning(false);
     setRestLeft(restDuration);
   };
@@ -386,7 +467,12 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
   const e1rmList = Object.values(summary.e1rmByExercise);
 
   return (
-    <div data-ss="session-runner" data-session-tag={sessionObj?.sessionTag ?? ''} style={{ ...COL, gap: 10 }}>
+    <div
+      ref={rootRef}
+      data-ss="session-runner"
+      data-session-tag={sessionObj?.sessionTag ?? ''}
+      style={{ ...COL, gap: 10 }}
+    >
       {saveError && (
         <InfoBanner tone="warn">
           <span data-runner-save-error>
@@ -400,9 +486,25 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
         subtitle="Сет-за-сетом: вес, повторы, make/miss, отдых, блины и разминка"
         icon="🏋️"
         accent
+        right={
+          onClose ? (
+            <button
+              ref={closeBtnRef}
+              type="button"
+              data-ss="close-runner-header"
+              aria-label="Закрыть тренажёр"
+              onClick={onClose}
+              style={{ ...BTN_SMALL, minHeight: 44, flexShrink: 0 }}
+            >
+              Закрыть
+            </button>
+          ) : undefined
+        }
       >
         {weeks.length === 0 ? (
-          <InfoBanner tone="warn">В плане нет недель — тренировать нечего.</InfoBanner>
+          <InfoBanner tone="warn" live={false}>
+            В плане нет недель — тренировать нечего.
+          </InfoBanner>
         ) : (
           <>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -425,7 +527,9 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span style={LABEL}>Сессия</span>
               {sessions.length === 0 ? (
-                <InfoBanner tone="warn">В выбранной неделе нет сессий.</InfoBanner>
+                <InfoBanner tone="warn" live={false}>
+                  В выбранной неделе нет сессий.
+                </InfoBanner>
               ) : (
                 <div style={{ ...ROW, gap: 6 }}>
                   {sessions.map((s) => (
@@ -537,7 +641,9 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                 )}
 
                 {exerciseList.length === 0 ? (
-                  <InfoBanner tone="info">В этой сессии нет упражнений.</InfoBanner>
+                  <InfoBanner tone="info" live={false}>
+                    В этой сессии нет упражнений.
+                  </InfoBanner>
                 ) : (
                   exerciseList.map((ex, exIdx) => {
                     const sets = setsForExercise(ex);
@@ -721,7 +827,9 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                 )}
               </>
             ) : (
-              <InfoBanner tone="warn">В выбранной неделе нет сессий для тренировки.</InfoBanner>
+              <InfoBanner tone="warn" live={false}>
+                В выбранной неделе нет сессий для тренировки.
+              </InfoBanner>
             )}
           </>
         )}
@@ -880,6 +988,16 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
           {undoMsg && (
             <span data-runner-undo-msg role="status" style={HINT_SM}>
               {undoMsg}
+            </span>
+          )}
+          {undoError && (
+            <span
+              data-ss="runner-undo-error"
+              data-runner-undo-error
+              role="status"
+              style={{ ...HINT_SM, color: '#FF9F0A', fontWeight: 600, lineHeight: 1.45 }}
+            >
+              {undoError}
             </span>
           )}
         </div>

@@ -15,12 +15,9 @@ import {
 } from '../../../engines/strength-sport/strength-sport-attempts.engine';
 import { calcGAMX } from '../../../engines/strength-sport/strength-sport-gamx.engine';
 import { attemptCardLine } from '../../../engines/strength-sport/strength-sport-ta-card.engine';
-import {
-  buildSMEventPlan,
-  smEventRationale,
-  SM_STRATEGY_PCT,
-} from '../../../engines/strength-sport/strength-sport-strongman-attempts.engine';
+import { SM_STRATEGY_PCT } from '../../../engines/strength-sport/strength-sport-strongman-attempts.engine';
 import { EVENT_META } from '../../../engines/strength-sport/strength-sport-event-types';
+import { CONTEST_FORMAT_RU } from '../../../engines/strength-sport/strength-sport-contest.types';
 import {
   TAPER_CESSATION_DAYS,
   cessationDaysFor,
@@ -69,6 +66,11 @@ import {
   type SSPlanHistory,
 } from '../../../engines/strength-sport/strength-sport-plan-history.engine';
 import {
+  calibrateWorkMaxFromLogs,
+  applyWorkMaxSuggestions,
+} from '../../../engines/strength-sport/strength-sport-pm-calibration.engine';
+import { buildClosedLoopAdvice } from '../../../engines/strength-sport/strength-sport-closed-loop.engine';
+import {
   loadSessionLog,
   type SSessionSetLog,
 } from '../../../engines/strength-sport/strength-sport-session-runner.engine';
@@ -93,10 +95,12 @@ import {
   Highlight,
   HighlightStrong,
   ChipToggle,
+  CHIP,
+  CHIP_ACTIVE,
   StrengthPopupSelect,
 } from './StrengthUI';
 import { StrengthGantt, StrengthHeatmap, EventCard } from './StrengthUI';
-import { MODE_RU, LEVEL_RU, PHASE_RU, ruLabel } from './StrengthUI';
+import { MODE_RU, MODE_COLOR, LEVEL_RU, PHASE_RU, SESSION_TAG_RU, ruLabel } from './StrengthUI';
 import { SmEventPlanCard } from './SmEventPlanCard';
 import { StrengthSessionRunner } from './StrengthSessionRunner';
 import { StrengthMeetDay } from './StrengthMeetDay';
@@ -111,22 +115,17 @@ import { StrengthTechniqueCard } from './StrengthTechniqueCard';
 import { ruCount, RU_SESSIONS, RU_SETS, RU_BLOCKS, RU_EVENTS, RU_EVENT_DAYS } from '../../../engines/ru-plural';
 import { demoWorkMaxKeys, SS_SM_EVENT_KEYS, SS_WL_ALL_LIFTS } from './strength-sport-wizard-nav';
 
-const SESSION_TAG_RU: Record<string, string> = {
-  snatch_day: 'Рывок',
-  clean_day: 'Толчок',
-  strength_day: 'Сила',
-  technique_day: 'Техника',
-  pull_day: 'Тяги',
-  overhead_day: 'Жим',
-  squat_day: 'Присед',
-  deadlift_day: 'Тяга',
-  event_day: 'Ивенты',
-  accessory_day: 'Подсобка',
-  cond_day: 'Кондиция',
-  oly_day: 'Классика',
-  mock_meet: 'Mock-старт',
-};
 const sessionTagRu = (t: string) => SESSION_TAG_RU[t] || t;
+
+const CONTEST_STRATEGY_RU: Record<string, string> = {
+  conservative: 'осторожная',
+  balanced: 'сбалансированная',
+  aggressive: 'агрессивная',
+};
+const contestStrategyRu = (s: unknown): string => {
+  const key = String(s ?? 'balanced');
+  return CONTEST_STRATEGY_RU[key] || key;
+};
 
 /** Волна 6: подпись фазы/типа недели для таблицы сравнения. */
 function weekComparePhaseLabel(row: { phase: string; deload: boolean; taper: boolean }): string {
@@ -146,6 +145,11 @@ function signedDelta(n: number): string {
 function planWeeksSignature(p: StrengthSportPlan): string {
   return JSON.stringify([p.id, p.weeksData]);
 }
+
+/** Волна 15 (ревью): общий ключ подтверждения демо-весов PlanView ↔ Constructor (значение — plan.id). */
+const SS_DEMO_ACK_STORAGE_KEY = 'he_ss_demo_ack_v1';
+/** Волна 15 (ревью): честная строка после явного применения калибровки ПМ. */
+const PM_CALIBRATION_APPLIED_TEXT = 'ПМ применены к текущему плану и синхронизируются с мастером.';
 
 const compareRowStyle: React.CSSProperties = {
   display: 'grid',
@@ -193,6 +197,251 @@ function isModeWorkMaxKey(mode: 'weightlifting' | 'strongman' | 'hybrid', key: s
   if (mode === 'strongman') return sm;
   if (mode === 'hybrid') return wl || sm;
   return wl;
+}
+
+const MEDLEY_CARRY_IDS = [
+  'yoke_walk',
+  'farmers_walk_heavy',
+  'frame_carry',
+  'husafell_carry',
+  'sandbag_carry',
+  'zercher_carry',
+];
+const MEDLEY_STONE_IDS = ['atlas_stone_load', 'sandbag_load', 'stone_lift', 'sandbag_shoulder', 'keg_toss'];
+
+/**
+ * События/медли для EventCard: первая неделя, где есть event_day с переносками/камнем;
+ * уникальные id (не дублируются). Раньше бралась только weeksData[0] — при event_day
+ * в другой неделе карточка оставалась пустой.
+ */
+function medleyEventsForPlan(plan: StrengthSportPlan): Array<{
+  id: string;
+  label: string;
+  distanceM: number;
+  timeCapS: number;
+  weight?: number;
+}> {
+  for (const wk of plan?.weeksData || []) {
+    const ev = (wk.sessions || []).find(
+      (s) =>
+        s.sessionTag === 'event_day' &&
+        (s.exercises || []).some((e) => MEDLEY_CARRY_IDS.includes(e.id) || MEDLEY_STONE_IDS.includes(e.id)),
+    );
+    if (!ev) continue;
+    const carries = (ev.exercises || []).filter((e) => MEDLEY_CARRY_IDS.includes(e.id)).slice(0, 2);
+    const stones = (ev.exercises || []).filter((e) => MEDLEY_STONE_IDS.includes(e.id)).slice(0, 1);
+    const seen = new Set<string>();
+    const out: Array<{ id: string; label: string; distanceM: number; timeCapS: number; weight?: number }> = [];
+    for (const e of [...carries, ...stones]) {
+      if (seen.has(e.id)) continue;
+      seen.add(e.id);
+      out.push({
+        id: e.id,
+        label: e.name,
+        distanceM: (e.workSets?.[0] as any)?.distanceM ?? (e.id.includes('yoke') ? 20 : 40),
+        timeCapS: (e.workSets?.[0] as any)?.timeCapS ?? 60,
+        weight: e.weight,
+      });
+    }
+    if (out.length > 0) return out;
+  }
+  return [];
+}
+
+type DraftParseResult<T> = { ok: true; value: T } | { ok: false; msg: string };
+
+/**
+ * Локальный черновик поля: хранит строку, синхронизируется с prop вне фокуса, коммитит
+ * на blur/Enter (пусто/невалидно → откат к prop + честное сообщение, без 0/мусора),
+ * не коммитит при неизменном значении. Программный ввод без фокуса коммитится сразу.
+ */
+function DraftField<T>({
+  value,
+  toText,
+  parse,
+  same,
+  onCommit,
+  onMsg,
+  type = 'number',
+  inputMode,
+  placeholder,
+  title,
+  ariaLabel,
+  style,
+}: {
+  value: T;
+  toText: (value: T) => string;
+  parse: (raw: string) => DraftParseResult<T>;
+  same: (a: T, b: T) => boolean;
+  onCommit: (value: T) => void;
+  onMsg: (msg: string) => void;
+  type?: 'number' | 'text';
+  inputMode?: 'decimal' | 'numeric';
+  placeholder?: string;
+  title?: string;
+  ariaLabel: string;
+  style: React.CSSProperties;
+}) {
+  const [draft, setDraft] = React.useState<string | null>(null);
+  const focusedRef = React.useRef(false);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const valueRef = React.useRef(value);
+  valueRef.current = value;
+  const isFocused = () =>
+    focusedRef.current ||
+    (typeof document !== 'undefined' && !!inputRef.current && document.activeElement === inputRef.current);
+  React.useEffect(() => {
+    if (!isFocused()) setDraft(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  // Нативные focus/blur слушатели: фокус мог прийти не через React-событие
+  // (fireEvent.focus в тестах/автофокус), а черновик обязан ждать blur/Enter.
+  React.useEffect(() => {
+    const el = inputRef.current;
+    if (!el || typeof el.addEventListener !== 'function') return;
+    const onFocus = () => {
+      focusedRef.current = true;
+    };
+    const onBlur = () => {
+      focusedRef.current = false;
+    };
+    el.addEventListener('focus', onFocus);
+    el.addEventListener('blur', onBlur);
+    return () => {
+      el.removeEventListener('focus', onFocus);
+      el.removeEventListener('blur', onBlur);
+    };
+  }, []);
+  const text = draft ?? toText(value);
+  const commit = (raw: string) => {
+    const res = parse(raw);
+    setDraft(null);
+    if (!res.ok) {
+      onMsg(res.msg);
+      return;
+    }
+    if (same(res.value, valueRef.current)) return;
+    onCommit(res.value);
+  };
+  return (
+    <input
+      ref={inputRef}
+      type={type}
+      inputMode={inputMode}
+      value={text}
+      placeholder={placeholder}
+      title={title}
+      aria-label={ariaLabel}
+      onFocus={() => {
+        focusedRef.current = true;
+      }}
+      onChange={(e) => {
+        const next = e.target.value;
+        const wasDrafting = draft != null;
+        setDraft(next);
+        // Программный ввод без фокуса (скрипт/старое e2e-ожидание) коммитим сразу,
+        // но начатую серию правок (стёрли → перенабрали) доводим до blur/Enter.
+        if (!isFocused() && !wasDrafting && next.trim() !== '') commit(next);
+      }}
+      onBlur={() => {
+        focusedRef.current = false;
+        if (draft != null) commit(draft);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (draft != null) commit(draft);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          setDraft(null);
+        }
+      }}
+      style={style}
+    />
+  );
+}
+
+type DraftNumberInputProps = {
+  value: number | undefined;
+  commit: (next: number) => void;
+  min: number;
+  max: number;
+  msg: string;
+  integer?: boolean;
+  inputMode?: 'decimal' | 'numeric';
+  type?: 'number' | 'text';
+  placeholder?: string;
+  title?: string;
+  ariaLabel: string;
+  style: React.CSSProperties;
+  doMsg: (msg: string) => void;
+};
+
+function DraftNumberInput(props: DraftNumberInputProps) {
+  const { value, commit, min, max, msg, integer, doMsg, ...rest } = props;
+  const parse = (raw: string): DraftParseResult<number | undefined> => {
+    const s = String(raw ?? '')
+      .trim()
+      .replace(',', '.');
+    if (s === '') return { ok: false, msg };
+    const n = Number(s);
+    if (!Number.isFinite(n) || (integer && !Number.isInteger(n)) || n < min || n > max) {
+      return { ok: false, msg };
+    }
+    return { ok: true, value: n };
+  };
+  return (
+    <DraftField<number | undefined>
+      value={value}
+      toText={(v) => (v == null ? '' : String(v))}
+      parse={parse}
+      same={(a, b) => a === b}
+      onCommit={(n) => commit(n as number)}
+      onMsg={doMsg}
+      {...rest}
+    />
+  );
+}
+
+function DraftRepsInput(props: {
+  value: string;
+  commit: (next: string) => void;
+  doMsg: (msg: string) => void;
+  inputMode?: 'decimal' | 'numeric';
+  placeholder?: string;
+  title?: string;
+  ariaLabel: string;
+  style: React.CSSProperties;
+}) {
+  const { value, commit, doMsg, ...rest } = props;
+  const parse = (raw: string): DraftParseResult<string> => {
+    const s = String(raw ?? '')
+      .replace(/[–—]/g, '-')
+      .replace(/\s*-\s*/g, '-')
+      .trim();
+    const parts = s === '' ? [] : s.split('-');
+    if (parts.length < 1 || parts.length > 2 || parts.some((p) => !/^\d+$/.test(p))) {
+      return { ok: false, msg: '⚠ Повторы 1–20' };
+    }
+    const nums = parts.map(Number);
+    if (nums.some((n) => !Number.isInteger(n) || n < 1 || n > 20)) {
+      return { ok: false, msg: '⚠ Повторы 1–20' };
+    }
+    if (nums.length === 2 && nums[1] < nums[0]) return { ok: false, msg: '⚠ Повторы 1–20' };
+    return { ok: true, value: s };
+  };
+  return (
+    <DraftField<string>
+      value={String(value ?? '')}
+      toText={(v) => v}
+      parse={parse}
+      same={(a, b) => a === b}
+      onCommit={commit}
+      onMsg={doMsg}
+      type="text"
+      {...rest}
+    />
+  );
 }
 
 type Props = {
@@ -257,8 +506,8 @@ export function isSSWarnMsg(msg: string): boolean {
 
 export const StrengthSportPlanView: React.FC<Props> = ({
   plan,
-  mode,
-  modeColor,
+  mode: modeProp,
+  modeColor: modeColorProp,
   days,
   bodyweight,
   sex,
@@ -288,6 +537,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   onBuildAnnualFromCycles,
   onLogChange,
 }) => {
+  // Стили/логика цветов и методики — по фактическому plan.mode (проп mode/modeColor оставлен
+  // для совместимости: мастер мог не успеть синхронизироваться с загруженным/импортированным планом).
+  const mode = plan.mode ?? modeProp;
+  const modeColor = MODE_COLOR[mode] ?? modeColorProp;
   // Тост-таймер: один активный, чистим при unmount (иначе колбэк после teardown
   // среды/закрытия экрана дёргает setMsg у размонтированного родителя).
   const msgTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -316,6 +569,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     text: string;
     warnings: string[];
   } | null>(null);
+  /** Волна 15 (ревью): подтверждение после «Применить выбранные ПМ» (честная синхронизация с мастером). */
+  const [pmAppliedNote, setPmAppliedNote] = React.useState<string | null>(null);
   const pendingBeforeRef = React.useRef<StrengthSportPlan | null>(null);
   const lastPlanRef = React.useRef<StrengthSportPlan>(plan);
   const lastPlanIdRef = React.useRef<string>(plan.id);
@@ -337,6 +592,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       setHistoryState(reset);
       setHistoryMsg('');
       clearReplanInfo();
+      setPmAppliedNote(null);
       return;
     }
     const before = pendingBeforeRef.current;
@@ -363,6 +619,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
 
   const rememberBeforeEdit = () => {
     pendingBeforeRef.current = clonePlanSnapshot(plan);
+    setPmAppliedNote(null);
   };
 
   const commitWholePlan = (next: StrengthSportPlan): boolean => {
@@ -378,6 +635,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     if (!res.plan) return;
     pendingBeforeRef.current = null;
     clearReplanInfo();
+    setPmAppliedNote(null);
     const ok = commitWholePlan(res.plan);
     if (!ok) {
       doMsg('⚠ Правка не сохранена', 2400);
@@ -394,6 +652,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     if (!res.plan) return;
     pendingBeforeRef.current = null;
     clearReplanInfo();
+    setPmAppliedNote(null);
     const ok = commitWholePlan(res.plan);
     if (!ok) {
       doMsg('⚠ Правка не сохранена', 2400);
@@ -553,6 +812,28 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       return [];
     }
   }, [plan, logTick]);
+  /** Волна 15: калибровка ПМ по журналу (advisory, применяется только явно) и замкнутый цикл. */
+  const pmCalibration = React.useMemo(
+    () => calibrateWorkMaxFromLogs(plan || ({} as StrengthSportPlan), sessionLogs),
+    [plan, sessionLogs],
+  );
+  const closedLoop = React.useMemo(
+    () =>
+      buildClosedLoopAdvice(plan || ({} as StrengthSportPlan), sessionLogs, {
+        checkinScore: plan?.inputSnapshot?.checkinScore ?? null,
+      }),
+    [plan, sessionLogs],
+  );
+  /** Снятые пользователем ключи калибровки (дефолт — все предложения выбраны). */
+  const [pmDeselected, setPmDeselected] = React.useState<Set<string>>(new Set());
+  const togglePmKey = (key: string) =>
+    setPmDeselected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const selectedPmSuggestions = pmCalibration.suggestions.filter((s) => !pmDeselected.has(s.key));
   const weekProgress = React.useMemo(() => buildWeekProgress(plan, sessionLogs), [plan, sessionLogs]);
   const progressByWeek = React.useMemo(() => {
     const map = new Map<number, ReturnType<typeof buildWeekProgress>[number]>();
@@ -605,9 +886,45 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     });
   /** P1-1/P1-2: тренажёр тренировки и экран старта (открываются из экспортной карточки). */
   const [runnerOpen, setRunnerOpen] = React.useState(false);
+  const [runnerFromLog, setRunnerFromLog] = React.useState(false);
   const [meetOpen, setMeetOpen] = React.useState(false);
   /** P1-8: ключ `${week}:${day}:${exerciseId}` упражнения, для которого открыт выбор замены. */
   const [replaceFor, setReplaceFor] = React.useState<string | null>(null);
+  const [demoAckForId, setDemoAckForId] = React.useState<string | null>(() => {
+    try {
+      return localStorage.getItem(SS_DEMO_ACK_STORAGE_KEY) === plan.id ? plan.id : null;
+    } catch {
+      return null;
+    }
+  });
+  // Волна 15 (ревью): подтверждение демо-весов общее с Constructor (ключ хранит plan.id).
+  const toggleDemoAck = () => {
+    const next = demoAckForId === plan.id ? null : plan.id;
+    setDemoAckForId(next);
+    try {
+      if (next) localStorage.setItem(SS_DEMO_ACK_STORAGE_KEY, next);
+      else if (localStorage.getItem(SS_DEMO_ACK_STORAGE_KEY) === plan.id)
+        localStorage.removeItem(SS_DEMO_ACK_STORAGE_KEY);
+    } catch {
+      // Хранилище недоступно — остаётся локальное состояние.
+    }
+  };
+  // Сброс локального состояния при смене плана: иначе свёрнутые дни/упражнения,
+  // открытый выбор замены, выбор калибровки и раннер/старт переезжают в чужой план.
+  React.useEffect(() => {
+    setCollapsedDays(new Set());
+    setCollapsedEx(new Set());
+    setReplaceFor(null);
+    setPmDeselected(new Set());
+    try {
+      setDemoAckForId(localStorage.getItem(SS_DEMO_ACK_STORAGE_KEY) === plan.id ? plan.id : null);
+    } catch {
+      setDemoAckForId(null);
+    }
+    setRunnerOpen(false);
+    setRunnerFromLog(false);
+    setMeetOpen(false);
+  }, [plan.id]);
   const applyExerciseReplace = (week: number, day: number, exId: string, alt: ExerciseAlternative) => {
     const res = replaceExerciseInPlan(plan, { week, day, exerciseId: exId }, alt);
     if (res.ok && res.plan) {
@@ -657,6 +974,21 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     setReplanInfo({ tone: 'ok', text, warnings: res.warnings || [] });
     doMsg(text, 2800);
   };
+  /** Волна 15: явное применение выбранных предложений калибровки ПМ (веса недель не пересчитываются). */
+  const applyCalibration = () => {
+    if (selectedPmSuggestions.length === 0) return;
+    rememberBeforeEdit();
+    clearReplanInfo();
+    const next = applyWorkMaxSuggestions(plan, selectedPmSuggestions);
+    const saved = commitWholePlan(next);
+    if (!saved) {
+      pendingBeforeRef.current = null;
+      doMsg('⚠ Калибровка ПМ не сохранена (квота)', 2600);
+      return;
+    }
+    setPmAppliedNote(PM_CALIBRATION_APPLIED_TEXT);
+    doMsg('ПМ обновлены (веса недель не пересчитаны — пересоберите остаток)', 2800);
+  };
   /** «Где я в сезоне»: активный блок по дате старта годового плана. */
   const seasonNow = React.useMemo(() => {
     try {
@@ -683,9 +1015,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       .filter((k) => isModeWorkMaxKey(plan.mode, k))
       .filter((k) => !placeholderSet.has(k));
   })();
-  const [demoAckForId, setDemoAckForId] = React.useState<string | null>(null);
   const demoBlocked = hasPlaceholderWorkMax && demoAckForId !== plan.id;
-  // Волна 14: сводная проверка плана (errors/warnings движка) — компактный блок вверху.
+  // Волна 14/15: сводная ПРОВЕРКА текущего плана (errors/warnings живого движка) — компактный блок вверху.
   const planValidation = validateStrengthSportPlan(plan);
   const validationErrors: string[] = Array.isArray(planValidation?.errors) ? planValidation.errors : [];
   const validationWarnings: string[] = Array.isArray(planValidation?.warnings) ? planValidation.warnings : [];
@@ -695,6 +1026,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   ];
   const validationShown = validationItems.slice(0, 6);
   const validationHiddenCount = validationItems.length - validationShown.length;
+  const medleyEvents = medleyEventsForPlan(plan);
+  const eventDaysCount = plan.weeksData.filter((w) => w.sessions.some((s) => s.sessionTag === 'event_day')).length;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {seasonNow && (
@@ -729,7 +1062,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       )}
       {hasPlaceholderWorkMax && (
         <div data-ss="demo-banner">
-          <InfoBanner tone="warn">
+          <InfoBanner tone="warn" live={false}>
             ⚠ Демо-веса: не введены ПМ: {placeholderWorkMax.join(', ')} — веса от placeholder-базы 60/80/100/120; план
             не персональный.
           </InfoBanner>
@@ -737,7 +1070,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       )}
       {demoWorkMax.length > 0 && (
         <div data-ss="demo-workmax-banner">
-          <InfoBanner tone="warn">
+          <InfoBanner tone="warn" live={false}>
             ⚠ ПМ совпадают с демо-набором ({demoWorkMax.join(', ')}): если вы ввели свои значения — обновите ПМ в
             конструкторе; иначе веса плана неперсональные.
           </InfoBanner>
@@ -745,17 +1078,16 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       )}
       {validationItems.length > 0 && (
         <div data-ss="plan-validation">
-          <InfoBanner tone="warn">
+          <InfoBanner tone="warn" live={false}>
             <div style={{ fontWeight: 700, marginBottom: 2 }}>
-              Проверка плана (при сборке): ошибок {validationErrors.length} · предупреждений {validationWarnings.length}
+              Проверка плана: ошибок {validationErrors.length} · предупреждений {validationWarnings.length}
             </div>
             <div
               data-ss="plan-validation-note"
               style={{ fontSize: 11.5, color: TEXT_2, lineHeight: 1.45, marginBottom: 4 }}
             >
-              {
-                'Список — с момента сборки плана; ручные правки, замена упражнений и пересборка остатка могут добавить новые замечания — пересоберите план для полной проверки.'
-              }
+              Проверяется текущий план (после ручных правок, замены и пересборки остатка); предупреждения — ориентир, не
+              медицинская норма.
             </div>
             {validationShown.map((item, i) => (
               <div
@@ -867,6 +1199,124 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           )}
           <div data-ss="replan-hint" style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.4 }}>
             Прожитые недели не меняются; веса будущих недель масштабируются по факту e1RM (эвристика приложения).
+          </div>
+        </div>
+        {(pmCalibration.suggestions.length > 0 || pmCalibration.warnings.length > 0 || pmAppliedNote) && (
+          <div data-ss="pm-calibration" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+            <div style={{ fontSize: 11.5, fontWeight: 700, color: TEXT_2 }}>
+              Калибровка ПМ по журналу{pmCalibration.suggestions.length > 0 ? ' (предложения)' : ''}
+            </div>
+            {pmCalibration.suggestions.length > 0 && (
+              <>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 4,
+                    alignItems: 'flex-start',
+                    maxWidth: '100%',
+                  }}
+                >
+                  {pmCalibration.suggestions.map((s) => {
+                    const active = !pmDeselected.has(s.key);
+                    const best = s.basis[0];
+                    const factorText = String(s.factor);
+                    const details: string[] = [];
+                    if (best) {
+                      details.push(`факт e1RM ${best.e1rmKg} кг по ${best.weightKg}×${best.reps}, нед ${best.week}`);
+                    }
+                    details.push(`×${factorText}`);
+                    if (s.clamped) details.push('кламп');
+                    const itemText = `${s.key}: ${s.currentMaxKg} → ${s.suggestedMaxKg} кг (${details.join('; ')})`;
+                    return (
+                      <button
+                        key={s.key}
+                        type="button"
+                        data-ss="pm-calibration-item"
+                        data-key={s.key}
+                        aria-pressed={active}
+                        aria-label={itemText}
+                        onClick={() => togglePmKey(s.key)}
+                        style={{ ...(active ? CHIP_ACTIVE : CHIP), textAlign: 'left', maxWidth: '100%' }}
+                      >
+                        {itemText}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div>
+                  <button
+                    type="button"
+                    data-ss="pm-calibration-apply"
+                    aria-label="Применить выбранные ПМ"
+                    disabled={selectedPmSuggestions.length === 0}
+                    onClick={applyCalibration}
+                    style={{
+                      ...BTN_SMALL,
+                      minHeight: 44,
+                      opacity: selectedPmSuggestions.length === 0 ? 0.45 : 1,
+                      cursor: selectedPmSuggestions.length === 0 ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    Применить выбранные ПМ
+                  </button>
+                </div>
+              </>
+            )}
+            {pmCalibration.warnings.length > 0 && (
+              <div data-ss="pm-calibration-warnings" style={{ fontSize: 11, color: TEXT_2, lineHeight: 1.45 }}>
+                {pmCalibration.warnings.slice(0, 4).map((w, i) => (
+                  <div key={i}>· {w}</div>
+                ))}
+                {pmCalibration.warnings.length > 4 && <div>ещё {pmCalibration.warnings.length - 4}</div>}
+              </div>
+            )}
+            {pmAppliedNote && (
+              <div
+                data-ss="pm-calibration-applied"
+                role="status"
+                aria-live="polite"
+                style={{ fontSize: 11.5, lineHeight: 1.45, color: '#30D158' }}
+              >
+                {pmAppliedNote}
+              </div>
+            )}
+            <div data-ss="pm-calibration-note" style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 }}>
+              {pmCalibration.note} Веса недель не пересчитываются автоматически — запустите «Пересобрать остаток» или
+              правьте вручную.
+            </div>
+          </div>
+        )}
+        <div data-ss="closed-loop" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 700, color: TEXT_2 }}>Замкнутый цикл: план ↔ журнал</div>
+          {closedLoop.items.map((item) => (
+            <div key={item.id} data-closed-loop-item={item.id} data-kind={item.kind}>
+              <InfoBanner tone={item.kind === 'info' ? 'info' : 'warn'} live={false}>
+                {item.text}
+              </InfoBanner>
+            </div>
+          ))}
+          {hasPlanLogs || !closedLoop.canScaleUp ? (
+            <div
+              data-ss="closed-loop-scale"
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                lineHeight: 1.45,
+                color: closedLoop.canScaleUp ? '#30D158' : '#FF9F0A',
+              }}
+            >
+              {closedLoop.canScaleUp
+                ? 'Можно повышать нагрузку по плану'
+                : `Повышение нагрузки отложить: ${closedLoop.blockers.join(', ')}`}
+            </div>
+          ) : (
+            <div data-ss="closed-loop-no-data" style={{ fontSize: 11.5, lineHeight: 1.45, color: TEXT_2 }}>
+              Нет данных журнала для оценки — сигналы появятся после тренировок
+            </div>
+          )}
+          <div data-ss="closed-loop-note" style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 }}>
+            {closedLoop.note}
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px,1fr))', gap: 10 }}>
@@ -1030,7 +1480,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           ) : null;
         })()}
         {plan.outsideMetrics && (
-          <InfoBanner tone={plan.outsideMetrics.interference === 'high' ? 'warn' : 'info'}>
+          <InfoBanner tone={plan.outsideMetrics.interference === 'high' ? 'warn' : 'info'} live={false}>
             <Highlight color={plan.outsideMetrics.interference === 'high' ? '#ff9f0a' : '#30d158'}>
               {plan.outsideMetrics.weeklyLoad} load
             </Highlight>{' '}
@@ -1377,11 +1827,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
         <SectionCard
           icon="🏆"
           title="Контест-пакет"
-          subtitle={`${ruCount((plan.inputSnapshot as any).contest.events.length, RU_EVENTS)} · ${(plan.inputSnapshot as any).contestStrategy || 'balanced'} · тапер ≈${taperLengthDaysFor(plan.mode, sex)}д`}
+          subtitle={`${ruCount((plan.inputSnapshot as any).contest.events.length, RU_EVENTS)} · ${contestStrategyRu((plan.inputSnapshot as any).contestStrategy)} · тапер ≈${taperLengthDaysFor(plan.mode, sex)}д`}
           strong
           collapsible
           defaultOpen={false}
-          summary={`${ruCount((plan.inputSnapshot as any).contest.events.length, RU_EVENTS)} · ${(plan.inputSnapshot as any).contestStrategy || 'balanced'}`}
+          summary={`${ruCount((plan.inputSnapshot as any).contest.events.length, RU_EVENTS)} · ${contestStrategyRu((plan.inputSnapshot as any).contestStrategy)}`}
         >
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {(plan.inputSnapshot as any).contest.events.map((e: any, i: number) => (
@@ -1397,7 +1847,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   color: '#fff',
                 }}
               >
-                <HighlightStrong>{(EVENT_META as any)[e.id]?.label || e.id}</HighlightStrong> {e.format}{' '}
+                <HighlightStrong>{(EVENT_META as any)[e.id]?.label || e.id}</HighlightStrong>{' '}
+                {ruLabel(CONTEST_FORMAT_RU as Record<string, string>, e.format) || e.format}{' '}
                 {e.weight ? `${e.weight}кг` : ''} {e.distanceM ? `${e.distanceM}м` : ''}{' '}
                 {e.timeCapS ? `cap${e.timeCapS}с` : ''} {e.heightCm ? `${e.heightCm}см` : ''} {e.turn ? 'разв.' : ''}{' '}
                 {TAPER_CESSATION_DAYS[e.id] ? `· cess ${cessationDaysFor(e.id, sex)}д` : ''}
@@ -1458,9 +1909,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               return rows;
             })()}
           </div>
-          <InfoBanner tone="strong">
+          <InfoBanner tone="strong" live={false}>
             Прогрессия: 85%→100% к контесту · дистанции/высота/cap/разворот из пакета · medley по implements контеста ·
-            стратегия {(plan.inputSnapshot as any).contestStrategy} →{' '}
+            стратегия {contestStrategyRu((plan.inputSnapshot as any).contestStrategy)} →{' '}
             {(() => {
               const s = (plan.inputSnapshot as any).contestStrategy;
               const p = (SM_STRATEGY_PCT as any)[s] || SM_STRATEGY_PCT.balanced;
@@ -1480,7 +1931,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             defaultOpen={false}
             summary={buildConditioningRationale(1, plan.weeks, plan.mode).join(' · ')}
           >
-            <InfoBanner tone="info">
+            <InfoBanner tone="info" live={false}>
               Фаза: alactic 8×10с/50с → lactic 5×60с/90с → aerobic Zone2 30′ · внезала high — пауза (Winwood 54% plyo)
             </InfoBanner>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -1508,42 +1959,14 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       </SectionCard>
 
       {/* Medley EventCard — глобальные слайдеры distance/timeCap как в ТЗ K UI */}
-      {plan.mode === 'strongman' &&
-        plan.weeksData.some((w) => w.sessions.some((s) => s.sessionTag === 'event_day')) && (
-          <EventCard
-            title="⛓️ Medley — цепь 2+1 в плане"
-            subtitle={`${ruCount(plan.weeksData.filter((w) => w.sessions.some((s) => s.sessionTag === 'event_day')).length, RU_EVENT_DAYS)} · distance 10-50м / cap 30-180с · суммарный cap < 360с`}
-            events={(() => {
-              const ev = plan.weeksData[0].sessions.find((s) => s.sessionTag === 'event_day');
-              if (!ev) return [];
-              const carries = ev.exercises
-                .filter((e) =>
-                  [
-                    'yoke_walk',
-                    'farmers_walk_heavy',
-                    'frame_carry',
-                    'husafell_carry',
-                    'sandbag_carry',
-                    'zercher_carry',
-                  ].includes(e.id),
-                )
-                .slice(0, 2);
-              const stones = ev.exercises
-                .filter((e) =>
-                  ['atlas_stone_load', 'sandbag_load', 'stone_lift', 'sandbag_shoulder', 'keg_toss'].includes(e.id),
-                )
-                .slice(0, 1);
-              return [...carries, ...stones].map((e) => ({
-                id: e.id,
-                label: e.name,
-                distanceM: (e.workSets[0] as any)?.distanceM ?? (e.id.includes('yoke') ? 20 : 40),
-                timeCapS: (e.workSets[0] as any)?.timeCapS ?? 60,
-                weight: e.weight,
-              }));
-            })()}
-            onChange={(id, patch) => onMedleyChange(id, patch)}
-          />
-        )}
+      {plan.mode === 'strongman' && eventDaysCount > 0 && (
+        <EventCard
+          title="⛓️ Medley — цепь 2+1 в плане"
+          subtitle={`${ruCount(eventDaysCount, RU_EVENT_DAYS)} · 90с переход · cap 30-180с (на ивент)`}
+          events={medleyEvents}
+          onChange={(id, patch) => onMedleyChange(id, patch)}
+        />
+      )}
 
       {/* Недели — collapsible Apple accordion */}
       {plan.weeksData.map((wk) => {
@@ -1789,7 +2212,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                               .join('\n'),
                         )
                         .join('\n\n');
-                      const ok = await copyText(`Неделя ${wk.week} ${wk.phase}\n` + txt);
+                      const ok = await copyText(`Неделя ${wk.week} ${ruLabel(PHASE_RU, wk.phase)}\n` + txt);
                       doMsg(ok ? `Неделя ${wk.week} скопирована` : '⚠ Не удалось скопировать', 2000);
                     }}
                     style={{
@@ -2142,14 +2565,15 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         marginTop: 8,
                                       }}
                                     >
-                                      <input
-                                        type="number"
+                                      <DraftNumberInput
                                         value={ex.weight}
-                                        onChange={(e) =>
-                                          onUpdateEx(wk.week - 1, sess.day, ex.id, {
-                                            weight: Number(e.target.value) || 0,
-                                          })
-                                        }
+                                        commit={(v) => onUpdateEx(wk.week - 1, sess.day, ex.id, { weight: v })}
+                                        min={0}
+                                        max={500}
+                                        msg="⚠ Вес 0–500"
+                                        inputMode="decimal"
+                                        doMsg={doMsg}
+                                        type="number"
                                         style={{
                                           ...INPUT,
                                           padding: '8px 6px',
@@ -2161,14 +2585,13 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           borderRadius: 8,
                                         }}
                                         placeholder="кг"
-                                        aria-label={`Вес: ${ex.name}`}
+                                        ariaLabel={`Вес: ${ex.name}`}
                                       />
-                                      <input
-                                        type="text"
+                                      <DraftRepsInput
                                         value={ex.reps}
-                                        onChange={(e) =>
-                                          onUpdateEx(wk.week - 1, sess.day, ex.id, { reps: e.target.value })
-                                        }
+                                        commit={(v) => onUpdateEx(wk.week - 1, sess.day, ex.id, { reps: v })}
+                                        inputMode="numeric"
+                                        doMsg={doMsg}
                                         style={{
                                           ...INPUT,
                                           padding: '8px 6px',
@@ -2179,16 +2602,17 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           borderRadius: 8,
                                         }}
                                         placeholder="повт"
-                                        aria-label={`Повторы: ${ex.name}`}
+                                        ariaLabel={`Повторы: ${ex.name}`}
                                       />
-                                      <input
-                                        type="number"
+                                      <DraftNumberInput
                                         value={ex.rir}
-                                        onChange={(e) =>
-                                          onUpdateEx(wk.week - 1, sess.day, ex.id, {
-                                            rir: Number(e.target.value) || 0,
-                                          })
-                                        }
+                                        commit={(v) => onUpdateEx(wk.week - 1, sess.day, ex.id, { rir: v })}
+                                        min={0}
+                                        max={5}
+                                        msg="⚠ RIR 0–5"
+                                        inputMode="numeric"
+                                        doMsg={doMsg}
+                                        type="number"
                                         style={{
                                           ...INPUT,
                                           padding: '8px 6px',
@@ -2200,7 +2624,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           borderRadius: 8,
                                         }}
                                         placeholder="RIR"
-                                        aria-label={`RIR: ${ex.name}`}
+                                        ariaLabel={`RIR: ${ex.name}`}
                                       />
                                       <div style={{ display: 'flex', gap: 6 }}>
                                         <button
@@ -2421,14 +2845,15 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           }}
                                         >
                                           <span style={{ color: '#86efac', fontWeight: 800 }}>#{si + 1}</span>
-                                          <input
-                                            type="number"
+                                          <DraftNumberInput
                                             value={s.weight}
-                                            onChange={(e) =>
-                                              onUpdateSet(wk.week - 1, sess.day, ex.id, si, {
-                                                weight: Number(e.target.value) || 0,
-                                              })
-                                            }
+                                            commit={(v) => onUpdateSet(wk.week - 1, sess.day, ex.id, si, { weight: v })}
+                                            min={0}
+                                            max={600}
+                                            msg="⚠ Вес 0–600"
+                                            inputMode="decimal"
+                                            doMsg={doMsg}
+                                            type="number"
                                             style={{
                                               width: 62,
                                               minHeight: 44,
@@ -2442,17 +2867,19 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                               textAlign: 'center',
                                               fontVariantNumeric: 'tabular-nums',
                                             }}
-                                            aria-label={`Подход ${si + 1} вес`}
+                                            ariaLabel={`Подход ${si + 1} вес`}
                                           />
                                           кг
-                                          <input
-                                            type="number"
+                                          <DraftNumberInput
                                             value={s.reps}
-                                            onChange={(e) =>
-                                              onUpdateSet(wk.week - 1, sess.day, ex.id, si, {
-                                                reps: Number(e.target.value) || 0,
-                                              })
-                                            }
+                                            commit={(v) => onUpdateSet(wk.week - 1, sess.day, ex.id, si, { reps: v })}
+                                            min={1}
+                                            max={20}
+                                            integer
+                                            msg="⚠ Повторы 1–20"
+                                            inputMode="numeric"
+                                            doMsg={doMsg}
+                                            type="number"
                                             style={{
                                               width: 48,
                                               minHeight: 44,
@@ -2466,17 +2893,18 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                               textAlign: 'center',
                                               fontVariantNumeric: 'tabular-nums',
                                             }}
-                                            aria-label={`Подход ${si + 1} повторы`}
+                                            ariaLabel={`Подход ${si + 1} повторы`}
                                           />
                                           ×
-                                          <input
-                                            type="number"
+                                          <DraftNumberInput
                                             value={s.rir}
-                                            onChange={(e) =>
-                                              onUpdateSet(wk.week - 1, sess.day, ex.id, si, {
-                                                rir: Number(e.target.value) || 0,
-                                              })
-                                            }
+                                            commit={(v) => onUpdateSet(wk.week - 1, sess.day, ex.id, si, { rir: v })}
+                                            min={0}
+                                            max={5}
+                                            msg="⚠ RIR 0–5"
+                                            inputMode="numeric"
+                                            doMsg={doMsg}
+                                            type="number"
                                             style={{
                                               width: 46,
                                               minHeight: 44,
@@ -2490,7 +2918,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                               textAlign: 'center',
                                               fontVariantNumeric: 'tabular-nums',
                                             }}
-                                            aria-label={`Подход ${si + 1} RIR`}
+                                            ariaLabel={`Подход ${si + 1} RIR`}
                                           />
                                           RIR
                                           {(ex.id.includes('yoke') ||
@@ -2503,17 +2931,22 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             ex.id.includes('stone') ||
                                             ex.id.includes('sandbag')) && (
                                             <>
-                                              <input
+                                              <DraftNumberInput
+                                                value={(s as any).distanceM}
+                                                commit={(v) =>
+                                                  onUpdateSet(wk.week - 1, sess.day, ex.id, si, {
+                                                    distanceM: v,
+                                                  } as any)
+                                                }
+                                                min={5}
+                                                max={100}
+                                                msg="⚠ Дистанция 5–100 м"
+                                                inputMode="numeric"
+                                                doMsg={doMsg}
                                                 type="number"
                                                 placeholder="м"
                                                 title="дистанция м"
-                                                aria-label={`Подход ${si + 1} дистанция, м`}
-                                                value={(s as any).distanceM ?? ''}
-                                                onChange={(e) =>
-                                                  onUpdateSet(wk.week - 1, sess.day, ex.id, si, {
-                                                    distanceM: Number(e.target.value) || 0,
-                                                  } as any)
-                                                }
+                                                ariaLabel={`Подход ${si + 1} дистанция, м`}
                                                 style={{
                                                   width: 54,
                                                   minHeight: 44,
@@ -2527,17 +2960,22 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                   textAlign: 'center',
                                                 }}
                                               />
-                                              <input
+                                              <DraftNumberInput
+                                                value={(s as any).timeCapS}
+                                                commit={(v) =>
+                                                  onUpdateSet(wk.week - 1, sess.day, ex.id, si, {
+                                                    timeCapS: v,
+                                                  } as any)
+                                                }
+                                                min={10}
+                                                max={300}
+                                                msg="⚠ Лимит 10–300 с"
+                                                inputMode="numeric"
+                                                doMsg={doMsg}
                                                 type="number"
                                                 placeholder="с"
                                                 title="cap с"
-                                                aria-label={`Подход ${si + 1} лимит, с`}
-                                                value={(s as any).timeCapS ?? ''}
-                                                onChange={(e) =>
-                                                  onUpdateSet(wk.week - 1, sess.day, ex.id, si, {
-                                                    timeCapS: Number(e.target.value) || 0,
-                                                  } as any)
-                                                }
+                                                ariaLabel={`Подход ${si + 1} лимит, с`}
                                                 style={{
                                                   width: 54,
                                                   minHeight: 44,
@@ -2916,7 +3354,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 return (
                   <div
                     key={b.id}
-                    title={`${b.mode} ${b.weeks}нед${b.competitionDate ? ` · 🏁 ${b.competitionDate}` : ''}`}
+                    title={`${ruLabel(MODE_RU, b.mode)} ${b.weeks}нед${b.competitionDate ? ` · 🏁 ${b.competitionDate}` : ''}`}
                     style={{
                       width: `${w}%`,
                       background: grad,
@@ -3070,7 +3508,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   ✦ Собрать сезон 2 пика
                 </button>
               </div>
-              <InfoBanner tone="strong">
+              <InfoBanner tone="strong" live={false}>
                 Multi-peak: GPP {seasonGppWeeks}w + пик 1 ({plan.weeks}w) + переход {seasonTransWeeks}w + пик 2 (6w) —
                 1-й старт: дата конкурса (или +60 дн), 2-й: «Дата 2-го старта» (или +150 дн от первого), оба стронг
               </InfoBanner>
@@ -3082,7 +3520,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       {runnerOpen && plan && (
         <StrengthSessionRunner
           plan={plan}
-          onClose={() => setRunnerOpen(false)}
+          autoFocusClose={runnerFromLog}
+          onClose={() => {
+            setRunnerOpen(false);
+            setRunnerFromLog(false);
+          }}
           onLogChange={(action) => {
             setLogTick((t) => t + 1);
             onLogChange?.();
@@ -3106,7 +3548,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             <div style={{ marginBottom: 10 }}>
               <ChipToggle
                 active={demoAckForId === plan.id}
-                onClick={() => setDemoAckForId((prev) => (prev === plan.id ? null : plan.id))}
+                onClick={toggleDemoAck}
                 ariaLabel="Понимаю, что план на демо-весах"
               >
                 Понимаю, что план на демо-весах
@@ -3130,7 +3572,15 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               marginTop: 10,
             }}
           >
-            <button type="button" disabled={!plan} onClick={() => setRunnerOpen((v) => !v)} style={BTN}>
+            <button
+              type="button"
+              disabled={!plan}
+              onClick={() => {
+                setRunnerFromLog(false);
+                setRunnerOpen((v) => !v);
+              }}
+              style={BTN}
+            >
               🏋 Тренировка
             </button>
             {(plan.mode === 'weightlifting' || !!plan.wlMeetPlan) && (
@@ -3181,7 +3631,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
         plan={plan}
         logs={sessionLogs}
         onRefresh={bumpLogs}
-        onOpenRunner={() => setRunnerOpen(true)}
+        onOpenRunner={() => {
+          setRunnerFromLog(true);
+          setRunnerOpen(true);
+        }}
         defaultOpen={false}
       />
       <StrengthCueLibraryCard />

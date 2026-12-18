@@ -388,10 +388,14 @@ describe('canonicalPlanLogs: единая политика дедупликац�
     expect(forP1[1]).toBe(p1b); // дубль p1a/p1b: ts 20 > 10
     expect(JSON.stringify(logs)).toBe(before);
 
-    // plan == null / пустой id: все планы; ключ включает planId, поэтому p1b и p2 не склеиваются.
+    // plan == null: фильтра по плану нет (sessionLogAnalytics(null) = все записи).
     expect(canonicalPlanLogs(null, [p1a, p2])).toEqual([p1a, p2]);
-    expect(canonicalPlanLogs({ ...base, id: '' }, [p1a, p2])).toEqual([p1a, p2]);
+    // План-object с пустым/отсутствующим id: старая строгая семантика — логи чужих планов не смешиваются.
+    expect(canonicalPlanLogs({ ...base, id: '' }, [p1a, p2])).toEqual([]);
     expect(canonicalPlanLogs(undefined, [p1a, p2])).toEqual([p1a, p2]);
+    const noPlanId = { ...p1a, id: 'no-plan', planId: undefined } as unknown as Partial<SSessionSetLog>;
+    expect(canonicalPlanLogs(null, [noPlanId, p1a, p2])).toEqual([noPlanId, p1a, p2]);
+    expect(canonicalPlanLogs({ ...base, id: '' }, [noPlanId, p1a])).toEqual([]);
   });
 
   it('приоритет дублей: валидная нагрузка > больший конечный ts > позиция; порядок — по позиции победителя', () => {

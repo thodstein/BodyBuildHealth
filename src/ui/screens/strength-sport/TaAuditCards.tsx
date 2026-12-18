@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
-import { SectionCard, Badge, InfoBanner, Highlight, TEXT_3, ChipToggle } from './StrengthUI';
+import { SectionCard, Badge, InfoBanner, Highlight, TEXT_3, ChipToggle, PHASE_RU, ruLabel } from './StrengthUI';
 import { buildMeetDayPlan } from '../../../engines/strength-sport/strength-sport-ta-meet-day.engine';
 import {
   wlAttemptSuccessNote,
@@ -103,6 +103,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
   const [importOpen, setImportOpen] = React.useState(false);
   const [importText, setImportText] = React.useState('');
   const [mockHint, setMockHint] = React.useState(false);
+  const [clearConfirm, setClearConfirm] = React.useState(false);
   /** Единая честная запись дневника: state меняется всегда, ошибка хранилища — видима. */
   const persistAttempts = (next: AttemptLogEntry[]) => {
     const ok = saveAttemptLog(next);
@@ -142,10 +143,14 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
     });
     persistAttempts(next);
     setMockHint(false);
+    setClearConfirm(false);
   };
   const clearAttemptLog = () => {
     persistAttempts([]);
+    setClearConfirm(false);
   };
+  // Быстрая правка счёта дня: клик циклит зачётные попытки 0→1→2→3,
+  // сохраняя попыточные made-флаги (напр. 2 → [1,1,0], 3 → [1,1,1], 0 → [0,0,0]).
   const cycleEntry = (index: number, field: 'snatchMade' | 'cleanJerkMade') => {
     const cur = attemptLog[index]?.[field] ?? 0;
     const n = (cur + 1) % 4;
@@ -181,12 +186,16 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
     }
     persistAttempts(parsed);
     setMockHint(false);
+    setClearConfirm(false);
     setImportText('');
     setImportOpen(false);
   };
   const takeMockAttempts = () => {
-    setSnatchWins([1, 1, 1]);
-    setCjWins([1, 1, 1]);
+    // mockMeet хранит только симулированные заявки (веса 3+3) и не содержит отметок
+    // зачёта: подставлять «3/3 успеха» значило бы выдумать результат. Оставляем
+    // переключатели пустыми — зачётные попытки атлет отмечает вручную.
+    setSnatchWins([0, 0, 0]);
+    setCjWins([0, 0, 0]);
     setMockHint(true);
   };
   // В карточке — последние 5 стартов с реальными индексами дневника.
@@ -279,7 +288,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                 style={{ display: 'flex', gap: 8, flexWrap: 'wrap', color: w.status === 'high' ? '#ff9f0a' : '#fff' }}
               >
                 <b style={{ minWidth: 36 }}>Н{w.week}</b>
-                <span>{w.phase}</span>
+                <span>{ruLabel(PHASE_RU, w.phase)}</span>
                 <span>Comp {w.compInol}</span>
                 <span>{w.target ? `цель ${w.target[0]}–${w.target[1]}` : 'цель —'}</span>
                 <Badge color={w.status === 'high' ? '#ff9f0a' : w.status === 'low' ? '#7dd3fc' : '#30d158'}>
@@ -538,12 +547,45 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
             >
               импорт
             </button>
-            {attemptLog.length > 0 && (
-              <button type="button" onClick={clearAttemptLog} style={{ ...actionBtnStyle, opacity: 0.7 }}>
+            {attemptLog.length > 0 && !clearConfirm && (
+              <button
+                type="button"
+                data-ss="attempts-clear"
+                onClick={() => setClearConfirm(true)}
+                style={{ ...actionBtnStyle, opacity: 0.7 }}
+              >
                 очистить
               </button>
             )}
           </div>
+          {clearConfirm && attemptLog.length > 0 && (
+            <div
+              data-ss="attempts-clear-confirm"
+              role="group"
+              aria-label="Подтверждение очистки дневника попыток"
+              style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 11 }}
+            >
+              <span role="status" aria-live="polite" style={{ color: '#ff9f0a', lineHeight: 1.45 }}>
+                Точно очистить?
+              </span>
+              <button
+                type="button"
+                data-ss="attempts-clear-confirm-yes"
+                onClick={clearAttemptLog}
+                style={{ ...actionBtnStyle, border: '0.5px solid rgba(255,159,10,0.5)', color: '#ff9f0a' }}
+              >
+                Очистить
+              </button>
+              <button
+                type="button"
+                data-ss="attempts-clear-confirm-no"
+                onClick={() => setClearConfirm(false)}
+                style={actionBtnStyle}
+              >
+                Отмена
+              </button>
+            </div>
+          )}
           {importOpen && (
             <div data-ss="attempts-import-panel" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 10, color: TEXT_3 }}>
@@ -599,7 +641,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           )}
           {mockHint && (
             <div data-attempts-mock-hint role="status" aria-live="polite" style={{ fontSize: 10, color: '#ff9f0a' }}>
-              mock — план, а не результат; поправьте перед добавлением
+              mock — план, а не результат: 3/3 не подставляются, отметьте зачётные попытки вручную
             </div>
           )}
           {copyStatus && (
@@ -656,6 +698,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                   <button
                     type="button"
                     aria-label={`Рывок ${entry.date}`}
+                    title="Клик: зачётные попытки 0→1→2→3"
                     onClick={() => cycleEntry(index, 'snatchMade')}
                     style={entryBtnStyle}
                   >
@@ -664,6 +707,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                   <button
                     type="button"
                     aria-label={`Толчок ${entry.date}`}
+                    title="Клик: зачётные попытки 0→1→2→3"
                     onClick={() => cycleEntry(index, 'cleanJerkMade')}
                     style={entryBtnStyle}
                   >

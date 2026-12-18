@@ -193,14 +193,21 @@ describe('P1-8: замена упражнения в плане', () => {
     expect(next.role).toBe(old.role);
     expect(next.character).toBe(old.character);
     expect(next.sets).toBe(old.sets);
-    expect(next.reps).toBe(old.reps);
-    expect(next.rir).toBe(old.rir);
+    // Волна 15: reps/rir/weight синхронизируются с workSets через syncExerciseFromSets.
+    const repsList = oldSets.map((s) => Math.round(Number(s.reps) || 0));
+    const expReps =
+      Math.min(...repsList) === Math.max(...repsList)
+        ? String(repsList[0])
+        : `${Math.min(...repsList)}-${Math.max(...repsList)}`;
+    expect(next.reps).toBe(expReps);
+    const rirList = oldSets.map((s) => Number(s.rir)).filter((v) => Number.isFinite(v));
+    expect(next.rir).toBe(Math.min(...rirList));
     expect(next.tempo).toBe(old.tempo);
     expect(next.restSeconds).toBe(old.restSeconds);
-    expect(next.comment).toBe(old.comment);
+    expect(next.comment).toBeUndefined(); // старый comment не наследуется
     expect(next.workSets.length).toBe(oldSets.length);
     expect(next.sets).toBe(next.workSets.length);
-    expect(next.weight).toBe(next.workSets[0].weight);
+    expect(next.weight).toBe(Math.max(...next.workSets.map((s) => Number(s.weight))));
 
     const snap: any = plan.inputSnapshot || {};
     const base = basePmFor('back_squat', plan.workMax || {}) * variantPmFactor('back_squat');

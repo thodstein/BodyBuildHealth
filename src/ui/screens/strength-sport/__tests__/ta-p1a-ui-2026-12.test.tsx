@@ -237,6 +237,10 @@ describe('P1-6: женский режим «По самочувствию» + к
       const pelvic = container.querySelector('[data-ss="pelvic-floor-card"]') as HTMLElement | null;
       expect(pelvic).toBeTruthy();
       expect(pelvic!.textContent || '').toContain('Тазовое дно');
+      // Волна 15: карточка ленивая (lazyBody) — раскрываем перед проверкой тела.
+      const pelvicHead = pelvic!.querySelector('button.ss-sec-head') as HTMLButtonElement | null;
+      expect(pelvicHead).toBeTruthy();
+      if (pelvicHead!.getAttribute('aria-expanded') !== 'true') fireEvent.click(pelvicHead!);
       expect(pelvic!.textContent || '').toContain('не диагноз');
 
       // Открыть «Женский скрининг».

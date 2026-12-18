@@ -155,6 +155,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
         title="Техника упражнения"
         subtitle="пошагово · cue · ошибки · альтернативы"
         collapsible
+        lazyBody
         defaultOpen={false}
         summary={summary}
       >

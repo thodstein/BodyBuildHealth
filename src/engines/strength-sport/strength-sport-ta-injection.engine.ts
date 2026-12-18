@@ -13,7 +13,6 @@ import { basePmFor } from './strength-sport-pool.engine';
 import { recomputeAllWeekTotals } from './strength-sport-aggregates';
 import { auditInol } from './strength-sport-ta-inol.engine';
 import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
-import '../../core/exercise-catalog-ta-supplement';
 
 function basePmForTA(id: string, wm: any): number {
   // Один источник (pool.basePmFor): локальная копия не знала overheadPress и

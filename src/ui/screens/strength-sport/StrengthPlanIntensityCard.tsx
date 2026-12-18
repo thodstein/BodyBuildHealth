@@ -16,7 +16,7 @@ import {
   formatPlanIntensityText,
   formatPlanIntensityFactText,
 } from '../../../engines/strength-sport/strength-sport-plan-intensity.engine';
-import { BTN_SMALL, SectionCard, TEXT_3 } from './StrengthUI';
+import { BTN_SMALL, PHASE_RU, ruLabel, SectionCard, TEXT_3 } from './StrengthUI';
 import { copyText } from './clipboard';
 
 const BAND_ORDER = ['<70', '70-80', '80-90', '>=90', 'unknown'] as const;
@@ -205,7 +205,7 @@ export const StrengthPlanIntensityCard: React.FC<StrengthPlanIntensityCardProps>
                 return (
                   <div key={w.week} data-ss="plan-intensity-week" data-week={w.week} style={entryStyle}>
                     <div style={weekTitleStyle}>
-                      {`Нед ${w.week} · ${w.phase}${w.deload ? ' · разгрузка' : ''}${w.taper ? ' · тапер' : ''}`}
+                      {`Нед ${w.week} · ${ruLabel(PHASE_RU, w.phase)}${w.deload ? ' · разгрузка' : ''}${w.taper ? ' · тапер' : ''}`}
                     </div>
                     <div
                       style={lineStyle}

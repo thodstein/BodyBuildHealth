@@ -223,7 +223,7 @@ describe('StrengthSessionRunner: отмена последнего сета', ()
     expect((container.querySelector('[data-rest-timer]') as HTMLElement).textContent).toBe('02:00');
   });
 
-  it('ошибка localStorage.setItem при отмене → data-runner-save-error, onLogChange не зовётся', () => {
+  it('ошибка localStorage.setItem при отмене → отдельный runner-undo-error (не «сет в памяти»), onLogChange не зовётся', () => {
     const onLogChange = vi.fn();
     const { container } = render(<StrengthSessionRunner plan={planFixture()} onLogChange={onLogChange} />);
     fireEvent.click(screen.getByRole('button', { name: 'Сделано: Рывок сет 1' }));
@@ -235,9 +235,12 @@ describe('StrengthSessionRunner: отмена последнего сета', ()
     });
     try {
       fireEvent.click(container.querySelector('[data-runner-undo]') as HTMLButtonElement);
-      const err = container.querySelector('[data-runner-save-error]');
-      expect(err).toBeTruthy();
-      expect(err!.textContent || '').toContain('Не сохранено локально');
+      // Отказ отмены — отдельное состояние: баннер «сет в памяти: повторите…» не показываем.
+      expect(container.querySelector('[data-runner-save-error]')).toBeNull();
+      const undoErr = container.querySelector('[data-ss="runner-undo-error"]') as HTMLElement | null;
+      expect(undoErr).toBeTruthy();
+      expect(undoErr!.textContent || '').toBe('⚠ Не удалось отменить сет: журнал не перезаписан (квота)');
+      expect(undoErr!.textContent || '').not.toContain('сет в памяти');
       expect(onLogChange).toHaveBeenCalledTimes(2);
       // Запись в localStorage не удалась — там по-прежнему 2 сета
       expect(storedLog()).toHaveLength(2);
@@ -245,6 +248,11 @@ describe('StrengthSessionRunner: отмена последнего сета', ()
       expect(container.querySelector('[data-ss="session-summary"]')!.textContent || '').toContain('1/2');
       expect(container.querySelector('[data-runner-undo-msg]')).toBeNull();
       expect((container.querySelector('[data-runner-undo]') as HTMLButtonElement).disabled).toBe(false);
+
+      // Новое успешное действие очищает отдельную ошибку отмены.
+      spy.mockRestore();
+      fireEvent.click(screen.getByRole('button', { name: 'Сделано: Рывок сет 2' }));
+      expect(container.querySelector('[data-ss="runner-undo-error"]')).toBeNull();
     } finally {
       spy.mockRestore();
     }

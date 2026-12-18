@@ -168,6 +168,11 @@ describe('log progress: движок', () => {
       Math.round(Math.max(estimateE1RM(85, 3), estimateE1RM(90, 3), estimateE1RM(80, 2)) * 10) / 10,
     );
     expect(lift.bestWeightKg).toBe(90);
+    // Волна 15: план vs факт по лифту (новые поля обязательны, тесты обновлены осознанно).
+    expect(lift.plannedSets).toBe(5);
+    expect(lift.plannedTonnageKg).toBe(1060);
+    expect(lift.doneTonnageKg).toBe(925);
+    expect(lift.adherencePct).toBe(80);
     expect(lift.byWeek.map((w) => w.week)).toEqual([1, 2]);
     expect(lift.byWeek[0]).toEqual({
       week: 1,
@@ -175,6 +180,10 @@ describe('log progress: движок', () => {
       made: 2,
       bestE1rmKg: Math.round(Math.max(estimateE1RM(80, 3), estimateE1RM(85, 3), estimateE1RM(80, 2)) * 10) / 10,
       bestWeightKg: 85,
+      plannedSets: 3,
+      plannedTonnageKg: 720,
+      doneTonnageKg: 655,
+      adherencePct: 100,
     });
     expect(lift.byWeek[1]).toEqual({
       week: 2,
@@ -182,6 +191,10 @@ describe('log progress: движок', () => {
       made: 1,
       bestE1rmKg: Math.round(estimateE1RM(90, 3) * 10) / 10,
       bestWeightKg: 90,
+      plannedSets: 2,
+      plannedTonnageKg: 340,
+      doneTonnageKg: 270,
+      adherencePct: 50,
     });
     expect(r.analytics.recent7dVolumeKg).toBeGreaterThan(0);
     expect(r.analytics.prev7dVolumeKg).toBeGreaterThan(0);
@@ -371,7 +384,19 @@ describe('log progress: движок', () => {
     expect(lift.makePct).toBe(100);
     expect(lift.bestWeightKg).toBe(80);
     expect(lift.bestE1rmKg).toBe(expE1);
-    expect(lift.byWeek).toEqual([{ week: 1, attempts: 1, made: 1, bestE1rmKg: expE1, bestWeightKg: 80 }]);
+    expect(lift.byWeek).toEqual([
+      {
+        week: 1,
+        attempts: 1,
+        made: 1,
+        bestE1rmKg: expE1,
+        bestWeightKg: 80,
+        plannedSets: 3,
+        plannedTonnageKg: 720,
+        doneTonnageKg: 240,
+        adherencePct: 33.3,
+      },
+    ]);
     // Уникальные логи — тот же дедуп, что в buildWeekProgress.
     const uniq = uniquePlanLogsByWeek(plan, logs).get(1) ?? [];
     expect(uniq.length).toBe(1);
@@ -421,8 +446,28 @@ describe('log progress: движок', () => {
     const expW1 = Math.round(Math.max(estimateE1RM(80, 3), estimateE1RM(85, 2)) * 10) / 10;
     expect(expW1).toBe(90.7);
     expect(snatch.byWeek).toEqual([
-      { week: 1, attempts: 2, made: 1, bestE1rmKg: expW1, bestWeightKg: 85 },
-      { week: 2, attempts: 1, made: 1, bestE1rmKg: 99, bestWeightKg: 90 },
+      {
+        week: 1,
+        attempts: 2,
+        made: 1,
+        bestE1rmKg: expW1,
+        bestWeightKg: 85,
+        plannedSets: 3,
+        plannedTonnageKg: 720,
+        doneTonnageKg: 410,
+        adherencePct: 66.7,
+      },
+      {
+        week: 2,
+        attempts: 1,
+        made: 1,
+        bestE1rmKg: 99,
+        bestWeightKg: 90,
+        plannedSets: 2,
+        plannedTonnageKg: 340,
+        doneTonnageKg: 270,
+        adherencePct: 50,
+      },
     ]);
     // Лифт без валидной недели (NaN) не входит в lifts (по уникальным сетам с валидной неделей),
     // но остаётся в сырой аналитике; чужой planId (200 кг) не влияет на лучший вес/e1RM.
@@ -764,5 +809,193 @@ describe('log progress: движок', () => {
     expect(noPrText).not.toContain('PR (e1RM выше лучшего в более ранних неделях):');
     expect(noPrText).not.toMatch(/PMID/i);
     expect(noPrText).not.toMatch(/https?:\/\//i);
+  });
+
+  it('волна 15: план vs факт по лифту (planned*/doneTonnage/adherence), sets fallback, план-недели без факта, невалидные week/day отфильтрованы; вход не мутирован', () => {
+    const plan = makePlan({
+      weeks: 3,
+      weeksData: [
+        {
+          week: 1,
+          phase: 'accumulation',
+          sessions: [
+            {
+              day: 1,
+              sessionTag: 'snatch_day',
+              exercises: [
+                {
+                  id: 'snatch',
+                  name: 'Рывок',
+                  sets: 99, // workSets — массив, поэтому план берётся из workSets.length (2), а не sets
+                  workSets: [
+                    { weight: 80, reps: 3 },
+                    { weight: 80, reps: 3 },
+                  ],
+                },
+                {
+                  id: 'clean_and_jerk',
+                  name: 'Толчок',
+                  sets: 3, // workSets нет → fallback на sets
+                },
+              ],
+            },
+          ],
+        },
+        {
+          week: 2,
+          phase: 'intensification',
+          sessions: [
+            {
+              day: 1,
+              sessionTag: 'snatch_day',
+              exercises: [{ id: 'snatch', name: 'Рывок', sets: 1, workSets: [{ weight: 90, reps: 2 }] }],
+            },
+          ],
+        },
+        {
+          week: 3,
+          phase: 'peaking',
+          sessions: [
+            {
+              day: 1,
+              sessionTag: 'snatch_day',
+              exercises: [
+                {
+                  id: 'snatch',
+                  name: 'Рывок',
+                  sets: 2,
+                  workSets: [
+                    { weight: 100, reps: 2 },
+                    { weight: 'bad', reps: 3 }, // неконечный вес: сет в плане есть, в тоннаж не входит
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const logs: SSessionSetLog[] = [
+      log({
+        id: 's1',
+        planId: 'p-log',
+        week: 1,
+        day: 1,
+        setIndex: 0,
+        actualWeightKg: 80,
+        actualReps: 3,
+        made: true,
+        ts: NOW - 3 * DAY,
+      }),
+      log({
+        id: 's2',
+        planId: 'p-log',
+        week: 1,
+        day: 1,
+        setIndex: 1,
+        actualWeightKg: 85,
+        actualReps: 2,
+        made: false,
+        ts: NOW - 3 * DAY,
+      }),
+      log({
+        id: 'c1',
+        planId: 'p-log',
+        week: 1,
+        day: 1,
+        exerciseId: 'clean_and_jerk',
+        exerciseName: 'Толчок',
+        setIndex: 0,
+        actualWeightKg: 60,
+        actualReps: 3,
+        made: true,
+        ts: NOW - 3 * DAY,
+      }),
+      // Неделя вне плана: факт есть, плана нет → adherence null, planned* = 0.
+      log({
+        id: 's4',
+        planId: 'p-log',
+        week: 4,
+        day: 1,
+        setIndex: 0,
+        actualWeightKg: 100,
+        actualReps: 1,
+        made: true,
+        ts: NOW - 2 * DAY,
+      }),
+      // Невалидные week/day не должны попадать в sessions/byWeek/lifts.
+      log({ id: 'w0', week: 0, day: 0, setIndex: 0, actualWeightKg: 500, actualReps: 1, ts: NOW - DAY }),
+      log({ id: 'wnan', week: Number.NaN, day: 1, setIndex: 0, actualWeightKg: 500, actualReps: 1, ts: NOW - DAY }),
+      log({ id: 'wfrac', week: 1.5, day: 1, setIndex: 0, actualWeightKg: 500, actualReps: 1, ts: NOW - DAY }),
+      log({ id: 'd0', week: 1, day: 0, setIndex: 0, actualWeightKg: 500, actualReps: 1, ts: NOW - DAY }),
+      log({ id: 'dnan', week: 1, day: Number.NaN, setIndex: 0, actualWeightKg: 500, actualReps: 1, ts: NOW - DAY }),
+      log({ id: 'dfrac', week: 1, day: 1.5, setIndex: 0, actualWeightKg: 500, actualReps: 1, ts: NOW - DAY }),
+    ];
+    const planBefore = JSON.stringify(plan);
+    const logsBefore = JSON.stringify(logs);
+    const r = buildLogProgress(plan, logs, { nowMs: NOW })!;
+    expect(JSON.stringify(plan)).toBe(planBefore);
+    expect(JSON.stringify(logs)).toBe(logsBefore);
+
+    const snatch = r.lifts.find((l) => l.exerciseId === 'snatch')!;
+    expect(snatch.attempts).toBe(3);
+    expect(snatch.made).toBe(2);
+    // План: нед1 2×80×3=480, нед2 1×90×2=180, нед3 1×100×2=200 (второй сет с 'bad' — только сет).
+    expect(snatch.plannedSets).toBe(5);
+    expect(snatch.plannedTonnageKg).toBe(860);
+    // Факт: 80×3 + 85×2 + 100×1 = 240 + 170 + 100 = 510.
+    expect(snatch.doneTonnageKg).toBe(510);
+    expect(snatch.adherencePct).toBe(60);
+    expect(snatch.byWeek.map((w) => w.week)).toEqual([1, 4]);
+    expect(snatch.byWeek[0]).toEqual({
+      week: 1,
+      attempts: 2,
+      made: 1,
+      bestE1rmKg: Math.round(estimateE1RM(85, 2) * 10) / 10,
+      bestWeightKg: 85,
+      plannedSets: 2,
+      plannedTonnageKg: 480,
+      doneTonnageKg: 410,
+      adherencePct: 100,
+    });
+    expect(snatch.byWeek[1]).toEqual({
+      week: 4,
+      attempts: 1,
+      made: 1,
+      bestE1rmKg: Math.round(estimateE1RM(100, 1) * 10) / 10,
+      bestWeightKg: 100,
+      plannedSets: 0,
+      plannedTonnageKg: 0,
+      doneTonnageKg: 100,
+      adherencePct: null,
+    });
+
+    const cj = r.lifts.find((l) => l.exerciseId === 'clean_and_jerk')!;
+    expect(cj.plannedSets).toBe(3);
+    expect(cj.plannedTonnageKg).toBe(0);
+    expect(cj.doneTonnageKg).toBe(180);
+    expect(cj.adherencePct).toBe(33.3);
+    expect(cj.byWeek).toEqual([
+      {
+        week: 1,
+        attempts: 1,
+        made: 1,
+        bestE1rmKg: Math.round(estimateE1RM(60, 3) * 10) / 10,
+        bestWeightKg: 60,
+        plannedSets: 3,
+        plannedTonnageKg: 0,
+        doneTonnageKg: 180,
+        adherencePct: 33.3,
+      },
+    ]);
+
+    // Сессии: только целые week>=1 и day>=1; группа «0:0»/NaN/дробные не создают записей.
+    expect(r.sessions.map((s) => `${s.week}:${s.day}`)).toEqual(['4:1', '1:1']);
+    expect(
+      r.sessions.every((s) => Number.isInteger(s.week) && s.week >= 1 && Number.isInteger(s.day) && s.day >= 1),
+    ).toBe(true);
+    // 500 кг из невалидных week/day не попали в лучший вес/e1RM.
+    expect(snatch.bestWeightKg).toBe(100);
+    expect(snatch.bestE1rmKg).toBe(Math.round(estimateE1RM(100, 1) * 10) / 10);
   });
 });

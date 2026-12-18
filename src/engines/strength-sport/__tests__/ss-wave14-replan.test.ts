@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildStrengthSportPlan } from '../strength-sport-builder.engine';
 import { replanRemainder } from '../strength-sport-replan.engine';
+import { PCT_MAX, PCT_MIN } from '../strength-sport-load-edit.engine';
 import type { SSessionSetLog } from '../strength-sport-session-runner.engine';
 import type {
   StrengthSportExercise,
@@ -140,6 +141,11 @@ function expectedScaledWeight(w: number, factor: number): number {
   return Math.max(0, Math.round((w * factor) / 2.5) * 2.5);
 }
 
+function expectedScaledPct(oldPct: number, factor: number): number {
+  const low = Math.min(oldPct, PCT_MIN);
+  return Math.min(PCT_MAX, Math.max(low, Math.round(oldPct * factor)));
+}
+
 function exerciseWeights(ex: StrengthSportExercise): number[] {
   const out: number[] = [];
   if (typeof ex.weight === 'number') out.push(ex.weight);
@@ -232,7 +238,7 @@ function expectPlanScaledByFactors(
           const rw = resEx.workSets[wi];
           expect(rw.weight).toBe(expectedScaledWeight(Number(ow.weight), factor));
           if (typeof ow.pct === 'number' && ow.pct > 0) {
-            expect(rw.pct).toBe(Math.round(ow.pct * factor));
+            expect(rw.pct).toBe(expectedScaledPct(ow.pct, factor));
           } else {
             expect(rw.pct).toBe(ow.pct);
             expect('pct' in rw).toBe('pct' in ow);
@@ -442,7 +448,7 @@ describe('replanRemainder: пересборка остатка по факту �
     expect(rationale.slice(0, plan.rationale.length)).toEqual(plan.rationale);
     expect(rationale).toHaveLength(plan.rationale.length + 1);
     const line = rationale[rationale.length - 1];
-    expect(line).toContain('Остаток пересобран по факту журнала после нед 2:');
+    expect(line).toMatch(/^Остаток пересобран по факту журнала после нед 2 \[sig:[0-9a-f]{8}\]:/);
     expect(line).toContain(`изменено упражнений ${expected.exercises.length}`);
     expect(line).toContain(`недель ${expected.weeks.join(', ')}`);
     expect(line).toContain('эвристика приложения; прожитые недели не тронуты');
@@ -546,7 +552,7 @@ describe('replanRemainder: мелкий план — структура, pct, wa
     const rationale = res.plan!.rationale;
     expect(rationale).toHaveLength(plan.rationale.length + 1);
     expect(rationale[0]).toBe('исходный план');
-    expect(rationale[1]).toContain('после нед 1:');
+    expect(rationale[1]).toMatch(/после нед 1 \[sig:[0-9a-f]{8}\]:/);
     expect(rationale[1]).toContain('изменено упражнений 2');
     expect(rationale[1]).toContain('недель 2, 3');
     expect(rationale[1]).toContain('эвристика приложения; прожитые недели не тронуты');
@@ -555,6 +561,52 @@ describe('replanRemainder: мелкий план — структура, pct, wa
     expect(res.warnings.some((w) => w.includes('нет факта по упражнениям:') && w.includes('futureOnly'))).toBe(true);
     expect(res.warnings.some((w) => w.includes('body') && w.includes('пропущено'))).toBe(true);
     expect(res.note).toMatch(/эвристика/i);
+  });
+
+  it('pct клампится в коридор: 102 ×1.15 → PCT_MAX (110), 30 ×0.85 → PCT_MIN (30), старый <PCT_MIN не поднимается', () => {
+    const withFuturePct = (pct: number): StrengthSportPlan => {
+      const plan = tinyPlan();
+      for (const wkNo of [2, 3]) {
+        const wk = plan.weeksData.find((w) => w.week === wkNo)!;
+        const ex = wk.sessions[0].exercises.find((e) => e.id === 'lift')!;
+        ex.workSets.forEach((ws) => (ws.pct = pct));
+      }
+      return plan;
+    };
+
+    const high = replanRemainder(withFuturePct(102), [mkLog({ week: 1, exerciseId: 'lift', actualWeightKg: 115 })], {
+      completedThroughWeek: 1,
+    });
+    expect(high.ok).toBe(true);
+    for (const wkNo of [2, 3]) {
+      const ex = high.plan!.weeksData.find((w) => w.week === wkNo)!.sessions[0].exercises.find((e) => e.id === 'lift')!;
+      expect(ex.workSets.map((s) => s.pct)).toEqual([PCT_MAX, PCT_MAX]);
+      expect(Math.max(...ex.workSets.map((s) => s.pct!))).toBeLessThanOrEqual(PCT_MAX);
+    }
+
+    const low = replanRemainder(withFuturePct(PCT_MIN), [mkLog({ week: 1, exerciseId: 'lift', actualWeightKg: 85 })], {
+      completedThroughWeek: 1,
+    });
+    expect(low.ok).toBe(true);
+    for (const wkNo of [2, 3]) {
+      const ex = low.plan!.weeksData.find((w) => w.week === wkNo)!.sessions[0].exercises.find((e) => e.id === 'lift')!;
+      expect(ex.workSets.map((s) => s.pct)).toEqual([PCT_MIN, PCT_MIN]);
+      expect(Math.min(...ex.workSets.map((s) => s.pct!))).toBeGreaterThanOrEqual(PCT_MIN);
+    }
+
+    // Существующий pct < PCT_MIN не поднимается до PCT_MIN при росте (аксессуары циклов).
+    const accessory = replanRemainder(
+      withFuturePct(20),
+      [mkLog({ week: 1, exerciseId: 'lift', actualWeightKg: 115 })],
+      { completedThroughWeek: 1 },
+    );
+    expect(accessory.ok).toBe(true);
+    for (const wkNo of [2, 3]) {
+      const ex = accessory
+        .plan!.weeksData.find((w) => w.week === wkNo)!
+        .sessions[0].exercises.find((e) => e.id === 'lift')!;
+      expect(ex.workSets.map((s) => s.pct)).toEqual([23, 23]); // 20 × 1.15 = 23, не 30
+    }
   });
 
   it('факт +40% → кламп ×1.15, факт −40% → кламп ×0.85 (эвристика приложения)', () => {

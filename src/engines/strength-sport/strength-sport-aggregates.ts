@@ -7,12 +7,21 @@
 import type { StrengthSportExercise, StrengthSportWeek } from './strength-sport.types';
 
 export function recomputeWeekTotals(wk: StrengthSportWeek): void {
+  if (!wk || typeof wk !== 'object') return;
   let sets = 0;
   let tonnage = 0;
-  for (const s of wk.sessions || []) {
-    for (const e of s.exercises || []) {
+  // Устойчивость к структурно битому плану (живая валидация проверяет его до пересчёта):
+  // null/не-массивы в sessions/exercises/workSets и null-элементы пропускаются, а не бросают TypeError.
+  const sessions = Array.isArray(wk.sessions) ? wk.sessions : [];
+  for (const s of sessions) {
+    if (!s || typeof s !== 'object') continue;
+    const exercises = Array.isArray(s.exercises) ? s.exercises : [];
+    for (const e of exercises) {
+      if (!e || typeof e !== 'object') continue;
       sets += Math.max(0, Number(e.sets) || 0);
-      for (const ws of e.workSets || []) {
+      const workSets = Array.isArray(e.workSets) ? e.workSets : [];
+      for (const ws of workSets) {
+        if (!ws || typeof ws !== 'object') continue;
         const w = Number(ws.weight);
         const r = Number(ws.reps);
         if (Number.isFinite(w) && Number.isFinite(r) && w > 0 && r > 0) tonnage += w * r;

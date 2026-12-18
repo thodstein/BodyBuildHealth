@@ -74,12 +74,20 @@ describe('plan coach: сборка подсказок из существующ�
           source: 'docs/TA-PLANNER-AUDIT-2026-11.md §6.3',
         },
       ],
+      // Волна 15: коуч читает ЖИВУЮ проверку плана, а не снимок validation.
+      // Дубль недели — реальная ошибка текущего плана; старый снимок игнорируется.
       validation: { ok: false, warnings: [], errors: ['Ошибка тестовая'] },
+      weeksData: [
+        { week: 1, phase: 'accumulation', deload: false, sessions: [] },
+        { week: 1, phase: 'accumulation', deload: false, sessions: [] },
+      ],
     });
     const r = buildPlanCoach(plan, { logs: [], checkins: [] });
     expect(ids(r)).toEqual(
       expect.arrayContaining(['coach_validation_errors', 'coach_placeholder', 'coach_ratio_snatch_cj']),
     );
+    expect(r.tips[0].text).toContain('дубль номера недели 1');
+    expect(r.tips[0].text).not.toContain('Ошибка тестовая');
     const ph = r.tips.find((t) => t.id === 'coach_placeholder')!;
     expect(ph.severity).toBe('warn');
     expect(ph.text).toContain('snatch, frontSquat');

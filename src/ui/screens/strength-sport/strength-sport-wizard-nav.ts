@@ -6,6 +6,7 @@
  * Черновик — отдельный ключ `he_ss_wizard_draft_v1`, чтобы не смешиваться с
  * `he_ss_wizard_state_v1` (9 полей хука) и собранным планом.
  */
+import { isIsoDate, shiftIsoDate } from '../../../core/local-date';
 
 export const SS_WIZARD_DRAFT_KEY = 'he_ss_wizard_draft_v1';
 
@@ -62,6 +63,85 @@ export function parseSsWizardDraft(raw: string | null): { step?: SSStep; data: R
 export function serializeSsWizardDraft(d: Record<string, any>): string {
   const src = d && typeof d === 'object' && !Array.isArray(d) ? d : {};
   return JSON.stringify({ ...src, v: 1 });
+}
+
+/** Совместимость фокуса зала с режимом (ТА/стронг/гибрид). */
+export function isSSFocusCompatible(focus: string | null | undefined, mode: string | null | undefined): boolean {
+  if (!focus) return true;
+  if (mode === 'hybrid') return true;
+  if (focus === 'snatch' || focus === 'clean') return mode === 'weightlifting';
+  if (focus === 'carry' || focus === 'stone') return mode === 'strongman';
+  return focus === 'squat' || focus === 'overhead';
+}
+
+/**
+ * Дневная нагрузка из записи дневника (плоская форма loadHubDiaryFlatEntries или sRPE):
+ *  - явные load/sRPE/rpe > 0 — как раньше в хуке;
+ *  - иначе объём подходов v2 (weightKg × reps, без разминки) — тоннаж записи.
+ * ACWR EWMA инвариантен к масштабу, поэтому тоннаж и RPE-суммы дают одинаковые зоны.
+ */
+export function ssDiaryEntryLoad(entry: any): number {
+  if (!entry || typeof entry !== 'object') return 0;
+  const direct = Number(entry.load ?? entry.sRPE ?? entry.rpe);
+  if (Number.isFinite(direct) && direct > 0) return direct;
+  const sets = Array.isArray(entry.sets) ? entry.sets : [];
+  let load = 0;
+  for (const s of sets) {
+    if (!s || typeof s !== 'object' || s.isWarmup === true) continue;
+    const w = Number(s.weightKg ?? s.weight);
+    const reps = Number(s.reps);
+    if (Number.isFinite(w) && w > 0 && Number.isFinite(reps) && reps > 0) load += w * reps;
+  }
+  return load;
+}
+
+/** Дневные нагрузки по датам (хронологически) из плоских записей дневника. */
+export function ssDiaryDailyLoads(entries: any[]): Array<{ date: string; load: number }> {
+  const daily: Record<string, number> = {};
+  for (const e of Array.isArray(entries) ? entries : []) {
+    const d = typeof e?.date === 'string' ? e.date.slice(0, 10) : '';
+    if (!d) continue;
+    const load = ssDiaryEntryLoad(e);
+    if (!(load > 0)) continue;
+    daily[d] = (daily[d] || 0) + load;
+  }
+  return Object.keys(daily)
+    .sort()
+    .map((date) => ({ date, load: Math.round(daily[date] * 10) / 10 }));
+}
+
+/**
+ * Календарное окно дневной нагрузки (окно из `days` дней, последний день — последняя
+ * дата с нагрузкой; пропущенные дни = 0 — как в strength-sport-trends.engine srpeAcwrFor).
+ * Возвращает дневной ряд для acwrEwmaSS, сумму последних 7 календарных дней и число
+ * дней с нагрузкой внутри окна. Пустой/битый вход → null.
+ */
+export function ssDiaryCalendarWindow(
+  daily: Array<{ date: string; load: number }>,
+  days = 28,
+): { dailyLoads: number[]; weekLoad: number; activeDays: number } | null {
+  const valid = (Array.isArray(daily) ? daily : [])
+    .map((d) => ({
+      date: typeof d?.date === 'string' ? d.date.slice(0, 10) : '',
+      load: Number(d?.load),
+    }))
+    .filter((d) => isIsoDate(d.date) && Number.isFinite(d.load) && d.load > 0)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  if (!valid.length) return null;
+  const span = Math.max(1, Math.trunc(days) || 28);
+  const maxDay = valid[valid.length - 1].date;
+  const sums = new Map<string, number>();
+  for (const d of valid) sums.set(d.date, (sums.get(d.date) || 0) + d.load);
+  const dailyLoads: number[] = [];
+  let weekLoad = 0;
+  let activeDays = 0;
+  for (let i = span - 1; i >= 0; i--) {
+    const load = sums.get(shiftIsoDate(maxDay, -i)) || 0;
+    dailyLoads.push(load);
+    if (load > 0) activeDays += 1;
+    if (i < 7) weekLoad += load;
+  }
+  return { dailyLoads, weekLoad: Math.round(weekLoad * 10) / 10, activeDays };
 }
 
 // ─── «Готовность к сборке» (чек-лист до сборки плана) ───

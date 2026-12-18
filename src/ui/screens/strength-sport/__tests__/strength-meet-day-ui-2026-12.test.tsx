@@ -369,6 +369,49 @@ describe('StrengthMeetDay: таймеры (fake timers)', () => {
     }
   });
 
+  it('reload/ремаунт с активным таймером: дедлайн восстанавливается (now + остаток), тик/пауза/старт работают', () => {
+    vi.useFakeTimers();
+    try {
+      const first = render(<StrengthMeetDay plan={makePlan()} />);
+      const section1 = sectionByTitle(first.container, 'Таймер попытки');
+      fireEvent.click(within(section1).getByRole('button', { name: 'Старт' }));
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(first.container.querySelector('[data-meet-timer]')?.textContent).toBe('0:55');
+      const savedBefore = readSaved();
+      expect(savedBefore.timerRunning).toBe(true);
+      expect(savedBefore.timerElapsedSec).toBe(5);
+      first.unmount();
+
+      // «Перезагрузка»: в storage только timerRunning/timerElapsedSec, дедлайна нет —
+      // остаток восстанавливается от момента загрузки, тик продолжает идти.
+      const second = render(<StrengthMeetDay plan={makePlan()} />);
+      const timerText = () => second.container.querySelector('[data-meet-timer]')?.textContent;
+      expect(timerText()).toBe('0:55');
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+      expect(timerText()).toBe('0:53');
+      expect(readSaved().timerRunning).toBe(true);
+      expect(readSaved().timerElapsedSec).toBe(7);
+
+      // Пауза фиксирует остаток, «Старт» продолжает с него (а не замирает).
+      const section = sectionByTitle(second.container, 'Таймер попытки');
+      fireEvent.click(within(section).getByRole('button', { name: 'Пауза' }));
+      expect(timerText()).toBe('0:53');
+      expect(readSaved().timerRunning).toBe(false);
+      fireEvent.click(within(section).getByRole('button', { name: 'Старт' }));
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(timerText()).toBe('0:52');
+      second.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('бейдж «Сигнал 30 с» появляется после 30 с; у 2:00 — сигналы 30 и 90 с', () => {
     vi.useFakeTimers();
     try {

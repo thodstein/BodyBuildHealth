@@ -14,7 +14,7 @@ export const POSE_EVIDENCE = EVIDENCE_POSE;
 
 /** Честная пометка статуса позы для UI/печати: видео-оценка — эксперимент, не диагноз. */
 export const POSE_STATUS_NOTE =
-  'Эксперимент: оценка углов по видео — ориентир, не диагноз; on-device/офлайн, без сети; проверьте с тренером';
+  'Эксперимент: оценка углов по видео — ориентир, не диагноз; расчёт углов по точкам — офлайн, загрузка pose-модели (если используется) требует сети/CDN; модель — не измерение; проверьте с тренером';
 
 export interface Landmark {
   x: number;
@@ -77,7 +77,9 @@ export function livePoseStatus(angles: JointAnglesPose): { ok: boolean; faults: 
 }
 
 // CDN MediaPipe — parity с arm-motion-capture ensureHandsModel
-// Пытаемся загрузить Tasks Vision WASM (0.10+), fallback legacy pose@0.5
+// Пытаемся загрузить Tasks Vision WASM (0.10+), fallback legacy pose@0.5.
+// ВАЖНО: эти загрузчики ходят в сеть (cdn.jsdelivr.net); офлайн-оценка углов —
+// estimateAnglesFromLandmarks (без ML/CDN).
 export function hasPoseSupport(): boolean {
   return (
     typeof (globalThis as any).Pose !== 'undefined' ||
@@ -94,6 +96,7 @@ export function hasTasksVisionSupport(): boolean {
     typeof (globalThis as any).PoseLandmarker !== 'undefined'
   );
 }
+/** @deprecated Тянет MediaPipe Tasks Vision с CDN (нужна сеть); офлайн-углы — estimateAnglesFromLandmarks. */
 export async function ensureTasksVision(): Promise<boolean> {
   if (hasTasksVisionSupport()) return true;
   if (typeof document === 'undefined') return false;
@@ -123,6 +126,7 @@ export async function ensureTasksVision(): Promise<boolean> {
     return false;
   }
 }
+/** @deprecated Тянет MediaPipe Pose с CDN (нужна сеть); офлайн-углы — estimateAnglesFromLandmarks. */
 export async function ensurePoseModel(): Promise<boolean> {
   if (hasPoseSupport()) return true;
   // пробуем Tasks Vision первым

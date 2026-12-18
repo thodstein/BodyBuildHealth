@@ -274,13 +274,26 @@ export const STRONG_FALLBACK: Record<string, string> = {
   sled_push: 'farmers_walk_heavy',
 };
 
+const SS_SPECIALTY_EQUIPMENT = new Set([
+  'other',
+  'specialty',
+  'plate',
+  'kettlebell',
+  'band',
+  'suspension',
+  'smith',
+  'rope',
+  'sled',
+]);
+
 export function filterPool(ids: string[], input: StrengthSportInput): string[] {
   let out = [...ids];
   if (input.excludedExercises?.length) {
     const excl = new Set(input.excludedExercises.map((s) => s.toLowerCase()));
     out = out.filter((id) => !excl.has(id.toLowerCase()));
   }
-  const eq = (input.equipment || []).map((s) => String(s).toLowerCase());
+  const eq = (input.equipment || []).map((s) => String(s).toLowerCase()).filter(Boolean);
+  const eqSet = new Set(eq);
   const hasOther = eq.includes('other') || eq.includes('specialty') || eq.length === 0;
   // Травма/мобильность — жёсткий safety-гейт: упражнение, исключённое им, не
   // возвращается fallback-ом. Раньше пустой пул «добивался» через beforeInjury,
@@ -297,6 +310,33 @@ export function filterPool(ids: string[], input: StrengthSportInput): string[] {
     if (!avoidAxial) return pool;
     const nonAxial = pool.filter((id) => !isAxialLoadExerciseSS(id));
     return nonAxial.length > 0 ? nonAxial : pool.slice(0, 2); // всё осевое — как раньше
+  };
+  // P2 (волна 15): непустой список оборудования фильтрует не-стронг кандидатов
+  // по реальному снаряду (getExerciseByIdFull/SS_EX_META), а не только стронг-фолбэк.
+  // bodyweight доступен всегда; barbell — только при явном 'barbell';
+  // other/specialty (и прочий нестандартный инвентарь) — при 'other'/'specialty';
+  // неизвестный/пустой снаряд не отбрасываем. Стронг-кандидаты не фильтруем —
+  // у них своя логика fallback/замены без снаряда. Применяется ПОСЛЕ стронг-
+  // фолбэка (чтобы не путать пустой из-за оборудования пул с пустым пулом tier).
+  const equipmentAllows = (id: string): boolean => {
+    if (eq.length === 0) return true;
+    if (isStrong(id)) return true;
+    let rawEq: unknown = '';
+    try {
+      const hit = getExerciseById(id);
+      if (!hit && !Object.prototype.hasOwnProperty.call(SS_EX_META, id)) return true;
+      rawEq = hit ? (hit as any).equipment : getExerciseMeta(id)?.equipment;
+    } catch {
+      rawEq = '';
+    }
+    const rawEmpty = rawEq == null || (Array.isArray(rawEq) ? rawEq.length === 0 : String(rawEq).trim() === '');
+    if (rawEmpty) return true; // неизвестный/пустой снаряд не отбрасываем
+    const equipment = equipmentPrimarySS(rawEq);
+    if (!equipment || equipment === 'unknown' || equipment === 'universal' || equipment === 'bodyweight') return true;
+    if (equipment === 'barbell') return eqSet.has('barbell');
+    if (SS_SPECIALTY_EQUIPMENT.has(equipment)) return hasOther;
+    if (['dumbbell', 'machine', 'cable'].includes(equipment)) return eqSet.has(equipment);
+    return true; // неизвестное оборудование не отбрасываем
   };
   const beforeTier = [...out];
   out = filterByTier(out, input.level, input.allowExotic, hasOther);
@@ -343,12 +383,26 @@ export function filterPool(ids: string[], input: StrengthSportInput): string[] {
     }
     if (out.length === 0) out = ['back_squat', 'deadlift', 'ohp'].slice(0, 3);
   }
-  const safe = preferNonAxial(applySafety(out));
+  const equipped = eq.length > 0 ? out.filter(equipmentAllows) : out;
+  const equippedBeforeTier = eq.length > 0 ? beforeTier.filter(equipmentAllows) : beforeTier;
+  const safe = preferNonAxial(applySafety(equipped));
   if (safe.length > 0) return safe;
   // Пул опустел после safety-фильтров. Возврат beforeInjury нарушил бы
   // инвариант (это ровно исключённые травмой движения). Ослабляем только
   // tier/equipment (софт-ограничения), а safety применяем повторно.
-  return preferNonAxial(applySafety(beforeTier));
+  const relaxed = preferNonAxial(applySafety(equippedBeforeTier));
+  if (relaxed.length > 0) return relaxed;
+  // P1 (волна 15): equipment-фильтр не должен оставлять сессию без упражнений,
+  // когда под выбранный снаряд в пуле ничего нет (ТА/гибрид + dumbbell/machine/
+  // cable/other, где почти все кандидаты — штанга/стронг). Откатываемся к
+  // кандидатам без equipment-фильтра (сначала tier-пул out со стронг-фолбэком,
+  // затем beforeTier), safety-гейт (травмы/мобильность) применяем повторно.
+  if (eq.length > 0) {
+    const noEquipment = preferNonAxial(applySafety(out));
+    if (noEquipment.length > 0) return noEquipment;
+    return preferNonAxial(applySafety(beforeTier));
+  }
+  return [];
 }
 
 export function gentleFactor(id: string, injuries: any[] | undefined): number {
@@ -908,10 +962,22 @@ export const SS_TECHNIQUE: Record<string, string> = {
  * В плане рывок и толчок печатались как «присед», а логика по pattern считала их
  * сквотами. Каталог остаётся источником equipment/technique/loadModel.
  */
+/**
+ * Первичный снаряд упражнения из каталога (строка или массив после дедупа по
+ * имени) в нижнем регистре. Массив (14 записей основного каталога) раньше ломал
+ * сравнение `String(eq).toLowerCase()` → «barbell,dumbbell» ложно исключался.
+ */
+export function equipmentPrimarySS(eq: unknown): string {
+  if (Array.isArray(eq)) {
+    const first = eq.find((v) => v != null && String(v).trim() !== '');
+    return first != null ? String(first).trim().toLowerCase() : 'barbell';
+  }
+  const s = eq == null ? '' : String(eq).trim();
+  return s ? s.toLowerCase() : 'barbell';
+}
+
 function primaryEquipment(main: any): string {
-  const eq = main?.equipment;
-  if (Array.isArray(eq)) return String(eq[0] || 'barbell');
-  return eq || 'barbell';
+  return equipmentPrimarySS(main?.equipment);
 }
 
 export function getExerciseMeta(

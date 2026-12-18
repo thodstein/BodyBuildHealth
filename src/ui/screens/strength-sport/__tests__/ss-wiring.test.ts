@@ -160,7 +160,10 @@ describe('PlanView: правки упражнений и сетов реальн
         plan={plan}
         logs={sessionLogs}
         onRefresh={bumpLogs}
-        onOpenRunner={() => setRunnerOpen(true)}
+        onOpenRunner={() => {
+          setRunnerFromLog(true);
+          setRunnerOpen(true);
+        }}
         defaultOpen={false}
       />`,
     );

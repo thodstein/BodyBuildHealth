@@ -35,6 +35,7 @@ export const StrengthTrendsCard: React.FC<StrengthTrendsCardProps> = ({ plan }) 
         title="Тренды восстановления"
         subtitle="сон · чек-ин · HRV · sRPE · advisory, не автоправка веса"
         collapsible
+        lazyBody
         defaultOpen={false}
         summary={`сон ${fmt(report.sleep.avgHours, ' ч')} · чек-ин ${fmt(report.checkins.avgScore)} · HRV ${fmt(report.hrv.mean, ' мс')}`}
       >

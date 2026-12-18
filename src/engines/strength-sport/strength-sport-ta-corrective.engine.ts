@@ -44,12 +44,28 @@ export type TACorrectivePhase = 'technique' | 'strength' | 'stability';
 
 /** Теги ошибок движения (единый словарь хаба: видео/углы/bar-path → коррекция). */
 export type TACorrectiveErrorTag =
-  | 'early_pull' | 'hips_rise' | 'bar_forward' | 'jump_forward'
-  | 'weak_extension' | 'slow_turnover' | 'high_catch' | 'soft_catch'
-  | 'pressout' | 'bar_crash' | 'unstable_overhead' | 'early_arm_bend'
-  | 'dip_forward' | 'dip_deep' | 'slow_dip' | 'drive_forward'
-  | 'split_short' | 'split_asym' | 'elbows_slow' | 'chest_collapse'
-  | 'feet_error' | 'knee_touch';
+  | 'early_pull'
+  | 'hips_rise'
+  | 'bar_forward'
+  | 'jump_forward'
+  | 'weak_extension'
+  | 'slow_turnover'
+  | 'high_catch'
+  | 'soft_catch'
+  | 'pressout'
+  | 'bar_crash'
+  | 'unstable_overhead'
+  | 'early_arm_bend'
+  | 'dip_forward'
+  | 'dip_deep'
+  | 'slow_dip'
+  | 'drive_forward'
+  | 'split_short'
+  | 'split_asym'
+  | 'elbows_slow'
+  | 'chest_collapse'
+  | 'feet_error'
+  | 'knee_touch';
 
 export interface TACorrectiveProtocol {
   sets: number;
@@ -84,453 +100,1248 @@ export interface TACorrectivePick extends TACorrectiveExercise {
 }
 
 const P = (
-  id: string, nameRu: string, targets: WLWeakPoint[], errors: TACorrectiveErrorTag[],
-  causes: TAWeakCause[], level: TACorrectiveLevel, phase: TACorrectivePhase,
-  protocol: TACorrectiveProtocol, cues: string[], progression: string,
-  regression: string, source: string,
-): TACorrectiveExercise => ({ id, nameRu, targets, errors, causes, level, phase, protocol, cues, progression, regression, source });
+  id: string,
+  nameRu: string,
+  targets: WLWeakPoint[],
+  errors: TACorrectiveErrorTag[],
+  causes: TAWeakCause[],
+  level: TACorrectiveLevel,
+  phase: TACorrectivePhase,
+  protocol: TACorrectiveProtocol,
+  cues: string[],
+  progression: string,
+  regression: string,
+  source: string,
+): TACorrectiveExercise => ({
+  id,
+  nameRu,
+  targets,
+  errors,
+  causes,
+  level,
+  phase,
+  protocol,
+  cues,
+  progression,
+  regression,
+  source,
+});
 
-/** Канон библиотеки (~40 записей; покрывает все 16 WLWeakPoint ≥3 шт). */
+/** Канон библиотеки (86 записей; покрывает все 16 WLWeakPoint ≥3 шт). */
 export const TA_CORRECTIVES: TACorrectiveExercise[] = [
   // ── РЫВОК: отрыв / середина ──
-  P('deficit_snatch', 'Рывок с дефицита 3–5 см', ['snatch_off_floor', 'pull_start'],
-    ['early_pull', 'hips_rise', 'bar_forward'], ['technique', 'strength'], 'intermediate', 'strength',
+  P(
+    'deficit_snatch',
+    'Рывок с дефицита 3–5 см',
+    ['snatch_off_floor', 'pull_start'],
+    ['early_pull', 'hips_rise', 'bar_forward'],
+    ['technique', 'strength'],
+    'intermediate',
+    'strength',
     { sets: 4, reps: 3, pct: 70, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
     ['Спина — один угол до колен', 'Толкай пол, не рви гриф', 'Гриф на голенях'],
-    'Дефицит 5 см → пауза 2 с у пола', 'Убрать дефицит → рывок с паузой у пола', 'Gourgoulis 2000; Everett segment'),
-  P('pause_snatch', 'Рывок с паузой (пол/колено) 2 с', ['snatch_off_floor', 'snatch_mid', 'clean_mid'],
-    ['early_pull', 'hips_rise', 'bar_forward'], ['technique', 'mobility'], 'all', 'technique',
+    'Дефицит 5 см → пауза 2 с у пола',
+    'Убрать дефицит → рывок с паузой у пола',
+    'Gourgoulis 2000; Everett segment',
+  ),
+  P(
+    'pause_snatch',
+    'Рывок с паузой (пол/колено) 2 с',
+    ['snatch_off_floor', 'snatch_mid', 'clean_mid'],
+    ['early_pull', 'hips_rise', 'bar_forward'],
+    ['technique', 'mobility'],
+    'all',
+    'technique',
     { sets: 3, reps: 3, pct: 65, rir: 2, tempo: 'X-2-X-0', restSeconds: 120 },
     ['Пауза — замри, не качай', 'После паузы — взрыв, не дожимай'],
-    'Пауза у пола → пауза на колене → segment', 'Вис на колене без паузы', 'Everett halting; QWA'),
-  P('segment_snatch', 'Сегментный рывок (пол–колено–взрыв)', ['snatch_off_floor', 'snatch_mid'],
-    ['early_pull', 'hips_rise', 'jump_forward'], ['technique'], 'intermediate', 'technique',
+    'Пауза у пола → пауза на колене → segment',
+    'Вис на колене без паузы',
+    'Everett halting; QWA',
+  ),
+  P(
+    'segment_snatch',
+    'Сегментный рывок (пол–колено–взрыв)',
+    ['snatch_off_floor', 'snatch_mid'],
+    ['early_pull', 'hips_rise', 'jump_forward'],
+    ['technique'],
+    'intermediate',
+    'technique',
     { sets: 3, reps: 2, pct: 65, rir: 2, tempo: 'X-1-X-0', restSeconds: 120 },
     ['Каждый сегмент — стоп 1 с', 'Следи за смещением назад после срыва'],
-    'Добавить вес → slow-pull рывок', 'Lift-off (отрыв до колена + возврат)', 'Everett segment'),
-  P('slow_pull_snatch', 'Медленный рывок (тяга 3 с до колена)', ['snatch_off_floor', 'snatch_mid'],
-    ['early_pull', 'bar_forward'], ['technique', 'volume'], 'novice', 'technique',
+    'Добавить вес → slow-pull рывок',
+    'Lift-off (отрыв до колена + возврат)',
+    'Everett segment',
+  ),
+  P(
+    'slow_pull_snatch',
+    'Медленный рывок (тяга 3 с до колена)',
+    ['snatch_off_floor', 'snatch_mid'],
+    ['early_pull', 'bar_forward'],
+    ['technique', 'volume'],
+    'novice',
+    'technique',
     { sets: 3, reps: 3, pct: 60, rir: 3, tempo: '3-0-X-0', restSeconds: 120 },
     ['3 секунды до колена — терпи', 'Взрыв только после колена'],
-    'Segment → классика с тем же кью', 'Тяга рывковая медленно без подседа', 'Everett slow-pull'),
-  P('snatch_liftoff', 'Отрыв рывковый до колена + возврат', ['snatch_off_floor', 'pull_start'],
-    ['early_pull', 'hips_rise'], ['technique', 'strength'], 'novice', 'technique',
+    'Segment → классика с тем же кью',
+    'Тяга рывковая медленно без подседа',
+    'Everett slow-pull',
+  ),
+  P(
+    'snatch_liftoff',
+    'Отрыв рывковый до колена + возврат',
+    ['snatch_off_floor', 'pull_start'],
+    ['early_pull', 'hips_rise'],
+    ['technique', 'strength'],
+    'novice',
+    'technique',
     { sets: 4, reps: 4, pct: 80, rir: 3, tempo: 'X-1-X-0', restSeconds: 90 },
     ['Сдвиг корпуса назад после срыва', 'Колени под гриф, не гриф вокруг колен'],
-    'Halting deadlift → segment', 'Пустой гриф на технику старта', 'Everett lift-off'),
-  P('snatch_pull', 'Рывковая тяга 100–110%', ['snatch_off_floor', 'snatch_mid', 'pull_lockout'],
-    ['weak_extension', 'hips_rise', 'bar_forward'], ['strength'], 'intermediate', 'strength',
+    'Halting deadlift → segment',
+    'Пустой гриф на технику старта',
+    'Everett lift-off',
+  ),
+  P(
+    'snatch_pull',
+    'Рывковая тяга 100–110%',
+    ['snatch_off_floor', 'snatch_mid', 'pull_lockout'],
+    ['weak_extension', 'hips_rise', 'bar_forward'],
+    ['strength'],
+    'intermediate',
+    'strength',
     { sets: 4, reps: 4, pct: 100, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
     ['Финиш вертикально — без опрокидывания', 'Плечи + трапеции дотягивают, руки прямые'],
-    'Тяга с паузой на колене → +5%', 'RDL рывковым хватом 90–100%', 'PoinT GO; Torokhtiy'),
-  P('snatch_high_pull', 'Рывковый high-pull (локти вверх)', ['snatch_mid', 'snatch_pull_under'],
-    ['weak_extension', 'slow_turnover', 'early_arm_bend'], ['technique', 'strength'], 'intermediate', 'technique',
+    'Тяга с паузой на колене → +5%',
+    'RDL рывковым хватом 90–100%',
+    'PoinT GO; Torokhtiy',
+  ),
+  P(
+    'snatch_high_pull',
+    'Рывковый high-pull (локти вверх)',
+    ['snatch_mid', 'snatch_pull_under'],
+    ['weak_extension', 'slow_turnover', 'early_arm_bend'],
+    ['technique', 'strength'],
+    'intermediate',
+    'technique',
     { sets: 3, reps: 4, pct: 75, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Локти вверх и в стороны до взрыва', 'Гриф близко — «брей грудь»'],
-    'Muscle snatch → tall snatch', 'Високий вис high-pull лёгким весом', 'Everett high-pull'),
-  P('block_snatch', 'Рывок с блоков (подрыв)', ['snatch_mid', 'snatch_pull_under'],
-    ['weak_extension', 'slow_turnover'], ['technique', 'strength'], 'advanced', 'strength',
+    'Muscle snatch → tall snatch',
+    'Високий вис high-pull лёгким весом',
+    'Everett high-pull',
+  ),
+  P(
+    'block_snatch',
+    'Рывок с блоков (подрыв)',
+    ['snatch_mid', 'snatch_pull_under'],
+    ['weak_extension', 'slow_turnover'],
+    ['technique', 'strength'],
+    'advanced',
+    'strength',
     { sets: 4, reps: 2, pct: 80, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
     ['С блоков — только взрыв, без тяги снизу', 'Ноги вертикально, не вперёд'],
-    'Ниже блоки → классика', 'Высокий вис вместо блоков', 'QWA; Everett'),
+    'Ниже блоки → классика',
+    'Высокий вис вместо блоков',
+    'QWA; Everett',
+  ),
   // ── РЫВОК: уход / сед / оверхед ──
-  P('high_hang_snatch', 'Рывок с высокого виса', ['snatch_pull_under', 'snatch_mid'],
-    ['slow_turnover', 'weak_extension', 'bar_forward'], ['technique'], 'novice', 'technique',
+  P(
+    'high_hang_snatch',
+    'Рывок с высокого виса',
+    ['snatch_pull_under', 'snatch_mid'],
+    ['slow_turnover', 'weak_extension', 'bar_forward'],
+    ['technique'],
+    'novice',
+    'technique',
     { sets: 5, reps: 3, pct: 60, rir: 3, tempo: 'X-0-X-0', restSeconds: 90 },
     ['Из виса — сразу под себя', 'Скорость вниз важнее высоты'],
-    'Hang с колена → классика', 'Tall snatch с палкой', 'PoinT GO turnover'),
-  P('tall_snatch', 'Высокий рывок (tall, без подрыва)', ['snatch_pull_under'],
-    ['slow_turnover', 'high_catch', 'feet_error'], ['technique', 'fatigue'], 'novice', 'technique',
+    'Hang с колена → классика',
+    'Tall snatch с палкой',
+    'PoinT GO turnover',
+  ),
+  P(
+    'tall_snatch',
+    'Высокий рывок (tall, без подрыва)',
+    ['snatch_pull_under'],
+    ['slow_turnover', 'high_catch', 'feet_error'],
+    ['technique', 'fatigue'],
+    'novice',
+    'technique',
     { sets: 5, reps: 3, pct: 40, rir: 3, tempo: 'X-0-X-0', restSeconds: 90 },
     ['Никакой тяги — только вниз', 'Пятки вниз, стопы точно в сед'],
-    'Drop snatch → high-hang', 'Палка / пустой гриф', 'Everett tall; Burgener'),
-  P('muscle_snatch', 'Масл-рывок (без подседа)', ['snatch_pull_under', 'snatch_mid'],
-    ['slow_turnover', 'early_arm_bend', 'weak_extension'], ['technique', 'strength'], 'intermediate', 'technique',
+    'Drop snatch → high-hang',
+    'Палка / пустой гриф',
+    'Everett tall; Burgener',
+  ),
+  P(
+    'muscle_snatch',
+    'Масл-рывок (без подседа)',
+    ['snatch_pull_under', 'snatch_mid'],
+    ['slow_turnover', 'early_arm_bend', 'weak_extension'],
+    ['technique', 'strength'],
+    'intermediate',
+    'technique',
     { sets: 3, reps: 4, pct: 55, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Тяни руками после полного выпрямления', 'Дожим — строго над головой'],
-    'Power snatch → классика', 'High-pull вместо дожима', 'Everett muscle'),
-  P('power_snatch', 'Рывок в стойку (power) + сед', ['snatch_pull_under', 'snatch_catch'],
-    ['high_catch', 'soft_catch', 'slow_turnover'], ['technique'], 'intermediate', 'technique',
+    'Power snatch → классика',
+    'High-pull вместо дожима',
+    'Everett muscle',
+  ),
+  P(
+    'power_snatch',
+    'Рывок в стойку (power) + сед',
+    ['snatch_pull_under', 'snatch_catch'],
+    ['high_catch', 'soft_catch', 'slow_turnover'],
+    ['technique'],
+    'intermediate',
+    'technique',
     { sets: 4, reps: 3, pct: 70, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Встреть в полуседе, затем дожми в сед', 'Не лови жёстко — встречай напряжением'],
-    'Классика с паузой в седе', 'High-hang power', 'Torokhtiy turnover'),
-  P('drop_snatch', 'Drop-рывок (бросок вниз без тяги)', ['snatch_pull_under', 'snatch_catch'],
-    ['slow_turnover', 'feet_error', 'soft_catch'], ['technique'], 'novice', 'technique',
+    'Классика с паузой в седе',
+    'High-hang power',
+    'Torokhtiy turnover',
+  ),
+  P(
+    'drop_snatch',
+    'Drop-рывок (бросок вниз без тяги)',
+    ['snatch_pull_under', 'snatch_catch'],
+    ['slow_turnover', 'feet_error', 'soft_catch'],
+    ['technique'],
+    'novice',
+    'technique',
     { sets: 5, reps: 3, pct: 50, rir: 3, tempo: 'X-0-X-0', restSeconds: 90 },
     ['Из-за головы — вниз, не вверх', 'Стопы — сразу в сед, без прыжка вперёд'],
-    'Snatch balance → классика', 'Палка над головой в сед', 'Burgener; PoinT GO'),
-  P('snatch_balance', 'Рывковый баланс', ['snatch_catch', 'snatch_overhead', 'snatch_pull_under'],
-    ['soft_catch', 'unstable_overhead', 'slow_turnover'], ['technique', 'mobility'], 'intermediate', 'stability',
+    'Snatch balance → классика',
+    'Палка над головой в сед',
+    'Burgener; PoinT GO',
+  ),
+  P(
+    'snatch_balance',
+    'Рывковый баланс',
+    ['snatch_catch', 'snatch_overhead', 'snatch_pull_under'],
+    ['soft_catch', 'unstable_overhead', 'slow_turnover'],
+    ['technique', 'mobility'],
+    'intermediate',
+    'stability',
     { sets: 4, reps: 3, pct: 60, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Резко вниз под гриф', 'Приём — активный, руки пробивают вверх'],
-    'Heaving balance → классика', 'Drop snatch лёгкий', 'Everett; QWA приём'),
-  P('overhead_squat_v2', 'Оверхед-присед с паузой 3 с', ['snatch_catch', 'snatch_overhead'],
-    ['soft_catch', 'unstable_overhead'], ['mobility', 'strength'], 'all', 'stability',
+    'Heaving balance → классика',
+    'Drop snatch лёгкий',
+    'Everett; QWA приём',
+  ),
+  P(
+    'overhead_squat_v2',
+    'Оверхед-присед с паузой 3 с',
+    ['snatch_catch', 'snatch_overhead'],
+    ['soft_catch', 'unstable_overhead'],
+    ['mobility', 'strength'],
+    'all',
+    'stability',
     { sets: 4, reps: 5, pct: 55, rir: 2, tempo: 'X-3-X-0', restSeconds: 120 },
     ['Пауза 3 с внизу — уверенность', 'Гриф над серединой стопы'],
-    'Snatch balance → удержания 5 с', 'Присед с палкой над головой', 'PoinT GO overhead'),
-  P('sots_press', 'Жим Сотса из седа', ['snatch_overhead', 'snatch_catch'],
-    ['unstable_overhead', 'pressout'], ['mobility', 'technique'], 'advanced', 'stability',
+    'Snatch balance → удержания 5 с',
+    'Присед с палкой над головой',
+    'PoinT GO overhead',
+  ),
+  P(
+    'sots_press',
+    'Жим Сотса из седа',
+    ['snatch_overhead', 'snatch_catch'],
+    ['unstable_overhead', 'pressout'],
+    ['mobility', 'technique'],
+    'advanced',
+    'stability',
     { sets: 3, reps: 5, pct: 30, rir: 3, tempo: 'X-0-X-0', restSeconds: 90 },
     ['Из глубокого седа — строго вверх', 'Корпус вертикально'],
-    '+вес → snatch push press из седа', 'Палка / пустой гриф', 'Torokhtiy mobility'),
-  P('overhead_hold', 'Удержание оверхеда 5–8 с', ['snatch_overhead', 'snatch_catch'],
-    ['unstable_overhead'], ['mobility', 'strength', 'volume'], 'novice', 'stability',
+    '+вес → snatch push press из седа',
+    'Палка / пустой гриф',
+    'Torokhtiy mobility',
+  ),
+  P(
+    'overhead_hold',
+    'Удержание оверхеда 5–8 с',
+    ['snatch_overhead', 'snatch_catch'],
+    ['unstable_overhead'],
+    ['mobility', 'strength', 'volume'],
+    'novice',
+    'stability',
     { sets: 3, reps: 1, pct: 80, rir: 3, tempo: 'X-5-X-0', restSeconds: 90 },
     ['8 секунд — изометрия плеча', 'Лопатки вместе, рёбра вниз'],
-    'Ходьба с грифом над головой', 'Палка над головой в седе', 'PoinT GO catch'),
-  P('nofeet_snatch', 'Рывок без движения стоп', ['snatch_mid', 'snatch_pull_under'],
-    ['jump_forward', 'bar_forward', 'feet_error'], ['technique'], 'intermediate', 'technique',
+    'Ходьба с грифом над головой',
+    'Палка над головой в седе',
+    'PoinT GO catch',
+  ),
+  P(
+    'nofeet_snatch',
+    'Рывок без движения стоп',
+    ['snatch_mid', 'snatch_pull_under'],
+    ['jump_forward', 'bar_forward', 'feet_error'],
+    ['technique'],
+    'intermediate',
+    'technique',
     { sets: 3, reps: 3, pct: 65, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Стопы приклеены — вверх и вниз вертикально', 'Баланс на середине стопы'],
-    'Dip snatch → классика', 'High-hang без стоп', 'Big Bend vertical drive'),
-  P('dip_snatch', 'Рывок из подседа (dip)', ['snatch_mid', 'snatch_pull_under'],
-    ['weak_extension', 'bar_forward'], ['technique'], 'novice', 'technique',
+    'Dip snatch → классика',
+    'High-hang без стоп',
+    'Big Bend vertical drive',
+  ),
+  P(
+    'dip_snatch',
+    'Рывок из подседа (dip)',
+    ['snatch_mid', 'snatch_pull_under'],
+    ['weak_extension', 'bar_forward'],
+    ['technique'],
+    'novice',
+    'technique',
     { sets: 3, reps: 3, pct: 60, rir: 3, tempo: 'X-0-X-0', restSeconds: 90 },
     ['Плечи над грифом — толкай ногами вертикально', 'Без удара бёдрами'],
-    'Классика с кью «толкай пол»', 'High-pull из dip', 'Big Bend leg drive'),
+    'Классика с кью «толкай пол»',
+    'High-pull из dip',
+    'Big Bend leg drive',
+  ),
   // ── ВЗЯТИЕ ──
-  P('deficit_clean', 'Взятие с дефицита', ['clean_off_floor', 'pull_start'],
-    ['early_pull', 'hips_rise'], ['technique', 'strength'], 'intermediate', 'strength',
+  P(
+    'deficit_clean',
+    'Взятие с дефицита',
+    ['clean_off_floor', 'pull_start'],
+    ['early_pull', 'hips_rise'],
+    ['technique', 'strength'],
+    'intermediate',
+    'strength',
     { sets: 4, reps: 3, pct: 70, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
     ['Грудь выше, чем в рывке', 'Ногами в пол'],
-    'Пауза у пола → классика', 'Lift-off взятия', 'QWA отрыв'),
-  P('pause_clean', 'Взятие с паузой на колене', ['clean_off_floor', 'clean_mid'],
-    ['early_pull', 'bar_forward', 'knee_touch'], ['technique'], 'all', 'technique',
+    'Пауза у пола → классика',
+    'Lift-off взятия',
+    'QWA отрыв',
+  ),
+  P(
+    'pause_clean',
+    'Взятие с паузой на колене',
+    ['clean_off_floor', 'clean_mid'],
+    ['early_pull', 'bar_forward', 'knee_touch'],
+    ['technique'],
+    'all',
+    'technique',
     { sets: 3, reps: 3, pct: 65, rir: 2, tempo: 'X-2-X-0', restSeconds: 120 },
     ['Пауза — колени под грифом', 'Скучный (scoop) — тазом, не руками'],
-    'Segment → классика', 'Вис на колене', 'QWA scoop ±5 см'),
-  P('block_clean', 'Взятие с блоков', ['clean_mid', 'snatch_pull_under'],
-    ['weak_extension', 'slow_turnover'], ['strength', 'technique'], 'advanced', 'strength',
+    'Segment → классика',
+    'Вис на колене',
+    'QWA scoop ±5 см',
+  ),
+  P(
+    'block_clean',
+    'Взятие с блоков',
+    ['clean_mid', 'snatch_pull_under'],
+    ['weak_extension', 'slow_turnover'],
+    ['strength', 'technique'],
+    'advanced',
+    'strength',
     { sets: 4, reps: 2, pct: 80, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
     ['Взрыв из блоков без разгона', 'Локти разворачивай сразу'],
-    'Ниже блоки → классика', 'High-hang clean', 'Everett blocks'),
-  P('high_hang_clean', 'Взятие с высокого виса', ['clean_mid'],
-    ['slow_turnover', 'elbows_slow', 'bar_crash'], ['technique'], 'novice', 'technique',
+    'Ниже блоки → классика',
+    'High-hang clean',
+    'Everett blocks',
+  ),
+  P(
+    'high_hang_clean',
+    'Взятие с высокого виса',
+    ['clean_mid'],
+    ['slow_turnover', 'elbows_slow', 'bar_crash'],
+    ['technique'],
+    'novice',
+    'technique',
     { sets: 5, reps: 3, pct: 60, rir: 3, tempo: 'X-0-X-0', restSeconds: 90 },
     ['Локти — выстрел вверх и вокруг', 'Встречай на плечах, не лови запястьями'],
-    'Hang с колена → классика', 'Tall clean', 'Torokhtiy turnover'),
-  P('tall_clean', 'Высокий подъём (tall clean)', ['clean_mid', 'clean_catch'],
-    ['slow_turnover', 'elbows_slow', 'feet_error'], ['technique'], 'novice', 'technique',
+    'Hang с колена → классика',
+    'Tall clean',
+    'Torokhtiy turnover',
+  ),
+  P(
+    'tall_clean',
+    'Высокий подъём (tall clean)',
+    ['clean_mid', 'clean_catch'],
+    ['slow_turnover', 'elbows_slow', 'feet_error'],
+    ['technique'],
+    'novice',
+    'technique',
     { sets: 5, reps: 3, pct: 40, rir: 3, tempo: 'X-0-X-0', restSeconds: 90 },
     ['Без тяги — только локти и вниз', 'Стопы под себя, не вперёд'],
-    'Dip clean → high-hang', 'Палка во фронт-сед', 'Everett tall; Burgener'),
-  P('muscle_clean', 'Масл-взятие', ['clean_mid'],
-    ['slow_turnover', 'elbows_slow'], ['technique', 'strength'], 'intermediate', 'technique',
+    'Dip clean → high-hang',
+    'Палка во фронт-сед',
+    'Everett tall; Burgener',
+  ),
+  P(
+    'muscle_clean',
+    'Масл-взятие',
+    ['clean_mid'],
+    ['slow_turnover', 'elbows_slow'],
+    ['technique', 'strength'],
+    'intermediate',
+    'technique',
     { sets: 3, reps: 4, pct: 55, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Дотяни руками после выпрямления', 'Фронт-стойка — локти выше'],
-    'Power clean → классика', 'High-pull взятия', 'Everett muscle'),
-  P('clean_pull', 'Толчковая тяга 100–110%', ['clean_off_floor', 'clean_mid', 'pull_lockout'],
-    ['weak_extension', 'hips_rise'], ['strength'], 'intermediate', 'strength',
+    'Power clean → классика',
+    'High-pull взятия',
+    'Everett muscle',
+  ),
+  P(
+    'clean_pull',
+    'Толчковая тяга 100–110%',
+    ['clean_off_floor', 'clean_mid', 'pull_lockout'],
+    ['weak_extension', 'hips_rise'],
+    ['strength'],
+    'intermediate',
+    'strength',
     { sets: 4, reps: 4, pct: 100, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
     ['Полное выпрямление ног/таза/корпуса', 'Шраги — после ног, не вместо'],
-    'Тяга с колен + шраги → +5%', 'RDL 90–100%', 'QWA pulls'),
-  P('front_squat', 'Фронтальный присед', ['clean_catch', 'squat_bottom', 'squat_mid', 'jerk_dip'],
-    ['soft_catch', 'chest_collapse', 'dip_forward'], ['strength', 'mobility'], 'all', 'strength',
+    'Тяга с колен + шраги → +5%',
+    'RDL 90–100%',
+    'QWA pulls',
+  ),
+  P(
+    'front_squat',
+    'Фронтальный присед',
+    ['clean_catch', 'squat_bottom', 'squat_mid', 'jerk_dip'],
+    ['soft_catch', 'chest_collapse', 'dip_forward'],
+    ['strength', 'mobility'],
+    'all',
+    'strength',
     { sets: 4, reps: 4, pct: 80, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
     ['Локти выше всю дорогу', 'Таз между пяток, грудь вверх'],
-    'Пауза 3 с внизу → +5%', 'Гоблет-присед', 'QWA приём; Torokhtiy'),
-  P('front_squat_clean_grip', 'Фронт-присед толчковым хватом', ['clean_catch'],
-    ['chest_collapse', 'soft_catch'], ['mobility', 'strength'], 'intermediate', 'strength',
+    'Пауза 3 с внизу → +5%',
+    'Гоблет-присед',
+    'QWA приём; Torokhtiy',
+  ),
+  P(
+    'front_squat_clean_grip',
+    'Фронт-присед толчковым хватом',
+    ['clean_catch'],
+    ['chest_collapse', 'soft_catch'],
+    ['mobility', 'strength'],
+    'intermediate',
+    'strength',
     { sets: 3, reps: 5, pct: 70, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Хват как во взятии — держи локти', 'Не давай грифу скатиться на запястья'],
-    'Классический фронт → +5%', 'Фронт скрестно', 'Torokhtiy rack'),
+    'Классический фронт → +5%',
+    'Фронт скрестно',
+    'Torokhtiy rack',
+  ),
   // ── ТОЛЧОК ──
-  P('jerk_dip', 'Подсед толчковый (dip 8–12 см)', ['jerk_dip'],
-    ['dip_forward', 'dip_deep', 'slow_dip'], ['technique'], 'novice', 'technique',
+  P(
+    'jerk_dip',
+    'Подсед толчковый (dip 8–12 см)',
+    ['jerk_dip'],
+    ['dip_forward', 'dip_deep', 'slow_dip'],
+    ['technique'],
+    'novice',
+    'technique',
     { sets: 4, reps: 4, pct: 70, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Dip на всей стопе, не на носках', 'Корпус вертикально, стоп резко'],
-    'Double-pause jerk → классика', 'Dip с палкой у стены', 'QWA dip'),
-  P('double_pause_jerk', 'Толчок с двойной паузой (dip + ножницы)', ['jerk_dip', 'jerk_drive', 'jerk_lockout'],
-    ['dip_forward', 'drive_forward', 'split_short'], ['technique'], 'intermediate', 'technique',
+    'Double-pause jerk → классика',
+    'Dip с палкой у стены',
+    'QWA dip',
+  ),
+  P(
+    'double_pause_jerk',
+    'Толчок с двойной паузой (dip + ножницы)',
+    ['jerk_dip', 'jerk_drive', 'jerk_lockout'],
+    ['dip_forward', 'drive_forward', 'split_short'],
+    ['technique'],
+    'intermediate',
+    'technique',
     { sets: 3, reps: 2, pct: 65, rir: 2, tempo: 'X-2-X-0', restSeconds: 150 },
     ['Пауза внизу dip — поправь крен', 'Пауза в ножницах — проверь базу'],
-    'Классика с тем же кью', 'Dip-паузы без ножниц', 'Big Bend primer'),
-  P('pause_jerk', 'Толчок с паузой в dip', ['jerk_dip', 'jerk_drive'],
-    ['dip_forward', 'slow_dip'], ['technique'], 'all', 'technique',
+    'Классика с тем же кью',
+    'Dip-паузы без ножниц',
+    'Big Bend primer',
+  ),
+  P(
+    'pause_jerk',
+    'Толчок с паузой в dip',
+    ['jerk_dip', 'jerk_drive'],
+    ['dip_forward', 'slow_dip'],
+    ['technique'],
+    'all',
+    'technique',
     { sets: 3, reps: 3, pct: 65, rir: 2, tempo: 'X-2-X-0', restSeconds: 120 },
     ['Мёртвая пауза — затем резкий драйв', 'Используй упругость грифа'],
-    'Double-pause → классика', 'Dip без веса', 'QWA dip-drive'),
-  P('jerk_balance', 'Толчковый баланс (ножницы без dip)', ['jerk_drive', 'jerk_lockout'],
-    ['drive_forward', 'split_short', 'split_asym'], ['technique'], 'intermediate', 'technique',
+    'Double-pause → классика',
+    'Dip без веса',
+    'QWA dip-drive',
+  ),
+  P(
+    'jerk_balance',
+    'Толчковый баланс (ножницы без dip)',
+    ['jerk_drive', 'jerk_lockout'],
+    ['drive_forward', 'split_short', 'split_asym'],
+    ['technique'],
+    'intermediate',
+    'technique',
     { sets: 4, reps: 3, pct: 60, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Ноги — поровну вперёд/назад, ширина плеч', 'Таз и плечи строго под грифом'],
-    'Классика с замером базы мелом', 'Выпады со штангой над головой', 'QWA split'),
-  P('behind_neck_jerk', 'Толчок из-за головы', ['jerk_drive', 'jerk_lockout'],
-    ['drive_forward', 'pressout', 'unstable_overhead'], ['technique', 'strength'], 'intermediate', 'strength',
+    'Классика с замером базы мелом',
+    'Выпады со штангой над головой',
+    'QWA split',
+  ),
+  P(
+    'behind_neck_jerk',
+    'Толчок из-за головы',
+    ['jerk_drive', 'jerk_lockout'],
+    ['drive_forward', 'pressout', 'unstable_overhead'],
+    ['technique', 'strength'],
+    'intermediate',
+    'strength',
     { sets: 4, reps: 3, pct: 75, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
     ['Гриф уже за головой — только вверх', 'Перегруз: можно тяжелее классики'],
-    'Классика после перегруза', 'Push press из-за головы', 'Big Bend overload'),
-  P('tall_jerk', 'Высокий толчок (только панч)', ['jerk_drive', 'jerk_lockout'],
-    ['pressout', 'slow_turnover', 'bar_crash'], ['technique', 'fatigue'], 'novice', 'technique',
+    'Классика после перегруза',
+    'Push press из-за головы',
+    'Big Bend overload',
+  ),
+  P(
+    'tall_jerk',
+    'Высокий толчок (только панч)',
+    ['jerk_drive', 'jerk_lockout'],
+    ['pressout', 'slow_turnover', 'bar_crash'],
+    ['technique', 'fatigue'],
+    'novice',
+    'technique',
     { sets: 5, reps: 3, pct: 45, rir: 3, tempo: 'X-0-X-0', restSeconds: 90 },
     ['Ноги дали пик — руки пробивают вниз', 'Панч сильнее драйва'],
-    'Push jerk → split', 'Палка в ножницах', 'Big Bend «ноги, потом панч»'),
-  P('push_press', 'Швунг жимовой', ['jerk_drive', 'press_start'],
-    ['weak_extension', 'pressout'], ['strength'], 'all', 'strength',
+    'Push jerk → split',
+    'Палка в ножницах',
+    'Big Bend «ноги, потом панч»',
+  ),
+  P(
+    'push_press',
+    'Швунг жимовой',
+    ['jerk_drive', 'press_start'],
+    ['weak_extension', 'pressout'],
+    ['strength'],
+    'all',
+    'strength',
     { sets: 4, reps: 5, pct: 70, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Dip мелкий — драйв резкий', 'Дожим без ножниц'],
-    'Push jerk → split jerk', 'Строгий жим', 'QWA drive'),
-  P('push_jerk', 'Швунг толчковый (ножницы мелкие)', ['jerk_drive', 'jerk_lockout'],
-    ['pressout', 'split_short'], ['technique', 'strength'], 'intermediate', 'technique',
+    'Push jerk → split jerk',
+    'Строгий жим',
+    'QWA drive',
+  ),
+  P(
+    'push_jerk',
+    'Швунг толчковый (ножницы мелкие)',
+    ['jerk_drive', 'jerk_lockout'],
+    ['pressout', 'split_short'],
+    ['technique', 'strength'],
+    'intermediate',
+    'technique',
     { sets: 4, reps: 3, pct: 70, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Полудвижение ножниц — лови ниже', 'Голова — под гриф, не гриф за голову'],
-    'Split jerk → классика', 'Tall jerk', 'QWA; Big Bend'),
-  P('split_jerk', 'Толчок в ножницы (классика)', ['jerk_lockout', 'jerk_drive'],
-    ['split_short', 'split_asym', 'pressout'], ['technique'], 'intermediate', 'technique',
+    'Split jerk → классика',
+    'Tall jerk',
+    'QWA; Big Bend',
+  ),
+  P(
+    'split_jerk',
+    'Толчок в ножницы (классика)',
+    ['jerk_lockout', 'jerk_drive'],
+    ['split_short', 'split_asym', 'pressout'],
+    ['technique'],
+    'intermediate',
+    'technique',
     { sets: 4, reps: 2, pct: 80, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
     ['Ножницы — поровну вперёд/назад, таз под грифом', 'Фиксация сразу, без дожима'],
-    'Ножницы с паузой → +вес', 'Push jerk / tall jerk', 'QWA split; Big Bend'),
-  P('jerk_recovery', 'Восстановление из ножниц (вес над головой)', ['jerk_lockout', 'snatch_overhead'],
-    ['unstable_overhead', 'split_asym'], ['strength', 'mobility'], 'advanced', 'stability',
+    'Ножницы с паузой → +вес',
+    'Push jerk / tall jerk',
+    'QWA split; Big Bend',
+  ),
+  P(
+    'jerk_recovery',
+    'Восстановление из ножниц (вес над головой)',
+    ['jerk_lockout', 'snatch_overhead'],
+    ['unstable_overhead', 'split_asym'],
+    ['strength', 'mobility'],
+    'advanced',
+    'stability',
     { sets: 3, reps: 2, pct: 85, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
     ['Шаги короткие — гриф неподвижен', 'Передняя нога назад первой'],
-    '+вес → перегруз уверенности', 'Ножницы с палкой', 'Overload stability'),
+    '+вес → перегруз уверенности',
+    'Ножницы с палкой',
+    'Overload stability',
+  ),
   // ── БАЗА: присед / тяга / жим ──
-  P('pause_squat', 'Присед с паузой 3 с', ['squat_bottom', 'squat_mid', 'snatch_catch', 'clean_catch'],
-    ['soft_catch', 'chest_collapse'], ['strength', 'mobility'], 'all', 'strength',
+  P(
+    'pause_squat',
+    'Присед с паузой 3 с',
+    ['squat_bottom', 'squat_mid', 'snatch_catch', 'clean_catch'],
+    ['soft_catch', 'chest_collapse'],
+    ['strength', 'mobility'],
+    'all',
+    'strength',
     { sets: 4, reps: 4, pct: 70, rir: 2, tempo: 'X-3-X-0', restSeconds: 150 },
     ['Пауза внизу без расслабления', 'Вверх — без завала коленей'],
-    'Tempo 3-0-1 → +5%', 'Гоблет с паузой', 'Schoenfeld eccentric'),
-  P('back_squat', 'Присед со штангой', ['squat_mid', 'squat_bottom'],
-    ['soft_catch', 'chest_collapse'], ['strength', 'volume'], 'all', 'strength',
+    'Tempo 3-0-1 → +5%',
+    'Гоблет с паузой',
+    'Schoenfeld eccentric',
+  ),
+  P(
+    'back_squat',
+    'Присед со штангой',
+    ['squat_mid', 'squat_bottom'],
+    ['soft_catch', 'chest_collapse'],
+    ['strength', 'volume'],
+    'all',
+    'strength',
     { sets: 4, reps: 5, pct: 80, rir: 2, tempo: 'X-0-X-0', restSeconds: 180 },
     ['Таз ниже параллели', 'Колени по носкам, грудь вверх'],
-    'Пауза 3 с внизу → +5%', 'Гоблет-присед / ящик', 'Base strength'),
-  P('hack_squat', 'Гакк-присед', ['squat_mid'],
-    ['soft_catch'], ['strength'], 'intermediate', 'strength',
+    'Пауза 3 с внизу → +5%',
+    'Гоблет-присед / ящик',
+    'Base strength',
+  ),
+  P(
+    'hack_squat',
+    'Гакк-присед',
+    ['squat_mid'],
+    ['soft_catch'],
+    ['strength'],
+    'intermediate',
+    'strength',
     { sets: 3, reps: 8, pct: 60, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Спина прижата, колени вперёд', 'Без отбива внизу'],
-    '+вес → +5%', 'Жим ногами', 'QWA strength'),
-  P('tempo_squat', 'Темповый присед 3-0-1', ['squat_bottom', 'squat_mid'],
-    ['soft_catch', 'hips_rise'], ['technique', 'strength'], 'intermediate', 'strength',
+    '+вес → +5%',
+    'Жим ногами',
+    'QWA strength',
+  ),
+  P(
+    'tempo_squat',
+    'Темповый присед 3-0-1',
+    ['squat_bottom', 'squat_mid'],
+    ['soft_catch', 'hips_rise'],
+    ['technique', 'strength'],
+    'intermediate',
+    'strength',
     { sets: 3, reps: 5, pct: 65, rir: 2, tempo: '3-0-1-0', restSeconds: 150 },
     ['3 секунды вниз — контроль', 'Колени — по носкам'],
-    'Пауза-присед → классика', 'Присед к ящику', 'QWA strength'),
-  P('deficit_pull', 'Тяга с дефицита', ['pull_start', 'clean_off_floor'],
-    ['early_pull', 'hips_rise'], ['strength'], 'advanced', 'strength',
+    'Пауза-присед → классика',
+    'Присед к ящику',
+    'QWA strength',
+  ),
+  P(
+    'deficit_pull',
+    'Тяга с дефицита',
+    ['pull_start', 'clean_off_floor'],
+    ['early_pull', 'hips_rise'],
+    ['strength'],
+    'advanced',
+    'strength',
     { sets: 4, reps: 4, pct: 80, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
     ['Старт ниже — спина держит угол', 'Ноги длинные, таз не стреляет'],
-    '+дефицит → классика легче', 'RDL', 'QWA start'),
-  P('deadlift', 'Становая тяга (классика)', ['pull_start', 'pull_lockout'],
-    ['hips_rise', 'weak_extension'], ['strength'], 'intermediate', 'strength',
+    '+дефицит → классика легче',
+    'RDL',
+    'QWA start',
+  ),
+  P(
+    'deadlift',
+    'Становая тяга (классика)',
+    ['pull_start', 'pull_lockout'],
+    ['hips_rise', 'weak_extension'],
+    ['strength'],
+    'intermediate',
+    'strength',
     { sets: 4, reps: 4, pct: 80, rir: 2, tempo: 'X-0-X-0', restSeconds: 180 },
     ['Спина — один угол до колен', 'Ногами в пол, не спиной'],
-    'Дефицит → +5%', 'RDL / тяга с плинтов', 'QWA start; base strength'),
-  P('pause_pull', 'Тяга с паузой на колене', ['pull_start', 'snatch_mid', 'clean_mid'],
-    ['bar_forward', 'knee_touch', 'early_pull'], ['technique', 'volume'], 'intermediate', 'technique',
+    'Дефицит → +5%',
+    'RDL / тяга с плинтов',
+    'QWA start; base strength',
+  ),
+  P(
+    'pause_pull',
+    'Тяга с паузой на колене',
+    ['pull_start', 'snatch_mid', 'clean_mid'],
+    ['bar_forward', 'knee_touch', 'early_pull'],
+    ['technique', 'volume'],
+    'intermediate',
+    'technique',
     { sets: 3, reps: 4, pct: 75, rir: 2, tempo: 'X-2-X-0', restSeconds: 120 },
     ['Шраги после паузы, не вместо ног', 'Гриф скользит по бёдрам'],
-    'Segment pull → классика', 'Тяга до колена', 'QWA pulls'),
-  P('rdl', 'Румынская тяга (hinge)', ['snatch_mid', 'clean_mid', 'pull_lockout'],
-    ['hips_rise', 'weak_extension'], ['strength', 'mobility'], 'all', 'strength',
+    'Segment pull → классика',
+    'Тяга до колена',
+    'QWA pulls',
+  ),
+  P(
+    'rdl',
+    'Румынская тяга (hinge)',
+    ['snatch_mid', 'clean_mid', 'pull_lockout'],
+    ['hips_rise', 'weak_extension'],
+    ['strength', 'mobility'],
+    'all',
+    'strength',
     { sets: 3, reps: 6, pct: 60, rir: 2, tempo: '3-1-1-0', restSeconds: 120 },
     ['Таз назад, гриф по бёдрам', 'Эксцентрика 3 с — hamstring под нагрузкой'],
-    'Snatch-grip RDL 90–100% рывка', 'Гудморнинг с палкой', 'PoinT GO hinge'),
-  P('pin_press', 'Жим с упоров (мёртвая точка)', ['press_start', 'jerk_lockout'],
-    ['pressout', 'weak_extension'], ['strength'], 'intermediate', 'strength',
+    'Snatch-grip RDL 90–100% рывка',
+    'Гудморнинг с палкой',
+    'PoinT GO hinge',
+  ),
+  P(
+    'pin_press',
+    'Жим с упоров (мёртвая точка)',
+    ['press_start', 'jerk_lockout'],
+    ['pressout', 'weak_extension'],
+    ['strength'],
+    'intermediate',
+    'strength',
     { sets: 4, reps: 3, pct: 75, rir: 2, tempo: 'X-1-X-0', restSeconds: 150 },
     ['С упоров — без инерции', 'Локти под грифом'],
-    '+вес → push press', 'Жим гантелей', 'QWA press'),
-  P('ohp', 'Жим стоя строгий', ['press_start'],
-    ['pressout', 'weak_extension'], ['strength'], 'all', 'strength',
+    '+вес → push press',
+    'Жим гантелей',
+    'QWA press',
+  ),
+  P(
+    'ohp',
+    'Жим стоя строгий',
+    ['press_start'],
+    ['pressout', 'weak_extension'],
+    ['strength'],
+    'all',
+    'strength',
     { sets: 3, reps: 6, pct: 60, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Рёбра вниз, ягодицы в тонусе', 'Гриф — через лоб, голова под него'],
-    'Push press → +вес', 'Жим гантелей сидя', 'Base press'),
+    'Push press → +вес',
+    'Жим гантелей сидя',
+    'Base press',
+  ),
   // ── E4: точечное расширение (split_asym / press / overhead / T-spine) ──
-  P('jerk_split_measure', 'Замер базы ножниц мелом', ['jerk_drive', 'jerk_lockout'],
-    ['split_short', 'split_asym'], ['technique'], 'novice', 'technique',
+  P(
+    'jerk_split_measure',
+    'Замер базы ножниц мелом',
+    ['jerk_drive', 'jerk_lockout'],
+    ['split_short', 'split_asym'],
+    ['technique'],
+    'novice',
+    'technique',
     { sets: 3, reps: 3, pct: 50, rir: 3, tempo: 'X-0-X-0', restSeconds: 90 },
     ['Мелом отметь базу — поровну вперёд/назад', 'Таз и плечи строго под грифом'],
-    'Ножницы с паузой → классика', 'Выпады со штангой над головой', 'QWA split'),
-  P('oh_lunge', 'Выпады со штангой над головой', ['jerk_lockout', 'snatch_overhead'],
-    ['split_asym', 'unstable_overhead'], ['technique', 'mobility'], 'intermediate', 'stability',
+    'Ножницы с паузой → классика',
+    'Выпады со штангой над головой',
+    'QWA split',
+  ),
+  P(
+    'oh_lunge',
+    'Выпады со штангой над головой',
+    ['jerk_lockout', 'snatch_overhead'],
+    ['split_asym', 'unstable_overhead'],
+    ['technique', 'mobility'],
+    'intermediate',
+    'stability',
     { sets: 3, reps: 5, pct: 40, rir: 3, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Шаг поровну — гриф неподвижен', 'Передняя нога назад первой'],
-    'Ножницы с паузой → +вес', 'Выпады с палкой над головой', 'QWA split'),
-  P('split_pause', 'Ножницы с паузой 2 с', ['jerk_lockout'],
-    ['split_short', 'split_asym'], ['technique'], 'intermediate', 'technique',
+    'Ножницы с паузой → +вес',
+    'Выпады с палкой над головой',
+    'QWA split',
+  ),
+  P(
+    'split_pause',
+    'Ножницы с паузой 2 с',
+    ['jerk_lockout'],
+    ['split_short', 'split_asym'],
+    ['technique'],
+    'intermediate',
+    'technique',
     { sets: 3, reps: 3, pct: 60, rir: 2, tempo: 'X-2-X-0', restSeconds: 120 },
     ['Пауза внизу — проверь базу мелом', 'Фиксация сразу, без дожима'],
-    'Классика с замером базы', 'Push jerk / tall jerk', 'QWA split; Big Bend'),
-  P('pin_press_high', 'Жим с высоких упоров', ['press_start', 'jerk_lockout'],
-    ['pressout', 'weak_extension'], ['strength'], 'advanced', 'strength',
+    'Классика с замером базы',
+    'Push jerk / tall jerk',
+    'QWA split; Big Bend',
+  ),
+  P(
+    'pin_press_high',
+    'Жим с высоких упоров',
+    ['press_start', 'jerk_lockout'],
+    ['pressout', 'weak_extension'],
+    ['strength'],
+    'advanced',
+    'strength',
     { sets: 4, reps: 3, pct: 80, rir: 2, tempo: 'X-1-X-0', restSeconds: 150 },
     ['С упоров — без инерции, локти под грифом', 'Дожим до жёсткого локаута'],
-    '+вес → перегруз уверенности', 'Жим гантелей', 'QWA press'),
-  P('z_press', 'Z-жим сидя с пола', ['press_start'],
-    ['pressout'], ['strength', 'mobility'], 'intermediate', 'strength',
+    '+вес → перегруз уверенности',
+    'Жим гантелей',
+    'QWA press',
+  ),
+  P(
+    'z_press',
+    'Z-жим сидя с пола',
+    ['press_start'],
+    ['pressout'],
+    ['strength', 'mobility'],
+    'intermediate',
+    'strength',
     { sets: 3, reps: 6, pct: 50, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Ноги прямые — только корпус и руки', 'Рёбра вниз, без переразгибания'],
-    'Строгий жим стоя → +вес', 'Жим гантелей сидя', 'Base press'),
-  P('single_arm_press', 'Жим гантели одной рукой стоя', ['press_start', 'jerk_lockout'],
-    ['pressout', 'drive_forward'], ['technique', 'strength'], 'intermediate', 'strength',
+    'Строгий жим стоя → +вес',
+    'Жим гантелей сидя',
+    'Base press',
+  ),
+  P(
+    'single_arm_press',
+    'Жим гантели одной рукой стоя',
+    ['press_start', 'jerk_lockout'],
+    ['pressout', 'drive_forward'],
+    ['technique', 'strength'],
+    'intermediate',
+    'strength',
     { sets: 3, reps: 6, pct: 50, rir: 2, tempo: 'X-0-X-0', restSeconds: 90 },
     ['Корпус квадрат — вторая рука в сторону', 'Дожим строго вверх, без крена'],
-    'Швунг одной → двусторонний жим', 'Жим гантелей сидя', 'Unilateral press'),
-  P('klokov_press', 'Жим Клокова широким хватом', ['press_start', 'snatch_overhead'],
-    ['pressout', 'unstable_overhead'], ['strength'], 'advanced', 'strength',
+    'Швунг одной → двусторонний жим',
+    'Жим гантелей сидя',
+    'Unilateral press',
+  ),
+  P(
+    'klokov_press',
+    'Жим Клокова широким хватом',
+    ['press_start', 'snatch_overhead'],
+    ['pressout', 'unstable_overhead'],
+    ['strength'],
+    'advanced',
+    'strength',
     { sets: 3, reps: 5, pct: 55, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Широкий хват — за головой, не перед', 'Лопатки вместе всю дорогу'],
-    'Швунг-жим рывковым → +вес', 'Жим стоя строгий', 'Overhead strength'),
-  P('heaving_balance', 'Баланс с дожиманием (heaving)', ['snatch_catch', 'snatch_overhead'],
-    ['soft_catch', 'unstable_overhead'], ['technique', 'mobility'], 'intermediate', 'stability',
+    'Швунг-жим рывковым → +вес',
+    'Жим стоя строгий',
+    'Overhead strength',
+  ),
+  P(
+    'heaving_balance',
+    'Баланс с дожиманием (heaving)',
+    ['snatch_catch', 'snatch_overhead'],
+    ['soft_catch', 'unstable_overhead'],
+    ['technique', 'mobility'],
+    'intermediate',
+    'stability',
     { sets: 3, reps: 3, pct: 55, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Ноги дожимают из седа — руки пробивают вверх', 'Приём активный, не падение'],
-    'Snatch balance → классика', 'Drop-рывок лёгкий', 'Burgener skill transfer'),
-  P('snatch_push_press', 'Швунг-жим рывковым хватом', ['snatch_overhead', 'jerk_drive'],
-    ['pressout', 'weak_extension'], ['strength', 'fatigue'], 'intermediate', 'strength',
+    'Snatch balance → классика',
+    'Drop-рывок лёгкий',
+    'Burgener skill transfer',
+  ),
+  P(
+    'snatch_push_press',
+    'Швунг-жим рывковым хватом',
+    ['snatch_overhead', 'jerk_drive'],
+    ['pressout', 'weak_extension'],
+    ['strength', 'fatigue'],
+    'intermediate',
+    'strength',
     { sets: 4, reps: 5, pct: 65, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Dip мелкий — драйв резкий, дожим без ножниц', 'Гриф над шеей'],
-    'Push press → behind-neck jerk', 'Строгий жим рывковым', 'QWA drive'),
-  P('jerk_support', 'Удержание толчка в ножницах 5 с', ['jerk_lockout'],
-    ['unstable_overhead', 'pressout'], ['strength', 'mobility'], 'intermediate', 'stability',
+    'Push press → behind-neck jerk',
+    'Строгий жим рывковым',
+    'QWA drive',
+  ),
+  P(
+    'jerk_support',
+    'Удержание толчка в ножницах 5 с',
+    ['jerk_lockout'],
+    ['unstable_overhead', 'pressout'],
+    ['strength', 'mobility'],
+    'intermediate',
+    'stability',
     { sets: 3, reps: 1, pct: 85, rir: 3, tempo: 'X-5-X-0', restSeconds: 150 },
     ['5 секунд — изометрия, гриф неподвижен', 'Шаги короткие при сходе'],
-    'Jerk recovery с шагами → +вес', 'Ножницы с палкой', 'Overload stability'),
-  P('tspine_ext', 'Разгибание грудного на валике + палка', ['snatch_overhead', 'clean_catch'],
-    ['unstable_overhead', 'chest_collapse'], ['mobility', 'fatigue'], 'all', 'stability',
+    'Jerk recovery с шагами → +вес',
+    'Ножницы с палкой',
+    'Overload stability',
+  ),
+  P(
+    'tspine_ext',
+    'Разгибание грудного на валике + палка',
+    ['snatch_overhead', 'clean_catch'],
+    ['unstable_overhead', 'chest_collapse'],
+    ['mobility', 'fatigue'],
+    'all',
+    'stability',
     { sets: 3, reps: 8, pct: 20, rir: 3, tempo: 'X-2-X-0', restSeconds: 60 },
     ['Валик под лопатками — руки над головой', 'Рёбра вниз, поясница не участвует'],
-    'Оверхед-присед с палкой → со штангой', 'Кошка-верблюд', 'T-spine mobility'),
-  P('dead_bug_oh', 'Dead bug с палкой над головой', ['snatch_overhead', 'jerk_lockout'],
-    ['unstable_overhead'], ['mobility', 'fatigue'], 'all', 'stability',
+    'Оверхед-присед с палкой → со штангой',
+    'Кошка-верблюд',
+    'T-spine mobility',
+  ),
+  P(
+    'dead_bug_oh',
+    'Dead bug с палкой над головой',
+    ['snatch_overhead', 'jerk_lockout'],
+    ['unstable_overhead'],
+    ['mobility', 'fatigue'],
+    'all',
+    'stability',
     { sets: 3, reps: 8, pct: 20, rir: 3, tempo: 'X-2-X-0', restSeconds: 60 },
     ['Поясница прижата — палка неподвижна', 'Выдох на опускании ноги'],
-    'Паллоф-удержание → оверхед-присед', 'Дыхание 90/90', 'Core stability'),
-  P('pallof_hold', 'Паллоф-удержание 20 с/сторона', ['jerk_lockout', 'snatch_mid'],
-    ['drive_forward', 'bar_forward'], ['mobility', 'volume'], 'all', 'stability',
+    'Паллоф-удержание → оверхед-присед',
+    'Дыхание 90/90',
+    'Core stability',
+  ),
+  P(
+    'pallof_hold',
+    'Паллоф-удержание 20 с/сторона',
+    ['jerk_lockout', 'snatch_mid'],
+    ['drive_forward', 'bar_forward'],
+    ['mobility', 'volume'],
+    'all',
+    'stability',
     { sets: 3, reps: 2, pct: 20, rir: 3, tempo: 'X-5-X-0', restSeconds: 60 },
     ['Трос тянет вбок — корпус квадрат', 'Таз под грифом, не уведён'],
-    'Антиротация в сплите → классика', 'Dead bug', 'Core anti-rotation'),
-  P('clean_shrug', 'Шраги толчковые 110%', ['clean_mid', 'pull_lockout'],
-    ['weak_extension'], ['strength'], 'intermediate', 'strength',
+    'Антиротация в сплите → классика',
+    'Dead bug',
+    'Core anti-rotation',
+  ),
+  P(
+    'clean_shrug',
+    'Шраги толчковые 110%',
+    ['clean_mid', 'pull_lockout'],
+    ['weak_extension'],
+    ['strength'],
+    'intermediate',
+    'strength',
     { sets: 4, reps: 4, pct: 105, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
     ['После полного выпрямления — плечи к ушам', 'Руки прямые, не сгибать'],
-    'Толчковая тяга → +5%', 'Шраги со штангой', 'QWA pulls'),
-  P('hang_clean_knee', 'Взятие с виса от колена', ['clean_mid'],
-    ['slow_turnover', 'knee_touch', 'bar_forward'], ['technique'], 'novice', 'technique',
+    'Толчковая тяга → +5%',
+    'Шраги со штангой',
+    'QWA pulls',
+  ),
+  P(
+    'hang_clean_knee',
+    'Взятие с виса от колена',
+    ['clean_mid'],
+    ['slow_turnover', 'knee_touch', 'bar_forward'],
+    ['technique'],
+    'novice',
+    'technique',
     { sets: 5, reps: 3, pct: 60, rir: 3, tempo: 'X-0-X-0', restSeconds: 90 },
     ['Скучный тазом — гриф скользит по бёдрам', 'Локти — выстрел вверх и вокруг'],
-    'Hang с бедра → классика', 'Tall clean', 'QWA scoop ±5 см'),
-  P('snatch_deadlift', 'Рывковая становая до колен 105%', ['snatch_off_floor'],
-    ['hips_rise', 'early_pull'], ['strength'], 'advanced', 'strength',
+    'Hang с бедра → классика',
+    'Tall clean',
+    'QWA scoop ±5 см',
+  ),
+  P(
+    'snatch_deadlift',
+    'Рывковая становая до колен 105%',
+    ['snatch_off_floor'],
+    ['hips_rise', 'early_pull'],
+    ['strength'],
+    'advanced',
+    'strength',
     { sets: 4, reps: 4, pct: 100, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
     ['Спина — один угол до колен, ноги жмут', 'Гриф на голенях, не вокруг'],
-    'Дефицит → классика легче', 'RDL рывковым хватом', 'QWA start'),
-  P('hip_snatch', 'Рывок от бедра (без замаха)', ['snatch_mid'],
-    ['bar_forward', 'weak_extension'], ['technique'], 'intermediate', 'technique',
+    'Дефицит → классика легче',
+    'RDL рывковым хватом',
+    'QWA start',
+  ),
+  P(
+    'hip_snatch',
+    'Рывок от бедра (без замаха)',
+    ['snatch_mid'],
+    ['bar_forward', 'weak_extension'],
+    ['technique'],
+    'intermediate',
+    'technique',
     { sets: 4, reps: 3, pct: 65, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
     ['Старт с бедра — только вертикальный финиш', 'Локти вверх сразу'],
-    'High-hang → классика', 'Dip-рывок', 'Torokhtiy contact'),
-  P('clean_segment', 'Сегментное взятие (пол–колено–взрыв)', ['clean_off_floor'],
-    ['early_pull', 'bar_forward'], ['technique'], 'intermediate', 'technique',
+    'High-hang → классика',
+    'Dip-рывок',
+    'Torokhtiy contact',
+  ),
+  P(
+    'clean_segment',
+    'Сегментное взятие (пол–колено–взрыв)',
+    ['clean_off_floor'],
+    ['early_pull', 'bar_forward'],
+    ['technique'],
+    'intermediate',
+    'technique',
     { sets: 3, reps: 3, pct: 65, rir: 2, tempo: 'X-1-X-0', restSeconds: 120 },
     ['Каждый сегмент — стоп 1 с', 'Колени под грифом после срыва'],
-    'Тяга с паузой → классика', 'Lift-off взятия', 'Everett segment'),
-  P('push_jerk_pause', 'Швунг толчковый с паузой в полуседе', ['jerk_drive'],
-    ['pressout', 'split_short'], ['technique'], 'intermediate', 'technique',
+    'Тяга с паузой → классика',
+    'Lift-off взятия',
+    'Everett segment',
+  ),
+  P(
+    'push_jerk_pause',
+    'Швунг толчковый с паузой в полуседе',
+    ['jerk_drive'],
+    ['pressout', 'split_short'],
+    ['technique'],
+    'intermediate',
+    'technique',
     { sets: 3, reps: 3, pct: 65, rir: 2, tempo: 'X-2-X-0', restSeconds: 120 },
     ['Пауза в полуседе — затем резкий панч вниз', 'Голова под гриф'],
-    'Split jerk → классика', 'Tall jerk', 'QWA; Big Bend'),
-  P('front_rack_hold', 'Удержание фронта 8 с 110%', ['clean_catch'],
-    ['chest_collapse', 'soft_catch'], ['strength', 'mobility'], 'intermediate', 'strength',
+    'Split jerk → классика',
+    'Tall jerk',
+    'QWA; Big Bend',
+  ),
+  P(
+    'front_rack_hold',
+    'Удержание фронта 8 с 110%',
+    ['clean_catch'],
+    ['chest_collapse', 'soft_catch'],
+    ['strength', 'mobility'],
+    'intermediate',
+    'strength',
     { sets: 3, reps: 1, pct: 90, rir: 3, tempo: 'X-5-X-0', restSeconds: 120 },
     ['Локти выше — грудь вверх 8 секунд', 'Гриф на плечах, не на запястьях'],
-    'Фронт-присед с паузой → +5%', 'Гоблет-присед', 'Torokhtiy rack'),
+    'Фронт-присед с паузой → +5%',
+    'Гоблет-присед',
+    'Torokhtiy rack',
+  ),
   // ── ROUND-9: добивка тонких фаз (подъём/провал/замок/разножка) ──
-  P('power_clean', 'Взятие в стойку без подседа (power clean)', ['clean_off_floor', 'clean_mid'],
-    ['early_pull', 'bar_forward', 'weak_extension'], ['technique', 'strength'], 'intermediate', 'strength',
+  P(
+    'power_clean',
+    'Взятие в стойку без подседа (power clean)',
+    ['clean_off_floor', 'clean_mid'],
+    ['early_pull', 'bar_forward', 'weak_extension'],
+    ['technique', 'strength'],
+    'intermediate',
+    'strength',
     { sets: 4, reps: 3, pct: 70, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
     ['Разгон до колена — терпи', 'Взрыв выше колена, лови в стойке', 'Локти не раньше разгона'],
-    'С дефицита 3 см → power с виса', 'Взятие с паузой у пола', 'Everett; QWA'),
-  P('hang_clean', 'Взятие с виса (выше колена)', ['clean_off_floor', 'clean_mid'],
-    ['early_pull', 'slow_turnover'], ['technique'], 'novice', 'technique',
+    'С дефицита 3 см → power с виса',
+    'Взятие с паузой у пола',
+    'Everett; QWA',
+  ),
+  P(
+    'hang_clean',
+    'Взятие с виса (выше колена)',
+    ['clean_off_floor', 'clean_mid'],
+    ['early_pull', 'slow_turnover'],
+    ['technique'],
+    'novice',
+    'technique',
     { sets: 3, reps: 3, pct: 65, rir: 3, tempo: 'X-1-X-0', restSeconds: 120 },
     ['Вис — старт без отрыва от пола', 'Колени под гриф, спина угол держит'],
-    'Вис выше колена → классика', 'Тяга взятийная медленно', 'Everett hang'),
-  P('push_press_v2', 'Швунг жировой (push press) на дожим', ['jerk_dip', 'jerk_drive'],
-    ['dip_forward', 'slow_dip', 'pressout'], ['strength', 'technique', 'fatigue'], 'novice', 'strength',
+    'Вис выше колена → классика',
+    'Тяга взятийная медленно',
+    'Everett hang',
+  ),
+  P(
+    'push_press_v2',
+    'Швунг жировой (push press) на дожим',
+    ['jerk_dip', 'jerk_drive'],
+    ['dip_forward', 'slow_dip', 'pressout'],
+    ['strength', 'technique', 'fatigue'],
+    'novice',
+    'strength',
     { sets: 4, reps: 5, pct: 70, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
     ['Дип строго вертикальный', 'Дожим ногами, не плечами', 'Голова сквозь руки'],
-    'Швунг толчком → толчок в разножку', 'Жим стоя без ног', 'Big Bend; QWA'),
-  P('squat_split', 'Сплит-присед (опора-разножка)', ['squat_bottom', 'squat_mid'],
-    ['split_short', 'chest_collapse'], ['technique', 'mobility'], 'novice', 'technique',
+    'Швунг толчком → толчок в разножку',
+    'Жим стоя без ног',
+    'Big Bend; QWA',
+  ),
+  P(
+    'squat_split',
+    'Сплит-присед (опора-разножка)',
+    ['squat_bottom', 'squat_mid'],
+    ['split_short', 'chest_collapse'],
+    ['technique', 'mobility'],
+    'novice',
+    'technique',
     { sets: 3, reps: 6, pct: 60, rir: 3, tempo: '2-1-X-0', restSeconds: 120 },
     ['Разножка ровная, таз между стоп', 'Грудь вверх, колено над стопой'],
-    'Присед с паузой → сплит с паузой', 'Выпады в разножке без веса', 'Everett squat split'),
-  P('good_morning_v2', 'Наклоны со штангой (good morning)', ['squat_mid'],
-    ['chest_collapse', 'hips_rise'], ['strength'], 'intermediate', 'strength',
+    'Присед с паузой → сплит с паузой',
+    'Выпады в разножке без веса',
+    'Everett squat split',
+  ),
+  P(
+    'good_morning_v2',
+    'Наклоны со штангой (good morning)',
+    ['squat_mid'],
+    ['chest_collapse', 'hips_rise'],
+    ['strength'],
+    'intermediate',
+    'strength',
     { sets: 3, reps: 6, pct: 55, rir: 2, tempo: '3-1-X-0', restSeconds: 150 },
     ['Спина — один угол', 'Таз назад, колени мягкие', 'Без округления поясницы'],
-    '+2.5%/нед → RDL с паузой', 'Гиперэкстензия без веса', 'NSCA posterior chain'),
-  P('rack_pull', 'Тяга со стоек (rack pull, выше колена)', ['pull_lockout'],
-    ['chest_collapse', 'weak_extension'], ['strength', 'volume'], 'intermediate', 'strength',
+    '+2.5%/нед → RDL с паузой',
+    'Гиперэкстензия без веса',
+    'NSCA posterior chain',
+  ),
+  P(
+    'rack_pull',
+    'Тяга со стоек (rack pull, выше колена)',
+    ['pull_lockout'],
+    ['chest_collapse', 'weak_extension'],
+    ['strength', 'volume'],
+    'intermediate',
+    'strength',
     { sets: 4, reps: 4, pct: 90, rir: 2, tempo: 'X-1-X-0', restSeconds: 180 },
     ['Старт со стоек выше колена', 'Довести до полного выпрямления', 'Плечи над грифом'],
-    '+5% → становая с пола', 'Тяга с дефицита 3 см', 'NSCA rack pull'),
-  P('push_press_jerk', 'Швунг толчковый (дип → выталкивание)', ['jerk_dip', 'jerk_drive'],
-    ['dip_forward', 'slow_dip', 'drive_forward'], ['technique', 'strength'], 'intermediate', 'strength',
+    '+5% → становая с пола',
+    'Тяга с дефицита 3 см',
+    'NSCA rack pull',
+  ),
+  P(
+    'push_press_jerk',
+    'Швунг толчковый (дип → выталкивание)',
+    ['jerk_dip', 'jerk_drive'],
+    ['dip_forward', 'slow_dip', 'drive_forward'],
+    ['technique', 'strength'],
+    'intermediate',
+    'strength',
     { sets: 4, reps: 4, pct: 70, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
     ['Дип вертикальный, 8–12 см', 'Выталкивание — ноги, не плечи', 'Локти выстрелом вверх'],
-    '+5% → толчок в разножку', 'Швунг жировой 4×5', 'QWA; Big Bend (dip/drive)'),
-  P('front_squat_v2', 'Фронтальный присед (вертикальный торс)', ['squat_bottom', 'clean_catch'],
-    ['chest_collapse', 'elbows_slow'], ['strength', 'technique'], 'intermediate', 'strength',
+    '+5% → толчок в разножку',
+    'Швунг жировой 4×5',
+    'QWA; Big Bend (dip/drive)',
+  ),
+  P(
+    'front_squat_v2',
+    'Фронтальный присед (вертикальный торс)',
+    ['squat_bottom', 'clean_catch'],
+    ['chest_collapse', 'elbows_slow'],
+    ['strength', 'technique'],
+    'intermediate',
+    'strength',
     { sets: 4, reps: 4, pct: 75, rir: 2, tempo: '3-1-1-0', restSeconds: 180 },
     ['Локти высоко, гриф на плечах', 'Спина вертикально весь сет', 'Пауза 1с внизу'],
-    '+5% при чистом фронте', 'Фронт-присед с паузой 3с', 'NSCA front squat'),
+    '+5% при чистом фронте',
+    'Фронт-присед с паузой 3с',
+    'NSCA front squat',
+  ),
   // ── ROUND-10 (причина × фаза ≥3): добор тонких ячеек ──
-  P('clean_pull_v2', 'Тяга взятийная объёмом (техника)', ['clean_off_floor', 'clean_mid'],
-    ['early_pull', 'bar_forward'], ['volume', 'technique'], 'novice', 'technique',
+  P(
+    'clean_pull_v2',
+    'Тяга взятийная объёмом (техника)',
+    ['clean_off_floor', 'clean_mid'],
+    ['early_pull', 'bar_forward'],
+    ['volume', 'technique'],
+    'novice',
+    'technique',
     { sets: 4, reps: 3, pct: 65, rir: 3, tempo: 'X-1-X-0', restSeconds: 120 },
     ['Одинаковый старт все сеты', 'Гриф по бёдрам, локти прямые', 'Финиш вертикально'],
-    'Объём тяг → классика с тем же кью', 'Тяга с паузой 2с', 'Catalyst volume; Everett'),
-  P('overhead_squat', 'Оверхед-сед объёмом (стабильность)', ['snatch_catch', 'snatch_overhead'],
-    ['unstable_overhead', 'chest_collapse'], ['volume', 'technique'], 'intermediate', 'stability',
+    'Объём тяг → классика с тем же кью',
+    'Тяга с паузой 2с',
+    'Catalyst volume; Everett',
+  ),
+  P(
+    'overhead_squat',
+    'Оверхед-сед объёмом (стабильность)',
+    ['snatch_catch', 'snatch_overhead'],
+    ['unstable_overhead', 'chest_collapse'],
+    ['volume', 'technique'],
+    'intermediate',
+    'stability',
     { sets: 3, reps: 5, pct: 50, rir: 3, tempo: '3-1-1-0', restSeconds: 120 },
     ['Лопатки вместе, рёбра вниз', 'Гриф над серединой стопы', 'Без спешки вниз'],
-    'Пауза 2с внизу → вес +5%', 'Оверхед-сед с палкой', 'T-spine stability volume'),
-  P('smith_split_squat', 'Сплит-присед в Смите (щадящая разножка)', ['squat_bottom', 'squat_mid'],
-    ['split_short', 'chest_collapse'], ['fatigue'], 'novice', 'strength',
+    'Пауза 2с внизу → вес +5%',
+    'Оверхед-сед с палкой',
+    'T-spine stability volume',
+  ),
+  P(
+    'smith_split_squat',
+    'Сплит-присед в Смите (щадящая разножка)',
+    ['squat_bottom', 'squat_mid'],
+    ['split_short', 'chest_collapse'],
+    ['fatigue'],
+    'novice',
+    'strength',
     { sets: 3, reps: 5, pct: 55, rir: 3, tempo: '2-1-1-0', restSeconds: 120 },
     ['Разножка ровная, траектория задана', 'Таз между стоп', 'Без рывка из низа'],
-    '+2.5%/нед при чистой разножке', 'Сплит без веса у стойки', 'Big Bend (fatigue-friendly)'),
-  P('squat_overhead', 'Оверхед-удержание/сед при усталости (стабильность)', ['snatch_overhead', 'snatch_catch'],
-    ['unstable_overhead', 'soft_catch'], ['fatigue'], 'novice', 'stability',
+    '+2.5%/нед при чистой разножке',
+    'Сплит без веса у стойки',
+    'Big Bend (fatigue-friendly)',
+  ),
+  P(
+    'squat_overhead',
+    'Оверхед-удержание/сед при усталости (стабильность)',
+    ['snatch_overhead', 'snatch_catch'],
+    ['unstable_overhead', 'soft_catch'],
+    ['fatigue'],
+    'novice',
+    'stability',
     { sets: 3, reps: 8, pct: 20, rir: 3, tempo: 'X-2-X-0', restSeconds: 60 },
     ['Рёбра вниз, палка неподвижна', 'Дыхание ровное', 'Стоп при потере контроля'],
-    'Дольше удержание → оверхед-сед', 'Кошка-верблюд', 'T-spine/core stability (fatigue)'),
-  P('snatch', 'Рывок классический объёмом (сила + объём)', ['snatch_off_floor', 'snatch_mid'],
-    ['early_pull', 'bar_forward', 'weak_extension'], ['volume', 'strength'], 'intermediate', 'strength',
+    'Дольше удержание → оверхед-сед',
+    'Кошка-верблюд',
+    'T-spine/core stability (fatigue)',
+  ),
+  P(
+    'snatch',
+    'Рывок классический объёмом (сила + объём)',
+    ['snatch_off_floor', 'snatch_mid'],
+    ['early_pull', 'bar_forward', 'weak_extension'],
+    ['volume', 'strength'],
+    'intermediate',
+    'strength',
     { sets: 5, reps: 3, pct: 70, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
     ['Одинаковая скорость всех троек', 'Гриф по бёдрам', 'Финиш без дожима'],
-    '+2.5%/нед до 5×3 @75%', 'Рывок с паузой у пола', 'Catalyst volume; Everett'),
-  P('kb_snatch', 'Рывок гирей (мобильность + техника)', ['snatch_mid', 'snatch_pull_under'],
-    ['early_pull', 'slow_turnover'], ['mobility', 'technique'], 'novice', 'technique',
+    '+2.5%/нед до 5×3 @75%',
+    'Рывок с паузой у пола',
+    'Catalyst volume; Everett',
+  ),
+  P(
+    'kb_snatch',
+    'Рывок гирей (мобильность + техника)',
+    ['snatch_mid', 'snatch_pull_under'],
+    ['early_pull', 'slow_turnover'],
+    ['mobility', 'technique'],
+    'novice',
+    'technique',
     { sets: 3, reps: 6, pct: 40, rir: 3, tempo: 'X-1-X-0', restSeconds: 90 },
     ['Держи гирю близко', 'Уход без спешки', 'Дыхание ровное'],
-    'Дольше чисто → гиря тяжелее', 'Рывок с палкой', 'KB-перенос (мобильность)'),
-  P('deadlift_snatch_grip', 'Становая рывковым хватом (щадящая техника старта)', ['pull_lockout', 'snatch_off_floor'],
-    ['hips_rise', 'chest_collapse'], ['fatigue', 'technique'], 'novice', 'technique',
+    'Дольше чисто → гиря тяжелее',
+    'Рывок с палкой',
+    'KB-перенос (мобильность)',
+  ),
+  P(
+    'deadlift_snatch_grip',
+    'Становая рывковым хватом (щадящая техника старта)',
+    ['pull_lockout', 'snatch_off_floor'],
+    ['hips_rise', 'chest_collapse'],
+    ['fatigue', 'technique'],
+    'novice',
+    'technique',
     { sets: 3, reps: 4, pct: 55, rir: 3, tempo: 'X-1-X-0', restSeconds: 120 },
     ['Спина одним углом', 'Старт ногами, не спиной', 'Стоп при «плывущей» нейтрали'],
-    'До 60% → классика с тем же кью', 'Тяга с паузой у пола', 'NSCA (fatigue-friendly)'),
+    'До 60% → классика с тем же кью',
+    'Тяга с паузой у пола',
+    'NSCA (fatigue-friendly)',
+  ),
   // ── ROUND-10 (третья ступень): каждая причина-лимитер × фаза ≥4 ──
-  P('snatch_pause_knee', 'Рывок с паузой у колена (объём в технике, щадящая усталость)', ['snatch_off_floor', 'clean_off_floor'],
-    ['early_pull', 'hips_rise'], ['volume', 'technique', 'mobility', 'fatigue'], 'novice', 'technique',
+  P(
+    'snatch_pause_knee',
+    'Рывок с паузой у колена (объём в технике, щадящая усталость)',
+    ['snatch_off_floor', 'clean_off_floor'],
+    ['early_pull', 'hips_rise'],
+    ['volume', 'technique', 'mobility', 'fatigue'],
+    'novice',
+    'technique',
     { sets: 5, reps: 2, pct: 60, rir: 3, tempo: 'X-2-X-0', restSeconds: 120 },
     ['Пауза 2с у колена — поза держится', 'Плечи над грифом, спина одним углом', 'Уход в полусед без спешки'],
-    '+2.5% при чистой позе паузы', 'Пауза у колена без отрыва (только поза)', 'Catalyst (объём техники, fatigue-friendly)'),
-  P('clean_volume_pull', 'Силовые подъёмы-тяги объёмом (сила + переносимость)', ['squat_mid', 'clean_mid'],
-    ['hips_rise', 'slow_turnover'], ['volume', 'strength', 'fatigue'], 'intermediate', 'strength',
+    '+2.5% при чистой позе паузы',
+    'Пауза у колена без отрыва (только поза)',
+    'Catalyst (объём техники, fatigue-friendly)',
+  ),
+  P(
+    'clean_volume_pull',
+    'Силовые подъёмы-тяги объёмом (сила + переносимость)',
+    ['squat_mid', 'clean_mid'],
+    ['hips_rise', 'slow_turnover'],
+    ['volume', 'strength', 'fatigue'],
+    'intermediate',
+    'strength',
     { sets: 5, reps: 3, pct: 72, rir: 2, tempo: 'X-1-X-0', restSeconds: 150 },
     ['Скорость грифа ровная от пола', 'Толкай пол, не тяни спиной', 'Шум броска — контроль не потерян'],
-    '+2.5–5 кг/нед при ровной скорости', 'Меньше подходов ×2 репа', 'Everett (объём тяг) / Онлайн-канон'),
-  P('catch_series_ta', 'Серии приёма в усталости: стабильность под утомлением', ['snatch_catch', 'clean_catch'],
-    ['soft_catch', 'slow_turnover', 'bar_forward'], ['volume', 'fatigue', 'technique'], 'intermediate', 'stability',
+    '+2.5–5 кг/нед при ровной скорости',
+    'Меньше подходов ×2 репа',
+    'Everett (объём тяг) / Онлайн-канон',
+  ),
+  P(
+    'catch_series_ta',
+    'Серии приёма в усталости: стабильность под утомлением',
+    ['snatch_catch', 'clean_catch'],
+    ['soft_catch', 'slow_turnover', 'bar_forward'],
+    ['volume', 'fatigue', 'technique'],
+    'intermediate',
+    'stability',
     { sets: 6, reps: 1, pct: 65, rir: 2, tempo: 'X-1-X-1', restSeconds: 90 },
     ['Каждый приём — движение вниз, не жим', 'Локти «через уши» в конце', 'Плечо над штангой в приёмe'],
-    '+2.5% при N-1 чистых из N', 'Короткая серия 3×1 со паузой', 'Torokhtiy (стабильность приёма)'),
+    '+2.5% при N-1 чистых из N',
+    'Короткая серия 3×1 со паузой',
+    'Torokhtiy (стабильность приёма)',
+  ),
 ];
 
 /** Индекс фаза → упражнения (производный, стабильный порядок каталога). */
@@ -568,19 +1379,49 @@ export interface CorrectiveRankOpts {
 /** Спрос на подвижность по суставам (тест-шов для spot-lock; семантика — паритет ранжира). */
 export const MOBILITY_DEMAND: Record<'ankle' | 'overhead' | 'hip', readonly string[]> = {
   ankle: [
-    'deficit_snatch', 'deficit_clean', 'deficit_pull',
-    'pause_snatch', 'pause_clean', 'pause_pull', 'pause_jerk', 'pause_squat',
-    'front_squat', 'front_squat_clean_grip', 'overhead_squat_v2', 'tempo_squat',
-    'back_squat', 'hack_squat', 'tall_snatch', 'tall_clean', 'drop_snatch',
-    'snatch_balance', 'jerk_dip', 'double_pause_jerk',
-    'snatch_deadlift', 'push_jerk_pause',
+    'deficit_snatch',
+    'deficit_clean',
+    'deficit_pull',
+    'pause_snatch',
+    'pause_clean',
+    'pause_pull',
+    'pause_jerk',
+    'pause_squat',
+    'front_squat',
+    'front_squat_clean_grip',
+    'overhead_squat_v2',
+    'tempo_squat',
+    'back_squat',
+    'hack_squat',
+    'tall_snatch',
+    'tall_clean',
+    'drop_snatch',
+    'snatch_balance',
+    'jerk_dip',
+    'double_pause_jerk',
+    'snatch_deadlift',
+    'push_jerk_pause',
   ],
   overhead: [
-    'overhead_squat_v2', 'snatch_balance', 'behind_neck_jerk', 'push_press', 'push_jerk',
-    'muscle_snatch', 'jerk_recovery', 'tall_snatch', 'tall_jerk', 'drop_snatch',
-    'power_snatch', 'sots_press', 'overhead_hold', 'split_jerk',
+    'overhead_squat_v2',
+    'snatch_balance',
+    'behind_neck_jerk',
+    'push_press',
+    'push_jerk',
+    'muscle_snatch',
+    'jerk_recovery',
+    'tall_snatch',
+    'tall_jerk',
+    'drop_snatch',
+    'power_snatch',
+    'sots_press',
+    'overhead_hold',
+    'split_jerk',
     // Д1: новые оверхед-фиксации — тот же спрос, иначе плечо их не топит
-    'oh_lunge', 'heaving_balance', 'snatch_push_press', 'jerk_support',
+    'oh_lunge',
+    'heaving_balance',
+    'snatch_push_press',
+    'jerk_support',
   ],
   hip: ['deficit_snatch', 'deficit_clean', 'deficit_pull', 'deadlift', 'snatch_deadlift'],
 };
@@ -697,7 +1538,9 @@ const CORRECTIVE_META: Record<string, CorrectiveMeta> = {
 export function correctiveMetaOf(id: string): CorrectiveMeta {
   try {
     return CORRECTIVE_META[String(id || '').toLowerCase()] || { equipment: 'barbell', fatigueCost: 6 };
-  } catch { return { equipment: 'barbell', fatigueCost: 6 }; }
+  } catch {
+    return { equipment: 'barbell', fatigueCost: 6 };
+  }
 }
 
 /**
@@ -800,7 +1643,9 @@ const CORRECTIVE_HOW_NOT: Record<string, string> = {
 export function correctiveHowNot(id: string): string | null {
   try {
     return CORRECTIVE_HOW_NOT[String(id || '').toLowerCase()] || null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -808,7 +1653,9 @@ export function correctiveHowNot(id: string): string | null {
  * токен-карта — паритет estimateCorrBasePm симулятора, без импорта — без цикла).
  */
 export function estimateCorrectiveKg(
-  corrId: string, pct: number, wm: { snatch?: number; cleanJerk?: number; clean?: number; backSquat?: number; deadlift?: number } | null | undefined,
+  corrId: string,
+  pct: number,
+  wm: { snatch?: number; cleanJerk?: number; clean?: number; backSquat?: number; deadlift?: number } | null | undefined,
 ): number | null {
   try {
     if (!wm) return null;
@@ -818,8 +1665,10 @@ export function estimateCorrectiveKg(
     const base = basePmFor(corrId, wm as any);
     const p = Number(pct);
     if (!Number.isFinite(p) || p <= 0) return null;
-    return Math.round(((base * p) / 100) / 2.5) * 2.5;
-  } catch { return null; }
+    return Math.round((base * p) / 100 / 2.5) * 2.5;
+  } catch {
+    return null;
+  }
 }
 
 /** E5: лесенка регрессии шагами (разбивка строки по '→'; всегда ≥1 шаг). */
@@ -827,8 +1676,13 @@ export function regressionSteps(id: string): string[] {
   try {
     const ex = TA_CORRECTIVES.find((e) => e.id.toLowerCase() === String(id || '').toLowerCase());
     const raw = ex?.regression || '';
-    return raw.split('→').map((s) => s.trim()).filter(Boolean);
-  } catch { return []; }
+    return raw
+      .split('→')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -844,17 +1698,22 @@ export function seasonPhaseForCompetition(compDateISO: string | null | undefined
     if (!Number.isFinite(comp) || !Number.isFinite(now)) return null;
     const days = Math.round((comp - now) / 86400000);
     return days >= 0 && days <= 21 ? 'comp' : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /** Доза под причину-лимитер (паритет с ta-correction-rank: volume 4×5, strength 4×4+5%, mobility/fatigue −5%). */
 export function adjustProtocolForCause(
-  base: TACorrectiveProtocol, cause?: TAWeakCause | null, seasonPhase?: 'prep' | 'comp' | null,
+  base: TACorrectiveProtocol,
+  cause?: TAWeakCause | null,
+  seasonPhase?: 'prep' | 'comp' | null,
 ): TACorrectiveProtocol {
   let out: TACorrectiveProtocol;
   if (cause === 'volume') out = { ...base, sets: 4, reps: 5 };
   else if (cause === 'strength') out = { ...base, sets: 4, reps: 4, pct: Math.min(110, base.pct + 5) };
-  else if (cause === 'mobility' || cause === 'fatigue') out = { ...base, pct: Math.max(40, base.pct - 5), rir: Math.max(base.rir, 2) };
+  else if (cause === 'mobility' || cause === 'fatigue')
+    out = { ...base, pct: Math.max(40, base.pct - 5), rir: Math.max(base.rir, 2) };
   else out = { ...base };
   // E5: comp-фаза — силовые пики щадятся (−5% поверх причины, пол 40%).
   if (seasonPhase === 'comp') out = { ...out, pct: Math.max(40, out.pct - 5) };
@@ -877,43 +1736,60 @@ export function correctivesForWeakPoint(wp: WLWeakPoint, opts: CorrectiveRankOpt
   const list = CORRECTIVES_BY_PHASE[wp] || [];
   const cause = opts.cause ?? null;
   const lv = String(opts.level || 'intermediate').toLowerCase();
-  const athleteRank = lv.includes('begin') || lv.includes('novice') ? 1 : lv.includes('adv') || lv.includes('enh') || lv.includes('elite') ? 3 : 2;
+  const athleteRank =
+    lv.includes('begin') || lv.includes('novice')
+      ? 1
+      : lv.includes('adv') || lv.includes('enh') || lv.includes('elite')
+        ? 3
+        : 2;
   const mob = new Set((opts.mobilityRestrictions || []).map((s) => String(s).toLowerCase()));
   const eqFilter = (opts.equipment || []).map((s) => String(s).toLowerCase()).filter(Boolean);
   const fatigueOn = opts.fatigueSensitive || cause === 'fatigue';
   const season = opts.seasonPhase ?? null;
-  const scored = list.map((ex) => {
-    let score = 50;
-    if (cause && (ex.causes as string[]).includes(cause)) { score += 20; }
-    if (!cause && ex.phase === 'technique') score += 10;
-    if (levelRank(ex.level) > athleteRank) score -= 15;
-    if (levelRank(ex.level) <= athleteRank) score += 5;
-    score += mobilityPenalty(ex.id, mob);
-    // E1: оборудование (паритет ta-correction-rank: mismatch → исключение, bodyweight/universal — всегда).
-    const meta = correctiveMetaOf(ex.id);
-    if (eqFilter.length > 0) {
-      const need = String(meta.equipment || 'barbell').toLowerCase();
-      if (need !== 'bodyweight' && need !== 'universal' && !eqFilter.includes(need)) {
-        return null;
+  const scored = list
+    .map((ex) => {
+      let score = 50;
+      if (cause && (ex.causes as string[]).includes(cause)) {
+        score += 20;
       }
-      if (meta.needsBlocks && !eqFilter.includes('blocks')) score -= 12;
-    }
-    // E1: цена усталости (fatigue-причина или явная чувствительность).
-    if (fatigueOn) {
-      if (meta.fatigueCost >= 7) score -= 10;
-      else if (meta.fatigueCost <= 5) score += 5;
-    }
-    // E5: comp-фаза — силовые пики топятся (техника/праймеры первыми).
-    if (season === 'comp' && ex.phase === 'strength') score -= 10;
-    const protocolAdj = adjustProtocolForCause(ex.protocol, cause, season);
-    const matchReason = cause && (ex.causes as string[]).includes(cause)
-      ? `причина ${cause} — прямое попадание`
-      : ex.phase === 'technique' ? 'база техники фазы' : ex.phase === 'strength' ? 'сила фазы' : 'стабильность приёма';
-    return { ...ex, protocolAdj, matchReason, __s: score } as TACorrectivePick & { __s: number };
-  }).filter((s): s is TACorrectivePick & { __s: number } => s !== null);
+      if (!cause && ex.phase === 'technique') score += 10;
+      if (levelRank(ex.level) > athleteRank) score -= 15;
+      if (levelRank(ex.level) <= athleteRank) score += 5;
+      score += mobilityPenalty(ex.id, mob);
+      // E1: оборудование (паритет ta-correction-rank: mismatch → исключение, bodyweight/universal — всегда).
+      const meta = correctiveMetaOf(ex.id);
+      if (eqFilter.length > 0) {
+        const need = String(meta.equipment || 'barbell').toLowerCase();
+        if (need !== 'bodyweight' && need !== 'universal' && !eqFilter.includes(need)) {
+          return null;
+        }
+        if (meta.needsBlocks && !eqFilter.includes('blocks')) score -= 12;
+      }
+      // E1: цена усталости (fatigue-причина или явная чувствительность).
+      if (fatigueOn) {
+        if (meta.fatigueCost >= 7) score -= 10;
+        else if (meta.fatigueCost <= 5) score += 5;
+      }
+      // E5: comp-фаза — силовые пики топятся (техника/праймеры первыми).
+      if (season === 'comp' && ex.phase === 'strength') score -= 10;
+      const protocolAdj = adjustProtocolForCause(ex.protocol, cause, season);
+      const matchReason =
+        cause && (ex.causes as string[]).includes(cause)
+          ? `причина ${cause} — прямое попадание`
+          : ex.phase === 'technique'
+            ? 'база техники фазы'
+            : ex.phase === 'strength'
+              ? 'сила фазы'
+              : 'стабильность приёма';
+      return { ...ex, protocolAdj, matchReason, __s: score } as TACorrectivePick & { __s: number };
+    })
+    .filter((s): s is TACorrectivePick & { __s: number } => s !== null);
   scored.sort((a, b) => (b as any).__s - (a as any).__s);
   const limit = opts.limit && opts.limit > 0 ? Math.min(opts.limit, scored.length) : Math.min(5, scored.length);
-  return scored.slice(0, limit).map((s) => { const { __s: _drop, ...rest } = s as any; return rest as TACorrectivePick; });
+  return scored.slice(0, limit).map((s) => {
+    const { __s: _drop, ...rest } = s as any;
+    return rest as TACorrectivePick;
+  });
 }
 
 export interface TACorrectiveSessionStep {
@@ -931,14 +1807,29 @@ export interface TACorrectiveSessionStep {
  * затем сила фазы, в конце стабильность приёма. Порядок фиксирован.
  */
 export function correctiveSessionFor(
-  weakPoints: WLWeakPoint[], causeByWeak: Record<string, TAWeakCause | null> = {},
-  opts: { level?: string | null; mobilityRestrictions?: string[]; equipment?: string[]; fatigueSensitive?: boolean; seasonPhase?: 'prep' | 'comp' | null } = {},
+  weakPoints: WLWeakPoint[],
+  causeByWeak: Record<string, TAWeakCause | null> = {},
+  opts: {
+    level?: string | null;
+    mobilityRestrictions?: string[];
+    equipment?: string[];
+    fatigueSensitive?: boolean;
+    seasonPhase?: 'prep' | 'comp' | null;
+  } = {},
 ): TACorrectiveSessionStep[] {
   const uniq = [...new Set(weakPoints)].slice(0, 3);
   const picks: Array<{ ex: TACorrectivePick; wp: WLWeakPoint }> = [];
   for (const wp of uniq) {
     const cause = causeByWeak[wp] ?? null;
-    const list = correctivesForWeakPoint(wp, { cause, level: opts.level ?? null, mobilityRestrictions: opts.mobilityRestrictions, equipment: opts.equipment, fatigueSensitive: opts.fatigueSensitive, seasonPhase: opts.seasonPhase ?? null, limit: 3 });
+    const list = correctivesForWeakPoint(wp, {
+      cause,
+      level: opts.level ?? null,
+      mobilityRestrictions: opts.mobilityRestrictions,
+      equipment: opts.equipment,
+      fatigueSensitive: opts.fatigueSensitive,
+      seasonPhase: opts.seasonPhase ?? null,
+      limit: 3,
+    });
     // 1 техника + 1 сила/стабильность на фазу (не дублируем id внутри сессии)
     const tech = list.find((c) => c.phase === 'technique') || list[0];
     const second = list.find((c) => c.id !== tech?.id && c.phase !== 'technique') || list[1];
@@ -953,8 +1844,13 @@ export function correctiveSessionFor(
     if (seen.has(p.ex.id)) continue;
     seen.add(p.ex.id);
     steps.push({
-      order: steps.length + 1, stage: p.ex.phase, exerciseId: p.ex.id, nameRu: p.ex.nameRu,
-      protocol: p.ex.protocolAdj, cue: p.ex.cues[0] || '', why: `${p.wp}: ${p.ex.matchReason}`,
+      order: steps.length + 1,
+      stage: p.ex.phase,
+      exerciseId: p.ex.id,
+      nameRu: p.ex.nameRu,
+      protocol: p.ex.protocolAdj,
+      cue: p.ex.cues[0] || '',
+      why: `${p.wp}: ${p.ex.matchReason}`,
     });
     if (steps.length >= 6) break;
   }
@@ -998,7 +1894,9 @@ export function correctiveById(id: string): TACorrectiveExercise | null {
   try {
     const low = String(id || '').toLowerCase();
     return TA_CORRECTIVES.find((e) => e.id.toLowerCase() === low) || null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 export type BarSeverity = 'warn' | 'critical';
@@ -1017,11 +1915,17 @@ export interface BarTagsResult {
  * >6 critical (+bar_crash/split_short), >10 — ещё и нестабильность приёма.
  * Д4: extra.vMaxMs < 1.3 м/с (Wood 2026 — все absolute >1.3) → +weak_extension.
  */
-export function tagsForBarMetrics(xLoopCm: number | null | undefined, lift: string, extra?: { vMaxMs?: number | null }): BarTagsResult {
+export function tagsForBarMetrics(
+  xLoopCm: number | null | undefined,
+  lift: string,
+  extra?: { vMaxMs?: number | null },
+): BarTagsResult {
   const x = typeof xLoopCm === 'number' ? xLoopCm : NaN;
   if (!Number.isFinite(x) || x <= 4) return { tags: [], text: null, severity: null };
   const severity: BarSeverity = x > 6 ? 'critical' : 'warn';
-  const isJerk = String(lift || '').toLowerCase().includes('jerk');
+  const isJerk = String(lift || '')
+    .toLowerCase()
+    .includes('jerk');
   let text: string;
   let tags: TACorrectiveErrorTag[];
   if (isJerk) {
@@ -1038,7 +1942,9 @@ export function tagsForBarMetrics(xLoopCm: number | null | undefined, lift: stri
       tags.push('weak_extension');
       text += ` · пик ${v} м/с <1.3 — слабый финал`;
     }
-  } catch { /* noop */ }
+  } catch {
+    /* noop */
+  }
   return { tags, text, severity };
 }
 
@@ -1049,9 +1955,13 @@ export function tagsForBarMetrics(xLoopCm: number | null | undefined, lift: stri
 export function tagsForVelocityLoss(lossPct: number | null | undefined, lift?: string): BarTagsResult {
   const x = typeof lossPct === 'number' ? lossPct : NaN;
   if (!Number.isFinite(x) || x < 10) return { tags: [], text: null, severity: null };
-  const isJerk = String(lift || '').toLowerCase().includes('jerk');
+  const isJerk = String(lift || '')
+    .toLowerCase()
+    .includes('jerk');
   if (x >= 20) {
-    const tags: TACorrectiveErrorTag[] = isJerk ? ['slow_turnover', 'drive_forward'] : ['slow_turnover', 'weak_extension'];
+    const tags: TACorrectiveErrorTag[] = isJerk
+      ? ['slow_turnover', 'drive_forward']
+      : ['slow_turnover', 'weak_extension'];
     return { tags, text: `VBT −${x}% — скорость упала критично`, severity: 'critical' };
   }
   return { tags: ['slow_turnover'], text: `VBT −${x}% — уход замедляется`, severity: 'warn' };
@@ -1062,7 +1972,9 @@ export function tagsForVelocityLoss(lossPct: number | null | undefined, lift?: s
  * knee-to-wall <9 см (отрыв/тяга) дают точечные теги вместо общего «мобильность».
  */
 export function tagsForMobility(
-  ohsFailed: number | null | undefined, kneeToWallCm: number | null | undefined, lift: string,
+  ohsFailed: number | null | undefined,
+  kneeToWallCm: number | null | undefined,
+  lift: string,
 ): BarTagsResult {
   const l = String(lift || '').toLowerCase();
   const ohs = typeof ohsFailed === 'number' ? ohsFailed : 0;
@@ -1075,7 +1987,11 @@ export function tagsForMobility(
     return { tags, text: `OHS ${ohs}/6 — приём/подсед нестабильны`, severity: ohs >= 4 ? 'critical' : 'warn' };
   }
   if (Number.isFinite(ktw) && ktw < 9 && isPull) {
-    return { tags: ['hips_rise', 'early_pull'], text: `Knee-to-wall ${ktw} см — голеностоп тянет таз вверх`, severity: 'warn' };
+    return {
+      tags: ['hips_rise', 'early_pull'],
+      text: `Knee-to-wall ${ktw} см — голеностоп тянет таз вверх`,
+      severity: 'warn',
+    };
   }
   return { tags: [], text: null, severity: null };
 }
@@ -1086,16 +2002,27 @@ export function tagsForMobility(
  * severityByWeak: 0–3 (0 — нет данных; critical/bar_crash/VBT≥20 — 3).
  */
 export const WEAK_PHASE_ORDER: Record<string, number> = {
-  snatch_off_floor: 0, clean_off_floor: 0, pull_start: 0,
-  snatch_mid: 1, clean_mid: 1,
+  snatch_off_floor: 0,
+  clean_off_floor: 0,
+  pull_start: 0,
+  snatch_mid: 1,
+  clean_mid: 1,
   snatch_pull_under: 2,
-  snatch_catch: 3, clean_catch: 3, jerk_dip: 3, squat_bottom: 3,
-  snatch_overhead: 4, jerk_drive: 4, jerk_lockout: 4,
-  squat_mid: 5, pull_lockout: 5, press_start: 5,
+  snatch_catch: 3,
+  clean_catch: 3,
+  jerk_dip: 3,
+  squat_bottom: 3,
+  snatch_overhead: 4,
+  jerk_drive: 4,
+  jerk_lockout: 4,
+  squat_mid: 5,
+  pull_lockout: 5,
+  press_start: 5,
 };
 
 export function correctionOrderFor(
-  weakPoints: WLWeakPoint[], severityByWeak: Record<string, number> = {},
+  weakPoints: WLWeakPoint[],
+  severityByWeak: Record<string, number> = {},
 ): WLWeakPoint[] {
   const uniq = [...new Set(weakPoints)];
   return uniq.sort((a, b) => {
@@ -1113,55 +2040,104 @@ export function correctionOrderFor(
  * Возвращает protocolAdj библиотечного пика или null (тогда — доза ранжира).
  */
 export function protocolForPreferred(
-  wp: WLWeakPoint, prefId: string | null | undefined,
-  cause?: TAWeakCause | null, level?: string | null, mobilityRestrictions?: string[],
+  wp: WLWeakPoint,
+  prefId: string | null | undefined,
+  cause?: TAWeakCause | null,
+  level?: string | null,
+  mobilityRestrictions?: string[],
   extra?: { equipment?: string[]; fatigueSensitive?: boolean; seasonPhase?: 'prep' | 'comp' | null },
 ): TACorrectiveProtocol | null {
   try {
     if (!prefId) return null;
-    const pick = correctivesForWeakPoint(wp, { cause: cause ?? null, level: level ?? null, mobilityRestrictions, equipment: extra?.equipment, fatigueSensitive: extra?.fatigueSensitive, seasonPhase: extra?.seasonPhase ?? null, limit: 5 })
-      .find((c) => c.id === prefId);
+    const pick = correctivesForWeakPoint(wp, {
+      cause: cause ?? null,
+      level: level ?? null,
+      mobilityRestrictions,
+      equipment: extra?.equipment,
+      fatigueSensitive: extra?.fatigueSensitive,
+      seasonPhase: extra?.seasonPhase ?? null,
+      limit: 5,
+    }).find((c) => c.id === prefId);
     return pick ? { ...pick.protocolAdj } : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /** Обогащённые строки экспорта фазы: имя + доза + кью + источник. */
 export function correctiveExportLines(
-  wp: WLWeakPoint, cause?: TAWeakCause | null, level?: string | null, mobilityRestrictions?: string[],
+  wp: WLWeakPoint,
+  cause?: TAWeakCause | null,
+  level?: string | null,
+  mobilityRestrictions?: string[],
   extra?: { equipment?: string[]; fatigueSensitive?: boolean; seasonPhase?: 'prep' | 'comp' | null },
 ): string[] {
   try {
-    return correctivesForWeakPoint(wp, { cause: cause ?? null, level: level ?? null, mobilityRestrictions, equipment: extra?.equipment, fatigueSensitive: extra?.fatigueSensitive, seasonPhase: extra?.seasonPhase ?? null, limit: 3 })
-      .map((c) => `${c.nameRu} — ${c.protocolAdj.sets}×${c.protocolAdj.reps} @${c.protocolAdj.pct}% · ${c.cues[0] || ''} · ${c.source}`);
-  } catch { return []; }
+    return correctivesForWeakPoint(wp, {
+      cause: cause ?? null,
+      level: level ?? null,
+      mobilityRestrictions,
+      equipment: extra?.equipment,
+      fatigueSensitive: extra?.fatigueSensitive,
+      seasonPhase: extra?.seasonPhase ?? null,
+      limit: 3,
+    }).map(
+      (c) =>
+        `${c.nameRu} — ${c.protocolAdj.sets}×${c.protocolAdj.reps} @${c.protocolAdj.pct}% · ${c.cues[0] || ''} · ${c.source}`,
+    );
+  } catch {
+    return [];
+  }
 }
 
 /** Волна corrective-блока 4–8 нед (паритет ta-spec-block: 3,3,4,4,4,4,3,3). */
 export function correctiveBlockFor(
-  weakPoints: WLWeakPoint[], weeks = 6,
-  opts: { causeByWeak?: Record<string, TAWeakCause | null>; level?: string | null; mobilityRestrictions?: string[]; equipment?: string[]; fatigueSensitive?: boolean; seasonPhase?: 'prep' | 'comp' | null } = {},
+  weakPoints: WLWeakPoint[],
+  weeks = 6,
+  opts: {
+    causeByWeak?: Record<string, TAWeakCause | null>;
+    level?: string | null;
+    mobilityRestrictions?: string[];
+    equipment?: string[];
+    fatigueSensitive?: boolean;
+    seasonPhase?: 'prep' | 'comp' | null;
+  } = {},
 ): TACorrectiveWeek[] {
   const uniq = [...new Set(weakPoints)].slice(0, 3) as WLWeakPoint[];
   const total = Math.max(4, Math.min(8, Math.round(weeks) || 6));
   const setsFor = (wi: number) => (wi <= 1 ? 3 : wi <= 5 ? 4 : 3);
-  const focusFor = (wi: number) => wi <= 1 ? 'Техника — чистота фазы' : wi <= 3 ? 'Объём — накопление' : wi <= 5 ? 'Интенсивность — перенос' : 'Подводка — свежесть';
+  const focusFor = (wi: number) =>
+    wi <= 1
+      ? 'Техника — чистота фазы'
+      : wi <= 3
+        ? 'Объём — накопление'
+        : wi <= 5
+          ? 'Интенсивность — перенос'
+          : 'Подводка — свежесть';
   const out: TACorrectiveWeek[] = [];
   for (let wi = 0; wi < total; wi++) {
     const sets = setsFor(wi);
-    const items = uniq.flatMap((wp) => {
-      const list = correctivesForWeakPoint(wp, {
-        cause: opts.causeByWeak?.[wp] ?? null,
-        level: opts.level ?? null,
-        mobilityRestrictions: opts.mobilityRestrictions,
-        equipment: opts.equipment,
-        fatigueSensitive: opts.fatigueSensitive,
-        seasonPhase: opts.seasonPhase ?? null,
-        limit: 2,
-      });
-      // C12: pct — от скорректированного протокола (причина уже учтена),
-      // как в карточке/сессии/экспорте/вставке; волна даёт только +5% к пику.
-      return list.map((c) => ({ exerciseId: c.id, sets, reps: wi <= 1 ? 5 : wi <= 5 ? (c.phase === 'strength' ? 4 : 5) : 3, pct: c.protocolAdj.pct + (wi >= 2 && wi <= 5 ? 5 : 0) }));
-    }).slice(0, 6);
+    const items = uniq
+      .flatMap((wp) => {
+        const list = correctivesForWeakPoint(wp, {
+          cause: opts.causeByWeak?.[wp] ?? null,
+          level: opts.level ?? null,
+          mobilityRestrictions: opts.mobilityRestrictions,
+          equipment: opts.equipment,
+          fatigueSensitive: opts.fatigueSensitive,
+          seasonPhase: opts.seasonPhase ?? null,
+          limit: 2,
+        });
+        // C12: pct — от скорректированного протокола (причина уже учтена),
+        // как в карточке/сессии/экспорте/вставке; волна даёт только +5% к пику.
+        return list.map((c) => ({
+          exerciseId: c.id,
+          sets,
+          reps: wi <= 1 ? 5 : wi <= 5 ? (c.phase === 'strength' ? 4 : 5) : 3,
+          pct: c.protocolAdj.pct + (wi >= 2 && wi <= 5 ? 5 : 0),
+        }));
+      })
+      .slice(0, 6);
     out.push({ week: wi + 1, focus: focusFor(wi), items });
   }
   return out;
@@ -1191,83 +2167,212 @@ export interface TACorrectiveComplex {
 }
 
 const CX = (
-  id: string, nameRu: string, parts: string[], injectId: string,
-  targets: WLWeakPoint[], errors: TACorrectiveErrorTag[], causes: TAWeakCause[],
-  level: TACorrectiveLevel, protocol: TACorrectiveProtocol, cue: string, source: string,
+  id: string,
+  nameRu: string,
+  parts: string[],
+  injectId: string,
+  targets: WLWeakPoint[],
+  errors: TACorrectiveErrorTag[],
+  causes: TAWeakCause[],
+  level: TACorrectiveLevel,
+  protocol: TACorrectiveProtocol,
+  cue: string,
+  source: string,
 ): TACorrectiveComplex => ({ id, nameRu, parts, injectId, targets, errors, causes, level, protocol, cue, source });
 
 /** 12 комплексов: носитель чинит кусок, классика переносит (Everett complexes). */
 export const TA_CORRECTIVE_COMPLEXES: TACorrectiveComplex[] = [
-  CX('cx_snatch_pull_plus_snatch', 'Рывковая тяга + рывок', ['Рывковая тяга 110%', 'Рывок 85%'], 'snatch_pull',
-    ['snatch_off_floor', 'snatch_mid'], ['early_pull', 'hips_rise'], ['technique', 'strength'], 'intermediate',
+  CX(
+    'cx_snatch_pull_plus_snatch',
+    'Рывковая тяга + рывок',
+    ['Рывковая тяга 110%', 'Рывок 85%'],
+    'snatch_pull',
+    ['snatch_off_floor', 'snatch_mid'],
+    ['early_pull', 'hips_rise'],
+    ['technique', 'strength'],
+    'intermediate',
     { sets: 3, reps: 3, pct: 80, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
-    'Тяга задаёт позицию — рывок её повторяет', 'Everett complexes'),
-  CX('cx_halting_deadlift_plus_snatch', 'Halting-тяга + рывок', ['Halting deadlift до колена', 'Рывок'], 'snatch_liftoff',
-    ['snatch_off_floor'], ['early_pull', 'bar_forward'], ['technique'], 'intermediate',
+    'Тяга задаёт позицию — рывок её повторяет',
+    'Everett complexes',
+  ),
+  CX(
+    'cx_halting_deadlift_plus_snatch',
+    'Halting-тяга + рывок',
+    ['Halting deadlift до колена', 'Рывок'],
+    'snatch_liftoff',
+    ['snatch_off_floor'],
+    ['early_pull', 'bar_forward'],
+    ['technique'],
+    'intermediate',
     { sets: 3, reps: 3, pct: 75, rir: 2, tempo: 'X-1-X-0', restSeconds: 150 },
-    'Пауза у колена — затем тот же старт в рывке', 'Everett halting + lift'),
-  CX('cx_segment_snatch_top_down', 'Сегментный рывок сверху вниз', ['С колена', 'С пола + колено', 'Классика'], 'segment_snatch',
-    ['snatch_mid'], ['early_pull', 'bar_forward'], ['technique'], 'intermediate',
+    'Пауза у колена — затем тот же старт в рывке',
+    'Everett halting + lift',
+  ),
+  CX(
+    'cx_segment_snatch_top_down',
+    'Сегментный рывок сверху вниз',
+    ['С колена', 'С пола + колено', 'Классика'],
+    'segment_snatch',
+    ['snatch_mid'],
+    ['early_pull', 'bar_forward'],
+    ['technique'],
+    'intermediate',
     { sets: 3, reps: 3, pct: 70, rir: 2, tempo: 'X-1-X-0', restSeconds: 150 },
-    'Сверху вниз: позиция чище с каждым шагом', 'Everett segment'),
-  CX('cx_highpull_plus_snatch', 'High-pull + рывок', ['Рывковый high-pull', 'Рывок'], 'snatch_high_pull',
-    ['snatch_mid', 'snatch_pull_under'], ['bar_forward', 'slow_turnover'], ['technique'], 'intermediate',
+    'Сверху вниз: позиция чище с каждым шагом',
+    'Everett segment',
+  ),
+  CX(
+    'cx_highpull_plus_snatch',
+    'High-pull + рывок',
+    ['Рывковый high-pull', 'Рывок'],
+    'snatch_high_pull',
+    ['snatch_mid', 'snatch_pull_under'],
+    ['bar_forward', 'slow_turnover'],
+    ['technique'],
+    'intermediate',
     { sets: 3, reps: 3, pct: 70, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
-    'High-pull учит близости — рывок её держит', 'Everett high-pull'),
-  CX('cx_power_snatch_plus_ohs', 'Power-рывок + оверхед-присед', ['Power-рывок', 'Оверхед-присед 3 с'], 'power_snatch',
-    ['snatch_pull_under', 'snatch_catch'], ['high_catch', 'soft_catch'], ['technique'], 'intermediate',
+    'High-pull учит близости — рывок её держит',
+    'Everett high-pull',
+  ),
+  CX(
+    'cx_power_snatch_plus_ohs',
+    'Power-рывок + оверхед-присед',
+    ['Power-рывок', 'Оверхед-присед 3 с'],
+    'power_snatch',
+    ['snatch_pull_under', 'snatch_catch'],
+    ['high_catch', 'soft_catch'],
+    ['technique'],
+    'intermediate',
     { sets: 3, reps: 3, pct: 65, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
-    'Встретил высоко — сел и встретил низко', 'Torokhtiy turnover'),
-  CX('cx_snatch_balance_plus_ohs', 'Баланс + оверхед-присед', ['Рывковый баланс', 'Оверхед-присед с паузой'], 'snatch_balance',
-    ['snatch_catch', 'snatch_overhead'], ['soft_catch', 'unstable_overhead'], ['technique', 'mobility'], 'intermediate',
+    'Встретил высоко — сел и встретил низко',
+    'Torokhtiy turnover',
+  ),
+  CX(
+    'cx_snatch_balance_plus_ohs',
+    'Баланс + оверхед-присед',
+    ['Рывковый баланс', 'Оверхед-присед с паузой'],
+    'snatch_balance',
+    ['snatch_catch', 'snatch_overhead'],
+    ['soft_catch', 'unstable_overhead'],
+    ['technique', 'mobility'],
+    'intermediate',
     { sets: 3, reps: 3, pct: 60, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 },
-    'Резко вниз — затем уверенно внизу', 'Everett; QWA приём'),
-  CX('cx_clean_pull_plus_clean', 'Толчковая тяга + взятие', ['Толчковая тяга 105%', 'Взятие'], 'clean_pull',
-    ['clean_off_floor', 'clean_mid'], ['early_pull', 'weak_extension'], ['technique', 'strength'], 'intermediate',
+    'Резко вниз — затем уверенно внизу',
+    'Everett; QWA приём',
+  ),
+  CX(
+    'cx_clean_pull_plus_clean',
+    'Толчковая тяга + взятие',
+    ['Толчковая тяга 105%', 'Взятие'],
+    'clean_pull',
+    ['clean_off_floor', 'clean_mid'],
+    ['early_pull', 'weak_extension'],
+    ['technique', 'strength'],
+    'intermediate',
     { sets: 3, reps: 3, pct: 80, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
-    'Тяга строит финиш — взятие его использует', 'QWA pulls'),
-  CX('cx_power_clean_plus_front_squat', 'Power-взятие + фронт-присед', ['Power-взятие', 'Фронт-присед'], 'front_squat',
-    ['clean_mid', 'clean_catch'], ['slow_turnover', 'soft_catch'], ['technique'], 'intermediate',
+    'Тяга строит финиш — взятие его использует',
+    'QWA pulls',
+  ),
+  CX(
+    'cx_power_clean_plus_front_squat',
+    'Power-взятие + фронт-присед',
+    ['Power-взятие', 'Фронт-присед'],
+    'front_squat',
+    ['clean_mid', 'clean_catch'],
+    ['slow_turnover', 'soft_catch'],
+    ['technique'],
+    'intermediate',
     { sets: 3, reps: 4, pct: 70, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
-    'Быстрые локти — затем глубокий сед', 'Everett complexes'),
-  CX('cx_push_press_plus_jerk', 'Швунг-жим + толчок', ['Швунг жимовой', 'Толчок в ножницы'], 'push_press',
-    ['jerk_dip', 'jerk_drive'], ['dip_forward', 'pressout'], ['technique'], 'intermediate',
+    'Быстрые локти — затем глубокий сед',
+    'Everett complexes',
+  ),
+  CX(
+    'cx_push_press_plus_jerk',
+    'Швунг-жим + толчок',
+    ['Швунг жимовой', 'Толчок в ножницы'],
+    'push_press',
+    ['jerk_dip', 'jerk_drive'],
+    ['dip_forward', 'pressout'],
+    ['technique'],
+    'intermediate',
     { sets: 3, reps: 4, pct: 70, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
-    'Вертикальный драйв — затем те же ноги в ножницы', 'Big Bend; QWA'),
-  CX('cx_pause_jerk_plus_split', 'Толчок с паузой + ножницы', ['Dip с паузой 2 с', 'Ножницы с паузой'], 'double_pause_jerk',
-    ['jerk_dip', 'jerk_lockout'], ['dip_forward', 'split_short'], ['technique'], 'intermediate',
+    'Вертикальный драйв — затем те же ноги в ножницы',
+    'Big Bend; QWA',
+  ),
+  CX(
+    'cx_pause_jerk_plus_split',
+    'Толчок с паузой + ножницы',
+    ['Dip с паузой 2 с', 'Ножницы с паузой'],
+    'double_pause_jerk',
+    ['jerk_dip', 'jerk_lockout'],
+    ['dip_forward', 'split_short'],
+    ['technique'],
+    'intermediate',
     { sets: 3, reps: 2, pct: 65, rir: 2, tempo: 'X-2-X-0', restSeconds: 150 },
-    'Пауза лечит крен — ножницы его проверяют', 'Big Bend primer'),
-  CX('cx_front_squat_plus_jerk', 'Фронт-присед + толчок', ['Фронт-присед 3 с паузой', 'Толчок'], 'front_squat',
-    ['clean_catch', 'jerk_dip'], ['chest_collapse', 'dip_forward'], ['strength', 'technique'], 'intermediate',
+    'Пауза лечит крен — ножницы его проверяют',
+    'Big Bend primer',
+  ),
+  CX(
+    'cx_front_squat_plus_jerk',
+    'Фронт-присед + толчок',
+    ['Фронт-присед 3 с паузой', 'Толчок'],
+    'front_squat',
+    ['clean_catch', 'jerk_dip'],
+    ['chest_collapse', 'dip_forward'],
+    ['strength', 'technique'],
+    'intermediate',
     { sets: 3, reps: 3, pct: 75, rir: 2, tempo: 'X-0-X-0', restSeconds: 150 },
-    'Жёсткий фронт держит dip вертикально', 'QWA drive'),
-  CX('cx_rdl_plus_snatch_pull', 'RDL + рывковая тяга', ['Румынская 3 с вниз', 'Рывковая тяга'], 'rdl',
-    ['pull_start', 'pull_lockout'], ['hips_rise', 'weak_extension'], ['strength'], 'intermediate',
+    'Жёсткий фронт держит dip вертикально',
+    'QWA drive',
+  ),
+  CX(
+    'cx_rdl_plus_snatch_pull',
+    'RDL + рывковая тяга',
+    ['Румынская 3 с вниз', 'Рывковая тяга'],
+    'rdl',
+    ['pull_start', 'pull_lockout'],
+    ['hips_rise', 'weak_extension'],
+    ['strength'],
+    'intermediate',
     { sets: 3, reps: 5, pct: 70, rir: 2, tempo: '3-1-1-0', restSeconds: 150 },
-    'Хиндж держит спину — тяга держит финиш', 'PoinT GO hinge'),
+    'Хиндж держит спину — тяга держит финиш',
+    'PoinT GO hinge',
+  ),
 ];
 
 /** Комплексы фазы (фильтр по причине опционален; без причины — все). */
-export function complexesForWeakPoint(wp: WLWeakPoint, opts: { cause?: TAWeakCause | null; level?: string | null } = {}): TACorrectiveComplex[] {
+export function complexesForWeakPoint(
+  wp: WLWeakPoint,
+  opts: { cause?: TAWeakCause | null; level?: string | null } = {},
+): TACorrectiveComplex[] {
   try {
     const cause = opts.cause ?? null;
-    return TA_CORRECTIVE_COMPLEXES.filter((c) => (c.targets as string[]).includes(wp) && (!cause || (c.causes as string[]).includes(cause)));
-  } catch { return []; }
+    return TA_CORRECTIVE_COMPLEXES.filter(
+      (c) => (c.targets as string[]).includes(wp) && (!cause || (c.causes as string[]).includes(cause)),
+    );
+  } catch {
+    return [];
+  }
 }
 
 export function complexById(id: string): TACorrectiveComplex | null {
   try {
     const low = String(id || '').toLowerCase();
     return TA_CORRECTIVE_COMPLEXES.find((c) => c.id.toLowerCase() === low) || null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 export function complexExportLines(wp: WLWeakPoint, cause?: TAWeakCause | null): string[] {
   try {
-    return complexesForWeakPoint(wp, { cause: cause ?? null })
-      .map((c) => `${c.nameRu} (${c.parts.join(' + ')}) — ${c.protocol.sets}×${c.protocol.reps} @${c.protocol.pct}% · ${c.cue} [${c.source}]`);
-  } catch { return []; }
+    return complexesForWeakPoint(wp, { cause: cause ?? null }).map(
+      (c) =>
+        `${c.nameRu} (${c.parts.join(' + ')}) — ${c.protocol.sets}×${c.protocol.reps} @${c.protocol.pct}% · ${c.cue} [${c.source}]`,
+    );
+  } catch {
+    return [];
+  }
 }
 
 export interface TAPrimer {
@@ -1281,23 +2386,109 @@ export interface TAPrimer {
 
 /** 12 праймеров разминки: палка/гриф, 3×3, до основной работы (Burgener + skill transfer). */
 export const TA_WARMUP_PRIMERS: TAPrimer[] = [
-  { id: 'wp_down_up', nameRu: 'Down-up (тройное разгибание)', dose: 'палка · 3×5', targets: ['snatch_mid', 'clean_mid', 'jerk_drive'], cue: 'Пятки в пол как можно дольше — шраги в конце', source: 'Burgener warm-up' },
-  { id: 'wp_elbows_high_out', nameRu: 'Локти вверх-наружу', dose: 'палка · 3×5', targets: ['snatch_pull_under', 'clean_mid'], cue: 'Пугало: локти высоко — гриф близко', source: 'Burgener warm-up' },
-  { id: 'wp_muscle_snatch_stick', nameRu: 'Масл-рывок с палкой', dose: 'палка · 3×5', targets: ['snatch_pull_under'], cue: 'Агрессивный протяж вниз, не жим', source: 'Burgener warm-up' },
-  { id: 'wp_snatch_land', nameRu: 'Уход в полусед (land)', dose: 'палка · 3×3', targets: ['snatch_pull_under', 'snatch_catch'], cue: 'Подрыв вверх — тело резко вниз в четверть', source: 'Burgener warm-up' },
-  { id: 'wp_snatch_drop', nameRu: 'Бросок вниз (drop)', dose: 'палка · 3×3', targets: ['snatch_pull_under', 'snatch_catch'], cue: 'Без подрыва — только скорость вниз, стопы в сед', source: 'Burgener warm-up' },
-  { id: 'wp_hang_power_snatch', nameRu: 'Hang power-рывок с палкой', dose: 'палка · 3×3', targets: ['snatch_mid', 'snatch_pull_under'], cue: 'Собрать всё вместе: прыжок + посадка', source: 'Burgener warm-up' },
-  { id: 'wp_snatch_push_press', nameRu: 'Швунг-жим рывковым хватом', dose: 'гриф · 3×5', targets: ['snatch_overhead', 'jerk_drive'], cue: 'Лопатки вместе — гриф над шеей, не перед', source: 'Burgener skill transfer' },
-  { id: 'wp_overhead_squat_stick', nameRu: 'Оверхед-присед с палкой 3 с', dose: 'палка · 3×5', targets: ['snatch_catch', 'snatch_overhead'], cue: 'Пауза внизу — уверенность позиции', source: 'Burgener skill transfer' },
-  { id: 'wp_heaving_balance', nameRu: 'Heaving-баланс', dose: 'гриф · 3×3', targets: ['snatch_catch'], cue: 'Дожим ногами из седа — руки пробивают', source: 'Burgener skill transfer' },
-  { id: 'wp_drop_snatch_stick', nameRu: 'Drop-рывок с палкой', dose: 'палка · 3×3', targets: ['snatch_pull_under'], cue: 'Из-за головы — вниз без тяги', source: 'Burgener skill transfer' },
-  { id: 'wp_snatch_balance_stick', nameRu: 'Рывковый баланс с палкой', dose: 'палка · 3×3', targets: ['snatch_catch', 'snatch_overhead'], cue: 'Резко вниз под гриф — активный приём', source: 'Burgener skill transfer' },
-  { id: 'wp_tall_clean_stick', nameRu: 'Tall-взятие с палкой', dose: 'палка · 3×3', targets: ['clean_mid', 'clean_catch'], cue: 'Без тяги — только локти и вниз', source: 'Burgener clean warm-up' },
+  {
+    id: 'wp_down_up',
+    nameRu: 'Down-up (тройное разгибание)',
+    dose: 'палка · 3×5',
+    targets: ['snatch_mid', 'clean_mid', 'jerk_drive'],
+    cue: 'Пятки в пол как можно дольше — шраги в конце',
+    source: 'Burgener warm-up',
+  },
+  {
+    id: 'wp_elbows_high_out',
+    nameRu: 'Локти вверх-наружу',
+    dose: 'палка · 3×5',
+    targets: ['snatch_pull_under', 'clean_mid'],
+    cue: 'Пугало: локти высоко — гриф близко',
+    source: 'Burgener warm-up',
+  },
+  {
+    id: 'wp_muscle_snatch_stick',
+    nameRu: 'Масл-рывок с палкой',
+    dose: 'палка · 3×5',
+    targets: ['snatch_pull_under'],
+    cue: 'Агрессивный протяж вниз, не жим',
+    source: 'Burgener warm-up',
+  },
+  {
+    id: 'wp_snatch_land',
+    nameRu: 'Уход в полусед (land)',
+    dose: 'палка · 3×3',
+    targets: ['snatch_pull_under', 'snatch_catch'],
+    cue: 'Подрыв вверх — тело резко вниз в четверть',
+    source: 'Burgener warm-up',
+  },
+  {
+    id: 'wp_snatch_drop',
+    nameRu: 'Бросок вниз (drop)',
+    dose: 'палка · 3×3',
+    targets: ['snatch_pull_under', 'snatch_catch'],
+    cue: 'Без подрыва — только скорость вниз, стопы в сед',
+    source: 'Burgener warm-up',
+  },
+  {
+    id: 'wp_hang_power_snatch',
+    nameRu: 'Hang power-рывок с палкой',
+    dose: 'палка · 3×3',
+    targets: ['snatch_mid', 'snatch_pull_under'],
+    cue: 'Собрать всё вместе: прыжок + посадка',
+    source: 'Burgener warm-up',
+  },
+  {
+    id: 'wp_snatch_push_press',
+    nameRu: 'Швунг-жим рывковым хватом',
+    dose: 'гриф · 3×5',
+    targets: ['snatch_overhead', 'jerk_drive'],
+    cue: 'Лопатки вместе — гриф над шеей, не перед',
+    source: 'Burgener skill transfer',
+  },
+  {
+    id: 'wp_overhead_squat_stick',
+    nameRu: 'Оверхед-присед с палкой 3 с',
+    dose: 'палка · 3×5',
+    targets: ['snatch_catch', 'snatch_overhead'],
+    cue: 'Пауза внизу — уверенность позиции',
+    source: 'Burgener skill transfer',
+  },
+  {
+    id: 'wp_heaving_balance',
+    nameRu: 'Heaving-баланс',
+    dose: 'гриф · 3×3',
+    targets: ['snatch_catch'],
+    cue: 'Дожим ногами из седа — руки пробивают',
+    source: 'Burgener skill transfer',
+  },
+  {
+    id: 'wp_drop_snatch_stick',
+    nameRu: 'Drop-рывок с палкой',
+    dose: 'палка · 3×3',
+    targets: ['snatch_pull_under'],
+    cue: 'Из-за головы — вниз без тяги',
+    source: 'Burgener skill transfer',
+  },
+  {
+    id: 'wp_snatch_balance_stick',
+    nameRu: 'Рывковый баланс с палкой',
+    dose: 'палка · 3×3',
+    targets: ['snatch_catch', 'snatch_overhead'],
+    cue: 'Резко вниз под гриф — активный приём',
+    source: 'Burgener skill transfer',
+  },
+  {
+    id: 'wp_tall_clean_stick',
+    nameRu: 'Tall-взятие с палкой',
+    dose: 'палка · 3×3',
+    targets: ['clean_mid', 'clean_catch'],
+    cue: 'Без тяги — только локти и вниз',
+    source: 'Burgener clean warm-up',
+  },
 ];
 
 /** Праймеры фазы (разминка перед сессией; не идут в инъекцию штанги). */
 export function primersForWeakPoint(wp: WLWeakPoint): TAPrimer[] {
   try {
     return TA_WARMUP_PRIMERS.filter((p) => (p.targets as string[]).includes(wp));
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }

@@ -1059,7 +1059,11 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
     if (!faithfulCycle && plan.mode === 'strongman' && (carryMeters > 200 || axialSets >= 10)) {
       const hasQl = wk.sessions.some((s) =>
         s.exercises.some(
-          (e) => e.id.includes('suitcase') || e.id.includes('side_plank') || e.id.includes('sandbag_carry'),
+          (e) =>
+            e.id.includes('suitcase') ||
+            e.id.includes('side_plank') ||
+            e.id.includes('plank_side') ||
+            e.id.includes('sandbag_carry'),
         ),
       );
       if (!hasQl) {

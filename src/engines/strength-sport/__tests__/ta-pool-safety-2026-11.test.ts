@@ -93,8 +93,9 @@ describe('TA pool safety 2026-11: травма/мобильность не во�
   it('обычный пул без травм/мобильности не ломается', () => {
     const overhead = filterPool(POOL_BY_TAG.overhead_day, base({ equipment: ['barbell', 'other'] }) as any);
     expect(overhead).toContain('ohp');
-    expect(overhead).toContain('db_press');
-    expect(overhead).toHaveLength(POOL_BY_TAG.overhead_day.length);
+    // Волна 15: гантельный db_press не входит в список «штанга+прочее».
+    expect(overhead).not.toContain('db_press');
+    expect(overhead).toHaveLength(POOL_BY_TAG.overhead_day.length - 1);
 
     const snatch = filterPool(
       POOL_BY_TAG.snatch_day,

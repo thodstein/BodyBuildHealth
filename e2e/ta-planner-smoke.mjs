@@ -377,6 +377,54 @@ async function run() {
       throw new Error('Профиль интенсивности: факт-заметка показана без записей журнала');
     }
 
+    // Волна 15: мобильная ширина 390px — реальное переполнение контента (не только html scrollWidth,
+    // который скрыт overflow:hidden у main). Ищем видимые элементы плана, выходящие за viewport,
+    // и scrollWidth контейнера [data-ss="root"]; намеренные горизонтальные скроллеры
+    // (overflow-x: auto/scroll) не считаются ошибкой.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    const mobileOverflow = await page.evaluate(() => {
+      const vw = window.innerWidth;
+      const root = document.querySelector('[data-ss="root"]');
+      const offenders = [];
+      if (root) {
+        for (const el of Array.from(root.querySelectorAll('*'))) {
+          const r = el.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) continue;
+          if (r.right <= vw + 2) continue;
+          let insideScroll = false;
+          let p = el.parentElement;
+          while (p && p !== document.body) {
+            const ox = getComputedStyle(p).overflowX;
+            if (ox === 'auto' || ox === 'scroll') {
+              insideScroll = true;
+              break;
+            }
+            p = p.parentElement;
+          }
+          if (insideScroll) continue;
+          offenders.push({
+            tag: el.tagName,
+            cls: String(el.className || '').slice(0, 48),
+            right: Math.round(r.right),
+          });
+          if (offenders.length >= 3) break;
+        }
+      }
+      return {
+        vw,
+        offenders,
+        rootScrollWidth: root ? root.scrollWidth : 0,
+        rootClientWidth: root ? root.clientWidth : 0,
+      };
+    });
+    if (
+      mobileOverflow.offenders.length > 0 ||
+      (mobileOverflow.rootClientWidth > 0 && mobileOverflow.rootScrollWidth > mobileOverflow.rootClientWidth + 2)
+    ) {
+      throw new Error(`Горизонтальное переполнение на 390px: ${JSON.stringify(mobileOverflow)}`);
+    }
+    await page.setViewportSize({ width: 430, height: 932 });
     // Шаг «Экспорт»: мультистарт, пакет тренеру, библиотека сохранённых планов, подсказка сезона.
     await clickStep(page, /Экспорт/);
     for (const sel of [

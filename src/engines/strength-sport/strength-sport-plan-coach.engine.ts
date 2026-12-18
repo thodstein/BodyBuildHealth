@@ -16,6 +16,7 @@ import type { StrengthSportPlan } from './strength-sport.types';
 import { sessionLogAnalytics, type SSessionSetLog } from './strength-sport-session-runner.engine';
 import { weeklyLoadVolatility } from './strength-sport-trends.engine';
 import { scoreCheckin } from './strength-sport-planner-pro.engine';
+import { checkStrengthSportPlanLive } from './strength-sport-plan-validate.engine';
 
 export type PlanCoachSeverity = 'warn' | 'info';
 export type PlanCoachSection = 'data' | 'plan' | 'volume' | 'taper' | 'meet' | 'health' | 'log';
@@ -108,10 +109,9 @@ export function buildPlanCoach(
   const snap: any = isObj(p.inputSnapshot) ? p.inputSnapshot : {};
   const weeksData: any[] = Array.isArray(p.weeksData) ? p.weeksData : [];
 
-  // 1) Ошибки валидации финализатора.
-  const errors: string[] = Array.isArray(p.validation?.errors)
-    ? p.validation.errors.map((x: unknown) => String(x)).filter(Boolean)
-    : [];
+  // 1) Ошибки живой валидации по текущему плану (снимок plan.validation устаревает
+  // после ручных правок/пересборки — читаем checkStrengthSportPlanLive).
+  const errors: string[] = checkStrengthSportPlanLive(plan).errors;
   if (errors.length > 0) {
     tips.push({
       id: 'coach_validation_errors',
@@ -120,7 +120,8 @@ export function buildPlanCoach(
       section: 'data',
       title: 'Ошибки валидации плана',
       text: errors.join(' · '),
-      source: 'plan.validation.errors; strength-sport-finalize.engine.ts:1332-1333',
+      source:
+        'checkStrengthSportPlanLive(plan).errors; strength-sport-plan-validate.engine.ts; strength-sport-builder.engine.ts:1882',
       action: stepAction('params', 'К параметрам'),
     });
   }
@@ -140,7 +141,7 @@ export function buildPlanCoach(
         `Не заданы ПМ: ${placeholders.join(', ')} — веса от placeholder-базы 60/80/100/120 (демо); ` +
         'план не персональный. Заполните ПМ и пересоберите план.',
       source:
-        'plan.usedPlaceholderWorkMax; strength-sport-pool.engine.ts:627-645; strength-sport-builder.engine.ts:1728-1735',
+        'plan.usedPlaceholderWorkMax; strength-sport-pool.engine.ts:671-689; strength-sport-builder.engine.ts:1637-1644',
       action: stepAction('params', 'К ПМ'),
     });
   }
@@ -205,7 +206,7 @@ export function buildPlanCoach(
       title: 'Правила попыток / mock-старт',
       text: allMeetWarnings.join(' · '),
       source:
-        'plan.mockMeetWarnings / plan.wlMeetPlan.rulesWarnings; strength-sport-attempts.engine.ts:296-314; strength-sport-builder.engine.ts:1884',
+        'plan.mockMeetWarnings / plan.wlMeetPlan.rulesWarnings; strength-sport-attempts.engine.ts:296-314; strength-sport-derived.engine.ts:47-54; strength-sport-builder.engine.ts:1793',
     });
   }
 
@@ -236,7 +237,7 @@ export function buildPlanCoach(
       title: 'Контест не задан',
       text: 'Контест не задан — будет базовый силовой блок.',
       source:
-        'plan.inputSnapshot.contest; strength-sport-wizard-nav.ts:274-281; strength-sport-builder.engine.ts:690-697',
+        'plan.inputSnapshot.contest; strength-sport-wizard-nav.ts:274-281; strength-sport-builder.engine.ts:913-940',
       action: stepAction('params', 'К параметрам'),
     });
   }
@@ -253,7 +254,7 @@ export function buildPlanCoach(
       title: 'Пик без даты старта',
       text: 'Цель/фаза пика без даты старта: тейпер не привязан к дате соревнования.',
       source:
-        'plan.inputSnapshot.competitionDate; strength-sport-builder.engine.ts:1646-1663; strength-sport-taper.engine.ts',
+        'plan.inputSnapshot.competitionDate; strength-sport-builder.engine.ts:737-740; strength-sport-progression.ts:243-258; strength-sport-taper.engine.ts',
       action: stepAction('athlete', 'К атлету'),
     });
   }
@@ -291,7 +292,7 @@ export function buildPlanCoach(
           .filter(Boolean)
           .join(' · '),
         source:
-          'plan.readiness; strength-sport-ta-readiness.engine.ts:23-53; strength-sport-builder.engine.ts:1840-1843',
+          'plan.readiness; strength-sport-ta-readiness.engine.ts:23-53; strength-sport-builder.engine.ts:523-526,1749-1752',
       });
     } else if (readiness.assessed === false) {
       tips.push({
@@ -331,7 +332,8 @@ export function buildPlanCoach(
       ]
         .filter(Boolean)
         .join(' · '),
-      source: 'plan.masters; strength-sport-ta-masters.engine.ts:43-82; strength-sport-builder.engine.ts:1739-1742',
+      source:
+        'plan.masters; strength-sport-ta-masters.engine.ts:43-82; strength-sport-builder.engine.ts:1648-1652,1753-1756',
     });
   }
 
@@ -451,7 +453,7 @@ export function buildPlanCoach(
       section: 'meet',
       title: 'Заявки от прогноза пика',
       text: 'Заявки от прогноза пика (attemptsFromForecast) — не от текущего ПМ; проверьте их перед стартом.',
-      source: 'plan.attemptBasis; strength-sport-builder.engine.ts:1860-1863',
+      source: 'plan.attemptBasis; strength-sport-builder.engine.ts:1770-1772,1875',
     });
   }
 

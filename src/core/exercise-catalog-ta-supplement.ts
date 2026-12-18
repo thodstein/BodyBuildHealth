@@ -2,7 +2,7 @@
  * exercise-catalog-ta-supplement.ts — TA-специфичные упражнения (PLOS 2026, Torokhtiy)
  * Дополнение к EXERCISE_CATALOG: подключается статически из exercise-catalog.ts
  * (волна 14, P1-1: убран мёртвый require-сайд-эффект).
- * TA_CATALOG_SUPPLEMENT — 61 запись для WLDiagnosticsHub/коррекций;
+ * TA_CATALOG_SUPPLEMENT — 58 записей для WLDiagnosticsHub/коррекций;
  * SS_CATALOG_SUPPLEMENT — недостающие id ТА/стронга (из SS_EX_META/WHY/SS_TECHNIQUE,
  * без новых медчисел), чтобы Exercise Lab и getExerciseById видели весь каталог.
  */

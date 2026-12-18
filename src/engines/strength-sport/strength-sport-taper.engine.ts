@@ -201,14 +201,8 @@ export function clampTaperWeeks(taperWeeks: unknown): number {
  * тапер ×0.65/×0.65 (Planner PRO P5), assistance наследуется от базовой таблицы.
  */
 export function resolveTaperPlan(mode: string | undefined, weekFromEnd: number, blockModel?: string): TaperWeekPlan {
-  const base =
-    mode === 'weightlifting'
-      ? weekFromEnd <= 1
-        ? WL_TAPER[1]
-        : WL_TAPER[2]
-      : weekFromEnd <= 1
-        ? WINWOOD_TAPER[1]
-        : WINWOOD_TAPER[2];
+  // >2 недель до старта — нейтральная неделя (как taperForWeekFromEnd/WL), а не W-2.
+  const base = mode === 'weightlifting' ? taperForWLWeekFromEnd(weekFromEnd) : taperForWeekFromEnd(weekFromEnd);
   if (blockModel === 'toro4' && weekFromEnd <= 1) {
     return {
       ...base,

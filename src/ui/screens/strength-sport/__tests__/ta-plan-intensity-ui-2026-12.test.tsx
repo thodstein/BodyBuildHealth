@@ -159,9 +159,9 @@ describe('StrengthPlanIntensityCard: структура и данные', () => 
     expect(weeks.length).toBe(2);
     expect(weeks[0].getAttribute('data-week')).toBe('1');
     expect(weeks[1].getAttribute('data-week')).toBe('2');
-    expect(textOf(weeks[0])).toContain('Нед 1 · accumulation');
+    expect(textOf(weeks[0])).toContain('Нед 1 · Накопление');
     expect(textOf(weeks[0])).toContain('4 сетов · ср. % 80 · max 95%');
-    expect(textOf(weeks[1])).toContain('Нед 2 · deload · разгрузка · тапер');
+    expect(textOf(weeks[1])).toContain('Нед 2 · Разгрузка · разгрузка · тапер');
     expect(textOf(weeks[1])).toContain('2 сетов · ср. % 60 · max 60%');
 
     // Зоны в итоге и по неделям (только ненулевые)

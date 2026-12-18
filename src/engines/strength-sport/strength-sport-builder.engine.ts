@@ -121,6 +121,7 @@ import { femalePhasePlan, femaleScreen } from './strength-sport-ta-female.engine
 import { buildAutoregulation } from './strength-sport-ta-autoregulation.engine';
 import { stoneMoment } from './strength-sport-stone-moment.engine';
 import { recomputeAllWeekTotals, recomputeWeekTotals, refreshPctFromWeights } from './strength-sport-aggregates';
+import { checkStrengthSportPlanLive, type LivePlanValidation } from './strength-sport-plan-validate.engine';
 import type {
   StrengthSportInput,
   StrengthSportPlan,
@@ -1878,10 +1879,8 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
   return plan;
 }
 
-export function validateStrengthSportPlan(plan: StrengthSportPlan): {
-  ok: boolean;
-  warnings: string[];
-  errors: string[];
-} {
-  return plan.validation || { ok: true, warnings: [], errors: [] };
+export function validateStrengthSportPlan(plan: StrengthSportPlan): LivePlanValidation {
+  // Волна 15 (P1): живая проверка по текущему плану, а не снимок plan.validation
+  // (снимок устаревает после ручных правок веса/сетов и пересборки остатка).
+  return checkStrengthSportPlanLive(plan);
 }

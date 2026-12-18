@@ -346,7 +346,6 @@ export function adjustAttemptsAfterMiss(
 
 export function wlAttemptRationale(plan: WLMeetPlan | null): string[] {
   if (!plan) return ['Нет данных для попыток — укажите ПМ рывка и толчка'];
-  const pct = WL_STRATEGY_PCT[plan.strategy];
   const lines: string[] = [];
   lines.push(`Стратегия ${WL_STRATEGY_LABEL[plan.strategy]} ${WL_STRATEGY_PCT_LABEL[plan.strategy]} — шаг 1кг (IWF)`);
   lines.push(

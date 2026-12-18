@@ -14,8 +14,55 @@ import {
   buildLogProgress,
   formatLogProgressText,
 } from '../../../engines/strength-sport/strength-sport-log-progress.engine';
-import { ACCENT, Badge, BTN_SMALL, SectionCard, TEXT_3 } from './StrengthUI';
+import { ACCENT, Badge, BTN_SMALL, SectionCard, SESSION_TAG_RU, TEXT_3 } from './StrengthUI';
 import { copyText } from './clipboard';
+
+/** Теги сессий, которых ещё нет в SESSION_TAG_RU (карта волны 15 дополняется безопасно). */
+const SESSION_TAG_RU_FALLBACK: Record<string, string> = {
+  cond_day: 'Кондиция',
+  mock_meet: 'Mock-старт',
+  jerk_day: 'Толчок',
+};
+
+/** Русская подпись тега сессии; неизвестный тег печатается как есть. */
+function sessionTagLabel(tag: string | undefined | null): string {
+  if (!tag) return '';
+  const map = { ...SESSION_TAG_RU_FALLBACK, ...SESSION_TAG_RU };
+  return map[tag] ?? tag;
+}
+
+/** Конечное число из отчёта или «—» (null/undefined/NaN не печатаем как 0). */
+function numOrDash(v: number | null | undefined): string {
+  return typeof v === 'number' && Number.isFinite(v) ? String(v) : '—';
+}
+
+/** Adherence из отчёта или «—». */
+function adherenceText(v: number | null | undefined): string {
+  return typeof v === 'number' && Number.isFinite(v) ? `${v}%` : '—';
+}
+
+/** Компактная «план/факт» по неделе лифта; пусто, если движок не отдал новые поля. */
+function weekPlanFactText(w: any): string {
+  if (!w || !('plannedSets' in w || 'adherencePct' in w || 'doneTonnageKg' in w)) return '';
+  const plannedRaw = w.plannedSets;
+  const hasPlan = typeof plannedRaw === 'number' && Number.isFinite(plannedRaw) && plannedRaw > 0;
+  const planTxt = hasPlan ? String(plannedRaw) : '—';
+  return ` · план ${planTxt} / факт ${numOrDash(w.attempts)} · adherence ${adherenceText(w.adherencePct)}`;
+}
+
+/** Строка плана по лифту: «план N сетов / T кг · факт K сетов / F кг · adherence P%». */
+function liftPlanFactText(l: {
+  plannedSets?: number | null;
+  plannedTonnageKg?: number | null;
+  attempts?: number | null;
+  doneTonnageKg?: number | null;
+  adherencePct?: number | null;
+}): string {
+  const hasPlan = typeof l.plannedSets === 'number' && Number.isFinite(l.plannedSets) && l.plannedSets > 0;
+  const planSets = hasPlan ? String(l.plannedSets) : '—';
+  const planTonnage = hasPlan ? numOrDash(l.plannedTonnageKg) : '—';
+  return `план ${planSets} сетов / ${planTonnage} кг · факт ${numOrDash(l.attempts)} сетов / ${numOrDash(l.doneTonnageKg)} кг · adherence ${adherenceText(l.adherencePct)}`;
+}
 
 const cardStyle: React.CSSProperties = {
   display: 'flex',
@@ -216,12 +263,36 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                             <React.Fragment key={w.week}>
                               {i > 0 ? ' · ' : null}
                               <span data-ss="log-progress-lift-week" data-week={w.week}>
-                                {`нед ${w.week} — ${w.bestE1rmKg > 0 ? `${w.bestE1rmKg} кг` : '—'}`}
+                                {`нед ${w.week} — ${w.bestE1rmKg > 0 ? `${w.bestE1rmKg} кг` : '—'}${weekPlanFactText(w)}`}
                               </span>
                             </React.Fragment>
                           ))}
                         </div>
                       )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {report.lifts.length > 0 && (
+                <div data-ss="log-progress-adherence" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={subHeadingStyle}>Adherence по лифтам (план vs факт)</div>
+                  {report.lifts.map((l) => (
+                    <div
+                      key={l.exerciseId}
+                      data-ss="log-progress-adherence-row"
+                      data-ex={l.exerciseId}
+                      data-adherence={
+                        typeof l.adherencePct === 'number' && Number.isFinite(l.adherencePct)
+                          ? String(l.adherencePct)
+                          : undefined
+                      }
+                      style={entryStyle}
+                    >
+                      <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.35 }}>
+                        {l.exerciseName}
+                      </div>
+                      <div style={lineStyle}>{liftPlanFactText(l)}</div>
                     </div>
                   ))}
                 </div>
@@ -258,7 +329,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                       <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.35 }}>
                         Нед {s.week} · день {s.day}
                         {s.date ? ` · ${s.date}` : ''}
-                        {s.sessionTag ? ` · ${s.sessionTag}` : ''}
+                        {s.sessionTag ? ` · ${sessionTagLabel(s.sessionTag)}` : ''}
                       </div>
                       <div style={lineStyle}>
                         Сеты: {s.loggedSets}/{s.plannedSets} ({s.completionPct}%) · сделано {s.madeSets} · тоннаж{' '}

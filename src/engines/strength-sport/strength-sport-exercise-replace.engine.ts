@@ -4,8 +4,10 @@
  *
  * Правила:
  *  - план не мутируется: копируется только ветка неделя → сессия → упражнение;
- *  - сохраняются role/character/reps/rir/tempo/restSeconds/comment; sets всегда равен
- *    числу workSets; если старые workSets пусты, а sets > 0 — сеты синтезируются;
+ *  - сохраняются role/character/tempo/restSeconds/group/pattern (если не заданы новые);
+ *    sets/reps/rir/weight синхронизируются с workSets через syncExerciseFromSets
+ *    (weight = max вес workSets, не первый сет лестницы); старые comment/dupLabel
+ *    не наследуются; isCompetitionLift считается по новому id;
  *  - если у старого подхода pct>0 и для нового лифта есть реальный ПМ
  *    (basePmFallbackKey == null), вес считается общим резолвером builder
  *    (resolveStrengthSportWeight: вариант/прогрессия/фолбэк снарядов/female/травмы,
@@ -14,8 +16,8 @@
  *    с предупреждением, pmBasis='kept';
  *  - замена на bodyweight-упражнение (каталог loadModel='bodyweight' или bodyweight:true
  *    в шаблоне цикла) — вес 0, чужой pct очищен, без предупреждения про ПМ/placeholder;
- *  - warmupSets старого упражнения не переносятся;
- *  - замена на другой паттерн разрешена с предупреждением (не блокирует).
+ *  - warmupSets старого упражнения не переносятся; pct при весе 0 очищается;
+ *  - замена на другой паттерн/роль разрешена с предупреждением (не блокирует).
  *
  * Только чтение каталога (SS_EX_META) для подсказок альтернатив.
  */
@@ -27,9 +29,12 @@ import {
   getExerciseMeta,
   gentleFactor,
   resolveStrengthSportWeight,
+  isOly,
+  isStrong,
 } from './strength-sport-pool.engine';
-import { recomputeWeekTotals } from './strength-sport-aggregates';
+import { recomputeWeekTotals, syncExerciseFromSets } from './strength-sport-aggregates';
 import { isBodyweightExerciseSS } from './strength-sport-load-model';
+import { isHardInjurySS, injuryTextSS } from './strength-sport-selection';
 import { getSSCycleById } from '../../data/ss-cycles/ss-cycle-index';
 import type { SSCycleTemplate, SSExerciseSpec } from '../../data/ss-cycles/ss-types';
 
@@ -44,6 +49,7 @@ export interface ExerciseReplacement {
   name: string;
   group?: string;
   pattern?: string;
+  role?: 'primary' | 'accessory';
 }
 
 export interface ExerciseAlternativeInjury {
@@ -305,17 +311,18 @@ function parseInjuryList(injuries: ExerciseAlternativeOptions['injuries'] | unde
     if (typeof raw === 'string') {
       const label = raw.trim();
       if (!label) continue;
-      out.push({ hard: true, label, text: label.toLowerCase(), raw });
+      // Строка-локация ('knee') — мягкая травма (warning); жёсткая только с «исключ/exclude/⛔».
+      out.push({ hard: isHardInjurySS(raw), label, text: injuryTextSS(raw).toLowerCase(), raw });
       continue;
     }
     if (typeof raw === 'object') {
       const loc = typeof raw.location === 'string' ? raw.location.trim() : '';
       const type = typeof raw.type === 'string' ? raw.type.trim() : '';
       const mode = typeof raw.mode === 'string' ? raw.mode.trim() : '';
-      const text = `${loc} ${type} ${mode}`.trim().toLowerCase();
+      const text = injuryTextSS(raw).toLowerCase();
       if (!text) continue;
       out.push({
-        hard: raw.exclude === true,
+        hard: isHardInjurySS(raw),
         label: loc || type || mode || text,
         text,
         raw,
@@ -490,7 +497,7 @@ export function suggestExerciseAlternatives(
       if (match === 'strong' && inj.hard) return null;
       if (match === 'strong' || inj.hard) {
         penalties += match === 'strong' ? 15 : 8;
-        const warn = `проверьте травму (${inj.label})`;
+        const warn = `проверьте травму: ${inj.label}`;
         if (!warnings.includes(warn)) warnings.push(warn);
       }
     }
@@ -691,10 +698,12 @@ export function replaceExerciseInPlan(
 
   const nextGroup = typeof rep.group === 'string' && rep.group.trim() ? rep.group : old.group;
   const nextPattern = typeof rep.pattern === 'string' && rep.pattern.trim() ? rep.pattern : old.pattern;
+  const nextRole: 'primary' | 'accessory' = rep.role === 'primary' || rep.role === 'accessory' ? rep.role : old.role;
 
   const warnings: string[] = [];
   let usedReplacedPm = false;
   let warnedMissingPm = false;
+  let warnedNoPct = false;
 
   const wm = plan.workMax || {};
   const snapAny: any = (plan as any).inputSnapshot || {};
@@ -770,19 +779,27 @@ export function replaceExerciseInPlan(
 
   const newWorkSets: StrengthSportSet[] = sourceSets.map((set) => {
     const s = set ?? ({} as StrengthSportSet);
+    // dupLabel относится к DUP-волне старого упражнения — не наследуем.
+    const { dupLabel: _oldDupLabel, ...sBase } = s as any;
     if (isBodyweightTarget) {
       // Bodyweight: снаряд не назначается — вес 0, чужой pct старого упражнения
       // очищен; ПМ/placeholder тут не при чём (предупреждения нет).
-      const { pct: _oldPct, ...rest } = s as any;
+      const { pct: _oldPct, ...rest } = sBase;
       return { ...rest, weight: 0 } as StrengthSportSet;
     }
-    const pct = typeof s.pct === 'number' && Number.isFinite(s.pct) ? s.pct : 0;
+    const pct = typeof sBase.pct === 'number' && Number.isFinite(sBase.pct) ? sBase.pct : 0;
     if (pct > 0 && useRealPm) {
       const resolvedWeight = resolveStrengthSportWeight(rid, weightInput, pct / 100, weekNum, weightOpts);
       if (resolvedWeight > 0) {
         usedReplacedPm = true;
-        return { ...s, weight: resolvedWeight };
+        return { ...sBase, weight: resolvedWeight } as StrengthSportSet;
       }
+    }
+    if (useRealPm && pct <= 0 && !warnedNoPct) {
+      // P3 (волна 15): у исходного сета не было % ПМ (bodyweight/аксессуар без pct) —
+      // вес не пересчитан (остаётся 0/прежним); честно предупреждаем, а не молчим.
+      warnedNoPct = true;
+      warnings.push('вес не пересчитан: у исходного сета не было % ПМ — задайте вес вручную');
     }
     if (pct > 0) {
       if (!warnedMissingPm) {
@@ -791,28 +808,46 @@ export function replaceExerciseInPlan(
       }
       // Вес оставлен (bodyweight/неизвестный id/placeholder) — чужой pct не сохраняем:
       // он относился к старому упражнению и врал бы в аудите/печати.
-      const { pct: _oldPct, ...rest } = s as any;
+      const { pct: _oldPct, ...rest } = sBase;
       return rest as StrengthSportSet;
     }
-    return { ...s };
+    if (!(Number(sBase.weight) > 0)) {
+      // pct при нулевом весе не сохраняем (он не имеет смысла без нагрузки).
+      const { pct: _zeroPct, ...rest } = sBase;
+      return rest as StrengthSportSet;
+    }
+    return { ...sBase } as StrengthSportSet;
   });
 
   if (nextPattern !== old.pattern) {
     warnings.push(`Замена на другой паттерн (${old.pattern} → ${nextPattern}) — проверьте распределение`);
   }
+  if (nextRole !== old.role) {
+    warnings.push(`Замена меняет роль (${old.role} → ${nextRole}) — проверьте баланс основная/аксессуар`);
+  }
 
-  const firstWeight = newWorkSets.length > 0 ? newWorkSets[0].weight : old.weight;
-  const { warmupSets: _oldWarmupSets, ...oldBase } = old;
+  // Вес упражнения = максимум по workSets (лестница 70/80/90 → 90, не первый сет).
+  const oldWeight = typeof old.weight === 'number' && Number.isFinite(old.weight) ? old.weight : 0;
+  const positiveWeights = newWorkSets.map((s) => Number(s?.weight)).filter((v) => Number.isFinite(v) && v > 0);
+  const maxWeight = positiveWeights.length ? Math.max(...positiveWeights) : undefined;
+  const firstWeightRaw = newWorkSets.length > 0 ? Number(newWorkSets[0]?.weight) : oldWeight;
+  const fallbackWeight = Number.isFinite(firstWeightRaw) ? firstWeightRaw : oldWeight;
+  const { warmupSets: _oldWarmupSets, comment: _oldComment, ...oldBase } = old;
   const newExercise: StrengthSportExercise = {
     ...oldBase,
     id: rid,
     name: rname,
     group: nextGroup,
     pattern: nextPattern,
+    role: nextRole,
     sets: newWorkSets.length,
     workSets: newWorkSets,
-    weight: isBodyweightTarget ? 0 : typeof firstWeight === 'number' ? firstWeight : old.weight,
+    weight: isBodyweightTarget ? 0 : (maxWeight ?? fallbackWeight),
+    // Классика/стронг-ивенты — как в builder (isOly || isStrong), а не наследуем старый флаг.
+    isCompetitionLift: isOly(rid) || isStrong(rid),
   };
+  // sets/reps/rir/weight обязаны совпадать с фактическими workSets (та же логика, что агрегаты).
+  syncExerciseFromSets(newExercise);
 
   const newSession = {
     ...found.session,

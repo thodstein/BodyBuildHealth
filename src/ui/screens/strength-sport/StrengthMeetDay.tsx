@@ -99,6 +99,20 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
   const [copyStatus, setCopyStatus] = React.useState<'ok' | 'fail' | null>(null);
   const planMountedRef = React.useRef(false);
   const hydratedRef = React.useRef(false);
+  /** Дедлайны таймеров (Date.now()+ms): остаток считается от них на тике и на visibilitychange. */
+  const timerEndsAtRef = React.useRef<number | null>(null);
+  const setupEndsAtRef = React.useRef<number | null>(null);
+
+  /**
+   * Восстановить дедлайн таймера попытки из сохранённого состояния (reload/ремаунт):
+   * wall-clock старта в storage нет, поэтому остаток = allowance − timerElapsedSec
+   * отсчитывается от текущего момента (пауза между сессиями не учитывается — честно).
+   */
+  const armTimerDeadline = (s: MeetSessionState) => {
+    const allowance = s.followingSelf === true ? IWF_TIME_ALLOWANCE_FOLLOWING_SELF_SEC : IWF_TIME_ALLOWANCE_SEC;
+    const elapsed = Number.isFinite(s.timerElapsedSec) ? Math.max(0, s.timerElapsedSec as number) : 0;
+    timerEndsAtRef.current = Date.now() + Math.max(0, allowance - elapsed) * 1000;
+  };
 
   // Смена плана перезагружает сессию старта (первый рендер уже прочитан в useState).
   React.useEffect(() => {
@@ -108,11 +122,17 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
     }
     // Загруженная из хранилища сессия не перезаписывает хранилище до действий пользователя.
     hydratedRef.current = false;
-    setState(loadMeetSession(planId) ?? emptyMeetSession(plan));
+    timerEndsAtRef.current = null;
+    setupEndsAtRef.current = null;
+    const loaded = loadMeetSession(planId) ?? emptyMeetSession(plan);
+    // Гидратация с активным таймером без дедлайна: восстановить остаток, иначе он застынет.
+    if (loaded.timerRunning === true) armTimerDeadline(loaded);
+    setState(loaded);
     setWeightWarning(null);
     setDraftErr(null);
     setDrafts({});
     setSaveError(false);
+    setCopyStatus(null);
     setSetupRunning(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planId]);
@@ -137,44 +157,73 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
     : SETUP_COUNTDOWN_DEFAULT_SEC;
   const setupExpired = setupSec <= 0;
 
-  // Тик таймера попытки: 1 с; на нуле — остановка (без звука).
+  // Тик таймера попытки по дедлайну: в фоне WebView интервалы дрейфуют, поэтому
+  // elapsed = allowance − ceil((endsAt − Date.now())/1000); на нуле — остановка.
   React.useEffect(() => {
     if (!timerRunning) return;
-    const id = window.setInterval(() => {
+    const following = state.followingSelf === true;
+    const allowance = following ? IWF_TIME_ALLOWANCE_FOLLOWING_SELF_SEC : IWF_TIME_ALLOWANCE_SEC;
+    // Гидратация после reload/ремаунта: сохранён timerRunning без дедлайна — восстанавливаем,
+    // иначе тик молчит, а «Старт» не помогает (timerRunning уже true).
+    if (timerEndsAtRef.current == null) armTimerDeadline(state);
+    const tick = () => {
+      const end = timerEndsAtRef.current;
+      if (end == null) return;
+      const remaining = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      const elapsed = Math.min(allowance, Math.max(0, allowance - remaining));
+      if (elapsed >= allowance) timerEndsAtRef.current = null;
       setState((prev) => {
         if (!prev || prev.timerRunning !== true) return prev;
-        const allowance = prev.followingSelf ? IWF_TIME_ALLOWANCE_FOLLOWING_SELF_SEC : IWF_TIME_ALLOWANCE_SEC;
-        const cur = Number.isFinite(prev.timerElapsedSec) ? Math.max(0, prev.timerElapsedSec as number) : 0;
-        if (cur >= allowance) {
-          return { ...prev, timerElapsedSec: allowance, timerRunning: false };
-        }
-        const nextElapsed = cur + 1;
-        return nextElapsed >= allowance
-          ? { ...prev, timerElapsedSec: allowance, timerRunning: false }
-          : { ...prev, timerElapsedSec: nextElapsed };
+        const prevElapsed = Number.isFinite(prev.timerElapsedSec) ? Math.max(0, prev.timerElapsedSec as number) : 0;
+        if (prevElapsed === elapsed && elapsed < allowance) return prev;
+        return { ...prev, timerElapsedSec: elapsed, timerRunning: elapsed < allowance };
       });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [timerRunning]);
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    const onVisible = () => tick();
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(id);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timerRunning, state.followingSelf === true]);
 
-  // Тик обратного отсчёта разминки (локальный запуск, значение — в state/localStorage).
+  // Тик обратного отсчёта разминки по дедлайну (значение — в state/localStorage).
   React.useEffect(() => {
     if (!setupRunning) return;
     if (setupExpired) {
+      setupEndsAtRef.current = null;
       setSetupRunning(false);
       return;
     }
-    const id = window.setInterval(() => {
+    const tick = () => {
+      const end = setupEndsAtRef.current;
+      if (end == null) return;
+      const remaining = Math.max(0, Math.ceil((end - Date.now()) / 1000));
       setState((prev) => {
         if (!prev) return prev;
         const cur = Number.isFinite(prev.setupCountdownSec)
           ? Math.max(0, Math.trunc(prev.setupCountdownSec as number))
           : SETUP_COUNTDOWN_DEFAULT_SEC;
-        if (cur <= 0) return prev;
-        return { ...prev, setupCountdownSec: Math.max(0, cur - 1) };
+        if (cur === remaining) return prev;
+        return { ...prev, setupCountdownSec: remaining };
       });
-    }, 1000);
-    return () => window.clearInterval(id);
+      if (remaining <= 0) {
+        setupEndsAtRef.current = null;
+        setSetupRunning(false);
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    const onVisible = () => tick();
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(id);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setupRunning, setupExpired]);
 
   const currentLift: MeetLift = state.currentLift === 'cleanJerk' ? 'cleanJerk' : 'snatch';
@@ -192,30 +241,65 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
   };
 
   const startSetup = () => {
+    if (setupRunning) return;
+    const nextSec = setupExpired ? SETUP_COUNTDOWN_DEFAULT_SEC : setupSec;
     if (setupExpired) {
       setSession({ ...state, setupCountdownSec: SETUP_COUNTDOWN_DEFAULT_SEC });
     }
+    setupEndsAtRef.current = Date.now() + Math.max(0, nextSec) * 1000;
     setSetupRunning(true);
   };
-  const pauseSetup = () => setSetupRunning(false);
+  const pauseSetup = () => {
+    if (!setupRunning) return;
+    const end = setupEndsAtRef.current;
+    if (end != null) {
+      const remaining = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      if (remaining !== setupSec) setSession({ ...state, setupCountdownSec: remaining });
+    }
+    setupEndsAtRef.current = null;
+    setSetupRunning(false);
+  };
   const resetSetup = () => {
+    setupEndsAtRef.current = null;
     setSetupRunning(false);
     setSession({ ...state, setupCountdownSec: SETUP_COUNTDOWN_DEFAULT_SEC });
   };
 
   const startTimer = () => {
+    if (timerRunning) {
+      // Защита от «застывшего» таймера после гидратации: running без дедлайна — восстановить остаток.
+      if (timerEndsAtRef.current == null) armTimerDeadline(state);
+      return;
+    }
     const allowance = state.followingSelf ? IWF_TIME_ALLOWANCE_FOLLOWING_SELF_SEC : IWF_TIME_ALLOWANCE_SEC;
     const base = timerElapsedSec >= allowance ? 0 : timerElapsedSec;
+    timerEndsAtRef.current = Date.now() + Math.max(0, allowance - base) * 1000;
     setSession({ ...state, timerRunning: true, timerElapsedSec: base });
   };
   const pauseTimer = () => {
     if (!timerRunning) return;
-    setSession({ ...state, timerRunning: false });
+    const end = timerEndsAtRef.current;
+    let elapsed = timerElapsedSec;
+    if (end != null) {
+      const allowance = state.followingSelf ? IWF_TIME_ALLOWANCE_FOLLOWING_SELF_SEC : IWF_TIME_ALLOWANCE_SEC;
+      const remaining = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      elapsed = Math.min(allowance, Math.max(0, allowance - remaining));
+    }
+    timerEndsAtRef.current = null;
+    setSession({ ...state, timerRunning: false, timerElapsedSec: elapsed });
   };
-  const resetTimer = () => setSession({ ...state, timerRunning: false, timerElapsedSec: 0, declaredWithin30s: false });
+  const resetTimer = () => {
+    timerEndsAtRef.current = null;
+    setSession({ ...state, timerRunning: false, timerElapsedSec: 0, declaredWithin30s: false });
+  };
 
   const setAllowanceMode = (followingSelf: boolean) => {
     if ((state.followingSelf === true) === followingSelf) return;
+    if (timerRunning) {
+      const allowance = followingSelf ? IWF_TIME_ALLOWANCE_FOLLOWING_SELF_SEC : IWF_TIME_ALLOWANCE_SEC;
+      const base = Math.min(Math.max(0, timerElapsedSec), allowance);
+      timerEndsAtRef.current = Date.now() + Math.max(0, allowance - base) * 1000;
+    }
     // Смена 1:00↔2:00 сбрасывает декларацию ≤30 с: её нужно подтвердить заново.
     setSession({ ...state, followingSelf, declaredWithin30s: false });
   };
@@ -648,7 +732,7 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
         </pre>
       </SectionCard>
 
-      <InfoBanner tone="info">
+      <InfoBanner tone="info" live={false}>
         {`IWF TCRR 2025 §6.6.7–6.6.12: ${IWF_TIME_ALLOWANCE_SEC / 60} мин (${IWF_TIME_ALLOWANCE_FOLLOWING_SELF_SEC / 60} мин при двух подходах подряд), последний вызов за ${IWF_FINAL_CALL_SEC} с, ${IWF_MAX_WEIGHT_CHANGES} изменения в карточке; таймеры — помощник, решение судьи главнее; 20-кг правило и шаг ${IWF_MIN_INCREMENT_KG} кг.`}
       </InfoBanner>
     </div>

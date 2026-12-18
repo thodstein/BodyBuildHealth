@@ -168,6 +168,27 @@ describe('P2-6 UI: StrengthPlansLibraryCard', () => {
     expect(store[PLAN_KEY]).toBeUndefined();
   });
 
+  it('onDeleted: вызывается с id только после успешного удаления; при сбое удаления — не вызывается', () => {
+    seed();
+    const onDeleted = vi.fn();
+    const { container } = render(<StrengthPlansLibraryCard onDeleted={onDeleted} />);
+    openCard();
+    const target = container.querySelector('[data-ss="library-item"][data-plan-id="plan-b"]') as HTMLElement;
+    expect(target).toBeTruthy();
+    fireEvent.click(within(target).getByRole('button', { name: 'Удалить' }));
+    fireEvent.click(within(target).getByRole('button', { name: 'Подтвердить' }));
+    expect(onDeleted).toHaveBeenCalledTimes(1);
+    expect(onDeleted).toHaveBeenCalledWith('plan-b');
+
+    // Сбой удаления (хранилище недоступно) → колбэк не зовётся.
+    const first = container.querySelector('[data-ss="library-item"][data-plan-id="plan-a"]') as HTMLElement;
+    delete store[LIST_KEY];
+    delete store[PLAN_KEY];
+    fireEvent.click(within(first).getByRole('button', { name: 'Удалить' }));
+    fireEvent.click(within(first).getByRole('button', { name: 'Подтвердить' }));
+    expect(onDeleted).toHaveBeenCalledTimes(1);
+  });
+
   it('переименование: Enter сохраняет имя, «Отмена» закрывает без изменений', () => {
     seed();
     const { container } = render(<StrengthPlansLibraryCard />);

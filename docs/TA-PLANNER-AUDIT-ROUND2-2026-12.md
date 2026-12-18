@@ -510,8 +510,59 @@ Prettier/ `git diff --check` — clean.
 `npm run type-check` — exit 0; `npm run verify:apk-design` — OK; `node scripts/check-apk-workflow.mjs` — OK;
 `node e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors; каталог-чувствительные тесты BB/ARM — passed;
 Prettier по 32 изменённым файлам (без legacy `src/core/exercise-catalog*.ts`) — clean; `git diff --check` — 0.
-Волна 13 закоммичена — `a7bb36cd8` (82 файла); волна 14 — изменения в рабочем дереве (коммит не выполнялся;
-пуш не выполнялся).
+Волна 13 закоммичена — `a7bb36cd8` (82 файла); волна 14 закоммичена — `7205e5043` (42 файла, +6186/−347);
+пуш не выполнялся.
+
+---
+
+## 4j. Волна 15 — аудит багов, безопасность, живая валидация, калибровка ПМ (2026-12-19)
+
+1. **Аудит:** две read-only разведки (`explore`: движки и UI) + интернет-обзор рынка 2026 (DuckDuckGo/SearXNG:
+   Garage Gym Reviews, Olympic Lifting AI/Titans Grip, BarBend — только ориентир по фичам, без новых медчисел);
+   ревью `reviewer` (P1 нет; P2/P3 закрыты).
+2. **P1-баги:** `side_plank` (несуществующий id в `SM_FALLBACK_BY_WP.yoke_turn`) → `plank_side`, метаданные
+   SM-инъекции из `getExerciseMeta`/FULL-каталога; `suggestExerciseAlternatives` и `filterByInjury` — единый
+   hard-предикат травм (`isHardInjurySS`/`injuryTextSS`); устаревшая валидация плана → новый
+   `checkStrengthSportPlanLive` (builder/derived/PlanCoach/PlanView, pct 0..PCT_MAX в тейпер/делод-неделях,
+   `PCT_MIN..PCT_MAX` иначе) и `replanRemainder` (sig-маркер по содержимому недель, `refreshStrengthSportDerived`
+   после пересборки, прожитые недели по положительной нагрузке, различение warning'ов); дневник v2/ACWR
+   (`loadDiaryLogsSS`/`hub-diary`, чистые `ssDiaryEntryLoad`/`ssDiaryDailyLoads` с сортировкой по дате);
+   режим↔цикл (сброс/валидация `tpl.meta.mode === mode`, синхронизация `outside`/`focus`).
+3. **P2-баги/паритет:** `replaceExerciseInPlan` (max-вес лестницы, `syncExerciseFromSets`, `isCompetitionLift`,
+   очистка comment/dupLabel/pct); фильтр оборудования в `filterPool` (barbell-only без machine/dumbbell/cable);
+   FULL-lookup + нормализация `equipment` в `ta/sm-correction-rank` и `sm-corrective`; `resolveTaperPlan` >2
+   нейтрален; `individualMVT` без NaN-точек; честный `POSE_STATUS_NOTE`; `canonicalPlanLogs` (null-план = все
+   записи как `sessionLogAnalytics(null)`, пустой id плана — строгая семантика, boolean/NaN);
+   паттерн/имя SM-инъекции из каталога; удалены мёртвые импорты supplement; поправлены устаревшие счётчики
+   в комментариях; `finalize` распознаёт `plank_side`.
+4. **Новые паритетные движки:** `strength-sport-safety-advisory.engine.ts` (боль/красные флаги/возврат: ≤5/<5
+   Silbernagel 2007 PMID 17307888, JOSPT, PMC8364697 — те же константы BB, без новых чисел; ступени 0/0.5/1,
+   критерии met/not_met/no_data, `scaleUpGateSS`); `strength-sport-pm-calibration.engine.ts` (калибровка ПМ по
+   каноническим логам/`estimateE1RM`, кламп 0.85..1.15, шаг 0.5 кг, advisory + `applyWorkMaxSuggestions`);
+   `strength-sport-closed-loop.engine.ts` (свод advisories `sessionLogAnalytics` + `scoreCheckin`); adherence по
+   лифтам в `strength-sport-log-progress.engine.ts` (`plannedSets/plannedTonnageKg/doneTonnageKg/adherencePct`,
+   фильтр невалидных week/day).
+5. **UI:** `StrengthPainAdvisoryCard.tsx` (шаг «Качество», kit-контролы, `SS_PAIN_LOG_KEY`, дисклеймер);
+   PlanView — живая проверка, `pm-calibration` (применить выбранные ПМ через `commitWholePlan`/undo),
+   `closed-loop`, черновики чисел (`DraftNumberInput`: blur/Enter, границы Constructor, один коммит = один undo),
+   сброс состояний по `plan.id`, `plan.mode`, medley по всем неделям; раннер — видимая кнопка закрытия,
+   deadline-таймеры + `visibilitychange`, отдельный `undoError`, `upsertSessionSetLog` (без дублей слотов),
+   сброс drafts; MeetDay — deadline-таймеры; `StrengthUI` — `InfoBanner live?`, `SESSION_TAG_RU` (+`cond_day`,
+   `mock_meet`), переносы nowrap/390px, EventCard; карточки — adherence-блок, русские phase/tag, inline-подтверждение
+   очистки попыток, mock без выдуманных 3/3, `lazyBody` ×4, демо-ПМ в `SmEventPlanCard`, компактный Telegram;
+   удаление текущего плана (`onDeleted`) не воскрешает его; даты ±1д синхронизируются; лимиты 20..300/10..100,
+   тейпер 0..2, ПМ 0..1000, `rpeCap`-нормализация, честные ошибки sync/облака, блокировка stale-сезона.
+6. **Тесты/CI/e2e:** 7 новых `ss-wave15-*.test.ts(x)`; CI-шаг 58→65 файлов; e2e + проверка отсутствия
+   горизонтального overflow на 390px (с возвратом к 430px); движковых модулей 172, engine-тестов 174, UI-файлов
+   34, UI-тестов 80.
+
+**Проверки (финальный снапшот волны 15):** `npm run test:ta` — **254 файла / 3174 теста passed**, exit 0
+(после ревью-раунда: P1×2 — ложная валидация циклов с pct 15–25 и пустой пул оборудования — и P2/P3 закрыты;
+независимый `verifier` — PASS);
+`npm run type-check` — exit 0; `npm run verify:apk-design` — OK; `node scripts/check-apk-workflow.mjs` — OK;
+`node e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors; Prettier по 71 изменённому файлу зоны —
+clean; `git diff --check` — 0; каталог-чувствительные BB/ARM/core — passed. Волна 14 закоммичена — `7205e5043`;
+волна 15 — изменения в рабочем дереве (коммит не выполнялся; пуш не выполнялся).
 
 ---
 
@@ -523,9 +574,12 @@ Prettier по 32 изменённым файлам (без legacy `src/core/exer
   `TA-PLANNER-TOP-GAP-ANALYSIS-2026-12.md` §6/P2-10).
 - Опциональные улучшения без разрыва паритета: расширение каталога сверх 99 id новыми семействами упражнений
   (undo/redo годового редактора и факт журнала в сравнении недель закрыты в волне 9).
-- Статус 2026-12-19 (волна 14): общий `EXERCISE_CATALOG` (661 запись) резолвит все 99 SS-id; целостность
+- Статус 2026-12-19 (волна 14): `EXERCISE_CATALOG_FULL` (661 запись) резолвит все 99 SS-id; целостность
   каталога, умные замены, пересборка остатка по журналу, единый дедуп журнала, полный `convertPlanWeights`/
   облачный синк и вывод валидации в PlanView закрыты — подробности `docs/TA-PLANNER-WAVE14-2026-12.md`.
+- Статус 2026-12-19 (волна 15): паритетные движки безопасности/калибровки/closed-loop/adherence, живая валидация,
+  дневник v2/ACWR, раннер/MeetDay/PlanView-фиксы — `docs/TA-PLANNER-WAVE15-2026-12.md`; остаточные ограничения —
+  там же §3 (advisory-калибровка без автопересчёта недель, структурная валидация, BB source-guard падения).
 
 ---
 
@@ -538,6 +592,10 @@ Prettier по 32 изменённым файлам (без legacy `src/core/exer
 - Код/доки: `src/engines/strength-sport/**`, `src/ui/screens/strength-sport/**`, `src/engines/bb/**`,
   `src/ui/screens/TrainingScreen_parts/BbAutoConstructor.tsx`, `bb-step-*.tsx`, `src/core/apk-share.ts`,
   `scripts/check-apk-markers.mjs`, `.github/workflows/ci.yml`, `docs/TA-PLANNER-*.md`, `docs/AGENTS-MEMORY.md`.
+- Контент волны 15: `docs/TA-PLANNER-WAVE15-2026-12.md`; движки — `strength-sport-safety-advisory.engine.ts`,
+  `strength-sport-plan-validate.engine.ts`, `strength-sport-pm-calibration.engine.ts`,
+  `strength-sport-closed-loop.engine.ts`; UI — `StrengthPainAdvisoryCard.tsx`, `pm-calibration`/`closed-loop`/
+  `log-progress-adherence`; интернет-ориентир: Garage Gym Reviews / Olympic Lifting AI / BarBend (2026, маркетинг).
 - Контент волны 14: `docs/TA-PLANNER-WAVE14-2026-12.md`; движки — `canonicalPlanLogs`, `replanRemainder`,
   `suggestExerciseAlternativesForPlan`, `SS_CLOUD_SYNC_KEYS`; каталог — `src/core/exercise-catalog*.ts` (661 запись);
   UI — `demo-workmax-banner`/`plan-validation`/`replan-remainder`/`log-progress-copy-analytics`.

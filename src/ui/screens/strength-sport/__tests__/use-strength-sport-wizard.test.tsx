@@ -8,13 +8,21 @@ import { useStrengthSportWizard } from '../useStrengthSportWizard';
 import { applyToPlanner, clearPlannerApply } from '../../TrainingScreen_parts/planner-bridge';
 
 beforeEach(() => {
-  try { localStorage.clear(); } catch {}
-  try { clearPlannerApply(); } catch {}
+  try {
+    localStorage.clear();
+  } catch {}
+  try {
+    clearPlannerApply();
+  } catch {}
 });
 afterEach(() => {
   cleanup();
-  try { localStorage.clear(); } catch {}
-  try { clearPlannerApply(); } catch {}
+  try {
+    localStorage.clear();
+  } catch {}
+  try {
+    clearPlannerApply();
+  } catch {}
 });
 
 describe('useStrengthSportWizard', () => {
@@ -174,10 +182,85 @@ describe('useStrengthSportWizard', () => {
     expect(result.current.weakPoints).toEqual(['snatch_mid']);
   });
 
+  it('смена режима: неподходящий цикл/фокус сбрасываются, outside синхронизируется с дефолтом режима', () => {
+    const { result } = renderHook(() => useStrengthSportWizard());
+    act(() => {
+      result.current.setCycleId('ss-ta-general-8');
+      result.current.setFocus('snatch' as any);
+    });
+    expect(result.current.cycleId).toBe('ss-ta-general-8');
+    expect(result.current.outside).toMatchObject({ sessionsPerWeek: 1, avgDurationMin: 60 });
+    act(() => {
+      result.current.setMode('strongman');
+    });
+    expect(result.current.cycleId).toBe('');
+    expect(localStorage.getItem('he_ss_cycle_v1')).toBeNull();
+    expect(result.current.focus).toBeNull();
+    expect(result.current.outside).toMatchObject({ sessionsPerWeek: 1, avgDurationMin: 90, avgSRPE: 6 });
+  });
+
+  it('ACWR/diaryLoad из he_workout_log_v2: 10 дней по 80кг×2 → нагрузка 7д и ACWR optimal', () => {
+    const sessions = Array.from({ length: 10 }, (_, i) => ({
+      date: `2026-11-${String(i + 1).padStart(2, '0')}`,
+      exercises: [{ exerciseName: 'Snatch', sets: [{ weightKg: 80, reps: 2 }] }],
+    }));
+    localStorage.setItem('he_workout_log_v2', JSON.stringify(sessions));
+    const { result } = renderHook(() => useStrengthSportWizard());
+    // Тоннаж записи 80×2 = 160; 7 календарных дней = 1120; 28-дневное календарное окно
+    // (18 нулевых дней до 10 тренировочных) → EWMA ratio 160/151 ≈ 1.06 (optimal).
+    expect(result.current.diaryLoad).toBe(1120);
+    expect(result.current.acwr).toEqual({ ratio: 1.06, zone: 'optimal' });
+  });
+
+  it('ACWR/diaryLoad с пропусками: 3 тренировки/нед × 4 нед → 7д-окно календарное (480), ACWR не null', () => {
+    // Пн/Ср/Пт 4 недели: 2026-11-23 … 2026-12-18 (последняя дата — Пт 18 дек).
+    const dates = [
+      '2026-11-23',
+      '2026-11-25',
+      '2026-11-27',
+      '2026-11-30',
+      '2026-12-02',
+      '2026-12-04',
+      '2026-12-07',
+      '2026-12-09',
+      '2026-12-11',
+      '2026-12-14',
+      '2026-12-16',
+      '2026-12-18',
+    ];
+    const sessions = dates.map((date) => ({
+      date,
+      exercises: [{ exerciseName: 'Snatch', sets: [{ weightKg: 80, reps: 2 }] }],
+    }));
+    localStorage.setItem('he_workout_log_v2', JSON.stringify(sessions));
+    const { result } = renderHook(() => useStrengthSportWizard());
+    // 7 календарных дней (12–18 дек) содержат только 3 тренировки: 3×160 = 480,
+    // а не последние 7 тренировочных дней (1120). В окне 12 дней с нагрузкой (≥7) → ACWR есть.
+    expect(result.current.diaryLoad).toBe(480);
+    expect(result.current.acwr).not.toBeNull();
+    expect(result.current.acwr!.ratio).toBeGreaterThan(0);
+    expect(['undertrained', 'optimal', 'caution', 'dangerous']).toContain(result.current.acwr!.zone);
+  });
+
+  it('ACWR: <7 дней с нагрузкой в окне → null, 7д-сумма всё равно считается по календарю', () => {
+    const sessions = ['2026-12-14', '2026-12-16', '2026-12-18'].map((date) => ({
+      date,
+      exercises: [{ exerciseName: 'Snatch', sets: [{ weightKg: 80, reps: 2 }] }],
+    }));
+    localStorage.setItem('he_workout_log_v2', JSON.stringify(sessions));
+    const { result } = renderHook(() => useStrengthSportWizard());
+    expect(result.current.diaryLoad).toBe(480);
+    expect(result.current.acwr).toBeNull();
+  });
+
   it('персист: cycleId/cycleMode переживают перемонтирование', () => {
     const h1 = renderHook(() => useStrengthSportWizard());
-    act(() => { h1.result.current.setCycleId('ss-ta-general-8'); });
-    act(() => { h1.result.current.setCycleMode('adapt'); });
+    act(() => {
+      h1.result.current.setCycleId('ss-ta-general-8');
+    });
+    act(() => {
+      h1.result.current.setCycleMode('adapt');
+    });
     expect(localStorage.getItem('he_ss_cycle_v1')).toBe('ss-ta-general-8');
     expect(localStorage.getItem('he_ss_cycle_mode_v1')).toBe('adapt');
     h1.unmount();

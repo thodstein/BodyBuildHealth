@@ -15,8 +15,8 @@
 import { SM_WEAKPOINT_CORRECTION, SM_BIOMECH, type SMWeakPoint } from './strength-sport-sm-biomechanics.engine';
 import type { SMWeakCause } from './strength-sport-sm-weak-cause.engine';
 import { correctivesForSMWeakPoint } from './strength-sport-sm-corrective.engine';
-import { TA_CATALOG_SUPPLEMENT } from '../../core/exercise-catalog-ta-supplement';
-import { EXERCISE_CATALOG } from '../../core/exercise-catalog';
+import { getExerciseByIdFull } from '../../core/exercise-catalog';
+import { equipmentPrimarySS } from './strength-sport-pool.engine';
 
 export interface SMCorrectionProtocol {
   sets: number;
@@ -47,7 +47,14 @@ const SM_ANKLE_DEMAND = new Set([
   'duck_walk',
 ]);
 /** Коррекции со спросом плеча/оверхеда. */
-const SM_OVERHEAD_DEMAND = new Set(['push_press', 'pin_press', 'log_press', 'axle_press', 'viking_press', 'circus_db_press']);
+const SM_OVERHEAD_DEMAND = new Set([
+  'push_press',
+  'pin_press',
+  'log_press',
+  'axle_press',
+  'viking_press',
+  'circus_db_press',
+]);
 
 interface CatInfo {
   name?: string;
@@ -59,28 +66,20 @@ interface CatInfo {
 
 function catalogLookup(id: string): CatInfo {
   try {
-    const hit = (TA_CATALOG_SUPPLEMENT || []).find((e: unknown) => (e as { id?: string })?.id === id);
-    if (hit)
-      return {
-        name: (hit as { name?: string }).name,
-        equipment: (hit as { equipment?: string }).equipment,
-        difficulty: (hit as { difficulty?: string }).difficulty,
-        fatigueCost: (hit as { fatigueCost?: number }).fatigueCost,
-        type: (hit as { type?: string }).type,
-      };
-  } catch { /* noop */ }
-  try {
-    const hit = (EXERCISE_CATALOG || []).find((e: unknown) => (e as { id?: string })?.id === id);
-    if (hit)
-      return {
-        name: (hit as { name?: string }).name,
-        equipment: (hit as { equipment?: string }).equipment,
-        difficulty: (hit as { difficulty?: string }).difficulty,
-        fatigueCost: (hit as { fatigueCost?: number }).fatigueCost,
-        type: (hit as { type?: string }).type,
-      };
-  } catch { /* noop */ }
-  return {};
+    // Единый каталог: FULL включает основной каталог + TA/SS-дополнения.
+    const hit = getExerciseByIdFull(id) as unknown as
+      { name?: string; equipment?: unknown; difficulty?: string; fatigueCost?: number; type?: string } | undefined;
+    if (!hit) return {};
+    return {
+      name: hit.name,
+      equipment: equipmentPrimarySS(hit.equipment),
+      difficulty: hit.difficulty,
+      fatigueCost: hit.fatigueCost,
+      type: hit.type,
+    };
+  } catch {
+    return {};
+  }
 }
 
 function prettyName(id: string): string {
@@ -105,7 +104,7 @@ export const SM_FALLBACK_BY_WP: Record<string, string> = {
   log_clean: 'rdl',
   yoke_pickup: 'pause_squat',
   yoke_walk: 'sandbag_carry',
-  yoke_turn: 'side_plank',
+  yoke_turn: 'plank_side',
   farmers_pickup: 'deadlift',
   farmers_carry: 'farmers_walk_heavy',
   farmers_grip: 'plate_pinch',
@@ -136,9 +135,7 @@ export function rankCorrectionsForSM(wp: SMWeakPoint, opts: SMRankOpts = {}): SM
   // Валидация id: первое слово строки без скобок ('Yoke'/'Pinch'/'Prowler') — фантом,
   // в топ/план не идёт; заменяется каноном фазы (паритет с инъекцией C3).
   const KNOWN = new Set(Object.values(SM_FALLBACK_BY_WP));
-  const ids = Array.from(new Set(
-    extracted.map((id) => (KNOWN.has(id) ? id : SM_FALLBACK_BY_WP[wp] ?? id)),
-  ));
+  const ids = Array.from(new Set(extracted.map((id) => (KNOWN.has(id) ? id : (SM_FALLBACK_BY_WP[wp] ?? id)))));
   if (ids.length === 0 && SM_FALLBACK_BY_WP[wp]) ids.push(SM_FALLBACK_BY_WP[wp]);
   if (ids.length === 0) return [];
   const bio = (SM_BIOMECH as Record<string, { intensityPct?: number; label?: string; corrections?: string[] }>)[wp];
@@ -152,7 +149,7 @@ export function rankCorrectionsForSM(wp: SMWeakPoint, opts: SMRankOpts = {}): SM
     const cat = catalogLookup(id);
     if (eqFilter.length > 0 && cat.equipment) {
       const need = String(cat.equipment).toLowerCase();
-      if (need !== 'bodyweight' && !eqFilter.includes(need)) continue;
+      if (need !== 'bodyweight' && need !== 'universal' && !eqFilter.includes(need)) continue;
     }
     let score = 50;
     score += eqFilter.length > 0 ? 20 : 10;
@@ -181,7 +178,11 @@ export function rankCorrectionsForSM(wp: SMWeakPoint, opts: SMRankOpts = {}): SM
       reps,
       pct,
       rir: 2,
-      tempo: id.includes('squat') ? '3-1-1-0' : id.includes('carry') || id.includes('walk') ? 'brace 2с — walk' : '2-0-1-0',
+      tempo: id.includes('squat')
+        ? '3-1-1-0'
+        : id.includes('carry') || id.includes('walk')
+          ? 'brace 2с — walk'
+          : '2-0-1-0',
       restSeconds: id.includes('carry') || id.includes('walk') ? 180 : 120,
       distanceM: typeof reps === 'string' ? 20 : undefined,
     };
@@ -229,5 +230,7 @@ export function rankCorrectionsForSMLibrary(wp: SMWeakPoint, opts: SMRankOpts = 
       score: t.score,
       cause: opts.cause ?? null,
     }));
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }

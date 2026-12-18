@@ -85,6 +85,7 @@ export const StrengthRemindersCard: React.FC<StrengthRemindersCardProps> = ({ pl
         title="Напоминания"
         subtitle="локальные уведомления (APK) · превью расписания в веб"
         collapsible
+        lazyBody
         defaultOpen={false}
         summary={`${reminders.length} напоминаний`}
       >

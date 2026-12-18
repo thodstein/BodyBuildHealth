@@ -107,6 +107,7 @@ export const StrengthPelvicFloorCard: React.FC = () => {
         title="Тазовое дно"
         subtitle="ПФМТ-образование и трекер симптомов · не диагноз"
         collapsible
+        lazyBody
         defaultOpen={false}
         summary={`записей ${summary.count} · дней с симптомами ${summary.daysWithSymptoms}`}
       >

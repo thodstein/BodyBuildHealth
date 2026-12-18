@@ -13,7 +13,10 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { StrengthSportPlanView } from '../StrengthSportPlanView';
-import { buildStrengthSportPlan } from '../../../../engines/strength-sport/strength-sport-builder.engine';
+import {
+  buildStrengthSportPlan,
+  validateStrengthSportPlan,
+} from '../../../../engines/strength-sport/strength-sport-builder.engine';
 import { replanRemainder } from '../../../../engines/strength-sport/strength-sport-replan.engine';
 import {
   suggestExerciseAlternatives,
@@ -362,64 +365,107 @@ describe('Волна 14: PlanView — умная замена упражнени
   });
 });
 
-describe('Волна 14: PlanView — блок проверки плана', () => {
-  it('errors + warnings → [data-ss="plan-validation"] с заголовком, ⛔/⚠ и списком без дублей', () => {
-    const plan = replacePlan({
-      validation: { ok: false, errors: ['Ошибка A: нет ПМ'], warnings: ['Предупреждение B: объём'] },
-    });
+const LIVE_VALIDATION_NOTE =
+  'Проверяется текущий план (после ручных правок, замены и пересборки остатка); предупреждения — ориентир, не медицинская норма.';
+
+/** План с реальной ошибкой (sets ≠ workSets.length) и устаревшими агрегатами недели (warn) живого движка. */
+function liveValidationPlan(): StrengthSportPlan {
+  const plan = replacePlan();
+  const ex = plan.weeksData[0].sessions[0].exercises[0];
+  ex.sets = 3; // workSets.length = 2 → ошибка живой проверки
+  (plan.weeksData[0] as any).totalSets = 0;
+  (plan.weeksData[0] as any).totalTonnage = 0;
+  return plan;
+}
+
+describe('Волна 14/15: PlanView — блок живой проверки плана', () => {
+  it('errors + warnings → [data-ss="plan-validation"] с заголовком, ⛔/⚠ и списком без дублей; статический баннер не live-region', () => {
+    const plan = liveValidationPlan();
+    const live = validateStrengthSportPlan(plan);
+    expect(live.errors.length).toBe(1);
+    expect(live.errors[0]).toContain('sets=3 ≠ workSets.length=2');
+    expect(live.warnings.length).toBe(2);
+    expect(live.warnings.join(' | ')).toContain('totalSets=0 ≠ пересчёт 3');
+    expect(live.warnings.join(' | ')).toContain('totalTonnage=0 ≠ пересчёт 720');
+
     const { container } = renderView(plan);
     const block = container.querySelector('[data-ss="plan-validation"]') as HTMLElement | null;
     expect(block).toBeTruthy();
     const txt = textOf(block);
-    expect(txt).toContain('Проверка плана (при сборке): ошибок 1 · предупреждений 1');
-    expect(txt).toContain('Ошибка A: нет ПМ');
-    expect(txt).toContain('Предупреждение B: объём');
+    expect(txt).toContain(`Проверка плана: ошибок ${live.errors.length} · предупреждений ${live.warnings.length}`);
+    expect(txt).toContain('sets=3 ≠ workSets.length=2');
+    expect(txt).toContain('totalSets=0 ≠ пересчёт 3');
     const note = block!.querySelector('[data-ss="plan-validation-note"]') as HTMLElement | null;
     expect(note).toBeTruthy();
-    expect(note!.textContent).toBe(
-      'Список — с момента сборки плана; ручные правки, замена упражнений и пересборка остатка могут добавить новые замечания — пересоберите план для полной проверки.',
-    );
+    expect(note!.textContent).toBe(LIVE_VALIDATION_NOTE);
     const errRow = block!.querySelector('[data-validation-kind="error"]') as HTMLElement | null;
     expect(errRow).toBeTruthy();
     expect(textOf(errRow)).toContain('⛔');
+    expect(textOf(errRow)).toContain(live.errors[0]);
     const warnRow = block!.querySelector('[data-validation-kind="warn"]') as HTMLElement | null;
     expect(warnRow).toBeTruthy();
     expect(textOf(warnRow)).toContain('⚠');
     // Предупреждение движка показывается один раз (старые отдельные баннеры убраны).
-    expect((container.textContent || '').split('Предупреждение B: объём').length - 1).toBe(1);
+    expect((container.textContent || '').split('totalSets=0 ≠ пересчёт 3').length - 1).toBe(1);
+    // Статический баннер проверки не создаёт live-region (role=status) — только динамический msg.
+    expect(block!.querySelector('[role="status"]')).toBeNull();
   });
 
   it('больше 6 пунктов → первые 6 (ошибки первыми) и «ещё K»', () => {
-    const plan = replacePlan({
-      validation: {
-        ok: false,
-        errors: ['E1'],
-        warnings: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'],
-      },
-    });
+    const plan = replanPlan();
+    const exs = plan.weeksData.flatMap((w) => w.sessions.flatMap((s) => s.exercises));
+    expect(exs.length).toBeGreaterThanOrEqual(9);
+    for (const ex of exs.slice(0, 9)) ex.sets = (Number(ex.sets) || 0) + 1;
+    const live = validateStrengthSportPlan(plan);
+    expect(live.errors.length).toBeGreaterThanOrEqual(9);
+    const total = live.errors.length + live.warnings.length;
+
     const { container } = renderView(plan);
     const block = container.querySelector('[data-ss="plan-validation"]') as HTMLElement | null;
     expect(block).toBeTruthy();
     const txt = textOf(block);
-    expect(txt).toContain('Проверка плана (при сборке): ошибок 1 · предупреждений 8');
-    expect(txt).toContain('Список — с момента сборки плана');
-    expect(txt).toContain('E1');
-    expect(txt).toContain('W5');
-    expect(txt).not.toContain('W6');
-    expect(txt).not.toContain('W8');
-    expect(textOf(container.querySelector('[data-ss="plan-validation-more"]'))).toBe('ещё 3');
-    expect(block!.querySelectorAll('[data-validation-kind]').length).toBe(6);
+    expect(txt).toContain(`Проверка плана: ошибок ${live.errors.length} · предупреждений ${live.warnings.length}`);
+    expect(txt).toContain('Проверяется текущий план');
+    const rows = Array.from(block!.querySelectorAll('[data-validation-kind]')) as HTMLElement[];
+    expect(rows).toHaveLength(6);
+    expect(rows[0].getAttribute('data-validation-kind')).toBe('error');
+    expect(rows[0].textContent || '').toContain(live.errors[0]);
+    expect(rows[5].textContent || '').toContain(live.errors[5]);
+    expect(txt).not.toContain(live.errors[6]);
+    expect(textOf(container.querySelector('[data-ss="plan-validation-more"]'))).toBe(`ещё ${total - 6}`);
   });
 
-  it('чистый план или план без validation → блока нет', () => {
-    const clean = renderView(replacePlan({ validation: { ok: true, warnings: [], errors: [] } }));
+  it('чистый план → блока нет; снимок plan.validation игнорируется (проверяется текущий план)', () => {
+    const cleanPlan = replanPlan();
+    const live = validateStrengthSportPlan(cleanPlan);
+    expect(live.errors).toEqual([]);
+    expect(live.warnings).toEqual([]);
+    const clean = renderView(cleanPlan);
     expect(clean.container.querySelector('[data-ss="plan-validation"]')).toBeNull();
     clean.unmount();
 
-    const legacy = replacePlan();
-    delete (legacy as any).validation;
-    const noVal = renderView(legacy);
+    // Старый снимок с ошибкой не показывается, если текущий план чистый (живая проверка).
+    const stale: StrengthSportPlan = {
+      ...cleanPlan,
+      validation: { ok: false, errors: ['старая ошибка снимка'], warnings: ['старое предупреждение'] } as any,
+    };
+    const noVal = renderView(stale);
     expect(noVal.container.querySelector('[data-ss="plan-validation"]')).toBeNull();
+  });
+
+  it('живая проверка: правка плана убирает/добавляет замечания без пересборки', () => {
+    const plan = liveValidationPlan();
+    const { container } = renderView(plan);
+    expect(container.querySelector('[data-ss="plan-validation"]')).toBeTruthy();
+    const fixed: StrengthSportPlan = {
+      ...plan,
+      weeksData: plan.weeksData.map((w) => ({ ...w, totalSets: 2, totalTonnage: 720 })),
+    };
+    fixed.weeksData[0].sessions[0].exercises[0].sets = 2;
+    expect(validateStrengthSportPlan(fixed).errors).toEqual([]);
+    expect(validateStrengthSportPlan(fixed).warnings).toEqual([]);
+    const rerendered = renderView(fixed);
+    expect(rerendered.container.querySelector('[data-ss="plan-validation"]')).toBeNull();
   });
 });
 

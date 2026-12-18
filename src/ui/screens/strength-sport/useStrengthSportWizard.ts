@@ -13,7 +13,8 @@ import type {
 } from '../../../engines/strength-sport/strength-sport.types';
 import { isIsoDate, localIsoDate, mondayOfIso } from '../../../core/local-date';
 import { defaultOutsideLoadFor, computeOutsideMetrics, type OutsideLoad } from '../../../engines/outside-load.engine';
-import { acwrEwmaSS } from '../../../engines/strength-sport/strength-sport-diary.engine';
+import { acwrEwmaSS, loadDiaryLogsSS } from '../../../engines/strength-sport/strength-sport-diary.engine';
+import { RPE_CAP_OPTIONS } from '../../../engines/strength-sport/strength-sport-planner-pro.engine';
 import { hrvReport } from '../../../engines/strength-sport/strength-sport-hrv.engine';
 import { loadAnnualSS } from '../../../engines/strength-sport/strength-sport-annual';
 import { rankSSCycle } from '../../../engines/strength-sport/strength-sport-ss-selector.engine';
@@ -23,7 +24,14 @@ import { subscribePlannerApply, getPlannerApply } from '../TrainingScreen_parts/
 import { parseSmBridgePayload } from './sm-bridge-intake';
 import type { StrongmanContest } from '../../../engines/strength-sport/strength-sport-contest.types';
 import { ensureStrongmanApkStyles } from './strongman-apk-loader';
-import { normalizeTaperWeeks, SS_DEMO_WORKMAX_SEEDS, userWorkMaxKeysOf } from './strength-sport-wizard-nav';
+import {
+  normalizeTaperWeeks,
+  SS_DEMO_WORKMAX_SEEDS,
+  userWorkMaxKeysOf,
+  isSSFocusCompatible,
+  ssDiaryDailyLoads,
+  ssDiaryCalendarWindow,
+} from './strength-sport-wizard-nav';
 
 export type StrengthSportStep = 'params' | 'athlete' | 'outside' | 'split' | 'plan' | 'quality' | 'export';
 
@@ -167,10 +175,14 @@ export function useStrengthSportWizard() {
   const [competitionDate, setCompetitionDate] = useState<string>('');
   // Дата старта: по умолчанию — понедельник текущей недели. Дни сессий
   // считаются от неё, поэтому «сегодня» (среда/суббота) больше не сдвигает
-  // всю сетку на средину недели. Храним ISO-дату, нормализуя к понедельнику.
+  // всю сетку на средину недели. Храним ISO-дату как есть (сдвиг ±день из
+  // PlanView/импорта сохраняется); нормализация к понедельнику — в build()
+  // для свежей сборки.
   const [startDate, setStartDate] = useState<string>(() => {
+    // Валидная ISO-дата сохраняется как есть (в т.ч. сдвинутая в PlanView на ±день);
+    // нормализация к понедельнику — только в build() для свежей сборки.
     if (typeof boot.startDate === 'string' && isIsoDate(boot.startDate)) {
-      return mondayOfIso(boot.startDate) || boot.startDate;
+      return boot.startDate;
     }
     return defaultStartDate;
   });
@@ -278,7 +290,8 @@ export function useStrengthSportWizard() {
   });
   const [rpeCap, setRpeCap] = useState<number>(() => {
     try {
-      return Number(localStorage.getItem('he_ss_pro_rpecap')) || 9.5;
+      const stored = Number(localStorage.getItem('he_ss_pro_rpecap'));
+      return RPE_CAP_OPTIONS.includes(stored) ? stored : 9.5;
     } catch {
       return 9.5;
     }
@@ -597,6 +610,36 @@ export function useStrengthSportWizard() {
       setMsg('');
     }, ms);
   };
+  // Смена режима: несовместимый цикл/фокус сбрасываются, внешняя нагрузка
+  // синхронизируется с дефолтом режима (если пользователь её не менял).
+  // Цикл/фокус валидируем по текущему режиму при любом источнике изменения (UI/снапшот/драфт).
+  React.useEffect(() => {
+    if (!cycleId) return;
+    const tpl = getSSCycleById(cycleId);
+    if (tpl && tpl.meta.mode !== mode) {
+      setCycleId('');
+      flashMsg(`⚠ Цикл «${tpl.meta.title}» не подходит для режима — сброшен`, 2800);
+    }
+    // flashMsg стабилен по замыслу (setState + ref-таймер).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cycleId, mode]);
+  React.useEffect(() => {
+    if (focus && !isSSFocusCompatible(focus, mode)) setFocus(null);
+  }, [focus, mode]);
+  const prevModeRef = React.useRef(mode);
+  React.useEffect(() => {
+    const prev = prevModeRef.current;
+    if (prev === mode) return;
+    prevModeRef.current = mode;
+    const prevDef = defaultOutsideLoadFor(prev as any);
+    setOutside((cur) => {
+      if (outsideEnabled) return cur;
+      if (cur == null) return defaultOutsideLoadFor(mode as any);
+      if (prevDef && JSON.stringify(cur) === JSON.stringify(prevDef)) return defaultOutsideLoadFor(mode as any);
+      return cur;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
   // Сборка тяжёлая (до 16 нед) — флаг busy + yield, чтобы UI не фризил без отклика.
   const [building, setBuilding] = useState(false);
   const [buildStage, setBuildStage] = useState('Собираем план…');
@@ -718,26 +761,44 @@ export function useStrengthSportWizard() {
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem('he_srpe_sessions') || localStorage.getItem('he_training_log') || '[]';
-      const arr = JSON.parse(raw);
-      if (Array.isArray(arr) && arr.length) {
-        const week = arr.slice(-7).reduce((a: any, s: any) => a + (s.load || s.sRPE || s.rpe || 0), 0);
-        setDiaryLoad(week);
+      // Единый читатель дневника: живой `he_workout_log_v2` (через loadHubDiaryFlatEntries)
+      // с фолбэком на sRPE; легаси `he_training_log` — только если единый источник пуст.
+      let arr: any[] = [];
+      try {
+        const src = loadDiaryLogsSS();
+        if (Array.isArray(src) && src.length) arr = src;
+      } catch {
+        arr = [];
+      }
+      if (!arr.length) {
         try {
-          // P1: окно EWMA должно быть ХРОНОЛОГИЧЕСКИМ. `Object.values(daily)`
-          // отдаёт порядок вставки ключей, а не даты — при записях не по порядку
-          // (ручной ввод, импорт) «последние 28 дней» брали случайный срез и
-          // ACWR мог показать danger на спокойной неделе (и наоборот).
-          const daily: Record<string, number> = {};
-          for (const s of arr) {
-            const d = (s.date || '').slice(0, 10);
-            if (d) daily[d] = (daily[d] || 0) + (s.load || s.sRPE || s.rpe || 0);
+          const raw = localStorage.getItem('he_training_log');
+          const legacy = raw ? JSON.parse(raw) : [];
+          if (Array.isArray(legacy) && legacy.length) arr = legacy;
+        } catch {
+          /* noop */
+        }
+      }
+      if (arr.length) {
+        const daily = ssDiaryDailyLoads(arr);
+        if (daily.length) {
+          // Волна 15: 28-дневное КАЛЕНДАРНОЕ окно от последней даты (пропуски = 0),
+          // а не «последние 28 тренировочных дней». 7д-сумма и дневной ряд для ACWR
+          // считаются по календарным дням (как в strength-sport-trends.engine).
+          const win = ssDiaryCalendarWindow(daily, 28);
+          if (win) {
+            setDiaryLoad(win.weekLoad);
+            try {
+              // Как в trends: <7 дней с нагрузкой в окне — данных для ACWR недостаточно.
+              if (win.activeDays >= 7) {
+                const ew = acwrEwmaSS(win.dailyLoads);
+                if (ew) setAcwr({ ratio: ew.ratio, zone: ew.zone });
+              } else {
+                setAcwr(null);
+              }
+            } catch {}
           }
-          const days = Object.keys(daily).sort();
-          const vals = days.slice(-28).map((d) => daily[d]);
-          const ew = acwrEwmaSS(vals as number[]);
-          if (ew) setAcwr({ ratio: ew.ratio, zone: ew.zone });
-        } catch {}
+        }
       }
       // HRV EWMA
       try {

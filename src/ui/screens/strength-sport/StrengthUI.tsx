@@ -109,7 +109,11 @@ export const BTN: React.CSSProperties = {
   background: 'rgba(58,58,60,0.72)',
   color: TEXT_1,
   minHeight: 52,
-  whiteSpace: 'nowrap',
+  whiteSpace: 'normal',
+  overflowWrap: 'anywhere',
+  wordBreak: 'break-word',
+  maxWidth: '100%',
+  textAlign: 'center',
   fontFamily: SF,
   letterSpacing: -0.01 * 16,
   transition: 'all 0.20s cubic-bezier(0.2,0,0,1)',
@@ -163,7 +167,10 @@ export const CHIP: React.CSSProperties = {
   border: '0.5px solid rgba(84,84,88,0.36)',
   background: 'rgba(58,58,60,0.72)',
   color: TEXT_1,
-  whiteSpace: 'nowrap',
+  whiteSpace: 'normal',
+  overflowWrap: 'anywhere',
+  wordBreak: 'break-word',
+  maxWidth: '100%',
   minHeight: 44,
   fontFamily: SF,
   transition: 'all 0.18s cubic-bezier(0.2,0,0,1)',
@@ -510,7 +517,11 @@ export const Badge: React.FC<{
       border: `0.5px solid ${border}`,
       borderRadius: 22,
       padding: '6px 12px',
-      whiteSpace: 'nowrap',
+      whiteSpace: 'normal',
+      overflowWrap: 'anywhere',
+      wordBreak: 'break-word',
+      maxWidth: '100%',
+      minWidth: 0,
       display: 'inline-flex',
       alignItems: 'center',
       gap: 5,
@@ -526,8 +537,10 @@ export const Badge: React.FC<{
 );
 export const InfoBanner: React.FC<{
   tone?: 'ok' | 'warn' | 'info' | 'accent' | 'strong';
+  /** false — статический баннер без live-region (role=status), чтобы не плодить озвучку. По умолчанию true. */
+  live?: boolean;
   children: React.ReactNode;
-}> = ({ tone = 'info', children }) => {
+}> = ({ tone = 'info', live = true, children }) => {
   const pal =
     tone === 'warn'
       ? { color: '#FF9F0A', bg: 'rgba(255,159,10,0.12)', border: 'rgba(255,159,10,0.24)', icon: '⚠️' }
@@ -538,27 +551,34 @@ export const InfoBanner: React.FC<{
           : tone === 'strong'
             ? { color: ACCENT_STRONG, bg: 'rgba(245,158,11,0.10)', border: 'rgba(245,158,11,0.20)', icon: '★' }
             : { color: '#64D2FF', bg: 'rgba(100,210,255,0.10)', border: 'rgba(100,210,255,0.18)', icon: 'ℹ︎' };
-  return (
-    <div
-      role="status"
-      style={{
-        fontSize: 14,
-        color: pal.color,
-        background: pal.bg,
-        border: `0.5px solid ${pal.border}`,
-        borderRadius: 14,
-        padding: '12px 14px',
-        lineHeight: 1.5,
-        fontFamily: SF,
-        display: 'flex',
-        gap: 10,
-        alignItems: 'flex-start',
-        boxShadow: '0 2px 10px rgba(0,0,0,0.18)',
-      }}
-    >
+  const bannerStyle: React.CSSProperties = {
+    fontSize: 14,
+    color: pal.color,
+    background: pal.bg,
+    border: `0.5px solid ${pal.border}`,
+    borderRadius: 14,
+    padding: '12px 14px',
+    lineHeight: 1.5,
+    fontFamily: SF,
+    display: 'flex',
+    gap: 10,
+    alignItems: 'flex-start',
+    boxShadow: '0 2px 10px rgba(0,0,0,0.18)',
+    overflowWrap: 'anywhere',
+    minWidth: 0,
+  };
+  const body = (
+    <>
       <span style={{ fontSize: 16, marginTop: 0, flexShrink: 0, fontFamily: SF }}>{pal.icon}</span>
-      <span style={{ flex: 1, fontWeight: 400 }}>{children}</span>
+      <span style={{ flex: 1, fontWeight: 400, minWidth: 0 }}>{children}</span>
+    </>
+  );
+  return live ? (
+    <div role="status" style={bannerStyle}>
+      {body}
     </div>
+  ) : (
+    <div style={bannerStyle}>{body}</div>
   );
 };
 export const GroupHeading: React.FC<{ icon: string; text: string; desc?: string; strong?: boolean }> = ({
@@ -704,7 +724,9 @@ export const Highlight: React.FC<{ color?: string; children: React.ReactNode }> 
       fontSize: '0.94em',
       fontFamily: SF,
       border: `0.5px solid ${color}22`,
-      whiteSpace: 'nowrap',
+      whiteSpace: 'normal',
+      overflowWrap: 'anywhere',
+      wordBreak: 'break-word',
     }}
   >
     {children}
@@ -793,6 +815,8 @@ export const SESSION_TAG_RU: Record<string, string> = {
   event_day: 'Ивенты',
   squat_day: 'Присед',
   oly_day: 'Олимпийка',
+  cond_day: 'Кондиция',
+  mock_meet: 'Mock-старт',
 };
 
 export const SectionNav: React.FC<{
@@ -1363,8 +1387,9 @@ export const EventCard: React.FC<{
   preview,
 }) => {
   const totalDist = events.reduce((a, e) => a + e.distanceM, 0);
-  const totalCap = events.reduce((a, e) => a + e.timeCapS, 0);
-  const medleyCap = Math.max(totalCap - 10, totalDist > 0 ? 60 : 0);
+  // Единый смысл с движком medley (applyStrongmanMedleyOverrides): переход между
+  // снарядами 90 с, cap — максимум по ивентам группы (по умолчанию 180 с), не сумма.
+  const medleyCap = events.reduce((m, e) => Math.max(m, Number(e.timeCapS) || 0), 0);
   return (
     <div data-ss="medley" style={{ ...CARD_STRONG, padding: 12, gap: 8 }}>
       <div style={ROW}>
@@ -1495,7 +1520,7 @@ export const EventCard: React.FC<{
             fontFamily: SF,
           }}
         >
-          Превью medley до сборки · переход 5с между ивентами · cap {medleyCap}с
+          90с переход между ивентами · cap {medleyCap}с (максимум по ивентам)
         </div>
       )}
     </div>

@@ -40,6 +40,14 @@ export interface LogLiftWeekProgress {
   bestE1rmKg: number;
   /** Максимальный фактический вес по уникальным сетам лифта за неделю, кг (0 — нет данных). */
   bestWeightKg: number;
+  /** Плановое число сетов упражнения в этой неделе плана (workSets.length, иначе sets); 0 — недели/упражнения нет в плане. */
+  plannedSets: number;
+  /** Плановый тоннаж упражнения за неделю плана, кг (сумма weight*reps по workSets с конечными числами; round1). */
+  plannedTonnageKg: number;
+  /** Фактический тоннаж по уникальным сетам лифта за неделю, кг (round1). */
+  doneTonnageKg: number;
+  /** Adherence = фактические сеты (attempts) / плановые сеты, % (0..100, round1); null — плановых сетов нет. */
+  adherencePct: number | null;
 }
 
 export interface LogLiftProgress extends SessionAnalyticsExercise {
@@ -47,7 +55,18 @@ export interface LogLiftProgress extends SessionAnalyticsExercise {
   bestE1rmKg: number;
   /** Максимальный фактический вес, кг (0 — нет данных). */
   bestWeightKg: number;
-  /** Недельная динамика лифта: только недели, где у лифта есть уникальные логи. */
+  /** Плановое число сетов упражнения по ВСЕМ неделям плана (включая недели без факта; workSets.length, иначе sets). */
+  plannedSets: number;
+  /** Плановый тоннаж упражнения по всем неделям плана, кг (round1). */
+  plannedTonnageKg: number;
+  /** Фактический тоннаж по уникальным сетам лифта (валидные week>=1, day>=1), кг (round1). */
+  doneTonnageKg: number;
+  /** Adherence = фактические сеты (attempts) / плановые сеты по всему плану, % (0..100, round1); null — плана нет. */
+  adherencePct: number | null;
+  /**
+   * Недельная динамика лифта: только недели, где у лифта есть уникальные логи.
+   * План-недели без факта в byWeek не добавляются, но входят в итоговые planned* тоталы.
+   */
   byWeek: LogLiftWeekProgress[];
 }
 
@@ -118,6 +137,25 @@ function num(v: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/** Конечное число или null (null/undefined/''/boolean/NaN/Infinity → null). */
+function finiteNum(v: unknown): number | null {
+  if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Целое положительное число (week/day >= 1) или null. */
+function positiveInt(v: unknown): number | null {
+  const n = finiteNum(v);
+  return n !== null && Number.isInteger(n) && n >= 1 ? n : null;
+}
+
+/** Adherence % (0..100, round1) или null, если плановых сетов нет (стиль round1 как makePct). */
+function adherencePctOf(doneSets: number, plannedSets: number): number | null {
+  if (!(plannedSets > 0)) return null;
+  return Math.min(100, Math.max(0, round1((doneSets / plannedSets) * 100)));
+}
+
 /**
  * Сводка прогресса по журналу плана. plan == null → null.
  * Логи фильтруются по planId внутри существующих движков; вход не мутируется.
@@ -140,21 +178,80 @@ export function buildLogProgress(
   // (report.analytics) и цикл (report.cycle) считаются по той же канонической политике.
   const planWeekOrder = new Map<number, number>();
   for (const wk of Array.isArray(plan.weeksData) ? plan.weeksData : []) {
-    const weekNo = Number(wk?.week);
-    if (Number.isFinite(weekNo) && !planWeekOrder.has(weekNo)) planWeekOrder.set(weekNo, planWeekOrder.size);
+    const weekNo = positiveInt(wk?.week);
+    if (weekNo !== null && !planWeekOrder.has(weekNo)) planWeekOrder.set(weekNo, planWeekOrder.size);
   }
   const weekOrderOf = (weekNo: number): number => planWeekOrder.get(weekNo) ?? Number.MAX_SAFE_INTEGER;
+
+  // План по лифту (exerciseId) из plan.weeksData: сеты — workSets.length, иначе sets;
+  // тоннаж — сумма weight*reps по workSets с конечными числами. Только недели плана
+  // (целые >= 1), включая недели без факта — они входят в итоговые planned* тоталы.
+  interface PlanLiftWeekAgg {
+    plannedSets: number;
+    plannedTonnage: number;
+  }
+  const planLiftAgg = new Map<
+    string,
+    { plannedSets: number; plannedTonnage: number; weeks: Map<number, PlanLiftWeekAgg> }
+  >();
+  for (const wk of Array.isArray(plan.weeksData) ? plan.weeksData : []) {
+    const weekNo = positiveInt((wk as any)?.week);
+    if (weekNo === null) continue;
+    for (const sess of Array.isArray(wk?.sessions) ? wk.sessions : []) {
+      for (const ex of Array.isArray(sess?.exercises) ? sess.exercises : []) {
+        const exId = String((ex as any)?.id ?? '');
+        if (!exId) continue;
+        const workSets = Array.isArray((ex as any)?.workSets) ? ((ex as any).workSets as any[]) : null;
+        const setsRaw = workSets ? workSets.length : finiteNum((ex as any)?.sets);
+        const plannedSets = setsRaw !== null && setsRaw > 0 ? setsRaw : 0;
+        let plannedTonnage = 0;
+        if (workSets) {
+          for (const ws of workSets) {
+            const w = finiteNum(ws?.weight);
+            const r = finiteNum(ws?.reps);
+            if (w !== null && r !== null) plannedTonnage += w * r;
+          }
+        }
+        let row = planLiftAgg.get(exId);
+        if (!row) {
+          row = { plannedSets: 0, plannedTonnage: 0, weeks: new Map() };
+          planLiftAgg.set(exId, row);
+        }
+        let wkRow = row.weeks.get(weekNo);
+        if (!wkRow) {
+          wkRow = { plannedSets: 0, plannedTonnage: 0 };
+          row.weeks.set(weekNo, wkRow);
+        }
+        row.plannedSets += plannedSets;
+        row.plannedTonnage += plannedTonnage;
+        wkRow.plannedSets += plannedSets;
+        wkRow.plannedTonnage += plannedTonnage;
+      }
+    }
+  }
+
   const exAgg = new Map<
     string,
-    { name: string; made: number; e1rm: number; weight: number; weeks: Map<number, Array<Partial<SSessionSetLog>>> }
+    {
+      name: string;
+      made: number;
+      e1rm: number;
+      weight: number;
+      tonnage: number;
+      weeks: Map<number, Array<Partial<SSessionSetLog>>>;
+    }
   >();
   for (const [weekNo, weekLogs] of uniqByWeek) {
+    // Валидные недели — только целые >= 1 (0/NaN/дробные не попадают в лифты/byWeek).
+    if (!Number.isInteger(weekNo) || weekNo < 1) continue;
     for (const l of weekLogs) {
+      // Невалидный день (0/NaN/дробный) — не факт валидной сессии (тот же фильтр, что в sessions).
+      if (positiveInt(l.day) === null) continue;
       const exId = String(l.exerciseId ?? '');
       if (!exId) continue;
       let row = exAgg.get(exId);
       if (!row) {
-        row = { name: '', made: 0, e1rm: 0, weight: 0, weeks: new Map() };
+        row = { name: '', made: 0, e1rm: 0, weight: 0, tonnage: 0, weeks: new Map() };
         exAgg.set(exId, row);
       }
       const name = String(l.exerciseName ?? '').trim();
@@ -165,6 +262,9 @@ export function buildLogProgress(
       const e1 = estimateE1RM(w, r);
       if (Number.isFinite(e1) && e1 > row.e1rm) row.e1rm = e1;
       if (w > row.weight) row.weight = w;
+      const fw = finiteNum(l.actualWeightKg);
+      const fr = finiteNum(l.actualReps);
+      if (fw !== null && fr !== null) row.tonnage += fw * fr;
       const arr = row.weeks.get(weekNo);
       if (arr) arr.push(l);
       else row.weeks.set(weekNo, [l]);
@@ -172,14 +272,19 @@ export function buildLogProgress(
   }
   const lifts: LogLiftProgress[] = Array.from(exAgg.entries())
     .map(([exerciseId, row]) => {
+      const planRow = planLiftAgg.get(exerciseId);
       let exAttempts = 0;
       for (const weekLogs of row.weeks.values()) exAttempts += weekLogs.length;
       const weekNos = Array.from(row.weeks.keys()).sort((a, b) => weekOrderOf(a) - weekOrderOf(b) || a - b);
       const byWeek: LogLiftWeekProgress[] = weekNos.map((weekNo) => {
         const weekLogs = row.weeks.get(weekNo) ?? [];
+        const planWeek = planRow?.weeks.get(weekNo);
+        const plannedSets = planWeek?.plannedSets ?? 0;
+        const plannedTonnage = planWeek?.plannedTonnage ?? 0;
         let madeW = 0;
         let bestE1rm = 0;
         let bestWeight = 0;
+        let doneTonnage = 0;
         for (const l of weekLogs) {
           if (l.made === true) madeW += 1;
           const weight = num(l.actualWeightKg);
@@ -187,6 +292,9 @@ export function buildLogProgress(
           const e1 = estimateE1RM(weight, reps);
           if (Number.isFinite(e1) && e1 > bestE1rm) bestE1rm = e1;
           if (weight > bestWeight) bestWeight = weight;
+          const fw = finiteNum(l.actualWeightKg);
+          const fr = finiteNum(l.actualReps);
+          if (fw !== null && fr !== null) doneTonnage += fw * fr;
         }
         return {
           week: weekNo,
@@ -194,8 +302,13 @@ export function buildLogProgress(
           made: madeW,
           bestE1rmKg: round1(bestE1rm),
           bestWeightKg: round1(bestWeight),
+          plannedSets,
+          plannedTonnageKg: round1(plannedTonnage),
+          doneTonnageKg: round1(doneTonnage),
+          adherencePct: adherencePctOf(weekLogs.length, plannedSets),
         };
       });
+      const plannedSetsTotal = planRow?.plannedSets ?? 0;
       return {
         exerciseId,
         exerciseName: row.name || exerciseId,
@@ -204,17 +317,22 @@ export function buildLogProgress(
         makePct: exAttempts > 0 ? Math.round((row.made / exAttempts) * 1000) / 10 : null,
         bestE1rmKg: round1(row.e1rm),
         bestWeightKg: round1(row.weight),
+        plannedSets: plannedSetsTotal,
+        plannedTonnageKg: round1(planRow?.plannedTonnage ?? 0),
+        doneTonnageKg: round1(row.tonnage),
+        adherencePct: adherencePctOf(exAttempts, plannedSetsTotal),
         byWeek,
       };
     })
     .sort((a, b) => b.attempts - a.attempts || a.exerciseName.localeCompare(b.exerciseName, 'ru'));
 
   // Сессии: группируем по week+day, метрики — через существующий sessionSummary.
+  // Невалидные week/day (0/NaN/дробные/отрицательные) отбрасываются: только целые >= 1.
   const groups = new Map<string, { week: number; day: number; date: string; ts: number; sessionTag: string }>();
   for (const l of planLogs) {
-    const week = Math.trunc(num(l.week));
-    const day = Math.trunc(num(l.day));
-    if (!Number.isFinite(week) || !Number.isFinite(day)) continue;
+    const week = positiveInt(l.week);
+    const day = positiveInt(l.day);
+    if (week === null || day === null) continue;
     const key = `${week}:${day}`;
     const ts = num(l.ts);
     const date = String(l.date ?? '');

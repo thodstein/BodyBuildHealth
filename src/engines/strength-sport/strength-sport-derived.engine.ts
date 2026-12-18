@@ -5,7 +5,7 @@
  *
  * Чистый движок: не читает storage/UI, не мутирует weeksData; меняет только
  * strongmanMock (из фактической mock-недели), mockMeet (IWF 3+3 из фактических
- * заявок недели), прогноз, wlMeetPlan и аудиты.
+ * заявок недели), прогноз, wlMeetPlan, аудиты и живую validation (волна 15).
  */
 import { buildStrongmanMockFromWeek } from './strength-sport-sm-mock.engine';
 import { mockMeetFromExplicitWeek } from './strength-sport-ta-mock.engine';
@@ -14,6 +14,7 @@ import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine
 import { auditInol } from './strength-sport-ta-inol.engine';
 import { forecastPeak } from './strength-sport-ta-forecast.engine';
 import { usedPlaceholderKeysForPlan } from './strength-sport-pool.engine';
+import { checkStrengthSportPlanLive } from './strength-sport-plan-validate.engine';
 import type { StrengthSportPlan } from './strength-sport.types';
 
 export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSportPlan {
@@ -110,6 +111,10 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
   // Placeholder-ПМ: после ручных правок сетов/ПМ поле должно совпадать с фактом.
   const keys = usedPlaceholderKeysForPlan(plan.weeksData, plan.workMax);
   plan.usedPlaceholderWorkMax = keys.length ? keys : undefined;
+
+  // Волна 15 (P1): снимок validation устаревает после любой правки сетов/весов/ПМ —
+  // пересчитываем живую проверку по текущему плану (без чтения plan.validation).
+  plan.validation = checkStrengthSportPlanLive(plan);
 
   return plan;
 }

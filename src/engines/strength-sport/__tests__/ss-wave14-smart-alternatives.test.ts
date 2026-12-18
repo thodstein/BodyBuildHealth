@@ -114,7 +114,7 @@ describe('Волна 14: умные альтернативы замены (WS-E)
     expect(fallback.length).toBeGreaterThanOrEqual(1);
   });
 
-  it('injuries exclude:true/строка — опасные для колена/плеча/спины кандидаты не предлагаются', () => {
+  it('injuries exclude:true — опасные для колена/плеча/спины кандидаты не предлагаются; строка — мягкая', () => {
     const kneeHard = suggestExerciseAlternatives(BACK_SQUAT, {
       injuries: [{ location: 'knee', exclude: true }],
     });
@@ -135,9 +135,11 @@ describe('Волна 14: умные альтернативы замены (WS-E)
     expect(kneeIds.length).toBeGreaterThanOrEqual(1);
     expect(kneeHard.some((a) => /проверьте травму/i.test(`${a.note ?? ''} ${a.reason ?? ''}`))).toBe(true);
 
-    // Строка трактуется как exclude:true.
+    // Строка-локация — мягкая травма (warning), а не exclude:true (волна 15).
     const kneeString = suggestExerciseAlternatives(BACK_SQUAT, { injuries: ['knee'] });
-    expect(ids(kneeString)).toEqual(kneeIds);
+    expect(ids(kneeString)).toContain('front_squat');
+    const frontString = kneeString.find((a) => a.id === 'front_squat');
+    expect(`${frontString!.note ?? ''} ${frontString!.reason ?? ''}`).toMatch(/проверьте травму/i);
 
     const shoulder = suggestExerciseAlternatives(OHP, {
       injuries: [{ location: 'shoulder', exclude: true }],

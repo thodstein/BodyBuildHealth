@@ -15,8 +15,8 @@
 import { WL_WEAKPOINT_CORRECTION, type WLWeakPoint } from './strength-sport-weakpoint';
 import { TA_BIOMECH } from './strength-sport-biomechanics.engine';
 import type { TAWeakCause } from './strength-sport-ta-weak-cause.engine';
-import { TA_CATALOG_SUPPLEMENT } from '../../core/exercise-catalog-ta-supplement';
-import { EXERCISE_CATALOG } from '../../core/exercise-catalog';
+import { getExerciseByIdFull } from '../../core/exercise-catalog';
+import { equipmentPrimarySS } from './strength-sport-pool.engine';
 
 export interface TACorrectionProtocol {
   sets: number;
@@ -38,32 +38,61 @@ export interface TACorrectionCandidate {
 
 /** Коррекции со спросом голеностопа (дефицит/глубокий сед/пауза внизу). */
 const ANKLE_DEMAND = new Set([
-  'deficit_snatch', 'deficit_clean', 'deficit_pull', 'pause_squat', 'front_squat',
-  'front_squat_clean_grip', 'overhead_squat_v2', 'pause_snatch', 'pause_clean', 'pause_pull',
-  'pause_jerk', 'tempo_squat',
+  'deficit_snatch',
+  'deficit_clean',
+  'deficit_pull',
+  'pause_squat',
+  'front_squat',
+  'front_squat_clean_grip',
+  'overhead_squat_v2',
+  'pause_snatch',
+  'pause_clean',
+  'pause_pull',
+  'pause_jerk',
+  'tempo_squat',
 ]);
 /** Коррекции со спросом плеча/оверхеда. */
 const OVERHEAD_DEMAND = new Set([
-  'overhead_squat_v2', 'snatch_balance', 'behind_neck_jerk', 'push_press', 'push_jerk',
-  'muscle_snatch', 'jerk_recovery',
+  'overhead_squat_v2',
+  'snatch_balance',
+  'behind_neck_jerk',
+  'push_press',
+  'push_jerk',
+  'muscle_snatch',
+  'jerk_recovery',
 ]);
 
-interface CatInfo { name?: string; equipment?: string; difficulty?: string; fatigueCost?: number; type?: string; }
+interface CatInfo {
+  name?: string;
+  equipment?: string;
+  difficulty?: string;
+  fatigueCost?: number;
+  type?: string;
+}
 
 function catalogLookup(id: string): CatInfo {
   try {
-    const hit = (TA_CATALOG_SUPPLEMENT || []).find((e: any) => e?.id === id);
-    if (hit) return { name: hit.name, equipment: (hit as any).equipment, difficulty: (hit as any).difficulty, fatigueCost: (hit as any).fatigueCost, type: (hit as any).type };
-  } catch { /* noop */ }
-  try {
-    const hit = (EXERCISE_CATALOG || []).find((e: any) => e?.id === id);
-    if (hit) return { name: (hit as any).name, equipment: (hit as any).equipment, difficulty: (hit as any).difficulty, fatigueCost: (hit as any).fatigueCost, type: (hit as any).type };
-  } catch { /* noop */ }
-  return {};
+    // Единый каталог: FULL включает основной каталог + TA/SS-дополнения.
+    const hit = getExerciseByIdFull(id) as unknown as
+      { name?: string; equipment?: unknown; difficulty?: string; fatigueCost?: number; type?: string } | undefined;
+    if (!hit) return {};
+    return {
+      name: hit.name,
+      equipment: equipmentPrimarySS(hit.equipment),
+      difficulty: hit.difficulty,
+      fatigueCost: hit.fatigueCost,
+      type: hit.type,
+    };
+  } catch {
+    return {};
+  }
 }
 
 function prettyName(id: string): string {
-  return id.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  return id
+    .split('_')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
 }
 
 export interface TARankOpts {
@@ -80,8 +109,8 @@ export function rankCorrectionsForTA(wp: WLWeakPoint, opts: TARankOpts = {}): TA
   if (!corrIds || corrIds.length === 0) return [];
   const bio = TA_BIOMECH[wp];
   const basePct = Math.round((bio?.intensityPct ?? 0.7) * 100);
-  const mob = new Set((opts.mobilityRestrictions || []).map(s => String(s).toLowerCase()));
-  const eqFilter = (opts.equipment || []).map(s => String(s).toLowerCase()).filter(Boolean);
+  const mob = new Set((opts.mobilityRestrictions || []).map((s) => String(s).toLowerCase()));
+  const eqFilter = (opts.equipment || []).map((s) => String(s).toLowerCase()).filter(Boolean);
   const out: TACorrectionCandidate[] = [];
 
   for (const id of corrIds) {
@@ -89,7 +118,7 @@ export function rankCorrectionsForTA(wp: WLWeakPoint, opts: TARankOpts = {}): TA
     // Оборудование: mismatch → исключение (кроме bodyweight/universal)
     if (eqFilter.length > 0 && cat.equipment) {
       const need = String(cat.equipment).toLowerCase();
-      if (need !== 'bodyweight' && !eqFilter.includes(need)) continue;
+      if (need !== 'bodyweight' && need !== 'universal' && !eqFilter.includes(need)) continue;
     }
     let score = 50;
     score += eqFilter.length > 0 ? 20 : 10;
@@ -109,14 +138,32 @@ export function rankCorrectionsForTA(wp: WLWeakPoint, opts: TARankOpts = {}): TA
     if (season === 'comp' && /pull|squat|deadlift|press/.test(id)) score -= 10;
 
     // Протокол по причине (база 3×5 @intensityPct — протокол инъекции)
-    let sets = 3, reps = 5, pct = basePct;
-    if (cause === 'volume') { sets = 4; }
-    else if (cause === 'strength') { sets = 4; reps = 4; pct = Math.min(90, basePct + 5); }
-    else if (cause === 'mobility' || cause === 'fatigue') { pct = Math.max(50, basePct - 5); }
-    if (season === 'comp') { pct = Math.max(50, pct - 5); }
+    let sets = 3,
+      reps = 5,
+      pct = basePct;
+    if (cause === 'volume') {
+      sets = 4;
+    } else if (cause === 'strength') {
+      sets = 4;
+      reps = 4;
+      pct = Math.min(90, basePct + 5);
+    } else if (cause === 'mobility' || cause === 'fatigue') {
+      pct = Math.max(50, basePct - 5);
+    }
+    if (season === 'comp') {
+      pct = Math.max(50, pct - 5);
+    }
     const protocol: TACorrectionProtocol = { sets, reps, pct, rir: 2, tempo: 'X-0-X-0', restSeconds: 120 };
     const rationale = `${bio?.label || wp}: ${cat.name || prettyName(id)} ${sets}×${reps} @${pct}% — ${cause ? `причина ${cause}` : 'техника фазы'}`;
-    out.push({ id, name: cat.name || bio?.corrections?.find(c => String(c).toLowerCase().includes(id.split('_')[0])) || prettyName(id), protocol, rationale, score, cause });
+    out.push({
+      id,
+      name:
+        cat.name || bio?.corrections?.find((c) => String(c).toLowerCase().includes(id.split('_')[0])) || prettyName(id),
+      protocol,
+      rationale,
+      score,
+      cause,
+    });
   }
   out.sort((a, b) => b.score - a.score);
   return out.slice(0, 3);

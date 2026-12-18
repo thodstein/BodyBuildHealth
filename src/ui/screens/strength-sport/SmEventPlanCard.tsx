@@ -16,7 +16,7 @@ import {
   SM_EVENT_STEP,
   type SMEventPlan,
 } from '../../../engines/strength-sport/strength-sport-strongman-attempts.engine';
-import { basePmFor } from '../../../engines/strength-sport/strength-sport-pool.engine';
+import { basePmFallbackKey, basePmFor } from '../../../engines/strength-sport/strength-sport-pool.engine';
 import { ruCount, RU_EVENTS } from '../../../engines/ru-plural';
 import { SectionCard, Badge, Highlight, TEXT_3 } from './StrengthUI';
 
@@ -173,6 +173,7 @@ export const SmEventPlanCard: React.FC<Props> = ({ plan }) => {
               </div>
               {events.map((event, i) => {
                 const pm = basePmFor(event.id, plan.workMax);
+                const pmFallbackKey = basePmFallbackKey(event.id, plan.workMax);
                 const eventPlan = buildSMEventPlan(event.id, pm, strategy, engineFormatFor(event.format));
                 const ladderReg =
                   Array.isArray(event.ladderWeights) && event.ladderWeights.length > 0 ? event.ladderWeights : null;
@@ -197,7 +198,12 @@ export const SmEventPlanCard: React.FC<Props> = ({ plan }) => {
                     </div>
                     {eventAttempts(eventPlan)}
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 10, color: TEXT_3 }}>
-                      <span>ПМ {fmtKg(pm)} кг</span>
+                      <span
+                        data-demo-pm={pmFallbackKey ? '1' : undefined}
+                        title={pmFallbackKey ? `ПМ не задан (${pmFallbackKey}) — демо-ПМ basePmFor` : undefined}
+                      >
+                        ПМ {fmtKg(pm)} кг{pmFallbackKey ? ' (демо-ПМ)' : ''}
+                      </span>
                       {event.weight != null && <span>· регламент {fmtKg(event.weight)} кг</span>}
                       {ladderReg && <span>· регламент-лестница {ladderReg.map(fmtKg).join(' → ')} кг</span>}
                       {event.distanceM != null && <span>· дистанция {event.distanceM} м</span>}

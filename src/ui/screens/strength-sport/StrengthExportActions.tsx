@@ -69,7 +69,10 @@ export const StrengthExportActions: React.FC<StrengthExportActionsProps> = ({
     }, ms);
   };
 
-  const btnStyle: React.CSSProperties = compact ? BTN_SMALL : BTN;
+  const btnStyle: React.CSSProperties = { ...(compact ? BTN_SMALL : BTN), minWidth: 0 };
+  // Telegram-кнопка в 2-колоночной сетке: длинная подпись «Поделиться в Telegram»
+  // вылезала на ~390px, поэтому текст компактный, переносимый, без nowrap.
+  const telegramStyle: React.CSSProperties = { ...btnStyle, whiteSpace: 'normal', lineHeight: 1.2 };
   const gridStyle: React.CSSProperties = {
     display: 'grid',
     gridTemplateColumns: `repeat(auto-fit, minmax(${compact ? 120 : 140}px,1fr))`,
@@ -217,10 +220,11 @@ export const StrengthExportActions: React.FC<StrengthExportActionsProps> = ({
           type="button"
           data-ss="export-telegram"
           aria-label="✈ Поделиться в Telegram"
+          title="Поделиться в Telegram"
           onClick={handleTelegram}
-          style={btnStyle}
+          style={telegramStyle}
         >
-          ✈ Поделиться в Telegram
+          ✈ Telegram
         </button>
       </div>
       <Divider />

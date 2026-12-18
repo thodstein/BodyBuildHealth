@@ -93,6 +93,31 @@ export function appendSessionSetLog(list: SSessionSetLog[], entry: SSessionSetLo
   return [...base, entry].slice(-SESSION_LOG_CAP);
 }
 
+/** Ключ слота как в canonicalPlanLogs (planId|week|day|exerciseId|setIndex), иначе id, иначе null. */
+function logSlotKey(log: Partial<SSessionSetLog> | null | undefined): string | null {
+  if (!log || typeof log !== 'object') return null;
+  const exId = log.exerciseId != null ? String(log.exerciseId) : '';
+  if (exId !== '') {
+    return `k:${String(log.planId ?? '')}|${Number(log.week)}|${log.day != null ? Number(log.day) : ''}|${exId}|${
+      log.setIndex != null ? Number(log.setIndex) : ''
+    }`;
+  }
+  if (typeof log.id === 'string' && log.id !== '') return `id:${log.id}`;
+  return null;
+}
+
+/**
+ * Upsert записи журнала по слоту (planId|week|day|exerciseId|setIndex — та же политика,
+ * что в canonicalPlanLogs): повторная запись того же сета заменяет прежнюю и встаёт в конец.
+ * Без ключа — append. Вход не мутируется.
+ */
+export function upsertSessionSetLog(list: SSessionSetLog[], entry: SSessionSetLog): SSessionSetLog[] {
+  const base = (Array.isArray(list) ? list : []).filter(isLogEntry);
+  const key = logSlotKey(entry);
+  const kept = key === null ? base : base.filter((x) => logSlotKey(x) !== key);
+  return [...kept, entry].slice(-SESSION_LOG_CAP);
+}
+
 export function makeSetLog(params: {
   planId: string;
   week: number;

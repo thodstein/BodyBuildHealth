@@ -360,11 +360,17 @@ describe('StrengthLogProgressCard: рендер и данные', () => {
     expect(spans.map((el) => el.getAttribute('data-week'))).toEqual(['1', '2']);
     expect(spans[0].getAttribute('data-week')).toBe('1');
     expect(spans[1].getAttribute('data-week')).toBe('2');
-    expect(textOf(spans[0])).toBe(`нед 1 — ${report.lifts[0].byWeek[0].bestE1rmKg} кг`);
-    expect(textOf(spans[1])).toBe(`нед 2 — ${report.lifts[0].byWeek[1].bestE1rmKg} кг`);
-    expect(textOf(spans[0])).toBe('нед 1 — 88 кг');
-    expect(textOf(spans[1])).toBe('нед 2 — 99 кг');
-    expect(textOf(weeks)).toBe('По неделям: нед 1 — 88 кг · нед 2 — 99 кг');
+    expect(textOf(spans[0])).toBe(
+      `нед 1 — ${report.lifts[0].byWeek[0].bestE1rmKg} кг · план ${report.lifts[0].byWeek[0].plannedSets} / факт ${report.lifts[0].byWeek[0].attempts} · adherence ${report.lifts[0].byWeek[0].adherencePct}%`,
+    );
+    expect(textOf(spans[1])).toBe(
+      `нед 2 — ${report.lifts[0].byWeek[1].bestE1rmKg} кг · план ${report.lifts[0].byWeek[1].plannedSets} / факт ${report.lifts[0].byWeek[1].attempts} · adherence ${report.lifts[0].byWeek[1].adherencePct}%`,
+    );
+    expect(textOf(spans[0])).toBe('нед 1 — 88 кг · план 2 / факт 1 · adherence 50%');
+    expect(textOf(spans[1])).toBe('нед 2 — 99 кг · план 2 / факт 1 · adherence 50%');
+    expect(textOf(weeks)).toBe(
+      'По неделям: нед 1 — 88 кг · план 2 / факт 1 · adherence 50% · нед 2 — 99 кг · план 2 / факт 1 · adherence 50%',
+    );
   });
 
   it('по неделям: неделя без валидного e1RM (0) — честно «—», без «0 кг»', () => {
@@ -389,8 +395,8 @@ describe('StrengthLogProgressCard: рендер и данные', () => {
     expect(weeks).toBeTruthy();
     const spans = Array.from(weeks!.querySelectorAll<HTMLElement>('[data-ss="log-progress-lift-week"]'));
     expect(spans.map((el) => el.getAttribute('data-week'))).toEqual(['1', '2']);
-    expect(textOf(spans[0])).toBe('нед 1 — 88 кг');
-    expect(textOf(spans[1])).toBe('нед 2 — —');
+    expect(textOf(spans[0])).toBe('нед 1 — 88 кг · план 2 / факт 1 · adherence 50%');
+    expect(textOf(spans[1])).toBe('нед 2 — — · план 2 / факт 1 · adherence 50%');
     expect(textOf(weeks)).not.toContain('0 кг');
     expect(report.lifts[0].byWeek[1].bestE1rmKg).toBe(0);
   });

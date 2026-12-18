@@ -20,6 +20,8 @@ import { ACCENT, ACCENT_BORDER, ACCENT_SOFT, Badge, BTN_SMALL, INPUT, SectionCar
 export interface StrengthPlansLibraryCardProps {
   /** true/void — план загружен; false — загружен, но не сохранён (квота/хранилище). */
   onLoad?: (plan: StrengthSportPlan) => boolean | void;
+  /** id плана после успешного удаления из хранилища (обратная совместимость: колбэк опционален). */
+  onDeleted?: (id: string) => void;
 }
 
 function formatSavedAt(iso: string | null): string {
@@ -48,7 +50,7 @@ function fmtDelta(v: number): string {
   return `${r > 0 ? '+' : '−'}${txt}`;
 }
 
-export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> = ({ onLoad }) => {
+export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> = ({ onLoad, onDeleted }) => {
   const [items, setItems] = React.useState<SavedSSPlanView[]>(() => listSavedSSPlans());
   const [plans, setPlans] = React.useState<StrengthSportPlan[]>(() => loadStrengthSportPlans());
   const [editingId, setEditingId] = React.useState<string | null>(null);
@@ -125,14 +127,22 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
     setConfirmId(null);
     const ok = deleteSavedSSPlan(item.id);
     const stillThere = listSavedSSPlans().some((v) => v.id === item.id);
+    const deletedOk = ok && !stillThere;
     refresh();
-    if (!ok || stillThere) setStatus('Не удалось удалить план');
+    if (!deletedOk) setStatus('Не удалось удалить план');
     else if (item.isCurrent) setStatus('Текущий план удалён из списка');
     else setStatus('План удалён');
     if (editingId === item.id) setEditingId(null);
     if (pickedIds.includes(item.id)) {
       setPickedIds(pickedIds.filter((x) => x !== item.id));
       setCompareMsg('');
+    }
+    if (deletedOk && onDeleted) {
+      try {
+        onDeleted(item.id);
+      } catch {
+        /* колбэк родителя не должен ломать карточку */
+      }
     }
   };
 

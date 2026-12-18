@@ -32,12 +32,19 @@ function isoDaysAgo(days: number): string {
 }
 
 describe('ТА: тренд дневника в конструкторе', () => {
-  it('просадка e1RM рывка −5%+ доходит до плана и карточки авторегуляции', async () => {
+  it('просадка e1RM рывка −5%+ из he_workout_log_v2 доходит до плана и карточки авторегуляции', async () => {
+    // Живой дневник v2: сессии {date, exercises:[{exerciseName, sets:[{weightKg,reps}]}]}
     localStorage.setItem(
-      'he_workout_log',
+      'he_workout_log_v2',
       JSON.stringify([
-        { exerciseName: 'Snatch', date: isoDaysAgo(5), sets: [{ weight: 80, reps: 2 }] },
-        { exerciseName: 'Snatch', date: isoDaysAgo(35), sets: [{ weight: 90, reps: 2 }] },
+        {
+          date: isoDaysAgo(5),
+          exercises: [{ exerciseName: 'Snatch', sets: [{ weightKg: 80, reps: 2 }] }],
+        },
+        {
+          date: isoDaysAgo(35),
+          exercises: [{ exerciseName: 'Snatch', sets: [{ weightKg: 90, reps: 2 }] }],
+        },
       ]),
     );
     const { container } = render(<StrengthSportConstructor />);
@@ -50,6 +57,7 @@ describe('ТА: тренд дневника в конструкторе', () => 
 
     const plan = loadStrengthSportPlan()!;
     expect(plan.inputSnapshot?.diaryTrend?.length).toBeGreaterThan(0);
+    expect(plan.inputSnapshot?.diaryTrend?.some((t: any) => t.lift === 'snatch' && t.changePct < 0)).toBe(true);
     expect(plan.autoregulation?.flags.some((f) => f.includes('e1RM'))).toBe(true);
     expect(container.textContent || '').toContain('e1RM');
   }, 30000);

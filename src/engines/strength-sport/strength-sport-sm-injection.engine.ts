@@ -13,7 +13,9 @@ import { SM_FALLBACK_BY_WP } from './strength-sport-sm-correction-rank.engine';
 import { recomputeAllWeekTotals } from './strength-sport-aggregates';
 import { auditInol } from './strength-sport-ta-inol.engine';
 import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
-import '../../core/exercise-catalog-ta-supplement';
+import { getExerciseMeta, SS_EX_META } from './strength-sport-pool.engine';
+import { isBodyweightExerciseSS } from './strength-sport-load-model';
+import { getExerciseByIdFull } from '../../core/exercise-catalog';
 
 const KNOWN_SM_CORR_IDS = new Set(Object.values(SM_FALLBACK_BY_WP));
 
@@ -252,7 +254,10 @@ export function injectSMWeakPoints(
       }
       const wm = opts.workMax ?? (copy as any).workMax ?? (copy as any).inputSnapshot?.workMax ?? {};
       const basePm = basePmForSM(corrId, wm);
-      const weight = Math.round((basePm * intensityPct) / 2.5) * 2.5;
+      // P2 (волна 15): bodyweight-коррекции (plank_side и т.п.) не получают
+      // внешнюю нагрузку — вес 0 и pct 0, как в builder/load-model.
+      const isBodyweight = isBodyweightExerciseSS(corrId);
+      const weight = isBodyweight ? 0 : Math.round((basePm * intensityPct) / 2.5) * 2.5;
       const libTempo = libValid && libProto ? libValid.protocol.tempo : null;
       const libRest = libValid && libProto ? libValid.protocol.restSeconds : null;
       const libDist = libValid && libProto ? libValid.protocol.distanceM : null;
@@ -267,13 +272,24 @@ export function injectSMWeakPoints(
       const rest = libRest ?? (corrId.includes('carry') || corrId.includes('walk') ? 180 : 120);
       const distM = libDist ?? (corrId.includes('carry') ? 20 : undefined);
       const finalReps: number | string = exReps ?? (corrId.includes('carry') || corrId.includes('walk') ? '20м' : '5');
+      // Волна 15: метаданные сборки — из единого каталога (SS_EX_META/EXERCISE_CATALOG_FULL),
+      // а не эвристика по подстрокам (jerk_dip→hinge вместо squat, plank→hinge вместо core).
+      const meta = getExerciseMeta(corrId);
+      const metaKnown = !!SS_EX_META[corrId] || !!getExerciseByIdFull(corrId);
+      const fallbackGroup =
+        corrId.includes('carry') || corrId.includes('walk') ? 'back' : corrId.includes('plank') ? 'core' : 'legs';
+      const fallbackPattern =
+        corrId.includes('carry') || corrId.includes('walk') ? 'carry' : corrId.includes('squat') ? 'squat' : 'hinge';
+      let resolvedName: string = corrId;
+      if (exName != null && exName !== '') resolvedName = exName;
+      else if (metaKnown && meta && meta.name) resolvedName = meta.name;
+      else if (bio && Array.isArray(bio.corrections) && bio.corrections[0]) resolvedName = bio.corrections[0];
       const ex: StrengthSportExercise = {
         id: corrId,
-        name: exName ?? bio?.corrections?.[0] ?? corrId,
-        group:
-          corrId.includes('carry') || corrId.includes('walk') ? 'back' : corrId.includes('plank') ? 'core' : 'legs',
-        pattern:
-          corrId.includes('carry') || corrId.includes('walk') ? 'carry' : corrId.includes('squat') ? 'squat' : 'hinge',
+        name: resolvedName,
+        group: metaKnown && meta ? meta.group : fallbackGroup,
+        pattern: metaKnown && meta ? meta.pattern : fallbackPattern,
+        equipment: metaKnown && meta ? meta.equipment : 'barbell',
         sets: useSets,
         reps: finalReps,
         rir,
@@ -287,7 +303,7 @@ export function injectSMWeakPoints(
               reps: typeof finalReps === 'number' ? finalReps : corrId.includes('carry') ? 1 : 5,
               rir,
               weight,
-              pct: Math.round(intensityPct * 100),
+              pct: isBodyweight ? 0 : Math.round(intensityPct * 100),
               tempo,
               restSeconds: rest,
               distanceM: distM,
@@ -298,8 +314,9 @@ export function injectSMWeakPoints(
       targetSession.exercises.push(ex);
       if (typeof week.totalSets === 'number') week.totalSets += useSets;
       injected++;
+      const pctNote = isBodyweight ? 'без внешнего веса' : `@${Math.round(intensityPct * 100)}%`;
       notes.push(
-        `✓ ${wp} → ${corrId}${starMark} в ${targetSession.sessionTag} ${useSets}×${finalReps} @${Math.round(intensityPct * 100)}%${uniMark}${multiWeek ? ` (нед ${wi + 1})` : ''}`,
+        `✓ ${wp} → ${corrId}${starMark} в ${targetSession.sessionTag} ${useSets}×${finalReps} ${pctNote}${uniMark}${multiWeek ? ` (нед ${wi + 1})` : ''}`,
       );
     }
   }
@@ -312,7 +329,7 @@ export function injectSMWeakPoints(
     // за фактическим планом (иначе тоннаж/объём/INOL остаются от старой версии).
     // pct вставленной коррекции = протокольный % от её базы (basePmForSM × pct/100 —
     // тот же вес), чужие pct не пересчитываем: SM-id вне SS_EX_META (plate_pinch,
-    // side_plank) глобальный refresh превращал в ~8%, а faithful-циклы ломал ×0.9.
+    // plank_side) глобальный refresh превращал в ~8%, а faithful-циклы ломал ×0.9.
     recomputeAllWeekTotals(copy.weeksData);
     for (const wk of copy.weeksData)
       for (const sess of wk.sessions)

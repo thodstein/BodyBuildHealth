@@ -14,8 +14,12 @@
 > `formatSessionAnalyticsText`/`methodologyGuideAsText`/`smCuePackConditioningAsText`; дополнительно —
 > целостность каталога (661 запись, 0 дублей, 99/99 SS-id и техник), умные альтернативы замены,
 > пересборка остатка по журналу (`replanRemainder`), блок валидации в PlanView. Финальный прогон
-> зоны: **247 файлов / 2984 тестов passed**, `npm run type-check` exit 0, `verify:apk-design` OK,
+> зоны: **247 файлов / 2984 теста passed**, `npm run type-check` exit 0, `verify:apk-design` OK,
 > e2e dev OK.
+>
+> **Обновление 2026-12-19 (волна 15):** аудит багов + паритетные движки (боль/флаги/возврат, живая валидация,
+> калибровка ПМ, closed-loop, adherence), дневник v2/ACWR, режим↔цикл, черновики чисел/раннер/кит — см.
+> `docs/TA-PLANNER-WAVE15-2026-12.md`; финальный прогон зоны **254 файла / 3174 теста passed**, `type-check` exit 0.
 
 ## 1. Исправленные P1-баги
 

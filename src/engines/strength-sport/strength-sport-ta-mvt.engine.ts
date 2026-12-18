@@ -33,7 +33,11 @@ export const MVT_R2_MIN = 0.85;
 /** Индивидуальный MVT из LVP-профиля. Нет профиля → valid:false с причиной. */
 export function individualMVT(profile: LVPProfile | null | undefined): IndividualMVT | null {
   if (!profile || !Number.isFinite(profile.slope) || !Number.isFinite(profile.intercept)) return null;
-  const pts = Array.isArray(profile.points) ? profile.points : [];
+  // Как в mvtPosterior: битые точки (undefined/NaN pct или velocity) не должны
+  // давать Math.max → NaN и «макс NaN%» в причине.
+  const pts = (Array.isArray(profile.points) ? profile.points : []).filter(
+    (p) => p && Number.isFinite(p.pct) && Number.isFinite(p.velocity),
+  );
   const maxPct = pts.length ? Math.max(...pts.map((p) => p.pct)) : null;
   const hasHeavyPoint = maxPct != null && maxPct >= MVT_HEAVY_PCT_MIN;
   const mvt = Math.round((profile.intercept + profile.slope * 1.0) * 100) / 100;

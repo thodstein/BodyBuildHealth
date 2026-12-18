@@ -111,9 +111,11 @@ describe('P1: wizard — персист согласия и хронология
 
   it('окно ACWR сортируется по дате (не по порядку вставки)', () => {
     const src = read(WIZARD);
+    // Волна 15: хронология вынесена в чистый helper ssDiaryDailyLoads (wizard-nav) — проверяем оба.
+    const nav = read(SRC + 'strength-sport-wizard-nav.ts');
     // Object.values(daily).slice без сортировки — дефект
-    expect(src).not.toContain('Object.values(daily).slice(-28)');
-    expect(src).toContain('Object.keys(daily).sort()');
+    expect(src + nav).not.toContain('Object.values(daily).slice(-28)');
+    expect(src + nav).toMatch(/Object\.keys\(daily\)\s*\.sort\(\)/);
   });
 });
 
