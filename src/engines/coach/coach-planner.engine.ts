@@ -816,7 +816,7 @@ function normalizeTask(raw: unknown): CoachTask | null {
     ...(order !== undefined ? { order } : {}),
     ...(reminder ? { reminder } : {}),
     ...(t.completedAt ? { completedAt: text(t.completedAt, 40) } : {}),
-    ...(text(t.spawnedFrom, 80) ? { spawnedFrom: text(t.spawnedFrom, 80) } : {}),
+    ...(repeat !== 'none' && text(t.spawnedFrom, 80) ? { spawnedFrom: text(t.spawnedFrom, 80) } : {}),
   };
 }
 
@@ -1099,6 +1099,96 @@ export function updateCoachTask(
   const items = [...store.items];
   items[idx] = next;
   return { version: 1, items };
+}
+
+export type CoachTaskEditScope = 'occurrence' | 'series';
+
+/**
+ * Связанные вхождения серии: сама задача, её родители по `spawnedFrom` и все
+ * потомки (вхождения, порождённые цепочкой). Отцепленные вхождения
+ * (`repeat: 'none'` без `spawnedFrom`) в серию не входят.
+ */
+export function coachTaskSeriesIds(store: CoachPlannerStore, id: string): string[] {
+  const byId = new Map(store.items.map((t) => [t.id, t]));
+  const target = byId.get(id);
+  if (!target) return [];
+  // Отцепленное вхождение (repeat: 'none') — само по себе, даже если старые
+  // потомки ещё ссылаются на него через spawnedFrom.
+  if (coachTaskRepeat(target) === 'none') return [id];
+  const linked = new Set<string>([id]);
+  // Вверх по цепочке spawnedFrom (с защитой от циклов). Отцепленный родитель
+  // (repeat: 'none') — граница серии: его и его предков не добавляем.
+  let current: typeof target | undefined = target;
+  while (current) {
+    const parentId = current.spawnedFrom;
+    if (!parentId) break;
+    const parent = byId.get(parentId);
+    if (!parent || linked.has(parent.id) || coachTaskRepeat(parent) === 'none') break;
+    linked.add(parent.id);
+    current = parent;
+  }
+  // Вниз: транзитивно добавляем вхождения, чей spawnedFrom уже в серии.
+  // Отцепленные (repeat: 'none') в серию не входят и цепочку не продолжают.
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const t of store.items) {
+      if (linked.has(t.id) || !t.spawnedFrom) continue;
+      if (coachTaskRepeat(t) === 'none') continue;
+      if (linked.has(t.spawnedFrom)) {
+        linked.add(t.id);
+        grew = true;
+      }
+    }
+  }
+  return store.items.filter((t) => linked.has(t.id)).map((t) => t.id);
+}
+
+/**
+ * Правка задачи с областью действия для повторяющейся серии:
+ *  • `occurrence` — меняется только это вхождение; повтор снимается
+ *    (`repeat: 'none'`), `spawnedFrom` отцепляется — серия его больше не трогает;
+ *  • `series` — патч применяется к самой задаче и ко всем связанным вхождениям
+ *    серии (`spawnedFrom`), но дата, галочка и ручной порядок остаются
+ *    свойством конкретного вхождения.
+ * Для несерийной задачи (repeat: 'none') — обычный `updateCoachTask`.
+ */
+export function updateCoachTaskWithScope(
+  store: CoachPlannerStore,
+  id: string,
+  patch: Parameters<typeof updateCoachTask>[2],
+  scope: CoachTaskEditScope,
+  opts: { now?: string } = {},
+): CoachPlannerStore {
+  const target = store.items.find((t) => t.id === id);
+  if (!target) return store;
+  const nowOpts = opts.now === undefined ? { now: nowIso() } : opts;
+  if (scope !== 'series') {
+    // Не повторяющаяся задача — отцеплять нечего.
+    if (coachTaskRepeat(target) === 'none') return updateCoachTask(store, id, patch, nowOpts);
+    // «Только это вхождение»: выключаем повтор и отцепляем от цепочки серии.
+    return updateCoachTask(store, id, { ...patch, repeat: 'none' }, nowOpts);
+  }
+  const seriesIds = coachTaskSeriesIds(store, id);
+  if (seriesIds.length <= 1) return updateCoachTask(store, id, patch, nowOpts);
+  // Сначала правим выбранное вхождение целиком (включая дату) — это же и
+  // валидация патча: при пустом названии/битой дате store не меняется.
+  let next = updateCoachTask(store, id, patch, nowOpts);
+  if (next === store) return store;
+  // Остальным вхождениям — общие поля; дата/галочка/порядок/теги у каждого свои.
+  const shared: Parameters<typeof updateCoachTask>[2] = {};
+  for (const key of Object.keys(patch) as Array<keyof typeof patch>) {
+    if (key === 'date' || key === 'done' || key === 'order' || key === 'tags') continue;
+    const value = patch[key];
+    if (value === undefined) continue;
+    Object.assign(shared, { [key]: value });
+  }
+  if (Object.keys(shared).length === 0) return next;
+  for (const otherId of seriesIds) {
+    if (otherId === id) continue;
+    next = updateCoachTask(next, otherId, shared, nowOpts);
+  }
+  return next;
 }
 
 export interface CoachRepeatConfig {

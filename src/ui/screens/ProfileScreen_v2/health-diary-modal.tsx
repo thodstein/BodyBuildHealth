@@ -7,7 +7,7 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { colors } from './ui';
+import { colors, withAlpha } from './ui';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 import { todayIso } from './diary-helpers';
 import { loadSessions, type WorkoutExercise } from '../../../engines/workout-logger.engine';
@@ -80,7 +80,7 @@ export const PAIN_RELIEF = [
 ];
 
 const SEVERITY_TONE = (v: number) =>
-  v === 1 ? '#22c55e' : v === 2 ? '#84cc16' : v === 3 ? '#f59e0b' : v === 4 ? '#f97316' : '#ef4444';
+  v === 1 || v === 2 ? colors.primary : v === 3 ? '#f59e0b' : v === 4 ? '#f97316' : '#ef4444';
 
 type TabId = 'pain' | 'symptoms' | 'neuro' | 'acne' | 'hemato';
 
@@ -322,7 +322,13 @@ export const AddHealthModal: React.FC<{
   };
 
   const TABS: { id: TabId; icon: NativeIconName; label: string; badge?: string; color: string }[] = [
-    { id: 'pain', icon: 'zap', label: 'Боль', badge: painTotal > 0 ? `${painTotal}` : undefined, color: '#22c55e' },
+    {
+      id: 'pain',
+      icon: 'zap',
+      label: 'Боль',
+      badge: painTotal > 0 ? `${painTotal}` : undefined,
+      color: colors.primary,
+    },
     {
       id: 'symptoms',
       icon: 'eye',
@@ -435,8 +441,10 @@ export const AddHealthModal: React.FC<{
                 fontSize: 12.5,
                 fontWeight: 800,
                 border: `1px solid ${active ? t.color : 'rgba(255,255,255,0.11)'}`,
-                background: active ? `linear-gradient(135deg, ${t.color}30, ${t.color}10)` : 'rgba(255,255,255,0.03)',
-                boxShadow: active ? `0 4px 14px ${t.color}28` : 'none',
+                background: active
+                  ? `linear-gradient(135deg, ${withAlpha(t.color, '30')}, ${withAlpha(t.color, '10')})`
+                  : 'rgba(255,255,255,0.03)',
+                boxShadow: active ? `0 4px 14px ${withAlpha(t.color, '28')}` : 'none',
                 color: active ? '#fff' : 'rgba(255,255,255,0.6)',
                 display: 'flex',
                 alignItems: 'center',
@@ -455,8 +463,8 @@ export const AddHealthModal: React.FC<{
                     fontSize: 10,
                     fontWeight: 800,
                     color: '#fff',
-                    background: `${t.color}40`,
-                    border: `1px solid ${t.color}55`,
+                    background: withAlpha(t.color, '40'),
+                    border: `1px solid ${withAlpha(t.color, '55')}`,
                     borderRadius: 999,
                     padding: '2px 7px',
                     fontVariantNumeric: 'tabular-nums',
@@ -476,7 +484,7 @@ export const AddHealthModal: React.FC<{
           <SectionCard
             icon={<NativeIcon name="zap" size={16} />}
             title="Боль в суставах (VAS 0–10)"
-            color="#22c55e"
+            color={colors.primary}
             badge={painTotal > 0 ? `Σ ${painTotal}` : undefined}
             hint="0 — нет боли, 10 — невыносимая"
           >
@@ -503,7 +511,7 @@ export const AddHealthModal: React.FC<{
             })}
           </SectionCard>
 
-          <SectionCard icon={<NativeIcon name="notebook" size={16} />} title="Детали боли" color="#22c55e">
+          <SectionCard icon={<NativeIcon name="notebook" size={16} />} title="Детали боли" color={colors.primary}>
             <div style={{ marginBottom: 8 }}>
               <span
                 style={{
@@ -521,7 +529,7 @@ export const AddHealthModal: React.FC<{
                   options={PAIN_TIMES}
                   selected={painTimeOfDay ? [painTimeOfDay] : []}
                   onChange={(ids) => setPainTimeOfDay(ids[0])}
-                  color="#22c55e"
+                  color={colors.primary}
                   columns={4}
                   single
                 />
@@ -544,7 +552,7 @@ export const AddHealthModal: React.FC<{
                   options={PAIN_TRIGGERS}
                   selected={painTriggers}
                   onChange={setPainTriggers}
-                  color="#22c55e"
+                  color={colors.primary}
                   columns={2}
                 />
               </div>
@@ -566,7 +574,7 @@ export const AddHealthModal: React.FC<{
                   options={PAIN_RELIEF}
                   selected={painRelief}
                   onChange={setPainRelief}
-                  color="#22c55e"
+                  color={colors.primary}
                   columns={2}
                 />
               </div>
@@ -713,10 +721,10 @@ export const AddHealthModal: React.FC<{
                       fontSize: 11,
                       fontWeight: 800,
                       color: '#fff',
-                      background: `${SEVERITY_TONE(s.severity)}2e`,
+                      background: withAlpha(SEVERITY_TONE(s.severity), '2e'),
                       borderRadius: 999,
                       padding: '3px 10px',
-                      border: `1px solid ${SEVERITY_TONE(s.severity)}45`,
+                      border: `1px solid ${withAlpha(SEVERITY_TONE(s.severity), '45')}`,
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >

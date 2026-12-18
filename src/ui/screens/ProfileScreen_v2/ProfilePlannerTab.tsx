@@ -113,6 +113,7 @@ import {
   tasksForDate,
   toggleCoachSubtask,
   updateCoachTask,
+  updateCoachTaskWithScope,
   writeCoachFilters,
   writeCoachPlannerChecked,
   type CoachFilterStore,
@@ -124,6 +125,7 @@ import {
   type CoachSmartListId,
   type CoachSortBy,
   type CoachTask,
+  type CoachTaskEditScope,
   type CoachTaskList,
   type CoachTaskPriority,
 } from '../../../engines/coach/coach-planner.engine';
@@ -501,7 +503,12 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   // Карточка задачи: черновик правки и строка новой подзадачи.
   const [detailId, setDetailId] = useState<string | null>(null);
   const [draft, setDraft] = useState<CoachTaskDraft | null>(null);
+  // Область правки повторяющейся задачи: одно вхождение или вся серия.
+  const [detailScope, setDetailScope] = useState<CoachTaskEditScope>('series');
   const [subtaskDraft, setSubtaskDraft] = useState('');
+  const detailDialogRef = useRef<HTMLDivElement | null>(null);
+  const detailCloseRef = useRef<HTMLButtonElement | null>(null);
+  const detailTriggerRef = useRef<HTMLElement | null>(null);
   // Атлет, к которому пришли из карточки тренера; удалённая карточка — не подставляем.
   const [athleteId, setAthleteId] = useState<string>(() => {
     const initial = normalizeAthleteIdProp(initialAthleteId);
@@ -614,7 +621,12 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   }, [confirmDeleteId]);
 
   // Esc и аппаратная «назад» (APK) закрывают верхний слой, а не экран.
+  // Карточка задачи — модальный диалог, поэтому она закрывается первой.
   const closeTopLayer = () => {
+    if (detailId) {
+      closeDetails();
+      return;
+    }
     if (confirmDeleteId) {
       setConfirmDeleteId(null);
       return;
@@ -622,12 +634,6 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     if (importPending) {
       setImportPending(null);
       return;
-    }
-    if (detailId) {
-      setDetailId(null);
-      setDraft(null);
-      setSubtaskDraft('');
-      setDetailError(null);
     }
   };
   useEffect(() => {
@@ -1052,6 +1058,68 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const canMoveUp = detailIndex > 0;
   const canMoveDown = detailIndex >= 0 && detailIndex < detailDayList.length - 1;
 
+  // Карточка задачи — доступный модальный диалог: фокус переезжает внутрь,
+  // Tab не выходит за пределы карточки, фон не скроллится, а при закрытии
+  // фокус возвращается на кнопку «Открыть задачу».
+  const detailOpen = Boolean(detailTask && draft);
+  useEffect(() => {
+    if (!detailOpen) return;
+    const prevOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
+    if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
+    const focusTarget = detailCloseRef.current ?? detailDialogRef.current;
+    try {
+      focusTarget?.focus?.();
+    } catch {
+      /* focus is best-effort */
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const root = detailDialogRef.current;
+      if (!root) return;
+      const focusables = Array.from(
+        root.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]'),
+      ).filter((el) => {
+        if (el.hasAttribute('disabled') || el.tabIndex < 0) return false;
+        if (el.getAttribute('aria-hidden') === 'true') return false;
+        return !(el instanceof HTMLInputElement && el.type === 'hidden');
+      });
+      if (focusables.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      // Фокус на самом контейнере диалога (tabIndex=-1, напр. после клика по
+      // подложке) считаем «вне списка»: Tab уйдёт на первый, Shift+Tab — на последний.
+      if (!active || active === root || !root.contains(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+      if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (typeof document !== 'undefined') document.body.style.overflow = prevOverflow;
+      const trigger = detailTriggerRef.current;
+      if (trigger && trigger.isConnected) {
+        try {
+          trigger.focus();
+        } catch {
+          /* focus is best-effort */
+        }
+      }
+    };
+  }, [detailOpen]);
+
   // Авто-события из других разделов. Только чтение: планёр их не отмечает и
   // не копирует в задачи. Диапазон — вся видимая сетка, чтобы точки в
   // календаре были честными и для соседних месяцев; в виде «Неделя» — ещё и
@@ -1376,20 +1444,22 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       direction === -1
         ? reorderCoachTasks(store, t.id, list[index - 1].id)
         : reorderCoachTasks(store, t.id, list[index + 2] ? list[index + 2].id : null);
-    if (!apply(next)) return;
+    if (!apply(next)) {
+      if (detailId === t.id) setDetailError(PLANNER_STORAGE_FAIL);
+      return;
+    }
     // Иначе при сортировке «по названию» нажатие выглядело бы как «ничего не произошло».
     setSortBy('manual');
   };
 
-  const openDetails = (t: CoachTask) => {
+  const openDetails = (t: CoachTask, trigger?: HTMLElement | null) => {
     setConfirmDeleteId(null);
     if (detailId === t.id) {
-      setDetailId(null);
-      setDraft(null);
-      setSubtaskDraft('');
-      setDetailError(null);
+      closeDetails();
       return;
     }
+    detailTriggerRef.current = trigger ?? null;
+    setDetailScope('series');
     setDetailId(t.id);
     setDraft(draftFromTask(t));
     setSubtaskDraft('');
@@ -1401,6 +1471,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     setDraft(null);
     setSubtaskDraft('');
     setDetailError(null);
+    setDetailScope('series');
   };
 
   /**
@@ -1422,11 +1493,17 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     const nextStore = skipCoachRepeat(updated, detailId);
     if (nextStore === updated) {
       // Сдвинуть нечего (например, повтор снят в черновике) — сохраняем правки.
-      if (!apply(updated)) return;
+      if (!apply(updated)) {
+        setDetailError(PLANNER_STORAGE_FAIL);
+        return;
+      }
       return;
     }
     const moved = nextStore.items.find((t) => t.id === detailId);
-    if (!apply(nextStore)) return;
+    if (!apply(nextStore)) {
+      setDetailError(PLANNER_STORAGE_FAIL);
+      return;
+    }
     closeDetails();
     // Задача не должна «исчезнуть»: показываем день, куда она уехала.
     if (moved) selectIso(moved.date);
@@ -1455,14 +1532,19 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       setDetailError('Название задачи пустое — напишите, что нужно сделать.');
       return;
     }
-    const next = updateCoachTask(store, detailId, patchFromDraft(draft));
+    // Повторяющаяся задача: выбранная область правки — одно вхождение или вся серия.
+    const scope: CoachTaskEditScope = coachTaskRepeat(detailTask) !== 'none' ? detailScope : 'occurrence';
+    const next = updateCoachTaskWithScope(store, detailId, patchFromDraft(draft), scope);
     if (next === store) {
       setDetailError('Проверьте дату — такая не существует.');
       return;
     }
     const movedToAnotherDay = draft.date !== detailTask.date;
     const saved = next.items.find((t) => t.id === detailId);
-    if (!apply(next)) return;
+    if (!apply(next)) {
+      setDetailError(PLANNER_STORAGE_FAIL);
+      return;
+    }
     setError(null);
     // Правка не должна «терять» задачу под фильтром, который её больше не показывает.
     if (saved) {
@@ -1493,7 +1575,10 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     if (!detailId) return;
     const clean = subtaskDraft.trim();
     if (!clean) return;
-    if (!apply(addCoachSubtask(store, detailId, clean))) return;
+    if (!apply(addCoachSubtask(store, detailId, clean))) {
+      setDetailError(PLANNER_STORAGE_FAIL);
+      return;
+    }
     setSubtaskDraft('');
   };
 
@@ -1514,7 +1599,10 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       setDetailError(`Не удалось дублировать: лимит ${COACH_PLANNER_MAX} задач.`);
       return;
     }
-    if (!apply(next)) return;
+    if (!apply(next)) {
+      setDetailError(PLANNER_STORAGE_FAIL);
+      return;
+    }
     setError(null);
     setDetailError(null);
     // Копию обычно переименовывают — открываем её вместо оригинала.
@@ -1522,6 +1610,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     setDetailId(copy.id);
     setDraft(draftFromTask(copy));
     setSubtaskDraft('');
+    setDetailScope('series');
     // В «Сделано» копия ещё не сделана — список её не покажет. Уходим в её день,
     // иначе после закрытия карточки она выглядела бы потерянной.
     if (smart === 'done') selectIso(copy.date);
@@ -1943,7 +2032,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
           )}
           <button
             type="button"
-            onClick={() => openDetails(t)}
+            onClick={(event) => openDetails(t, event.currentTarget)}
             aria-label="Открыть задачу"
             aria-expanded={isOpen}
             title="Открыть: заметка, теги, подзадачи"
@@ -3187,433 +3276,542 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
 
         {detailTask && draft && (
           <div
-            data-planner="detail"
-            data-task-id={detailTask.id}
+            data-planner="detail-backdrop"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) closeDetails();
+            }}
             style={{
-              marginTop: 12,
-              paddingTop: 12,
-              borderTop: '1px solid rgba(255,255,255,0.08)',
+              position: 'fixed',
+              inset: 0,
+              zIndex: 1200,
+              background: 'rgba(0,0,0,0.66)',
               display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
+              alignItems: 'flex-end',
+              justifyContent: 'center',
+              padding: '12px 12px calc(12px + env(safe-area-inset-bottom, 0px))',
+              overflowY: 'auto',
+              boxSizing: 'border-box',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>Задача · подробно</div>
-              <button
-                type="button"
-                onClick={closeDetails}
-                data-planner="detail-close"
-                style={{ ...btn('ghost'), minHeight: 44, padding: '2px 10px', fontSize: 11 }}
-              >
-                Закрыть
-              </button>
-            </div>
-            <input
-              value={draft.title}
-              onChange={(e) => setDraft((d) => (d ? { ...d, title: e.target.value } : d))}
-              placeholder="Название"
-              aria-label="Название задачи в карточке"
-              maxLength={COACH_TASK_TITLE_MAX}
-              data-planner="detail-title"
-              style={{ ...inputStyle, width: '100%' }}
-            />
             <div
+              ref={detailDialogRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Задача: ${draft.title.trim() || detailTask.title}`}
+              tabIndex={-1}
+              data-planner="detail"
+              data-task-id={detailTask.id}
               style={{
+                width: '100%',
+                maxWidth: 560,
+                maxHeight: 'calc(100vh - 24px)',
+                overflowY: 'auto',
+                margin: 'auto 0',
+                padding: 14,
+                borderRadius: 16,
+                border: '1px solid rgba(255,255,255,0.12)',
+                background: colors.bgSolid,
                 display: 'flex',
-                justifyContent: 'flex-end',
+                flexDirection: 'column',
                 gap: 8,
-                marginTop: -2,
-                fontSize: 10,
-                color: draft.title.trim().length >= COACH_TASK_TITLE_MAX ? colors.danger : colors.textSubtle,
-                fontVariantNumeric: 'tabular-nums',
+                boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
+                boxSizing: 'border-box',
+                outline: 'none',
               }}
-              data-planner="detail-title-count"
             >
-              {draft.title.trim().length}/{COACH_TASK_TITLE_MAX}
-            </div>
-            <textarea
-              value={draft.note}
-              onChange={(e) => setDraft((d) => (d ? { ...d, note: e.target.value } : d))}
-              placeholder="Заметка"
-              aria-label="Заметка задачи"
-              maxLength={COACH_TASK_NOTE_MAX}
-              data-planner="detail-note"
-              rows={3}
-              style={{ ...inputStyle, width: '100%', resize: 'vertical', fontFamily: 'inherit' }}
-            />
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>Задача · подробно</div>
+                <button
+                  ref={detailCloseRef}
+                  type="button"
+                  onClick={closeDetails}
+                  aria-label="Закрыть карточку задачи"
+                  data-planner="detail-close"
+                  style={{ ...btn('ghost'), minHeight: 44, padding: '2px 10px', fontSize: 11 }}
+                >
+                  Закрыть
+                </button>
+              </div>
               <input
-                type="date"
-                value={draft.date}
-                onChange={(e) => setDraft((d) => (d ? { ...d, date: e.target.value } : d))}
-                aria-label="Дата задачи в карточке"
-                data-planner="detail-date"
-                style={{ ...inputStyle, minWidth: 148 }}
+                value={draft.title}
+                onChange={(e) => setDraft((d) => (d ? { ...d, title: e.target.value } : d))}
+                placeholder="Название"
+                aria-label="Название задачи в карточке"
+                maxLength={COACH_TASK_TITLE_MAX}
+                data-planner="detail-title"
+                style={{ ...inputStyle, width: '100%' }}
               />
-              <input
-                type="time"
-                value={draft.time}
-                onChange={(e) => setDraft((d) => (d ? { ...d, time: e.target.value } : d))}
-                aria-label="Время задачи в карточке"
-                title="Время задачи"
-                data-planner="detail-time"
-                style={{ ...inputStyle, minWidth: 108 }}
-              />
-              <input
-                type="time"
-                value={draft.reminder}
-                onChange={(e) => setDraft((d) => (d ? { ...d, reminder: e.target.value } : d))}
-                aria-label="Время напоминания задачи"
-                title="Время напоминания: уведомление ставится при включённых уведомлениях и разрешении"
-                data-planner="detail-reminder"
-                style={{ ...inputStyle, minWidth: 108 }}
-              />
-              <PlannerSelect
-                value={draft.priority}
-                onChange={(value) => setDraft((d) => (d ? { ...d, priority: value as CoachTaskPriority } : d))}
-                ariaLabel="Приоритет задачи в карточке"
-                plannerHook="detail-priority"
-                options={COACH_PRIORITIES.map((p) => ({ value: p, label: COACH_PRIORITY_LABELS[p] }))}
-                style={{ flex: '0 0 auto' }}
-              />
-              <PlannerSelect
-                value={draft.list}
-                onChange={(value) => setDraft((d) => (d ? { ...d, list: value as CoachTaskList } : d))}
-                ariaLabel="Список задачи в карточке"
-                plannerHook="detail-list"
-                options={COACH_TASK_LISTS.map((l) => ({ value: l, label: COACH_TASK_LIST_LABELS[l] }))}
-                style={{ flex: '0 0 auto' }}
-              />
-              <PlannerSelect
-                value={draft.athleteId}
-                onChange={(value) => setDraft((d) => (d ? { ...d, athleteId: value } : d))}
-                ariaLabel="Атлет задачи в карточке"
-                plannerHook="detail-athlete"
-                // Удалённого атлета показываем, чтобы привязка не «врала» пустым полем, и её можно снять.
-                options={[
-                  { value: '', label: 'Без атлета' },
-                  ...(draft.athleteId && !athletes.some((a) => a.id === draft.athleteId)
-                    ? [{ value: draft.athleteId, label: nameOf(draft.athleteId) }]
-                    : []),
-                  ...athletes.map((a) => ({ value: a.id, label: a.name })),
-                ]}
-                style={{ flex: '0 1 auto', minWidth: 120 }}
-              />
-              <PlannerSelect
-                value={draft.repeat}
-                onChange={(value) => {
-                  setDraft((d) =>
-                    d
-                      ? {
-                          ...d,
-                          repeat: value as CoachRepeat,
-                          repeatDays:
-                            value === 'weekdays' && d.repeatDays.length === 0
-                              ? [coachWeekdayIndex(d.date)]
-                              : d.repeatDays,
-                        }
-                      : d,
-                  );
-                }}
-                ariaLabel="Повтор задачи в карточке"
-                plannerHook="detail-repeat"
-                options={COACH_REPEATS.map((r) => ({ value: r, label: COACH_REPEAT_LABELS[r] }))}
-                style={{ flex: '0 0 auto' }}
-              />
-            </div>
-            {draft.repeat === 'weekdays' && (
               <div
-                role="group"
-                aria-label="Дни недели повтора в карточке"
-                data-planner="detail-repeat-days"
-                style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}
-              >
-                {COACH_WEEKDAY_LABELS.map((label, day) => {
-                  const active = draft.repeatDays.includes(day);
-                  return (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={() =>
-                        setDraft((d) =>
-                          d
-                            ? {
-                                ...d,
-                                repeatDays: d.repeatDays.includes(day)
-                                  ? d.repeatDays.filter((x) => x !== day)
-                                  : [...d.repeatDays, day].sort((a, b) => a - b),
-                              }
-                            : d,
-                        )
-                      }
-                      aria-pressed={active}
-                      aria-label={`Повтор в карточке: ${label}`}
-                      data-planner="detail-repeat-day"
-                      data-day={day}
-                      data-active={active}
-                      style={{
-                        minHeight: 44,
-                        minWidth: 44,
-                        padding: '3px 6px',
-                        borderRadius: 8,
-                        cursor: 'pointer',
-                        fontSize: 10.5,
-                        fontWeight: 800,
-                        border: `1px solid ${active ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.14)'}`,
-                        background: active ? withAlpha(BLUE, '26') : 'rgba(255,255,255,0.04)',
-                        color: active ? '#fff' : colors.textMuted,
-                      }}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            {draft.repeat === 'custom' && (
-              <label
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  fontSize: 11.5,
-                  color: colors.textMuted,
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  gap: 8,
+                  marginTop: -2,
+                  fontSize: 10,
+                  color: draft.title.trim().length >= COACH_TASK_TITLE_MAX ? colors.danger : colors.textSubtle,
+                  fontVariantNumeric: 'tabular-nums',
                 }}
+                data-planner="detail-title-count"
               >
-                каждые
+                {draft.title.trim().length}/{COACH_TASK_TITLE_MAX}
+              </div>
+              <textarea
+                value={draft.note}
+                onChange={(e) => setDraft((d) => (d ? { ...d, note: e.target.value } : d))}
+                placeholder="Заметка"
+                aria-label="Заметка задачи"
+                maxLength={COACH_TASK_NOTE_MAX}
+                data-planner="detail-note"
+                rows={3}
+                style={{ ...inputStyle, width: '100%', resize: 'vertical', fontFamily: 'inherit' }}
+              />
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <input
-                  type="number"
-                  min={COACH_REPEAT_INTERVAL_MIN}
-                  max={COACH_REPEAT_INTERVAL_MAX}
-                  value={draft.repeatInterval}
-                  onChange={(e) =>
+                  type="date"
+                  value={draft.date}
+                  onChange={(e) => setDraft((d) => (d ? { ...d, date: e.target.value } : d))}
+                  aria-label="Дата задачи в карточке"
+                  data-planner="detail-date"
+                  style={{ ...inputStyle, minWidth: 148 }}
+                />
+                <input
+                  type="time"
+                  value={draft.time}
+                  onChange={(e) => setDraft((d) => (d ? { ...d, time: e.target.value } : d))}
+                  aria-label="Время задачи в карточке"
+                  title="Время задачи"
+                  data-planner="detail-time"
+                  style={{ ...inputStyle, minWidth: 108 }}
+                />
+                <input
+                  type="time"
+                  value={draft.reminder}
+                  onChange={(e) => setDraft((d) => (d ? { ...d, reminder: e.target.value } : d))}
+                  aria-label="Время напоминания задачи"
+                  title="Время напоминания: уведомление ставится при включённых уведомлениях и разрешении"
+                  data-planner="detail-reminder"
+                  style={{ ...inputStyle, minWidth: 108 }}
+                />
+                <PlannerSelect
+                  value={draft.priority}
+                  onChange={(value) => setDraft((d) => (d ? { ...d, priority: value as CoachTaskPriority } : d))}
+                  ariaLabel="Приоритет задачи в карточке"
+                  plannerHook="detail-priority"
+                  options={COACH_PRIORITIES.map((p) => ({ value: p, label: COACH_PRIORITY_LABELS[p] }))}
+                  style={{ flex: '0 0 auto' }}
+                />
+                <PlannerSelect
+                  value={draft.list}
+                  onChange={(value) => setDraft((d) => (d ? { ...d, list: value as CoachTaskList } : d))}
+                  ariaLabel="Список задачи в карточке"
+                  plannerHook="detail-list"
+                  options={COACH_TASK_LISTS.map((l) => ({ value: l, label: COACH_TASK_LIST_LABELS[l] }))}
+                  style={{ flex: '0 0 auto' }}
+                />
+                <PlannerSelect
+                  value={draft.athleteId}
+                  onChange={(value) => setDraft((d) => (d ? { ...d, athleteId: value } : d))}
+                  ariaLabel="Атлет задачи в карточке"
+                  plannerHook="detail-athlete"
+                  // Удалённого атлета показываем, чтобы привязка не «врала» пустым полем, и её можно снять.
+                  options={[
+                    { value: '', label: 'Без атлета' },
+                    ...(draft.athleteId && !athletes.some((a) => a.id === draft.athleteId)
+                      ? [{ value: draft.athleteId, label: nameOf(draft.athleteId) }]
+                      : []),
+                    ...athletes.map((a) => ({ value: a.id, label: a.name })),
+                  ]}
+                  style={{ flex: '0 1 auto', minWidth: 120 }}
+                />
+                <PlannerSelect
+                  value={draft.repeat}
+                  onChange={(value) => {
                     setDraft((d) =>
-                      d ? { ...d, repeatInterval: Number(e.target.value) || COACH_REPEAT_INTERVAL_DEFAULT } : d,
-                    )
-                  }
-                  aria-label="Интервал повтора в карточке"
-                  data-planner="detail-repeat-interval"
-                  style={{ ...inputStyle, width: 78, minHeight: 44 }}
-                />
-                дн.
-              </label>
-            )}
-            {coachTaskRepeat(detailTask) !== 'none' && !detailTask.done && (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <button
-                  type="button"
-                  onClick={skipOccurrence}
-                  data-planner="detail-skip"
-                  title="Сдвинуть серию на следующую дату, не отмечая задачу сделанной"
-                  style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11.5 }}
-                >
-                  → Следующее вхождение
-                </button>
-                <span style={{ fontSize: 10.5, color: colors.textSubtle }}>
-                  Не отмечает сделанной — просто сдвигает серию.
-                  {coachTaskSubtasks(detailTask).length > 0 ? ' Чеклист начнётся заново.' : ''}
-                </span>
-              </div>
-            )}
-            <input
-              value={draft.tagsText}
-              onChange={(e) => setDraft((d) => (d ? { ...d, tagsText: e.target.value } : d))}
-              placeholder="Теги: здоровье, зал"
-              aria-label="Теги задачи"
-              data-planner="detail-tags"
-              style={{ ...inputStyle, width: '100%' }}
-            />
-            <div style={{ fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.45 }}>
-              Теги — через запятую, до 10 штук. Второе поле времени — время напоминания: после сохранения планёр
-              пересобирает расписание уведомлений, если уведомления и напоминания задач включены в «Напоминаниях».
-            </div>
-
-            <div data-planner="subtasks">
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>
-                Подзадачи
-                {coachSubtaskProgress(detailTask).total > 0
-                  ? ` · ${coachSubtaskProgress(detailTask).done}/${coachSubtaskProgress(detailTask).total}`
-                  : ''}
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
-                {coachTaskSubtasks(detailTask).map((s) => (
-                  <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <button
-                      type="button"
-                      onClick={() => apply(toggleCoachSubtask(store, detailTask.id, s.id))}
-                      aria-pressed={s.done}
-                      aria-label={s.done ? 'Снять отметку подзадачи' : 'Отметить подзадачу'}
-                      data-planner="subtask-toggle"
-                      data-subtask-id={s.id}
-                      data-done={s.done}
-                      style={{
-                        flexShrink: 0,
-                        width: 44,
-                        height: 44,
-                        borderRadius: 10,
-                        cursor: 'pointer',
-                        border: `1px solid ${s.done ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.22)'}`,
-                        background: s.done ? withAlpha(BLUE, '33') : 'transparent',
-                        color: BLUE,
-                        fontSize: 12,
-                        fontWeight: 900,
-                      }}
-                    >
-                      {s.done ? '✓' : ''}
-                    </button>
-                    <span
-                      style={{
-                        flex: 1,
-                        minWidth: 0,
-                        fontSize: 12,
-                        color: s.done ? colors.textMuted : '#fff',
-                        textDecoration: s.done ? 'line-through' : undefined,
-                        wordBreak: 'break-word',
-                      }}
-                    >
-                      {s.title}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => apply(removeCoachSubtask(store, detailTask.id, s.id))}
-                      aria-label="Удалить подзадачу"
-                      data-planner="subtask-remove"
-                      data-subtask-id={s.id}
-                      style={{
-                        flexShrink: 0,
-                        minHeight: 44,
-                        padding: '4px 10px',
-                        borderRadius: 8,
-                        cursor: 'pointer',
-                        fontSize: 10.5,
-                        fontWeight: 800,
-                        border: '1px solid rgba(255,255,255,0.12)',
-                        background: 'transparent',
-                        color: colors.textMuted,
-                      }}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                ))}
-                {coachTaskSubtasks(detailTask).length === 0 && (
-                  <div style={{ fontSize: 11.5, color: colors.textMuted }}>Пока нет подзадач.</div>
-                )}
-              </div>
-              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-                <input
-                  value={subtaskDraft}
-                  onChange={(e) => setSubtaskDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') addSubtask();
+                      d
+                        ? {
+                            ...d,
+                            repeat: value as CoachRepeat,
+                            repeatDays:
+                              value === 'weekdays' && d.repeatDays.length === 0
+                                ? [coachWeekdayIndex(d.date)]
+                                : d.repeatDays,
+                          }
+                        : d,
+                    );
                   }}
-                  placeholder="Новая подзадача"
-                  aria-label="Новая подзадача"
-                  maxLength={COACH_SUBTASK_TITLE_MAX}
-                  disabled={coachTaskSubtasks(detailTask).length >= COACH_SUBTASKS_MAX}
-                  data-planner="subtask-input"
-                  style={{ ...inputStyle, flex: 1, minHeight: 44 }}
+                  ariaLabel="Повтор задачи в карточке"
+                  plannerHook="detail-repeat"
+                  options={COACH_REPEATS.map((r) => ({ value: r, label: COACH_REPEAT_LABELS[r] }))}
+                  style={{ flex: '0 0 auto' }}
                 />
+              </div>
+              {draft.repeat === 'weekdays' && (
+                <div
+                  role="group"
+                  aria-label="Дни недели повтора в карточке"
+                  data-planner="detail-repeat-days"
+                  style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}
+                >
+                  {COACH_WEEKDAY_LABELS.map((label, day) => {
+                    const active = draft.repeatDays.includes(day);
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() =>
+                          setDraft((d) =>
+                            d
+                              ? {
+                                  ...d,
+                                  repeatDays: d.repeatDays.includes(day)
+                                    ? d.repeatDays.filter((x) => x !== day)
+                                    : [...d.repeatDays, day].sort((a, b) => a - b),
+                                }
+                              : d,
+                          )
+                        }
+                        aria-pressed={active}
+                        aria-label={`Повтор в карточке: ${label}`}
+                        data-planner="detail-repeat-day"
+                        data-day={day}
+                        data-active={active}
+                        style={{
+                          minHeight: 44,
+                          minWidth: 44,
+                          padding: '3px 6px',
+                          borderRadius: 8,
+                          cursor: 'pointer',
+                          fontSize: 10.5,
+                          fontWeight: 800,
+                          border: `1px solid ${active ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.14)'}`,
+                          background: active ? withAlpha(BLUE, '26') : 'rgba(255,255,255,0.04)',
+                          color: active ? '#fff' : colors.textMuted,
+                        }}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {draft.repeat === 'custom' && (
+                <label
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: 11.5,
+                    color: colors.textMuted,
+                  }}
+                >
+                  каждые
+                  <input
+                    type="number"
+                    min={COACH_REPEAT_INTERVAL_MIN}
+                    max={COACH_REPEAT_INTERVAL_MAX}
+                    value={draft.repeatInterval}
+                    onChange={(e) =>
+                      setDraft((d) =>
+                        d ? { ...d, repeatInterval: Number(e.target.value) || COACH_REPEAT_INTERVAL_DEFAULT } : d,
+                      )
+                    }
+                    aria-label="Интервал повтора в карточке"
+                    data-planner="detail-repeat-interval"
+                    style={{ ...inputStyle, width: 78, minHeight: 44 }}
+                  />
+                  дн.
+                </label>
+              )}
+              {coachTaskRepeat(detailTask) !== 'none' && (
+                <div data-planner="detail-scope">
+                  <div style={{ fontSize: 11, fontWeight: 800, color: colors.textMuted, marginBottom: 4 }}>
+                    Что изменить
+                  </div>
+                  <div
+                    role="radiogroup"
+                    aria-label="Область правки повторяющейся задачи"
+                    onKeyDown={(e) => {
+                      const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
+                      if (!keys.includes(e.key)) return;
+                      e.preventDefault();
+                      const opts: CoachTaskEditScope[] = ['occurrence', 'series'];
+                      const curIdx = Math.max(0, opts.indexOf(detailScope));
+                      const nextIdx =
+                        e.key === 'ArrowRight' || e.key === 'ArrowDown'
+                          ? (curIdx + 1) % opts.length
+                          : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+                            ? (curIdx - 1 + opts.length) % opts.length
+                            : e.key === 'Home'
+                              ? 0
+                              : opts.length - 1;
+                      const nextScope = opts[nextIdx];
+                      setDetailScope(nextScope);
+                      e.currentTarget
+                        .querySelector<HTMLButtonElement>(`[role="radio"][data-scope="${nextScope}"]`)
+                        ?.focus();
+                    }}
+                    style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+                  >
+                    {(
+                      [
+                        ['occurrence', 'Только это вхождение'],
+                        ['series', 'Вся серия'],
+                      ] as const
+                    ).map(([value, label]) => {
+                      const active = detailScope === value;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          aria-label={label}
+                          tabIndex={active ? 0 : -1}
+                          data-planner="detail-scope-option"
+                          data-scope={value}
+                          data-active={active}
+                          onClick={() => setDetailScope(value)}
+                          style={{
+                            minHeight: 44,
+                            padding: '6px 12px',
+                            borderRadius: 12,
+                            cursor: 'pointer',
+                            fontSize: 12,
+                            fontWeight: 800,
+                            fontFamily: 'inherit',
+                            border: `1px solid ${active ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.14)'}`,
+                            background: active ? withAlpha(BLUE, '26') : 'rgba(255,255,255,0.04)',
+                            color: active ? '#fff' : colors.textMuted,
+                          }}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 4, lineHeight: 1.45 }}>
+                    {detailScope === 'occurrence'
+                      ? 'Изменится только эта задача; повтор у неё снимется, остальные вхождения серии останутся как были.'
+                      : 'Изменения применятся ко всем связанным вхождениям серии; дата, галочка и порядок остаются у каждого свои.'}
+                  </div>
+                </div>
+              )}
+              {coachTaskRepeat(detailTask) !== 'none' && !detailTask.done && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    onClick={skipOccurrence}
+                    data-planner="detail-skip"
+                    title="Сдвинуть серию на следующую дату, не отмечая задачу сделанной"
+                    style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11.5 }}
+                  >
+                    → Следующее вхождение
+                  </button>
+                  <span style={{ fontSize: 10.5, color: colors.textSubtle }}>
+                    Не отмечает сделанной — просто сдвигает серию.
+                    {coachTaskSubtasks(detailTask).length > 0 ? ' Чеклист начнётся заново.' : ''}
+                  </span>
+                </div>
+              )}
+              <input
+                value={draft.tagsText}
+                onChange={(e) => setDraft((d) => (d ? { ...d, tagsText: e.target.value } : d))}
+                placeholder="Теги: здоровье, зал"
+                aria-label="Теги задачи"
+                data-planner="detail-tags"
+                style={{ ...inputStyle, width: '100%' }}
+              />
+              <div style={{ fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.45 }}>
+                Теги — через запятую, до 10 штук. Второе поле времени — время напоминания: после сохранения планёр
+                пересобирает расписание уведомлений, если уведомления и напоминания задач включены в «Напоминаниях».
+              </div>
+
+              <div data-planner="subtasks">
+                <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>
+                  Подзадачи
+                  {coachSubtaskProgress(detailTask).total > 0
+                    ? ` · ${coachSubtaskProgress(detailTask).done}/${coachSubtaskProgress(detailTask).total}`
+                    : ''}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
+                  {coachTaskSubtasks(detailTask).map((s) => (
+                    <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <button
+                        type="button"
+                        onClick={() => apply(toggleCoachSubtask(store, detailTask.id, s.id))}
+                        aria-pressed={s.done}
+                        aria-label={s.done ? 'Снять отметку подзадачи' : 'Отметить подзадачу'}
+                        data-planner="subtask-toggle"
+                        data-subtask-id={s.id}
+                        data-done={s.done}
+                        style={{
+                          flexShrink: 0,
+                          width: 44,
+                          height: 44,
+                          borderRadius: 10,
+                          cursor: 'pointer',
+                          border: `1px solid ${s.done ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.22)'}`,
+                          background: s.done ? withAlpha(BLUE, '33') : 'transparent',
+                          color: BLUE,
+                          fontSize: 12,
+                          fontWeight: 900,
+                        }}
+                      >
+                        {s.done ? '✓' : ''}
+                      </button>
+                      <span
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          fontSize: 12,
+                          color: s.done ? colors.textMuted : '#fff',
+                          textDecoration: s.done ? 'line-through' : undefined,
+                          wordBreak: 'break-word',
+                        }}
+                      >
+                        {s.title}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => apply(removeCoachSubtask(store, detailTask.id, s.id))}
+                        aria-label="Удалить подзадачу"
+                        data-planner="subtask-remove"
+                        data-subtask-id={s.id}
+                        style={{
+                          flexShrink: 0,
+                          minHeight: 44,
+                          padding: '4px 10px',
+                          borderRadius: 8,
+                          cursor: 'pointer',
+                          fontSize: 10.5,
+                          fontWeight: 800,
+                          border: '1px solid rgba(255,255,255,0.12)',
+                          background: 'transparent',
+                          color: colors.textMuted,
+                        }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                  {coachTaskSubtasks(detailTask).length === 0 && (
+                    <div style={{ fontSize: 11.5, color: colors.textMuted }}>Пока нет подзадач.</div>
+                  )}
+                </div>
+                <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                  <input
+                    value={subtaskDraft}
+                    onChange={(e) => setSubtaskDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') addSubtask();
+                    }}
+                    placeholder="Новая подзадача"
+                    aria-label="Новая подзадача"
+                    maxLength={COACH_SUBTASK_TITLE_MAX}
+                    disabled={coachTaskSubtasks(detailTask).length >= COACH_SUBTASKS_MAX}
+                    data-planner="subtask-input"
+                    style={{ ...inputStyle, flex: 1, minHeight: 44 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={addSubtask}
+                    aria-label="Добавить подзадачу"
+                    disabled={coachTaskSubtasks(detailTask).length >= COACH_SUBTASKS_MAX}
+                    data-planner="subtask-add"
+                    style={{ ...btn('ghost'), minHeight: 44, padding: '4px 12px', fontSize: 12 }}
+                  >
+                    +
+                  </button>
+                </div>
+                <div data-planner="subtask-limit" style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 4 }}>
+                  {coachTaskSubtasks(detailTask).length >= COACH_SUBTASKS_MAX
+                    ? `Достигнут лимит — ${COACH_SUBTASKS_MAX} подзадач.`
+                    : `До ${COACH_SUBTASKS_MAX} подзадач. Enter — добавить.`}
+                </div>
+              </div>
+
+              <div
+                style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
+                data-planner="detail-order"
+              >
+                <span style={{ fontSize: 11, color: colors.textSubtle }}>Порядок в дне:</span>
                 <button
                   type="button"
-                  onClick={addSubtask}
-                  aria-label="Добавить подзадачу"
-                  disabled={coachTaskSubtasks(detailTask).length >= COACH_SUBTASKS_MAX}
-                  data-planner="subtask-add"
-                  style={{ ...btn('ghost'), minHeight: 44, padding: '4px 12px', fontSize: 12 }}
+                  onClick={() => moveInDay(detailTask, -1)}
+                  disabled={!canMoveUp}
+                  aria-disabled={!canMoveUp}
+                  data-planner="detail-move-up"
+                  style={{
+                    ...btn('ghost'),
+                    minHeight: 44,
+                    padding: '3px 10px',
+                    fontSize: 11,
+                    opacity: canMoveUp ? 1 : 0.45,
+                    cursor: canMoveUp ? 'pointer' : 'not-allowed',
+                  }}
                 >
-                  +
+                  ↑ Выше
+                </button>
+                <button
+                  type="button"
+                  onClick={() => moveInDay(detailTask, 1)}
+                  disabled={!canMoveDown}
+                  aria-disabled={!canMoveDown}
+                  data-planner="detail-move-down"
+                  style={{
+                    ...btn('ghost'),
+                    minHeight: 44,
+                    padding: '3px 10px',
+                    fontSize: 11,
+                    opacity: canMoveDown ? 1 : 0.45,
+                    cursor: canMoveDown ? 'pointer' : 'not-allowed',
+                  }}
+                >
+                  ↓ Ниже
                 </button>
               </div>
-              <div data-planner="subtask-limit" style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 4 }}>
-                {coachTaskSubtasks(detailTask).length >= COACH_SUBTASKS_MAX
-                  ? `Достигнут лимит — ${COACH_SUBTASKS_MAX} подзадач.`
-                  : `До ${COACH_SUBTASKS_MAX} подзадач. Enter — добавить.`}
+
+              {detailError && (
+                <div role="alert" data-planner="detail-error" style={{ fontSize: 12, color: colors.danger }}>
+                  {detailError}
+                </div>
+              )}
+
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" onClick={saveDetails} data-planner="detail-save" style={btn('primary')}>
+                  Сохранить
+                </button>
+                <button
+                  type="button"
+                  onClick={closeDetails}
+                  data-planner="detail-cancel"
+                  style={{ ...btn('ghost'), minHeight: 44 }}
+                >
+                  Отмена
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    apply(setCoachTaskPinned(store, detailTask.id, detailTask.pinned !== true));
+                    setDraft((d) => (d ? { ...d } : d));
+                  }}
+                  data-planner="detail-pin"
+                  data-pinned={detailTask.pinned === true}
+                  aria-pressed={detailTask.pinned === true}
+                  style={{ ...btn('ghost'), minHeight: 44 }}
+                >
+                  {detailTask.pinned === true ? 'Открепить' : 'Закрепить'}
+                </button>
+                <button
+                  type="button"
+                  onClick={duplicateDetails}
+                  title="Сохранит правки карточки и создаст копию задачи"
+                  data-planner="detail-duplicate"
+                  style={{ ...btn('ghost'), minHeight: 44 }}
+                >
+                  Дублировать
+                </button>
               </div>
-            </div>
-
-            <div
-              style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
-              data-planner="detail-order"
-            >
-              <span style={{ fontSize: 11, color: colors.textSubtle }}>Порядок в дне:</span>
-              <button
-                type="button"
-                onClick={() => moveInDay(detailTask, -1)}
-                disabled={!canMoveUp}
-                aria-disabled={!canMoveUp}
-                data-planner="detail-move-up"
-                style={{
-                  ...btn('ghost'),
-                  minHeight: 44,
-                  padding: '3px 10px',
-                  fontSize: 11,
-                  opacity: canMoveUp ? 1 : 0.45,
-                  cursor: canMoveUp ? 'pointer' : 'not-allowed',
-                }}
-              >
-                ↑ Выше
-              </button>
-              <button
-                type="button"
-                onClick={() => moveInDay(detailTask, 1)}
-                disabled={!canMoveDown}
-                aria-disabled={!canMoveDown}
-                data-planner="detail-move-down"
-                style={{
-                  ...btn('ghost'),
-                  minHeight: 44,
-                  padding: '3px 10px',
-                  fontSize: 11,
-                  opacity: canMoveDown ? 1 : 0.45,
-                  cursor: canMoveDown ? 'pointer' : 'not-allowed',
-                }}
-              >
-                ↓ Ниже
-              </button>
-            </div>
-
-            {detailError && (
-              <div role="alert" data-planner="detail-error" style={{ fontSize: 12, color: colors.danger }}>
-                {detailError}
-              </div>
-            )}
-
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" onClick={saveDetails} data-planner="detail-save" style={btn('primary')}>
-                Сохранить
-              </button>
-              <button
-                type="button"
-                onClick={closeDetails}
-                data-planner="detail-cancel"
-                style={{ ...btn('ghost'), minHeight: 44 }}
-              >
-                Отмена
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  apply(setCoachTaskPinned(store, detailTask.id, detailTask.pinned !== true));
-                  setDraft((d) => (d ? { ...d } : d));
-                }}
-                data-planner="detail-pin"
-                data-pinned={detailTask.pinned === true}
-                aria-pressed={detailTask.pinned === true}
-                style={{ ...btn('ghost'), minHeight: 44 }}
-              >
-                {detailTask.pinned === true ? 'Открепить' : 'Закрепить'}
-              </button>
-              <button
-                type="button"
-                onClick={duplicateDetails}
-                title="Сохранит правки карточки и создаст копию задачи"
-                data-planner="detail-duplicate"
-                style={{ ...btn('ghost'), minHeight: 44 }}
-              >
-                Дублировать
-              </button>
             </div>
           </div>
         )}

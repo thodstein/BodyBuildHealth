@@ -34,8 +34,7 @@ export const c = {
   glassBorder: 'rgba(255,255,255,0.12)',
   glassHighlight: 'rgba(255,255,255,0.08)',
   // Gradients
-  gradGreen:
-    'linear-gradient(135deg, var(--profile-accent, #34d399) 0%, rgba(var(--profile-accent-rgb, 52, 211, 153), 0.8) 100%)',
+  gradGreen: `linear-gradient(135deg, ${colors.primary} 0%, ${withAlpha(colors.primary, 'cc')} 100%)`,
   gradBlue: 'linear-gradient(135deg, #0a84ff 0%, #0071e3 100%)',
   gradPurple: 'linear-gradient(135deg, #bf5af2 0%, #a855f7 100%)',
   gradOrange: 'linear-gradient(135deg, #ff9f0a 0%, #f97316 100%)',
@@ -43,7 +42,7 @@ export const c = {
   gradTeal: 'linear-gradient(135deg, #64d2ff 0%, #06b6d4 100%)',
   gradPink: 'linear-gradient(135deg, #ff375f 0%, #f43f5e 100%)',
   gradSunset: 'linear-gradient(135deg, #ff9f0a 0%, #f97316 50%, #ef4444 100%)',
-  gradOcean: 'linear-gradient(135deg, #0a84ff 0%, #06b6d4 50%, var(--profile-accent, #34d399) 100%)',
+  gradOcean: `linear-gradient(135deg, #0a84ff 0%, #06b6d4 50%, ${colors.primary} 100%)`,
   gradCosmic: 'linear-gradient(135deg, #bf5af2 0%, #a855f7 50%, #0a84ff 100%)',
 } as const;
 
@@ -207,12 +206,12 @@ export const btnPrimary: React.CSSProperties = {
   borderRadius: 14,
   cursor: 'pointer',
   background: c.gradGreen,
-  border: '1px solid rgba(var(--profile-accent-rgb, 52, 211, 153), 0.45)',
+  border: `1px solid ${withAlpha(colors.primary, '73')}`,
   color: '#fff',
   fontSize: 13.5,
   fontWeight: 700,
   fontFamily: FONT,
-  boxShadow: '0 6px 20px rgba(var(--profile-accent-rgb, 52, 211, 153), 0.32), inset 0 1px 0 rgba(255,255,255,0.18)',
+  boxShadow: `0 6px 20px ${withAlpha(colors.primary, '52')}, inset 0 1px 0 rgba(255,255,255,0.18)`,
   transition: 'filter 0.15s, transform 0.1s, box-shadow 0.15s',
   display: 'inline-flex',
   alignItems: 'center',

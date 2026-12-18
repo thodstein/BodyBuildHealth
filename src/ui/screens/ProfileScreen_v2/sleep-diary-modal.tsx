@@ -305,7 +305,7 @@ export const AddSleepModal: React.FC<{
               max={10}
               dense
               labels={(v) => String(v)}
-              toneFn={(v) => (v <= 3 ? '#22c55e' : v <= 6 ? '#f59e0b' : v <= 8 ? '#f97316' : '#ef4444')}
+              toneFn={(v) => (v <= 3 ? colors.primary : v <= 6 ? '#f59e0b' : v <= 8 ? '#f97316' : '#ef4444')}
             />
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 5 }}>
               <span style={{ fontSize: 10.5, color: colors.textSubtle }}>1 — спокойный день</span>
@@ -349,7 +349,7 @@ export const AddSleepModal: React.FC<{
           min={1}
           max={5}
           labels={(v) => `${SLEEP_QUALITY_EMOJI[v - 1]}`}
-          toneFn={(v) => (v >= 4 ? '#22c55e' : v === 3 ? '#f59e0b' : v === 2 ? '#f97316' : '#ef4444')}
+          toneFn={(v) => (v >= 4 ? colors.primary : v === 3 ? '#f59e0b' : v === 2 ? '#f97316' : '#ef4444')}
         />
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 5 }}>
           <span style={{ fontSize: 10.5, color: colors.textSubtle }}>1 — не выспался</span>

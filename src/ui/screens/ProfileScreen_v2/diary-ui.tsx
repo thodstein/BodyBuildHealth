@@ -16,11 +16,26 @@ export const DIARY_COLORS: Record<
 > = {
   sleep: { primary: '#a78bfa', background: '#a78bfa28', border: '#a78bfa55', icon: 'moon' },
   bp: { primary: '#ef4444', background: '#ef444428', border: '#ef444455', icon: 'heart' },
-  weight: { primary: '#22c55e', background: '#22c55e28', border: '#22c55e55', icon: 'kettlebell' },
+  weight: {
+    primary: colors.primary,
+    background: withAlpha(colors.primary, '28'),
+    border: withAlpha(colors.primary, '55'),
+    icon: 'kettlebell',
+  },
   injection: { primary: '#f59e0b', background: '#f59e0b28', border: '#f59e0b55', icon: 'syringe' },
   health: { primary: '#ec4899', background: '#ec489928', border: '#ec489955', icon: 'cross' },
-  cardio: { primary: '#4ade80', background: '#4ade8028', border: '#4ade8055', icon: 'activity' },
-  measurements: { primary: '#22c55e', background: '#22c55e28', border: '#22c55e55', icon: 'ruler' },
+  cardio: {
+    primary: colors.primary,
+    background: withAlpha(colors.primary, '28'),
+    border: withAlpha(colors.primary, '55'),
+    icon: 'activity',
+  },
+  measurements: {
+    primary: colors.primary,
+    background: withAlpha(colors.primary, '28'),
+    border: withAlpha(colors.primary, '55'),
+    icon: 'ruler',
+  },
   symptoms: { primary: '#ec4899', background: '#ec489928', border: '#ec489955', icon: 'eye' },
   pain: { primary: '#f59e0b', background: '#f59e0b28', border: '#f59e0b55', icon: 'zap' },
   neuro: { primary: '#a78bfa', background: '#a78bfa28', border: '#a78bfa55', icon: 'cpu' },
@@ -34,11 +49,11 @@ export const DIARY_META: Record<
 > = {
   sleep: { title: 'Сон', unit: 'ч', icon: 'moon', color: '#a78bfa', storageKey: 'he_sleep_diary' },
   bp: { title: 'Давление', unit: 'мм рт.ст.', icon: 'heart', color: '#ef4444', storageKey: 'he_bp_diary' },
-  weight: { title: 'Вес и замеры', unit: 'кг / см', icon: 'kettlebell', color: '#22c55e' },
+  weight: { title: 'Вес и замеры', unit: 'кг / см', icon: 'kettlebell', color: colors.primary },
   injection: { title: 'Инъекции', unit: '', icon: 'syringe', color: '#f59e0b', storageKey: 'he_injection_diary' },
   health: { title: 'Здоровье', unit: '', icon: 'cross', color: '#ec4899', storageKey: 'he_health_diary' },
-  cardio: { title: 'Кардио', unit: 'мин', icon: 'activity', color: '#4ade80', storageKey: 'he_cardio_sessions' },
-  measurements: { title: 'Замеры', unit: 'см', icon: 'ruler', color: '#22c55e' },
+  cardio: { title: 'Кардио', unit: 'мин', icon: 'activity', color: colors.primary, storageKey: 'he_cardio_sessions' },
+  measurements: { title: 'Замеры', unit: 'см', icon: 'ruler', color: colors.primary },
   symptoms: { title: 'Симптомы', unit: '', icon: 'eye', color: '#ec4899', storageKey: 'he_symptoms_diary' },
   pain: { title: 'Боль', unit: '', icon: 'zap', color: '#f59e0b', storageKey: 'he_pain_diary' },
   neuro: { title: 'Нейро', unit: '', icon: 'cpu', color: '#a78bfa', storageKey: 'he_neuro_diary' },
@@ -132,9 +147,9 @@ export const progressBar = (status: 'met' | 'exceeded' | 'below' | undefined, co
     transition: 'height 0.3s',
     background:
       status === 'met'
-        ? `linear-gradient(180deg, #22c55e, #16a34a)`
+        ? `linear-gradient(180deg, ${colors.primary}, ${withAlpha(colors.primary, 'cc')})`
         : status === 'exceeded'
-          ? `linear-gradient(180deg, #4ade80, #22c55e)`
+          ? `linear-gradient(180deg, ${withAlpha(colors.primary, 'cc')}, ${colors.primary})`
           : status === 'below'
             ? `linear-gradient(180deg, #f59e0b, #d97706)`
             : `linear-gradient(180deg, ${color}, ${withAlpha(color, 'dd')})`,
@@ -346,7 +361,7 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
         ...cardStyles.base,
         ...cardStyles.normal(meta.color),
         borderLeftColor: meta.color,
-        borderColor: `${meta.color}44`,
+        borderColor: withAlpha(meta.color, '44'),
         padding: 0,
         gap: 0,
         cursor: 'default',
@@ -383,9 +398,9 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            background: `radial-gradient(120% 120% at 30% 20%, ${meta.color}22, ${meta.color}10 55%, transparent 75%)`,
-            border: `1px solid ${meta.color}2a`,
-            boxShadow: `0 8px 24px ${meta.color}18, inset 0 1px 0 rgba(255,255,255,0.06)`,
+            background: `radial-gradient(120% 120% at 30% 20%, ${withAlpha(meta.color, '22')}, ${withAlpha(meta.color, '10')} 55%, transparent 75%)`,
+            border: `1px solid ${withAlpha(meta.color, '2a')}`,
+            boxShadow: `0 8px 24px ${withAlpha(meta.color, '18')}, inset 0 1px 0 rgba(255,255,255,0.06)`,
             fontSize: 32,
             lineHeight: 1,
           }}
@@ -427,9 +442,9 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
             borderRadius: 10,
             fontSize: 13,
             fontWeight: 700,
-            background: `${meta.color}26`,
+            background: withAlpha(meta.color, '26'),
             color: meta.color,
-            border: `1px solid ${meta.color}55`,
+            border: `1px solid ${withAlpha(meta.color, '55')}`,
             cursor: 'pointer',
             transition: 'all 0.15s',
           }}
@@ -468,10 +483,12 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
         ...cardStyles.base,
         ...(stale ? cardStyles.stale(staleColor) : cardStyles.normal(meta.color)),
         borderLeftColor: stale ? staleColor : meta.color,
-        borderColor: stale ? `${staleColor}77` : `${meta.color}44`,
-        background: stale ? `linear-gradient(135deg, ${staleColor}14, transparent)` : 'rgba(28,28,32,0.85)',
+        borderColor: stale ? withAlpha(staleColor, '77') : withAlpha(meta.color, '44'),
+        background: stale
+          ? `linear-gradient(135deg, ${withAlpha(staleColor, '14')}, transparent)`
+          : 'rgba(28,28,32,0.85)',
         boxShadow: stale
-          ? `0 4px 14px ${staleColor}22, 0 2px 8px rgba(0,0,0,0.3)`
+          ? `0 4px 14px ${withAlpha(staleColor, '22')}, 0 2px 8px rgba(0,0,0,0.3)`
           : '0 4px 14px rgba(0,0,0,0.35), 0 1px 3px rgba(0,0,0,0.25)',
         padding: 0,
         gap: 0,
@@ -518,9 +535,9 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
                     fontWeight: 800,
                     padding: '3px 9px',
                     borderRadius: 999,
-                    background: `${staleColor}22`,
+                    background: withAlpha(staleColor, '22'),
                     color: '#fff',
-                    border: `1px solid ${staleColor}55`,
+                    border: `1px solid ${withAlpha(staleColor, '55')}`,
                     letterSpacing: '0.2px',
                   }}
                 >
@@ -549,8 +566,8 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: `${meta.color}14`,
-              border: `1px solid ${meta.color}30`,
+              background: withAlpha(meta.color, '14'),
+              border: `1px solid ${withAlpha(meta.color, '30')}`,
               color: '#fff',
             }}
           >
@@ -620,10 +637,10 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
             borderRadius: 12,
             fontSize: 12.5,
             fontWeight: 800,
-            background: `linear-gradient(135deg, ${meta.color}30, ${meta.color}12)`,
+            background: `linear-gradient(135deg, ${withAlpha(meta.color, '30')}, ${withAlpha(meta.color, '12')})`,
             color: '#fff',
-            border: `1px solid ${meta.color}55`,
-            boxShadow: `0 4px 14px ${meta.color}22, inset 0 1px 0 rgba(255,255,255,0.1)`,
+            border: `1px solid ${withAlpha(meta.color, '55')}`,
+            boxShadow: `0 4px 14px ${withAlpha(meta.color, '22')}, inset 0 1px 0 rgba(255,255,255,0.1)`,
             cursor: 'pointer',
           }}
         >

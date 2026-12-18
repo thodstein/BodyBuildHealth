@@ -3,7 +3,7 @@
  * Аналог AddSleepModal / AddBPModal для встроенного добавления в Профиле.
  */
 import React, { useMemo, useState } from 'react';
-import { colors } from './ui';
+import { colors, withAlpha } from './ui';
 import { NativeIcon } from '../../native/NativeIcons';
 import { todayIso } from './diary-helpers';
 import { loadCardioLog } from '../../../engines/lms/cardio-diary.engine';
@@ -30,7 +30,7 @@ import {
 } from '../../../engines/lms/cardio-diary.engine';
 
 const CARDIO_TYPES = [
-  { id: 'zone2', label: 'Zone 2', color: '#4ade80' },
+  { id: 'zone2', label: 'Zone 2', color: colors.primary },
   { id: 'miss', label: 'MISS', color: '#60a5fa' },
   { id: 'hiit', label: 'HIIT', color: '#a78bfa' },
   { id: 'recovery', label: 'Recovery', color: '#94a3b8' },
@@ -151,7 +151,7 @@ export const AddCardioModal: React.FC<AddCardioModalProps> = ({ open, onClose, o
       onClose={onClose}
       title="Кардио-сессия"
       icon={<NativeIcon name="activity" size={28} />}
-      color="#4ade80"
+      color={colors.primary}
       subtitle={existing ? `Запись за ${existing.date} будет заменена` : 'Тип, минуты, ЧСС, RPE, км'}
       width={420}
       onSubmit={handleSave}
@@ -200,7 +200,7 @@ export const AddCardioModal: React.FC<AddCardioModalProps> = ({ open, onClose, o
                     fontWeight: 700,
                     cursor: 'pointer',
                     color: active ? '#fff' : colors.textMuted,
-                    background: active ? `${t.color}26` : 'rgba(255,255,255,0.05)',
+                    background: active ? withAlpha(t.color, '26') : 'rgba(255,255,255,0.05)',
                     border: `1px solid ${active ? t.color : 'rgba(255,255,255,0.14)'}`,
                   }}
                 >
@@ -234,8 +234,9 @@ export const AddCardioModal: React.FC<AddCardioModalProps> = ({ open, onClose, o
               fontWeight: 600,
               color: '#fff',
               cursor: 'pointer',
-              background: sanitizeCardioSport(draft.sport) === s ? 'rgba(74,222,128,0.16)' : 'rgba(255,255,255,0.05)',
-              border: `1px solid ${sanitizeCardioSport(draft.sport) === s ? 'rgba(74,222,128,0.45)' : 'rgba(255,255,255,0.14)'}`,
+              background:
+                sanitizeCardioSport(draft.sport) === s ? withAlpha(colors.primary, '29') : 'rgba(255,255,255,0.05)',
+              border: `1px solid ${sanitizeCardioSport(draft.sport) === s ? withAlpha(colors.primary, '73') : 'rgba(255,255,255,0.14)'}`,
             }}
           >
             {sanitizeCardioSport(draft.sport) === s ? '✓ ' : ''}

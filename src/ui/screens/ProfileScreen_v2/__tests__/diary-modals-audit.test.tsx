@@ -19,7 +19,9 @@ import {
   useDiaryDraft,
   DiaryModalShell,
   TextField,
+  TodayChip,
 } from '../diary-modals';
+import { colors, withAlpha } from '../ui';
 import { AddSleepModal } from '../sleep-diary-modal';
 import { AddBodyMeasurementsModal } from '../body-measurements-modal';
 import { AddInjectionModal } from '../injection-diary-modal';
@@ -28,8 +30,8 @@ import { todayIso } from '../diary-helpers';
 
 describe('bpCategory — классификация АД', () => {
   it('норма (<120/<80)', () => {
-    expect(bpCategory(110, 70)).toEqual({ label: 'Норма', color: '#22c55e' });
-    expect(bpCategory(119, 79)).toEqual({ label: 'Норма', color: '#22c55e' });
+    expect(bpCategory(110, 70)).toEqual({ label: 'Норма', color: colors.primary });
+    expect(bpCategory(119, 79)).toEqual({ label: 'Норма', color: colors.primary });
   });
   it('повышенная норма (120-129 и <80)', () => {
     expect(bpCategory(120, 79)).toEqual({ label: 'Норма (высокая)', color: '#60a5fa' });
@@ -193,10 +195,36 @@ describe('DiaryModalShell — stale-чип и анимации', () => {
       </DiaryModalShell>,
     );
     const css = container.querySelector('style')?.textContent || '';
-    expect(css).toContain('rgba(var(--profile-accent-rgb, 52, 211, 153), 0.5) !important');
-    expect(css).toContain('rgba(var(--profile-accent-rgb, 52, 211, 153), 0.55)');
+    expect(css).toContain(`${withAlpha(colors.primary, '80')} !important`);
+    expect(css).toContain(withAlpha(colors.primary, '8c'));
     expect(css).not.toContain('rgba(0,230,138');
-    expect(container.querySelector('.dm-overlay')?.getAttribute('style') || '').not.toContain('0,230,138');
+    const overlay = container.querySelector('.dm-overlay')?.getAttribute('style') || '';
+    expect(overlay).toContain(withAlpha(colors.primary, '0d'));
+    expect(overlay).not.toContain('0,230,138');
+  });
+
+  it('stale-чип с акцентным цветом использует withAlpha, без «var(...)26»', () => {
+    const { container } = render(
+      <DiaryModalShell open onClose={() => {}} {...baseProps} color={colors.primary} stale={{ days: 1 }}>
+        контент
+      </DiaryModalShell>,
+    );
+    const chip = screen.getByTitle('Давность последней записи');
+    const raw = chip.getAttribute('style') || '';
+    expect(raw).toContain(withAlpha(colors.primary, '26'));
+    expect(raw).toContain(withAlpha(colors.primary, '55'));
+    expect(raw).not.toMatch(/var\(--profile-accent[^)]*\)[0-9a-f]{2}/i);
+    expect(container.innerHTML).not.toContain('rgba(34,197,94');
+  });
+
+  it('TodayChip «Сегодня» использует акцент профиля, без сырого #22c55e', () => {
+    const { container } = render(<TodayChip date={todayIso()} onToday={() => {}} />);
+    const raw = container.querySelector('button')?.getAttribute('style') || '';
+    expect(raw).toContain(withAlpha(colors.primary, '59'));
+    expect(raw).toContain(withAlpha(colors.primary, '24'));
+    expect(raw).toContain('var(--profile-accent, #34d399)');
+    expect(raw).not.toContain('22,197,94');
+    expect(raw).not.toContain('#22c55e');
   });
 
   it('не рендерится при open=false', () => {

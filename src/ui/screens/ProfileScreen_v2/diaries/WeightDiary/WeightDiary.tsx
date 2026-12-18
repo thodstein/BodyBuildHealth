@@ -1516,8 +1516,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         right: 0,
         bottom: 0,
         zIndex: 2000,
-        background:
-          'radial-gradient(1000px 560px at 14% -12%, rgba(var(--profile-accent-rgb, 52, 211, 153), 0.14), transparent 64%), radial-gradient(820px 480px at 100% -6%, rgba(var(--profile-accent-rgb, 52, 211, 153), 0.07), transparent 58%), radial-gradient(900px 520px at 50% 118%, rgba(255,255,255,0.04), transparent 62%), #08080a',
+        background: `radial-gradient(1000px 560px at 14% -12%, ${withAlpha(colors.primary, '24')}, transparent 64%), radial-gradient(820px 480px at 100% -6%, ${withAlpha(colors.primary, '12')}, transparent 58%), radial-gradient(900px 520px at 50% 118%, rgba(255,255,255,0.04), transparent 62%), #08080a`,
         color: c.text,
         overflowY: 'auto',
         overflowX: 'hidden',
@@ -1811,9 +1810,8 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
           style={
             {
               ...card,
-              background:
-                'linear-gradient(135deg, rgba(var(--profile-accent-rgb, 52, 211, 153), 0.10), transparent 68%), rgba(28,28,32,0.72)',
-              border: '1px solid rgba(var(--profile-accent-rgb, 52, 211, 153), 0.18)',
+              background: `linear-gradient(135deg, ${withAlpha(colors.primary, '1a')}, transparent 68%), rgba(28,28,32,0.72)`,
+              border: `1px solid ${withAlpha(colors.primary, '2e')}`,
               boxShadow: '0 8px 28px rgba(0,0,0,0.24), inset 0 1px 0 rgba(255,255,255,0.06)',
             } as React.CSSProperties & {}
           }

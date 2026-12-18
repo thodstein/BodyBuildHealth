@@ -5,7 +5,7 @@
  * Presets: быстрые наборы замеров (Торс/Руки/Ноги/Состав/Полный).
  */
 import React, { useMemo, useState } from 'react';
-import { colors } from './ui';
+import { colors, withAlpha } from './ui';
 import { todayIso } from './diary-helpers';
 import { getWeightLog } from '../../../engines/profile-store';
 import { toastStore } from '../../../core/toast';
@@ -246,11 +246,11 @@ export const AddBodyMeasurementsModal: React.FC<{
       onClose={onClose}
       title="Вес и замеры тела"
       icon={<NativeIcon name="kettlebell" size={28} />}
-      color="#22c55e"
+      color={colors.primary}
       subtitle="Прошлые значения подсказывают, что измерять"
       width={460}
       onSubmit={save}
-      spark={{ data: spark, color: '#22c55e' }}
+      spark={{ data: spark, color: colors.primary }}
       stale={lastDate ? { days: daysSince(lastDate) ?? 0 } : null}
       fill={{ current: (weightInvalid ? 0 : 1) + filledMeasures, total: 1 + allMeasureFields.length }}
     >
@@ -273,9 +273,9 @@ export const AddBodyMeasurementsModal: React.FC<{
                 onClick={() => setDraft((p) => ({ ...p, timeOfDay: t }))}
                 aria-pressed={draft.timeOfDay === t}
                 style={{
-                  border: `1px solid ${draft.timeOfDay === t ? '#22c55e' : 'rgba(255,255,255,0.18)'}`,
-                  background: draft.timeOfDay === t ? 'rgba(34,197,94,0.16)' : 'rgba(255,255,255,0.04)',
-                  color: draft.timeOfDay === t ? '#4ade80' : '#ffffff',
+                  border: `1px solid ${draft.timeOfDay === t ? colors.primary : 'rgba(255,255,255,0.18)'}`,
+                  background: draft.timeOfDay === t ? withAlpha(colors.primary, '29') : 'rgba(255,255,255,0.04)',
+                  color: draft.timeOfDay === t ? colors.primary : '#ffffff',
                   borderRadius: 10,
                   padding: '7px 9px',
                   cursor: 'pointer',
@@ -302,12 +302,12 @@ export const AddBodyMeasurementsModal: React.FC<{
             onClick={() => applyPreset(p.id)}
             aria-pressed={activePreset === p.id}
             style={{
-              border: `1px solid ${activePreset === p.id ? '#22c55e' : 'rgba(255,255,255,0.12)'}`,
+              border: `1px solid ${activePreset === p.id ? colors.primary : 'rgba(255,255,255,0.12)'}`,
               background:
                 activePreset === p.id
-                  ? 'linear-gradient(135deg, rgba(34,197,94,0.26), rgba(34,197,94,0.1))'
+                  ? `linear-gradient(135deg, ${withAlpha(colors.primary, '42')}, ${withAlpha(colors.primary, '1a')})`
                   : 'rgba(255,255,255,0.04)',
-              boxShadow: activePreset === p.id ? '0 4px 14px rgba(34,197,94,0.22)' : 'none',
+              boxShadow: activePreset === p.id ? `0 4px 14px ${withAlpha(colors.primary, '38')}` : 'none',
               color: activePreset === p.id ? '#fff' : '#ffffff',
               borderRadius: 999,
               padding: '7px 13px',
@@ -352,7 +352,7 @@ export const AddBodyMeasurementsModal: React.FC<{
       <SectionCard
         icon={<NativeIcon name="kettlebell" size={16} />}
         title="Вес"
-        color="#22c55e"
+        color={colors.primary}
         badge={weightDelta !== null ? `${weightDelta >= 0 ? '+' : ''}${weightDelta.toFixed(1)} кг` : undefined}
       >
         <StepperInput
@@ -385,7 +385,12 @@ export const AddBodyMeasurementsModal: React.FC<{
         const visibleFields = g.fields.filter((f) => activeFields.includes(f.key));
         if (!visibleFields.length) return null;
         return (
-          <SectionCard key={g.title} icon={<NativeIcon name={g.icon} size={16} />} title={g.title} color="#22c55e">
+          <SectionCard
+            key={g.title}
+            icon={<NativeIcon name={g.icon} size={16} />}
+            title={g.title}
+            color={colors.primary}
+          >
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               {visibleFields.map((f) => {
                 const prevVal = typeof prev?.[f.key] === 'number' ? (prev[f.key] as number) : null;
@@ -409,7 +414,7 @@ export const AddBodyMeasurementsModal: React.FC<{
         );
       })}
 
-      <SectionCard icon={<NativeIcon name="file" size={16} />} title="Заметка и фото" color="#22c55e">
+      <SectionCard icon={<NativeIcon name="file" size={16} />} title="Заметка и фото" color={colors.primary}>
         <textarea
           value={draft.notes}
           onChange={(e) => setDraft((p) => ({ ...p, notes: e.target.value }))}
@@ -561,11 +566,11 @@ export const AddWeightModal: React.FC<{
       onClose={onClose}
       title="Быстрый ввод веса"
       icon={<NativeIcon name="kettlebell" size={28} />}
-      color="#22c55e"
+      color={colors.primary}
       subtitle={existing ? `Запись за ${existing.date} будет заменена` : 'Только вес, дата, время, заметка'}
       width={400}
       onSubmit={handleSave}
-      spark={{ data: spark, color: '#22c55e' }}
+      spark={{ data: spark, color: colors.primary }}
       stale={lastDate ? { days: daysSince(lastDate) ?? 0 } : null}
       fill={{ current: weightInvalid ? 0 : 1, total: 1 }}
     >
@@ -588,9 +593,9 @@ export const AddWeightModal: React.FC<{
                 onClick={() => setDraft((p) => ({ ...p, timeOfDay: t }))}
                 aria-pressed={draft.timeOfDay === t}
                 style={{
-                  border: `1px solid ${draft.timeOfDay === t ? '#22c55e' : 'rgba(255,255,255,0.18)'}`,
-                  background: draft.timeOfDay === t ? 'rgba(34,197,94,0.16)' : 'rgba(255,255,255,0.04)',
-                  color: draft.timeOfDay === t ? '#4ade80' : '#ffffff',
+                  border: `1px solid ${draft.timeOfDay === t ? colors.primary : 'rgba(255,255,255,0.18)'}`,
+                  background: draft.timeOfDay === t ? withAlpha(colors.primary, '29') : 'rgba(255,255,255,0.04)',
+                  color: draft.timeOfDay === t ? colors.primary : '#ffffff',
                   borderRadius: 10,
                   padding: '7px 9px',
                   cursor: 'pointer',
@@ -624,7 +629,7 @@ export const AddWeightModal: React.FC<{
           style={{
             marginTop: 8,
             fontSize: 12,
-            color: weightDelta > 0 ? '#ef4444' : weightDelta < 0 ? '#22c55e' : '#ffffff',
+            color: weightDelta > 0 ? '#ef4444' : weightDelta < 0 ? colors.primary : '#ffffff',
           }}
         >
           {weightDelta > 0 ? '+' : ''}

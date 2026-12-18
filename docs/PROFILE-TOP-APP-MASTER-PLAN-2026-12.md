@@ -270,3 +270,13 @@ Websearch/DuckDuckGo в сессии не давали выдачи (сеть р
 - Дневники: остатки raw green в WeightDiary (шелл, DiaryHeader accent, быстрый ввод) и diary-modals (focus-ring/overlay) переведены на profile accent var; HealthDiary — архив в TXT ставится до дисклеймера с пометкой «в расчёт и план не входят», архив перечитывается при экспорте/открытии панели, мини-график использует withAlpha (валидно для var()).
 - Тесты: время-зависимый тест notifications.test.ts переведён на futureDate(2) вместо жёсткой даты «сегодня» (падал после 09:00); добавлены тесты коллизий id/медиа, snooze-guard'ов и очистки, границ периодов 30/90, квоты CardioDiaryPanel, акцентов и порядка архива в TXT.
 - Проверки волны 17: см. итог в отчёте (tsc по всем изменённым исходникам, prettier, verify:apk-design, целевой vitest).
+
+
+## 20. Волна 18 (2026-12-18)
+
+Реализовано поверх коммита ea0882295:
+- Акцентные токены (добивка): модалки дневников (bp/cardio/health/sleep/body-measurements), diary-ui.tsx, diary-modals.tsx, WeightDiary/design.ts/WeightDiary.tsx — raw green заменены на colors.primary/withAlpha/var(--profile-accent-rgb…); painZoneColor/категории веса и кардио на colors.primary; в diary-modals/design убраны литеральные rgba(var(...), X) (кроме динамической альфы heatmap).
+- Планировщик: карточка задачи — доступный диалог (role=dialog/aria-modal, перенос и trap фокуса, Escape/Android Back только карточка, возврат фокуса, scroll-lock); редактирование повторяющейся задачи — выбор области «Только это вхождение» / «Вся серия» (radiogroup, 44px, клавиатура): occurrence снимает repeat и отцепляет spawnedFrom, не трогая соседей; series обновляет связанные вхождения серии, сохраняя их даты/статус/порядок/теги; движок — CoachTaskEditScope и helper связанных вхождений.
+- Глобальный поиск профиля: индексируются архивы всех 6 дневников (he_sleep/weight/injection/health/bp/cardio archive) с честной подписью «Архив: …» и бейджем «Архив», дедуп live/archive, лимит 200 на источник, устойчивость к битому JSON; акценты оверлея на colors.primary/withAlpha.
+- Тесты: diary-accent-sweep, profile-planner-detail-dialog, coach-planner-edit-scope, profile-search-archives + правки profile-planner-tab (канонический снимок соседей) и др.
+- Проверки волны 18: точечный tsc 13 исходников exit 0; prettier чисто; verify:apk-design OK; профильные наборы и полный целевой прогон — см. итог в отчёте.

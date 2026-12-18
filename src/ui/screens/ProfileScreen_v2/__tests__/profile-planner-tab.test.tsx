@@ -24,6 +24,7 @@ import {
   COACH_PLANNER_KEY,
   COACH_WEEKDAY_LABELS,
   addCoachTask,
+  completeCoachTask,
   emptyCoachPlanner,
   readCoachPlanner,
   shiftCoachMonth,
@@ -691,5 +692,124 @@ describe('поиск по всем дням', () => {
     expect(dayChip.getAttribute('data-global-search')).toBeNull();
     expect(items(container)).toHaveLength(1);
     expect(items(container)[0].textContent).toContain('Задача сегодня');
+  });
+});
+
+describe('область правки повторяющейся задачи', () => {
+  /** Серия из трёх вхождений: t1 (сегодня) → t2 (завтра) → t3 (послезавтра). */
+  const seedSeries = () => {
+    let s = addCoachTask(
+      emptyCoachPlanner(),
+      { title: 'Зарядка', date: today, repeat: 'daily', note: 'старая заметка' },
+      { id: 't1' },
+    ).store;
+    s = completeCoachTask(s, 't1');
+    const t2 = s.items.find((t) => t.spawnedFrom === 't1')!;
+    s = completeCoachTask(s, t2.id);
+    const t3 = s.items.find((t) => t.spawnedFrom === t2.id)!;
+    writeCoachPlanner(localStorage, s);
+    return { store: s, t2Id: t2.id, t3Id: t3.id };
+  };
+
+  it('для повторяющейся задачи показывает выбор «Только это вхождение» / «Вся серия»', () => {
+    seedSeries();
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="open"]') as HTMLElement);
+
+    const group = container.querySelector('[data-planner="detail-scope"]') as HTMLElement;
+    expect(group).not.toBeNull();
+    expect(group.querySelector('[role="radiogroup"]')).not.toBeNull();
+    const options = Array.from(container.querySelectorAll<HTMLElement>('[data-planner="detail-scope-option"]'));
+    expect(options.map((o) => o.getAttribute('data-scope'))).toEqual(['occurrence', 'series']);
+    expect(options.map((o) => o.textContent)).toEqual(['Только это вхождение', 'Вся серия']);
+    expect(options.map((o) => o.getAttribute('role'))).toEqual(['radio', 'radio']);
+    for (const option of options) {
+      expect(parseFloat(option.style.minHeight)).toBeGreaterThanOrEqual(44);
+      expect(option.getAttribute('aria-checked')).toBe(option.getAttribute('data-active'));
+    }
+    expect(options[1].getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('radiogroup: стрелки/Home/End переключают область, фокус идёт следом, tabIndex roving', () => {
+    seedSeries();
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="open"]') as HTMLElement);
+    const group = container.querySelector('[data-planner="detail-scope"] [role="radiogroup"]') as HTMLElement;
+    const opt = (scope: string) =>
+      container.querySelector(`[data-planner="detail-scope-option"][data-scope="${scope}"]`) as HTMLElement;
+    expect(opt('series').getAttribute('tabindex')).toBe('0');
+    expect(opt('occurrence').getAttribute('tabindex')).toBe('-1');
+    opt('series').focus();
+    fireEvent.keyDown(group, { key: 'ArrowRight' });
+    expect(opt('occurrence').getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(opt('occurrence'));
+    expect(opt('occurrence').getAttribute('tabindex')).toBe('0');
+    fireEvent.keyDown(group, { key: 'ArrowLeft' });
+    expect(opt('series').getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(opt('series'));
+    fireEvent.keyDown(group, { key: 'Home' });
+    expect(opt('occurrence').getAttribute('aria-checked')).toBe('true');
+    fireEvent.keyDown(group, { key: 'End' });
+    expect(opt('series').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('«Только это вхождение» меняет выбранную задачу, снимает повтор и не трогает соседей', () => {
+    const { t2Id, t3Id } = seedSeries();
+    // Снимок соседей — в каноническом виде хранилища (как их вернёт readCoachPlanner).
+    const seeded = readCoachPlanner(localStorage).items;
+    const beforeT2 = seeded.find((t) => t.id === t2Id);
+    const beforeT3 = seeded.find((t) => t.id === t3Id);
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="open"]') as HTMLElement);
+    fireEvent.click(
+      container.querySelector('[data-planner="detail-scope-option"][data-scope="occurrence"]') as HTMLElement,
+    );
+    fireEvent.change(container.querySelector('[data-planner="detail-title"]') as HTMLInputElement, {
+      target: { value: 'Зарядка (лёгкая)' },
+    });
+    fireEvent.change(container.querySelector('[data-planner="detail-note"]') as HTMLTextAreaElement, {
+      target: { value: 'только сегодня' },
+    });
+    fireEvent.click(container.querySelector('[data-planner="detail-save"]') as HTMLElement);
+
+    const saved = readCoachPlanner(localStorage).items;
+    const edited = saved.find((t) => t.id === 't1')!;
+    expect(edited).toMatchObject({ title: 'Зарядка (лёгкая)', note: 'только сегодня', repeat: 'none' });
+    expect(edited.spawnedFrom).toBeUndefined();
+    // Остальные вхождения серии остались как были.
+    expect(saved.find((t) => t.id === t2Id)).toEqual(beforeT2);
+    expect(saved.find((t) => t.id === t3Id)).toEqual(beforeT3);
+    // Карточка закрылась, повтор в строке больше не показан.
+    expect(container.querySelector('[data-planner="detail"]')).toBeNull();
+    expect(container.querySelector('[data-task-id="t1"] [data-planner="task-repeat"]')).toBeNull();
+  });
+
+  it('«Вся серия» обновляет связанные вхождения, сохраняя их даты', () => {
+    const { store, t2Id, t3Id } = seedSeries();
+    const dates = new Map(store.items.map((t) => [t.id, t.date]));
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="open"]') as HTMLElement);
+    fireEvent.click(
+      container.querySelector('[data-planner="detail-scope-option"][data-scope="series"]') as HTMLElement,
+    );
+    fireEvent.change(container.querySelector('[data-planner="detail-title"]') as HTMLInputElement, {
+      target: { value: 'Новая зарядка' },
+    });
+    fireEvent.change(container.querySelector('[data-planner="detail-note"]') as HTMLTextAreaElement, {
+      target: { value: 'общая заметка' },
+    });
+    fireEvent.click(container.querySelector('[data-planner="detail-save"]') as HTMLElement);
+
+    const saved = readCoachPlanner(localStorage).items;
+    for (const id of ['t1', t2Id, t3Id]) {
+      const task = saved.find((t) => t.id === id)!;
+      expect(task.title).toBe('Новая зарядка');
+      expect(task.note).toBe('общая заметка');
+      expect(task.repeat).toBe('daily');
+      expect(task.date).toBe(dates.get(id));
+    }
+    expect(saved.find((t) => t.id === t2Id)?.spawnedFrom).toBe('t1');
+    expect(saved.find((t) => t.id === t3Id)?.spawnedFrom).toBe(t2Id);
+    expect(container.querySelector('[data-task-id="t1"]')?.textContent).toContain('Новая зарядка');
   });
 });

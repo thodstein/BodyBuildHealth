@@ -12,7 +12,7 @@
  * Public API (open/onClose/onSave и экспорты) сохранён для обратной совместимости.
  */
 import React, { useState, useEffect, useMemo, useRef, useCallback, useId } from 'react';
-import { colors, BoolChip, withAlpha, PROFILE_ACCENT_RGB_VAR } from './ui';
+import { colors, BoolChip, withAlpha } from './ui';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 import { todayIso } from './diary-helpers';
 import { parseLocalIsoDate } from '../../../core/local-date';
@@ -294,15 +294,16 @@ export const DIARY_META: Record<
 > = {
   sleep: { title: 'Сон', unit: 'ч', icon: 'moon', color: '#a78bfa', storageKey: 'he_sleep_diary' },
   bp: { title: 'Давление', unit: 'мм рт.ст.', icon: 'heart', color: '#ef4444', storageKey: 'he_bp_diary' },
-  weight: { title: 'Вес и замеры', unit: 'кг / см', icon: 'kettlebell', color: '#22c55e' },
+  weight: { title: 'Вес и замеры', unit: 'кг / см', icon: 'kettlebell', color: colors.primary },
   injection: { title: 'Инъекции', unit: '', icon: 'syringe', color: '#f59e0b', storageKey: 'he_injection_diary' },
   health: { title: 'Здоровье', unit: '', icon: 'cross', color: '#ec4899', storageKey: 'he_health_diary' },
-  cardio: { title: 'Кардио', unit: 'мин', icon: 'activity', color: '#4ade80', storageKey: 'he_cardio_sessions' },
+  cardio: { title: 'Кардио', unit: 'мин', icon: 'activity', color: colors.primary, storageKey: 'he_cardio_sessions' },
 };
 
-export const painZoneColor = (v: number) => (v <= 2 ? '#22c55e' : v <= 4 ? '#f59e0b' : v <= 7 ? '#f97316' : '#ef4444');
+export const painZoneColor = (v: number) =>
+  v <= 2 ? colors.primary : v <= 4 ? '#f59e0b' : v <= 7 ? '#f97316' : '#ef4444';
 export const acneAreaColor = (v: number) =>
-  v === 0 ? '#22c55e' : v === 1 ? '#f59e0b' : v === 2 ? '#f97316' : '#ef4444';
+  v === 0 ? colors.primary : v === 1 ? '#f59e0b' : v === 2 ? '#f97316' : '#ef4444';
 
 /* ── Дизайн-слой ── */
 
@@ -508,7 +509,7 @@ export const ScalePicker: React.FC<{
     toneFn ||
     ((v: number) => {
       const pct = max <= min ? 1 : (v - min) / (max - min);
-      return pct <= 0.25 ? '#22c55e' : pct <= 0.5 ? '#f59e0b' : pct <= 0.75 ? '#f97316' : '#ef4444';
+      return pct <= 0.25 ? colors.primary : pct <= 0.5 ? '#f59e0b' : pct <= 0.75 ? '#f97316' : '#ef4444';
     });
   const clamp = (v: number) => Math.max(min, Math.min(max, v));
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -992,11 +993,11 @@ export const DiaryModalShell: React.FC<{
           transition: border-color 0.18s, box-shadow 0.18s, background 0.18s;
         }
         .dm-card input:focus, .dm-card select:focus, .dm-card textarea:focus {
-          border-color: rgba(${PROFILE_ACCENT_RGB_VAR}, 0.5) !important;
-          box-shadow: 0 0 0 3px rgba(${PROFILE_ACCENT_RGB_VAR}, 0.10);
+          border-color: ${withAlpha(colors.primary, '80')} !important;
+          box-shadow: 0 0 0 3px ${withAlpha(colors.primary, '1a')};
           background: rgba(255,255,255,0.065) !important;
         }
-        .dm-card button:focus-visible { outline: 2px solid rgba(${PROFILE_ACCENT_RGB_VAR}, 0.55); outline-offset: 2px; }
+        .dm-card button:focus-visible { outline: 2px solid ${withAlpha(colors.primary, '8c')}; outline-offset: 2px; }
         .dm-card .dm-icon-box {
           background: linear-gradient(135deg, ${withAlpha(color, '3c')}, ${withAlpha(color, '14')});
           border: 1px solid ${withAlpha(color, '5c')};
@@ -1030,8 +1031,7 @@ export const DiaryModalShell: React.FC<{
           display: 'flex',
           overflowY: 'auto',
           padding: 12,
-          background:
-            'radial-gradient(1000px 500px at 50% -8%, rgba(var(--profile-accent-rgb, 52, 211, 153), 0.05), transparent 60%), rgba(5,5,9,0.66)',
+          background: `radial-gradient(1000px 500px at 50% -8%, ${withAlpha(colors.primary, '0d')}, transparent 60%), rgba(5,5,9,0.66)`,
           backdropFilter: 'blur(14px)',
         }}
       >
@@ -1151,8 +1151,8 @@ export const DiaryModalShell: React.FC<{
                     borderRadius: 999,
                     whiteSpace: 'nowrap',
                     color: '#fff',
-                    background: `${staleColor}26`,
-                    border: `1px solid ${staleColor}55`,
+                    background: withAlpha(staleColor, '26'),
+                    border: `1px solid ${withAlpha(staleColor, '55')}`,
                     animation: 'diary-badge-in 0.25s ease-out',
                   }}
                   title="Давность последней записи"
@@ -1315,9 +1315,9 @@ export const TodayChip: React.FC<{ date: string; onToday: () => void }> = ({ dat
         fontSize: 11,
         fontWeight: 700,
         cursor: isToday ? 'default' : 'pointer',
-        border: `1px solid ${isToday ? 'rgba(34,197,94,0.35)' : colors.border}`,
-        background: isToday ? 'rgba(34,197,94,0.14)' : 'rgba(255,255,255,0.04)',
-        color: isToday ? '#22c55e' : colors.textMuted,
+        border: `1px solid ${isToday ? withAlpha(colors.primary, '59') : colors.border}`,
+        background: isToday ? withAlpha(colors.primary, '24') : 'rgba(255,255,255,0.04)',
+        color: isToday ? colors.primary : colors.textMuted,
         flexShrink: 0,
         minHeight: 46,
         transition: 'all 0.15s',

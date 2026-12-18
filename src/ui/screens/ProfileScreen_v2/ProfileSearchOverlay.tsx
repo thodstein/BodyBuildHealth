@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { NativeIcon } from '../../native/NativeIcons';
+import { colors, withAlpha } from './ui';
 import {
   PROFILE_SEARCH_EVENT,
   PROFILE_SEARCH_MIN_QUERY,
@@ -394,10 +395,8 @@ export const ProfileSearchOverlay: React.FC<ProfileSearchOverlayProps> = ({
                         textAlign: 'left',
                         cursor: 'pointer',
                         borderRadius: 12,
-                        border: active
-                          ? '1px solid var(--profile-accent, #34d399)'
-                          : '1px solid rgba(255,255,255,0.07)',
-                        background: active ? 'rgba(52,211,153,0.12)' : 'rgba(255,255,255,0.035)',
+                        border: active ? `1px solid ${colors.primary}` : '1px solid rgba(255,255,255,0.07)',
+                        background: active ? withAlpha(colors.primary, '1f') : 'rgba(255,255,255,0.035)',
                         color: '#fff',
                         boxSizing: 'border-box',
                       }}
@@ -413,8 +412,8 @@ export const ProfileSearchOverlay: React.FC<ProfileSearchOverlayProps> = ({
                           justifyContent: 'center',
                           flexShrink: 0,
                           color: item.color,
-                          background: `${item.color}1f`,
-                          border: `1px solid ${item.color}44`,
+                          background: withAlpha(item.color, '1f'),
+                          border: `1px solid ${withAlpha(item.color, '44')}`,
                         }}
                       >
                         <NativeIcon name={item.icon} size={15} />
@@ -547,9 +546,9 @@ export const ProfileSearchOverlay: React.FC<ProfileSearchOverlayProps> = ({
               height: 36,
               borderRadius: 12,
               flexShrink: 0,
-              color: 'var(--profile-accent, #34d399)',
-              background: 'rgba(52,211,153,0.12)',
-              border: '1px solid rgba(52,211,153,0.28)',
+              color: colors.primary,
+              background: withAlpha(colors.primary, '1f'),
+              border: `1px solid ${withAlpha(colors.primary, '47')}`,
             }}
           >
             <NativeIcon name="search" size={18} />

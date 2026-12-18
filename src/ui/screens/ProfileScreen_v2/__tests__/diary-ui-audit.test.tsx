@@ -72,6 +72,74 @@ describe('DiaryCard — аудит рендера', () => {
     expect(screen.getByText('Единицы: кг / см')).toBeTruthy();
   });
 
+  it('карточки веса/кардио используют акцент профиля, без сырого #22c55e/#4ade80', () => {
+    const { container, unmount } = render(
+      <DiaryCard
+        diaryKey="weight"
+        count={2}
+        last="2026-09-01"
+        daysSinceLast={1}
+        loggedToday={false}
+        onAdd={noop}
+        onOpen={noop}
+        history={[{ date: '2026-09-01' }]}
+      />,
+    );
+    const html = container.innerHTML;
+    expect(html).toContain('rgba(var(--profile-accent-rgb, 52, 211, 153)');
+    expect(html).toContain('var(--profile-accent, #34d399)');
+    expect(html).not.toContain('#22c55e');
+    expect(html).not.toContain('rgba(34,197,94');
+    expect(html).not.toMatch(/var\(--profile-accent[^)]*\)[0-9a-f]{2}/i);
+    unmount();
+
+    const large = render(
+      <DiaryCard
+        diaryKey="weight"
+        count={0}
+        last=""
+        daysSinceLast={null}
+        loggedToday={false}
+        onAdd={noop}
+        onOpen={noop}
+      />,
+    );
+    expect(large.container.innerHTML).toContain('rgba(var(--profile-accent-rgb, 52, 211, 153)');
+    expect(large.container.innerHTML).not.toContain('#22c55e');
+    expect(large.container.innerHTML).not.toContain('rgba(34,197,94');
+    unmount();
+
+    const cardio = render(
+      <DiaryCard
+        diaryKey="cardio"
+        count={1}
+        last="2026-09-01"
+        daysSinceLast={1}
+        loggedToday
+        onAdd={noop}
+        onOpen={noop}
+      />,
+    );
+    expect(cardio.container.innerHTML).toContain('rgba(var(--profile-accent-rgb, 52, 211, 153)');
+    expect(cardio.container.innerHTML).not.toContain('#4ade80');
+    expect(cardio.container.innerHTML).not.toContain('rgba(74,222,128');
+  });
+
+  it('stale-карточка сохраняет семантический янтарный/оранжевый цвет', () => {
+    const { container } = render(
+      <DiaryCard
+        diaryKey="weight"
+        count={2}
+        last="2026-09-01"
+        daysSinceLast={3}
+        loggedToday={false}
+        onAdd={noop}
+        onOpen={noop}
+      />,
+    );
+    expect(container.innerHTML).toContain('#f59e0b');
+  });
+
   it('нет вложенных интерактивных элементов: карточка — контейнер, действия — отдельные кнопки 44px', () => {
     const { container, unmount } = render(
       <DiaryCard

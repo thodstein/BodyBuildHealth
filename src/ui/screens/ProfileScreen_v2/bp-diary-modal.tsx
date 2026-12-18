@@ -5,7 +5,7 @@
  * валидация кризов, 3/7-дневные средние, тренд.
  */
 import React, { useEffect, useMemo } from 'react';
-import { colors } from './ui';
+import { colors, withAlpha } from './ui';
 import { NativeIcon } from '../../native/NativeIcons';
 import { todayIso } from './diary-helpers';
 import { BP_SYMPTOMS, classifyBP } from '../../../core/bp-hr-data';
@@ -30,7 +30,7 @@ import {
 /* ── Модалка АД ── */
 
 const BP_TONE: Record<string, { label: string; color: string }> = {
-  normal: { label: 'Норма', color: '#22c55e' },
+  normal: { label: 'Норма', color: colors.primary },
   elevated: { label: 'Норма (высокая)', color: '#60a5fa' },
   high: { label: 'Повышенное', color: '#a78bfa' },
   h1: { label: 'Гипертония 1 ст.', color: '#f59e0b' },
@@ -566,13 +566,13 @@ export const AddBPModal: React.FC<{
                 style={{
                   padding: '10px 14px',
                   borderRadius: 13,
-                  background: 'linear-gradient(135deg, rgba(34,197,94,0.16), rgba(34,197,94,0.05))',
-                  border: '1px solid rgba(34,197,94,0.32)',
+                  background: `linear-gradient(135deg, ${withAlpha(colors.primary, '29')}, ${withAlpha(colors.primary, '0d')})`,
+                  border: `1px solid ${withAlpha(colors.primary, '52')}`,
                   fontSize: 12,
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >
-                <span style={{ color: '#4ade80', fontWeight: 800 }}>Ср. за 3 дня: </span>
+                <span style={{ color: colors.primary, fontWeight: 800 }}>Ср. за 3 дня: </span>
                 <span style={{ color: '#fff', fontWeight: 800 }}>
                   {avg3.sys}/{avg3.dia}
                 </span>

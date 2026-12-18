@@ -6,7 +6,9 @@
  *  • задачи — `coach-planner.engine` (`readCoachPlanner`);
  *  • атлеты — `coach-mode.engine` (`readCoachState`);
  *  • дневники — лёгкое чтение localStorage (`he_sleep_diary`, `he_bp_diary`,
- *    `he_weight_log`, `he_injection_diary`, `he_health_diary`, `he_cardio_sessions`);
+ *    `he_weight_log`, `he_injection_diary`, `he_health_diary`, `he_cardio_sessions`)
+ *    и их архивы (`he_*_archive`: вытесненные сверх лимита записи с подписью
+ *    «Архив: …»);
  *  • архив отчётов — ключи `REPORT_SOURCES` из ProfileReportsTab (список
  *    продублирован ниже, чтобы не тянуть тяжёлый чанк отчётов в основной
  *    профильный бандл; синхронность проверяет profile-search.test.tsx).
@@ -330,14 +332,49 @@ function searchAthletes(q: string, storage: Storage | null, mod: CoachMod): Prof
 const DIARY_VIEW_META: Record<ProfileSearchDiaryView, { icon: NativeIconName; color: string }> = {
   sleep: { icon: 'moon', color: '#a78bfa' },
   bp: { icon: 'heart', color: '#ef4444' },
-  weight: { icon: 'kettlebell', color: '#22c55e' },
+  weight: { icon: 'kettlebell', color: 'var(--profile-accent, #34d399)' },
   injection: { icon: 'syringe', color: '#f59e0b' },
   health: { icon: 'cross', color: '#ec4899' },
-  cardio: { icon: 'activity', color: '#4ade80' },
+  cardio: { icon: 'activity', color: 'var(--profile-accent, #34d399)' },
 };
 
 /** Подписи дисциплин кардио — синхронно с CARDIO_SPORT_RU (cardio-diary.engine). */
 const CARDIO_SPORT_LABELS: Record<string, string> = { run: 'бег', bike: 'велосипед', row: 'гребля', other: 'другое' };
+
+const DIARY_LIVE_KEYS: Record<ProfileSearchDiaryView, string> = {
+  sleep: 'he_sleep_diary',
+  bp: 'he_bp_diary',
+  weight: 'he_weight_log',
+  injection: 'he_injection_diary',
+  health: 'he_health_diary',
+  cardio: 'he_cardio_sessions',
+};
+
+/** Архивные ключи дневников — записи, вытесненные сверх лимита live-ключа. */
+export const PROFILE_SEARCH_DIARY_ARCHIVE_KEYS: Record<ProfileSearchDiaryView, string> = {
+  sleep: 'he_sleep_diary_archive',
+  bp: 'he_bp_diary_archive',
+  weight: 'he_weight_log_archive',
+  injection: 'he_injection_diary_archive',
+  health: 'he_health_diary_archive',
+  cardio: 'he_cardio_sessions_archive',
+};
+
+/** Честная подпись архивного источника в выдаче: «Архив: Сон» и т.д. */
+const DIARY_ARCHIVE_LABELS: Record<ProfileSearchDiaryView, string> = {
+  sleep: 'Сон',
+  bp: 'Давление',
+  weight: 'Вес',
+  injection: 'Инъекции',
+  health: 'Здоровье',
+  cardio: 'Кардио',
+};
+
+/**
+ * Потолок на один ключ (live или архив): архив растёт без ограничения, а поиск
+ * пересчитывается на каждый ввод. Индексируем самые свежие записи по дате.
+ */
+export const PROFILE_SEARCH_DIARY_SOURCE_LIMIT = 200;
 
 interface DiaryCandidate {
   id: string;
@@ -346,148 +383,200 @@ interface DiaryCandidate {
   title: string;
   subtitle: string;
   haystack: string;
+  archived: boolean;
 }
 
-function collectDiaryCandidates(storage: Storage | null): DiaryCandidate[] {
-  const out: DiaryCandidate[] = [];
-  const add = (
-    id: string,
-    view: ProfileSearchDiaryView,
-    date: string,
-    title: string,
-    subtitleParts: Array<string | undefined | null>,
-    extraHay: Array<unknown>,
-  ) => {
-    if (!date) return;
-    const subtitle = subtitleParts.filter(Boolean).join(' · ');
-    const haystack = [
-      'дневник',
-      title,
-      subtitle,
-      dateHay(date),
-      ...extraHay.map((part) => (part === undefined || part === null ? '' : String(part))),
-    ]
-      .join(' ')
-      .toLowerCase();
-    out.push({ id, view, date, title, subtitle: subtitle || 'Запись дневника', haystack });
-  };
+interface DiaryEntryParts {
+  title: string;
+  subtitleParts: Array<string | undefined | null>;
+  extraHay: Array<unknown>;
+}
 
-  readArray(storage, 'he_sleep_diary').forEach((raw, i) => {
-    if (!raw || typeof raw !== 'object') return;
-    const e = raw as Record<string, any>;
-    const date = typeof e.date === 'string' ? e.date : '';
-    if (!date) return;
+const DIARY_ENTRY_PARSERS: Record<ProfileSearchDiaryView, (e: Record<string, any>, date: string) => DiaryEntryParts> = {
+  sleep: (e, date) => {
     const hours = Number(e.hours);
     const quality = Number(e.quality);
     const notes = typeof e.notes === 'string' ? e.notes : '';
-    add(
-      `diary-sleep-${date}-${i}`,
-      'sleep',
-      date,
-      `Сон${Number.isFinite(hours) && hours > 0 ? ` · ${hours} ч` : ''}`,
-      [
+    return {
+      title: `Сон${Number.isFinite(hours) && hours > 0 ? ` · ${hours} ч` : ''}`,
+      subtitleParts: [
         formatIsoDateRu(date),
         Number.isFinite(quality) && quality > 0 ? `качество ${quality}/5` : '',
         snippet(notes, 70),
       ],
-      ['сон', hours, quality, notes, e.bedtime, e.wakeTime, e.stressLevel, e.caffeineCutoff, e.exerciseTiming],
-    );
-  });
-
-  readArray(storage, 'he_bp_diary').forEach((raw, i) => {
-    if (!raw || typeof raw !== 'object') return;
-    const e = raw as Record<string, any>;
-    const date = typeof e.date === 'string' ? e.date : '';
-    if (!date) return;
+      extraHay: [
+        'сон',
+        hours,
+        quality,
+        notes,
+        e.bedtime,
+        e.wakeTime,
+        e.stressLevel,
+        e.caffeineCutoff,
+        e.exerciseTiming,
+      ],
+    };
+  },
+  bp: (e, date) => {
     const systolic = Number(e.systolic);
     const diastolic = Number(e.diastolic);
     const hr = Number(e.hr ?? e.pulse);
     const notes = typeof e.notes === 'string' ? e.notes : '';
     const symptoms = Array.isArray(e.symptoms) ? e.symptoms.join(' ') : '';
-    add(
-      `diary-bp-${date}-${i}`,
-      'bp',
-      date,
-      `Давление${Number.isFinite(systolic) && Number.isFinite(diastolic) ? ` · ${systolic}/${diastolic}` : ''}`,
-      [formatIsoDateRu(date), Number.isFinite(hr) && hr > 0 ? `пульс ${hr}` : '', snippet(notes, 60)],
-      ['давление', 'ад', systolic, diastolic, hr, notes, symptoms, e.position, e.arm, e.timeOfDay],
-    );
-  });
-
-  readArray(storage, 'he_weight_log').forEach((raw, i) => {
-    if (!raw || typeof raw !== 'object') return;
-    const e = raw as Record<string, any>;
-    const date = typeof e.date === 'string' ? e.date : '';
-    if (!date) return;
+    return {
+      title: `Давление${Number.isFinite(systolic) && Number.isFinite(diastolic) ? ` · ${systolic}/${diastolic}` : ''}`,
+      subtitleParts: [formatIsoDateRu(date), Number.isFinite(hr) && hr > 0 ? `пульс ${hr}` : '', snippet(notes, 60)],
+      extraHay: ['давление', 'ад', systolic, diastolic, hr, notes, symptoms, e.position, e.arm, e.timeOfDay],
+    };
+  },
+  weight: (e, date) => {
     const weight = Number(e.weight);
     const notes = typeof e.notes === 'string' ? e.notes : '';
-    add(
-      `diary-weight-${date}-${i}`,
-      'weight',
-      date,
-      `Вес${Number.isFinite(weight) && weight > 0 ? ` · ${weight} кг` : ''}`,
-      [formatIsoDateRu(date), snippet(notes, 70)],
-      ['вес', 'замеры', weight, notes, e.timeOfDay, e.bodyFat, e.muscleMass],
-    );
-  });
-
-  readArray(storage, 'he_injection_diary').forEach((raw, i) => {
-    if (!raw || typeof raw !== 'object') return;
-    const e = raw as Record<string, any>;
-    const date = typeof e.date === 'string' ? e.date : '';
-    if (!date) return;
+    return {
+      title: `Вес${Number.isFinite(weight) && weight > 0 ? ` · ${weight} кг` : ''}`,
+      subtitleParts: [formatIsoDateRu(date), snippet(notes, 70)],
+      extraHay: ['вес', 'замеры', weight, notes, e.timeOfDay, e.bodyFat, e.muscleMass],
+    };
+  },
+  injection: (e, date) => {
     const substance = String(e.substance ?? '').trim();
     const dose = String(e.dose ?? '').trim();
     const zone = String(e.zone ?? '').trim();
     const notes = typeof e.notes === 'string' ? e.notes : '';
-    add(
-      `diary-injection-${date}-${i}`,
-      'injection',
-      date,
-      `Инъекция${substance ? ` · ${substance}` : ''}`,
-      [formatIsoDateRu(date), dose, snippet(notes, 60)],
-      ['инъекции', 'инъекция', 'укол', substance, dose, zone, notes, e.side],
-    );
-  });
-
-  readArray(storage, 'he_health_diary').forEach((raw, i) => {
-    if (!raw || typeof raw !== 'object') return;
-    const e = raw as Record<string, any>;
-    const date = typeof e.date === 'string' ? e.date : '';
-    if (!date) return;
+    return {
+      title: `Инъекция${substance ? ` · ${substance}` : ''}`,
+      subtitleParts: [formatIsoDateRu(date), dose, snippet(notes, 60)],
+      extraHay: ['инъекции', 'инъекция', 'укол', substance, dose, zone, notes, e.side],
+    };
+  },
+  health: (e, date) => {
     const notes = typeof e.notes === 'string' ? e.notes : '';
     const painScore = e.pain && typeof e.pain === 'object' ? Number(e.pain.totalScore) : NaN;
     const symptoms = Array.isArray(e.symptoms)
       ? e.symptoms.map((s: any) => (typeof s === 'string' ? s : String(s?.name ?? ''))).join(' ')
       : '';
-    add(
-      `diary-health-${date}-${i}`,
-      'health',
-      date,
-      `Здоровье${Number.isFinite(painScore) && painScore > 0 ? ` · боль ${painScore}` : ''}`,
-      [formatIsoDateRu(date), snippet(notes, 70)],
-      ['здоровье', 'самочувствие', 'боль', painScore, notes, symptoms],
-    );
-  });
-
-  readArray(storage, 'he_cardio_sessions').forEach((raw, i) => {
-    if (!raw || typeof raw !== 'object') return;
-    const e = raw as Record<string, any>;
-    const date = typeof e.date === 'string' ? e.date : '';
-    if (!date) return;
+    return {
+      title: `Здоровье${Number.isFinite(painScore) && painScore > 0 ? ` · боль ${painScore}` : ''}`,
+      subtitleParts: [formatIsoDateRu(date), snippet(notes, 70)],
+      extraHay: ['здоровье', 'самочувствие', 'боль', painScore, notes, symptoms],
+    };
+  },
+  cardio: (e, date) => {
     const duration = Number(e.durationMin ?? e.minutes);
     const type = String(e.type ?? '');
     const sport = String(e.sport ?? '');
     const sportRu = CARDIO_SPORT_LABELS[sport] || '';
     const notes = typeof e.notes === 'string' ? e.notes : '';
-    add(
-      `diary-cardio-${date}-${i}`,
-      'cardio',
-      date,
-      `Кардио${Number.isFinite(duration) && duration > 0 ? ` · ${duration} мин` : ''}`,
-      [formatIsoDateRu(date), sportRu || type, snippet(notes, 60)],
-      ['кардио', 'кардиотренировка', type, sport, sportRu, duration, notes],
-    );
+    return {
+      title: `Кардио${Number.isFinite(duration) && duration > 0 ? ` · ${duration} мин` : ''}`,
+      subtitleParts: [formatIsoDateRu(date), sportRu || type, snippet(notes, 60)],
+      extraHay: ['кардио', 'кардиотренировка', type, sport, sportRu, duration, notes],
+    };
+  },
+};
+
+/** Детерминированная сериализация (порядок ключей не важен) для дедупликации. */
+const stableKey = (value: unknown): string => {
+  if (value === null || typeof value !== 'object') {
+    const json = JSON.stringify(value);
+    return json === undefined ? '' : json;
+  }
+  if (Array.isArray(value)) return `[${value.map((item) => stableKey(item)).join(',')}]`;
+  const obj = value as Record<string, unknown>;
+  return `{${Object.keys(obj)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${stableKey(obj[key])}`)
+    .join(',')}}`;
+};
+
+function diaryEntryKeys(
+  view: ProfileSearchDiaryView,
+  entry: Record<string, any>,
+  date: string,
+): { idKey: string; contentKey: string } {
+  const rawId = entry.id;
+  const id =
+    typeof rawId === 'string' ? rawId.trim() : typeof rawId === 'number' && Number.isFinite(rawId) ? String(rawId) : '';
+  const content: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(entry)) {
+    if (key !== 'id') content[key] = value;
+  }
+  let contentKey = '';
+  try {
+    contentKey = `${view}|${date}|${stableKey(content)}`;
+  } catch {
+    contentKey = '';
+  }
+  return { idKey: id ? `${view}|id:${id}` : '', contentKey };
+}
+
+function collectDiaryCandidates(storage: Storage | null): DiaryCandidate[] {
+  const out: DiaryCandidate[] = [];
+  // Дедупликация live/архив: одна запись не должна встречаться дважды.
+  // Записи с id сверяем по id, без id — по содержимому; две разные записи
+  // с разными id и одинаковым содержимым (две инъекции в один день) остаются.
+  const seenIds = new Set<string>();
+  const seenIdless = new Set<string>();
+  const seenContent = new Set<string>();
+
+  const collectSource = (view: ProfileSearchDiaryView, key: string, archived: boolean) => {
+    const entries: Array<{ entry: Record<string, any>; date: string; index: number }> = [];
+    readArray(storage, key).forEach((raw, index) => {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+      const entry = raw as Record<string, any>;
+      const date = typeof entry.date === 'string' ? entry.date.trim() : '';
+      if (!date) return;
+      entries.push({ entry, date, index });
+    });
+    if (entries.length > PROFILE_SEARCH_DIARY_SOURCE_LIMIT) {
+      entries.sort((a, b) => b.date.localeCompare(a.date));
+      entries.length = PROFILE_SEARCH_DIARY_SOURCE_LIMIT;
+    }
+
+    for (const { entry, date, index } of entries) {
+      const { idKey, contentKey } = diaryEntryKeys(view, entry, date);
+      if (idKey) {
+        if (seenIds.has(idKey)) continue;
+        if (contentKey && seenIdless.has(contentKey)) continue;
+      } else if (contentKey && (seenIdless.has(contentKey) || seenContent.has(contentKey))) {
+        continue;
+      }
+      if (idKey) seenIds.add(idKey);
+      else if (contentKey) seenIdless.add(contentKey);
+      if (contentKey) seenContent.add(contentKey);
+
+      const parts = DIARY_ENTRY_PARSERS[view](entry, date);
+      const archiveLabel = archived ? `Архив: ${DIARY_ARCHIVE_LABELS[view]}` : '';
+      const subtitleParts = archived ? [archiveLabel, ...parts.subtitleParts] : parts.subtitleParts;
+      const subtitle = subtitleParts.filter(Boolean).join(' · ');
+      const extraHay = archived
+        ? ['архив', DIARY_ARCHIVE_LABELS[view], `архив ${DIARY_ARCHIVE_LABELS[view].toLowerCase()}`, ...parts.extraHay]
+        : parts.extraHay;
+      const haystack = [
+        'дневник',
+        parts.title,
+        subtitle,
+        dateHay(date),
+        ...extraHay.map((part) => (part === undefined || part === null ? '' : String(part))),
+      ]
+        .join(' ')
+        .toLowerCase();
+      out.push({
+        id: `diary-${archived ? 'archive-' : ''}${view}-${date}-${index}`,
+        view,
+        date,
+        title: parts.title,
+        subtitle: subtitle || (archived ? archiveLabel : 'Запись дневника'),
+        haystack,
+        archived,
+      });
+    }
+  };
+
+  (Object.keys(DIARY_LIVE_KEYS) as ProfileSearchDiaryView[]).forEach((view) => {
+    collectSource(view, DIARY_LIVE_KEYS[view], false);
+    const archiveKey = PROFILE_SEARCH_DIARY_ARCHIVE_KEYS[view];
+    if (archiveKey) collectSource(view, archiveKey, true);
   });
 
   return out;
@@ -504,6 +593,7 @@ function searchDiaries(q: string, storage: Storage | null): ProfileSearchGroupRe
       group: 'diaries',
       title: candidate.title,
       subtitle: candidate.subtitle,
+      badge: candidate.archived ? 'Архив' : undefined,
       icon: meta.icon,
       color: meta.color,
       target: { kind: 'diary', view: candidate.view },

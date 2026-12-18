@@ -18,6 +18,7 @@ import { memoryStore } from '../../../../engines/weight-photo-store';
 import { toastStore, type Toast } from '../../../../core/toast';
 import { localIsoDate } from '../../../../core/local-date';
 import { runBackInterceptors } from '../../../../core/native-bridge';
+import { colors, withAlpha } from '../ui';
 
 const GOALS = { sleepHours: 8, weightKg: 80, systolicTarget: 120 };
 const noop = () => {};
@@ -45,18 +46,25 @@ afterEach(() => {
 });
 
 describe('WeightDiary — акцент профиля без сырого зелёного', () => {
-  it('фон, шапка и «Быстрый ввод» используют var(--profile-accent), без #34c759/52,199,89', async () => {
+  it('фон, шапка и «Быстрый ввод» используют withAlpha(colors.primary), без сырого зелёного', async () => {
     localStorage.setItem('he_weight_log', JSON.stringify([{ date: '2026-09-01', weight: 80 }]));
     const { container } = render(
       <WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />,
     );
     await act(async () => {});
     const dialog = screen.getByRole('dialog', { name: 'Дневник веса и замеров' });
-    expect(dialog.getAttribute('style')).toContain('rgba(var(--profile-accent-rgb, 52, 211, 153), 0.14)');
+    expect(dialog.getAttribute('style')).toContain(withAlpha(colors.primary, '24'));
+    expect(dialog.getAttribute('style')).toContain(withAlpha(colors.primary, '12'));
     const html = container.innerHTML;
+    expect(html).toContain(withAlpha(colors.primary, '1a'));
+    expect(html).toContain(withAlpha(colors.primary, '2e'));
     expect(html).not.toContain('#34c759');
+    expect(html).not.toContain('#22c55e');
+    expect(html).not.toContain('#4ade80');
     expect(html).not.toContain('rgba(52,199,89');
-    expect(html).toContain('rgba(var(--profile-accent-rgb, 52, 211, 153), 0.10)');
+    expect(html).not.toContain('rgba(52,211,153');
+    expect(html).not.toContain('rgba(34,197,94');
+    expect(html).not.toContain('rgba(74,222,128');
   });
 });
 
