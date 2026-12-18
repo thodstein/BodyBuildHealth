@@ -129,17 +129,24 @@ describe('buildArmSkeleton: дни недели без повторов', () => 
   });
 });
 
-describe('визард: выбор Пауэрлифтинга переключает цель на powerlifting', () => {
-  it('на шаге параметров цель = powerlifting, селект цели disabled', async () => {
+describe('визард: выбор Пауэрлифтинга переключает цель на powerlifting (RU-подпись в сводке)', () => {
+  it('на шаге параметров цель показана RU-подписью, селект цели disabled', async () => {
     const { container } = render(<ProgramManagerPanelWithProvider />);
     clickWizard(container);
     expect(await screen.findByText(/Визард — шаг 1 из 3/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Пауэрлифтинг/ }));
     fireEvent.click(screen.getByText('Далее →'));
+    const goalLabel = container.querySelector('.manual-wiz-summary [data-goal-label]')?.textContent ?? '';
+    expect(goalLabel).toBe('🏆 Пауэрлифтинг');
+    expect(goalLabel).not.toContain('powerlifting');
     const summary = container.querySelector('.manual-wiz-summary')?.textContent ?? '';
-    expect(summary).toContain('powerlifting');
+    expect(summary).toContain('Пауэрлифтинг');
+    expect(summary).not.toContain('powerlifting');
     expect(summary).not.toContain('hypertrophy');
-    expect(screen.getByLabelText('Цель программы')).toBeDisabled();
+    const goalField = screen.getByLabelText('Цель программы');
+    expect(goalField).toBeDisabled();
+    expect(goalField.textContent).toContain('Пауэрлифтинг');
+    expect(goalField.textContent).not.toContain('—');
   });
 });
 

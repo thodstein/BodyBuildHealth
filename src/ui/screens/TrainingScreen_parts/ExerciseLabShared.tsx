@@ -1,5 +1,5 @@
 import React from 'react';
-import { EXERCISE_CATALOG, getExerciseById, getSubstitutes } from '../../../core/exercise-catalog';
+import { EXERCISE_CATALOG_FULL, getExerciseByIdFull, getSubstitutes } from '../../../core/exercise-catalog';
 import { getExerciseBio } from '../../../data/exercise-biomechanics-db';
 import {
   getTechnique,
@@ -477,7 +477,7 @@ export function getExerciseRegion(exId: string, group: string): string {
   } catch {
     /* ignore */
   }
-  const ex = EXERCISE_CATALOG.find((e) => e.id === exId);
+  const ex = EXERCISE_CATALOG_FULL.find((e) => e.id === exId);
   const text = `${ex?.name ?? ''} ${ex?.targetMuscle ?? ''}`.toLowerCase();
   for (const [region, re] of REGION_KEYWORDS[group] ?? []) {
     if (valid.has(region) && re.test(text)) return region;
@@ -848,7 +848,7 @@ export const TechniqueDetail: React.FC<{
     isMainLift: ex.type === 'compound',
   });
   const subs = getSubstitutes(ex.id);
-  const subList = subs ? subs.substitutes.filter((s: any) => getExerciseById(s.id)) : [];
+  const subList = subs ? subs.substitutes.filter((s: any) => getExerciseByIdFull(s.id)) : [];
   return (
     <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
       <div style={{ ...secTitle, fontSize: 10 * s }}>📊 Технический счёт ({score.total}/100)</div>
@@ -1009,7 +1009,7 @@ export const TechniqueDetail: React.FC<{
                   border: '1px solid rgba(168,85,247,0.1)',
                 }}
               >
-                <span style={{ color: '#c084fc', fontWeight: 600 }}>{getExerciseById(ss.id)?.name || ss.id}</span>
+                <span style={{ color: '#c084fc', fontWeight: 600 }}>{getExerciseByIdFull(ss.id)?.name || ss.id}</span>
                 {ss.reason && <span style={{ color: DIM, marginLeft: 3, fontSize: 10 * s }}>— {ss.reason}</span>}
               </div>
             ))}

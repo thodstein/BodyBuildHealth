@@ -4,7 +4,7 @@
  *
  * Extracted to enable isolated testing and reduce ProgramManagerPanel size.
  */
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { getAllPrograms, type FullProgram } from '../../../engines/complete-program-library.engine';
 import { cycleTemplateToFullProgram } from '../../../engines/bb/cycle-to-plan';
 import { newId } from '../../../engines/user-program/user-program.types';
@@ -123,6 +123,7 @@ import {
 import { labTrainingAdjust } from './lab-training-adjust';
 import { suggestFeeders } from '../../../engines/bb/bb-autocoach.engine';
 import { useDataLink } from '../../../core/data-link';
+import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { localIsoDate } from '../../../core/local-date';
 import { notifyPlRuntimeSaved, PL_RUNTIME_KEY } from '../../../core/pl-runtime-events';
 import { useOriginalPrograms } from './useOriginalPrograms';
@@ -1063,6 +1064,11 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
         `<div class="meta">ПМ: присед ${escapeHtml(wm?.squat ?? '-')} · жим ${escapeHtml(wm?.bench ?? '-')} · тяга ${escapeHtml(wm?.deadlift ?? '-')} кг</div>`,
       );
       const hybridCycleWeeks = cycle ? Math.max(1, expandCycleWeeks(cycle).length || cycle.meta.weeks || 1) : 1;
+      if (cycle) {
+        // Как в PL LMS-ветке: сводка фаз цикла перед таблицами недель.
+        const phaseSummary = printedCyclePhaseSummary(cycle, totalWeeks, hybridCycleWeeks);
+        if (phaseSummary) html.push(`<div class="meta">${escapeHtml(phaseSummary)}</div>`);
+      }
       for (let weekNumber = 1; weekNumber <= totalWeeks; weekNumber++) {
         // Недели сверх длины цикла повторяют его по кругу (1..N), а не клонируют
         // последнюю (для 4-нед цикла это была бы делод-неделя 4).
@@ -1212,6 +1218,11 @@ export function buildEditorGuide(program: UserProgram): EditorGuideInfo {
   };
 }
 
+/** Обработчик внешнего запроса выхода из редактора: синхронно проверяет
+ *  грязность — clean → сразу onBack() и true; dirty → открывает единый
+ *  3-кнопочный диалог и резолвится true после выхода / false если остались. */
+export type ProgramEditorExitHandler = () => Promise<boolean>;
+
 export interface ProgramEditorProps {
   program: UserProgram;
   onChange: (p: UserProgram) => void;
@@ -1231,6 +1242,10 @@ export interface ProgramEditorProps {
   stepOverride?: { step: 'profile' | 'params' | 'weeks'; nonce: number } | null;
   /** Вызывается после применения stepOverride, чтобы родитель сбросил его. */
   onStepOverrideApplied?: () => void;
+  /** Единый внешний запрос выхода из редактора (ProgramManagerPanel: верхняя
+   *  навигация, ManualStepper «Выбор», constructorExitGuard, Android back).
+   *  Редактор регистрирует обработчик на время жизни инстанса. */
+  onExitHandlerChange?: (handler: ProgramEditorExitHandler | null) => void;
 }
 
 export const ProgramEditor: React.FC<ProgramEditorProps> = ({
@@ -1247,6 +1262,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   onDirtyChange,
   stepOverride = null,
   onStepOverrideApplied,
+  onExitHandlerChange,
 }) => {
   const dir = program.meta.direction;
   /** PL-программа, привязанная к LMS-циклу: недели задаёт цикл, а не пользователь. */
@@ -1436,7 +1452,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     [program, onChangeWithUndo, showToast],
   );
   // F4: ConfirmDialog replaces window.confirm (доступен и загрузчикам программ ниже)
-  const { confirm, confirmChoice } = useConfirmDialog();
+  const { confirm } = useConfirmDialog();
 
   // Карточка «🗓 Неделя — расписание» (BB): попап смены/назначения дня недели
   const [schedulePick, setSchedulePick] = useState<SchedulePick | null>(null);
@@ -2027,29 +2043,141 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       window.removeEventListener('keydown', onKeyCapture, true);
     };
   }, []);
-  // U4: подтверждение выхода без сохранения
-  const safeBack = async () => {
+  // U4: подтверждение выхода без сохранения — три явных действия.
+  // ConfirmDialog умеет только две кнопки, поэтому диалог собран здесь:
+  // «Сохранить и выйти» (зелёная), «Выйти без сохранения» (danger) и
+  // «Остаться в редакторе» (фокус по умолчанию — Enter не выходит с потерей).
+  const [exitDialogOpen, setExitDialogOpen] = useState(false);
+  const [exitSaveFailed, setExitSaveFailed] = useState(false);
+  const exitDialogRef = useRef<HTMLDivElement>(null);
+  const exitStayRef = useRef<HTMLButtonElement>(null);
+  const exitTitleId = useId();
+  const exitMessageId = useId();
+  const exitErrorId = useId();
+  // Внешний запрос выхода (guard/верхняя навигация/APK back): резолвим его
+  // промис, когда пользователь выбрал действие в этом же диалоге.
+  const pendingExitRequestRef = useRef<{ promise: Promise<boolean>; resolve: (exited: boolean) => void } | null>(null);
+  const resolvePendingExit = (exited: boolean) => {
+    const pending = pendingExitRequestRef.current;
+    pendingExitRequestRef.current = null;
+    pending?.resolve(exited);
+  };
+  const finishExit = (exited: boolean) => {
+    setExitDialogOpen(false);
+    setExitSaveFailed(false);
+    if (exited) {
+      onBack();
+      resolvePendingExit(true);
+    } else {
+      resolvePendingExit(false);
+    }
+  };
+  const closeExitDialog = () => finishExit(false);
+  // Смена программы внутри инстанса закрывает диалог выхода.
+  useEffect(() => {
+    setExitDialogOpen(false);
+    setExitSaveFailed(false);
+    resolvePendingExit(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [program.meta.id]);
+  // Размонтирование с открытым внешним запросом не должно «подвешивать» guard.
+  useEffect(
+    () => () => {
+      resolvePendingExit(false);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  // Внешний запрос выхода — единый сценарий для ВСЕХ путей менеджера:
+  // грязно → этот же 3-кнопочный диалог; чисто → сразу onBack().
+  const requestExit = (): Promise<boolean> => {
+    if (!isDirtyNow()) {
+      onBack();
+      return Promise.resolve(true);
+    }
+    if (pendingExitRequestRef.current) return pendingExitRequestRef.current.promise;
+    let resolveExit!: (exited: boolean) => void;
+    const promise = new Promise<boolean>((resolve) => {
+      resolveExit = resolve;
+    });
+    pendingExitRequestRef.current = { promise, resolve: resolveExit };
+    setExitSaveFailed(false);
+    setExitDialogOpen(true);
+    return promise;
+  };
+  const requestExitRef = useRef(requestExit);
+  requestExitRef.current = requestExit;
+  useEffect(() => {
+    if (!onExitHandlerChange) return;
+    onExitHandlerChange(() => requestExitRef.current());
+    return () => onExitHandlerChange(null);
+  }, [onExitHandlerChange]);
+  const safeBack = () => {
     // Грязность считаем синхронно по ref: правка + мгновенный «←» не теряются.
     if (!isDirtyNow()) {
       onBack();
       return;
     }
-    const choice = await confirmChoice({
-      title: 'Несохранённые изменения',
-      message: 'Есть несохранённые изменения. Выйти без сохранения?',
-      confirmLabel: 'Выйти',
-      cancelLabel: 'Сохранить',
-      danger: true,
-    });
-    if (choice === 'confirm') {
-      // «Выйти» — выйти без сохранения.
-      onBack();
-    } else if (choice === 'cancel') {
-      // «Сохранить» — сохранить и выйти, только если запись прошла.
-      if (handleSave('Ручная правка')) onBack();
-    }
-    // 'dismiss' (клик по фону / Android back) — остаёмся в редакторе, не сохраняем.
+    setExitSaveFailed(false);
+    setExitDialogOpen(true);
   };
+  const exitWithSave = () => {
+    let saved = false;
+    try {
+      saved = handleSave('Ручная правка') === true;
+    } catch {
+      saved = false;
+    }
+    if (saved) {
+      finishExit(true);
+      return;
+    }
+    // Ошибка записи: диалог остаётся открытым, текст ошибки — внутри (role=alert),
+    // фокус не теряется (эффект фокуса завязан только на открытие диалога).
+    setExitSaveFailed(true);
+  };
+  const exitWithoutSave = () => finishExit(true);
+  useAndroidBackHandler(exitDialogOpen, () => finishExit(false));
+  useEffect(() => {
+    if (!exitDialogOpen) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    // Безопасный дефолт: фокус на «Остаться в редакторе».
+    exitStayRef.current?.focus?.();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        finishExit(false);
+        return;
+      }
+      if (event.key !== 'Tab' || !exitDialogRef.current) return;
+      const focusable = Array.from(
+        exitDialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]),[href],input,select,textarea,[tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (event.shiftKey && (active === first || !exitDialogRef.current.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !exitDialogRef.current.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true);
+      previousFocus?.focus?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exitDialogOpen]);
   // U5: при ручном сохранении — обновляем baseline
   const handleSave = useCallback(
     (note?: string, override?: UserProgram): boolean => {
@@ -2114,18 +2242,37 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   const handleSaveRef = useRef(handleSave);
   handleSaveRef.current = handleSave;
   // Автосохранение без note: не плодит ревизию «Автосохранение» и не вытесняет ручные.
-  useEffect(() => {
-    const timer = setInterval(() => {
-      try {
-        if (isProgramDirty(programRef.current)) {
-          handleSaveRef.current();
-        }
-      } catch {
-        /* ignore */
+  const flushAutosave = useCallback(() => {
+    try {
+      if (isProgramDirty(programRef.current)) {
+        handleSaveRef.current();
       }
-    }, UI_METRICS.autosaveMs);
-    return () => clearInterval(timer);
+    } catch {
+      /* ignore */
+    }
   }, [isProgramDirty]);
+  useEffect(() => {
+    const timer = setInterval(flushAutosave, UI_METRICS.autosaveMs);
+    return () => clearInterval(timer);
+  }, [flushAutosave]);
+  // Флаш при уходе/сворачивании страницы: visibilitychange (hidden), pagehide и
+  // beforeunload (без preventDefault — без браузерного диалога). handleSave
+  // синхронно обновляет baseline, поэтому повторное событие не дублирует запись.
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden' || document.hidden) flushAutosave();
+    };
+    const onPageHide = () => flushAutosave();
+    const onBeforeUnload = () => flushAutosave();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
+  }, [flushAutosave]);
   // Ctrl+S — быстрое сохранение (раскладка-независимо по e.code)
   useEffect(() => {
     const onSaveKey = (e: KeyboardEvent) => {
@@ -2545,9 +2692,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
           aria-label="К списку"
           style={{
             ...BTN_GHOST,
-            width: 38,
-            minWidth: 38,
-            minHeight: 38,
+            width: 44,
+            minWidth: 44,
+            minHeight: 44,
             padding: 0,
             fontSize: 15,
             borderColor: 'rgba(255,255,255,0.14)',
@@ -2593,7 +2740,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             ...BTN,
             padding: '7px 14px',
             fontSize: 11,
-            minHeight: 38,
+            minHeight: 44,
             boxShadow: '0 4px 14px rgba(0,230,138,0.22)',
           }}
         >
@@ -2610,8 +2757,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            width: 38,
-            height: 38,
+            width: 44,
+            minWidth: 44,
+            height: 44,
+            minHeight: 44,
             borderRadius: 10,
             cursor: 'pointer',
             background: showMore ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
@@ -2765,8 +2914,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              width: 32,
-              height: 32,
+              width: 44,
+              minWidth: 44,
+              height: 44,
+              minHeight: 44,
               borderRadius: 8,
               cursor: 'pointer',
               background: 'transparent',
@@ -2786,8 +2937,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              width: 32,
-              height: 32,
+              width: 44,
+              minWidth: 44,
+              height: 44,
+              minHeight: 44,
               borderRadius: 8,
               cursor: 'pointer',
               background: 'transparent',
@@ -6154,6 +6307,116 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
 
       {/* Локальный toast для сообщений внутри редактора (авто-черновик, к выполнению и т.п.) */}
       {ToastNode}
+
+      {/* U4: выход из редактора с несохранёнными правками — 3 явных действия */}
+      {exitDialogOpen && (
+        <div
+          className="train-confirm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeExitDialog();
+          }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 10000,
+            background: 'rgba(0,0,0,0.7)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <div
+            ref={exitDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={exitTitleId}
+            aria-describedby={exitSaveFailed ? `${exitMessageId} ${exitErrorId}` : exitMessageId}
+            tabIndex={-1}
+            className="train-confirm-card"
+            style={{
+              background: 'rgba(26,28,38,0.95)',
+              backdropFilter: 'blur(20px) saturate(160%)',
+              border: '1px solid rgba(245,158,11,0.35)',
+              borderRadius: 16,
+              padding: 20,
+              maxWidth: 360,
+              width: '100%',
+              boxShadow: '0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(245,158,11,0.15)',
+              outline: 'none',
+            }}
+          >
+            <div id={exitTitleId} style={{ fontSize: 14, fontWeight: 800, color: '#f59e0b', marginBottom: 8 }}>
+              ⚠ Несохранённые изменения
+            </div>
+            <div id={exitMessageId} style={{ fontSize: 12, color: '#fff', lineHeight: 1.5, marginBottom: 16 }}>
+              Есть несохранённые изменения. Сохранить перед выходом или выйти без сохранения?
+            </div>
+            {exitSaveFailed && (
+              <div
+                id={exitErrorId}
+                role="alert"
+                style={{
+                  marginBottom: 12,
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  background: 'rgba(239,68,68,0.14)',
+                  border: '1px solid rgba(239,68,68,0.4)',
+                  color: '#fecaca',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  lineHeight: 1.4,
+                }}
+              >
+                ⚠ {saveError || 'Не удалось сохранить программу'}
+              </div>
+            )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <button
+                type="button"
+                onClick={exitWithSave}
+                style={{
+                  ...BTN,
+                  width: '100%',
+                  minHeight: 44,
+                  background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+                  color: '#06281c',
+                }}
+              >
+                💾 Сохранить и выйти
+              </button>
+              <button
+                type="button"
+                onClick={exitWithoutSave}
+                style={{
+                  ...BTN_GHOST,
+                  width: '100%',
+                  minHeight: 44,
+                  borderColor: 'rgba(239,68,68,0.55)',
+                  color: '#fca5a5',
+                }}
+              >
+                Выйти без сохранения
+              </button>
+              <button
+                ref={exitStayRef}
+                type="button"
+                onClick={closeExitDialog}
+                style={{
+                  ...BTN_GHOST,
+                  width: '100%',
+                  minHeight: 44,
+                  borderColor: 'rgba(255,255,255,0.18)',
+                  color: '#fff',
+                }}
+              >
+                Остаться в редакторе
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Unified Library Drawer — BB+PL+Templates+Fav */}
       {editorLibOpen === 'library' && (

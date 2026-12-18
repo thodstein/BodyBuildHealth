@@ -3,14 +3,14 @@
  * в ручном ББ-редакторе.
  *
  * Карточки берут ключи из `GROUP_RU` (18 ключей: broad + гранулярные biceps/quads/
- * delt_front/abs/traps/forearms/full…). В каталоге `EXERCISE_CATALOG.group` есть
+ * delt_front/abs/traps/forearms/full…). В каталоге `EXERCISE_CATALOG_FULL.group` есть
  * только broad-группы (chest/back/legs/shoulders/arms/core + единичные triceps/calves),
  * поэтому `getExercisesByGroup('biceps')` и т.п. возвращали [] — «нет упражнений»,
  * а broad-группы резались до 6 — «очень мало». Здесь ключ карточки разворачивается
  * в реальный пул каталога (с уточнением для гранулярных групп) и сортируется под
  * профиль: избранное → слабые → база → доступный инвентарь.
  */
-import { EXERCISE_CATALOG } from '../../../core/exercise-catalog';
+import { EXERCISE_CATALOG_FULL } from '../../../core/exercise-catalog';
 import type { Exercise } from '../../../core/types';
 import { isAxialLoadExercise } from '../../../engines/exercise-selector.engine';
 import { GROUP_RU } from './program-types';
@@ -26,7 +26,7 @@ export interface QuickAddExercise {
 }
 
 interface QuickGroupBucket {
-  /** Группы каталога (`EXERCISE_CATALOG.group`). */
+  /** Группы каталога (`EXERCISE_CATALOG_FULL.group`). */
   groups: readonly string[];
   /** Уточнение для гранулярных карточек (по targetMuscle/названию). */
   match?: RegExp;
@@ -66,15 +66,15 @@ export function catalogPoolForQuickGroup(key: string): Exercise[] {
   const bucket = QUICK_GROUP_BUCKETS[key];
   if (!bucket) return [];
   const base = bucket.groups.length
-    ? EXERCISE_CATALOG.filter((e) => bucket.groups.includes(e.group ?? ''))
-    : EXERCISE_CATALOG.slice();
+    ? EXERCISE_CATALOG_FULL.filter((e) => bucket.groups.includes(e.group ?? ''))
+    : EXERCISE_CATALOG_FULL.slice();
   if (bucket.match && base.length > 0) {
     const refined = base.filter((e) => bucket.match!.test(`${e.targetMuscle ?? ''} ${e.name ?? ''}`));
     if (refined.length > 0) return refined;
   }
   if (base.length > 0) return base;
   // Страховка: группа известна, но по фильтру пусто — отдаём каталог, чтобы карточка не была пустой.
-  return EXERCISE_CATALOG.slice();
+  return EXERCISE_CATALOG_FULL.slice();
 }
 
 /** Строки быстрого добавления под профиль (избранное → слабые → база → инвентарь). */

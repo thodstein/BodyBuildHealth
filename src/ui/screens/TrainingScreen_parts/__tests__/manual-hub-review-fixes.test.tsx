@@ -132,11 +132,9 @@ describe('1. синхронная грязность и выход', () => {
     await act(async () => {
       pending = requestConstructorExit();
     });
-    expect(
-      await screen.findByText(/Есть несохранённые изменения\. Выйти из редактора без сохранения\?/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Несохранённые изменения/)).toBeInTheDocument();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Остаться' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Остаться в редакторе' }));
       expect(await pending).toBe(false);
     });
     expect((screen.getByLabelText('Название программы') as HTMLInputElement).value).toBe('Мгновенная правка');
@@ -154,9 +152,7 @@ describe('1. синхронная грязность и выход', () => {
     act(() => {
       runBackInterceptors();
     });
-    expect(
-      await screen.findByText(/Есть несохранённые изменения\. Выйти из редактора без сохранения\?/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Несохранённые изменения/)).toBeInTheDocument();
   });
 
   it('после сохранения onDirtyChange(false) приходит сразу, индикатор «сохранено»', async () => {

@@ -65,7 +65,7 @@ import { ExerciseLabPicker } from './ExerciseLabPicker';
 import { BbProgramLibraryPicker } from './BbProgramLibraryPicker';
 import { BbContextPanel } from './program-editor-context-panels';
 import { BBEditor, PLEditor, BBConstraintsPanel, TRAINING_DAY_NAMES } from './ProgramEditorComponents';
-import { ProgramEditor, buildEditorGuide } from './ProgramEditorView';
+import { ProgramEditor, buildEditorGuide, type ProgramEditorExitHandler } from './ProgramEditorView';
 import { ConfirmDialogProvider, useConfirmDialog } from './ConfirmDialog';
 import { TrainingModal } from './TrainingModal';
 import { useProgramUndo } from './hooks/useProgramUndo';
@@ -1469,26 +1469,52 @@ export const ProgramManagerPanel: React.FC = () => {
   // Размонтирование панели не должно оставлять висящий таймер долгого нажатия.
   useEffect(() => () => cancelProgLongPress(), [cancelProgLongPress]);
 
-  // Выход из редактора: подтверждение только при несохранённых правках.
+  // Выход из редактора: единый сценарий для всех путей (компактбар «←»,
+  // верхняя навигация «← К выбору», ManualStepper «Выбор», constructorExitGuard,
+  // Android back). Пока редактор смонтирован, запрос уходит в него (exitRequest):
+  // он синхронно проверяет грязность и либо сразу закрывается через onBack,
+  // либо открывает свой 3-кнопочный диалог; менеджер лишь ждёт ответ.
   const editingRef = useRef(editing);
   editingRef.current = editing;
   const editorDirtyRef = useRef(editorDirty);
   editorDirtyRef.current = editorDirty;
   const editingOpen = Boolean(editing);
-  const exitEditorWithConfirm = useCallback(async (): Promise<boolean> => {
-    if (editingRef.current && editorDirtyRef.current) {
-      const ok = await confirm({
+  const mstepRef = useRef(mstep);
+  mstepRef.current = mstep;
+  // Обработчик выхода, зарегистрированный смонтированным редактором.
+  const editorExitHandlerRef = useRef<ProgramEditorExitHandler | null>(null);
+  const registerEditorExitHandler = useCallback((handler: ProgramEditorExitHandler | null) => {
+    editorExitHandlerRef.current = handler;
+  }, []);
+  const exitEditorWithConfirm = useCallback((): Promise<boolean> => {
+    if (!editingRef.current) return Promise.resolve(true);
+    const handler = editorExitHandlerRef.current;
+    // Шаг «Итог» показывает сводку вместо редактора — его диалог там не смонтирован.
+    // Для несохранённых правок на этом шаге оставляем подтверждение менеджера.
+    if (mstepRef.current === 'final' || !handler) {
+      if (!editorDirtyRef.current) {
+        closeEditor();
+        return Promise.resolve(true);
+      }
+      return confirm({
         title: 'Несохранённые изменения',
         message: 'Есть несохранённые изменения. Выйти из редактора без сохранения?',
-        confirmLabel: 'Выйти',
-        cancelLabel: 'Остаться',
+        confirmLabel: 'Выйти без сохранения',
+        cancelLabel: 'Остаться в редакторе',
         danger: true,
+      }).then((ok) => {
+        if (ok && editingRef.current) closeEditor();
+        return ok;
       });
-      if (!ok) return false;
     }
-    if (editingRef.current) closeEditor();
-    return true;
-  }, [confirm, closeEditor]);
+    // Редактор сам синхронно проверяет грязность: clean → onBack(), dirty → его
+    // единый 3-кнопочный диалог; повторные запросы дедуплицируются в редакторе.
+    try {
+      return handler();
+    } catch {
+      return Promise.resolve(false);
+    }
+  }, [closeEditor, confirm]);
   // Верхняя панель конструктора (TrainingScreen) спрашивает guard перед закрытием.
   useEffect(() => {
     if (!editingOpen) {
@@ -2902,6 +2928,7 @@ export const ProgramManagerPanel: React.FC = () => {
           onDirtyChange={setEditorDirty}
           stepOverride={stepOverride}
           onStepOverrideApplied={() => setStepOverride(null)}
+          onExitHandlerChange={registerEditorExitHandler}
         />
         {toast && <ManualToast text={toast} />}
       </div>

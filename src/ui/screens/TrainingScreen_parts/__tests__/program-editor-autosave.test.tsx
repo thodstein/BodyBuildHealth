@@ -5,7 +5,7 @@
  *    закрытие диалога фоном (dismiss) — остаёмся в редакторе и ничего не сохраняем.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { useState } from 'react';
 import { ProgramEditor } from '../ProgramEditorView';
 import { ConfirmDialogProvider } from '../ConfirmDialog';
@@ -134,16 +134,16 @@ describe('ProgramEditor: safeBack', () => {
     expect(onBack).not.toHaveBeenCalled();
   });
 
-  it('«Выйти» — выходит без сохранения', async () => {
+  it('«Выйти без сохранения» — выходит без сохранения', async () => {
     const { onSave, onBack } = await renderDirty();
-    fireEvent.click(screen.getByRole('button', { name: 'Выйти' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Выйти без сохранения' }));
     await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it('«Сохранить» — сохраняет и выходит', async () => {
+  it('«Сохранить и выйти» — сохраняет и выходит', async () => {
     const { onSave, onBack } = await renderDirty();
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+    fireEvent.click(screen.getByRole('button', { name: /Сохранить и выйти/ }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0][0]).toBe('Ручная правка');
     await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
@@ -157,11 +157,17 @@ describe('ProgramEditor: safeBack', () => {
     expect(onBack).not.toHaveBeenCalled();
   });
 
-  it('«Сохранить» при ошибке записи — не выходит', async () => {
+  it('«Сохранить и выйти» при ошибке записи — диалог остаётся с ошибкой, не выходит', async () => {
     const { onSave, onBack } = await renderDirty(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+    const saveBtn = screen.getByRole('button', { name: /Сохранить и выйти/ });
+    saveBtn.focus();
+    fireEvent.click(saveBtn);
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onBack).not.toHaveBeenCalled();
+    // Диалог не закрывается при ошибке: ошибка видна внутри (role=alert), фокус на кнопке.
+    expect(screen.getByText(/Несохранённые изменения/)).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toMatch(/Не сохранено/);
+    expect(document.activeElement).toBe(saveBtn);
   });
 });
 

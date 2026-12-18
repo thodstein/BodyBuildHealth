@@ -24,8 +24,40 @@ vi.mock('../auto-fill-draft', async (importOriginal) => {
 vi.mock('../ProgramEditorView', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../ProgramEditorView')>();
   const ReactMod = await import('react');
-  const FakeEditor = (props: any) =>
-    ReactMod.createElement(
+  const FakeEditor = (props: any) => {
+    const [dirty, setDirty] = ReactMod.useState(false);
+    const [exitOpen, setExitOpen] = ReactMod.useState(false);
+    const stateRef = ReactMod.useRef({ dirty: false });
+    stateRef.current.dirty = dirty;
+    const pendingRef = ReactMod.useRef<any>(null);
+    const requestExitRef = ReactMod.useRef<() => Promise<boolean>>(() => Promise.resolve(true));
+    requestExitRef.current = () => {
+      if (!stateRef.current.dirty) {
+        props.onBack?.();
+        return Promise.resolve(true);
+      }
+      if (pendingRef.current) return pendingRef.current.promise;
+      let resolveExit!: (exited: boolean) => void;
+      const promise = new Promise<boolean>((resolve) => {
+        resolveExit = resolve;
+      });
+      pendingRef.current = { promise, resolve: resolveExit };
+      setExitOpen(true);
+      return promise;
+    };
+    ReactMod.useEffect(() => {
+      if (!props.onExitHandlerChange) return;
+      props.onExitHandlerChange(() => requestExitRef.current());
+      return () => props.onExitHandlerChange(null);
+    }, [props.onExitHandlerChange]);
+    const closeExit = (exited: boolean) => {
+      setExitOpen(false);
+      const pending = pendingRef.current;
+      pendingRef.current = null;
+      pending?.resolve(exited);
+      if (exited) props.onBack?.();
+    };
+    return ReactMod.createElement(
       'div',
       { className: 'manual-constructor--editor', 'data-fake-editor': '1' },
       ReactMod.createElement('div', { 'data-fake-title': '1' }, props.program?.meta?.title ?? ''),
@@ -35,12 +67,26 @@ vi.mock('../ProgramEditorView', async (importOriginal) => {
       }),
       ReactMod.createElement(
         'button',
-        { type: 'button', 'data-fake-dirty': '1', onClick: () => props.onDirtyChange?.(true) },
+        {
+          type: 'button',
+          'data-fake-dirty': '1',
+          onClick: () => {
+            setDirty(true);
+            props.onDirtyChange?.(true);
+          },
+        },
         'dirty',
       ),
       ReactMod.createElement(
         'button',
-        { type: 'button', 'data-fake-clean': '1', onClick: () => props.onDirtyChange?.(false) },
+        {
+          type: 'button',
+          'data-fake-clean': '1',
+          onClick: () => {
+            setDirty(false);
+            props.onDirtyChange?.(false);
+          },
+        },
         'clean',
       ),
       ReactMod.createElement(
@@ -53,7 +99,36 @@ vi.mock('../ProgramEditorView', async (importOriginal) => {
         { type: 'button', 'data-fake-save': '1', onClick: () => props.onSave?.('Тест') },
         'save',
       ),
+      exitOpen
+        ? ReactMod.createElement(
+            'div',
+            { role: 'dialog', 'aria-modal': 'true', className: 'train-confirm', 'data-fake-exit-dialog': '1' },
+            ReactMod.createElement('div', null, '⚠ Несохранённые изменения'),
+            ReactMod.createElement(
+              'button',
+              { type: 'button', onClick: () => closeExit(true) },
+              'Выйти без сохранения',
+            ),
+            ReactMod.createElement(
+              'button',
+              {
+                type: 'button',
+                onClick: () => {
+                  props.onSave?.('Ручная правка');
+                  closeExit(true);
+                },
+              },
+              '💾 Сохранить и выйти',
+            ),
+            ReactMod.createElement(
+              'button',
+              { type: 'button', onClick: () => closeExit(false) },
+              'Остаться в редакторе',
+            ),
+          )
+        : null,
     );
+  };
   return { ...actual, ProgramEditor: FakeEditor };
 });
 
@@ -88,7 +163,7 @@ afterEach(() => {
 });
 
 describe('guard выхода из редактора (ProgramManagerPanel)', () => {
-  it('clean выходит без диалога; dirty спрашивает, «Остаться» — false, «Выйти» — true', async () => {
+  it('clean выходит без диалога; dirty показывает единый диалог: «Остаться» — false, «Выйти» — true', async () => {
     seedProgram('Программа A');
     const { container } = render(<ProgramManagerPanelWithProvider />);
     fireEvent.click(screen.getByLabelText('Открыть программу'));
@@ -110,12 +185,11 @@ describe('guard выхода из редактора (ProgramManagerPanel)', () 
     await act(async () => {
       pending = requestConstructorExit();
     });
-    expect(
-      await screen.findByText(/Есть несохранённые изменения\. Выйти из редактора без сохранения\?/),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Остаться' })).toBeInTheDocument();
+    expect(await screen.findByText(/Несохранённые изменения/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Остаться в редакторе' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Выйти без сохранения' })).toBeInTheDocument();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Остаться' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Остаться в редакторе' }));
       expect(await pending).toBe(false);
     });
     expect(fakeEditor(container)).toBeTruthy();
@@ -123,7 +197,7 @@ describe('guard выхода из редактора (ProgramManagerPanel)', () 
     await act(async () => {
       pending = requestConstructorExit();
     });
-    const leaveBtn = await screen.findByRole('button', { name: 'Выйти' });
+    const leaveBtn = await screen.findByRole('button', { name: 'Выйти без сохранения' });
     await act(async () => {
       fireEvent.click(leaveBtn);
       expect(await pending).toBe(true);
@@ -132,7 +206,7 @@ describe('guard выхода из редактора (ProgramManagerPanel)', () 
     expect(container.querySelector('.manual-prog-list')).toBeTruthy();
   });
 
-  it('APK back в редакторе: подтверждение; отказ остаётся, согласие выходит в список', async () => {
+  it('APK back в редакторе: единый диалог; отказ остаётся, согласие выходит в список', async () => {
     seedProgram('Программа A');
     const { container } = render(<ProgramManagerPanelWithProvider />);
     fireEvent.click(screen.getByLabelText('Открыть программу'));
@@ -142,20 +216,20 @@ describe('guard выхода из редактора (ProgramManagerPanel)', () 
     act(() => {
       runBackInterceptors();
     });
-    expect(await screen.findByText(/Выйти из редактора без сохранения/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Остаться' }));
-    await waitFor(() => expect(screen.queryByText(/Выйти из редактора без сохранения/)).toBeNull());
+    expect(await screen.findByText(/Несохранённые изменения/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Остаться в редакторе' }));
+    await waitFor(() => expect(screen.queryByText(/Несохранённые изменения/)).toBeNull());
     expect(fakeEditor(container)).toBeTruthy();
 
     act(() => {
       runBackInterceptors();
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Выйти' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Выйти без сохранения' }));
     await waitFor(() => expect(fakeEditor(container)).toBeNull());
     expect(container.querySelector('.manual-prog-list')).toBeTruthy();
   });
 
-  it('пилюля «1 Выбор» при dirty спрашивает подтверждение, при clean выходит сразу', async () => {
+  it('пилюля «1 Выбор» при dirty показывает единый диалог, при clean выходит сразу', async () => {
     seedProgram('Программа A');
     const { container } = render(<ProgramManagerPanelWithProvider />);
     fireEvent.click(screen.getByLabelText('Открыть программу'));
@@ -170,11 +244,11 @@ describe('guard выхода из редактора (ProgramManagerPanel)', () 
     await waitFor(() => expect(fakeEditor(container)).toBeTruthy());
     fireEvent.click(container.querySelector('[data-fake-dirty]') as HTMLElement);
     clickStep(container, '1 Выбор');
-    expect(await screen.findByText(/Выйти из редактора без сохранения/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Остаться' }));
+    expect(await screen.findByText(/Несохранённые изменения/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Остаться в редакторе' }));
     expect(fakeEditor(container)).toBeTruthy();
     clickStep(container, '1 Выбор');
-    fireEvent.click(await screen.findByRole('button', { name: 'Выйти' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Выйти без сохранения' }));
     await waitFor(() => expect(fakeEditor(container)).toBeNull());
   });
 });

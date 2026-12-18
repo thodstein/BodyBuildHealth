@@ -36,6 +36,60 @@ const DIRECTIONS: Array<[WizardDirection, string, string]> = [
   ['arm', '💪 Арм-программа', 'strength'],
 ];
 
+/** RU-подписи целей (id уходят в meta.goal без изменений). Подписи переиспользуют
+ *  существующие словари проекта: GOALS (program-types), GOAL_OPTS_PL/HYBRID
+ *  (goals.ts), PARAMS_GOAL_RU/PARAMS_DIR_RU (bb-step-params), HybridPlanPanel. */
+const GOAL_LABELS_RU: Record<string, string> = {
+  hypertrophy: '💪 Мышечная масса',
+  cut: '✂️ Сушка',
+  recomp: '🔁 Рекомпозиция',
+  maintenance: '⚖ Поддержание',
+  strength_mass: '🎯 Сила + Масса',
+  athletic: '🏅 Атлетизм',
+  // Дефолтные цели направлений (PL/hybrid/ARM):
+  powerlifting: '🏆 Пауэрлифтинг',
+  powerbuilding: '⚡ Пауэрбилдинг (сила + масса)',
+  strength: '🏋️ Сила',
+  // Цели ПЛ/гибрид-шаблонов:
+  pl_strength: '🏋️ Сила',
+  pl_endurance: 'Выносливость (GPP)',
+  pl_speed: 'Скорость/Координация',
+  pl_peaking: 'Выход на пик',
+  pb_strength: 'Сила (ПЛ+ББ)',
+  pb_mass: 'Масса (гипертрофия+база)',
+  pb_peaking: 'Пик (сила+сушка)',
+  rehab: 'Реабилитация',
+};
+
+const goalLabelRu = (v: string): string => GOAL_LABELS_RU[v] ?? v;
+
+/** Базовые цели шага 2 (прежнее поведение ББ). */
+const BASE_GOAL_OPTIONS: ReadonlyArray<{ id: string; label: string }> = [
+  { id: 'hypertrophy', label: GOAL_LABELS_RU.hypertrophy },
+  { id: 'cut', label: GOAL_LABELS_RU.cut },
+  { id: 'recomp', label: GOAL_LABELS_RU.recomp },
+  { id: 'maintenance', label: GOAL_LABELS_RU.maintenance },
+  { id: 'strength_mass', label: GOAL_LABELS_RU.strength_mass },
+  { id: 'athletic', label: GOAL_LABELS_RU.athletic },
+];
+
+/**
+ * Опции селекта цели на шаге 2: прежние ББ-цели + дефолтная цель направления
+ * (PL/powerlifting, hybrid/powerbuilding, ARM/strength) и текущее значение —
+ * чтобы селект не показывал placeholder «—» и в сводку не уходил сырой id.
+ */
+function goalOptionsForWizard(direction: WizardDirection, currentGoal: string): Array<{ id: string; label: string }> {
+  const opts = BASE_GOAL_OPTIONS.map((o) => ({ ...o }));
+  const directionDefaultGoal = DIRECTIONS.find(([id]) => id === direction)?.[2] ?? '';
+  if (direction !== 'bb' && directionDefaultGoal && !opts.some((o) => o.id === directionDefaultGoal)) {
+    opts.unshift({ id: directionDefaultGoal, label: goalLabelRu(directionDefaultGoal) });
+  }
+  if (currentGoal && !opts.some((o) => o.id === currentGoal)) {
+    opts.unshift({ id: currentGoal, label: goalLabelRu(currentGoal) });
+  }
+  return opts;
+}
+
 const LEVELS = [
   ['beginner', 'Новичок'],
   ['intermediate', 'Средний'],
@@ -344,6 +398,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
   };
 
   const preview = cheapPreview === undefined ? asyncPreview : cheapPreview;
+  const goalOptions = goalOptionsForWizard(direction, goal);
 
   const content = (
     <div className="manual-wizard" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -438,14 +493,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
           </div>
           <EditorPopupSelect
             value={goal}
-            options={[
-              { id: 'hypertrophy', label: '💪 Мышечная масса' },
-              { id: 'cut', label: '✂️ Сушка' },
-              { id: 'recomp', label: '🔁 Рекомпозиция' },
-              { id: 'maintenance', label: '⚖ Поддержание' },
-              { id: 'strength_mass', label: '🎯 Сила + Масса' },
-              { id: 'athletic', label: '🏅 Атлетизм' },
-            ]}
+            options={goalOptions}
             onChange={onGoal}
             disabled={direction === 'pl'}
             ariaLabel="Цель программы"
@@ -587,7 +635,11 @@ export const ManualProgramWizard: React.FC<Props> = ({
                       ? 'Арм'
                       : 'Powerbuilder'}
               </b>{' '}
-              · {goal} · {level} · {days}д × {weeks} нед
+              ·{' '}
+              <span data-goal-id={goal} data-goal-label={goalLabelRu(goal)}>
+                {goalLabelRu(goal)}
+              </span>{' '}
+              · {level} · {days}д × {weeks} нед
             </div>
             {(effectiveSplitPattern ||
               trainingFocus ||
@@ -628,6 +680,9 @@ export const ManualProgramWizard: React.FC<Props> = ({
         <div className="manual-wiz-preview" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ fontSize: 12, color: '#fff', fontWeight: 800 }}>
             Шаг 3 из 3: превью — как будет выглядеть программа
+          </div>
+          <div style={{ fontSize: 10, color: DIM }} data-wiz-goal={goal}>
+            🎯 Цель: {goalLabelRu(goal)}
           </div>
           {!preview ? null : (preview as any).kind === 'loading' ? (
             <InfoBanner tone="info">⏳ Собираем превью — план считается в фоне, интерфейс не замирает.</InfoBanner>

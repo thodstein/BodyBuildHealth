@@ -1,8 +1,8 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { localIsoDate } from '../../../core/local-date';
 import {
-  EXERCISE_CATALOG,
-  getExerciseById,
+  EXERCISE_CATALOG_FULL,
+  getExerciseByIdFull,
   getExercisesByGroup,
   getSubstitutes,
   canReplace,
@@ -729,15 +729,15 @@ export const ExerciseCalcTab: React.FC = () => {
   }, [exId, profile]);
 
   const exList = useMemo(() => {
-    let list = group === 'all' ? EXERCISE_CATALOG : EXERCISE_CATALOG.filter((e) => e.group === group);
+    let list = group === 'all' ? EXERCISE_CATALOG_FULL : EXERCISE_CATALOG_FULL.filter((e) => e.group === group);
     if (region !== 'all') {
       list = list.filter((e) => getExerciseRegion(e.id, e.group) === region);
     }
     return list;
   }, [group, region]);
-  const ex: Exercise | undefined = useMemo(() => EXERCISE_CATALOG.find((e) => e.id === exId), [exId]);
+  const ex: Exercise | undefined = useMemo(() => EXERCISE_CATALOG_FULL.find((e) => e.id === exId), [exId]);
   const ex2: Exercise | undefined = useMemo(
-    () => (compareMode ? EXERCISE_CATALOG.find((e) => e.id === exId2) : undefined),
+    () => (compareMode ? EXERCISE_CATALOG_FULL.find((e) => e.id === exId2) : undefined),
     [exId2, compareMode],
   );
 
@@ -864,7 +864,7 @@ export const ExerciseCalcTab: React.FC = () => {
     };
     const pairs = antagonistVectors[fv] || [];
     if (pairs.length === 0) return null;
-    const catalog = EXERCISE_CATALOG;
+    const catalog = EXERCISE_CATALOG_FULL;
     const options: Array<{ name: string; pair: string; type: string; reason: string; scheme: string }> = [];
     const alreadySeen = new Set<string>();
     pairs.forEach((pv) => {
@@ -1121,7 +1121,7 @@ export const ExerciseCalcTab: React.FC = () => {
   // Exercise ranking within group for this goal
   const exerciseRanking = useMemo(() => {
     if (!ex) return null;
-    const groupExs = EXERCISE_CATALOG.filter((e) => e.group === ex.group && e.id !== ex.id).slice(0, 15);
+    const groupExs = EXERCISE_CATALOG_FULL.filter((e) => e.group === ex.group && e.id !== ex.id).slice(0, 15);
     const scored = groupExs
       .map((e) => {
         try {
@@ -1180,7 +1180,7 @@ export const ExerciseCalcTab: React.FC = () => {
   // Pre-exhaust / post-exhaust pairing
   const prePostPairing = useMemo(() => {
     if (!ex) return null;
-    const groupExs = EXERCISE_CATALOG.filter((e) => e.group === ex.group && e.id !== ex.id);
+    const groupExs = EXERCISE_CATALOG_FULL.filter((e) => e.group === ex.group && e.id !== ex.id);
     const fv = forceVector(ex.group, ex.type, ex.name);
     const sameVector = groupExs
       .filter((e) => forceVector(e.group, e.type, e.name) === fv && e.type !== ex.type)
@@ -1245,13 +1245,35 @@ export const ExerciseCalcTab: React.FC = () => {
   };
 
   const getSubstitutesFor = (exerciseId: string) => {
-    const target = getExerciseById(exerciseId);
+    const target = getExerciseByIdFull(exerciseId);
     if (!target) return [];
+    const out: Array<{ id: string; name: string; reason: string }> = [];
+    const seen = new Set<string>([exerciseId]);
+    const push = (id: string, name: string, reason: string) => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      out.push({ id, name, reason });
+    };
     const sub = getSubstitutes(exerciseId);
-    if (!sub) return [];
-    return sub.substitutes
-      .filter((s) => canReplace(exerciseId, s.id))
-      .map((s) => ({ id: s.id, name: getExerciseById(s.id)?.name ?? s.id, reason: s.reason }));
+    if (sub) {
+      for (const s of sub.substitutes) {
+        if (!canReplace(exerciseId, s.id)) continue;
+        push(s.id, getExerciseByIdFull(s.id)?.name ?? s.id, s.reason);
+      }
+    }
+    // Явные canReplace-связи FULL-каталога (TA/SS-дополнения и другие записи).
+    for (const id of target.canReplace ?? []) {
+      if (!canReplace(exerciseId, id)) continue;
+      const r = getExerciseByIdFull(id);
+      if (r) push(r.id, r.name, 'Прямая замена из каталога');
+    }
+    // Обратные связи: запись FULL явно разрешает замену на текущее упражнение.
+    for (const e of EXERCISE_CATALOG_FULL) {
+      if (e.id === exerciseId || !e.canReplace?.includes(exerciseId)) continue;
+      if (!canReplace(exerciseId, e.id)) continue;
+      push(e.id, e.name, 'Прямая замена из каталога');
+    }
+    return out;
   };
 
   // Helpers

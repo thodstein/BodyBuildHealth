@@ -2005,6 +2005,7 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
               style={{
                 display: 'flex',
                 alignItems: 'center',
+                flexWrap: 'wrap',
                 gap: 6,
                 padding: '10px 10px 8px',
                 borderBottom: isOpen ? '1px solid rgba(255,255,255,0.06)' : 'none',
@@ -2077,8 +2078,11 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
                   } else setExpandedWeekIdx(expandedWeekIdx === wi ? -1 : wi);
                 }}
                 style={{
-                  width: 28,
-                  height: 28,
+                  minWidth: 44,
+                  minHeight: 44,
+                  width: 44,
+                  height: 44,
+                  flexShrink: 0,
                   borderRadius: 8,
                   border: '1px solid rgba(255,255,255,0.10)',
                   background: isOpen ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.04)',
@@ -2962,7 +2966,14 @@ const SessionListInner: React.FC<{
               </div>
               <div
                 className="editor-session-actions"
-                style={{ display: 'flex', gap: 3, marginLeft: 8, flexShrink: 0, alignItems: 'center' }}
+                style={{
+                  display: 'flex',
+                  gap: 3,
+                  marginLeft: 8,
+                  flexShrink: 0,
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                }}
               >
                 <button
                   aria-label={`Вверх тренировка ${si + 1}`}
@@ -2970,8 +2981,12 @@ const SessionListInner: React.FC<{
                   onClick={() => moveSession(si, -1)}
                   title="Вверх"
                   style={{
-                    width: 28,
-                    height: 28,
+                    minWidth: 44,
+                    minHeight: 44,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
                     borderRadius: 8,
                     border: '1px solid rgba(255,255,255,0.08)',
                     background: 'rgba(255,255,255,0.04)',
@@ -2988,8 +3003,12 @@ const SessionListInner: React.FC<{
                   onClick={() => moveSession(si, 1)}
                   title="Вниз"
                   style={{
-                    width: 28,
-                    height: 28,
+                    minWidth: 44,
+                    minHeight: 44,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
                     borderRadius: 8,
                     border: '1px solid rgba(255,255,255,0.08)',
                     background: 'rgba(255,255,255,0.04)',
@@ -3003,8 +3022,12 @@ const SessionListInner: React.FC<{
                 <button
                   aria-label={`Заметка, разминка и заминка тренировки ${si + 1}`}
                   style={{
-                    width: 28,
-                    height: 28,
+                    minWidth: 44,
+                    minHeight: 44,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
                     borderRadius: 8,
                     border: noteOpenIdx === si ? '1px solid rgba(0,230,138,0.35)' : '1px solid rgba(255,255,255,0.08)',
                     background: noteOpenIdx === si ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
@@ -3020,8 +3043,12 @@ const SessionListInner: React.FC<{
                 <button
                   aria-label={`Клонировать тренировку ${si + 1}`}
                   style={{
-                    width: 28,
-                    height: 28,
+                    minWidth: 44,
+                    minHeight: 44,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
                     borderRadius: 8,
                     border: '1px solid rgba(255,255,255,0.08)',
                     background: 'rgba(255,255,255,0.04)',
@@ -3040,8 +3067,12 @@ const SessionListInner: React.FC<{
                   aria-expanded={copyOpenIdx === si}
                   disabled={!weekTargets || weekTargets.length === 0}
                   style={{
-                    width: 28,
-                    height: 28,
+                    minWidth: 44,
+                    minHeight: 44,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
                     borderRadius: 8,
                     border: copyOpenIdx === si ? '1px solid rgba(96,165,250,0.45)' : '1px solid rgba(255,255,255,0.08)',
                     background: copyOpenIdx === si ? 'rgba(96,165,250,0.16)' : 'rgba(255,255,255,0.04)',
@@ -3062,8 +3093,12 @@ const SessionListInner: React.FC<{
                 <button
                   aria-label={`Удалить тренировку ${si + 1}`}
                   style={{
-                    width: 28,
-                    height: 28,
+                    minWidth: 44,
+                    minHeight: 44,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
                     borderRadius: 8,
                     border: '1px solid rgba(239,68,68,0.20)',
                     background: 'rgba(239,68,68,0.08)',
@@ -4275,6 +4310,8 @@ const BlockList: React.FC<{
               style={{
                 fontSize: 10,
                 padding: '3px 8px',
+                minWidth: 44,
+                minHeight: 44,
                 borderRadius: 6,
                 border: '1px solid rgba(255,255,255,0.08)',
                 background: 'rgba(255,255,255,0.04)',
@@ -4289,6 +4326,8 @@ const BlockList: React.FC<{
               style={{
                 fontSize: 10,
                 padding: '3px 8px',
+                minWidth: 44,
+                minHeight: 44,
                 borderRadius: 6,
                 border: '1px solid rgba(255,255,255,0.08)',
                 background: 'transparent',
@@ -4307,6 +4346,8 @@ const BlockList: React.FC<{
                   style={{
                     fontSize: 10,
                     padding: '3px 8px',
+                    minWidth: 44,
+                    minHeight: 44,
                     borderRadius: 6,
                     border: '1px solid rgba(96,165,250,0.25)',
                     background: 'rgba(96,165,250,0.08)',
@@ -4321,6 +4362,8 @@ const BlockList: React.FC<{
                   style={{
                     fontSize: 10,
                     padding: '3px 8px',
+                    minWidth: 44,
+                    minHeight: 44,
                     borderRadius: 6,
                     border: '1px solid rgba(96,165,250,0.25)',
                     background: 'rgba(96,165,250,0.08)',
@@ -4335,6 +4378,8 @@ const BlockList: React.FC<{
                   style={{
                     fontSize: 10,
                     padding: '3px 8px',
+                    minWidth: 44,
+                    minHeight: 44,
                     borderRadius: 6,
                     border: '1px solid rgba(34,197,94,0.25)',
                     background: 'rgba(34,197,94,0.08)',
@@ -4349,6 +4394,8 @@ const BlockList: React.FC<{
                   style={{
                     fontSize: 10,
                     padding: '3px 8px',
+                    minWidth: 44,
+                    minHeight: 44,
                     borderRadius: 6,
                     border: '1px solid rgba(34,197,94,0.25)',
                     background: 'rgba(34,197,94,0.08)',
@@ -4363,6 +4410,8 @@ const BlockList: React.FC<{
                   style={{
                     fontSize: 10,
                     padding: '3px 8px',
+                    minWidth: 44,
+                    minHeight: 44,
                     borderRadius: 6,
                     border: '1px solid rgba(245,158,11,0.25)',
                     background: 'rgba(245,158,11,0.08)',
@@ -4377,6 +4426,8 @@ const BlockList: React.FC<{
                   style={{
                     fontSize: 10,
                     padding: '3px 8px',
+                    minWidth: 44,
+                    minHeight: 44,
                     borderRadius: 6,
                     border: '1px solid rgba(245,158,11,0.25)',
                     background: 'rgba(245,158,11,0.08)',
@@ -4391,6 +4442,8 @@ const BlockList: React.FC<{
                   style={{
                     fontSize: 10,
                     padding: '3px 8px',
+                    minWidth: 44,
+                    minHeight: 44,
                     borderRadius: 6,
                     border: '1px solid rgba(6,182,212,0.25)',
                     background: 'rgba(6,182,212,0.08)',
@@ -4405,6 +4458,8 @@ const BlockList: React.FC<{
                   style={{
                     fontSize: 10,
                     padding: '3px 8px',
+                    minWidth: 44,
+                    minHeight: 44,
                     borderRadius: 6,
                     border: '1px solid rgba(6,182,212,0.25)',
                     background: 'rgba(6,182,212,0.08)',
@@ -4419,6 +4474,8 @@ const BlockList: React.FC<{
                   style={{
                     fontSize: 10,
                     padding: '3px 8px',
+                    minWidth: 44,
+                    minHeight: 44,
                     borderRadius: 6,
                     border: '1px solid rgba(167,139,250,0.25)',
                     background: 'rgba(167,139,250,0.08)',
@@ -4433,6 +4490,8 @@ const BlockList: React.FC<{
                   style={{
                     fontSize: 10,
                     padding: '3px 8px',
+                    minWidth: 44,
+                    minHeight: 44,
                     borderRadius: 6,
                     border: '1px solid rgba(255,255,255,0.08)',
                     background: 'transparent',
@@ -4447,6 +4506,8 @@ const BlockList: React.FC<{
                   style={{
                     fontSize: 10,
                     padding: '3px 8px',
+                    minWidth: 44,
+                    minHeight: 44,
                     borderRadius: 6,
                     border: '1px solid rgba(239,68,68,0.25)',
                     background: 'rgba(239,68,68,0.08)',
@@ -4852,10 +4913,10 @@ const BlockList: React.FC<{
                 title="Вверх"
                 style={{
                   ...BTN_GHOST,
-                  minWidth: 28,
-                  minHeight: 28,
+                  minWidth: 44,
+                  minHeight: 44,
                   padding: '2px 4px',
-                  fontSize: 9,
+                  fontSize: 12,
                   lineHeight: 1,
                   opacity: bi === 0 ? 0.35 : 1,
                   borderColor: 'rgba(255,255,255,0.12)',
@@ -4870,10 +4931,10 @@ const BlockList: React.FC<{
                 title="Вниз"
                 style={{
                   ...BTN_GHOST,
-                  minWidth: 28,
-                  minHeight: 28,
+                  minWidth: 44,
+                  minHeight: 44,
                   padding: '2px 4px',
-                  fontSize: 9,
+                  fontSize: 12,
                   lineHeight: 1,
                   opacity: bi === blocks.length - 1 ? 0.35 : 1,
                   borderColor: 'rgba(255,255,255,0.12)',
@@ -6501,14 +6562,14 @@ const PLSetEditor: React.FC<{
                 <NumericDraftInput
                   ariaLabel="RIR"
                   style={{ ...IN, padding: '5px 7px', fontSize: 11, width: 42, minHeight: 44 }}
-                  value={s.rir ?? 2}
+                  value={s.rir}
                   min={0}
                   max={5}
                   integer
                   live
-                  onCommit={(v) => {
-                    if (v !== undefined) updSet(i, { rir: v });
-                  }}
+                  emptyTo="undefined"
+                  onCommit={(v) => updSet(i, { rir: v })}
+                  placeholder="2"
                   inputMode="numeric"
                 />
               </label>

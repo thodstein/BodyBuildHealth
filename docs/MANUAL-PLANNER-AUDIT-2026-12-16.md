@@ -581,6 +581,15 @@
 
 ## 14. Что осталось (бэклог)
 
+- **Закрыто волной 14 (2026-12-19):** единый каталог `EXERCISE_CATALOG_FULL` в лаборатории (Шаги 1–4/Shared/Pro/
+  калькулятор), быстром добавлении и `canReplace` (TA/SS-упражнения больше не теряются в других вкладках);
+  цель визарда для PL/Hybrid/ARM показывает RU-подпись (не «—»/сырой id); тост редактора fixed + `role=status`;
+  3-кнопочный диалог выхода («Сохранить и выйти»/«Выйти без сохранения»/«Остаться в редакторе», фокус на
+  «Остаться»); флаш автосейва на `visibilitychange`/`pagehide`/`beforeunload`; PDF hybrid формы 2 — сводка
+  фаз цикла; тач-цели 44px (шеврон недели, действия дня, ▲▼/массовые кнопки блока, compactbar, Undo/Redo);
+  `BulkApplyCard` — чипы специализации (1–2 мышцы, RU), диапазон в шапке, aria-label/44px; `RirWaveChart`
+  `role=img`/aria-label, RU-подписи мышц в `QualityScorePanel`; `PLSetEditor` RIR «не задано» (пусто, placeholder 2);
+  hybrid-объём: недели сверх цикла повторяют цикл по кругу (фаза/делод по номеру недели цикла).
 - **Закрыто волной 13 (2026-12-19):** числовые инпуты редактора с локальным строковым черновиком
   (`NumericDraftInput.tsx`; RIR/скорость/отдых/удержание/drop/mini/пауза, `estimatedMin`, PLSetEditor
   reps/sets/rir, ICS час/длительность, «Неделя для выполнения», «Дней в неделю», `BulkApplyCard`
@@ -744,6 +753,79 @@
   markers in place.`; `prettier --check` по 18 файлам и доку — `All matched files use Prettier code style!`
   (legacy-файл `ProgramEditorPanels.tsx` без импортов отформатирован Prettier при точечной правке `×R—`);
   `git diff --check` — exit 0.
+
+### Волна 14 (2026-12-19): FULL-каталог, визард, тост/выход/автосейв, 44px, hybrid-фазы и cyclic объём
+
+- **Единый каталог (`EXERCISE_CATALOG_FULL`):** `ExerciseLabPrescription`/`Technique`/`ProSubstitute`/`Compare`/
+  `Shared`/`Pro`/`ExerciseCalcTab` и `manual-quick-groups.ts` переведены с базового `EXERCISE_CATALOG` на FULL +
+  `getExerciseByIdFull`; `canReplace` в `src/core/exercise-catalog.ts` тоже ищет в FULL (замены для TA/SS-id).
+  До этого выбранное в каталоге supplement-упражнение (`kettlebell_swing`, `tricep_pushdown`, `ab_rollout`,
+  `hanging_leg_raise`, `db_shrug`, `back_squat`, всего 85 supplement-only) не находилось на других вкладках
+  лаборатории и не попадало в «Быстрое добавление».
+- **Визард (`ManualProgramWizard.tsx`):** `goalOptionsForWizard` добавляет дефолтные цели направлений с RU-подписями
+  (`powerlifting` → «🏆 Пауэрлифтинг», `powerbuilding` → «⚡ Пауэрбилдинг (сила + масса)», `strength` → «🏋️ Сила»);
+  disabled-поле цели у ПЛ показывает подпись, а не «—»; сводка/превью — RU-подпись (`data-goal-label`), id в
+  `meta.goal` не изменились; старый тест обновлён на RU-подпись.
+- **Тост редактора (`EditorToast.tsx`):** `position: fixed` внизу по центру (`bottom` с учётом nav/safe-area,
+  `zIndex: 1500`, `pointerEvents: none`), `role="status"`/`aria-live="polite"` (`error` → `role="alert"`), всегда
+  виден без прокрутки длинной страницы.
+- **Диалог выхода (`ProgramEditorView.tsx`):** вместо 2-кнопочного `confirmChoice` — доступный 3-кнопочный диалог
+  (`role=dialog`, `aria-modal`, focus-trap, Escape/фон/Android back = остаться, возврат фокуса): «💾 Сохранить и
+  выйти», «Выйти без сохранения» (danger), «Остаться в редакторе» (фокус по умолчанию — Enter не теряет данные);
+  при ошибке записи выхода нет. Тест `program-editor-autosave` обновлён на новые подписи.
+- **Автосейв-флаш:** `flushAutosave` (без новых ревизий) вызывается по таймеру 30 с и на `visibilitychange`
+  (`hidden`), `pagehide`, `beforeunload` (без браузерного диалога); синхронный baseline исключает дубли,
+  слушатели снимаются на unmount.
+- **PDF hybrid формы 2:** в ПЛ-части после `ПМ: …` выводится `printedCyclePhaseSummary` (как PL LMS-ветка) при
+  существующем цикле и `!plInBbWeeks`; для embedded/несуществующего цикла — пусто.
+- **Hybrid-объём (`manual-volume.engine.ts`):** `lmsCycleToVolumeWeeks` считает `cycleWeek = ((weekNumber-1) %
+  cycleWeeks)+1` и передаёт его в `lmsCycleToSchedule`/`lmsWeekPhase` (канон `expandCycleWeeks`, как в
+  `manual-export-pro`): недели сверх длины цикла повторяют цикл по кругу (раньше недели >N падали в последнюю
+  неделю цикла, а фаза/делод считались по абсолютному номеру). Тест: `cycle-01` weeksOverride 14, `cycle-bb-11`
+  weeksOverride 17 (делод 5/9/17).
+- **Тач-цели 44px:** `ProgramEditorComponents.tsx` — шеврон недели, все 6 кнопок действий дня, ▲▼ блока, массовые
+  кнопки блока/строки (flex-wrap); `src/styles.css` — базовое правило `.editor-week-toggle` тоже 44×44 (раньше
+  на широком вебе `!important` 34px перекрывал инлайн); `ProgramEditorView.tsx` — compactbar back/save/more и
+  Undo/Redo 44px. `PLSetEditor` RIR: `value={s.rir}`, `placeholder="2"`, `emptyTo="undefined"` (пусто = «не задано»).
+- **`BulkApplyCard.tsx`:** ввод ключей специализации заменён чипами 15 канонических мышц (`getVolumeLandmarks`
+  фильтр, RU-подписи `MUSCLE_LABEL_RU`, максимум 2, `aria-pressed`, третий не выбирается); в шапке «Область:
+  все недели / нед X–Y» и «↩ отменяется Ctrl+Z»; `aria-label` и `minHeight: 44` у кнопок; сигнатуры движков и
+  тосты с диапазоном сохранены.
+- **`ProgramEditorPanels2.tsx`:** `RirWaveChart` — `role="img"` + `aria-label` «Волна RIR по неделям: N недель,
+  диапазон X–Y»; `QualityScorePanel` — видимые бейджи/`title` через `MUSCLE_LABEL_RU` (fallback — сырой ключ,
+  ключ остаётся в `data-muscle`).
+- **Тесты:** новые `manual-backlog-wave14.test.ts` (5), `manual-full-catalog-parity.test.tsx` (10, supplement-only
+  85 упражнений: пул/регионы/рендер вкладок), `manual-wave14-catalog-replace.test.tsx` (5, supplement-замены в
+  Шаге 3/калькуляторе), `manual-wave14-ui.test.tsx` (11), `manual-wave14-editor.test.tsx` (18),
+  `manual-wave14-components.test.tsx` (4); обновлены `manual-quick-templates-wizard.test.tsx`,
+  `program-editor-autosave.test.tsx`, `manual-hub-review-fixes.test.tsx`, `manual-hub-exit-guard-panel.test.tsx`.
+- **По ревью (fix-first):** (1) выход из редактора стал единым: `ProgramEditorView` регистрирует обработчик
+  (`onExitHandlerChange`), `ProgramManagerPanel.exitEditorWithConfirm` (верхняя навигация «← К выбору»,
+  `ManualStepper` choose, Android back, constructorExitGuard) делегирует ему — любой путь при грязных правках
+  открывает один и тот же 3-кнопочный диалог (дедупликация pending-запроса, clean-выход мгновенный; для шага
+  «Итог» без смонтированного редактора остаётся fallback); (2) «Сохранить и выйти» закрывает диалог только при
+  `handleSave === true`, при ошибке диалог остаётся с `role="alert"`-текстом; (3) `replaceExercise` в
+  `src/engines/training.engine.ts` резолвит замену через `getExerciseByIdFull` (`deficit_snatch → snatch_pull`
+  больше не `null`); (4) `ExerciseLabProSubstitute`/`ExerciseCalcTab` показывают явные `canReplace`-связи
+  FULL-каталога (прямые и обратные, с учётом `cannotReplace`), базовые `SUBSTITUTION_MAP`-замены сохранены;
+  (5) `BulkApplyCard` taper честно подписан: режет финальные N недель программы вне выбранной области
+  (`aria-label`/подсказка/тост с фактическими номерами); (6) `RirWaveChart` — реальная волна только по конечным
+  `rir` (без подстановки 2/expectedWave; пропуски — разрыв; без данных — «нет данных RIR», при частичных —
+  диапазон по фактическим min/max); (7) `QualityScorePanel` локализует `q.issues` через `MUSCLE_LABEL_RU`;
+  (8) `useEditorToast` чистит таймер на unmount; (9) тесты: Escape/фон/Tab/Shift+Tab/возврат фокуса/Android back
+  диалога выхода, интеграция с реальным `ProgramManagerPanel` (stepper/guard), `beforeunload`, ошибка записи,
+  RIR-`undefined` в графике, RU-`issues`, supplement-замены в Лаборатории/калькуляторе.
+- **Проверки:** целевой vitest (после правок ревью) 57 файлов / 682 теста — `Test Files 57 passed (57)`,
+  `Tests 682 passed (682)`, `VITEST_EXIT=0`; scoped `tsc -p .tmp-tsconfig-lead-w14b.json` (19 прод-файлов, tmp
+  удалён) — `TSC_EXIT=0`; полный `npm run type-check` (`tsc --noEmit`) — exit 0, 0 ошибок (промежуточный прогон
+  падал 4 ошибками только в чужом WIP `src/engines/strength-sport/strength-sport-sm-injection.engine.ts(281-284)`
+  `'meta' is possibly 'null'`, их закрыла параллельная сессия; в наших файлах 0 на всех прогонах);
+  `verify:apk-design` — OK; `prettier --check` по 30 файлам — `All matched files use Prettier code style!`;
+  `git diff --check` — exit 0; независимый `verifier`: 16 репрезентативных файлов / 228 тестов PASS,
+  `manual-quick-templates-wizard.test.tsx` 11 PASS, scoped tsc 0, APK OK, prettier/clean, diff-scope только
+  наши правки (плюс Prettier-форматирование целиком). Внимание: `src/styles.css` в рабочем дереве содержит и чужие
+  незакоммиченные хунки (`.pf-range-hit`, форматирование PROFILE REMINDERS) — не индексировать/не коммитить
+  чужое; наша правка — только `.editor-week-toggle`.
 
 ## 16. Как проверять
 

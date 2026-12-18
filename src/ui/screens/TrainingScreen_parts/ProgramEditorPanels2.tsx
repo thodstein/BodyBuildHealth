@@ -24,7 +24,26 @@ import { cloneFromCycle } from '../../../engines/user-program/program-store';
 import { WOMENS_PROGRAMS, CUSTOM_PROGRAMS } from './programs-data';
 import { ACCENT, CARD, DIM, DIM_STRONG, IN, BTN, BTN_GHOST } from './training-ui';
 import { explicitOnCourseFor, type TrainingProfile } from './training-profile';
-import { ruCount, RU_SETS } from '../../../engines/ru-plural';
+import { ruCount, RU_SETS, RU_WEEKS } from '../../../engines/ru-plural';
+import { MUSCLE_LABEL_RU } from '../../../engines/volume-landmarks.engine';
+
+/** Локализация ключей мышц в свободном тексте (issues качества): длинные ключи
+ *  заменяются раньше коротких и только по границам идентификатора, чтобы `chest`
+ *  не портил `chest_upper`, а `delt_rear` — `delt_*`. Неизвестные ключи остаются как есть. */
+const MUSCLE_ISSUE_REPLACERS: Array<[RegExp, string]> = Object.entries(MUSCLE_LABEL_RU)
+  .sort((a, b) => b[0].length - a[0].length)
+  .map(([key, label]) => [
+    new RegExp(`(?<![A-Za-z0-9_])${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9_])`, 'g'),
+    label,
+  ]);
+
+function localizeMuscleKeysRu(text: string): string {
+  let out = text;
+  for (const [re, label] of MUSCLE_ISSUE_REPLACERS) {
+    out = out.replace(re, () => label);
+  }
+  return out;
+}
 
 /* ─── RirWaveChart ─── */
 
@@ -69,35 +88,61 @@ export const RirWaveChart: React.FC<RirWaveChartProps> = ({ program }) => {
     if (weeks?.[w]?.deload) rir = 4;
     expectedWave.push(rir);
   }
-  const realWave: number[] = [];
+  // Реальная волна: только конечные числовые RIR. Очищенный/отсутствующий RIR — null
+  // (не подменяем на «2» и не выдаём expectedWave за факт).
+  const realWave: Array<number | null> = [];
   for (let w = 0; w < N; w++) {
     const week = weeks?.[w];
     if (!week) {
-      realWave.push(-1);
+      realWave.push(null);
       continue;
     }
-    const allRirs: number[] = (week.sessions ?? []).flatMap((s) =>
-      (s.blocks ?? []).flatMap((b) => (b.sets ?? []).map((st) => (typeof st.rir === 'number' ? st.rir : 2))),
-    );
-    realWave.push(allRirs.length ? allRirs.reduce((a, b) => a + b, 0) / allRirs.length : -1);
+    const allRirs: number[] = [];
+    for (const s of week.sessions ?? []) {
+      for (const b of s.blocks ?? []) {
+        for (const st of b.sets ?? []) {
+          if (typeof st.rir === 'number' && Number.isFinite(st.rir)) allRirs.push(st.rir);
+        }
+      }
+    }
+    realWave.push(allRirs.length ? allRirs.reduce((a, b) => a + b, 0) / allRirs.length : null);
   }
-  const wave = realWave.map((r, i) => (r >= 0 ? r : (expectedWave[i] ?? 2)));
   const maxRir = 5;
-  const points = wave.map((r, i) => {
-    const x = (i / Math.max(1, N - 1)) * (chartW - 8) + 4;
-    const y = chartH - 6 - (r / maxRir) * (chartH - 12);
-    return [x, y] as const;
-  });
-  const expPoints = expectedWave.map((r, i) => {
-    const x = (i / Math.max(1, N - 1)) * (chartW - 8) + 4;
-    const y = chartH - 6 - (r / maxRir) * (chartH - 12);
-    return [x, y] as const;
-  });
-  const pathD = points.map((p, i) => (i === 0 ? `M${p[0]},${p[1]}` : `L${p[0]},${p[1]}`)).join(' ');
+  const xForWeek = (i: number): number => (i / Math.max(1, N - 1)) * (chartW - 8) + 4;
+  const yForRir = (r: number): number => chartH - 6 - (r / maxRir) * (chartH - 12);
+  const expPoints = expectedWave.map((r, i) => [xForWeek(i), yForRir(r)] as const);
   const expPathD = expPoints.map((p, i) => (i === 0 ? `M${p[0]},${p[1]}` : `L${p[0]},${p[1]}`)).join(' ');
-  const areaD = `${pathD} L${points[points.length - 1][0]},${chartH - 6} L${points[0][0]},${chartH - 6} Z`;
+  const realPoints = realWave.map((r, i) => (r === null ? null : { x: xForWeek(i), y: yForRir(r), i, r }));
+  const realSegments: Array<Array<{ x: number; y: number }>> = [];
+  let seg: Array<{ x: number; y: number }> = [];
+  for (const p of realPoints) {
+    if (!p) {
+      if (seg.length) {
+        realSegments.push(seg);
+        seg = [];
+      }
+      continue;
+    }
+    seg.push({ x: p.x, y: p.y });
+  }
+  if (seg.length) realSegments.push(seg);
+  const pathD = realSegments.map((pts) => pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ')).join(' ');
+  const areaPaths = realSegments
+    .filter((pts) => pts.length >= 2)
+    .map(
+      (pts) =>
+        `${pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ')} L${pts[pts.length - 1].x},${chartH - 6} L${pts[0].x},${chartH - 6} Z`,
+    );
+  const realValues = realWave.filter((r): r is number => r !== null);
   const isMass = program.meta.goal === 'hypertrophy' || program.meta.goal === 'recomposition';
   const stroke = '#00e68a';
+  const fmtRir = (v: number): string => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+  const chartAriaLabel =
+    realValues.length === 0
+      ? 'Волна RIR по неделям: нет данных RIR'
+      : realValues.length === N
+        ? `Волна RIR по неделям: ${ruCount(N, RU_WEEKS)}, диапазон ${fmtRir(Math.min(...realValues))}–${fmtRir(Math.max(...realValues))}`
+        : `Волна RIR по неделям: ${ruCount(realValues.length, RU_WEEKS)} с RIR из ${N}, диапазон ${fmtRir(Math.min(...realValues))}–${fmtRir(Math.max(...realValues))}`;
   return (
     <div className="train-rirwave" style={{ ...CARD, padding: 10 }}>
       <div style={{ fontSize: 11, fontWeight: 800, color: ACCENT, marginBottom: 4 }}>
@@ -106,7 +151,15 @@ export const RirWaveChart: React.FC<RirWaveChartProps> = ({ program }) => {
           {program.meta.goal ?? '—'} · {program.meta.level ?? '—'} · {N} из {program.meta.weeks} нед
         </span>
       </div>
-      <svg width={chartW} height={chartH} style={{ display: 'block' }} viewBox={`0 0 ${chartW} ${chartH}`}>
+      <svg
+        role="img"
+        aria-label={chartAriaLabel}
+        data-rir-wave-chart=""
+        width={chartW}
+        height={chartH}
+        style={{ display: 'block' }}
+        viewBox={`0 0 ${chartW} ${chartH}`}
+      >
         {[1, 2, 3, 4].map((r) => (
           <line
             key={r}
@@ -118,7 +171,9 @@ export const RirWaveChart: React.FC<RirWaveChartProps> = ({ program }) => {
             strokeDasharray="2 2"
           />
         ))}
-        <path d={areaD} fill={stroke} opacity="0.10" />
+        {areaPaths.map((d, i) => (
+          <path key={'rir-area-' + i} d={d} fill={stroke} opacity="0.10" />
+        ))}
         <path
           d={expPathD}
           fill="none"
@@ -127,22 +182,24 @@ export const RirWaveChart: React.FC<RirWaveChartProps> = ({ program }) => {
           strokeDasharray="3 3"
           strokeLinecap="round"
         />
-        <path d={pathD} fill="none" stroke={stroke} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        {points.map(([x, y], i) => (
-          <circle key={i} cx={x} cy={y} r={2.5} fill={stroke} />
-        ))}
+        {pathD && (
+          <path d={pathD} fill="none" stroke={stroke} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        )}
+        {realPoints.map((p) =>
+          p ? <circle key={p.i} data-rir-point={p.i} cx={p.x} cy={p.y} r={2.5} fill={stroke} /> : null,
+        )}
         <text x={4} y={10} fontSize="8" fill="#fff">
           RIR0
         </text>
         <text x={chartW - 24} y={10} fontSize="8" fill="#fff">
           RIR5
         </text>
-        {wave.map((r, i) =>
+        {realWave.map((r, i) =>
           r === 4 && i > 0 && i - 1 > 0 ? (
             <line
               key={'d' + i}
-              x1={points[i][0]}
-              x2={points[i][0]}
+              x1={xForWeek(i)}
+              x2={xForWeek(i)}
               y1={6}
               y2={chartH - 6}
               stroke={isMass ? '#f59e0b' : '#22c55e'}
@@ -241,10 +298,12 @@ export const QualityScorePanel: React.FC<QualityScorePanelProps> = ({
                     ? '#38bdf8'
                     : '#22c55e';
             const eff = (pm as any).effectivePeak != null ? ` eff ${(pm as any).effectivePeak}` : '';
+            const labelRu = MUSCLE_LABEL_RU[pm.muscle] ?? pm.muscle;
             return (
               <span
                 key={pm.muscle}
-                title={`${pm.muscle} MEV${pm.mev} MAV${pm.mav} MRV${pm.mrv}${eff}`}
+                data-muscle={pm.muscle}
+                title={`${labelRu} MEV${pm.mev} MAV${pm.mav} MRV${pm.mrv}${eff}`}
                 style={{
                   fontSize: 10,
                   padding: '2px 6px',
@@ -254,7 +313,7 @@ export const QualityScorePanel: React.FC<QualityScorePanelProps> = ({
                   color: col,
                 }}
               >
-                {pm.muscle} {pm.peakSets}
+                {labelRu} {pm.peakSets}
                 {eff} /{pm.mrv}
               </span>
             );
@@ -282,7 +341,7 @@ export const QualityScorePanel: React.FC<QualityScorePanelProps> = ({
         >
           {q.issues.slice(0, 5).map((iss, i) => (
             <div key={i} style={{ marginBottom: 2 }}>
-              {iss}
+              {localizeMuscleKeysRu(iss)}
             </div>
           ))}
         </div>

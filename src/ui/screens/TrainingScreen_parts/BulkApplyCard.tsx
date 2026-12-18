@@ -23,6 +23,32 @@ import {
 import { applyDeloadProtocol } from './program-editor-logic';
 import { cloneBlocksWithNewIds } from './program-block-ops';
 import { ruAdjCount, ruCount, RU_ADJ_EMPTY_F, RU_BLOCKS, RU_WEEKS } from '../../../engines/ru-plural';
+import { getVolumeLandmarks, MUSCLE_LABEL_RU } from '../../../engines/volume-landmarks.engine';
+
+/** Канонические ключи мышц для специализации (валидность фильтруется по getVolumeLandmarks). */
+const SPEC_MUSCLE_KEYS = [
+  'chest',
+  'back',
+  'quads',
+  'hamstrings',
+  'shoulders',
+  'delt_front',
+  'delt_mid',
+  'delt_rear',
+  'biceps',
+  'triceps',
+  'calves',
+  'glutes',
+  'abs',
+  'traps',
+  'forearms',
+] as const;
+
+const CHAR_LABELS = {
+  тяж: 'Тяж. день → 180с/отдых',
+  памп: 'Памп день → 60с/отдых',
+  лёг: 'Лёгкий день → 90с/отдых',
+} as const;
 
 interface Props {
   program: UserProgram;
@@ -36,7 +62,7 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
   const [rangeEnd, setRangeEnd] = useState(program.bb?.weeks?.length ?? 1);
   const [progStrategy, setProgStrategy] = useState<LoadStrategy>('double_progression');
   const [dupPreset, setDupPreset] = useState<DupPreset>('heavy_light');
-  const [specTargets, setSpecTargets] = useState('');
+  const [specTargets, setSpecTargets] = useState<string[]>([]);
   const [taperWeeks, setTaperWeeks] = useState(2);
 
   // totalWeeks и синхронизация диапазона — безусловные хуки ДО early-return:
@@ -57,6 +83,23 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
   const effEnd = Math.max(1, Math.min(rangeEnd, totalWeeks));
   const effStart = Math.max(1, Math.min(rangeStart, effEnd));
   const curIntensity = (program.bb.progression?.intensityTechniques ?? ['none'])[0];
+  const scopeRu = weekRange === 'all' ? 'все недели' : `нед ${effStart}–${effEnd}`;
+  const taperEffWeeks = Math.max(1, Math.min(taperWeeks, 3));
+  // Чипы специализации: только мышцы, для которых движок реально знает MEV/MAV/MRV.
+  const specOptions = SPEC_MUSCLE_KEYS.filter((key) => getVolumeLandmarks(program.meta.level, key) !== null).map(
+    (key) => ({ id: key, label: MUSCLE_LABEL_RU[key] ?? key }),
+  );
+  const toggleSpecTarget = (muscle: string) => {
+    if (specTargets.includes(muscle)) {
+      setSpecTargets(specTargets.filter((m) => m !== muscle));
+      return;
+    }
+    if (specTargets.length >= 2) {
+      showToast('⚠ Максимум 2 мышцы — снимите одну, чтобы выбрать другую');
+      return;
+    }
+    setSpecTargets([...specTargets, muscle]);
+  };
 
   const shouldApplyToWeek = (wi: number) => {
     if (weekRange === 'all') return true;
@@ -161,25 +204,36 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
 
   const applySpec = () => {
     const targets = specTargets
-      .split(',')
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean)
       .slice(0, 2);
     if (targets.length === 0) {
-      showToast('⚠ Укажите 1-2 мышцы (напр. chest, delt_mid)');
+      showToast('⚠ Укажите 1-2 мышцы');
       return;
     }
     const from = weekRange === 'all' ? 1 : effStart;
     const to = weekRange === 'all' ? totalWeeks : effEnd;
     const next = applySpecializationToProgram(program, { targets }, from, to, program.meta.level);
     onChange(next);
-    showToast(`🎯 Специализация ${targets.join(',')} → нед ${from}-${to}`);
+    const targetLabels = targets.map((t) => MUSCLE_LABEL_RU[t] ?? t).join(', ');
+    showToast(`🎯 Специализация: ${targetLabels} → нед ${from}-${to}`);
   };
 
   const applyTaper = () => {
-    const next = applyTaperToProgram(program, { weeks: taperWeeks, mode: 'classic' });
+    // Движок applyTaperToProgram всегда режет финальные taperWeeks недель всей программы
+    // (диапазон он не принимает), поэтому тост/подписи обещают именно финал, а не область.
+    const weeks = program.bb!.weeks;
+    if (weeks.length < 4) {
+      showToast('⚠ Taper не применён: в программе меньше 4 недель');
+      return;
+    }
+    const next = applyTaperToProgram(program, { weeks: taperEffWeeks, mode: 'classic' });
     onChange(next);
-    showToast(`📉 Taper ${taperWeeks} нед → финал`);
+    const taperWeekNums = weeks.slice(-taperEffWeeks).map((w) => w.week);
+    const first = taperWeekNums[0];
+    const last = taperWeekNums[taperWeekNums.length - 1];
+    const span = taperWeekNums.length === 1 ? `нед ${first}` : `нед ${first}–${last}`;
+    showToast(`📉 Taper: финальные ${taperEffWeeks} нед программы (${span}) — вне выбранной области`);
   };
 
   const applyInherit = () => {
@@ -244,17 +298,29 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
 
   return (
     <div className="train-bulk" style={{ ...CARD, padding: 10 }}>
-      <div style={{ fontSize: 11, fontWeight: 800, color: ACCENT, marginBottom: 6 }}>
-        🔧 Массовые операции PRO
-        <span style={{ fontSize: 11, color: DIM, marginLeft: 6, fontWeight: 500 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
+        <span style={{ fontSize: 11, fontWeight: 800, color: ACCENT }}>🔧 Массовые операции PRO</span>
+        <span style={{ fontSize: 11, color: DIM, fontWeight: 500 }}>
           (сейчас: {INTENSITY_TECHNIQUES[curIntensity as IntensityTechnique]?.label ?? curIntensity})
         </span>
+        <span data-bulk-undo-hint="" style={{ fontSize: 10, color: DIM, marginLeft: 'auto' }}>
+          ↩ отменяется Ctrl+Z
+        </span>
+      </div>
+      <div
+        data-bulk-scope={weekRange === 'all' ? 'all' : `${effStart}-${effEnd}`}
+        style={{ fontSize: 10, color: DIM, marginBottom: 8 }}
+      >
+        Область: {weekRange === 'all' ? 'все недели' : `нед ${effStart}–${effEnd}`}
       </div>
 
       {/* Диапазон */}
       <div style={{ display: 'flex', gap: 4, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 10, color: DIM }}>Диапазон:</span>
         <button
+          type="button"
+          aria-label="Все недели"
+          aria-pressed={weekRange === 'all'}
           onClick={() => setWeekRange('all')}
           style={{
             padding: '4px 10px',
@@ -265,12 +331,15 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
             background: weekRange === 'all' ? 'rgba(0,230,138,0.15)' : 'transparent',
             color: weekRange === 'all' ? '#00e68a' : DIM,
             fontWeight: 700,
-            minHeight: 30,
+            minHeight: 44,
           }}
         >
           Все недели
         </button>
         <button
+          type="button"
+          aria-label="Выбрать"
+          aria-pressed={weekRange === 'range'}
           onClick={() => setWeekRange('range')}
           style={{
             padding: '4px 10px',
@@ -281,7 +350,7 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
             background: weekRange === 'range' ? 'rgba(0,230,138,0.15)' : 'transparent',
             color: weekRange === 'range' ? '#00e68a' : DIM,
             fontWeight: 700,
-            minHeight: 30,
+            minHeight: 44,
           }}
         >
           Выбрать
@@ -346,7 +415,10 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
           ([key, meta]) => (
             <button
               key={key}
+              type="button"
+              data-bulk-action={`tech-${key}`}
               title={meta.description}
+              aria-label={`${meta.label}: применить технику (${scopeRu})`}
               onClick={() => applyTechnique(key)}
               style={{
                 padding: '8px 14px',
@@ -357,7 +429,7 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
                 border: '1px solid rgba(167,139,250,0.25)',
                 color: '#a78bfa',
                 fontWeight: 700,
-                minHeight: 38,
+                minHeight: 44,
               }}
             >
               {meta.label}
@@ -373,7 +445,10 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
         {(['тяж', 'памп', 'лёг'] as const).map((char) => (
           <button
             key={char}
+            type="button"
+            data-bulk-action={`char-${char}`}
             title={`${char}-характер дня: темп адаптируется по фазе, отдых ${{ тяж: 180, памп: 60, лёг: 90 }[char]}с`}
+            aria-label={`${CHAR_LABELS[char]}: применить характер дня (${scopeRu})`}
             onClick={() => applyCharacter(char)}
             style={{
               padding: '8px 14px',
@@ -384,14 +459,10 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
               border: '1px solid rgba(34,197,94,0.25)',
               color: '#22c55e',
               fontWeight: 700,
-              minHeight: 38,
+              minHeight: 44,
             }}
           >
-            {char === 'тяж'
-              ? 'Тяж. день → 180с/отдых'
-              : char === 'памп'
-                ? 'Памп день → 60с/отдых'
-                : 'Лёгкий день → 90с/отдых'}
+            {CHAR_LABELS[char]}
           </button>
         ))}
       </div>
@@ -416,6 +487,9 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
             buttonStyle={{ fontSize: 11, padding: '6px 10px' }}
           />
           <button
+            type="button"
+            data-bulk-action="progression-apply"
+            aria-label={`▶ Прогрессировать (${scopeRu})`}
             onClick={applyProgression}
             style={{
               padding: '6px 12px',
@@ -426,6 +500,7 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
               border: '1px solid rgba(96,165,250,0.25)',
               color: '#60a5fa',
               fontWeight: 700,
+              minHeight: 44,
             }}
           >
             ▶ Прогрессировать
@@ -453,6 +528,9 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
             buttonStyle={{ fontSize: 11, padding: '6px 10px' }}
           />
           <button
+            type="button"
+            data-bulk-action="dup-apply"
+            aria-label="Применить DUP"
             onClick={applyDup}
             style={{
               padding: '6px 12px',
@@ -463,6 +541,7 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
               border: '1px solid rgba(245,158,11,0.25)',
               color: '#f59e0b',
               fontWeight: 700,
+              minHeight: 44,
             }}
           >
             Применить DUP
@@ -472,25 +551,54 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
 
       {/* PRO: специализация */}
       <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 8, marginTop: 8 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: 'rgba(236,72,153,0.9)', marginBottom: 4 }}>
-          🎯 Специализация (tradeoff)
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 4 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: 'rgba(236,72,153,0.9)' }}>
+            🎯 Специализация (tradeoff)
+          </div>
+          <span data-spec-count="" style={{ fontSize: 10, color: DIM, marginLeft: 'auto' }}>
+            выбрано {specTargets.length}/2
+          </span>
+        </div>
+        <div
+          data-spec-chips=""
+          role="group"
+          aria-label="Мышцы-цели специализации (1-2)"
+          style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}
+        >
+          {specOptions.map((o) => {
+            const selected = specTargets.includes(o.id);
+            return (
+              <button
+                key={o.id}
+                type="button"
+                data-spec-muscle={o.id}
+                aria-pressed={selected}
+                aria-label={o.label}
+                title={`${o.label} — цель специализации`}
+                onClick={() => toggleSpecTarget(o.id)}
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: 8,
+                  fontSize: 11,
+                  cursor: 'pointer',
+                  background: selected ? 'rgba(236,72,153,0.20)' : 'rgba(255,255,255,0.04)',
+                  border: selected ? '1px solid #ec4899' : '1px solid rgba(255,255,255,0.10)',
+                  color: selected ? '#f9a8d4' : '#fff',
+                  fontWeight: selected ? 800 : 600,
+                  minHeight: 44,
+                }}
+              >
+                {selected ? '✓ ' : ''}
+                {o.label}
+              </button>
+            );
+          })}
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          <input
-            placeholder="цели: chest, delt_mid"
-            value={specTargets}
-            onChange={(e) => setSpecTargets(e.target.value)}
-            style={{
-              fontSize: 11,
-              padding: '6px 8px',
-              borderRadius: 6,
-              background: 'rgba(255,255,255,0.04)',
-              color: '#fff',
-              border: '1px solid rgba(255,255,255,0.08)',
-              minWidth: 160,
-            }}
-          />
           <button
+            type="button"
+            data-bulk-action="spec-apply"
+            aria-label={`Применить: специализация (${scopeRu})`}
             onClick={applySpec}
             style={{
               padding: '6px 12px',
@@ -501,12 +609,17 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
               border: '1px solid rgba(236,72,153,0.25)',
               color: '#ec4899',
               fontWeight: 700,
+              minHeight: 44,
             }}
           >
             Применить
           </button>
+          <span style={{ fontSize: 10, color: DIM }}>
+            {specTargets.length === 0
+              ? '1-2 мышцы, доноры срежутся до MEV, цели + объём'
+              : `Цели: ${specTargets.map((t) => MUSCLE_LABEL_RU[t] ?? t).join(', ')} · доноры до MEV, цели + объём`}
+          </span>
         </div>
-        <div style={{ fontSize: 10, color: DIM, marginTop: 4 }}>1-2 мышцы, доноры срежутся до MEV, цели + объём</div>
       </div>
 
       {/* PRO: taper */}
@@ -538,6 +651,9 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
           />
           <span style={{ fontSize: 11, color: DIM }}>нед</span>
           <button
+            type="button"
+            data-bulk-action="taper-apply"
+            aria-label={`Применить taper: финальные ${taperEffWeeks} нед программы (вне выбранной области)`}
             onClick={applyTaper}
             style={{
               padding: '6px 12px',
@@ -548,10 +664,14 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
               border: '1px solid rgba(139,92,246,0.25)',
               color: '#a78bfa',
               fontWeight: 700,
+              minHeight: 44,
             }}
           >
             Применить taper
           </button>
+        </div>
+        <div data-taper-hint="" style={{ fontSize: 10, color: DIM, marginTop: 4 }}>
+          Taper режет финальные {taperEffWeeks} нед программы — не выбранный диапазон недель.
         </div>
       </div>
 
@@ -562,6 +682,9 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
         </div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <button
+            type="button"
+            data-bulk-action="inherit"
+            aria-label={`Наследовать из недели 1 → пустые (${scopeRu})`}
             onClick={applyInherit}
             style={{
               padding: '6px 12px',
@@ -572,6 +695,7 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
               border: '1px solid rgba(16,185,129,0.25)',
               color: '#10b981',
               fontWeight: 700,
+              minHeight: 44,
             }}
           >
             Наследовать из недели 1 → пустые

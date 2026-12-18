@@ -18,7 +18,7 @@ import {
 import type { UserProgram, UserWeek, UserSession, UserBlock, UserSet, Phase } from '../user-program/user-program.types';
 import type { SRCycleTemplate } from '../../data/lms-cycles/lms-types';
 import { getCycleById } from '../../data/lms-cycles/lms-cycle-index';
-import { lmsCycleToSchedule, lmsDefaultDayOfWeek } from '../lms/lms-to-pl';
+import { lmsCycleToSchedule, expandCycleWeeks, lmsDefaultDayOfWeek } from '../lms/lms-to-pl';
 import { hybridPlDowBySession, hybridPlEmbeddedInBbWeeks } from './hybrid-export.shared';
 
 /** Какие мышцы считаем per-head (не агрегатом). */
@@ -313,12 +313,18 @@ function lmsCycleToVolumeWeeks(
   totalWeeks: number,
 ): UserWeek[] {
   if (totalWeeks < 1) return [];
+  // Недели сверх длины цикла повторяют цикл по кругу (1..N), как в
+  // manual-export-pro.engine.ts: lmsCycleToSchedule/фаза недели ждут номер
+  // недели ЦИКЛА, а не абсолютный номер недели программы (иначе недели >N
+  // выпадали из объёма, а фаза/делод считались неверно).
+  const cycleWeeks = Math.max(1, expandCycleWeeks(cycle).length || cycle.meta.weeks || 1);
   const weeks: UserWeek[] = [];
   for (let weekNumber = 1; weekNumber <= totalWeeks; weekNumber++) {
+    const cycleWeek = ((weekNumber - 1) % cycleWeeks) + 1;
     const dow = typeof dowBySession === 'function' ? dowBySession(weekNumber) : dowBySession;
-    const days = lmsCycleToSchedule(cycleId, workMax, dow, weekNumber);
+    const days = lmsCycleToSchedule(cycleId, workMax, dow, cycleWeek);
     if (days.length === 0) break;
-    const { phase, deload } = lmsWeekPhase(cycle, weekNumber);
+    const { phase, deload } = lmsWeekPhase(cycle, cycleWeek);
     const sessions: UserSession[] = [];
     for (let di = 0; di < days.length; di++) {
       const day = days[di];
