@@ -4,7 +4,13 @@ import { diagnoseTAImtp, imtpEnduranceDrop } from '../strength-sport-ta-imtp.eng
 import { shrinkMVT, isVelocityShiftReal, velocityMetricFlag, mvtRetestNote } from '../strength-sport-ta-mvt.engine';
 import { jerkAclFlags } from '../strength-sport-ta-jerk-safety.engine';
 import { meetPlan } from '../strength-sport-ta-meet-strategy.engine';
-import { ymaxNormForBodyweight, ymaxVerdict, femalePhaseNorm, femaleLevelOf, femalePhaseVerdict } from '../strength-sport-ta-norms.engine';
+import {
+  ymaxNormForBodyweight,
+  ymaxVerdict,
+  femalePhaseNorm,
+  femaleLevelOf,
+  femalePhaseVerdict,
+} from '../strength-sport-ta-norms.engine';
 
 describe('ta-v4 bar consistency (V1)', () => {
   it('PCI elite при стабильной серии', () => {
@@ -107,6 +113,40 @@ describe('ta-v4 meet strategy (V5)', () => {
   it('пусто — null', () => {
     expect(meetPlan({})).toBeNull();
   });
+  it('bombProof: оба ПМа с каноническими опенерами → true; без одного ПМа → false + note', () => {
+    const full = meetPlan({ snatchMaxKg: 100, cjMaxKg: 130 })!;
+    expect(full.bombProof).toBe(true);
+    const novice = meetPlan({ snatchMaxKg: 100, cjMaxKg: 130, level: 'beginner' })!;
+    expect(novice.bombProof).toBe(true);
+
+    const onlySnatch = meetPlan({ snatchMaxKg: 100, cjMaxKg: null })!;
+    expect(onlySnatch.bombProof).toBe(false);
+    expect(onlySnatch.snatchOpener).toBe(92);
+    expect(onlySnatch.cjOpener).toBe(0);
+    const notesSn = onlySnatch.notes.join(' ');
+    expect(notesSn).toMatch(/Bomb-proof: нет/);
+    expect(notesSn).toContain('взятие');
+    expect(notesSn).toContain('ПМ не задан');
+
+    const onlyCj = meetPlan({ snatchMaxKg: 0, cjMaxKg: 130 })!;
+    expect(onlyCj.bombProof).toBe(false);
+    expect(onlyCj.notes.join(' ')).toContain('рывок — ПМ не задан');
+    expect(onlyCj.notes.join(' ')).toContain('взятие');
+    expect(onlyCj.notes.join(' ')).not.toContain('взятие — ПМ не задан');
+  });
+  it('bombProof: опенер 0 или выше ПМ → false + причина', () => {
+    // 0.4 кг: 92% с шагом 1 кг округляются в 0.
+    const tiny = meetPlan({ snatchMaxKg: 0.4, cjMaxKg: 130 })!;
+    expect(tiny.snatchOpener).toBe(0);
+    expect(tiny.bombProof).toBe(false);
+    expect(tiny.notes.join(' ')).toContain('рывок — опенер 0');
+
+    // 0.6 кг: канонический опенер 1 кг превышает заявленный ПМ.
+    const overMax = meetPlan({ snatchMaxKg: 0.6, cjMaxKg: 130 })!;
+    expect(overMax.snatchOpener).toBe(1);
+    expect(overMax.bombProof).toBe(false);
+    expect(overMax.notes.join(' ')).toContain('рывок — опенер выше ПМ');
+  });
 });
 
 describe('ta-v4 norms (V6)', () => {
@@ -171,7 +211,11 @@ describe('ta-v4 добойка (все 7 пунктов)', () => {
   });
   it('bridge: taAttempts/taSinclair/taSpecWeeks парсятся', async () => {
     const { parseSmBridgePayload } = await import('../../../ui/screens/strength-sport/sm-bridge-intake');
-    const p = parseSmBridgePayload({ taAttempts: { snatch: [90, 96, 102], cj: [112, 0, -5] }, taSinclair: { total: 229, value: 260.5, cycle: '2025-2028', q: 281.3 }, taSpecBlock: { totalWeeks: 6 } });
+    const p = parseSmBridgePayload({
+      taAttempts: { snatch: [90, 96, 102], cj: [112, 0, -5] },
+      taSinclair: { total: 229, value: 260.5, cycle: '2025-2028', q: 281.3 },
+      taSpecBlock: { totalWeeks: 6 },
+    });
     expect(p.taAttempts).toEqual({ snatch: [90, 96, 102], cj: [112] });
     expect(p.taSinclair?.value).toBe(260.5);
     expect(p.taSpecWeeks).toBe(6);
@@ -200,11 +244,11 @@ describe('ta-v4 добойка (все 7 пунктов)', () => {
     const { sinclairCoefficient, sinclairTotal } = await import('../strength-sport-ta-progress.engine');
     expect(sinclairCoefficient(73, 'male', '2025-2028')).toBeCloseTo(1.367106, 5);
     expect(sinclairTotal(315, 73, 'male', '2025-2028')).toBeCloseTo(430.638, 2);
-    expect(sinclairCoefficient(89, 'male', '2025-2028')).toBeCloseTo(1.224310, 5);
+    expect(sinclairCoefficient(89, 'male', '2025-2028')).toBeCloseTo(1.22431, 5);
     expect(sinclairTotal(345, 89, 'male', '2025-2028')).toBeCloseTo(422.387, 2);
     expect(sinclairCoefficient(59, 'female', '2025-2028')).toBeCloseTo(1.357552, 5);
     expect(sinclairTotal(210, 59, 'female', '2025-2028')).toBeCloseTo(285.086, 2);
-    expect(sinclairCoefficient(71, 'female', '2025-2028')).toBeCloseTo(1.227460, 5);
+    expect(sinclairCoefficient(71, 'female', '2025-2028')).toBeCloseTo(1.22746, 5);
     expect(sinclairTotal(235, 71, 'female', '2025-2028')).toBeCloseTo(288.453, 2);
   });
   it('П3: Q-points тренд/best как у Sinclair', async () => {
@@ -222,7 +266,8 @@ describe('ta-v4 добойка (все 7 пунктов)', () => {
   it('П4: posterior между индивидом и популяцией, честный SD', async () => {
     const { mvtPosterior, TA_POPULATION_MVT } = await import('../strength-sport-ta-mvt.engine');
     const mk = (spread: number) => ({
-      slope: -1.5, intercept: 3.0,
+      slope: -1.5,
+      intercept: 3.0,
       points: [
         { pct: 0.5, velocity: 2.25 + spread },
         { pct: 0.65, velocity: 2.025 - spread },

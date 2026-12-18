@@ -683,7 +683,7 @@ describe('log progress: движок', () => {
     expect(text).not.toContain('было 0 кг');
   });
 
-  it('cyclePrEvents: несколько хитов в одной неделе/упражнении и сырой дубль — как в cycleReport', () => {
+  it('cyclePrEvents: несколько сетов/сырой дубль одной недели → одно PR-событие на упражнение (волна 14)', () => {
     const plan = makePlan();
     const logs = [
       log({ id: 'base', week: 1, setIndex: 0, actualWeightKg: 80, actualReps: 3, ts: NOW - 3 * DAY }),
@@ -720,8 +720,11 @@ describe('log progress: движок', () => {
     ];
     const events = cyclePrEvents(plan, logs);
     const r = buildLogProgress(plan, logs, { nowMs: NOW })!;
-    expect(events.map((e) => e.e1rmKg)).toEqual([104.5, 104.5, 99]);
-    expect(r.totalPrs).toBe(3);
+    // Обновлено осознанно (волна 14, ss-wave14-unified-log-policy): по единой политике
+    // сырой дубль слота и несколько сетов недели больше не дают несколько PR-хитов —
+    // одно событие на (week, exerciseId) с лучшим e1RM недели (95×3 = 104.5), как в cycleReport.
+    expect(events).toEqual([{ week: 2, exerciseId: 'snatch', exerciseName: 'Рывок', e1rmKg: 104.5, prevBestKg: 88 }]);
+    expect(r.totalPrs).toBe(1);
     expect(r.prEvents.length).toBe(r.totalPrs);
   });
 

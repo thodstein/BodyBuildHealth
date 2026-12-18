@@ -17,6 +17,7 @@ import type {
   StrengthSportSession,
   StrengthSportWeek,
 } from './strength-sport.types';
+import { canonicalPlanLogs } from './strength-sport-plan-history.engine';
 
 export const SESSION_LOG_KEY = 'he_ss_session_log_v1';
 export const SESSION_LOG_CAP = 5000;
@@ -53,6 +54,14 @@ function round1(n: number): number {
 function numOrZero(v: unknown): number {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
+}
+
+/** Конечный ts записи журнала или null (отсутствие/NaN/Infinity → null). */
+function finiteLogTs(e: Partial<SSessionSetLog>): number | null {
+  const raw = (e as { ts?: unknown }).ts;
+  if (raw === null || raw === undefined || raw === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
 }
 
 export function loadSessionLog(): SSessionSetLog[] {
@@ -237,10 +246,10 @@ export function sessionSummary(
   const week = findWeek(plan, weekNo);
   const session = findSession(week, dayNo);
   const plannedSets = sessionPlannedSets(session);
-  const list = Array.isArray(log) ? log : [];
-  const sessionLogs = list.filter(
-    (e) => e && e.planId === plan?.id && Number(e.week) === weekNo && Number(e.day) === dayNo,
-  );
+  // Канонические логи плана (canonicalPlanLogs): дедуп слота/id до расчёта сводки,
+  // дубли одной записи с разными id/датой не завышают сеты/объём/промахи.
+  const canonical = canonicalPlanLogs(plan, Array.isArray(log) ? log : []);
+  const sessionLogs = canonical.filter((e) => Number(e.week) === weekNo && Number(e.day) === dayNo);
   const loggedSets = sessionLogs.length;
   const madeSets = sessionLogs.filter((e) => e.made === true).length;
   const missedSets = loggedSets - madeSets;
@@ -277,11 +286,12 @@ export function sessionSummary(
       if (e.exerciseName) exerciseName = e.exerciseName;
     }
     if (!exerciseName) exerciseName = planNameById.get(exerciseId) ?? exerciseId;
-    // Лучший e1RM того же упражнения по логам плана ДО текущей сессии (ts < min ts сессии).
+    // Лучший e1RM того же упражнения по КАНОНИЧЕСКИМ логам плана ДО текущей сессии
+    // (ts < min ts сессии): дубли слота не искажают prevBest (canonicalPlanLogs).
     let prevBestKg: number | null = null;
     if (Number.isFinite(minTs)) {
-      for (const e of list) {
-        if (!e || e.planId !== plan?.id || e.exerciseId !== exerciseId) continue;
+      for (const e of canonical) {
+        if (String(e.exerciseId ?? '') !== exerciseId) continue;
         const ts = Number(e.ts);
         if (!Number.isFinite(ts) || ts >= minTs) continue;
         const e1 = estimateE1RM(numOrZero(e.actualWeightKg), numOrZero(e.actualReps));
@@ -375,9 +385,18 @@ interface PrHit {
   prevBestKg: number;
 }
 
-function collectPrHits(list: SSessionSetLog[], prevMap: Map<string, number | null>): PrHit[] {
-  const hits: PrHit[] = [];
-  for (const e of list) {
+/**
+ * Уникальные PR-хиты по каноническим логам плана: одно событие на (week, exerciseId) —
+ * лучший e1RM упражнения этой недели выше максимума строго более ранних недель
+ * (prevWeekMaxE1rmMap). При равном e1RM выбор детерминирован: больший конечный ts,
+ * затем более поздняя позиция в массиве. Недели вне plan.weeksData отфильтрованы.
+ */
+function collectCanonicalPrHits(plan: StrengthSportPlan, canonical: SSessionSetLog[]): PrHit[] {
+  const prevMap = prevWeekMaxE1rmMap(canonical);
+  type BestRow = { hit: PrHit; ts: number | null; index: number };
+  const bestByKey = new Map<string, BestRow>();
+  for (let i = 0; i < canonical.length; i++) {
+    const e = canonical[i];
     const exId = String(e.exerciseId ?? '');
     const wkNum = Number(e.week);
     if (!exId || !Number.isFinite(wkNum)) continue;
@@ -385,23 +404,46 @@ function collectPrHits(list: SSessionSetLog[], prevMap: Map<string, number | nul
     const before = prevMap.get(`${exId}|${wk}`);
     if (before === null || before === undefined) continue;
     const e1 = estimateE1RM(numOrZero(e.actualWeightKg), numOrZero(e.actualReps));
-    if (e1 > before) {
-      hits.push({
+    if (!(e1 > before)) continue;
+    const key = `${wk}|${exId}`;
+    const cand: BestRow = {
+      hit: {
         week: wk,
         exerciseId: exId,
         exerciseName: String(e.exerciseName ?? '') || exId,
         e1rmKg: e1,
         prevBestKg: before,
-      });
+      },
+      ts: finiteLogTs(e),
+      index: i,
+    };
+    const prev = bestByKey.get(key);
+    if (!prev) {
+      bestByKey.set(key, cand);
+      continue;
     }
+    let better = cand.hit.e1rmKg > prev.hit.e1rmKg;
+    if (cand.hit.e1rmKg === prev.hit.e1rmKg) {
+      if (cand.ts !== null && prev.ts !== null && cand.ts !== prev.ts) better = cand.ts > prev.ts;
+      else if (cand.index !== prev.index) better = cand.index > prev.index;
+      else better = false;
+    }
+    if (better) bestByKey.set(key, cand);
   }
-  return hits;
+  const planWeekNos = new Set<number>();
+  for (const w of plan?.weeksData || []) {
+    const no = Number(w?.week);
+    if (Number.isFinite(no)) planWeekNos.add(Math.trunc(no));
+  }
+  return Array.from(bestByKey.values())
+    .map((x) => x.hit)
+    .filter((h) => planWeekNos.has(h.week));
 }
 
 export function cycleReport(plan: StrengthSportPlan, log: SSessionSetLog[]): CycleReport {
-  const list = (Array.isArray(log) ? log : []).filter((e) => e && e.planId === plan?.id);
-  const prevMap = prevWeekMaxE1rmMap(list);
-  const prHits = collectPrHits(list, prevMap);
+  // Канонические логи плана (canonicalPlanLogs): фильтр planId/дедуп до недельных метрик и PR.
+  const canonical = canonicalPlanLogs(plan, Array.isArray(log) ? log : []);
+  const prHits = collectCanonicalPrHits(plan, canonical);
   const planWeeks = plan?.weeksData || [];
   const weeks: CycleWeekReport[] = [];
   let totalPlanned = 0;
@@ -412,12 +454,13 @@ export function cycleReport(plan: StrengthSportPlan, log: SSessionSetLog[]): Cyc
   for (const w of planWeeks) {
     const weekNo = Math.trunc(numOrZero(w.week));
     const plannedSets = (w.sessions || []).reduce((a, s) => a + sessionPlannedSets(s), 0);
-    const weekLogs = list.filter((e) => Number(e.week) === weekNo);
+    const weekLogs = canonical.filter((e) => Number(e.week) === weekNo);
     const loggedSets = weekLogs.length;
     const madeSets = weekLogs.filter((e) => e.made === true).length;
     const volumeKg = round1(weekLogs.reduce((a, e) => a + numOrZero(e.actualWeightKg) * numOrZero(e.actualReps), 0));
     const missedReps = weekLogs.reduce((a, e) => a + Math.max(0, numOrZero(e.missedReps)), 0);
     const madePct = loggedSets > 0 ? Math.round((madeSets / loggedSets) * 1000) / 10 : null;
+    // Уникальные PR-события упражнений недели — тот же расчёт, что в cyclePrEvents.
     const prs = prHits.filter((h) => h.week === weekNo).length;
     weeks.push({
       week: weekNo,
@@ -455,21 +498,15 @@ export interface CyclePrEvent {
 
 /**
  * PR-события по e1RM по тому же критерию, что cycleReport.weeks[].prs:
- * лог плана (planId === plan.id) с e1RM > лучшего e1RM того же упражнения в строго более
- * ранних неделях (prevWeekMaxE1rmMap + collectPrHits); только недели из plan.weeksData.
+ * канонический лог плана (canonicalPlanLogs: planId + дедуп сетов/дублей); одно событие
+ * на (week, exerciseId) — лучший e1RM недели > лучшего e1RM того же упражнения в строго
+ * более ранних неделях (prevWeekMaxE1rmMap); только недели из plan.weeksData.
  * Порядок: неделя ↑, e1rmKg ↓, exerciseId. Вход не мутируется.
  */
 export function cyclePrEvents(plan: StrengthSportPlan, log: SSessionSetLog[]): CyclePrEvent[] {
-  const list = (Array.isArray(log) ? log : []).filter((e) => e && e.planId === plan?.id);
-  const prevMap = prevWeekMaxE1rmMap(list);
-  const hits = collectPrHits(list, prevMap);
-  const planWeekNos = new Set<number>();
-  for (const w of plan?.weeksData || []) {
-    const no = Number(w?.week);
-    if (Number.isFinite(no)) planWeekNos.add(Math.trunc(no));
-  }
+  const canonical = canonicalPlanLogs(plan, Array.isArray(log) ? log : []);
+  const hits = collectCanonicalPrHits(plan, canonical);
   return hits
-    .filter((h) => planWeekNos.has(h.week))
     .map((h) => ({
       week: h.week,
       exerciseId: h.exerciseId,
@@ -491,9 +528,8 @@ const REPORT_PHASE_RU: Record<string, string> = {
 
 export function buildSessionReportText(plan: StrengthSportPlan, log: SSessionSetLog[]): string {
   const report = cycleReport(plan, log);
-  const list = (Array.isArray(log) ? log : []).filter((e) => e && e.planId === plan?.id);
-  const prevMap = prevWeekMaxE1rmMap(list);
-  const prHits = collectPrHits(list, prevMap);
+  // PR-секция — ровно события cyclePrEvents (канонические логи, одно событие на (week, exerciseId)).
+  const prEvents = cyclePrEvents(plan, log);
   const lines: string[] = [];
   lines.push(`Отчёт цикла: план ${plan?.id ?? '—'} · ${plan?.weeks ?? report.weeks.length} нед`);
   if (!report.weeks.length) {
@@ -512,21 +548,11 @@ export function buildSessionReportText(plan: StrengthSportPlan, log: SSessionSet
   );
   lines.push('');
   lines.push('PR по неделям:');
-  // Один PR на упражнение в неделю — лучший e1RM этой недели выше максимума более ранних недель.
-  const prByWeekExercise = new Map<string, PrHit>();
-  for (const h of prHits) {
-    const key = `${h.week}|${h.exerciseId}`;
-    const cur = prByWeekExercise.get(key);
-    if (!cur || h.e1rmKg > cur.e1rmKg) prByWeekExercise.set(key, h);
-  }
-  if (!prByWeekExercise.size) {
+  if (!prEvents.length) {
     lines.push('— пока нет (нужны записи более ранних недель для сравнения)');
   } else {
-    const sorted = Array.from(prByWeekExercise.values()).sort((a, b) => a.week - b.week || b.e1rmKg - a.e1rmKg);
-    for (const h of sorted) {
-      lines.push(
-        `★ Неделя ${h.week} · ${h.exerciseName}: e1RM ${round1(h.e1rmKg)} кг (было ${round1(h.prevBestKg)} кг)`,
-      );
+    for (const h of prEvents) {
+      lines.push(`★ Неделя ${h.week} · ${h.exerciseName}: e1RM ${h.e1rmKg} кг (было ${h.prevBestKg} кг)`);
     }
   }
   lines.push('');
@@ -615,9 +641,9 @@ export function sessionLogAnalytics(
   log: SSessionSetLog[],
   opts?: { nowMs?: number },
 ): SessionLogAnalytics {
-  const all = Array.isArray(log) ? log.filter((e) => !!e && typeof e === 'object') : [];
-  const planId = plan?.id;
-  const entries = planId ? all.filter((e) => e.planId === planId) : all;
+  // Канонические записи (canonicalPlanLogs): при plan.id — фильтр по planId + дедуп ключа сета/id,
+  // при plan == null/без id — все записи, ключ включает planId. Дубли не завышают счётчики/объём.
+  const entries = canonicalPlanLogs(plan, Array.isArray(log) ? log : []);
   const totalSets = entries.length;
   let madeSets = 0;
   for (const e of entries) if (e.made === true) madeSets += 1;

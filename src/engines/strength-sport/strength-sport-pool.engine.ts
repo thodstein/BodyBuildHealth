@@ -5,7 +5,7 @@
  */
 import { filterByTier, filterByInjury } from './strength-sport-selection';
 import { filterByMobility, isAxialLoadExerciseSS } from './strength-sport-mobility';
-import { getExerciseById } from '../../core/exercise-catalog';
+import { getExerciseByIdFull as getExerciseById } from '../../core/exercise-catalog';
 import { isBodyweightExerciseSS } from './strength-sport-load-model';
 import { pmForWeek } from './strength-sport-progression';
 import { STRONG_FALLBACK_COEFF, isCarry } from './strength-sport-event-types';
@@ -780,6 +780,19 @@ export const SS_EX_META: Record<string, { name: string; group: string; pattern: 
   pause_pull: { name: 'Тяга с паузой', group: 'back', pattern: 'hinge' },
   deficit_pull: { name: 'Тяга с дефицита', group: 'back', pattern: 'hinge' },
   pin_press: { name: 'Жим с пинов', group: 'chest', pattern: 'horizontal_push' },
+  // why-only (волна 14): были только в exerciseWhy — getExerciseMeta отдавал generic/unknown.
+  good_morning: { name: 'Наклон со штангой (гудморнинг)', group: 'legs', pattern: 'hinge' },
+  ohp_seated: { name: 'Жим сидя', group: 'shoulders', pattern: 'vertical_push' },
+  db_shrug: { name: 'Шраги с гантелями', group: 'back', pattern: 'isolation' },
+  hammer_curl: { name: 'Молотковые сгибания', group: 'arms', pattern: 'isolation' },
+  tricep_pushdown: { name: 'Разгибания на блоке', group: 'arms', pattern: 'isolation' },
+  rope_climb: { name: 'Лазание по канату', group: 'back', pattern: 'vertical_pull' },
+  ab_rollout: { name: 'Роллаут на пресс', group: 'core', pattern: 'core' },
+  plank: { name: 'Планка', group: 'core', pattern: 'core' },
+  plank_walkout: { name: 'Планка с «шагами»', group: 'core', pattern: 'core' },
+  hanging_leg_raise: { name: 'Подъём ног в висе', group: 'core', pattern: 'core' },
+  kettlebell_swing: { name: 'Мах гирей', group: 'legs', pattern: 'hinge' },
+  box_jump: { name: 'Прыжок на тумбу', group: 'legs', pattern: 'squat' },
 };
 
 export const SS_TECHNIQUE: Record<string, string> = {
@@ -868,6 +881,22 @@ export const SS_TECHNIQUE: Record<string, string> = {
   lateral_raise: 'Махи до уровня плеч, мизинец вверх',
   face_pull: 'Трос к лицу, разворот кистей',
   hip_thrust: 'Таз вверх, пауза 2с, без переразгиба',
+  // why-only/стронг (волна 14): техника была только в EXTRA_TECHNIQUE/WHY —
+  // переносим в единый SS_TECHNIQUE, чтобы 99/99 имели технику в пуле.
+  ab_rollout: 'Роллаут: колени с пола, корпус жёсткий, без прогиба',
+  box_jump: 'Прыжок на тумбу: замах, мягкое приземление',
+  db_shrug: 'Шраги: плечи вверх без вращения',
+  deadlift_max: 'Тяга макс: разминка до рабочего, техника до отказа',
+  good_morning: 'Гудморнинг: таз назад, спина нейтральная',
+  hammer_curl: 'Молотки: локти у корпуса, без махов',
+  hanging_leg_raise: 'Подъём ног: без раскачки, за счёт пресса',
+  kettlebell_swing: 'Мах гирей: хип-хиндж, взрыв бёдрами',
+  ohp_seated: 'Жим сидя: спина прижата, без прогиба',
+  plank: 'Планка: прямая линия, таз не провисает',
+  plank_walkout: 'Планка-выходы: шаги без провиса',
+  rope_climb: 'Канат: работа ног, хват ногами',
+  sandbag_toss: 'Бросок мешка: взрыв бёдрами, не руками',
+  tricep_pushdown: 'Трицепс: локти у корпуса, полная амплитуда',
 };
 
 /**
@@ -879,6 +908,12 @@ export const SS_TECHNIQUE: Record<string, string> = {
  * В плане рывок и толчок печатались как «присед», а логика по pattern считала их
  * сквотами. Каталог остаётся источником equipment/technique/loadModel.
  */
+function primaryEquipment(main: any): string {
+  const eq = main?.equipment;
+  if (Array.isArray(eq)) return String(eq[0] || 'barbell');
+  return eq || 'barbell';
+}
+
 export function getExerciseMeta(
   id: string,
 ): { name: string; group: string; pattern: string; equipment: string; technique?: string } | null {
@@ -894,7 +929,7 @@ export function getExerciseMeta(
       name: main?.name || m.name,
       group: m.group,
       pattern: m.pattern,
-      equipment: main?.equipment || 'barbell',
+      equipment: primaryEquipment(main),
       technique: SS_TECHNIQUE[id] || main?.technique,
     };
   }
@@ -903,7 +938,7 @@ export function getExerciseMeta(
       name: main.name || id,
       group: main.group || 'legs',
       pattern: main.movementPattern || (main as any).pattern || 'unknown',
-      equipment: main.equipment || 'barbell',
+      equipment: primaryEquipment(main),
       technique: SS_TECHNIQUE[id] || main.technique,
     };
   }

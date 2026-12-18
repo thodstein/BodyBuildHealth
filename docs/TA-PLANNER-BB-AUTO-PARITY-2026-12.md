@@ -1,10 +1,10 @@
 # Паритет ТА-планировщика с BB-Auto (анализ и план) — 2026-12-15
 
-> **Обновление 2026-12-18 (после волн P0–P13; актуальные цифры и статус — здесь, таблицы ниже исторические на 15.12):**
-> движковых модулей SS **167** (BB 154), engine-тестов **165** (BB 340), UI-файлов strength-sport **33** (28 `.tsx` + 5 `.ts`),
-> UI-тестов **75** (BB TrainingScreen_parts 311, из них bb-* 54), полный прогон зоны **240 файлов / 2907 тестов**,
+> **Обновление 2026-12-19 (после волн P0–P14; актуальные цифры и статус — здесь, таблицы ниже исторические на 15.12):**
+> движковых модулей SS **168** (BB 154), engine-тестов **170** (BB 340), UI-файлов strength-sport **33** (28 `.tsx` + 5 `.ts`),
+> UI-тестов **77** (BB TrainingScreen_parts 311, из них bb-* 54), полный прогон зоны **247 файлов / 2984 тестов**,
 > полный `tsc --noEmit` exit 0, Playwright-смоук `e2e/ta-planner-smoke.mjs` в CI, `test:ta` + CI-шаг «Run TA/Strong planner
-> regression tests». Закрыты: APK-safe выдача через `core/apk-share` + SS-блок 7e в `check-apk-markers.mjs`; контент
+> regression tests» (58 файлов). Закрыты: APK-safe выдача через `core/apk-share` + SS-блок 7e в `check-apk-markers.mjs`; контент
 > техники/why/методики/cue (99/99/9/28) и инструкции 99 id; черновик+шаг визарда и `resolveSsOpenStep`; «🔄 Начать заново»,
 > 8+ подсказок «почему так», «Готовность к сборке» (split), «Диагностика и инструменты» (deep-links в хабы, whitelist
 > в `TrainingScreen.tsx`), восстановление параметров из библиотеки планов; кит 44px/inert/focus-trap; аналитика
@@ -31,7 +31,12 @@
 > e2e-проверки копирования с чтением буфера. Волна 13 (аудит багов/недоделок): честный saveCheckins/Plan Coach-тик,
 > pending-раннер, демо-ПМ по ключам, тейпер deload+taper/toro4+дат-тейпер, паритет веса замены/bodyweight, medley
 > per-event+dirty-слайдеры, библиотека/JSON/CSV/ICS/напоминания/дневник попыток, kit/a11y/`lazyBody`, e2e `plans-library`;
-> остаточные ограничения — `docs/TA-PLANNER-PRO-HARDENING-2026-12.md` §4. Вне паритета/по источнику: `i18n` — как и BB-Auto (RU-only); Robi/BVDG/официальные
+> `EXERCISE_CATALOG_FULL` 661 запись (0 дублей, все 99 SS-id резолвятся, 99/99 техник, bodyweight-распознавание;
+> основной `EXERCISE_CATALOG` 576 для BB-Auto не изменён);
+> умные альтернативы замены (`reason`/`priority`, оборудование/травмы/исключения/bodyweight); `replanRemainder`
+> (пересборка остатка по факту, прожитые недели не тронуты); PlanView: `demo-workmax-banner` по ключам,
+> `plan-validation`, `replan-remainder`, подключены `formatSessionAnalyticsText`/`methodologyGuideAsText`/
+> `smCuePackConditioningAsText`; подробности — `docs/TA-PLANNER-WAVE14-2026-12.md`. Вне паритета/по источнику: `i18n` — как и BB-Auto (RU-only); Robi/BVDG/официальные
 > рекорды — «нет данных»; CV/облако-коучинг/LLM — осознанно вне.
 
 ## 1. Метод и цифры (на 2026-12-15, исторические)
@@ -41,9 +46,9 @@
 
 | Метрика | BB-Auto | ТА/стронг |
 |---|---|---|
-| Engine-модулей (.ts) | 154 | 167 (на 2026-12-18; на 15.12 было 145) |
-| Engine-тестов (файлов) | 340 | 165 (на 2026-12-18; было 125) |
-| UI-тестов TrainingScreen_parts (файлов) | 311 (bb-* 54; было 264) | 75 (в strength-sport; было 36) |
+| Engine-модулей (.ts) | 154 | 168 (на 2026-12-19; на 15.12 было 145) |
+| Engine-тестов (файлов) | 340 | 170 (на 2026-12-19; было 125) |
+| UI-тестов TrainingScreen_parts (файлов) | 311 (bb-* 54; было 264) | 77 (в strength-sport; было 36) |
 | Доков-аудитов | 27 (BB-AUTO-*, BB-*) | 10 TA-* + STRONG_TA_* (было 3) |
 | APK-controls guard | `bb-auto-apk-controls.test.ts` | не было → добавлен `ss-apk-controls.test.ts` |
 

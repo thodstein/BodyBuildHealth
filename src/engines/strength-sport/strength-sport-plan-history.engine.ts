@@ -190,6 +190,82 @@ function sessionLogUniqueKey(log: Partial<SSessionSetLog>): string | null {
   return null;
 }
 
+/** Валидная нагрузка записи журнала: конечные actualWeightKg И actualReps. */
+function hasFiniteLogLoad(log: Partial<SSessionSetLog>): boolean {
+  return finiteNum(log.actualWeightKg) !== null && finiteNum(log.actualReps) !== null;
+}
+
+/** Конечный ts записи или null (отсутствие/NaN/Infinity не считаются валидным временем). */
+function finiteLogTs(log: Partial<SSessionSetLog>): number | null {
+  return finiteNum(log.ts);
+}
+
+/**
+ * Канонический список записей журнала сессий — единая политика для всех аналитик/отчётов ТА/стронга.
+ *
+ * - Вход не мутируется; не-объекты (null/undefined/примитивы/массивы) отбрасываются.
+ * - Если у плана есть непустой id — остаются только записи с этим planId; если plan == null
+ *   или без id — берутся все записи (как в sessionLogAnalytics(plan=null)).
+ * - Дедуп по sessionLogUniqueKey: композит planId|week|day|exerciseId|setIndex, иначе id.
+ *   Записи без ключа сохраняются как есть (не дедуплицируются).
+ * - При дубле: запись с валидной нагрузкой (конечные actualWeightKg И actualReps) побеждает
+ *   невалидную; среди равных по валидности побеждает запись с бо́льшим конечным ts; если ts
+ *   нет/равны/невалидны — более поздняя по позиции в исходном массиве; при полном равенстве —
+ *   прежняя.
+ * - Порядок результата стабилен — по позиции победившей записи в исходном массиве.
+ */
+export function canonicalPlanLogs<T extends Partial<SSessionSetLog>>(
+  plan: StrengthSportPlan | null | undefined,
+  logs: T[],
+): T[] {
+  const list = Array.isArray(logs) ? logs : [];
+  const rawPlanId = plan && typeof plan === 'object' ? (plan as StrengthSportPlan).id : undefined;
+  const planId = rawPlanId !== undefined && rawPlanId !== null && String(rawPlanId) !== '' ? rawPlanId : null;
+  const winners = new Map<string, { item: T; index: number; loadValid: boolean; ts: number | null }>();
+  const keys: Array<string | null> = new Array(list.length).fill(null);
+  // 0 — отброшена (не-объект/чужой planId), 1 — без ключа (оставить как есть), 2 — с ключом (дедуп).
+  const mode = new Uint8Array(list.length);
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    if (planId !== null && item.planId !== planId) continue;
+    const key = sessionLogUniqueKey(item);
+    if (key === null) {
+      mode[i] = 1;
+      continue;
+    }
+    mode[i] = 2;
+    keys[i] = key;
+    const cand = { item, index: i, loadValid: hasFiniteLogLoad(item), ts: finiteLogTs(item) };
+    const prev = winners.get(key);
+    if (!prev) {
+      winners.set(key, cand);
+      continue;
+    }
+    let better: boolean;
+    if (cand.loadValid !== prev.loadValid) {
+      better = cand.loadValid;
+    } else if (cand.ts !== null && prev.ts !== null && cand.ts !== prev.ts) {
+      better = cand.ts > prev.ts;
+    } else if (cand.index !== prev.index) {
+      better = cand.index > prev.index;
+    } else {
+      better = false; // полное равенство — прежняя
+    }
+    if (better) winners.set(key, cand);
+  }
+  const out: T[] = [];
+  for (let i = 0; i < list.length; i++) {
+    if (mode[i] === 1) {
+      out.push(list[i]);
+    } else if (mode[i] === 2) {
+      const winner = winners.get(keys[i] as string);
+      if (winner && winner.index === i) out.push(list[i]);
+    }
+  }
+  return out;
+}
+
 function weekPlannedStats(wk: StrengthSportWeek): { plannedSets: number; tonnageKg: number } {
   let plannedSets = 0;
   let tonnage = 0;
@@ -209,46 +285,31 @@ function weekPlannedStats(wk: StrengthSportWeek): { plannedSets: number; tonnage
 
 /**
  * Уникальные (дедуп по ключу сета/id) логи плана, сгруппированные по номеру недели.
- * Ключ и приоритет дублей — те же, что в buildWeekProgress (валидная нагрузка важнее,
- * среди валидных побеждает более поздняя запись). Вход не мутируется.
+ * Дедуп/фильтр planId — через canonicalPlanLogs (валидная нагрузка важнее, среди равных
+ * валидных побеждает больший конечный ts, затем более поздняя позиция в массиве).
+ * Записи без ключа в недельные карты не попадают (как и раньше). Вход не мутируется.
  */
 export function uniquePlanLogsByWeek(
   plan: StrengthSportPlan,
   logs: Array<Partial<SSessionSetLog>>,
 ): Map<number, Array<Partial<SSessionSetLog>>> {
-  const list = Array.isArray(logs) ? logs : [];
-  const planId = plan?.id;
-  const byWeek = new Map<number, Map<string, Partial<SSessionSetLog>>>();
-  const hasFiniteLoad = (x: Partial<SSessionSetLog>) =>
-    finiteNum(x.actualWeightKg) !== null && finiteNum(x.actualReps) !== null;
-  for (const l of list) {
-    if (!l || typeof l !== 'object' || l.planId !== planId) continue;
+  const canonical = canonicalPlanLogs(plan, logs);
+  const byWeek = new Map<number, Array<Partial<SSessionSetLog>>>();
+  for (const l of canonical) {
     const weekNo = Number(l.week);
     if (!Number.isFinite(weekNo)) continue;
-    const key = sessionLogUniqueKey(l);
-    if (!key) continue;
-    let uniq = byWeek.get(weekNo);
-    if (!uniq) {
-      uniq = new Map<string, Partial<SSessionSetLog>>();
-      byWeek.set(weekNo, uniq);
-    }
-    const prev = uniq.get(key);
-    if (!prev) {
-      uniq.set(key, l);
-      continue;
-    }
-    // Дубль того же сета: валидную нагрузку не затираем записью с NaN/пустым весом;
-    // среди валидных побеждает более поздняя запись.
-    if (hasFiniteLoad(l) || !hasFiniteLoad(prev)) uniq.set(key, l);
+    if (!sessionLogUniqueKey(l)) continue;
+    const arr = byWeek.get(weekNo);
+    if (arr) arr.push(l);
+    else byWeek.set(weekNo, [l]);
   }
-  const out = new Map<number, Array<Partial<SSessionSetLog>>>();
-  for (const [w, uniq] of byWeek) out.set(w, Array.from(uniq.values()));
-  return out;
+  return byWeek;
 }
 
 /**
  * Прогресс по неделям плана: план сетов (workSets), фактические сеты/make и тоннаж
- * из журнала сессий (фильтр по planId + week, дедуп по сету/id через uniquePlanLogsByWeek).
+ * из журнала сессий (фильтр по planId + week, дедуп по сету/id через uniquePlanLogsByWeek
+ * и общую каноническую политику canonicalPlanLogs). Вход не мутируется.
  */
 export function buildWeekProgress(plan: StrengthSportPlan, logs: Array<Partial<SSessionSetLog>>): SSWeekProgress[] {
   const weeks = Array.isArray(plan?.weeksData) ? plan.weeksData : [];

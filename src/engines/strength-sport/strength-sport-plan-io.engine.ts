@@ -54,11 +54,19 @@ export function lbToKg(lb: number): number {
  * Иммутабельная конвертация весов плана.
  * `toUnit` — ЦЕЛЕВАЯ единица: 'lb' переводит кг→фунты, 'kg' — фунты→кг
  * (поэтому двойной проход kg→lb→kg восстанавливает веса).
- * Конвертируются только весовые числа: workMax (все числовые поля),
- * exercises[].weight, workSets[].weight, warmupSets[].weight,
- * inputSnapshot.bodyweight (если число), inputSnapshot.workMax,
- * wlMeetPlan (snatch/cleanJerk: opener/second/third/target/warmup[].weight, total).
- * pct/rir/reps/sets/строки не трогаются; undefined/нечисловые остаются как есть; вход не мутируется.
+ * Конвертируются только весовые числа (кг):
+ * - workMax (все числовые поля), forecast.projectedMax и forecast.totalRange [a,b];
+ * - weeksData: exercises[].weight, workSets[].weight, warmupSets[].weight, week.totalTonnage;
+ * - inputSnapshot: bodyweight, leanMass, workMax, wlCategoryKg, entryTotalKg, weightCutKg,
+ *   weightCutProtocolSS/weightCutProtocol (targetLossKg/startWeightKg/targetWeightKg),
+ *   contest (events[].weight, events[].ladderWeights[]), wlMeetPlan;
+ * - wlMeetPlan (snatch/cleanJerk: opener/second/third/target/warmup[].weight, total);
+ * - mockMeet (snatch/cleanJerk 3 попытки, total, warmup[].weight);
+ * - strongmanMock (events[].pm/attempts/weight/ladder, medley.events[].weight, totalLoadKg);
+ * - weightCutProtocol на уровне плана (targetLossKg/startWeightKg/targetWeightKg).
+ * pct/rir/reps/sets/weeksOut/noisePct/sinclair/строки не трогаются; undefined/нечисловые
+ * остаются как есть; вход не мутируется. volumeAudit/inolAudit/ratioWarnings кг-чисел не
+ * содержат (только проценты/сеты/коэффициенты/ratio) — не конвертируются.
  */
 export function convertPlanWeights(plan: StrengthSportPlan, toUnit: PlanWeightUnit): StrengthSportPlan {
   if (!plan || typeof plan !== 'object') return plan;
@@ -102,18 +110,15 @@ export function convertPlanWeights(plan: StrengthSportPlan, toUnit: PlanWeightUn
     if (!wk || typeof wk !== 'object') return wk;
     const out: StrengthSportWeek = { ...wk };
     if (Array.isArray(out.sessions)) out.sessions = out.sessions.map(convertSession);
+    if (isNum(out.totalTonnage)) out.totalTonnage = conv(out.totalTonnage);
     return out;
   };
 
-  const convertInputSnapshot = (snap: StrengthSportInput): StrengthSportInput => {
-    if (!snap || typeof snap !== 'object') return snap;
-    const out: StrengthSportInput = { ...snap };
-    if (isNum(out.bodyweight)) out.bodyweight = conv(out.bodyweight);
-    if (out.workMax !== undefined) {
-      const wm = convertWorkMax(out.workMax);
-      if (wm !== undefined) out.workMax = wm;
-    }
-    return out;
+  const convertWarmup = (w: any): any => {
+    if (!w || typeof w !== 'object' || Array.isArray(w)) return w;
+    const nw: any = { ...w };
+    if (isNum(nw.weight)) nw.weight = conv(nw.weight);
+    return nw;
   };
 
   const convertLiftPlan = (lift: any): any => {
@@ -122,14 +127,7 @@ export function convertPlanWeights(plan: StrengthSportPlan, toUnit: PlanWeightUn
     for (const key of ['opener', 'second', 'third', 'target']) {
       if (isNum(out[key])) out[key] = conv(out[key]);
     }
-    if (Array.isArray(out.warmup)) {
-      out.warmup = out.warmup.map((w: any) => {
-        if (!w || typeof w !== 'object') return w;
-        const nw: any = { ...w };
-        if (isNum(nw.weight)) nw.weight = conv(nw.weight);
-        return nw;
-      });
-    }
+    if (Array.isArray(out.warmup)) out.warmup = out.warmup.map(convertWarmup);
     return out;
   };
 
@@ -139,7 +137,108 @@ export function convertPlanWeights(plan: StrengthSportPlan, toUnit: PlanWeightUn
     if (out.snatch !== undefined) out.snatch = convertLiftPlan(out.snatch);
     if (out.cleanJerk !== undefined) out.cleanJerk = convertLiftPlan(out.cleanJerk);
     if (isNum(out.total)) out.total = conv(out.total);
+    // sinclair — безразмерный коэффициент, не кг; category/rulesWarnings — строки.
     return out as WLMeetPlan;
+  };
+
+  // WeightCutProtocolSS / WeightCutProtocol: кг-поля; weeksOut/фолбэк-граммы/ORS — не веса.
+  const convertWeightCutProtocol = (p: any): any => {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return p;
+    const out: any = { ...p };
+    for (const key of ['targetLossKg', 'startWeightKg', 'targetWeightKg']) {
+      if (isNum(out[key])) out[key] = conv(out[key]);
+    }
+    return out;
+  };
+
+  // StrongmanContest: вес снаряда и ступени лестницы — кг; heightCm/distanceM/timeCapS/repsTarget — нет.
+  const convertContest = (c: any): any => {
+    if (!c || typeof c !== 'object' || Array.isArray(c)) return c;
+    const out: any = { ...c };
+    if (Array.isArray(out.events)) {
+      out.events = out.events.map((ev: any) => {
+        if (!ev || typeof ev !== 'object' || Array.isArray(ev)) return ev;
+        const eo: any = { ...ev };
+        if (isNum(eo.weight)) eo.weight = conv(eo.weight);
+        if (Array.isArray(eo.ladderWeights)) {
+          eo.ladderWeights = eo.ladderWeights.map((w: any) => (isNum(w) ? conv(w) : w));
+        }
+        return eo;
+      });
+    }
+    return out;
+  };
+
+  const convertForecast = (f: any): any => {
+    if (!f || typeof f !== 'object' || Array.isArray(f)) return f;
+    const out: any = { ...f };
+    if (out.projectedMax !== undefined) {
+      const pm = convertWorkMax(out.projectedMax);
+      if (pm !== undefined) out.projectedMax = pm;
+    }
+    if (Array.isArray(out.totalRange)) out.totalRange = out.totalRange.map((v: any) => (isNum(v) ? conv(v) : v));
+    // noisePct — процент, note/source — строки.
+    return out;
+  };
+
+  const convertMockMeet = (mock: any): any => {
+    if (!mock || typeof mock !== 'object' || Array.isArray(mock)) return mock;
+    const out: any = { ...mock };
+    for (const key of ['snatch', 'cleanJerk']) {
+      if (Array.isArray(out[key])) out[key] = out[key].map((v: any) => (isNum(v) ? conv(v) : v));
+    }
+    if (isNum(out.total)) out.total = conv(out.total);
+    for (const key of ['snatchWarmup', 'cleanJerkWarmup']) {
+      if (Array.isArray(out[key])) out[key] = out[key].map(convertWarmup);
+    }
+    return out;
+  };
+
+  const convertStrongmanMock = (mock: any): any => {
+    if (!mock || typeof mock !== 'object' || Array.isArray(mock)) return mock;
+    const out: any = { ...mock };
+    if (isNum(out.totalLoadKg)) out.totalLoadKg = conv(out.totalLoadKg);
+    if (Array.isArray(out.events)) {
+      out.events = out.events.map((ev: any) => {
+        if (!ev || typeof ev !== 'object' || Array.isArray(ev)) return ev;
+        const eo: any = { ...ev };
+        if (isNum(eo.pm)) eo.pm = conv(eo.pm);
+        if (isNum(eo.weight)) eo.weight = conv(eo.weight);
+        if (Array.isArray(eo.attempts)) eo.attempts = eo.attempts.map((v: any) => (isNum(v) ? conv(v) : v));
+        if (Array.isArray(eo.ladder)) eo.ladder = eo.ladder.map((v: any) => (isNum(v) ? conv(v) : v));
+        if (eo.medley && typeof eo.medley === 'object' && !Array.isArray(eo.medley)) {
+          const mo: any = { ...eo.medley };
+          if (Array.isArray(mo.events)) {
+            mo.events = mo.events.map((sub: any) => {
+              if (!sub || typeof sub !== 'object' || Array.isArray(sub)) return sub;
+              const so: any = { ...sub };
+              if (isNum(so.weight)) so.weight = conv(so.weight);
+              return so;
+            });
+          }
+          eo.medley = mo;
+        }
+        return eo;
+      });
+    }
+    return out;
+  };
+
+  const convertInputSnapshot = (snap: StrengthSportInput): StrengthSportInput => {
+    if (!snap || typeof snap !== 'object') return snap;
+    const out: any = { ...snap };
+    for (const key of ['bodyweight', 'leanMass', 'wlCategoryKg', 'entryTotalKg', 'weightCutKg']) {
+      if (isNum(out[key])) out[key] = conv(out[key]);
+    }
+    if (out.workMax !== undefined) {
+      const wm = convertWorkMax(out.workMax);
+      if (wm !== undefined) out.workMax = wm;
+    }
+    if (out.weightCutProtocolSS) out.weightCutProtocolSS = convertWeightCutProtocol(out.weightCutProtocolSS);
+    if (out.weightCutProtocol) out.weightCutProtocol = convertWeightCutProtocol(out.weightCutProtocol);
+    if (out.contest) out.contest = convertContest(out.contest);
+    if (out.wlMeetPlan !== undefined) out.wlMeetPlan = convertMeetPlan(out.wlMeetPlan);
+    return out as StrengthSportInput;
   };
 
   const next: StrengthSportPlan = { ...plan };
@@ -147,6 +246,14 @@ export function convertPlanWeights(plan: StrengthSportPlan, toUnit: PlanWeightUn
   if (Array.isArray(plan.weeksData)) next.weeksData = plan.weeksData.map(convertWeek);
   if (plan.inputSnapshot !== undefined) next.inputSnapshot = convertInputSnapshot(plan.inputSnapshot);
   if (plan.wlMeetPlan !== undefined) next.wlMeetPlan = convertMeetPlan(plan.wlMeetPlan);
+  if ((plan as any).forecast !== undefined) (next as any).forecast = convertForecast((plan as any).forecast);
+  if ((plan as any).mockMeet !== undefined) (next as any).mockMeet = convertMockMeet((plan as any).mockMeet);
+  if ((plan as any).strongmanMock !== undefined) {
+    (next as any).strongmanMock = convertStrongmanMock((plan as any).strongmanMock);
+  }
+  if ((plan as any).weightCutProtocol !== undefined) {
+    (next as any).weightCutProtocol = convertWeightCutProtocol((plan as any).weightCutProtocol);
+  }
   return next;
 }
 

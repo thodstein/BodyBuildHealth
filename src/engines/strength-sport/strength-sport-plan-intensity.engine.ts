@@ -4,6 +4,7 @@
  * Чистые функции без DOM/storage; пороги зон берутся из bandForPct (session-runner), не дублируются.
  */
 import type { StrengthSportPlan } from './strength-sport.types';
+import { canonicalPlanLogs } from './strength-sport-plan-history.engine';
 import {
   bandForPct,
   plannedPctForLogEntry,
@@ -223,7 +224,9 @@ function finalizeFactBands(bands: Record<SessionAnalyticsBandId, PlanIntensityFa
 /**
  * Факт по журналу сессий относительно плана: попытки/засчитано/make% по %-зонам
  * аналитики (та же связка plannedPctForLogEntry + bandForPct, что в sessionLogAnalytics)
- * и по неделям плана. Сырые записи журнала без дедупа; итог byBand совпадает с
+ * и по неделям плана. Канонические записи журнала (canonicalPlanLogs: фильтр planId +
+ * дедуп слота/id, как в sessionLogAnalytics/cycleReport): дубли одного слота с разными
+ * id/ts/невалидной нагрузкой не завышают факт; итог byBand совпадает с
  * sessionLogAnalytics(plan, logs).byBand для того же плана/логов. Записи с неделями вне
  * плана входят в totals, но не в weeks. Вход не мутируется.
  */
@@ -256,11 +259,10 @@ export function buildPlanIntensityFact(
   let attempts = 0;
   let made = 0;
 
-  const planId = plan?.id;
-  const all = Array.isArray(logs) ? logs.filter((l) => !!l && typeof l === 'object') : [];
-  for (const entry of all) {
-    // Как в sessionLogAnalytics: при пустом plan.id записи не фильтруются по planId.
-    if (planId && entry.planId !== planId) continue;
+  // Канонические записи (canonicalPlanLogs): при plan.id — фильтр planId + дедуп ключа сета/id,
+  // при пустом plan.id — все записи (как в sessionLogAnalytics). Дубли не завышают факт.
+  const entries = canonicalPlanLogs(plan, Array.isArray(logs) ? logs : []);
+  for (const entry of entries) {
     const band = bandForPct(plannedPctForLogEntry(plan, entry as SSessionSetLog));
     const isMade = entry.made === true;
     attempts += 1;

@@ -277,6 +277,71 @@ export interface StrengthSportCloudSyncResult {
   reason?: 'no-account' | 'not-configured' | 'error';
 }
 
+/**
+ * Полный список ключей данных зоны ТА/стронга для ручного облачного синка.
+ * Включает overlay-данные годовых планов (`he_ta_annual_sync_v1`, `he_sm_annual_sync_v1`):
+ * их читают loadTAAnnualOverlay/loadSMAnnualOverlay и применяет годовая сборка.
+ * Не входят служебные sync-meta: флаг миграции `he_strength_sport_migrated_v3` и
+ * вспомогательная сводка `he_strength_annual_sync_v1` (её никто не читает — не данные).
+ */
+export const SS_CLOUD_SYNC_KEYS: readonly string[] = [
+  KEY,
+  LIST_KEY,
+  'he_strength_annual_v1',
+  'he_ta_annual_sync_v1',
+  'he_sm_annual_sync_v1',
+  'he_lv_profile_ss_v1',
+  'he_lv_sm_v1',
+  'he_hrv_log',
+  'he_grip_profile_v1',
+  'he_vbt_ss_v1',
+  'he_ss_checkin_v1',
+  'he_ss_pro_weightclass',
+  'he_ss_pro_rpecap',
+  'he_ss_pro_grip',
+  'he_ss_pro_block',
+  'he_ss_pro_autodeload',
+  'he_ss_pro_condday',
+  'he_ss_session_log_v1',
+  'he_ss_meet_day_session_v1',
+  'he_ss_pelvic_log_v1',
+  'he_ss_attempt_log_v1',
+  'he_ss_reminder_ids_v1',
+  'he_ss_season_plan_v1',
+  'he_ta_ohs_hist_v1',
+  'he_ta_bar_tracking_v1',
+  'he_ta_phase_hist_v1',
+  'he_ta_progress_hist_v1',
+  'he_ta_pullpower_hist_v1',
+  'he_ta_lvp_calib_meta_v1',
+  'he_ta_split_jerk_hist',
+  'he_wl_diagnostics_hub_v1',
+  'he_sm_grip_hist_v1',
+  'he_sm_inject_prev_v1',
+  'he_sm_ohs_hist_v1',
+  'he_sm_progress_hist_v1',
+  'he_sm_preferred_corr_v1',
+  'he_strongman_diagnostics_hub_v1',
+  'he_ss_wizard_draft_v1',
+  'he_ss_wizard_state_v1',
+  'he_ss_annual_cycles_v1',
+  'he_ss_attempts_forecast_v1',
+  'he_ss_beginner_ready_v1',
+  'he_ss_cycle_consent_v1',
+  'he_ss_cycle_mode_v1',
+  'he_ss_cycle_v1',
+  'he_ss_entry_total_v1',
+  'he_ss_female_screen_v1',
+  'he_ss_ortho_mobility',
+  'he_ss_prog_hash_v1',
+  'he_ss_season_gpp',
+  'he_ss_season_trans',
+  'he_strength_sport_plan_prev_v1',
+  'he_last_strength_program',
+  'he_strength_sport_mode',
+  'he_strength_nutrition_payload',
+];
+
 // Cloud explicit helper — he_strength_* уже авто-синк через cloud-kv (he_ prefix, не в EXCLUDED), но для явного вызова из UI.
 // Возвращает статус по факту: 'queued' — ключи поставлены в очередь flush; 'unavailable' — синк не активен
 // (нет входа/привязки TG, облако не настроено в сборке или модуль не загрузился). Раньше функция была void,
@@ -285,25 +350,7 @@ export async function syncStrengthSportToCloud(): Promise<StrengthSportCloudSync
   try {
     // Честный явный синк: touchKvKeys обходит value-diff (перезапись теми же данными
     // перехватчиком НЕ считается правкой — анти-отскок), поэтому старый touch-трик был no-op.
-    const keys = [
-      KEY,
-      LIST_KEY,
-      'he_strength_annual_v1',
-      'he_lv_profile_ss_v1',
-      'he_hrv_log',
-      'he_grip_profile_v1',
-      'he_ss_checkin_v1',
-      'he_vbt_ss_v1',
-      'he_ss_pro_weightclass',
-      'he_ss_pro_rpecap',
-      'he_ss_pro_grip',
-      'he_ss_pro_block',
-      'he_ss_pro_autodeload',
-      'he_ss_pro_condday',
-      'he_ss_session_log_v1',
-      'he_ss_meet_day_session_v1',
-      'he_ss_pelvic_log_v1',
-    ];
+    const keys = [...SS_CLOUD_SYNC_KEYS];
     // Ленивый импорт: cloud-kv тянет supabase — грузим только по жесту, не в бандл сборки плана.
     const m = await import('../../core/cloud-kv');
     const st = typeof m.getKvSyncState === 'function' ? m.getKvSyncState() : null;

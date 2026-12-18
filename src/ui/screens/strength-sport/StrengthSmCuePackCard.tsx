@@ -15,6 +15,7 @@ import {
   searchSmCuePackConditioning,
   searchSmCuePackEventGuides,
   smCuePackAsText,
+  smCuePackConditioningAsText,
   smCuePackConditioningGoalAsText,
   smCuePackEventGuideAsText,
   type SmCuePackEntry,
@@ -76,16 +77,25 @@ export interface StrengthSmCuePackCardProps {
 
 export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ defaultOpen = true }) => {
   const [query, setQuery] = React.useState('');
-  const [copyStatus, setCopyStatus] = React.useState<{ id: string; label: string; ok: boolean } | null>(null);
+  const [copyStatus, setCopyStatus] = React.useState<{
+    id: string;
+    label: string;
+    ok: boolean;
+    reason?: 'empty' | 'copy';
+  } | null>(null);
   const copySeqRef = React.useRef(0);
   const trimmed = query.trim();
 
   const handleCopy = async (id: string, label: string, text: string) => {
     const seq = ++copySeqRef.current;
-    const ok = text ? await copyText(text) : false;
+    if (!text) {
+      setCopyStatus({ id, label, ok: false, reason: 'empty' });
+      return;
+    }
+    const ok = await copyText(text);
     // Устаревший ответ (быстрый клик A→B) не перетирает свежий статус.
     if (seq !== copySeqRef.current) return;
-    setCopyStatus({ id, label, ok });
+    setCopyStatus({ id, label, ok, reason: ok ? undefined : 'copy' });
   };
 
   const entries = React.useMemo<readonly SmCuePackEntry[]>(
@@ -145,6 +155,24 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
             Гайдов: {guides.length} из {SM_CUE_PACK_EVENT_GUIDES.length}
           </div>
 
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <button
+              type="button"
+              data-ss="sm-cue-pack-copy-conditioning"
+              aria-label="Скопировать кондицию целиком"
+              onClick={() =>
+                void handleCopy(
+                  'conditioning-all',
+                  'кондиция целиком',
+                  condPack ? smCuePackConditioningAsText(condPack) : '',
+                )
+              }
+              style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(255,255,255,0.06)', color: '#fff' }}
+            >
+              📋 Копировать кондицию
+            </button>
+          </div>
+
           {copyStatus && (
             <span
               data-ss="sm-cue-pack-copy-status"
@@ -153,7 +181,11 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
               aria-live="polite"
               style={{ fontSize: 11, color: copyStatus.ok ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
             >
-              {copyStatus.ok ? `Скопировано: ${copyStatus.label}` : 'Не удалось скопировать — буфер недоступен'}
+              {copyStatus.ok
+                ? `Скопировано: ${copyStatus.label}`
+                : copyStatus.reason === 'empty'
+                  ? 'Кондиция недоступна по текущему запросу поиска'
+                  : 'Не удалось скопировать — буфер недоступен'}
             </span>
           )}
 

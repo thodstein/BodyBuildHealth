@@ -8,7 +8,7 @@
  * SS_ALIAS_BODYWEIGHT — только id, которых нет в общем каталоге, но которые
  * встречаются в данных силовых планов (исторические алиасы).
  */
-import { getExerciseById } from '../../core/exercise-catalog';
+import { getExerciseByIdFull as getExerciseById } from '../../core/exercise-catalog';
 
 const SS_ALIAS_BODYWEIGHT = new Set(['dip', 'ab_rollout', 'hanging_leg_raise']);
 

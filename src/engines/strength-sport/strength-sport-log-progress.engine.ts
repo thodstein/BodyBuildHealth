@@ -8,7 +8,12 @@
  */
 
 import type { StrengthSportPlan } from './strength-sport.types';
-import { buildWeekProgress, uniquePlanLogsByWeek, type SSWeekProgress } from './strength-sport-plan-history.engine';
+import {
+  buildWeekProgress,
+  canonicalPlanLogs,
+  uniquePlanLogsByWeek,
+  type SSWeekProgress,
+} from './strength-sport-plan-history.engine';
 import {
   cyclePrEvents,
   cycleReport,
@@ -126,14 +131,13 @@ export function buildLogProgress(
   const list = Array.isArray(logs) ? logs.filter((l) => isObj(l)) : [];
   const analytics = sessionLogAnalytics(plan, list, { nowMs: opts.nowMs });
   const cycle = cycleReport(plan, list);
-  const planLogs = list.filter((l) => l && l.planId === plan.id);
-  // Дедуп как в buildWeekProgress (ключ сета/id): дубли не завышают e1RM/лучший вес.
+  // Единая каноническая политика (canonicalPlanLogs): дедуп слотов/дублей до расчётов.
+  const planLogs = canonicalPlanLogs(plan, list);
   const uniqByWeek = uniquePlanLogsByWeek(plan, list);
-  const dedupedLogs = Array.from(uniqByWeek.values()).flat();
 
   // Лифты и их недельная динамика — по УНИКАЛЬНЫМ сетам (тот же дедуп uniquePlanLogsByWeek,
-  // что в buildWeekProgress): дубли не завышают попытки/e1RM/вес. Сырая аналитика журнала
-  // остаётся в report.analytics (sessionLogAnalytics).
+  // что в buildWeekProgress): дубли не завышают попытки/e1RM/вес. Аналитика
+  // (report.analytics) и цикл (report.cycle) считаются по той же канонической политике.
   const planWeekOrder = new Map<number, number>();
   for (const wk of Array.isArray(plan.weeksData) ? plan.weeksData : []) {
     const weekNo = Number(wk?.week);

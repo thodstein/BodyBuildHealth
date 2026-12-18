@@ -470,6 +470,51 @@ Prettier/ `git diff --check` — clean.
 
 ---
 
+## 4i. Волна 14 — единая политика журнала, каталог, умные замены, пересборка остатка (2026-12-19)
+
+1. **WS-A (единый дедуп журнала):** `canonicalPlanLogs` (валидная нагрузка > ts > позиция; фильтр planId;
+   без ключа — как есть) переведены `uniquePlanLogsByWeek`/`buildWeekProgress`, `sessionSummary` (+prevBest),
+   `cycleReport`/`cyclePrEvents` (одно PR-событие на упражнение/неделю, `weeks[].prs` согласован),
+   `buildSessionReportText`, `sessionLogAnalytics`, `buildLogProgress`, `buildPlanIntensityFact`.
+2. **WS-B (IO/облако/ICS/MVT/старт):** `convertPlanWeights` — все кг-поля (totalTonnage, forecast, mockMeet,
+   strongmanMock, contest, weightCutProtocol*, wlMeetPlan, snapshot) + roundtrip export/import; экспортируемый
+   `SS_CLOUD_SYNC_KEYS` (все data-ключи ТА/стронга, без sync-meta) в `syncStrengthSportToCloud`; TA/SM ICS —
+   строгий `isIsoDate`; `individualMVT.mvt: number | null` (без NaN, `shrinkMVT` совместим); `meetPlan.bombProof`
+   невырожден (оба ПМ + оба опенера ≤ ПМ, note с причиной).
+3. **WS-C (UI):** `demo-workmax-banner` по `userWorkMaxKeys`/`demoWorkMaxKeys` с фильтром режима (не
+   дублирует placeholder-баннер); подключены `log-progress-copy-analytics` (`formatSessionAnalyticsText`),
+   `methodology-guide-copy-all` (`methodologyGuideAsText`), `sm-cue-pack-copy-conditioning`
+   (`smCuePackConditioningAsText`) с честными статусами.
+4. **WS-D (каталог, P1-1):** `exercise-catalog-ta-supplement.ts` — чистые данные (мёртвый `require` убран),
+   `TA_CATALOG_SUPPLEMENT` (58; удалены 3 мёртвых дубля id, техника добавлена всем 38 записям без неё) +
+   новый `SS_CATALOG_SUPPLEMENT` (27); `EXERCISE_CATALOG_FULL` (576+58+27=661 запись, 0 дублей id/имён) и
+   `getExerciseByIdFull` — минимальная правка `exercise-catalog.ts` (+24); основной `EXERCISE_CATALOG` (BB)
+   не изменён (изоляция от BB-генератора), SS-движки/Exercise Lab используют FULL; 12 why-only id
+   в `SS_EX_META` (99), 14 техник в `SS_TECHNIQUE` (99/99), `getExerciseMeta` нормализует массивный equipment,
+   `rope_climb` → bodyweight; `isBodyweightExerciseSS` true для bodyweight-каталога; BB NULL-бюджет 44→97
+   (53 добавленных соревновательных/стронг-движения без target-мышцы по дизайну).
+5. **WS-E (умные замены, P1-2):** `suggestExerciseAlternatives(ex, opts?)` — оборудование/исключения/травмы/
+   bodyweight/forbidden/`max`, `reason`/`priority`, обратная совместимость; `suggestExerciseAlternativesForPlan`
+   читает `inputSnapshot`.
+6. **WS-F (пересборка остатка, P1-3):** новый `strength-sport-replan.engine.ts` (`replanRemainder`): прожитые
+   недели deep-equal, коэффициент факт/план e1RM с клампом эвристики 0.85..1.15 (±0.005 no-op), округление 2.5 кг,
+   `pct` пропорционально при `oldPct>0`, `recomputeWeekTotals`, маркер/идемпотентность, без мутаций/Date/random.
+7. **WS-G (PlanView):** замены через `suggestExerciseAlternativesForPlan` + причина/паттерн/`replace-empty`;
+   блок `plan-validation` («Проверка плана (при сборке)», `validateStrengthSportPlan`, ⛔/⚠, 6+«ещё K», пояснение
+   о ручных правках, убраны дубли баннеров); блок `replan-remainder` (`replan-run`, disabled без логов/нед<2,
+   undo/commit, честные статусы, сброс статуса при undo/redo/правках/внешнем изменении плана).
+8. **Тесты/CI:** 7 новых тест-файлов (`ss-wave14-*.test.ts(x)`); CI-шаг 51→58 файлов; движковых модулей 168,
+   engine-тестов 170, UI-файлов 33, UI-тестов 77.
+
+**Проверки (финальный снапшот волны 14):** `npm run test:ta` — **247 файлов / 2984 тестов passed**, exit 0;
+`npm run type-check` — exit 0; `npm run verify:apk-design` — OK; `node scripts/check-apk-workflow.mjs` — OK;
+`node e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors; каталог-чувствительные тесты BB/ARM — passed;
+Prettier по 32 изменённым файлам (без legacy `src/core/exercise-catalog*.ts`) — clean; `git diff --check` — 0.
+Волна 13 закоммичена — `a7bb36cd8` (82 файла); волна 14 — изменения в рабочем дереве (коммит не выполнялся;
+пуш не выполнялся).
+
+---
+
 ## 5. Что осталось / следующие шаги
 
 - Внешние данные: Robi/BVDG/официальные рекорды и полный текст правил федераций — только при появлении
@@ -478,6 +523,9 @@ Prettier/ `git diff --check` — clean.
   `TA-PLANNER-TOP-GAP-ANALYSIS-2026-12.md` §6/P2-10).
 - Опциональные улучшения без разрыва паритета: расширение каталога сверх 99 id новыми семействами упражнений
   (undo/redo годового редактора и факт журнала в сравнении недель закрыты в волне 9).
+- Статус 2026-12-19 (волна 14): общий `EXERCISE_CATALOG` (661 запись) резолвит все 99 SS-id; целостность
+  каталога, умные замены, пересборка остатка по журналу, единый дедуп журнала, полный `convertPlanWeights`/
+  облачный синк и вывод валидации в PlanView закрыты — подробности `docs/TA-PLANNER-WAVE14-2026-12.md`.
 
 ---
 
@@ -490,6 +538,9 @@ Prettier/ `git diff --check` — clean.
 - Код/доки: `src/engines/strength-sport/**`, `src/ui/screens/strength-sport/**`, `src/engines/bb/**`,
   `src/ui/screens/TrainingScreen_parts/BbAutoConstructor.tsx`, `bb-step-*.tsx`, `src/core/apk-share.ts`,
   `scripts/check-apk-markers.mjs`, `.github/workflows/ci.yml`, `docs/TA-PLANNER-*.md`, `docs/AGENTS-MEMORY.md`.
+- Контент волны 14: `docs/TA-PLANNER-WAVE14-2026-12.md`; движки — `canonicalPlanLogs`, `replanRemainder`,
+  `suggestExerciseAlternativesForPlan`, `SS_CLOUD_SYNC_KEYS`; каталог — `src/core/exercise-catalog*.ts` (661 запись);
+  UI — `demo-workmax-banner`/`plan-validation`/`replan-remainder`/`log-progress-copy-analytics`.
 - Контент волны 12: `docs/TA-CONTENT-LOG-PROGRESS-2026-12.md` (PR-события/копирование отчёта),
   `docs/TA-CONTENT-PLAN-INTENSITY-2026-12.md` (копирование профиля); движки/карточки — `CyclePrEvent`/
   `cyclePrEvents`, `LogProgressReport.prEvents`, `validateImportedPlanStructure` (дубли недель),

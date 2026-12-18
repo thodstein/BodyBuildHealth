@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { EXERCISE_CATALOG, canReplace } from '../../../core/exercise-catalog';
+import { EXERCISE_CATALOG_FULL, canReplace } from '../../../core/exercise-catalog';
 import { getExerciseBio } from '../../../data/exercise-biomechanics-db';
 import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
 import {
@@ -18,6 +18,8 @@ import { readLabAthleteCtx, readLabPlanBundle, diagnoseLabWithPlan, useLabRefres
 import type { Exercise } from '../../../core/types';
 
 const MUSCLE_GROUPS = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core'] as const;
+/** Нормализация группы каталога: triceps → arms, calves → legs; остальные как есть. */
+const broadGroupOf = (g?: string | null): string => (g === 'triceps' ? 'arms' : g === 'calves' ? 'legs' : (g ?? ''));
 const DIFF_RU: Record<string, string> = { beginner: 'Начальное', intermediate: 'Среднее', advanced: 'Продвинутое' };
 const EQUIP_ICON: Record<string, string> = {
   barbell: '🏋️',
@@ -95,8 +97,8 @@ const ExerciseLabCatalog: React.FC<{
   const [showFilters, setShowFilters] = useState(false);
 
   const filtered = useMemo(() => {
-    let list = EXERCISE_CATALOG;
-    if (group !== 'all') list = list.filter((e) => e.group === group);
+    let list = EXERCISE_CATALOG_FULL;
+    if (group !== 'all') list = list.filter((e) => broadGroupOf(e.group) === group);
     if (type !== 'all') list = list.filter((e) => e.type === type);
     if (equipment !== 'all') list = list.filter((e) => equipmentListOf(e).includes(equipment));
     if (difficulty !== 'all') list = list.filter((e) => e.difficulty === difficulty);
@@ -129,7 +131,7 @@ const ExerciseLabCatalog: React.FC<{
     }
   }, [labCtx, search, group, type, equipment, difficulty, labTick]);
 
-  const selectedEx = useMemo(() => EXERCISE_CATALOG.find((e) => e.id === selectedId), [selectedId]);
+  const selectedEx = useMemo(() => EXERCISE_CATALOG_FULL.find((e) => e.id === selectedId), [selectedId]);
   const selectedBio = useMemo(() => (selectedId ? getExerciseBio(selectedId) : null), [selectedId]);
   // 🗺 Карта работающих мышц (primary/secondary → регионы тела).
   const primaryRegions = useMemo(
@@ -192,14 +194,14 @@ const ExerciseLabCatalog: React.FC<{
   // Счётчики по группам: сразу видно, что в «Груди» не 3-4 упражнения, а десятки.
   const groupCounts = useMemo(() => {
     const m: Record<string, number> = {};
-    for (const e of EXERCISE_CATALOG) {
-      const g = e.group ?? '';
+    for (const e of EXERCISE_CATALOG_FULL) {
+      const g = broadGroupOf(e.group);
       if (g) m[g] = (m[g] ?? 0) + 1;
     }
     return m;
   }, []);
   const groupOptions = [
-    { id: 'all', label: `Все группы (${EXERCISE_CATALOG.length})` },
+    { id: 'all', label: `Все группы (${EXERCISE_CATALOG_FULL.length})` },
     ...MUSCLE_GROUPS.map((g) => ({ id: g, label: `${GROUP_RU[g]} (${groupCounts[g] ?? 0})` })),
   ];
   const typeOptions = [
@@ -431,7 +433,7 @@ const ExerciseLabCatalog: React.FC<{
                         color: '#fff',
                       }}
                     >
-                      {GROUP_RU[ex.group]}
+                      {GROUP_RU[broadGroupOf(ex.group)] ?? ex.group ?? ''}
                     </span>
                     <span
                       style={{
@@ -992,7 +994,7 @@ const ExerciseLabCatalog: React.FC<{
                           <b style={{ color: '#f59e0b' }}>🔄 Замены (биомех):</b>{' '}
                           {bio.substitutions
                             .map((s) => {
-                              const rep = EXERCISE_CATALOG.find((e) => e.id === s);
+                              const rep = EXERCISE_CATALOG_FULL.find((e) => e.id === s);
                               return rep ? rep.name : s;
                             })
                             .join(', ')}
@@ -1006,7 +1008,7 @@ const ExerciseLabCatalog: React.FC<{
                     <div style={{ marginBottom: 4, display: 'flex', flexWrap: 'wrap', gap: 3, alignItems: 'center' }}>
                       <span style={{ fontSize: 10, color: '#fff' }}>✅ Можно заменить:</span>
                       {ex.canReplace.map((r) => {
-                        const rep = EXERCISE_CATALOG.find((e) => e.id === r);
+                        const rep = EXERCISE_CATALOG_FULL.find((e) => e.id === r);
                         return rep ? (
                           <span
                             key={r}
@@ -1030,7 +1032,7 @@ const ExerciseLabCatalog: React.FC<{
                     <div style={{ marginBottom: 4, display: 'flex', flexWrap: 'wrap', gap: 3, alignItems: 'center' }}>
                       <span style={{ fontSize: 10, color: '#fff' }}>🚫 Нельзя заменять:</span>
                       {ex.cannotReplace.map((r) => {
-                        const rep = EXERCISE_CATALOG.find((e) => e.id === r);
+                        const rep = EXERCISE_CATALOG_FULL.find((e) => e.id === r);
                         return rep ? (
                           <span
                             key={r}

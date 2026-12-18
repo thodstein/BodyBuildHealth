@@ -7,6 +7,16 @@
 > Новых медицинских чисел/порогов/PMID/URL не вводилось; все источники — существующие движки,
 > константы и данные репозитория.
 
+> **Обновление 2026-12-19 (волна 14):** остаточные ограничения §4 закрыты — см.
+> `docs/TA-PLANNER-WAVE14-2026-12.md`: единая политика дедупа/PR (`canonicalPlanLogs`), полнота
+> `convertPlanWeights`, полный `SS_CLOUD_SYNC_KEYS`, plan-level `demo-workmax-banner`, `ta-mvt`
+> (`mvt: null` вместо NaN), невырожденный `bombProof`, TA/SM ICS на `isIsoDate`, подключены
+> `formatSessionAnalyticsText`/`methodologyGuideAsText`/`smCuePackConditioningAsText`; дополнительно —
+> целостность каталога (661 запись, 0 дублей, 99/99 SS-id и техник), умные альтернативы замены,
+> пересборка остатка по журналу (`replanRemainder`), блок валидации в PlanView. Финальный прогон
+> зоны: **247 файлов / 2984 тестов passed**, `npm run type-check` exit 0, `verify:apk-design` OK,
+> e2e dev OK.
+
 ## 1. Исправленные P1-баги
 
 1. **Чек-ин рапортовал успех при отказе хранилища.** `saveCheckins` (`strength-sport-planner-pro.engine.ts`)
@@ -116,6 +126,12 @@
   чужие незакоммиченные правки другой сессии (`src/engines/arm/arm-waf.engine.ts(385,68) TS2339`).
 
 ## 4. Осталось / известные ограничения (честно)
+
+> **Статус 2026-12-19 (волна 14):** пункты ниже про единый дедуп/PR, `convertPlanWeights`, `syncStrengthSportToCloud`,
+> засеянные демо-ПМ (plan-level `demo-workmax-banner`), `bombProof`/`ta-mvt`, TA/SM ICS и подключение форматтеров
+> закрыты; см. `docs/TA-PLANNER-WAVE14-2026-12.md` (§3 — актуальные остаточные ограничения: `replanRemainder` не
+> пересчитывает `inolAudit/volumeAudit/forecast`, блок валидации показывает 6+«ещё K», legacy-формат
+> `src/core/exercise-catalog*.ts`).
 
 - **Единая политика дедупа/PR в журнале не унифицирована:** `sessionLogAnalytics`/`cycleReport`/`sessionSummary`
   работают по сырым записям, а `buildWeekProgress`/`log-progress` — по уникальным сетам (`uniquePlanLogsByWeek`).

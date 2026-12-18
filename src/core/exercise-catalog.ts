@@ -1,5 +1,6 @@
 import { Exercise, ExerciseSubstitution, type MovementPattern } from './types';
 import { derivePattern } from '../engines/movement-pattern';
+import { TA_CATALOG_SUPPLEMENT, SS_CATALOG_SUPPLEMENT } from './exercise-catalog-ta-supplement';
 
 export const EXERCISE_CATALOG: Exercise[] = [
   // ══ ГРУДЬ ══
@@ -564,7 +565,7 @@ export const EXERCISE_CATALOG: Exercise[] = [
   { id:'back_lever_tuck', name:'Задний вис (группировка)', group:'back', type:'compound', equipment:'bodyweight', difficulty:'advanced', jointStress:'high', fatigueCost:8, targetMuscle:'Разгибатели, кор', order:3, substitutionGroup:'core_stab', canReplace:['plank'], cannotReplace:['deadlift'], technique:'Спина параллельно полу. Колени к груди. Удержание.' },
   { id:'planche_tuck', name:'Горизонт (группировка)', group:'chest', type:'compound', equipment:'bodyweight', difficulty:'advanced', jointStress:'high', fatigueCost:9, targetMuscle:'Плечи, грудь, кор', order:3, substitutionGroup:'core_stab', canReplace:['pushup'], cannotReplace:['fly_db'], technique:'Колени к груди. Тело в горизонте на руках. Удержание.' },
   { id:'l_sit_rings', name:'L-сит на кольцах', group:'core', type:'compound', equipment:'suspension', difficulty:'advanced', jointStress:'med', fatigueCost:7, targetMuscle:'Кор, трицепс', order:3, substitutionGroup:'core_stab', canReplace:['l_sit'], cannotReplace:['crunch'], technique:'Кольца. Ноги прямые перед собой. Удержание за счёт кора и трицепса.' },
-  { id:'rope_climb', loadModel:'bodyweight', name:'Лазание по канату', group:'back', type:'compound', equipment:'other', difficulty:'advanced', jointStress:'high', fatigueCost:9, targetMuscle:'Широчайшие, руки, хват', order:4, substitutionGroup:'strongman', canReplace:['pullup'], cannotReplace:['seated_row'], technique:'Без ног для продвинутых. С ногами для начинающих.' },
+  { id:'rope_climb', loadModel:'bodyweight', name:'Лазание по канату', group:'back', type:'compound', equipment:'bodyweight', difficulty:'advanced', jointStress:'high', fatigueCost:9, targetMuscle:'Широчайшие, руки, хват', order:4, substitutionGroup:'strongman', canReplace:['pullup'], cannotReplace:['seated_row'], technique:'Без ног для продвинутых. С ногами для начинающих.' },
   { id:'band_squat', name:'Присед с резиной', group:'legs', type:'compound', equipment:'band', difficulty:'beginner', jointStress:'low', fatigueCost:5, targetMuscle:'Квадрицепсы, ягодицы', order:1, substitutionGroup:'squat_compound', movementPattern:'squat', canReplace:['squat_bar'], cannotReplace:['leg_ext'], technique:'Резина под ногами и на плечах. Присед с сопротивлением.' },
   { id:'band_ohp', name:'Жим с резиной стоя', group:'shoulders', type:'compound', equipment:'band', difficulty:'beginner', jointStress:'low', fatigueCost:5, targetMuscle:'Дельты', order:1, substitutionGroup:'vert_push', canReplace:['ohp'], cannotReplace:['lateral_raise'], technique:'Резина под ногами. Жим вверх двух концов резины. Возрастающее сопротивление.' },
   { id:'band_row', name:'Тяга резины сидя', group:'back', type:'compound', equipment:'band', difficulty:'beginner', jointStress:'low', fatigueCost:4, targetMuscle:'Спина', order:2, substitutionGroup:'hor_pull', movementPattern:'horizontal_pull', canReplace:['seated_row'], cannotReplace:['pulldown'], technique:'Резина закреплена. Тяга к животу. Сведение лопаток.' },
@@ -722,6 +723,27 @@ export const EXERCISE_CATALOG: Exercise[] = [
   }
   for (let k = removedIdx.length - 1; k >= 0; k--) EXERCISE_CATALOG.splice(removedIdx[k], 1);
 })();
+
+// ═══ P1-1 (волна 14): TA/стронг-дополнения — отдельный полный список ═══
+// В основной EXERCISE_CATALOG НЕ вливаем: он питает BB-Auto-генератор и его гварды
+// (bb-instructions-source: в ББ-планах только lab-записи). TA/SS-дополнения доступны
+// через EXERCISE_CATALOG_FULL / getExerciseByIdFull (Exercise Lab, SS-метаданные, SS-каталог).
+export const EXERCISE_CATALOG_FULL: Exercise[] = (() => {
+  const ids = new Set(EXERCISE_CATALOG.map((e) => e.id));
+  const out: Exercise[] = [...EXERCISE_CATALOG];
+  for (const src of [TA_CATALOG_SUPPLEMENT, SS_CATALOG_SUPPLEMENT]) {
+    for (const ex of src) {
+      if (ids.has(ex.id)) continue;
+      out.push(ex);
+      ids.add(ex.id);
+    }
+  }
+  return out;
+})();
+
+export function getExerciseByIdFull(id: string): Exercise | undefined {
+  return EXERCISE_CATALOG_FULL.find((e) => e.id === id);
+}
 
 export const SUBSTITUTION_MAP: ExerciseSubstitution[] = [
   { exerciseId:'squat', substitutes:[{id:'front_squat_v3',reason:'Меньше поясницы, больше квадрицепс',priority:1},{id:'hack_squat',reason:'Машинная альтернатива',priority:2},{id:'squat_ssb',reason:'При болях в плечах',priority:3},{id:'leg_press',reason:'Машинная, безопаснее',priority:4}], forbidden:[{id:'leg_ext',reason:'Разгибания ног — изоляция квадрицепса, не заменяет компаунд-присед'},{id:'calf_raise',reason:'Совершенно другая мышечная группа'},{id:'leg_curl',reason:'Бицепс бедра, не квадрицепс'}] },

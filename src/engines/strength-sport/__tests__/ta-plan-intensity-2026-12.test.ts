@@ -567,6 +567,63 @@ describe('buildPlanIntensityFact: факт по журналу', () => {
       expect(factNoId.byBand[b]).toEqual({ attempts: row.attempts, made: row.made, makePct: row.makePct });
     }
   });
+
+  it('дубль слота с разными id/ts/невалидной нагрузкой не завышает факт и согласован с sessionLogAnalytics', () => {
+    const plan = factPlan();
+    const logs = [
+      // неделя 1, сет 0 (pct 65): валидный слот
+      factLog({ id: 'w1-s0-valid', week: 1, setIndex: 0, made: true, ts: 2000, date: '2026-03-02' }),
+      // тот же слот: другой id/дата, бо́льший ts, но невалидная нагрузка → проигрывает валидному
+      factLog({
+        id: 'w1-s0-invalid-late',
+        week: 1,
+        setIndex: 0,
+        made: false,
+        actualWeightKg: Number.NaN,
+        ts: 9000,
+        date: '2026-03-03',
+      }),
+      // тот же слот: валидный дубль с меньшим ts (позже в массиве) → канон оставляет первый
+      factLog({
+        id: 'w1-s0-valid-lower-ts',
+        week: 1,
+        setIndex: 0,
+        made: false,
+        ts: 1000,
+        date: '2026-03-04',
+      }),
+      // неделя 2, сет 1 (pct 80): валидный слот и его сырой дубль с бо́льшим ts (побеждает дубль)
+      factLog({ id: 'w2-s1-valid', week: 2, setIndex: 1, made: false, ts: 3000, date: '2026-03-09' }),
+      factLog({ id: 'w2-s1-dup', week: 2, setIndex: 1, made: true, ts: 4000, date: '2026-03-10' }),
+      // чужой план — шум
+      factLog({ id: 'foreign', planId: 'other-plan', week: 1, setIndex: 0, made: true, ts: 9000 }),
+    ];
+    const before = JSON.stringify(logs);
+    const fact = buildPlanIntensityFact(plan, logs)!;
+    expect(JSON.stringify(logs)).toBe(before);
+
+    // Канонически 2 записи: w1-s0-valid (65, made) и w2-s1-dup (80, made), а не 5 сырых.
+    expect(fact.hasLogs).toBe(true);
+    expect(fact.attempts).toBe(2);
+    expect(fact.made).toBe(2);
+    expect(fact.makePct).toBe(100);
+    expect(fact.weeks[0]).toMatchObject({ week: 1, attempts: 1, made: 1, makePct: 100 });
+    expect(fact.weeks[1]).toMatchObject({ week: 2, attempts: 1, made: 1, makePct: 100 });
+    expect(fact.byBand['<70']).toEqual({ attempts: 1, made: 1, makePct: 100 });
+    expect(fact.byBand['80-90']).toEqual({ attempts: 1, made: 1, makePct: 100 });
+    expect(fact.byBand['70-80']).toEqual({ attempts: 0, made: 0, makePct: null });
+    expect(fact.byBand['>=90']).toEqual({ attempts: 0, made: 0, makePct: null });
+    expect(fact.byBand.unknown).toEqual({ attempts: 0, made: 0, makePct: null });
+
+    const analytics = sessionLogAnalytics(plan, logs as SSessionSetLog[]);
+    expect(analytics.totalSets).toBe(fact.attempts);
+    expect(analytics.madeSets).toBe(fact.made);
+    expect(analytics.makePct).toBe(fact.makePct);
+    for (const b of ALL_BANDS) {
+      const row = analytics.byBand.find((x) => x.band === b)!;
+      expect(fact.byBand[b]).toEqual({ attempts: row.attempts, made: row.made, makePct: row.makePct });
+    }
+  });
 });
 
 describe('formatPlanIntensityFactText: честный текст без PMID/http', () => {

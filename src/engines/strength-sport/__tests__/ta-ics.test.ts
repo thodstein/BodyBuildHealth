@@ -22,6 +22,20 @@ describe('TA ICS E15', () => {
     const ics = buildTAIcs(spec, { startDate: 'nope' });
     expect(ics).toContain('BEGIN:VEVENT');
   });
+  it('несуществующая дата (2026-02-31) отклоняется → неделя от now, без переноса на март', () => {
+    const spec = buildTASpecBlock({ weakPoints: ['snatch_mid'], weeks: 4 });
+    const now = new Date(2026, 11, 18, 12, 0, 0);
+    const ics = buildTAIcs(spec, { startDate: '2026-02-31', now })!;
+    // 2026-12-18 — пятница, понедельник недели — 2026-12-14.
+    expect(ics).toContain('DTSTART;VALUE=DATE:20261214');
+    expect(ics).not.toContain('DTSTART;VALUE=DATE:20260302');
+    expect(ics).toContain('BEGIN:VEVENT');
+  });
+  it('валидная startDate по-прежнему задаёт неделю 1', () => {
+    const spec = buildTASpecBlock({ weakPoints: ['snatch_mid'], weeks: 4 });
+    const ics = buildTAIcs(spec, { startDate: '2026-09-07', now: new Date(2026, 11, 18, 12, 0, 0) })!;
+    expect(ics).toContain('DTSTART;VALUE=DATE:20260907');
+  });
   it('DTSTAMP в UTC Z, дата от w.week - 1 (не индекса массива)', () => {
     const spec: any = {
       weakPoints: ['snatch_mid'],

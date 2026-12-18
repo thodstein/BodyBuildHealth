@@ -21,7 +21,13 @@
  */
 
 import type { StrengthSportExercise, StrengthSportPlan, StrengthSportSet } from './strength-sport.types';
-import { basePmFallbackKey, SS_EX_META, resolveStrengthSportWeight } from './strength-sport-pool.engine';
+import {
+  basePmFallbackKey,
+  SS_EX_META,
+  getExerciseMeta,
+  gentleFactor,
+  resolveStrengthSportWeight,
+} from './strength-sport-pool.engine';
 import { recomputeWeekTotals } from './strength-sport-aggregates';
 import { isBodyweightExerciseSS } from './strength-sport-load-model';
 import { getSSCycleById } from '../../data/ss-cycles/ss-cycle-index';
@@ -40,6 +46,28 @@ export interface ExerciseReplacement {
   pattern?: string;
 }
 
+export interface ExerciseAlternativeInjury {
+  location?: string;
+  type?: string;
+  exclude?: boolean;
+  severity?: string;
+  mode?: string;
+}
+
+export interface ExerciseAlternativeOptions {
+  /** Доступный инвентарь (barbell/dumbbell/machine/cable/other|specialty); пусто/не задано — без фильтра. */
+  equipment?: string[] | null;
+  /** Травмы из плана; exclude:true или строка — жёсткий safety-фильтр по совпадению. */
+  injuries?: Array<ExerciseAlternativeInjury | string> | null;
+  /** Исключённые пользователем id упражнений. */
+  excludedExercises?: string[] | null;
+  /** Подтверждённая возможность bodyweight-упражнений (подтягивания/брусья). */
+  bodyweightCapability?: { pullUpsStrict?: number; dipsStrict?: number } | null;
+  allowBodyweight?: boolean;
+  /** Лимит вариантов (дефолт 12, кламп 1..24). */
+  max?: number;
+}
+
 export interface ExerciseAlternative {
   id: string;
   name: string;
@@ -47,6 +75,10 @@ export interface ExerciseAlternative {
   /** Каталог SS_EX_META: чтобы замена знала реальный паттерн/группу и предупреждала о смене. */
   group?: string;
   pattern?: string;
+  /** Человеческая причина выбора («то же семейство: squat» и т.п.). */
+  reason?: string;
+  /** 1 = лучший вариант; растёт по мере снижения совпадения/доступности. */
+  priority?: number;
 }
 
 export interface ReplaceExerciseResult {
@@ -133,61 +165,472 @@ function movementTags(text: string): Set<string> {
 
 const FALLBACK_ALTERNATIVE_IDS = ['back_squat', 'snatch', 'clean_and_jerk', 'deadlift', 'ohp', 'front_squat'];
 const MAX_ALTERNATIVES = 12;
+const MAX_ALTERNATIVES_CAP = 24;
 
 /**
- * Альтернативы по семейству движения / паттерну / группе (из каталога SS_EX_META).
- * Исключает сам id, без дублей; порядок детерминирован (счёт совпадения, затем каталог).
+ * Явные подсказки инвентаря там, где общий каталог/getExerciseMeta даёт
+ * generic-фолбэк ('barbell'): гантели/машины/трос/спец-снаряды стронга.
+ * Нужны, чтобы фильтр opts.equipment не пропускал чужой инвентарь.
+ */
+const SS_REPLACE_EQUIPMENT_HINT: Record<string, string> = {
+  db_press: 'dumbbell',
+  row_db: 'dumbbell',
+  lateral_raise: 'dumbbell',
+  bulgarian_split: 'dumbbell',
+  circus_db_press: 'dumbbell',
+  circus_db_medley: 'dumbbell',
+  db_shrug: 'dumbbell',
+  hammer_curl: 'dumbbell',
+  hack_squat: 'machine',
+  leg_press: 'machine',
+  calf_raise: 'machine',
+  viking_press: 'machine',
+  face_pull: 'cable',
+  tricep_pushdown: 'cable',
+  pullup: 'bodyweight',
+  log_press: 'specialty',
+  axle_press: 'specialty',
+  axle_deadlift: 'specialty',
+  yoke_walk: 'specialty',
+  farmers_walk_heavy: 'specialty',
+  frame_carry: 'specialty',
+  husafell_carry: 'specialty',
+  conan_wheel: 'specialty',
+  shield_carry: 'specialty',
+  duck_walk: 'specialty',
+  truck_pull: 'specialty',
+  arm_over_arm: 'specialty',
+  atlas_stone_load: 'specialty',
+  atlas_stone_over_bar: 'specialty',
+  natural_stone_shoulder: 'specialty',
+  stone_lift: 'specialty',
+  sandbag_shoulder: 'specialty',
+  sandbag_load: 'specialty',
+  sandbag_over_bar: 'specialty',
+  sandbag_toss: 'specialty',
+  sandbag_carry: 'specialty',
+  keg_toss: 'specialty',
+  keg_over_bar: 'specialty',
+  keg_load: 'specialty',
+  tire_flip: 'specialty',
+  sled_push_sprint: 'specialty',
+  sled_drag: 'specialty',
+  sled_push: 'specialty',
+  car_deadlift_18: 'specialty',
+  car_deadlift_side: 'specialty',
+  kettlebell_swing: 'specialty',
+};
+
+/**
+ * Заведомо чужие семейства (как forbidden в BB SUBSTITUTION_MAP):
+ * изоляция не заменяет компаунд; разные плоскости тяги/жима не подменяют друг друга.
+ */
+const SS_REPLACE_FORBIDDEN_PATTERNS: Record<string, string[]> = {
+  hinge: ['horizontal_pull', 'vertical_pull'],
+  horizontal_pull: ['hinge'],
+  vertical_push: ['horizontal_push'],
+  horizontal_push: ['vertical_push'],
+  squat: ['carry'],
+  lunge: ['carry'],
+};
+const SS_REPLACE_FORBIDDEN_IDS: Record<string, string[]> = {
+  ohp: ['lateral_raise', 'face_pull'],
+  deadlift: ['row_bar', 'row_db', 'pullup', 'face_pull'],
+  rdl: ['row_bar', 'row_db', 'pullup', 'face_pull'],
+  sumo_dl: ['row_bar', 'row_db', 'pullup', 'face_pull'],
+  pullup: ['row_bar', 'row_db', 'face_pull'],
+  squat: ['calf_raise', 'leg_ext'],
+  back_squat: ['calf_raise', 'leg_ext'],
+  front_squat: ['calf_raise', 'leg_ext'],
+};
+
+function normalizeEquipmentToken(raw: string): string {
+  const t = String(raw ?? '')
+    .trim()
+    .toLowerCase();
+  if (!t) return '';
+  if (t === 'db' || t === 'dumbbells') return 'dumbbell';
+  if (t === 'barbell' || t === 'dumbbell' || t === 'machine' || t === 'cable' || t === 'bodyweight') return t;
+  if (t === 'other' || t === 'specialty' || t === 'plate' || t === 'strongman') return 'specialty';
+  return t;
+}
+
+function replacementEquipment(id: string): string | null {
+  // Модель нагрузки из каталога (bodyweight) приоритетнее hint-карты и generic-фолбэка.
+  try {
+    if (isBodyweightExerciseSS(id)) return 'bodyweight';
+  } catch {
+    /* каталог недоступен — проверим hint/getExerciseMeta ниже */
+  }
+  const hint = SS_REPLACE_EQUIPMENT_HINT[id];
+  if (hint) return hint;
+  try {
+    const meta = getExerciseMeta(id) as { equipment?: string } | null;
+    const raw = meta && typeof meta.equipment === 'string' ? normalizeEquipmentToken(meta.equipment) : '';
+    return raw || null;
+  } catch {
+    return null;
+  }
+}
+
+function isBodyweightAlternative(id: string, equipment: string | null): boolean {
+  if (equipment === 'bodyweight') return true;
+  if (equipment != null) return false;
+  try {
+    return isBodyweightExerciseSS(id);
+  } catch {
+    return false;
+  }
+}
+
+function bodyweightFamily(id: string, pattern: string | undefined): 'pull' | 'dip' | 'other' {
+  const key = `${id} ${pattern ?? ''}`.toLowerCase();
+  if (/pullup|chinup|muscle_up|vertical_pull/.test(key)) return 'pull';
+  if (/dips|dip_push|bench_dips|_dip/.test(key)) return 'dip';
+  return 'other';
+}
+
+interface ParsedInjury {
+  hard: boolean;
+  label: string;
+  text: string;
+  raw: ExerciseAlternativeInjury | string;
+}
+
+function parseInjuryList(injuries: ExerciseAlternativeOptions['injuries'] | undefined): ParsedInjury[] {
+  if (!Array.isArray(injuries)) return [];
+  const out: ParsedInjury[] = [];
+  for (const raw of injuries) {
+    if (raw == null) continue;
+    if (typeof raw === 'string') {
+      const label = raw.trim();
+      if (!label) continue;
+      out.push({ hard: true, label, text: label.toLowerCase(), raw });
+      continue;
+    }
+    if (typeof raw === 'object') {
+      const loc = typeof raw.location === 'string' ? raw.location.trim() : '';
+      const type = typeof raw.type === 'string' ? raw.type.trim() : '';
+      const mode = typeof raw.mode === 'string' ? raw.mode.trim() : '';
+      const text = `${loc} ${type} ${mode}`.trim().toLowerCase();
+      if (!text) continue;
+      out.push({
+        hard: raw.exclude === true,
+        label: loc || type || mode || text,
+        text,
+        raw,
+      });
+    }
+  }
+  return out;
+}
+
+function injuryAffectsExercise(cid: string, raw: ExerciseAlternativeInjury | string): boolean {
+  try {
+    return gentleFactor(cid, [raw as any]) < 1;
+  } catch {
+    return false;
+  }
+}
+
+/** Консервативное сопоставление травмы с кандидатом: strong = не предлагать при exclude, soft = предупреждение. */
+function classifyInjuryMatch(
+  cid: string,
+  meta: { group?: string; pattern?: string } | undefined,
+  injury: ParsedInjury,
+): 'strong' | 'soft' | 'none' {
+  const id = cid.toLowerCase();
+  const group = String(meta?.group ?? '').toLowerCase();
+  const pattern = String(meta?.pattern ?? '').toLowerCase();
+  const tags = movementTags(`${id} ${pattern}`);
+  const t = injury.text;
+  const viaGentle = injuryAffectsExercise(cid, injury.raw);
+
+  if (t.includes('knee') || t.includes('колен')) {
+    if (viaGentle || pattern === 'squat' || pattern === 'lunge' || tags.has('squat') || tags.has('lunge'))
+      return 'strong';
+    if (group === 'legs') return 'soft';
+    return 'none';
+  }
+  if (t.includes('back') || t.includes('спин') || t.includes('поясн')) {
+    if (
+      viaGentle ||
+      pattern === 'hinge' ||
+      pattern === 'carry' ||
+      pattern === 'squat' ||
+      tags.has('strongman') ||
+      id.includes('deadlift')
+    ) {
+      return 'strong';
+    }
+    if (group === 'back' || tags.has('pull') || group === 'legs') return 'soft';
+    return 'none';
+  }
+  if (t.includes('shoulder') || t.includes('плеч')) {
+    if (viaGentle || pattern === 'vertical_push' || group === 'shoulders' || tags.has('press')) return 'strong';
+    if (pattern === 'horizontal_push' || pattern === 'horizontal_pull' || pattern === 'vertical_pull') return 'soft';
+    return 'none';
+  }
+  if (t.includes('wrist') || t.includes('запяст')) {
+    if (viaGentle || tags.has('press')) return 'strong';
+    if (pattern === 'horizontal_pull' || pattern === 'vertical_pull' || group === 'shoulders') return 'soft';
+    return 'none';
+  }
+  if (t.includes('elbow') || t.includes('локт')) {
+    if (tags.has('press') || viaGentle) return 'strong';
+    if (pattern === 'horizontal_pull' || pattern === 'vertical_pull' || pattern === 'hinge') return 'soft';
+    return 'none';
+  }
+  return viaGentle ? 'strong' : 'none';
+}
+
+/**
+ * Альтернативы по семейству движения / паттерну / группе (из каталога SS_EX_META),
+ * с опциональными ограничениями оборудования/травм/исключений/bodyweight.
+ * Исключает сам id и дубли; порядок детерминирован (score, доступность, затем каталог).
  */
 export function suggestExerciseAlternatives(
   exercise: Pick<StrengthSportExercise, 'id' | 'name' | 'group' | 'pattern'>,
+  opts?: ExerciseAlternativeOptions,
 ): ExerciseAlternative[] {
   const selfId = String(exercise?.id ?? '').trim();
+  const selfKey = selfId.toLowerCase();
   const group = String(exercise?.group ?? '').trim();
   const pattern = String(exercise?.pattern ?? '').trim();
   const tags = movementTags(`${selfId} ${pattern}`);
 
-  const scored: Array<{ id: string; name: string; note: string; score: number; order: number }> = [];
+  const options = opts && typeof opts === 'object' ? opts : undefined;
+  const maxRaw = Number(options?.max);
+  const max = Number.isFinite(maxRaw)
+    ? Math.min(MAX_ALTERNATIVES_CAP, Math.max(1, Math.floor(maxRaw)))
+    : MAX_ALTERNATIVES;
+
+  const allowedEquipment = Array.isArray(options?.equipment)
+    ? options!.equipment!.map((x) => normalizeEquipmentToken(String(x ?? ''))).filter(Boolean)
+    : [];
+  const equipmentRestricted = allowedEquipment.length > 0;
+  const hasSpecialtyEquip = allowedEquipment.includes('specialty');
+
+  const excluded = new Set(
+    (Array.isArray(options?.excludedExercises) ? options!.excludedExercises! : [])
+      .map((x) =>
+        String(x ?? '')
+          .trim()
+          .toLowerCase(),
+      )
+      .filter(Boolean),
+  );
+  const injuries = parseInjuryList(options?.injuries);
+
+  const forbiddenPatterns = new Set(SS_REPLACE_FORBIDDEN_PATTERNS[pattern] ?? []);
+  const forbiddenIds = new Set(
+    [
+      ...(SS_REPLACE_FORBIDDEN_IDS[selfId] ?? []),
+      ...(SS_REPLACE_FORBIDDEN_IDS[selfKey] ?? []),
+      ...(SS_REPLACE_FORBIDDEN_IDS[pattern] ?? []),
+    ].map((x) => x.toLowerCase()),
+  );
+
+  interface CandidateAssessment {
+    penalties: number;
+    warnings: string[];
+  }
+
+  const assessCandidate = (cid: string, meta: { group?: string; pattern?: string }): CandidateAssessment | null => {
+    const cidKey = cid.toLowerCase();
+    const candPattern = String(meta?.pattern ?? '');
+    const candGroup = String(meta?.group ?? '');
+
+    // Изоляция не заменяет компаунд (и наоборот — можно).
+    if (candPattern === 'isolation' && pattern !== 'isolation') return null;
+    if (forbiddenPatterns.has(candPattern) || forbiddenIds.has(cidKey)) return null;
+
+    const eq = replacementEquipment(cid);
+    const isBw = isBodyweightAlternative(cid, eq);
+    let penalties = 0;
+    const warnings: string[] = [];
+
+    if (equipmentRestricted) {
+      if (eq == null) {
+        // Оборудование неизвестно — не отбрасываем, но понижаем приоритет.
+        penalties += 10;
+        warnings.push('оборудование не указано — проверьте');
+      } else if (!isBw) {
+        let available = false;
+        if (eq === 'specialty') available = hasSpecialtyEquip;
+        else if (eq === 'barbell' || eq === 'dumbbell' || eq === 'machine' || eq === 'cable') {
+          available = allowedEquipment.includes(eq);
+        } else {
+          available = allowedEquipment.includes(eq);
+        }
+        if (!available) return null;
+      }
+    }
+
+    if (isBw && options) {
+      if (options.allowBodyweight === false) return null;
+      const fam = bodyweightFamily(cid, candPattern);
+      if (fam === 'pull' || fam === 'dip') {
+        const cap = options.bodyweightCapability;
+        if (cap !== undefined) {
+          const rawCap = fam === 'pull' ? cap?.pullUpsStrict : cap?.dipsStrict;
+          const n = Number(rawCap);
+          if (!(Number.isFinite(n) && n > 0)) return null;
+        } else {
+          // Нет подтверждённой возможности — не исключаем, но помечаем низким приоритетом.
+          penalties += 25;
+          warnings.push('проверьте: bodyweight');
+        }
+      }
+    }
+
+    for (const inj of injuries) {
+      const match = classifyInjuryMatch(cid, { group: candGroup, pattern: candPattern }, inj);
+      if (match === 'none') continue;
+      if (match === 'strong' && inj.hard) return null;
+      if (match === 'strong' || inj.hard) {
+        penalties += match === 'strong' ? 15 : 8;
+        const warn = `проверьте травму (${inj.label})`;
+        if (!warnings.includes(warn)) warnings.push(warn);
+      }
+    }
+
+    return { penalties, warnings };
+  };
+
+  interface ScoredAlternative {
+    id: string;
+    name: string;
+    note: string;
+    reason: string;
+    group?: string;
+    pattern?: string;
+    score: number;
+    rankScore: number;
+    order: number;
+  }
+
+  const scored: ScoredAlternative[] = [];
   let order = 0;
+  let hadRawMatch = false;
   for (const [cid, meta] of Object.entries(SS_EX_META)) {
     const idx = order++;
-    if (!cid || cid === selfId) continue;
+    if (!cid || cid === selfId || cid.toLowerCase() === selfKey) continue;
+    if (excluded.has(cid.toLowerCase())) continue;
     const candTags = movementTags(`${cid} ${meta.pattern}`);
     const shared = [...tags].filter((t) => candTags.has(t));
     let score = shared.length * 50;
     if (pattern && meta.pattern === pattern) score += 8;
     if (group && meta.group === group) score += 4;
     if (score <= 0) continue;
+    hadRawMatch = true;
+
+    const assessment = assessCandidate(cid, meta);
+    if (!assessment) continue;
+
     let note: string;
-    if (shared.length > 0) note = `семейство: ${shared.join(', ')}`;
-    else if (pattern && meta.pattern === pattern) note = `паттерн: ${pattern}`;
-    else note = `группа: ${group}`;
-    scored.push({ id: cid, name: meta.name || cid, note, score, order: idx });
+    let reason: string;
+    if (shared.length > 0) {
+      const family = shared.join(', ');
+      note = `семейство: ${family}`;
+      reason = `то же семейство: ${family}`;
+    } else if (pattern && meta.pattern === pattern) {
+      note = `паттерн: ${pattern}`;
+      reason = `тот же паттерн: ${pattern}`;
+    } else {
+      note = `группа: ${group}`;
+      reason = `та же группа: ${group}`;
+    }
+    if (assessment.warnings.length > 0) {
+      const warningText = `; ${assessment.warnings.join('; ')}`;
+      note += warningText;
+      reason += warningText;
+    }
+
+    scored.push({
+      id: cid,
+      name: meta.name || cid,
+      note,
+      reason,
+      group: meta.group,
+      pattern: meta.pattern,
+      score,
+      rankScore: score - assessment.penalties,
+      order: idx,
+    });
   }
 
-  scored.sort((a, b) => b.score - a.score || a.order - b.order);
-  if (scored.length > 0) {
-    return scored.slice(0, MAX_ALTERNATIVES).map((s) => ({
+  if (hadRawMatch) {
+    scored.sort((a, b) => b.rankScore - a.rankScore || b.score - a.score || a.order - b.order);
+    return scored.slice(0, max).map((s, i) => ({
       id: s.id,
       name: s.name,
       note: s.note,
-      group: SS_EX_META[s.id]?.group,
-      pattern: SS_EX_META[s.id]?.pattern,
+      reason: s.reason,
+      group: s.group,
+      pattern: s.pattern,
+      priority: i + 1,
     }));
   }
 
   // Нет совпадений по паттерну/группе (неизвестный id) — базовые варианты каталога.
+  // Фильтры (оборудование/исключения/травмы/bodyweight) применяем и здесь.
   const fallback: ExerciseAlternative[] = [];
   for (const cid of FALLBACK_ALTERNATIVE_IDS) {
-    if (cid === selfId || !SS_EX_META[cid]) continue;
+    if (!cid || cid === selfId || cid.toLowerCase() === selfKey) continue;
+    if (excluded.has(cid.toLowerCase())) continue;
+    const meta = SS_EX_META[cid];
+    if (!meta) continue;
+    const assessment = assessCandidate(cid, meta);
+    if (!assessment) continue;
+    const warningText = assessment.warnings.length > 0 ? `; ${assessment.warnings.join('; ')}` : '';
     fallback.push({
       id: cid,
-      name: SS_EX_META[cid].name || cid,
-      note: 'базовый вариант',
-      group: SS_EX_META[cid].group,
-      pattern: SS_EX_META[cid].pattern,
+      name: meta.name || cid,
+      note: `базовый вариант${warningText}`,
+      reason: `базовый вариант${warningText}`,
+      group: meta.group,
+      pattern: meta.pattern,
+      priority: fallback.length + 1,
     });
   }
-  return fallback;
+  return fallback.slice(0, max);
+}
+
+/**
+ * Альтернативы с ограничениями из plan.inputSnapshot (equipment/injuries/excludedExercises/
+ * bodyweightCapability); явные opts перекрывают snapshot. План и opts не мутируются.
+ */
+export function suggestExerciseAlternativesForPlan(
+  plan: Pick<StrengthSportPlan, 'inputSnapshot'> | null | undefined,
+  exercise: Pick<StrengthSportExercise, 'id' | 'name' | 'group' | 'pattern'>,
+  opts?: ExerciseAlternativeOptions,
+): ExerciseAlternative[] {
+  const snapRaw = plan && typeof plan === 'object' ? (plan as any).inputSnapshot : undefined;
+  const snap = snapRaw && typeof snapRaw === 'object' ? snapRaw : {};
+  const merged: ExerciseAlternativeOptions = {};
+
+  if (opts?.equipment !== undefined) merged.equipment = opts.equipment;
+  else if (Array.isArray(snap.equipment)) merged.equipment = [...snap.equipment];
+
+  if (opts?.injuries !== undefined) merged.injuries = opts.injuries;
+  else if (Array.isArray(snap.injuries)) {
+    merged.injuries = snap.injuries.map((x: any) => (x && typeof x === 'object' ? { ...x } : x));
+  }
+
+  if (opts?.excludedExercises !== undefined) merged.excludedExercises = opts.excludedExercises;
+  else if (Array.isArray(snap.excludedExercises)) merged.excludedExercises = [...snap.excludedExercises];
+
+  if (opts?.bodyweightCapability !== undefined) merged.bodyweightCapability = opts.bodyweightCapability;
+  else if (snap.bodyweightCapability !== undefined && snap.bodyweightCapability !== null) {
+    merged.bodyweightCapability = { ...snap.bodyweightCapability };
+  }
+
+  if (opts?.allowBodyweight !== undefined) merged.allowBodyweight = opts.allowBodyweight;
+  if (opts?.max !== undefined) merged.max = opts.max;
+
+  if (Object.values(merged).every((v) => v === undefined)) return suggestExerciseAlternatives(exercise);
+  return suggestExerciseAlternatives(exercise, merged);
 }
 
 function parseFirstInt(raw: unknown, fallback: number): number {

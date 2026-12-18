@@ -6,6 +6,7 @@
 import React from 'react';
 import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
 import {
+  formatSessionAnalyticsText,
   loadSessionLog,
   type SSessionSetLog,
 } from '../../../engines/strength-sport/strength-sport-session-runner.engine';
@@ -73,7 +74,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
   defaultOpen = false,
 }) => {
   const [tick, setTick] = React.useState(0);
-  const [copyStatus, setCopyStatus] = React.useState<{ ok: boolean } | null>(null);
+  const [copyStatus, setCopyStatus] = React.useState<{ ok: boolean; label: 'report' | 'analytics' } | null>(null);
   const copySeqRef = React.useRef(0);
   const resolvedLogs = React.useMemo<SSessionSetLog[]>(() => {
     if (logs !== undefined) return logs;
@@ -95,7 +96,15 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
     const seq = ++copySeqRef.current;
     const ok = await copyText(formatLogProgressText(report));
     if (seq !== copySeqRef.current) return;
-    setCopyStatus({ ok });
+    setCopyStatus({ ok, label: 'report' });
+  };
+
+  const handleCopyAnalytics = async () => {
+    const seq = ++copySeqRef.current;
+    const text = formatSessionAnalyticsText(plan ?? null, resolvedLogs);
+    const ok = text ? await copyText(text) : false;
+    if (seq !== copySeqRef.current) return;
+    setCopyStatus({ ok, label: 'analytics' });
   };
 
   return (
@@ -305,6 +314,14 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
             >
               📋 Копировать отчёт
             </button>
+            <button
+              type="button"
+              data-ss="log-progress-copy-analytics"
+              onClick={() => void handleCopyAnalytics()}
+              style={{ ...BTN_SMALL, minHeight: 44 }}
+            >
+              📋 Копировать аналитику
+            </button>
             {onOpenRunner && (
               <button
                 type="button"
@@ -324,7 +341,11 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
               aria-live="polite"
               style={{ fontSize: 11, color: copyStatus.ok ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
             >
-              {copyStatus.ok ? 'Скопировано: отчёт прогресса' : 'Не удалось скопировать — буфер недоступен'}
+              {copyStatus.ok
+                ? copyStatus.label === 'analytics'
+                  ? 'Скопировано: аналитика сессий'
+                  : 'Скопировано: отчёт прогресса'
+                : 'Не удалось скопировать — буфер недоступен'}
             </div>
           )}
         </div>

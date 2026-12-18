@@ -74,7 +74,7 @@ import {
 import { buildAutoregulation } from './strength-sport-ta-autoregulation.engine';
 import { buildWLMeetPlan, type WLStrategy } from './strength-sport-attempts.engine';
 import { velocityWeightAdjustFactor, diagnoseVelocityLossEwma, vbtHistoryForLift } from './strength-sport-vbt.engine';
-import { getExerciseById } from '../../core/exercise-catalog';
+import { getExerciseByIdFull as getExerciseById } from '../../core/exercise-catalog';
 import { outsideVolumeMultiplier, type OutsideLoad } from '../outside-load.engine';
 import { bulgarianGate } from './strength-sport-ss-selector.engine';
 import { recomputeWeekTotals, recomputeAllWeekTotals } from './strength-sport-aggregates';

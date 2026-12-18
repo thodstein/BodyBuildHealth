@@ -166,6 +166,37 @@ describe('SM PRO v3: attempts/ics/annual/contest-sim', () => {
     expect(ov![0].week).toBe(5);
     expect(ov![0].focus).toContain('yoke_walk');
   });
+  it('ics: строгая ISO-дата старта (валидная — используется, 2026-02-31 → now)', () => {
+    const spec = buildSMSpecBlock({ weakPoints: ['yoke_walk'] as never, weeks: 4 });
+    const now = new Date(2026, 11, 18, 12, 0, 0);
+    const valid = buildSMIcs(spec, { startDate: '2026-09-07', now })!;
+    expect(valid).toContain('DTSTART;VALUE=DATE:20260907');
+    const invalid = buildSMIcs(spec, { startDate: '2026-02-31', now })!;
+    // 2026-12-18 — пятница, понедельник недели — 2026-12-14.
+    expect(invalid).toContain('DTSTART;VALUE=DATE:20261214');
+    expect(invalid).not.toContain('DTSTART;VALUE=DATE:20260302');
+    expect(invalid).toContain('BEGIN:VEVENT');
+  });
+  it('ics: невалидный/отсутствующий w.week не слипается в один понедельник (fallback = индекс)', () => {
+    const spec = {
+      weakPoints: ['yoke_walk'],
+      totalWeeks: 3,
+      weeks: [
+        { targetSets: {}, note: 'a' },
+        { week: 'abc', targetSets: {}, note: 'b' },
+        { week: 4, targetSets: {}, note: 'c' },
+      ],
+      dayMap: {},
+      rationale: [],
+    } as any;
+    const ics = buildSMIcs(spec, { startDate: '2026-09-07', now: new Date(2026, 11, 18, 12, 0, 0) })!;
+    const starts = ics.match(/DTSTART;VALUE=DATE:\d{8}/g) || [];
+    expect(starts).toEqual([
+      'DTSTART;VALUE=DATE:20260907',
+      'DTSTART;VALUE=DATE:20260914',
+      'DTSTART;VALUE=DATE:20260928',
+    ]);
+  });
   it('contest sim детерминирован', () => {
     const c = {
       name: 't',

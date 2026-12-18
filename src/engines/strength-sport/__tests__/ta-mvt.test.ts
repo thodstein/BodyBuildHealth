@@ -3,8 +3,10 @@ import { individualMVT, predict1RMFromProfile, MVT_HEAVY_PCT_MIN } from '../stre
 import { calibrateLVP } from '../strength-sport-lvp-calibration.engine';
 
 const pts = [
-  { pct: 0.5, velocity: 2.7 }, { pct: 0.65, velocity: 2.15 },
-  { pct: 0.8, velocity: 1.8 }, { pct: 0.9, velocity: 1.55 },
+  { pct: 0.5, velocity: 2.7 },
+  { pct: 0.65, velocity: 2.15 },
+  { pct: 0.8, velocity: 1.8 },
+  { pct: 0.9, velocity: 1.55 },
 ];
 
 describe('ta-mvt (V4)', () => {
@@ -21,7 +23,9 @@ describe('ta-mvt (V4)', () => {
   });
   it('без тяжёлой точки — invalid с причиной', () => {
     const p = calibrateLVP('snatch', [
-      { pct: 0.5, velocity: 2.7 }, { pct: 0.62, velocity: 2.35 }, { pct: 0.74, velocity: 2.0 },
+      { pct: 0.5, velocity: 2.7 },
+      { pct: 0.62, velocity: 2.35 },
+      { pct: 0.74, velocity: 2.0 },
     ])!;
     const m = individualMVT(p)!;
     expect(m.valid).toBe(false);
@@ -30,11 +34,37 @@ describe('ta-mvt (V4)', () => {
   });
   it('низкий r² — invalid; пусто — null', () => {
     const noisy = calibrateLVP('snatch', [
-      { pct: 0.5, velocity: 2.0 }, { pct: 0.65, velocity: 2.6 },
-      { pct: 0.8, velocity: 1.5 }, { pct: 0.9, velocity: 2.2 },
+      { pct: 0.5, velocity: 2.0 },
+      { pct: 0.65, velocity: 2.6 },
+      { pct: 0.8, velocity: 1.5 },
+      { pct: 0.9, velocity: 2.2 },
     ]);
     if (noisy) expect(individualMVT(noisy)?.valid ?? false).toBe(false);
     expect(individualMVT(null)).toBeNull();
+  });
+  it('регрессия не даёт скорость >0 на 100% — invalid с mvt: null (без NaN)', () => {
+    const profile = {
+      lift: 'snatch',
+      points: [
+        { pct: 0.5, velocity: 2.7 },
+        { pct: 0.65, velocity: 2.15 },
+        { pct: 0.8, velocity: 1.8 },
+        { pct: 0.9, velocity: 1.55 },
+      ],
+      slope: -4,
+      intercept: 3,
+      r2: 0.99,
+      count: 4,
+      createdAt: '2026-12-18',
+      valid: true,
+    };
+    // intercept + slope * 1.0 = -1 → скорость на 100% не положительна.
+    const m = individualMVT(profile)!;
+    expect(m.valid).toBe(false);
+    expect(m.mvt).toBeNull();
+    expect(m.hasHeavyPoint).toBe(true);
+    expect(m.reason).toContain('Регрессия');
+    expect(predict1RMFromProfile(profile, 80, 1.8)).toBeNull();
   });
   it('1RM по скорости: внутри диапазона high, снаружи med, без профиля null', () => {
     const p = calibrateLVP('snatch', pts)!;

@@ -15,6 +15,7 @@ import {
   MG_GUIDE_ITEMS,
   MG_LEVEL_RU,
   MG_SECTIONS,
+  methodologyGuideAsText,
   mgGuideItemAsText,
   searchMgEvidence,
   searchMgGuide,
@@ -131,6 +132,17 @@ export const StrengthMethodologyGuideCard: React.FC<StrengthMethodologyGuideCard
         summary={`${MG_GUIDE_ITEMS.length} пунктов · ${MG_EVIDENCE_ROWS.length} тегов доказательности · ${MG_SECTIONS.length} разделов`}
       >
         <div style={cardStyle}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <button
+              type="button"
+              data-ss="methodology-guide-copy-all"
+              aria-label="Скопировать гайд методики целиком"
+              onClick={() => void handleCopy('all', 'гайд методики', methodologyGuideAsText())}
+              style={copyBtnStyle}
+            >
+              📋 Копировать гайд целиком
+            </button>
+          </div>
           {copyStatus && (
             <span
               data-ss="methodology-guide-copy-status"

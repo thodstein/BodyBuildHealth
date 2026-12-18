@@ -44,10 +44,12 @@ import {
 import { basePmFor, basePmFallbackKey, SS_EX_META } from '../../../engines/strength-sport/strength-sport-pool.engine';
 import { isBodyweightExerciseSS } from '../../../engines/strength-sport/strength-sport-load-model';
 import {
-  suggestExerciseAlternatives,
+  suggestExerciseAlternativesForPlan,
   replaceExerciseInPlan,
   type ExerciseAlternative,
 } from '../../../engines/strength-sport/strength-sport-exercise-replace.engine';
+import { validateStrengthSportPlan } from '../../../engines/strength-sport/strength-sport-builder.engine';
+import { replanRemainder } from '../../../engines/strength-sport/strength-sport-replan.engine';
 import { activeSeasonBlockForDate } from '../../../engines/strength-sport/strength-sport-season-planner.engine';
 import { exerciseWhy } from '../../../engines/strength-sport/strength-sport-exercise-why';
 import { taMethodologyRows } from '../../../engines/strength-sport/strength-sport-ta-methodology';
@@ -107,6 +109,7 @@ import { StrengthCalendarCard } from './StrengthCalendarCard';
 import { StrengthRemindersCard } from './StrengthRemindersCard';
 import { StrengthTechniqueCard } from './StrengthTechniqueCard';
 import { ruCount, RU_SESSIONS, RU_SETS, RU_BLOCKS, RU_EVENTS, RU_EVENT_DAYS } from '../../../engines/ru-plural';
+import { demoWorkMaxKeys, SS_SM_EVENT_KEYS, SS_WL_ALL_LIFTS } from './strength-sport-wizard-nav';
 
 const SESSION_TAG_RU: Record<string, string> = {
   snatch_day: 'Рывок',
@@ -137,6 +140,11 @@ function weekComparePhaseLabel(row: { phase: string; deload: boolean; taper: boo
 function signedDelta(n: number): string {
   const v = Math.round((Number(n) || 0) * 10) / 10;
   return `${v > 0 ? '+' : ''}${v}`;
+}
+
+/** Волна 14 (ревью): сигнатура недель плана — отличить нашу пересборку остатка от внешней правки. */
+function planWeeksSignature(p: StrengthSportPlan): string {
+  return JSON.stringify([p.id, p.weeksData]);
 }
 
 const compareRowStyle: React.CSSProperties = {
@@ -176,6 +184,15 @@ function collectPlaceholderWorkMax(p: StrengthSportPlan | null | undefined): str
   return Array.isArray((p as any).usedPlaceholderWorkMax)
     ? ((p as any).usedPlaceholderWorkMax as unknown[]).filter((x): x is string => typeof x === 'string')
     : [];
+}
+
+/** Режимная релевантность ключа ПМ — как в buildSSReadinessChecks (wizard-nav). */
+function isModeWorkMaxKey(mode: 'weightlifting' | 'strongman' | 'hybrid', key: string): boolean {
+  const wl = (SS_WL_ALL_LIFTS as readonly string[]).includes(key);
+  const sm = (SS_SM_EVENT_KEYS as readonly string[]).includes(key) || key === 'backSquat' || key === 'deadlift';
+  if (mode === 'strongman') return sm;
+  if (mode === 'hybrid') return wl || sm;
+  return wl;
 }
 
 type Props = {
@@ -293,9 +310,22 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     setHistoryState(next);
   };
   const [historyMsg, setHistoryMsg] = React.useState('');
+  /** Волна 14: последний результат «Пересобрать остаток по журналу» (honest-статус под кнопкой). */
+  const [replanInfo, setReplanInfo] = React.useState<{
+    tone: 'ok' | 'warn' | 'info';
+    text: string;
+    warnings: string[];
+  } | null>(null);
   const pendingBeforeRef = React.useRef<StrengthSportPlan | null>(null);
   const lastPlanRef = React.useRef<StrengthSportPlan>(plan);
   const lastPlanIdRef = React.useRef<string>(plan.id);
+  /** Волна 14 (ревью): сигнатура недель плана, который вернула наша же пересборка остатка.
+   *  Любое другое изменение plan с тем же id (undo/redo/замена/ручная правка) сбрасывает статус. */
+  const replanAppliedSigRef = React.useRef<string | null>(null);
+  const clearReplanInfo = () => {
+    replanAppliedSigRef.current = null;
+    setReplanInfo(null);
+  };
 
   React.useEffect(() => {
     if (lastPlanIdRef.current !== plan.id) {
@@ -306,6 +336,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       historyRef.current = reset;
       setHistoryState(reset);
       setHistoryMsg('');
+      clearReplanInfo();
       return;
     }
     const before = pendingBeforeRef.current;
@@ -314,6 +345,18 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       const nextHist = recordPlanHistory(historyRef.current, before);
       historyRef.current = nextHist;
       setHistoryState(nextHist);
+    }
+    if (lastPlanRef.current !== plan) {
+      const appliedSig = replanAppliedSigRef.current;
+      const matchesReplan = appliedSig !== null && planWeeksSignature(plan) === appliedSig;
+      if (matchesReplan) {
+        // Это результат нашего же commitWholePlan(res.plan): статус «Остаток пересобран» остаётся.
+        replanAppliedSigRef.current = null;
+      } else if (JSON.stringify(lastPlanRef.current) !== JSON.stringify(plan)) {
+        // План изменился вне пересборки (внешняя правка/загрузка) — старый статус устарел.
+        replanAppliedSigRef.current = null;
+        setReplanInfo(null);
+      }
     }
     lastPlanRef.current = plan;
   }, [plan]);
@@ -334,6 +377,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     const res = undoPlanHistory(historyRef.current, plan);
     if (!res.plan) return;
     pendingBeforeRef.current = null;
+    clearReplanInfo();
     const ok = commitWholePlan(res.plan);
     if (!ok) {
       doMsg('⚠ Правка не сохранена', 2400);
@@ -349,6 +393,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     const res = redoPlanHistory(historyRef.current, plan);
     if (!res.plan) return;
     pendingBeforeRef.current = null;
+    clearReplanInfo();
     const ok = commitWholePlan(res.plan);
     if (!ok) {
       doMsg('⚠ Правка не сохранена', 2400);
@@ -460,6 +505,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       return;
     }
     rememberBeforeEdit();
+    clearReplanInfo();
     const ok = commitWholePlan(next);
     if (!ok) {
       pendingBeforeRef.current = null;
@@ -471,18 +517,22 @@ export const StrengthSportPlanView: React.FC<Props> = ({
 
   const onUpdateEx: Props['onUpdateEx'] = (wkIdx, day, exId, patch) => {
     rememberBeforeEdit();
+    clearReplanInfo();
     onUpdateExProp(wkIdx, day, exId, patch);
   };
   const onUpdateSet: Props['onUpdateSet'] = (wkIdx, day, exId, setIdx, patch) => {
     rememberBeforeEdit();
+    clearReplanInfo();
     onUpdateSetProp(wkIdx, day, exId, setIdx, patch);
   };
   const onMoveEx: Props['onMoveEx'] = (wkIdx, day, exId, dir) => {
     rememberBeforeEdit();
+    clearReplanInfo();
     onMoveExProp(wkIdx, day, exId, dir);
   };
   const onMedleyChange: Props['onMedleyChange'] = (id, patch) => {
     rememberBeforeEdit();
+    clearReplanInfo();
     onMedleyChangeProp(id, patch);
   };
 
@@ -562,6 +612,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     const res = replaceExerciseInPlan(plan, { week, day, exerciseId: exId }, alt);
     if (res.ok && res.plan) {
       rememberBeforeEdit();
+      clearReplanInfo();
       const saved = commitWholePlan(res.plan);
       if (!saved) {
         pendingBeforeRef.current = null;
@@ -574,6 +625,38 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       doMsg(res.error || 'Замена не удалась', 2400);
     }
   };
+  /** Волна 14: пересборка остатка плана по журналу — прожитые недели не меняются. */
+  const hasPlanLogs = sessionLogs.some((l) => l && l.planId === plan.id);
+  const canReplanRemainder = Number(plan.weeks) >= 2 && hasPlanLogs;
+  const handleReplanRemainder = () => {
+    replanAppliedSigRef.current = null;
+    const res = replanRemainder(plan, sessionLogs, {});
+    if (!res.ok || !res.plan) {
+      const text = res.error || 'Пересборка недоступна';
+      setReplanInfo({ tone: 'warn', text, warnings: [] });
+      doMsg('⚠ ' + text, 2600);
+      return;
+    }
+    if (res.changedWeeks.length === 0) {
+      const text = res.note || 'Изменений нет: факт совпадает с планом';
+      setReplanInfo({ tone: 'info', text, warnings: res.warnings || [] });
+      doMsg(text, 2400);
+      return;
+    }
+    rememberBeforeEdit();
+    const saved = commitWholePlan(res.plan);
+    if (!saved) {
+      pendingBeforeRef.current = null;
+      setReplanInfo({ tone: 'warn', text: 'Пересборка не сохранена (квота)', warnings: [] });
+      doMsg('⚠ Пересборка не сохранена (квота)', 2400);
+      return;
+    }
+    // Ревью волны 14: эффект [plan] не должен принять этот же результат за внешнюю правку.
+    replanAppliedSigRef.current = planWeeksSignature(res.plan);
+    const text = `♻ Остаток пересобран: нед ${res.changedWeeks.join(', ')} (упр ${res.changedExercises.length})`;
+    setReplanInfo({ tone: 'ok', text, warnings: res.warnings || [] });
+    doMsg(text, 2800);
+  };
   /** «Где я в сезоне»: активный блок по дате старта годового плана. */
   const seasonNow = React.useMemo(() => {
     try {
@@ -585,8 +668,33 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   const methodology = taMethodologyRows(plan.mode);
   const placeholderWorkMax: string[] = collectPlaceholderWorkMax(plan);
   const hasPlaceholderWorkMax = placeholderWorkMax.length > 0;
+  // Волна 14: происхождение ПМ по ключам — seed-значения, не отмеченные пользовательскими
+  // (включая план на засеянных демо-ПМ, который не ловит placeholder-баннер).
+  const demoWorkMax: string[] = (() => {
+    const snap = plan.inputSnapshot;
+    const wm = snap?.workMax ?? plan.workMax;
+    if (!wm) return [];
+    const placeholderSet = new Set(placeholderWorkMax);
+    return demoWorkMaxKeys(wm, snap?.userWorkMaxKeys)
+      .filter((k) => {
+        const v = Number((wm as any)[k]);
+        return Number.isFinite(v) && v > 0;
+      })
+      .filter((k) => isModeWorkMaxKey(plan.mode, k))
+      .filter((k) => !placeholderSet.has(k));
+  })();
   const [demoAckForId, setDemoAckForId] = React.useState<string | null>(null);
   const demoBlocked = hasPlaceholderWorkMax && demoAckForId !== plan.id;
+  // Волна 14: сводная проверка плана (errors/warnings движка) — компактный блок вверху.
+  const planValidation = validateStrengthSportPlan(plan);
+  const validationErrors: string[] = Array.isArray(planValidation?.errors) ? planValidation.errors : [];
+  const validationWarnings: string[] = Array.isArray(planValidation?.warnings) ? planValidation.warnings : [];
+  const validationItems = [
+    ...validationErrors.map((text) => ({ kind: 'error' as const, text })),
+    ...validationWarnings.map((text) => ({ kind: 'warn' as const, text })),
+  ];
+  const validationShown = validationItems.slice(0, 6);
+  const validationHiddenCount = validationItems.length - validationShown.length;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {seasonNow && (
@@ -624,6 +732,45 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           <InfoBanner tone="warn">
             ⚠ Демо-веса: не введены ПМ: {placeholderWorkMax.join(', ')} — веса от placeholder-базы 60/80/100/120; план
             не персональный.
+          </InfoBanner>
+        </div>
+      )}
+      {demoWorkMax.length > 0 && (
+        <div data-ss="demo-workmax-banner">
+          <InfoBanner tone="warn">
+            ⚠ ПМ совпадают с демо-набором ({demoWorkMax.join(', ')}): если вы ввели свои значения — обновите ПМ в
+            конструкторе; иначе веса плана неперсональные.
+          </InfoBanner>
+        </div>
+      )}
+      {validationItems.length > 0 && (
+        <div data-ss="plan-validation">
+          <InfoBanner tone="warn">
+            <div style={{ fontWeight: 700, marginBottom: 2 }}>
+              Проверка плана (при сборке): ошибок {validationErrors.length} · предупреждений {validationWarnings.length}
+            </div>
+            <div
+              data-ss="plan-validation-note"
+              style={{ fontSize: 11.5, color: TEXT_2, lineHeight: 1.45, marginBottom: 4 }}
+            >
+              {
+                'Список — с момента сборки плана; ручные правки, замена упражнений и пересборка остатка могут добавить новые замечания — пересоберите план для полной проверки.'
+              }
+            </div>
+            {validationShown.map((item, i) => (
+              <div
+                key={`${item.kind}-${i}`}
+                data-validation-kind={item.kind}
+                style={{ fontSize: 12.5, lineHeight: 1.45, overflowWrap: 'anywhere' }}
+              >
+                {item.kind === 'error' ? '⛔' : '⚠'} {String(item.text)}
+              </div>
+            ))}
+            {validationHiddenCount > 0 && (
+              <div data-ss="plan-validation-more" style={{ fontSize: 12, color: TEXT_3, marginTop: 2 }}>
+                ещё {validationHiddenCount}
+              </div>
+            )}
           </InfoBanner>
         </div>
       )}
@@ -670,6 +817,57 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               {historyMsg}
             </span>
           )}
+        </div>
+        <div data-ss="replan-remainder" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <button
+              type="button"
+              data-ss="replan-run"
+              aria-label="Пересобрать остаток по журналу"
+              disabled={!canReplanRemainder}
+              title={
+                canReplanRemainder
+                  ? undefined
+                  : Number(plan.weeks) < 2
+                    ? 'Нужно минимум 2 недели'
+                    : 'В журнале нет записей по этому плану'
+              }
+              onClick={handleReplanRemainder}
+              style={{
+                ...BTN_SMALL,
+                minHeight: 44,
+                opacity: canReplanRemainder ? 1 : 0.45,
+                cursor: canReplanRemainder ? 'pointer' : 'not-allowed',
+              }}
+            >
+              ♻ Пересобрать остаток по журналу
+            </button>
+          </div>
+          {replanInfo && (
+            <div
+              data-ss="replan-status"
+              role="status"
+              aria-live="polite"
+              style={{
+                fontSize: 11.5,
+                lineHeight: 1.45,
+                color: replanInfo.tone === 'warn' ? '#ff9f0a' : replanInfo.tone === 'ok' ? '#30d158' : TEXT_2,
+              }}
+            >
+              {replanInfo.text}
+            </div>
+          )}
+          {replanInfo && replanInfo.warnings.length > 0 && (
+            <div data-ss="replan-warnings" style={{ fontSize: 11, color: TEXT_2, lineHeight: 1.45 }}>
+              {replanInfo.warnings.slice(0, 6).map((w, i) => (
+                <div key={i}>· {w}</div>
+              ))}
+              {replanInfo.warnings.length > 6 && <div>ещё {replanInfo.warnings.length - 6}</div>}
+            </div>
+          )}
+          <div data-ss="replan-hint" style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.4 }}>
+            Прожитые недели не меняются; веса будущих недель масштабируются по факту e1RM (эвристика приложения).
+          </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px,1fr))', gap: 10 }}>
           <StatTile label="Недель" value={String(plan.weeks)} color={modeColor} sub={plan.patternId} icon="📅" />
@@ -1296,12 +1494,6 @@ export const StrengthSportPlanView: React.FC<Props> = ({
         ) : null;
       })()}
       {plan.mode !== 'weightlifting' && <SmEventPlanCard plan={plan} />}
-
-      {plan.validation?.warnings.map((w, i) => (
-        <InfoBanner key={i} tone="warn">
-          {w}
-        </InfoBanner>
-      ))}
 
       {/* Heatmap 4 rows (carry/stone/overhead / squat+deadlift) — P2 как CardioUI */}
       <SectionCard
@@ -2080,28 +2272,75 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         }}
                                       >
                                         <div style={{ fontSize: 10, color: TEXT_3 }}>Заменить «{ex.name}» на:</div>
-                                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                                          {suggestExerciseAlternatives(ex).map((alt) => (
-                                            <button
-                                              key={alt.id}
-                                              type="button"
-                                              data-replace-alt={alt.id}
-                                              aria-label={`Заменить на ${alt.name}`}
-                                              title={alt.note}
-                                              onClick={() => applyExerciseReplace(wk.week, sess.day, ex.id, alt)}
-                                              style={{
-                                                ...BTN_SMALL,
-                                                minHeight: 44,
-                                                padding: '8px 12px',
-                                                fontSize: 12,
-                                                background: 'rgba(255,255,255,0.06)',
-                                                color: '#fff',
-                                              }}
-                                            >
-                                              {alt.name}
-                                            </button>
-                                          ))}
-                                        </div>
+                                        {(() => {
+                                          const alts = suggestExerciseAlternativesForPlan(plan, ex);
+                                          if (alts.length === 0) {
+                                            return (
+                                              <div
+                                                data-ss="replace-empty"
+                                                style={{ fontSize: 11.5, color: TEXT_2, lineHeight: 1.45 }}
+                                              >
+                                                Нет подходящих альтернатив под оборудование/ограничения
+                                              </div>
+                                            );
+                                          }
+                                          return (
+                                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                              {alts.map((alt) => {
+                                                const oldPattern = String(ex.pattern ?? '');
+                                                const nextPattern = String(alt.pattern ?? '');
+                                                const patternChanged =
+                                                  !!oldPattern && !!nextPattern && oldPattern !== nextPattern;
+                                                const reasonText = alt.reason || alt.note || '';
+                                                const patternText = patternChanged
+                                                  ? `сменит паттерн: ${oldPattern} → ${nextPattern}`
+                                                  : '';
+                                                const caption = [reasonText, patternText].filter(Boolean).join(' · ');
+                                                return (
+                                                  <button
+                                                    key={alt.id}
+                                                    type="button"
+                                                    data-replace-alt={alt.id}
+                                                    data-replace-priority={
+                                                      alt.priority != null ? String(alt.priority) : undefined
+                                                    }
+                                                    aria-label={`Заменить на ${alt.name}`}
+                                                    title={alt.reason || alt.note}
+                                                    onClick={() => applyExerciseReplace(wk.week, sess.day, ex.id, alt)}
+                                                    style={{
+                                                      ...BTN_SMALL,
+                                                      minHeight: 44,
+                                                      padding: '8px 12px',
+                                                      fontSize: 12,
+                                                      background: 'rgba(255,255,255,0.06)',
+                                                      color: '#fff',
+                                                      display: 'flex',
+                                                      flexDirection: 'column',
+                                                      alignItems: 'flex-start',
+                                                      gap: 2,
+                                                      textAlign: 'left',
+                                                    }}
+                                                  >
+                                                    <span style={{ fontWeight: 700 }}>{alt.name}</span>
+                                                    {caption && (
+                                                      <span
+                                                        data-replace-caption="1"
+                                                        style={{
+                                                          fontSize: 10,
+                                                          fontWeight: 500,
+                                                          color: TEXT_2,
+                                                          lineHeight: 1.35,
+                                                        }}
+                                                      >
+                                                        {caption}
+                                                      </span>
+                                                    )}
+                                                  </button>
+                                                );
+                                              })}
+                                            </div>
+                                          );
+                                        })()}
                                       </div>
                                     )}
                                     {ex.comment && (

@@ -8,6 +8,7 @@
 
 import type { SMSpecBlock } from './strength-sport-sm-spec-block.engine';
 import { saveTextFileApk } from '../../core/apk-share';
+import { isIsoDate } from '../../core/local-date';
 
 function escIcs(s: string): string {
   return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
@@ -44,17 +45,17 @@ export function buildSMIcs(spec: SMSpecBlock | null | undefined, opts: SMIcsOpts
   if (!spec || !Array.isArray(spec.weeks) || spec.weeks.length === 0) return null;
   const now = opts.now instanceof Date && Number.isFinite(opts.now.getTime()) ? opts.now : new Date();
   let ref = now;
-  if (opts.startDate && /^\d{4}-\d{2}-\d{2}$/.test(opts.startDate)) {
+  // Строгая календарная проверка: regex пропускал 2026-02-31 / 2026-13-99 (Date молча переносил).
+  if (opts.startDate && isIsoDate(opts.startDate)) {
     const p = opts.startDate.split('-').map(Number);
     ref = new Date(p[0], p[1] - 1, p[2]);
-    if (!Number.isFinite(ref.getTime())) ref = now;
   }
   const title = opts.title || 'Стронг спец-блок';
   const stamp = toDateStr(now);
   const dtstamp = utcStamp(now);
-  const events = spec.weeks.map((w) => {
+  const events = spec.weeks.map((w, i) => {
     const weekNo = Number(w.week);
-    const weekIdx = Number.isFinite(weekNo) && weekNo >= 1 ? Math.floor(weekNo) - 1 : 0;
+    const weekIdx = Number.isFinite(weekNo) && weekNo >= 1 ? Math.floor(weekNo) - 1 : i;
     const dt = toDateStr(mondayOfWeek(ref, weekIdx));
     const sets = Object.entries(w.targetSets)
       .map(([k, v]) => `${k} ${v}×5`)
