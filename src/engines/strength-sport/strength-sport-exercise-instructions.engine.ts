@@ -18,6 +18,43 @@ import { SS_EX_META, SS_TECHNIQUE, getExerciseMeta, isStrong } from './strength-
 import { exerciseWhy, exerciseWhyIds, type ExerciseWhy } from './strength-sport-exercise-why';
 import { listCuesForLift, type CueEntry, type CueLift } from './strength-sport-cue-library.engine';
 import { evidenceTagText, type StrengthSportEvidenceTag } from './strength-sport-evidence';
+import { getExerciseBio, hasExerciseBioEntry } from '../../data/exercise-biomechanics-db';
+import { getMappedBioId } from '../../data/exercise-id-mapping';
+import { getTargetMuscleForExercise } from '../../data/target-muscle-db';
+
+export interface SSExerciseBiomech {
+  category?: string;
+  difficulty?: number;
+  cnsDemand?: number;
+  riskProfile?: string;
+  jointStress?: {
+    knee?: number;
+    hip?: number;
+    spine?: number;
+    shoulder?: number;
+    elbow?: number;
+    ankle?: number;
+  };
+  primaryMuscles?: string[];
+  secondaryMuscles?: string[];
+  stabilizers?: string[];
+  romRequirements?: Record<string, number>;
+  techniqueCues?: string[];
+  substitutions?: string[];
+}
+
+export interface SSExerciseTargetMuscle {
+  nameRu?: string;
+  group?: string;
+  mmc?: string;
+  techniqueCues?: string[];
+  commonMistakes?: string[];
+}
+
+export interface SSInstructionOptions {
+  restSeconds?: number;
+  tempo?: string;
+}
 
 export interface SSExerciseInstruction {
   exerciseId: string;
@@ -48,6 +85,12 @@ export interface SSExerciseInstruction {
   order: string;
   /** Логика прогрессии по семейству/паттерну (из exercise-why). */
   progression: string;
+  /** Биомеханика из справочника приложения (EXERCISE_BIOMECHANICS_DB через EXERCISE_ID_MAP); null — нет записи. */
+  biomech?: SSExerciseBiomech | null;
+  /** Целевая мышца из справочника приложения (TARGET_MUSCLE_DB); null — нет записи. */
+  targetMuscle?: SSExerciseTargetMuscle | null;
+  /** Отдых из opts (если передан конечный > 0); null — не задано. */
+  restSeconds?: number | null;
   source: 'ss-meta' | 'methodology' | 'generic';
   sourceNote: string;
   evidence: StrengthSportEvidenceTag;
@@ -595,6 +638,64 @@ function alternativesFor(id: string, pattern: string, group: string): string[] {
 
 const CACHE = new Map<string, SSExerciseInstruction>();
 
+/** Биомеханика из существующего справочника (BB-маппинг: EXERCISE_ID_MAP.bio, затем прямой id). */
+function biomechFor(id: string): SSExerciseBiomech | null {
+  const mapped = getMappedBioId(id);
+  const bioId = mapped && hasExerciseBioEntry(mapped) ? mapped : hasExerciseBioEntry(id) ? id : null;
+  if (!bioId) return null;
+  const bio = getExerciseBio(bioId);
+  if (!bio) return null;
+  return {
+    category: bio.category,
+    difficulty: bio.difficulty,
+    cnsDemand: bio.cnsDemand,
+    riskProfile: bio.riskProfile,
+    jointStress: bio.jointStress ? { ...bio.jointStress } : undefined,
+    primaryMuscles: bio.primaryMuscles ? [...bio.primaryMuscles] : [],
+    secondaryMuscles: bio.secondaryMuscles ? [...bio.secondaryMuscles] : [],
+    stabilizers: bio.stabilizers ? [...bio.stabilizers] : [],
+    romRequirements: bio.romRequirements ? { ...bio.romRequirements } : {},
+    techniqueCues: bio.techniqueCues ? [...bio.techniqueCues] : [],
+    substitutions: bio.substitutions ? [...bio.substitutions] : [],
+  };
+}
+
+/** Целевая мышца из существующей карты EXERCISE_TO_MUSCLE_KEY; null — записи нет. */
+function targetMuscleFor(id: string): SSExerciseTargetMuscle | null {
+  const entry = getTargetMuscleForExercise(id);
+  if (!entry) return null;
+  return {
+    nameRu: entry.nameRu,
+    group: entry.group,
+    mmc: entry.mmc,
+    techniqueCues: [...entry.techniqueCues],
+    commonMistakes: [...entry.commonMistakes],
+  };
+}
+
+function cloneBiomech(b: SSExerciseBiomech | null | undefined): SSExerciseBiomech | null {
+  if (!b) return null;
+  return {
+    ...b,
+    jointStress: b.jointStress ? { ...b.jointStress } : b.jointStress,
+    primaryMuscles: b.primaryMuscles ? [...b.primaryMuscles] : b.primaryMuscles,
+    secondaryMuscles: b.secondaryMuscles ? [...b.secondaryMuscles] : b.secondaryMuscles,
+    stabilizers: b.stabilizers ? [...b.stabilizers] : b.stabilizers,
+    romRequirements: b.romRequirements ? { ...b.romRequirements } : b.romRequirements,
+    techniqueCues: b.techniqueCues ? [...b.techniqueCues] : b.techniqueCues,
+    substitutions: b.substitutions ? [...b.substitutions] : b.substitutions,
+  };
+}
+
+function cloneTargetMuscle(t: SSExerciseTargetMuscle | null | undefined): SSExerciseTargetMuscle | null {
+  if (!t) return null;
+  return {
+    ...t,
+    techniqueCues: t.techniqueCues ? [...t.techniqueCues] : t.techniqueCues,
+    commonMistakes: t.commonMistakes ? [...t.commonMistakes] : t.commonMistakes,
+  };
+}
+
 function cloneInstruction(instr: SSExerciseInstruction): SSExerciseInstruction {
   return {
     ...instr,
@@ -604,6 +705,9 @@ function cloneInstruction(instr: SSExerciseInstruction): SSExerciseInstruction {
     equipment: [...instr.equipment],
     alternatives: [...instr.alternatives],
     safety: instr.safety ? [...instr.safety] : undefined,
+    biomech: cloneBiomech(instr.biomech),
+    targetMuscle: cloneTargetMuscle(instr.targetMuscle),
+    restSeconds: instr.restSeconds ?? null,
     evidence: { ...instr.evidence },
   };
 }
@@ -651,6 +755,9 @@ function buildForKnownId(id: string): SSExerciseInstruction {
     tempo: profile.tempo,
     order: String(why?.order || '').trim() || ORDER_FALLBACK,
     progression: String(why?.progression || '').trim() || PROGRESSION_FALLBACK,
+    biomech: biomechFor(id),
+    targetMuscle: targetMuscleFor(id),
+    restSeconds: null,
     source: meta ? 'ss-meta' : 'methodology',
     sourceNote: KNOWN_SOURCE_NOTE,
     evidence: { ...KNOWN_EVIDENCE },
@@ -684,6 +791,9 @@ function genericInstruction(raw: string): SSExerciseInstruction {
     tempo: '',
     order: '',
     progression: '',
+    biomech: null,
+    targetMuscle: null,
+    restSeconds: null,
     source: 'generic',
     sourceNote: GENERIC_SOURCE_NOTE,
     evidence: { ...GENERIC_EVIDENCE },
@@ -705,15 +815,37 @@ for (const id of KNOWN_IDS) {
   if (nameKey && !NAME_INDEX.has(nameKey)) NAME_INDEX.set(nameKey, id);
 }
 
+/** Применить opts (restSeconds/tempo) к готовой копии инструкции, не мутируя вход и кэш. */
+function withInstructionOptions(
+  instr: SSExerciseInstruction,
+  opts?: SSInstructionOptions | null,
+): SSExerciseInstruction {
+  if (!opts || typeof opts !== 'object') return instr;
+  const rest =
+    typeof opts.restSeconds === 'number' && Number.isFinite(opts.restSeconds) && opts.restSeconds > 0
+      ? opts.restSeconds
+      : null;
+  const tempo = typeof opts.tempo === 'string' ? opts.tempo.trim() : '';
+  if (rest === null && tempo.length === 0) return instr;
+  return {
+    ...instr,
+    restSeconds: rest !== null ? rest : (instr.restSeconds ?? null),
+    tempo: tempo.length > 0 ? tempo : instr.tempo,
+  };
+}
+
 /** Инструкция по id или названию (точный id → id/name case-insensitive → generic). */
-export function getExerciseInstructions(idOrName: string | null | undefined): SSExerciseInstruction | null {
+export function getExerciseInstructions(
+  idOrName: string | null | undefined,
+  opts?: SSInstructionOptions,
+): SSExerciseInstruction | null {
   if (typeof idOrName !== 'string') return null;
   const key = idOrName.trim();
   if (!key) return null;
-  if (KNOWN_SET.has(key)) return knownInstruction(key);
+  if (KNOWN_SET.has(key)) return withInstructionOptions(knownInstruction(key), opts);
   const resolved = NAME_INDEX.get(key.toLowerCase());
-  if (resolved) return knownInstruction(resolved);
-  return genericInstruction(key);
+  if (resolved) return withInstructionOptions(knownInstruction(resolved), opts);
+  return withInstructionOptions(genericInstruction(key), opts);
 }
 
 /** Все известные id (union SS_EX_META и exercise-why), отсортированы. */

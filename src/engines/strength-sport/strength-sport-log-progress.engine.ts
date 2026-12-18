@@ -11,6 +11,7 @@ import type { StrengthSportPlan } from './strength-sport.types';
 import {
   buildWeekProgress,
   canonicalPlanLogs,
+  plannedSetsForExerciseSS,
   uniquePlanLogsByWeek,
   type SSWeekProgress,
 } from './strength-sport-plan-history.engine';
@@ -66,6 +67,7 @@ export interface LogLiftProgress extends SessionAnalyticsExercise {
   /**
    * Недельная динамика лифта: только недели, где у лифта есть уникальные логи.
    * План-недели без факта в byWeek не добавляются, но входят в итоговые planned* тоталы.
+   * Плановое упражнение без единого лога присутствует в lifts с attempts:0 / byWeek:[].
    */
   byWeek: LogLiftWeekProgress[];
 }
@@ -192,7 +194,7 @@ export function buildLogProgress(
   }
   const planLiftAgg = new Map<
     string,
-    { plannedSets: number; plannedTonnage: number; weeks: Map<number, PlanLiftWeekAgg> }
+    { name: string; plannedSets: number; plannedTonnage: number; weeks: Map<number, PlanLiftWeekAgg> }
   >();
   for (const wk of Array.isArray(plan.weeksData) ? plan.weeksData : []) {
     const weekNo = positiveInt((wk as any)?.week);
@@ -202,8 +204,7 @@ export function buildLogProgress(
         const exId = String((ex as any)?.id ?? '');
         if (!exId) continue;
         const workSets = Array.isArray((ex as any)?.workSets) ? ((ex as any).workSets as any[]) : null;
-        const setsRaw = workSets ? workSets.length : finiteNum((ex as any)?.sets);
-        const plannedSets = setsRaw !== null && setsRaw > 0 ? setsRaw : 0;
+        const plannedSets = plannedSetsForExerciseSS(ex);
         let plannedTonnage = 0;
         if (workSets) {
           for (const ws of workSets) {
@@ -214,8 +215,12 @@ export function buildLogProgress(
         }
         let row = planLiftAgg.get(exId);
         if (!row) {
-          row = { plannedSets: 0, plannedTonnage: 0, weeks: new Map() };
+          row = { name: '', plannedSets: 0, plannedTonnage: 0, weeks: new Map() };
           planLiftAgg.set(exId, row);
+        }
+        if (!row.name) {
+          const name = String((ex as any)?.name ?? '').trim();
+          if (name) row.name = name;
         }
         let wkRow = row.weeks.get(weekNo);
         if (!wkRow) {
@@ -270,61 +275,85 @@ export function buildLogProgress(
       else row.weeks.set(weekNo, [l]);
     }
   }
-  const lifts: LogLiftProgress[] = Array.from(exAgg.entries())
-    .map(([exerciseId, row]) => {
-      const planRow = planLiftAgg.get(exerciseId);
-      let exAttempts = 0;
-      for (const weekLogs of row.weeks.values()) exAttempts += weekLogs.length;
-      const weekNos = Array.from(row.weeks.keys()).sort((a, b) => weekOrderOf(a) - weekOrderOf(b) || a - b);
-      const byWeek: LogLiftWeekProgress[] = weekNos.map((weekNo) => {
-        const weekLogs = row.weeks.get(weekNo) ?? [];
-        const planWeek = planRow?.weeks.get(weekNo);
-        const plannedSets = planWeek?.plannedSets ?? 0;
-        const plannedTonnage = planWeek?.plannedTonnage ?? 0;
-        let madeW = 0;
-        let bestE1rm = 0;
-        let bestWeight = 0;
-        let doneTonnage = 0;
-        for (const l of weekLogs) {
-          if (l.made === true) madeW += 1;
-          const weight = num(l.actualWeightKg);
-          const reps = num(l.actualReps);
-          const e1 = estimateE1RM(weight, reps);
-          if (Number.isFinite(e1) && e1 > bestE1rm) bestE1rm = e1;
-          if (weight > bestWeight) bestWeight = weight;
-          const fw = finiteNum(l.actualWeightKg);
-          const fr = finiteNum(l.actualReps);
-          if (fw !== null && fr !== null) doneTonnage += fw * fr;
-        }
-        return {
-          week: weekNo,
-          attempts: weekLogs.length,
-          made: madeW,
-          bestE1rmKg: round1(bestE1rm),
-          bestWeightKg: round1(bestWeight),
-          plannedSets,
-          plannedTonnageKg: round1(plannedTonnage),
-          doneTonnageKg: round1(doneTonnage),
-          adherencePct: adherencePctOf(weekLogs.length, plannedSets),
-        };
-      });
-      const plannedSetsTotal = planRow?.plannedSets ?? 0;
+  const loggedLifts: LogLiftProgress[] = Array.from(exAgg.entries()).map(([exerciseId, row]) => {
+    const planRow = planLiftAgg.get(exerciseId);
+    let exAttempts = 0;
+    for (const weekLogs of row.weeks.values()) exAttempts += weekLogs.length;
+    const weekNos = Array.from(row.weeks.keys()).sort((a, b) => weekOrderOf(a) - weekOrderOf(b) || a - b);
+    const byWeek: LogLiftWeekProgress[] = weekNos.map((weekNo) => {
+      const weekLogs = row.weeks.get(weekNo) ?? [];
+      const planWeek = planRow?.weeks.get(weekNo);
+      const plannedSets = planWeek?.plannedSets ?? 0;
+      const plannedTonnage = planWeek?.plannedTonnage ?? 0;
+      let madeW = 0;
+      let bestE1rm = 0;
+      let bestWeight = 0;
+      let doneTonnage = 0;
+      for (const l of weekLogs) {
+        if (l.made === true) madeW += 1;
+        const weight = num(l.actualWeightKg);
+        const reps = num(l.actualReps);
+        const e1 = estimateE1RM(weight, reps);
+        if (Number.isFinite(e1) && e1 > bestE1rm) bestE1rm = e1;
+        if (weight > bestWeight) bestWeight = weight;
+        const fw = finiteNum(l.actualWeightKg);
+        const fr = finiteNum(l.actualReps);
+        if (fw !== null && fr !== null) doneTonnage += fw * fr;
+      }
       return {
-        exerciseId,
-        exerciseName: row.name || exerciseId,
-        attempts: exAttempts,
-        made: row.made,
-        makePct: exAttempts > 0 ? Math.round((row.made / exAttempts) * 1000) / 10 : null,
-        bestE1rmKg: round1(row.e1rm),
-        bestWeightKg: round1(row.weight),
-        plannedSets: plannedSetsTotal,
-        plannedTonnageKg: round1(planRow?.plannedTonnage ?? 0),
-        doneTonnageKg: round1(row.tonnage),
-        adherencePct: adherencePctOf(exAttempts, plannedSetsTotal),
-        byWeek,
+        week: weekNo,
+        attempts: weekLogs.length,
+        made: madeW,
+        bestE1rmKg: round1(bestE1rm),
+        bestWeightKg: round1(bestWeight),
+        plannedSets,
+        plannedTonnageKg: round1(plannedTonnage),
+        doneTonnageKg: round1(doneTonnage),
+        adherencePct: adherencePctOf(weekLogs.length, plannedSets),
       };
-    })
-    .sort((a, b) => b.attempts - a.attempts || a.exerciseName.localeCompare(b.exerciseName, 'ru'));
+    });
+    const plannedSetsTotal = planRow?.plannedSets ?? 0;
+    return {
+      exerciseId,
+      exerciseName: row.name || exerciseId,
+      attempts: exAttempts,
+      made: row.made,
+      makePct: exAttempts > 0 ? Math.round((row.made / exAttempts) * 1000) / 10 : null,
+      bestE1rmKg: round1(row.e1rm),
+      bestWeightKg: round1(row.weight),
+      plannedSets: plannedSetsTotal,
+      plannedTonnageKg: round1(planRow?.plannedTonnage ?? 0),
+      doneTonnageKg: round1(row.tonnage),
+      adherencePct: adherencePctOf(exAttempts, plannedSetsTotal),
+      byWeek,
+    };
+  });
+  // P2-4: плановые упражнения без единого лога не должны исчезать из adherence —
+  // добавляем их с нулевым фактом (byWeek пуст: недельная динамика только по логам).
+  const zeroLifts: LogLiftProgress[] = Array.from(planLiftAgg.entries())
+    .filter(([exerciseId, row]) => row.plannedSets > 0 && !exAgg.has(exerciseId))
+    .map(([exerciseId, row]) => ({
+      exerciseId,
+      exerciseName: row.name || exerciseId,
+      attempts: 0,
+      made: 0,
+      makePct: null,
+      bestE1rmKg: 0,
+      bestWeightKg: 0,
+      plannedSets: row.plannedSets,
+      plannedTonnageKg: round1(row.plannedTonnage),
+      doneTonnageKg: 0,
+      adherencePct: adherencePctOf(0, row.plannedSets),
+      byWeek: [],
+    }));
+  const lifts = loggedLifts
+    .concat(zeroLifts)
+    .sort(
+      (a, b) =>
+        b.attempts - a.attempts ||
+        a.exerciseName.localeCompare(b.exerciseName, 'ru') ||
+        a.exerciseId.localeCompare(b.exerciseId, 'ru'),
+    );
 
   // Сессии: группируем по week+day, метрики — через существующий sessionSummary.
   // Невалидные week/day (0/NaN/дробные/отрицательные) отбрасываются: только целые >= 1.

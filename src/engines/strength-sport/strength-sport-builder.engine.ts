@@ -1858,6 +1858,9 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
     workMax: input.workMax || {},
     outsideMetrics,
     validation: { ok: errors.length === 0, warnings, errors },
+    // Волна 16 (P2-2): снимок предупреждений сборки — переживает живую валидацию
+    // после refreshStrengthSportDerived и питает гейт прогрессии мезоцикла.
+    buildWarnings: warnings.length ? [...warnings] : undefined,
     rationale,
     inputSnapshot: snap,
     wlMeetPlan: wlMeetPlan as any,

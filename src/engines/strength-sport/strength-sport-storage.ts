@@ -92,6 +92,9 @@ function migratePlan(p: any): any {
   }
   if (!Array.isArray(p.rationale)) p.rationale = [];
   if (!p.validation) p.validation = { ok: true, warnings: [], errors: [] };
+  // Волна 16 (P3, ревью): buildWarnings — снимок массива строк; битое значение
+  // (строка/число/объект) сбрасываем, чтобы гейт прогрессии мезоцикла не считал его длину.
+  if (p.buildWarnings != null && !Array.isArray(p.buildWarnings)) p.buildWarnings = undefined;
   // Старые/импортированные планы получают актуальный список placeholder-ПМ
   // (поле появилось позже; считается по фактическим упражнениям и workMax).
   const placeholderKeys = usedPlaceholderKeysForPlan(p.weeksData, p.workMax);
@@ -304,6 +307,7 @@ export const SS_CLOUD_SYNC_KEYS: readonly string[] = [
   'he_ss_pro_condday',
   'he_ss_session_log_v1',
   'he_ss_meet_day_session_v1',
+  'he_ss_pain_log_v1',
   'he_ss_pelvic_log_v1',
   'he_ss_attempt_log_v1',
   'he_ss_reminder_ids_v1',
@@ -324,6 +328,7 @@ export const SS_CLOUD_SYNC_KEYS: readonly string[] = [
   'he_strongman_diagnostics_hub_v1',
   'he_ss_wizard_draft_v1',
   'he_ss_wizard_state_v1',
+  'he_ss_gym_profiles_v1',
   'he_ss_annual_cycles_v1',
   'he_ss_attempts_forecast_v1',
   'he_ss_beginner_ready_v1',

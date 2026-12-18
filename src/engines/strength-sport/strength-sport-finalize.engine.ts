@@ -90,7 +90,11 @@ export interface FinalizeOptions {
 }
 
 export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: FinalizeOptions): StrengthSportPlan {
-  const warnings = [...(plan.validation?.warnings || [])];
+  // Волна 16 (P2-2): финализатор продолжает снимок предупреждений сборки
+  // (buildWarnings), а не живую validation после refreshStrengthSportDerived.
+  // Для старых планов без снимка — fallback на validation.warnings как раньше.
+  const baseWarnings = plan.buildWarnings ?? plan.validation?.warnings ?? [];
+  const warnings = [...baseWarnings];
   const errors = [...(plan.validation?.errors || [])];
   // Дословный режим (cycleMode=faithful) обещает раскладку источника: не режем
   // её финализатором. Раньше «faithful» всё равно ужимался до 50% среднего на
@@ -1333,7 +1337,10 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
     const refreshed = buildStrongmanMockFromWeek(wk, plan.workMax, plan.strongmanMock.strategy);
     plan.strongmanMock = refreshed;
   }
-  plan.validation = { ok: errors.length === 0, warnings: [...new Set(warnings)], errors };
+  const finalWarnings = [...new Set(warnings)];
+  plan.validation = { ok: errors.length === 0, warnings: finalWarnings, errors };
+  // Волна 16 (P2-2): buildWarnings обновляется вместе с validation (мерж без дублей).
+  plan.buildWarnings = finalWarnings.length ? finalWarnings : undefined;
   plan.rationale = [...plan.rationale, ...warnings.map((w) => `⚠ ${w}`)];
   // Placeholder-ПМ — после всех правок финализатора (удалённые/добавленные сеты
   // меняют фактический набор упражнений), на возвращаемом плане.

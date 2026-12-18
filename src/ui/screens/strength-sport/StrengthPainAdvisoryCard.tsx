@@ -250,7 +250,7 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
               label="Боль во время нагрузки"
               hint={state.during010 == null ? 'не заполнено (0–10)' : `${state.during010}/10`}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <input
                   type="range"
                   data-ss="pain-during"
@@ -265,13 +265,22 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
                 <Highlight color={numColor(state.during010)}>
                   {state.during010 == null ? '—' : state.during010}
                 </Highlight>
+                <button
+                  type="button"
+                  data-ss="pain-during-reset"
+                  onClick={() => patch({ during010: null })}
+                  style={{ ...BTN_SMALL, minHeight: 44 }}
+                  aria-label="Сбросить замер боли во время нагрузки"
+                >
+                  Сбросить замер
+                </button>
               </div>
             </Field>
             <Field
               label="Боль на следующее утро"
               hint={state.nextMorning010 == null ? 'не заполнено (0–10)' : `${state.nextMorning010}/10`}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <input
                   type="range"
                   data-ss="pain-morning"
@@ -286,6 +295,15 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
                 <Highlight color={numColor(state.nextMorning010)}>
                   {state.nextMorning010 == null ? '—' : state.nextMorning010}
                 </Highlight>
+                <button
+                  type="button"
+                  data-ss="pain-morning-reset"
+                  onClick={() => patch({ nextMorning010: null })}
+                  style={{ ...BTN_SMALL, minHeight: 44 }}
+                  aria-label="Сбросить замер боли на следующее утро"
+                >
+                  Сбросить замер
+                </button>
               </div>
             </Field>
             <div style={chipRow}>

@@ -106,12 +106,28 @@ function log(over: Record<string, any> = {}): SSessionSetLog {
 }
 
 describe('log progress: движок', () => {
-  it('null-план → null; пустой журнал → hasLogs=false и честный note', () => {
+  it('null-план → null; пустой журнал → hasLogs=false, плановый лифт с нулевым фактом, честный note', () => {
     expect(buildLogProgress(null, [])).toBeNull();
     const r = buildLogProgress(makePlan(), [])!;
     expect(r).not.toBeNull();
     expect(r.hasLogs).toBe(false);
-    expect(r.lifts).toEqual([]);
+    // Волна 16 (P2-4): плановое упражнение без единого лога не исчезает из lifts —
+    // строка с нулевым фактом и adherence 0 (byWeek пуст: динамика только по логам).
+    expect(r.lifts).toHaveLength(1);
+    expect(r.lifts[0]).toMatchObject({
+      exerciseId: 'snatch',
+      exerciseName: 'Рывок',
+      attempts: 0,
+      made: 0,
+      makePct: null,
+      bestE1rmKg: 0,
+      bestWeightKg: 0,
+      plannedSets: 5,
+      plannedTonnageKg: 1060,
+      doneTonnageKg: 0,
+      adherencePct: 0,
+      byWeek: [],
+    });
     expect(r.lifts.every((l) => l.byWeek.length === 0)).toBe(true);
     expect(r.sessions).toEqual([]);
     expect(r.totalPrs).toBe(0);

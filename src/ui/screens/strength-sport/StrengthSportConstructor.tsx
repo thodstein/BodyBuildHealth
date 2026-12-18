@@ -84,6 +84,16 @@ import {
   loadStrengthSportPlans,
   syncStrengthSportToCloud,
 } from '../../../engines/strength-sport/strength-sport-storage';
+import {
+  loadGymProfiles,
+  saveGymProfiles,
+  upsertGymProfile,
+  deleteGymProfile,
+  gymProfilesForDisplay,
+  gymProfileMatchesEquipment,
+  equipmentForGymProfile,
+  type SSGymProfile,
+} from '../../../engines/strength-sport/strength-sport-gym-profiles.engine';
 import { applyMesocycleProgression } from '../../../engines/strength-sport/strength-sport-mesocycle';
 import {
   validateWeightCutProtocolSS,
@@ -1205,6 +1215,17 @@ export const StrengthSportConstructor: React.FC = () => {
   const [demoAckId, setDemoAckId] = React.useState<string | null>(() => readDemoAckKey());
   // Волна 5 (BB-паритет): inline-подтверждение «Начать заново» (без window.confirm).
   const [resetAsk, setResetAsk] = React.useState(false);
+  // Волна 16: профили зала/поездки — именованные наборы оборудования (применение/сохранение/удаление).
+  const [gymProfiles, setGymProfiles] = React.useState<SSGymProfile[]>(() => {
+    try {
+      return loadGymProfiles();
+    } catch {
+      return [];
+    }
+  });
+  const [gymProfileName, setGymProfileName] = React.useState('');
+  const [gymDeleteConfirmId, setGymDeleteConfirmId] = React.useState<string | null>(null);
+  const gymProfileList = React.useMemo(() => gymProfilesForDisplay(gymProfiles), [gymProfiles]);
   // Черновик мастера: один эффект пишет шаг + параметры в отдельный ключ
   // `he_ss_wizard_draft_v1` (he_ss_wizard_state_v1 остаётся у хука). Объявлен
   // ПОСЛЕ restore-эффекта: на монтировании restore успевает прочитать исходный
@@ -3448,6 +3469,65 @@ export const StrengthSportConstructor: React.FC = () => {
     }
     clearMsgLater(2400);
   };
+  /** Волна 16: применить профиль зала (набор оборудования) к текущему инвентарю. */
+  const applyGymProfile = (profile: SSGymProfile) => {
+    const nextEquipment = equipmentForGymProfile(profile);
+    if (!nextEquipment.length) {
+      setMsg('⚠ Профиль без доступных снарядов — не применён');
+      clearMsgLater(2600);
+      return;
+    }
+    setEquipment(nextEquipment);
+    setGymDeleteConfirmId(null);
+    setMsg(`✦ Профиль зала применён: ${profile.name}`);
+    clearMsgLater(2200);
+  };
+  /** Сохранить текущий набор оборудования как пользовательский профиль (честно о квоте). */
+  const saveCurrentGymProfile = () => {
+    let stored: SSGymProfile[] = [];
+    try {
+      stored = loadGymProfiles();
+    } catch {
+      stored = [];
+    }
+    const res = upsertGymProfile(stored, { name: gymProfileName, equipment });
+    const saved = res.profile;
+    if (!res.ok || !saved) {
+      setMsg(`⚠ ${res.error || 'Профиль не сохранён'}`);
+      clearMsgLater(3000);
+      return;
+    }
+    if (!saveGymProfiles(res.profiles)) {
+      setMsg('⚠ Профиль не сохранён (квота/хранилище недоступно)');
+      clearMsgLater(3200);
+      return;
+    }
+    setGymProfiles(res.profiles);
+    setGymProfileName('');
+    setGymDeleteConfirmId(null);
+    setMsg(`✦ Профиль сохранён: ${saved.name}`);
+    clearMsgLater(2200);
+  };
+  /** Удалить пользовательский профиль после inline-подтверждения (без window.confirm). */
+  const confirmDeleteGymProfile = (id: string) => {
+    const res = deleteGymProfile(gymProfiles, id);
+    if (!res.ok) {
+      setGymDeleteConfirmId(null);
+      setMsg(`⚠ ${res.error || 'Профиль не удалён'}`);
+      clearMsgLater(3000);
+      return;
+    }
+    if (!saveGymProfiles(res.profiles)) {
+      setGymDeleteConfirmId(null);
+      setMsg('⚠ Профиль не удалён (квота/хранилище недоступно)');
+      clearMsgLater(3200);
+      return;
+    }
+    setGymProfiles(res.profiles);
+    setGymDeleteConfirmId(null);
+    setMsg('✦ Профиль зала удалён');
+    clearMsgLater(2200);
+  };
   const athleteSummary = `${sex === 'male' ? 'М' : 'Ж'} · ${bodyweight}кг · ${age} лет${acwr ? ` · ACWR ${acwr.ratio}` : ''}`;
   const methodologySummary = `${methodology === 'compound_first' ? 'База первой' : methodology === 'pre_exhaust' ? 'Предутомление' : 'Постутомление'} · ${dupMode === 'off' ? 'DUP выкл' : dupMode === 'heavy_light' ? 'Тяж/лёг' : 'Волна'} · ${intensityTech === 'none' ? 'чисто' : 'кластер'} · ${cycleId && cycleMode !== 'adapt' ? 'цикл faithful: волна выкл' : waveMode === 'byLift' ? 'волна по лифтам' : volumeWavePct > 0 ? `волна ±${volumeWavePct}%` : 'объём ровный'}`;
   const renderDemoBanner = () =>
@@ -4894,7 +4974,7 @@ export const StrengthSportConstructor: React.FC = () => {
               return (
                 <div data-ss="diary-load">
                   <InfoBanner tone={diaryHigh ? 'warn' : 'info'}>
-                    Дневник: нагрузка 7д ≈ <Highlight color={diaryColor}>{diaryLoad}</Highlight>{' '}
+                    Дневник: нагрузка 7д ≈ <Highlight color={diaryColor}>{diaryLoad}</Highlight> кг тоннажа{' '}
                     {diaryHigh
                       ? '— высоко относительно обычного, лёгкую неделю?'
                       : acwr
@@ -5991,6 +6071,98 @@ export const StrengthSportConstructor: React.FC = () => {
                 </ChipToggle>
               ))}
             </div>
+            <div data-ss="gym-profiles" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+              <GroupHeading icon="🏷️" text="Профили зала" desc="Пресеты и свои наборы — клик применяет инвентарь" />
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                {gymProfileList.map((gp) => {
+                  const active = gymProfileMatchesEquipment(gp, equipment);
+                  return (
+                    <div
+                      key={gp.id}
+                      data-ss="gym-profile-item"
+                      data-profile-id={gp.id}
+                      data-builtin={gp.builtin ? 'true' : 'false'}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}
+                    >
+                      <button
+                        type="button"
+                        data-ss="gym-profile-apply"
+                        aria-pressed={active}
+                        title={gp.equipment.map((eq) => (EQUIP_RU as any)[eq] || eq).join(', ')}
+                        onClick={() => applyGymProfile(gp)}
+                        style={{
+                          ...BTN_SMALL,
+                          minHeight: 44,
+                          ...(active
+                            ? { border: '0.5px solid rgba(0,230,138,0.55)', background: 'rgba(0,230,138,0.14)' }
+                            : {}),
+                        }}
+                      >
+                        {gp.builtin ? '★ ' : ''}
+                        {gp.name}
+                      </button>
+                      {!gp.builtin &&
+                        (gymDeleteConfirmId === gp.id ? (
+                          <>
+                            <span style={{ fontSize: 11, color: '#fff' }}>Удалить?</span>
+                            <button
+                              type="button"
+                              data-ss="gym-profile-delete-confirm"
+                              onClick={() => confirmDeleteGymProfile(gp.id)}
+                              style={{
+                                ...BTN_SMALL,
+                                minHeight: 44,
+                                background: 'rgba(255,59,48,0.18)',
+                                color: '#ff6b60',
+                              }}
+                            >
+                              Да
+                            </button>
+                            <button
+                              type="button"
+                              data-ss="gym-profile-delete-cancel"
+                              onClick={() => setGymDeleteConfirmId(null)}
+                              style={{ ...BTN_SMALL, minHeight: 44 }}
+                            >
+                              Отмена
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            data-ss="gym-profile-delete"
+                            aria-label={`Удалить профиль: ${gp.name}`}
+                            onClick={() => setGymDeleteConfirmId(gp.id)}
+                            style={{ ...BTN_SMALL, minHeight: 44 }}
+                          >
+                            Удалить
+                          </button>
+                        ))}
+                    </div>
+                  );
+                })}
+              </div>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <input
+                  type="text"
+                  data-ss="gym-profile-name"
+                  aria-label="Название профиля зала"
+                  placeholder="напр.: Мой зал"
+                  maxLength={40}
+                  value={gymProfileName}
+                  onChange={(e) => setGymProfileName(e.target.value)}
+                  style={{ ...INPUT, flex: 1, minWidth: 160 }}
+                />
+                <button
+                  type="button"
+                  data-ss="gym-profile-save"
+                  onClick={saveCurrentGymProfile}
+                  style={{ ...BTN_SMALL, minHeight: 44 }}
+                >
+                  💾 Сохранить профиль
+                </button>
+              </div>
+            </div>
             <Divider />
             <GroupHeading icon="🩹" text="Травмы — щадящий режим" desc="Снижает вес ×0.6 и RIR+1, прячет осевые" />
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -6790,25 +6962,40 @@ export const StrengthSportConstructor: React.FC = () => {
                 return false;
               }
               setPlan(refreshed);
-              // Волна 15: калибровка ПМ в PlanView меняет plan.workMax — синкаем ПМ мастера
-              // (и userWorkMaxKeys из снапшота), иначе повторная сборка/экспорт идут со старыми ПМ.
-              // Обычные правки плана workMax не меняют → ветка не срабатывает (без затирания).
+              // Волна 15: калибровка ПМ в PlanView меняет plan.workMax — синкаем ПМ мастера.
+              // Волна 16 (P2-1): только ДЕЛЬТА относительно предыдущего плана (plan.workMax),
+              // а не сравнение с мастером. Обычные правки/undo/сдвиг дат workMax плана не
+              // меняют → мастер не трогаем (не затираем несохранённые ПМ пользователя и не
+              // переписываем мастер прогрессированным ПМ после кросс-мезо: progHash остаётся
+              // согласован, следующая сборка не даёт двойную прогрессию).
+              // Синкаем только ключи, изменившиеся между plan.workMax и refreshed.workMax
+              // (калибровка ПМ / пересборка / replan).
               try {
+                const prevWm =
+                  plan && (plan as any).workMax && typeof (plan as any).workMax === 'object'
+                    ? safeWorkMaxPatch((plan as any).workMax)
+                    : null;
                 const nextWm = safeWorkMaxPatch((refreshed as any).workMax);
-                if (Object.keys(nextWm).length) {
-                  const curWm: Record<string, any> =
-                    workMax && typeof workMax === 'object' ? (workMax as Record<string, any>) : {};
-                  const differs = Object.keys(nextWm).some((k) => {
-                    const cur = Number(curWm[k]);
-                    return !Number.isFinite(cur) || cur !== nextWm[k];
+                if (prevWm) {
+                  const changedKeys = Object.keys(nextWm).filter((k) => {
+                    const before = prevWm[k];
+                    return before === undefined || before !== nextWm[k];
                   });
-                  if (differs) {
-                    const merged = { ...curWm, ...nextWm };
+                  if (changedKeys.length) {
+                    const curWm: Record<string, any> =
+                      workMax && typeof workMax === 'object' ? (workMax as Record<string, any>) : {};
+                    const merged: Record<string, any> = { ...curWm };
+                    for (const k of changedKeys) merged[k] = nextWm[k];
                     setWorkMax(merged as any);
                     const snapKeys = (refreshed as any)?.inputSnapshot?.userWorkMaxKeys;
-                    if (Array.isArray(snapKeys)) {
-                      setUserWorkMaxKeys(userWorkMaxKeysOf(merged, snapKeys));
-                    }
+                    setUserWorkMaxKeys((prevKeys) => {
+                      const prev = Array.isArray(prevKeys) ? prevKeys : [];
+                      // Волна 16 (P3, ревью): объединяем provenance мастера, снапшота и
+                      // изменённых ключей, а не заменяем список снапшотом — иначе
+                      // несохранённые ПМ мастера (вне inputSnapshot.userWorkMaxKeys) теряли метку.
+                      const union = [...prev, ...(Array.isArray(snapKeys) ? snapKeys : []), ...changedKeys];
+                      return userWorkMaxKeysOf(merged, union);
+                    });
                   }
                 }
               } catch {}

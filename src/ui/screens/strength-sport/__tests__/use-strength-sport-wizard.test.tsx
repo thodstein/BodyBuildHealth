@@ -268,4 +268,45 @@ describe('useStrengthSportWizard', () => {
     expect(h2.result.current.cycleId).toBe('ss-ta-general-8');
     expect(h2.result.current.cycleMode).toBe('adapt');
   });
+
+  it('HRV: валидный he_hrv_log → отчёт; очистка/мало значений/битый JSON сбрасывают stale hrv', () => {
+    const samples = Array.from({ length: 10 }, (_, i) => ({
+      date: `2026-11-${String(i + 1).padStart(2, '0')}`,
+      hrvMs: 50 + i,
+    }));
+    localStorage.setItem('he_hrv_log', JSON.stringify(samples));
+    const { result } = renderHook(() => useStrengthSportWizard());
+    expect(result.current.hrv).not.toBeNull();
+    expect(result.current.hrv.last).toBe(59);
+    expect(['optimal', 'caution', 'dangerous']).toContain(result.current.hrv.zone);
+
+    // Ключ удалён → смена плана пересчитывает и сбрасывает stale hrv.
+    localStorage.removeItem('he_hrv_log');
+    act(() => {
+      result.current.setPlan({ id: 'p-w16-hrv-1', mode: 'weightlifting' } as any);
+    });
+    expect(result.current.hrv).toBeNull();
+
+    // Меньше 7 значений → тоже null.
+    localStorage.setItem('he_hrv_log', JSON.stringify(samples.slice(0, 3)));
+    act(() => {
+      result.current.setPlan({ id: 'p-w16-hrv-2', mode: 'weightlifting' } as any);
+    });
+    expect(result.current.hrv).toBeNull();
+
+    // Битый JSON → null, не падаем и не держим старый отчёт.
+    localStorage.setItem('he_hrv_log', '{"broken":');
+    act(() => {
+      result.current.setPlan({ id: 'p-w16-hrv-3', mode: 'weightlifting' } as any);
+    });
+    expect(result.current.hrv).toBeNull();
+
+    // Снова валидные значения подхватываются (поведение не сломано).
+    localStorage.setItem('he_hrv_log', JSON.stringify(samples));
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'he_hrv_log' }));
+    });
+    expect(result.current.hrv).not.toBeNull();
+    expect(result.current.hrv.last).toBe(59);
+  });
 });

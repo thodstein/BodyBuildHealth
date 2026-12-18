@@ -114,6 +114,8 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
 
   // Волна 15 (P1): снимок validation устаревает после любой правки сетов/весов/ПМ —
   // пересчитываем живую проверку по текущему плану (без чтения plan.validation).
+  // Волна 16 (P2-2): buildWarnings (предупреждения сборки/финализации) не трогаем —
+  // live-проверка пишет только validation, гейт мезоцикла читает buildWarnings.
   plan.validation = checkStrengthSportPlanLive(plan);
 
   return plan;

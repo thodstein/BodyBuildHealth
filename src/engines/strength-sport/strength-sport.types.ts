@@ -361,6 +361,12 @@ export interface StrengthSportPlan {
   workMax: StrengthSportWorkMax;
   outsideMetrics?: import('../outside-load.engine').OutsideLoadMetrics | null;
   validation?: { ok: boolean; warnings: string[]; errors: string[] };
+  /**
+   * Волна 16: снимок предупреждений сборки/финализации (ratio/volume/taper/оборудование и т.п.).
+   * `plan.validation` после `refreshStrengthSportDerived` — живая структурная проверка; этот список
+   * не перезаписывается derived и используется гейтом прогрессии мезоцикла.
+   */
+  buildWarnings?: string[];
   rationale: string[];
   /**
    * Семьи/лифты, для которых ПМ не задан и вес взят из placeholder-фолбэка (60/80/100/120).

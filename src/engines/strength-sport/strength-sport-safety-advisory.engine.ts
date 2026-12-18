@@ -78,7 +78,7 @@ export function assessPainSS(input: PainCheckInputSS): PainVerdictSS {
   const nightPain = s.nightPain === true;
   const sharp = s.sharp === true;
   const weeksRising = s.weeksRising === true;
-  const tested = d != null || m != null || nightPain || sharp;
+  const tested = d != null || m != null || nightPain || sharp || weeksRising;
   const base = { disclaimer: PAIN_DISCLAIMER_SS, source: SILBERNAGEL_PAIN_SOURCE };
 
   if (!tested) {
@@ -132,10 +132,22 @@ export function assessPainSS(input: PainCheckInputSS): PainVerdictSS {
       ...base,
     };
   }
+  // Зелёный остаётся level='green' (UI/гейты), но при незамеренном утре нельзя делать
+  // вид, что утро спокойное: прогрессия только с оговоркой «решай осторожно».
+  if (m == null) {
+    return {
+      tested: true,
+      level: 'green',
+      text: `${loc}: зелёный (${d}/10 днём, —/10 утром) — утро не замерено, прогрессию решай осторожно`,
+      advice:
+        'Утро не замерено — замерь боль на следующее утро; при спокойном утре возможна прогрессия, при ≥5 утром — стоп-повышение',
+      ...base,
+    };
+  }
   return {
     tested: true,
     level: 'green',
-    text: `${loc}: зелёный (${d}/10 днём, ${m ?? '—'}/10 утром) — нагрузку можно`,
+    text: `${loc}: зелёный (${d}/10 днём, ${m}/10 утром) — нагрузку можно`,
     advice: 'Прогрессия +1 подход или +2.5% при спокойном утре; боль >5 днём или ≥5 утром — стоп-повышение',
     ...base,
   };

@@ -27,6 +27,7 @@ export interface StrengthTechniqueCardProps {
 interface PlanExerciseItem {
   id: string;
   name: string;
+  restSeconds?: number;
 }
 
 const MAX_PLAN_EXERCISES = 24;
@@ -51,6 +52,36 @@ const LABEL_STYLE: React.CSSProperties = {
   letterSpacing: 0.5,
   color: '#fff',
 };
+const JOINT_KEYS = ['knee', 'hip', 'spine', 'shoulder', 'elbow', 'ankle'] as const;
+type JointKey = (typeof JOINT_KEYS)[number];
+const JOINT_LABELS: Record<string, string> = {
+  knee: 'колено',
+  hip: 'бедро',
+  spine: 'спина',
+  shoulder: 'плечо',
+  elbow: 'локоть',
+  ankle: 'голеностоп',
+  wrist: 'запястье',
+};
+const CATEGORY_RU: Record<string, string> = {
+  powerlifting: 'пауэрлифтинг',
+  bodybuilding: 'бодибилдинг',
+  weightlifting: 'тяжёлая атлетика',
+  strongman: 'силовой экстрим',
+  accessory: 'вспомогательное',
+  rehab: 'реабилитация',
+  cardio: 'кардио',
+  conditioning: 'кондиционирование',
+};
+const RISK_RU: Record<string, string> = { low: 'низкий', medium: 'средний', high: 'высокий' };
+const MUSCLE_GROUP_RU: Record<string, string> = {
+  chest: 'грудь',
+  back: 'спина',
+  legs: 'ноги',
+  shoulders: 'плечи',
+  arms: 'руки',
+  core: 'кор',
+};
 
 function collectPlanExercises(plan?: StrengthSportPlan | null): PlanExerciseItem[] {
   const out: PlanExerciseItem[] = [];
@@ -62,7 +93,15 @@ function collectPlanExercises(plan?: StrengthSportPlan | null): PlanExerciseItem
         if (!id || seen.has(id)) continue;
         seen.add(id);
         const fallbackName = getExerciseInstructions(id)?.name || id;
-        out.push({ id, name: String(ex?.name ?? '').trim() || fallbackName });
+        const rest =
+          typeof ex?.restSeconds === 'number' && Number.isFinite(ex.restSeconds) && ex.restSeconds > 0
+            ? ex.restSeconds
+            : undefined;
+        out.push({
+          id,
+          name: String(ex?.name ?? '').trim() || fallbackName,
+          ...(rest !== undefined ? { restSeconds: rest } : {}),
+        });
       }
     }
   }
@@ -84,7 +123,10 @@ function resolveFixedInstruction(exerciseId?: string, exerciseName?: string): SS
 }
 
 function resolvePlanInstruction(item: PlanExerciseItem): SSExerciseInstruction | null {
-  const instr = getExerciseInstructions(item.id);
+  const instr = getExerciseInstructions(
+    item.id,
+    item.restSeconds !== undefined ? { restSeconds: item.restSeconds } : undefined,
+  );
   if (!instr) return null;
   if (instr.source === 'generic' && item.name && item.name !== item.id) {
     return { ...instr, name: item.name };
@@ -135,6 +177,68 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
         (row) => row.value.length > 0,
       )
     : [];
+  const biomech = instr?.biomech || null;
+  const targetMuscle = instr?.targetMuscle || null;
+  const restSeconds =
+    typeof instr?.restSeconds === 'number' && Number.isFinite(instr.restSeconds) && instr.restSeconds > 0
+      ? instr.restSeconds
+      : null;
+  const jointStressValue = (key: JointKey): number | undefined => {
+    const value = biomech?.jointStress?.[key];
+    return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
+  };
+  const jointStressPairs = biomech
+    ? JOINT_KEYS.map((key) => ({ key, value: jointStressValue(key) })).filter(
+        (pair): pair is { key: JointKey; value: number } => pair.value !== undefined,
+      )
+    : [];
+  const romPairs = biomech?.romRequirements
+    ? Object.entries(biomech.romRequirements).filter(
+        (entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1]),
+      )
+    : [];
+  const biomechRows: Array<{ label: string; value: string }> = [];
+  if (biomech) {
+    if (biomech.category) {
+      biomechRows.push({ label: 'Категория', value: CATEGORY_RU[biomech.category] || biomech.category });
+    }
+    if (typeof biomech.difficulty === 'number' && Number.isFinite(biomech.difficulty)) {
+      biomechRows.push({ label: 'Сложность', value: `${biomech.difficulty}/5` });
+    }
+    if (typeof biomech.cnsDemand === 'number' && Number.isFinite(biomech.cnsDemand)) {
+      biomechRows.push({ label: 'CNS', value: `${biomech.cnsDemand}/5` });
+    }
+    if (biomech.riskProfile) {
+      biomechRows.push({ label: 'Риск', value: RISK_RU[biomech.riskProfile] || biomech.riskProfile });
+    }
+    if (jointStressPairs.length > 0) {
+      biomechRows.push({
+        label: 'Нагрузка на суставы',
+        value: jointStressPairs.map((pair) => `${JOINT_LABELS[pair.key]} ${pair.value}/10`).join(' · '),
+      });
+    }
+    if (biomech.primaryMuscles && biomech.primaryMuscles.length > 0) {
+      biomechRows.push({ label: 'Первичные мышцы', value: biomech.primaryMuscles.join(', ') });
+    }
+    if (biomech.secondaryMuscles && biomech.secondaryMuscles.length > 0) {
+      biomechRows.push({ label: 'Вторичные мышцы', value: biomech.secondaryMuscles.join(', ') });
+    }
+    if (biomech.stabilizers && biomech.stabilizers.length > 0) {
+      biomechRows.push({ label: 'Стабилизаторы', value: biomech.stabilizers.join(', ') });
+    }
+    if (romPairs.length > 0) {
+      biomechRows.push({
+        label: 'ROM',
+        value: romPairs.map(([key, value]) => `${JOINT_LABELS[key] || key}: ${value}°`).join(' · '),
+      });
+    }
+  }
+  const biomechCues = (biomech?.techniqueCues || []).slice(0, 4);
+  const substitutionLabels = (biomech?.substitutions || []).map((sub) =>
+    isKnownInstructionId(sub) ? getExerciseInstructions(sub)?.name || sub : sub,
+  );
+  const targetCues = (targetMuscle?.techniqueCues || []).slice(0, 3);
+  const targetMistakes = (targetMuscle?.commonMistakes || []).slice(0, 2);
 
   React.useEffect(() => {
     setCopyStatus(null);
@@ -285,6 +389,82 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
                     <div style={{ fontSize: 13, color: '#fff', lineHeight: 1.45 }}>{row.value}</div>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {restSeconds !== null && (
+              <div data-ss="technique-rest" style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                Отдых: {restSeconds} с
+              </div>
+            )}
+
+            {biomech && (
+              <div data-ss="technique-biomech" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={LABEL_STYLE}>Биомеханика (справочник)</div>
+                {biomechRows.map((row) => (
+                  <div key={row.label} style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                    <span style={{ color: TEXT_3 }}>{row.label}: </span>
+                    {row.value}
+                  </div>
+                ))}
+                {biomechCues.length > 0 && (
+                  <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                    <span style={{ color: TEXT_3 }}>Cue справочника: </span>
+                    {biomechCues.join(' → ')}
+                  </div>
+                )}
+                {substitutionLabels.length > 0 && (
+                  <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                    <span style={{ color: TEXT_3 }}>Замены: </span>
+                    {substitutionLabels.join(', ')}
+                  </div>
+                )}
+                <div data-ss="technique-biomech-note" style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.45 }}>
+                  справочник приложения, ориентир
+                </div>
+              </div>
+            )}
+
+            {targetMuscle && (
+              <div data-ss="technique-target-muscle" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={LABEL_STYLE}>Целевая мышца (справочник)</div>
+                {(targetMuscle.nameRu || targetMuscle.group) && (
+                  <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.45 }}>
+                    {targetMuscle.nameRu || targetMuscle.group}
+                    {targetMuscle.group ? (
+                      <span style={{ fontWeight: 400, color: TEXT_3 }}>
+                        {' · '}
+                        {MUSCLE_GROUP_RU[targetMuscle.group] || targetMuscle.group}
+                      </span>
+                    ) : null}
+                  </div>
+                )}
+                {targetMuscle.mmc && (
+                  <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                    <span style={{ color: TEXT_3 }}>MMC: </span>
+                    {targetMuscle.mmc}
+                  </div>
+                )}
+                {targetCues.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <div style={{ fontSize: 11, color: TEXT_3 }}>Cue справочника</div>
+                    {targetCues.map((cue, i) => (
+                      <div key={i} style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                        → {cue}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {targetMistakes.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <div style={{ fontSize: 11, color: TEXT_3 }}>Ошибки справочника</div>
+                    {targetMistakes.map((mistake, i) => (
+                      <div key={i} style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                        ⚠ {mistake}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 

@@ -267,3 +267,98 @@ describe('карточка техники: поиск среди 99 упражн
     }
   });
 });
+
+describe('карточка техники: справочные блоки биомеханики и целевой мышцы (2026-12)', () => {
+  it('exerciseId="deadlift": видны technique-biomech и technique-target-muscle с ожидаемым текстом', () => {
+    const { container } = render(<StrengthTechniqueCard exerciseId="deadlift" />);
+    openCard();
+
+    const biomechEl = container.querySelector('[data-ss="technique-biomech"]') as HTMLElement;
+    expect(biomechEl).toBeTruthy();
+    const bText = biomechEl.textContent || '';
+    expect(bText).toContain('Биомеханика (справочник)');
+    expect(bText).toContain('пауэрлифтинг');
+    expect(bText).toContain('Сложность: 4/5');
+    expect(bText).toContain('CNS: 5/5');
+    expect(bText).toContain('высокий');
+    expect(bText).toContain('колено 4/10');
+    expect(bText).toContain('бедро 8/10');
+    expect(bText).toContain('спина 8/10');
+    expect(bText).not.toContain('плечо 0/10');
+    expect(bText).toContain('Бицепс бедра');
+    expect(bText).toContain('Трапеции');
+    expect(bText).toContain('Кор, Ромбовидные');
+    expect(bText).toContain('бедро: 90°');
+    expect(bText).toContain('Грудь вверх');
+    expect(bText).toContain('trap_bar_deadlift');
+    expect(bText).toContain('справочник приложения, ориентир');
+
+    const targetEl = container.querySelector('[data-ss="technique-target-muscle"]') as HTMLElement;
+    expect(targetEl).toBeTruthy();
+    const deadliftTarget = getExerciseInstructions('deadlift')!.targetMuscle!;
+    const tText = targetEl.textContent || '';
+    expect(tText).toContain('Целевая мышца (справочник)');
+    expect(tText).toContain(deadliftTarget.nameRu!);
+    expect(tText).toContain(deadliftTarget.mmc!);
+    expect(tText).toContain(deadliftTarget.techniqueCues![0]);
+    expect(tText).toContain(deadliftTarget.techniqueCues![2]);
+    expect(tText).not.toContain(deadliftTarget.techniqueCues![3]);
+    expect(tText).toContain(deadliftTarget.commonMistakes![0]);
+    expect(tText).toContain(deadliftTarget.commonMistakes![1]);
+    expect(tText).not.toContain(deadliftTarget.commonMistakes![2]);
+    expect(container.querySelector('[data-ss="technique-rest"]')).toBeNull();
+  });
+
+  it('back_squat: биомеханика есть (known-id замен резолвится в имя), блока targetMuscle нет', () => {
+    const { container } = render(<StrengthTechniqueCard exerciseId="back_squat" />);
+    openCard();
+    const biomechEl = container.querySelector('[data-ss="technique-biomech"]') as HTMLElement;
+    expect(biomechEl).toBeTruthy();
+    const text = biomechEl.textContent || '';
+    expect(text).toContain('колено 7/10');
+    expect(text).toContain('бедро 6/10');
+    expect(text).toContain('голеностоп 5/10');
+    expect(text).toContain('Квадрицепсы');
+    expect(text).toContain('Разгибатели спины, Кор');
+    expect(text).toContain('колено: 90°');
+    expect(text).toContain(getExerciseInstructions('front_squat')!.name);
+    expect(text).toContain('safety_bar_squat');
+    expect(container.querySelector('[data-ss="technique-target-muscle"]')).toBeNull();
+    expect(container.textContent || '').not.toContain('Целевая мышца (справочник)');
+  });
+
+  it('id без записей в справочниках (snatch): блоки не рендерятся, пустых заголовков нет', () => {
+    const { container } = render(<StrengthTechniqueCard exerciseId="snatch" />);
+    openCard();
+    expect(container.querySelector('[data-ss="technique-biomech"]')).toBeNull();
+    expect(container.querySelector('[data-ss="technique-target-muscle"]')).toBeNull();
+    const text = container.textContent || '';
+    expect(text).not.toContain('Биомеханика (справочник)');
+    expect(text).not.toContain('Целевая мышца (справочник)');
+    expect(text).not.toContain('справочник приложения, ориентир');
+  });
+
+  it('restSeconds из упражнения плана → строка «Отдых: N с»; у выбранного из поиска строки нет', () => {
+    const plan = makePlan();
+    const exercises = (plan.weeksData || []).flatMap((wk) => wk.sessions || []).flatMap((sess) => sess.exercises || []);
+    const first = exercises[0];
+    expect(first?.id).toBeTruthy();
+    expect(first?.restSeconds).toBeGreaterThan(0);
+
+    const { container } = render(<StrengthTechniqueCard plan={plan} />);
+    openCard();
+    const restEl = container.querySelector('[data-ss="technique-rest"]') as HTMLElement;
+    expect(restEl).toBeTruthy();
+    expect(restEl.textContent).toBe(`Отдых: ${first.restSeconds} с`);
+
+    typeQuery(container, 'йок');
+    const yokeBtn = container.querySelector(
+      '[data-ss="technique-result"][data-ss-ex-id="yoke_walk"]',
+    ) as HTMLButtonElement;
+    expect(yokeBtn).toBeTruthy();
+    fireEvent.click(yokeBtn);
+    expect(container.querySelector('[data-ss="technique-rest"]')).toBeNull();
+    expect(container.querySelector('[data-ss="technique-biomech"]')).toBeNull();
+    expect(container.querySelector('[data-ss="technique-target-muscle"]')).toBeNull();
+  });
+});

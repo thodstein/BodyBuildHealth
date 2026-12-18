@@ -562,7 +562,58 @@ Prettier по 32 изменённым файлам (без legacy `src/core/exer
 `npm run type-check` — exit 0; `npm run verify:apk-design` — OK; `node scripts/check-apk-workflow.mjs` — OK;
 `node e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors; Prettier по 71 изменённому файлу зоны —
 clean; `git diff --check` — 0; каталог-чувствительные BB/ARM/core — passed. Волна 14 закоммичена — `7205e5043`;
-волна 15 — изменения в рабочем дереве (коммит не выполнялся; пуш не выполнялся).
+волна 15 закоммичена — `4a5845a74` (80 файлов, +13694/−1470); волна 16 — изменения в рабочем дереве
+(коммит не выполнялся; пуш не выполнялся).
+
+---
+
+## 4k. Волна 16 — батч-правки плана, глубина техники, профили зала, аудит-фиксы (2026-12-19)
+
+1. **Аудит:** свежий read-only `explore` по коду после волны 15 + интернет-обзор рынка 2026 (DuckDuckGo:
+   Boostcamp Program Builder, Hevy Trainer, FitNet Biomechanics DB — только ориентир по фичам, без новых медчисел);
+   ревью `reviewer`.
+2. **Батч-правки плана (WS-W1):** новый чистый immutable `strength-sport-plan-edit.engine.ts`:
+   `applyExerciseToWeeks(plan, loc, 'all' | 'later')` (копия упражнения/workSets/warmupSets в то же упражнение
+   других недель, fallback сессии по дню, пропуск отсутствующих с warning, totals + derived, no-op warning) и
+   `removeExerciseFromPlan` (отказ на единственном упражнении сессии, warning «больше не встречается», derived);
+   `StrengthSportPlanView.tsx` — `ex-actions`: кнопки `apply-weeks` («⇅ В недели») и `remove-exercise`
+   («🗑 Удалить») с inline-подтверждением, undo/commit, честные сообщения, сброс состояния при смене `plan.id`.
+3. **Глубина техники (WS-W2):** `strength-sport-exercise-instructions.engine.ts` — опциональные `biomech`
+   (категория/сложность/CNS/риск/суставы/мышцы/стабилизаторы/ROM/cues/замены из существующей
+   `EXERCISE_BIOMECHANICS_DB` через `EXERCISE_ID_MAP`; **31/99** id) и `targetMuscle` (из `TARGET_MUSCLE_DB`
+   через `getTargetMuscleForExercise`; **22/99**), `getExerciseInstructions(id, { restSeconds, tempo })` без
+   мутации кэша; `StrengthTechniqueCard.tsx` — блоки `technique-biomech`, `technique-target-muscle`,
+   `technique-rest` («Отдых: N с»), пустые не рендерятся; справочные данные без новых чисел.
+4. **Профили зала/поездки (WS-W3):** новый `strength-sport-gym-profiles.engine.ts` (`SS_GYM_PROFILES_KEY`,
+   `SS_EQUIPMENT_VALUES`, builtin «Полный зал»/«Только штанга»/«В поездке / минимум», детерминированные id,
+   `upsertGymProfile`/`deleteGymProfile`/`loadGymProfiles`/`saveGymProfiles` с честной квотой/битым JSON,
+   `gymProfilesForDisplay`/`gymProfileMatchesEquipment`/`equipmentForGymProfile`); `StrengthSportConstructor` —
+   блок `data-ss="gym-profiles"` (чипы 44px/`aria-pressed`, сохранение текущего набора, inline-подтверждение
+   удаления); `'he_ss_gym_profiles_v1'` добавлен в `SS_CLOUD_SYNC_KEYS`.
+5. **Аудит-фиксы (WS-W4/W5):** `buildWarnings?: string[]` в `StrengthSportPlan` (снимок сборки/финализации,
+   не перезаписывается `refreshStrengthSportDerived`; гейт `strength-sport-mesocycle.ts` считает
+   `buildWarnings ?? validation.warnings` — live-валидация больше не меняет смысл порога >4); дельта-синк
+   `workMax`/`userWorkMaxKeys` мастера в `onUpdatePlan` (только изменившиеся между prev/next планом ключи —
+   несохранённые ПМ не затираются, калибровка синкается, нет двойной кросс-мезо прогрессии); closed-loop —
+   русские `label`/`blockerLabels` («низкий make: Рывок», «зона ≥90%: низкий make», «чек-ин: низкая готовность»,
+   «объём 7д упал»), опция `safety` (stop/caution блокируют повышение), PlanView читает `SS_PAIN_LOG_KEY`
+   (красная боль/hard red flags → stop, жёлтая → caution), `pmAppliedNote` сбрасывается при внешней смене плана;
+   `log-progress` добавляет плановые упражнения с нулём факта в `lifts` (`attempts/made: 0`, `adherencePct: 0`)
+   + общий `plannedSetsForExerciseSS` (фолбэк `sets` для legacy) в `plan-history`; `assessPainSS` при незаполненном
+   утре остаётся green, но явно пишет «утро не замерено, прогрессию решай осторожно», в карточке — кнопки
+   «Сбросить замер» (44px, возврат к `null`, формат `SS_PAIN_LOG_KEY` не менялся); `StrengthMeetDay.setAllowanceMode`
+   клампит elapsed при смене 2:00↔1:00 (нет ложного «Время вышло»); `useStrengthSportWizard` пересчитывает/
+   сбрасывает `diaryLoad`/`acwr` по событиям дневника и пустому дневнику (`null`), подпись «кг тоннажа».
+6. **Тесты/CI/e2e:** 9 новых `ss-wave16-*.test.ts(x)`; CI-шаг 70→**74** файла; обновлены осознанно
+   `ss-wave15-planview-runner`, `ta-log-progress-2026-12`, `ss-wave15-calibration-closed-loop`; движковых
+   модулей 174, engine-тестов 179, UI-файлов 34, UI-тестов 84.
+
+**Проверки (финальный снапшот волны 16):** `npm run test:ta` — **263 файла / 3267 тестов passed**, exit 0;
+`npm run type-check` — exit 0 (в зоне strength-sport 0 ошибок; во время работы чужие незакоммиченные
+`src/engines/arm/arm-annual.ts`/`arm-report.engine.ts` временно давали exit 2, к финалу исправлены другой сессией); `npm run verify:apk-design` — OK;
+`node scripts/check-apk-workflow.mjs` — OK; `node e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors;
+Prettier по 33 изменённым/новым файлам зоны — clean; `git diff --check` по зоне — 0. Волна 15 закоммичена —
+`4a5845a74` (80 файлов); волна 16 — изменения в рабочем дереве (коммит не выполнялся; пуш не выполнялся).
 
 ---
 
@@ -580,6 +631,10 @@ clean; `git diff --check` — 0; каталог-чувствительные BB/
 - Статус 2026-12-19 (волна 15): паритетные движки безопасности/калибровки/closed-loop/adherence, живая валидация,
   дневник v2/ACWR, раннер/MeetDay/PlanView-фиксы — `docs/TA-PLANNER-WAVE15-2026-12.md`; остаточные ограничения —
   там же §3 (advisory-калибровка без автопересчёта недель, структурная валидация, BB source-guard падения).
+- Статус 2026-12-19 (волна 16): батч-правки плана (`applyExerciseToWeeks`/`removeExerciseFromPlan`), глубина техники
+  (biomech 31/99, targetMuscle 22/99), профили зала/поездки (`he_ss_gym_profiles_v1`), аудит-фиксы (buildWarnings,
+  дельта-синк ПМ, closed-loop labels+safety, adherence нулевых лифтов, сброс боли/ACWR/MeetDay allowance) —
+  `docs/TA-PLANNER-WAVE16-2026-12.md`; остаточные ограничения — там же §3.
 
 ---
 
@@ -592,6 +647,10 @@ clean; `git diff --check` — 0; каталог-чувствительные BB/
 - Код/доки: `src/engines/strength-sport/**`, `src/ui/screens/strength-sport/**`, `src/engines/bb/**`,
   `src/ui/screens/TrainingScreen_parts/BbAutoConstructor.tsx`, `bb-step-*.tsx`, `src/core/apk-share.ts`,
   `scripts/check-apk-markers.mjs`, `.github/workflows/ci.yml`, `docs/TA-PLANNER-*.md`, `docs/AGENTS-MEMORY.md`.
+- Контент волны 16: `docs/TA-PLANNER-WAVE16-2026-12.md`; движки — `strength-sport-plan-edit.engine.ts`,
+  `strength-sport-gym-profiles.engine.ts`; техника — `biomech`/`targetMuscle` из `EXERCISE_BIOMECHANICS_DB`/
+  `TARGET_MUSCLE_DB`; аудит-фиксы — `buildWarnings`, `blockerLabels`/`safety`, `plannedSetsForExerciseSS`;
+  интернет-ориентир: Boostcamp Program Builder, Hevy Trainer, FitNet Biomechanics DB (2026, маркетинг).
 - Контент волны 15: `docs/TA-PLANNER-WAVE15-2026-12.md`; движки — `strength-sport-safety-advisory.engine.ts`,
   `strength-sport-plan-validate.engine.ts`, `strength-sport-pm-calibration.engine.ts`,
   `strength-sport-closed-loop.engine.ts`; UI — `StrengthPainAdvisoryCard.tsx`, `pm-calibration`/`closed-loop`/

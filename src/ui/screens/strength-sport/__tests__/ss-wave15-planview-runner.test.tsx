@@ -480,7 +480,8 @@ describe('Волна 15: калибровка ПМ и замкнутый цик�
     expect(textOf(item)).toContain('чек-ин');
     const scale = textOf(block.querySelector('[data-ss="closed-loop-scale"]'));
     expect(scale).toContain('Повышение нагрузки отложить');
-    expect(scale).toContain('checkin_deload');
+    expect(scale).toContain('чек-ин: низкая готовность');
+    expect(scale).not.toContain('checkin_deload');
     expect(textOf(block)).not.toContain('Можно повышать');
   });
 
@@ -559,7 +560,8 @@ describe('Волна 15: калибровка ПМ и замкнутый цик�
     expect(block.querySelector('[role="status"]')).toBeNull();
     const scale = textOf(block.querySelector('[data-ss="closed-loop-scale"]'));
     expect(scale).toContain('Повышение нагрузки отложить');
-    expect(scale).toContain('backoff_snatch');
+    expect(scale).toContain('низкий make: Рывок');
+    expect(scale).not.toContain('backoff_snatch');
     expect(textOf(block.querySelector('[data-ss="closed-loop-note"]'))).toContain(advice.note);
   });
 });

@@ -45,6 +45,10 @@ import {
   replaceExerciseInPlan,
   type ExerciseAlternative,
 } from '../../../engines/strength-sport/strength-sport-exercise-replace.engine';
+import {
+  applyExerciseToWeeks,
+  removeExerciseFromPlan,
+} from '../../../engines/strength-sport/strength-sport-plan-edit.engine';
 import { validateStrengthSportPlan } from '../../../engines/strength-sport/strength-sport-builder.engine';
 import { replanRemainder } from '../../../engines/strength-sport/strength-sport-replan.engine';
 import { activeSeasonBlockForDate } from '../../../engines/strength-sport/strength-sport-season-planner.engine';
@@ -70,6 +74,13 @@ import {
   applyWorkMaxSuggestions,
 } from '../../../engines/strength-sport/strength-sport-pm-calibration.engine';
 import { buildClosedLoopAdvice } from '../../../engines/strength-sport/strength-sport-closed-loop.engine';
+import {
+  SS_PAIN_LOG_KEY,
+  assessPainSS,
+  assessRedFlagsSS,
+  type PainCheckInputSS,
+  type RedFlagsSS,
+} from '../../../engines/strength-sport/strength-sport-safety-advisory.engine';
 import {
   loadSessionLog,
   type SSessionSetLog,
@@ -150,6 +161,64 @@ function planWeeksSignature(p: StrengthSportPlan): string {
 const SS_DEMO_ACK_STORAGE_KEY = 'he_ss_demo_ack_v1';
 /** Волна 15 (ревью): честная строка после явного применения калибровки ПМ. */
 const PM_CALIBRATION_APPLIED_TEXT = 'ПМ применены к текущему плану и синхронизируются с мастером.';
+
+/**
+ * Волна 16 (P2-3): сохранённая отметка боли/красные флаги (SS_PAIN_LOG_KEY) →
+ * safety для closed-loop. Поддерживает формат PainLogState (плоский объект) и
+ * { input, flags }; битый/пустой JSON → null (отметки нет — safety не передаём).
+ */
+function savedPainSafetySS(): { level: 'ok' | 'caution' | 'stop'; reason: string } | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(SS_PAIN_LOG_KEY);
+    if (!raw) return null;
+    const o = JSON.parse(raw);
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+    const inputSrc: any = o.input && typeof o.input === 'object' && !Array.isArray(o.input) ? o.input : o;
+    const f: any = o.flags && typeof o.flags === 'object' && !Array.isArray(o.flags) ? o.flags : {};
+    const painInput: PainCheckInputSS = {
+      location: inputSrc.location,
+      during010: inputSrc.during010 ?? null,
+      nextMorning010: inputSrc.nextMorning010 ?? null,
+      nightPain: inputSrc.nightPain === true,
+      sharp: inputSrc.sharp === true,
+      weeksRising: inputSrc.weeksRising === true,
+    };
+    const flags: RedFlagsSS = {
+      acutePain: f.acutePain === true,
+      swelling: f.swelling === true,
+      numbness: f.numbness === true,
+      jointClickPain: f.jointClickPain === true,
+    };
+    const pain = assessPainSS(painInput);
+    const flagsRes = assessRedFlagsSS(flags);
+    if (flagsRes.blocked || pain.level === 'red') {
+      const reason = [flagsRes.blocked ? flagsRes.text : '', pain.level === 'red' ? pain.text : '']
+        .filter(Boolean)
+        .join(' · ');
+      return { level: 'stop', reason };
+    }
+    if (pain.level === 'yellow') return { level: 'caution', reason: pain.text };
+    const morningRaw = painInput.nextMorning010;
+    const morningUnmeasured =
+      morningRaw == null ||
+      (typeof morningRaw === 'number'
+        ? !Number.isFinite(morningRaw)
+        : String(morningRaw).trim() === '' || !Number.isFinite(Number(morningRaw)));
+    // Зелёная боль без замера утра — прогрессию не разрешаем «вслепую» (правило Silbernagel).
+    if (pain.level === 'green' && morningUnmeasured) {
+      return { level: 'caution', reason: `утро не замерено — ${pain.text}` };
+    }
+    // Мягкий красный флаг (например, щелчки с болью) не даёт stop, но повышение откладываем.
+    if (flagsRes.active) {
+      const itemsText = flagsRes.items.join(', ');
+      return { level: 'caution', reason: `красный флаг: ${itemsText} — повышение отложить` };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 const compareRowStyle: React.CSSProperties = {
   display: 'grid',
@@ -571,6 +640,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   } | null>(null);
   /** Волна 15 (ревью): подтверждение после «Применить выбранные ПМ» (честная синхронизация с мастером). */
   const [pmAppliedNote, setPmAppliedNote] = React.useState<string | null>(null);
+  /** Волна 16 (P2-1/P2-3): своё применение калибровки не должно гаситься эффектом [plan]
+   *  как «внешняя правка»; храним workMax-сигнатуру ожидаемого плана. */
+  const calibrationPendingWmRef = React.useRef<string | null>(null);
   const pendingBeforeRef = React.useRef<StrengthSportPlan | null>(null);
   const lastPlanRef = React.useRef<StrengthSportPlan>(plan);
   const lastPlanIdRef = React.useRef<string>(plan.id);
@@ -592,6 +664,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       setHistoryState(reset);
       setHistoryMsg('');
       clearReplanInfo();
+      calibrationPendingWmRef.current = null;
       setPmAppliedNote(null);
       return;
     }
@@ -605,13 +678,24 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     if (lastPlanRef.current !== plan) {
       const appliedSig = replanAppliedSigRef.current;
       const matchesReplan = appliedSig !== null && planWeeksSignature(plan) === appliedSig;
+      const planChangedJson = JSON.stringify(lastPlanRef.current) !== JSON.stringify(plan);
       if (matchesReplan) {
         // Это результат нашего же commitWholePlan(res.plan): статус «Остаток пересобран» остаётся.
         replanAppliedSigRef.current = null;
-      } else if (JSON.stringify(lastPlanRef.current) !== JSON.stringify(plan)) {
+      } else if (planChangedJson) {
         // План изменился вне пересборки (внешняя правка/загрузка) — старый статус устарел.
         replanAppliedSigRef.current = null;
         setReplanInfo(null);
+      }
+      if (planChangedJson) {
+        // Волна 16 (P2-3): внешняя правка плана (не наше применение калибровки) сбрасывает
+        // устаревшую строку «ПМ применены…».
+        const expectedWm = calibrationPendingWmRef.current;
+        calibrationPendingWmRef.current = null;
+        const curWm = JSON.stringify(plan.workMax || {});
+        if (expectedWm === null || expectedWm !== curWm) {
+          setPmAppliedNote(null);
+        }
       }
     }
     lastPlanRef.current = plan;
@@ -821,6 +905,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     () =>
       buildClosedLoopAdvice(plan || ({} as StrengthSportPlan), sessionLogs, {
         checkinScore: plan?.inputSnapshot?.checkinScore ?? null,
+        // Волна 16 (P2-3): сохранённая отметка боли/красные флаги → stop/caution.
+        safety: savedPainSafetySS(),
       }),
     [plan, sessionLogs],
   );
@@ -890,6 +976,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   const [meetOpen, setMeetOpen] = React.useState(false);
   /** P1-8: ключ `${week}:${day}:${exerciseId}` упражнения, для которого открыт выбор замены. */
   const [replaceFor, setReplaceFor] = React.useState<string | null>(null);
+  /** Волна 16: ключ упражнения, для которого открыто inline-подтверждение удаления. */
+  const [removeFor, setRemoveFor] = React.useState<string | null>(null);
   const [demoAckForId, setDemoAckForId] = React.useState<string | null>(() => {
     try {
       return localStorage.getItem(SS_DEMO_ACK_STORAGE_KEY) === plan.id ? plan.id : null;
@@ -915,6 +1003,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     setCollapsedDays(new Set());
     setCollapsedEx(new Set());
     setReplaceFor(null);
+    setRemoveFor(null);
     setPmDeselected(new Set());
     try {
       setDemoAckForId(localStorage.getItem(SS_DEMO_ACK_STORAGE_KEY) === plan.id ? plan.id : null);
@@ -941,6 +1030,50 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     } else {
       doMsg(res.error || 'Замена не удалась', 2400);
     }
+  };
+  /** Волна 16: применить упражнение из этой недели/дня ко всем другим неделям плана. */
+  const applyExerciseToAllWeeks = (week: number, day: number, ex: { id: string; name: string }) => {
+    const res = applyExerciseToWeeks(plan, { week, day, exerciseId: ex.id }, 'all');
+    if (!res.ok || !res.plan) {
+      doMsg('⚠ ' + (res.error || 'Не удалось применить упражнение к неделям'), 2400);
+      return;
+    }
+    if (res.changedWeeks.length === 0) {
+      doMsg(
+        'ℹ ' + (res.warnings[0] || 'Изменений нет: упражнение уже применено или не найдено в других неделях'),
+        2400,
+      );
+      return;
+    }
+    rememberBeforeEdit();
+    clearReplanInfo();
+    const saved = commitWholePlan(res.plan);
+    if (!saved) {
+      pendingBeforeRef.current = null;
+      doMsg('⚠ Применение не сохранено (квота)', 2400);
+      return;
+    }
+    const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
+    doMsg(`✅ Схема применена в ${res.changedWeeks.length} нед.${warnings}`, 2400);
+  };
+  /** Волна 16: удалить упражнение из сессии после inline-подтверждения. */
+  const confirmRemoveExercise = (week: number, day: number, ex: { id: string; name: string }) => {
+    const res = removeExerciseFromPlan(plan, { week, day, exerciseId: ex.id });
+    if (!res.ok || !res.plan) {
+      doMsg('⚠ ' + (res.error || 'Не удалось удалить упражнение'), 2400);
+      return;
+    }
+    rememberBeforeEdit();
+    clearReplanInfo();
+    const saved = commitWholePlan(res.plan);
+    if (!saved) {
+      pendingBeforeRef.current = null;
+      doMsg('⚠ Удаление не сохранено (квота)', 2400);
+      return;
+    }
+    setRemoveFor(null);
+    const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
+    doMsg(`🗑 Удалено: ${ex.name}${warnings}`, 2400);
   };
   /** Волна 14: пересборка остатка плана по журналу — прожитые недели не меняются. */
   const hasPlanLogs = sessionLogs.some((l) => l && l.planId === plan.id);
@@ -980,8 +1113,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     rememberBeforeEdit();
     clearReplanInfo();
     const next = applyWorkMaxSuggestions(plan, selectedPmSuggestions);
+    calibrationPendingWmRef.current = JSON.stringify(next.workMax || {});
     const saved = commitWholePlan(next);
     if (!saved) {
+      calibrationPendingWmRef.current = null;
       pendingBeforeRef.current = null;
       doMsg('⚠ Калибровка ПМ не сохранена (квота)', 2600);
       return;
@@ -1308,7 +1443,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             >
               {closedLoop.canScaleUp
                 ? 'Можно повышать нагрузку по плану'
-                : `Повышение нагрузки отложить: ${closedLoop.blockers.join(', ')}`}
+                : `Повышение нагрузки отложить: ${
+                    closedLoop.blockerLabels && closedLoop.blockerLabels.length
+                      ? closedLoop.blockerLabels.join('; ')
+                      : closedLoop.blockers.join(', ')
+                  }`}
             </div>
           ) : (
             <div data-ss="closed-loop-no-data" style={{ fontSize: 11.5, lineHeight: 1.45, color: TEXT_2 }}>
@@ -2354,6 +2493,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                             const exOpen = !collapsedEx.has(exKey);
                             const replaceKey = `${wk.week}:${sess.day}:${ex.id}`;
                             const replaceOpen = replaceFor === replaceKey;
+                            const removeOpen = removeFor === replaceKey;
                             const why = exerciseWhy(ex.id);
                             const dist = (ex.workSets[0] as any)?.distanceM;
                             const cap = (ex.workSets[0] as any)?.timeCapS;
@@ -2662,11 +2802,54 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           ↓
                                         </button>
                                       </div>
+                                    </div>
+                                    <div
+                                      data-ss="ex-actions"
+                                      style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}
+                                    >
                                       <button
                                         type="button"
-                                        onClick={() =>
-                                          setReplaceFor((prev) => (prev === replaceKey ? null : replaceKey))
-                                        }
+                                        data-ss="apply-weeks"
+                                        aria-label="Применить упражнение ко всем неделям"
+                                        onClick={() => applyExerciseToAllWeeks(wk.week, sess.day, ex)}
+                                        style={{
+                                          ...BTN_SMALL,
+                                          minHeight: 44,
+                                          padding: '8px 10px',
+                                          fontSize: 11,
+                                          background: 'rgba(255,255,255,0.06)',
+                                          color: '#fff',
+                                        }}
+                                      >
+                                        ⇅ В недели
+                                      </button>
+                                      <button
+                                        type="button"
+                                        data-ss="remove-exercise"
+                                        aria-label="Удалить упражнение"
+                                        aria-expanded={removeOpen}
+                                        onClick={() => {
+                                          setReplaceFor(null);
+                                          setRemoveFor((prev) => (prev === replaceKey ? null : replaceKey));
+                                        }}
+                                        style={{
+                                          ...BTN_SMALL,
+                                          minHeight: 44,
+                                          padding: '8px 10px',
+                                          fontSize: 11,
+                                          background: 'rgba(255,59,48,0.10)',
+                                          border: '0.5px solid rgba(255,59,48,0.26)',
+                                          color: '#fff',
+                                        }}
+                                      >
+                                        🗑 Удалить
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setRemoveFor(null);
+                                          setReplaceFor((prev) => (prev === replaceKey ? null : replaceKey));
+                                        }}
                                         aria-label={`Заменить: ${ex.name}`}
                                         aria-expanded={replaceOpen}
                                         style={{
@@ -2681,6 +2864,58 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         ⇄ Заменить
                                       </button>
                                     </div>
+                                    {removeOpen && (
+                                      <div
+                                        data-ss="remove-exercise-confirm"
+                                        style={{
+                                          marginTop: 8,
+                                          display: 'flex',
+                                          gap: 6,
+                                          flexWrap: 'wrap',
+                                          alignItems: 'center',
+                                          background: 'rgba(255,59,48,0.08)',
+                                          border: '0.5px solid rgba(255,59,48,0.25)',
+                                          borderRadius: 8,
+                                          padding: '8px 10px',
+                                          fontSize: 11.5,
+                                          color: '#fff',
+                                          lineHeight: 1.45,
+                                        }}
+                                      >
+                                        <span style={{ flex: '1 1 100%' }}>Удалить «{ex.name}» из сессии дня?</span>
+                                        <button
+                                          type="button"
+                                          data-ss="remove-exercise-ok"
+                                          onClick={() => confirmRemoveExercise(wk.week, sess.day, ex)}
+                                          style={{
+                                            ...BTN_SMALL,
+                                            minHeight: 44,
+                                            padding: '8px 12px',
+                                            fontSize: 12,
+                                            background: 'rgba(255,59,48,0.22)',
+                                            border: '0.5px solid rgba(255,59,48,0.4)',
+                                            color: '#fff',
+                                          }}
+                                        >
+                                          Удалить
+                                        </button>
+                                        <button
+                                          type="button"
+                                          data-ss="remove-exercise-cancel"
+                                          onClick={() => setRemoveFor(null)}
+                                          style={{
+                                            ...BTN_SMALL,
+                                            minHeight: 44,
+                                            padding: '8px 12px',
+                                            fontSize: 12,
+                                            background: 'rgba(255,255,255,0.06)',
+                                            color: '#fff',
+                                          }}
+                                        >
+                                          Отмена
+                                        </button>
+                                      </div>
+                                    )}
                                     {replaceOpen && (
                                       <div
                                         data-replace-for={replaceKey}

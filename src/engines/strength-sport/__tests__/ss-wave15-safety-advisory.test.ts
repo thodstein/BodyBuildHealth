@@ -136,6 +136,21 @@ describe('assessPainSS — правило Silbernagel', () => {
     expect(v.advice).toMatch(/3–7/);
   });
 
+  it('жёлтый: только weeksRising без цифр → tested=true, yellow (не not_tested)', () => {
+    const v = assessPainSS({ weeksRising: true });
+    expect(v.tested).toBe(true);
+    expect(v.level).toBe('yellow');
+    expect(v.text).toMatch(/растёт/);
+    expect(v.advice).toMatch(/3–7/);
+  });
+
+  it('жёлтый: weeksRising при зелёных цифрах (≤5 днём, утро <5) всё равно yellow', () => {
+    const v = assessPainSS({ during010: 0, nextMorning010: 0, weeksRising: true });
+    expect(v.tested).toBe(true);
+    expect(v.level).toBe('yellow');
+    expect(v.text).toMatch(/растёт/);
+  });
+
   it('жёлтый: «во время» не замерено — правило неполное', () => {
     const v = assessPainSS({ location: 'lower_back', nextMorning010: 2 });
     expect(v.tested).toBe(true);

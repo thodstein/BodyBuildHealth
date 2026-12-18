@@ -32,10 +32,20 @@ const MESO_PCT: Record<string, number> = {
 const IMPLEMENT_WEIGHT_KEYS = new Set(['tire', 'sled']);
 export function applyMesocycleProgression(prev: StrengthSportPlan, nextInput: any): any {
   if (!prev) return nextInput;
-  const warnings = prev.validation?.warnings?.length || 0;
+  // Волна 16 (P2-2): гейт считает снимок предупреждений сборки/финализации (buildWarnings),
+  // а не plan.validation: refreshStrengthSportDerived перезаписывает validation живой
+  // структурной проверкой, и build/finalize warnings (ratio/volume/taper/оборудование)
+  // там исчезают. Старые планы без поля — fallback на validation.warnings как раньше.
+  // Только массивы: строка/число/объект в buildWarnings не должны считаться длиной.
+  const bw = Array.isArray(prev.buildWarnings)
+    ? prev.buildWarnings
+    : Array.isArray(prev.validation?.warnings)
+      ? prev.validation.warnings
+      : [];
+  const buildWarnCount = bw.length;
   const hasDangerous = (prev as any).inputSnapshot?.acwr?.zone === 'dangerous';
   const hasTaperFail = prev.rationale?.some((r: string) => r.includes('перебор') || r.includes('> MRV'));
-  if (warnings > 4 || hasDangerous || hasTaperFail) {
+  if (buildWarnCount > 4 || hasDangerous || hasTaperFail) {
     return {
       ...nextInput,
       workMax: { ...(nextInput.workMax || {}) },

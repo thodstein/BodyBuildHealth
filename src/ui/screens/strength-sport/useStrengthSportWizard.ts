@@ -591,6 +591,8 @@ export function useStrengthSportWizard() {
   const [plan, setPlan] = useState<StrengthSportPlan | null>(null);
   const [annual, setAnnual] = useState(() => loadAnnualSS());
   const [diaryLoad, setDiaryLoad] = useState<number | null>(null);
+  // Счётчик обновлений дневника/HRV (события тренировки/storage) — триггер пересчёта ACWR/diaryLoad.
+  const [diaryRevision, setDiaryRevision] = useState(0);
   const [expandedWeek, setExpandedWeek] = useState<number | null>(0);
   const [msg, setMsg] = useState('');
   // Один активный таймер тоста (как doMsg в PlanView): новый msg сбрасывает старый,
@@ -759,7 +761,36 @@ export function useStrengthSportWizard() {
     }
   }, [mode, level, days, weeks, equipment, goal, acwr, cycleConsent, weakPoints, contest, age]);
 
+  // Дневник/HRV лежат в localStorage вне React: пересчитываем ACWR/diaryLoad при
+  // завершении тренировки и изменениях из другой вкладки. Эффект зависит от plan и
+  // счётчика событий (не от собственных setState) — без бесконечных циклов.
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const bump = () => setDiaryRevision((v) => v + 1);
+    const onStorage = (e: StorageEvent) => {
+      if (
+        !e.key ||
+        e.key === 'he_workout_log_v2' ||
+        e.key === 'he_srpe_sessions' ||
+        e.key === 'he_training_log' ||
+        e.key === 'he_hrv_log'
+      ) {
+        bump();
+      }
+    };
+    window.addEventListener('he-workout-finished', bump);
+    window.addEventListener('he-workout-log-updated', bump);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('he-workout-finished', bump);
+      window.removeEventListener('he-workout-log-updated', bump);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    let nextDiaryLoad: number | null = null;
+    let nextAcwr: { ratio: number; zone: string } | null = null;
     try {
       // Единый читатель дневника: живой `he_workout_log_v2` (через loadHubDiaryFlatEntries)
       // с фолбэком на sRPE; легаси `he_training_log` — только если единый источник пуст.
@@ -787,35 +818,47 @@ export function useStrengthSportWizard() {
           // считаются по календарным дням (как в strength-sport-trends.engine).
           const win = ssDiaryCalendarWindow(daily, 28);
           if (win) {
-            setDiaryLoad(win.weekLoad);
+            nextDiaryLoad = win.weekLoad;
             try {
               // Как в trends: <7 дней с нагрузкой в окне — данных для ACWR недостаточно.
               if (win.activeDays >= 7) {
                 const ew = acwrEwmaSS(win.dailyLoads);
-                if (ew) setAcwr({ ratio: ew.ratio, zone: ew.zone });
-              } else {
-                setAcwr(null);
+                nextAcwr = ew ? { ratio: ew.ratio, zone: ew.zone } : null;
               }
-            } catch {}
+            } catch {
+              nextAcwr = null;
+            }
           }
         }
       }
-      // HRV EWMA
-      try {
-        const hrvRaw = localStorage.getItem('he_hrv_log');
-        if (hrvRaw) {
-          const hArr = JSON.parse(hrvRaw);
-          const vals = Array.isArray(hArr)
-            ? (hArr.map((s: any) => s.hrvMs ?? s.hrv ?? s.value).filter((v: any) => Number.isFinite(v)) as number[])
-            : [];
-          if (vals.length >= 7) {
-            const rep = hrvReport(vals);
-            if (rep) setHrv(rep);
-          }
+    } catch {
+      nextDiaryLoad = null;
+      nextAcwr = null;
+    }
+    // Пустой/очищенный дневник честно сбрасывает старые значения (не stale).
+    setDiaryLoad(nextDiaryLoad);
+    setAcwr(nextAcwr);
+    // HRV EWMA
+    try {
+      const hrvRaw = localStorage.getItem('he_hrv_log');
+      if (hrvRaw) {
+        const hArr = JSON.parse(hrvRaw);
+        const vals = Array.isArray(hArr)
+          ? (hArr.map((s: any) => s.hrvMs ?? s.hrv ?? s.value).filter((v: any) => Number.isFinite(v)) as number[])
+          : [];
+        if (vals.length >= 7) {
+          const rep = hrvReport(vals);
+          setHrv(rep ?? null);
+        } else {
+          setHrv(null);
         }
-      } catch {}
-    } catch {}
-  }, [plan]);
+      } else {
+        setHrv(null);
+      }
+    } catch {
+      setHrv(null);
+    }
+  }, [plan, diaryRevision]);
 
   return {
     step,

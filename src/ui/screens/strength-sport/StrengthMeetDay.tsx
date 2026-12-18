@@ -295,13 +295,23 @@ export const StrengthMeetDay: React.FC<StrengthMeetDayProps> = ({ plan, onClose 
 
   const setAllowanceMode = (followingSelf: boolean) => {
     if ((state.followingSelf === true) === followingSelf) return;
+    const allowance = followingSelf ? IWF_TIME_ALLOWANCE_FOLLOWING_SELF_SEC : IWF_TIME_ALLOWANCE_SEC;
+    const elapsed = Math.max(0, timerElapsedSec);
     if (timerRunning) {
-      const allowance = followingSelf ? IWF_TIME_ALLOWANCE_FOLLOWING_SELF_SEC : IWF_TIME_ALLOWANCE_SEC;
-      const base = Math.min(Math.max(0, timerElapsedSec), allowance);
+      // Смена лимита на ходу: если накопленное время уже превысило новый лимит
+      // (90 с при 2:00 → 1:00), это не «Время вышло» — таймер стартует новый лимит с 0.
+      const base = elapsed >= allowance ? 0 : elapsed;
       timerEndsAtRef.current = Date.now() + Math.max(0, allowance - base) * 1000;
+      // Смена 1:00↔2:00 сбрасывает декларацию ≤30 с: её нужно подтвердить заново.
+      setSession({ ...state, followingSelf, declaredWithin30s: false, timerElapsedSec: base });
+      return;
     }
+    // Пауза/сброс: накопленное время могло превысить новый лимит (90 с → 1:00) —
+    // это не «Время вышло», а таймер под новый лимит начинается с 0.
+    const nextElapsed = elapsed >= allowance ? 0 : elapsed;
+    timerEndsAtRef.current = null;
     // Смена 1:00↔2:00 сбрасывает декларацию ≤30 с: её нужно подтвердить заново.
-    setSession({ ...state, followingSelf, declaredWithin30s: false });
+    setSession({ ...state, followingSelf, declaredWithin30s: false, timerElapsedSec: nextElapsed });
   };
 
   const setDeclaredWithin30s = (declared: boolean) => {
