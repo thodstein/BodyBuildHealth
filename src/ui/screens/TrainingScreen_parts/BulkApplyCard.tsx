@@ -4,12 +4,13 @@
  * Расширен для PRO: bulk прогрессия (double/linear/wave/rpe), DUP внутри недели,
  * специализация/tradeoff, taper/peak. Использует engines manual-progression/autoreg/periodization-pro.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { newId, type UserProgram, type UserWeek } from '../../../engines/user-program/user-program.types';
 import { INTENSITY_TECHNIQUES, type IntensityTechnique } from '../../../engines/bb/bb-autocoach.engine';
 import { tempoFor } from '../../../engines/bb/bb-tempo-rest';
 import { ACCENT, CARD, DIM, BTN_GHOST } from './training-ui';
 import { EditorPopupSelect } from './EditorPopup';
+import { NumericDraftInput } from './NumericDraftInput';
 import { bulkProgressWeeks } from '../../../engines/manual-constructor/manual-progression.engine';
 import type { LoadStrategy } from '../../../engines/bb/bb-autocoach.engine';
 import {
@@ -38,14 +39,28 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
   const [specTargets, setSpecTargets] = useState('');
   const [taperWeeks, setTaperWeeks] = useState(2);
 
+  // totalWeeks и синхронизация диапазона — безусловные хуки ДО early-return:
+  // программа могла сократиться (5→3 недель), state 4..5 больше не должен
+  // уходить в движки/тосты. Итог всегда 1 ≤ rangeStart ≤ rangeEnd ≤ totalWeeks.
+  const totalWeeks = Math.max(1, program.bb?.weeks?.length ?? 1);
+  useEffect(() => {
+    const nextEnd = Math.max(1, Math.min(rangeEnd, totalWeeks));
+    const nextStart = Math.max(1, Math.min(rangeStart, nextEnd));
+    if (nextEnd !== rangeEnd) setRangeEnd(nextEnd);
+    if (nextStart !== rangeStart) setRangeStart(nextStart);
+  }, [totalWeeks, rangeStart, rangeEnd]);
+
   if (!program.bb || program.bb.weeks.length === 0) return null;
 
-  const totalWeeks = program.bb.weeks.length;
+  // Эффективный диапазон для рендера и применения: даже в переходном рендере
+  // до эффекта синхронизации недели не выходят за [1, totalWeeks] и start ≤ end.
+  const effEnd = Math.max(1, Math.min(rangeEnd, totalWeeks));
+  const effStart = Math.max(1, Math.min(rangeStart, effEnd));
   const curIntensity = (program.bb.progression?.intensityTechniques ?? ['none'])[0];
 
   const shouldApplyToWeek = (wi: number) => {
     if (weekRange === 'all') return true;
-    return wi >= rangeStart - 1 && wi <= rangeEnd - 1;
+    return wi >= effStart - 1 && wi <= effEnd - 1;
   };
 
   const applyTechnique = (key: IntensityTechnique | 'none') => {
@@ -86,7 +101,7 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
       },
     };
     onChange(next);
-    const scope = weekRange === 'all' ? 'всем неделям' : `неделям ${rangeStart}-${rangeEnd}`;
+    const scope = weekRange === 'all' ? 'всем неделям' : `неделям ${effStart}-${effEnd}`;
     showToast(
       '🔧 Применено к ' +
         scope +
@@ -122,13 +137,13 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
       },
     };
     onChange(next);
-    const scope = weekRange === 'all' ? 'всем неделям' : `неделям ${rangeStart}-${rangeEnd}`;
+    const scope = weekRange === 'all' ? 'всем неделям' : `неделям ${effStart}-${effEnd}`;
     showToast('🏋 Характер ' + char + ' → ' + scope + ': отдых ' + restByChar[char] + 'с, темп по фазе');
   };
 
   const applyProgression = () => {
-    const from = weekRange === 'all' ? 1 : rangeStart;
-    const to = weekRange === 'all' ? totalWeeks : rangeEnd;
+    const from = weekRange === 'all' ? 1 : effStart;
+    const to = weekRange === 'all' ? totalWeeks : effEnd;
     const res = bulkProgressWeeks(program, from, to, { strategy: progStrategy, totalWeeks, skipDeload: true });
     onChange(res.program);
     showToast(
@@ -137,8 +152,8 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
   };
 
   const applyDup = () => {
-    const from = weekRange === 'all' ? 1 : rangeStart;
-    const to = weekRange === 'all' ? totalWeeks : rangeEnd;
+    const from = weekRange === 'all' ? 1 : effStart;
+    const to = weekRange === 'all' ? totalWeeks : effEnd;
     const next = applyDUPToProgram(program, dupPreset, from, to);
     onChange(next);
     showToast(`🔄 DUP ${DUP_PRESETS[dupPreset].label} → нед ${from}-${to}`);
@@ -154,8 +169,8 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
       showToast('⚠ Укажите 1-2 мышцы (напр. chest, delt_mid)');
       return;
     }
-    const from = weekRange === 'all' ? 1 : rangeStart;
-    const to = weekRange === 'all' ? totalWeeks : rangeEnd;
+    const from = weekRange === 'all' ? 1 : effStart;
+    const to = weekRange === 'all' ? totalWeeks : effEnd;
     const next = applySpecializationToProgram(program, { targets }, from, to, program.meta.level);
     onChange(next);
     showToast(`🎯 Специализация ${targets.join(',')} → нед ${from}-${to}`);
@@ -169,8 +184,8 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
 
   const applyInherit = () => {
     const from = 1;
-    const toStart = weekRange === 'all' ? 2 : rangeStart;
-    const toEnd = weekRange === 'all' ? totalWeeks : rangeEnd;
+    const toStart = weekRange === 'all' ? 2 : effStart;
+    const toEnd = weekRange === 'all' ? totalWeeks : effEnd;
     const baseWeek = program.bb!.weeks.find((w) => w.week === from);
     if (!baseWeek) {
       showToast('⚠ Нет недели 1 для наследования');
@@ -273,8 +288,16 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
         </button>
         {weekRange === 'range' && (
           <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-            <input
-              type="number"
+            <NumericDraftInput
+              ariaLabel="Начало диапазона недель"
+              value={effStart}
+              min={1}
+              max={effEnd}
+              integer
+              live
+              onCommit={(v) => {
+                if (v !== undefined) setRangeStart(Math.max(1, Math.min(v, effEnd)));
+              }}
               style={{
                 width: 40,
                 padding: '3px 4px',
@@ -286,14 +309,18 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
                 color: '#fff',
                 minHeight: 30,
               }}
-              min={1}
-              max={totalWeeks}
-              value={rangeStart}
-              onChange={(e) => setRangeStart(Math.max(1, Math.min(parseInt(e.target.value) || 1, rangeEnd)))}
             />
             <span style={{ fontSize: 10, color: DIM }}>—</span>
-            <input
-              type="number"
+            <NumericDraftInput
+              ariaLabel="Конец диапазона недель"
+              value={effEnd}
+              min={effStart}
+              max={totalWeeks}
+              integer
+              live
+              onCommit={(v) => {
+                if (v !== undefined) setRangeEnd(Math.max(effStart, Math.min(v, totalWeeks)));
+              }}
               style={{
                 width: 40,
                 padding: '3px 4px',
@@ -305,12 +332,6 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
                 color: '#fff',
                 minHeight: 30,
               }}
-              min={1}
-              max={totalWeeks}
-              value={rangeEnd}
-              onChange={(e) =>
-                setRangeEnd(Math.max(rangeStart, Math.min(parseInt(e.target.value) || totalWeeks, totalWeeks)))
-              }
             />
             <span style={{ fontSize: 10, color: DIM }}>из {totalWeeks}</span>
           </div>
@@ -494,12 +515,16 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
           📉 Taper/Pick
         </div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          <input
-            type="number"
+          <NumericDraftInput
+            ariaLabel="Taper недель"
+            value={taperWeeks}
             min={1}
             max={3}
-            value={taperWeeks}
-            onChange={(e) => setTaperWeeks(Math.max(1, Math.min(3, parseInt(e.target.value) || 2)))}
+            integer
+            live
+            onCommit={(v) => {
+              if (v !== undefined) setTaperWeeks(v);
+            }}
             style={{
               width: 50,
               fontSize: 11,

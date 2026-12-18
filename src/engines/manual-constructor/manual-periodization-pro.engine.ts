@@ -7,6 +7,26 @@
 
 import type { UserProgram, UserWeek, UserBlock, Phase } from '../user-program/user-program.types';
 import { getVolumeLandmarks } from '../volume-landmarks.engine';
+import { shoulderHeadForBlock } from './manual-volume.engine';
+
+/**
+ * Эффективная мышца блока для специализации: shoulders-блок с распознанной головкой
+ * дельты считается как delt_front/delt_mid/delt_rear, остальные — по сырому muscle.
+ */
+function effectiveMuscleForBlock(block: UserBlock): string {
+  const raw = (block.muscle || '').trim().toLowerCase();
+  if (raw === 'shoulders') {
+    const head = shoulderHeadForBlock(block.exerciseName);
+    if (head) return head;
+  }
+  return raw;
+}
+
+/** Блок относится к мышце, если совпадает сырой muscle (в т.ч. shoulders) или эффективная головка. */
+function blockMatchesMuscle(block: UserBlock, muscle: string): boolean {
+  const raw = (block.muscle || '').trim().toLowerCase();
+  return raw === muscle || effectiveMuscleForBlock(block) === muscle;
+}
 
 // ── DUP ───────────────────────────────────────────────────────────────
 export type DupPreset = 'heavy_light' | 'strength_hypertrophy' | 'full_dup' | 'none';
@@ -141,9 +161,7 @@ export function applySpecializationToProgram(
       const lm = getVolumeLandmarks(level, donor);
       if (!lm) continue;
       const floor = Math.max(1, Math.round(lm.mev * floorMult));
-      const donorBlocks = w.sessions.flatMap((s) =>
-        s.blocks.filter((b) => (b.muscle || '').trim().toLowerCase() === donor),
-      );
+      const donorBlocks = w.sessions.flatMap((s) => s.blocks.filter((b) => blockMatchesMuscle(b, donor)));
       let total = donorBlocks.reduce((sum, b) => sum + b.sets.length, 0);
       if (total <= floor) continue;
       for (let i = donorBlocks.length - 1; i >= 0 && total > floor; i--) {
@@ -160,9 +178,7 @@ export function applySpecializationToProgram(
     for (const target of targets) {
       const lm = getVolumeLandmarks(level, target);
       if (!lm) continue;
-      const targetBlocks = w.sessions.flatMap((s) =>
-        s.blocks.filter((b) => (b.muscle || '').trim().toLowerCase() === target),
-      );
+      const targetBlocks = w.sessions.flatMap((s) => s.blocks.filter((b) => blockMatchesMuscle(b, target)));
       if (targetBlocks.length === 0) continue;
       let total = targetBlocks.reduce((sum, b) => sum + b.sets.length, 0);
       const targetWeekly = Math.max(1, Math.round(lm.mav));

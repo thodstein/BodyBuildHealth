@@ -23,6 +23,8 @@ import { resetAppPlatformCache } from '../../../../core/app-platform';
 import { saveTextFileApk } from '../../../../core/apk-share';
 import { parseProgramCsv, parseProgramXlsx } from '../manual-import';
 import { getCycleById } from '../../../../data/lms-cycles/lms-cycle-index';
+import { cloneCycleTemplate } from '../../../../data/lms-cycles/lms-cycle-clone';
+import type { SRCycleTemplate } from '../../../../data/lms-cycles/lms-types';
 import { hybridPlDowBySession } from '../../../../engines/manual-constructor/hybrid-export.shared';
 import { loadUserPrograms, createBlank, saveUserProgram } from '../../../../engines/user-program/program-store';
 import { ProgramManagerPanelWithProvider } from '../ProgramManagerPanel';
@@ -33,6 +35,21 @@ vi.mock('../../../../core/apk-share', async (importOriginal) => {
   return {
     ...actual,
     saveTextFileApk: vi.fn(async () => 'saved' as const),
+  };
+});
+
+/**
+ * Точечная подмена цикла для проверки разметки фаз печати: в реестре LMS нет
+ * циклов с `phase: 'build' | 'peak' | 'deload'` в phases/sourcePhases, поэтому
+ * тесты берут клон реального цикла и добавляют авторскую разметку недель.
+ */
+const cycleOverrides = vi.hoisted(() => new Map<string, SRCycleTemplate>());
+
+vi.mock('../../../../data/lms-cycles/lms-cycle-index', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../data/lms-cycles/lms-cycle-index')>();
+  return {
+    ...actual,
+    getCycleById: (id: string) => cycleOverrides.get(id) ?? actual.getCycleById(id),
   };
 });
 
@@ -168,6 +185,11 @@ function lmsPlProgram(cycleId = 'cycle-01'): UserProgram {
   };
 }
 
+/** Текст сводки фаз LMS-цикла из печатного HTML (пустая строка, если сводки нет). */
+function printedPhaseSummaryOf(html: string): string {
+  return html.match(/Фазы цикла:[^<]*/)?.[0] ?? '';
+}
+
 function combatProgram(): UserProgram {
   const program = bbProgram();
   program.meta.direction = 'combat';
@@ -285,6 +307,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cycleOverrides.clear();
   setNative(false);
   vi.restoreAllMocks();
 });
@@ -571,6 +594,111 @@ describe('HTML/XSS', () => {
     expect(html).toContain('Неделя 1');
     expect(html).toContain(`Неделя ${cycle.meta.weeks} `);
     expect(html).toContain('Присед');
+  });
+
+  it('печать PL LMS: сводка фаз цикла перед таблицами недель (с разметкой и без)', () => {
+    // cycle-01 без phases/deloadWeeks: весь цикл — накопление, одна группа недель.
+    const html = buildPrintedProgramHtml(lmsPlProgram('cycle-01'));
+    expect(html).toContain('Фазы цикла: Накопление — нед 1–12');
+    expect(html.indexOf('Фазы цикла:')).toBeLessThan(html.indexOf('<h2>Неделя 1'));
+
+    // cycle-bb-11: deloadWeeks [5,9] → разгрузки разрывают группы накопления.
+    const cycleWithDeloads = getCycleById('cycle-bb-11');
+    expect(cycleWithDeloads).toBeTruthy();
+    const htmlWithDeloads = buildPrintedProgramHtml(lmsPlProgram('cycle-bb-11'));
+    expect(htmlWithDeloads).toContain(
+      'Фазы цикла: Накопление — нед 1–4 · Разгрузка — нед 5 · Накопление — нед 6–8 · Разгрузка — нед 9 · Накопление — нед 10–12',
+    );
+
+    // cycle-07: period 'peak' без phases/deloadWeeks → весь цикл «Пик».
+    const htmlPeakPeriod = buildPrintedProgramHtml(lmsPlProgram('cycle-07'));
+    expect(htmlPeakPeriod).toContain('Фазы цикла: Пик — нед 1–12');
+
+    // Несуществующий цикл — сводки нет.
+    expect(buildPrintedProgramHtml(lmsPlProgram('missing-cycle'))).not.toContain('Фазы цикла:');
+  });
+
+  it('печать PL LMS: фазы build/peak/deload из phases, sourcePhases приоритетнее phases', () => {
+    const base4 = getCycleById('cycle-bb-12');
+    expect(base4).toBeTruthy();
+
+    // blocks в phases: build → Интенсификация, peak → Пик, deload → Разгрузка.
+    const withPhases = cloneCycleTemplate(base4!);
+    withPhases.meta.id = 'test-phases-bb12';
+    withPhases.meta.deloadWeeks = [];
+    withPhases.meta.phases = [
+      { weekStart: 1, weekEnd: 2, phase: 'build' },
+      { weekStart: 3, weekEnd: 3, phase: 'peak' },
+      { weekStart: 4, weekEnd: 4, phase: 'deload' },
+    ];
+    cycleOverrides.set(withPhases.meta.id, withPhases);
+    const phasesHtml = buildPrintedProgramHtml(lmsPlProgram(withPhases.meta.id));
+    expect(printedPhaseSummaryOf(phasesHtml)).toBe(
+      'Фазы цикла: Интенсификация — нед 1–2 · Пик — нед 3 · Разгрузка — нед 4',
+    );
+    expect(phasesHtml.indexOf('Фазы цикла:')).toBeLessThan(phasesHtml.indexOf('<h2>Неделя 1'));
+    expect(phasesHtml).toMatch(/<h2>Неделя 1 <span class="phase"[^>]*>intensification<\/span><\/h2>/);
+    expect(phasesHtml).toMatch(/<h2>Неделя 3 <span class="phase"[^>]*>peaking<\/span><\/h2>/);
+    expect(phasesHtml).toMatch(/<h2>Неделя 4 <span class="phase"[^>]*>deload · делод<\/span><\/h2>/);
+
+    // sourcePhases приоритетнее phases: конфликтующий phases дал бы сплошную разгрузку.
+    const withSourcePhases = cloneCycleTemplate(base4!);
+    withSourcePhases.meta.id = 'test-source-phases-bb12';
+    withSourcePhases.meta.deloadWeeks = [];
+    withSourcePhases.meta.phases = [{ weekStart: 1, weekEnd: 4, phase: 'deload' }];
+    withSourcePhases.meta.sourcePhases = [
+      { weekStart: 1, weekEnd: 2, phase: 'build' },
+      { weekStart: 3, weekEnd: 4, phase: 'peak' },
+    ];
+    cycleOverrides.set(withSourcePhases.meta.id, withSourcePhases);
+    const sourceHtml = buildPrintedProgramHtml(lmsPlProgram(withSourcePhases.meta.id));
+    expect(printedPhaseSummaryOf(sourceHtml)).toBe('Фазы цикла: Интенсификация — нед 1–2 · Пик — нед 3–4');
+    expect(sourceHtml).toMatch(/<h2>Неделя 1 <span class="phase"[^>]*>intensification<\/span><\/h2>/);
+    expect(sourceHtml).toMatch(/<h2>Неделя 3 <span class="phase"[^>]*>peaking<\/span><\/h2>/);
+  });
+
+  it('печать PL LMS: цикл короче/длиннее totalWeeks — повтор и обрезка сводки фаз по cycleWeek', () => {
+    // Цикл короче totalWeeks: 4-недельная раскладка (bulgarian) при meta.weeks=8
+    // (plCycleWeeks = expandCycleWeeks(cycle).length = 4) повторяется по кругу;
+    // пик конца цикла (нед 4) и пик начала следующего (нед 5) сливаются в один диапазон.
+    const base4 = getCycleById('bulgarian');
+    expect(base4).toBeTruthy();
+    expect(base4!.weeks).toHaveLength(4);
+    const shorter = cloneCycleTemplate(base4!);
+    shorter.meta.id = 'test-cycle-shorter-8';
+    shorter.meta.weeks = 8;
+    shorter.meta.deloadWeeks = [];
+    shorter.meta.sourcePhases = [
+      { weekStart: 1, weekEnd: 1, phase: 'peak' },
+      { weekStart: 2, weekEnd: 3, phase: 'build' },
+      { weekStart: 4, weekEnd: 4, phase: 'peak' },
+    ];
+    cycleOverrides.set(shorter.meta.id, shorter);
+    const shorterHtml = buildPrintedProgramHtml(lmsPlProgram(shorter.meta.id));
+    expect(printedPhaseSummaryOf(shorterHtml)).toBe(
+      'Фазы цикла: Пик — нед 1 · Интенсификация — нед 2–3 · Пик — нед 4–5 · Интенсификация — нед 6–7 · Пик — нед 8',
+    );
+    expect(shorterHtml).toMatch(/<h2>Неделя 5 \(цикл 1\) <span class="phase"[^>]*>peaking<\/span><\/h2>/);
+    expect(shorterHtml).toMatch(/<h2>Неделя 6 \(цикл 2\) <span class="phase"[^>]*>intensification<\/span><\/h2>/);
+
+    // Цикл длиннее totalWeeks: 12-недельная раскладка (cycle-01) при meta.weeks=4 —
+    // сводка и таблицы берут только первые 4 недели (cycleWeek 1..4), без заворота.
+    const base12 = getCycleById('cycle-01');
+    expect(base12).toBeTruthy();
+    expect(base12!.weeks).toHaveLength(12);
+    const longer = cloneCycleTemplate(base12!);
+    longer.meta.id = 'test-cycle-longer-4';
+    longer.meta.weeks = 4;
+    longer.meta.phases = [
+      { weekStart: 1, weekEnd: 2, phase: 'build' },
+      { weekStart: 3, weekEnd: 4, phase: 'peak' },
+      { weekStart: 5, weekEnd: 12, phase: 'deload' },
+    ];
+    cycleOverrides.set(longer.meta.id, longer);
+    const longerHtml = buildPrintedProgramHtml(lmsPlProgram(longer.meta.id));
+    expect(printedPhaseSummaryOf(longerHtml)).toBe('Фазы цикла: Интенсификация — нед 1–2 · Пик — нед 3–4');
+    expect(longerHtml).toContain('Неделя 4 ');
+    expect(longerHtml).not.toContain('Неделя 5 ');
   });
 
   it('печать hybrid: форма (2) добавляет ПЛ-часть цикла, embedded — только bbWeeks', () => {

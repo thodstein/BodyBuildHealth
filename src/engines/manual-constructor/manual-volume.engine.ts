@@ -48,6 +48,21 @@ function normMuscle(m: string): string {
   return normalizeBBMuscle(v);
 }
 
+/**
+ * Эффективная головка дельты для shoulders-блока по имени упражнения.
+ * Возвращает null, если имя не позволяет отнести упражнение к конкретной головке.
+ */
+export function shoulderHeadForBlock(exerciseName?: string): 'delt_front' | 'delt_mid' | 'delt_rear' | null {
+  const nm = (exerciseName || '').toLowerCase();
+  if (/задн|rear|обратн|к лицу|тяга.*лиц|лиц.*тяга|face.*pull/i.test(nm)) return 'delt_rear';
+  // «Перед собой» / front raise — передняя головка, а не средняя (иначе «Махи ... перед собой»
+  // и «Front Raise» падали в delt_mid по слову «мах»/«raise»).
+  if (/перед собой|front|передн/i.test(nm)) return 'delt_front';
+  if (/жим|press|армей|overhead|военный/i.test(nm) && !/мах|lateral/i.test(nm)) return 'delt_front';
+  if (/мах|lateral|отведен|raise/i.test(nm)) return 'delt_mid';
+  return null;
+}
+
 function contributionForBlock(
   block: UserBlock,
 ): Array<{ muscle: string; effective: number; direct: number; coeff: number }> {
@@ -80,19 +95,12 @@ function contributionForBlock(
       if (!mu || mu === direct) continue;
       result.push({ muscle: mu, effective: sets * sec.coefficient, direct: 0, coeff: sec.coefficient });
     }
-    // Особый: для дельт per-head — перераспределяем shoulders indirect по головкам если block мышца shoulders
-    if (direct === 'shoulders') {
-      // уже обработано в indirect; direct остаётся shoulders но пер-head анализ покажет shoulders как aggregate
-      // Для детального — разбиваем shoulders direct по головкам эвристикой имени
-      const nm = (block.exerciseName || '').toLowerCase();
-      let head = 'shoulders';
-      if (/задн|rear|обратн|лиц.*тяга|face.*pull/i.test(nm)) head = 'delt_rear';
-      else if (/жим|press|армей|overhead|военный/i.test(nm) && !/мах|lateral/i.test(nm)) head = 'delt_front';
-      else if (/мах|lateral|отведен|raise/i.test(nm)) head = 'delt_mid';
-      if (head !== 'shoulders') {
-        result[0].muscle = head;
-      }
-    }
+  }
+  // Дельты per-head: shoulders direct (включая изоляцию — у неё indirect нет, но direct
+  // всё равно относится к конкретной головке) разбиваем эвристикой имени.
+  if (direct === 'shoulders') {
+    const head = shoulderHeadForBlock(block.exerciseName);
+    if (head) result[0].muscle = head;
   }
   return result;
 }

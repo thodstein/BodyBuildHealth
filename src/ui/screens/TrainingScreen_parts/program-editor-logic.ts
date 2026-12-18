@@ -681,12 +681,13 @@ export function resizeProgramWeeks(program: UserProgram, target: number): UserPr
         continue;
       }
       const cloned = cloneWeekForResize(template, weekNumber, deload ? 1 : progressionFactorForWeek(weekNumber));
-      // Недельные note/делод/тапер-флаги относятся к конкретной неделе шаблона и
-      // не должны тиражироваться на автоматически добавленные недели.
+      // Недельные note/делод/тапер-флаги и маркер авторегуляции относятся к конкретной
+      // неделе шаблона и не должны тиражироваться на автоматически добавленные недели.
       const {
         note: _templateNote,
         deloadApplied: _templateDeloadApplied,
         taperApplied: _templateTaperApplied,
+        autoregApplied: _templateAutoregApplied,
         ...weekBase
       } = cloned;
       weeks.push({

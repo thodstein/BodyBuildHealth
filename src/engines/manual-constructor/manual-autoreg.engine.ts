@@ -98,6 +98,18 @@ export function runManualAutoreg(
   return autoRegulate(input);
 }
 
+/** Детерминированная сигнатура вывода авторегуляции: повторная доставка того же
+ *  AutoRegOutput не должна повторно множить вес/подходы/RIR. */
+function autoregSignature(autoreg: AutoRegOutput): string {
+  const round4 = (v: number): number => Math.round((Number.isFinite(v) ? v : 0) * 10000) / 10000;
+  return JSON.stringify([
+    round4(autoreg.topSetPctMultiplier),
+    round4(autoreg.volumeMultiplier),
+    round4(autoreg.rirShift),
+    !!autoreg.deload,
+  ]);
+}
+
 /** Применить авторегуляцию к выбранным неделям программы (volume/topSet/RIR). */
 export function applyAutoregToManualProgram(
   program: UserProgram,
@@ -107,6 +119,7 @@ export function applyAutoregToManualProgram(
 ): UserProgram {
   const weeks = program.bb?.weeks ?? (program.hybrid?.bbWeeks as UserWeek[] | undefined);
   if (!weeks) return program;
+  const sig = autoregSignature(autoreg);
   const clonedWeeks = JSON.parse(JSON.stringify(weeks)) as UserWeek[];
   for (const w of clonedWeeks) {
     if (w.week < fromWeek || w.week > toWeek) continue;
@@ -114,6 +127,8 @@ export function applyAutoregToManualProgram(
     // Делод-неделя уже прошла протокол (флаг/фаза/deloadApplied) — авторегуляция
     // не режет её объём/вес и не сдвигает RIR ни в делод-ветке, ни в обычной.
     if (isDeload) continue;
+    // Неделя уже получила этот вывод — повторный вызов должен быть no-op.
+    if (w.autoregApplied === sig) continue;
     for (const s of w.sessions) {
       for (const b of s.blocks) {
         // Объём: корректируем кол-во сетов
@@ -152,6 +167,7 @@ export function applyAutoregToManualProgram(
       if (w.note) w.note += ' · Deload по ACWR/усталости';
       else w.note = 'Deload по ACWR/усталости — объём снижен';
     }
+    w.autoregApplied = sig;
   }
   const newProg: UserProgram = JSON.parse(JSON.stringify(program));
   if (newProg.bb) newProg.bb.weeks = clonedWeeks as UserWeek[];
@@ -309,6 +325,9 @@ export function insertDeloadWeek(program: UserProgram, afterWeek: number): UserP
   deloadWeek.deloadApplied = true;
   // Deload-неделя не должна наследовать taper-флаг исходной недели.
   delete (deloadWeek as unknown as { taperApplied?: boolean }).taperApplied;
+  // И маркер авторегуляции: новая deload-неделя не получала вывод авторегуляции
+  // (иначе повторный apply с тем же выводом сочтёт её уже обработанной).
+  delete (deloadWeek as unknown as { autoregApplied?: string }).autoregApplied;
   deloadWeek.note = 'Deload (авто-рекомендация)';
   // Новые id сессий/блоков: копия недели не должна делить id с исходной
   // (isUserProgramShape требует уникальные id, allBlockIdsUnique — инвариант).

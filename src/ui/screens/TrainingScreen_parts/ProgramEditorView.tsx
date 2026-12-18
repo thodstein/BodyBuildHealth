@@ -27,6 +27,7 @@ import {
   resizeTrainingSessionsTail,
   MAX_BLOCKS_PER_DAY,
 } from './ProgramEditorComponents';
+import { NumericDraftInput } from './NumericDraftInput';
 import {
   PlanDiagnosticsPanel,
   InteractiveVolumePanel,
@@ -764,6 +765,43 @@ function cycleWeekPhaseInfo(
   return { phaseLabel, deload };
 }
 
+/** Подписи фаз LMS-цикла для печатной сводки (RU). */
+const PRINTED_PHASE_LABEL_RU: Record<string, string> = {
+  accumulation: 'Накопление',
+  intensification: 'Интенсификация',
+  deload: 'Разгрузка',
+  peaking: 'Пик',
+};
+
+/**
+ * Сводка фаз LMS-цикла для PDF: подряд идущие недели с одинаковой фазой
+ * группируются в диапазоны («Накопление — нед 1–4 · Разгрузка — нед 5»).
+ * Учитывает повтор цикла по кругу тем же `cycleWeek`, что и таблицы недель.
+ */
+function printedCyclePhaseSummary(cycle: SRCycleTemplate | undefined, totalWeeks: number, cycleWeeks: number): string {
+  if (!cycle || totalWeeks < 1) return '';
+  const groups: Array<{ phase: string; from: number; to: number }> = [];
+  const period = Math.max(1, cycleWeeks);
+  for (let weekNumber = 1; weekNumber <= totalWeeks; weekNumber++) {
+    const cycleWeek = ((weekNumber - 1) % period) + 1;
+    const { phaseLabel } = cycleWeekPhaseInfo(cycle, cycleWeek);
+    const last = groups[groups.length - 1];
+    if (last && last.phase === phaseLabel) last.to = weekNumber;
+    else groups.push({ phase: phaseLabel, from: weekNumber, to: weekNumber });
+  }
+  if (groups.length === 0) return '';
+  return (
+    'Фазы цикла: ' +
+    groups
+      .map((g) => {
+        const label = PRINTED_PHASE_LABEL_RU[g.phase] ?? g.phase;
+        const range = g.from === g.to ? `нед ${g.from}` : `нед ${g.from}–${g.to}`;
+        return `${label} — ${range}`;
+      })
+      .join(' · ')
+  );
+}
+
 /** Таблицы дней LMS-цикла для печати (PL LMS и ПЛ-часть hybrid формы 2). */
 function printLmsCycleDays(dayList: PLScheduledDay[]): string[] {
   const out: string[] = [];
@@ -953,6 +991,10 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
         `<div class="meta">ПМ: присед ${escapeHtml(program.pl.workMax?.squat ?? '-')} · жим ${escapeHtml(program.pl.workMax?.bench ?? '-')} · тяга ${escapeHtml(program.pl.workMax?.dead ?? '-')} кг</div>`,
       );
       const plCycleWeeks = cycle ? Math.max(1, expandCycleWeeks(cycle).length || cycle.meta.weeks || 1) : 1;
+      if (cycle) {
+        const phaseSummary = printedCyclePhaseSummary(cycle, totalWeeks, plCycleWeeks);
+        if (phaseSummary) html.push(`<div class="meta">${escapeHtml(phaseSummary)}</div>`);
+      }
       for (let weekNumber = 1; weekNumber <= totalWeeks; weekNumber++) {
         const cycleWeek = ((weekNumber - 1) % plCycleWeeks) + 1;
         const weekDays = cycleId ? lmsCycleToSchedule(cycleId, program.pl.workMax ?? {}, dowBySession, cycleWeek) : [];
@@ -1284,6 +1326,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   // Строковый черновик поля «Недель»: клампим/коммитим по blur/Enter, а не на каждый символ.
   const [weeksDraft, setWeeksDraft] = useState<string>(() => String(program.meta.weeks));
+  // Строковый черновик поля «Дней/нед»: пустое не режет недели, валидное число
+  // применяет каскад сразу (live), cancel подтверждения возвращает прежнее значение.
+  const [daysDraft, setDaysDraft] = useState<string>(() => String(program.meta.daysPerWeek));
   // Серия быстрых правок одного скалярного поля (текст title/notes/note/… или число:
   // вес/повторы/RIR/%1RM/отдых) коалесцируется: один снапшот «до серии» на 500 мс,
   // а не полный JSON программы на каждое изменение.
@@ -1953,6 +1998,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   useEffect(() => {
     setWeeksDraft(String(program.meta.weeks));
   }, [program.meta.weeks, program.meta.id]);
+  // То же для «Дней/нед»: внешние правки (undo, смена программы, каскад) обновляют черновик.
+  useEffect(() => {
+    setDaysDraft(String(program.meta.daysPerWeek));
+  }, [program.meta.daysPerWeek, program.meta.id]);
   // Смена id программы внутри того же инстанса: пересчитать грязность и сбросить UI.
   useEffect(() => {
     setSaveError(null);
@@ -2283,6 +2332,59 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       const latest = programRef.current;
       if (latest.meta.id !== startId) return;
       onChangeWithUndo(resizeProgramWeeks(latest, v));
+    },
+    [confirm, onChangeWithUndo],
+  );
+
+  // «Дней/нед»: live-коммит валидного числа (каскад bb/arm/combat как раньше),
+  // пустое/недописанное не трогает недели — черновик вернётся к значению на blur.
+  const commitDaysDraft = useCallback(
+    async (raw: string) => {
+      const text = String(raw ?? '').trim();
+      if (text === '') return;
+      const parsed = Number(text);
+      if (!Number.isFinite(parsed)) return;
+      const cur = programRef.current;
+      const v = Math.max(1, Math.min(7, Math.round(parsed)));
+      if (v === cur.meta.daysPerWeek) return;
+      const startId = cur.meta.id;
+      const startDays = cur.meta.daysPerWeek;
+      const bodies = [cur.bb?.weeks, cur.arm?.weeks, cur.combat?.weeks].filter((weeks): weeks is UserWeek[] =>
+        Array.isArray(weeks),
+      );
+      if (v < startDays && bodies.length > 0) {
+        const willDeleteContent = bodies.some((weeks) =>
+          weeks.some((w) =>
+            w.sessions.slice(v).some((s) => s.blocks.some((b) => b.exerciseName && b.exerciseName.trim())),
+          ),
+        );
+        if (willDeleteContent) {
+          const ok = await confirm({
+            title: `Уменьшить до ${v} дн/нед?`,
+            message: `Последние ${ruAdjCount(startDays - v, RU_ADJ_TRAINING, RU_DAYS)} с упражнениями будут удалены во всех неделях. Продолжить?`,
+            confirmLabel: 'Удалить',
+            danger: true,
+          });
+          const latest = programRef.current;
+          if (!ok || latest.meta.id !== startId || latest.meta.daysPerWeek !== startDays) {
+            setDaysDraft(String(programRef.current.meta.daysPerWeek));
+            return;
+          }
+        }
+      }
+      const latest = programRef.current;
+      if (latest.meta.id !== startId) return;
+      const newMeta = { ...latest.meta, daysPerWeek: v };
+      let newProgram: UserProgram = { ...latest, meta: newMeta };
+      const size = (weeks: UserWeek[]) =>
+        weeks.map((w) => ({
+          ...w,
+          sessions: resizeTrainingSessionsTail(w.sessions, v, w.deload || w.phase === 'deload'),
+        }));
+      if (latest.bb) newProgram = { ...newProgram, bb: { ...latest.bb, weeks: size(latest.bb.weeks) } };
+      if (latest.arm) newProgram = { ...newProgram, arm: { ...latest.arm, weeks: size(latest.arm.weeks) } };
+      if (latest.combat) newProgram = { ...newProgram, combat: { ...latest.combat, weeks: size(latest.combat.weeks) } };
+      onChangeWithUndo(newProgram);
     },
     [confirm, onChangeWithUndo],
   );
@@ -2880,17 +2982,16 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
           >
             {exportBusy === 'json' ? '⏳ JSON' : '📤 JSON'}
           </button>
-          <input
-            type="number"
+          <NumericDraftInput
             value={icsHour}
             min={6}
             max={22}
-            onChange={(e) => {
-              if (e.target.value.trim() === '') return;
-              setIcsHour(Math.max(6, Math.min(22, Math.round(Number(e.target.value)) || 9)));
+            integer
+            onCommit={(v) => {
+              if (v !== undefined) setIcsHour(v);
             }}
             title="Час начала"
-            aria-label="Час начала тренировки"
+            ariaLabel="Час начала тренировки"
             style={{
               width: 44,
               padding: '4px 4px',
@@ -2903,18 +3004,17 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               textAlign: 'center',
             }}
           />
-          <input
-            type="number"
+          <NumericDraftInput
             value={icsDur}
             min={30}
             max={180}
             step={15}
-            onChange={(e) => {
-              if (e.target.value.trim() === '') return;
-              setIcsDur(Math.max(30, Math.min(180, Math.round(Number(e.target.value)) || 75)));
+            integer
+            onCommit={(v) => {
+              if (v !== undefined) setIcsDur(v);
             }}
             title="Длительность мин"
-            aria-label="Длительность мин"
+            ariaLabel="Длительность мин"
             style={{
               width: 50,
               padding: '4px 4px',
@@ -3042,8 +3142,11 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               }}
             >
               Нед
-              <input
-                type="number"
+              <NumericDraftInput
+                value={execWeek}
+                min={1}
+                max={Math.max(1, execWeeks)}
+                integer
                 style={{
                   ...IN,
                   padding: '3px 4px',
@@ -3053,14 +3156,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   textAlign: 'center',
                   background: 'rgba(0,0,0,0.25)',
                 }}
-                value={execWeek}
-                min={1}
-                max={Math.max(1, execWeeks)}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v)) setExecWeek(clampExecWeek(v, execWeeks));
+                onCommit={(v) => {
+                  if (v !== undefined) setExecWeek(v);
                 }}
-                aria-label="Неделя для выполнения"
+                ariaLabel="Неделя для выполнения"
                 inputMode="numeric"
                 disabled={execWeeks === 0}
               />
@@ -5622,7 +5721,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   type="number"
                   inputMode="numeric"
                   style={{ ...IN, ...(daysPerWeekLocked ? { opacity: 0.55, cursor: 'not-allowed' } : {}) }}
-                  value={program.meta.daysPerWeek}
+                  value={daysDraft}
                   min={1}
                   max={7}
                   disabled={daysPerWeekLocked}
@@ -5633,57 +5732,32 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                         ? 'Дни Hybrid = ПЛ + ББ — правятся в панели Hybrid'
                         : 'Число тренировочных дней в неделю'
                   }
-                  onChange={async (e) => {
+                  onChange={(e) => {
                     const raw = e.target.value;
+                    setDaysDraft(raw);
                     // Пустая строка (backspace) — не 0/1: не режем недели, ждём ввод.
+                    // Валидное число применяется сразу (live), как и раньше.
                     if (raw.trim() === '') return;
-                    const parsed = Number(raw);
-                    if (!Number.isFinite(parsed)) return;
-                    const v = Math.max(1, Math.min(7, Math.round(parsed)));
-                    if (v === program.meta.daysPerWeek) return;
-                    // Тело ББ/АРМ/combat каскадируется: сессии добавляются/удаляются
-                    // во всех неделях. При уменьшении с упражнениями — подтверждение.
-                    const bodies = [program.bb?.weeks, program.arm?.weeks, program.combat?.weeks].filter(
-                      (weeks): weeks is UserWeek[] => Array.isArray(weeks),
-                    );
-                    if (v < program.meta.daysPerWeek && bodies.length > 0) {
-                      const willDeleteContent = bodies.some((weeks) =>
-                        weeks.some((w) =>
-                          w.sessions
-                            .slice(v)
-                            .some((s) => s.blocks.some((b) => b.exerciseName && b.exerciseName.trim())),
-                        ),
-                      );
-                      if (willDeleteContent) {
-                        const ok = await confirm({
-                          title: `Уменьшить до ${v} дн/нед?`,
-                          message: `Последние ${ruAdjCount(program.meta.daysPerWeek - v, RU_ADJ_TRAINING, RU_DAYS)} с упражнениями будут удалены во всех неделях. Продолжить?`,
-                          confirmLabel: 'Удалить',
-                          danger: true,
-                        });
-                        if (!ok) {
-                          e.target.value = String(program.meta.daysPerWeek);
-                          return;
-                        }
-                      }
+                    void commitDaysDraft(raw);
+                  }}
+                  onBlur={(e) => {
+                    const text = e.target.value.trim();
+                    const parsed = text === '' ? NaN : Number(text);
+                    if (text === '' || !Number.isFinite(parsed)) {
+                      setDaysDraft(String(programRef.current.meta.daysPerWeek));
+                      return;
                     }
-                    const newMeta = { ...program.meta, daysPerWeek: v };
-                    let newProgram: UserProgram = { ...program, meta: newMeta };
-                    const size = (weeks: UserWeek[]) =>
-                      weeks.map((w) => ({
-                        ...w,
-                        sessions: resizeTrainingSessionsTail(w.sessions, v, w.deload || w.phase === 'deload'),
-                      }));
-                    if (program.bb)
-                      newProgram = { ...newProgram, bb: { ...program.bb, weeks: size(program.bb.weeks) } };
-                    if (program.arm)
-                      newProgram = { ...newProgram, arm: { ...program.arm, weeks: size(program.arm.weeks) } };
-                    if (program.combat)
-                      newProgram = {
-                        ...newProgram,
-                        combat: { ...program.combat, weeks: size(program.combat.weeks) },
-                      };
-                    onChangeWithUndo(newProgram);
+                    // Валидное значение уже отправлено live-коммитом в onChange; blur
+                    // только нормализует черновик (без повторного каскада/подтверждения).
+                    const v = Math.max(1, Math.min(7, Math.round(parsed)));
+                    const current = programRef.current.meta.daysPerWeek;
+                    setDaysDraft(String(current === v ? v : current));
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      e.currentTarget.blur();
+                    }
                   }}
                 />
                 <span

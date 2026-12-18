@@ -100,6 +100,7 @@ import { activeRampRows } from '../../../engines/warmup-ramp.engine';
 import { ExerciseLabPicker } from './ExerciseLabPicker';
 import { VolumeBudgetCard } from './VolumeBudgetCard';
 import { EditorPopupSelect, EditorPopupNumber } from './EditorPopup';
+import { NumericDraftInput } from './NumericDraftInput';
 import { INTENSITY_TECHNIQUES, type IntensityTechnique } from '../../../engines/bb/bb-autocoach.engine';
 import { diagnoseWeakPoint, WEAK_POINTS_BY_LIFT, type Lift, type WeakPoint } from '../../../engines/lms/weakpoint-pl';
 import { tempoFor, TEMPO_BY_CHARACTER, REST_BY_CHARACTER, tutForSet } from '../../../engines/bb/bb-tempo-rest';
@@ -3219,21 +3220,17 @@ const SessionListInner: React.FC<{
                     }}
                   />
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      value={s.estimatedMin ?? ''}
-                      onChange={(e) => {
-                        const v = Number(e.target.value);
-                        updateSession(si, {
-                          estimatedMin:
-                            e.target.value === '' || !Number.isFinite(v) || v <= 0
-                              ? undefined
-                              : Math.min(480, Math.round(v)),
-                        });
-                      }}
+                    <NumericDraftInput
+                      value={s.estimatedMin}
+                      min={1}
+                      max={480}
+                      integer
+                      live
+                      emptyTo="undefined"
+                      onCommit={(v) => updateSession(si, { estimatedMin: v })}
                       placeholder="60"
-                      aria-label={`Длительность тренировки ${si + 1} в минутах`}
+                      ariaLabel={`Длительность тренировки ${si + 1} в минутах`}
+                      inputMode="numeric"
                       style={{
                         width: 90,
                         minHeight: 44,
@@ -5495,10 +5492,13 @@ const SetEditor: React.FC<{
   }, [firstSetMode, firstSetPct, firstSetVelocity]);
   const wmKey = (muscle || '').toLowerCase();
   const wm = workMax?.[wmKey] ?? workMax?.[muscle || ''] ?? 0;
-  const autoCalcWeight = (setIdx: number, rir: number, reps: number) => {
+  const autoCalcWeight = (setIdx: number, rir: number | undefined, reps: number) => {
     const s = sets[setIdx];
     if (!s || wm <= 0) return;
-    const pctForRir = [1.0, 0.96, 0.92, 0.88, 0.84, 0.8][Math.min(rir, 5)] ?? 0.85;
+    // RIR можно очистить до «не задано» (undefined) — документированный дефолт RIR 2 → 0.92,
+    // а не fallback 0.85/NaN.
+    const safeRir = typeof rir === 'number' && Number.isFinite(rir) ? rir : 2;
+    const pctForRir = [1.0, 0.96, 0.92, 0.88, 0.84, 0.8][Math.max(0, Math.min(5, Math.round(safeRir)))] ?? 0.85;
     const repFactor = typeof reps === 'number' ? (reps > 10 ? 0.95 : reps > 6 ? 1.0 : 1.02) : 1.0;
     const pct = pctForRir * (typeof reps === 'number' && reps <= 1 ? 1.0 : repFactor);
     const wt = Math.round((wm * pct) / 2.5) * 2.5;
@@ -5836,21 +5836,18 @@ const SetEditor: React.FC<{
               ×
             </span>
             <div className="bb-set-field" data-label="RIR" style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              <input
-                type="number"
+              <NumericDraftInput
                 style={{ ...IN, padding: '4px 6px', fontSize: 11, width: 38, minHeight: 44, textAlign: 'center' }}
-                value={s.rir ?? ''}
+                value={s.rir}
                 min={0}
                 max={5}
-                onChange={(e) => {
-                  // Пустая строка (backspace) — не 0: оставляем прежнее значение до ввода.
-                  if (e.target.value.trim() === '') return;
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v)) upd(i, { rir: Math.max(0, Math.min(5, Math.round(v))) });
-                }}
+                integer
+                live
+                emptyTo="undefined"
+                onCommit={(v) => upd(i, { rir: v })}
                 title="RIR: повторения в запасе (≈ ±1 повтор)"
                 placeholder="RIR"
-                aria-label={`RIR подхода ${i + 1}`}
+                ariaLabel={`RIR подхода ${i + 1}`}
                 inputMode="numeric"
               />
               <div className="bb-set-steppers" style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -5931,18 +5928,18 @@ const SetEditor: React.FC<{
                 data-label="Скорость, м/с"
                 style={{ display: 'flex', alignItems: 'center', gap: 2 }}
               >
-                <input
-                  type="number"
-                  step="0.05"
+                <NumericDraftInput
+                  step={0.05}
                   style={{ ...IN, padding: '3px 4px', fontSize: 11, width: 44, minHeight: 44, textAlign: 'center' }}
-                  value={(s as any).velocityMs ?? ''}
-                  onChange={(e) => {
-                    const v = parseFloat(e.target.value);
-                    if (!isNaN(v)) upd(i, { velocityMs: v, weightMode: 'velocity' } as any);
-                  }}
+                  value={s.velocityMs ?? undefined}
+                  min={0}
+                  max={5}
+                  live
+                  emptyTo="undefined"
+                  onCommit={(v) => upd(i, { velocityMs: v, weightMode: 'velocity' })}
                   title="скорость м/с (VBT)"
                   placeholder="м/с"
-                  aria-label={`Скорость подхода ${i + 1}`}
+                  ariaLabel={`Скорость подхода ${i + 1}`}
                 />
                 <button
                   type="button"
@@ -6046,7 +6043,7 @@ const SetEditor: React.FC<{
                   fontWeight: 700,
                   minHeight: 44,
                 }}
-                onClick={() => autoCalcWeight(i, s.rir, s.reps as number)}
+                onClick={() => autoCalcWeight(i, s.rir ?? 2, s.reps as number)}
                 title="Рассчитать вес из %1RM"
                 aria-label="calc"
               >
@@ -6058,22 +6055,20 @@ const SetEditor: React.FC<{
               data-label="Отдых, с"
               style={{ display: 'flex', alignItems: 'center', gap: 2 }}
             >
-              <input
-                type="number"
+              <NumericDraftInput
                 style={{ ...IN, padding: '4px 6px', fontSize: 11, width: 40, minHeight: 44, textAlign: 'center' }}
                 value={s.restSec ?? 90}
                 min={0}
                 max={3600}
                 step={15}
-                onChange={(e) => {
-                  // Пустое поле не превращаем в 0 — ждём ввода (прежнее значение сохраняется).
-                  if (e.target.value.trim() === '') return;
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v)) upd(i, { restSec: Math.max(0, Math.min(3600, Math.round(v))) });
+                integer
+                live
+                onCommit={(v) => {
+                  if (v !== undefined) upd(i, { restSec: v });
                 }}
                 title="отдых (сек, до 3600)"
                 placeholder="отд"
-                aria-label="Отдых в секундах"
+                ariaLabel="Отдых в секундах"
                 inputMode="numeric"
               />
               <span style={{ fontSize: 11, color: DIM }}>с</span>
@@ -6090,22 +6085,20 @@ const SetEditor: React.FC<{
             />
             {s.holdSeconds != null && (
               <>
-                <input
-                  type="number"
+                <NumericDraftInput
                   className="bb-set-hold"
                   style={{ ...IN, padding: '4px 6px', fontSize: 11, width: 42, minHeight: 44, textAlign: 'center' }}
                   value={s.holdSeconds}
                   min={3}
                   max={120}
-                  onChange={(e) => {
-                    // Пустое поле (backspace) — не 0/3: ждём ввод, прежнее значение сохраняется.
-                    if (e.target.value.trim() === '') return;
-                    const v = Number(e.target.value);
-                    if (Number.isFinite(v)) upd(i, { holdSeconds: Math.max(3, Math.min(120, Math.round(v))) });
+                  integer
+                  live
+                  onCommit={(v) => {
+                    if (v !== undefined) upd(i, { holdSeconds: v });
                   }}
                   title="Удержание (сек) — изометрия шеи/кора"
                   placeholder="сек"
-                  aria-label={`Удержание подхода ${i + 1} в секундах`}
+                  ariaLabel={`Удержание подхода ${i + 1} в секундах`}
                   inputMode="numeric"
                 />
                 <span className="bb-set-hold-unit" style={{ fontSize: 10, color: '#22c55e', fontWeight: 700 }}>
@@ -6220,17 +6213,17 @@ const SetEditor: React.FC<{
                 placeholder="вес"
               />
               <span style={{ fontSize: 11, color: DIM }}>×</span>
-              <input
-                type="number"
+              <NumericDraftInput
                 style={{ ...IN, padding: '3px 4px', fontSize: 11, width: 34, minHeight: 44 }}
                 value={s.dropReps ?? 0}
-                onChange={(e) => {
-                  if (e.target.value.trim() === '') return;
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v)) upd(i, { dropReps: Math.max(0, Math.round(v)) });
+                min={0}
+                integer
+                live
+                onCommit={(v) => {
+                  if (v !== undefined) upd(i, { dropReps: v });
                 }}
                 placeholder="повт"
-                aria-label="Drop повторения"
+                ariaLabel="Drop повторения"
                 inputMode="numeric"
               />
             </div>
@@ -6247,34 +6240,33 @@ const SetEditor: React.FC<{
               }}
             >
               <span style={{ fontSize: 11, color: '#a78bfa', fontWeight: 700 }}>Мини:</span>
-              <input
-                type="number"
+              <NumericDraftInput
                 style={{ ...IN, padding: '3px 4px', fontSize: 11, width: 34, minHeight: 44 }}
                 value={s.miniReps ?? 0}
-                onChange={(e) => {
-                  if (e.target.value.trim() === '') return;
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v)) upd(i, { miniReps: Math.max(0, Math.round(v)) });
+                min={0}
+                integer
+                live
+                onCommit={(v) => {
+                  if (v !== undefined) upd(i, { miniReps: v });
                 }}
                 placeholder="повт"
-                aria-label="Mini повторения"
+                ariaLabel="Mini повторения"
                 inputMode="numeric"
               />
               <span style={{ fontSize: 11, color: DIM }}>отд</span>
-              <input
-                type="number"
+              <NumericDraftInput
                 style={{ ...IN, padding: '3px 4px', fontSize: 11, width: 40, minHeight: 44 }}
                 value={s.miniRestSec ?? 15}
                 min={0}
                 max={120}
                 step={5}
-                onChange={(e) => {
-                  if (e.target.value.trim() === '') return;
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v)) upd(i, { miniRestSec: Math.max(0, Math.min(120, Math.round(v))) });
+                integer
+                live
+                onCommit={(v) => {
+                  if (v !== undefined) upd(i, { miniRestSec: v });
                 }}
                 placeholder="с"
-                aria-label="Мини-отдых в секундах"
+                ariaLabel="Мини-отдых в секундах"
                 inputMode="numeric"
               />
               <span style={{ fontSize: 11, color: DIM }}>с</span>
@@ -6292,17 +6284,17 @@ const SetEditor: React.FC<{
               }}
             >
               <span style={{ fontSize: 11, color: '#22c55e', fontWeight: 700 }}>Пауза:</span>
-              <input
-                type="number"
+              <NumericDraftInput
                 style={{ ...IN, padding: '3px 4px', fontSize: 11, width: 36, minHeight: 44 }}
                 value={s.pauseSec ?? 2}
-                onChange={(e) => {
-                  if (e.target.value.trim() === '') return;
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v)) upd(i, { pauseSec: Math.max(0, Math.round(v)) });
+                min={0}
+                integer
+                live
+                onCommit={(v) => {
+                  if (v !== undefined) upd(i, { pauseSec: v });
                 }}
                 placeholder="сек"
-                aria-label="Паза секунды"
+                ariaLabel="Паза секунды"
                 inputMode="numeric"
               />
             </div>
@@ -6474,32 +6466,30 @@ const PLSetEditor: React.FC<{
               />
               {w != null && <span style={{ fontSize: 10, color: '#a78bfa', fontWeight: 700 }}>→ {w}кг</span>}
               <span style={{ fontSize: 10, color: DIM }}>×</span>
-              <input
-                aria-label="Повторения"
-                type="number"
+              <NumericDraftInput
+                ariaLabel="Повторения"
                 style={{ ...IN, padding: '5px 7px', fontSize: 11, width: 46, minHeight: 44 }}
                 value={s.reps}
                 min={1}
                 max={100}
-                onChange={(e) => {
-                  if (e.target.value.trim() === '') return;
-                  const value = Number(e.target.value);
-                  if (Number.isFinite(value)) updSet(i, { reps: Math.max(1, Math.min(100, Math.round(value))) });
+                integer
+                live
+                onCommit={(v) => {
+                  if (v !== undefined) updSet(i, { reps: v });
                 }}
                 placeholder="повт"
               />
               <span style={{ fontSize: 10, color: DIM }}>повт</span>
-              <input
-                aria-label="Количество подходов"
-                type="number"
+              <NumericDraftInput
+                ariaLabel="Количество подходов"
                 style={{ ...IN, padding: '5px 7px', fontSize: 11, width: 48, minHeight: 44 }}
                 value={s.sets}
                 min={1}
                 max={30}
-                onChange={(e) => {
-                  if (e.target.value.trim() === '') return;
-                  const value = Number(e.target.value);
-                  if (Number.isFinite(value)) updSet(i, { sets: Math.max(1, Math.min(30, Math.round(value))) });
+                integer
+                live
+                onCommit={(v) => {
+                  if (v !== undefined) updSet(i, { sets: v });
                 }}
                 placeholder="сетов"
               />
@@ -6508,17 +6498,16 @@ const PLSetEditor: React.FC<{
                 style={{ fontSize: 10, color: DIM, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 2 }}
               >
                 RIR{' '}
-                <input
-                  aria-label="RIR"
-                  type="number"
+                <NumericDraftInput
+                  ariaLabel="RIR"
                   style={{ ...IN, padding: '5px 7px', fontSize: 11, width: 42, minHeight: 44 }}
                   value={s.rir ?? 2}
                   min={0}
                   max={5}
-                  onChange={(e) => {
-                    if (e.target.value.trim() === '') return;
-                    const v = Number(e.target.value);
-                    if (Number.isFinite(v)) updSet(i, { rir: Math.max(0, Math.min(5, Math.round(v))) });
+                  integer
+                  live
+                  onCommit={(v) => {
+                    if (v !== undefined) updSet(i, { rir: v });
                   }}
                   inputMode="numeric"
                 />
@@ -7980,4 +7969,14 @@ const BBConstraintsPanel: React.FC<{
   );
 };
 
-export { BBEditor, ArmEditor, SessionList, BlockList, SetEditor, PLEditor, WeakPointChips, BBConstraintsPanel };
+export {
+  BBEditor,
+  ArmEditor,
+  SessionList,
+  BlockList,
+  SetEditor,
+  PLSetEditor,
+  PLEditor,
+  WeakPointChips,
+  BBConstraintsPanel,
+};

@@ -71,9 +71,13 @@ export function copySessionToWeek(
   if ((target.deload || target.phase === 'deload') && !sourceIsDeload) {
     copy.blocks = applyDeloadProtocol(copy.blocks);
   }
-  return weeks.map((week, index) =>
-    index === toWeekIdx ? { ...week, sessions: [...(week.sessions ?? []), copy] } : week,
-  );
+  return weeks.map((week, index) => {
+    if (index !== toWeekIdx) return week;
+    // Копия необработанной сессии меняет состав недели — прежний маркер авторегуляции
+    // больше не описывает её содержимое.
+    const { autoregApplied: _autoregApplied, ...weekRest } = week;
+    return { ...weekRest, sessions: [...(week.sessions ?? []), copy] };
+  });
 }
 
 /**
@@ -139,7 +143,9 @@ export function cloneWeekDeep(week: UserWeek, opts: { weekNumber: number; weight
       })),
     };
   });
-  return { ...week, week: opts.weekNumber, sessions };
+  // Копия — новая неделя: маркер авторегуляции исходной недели на неё не переносится.
+  const { autoregApplied: _autoregApplied, ...weekRest } = week;
+  return { ...weekRest, week: opts.weekNumber, sessions };
 }
 
 /** Блок из буфера обмена → блок текущего дня. Новые id блока и подходов,

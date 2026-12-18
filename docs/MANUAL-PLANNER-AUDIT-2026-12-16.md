@@ -581,6 +581,12 @@
 
 ## 14. Что осталось (бэклог)
 
+- **Закрыто волной 13 (2026-12-19):** числовые инпуты редактора с локальным строковым черновиком
+  (`NumericDraftInput.tsx`; RIR/скорость/отдых/удержание/drop/mini/пауза, `estimatedMin`, PLSetEditor
+  reps/sets/rir, ICS час/длительность, «Неделя для выполнения», «Дней в неделю», `BulkApplyCard`
+  range/taper, RIR SetEditor очищается до «не задано»); специализация `shoulders` + задняя дельта →
+  `delt_rear`; идемпотентность `applyAutoregToManualProgram` (маркер `UserWeek.autoregApplied`);
+  группы каталога `triceps`/`calves` в «Руках»/«Ногах»; сводка фаз PL LMS в PDF-печати.
 - **Закрыто волной 12:** обратимый CSV-апостроф, `droppedPrograms` в разборе бэкапа, канон дней ARM-каркаса,
   profile-сплиты focusGroup-шаблонов (`glute_focus_4`/`upper_lower_4`) при рабочем капе 10 упр./день.
 - **Закрыто волной 11:** авто-заполнение/визард/PL-редактор/`BulkApplyCard`/`SetEditor`/миграция/квота/движки
@@ -669,6 +675,75 @@
   дедупликации, стартовый диагностический баннер `main.tsx` поднят до z-index 13000 (выше поповеров 12000),
   уточнены regex гранулярных групп (дельтовидные головки, `triceps` в «Руках», `calves` в «Ногах», «Предплечья»
   без ложного «хват»).
+
+### Волна 13 (2026-12-19): числовые черновики, дельты в специализации, идемпотентная авторегуляция, группы каталога, фазы PDF
+
+- **`NumericDraftInput.tsx` (новый, «Тренинг/Planning parts»):** переиспользуемый `<input type="number">` с
+  локальным строковым `draft` — можно стереть поле и набрать новое число/дробь без клампа на каждый символ;
+  `live`-режим коммитит валидное число (кламп `min/max`, `integer` → `Math.round`), сохраняя сырой ввод
+  (`lastLiveCommitRef` не даёт эху `value` затереть черновик); `blur`/`Enter` клампит и коммитит только
+  при отличии от `value`; пустое поле при `emptyTo="undefined"` → `onCommit(undefined)` («не задано»),
+  иначе revert к прежнему значению без `onCommit`.
+- **`ProgramEditorComponents.tsx`:** на `NumericDraftInput` переведены SetEditor — RIR подхода
+  (`value={s.rir}`, `emptyTo="undefined"`, 0..5 → можно очистить до «не задано»; потребители читают `?? 2`),
+  скорость VBT (`velocityMs`, 0..5 step 0.05, live, ставит `weightMode:'velocity'`), отдых (0..3600),
+  удержание (3..120), drop/mini повторения, мини-отдых (0..120), пауза; длительность сессии `estimatedMin`
+  (1..480, live, `emptyTo="undefined"`); PLSetEditor — повторения (1..100), подходы (1..30), RIR (0..5,
+  `s.rir ?? 2`). `startRir`, `DecimalInput` (вес/dropWeight), `repsDraft`, `%1RM pctDraft`/`PLPctInput` не тронуты.
+- **`ProgramEditorView.tsx`:** ICS «Час начала тренировки» (6..22) и «Длительность мин» (30..180, шаг 15) —
+  draft + commit на blur/Enter (раньше кламп на каждый символ не давал набрать «20»); «Неделя для выполнения»
+  (1..`execWeeks`) — draft + blur/Enter; «Дней тренировок в неделю» — `daysDraft` + `commitDaysDraft`:
+  валидное 1..7 коммитится сразу (каскад сессий/подтверждение сохранены), пустое не режет недели, blur
+  возвращает прежнее, отмена подтверждения откатывает черновик; поле «Недель» (`weeksDraft`) не тронуто.
+- **`BulkApplyCard.tsx`:** диапазон недель (`rangeStart`/`rangeEnd`, 1..`totalWeeks`, взаимный кламп) и
+  `taperWeeks` (1..3) — на `NumericDraftInput` (live, integer), размеры/стили сохранены.
+- **PDF-печать PL LMS (`ProgramEditorView.tsx`, `buildPrintedProgramHtml`):** перед таблицами недель добавлена
+  сводка «Фазы цикла: Накопление — нед 1–4 · Разгрузка — нед 5 · …» — подряд идущие недели с одинаковой
+  фазой `cycleWeekPhaseInfo` (RU: Накопление/Интенсификация/Разгрузка/Пик) группируются в диапазоны с учётом
+  повтора цикла по кругу; при отсутствии цикла сводка не выводится.
+- **Специализация (`manual-volume.engine.ts`, `manual-periodization-pro.engine.ts`):** эвристика головок дельт
+  вынесена в экспортируемый `shoulderHeadForBlock(exerciseName)` (объём не изменился); в
+  `applySpecializationToProgram` матчинг донора/цели идёт по сырому `muscle` **и** эффективной мышце
+  (`shoulders` + задняя дельта/face pull → `delt_rear`, жим → `delt_front`, махи → `delt_mid`), так что
+  `delt_rear` режет/добирает и shoulders-блоки с задней дельтой, а `shoulders` продолжает матчить все
+  shoulders-блоки; deload/peaking/taperApplied недели сохранены.
+- **Авторегуляция (`manual-autoreg.engine.ts`, `user-program.types.ts`):** `UserWeek.autoregApplied?: string`
+  + локальная `autoregSignature` (округлённые `topSetPctMultiplier`, `volumeMultiplier`, `rirShift`, `deload`);
+  повторная доставка того же вывода пропускает неделю (вес/подходы/RIR не множатся повторно, hybrid
+  `bbWeeks` тоже маркируется), другой вывод применяется; deload-недели пропускаются в любой ветке как раньше.
+- **Каталог упражнений (`ExerciseLabCatalog.tsx`):** `broadGroupOf` (`triceps` → `arms`, `calves` → `legs`) для
+  фильтра, счётчиков групп (`Руки (N)`, `Ноги (N)`) и бейджа карточки; записи `group:'triceps'`/`'calves'`
+  больше не выпадают из фильтров и не рисуют пустой бейдж.
+- **Тесты:** новые `manual-numeric-drafts.test.tsx` (6: RIR/отдых/PLSetEditor/days/BulkApplyCard черновики),
+  `manual-backlog-wave13.test.ts` (7: `shoulderHeadForBlock`, специализация `delt_rear`/`shoulders`,
+  сохранение недель, идемпотентность autoreg/hybrid/deload); расширены `exercise-lab-catalog-groups.test.tsx`
+  (+1: «Руки» = arms+triceps, «Ноги» = legs+calves, бейджи) и `manual-export-apk.test.ts` (+1: сводка фаз
+  `cycle-01`/`cycle-bb-11`/`missing-cycle`).
+- **По ревью (fix-first):** (1) `shoulderHeadForBlock` — передняя дельта (`перед собой|front|передн`) проверяется
+  до mid (front raise больше не `delt_mid`), rear добавлены `к лицу|тяга.*лиц` («Тяга к лицу с верёвкой»);
+  per-head разбивка `shoulders` в `contributionForBlock` вынесена из `else` — shoulders-изоляция
+  («Махи в наклоне на заднюю дельту», «Махи гантелями в стороны») в `analyzeManualVolume` идёт в
+  `delt_rear`/`delt_mid`, а не в агрегат `shoulders`; (2) маркер `autoregApplied` не наследуется
+  новыми/клонированными неделями (`resizeBbWeeks` исключает его из шаблона, `cloneWeekDeep` и
+  `insertDeloadWeek` вырезают, `copySessionToWeek` снимает с целевой недели при добавлении необработанной
+  копии) — повторный `applyAutoregToManualProgram` с тем же выводом применяется к новой неделе;
+  (3) `NumericDraftInput` live-ветка не вызывает `onCommit` при `next === value` (ввод у границы не рвёт
+  undo-коалесцинг); `autoCalcWeight` при `rir: undefined` считает по дефолту RIR 2 (0.92), чипы подходов
+  в `summary.tsx`/`ProgramEditorPanels.tsx` показывают `×R—`; `BulkApplyCard` синхронизирует
+  `rangeStart`/`rangeEnd` с `totalWeeks` (эффективные `effStart`/`effEnd` в применении/тостах/инпутах);
+  (4) тесты: +8 на `NumericDraftInput` (последовательный набор, no-op у max, запятая/точка, отрицательное,
+  Enter/revert, внешний value, `emptyTo`), confirm/cancel `daysPerWeek`, `BulkApplyCard` 5→3, RIR-очистка+🧮;
+  движки — raw `delt_*`/цель `shoulders`, `analyzeManualVolume`, персистентность маркера через
+  `normalizeUserProgram`/save/load, `insertDeloadWeek`+autoreg; новый `manual-autoreg-marker-clone.test.ts`
+  (clone/copySession/resize + autoreg); безусловные проверки бейджей `triceps`/`calves`; PDF-фазы
+  `Интенсификация`/`Пик`, приоритет `sourcePhases` над `phases`, `period: 'peak'`, цикл короче/длиннее
+  `totalWeeks` (клоны реальных шаблонов через локальный mock `getCycleById`).
+- **Проверки:** целевой vitest (после правок ревью) 34 файла / 478 тестов — `Test Files 34 passed (34)`,
+  `Tests 478 passed (478)`, `VITEST_EXIT=0`; scoped `tsc -p .tmp-tsconfig-lead14.json` (14 прод-файлов
+  волны, tmp удалён) — `TSC_EXIT=0`; `npm run verify:apk-design` — `[check-apk-markers] OK: all APK design
+  markers in place.`; `prettier --check` по 18 файлам и доку — `All matched files use Prettier code style!`
+  (legacy-файл `ProgramEditorPanels.tsx` без импортов отформатирован Prettier при точечной правке `×R—`);
+  `git diff --check` — exit 0.
 
 ## 16. Как проверять
 

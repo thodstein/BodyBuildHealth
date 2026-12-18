@@ -282,7 +282,7 @@ const PlanSummaryTableInner: React.FC<{
                                   color: DIM_STRONG,
                                 }}
                               >
-                                {set.reps}×R{set.rir}
+                                {set.reps}×R{set.rir ?? '—'}
                                 {set.weight ? `@${set.weight}кг` : ''}
                                 {set.note ? ` — ${set.note}` : ''}
                               </span>
