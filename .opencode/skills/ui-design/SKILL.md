@@ -58,3 +58,11 @@ Read the script when touching APK-facing markup; it enforces at least:
   `ruFracCount`, `RU_WEEKS`). Label maps follow `<DOMAIN>_LABEL_RU` (e.g. `BB_PHASE_LABEL_RU` in
   `bb-visual.engine.ts`). Escape/sanitize user text with `src/utils/text-sanitizer.ts`.
 - Nav labels are in `App.tsx` (Главная / Тренинг / Питание / Анализы / Риски / Фарма / БАДы); keep that order.
+
+## Visual QA workflow
+
+For design work, audits and before/after screenshots load `app-design-quality`. Tooling: Chrome DevTools MCP
+(`tools["chrome-devtools"].*`, headless/isolated, 390×844), `playwright-cli`, `browse` MCP, `/inspect`
+(`visual.inspect`). Global design skills: `opencode-design-visual-direction`, `opencode-design-interface-craft`,
+`opencode-design-token-accessibility`, `frontend-design`, `no-slop-ui`, `a11y-debugging`. Run the Vite dev server on
+`http://127.0.0.1:3000` with `BROWSER=none`; keep screenshots in `%TEMP%`, never in the repo.

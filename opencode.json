@@ -44,6 +44,25 @@
         "type": "remote",
         "url": "https://openalex.caseyjhand.com/mcp"
       },
+      "chrome-devtools": {
+        "type": "local",
+        "command": [
+          "cmd",
+          "/c",
+          "npx",
+          "-y",
+          "chrome-devtools-mcp@1.17.0",
+          "--headless",
+          "--isolated",
+          "--no-usage-statistics",
+          "--no-performance-crux",
+          "--viewport=390x844"
+        ],
+        "timeout": {
+          "startup": 45000,
+          "catalog": 45000
+        }
+      },
       "github": {
         "type": "remote",
         "url": "https://api.githubcopilot.com/mcp/"

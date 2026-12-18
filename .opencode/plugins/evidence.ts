@@ -8,9 +8,10 @@
  *                drug_label  DailyMed SPL label: indications, dosage, warnings, interactions
  *                substance   PubChem identity: formula, mass, SMILES, synonyms, CAS
  *                citation    verify a DOI/title: Crossref metadata + OpenAlex retraction/citation state
- *   web      — web_search over DuckDuckGo HTML (the built-in provider answers 403 on this network).
+ *   web      — web_search: DuckDuckGo HTML (browser-like headers), public SearXNG pool, Bing RSS/HTML fallback.
  *
- * It also registers a DuckDuckGo websearch *provider*, so the built-in `websearch` tool works again.
+ * It also registers a multi-engine websearch *provider*, so the built-in `websearch` tool works again without a VPN:
+ * DuckDuckGo / Bing / Yandex captcha or poison results for this IP, so the provider falls back to public SearXNG mirrors.
  *
  * Deliberately keyless and read-only: no account, no API key, nothing to configure. Every source below was
  * probed live from this machine; openFDA (api.fda.gov), NIH ODS (ods.od.nih.gov), USDA FDC and DSLD answer 403
@@ -54,10 +55,19 @@ function withTimeout(parent: AbortSignal | undefined, ms: number) {
   };
 }
 
-async function requestText(url: string, context: Abortable, accept = ACCEPT): Promise<string> {
-  const scope = withTimeout(context.signal, TIMEOUT_MS);
+async function requestText(
+  url: string,
+  context: Abortable,
+  accept = ACCEPT,
+  headers: Record<string, string> = {},
+  timeoutMs = TIMEOUT_MS,
+): Promise<string> {
+  const scope = withTimeout(context.signal, timeoutMs);
   try {
-    const response = await fetch(url, { signal: scope.signal, headers: { 'user-agent': UA, accept } });
+    const response = await fetch(url, {
+      signal: scope.signal,
+      headers: { 'user-agent': UA, accept, ...headers },
+    });
     const body = await response.text();
     if (!response.ok) {
       throw new Error(`HTTP ${response.status} для ${hostOf(url)}${body ? `: ${body.slice(0, 120)}` : ''}`);
@@ -338,15 +348,110 @@ function formatTrial(study: any, index: number): string[] {
 
 /* ------------------------------------------------------------ web search */
 
+// Mainstream engines challenge datacenter/regional IPs with captchas; browser-like headers + a multi-engine
+// fallback (DuckDuckGo HTML → public SearXNG mirrors → Bing RSS/HTML) keep search working without a VPN.
+const SEARCH_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const SEARCH_HEADERS: Record<string, string> = {
+  'user-agent': SEARCH_UA,
+  'accept-language': 'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7',
+};
+const SEARCH_HTML_ACCEPT = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.7';
+
+// Public SearXNG mirrors: each operator rate-limits per IP, so queries rotate across the pool and failures cool down.
+const SEARX_POOL = [
+  'https://search.dnslister.com',
+  'https://xka.cz',
+  'https://searx.ro',
+  'https://search.pereira.is',
+  'https://search.zina.dev',
+  'https://search.banke.cloud',
+  'https://searx.rhscz.eu',
+  'https://sx.xo.st',
+  'https://search.rowie.at',
+  'https://shrt.win',
+  'https://paulgo.io',
+  'https://search.femboy.ad',
+  'https://search.yuri.llc',
+  'https://searxng.website',
+  'https://www.isci.si',
+];
+// Small Yandex-backed metasearch (general Russian/English queries, no `site:` support), two mirrors for DNS/failover.
+const SEARX_YANDEX_FALLBACKS = ['https://searxng.world', 'https://searxng.online'];
+const SEARX_COOLDOWN_MS = 5 * 60_000;
+const searxCooldown = new Map<string, number>();
+let searxCursor = 0;
+
 function unwrapDuckUrl(href: string): string {
   const absolute = href.startsWith('//') ? `https:${href}` : href;
   try {
     const url = new URL(absolute);
     const target = url.searchParams.get('uddg');
-    return target ? decodeURIComponent(target) : absolute;
+    return target || absolute;
   } catch {
     return absolute;
   }
+}
+
+function unwrapBingUrl(href: string): string {
+  const absolute = decodeEntities(href);
+  try {
+    const url = new URL(absolute);
+    if (!/(^|\.)bing\.com$/i.test(url.hostname)) return absolute;
+    const u = url.searchParams.get('u');
+    if (!u || !u.startsWith('a1')) return absolute;
+    const base64 = u.slice(2).replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const bytes = Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
+    const decoded = new TextDecoder().decode(bytes);
+    return /^https?:\/\//i.test(decoded) ? decoded : absolute;
+  } catch {
+    return absolute;
+  }
+}
+
+function queryTokens(query: string): string[] {
+  return query
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/[^a-zа-яе0-9]+/gi, ' ')
+    .split(/\s+/)
+    .filter((token) => token.length >= 4 && !/^(site|https?|www)$/.test(token))
+    .map((token) => token.slice(0, 5));
+}
+
+function siteDomain(query: string): string | null {
+  const site = /\bsite:([^\s]+)/i
+    .exec(query)?.[1]
+    ?.replace(/^https?:\/\//, '')
+    .replace(/\/.*$/, '');
+  return site ? site.toLowerCase().replace(/^www\./, '') : null;
+}
+
+function hitMatchesDomain(hit: SearchHit, domain: string): boolean {
+  try {
+    const host = new URL(hit.url).hostname.toLowerCase().replace(/^www\./, '');
+    return host === domain || host.endsWith(`.${domain}`);
+  } catch {
+    return false;
+  }
+}
+
+/** Reject an engine's output when its top hits miss the query terms or ignore a `site:` constraint (Bing poison). */
+function hitsLookRelevant(query: string, hits: SearchHit[]): boolean {
+  const tokens = queryTokens(query.replace(/\bsite:\S+/gi, ' '));
+  const hay = hits
+    .slice(0, 8)
+    .map((hit) => `${hit.title} ${hit.snippet} ${hit.url}`)
+    .join(' ')
+    .toLowerCase()
+    .replace(/ё/g, 'е');
+  if (tokens.length > 0) {
+    const required = tokens.length <= 2 ? 1 : Math.ceil(tokens.length / 2);
+    const matched = tokens.filter((token) => hay.includes(token)).length;
+    if (matched < required) return false;
+  }
+  return true;
 }
 
 async function duckHtml(query: string, limit: number, context: Abortable): Promise<SearchHit[]> {
@@ -354,7 +459,10 @@ async function duckHtml(query: string, limit: number, context: Abortable): Promi
     `https://html.duckduckgo.com/html/?q=${q(query)}&kl=us-en`,
     context,
     'text/html,application/xhtml+xml',
+    SEARCH_HEADERS,
+    8000,
   );
+  if (/anomaly\.js|challenge-form|bots use DuckDuckGo/i.test(html)) throw new Error('капча антибота');
   const hits: SearchHit[] = [];
   const anchor = /<a[^>]*class=["']result__a["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
   let match: RegExpExecArray | null;
@@ -369,39 +477,166 @@ async function duckHtml(query: string, limit: number, context: Abortable): Promi
   return hits;
 }
 
-async function duckLite(query: string, limit: number, context: Abortable): Promise<SearchHit[]> {
-  const html = await requestText(
-    `https://lite.duckduckgo.com/lite/?q=${q(query)}`,
-    context,
-    'text/html,application/xhtml+xml',
-  );
+function parseSearxHtml(html: string, source: string, limit: number): SearchHit[] {
   const hits: SearchHit[] = [];
-  const anchor = /<a[^>]*class=['"]result-link['"][^>]*href=['"]([^"']+)['"][^>]*>([\s\S]*?)<\/a>/gi;
+  const article = /<article[^>]*class=["'][^"']*result[^"']*["'][^>]*>([\s\S]*?)<\/article>/gi;
   let match: RegExpExecArray | null;
-  while ((match = anchor.exec(html)) && hits.length < limit) {
-    const url = unwrapDuckUrl(match[1]);
-    const title = plain(match[2]);
-    if (!url || !title) continue;
-    const rest = html.slice(anchor.lastIndex, anchor.lastIndex + 2500);
-    const snippet = /class=['"]result-snippet['"][^>]*>([\s\S]*?)<\/td>/i.exec(rest);
-    hits.push({ url, title, snippet: snippet ? clip(plain(snippet[1]), 300) : '', engine: 'duckduckgo-lite' });
+  while ((match = article.exec(html)) && hits.length < limit) {
+    const block = match[1];
+    const urlMatch =
+      /<a[^>]*href=["'](https?:\/\/[^"']+)["'][^>]*class=["'][^"']*url_header[^"']*["']/i.exec(block) ??
+      /<a[^>]*class=["'][^"']*url_header[^"']*["'][^>]*href=["'](https?:\/\/[^"']+)["']/i.exec(block) ??
+      /<h3[^>]*>[\s\S]*?<a[^>]*href=["'](https?:\/\/[^"']+)["']/i.exec(block);
+    if (!urlMatch) continue;
+    const url = decodeEntities(urlMatch[1]);
+    const titleMatch = /<h3[^>]*>([\s\S]*?)<\/h3>/i.exec(block);
+    const title = plain(titleMatch ? titleMatch[1] : '');
+    if (!title || !/^https?:\/\//i.test(url)) continue;
+    const snippetMatch =
+      /<p[^>]*class=["'][^"']*content[^"']*["'][^>]*>([\s\S]*?)<\/p>/i.exec(block) ??
+      /<p[^>]*>([\s\S]*?)<\/p>/i.exec(block);
+    hits.push({
+      url,
+      title,
+      snippet: snippetMatch ? clip(plain(snippetMatch[1]), 300) : '',
+      engine: `searxng (${source})`,
+    });
   }
   return hits;
 }
 
-async function searchWeb(query: string, limit: number, context: Abortable): Promise<SearchHit[]> {
-  const attempts: Array<(input: string, size: number, ctx: Abortable) => Promise<SearchHit[]>> = [duckHtml, duckLite];
+async function searxSearch(query: string, limit: number, context: Abortable): Promise<SearchHit[]> {
   const problems: string[] = [];
-  for (const attempt of attempts) {
+  const now = Date.now();
+  const startAt = searxCursor % SEARX_POOL.length;
+  const rotated = [...SEARX_POOL.slice(startAt), ...SEARX_POOL.slice(0, startAt)].filter(
+    (base) => (searxCooldown.get(base) ?? 0) <= now,
+  );
+  for (const base of rotated.slice(0, 3)) {
     try {
-      const hits = await attempt(query, limit, context);
-      if (hits.length > 0) return hits;
-      problems.push('пустая выдача');
+      const html = await requestText(`${base}/search?q=${q(query)}`, context, SEARCH_HTML_ACCEPT, SEARCH_HEADERS, 7000);
+      const hits = parseSearxHtml(html, hostOf(base), limit);
+      if (hits.length === 0) throw new Error('пустая выдача/лимит IP');
+      searxCursor = (SEARX_POOL.indexOf(base) + 1) % SEARX_POOL.length;
+      return hits;
     } catch (error) {
-      problems.push(error instanceof Error ? error.message : String(error));
+      searxCooldown.set(base, Date.now() + SEARX_COOLDOWN_MS);
+      problems.push(`${hostOf(base)}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  throw new Error(`поиск не дал результатов (${problems.join('; ')})`);
+  // Move the rotation window so the next search tries different mirrors instead of hammering the same three.
+  searxCursor = (startAt + 1) % SEARX_POOL.length;
+  // Small Yandex-backed metasearch: works for general Russian/English queries, has no `site:` support.
+  if (!/\bsite:/i.test(query)) {
+    const problems2: string[] = [];
+    for (const base of SEARX_YANDEX_FALLBACKS) {
+      if ((searxCooldown.get(base) ?? 0) > Date.now()) continue;
+      try {
+        const html = await requestText(
+          `${base}/search?q=${q(query)}`,
+          context,
+          SEARCH_HTML_ACCEPT,
+          SEARCH_HEADERS,
+          9000,
+        );
+        const hits = parseSearxHtml(html, hostOf(base), limit);
+        if (hits.length > 0) return hits;
+        throw new Error('пустая выдача');
+      } catch (error) {
+        searxCooldown.set(base, Date.now() + 2 * 60_000);
+        problems2.push(`${hostOf(base)}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    problems.push(...problems2);
+  }
+  throw new Error(problems.join('; ') || 'все зеркала на паузе');
+}
+
+function xmlField(block: string, tag: string): string {
+  const match = new RegExp(`<${tag}[^>]*>(?:<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>|([\\s\\S]*?))<\\/${tag}>`, 'i').exec(
+    block,
+  );
+  return match ? (match[1] ?? match[2] ?? '').trim() : '';
+}
+
+async function bingRss(query: string, limit: number, context: Abortable): Promise<SearchHit[]> {
+  const xml = await requestText(
+    `https://www.bing.com/search?format=rss&q=${q(query)}&count=${limit}&setlang=en`,
+    context,
+    'application/rss+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5',
+    SEARCH_HEADERS,
+    8000,
+  );
+  const hits: SearchHit[] = [];
+  const item = /<item>([\s\S]*?)<\/item>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = item.exec(xml)) && hits.length < limit) {
+    const block = match[1];
+    const title = plain(xmlField(block, 'title')).replace(/\.$/, '');
+    const url = decodeEntities(xmlField(block, 'link'));
+    const snippet = clip(plain(xmlField(block, 'description')), 300);
+    if (!title || !/^https?:\/\//i.test(url)) continue;
+    hits.push({ url, title, snippet, engine: 'bing-rss' });
+  }
+  return hits;
+}
+
+async function bingHtml(query: string, limit: number, context: Abortable): Promise<SearchHit[]> {
+  const html = await requestText(
+    `https://www.bing.com/search?q=${q(query)}&count=${limit}`,
+    context,
+    'text/html,application/xhtml+xml',
+    SEARCH_HEADERS,
+    9000,
+  );
+  const hits: SearchHit[] = [];
+  for (const part of html.split(/<li class="b_algo"/i).slice(1)) {
+    if (hits.length >= limit) break;
+    const end = part.search(/<\/li>/i);
+    const block = end > 0 ? part.slice(0, end) : part.slice(0, 6000);
+    const anchor = /<h2[^>]*>[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i.exec(block);
+    if (!anchor) continue;
+    const url = unwrapBingUrl(anchor[1]);
+    const title = plain(anchor[2]);
+    if (!title || !/^https?:\/\//i.test(url)) continue;
+    const caption = /<p[^>]*>([\s\S]*?)<\/p>/i.exec(block);
+    hits.push({ url, title, snippet: caption ? clip(plain(caption[1]), 300) : '', engine: 'bing' });
+  }
+  return hits;
+}
+
+type SearchAttempt = (query: string, limit: number, context: Abortable) => Promise<SearchHit[]>;
+
+async function searchWeb(query: string, limit: number, context: Abortable): Promise<SearchHit[]> {
+  const attempts: Array<[string, SearchAttempt]> = [
+    ['duckduckgo', duckHtml],
+    ['searxng', searxSearch],
+    ['bing-rss', bingRss],
+    ['bing', bingHtml],
+  ];
+  const problems: string[] = [];
+  const domain = siteDomain(query);
+  for (const [name, attempt] of attempts) {
+    try {
+      let hits = await attempt(query, limit, context);
+      if (domain) hits = hits.filter((hit) => hitMatchesDomain(hit, domain));
+      if (hits.length === 0) {
+        problems.push(`${name}: пустая выдача${domain ? ' по site:' : ''}`);
+        continue;
+      }
+      if (!hitsLookRelevant(query, hits)) {
+        problems.push(`${name}: выдача не по запросу`);
+        continue;
+      }
+      return hits;
+    } catch (error) {
+      problems.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  throw new Error(
+    `поиск не дал результатов (${problems.join('; ')}). Движки могли временно ограничить IP — повтори позже, ` +
+      'проверь VPN или открой поиск через `browse`.',
+  );
 }
 
 function formatHits(hits: SearchHit[], query: string): string {
@@ -1018,15 +1253,16 @@ export default Plugin.define({
 
       editor.namespace({
         name: 'web',
-        description: 'Web search that actually works on this network (DuckDuckGo HTML)',
+        description: 'Web search without API key/VPN: DuckDuckGo → SearXNG pool → Bing fallback',
       });
 
       editor.add({
         name: 'search',
         description:
-          'Веб-поиск (DuckDuckGo HTML, без ключа): заголовок + URL + сниппет. Используй для цен, вендоров, форумов, ' +
-          'новостей, документации и когда встроенный `websearch` вернул пусто/403. Для медицинских фактов после ' +
-          'поиска проверяй первоисточник через `evidence_literature`.',
+          'Веб-поиск без ключа и VPN (DuckDuckGo HTML → публичные SearXNG-зеркала → Bing RSS/HTML; браузерные ' +
+          'заголовки, ротация зеркал при капче/лимите IP): заголовок + URL + сниппет. Используй для цен, вендоров, ' +
+          'форумов, новостей, документации и когда встроенный `websearch` вернул пусто/ошибку. Для медицинских ' +
+          'фактов после поиска проверяй первоисточник через `evidence_literature`.',
         options: { namespace: 'web', codemode: true },
         input: {
           type: 'object',
@@ -1054,12 +1290,12 @@ export default Plugin.define({
       });
     });
 
-    // The built-in websearch provider answers 403 on this network, so register DuckDuckGo as the default one.
+    // The built-in websearch provider answers 403 on this network, so register the multi-engine chain as default.
     try {
       await ctx.websearch.transform((editor) => {
         editor.add({
           id: 'duckduckgo',
-          name: 'DuckDuckGo HTML',
+          name: 'Web search (DuckDuckGo → SearXNG → Bing)',
           execute: async ({ query }, hookContext) => {
             const hits = await searchWeb(query, 10, hookContext);
             return hits.map((hit) => ({ url: hit.url, title: hit.title, content: hit.snippet, time: {} }));
