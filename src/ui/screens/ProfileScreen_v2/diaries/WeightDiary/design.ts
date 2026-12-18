@@ -9,6 +9,14 @@ import { colors, withAlpha } from '../../ui';
 export const FONT =
   "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, sans-serif";
 
+/**
+ * Тёмный ink для текста на акцентной заливке (WCAG AA во всех темах):
+ * связка с --accent-contrast (styles.css / styles-native.css: light-тема
+ * переводит акцент в тёмный #3a7300 и ink в #ffffff, тёмные акценты —
+ * в #0a1a08/#05281b/...). Фолбэк — #04222a как в кнопках тренера.
+ */
+export const ACCENT_INK = 'var(--accent-contrast, #04222a)';
+
 /** Системные цвета iOS (dark) */
 export const c = {
   bg: '#0a0a0a',
@@ -207,7 +215,7 @@ export const btnPrimary: React.CSSProperties = {
   cursor: 'pointer',
   background: c.gradGreen,
   border: `1px solid ${withAlpha(colors.primary, '73')}`,
-  color: '#fff',
+  color: ACCENT_INK,
   fontSize: 13.5,
   fontWeight: 700,
   fontFamily: FONT,
@@ -316,7 +324,7 @@ export const segBtn = (active: boolean): React.CSSProperties => ({
   fontWeight: active ? 800 : 600,
   fontFamily: FONT,
   whiteSpace: 'nowrap',
-  color: active ? '#fff' : c.text3,
+  color: active ? ACCENT_INK : c.text3,
   background: active ? `linear-gradient(135deg, ${colors.primary}, ${withAlpha(colors.primary, 'cc')})` : 'transparent',
   boxShadow: active ? `0 4px 14px ${withAlpha(colors.primary, '52')}, inset 0 1px 0 rgba(255,255,255,0.2)` : 'none',
   transition: 'background 0.15s, color 0.15s, box-shadow 0.15s',

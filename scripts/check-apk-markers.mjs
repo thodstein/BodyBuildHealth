@@ -985,43 +985,26 @@ for (const hook of [
 ])
   mustContain(NOTES_UI, hook, `notes hook ${hook}`);
 
-// Диапазоны JSX-комментариев {/* ... */}. Нужны, чтобы закомментированную кнопку
-// не считать рабочей, и при этом не спотыкаться о "audio/*" внутри атрибутов
-// (наивный поиск /* делал «в комментарии» весь остаток файла).
-function jsxCommentRanges(text) {
-  const ranges = [];
-  let from = text.indexOf('{/*');
-  while (from >= 0) {
-    const close = text.indexOf('*/}', from + 3);
-    const to = close < 0 ? text.length : close + 3;
-    ranges.push([from, to]);
-    from = text.indexOf('{/*', to);
-  }
-  return ranges;
-}
-
 // Сканер тап-таргетов по открывающему тегу <button>/<input>. Тег разбирается
 // целиком (с учётом {} и кавычек), иначе `=>` в onClick обрывает поиск.
-// Размеры — числом или строкой ('32px'): minHeight < 44, height < 44, либо
-// width < 44 при авто-высоте (иконка без паддинга). Чекбокс/радио пропускаем:
-// цель — <label> в 44px вокруг.
+// Размеры — числом или строкой ('32px'): minHeight < 44, height < 44,
+// minWidth < 44, либо width < 44 при авто-высоте (иконка без паддинга).
+// Комментарии/строки вырезаются общим stripCommentsAndMarkStrings (JSX-комментарии
+// `{/* */}` — тоже block-comment, поэтому не глотают файл и не дают ложных срабатываний).
+// Чекбокс/радио пропускаем: цель — <label> в 44px вокруг. Range-слайдеры НЕ
+// исключаются: у них должен быть реальный 44px-хитбокс (height/minHeight 44).
 function tapTargetViolations(text) {
   const violations = [];
-  const comments = jsxCommentRanges(text);
-  for (const m of text.matchAll(/<(button|input)\b/g)) {
-    const before = text.slice(0, m.index);
-    const lineStart = before.lastIndexOf('\n') + 1;
-    const inComment =
-      comments.some(([from, to]) => m.index >= from && m.index < to) ||
-      before.slice(lineStart).trimStart().startsWith('//');
-    if (inComment) continue;
+  const { code, inString } = stripCommentsAndMarkStrings(text);
+  for (const m of code.matchAll(/<(button|input)\b/g)) {
+    if (inString[m.index]) continue;
     let curly = 0;
     let quote = null;
     let end = -1;
-    for (let i = m.index + m[0].length; i < text.length; i++) {
-      const ch = text[i];
+    for (let i = m.index + m[0].length; i < code.length; i++) {
+      const ch = code[i];
       if (quote) {
-        if (ch === quote && text[i - 1] !== '\\') quote = null;
+        if (ch === quote && code[i - 1] !== '\\') quote = null;
         continue;
       }
       if (ch === '"' || ch === "'" || ch === '`') quote = ch;
@@ -1032,13 +1015,13 @@ function tapTargetViolations(text) {
         break;
       }
     }
-    const at = before.split('\n').length;
+    const at = code.slice(0, m.index).split('\n').length;
     if (end < 0) {
       violations.push(`${at}: тег не разобран`);
       continue;
     }
-    const tag = text.slice(m.index, end);
-    if (/type=["'](checkbox|radio)["']/.test(tag)) continue;
+    const tag = code.slice(m.index, end);
+    if (/type\s*=\s*(?:["']\s*(checkbox|radio)\s*["']|\{\s*["'](checkbox|radio)["']\s*\})/.test(tag)) continue;
     const px = (name) => {
       const found = new RegExp(`${name}:\\s*['"]?(\\d+)(?:px)?['"]?`).exec(tag);
       return found ? Number(found[1]) : 0;
@@ -1046,8 +1029,10 @@ function tapTargetViolations(text) {
     const minH = px('minHeight');
     const h = px('height');
     const w = px('width');
+    const minW = px('minWidth');
     if (minH && minH < 44) violations.push(`${at}: minHeight ${minH}px`);
     else if (h && h < 44) violations.push(`${at}: height ${h}px`);
+    else if (minW && minW < 44) violations.push(`${at}: minWidth ${minW}px`);
     else if (!h && w && w < 44) violations.push(`${at}: width ${w}px`);
   }
   return violations;
@@ -1066,6 +1051,29 @@ for (const [sample, expectBad, label] of [
   ["<button onClick={() => go('x')}>x</button>", false, 'стрелка без размеров'],
   ["<button style={{ ...btn('ghost'), minHeight: 44 }}>x</button>", false, 'btn + 44'],
   ['<input type="checkbox" style={{ width: 18, height: 18 }} />', false, 'чекбокс в label'],
+  ['<input type = "checkbox" style={{ width: 18, height: 18 }} />', false, 'чекбокс с пробелами'],
+  ['<input type="range" style={{ width: 100, height: 6 }} />', true, 'range 6px без 44px-хитбокса'],
+  [
+    '<input type="range" style={{ width: "100%", height: 44, minHeight: 44, opacity: 0 }} />',
+    false,
+    'range с 44px-хитбоксом',
+  ],
+  ['<button style={{ minHeight: 44, minWidth: 34 }}>x</button>', true, 'minWidth 34'],
+  ['<button style={{ minHeight: 44, minWidth: 44 }}>x</button>', false, 'minWidth 44'],
+  ['/* <button style={{ minHeight: 24 }}>x</button> */', false, 'блочный комментарий'],
+  ['const s = "{/*"; <button style={{ minHeight: 24 }}>x</button>', true, 'незакрытый {/* не глотает файл'],
+  [
+    'const accept = \'image/*\'; const close = "*/";\n<button style={{ minHeight: 24 }}>x</button>',
+    true,
+    '/* в строке не глотает кнопку до */ в другой строке',
+  ],
+  ['const tpl = `<button style={{ minHeight: 24 }}>x</button>`;', false, 'кнопка в шаблонной строке'],
+  [
+    'const f = (x) => `"${x.replace(/"/g, \'""\')}"`;\n<button style={{ minHeight: 24 }}>x</button>',
+    true,
+    'regex-кавычка в ${} не рассинхронизирует лексер',
+  ],
+  ['const re = /<button style={{ minHeight: 24 }}>/;', false, 'кнопка внутри regex-литерала'],
   ['// <button style={{ minHeight: 24 }}>x</button>', false, 'закомментированная кнопка'],
   ['{/* <button style={{ minHeight: 24 }}>x</button> */}', false, 'JSX-комментарий'],
   ['<button style={{ width: 44, height: 44 }}>x</button>', false, '44×44'],
@@ -1149,6 +1157,36 @@ function stripCommentsAndMarkStrings(text) {
     mark(segStart, n);
     return n;
   }
+  // Можно ли в позиции pos начинать regex-литерал (а не деление). JSX-теги
+  // намеренно исключены (`<`/`>`), чтобы `</button>` не принимался за regex.
+  function regexAllowed(pos) {
+    let j = pos - 1;
+    while (j >= 0 && /\s/.test(text[j])) j--;
+    if (j < 0) return true;
+    const prev = text[j];
+    if ('(=:,![&|?{};+-*%^~'.includes(prev)) return true;
+    if (/[A-Za-z_$]/.test(prev)) {
+      let k = j;
+      while (k >= 0 && /[\w$]/.test(text[k])) k--;
+      return [
+        'return',
+        'typeof',
+        'case',
+        'in',
+        'of',
+        'new',
+        'delete',
+        'void',
+        'instanceof',
+        'yield',
+        'await',
+        'else',
+        'do',
+        'throw',
+      ].includes(text.slice(k + 1, j + 1));
+    }
+    return false;
+  }
   function scanCode(i, templateExpr) {
     let depth = 0;
     while (i < n) {
@@ -1168,6 +1206,43 @@ function stripCommentsAndMarkStrings(text) {
         i = Math.min(n, i + 2);
         blank(start, i);
         continue;
+      }
+      if (ch === '/' && regexAllowed(i)) {
+        // Regex-литерал (/"/g, /<button/, /[/]/): кавычки и слэши внутри —
+        // часть литерала, а не начало JS-строки/комментария.
+        let j = i + 1;
+        let closed = false;
+        let inClass = false;
+        while (j < n) {
+          const c = text[j];
+          if (c === '\\') {
+            j += 2;
+            continue;
+          }
+          if (c === '\n' || c === '\r') break;
+          if (inClass) {
+            if (c === ']') inClass = false;
+            j += 1;
+            continue;
+          }
+          if (c === '[') {
+            inClass = true;
+            j += 1;
+            continue;
+          }
+          if (c === '/') {
+            closed = true;
+            j += 1;
+            break;
+          }
+          j += 1;
+        }
+        if (closed) {
+          while (j < n && /[A-Za-z]/.test(text[j])) j += 1;
+          mark(i, j);
+          i = j;
+          continue;
+        }
       }
       if (ch === '"' || ch === "'") {
         const start = i;
@@ -1243,6 +1318,56 @@ const profileUiFiles = [];
     }
   }
 })(PROFILE_UI_DIR);
+
+// Тап-норма 44px по всему профилю (не только заметкам): сканер открывающих
+// тегов <button>/<input> по всем исходникам ProfileScreen_v2 без тестов.
+const profileTapViolations = [];
+for (const rel of profileUiFiles) {
+  for (const msg of tapTargetViolations(readFileSync(join(root, rel), 'utf8'))) {
+    profileTapViolations.push(`${rel}: ${msg}`);
+  }
+}
+if (profileTapViolations.length) {
+  fails.push(`TAP-44 в профиле — ${profileTapViolations.slice(0, 5).join('; ')}`);
+}
+
+// Тап-норма 44px в CSS профиля: APK-слой (styles-native.css) не должен
+// перебивать inline 44px селекторами .profile-*/.pf-* с min-height/min-width < 44.
+// Иначе сканер исходников зелёный, а кнопка в APK реально 38–40px.
+function profileCssMinSizeViolations(cssText) {
+  const out = [];
+  const clean = cssText.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
+  for (const m of clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const sel = m[1].trim().replace(/\s+/g, ' ');
+    if (!/\.(profile|pf)-[\w-]+/.test(sel)) continue;
+    const at = clean.slice(0, m.index).split('\n').length;
+    for (const d of m[2].matchAll(/(?:^|[;\s])(min-height|min-width)\s*:\s*([^;!]+)/g)) {
+      const val = d[2].trim();
+      const num = parseFloat(val);
+      if (/^\d+(\.\d+)?px$/.test(val) && num < 44) out.push(`L${at} [${sel}] ${d[1]}: ${val}`);
+    }
+  }
+  return out;
+}
+for (const [css, expectBad, label] of [
+  ['html.app-native .profile-boolchip { min-height: 40px !important; }', true, 'CSS профиля 40px'],
+  ['html.app-native .pf-undo { min-width: 32px !important; }', true, 'CSS профиля min-width 32'],
+  ['html.app-native .pf-undo { min-height: 44px !important; }', false, 'CSS профиля 44px'],
+  ['html.app-native .other { min-height: 30px !important; }', false, 'CSS не профиля'],
+  ['html.app-native .profile-x { height: 8px; }', false, 'CSS height без min-* (индикатор)'],
+]) {
+  const flagged = profileCssMinSizeViolations(css).length > 0;
+  if (flagged !== expectBad) fails.push(`SELFTEST CSS-тап-нормы: "${label}" → ${flagged ? 'флаг' : 'пропуск'}`);
+}
+const profileCssViolations = [];
+for (const rel of ['src/styles-native.css', 'src/styles.css']) {
+  for (const msg of profileCssMinSizeViolations(readFileSync(join(root, rel), 'utf8'))) {
+    profileCssViolations.push(`${rel}: ${msg}`);
+  }
+}
+if (profileCssViolations.length) {
+  fails.push(`TAP-44 CSS профиля — ${profileCssViolations.slice(0, 5).join('; ')}`);
+}
 
 // Самопроверка 7g: комментарии/строки не должны давать ложных срабатываний,
 // а голые confirm/alert, window?.showToast/globalThis и многострочный

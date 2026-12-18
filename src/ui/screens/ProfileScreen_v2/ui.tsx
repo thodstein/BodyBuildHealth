@@ -12,8 +12,15 @@ export const colors = {
   border: 'rgba(255,255,255,0.10)',
   borderHover: 'rgba(255,255,255,0.20)',
   text: '#fff',
-  textMuted: 'rgba(255,255,255,0.55)',
-  textSubtle: 'rgba(255,255,255,0.35)',
+  // WCAG 2.2 AA для мелких подписей 10–11px на bgSolid #1c1c20 и фоне #0a0a0d:
+  // textMuted 0.68 — 8.42:1 / 9.19:1, textSubtle 0.52 — 5.47:1 / 5.69:1.
+  // Иерархия сохранена: text (#fff) > textMuted (0.68) > textSubtle (0.52).
+  // Цвета через var(--pf-…, rgba(...)): глобальное правило GRAY-TEXT→WHITE
+  // (styles.css) красит inline `color: rgba(255,255,255,0.x)` в #fff !important,
+  // а var-строка под него не попадает — иерархия text > textMuted > textSubtle
+  // реально отображается и в тёмной теме. Фолбэки проверены на AA (WCAG 2.2).
+  textMuted: 'var(--pf-text-muted, rgba(255,255,255,0.68))',
+  textSubtle: 'var(--pf-text-subtle, rgba(255,255,255,0.52))',
   primary: 'var(--profile-accent, #34d399)',
   primaryDim: 'rgba(var(--profile-accent-rgb, 52, 211, 153), 0.15)',
   warning: '#f59e0b',
@@ -49,6 +56,15 @@ export const PROFILE_ACCENT_RGB_VAR = 'var(--profile-accent-rgb, 52, 211, 153)';
 let withAlphaCache: ((c: string, hexAlpha: string) => string) | null = null;
 export const withAlpha = (c: string, hexAlpha: string): string => {
   if (!withAlphaCache) withAlphaCache = makeAlpha(PROFILE_ACCENT_VAR, PROFILE_ACCENT_RGB_VAR);
+  // var(--pf-…, rgba(r,g,b,a)) + hex-альфа: разворачиваем фолбэк в валидный
+  // rgba (иначе `${var}10` — невалидный CSS: StatCard SleepDiary, LiveBadge BP).
+  const varRgba = /^var\([^,]+,\s*rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*[\d.]+\s*)?\)\s*\)$/.exec(
+    c.trim(),
+  );
+  if (varRgba) {
+    const a = Math.round((parseInt(hexAlpha, 16) / 255) * 1000) / 1000;
+    return `rgba(${varRgba[1]}, ${varRgba[2]}, ${varRgba[3]}, ${a})`;
+  }
   return withAlphaCache(c, hexAlpha);
 };
 
@@ -590,7 +606,7 @@ export const SliderInput: React.FC<{
           </span>
         </div>
       )}
-      <div style={{ position: 'relative', height: 32, display: 'flex', alignItems: 'center' }}>
+      <div className="pf-range-hit" style={{ position: 'relative', height: 44, display: 'flex', alignItems: 'center' }}>
         <div
           style={{
             position: 'absolute',
@@ -624,7 +640,8 @@ export const SliderInput: React.FC<{
           style={{
             position: 'relative',
             width: '100%',
-            height: 32,
+            height: 44,
+            minHeight: 44,
             opacity: 0,
             cursor: 'pointer',
             margin: 0,
@@ -633,7 +650,7 @@ export const SliderInput: React.FC<{
         <div
           style={{
             position: 'absolute',
-            left: `calc(${pct}% - 11px)`,
+            left: `calc(${pct}% - ${pct * 0.22}px)`,
             width: 22,
             height: 22,
             borderRadius: '50%',
@@ -847,9 +864,7 @@ export const Field: React.FC<{
   <div className="profile-field" style={{ marginBottom: 13, ...(fullWidth ? { gridColumn: '1 / -1' } : {}), ...style }}>
     <label style={labelStyle}>{label}</label>
     {children}
-    {hint && (
-      <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.45)', marginTop: 5, lineHeight: 1.4 }}>{hint}</div>
-    )}
+    {hint && <div style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 5, lineHeight: 1.4 }}>{hint}</div>}
   </div>
 );
 
@@ -1152,7 +1167,7 @@ export const PopupValueEditor: React.FC<{
           style={{
             fontSize: 16,
             fontWeight: 800,
-            color: hasValue ? '#fff' : 'rgba(255,255,255,0.3)',
+            color: hasValue ? '#fff' : colors.textSubtle,
             whiteSpace: 'nowrap',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
@@ -1565,26 +1580,67 @@ export const PopupValueEditor: React.FC<{
                       +
                     </button>
                   </div>
-                  <input
-                    type="range"
-                    min={min ?? 0}
-                    max={max ?? 300}
-                    step={step}
-                    value={sliderVal}
-                    onChange={(e) => setLocal(e.target.value)}
-                    aria-label={label}
+                  <div
+                    className="pf-range-hit"
                     style={{
-                      width: '100%',
-                      height: 6,
-                      borderRadius: 3,
-                      cursor: 'pointer',
+                      position: 'relative',
+                      height: 44,
+                      display: 'flex',
+                      alignItems: 'center',
                       margin: '0 0 8px',
-                      outline: 'none',
-                      appearance: 'none',
-                      WebkitAppearance: 'none',
-                      background: `linear-gradient(to right, ${c} 0%, ${c} ${sliderPct}%, rgba(255,255,255,0.1) ${sliderPct}%, rgba(255,255,255,0.1) 100%)`,
                     }}
-                  />
+                  >
+                    <div
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        right: 0,
+                        height: 6,
+                        borderRadius: 3,
+                        background: 'rgba(255,255,255,0.1)',
+                      }}
+                    />
+                    <div
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        width: `${sliderPct}%`,
+                        height: 6,
+                        borderRadius: 3,
+                        background: c,
+                      }}
+                    />
+                    <div
+                      style={{
+                        position: 'absolute',
+                        left: `calc(${sliderPct}% - ${sliderPct * 0.18}px)`,
+                        width: 18,
+                        height: 18,
+                        borderRadius: '50%',
+                        background: c,
+                        boxShadow: '0 0 8px rgba(0,0,0,0.35)',
+                        pointerEvents: 'none',
+                      }}
+                    />
+                    <input
+                      type="range"
+                      min={min ?? 0}
+                      max={max ?? 300}
+                      step={step}
+                      value={sliderVal}
+                      onChange={(e) => setLocal(e.target.value)}
+                      aria-label={label}
+                      style={{
+                        position: 'relative',
+                        width: '100%',
+                        height: 44,
+                        minHeight: 44,
+                        opacity: 0,
+                        cursor: 'pointer',
+                        margin: 0,
+                      }}
+                    />
+                  </div>
                   <div
                     style={{
                       display: 'flex',
@@ -1656,7 +1712,7 @@ export const PopupValueEditor: React.FC<{
                         ...inputBase,
                         background: `linear-gradient(135deg, ${c}, ${withAlpha(c, 'bb')})`,
                         border: `1px solid ${c}`,
-                        color: '#000',
+                        color: 'var(--accent-contrast, #000)',
                         cursor: 'pointer',
                         fontWeight: 700,
                         minHeight: 44,
@@ -1747,7 +1803,7 @@ export const PopupValueEditor: React.FC<{
                         ...inputBase,
                         background: `linear-gradient(135deg, ${c}, ${withAlpha(c, 'bb')})`,
                         border: `1px solid ${c}`,
-                        color: '#000',
+                        color: 'var(--accent-contrast, #000)',
                         cursor: 'pointer',
                         fontWeight: 700,
                         minHeight: 44,

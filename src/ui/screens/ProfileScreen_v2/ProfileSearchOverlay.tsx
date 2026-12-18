@@ -359,7 +359,7 @@ export const ProfileSearchOverlay: React.FC<ProfileSearchOverlayProps> = ({
                   fontWeight: 800,
                   letterSpacing: '0.8px',
                   textTransform: 'uppercase',
-                  color: 'rgba(255,255,255,0.52)',
+                  color: colors.textSubtle,
                 }}
               >
                 <span>{group.label}</span>

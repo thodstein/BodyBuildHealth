@@ -311,4 +311,64 @@ describe('ProfileSearch — архивы дневников', () => {
     const newest = await searchProfile('метка-204', localStorage);
     expect(diaryGroup(newest)!.total).toBe(1);
   });
+
+  it('битый JSON в live-ключе не роняет поиск: архивные записи всё равно находятся', async () => {
+    localStorage.setItem('he_sleep_diary', '{битый live json');
+    localStorage.setItem(
+      PROFILE_SEARCH_DIARY_ARCHIVE_KEYS.sleep,
+      JSON.stringify([{ date: '2020-02-02', hours: 7, quality: 4, notes: 'архив после битого live' }]),
+    );
+
+    const out = await searchProfile('архив после битого', localStorage);
+    const group = diaryGroup(out);
+    expect(group).toBeTruthy();
+    expect(group!.total).toBe(1);
+    expect(group!.items[0].subtitle).toContain('Архив: Сон');
+    expect(group!.items[0].subtitle).toContain('02.02.2020');
+    expect(group!.items[0].badge).toBe('Архив');
+
+    render(<ProfileSearchOverlay onNavigate={() => {}} />);
+    openSearchEvent();
+    await waitFor(() => expect(overlayEl()).not.toBeNull());
+    fireEvent.change(inputEl(), { target: { value: 'архив после битого' } });
+    const row = await waitForResult('diaries');
+    expect(row.textContent).toContain('Архив: Сон');
+  });
+
+  it('дедупликация live/архив по содержимому: id только в одной копии — запись остаётся одна', async () => {
+    // live с id, архив без id — остаётся live-копия.
+    localStorage.setItem(
+      'he_sleep_diary',
+      JSON.stringify([
+        { id: 'sleep-live-1', date: '2025-06-01', hours: 7.5, quality: 4, notes: 'дубль id только в live-сон' },
+      ]),
+    );
+    localStorage.setItem(
+      PROFILE_SEARCH_DIARY_ARCHIVE_KEYS.sleep,
+      JSON.stringify([{ date: '2025-06-01', hours: 7.5, quality: 4, notes: 'дубль id только в live-сон' }]),
+    );
+    // live без id, архив с id — тоже остаётся одна live-копия.
+    localStorage.setItem(
+      'he_weight_log',
+      JSON.stringify([{ date: '2025-06-02', weight: 81, notes: 'дубль id только в архиве-вес' }]),
+    );
+    localStorage.setItem(
+      PROFILE_SEARCH_DIARY_ARCHIVE_KEYS.weight,
+      JSON.stringify([{ id: 'weight-arch-1', date: '2025-06-02', weight: 81, notes: 'дубль id только в архиве-вес' }]),
+    );
+
+    const liveOut = await searchProfile('только в live-сон', localStorage);
+    const liveGroup = diaryGroup(liveOut)!;
+    expect(liveGroup.total).toBe(1);
+    expect(liveGroup.items).toHaveLength(1);
+    expect(liveGroup.items[0].badge).toBeUndefined();
+    expect(liveGroup.items[0].subtitle).not.toContain('Архив');
+
+    const archOut = await searchProfile('только в архиве-вес', localStorage);
+    const archGroup = diaryGroup(archOut)!;
+    expect(archGroup.total).toBe(1);
+    expect(archGroup.items).toHaveLength(1);
+    expect(archGroup.items[0].badge).toBeUndefined();
+    expect(archGroup.items[0].subtitle).not.toContain('Архив');
+  });
 });

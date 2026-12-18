@@ -727,21 +727,73 @@ const EntryEditor: React.FC<{
             <div style={{ display: 'grid', gap: 6 }}>
               {PAIN_ZONES.map((z) => {
                 const value = painZones[z.id] || 0;
+                const valuePct = (value / 10) * 100;
                 return (
                   <div key={z.id} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                     <span style={{ width: 80, fontSize: 11 }}>{z.label}</span>
-                    <input
-                      aria-label={`${z.label}: VAS`}
-                      type="range"
-                      min="0"
-                      max="10"
-                      value={value}
-                      onChange={(e) => {
-                        const zones = { ...painZones, [z.id]: Number(e.target.value) };
-                        setPain({ zones, totalScore: score(zones) });
+                    <div
+                      className="pf-range-hit"
+                      style={{
+                        position: 'relative',
+                        flex: 1,
+                        height: 44,
+                        display: 'flex',
+                        alignItems: 'center',
                       }}
-                      style={{ flex: 1 }}
-                    />
+                    >
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          right: 0,
+                          height: 6,
+                          borderRadius: 3,
+                          background: 'rgba(255,255,255,0.12)',
+                        }}
+                      />
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          width: `${valuePct}%`,
+                          height: 6,
+                          borderRadius: 3,
+                          background: painZoneColor(value),
+                        }}
+                      />
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: `calc(${valuePct}% - ${valuePct * 0.18}px)`,
+                          width: 18,
+                          height: 18,
+                          borderRadius: '50%',
+                          background: painZoneColor(value),
+                          boxShadow: '0 0 8px rgba(0,0,0,0.35)',
+                          pointerEvents: 'none',
+                        }}
+                      />
+                      <input
+                        aria-label={`${z.label}: VAS`}
+                        type="range"
+                        min="0"
+                        max="10"
+                        value={value}
+                        onChange={(e) => {
+                          const zones = { ...painZones, [z.id]: Number(e.target.value) };
+                          setPain({ zones, totalScore: score(zones) });
+                        }}
+                        style={{
+                          position: 'relative',
+                          width: '100%',
+                          height: 44,
+                          minHeight: 44,
+                          opacity: 0,
+                          cursor: 'pointer',
+                          margin: 0,
+                        }}
+                      />
+                    </div>
                     <b style={{ color: painZoneColor(value), width: 25 }}>{value}</b>
                   </div>
                 );

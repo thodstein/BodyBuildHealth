@@ -291,6 +291,18 @@ const cardStyle: React.CSSProperties = {
   padding: 14,
 };
 
+// Карточка задачи на весь экран APK: верхний/нижний отступ и maxHeight
+// учитывают safe-area (как ProfileSearchOverlay), vh — каскадный фолбэк под dvh.
+const PLANNER_SAFE_TOP = 'max(var(--app-safe-top, 0px), env(safe-area-inset-top, 0px), var(--tg-safe-top, 0px))';
+const PLANNER_SAFE_BOTTOM =
+  'max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom, 0px), var(--planner-safe-bottom-min, 8px))';
+const PLANNER_DETAIL_CSS = `
+  [data-planner="detail"] {
+    max-height: calc(100vh - 24px - ${PLANNER_SAFE_TOP} - ${PLANNER_SAFE_BOTTOM});
+    max-height: calc(100dvh - 24px - ${PLANNER_SAFE_TOP} - ${PLANNER_SAFE_BOTTOM});
+  }
+`;
+
 const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
   minHeight: 44,
   padding: '8px 14px',
@@ -3288,11 +3300,12 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
               display: 'flex',
               alignItems: 'flex-end',
               justifyContent: 'center',
-              padding: '12px 12px calc(12px + env(safe-area-inset-bottom, 0px))',
+              padding: `calc(${PLANNER_SAFE_TOP} + 12px) 12px calc(${PLANNER_SAFE_BOTTOM} + 12px)`,
               overflowY: 'auto',
               boxSizing: 'border-box',
             }}
           >
+            <style>{PLANNER_DETAIL_CSS}</style>
             <div
               ref={detailDialogRef}
               role="dialog"
@@ -3304,7 +3317,6 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
               style={{
                 width: '100%',
                 maxWidth: 560,
-                maxHeight: 'calc(100vh - 24px)',
                 overflowY: 'auto',
                 margin: 'auto 0',
                 padding: 14,
@@ -4049,7 +4061,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                       data-active={active}
                       style={{
                         minHeight: 44,
-                        minWidth: 34,
+                        minWidth: 44,
                         padding: '4px 6px',
                         borderRadius: 9,
                         cursor: 'pointer',

@@ -113,14 +113,7 @@ export function initApkAppearance(): ApkTheme {
 function readStoredAccent(): ApkAccent {
   try {
     const v = localStorage.getItem(ACCENT_KEY);
-    if (
-      v === 'mint' ||
-      v === 'sky' ||
-      v === 'violet' ||
-      v === 'amber' ||
-      v === 'system'
-    )
-      return v;
+    if (v === 'mint' || v === 'sky' || v === 'violet' || v === 'amber' || v === 'system') return v;
   } catch {
     /* ignore */
   }
@@ -139,17 +132,46 @@ export function hexToRgbTriplet(hex: string): string | null {
   }
 }
 
-/** Тёмный или светлый текст поверх акцента (luminance-порог 0.55). */
+const CONTRAST_LIGHT_INK = '#f4f7ff';
+const CONTRAST_DARK_INK = '#0b1526';
+
+/** WCAG 2.x относительная яркость sRGB-канала (0..1). */
+function wcagChannel(v: number): number {
+  return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+}
+
+function wcagLuminance(r: number, g: number, b: number): number {
+  return 0.2126 * wcagChannel(r) + 0.7152 * wcagChannel(g) + 0.0722 * wcagChannel(b);
+}
+
+function wcagContrast(l1: number, l2: number): number {
+  const hi = Math.max(l1, l2);
+  const lo = Math.min(l1, l2);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/**
+ * Тёмный или светлый текст поверх акцента (WCAG 2.2 AA ≥4.5:1).
+ * Сначала фирменные ink #0b1526/#f4f7ff, если один из них добирает AA;
+ * для средних тонов (напр. #e53935), где оба <4.5:1, — строгий #000/#fff.
+ */
 export function contrastForHex(hex: string): string {
   try {
     const m = /^#([0-9a-fA-F]{6})$/.exec(hex.trim());
     if (!m) return '#0a1a08';
     const n = parseInt(m[1], 16);
-    const r = ((n >> 16) & 255) / 255;
-    const g = ((n >> 8) & 255) / 255;
-    const b = (n & 255) / 255;
-    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    return lum > 0.55 ? '#0b1526' : '#f4f7ff';
+    const r = (n >> 16) & 255;
+    const g = (n >> 8) & 255;
+    const b = n & 255;
+    const bg = wcagLuminance(r / 255, g / 255, b / 255);
+    const lightLum = wcagLuminance(244 / 255, 247 / 255, 1);
+    const darkLum = wcagLuminance(11 / 255, 21 / 255, 38 / 255);
+    const lightRatio = wcagContrast(lightLum, bg);
+    const darkRatio = wcagContrast(darkLum, bg);
+    if (Math.max(lightRatio, darkRatio) >= 4.5) {
+      return darkRatio > lightRatio ? CONTRAST_DARK_INK : CONTRAST_LIGHT_INK;
+    }
+    return wcagContrast(bg, 0) >= wcagContrast(bg, 1) ? '#000000' : '#ffffff';
   } catch {
     return '#0a1a08';
   }

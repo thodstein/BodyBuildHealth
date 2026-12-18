@@ -4028,6 +4028,13 @@ input[type='range']::-moz-range-thumb {
   border: none;
   box-shadow: 0 0 8px var(--accent-dim);
 }
+/* Профиль: range-слайдеры с прозрачным 44px input (хитбокс) — видимое
+ * фокус-кольцо рисуем на обёртке .pf-range-hit (opacity:0 скрывает outline input). */
+.pf-range-hit:focus-within {
+  outline: 2px solid var(--profile-accent, var(--accent, #34d399));
+  outline-offset: 2px;
+  border-radius: 8px;
+}
 
 /* === DASHBOARD RESPONSIVE === */
 @media (max-width: 480px) {
@@ -7042,7 +7049,6 @@ html:not([data-theme='light']):not([data-apk-theme='light']) textarea::placehold
   transition: transform 0.2s ease;
 }
 
-
 /* === PROFILE REMINDERS CARD (web/TG fallback) ===
  * RemindersCard рендерится на всех платформах, но исторически стили
  * .native-feature-* жили только под html.app-native (styles-native.css).
@@ -7054,7 +7060,9 @@ html:not([data-theme='light']):not([data-apk-theme='light']) textarea::placehold
   border-radius: 22px;
   background: linear-gradient(180deg, rgba(21, 38, 66, 0.82), rgba(12, 23, 40, 0.82));
   border: 1px solid rgba(140, 190, 255, 0.14);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
 }

@@ -3539,7 +3539,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                       data-dir="up"
                       aria-label="Выше вложения"
                       onClick={() => moveAttachment(aIndex, -1)}
-                      style={{ ...btn('ghost'), minWidth: 32, minHeight: 44, padding: '2px 6px' }}
+                      style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 6px' }}
                     >
                       ↑
                     </button>
@@ -3551,7 +3551,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                       data-dir="down"
                       aria-label="Ниже вложения"
                       onClick={() => moveAttachment(aIndex, 1)}
-                      style={{ ...btn('ghost'), minWidth: 32, minHeight: 44, padding: '2px 6px' }}
+                      style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 6px' }}
                     >
                       ↓
                     </button>

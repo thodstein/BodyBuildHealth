@@ -742,8 +742,8 @@ export const AddHealthModal: React.FC<{
                       cursor: 'pointer',
                       fontSize: 15,
                       padding: '4px 8px',
-                      minWidth: 40,
-                      minHeight: 40,
+                      minWidth: 44,
+                      minHeight: 44,
                       borderRadius: 12,
                     }}
                   >

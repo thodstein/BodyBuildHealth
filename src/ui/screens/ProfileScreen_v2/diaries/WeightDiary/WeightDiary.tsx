@@ -2317,15 +2317,66 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 После ({photoPairs.after.date.slice(5)})
               </span>
             </div>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={comparePos}
-              onChange={(e) => setComparePos(Number(e.target.value))}
-              aria-label="Позиция разделителя до/после"
-              style={{ width: '100%', marginTop: 10, accentColor: c.green }}
-            />
+            <div
+              className="pf-range-hit"
+              style={{
+                position: 'relative',
+                height: 44,
+                display: 'flex',
+                alignItems: 'center',
+                marginTop: 10,
+              }}
+            >
+              <div
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  height: 6,
+                  borderRadius: 3,
+                  background: 'rgba(255,255,255,0.12)',
+                }}
+              />
+              <div
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  width: `${comparePos}%`,
+                  height: 6,
+                  borderRadius: 3,
+                  background: c.green,
+                }}
+              />
+              <div
+                style={{
+                  position: 'absolute',
+                  left: `calc(${comparePos}% - ${comparePos * 0.18}px)`,
+                  width: 18,
+                  height: 18,
+                  borderRadius: '50%',
+                  background: c.green,
+                  boxShadow: '0 0 8px rgba(0,0,0,0.35)',
+                  pointerEvents: 'none',
+                }}
+              />
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={comparePos}
+                onChange={(e) => setComparePos(Number(e.target.value))}
+                aria-label="Позиция разделителя до/после"
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  height: 44,
+                  minHeight: 44,
+                  opacity: 0,
+                  cursor: 'pointer',
+                  margin: 0,
+                }}
+              />
+            </div>
           </section>
         )}
 

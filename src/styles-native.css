@@ -133,7 +133,7 @@ html.app-native .nav-btn svg {
 }
 
 html.app-native .nav-btn.active {
-  color: #0a1a08;
+  color: var(--accent-contrast, #0a1a08);
   background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
   box-shadow: 0 6px 20px rgba(var(--accent-rgb), 0.35);
   text-shadow: none;
@@ -253,7 +253,7 @@ html.app-native .btn:active {
 html.app-native .btn-primary,
 html.app-native button[data-variant='primary'] {
   background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
-  color: #0a1a08;
+  color: var(--accent-contrast, #0a1a08);
   border: none;
   box-shadow: 0 8px 24px rgba(var(--accent-rgb), 0.3);
 }
@@ -265,7 +265,7 @@ html.app-native .tab-btn {
 
 html.app-native .tab-btn.active {
   background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
-  color: #0a1a08;
+  color: var(--accent-contrast, #0a1a08);
   border-color: transparent;
   box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.3);
 }
@@ -521,7 +521,7 @@ html.app-native .native-home-date {
 html.app-native .native-home-streak {
   font-size: 12px;
   font-weight: 800;
-  color: #0a1a08;
+  color: var(--accent-contrast, #0a1a08);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   border-radius: 999px;
   padding: 3px 10px;
@@ -937,7 +937,7 @@ html.app-native .nutrition-chip {
 html.app-native .nutrition-chip[data-active='true'] {
   background: linear-gradient(135deg, var(--accent), var(--accent-2)) !important;
   border-color: transparent !important;
-  color: #0a1a08 !important;
+  color: var(--accent-contrast, #0a1a08) !important;
   box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.3) !important;
 }
 
@@ -1253,7 +1253,7 @@ html.app-native .modern-pill[data-active='true'],
 html.app-native .profile-boolchip[data-active='true'] {
   background: linear-gradient(135deg, var(--accent), var(--accent-2)) !important;
   border-color: transparent !important;
-  color: #0a1a08 !important;
+  color: var(--accent-contrast, #0a1a08) !important;
   box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.3) !important;
 }
 
@@ -1268,9 +1268,14 @@ html.app-native .kit-sectionnav {
 
 html.app-native .kit-tab,
 html.app-native .kit-chip,
-html.app-native .modern-pill,
-html.app-native .profile-boolchip {
+html.app-native .modern-pill {
   min-height: 40px !important;
+  border-radius: 13px !important;
+}
+
+/* Profile: BoolChip target 44px on all APK densities. */
+html.app-native .profile-boolchip {
+  min-height: 44px !important;
   border-radius: 13px !important;
 }
 
@@ -1282,7 +1287,7 @@ html.app-native .modern-search input {
 html.app-native .kit-glassbtn[data-variant='primary'] {
   background: linear-gradient(135deg, var(--accent), var(--accent-2)) !important;
   border: none !important;
-  color: #0a1a08 !important;
+  color: var(--accent-contrast, #0a1a08) !important;
   font-weight: 800 !important;
   box-shadow: 0 8px 24px rgba(var(--accent-rgb), 0.3) !important;
 }
@@ -1361,7 +1366,7 @@ html.app-native .plan-tab {
 html.app-native .plan-tab[data-active='true'] {
   background: linear-gradient(135deg, var(--accent), var(--accent-2)) !important;
   border-color: transparent !important;
-  color: #0a1a08 !important;
+  color: var(--accent-contrast, #0a1a08) !important;
   box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.3) !important;
 }
 
@@ -1404,7 +1409,7 @@ html.app-native .labs-subtab[data-active='true'],
 html.app-native .risk-subtab[data-active='true'] {
   background: linear-gradient(135deg, var(--accent), var(--accent-2)) !important;
   border-color: transparent !important;
-  color: #0a1a08 !important;
+  color: var(--accent-contrast, #0a1a08) !important;
   font-weight: 800 !important;
   box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.3) !important;
 }
@@ -1865,7 +1870,7 @@ html.app-native .native-feature-btn {
   font-size: 11px;
   font-weight: 800;
   cursor: pointer;
-  color: #0a1a08;
+  color: var(--accent-contrast, #0a1a08);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   border: none;
   box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.3);
@@ -1891,7 +1896,7 @@ html.app-native .native-feature-wide {
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
-  color: #0a1a08;
+  color: var(--accent-contrast, #0a1a08);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   border: none;
   box-shadow: 0 8px 24px rgba(var(--accent-rgb), 0.3);
@@ -1957,7 +1962,7 @@ html.app-native .profile-jump {
 }
 
 html.app-native .profile-jump-link {
-  min-height: 38px !important;
+  min-height: 44px !important;
   border-radius: 999px !important;
   font-size: 12px !important;
   font-weight: 700 !important;
@@ -1998,7 +2003,7 @@ html.app-native .diary-card:active {
 
 /* Отчёты профиля: табы и строки */
 html.app-native .profile-reports-tab {
-  min-height: 40px !important;
+  min-height: 44px !important;
   border-radius: 13px !important;
   font-size: 12px !important;
 }
@@ -2006,7 +2011,7 @@ html.app-native .profile-reports-tab {
 html.app-native .profile-reports-tab[data-active='true'] {
   background: linear-gradient(135deg, var(--accent), var(--accent-2)) !important;
   border-color: transparent !important;
-  color: #0a1a08 !important;
+  color: var(--accent-contrast, #0a1a08) !important;
   box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.3) !important;
 }
 
@@ -2099,7 +2104,7 @@ html.app-native .native-empty-cta {
   cursor: pointer;
   font-size: 13px;
   font-weight: 800;
-  color: #0a1a08;
+  color: var(--accent-contrast, #0a1a08);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   box-shadow: 0 8px 24px rgba(var(--accent-rgb), 0.3);
   min-height: 48px;
@@ -2119,7 +2124,7 @@ html.app-native .programs-empty-cta {
   cursor: pointer;
   font-size: 13px;
   font-weight: 800;
-  color: #0a1a08;
+  color: var(--accent-contrast, #0a1a08);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   box-shadow: 0 8px 24px rgba(var(--accent-rgb), 0.3);
   min-height: 48px;
@@ -2222,7 +2227,7 @@ html.app-native .support-pill {
 html.app-native .support-pill[data-active='true'] {
   background: linear-gradient(135deg, var(--accent), var(--accent-2)) !important;
   border-color: transparent !important;
-  color: #0a1a08 !important;
+  color: var(--accent-contrast, #0a1a08) !important;
   box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.3) !important;
 }
 
@@ -3670,7 +3675,7 @@ html.app-native .native-btn-danger {
 
 html.app-native .native-btn-primary {
   background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
-  color: #0a1a08;
+  color: var(--accent-contrast, #0a1a08);
   box-shadow: 0 8px 24px rgba(var(--accent-rgb), 0.3);
 }
 
@@ -3710,7 +3715,7 @@ html.app-native .native-chip {
 html.app-native .native-chip[data-active='true'] {
   background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
   border-color: transparent;
-  color: #0a1a08;
+  color: var(--accent-contrast, #0a1a08);
 }
 
 html.app-native .native-section {
@@ -3785,7 +3790,9 @@ html.app-native[data-apk-theme='light'] {
   --text-light: rgba(11, 21, 38, 0.9);
   --text-faint: rgba(11, 21, 38, 0.6);
   --accent: #3a7300;
+  --accent-rgb: 58, 115, 0;
   --accent-2: #006b45;
+  --accent-2-rgb: 0, 107, 69;
   --accent-contrast: #ffffff;
   --glass-bg: rgba(255, 255, 255, 0.78);
   --glass-border: rgba(11, 21, 38, 0.1);
@@ -3930,7 +3937,7 @@ html.app-native .native-fab {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #0a1a08;
+  color: var(--accent-contrast, #0a1a08);
   background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
   box-shadow:
     0 10px 28px rgba(var(--accent-rgb), 0.4),
@@ -4086,7 +4093,7 @@ html.app-native .native-empty-cta {
   font-weight: 800;
   font-size: var(--type-body);
   cursor: pointer;
-  color: #0a1a08;
+  color: var(--accent-contrast, #0a1a08);
   background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
   box-shadow: 0 8px 24px rgba(var(--accent-rgb), 0.3);
 }
@@ -6080,7 +6087,7 @@ html.app-native .hub-diary .td-subnav-btn {
 html.app-native .hub-diary .td-subnav-btn[data-active='true'] {
   background: linear-gradient(135deg, var(--accent), var(--accent-2)) !important;
   border-color: transparent !important;
-  color: #0a1a08 !important;
+  color: var(--accent-contrast, #0a1a08) !important;
   font-weight: 800 !important;
   box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.3) !important;
 }
@@ -8678,7 +8685,7 @@ html.app-native .pf-head-back:active {
   background: rgba(255, 255, 255, 0.08) !important;
 }
 html.app-native .pf-undo {
-  min-height: 40px !important;
+  min-height: 44px !important;
 }
 html.app-native .pf-undo:active {
   transform: scale(0.95) !important;
@@ -9220,7 +9227,7 @@ html.app-native .train-library .lib-hero > span {
 /* Сегменты: активный — градиент с glow, неактивный — press. */
 html.app-native .train-library .lib-seg button[data-active='true'] {
   background: linear-gradient(135deg, var(--accent), rgba(var(--accent-rgb), 0.55)) !important;
-  color: #06130d !important;
+  color: var(--accent-contrast, #06130d) !important;
   box-shadow: 0 4px 18px rgba(var(--accent-rgb), 0.35) !important;
 }
 html.app-native .train-library .lib-seg button[data-active='false']:active {
@@ -10653,7 +10660,7 @@ html.app-native .profile-pve-btn:active {
   transform: scale(0.98) !important;
 }
 html.app-native .profile-boolchip {
-  min-height: 40px !important;
+  min-height: 44px !important;
   font-variant-numeric: tabular-nums !important;
 }
 html.app-native .profile-boolchip:active {
@@ -10692,7 +10699,7 @@ html.app-native .profile-boolchip:focus-visible {
   outline-offset: 2px !important;
 }
 html.app-native .pf-inj-add {
-  min-height: 40px !important;
+  min-height: 44px !important;
   font-variant-numeric: tabular-nums !important;
 }
 html.app-native .pf-inj-add:active {
@@ -10709,7 +10716,7 @@ html.app-native .pf-wm-cat[data-open='true'] {
   box-shadow: 0 8px 24px rgba(249, 115, 22, 0.14) !important;
 }
 html.app-native .pf-wm-clear {
-  min-height: 40px !important;
+  min-height: 44px !important;
   font-variant-numeric: tabular-nums !important;
 }
 html.app-native .pf-wm-clear:active {
@@ -14863,4 +14870,9 @@ html.app-native .pf-hero-grid .pf-hero-card {
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
   -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
   backdrop-filter: blur(18px) saturate(160%) !important;
+}
+
+/* Profile planner detail dialog: APK WebView env(bottom) is often 0, gesture/nav bar needs 28px fallback. */
+html.app-native [data-planner="detail-backdrop"] {
+  --planner-safe-bottom-min: 28px;
 }
