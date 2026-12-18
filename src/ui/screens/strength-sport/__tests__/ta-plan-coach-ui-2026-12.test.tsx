@@ -83,6 +83,40 @@ describe('StrengthPlanCoachCard: структура, действия, lazyBody'
     expect(container.querySelector('[data-coach-tip="coach_log_empty"]')).toBeTruthy();
   });
 
+  it('refreshTick перечитывает журнал из localStorage (coach_log_empty исчезает после записи сета)', () => {
+    localStorage.setItem(SESSION_LOG_KEY, JSON.stringify([]));
+    const { container, rerender } = render(
+      <StrengthPlanCoachCard plan={planFixture()} checkins={[]} defaultOpen refreshTick={0} />,
+    );
+    expect(container.querySelector('[data-coach-tip="coach_log_empty"]')).toBeTruthy();
+    localStorage.setItem(
+      SESSION_LOG_KEY,
+      JSON.stringify([
+        {
+          id: 'log-1',
+          planId: 'p-coach-ui',
+          date: '2026-12-01',
+          week: 1,
+          day: 1,
+          sessionTag: 'snatch_day',
+          exerciseId: 'snatch',
+          exerciseName: 'Рывок',
+          setIndex: 0,
+          targetWeightKg: 80,
+          targetReps: 3,
+          actualWeightKg: 80,
+          actualReps: 3,
+          missedReps: 0,
+          made: true,
+          ts: Date.now() - 1000,
+        },
+      ]),
+    );
+    rerender(<StrengthPlanCoachCard plan={planFixture()} checkins={[]} defaultOpen refreshTick={1} />);
+    expect(container.querySelector('[data-coach-tip="coach_log_empty"]')).toBeNull();
+    expect(container.querySelector('[data-ss="plan-coach-tip"]')).toBeTruthy();
+  });
+
   it('defaultOpen=false + lazyBody: тело не в DOM до первого раскрытия; plan=null → пустое состояние', () => {
     const closed = render(<StrengthPlanCoachCard plan={planFixture()} logs={[]} checkins={[]} />);
     expect(closed.container.querySelectorAll('[data-ss="plan-coach-tip"]').length).toBe(0);

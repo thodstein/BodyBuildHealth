@@ -148,7 +148,7 @@ describe('applyDUP: синхронизация и пересчёт недель'
   });
 });
 
-describe('аудит интенсивности: фактический вес приоритетнее устаревшего pct', () => {
+describe('аудит интенсивности: финальный ws.pct приоритетнее, fallback — вес/база', () => {
   function auditWith(workSets: any[]) {
     const ex: any = {
       id: 'snatch',
@@ -179,8 +179,17 @@ describe('аудит интенсивности: фактический вес �
     return auditVolumeAndIntensity(plan).weeks[0];
   }
 
-  it('weight 80 при базе 100 → 80%, а не устаревшие pct 60', () => {
+  it('финальный ws.pct приоритетнее weight/base (builder уже учёл variant/прогрессию)', () => {
+    // Волна 13: конечный pct (60) — истина; weight/base=80% игнорировал бы variant
+    // и недельную прогрессию. Старое ожидание 80 фиксировало прежний приоритет.
     const w = auditWith([0, 1, 2].map(() => ({ reps: 3, rir: 2, weight: 80, pct: 60 })));
+    expect(w.avgPct).toBeCloseTo(60, 1);
+    expect(w.pct80_90).toBe(0);
+    expect(w.pct70_80).toBe(0);
+  });
+
+  it('без ws.pct — fallback на weight/base: weight 80 при базе 100 → 80%', () => {
+    const w = auditWith([0, 1, 2].map(() => ({ reps: 3, rir: 2, weight: 80 })));
     expect(w.avgPct).toBeCloseTo(80, 1);
     expect(w.pct80_90).toBe(9);
     expect(w.pct70_80).toBe(0);
@@ -190,5 +199,48 @@ describe('аудит интенсивности: фактический вес �
     const w = auditWith([0, 1, 2].map(() => ({ reps: 3, rir: 2, weight: 0, pct: 75 })));
     expect(w.avgPct).toBeCloseTo(75, 1);
     expect(w.pct70_80).toBe(9);
+  });
+
+  it('power_clean (variant 0.85) поздняя неделя: avgPct/зоны по ws.pct, а не basePmFor', () => {
+    const wk: any = {
+      week: 6,
+      phase: 'intensification',
+      deload: false,
+      sessions: [
+        {
+          day: 1,
+          week: 6,
+          sessionTag: 'clean_day',
+          character: 'тяж',
+          exercises: [
+            {
+              id: 'power_clean',
+              name: 'Взятие силовое',
+              group: 'legs',
+              pattern: 'hinge',
+              role: 'primary',
+              character: 'тяж',
+              sets: 3,
+              reps: '2',
+              rir: 2,
+              weight: 75,
+              workSets: [0, 1, 2].map(() => ({ reps: 2, rir: 2, weight: 75, pct: 82 })),
+            },
+          ],
+        },
+      ],
+    };
+    const plan: any = {
+      mode: 'weightlifting',
+      level: 'intermediate',
+      weeks: 6,
+      weeksData: [wk],
+      workMax: { cleanJerk: 120 },
+    };
+    const w = auditVolumeAndIntensity(plan).weeks[0];
+    // basePmFor('power_clean') = 120 → 75/120 = 62.5% (неверно: без variant 0.85/прогрессии).
+    expect(w.avgPct).toBeCloseTo(82, 1);
+    expect(w.pct80_90).toBe(6);
+    expect(w.pct70_80).toBe(0);
   });
 });

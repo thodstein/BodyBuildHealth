@@ -74,18 +74,18 @@ function exerciseReps(ex: StrengthSportExercise): number {
 }
 
 function setPct(ex: StrengthSportExercise, ws: StrengthSportSet, wm: StrengthSportWorkMax): number | null {
-  // После дат-тейпера/DUP/делода ws.pct может быть старым (вес уже пересчитан).
-  // Поэтому фактический вес против текущей базы — приоритетный источник; ws.pct
-  // остаётся fallback для сетов без веса (bodyweight/кардио/переноски без базы).
-  const weight = num((ws as StrengthSportSet)?.weight);
-  const base = basePmFor(ex.id, wm);
-  if (weight > 0 && base > 0) {
-    return Math.round(((100 * weight) / base) * 100) / 100;
-  }
+  // Конечный ws.pct — приоритетный источник: builder/цикл/инъекция уже пересчитали
+  // его с variant-фактором и недельной прогрессией (а для инъекций — от своей базы).
+  // Fallback — прежний расчёт от веса и basePmFor для legacy-сетов без pct.
   const raw = num((ws as StrengthSportSet)?.pct);
   if (raw > 0) {
     const pct = raw <= 1.2 ? raw * 100 : raw;
     return Math.round(pct * 100) / 100;
+  }
+  const weight = num((ws as StrengthSportSet)?.weight);
+  const base = basePmFor(ex.id, wm);
+  if (weight > 0 && base > 0) {
+    return Math.round(((100 * weight) / base) * 100) / 100;
   }
   return null;
 }

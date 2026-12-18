@@ -6,6 +6,8 @@ import {
   syncStrengthSportToCloud,
 } from '../strength-sport-storage';
 import { buildStrengthSportPlan } from '../strength-sport-builder.engine';
+import { buildStrengthCsv } from '../strength-sport-export';
+import { importPlanCsv } from '../strength-sport-plan-io.engine';
 
 describe('storage v1→v3 migration', () => {
   let store: any = {};
@@ -199,5 +201,153 @@ describe('storage v1→v3 migration', () => {
     } finally {
       (global as any).window?.removeEventListener?.('he-strength-sport-plan-saved', h);
     }
+  });
+
+  it('legacy-план без workSets после миграции сохраняет sets === 3 и 3 подхода', () => {
+    const legacy: any = {
+      id: 'legacy_ws',
+      mode: 'weightlifting',
+      goal: 'strength',
+      level: 'beginner',
+      weeks: 1,
+      patternId: 'legacy',
+      workMax: {},
+      rationale: [],
+      validation: { ok: true, warnings: [], errors: [] },
+      inputSnapshot: {},
+      weeksData: [
+        {
+          week: 1,
+          phase: 'accumulation',
+          sessions: [
+            {
+              day: 1,
+              week: 1,
+              sessionTag: 'snatch_day',
+              character: 'тяж',
+              exercises: [
+                {
+                  id: 'snatch',
+                  name: 'Рывок',
+                  group: 'olympic',
+                  pattern: 'snatch',
+                  role: 'primary',
+                  character: 'тяж',
+                  sets: 3,
+                  reps: '3x3',
+                  rir: 2,
+                  weight: 40,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    store['he_strength_sport_plans_v1'] = JSON.stringify([legacy]);
+    store['he_strength_sport_plan_v1'] = JSON.stringify(legacy);
+    const loaded = loadStrengthSportPlans();
+    expect(loaded).toHaveLength(1);
+    const ex: any = loaded[0].weeksData[0].sessions[0].exercises[0];
+    expect(ex.sets).toBe(3);
+    expect(ex.workSets).toHaveLength(3);
+    expect(ex.workSets[0]).toMatchObject({ reps: 3, rir: 2, weight: 40, pct: 0 });
+  });
+
+  it('два разных CSV-импортированных плана оба остаются в библиотеке (усечённый snapshot не вытесняет)', () => {
+    const src: any = buildStrengthSportPlan({
+      mode: 'strongman',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 2,
+      daysPerWeek: 3,
+      workMax: { yokeWalk: 200, farmersWalk: 140 },
+      equipment: ['barbell', 'other'],
+    } as any);
+    const csv = buildStrengthCsv(src);
+    const first = importPlanCsv(csv, { mode: 'strongman' });
+    const second = importPlanCsv(csv, { mode: 'strongman' });
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    if (!first.ok || !second.ok) return;
+    expect(first.plan.id).not.toBe(second.plan.id);
+    expect(saveStrengthSportPlan(first.plan)).toBe(true);
+    expect(saveStrengthSportPlan(second.plan)).toBe(true);
+    const list = loadStrengthSportPlans();
+    expect(list).toHaveLength(2);
+    expect(list.map((p) => p.id).sort()).toEqual([first.plan.id, second.plan.id].sort());
+  });
+
+  it('legacy-планы с пустым inputSnapshot {} не вытесняют друг друга', () => {
+    const mk = (id: string) =>
+      ({
+        id,
+        mode: 'weightlifting',
+        goal: 'strength',
+        level: 'beginner',
+        weeks: 1,
+        patternId: 'legacy',
+        workMax: {},
+        rationale: [],
+        weeksData: [],
+        inputSnapshot: {},
+      }) as any;
+    expect(saveStrengthSportPlan(mk('legacy-a'))).toBe(true);
+    expect(saveStrengthSportPlan(mk('legacy-b'))).toBe(true);
+    expect(
+      loadStrengthSportPlans()
+        .map((p) => p.id)
+        .sort(),
+    ).toEqual(['legacy-a', 'legacy-b']);
+  });
+
+  it('квота на второй записи: save возвращает false и откатывает LIST/KEY (без рассинхрона)', () => {
+    const first: any = buildStrengthSportPlan({
+      mode: 'strongman',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 2,
+      daysPerWeek: 3,
+      workMax: { yokeWalk: 200 },
+    } as any);
+    const second: any = buildStrengthSportPlan({
+      mode: 'strongman',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 2,
+      daysPerWeek: 3,
+      workMax: { yokeWalk: 220 },
+    } as any);
+    expect(saveStrengthSportPlan(first)).toBe(true);
+    const prevKeyRaw = store['he_strength_sport_plan_v1'];
+    const prevListRaw = store['he_strength_sport_plans_v1'];
+
+    // Первая запись (LIST) проходит, вторая (KEY) падает с квотой.
+    let writes = 0;
+    const savedLocal = (global as any).localStorage;
+    (global as any).localStorage = {
+      getItem: (k: string) => store[k] ?? null,
+      setItem: (k: string, v: string) => {
+        writes++;
+        if (writes === 2) {
+          const e: any = new Error('QuotaExceededError');
+          e.name = 'QuotaExceededError';
+          throw e;
+        }
+        store[k] = v;
+      },
+      removeItem: (k: string) => delete store[k],
+    } as any;
+    let ok: boolean | undefined;
+    try {
+      ok = saveStrengthSportPlan(second);
+    } finally {
+      (global as any).localStorage = savedLocal;
+    }
+    expect(ok).toBe(false);
+    expect(store['he_strength_sport_plan_v1']).toBe(prevKeyRaw);
+    expect(store['he_strength_sport_plans_v1']).toBe(prevListRaw);
+    expect(JSON.parse(store['he_strength_sport_plan_v1']).id).toBe(first.id);
+    expect(JSON.parse(store['he_strength_sport_plans_v1']).map((p: any) => p.id)).toEqual([first.id]);
   });
 });

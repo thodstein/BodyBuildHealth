@@ -193,6 +193,8 @@ import {
   resolveSsOpenStep,
   buildSSReadinessChecks,
   applySSReadinessFix,
+  normalizeTaperWeeks,
+  userWorkMaxKeysOf,
   SS_QUICK_STARTS,
   buildSSQuickStartPatch,
   type SSSReadinessFixId,
@@ -256,6 +258,15 @@ export const WM_LABEL_RU: Record<string, string> = {
   logPress: 'Лог',
   tire: 'Покрышка (снаряд)',
   sled: 'Сани (снаряд)',
+};
+
+/** Подписи 5 шкал недельного чек-ина (Field + aria-label слайдеров). */
+const CHECKIN_LABEL_RU: Record<'eventFatigue' | 'grip' | 'back' | 'sleep' | 'appetite', string> = {
+  eventFatigue: 'Усталость event-дня',
+  grip: 'Хват',
+  back: 'Поясница',
+  sleep: 'Сон',
+  appetite: 'Аппетит',
 };
 
 const RU_DOW = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
@@ -359,12 +370,14 @@ export { seasonExtendTarget };
 
 /**
  * Правка medley в собранном плане: дистанция/cap уходят во все workSets,
- * а подпись переноски синхронизируется с форматом билдера (`${sets}×${distanceM}м`).
+ * подпись переноски синхронизируется с форматом билдера (`${sets}×${distanceM}м`).
+ * Комментарий здесь не переписывается regex-догадками — его пересчитывает
+ * `recomputeMedleyComment` по фактическим workSets всей медли-группы сессии.
  * `sets` не трогаем — инвариант sets === workSets.length; у камней/загрузок
- * (не carry) подпись — диапазон повторов, её не переписываем.
+ * (не carry) диапазон повторов не переписываем.
  */
 export function applyMedleyPreviewLabel(
-  ex: Pick<StrengthSportExercise, 'id' | 'sets' | 'reps' | 'workSets'>,
+  ex: Pick<StrengthSportExercise, 'id' | 'sets' | 'reps' | 'workSets'> & { comment?: string },
   distanceM?: number,
   timeCapS?: number,
 ): void {
@@ -372,10 +385,94 @@ export function applyMedleyPreviewLabel(
     if (distanceM != null) ws.distanceM = distanceM;
     if (timeCapS != null) ws.timeCapS = timeCapS;
   }
-  if (!isCarry(ex.id)) return;
+  const carry = isCarry(ex.id);
   const d = distanceM ?? ex.workSets[0]?.distanceM;
-  if (d == null) return;
-  ex.reps = `${ex.sets}×${d}м`;
+  if (carry && d != null) ex.reps = `${ex.sets}×${d}м`;
+}
+
+const MEDLEY_NOTE_SEG_RE = /^(?:Contest\s+)?Medley\s*:/i;
+const MEDLEY_CONTEST_SEG_RE = /^Contest\s+Medley\s*:/i;
+const MEDLEY_CARRY_IDS = [
+  'yoke_walk',
+  'farmers_walk_heavy',
+  'frame_carry',
+  'husafell_carry',
+  'sandbag_carry',
+  'zercher_carry',
+];
+
+/**
+ * Пересчитать итоговый комментарий медли по фактическим workSets медли-группы
+ * сессии (имена звеньев через ` → `, сумма дистанций, max cap серии) в формате
+ * билдера: `Medley: {names} {dist}м (90с переход, cap {cap}с)`.
+ * Префикс `Contest Medley:` сохраняется, если он был у группы до правки.
+ * Комментарий ставится только на первом упражнении группы; старые Medley-сегменты
+ * с остальных упражнений снимаются (прочие сегменты комментария сохраняются).
+ */
+export function recomputeMedleyComment(
+  exercises: Array<Pick<StrengthSportExercise, 'id' | 'name' | 'comment' | 'workSets'>>,
+  preferredIds?: readonly string[] | null,
+): void {
+  if (!Array.isArray(exercises) || !exercises.length) return;
+  const byId = new Map(exercises.map((e) => [e.id, e]));
+  let group: Array<Pick<StrengthSportExercise, 'id' | 'name' | 'comment' | 'workSets'>> = [];
+  const pref: readonly string[] | null = Array.isArray(preferredIds) ? preferredIds : null;
+  if (pref && pref.length >= 2) {
+    for (const id of pref) {
+      const ex = byId.get(id);
+      if (ex && !group.includes(ex)) group.push(ex);
+      if (group.length >= 4) break;
+    }
+  }
+  if (group.length < 2) {
+    group = exercises.filter((e) => isCarry(e.id)).slice(0, 2);
+  }
+  if (group.length < 2) return;
+  const hadContestPrefix = exercises.some(
+    (e) => typeof e.comment === 'string' && e.comment.split(' · ').some((p) => MEDLEY_CONTEST_SEG_RE.test(p.trim())),
+  );
+  for (const ex of exercises as Array<{ comment?: string }>) {
+    if (typeof ex.comment !== 'string' || !ex.comment) continue;
+    const kept = ex.comment
+      .split(' · ')
+      .filter((p) => !MEDLEY_NOTE_SEG_RE.test(p.trim()))
+      .join(' · ');
+    if (kept) ex.comment = kept;
+    else delete ex.comment;
+  }
+  const names = group.map((e) => e.name || e.id).join(' → ');
+  const totalDist = group.reduce((sum, e) => {
+    const dm = Number((e.workSets?.[0] as any)?.distanceM);
+    return sum + (Number.isFinite(dm) && dm > 0 ? Math.round(dm) : 20);
+  }, 0);
+  let cap = 0;
+  for (const e of group) {
+    for (const ws of e.workSets || []) {
+      const n = Number((ws as any)?.timeCapS);
+      if (Number.isFinite(n) && n > 0 && n > cap) cap = Math.round(n);
+    }
+  }
+  if (!cap) cap = 60;
+  const note = `${hadContestPrefix ? 'Contest Medley' : 'Medley'}: ${names} ${totalDist}м (90с переход, cap ${cap}с)`;
+  const first = group[0] as { comment?: string };
+  first.comment = first.comment ? `${first.comment} · ${note}` : note;
+}
+
+/** id медли-цепи из контест-пакета (implements medley-ивента), если заданы. */
+function contestMedleyImplementIds(inputSnapshot: any): string[] | null {
+  const events = Array.isArray(inputSnapshot?.contest?.events) ? inputSnapshot.contest.events : null;
+  if (!events) return null;
+  const ceMed = events.find(
+    (e: any) => e?.format === 'medley_distance' && Array.isArray(e?.implements) && e.implements.length >= 2,
+  );
+  if (ceMed) {
+    return (ceMed.implements as unknown[]).filter((x: unknown): x is string => typeof x === 'string');
+  }
+  const med = events
+    .filter((e: any) => ['medley_distance', 'medley_time'].includes(e?.format) && Array.isArray(e?.implements))
+    .flatMap((e: any) => e.implements as unknown[])
+    .filter((x: unknown): x is string => typeof x === 'string');
+  return med.length >= 2 ? med.slice(0, 4) : null;
 }
 
 /** Подпись частоты: у rolling-цикла «N×/нед» неверна — показываем «N / M дня». */
@@ -430,6 +527,8 @@ export const StrengthSportConstructor: React.FC = () => {
     setVolumeWavePct,
     workMax,
     setWorkMax,
+    userWorkMaxKeys,
+    setUserWorkMaxKeys,
     equipment,
     setEquipment,
     mobility,
@@ -502,6 +601,8 @@ export const StrengthSportConstructor: React.FC = () => {
     setConditioningDay,
     medleyPreview,
     setMedleyPreview,
+    medleyTouched,
+    setMedleyTouched,
     weakPoints,
     setWeakPoints,
     diagnosticLevel,
@@ -532,20 +633,26 @@ export const StrengthSportConstructor: React.FC = () => {
     rankedCycles,
   } = useStrengthSportWizard();
   usePlannerStepScroll('ss', [step]);
-  // Тост-таймеры: чистим при unmount, иначе колбэк после teardown среды (тесты)
-  // или закрытия экрана дёргает setMsg у размонтированного компонента.
-  const msgTimersRef = React.useRef<ReturnType<typeof setTimeout>[]>([]);
+  // Тост-таймер: один активный (как doMsg в PlanView), новый msg сбрасывает старый;
+  // при unmount чистим, иначе колбэк после teardown дёргает setMsg размонтированного.
+  const msgTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   React.useEffect(
     () => () => {
-      for (const t of msgTimersRef.current) clearTimeout(t);
-      msgTimersRef.current = [];
+      if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
+      msgTimerRef.current = null;
     },
     [],
   );
   const clearMsgLater = (ms: number) => {
-    const t = setTimeout(() => setMsg(''), ms);
-    msgTimersRef.current.push(t);
+    if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
+    msgTimerRef.current = setTimeout(() => {
+      setMsg('');
+    }, ms);
   };
+  // Волна 13: коуч по плану перечитывает журнал/чек-ины после записи сета в раннере.
+  const [coachRefreshTick, setCoachRefreshTick] = React.useState(0);
+  const medleyPreviewRef = React.useRef(medleyPreview);
+  medleyPreviewRef.current = medleyPreview;
   // ROUND-11: сохранённый план должен быть виден при повторном входе. Раньше
   // конструктор читал `he_strength_sport_plan_v1` только при новой сборке, а шаг
   // «План» на свежем маунте оставался пустым, хотя план лежал в хранилище.
@@ -553,61 +660,155 @@ export const StrengthSportConstructor: React.FC = () => {
   // введённые пользователем значения не перетираются).
   // Волна 5: вынесено в колбэк — тем же путём параметры восстанавливаются при
   // загрузке плана из библиотеки (`StrengthPlansLibraryCard onLoad`).
-  const applyPlanSnapshot = React.useCallback((snap: any, fallback?: { weeks?: number; days?: number }) => {
-    const s: any = snap && typeof snap === 'object' ? snap : {};
-    if (s.mode === 'weightlifting' || s.mode === 'strongman' || s.mode === 'hybrid') setMode(s.mode);
-    if (s.goal) setGoal(s.goal);
-    if (s.level) setLevel(s.level);
-    const savedWeeks = Number(s.weeks) || Number(fallback?.weeks);
-    if (Number.isFinite(savedWeeks) && savedWeeks > 0) setWeeks(savedWeeks);
+  const applyPlanSnapshot = React.useCallback((input: any, fallback?: { weeks?: number; days?: number }) => {
+    // Принимаем и план целиком (res.plan / блок сезона), и его inputSnapshot:
+    // частичный/пустой snapshot не должен оставлять поля прошлого плана.
+    const isPlan =
+      !!input &&
+      typeof input === 'object' &&
+      !Array.isArray(input) &&
+      ('weeksData' in input || 'inputSnapshot' in input);
+    const planObj: any = isPlan ? input : null;
+    const rawSnap = isPlan ? input.inputSnapshot : input;
+    const s: any = rawSnap && typeof rawSnap === 'object' && !Array.isArray(rawSnap) ? rawSnap : {};
+
+    const modeCandidate = s.mode ?? planObj?.mode;
+    const nextMode: 'weightlifting' | 'strongman' | 'hybrid' =
+      modeCandidate === 'weightlifting' || modeCandidate === 'strongman' || modeCandidate === 'hybrid'
+        ? modeCandidate
+        : 'weightlifting';
+    setMode(nextMode);
+
+    const goalCandidate = s.goal ?? planObj?.goal;
+    setGoal(
+      goalCandidate === 'strength' ||
+        goalCandidate === 'hypertrophy' ||
+        goalCandidate === 'peaking' ||
+        goalCandidate === 'technique' ||
+        goalCandidate === 'maintenance'
+        ? goalCandidate
+        : 'strength',
+    );
+    const levelCandidate = s.level ?? planObj?.level;
+    setLevel(
+      levelCandidate === 'beginner' ||
+        levelCandidate === 'intermediate' ||
+        levelCandidate === 'advanced' ||
+        levelCandidate === 'enhanced'
+        ? levelCandidate
+        : 'intermediate',
+    );
+
+    const savedPatternId =
+      typeof (s.patternId ?? planObj?.patternId) === 'string' ? String(s.patternId ?? planObj?.patternId) : '';
+    setPatternId(savedPatternId);
+    const savedPattern = getStrengthSportPattern(savedPatternId);
+    const savedWeeksRaw = Number(s.weeks ?? planObj?.weeks ?? fallback?.weeks);
+    setWeeks(
+      Number.isFinite(savedWeeksRaw) && savedWeeksRaw > 0 ? Math.max(2, Math.min(16, Math.round(savedWeeksRaw))) : 8,
+    );
+    const fallbackDays =
+      Number(fallback?.days) ||
+      (Array.isArray(planObj?.weeksData)
+        ? planObj.weeksData.reduce(
+            (mx: number, w: any) => Math.max(mx, Array.isArray(w?.sessions) ? w.sessions.length : 0),
+            0,
+          )
+        : undefined);
     // Старые rolling-планы хранили в daysPerWeek фактический максимум 6;
     // слайдер должен восстановить длину цикла (3), иначе rolling теряется.
-    const savedPattern = getStrengthSportPattern(String(s.patternId || ''));
     const savedDays =
       savedPattern && savedPattern.rotationDays < 7
         ? savedPattern.sessionsPerRotation
-        : Number(s.daysPerWeek) || Number(fallback?.days);
-    if (Number.isFinite(savedDays) && savedDays >= 2 && savedDays <= 6) setDays(savedDays);
-    const wmPatch = safeWorkMaxPatch(s.workMax);
-    if (Object.keys(wmPatch).length) setWorkMax((prev) => ({ ...prev, ...wmPatch }));
-    const eq = safeStringList(s.equipment);
-    if (eq) setEquipment(eq);
-    if (Array.isArray(s.injuries)) setInjuries(s.injuries.slice(0, 50));
-    const mob = safeStringList(s.mobilityRestrictions);
-    if (mob) setMobility(mob);
-    if (s.sex === 'male' || s.sex === 'female') setSex(s.sex);
-    if (Number.isFinite(Number(s.bodyweight))) setBodyweight(Number(s.bodyweight));
-    if (Number.isFinite(Number(s.age))) setAge(Number(s.age));
-    setCompetitionDate(typeof s.competitionDate === 'string' ? s.competitionDate : '');
+        : Number(s.daysPerWeek ?? fallbackDays);
+    setDays(Number.isFinite(savedDays) && savedDays >= 2 && savedDays <= 6 ? Math.round(savedDays) : 3);
+
+    // workMax заменяем целиком (не мержим с прошлым планом): отсутствующие ключи сбрасываются.
+    const wmRaw = s.workMax !== undefined && s.workMax !== null ? s.workMax : planObj?.workMax;
+    const wmPatch = safeWorkMaxPatch(wmRaw);
+    setWorkMax(wmPatch as any);
+    // Происхождение ПМ: явный userWorkMaxKeys из снапшота (пересечение с ключами wm);
+    // для старых/импортированных планов без поля — только ключи, отличающиеся от
+    // seed-демо (иначе после reload демо-значения становились «пользовательскими»).
+    setUserWorkMaxKeys(userWorkMaxKeysOf(wmPatch, s.userWorkMaxKeys));
+    setEquipment(safeStringList(s.equipment) || []);
+    setInjuries(Array.isArray(s.injuries) ? s.injuries.slice(0, 50) : []);
+    setMobility(safeStringList(s.mobilityRestrictions) || []);
+
+    setSex(s.sex === 'female' ? 'female' : 'male');
+    const bw = Number(s.bodyweight);
+    setBodyweight(Number.isFinite(bw) && bw >= 20 && bw <= 300 ? bw : 80);
+    const ageNum = Number(s.age);
+    setAge(Number.isFinite(ageNum) && ageNum >= 10 && ageNum <= 100 ? Math.round(ageNum) : 30);
+
+    setCompetitionDate(safeIsoDate(s.competitionDate) || '');
+    setMeet2Date(safeIsoDate(s.meet2Date) || '');
+    setMeet3Date(safeIsoDate(s.meet3Date) || '');
     setWeightCutKg(s.weightCutKg != null && Number.isFinite(Number(s.weightCutKg)) ? String(s.weightCutKg) : '');
-    if (s.femalePhaseMode === 'off' || s.femalePhaseMode === 'calendar' || s.femalePhaseMode === 'symptoms')
-      setFemalePhaseMode(s.femalePhaseMode);
-    setFemaleCycleStart(typeof s.femaleCycleStartDate === 'string' ? s.femaleCycleStartDate : '');
-    if (Number.isFinite(Number(s.femaleCycleLengthDays))) {
-      const cycLen = Math.trunc(Number(s.femaleCycleLengthDays));
-      if (cycLen >= 21 && cycLen <= 35) setFemaleCycleLen(cycLen);
-    }
+    setFemalePhaseMode(
+      s.femalePhaseMode === 'calendar' || s.femalePhaseMode === 'symptoms' ? s.femalePhaseMode : 'off',
+    );
+    setFemaleCycleStart(safeIsoDate(s.femaleCycleStartDate) || safeIsoDate(s.femaleCycleStart) || '');
+    const cycLen = Math.trunc(Number(s.femaleCycleLengthDays));
+    setFemaleCycleLen(cycLen >= 21 && cycLen <= 35 ? cycLen : 28);
     setFemaleLutealPct(
       Number.isFinite(Number(s.femaleLutealVolumePct)) ? Math.max(0, Math.min(20, Number(s.femaleLutealVolumePct))) : 0,
     );
-    setFemaleSymptomPct(s.femaleSymptomVolumePct != null ? Number(s.femaleSymptomVolumePct) || 0 : 0);
+    setFemaleSymptomPct(
+      Number.isFinite(Number(s.femaleSymptomVolumePct))
+        ? Math.max(0, Math.min(20, Number(s.femaleSymptomVolumePct)))
+        : 0,
+    );
+    setMastersVolPct(
+      Number.isFinite(Number(s.mastersVolumePct)) ? Math.max(0, Math.min(20, Number(s.mastersVolumePct))) : 0,
+    );
     setWlCategoryKg(Number.isFinite(Number(s.wlCategoryKg)) && Number(s.wlCategoryKg) > 0 ? Number(s.wlCategoryKg) : 0);
-    setPatternId(typeof s.patternId === 'string' ? s.patternId : '');
-    if (s.focus === null || typeof s.focus === 'string') setFocus(s.focus);
-    if (s.methodology) setMethodology(s.methodology);
-    if (s.dupMode) setDupMode(s.dupMode);
-    if (s.intensityTech) setIntensityTech(s.intensityTech);
+
+    setFocus(
+      s.focus === 'snatch' ||
+        s.focus === 'clean' ||
+        s.focus === 'squat' ||
+        s.focus === 'overhead' ||
+        s.focus === 'carry' ||
+        s.focus === 'stone'
+        ? s.focus
+        : null,
+    );
+    setMethodology(
+      s.methodology === 'pre_exhaust' || s.methodology === 'post_exhaust' ? s.methodology : 'compound_first',
+    );
+    setDupMode(s.dupMode === 'heavy_light' || s.dupMode === 'wave' ? s.dupMode : 'off');
+    setIntensityTech(s.intensityTech === 'cluster' ? 'cluster' : 'none');
     // Волна объёма — параметр плана: без восстановления селектор показывал «Выкл»
     // при плане, собранном с волной. Значение приводим к шагу селектора (0/5/…/20).
-    if (Number.isFinite(Number(s.volumeWavePct))) {
-      const waveSaved = Math.max(0, Math.min(20, Number(s.volumeWavePct)));
-      setVolumeWavePct(Math.round(waveSaved / 5) * 5);
-    }
+    const clampWave = (v: unknown) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(0, Math.min(20, Math.round(n))) : 0;
+    };
+    setVolumeWavePct(Math.round(clampWave(s.volumeWavePct) / 5) * 5);
+    setVolumeWaveScope(
+      s.volumeWaveScope === 'classics' || s.volumeWaveScope === 'accessories' ? s.volumeWaveScope : 'all',
+    );
+    setWaveMode(s.waveMode === 'byLift' ? 'byLift' : 'all');
+    const savedWaveByLift =
+      s.volumeWaveByLift && typeof s.volumeWaveByLift === 'object' && !Array.isArray(s.volumeWaveByLift)
+        ? s.volumeWaveByLift
+        : {};
+    setWaveByLift({
+      snatch: clampWave(savedWaveByLift.snatch),
+      cleanJerk: clampWave(savedWaveByLift.cleanJerk),
+      squat: clampWave(savedWaveByLift.squat),
+      pull: clampWave(savedWaveByLift.pull),
+    });
+
     const planStart = safeIsoDate(s.startDate);
-    if (planStart) setStartDate(mondayOfIso(planStart) || planStart);
+    setStartDate(planStart ? mondayOfIso(planStart) || planStart : mondayOfIso(localIsoDate()) || localIsoDate());
+    setSessionTime(s.sessionTime === 'evening' ? 'evening' : 'morning');
     setCycleId(typeof s.cycleId === 'string' ? s.cycleId : '');
-    if (s.cycleMode === 'faithful' || s.cycleMode === 'adapt') setCycleMode(s.cycleMode);
-    setTaperWeeks(Number.isFinite(Number(s.taperWeeks)) ? Number(s.taperWeeks) : 1);
+    setCycleMode(s.cycleMode === 'adapt' ? 'adapt' : 'faithful');
+    setCycleConsent(typeof s.cycleConsent === 'boolean' ? s.cycleConsent : false);
+    const tw = Number(s.taperWeeks);
+    setTaperWeeks(s.taperWeeks != null && s.taperWeeks !== '' && Number.isFinite(tw) ? normalizeTaperWeeks(tw, 1) : 1);
     setWeightClass(typeof s.weightClass === 'string' ? s.weightClass : '');
     setRpeCap(Number.isFinite(Number(s.rpeCap)) ? Number(s.rpeCap) : 9.5);
     setDeadliftGrip(
@@ -615,25 +816,143 @@ export const StrengthSportConstructor: React.FC = () => {
         ? s.deadliftGrip
         : 'overhand',
     );
-    if (s.blockModel === 'strong5' || s.blockModel === 'toro4' || s.blockModel === 'wave') setBlockModel(s.blockModel);
+    setBlockModel(s.blockModel === 'toro4' || s.blockModel === 'wave' ? s.blockModel : 'strong5');
     setAutoDeload(typeof s.autoDeload === 'boolean' ? s.autoDeload : true);
     setConditioningDay(typeof s.conditioningDay === 'boolean' ? s.conditioningDay : true);
     setWeakPoints(Array.isArray(s.weakPoints) ? s.weakPoints.filter((x: any) => typeof x === 'string') : []);
     setEntryTotalKg(Number(s.entryTotalKg) > 0 ? String(s.entryTotalKg) : '');
     setAttemptsFromForecast(typeof s.attemptsFromForecast === 'boolean' ? s.attemptsFromForecast : null);
-    if (s.beginnerReadiness && typeof s.beginnerReadiness === 'object') setBeginnerReadiness(s.beginnerReadiness);
-    if (s.femaleScreen && typeof s.femaleScreen === 'object') setFemaleScreen(s.femaleScreen);
-    setContest(s.contest && typeof s.contest === 'object' ? s.contest : null);
+    setBeginnerReadiness(
+      s.beginnerReadiness && typeof s.beginnerReadiness === 'object' && !Array.isArray(s.beginnerReadiness)
+        ? s.beginnerReadiness
+        : {},
+    );
+    setFemaleScreen(
+      s.femaleScreen && typeof s.femaleScreen === 'object' && !Array.isArray(s.femaleScreen) ? s.femaleScreen : {},
+    );
+    setContest(s.contest && typeof s.contest === 'object' && !Array.isArray(s.contest) ? s.contest : null);
     setContestStrategy(
       s.contestStrategy === 'conservative' || s.contestStrategy === 'balanced' || s.contestStrategy === 'aggressive'
         ? s.contestStrategy
         : 'balanced',
     );
-    if (s.outsideLoad && typeof s.outsideLoad === 'object') {
+    if (s.outsideLoad && typeof s.outsideLoad === 'object' && !Array.isArray(s.outsideLoad)) {
       setOutside(s.outsideLoad);
       setOutsideEnabled(true);
     } else {
+      setOutside(defaultOutsideLoadFor(nextMode as any));
       setOutsideEnabled(false);
+    }
+    // Medley-превью из снапшота плана: повторная сборка/правки видят сохранённые значения.
+    // База строк — фактические event_day упражнения плана (актуальные workSets, включая
+    // контест-дистанции/кап), а не дефолты хука.
+    let planMedleyRows: { id: string; label: string; distanceM: number; timeCapS: number }[] = [];
+    try {
+      const weeks = Array.isArray(planObj?.weeksData) ? planObj.weeksData : [];
+      const eventDay = weeks[0]?.sessions?.find((sess: any) => sess?.sessionTag === 'event_day');
+      if (eventDay && Array.isArray(eventDay.exercises)) {
+        const stoneIds = ['atlas_stone_load', 'sandbag_load', 'stone_lift', 'sandbag_shoulder', 'keg_toss'];
+        const carries = (eventDay.exercises as any[]).filter((e) => e && MEDLEY_CARRY_IDS.includes(e.id)).slice(0, 2);
+        const stones = (eventDay.exercises as any[]).filter((e) => e && stoneIds.includes(e.id)).slice(0, 1);
+        planMedleyRows = [...carries, ...stones].map((e: any) => {
+          const ws0 = e.workSets?.[0] || {};
+          const dm = Number(ws0.distanceM ?? (String(e.id).includes('yoke') ? 20 : 40));
+          const tc = Number(ws0.timeCapS ?? 60);
+          return {
+            id: String(e.id),
+            label: e.name || String(e.id),
+            distanceM: Number.isFinite(dm) && dm >= 0 ? dm : 0,
+            timeCapS: Number.isFinite(tc) && tc > 0 ? tc : 60,
+          };
+        });
+      }
+    } catch {
+      planMedleyRows = [];
+    }
+    const prevMedleyRows = medleyPreviewRef.current || [];
+    const labelById = new Map(prevMedleyRows.map((e) => [e.id, e.label]));
+    const baseMedleyRows = (planMedleyRows.length ? planMedleyRows : prevMedleyRows).map((e) => ({ ...e }));
+    const snapMedleyEvents = Array.isArray(s.medleyEvents) ? s.medleyEvents : null;
+    const snapOverrides: { id: string; distanceM?: number; timeCapS?: number }[] = [];
+    const snapTouched: Record<string, { distanceM?: boolean; timeCapS?: boolean }> = {};
+    if (snapMedleyEvents && snapMedleyEvents.length) {
+      const seen = new Set<string>();
+      for (const rawEv of snapMedleyEvents) {
+        const ev = rawEv && typeof rawEv === 'object' ? (rawEv as any) : null;
+        const evId = typeof ev?.id === 'string' ? ev.id : '';
+        if (!evId || seen.has(evId)) continue;
+        seen.add(evId);
+        const rawDist = ev.distanceM;
+        const rawCap = ev.timeCapS;
+        const dm = Number(rawDist);
+        const tc = Number(rawCap);
+        const hasDist = rawDist !== undefined && rawDist !== null && Number.isFinite(dm) && dm >= 0;
+        const hasCap = rawCap !== undefined && rawCap !== null && Number.isFinite(tc) && tc > 0;
+        if (!hasDist && !hasCap) continue;
+        snapOverrides.push({
+          id: evId,
+          ...(hasDist ? { distanceM: dm } : {}),
+          ...(hasCap ? { timeCapS: tc } : {}),
+        });
+        snapTouched[evId] = {
+          ...(hasDist ? { distanceM: true } : {}),
+          ...(hasCap ? { timeCapS: true } : {}),
+        };
+        if (snapOverrides.length >= 12) break;
+      }
+    }
+    if (snapOverrides.length) {
+      const byId = new Map(baseMedleyRows.map((e) => [e.id, e]));
+      const order = baseMedleyRows.map((e) => e.id);
+      for (const ov of snapOverrides) {
+        const cur = byId.get(ov.id);
+        if (cur) {
+          if (ov.distanceM != null) cur.distanceM = ov.distanceM;
+          if (ov.timeCapS != null) cur.timeCapS = ov.timeCapS;
+        } else {
+          byId.set(ov.id, {
+            id: ov.id,
+            label: labelById.get(ov.id) || ov.id,
+            distanceM: ov.distanceM ?? 0,
+            timeCapS: ov.timeCapS ?? 60,
+          });
+          order.push(ov.id);
+        }
+      }
+      setMedleyPreview(order.map((id) => byId.get(id)!).slice(0, 12));
+      setMedleyTouched(snapTouched);
+    } else if (
+      s.medleyPreview &&
+      typeof s.medleyPreview === 'object' &&
+      !Array.isArray(s.medleyPreview) &&
+      (Number(s.medleyPreview.distanceM) > 0 || Number(s.medleyPreview.timeCapS) > 0)
+    ) {
+      // Legacy-снапшот: только medleyPreview без medleyEvents — как раньше, это правка
+      // первых двух carry, поэтому помечаем touched у первого carry (distance/cap).
+      const legacyDm = Number(s.medleyPreview.distanceM);
+      const legacyTc = Number(s.medleyPreview.timeCapS);
+      const hasDist = Number.isFinite(legacyDm) && legacyDm > 0;
+      const hasCap = Number.isFinite(legacyTc) && legacyTc > 0;
+      const rows = baseMedleyRows.map((e) => ({ ...e }));
+      if (rows.length) {
+        rows[0] = {
+          ...rows[0],
+          ...(hasDist ? { distanceM: legacyDm } : {}),
+          ...(hasCap ? { timeCapS: legacyTc } : {}),
+        };
+        setMedleyPreview(rows);
+        setMedleyTouched({
+          [rows[0].id]: {
+            ...(hasDist ? { distanceM: true } : {}),
+            ...(hasCap ? { timeCapS: true } : {}),
+          },
+        });
+      } else {
+        setMedleyTouched({});
+      }
+    } else {
+      if (planMedleyRows.length) setMedleyPreview(planMedleyRows);
+      setMedleyTouched({});
     }
   }, []);
   React.useEffect(() => {
@@ -645,7 +964,7 @@ export const StrengthSportConstructor: React.FC = () => {
     }
     if (!saved) return;
     setPlan(saved);
-    applyPlanSnapshot(saved.inputSnapshot || {}, {
+    applyPlanSnapshot(saved, {
       weeks: Number(saved.weeks),
       days: Number(saved.weeksData?.[0]?.sessions?.length),
     });
@@ -730,8 +1049,10 @@ export const StrengthSportConstructor: React.FC = () => {
     const wmD = draftOneOf(d.waveMode, ['all', 'byLift'] as const);
     if (wmD) setWaveMode(wmD);
     if (typeof d.patternId === 'string') setPatternId(d.patternId.slice(0, 80));
-    const twD = draftNumberInRange(d.taperWeeks, 1, 3, true);
-    if (twD != null) setTaperWeeks(twD);
+    if (d.taperWeeks !== undefined && d.taperWeeks !== null && d.taperWeeks !== '') {
+      const twNum = typeof d.taperWeeks === 'number' ? d.taperWeeks : Number(d.taperWeeks);
+      if (Number.isFinite(twNum)) setTaperWeeks(normalizeTaperWeeks(twNum, 1));
+    }
     if (typeof d.weightClass === 'string') setWeightClass(d.weightClass.slice(0, 32));
     const rpeD = draftNumberInRange(d.rpeCap, 1, 10);
     if (rpeD != null) setRpeCap(rpeD);
@@ -983,34 +1304,137 @@ export const StrengthSportConstructor: React.FC = () => {
       localStorage.setItem('he_ss_season_trans', String(seasonTransWeeks));
     } catch {}
   }, [seasonTransWeeks]);
+  // Ручной ввод ПМ: ключ становится пользовательским (даже если число совпало с seed).
+  const updateWorkMaxField = (key: string, raw: string) => {
+    setWorkMax((s) => ({ ...s, [key]: Number(raw) || 0 }));
+    setUserWorkMaxKeys((prev) => (prev.includes(key) ? prev : [...prev, key]));
+  };
   const pullFromProfile = () => {
+    const missingMsg = '⚠ Профиль не найден или некорректен — заполните ПМ вручную';
+    let raw: string | null = null;
+    let legacyRaw: string | null = null;
     try {
-      const raw = localStorage.getItem('he_profile_v2');
-      if (!raw) return;
-      const p = JSON.parse(raw);
-      const personal = p.personal || {};
-      const training = p.training || p;
-      const health = p.health || {};
-      if (training.workMax) setWorkMax((s) => ({ ...s, ...training.workMax }));
-      if (personal.workMax) setWorkMax((s) => ({ ...s, ...personal.workMax }));
-      if (training.level) setLevel(training.level);
-      else if (personal.level) setLevel(personal.level);
-      if (personal.sex) setSex(personal.sex === 'female' ? 'female' : 'male');
-      if (typeof personal.weight === 'number') setBodyweight(personal.weight);
-      else if (typeof personal.bodyweight === 'number') setBodyweight(personal.bodyweight);
-      if (typeof personal.age === 'number') setAge(personal.age);
-      if (Array.isArray(health.injuries)) setInjuries(health.injuries);
-      else if (Array.isArray(training.injuries)) setInjuries(training.injuries);
-      if (Array.isArray(training.equipment)) setEquipment(training.equipment);
-      else if (Array.isArray(personal.equipment)) setEquipment(personal.equipment);
-      if (Array.isArray(health.mobilityRestrictions)) setMobility(health.mobilityRestrictions);
-      else if (Array.isArray(training.mobilityRestrictions)) setMobility(training.mobilityRestrictions);
-      const sport = (training.sportType || p.goals?.primaryGoal || '').toLowerCase();
-      if (sport.includes('weightlifting') || sport.includes('та')) setOutside(defaultOutsideLoadFor('weightlifting'));
-      else if (sport.includes('strongman') || sport.includes('стронг')) setOutside(defaultOutsideLoadFor('strongman'));
-      setMsg('✦ Профиль подтянут');
-      clearMsgLater(2200);
-    } catch {}
+      raw = localStorage.getItem('he_profile_v2');
+    } catch {
+      raw = null;
+    }
+    try {
+      legacyRaw = localStorage.getItem('he_training_profile');
+    } catch {
+      legacyRaw = null;
+    }
+    if (!raw && !legacyRaw) {
+      setMsg(missingMsg);
+      clearMsgLater(2800);
+      return;
+    }
+    let parsed: any = null;
+    if (raw) {
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        parsed = null;
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        setMsg(missingMsg);
+        clearMsgLater(2800);
+        return;
+      }
+    }
+    let legacy: any = null;
+    if (legacyRaw) {
+      try {
+        legacy = JSON.parse(legacyRaw);
+      } catch {
+        legacy = null;
+      }
+      if (legacyRaw && (!legacy || typeof legacy !== 'object' || Array.isArray(legacy))) legacy = null;
+    }
+    // loadTrainingProfile() — единый ридер профиля тренированности (UnifiedSettings + legacy).
+    let prof: ReturnType<typeof loadTrainingProfile> | null = null;
+    try {
+      prof = loadTrainingProfile();
+    } catch {
+      prof = null;
+    }
+    const settings = parsed && parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {};
+    const legacyObj = legacy && typeof legacy === 'object' ? legacy : {};
+    const personal = {
+      ...(legacyObj || {}),
+      ...(settings.personal || {}),
+      ...(parsed?.personal || {}),
+    } as any;
+    const training = { ...(settings.training || {}), ...(parsed?.training || {}) } as any;
+    const health = { ...(settings.health || {}), ...(parsed?.health || {}) } as any;
+    const hasAnyProfileData =
+      Object.keys(personal).length > 0 ||
+      Object.keys(training).length > 0 ||
+      Object.keys(health).length > 0 ||
+      !!parsed?.goals ||
+      (!!legacy && Object.keys(legacy).length > 0);
+    if (!hasAnyProfileData) {
+      setMsg(missingMsg);
+      clearMsgLater(2800);
+      return;
+    }
+    // ПМ: явные SS-ключи из сырого профиля/legacy + производный workMax из loadTrainingProfile().
+    const wmRaw = {
+      ...(prof?.workMax || {}),
+      ...(legacyObj?.workMax || {}),
+      ...(training.workMax || {}),
+      ...(personal.workMax || {}),
+    };
+    const wmPatch: Record<string, number> = {};
+    for (const [k, v] of Object.entries(safeWorkMaxPatch(wmRaw))) {
+      if (Object.prototype.hasOwnProperty.call(WM_LABEL_RU, k) && v > 0) wmPatch[k] = v;
+    }
+    if (Object.keys(wmPatch).length) {
+      setWorkMax((s) => ({ ...s, ...wmPatch }));
+      // Реально подтянутые из профиля ключи — пользовательские (остальные seed-значения остаются демо).
+      setUserWorkMaxKeys((prev) => Array.from(new Set([...prev, ...Object.keys(wmPatch)])));
+    }
+    const levelCandidate = training.level ?? personal.level;
+    if (
+      levelCandidate === 'beginner' ||
+      levelCandidate === 'intermediate' ||
+      levelCandidate === 'advanced' ||
+      levelCandidate === 'enhanced'
+    ) {
+      setLevel(levelCandidate);
+    }
+    if (personal.sex === 'male' || personal.sex === 'female') setSex(personal.sex);
+    const bw = Number(personal.weight ?? personal.bodyweight ?? legacyObj.bodyWeight);
+    if (Number.isFinite(bw) && bw >= 20 && bw <= 300) setBodyweight(bw);
+    const ageNum = Number(personal.age ?? legacyObj.age);
+    if (Number.isFinite(ageNum) && ageNum >= 10 && ageNum <= 100) setAge(Math.round(ageNum));
+    const injuriesRaw = Array.isArray(health.injuries)
+      ? health.injuries
+      : Array.isArray(training.injuries)
+        ? training.injuries
+        : Array.isArray(legacyObj.injuries)
+          ? legacyObj.injuries
+          : null;
+    if (injuriesRaw) setInjuries(injuriesRaw.slice(0, 50));
+    const eq =
+      safeStringList(training.equipment) || safeStringList(personal.equipment) || safeStringList(legacyObj.equipment);
+    if (eq) setEquipment(eq);
+    const mob =
+      safeStringList(health.mobilityRestrictions) ||
+      safeStringList(training.mobilityRestrictions) ||
+      safeStringList(legacyObj.mobilityRestrictions) ||
+      safeStringList(prof?.mobilityRestrictions);
+    if (mob) setMobility(mob);
+    const sport = String(training.sportType || parsed?.goals?.primaryGoal || legacyObj.goal || '').toLowerCase();
+    if (sport.includes('weightlifting') || sport.includes('та')) setOutside(defaultOutsideLoadFor('weightlifting'));
+    else if (sport.includes('strongman') || sport.includes('стронг')) setOutside(defaultOutsideLoadFor('strongman'));
+    if (Object.keys(wmPatch).length) {
+      const labels = Object.keys(wmPatch).map((k) => WM_LABEL_RU[k] || k);
+      setMsg(`✦ ПМ подтянуты из профиля: ${labels.join(', ')}`);
+      clearMsgLater(2600);
+    } else {
+      setMsg('⚠ В профиле нет ПМ для ТА/стронга — заполните ПМ вручную');
+      clearMsgLater(2800);
+    }
   };
 
   const build = async () => {
@@ -1020,9 +1444,19 @@ export const StrengthSportConstructor: React.FC = () => {
     try {
       // Даём UI отрисовать busy-строку до тяжёлого синхронного расчёта.
       await new Promise<void>((r) => setTimeout(r, 30));
-      // Медли-слайдеры до сборки жили только в UI: в input уходит первый carry-ивент
-      // (йок/фермер/рама), движок применяет его дистанцию/cap к переноскам медли-дня.
-      const medleyCarryPreview = medleyPreview.find((e) => e.distanceM > 0) || null;
+      // Волна 13 (fix): дефолтные слайдеры медли НЕ перетирают контест-дистанции/кап.
+      // В input уходят только строки и поля, которые пользователь реально правил
+      // (medleyPreview не шлём вовсе: движок сам применяет contest → medleyPreview → medleyEvents).
+      const touchedMedleyEvents = medleyPreview
+        .map((e) => {
+          const t = medleyTouched?.[e.id];
+          if (!t || (!t.distanceM && !t.timeCapS)) return null;
+          const row: { id: string; distanceM?: number; timeCapS?: number } = { id: e.id };
+          if (t.distanceM) row.distanceM = e.distanceM;
+          if (t.timeCapS) row.timeCapS = e.timeCapS;
+          return row;
+        })
+        .filter((r): r is { id: string; distanceM?: number; timeCapS?: number } => !!r);
       // Стаж из профиля тренированности: без него лимиты сессии считались как для 0 лет.
       let trainingYears = 0;
       try {
@@ -1113,6 +1547,8 @@ export const StrengthSportConstructor: React.FC = () => {
         weeks,
         daysPerWeek: days,
         workMax,
+        // Происхождение ПМ уходит в inputSnapshot: после reload демо-сиды не становятся «своими».
+        userWorkMaxKeys: Array.isArray(userWorkMaxKeys) ? [...userWorkMaxKeys] : [],
         focus,
         methodology,
         dupMode,
@@ -1173,9 +1609,9 @@ export const StrengthSportConstructor: React.FC = () => {
         cycleId: cycleId || undefined,
         cycleMode: cycleId ? cycleMode : undefined,
         cycleConsent: cycleId ? cycleConsent : undefined,
-        medleyPreview: medleyCarryPreview
-          ? { distanceM: medleyCarryPreview.distanceM, timeCapS: medleyCarryPreview.timeCapS }
-          : null,
+        // medleyPreview намеренно не передаём (дефолт перетирал бы контест);
+        // per-row overrides — только реально тронутые пользователем поля.
+        ...(touchedMedleyEvents.length ? { medleyEvents: touchedMedleyEvents } : {}),
         ...extra,
       } as any;
       try {
@@ -1529,7 +1965,7 @@ export const StrengthSportConstructor: React.FC = () => {
   // авто-инъекция при сборке была бы деструктивна. Снапшот до вставки.
   const handleApplySpecBlock = () => {
     if (!plan || !weakPoints.length || !taBridge.specTargets?.length) {
-      setMsg('Спец-блок не из чего строить — нужен план + слабые фазы + недели хаба');
+      setMsg('⚠ Спец-блок не из чего строить — нужен план + слабые фазы + недели хаба');
       clearMsgLater(2500);
       return;
     }
@@ -1551,7 +1987,7 @@ export const StrengthSportConstructor: React.FC = () => {
         workMax,
       });
     } catch {
-      setMsg('Ошибка вставки спец-блока — план не тронут');
+      setMsg('⚠ Ошибка вставки спец-блока — план не тронут');
       clearMsgLater(2500);
       return;
     }
@@ -1582,7 +2018,7 @@ export const StrengthSportConstructor: React.FC = () => {
   const handleApplySMCorrective = () => {
     const smTb = taBridge as any;
     if (!plan || !weakPoints.length) {
-      setMsg('Волну не из чего строить — нужен план + слабые фазы из СМ-хаба');
+      setMsg('⚠ Волну не из чего строить — нужен план + слабые фазы из СМ-хаба');
       clearMsgLater(2500);
       return;
     }
@@ -1629,7 +2065,7 @@ export const StrengthSportConstructor: React.FC = () => {
         } as any,
       );
     } catch {
-      setMsg('Ошибка вставки волны — план не тронут');
+      setMsg('⚠ Ошибка вставки волны — план не тронут');
       clearMsgLater(2500);
       return;
     }
@@ -1665,7 +2101,7 @@ export const StrengthSportConstructor: React.FC = () => {
     }
     if (!raw) {
       setHasSMSpecPrev(false);
-      setMsg('Откатывать нечего — волны не было');
+      setMsg('⚠ Откатывать нечего — волны не было');
       clearMsgLater(2500);
       return;
     }
@@ -1678,7 +2114,7 @@ export const StrengthSportConstructor: React.FC = () => {
           sessionStorage.removeItem(SM_INJECT_PREV_KEY);
         } catch {}
         setHasSMSpecPrev(false);
-        setMsg('План пересобран после вставки — откат отклонён');
+        setMsg('⚠ План пересобран после вставки — откат отклонён');
         clearMsgLater(2500);
         return;
       }
@@ -1689,7 +2125,7 @@ export const StrengthSportConstructor: React.FC = () => {
         sessionStorage.removeItem(SM_INJECT_PREV_KEY);
       } catch {}
     } catch {
-      setMsg('Ошибка отката — план не тронут');
+      setMsg('⚠ Ошибка отката — план не тронут');
       clearMsgLater(2500);
       return;
     }
@@ -1708,7 +2144,7 @@ export const StrengthSportConstructor: React.FC = () => {
     }
     if (!ok) {
       setHasSpecPrev(false);
-      setMsg('Откатывать нечего или план пересобран после вставки');
+      setMsg('⚠ Откатывать нечего или план пересобран после вставки');
       clearMsgLater(2500);
       return;
     }
@@ -1732,12 +2168,12 @@ export const StrengthSportConstructor: React.FC = () => {
     // Валидация — ДО setPlan: updater-функция должна оставаться чистой
     // (никаких setState/сообщений внутри неё).
     if (patch.weight != null && (patch.weight < 0 || patch.weight > 500)) {
-      setMsg('Вес 0–500');
+      setMsg('⚠ Вес 0–500');
       clearMsgLater(1800);
       return;
     }
     if (patch.rir != null && (patch.rir < 0 || patch.rir > 5)) {
-      setMsg('RIR 0–5');
+      setMsg('⚠ RIR 0–5');
       clearMsgLater(1800);
       return;
     }
@@ -1790,6 +2226,33 @@ export const StrengthSportConstructor: React.FC = () => {
     setIdx: number,
     patch: Partial<{ weight: number; reps: number; rir: number; distanceM: number; timeCapS: number }>,
   ) => {
+    // Валидация диапазонов ДО setPlan (updater чистый; как updateEx): при отбрасывании/
+    // клампе показываем понятное сообщение, а не молча меняем значение.
+    if (patch.weight != null && (patch.weight < 0 || patch.weight > 600)) {
+      setMsg('⚠ Вес 0–600');
+      clearMsgLater(1800);
+      return;
+    }
+    if (patch.reps != null && (patch.reps < 1 || patch.reps > 20)) {
+      setMsg('⚠ Повторы 1–20');
+      clearMsgLater(1800);
+      return;
+    }
+    if (patch.rir != null && (patch.rir < 0 || patch.rir > 5)) {
+      setMsg('⚠ RIR 0–5');
+      clearMsgLater(1800);
+      return;
+    }
+    if ((patch as any).distanceM != null && ((patch as any).distanceM < 5 || (patch as any).distanceM > 100)) {
+      setMsg('⚠ Дистанция 5–100 м');
+      clearMsgLater(1800);
+      return;
+    }
+    if ((patch as any).timeCapS != null && ((patch as any).timeCapS < 10 || (patch as any).timeCapS > 300)) {
+      setMsg('⚠ Лимит 10–300 с');
+      clearMsgLater(1800);
+      return;
+    }
     planEditDirty.current = true;
     setPlan((prev) => {
       if (!prev) return prev;
@@ -1888,21 +2351,156 @@ export const StrengthSportConstructor: React.FC = () => {
   };
 
   const handleMedleyChange = (id: string, patch: { distanceM?: number; timeCapS?: number }) => {
-    // глобально правим все недели для этого ивента
-    setPlan((prev) => {
-      if (!prev) return prev;
-      const copy: any = JSON.parse(JSON.stringify(prev));
-      for (const wk of copy.weeksData)
-        for (const sess of wk.sessions.filter((s: any) => s.sessionTag === 'event_day'))
-          for (const ex of sess.exercises.filter((e: any) => e.id === id)) {
+    if (!plan) return;
+    // Считаем обновлённый план вне updater (StrictMode зовёт updater дважды) и
+    // сохраняем до setPlan: при отказе хранилища UI не показывает несохранённое.
+    let refreshed: StrengthSportPlan | null = null;
+    let nextPreview: { id: string; label: string; distanceM: number; timeCapS: number }[] | null = null;
+    let nextTouchedOut: Record<string, { distanceM?: boolean; timeCapS?: boolean }> | null = null;
+    try {
+      const copy: any = JSON.parse(JSON.stringify(plan));
+      const contestIds = contestMedleyImplementIds(copy.inputSnapshot);
+      let matchedEx: any = null;
+      for (const wk of copy.weeksData || []) {
+        for (const sess of (wk.sessions || []).filter((s: any) => s?.sessionTag === 'event_day')) {
+          for (const ex of (sess.exercises || []).filter((e: any) => e?.id === id)) {
             applyMedleyPreviewLabel(ex, patch.distanceM, patch.timeCapS);
+            if (!matchedEx) matchedEx = ex;
           }
-      const refreshed = refreshStrengthSportDerived(copy);
+          // Комментарий медли пересчитываем по ФАКТИЧЕСКИМ workSets всей группы сессии
+          // (сумма дистанций, max cap, имена через →), а не regex-заменой одного поля.
+          recomputeMedleyComment(sess.exercises || [], contestIds);
+        }
+      }
+      // Per-row состояние хука: правка после сборки должна попасть в повторную сборку.
+      let foundRow = false;
+      let rows = medleyPreview.map((e) => {
+        if (e.id !== id) return e;
+        foundRow = true;
+        return {
+          ...e,
+          ...(patch.distanceM != null ? { distanceM: patch.distanceM } : {}),
+          ...(patch.timeCapS != null ? { timeCapS: patch.timeCapS } : {}),
+        };
+      });
+      if (!foundRow) {
+        const ws0 = matchedEx?.workSets?.[0] || {};
+        const dist = patch.distanceM ?? (Number(ws0.distanceM) || 0);
+        const cap = patch.timeCapS ?? (Number(ws0.timeCapS) || 60);
+        rows.push({ id, label: matchedEx?.name || id, distanceM: dist, timeCapS: cap });
+      }
+      // Порядок строк — как в PlanView (event_day: carries 0..2, stone 0..1): первый
+      // carry/medleyPreview соответствует первому слайдеру плана, а не дефолтному порядку.
       try {
-        localStorage.setItem('he_strength_sport_plan_v1', JSON.stringify(refreshed));
-      } catch {}
-      return refreshed;
-    });
+        const eventDay = copy.weeksData?.[0]?.sessions?.find((s: any) => s?.sessionTag === 'event_day');
+        if (eventDay && Array.isArray(eventDay.exercises)) {
+          const stoneIds = ['atlas_stone_load', 'sandbag_load', 'stone_lift', 'sandbag_shoulder', 'keg_toss'];
+          const planOrderIds = [
+            ...eventDay.exercises
+              .filter((e: any) => e && MEDLEY_CARRY_IDS.includes(e.id))
+              .slice(0, 2)
+              .map((e: any) => String(e.id)),
+            ...eventDay.exercises
+              .filter((e: any) => e && stoneIds.includes(e.id))
+              .slice(0, 1)
+              .map((e: any) => String(e.id)),
+          ];
+          if (planOrderIds.length) {
+            const byId = new Map(rows.map((e) => [e.id, e]));
+            const ordered: typeof rows = [];
+            for (const pid of planOrderIds) {
+              const row = byId.get(pid);
+              if (row) {
+                ordered.push(row);
+                byId.delete(pid);
+              }
+            }
+            for (const r of rows) {
+              if (byId.has(r.id)) {
+                ordered.push(r);
+                byId.delete(r.id);
+              }
+            }
+            rows = ordered;
+          }
+        }
+      } catch {
+        /* порядок не критичен — оставляем строки как есть */
+      }
+      nextPreview = rows;
+      const nextTouched: Record<string, { distanceM?: boolean; timeCapS?: boolean }> = {
+        ...(medleyTouched || {}),
+        [id]: {
+          ...(medleyTouched?.[id] || {}),
+          ...(patch.distanceM != null ? { distanceM: true } : {}),
+          ...(patch.timeCapS != null ? { timeCapS: true } : {}),
+        },
+      };
+      nextTouchedOut = nextTouched;
+      // В снапшот пишем только реально переопределённые строки/поля (без дефолтов
+      // и без legacy medleyPreview — иначе reload превращал бы дефолты в «правки»).
+      const medleyEvents = rows
+        .map((row) => {
+          const t = nextTouched[row.id];
+          if (!t || (!t.distanceM && !t.timeCapS)) return null;
+          return {
+            id: row.id,
+            ...(t.distanceM ? { distanceM: row.distanceM } : {}),
+            ...(t.timeCapS ? { timeCapS: row.timeCapS } : {}),
+          };
+        })
+        .filter((r): r is { id: string; distanceM?: number; timeCapS?: number } => !!r);
+      const snapPrev: any =
+        copy.inputSnapshot && typeof copy.inputSnapshot === 'object' && !Array.isArray(copy.inputSnapshot)
+          ? { ...copy.inputSnapshot }
+          : {};
+      delete snapPrev.medleyPreview;
+      if (medleyEvents.length) snapPrev.medleyEvents = medleyEvents;
+      else delete snapPrev.medleyEvents;
+      copy.inputSnapshot = snapPrev;
+      refreshed = refreshStrengthSportDerived(copy) as StrengthSportPlan;
+    } catch {
+      setMsg('⚠ Правка не сохранена');
+      clearMsgLater(2400);
+      return;
+    }
+    if (!refreshed) return;
+    const ok = saveStrengthSportPlan(refreshed);
+    if (!ok) {
+      setMsg('⚠ Правка не сохранена (квота)');
+      clearMsgLater(2400);
+      return;
+    }
+    planEditDirty.current = true;
+    setPlan(refreshed);
+    if (nextPreview) {
+      medleyPreviewRef.current = nextPreview;
+      setMedleyPreview(nextPreview);
+    }
+    if (nextTouchedOut) setMedleyTouched(nextTouchedOut);
+  };
+
+  /** Минимальный зазор между стартами сезона: 6 нед блока + переход (как в мультистарте). */
+  const seasonMeetMinGapDays = 6 * 7 + Math.max(1, Math.min(4, seasonTransWeeks)) * 7;
+  /** Общая проверка дат стартов (мультистарт и «Сезон 2 пика»): пересечение/минимальный зазор. */
+  const seasonMeetDatesError = (dates: string[]): string | null => {
+    const sorted = Array.from(new Set(dates.filter((s) => isIsoDate(s)))).sort();
+    for (let i = 1; i < sorted.length; i++) {
+      const prev = parseLocalIsoDate(sorted[i - 1]);
+      const next = parseLocalIsoDate(sorted[i]);
+      if (!prev || !next) continue;
+      const diff = Math.round((next.getTime() - prev.getTime()) / 86400000);
+      if (diff < seasonMeetMinGapDays) {
+        return (
+          '⚠ Даты стартов пересекаются: минимум ' +
+          seasonMeetMinGapDays +
+          ' дн между стартами (6 нед блока + переход ' +
+          seasonTransWeeks +
+          ' нед)'
+        );
+      }
+    }
+    return null;
   };
 
   const handleBuildSeason = () => {
@@ -1920,11 +2518,34 @@ export const StrengthSportConstructor: React.FC = () => {
         clearMsgLater(3000);
         return;
       }
+      if (competitionDate && !isIsoDate(competitionDate)) {
+        setMsg('⚠ Дата пика некорректна (ожидается YYYY-MM-DD)');
+        clearMsgLater(3000);
+        return;
+      }
+      if (meet2Date && !isIsoDate(meet2Date)) {
+        setMsg('⚠ Дата 2-го старта некорректна (ожидается YYYY-MM-DD)');
+        clearMsgLater(3000);
+        return;
+      }
       const d1 = isIsoDate(competitionDate) ? competitionDate : localIsoDate(new Date(Date.now() + 60 * 86400000));
       const base1 = parseLocalIsoDate(d1);
       const plus150 = base1 ? new Date(base1.getTime()) : new Date(Date.now() + 60 * 86400000);
       plus150.setDate(plus150.getDate() + 150);
       const d2 = isIsoDate(meet2Date) ? meet2Date : localIsoDate(plus150);
+      // Даты стартов: второй позже первого и не ближе минимального зазора
+      // (те же 6 нед блока + переход, что в мультистарте).
+      if (d2 <= d1) {
+        setMsg('⚠ Даты стартов пересекаются: дата 2-го старта должна быть позже даты пика');
+        clearMsgLater(3400);
+        return;
+      }
+      const meetDatesErr = seasonMeetDatesError([d1, d2]);
+      if (meetDatesErr) {
+        setMsg(meetDatesErr);
+        clearMsgLater(3400);
+        return;
+      }
       // Второй блок строится назад от даты 2-го старта (последняя неделя подходит к d2).
       const rawStart2 = minusDays(d2, 6 * 7 - 1);
       const start2 = rawStart2;
@@ -1976,21 +2597,26 @@ export const StrengthSportConstructor: React.FC = () => {
         gppWeeks: seasonGppWeeks,
         transitionWeeks: seasonTransWeeks,
       });
-      try {
-        syncStrengthAnnualToGeneral(ann2);
-      } catch (e) {
-        try {
-          console.warn('[SS season sync]', e);
-        } catch {}
+      // Сначала сохраняем SS-год; мост в общий год — только после успешной записи.
+      const saved = annualSavedNow(ann2);
+      if (!saved) {
+        setMsg('⚠ Год не сохранён — нет места в хранилище (сезон 2 пика пропадёт при перезагрузке)');
+        clearMsgLater(4200);
+        return;
       }
       setAnnual(ann2);
-      const saved = annualSavedNow(ann2);
+      let sync: { ok: boolean; note?: string };
+      try {
+        sync = syncStrengthAnnualToGeneral(ann2);
+      } catch (e) {
+        sync = { ok: false, note: e instanceof Error ? e.message : String(e) };
+      }
       setMsg(
-        saved
-          ? `✦ Сезон 2 пика собран (GPP ${seasonGppWeeks}н · переход ${seasonTransWeeks}н)`
-          : `⚠ Сезон 2 пика собран, но НЕ сохранён (нет места в хранилище) — пропадёт при перезагрузке`,
+        sync.ok
+          ? `✦ Сезон 2 пика собран (GPP ${seasonGppWeeks}н · переход ${seasonTransWeeks}н)${sync.note ? ` · ${sync.note}` : ''}`
+          : `⚠ Сезон 2 пика собран, но не синхронизирован с общим планом: ${sync.note || 'неизвестно'}`,
       );
-      clearMsgLater(saved ? 2400 : 4200);
+      clearMsgLater(sync.ok ? 2400 : 4200);
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
       try {
@@ -2013,27 +2639,15 @@ export const StrengthSportConstructor: React.FC = () => {
         new Set([competitionDate, meet2Date, meet3Date].map((s) => String(s || '').trim()).filter((s) => isIsoDate(s))),
       ).sort();
       if (dates.length < 2) {
-        setMsg('Укажите дату 2-го старта (YYYY-MM-DD)');
+        setMsg('⚠ Укажите дату 2-го старта (YYYY-MM-DD)');
         clearMsgLater(2400);
         return;
       }
-      const minGap = 6 * 7 + Math.max(1, Math.min(4, seasonTransWeeks)) * 7;
-      for (let i = 1; i < dates.length; i++) {
-        const prev = parseLocalIsoDate(dates[i - 1]);
-        const next = parseLocalIsoDate(dates[i]);
-        if (!prev || !next) continue;
-        const diff = Math.round((next.getTime() - prev.getTime()) / 86400000);
-        if (diff < minGap) {
-          setMsg(
-            '⚠ Даты стартов пересекаются: минимум ' +
-              minGap +
-              ' дн между стартами (6 нед блока + переход ' +
-              seasonTransWeeks +
-              ' нед)',
-          );
-          clearMsgLater(3400);
-          return;
-        }
+      const datesErr = seasonMeetDatesError(dates);
+      if (datesErr) {
+        setMsg(datesErr);
+        clearMsgLater(3400);
+        return;
       }
       let checkinScore: number | null = null;
       try {
@@ -2103,21 +2717,26 @@ export const StrengthSportConstructor: React.FC = () => {
         gppWeeks: seasonGppWeeks,
         transitionWeeks: seasonTransWeeks,
       });
-      try {
-        syncStrengthAnnualToGeneral(ann);
-      } catch (e) {
-        try {
-          console.warn('[SS multi-meet sync]', e);
-        } catch {}
-      }
+      // Сначала сохраняем SS-год; мост в общий год — только после успешной записи.
       const saved = annualSavedNow(ann);
-      if (saved) setAnnual(ann);
+      if (!saved) {
+        setMsg('⚠ Год не сохранён — нет места в хранилище (мультистарт пропадёт при перезагрузке)');
+        clearMsgLater(4200);
+        return;
+      }
+      setAnnual(ann);
+      let sync: { ok: boolean; note?: string };
+      try {
+        sync = syncStrengthAnnualToGeneral(ann);
+      } catch (e) {
+        sync = { ok: false, note: e instanceof Error ? e.message : String(e) };
+      }
       setMsg(
-        saved
-          ? `✦ Мультистарт собран: ${dates.length} старта · ${ann.totalWeeks} нед (GPP ${seasonGppWeeks}н · переход ${seasonTransWeeks}н)`
-          : '⚠ Сезон не сохранён (нет места в хранилище) — пропадёт при перезагрузке',
+        sync.ok
+          ? `✦ Мультистарт собран: ${dates.length} старта · ${ann.totalWeeks} нед (GPP ${seasonGppWeeks}н · переход ${seasonTransWeeks}н)${sync.note ? ` · ${sync.note}` : ''}`
+          : `⚠ Мультистарт собран, но не синхронизирован с общим планом: ${sync.note || 'неизвестно'}`,
       );
-      clearMsgLater(saved ? 2400 : 4200);
+      clearMsgLater(sync.ok ? 2400 : 4200);
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
       try {
@@ -2168,18 +2787,24 @@ export const StrengthSportConstructor: React.FC = () => {
       if (res.ok) {
         setPlan(res.plan);
         const saved = saveStrengthSportPlan(res.plan);
+        // Импортированный план синхронизирует мастер (mode/ПМ/снапшот), а не только план-вью.
+        try {
+          applyPlanSnapshot(res.plan);
+        } catch {}
         if (res.warnings?.length) {
           try {
             console.info('[SS import]', res.warnings.join(' | '));
           } catch {}
         }
-        setMsg(saved ? 'План импортирован' : '⚠ Импортирован, но не сохранён');
+        const warnNote = res.warnings?.length ? ` · ⚠ ${res.warnings.join('; ')}` : '';
+        setMsg(saved ? `План импортирован${warnNote}` : `⚠ Импортирован, но не сохранён${warnNote}`);
+        setStep('plan');
       } else {
-        setMsg(res.error.startsWith('Импорт') ? res.error : 'Импорт: ' + res.error);
+        setMsg('⚠ ' + (res.error.startsWith('Импорт') ? res.error : 'Импорт: ' + res.error));
       }
     } catch (err) {
       const m = err instanceof Error ? err.message : String(err);
-      setMsg('Импорт: ' + m);
+      setMsg('⚠ Импорт: ' + m);
     }
     clearMsgLater(3200);
     try {
@@ -2219,7 +2844,7 @@ export const StrengthSportConstructor: React.FC = () => {
           ? annualCycleSel.filter((id) => avail.some((r) => r.cycle.meta.id === id))
           : avail.slice(0, 3).map((r) => r.cycle.meta.id);
       if (!picked.length) {
-        setMsg('Нет доступных циклов');
+        setMsg('⚠ Нет доступных циклов');
         clearMsgLater(1800);
         return;
       }
@@ -2555,6 +3180,9 @@ export const StrengthSportConstructor: React.FC = () => {
       }
       setPlan(blk.plan);
       const savedPlan = saveStrengthSportPlan(blk.plan);
+      try {
+        applyPlanSnapshot(blk.plan);
+      } catch {}
       setMsg(
         savedPlan
           ? `📥 Открыт блок ${idx + 1}: ${blk.plan.weeks} нед · ${blk.plan.patternId}`
@@ -2584,6 +3212,7 @@ export const StrengthSportConstructor: React.FC = () => {
     buzzStep();
     setStep(s);
   };
+  const goStep = (s: string) => go(s as Step);
   /** Причина блокировки шага — показывается в шапке пилюли и во флеше,
    *  чтобы «не нажимается» не выглядело поломкой. */
   const stepLockReason = (s: string): string | null => {
@@ -2609,12 +3238,12 @@ export const StrengthSportConstructor: React.FC = () => {
   const renderNavRow = (prev: Step | null, next: Step | null, nextLabel?: string) => (
     <div data-ss="wizard-nav" style={{ display: 'flex', gap: 8 }}>
       {prev && (
-        <button onClick={() => go(prev)} style={{ ...T_BTN_GHOST, flex: 1 }}>
+        <button type="button" onClick={() => go(prev)} style={{ ...T_BTN_GHOST, flex: 1 }}>
           ← Назад
         </button>
       )}
       {next && (
-        <button onClick={() => go(next)} style={{ ...T_BTN, flex: 1.4 }}>
+        <button type="button" onClick={() => go(next)} style={{ ...T_BTN, flex: 1.4 }}>
           {nextLabel || `Далее → ${STEP_LABEL_RU[next]}`}
         </button>
       )}
@@ -2686,6 +3315,7 @@ export const StrengthSportConstructor: React.FC = () => {
       ? buildSSReadinessChecks({
           mode,
           workMax: workMax as any,
+          userWorkMaxKeys,
           cycleId: cycleId || null,
           cycleBlocked: readinessCycleRanked?.blocked || null,
           cycleTitle:
@@ -2701,6 +3331,7 @@ export const StrengthSportConstructor: React.FC = () => {
       {
         mode,
         workMax: workMax as any,
+        userWorkMaxKeys,
         cycleId: cycleId || null,
         cycleBlocked: readinessCycleRanked?.blocked || null,
         cycleTitle:
@@ -2921,6 +3552,7 @@ export const StrengthSportConstructor: React.FC = () => {
             )}
             {plan && weakPoints.length > 0 && (taBridge.specTargets?.length ?? 0) > 0 && (
               <button
+                type="button"
                 data-ss="apply-spec"
                 onClick={handleApplySpecBlock}
                 style={{
@@ -2940,6 +3572,7 @@ export const StrengthSportConstructor: React.FC = () => {
             )}
             {plan && hasSpecPrev && (
               <button
+                type="button"
                 data-ss="rollback-spec"
                 onClick={handleRollbackSpec}
                 style={{
@@ -2961,6 +3594,7 @@ export const StrengthSportConstructor: React.FC = () => {
               weakPoints.length > 0 &&
               ((taBridge as any).smPrefCorr || (taBridge as any).smCorrectiveDetail?.length) && (
                 <button
+                  type="button"
                   data-ss="apply-sm-corrective"
                   onClick={handleApplySMCorrective}
                   style={{
@@ -2980,6 +3614,7 @@ export const StrengthSportConstructor: React.FC = () => {
               )}
             {plan && hasSMSpecPrev && (
               <button
+                type="button"
                 data-ss="rollback-sm-corrective"
                 onClick={handleRollbackSMCorrective}
                 style={{
@@ -3056,8 +3691,8 @@ export const StrengthSportConstructor: React.FC = () => {
           {msg && (
             <span
               data-ss="msg"
-              role="status"
-              aria-live="polite"
+              role={step === 'plan' ? undefined : 'status'}
+              aria-live={step === 'plan' ? undefined : 'polite'}
               style={{
                 ...PLANNER_FLASH,
                 marginBottom: 0,
@@ -3407,6 +4042,7 @@ export const StrengthSportConstructor: React.FC = () => {
               <Field label="Дата пика">
                 <input
                   type="date"
+                  aria-label="Дата пика"
                   value={competitionDate}
                   onChange={(e) => setCompetitionDate(e.target.value)}
                   style={INPUT}
@@ -3455,8 +4091,9 @@ export const StrengthSportConstructor: React.FC = () => {
                 label="Тапер"
                 value={String(taperWeeks)}
                 onChange={(v) => setTaperWeeks(Number(v))}
-                hint="Длина тейпера; диапазоны практики ТА (низкий уровень доказательности, РКИ в ТА нет)."
+                hint="Длина тейпера (движок клампит 0..2); диапазоны практики ТА (низкий уровень доказательности, РКИ в ТА нет)."
                 options={[
+                  ...(taperWeeks === 0 ? [{ id: '0', label: 'Без тейпера', desc: 'без разгрузочной недели' }] : []),
                   { id: '1', label: '1 неделя', desc: 'объём −45%' },
                   { id: '2', label: '2 недели', desc: '−35% → −55%' },
                 ]}
@@ -3478,6 +4115,7 @@ export const StrengthSportConstructor: React.FC = () => {
               <Field label="Entry total (кг)">
                 <input
                   type="number"
+                  aria-label="Entry total (кг)"
                   value={entryTotalKg}
                   onChange={(e) => setEntryTotalKg(e.target.value)}
                   style={INPUT}
@@ -3730,7 +4368,7 @@ export const StrengthSportConstructor: React.FC = () => {
               if (sq && dl && sq > dl) warns.push('Присед > тяги — проверьте');
               return warns.length ? <InfoBanner tone="warn">{warns.join(' · ')}</InfoBanner> : null;
             })()}
-            <button onClick={pullFromProfile} style={{ ...BTN, flex: 1 }}>
+            <button type="button" onClick={pullFromProfile} style={{ ...BTN, flex: 1 }}>
               ⟡ Из профиля
             </button>
           </SectionCard>
@@ -3870,7 +4508,7 @@ export const StrengthSportConstructor: React.FC = () => {
             subtitle="Олимпийка + сила · стронг — ниже"
             collapsible
             defaultOpen={false}
-            summary={`${(['backSquat', 'frontSquat', 'deadlift', 'snatch', 'cleanJerk', 'overheadPress'] as const).filter((k) => ((workMax as any)[k] || 0) > 0).length}/6 ПМ`}
+            summary={`${(['backSquat', 'frontSquat', 'deadlift', 'snatch', 'cleanJerk', 'overheadPress'] as const).filter((k) => ((workMax as any)[k] || 0) > 0 || (k === 'frontSquat' && ((workMax as any).backSquat || 0) > 0)).length}/6 ПМ`}
             status={
               (['backSquat', 'frontSquat', 'deadlift', 'snatch', 'cleanJerk', 'overheadPress'] as const).some(
                 (k) => ((workMax as any)[k] || 0) > 0,
@@ -3884,8 +4522,9 @@ export const StrengthSportConstructor: React.FC = () => {
                 <Field key={k} label={WM_LABEL_RU[k] || k}>
                   <input
                     type="number"
+                    aria-label={`${WM_LABEL_RU[k] || k}, кг`}
                     value={(workMax as any)[k] || ''}
-                    onChange={(e) => setWorkMax((s) => ({ ...s, [k]: Number(e.target.value) || 0 }))}
+                    onChange={(e) => updateWorkMaxField(k, e.target.value)}
                     style={{ ...INPUT, fontVariantNumeric: 'tabular-nums' }}
                     placeholder="кг"
                   />
@@ -3921,8 +4560,9 @@ export const StrengthSportConstructor: React.FC = () => {
                     <Field key={k} label={WM_LABEL_RU[k] || k}>
                       <input
                         type="number"
+                        aria-label={`${WM_LABEL_RU[k] || k}, кг`}
                         value={(workMax as any)[k] || ''}
-                        onChange={(e) => setWorkMax((s) => ({ ...s, [k]: Number(e.target.value) || 0 }))}
+                        onChange={(e) => updateWorkMaxField(k, e.target.value)}
                         style={{ ...INPUT, fontVariantNumeric: 'tabular-nums', borderColor: 'rgba(255,159,10,0.22)' }}
                         placeholder="кг"
                       />
@@ -3959,6 +4599,7 @@ export const StrengthSportConstructor: React.FC = () => {
               />
               <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6 }}>
                 <button
+                  type="button"
                   onClick={() => {
                     const res = calibrateLVP(lvpLift, lvpPoints as any);
                     if (res) {
@@ -3976,6 +4617,7 @@ export const StrengthSportConstructor: React.FC = () => {
                   Калибровать
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     const all = loadLVPProfiles();
                     setMsg(`LVP профилей: ${Object.keys(all).join(', ') || '—'}`);
@@ -4002,6 +4644,7 @@ export const StrengthSportConstructor: React.FC = () => {
                   <input
                     type="number"
                     step={0.05}
+                    aria-label={`Скорость ${Math.round(pt.pct * 100)}%, м/с`}
                     value={pt.velocity || ''}
                     onChange={(e) => {
                       const v = Number(e.target.value) || 0;
@@ -4065,6 +4708,7 @@ export const StrengthSportConstructor: React.FC = () => {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <input
                         type="range"
+                        aria-label="Вне зала: сессий в неделю"
                         min={0}
                         max={6}
                         value={outside.sessionsPerWeek}
@@ -4078,6 +4722,7 @@ export const StrengthSportConstructor: React.FC = () => {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <input
                         type="range"
+                        aria-label="Вне зала: длительность, мин"
                         min={30}
                         max={180}
                         step={10}
@@ -4092,6 +4737,7 @@ export const StrengthSportConstructor: React.FC = () => {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <input
                         type="range"
+                        aria-label="Вне зала: RPE"
                         min={1}
                         max={10}
                         value={outside.avgSRPE}
@@ -4370,6 +5016,7 @@ export const StrengthSportConstructor: React.FC = () => {
                   {Object.entries(CONTEST_PRESETS).map(([pid, pc]) => (
                     <button
                       key={pid}
+                      type="button"
                       onClick={() => setContest(pc as StrongmanContest)}
                       style={{
                         padding: '10px 14px',
@@ -4390,6 +5037,7 @@ export const StrengthSportConstructor: React.FC = () => {
                     </button>
                   ))}
                   <button
+                    type="button"
                     onClick={() => setContest(null)}
                     style={{
                       padding: '10px 14px',
@@ -4468,6 +5116,7 @@ export const StrengthSportConstructor: React.FC = () => {
                       </span>
                       <input
                         type="number"
+                        aria-label={`${(EVENT_META as any)[ev.id]?.label || ev.id}: вес, кг`}
                         value={ev.weight || ''}
                         placeholder="кг"
                         onChange={(e) =>
@@ -4505,6 +5154,7 @@ export const StrengthSportConstructor: React.FC = () => {
                         ev.id.includes('duck')) && (
                         <input
                           type="number"
+                          aria-label={`${(EVENT_META as any)[ev.id]?.label || ev.id}: дистанция, м`}
                           value={ev.distanceM || ''}
                           placeholder="м"
                           onChange={(e) =>
@@ -4536,6 +5186,7 @@ export const StrengthSportConstructor: React.FC = () => {
                       )}
                       <input
                         type="number"
+                        aria-label={`${(EVENT_META as any)[ev.id]?.label || ev.id}: лимит, с`}
                         value={ev.timeCapS || ''}
                         placeholder="capс"
                         onChange={(e) =>
@@ -4577,6 +5228,7 @@ export const StrengthSportConstructor: React.FC = () => {
                       />
                       <input
                         type="number"
+                        aria-label={`${(EVENT_META as any)[ev.id]?.label || ev.id}: высота, см`}
                         value={ev.heightCm || ''}
                         placeholder="высота"
                         onChange={(e) =>
@@ -4605,6 +5257,7 @@ export const StrengthSportConstructor: React.FC = () => {
                       {(ev.format === 'ladder' || ev.id.includes('stone') || ev.id.includes('sandbag')) && (
                         <input
                           type="text"
+                          aria-label={`${(EVENT_META as any)[ev.id]?.label || ev.id}: веса лестницы, кг`}
                           value={(ev.ladderWeights || []).join(',')}
                           placeholder="100,110,120"
                           onChange={(e) =>
@@ -4641,6 +5294,7 @@ export const StrengthSportConstructor: React.FC = () => {
                         />
                       )}
                       <button
+                        type="button"
                         onClick={() =>
                           setContest((c) => (c ? { ...c, events: c.events.filter((_, i) => i !== idx) } : c))
                         }
@@ -4766,6 +5420,7 @@ export const StrengthSportConstructor: React.FC = () => {
               return (
                 <button
                   key={p.id}
+                  type="button"
                   onClick={() => setPatternId(p.id)}
                   style={{
                     textAlign: 'left',
@@ -4879,9 +5534,17 @@ export const StrengthSportConstructor: React.FC = () => {
                 distanceM: e.distanceM,
                 timeCapS: e.timeCapS,
               }))}
-              onChange={(id, patch) =>
-                setMedleyPreview((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)))
-              }
+              onChange={(id, patch) => {
+                setMedleyPreview((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+                setMedleyTouched((prev) => ({
+                  ...prev,
+                  [id]: {
+                    ...(prev[id] || {}),
+                    ...(patch.distanceM != null ? { distanceM: true } : {}),
+                    ...(patch.timeCapS != null ? { timeCapS: true } : {}),
+                  },
+                }));
+              }}
               preview
             />
           )}
@@ -4937,6 +5600,7 @@ export const StrengthSportConstructor: React.FC = () => {
             </SectionCard>
           </div>
           <button
+            type="button"
             data-ss="build"
             onClick={build}
             disabled={building}
@@ -4974,7 +5638,7 @@ export const StrengthSportConstructor: React.FC = () => {
             </div>
           )}
           <div data-ss="wizard-nav" style={{ display: 'flex', gap: 8 }}>
-            <button onClick={() => setStep('outside')} style={{ ...BTN, flex: 1 }}>
+            <button type="button" onClick={() => setStep('outside')} style={{ ...BTN, flex: 1 }}>
               ← Назад
             </button>
           </div>
@@ -5105,24 +5769,11 @@ export const StrengthSportConstructor: React.FC = () => {
           >
             {
               (['eventFatigue', 'grip', 'back', 'sleep', 'appetite'] as const).map((k) => (
-                <Field
-                  key={k}
-                  label={
-                    k === 'eventFatigue'
-                      ? 'Усталость event-дня'
-                      : k === 'grip'
-                        ? 'Хват'
-                        : k === 'back'
-                          ? 'Поясница'
-                          : k === 'sleep'
-                            ? 'Сон'
-                            : 'Аппетит'
-                  }
-                  hint={`${checkin[k]}/5`}
-                >
+                <Field key={k} label={CHECKIN_LABEL_RU[k]} hint={`${checkin[k]}/5`}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <input
                       type="range"
+                      aria-label={CHECKIN_LABEL_RU[k]}
                       min={1}
                       max={5}
                       step={1}
@@ -5144,6 +5795,7 @@ export const StrengthSportConstructor: React.FC = () => {
                   <InfoBanner tone="warn">
                     Скор {s.score}/5 — делоды 4/7/11 включатся на следующей сборке (сохрани чек-ин){' '}
                     <button
+                      type="button"
                       onClick={() => {
                         setAutoDeload(true);
                         setMsg('✦ Делоды 4/7/11 включены');
@@ -5162,14 +5814,23 @@ export const StrengthSportConstructor: React.FC = () => {
               }
             })()}
             <button
+              type="button"
               onClick={() => {
+                let ok = false;
                 try {
-                  saveCheckins(pushCheckin(loadCheckins(), checkin));
+                  ok = saveCheckins(pushCheckin(loadCheckins(), checkin));
+                } catch {
+                  ok = false;
+                }
+                if (ok) {
                   setMsg('✦ Чек-ин сохранён');
                   clearMsgLater(1800);
-                } catch {}
+                } else {
+                  setMsg('⚠ Чек-ин не сохранён (квота/приватный режим)');
+                  clearMsgLater(3200);
+                }
               }}
-              style={BTN_SMALL}
+              style={{ ...BTN_SMALL, minHeight: 44 }}
             >
               💾 Сохранить чек-ин
             </button>
@@ -5206,12 +5867,14 @@ export const StrengthSportConstructor: React.FC = () => {
             <GroupHeading icon="🩹" text="Травмы — щадящий режим" desc="Снижает вес ×0.6 и RIR+1, прячет осевые" />
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <input
+                aria-label="Травмы: локации через запятую"
                 value={injInput}
                 onChange={(e) => setInjInput(e.target.value)}
                 placeholder="напр.: колено, плечо"
                 style={{ ...INPUT, flex: 1, minWidth: 160 }}
               />
               <button
+                type="button"
                 onClick={() => {
                   const parts = injInput
                     .split(',')
@@ -5323,7 +5986,7 @@ export const StrengthSportConstructor: React.FC = () => {
               setPlan(loaded);
               const ok = saveStrengthSportPlan(loaded);
               try {
-                applyPlanSnapshot((loaded as any).inputSnapshot || {}, {
+                applyPlanSnapshot(loaded, {
                   weeks: Number(loaded.weeks),
                   days: Number((loaded as any).weeksData?.[0]?.sessions?.length),
                 });
@@ -5378,6 +6041,7 @@ export const StrengthSportConstructor: React.FC = () => {
                       }}
                     >
                       <button
+                        type="button"
                         onClick={async () => {
                           const r = await syncStrengthSportToCloud();
                           setMsg(
@@ -5394,6 +6058,7 @@ export const StrengthSportConstructor: React.FC = () => {
                         ☁ В облако
                       </button>
                       <button
+                        type="button"
                         onClick={exportToUserProgram}
                         disabled={demoBlocked}
                         title={demoBlocked ? 'Подтвердите демо-веса' : undefined}
@@ -5414,10 +6079,11 @@ export const StrengthSportConstructor: React.FC = () => {
                         marginTop: 8,
                       }}
                     >
-                      <button data-ss="export-json" onClick={handleExportJson} style={BTN}>
+                      <button type="button" data-ss="export-json" onClick={handleExportJson} style={BTN}>
                         📦 JSON
                       </button>
                       <button
+                        type="button"
                         data-ss="export-coach"
                         onClick={handleCoachPackage}
                         disabled={demoBlocked}
@@ -5431,6 +6097,7 @@ export const StrengthSportConstructor: React.FC = () => {
                         🧑‍🏫 Пакет тренеру
                       </button>
                       <button
+                        type="button"
                         data-ss="import-plan-btn"
                         onClick={() => {
                           try {
@@ -5457,6 +6124,7 @@ export const StrengthSportConstructor: React.FC = () => {
                 )}
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <button
+                    type="button"
                     onClick={handleBuildAnnualFromCycles}
                     style={{
                       ...BTN_SMALL,
@@ -5469,6 +6137,7 @@ export const StrengthSportConstructor: React.FC = () => {
                   </button>
                   {(plan?.mode ?? mode) === 'strongman' ? (
                     <button
+                      type="button"
                       onClick={handleBuildSeason}
                       style={{
                         ...BTN_SMALL,
@@ -5523,6 +6192,7 @@ export const StrengthSportConstructor: React.FC = () => {
                     </Field>
                   </div>
                   <button
+                    type="button"
                     data-ss="multi-meet-build"
                     onClick={handleBuildMultiMeet}
                     disabled={!plan}
@@ -5645,6 +6315,7 @@ export const StrengthSportConstructor: React.FC = () => {
                     })()}
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                       <button
+                        type="button"
                         data-ss="season-recommend"
                         onClick={handleRecommendSeason}
                         style={{ ...BTN, flex: 1, minWidth: 150 }}
@@ -5652,6 +6323,7 @@ export const StrengthSportConstructor: React.FC = () => {
                         🧭 Рассчитать сезон
                       </button>
                       <button
+                        type="button"
                         data-ss="season-build"
                         onClick={handleBuildSeasonPro}
                         style={{ ...(mode === 'strongman' ? BTN_STRONG : BTN_PRIMARY), flex: 1.2, minWidth: 150 }}
@@ -5660,6 +6332,7 @@ export const StrengthSportConstructor: React.FC = () => {
                       </button>
                       {seasonExtendTo != null && (
                         <button
+                          type="button"
                           data-ss="season-extend"
                           onClick={handleExtendSeason}
                           style={{ ...BTN_SMALL, flex: 1, minWidth: 150 }}
@@ -5738,11 +6411,12 @@ export const StrengthSportConstructor: React.FC = () => {
                                 </span>
                                 {seasonAnnual?.blocks?.[i]?.plan && (
                                   <button
+                                    type="button"
                                     data-ss="season-open"
                                     onClick={() => handleOpenSeasonBlock(i)}
                                     style={{
                                       ...BTN_SMALL,
-                                      minHeight: 34,
+                                      minHeight: 44,
                                       padding: '6px 10px',
                                       fontSize: 11,
                                       flex: 'none',
@@ -5784,6 +6458,7 @@ export const StrengthSportConstructor: React.FC = () => {
                         </div>
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                           <button
+                            type="button"
                             data-ss="season-copy"
                             onClick={handleCopySeason}
                             style={{ ...BTN_SMALL, flex: 1, minWidth: 120 }}
@@ -5791,6 +6466,7 @@ export const StrengthSportConstructor: React.FC = () => {
                             ⎙ Копировать
                           </button>
                           <button
+                            type="button"
                             data-ss="season-print"
                             onClick={handlePrintSeason}
                             style={{ ...BTN_SMALL, flex: 1, minWidth: 120 }}
@@ -5798,6 +6474,7 @@ export const StrengthSportConstructor: React.FC = () => {
                             🖨 Печать
                           </button>
                           <button
+                            type="button"
                             data-ss="season-ics"
                             onClick={handleSeasonIcs}
                             style={{ ...BTN_SMALL, flex: 1, minWidth: 120 }}
@@ -5805,6 +6482,7 @@ export const StrengthSportConstructor: React.FC = () => {
                             📅 .ics
                           </button>
                           <button
+                            type="button"
                             data-ss="season-clear"
                             onClick={() => {
                               setSeasonPlan(null);
@@ -5860,7 +6538,7 @@ export const StrengthSportConstructor: React.FC = () => {
         <>
           <TaAuditCards plan={plan} />
           <div data-ss="plan-coach-host">
-            <StrengthPlanCoachCard plan={plan} onOpenStep={(s) => go(s as any)} defaultOpen={false} />
+            <StrengthPlanCoachCard plan={plan} refreshTick={coachRefreshTick} onOpenStep={goStep} defaultOpen={false} />
           </div>
           {renderWeightCutProtocol()}
           <StrengthSportPlanView
@@ -5910,6 +6588,7 @@ export const StrengthSportConstructor: React.FC = () => {
             onExportProgram={exportToUserProgram}
             onBuildSeason={handleBuildSeason}
             onBuildAnnualFromCycles={handleBuildAnnualFromCycles}
+            onLogChange={() => setCoachRefreshTick((t) => t + 1)}
             onReplaceExercise={(next) => {
               // Контракт false: при отказе хранилища состояние плана не меняем,
               // иначе история PlanView разойдётся с фактическим планом.
@@ -5977,10 +6656,11 @@ export const StrengthSportConstructor: React.FC = () => {
             Выбери сплит и нажми «Собрать план» — выдача строится под режим, цель и слабые зоны.
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button onClick={() => setStep('split')} style={{ ...BTN, flex: 1 }}>
+            <button type="button" onClick={() => setStep('split')} style={{ ...BTN, flex: 1 }}>
               ← К сплиту
             </button>
             <button
+              type="button"
               data-ss="build"
               onClick={build}
               disabled={building}

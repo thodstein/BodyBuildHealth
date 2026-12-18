@@ -154,8 +154,24 @@ export function renameSavedSSPlan(id: string, newName: string): boolean {
     const isCurrent = !!cur && typeof cur === 'object' && cur.id === targetId;
     if (!foundInList && !isCurrent) return false;
 
-    if (foundInList) localStorage.setItem(LIST_KEY, JSON.stringify(next));
-    if (isCurrent) localStorage.setItem(PLAN_KEY, JSON.stringify({ ...cur, name: capped }));
+    // Обе записи (список и текущий KEY) — атомарно: при квоте на второй
+    // откатываем первую, чтобы не оставить частичное переименование.
+    const prevList = localStorage.getItem(LIST_KEY);
+    const prevPlan = localStorage.getItem(PLAN_KEY);
+    try {
+      if (foundInList) localStorage.setItem(LIST_KEY, JSON.stringify(next));
+      if (isCurrent) localStorage.setItem(PLAN_KEY, JSON.stringify({ ...cur, name: capped }));
+    } catch (e) {
+      try {
+        if (prevList == null) localStorage.removeItem(LIST_KEY);
+        else localStorage.setItem(LIST_KEY, prevList);
+      } catch {}
+      try {
+        if (prevPlan == null) localStorage.removeItem(PLAN_KEY);
+        else localStorage.setItem(PLAN_KEY, prevPlan);
+      } catch {}
+      throw e;
+    }
     return true;
   } catch (e) {
     try {

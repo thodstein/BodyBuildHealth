@@ -560,3 +560,50 @@ describe('Волна 5 (fix ревью): черновик vs хаб, stale snaps
     TEST_TIMEOUT,
   );
 });
+
+describe('Волна 13: готовность к сборке — демо-ПМ и «Из профиля»', () => {
+  it('нетронутый профиль (засеянные демо-ПМ) → warn про демо, а не «полностью (5/6)»', () => {
+    localStorage.setItem(SS_WIZARD_DRAFT_KEY, serializeSsWizardDraft({ step: 'split', mode: 'weightlifting' }));
+    const { container } = render(<StrengthSportConstructor />);
+    const row = container.querySelector('[data-ss="readiness-workmax"]') as HTMLElement | null;
+    expect(row).toBeTruthy();
+    expect(row!.getAttribute('data-status')).toBe('warn');
+    expect(row!.textContent || '').toContain('демо-значения по умолчанию');
+    expect(row!.textContent || '').not.toContain('полностью');
+    expect(row!.querySelector('[data-ss="readiness-go-params"]')).toBeTruthy();
+  });
+
+  it('«⟡ Из профиля»: пустой localStorage → сообщение об отсутствии/некорректности, не тихий no-op', async () => {
+    const { container } = render(<StrengthSportConstructor />);
+    await openStep(container, 'athlete');
+    const btn = screen.getByRole('button', { name: /Из профиля/ }) as HTMLButtonElement;
+    expect(btn.getAttribute('type')).toBe('button');
+    fireEvent.click(btn);
+    await waitFor(() => expect(msgText(container)).toMatch(/Профиль не найден|некорректен/));
+    expect(msgText(container)).toContain('заполните ПМ вручную');
+  });
+
+  it('«⟡ Из профиля»: валидный профиль → ПМ подтянуты, msg со списком и поля обновлены', async () => {
+    localStorage.setItem(
+      'he_profile_v2',
+      JSON.stringify({
+        personal: { sex: 'male', weight: 86, age: 31 },
+        training: {
+          level: 'advanced',
+          workMax: { backSquat: 155, snatch: 90, cleanJerk: 110, deadlift: 190, overheadPress: 70 },
+          equipment: ['barbell'],
+        },
+      }),
+    );
+    const { container } = render(<StrengthSportConstructor />);
+    await openStep(container, 'athlete');
+    fireEvent.click(screen.getByRole('button', { name: /Из профиля/ }));
+    await waitFor(() => expect(msgText(container)).toContain('ПМ подтянуты из профиля'));
+    expect(msgText(container)).toContain('Присед');
+    const wmHead = screen.getByRole('button', { name: /Рабочие максимумы/ });
+    if (wmHead.getAttribute('aria-expanded') === 'false') fireEvent.click(wmHead);
+    expect((screen.getByLabelText('Присед, кг') as HTMLInputElement).value).toBe('155');
+    expect((screen.getByLabelText('Рывок, кг') as HTMLInputElement).value).toBe('90');
+    expect((screen.getByLabelText('Тяга, кг') as HTMLInputElement).value).toBe('190');
+  });
+});

@@ -225,7 +225,18 @@ type Props = {
   onExportProgram: () => void;
   onBuildSeason: () => void;
   onBuildAnnualFromCycles: () => void;
+  /** Волна 13: раннер записал сет/обновлён журнал — конструктор обновляет коуч по плану. */
+  onLogChange?: () => void;
 };
+
+/** Тон сообщения: явный ⚠/⛔ (в любом месте строки) или валидационная/ошибочная фраза в начале. */
+export function isSSWarnMsg(msg: string): boolean {
+  const s = String(msg || '');
+  if (/[⚠⛔]/.test(s)) return true;
+  return /^\s*(?:Вес\s|RIR\s|Повторы\s|Дистанция\s|Лимит\s|Ошибка|Не удалось|Упражнение|Не указан|Замена не удалась)/.test(
+    s,
+  );
+}
 
 export const StrengthSportPlanView: React.FC<Props> = ({
   plan,
@@ -258,6 +269,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   onExportProgram,
   onBuildSeason,
   onBuildAnnualFromCycles,
+  onLogChange,
 }) => {
   // Тост-таймер: один активный, чистим при unmount (иначе колбэк после teardown
   // среды/закрытия экрана дёргает setMsg у размонтированного родителя).
@@ -479,6 +491,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   // Волна 6 (fix ревью): журнал сессий пишется раннером в localStorage — тик
   // перечитывает его после onLogChange, иначе полосы прогресса остаются старыми.
   const [logTick, setLogTick] = React.useState(0);
+  const bumpLogs = () => {
+    setLogTick((t) => t + 1);
+    onLogChange?.();
+  };
 
   const sessionLogs = React.useMemo<SSessionSetLog[]>(() => {
     try {
@@ -907,8 +923,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             lineHeight: 1.5,
           }}
         >
-          Тапер <span style={{ color: '#30D158', fontWeight: 700 }}>зелёный</span> 1-2 нед выносится отдельной фазой в
-          Gantt.{' '}
+          Тапер (разгрузка объёма) 1–2 нед выносится отдельной фазой в Gantt.{' '}
           {plan.mode === 'weightlifting' ? (
             <>
               С датой старта — дат-тейпер ТА: cessation по таблице TAPER_CESSATION_DAYS — классика{' '}
@@ -1364,6 +1379,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             }}
           >
             <button
+              type="button"
               onClick={() => onToggleWeek(isOpen ? null : wk.week - 1)}
               aria-expanded={isOpen}
               style={{
@@ -1570,6 +1586,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               >
                 <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                   <button
+                    type="button"
                     onClick={async () => {
                       const txt = wk.sessions
                         .map(
@@ -1612,6 +1629,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       }}
                     >
                       <button
+                        type="button"
                         onClick={() => toggleDay(dayKey)}
                         aria-expanded={dayOpen}
                         style={{
@@ -1737,6 +1755,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                 }}
                               >
                                 <button
+                                  type="button"
                                   onClick={() => toggleEx(exKey)}
                                   aria-expanded={exOpen}
                                   style={{
@@ -1993,6 +2012,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       />
                                       <div style={{ display: 'flex', gap: 6 }}>
                                         <button
+                                          type="button"
                                           onClick={() => onMoveEx(wk.week - 1, sess.day, ex.id, -1)}
                                           aria-label={`Выше: ${ex.name}`}
                                           style={{
@@ -2009,6 +2029,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           ↑
                                         </button>
                                         <button
+                                          type="button"
                                           onClick={() => onMoveEx(wk.week - 1, sess.day, ex.id, 1)}
                                           aria-label={`Ниже: ${ex.name}`}
                                           style={{
@@ -2171,7 +2192,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             }
                                             style={{
                                               width: 62,
-                                              minHeight: 36,
+                                              minHeight: 44,
                                               padding: '6px 4px',
                                               fontSize: 12,
                                               fontWeight: 700,
@@ -2195,7 +2216,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             }
                                             style={{
                                               width: 48,
-                                              minHeight: 36,
+                                              minHeight: 44,
                                               padding: '6px 4px',
                                               fontSize: 12,
                                               fontWeight: 700,
@@ -2219,7 +2240,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                             }
                                             style={{
                                               width: 46,
-                                              minHeight: 36,
+                                              minHeight: 44,
                                               padding: '6px 4px',
                                               fontSize: 12,
                                               fontWeight: 700,
@@ -2247,6 +2268,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                 type="number"
                                                 placeholder="м"
                                                 title="дистанция м"
+                                                aria-label={`Подход ${si + 1} дистанция, м`}
                                                 value={(s as any).distanceM ?? ''}
                                                 onChange={(e) =>
                                                   onUpdateSet(wk.week - 1, sess.day, ex.id, si, {
@@ -2255,7 +2277,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                 }
                                                 style={{
                                                   width: 54,
-                                                  minHeight: 36,
+                                                  minHeight: 44,
                                                   padding: '6px 4px',
                                                   fontSize: 11,
                                                   fontWeight: 700,
@@ -2270,6 +2292,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                 type="number"
                                                 placeholder="с"
                                                 title="cap с"
+                                                aria-label={`Подход ${si + 1} лимит, с`}
                                                 value={(s as any).timeCapS ?? ''}
                                                 onChange={(e) =>
                                                   onUpdateSet(wk.week - 1, sess.day, ex.id, si, {
@@ -2278,7 +2301,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                 }
                                                 style={{
                                                   width: 54,
-                                                  minHeight: 36,
+                                                  minHeight: 44,
                                                   padding: '6px 4px',
                                                   fontSize: 11,
                                                   fontWeight: 700,
@@ -2732,6 +2755,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 })}
             </div>
             <button
+              type="button"
               onClick={onBuildAnnualFromCycles}
               style={{
                 ...BTN_SMALL,
@@ -2763,6 +2787,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   type="number"
                   min={2}
                   max={8}
+                  aria-label="GPP, недель"
                   value={seasonGppWeeks}
                   onChange={(e) => setSeasonGppWeeks(Math.max(2, Math.min(8, Number(e.target.value) || 4)))}
                   style={{
@@ -2780,6 +2805,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   type="number"
                   min={1}
                   max={4}
+                  aria-label="Переход, недель"
                   value={seasonTransWeeks}
                   onChange={(e) => setSeasonTransWeeks(Math.max(1, Math.min(4, Number(e.target.value) || 2)))}
                   style={{
@@ -2793,6 +2819,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   }}
                 />
                 <button
+                  type="button"
                   onClick={onBuildSeason}
                   style={{
                     ...BTN_SMALL,
@@ -2817,9 +2844,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
         <StrengthSessionRunner
           plan={plan}
           onClose={() => setRunnerOpen(false)}
-          onLogChange={() => {
+          onLogChange={(action) => {
             setLogTick((t) => t + 1);
-            doMsg('Сет записан в дневник сессии');
+            onLogChange?.();
+            doMsg(action === 'undone' ? '↩ Сет отменён' : 'Сет записан в дневник сессии');
           }}
         />
       )}
@@ -2913,6 +2941,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       <StrengthLogProgressCard
         plan={plan}
         logs={sessionLogs}
+        onRefresh={bumpLogs}
         onOpenRunner={() => setRunnerOpen(true)}
         defaultOpen={false}
       />
@@ -2921,7 +2950,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       <StrengthRemindersCard plan={plan} />
       <StrengthTechniqueCard plan={plan} />
       {msg && (
-        <InfoBanner tone="ok">
+        <InfoBanner tone={isSSWarnMsg(msg) ? 'warn' : 'ok'}>
           <Highlight>{msg}</Highlight>
         </InfoBanner>
       )}

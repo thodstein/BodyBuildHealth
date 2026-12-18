@@ -261,6 +261,46 @@ describe('TaAuditCards: дневник попыток сохраняется и 
     expect(parseFloat(dayBtn!.style.minHeight)).toBeGreaterThanOrEqual(44);
     expect(parseFloat(dayBtn!.style.minWidth)).toBeGreaterThanOrEqual(44);
   });
+
+  it('импорт JSON через textarea (без navigator.clipboard.readText): валидный импортирует, мусор → role=status', () => {
+    const readText = vi.fn();
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    try {
+      setClipboard({ readText });
+      const { container } = render(<TaAuditCards plan={minimalAuditPlan()} />);
+      openSectionByTitle(container, 'Дневник попыток');
+      fireEvent.click(screen.getByRole('button', { name: 'импорт' }));
+      const ta = screen.getByLabelText('JSON дневника попыток') as HTMLTextAreaElement;
+      expect(parseFloat(ta.style.minHeight)).toBeGreaterThanOrEqual(44);
+      expect(ta.style.fontFamily).toContain('monospace');
+
+      fireEvent.change(ta, { target: { value: 'не json' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Импортировать JSON' }));
+      const err = container.querySelector('[data-attempts-import-error]') as HTMLElement | null;
+      expect(err).toBeTruthy();
+      expect(err!.getAttribute('role')).toBe('status');
+      expect(err!.getAttribute('aria-live')).toBe('polite');
+      expect(err!.textContent || '').toContain('не удалось импортировать');
+      expect(readText).not.toHaveBeenCalled();
+
+      const valid = JSON.stringify({
+        version: 1,
+        entries: [{ date: '2026-12-05', snatchMade: 2, cleanJerkMade: 1 }],
+      });
+      fireEvent.change(screen.getByLabelText('JSON дневника попыток'), { target: { value: valid } });
+      fireEvent.click(screen.getByRole('button', { name: 'Импортировать JSON' }));
+      expect(container.querySelector('[data-attempts-import-error]')).toBeNull();
+      const saved = JSON.parse(localStorage.getItem(ATTEMPT_LOG_KEY) || '[]');
+      expect(saved).toHaveLength(1);
+      expect(saved[0].date).toBe('2026-12-05');
+      expect(saved[0].snatchMade).toBe(2);
+      expect(saved[0].cleanJerkMade).toBe(1);
+      expect(attemptDayBtn(container, 'Рывок')).toBeTruthy();
+      expect(readText).not.toHaveBeenCalled();
+    } finally {
+      restoreClipboard(orig);
+    }
+  });
 });
 
 describe('StrengthMeetDay: персист вне updater, ошибка на тиках и честное копирование', () => {

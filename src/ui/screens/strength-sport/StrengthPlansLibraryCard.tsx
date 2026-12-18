@@ -53,6 +53,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
   const [plans, setPlans] = React.useState<StrengthSportPlan[]>(() => loadStrengthSportPlans());
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [editName, setEditName] = React.useState('');
+  const [confirmId, setConfirmId] = React.useState<string | null>(null);
   const [status, setStatus] = React.useState('');
   // Сравнение до 2 планов: выбор переключателями (без select/checkbox).
   const [pickedIds, setPickedIds] = React.useState<string[]>([]);
@@ -97,8 +98,15 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
   };
 
   const startRename = (item: SavedSSPlanView) => {
+    setConfirmId(null);
     setEditingId(item.id);
     setEditName(item.name);
+    setStatus('');
+  };
+
+  const cancelRename = () => {
+    setEditingId(null);
+    setEditName('');
     setStatus('');
   };
 
@@ -114,6 +122,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
   };
 
   const handleDelete = (item: SavedSSPlanView) => {
+    setConfirmId(null);
     const ok = deleteSavedSSPlan(item.id);
     const stillThere = listSavedSSPlans().some((v) => v.id === item.id);
     refresh();
@@ -224,6 +233,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
         title="Сохранённые планы"
         subtitle="список / загрузка / переименование / удаление"
         collapsible
+        lazyBody
         defaultOpen={false}
         summary={`${items.length} сохранённых`}
       >
@@ -231,6 +241,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
           <div
             data-ss="library-status"
             role="status"
+            aria-live="polite"
             style={{ fontSize: 13, fontWeight: 600, color: '#fff', lineHeight: 1.45 }}
           >
             {status}
@@ -307,6 +318,15 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                     maxLength={80}
                     aria-label="Название плана"
                     onChange={(e) => setEditName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        saveRename(item);
+                      } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        cancelRename();
+                      }
+                    }}
                     style={{
                       ...INPUT,
                       minHeight: 44,
@@ -316,8 +336,21 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                       width: 'auto',
                     }}
                   />
-                  <button type="button" onClick={() => saveRename(item)} style={BTN_SMALL}>
+                  <button
+                    type="button"
+                    data-ss="library-rename-save"
+                    onClick={() => saveRename(item)}
+                    style={BTN_SMALL}
+                  >
                     Сохранить имя
+                  </button>
+                  <button
+                    type="button"
+                    data-ss="library-rename-cancel"
+                    onClick={cancelRename}
+                    style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)' }}
+                  >
+                    Отмена
                   </button>
                 </div>
               ) : (
@@ -334,10 +367,38 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleDelete(item)}
+                    data-ss="library-delete"
+                    aria-expanded={confirmId === item.id}
+                    onClick={() => setConfirmId(confirmId === item.id ? null : item.id)}
                     style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)' }}
                   >
                     Удалить
+                  </button>
+                </div>
+              )}
+              {!editing && confirmId === item.id && (
+                <div
+                  data-ss="library-delete-confirm"
+                  style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
+                >
+                  <span style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}>
+                    Удалить план «{item.name}» без возможности отмены?
+                  </span>
+                  <button
+                    type="button"
+                    data-ss="library-delete-confirm-yes"
+                    onClick={() => handleDelete(item)}
+                    style={{ ...BTN_SMALL, border: '0.5px solid rgba(255,59,48,0.45)', color: '#FF3B30' }}
+                  >
+                    Подтвердить
+                  </button>
+                  <button
+                    type="button"
+                    data-ss="library-delete-confirm-cancel"
+                    onClick={() => setConfirmId(null)}
+                    style={{ ...BTN_SMALL, background: 'rgba(255,255,255,0.06)' }}
+                  >
+                    Отмена
                   </button>
                 </div>
               )}
@@ -389,6 +450,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
               <div
                 data-ss="library-compare-msg"
                 role="status"
+                aria-live="polite"
                 style={{ fontSize: 12, fontWeight: 600, color: '#fff', lineHeight: 1.45 }}
               >
                 {compareStatusText}

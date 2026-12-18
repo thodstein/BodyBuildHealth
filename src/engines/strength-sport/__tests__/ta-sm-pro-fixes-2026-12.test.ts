@@ -308,6 +308,143 @@ describe('ТА/стронг PRO — декабрь 2026', () => {
       }
     });
 
+    it('Волна 13: medleyEvents — per-event дистанция/cap (приоритетнее medleyPreview)', () => {
+      const medleyEvents = [
+        { id: 'yoke_walk', distanceM: 20, timeCapS: 60 },
+        { id: 'farmers_walk_heavy', distanceM: 50, timeCapS: 90 },
+        { id: 'atlas_stone_load', timeCapS: 120 },
+      ];
+      const input = {
+        mode: 'strongman',
+        daysPerWeek: 4,
+        weeks: 4,
+        goal: 'peaking',
+        equipment: ['barbell', 'other'],
+        medleyPreview: { distanceM: 25, timeCapS: 75 },
+        medleyEvents,
+        contest: {
+          events: [
+            { id: 'yoke_walk', format: 'max' },
+            { id: 'farmers_walk_heavy', format: 'max' },
+            { id: 'atlas_stone_load', format: 'max' },
+          ],
+        },
+      } as Partial<StrengthSportInput>;
+      const snapshot = JSON.stringify(medleyEvents);
+      // Сырой builder (без финализатора, который режет метры carries по MRV).
+      const plan = buildStrengthSportPlan(input as any);
+      expect(JSON.stringify(medleyEvents)).toBe(snapshot); // вход не мутирован
+      const eventDay = plan.weeksData[0].sessions.find((s) => s.sessionTag === 'event_day')!;
+      expect(eventDay).toBeTruthy();
+      const yoke = eventDay.exercises.find((e) => e.id === 'yoke_walk');
+      const farmers = eventDay.exercises.find((e) => e.id === 'farmers_walk_heavy');
+      const stone = eventDay.exercises.find((e) => e.id === 'atlas_stone_load');
+      expect(yoke && farmers && stone).toBeTruthy();
+      for (const ws of yoke!.workSets) {
+        expect(ws.distanceM).toBe(20);
+        expect(ws.timeCapS).toBe(60);
+      }
+      expect(yoke!.reps).toContain('20м');
+      for (const ws of farmers!.workSets) {
+        expect(ws.distanceM).toBe(50);
+        expect(ws.timeCapS).toBe(90);
+      }
+      expect(farmers!.reps).toContain('50м');
+      for (const ws of stone!.workSets) expect(ws.timeCapS).toBe(120);
+    });
+
+    it('Волна 13: contest + medleyEvents — builder и цикл дают одинаковые дистанции/капы, reps и комментарий', () => {
+      const contest = {
+        events: [
+          { id: 'yoke_walk', format: 'medley_distance', distanceM: 30, timeCapS: 90 },
+          { id: 'farmers_walk_heavy', format: 'medley_distance', distanceM: 40, timeCapS: 75 },
+          { id: 'atlas_stone_load', format: 'loading_race', timeCapS: 60 },
+          { id: 'medley_1', format: 'medley_distance', implements: ['yoke_walk', 'farmers_walk_heavy'], timeCapS: 120 },
+        ],
+      } as any;
+      const medleyPreview = { distanceM: 25, timeCapS: 75 };
+      const medleyEvents = [
+        { id: 'yoke_walk', distanceM: 22, timeCapS: 70 },
+        { id: 'farmers_walk_heavy', distanceM: 48, timeCapS: 85 },
+        { id: 'atlas_stone_load', timeCapS: 120 },
+      ];
+      const baseInput = {
+        mode: 'strongman',
+        goal: 'strength',
+        level: 'intermediate',
+        weeks: 4,
+        daysPerWeek: 4,
+        workMax: WM,
+        equipment: ['barbell', 'other'],
+        conditioningDay: false,
+        contest,
+        medleyPreview,
+        medleyEvents,
+      } as any;
+      const builderPlan = buildStrengthSportPlan(baseInput);
+      const cyclePlan = buildSSCyclePlan('ss-sm-531-4', baseInput, { cycleMode: 'faithful' });
+      const eventDayOf = (plan: StrengthSportPlan) => {
+        const week = plan.weeksData.find((w) => w.week === 1)!;
+        return week.sessions.find((s) => s.sessionTag === 'event_day') || week.sessions[0];
+      };
+      for (const [label, plan] of [
+        ['builder', builderPlan],
+        ['cycle', cyclePlan],
+      ] as const) {
+        const day = eventDayOf(plan);
+        const yoke = day.exercises.find((e) => e.id === 'yoke_walk');
+        const farmers = day.exercises.find((e) => e.id === 'farmers_walk_heavy');
+        const stone = day.exercises.find((e) => e.id === 'atlas_stone_load');
+        expect(yoke && farmers && stone, `${label} event_day`).toBeTruthy();
+        for (const ws of yoke!.workSets) {
+          expect((ws as any).distanceM, `${label} yoke dist`).toBe(22);
+          expect((ws as any).timeCapS, `${label} yoke cap`).toBe(70);
+        }
+        for (const ws of farmers!.workSets) {
+          expect((ws as any).distanceM, `${label} farmers dist`).toBe(48);
+          expect((ws as any).timeCapS, `${label} farmers cap`).toBe(85);
+        }
+        expect(yoke!.reps, `${label} yoke reps`).toBe(`${yoke!.sets}×22м`);
+        expect(farmers!.reps, `${label} farmers reps`).toBe(`${farmers!.sets}×48м`);
+        for (const ws of stone!.workSets) expect((ws as any).timeCapS, `${label} stone cap`).toBe(120);
+        const comment = yoke!.comment || '';
+        expect(comment, label).toContain('Contest Medley:');
+        expect(comment, label).toMatch(/70м \(90с переход, cap 85с\)/);
+      }
+    });
+
+    it('Волна 13: без medleyEvents медли-слайдеры и комментарий прежние (builder + цикл)', () => {
+      const baseInput = {
+        mode: 'strongman',
+        goal: 'strength',
+        level: 'intermediate',
+        weeks: 4,
+        daysPerWeek: 4,
+        workMax: WM,
+        equipment: ['barbell', 'other'],
+        conditioningDay: false,
+        medleyPreview: { distanceM: 25, timeCapS: 75 },
+      } as any;
+      for (const [label, plan] of [
+        ['builder', buildStrengthSportPlan(baseInput)],
+        ['cycle', buildSSCyclePlan('ss-sm-531-4', baseInput, { cycleMode: 'faithful' })],
+      ] as const) {
+        const week = plan.weeksData.find((w) => w.week === 1)!;
+        const day = week.sessions.find((s) => s.sessionTag === 'event_day')!;
+        const carries = day.exercises.filter((e) => {
+          const meta: any = e;
+          return meta.pattern === 'carry' || e.id === 'yoke_walk' || e.id === 'farmers_walk_heavy';
+        });
+        expect(carries.length, label).toBeGreaterThanOrEqual(2);
+        for (const c of carries.slice(0, 2)) {
+          expect((c.workSets[0] as any).distanceM, `${label} ${c.id} dist`).toBe(25);
+          expect((c.workSets[0] as any).timeCapS, `${label} ${c.id} cap`).toBe(75);
+          expect(c.reps, `${label} ${c.id} reps`).toBe(`${c.sets}×25м`);
+        }
+        expect(carries[0].comment || '', label).toMatch(/Medley:.*50м \(90с переход, cap 75с\)/);
+      }
+    });
+
     it('тейпер-строка не обещает тейпер к далёкому старту', () => {
       const far = build(inputFor({ competitionDate: '2027-06-01' }));
       expect(far.rationale.join(' | ')).toMatch(/вне окна дат-тейпера/);

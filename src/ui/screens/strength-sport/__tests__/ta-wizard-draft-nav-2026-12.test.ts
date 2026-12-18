@@ -14,6 +14,11 @@ import {
   SS_QUICK_STARTS,
   buildSSQuickStartPatch,
   quickStartNote,
+  SS_DEMO_WORKMAX_SEEDS,
+  isSeededDemoWorkMax,
+  demoWorkMaxKeys,
+  normalizeTaperWeeks,
+  userWorkMaxKeysOf,
 } from '../strength-sport-wizard-nav';
 
 describe('SS_STEPS / resolveSsOpenStep', () => {
@@ -134,7 +139,7 @@ describe('buildSSReadinessChecks — ПМ', () => {
     expect(wm.action).toBe('params');
   });
 
-  it('ТА без явного frontSquat (есть backSquat) → ok без placeholder; скрытые SM-дефолты не дают «частичны»', () => {
+  it('ТА без явного frontSquat (есть backSquat) → ok без placeholder и счётчик эффективно 6/6; скрытые SM-дефолты не дают «частичны»', () => {
     const wm = buildSSReadinessChecks({
       mode: 'weightlifting',
       workMax: {
@@ -147,7 +152,7 @@ describe('buildSSReadinessChecks — ПМ', () => {
       },
     }).find((c) => c.id === 'workmax')!;
     expect(wm.status).toBe('ok');
-    expect(wm.text).toContain('ПМ заданы полностью');
+    expect(wm.text).toContain('ПМ заданы полностью (6/6)');
     expect(wm.text).not.toContain('placeholder');
 
     const hidden = buildSSReadinessChecks({
@@ -167,31 +172,113 @@ describe('buildSSReadinessChecks — ПМ', () => {
     expect(wm.action).toBeUndefined();
   });
 
+  it('засеянный демо-набор (без пользовательского персиста) → warn про демо, а не «полностью (5/6)»', () => {
+    const wm = buildSSReadinessChecks({
+      mode: 'weightlifting',
+      workMax: { ...SS_DEMO_WORKMAX_SEEDS },
+    }).find((c) => c.id === 'workmax')!;
+    expect(wm.status).toBe('warn');
+    expect(wm.text).toContain('демо-значения по умолчанию');
+    expect(wm.text).toContain('1 Параметры');
+    expect(wm.text).not.toContain('полностью');
+    expect(wm.action).toBe('params');
+
+    expect(isSeededDemoWorkMax(SS_DEMO_WORKMAX_SEEDS)).toBe(true);
+    expect(isSeededDemoWorkMax({ ...SS_DEMO_WORKMAX_SEEDS, frontSquat: 100 })).toBe(false);
+    expect(isSeededDemoWorkMax(fullWL)).toBe(false);
+
+    // Пользовательские ПМ (legacy-флаг персиста) даже при совпадении чисел — уже не демо.
+    const user = buildSSReadinessChecks({
+      mode: 'weightlifting',
+      workMax: { ...SS_DEMO_WORKMAX_SEEDS },
+      hasUserWorkMax: true,
+    }).find((c) => c.id === 'workmax')!;
+    expect(user.status).toBe('ok');
+    expect(user.text).toContain('ПМ заданы полностью');
+  });
+
+  it('per-key демо: введён только snatch → оставшиеся seed-ключи демо (не «полностью 6/6»)', () => {
+    const wm = { ...SS_DEMO_WORKMAX_SEEDS, snatch: 80 };
+    expect(demoWorkMaxKeys(wm, ['snatch'])).toEqual([
+      'backSquat',
+      'deadlift',
+      'cleanJerk',
+      'overheadPress',
+      'yokeWalk',
+      'farmersWalk',
+      'atlasStone',
+    ]);
+    const wmPartial = buildSSReadinessChecks({
+      mode: 'weightlifting',
+      workMax: wm,
+      userWorkMaxKeys: ['snatch'],
+    }).find((c) => c.id === 'workmax')!;
+    expect(wmPartial.status).toBe('warn');
+    expect(wmPartial.text).toContain('демо-значения по умолчанию');
+    expect(wmPartial.text).toContain('backSquat');
+    expect(wmPartial.text).toContain('deadlift');
+    expect(wmPartial.text).toContain('cleanJerk');
+    expect(wmPartial.text).toContain('overheadPress');
+    expect(wmPartial.text).toContain('введите свои на шаге «1 Параметры»');
+    expect(wmPartial.text).not.toContain('полностью');
+    expect(wmPartial.action).toBe('params');
+
+    // Все mode-релевантные ключи отмечены пользовательскими → full 6/6 (frontSquat производный).
+    const userAll = buildSSReadinessChecks({
+      mode: 'weightlifting',
+      workMax: wm,
+      userWorkMaxKeys: ['snatch', 'backSquat', 'deadlift', 'cleanJerk', 'overheadPress'],
+    }).find((c) => c.id === 'workmax')!;
+    expect(userAll.status).toBe('ok');
+    expect(userAll.text).toContain('ПМ заданы полностью (6/6)');
+
+    // userWorkMaxKeys как карта ключей тоже поддерживается.
+    expect(demoWorkMaxKeys(wm, { snatch: true, backSquat: true })).not.toContain('snatch');
+    expect(demoWorkMaxKeys(wm, { snatch: true, backSquat: true })).not.toContain('backSquat');
+  });
+
   it('стронг: нужен хотя бы 1 ивент + присед/тяга; пустой/частичный/полный', () => {
     const empty = buildSSReadinessChecks({ mode: 'strongman', workMax: {} }).find((c) => c.id === 'workmax')!;
     expect(empty.status).toBe('warn');
     expect(empty.text).toContain('ПМ не заданы');
 
+    // Волна 13 (per-key): значения отличаются от seed, иначе это были бы демо-ключи.
     const eventOnly = buildSSReadinessChecks({
       mode: 'strongman',
-      workMax: { yokeWalk: 200 } as any,
+      workMax: { yokeWalk: 210 } as any,
     }).find((c) => c.id === 'workmax')!;
     expect(eventOnly.status).toBe('warn');
     expect(eventOnly.text).toContain('частичны');
 
     const baseOnly = buildSSReadinessChecks({
       mode: 'strongman',
-      workMax: { backSquat: 160 } as any,
+      workMax: { backSquat: 170 } as any,
     }).find((c) => c.id === 'workmax')!;
     expect(baseOnly.status).toBe('warn');
     expect(baseOnly.text).toContain('ивент');
 
-    const full = buildSSReadinessChecks({
+    // Волна 13 (per-key): yokeWalk=200 совпадает с seed — без user-ключа это ещё демо.
+    const seededEvent = buildSSReadinessChecks({
       mode: 'strongman',
       workMax: { yokeWalk: 200, deadlift: 200 } as any,
     }).find((c) => c.id === 'workmax')!;
+    expect(seededEvent.status).toBe('warn');
+    expect(seededEvent.text).toContain('yokeWalk');
+    expect(seededEvent.action).toBe('params');
+
+    const full = buildSSReadinessChecks({
+      mode: 'strongman',
+      workMax: { yokeWalk: 210, deadlift: 200 } as any,
+    }).find((c) => c.id === 'workmax')!;
     expect(full.status).toBe('ok');
     expect(full.action).toBeUndefined();
+
+    const fullWithKeys = buildSSReadinessChecks({
+      mode: 'strongman',
+      workMax: { yokeWalk: 200, deadlift: 200 } as any,
+      userWorkMaxKeys: ['yokeWalk', 'deadlift'],
+    }).find((c) => c.id === 'workmax')!;
+    expect(fullWithKeys.status).toBe('ok');
   });
 });
 
@@ -448,5 +535,33 @@ describe('Волна 6: quick-start пресеты параметров (заг�
     expect(quickStartNote('base')).toContain('не рекомендация');
     expect(quickStartNote('pro')).toContain('не рекомендация');
     expect(quickStartNote('nope' as any)).toBe('');
+  });
+});
+
+describe('normalizeTaperWeeks / userWorkMaxKeysOf', () => {
+  it('taperWeeks: 3 → 2, 0/1/2 сохраняются, мусор → fallback', () => {
+    expect(normalizeTaperWeeks(3)).toBe(2);
+    expect(normalizeTaperWeeks('3')).toBe(2);
+    expect(normalizeTaperWeeks(99)).toBe(2);
+    expect(normalizeTaperWeeks(0)).toBe(0);
+    expect(normalizeTaperWeeks(1)).toBe(1);
+    expect(normalizeTaperWeeks(2)).toBe(2);
+    expect(normalizeTaperWeeks(-1)).toBe(0);
+    expect(normalizeTaperWeeks(undefined)).toBe(1);
+    expect(normalizeTaperWeeks('abc')).toBe(1);
+    expect(normalizeTaperWeeks(null, 2)).toBe(2);
+  });
+
+  it('userWorkMaxKeysOf: явный список пересекается с wm; без списка seed-значения демо, отличия — свои', () => {
+    const wm = { ...SS_DEMO_WORKMAX_SEEDS, frontSquat: 100, frameCarry: 123 };
+    expect(userWorkMaxKeysOf(wm, ['snatch', 'frameCarry', 'nope'])).toEqual(['snatch', 'frameCarry']);
+    expect(userWorkMaxKeysOf(wm, [])).toEqual([]);
+    const derived = userWorkMaxKeysOf(wm, undefined);
+    expect(derived).toContain('frontSquat');
+    expect(derived).toContain('frameCarry');
+    expect(derived).not.toContain('snatch');
+    expect(derived).not.toContain('backSquat');
+    expect(userWorkMaxKeysOf({ ...SS_DEMO_WORKMAX_SEEDS, snatch: 80 }, undefined)).toEqual(['snatch']);
+    expect(userWorkMaxKeysOf(null, undefined)).toEqual([]);
   });
 });

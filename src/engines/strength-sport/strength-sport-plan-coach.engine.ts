@@ -314,7 +314,9 @@ export function buildPlanCoach(
       (mx, w) => Math.max(mx, isObj(w) && Array.isArray(w.sessions) ? w.sessions.length : 0),
       0,
     );
-    const days = finiteNum(snap.daysPerWeek) ?? maxSessions;
+    // Фактический максимум сессий в неделю по плану важнее запрошенного слайдера:
+    // masters-cap уже мог срезать дни (5 запрошено → 3 в плане) — не врём о превышении.
+    const days = maxSessions > 0 ? maxSessions : (finiteNum(snap.daysPerWeek) ?? 0);
     const over = cap != null && days > cap;
     tips.push({
       id: over ? 'coach_masters_frequency' : 'coach_masters',

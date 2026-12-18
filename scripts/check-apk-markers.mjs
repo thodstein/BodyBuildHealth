@@ -1309,7 +1309,8 @@ mustContain(
 mustContain('src/ui/screens/TrainingScreen_parts/PlanExportCard.tsx', 'copyOrShareText', 'bb-auto export copy/share');
 
 // 7e-SS. ТА/стронг (Волна 5 после повторного аудита): экспорт/печать/шаринг
-// через core/apk-share, никаких a.download/window.open/print/clipboard.writeText.
+// через core/apk-share, никаких a.download/window.open/print/navigator.clipboard
+// (ни read, ни write: копирование — только через clipboard.ts/copyOrShareText).
 // Волна 6: хабы диагностики ТА/стронга сканируются тем же SS_HOSTILE и держат
 // те же вызовы core/apk-share (printHtmlApk/saveTextFileApk/saveCsvApk/shareOutcomeLabel).
 const SS_UI_DIR = 'src/ui/screens/strength-sport';
@@ -1319,7 +1320,7 @@ const SS_HUB_FILES = [
 ];
 const SS_HOSTILE = [
   ...CARDIO_HOSTILE,
-  [/navigator\.clipboard\??\.writeText/, 'clipboard write (copyOrShareText)'],
+  [/navigator\.clipboard/, 'clipboard API read/write (copyOrShareText/apk-share)'],
   [/setAttribute\(\s*['"]download['"]/, '<a download> attribute'],
 ];
 const SS_HOSTILE_FILES = readdirSync(join(root, SS_UI_DIR))

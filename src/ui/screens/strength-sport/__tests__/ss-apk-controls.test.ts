@@ -15,11 +15,28 @@ const UI_FILES = readdirSync(DIR).filter((f) => /\.tsx$/.test(f) && !/\.test\./.
 const SOURCES = UI_FILES.map((f) => ({ f, src: readFileSync(resolve(DIR, f), 'utf8') }));
 const ALL = SOURCES.map((x) => x.src).join('\n');
 
+/** Все открывающие теги <button ...> (включая многострочные). */
+function buttonTags(src: string): string[] {
+  return [...src.matchAll(/<button\b(?:(?!>)[\s\S])*?>/g)].map((m) => m[0]);
+}
+
 describe('APK-контролы ТА/стронга = kit, без голых select/checkbox', () => {
   it('ни в одном UI-файле strength-sport нет голых <select> и type="checkbox"', () => {
     for (const { f, src } of SOURCES) {
       expect(src, `${f}: голый <select>`).not.toMatch(/<select[\s>]/);
       expect(src, `${f}: голый checkbox`).not.toMatch(/type="checkbox"/);
+    }
+  });
+
+  it('в UI-файлах strength-sport нет <button> без type= и navigator.clipboard', () => {
+    for (const { f, src } of SOURCES) {
+      for (const tag of buttonTags(src)) {
+        expect(tag, `${f}: <button> без type= → ${tag.replace(/\s+/g, ' ').slice(0, 90)}`).toMatch(/\btype=/);
+      }
+    }
+    for (const f of readdirSync(DIR).filter((x) => /\.tsx?$/.test(x) && !/\.test\./.test(x))) {
+      const src = readFileSync(resolve(DIR, f), 'utf8');
+      expect(src, `${f}: navigator.clipboard`).not.toMatch(/navigator\s*\.\s*clipboard/);
     }
   });
 
@@ -41,6 +58,14 @@ describe('APK-контролы ТА/стронга = kit, без голых sele
     const ta = readFileSync(resolve(DIR, 'TaAuditCards.tsx'), 'utf8');
     expect(ta).toMatch(/<ChipToggle[\s\S]{0,220}ariaLabel=\{`\$\{label\} \$\{i \+ 1\}-я`\}/);
     expect(ta).not.toMatch(/<input[\s\S]{0,80}type="checkbox"/);
+  });
+
+  it('импорт дневника попыток — через textarea, без navigator.clipboard.readText', () => {
+    const ta = readFileSync(resolve(DIR, 'TaAuditCards.tsx'), 'utf8');
+    expect(ta).not.toMatch(/navigator\s*\.\s*clipboard/);
+    expect(ta).not.toMatch(/readText\s*\(/);
+    expect(ta).toContain('attempts-import-text');
+    expect(ta).toContain('Импортировать JSON');
   });
 
   it('время сессий в конструкторе — PopupSelect, не select', () => {

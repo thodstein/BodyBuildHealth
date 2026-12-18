@@ -30,20 +30,32 @@ function mondayOfWeek(ref: Date, weekIdx: number): Date {
 export interface SMIcsOpts {
   startDate?: string; // ISO yyyy-mm-dd — неделя 1 (дефолт сегодня)
   title?: string;
+  now?: Date; // фиксированное время для DTSTAMP/UID (детерминизм тестов)
+}
+
+function utcStamp(d: Date): string {
+  return d
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}Z$/, 'Z');
 }
 
 export function buildSMIcs(spec: SMSpecBlock | null | undefined, opts: SMIcsOpts = {}): string | null {
   if (!spec || !Array.isArray(spec.weeks) || spec.weeks.length === 0) return null;
-  let ref = new Date();
+  const now = opts.now instanceof Date && Number.isFinite(opts.now.getTime()) ? opts.now : new Date();
+  let ref = now;
   if (opts.startDate && /^\d{4}-\d{2}-\d{2}$/.test(opts.startDate)) {
     const p = opts.startDate.split('-').map(Number);
     ref = new Date(p[0], p[1] - 1, p[2]);
-    if (!Number.isFinite(ref.getTime())) ref = new Date();
+    if (!Number.isFinite(ref.getTime())) ref = now;
   }
   const title = opts.title || 'Стронг спец-блок';
-  const stamp = toDateStr(new Date());
+  const stamp = toDateStr(now);
+  const dtstamp = utcStamp(now);
   const events = spec.weeks.map((w) => {
-    const dt = toDateStr(mondayOfWeek(ref, w.week - 1));
+    const weekNo = Number(w.week);
+    const weekIdx = Number.isFinite(weekNo) && weekNo >= 1 ? Math.floor(weekNo) - 1 : 0;
+    const dt = toDateStr(mondayOfWeek(ref, weekIdx));
     const sets = Object.entries(w.targetSets)
       .map(([k, v]) => `${k} ${v}×5`)
       .join(', ');
@@ -52,7 +64,7 @@ export function buildSMIcs(spec: SMSpecBlock | null | undefined, opts: SMIcsOpts
     return [
       'BEGIN:VEVENT',
       `UID:sm-spec-w${w.week}-${stamp}@bodybuildhealth`,
-      `DTSTAMP:${stamp}T000000`,
+      `DTSTAMP:${dtstamp}`,
       `DTSTART;VALUE=DATE:${dt}`,
       `SUMMARY:${summary}`,
       `DESCRIPTION:${desc}`,

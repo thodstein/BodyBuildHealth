@@ -93,12 +93,14 @@ export function sessionDateIso(
   sess: StrengthSportSession,
   startDateOverride?: string,
 ): string | null {
+  // Явно заданный старт (ICS «с новой даты»/экспорт) пересчитывает сетку от
+  // override, даже если у сессии уже есть сохранённая sess.date.
+  if (typeof startDateOverride === 'string' && isIsoDate(startDateOverride)) {
+    return sessionDateFor(startDateOverride, wk.week, sess.day, sessionsPerWeekOf(plan));
+  }
   if (typeof sess.date === 'string' && isIsoDate(sess.date)) return sess.date;
   const snapStart = (plan.inputSnapshot as any)?.startDate;
-  const start =
-    (typeof startDateOverride === 'string' && isIsoDate(startDateOverride) && startDateOverride) ||
-    (typeof snapStart === 'string' && isIsoDate(snapStart) && snapStart) ||
-    localIsoDate();
+  const start = (typeof snapStart === 'string' && isIsoDate(snapStart) && snapStart) || localIsoDate();
   return sessionDateFor(start, wk.week, sess.day, sessionsPerWeekOf(plan));
 }
 
@@ -464,10 +466,12 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
   const rows = strengthExportRows(plan);
   const header = `<tr>${['Нед', 'Дата', 'Фаза', 'День', 'Тренировка', 'Упражнение', 'Сеты×Повт', 'Вес', '%', 'RIR', 'Темп', 'Отдых', 'Дист', 'Кап', 'Коммент'].map((h) => `<th style="border:1px solid #ddd;padding:6px 8px;background:#0A84FF;color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:0.04em">${escHtml(h)}</th>`).join('')}</tr>`;
   const body = rows
-    .map(
-      (r) =>
-        `<tr>${[r.week, escHtml(r.date || ''), escHtml(r.phase) + ((plan.weeksData[r.week - 1] as any)?.taper ? ' · taper' : ''), r.day, escHtml(r.tag), escHtml(r.exercise), `${r.sets}×${escHtml(r.reps)}`, `${r.weight}кг`, r.pct ? `${r.pct}%` : '', r.rir, escHtml(r.tempo), r.rest ? `${r.rest}с` : '', r.distanceM ? `${r.distanceM}м` : '', r.timeCapS ? `${r.timeCapS}с` : '', escHtml(r.comment)].map((v) => `<td style="border:1px solid #e5e7eb;padding:5px 8px;font-size:11px">${v}</td>`).join('')}</tr>`,
-    )
+    .map((r) => {
+      // Неделю ищем по номеру, а не по индексу массива: weeksData может
+      // начинаться не с 1 или иметь пропуски (импорт/кастомный план).
+      const wkRow = plan.weeksData.find((w) => Number(w.week) === r.week) as any;
+      return `<tr>${[r.week, escHtml(r.date || ''), escHtml(r.phase) + (wkRow?.taper ? ' · taper' : ''), r.day, escHtml(r.tag), escHtml(r.exercise), `${r.sets}×${escHtml(r.reps)}`, `${r.weight}кг`, r.pct ? `${r.pct}%` : '', r.rir, escHtml(r.tempo), r.rest ? `${r.rest}с` : '', r.distanceM ? `${r.distanceM}м` : '', r.timeCapS ? `${r.timeCapS}с` : '', escHtml(r.comment)].map((v) => `<td style="border:1px solid #e5e7eb;padding:5px 8px;font-size:11px">${v}</td>`).join('')}</tr>`;
+    })
     .join('');
   let extra = '';
   try {
@@ -828,22 +832,40 @@ export function buildStrengthDigestWithHash(plan: StrengthSportPlan): string {
   return `${shareStrengthDigest(plan)}\n\n#strength-${h}`;
 }
 
-export function buildStrengthIcs(plan: StrengthSportPlan, startDate?: string): string {
+/** Экранирование текстовых полей ICS по RFC 5545. */
+function escIcsText(s: unknown): string {
+  return String(s ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r\n|\r|\n/g, '\\n');
+}
+
+/** UTC-метка RFC 5545: YYYYMMDDTHHMMSSZ. */
+function icsUtcStamp(d: Date): string {
+  return d
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}Z$/, 'Z');
+}
+
+export function buildStrengthIcs(plan: StrengthSportPlan, startDate?: string, now?: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   const fmt = (d: Date, hour = 9) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(hour)}0000`;
+  const stampDate = now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date();
+  const dtstamp = icsUtcStamp(stampDate);
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//BodyBuildHealth//Strength ${plan.mode}//RU`];
   for (const wk of plan.weeksData) {
     for (const sess of wk.sessions) {
       // Дата события — из sess.date (её поставил builder/цикл), иначе сетка от
-      // старта по учебным дням. Старый `start + day-1` игнорировал sess.date и
-      // для 5-дневного цикла склеивал 5 событий подряд.
+      // старта по учебным дням; явный startDate (ICS) пересчитывает от него.
       const iso = sessionDateIso(plan, wk, sess, startDate);
       const d = parseLocalIsoDate(iso || '') || new Date();
       const hour = sess.time === 'evening' ? 18 : 9;
       const dt = fmt(d, hour);
       const end = fmt(d, hour + 1);
-      const summary = `${plan.mode} Н${wk.week} ${sess.sessionTag} (${sess.character})`;
-      const desc = sess.exercises
+      const summary = escIcsText(`${plan.mode} Н${wk.week} ${sess.sessionTag} (${sess.character})`);
+      const descRaw = sess.exercises
         .map((e) => {
           // Planner PRO: opener-маркер в событие календаря (видят все ICS-потребители).
           let extra = '';
@@ -855,9 +877,11 @@ export function buildStrengthIcs(plan: StrengthSportPlan, startDate?: string): s
           }
           return `${e.name} ${e.sets}x${e.reps} ${e.weight}кг${extra}`;
         })
-        .join('\\n');
+        .join('\n');
+      const desc = escIcsText(descRaw);
       lines.push(
         'BEGIN:VEVENT',
+        `DTSTAMP:${dtstamp}`,
         `DTSTART:${dt}`,
         `DTEND:${end}`,
         `SUMMARY:${summary}`,

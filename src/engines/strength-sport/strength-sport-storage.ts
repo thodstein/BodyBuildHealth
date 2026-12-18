@@ -2,9 +2,33 @@
  * strength-sport-storage.ts — сохранение планов ТА/стронг (изолированно).
  * Миграция v1→v3: старые планы без velocityHistory/distanceM/timeCapS/week.taper → добавляем поля.
  */
-import type { StrengthSportPlan } from './strength-sport.types';
+import type { StrengthSportPlan, StrengthSportSet } from './strength-sport.types';
 import { getStrengthSportPattern } from './strength-sport-split-patterns';
 import { usedPlaceholderKeysForPlan } from './strength-sport-pool.engine';
+
+/** Legacy-план без workSets: собрать подходы из sets/weight/reps (как importPlanJson). */
+export function legacyWorkSets(ex: any): StrengthSportSet[] {
+  const rawSets = Number(ex?.sets);
+  const count = Number.isFinite(rawSets) && rawSets >= 0 ? Math.floor(rawSets) : 1;
+  const m = String(ex?.reps ?? '').match(/\d+/);
+  const parsed = m ? parseInt(m[0], 10) : NaN;
+  const reps = Number.isFinite(parsed) && parsed > 0 ? parsed : 5;
+  const weightN = Number(ex?.weight);
+  const weight = Number.isFinite(weightN) ? weightN : 0;
+  const rirN = Number(ex?.rir);
+  const rir = Number.isFinite(rirN) ? rirN : 0;
+  const restN = Number(ex?.restSeconds);
+  const restSeconds = Number.isFinite(restN) ? restN : 0;
+  const tempo = typeof ex?.tempo === 'string' ? ex.tempo : '';
+  return Array.from({ length: count }, () => ({
+    reps,
+    rir,
+    weight,
+    pct: 0,
+    tempo,
+    restSeconds,
+  }));
+}
 
 const KEY = 'he_strength_sport_plan_v1';
 const LIST_KEY = 'he_strength_sport_plans_v1';
@@ -37,7 +61,7 @@ function migratePlan(p: any): any {
         for (const sess of wk.sessions) {
           if (Array.isArray(sess.exercises))
             for (const ex of sess.exercises) {
-              if (!Array.isArray(ex.workSets)) ex.workSets = [];
+              if (!Array.isArray(ex.workSets)) ex.workSets = legacyWorkSets(ex);
               for (const ws of ex.workSets) {
                 if (ws.distanceM === undefined && ws.timeCapS === undefined) {
                   // leave as is — non-carry
@@ -129,6 +153,25 @@ function planInputHash(plan: StrengthSportPlan): string {
   }
 }
 
+/**
+ * Полный builder-снимок: только по нему можно вытеснять прежний план с тем же
+ * входом. У legacy-JSON inputSnapshot = {} (хеш '[]'), у CSV — частичный
+ * {mode,goal,level,weeks,daysPerWeek,workMax:{}} — такие планы не должны
+ * стирать друг друга при сохранении в библиотеку.
+ */
+function isFullBuilderSnapshot(plan: StrengthSportPlan): boolean {
+  const snap: any = (plan as any)?.inputSnapshot;
+  if (!snap || typeof snap !== 'object' || Array.isArray(snap)) return false;
+  if (typeof snap.mode !== 'string' || !snap.mode) return false;
+  if (typeof snap.goal !== 'string' || !snap.goal) return false;
+  if (typeof snap.level !== 'string' || !snap.level) return false;
+  if (typeof snap.weeks !== 'number' || !Number.isFinite(snap.weeks) || snap.weeks <= 0) return false;
+  if (typeof snap.daysPerWeek !== 'number' || !Number.isFinite(snap.daysPerWeek) || snap.daysPerWeek <= 0) return false;
+  const wm = snap.workMax;
+  if (!wm || typeof wm !== 'object' || Array.isArray(wm)) return false;
+  return Object.values(wm).some((v) => typeof v === 'number' && Number.isFinite(v));
+}
+
 /** Возвращает true, если план действительно записан. false = квота/хранилище недоступно
  *  (раньше был void + безусловное событие «сохранено»: UI и хабы вели себя так,
  *  будто план записан, а после перезагрузки он исчезал). */
@@ -138,14 +181,33 @@ export function saveStrengthSportPlan(plan: StrengthSportPlan): boolean {
     // savedAt — для хронологии года: история остаётся newest-first (UI), а
     // buildAnnualFromSS сортирует по дате/времени по возрастанию.
     const saved: StrengthSportPlan & { savedAt: string } = { ...plan, savedAt: new Date().toISOString() };
-    localStorage.setItem(KEY, JSON.stringify(saved));
     const list: StrengthSportPlan[] = loadStrengthSportPlans();
     const hash = planInputHash(saved);
     // Новый план с тем же входным snapshot заменяет старый, а не добавляет дубликат:
-    // id у пересборки новый, поэтому дедуп идёт по inputHash.
-    const next = list.filter((p) => p.id !== saved.id && (!hash || planInputHash(p) !== hash));
+    // id у пересборки новый, поэтому дедуп идёт по inputHash. Но только для
+    // полного builder-снимка: усечённые/пустые (legacy-JSON {}, CSV) не вытесняют.
+    const canDedup = isFullBuilderSnapshot(saved) && !!hash;
+    const next = list.filter((p) => p.id !== saved.id && !(canDedup && planInputHash(p) === hash));
     next.unshift(saved);
-    localStorage.setItem(LIST_KEY, JSON.stringify(next.slice(0, 20)));
+
+    // Транзакционная запись KEY + LIST_KEY: при квоте на второй записи
+    // откатываем обе к прежним значениям, чтобы не оставить рассинхрон.
+    const prevKey = localStorage.getItem(KEY);
+    const prevList = localStorage.getItem(LIST_KEY);
+    try {
+      localStorage.setItem(LIST_KEY, JSON.stringify(next.slice(0, 20)));
+      localStorage.setItem(KEY, JSON.stringify(saved));
+    } catch (e) {
+      try {
+        if (prevList == null) localStorage.removeItem(LIST_KEY);
+        else localStorage.setItem(LIST_KEY, prevList);
+      } catch {}
+      try {
+        if (prevKey == null) localStorage.removeItem(KEY);
+        else localStorage.setItem(KEY, prevKey);
+      } catch {}
+      throw e;
+    }
     ok = true;
   } catch (e) {
     // Квота/приватный режим — план НЕ сохранён. Раньше тишина: пользователь

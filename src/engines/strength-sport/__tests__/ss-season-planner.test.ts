@@ -6,28 +6,64 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
-  SEASON_PRESETS, getSeasonPreset, seasonPresetsFor, cycleSeasonPhase,
-  rankCyclesForSeasonPhase, pickCycleForSeasonPhase, recommendSeasonPresetId,
-  scalePresetPhases, recommendSeasonPlan, buildSeasonPlan, validateSeasonPeriodization,
-  seasonTimeline, seasonSummaryLines, weeksUntilDate, SEASON_PHASE_META,
-  seasonPlanWeekCells, buildSeasonSummaryText, buildSeasonPrintHtml, buildSeasonIcs,
-  saveSeasonPlan, loadSeasonPlan, clearSeasonPlan, SS_SEASON_PLAN_KEY,
-  activeSeasonBlockForDate, dayDiffIso, seasonInputSignature,
+  SEASON_PRESETS,
+  getSeasonPreset,
+  seasonPresetsFor,
+  cycleSeasonPhase,
+  rankCyclesForSeasonPhase,
+  pickCycleForSeasonPhase,
+  recommendSeasonPresetId,
+  scalePresetPhases,
+  recommendSeasonPlan,
+  buildSeasonPlan,
+  validateSeasonPeriodization,
+  seasonTimeline,
+  seasonSummaryLines,
+  weeksUntilDate,
+  SEASON_PHASE_META,
+  seasonPlanWeekCells,
+  buildSeasonSummaryText,
+  buildSeasonPrintHtml,
+  buildSeasonIcs,
+  saveSeasonPlan,
+  loadSeasonPlan,
+  clearSeasonPlan,
+  SS_SEASON_PLAN_KEY,
+  activeSeasonBlockForDate,
+  dayDiffIso,
+  seasonInputSignature,
 } from '../strength-sport-season-planner.engine';
 import { buildAnnualFromSSCycles } from '../strength-sport-ss-annual.engine';
 import { shiftIsoDate } from '../../../core/local-date';
 import { SS_CYCLES, getSSCycleById } from '../../../data/ss-cycles/ss-cycle-index';
 
 const WM = {
-  snatch: 80, cleanJerk: 100, backSquat: 140, frontSquat: 120, deadlift: 180,
-  overheadPress: 60, bench: 90, logPress: 80, yokeWalk: 220, farmersWalk: 150,
-  atlasStone: 110, frameCarry: 180, axlePress: 70, axleDeadlift: 180,
+  snatch: 80,
+  cleanJerk: 100,
+  backSquat: 140,
+  frontSquat: 120,
+  deadlift: 180,
+  overheadPress: 60,
+  bench: 90,
+  logPress: 80,
+  yokeWalk: 220,
+  farmersWalk: 150,
+  atlasStone: 110,
+  frameCarry: 180,
+  axlePress: 70,
+  axleDeadlift: 180,
 } as any;
 
-const baseInput = (over: any = {}) => ({
-  mode: 'weightlifting', goal: 'strength', level: 'intermediate',
-  weeks: 16, daysPerWeek: 5, workMax: WM, ...over,
-}) as any;
+const baseInput = (over: any = {}) =>
+  ({
+    mode: 'weightlifting',
+    goal: 'strength',
+    level: 'intermediate',
+    weeks: 16,
+    daysPerWeek: 5,
+    workMax: WM,
+    ...over,
+  }) as any;
 
 describe('season-planner: фазы цикла', () => {
   it('cycleSeasonPhase: GPP/переход/периоды', () => {
@@ -49,7 +85,7 @@ describe('season-planner: фазы цикла', () => {
 
 describe('season-planner: пресеты', () => {
   it('пресеты валидны: фазы непусты, вес >0, id уникальны', () => {
-    const ids = SEASON_PRESETS.map(p => p.id);
+    const ids = SEASON_PRESETS.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(SEASON_PRESETS.length).toBeGreaterThanOrEqual(6);
     for (const p of SEASON_PRESETS) {
@@ -58,18 +94,32 @@ describe('season-planner: пресеты', () => {
     }
   });
   it('seasonPresetsFor: event_specialization только стронг/гибрид', () => {
-    const ta = seasonPresetsFor('weightlifting').map(p => p.id);
-    const sm = seasonPresetsFor('strongman').map(p => p.id);
+    const ta = seasonPresetsFor('weightlifting').map((p) => p.id);
+    const sm = seasonPresetsFor('strongman').map((p) => p.id);
     expect(ta).not.toContain('event_specialization');
     expect(sm).toContain('event_specialization');
     expect(ta.length).toBeGreaterThanOrEqual(5);
   });
   it('recommendSeasonPresetId: по цели/уровню/дате', () => {
     expect(recommendSeasonPresetId({ mode: 'weightlifting', level: 'beginner', daysPerWeek: 4 })).toBe('beginner_year');
-    expect(recommendSeasonPresetId({ mode: 'weightlifting', level: 'intermediate', daysPerWeek: 5, goal: 'peaking', competitionDate: '2026-12-01' })).toBe('single_peak');
-    expect(recommendSeasonPresetId({ mode: 'weightlifting', level: 'intermediate', daysPerWeek: 5, goal: 'peaking' })).toBe('comp_prep');
-    expect(recommendSeasonPresetId({ mode: 'strongman', level: 'intermediate', daysPerWeek: 4 })).toBe('event_specialization');
-    expect(recommendSeasonPresetId({ mode: 'weightlifting', level: 'advanced', daysPerWeek: 5, presetId: 'double_peak' })).toBe('double_peak');
+    expect(
+      recommendSeasonPresetId({
+        mode: 'weightlifting',
+        level: 'intermediate',
+        daysPerWeek: 5,
+        goal: 'peaking',
+        competitionDate: '2026-12-01',
+      }),
+    ).toBe('single_peak');
+    expect(
+      recommendSeasonPresetId({ mode: 'weightlifting', level: 'intermediate', daysPerWeek: 5, goal: 'peaking' }),
+    ).toBe('comp_prep');
+    expect(recommendSeasonPresetId({ mode: 'strongman', level: 'intermediate', daysPerWeek: 4 })).toBe(
+      'event_specialization',
+    );
+    expect(
+      recommendSeasonPresetId({ mode: 'weightlifting', level: 'advanced', daysPerWeek: 5, presetId: 'double_peak' }),
+    ).toBe('double_peak');
   });
   it('scalePresetPhases: сумма ≈ горизонт, тейпер ≤2, каждая фаза ≥1', () => {
     const p = getSeasonPreset('single_peak')!;
@@ -86,28 +136,49 @@ describe('season-planner: пресеты', () => {
 describe('season-planner: подбор цикла под фазу', () => {
   it('болгарский заблокирован без согласия (score -1000, blocked)', () => {
     const ranked = rankCyclesForSeasonPhase('weightlifting', 'peak', { level: 'advanced', targetWeeks: 8 });
-    const bulg = ranked.find(r => r.cycle.meta.id === 'ss-ta-bulgarian');
+    const bulg = ranked.find((r) => r.cycle.meta.id === 'ss-ta-bulgarian');
     expect(bulg?.blocked).toMatch(/согласие/);
-    const ok = rankCyclesForSeasonPhase('weightlifting', 'peak', { level: 'advanced', targetWeeks: 8, cycleConsent: true });
-    expect(ok.find(r => r.cycle.meta.id === 'ss-ta-bulgarian')?.blocked).toBeFalsy();
+    const ok = rankCyclesForSeasonPhase('weightlifting', 'peak', {
+      level: 'advanced',
+      targetWeeks: 8,
+      cycleConsent: true,
+    });
+    expect(ok.find((r) => r.cycle.meta.id === 'ss-ta-bulgarian')?.blocked).toBeFalsy();
   });
   it('peak-фаза у ТА выбирает соревновательный/пиковый цикл', () => {
-    const pick = pickCycleForSeasonPhase('weightlifting', 'peak', { level: 'intermediate', targetWeeks: 12, daysPerWeek: 5 });
+    const pick = pickCycleForSeasonPhase('weightlifting', 'peak', {
+      level: 'intermediate',
+      targetWeeks: 12,
+      daysPerWeek: 5,
+    });
     expect(pick).toBeTruthy();
     expect(cycleSeasonPhase(pick!)).toBe('peak');
   });
   it('base-фаза у новичка — без daily-max и без advanced-only', () => {
-    const pick = pickCycleForSeasonPhase('weightlifting', 'base', { level: 'beginner', targetWeeks: 6, daysPerWeek: 4 });
+    const pick = pickCycleForSeasonPhase('weightlifting', 'base', {
+      level: 'beginner',
+      targetWeeks: 6,
+      daysPerWeek: 4,
+    });
     expect(pick).toBeTruthy();
     expect(pick!.meta.level).toContain('beginner');
     expect(pick!.meta.bulgarian).toBeFalsy();
   });
   it('GPP-фаза у стронга выбирает GPP-цикл', () => {
-    const pick = pickCycleForSeasonPhase('strongman', 'gpp', { level: 'intermediate', targetWeeks: 10, daysPerWeek: 4, equipment: ['barbell', 'other'] });
+    const pick = pickCycleForSeasonPhase('strongman', 'gpp', {
+      level: 'intermediate',
+      targetWeeks: 10,
+      daysPerWeek: 4,
+      equipment: ['barbell', 'other'],
+    });
     expect(pick!.meta.id).toBe('ss-sm-gpp-10');
   });
   it('GPP-фаза у ТА выбирает ТА GPP-цикл (не силовой)', () => {
-    const pick = pickCycleForSeasonPhase('weightlifting', 'gpp', { level: 'intermediate', targetWeeks: 8, daysPerWeek: 4 });
+    const pick = pickCycleForSeasonPhase('weightlifting', 'gpp', {
+      level: 'intermediate',
+      targetWeeks: 8,
+      daysPerWeek: 4,
+    });
     expect(pick!.meta.id).toBe('ss-ta-gpp-8');
     expect(pick!.meta.tags || []).toContain('gpp');
   });
@@ -119,14 +190,28 @@ describe('season-planner: подбор цикла под фазу', () => {
     expect(ta!.meta.weeks).toBe(2);
   });
   it('свой режим приоритетнее: гибридный сезон берёт гибридные циклы', () => {
-    const basePick = pickCycleForSeasonPhase('hybrid', 'base', { level: 'intermediate', targetWeeks: 10, daysPerWeek: 4, equipment: ['barbell', 'other'] });
+    const basePick = pickCycleForSeasonPhase('hybrid', 'base', {
+      level: 'intermediate',
+      targetWeeks: 10,
+      daysPerWeek: 4,
+      equipment: ['barbell', 'other'],
+    });
     expect(basePick!.meta.id).toBe('ss-hb-base-10');
-    const peakPick = pickCycleForSeasonPhase('hybrid', 'peak', { level: 'intermediate', targetWeeks: 6, daysPerWeek: 4, equipment: ['barbell', 'other'] });
+    const peakPick = pickCycleForSeasonPhase('hybrid', 'peak', {
+      level: 'intermediate',
+      targetWeeks: 6,
+      daysPerWeek: 4,
+      equipment: ['barbell', 'other'],
+    });
     expect(peakPick!.meta.id).toBe('ss-hb-peak-6');
   });
   it('без спец-снарядов цикл с ивентами допустим, но со штрафом-пометкой', () => {
-    const ranked = rankCyclesForSeasonPhase('strongman', 'build', { level: 'intermediate', targetWeeks: 12, equipment: ['barbell'] });
-    const staticC = ranked.find(r => r.cycle.meta.id === 'ss-sm-static-12');
+    const ranked = rankCyclesForSeasonPhase('strongman', 'build', {
+      level: 'intermediate',
+      targetWeeks: 12,
+      equipment: ['barbell'],
+    });
+    const staticC = ranked.find((r) => r.cycle.meta.id === 'ss-sm-static-12');
     expect(staticC).toBeTruthy();
     expect(staticC!.reasons.join(' ')).toMatch(/без снарядов/);
   });
@@ -134,11 +219,17 @@ describe('season-planner: подбор цикла под фазу', () => {
 
 describe('season-planner: рекомендация сезона', () => {
   it('ТА intermediate 16 нед без старта: фазы в правильном порядке, все циклы существуют', () => {
-    const plan = recommendSeasonPlan({ mode: 'weightlifting', level: 'intermediate', daysPerWeek: 5, weeks: 16, goal: 'strength' });
+    const plan = recommendSeasonPlan({
+      mode: 'weightlifting',
+      level: 'intermediate',
+      daysPerWeek: 5,
+      weeks: 16,
+      goal: 'strength',
+    });
     expect(plan.blocks.length).toBeGreaterThanOrEqual(3);
     expect(plan.totalWeeks).toBe(plan.blocks.reduce((a, b) => a + b.weeks, 0));
     const order = { gpp: 0, base: 1, build: 2, peak: 3, taper: 4, transition: 5 } as const;
-    const seq = plan.blocks.map(b => order[b.phase]);
+    const seq = plan.blocks.map((b) => order[b.phase]);
     for (let i = 1; i < seq.length - 1; i++) {
       // переход может идти в любом месте, остальные — по возрастанию
       if (plan.blocks[i].phase !== 'transition' && plan.blocks[i - 1].phase !== 'transition') {
@@ -160,12 +251,25 @@ describe('season-planner: рекомендация сезона', () => {
   });
 
   it('стронг без спец-снарядов: честное предупреждение о фолбэке', () => {
-    const plan = recommendSeasonPlan({ mode: 'strongman', level: 'intermediate', daysPerWeek: 4, weeks: 20, equipment: ['barbell'] });
+    const plan = recommendSeasonPlan({
+      mode: 'strongman',
+      level: 'intermediate',
+      daysPerWeek: 4,
+      weeks: 20,
+      equipment: ['barbell'],
+    });
     expect(plan.warnings.join(' ')).toMatch(/спец-снаряд/i);
   });
 
   it('период старта: single_peak оканчивается тейпером (пик перед стартом)', () => {
-    const plan = recommendSeasonPlan({ mode: 'weightlifting', level: 'advanced', daysPerWeek: 5, weeks: 22, goal: 'peaking', competitionDate: '2026-12-01' });
+    const plan = recommendSeasonPlan({
+      mode: 'weightlifting',
+      level: 'advanced',
+      daysPerWeek: 5,
+      weeks: 22,
+      goal: 'peaking',
+      competitionDate: '2026-12-01',
+    });
     expect(plan.presetId).toBe('single_peak');
     expect(plan.blocks[plan.blocks.length - 1].phase).toBe('taper');
     const taperBlock = plan.blocks[plan.blocks.length - 1];
@@ -174,10 +278,22 @@ describe('season-planner: рекомендация сезона', () => {
   });
 
   it('тейпер-блок — 1-2 нед, переходный — ≤3 нед (гейты фаз-обёрток)', () => {
-    const plan = recommendSeasonPlan({ mode: 'strongman', level: 'intermediate', daysPerWeek: 4, weeks: 24, goal: 'peaking', competitionDate: '2026-12-01' });
+    const plan = recommendSeasonPlan({
+      mode: 'strongman',
+      level: 'intermediate',
+      daysPerWeek: 4,
+      weeks: 24,
+      goal: 'peaking',
+      competitionDate: '2026-12-01',
+    });
     for (const b of plan.blocks) {
-      if (b.phase === 'taper') { expect(b.weeks, b.title).toBeLessThanOrEqual(2); expect(b.cycleId).toMatch(/taper/); }
-      if (b.phase === 'transition') { expect(b.weeks, b.title).toBeLessThanOrEqual(3); }
+      if (b.phase === 'taper') {
+        expect(b.weeks, b.title).toBeLessThanOrEqual(2);
+        expect(b.cycleId).toMatch(/taper/);
+      }
+      if (b.phase === 'transition') {
+        expect(b.weeks, b.title).toBeLessThanOrEqual(3);
+      }
       // Ни один «тейпер» не должен быть 4+ недель
       if (b.phase === 'taper') expect(b.weeks, b.title).not.toBeGreaterThan(2);
     }
@@ -195,8 +311,8 @@ describe('season-planner: рекомендация сезона', () => {
 
   it('новичок: без пиков/тейперов, длинный горизонт добирается базой/GPP', () => {
     const plan = recommendSeasonPlan({ mode: 'weightlifting', level: 'beginner', daysPerWeek: 4, weeks: 52 });
-    expect(plan.blocks.some(b => b.phase === 'peak' || b.phase === 'taper')).toBe(false);
-    expect(plan.blocks.filter(b => b.phase === 'base' || b.phase === 'gpp').length).toBeGreaterThanOrEqual(3);
+    expect(plan.blocks.some((b) => b.phase === 'peak' || b.phase === 'taper')).toBe(false);
+    expect(plan.blocks.filter((b) => b.phase === 'base' || b.phase === 'gpp').length).toBeGreaterThanOrEqual(3);
     expect(plan.totalWeeks).toBeGreaterThan(40); // новичок не «обрывается» на 20 неделях
   });
 
@@ -209,15 +325,21 @@ describe('season-planner: рекомендация сезона', () => {
   });
 
   it('длинный горизонт без старта добирается мульти-пиком (2-3 пика)', () => {
-    const plan = recommendSeasonPlan({ mode: 'weightlifting', level: 'intermediate', daysPerWeek: 5, weeks: 52, goal: 'strength' });
-    const peaks = plan.blocks.filter(b => b.phase === 'peak').length;
+    const plan = recommendSeasonPlan({
+      mode: 'weightlifting',
+      level: 'intermediate',
+      daysPerWeek: 5,
+      weeks: 52,
+      goal: 'strength',
+    });
+    const peaks = plan.blocks.filter((b) => b.phase === 'peak').length;
     expect(peaks).toBeGreaterThanOrEqual(2);
     expect(peaks).toBeLessThanOrEqual(3);
-    expect(plan.blocks.some(b => b.phase === 'transition')).toBe(true);
+    expect(plan.blocks.some((b) => b.phase === 'transition')).toBe(true);
     expect(plan.rationale.join(' ')).toMatch(/Мульти-пик/);
     expect(plan.totalWeeks).toBeLessThanOrEqual(52);
     // Пики не подряд (между ними наращивание или переход)
-    const phases = plan.blocks.map(b => b.phase);
+    const phases = plan.blocks.map((b) => b.phase);
     for (let i = 1; i < phases.length; i++) {
       if (phases[i] === 'peak' && phases[i - 1] === 'peak') throw new Error('пики подряд');
     }
@@ -228,7 +350,13 @@ describe('season-planner: рекомендация сезона', () => {
 
 describe('season-planner: сборка и валидация', () => {
   it('buildSeasonPlan: AnnualSS с блоками и построенными планами', () => {
-    const season = recommendSeasonPlan({ mode: 'weightlifting', level: 'intermediate', daysPerWeek: 5, weeks: 12, goal: 'strength' });
+    const season = recommendSeasonPlan({
+      mode: 'weightlifting',
+      level: 'intermediate',
+      daysPerWeek: 5,
+      weeks: 12,
+      goal: 'strength',
+    });
     const input = baseInput({ weeks: season.totalWeeks });
     const annual = buildSeasonPlan(season, input, { cycleMode: 'faithful' });
     expect(annual.blocks.length).toBe(season.blocks.length);
@@ -245,12 +373,22 @@ describe('season-planner: сборка и валидация', () => {
   });
 
   it('buildSeasonPlan: пустой сезон бросает', () => {
-    const empty = { ...recommendSeasonPlan({ mode: 'strongman', level: 'intermediate', daysPerWeek: 4 }), blocks: [], totalWeeks: 0 };
+    const empty = {
+      ...recommendSeasonPlan({ mode: 'strongman', level: 'intermediate', daysPerWeek: 4 }),
+      blocks: [],
+      totalWeeks: 0,
+    };
     expect(() => buildSeasonPlan(empty as any, baseInput())).toThrow(/пуст/i);
   });
 
   it('validateSeasonPeriodization: два пика подряд без перехода — warning', () => {
-    const season = recommendSeasonPlan({ mode: 'weightlifting', level: 'advanced', daysPerWeek: 5, presetId: 'double_peak', weeks: 24 });
+    const season = recommendSeasonPlan({
+      mode: 'weightlifting',
+      level: 'advanced',
+      daysPerWeek: 5,
+      presetId: 'double_peak',
+      weeks: 24,
+    });
     // Искусственно делаем 5-й блок пиком (4-й уже пик — два подряд без перехода)
     const broken = { ...season, blocks: season.blocks.map((b, i) => (i === 4 ? { ...b, phase: 'peak' as const } : b)) };
     const v = validateSeasonPeriodization(broken as any);
@@ -258,7 +396,13 @@ describe('season-planner: сборка и валидация', () => {
   });
 
   it('validateSeasonPeriodization: пик без базы/наращивания — warning', () => {
-    const season = recommendSeasonPlan({ mode: 'weightlifting', level: 'advanced', daysPerWeek: 5, presetId: 'comp_prep', weeks: 12 });
+    const season = recommendSeasonPlan({
+      mode: 'weightlifting',
+      level: 'advanced',
+      daysPerWeek: 5,
+      presetId: 'comp_prep',
+      weeks: 12,
+    });
     // Пик первым блоком — до него нет ни базы, ни наращивания
     const broken = { ...season, blocks: [{ ...season.blocks[0], phase: 'peak' as const }] };
     const v = validateSeasonPeriodization(broken as any);
@@ -274,11 +418,17 @@ describe('season-planner: сборка и валидация', () => {
 
   it('validateSeasonPeriodization: длинный «тейпер»/«переход» и 4+ пиков — warnings', () => {
     const season = recommendSeasonPlan({ mode: 'weightlifting', level: 'intermediate', daysPerWeek: 5, weeks: 12 });
-    const longTaper = { ...season, blocks: season.blocks.map((b, i) => (i === 1 ? { ...b, phase: 'taper' as const, weeks: 6 } : b)) };
+    const longTaper = {
+      ...season,
+      blocks: season.blocks.map((b, i) => (i === 1 ? { ...b, phase: 'taper' as const, weeks: 6 } : b)),
+    };
     expect(validateSeasonPeriodization(longTaper as any).warnings.join(' ')).toMatch(/Тейпер 6 нед/);
-    const longTransit = { ...season, blocks: season.blocks.map((b, i) => (i === 1 ? { ...b, phase: 'transition' as const, weeks: 8 } : b)) };
+    const longTransit = {
+      ...season,
+      blocks: season.blocks.map((b, i) => (i === 1 ? { ...b, phase: 'transition' as const, weeks: 8 } : b)),
+    };
     expect(validateSeasonPeriodization(longTransit as any).warnings.join(' ')).toMatch(/Переход 8 нед/);
-    const manyPeaks = { ...season, blocks: [0, 1, 2, 3].map(i => ({ ...season.blocks[0], phase: 'peak' as const })) };
+    const manyPeaks = { ...season, blocks: [0, 1, 2, 3].map((i) => ({ ...season.blocks[0], phase: 'peak' as const })) };
     expect(validateSeasonPeriodization(manyPeaks as any).warnings.join(' ')).toMatch(/не более 3/);
   });
 
@@ -327,7 +477,7 @@ describe('season-planner: таймлайн недель', () => {
     const cells = seasonPlanWeekCells(p);
     expect(cells.length).toBe(p.totalWeeks);
     cells.forEach((c, i) => expect(c.week, `cell ${i}`).toBe(i + 1));
-    const starts = cells.filter(c => c.blockStart).map(c => c.week);
+    const starts = cells.filter((c) => c.blockStart).map((c) => c.week);
     expect(starts.length).toBe(p.blocks.length);
     expect(starts[0]).toBe(1);
     for (const c of cells) {
@@ -344,7 +494,15 @@ describe('season-planner: таймлайн недель', () => {
 });
 
 describe('season-planner: текст и печать', () => {
-  const plan = () => recommendSeasonPlan({ mode: 'weightlifting', level: 'advanced', daysPerWeek: 5, weeks: 28, goal: 'peaking', competitionDate: '2026-12-01' });
+  const plan = () =>
+    recommendSeasonPlan({
+      mode: 'weightlifting',
+      level: 'advanced',
+      daysPerWeek: 5,
+      weeks: 28,
+      goal: 'peaking',
+      competitionDate: '2026-12-01',
+    });
 
   it('buildSeasonSummaryText: пресет/блоки/старт/предупреждения', () => {
     const p = plan();
@@ -359,7 +517,11 @@ describe('season-planner: текст и печать', () => {
 
   it('buildSeasonPrintHtml: таблица блоков, таймлайн, XSS-экранирование', () => {
     const p = plan();
-    const html = buildSeasonPrintHtml(p, { modeLabel: 'Тяжёлая атлетика', competitionDate: '2026-12-01', startDate: '2026-06-01' });
+    const html = buildSeasonPrintHtml(p, {
+      modeLabel: 'Тяжёлая атлетика',
+      competitionDate: '2026-12-01',
+      startDate: '2026-06-01',
+    });
     expect(html).toContain('<table>');
     expect(html).toContain(p.presetLabel);
     expect(html).toContain('2026-06-01');
@@ -374,7 +536,13 @@ describe('season-planner: текст и печать', () => {
 });
 
 describe('season-planner: персист сезона', () => {
-  beforeEach(() => { try { localStorage.clear(); } catch { /* ignore */ } });
+  beforeEach(() => {
+    try {
+      localStorage.clear();
+    } catch {
+      /* ignore */
+    }
+  });
 
   it('save/load roundtrip и очистка', () => {
     const p = recommendSeasonPlan({ mode: 'strongman', level: 'intermediate', daysPerWeek: 4, weeks: 20 });
@@ -391,7 +559,15 @@ describe('season-planner: персист сезона', () => {
   it('битый стор и невалидная форма → null, save отказывает', () => {
     localStorage.setItem(SS_SEASON_PLAN_KEY, '{битый json');
     expect(loadSeasonPlan()).toBeNull();
-    localStorage.setItem(SS_SEASON_PLAN_KEY, JSON.stringify({ presetId: 'x', mode: 'weightlifting', blocks: [{ cycleId: 'a', phase: 'bogus', weeks: 0 }], totalWeeks: 0 }));
+    localStorage.setItem(
+      SS_SEASON_PLAN_KEY,
+      JSON.stringify({
+        presetId: 'x',
+        mode: 'weightlifting',
+        blocks: [{ cycleId: 'a', phase: 'bogus', weeks: 0 }],
+        totalWeeks: 0,
+      }),
+    );
     expect(loadSeasonPlan()).toBeNull();
     expect(saveSeasonPlan({ presetId: 'x' } as any)).toBe(false);
   });
@@ -399,19 +575,37 @@ describe('season-planner: персист сезона', () => {
 
 describe('season-planner: пресет при дате старта', () => {
   it('дата + intermediate → single_peak; новичок с датой → beginner_year + warning', () => {
-    expect(recommendSeasonPresetId({ mode: 'weightlifting', level: 'intermediate', daysPerWeek: 5, competitionDate: '2027-01-01' })).toBe('single_peak');
-    const b = recommendSeasonPlan({ mode: 'weightlifting', level: 'beginner', daysPerWeek: 4, weeks: 20, competitionDate: '2027-01-01' });
+    expect(
+      recommendSeasonPresetId({
+        mode: 'weightlifting',
+        level: 'intermediate',
+        daysPerWeek: 5,
+        competitionDate: '2027-01-01',
+      }),
+    ).toBe('single_peak');
+    const b = recommendSeasonPlan({
+      mode: 'weightlifting',
+      level: 'beginner',
+      daysPerWeek: 4,
+      weeks: 20,
+      competitionDate: '2027-01-01',
+    });
     expect(b.presetId).toBe('beginner_year');
     expect(b.warnings.join(' ')).toMatch(/Новичку пик к дате/);
-    expect(b.blocks.some(x => x.phase === 'peak' || x.phase === 'taper')).toBe(false);
+    expect(b.blocks.some((x) => x.phase === 'peak' || x.phase === 'taper')).toBe(false);
   });
 });
 
 describe('season-planner: планирование от даты старта', () => {
   it('коридор 4-16 нед → comp_prep и горизонт = недели до старта', () => {
     const p = recommendSeasonPlan({
-      mode: 'weightlifting', level: 'intermediate', daysPerWeek: 5, weeks: 22,
-      goal: 'peaking', competitionDate: '2026-12-01', startDate: '2026-09-01',
+      mode: 'weightlifting',
+      level: 'intermediate',
+      daysPerWeek: 5,
+      weeks: 22,
+      goal: 'peaking',
+      competitionDate: '2026-12-01',
+      startDate: '2026-09-01',
     });
     expect(p.presetId).toBe('comp_prep');
     expect(p.requestedWeeks).toBe(13); // 01.09 → 01.12 = 13 недель
@@ -420,8 +614,13 @@ describe('season-planner: планирование от даты старта', 
 
   it('длинный коридор (>16 нед) → single_peak с горизонтом от даты', () => {
     const p = recommendSeasonPlan({
-      mode: 'strongman', level: 'intermediate', daysPerWeek: 4, weeks: 12,
-      goal: 'peaking', competitionDate: '2026-07-01', startDate: '2026-01-01',
+      mode: 'strongman',
+      level: 'intermediate',
+      daysPerWeek: 4,
+      weeks: 12,
+      goal: 'peaking',
+      competitionDate: '2026-07-01',
+      startDate: '2026-01-01',
     });
     expect(p.presetId).toBe('single_peak');
     expect(p.requestedWeeks).toBeGreaterThan(16);
@@ -430,16 +629,26 @@ describe('season-planner: планирование от даты старта', 
 
   it('очень короткое окно (<8 нед) → честное предупреждение', () => {
     const p = recommendSeasonPlan({
-      mode: 'weightlifting', level: 'advanced', daysPerWeek: 5, weeks: 20,
-      goal: 'peaking', competitionDate: '2026-10-15', startDate: '2026-10-01',
+      mode: 'weightlifting',
+      level: 'advanced',
+      daysPerWeek: 5,
+      weeks: 20,
+      goal: 'peaking',
+      competitionDate: '2026-10-15',
+      startDate: '2026-10-01',
     });
     expect(p.warnings.join(' ')).toMatch(/очень короткое окно/i);
   });
 
   it('окно уже собранного сезона: предупреждение о непомещающемся старте', () => {
     const p = recommendSeasonPlan({
-      mode: 'weightlifting', level: 'intermediate', daysPerWeek: 5, weeks: 10,
-      goal: 'peaking', competitionDate: '2026-11-01', startDate: '2026-10-01',
+      mode: 'weightlifting',
+      level: 'intermediate',
+      daysPerWeek: 5,
+      weeks: 10,
+      goal: 'peaking',
+      competitionDate: '2026-11-01',
+      startDate: '2026-10-01',
     });
     expect(p.requestedWeeks).toBeLessThanOrEqual(5);
     expect(p.totalWeeks).toBeGreaterThan(p.requestedWeeks);
@@ -447,7 +656,14 @@ describe('season-planner: планирование от даты старта', 
   });
 
   it('без даты старта горизонт мастера уважается (дата — только якорь)', () => {
-    const p = recommendSeasonPlan({ mode: 'weightlifting', level: 'intermediate', daysPerWeek: 5, weeks: 22, goal: 'peaking', competitionDate: '2026-12-01' });
+    const p = recommendSeasonPlan({
+      mode: 'weightlifting',
+      level: 'intermediate',
+      daysPerWeek: 5,
+      weeks: 22,
+      goal: 'peaking',
+      competitionDate: '2026-12-01',
+    });
     expect(p.requestedWeeks).toBe(22);
     expect(p.presetId).toBe('single_peak');
   });
@@ -460,7 +676,11 @@ describe('season-planner: календарь .ics', () => {
     expect(buildSeasonIcs(plan(), { startDate: '' })).toBeNull();
     expect(buildSeasonIcs(plan(), { startDate: 'мусор' })).toBeNull();
     const p = plan();
-    const ics = buildSeasonIcs(p, { startDate: '2026-09-07', competitionDate: '2026-12-01', modeLabel: 'Силовой экстрим' });
+    const ics = buildSeasonIcs(p, {
+      startDate: '2026-09-07',
+      competitionDate: '2026-12-01',
+      modeLabel: 'Силовой экстрим',
+    });
     expect(ics).toBeTruthy();
     expect(ics!.startsWith('BEGIN:VCALENDAR')).toBe(true);
     expect(ics!.trimEnd().endsWith('END:VCALENDAR')).toBe(true);
@@ -483,21 +703,31 @@ describe('season-planner: календарь .ics', () => {
   it('непрерывные блоки: DTEND предыдущего = DTSTART следующего', () => {
     const p = plan();
     const ics = buildSeasonIcs(p, { startDate: '2026-09-07' })!;
-    const starts = [...ics.matchAll(/DTSTART;VALUE=DATE:(\d{8})/g)].map(m => m[1]);
-    const ends = [...ics.matchAll(/DTEND;VALUE=DATE:(\d{8})/g)].map(m => m[1]);
+    const starts = [...ics.matchAll(/DTSTART;VALUE=DATE:(\d{8})/g)].map((m) => m[1]);
+    const ends = [...ics.matchAll(/DTEND;VALUE=DATE:(\d{8})/g)].map((m) => m[1]);
     expect(starts.length).toBe(p.blocks.length);
     expect(ends.length).toBe(p.blocks.length);
     for (let i = 1; i < starts.length; i++) expect(starts[i], `блок ${i}`).toBe(ends[i - 1]);
+  });
+
+  it('невалидные календарные даты (2026-02-31 / 2026-13-99) отклоняются и не дают DTSTART', () => {
+    expect(buildSeasonIcs(plan(), { startDate: '2026-02-31' })).toBeNull();
+    expect(buildSeasonIcs(plan(), { startDate: '2026-13-99' })).toBeNull();
+    const p = plan();
+    const ics = buildSeasonIcs(p, { startDate: '2026-09-07', competitionDate: '2026-02-31' })!;
+    expect(ics).not.toContain('Соревнование');
+    expect((ics.match(/BEGIN:VEVENT/g) || []).length).toBe(p.blocks.length);
   });
 });
 
 describe('season-planner: «где я в сезоне»', () => {
   const start = '2026-09-07';
-  const annualOf = (ids: string[], mode: 'weightlifting' | 'strongman') => buildAnnualFromSSCycles(
-    ids,
-    { mode, goal: 'peaking', level: 'intermediate', weeks: 8, daysPerWeek: 4, workMax: WM, startDate: start } as any,
-    { cycleMode: 'faithful' },
-  );
+  const annualOf = (ids: string[], mode: 'weightlifting' | 'strongman') =>
+    buildAnnualFromSSCycles(
+      ids,
+      { mode, goal: 'peaking', level: 'intermediate', weeks: 8, daysPerWeek: 4, workMax: WM, startDate: start } as any,
+      { cycleMode: 'faithful' },
+    );
 
   it('день → неделя/блок/флаги делода, тейпера, mock; вне сезона — null', () => {
     const annual = annualOf(['ss-sm-peak-8'], 'strongman');
@@ -536,7 +766,14 @@ describe('season-planner: «где я в сезоне»', () => {
   });
 
   it('seasonInputSignature: стабильна, порядок оборудования не важен, чувствительна к входам', () => {
-    const a: any = { mode: 'weightlifting', level: 'intermediate', daysPerWeek: 5, weeks: 16, goal: 'strength', equipment: ['barbell', 'other'] };
+    const a: any = {
+      mode: 'weightlifting',
+      level: 'intermediate',
+      daysPerWeek: 5,
+      weeks: 16,
+      goal: 'strength',
+      equipment: ['barbell', 'other'],
+    };
     const b: any = { ...a, equipment: ['other', 'barbell'] };
     expect(seasonInputSignature(a)).toBe(seasonInputSignature(b));
     expect(seasonInputSignature(a)).not.toBe(seasonInputSignature({ ...a, weeks: 20 }));

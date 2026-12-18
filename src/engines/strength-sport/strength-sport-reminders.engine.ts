@@ -362,16 +362,35 @@ export async function syncSSReminders(
   try {
     const reminders = buildSSReminderPlan(plan, opts);
     const ids = reminders.map((r) => r.id);
-    if (reminders.length === 0) {
-      return { status: 'preview', scheduled: 0, ids: [], note: EMPTY_NOTE, reminders: [] };
-    }
-
     let native = false;
     try {
       native = typeof deps?.isNative === 'function' ? deps.isNative() === true : isCapacitorNative();
     } catch {
       native = false;
     }
+    if (reminders.length === 0) {
+      // 0 будущих напоминаний: ранее запланированные tracked id всё равно снимаем,
+      // а ключ очищаем только после успешной отмены.
+      const tracked = loadTrackedSSReminderIds();
+      if (tracked.length > 0) {
+        try {
+          if (typeof deps?.cancel === 'function') await deps.cancel(tracked);
+          else if (native) await nativeCancel(tracked);
+          // не native и без deps.cancel — браузерных уведомлений нет, отменять нечего
+        } catch (e) {
+          return {
+            status: 'error',
+            scheduled: 0,
+            ids: [],
+            note: `Не удалось отменить прежние напоминания: ${errText(e)}`,
+            reminders: [],
+          };
+        }
+        removeStorage(SS_REMINDER_IDS_KEY);
+      }
+      return { status: 'preview', scheduled: 0, ids: [], note: EMPTY_NOTE, reminders: [] };
+    }
+
     const injectedSchedule = typeof deps?.schedule === 'function';
     if (!injectedSchedule && !native) {
       return { status: 'preview', scheduled: 0, ids, note: PREVIEW_NOTE, reminders };
@@ -506,13 +525,19 @@ export async function cancelSSReminders(deps?: Pick<SSReminderDeps, 'cancel'>): 
   try {
     if (typeof deps?.cancel === 'function') {
       await deps.cancel(tracked);
+      cancelled = tracked.length;
     } else if (isCapacitorNative()) {
       await nativeCancel(tracked);
+      cancelled = tracked.length;
+    } else {
+      // не native и без deps.cancel — браузерных уведомлений нет, отменять нечего
+      cancelled = tracked.length;
     }
-    cancelled = tracked.length;
   } catch {
     cancelled = 0;
   }
-  removeStorage(SS_REMINDER_IDS_KEY);
+  // Ключ не трогаем при ошибке отмены: иначе напоминания останутся в системе,
+  // а приложение забудет их id.
+  if (cancelled === tracked.length) removeStorage(SS_REMINDER_IDS_KEY);
   return { cancelled };
 }

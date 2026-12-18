@@ -104,6 +104,17 @@ function auditPlan(): StrengthSportPlan {
   } as any;
 }
 
+/** Волна 13: свёрнутые секции TaAuditCards ленивые (lazyBody) — раскрываем перед проверкой тела. */
+function openAllSections(container: HTMLElement) {
+  for (let pass = 0; pass < 4; pass++) {
+    const collapsed = Array.from(container.querySelectorAll<HTMLButtonElement>('button.ss-sec-head')).filter(
+      (h) => h.getAttribute('aria-expanded') === 'false',
+    );
+    if (!collapsed.length) break;
+    for (const h of collapsed) fireEvent.click(h);
+  }
+}
+
 describe('Та-аудит UI', () => {
   it('TaReferencePanel показывает категории, Sinclair и 20-кг правило', () => {
     render(<TaReferencePanel />);
@@ -117,6 +128,9 @@ describe('Та-аудит UI', () => {
   it('TaAuditCards рендерит соотношения, объём, прогноз, готовность, masters, female, mock', () => {
     const { container } = render(<TaAuditCards plan={auditPlan()} />);
     expect(container.querySelector('[data-ss="ta-audit"]')).not.toBeNull();
+    // В свёрнутом виде видны summary секций (в т.ч. «power/hang-блок»).
+    expect(container.textContent || '').toContain('power/hang-блок');
+    openAllSections(container);
     const text = document.body.textContent || '';
     expect(text).toContain('Соотношения лифтов');
     expect(text).toContain('70.0%');
@@ -126,7 +140,7 @@ describe('Та-аудит UI', () => {
     expect(text).toContain('228–240');
     expect(text).toContain('Авторегуляция');
     expect(text).toContain('ACWR caution');
-    expect(text).toContain('power/hang-блок');
+    expect(text).toContain('Пока power-варианты');
     expect(text).toContain('Masters 40-44');
     expect(text).toContain('Тазовое дно');
     expect(text).toContain('Mock-старт');
@@ -149,10 +163,12 @@ describe('Та-аудит UI', () => {
         source: 'PMID 30405436',
       },
     };
-    render(<TaAuditCards plan={p} />);
+    const { container } = render(<TaAuditCards plan={p} />);
+    expect(container.textContent || '').toContain('Женский скрининг');
+    expect(container.textContent || '').toContain('без флагов');
+    openAllSections(container);
     const text = document.body.textContent || '';
     expect(text).toContain('Женский скрининг');
-    expect(text).toContain('без флагов');
     expect(text).toContain('Восстановление');
   });
 

@@ -5,6 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { PLAN_COACH_DISCLAIMER, buildPlanCoach, type PlanCoachReport } from '../strength-sport-plan-coach.engine';
+import { buildStrengthSportPlan } from '../strength-sport-builder.engine';
 import type { StrengthSportPlan } from '../strength-sport.types';
 
 function basePlan(over: Record<string, any> = {}): StrengthSportPlan {
@@ -208,6 +209,34 @@ describe('plan coach: сборка подсказок из существующ�
     expect(r.tips.find((t) => t.id === 'coach_meet_rules')!.text).toContain('Правило попыток');
     expect(r.tips.find((t) => t.id === 'coach_autoregulation')!.severity).toBe('warn');
     expect(r.tips.find((t) => t.id === 'coach_autoregulation')!.text).toContain('Снизьте объём');
+  });
+
+  it('Волна 13: частота masters по факту weeksData (5 запрошено → 3 в плане → нет coach_masters_frequency)', () => {
+    const plan = buildStrengthSportPlan({
+      mode: 'weightlifting',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 8,
+      daysPerWeek: 5,
+      age: 55,
+      sex: 'male',
+      workMax: { snatch: 80, cleanJerk: 100, backSquat: 140, deadlift: 180, overheadPress: 70 },
+    } as any);
+    const maxSessions = Math.max(...plan.weeksData.map((w) => w.sessions.length));
+    expect(maxSessions).toBe(3);
+    expect(plan.masters?.frequencyCap).toBe(3);
+    const r = buildPlanCoach(plan, { logs: [], checkins: [] });
+    expect(ids(r)).not.toContain('coach_masters_frequency');
+    expect(ids(r)).toContain('coach_masters');
+    expect(r.tips.find((t) => t.id === 'coach_masters')!.severity).toBe('info');
+
+    // Обратный кейс: реальное превышение (4 сессии в неделе при капе 3) — warn есть.
+    const overPlan: any = JSON.parse(JSON.stringify(plan));
+    const s0 = overPlan.weeksData[0].sessions[0];
+    overPlan.weeksData[0].sessions.push({ ...s0, day: 4 });
+    const rOver = buildPlanCoach(overPlan, { logs: [], checkins: [] });
+    expect(ids(rOver)).toContain('coach_masters_frequency');
+    expect(rOver.tips.find((t) => t.id === 'coach_masters_frequency')!.text).toContain('4 дн/нед выше капa 3');
   });
 
   it('masters без превышения — info; readiness assessed=false — info; autoregulation caution — info', () => {

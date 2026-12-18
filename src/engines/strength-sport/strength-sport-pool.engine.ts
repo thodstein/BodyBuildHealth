@@ -7,7 +7,9 @@ import { filterByTier, filterByInjury } from './strength-sport-selection';
 import { filterByMobility, isAxialLoadExerciseSS } from './strength-sport-mobility';
 import { getExerciseById } from '../../core/exercise-catalog';
 import { isBodyweightExerciseSS } from './strength-sport-load-model';
-import type { StrengthSportInput, StrengthSportWeek } from './strength-sport.types';
+import { pmForWeek } from './strength-sport-progression';
+import { STRONG_FALLBACK_COEFF, isCarry } from './strength-sport-event-types';
+import type { StrengthSportExercise, StrengthSportInput, StrengthSportWeek } from './strength-sport.types';
 
 export const POOL_BY_TAG: Record<string, string[]> = {
   snatch_day: [
@@ -906,4 +908,245 @@ export function getExerciseMeta(
     };
   }
   return { name: id, group: 'legs', pattern: 'unknown', equipment: 'barbell', technique: SS_TECHNIQUE[id] };
+}
+
+export interface StrengthSportWeightOpts {
+  /** Цикл: basePmFor/ex.base × ex.baseMult × tmFactor (без variantPmFactor builder). */
+  cycle?: boolean;
+  /** faithful-цикл: без недельной прогрессии pmForWeek. */
+  faithful?: boolean;
+  tmFactor?: number;
+  /** ex.base из шаблона цикла (ключ workMax) и ex.baseMult. */
+  base?: string;
+  baseMult?: number;
+}
+
+/**
+ * Единый чистый резолвер веса упражнения (builder + замена упражнения).
+ * Порядок множителей и округлений = builder:
+ *  basePmFor × (variantPmFactor | faithful base/baseMult × tmFactor) × недельная
+ *  прогрессия → 2.5 кг → STRONG_FALLBACK_COEFF без спец-снарядов → 2.5 кг →
+ *  female-коэффициенты → 2.5 кг → gentleFactor травм → 2.5 кг.
+ * faithful-цикл идёт без pmForWeek (дословно), с tmFactor из meta цикла.
+ */
+export function resolveStrengthSportWeight(
+  id: string,
+  input: StrengthSportInput,
+  pct: number,
+  week: number,
+  opts?: StrengthSportWeightOpts,
+): number {
+  if (isBodyweightExerciseSS(id)) return 0;
+  if (!Number.isFinite(pct) || !(pct > 0)) return 0;
+  const wm = input.workMax || {};
+  let pm: number;
+  if (opts?.cycle) {
+    let base: number;
+    if (opts.base && Number((wm as any)[opts.base]) > 0) base = Number((wm as any)[opts.base]);
+    else base = basePmFor(id, wm);
+    if (opts.baseMult) base = base * opts.baseMult;
+    base = base * (opts.tmFactor ?? 1);
+    if (opts.faithful) {
+      pm = base;
+    } else {
+      const progressed = pmForWeek(base, week, input, id);
+      pm = Number.isFinite(progressed) && progressed > 0 ? progressed : base;
+    }
+  } else {
+    const base = basePmFor(id, wm) * variantPmFactor(id);
+    const progressed = pmForWeek(base, week, input, id);
+    pm = Number.isFinite(progressed) && progressed > 0 ? progressed : base;
+  }
+  if (!(pm > 0)) return 0;
+  let w = Math.round((pm * pct) / 2.5) * 2.5;
+  const eq = (input.equipment || []).map((s: string) => String(s).toLowerCase());
+  const hasOther = eq.includes('other') || eq.includes('specialty') || eq.length === 0;
+  if (!hasOther && isStrong(id)) {
+    const coeff = (STRONG_FALLBACK_COEFF as any)[id] ?? 0.85;
+    w = Math.round((w * coeff) / 2.5) * 2.5;
+  }
+  if ((input as any).sex === 'female') {
+    if (id.includes('press') || id.includes('ohp') || id.includes('log') || id === 'bench_bar')
+      w = Math.round((w * 0.88) / 2.5) * 2.5;
+    else if (
+      isCarry(id) ||
+      id.includes('farmers') ||
+      id.includes('yoke') ||
+      id.includes('carry') ||
+      id.includes('husafell') ||
+      id.includes('frame')
+    )
+      w = Math.round((w * 0.9) / 2.5) * 2.5;
+  }
+  const gentle = gentleFactor(id, input.injuries as any);
+  if (gentle < 1) w = Math.round((w * gentle) / 2.5) * 2.5;
+  return w;
+}
+
+export interface StrongmanMedleyOpts {
+  medleyPreview?: { distanceM?: number; timeCapS?: number } | null;
+  medleyEvents?: Array<{ id?: string; distanceM?: number; timeCapS?: number }> | null;
+  contest?: { events?: Array<{ id?: string; format?: string; implements?: string[] }> } | null;
+  /** Цикл: не перетирать уже заданный в шаблоне timeCap дефолтом 180 (прежнее поведение). */
+  preserveExistingCaps?: boolean;
+}
+
+const MEDLEY_STONE_FINISHERS = [
+  'atlas_stone_load',
+  'atlas_stone_over_bar',
+  'natural_stone_shoulder',
+  'sandbag_load',
+  'sandbag_over_bar',
+  'stone_lift',
+  'sandbag_shoulder',
+  'keg_toss',
+  'keg_over_bar',
+];
+
+/**
+ * Медли стронга и подписи переносок — единый проход для builder и cycle-to-plan.
+ * Порядок: (контест-дистанция/кап уже применены к workSets) → medleyPreview →
+ * contest/generic medley cap/rest → medleyEvents → финальные reps переносок и
+ * итоговый комментарий `Medley:` / `Contest Medley:` по фактическим сетам.
+ */
+export function applyStrongmanMedleyOverrides(
+  exercises: StrengthSportExercise[],
+  opts: StrongmanMedleyOpts = {},
+): void {
+  if (!Array.isArray(exercises) || exercises.length === 0) return;
+  const prevDist = Number(opts.medleyPreview?.distanceM);
+  const prevCap = Number(opts.medleyPreview?.timeCapS);
+  const medEvents = Array.isArray(opts.medleyEvents)
+    ? opts.medleyEvents
+        .map((e) => ({
+          id: typeof e?.id === 'string' ? e.id : '',
+          distanceM: Number(e?.distanceM),
+          timeCapS: Number(e?.timeCapS),
+        }))
+        .filter(
+          (e) =>
+            e.id &&
+            ((Number.isFinite(e.distanceM) && e.distanceM > 0) || (Number.isFinite(e.timeCapS) && e.timeCapS > 0)),
+        )
+    : [];
+
+  const previewCarry = (c?: StrengthSportExercise) => {
+    if (!c) return;
+    if (!(prevDist > 0) && !(prevCap > 0)) return;
+    c.workSets = (c.workSets || []).map((ws: any) => ({
+      ...ws,
+      ...(prevDist > 0 ? { distanceM: Math.round(prevDist) } : {}),
+      ...(prevCap > 0 ? { timeCapS: Math.round(prevCap) } : {}),
+    }));
+  };
+
+  const carries = exercises.filter((e) => isCarry(e.id));
+  carries.slice(0, 2).forEach(previewCarry);
+
+  const contestEvents = Array.isArray(opts.contest?.events) ? opts.contest!.events! : [];
+  const contestMedleyIds: string[] | null = (() => {
+    const ceMed = contestEvents.find(
+      (e: any) => e?.format === 'medley_distance' && Array.isArray(e?.implements) && e.implements.length >= 2,
+    );
+    if (ceMed) return ceMed.implements as string[];
+    const medContest = contestEvents
+      .filter((e: any) => ['medley_distance', 'medley_time'].includes(e?.format) && e?.implements)
+      .flatMap((e: any) => e.implements) as string[];
+    if (medContest.length >= 2) return medContest.slice(0, 4);
+    return null;
+  })();
+
+  const defaultCap = prevCap > 0 ? Math.round(prevCap) : 180;
+  // Контестный кап конкретного ивента не перетирается дефолтом медли (contest →
+  // medleyPreview → medleyEvents): 180 ставится только если капа нет.
+  const capForMedleyEx = (ex: StrengthSportExercise): number => {
+    if (prevCap > 0) return defaultCap;
+    const ce: any = contestEvents.find((e: any) => e?.id === ex.id);
+    const cc = Number(ce?.timeCapS);
+    if (Number.isFinite(cc) && cc > 0) return Math.round(cc);
+    if (opts.preserveExistingCaps) {
+      const existing = Number((ex.workSets?.[0] as any)?.timeCapS);
+      if (Number.isFinite(existing) && existing > 0) return Math.round(existing);
+    }
+    return defaultCap;
+  };
+  let medleyGroup: StrengthSportExercise[] = [];
+  let noteKind: 'contest' | 'plain' | null = null;
+  let noteTarget: StrengthSportExercise | null = null;
+  let noteIds: string[] = [];
+
+  if (contestMedleyIds && contestMedleyIds.length >= 2) {
+    const firstMed = exercises.find((e) => e.id === contestMedleyIds[0]);
+    if (firstMed) {
+      contestMedleyIds.slice(0, 2).forEach((id) => previewCarry(exercises.find((e) => e.id === id)));
+      medleyGroup = contestMedleyIds
+        .slice(0, 2)
+        .map((id) => exercises.find((e) => e.id === id))
+        .filter((e): e is StrengthSportExercise => !!e);
+      for (const c of medleyGroup) {
+        const cap = capForMedleyEx(c);
+        c.workSets = (c.workSets || []).map((ws: any) => ({ ...ws, timeCapS: cap, restSeconds: 90 }));
+        c.restSeconds = 90;
+      }
+      noteKind = 'contest';
+      noteTarget = firstMed;
+      noteIds = contestMedleyIds;
+    }
+  } else if (carries.length >= 2) {
+    const firstTwo = carries.slice(0, 2);
+    medleyGroup = firstTwo;
+    for (const c of firstTwo) {
+      const cap = capForMedleyEx(c);
+      c.workSets = (c.workSets || []).map((ws: any) => ({ ...ws, timeCapS: cap, restSeconds: 90 }));
+      c.restSeconds = 90;
+    }
+    noteKind = 'plain';
+    noteTarget = firstTwo[0];
+    noteIds = firstTwo.map((c) => c.id);
+    const stone = exercises.find((e) => MEDLEY_STONE_FINISHERS.includes(e.id));
+    if (stone && carries.length === 2) {
+      stone.comment = stone.comment ? `${stone.comment} · Medley финишер` : 'Medley финишер';
+      stone.workSets = (stone.workSets || []).map((ws: any) => ({ ...ws, timeCapS: 60 }));
+    }
+  }
+
+  if (medEvents.length) {
+    for (const ev of medEvents) {
+      const ex = exercises.find((e) => e.id === ev.id);
+      if (!ex) continue;
+      if (Number.isFinite(ev.distanceM) && ev.distanceM > 0) {
+        const dist = Math.round(ev.distanceM);
+        ex.workSets = (ex.workSets || []).map((ws: any) => ({ ...ws, distanceM: dist }));
+      }
+      if (Number.isFinite(ev.timeCapS) && ev.timeCapS > 0) {
+        const cap = Math.round(ev.timeCapS);
+        ex.workSets = (ex.workSets || []).map((ws: any) => ({ ...ws, timeCapS: cap }));
+      }
+    }
+  }
+
+  // Подпись/репсы переносок — по финальным workSets (после всех overrides).
+  for (const ex of exercises) {
+    if (!isCarry(ex.id)) continue;
+    const distRaw = (ex.workSets?.[0] as any)?.distanceM;
+    const dist = Number.isFinite(Number(distRaw)) && Number(distRaw) > 0 ? Math.round(Number(distRaw)) : 20;
+    ex.reps = `${ex.sets}×${dist}м`;
+  }
+
+  if (noteKind && noteTarget) {
+    const names = noteIds.map((id) => exercises.find((e) => e.id === id)?.name || id).join(' → ');
+    const totalDist = noteIds.reduce((a, id) => {
+      const dm = Number((exercises.find((e) => e.id === id)?.workSets?.[0] as any)?.distanceM ?? 20);
+      return a + (Number.isFinite(dm) && dm > 0 ? dm : 20);
+    }, 0);
+    let cap = defaultCap;
+    if (medleyGroup.length) {
+      const caps = medleyGroup
+        .flatMap((e) => (e.workSets || []).map((ws: any) => Number(ws.timeCapS)))
+        .filter((n) => Number.isFinite(n) && n > 0);
+      if (caps.length) cap = Math.max(...caps);
+    }
+    const note = `${noteKind === 'contest' ? 'Contest Medley' : 'Medley'}: ${names} ${totalDist}м (90с переход, cap ${cap}с)`;
+    noteTarget.comment = noteTarget.comment ? `${noteTarget.comment} · ${note}` : note;
+  }
 }

@@ -112,15 +112,143 @@ export function applySSReadinessFix(input: SSReadinessInput, fixId: SSSReadiness
   return { ok: false, patch: {}, text: 'Действие недоступно' };
 }
 
+export type SSUserWorkMaxKeys = readonly string[] | Readonly<Record<string, boolean>>;
+
 export interface SSReadinessInput {
   mode: 'weightlifting' | 'strongman' | 'hybrid';
-  workMax?: Record<string, number | null | undefined> | null;
+  workMax?: Readonly<Record<string, number | null | undefined>> | null;
+  /** Есть ли в персисте (boot.workMax) пользовательские ПМ — legacy-флаг для обратной совместимости. */
+  hasUserWorkMax?: boolean;
+  /**
+   * Ключи ПМ, которые пользователь реально ввёл/подтянул (происхождение по ключам):
+   * ключ с seed-значением вне этого списка считается демо-значением.
+   * Если поле не задано, для legacy-вызовов работает `hasUserWorkMax`.
+   */
+  userWorkMaxKeys?: SSUserWorkMaxKeys | null;
   cycleId?: string | null;
   cycleBlocked?: string | null;
   cycleTitle?: string | null;
   startDate?: string | null;
   competitionDate?: string | null;
   hasContest?: boolean;
+}
+
+/**
+ * Засеянные демо-дефолты ПМ мастера ТА/стронга (единый источник для хука и готовности).
+ * Совпадение с этим набором при отсутствии пользовательского признака = «демо-значение».
+ */
+export const SS_DEMO_WORKMAX_SEEDS: Readonly<Record<string, number>> = {
+  backSquat: 120,
+  deadlift: 160,
+  snatch: 70,
+  cleanJerk: 90,
+  overheadPress: 60,
+  yokeWalk: 200,
+  farmersWalk: 140,
+  atlasStone: 100,
+};
+
+/**
+ * Допустимый диапазон тейпера (UI/движок): 0..2 недели. Значения из черновика/снапшота
+ * (например, 3 от старой версии) клампятся к 2, чтобы селект показывал реальную опцию.
+ */
+export function normalizeTaperWeeks(raw: unknown, fallback = 1): number {
+  if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean') return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.min(2, Math.trunc(n)));
+}
+
+/**
+ * Происхождение ПМ по ключам:
+ *  - явный список user-keys (снапшот/импорт) — пересечение с ключами workMax;
+ *  - без списка (старые планы/персист) — ключи, значение которых отличается от
+ *    засеянного демо-дефолта (или не-seed ключи с положительным значением).
+ */
+export function userWorkMaxKeysOf(
+  workMax: Readonly<Record<string, number | null | undefined>> | object | null | undefined,
+  rawKeys?: unknown,
+): string[] {
+  const wm =
+    workMax && typeof workMax === 'object' && !Array.isArray(workMax) ? (workMax as Record<string, unknown>) : {};
+  if (Array.isArray(rawKeys)) {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    for (const k of rawKeys) {
+      if (typeof k !== 'string' || !k || seen.has(k)) continue;
+      if (!Object.prototype.hasOwnProperty.call(wm, k)) continue;
+      seen.add(k);
+      out.push(k);
+      if (out.length >= 64) break;
+    }
+    return out;
+  }
+  const out: string[] = [];
+  for (const [k, v] of Object.entries(wm)) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) continue;
+    if (Object.prototype.hasOwnProperty.call(SS_DEMO_WORKMAX_SEEDS, k)) {
+      if (n !== SS_DEMO_WORKMAX_SEEDS[k]) out.push(k);
+    } else if (n > 0) {
+      out.push(k);
+    }
+  }
+  return out;
+}
+
+function userWorkMaxKeySet(userKeys?: SSUserWorkMaxKeys | null): Set<string> {
+  const out = new Set<string>();
+  if (!userKeys || typeof userKeys !== 'object') return out;
+  if (Array.isArray(userKeys)) {
+    for (const k of userKeys) if (typeof k === 'string' && k) out.add(k);
+    return out;
+  }
+  if (typeof (userKeys as any)[Symbol.iterator] === 'function') {
+    try {
+      for (const k of userKeys as any) if (typeof k === 'string' && k) out.add(k);
+    } catch {
+      /* noop */
+    }
+    return out;
+  }
+  for (const [k, v] of Object.entries(userKeys as Record<string, boolean>)) if (v) out.add(k);
+  return out;
+}
+
+/**
+ * Ключи ПМ, значения которых всё ещё равны seed-демо и не отмечены пользовательскими.
+ * `userKeys` — массив ключей или карта `{ [key]: true }`; при отсутствии — демо считаются
+ * все совпавшие с seed ключи (per-key, а не «всё или ничего»).
+ */
+export function demoWorkMaxKeys(
+  workMax: Readonly<Record<string, number | null | undefined>> | object | null | undefined,
+  userKeys?: SSUserWorkMaxKeys | null,
+): string[] {
+  if (!workMax || typeof workMax !== 'object' || Array.isArray(workMax)) return [];
+  const wm = workMax as Record<string, unknown>;
+  const user = userWorkMaxKeySet(userKeys);
+  const out: string[] = [];
+  for (const [k, seed] of Object.entries(SS_DEMO_WORKMAX_SEEDS)) {
+    if (user.has(k)) continue;
+    if (Number(wm[k]) === seed) out.push(k);
+  }
+  return out;
+}
+
+/**
+ * True, если workMax фактически равен засеянному демо-набору:
+ * все seed-ключи совпадают и нет положительных значений вне seed-набора.
+ */
+export function isSeededDemoWorkMax(workMax: object | null | undefined): boolean {
+  if (!workMax || typeof workMax !== 'object' || Array.isArray(workMax)) return false;
+  const wm = workMax as Record<string, number | null | undefined>;
+  for (const [k, v] of Object.entries(SS_DEMO_WORKMAX_SEEDS)) {
+    if (Number(wm[k]) !== v) return false;
+  }
+  for (const [k, v] of Object.entries(wm)) {
+    if (!Object.prototype.hasOwnProperty.call(SS_DEMO_WORKMAX_SEEDS, k) && Number(v) > 0) return false;
+  }
+  return true;
 }
 
 /** Ключевые и рекомендуемые ПМ ТА (порядок как в карточке «Рабочие максимумы»). */
@@ -144,7 +272,7 @@ export const SS_SM_EVENT_KEYS = [
   'sled',
 ] as const;
 
-function wmNum(workMax: Record<string, number | null | undefined> | null | undefined, key: string): number {
+function wmNum(workMax: Readonly<Record<string, number | null | undefined>> | null | undefined, key: string): number {
   const v = workMax ? Number((workMax as any)[key]) : 0;
   return Number.isFinite(v) && v > 0 ? v : 0;
 }
@@ -166,12 +294,12 @@ export function buildSSReadinessChecks(input: SSReadinessInput): SSReadinessChec
   // frontSquat без явного ПМ считается как 85% от backSquat (pool engine: basePmFallbackKey
   // для front_squat === null при заданном backSquat) — это НЕ placeholder, не пугаем им.
   const smHasEvent = SS_SM_EVENT_KEYS.some((k) => wmNum(wm, k) > 0);
-  const filledCount = SS_WL_ALL_LIFTS.filter((k) => wmNum(wm, k) > 0).length;
-  const wlMissing = SS_WL_ALL_LIFTS.filter((k) => {
-    if (wmNum(wm, k) > 0) return false;
-    if (k === 'frontSquat' && wmNum(wm, 'backSquat') > 0) return false;
-    return true;
-  });
+  // frontSquat без явного ПМ выводится из backSquat (85%) — считаем его заполненным,
+  // чтобы счётчик «полностью (N/6)» не противоречил статусу ok.
+  const effectiveFilled = (k: (typeof SS_WL_ALL_LIFTS)[number]) =>
+    wmNum(wm, k) > 0 || (k === 'frontSquat' && wmNum(wm, 'backSquat') > 0);
+  const filledCount = SS_WL_ALL_LIFTS.filter((k) => effectiveFilled(k)).length;
+  const wlMissing = SS_WL_ALL_LIFTS.filter((k) => !effectiveFilled(k));
   const wlRelevant = filledCount > 0;
   // anyFilled — только mode-релевантные лифты: скрытые SM-дефолты (yokeWalk и т.п.)
   // не должны превращать «ПМ не заданы» в «ПМ частичны» для ТА.
@@ -198,7 +326,30 @@ export function buildSSReadinessChecks(input: SSReadinessInput): SSReadinessChec
     full = wlMissing.length === 0;
     if (!full) partialDetail = `не заданы: ${wlMissing.join(', ')}`;
   }
-  if (full) {
+  // Происхождение ПМ по ключам: seed-значение, которого нет в user-keys, — демо.
+  // Legacy-флаг hasUserWorkMax (без карты ключей) сохраняет старое поведение вызовов.
+  const rawUserKeys = input?.userWorkMaxKeys;
+  const hasKeyProvenance = rawUserKeys != null;
+  const legacyAllUser = !hasKeyProvenance && input?.hasUserWorkMax === true;
+  const allDemoKeys = legacyAllUser ? [] : demoWorkMaxKeys(wm, rawUserKeys as SSUserWorkMaxKeys | null | undefined);
+  const smRelevant = (k: string) =>
+    (SS_SM_EVENT_KEYS as readonly string[]).includes(k) || k === 'backSquat' || k === 'deadlift';
+  const wlRelevantKey = (k: string) => (SS_WL_ALL_LIFTS as readonly string[]).includes(k);
+  const demoKeys =
+    mode === 'strongman'
+      ? allDemoKeys.filter(smRelevant)
+      : mode === 'hybrid'
+        ? allDemoKeys.filter((k) => wlRelevantKey(k) || smRelevant(k))
+        : allDemoKeys.filter(wlRelevantKey);
+  if (demoKeys.length) {
+    checks.push({
+      id: 'workmax',
+      status: 'warn',
+      text: `ПМ — демо-значения по умолчанию (${demoKeys.join(', ')}): введите свои на шаге «1 Параметры».`,
+      action: 'params',
+      actionLabel: 'К ПМ',
+    });
+  } else if (full) {
     checks.push({
       id: 'workmax',
       status: 'ok',

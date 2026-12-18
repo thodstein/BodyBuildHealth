@@ -242,6 +242,7 @@ describe('StrengthSessionRunner: ✓ Сделано', () => {
     expect(made!.missedReps).toBe(0);
     expect(made!.week).toBe(1);
     expect(onLogChange).toHaveBeenCalledTimes(1);
+    expect(onLogChange).toHaveBeenCalledWith('recorded');
 
     // Статус сета
     const status = container.querySelector('[data-ss="set-status"][data-status="made"]') as HTMLElement;
@@ -404,6 +405,78 @@ describe('StrengthSessionRunner: персистентность и смена п
     localStorage.setItem(SESSION_LOG_KEY, JSON.stringify([entry]));
     rerender(<StrengthSessionRunner plan={planB} />);
     expect(container.querySelector('[data-ss="session-summary"]')!.textContent).toContain('1/1');
+  });
+
+  it('смена plan.id очищает pending старого плана: новый план сохраняет только свой сет', () => {
+    const planA = planFixture();
+    const planB: StrengthSportPlan = { ...planFixture(), id: 'ui-plan-2' };
+    const { container, rerender } = render(<StrengthSessionRunner plan={planA} />);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Сделано: Рывок сет 1' }));
+      expect(container.querySelector('[data-runner-save-error]')).toBeTruthy();
+      expect(storedLog()).toHaveLength(0);
+    } finally {
+      spy.mockRestore();
+    }
+
+    rerender(<StrengthSessionRunner plan={planB} />);
+    expect(container.querySelector('[data-runner-save-error]')).toBeNull();
+    const undo = container.querySelector('[data-runner-undo]') as HTMLButtonElement;
+    expect(undo.disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Сделано: Рывок сет 1' }));
+    const stored = storedLog();
+    expect(stored).toHaveLength(1);
+    expect(stored[0].planId).toBe('ui-plan-2');
+    expect(container.querySelector('[data-ss="session-summary"]')!.textContent || '').toContain('1/1');
+  });
+
+  it('undo при одном pending снимает pending без записи в storage и зовёт onLogChange("undone")', () => {
+    const onLogChange = vi.fn();
+    const { container } = render(<StrengthSessionRunner plan={planFixture()} onLogChange={onLogChange} />);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Сделано: Рывок сет 1' }));
+      const err = container.querySelector('[data-runner-save-error]');
+      expect(err).toBeTruthy();
+      expect(err!.textContent || '').toContain('Не сохранено локально');
+      expect(err!.textContent || '').toContain('до закрытия тренировки');
+      expect(err!.textContent || '').toContain('не сохранится');
+      expect(storedLog()).toHaveLength(0);
+      expect(onLogChange).not.toHaveBeenCalled();
+
+      const undo = container.querySelector('[data-runner-undo]') as HTMLButtonElement;
+      expect(undo.disabled).toBe(false);
+      fireEvent.click(undo);
+
+      expect(container.querySelector('[data-runner-save-error]')).toBeNull();
+      expect(storedLog()).toHaveLength(0);
+      expect(undo.disabled).toBe(true);
+      expect(container.querySelector('[data-runner-undo-msg]')!.textContent || '').toContain('Сет отменён: Рывок');
+      expect(onLogChange).toHaveBeenCalledTimes(1);
+      expect(onLogChange).toHaveBeenCalledWith('undone');
+      expect(container.querySelector('[data-ss="session-summary"]')!.textContent || '').toContain('0/0');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('обычный undo сохранённого сета удаляет из storage и зовёт onLogChange("undone")', () => {
+    const onLogChange = vi.fn();
+    const { container } = render(<StrengthSessionRunner plan={planFixture()} onLogChange={onLogChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Сделано: Рывок сет 1' }));
+    expect(onLogChange).toHaveBeenLastCalledWith('recorded');
+    expect(storedLog()).toHaveLength(1);
+    fireEvent.click(container.querySelector('[data-runner-undo]') as HTMLButtonElement);
+    expect(storedLog()).toHaveLength(0);
+    expect(onLogChange).toHaveBeenCalledTimes(2);
+    expect(onLogChange).toHaveBeenLastCalledWith('undone');
+    expect(container.querySelector('[data-runner-undo]') as HTMLButtonElement).toBeDisabled();
   });
 });
 

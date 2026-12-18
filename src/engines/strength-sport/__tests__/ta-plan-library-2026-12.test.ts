@@ -151,6 +151,36 @@ describe('P2-6: библиотека сохранённых планов ТА/с
     expect(formatSSPlanSummary(null as any)).toBe('');
   });
 
+  it('renameSavedSSPlan: квота на второй записи (KEY) откатывает список, частичного состояния нет', () => {
+    saveStrengthSportPlan(planA());
+    saveStrengthSportPlan(planB());
+    const prevListRaw = store[LIST_KEY];
+    const prevKeyRaw = store[PLAN_KEY];
+    const savedLocal = (globalThis as any).localStorage;
+    (globalThis as any).localStorage = {
+      getItem: (k: string) => store[k] ?? null,
+      setItem: (k: string, v: string) => {
+        if (k === PLAN_KEY) {
+          const e: any = new Error('QuotaExceededError');
+          e.name = 'QuotaExceededError';
+          throw e;
+        }
+        store[k] = String(v);
+      },
+      removeItem: (k: string) => delete store[k],
+    } as any;
+    let ok: boolean | undefined;
+    try {
+      ok = renameSavedSSPlan('plan-b', 'Новое имя');
+    } finally {
+      (globalThis as any).localStorage = savedLocal;
+    }
+    expect(ok).toBe(false);
+    expect(store[LIST_KEY]).toBe(prevListRaw);
+    expect(store[PLAN_KEY]).toBe(prevKeyRaw);
+    expect(JSON.parse(store[PLAN_KEY]).name).toBeUndefined();
+  });
+
   it('битый JSON / мусор в localStorage не бросает и даёт []', () => {
     store[LIST_KEY] = '{битое';
     store[PLAN_KEY] = 'не json';

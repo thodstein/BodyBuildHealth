@@ -476,6 +476,69 @@ describe('importPlanJson: структурная валидация/нормал
     if (!res.ok) return;
     expect(res.plan.usedPlaceholderWorkMax).toBeUndefined();
   });
+
+  it('дозаполняет id/goal/level/patternId, day/week, приводит числовые строки и weeks = weeksData.length', () => {
+    const b = baseEnvelope();
+    const pl = b.plan;
+    delete pl.id;
+    pl.goal = 'power';
+    delete pl.level;
+    delete pl.patternId;
+    const sess0 = pl.weeksData[0].sessions[0];
+    const sess1 = pl.weeksData[0].sessions[1];
+    delete sess0.day;
+    delete sess0.week;
+    delete sess1.day;
+    delete sess1.week;
+    const ex = sess0.exercises[0];
+    ex.weight = String(ex.weight);
+    ex.reps = '5';
+    ex.rir = String(ex.rir);
+    ex.sets = String(ex.sets);
+    const ws0 = ex.workSets[0];
+    ws0.reps = String(ws0.reps);
+    ws0.weight = String(ws0.weight);
+    ws0.rir = String(ws0.rir);
+    ws0.pct = String(ws0.pct ?? 0);
+    ws0.restSeconds = String(ws0.restSeconds ?? 120);
+    ws0.rpe = '8.5';
+    pl.weeks = 99;
+
+    const res = importPlanJson(JSON.stringify(b));
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const p: any = res.plan;
+    expect(typeof p.id).toBe('string');
+    expect(p.id).toMatch(/^ss_imp_/);
+    expect(p.goal).toBe('strength');
+    expect(p.level).toBe('intermediate');
+    expect(typeof p.patternId).toBe('string');
+    expect(p.patternId.length).toBeGreaterThan(0);
+    expect(p.weeks).toBe(pl.weeksData.length);
+    expect(p.weeksData[0].sessions[0].day).toBe(1);
+    expect(p.weeksData[0].sessions[0].week).toBe(p.weeksData[0].week);
+    expect(p.weeksData[0].sessions[1].day).toBe(2);
+    const nex = p.weeksData[0].sessions[0].exercises[0];
+    expect(typeof nex.weight).toBe('number');
+    expect(typeof nex.reps).toBe('number');
+    expect(typeof nex.rir).toBe('number');
+    expect(typeof nex.sets).toBe('number');
+    const nws = nex.workSets[0];
+    expect(typeof nws.reps).toBe('number');
+    expect(typeof nws.weight).toBe('number');
+    expect(typeof nws.rir).toBe('number');
+    expect(typeof nws.pct).toBe('number');
+    expect(typeof nws.restSeconds).toBe('number');
+    expect(nws.rpe).toBe(8.5);
+    expect(res.warnings.some((w) => w.includes('id'))).toBe(true);
+
+    // Второй импорт без id получает другой уникальный id.
+    const b2 = baseEnvelope();
+    delete b2.plan.id;
+    const res2 = importPlanJson(JSON.stringify(b2));
+    expect(res2.ok).toBe(true);
+    if (res2.ok) expect(res2.plan.id).not.toBe(p.id);
+  });
 });
 
 const CSV_HDR =
@@ -567,6 +630,42 @@ describe('CSV export/import', () => {
         tempo: r.tempo,
         restSeconds: r.rest,
       });
+    }
+  });
+
+  it('CSV round-trip сохраняет Дист/ВремяCap strongman carry (20м / 60с)', () => {
+    const p: any = buildStrengthSportPlan({
+      mode: 'strongman',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 2,
+      daysPerWeek: 3,
+      workMax: { yokeWalk: 200, farmersWalk: 140 },
+      equipment: ['barbell', 'other'],
+    } as any);
+    const allExercises = p.weeksData.flatMap((w: any) => w.sessions.flatMap((s: any) => s.exercises));
+    const carry = allExercises.find(
+      (e: any) => e.workSets?.[0]?.distanceM != null || e.workSets?.[0]?.timeCapS != null,
+    );
+    expect(carry, 'в strongman-плане есть переноска с distanceM/timeCapS').toBeTruthy();
+    for (const ws of carry.workSets) {
+      ws.distanceM = 20;
+      ws.timeCapS = 60;
+    }
+    const csv = exportPlanCsv(p);
+    // В CSV-строках переноски есть значения в колонках 14/15.
+    expect(csv).toContain(';20;60;');
+    const res = importPlanCsv(csv, { mode: 'strongman' });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const importedCarry = res.plan.weeksData
+      .flatMap((w) => w.sessions.flatMap((s) => s.exercises))
+      .find((e) => e.name === carry.name);
+    expect(importedCarry).toBeTruthy();
+    expect(importedCarry!.workSets[0]).toMatchObject({ distanceM: 20, timeCapS: 60 });
+    for (const ws of importedCarry!.workSets) {
+      expect(ws.distanceM).toBe(20);
+      expect(ws.timeCapS).toBe(60);
     }
   });
 

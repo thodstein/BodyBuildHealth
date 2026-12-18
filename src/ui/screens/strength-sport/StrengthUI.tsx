@@ -643,6 +643,7 @@ export const ChipToggle: React.FC<{
   ariaLabel?: string;
 }> = ({ active, onClick, children, disabled, icon, ariaLabel }) => (
   <button
+    type="button"
     className="kit-chiptoggle"
     data-active={active}
     style={{
@@ -832,6 +833,7 @@ export const SectionNav: React.FC<{
         return (
           <React.Fragment key={n.id}>
             <button
+              type="button"
               onClick={() => goTo(n.id)}
               aria-pressed={active}
               aria-label={numbered ? `${i + 1}. ${n.label}` : n.label}
@@ -1429,6 +1431,7 @@ export const EventCard: React.FC<{
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <input
                       type="range"
+                      aria-label={`Дистанция: ${ev.label}`}
                       min={10}
                       max={50}
                       step={5}
@@ -1454,6 +1457,7 @@ export const EventCard: React.FC<{
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <input
                       type="range"
+                      aria-label={`Cap: ${ev.label}`}
                       min={30}
                       max={180}
                       step={10}

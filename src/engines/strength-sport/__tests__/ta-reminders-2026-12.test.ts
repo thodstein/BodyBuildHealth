@@ -252,6 +252,42 @@ describe('syncSSReminders', () => {
     expect(res.scheduled).toBe(0);
     expect(res.note).toContain('Нет будущих');
   });
+
+  it('0 будущих напоминаний: отменяет прежние tracked ids и очищает ключ', async () => {
+    localStorage.setItem(SS_REMINDER_IDS_KEY, JSON.stringify([640_000, 640_001]));
+    const cancel = vi.fn(async () => {});
+    const schedule = vi.fn(async () => ({ ok: true }));
+    const res = await syncSSReminders(
+      makePlan('weightlifting'),
+      { now: new Date('2027-06-01T00:00:00') },
+      { isNative: () => false, cancel, schedule },
+    );
+    expect(res.status).toBe('preview');
+    expect(res.scheduled).toBe(0);
+    expect(res.note).toContain('Нет будущих');
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledWith([640_000, 640_001]);
+    expect(schedule).not.toHaveBeenCalled();
+    expect(localStorage.getItem(SS_REMINDER_IDS_KEY)).toBeNull();
+    expect(loadTrackedSSReminderIds()).toEqual([]);
+  });
+
+  it('0 будущих напоминаний: ошибка отмены → error, ключ сохранён', async () => {
+    localStorage.setItem(SS_REMINDER_IDS_KEY, JSON.stringify([640_000, 640_001]));
+    const cancel = vi.fn(async () => {
+      throw new Error('cancel failed');
+    });
+    const res = await syncSSReminders(
+      makePlan('weightlifting'),
+      { now: new Date('2027-06-01T00:00:00') },
+      { isNative: () => false, cancel },
+    );
+    expect(res.status).toBe('error');
+    expect(res.scheduled).toBe(0);
+    expect(res.note).toContain('cancel failed');
+    expect(loadTrackedSSReminderIds()).toEqual([640_000, 640_001]);
+    expect(localStorage.getItem(SS_REMINDER_IDS_KEY)).toBe(JSON.stringify([640_000, 640_001]));
+  });
 });
 
 describe('cancelSSReminders / loadTrackedSSReminderIds', () => {
@@ -271,6 +307,18 @@ describe('cancelSSReminders / loadTrackedSSReminderIds', () => {
     const res = await cancelSSReminders({ cancel });
     expect(res.cancelled).toBe(0);
     expect(cancel).not.toHaveBeenCalled();
+  });
+
+  it('ошибка отмены → cancelled 0 и ключ сохранён (не теряем id незакрытых уведомлений)', async () => {
+    localStorage.setItem(SS_REMINDER_IDS_KEY, JSON.stringify([640_000, 640_001]));
+    const cancel = vi.fn(async () => {
+      throw new Error('native fail');
+    });
+    const res = await cancelSSReminders({ cancel });
+    expect(res.cancelled).toBe(0);
+    expect(cancel).toHaveBeenCalledWith([640_000, 640_001]);
+    expect(loadTrackedSSReminderIds()).toEqual([640_000, 640_001]);
+    expect(localStorage.getItem(SS_REMINDER_IDS_KEY)).toBe(JSON.stringify([640_000, 640_001]));
   });
 
   it('битый JSON/чужие id → пустой список, не бросает', () => {

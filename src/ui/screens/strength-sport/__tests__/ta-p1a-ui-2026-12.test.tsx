@@ -504,7 +504,7 @@ describe('P1-9: экспорт JSON, импорт JSON/CSV, «Пакет тре�
       expect(fileInput!.style.display).toBe('none');
       expect(screen.getByRole('button', { name: /Импорт плана/ })).toBeTruthy();
 
-      // Валидный JSON.
+      // Валидный JSON (волна 13: импорт синхронизирует мастер и открывает шаг «План»).
       const incoming = makePlan('weightlifting', { id: 'imported-json-plan' });
       const jsonText = exportPlanJson(incoming);
       const jsonFile = testFile('plan.json', jsonText, 'application/json');
@@ -520,17 +520,23 @@ describe('P1-9: экспорт JSON, импорт JSON/CSV, «Пакет тре�
       await waitFor(() => expect(toastText(container)).toContain('План импортирован'));
       const storedJson = JSON.parse(localStorage.getItem(PLAN_KEY)!);
       expect(storedJson.weeksData.length).toBe(incoming.weeksData.length);
+      // Импорт открывает шаг «5 План» (мастер синхронизирован со снапшотом).
+      await waitFor(() => expect(stepBtn(container, 'plan')?.getAttribute('aria-current')).toBe('step'), {
+        timeout: 5000,
+      });
 
-      // Невалидный JSON: ошибка, план не заменён.
+      // Возвращаемся на экспорт: невалидный JSON — ошибка, план не заменён.
+      await openExport(container);
+      const fileInput2 = container.querySelector('[data-import-plan]') as HTMLInputElement;
       const badFile = testFile('bad.json', '{ это не json', 'application/json');
-      fireEvent.change(fileInput!, { target: { files: [badFile] } });
+      fireEvent.change(fileInput2, { target: { files: [badFile] } });
       await waitFor(() => expect(toastText(container)).toContain('Импорт:'), { timeout: 5000 });
       expect(toastText(container)).toMatch(/JSON|Некорректн/i);
       expect(JSON.parse(localStorage.getItem(PLAN_KEY)!).id).toBe('imported-json-plan');
 
-      // CSV.
+      // CSV (тот же input ещё на шаге экспорта).
       const csvFile = testFile('plan.csv', exportPlanCsv(incoming), 'text/csv');
-      fireEvent.change(fileInput!, { target: { files: [csvFile] } });
+      fireEvent.change(fileInput2, { target: { files: [csvFile] } });
       await waitFor(
         () => {
           const saved = JSON.parse(localStorage.getItem(PLAN_KEY)!);

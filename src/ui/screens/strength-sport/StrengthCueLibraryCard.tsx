@@ -44,6 +44,7 @@ export const StrengthCueLibraryCard: React.FC = () => {
         title="Техника: ошибка → причина → cue → дрилл"
         subtitle="методическая библиотека ТА/стронг · источник у каждой записи"
         collapsible
+        lazyBody
         defaultOpen={false}
         summary={`${CUE_LIBRARY.length} ошибок · поиск и фильтр по движениям`}
       >

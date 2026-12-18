@@ -59,6 +59,8 @@ export interface StrengthLogProgressCardProps {
   plan: StrengthSportPlan | null | undefined;
   /** Явные логи (тесты/родитель); undefined → читает loadSessionLog() и обновляет по кнопке. */
   logs?: SSessionSetLog[];
+  /** Вызывается по «🔄 Обновить» — родитель перечитывает controlled logs (sessionLogs). */
+  onRefresh?: () => void;
   onOpenRunner?: () => void;
   defaultOpen?: boolean;
 }
@@ -66,6 +68,7 @@ export interface StrengthLogProgressCardProps {
 export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = ({
   plan,
   logs,
+  onRefresh,
   onOpenRunner,
   defaultOpen = false,
 }) => {
@@ -286,7 +289,10 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
             <button
               type="button"
               data-ss="log-progress-refresh"
-              onClick={() => setTick((t) => t + 1)}
+              onClick={() => {
+                setTick((t) => t + 1);
+                onRefresh?.();
+              }}
               style={{ ...BTN_SMALL, minHeight: 44 }}
             >
               🔄 Обновить

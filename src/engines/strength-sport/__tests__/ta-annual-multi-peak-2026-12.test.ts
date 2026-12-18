@@ -69,4 +69,38 @@ describe('P0-6/P1-3: мультипик наследует режим сезон
     expect(removed.blocks.some((b) => b.id === peak.id)).toBe(false);
     expect(removed.totalWeeks).toBeLessThan(edited.totalWeeks);
   });
+
+  it('пустые plans/competitions: не падает, возвращает валидный пустой AnnualSS', () => {
+    const empty1 = buildAnnualMultiPeak([], { competitions: [{ date: '2027-02-01' }] });
+    expect(empty1.blocks).toEqual([]);
+    expect(empty1.totalWeeks).toBe(0);
+    expect(validateAnnualSS(empty1).ok).toBe(true);
+    const p1 = makePlan('weightlifting', '2027-02-01', { snatch: 100, cleanJerk: 125 });
+    const empty2 = buildAnnualMultiPeak([p1], { competitions: [] });
+    expect(empty2.blocks).toEqual([]);
+    expect(empty2.totalWeeks).toBe(0);
+    expect(validateAnnualSS(empty2).ok).toBe(true);
+  });
+
+  it('план переиспользован на 2 пика: block.id уникальны, remove/update не дублируются', () => {
+    const p1 = makePlan('weightlifting', '2027-02-01', { snatch: 100, cleanJerk: 125 });
+    const ann = buildAnnualMultiPeak([p1], {
+      competitions: [{ date: '2027-02-01' }, { date: '2027-05-01' }],
+      gppWeeks: 4,
+      transitionWeeks: 2,
+    });
+    const peaks = ann.blocks.filter((b) => b.status === 'built');
+    expect(peaks).toHaveLength(2);
+    expect(new Set(peaks.map((b) => b.id)).size).toBe(2);
+    expect(new Set(ann.blocks.map((b) => b.id)).size).toBe(ann.blocks.length);
+
+    const removed = removeAnnualBlock(ann, peaks[0].id)!;
+    expect(removed.blocks.filter((b) => b.status === 'built')).toHaveLength(1);
+    expect(removed.blocks.some((b) => b.id === peaks[1].id)).toBe(true);
+
+    const edited = updateAnnualBlockWeeks(ann, peaks[0].id, 4)!;
+    expect(edited.blocks.find((b) => b.id === peaks[0].id)!.weeks).toBe(4);
+    expect(edited.blocks.find((b) => b.id === peaks[1].id)!.weeks).toBe(peaks[1].weeks);
+    expect(validateAnnualSS(edited).ok).toBe(true);
+  });
 });

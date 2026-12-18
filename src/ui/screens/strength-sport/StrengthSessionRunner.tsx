@@ -60,7 +60,7 @@ export interface StrengthSessionRunnerProps {
   initialWeek?: number;
   initialDay?: number;
   onClose?: () => void;
-  onLogChange?: () => void;
+  onLogChange?: (action?: 'recorded' | 'undone') => void;
 }
 
 const MADE_BTN_STYLE: React.CSSProperties = {
@@ -151,14 +151,19 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
   const [copyStatus, setCopyStatus] = React.useState<'ok' | 'fail' | null>(null);
   const [undoMsg, setUndoMsg] = React.useState<string | null>(null);
   const [saveError, setSaveError] = React.useState(false);
+  // Очередь сетов, которые не удалось записать в localStorage: не теряем их
+  // и досохраняем вместе со следующим успешным сохранением.
+  const pendingRef = React.useRef<SSessionSetLog[]>([]);
   const [restDuration, setRestDuration] = React.useState<number>(fallbackRest);
   const [restLeft, setRestLeft] = React.useState<number>(fallbackRest);
   const [restRunning, setRestRunning] = React.useState<boolean>(false);
 
   const planId = plan?.id;
 
-  // Смена плана — перечитать локальный журнал.
+  // Смена плана — перечитать локальный журнал и сбросить pending старого плана,
+  // иначе он «воскреснет» при следующем успешном сохранении нового плана.
   React.useEffect(() => {
+    pendingRef.current = [];
     setLogs(loadSessionLog());
     setSaveError(false);
     setUndoMsg(null);
@@ -211,9 +216,32 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
   );
   const report = React.useMemo(() => cycleReport(plan, logs), [plan, logs]);
   const analytics = React.useMemo(() => sessionLogAnalytics(plan, logs), [plan, logs]);
-  const hasPlanLogs = React.useMemo(() => logs.some((l) => l && l.planId === planId), [logs, planId]);
+  const hasPendingForPlan = pendingRef.current.some((p) => p && p.planId === planId);
+  const hasPlanLogs =
+    React.useMemo(() => logs.some((l) => l && l.planId === planId), [logs, planId]) || hasPendingForPlan;
 
   const undoLastSet = () => {
+    // Pending-сеты живут только в памяти: отмена снимает последний из них без записи
+    // в localStorage (сохранённый журнал не меняем).
+    const pending = pendingRef.current;
+    let pendingIdx = -1;
+    for (let i = pending.length - 1; i >= 0; i--) {
+      if (pending[i] && pending[i].planId === plan.id) {
+        pendingIdx = i;
+        break;
+      }
+    }
+    if (pendingIdx >= 0) {
+      const removedPending = pending[pendingIdx];
+      pendingRef.current = [...pending.slice(0, pendingIdx), ...pending.slice(pendingIdx + 1)];
+      setSaveError(pendingRef.current.some((p) => p && p.planId === plan.id));
+      const name = removedPending.exerciseName || removedPending.exerciseId || 'сет';
+      setUndoMsg(
+        `Сет отменён: ${name} · нед. ${removedPending.week}, день ${removedPending.day}, сет ${Number(removedPending.setIndex) + 1}`,
+      );
+      onLogChange?.('undone');
+      return;
+    }
     const { log: nextLog, removed } = popLastSessionSetLog(logs, { planId: plan.id });
     if (!removed) return;
     const ok = saveSessionLog(nextLog);
@@ -223,11 +251,12 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
       setSaveError(true);
       return;
     }
+    pendingRef.current = [];
     setLogs(nextLog);
     setSaveError(false);
     const name = removed.exerciseName || removed.exerciseId || 'сет';
     setUndoMsg(`Сет отменён: ${name} · нед. ${removed.week}, день ${removed.day}, сет ${Number(removed.setIndex) + 1}`);
-    onLogChange?.();
+    onLogChange?.('undone');
   };
 
   const selectWeek = (w: StrengthSportWeek) => {
@@ -299,16 +328,23 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
       markedMiss: kind === 'miss',
     });
     const stored = loadSessionLog();
-    const next = appendSessionSetLog(stored.length ? stored : logs, entry);
+    let next = stored.length ? stored : logs;
+    // Несохранённые ранее сеты (pending) не теряем: досохраняем их вместе с новым.
+    for (const pending of pendingRef.current) next = appendSessionSetLog(next, pending);
+    next = appendSessionSetLog(next, entry);
     const ok = saveSessionLog(next);
-    setLogs(next);
-    applyRestForSet(ws, ex);
     if (!ok) {
+      // Storage отказал: не выдаём сет за сохранённый (UI/итоги/таймер отдыха
+      // не трогаем), но держим запись в памяти до следующего успешного сохранения.
+      pendingRef.current = appendSessionSetLog(pendingRef.current, entry);
       setSaveError(true);
       return;
     }
+    pendingRef.current = [];
+    setLogs(next);
+    applyRestForSet(ws, ex);
     setSaveError(false);
-    onLogChange?.();
+    onLogChange?.('recorded');
   };
 
   const latestLogForSet = (exId: string, setIdx: number): SSessionSetLog | undefined => {
@@ -354,7 +390,8 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
       {saveError && (
         <InfoBanner tone="warn">
           <span data-runner-save-error>
-            ⚠ Не сохранено локально (квота/приватный режим) — запись пропадёт после перезагрузки
+            ⚠ Не сохранено локально (квота/приватный режим) — сет в памяти: повторите «Сделано/Промах» или отмените до
+            закрытия тренировки, после закрытия запись не сохранится.
           </span>
         </InfoBanner>
       )}

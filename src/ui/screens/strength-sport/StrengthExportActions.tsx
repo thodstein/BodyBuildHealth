@@ -146,10 +146,12 @@ export const StrengthExportActions: React.FC<StrengthExportActionsProps> = ({
 
   return (
     <div data-ss="export-actions" style={{ display: 'flex', flexDirection: 'column', gap: compact ? 8 : 10 }}>
+      {/* Родитель (Constructor/PlanView) уже озвучивает msg через свой role=status;
+          здесь оставляем только скрытый текст без live-region, чтобы не дублировать
+          озвучку. Standalone-режим (без setMsg) озвучивает localMsg ниже. */}
       {msg ? (
         <span
-          role="status"
-          aria-live="polite"
+          aria-hidden="true"
           style={{
             position: 'absolute',
             width: 1,

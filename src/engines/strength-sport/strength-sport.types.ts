@@ -263,6 +263,17 @@ export interface StrengthSportInput {
    * к переноскам медли-дня. Раньше слайдеры жили только в UI и в план не доходили.
    */
   medleyPreview?: { distanceM?: number; timeCapS?: number } | null;
+  /**
+   * Волна 13: per-event значения слайдеров медли из конструктора (id стронг-ивента →
+   * distanceM/timeCapS). Применяются к workSets упражнения с этим id (приоритетнее
+   * medleyPreview для тех же полей); вход не мутируется.
+   */
+  medleyEvents?: Array<{ id: string; distanceM?: number; timeCapS?: number }> | null;
+  /**
+   * Волна 13: ключи workMax, реально введённые пользователем (в снапшоте плана — чтобы
+   * после reload импорта/библиотеки не считать засеянные демо-значения «заданными ПМ»).
+   */
+  userWorkMaxKeys?: string[];
 }
 
 export interface StrengthSportSet {

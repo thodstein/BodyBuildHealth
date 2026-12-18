@@ -151,8 +151,12 @@ describe('StrengthCalendarCard', () => {
     const { container } = render(<StrengthCalendarCard plan={plan} />);
     expect(container.querySelector('[data-ss="calendar-card"]')).toBeTruthy();
     expect(container.textContent).toContain(`${plan.weeksData.length} нед · ${total} сессий`);
+    // lazyBody: свёрнутая карточка не монтирует тело (недели/кнопка .ics) до раскрытия.
+    expect(container.querySelector('[data-calendar-week]')).toBeNull();
+    expect(container.querySelector('[data-ss="calendar-ics"]')).toBeNull();
 
     openCard(container);
+    expect(container.querySelector('[data-ss="calendar-ics"]')).toBeTruthy();
     expect(container.textContent).toContain('Неделя 1');
     expect(container.textContent).toContain('Неделя 2');
 
@@ -181,10 +185,12 @@ describe('StrengthCalendarCard', () => {
     fireEvent.click(btn);
     expect(onExportIcs).toHaveBeenCalledTimes(1);
     await waitFor(() => {
-      const status = container.querySelector('[data-calendar-ics-status]');
+      const status = container.querySelector('[data-calendar-ics-status]') as HTMLElement | null;
       expect(status).toBeTruthy();
       expect(status!.textContent).toContain('.ics');
       expect(status!.textContent).not.toContain('⚠');
+      expect(status!.getAttribute('role')).toBe('status');
+      expect(status!.getAttribute('aria-live')).toBe('polite');
     });
   });
 
@@ -228,6 +234,8 @@ describe('StrengthCalendarCard', () => {
     await waitFor(() => {
       const status = container.querySelector('[data-calendar-ics-status]') as HTMLElement;
       expect(status.textContent).toContain('⚠ .ics не сформирован');
+      expect(status.getAttribute('role')).toBe('status');
+      expect(status.getAttribute('aria-live')).toBe('polite');
     });
   });
 

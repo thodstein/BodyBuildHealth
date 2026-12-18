@@ -23,8 +23,12 @@ import { subscribePlannerApply, getPlannerApply } from '../TrainingScreen_parts/
 import { parseSmBridgePayload } from './sm-bridge-intake';
 import type { StrongmanContest } from '../../../engines/strength-sport/strength-sport-contest.types';
 import { ensureStrongmanApkStyles } from './strongman-apk-loader';
+import { normalizeTaperWeeks, SS_DEMO_WORKMAX_SEEDS, userWorkMaxKeysOf } from './strength-sport-wizard-nav';
 
 export type StrengthSportStep = 'params' | 'athlete' | 'outside' | 'split' | 'plan' | 'quality' | 'export';
+
+/** Пометки пользовательской правки полей медли (id строки → какие поля трогали). */
+export type MedleyFieldTouch = { distanceM?: boolean; timeCapS?: boolean };
 
 /**
  * Персист пользовательских входов визарда (ПМ/атлет/ограничения/старт).
@@ -37,6 +41,8 @@ const WIZARD_STATE_KEY = 'he_ss_wizard_state_v1';
 
 type WizardPersisted = {
   workMax?: Partial<StrengthSportWorkMax>;
+  /** Ключи ПМ, реально введённые/подтянутые пользователем (отличает демо-сиды от своих). */
+  userWorkMaxKeys?: string[];
   sex?: 'male' | 'female';
   bodyweight?: number;
   age?: number;
@@ -46,6 +52,7 @@ type WizardPersisted = {
   startDate?: string;
   sessionTime?: 'morning' | 'evening';
   volumeWavePct?: number;
+  taperWeeks?: number;
 };
 
 function readWizardPersisted(): WizardPersisted {
@@ -75,6 +82,30 @@ function persistedWorkMax(raw: unknown): Partial<StrengthSportWorkMax> | null {
     if (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1000) out[k] = v;
   }
   return Object.keys(out).length ? (out as Partial<StrengthSportWorkMax>) : null;
+}
+
+function persistedWorkMaxKeys(raw: unknown): string[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const v of raw) {
+    if (typeof v === 'string' && v && !seen.has(v)) {
+      seen.add(v);
+      out.push(v);
+      if (out.length >= 64) break;
+    }
+  }
+  return out;
+}
+
+/**
+ * Происхождение ПМ на boot: сохранённые user-keys, а для старого персиста без них —
+ * ключи, значения которых отличаются от засеянных демо-дефолтов (или не-сид ключи с >0).
+ * Автоперсист засеянных дефолтов без user-keys так и остаётся демо.
+ */
+function bootWorkMaxKeys(bootWorkMax: Partial<StrengthSportWorkMax> | null, persistedKeys: string[] | null): string[] {
+  if (persistedKeys) return persistedKeys;
+  return userWorkMaxKeysOf(bootWorkMax, null);
 }
 
 export function useStrengthSportWizard() {
@@ -108,19 +139,18 @@ export function useStrengthSportWizard() {
     const v = Number(boot.volumeWavePct);
     return Number.isFinite(v) ? Math.max(0, Math.min(20, v)) : 0;
   });
+  const bootWorkMax = useMemo(() => persistedWorkMax(boot.workMax), [boot]);
+  // Происхождение ПМ по ключам: автоперсист пишет в boot.workMax засеянные дефолты,
+  // поэтому «своим» считается только отмеченный ключ (ввод/профиль/снапшот плана).
+  const bootUserWorkMaxKeys = useMemo(
+    () => bootWorkMaxKeys(bootWorkMax, persistedWorkMaxKeys(boot.userWorkMaxKeys)),
+    [boot, bootWorkMax],
+  );
+  const [userWorkMaxKeys, setUserWorkMaxKeys] = useState<string[]>(() => bootUserWorkMaxKeys);
+  // legacy-флаг для совместимости: есть ли хоть один пользовательский ПМ.
+  const hasUserWorkMax = userWorkMaxKeys.length > 0;
   const [workMax, setWorkMax] = useState<StrengthSportInput['workMax']>(
-    () =>
-      ({
-        backSquat: 120,
-        deadlift: 160,
-        snatch: 70,
-        cleanJerk: 90,
-        overheadPress: 60,
-        yokeWalk: 200,
-        farmersWalk: 140,
-        atlasStone: 100,
-        ...(persistedWorkMax(boot.workMax) || {}),
-      }) as any,
+    () => ({ ...SS_DEMO_WORKMAX_SEEDS, ...(bootWorkMax || {}) }) as any,
   );
   const [equipment, setEquipment] = useState<string[]>(() => stringList(boot.equipment) || []);
   const [mobility, setMobility] = useState<string[]>(() => stringList(boot.mobility) || []);
@@ -237,7 +267,7 @@ export function useStrengthSportWizard() {
     { pct: 0.9, velocity: 1.55 },
   ]);
   const [lvpResult, setLvpResult] = useState<any>(null);
-  const [taperWeeks, setTaperWeeks] = useState<number>(1);
+  const [taperWeeks, setTaperWeeks] = useState<number>(() => normalizeTaperWeeks(boot.taperWeeks, 1));
   // Planner PRO P1–P7 (персист he_ss_pro_*; дефолты = старое поведение)
   const [weightClass, setWeightClass] = useState<string>(() => {
     try {
@@ -323,6 +353,9 @@ export function useStrengthSportWizard() {
     { id: 'farmers_walk_heavy', label: 'Фермер', distanceM: 40, timeCapS: 60 },
     { id: 'atlas_stone_load', label: 'Камень', distanceM: 0, timeCapS: 60 },
   ]);
+  // Какие поля строк медли пользователь реально трогал: дефолты не должны
+  // перетирать контест-дистанции/кап при сборке (движок применяет их поверх contest).
+  const [medleyTouched, setMedleyTouched] = useState<Record<string, MedleyFieldTouch>>({});
   const [weakPoints, setWeakPoints] = useState<string[]>([]);
   const [diagnosticLevel, setDiagnosticLevel] = useState<string>('');
   // Sway из хаба (bridge) — уходит в rationale плана.
@@ -383,8 +416,7 @@ export function useStrengthSportWizard() {
           const id = String(payload.data?.cycleId || '');
           const tpl = id ? getSSCycleById(id) : undefined;
           if (!tpl) {
-            setMsg(`⚠ Цикл ${id || '—'} не найден в библиотеке`);
-            setTimeout(() => setMsg(''), 2200);
+            flashMsg(`⚠ Цикл ${id || '—'} не найден в библиотеке`, 2200);
             return;
           }
           setCycleId(id);
@@ -392,8 +424,7 @@ export function useStrengthSportWizard() {
           setWeeks(tpl.meta.weeks);
           setDays(tpl.meta.sessionsPerWeek);
           setStep('split');
-          setMsg(`↩ Цикл из библиотеки: ${tpl.meta.title}`);
-          setTimeout(() => setMsg(''), 2600);
+          flashMsg(`↩ Цикл из библиотеки: ${tpl.meta.title}`, 2600);
         } catch {}
         return;
       }
@@ -428,23 +459,20 @@ export function useStrengthSportWizard() {
         try {
           setContestStrategy((prev) => (prev === 'aggressive' ? 'balanced' : prev));
         } catch {}
-        setMsg('🦴 Орто-гейт: йок/фермер — стратегия смягчена, трекинг/лента');
-        setTimeout(() => setMsg(''), 2600);
+        flashMsg('🦴 Орто-гейт: йок/фермер — стратегия смягчена, трекинг/лента', 2600);
       }
       if (p.orthoTeen) {
         try {
           setContestStrategy('conservative');
         } catch {}
-        setMsg('🧒 Teen 14–15: консервативный режим (без максимумов, RIR≥2)');
-        setTimeout(() => setMsg(''), 2600);
+        flashMsg('🧒 Teen 14–15: консервативный режим (без максимумов, RIR≥2)', 2600);
       }
       // П1/П2: Beighton closedChainOnly — тоже консервативный режим (щадящий, без максимумов).
       if (p.orthoClosedChain) {
         try {
           setContestStrategy('conservative');
         } catch {}
-        setMsg('🦴 Beighton+: консервативный режим (закрытая цепь, без end-range)');
-        setTimeout(() => setMsg(''), 2600);
+        flashMsg('🦴 Beighton+: консервативный режим (закрытая цепь, без end-range)', 2600);
       }
       if (p.orthoSummary || p.orthoYokeGate || p.orthoTeen || p.orthoClosedChain) {
         try {
@@ -476,8 +504,7 @@ export function useStrengthSportWizard() {
           const tm: unknown = raw ? JSON.parse(raw) : [];
           if (Array.isArray(tm) && tm.length) {
             setMobility((prev: string[]) => (prev || []).filter((x) => !tm.includes(x)));
-            setMsg('🦴 Орто-гарды сняты');
-            setTimeout(() => setMsg(''), 2600);
+            flashMsg('🦴 Орто-гарды сняты', 2600);
           }
           localStorage.removeItem('he_ss_ortho_mobility');
           setOrthoNote(null);
@@ -553,6 +580,23 @@ export function useStrengthSportWizard() {
   const [diaryLoad, setDiaryLoad] = useState<number | null>(null);
   const [expandedWeek, setExpandedWeek] = useState<number | null>(0);
   const [msg, setMsg] = useState('');
+  // Один активный таймер тоста (как doMsg в PlanView): новый msg сбрасывает старый,
+  // при unmount таймер чистится — иначе колбэк дёргал setMsg после teardown.
+  const msgTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  React.useEffect(
+    () => () => {
+      if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
+      msgTimerRef.current = null;
+    },
+    [],
+  );
+  const flashMsg = (m: string, ms = 2600) => {
+    setMsg(m);
+    if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
+    msgTimerRef.current = setTimeout(() => {
+      setMsg('');
+    }, ms);
+  };
   // Сборка тяжёлая (до 16 нед) — флаг busy + yield, чтобы UI не фризил без отклика.
   const [building, setBuilding] = useState(false);
   const [buildStage, setBuildStage] = useState('Собираем план…');
@@ -616,6 +660,7 @@ export function useStrengthSportWizard() {
     try {
       const persisted: WizardPersisted = {
         workMax,
+        userWorkMaxKeys,
         sex,
         bodyweight,
         age,
@@ -625,10 +670,24 @@ export function useStrengthSportWizard() {
         startDate,
         sessionTime,
         volumeWavePct,
+        taperWeeks,
       };
       localStorage.setItem(WIZARD_STATE_KEY, JSON.stringify(persisted));
     } catch {}
-  }, [workMax, sex, bodyweight, age, equipment, injuries, mobility, startDate, sessionTime, volumeWavePct]);
+  }, [
+    workMax,
+    userWorkMaxKeys,
+    sex,
+    bodyweight,
+    age,
+    equipment,
+    injuries,
+    mobility,
+    startDate,
+    sessionTime,
+    volumeWavePct,
+    taperWeeks,
+  ]);
   // Ранжирование интернет-циклов под текущие параметры (селектор ss-cycles)
   const rankedCycles = useMemo(() => {
     try {
@@ -722,6 +781,9 @@ export function useStrengthSportWizard() {
     setVolumeWavePct,
     workMax,
     setWorkMax,
+    hasUserWorkMax,
+    userWorkMaxKeys,
+    setUserWorkMaxKeys,
     equipment,
     setEquipment,
     mobility,
@@ -794,6 +856,8 @@ export function useStrengthSportWizard() {
     setConditioningDay,
     medleyPreview,
     setMedleyPreview,
+    medleyTouched,
+    setMedleyTouched,
     weakPoints,
     setWeakPoints,
     diagnosticLevel,

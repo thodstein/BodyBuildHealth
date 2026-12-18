@@ -1,10 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import {
-  injectSMWeakPoints,
-  injectSMWeakPointsPreferred,
-} from '../strength-sport-sm-injection.engine';
+import { injectSMWeakPoints, injectSMWeakPointsPreferred } from '../strength-sport-sm-injection.engine';
+import { buildSSCyclePlan } from '../strength-sport-ss-cycle-to-plan.engine';
+import { auditVolumeAndIntensity } from '../strength-sport-ta-volume-audit.engine';
+import { auditInol } from '../strength-sport-ta-inol.engine';
 
-const WM = { yokeWalk: 300, farmersWalk: 140, atlasStone: 120, logPress: 100, backSquat: 160, deadlift: 200, overheadPress: 70 };
+const WM = {
+  yokeWalk: 300,
+  farmersWalk: 140,
+  atlasStone: 120,
+  logPress: 100,
+  backSquat: 160,
+  deadlift: 200,
+  overheadPress: 70,
+};
 
 function fakePlan() {
   return {
@@ -170,5 +178,52 @@ describe('sm-injection-preferred (C3, паритет TA-C8)', () => {
     });
     const ex = r.plan.weeksData[0].sessions[0].exercises.find((e: any) => e.id === 'sandbag_carry');
     expect(ex!.sets).toBe(10);
+  });
+
+  it('Волна 13: ss-sm-531-4 + farmers_grip — чужие pct (tmFactor) не меняются, plate_pinch pct=60, аудит/INOL согласованы', () => {
+    const plan = buildSSCyclePlan('ss-sm-531-4', {
+      mode: 'strongman',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 4,
+      daysPerWeek: 4,
+      workMax: {
+        deadlift: 220,
+        backSquat: 180,
+        overheadPress: 80,
+        logPress: 90,
+        yokeWalk: 300,
+        farmersWalk: 120,
+        atlasStone: 120,
+      },
+      equipment: ['barbell', 'other'],
+      startDate: '2027-01-04',
+      bodyweight: 95,
+      sex: 'male',
+    } as any);
+    const beforePcts = plan.weeksData.map((wk: any) =>
+      wk.sessions.map((s: any) => s.exercises.map((e: any) => (e.workSets || []).map((ws: any) => ws.pct))),
+    );
+    const r = injectSMWeakPoints(plan, ['farmers_grip'] as any, {});
+    expect(r.injected).toBeGreaterThan(0);
+    // Существующие упражнения (faithful tmFactor=0.9) сохраняют свои pct.
+    for (let wi = 0; wi < plan.weeksData.length; wi++) {
+      for (let si = 0; si < plan.weeksData[wi].sessions.length; si++) {
+        const oldEx = plan.weeksData[wi].sessions[si].exercises;
+        const newEx = r.plan.weeksData[wi].sessions[si].exercises;
+        for (let ei = 0; ei < oldEx.length; ei++) {
+          expect(newEx[ei].id).toBe(oldEx[ei].id);
+          expect(newEx[ei].workSets.map((ws: any) => ws.pct)).toEqual(oldEx[ei].workSets.map((ws: any) => ws.pct));
+        }
+      }
+    }
+    const added = r.plan.weeksData[0].sessions
+      .flatMap((s: any) => s.exercises)
+      .find((e: any) => e.id === 'plate_pinch');
+    expect(added).toBeTruthy();
+    expect(added.workSets[0].pct).toBe(60); // SM_BIOMECH.farmers_grip.intensityPct 0.60 (не ~8%)
+    expect(added.workSets[0].pct).toBeGreaterThan(50);
+    expect(r.plan.volumeAudit).toEqual(auditVolumeAndIntensity(r.plan));
+    expect(r.plan.inolAudit).toEqual(auditInol({ weeksData: r.plan.weeksData }));
   });
 });

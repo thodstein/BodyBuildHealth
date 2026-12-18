@@ -94,6 +94,78 @@ describe('дневник попыток: экспорт/импорт', () => {
     // неудачный импорт не перезаписывает сохранённый дневник
     expect(loadAttemptLog()).toEqual(list);
   });
+
+  it('updateAttemptEntry: wins нормализуются (bool/0/1, длина 3), made пересчитывается, byAttempt точен', () => {
+    const list = pushAttemptEntry([], {
+      date: '2026-04-01',
+      snatchMade: 1,
+      cleanJerkMade: 1,
+      snatchWins: [1, 0, 0],
+      cleanJerkWins: [1, 0, 0],
+    });
+    const upd = updateAttemptEntry(list, 0, { snatchWins: [true, 1, 0] });
+    expect(upd[0].snatchWins).toEqual([1, 1, 0]);
+    expect(upd[0].snatchMade).toBe(2);
+    // wins не переданы → старые wins сохраняются; чужая попытка не тронута.
+    expect(upd[0].cleanJerkWins).toEqual([1, 0, 0]);
+    expect(upd[0].cleanJerkMade).toBe(1);
+
+    // made из patch не рассинхронизирует wins: made = число истинных.
+    const upd2 = updateAttemptEntry(upd, 0, { snatchWins: [1, 0], snatchMade: 3 });
+    expect(upd2[0].snatchWins).toEqual([1, 0, 0]);
+    expect(upd2[0].snatchMade).toBe(1);
+
+    const upd3 = updateAttemptEntry(upd2, 0, { cleanJerkWins: [0, 1, 1] });
+    expect(upd3[0].cleanJerkWins).toEqual([0, 1, 1]);
+    expect(upd3[0].cleanJerkMade).toBe(2);
+    expect(loadAttemptLog()).toEqual(upd3);
+
+    const st = attemptLogStats(upd3);
+    expect(st.byAttempt.snatch).toEqual([
+      { attempt: 1, attempts: 1, made: 1 },
+      { attempt: 2, attempts: 1, made: 0 },
+      { attempt: 3, attempts: 1, made: 0 },
+    ]);
+    expect(st.byAttempt.cleanJerk).toEqual([
+      { attempt: 1, attempts: 1, made: 0 },
+      { attempt: 2, attempts: 1, made: 1 },
+      { attempt: 3, attempts: 1, made: 1 },
+    ]);
+  });
+
+  it('export→import сохраняет wins и byAttempt; import нормализует bool wins и made', () => {
+    const list = pushAttemptEntry([], {
+      date: '2026-04-02',
+      snatchMade: 2,
+      cleanJerkMade: 1,
+      snatchWins: [1, 1, 0],
+      cleanJerkWins: [0, 1, 0],
+    });
+    const raw = exportAttemptLog(list);
+    localStorage.clear();
+    const back = importAttemptLog(raw);
+    expect(back).toEqual(list);
+    expect(attemptLogStats(back!).byAttempt.snatch[1]).toEqual({ attempt: 2, attempts: 1, made: 1 });
+
+    const imported = importAttemptLog(
+      JSON.stringify({
+        version: 1,
+        entries: [
+          {
+            date: '2026-04-03',
+            snatchMade: 0,
+            cleanJerkMade: 0,
+            snatchWins: [true, false, 1],
+            cleanJerkWins: [0, 1, 1],
+          },
+        ],
+      }),
+    )!;
+    expect(imported[0].snatchWins).toEqual([1, 0, 1]);
+    expect(imported[0].snatchMade).toBe(2);
+    expect(imported[0].cleanJerkWins).toEqual([0, 1, 1]);
+    expect(imported[0].cleanJerkMade).toBe(2);
+  });
 });
 
 describe('80% интервал вероятности лифта', () => {

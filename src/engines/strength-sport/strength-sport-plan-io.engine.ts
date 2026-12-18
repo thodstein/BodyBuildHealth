@@ -10,7 +10,9 @@
  */
 import type {
   StrengthSportExercise,
+  StrengthSportGoal,
   StrengthSportInput,
+  StrengthSportLevel,
   StrengthSportMode,
   StrengthSportPlan,
   StrengthSportSession,
@@ -27,6 +29,7 @@ import {
 } from './strength-sport-export';
 import { basePmFallbackKey, SS_EX_META } from './strength-sport-pool.engine';
 import { isBodyweightExerciseSS } from './strength-sport-load-model';
+import { legacyWorkSets } from './strength-sport-storage';
 
 export const PLAN_IO_FORMAT = 'bbh-ss-plan';
 export const PLAN_IO_VERSION = 1;
@@ -174,6 +177,8 @@ export function exportPlanJson(plan: StrengthSportPlan, opts?: PlanExportOpts): 
 export type PlanImportResult = { ok: true; plan: StrengthSportPlan; warnings: string[] } | { ok: false; error: string };
 
 const VALID_MODES: StrengthSportMode[] = ['weightlifting', 'strongman', 'hybrid'];
+const VALID_GOALS: StrengthSportGoal[] = ['strength', 'hypertrophy', 'peaking', 'technique', 'maintenance'];
+const VALID_LEVELS: StrengthSportLevel[] = ['beginner', 'intermediate', 'advanced', 'enhanced'];
 
 function parseFirstPositiveInt(raw: unknown, fallback: number): number {
   const m = String(raw ?? '').match(/\d+/);
@@ -182,26 +187,20 @@ function parseFirstPositiveInt(raw: unknown, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
-/** Legacy-план без workSets: собрать подходы из sets/weight/reps. */
-function legacyWorkSets(ex: any): StrengthSportSet[] {
-  const rawSets = Number(ex?.sets);
-  const count = Number.isFinite(rawSets) && rawSets >= 0 ? Math.floor(rawSets) : 1;
-  const reps = parseFirstPositiveInt(ex?.reps, 5);
-  const weightN = Number(ex?.weight);
-  const weight = Number.isFinite(weightN) ? weightN : 0;
-  const rirN = Number(ex?.rir);
-  const rir = Number.isFinite(rirN) ? rirN : 0;
-  const restN = Number(ex?.restSeconds);
-  const restSeconds = Number.isFinite(restN) ? restN : 0;
-  const tempo = typeof ex?.tempo === 'string' ? ex.tempo : '';
-  return Array.from({ length: count }, () => ({
-    reps,
-    rir,
-    weight,
-    pct: 0,
-    tempo,
-    restSeconds,
-  }));
+/** Числовое значение из числа/строки (в т.ч. с запятой); null — не число. */
+function coerceFiniteNumber(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v === 'string') {
+    const s = v.trim().replace(',', '.');
+    if (!s) return null;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+function generateImportedPlanId(): string {
+  return `ss_imp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 }
 
 function sumWeekSets(wk: any): number {
@@ -236,6 +235,22 @@ function sumWeekTonnage(wk: any): number {
  */
 function validateImportedPlanStructure(plan: any, added: Set<string>): string | null {
   if (!Array.isArray(plan.weeksData)) return 'weeksData отсутствует или не массив';
+  if (typeof plan.id !== 'string' || !plan.id.trim()) {
+    plan.id = generateImportedPlanId();
+    added.add('id');
+  }
+  if (typeof plan.goal !== 'string' || !VALID_GOALS.includes(plan.goal as StrengthSportGoal)) {
+    plan.goal = 'strength';
+    added.add('goal');
+  }
+  if (typeof plan.level !== 'string' || !VALID_LEVELS.includes(plan.level as StrengthSportLevel)) {
+    plan.level = 'intermediate';
+    added.add('level');
+  }
+  if (typeof plan.patternId !== 'string' || !plan.patternId.trim()) {
+    plan.patternId = 'imported-json';
+    added.add('patternId');
+  }
   const seenWeekNos = new Set<number>();
   for (let wi = 0; wi < plan.weeksData.length; wi++) {
     const wk = plan.weeksData[wi];
@@ -262,6 +277,22 @@ function validateImportedPlanStructure(plan: any, added: Set<string>): string | 
       const sess = wk.sessions[si];
       if (!sess || typeof sess !== 'object' || Array.isArray(sess)) {
         return `weeksData[${wi}].sessions[${si}] должен быть объектом`;
+      }
+      if (sess.day === undefined || sess.day === null || sess.day === '') {
+        sess.day = si + 1;
+        added.add('sessions[].day');
+      } else {
+        const dayN = coerceFiniteNumber(sess.day);
+        if (dayN === null) return `weeksData[${wi}].sessions[${si}].day должен быть конечным числом`;
+        sess.day = dayN;
+      }
+      if (sess.week === undefined || sess.week === null || sess.week === '') {
+        sess.week = wk.week;
+        added.add('sessions[].week');
+      } else {
+        const sessWeekN = coerceFiniteNumber(sess.week);
+        if (sessWeekN === null) return `weeksData[${wi}].sessions[${si}].week должен быть конечным числом`;
+        sess.week = sessWeekN;
       }
       if (sess.exercises === undefined || sess.exercises === null) {
         sess.exercises = [];
@@ -296,7 +327,19 @@ function validateImportedPlanStructure(plan: any, added: Set<string>): string | 
             }
             ws.reps = repsN;
             ws.weight = weightN;
+            for (const key of ['pct', 'rpe', 'rir', 'restSeconds'] as const) {
+              if (typeof ws[key] === 'string') {
+                const n = coerceFiniteNumber(ws[key]);
+                if (n !== null) ws[key] = n;
+              }
+            }
             ws.rir = Number.isFinite(Number(ws.rir)) ? Number(ws.rir) : 0;
+          }
+        }
+        for (const key of ['weight', 'reps', 'rir'] as const) {
+          if (typeof ex[key] === 'string') {
+            const n = coerceFiniteNumber(ex[key]);
+            if (n !== null) ex[key] = n;
           }
         }
         ex.sets = ex.workSets.length;
@@ -328,8 +371,9 @@ function migrateImportedPlan(plan: any, added: Set<string>): void {
     plan.validation = { ok: true, warnings: [], errors: [] };
     added.add('validation');
   }
-  if (typeof plan.weeks !== 'number' || !Number.isFinite(plan.weeks)) {
-    plan.weeks = Array.isArray(plan.weeksData) ? plan.weeksData.length : 0;
+  const weekCount = Array.isArray(plan.weeksData) ? plan.weeksData.length : 0;
+  if (typeof plan.weeks !== 'number' || !Number.isFinite(plan.weeks) || plan.weeks !== weekCount) {
+    plan.weeks = weekCount;
     added.add('weeks');
   }
   for (const wk of plan.weeksData) {
@@ -512,6 +556,16 @@ function parseNumOrDefault(raw: string | undefined, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+/** Необязательное положительное число из CSV-ячейки; пусто/мусор/≤0 → undefined. */
+function parseOptionalPositiveNum(raw: string | undefined): number | undefined {
+  const s = String(raw ?? '')
+    .trim()
+    .replace(',', '.');
+  if (!s) return undefined;
+  const n = Number(s);
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
+
 function parseRequiredPositiveInt(raw: string | undefined): number | null {
   const s = String(raw ?? '')
     .trim()
@@ -632,6 +686,8 @@ export function importPlanCsv(raw: string, opts?: { mode?: StrengthSportMode }):
     const rir = parseNumOrDefault(cell(row, 'RIR'), 0);
     const tempo = cell(row, 'Темп');
     const restSeconds = parseNumOrDefault(cell(row, 'Отдыхс'), 0);
+    const distanceM = parseOptionalPositiveNum(cell(row, 'Дист'));
+    const timeCapS = parseOptionalPositiveNum(cell(row, 'ВремяCap'));
     const comment = cell(row, 'Комментарий');
 
     const workSets: StrengthSportSet[] = Array.from({ length: sets }, () => ({
@@ -641,6 +697,8 @@ export function importPlanCsv(raw: string, opts?: { mode?: StrengthSportMode }):
       pct,
       tempo,
       restSeconds,
+      ...(distanceM !== undefined ? { distanceM } : {}),
+      ...(timeCapS !== undefined ? { timeCapS } : {}),
     }));
     const exercise: StrengthSportExercise = {
       id: slugExerciseName(name),
@@ -703,7 +761,7 @@ export function importPlanCsv(raw: string, opts?: { mode?: StrengthSportMode }):
     });
   const maxSessions = weeksData.reduce((a, w) => Math.max(a, w.sessions.length), 0);
   const plan: StrengthSportPlan = {
-    id: `imported_${Date.now().toString(36)}`,
+    id: `imported_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     mode,
     goal: 'strength',
     level: 'intermediate',

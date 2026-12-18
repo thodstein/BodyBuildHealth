@@ -10,7 +10,12 @@ import { diagnoseSMHold } from '../strength-sport-sm-hold.engine';
 import { buildSMAttemptsForContest } from '../strength-sport-sm-attempts-bridge.engine';
 import { buildSMIcs } from '../strength-sport-sm-ics.engine';
 import { buildSMAnnualOverlay } from '../strength-sport-sm-annual-bridge.engine';
-import { calibrateSMLVP, smLvpPointsFromRamp, smLvpLiftFor, validateSMLVP } from '../strength-sport-sm-lvp-calibration.engine';
+import {
+  calibrateSMLVP,
+  smLvpPointsFromRamp,
+  smLvpLiftFor,
+  validateSMLVP,
+} from '../strength-sport-sm-lvp-calibration.engine';
 import { appendSMProgress, smProgressTrend } from '../strength-sport-sm-progress.engine';
 import { buildSMGripProfile, smGripFailsCalibrated } from '../strength-sport-sm-grip-calibration.engine';
 import { heazlewoodCheck, axialMomentCheck, mixedGripCheck } from '../strength-sport-sm-safety.engine';
@@ -69,8 +74,22 @@ describe('SM PRO v3: plan-audit + simulator + spec', () => {
   const plan = {
     workMax: { yokeWalk: 300, atlasStone: 140, logPress: 100 },
     weeksData: [
-      { deload: false, sessions: [{ sessionTag: 'event_day', exercises: [{ id: 'yoke_walk', name: 'Йок', sets: 4 }, { id: 'log_press', name: 'Лог', sets: 3 }] }] },
-      { deload: false, sessions: [{ sessionTag: 'event_day', exercises: [{ id: 'atlas_stone_load', name: 'Камень', sets: 3 }] }] },
+      {
+        deload: false,
+        sessions: [
+          {
+            sessionTag: 'event_day',
+            exercises: [
+              { id: 'yoke_walk', name: 'Йок', sets: 4 },
+              { id: 'log_press', name: 'Лог', sets: 3 },
+            ],
+          },
+        ],
+      },
+      {
+        deload: false,
+        sessions: [{ sessionTag: 'event_day', exercises: [{ id: 'atlas_stone_load', name: 'Камень', sets: 3 }] }],
+      },
     ],
   } as never;
   it('аудит покрытие + худшая', () => {
@@ -120,13 +139,20 @@ describe('SM PRO v3: anthro/asymmetry/hold', () => {
   it('hold-профили', () => {
     expect(diagnoseSMHold({ bodyweightKg: 105, farmersHoldSec: 30, farmersHoldKg: 105 })!.profile).toBe('grip_deficit');
     expect(diagnoseSMHold({ bodyweightKg: 105, logHoldSec: 5 })!.profile).toBe('overhead_deficit');
-    expect(diagnoseSMHold({ bodyweightKg: 105, logHoldSec: 12, farmersHoldSec: 65, axleDohKg: 180, deadliftKg: 220 })!.profile).toBe('balanced');
+    expect(
+      diagnoseSMHold({ bodyweightKg: 105, logHoldSec: 12, farmersHoldSec: 65, axleDohKg: 180, deadliftKg: 220 })!
+        .profile,
+    ).toBe('balanced');
   });
 });
 
 describe('SM PRO v3: attempts/ics/annual/contest-sim', () => {
   it('попытки на контест', () => {
-    const r = buildSMAttemptsForContest('uss_105', { yokeKg: 300, farmersKg: 120, stoneKg: 140, logKg: 110 }, 'balanced');
+    const r = buildSMAttemptsForContest(
+      'uss_105',
+      { yokeKg: 300, farmersKg: 120, stoneKg: 140, logKg: 110 },
+      'balanced',
+    );
     expect(r).not.toBeNull();
     expect(r!.plans.length).toBeGreaterThan(0);
     expect(r!.rationale.join(' ')).toContain('yoke_walk');
@@ -134,12 +160,20 @@ describe('SM PRO v3: attempts/ics/annual/contest-sim', () => {
   it('ics + annual overlay', () => {
     const spec = buildSMSpecBlock({ weakPoints: ['yoke_walk'] as never, weeks: 4 });
     expect(buildSMIcs(spec)!.includes('BEGIN:VCALENDAR')).toBe(true);
+    const smIcs = buildSMIcs(spec, { now: new Date('2026-12-18T01:02:03.000Z') })!;
+    expect(smIcs).toContain('DTSTAMP:20261218T010203Z');
     const ov = buildSMAnnualOverlay(spec, { startWeek: 5 });
     expect(ov![0].week).toBe(5);
     expect(ov![0].focus).toContain('yoke_walk');
   });
   it('contest sim детерминирован', () => {
-    const c = { name: 't', events: [{ id: 'yoke_walk', format: 'medley_distance', weight: 300 }, { id: 'log_press', format: 'max', weight: 100 }] } as never;
+    const c = {
+      name: 't',
+      events: [
+        { id: 'yoke_walk', format: 'medley_distance', weight: 300 },
+        { id: 'log_press', format: 'max', weight: 100 },
+      ],
+    } as never;
     const s = simulateContest(c, { yokeWalk: 320, logPress: 110 } as never, 'balanced');
     expect(s!.totalPoints).toBeGreaterThan(0);
     expect(s!.predictedPlace).toBeGreaterThanOrEqual(1);
@@ -189,8 +223,20 @@ describe('SM PRO v3: lvp/grip-calib/safety/dip/diary/physics', () => {
     expect(['ok', 'warn', 'high']).toContain(m!.risk);
   });
   it('прогресс тренд', () => {
-    const h = appendSMProgress([], { date: '2026-01-01', bodyweightKg: 105, yoke20mS: 14, logKg: 100, stoneLadderKg: 130 });
-    const h2 = appendSMProgress(h, { date: '2026-02-01', bodyweightKg: 105, yoke20mS: 12, logKg: 110, stoneLadderKg: 140 });
+    const h = appendSMProgress([], {
+      date: '2026-01-01',
+      bodyweightKg: 105,
+      yoke20mS: 14,
+      logKg: 100,
+      stoneLadderKg: 130,
+    });
+    const h2 = appendSMProgress(h, {
+      date: '2026-02-01',
+      bodyweightKg: 105,
+      yoke20mS: 12,
+      logKg: 110,
+      stoneLadderKg: 140,
+    });
     const t = smProgressTrend(h2);
     expect(t!.yokeDeltaS).toBeCloseTo(-2, 0);
     expect(t!.logDeltaKg).toBe(10);

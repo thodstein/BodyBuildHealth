@@ -63,7 +63,11 @@ function isoDayMs(v: unknown): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
   const [y, m, d] = s.split('-').map(Number);
   const t = Date.UTC(y, m - 1, d);
-  return Number.isFinite(t) ? t : null;
+  if (!Number.isFinite(t)) return null;
+  // Date.UTC молча нормализует 2026-13-99 / 2026-02-30 — сверяем обратной записью.
+  const dt = new Date(t);
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() + 1 !== m || dt.getUTCDate() !== d) return null;
+  return t;
 }
 function isoFromMs(ms: number): string {
   // UTC-арифметика над днём (ms приходят из Date.UTC), но без
@@ -206,8 +210,22 @@ export function buildAnnualWithTaper(
   // Дата должна быть в хвосте последнего блока. Иначе тейпер «на неделю 20» при
   // старте на неделе 9 — ложь: не помечаем блок и не режем его хвост.
   const compMs = isoDayMs(opts.competitionDate);
+  if (compMs == null) {
+    const msg = `Соревнование «${opts.competitionDate}» — некорректная дата (нужен формат ГГГГ-ММ-ДД): тейпер не применён, проверьте дату`;
+    base.warnings = [...(base.warnings || []), msg];
+    last.plan = {
+      ...last.plan,
+      rationale: [...(last.plan.rationale || []), `⚠ ${msg}`],
+      validation: {
+        ok: last.plan.validation?.ok ?? true,
+        warnings: [...(last.plan.validation?.warnings || []), msg],
+        errors: last.plan.validation?.errors || [],
+      },
+    };
+    return base;
+  }
   const startMs = annualStartMs(base.blocks);
-  if (compMs != null && startMs != null) {
+  if (startMs != null) {
     const lastStartMs = startMs + (last.startWeek - 1) * 7 * DAY_MS;
     const endMs = lastStartMs + last.weeks * 7 * DAY_MS;
     const inTail = compMs >= endMs - taperW * 7 * DAY_MS && compMs <= endMs + 7 * DAY_MS;
@@ -282,6 +300,7 @@ export function buildAnnualWithTaper(
   last.competitionDate = opts.competitionDate;
   last.plan = { ...last.plan, weeksData: cloned };
   last.weeks = cloned.length;
+  base.totalWeeks = base.blocks.reduce((sum, b) => sum + (Number(b.weeks) || 0), 0);
   if (skippedMock.length) {
     const msg = `Тейпер: mock-недели ${skippedMock.join(', ')} не срезаны (заявки важнее объёма)`;
     base.warnings = [...(base.warnings || []), msg];
@@ -329,11 +348,17 @@ export function validateAnnualSSPhases(annual: AnnualSS): string[] {
     if (b.competitionDate) {
       const expected = Math.max(1, Math.min(2, b.taperWeeks ?? 1));
       const taperWeeks = (b.plan?.weeksData || []).filter((w) => (w as any).taper).length;
-      if (taperWeeks === 0)
+      if (taperWeeks === 0) {
+        const table = b.mode === 'weightlifting' ? WL_TAPER : WINWOOD_TAPER;
+        const w1 = table[1];
+        const w2 = table[2];
+        const label = b.mode === 'weightlifting' ? 'WL_TAPER' : 'Winwood';
+        const volPct = `${Math.round(w1.volumeMult * 100)}/${Math.round(w2.volumeMult * 100)}`;
+        const intPct = `${Math.round(w1.intensityPctMult * 100)}/${Math.round(w2.intensityPctMult * 100)}`;
         warns.push(
-          `Блок ${b.id}: нет taper перед стартом ${b.competitionDate} — добавьте ${expected}нед taper (объём ×0.45/0.65)`,
+          `Блок ${b.id}: нет taper перед стартом ${b.competitionDate} — добавьте ${expected}нед taper (${label}: объём ${volPct}% (×${w1.volumeMult}/${w2.volumeMult}), интенсивность ${intPct}% (×${w1.intensityPctMult}/${w2.intensityPctMult}))`,
         );
-      else if (taperWeeks !== expected)
+      } else if (taperWeeks !== expected)
         warns.push(`Блок ${b.id}: taper ${taperWeeks}нед ≠ ожидаемо ${expected}нед перед ${b.competitionDate}`);
     }
   }
@@ -346,8 +371,11 @@ export function weeksUntilCompetition(annual: AnnualSS, competitionDate: string,
     const s = startDate || fallback || annual.createdAt;
     const start = new Date(s);
     const comp = new Date(competitionDate);
-    const diff = Math.round((comp.getTime() - start.getTime()) / (1000 * 60 * 60 * 24 * 7));
-    return diff;
+    const startMs = start.getTime();
+    const compMs = comp.getTime();
+    if (!Number.isFinite(startMs) || !Number.isFinite(compMs)) return null;
+    const diff = Math.round((compMs - startMs) / (1000 * 60 * 60 * 24 * 7));
+    return Number.isFinite(diff) ? diff : null;
   } catch {
     return null;
   }
@@ -428,21 +456,45 @@ export interface MultiPeakOpts {
   transitionWeeks?: number;
 }
 export function buildAnnualMultiPeak(plans: StrengthSportPlan[], opts: MultiPeakOpts): AnnualSS {
-  const gpp = Math.max(2, Math.min(8, opts.gppWeeks ?? 4));
-  const trans = Math.max(1, Math.min(4, opts.transitionWeeks ?? 2));
+  const gpp = Math.max(2, Math.min(8, opts?.gppWeeks ?? 4));
+  const trans = Math.max(1, Math.min(4, opts?.transitionWeeks ?? 2));
+  const sourcePlans = Array.isArray(plans)
+    ? plans.filter((p): p is StrengthSportPlan => !!p && typeof p === 'object')
+    : [];
+  const comps = Array.isArray(opts?.competitions)
+    ? opts.competitions.filter((c): c is { date: string; taperWeeks?: number } => !!c && typeof c === 'object')
+    : [];
+  if (!sourcePlans.length || !comps.length) {
+    return {
+      id: `ann_ss_mp_${Date.now()}`,
+      totalWeeks: 0,
+      blocks: [],
+      createdAt: new Date().toISOString(),
+      warnings: ['Мультипик: нет планов или стартов — год не построен'],
+    };
+  }
   // строим базу последовательно, вставляя transition между пиками
-  const all: StrengthSportPlan[] = [...plans];
+  const all: StrengthSportPlan[] = [...sourcePlans];
   // если пиков > блоков — дублируем последний план для дополнительных пиков
-  while (all.length < opts.competitions.length) all.push(all[all.length - 1]);
+  while (all.length < comps.length) all.push(all[all.length - 1]);
   // P0-6/P1-3: GPP и переходы наследуют режим сезона (ТА → weightlifting), а не
   // жёстко strongman — иначе «Сезон 2 пика» в ТА подмешивал стронг-блоки.
-  const seasonMode = (plans.find((p) => p?.mode)?.mode ?? 'strongman') as StrengthSportPlan['mode'];
+  const seasonMode = (sourcePlans.find((p) => p?.mode)?.mode ?? 'strongman') as StrengthSportPlan['mode'];
   const blocks: AnnualSSBlock[] = [];
+  const usedBlockIds = new Set<string>();
+  const allocId = (baseId: string, i: number): string => {
+    let id = baseId || `peak_${i}_${Date.now()}`;
+    if (usedBlockIds.has(id)) id = `${id}__${i}`;
+    let k = i;
+    while (usedBlockIds.has(id)) id = `${baseId}__${i}_${++k}`;
+    usedBlockIds.add(id);
+    return id;
+  };
   let w = 1;
   // GPP блок
   if (gpp > 0) {
     blocks.push({
-      id: `gpp_${Date.now()}`,
+      id: allocId(`gpp_${Date.now()}`, 0),
       startWeek: w,
       weeks: gpp,
       mode: seasonMode,
@@ -451,12 +503,12 @@ export function buildAnnualMultiPeak(plans: StrengthSportPlan[], opts: MultiPeak
     });
     w += gpp;
   }
-  for (let i = 0; i < opts.competitions.length; i++) {
-    const comp = opts.competitions[i];
+  for (let i = 0; i < comps.length; i++) {
+    const comp = comps[i];
     const p = all[i];
     const taperW = Math.max(1, Math.min(2, comp.taperWeeks ?? 1));
     blocks.push({
-      id: p.id || `peak_${i}_${Date.now()}`,
+      id: allocId(p.id || `peak_${i}_${Date.now()}`, i),
       startWeek: w,
       weeks: p.weeks,
       mode: p.mode,
@@ -466,9 +518,9 @@ export function buildAnnualMultiPeak(plans: StrengthSportPlan[], opts: MultiPeak
       taperWeeks: taperW,
     });
     w += p.weeks;
-    if (i < opts.competitions.length - 1) {
+    if (i < comps.length - 1) {
       blocks.push({
-        id: `trans_${i}_${Date.now()}`,
+        id: allocId(`trans_${i}_${Date.now()}`, i),
         startWeek: w,
         weeks: trans,
         mode: p?.mode ?? seasonMode,

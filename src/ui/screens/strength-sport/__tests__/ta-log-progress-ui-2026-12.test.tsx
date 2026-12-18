@@ -7,8 +7,9 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { StrengthLogProgressCard } from '../StrengthLogProgressCard';
+import { StrengthSportPlanView } from '../StrengthSportPlanView';
 import {
   SESSION_LOG_KEY,
   type SSessionSetLog,
@@ -197,6 +198,67 @@ describe('StrengthLogProgressCard: рендер и данные', () => {
     expect(openBtn).toBeTruthy();
     fireEvent.click(openBtn);
     expect(onOpenRunner).toHaveBeenCalledTimes(1);
+  });
+
+  it('controlled logs: «Обновить» вызывает onRefresh и показывает свежие logs после обновления родителя', () => {
+    const onRefresh = vi.fn();
+    const plan = planFixture();
+    const { container, rerender } = render(
+      <StrengthLogProgressCard plan={plan} logs={[]} onRefresh={onRefresh} defaultOpen />,
+    );
+    expect(container.querySelector('[data-ss="log-progress-empty"]')).toBeTruthy();
+    const refresh = container.querySelector('[data-ss="log-progress-refresh"]') as HTMLButtonElement;
+    fireEvent.click(refresh);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    // Controlled-режим: карточка не читает localStorage сама — родитель отдаёт новые logs.
+    expect(container.querySelector('[data-ss="log-progress-empty"]')).toBeTruthy();
+    rerender(<StrengthLogProgressCard plan={plan} logs={[logRow()]} onRefresh={onRefresh} defaultOpen />);
+    expect(container.querySelector('[data-ss="log-progress-empty"]')).toBeNull();
+    expect(container.querySelector('[data-ss="log-progress-total"]')).toBeTruthy();
+  });
+
+  it('PlanView: «Обновить» в карточке перечитывает журнал по logTick (controlled sessionLogs)', () => {
+    const plan = planFixture();
+    const { container } = render(
+      <StrengthSportPlanView
+        plan={plan}
+        mode="weightlifting"
+        modeColor="#00e68a"
+        days={1}
+        bodyweight={80}
+        sex="male"
+        outside={null}
+        outsideMetrics={null}
+        expandedWeek={0}
+        onToggleWeek={vi.fn()}
+        onUpdateEx={vi.fn()}
+        onUpdateSet={vi.fn()}
+        onMoveEx={vi.fn()}
+        onMedleyChange={vi.fn()}
+        annual={null}
+        onAnnualChange={vi.fn()}
+        annualCycleSel={null}
+        onAnnualCycleSel={vi.fn()}
+        rankedCycles={[]}
+        msg=""
+        setMsg={vi.fn()}
+        seasonGppWeeks={4}
+        setSeasonGppWeeks={vi.fn()}
+        seasonTransWeeks={2}
+        setSeasonTransWeeks={vi.fn()}
+        onExportProgram={vi.fn()}
+        onBuildSeason={vi.fn()}
+        onBuildAnnualFromCycles={vi.fn()}
+      />,
+    );
+    const host = container.querySelector('[data-ss="log-progress"]') as HTMLElement;
+    expect(host).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Прогресс по журналу/ }));
+    expect(container.querySelector('[data-ss="log-progress-empty"]')).toBeTruthy();
+    localStorage.setItem(SESSION_LOG_KEY, JSON.stringify([logRow()]));
+    fireEvent.click(container.querySelector('[data-ss="log-progress-refresh"]') as HTMLElement);
+    expect(container.querySelector('[data-ss="log-progress-empty"]')).toBeNull();
+    expect(container.querySelector('[data-ss="log-progress-total"]')).toBeTruthy();
   });
 
   it('план vs факт и недели: блоки совпадают с buildLogProgress, progressbar с aria-valuenow', () => {

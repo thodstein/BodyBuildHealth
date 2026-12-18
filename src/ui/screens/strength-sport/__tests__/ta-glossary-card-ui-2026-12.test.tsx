@@ -155,6 +155,26 @@ describe('StrengthGlossaryCard: поиск', () => {
   });
 });
 
+describe('StrengthGlossaryCard: lazyBody', () => {
+  it('defaultOpen=false — тело не монтируется до раскрытия; defaultOpen=true — тело есть сразу', () => {
+    const closed = render(<StrengthGlossaryCard defaultOpen={false} />);
+    expect(closed.container.querySelector('[data-ss="glossary-search"]')).toBeNull();
+    expect(closed.container.querySelectorAll('[data-glossary-kind]').length).toBe(0);
+    expect(closed.container.textContent || '').toContain('терминов');
+    const head = closed.container.querySelector('button.ss-sec-head') as HTMLButtonElement;
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(head);
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+    expect(closed.container.querySelector('[data-ss="glossary-search"]')).toBeTruthy();
+    expect(closed.container.querySelectorAll('[data-glossary-kind]').length).toBeGreaterThan(0);
+    cleanup();
+
+    const opened = render(<StrengthGlossaryCard />);
+    expect(opened.container.querySelector('[data-ss="glossary-search"]')).toBeTruthy();
+    expect(opened.container.querySelectorAll('[data-glossary-kind]').length).toBeGreaterThan(0);
+  });
+});
+
 describe('StrengthGlossaryCard: APK-контракт', () => {
   it('только kit-инпут: без select/checkbox/confirm/window.open/download/clipboard', () => {
     expect(SOURCE).not.toMatch(/<select[\s>]/);

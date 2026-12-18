@@ -5,6 +5,17 @@ import { StrengthCueLibraryCard } from '../StrengthCueLibraryCard';
 import { CUE_LIBRARY } from '../../../../engines/strength-sport/strength-sport-cue-library.engine';
 
 describe('P1-8 UI: библиотека cue/дриллов', () => {
+  it('lazyBody: до раскрытия тело (поиск/записи) не монтируется', () => {
+    const { container } = render(<StrengthCueLibraryCard />);
+    expect(container.querySelector('[data-ss="cue-library"]')).toBeTruthy();
+    expect(container.querySelectorAll('[data-cue-id]').length).toBe(0);
+    expect(container.querySelector('input[type="search"]')).toBeNull();
+    const head = container.querySelector('button.ss-sec-head') as HTMLButtonElement;
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(head);
+    expect(container.querySelectorAll('[data-cue-id]').length).toBeGreaterThan(0);
+  });
+
   it('открывается, показывает записи с причиной/cue/дриллом/источником', () => {
     const { container } = render(<StrengthCueLibraryCard />);
     fireEvent.click(screen.getByRole('button', { name: /ошибка → причина → cue → дрилл/i }));

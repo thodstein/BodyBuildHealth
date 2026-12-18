@@ -22,7 +22,7 @@ import type { SSCycleMode, SSCycleTemplate } from '../../data/ss-cycles/ss-types
 import { buildAnnualFromSSCycles } from './strength-sport-ss-annual.engine';
 import type { AnnualSS } from './strength-sport-annual';
 import type { StrengthSportInput } from './strength-sport.types';
-import { shiftIsoDate, localIsoDate } from '../../core/local-date';
+import { shiftIsoDate, localIsoDate, isIsoDate } from '../../core/local-date';
 
 // ——— Фазы сезона ———
 export type SSSeasonPhase = 'gpp' | 'base' | 'build' | 'peak' | 'taper' | 'transition';
@@ -1108,7 +1108,7 @@ const icsEsc = (s: unknown): string =>
     .replace(/,/g, '\\,')
     .replace(/\r?\n/g, '\\n');
 const icsDate = (iso: string): string => String(iso).replace(/-/g, '');
-const isIsoDay = (s: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+const isIsoDay = (s: string): boolean => isIsoDate(s);
 
 /**
  * Сезонные блоки + соревнование как календарь .ics (all-day события).

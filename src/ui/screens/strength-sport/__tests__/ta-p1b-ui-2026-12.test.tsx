@@ -475,6 +475,17 @@ describe('PlanView P1-12/P1-8: карточки трендов и библиот
   });
 });
 
+/** Волна 13: свёрнутые секции TaAuditCards ленивые (lazyBody) — раскрываем перед проверкой тела. */
+function openAllSections(container: HTMLElement) {
+  for (let pass = 0; pass < 4; pass++) {
+    const collapsed = Array.from(container.querySelectorAll<HTMLButtonElement>('button.ss-sec-head')).filter(
+      (h) => h.getAttribute('aria-expanded') === 'false',
+    );
+    if (!collapsed.length) break;
+    for (const h of collapsed) fireEvent.click(h);
+  }
+}
+
 describe('TaAuditCards P0-5: уровни доказательности', () => {
   it('auto.evidence рендерит строки data-evidence-k, блок evidence-levels — теги порогов', () => {
     const base = wlPlan();
@@ -492,6 +503,7 @@ describe('TaAuditCards P0-5: уровни доказательности', () =>
       },
     } as unknown as StrengthSportPlan;
     const { container } = render(<TaAuditCards plan={plan} />);
+    openAllSections(container);
 
     const row = container.querySelector('[data-evidence-k="acwr"]') as HTMLElement | null;
     expect(row).toBeTruthy();
@@ -511,6 +523,7 @@ describe('TaAuditCards P0-5: уровни доказательности', () =>
       autoregulation: { level: 'ok', flags: [], advice: [], note: 'x', source: 's' },
     } as unknown as StrengthSportPlan;
     const { container } = render(<TaAuditCards plan={plan} />);
+    openAllSections(container);
     expect(container.querySelector('[data-evidence-k]')).toBeNull();
     expect(container.querySelector('[data-ss="evidence-levels"]')).not.toBeNull();
   });

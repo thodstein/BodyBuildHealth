@@ -139,7 +139,15 @@ describe('SM-инъекция: бюджет и пересчёт аудитов',
       level: 'intermediate',
       weeks: 8,
       daysPerWeek: 4,
-      workMax: { deadlift: 220, backSquat: 180, overheadPress: 80, logPress: 90, yokeWalk: 300, farmersWalk: 120, atlasStone: 120 },
+      workMax: {
+        deadlift: 220,
+        backSquat: 180,
+        overheadPress: 80,
+        logPress: 90,
+        yokeWalk: 300,
+        farmersWalk: 120,
+        atlasStone: 120,
+      },
       startDate: '2027-01-04',
       bodyweight: 95,
       sex: 'male',
@@ -191,5 +199,48 @@ describe('медли-слайдеры в цикловом пути', () => {
       expect(c.workSets[0].distanceM).toBe(25);
       expect(c.workSets[0].timeCapS).toBe(75);
     }
+  });
+
+  it('Волна 13: medleyEvents в цикловом пути — per-event значения для медли-дня', () => {
+    const input: StrengthSportInput = {
+      ...INPUT,
+      mode: 'strongman',
+      weeks: 4,
+      daysPerWeek: 4,
+      workMax: {
+        deadlift: 220,
+        backSquat: 180,
+        overheadPress: 80,
+        logPress: 90,
+        yokeWalk: 300,
+        farmersWalk: 120,
+        atlasStone: 120,
+      },
+      equipment: ['barbell', 'other'],
+      medleyPreview: { distanceM: 25, timeCapS: 75 },
+      medleyEvents: [
+        { id: 'yoke_walk', distanceM: 20, timeCapS: 60 },
+        { id: 'farmers_walk_heavy', distanceM: 50, timeCapS: 90 },
+        { id: 'atlas_stone_load', timeCapS: 120 },
+      ],
+    } as StrengthSportInput;
+    const plan = finalizeStrengthSportPlan(buildSSCyclePlan('ss-sm-531-4', input));
+    const eventDay = plan.weeksData[0].sessions.find((s) => s.sessionTag === 'event_day')!;
+    expect(eventDay).toBeTruthy();
+    const yoke = eventDay.exercises.find((e) => e.id === 'yoke_walk')!;
+    const farmers = eventDay.exercises.find((e) => e.id === 'farmers_walk_heavy')!;
+    const stone = eventDay.exercises.find((e) => e.id === 'atlas_stone_load')!;
+    expect(yoke && farmers && stone).toBeTruthy();
+    for (const ws of yoke.workSets) {
+      expect((ws as any).distanceM).toBe(20);
+      expect((ws as any).timeCapS).toBe(60);
+    }
+    expect(yoke.reps).toContain('20м');
+    for (const ws of farmers.workSets) {
+      expect((ws as any).distanceM).toBe(50);
+      expect((ws as any).timeCapS).toBe(90);
+    }
+    expect(farmers.reps).toContain('50м');
+    for (const ws of stone.workSets) expect((ws as any).timeCapS).toBe(120);
   });
 });

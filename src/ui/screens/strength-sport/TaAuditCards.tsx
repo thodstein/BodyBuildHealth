@@ -100,6 +100,8 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
   const [exportFallback, setExportFallback] = React.useState<string | null>(null);
   const [copyStatus, setCopyStatus] = React.useState<'ok' | 'failed' | null>(null);
   const [importError, setImportError] = React.useState<string | null>(null);
+  const [importOpen, setImportOpen] = React.useState(false);
+  const [importText, setImportText] = React.useState('');
   const [mockHint, setMockHint] = React.useState(false);
   /** Единая честная запись дневника: state меняется всегда, ошибка хранилища — видима. */
   const persistAttempts = (next: AttemptLogEntry[]) => {
@@ -164,30 +166,23 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
       setCopyStatus(ok ? 'ok' : 'failed');
     });
   };
-  const readImportLog = () => {
+  const toggleImportLog = () => {
+    setImportOpen((v) => !v);
     setImportError(null);
     setExportFallback(null);
-    const apply = (raw: string) => {
-      const parsed = importAttemptLog(raw);
-      if (!parsed) {
-        setImportError('не удалось импортировать: нужен JSON дневника (version 1)');
-        return;
-      }
-      persistAttempts(parsed);
-      setMockHint(false);
-    };
-    try {
-      const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
-      if (clipboard?.readText) {
-        clipboard
-          .readText()
-          .then(apply, () => setImportError('нет доступа к буферу обмена — импорт из JSON не выполнен'));
-        return;
-      }
-    } catch {
-      // ниже строка ошибки
+  };
+  const applyImportLog = () => {
+    setImportError(null);
+    setExportFallback(null);
+    const parsed = importAttemptLog(importText);
+    if (!parsed) {
+      setImportError('не удалось импортировать: нужен JSON дневника (version 1)');
+      return;
     }
-    setImportError('нет доступа к буферу обмена — импорт из JSON не выполнен');
+    persistAttempts(parsed);
+    setMockHint(false);
+    setImportText('');
+    setImportOpen(false);
   };
   const takeMockAttempts = () => {
     setSnatchWins([1, 1, 1]);
@@ -205,6 +200,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           title="Соотношения лифтов"
           subtitle="Мягкая проверка, ПМ не корректируются"
           collapsible
+          lazyBody
           defaultOpen={false}
           summary={`${ratios.length} вне коридора`}
         >
@@ -224,6 +220,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           title="Объём и интенсивность"
           subtitle="Повторы классики, сеты, %-зоны"
           collapsible
+          lazyBody
           defaultOpen={false}
           summary={`${volume.weeks.length} нед · high ${volume.highWeeks.join(',') || '—'} / low ${volume.lowWeeks.join(',') || '—'}`}
         >
@@ -266,6 +263,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           title="INOL: нагрузка классики"
           subtitle="Comp = рывок + толчок, STR отдельно"
           collapsible
+          lazyBody
           defaultOpen={false}
           summary={`Comp ${inol.weeks.reduce((a, w) => a + w.compInol, 0).toFixed(1)} · high ${
             inol.weeks
@@ -300,6 +298,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           title="Прогноз пика"
           subtitle={`Шумовая полоса ±${forecast.noisePct}%`}
           collapsible
+          lazyBody
           defaultOpen={false}
           summary={`тотал ${forecast.totalRange[0]}–${forecast.totalRange[1]} кг`}
         >
@@ -330,6 +329,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           title="Авторегуляция"
           subtitle={`Уровень: ${auto.level}`}
           collapsible
+          lazyBody
           defaultOpen={false}
           summary={auto.flags.join(' · ') || '—'}
         >
@@ -363,6 +363,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
         title="Уровни доказательности"
         subtitle="низкий/эвристика — не автоправка веса"
         collapsible
+        lazyBody
         defaultOpen={false}
         summary="пороги и практики: источник · дизайн · уровень"
       >
@@ -384,6 +385,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           title="Готовность новичка"
           subtitle="IWF L1: полные движения после power-элементов"
           collapsible
+          lazyBody
           defaultOpen={false}
           summary={readiness.stage === 'full' ? 'классика разблокирована' : 'power/hang-блок'}
         >
@@ -402,6 +404,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           title={`Masters ${masters.ageGroup}`}
           subtitle={`Частота ≤${masters.frequencyCap}/нед`}
           collapsible
+          lazyBody
           defaultOpen={false}
           summary="IWF 5-летние группы"
         >
@@ -419,6 +422,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           title="Женский скрининг"
           subtitle="Подсказки, не диагноз"
           collapsible
+          lazyBody
           defaultOpen={false}
           summary={female.flags.length ? `${female.flags.length} флаг(ов)` : 'без флагов'}
         >
@@ -440,6 +444,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
         title="Дневник попыток"
         subtitle="Личная статистика + группа → вероятность зачёта"
         collapsible
+        lazyBody
         defaultOpen={false}
         summary={
           attemptStats.meets
@@ -524,7 +529,13 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
             <button type="button" onClick={copyExportLog} style={actionBtnStyle}>
               экспорт
             </button>
-            <button type="button" onClick={readImportLog} style={actionBtnStyle}>
+            <button
+              type="button"
+              data-ss="attempts-import-toggle"
+              aria-expanded={importOpen}
+              onClick={toggleImportLog}
+              style={actionBtnStyle}
+            >
               импорт
             </button>
             {attemptLog.length > 0 && (
@@ -533,6 +544,49 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
               </button>
             )}
           </div>
+          {importOpen && (
+            <div data-ss="attempts-import-panel" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 10, color: TEXT_3 }}>
+                Вставьте JSON дневника попыток (экспорт, version 1)
+                <textarea
+                  data-ss="attempts-import-text"
+                  aria-label="JSON дневника попыток"
+                  value={importText}
+                  onChange={(e) => setImportText(e.target.value)}
+                  rows={3}
+                  placeholder='{"version":1,"entries":[]}'
+                  style={{
+                    width: '100%',
+                    minHeight: 44,
+                    boxSizing: 'border-box',
+                    fontSize: 11,
+                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+                    borderRadius: 8,
+                    padding: 8,
+                    background: 'rgba(58,58,60,0.72)',
+                    color: '#fff',
+                    border: '0.5px solid rgba(255,255,255,0.18)',
+                  }}
+                />
+              </label>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button type="button" data-ss="attempts-import-apply" onClick={applyImportLog} style={actionBtnStyle}>
+                  Импортировать JSON
+                </button>
+                <button
+                  type="button"
+                  data-ss="attempts-import-cancel"
+                  onClick={() => {
+                    setImportOpen(false);
+                    setImportError(null);
+                  }}
+                  style={actionBtnStyle}
+                >
+                  Отмена
+                </button>
+              </div>
+            </div>
+          )}
           {saveError && (
             <div
               data-attempts-save-error
@@ -544,7 +598,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
             </div>
           )}
           {mockHint && (
-            <div style={{ fontSize: 10, color: '#ff9f0a' }}>
+            <div data-attempts-mock-hint role="status" aria-live="polite" style={{ fontSize: 10, color: '#ff9f0a' }}>
               mock — план, а не результат; поправьте перед добавлением
             </div>
           )}
@@ -570,6 +624,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
               rows={3}
               style={{
                 width: '100%',
+                minHeight: 44,
                 fontSize: 10,
                 borderRadius: 8,
                 padding: 6,
@@ -579,7 +634,16 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
               }}
             />
           )}
-          {importError && <div style={{ fontSize: 10, color: '#ff9f0a' }}>{importError}</div>}
+          {importError && (
+            <div
+              data-attempts-import-error
+              role="status"
+              aria-live="polite"
+              style={{ fontSize: 10, color: '#ff9f0a', lineHeight: 1.45 }}
+            >
+              {importError}
+            </div>
+          )}
           {shownEntries.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <div style={{ fontSize: 10, color: TEXT_3 }}>Последние старты (нажмите счёт, чтобы поправить):</div>
@@ -631,6 +695,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           title="Mock-старт"
           subtitle="Симуляция 3+3, не реальный старт"
           collapsible
+          lazyBody
           defaultOpen={false}
           summary={`тотал ${mock.total} кг`}
         >
@@ -675,6 +740,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           title="Соревновательный день"
           subtitle="Разминка до opener, окно попытки"
           collapsible
+          lazyBody
           defaultOpen={false}
           summary={`рывок ${meet.snatch.opener} · толчок ${meet.cleanJerk.opener}`}
         >

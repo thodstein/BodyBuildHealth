@@ -384,10 +384,15 @@ async function run() {
       '[data-ss="export-coach"]',
       '[data-ss="plans-library"]',
       '[data-ss="season-hint-flow"]',
-      '[data-ss="library-item"]',
     ]) {
       await requireSelector(page, sel, sel === '[data-ss="multi-meet"]' ? 'visible' : 'attached');
     }
+    // Волна 13: библиотека планов — тяжёлая свёрнутая карточка с lazyBody; раскрываем перед списком.
+    const plansLibRoot = page.locator('[data-ss="plans-library"]').first();
+    if ((await plansLibRoot.locator('[data-ss="library-item"]').count()) === 0) {
+      await plansLibRoot.locator('.ss-sec-head').first().click();
+    }
+    await requireSelector(page, '[data-ss="library-item"]', 'attached');
     const libText = await page.locator('[data-ss="plans-library"]').first().textContent();
     if (!/Сохранённые планы/.test(libText || ''))
       throw new Error('Библиотека планов: нет заголовка «Сохранённые планы»');

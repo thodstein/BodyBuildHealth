@@ -193,21 +193,42 @@ export function removeAttemptEntry(list: AttemptLogEntry[], index: number): Atte
   return next;
 }
 
-/** Поправить старт по индексу (счётчики клэмпятся 0..3) и сохранить. */
+/**
+ * Поправить старт по индексу (счётчики клэмпятся 0..3) и сохранить.
+ * wins (длина 3, bool/0/1) нормализуются; при их наличии made = число истинных
+ * (для согласованности); без wins старые wins сохраняются.
+ */
 export function updateAttemptEntry(
   list: AttemptLogEntry[],
   index: number,
-  patch: Partial<Pick<AttemptLogEntry, 'date' | 'snatchMade' | 'cleanJerkMade' | 'simulated'>>,
+  patch: Partial<Pick<AttemptLogEntry, 'date' | 'snatchMade' | 'cleanJerkMade' | 'simulated'>> & {
+    snatchWins?: Array<number | boolean>;
+    cleanJerkWins?: Array<number | boolean>;
+  },
 ): AttemptLogEntry[] {
   const base = normalizeList(list);
   const i = Math.trunc(Number(index));
   if (i < 0 || i >= base.length) return base;
   const cur = base[i];
+  const patchSnatchWins = normalizeWins(patch.snatchWins);
+  const patchCjWins = normalizeWins(patch.cleanJerkWins);
+  const snatchWins = patchSnatchWins ?? normalizeWins(cur.snatchWins);
+  const cleanJerkWins = patchCjWins ?? normalizeWins(cur.cleanJerkWins);
   const nextEntry: AttemptLogEntry = {
     date: isIsoDate(patch.date) ? patch.date : cur.date,
-    snatchMade: patch.snatchMade !== undefined ? clampMade(patch.snatchMade) : cur.snatchMade,
-    cleanJerkMade: patch.cleanJerkMade !== undefined ? clampMade(patch.cleanJerkMade) : cur.cleanJerkMade,
+    snatchMade: snatchWins
+      ? snatchWins.reduce((a, b) => a + b, 0)
+      : patch.snatchMade !== undefined
+        ? clampMade(patch.snatchMade)
+        : cur.snatchMade,
+    cleanJerkMade: cleanJerkWins
+      ? cleanJerkWins.reduce((a, b) => a + b, 0)
+      : patch.cleanJerkMade !== undefined
+        ? clampMade(patch.cleanJerkMade)
+        : cur.cleanJerkMade,
   };
+  if (snatchWins) nextEntry.snatchWins = snatchWins;
+  if (cleanJerkWins) nextEntry.cleanJerkWins = cleanJerkWins;
   const simulated = patch.simulated !== undefined ? patch.simulated : cur.simulated;
   if (simulated === true) nextEntry.simulated = true;
   const next = base.slice();
@@ -230,14 +251,19 @@ export function importAttemptLog(raw: string): AttemptLogEntry[] | null {
     const cleaned: AttemptLogEntry[] = [];
     for (const x of parsed.entries) {
       if (!x || typeof x !== 'object' || !isIsoDate(x.date)) return null;
+      const snatchWins = normalizeWins(x.snatchWins);
+      const cleanJerkWins = normalizeWins(x.cleanJerkWins);
       const snatchMade = Number(x.snatchMade);
       const cleanJerkMade = Number(x.cleanJerkMade);
-      if (!Number.isFinite(snatchMade) || !Number.isFinite(cleanJerkMade)) return null;
+      if (!snatchWins && !Number.isFinite(snatchMade)) return null;
+      if (!cleanJerkWins && !Number.isFinite(cleanJerkMade)) return null;
       const entry: AttemptLogEntry = {
         date: x.date,
-        snatchMade: clampMade(snatchMade),
-        cleanJerkMade: clampMade(cleanJerkMade),
+        snatchMade: snatchWins ? snatchWins.reduce((a, b) => a + b, 0) : clampMade(snatchMade),
+        cleanJerkMade: cleanJerkWins ? cleanJerkWins.reduce((a, b) => a + b, 0) : clampMade(cleanJerkMade),
       };
+      if (snatchWins) entry.snatchWins = snatchWins;
+      if (cleanJerkWins) entry.cleanJerkWins = cleanJerkWins;
       if (x.simulated === true) entry.simulated = true;
       cleaned.push(entry);
     }

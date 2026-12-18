@@ -476,6 +476,7 @@ export const StrengthGlossaryCard: React.FC<StrengthGlossaryCardProps> = ({ defa
         title="Словарь терминов и FAQ"
         subtitle="ТА · стронг · методика · аналитика · честность данных"
         collapsible
+        lazyBody
         defaultOpen={defaultOpen}
         summary={`${STRENGTH_GLOSSARY_TERMS.length} терминов · ${STRENGTH_GLOSSARY_FAQ.length} вопросов FAQ`}
       >

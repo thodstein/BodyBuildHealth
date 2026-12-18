@@ -10,9 +10,7 @@ import { SM_WEAKPOINT_CORRECTION, type SMWeakPoint } from './strength-sport-sm-b
 import { SM_BIOMECH } from './strength-sport-sm-biomechanics.engine';
 import { libraryEntryForSM, protocolForSMPreferred, type SMCorrective } from './strength-sport-sm-corrective.engine';
 import { SM_FALLBACK_BY_WP } from './strength-sport-sm-correction-rank.engine';
-import { basePmFor, variantPmFactor } from './strength-sport-pool.engine';
-import { pmForWeek } from './strength-sport-progression';
-import { recomputeAllWeekTotals, refreshPctFromWeights } from './strength-sport-aggregates';
+import { recomputeAllWeekTotals } from './strength-sport-aggregates';
 import { auditInol } from './strength-sport-ta-inol.engine';
 import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
 import '../../core/exercise-catalog-ta-supplement';
@@ -27,13 +25,36 @@ const KNOWN_SM_CORR_IDS = new Set(Object.values(SM_FALLBACK_BY_WP));
  */
 export function basePmForSM(id: string, wm: any): number {
   const low = id.toLowerCase();
-  if (low.includes('log') || low.includes('axle') || low.includes('viking') || low.includes('circus')) return wm.logPress || wm.axlePress || wm.overheadPress || 60;
-  if (low.includes('yoke') || low.includes('farmers') || low.includes('frame') || low.includes('husafell') || low.includes('conan') || low.includes('shield') || low.includes('duck') || low.includes('zercher') || low.includes('carry')) return wm.farmersWalk || wm.yokeWalk || 140;
-  if (low.includes('stone') || low.includes('sandbag') || low.includes('keg') || low.includes('tire')) return wm.atlasStone || wm.sandbagLoad || 100;
-  if (low.includes('squat') || low.includes('overhead_squat') || low.includes('front_squat')) return wm.backSquat || 100;
-  if (low.includes('pull') || low.includes('deadlift') || low.includes('rdl') || low.includes('deficit')) return wm.deadlift || 120;
-  if (low.includes('press') || low.includes('ohp') || low.includes('bench') || low.includes('jerk')) return wm.overheadPress || 60;
-  if (low.includes('hammer') || low.includes('pinch') || low.includes('grip') || low.includes('plank') || low.includes('suitcase')) return 20;
+  if (low.includes('log') || low.includes('axle') || low.includes('viking') || low.includes('circus'))
+    return wm.logPress || wm.axlePress || wm.overheadPress || 60;
+  if (
+    low.includes('yoke') ||
+    low.includes('farmers') ||
+    low.includes('frame') ||
+    low.includes('husafell') ||
+    low.includes('conan') ||
+    low.includes('shield') ||
+    low.includes('duck') ||
+    low.includes('zercher') ||
+    low.includes('carry')
+  )
+    return wm.farmersWalk || wm.yokeWalk || 140;
+  if (low.includes('stone') || low.includes('sandbag') || low.includes('keg') || low.includes('tire'))
+    return wm.atlasStone || wm.sandbagLoad || 100;
+  if (low.includes('squat') || low.includes('overhead_squat') || low.includes('front_squat'))
+    return wm.backSquat || 100;
+  if (low.includes('pull') || low.includes('deadlift') || low.includes('rdl') || low.includes('deficit'))
+    return wm.deadlift || 120;
+  if (low.includes('press') || low.includes('ohp') || low.includes('bench') || low.includes('jerk'))
+    return wm.overheadPress || 60;
+  if (
+    low.includes('hammer') ||
+    low.includes('pinch') ||
+    low.includes('grip') ||
+    low.includes('plank') ||
+    low.includes('suitcase')
+  )
+    return 20;
   return wm.backSquat || 80;
 }
 
@@ -41,22 +62,37 @@ function sessionForSMInjection(week: any, weakPoint: SMWeakPoint): StrengthSport
   const low = String(weakPoint).toLowerCase();
   if (low.startsWith('log_')) {
     const tagOrder = ['overhead_day', 'event_day', 'strength_day'];
-    for (const tag of tagOrder) { const s = week.sessions.find((x: any) => x.sessionTag === tag); if (s) return s; }
+    for (const tag of tagOrder) {
+      const s = week.sessions.find((x: any) => x.sessionTag === tag);
+      if (s) return s;
+    }
   }
   if (low.startsWith('yoke_') || low.startsWith('farmers')) {
     const tagOrder = ['event_day', 'deadlift_day', 'squat_day', 'strength_day'];
-    for (const tag of tagOrder) { const s = week.sessions.find((x: any) => x.sessionTag === tag); if (s) return s; }
+    for (const tag of tagOrder) {
+      const s = week.sessions.find((x: any) => x.sessionTag === tag);
+      if (s) return s;
+    }
   }
   if (low.startsWith('stone_')) {
     const tagOrder = ['event_day', 'deadlift_day', 'strength_day'];
-    for (const tag of tagOrder) { const s = week.sessions.find((x: any) => x.sessionTag === tag); if (s) return s; }
+    for (const tag of tagOrder) {
+      const s = week.sessions.find((x: any) => x.sessionTag === tag);
+      if (s) return s;
+    }
   }
   if (low.includes('grip') || low.includes('core') || low.includes('conditioning')) {
     const tagOrder = ['event_day', 'strength_day', 'accessory_day'];
-    for (const tag of tagOrder) { const s = week.sessions.find((x: any) => x.sessionTag === tag); if (s) return s; }
+    for (const tag of tagOrder) {
+      const s = week.sessions.find((x: any) => x.sessionTag === tag);
+      if (s) return s;
+    }
   }
   const fallbackOrder = ['event_day', 'overhead_day', 'deadlift_day', 'squat_day', 'strength_day', 'technique_day'];
-  for (const tag of fallbackOrder) { const s = week.sessions.find((x: any) => x.sessionTag === tag); if (s) return s; }
+  for (const tag of fallbackOrder) {
+    const s = week.sessions.find((x: any) => x.sessionTag === tag);
+    if (s) return s;
+  }
   return week.sessions[0] ?? null;
 }
 
@@ -94,11 +130,17 @@ function computeBudgetSM(plan: StrengthSportPlan): number {
   return map[level] ?? 85;
 }
 
-export function injectSMWeakPoints(plan: StrengthSportPlan, weakPoints: SMWeakPoint[], opts: SMInjectionOpts = {}): SMInjectionResult {
+export function injectSMWeakPoints(
+  plan: StrengthSportPlan,
+  weakPoints: SMWeakPoint[],
+  opts: SMInjectionOpts = {},
+): SMInjectionResult {
   if (!weakPoints || weakPoints.length === 0) return { plan, injected: 0, skippedBudget: 0, skippedDup: 0, notes: [] };
   const copy: StrengthSportPlan = JSON.parse(JSON.stringify(plan));
   const budget = opts.budget ?? computeBudgetSM(plan as any);
-  let injected = 0, skippedBudget = 0, skippedDup = 0;
+  let injected = 0,
+    skippedBudget = 0,
+    skippedDup = 0;
   const notes: string[] = [];
   const uniq = [...new Set(weakPoints)].slice(0, 4) as SMWeakPoint[];
   for (const wp of uniq) {
@@ -118,7 +160,10 @@ export function injectSMWeakPoints(plan: StrengthSportPlan, weakPoints: SMWeakPo
       // if still cyrillic, fallback
       if (!corrId || /[А-Яа-я]/.test(corrId)) corrId = 'farmers_walk_heavy';
     }
-    if (!corrId) { notes.push(`⚠ ${wp} — нет коррекции`); continue; }
+    if (!corrId) {
+      notes.push(`⚠ ${wp} — нет коррекции`);
+      continue;
+    }
     // ⭐ из Коррекции (библиотечный id): честная вставка — реальное id + доза карточки
     // (паритет TA-C8: имя из библиотеки, чужой id → legacy fallback, не молчаливая подмена).
     const prefRaw: string | undefined = opts.preferredCorr?.[wp];
@@ -149,13 +194,17 @@ export function injectSMWeakPoints(plan: StrengthSportPlan, weakPoints: SMWeakPo
       if (typeof cardProto.sets === 'number' && Number.isFinite(cardProto.sets) && cardProto.sets > 0) {
         addSets = Math.max(1, Math.min(10, Math.round(cardProto.sets)));
       }
-      if (cardProto.reps != null && (typeof cardProto.reps === 'string' ? cardProto.reps.length > 0 : cardProto.reps > 0)) {
+      if (
+        cardProto.reps != null &&
+        (typeof cardProto.reps === 'string' ? cardProto.reps.length > 0 : cardProto.reps > 0)
+      ) {
         exReps = cardProto.reps;
       }
     }
-    const weekIdxs = Array.isArray(opts.weekIdxs) && opts.weekIdxs.length
-      ? opts.weekIdxs.filter((wi) => Number.isInteger(wi) && wi >= 0)
-      : [0];
+    const weekIdxs =
+      Array.isArray(opts.weekIdxs) && opts.weekIdxs.length
+        ? opts.weekIdxs.filter((wi) => Number.isInteger(wi) && wi >= 0)
+        : [0];
     const multiWeek = weekIdxs.length > 1;
     // L/R-добивка: +1 сет слабой стороне (хаб шлёт grip-фазы при хват-асимметрии ≥7%
     // + farmers_carry при чемодан-асимметрии ≥7% — односторонний suitcase-топ-ап).
@@ -164,68 +213,107 @@ export function injectSMWeakPoints(plan: StrengthSportPlan, weakPoints: SMWeakPo
     const uniMark = uni ? ` +1 слаб. ${uni === 'left' ? 'слева' : 'справа'}` : '';
     const weekAddSets = addSets + (uni ? 1 : 0);
     for (const wi of weekIdxs) {
-    // Волна: понедельные сеты перекрывают дозу карточки (fallback — доза карточки).
-    const waveRaw = opts.targetSetsByWeek?.[wi]?.[wp];
-    const waveSets = typeof waveRaw === 'number' && Number.isFinite(waveRaw) ? Math.max(1, Math.min(10, Math.round(waveRaw))) : null;
-    const useSets = (waveSets ?? weekAddSets) + (waveSets != null && uni ? 1 : 0);
-    const week = copy.weeksData[wi];
-    if (!week || week.deload) { notes.push(`⚠ ${wp} — делод, пропуск${multiWeek ? ` (нед ${wi + 1})` : ''}`); continue; }
-    const configuredDays = opts.dayMap?.[wp];
-    let targetSession: StrengthSportSession | null = null;
-    if (configuredDays && configuredDays.length) {
-      const dayIdx = configuredDays[0] - 1;
-      targetSession = week.sessions[dayIdx] ?? null;
-    }
-    if (!targetSession) targetSession = sessionForSMInjection(week, wp);
-    if (!targetSession) { notes.push(`⚠ ${wp} — нет сессии${multiWeek ? ` (нед ${wi + 1})` : ''}`); continue; }
-    if (targetSession.exercises.some(e => e.id === corrId || e.id.toLowerCase() === corrId.toLowerCase())) {
-      skippedDup++; notes.push(`⊘ ${wp} → ${corrId} уже есть в ${targetSession.sessionTag}${multiWeek ? ` (нед ${wi + 1})` : ''}`); continue;
-    }
-    const weeklySets = week.sessions.reduce((a: number, s: any) => a + s.exercises.reduce((aa: number, e: any) => aa + (e.sets || 0), 0), 0);
-    if (weeklySets + useSets > budget) {
-      skippedBudget++; notes.push(`⊘ ${wp} → ${corrId} превысит Budget ${budget} (сейчас ${weeklySets}+${useSets})${multiWeek ? ` (нед ${wi + 1})` : ''}`); continue;
-    }
-    const wm = opts.workMax ?? (copy as any).workMax ?? (copy as any).inputSnapshot?.workMax ?? {};
-    const basePm = basePmForSM(corrId, wm);
-    const weight = Math.round(basePm * intensityPct / 2.5) * 2.5;
-    const libTempo = libValid && libProto ? libValid.protocol.tempo : null;
-    const libRest = libValid && libProto ? libValid.protocol.restSeconds : null;
-    const libDist = libValid && libProto ? libValid.protocol.distanceM : null;
-    const rir = libProto && starMark ? libProto.rir : 2;
-    const tempo = libTempo ?? (corrId.includes('squat') ? '3-1-1-0' : corrId.includes('walk') || corrId.includes('carry') ? 'brace 2с — walk' : '2-0-1-0');
-    const rest = libRest ?? (corrId.includes('carry') || corrId.includes('walk') ? 180 : 120);
-    const distM = libDist ?? (corrId.includes('carry') ? 20 : undefined);
-    const finalReps: number | string = exReps ?? (corrId.includes('carry') || corrId.includes('walk') ? '20м' : '5');
-    const ex: StrengthSportExercise = {
-      id: corrId,
-      name: exName ?? bio?.corrections?.[0] ?? corrId,
-      group: corrId.includes('carry') || corrId.includes('walk') ? 'back' : corrId.includes('plank') ? 'core' : 'legs',
-      pattern: corrId.includes('carry') || corrId.includes('walk') ? 'carry' : corrId.includes('squat') ? 'squat' : 'hinge',
-      sets: useSets,
-      reps: finalReps,
-      rir,
-      tempo,
-      restSeconds: rest,
-      weight,
-      workSets: Array.from({ length: useSets }, () => ({ reps: typeof finalReps === 'number' ? finalReps : (corrId.includes('carry') ? 1 : 5), rir, weight, pct: Math.round(intensityPct * 100), tempo, restSeconds: rest, distanceM: distM } as any)),
-      warmupSets: [],
-    } as any;
-    targetSession.exercises.push(ex);
-    if (typeof week.totalSets === 'number') week.totalSets += useSets;
-    injected++;
-    notes.push(`✓ ${wp} → ${corrId}${starMark} в ${targetSession.sessionTag} ${useSets}×${finalReps} @${Math.round(intensityPct * 100)}%${uniMark}${multiWeek ? ` (нед ${wi + 1})` : ''}`);
+      // Волна: понедельные сеты перекрывают дозу карточки (fallback — доза карточки).
+      const waveRaw = opts.targetSetsByWeek?.[wi]?.[wp];
+      const waveSets =
+        typeof waveRaw === 'number' && Number.isFinite(waveRaw) ? Math.max(1, Math.min(10, Math.round(waveRaw))) : null;
+      const useSets = (waveSets ?? weekAddSets) + (waveSets != null && uni ? 1 : 0);
+      const week = copy.weeksData[wi];
+      if (!week || week.deload) {
+        notes.push(`⚠ ${wp} — делод, пропуск${multiWeek ? ` (нед ${wi + 1})` : ''}`);
+        continue;
+      }
+      const configuredDays = opts.dayMap?.[wp];
+      let targetSession: StrengthSportSession | null = null;
+      if (configuredDays && configuredDays.length) {
+        const dayIdx = configuredDays[0] - 1;
+        targetSession = week.sessions[dayIdx] ?? null;
+      }
+      if (!targetSession) targetSession = sessionForSMInjection(week, wp);
+      if (!targetSession) {
+        notes.push(`⚠ ${wp} — нет сессии${multiWeek ? ` (нед ${wi + 1})` : ''}`);
+        continue;
+      }
+      if (targetSession.exercises.some((e) => e.id === corrId || e.id.toLowerCase() === corrId.toLowerCase())) {
+        skippedDup++;
+        notes.push(`⊘ ${wp} → ${corrId} уже есть в ${targetSession.sessionTag}${multiWeek ? ` (нед ${wi + 1})` : ''}`);
+        continue;
+      }
+      const weeklySets = week.sessions.reduce(
+        (a: number, s: any) => a + s.exercises.reduce((aa: number, e: any) => aa + (e.sets || 0), 0),
+        0,
+      );
+      if (weeklySets + useSets > budget) {
+        skippedBudget++;
+        notes.push(
+          `⊘ ${wp} → ${corrId} превысит Budget ${budget} (сейчас ${weeklySets}+${useSets})${multiWeek ? ` (нед ${wi + 1})` : ''}`,
+        );
+        continue;
+      }
+      const wm = opts.workMax ?? (copy as any).workMax ?? (copy as any).inputSnapshot?.workMax ?? {};
+      const basePm = basePmForSM(corrId, wm);
+      const weight = Math.round((basePm * intensityPct) / 2.5) * 2.5;
+      const libTempo = libValid && libProto ? libValid.protocol.tempo : null;
+      const libRest = libValid && libProto ? libValid.protocol.restSeconds : null;
+      const libDist = libValid && libProto ? libValid.protocol.distanceM : null;
+      const rir = libProto && starMark ? libProto.rir : 2;
+      const tempo =
+        libTempo ??
+        (corrId.includes('squat')
+          ? '3-1-1-0'
+          : corrId.includes('walk') || corrId.includes('carry')
+            ? 'brace 2с — walk'
+            : '2-0-1-0');
+      const rest = libRest ?? (corrId.includes('carry') || corrId.includes('walk') ? 180 : 120);
+      const distM = libDist ?? (corrId.includes('carry') ? 20 : undefined);
+      const finalReps: number | string = exReps ?? (corrId.includes('carry') || corrId.includes('walk') ? '20м' : '5');
+      const ex: StrengthSportExercise = {
+        id: corrId,
+        name: exName ?? bio?.corrections?.[0] ?? corrId,
+        group:
+          corrId.includes('carry') || corrId.includes('walk') ? 'back' : corrId.includes('plank') ? 'core' : 'legs',
+        pattern:
+          corrId.includes('carry') || corrId.includes('walk') ? 'carry' : corrId.includes('squat') ? 'squat' : 'hinge',
+        sets: useSets,
+        reps: finalReps,
+        rir,
+        tempo,
+        restSeconds: rest,
+        weight,
+        workSets: Array.from(
+          { length: useSets },
+          () =>
+            ({
+              reps: typeof finalReps === 'number' ? finalReps : corrId.includes('carry') ? 1 : 5,
+              rir,
+              weight,
+              pct: Math.round(intensityPct * 100),
+              tempo,
+              restSeconds: rest,
+              distanceM: distM,
+            }) as any,
+        ),
+        warmupSets: [],
+      } as any;
+      targetSession.exercises.push(ex);
+      if (typeof week.totalSets === 'number') week.totalSets += useSets;
+      injected++;
+      notes.push(
+        `✓ ${wp} → ${corrId}${starMark} в ${targetSession.sessionTag} ${useSets}×${finalReps} @${Math.round(intensityPct * 100)}%${uniMark}${multiWeek ? ` (нед ${wi + 1})` : ''}`,
+      );
     }
   }
   if (injected > 0) {
-    copy.rationale = [...(copy.rationale || []), `Стронг-диагностика: инъецировано ${injected} коррекций (${uniq.join(', ')})`];
+    copy.rationale = [
+      ...(copy.rationale || []),
+      `Стронг-диагностика: инъецировано ${injected} коррекций (${uniq.join(', ')})`,
+    ];
     // Паритет с ТА: после вставки недельные суммы и PRO-аудиты обязаны следовать
     // за фактическим планом (иначе тоннаж/объём/INOL остаются от старой версии).
+    // pct вставленной коррекции = протокольный % от её базы (basePmForSM × pct/100 —
+    // тот же вес), чужие pct не пересчитываем: SM-id вне SS_EX_META (plate_pinch,
+    // side_plank) глобальный refresh превращал в ~8%, а faithful-циклы ломал ×0.9.
     recomputeAllWeekTotals(copy.weeksData);
-    const snap: any = copy.inputSnapshot || {};
-    refreshPctFromWeights(copy.weeksData, (ex, wk) => {
-      const base = basePmFor(ex.id, snap.workMax || copy.workMax || {}) * variantPmFactor(ex.id);
-      return pmForWeek(base, wk.week, snap, ex.id);
-    });
     for (const wk of copy.weeksData)
       for (const sess of wk.sessions)
         for (const ex of sess.exercises)

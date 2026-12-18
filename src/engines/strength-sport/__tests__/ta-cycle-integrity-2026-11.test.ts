@@ -15,6 +15,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildSSCyclePlan } from '../strength-sport-ss-cycle-to-plan.engine';
 import { buildMockMeet } from '../strength-sport-ta-mock.engine';
+import { WL_TAPER, WINWOOD_TAPER } from '../strength-sport-taper.engine';
 import type { StrengthSportPlan } from '../strength-sport.types';
 import { SS_TA_COMP_12 } from '../../../data/ss-cycles/ss-ta-comp-12';
 import { SS_TA_COMPLETE_12 } from '../../../data/ss-cycles/ss-ta-complete-12';
@@ -110,13 +111,16 @@ describe('тейпер: один слой', () => {
     expect(snatch.workSets[0].weight).toBe(50);
     expect(snatch.workSets[0].pct).toBe(63); // 50/80 = 62.5 → 63
     expect(week2.taper).toBe(true);
-    // Внешний тейпер без даты — единственный слой: 65×0.92=59.8→60.
+    // Внешний тейпер без даты — единственный слой и константа WL_TAPER (W-1 0.90):
+    // 65×0.90=58.5→57.5 (раньше было ошибочное ×0.92=60 для обоих режимов).
     const outerOnly = buildSSCyclePlan(
       synthTaperCycle(),
       inputFor({ weeks: 2, daysPerWeek: 1, goal: 'peaking', taperWeeks: 2 }),
       { cycleMode: 'faithful' },
     );
-    expect(outerOnly.weeksData[1].sessions[0].exercises[0].workSets[0].weight).toBe(60);
+    expect(outerOnly.weeksData[1].sessions[0].exercises[0].workSets[0].weight).toBe(57.5);
+    // pct = вес / база недели: 57.5/80=71.875→72.
+    expect(outerOnly.weeksData[1].sessions[0].exercises[0].workSets[0].pct).toBe(72);
   });
 
   it('шаблонный тейпер не дублируется дат-тейпером (taper-2: нед.2 как без даты)', () => {
@@ -177,6 +181,172 @@ describe('wk.taper отражает реальный тейпер', () => {
     expect(plan.weeksData[5].taper).toBe(false);
     expect(plan.weeksData[6].taper).toBe(true);
     expect(plan.weeksData[7].taper).toBe(true);
+  });
+
+  it('внешний тейпер без даты: множители WL_TAPER/WINWOOD_TAPER по неделям и текст rationale', () => {
+    const cases = [
+      { id: 'ss-ta-general-8', mode: 'weightlifting', label: 'WL_TAPER', table: WL_TAPER },
+      { id: 'ss-sm-moving-8', mode: 'strongman', label: 'Winwood', table: WINWOOD_TAPER },
+    ] as const;
+    for (const c of cases) {
+      const mk = (taperWeeks: number) =>
+        buildSSCyclePlan(c.id, inputFor({ mode: c.mode, weeks: 8, daysPerWeek: 4, goal: 'peaking', taperWeeks }), {
+          cycleMode: 'faithful',
+        });
+      const base = mk(0);
+      const tapered = mk(2);
+      for (const week of [7, 8]) {
+        const weekFromEnd = 8 - week + 1;
+        const tw = c.table[weekFromEnd <= 1 ? 1 : 2];
+        const baseEx = base.weeksData[week - 1].sessions.flatMap((s) => s.exercises);
+        const tapEx = tapered.weeksData[week - 1].sessions.flatMap((s) => s.exercises);
+        expect(tapEx.length, `${c.id} w${week}`).toBe(baseEx.length);
+        for (let i = 0; i < baseEx.length; i++) {
+          const b = baseEx[i];
+          const t = tapEx[i];
+          const minS = b.id === 'tire_flip' ? 1 : 2;
+          expect(t.sets, `${c.id} w${week} ${b.id} sets`).toBe(Math.max(minS, Math.round(b.sets * tw.volumeMult)));
+          if (b.workSets[0].weight > 0) {
+            expect(t.workSets[0].weight, `${c.id} w${week} ${b.id} weight`).toBe(
+              Math.round((b.workSets[0].weight * tw.intensityPctMult) / 2.5) * 2.5,
+            );
+          }
+          const expectedRir = tw.assistance === 'none' ? 3 : tw.assistance === 'reduced' ? 2 : null;
+          if (expectedRir != null) expect(t.workSets[0].rir, `${c.id} w${week} ${b.id} rir`).toBe(expectedRir);
+        }
+      }
+      const text = tapered.rationale.join(' ');
+      expect(text, c.id).toContain('Тапер плана');
+      expect(text, c.id).toContain(c.label);
+      expect(text, c.id).toContain(`×${c.table[2].volumeMult}`);
+      expect(text, c.id).toContain(`×${c.table[2].intensityPctMult}`);
+      expect(text, c.id).toContain(`×${c.table[1].volumeMult}`);
+      expect(text, c.id).toContain(`×${c.table[1].intensityPctMult}`);
+    }
+  });
+
+  it('Волна 13: делод+тейпер цикла использует WL/Winwood (не 0.45/0.9/RIR1)', () => {
+    const mkSm = (tw: number) =>
+      buildSSCyclePlan(
+        'ss-sm-press-6',
+        inputFor({ mode: 'strongman', weeks: 6, daysPerWeek: 4, goal: 'peaking', taperWeeks: tw }),
+        { cycleMode: 'faithful' },
+      );
+    const baseSm = mkSm(0);
+    const tapSm = mkSm(2);
+    expect(baseSm.weeksData[5].phase).toBe('deload');
+    const bSm = baseSm.weeksData[5].sessions.flatMap((s) => s.exercises);
+    const tSm = tapSm.weeksData[5].sessions.flatMap((s) => s.exercises);
+    expect(tSm.length).toBe(bSm.length);
+    for (let i = 0; i < bSm.length; i++) {
+      const b = bSm[i];
+      const t = tSm[i];
+      const minS = b.id === 'tire_flip' ? 1 : 2;
+      expect(t.sets, `sm w6 ${b.id} sets`).toBe(Math.max(minS, Math.round(b.sets * WINWOOD_TAPER[1].volumeMult)));
+      if (b.workSets[0].weight > 0) {
+        expect(t.workSets[0].weight, `sm w6 ${b.id} weight`).toBe(
+          Math.round((b.workSets[0].weight * WINWOOD_TAPER[1].intensityPctMult) / 2.5) * 2.5,
+        );
+      }
+      expect(t.rir, `sm w6 ${b.id} rir`).toBe(3);
+    }
+    const smText = tapSm.rationale.join(' ');
+    expect(smText).toMatch(/делод W-1: объём ×0\.45, вес ×0\.5/);
+    expect(smText).not.toMatch(/делод W-1: объём ×0\.45, вес ×0\.9/);
+    // W-2 (нед.5) — Winwood[2]
+    const bSm5 = baseSm.weeksData[4].sessions.flatMap((s) => s.exercises);
+    const tSm5 = tapSm.weeksData[4].sessions.flatMap((s) => s.exercises);
+    for (let i = 0; i < bSm5.length; i++) {
+      const b = bSm5[i];
+      const t = tSm5[i];
+      if (b.workSets[0].weight > 0)
+        expect(t.workSets[0].weight).toBe(
+          Math.round((b.workSets[0].weight * WINWOOD_TAPER[2].intensityPctMult) / 2.5) * 2.5,
+        );
+      expect(t.rir).toBe(2);
+    }
+
+    const mkWl = (tw: number) =>
+      buildSSCyclePlan(
+        'ss-ta-base-6',
+        inputFor({ mode: 'weightlifting', weeks: 6, daysPerWeek: 5, goal: 'peaking', taperWeeks: tw }),
+        { cycleMode: 'faithful' },
+      );
+    const baseWl = mkWl(0);
+    const tapWl = mkWl(2);
+    expect(baseWl.weeksData[5].phase).toBe('deload');
+    const bWl = baseWl.weeksData[5].sessions.flatMap((s) => s.exercises);
+    const tWl = tapWl.weeksData[5].sessions.flatMap((s) => s.exercises);
+    for (let i = 0; i < bWl.length; i++) {
+      const b = bWl[i];
+      const t = tWl[i];
+      if (b.workSets[0].weight > 0)
+        expect(t.workSets[0].weight, `wl w6 ${b.id} weight`).toBe(
+          Math.round((b.workSets[0].weight * WL_TAPER[1].intensityPctMult) / 2.5) * 2.5,
+        );
+      expect(t.rir, `wl w6 ${b.id} rir`).toBe(2);
+    }
+    const wlText = tapWl.rationale.join(' ');
+    expect(wlText).toMatch(/делод W-1: объём ×0\.6, вес ×0\.9/);
+  });
+
+  it('Волна 13: toro4 W-1 цикл 0.65/0.65, rationale содержит фактические множители', () => {
+    const base = buildSSCyclePlan(
+      'ss-sm-moving-8',
+      inputFor({ mode: 'strongman', weeks: 8, daysPerWeek: 4, goal: 'peaking', taperWeeks: 0 }),
+      { cycleMode: 'faithful' },
+    );
+    const tap = buildSSCyclePlan(
+      'ss-sm-moving-8',
+      inputFor({ mode: 'strongman', weeks: 8, daysPerWeek: 4, goal: 'peaking', taperWeeks: 2, blockModel: 'toro4' }),
+      { cycleMode: 'faithful' },
+    );
+    const b8 = base.weeksData[7].sessions.flatMap((s) => s.exercises);
+    const t8 = tap.weeksData[7].sessions.flatMap((s) => s.exercises);
+    for (let i = 0; i < b8.length; i++) {
+      const b = b8[i];
+      const t = t8[i];
+      const minS = b.id === 'tire_flip' ? 1 : 2;
+      expect(t.sets, `toro ${b.id} sets`).toBe(Math.max(minS, Math.round(b.sets * 0.65)));
+      if (b.workSets[0].weight > 0)
+        expect(t.workSets[0].weight, `toro ${b.id} weight`).toBe(Math.round((b.workSets[0].weight * 0.65) / 2.5) * 2.5);
+    }
+    const text = tap.rationale.join(' ');
+    expect(text).toMatch(/toro4/);
+    expect(text).toContain('объём ×0.65, вес ×0.65');
+    expect(text).not.toContain('объём ×0.45, вес ×0.5');
+  });
+
+  it('Волна 13: taperWeeks 3 в цикле = 2, без W-3 в rationale', () => {
+    const mk = (tw: number) =>
+      buildSSCyclePlan(
+        'ss-sm-press-6',
+        inputFor({ mode: 'strongman', weeks: 6, daysPerWeek: 4, goal: 'peaking', taperWeeks: tw }),
+        { cycleMode: 'faithful' },
+      );
+    const two = mk(2);
+    const three = mk(3);
+    expect(JSON.stringify(three.weeksData)).toBe(JSON.stringify(two.weeksData));
+    expect(three.rationale.join(' ')).not.toMatch(/W-3/);
+  });
+
+  it('Волна 13: дат-тейпер не применяется на deload-неделе цикла (как и в builder)', () => {
+    const baseInput = inputFor({
+      mode: 'strongman',
+      weeks: 4,
+      daysPerWeek: 4,
+      goal: 'strength',
+      taperWeeks: 0,
+      startDate: '2027-01-04',
+    });
+    const withoutDate = buildSSCyclePlan('ss-sm-531-4', baseInput, { cycleMode: 'faithful' });
+    const withDate = buildSSCyclePlan(
+      'ss-sm-531-4',
+      { ...baseInput, competitionDate: '2027-02-08' },
+      { cycleMode: 'faithful' },
+    );
+    expect(withDate.weeksData[3].phase).toBe('deload');
+    expect(JSON.stringify(withDate.weeksData)).toBe(JSON.stringify(withoutDate.weeksData));
   });
 
   it('дат-тейпер ставит taper (ближняя неделя к старту)', () => {

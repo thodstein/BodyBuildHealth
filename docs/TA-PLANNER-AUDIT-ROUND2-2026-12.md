@@ -385,6 +385,46 @@ Prettier по изменённым/новым файлам зоны и дока�
    `TA-CONTENT-PLAN-INTENSITY-2026-12.md`, `TA-PLANNER-*`. Фикс-раунд по ревью: «(было —)» при `prevBestKg = 0`,
    тесты гонки копирования и мульти-PR/дублей, валидация дублей недель при импорте, точность ссылок в доках.
 
+## 4h. Волна 13 — аудит багов/недоделок и про-харденинг планировщика (2026-12-18)
+
+1. **Аудит:** две read-only разведки (`explore`: движки и UI/монтаж) + независимый `reviewer` (раунд 1 и
+   точечный раунд 2), исправления — 4 воркстрима и раунды 2–3; полный перечень — `docs/TA-PLANNER-PRO-HARDENING-2026-12.md`.
+2. **P1-баги закрыты:** чек-ин честно сообщает отказ хранилища (`saveCheckins` → boolean); Plan Coach в
+   конструкторе обновляется после раннера (`refreshTick`/`onLogChange`); раннер не применяет несOC-сохранённый
+   сет (pending-очередь, undo, очистка при смене плана, тост «Сет отменён»); засеянные демо-ПМ помечаются как
+   демо по ключам (`userWorkMaxKeys`, `demoWorkMaxKeys`, сохранение в `inputSnapshot`) вместо «ПМ заданы
+   полностью (5/6)»/ложного `ok`; тейпер без даты приведён к `WL_TAPER`/`WINWOOD_TAPER`/toro4 (включая
+   deload+taper, `taperWeeks` 0..2, единый `resolveSessionDateTaper`, rationale по факту, дат-тейпер не на
+   deload); `updateAttemptEntry`/`importAttemptLog` сохраняют `snatchWins`/`cleanJerkWins`; дедуп библиотеки
+   только для полного builder-снимка + транзакционная запись/откат, миграция синтезирует `workSets`;
+   `replaceExerciseInPlan` через общий `resolveStrengthSportWeight` (паритет с builder, bodyweight → вес 0,
+   `recomputeWeekTotals`, очистка pct при kept-весе).
+3. **P2/P3-недоделки закрыты:** `pct` при инъекциях (без глобального refresh, чужие pct/faithful-цикл не
+   ломаются); volume-audit предпочитает `ws.pct`; Plan Coach Masters по фактическим сессиям; годовой план
+   (пустые plans/competitions guard, уникальные `block.id`, `totalWeeks`, warning невалидной даты, текст
+   валидатора = WL/Winwood); date-хелперы `null` вместо `NaN`; `medleyEvents` per-event + единый порядок
+   contest → preview → events, dirty-флаги слайдеров (дефолты не перетирают контест), пересчёт reps/комментария
+   медли по группе; CSV `Дист`/`ВремяCap`; JSON-валидация/миграция (id/goal/level/patternId/session.day/week/
+   числа/weeks) + печать taper по номеру недели; ICS (`DTSTAMP` UTC-Z, экранирование, `startDateOverride`,
+   TA `w.week-1`, сезон `isIsoDate`); напоминания (отмена при 0/ошибке); импорт/сезон синхронизируют мастер
+   (`applyPlanSnapshot` полностью сбрасывает опциональные поля, показывает warnings; save→sync и даты сезона);
+   «Обновить» Log Progress через `onRefresh`; «Из профиля» через `loadTrainingProfile`; тон `msg`
+   (`isSSWarnMsg`); `type="button"`/`aria-label`/44px/`lazyBody`; импорт дневника попыток через textarea
+   (без `navigator.clipboard.readText`, guard `SS_HOSTILE` ловит `navigator.clipboard`); подтверждение
+   удаления плана/Enter в rename; live-region календаря/дневника; единый live-region `msg`. E2E раскрывает
+   `plans-library` (`lazyBody`).
+4. **CI/доки:** CI-шаг + `ss-wave13-constructor-planview-fixes.test.tsx` (51 уникальный тест-файл); новый док
+   `docs/TA-PLANNER-PRO-HARDENING-2026-12.md` (включая честные остаточные ограничения); обновлены `TOP-GAP`,
+   `PARITY`.
+
+**Проверки (финальный снапшот волны 13):** `vitest run src/engines/strength-sport src/ui/screens/strength-sport` —
+**240 файлов / 2907 тестов passed**, exit 0; `npm run type-check` — в зоне strength-sport ошибок нет, общий прогон
+возвращает exit 2 из-за единственной чужой ошибки вне зоны (`src/engines/arm/arm-waf.engine.ts(385,68) TS2339` —
+незакоммиченные правки другой сессии); `npm run verify:apk-design` — OK; `node scripts/check-apk-workflow.mjs` — OK;
+`e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors; Prettier по 77 изменённым файлам зоны — clean;
+`git diff --check` — 0. Итог зоны: движковых модулей 167, engine-тестов 165, UI-файлов 33 (28 `.tsx` + 5 `.ts`),
+UI-тестов 75, тест-файлов 240; CI-шаг — 51. Волна 12 закоммичена — `263f0900e` (15 файлов); волна 13 — изменения
+в рабочем дереве (коммит не выполнялся; пуш не выполнялся).
 **Проверки (финальный снапшот волны 12):** `vitest run src/engines/strength-sport src/ui/screens/strength-sport` —
 **239 файлов / 2774 теста passed**, exit 0; `npm run type-check` — exit 0; `npm run verify:apk-design` — OK;
 `node scripts/check-apk-workflow.mjs` — OK; `e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors;

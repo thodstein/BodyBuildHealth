@@ -303,6 +303,26 @@ describe('StrengthExportActions: 7 кнопок и статусы', () => {
     }
   });
 
+  it('msg родителя не дублирует live-region; standalone-статус остаётся role=status', async () => {
+    const plan = buildPlan();
+    const parent = render(<StrengthExportActions plan={plan} msg="Скопировано" setMsg={vi.fn()} />);
+    expect(parent.container.querySelectorAll('[role="status"]').length).toBe(0);
+    const hidden = Array.from(parent.container.querySelectorAll('span')).find(
+      (s) => s.textContent === 'Скопировано',
+    ) as HTMLElement | undefined;
+    expect(hidden).toBeTruthy();
+    expect(hidden!.getAttribute('aria-hidden')).toBe('true');
+    expect(hidden!.getAttribute('aria-live')).toBeNull();
+    parent.unmount();
+
+    const standalone = render(<StrengthExportActions plan={plan} />);
+    fireEvent.click(standalone.container.querySelector('[data-ss="export-copy"]')!);
+    await waitFor(() => {
+      const scoped = standalone.container.querySelector('[role="status"]') as HTMLElement | null;
+      expect(scoped?.textContent).toContain('Скопировано');
+    });
+  });
+
   it('Копировать/Дайджест: copyText → «Скопировано» / «⚠ Не удалось скопировать»', async () => {
     const plan = buildPlan();
     const { container } = renderActions(plan);

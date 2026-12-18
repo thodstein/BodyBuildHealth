@@ -151,12 +151,15 @@ describe('PlanView: правки упражнений и сетов реальн
     expect(CTOR).toContain("import { StrengthPlanCoachCard } from './StrengthPlanCoachCard'");
     expect(CTOR).toContain('data-ss="plan-coach-host"');
     expect(CTOR).toContain('<StrengthPlanCoachCard plan={plan}');
+    expect(CTOR).toContain('refreshTick={coachRefreshTick}');
     expect(CTOR).toContain('defaultOpen={false} />');
+    expect(CTOR).toContain('onLogChange={() => setCoachRefreshTick((t) => t + 1)}');
     expect(VIEW).toContain("import { StrengthLogProgressCard } from './StrengthLogProgressCard'");
     expect(VIEW).toContain(
       `<StrengthLogProgressCard
         plan={plan}
         logs={sessionLogs}
+        onRefresh={bumpLogs}
         onOpenRunner={() => setRunnerOpen(true)}
         defaultOpen={false}
       />`,

@@ -48,6 +48,8 @@ export interface StrengthPlanCoachCardProps {
   logs?: SSessionSetLog[];
   /** Явные чек-ины; undefined → читается loadCheckins(). */
   checkins?: unknown[];
+  /** Тик обновления: при undefined logs/checkins перечитывает localStorage (после раннера/чек-ина). */
+  refreshTick?: number;
   onOpenStep?: (step: PlanCoachStep) => void;
   defaultOpen?: boolean;
 }
@@ -56,6 +58,7 @@ export const StrengthPlanCoachCard: React.FC<StrengthPlanCoachCardProps> = ({
   plan,
   logs,
   checkins,
+  refreshTick,
   onOpenStep,
   defaultOpen = false,
 }) => {
@@ -66,7 +69,7 @@ export const StrengthPlanCoachCard: React.FC<StrengthPlanCoachCardProps> = ({
     } catch {
       return [];
     }
-  }, [logs]);
+  }, [logs, refreshTick]);
 
   const resolvedCheckins = React.useMemo<unknown[]>(() => {
     if (checkins !== undefined) return checkins;
@@ -75,7 +78,7 @@ export const StrengthPlanCoachCard: React.FC<StrengthPlanCoachCardProps> = ({
     } catch {
       return [];
     }
-  }, [checkins]);
+  }, [checkins, refreshTick]);
 
   const report = React.useMemo(
     () => buildPlanCoach(plan ?? null, { logs: resolvedLogs, checkins: resolvedCheckins }),

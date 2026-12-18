@@ -18,7 +18,9 @@ import {
   suggestExerciseAlternatives,
 } from '../strength-sport-exercise-replace.engine';
 import { buildStrengthSportPlan } from '../strength-sport-builder.engine';
-import { basePmFor, variantPmFactor } from '../strength-sport-pool.engine';
+import { buildSSCyclePlan } from '../strength-sport-ss-cycle-to-plan.engine';
+import { basePmFor, variantPmFactor, gentleFactor, resolveStrengthSportWeight } from '../strength-sport-pool.engine';
+import { pmForWeek } from '../strength-sport-progression';
 import type { StrengthSportExercise, StrengthSportInput, StrengthSportPlan } from '../strength-sport.types';
 
 const LIFTS = ['snatch', 'clean', 'jerk', 'squat', 'pull', 'strongman'];
@@ -200,12 +202,21 @@ describe('P1-8: замена упражнения в плане', () => {
     expect(next.sets).toBe(next.workSets.length);
     expect(next.weight).toBe(next.workSets[0].weight);
 
+    const snap: any = plan.inputSnapshot || {};
+    const base = basePmFor('back_squat', plan.workMax || {}) * variantPmFactor('back_squat');
+    const weekPm = pmForWeek(
+      base,
+      slot.week,
+      { ...snap, weeks: plan.weeks, level: snap.level ?? plan.level, goal: snap.goal ?? plan.goal } as any,
+      'back_squat',
+    );
     for (let i = 0; i < oldSets.length; i++) {
       const os = oldSets[i];
       const ns = next.workSets[i];
       const pct = typeof os.pct === 'number' ? os.pct : 0;
       if (pct > 0) {
-        const expected = Math.max(0.5, Math.round((pct / 100) * 160 * 2) / 2);
+        // Округление builder — 2.5 кг (было 0.5 кг в первой версии замены).
+        const expected = Math.round((weekPm * pct) / 100 / 2.5) * 2.5;
         expect(ns.weight, `set ${i}`).toBeCloseTo(expected, 6);
         expect(ns.pct).toBe(os.pct);
       } else {
@@ -241,15 +252,24 @@ describe('P1-8: замена упражнения в плане', () => {
     const next = replacedAt(res, plan, slot);
     expect(next.id).toBe('pause_squat');
     expect(next.sets).toBe(next.workSets.length);
+    const snap: any = plan.inputSnapshot || {};
+    const baseWithVariant = pm * factor;
+    const weekPm = pmForWeek(
+      baseWithVariant,
+      slot.week,
+      { ...snap, weeks: plan.weeks, level: snap.level ?? plan.level, goal: snap.goal ?? plan.goal } as any,
+      'pause_squat',
+    );
     for (let i = 0; i < old.workSets.length; i++) {
       const os = old.workSets[i];
       const ns = next.workSets[i];
       const pct = typeof os.pct === 'number' && Number.isFinite(os.pct) ? os.pct : 0;
       if (pct > 0) {
-        const exact = (pct / 100) * pm * factor;
-        const expected = Math.max(0.5, Math.round(exact * 2) / 2);
+        const exact = (pct / 100) * weekPm;
+        // Округление builder — 2.5 кг (допуск ±1.25).
+        const expected = Math.round(exact / 2.5) * 2.5;
         expect(ns.weight, `set ${i}`).toBeCloseTo(expected, 6);
-        expect(Math.abs(ns.weight - exact), `set ${i} ±0.5`).toBeLessThanOrEqual(0.5 + 1e-9);
+        expect(Math.abs(ns.weight - exact), `set ${i} ±1.25`).toBeLessThanOrEqual(1.25 + 1e-9);
         expect(ns.pct).toBe(os.pct);
       } else {
         expect(ns.weight).toBe(os.weight);
@@ -275,7 +295,11 @@ describe('P1-8: замена упражнения в плане', () => {
     );
     const next = replacedAt(res, plan, slot);
     expect(next.workSets.map((s) => s.weight)).toEqual(old.workSets.map((s) => s.weight));
-    expect(next.workSets.map((s) => s.pct)).toEqual(old.workSets.map((s) => s.pct));
+    // Волна 13: вес оставлен (placeholder) — чужой pct старого упражнения очищен.
+    old.workSets.forEach((os, i) => {
+      if ((os.pct ?? 0) > 0) expect(next.workSets[i].pct, `set ${i}`).toBeUndefined();
+      else expect(next.workSets[i].pct).toBe(os.pct);
+    });
   });
 
   it('пустые workSets при sets=3 → синтезируются 3 сета, sets === workSets.length, warmupSets не переносятся', () => {
@@ -322,8 +346,166 @@ describe('P1-8: замена упражнения в плане', () => {
     expect(next.name).toBe('Неизвестное упражнение');
     expect(next.workSets.length).toBe(old.workSets.length);
     expect(next.workSets.map((s) => s.weight)).toEqual(old.workSets.map((s) => s.weight));
-    expect(next.workSets.map((s) => s.pct)).toEqual(old.workSets.map((s) => s.pct));
+    // Волна 13: неизвестный id — вес оставлен, чужой pct очищен.
+    old.workSets.forEach((os, i) => {
+      if ((os.pct ?? 0) > 0) expect(next.workSets[i].pct, `set ${i}`).toBeUndefined();
+      else expect(next.workSets[i].pct).toBe(os.pct);
+    });
     expect(next.weight).toBe(old.workSets[0].weight);
+  });
+
+  it('Волна 13 р3: замена на bodyweight pullup → вес 0, pct очищен, без warning про ПМ/placeholder', () => {
+    const plan = makePlan();
+    const slot = findTarget(plan, 'pullup');
+    const loc = { week: slot.week, day: slot.day, exerciseId: slot.ex.id };
+    const old = slot.ex;
+    expect(old.workSets.some((ws) => (ws.pct ?? 0) > 0 && ws.weight > 0)).toBe(true);
+    const before = JSON.stringify(plan);
+
+    const res = replaceExerciseInPlan(plan, loc, { id: 'pullup', name: 'Подтягивания' });
+
+    expect(JSON.stringify(plan)).toBe(before);
+    expect(res.ok).toBe(true);
+    expect(res.pmBasis).toBe('kept');
+    expect(res.warnings.some((w) => /ПМ|placeholder|не найден/i.test(w))).toBe(false);
+    const next = replacedAt(res, plan, slot);
+    expect(next.id).toBe('pullup');
+    expect(next.weight).toBe(0);
+    expect(next.workSets.length).toBe(old.workSets.length);
+    for (const ws of next.workSets) {
+      expect(ws.weight).toBe(0);
+      expect(ws.pct).toBeUndefined();
+    }
+    // Альтернативы для готового bodyweight-упражнения остаются непустыми и не включают само упражнение.
+    const alts = suggestExerciseAlternatives({ id: 'pullup', name: 'Подтягивания', group: 'back', pattern: 'pull' });
+    expect(alts.length).toBeGreaterThan(0);
+    expect(alts.some((a) => a.id === 'pullup')).toBe(false);
+  });
+
+  it('Волна 13 р3: циклический bulgarian_split с bodyweight:true → вес 0, pct очищен, без placeholder', () => {
+    const plan = buildSSCyclePlan(
+      'ss-sm-base-12',
+      {
+        mode: 'strongman',
+        goal: 'strength',
+        level: 'intermediate',
+        weeks: 12,
+        daysPerWeek: 4,
+        workMax: { backSquat: 160, deadlift: 200, overheadPress: 80, logPress: 90, yokeWalk: 220, farmersWalk: 140 },
+        equipment: ['barbell', 'other'],
+      } as any,
+      { cycleMode: 'faithful' },
+    );
+    // Нед.8 (волна 4 = делод-волна): bulgarian_split в шаблоне помечен bodyweight:true.
+    const week8 = plan.weeksData.find((w) => w.week === 8)!;
+    let slot: Slot | null = null;
+    for (const sess of week8.sessions) {
+      const ex = sess.exercises.find(
+        (e) => e.id !== 'bulgarian_split' && e.workSets.some((ws) => (ws.pct ?? 0) > 0 && ws.weight > 0),
+      );
+      if (ex) {
+        slot = { week: 8, day: sess.day, ex };
+        break;
+      }
+    }
+    expect(slot).toBeTruthy();
+    const old = slot!.ex;
+    const res = replaceExerciseInPlan(
+      plan,
+      { week: 8, day: slot!.day, exerciseId: old.id },
+      { id: 'bulgarian_split', name: 'Болгарский сплит' },
+    );
+    expect(res.ok).toBe(true);
+    expect(res.pmBasis).toBe('kept');
+    expect(res.warnings.some((w) => /ПМ|placeholder|не найден/i.test(w))).toBe(false);
+    const next = replacedAt(res, plan, slot!);
+    expect(next.id).toBe('bulgarian_split');
+    expect(next.weight).toBe(0);
+    expect(next.workSets.length).toBe(old.workSets.length);
+    for (const ws of next.workSets) {
+      expect(ws.weight).toBe(0);
+      expect(ws.pct).toBeUndefined();
+    }
+  });
+
+  it('Волна 13: back_squat→front_squat в неделе 6 — вес по недельной прогрессии, totalTonnage пересчитан', () => {
+    const plan = buildStrengthSportPlan({
+      mode: 'weightlifting',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 8,
+      daysPerWeek: 3,
+      workMax: { snatch: 100, cleanJerk: 125, backSquat: 200, frontSquat: 170, deadlift: 200, overheadPress: 70 },
+      favoriteExercises: ['back_squat'],
+      startDate: '2026-11-02',
+    } as any);
+    let found: { session: any; ex: StrengthSportExercise } | null = null;
+    const week6 = plan.weeksData.find((w) => w.week === 6)!;
+    for (const sess of week6.sessions) {
+      const ex = sess.exercises.find((e) => e.id === 'back_squat');
+      if (ex) {
+        found = { session: sess, ex };
+        break;
+      }
+    }
+    expect(found).toBeTruthy();
+    const oldEx = found!.ex;
+    const pct = oldEx.workSets[0].pct!;
+    expect(pct).toBeGreaterThan(0);
+    const snap: any = plan.inputSnapshot || {};
+    const base = basePmFor('front_squat', plan.workMax || {}) * variantPmFactor('front_squat');
+    const weekPm = pmForWeek(
+      base,
+      6,
+      { ...snap, weeks: plan.weeks, level: snap.level ?? plan.level, goal: snap.goal ?? plan.goal } as any,
+      'front_squat',
+    );
+    const expectedW = Math.round((weekPm * pct) / 100 / 2.5) * 2.5;
+    const noProgW = Math.round((base * pct) / 100 / 2.5) * 2.5;
+    expect(expectedW).toBeGreaterThan(noProgW); // недельная прогрессия реально учтена
+
+    const before = JSON.stringify(plan);
+    const res = replaceExerciseInPlan(
+      plan,
+      { week: 6, day: found!.session.day, exerciseId: 'back_squat' },
+      { id: 'front_squat', name: 'Фронтальный присед' },
+    );
+    expect(JSON.stringify(plan)).toBe(before);
+    expect(res.ok).toBe(true);
+    expect(res.plan).toBeTruthy();
+    const nextWeek = res.plan!.weeksData.find((w) => w.week === 6)!;
+    const nextSession = nextWeek.sessions.find((s) => s.day === found!.session.day)!;
+    const nextEx = nextSession.exercises.find((e) => e.id === 'front_squat')!;
+    expect(nextEx).toBeTruthy();
+    expect(nextEx.workSets[0].weight).toBeCloseTo(expectedW, 6);
+    expect(nextEx.workSets[0].pct).toBe(pct);
+    // Недельные суммы пересчитаны по фактическим workSets.
+    const beforeTon = plan.weeksData.find((w) => w.week === 6)!.totalTonnage || 0;
+    expect(nextWeek.totalSets).toBe(week6.totalSets);
+    expect(nextWeek.totalTonnage).not.toBe(beforeTon);
+    const sum = nextWeek.sessions.reduce(
+      (a, s) => a + s.exercises.reduce((x, e) => x + e.workSets.reduce((y, ws) => y + ws.weight * ws.reps, 0), 0),
+      0,
+    );
+    expect(nextWeek.totalTonnage).toBeCloseTo(sum, 6);
+  });
+
+  it('Волна 13: замена на plate_pinch (id вне SS_EX_META) — вес сохранён, чужой pct очищен', () => {
+    const plan = makePlan();
+    const slot = findTarget(plan, 'plate_pinch');
+    const old = slot.ex;
+    const res = replaceExerciseInPlan(
+      plan,
+      { week: slot.week, day: slot.day, exerciseId: slot.ex.id },
+      { id: 'plate_pinch', name: 'Щипковый хват блинов' },
+    );
+    expect(res.ok).toBe(true);
+    expect(res.pmBasis).toBe('kept');
+    const next = replacedAt(res, plan, slot);
+    expect(next.workSets.map((s) => s.weight)).toEqual(old.workSets.map((s) => s.weight));
+    old.workSets.forEach((os, i) => {
+      if ((os.pct ?? 0) > 0) expect(next.workSets[i].pct, `set ${i}`).toBeUndefined();
+    });
   });
 
   it('замена на другой паттерн/группу даёт предупреждение и применяет поля', () => {
@@ -408,5 +590,221 @@ describe('P1-8: замена упражнения в плане', () => {
     });
     expect(odd.length).toBeGreaterThanOrEqual(1);
     expect(odd.every((a) => a.id !== 'totally_unknown_ex')).toBe(true);
+  });
+});
+
+describe('Волна 13: вес замены = резолверу builder (фолбэк/female/травмы/faithful-цикл)', () => {
+  function slotFor(plan: StrengthSportPlan, predicate: (ex: StrengthSportExercise, week: number) => boolean): Slot {
+    const hit = allSlots(plan).find(
+      ({ week, ex }) => ex.workSets.some((ws) => (ws.pct ?? 0) > 0) && predicate(ex, week),
+    );
+    expect(hit, 'подходящий слот не найден').toBeTruthy();
+    return hit!;
+  }
+
+  function replaceAndWeights(
+    plan: StrengthSportPlan,
+    slot: Slot,
+    newId: string,
+    newName: string,
+    expectedForSet: (pct: number, setIndex: number) => number,
+  ) {
+    const res = replaceExerciseInPlan(
+      plan,
+      { week: slot.week, day: slot.day, exerciseId: slot.ex.id },
+      { id: newId, name: newName },
+    );
+    expect(res.ok).toBe(true);
+    expect(res.pmBasis).toBe('replaced_pm');
+    const next = replacedAt(res, plan, slot);
+    expect(next.id).toBe(newId);
+    next.workSets.forEach((ws, i) => {
+      const pct = ws.pct ?? 0;
+      expect(pct).toBeGreaterThan(0);
+      expect(ws.weight, `${newId} set ${i}`).toBe(expectedForSet(pct, i));
+    });
+    return next;
+  }
+
+  it('strongman без спец-оборудования: замена на yoke_walk = builder (×0.73)', () => {
+    const input: StrengthSportInput = {
+      mode: 'strongman',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 4,
+      daysPerWeek: 3,
+      workMax: { backSquat: 180, deadlift: 220, logPress: 100, overheadPress: 80, yokeWalk: 240 },
+      equipment: ['barbell'],
+      conditioningDay: false,
+    } as any;
+    const plan = buildStrengthSportPlan(input);
+    const slot = slotFor(plan, (ex) => ex.id !== 'yoke_walk');
+    const base = basePmFor('yoke_walk', plan.workMax) * variantPmFactor('yoke_walk');
+    const snap: any = plan.inputSnapshot || {};
+    const weekPm = pmForWeek(
+      base,
+      slot.week,
+      { ...snap, weeks: plan.weeks, level: snap.level ?? plan.level, goal: snap.goal ?? plan.goal } as any,
+      'yoke_walk',
+    );
+    replaceAndWeights(plan, slot, 'yoke_walk', 'Йок', (pct) => {
+      const raw = Math.round((weekPm * pct) / 100 / 2.5) * 2.5;
+      return Math.round((raw * 0.73) / 2.5) * 2.5;
+    });
+  });
+
+  it('травма колена: замена на back_squat = builder (gentleFactor ×0.6)', () => {
+    const injuries = [{ location: 'knee' }];
+    const input: StrengthSportInput = {
+      mode: 'weightlifting',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 2,
+      daysPerWeek: 3,
+      workMax: { snatch: 100, cleanJerk: 120, backSquat: 160, deadlift: 150, overheadPress: 60 },
+      injuries,
+      equipment: ['barbell', 'other'],
+    } as any;
+    expect(gentleFactor('back_squat', injuries)).toBe(0.6);
+    const plan = buildStrengthSportPlan(input);
+    const slot = slotFor(plan, (ex) => ex.id !== 'back_squat' && gentleFactor(ex.id, injuries) === 1);
+    const base = basePmFor('back_squat', plan.workMax) * variantPmFactor('back_squat');
+    const snap: any = plan.inputSnapshot || {};
+    const weekPm = pmForWeek(
+      base,
+      slot.week,
+      { ...snap, weeks: plan.weeks, level: snap.level ?? plan.level, goal: snap.goal ?? plan.goal } as any,
+      'back_squat',
+    );
+    replaceAndWeights(plan, slot, 'back_squat', 'Присед со штангой', (pct) => {
+      const raw = Math.round((weekPm * pct) / 100 / 2.5) * 2.5;
+      return Math.round((raw * 0.6) / 2.5) * 2.5;
+    });
+  });
+
+  it('female: clean_and_jerk без жимового ×0.88, carry ×0.90 — как builder', () => {
+    const input: StrengthSportInput = {
+      mode: 'strongman',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 2,
+      daysPerWeek: 3,
+      workMax: { backSquat: 160, deadlift: 200, cleanJerk: 110, overheadPress: 60, yokeWalk: 220, farmersWalk: 120 },
+      sex: 'female',
+      equipment: ['barbell', 'other'],
+      conditioningDay: false,
+    } as any;
+    const plan = buildStrengthSportPlan(input);
+    const snap: any = plan.inputSnapshot || {};
+    const ctx = { ...snap, weeks: plan.weeks, level: snap.level ?? plan.level, goal: snap.goal ?? plan.goal } as any;
+    const slotCj = slotFor(plan, (ex) => ex.id !== 'clean_and_jerk');
+    const cjWeekPm = pmForWeek(basePmFor('clean_and_jerk', plan.workMax), slotCj.week, ctx, 'clean_and_jerk');
+    replaceAndWeights(
+      plan,
+      slotCj,
+      'clean_and_jerk',
+      'Толчок классический',
+      (pct) => Math.round((cjWeekPm * pct) / 100 / 2.5) * 2.5,
+    );
+    const slotCarry = slotFor(plan, (ex) => ex.id !== 'yoke_walk');
+    const carryBase = basePmFor('yoke_walk', plan.workMax) * variantPmFactor('yoke_walk');
+    const carryWeekPm = pmForWeek(carryBase, slotCarry.week, ctx, 'yoke_walk');
+    replaceAndWeights(plan, slotCarry, 'yoke_walk', 'Йок', (pct) => {
+      const raw = Math.round((carryWeekPm * pct) / 100 / 2.5) * 2.5;
+      return Math.round((raw * 0.9) / 2.5) * 2.5; // female carry
+    });
+    // Резолвер builder и formula agree для female-carry; clean_and_jerk не получает ×0.88.
+    expect(resolveStrengthSportWeight('yoke_walk', { ...ctx, workMax: plan.workMax }, 0.75, slotCarry.week)).toBe(
+      Math.round(
+        (Math.round((pmForWeek(carryBase, slotCarry.week, ctx, 'yoke_walk') * 0.75) / 2.5) * 2.5 * 0.9) / 2.5,
+      ) * 2.5,
+    );
+  });
+
+  it('faithful-цикл ss-sm-531-4: замена на back_squat = TM 90% без прогрессии; ex.base/baseMult учтены', () => {
+    const wm = {
+      backSquat: 160,
+      deadlift: 200,
+      overheadPress: 80,
+      logPress: 90,
+      yokeWalk: 300,
+      farmersWalk: 120,
+      atlasStone: 120,
+    } as any;
+    const input: any = {
+      mode: 'strongman',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 4,
+      daysPerWeek: 4,
+      workMax: wm,
+      equipment: ['barbell', 'other'],
+    };
+    const plan = buildSSCyclePlan('ss-sm-531-4', input, { cycleMode: 'faithful' });
+    // Нед.4 (делод цикла): old ohp 40/50/60% → back_squat от TM = 160×0.9=144, без pmForWeek.
+    const week4 = plan.weeksData.find((w) => w.week === 4)!;
+    const day4 = week4.sessions.find((s) => s.exercises.some((e) => e.id === 'ohp'))!;
+    const ohp = day4.exercises.find((e) => e.id === 'ohp')!;
+    const tm = 160 * 0.9;
+    const nextBs = replaceAndWeights(
+      plan,
+      { week: 4, day: day4.day, ex: ohp },
+      'back_squat',
+      'Присед со штангой',
+      (pct) => Math.round((tm * pct) / 100 / 2.5) * 2.5,
+    );
+    // builder-прогрессия дала бы другой вес (не faithful)
+    const snap: any = plan.inputSnapshot || {};
+    const progPm = pmForWeek(
+      tm,
+      4,
+      { ...snap, weeks: 4, level: snap.level ?? plan.level, goal: snap.goal ?? plan.goal } as any,
+      'back_squat',
+    );
+    const firstPct = nextBs.workSets[0].pct ?? 0;
+    const progW = Math.round((progPm * firstPct) / 100 / 2.5) * 2.5;
+    expect(progW).not.toBe(nextBs.workSets[0].weight);
+    expect(nextBs.workSets[0].pct).toBe(firstPct);
+
+    // ex.base/baseMult из шаблона: row_bar (base: deadlift, baseMult: 1) — от становой × TM 0.9.
+    const week1 = plan.weeksData.find((w) => w.week === 1)!;
+    const dayDeadlift = week1.sessions.find((s) => s.exercises.some((e) => e.id === 'deadlift'))!;
+    const deadlift = dayDeadlift.exercises.find((e) => e.id === 'deadlift')!;
+    const rowTm = wm.deadlift * 0.9;
+    replaceAndWeights(
+      plan,
+      { week: 1, day: dayDeadlift.day, ex: deadlift },
+      'row_bar',
+      'Тяга в наклоне',
+      (pct) => Math.round((rowTm * pct) / 100 / 2.5) * 2.5,
+    );
+  });
+
+  it('weightlifting неделя 6: замена front_squat = builder (недельная прогрессия pmForWeek)', () => {
+    const plan = buildStrengthSportPlan({
+      mode: 'weightlifting',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 8,
+      daysPerWeek: 3,
+      workMax: { snatch: 100, cleanJerk: 125, backSquat: 200, frontSquat: 170, deadlift: 200, overheadPress: 70 },
+      favoriteExercises: ['back_squat'],
+      startDate: '2026-11-02',
+      equipment: ['barbell', 'other'],
+    } as any);
+    const week6 = plan.weeksData.find((w) => w.week === 6)!;
+    const session = week6.sessions.find((s) => s.exercises.some((e) => e.id === 'back_squat'))!;
+    const oldEx = session.exercises.find((e) => e.id === 'back_squat')!;
+    const snap: any = plan.inputSnapshot || {};
+    const ctx = { ...snap, weeks: plan.weeks, level: snap.level ?? plan.level, goal: snap.goal ?? plan.goal } as any;
+    const base = basePmFor('front_squat', plan.workMax) * variantPmFactor('front_squat');
+    const weekPm = pmForWeek(base, 6, ctx, 'front_squat');
+    replaceAndWeights(
+      plan,
+      { week: 6, day: session.day, ex: oldEx },
+      'front_squat',
+      'Фронтальный присед',
+      (pct) => Math.round((weekPm * pct) / 100 / 2.5) * 2.5,
+    );
   });
 });

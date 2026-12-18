@@ -42,6 +42,7 @@ export const StrengthCalendarCard: React.FC<StrengthCalendarCardProps> = ({ plan
         title="Календарь плана"
         subtitle="недели · даты сессий · офлайн"
         collapsible
+        lazyBody
         defaultOpen={false}
         summary={`${weeksCount} нед · ${totalSessions} сессий`}
       >
@@ -161,7 +162,12 @@ export const StrengthCalendarCard: React.FC<StrengthCalendarCardProps> = ({ plan
               📅 Скачать .ics
             </button>
             {icsMsg && (
-              <span data-calendar-ics-status style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}>
+              <span
+                data-calendar-ics-status
+                role="status"
+                aria-live="polite"
+                style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}
+              >
                 {icsMsg}
               </span>
             )}

@@ -14,7 +14,14 @@
 import { getSSCycleById } from '../../data/ss-cycles/ss-cycle-index';
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec } from '../../data/ss-cycles/ss-types';
 import { mondayOfIso } from '../../core/local-date';
-import { basePmFor, isOly, isStrong, gentleFactor, usedPlaceholderKeysForPlan } from './strength-sport-pool.engine';
+import {
+  basePmFor,
+  isOly,
+  isStrong,
+  gentleFactor,
+  usedPlaceholderKeysForPlan,
+  applyStrongmanMedleyOverrides,
+} from './strength-sport-pool.engine';
 import { rirForWeek, phaseForWeek, pmForWeek } from './strength-sport-progression';
 import { tempoForSS, restForSS } from './strength-sport-loading';
 import { warmupRampFor } from './strength-sport-warmup';
@@ -25,7 +32,7 @@ import {
   isVehicleWeightEvent,
 } from './strength-sport-event-types';
 import { SS_TAG_MUSCLES } from './strength-sport-day-types';
-import { TAPER_CESSATION_DAYS, WINWOOD_TAPER, WL_TAPER } from './strength-sport-taper.engine';
+import { clampTaperWeeks, resolveTaperPlan, resolveSessionDateTaper } from './strength-sport-taper.engine';
 import { applyDUP } from './strength-sport-dup';
 import {
   applyVolumeByLift,
@@ -234,7 +241,8 @@ function orderByMethodSS(exs: StrengthSportExercise[], method?: string): Strengt
   return exs;
 }
 
-// Дата-тейпер по дням до старта — паритет с билдером (cessation + Winwood/WL)
+// Дата-тейпер по дням до старта — паритет с билдером через единый
+// resolveSessionDateTaper (пол +1 д, WL technique/cessation, Winwood/WL_TAPER + toro4).
 function dateTaperForWeek(
   id: string,
   w: number,
@@ -244,7 +252,15 @@ function dateTaperForWeek(
   compDate: string | undefined,
   startDate: string | undefined,
   sessionDate?: string | null,
-): { setsMult: number; weightMult: number; rir: number; kind: 'cessation' | 'winwood'; daysOut: number } | null {
+  blockModel?: string,
+  sex?: string,
+): {
+  setsMult: number;
+  weightMult: number;
+  rir: number;
+  kind: 'technique' | 'cessation' | 'winwood';
+  daysOut: number;
+} | null {
   if (!compDate || !startDate) return null;
   try {
     // Приоритет — дата конкретной сессии (per-session cessation), иначе начало недели.
@@ -255,30 +271,21 @@ function dateTaperForWeek(
           wkStart.setDate(wkStart.getDate() + (w - 1) * 7);
           return Math.round((new Date(compDate).getTime() - wkStart.getTime()) / 86400000);
         })();
-    if (daysOut == null || daysOut < 0 || daysOut > 14 || phase === 'deload') return null;
-    if (ssMode === 'weightlifting') {
-      // 0-1 день — только техника; 2-3 дня — облегчённая сессия (модель приложения).
-      if (daysOut < 2) return { setsMult: 0.35, weightMult: 0.75, rir: 4, kind: 'cessation', daysOut };
-      if (daysOut < 4) return { setsMult: 0.45, weightMult: 0.85, rir: 2, kind: 'cessation', daysOut };
-      const tw: any = daysOut <= 7 ? (WL_TAPER as any)[1] : (WL_TAPER as any)[2];
-      if (!tw) return null;
-      return {
-        setsMult: tw.volumeMult,
-        weightMult: tw.intensityPctMult,
-        rir: tw.assistance === 'none' ? 3 : tw.assistance === 'reduced' ? 2 : -1,
-        kind: 'winwood',
-        daysOut,
-      };
-    }
-    const need = (TAPER_CESSATION_DAYS as any)[id] ?? 5;
-    if (daysOut < need) return { setsMult: 0.45, weightMult: 0.5, rir: 3, kind: 'cessation', daysOut };
-    const tw: any = daysOut <= 3 ? (WINWOOD_TAPER as any)[1] : (WINWOOD_TAPER as any)[2];
-    if (!tw) return null;
+    if (daysOut == null) return null;
+    const dt = resolveSessionDateTaper({
+      daysOut,
+      id,
+      mode: ssMode,
+      sex,
+      blockModel,
+      phaseDeload: phase === 'deload',
+    });
+    if (dt.kind === 'none') return null;
     return {
-      setsMult: tw.volumeMult,
-      weightMult: tw.intensityPctMult,
-      rir: tw.assistance === 'none' ? 3 : tw.assistance === 'reduced' ? 2 : -1,
-      kind: 'winwood',
+      setsMult: dt.volumeMult ?? 1,
+      weightMult: dt.weightMult,
+      rir: dt.rir ?? -1,
+      kind: dt.kind,
       daysOut,
     };
   } catch {
@@ -603,6 +610,12 @@ export function buildSSCyclePlan(
   let methodologyNoted = false;
   let dateTaperApplied = false;
   let outerTaperApplied = false;
+  const outerTaperWeeksInfo: Array<{
+    weekFromEnd: number;
+    volMult: number;
+    intMult: number;
+    deload: boolean;
+  }> = [];
   // Волна объёма (параметр пользователя): в adapt раскладывается по рабочим
   // неделям, в faithful объём держится по источнику (честное предупреждение).
   const waveAmp = clampVolumeWaveAmp((input as any).volumeWavePct);
@@ -676,8 +689,9 @@ export function buildSSCyclePlan(
         ),
       );
     if (explicitMockWeek) explicitMockWeekNos.add(w);
-    // Внешний тапер плана (taperWeeks, peaking) — как в билдере; шаблонный тейпер не дублируем
-    const taperWeeksOuter = (input as any).taperWeeks ?? (goal === 'peaking' ? 1 : 0);
+    // Внешний тапер плана (taperWeeks, peaking) — как в билдере; шаблонный тейпер не дублируем.
+    // taperWeeks клампим к 0..2 (UI предлагает 1/2; W-3 не обещаем и не применяем).
+    const taperWeeksOuter = clampTaperWeeks((input as any).taperWeeks ?? (goal === 'peaking' ? 1 : 0));
     const isOuterTaper =
       taperWeeksOuter > 0 &&
       w > weeks - taperWeeksOuter &&
@@ -693,18 +707,6 @@ export function buildSSCyclePlan(
       // Учебные дни (Пн/Ср/Пт), а не 5 календарных подряд.
       const sessionDate = sessionDateFor(startDateIso, w, dayNo, days.length);
       const exercises: StrengthSportExercise[] = [];
-      // Медли-слайдеры конструктора: дистанция/cap для первых двух переносок дня,
-      // как в параметрическом билдере (раньше цикловый путь их не читал).
-      const medPrevAny: any = (input as any).medleyPreview;
-      const medPrevDist = Number(medPrevAny?.distanceM);
-      const medPrevCap = Number(medPrevAny?.timeCapS);
-      const medleyPreviewIds =
-        medPrevDist > 0 || medPrevCap > 0
-          ? d.exercises
-              .filter((e) => isCarryEvent(e.id))
-              .slice(0, 2)
-              .map((e) => e.id)
-          : [];
       for (const espec of d.exercises) {
         // ТА-тяги без явной base падают на становую — предупреждаем (вес не меняем).
         if (
@@ -735,6 +737,8 @@ export function buildSSCyclePlan(
           input.competitionDate,
           startDateIso,
           sessionDate,
+          (input as any).blockModel,
+          sex,
         );
         let contestHit = false;
         // Вес меняли тейпер/контест/делод-гарды/DUP — pct обязан соответствовать.
@@ -837,10 +841,6 @@ export function buildSSCyclePlan(
             if (ss.timeCapS) (ws as any).timeCapS = ss.timeCapS;
             else if ((EVENT_META as any)[espec.id]?.defaultTimeCapS)
               (ws as any).timeCapS = (EVENT_META as any)[espec.id].defaultTimeCapS;
-            if (medleyPreviewIds.includes(espec.id)) {
-              if (medPrevDist > 0) (ws as any).distanceM = Math.round(medPrevDist);
-              if (medPrevCap > 0) (ws as any).timeCapS = Math.round(medPrevCap);
-            }
             workSets.push(ws);
           }
         }
@@ -867,12 +867,14 @@ export function buildSSCyclePlan(
           }
         }
 
-        // Контест-дистанция + дата-тейпер — как в билдере (оба режима)
+        // Контест-дистанция/кап + дата-тейпер — как в билдере (оба режима).
+        // Порядок overrides: контест → medleyPreview → medleyEvents (ниже, в
+        // общем applyStrongmanMedleyOverrides).
         let dateTaperNote: string | null = null;
-        if (ce?.distanceM && isCarryEvent(espec.id)) {
+        if (isCarryEvent(espec.id) && (ce?.distanceM || ce?.timeCapS)) {
           workSets.forEach((ws: any) => {
-            ws.distanceM = ce.distanceM;
-            if (ce.timeCapS) ws.timeCapS = ce.timeCapS;
+            if (ce?.distanceM) ws.distanceM = ce.distanceM;
+            if (ce?.timeCapS) ws.timeCapS = ce.timeCapS;
           });
         }
         // Один слой тейпера: шаблонный тейпер уже ужат — дат-тейпер его не дублирует.
@@ -899,17 +901,29 @@ export function buildSSCyclePlan(
           weekTaperApplied = true;
         }
         // Внешний тапер плана — как в билдере (оба режима, шаблонный не дублируем;
-        // если дат-тейпер уже применён — второй слой не нужен)
+        // если дат-тейпер уже применён — второй слой не нужен).
+        // Делод-неделя с taperWeeks использует те же WL/Winwood/toro4 множители,
+        // что и обычная taper-неделя (раньше была отдельная ветка 0.45/0.9/RIR 1).
         let outerTaperNote: string | null = null;
         if (isOuterTaper && !explicitMockWeek && !dateTaperAllowed) {
           const minS = espec.id === 'tire_flip' ? 1 : 2;
+          const weekFromEnd = weeks - w + 1;
+          const modeLabel = ssMode === 'weightlifting' ? 'WL_TAPER' : 'Winwood';
+          const taperPlan = resolveTaperPlan(ssMode, weekFromEnd, (input as any).blockModel);
+          const volMult = taperPlan.volumeMult;
+          const intMult = taperPlan.intensityPctMult;
+          const taperRir = taperPlan.assistance === 'none' ? 3 : taperPlan.assistance === 'reduced' ? 2 : null;
           if (workSets.length > minS)
-            workSets = workSets.slice(0, Math.max(minS, Math.round(workSets.length * (isDeload ? 0.45 : 0.55))));
-          workSets = workSets.map((s) =>
-            s.weight > 0 ? { ...s, weight: round25(s.weight * (isDeload ? 0.9 : 0.92)), rir: 1 } : { ...s, rir: 1 },
-          );
+            workSets = workSets.slice(0, Math.max(minS, Math.round(workSets.length * volMult)));
+          workSets = workSets.map((s) => {
+            const nextRir = taperRir == null ? s.rir : taperRir;
+            return s.weight > 0 ? { ...s, weight: round25(s.weight * intMult), rir: nextRir } : { ...s, rir: nextRir };
+          });
           if (workSets.some((s) => s.weight > 0)) weightMutated = true;
-          outerTaperNote = `Тапер плана ×${isDeload ? '0.45' : '0.55'}`;
+          outerTaperWeeksInfo.push({ weekFromEnd, volMult, intMult, deload: !!isDeload });
+          outerTaperNote = `Тапер плана W-${weekFromEnd <= 1 ? 1 : 2}: объём ×${volMult}, вес ×${intMult} (${modeLabel})${
+            isDeload ? ' — делод-неделя' : ''
+          }`;
           outerTaperApplied = true;
           weekTaperApplied = true;
         }
@@ -1032,6 +1046,14 @@ export function buildSSCyclePlan(
         exBase.set(built, base);
         exercises.push(built);
       }
+      // Медли и подписи переносок — после всех per-exercise overrides:
+      // контест → medleyPreview → medleyEvents → финальные reps/комментарий.
+      applyStrongmanMedleyOverrides(exercises, {
+        medleyPreview: (input as any).medleyPreview,
+        medleyEvents: (input as any).medleyEvents,
+        contest: (input as any).contest,
+        preserveExistingCaps: true,
+      });
       sessions.push({
         day: dayNo,
         week: w,
@@ -1291,7 +1313,15 @@ export function buildSSCyclePlan(
     );
   }
   if (outerTaperApplied) {
-    rationale.push('Тапер плана (taperWeeks): хвост ужаты ×0.55/×0.45, RIR 1 (как в билдере)');
+    const modeLabel = ssMode === 'weightlifting' ? 'WL_TAPER' : 'Winwood';
+    const parts = outerTaperWeeksInfo.map(
+      (x) => `${x.deload ? 'делод ' : ''}W-${x.weekFromEnd}: объём ×${x.volMult}, вес ×${x.intMult}`,
+    );
+    rationale.push(
+      `Тапер плана (taperWeeks): хвост ужат — ${parts.join('; ')} (${modeLabel}${
+        (input as any).blockModel === 'toro4' ? ', toro4 W-1 ×0.65/×0.65' : ''
+      }, как в билдере)`,
+    );
   }
 
   const snap: any = {

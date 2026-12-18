@@ -188,6 +188,115 @@ export function taperForWeekFromEnd(weekFromEnd: number): TaperWeekPlan {
   return { weekFromEnd, volumeMult: 1, intensityPctMult: 1, assistance: 'normal', heavyEvents: [] };
 }
 
+/** UI предлагает 1-2 недели тейпера; всё сверх двух считаем двухнедельным хвостом. */
+export function clampTaperWeeks(taperWeeks: unknown): number {
+  const n = Math.round(Number(taperWeeks));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(2, n);
+}
+
+/**
+ * Единый резолвер taper-недели по режиму и позиции от конца плана
+ * (используют builder и cycle-to-plan). toro4 на последней неделе — мягкий
+ * тапер ×0.65/×0.65 (Planner PRO P5), assistance наследуется от базовой таблицы.
+ */
+export function resolveTaperPlan(mode: string | undefined, weekFromEnd: number, blockModel?: string): TaperWeekPlan {
+  const base =
+    mode === 'weightlifting'
+      ? weekFromEnd <= 1
+        ? WL_TAPER[1]
+        : WL_TAPER[2]
+      : weekFromEnd <= 1
+        ? WINWOOD_TAPER[1]
+        : WINWOOD_TAPER[2];
+  if (blockModel === 'toro4' && weekFromEnd <= 1) {
+    return {
+      ...base,
+      volumeMult: TORO_TAPER.volumeMult,
+      intensityPctMult: TORO_TAPER.intensityPctMult,
+    };
+  }
+  return base;
+}
+
+/** Дата-тейпер: таблица по дням до старта (builder и cycle-to-plan). */
+export function resolveDateTaperPlan(mode: string | undefined, daysOut: number, blockModel?: string): TaperWeekPlan {
+  const base =
+    mode === 'weightlifting'
+      ? daysOut <= 7
+        ? WL_TAPER[1]
+        : WL_TAPER[2]
+      : daysOut <= 3
+        ? WINWOOD_TAPER[1]
+        : WINWOOD_TAPER[2];
+  if (blockModel === 'toro4' && base.weekFromEnd === 1) {
+    return {
+      ...base,
+      volumeMult: TORO_TAPER.volumeMult,
+      intensityPctMult: TORO_TAPER.intensityPctMult,
+    };
+  }
+  return base;
+}
+
+/** Вид дат-тейпера одной сессии (builder и cycle-to-plan используют один резолвер). */
+export type SessionDateTaperKind = 'technique' | 'cessation' | 'winwood' | 'none';
+
+export interface SessionDateTaperInput {
+  daysOut: number | null | undefined;
+  id: string;
+  mode: string | undefined;
+  sex?: string;
+  blockModel?: string;
+  /** Делод-неделя не получает дат-тейпер (на ней внешний taperWeeks-план или обычный делод). */
+  phaseDeload?: boolean;
+}
+
+export interface SessionDateTaperResult {
+  kind: SessionDateTaperKind;
+  volumeMult?: number;
+  weightMult: number;
+  rir?: number;
+  plan?: TaperWeekPlan;
+}
+
+/**
+ * Единый дат-тейпер одной сессии (паритет builder ↔ cycle-to-plan):
+ * - окно 0..14 дней до старта, только strongman/weightlifting, не на deload;
+ * - ТА 0-1 день — только техника ×0.35/×0.75 RIR 4 (модель приложения, не IWF-норма);
+ * - cessation при daysOut < cessationDaysFor(id, sex) (мужчинам +1 д к базе);
+ * - иначе Winwood/WL_TAPER через resolveDateTaperPlan (toro4 W-1 ×0.65/×0.65).
+ */
+export function resolveSessionDateTaper(input: SessionDateTaperInput): SessionDateTaperResult {
+  const { daysOut, id, mode, sex, blockModel, phaseDeload } = input || ({} as SessionDateTaperInput);
+  if (mode !== 'strongman' && mode !== 'weightlifting') return { kind: 'none', weightMult: 1 };
+  if (phaseDeload) return { kind: 'none', weightMult: 1 };
+  if (daysOut == null || !Number.isFinite(daysOut) || daysOut < 0 || daysOut > 14) {
+    return { kind: 'none', weightMult: 1 };
+  }
+  const need = cessationDaysFor(String(id ?? ''), sex);
+  if (mode === 'weightlifting' && daysOut < 2) {
+    return { kind: 'technique', volumeMult: 0.35, weightMult: 0.75, rir: 4 };
+  }
+  if (daysOut < need) {
+    const wl = mode === 'weightlifting';
+    return {
+      kind: 'cessation',
+      volumeMult: wl ? (daysOut < 4 ? 0.45 : 0.6) : 0.45,
+      weightMult: wl ? (daysOut < 4 ? 0.85 : 0.9) : 0.5,
+      rir: wl ? 2 : 3,
+    };
+  }
+  const plan = resolveDateTaperPlan(mode, daysOut, blockModel);
+  return {
+    kind: 'winwood',
+    volumeMult: plan.volumeMult,
+    weightMult: plan.intensityPctMult,
+    rir: plan.assistance === 'none' ? 3 : plan.assistance === 'reduced' ? 2 : undefined,
+    plan,
+  };
+}
+
 export function isEventCessated(eventId: string, daysOut: number): boolean {
   const need = TAPER_CESSATION_DAYS[eventId] ?? 5;
   return daysOut < need;
@@ -197,7 +306,11 @@ export function taperDaysOutFor(competitionDate: string, sessionDateISO: string)
   try {
     const comp = new Date(competitionDate);
     const sess = new Date(sessionDateISO);
-    return Math.round((comp.getTime() - sess.getTime()) / 86400000);
+    const compMs = comp.getTime();
+    const sessMs = sess.getTime();
+    if (!Number.isFinite(compMs) || !Number.isFinite(sessMs)) return null;
+    const days = Math.round((compMs - sessMs) / 86400000);
+    return Number.isFinite(days) ? days : null;
   } catch {
     return null;
   }
@@ -209,42 +322,62 @@ export function buildTaperRationale(
   mode?: string,
   taperWeeks = 0,
   dateTaperPlanned = true,
-  opts?: { volatilityWarning?: string; sex?: 'male' | 'female' | string },
+  opts?: { volatilityWarning?: string; sex?: 'male' | 'female' | string; blockModel?: string },
 ): string[] {
   const lines: string[] = [];
   const pushVolatility = () => {
     const w = opts?.volatilityWarning;
     if (w && typeof w === 'string' && w.trim()) lines.push(w.trim());
   };
+  const tWeeks = clampTaperWeeks(taperWeeks);
+  const toro = opts?.blockModel === 'toro4';
   // ТА: свой тейпер (Pritchard/IWF), а не стронговый Winwood — раньше в
   // rationale ТА-плана печаталось «intensity 50% + йок/камень/тяга 7д».
   //
   // Без даты старта тейпер применяется только при taperWeeks > 0 (goal=peaking
-  // или явный вход). Раньше строка печаталась любому плану ≥8 недель, хотя в
-  // плане на goal=strength никакого тейпера нет — rationale обещал несуществующее.
+  // или явный вход). Гейт weeks >= 8 убран: короткий план (6-нед peaking)
+  // тоже реально получает taper-множители, и rationale обязан их называть.
   if (mode === 'weightlifting') {
     if (competitionDate && dateTaperPlanned) {
       lines.push('Тейпер ТА: 10-14 дн до старта, объём −30…−40%, интенсивность 88-92% (Pritchard/IWF)');
+      if (toro) lines.push('toro4: последняя неделя — объём ×0.65, вес ×0.65 (мягкий тапер)');
       lines.push(taperCessationSummary(opts?.sex));
-    } else if (weeks >= 8 && taperWeeks > 0) {
-      lines.push(
-        taperWeeks >= 2
-          ? 'Тейпер ТА: W-2 объём 70% / вес 92%, W-1 объём 60% / вес 90% (WL_TAPER)'
-          : 'Тейпер ТА: последняя неделя — объём 60% / вес 90% (WL_TAPER)',
-      );
+    } else if (tWeeks > 0) {
+      if (toro) {
+        lines.push(
+          tWeeks >= 2
+            ? `Тейпер ТА: W-2 объём 70% / вес 92%, W-1 объём 65% / вес 65% (toro4)`
+            : `Тейпер ТА: последняя неделя — объём 65% / вес 65% (toro4)`,
+        );
+      } else {
+        lines.push(
+          tWeeks >= 2
+            ? `Тейпер ТА: W-2 объём 70% / вес 92%, W-1 объём 60% / вес 90% (WL_TAPER)`
+            : `Тейпер ТА: последняя неделя — объём 60% / вес 90% (WL_TAPER)`,
+        );
+      }
     }
     pushVolatility();
     return lines;
   }
   if (competitionDate && dateTaperPlanned) {
     lines.push(`Taper Winwood: step 8.6д, vol -45.5% (−12.9%), cess 3.9д — последняя нед intensity 50%`);
+    if (toro) lines.push('toro4: последняя неделя — объём ×0.65, вес ×0.65 (мягкий тапер)');
     lines.push(strongmanCessationSummary(opts?.sex));
-  } else if (weeks >= 8 && taperWeeks > 0) {
-    lines.push(
-      taperWeeks >= 2
-        ? `Taper: 2 нед step — W-2 vol 55% int 75% assist reduced, W-1 vol 45% int 50% assist none (Winwood n=454)`
-        : `Taper: последняя неделя — vol 45% int 50% assist none (Winwood n=454)`,
-    );
+  } else if (tWeeks > 0) {
+    if (toro) {
+      lines.push(
+        tWeeks >= 2
+          ? `Taper: 2 нед step — W-2 vol 55% int 75% assist reduced, W-1 vol 65% int 65% assist none (toro4)`
+          : `Taper: последняя неделя — vol 65% int 65% assist none (toro4)`,
+      );
+    } else {
+      lines.push(
+        tWeeks >= 2
+          ? `Taper: 2 нед step — W-2 vol 55% int 75% assist reduced, W-1 vol 45% int 50% assist none (Winwood n=454)`
+          : `Taper: последняя неделя — vol 45% int 50% assist none (Winwood n=454)`,
+      );
+    }
   }
   pushVolatility();
   return lines;

@@ -7,9 +7,13 @@
  *  - сохраняются role/character/reps/rir/tempo/restSeconds/comment; sets всегда равен
  *    числу workSets; если старые workSets пусты, а sets > 0 — сеты синтезируются;
  *  - если у старого подхода pct>0 и для нового лифта есть реальный ПМ
- *    (basePmFallbackKey == null), вес = roundTo(pct/100 * basePmFor(id) * variantPmFactor(id), 0.5);
+ *    (basePmFallbackKey == null), вес считается общим резолвером builder
+ *    (resolveStrengthSportWeight: вариант/прогрессия/фолбэк снарядов/female/травмы,
+ *    округление 2.5 кг; в faithful-цикле — tmFactor без прогрессии);
  *    placeholder-фолбэк (60/80/100/120) или неизвестный/non-PM id — вес остаётся прежним
  *    с предупреждением, pmBasis='kept';
+ *  - замена на bodyweight-упражнение (каталог loadModel='bodyweight' или bodyweight:true
+ *    в шаблоне цикла) — вес 0, чужой pct очищен, без предупреждения про ПМ/placeholder;
  *  - warmupSets старого упражнения не переносятся;
  *  - замена на другой паттерн разрешена с предупреждением (не блокирует).
  *
@@ -17,8 +21,11 @@
  */
 
 import type { StrengthSportExercise, StrengthSportPlan, StrengthSportSet } from './strength-sport.types';
-import { basePmFallbackKey, basePmFor, SS_EX_META, variantPmFactor } from './strength-sport-pool.engine';
+import { basePmFallbackKey, SS_EX_META, resolveStrengthSportWeight } from './strength-sport-pool.engine';
+import { recomputeWeekTotals } from './strength-sport-aggregates';
 import { isBodyweightExerciseSS } from './strength-sport-load-model';
+import { getSSCycleById } from '../../data/ss-cycles/ss-cycle-index';
+import type { SSCycleTemplate, SSExerciseSpec } from '../../data/ss-cycles/ss-types';
 
 export interface ExerciseLocation {
   week: number;
@@ -190,8 +197,31 @@ function parseFirstInt(raw: unknown, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
-function roundToHalfKg(value: number): number {
-  return Math.max(0.5, Math.round(value * 2) / 2);
+function findCycleExerciseSpec(
+  template: SSCycleTemplate | undefined,
+  id: string,
+  week: number,
+  day: number,
+): SSExerciseSpec | undefined {
+  if (!template) return undefined;
+  const weeks = template.weeks || [];
+  const sameWeek = weeks[week - 1];
+  if (sameWeek) {
+    const sameDay = sameWeek[day - 1];
+    const dayHit = sameDay?.exercises?.find((e) => e.id === id);
+    if (dayHit) return dayHit;
+    for (const d of sameWeek) {
+      const hit = d.exercises?.find((e) => e.id === id);
+      if (hit) return hit;
+    }
+  }
+  for (const wk of weeks) {
+    for (const d of wk) {
+      const hit = d.exercises?.find((e) => e.id === id);
+      if (hit) return hit;
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -224,13 +254,54 @@ export function replaceExerciseInPlan(
   let warnedMissingPm = false;
 
   const wm = plan.workMax || {};
+  const snapAny: any = (plan as any).inputSnapshot || {};
+  const weekNumRaw = Number(found.week?.week ?? loc.week);
+  const weekNum = Number.isFinite(weekNumRaw) ? weekNumRaw : 1;
+  const dayNumRaw = Number(found.session?.day ?? loc.day);
+  const dayNum = Number.isFinite(dayNumRaw) && dayNumRaw > 0 ? dayNumRaw : 1;
+  const cycleId = typeof snapAny.cycleId === 'string' ? snapAny.cycleId : undefined;
+  const faithfulCycle = !!cycleId && (snapAny.cycleMode == null || snapAny.cycleMode === 'faithful');
+  const cycleTemplate = cycleId ? getSSCycleById(cycleId) : undefined;
+  const cycleSpec = cycleId ? findCycleExerciseSpec(cycleTemplate, rid, weekNum, dayNum) : undefined;
   // Неизвестный id (нет в SS_EX_META) или bodyweight-упражнение не получают ПМ из
   // basePmFor: иначе неизвестный id унаследовал бы фолбэк backSquat.
-  const knownLift = Object.prototype.hasOwnProperty.call(SS_EX_META, rid) && !isBodyweightExerciseSS(rid);
-  const fb = knownLift ? basePmFallbackKey(rid, wm) : null;
-  const pm = knownLift ? basePmFor(rid, wm) : 0;
+  const templateBodyweight = !!cycleSpec?.bodyweight;
+  const isBodyweightTarget = isBodyweightExerciseSS(rid) || templateBodyweight;
+  const knownLift = Object.prototype.hasOwnProperty.call(SS_EX_META, rid) && !isBodyweightTarget;
+  // В цикле явный ex.base из шаблона (при реальном ПМ ключа) — не placeholder.
+  const templateBaseKey = cycleSpec?.base;
+  const explicitTemplateBase = !!(templateBaseKey && Number((wm as any)[templateBaseKey]) > 0);
+  const fb = knownLift ? (explicitTemplateBase ? null : basePmFallbackKey(rid, wm)) : null;
   const useRealPm = knownLift && fb == null;
-  const variantFactor = variantPmFactor(rid);
+  const snapWeeks = Number(snapAny.weeks);
+  const planWeeks = Number(plan.weeks);
+  const totalWeeks =
+    Number.isFinite(snapWeeks) && snapWeeks > 0
+      ? snapWeeks
+      : Number.isFinite(planWeeks) && planWeeks > 0
+        ? planWeeks
+        : weekNum;
+  // Вес нового упражнения — через единый резолвер builder:
+  // builder: basePmFor × variantPmFactor × pmForWeek по inputSnapshot;
+  // цикл: basePmFor (или ex.base × baseMult) × tmFactor, faithful — без прогрессии,
+  // adapt — с pmForWeek. Плюс STRONG_FALLBACK_COEFF без спец-снарядов,
+  // female-коэффициенты, gentleFactor травм и округление 2.5 кг — как у builder.
+  const weightInput: any = {
+    ...snapAny,
+    weeks: totalWeeks,
+    level: snapAny.level ?? plan.level,
+    goal: snapAny.goal ?? plan.goal,
+    workMax: wm,
+  };
+  const weightOpts = cycleId
+    ? {
+        cycle: true,
+        faithful: faithfulCycle,
+        tmFactor: cycleTemplate?.meta.tmFactor ?? 1,
+        base: cycleSpec?.base,
+        baseMult: cycleSpec?.baseMult,
+      }
+    : undefined;
 
   const oldWorkSets = Array.isArray(old.workSets) ? old.workSets : [];
   let sourceSets: StrengthSportSet[];
@@ -256,14 +327,29 @@ export function replaceExerciseInPlan(
 
   const newWorkSets: StrengthSportSet[] = sourceSets.map((set) => {
     const s = set ?? ({} as StrengthSportSet);
+    if (isBodyweightTarget) {
+      // Bodyweight: снаряд не назначается — вес 0, чужой pct старого упражнения
+      // очищен; ПМ/placeholder тут не при чём (предупреждения нет).
+      const { pct: _oldPct, ...rest } = s as any;
+      return { ...rest, weight: 0 } as StrengthSportSet;
+    }
     const pct = typeof s.pct === 'number' && Number.isFinite(s.pct) ? s.pct : 0;
     if (pct > 0 && useRealPm) {
-      usedReplacedPm = true;
-      return { ...s, weight: roundToHalfKg((pm * variantFactor * pct) / 100) };
+      const resolvedWeight = resolveStrengthSportWeight(rid, weightInput, pct / 100, weekNum, weightOpts);
+      if (resolvedWeight > 0) {
+        usedReplacedPm = true;
+        return { ...s, weight: resolvedWeight };
+      }
     }
-    if (pct > 0 && !useRealPm && !warnedMissingPm) {
-      warnedMissingPm = true;
-      warnings.push(`ПМ для «${rname}» не найден (placeholder) — вес оставлен как был, проверьте вручную`);
+    if (pct > 0) {
+      if (!warnedMissingPm) {
+        warnedMissingPm = true;
+        warnings.push(`ПМ для «${rname}» не найден (placeholder) — вес оставлен как был, проверьте вручную`);
+      }
+      // Вес оставлен (bodyweight/неизвестный id/placeholder) — чужой pct не сохраняем:
+      // он относился к старому упражнению и врал бы в аудите/печати.
+      const { pct: _oldPct, ...rest } = s as any;
+      return rest as StrengthSportSet;
     }
     return { ...s };
   });
@@ -282,7 +368,7 @@ export function replaceExerciseInPlan(
     pattern: nextPattern,
     sets: newWorkSets.length,
     workSets: newWorkSets,
-    weight: typeof firstWeight === 'number' ? firstWeight : old.weight,
+    weight: isBodyweightTarget ? 0 : typeof firstWeight === 'number' ? firstWeight : old.weight,
   };
 
   const newSession = {
@@ -293,6 +379,8 @@ export function replaceExerciseInPlan(
     ...found.week,
     sessions: found.week.sessions.map((s, i) => (i === found.sessionIndex ? newSession : s)),
   };
+  // Недельные суммы обязаны следовать за новыми workSets (вес/тоннаж замены).
+  recomputeWeekTotals(newWeek);
   const newWeeksData = plan.weeksData.map((w, i) => (i === found.weekIndex ? newWeek : w));
   const newPlan: StrengthSportPlan = { ...plan, weeksData: newWeeksData };
 

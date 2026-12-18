@@ -74,6 +74,8 @@ describe('P2-6 UI: StrengthPlansLibraryCard', () => {
     seed();
     const onLoad = vi.fn();
     const { container } = render(<StrengthPlansLibraryCard onLoad={onLoad} />);
+    // lazyBody: до раскрытия тело карточки не смонтировано.
+    expect(container.querySelectorAll('[data-ss="library-item"]').length).toBe(0);
     openCard();
     const items = container.querySelectorAll('[data-ss="library-item"]');
     expect(items.length).toBe(2);
@@ -129,15 +131,33 @@ describe('P2-6 UI: StrengthPlansLibraryCard', () => {
     delete store[LIST_KEY];
     delete store[PLAN_KEY];
     fireEvent.click(within(first).getByRole('button', { name: 'Удалить' }));
+    expect(container.querySelector('[data-ss="library-delete-confirm"]')).toBeTruthy();
+    fireEvent.click(within(first).getByRole('button', { name: 'Подтвердить' }));
     expect(container.querySelector('[data-ss="library-status"]')?.textContent).toContain('Не удалось удалить план');
   });
 
-  it('удаление текущего плана: список стал 1, честное сообщение', () => {
+  it('удаление текущего плана: inline-подтверждение (2 клика), список стал 1, честное сообщение', () => {
     seed();
     const { container } = render(<StrengthPlansLibraryCard />);
     openCard();
     const first = container.querySelector('[data-ss="library-item"]') as HTMLElement;
+    // Первый клик не удаляет: показываем «Подтвердить»/«Отмена».
     fireEvent.click(within(first).getByRole('button', { name: 'Удалить' }));
+    expect(container.querySelectorAll('[data-ss="library-item"]').length).toBe(2);
+    expect(container.querySelector('[data-ss="library-delete-confirm"]')).toBeTruthy();
+    expect(
+      JSON.parse(store[LIST_KEY])
+        .map((p: any) => p.id)
+        .sort(),
+    ).toEqual(['plan-a', 'plan-b']);
+
+    // «Отмена» закрывает подтверждение и ничего не удаляет.
+    fireEvent.click(within(first).getByRole('button', { name: 'Отмена' }));
+    expect(container.querySelector('[data-ss="library-delete-confirm"]')).toBeNull();
+    expect(container.querySelectorAll('[data-ss="library-item"]').length).toBe(2);
+
+    fireEvent.click(within(first).getByRole('button', { name: 'Удалить' }));
+    fireEvent.click(within(first).getByRole('button', { name: 'Подтвердить' }));
 
     const items = container.querySelectorAll('[data-ss="library-item"]');
     expect(items.length).toBe(1);
@@ -146,6 +166,34 @@ describe('P2-6 UI: StrengthPlansLibraryCard', () => {
     );
     expect(JSON.parse(store[LIST_KEY]).map((p: any) => p.id)).toEqual(['plan-a']);
     expect(store[PLAN_KEY]).toBeUndefined();
+  });
+
+  it('переименование: Enter сохраняет имя, «Отмена» закрывает без изменений', () => {
+    seed();
+    const { container } = render(<StrengthPlansLibraryCard />);
+    openCard();
+    const second = container.querySelector('[data-ss="library-item"][data-plan-id="plan-b"]') as HTMLElement;
+    expect(second).toBeTruthy();
+
+    // Отмена: имя в хранилище и UI не меняется, редактирование закрывается.
+    fireEvent.click(within(second).getByRole('button', { name: 'Переименовать' }));
+    const input = screen.getByLabelText('Название плана') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'Черновик' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+    expect(screen.queryByLabelText('Название плана')).toBeNull();
+    expect(second.textContent || '').not.toContain('Черновик');
+    expect(JSON.parse(store[LIST_KEY]).find((p: any) => p.id === 'plan-b').name).toBeUndefined();
+
+    // Enter сохраняет имя.
+    fireEvent.click(within(second).getByRole('button', { name: 'Переименовать' }));
+    const input2 = screen.getByLabelText('Название плана') as HTMLInputElement;
+    fireEvent.change(input2, { target: { value: 'План по Enter' } });
+    fireEvent.keyDown(input2, { key: 'Enter', code: 'Enter' });
+    expect(screen.queryByLabelText('Название плана')).toBeNull();
+    expect(JSON.parse(store[LIST_KEY]).find((p: any) => p.id === 'plan-b').name).toBe('План по Enter');
+    expect(container.querySelector('[data-ss="library-status"]')?.textContent).toContain('Имя сохранено');
+    const renamed = container.querySelector('[data-ss="library-item"][data-plan-id="plan-b"]') as HTMLElement;
+    expect(renamed.textContent || '').toContain('План по Enter');
   });
 
   it('пустой стор: «Сохранённых планов нет — соберите план в конструкторе», без select/checkbox', () => {
@@ -401,6 +449,10 @@ describe('Волна 6 UI: сравнение сохранённых плано�
     expect(container.querySelector('[data-ss="library-compare-result"]')).toBeTruthy();
 
     fireEvent.click(within(itemOf(container, 'cmp-a')).getByRole('button', { name: 'Удалить' }));
+    // Первый клик — только inline-подтверждение, сравнение и план на месте.
+    expect(itemOf(container, 'cmp-a')).toBeTruthy();
+    expect(container.querySelector('[data-ss="library-compare-result"]')).toBeTruthy();
+    fireEvent.click(within(itemOf(container, 'cmp-a')).getByRole('button', { name: 'Подтвердить' }));
     expect(container.querySelector('[data-ss="library-compare-result"]')).toBeNull();
     expect(itemOf(container, 'cmp-a')).toBeNull();
     expect(pickOf(container, 'cmp-b').getAttribute('aria-pressed')).toBe('true');

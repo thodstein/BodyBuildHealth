@@ -10,7 +10,11 @@ import { localIsoDate } from '../workout-logger.engine';
 
 // ——— P1: весовая категория ———
 export type SmSex = 'male' | 'female';
-export interface SmWeightClass { id: string; label: string; capKg: number | null }
+export interface SmWeightClass {
+  id: string;
+  label: string;
+  capKg: number | null;
+}
 
 export const SM_WEIGHT_CLASSES_M: SmWeightClass[] = [
   { id: '<80', label: 'до 80', capKg: 80 },
@@ -58,7 +62,12 @@ export function weightClassLine(bodyweightKg: number, cls: string, sex: SmSex): 
 }
 
 /** Класс в input сборки: только strongman (у ТА — свои IWF-категории через getIWFCategory, SM-шкалу не подсовываем). */
-export function weightClassForInput(mode: string, weightClass: string, bodyweightKg: number, sex: SmSex): string | undefined {
+export function weightClassForInput(
+  mode: string,
+  weightClass: string,
+  bodyweightKg: number,
+  sex: SmSex,
+): string | undefined {
   if (mode !== 'strongman') return undefined;
   return weightClass || weightClassFor(bodyweightKg, sex);
 }
@@ -87,25 +96,55 @@ export const STONE_ARMS_CUE = 'руки-канаты, локти прямые';
 export const VIKING_GATE_NOTE = 'без двойного сгибания колен (no-rep)';
 
 export function isStoneId(id: string): boolean {
-  return ['atlas_stone_load', 'atlas_stone_over_bar', 'natural_stone_shoulder', 'stone_lift', 'sandbag_shoulder', 'sandbag_load', 'sandbag_over_bar', 'keg_toss', 'keg_over_bar', 'keg_load'].includes(String(id));
+  return [
+    'atlas_stone_load',
+    'atlas_stone_over_bar',
+    'natural_stone_shoulder',
+    'stone_lift',
+    'sandbag_shoulder',
+    'sandbag_load',
+    'sandbag_over_bar',
+    'keg_toss',
+    'keg_over_bar',
+    'keg_load',
+  ].includes(String(id));
 }
 export function isDeadliftId(id: string): boolean {
   const s = String(id).toLowerCase();
-  return s.includes('deadlift') || s === 'sumo_dl' || s === 'axle_deadlift' || s === 'car_deadlift_18' || s === 'car_deadlift_side' || s === 'deadlift_max';
+  return (
+    s.includes('deadlift') ||
+    s === 'sumo_dl' ||
+    s === 'axle_deadlift' ||
+    s === 'car_deadlift_18' ||
+    s === 'car_deadlift_side' ||
+    s === 'deadlift_max'
+  );
 }
 
 // ——— P4: чекины недели ———
-export interface SsCheckin { eventFatigue: number; grip: number; back: number; sleep: number; appetite: number }
+export interface SsCheckin {
+  eventFatigue: number;
+  grip: number;
+  back: number;
+  sleep: number;
+  appetite: number;
+}
 export const SS_CHECKIN_KEY = 'he_ss_checkin_v1';
 export const SS_CHECKIN_CAP = 12;
 
 export function scoreCheckin(c: SsCheckin): { score: number; suggestDeload: boolean } {
-  const vals = [c.eventFatigue, c.grip, c.back, c.sleep, c.appetite].map((v) => Math.max(1, Math.min(5, Number(v) || 1)));
+  const vals = [c.eventFatigue, c.grip, c.back, c.sleep, c.appetite].map((v) =>
+    Math.max(1, Math.min(5, Number(v) || 1)),
+  );
   const score = Math.round(((vals[0] + vals[1] + vals[2] + vals[3] + vals[4]) / 5) * 10) / 10;
   return { score, suggestDeload: score <= 2 };
 }
 
-export function pushCheckin(list: Array<SsCheckin & { date: string }>, c: SsCheckin, dateISO?: string): Array<SsCheckin & { date: string }> {
+export function pushCheckin(
+  list: Array<SsCheckin & { date: string }>,
+  c: SsCheckin,
+  dateISO?: string,
+): Array<SsCheckin & { date: string }> {
   // ЛОКАЛЬНАЯ дата: toISOString() — это UTC, в UTC+ вечером чек-ин уезжал
   // на «вчера» (плюс-минус сутки). Канон — localIsoDate из workout-logger.
   const next = [...(Array.isArray(list) ? list : []), { ...c, date: dateISO || localIsoDate() }];
@@ -117,12 +156,19 @@ export function loadCheckins(): Array<SsCheckin & { date: string }> {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SS_CHECKIN_KEY) : null;
     const arr = raw ? JSON.parse(raw) : [];
     return Array.isArray(arr) ? arr.filter((x) => x && typeof x === 'object').slice(-SS_CHECKIN_CAP) : [];
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }
-export function saveCheckins(list: Array<SsCheckin & { date: string }>): void {
+export function saveCheckins(list: Array<SsCheckin & { date: string }>): boolean {
   try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(SS_CHECKIN_KEY, JSON.stringify(list.slice(-SS_CHECKIN_CAP)));
-  } catch { /* quota — тихо */ }
+    if (typeof localStorage === 'undefined') return false;
+    localStorage.setItem(SS_CHECKIN_KEY, JSON.stringify(list.slice(-SS_CHECKIN_CAP)));
+    return true;
+  } catch {
+    /* quota/private mode — честный false, UI покажет предупреждение */
+    return false;
+  }
 }
 
 // ——— P5: block-модель + делод ———
@@ -144,12 +190,17 @@ export function deloadWeeksFor(totalWeeks: number, autoDeload: boolean): number[
 export function autoDeloadEffective(autoDeload: boolean, lastCheckin?: SsCheckin | null): boolean {
   if (autoDeload) return true;
   if (lastCheckin) {
-    try { if (scoreCheckin(lastCheckin).suggestDeload) return true; } catch { /* no-op */ }
+    try {
+      if (scoreCheckin(lastCheckin).suggestDeload) return true;
+    } catch {
+      /* no-op */
+    }
   }
   return false;
 }
 
-export const DELOAD_VS_TAPER_NOTE = 'Делод (нед 4/7/11) — плановый сброс внутри цикла; тапер — острый пик к дате старта (Rogerson 2024)';
+export const DELOAD_VS_TAPER_NOTE =
+  'Делод (нед 4/7/11) — плановый сброс внутри цикла; тапер — острый пик к дате старта (Rogerson 2024)';
 // waveForWeek удалён: волна считается внутри applyDUP (strength-sport-dup.ts, idx%3),
 // отдельный хелпер с другой индексацией врал бы. P6.
 

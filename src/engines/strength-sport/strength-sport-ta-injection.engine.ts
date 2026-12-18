@@ -9,9 +9,8 @@ import type { StrengthSportPlan, StrengthSportSession, StrengthSportExercise } f
 import { WL_WEAKPOINT_CORRECTION, type WLWeakPoint } from './strength-sport-weakpoint';
 import { TA_BIOMECH } from './strength-sport-biomechanics.engine';
 import { correctiveById, correctiveMetaOf } from './strength-sport-ta-corrective.engine';
-import { basePmFor, variantPmFactor } from './strength-sport-pool.engine';
-import { pmForWeek } from './strength-sport-progression';
-import { recomputeAllWeekTotals, refreshPctFromWeights } from './strength-sport-aggregates';
+import { basePmFor } from './strength-sport-pool.engine';
+import { recomputeAllWeekTotals } from './strength-sport-aggregates';
 import { auditInol } from './strength-sport-ta-inol.engine';
 import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
 import '../../core/exercise-catalog-ta-supplement';
@@ -62,7 +61,9 @@ function planIdOf(raw: string | null): string | null {
     const j = JSON.parse(raw);
     const id = j?.id ?? j?.plan?.id;
     return typeof id === 'string' && id ? id : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 interface TASnapshot {
@@ -79,9 +80,13 @@ function readSnapshot(): TASnapshot | string | null {
       const j = JSON.parse(prev);
       // V6-B2 формат {raw, planId, savedAt}; legacy — сырой план строкой
       if (j && typeof j === 'object' && typeof (j as any).raw === 'string') return j as TASnapshot;
-    } catch { /* legacy raw — ниже */ }
+    } catch {
+      /* legacy raw — ниже */
+    }
     return prev;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /** Снапшот текущего плана перед инъекцией (для отката). */
@@ -92,7 +97,9 @@ export function snapshotTAPlanForInject(): boolean {
     const snap: TASnapshot = { raw, planId: planIdOf(raw), savedAt: new Date().toISOString() };
     localStorage.setItem(TA_PLAN_PREV_KEY, JSON.stringify(snap));
     return true;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -118,11 +125,17 @@ export function rollbackTAPlanInject(): boolean {
     localStorage.setItem(TA_PLAN_KEY, snap.raw);
     localStorage.removeItem(TA_PLAN_PREV_KEY);
     return true;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 export function hasTAPlanPrev(): boolean {
-  try { return localStorage.getItem(TA_PLAN_PREV_KEY) != null; } catch { return false; }
+  try {
+    return localStorage.getItem(TA_PLAN_PREV_KEY) != null;
+  } catch {
+    return false;
+  }
 }
 
 export interface TAInjectionResult {
@@ -144,41 +157,58 @@ function computeBudgetTA(plan: StrengthSportPlan): number {
   return map[level] ?? 85;
 }
 
-export function injectTAWeakPoints(plan: StrengthSportPlan, weakPoints: WLWeakPoint[], opts: TAInjectionOpts = {}): TAInjectionResult {
+export function injectTAWeakPoints(
+  plan: StrengthSportPlan,
+  weakPoints: WLWeakPoint[],
+  opts: TAInjectionOpts = {},
+): TAInjectionResult {
   if (!weakPoints || weakPoints.length === 0) return { plan, injected: 0, skippedBudget: 0, skippedDup: 0, notes: [] };
   const copy: StrengthSportPlan = JSON.parse(JSON.stringify(plan));
   const budget = opts.budget ?? computeBudgetTA(plan as any);
-  let injected = 0, skippedBudget = 0, skippedDup = 0;
+  let injected = 0,
+    skippedBudget = 0,
+    skippedDup = 0;
   const notes: string[] = [];
 
   // dedup weakPoints
   const uniq = [...new Set(weakPoints)].slice(0, 3) as WLWeakPoint[];
   // E6 v2: недели инъекции (дефолт [0] — legacy week1-only)
-  const weekIdxs = Array.isArray(opts.weekIdxs) && opts.weekIdxs.length
-    ? opts.weekIdxs.filter(wi => Number.isInteger(wi) && wi >= 0)
-    : [0];
+  const weekIdxs =
+    Array.isArray(opts.weekIdxs) && opts.weekIdxs.length
+      ? opts.weekIdxs.filter((wi) => Number.isInteger(wi) && wi >= 0)
+      : [0];
 
   for (const wi of weekIdxs) {
     const week = copy.weeksData[wi];
     if (!week) continue;
-    if (week.deload) { notes.push(`⚠ нед ${week.week} — делод, пропуск`); continue; }
+    if (week.deload) {
+      notes.push(`⚠ нед ${week.week} — делод, пропуск`);
+      continue;
+    }
     for (const wp of uniq) {
       const corrList = (WL_WEAKPOINT_CORRECTION as any)[wp] as string[] | undefined;
       const bio = (TA_BIOMECH as any)[wp];
-      if (!corrList || !corrList[0]) { notes.push(`⚠ ${wp} — нет коррекции`); continue; }
+      if (!corrList || !corrList[0]) {
+        notes.push(`⚠ ${wp} — нет коррекции`);
+        continue;
+      }
       // E6 v2: предпочитаемая первой, остальные — fallback (без preferred — legacy: только corr[0])
       // C8: ⭐ из Коррекции — библиотечный id: принимается, если библиотека чинит эту фазу
       const pref = opts.preferredCorr?.[wp];
-      const prefLibOk = !!pref && (corrList.includes(pref) || (correctiveById(pref)?.targets as string[] || []).includes(wp));
-      const candidates = prefLibOk && pref
-        ? [pref, ...corrList.filter(c => c !== pref)]
-        : [corrList[0]];
+      const prefLibOk =
+        !!pref && (corrList.includes(pref) || ((correctiveById(pref)?.targets as string[]) || []).includes(wp));
+      const candidates = prefLibOk && pref ? [pref, ...corrList.filter((c) => c !== pref)] : [corrList[0]];
       // E6 v2: сеты/повторы/% из спец-блока и ранжира
       const specSets = opts.targetSetsByWeek?.[wi]?.[wp];
       const proto = opts.protocols?.[wp] || {};
-      const addSets = (specSets != null && specSets > 0) ? Math.round(specSets) : (proto.sets && proto.sets > 0 ? Math.round(proto.sets) : 3);
+      const addSets =
+        specSets != null && specSets > 0
+          ? Math.round(specSets)
+          : proto.sets && proto.sets > 0
+            ? Math.round(proto.sets)
+            : 3;
       const repsAvg = proto.reps && proto.reps > 0 ? Math.round(proto.reps) : 5;
-      const pctUsed = proto.pct && proto.pct > 0 ? proto.pct : Math.round((bio?.intensityPct ?? 0.70) * 100);
+      const pctUsed = proto.pct && proto.pct > 0 ? proto.pct : Math.round((bio?.intensityPct ?? 0.7) * 100);
       // dayMap поддержка
       const configuredDays = opts.dayMap?.[wp];
       let targetSession: StrengthSportSession | null = null;
@@ -187,11 +217,18 @@ export function injectTAWeakPoints(plan: StrengthSportPlan, weakPoints: WLWeakPo
         targetSession = week.sessions[dayIdx] ?? null;
       }
       if (!targetSession) targetSession = sessionForInjection(week, wp, (copy as any).mode !== 'hybrid');
-      if (!targetSession) { notes.push(`⚠ ${wp} — нет сессии (нед ${week.week})`); continue; }
+      if (!targetSession) {
+        notes.push(`⚠ ${wp} — нет сессии (нед ${week.week})`);
+        continue;
+      }
       // budget check weeklySets ЭТОЙ недели (кумулятивно с уже вставленным)
-      const weeklySets = week.sessions.reduce((a: number, s: any) => a + s.exercises.reduce((aa: number, e: any) => aa + (e.sets || 0), 0), 0);
+      const weeklySets = week.sessions.reduce(
+        (a: number, s: any) => a + s.exercises.reduce((aa: number, e: any) => aa + (e.sets || 0), 0),
+        0,
+      );
       if (weeklySets + addSets > budget) {
-        skippedBudget++; notes.push(`⊘ ${wp} → превысит Budget ${budget} (нед ${week.week}: ${weeklySets}+${addSets})`);
+        skippedBudget++;
+        notes.push(`⊘ ${wp} → превысит Budget ${budget} (нед ${week.week}: ${weeklySets}+${addSets})`);
         continue;
       }
       // перебор кандидатов: первый отсутствующий в сессии
@@ -205,16 +242,18 @@ export function injectTAWeakPoints(plan: StrengthSportPlan, weakPoints: WLWeakPo
             notes.push(`⊘ ${corrId} — не штанга (${eq}), в план не вставляется (нед ${week.week})`);
             continue;
           }
-        } catch { /* meta недоступна — вставляем как раньше */ }
+        } catch {
+          /* meta недоступна — вставляем как раньше */
+        }
         // dedup по id в ЭТОЙ сессии
-        if (targetSession.exercises.some(e => e.id === corrId || e.id.toLowerCase() === corrId.toLowerCase())) {
+        if (targetSession.exercises.some((e) => e.id === corrId || e.id.toLowerCase() === corrId.toLowerCase())) {
           skippedDup++;
           continue;
         }
         // build exercise
         const wm = opts.workMax ?? (copy as any).workMax ?? (copy as any).inputSnapshot?.workMax ?? {};
         const basePm = basePmForTA(corrId, wm);
-        const weight = Math.round(basePm * (pctUsed / 100) / 2.5) * 2.5;
+        const weight = Math.round((basePm * (pctUsed / 100)) / 2.5) * 2.5;
         const rir = 2;
         const tempo = 'X-0-X-0';
         const rest = 120;
@@ -230,7 +269,10 @@ export function injectTAWeakPoints(plan: StrengthSportPlan, weakPoints: WLWeakPo
           tempo,
           restSeconds: rest,
           weight,
-          workSets: Array.from({ length: addSets }, () => ({ reps: repsAvg, rir, weight, pct: pctUsed, tempo, restSeconds: rest } as any)),
+          workSets: Array.from(
+            { length: addSets },
+            () => ({ reps: repsAvg, rir, weight, pct: pctUsed, tempo, restSeconds: rest }) as any,
+          ),
           warmupSets: [],
         } as any;
         // вставляем в конец сессии (аксессуар)
@@ -238,7 +280,9 @@ export function injectTAWeakPoints(plan: StrengthSportPlan, weakPoints: WLWeakPo
         // обновим week totals если есть
         if (typeof week.totalSets === 'number') week.totalSets += addSets;
         injected++;
-        notes.push(`✓ ${wp} → ${corrId} в ${targetSession.sessionTag} ${addSets}×${repsAvg} @${pctUsed}% (нед ${week.week})`);
+        notes.push(
+          `✓ ${wp} → ${corrId} в ${targetSession.sessionTag} ${addSets}×${repsAvg} @${pctUsed}% (нед ${week.week})`,
+        );
         placed = true;
         break;
       }
@@ -247,15 +291,16 @@ export function injectTAWeakPoints(plan: StrengthSportPlan, weakPoints: WLWeakPo
   }
 
   if (injected > 0) {
-    copy.rationale = [...(copy.rationale || []), `ТА-диагностика: инъецировано ${injected} коррекций (${uniq.join(', ')})`];
+    copy.rationale = [
+      ...(copy.rationale || []),
+      `ТА-диагностика: инъецировано ${injected} коррекций (${uniq.join(', ')})`,
+    ];
     // Инъекция меняет workSets: недельные суммы и PRO-аудиты обязаны следовать за
     // фактическим планом, иначе карточки объёма/INOL и тоннаж остаются от старой версии.
+    // pct вставленной коррекции = протокольный % от её базы (basePmForTA × pctUsed/100 —
+    // тот же вес), чужие pct не пересчитываем: они уже финальные (variant/прогрессия/
+    // tmFactor цикла), а глобальный refresh ломал SM-id вне SS_EX_META и faithful-циклы.
     recomputeAllWeekTotals(copy.weeksData);
-    const snap: any = copy.inputSnapshot || {};
-    refreshPctFromWeights(copy.weeksData, (ex, wk) => {
-      const base = basePmFor(ex.id, snap.workMax || copy.workMax || {}) * variantPmFactor(ex.id);
-      return pmForWeek(base, wk.week, snap, ex.id);
-    });
     // Opener-сингл — 90% от ПМ, а не от тренировочного максимума недели.
     for (const wk of copy.weeksData)
       for (const sess of wk.sessions)

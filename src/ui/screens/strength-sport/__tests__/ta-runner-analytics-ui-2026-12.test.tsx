@@ -191,6 +191,38 @@ describe('StrengthSessionRunner: отмена последнего сета', ()
     expect(band8090).toContain('1/1');
   });
 
+  it('отказ сохранения сета: не выдаётся за сохранённый, следующий успешный сет сохраняет оба', () => {
+    const onLogChange = vi.fn();
+    const { container } = render(<StrengthSessionRunner plan={planFixture()} onLogChange={onLogChange} />);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Сделано: Рывок сет 1' }));
+      const err = container.querySelector('[data-runner-save-error]');
+      expect(err).toBeTruthy();
+      expect(err!.textContent || '').toContain('Не сохранено локально');
+      expect(onLogChange).not.toHaveBeenCalled();
+      // Сет не отражён как сохранённый: storage пуст, сводка не изменилась,
+      // таймер отдыха остался на первом сете (90 с).
+      expect(storedLog()).toHaveLength(0);
+      expect(container.querySelector('[data-ss="session-summary"]')!.textContent || '').toContain('0/0');
+      expect((container.querySelector('[data-rest-timer]') as HTMLElement).textContent).toBe('01:30');
+    } finally {
+      spy.mockRestore();
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Сделано: Рывок сет 2' }));
+    expect(container.querySelector('[data-runner-save-error]')).toBeNull();
+    expect(onLogChange).toHaveBeenCalledTimes(1);
+    const stored = storedLog();
+    expect(stored).toHaveLength(2);
+    expect(stored.map((e) => e.setIndex).sort()).toEqual([0, 1]);
+    expect(container.querySelector('[data-ss="session-summary"]')!.textContent || '').toContain('2/2');
+    // Второй сет применил свой таймер отдыха (120 с у Рывка сет 2).
+    expect((container.querySelector('[data-rest-timer]') as HTMLElement).textContent).toBe('02:00');
+  });
+
   it('ошибка localStorage.setItem при отмене → data-runner-save-error, onLogChange не зовётся', () => {
     const onLogChange = vi.fn();
     const { container } = render(<StrengthSessionRunner plan={planFixture()} onLogChange={onLogChange} />);
