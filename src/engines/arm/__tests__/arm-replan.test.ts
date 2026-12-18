@@ -369,3 +369,147 @@ describe('arm-replan: кап workMax и инварианты остатка', ()
     expect(linesFromIndex).toBe(armReplanLines);
   });
 });
+
+describe('arm-replan: ставка прогрессии snapshot (mirror arm-builder)', () => {
+  function planWithSnapshot(weekCount: number, snapshot: Record<string, unknown>): ArmPlan {
+    const plan = makePlan(weekCount) as any;
+    plan.inputSnapshot = { ...plan.inputSnapshot, ...snapshot };
+    return plan as ArmPlan;
+  }
+
+  it('auto без явной ставки и цикла → дефолт 0.5%/нед (source: авто-дефолт arm-builder)', () => {
+    const res = replanArmMesoFromFact(planWithSnapshot(4, { progressionStyle: 'auto' }), aheadFacts, { fromWeek: 2 });
+    expect(res.changed).toBe(true);
+    expect(res.plan.weeks[1].sessions[0].exercises[0].workSets[0].weight).toBe(82.5);
+    const lines = armReplanLines(res).join('\n');
+    expect(lines).toContain('auto +0.5%/нед (дефолт arm-builder)');
+    expect(lines).not.toMatch(/linear \+/);
+  });
+
+  it('явная линейная ставка (progressionStyle linear + cyclePctPerWeek 2) → linear +2%/нед, вес по 2%', () => {
+    const res = replanArmMesoFromFact(
+      planWithSnapshot(4, { progressionStyle: 'linear', cyclePctPerWeek: 2 }),
+      aheadFacts,
+      { fromWeek: 2 },
+    );
+    expect(res.changed).toBe(true);
+    // 82 × 1.02 = 83.64 → округление до 0.5 кг = 83.5
+    expect(res.plan.weeks[1].sessions[0].exercises[0].workSets[0].weight).toBe(83.5);
+    const lines = armReplanLines(res).join('\n');
+    expect(lines).toContain('linear +2%/нед (явная ставка)');
+    expect(lines).not.toContain('дефолт arm-builder');
+  });
+
+  it('цикл с дефолтом 0 (brzenk_1_1) + linear без ставки → фактический 0%, не +0.5%/нед', () => {
+    const res = replanArmMesoFromFact(
+      planWithSnapshot(8, { progressionStyle: 'linear', cycleId: 'brzenk_1_1' }),
+      aheadFacts,
+      { fromWeek: 2 },
+    );
+    expect(res.changed).toBe(false);
+    expect(res.plan.weeks[1].sessions[0].exercises[0].workSets[0].weight).toBe(82);
+    const lines = armReplanLines(res).join('\n');
+    expect(lines).toMatch(/0%\/нед/);
+    expect(lines).not.toMatch(/\+0\.5%\/нед/);
+    expect(lines).not.toMatch(/linear \+/);
+  });
+
+  it('цикл с дефолтом 0 (brzenk_1_1) + auto → mirror builder: авто-дефолт 0.5, не «дефолт цикла»', () => {
+    const res = replanArmMesoFromFact(
+      planWithSnapshot(8, { progressionStyle: 'auto', cycleId: 'brzenk_1_1' }),
+      aheadFacts,
+      { fromWeek: 2 },
+    );
+    expect(res.changed).toBe(true);
+    expect(res.plan.weeks[1].sessions[0].exercises[0].workSets[0].weight).toBe(82.5);
+    const lines = armReplanLines(res).join('\n');
+    expect(lines).toContain('auto +0.5%/нед (дефолт arm-builder)');
+    expect(lines).not.toMatch(/дефолт цикла/);
+  });
+
+  it('cycle fit exact (strengthlog_8, 8 нед) → дефолт цикла 0.5%/нед, source цикла (не auto/linear)', () => {
+    const res = replanArmMesoFromFact(
+      planWithSnapshot(8, { progressionStyle: 'auto', cycleId: 'strengthlog_8' }),
+      aheadFacts,
+      { fromWeek: 2 },
+    );
+    expect(res.changed).toBe(true);
+    expect(res.plan.weeks[1].sessions[0].exercises[0].workSets[0].weight).toBe(82.5);
+    const lines = armReplanLines(res).join('\n');
+    expect(lines).toContain('дефолт цикла strengthlog_8 +0.5%/нед');
+    expect(lines).not.toContain('дефолт arm-builder');
+    expect(lines).not.toMatch(/linear \+/);
+  });
+
+  it('cycle fit без consent (4 нед vs 8) → дефолт цикла не применяется; с cycleConsent — применяется', () => {
+    const noConsent = replanArmMesoFromFact(
+      planWithSnapshot(4, { progressionStyle: 'auto', cycleId: 'strengthlog_8' }),
+      aheadFacts,
+      { fromWeek: 2 },
+    );
+    expect(armReplanLines(noConsent).join('\n')).toContain('дефолт arm-builder');
+    expect(armReplanLines(noConsent).join('\n')).not.toMatch(/дефолт цикла/);
+    const consent = replanArmMesoFromFact(
+      planWithSnapshot(4, { progressionStyle: 'auto', cycleId: 'strengthlog_8', cycleConsent: true }),
+      aheadFacts,
+      { fromWeek: 2 },
+    );
+    expect(armReplanLines(consent).join('\n')).toContain('дефолт цикла strengthlog_8 +0.5%/нед');
+  });
+
+  it('явный 0 (cyclePctPerWeek: 0) → 0%/нед, вес не растёт; никаких +0.5/+2.5% в rationale', () => {
+    const res = replanArmMesoFromFact(
+      planWithSnapshot(4, { progressionStyle: 'auto', cyclePctPerWeek: 0 }),
+      aheadFacts,
+      { fromWeek: 2 },
+    );
+    expect(res.changed).toBe(false);
+    expect(res.changes).toEqual([]);
+    expect(res.plan.weeks[1].sessions[0].exercises[0].workSets[0].weight).toBe(82);
+    const lines = armReplanLines(res).join('\n');
+    expect(lines).toMatch(/0%\/нед/);
+    expect(lines).not.toMatch(/\+0\.5%\/нед/);
+    expect(lines).not.toMatch(/\+2\.5%/);
+    expect(lines).not.toContain('мезо-ставка');
+  });
+
+  it('только mesoRatePct (кросс-мезо) не подменяет недельный шаг → 0%/нед', () => {
+    const res = replanArmMesoFromFact(planWithSnapshot(4, { progressionStyle: 'auto', mesoRatePct: 2 }), aheadFacts, {
+      fromWeek: 2,
+    });
+    expect(res.changed).toBe(false);
+    expect(res.plan.weeks[1].sessions[0].exercises[0].workSets[0].weight).toBe(82);
+    const lines = armReplanLines(res).join('\n');
+    expect(lines).toMatch(/0%\/нед/);
+    expect(lines).not.toMatch(/мезо-ставка/);
+    expect(lines).not.toMatch(/\+0\.5%\/нед/);
+  });
+
+  it('double: шаг +2.5% между блоками (честный source), не linear/+0.5', () => {
+    const res = replanArmMesoFromFact(
+      planWithSnapshot(8, { progressionStyle: 'double', cyclePctPerWeek: 0 }),
+      aheadFacts,
+      { fromWeek: 2 },
+    );
+    expect(res.changed).toBe(true);
+    expect(res.plan.weeks[1].sessions[0].exercises[0].workSets[0].weight).toBe(84);
+    const lines = armReplanLines(res).join('\n');
+    expect(lines).toContain('double +2.5% между блоками');
+    expect(lines).not.toMatch(/linear \+/);
+    expect(lines).not.toMatch(/\+0\.5%\/нед/);
+  });
+
+  it('wave: шаг +1.5% за блок (source wave), без подмены линейной ставкой', () => {
+    const res = replanArmMesoFromFact(
+      planWithSnapshot(8, { progressionStyle: 'wave', cyclePctPerWeek: 0 }),
+      aheadFacts,
+      { fromWeek: 2 },
+    );
+    expect(res.changed).toBe(true);
+    expect(res.plan.weeks[1].sessions[0].exercises[0].workSets[0].weight).toBe(83);
+    const lines = armReplanLines(res).join('\n');
+    expect(lines).toContain('wave +1.5% за блок');
+    expect(lines).not.toMatch(/linear \+/);
+    expect(lines).not.toMatch(/\+0\.5%\/нед/);
+  });
+});

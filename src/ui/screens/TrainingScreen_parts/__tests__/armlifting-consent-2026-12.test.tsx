@@ -8,7 +8,7 @@
  *  - в исходнике нет нативного checkbox (kit-контрол AdChip).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
 import { ArmliftingDiagnosticsHub } from '../ArmliftingDiagnosticsHub';
@@ -323,5 +323,71 @@ describe('ArmliftingDiagnosticsHub: consent 2026-12', () => {
     expect(rtInput().value).toBe('91');
     expect(localStorage.getItem(CONSENT_KEY)).toBe('1');
     expect(localStorage.getItem('he_armlifting_consent_v1')).toBeNull();
+  });
+});
+
+describe('ArmliftingDiagnosticsHub: consent-чип синхронизируется с реальным маркером', () => {
+  const chip = () => screen.getByRole('button', { name: 'Согласие на хранение данных здоровья' });
+
+  it('внешний отзыв «0» при смонтированном: чип off на focus, клик снова даёт согласие', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ rtKg: '90', bwKg: '85', consent: true }));
+    render(<ArmliftingDiagnosticsHub />);
+    expect(chip().getAttribute('aria-pressed')).toBe('true');
+    expect(rtInput().value).toBe('90');
+
+    localStorage.setItem(CONSENT_KEY, '0');
+    act(() => {
+      fireEvent(window, new Event('focus'));
+    });
+    expect(chip().getAttribute('aria-pressed')).toBe('false');
+    expect(chip().textContent).toContain('Дать согласие на локальное хранение');
+    expect(card()?.getAttribute('data-on')).toBe('false');
+    expect(rtInput().value).toBe('');
+
+    fireEvent.click(chip());
+    expect(localStorage.getItem(CONSENT_KEY)).toBe('1');
+    expect(chip().getAttribute('aria-pressed')).toBe('true');
+    expect(chip().textContent).toContain('✓ Согласие дано — выключить');
+    expect(card()?.getAttribute('data-on')).toBe('true');
+    expect(rtInput().value).toBe('');
+  });
+
+  it('внешний отзыв «0» без события: клик читает реальный маркер и даёт согласие без воскрешения старых значений', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ rtKg: '90', bwKg: '85', consent: true }));
+    render(<ArmliftingDiagnosticsHub />);
+    expect(chip().getAttribute('aria-pressed')).toBe('true');
+    expect(rtInput().value).toBe('90');
+
+    localStorage.setItem(CONSENT_KEY, '0');
+    fireEvent.click(chip());
+    expect(localStorage.getItem(CONSENT_KEY)).toBe('1');
+    expect(chip().getAttribute('aria-pressed')).toBe('true');
+    expect(card()?.getAttribute('data-on')).toBe('true');
+    expect(rtInput().value).toBe('');
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) as string);
+    expect(saved.rtKg).toBe('');
+    expect(saved.bwKg).toBe('80');
+  });
+
+  it('внешнее согласие «1» после монтирования без согласия: чип on на storage, внешний отзыв — на visibilitychange', () => {
+    render(<ArmliftingDiagnosticsHub />);
+    expect(chip().getAttribute('aria-pressed')).toBe('false');
+
+    localStorage.setItem(CONSENT_KEY, '1');
+    act(() => {
+      fireEvent(window, new Event('storage'));
+    });
+    expect(chip().getAttribute('aria-pressed')).toBe('true');
+    expect(chip().textContent).toContain('✓ Согласие дано — выключить');
+    expect(card()?.getAttribute('data-on')).toBe('true');
+
+    localStorage.setItem(CONSENT_KEY, '0');
+    act(() => {
+      fireEvent(document, new Event('visibilitychange'));
+    });
+    expect(chip().getAttribute('aria-pressed')).toBe('false');
+    expect(card()?.getAttribute('data-on')).toBe('false');
   });
 });

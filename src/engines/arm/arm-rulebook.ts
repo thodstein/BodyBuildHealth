@@ -92,9 +92,24 @@ export interface Waf2026FoulRule {
   readonly source: string;
 }
 
-/** §5.4, §6–8 WAF Rules & Regulations (version 2026). */
+/** §1.2, §2.13, §4.1.4–4.1.4.1, §5.3.2–5.3.6 (WAF 2026): группы общих правил соревнований. */
+export type Waf2026GeneralRuleGroup = 'team' | 'straps' | 'equipment' | 'match' | 'injury';
+
+/** §1.2, §2.13, §4.1.4–4.1.4.1, §5.3.2–5.3.6 (WAF 2026): общее правило с источником. */
+export interface Waf2026GeneralRule {
+  readonly id: string;
+  readonly group: Waf2026GeneralRuleGroup;
+  readonly title: string;
+  readonly lines: readonly string[];
+  readonly source: string;
+  /** Пометка безопасности приложения (не правило WAF): не поощряет продолжать с травмой. */
+  readonly safetyNote?: string;
+}
+
+/** §1.2, §2.13, §4.1.4–4.1.4.1, §5.3.2–5.3.6, §5.4, §6–8 WAF Rules & Regulations (version 2026). */
 export interface Waf2026RulesSections {
   readonly version: '2026';
+  readonly generalRules: readonly Waf2026GeneralRule[];
   readonly paraRules: readonly Waf2026ParaRule[];
   readonly universalWords: readonly string[];
   readonly warnings: readonly string[];
@@ -110,6 +125,8 @@ export interface WafRuleset {
   readonly bracket: WafBracketRules;
   /** 1.4.7: правила мульти-зачёта (токены); отсутствует в 2025-снапшоте. */
   readonly multiEntryRules?: readonly string[];
+  /** §1.2, §2.13, §4.1.4–4.1.4.1, §5.3.2–5.3.6 (2026): общие правила соревнований. */
+  readonly generalRules?: readonly Waf2026GeneralRule[];
   /** §5.4, §6–8 (2026): Para-правила, универсальные слова, предупреждения и фолы. */
   readonly paraRules?: readonly Waf2026ParaRule[];
   readonly universalWords?: readonly string[];
@@ -1087,6 +1104,79 @@ const WAF_2026_CATEGORIES: readonly WafCategoryRule[] = [
 
 export const WAF_2026_RULES_SOURCE_VERSION = '2026' as const;
 
+/** §5.3.4 (WAF 2026): правило о травме — спортивное, а не медицинское; приоритет здоровья. */
+export const WAF_2026_INJURY_SAFETY_NOTE =
+  'Безопасность важнее спортивного правила: при травме приложение не рекомендует продолжать соревнование. Остановись и обратись к врачу — здоровье важнее результата и правила WAF о двух поражениях.';
+
+/** §1.2, §2.13, §4.1.4, §4.1.4.1, §5.3.2, §5.3.4, §5.3.6 (WAF Rules & Regulations, version 2026). */
+export const WAF_2026_GENERAL_RULES: readonly Waf2026GeneralRule[] = [
+  {
+    id: 'general-1-2',
+    group: 'team',
+    title: '1.2 Число в команде (Number in a Team)',
+    lines: [
+      '§1.2 До двух спортсменов на страну (up to two competitors per Country) в каждой категории правой и левой руки (right and left arm categories). Это включает Senior, Masters, Grand Masters, Disabled и Youth Divisions.',
+    ],
+    source: 'WAF Rules & Regulations (version 2026) §1.2',
+  },
+  {
+    id: 'general-2-13',
+    group: 'straps',
+    title: '2.13 Ремни (Straps)',
+    lines: [
+      '§2.13 При использовании ремни должны быть стандартного стиля 2,5 см (1") с пластиковой или металлической пряжкой (plastic or metal buckle) и не из велкро (not of velcro). Ремни, используемые WAF, будут шириной 2,5 см (1").',
+    ],
+    source: 'WAF Rules & Regulations (version 2026) §2.13',
+  },
+  {
+    id: 'general-4-1-4',
+    group: 'equipment',
+    title: '4.1.4 Снаряжение на руках (не допускается)',
+    lines: [
+      '§4.1.4 Кистевые обмотки (wrist wraps), ремни (straps), бинты/фиксаторы для локтя (elbow bandages/supports) или cups, защитные обмотки (protective wraps), кольца (rings) или браслеты (bangles) не допускаются на руках (not permitted on arms).',
+      '§4.1.4 Рука (arm) определяется как часть тела, начинающаяся от плеча (shoulder) и продолжающаяся до кончиков пальцев (fingertips).',
+    ],
+    source: 'WAF Rules & Regulations (version 2026) §4.1.4',
+  },
+  {
+    id: 'general-4-1-4-1',
+    group: 'equipment',
+    title: '4.1.4.1 Религиозные правила: эластичный рукав на локте',
+    lines: [
+      '§4.1.4.1 Там, где применяются религиозные правила (where religious rules apply), локоть может быть покрыт эластичным рукавом (stretch sleeve), предпочтительно противоположного цвета, чем накладка (elbow-pad), чтобы он был виден (visible). Снаряжение должно быть одобрено Исполнительным советом (Executive Board) до соревнования (before competition).',
+    ],
+    source: 'WAF Rules & Regulations (version 2026) §4.1.4.1',
+  },
+  {
+    id: 'general-5-3-2',
+    group: 'match',
+    title: '5.3.2 Давление назад через центр стола (Back pressure)',
+    lines: [
+      '§5.3.2 Давление назад (back pressure) в степени, при которой оно тянет руку соперника через отмеченный центр стола (marked centre of the table), не допускается. Это нарушение считается таким же, как фальстарт (false start).',
+    ],
+    source: 'WAF Rules & Regulations (version 2026) §5.3.2',
+  },
+  {
+    id: 'general-5-3-4',
+    group: 'injury',
+    title: '5.3.4 Травма во время соревнования',
+    lines: [
+      '§5.3.4 В случае травмы во время соревнования (injury during competition) имя спортсмена продолжает выноситься вперёд (continue to be brought forward), пока он/она не выполнит обязательство двух поражений (two-loss commitment). Матч, в котором спортсмен получил травму, считается поражением (regarded as a loss).',
+    ],
+    source: 'WAF Rules & Regulations (version 2026) §5.3.4',
+    safetyNote: WAF_2026_INJURY_SAFETY_NOTE,
+  },
+  {
+    id: 'general-5-3-6',
+    group: 'match',
+    title: '5.3.6 Старт матча в ремне или в хвате рефери',
+    lines: [
+      "§5.3.6 Спортсмены могут начать матч в ремне (in strap), или в хвате рефери (referee's grip), или в хвате рефери в ремне (referee's grip in the strap), если оба согласны на это (if both agree to do this).",
+    ],
+    source: 'WAF Rules & Regulations (version 2026) §5.3.6',
+  },
+];
+
 /** §5.4 Rules for Para-Armwrestling (WAF Rules & Regulations, version 2026). */
 export const WAF_2026_PARA_RULES: readonly Waf2026ParaRule[] = [
   {
@@ -1230,9 +1320,10 @@ export const WAF_2026_FOULS: readonly Waf2026FoulRule[] = [
   },
 ];
 
-/** §5.4, §6–8 WAF Rules & Regulations (version 2026): сгруппированные разделы. */
+/** §1.2, §2.13, §4.1.4–4.1.4.1, §5.3.2–5.3.6, §5.4, §6–8 WAF Rules & Regulations (version 2026): сгруппированные разделы. */
 export const WAF_2026_RULES_SECTIONS: Waf2026RulesSections = {
   version: WAF_2026_RULES_SOURCE_VERSION,
+  generalRules: WAF_2026_GENERAL_RULES,
   paraRules: WAF_2026_PARA_RULES,
   universalWords: WAF_2026_UNIVERSAL_WORDS,
   warnings: WAF_2026_WARNINGS,
@@ -1251,8 +1342,24 @@ const WAF_2026_SOURCE: RulebookSource = {
   authority: 'WAF',
   title: 'WAF Rules & Regulations (version 2026)',
   url: 'https://www.waf-armwrestling.com/wp-content/uploads/2026/10/2026-WAF-Rules.pdf',
-  verifiedAt: '2026-12-17',
-  sections: ['1.3', '1.4', '1.5', '2.1-2.3', '5.4', '6', '7', '8'],
+  verifiedAt: '2026-12-19',
+  sections: [
+    '1.2',
+    '1.3',
+    '1.4',
+    '1.5',
+    '2.1-2.3',
+    '2.13',
+    '4.1.4',
+    '4.1.4.1',
+    '5.3.2',
+    '5.3.4',
+    '5.3.6',
+    '5.4',
+    '6',
+    '7',
+    '8',
+  ],
 };
 
 const ARMLIFTING_USA_SOURCE: RulebookSource = {
@@ -1326,11 +1433,28 @@ const WAF_2026_RULES: WafRuleset = {
     'masters_40_plus_only_own_age_group_or_senior',
     'para_only_para_classes_not_able_athletes',
   ],
+  generalRules: WAF_2026_GENERAL_RULES,
   paraRules: WAF_2026_PARA_RULES,
   universalWords: WAF_2026_UNIVERSAL_WORDS,
   warnings: WAF_2026_WARNINGS,
   fouls: WAF_2026_FOULS,
-  sourceSections: ['1.3', '1.4', '1.5', '2.1-2.3', '5.4', '6', '7', '8'],
+  sourceSections: [
+    '1.2',
+    '1.3',
+    '1.4',
+    '1.5',
+    '2.1-2.3',
+    '2.13',
+    '4.1.4',
+    '4.1.4.1',
+    '5.3.2',
+    '5.3.4',
+    '5.3.6',
+    '5.4',
+    '6',
+    '7',
+    '8',
+  ],
 };
 
 const ARMLIFTING_USA_PROTOCOLS: readonly ImplementProtocol[] = [
@@ -1415,11 +1539,14 @@ export const WAF_2026_SNAPSHOT: RulebookSnapshot = {
   version: '2026',
   title: 'WAF Rules & Regulations (version 2026) snapshot',
   scope: 'waf_championships',
-  verifiedAt: '2026-12-17',
+  verifiedAt: '2026-12-19',
   sources: [WAF_2026_SOURCE],
   limitations: [
-    'Snapshot ограничен разделами 1.3–1.5, 2.1–2.3; разделы 5.4, 6–8 перенесены в правила/подсказки (Para-правила, универсальные слова, предупреждения, фолы, ремень). Разделы 5.1–5.3 и 9, а также правила сетки и ведения поединков 2026 не перепроверялись.',
+    'Snapshot ограничен разделами 1.2–1.5, 2.1–2.3, 2.13, 4.1.4–4.1.4.1, 5.3.2, 5.3.4, 5.3.6; разделы 1.2, 2.13, 4.1.4–4.1.4.1, 5.3.2, 5.3.4, 5.3.6, 5.4, 6–8 перенесены в правила/подсказки (общие правила, Para-правила, универсальные слова, предупреждения, фолы, ремень). Разделы 5.1–5.2, 5.3.1, 5.3.3, 5.3.5, 9, а также правила сетки и ведения поединков 2026 не перепроверялись.',
+    'В PDF WAF 2026 нумерация §5.3 содержит опечатки (внутри §5.3 повторяются 5.2.3, 5.2.4 и 5.3.1, а номер 5.3.2 встречается дважды — у back pressure и у pin); перенесённые пункты сопоставлены по тексту и порядку.',
+    'Поправок (amendments) к WAF 2026 на официальной странице правил и в поиске по сайту WAF на 2026-12-19 не найдено; старая ссылка на PDF за май 2026 (…/2026/05/2026-WAF-Rules.pdf) на странице правил возвращает 404, актуальный файл — …/2026/10/2026-WAF-Rules.pdf (Last-Modified 2026-10-23, 457056 байт, 19 PDF-страниц).',
     'Женские категории 60+/70+, PIDH и CPD в правилах WAF 2026 не перечислены (указаны только мужские); Junior 23 для PIDH/CPD/CPU в правилах не перечислены.',
+    '§5.3.4 описывает спортивное последствие травмы, а не медицинскую рекомендацию: приложение не поощряет продолжать соревнование с травмой (см. WAF_2026_INJURY_SAFETY_NOTE).',
     'Snapshot не заменяет event-specific инструкции организаторов; отсутствующая в правилах категория не выводится как глобальная.',
   ],
   rules: WAF_2026_RULES,

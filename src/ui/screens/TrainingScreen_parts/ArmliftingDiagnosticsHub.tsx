@@ -482,6 +482,8 @@ const f = (s: string): number | undefined => {
 
 export const ArmliftingDiagnosticsHub: React.FC = () => {
   const [state, setState] = useState<LiftState>(loadState);
+  // Маркер — источник истины для чипа: другой хаб/сессия может сменить его при смонтированном.
+  const consentOn = armliftConsentGranted();
   const [toast, setToast] = useState('');
   const showConsentLost = () => {
     setToast('Согласие ARM отозвано — health-данные не сохранены (работаем в памяти)');
@@ -572,6 +574,10 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
   const set = (patch: Partial<LiftState>) => save({ ...state, ...patch });
   /** Явное согласие: '1' включает запись, '0' фиксирует отказ (переживает reload). */
   const changeConsent = (next: boolean) => {
+    // Внешний отзыв маркера без sync-события: локальный state ещё «дано»,
+    // а маркер уже '0'. Повторное согласие не должно записать старые in-memory
+    // health-значения обратно — сбрасываем их и сохраняем дефолты.
+    const externalRevoke = state.consent && !armliftConsentGranted();
     try {
       if (typeof localStorage !== 'undefined') {
         if (next) {
@@ -592,8 +598,16 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
       /* noop */
     }
     if (next) {
-      save({ ...state, consent: true });
-      saveDiag({ ...diag }, true);
+      if (externalRevoke) {
+        const cleanState: LiftState = { ...DEFAULT_STATE, consent: true };
+        const cleanDiag: DiagState = { ...DEFAULT_DIAG, faultIds: [], painZones: [], rulesChecks: [] };
+        save(cleanState);
+        saveDiag(cleanDiag, true);
+        setArmliftPrefCorrState('');
+      } else {
+        save({ ...state, consent: true });
+        saveDiag({ ...diag }, true);
+      }
     } else {
       // Отзыв согласия очищает in-memory health-значения: иначе повторное
       // согласие без wipe записало бы старые данные обратно (review 2026-12-16).
@@ -603,6 +617,49 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
     }
     setHistTick((x) => x + 1);
   };
+
+  // Маркер согласия — источник истины: внешний отзыв/выдача (другой хаб/вкладка)
+  // синхронизирует state по focus/storage/visibilitychange, не дожидаясь reload.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncConsent = () => {
+      const actual = armliftConsentGranted();
+      if (actual === state.consent) return;
+      if (actual) {
+        // Внешнее согласие: включаем запись, но не перезаписываем storage
+        // текущими in-memory значениями до действия пользователя.
+        setState((prev) => (prev.consent ? prev : { ...prev, consent: true }));
+        setHistTick((x) => x + 1);
+      } else {
+        // Внешний отзыв: in-memory health-значения очищаем (как при отзыве кликом).
+        setState({ ...DEFAULT_STATE, consent: false });
+        setDiag({ ...DEFAULT_DIAG, faultIds: [], painZones: [], rulesChecks: [] });
+        setArmliftPrefCorrState('');
+        setHistTick((x) => x + 1);
+        setPlanNonce((x) => x + 1);
+      }
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (!e || e.key == null || e.key === CONSENT_KEY) syncConsent();
+    };
+    const onVisibility = () => syncConsent();
+    try {
+      window.addEventListener('storage', onStorage as EventListener);
+      window.addEventListener('focus', syncConsent as EventListener);
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
+    } catch {
+      return;
+    }
+    return () => {
+      try {
+        window.removeEventListener('storage', onStorage as EventListener);
+        window.removeEventListener('focus', syncConsent as EventListener);
+        if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
+      } catch {
+        /* noop */
+      }
+    };
+  }, [state.consent]);
 
   const report = useMemo(
     () =>
@@ -2882,23 +2939,23 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
       </AdCard>
       {/* Согласие: данные здоровья хранятся на устройстве только после явного согласия ('1'). */}
       <AdCard>
-        <div data-arm="lift-consent" data-on={state.consent ? 'true' : 'false'}>
+        <div data-arm="lift-consent" data-on={consentOn ? 'true' : 'false'}>
           <div style={{ fontSize: 12, lineHeight: 1.45 }}>
-            {state.consent
+            {consentOn
               ? '🔒 Замеры, диагностика движений и история сохраняются только на этом устройстве.'
               : 'Замеры и диагностика движений — данные здоровья. Они хранятся локально только с вашего согласия. Пока его нет, хаб работает в памяти и ничего не записывает.'}
           </div>
           <div className="ad-chips" style={{ marginTop: 8 }}>
             <AdChip
-              active={state.consent}
-              tone={state.consent ? 'green' : undefined}
+              active={consentOn}
+              tone={consentOn ? 'green' : undefined}
               data-arm="lift-consent-toggle"
               aria-label="Согласие на хранение данных здоровья"
-              onClick={() => changeConsent(!state.consent)}
+              onClick={() => changeConsent(!armliftConsentGranted())}
             >
-              {state.consent ? '✓ Согласие дано — выключить' : 'Дать согласие на локальное хранение'}
+              {consentOn ? '✓ Согласие дано — выключить' : 'Дать согласие на локальное хранение'}
             </AdChip>
-            {state.consent && (
+            {consentOn && (
               <AdBtn
                 variant="danger"
                 data-arm="lift-consent-wipe"
@@ -2912,7 +2969,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
         </div>
       </AdCard>
       {/* Аудит 2026-11: без согласия — предложение удалить ранее сохранённое (не удаляем молча). */}
-      {!state.consent && hasStoredHealth && (
+      {!consentOn && hasStoredHealth && (
         <AdBanner tone="warn" hook="lift-consent-offer">
           <div>Согласие не дано: новые данные здоровья не сохраняются. Ранее сохранённое можно удалить.</div>
           <AdBtn variant="ghost" data-arm="lift-consent-wipe" onClick={wipeStoredHealth}>

@@ -4,7 +4,7 @@
  * без согласия ничего не пишется, при согласии — пишется, отзыв даёт marker '0'.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 import { ArmDiagnosticsHub } from '../ArmDiagnosticsHub';
 import { loadRedFlagLog, loadRedFlags, saveRedFlags } from '../../../../engines/arm/arm-redflags.store';
@@ -402,6 +402,86 @@ describe('ArmDiagnosticsHub: consent gate', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe('ArmDiagnosticsHub: consent-чип синхронизируется с реальным маркером', () => {
+  const chip = () => screen.getByRole('button', { name: 'Согласие на хранение замеров' });
+  const cardEl = () => document.querySelector('[data-arm="arm-consent"]');
+
+  it('внешний отзыв «0» при смонтированном: чип off на focus, клик снова даёт согласие', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem(DIAG_KEY, JSON.stringify({ rtKg: '70' }));
+    render(<ArmDiagnosticsHub />);
+    expect(chip().getAttribute('aria-pressed')).toBe('true');
+    expect(rtInput().value).toBe('70');
+
+    localStorage.setItem(CONSENT_KEY, '0');
+    act(() => {
+      fireEvent(window, new Event('focus'));
+    });
+    expect(chip().getAttribute('aria-pressed')).toBe('false');
+    expect(chip().textContent).toContain('Дать согласие на локальное хранение');
+    expect(cardEl()?.getAttribute('data-on')).toBe('false');
+    expect(rtInput().value).toBe('');
+
+    fireEvent.click(chip());
+    expect(localStorage.getItem(CONSENT_KEY)).toBe('1');
+    expect(chip().getAttribute('aria-pressed')).toBe('true');
+    expect(chip().textContent).toContain('✓ Согласие дано — выключить');
+    expect(cardEl()?.getAttribute('data-on')).toBe('true');
+  });
+
+  it('внешний отзыв «0» без события: клик читает реальный маркер и даёт согласие, а не отзывает снова', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem(DIAG_KEY, JSON.stringify({ rtKg: '70' }));
+    render(<ArmDiagnosticsHub />);
+    expect(chip().getAttribute('aria-pressed')).toBe('true');
+
+    localStorage.setItem(CONSENT_KEY, '0');
+    fireEvent.click(chip());
+    expect(localStorage.getItem(CONSENT_KEY)).toBe('1');
+    expect(chip().getAttribute('aria-pressed')).toBe('true');
+    expect(cardEl()?.getAttribute('data-on')).toBe('true');
+    // старые скрытые замеры очищены (не воскресли после повторного согласия)
+    expect(localStorage.getItem(DIAG_KEY)).not.toContain('"rtKg":"70"');
+  });
+
+  it('внешнее согласие «1» после монтирования без согласия: чип on на storage, внешний отзыв — на visibilitychange', () => {
+    render(<ArmDiagnosticsHub />);
+    expect(chip().getAttribute('aria-pressed')).toBe('false');
+
+    localStorage.setItem(CONSENT_KEY, '1');
+    act(() => {
+      fireEvent(window, new Event('storage'));
+    });
+    expect(chip().getAttribute('aria-pressed')).toBe('true');
+    expect(chip().textContent).toContain('✓ Согласие дано — выключить');
+    expect(cardEl()?.getAttribute('data-on')).toBe('true');
+
+    localStorage.setItem(CONSENT_KEY, '0');
+    act(() => {
+      fireEvent(document, new Event('visibilitychange'));
+    });
+    expect(chip().getAttribute('aria-pressed')).toBe('false');
+    expect(cardEl()?.getAttribute('data-on')).toBe('false');
+  });
+
+  it('внешний грант «1» не перезаписывает свежие данные другого хаба нашими дефолтами', () => {
+    localStorage.setItem(CONSENT_KEY, '0');
+    render(<ArmDiagnosticsHub />);
+    const savedState = JSON.stringify({ rtKg: '77', sideKg: '44' });
+    const savedP1 = JSON.stringify({ specWeeks: '9', painElbow: '3' });
+    // Другой хаб/вкладка успел сохранить свежие данные и выдать согласие.
+    localStorage.setItem(DIAG_KEY, savedState);
+    localStorage.setItem(P1_KEY, savedP1);
+    localStorage.setItem(CONSENT_KEY, '1');
+    act(() => {
+      fireEvent(window, new Event('storage'));
+    });
+    expect(chip().getAttribute('aria-pressed')).toBe('true');
+    expect(localStorage.getItem(DIAG_KEY)).toBe(savedState);
+    expect(localStorage.getItem(P1_KEY)).toBe(savedP1);
   });
 });
 

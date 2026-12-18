@@ -1994,10 +1994,11 @@ contest-prep, BFR) осознанно не копируется.
 - **Коммит**: волна 12 — `99dfd3648`, волна 13 не закоммичена.
 
 
-## 25. Волна 14 (вместе с незакоммиченной волной 13): баг-фикс по глубокому аудиту, WAF 2026 §5.4/6–8, PubMed 2024–2026 (2026-12-18)
+## 25. Волна 14 (вместе с волной 13): баг-фикс по глубокому аудиту, WAF 2026 §5.4/6–8, PubMed 2024–2026 (2026-12-18; коммит `f69188403`)
 
-Волна 12 закоммичена `99dfd3648` (10 файлов). Волны 13 и 14 в рабочем дереве и
-**не закоммичены** (коммит не запрашивался); чужой WIP не тронут.
+Волна 12 закоммичена `99dfd3648` (10 файлов). Волны 13 и 14 закоммичены
+`f69188403` (60 ARM/docs-файлов; чужой WIP не тронут, pathspec-коммит без
+соседних изменений).
 
 ### 25.1. Что сделано (волна 14)
 
@@ -2179,4 +2180,132 @@ contest-prep, BFR) осознанно не копируется.
   даёт отсутствующим `repsRange` дефолт `[6,8]` (или `[1,1]` для isometric) и
   обрезает `sets/workSets` до 50; профили оборудования/носимые/coach-report
   ограничения из §21–24 в силе.
-- **Коммит**: волна 12 — `99dfd3648`; волны 13+14 не закоммичены.
+- **Коммит**: волны 13+14 — `f69188403` (60 файлов, 2026-12-19); волна 15 — см. §26.
+
+
+## 26. Волна 15: остаточные P3, Worker-сборка одного плана, consent-синк, WAF 2026 + PubMed/Web (2026-12-19)
+
+База — коммит `f69188403`. Волна 15 в рабочем дереве и **не закоммичена** (отдельной
+просьбы на коммит этих изменений не было; чужой WIP не тронут).
+
+### 26.1. Что сделано
+
+- **Остаточные P3 §25.3 (движки)**:
+  - `arm-norms-table.engine.ts`: удалена дублирующая WAF-сетка; `wafSeniorClassFor`
+    выводит Senior-классы из канона `wafClassesFor(..., 'senior')` и вес из
+    `wafNormalizeBodyWeightKg` (25–250 кг, иначе 80); контракт `{cls, limit,
+    toNext, label}` сохранён. Тесты канона обновлены (владелец сетки —
+    `arm-waf.engine.ts`) + parity-матрица M 55/82.5/120, Ж 58/62/72/95.
+  - Детерминизм дат: `arm-builder.toStart` без валидного `planStartWeek` →
+    `null` (без подмены «сегодня» из часов); UI-конструктор теперь **всегда**
+    передаёт явный `planStartWeek: isIsoDate(planStartDate) ? planStartDate :
+    localIsoDate()` (включая годовые блоки) — losing-gate «защита + старт ≤2 нед»
+    снова работает при пустой опциональной дате начала плана; `cutPlan` считает
+    недели от явного якоря `planStartWeek` (если валиден), а не от часов.
+    `arm-force-history.store`: `addForceTrial`/`buildWeeklyStats` не выдумывают
+    «сегодня» — пробы без валидной ISO-даты пропускаются, неделя через
+    `mondayOfIso`; `arm-annotations`: `createdAt` без явного значения — `''`
+    (детерминизм); `armlift-history`: комментарий про безопасное удаление без
+    маркера (тест).
+  - `arm-replan.progressionStep`: зеркалит резолв ставки builder (auto/linear/
+    cycle default/consent/явные correctionPct/cyclePctPerWeek/mesoRatePct,
+    double/wave) и честные source-подписи; +тесты auto/linear/cycle/double/wave/
+    explicit-zero.
+  - Спарринг: `applyArmPro` больше не пишет безоговорочное «допущен» (метка
+    «вне deload/пика; проверяйте неделю»); `arm-builder` добавляет честное
+    предупреждение, если задан 100% и в плане есть делод/тейпер/пик-недели;
+    тест `arm-pro-integration` переписан честно (+ реальный запрет через
+    `sparringAllowed/planSparring`).
+- **Worker/async одного плана (закрытие parity-пункта)**:
+  - `arm-build-worker-handler.ts`: `ArmBuildTaskRequest`/`runArmBuildTask`
+    (`buildArmPlan`), `arm-build.worker.ts`: маршрутизация `kind:'build'` vs
+    годовая задача, clone-failed → `{ok:false}`; `arm-build-async.ts`: единый
+    pending по id, `buildArmPlanAsync(input)`, `isArmBuildWorkerSupported()`,
+    `prewarmArmBuildWorker()`, fallback при отсутствии Worker/ошибке/DataClone/
+    timeout — синхронно в основном потоке; годовой контракт сохранён.
+  - `ArmAutoConstructor.tsx`: `buildInput` + `applyBuiltPlan`; при поддержке
+    Worker — `buildArmPlanAsync` с `buildingPlan` (disabled кнопок, `inert`/
+    `pointer-events:none`, `aria-busy`), stale-seq guard (новая сборка/анмонт
+    отменяет применение старого ответа), prewarm на mount; в jsdom/старом
+    WebView — прежний синхронный путь (все существующие тесты без ожиданий).
+    Новый `arm-constructor-async-wave15.test.tsx` (busy/результат/unmount-stale/
+    source-guard).
+- **Consent-чипы и внешний маркер**: `ArmDiagnosticsHub.tsx` и
+  `ArmliftingDiagnosticsHub.tsx` показывают/кликают по фактическому
+  `he_arm_consent_v1` (синхронизация `storage`/`focus`/`visibilitychange`),
+  внешний отзыв сбрасывает in-memory health-состояние; внешний грант **не
+  перезаписывает** свежие данные другого хаба дефолтами (skip двух persist-
+  эффектов; тест), клик после внешнего отзыва даёт согласие заново.
+- **WAF 2026 (официальный PDF, веб-проверка 2026-12-19)** + PubMed:
+  - `arm-rulebook.ts`/`arm-rulebook-panel.tsx`: `WAF_2026_GENERAL_RULES` (7
+    проверенных фактов: §1.2 ≤2 участника на страну в каждом классе руки;
+    §2.13 ремень 2,5 см, пряжка пластик/металл, не velcro; §4.1.4 запрещённые
+    на руках аксессуары + §4.1.4.1 религиозный stretch-sleeve с одобрением
+    Executive Board; §5.3.2 back pressure через центр = false start; §5.3.4
+    травма в схватке = поражение + продолжение до two-loss commitment с явной
+    safety-оговоркой; §5.3.6 старт в ремне/referee grip по обоюдному согласию),
+    `WAF_2026_INJURY_SAFETY_NOTE`, обновлены source/snapshot/limitations.
+  - `docs/ARM-WAF-2026-RESEARCH-2026-12.md`: раздел «Веб-проверка 2026-12-19» —
+    PDF 457056 байт, Last-Modified 23 Oct 2026 14:51:03 GMT, 19 PDF-страниц,
+    нет амендментов (WP media/REST), старый майский URL 404; новые PubMed
+    case-report’ы (PMID 41211474, doi:10.1155/cro/3823464 — scapholunate
+    dissociation, 28 лет; PMID 42037886, doi:10.7759/cureus.105857 — спиральный
+    перелом плеча, 25 лет; Crossref-метаданные проверены; n=1, не причинность).
+- **Второй reviewer-проход (Fix-first → исправлено)**:
+  - P1 losing-gate при пустой «Дате начала плана» → явный anchor из UI
+    (`planStartWeek` сегодня) + план-тест с `fightingFromDefense` и стартом
+    через 1 день (stress демотится).
+  - P2 незавершённый детерминизм `cutPlan` → anchor от `planStartWeek` (UI
+    всегда передаёт валидный); тест с fake-clock.
+  - P2 stale-параметры при Worker-сборке → `busy` блокирует ввод (`inert` +
+    `pointer-events:none`, `aria-busy`) + seq guard; тест busy/aria.
+  - P2 cross-tab consent grant затирал свежие данные → подавление двух
+    persist-эффектов при внешнем гранте; тест сохранности `DIAG_KEY`/`P1_KEY`.
+  - P2/P3 спарринг в плане → честная метка + builder-warning по делод/пик-
+    неделям; P3 `hasGripHistory` считает только датированные пробы
+    (`buildWeeklyStats`); P3 тесты double/wave; §26 добавлен.
+- **Тесты/guard’ы**: обновлён source-guard `arm-audit-2026-10` под `buildInput`
+  (sex доезжает в sync/async), `arm-constructor-top` под новый `planStartWeek`,
+  новые `arm-build-plan-async.test.ts` (18), `arm-residual-p3-2026-12.test.ts`
+  (16), `arm-constructor-async-wave15.test.tsx` (3), дополнены rulebook/
+  consent/replan/audit-тесты.
+
+### 26.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| точечный vitest (P3-набор) | **9 файлов / 215 тестов, EXIT=0** |
+| точечный vitest (worker/rulebook/consent/UI) | **7 файлов / 99 тестов, EXIT=0** |
+| точечный vitest (после review-правок) | **7 файлов / 184 теста, EXIT=0** |
+| полный `vitest src/engines/arm` (финал) | **160 файлов / 2234 теста, 0 падений, EXIT=0** (`arm_w15_engines2.log`) |
+| `vitest annual-training + pose-angles` (финал) | **8 файлов / 143 теста, EXIT=0** (`arm_w15_annual2.log`) |
+| `vitest arm-* + apk-arm-pack + macrocycle-panel-*` (финал) | **70 файлов / 616 тестов, EXIT=0** (`arm_w15_ui2.log`) |
+| `npm run type-check` (финал) | **EXIT=0, 0 ошибок TS** (`arm_typecheck_w15e.log`; промежуточно чужой WIP `strength-sport-sm-injection.engine.ts` ломал общий tsc, затем исправлен другой сессией — не наш файл) |
+| `npm run verify:apk-design` | **OK** (`[check-apk-markers] OK: all APK design markers in place.`) |
+| Prettier / `git diff --check` | **OK — All matched files use Prettier code style!** / **0** |
+| reviewer волны 15 | **Fix-first** (P1×1, P2×4, P3×3) → всё исправлено (см. 26.1) |
+| verifier волны 15 (независимый) | **PASS** по выполненным проверкам: точечный vitest **12/12 файлов, 255/255 тестов**; type-check без диагностик; markers OK; diff check OK; оговорка — общий worktree с другими сессиями (их коммиты `7205e5043`, `819ff61ad` продвинули HEAD; наши wave-15 файлы не закоммичены) |
+| APK debug сборка + smoke | локально невозможно (`project.apk_preflight`: java/gradle/ANDROID_HOME нет); CI не запускался |
+
+### 26.3. Остаток и риски
+
+- **Вне ARM / без источников** (осознанно): отдельный экран библиотеки программ;
+  contest-prep вода/натрий/поза (без источников не добавляем); `MacrocyclePanel`
+  BB-секция; raw-hex литералы в ARM UI (P3 стиля; часть — canvas `fillStyle`,
+  часть — палитра без готовых токенов; не менялись, чтобы не ломать тему).
+- **Риски**: Worker-путь проверен mock-тестами в jsdom, реальный module Worker/
+  Vite/WebView-бандл — в APK smoke (CI); `planStartWeek` теперь всегда заполнен
+  датой в планах из конструктора (сегодня при пустом поле) — меняет
+  `inputSnapshot` явной датой (честный якорь для гейтов/тейпера); `inert` в
+  старых WebView может игнорироваться, но `pointer-events:none` + disabled
+  кнопки остаются; внешний грант согласия подавляет persist двух эффектов, но
+  не гидратирует P1-поля вкладки без согласия (данные другого хаба сохраняются,
+  поля подтянутся после reload/действия); `arm-replan` wave-шаг +1.5%/блок
+  approximates builder (builder base-rate уже в weights, replan не пересчитывает
+  базу); `applyArmPro` по-прежнему не знает недельный контекст — план получает
+  предупреждение в builder.
+- **Коммит**: волна 15 не закоммичена (по отдельной просьбе; `f69188403` —
+  только волны 13+14). Во время работы другие сессии закоммитили свои изменения
+  (`7205e5043` strength-sport wave 14, `819ff61ad` manual wave 13) — они не наши
+  и не трогались; наш wave-15 дифф лежит поверх них в рабочем дереве (32 файла:
+  29 изменённых + 3 новых теста).

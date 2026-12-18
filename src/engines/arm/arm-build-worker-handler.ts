@@ -1,5 +1,7 @@
 /**
- * arm-build-worker-handler.ts — чистая обработка задачи годовой ARM-сборки.
+ * arm-build-worker-handler.ts — чистая обработка задач ARM-сборки:
+ *  • годовая сборка (`runArmYearTask`): последовательные блоки;
+ *  • сборка одного плана (`runArmBuildTask`): `buildArmPlan(input)`.
  *
  * Вынесено из `arm-build.worker.ts`, чтобы логику можно было:
  *  • тестировать в jsdom без настоящего Worker;
@@ -16,7 +18,8 @@
  * localStorage, как в bb-build-worker-handler, не нужен.
  */
 import { buildArmBlock, canonicalArmWorkMaxKey, isArmWorkMaxKey, nextArmWorkMax } from './arm-annual';
-import type { ArmPlan } from './arm-types';
+import { buildArmPlan } from './arm-builder.engine';
+import type { ArmBuilderInput, ArmPlan } from './arm-types';
 
 export interface ArmYearTaskBlock {
   blockKey: string;
@@ -49,6 +52,23 @@ export interface ArmYearTaskRow {
 }
 
 export type ArmYearTaskResult = { ok: true; result: ArmYearTaskRow[] } | { ok: false; error: string };
+
+/** Задача сборки одного ARM-плана в воркере: вход целиком клонируется. */
+export interface ArmBuildTaskRequest {
+  kind: 'build';
+  input: ArmBuilderInput;
+}
+
+export type ArmBuildTaskResult = { ok: true; plan: ArmPlan } | { ok: false; error: string };
+
+/** Собрать один ARM-план (чистая функция, без postMessage). */
+export function runArmBuildTask(req: ArmBuildTaskRequest): ArmBuildTaskResult {
+  try {
+    return { ok: true, plan: buildArmPlan(req?.input) };
+  } catch (e: any) {
+    return { ok: false, error: String(e?.message || e) };
+  }
+}
 
 /** Канонические положительные ARM-ключи явного workMax: exact-ключ важнее
  *  legacy-алиаса (те же правила, что у nextArmWorkMax/buildAnnualBlock). */

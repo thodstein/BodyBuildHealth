@@ -64,6 +64,7 @@ import { armFactFeedback, type ArmFactStatus } from './arm-plan-feedback.engine'
 import { armSetFeedbackFromFacts, type ArmSetFeedbackRow, type ArmSetFeedbackStatus } from './arm-set-feedback.engine';
 import { resolveProgressionRates } from './arm-pro5-core.engine';
 import { DOUBLE_BLOCK_STEP } from './arm-periodization.engine';
+import { cyclePhaseMap, fitCycleToWeeks, getArmCycle } from './arm-cycle-library.engine';
 import { armWorkMaxOnly } from './arm-annual';
 import { applyArmReturnToLoadCaps } from './arm-builder.engine';
 import { refreshArmPlanSnapshot } from './arm-plan-snapshot.engine';
@@ -168,29 +169,58 @@ function workMaxCapFor(muscle: string, workMax: Record<string, number>): number 
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
-/** Шаг веса по опережению — только существующие конвенции прогрессии arm-builder. */
+/**
+ * Шаг веса по опережению — зеркало резолва ставки arm-builder для снимка:
+ * progressionStyle (double/wave/auto/linear), явные correctionPct/cyclePctPerWeek/
+ * mesoRatePct (через resolveProgressionRates), дефолт активного цикла
+ * (cycleId + fit exact/cycleConsent + auto) и авто-дефолт 0.5%/нед только когда
+ * явной ставки нет и effective cycle pct не > 0. Подпись/source честные: линейная
+ * подпись только для явной ставки, не +0.5%/нед при фактическом 0 и не «дефолт
+ * arm-builder» для дефолта цикла. mesoRate в недельный шаг не подменяет cyclePct.
+ */
 function progressionStep(snapshot: Partial<ArmBuilderInput>): { pct: number; source: string } {
   const raw = (snapshot || {}) as any;
   const style = String(raw.progressionStyle || 'auto').toLowerCase();
   try {
-    const rates = resolveProgressionRates(raw);
-    const explicitRate = raw.correctionPct != null || raw.cyclePctPerWeek != null || raw.mesoRatePct != null;
     if (style === 'double') {
       return { pct: Math.round(DOUBLE_BLOCK_STEP * 1000) / 10, source: 'double +2.5% между блоками' };
     }
     if (style === 'wave') {
       return { pct: WAVE_BLOCK_STEP_PCT, source: `wave +${WAVE_BLOCK_STEP_PCT}% за блок` };
     }
-    if (rates.cyclePctPerWeek > 0) {
-      return { pct: rates.cyclePctPerWeek, source: `linear +${rates.cyclePctPerWeek}%/нед` };
+    const rates = resolveProgressionRates(raw);
+    let effectivePct = Number.isFinite(rates.cyclePctPerWeek) ? Math.max(0, rates.cyclePctPerWeek) : 0;
+    let cycleDefaultUsed = false;
+    const cid = String(raw.cycleId || '');
+    if (cid) {
+      const cycle = getArmCycle(cid);
+      const weeks = Math.max(1, Math.min(52, Math.round(Number(raw.weeks) || 8)));
+      const fit = fitCycleToWeeks(cid, weeks);
+      if (cycle && (fit.fit === 'exact' || raw.cycleConsent === true)) {
+        if (cyclePhaseMap(cid, weeks) && style === 'auto' && effectivePct === 0 && cycle.correctionPctDefault > 0) {
+          effectivePct = cycle.correctionPctDefault;
+          cycleDefaultUsed = true;
+        }
+      }
     }
-    if (!explicitRate) {
-      return { pct: AUTO_RATE_DEFAULT_PCT, source: `auto +${AUTO_RATE_DEFAULT_PCT}%/нед (дефолт arm-builder)` };
+    const explicitRate = raw.correctionPct != null || raw.cyclePctPerWeek != null || raw.mesoRatePct != null;
+    let autoDefaultUsed = false;
+    if (style === 'auto' && !explicitRate && !(effectivePct > 0)) {
+      effectivePct = AUTO_RATE_DEFAULT_PCT;
+      autoDefaultUsed = true;
     }
-    const mesoPct = Math.round((rates.mesoRate - 1) * 1000) / 10;
+    if (effectivePct > 0) {
+      if (cycleDefaultUsed) {
+        return { pct: effectivePct, source: `дефолт цикла ${cid} +${effectivePct}%/нед` };
+      }
+      if (autoDefaultUsed) {
+        return { pct: effectivePct, source: `auto +${AUTO_RATE_DEFAULT_PCT}%/нед (дефолт arm-builder)` };
+      }
+      return { pct: effectivePct, source: `linear +${effectivePct}%/нед (явная ставка)` };
+    }
     return {
-      pct: Math.max(0, mesoPct),
-      source: mesoPct > 0 ? `мезо-ставка +${mesoPct}%` : 'ставка 0%/нед (явно отключена)',
+      pct: 0,
+      source: explicitRate ? 'ставка 0%/нед (явно отключена)' : 'ставка 0%/нед (не задана)',
     };
   } catch {
     return { pct: 0, source: 'ставка прогрессии недоступна' };

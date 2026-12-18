@@ -355,7 +355,11 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
         partnerDeltaKg: input.sparring.partnerDeltaKg ?? 0,
         sessionsThisWeek: input.sparring.sessionsThisWeek ?? 0,
       });
-      sparringLine = `Спарринг ${sp.intensityPct}%: ${sp.rounds}×${sp.roundSec}с, партнёр ${sp.partnerDeltaKg >= 0 ? '+' : ''}${sp.partnerDeltaKg} кг — ${sp.allowed ? 'допущен' : 'ЗАПРЕЩЁН'}`;
+      // Контекст недели (deload/пик/tendon) здесь неизвестен — не обещаем
+      // безоговорочное «допущен»: гейт недели проверяется в плане/недельном контексте.
+      sparringLine = `Спарринг ${sp.intensityPct}%: ${sp.rounds}×${sp.roundSec}с, партнёр ${sp.partnerDeltaKg >= 0 ? '+' : ''}${sp.partnerDeltaKg} кг — ${
+        sp.allowed ? 'допущен (вне deload/пика; проверяйте неделю)' : 'ЗАПРЕЩЁН'
+      }`;
       rationale.push(sparringLine);
       if (!sp.allowed) warnings.push(...sp.warnings.map((w) => `Спарринг: ${w}`));
     }

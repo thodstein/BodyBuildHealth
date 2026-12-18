@@ -149,3 +149,66 @@ press без ухода корпуса за руку); спиральные пе
 честная методологическая пометка — в тексте советов и в таблице выше. Пороги/дозировки
 из этих работ в движок не переносились; новые подсказки статические (общий набор),
 приоритеты `buildArmAutocoach` не менялись.
+
+## 6. Веб-проверка 2026-12-19: WAF 2026 PDF, страница правил и PubMed
+
+### 6.1 Официальный PDF, страница правил и WP media check
+
+- PDF: https://www.waf-armwrestling.com/wp-content/uploads/2026/10/2026-WAF-Rules.pdf —
+  HTTP 200, `Last-Modified: Fri, 23 Oct 2026 14:51:03 GMT`, 457056 байт, 19 PDF-страниц
+  (внутренняя пагинация «Page 2 / 18» … «Page 18 / 18»). Файл скачан в этой сессии,
+  текст извлечён `pdfjs-dist`.
+- Официальная страница правил: https://www.waf-armwrestling.com/armwrestling-rules/rules/ —
+  HTTP 200; ссылка «2026 WAF Rules» ведёт на октябрьский PDF (`…/2026/10/2026-WAF-Rules.pdf`).
+- WP media check: на странице правил также осталась ссылка-картинка на старый майский файл
+  `https://www.waf-armwrestling.com/wp-content/uploads/2026/05/2026-WAF-Rules.pdf` — HTTP 404;
+  актуальный октябрьский файл отдаёт 200. Исторический PDF 2025
+  (`…/2025/05/2025-WAF-Rules.pdf`) по-прежнему отдаёт 200.
+- Поправки: на странице правил упоминаний поправок нет; поиск по сайту WAF через WP REST
+  (`/wp-json/wp/v2/search?search=amendment`) — 0 совпадений. На 2026-12-19 поправок к
+  WAF 2026 не найдено.
+- Нумерация в PDF: в §5.3 есть опечатки — после п. 5.3.2 (back pressure) идут пункты с
+  номерами 5.2.3, 5.2.4 и повторный 5.3.1, а на следующей странице номер 5.3.2 встречается
+  второй раз (pin). Перенесённые пункты сопоставлены по тексту и порядку.
+
+### 6.2 Проверенные правила WAF 2026 (дословно по PDF)
+
+| § | Оригинал (PDF) | Перенос в код |
+|---|---|---|
+| 1.2 Number in a Team | «Up to two competitors per Country in each right and left arm categories. This includes Senior, Masters, Grand Masters, Disabled and Youth Divisions.» | `WAF_2026_GENERAL_RULES` id `general-1-2` (group `team`) |
+| 2.13 Straps | «When used, they will be of a standard 2,5 cm (1") style with a plastic or metal buckle and not of velcro. The straps used by WAF will be 2,5 cm (1") wide.» | `general-2-13` (`straps`) |
+| 4.1.4 | «Wrist wraps, straps, elbow bandages/supports or cups, protective wraps, rings or bangles are not permitted on arms. An arm is defined as that portion of the body starting from the shoulder and continuing on and ending at the fingertips.» | `general-4-1-4` (`equipment`) |
+| 4.1.4.1 | «Where religious rules apply, the elbow may be covered with a stretch sleeve, preferable opposite colour than the elbow-pad in order to be visible. The equipment must be approved by the Executive Board before competition.» | `general-4-1-4-1` (`equipment`) |
+| 5.3.2 | «Back pressure to the extent that it pulls your opponent arm across the marked centre of the table will not be allowed. This infraction will be deemed the same as a false start.» | `general-5-3-2` (`match`) |
+| 5.3.4 | «In the event of an injury during competition, the competitor's name will continue to be brought forward until he/she has fulfilled the two-loss commitment. The match that a competitor was injured in will be regarded as a loss.» | `general-5-3-4` (`injury`) + `WAF_2026_INJURY_SAFETY_NOTE` |
+| 5.3.6 | «Competitors can start a match in strap or in referee's grip or in referee's grip in the strap if both agree to do this.» | `general-5-3-6` (`match`) |
+
+Что изменено в коде:
+
+- `src/engines/arm/arm-rulebook.ts`: новые `Waf2026GeneralRuleGroup` / `Waf2026GeneralRule`,
+  `WAF_2026_GENERAL_RULES` (7 пунктов), `WAF_2026_INJURY_SAFETY_NOTE`; `generalRules`
+  добавлен в `Waf2026RulesSections`, `WAF_2026_RULES_SECTIONS`, `WafRuleset` и `WAF_2026_RULES`;
+  `WAF_2026_SOURCE.sections` и `WAF_2026_RULES.sourceSections` дополнены `1.2`, `2.13`,
+  `4.1.4`, `4.1.4.1`, `5.3.2`, `5.3.4`, `5.3.6`; `verifiedAt` → `2026-12-19`; `limitations`
+  описывают опечатки §5.3, отсутствие поправок, 404 старой майской ссылки и приоритет здоровья.
+  Существующие `WAF_2026_WARNINGS` (§7–8), `WAF_2026_FOULS` (§8), `WAF_2026_UNIVERSAL_WORDS` (§6)
+  и `WAF_2026_PARA_RULES` (§5.4) не менялись — их §-контракты сохранены.
+- `src/ui/screens/TrainingScreen_parts/arm-rulebook-panel.tsx`: в карточке WAF 2026
+  (`fouls-rules`, только ветка армрестлинга) добавлен блок «Общие правила WAF 2026 (§1.2, 2.13,
+  4.1.4, 4.1.4.1, 5.3.2, 5.3.4, 5.3.6)» с `data-arm="waf-general-item"`; у §5.3.4 выводится
+  предупреждающий баннер `waf-injury-safety-note`; summary — `4 предупреждений · 5 разделов · 7 правил`;
+  строка источника — `§1.2, 2.13, 4.1.4, 4.1.4.1, 5.3.2, 5.3.4, 5.3.6, 5.4, 6–8`.
+- Безопасность: §5.3.4 — спортивное последствие травмы, а не медицинская рекомендация.
+  `WAF_2026_INJURY_SAFETY_NOTE` явно говорит, что здоровье важнее правила WAF о двух поражениях,
+  при травме нужно остановиться и обратиться к врачу; приложение не поощряет продолжать соревнование с травмой.
+
+### 6.3 Новые PubMed-источники (DOI проверены через Crossref API, 2026-12-19)
+
+Проверка: `https://api.crossref.org/works/<doi>` (заголовок, журнал, авторы, дата) +
+Europe PMC (`EXT_ID:<pmid> AND SRC:MED`, абстракт и выпуск). В `arm-autocoach.engine.ts` не
+добавлялись (ротатор PMID 41696553 уже есть); это исследовательский контекст.
+
+| PMID | Статья | Журнал/год, DOI | Что в абстракте (проверено) | Оговорки | Уровень |
+|---|---|---|---|---|---|
+| 41211474 | Niitsu F, Tanaka M, Joko I, Uchida M, Kasuga K, Uchiyama S. Scapholunate Dissociation due to an Atypical Biomechanical Mechanism in Arm Wrestling: A Case Report | Case Rep Orthop, 2025;2025:3823464; doi:10.1155/cro/3823464 (Crossref: Case Reports in Orthopedics, vol. 2025, issue 1, article 3823464, published 2025-01) | 28-летний мужчина: боль в запястье, когда он вот-вот должен был проиграть матч по армрестлингу; затем стойкий щелчок в правом запястье, диагностирована scapholunate dissociation. Авторы предполагают механизм: снижение крутящего момента на плечевой кости из-за вынужденного разгибания локтя (проигрывающий игрок в конце матча) могло сконцентрировать реактивную силу на запястье, а не на плечевой кости; призывают к ранней диагностике | единичное наблюдение (n=1), механизм — гипотеза авторов, не доказательство причинности | серия случаев / case report |
+| 42037886 | Mirchandani A, Espinosa J, Lucerna A. Spiral Humeral Fracture Sustained During an Arm-Wrestling Match: A Case Report | Cureus, 2026;18(3):e105857; doi:10.7759/cureus.105857 (Crossref: Cureus, published 2026-03-25; Europe PMC: vol. 18, issue 3, e105857) | 25-летний мужчина: спиральный перелом правой плечевой кости во время матча по армрестлингу; диагноз подтверждён рентгенографически; лечился консервативно — закрытая репозиция и иммобилизация задней длинной лонгетой на плечо (posterior long arm splint) | единичное наблюдение (n=1), не РКИ и не когорта; вывод об эффективности консервативного ведения ограничен одним случаем | серия случаев / case report |

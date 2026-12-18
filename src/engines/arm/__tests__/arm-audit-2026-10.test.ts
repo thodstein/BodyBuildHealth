@@ -588,11 +588,14 @@ describe('UI-конструктор (source-guard)', () => {
     expect(ui.text).not.toContain('linked?.profile?.personal?.sex');
     expect(ui.text).toContain('profileSnapshot.sex');
   });
-  it('sex доезжает до buildArmPlan', () => {
+  it('sex доезжает до buildArmPlan/buildArmPlanAsync (общий buildInput)', () => {
     const src = ui.text;
-    const buildIdx = src.indexOf('buildArmPlan({');
+    // Wave 15: вход вынесен в buildInput, чтобы один и тот же объект шёл в sync/worker.
+    const buildIdx = src.indexOf('const buildInput: any = {');
     expect(buildIdx).toBeGreaterThan(0);
-    expect(src.slice(buildIdx, buildIdx + 400)).toMatch(/sex,/);
+    expect(src.slice(buildIdx, buildIdx + 600)).toMatch(/sex,/);
+    expect(src).toContain('buildArmPlan(buildInput)');
+    expect(src).toContain('buildArmPlanAsync(buildInput)');
   });
   it('годовые блоки несут профиль-патч + goal + sex', () => {
     expect(ui.text).toMatch(/\.\.\.armBuilderProfilePatch\(profileSnapshot\)/);

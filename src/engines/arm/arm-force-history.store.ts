@@ -5,7 +5,7 @@
  * he_arm_force_history писался, но никем не читался — убран по классу «dead write»).
  * avg 200→260, max 250→310, min 180→240, fatigue 10%→4.5% за 12 нед — тренд адаптации.
  */
-import { localIsoDate } from '../../core/local-date';
+import { isIsoDate, localIsoDate, mondayOfIso } from '../../core/local-date';
 import type { ArmForceTrial } from './arm-dynamic-force.engine';
 import { armConsentGranted } from './arm-consent';
 
@@ -29,14 +29,12 @@ function safeJsonParse<T>(raw: string | null, fallback: T): T {
 }
 // 26.10.2026 было→стало: toISOString() даёт UTC-день — в UTC+X вечерняя запись/снапшот
 // уходили под «вчерашней» датой. Канон проекта — core/local-date.
-function toIso(d: Date): string {
-  return localIsoDate(d);
+/** Валидная календарная дата пробы; без неё пробу не датируем «сегодня» (детерминизм). */
+function trialDateIso(dateIso: unknown): string {
+  return typeof dateIso === 'string' && isIsoDate(dateIso) ? dateIso : '';
 }
-function weekStartIso(dateIso: string): string {
-  const d = new Date(dateIso + 'T12:00:00');
-  const day = (d.getDay() + 6) % 7; // Mon=0
-  d.setDate(d.getDate() - day);
-  return toIso(d);
+function weekStartIso(dateIso: string): string | null {
+  return mondayOfIso(dateIso);
 }
 
 export function loadForceTrials(): ArmForceTrial[] {
@@ -53,17 +51,22 @@ export function saveForceTrials(trials: ArmForceTrial[]): void {
   } catch {}
 }
 export function addForceTrial(t: ArmForceTrial): void {
+  // Дата пробы обязательна: «сегодня» из часов здесь не выдумываем (детерминизм).
+  const dateIso = trialDateIso(t?.dateIso);
+  if (!dateIso) return;
   const arr = loadForceTrials();
-  arr.push({ ...t, dateIso: t.dateIso || toIso(new Date()) });
+  arr.push({ ...t, dateIso });
   saveForceTrials(arr);
 }
 export function buildWeeklyStats(trials: ArmForceTrial[], weeks = 12): WeeklyForceStats[] {
   if (!trials.length) return [];
-  // группируем по weekStartIso
+  // группируем по weekStartIso; пробы без валидной даты пропускаем (не подставляем «сегодня»)
   const byWeek = new Map<string, ArmForceTrial[]>();
   for (const t of trials) {
-    const iso = t.dateIso || toIso(new Date());
+    const iso = trialDateIso(t?.dateIso);
+    if (!iso) continue;
     const ws = weekStartIso(iso);
+    if (!ws) continue;
     if (!byWeek.has(ws)) byWeek.set(ws, []);
     byWeek.get(ws)!.push(t);
   }

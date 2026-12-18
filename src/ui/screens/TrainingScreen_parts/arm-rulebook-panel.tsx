@@ -15,6 +15,7 @@ import { AdBanner, AdCard, AdChip, AdField, AdGrid, AdSec, AdStat } from './arm-
 import {
   ARMLIFTING_USA_2026_SNAPSHOT,
   WAF_2026_FOULS,
+  WAF_2026_GENERAL_RULES,
   WAF_2026_PARA_RULES,
   WAF_2026_SNAPSHOT,
   WAF_2026_UNIVERSAL_WORDS,
@@ -477,8 +478,33 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
       hook="fouls-rules"
       collapsible
       defaultOpen={false}
-      summary={`${WAF_2026_WARNINGS.length} предупреждений · ${WAF_2026_FOULS.length} разделов`}
+      summary={`${WAF_2026_WARNINGS.length} предупреждений · ${WAF_2026_FOULS.length} разделов · ${WAF_2026_GENERAL_RULES.length} правил`}
     >
+      <div className="ad-list" data-arm="waf-general-rules">
+        <div className="ad-finding" data-level="info">
+          <b>Общие правила WAF 2026 (§1.2, 2.13, 4.1.4, 4.1.4.1, 5.3.2, 5.3.4, 5.3.6)</b>
+        </div>
+        {WAF_2026_GENERAL_RULES.map((item) => (
+          <AdCard key={item.id} data-arm="waf-general-item" data-waf-rule-id={item.id} data-waf-rule-group={item.group}>
+            <div className="ad-finding" data-level="info">
+              <b>{item.title}</b>
+            </div>
+            {item.lines.map((line, i) => (
+              <div key={`${item.id}-${i}`} className="ad-muted">
+                {line}
+              </div>
+            ))}
+            {item.safetyNote ? (
+              <AdBanner tone="warn" hook="waf-injury-safety-note">
+                {item.safetyNote}
+              </AdBanner>
+            ) : null}
+            <div className="ad-muted" data-arm="waf-general-source">
+              Источник: {item.source}
+            </div>
+          </AdCard>
+        ))}
+      </div>
       <div className="ad-list" data-arm="foul-words">
         <div className="ad-finding" data-level="info">
           <b>Универсальные слова (Universal Words, §6)</b>
@@ -539,7 +565,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
         ))}
       </div>
       <div className="ad-muted" data-arm="foul-source-note">
-        Источник: WAF Rules &amp; Regulations (version 2026) §5.4, 6–8
+        Источник: WAF Rules &amp; Regulations (version 2026) §1.2, 2.13, 4.1.4, 4.1.4.1, 5.3.2, 5.3.4, 5.3.6, 5.4, 6–8
       </div>
     </AdSec>
   );

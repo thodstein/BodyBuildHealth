@@ -4,6 +4,8 @@ import {
   ARMLIFTING_USA_2026_SNAPSHOT,
   WAF_2025_SNAPSHOT,
   WAF_2026_FOULS,
+  WAF_2026_GENERAL_RULES,
+  WAF_2026_INJURY_SAFETY_NOTE,
   WAF_2026_PARA_RULES,
   WAF_2026_RULES_SECTIONS,
   WAF_2026_RULES_SOURCE_VERSION,
@@ -48,17 +50,46 @@ describe('arm rulebook registry', () => {
     expect(WAF_2025_SNAPSHOT.sources[0].url).toContain('waf-armwrestling.com');
     expect(WAF_2026_SNAPSHOT.rules.kind).toBe('waf');
     expect(WAF_2026_SNAPSHOT.version).toBe('2026');
-    expect(WAF_2026_SNAPSHOT.verifiedAt).toBe('2026-12-17');
+    expect(WAF_2026_SNAPSHOT.verifiedAt).toBe('2026-12-19');
     expect(WAF_2026_SNAPSHOT.sources[0].url).toBe(
       'https://www.waf-armwrestling.com/wp-content/uploads/2026/10/2026-WAF-Rules.pdf',
     );
-    expect(WAF_2026_SNAPSHOT.sources[0].sections).toEqual(['1.3', '1.4', '1.5', '2.1-2.3', '5.4', '6', '7', '8']);
+    expect(WAF_2026_SNAPSHOT.sources[0].sections).toEqual([
+      '1.2',
+      '1.3',
+      '1.4',
+      '1.5',
+      '2.1-2.3',
+      '2.13',
+      '4.1.4',
+      '4.1.4.1',
+      '5.3.2',
+      '5.3.4',
+      '5.3.6',
+      '5.4',
+      '6',
+      '7',
+      '8',
+    ]);
     const limitations = WAF_2026_SNAPSHOT.limitations.join(' ');
     expect(limitations).toMatch(/60\+\/70\+/);
     expect(limitations).toMatch(/PIDH и CPD/);
     expect(limitations).toContain(
       'Женские категории 60+/70+, PIDH и CPD в правилах WAF 2026 не перечислены (указаны только мужские)',
     );
+    expect(limitations).toContain(
+      'разделы 1.2, 2.13, 4.1.4–4.1.4.1, 5.3.2, 5.3.4, 5.3.6, 5.4, 6–8 перенесены в правила/подсказки',
+    );
+    expect(limitations).toContain(
+      'В PDF WAF 2026 нумерация §5.3 содержит опечатки (внутри §5.3 повторяются 5.2.3, 5.2.4 и 5.3.1, а номер 5.3.2 встречается дважды — у back pressure и у pin)',
+    );
+    expect(limitations).toContain(
+      'Поправок (amendments) к WAF 2026 на официальной странице правил и в поиске по сайту WAF на 2026-12-19 не найдено',
+    );
+    expect(limitations).toContain('…/2026/05/2026-WAF-Rules.pdf');
+    expect(limitations).toContain('404');
+    expect(limitations).toContain('Last-Modified 2026-10-23, 457056 байт, 19 PDF-страниц');
+    expect(limitations).toContain('§5.3.4 описывает спортивное последствие травмы, а не медицинскую рекомендацию');
     expect(ARMLIFTING_USA_2026_SNAPSHOT.sources).toHaveLength(2);
     expect(Object.isFrozen(ARM_RULEBOOK_REGISTRY)).toBe(true);
     expect(Object.isFrozen(WAF_2025_SNAPSHOT.rules.categories[0].weightClassesBySex.male)).toBe(true);
@@ -120,6 +151,7 @@ describe('WAF 2026 §5.4, §6–8: Para, универсальные слова, 
   it('экспортирует структурированные разделы и прикрепляет их к снапшоту WAF 2026', () => {
     expect(WAF_2026_RULES_SOURCE_VERSION).toBe('2026');
     expect(WAF_2026_RULES_SECTIONS.version).toBe('2026');
+    expect(WAF_2026_RULES_SECTIONS.generalRules).toBe(WAF_2026_GENERAL_RULES);
     expect(WAF_2026_RULES_SECTIONS.paraRules).toBe(WAF_2026_PARA_RULES);
     expect(WAF_2026_RULES_SECTIONS.universalWords).toBe(WAF_2026_UNIVERSAL_WORDS);
     expect(WAF_2026_RULES_SECTIONS.warnings).toBe(WAF_2026_WARNINGS);
@@ -127,12 +159,17 @@ describe('WAF 2026 §5.4, §6–8: Para, универсальные слова, 
 
     if (WAF_2026_SNAPSHOT.rules.kind !== 'waf') throw new Error('WAF snapshot must be a WAF ruleset');
     const rules = WAF_2026_SNAPSHOT.rules;
+    expect(rules.generalRules).toBe(WAF_2026_GENERAL_RULES);
     expect(rules.paraRules).toBe(WAF_2026_PARA_RULES);
     expect(rules.universalWords).toBe(WAF_2026_UNIVERSAL_WORDS);
     expect(rules.warnings).toBe(WAF_2026_WARNINGS);
     expect(rules.fouls).toBe(WAF_2026_FOULS);
-    expect(rules.sourceSections).toEqual(expect.arrayContaining(['5.4', '6', '7', '8']));
-    expect(WAF_2026_SNAPSHOT.limitations.join(' ')).toContain('разделы 5.4, 6–8 перенесены в правила/подсказки');
+    expect(rules.sourceSections).toEqual(
+      expect.arrayContaining(['1.2', '2.13', '4.1.4', '5.3.2', '5.3.4', '5.3.6', '5.4', '6', '7', '8']),
+    );
+    expect(WAF_2026_SNAPSHOT.limitations.join(' ')).toContain(
+      'разделы 1.2, 2.13, 4.1.4–4.1.4.1, 5.3.2, 5.3.4, 5.3.6, 5.4, 6–8 перенесены в правила/подсказки',
+    );
   });
 
   it('структура и §-источники: paraRules, warnings, fouls не пустые и каждый блок сослан на §', () => {
@@ -243,6 +280,97 @@ describe('WAF 2026 §5.4, §6–8: Para, универсальные слова, 
     expect(foulsText).toMatch(/threaded above the strap on that wrist/);
     expect(foulsText).toMatch(/losing position.*pin pad/i);
     expect(foulsText).toMatch(/автоматический FOUL/i);
+  });
+});
+
+describe('WAF 2026 §1.2, §2.13, §4.1.4, §5.3.2, §5.3.4, §5.3.6: общие правила соревнований', () => {
+  it('экспортирует 7 правил с точными id, группами и §-источниками', () => {
+    expect(WAF_2026_GENERAL_RULES).toHaveLength(7);
+    expect(WAF_2026_GENERAL_RULES.map((rule) => rule.id)).toEqual([
+      'general-1-2',
+      'general-2-13',
+      'general-4-1-4',
+      'general-4-1-4-1',
+      'general-5-3-2',
+      'general-5-3-4',
+      'general-5-3-6',
+    ]);
+    expect(WAF_2026_GENERAL_RULES.map((rule) => rule.group)).toEqual([
+      'team',
+      'straps',
+      'equipment',
+      'equipment',
+      'match',
+      'injury',
+      'match',
+    ]);
+    expect(WAF_2026_GENERAL_RULES.map((rule) => rule.source)).toEqual([
+      'WAF Rules & Regulations (version 2026) §1.2',
+      'WAF Rules & Regulations (version 2026) §2.13',
+      'WAF Rules & Regulations (version 2026) §4.1.4',
+      'WAF Rules & Regulations (version 2026) §4.1.4.1',
+      'WAF Rules & Regulations (version 2026) §5.3.2',
+      'WAF Rules & Regulations (version 2026) §5.3.4',
+      'WAF Rules & Regulations (version 2026) §5.3.6',
+    ]);
+    for (const rule of WAF_2026_GENERAL_RULES) {
+      expect(rule.id.length).toBeGreaterThan(0);
+      expect(rule.title.length).toBeGreaterThan(0);
+      expect(rule.lines.length).toBeGreaterThan(0);
+      for (const line of rule.lines) expect(line).toMatch(/^§\d+\.\d+/);
+    }
+  });
+
+  it('точные факты §1.2, §2.13, §4.1.4–4.1.4.1, §5.3.2, §5.3.4, §5.3.6', () => {
+    const text = (id: string) => {
+      const rule = WAF_2026_GENERAL_RULES.find((item) => item.id === id);
+      expect(rule, id).toBeDefined();
+      return [rule!.title, ...rule!.lines].join(' ');
+    };
+    expect(text('general-1-2')).toContain('До двух спортсменов на страну (up to two competitors per Country)');
+    expect(text('general-1-2')).toContain('right and left arm categories');
+    expect(text('general-1-2')).toContain('Senior, Masters, Grand Masters, Disabled и Youth Divisions');
+
+    expect(text('general-2-13')).toContain('2,5 см (1")');
+    expect(text('general-2-13')).toContain('plastic or metal buckle');
+    expect(text('general-2-13')).toContain('not of velcro');
+    expect(text('general-2-13')).toContain('Ремни, используемые WAF, будут шириной 2,5 см (1")');
+
+    expect(text('general-4-1-4')).toContain('wrist wraps');
+    expect(text('general-4-1-4')).toContain('elbow bandages/supports');
+    expect(text('general-4-1-4')).toContain('cups');
+    expect(text('general-4-1-4')).toContain('protective wraps');
+    expect(text('general-4-1-4')).toContain('rings');
+    expect(text('general-4-1-4')).toContain('bangles');
+    expect(text('general-4-1-4')).toContain('not permitted on arms');
+    expect(text('general-4-1-4')).toMatch(/от плеча \(shoulder\).*до кончиков пальцев \(fingertips\)/);
+
+    expect(text('general-4-1-4-1')).toContain('where religious rules apply');
+    expect(text('general-4-1-4-1')).toContain('stretch sleeve');
+    expect(text('general-4-1-4-1')).toContain('elbow-pad');
+    expect(text('general-4-1-4-1')).toContain('Executive Board');
+    expect(text('general-4-1-4-1')).toContain('before competition');
+
+    expect(text('general-5-3-2')).toContain('marked centre of the table');
+    expect(text('general-5-3-2')).toContain('false start');
+
+    expect(text('general-5-3-4')).toContain('injury during competition');
+    expect(text('general-5-3-4')).toContain('two-loss commitment');
+    expect(text('general-5-3-4')).toContain('regarded as a loss');
+
+    expect(text('general-5-3-6')).toContain('in strap');
+    expect(text('general-5-3-6')).toContain("referee's grip");
+    expect(text('general-5-3-6')).toContain("referee's grip in the strap");
+    expect(text('general-5-3-6')).toContain('if both agree to do this');
+  });
+
+  it('§5.3.4: пометка безопасности только у травмы, здоровье важнее спортивного правила', () => {
+    const withSafety = WAF_2026_GENERAL_RULES.filter((rule) => rule.safetyNote);
+    expect(withSafety.map((rule) => rule.id)).toEqual(['general-5-3-4']);
+    expect(withSafety[0].safetyNote).toBe(WAF_2026_INJURY_SAFETY_NOTE);
+    expect(WAF_2026_INJURY_SAFETY_NOTE).toContain('Безопасность важнее спортивного правила');
+    expect(WAF_2026_INJURY_SAFETY_NOTE).toContain('не рекомендует продолжать соревнование');
+    expect(WAF_2026_INJURY_SAFETY_NOTE).toContain('Остановись и обратись к врачу');
   });
 });
 

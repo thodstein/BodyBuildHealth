@@ -428,6 +428,11 @@ export const ArmDiagnosticsHub: React.FC = () => {
     return DEFAULT_STATE;
   });
   const [consent, setConsentState] = useState<boolean>(armConsentGranted);
+  // Внешний грант согласия (другой хаб/вкладка): не перезаписываем его свежие
+  // сохранённые данные нашими дефолтами, загруженными пока consent был '0'.
+  const skipExternalGrantPersistRef = React.useRef(0);
+  // Маркер — источник истины для чипа: другой хаб/сессия может сменить его при смонтированном.
+  const consentOn = armConsentGranted();
   const [tab, setTab] = useState<HubTab>('grip');
   const [toast, setToast] = useState<string>('');
   const [forceHistoryTick, setForceHistoryTick] = useState(0);
@@ -704,6 +709,10 @@ export const ArmDiagnosticsHub: React.FC = () => {
   };
   /** Явное согласие: '1' включает запись, '0' фиксирует отказ (переживает reload). */
   const changeConsent = (next: boolean) => {
+    // Внешний отзыв маркера без sync-события: локальный state ещё «дано»,
+    // а маркер уже '0'. Повторное согласие не должно воскресить старые
+    // in-memory health-значения — сбрасываем их, как при обычном отзыве.
+    const externalRevoke = consent && !armConsentGranted();
     try {
       if (typeof localStorage !== 'undefined') {
         if (next) {
@@ -719,7 +728,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
       /* noop */
     }
     setConsentState(next);
-    if (!next) {
+    if (!next || (next && externalRevoke)) {
       // Отзыв очищает in-memory health-значения: иначе повторное согласие без
       // wipe записало бы старые данные обратно.
       resetHealthInMemory();
@@ -781,10 +790,51 @@ export const ArmDiagnosticsHub: React.FC = () => {
     setToast('🗑 Сохранённые замеры удалены — согласие отозвано');
     setTimeout(() => setToast(''), 3000);
   };
+  // Маркер согласия — источник истины: внешний отзыв/выдача (другой хаб/вкладка)
+  // синхронизирует state по focus/storage/visibilitychange, не дожидаясь reload.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncConsent = () => {
+      const actual = armConsentGranted();
+      if (actual === consent) return;
+      if (actual && !consent) {
+        // Оба persist-эффекта (v4 + P1) в этом же коммите пропускают запись:
+        // иначе дефолты вкладки, открытой без согласия, затрут данные другого хаба.
+        skipExternalGrantPersistRef.current = 2;
+      }
+      if (!actual) resetHealthInMemory();
+      setConsentState(actual);
+      setHealthEpoch((x) => x + 1);
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (!e || e.key == null || e.key === ARM_CONSENT_KEY) syncConsent();
+    };
+    const onVisibility = () => syncConsent();
+    try {
+      window.addEventListener('storage', onStorage as EventListener);
+      window.addEventListener('focus', syncConsent as EventListener);
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
+    } catch {
+      /* noop */
+    }
+    return () => {
+      try {
+        window.removeEventListener('storage', onStorage as EventListener);
+        window.removeEventListener('focus', syncConsent as EventListener);
+        if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
+      } catch {
+        /* noop */
+      }
+    };
+  }, [consent]);
   useEffect(() => {
     // Без согласия тестовые замеры в хранилище не пишутся — состояние живёт в памяти.
     // Маркер читаем в момент записи: другой хаб мог отозвать согласие при смонтированном.
     if (!consent || !armConsentGranted()) return;
+    if (skipExternalGrantPersistRef.current > 0) {
+      skipExternalGrantPersistRef.current--;
+      return;
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {}
@@ -794,6 +844,10 @@ export const ArmDiagnosticsHub: React.FC = () => {
   useEffect(() => {
     // Без согласия персональные данные (боль/сон/замеры) не пишутся.
     if (!consent || !armConsentGranted()) return;
+    if (skipExternalGrantPersistRef.current > 0) {
+      skipExternalGrantPersistRef.current--;
+      return;
+    }
     try {
       localStorage.setItem(
         P1_KEY,
@@ -1280,7 +1334,9 @@ export const ArmDiagnosticsHub: React.FC = () => {
         hasVbt: !!(state.vbtWeight && state.vbtVel),
         hasGripHistory: (() => {
           try {
-            return consent && loadForceTrials().length > 0;
+            // Только пробы с валидной датой (статистика недель): legacy-записи
+            // без даты не дают «история есть», но пустой график.
+            return consent && buildWeeklyStats(loadForceTrials(), 12).length > 0;
           } catch {
             return false;
           }
@@ -3442,28 +3498,28 @@ export const ArmDiagnosticsHub: React.FC = () => {
 
       {/* 1b — согласие: тестовые замеры хранятся на устройстве только после явного согласия */}
       <AdCard>
-        <div data-arm="arm-consent" data-on={consent ? 'true' : 'false'}>
+        <div data-arm="arm-consent" data-on={consentOn ? 'true' : 'false'}>
           <div style={{ fontSize: 12, lineHeight: 1.45 }}>
-            {consent
+            {consentOn
               ? '🔒 Замеры и тестовые данные (RT/Axle/pinch, TIQ, матчап) сохраняются только на этом устройстве.'
               : 'Замеры и тестовые данные (RT/Axle/pinch, TIQ, матчап) хранятся локально только с согласия. Пока его нет, хаб работает, но ничего не записывает.'}
           </div>
-          {!consent && hasArmConsentRefusal() && (
+          {!consentOn && hasArmConsentRefusal() && (
             <div data-arm="arm-consent-refusal-note" style={{ marginTop: 6, fontSize: 11, lineHeight: 1.4 }}>
               Старые скрытые замеры будут удалены при включении согласия
             </div>
           )}
           <div className="ad-chips" style={{ marginTop: 8 }}>
             <AdChip
-              active={consent}
-              tone={consent ? 'green' : undefined}
+              active={consentOn}
+              tone={consentOn ? 'green' : undefined}
               data-arm="arm-consent-toggle"
               aria-label="Согласие на хранение замеров"
-              onClick={() => changeConsent(!consent)}
+              onClick={() => changeConsent(!armConsentGranted())}
             >
-              {consent ? '✓ Согласие дано — выключить' : 'Дать согласие на локальное хранение'}
+              {consentOn ? '✓ Согласие дано — выключить' : 'Дать согласие на локальное хранение'}
             </AdChip>
-            {consent && (
+            {consentOn && (
               <AdBtn
                 variant="danger"
                 data-arm="arm-consent-wipe"

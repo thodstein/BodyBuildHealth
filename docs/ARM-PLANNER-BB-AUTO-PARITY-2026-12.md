@@ -15,7 +15,7 @@
 | Content-layer «что/зачем/почему» | `bb-exercise-instructions` | закрыто этой волной | `arm-exercise-why.ts` (94/94 id) + `arm-methodology.ts` (13 принципов) |
 | XLSX-экспорт | есть (TA/combat/BB) | закрыто этой волной | `arm-xlsx-export.ts`, кнопка `data-arm="export-xlsx"` |
 | APK-controls / a11y guard | `bb-auto-apk-controls`, `bb-a11y-dialogs` | закрыто этой волной | `arm-apk-controls.test.ts`, `arm-a11y-dialogs.test.tsx`, `arm-wiring.test.ts` |
-| Worker/async build | `bb-build-async` + worker | нет (только yield в годовой сборке) | осознанный следующий шаг |
+| Worker/async build | `bb-build-async` + worker | **есть** (`arm-build-async`, волна 15): год (`buildArmYearAsync`) и один план (`buildArmPlanAsync`) + sync-fallback | паритет закрыт |
 
 ## 2. Что уже есть в ARM (сильные стороны)
 
@@ -698,7 +698,7 @@
   свежесть (stale → fresh, маркер появляется) в конструкторе и хабе.
 
 **Волна 14 — баг-фикс по глубокому аудиту + доказательный контент WAF 2026 §5.4/6–8
-и PubMed 2024–2026** (не закоммичена — коммит не запрашивался; см. §25 аудита):
+и PubMed 2024–2026** (закоммичена `f69188403`; см. §25 аудита):
 - **Конструктор (P1/P2)**: `normalizeImportedArmPlan` (weeks/sessions/exercises,
   `repsRange`, `sets===workSets` через sync, `safetyWarnings`/`rationale`,
   string-coercion) + обязательный `refreshArmPlanSnapshot` при импорте JSON и
@@ -766,12 +766,41 @@
   19/19: carrying angle/BMI), 40030076 (n=9 vs 9: изометрический PT/RFD/оксигенация)
   — с явными оговорками; research-док дополнен разделом «PubMed 2024–2026».
 
+**Волна 15 — остаточные P3, Worker одного плана, consent-синк, WAF 2026 + Web/PubMed**
+(не закоммичена — коммит не запрашивался; см. §26 аудита):
+- **Движки/P3**: `arm-norms-table` выводит Senior-сетку из канона `arm-waf`
+  (дубль удалён), вес 25–250/80; `arm-builder.toStart` без `planStartWeek` →
+  null (UI всегда передаёт явный `planStartWeek` = дата/сегодня, losing-gate
+  работает при пустой дате), `cutPlan` от явного якоря; `arm-force-history`
+  пропускает недатированные пробы (без «сегодня»), `arm-annotations.createdAt`
+  детерминированный `''`; `arm-replan.progressionStep` зеркалит ставку builder
+  (auto/linear/cycle-дефолт/double/wave, честные source-строки); спарринг в
+  `applyArmPro` с оговоркой контекста + предупреждение builder о 100% в
+  делод/пик-неделях; `hasGripHistory` — только датированные пробы.
+- **Async build**: worker-handler/worker/client поддерживают `kind:'build'`
+  (`buildArmPlanAsync`, `isArmBuildWorkerSupported`, `prewarmArmBuildWorker`),
+  год сохранён; `ArmAutoConstructor` — `buildInput`/`applyBuiltPlan`, worker-
+  ветка с busy (`disabled`, `inert`, `pointer-events:none`, `aria-busy`),
+  stale-seq guard и unmount-отменой; в jsdom/старом WebView — синхронный путь.
+- **Consent-хабы**: чипы читают фактический маркер и синхронизируются по
+  `storage`/`focus`/`visibilitychange`; внешний отзыв сбрасывает in-memory
+  состояние, клик после отзыва даёт согласие заново; внешний грант не затирает
+  свежие данные другого хаба дефолтными persist-записями.
+- **WAF/PubMed/Web**: WAF 2026 PDF перепроверен (23.10.2026, 457056 байт, 19
+  страниц; амендментов нет; майская ссылка 404); добавлены 7 фактов
+  `WAF_2026_GENERAL_RULES` (§1.2, 2.13, 4.1.4, 4.1.4.1, 5.3.2, 5.3.4 + safety-
+  оговорка, 5.3.6) в rulebook/панель; research-док — новые case-report’ы
+  PMID 41211474 (scapholunate dissociation, n=1) и 42037886 (спиральный
+  перелом плеча, n=1), Crossref-метаданные проверены.
+
 ## 6. Осознанные границы
 
 - SFR/персональный SFR, female-layer, contest-prep вода/натрий/углеводы, BFR/DC/методы BB —
   это бодибилдинг-специфика; для ARM не копируем.
-- Worker/async build ARM — следующий шаг после стабилизации UI (сейчас годовая сборка
-  делает yield, 52-недельный план считается быстро).
+- Worker/async build ARM — **закрыто волной 15**: год (`buildArmYearAsync`) и один
+  план (`buildArmPlanAsync`) идут в module Worker с синхронным fallback (jsdom/
+  старый WebView/ошибка/таймаут); UI-ветка в `ArmAutoConstructor` (busy/disabled,
+  stale-seq guard; sync-путь в jsdom сохранён для тестов и старых WebView).
 - Пластики/диски/тренажёрные профили — специфичны для штанги; ARM использует имплементы
   (RT/Axle/pinch/CoC) и уже имеет `arm-implement-ladder`.
 - Медицинские пороги не меняем без источника; новые принципы — методика/практика.

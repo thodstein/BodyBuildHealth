@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { buildArmPlan } from '../arm-builder.engine';
 import { validateArmPlan } from '../arm-validator.engine';
 import { applyArmPro, buildArmProSummary } from '../arm-pro-integration.engine';
+import { planSparring, sparringAllowed } from '../arm-sparring.engine';
 import { localIsoDate, shiftIsoDate } from '../../../core/local-date';
 
 const FUTURE_MEET = shiftIsoDate(localIsoDate(), 42);
@@ -57,16 +58,28 @@ describe('arm-pro-integration (A–J сквозной)', () => {
     expect(pain.rationale.join(' ')).toMatch(/Дневник/);
     expect(pain.safetyWarnings.join(' ')).toMatch(/Авторегуляция/);
   });
-  it('спарринг 100% в делоад — запрет', () => {
+  it('спарринг 100% без ограничений допущен; дневник с высокой sRPE даёт отдельное предупреждение авторегуляции', () => {
+    // diary-sRPE сам по себе спарринг не запрещает (applyArmPro не знает про deload-неделю):
     const pro = applyArmPro({
       ...BASE,
       sparring: { intensityPct: 100, partnerDeltaKg: 0 },
       diary: [{ dateIso: '2026-09-01', srpe: 9 }],
     } as any);
-    // diary-sRPE не запрещает спарринг сам по себе; делоад запрещает:
-    const pro2 = applyArmPro({ ...BASE, sparring: { intensityPct: 100, partnerDeltaKg: 0 } } as any);
-    expect(pro2.sparringLine).toMatch(/допущен/);
+    const proPlain = applyArmPro({ ...BASE, sparring: { intensityPct: 100, partnerDeltaKg: 0 } } as any);
+    expect(proPlain.sparringLine).toMatch(/допущен/);
+    expect(pro.sparringLine).toMatch(/допущен/);
     expect(pro.warnings.join(' ')).toMatch(/Авторегуляция/);
+  });
+  it('спарринг 100% в deload/пиковую неделю — реальный запрет (sparringAllowed/planSparring)', () => {
+    // Реальный гейт 100% живёт в sparringAllowed/planSparring: isDeload / isPeakingLast.
+    expect(sparringAllowed({ intensityPct: 100, level: 'intermediate' }).allowed).toBe(true);
+    const deload = planSparring({ intensityPct: 100, level: 'intermediate', isDeload: true });
+    expect(deload.allowed).toBe(false);
+    expect(deload.warnings.join(' ')).toMatch(/deload/);
+    const peak = planSparring({ intensityPct: 100, level: 'intermediate', isPeakingLast: true });
+    expect(peak.allowed).toBe(false);
+    expect(peak.warnings.join(' ')).toMatch(/пиков/);
+    expect(sparringAllowed({ intensityPct: 100, level: 'intermediate', isDeload: true }).allowed).toBe(false);
   });
   it('суперматч + ремень + видео + сгонка строки', () => {
     const p: any = buildArmPlan({

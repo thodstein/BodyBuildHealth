@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { loadArmCheckins, saveArmCheckin, removeArmCheckin } from '../arm-weekly-checkin.engine';
 import { loadArmAnnotations, saveArmAnnotations, addArmAnnotation } from '../arm-annotations.engine';
-import { saveDiagSnapshot, loadDiagHistory } from '../armlift-history.engine';
+import { saveDiagSnapshot, loadDiagHistory, clearDiagHistory } from '../armlift-history.engine';
 
 const CONSENT_KEY = 'he_arm_consent_v1';
 
@@ -115,10 +115,30 @@ describe('ARM consent: check-ins и аннотации требуют явное
     expect(loadDiagHistory().length).toBe(1);
     localStorage.setItem(CONSENT_KEY, '0');
     expect(loadDiagHistory()).toEqual([]);
-    expect(
-      saveDiagSnapshot({ date: '2026-12-11', implement: 'hub', weakLink: 'thumb', cause: 'volume' }),
-    ).toEqual([]);
+    expect(saveDiagSnapshot({ date: '2026-12-11', implement: 'hub', weakLink: 'thumb', cause: 'volume' })).toEqual([]);
     localStorage.setItem(CONSENT_KEY, '1');
     expect(loadDiagHistory().length).toBe(1);
+  });
+
+  it('clearDiagHistory без согласия / при «0»: удаление — не утечка, маркер не трогаем, не бросает', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    saveDiagSnapshot({ date: '2026-12-10', implement: 'hub', weakLink: 'thumb', cause: 'volume' });
+    expect(localStorage.getItem('he_armlifting_diag_history')).not.toBeNull();
+
+    // Отказ «0»: история физически удаляется, маркер согласия остаётся «0».
+    localStorage.setItem(CONSENT_KEY, '0');
+    expect(() => clearDiagHistory()).not.toThrow();
+    expect(localStorage.getItem('he_armlifting_diag_history')).toBeNull();
+    expect(localStorage.getItem(CONSENT_KEY)).toBe('0');
+
+    // Маркера нет вовсе: удаление тоже безопасно и новый маркер не появляется.
+    localStorage.removeItem(CONSENT_KEY);
+    localStorage.setItem(
+      'he_armlifting_diag_history',
+      JSON.stringify([{ date: '2026-12-10', implement: 'hub', weakLink: 'thumb', cause: 'volume' }]),
+    );
+    expect(() => clearDiagHistory()).not.toThrow();
+    expect(localStorage.getItem('he_armlifting_diag_history')).toBeNull();
+    expect(localStorage.getItem(CONSENT_KEY)).toBeNull();
   });
 });

@@ -27,7 +27,9 @@ const MAX_TEXT = 600;
 const MAX_VIDEO_REF = 300;
 
 function trimmed(value: unknown, cap: number): string {
-  return String(value ?? '').trim().slice(0, cap);
+  return String(value ?? '')
+    .trim()
+    .slice(0, cap);
 }
 
 function annotationId(week: number, sessionIndex: number, exerciseName: string, kind: ArmAnnotationKind): string {
@@ -37,13 +39,26 @@ function annotationId(week: number, sessionIndex: number, exerciseName: string, 
 export function isArmAnnotation(value: unknown): value is ArmAnnotation {
   if (!value || typeof value !== 'object') return false;
   const a = value as Partial<ArmAnnotation>;
-  return Number.isFinite(a.week) && Number.isFinite(a.sessionIndex) && typeof a.exerciseName === 'string'
-    && (a.kind === 'note' || a.kind === 'video') && typeof a.text === 'string';
+  return (
+    Number.isFinite(a.week) &&
+    Number.isFinite(a.sessionIndex) &&
+    typeof a.exerciseName === 'string' &&
+    (a.kind === 'note' || a.kind === 'video') &&
+    typeof a.text === 'string'
+  );
 }
 
 export function addArmAnnotation(
   list: readonly ArmAnnotation[] | null | undefined,
-  input: { week: number; sessionIndex: number; exerciseName: string; kind: ArmAnnotationKind; text?: string; videoRef?: string; createdAt?: string },
+  input: {
+    week: number;
+    sessionIndex: number;
+    exerciseName: string;
+    kind: ArmAnnotationKind;
+    text?: string;
+    videoRef?: string;
+    createdAt?: string;
+  },
 ): ArmAnnotation[] {
   const week = Math.max(1, Math.round(Number(input.week) || 1));
   const sessionIndex = Math.max(0, Math.round(Number(input.sessionIndex) || 0));
@@ -61,21 +76,23 @@ export function addArmAnnotation(
     kind: input.kind,
     text,
     ...(videoRef ? { videoRef } : {}),
-    createdAt: trimmed(input.createdAt, 40) || new Date().toISOString(),
+    // Детерминированно: без явного createdAt не подставляем часы/«сейчас» (пустая строка).
+    createdAt: trimmed(input.createdAt, 40),
   };
-  const base = (Array.isArray(list) ? list.filter(isArmAnnotation) : []).filter(a => a.id !== next.id);
+  const base = (Array.isArray(list) ? list.filter(isArmAnnotation) : []).filter((a) => a.id !== next.id);
   return [...base, next].slice(-ARM_ANNOTATIONS_CAP);
 }
 
-export function removeArmAnnotation(
-  list: readonly ArmAnnotation[] | null | undefined,
-  id: string,
-): ArmAnnotation[] {
-  return (Array.isArray(list) ? list.filter(isArmAnnotation) : []).filter(a => a.id !== id);
+export function removeArmAnnotation(list: readonly ArmAnnotation[] | null | undefined, id: string): ArmAnnotation[] {
+  return (Array.isArray(list) ? list.filter(isArmAnnotation) : []).filter((a) => a.id !== id);
 }
 
 export function clearArmAnnotations(): void {
-  try { localStorage.removeItem(ARM_ANNOTATIONS_KEY); } catch { /* ignore */ }
+  try {
+    localStorage.removeItem(ARM_ANNOTATIONS_KEY);
+  } catch {
+    /* ignore */
+  }
 }
 
 export function loadArmAnnotations(): ArmAnnotation[] {
@@ -86,7 +103,9 @@ export function loadArmAnnotations(): ArmAnnotation[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.filter(isArmAnnotation).slice(-ARM_ANNOTATIONS_CAP) : [];
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }
 
 /** null = не сохранено (нет согласия или хранилище недоступно). Пустой список — валидное сохранение. */
@@ -96,7 +115,9 @@ export function saveArmAnnotations(list: readonly ArmAnnotation[]): ArmAnnotatio
   try {
     if (typeof localStorage === 'undefined') return null;
     localStorage.setItem(ARM_ANNOTATIONS_KEY, JSON.stringify(clean));
-  } catch { return null; }
+  } catch {
+    return null;
+  }
   return clean;
 }
 
@@ -104,8 +125,11 @@ export function saveArmAnnotations(list: readonly ArmAnnotation[]): ArmAnnotatio
 export function armAnnotationLines(list: readonly ArmAnnotation[] | null | undefined): string[] {
   return (Array.isArray(list) ? list.filter(isArmAnnotation) : [])
     .slice()
-    .sort((a, b) => (a.week - b.week) || (a.sessionIndex - b.sessionIndex) || a.exerciseName.localeCompare(b.exerciseName))
-    .map(a => `Н${a.week} · сессия ${a.sessionIndex + 1} · ${a.exerciseName} — ${a.kind === 'video' ? `видео: ${a.videoRef ?? ''}` : a.text}`);
+    .sort((a, b) => a.week - b.week || a.sessionIndex - b.sessionIndex || a.exerciseName.localeCompare(b.exerciseName))
+    .map(
+      (a) =>
+        `Н${a.week} · сессия ${a.sessionIndex + 1} · ${a.exerciseName} — ${a.kind === 'video' ? `видео: ${a.videoRef ?? ''}` : a.text}`,
+    );
 }
 
 export function armAnnotationFor(
@@ -113,6 +137,6 @@ export function armAnnotationFor(
   ref: { week: number; sessionIndex: number; exerciseName: string },
 ): ArmAnnotation[] {
   return (Array.isArray(list) ? list.filter(isArmAnnotation) : []).filter(
-    a => a.week === ref.week && a.sessionIndex === ref.sessionIndex && a.exerciseName === ref.exerciseName,
+    (a) => a.week === ref.week && a.sessionIndex === ref.sessionIndex && a.exerciseName === ref.exerciseName,
   );
 }

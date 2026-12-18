@@ -40,12 +40,25 @@ export function saveDiagSnapshot(s: ArmliftDiagSnapshot): ArmliftDiagSnapshot[] 
   if (!armConsentGranted()) return [];
   // 26.10.2026: локальная дата (UTC давал «вчера» в вечерние часы UTC+X)
   const next = [...loadDiagHistory(), { ...s, date: s.date || localIsoDate() }].slice(-HISTORY_CAP);
-  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(next)); } catch { /* noop */ }
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+  } catch {
+    /* noop */
+  }
   return next;
 }
 
+/**
+ * Удаление истории диагнозов. Consent-гейт чтения/записи здесь не нужен: удаление —
+ * не утечка данных, поэтому очистка безопасна и без маркера/при `'0'`; сам маркер
+ * согласия не трогаем, ошибки хранилища глушим.
+ */
 export function clearDiagHistory(): void {
-  try { localStorage.removeItem(HISTORY_KEY); } catch { /* noop */ }
+  try {
+    localStorage.removeItem(HISTORY_KEY);
+  } catch {
+    /* noop */
+  }
 }
 
 export function loadDiagHistory(): ArmliftDiagSnapshot[] {
@@ -55,7 +68,9 @@ export function loadDiagHistory(): ArmliftDiagSnapshot[] {
     const arr = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(arr)) return [];
     return arr.filter((s: any) => s && typeof s.date === 'string').slice(-HISTORY_CAP);
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }
 
 export function lastSnapshotFor(implement: string, excludeToday = true): ArmliftDiagSnapshot | null {
@@ -69,7 +84,10 @@ export function lastSnapshotFor(implement: string, excludeToday = true): Armlift
 
 /** Надёжность перетеста: коэффициент вариации между двумя замерами (CV, %).
  *  >10% → предупреждение о шуме измерения (ICC требует ≥3 замеров — здесь честный CV). */
-export function retestReliability(prev: number | null | undefined, curr: number | null | undefined): { cvPct: number | null; warning: string | null } {
+export function retestReliability(
+  prev: number | null | undefined,
+  curr: number | null | undefined,
+): { cvPct: number | null; warning: string | null } {
   const p = num(prev);
   const c = num(curr);
   if (p == null || c == null) return { cvPct: null, warning: null };
@@ -83,14 +101,21 @@ export function retestReliability(prev: number | null | undefined, curr: number 
 }
 
 /** Вердикт перетеста одного теста: порог роста 5%, стагнация от 4 нед. */
-export function retestVerdict(prev: number | null | undefined, curr: number | null | undefined, weeksApart?: number | null): ArmliftRetestResult {
+export function retestVerdict(
+  prev: number | null | undefined,
+  curr: number | null | undefined,
+  weeksApart?: number | null,
+): ArmliftRetestResult {
   const p = num(prev);
   const c = num(curr);
   if (p == null || c == null) return { verdict: 'no_data', text: 'Нет пары замеров — вердикта нет' };
   const delta = (c - p) / p;
-  if (delta >= 0.05) return { verdict: 'up', text: `Рост +${Math.round(delta * 100)}% — повышай по правилу (60с/10–12)` };
-  if (delta <= -0.05) return { verdict: 'deload', text: `Падение ${Math.round(delta * 100)}% — делод 50% + проверь сон/частоту` };
-  if (weeksApart != null && weeksApart >= 4) return { verdict: 'stagnant', text: 'Стоит ≥4 нед — меняй стимул (другое упражнение/динамика)' };
+  if (delta >= 0.05)
+    return { verdict: 'up', text: `Рост +${Math.round(delta * 100)}% — повышай по правилу (60с/10–12)` };
+  if (delta <= -0.05)
+    return { verdict: 'deload', text: `Падение ${Math.round(delta * 100)}% — делод 50% + проверь сон/частоту` };
+  if (weeksApart != null && weeksApart >= 4)
+    return { verdict: 'stagnant', text: 'Стоит ≥4 нед — меняй стимул (другое упражнение/динамика)' };
   return { verdict: 'hold', text: 'Держится — продолжай блок до 4 нед, потом решай' };
 }
 
@@ -112,7 +137,9 @@ export function historyDeltaFor(history: ArmliftDiagSnapshot[], implement: strin
     }
     if (!bits.length) return `без смены (${b.weakLink}/${b.cause} держится с ${a.date})`;
     return bits.join(' · ');
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /** D21: простые sparkline данные полноты по истории снаряда. */
@@ -122,7 +149,9 @@ export function completenessTrend(history: ArmliftDiagSnapshot[], implement: str
       .filter((s) => s && s.implement === implement && s.completenessPct != null)
       .map((s) => Number(s.completenessPct))
       .filter((n) => Number.isFinite(n));
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }
 
 /** Недель между датами ISO (округление вниз, минимум 0). */
@@ -131,5 +160,7 @@ export function weeksBetween(aIso: string, bIso: string): number {
     const ms = new Date(bIso).getTime() - new Date(aIso).getTime();
     if (!Number.isFinite(ms) || ms < 0) return 0;
     return Math.floor(ms / (7 * 86400000));
-  } catch { return 0; }
+  } catch {
+    return 0;
+  }
 }

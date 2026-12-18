@@ -90,7 +90,12 @@ import {
   armWorkMaxOnly,
   isArmWorkMaxKey,
 } from '../../../engines/arm/arm-annual';
-import { buildArmYearAsync } from '../../../engines/arm/arm-build-async';
+import {
+  buildArmPlanAsync,
+  buildArmYearAsync,
+  isArmBuildWorkerSupported,
+  prewarmArmBuildWorker,
+} from '../../../engines/arm/arm-build-async';
 import { syncArmExerciseWorkSets } from '../../../engines/arm/arm-sets-integrity.engine';
 import { loadArmAnnotations, armAnnotationLines } from '../../../engines/arm/arm-annotations.engine';
 import { ArmAnnotationsPanel } from './arm-annotations-panel';
@@ -293,15 +298,27 @@ function splitIconTitle(title: React.ReactNode): { icon?: string; text: React.Re
 
 /** Корень шага. Отступы и ширину даёт хост окна конструктора (.tp-cbody) —
  *  ровно как в ББ-авто, поэтому своего maxWidth/padding здесь нет. */
-function AdRoot({ rootClass, children }: { rootClass: string; children: React.ReactNode }) {
+function AdRoot({ rootClass, children, busy }: { rootClass: string; children: React.ReactNode; busy?: boolean }) {
   React.useEffect(() => {
     ensureArmApkStyles();
   }, []);
   // Отступы и ширину даёт хост окна конструктора (.tp-cbody) — как в ББ-авто.
+  // busy: блокируем ввод на время фоновой Worker-сборки (inert + pointer-events),
+  // чтобы результат не разошёлся с изменёнными параметрами (stale-seq guard — тоже).
   return (
     <div
       className={isNativeApp() ? `${rootClass} arm-apk ad-wrap planner-root` : `${rootClass} ad-wrap planner-root`}
-      style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', minWidth: 0, maxWidth: '100%' }}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+        width: '100%',
+        minWidth: 0,
+        maxWidth: '100%',
+        ...(busy ? { pointerEvents: 'none', userSelect: 'none', opacity: 0.94 } : {}),
+      }}
+      aria-busy={busy ? 'true' : undefined}
+      {...(busy ? ({ inert: '' } as any) : {})}
     >
       {children}
     </div>
@@ -3191,6 +3208,21 @@ export function ArmAutoConstructor() {
     }
   }, [builtPlan, restoreUiFromSnapshot]);
 
+  // Wave 15: одиночная сборка плана тоже уходит в Worker (как у BB) — в jsdom/
+  // старом WebView остаётся синхронный путь (isArmBuildWorkerSupported=false).
+  const [buildingPlan, setBuildingPlan] = useState(false);
+  const buildSeqRef = React.useRef(0);
+  React.useEffect(() => {
+    try {
+      if (isArmBuildWorkerSupported()) prewarmArmBuildWorker();
+    } catch {
+      /* старый WebView: sync-fallback */
+    }
+    return () => {
+      buildSeqRef.current++;
+    };
+  }, []);
+
   const handleBuild = () => {
     // P0-1: нормализуем «Недель» при сборке — в процессе набора поле может
     // содержать ещё невалидную строку, а план должен получить число.
@@ -3235,7 +3267,7 @@ export function ArmAutoConstructor() {
           : continuity?.reason === 'age'
             ? ' · кросс-мезо пропущен: прошлый план старше 120 дней'
             : '';
-      let plan: any = buildArmPlan({
+      const buildInput: any = {
         discipline: discipline as any,
         patternId: pid,
         level,
@@ -3250,7 +3282,7 @@ export function ArmAutoConstructor() {
         // PRO-PLAN: стиль прогрессии / старты в плане / база-якорь (пусто = как раньше).
         progressionStyle: progStyle !== 'auto' ? (progStyle as any) : undefined,
         peaks: peaks.length ? peaks : undefined,
-        planStartWeek: planStartDate || undefined,
+        planStartWeek: isIsoDate(planStartDate) ? planStartDate : localIsoDate(),
         legsAnchor: legsAnchor || undefined,
         rotationMode: rotMode || undefined,
         intensityTechniques: intensityT || undefined,
@@ -3431,155 +3463,181 @@ export function ArmAutoConstructor() {
           } catch {}
           return undefined;
         })(),
-      });
-      plan = finalizeArmPlan(plan, { level });
-      // PRO инъекция 12 мёртвых точек (если пришли из хаба) — parity с TA
-      try {
-        const toInject: ArmWeakPoint[] = diagWeakPoints.length
-          ? diagWeakPoints
-          : (() => {
+      };
+      const applyBuiltPlan = (rawPlan: any) => {
+        let plan: any = rawPlan;
+        plan = finalizeArmPlan(plan, { level });
+        // PRO инъекция 12 мёртвых точек (если пришли из хаба) — parity с TA
+        try {
+          const toInject: ArmWeakPoint[] = diagWeakPoints.length
+            ? diagWeakPoints
+            : (() => {
+                try {
+                  const raw = armHealthGet('he_arm_last_weakpoints');
+                  if (raw) {
+                    const arr = JSON.parse(raw);
+                    if (Array.isArray(arr) && arr.length) return arr as ArmWeakPoint[];
+                  }
+                } catch {}
+                return [];
+              })();
+          if (toInject.length) {
+            // доза из диагностики (нет ключей — базовый путь)
+            const doseOpts: {
+              causes?: Record<string, any>;
+              rankedIds?: Record<string, string[]>;
+              tendonOverload?: boolean;
+              waveWeek?: number;
+              specSets?: Record<string, Record<number, number>>;
+              dayMap?: Record<string, string>;
+            } = {};
+            try {
+              const cRaw = armHealthGet('he_arm_last_causes');
+              const rRaw = armHealthGet('he_arm_last_rankedids');
+              if (cRaw) {
+                const c = JSON.parse(cRaw);
+                if (c && typeof c === 'object') doseOpts.causes = c;
+              }
+              if (rRaw) {
+                const r = JSON.parse(rRaw);
+                if (r && typeof r === 'object') doseOpts.rankedIds = r;
+              }
+              // D5 PRO-2: v2-флаги моста (валидация; мусор — тихо без флага)
               try {
-                const raw = armHealthGet('he_arm_last_weakpoints');
-                if (raw) {
-                  const arr = JSON.parse(raw);
-                  if (Array.isArray(arr) && arr.length) return arr as ArmWeakPoint[];
+                if (armHealthGet('he_arm_last_tendon') === '1') doseOpts.tendonOverload = true;
+                const wRaw = armHealthGet('he_arm_last_wave');
+                const w = wRaw != null ? Math.round(Number(wRaw)) : NaN;
+                if (Number.isFinite(w) && w >= 1 && w <= 3) doseOpts.waveWeek = w;
+              } catch {}
+              // Аудит 2026-10 раунд-2: спец-блок хаба (сеты по неделям блока + dayMap) —
+              // было write-only, теперь применяется в инъекции ниже.
+              try {
+                const sRaw = armHealthGet('he_arm_last_spec_sets');
+                if (sRaw) {
+                  const s = JSON.parse(sRaw);
+                  if (s && typeof s === 'object') doseOpts.specSets = s;
+                }
+                const dRaw = armHealthGet('he_arm_last_daymap');
+                if (dRaw) {
+                  const dm = JSON.parse(dRaw);
+                  if (dm && typeof dm === 'object') doseOpts.dayMap = dm;
                 }
               } catch {}
-              return [];
-            })();
-        if (toInject.length) {
-          // доза из диагностики (нет ключей — базовый путь)
-          const doseOpts: {
-            causes?: Record<string, any>;
-            rankedIds?: Record<string, string[]>;
-            tendonOverload?: boolean;
-            waveWeek?: number;
-            specSets?: Record<string, Record<number, number>>;
-            dayMap?: Record<string, string>;
-          } = {};
-          try {
-            const cRaw = armHealthGet('he_arm_last_causes');
-            const rRaw = armHealthGet('he_arm_last_rankedids');
-            if (cRaw) {
-              const c = JSON.parse(cRaw);
-              if (c && typeof c === 'object') doseOpts.causes = c;
-            }
-            if (rRaw) {
-              const r = JSON.parse(rRaw);
-              if (r && typeof r === 'object') doseOpts.rankedIds = r;
-            }
-            // D5 PRO-2: v2-флаги моста (валидация; мусор — тихо без флага)
-            try {
-              if (armHealthGet('he_arm_last_tendon') === '1') doseOpts.tendonOverload = true;
-              const wRaw = armHealthGet('he_arm_last_wave');
-              const w = wRaw != null ? Math.round(Number(wRaw)) : NaN;
-              if (Number.isFinite(w) && w >= 1 && w <= 3) doseOpts.waveWeek = w;
             } catch {}
-            // Аудит 2026-10 раунд-2: спец-блок хаба (сеты по неделям блока + dayMap) —
-            // было write-only, теперь применяется в инъекции ниже.
-            try {
-              const sRaw = armHealthGet('he_arm_last_spec_sets');
-              if (sRaw) {
-                const s = JSON.parse(sRaw);
-                if (s && typeof s === 'object') doseOpts.specSets = s;
-              }
-              const dRaw = armHealthGet('he_arm_last_daymap');
-              if (dRaw) {
-                const dm = JSON.parse(dRaw);
-                if (dm && typeof dm === 'object') doseOpts.dayMap = dm;
-              }
-            } catch {}
-          } catch {}
-          // PRO-PLAN: инъекция во ВСЕ недели плана (не только первую) — коррекция
-          // сопровождает весь мезоцикл, а не исчезает с 1-й недели. Делод-скип и
-          // per-day dedup остаются в движке.
-          const specByPlanWeek = specTargetSetsByPlanWeek(doseOpts.specSets, plan, toInject as ArmWeakPoint[]);
-          const inj = injectArmCorrections(plan, toInject as ArmWeakPoint[], {
-            level,
-            workMax: armWorkMax,
-            weekIdxs: (plan.weeks || []).map((_: any, i: number) => i),
-            ...doseOpts,
-            ...(Object.keys(specByPlanWeek).length ? { targetSetsByWeek: specByPlanWeek } : {}),
-            ...(doseOpts.dayMap ? { dayMap: doseOpts.dayMap } : {}),
-          });
-          plan = inj.plan;
-          if (inj.injected > 0)
-            plan.rationale = [...(plan.rationale || []), `Инъекция мёртвых точек: ${inj.notes.join(' · ')}`];
-        }
-      } catch {}
-      // PRO-5 real: волна хват-коррекций армлифтинга — ТОЛЬКО дисциплина armlifting
-      try {
-        if ((discipline as string) === 'armlifting' && armliftCorrections.items.length) {
-          const allWeekIdxs = (plan.weeks || []).map((_: any, i: number) => i);
-          const inj = armliftCorrections.spec.length
-            ? applyArmliftSpecWave(plan, armliftCorrections.spec, armliftCorrections.items, {
-                level,
-                workMax: armWorkMax,
-                weekIdxs: allWeekIdxs,
-                weakArmNote: (armliftCorrections as any).weakArmNote,
-                orderNote: (armliftCorrections as any).orderNote,
-              })
-            : injectArmliftCorrections(plan, armliftCorrections.items, {
-                level,
-                workMax: armWorkMax,
-                weekIdxs: allWeekIdxs,
-                weakArmNote: (armliftCorrections as any).weakArmNote,
-                orderNote: (armliftCorrections as any).orderNote,
-              });
-          plan = inj.plan;
-          if (inj.injected > 0 || inj.notes.length) {
-            plan.rationale = [...(plan.rationale || []), `Армлифтинг-коррекции: ${inj.notes.join(' · ')}`];
+            // PRO-PLAN: инъекция во ВСЕ недели плана (не только первую) — коррекция
+            // сопровождает весь мезоцикл, а не исчезает с 1-й недели. Делод-скип и
+            // per-day dedup остаются в движке.
+            const specByPlanWeek = specTargetSetsByPlanWeek(doseOpts.specSets, plan, toInject as ArmWeakPoint[]);
+            const inj = injectArmCorrections(plan, toInject as ArmWeakPoint[], {
+              level,
+              workMax: armWorkMax,
+              weekIdxs: (plan.weeks || []).map((_: any, i: number) => i),
+              ...doseOpts,
+              ...(Object.keys(specByPlanWeek).length ? { targetSetsByWeek: specByPlanWeek } : {}),
+              ...(doseOpts.dayMap ? { dayMap: doseOpts.dayMap } : {}),
+            });
+            plan = inj.plan;
+            if (inj.injected > 0)
+              plan.rationale = [...(plan.rationale || []), `Инъекция мёртвых точек: ${inj.notes.join(' · ')}`];
           }
-          const cp = (armliftCorrections as any).completeness as { pct: number; missing: string[] } | undefined;
-          if (cp && typeof cp.pct === 'number') {
-            const tag =
-              cp.pct < 100
-                ? ` · полнота ${cp.pct}% — довбей: ${cp.missing?.join(', ') || ''}`
-                : ` · полнота ${cp.pct}%`;
-            plan.rationale = [...(plan.rationale || []), `Диагностика полнота:${tag}`];
-          }
-        }
-      } catch {}
-      // 2026-12 P1: инъекции (weak-point/armlifting) добавляют сеты после
-      // билдера — caps возврата к нагрузке применяем повторно (идемпотентно),
-      // чтобы инъецированные тяжёлые веса/длинные холды тоже были под потолком.
-      if (returnToLoadInput) applyArmReturnToLoadCapsToPlan(plan, returnToLoadInput);
-      // 2026-12: явная очистка workMax в снапшоте — restore не воскресит профиль.
-      try {
-        const clearedWorkMax = Object.keys(workMaxEdit).filter(
-          (k) => String(workMaxEdit[k] ?? '').trim() === '' && isArmWorkMaxKey(k),
-        );
-        plan.inputSnapshot = {
-          ...(plan.inputSnapshot && typeof plan.inputSnapshot === 'object' ? plan.inputSnapshot : {}),
-          clearedWorkMax,
-        };
-      } catch {
-        /* снимок не критичен для плана */
-      }
-      plan = refreshArmPlanSnapshot(plan, level);
-      setBuiltPlan(plan);
-      const persisted = persistArmPlan(plan);
-      // P0-1: дата старта плана — база недельных окон для «План vs факт».
-      // Только при успешной записи: иначе старый he_arm_last_plan выглядел бы
-      // «свежим» и кросс-мезо тянул бы старые веса (review 2026-12).
-      if (persisted) {
+        } catch {}
+        // PRO-5 real: волна хват-коррекций армлифтинга — ТОЛЬКО дисциплина armlifting
         try {
-          localStorage.setItem('he_arm_plan_built_at', localIsoDate());
+          if ((discipline as string) === 'armlifting' && armliftCorrections.items.length) {
+            const allWeekIdxs = (plan.weeks || []).map((_: any, i: number) => i);
+            const inj = armliftCorrections.spec.length
+              ? applyArmliftSpecWave(plan, armliftCorrections.spec, armliftCorrections.items, {
+                  level,
+                  workMax: armWorkMax,
+                  weekIdxs: allWeekIdxs,
+                  weakArmNote: (armliftCorrections as any).weakArmNote,
+                  orderNote: (armliftCorrections as any).orderNote,
+                })
+              : injectArmliftCorrections(plan, armliftCorrections.items, {
+                  level,
+                  workMax: armWorkMax,
+                  weekIdxs: allWeekIdxs,
+                  weakArmNote: (armliftCorrections as any).weakArmNote,
+                  orderNote: (armliftCorrections as any).orderNote,
+                });
+            plan = inj.plan;
+            if (inj.injected > 0 || inj.notes.length) {
+              plan.rationale = [...(plan.rationale || []), `Армлифтинг-коррекции: ${inj.notes.join(' · ')}`];
+            }
+            const cp = (armliftCorrections as any).completeness as { pct: number; missing: string[] } | undefined;
+            if (cp && typeof cp.pct === 'number') {
+              const tag =
+                cp.pct < 100
+                  ? ` · полнота ${cp.pct}% — довбей: ${cp.missing?.join(', ') || ''}`
+                  : ` · полнота ${cp.pct}%`;
+              plan.rationale = [...(plan.rationale || []), `Диагностика полнота:${tag}`];
+            }
+          }
+        } catch {}
+        // 2026-12 P1: инъекции (weak-point/armlifting) добавляют сеты после
+        // билдера — caps возврата к нагрузке применяем повторно (идемпотентно),
+        // чтобы инъецированные тяжёлые веса/длинные холды тоже были под потолком.
+        if (returnToLoadInput) applyArmReturnToLoadCapsToPlan(plan, returnToLoadInput);
+        // 2026-12: явная очистка workMax в снапшоте — restore не воскресит профиль.
+        try {
+          const clearedWorkMax = Object.keys(workMaxEdit).filter(
+            (k) => String(workMaxEdit[k] ?? '').trim() === '' && isArmWorkMaxKey(k),
+          );
+          plan.inputSnapshot = {
+            ...(plan.inputSnapshot && typeof plan.inputSnapshot === 'object' ? plan.inputSnapshot : {}),
+            clearedWorkMax,
+          };
         } catch {
-          /* noop */
+          /* снимок не критичен для плана */
         }
+        plan = refreshArmPlanSnapshot(plan, level);
+        setBuiltPlan(plan);
+        const persisted = persistArmPlan(plan);
+        // P0-1: дата старта плана — база недельных окон для «План vs факт».
+        // Только при успешной записи: иначе старый he_arm_last_plan выглядел бы
+        // «свежим» и кросс-мезо тянул бы старые веса (review 2026-12).
+        if (persisted) {
+          try {
+            localStorage.setItem('he_arm_plan_built_at', localIsoDate());
+          } catch {
+            /* noop */
+          }
+        }
+        setWeekSel(1);
+        resetArmEditsState();
+        setReplanPlan(null);
+        setReplanResult(null);
+        setStep('plan');
+        const injInfo = diagWeakPoints.length ? ` + ${diagWeakPoints.join(', ')} инъекция` : '';
+        flash(
+          persisted
+            ? `✅ План собран: ${plan.pattern.name}, ${plan.weeks.length} нед${injInfo}${continuityNote}`
+            : `⚠ План собран (${plan.pattern.name}, ${plan.weeks.length} нед), но не сохранён: хранилище недоступно/переполнено${injInfo}${continuityNote}`,
+        );
+      };
+      if (!isArmBuildWorkerSupported()) {
+        applyBuiltPlan(buildArmPlan(buildInput));
+        return;
       }
-      setWeekSel(1);
-      resetArmEditsState();
-      setReplanPlan(null);
-      setReplanResult(null);
-      setStep('plan');
-      const injInfo = diagWeakPoints.length ? ` + ${diagWeakPoints.join(', ')} инъекция` : '';
-      flash(
-        persisted
-          ? `✅ План собран: ${plan.pattern.name}, ${plan.weeks.length} нед${injInfo}${continuityNote}`
-          : `⚠ План собран (${plan.pattern.name}, ${plan.weeks.length} нед), но не сохранён: хранилище недоступно/переполнено${injInfo}${continuityNote}`,
-      );
+      // Worker-путь: результат применяем только если это последняя сборка
+      // (повторный клик/новый запуск не даёт старому ответу перезаписать план).
+      const seq = ++buildSeqRef.current;
+      setBuildingPlan(true);
+      buildArmPlanAsync(buildInput)
+        .then((raw) => {
+          if (seq !== buildSeqRef.current) return;
+          try {
+            applyBuiltPlan(raw);
+          } catch (e: any) {
+            flash(`❌ Ошибка: ${e?.message || e}`);
+          }
+        })
+        .catch((e: any) => {
+          if (seq === buildSeqRef.current) flash(`❌ Ошибка: ${e?.message || e}`);
+        })
+        .finally(() => {
+          if (seq === buildSeqRef.current) setBuildingPlan(false);
+        });
     } catch (e: any) {
       flash(`❌ Ошибка: ${e?.message || e}`);
     }
@@ -4474,7 +4532,7 @@ export function ArmAutoConstructor() {
   };
 
   return (
-    <AdRoot rootClass="train-arm">
+    <AdRoot rootClass="train-arm" busy={buildingPlan}>
       <div style={PLANNER_HEAD_BAR}>
         <span style={PLANNER_HEAD_TITLE}>🤝 Арм-конструктор</span>
         {best ? (
@@ -6493,8 +6551,8 @@ export function ArmAutoConstructor() {
             ))}
           </AdSec>
           <AdCta>
-            <AdBtn variant="primary" block hero onClick={handleBuild}>
-              ⚡ Собрать план
+            <AdBtn variant="primary" block hero disabled={buildingPlan} onClick={handleBuild}>
+              {buildingPlan ? '⏳ Собираем…' : '⚡ Собрать план'}
             </AdBtn>
             {builtPlan && (
               <AdBtn variant="ghost" block onClick={() => setStep('plan')}>
@@ -8105,7 +8163,7 @@ export function ArmAutoConstructor() {
                   )}
                 </AdSec>
               )}
-              <AdBtn variant="primary" block onClick={handleBuild}>
+              <AdBtn variant="primary" block disabled={buildingPlan} onClick={handleBuild}>
                 🔄 Пересобрать с весами
               </AdBtn>
               <AdCta>
@@ -8995,7 +9053,7 @@ export function ArmAutoConstructor() {
                       sleepHours: profileSnapshot.sleepHours,
                       stressLevel: profileSnapshot.stressLevel,
                       ageYears: profileSnapshot.ageYears,
-                      planStartWeek: planStartDate || undefined,
+                      planStartWeek: isIsoDate(planStartDate) ? planStartDate : localIsoDate(),
                       competitionDate: proDate || undefined,
                       axisCheck: cycAxisOn
                         ? {
@@ -9083,7 +9141,7 @@ export function ArmAutoConstructor() {
                         ...profileNutritionInputs,
                         // Даты старта/старта — как в превью: persisted-блок без них терял
                         // losing-gate/дату-якорь (review 2026-12-16).
-                        planStartWeek: planStartDate || undefined,
+                        planStartWeek: isIsoDate(planStartDate) ? planStartDate : localIsoDate(),
                         competitionDate: proDate || undefined,
                         weakPoints,
                         focusGroup: specialization ? focusGroup || undefined : undefined,

@@ -105,7 +105,10 @@ export function AdSteps({
           aria-pressed={active === s.id}
           data-active={active === s.id}
           className="ad-step"
-          onClick={() => { buzz(); onSelect(s.id); }}
+          onClick={() => {
+            buzz();
+            onSelect(s.id);
+          }}
         >
           {numbered ? (
             <span className="ad-step-n" aria-hidden>
@@ -151,7 +154,10 @@ export function AdSec({
   if (!collapsible) {
     return (
       <div className="ad-sec" {...(hook ? { 'data-arm': hook } : {})}>
-        <div className="ad-sec-t">{dot}{title}</div>
+        <div className="ad-sec-t">
+          {dot}
+          {title}
+        </div>
         {hint ? <div className="ad-sec-hint">{hint}</div> : null}
         {children}
       </div>
@@ -159,12 +165,7 @@ export function AdSec({
   }
   return (
     <div className="ad-sec" {...(hook ? { 'data-arm': hook } : {})}>
-      <button
-        type="button"
-        className="ad-sec-head"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
+      <button type="button" className="ad-sec-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="ad-sec-chev" aria-hidden>
           {open ? '▾' : '▸'}
         </span>
@@ -180,13 +181,7 @@ export function AdSec({
   );
 }
 
-export function AdGrid({
-  cols,
-  children,
-}: {
-  cols: '2' | '3' | 'auto' | 'auto-sm';
-  children: React.ReactNode;
-}) {
+export function AdGrid({ cols, children }: { cols: '2' | '3' | 'auto' | 'auto-sm'; children: React.ReactNode }) {
   return (
     <div className="ad-grid" data-cols={cols}>
       {children}
@@ -194,13 +189,7 @@ export function AdGrid({
   );
 }
 
-export function AdField({
-  label,
-  children,
-}: {
-  label: React.ReactNode;
-  children: React.ReactNode;
-}) {
+export function AdField({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
   return (
     <label className="ad-field">
       <span className="ad-fl">{label}</span>
@@ -225,7 +214,10 @@ export function AdSwitch({
       aria-checked={checked}
       className="ad-switch"
       data-on={checked}
-      onClick={() => { buzz(); onChange(!checked); }}
+      onClick={() => {
+        buzz();
+        onChange(!checked);
+      }}
     >
       <span className="ad-switch-track" aria-hidden>
         <span className="ad-switch-thumb" />
@@ -316,7 +308,10 @@ export function AdSheetSelect({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`${label}: ${cur ? cur.label : '—'}`}
-        onClick={() => { buzz(); setOpen(true); }}
+        onClick={() => {
+          buzz();
+          setOpen(true);
+        }}
       >
         <span className="ad-fl">{label}</span>
         <span className="ad-sheet-value">{cur ? cur.label : '—'}</span>
@@ -324,63 +319,152 @@ export function AdSheetSelect({
           ▾
         </span>
       </button>
-      {open && typeof document !== 'undefined' && ReactDOM.createPortal(
-        // Скоуп-обёртка: шит живёт в body (fixed ровно по вьюпорту, без
-        // влияния backdrop-filter/transform предков), а классы .ad-* цепляются.
-        // В native — тот же arm-apk скоуп, чтобы работали APK-правила шита.
-        <div className={isNativeApp() ? 'train-arm arm-apk' : 'train-arm'} data-arm="sheet-portal">
-        <style>{'@keyframes adPopFade{from{opacity:0}to{opacity:1}}@keyframes adPopSheetUp{from{opacity:0;transform:translateY(8px) scale(0.98)}to{opacity:1;transform:none}}'}</style>
-        <div className="ad-sheet-backdrop" style={{ alignItems: 'center', background: 'rgba(0,0,0,0.85)', animation: 'adPopFade 0.20s ease' }} onClick={() => setOpen(false)}>
-          <div
-            ref={dialogRef}
-            className="ad-sheet-card"
-            role="dialog"
-            aria-modal="true"
-            aria-label={label}
-            aria-labelledby={titleId}
-            tabIndex={-1}
-            onClick={(e) => e.stopPropagation()}
-            style={{ width: '88%', maxWidth: 420, maxHeight: '78vh', borderRadius: 16, background: '#18181b', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 20px 60px rgba(0,0,0,0.6)', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', animation: 'adPopSheetUp 0.22s ease' }}
-          >
-            <div style={{ height: 3, flexShrink: 0, background: 'linear-gradient(90deg, var(--ad-acc, #00e68a), var(--ad-acc, #00e68a))' }} />
-            <div style={{ padding: '14px 16px', overflowY: 'auto', maxHeight: 'calc(78vh - 3px)' }}>
-              <div id={titleId} className="ad-sheet-title" style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 700, color: 'var(--ad-acc, #00e68a)', letterSpacing: 0 }}>{label}</div>
-              {options.map((o, i) => (
-                <button
-                  key={o.id}
-                  ref={i === focusIndex ? initialOptionRef : undefined}
-                  type="button"
-                  className="ad-sheet-opt"
-                  data-active={o.id === value}
-                  aria-pressed={o.id === value}
-                  onClick={() => { buzz(); onChange(o.id); setOpen(false); }}
-                  style={{ display: 'block', width: '100%', marginBottom: 6, padding: '10px 12px', minHeight: 44, borderRadius: 10, textAlign: 'left', fontSize: 11, fontWeight: o.id === value ? 700 : 400, background: o.id === value ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)', border: o.id === value ? '1px solid rgba(0,230,138,0.3)' : '1px solid rgba(255,255,255,0.06)', color: o.id === value ? 'var(--ad-acc, #00e68a)' : '#fff' }}
-                >
-                  <span className="ad-sheet-opt-tx" style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <span>{o.label}</span>
-                    {o.id === value ? (
-                      <span aria-hidden>
-                        ✓
-                      </span>
-                    ) : null}
-                  </span>
-                  {o.desc ? <span className="ad-sheet-desc" style={{ display: 'block', fontSize: 9, fontWeight: 400, color: '#fff', marginTop: 2, lineHeight: 1.4 }}>{o.desc}</span> : null}
-                </button>
-              ))}
-              <button
-                type="button"
-                className="ad-sheet-done"
-                onClick={() => setOpen(false)}
-                style={{ width: '100%', minHeight: 44, marginTop: 12, padding: '10px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'transparent', color: '#fff', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}
+      {open &&
+        typeof document !== 'undefined' &&
+        ReactDOM.createPortal(
+          // Скоуп-обёртка: шит живёт в body (fixed ровно по вьюпорту, без
+          // влияния backdrop-filter/transform предков), а классы .ad-* цепляются.
+          // В native — тот же arm-apk скоуп, чтобы работали APK-правила шита.
+          <div className={isNativeApp() ? 'train-arm arm-apk' : 'train-arm'} data-arm="sheet-portal">
+            <style>
+              {
+                '@keyframes adPopFade{from{opacity:0}to{opacity:1}}@keyframes adPopSheetUp{from{opacity:0;transform:translateY(8px) scale(0.98)}to{opacity:1;transform:none}}'
+              }
+            </style>
+            <div
+              className="ad-sheet-backdrop"
+              style={{ alignItems: 'center', background: 'rgba(0,0,0,0.85)', animation: 'adPopFade 0.20s ease' }}
+              onClick={() => setOpen(false)}
+            >
+              <div
+                ref={dialogRef}
+                className="ad-sheet-card"
+                role="dialog"
+                aria-modal="true"
+                aria-label={label}
+                aria-labelledby={titleId}
+                tabIndex={-1}
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  width: '88%',
+                  maxWidth: 420,
+                  maxHeight: '78vh',
+                  borderRadius: 16,
+                  background: '#18181b',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+                  padding: 0,
+                  overflow: 'hidden',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  animation: 'adPopSheetUp 0.22s ease',
+                }}
               >
-                Готово
-              </button>
+                <div
+                  style={{
+                    height: 3,
+                    flexShrink: 0,
+                    background: 'linear-gradient(90deg, var(--ad-acc, #00e68a), var(--ad-acc, #00e68a))',
+                  }}
+                />
+                <div style={{ padding: '14px 16px', overflowY: 'auto', maxHeight: 'calc(78vh - 3px)' }}>
+                  <div
+                    id={titleId}
+                    className="ad-sheet-title"
+                    style={{
+                      margin: '0 0 10px',
+                      fontSize: 14,
+                      fontWeight: 700,
+                      color: 'var(--ad-acc, #00e68a)',
+                      letterSpacing: 0,
+                    }}
+                  >
+                    {label}
+                  </div>
+                  {options.map((o, i) => (
+                    <button
+                      key={o.id}
+                      ref={i === focusIndex ? initialOptionRef : undefined}
+                      type="button"
+                      className="ad-sheet-opt"
+                      data-active={o.id === value}
+                      aria-pressed={o.id === value}
+                      onClick={() => {
+                        buzz();
+                        onChange(o.id);
+                        setOpen(false);
+                      }}
+                      style={{
+                        display: 'block',
+                        width: '100%',
+                        marginBottom: 6,
+                        padding: '10px 12px',
+                        minHeight: 44,
+                        borderRadius: 10,
+                        textAlign: 'left',
+                        fontSize: 11,
+                        fontWeight: o.id === value ? 700 : 400,
+                        background: o.id === value ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
+                        border: o.id === value ? '1px solid rgba(0,230,138,0.3)' : '1px solid rgba(255,255,255,0.06)',
+                        color: o.id === value ? 'var(--ad-acc, #00e68a)' : '#fff',
+                      }}
+                    >
+                      <span
+                        className="ad-sheet-opt-tx"
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                        }}
+                      >
+                        <span>{o.label}</span>
+                        {o.id === value ? <span aria-hidden>✓</span> : null}
+                      </span>
+                      {o.desc ? (
+                        <span
+                          className="ad-sheet-desc"
+                          style={{
+                            display: 'block',
+                            fontSize: 9,
+                            fontWeight: 400,
+                            color: '#fff',
+                            marginTop: 2,
+                            lineHeight: 1.4,
+                          }}
+                        >
+                          {o.desc}
+                        </span>
+                      ) : null}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="ad-sheet-done"
+                    onClick={() => setOpen(false)}
+                    style={{
+                      width: '100%',
+                      minHeight: 44,
+                      marginTop: 12,
+                      padding: '10px',
+                      borderRadius: 8,
+                      border: '1px solid rgba(255,255,255,0.1)',
+                      background: 'transparent',
+                      color: '#fff',
+                      fontWeight: 700,
+                      fontSize: 12,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Готово
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-        </div>,
-        document.body,
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
@@ -400,7 +484,10 @@ export function AdChip({
       aria-pressed={!!active}
       {...(tone ? { 'data-tone': tone } : {})}
       {...(dim ? { 'data-dim': 'true' } : {})}
-      onClick={(e) => { buzz(); onClick?.(e); }}
+      onClick={(e) => {
+        buzz();
+        onClick?.(e);
+      }}
       {...rest}
     >
       {children}
@@ -421,7 +508,10 @@ export function AdBtn({
     <button
       className={cls}
       data-variant={variant}
-      onClick={(e) => { buzz(); onClick?.(e); }}
+      onClick={(e) => {
+        buzz();
+        onClick?.(e);
+      }}
       {...rest}
     >
       {children}

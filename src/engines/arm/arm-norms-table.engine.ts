@@ -1,14 +1,12 @@
 /**
  * arm-norms-table.engine.ts — нормы по классу (PRO-3 P3).
- * Без выдуманных чисел: только WAF-классы 2025 (Senior М11/Ж8 + Masters/Junior/Youth сетки
- * из официального PDF WAF) + существующие WR-ориентиры (`arm-platform`, `arm-force-capture`).
+ * Без выдуманных чисел: только WAF-сетка из канона `arm-waf.engine.ts` (Senior М/Ж)
+ * + существующие WR-ориентиры (`arm-platform`, `arm-force-capture`).
  * Side/Back %bw и бенчмарки — внутренние ориентиры хаба, маркируются как `internal:true`.
  */
 import { platformWrFor } from './arm-platform.engine';
 import { getRtWorldClass } from './arm-force-capture.engine';
-
-export const WAF_CLASSES_MALE = [55, 60, 65, 70, 75, 80, 85, 90, 100, 110] as const;
-export const WAF_CLASSES_FEMALE = [50, 55, 60, 65, 70, 80, 90] as const;
+import { wafClassesFor, wafNormalizeBodyWeightKg } from './arm-waf.engine';
 
 /**
  * Wave-1 Э1.5: было `WafClassInfo` / `wafClassFor(bw, sex?)`.
@@ -16,7 +14,8 @@ export const WAF_CLASSES_FEMALE = [50, 55, 60, 65, 70, 80, 90] as const;
  * этого (`cls/limit/toNext/label` против `label/ceilingKg/deltaKg/fits`), т.е. импортёр
  * мог взять не тот и получить `undefined`. Здесь оставлен возрастно-слепой Senior-хелпер
  * для таблицы норм (его док честно пишет: Masters/Junior/Youth здесь НЕ учитываются).
- * Канон WAF (возраст + Para + сгонка) — `arm-waf.engine.ts`.
+ * Сетка классов больше не дублируется: списки/открытая граница берутся из
+ * `wafClassesFor(sex, 'senior')`, вес нормализуется каноном (25–250 кг, иначе 80 кг).
  */
 export interface WafSeniorClassInfo {
   /** '85' или '110+' / '90+'. */
@@ -35,18 +34,22 @@ function isFemale(sex?: string): boolean {
 
 /** Класс WAF по весу и полу (Senior; Masters/Junior/Youth — те же границы, свой зачёт). */
 export function wafSeniorClassFor(bwKg: number, sex?: string): WafSeniorClassInfo {
-  const bw = Number.isFinite(bwKg) && bwKg > 30 ? bwKg : 80;
+  const bw = wafNormalizeBodyWeightKg(bwKg);
   const fem = isFemale(sex);
-  const classes: readonly number[] = fem ? WAF_CLASSES_FEMALE : WAF_CLASSES_MALE;
+  const classes = wafClassesFor(fem ? 'female' : 'male', 'senior');
   const tag = fem ? 'Ж' : 'М';
+  let lastClosed: number | null = null;
   for (const c of classes) {
+    if (c === 'open') break;
+    lastClosed = c;
     if (bw <= c) {
       const toNext = Math.round((c - bw) * 10) / 10;
       return { cls: String(c), limit: c, toNext: toNext > 0 ? toNext : 0, label: `${tag}-${c}` };
     }
   }
-  const open = classes[classes.length - 1];
-  return { cls: `${open}+`, limit: null, toNext: null, label: `${tag}-${open}+` };
+  // Открытая категория: контракт норм-таблицы — '110+'/'90+' (в каноне подпись '+110'/'+90').
+  const open = lastClosed != null ? `${lastClosed}+` : 'Open';
+  return { cls: open, limit: null, toNext: null, label: `${tag}-${open}` };
 }
 
 export interface ArmliftNorm {

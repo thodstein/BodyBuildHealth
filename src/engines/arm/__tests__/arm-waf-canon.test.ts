@@ -16,7 +16,8 @@
  *
  * Решение: единственный канон WAF (возраст + Para + сгонка) — `arm-waf.engine.ts`.
  * Таблица норм сохраняет возрастно-слепой Senior-хелпер под честным именем
- * `wafSeniorClassFor` / `WafSeniorClassInfo`; мёртвые копии удалены; тип Para — один.
+ * `wafSeniorClassFor` / `WafSeniorClassInfo`, а сетку/кламп веса берёт из канона
+ * (`wafClassesFor` / `wafNormalizeBodyWeightKg`); мёртвые копии удалены; тип Para — один.
  *
  * Этот файл — «красный предохранитель»: если кто-то снова заведёт вторую сетку классов
  * или второе объявление Para, тест упадёт.
@@ -46,26 +47,47 @@ const ARM = join(ROOT, 'engines', 'arm');
 const read = (...p: string[]) => code(readFileSync(join(...p), 'utf8'));
 
 /** Путь относительно src всегда в forward-slash и без ведущего разделителя — иначе тест зависит от ОС. */
-const rel = (f: string) => f.replace(ROOT, '').replace(/^[\\/]+/, '').replace(/\\/g, '/');
+const rel = (f: string) =>
+  f
+    .replace(ROOT, '')
+    .replace(/^[\\/]+/, '')
+    .replace(/\\/g, '/');
 /** production-код: тесты (в т.ч. этот guard) не считаются дрейфом канона. */
 const PROD = FILES.filter((f) => !f.includes('__tests__'));
 
 describe('Wave-1 Э1.5: WAF — единственный канон', () => {
   it('удалены обе мёртвые копии: wafWeightClassFor и WAF_WEIGHT_CLASSES', () => {
-    const hits = PROD.filter((f) => /wafWeightClassFor|WAF_WEIGHT_CLASSES/.test(code(readFileSync(f, 'utf8'))))
-      .map(rel);
+    const hits = PROD.filter((f) => /wafWeightClassFor|WAF_WEIGHT_CLASSES/.test(code(readFileSync(f, 'utf8')))).map(
+      rel,
+    );
     expect(hits, `копии сетки WAF вернулись: ${hits.join(', ')}`).toEqual([]);
   });
 
-  it('сетка классов объявлена ровно в одном месте (arm-norms-table)', () => {
-    const declarers = PROD.filter((f) => /export const WAF_CLASSES_(MALE|FEMALE)\b/.test(code(readFileSync(f, 'utf8'))))
-      .map(rel);
-    expect(declarers).toEqual(['engines/arm/arm-norms-table.engine.ts']);
+  it('сетка классов объявлена ровно в одном месте (arm-waf.engine.ts), дублирующих массивов нет', () => {
+    const legacyArrays = PROD.filter((f) =>
+      /export const WAF_CLASSES_(MALE|FEMALE)\b/.test(code(readFileSync(f, 'utf8'))),
+    ).map(rel);
+    expect(legacyArrays, 'дублирующие массивы классов WAF вернулись').toEqual([]);
+    const declarers = PROD.filter((f) => /export function wafClassesFor\b/.test(code(readFileSync(f, 'utf8')))).map(
+      rel,
+    );
+    expect(declarers).toEqual(['engines/arm/arm-waf.engine.ts']);
+  });
+
+  it('таблица норм берёт Senior-сетку и кламп веса из канона, а не из своей копии', () => {
+    const src = read(ARM, 'arm-norms-table.engine.ts');
+    expect(src).toContain("from './arm-waf.engine'");
+    expect(src).toContain('wafClassesFor(');
+    expect(src).toContain('wafNormalizeBodyWeightKg(');
+    // Никаких зашитых числовых сеток классов (ни мужской, ни женской).
+    expect(
+      /\[\s*55\s*,\s*60\s*,\s*65\s*,\s*70\s*,\s*75\s*,\s*80\s*,\s*85\s*,\s*90\s*,\s*100\s*,\s*110\s*\]/.test(src),
+    ).toBe(false);
+    expect(/\[\s*50\s*,\s*55\s*,\s*60\s*,\s*65\s*,\s*70\s*,\s*80\s*,\s*90\s*\]/.test(src)).toBe(false);
   });
 
   it('имя wafClassFor принадлежит ТОЛЬКО канону arm-waf.engine.ts', () => {
-    const declarers = PROD.filter((f) => /export function wafClassFor\b/.test(code(readFileSync(f, 'utf8'))))
-      .map(rel);
+    const declarers = PROD.filter((f) => /export function wafClassFor\b/.test(code(readFileSync(f, 'utf8')))).map(rel);
     expect(declarers).toEqual(['engines/arm/arm-waf.engine.ts']);
   });
 
@@ -78,8 +100,7 @@ describe('Wave-1 Э1.5: WAF — единственный канон', () => {
   });
 
   it('тип Para-объявлен один раз (arm-waf.engine.ts), arm-rulebook его переиспользует', () => {
-    const declarers = PROD.filter((f) => /export type WafParaClass\s*=/.test(code(readFileSync(f, 'utf8'))))
-      .map(rel);
+    const declarers = PROD.filter((f) => /export type WafParaClass\s*=/.test(code(readFileSync(f, 'utf8')))).map(rel);
     expect(declarers).toEqual(['engines/arm/arm-waf.engine.ts']);
     const rulebook = read(ARM, 'arm-rulebook.ts');
     expect(rulebook).toContain("import type { WafParaClass } from './arm-waf.engine'");

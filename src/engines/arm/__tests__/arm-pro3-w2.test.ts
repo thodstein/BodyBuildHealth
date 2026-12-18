@@ -124,6 +124,12 @@ describe('PRO-3 W2 P3: WAF-классы и нормы', () => {
     expect(c.limit).toBeNull();
     expect(c.toNext).toBeNull();
   });
+  it('вес вне 25–250 кг → канонический fallback 80 кг (как в arm-waf.engine)', () => {
+    expect(wafSeniorClassFor(300, 'male')).toEqual({ cls: '80', limit: 80, toNext: 0, label: 'М-80' });
+    expect(wafSeniorClassFor(20, 'male')).toEqual({ cls: '80', limit: 80, toNext: 0, label: 'М-80' });
+    expect(wafSeniorClassFor(Number.NaN, 'female')).toEqual({ cls: '80', limit: 80, toNext: 0, label: 'Ж-80' });
+    expect(wafSeniorClassFor(25, 'male')).toEqual({ cls: '55', limit: 55, toNext: 30, label: 'М-55' });
+  });
   it('нормы снарядов: RT М/Ж из канона, Excalibur без числа', () => {
     const m = armliftNormsFor('male');
     const f = armliftNormsFor('female');

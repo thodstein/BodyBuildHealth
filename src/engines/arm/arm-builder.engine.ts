@@ -753,8 +753,11 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
       const parseDay = (s: string): Date | null => (DATE_ONLY.test(s) ? parseLocalIsoDate(s) : new Date(s));
       const target = parseDay(iso);
       if (!target || Number.isNaN(target.getTime())) return null;
+      // Без явного якоря planStartWeek не подставляем «сегодня» из часов: weeksToStart
+      // = null → losing-gate в applyPro5Safety пропускается (детерминированная сборка).
       const isoStart = String((input as any).planStartWeek || '');
-      const anchor = (isoStart && parseDay(isoStart)) || new Date();
+      const anchor = isoStart ? parseDay(isoStart) : null;
+      if (!anchor || Number.isNaN(anchor.getTime())) return null;
       return Math.max(0, Math.round((target.getTime() - anchor.getTime()) / (7 * 86400000)));
     })();
     pro5safety = applyPro5Safety({
@@ -1320,12 +1323,16 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   const cutPlan = (() => {
     try {
       const isoC = String((input as any).competitionDateIso || '');
+      const isoAnchorRaw = String((input as any).planStartWeek || '');
+      // Детерминизм: при явной дате начала плана (UI передаёт её всегда,
+      // сегодня как fallback) сгонка считается от неё, а не от часов.
+      const anchorIso = isIsoDate(isoAnchorRaw) ? isoAnchorRaw : localIsoDate();
       const bw = Number((input as any).bodyWeightKg);
       const tw = Number((input as any).targetWeightKg);
       if (
         isoC &&
         isIsoDate(isoC) &&
-        isoC > localIsoDate() &&
+        isoC > anchorIso &&
         Number.isFinite(bw) &&
         Number.isFinite(tw) &&
         bw > 0 &&
@@ -1335,7 +1342,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
         return planWeightCut({
           startKg: bw,
           targetKg: tw,
-          weeksOut: weeksUntilStart(undefined, isoC),
+          weeksOut: weeksUntilStart(anchorIso, isoC),
           sex: (input as any).sex,
         });
       }
@@ -2414,6 +2421,29 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     for (const wk of planWeeks) for (const line of checkCocGates(wk as any, wk.week)) proWarnings.push(line);
   } catch {
     markDegraded('CoC-гейты недоступны');
+  }
+  // Спарринг 100% — контекст недели: если в плане есть делод/пик, глобальные
+  // 100% в эти недели запрещены (arm-sparring: isDeload/isPeakingLast).
+  try {
+    const spRaw = (input as any).sparring;
+    const spPct = spRaw && spRaw.intensityPct != null ? Number(spRaw.intensityPct) : null;
+    if (spPct === 100) {
+      const light = planWeeks
+        .filter(
+          (w: any) =>
+            !!w.deload ||
+            !!w.taper ||
+            String(w.phase || '').toLowerCase() === 'deload' ||
+            String(w.phase || '').toLowerCase() === 'peaking',
+        )
+        .map((w: any) => Number(w.week));
+      if (light.length)
+        proWarnings.push(
+          `Спарринг 100%: в плане есть делод/тейпер/пик (нед ${light.join(', ')}) — в эти недели 100% запрещён, только 70% (arm-sparring).`,
+        );
+    }
+  } catch {
+    markDegraded('спарринг-контекст недоступен');
   }
   if (pro5safety.warmupRequired && planWeeks.length > 0) {
     const w1 = planWeeks[0];

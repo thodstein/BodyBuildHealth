@@ -320,7 +320,9 @@ describe('ARM constructor: persisted годовой блок сохраняет 
     const at = src.lastIndexOf('plan = setAnnualBlockConfig(plan, targetKey, {');
     expect(at).toBeGreaterThan(0);
     const persisted = src.slice(at, at + 4500);
-    expect(persisted).toContain('planStartWeek: planStartDate || undefined');
+    expect(persisted).toMatch(
+      /planStartWeek:\s*isIsoDate\(planStartDate\)\s*\?\s*planStartDate\s*:\s*localIsoDate\(\)/,
+    );
     expect(persisted).toContain('competitionDate: proDate || undefined');
   });
 
