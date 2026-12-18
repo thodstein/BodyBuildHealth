@@ -327,21 +327,21 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
     note: 'ARM-каркас: стол, кисть, хват — заполните упражнения в редакторе',
   },
   // ── ББ: специализация (focusGroup) ──
-  // Сплит push_pull_legs_4 / female_glute_3 выбраны по реальной сборке:
-  // с focusGroup на upper_lower_4/phul_4/glute_focus_4 движок даёт 11 упр. в
-  // отдельных днях (DAY_CAP_EXCEEDED), а эти сплиты проходят validateProgram без error.
+  // Профильные сплиты с focusGroup: кап 10 упражнений/день теперь принудительно
+  // применяется в посте-обработке авто-сборки (capWeekSessionsToDayLimit), поэтому
+  // движок больше не ломает validateProgram (DAY_CAP_EXCEEDED) на этих сплитах.
   {
     id: 'glutes4',
     title: 'Ягодицы 4д/нед',
     icon: '🍑',
-    desc: 'PPL, 8 нед, средний',
+    desc: 'Glute Focus, 8 нед, средний',
     dir: 'bb',
     goal: 'hypertrophy',
     level: 'intermediate',
     days: 4,
     weeks: 8,
     color: '#ec4899',
-    splitPattern: 'push_pull_legs_4',
+    splitPattern: 'glute_focus_4',
     trainingFocus: 'hypertrophy',
     loadStrategy: 'double_progression',
     volumeGoal: 'mav',
@@ -379,7 +379,7 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
     days: 4,
     weeks: 8,
     color: '#0ea5e9',
-    splitPattern: 'push_pull_legs_4',
+    splitPattern: 'upper_lower_4',
     trainingFocus: 'hypertrophy',
     loadStrategy: 'double_progression',
     volumeGoal: 'mav',
@@ -398,7 +398,7 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
     days: 4,
     weeks: 8,
     color: '#14b8a6',
-    splitPattern: 'push_pull_legs_4',
+    splitPattern: 'upper_lower_4',
     trainingFocus: 'hypertrophy',
     loadStrategy: 'double_progression',
     volumeGoal: 'mav',

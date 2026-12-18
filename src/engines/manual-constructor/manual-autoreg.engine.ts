@@ -8,6 +8,7 @@
  */
 
 import type { UserProgram, UserWeek } from '../user-program/user-program.types';
+import { newId } from '../user-program/user-program.types';
 import type { WorkoutLog } from '../../core/types';
 import {
   toDailyLoads,
@@ -110,9 +111,9 @@ export function applyAutoregToManualProgram(
   for (const w of clonedWeeks) {
     if (w.week < fromWeek || w.week > toWeek) continue;
     const isDeload = !!w.deload || w.phase === 'deload' || !!w.deloadApplied;
-    // Делод-неделя уже прошла протокол (флаг/фаза/deloadApplied) — повторный вызов
-    // не должен второй раз резать подходы и масштабировать веса.
-    if (autoreg.deload && isDeload) continue;
+    // Делод-неделя уже прошла протокол (флаг/фаза/deloadApplied) — авторегуляция
+    // не режет её объём/вес и не сдвигает RIR ни в делод-ветке, ни в обычной.
+    if (isDeload) continue;
     for (const s of w.sessions) {
       for (const b of s.blocks) {
         // Объём: корректируем кол-во сетов
@@ -130,8 +131,9 @@ export function applyAutoregToManualProgram(
           if (typeof st.weight === 'number' && st.weight > 0) {
             st.weight = Math.round(st.weight * autoreg.topSetPctMultiplier * 10) / 10;
           }
-          if (typeof st.rir === 'number') {
-            st.rir = Math.max(0, Math.min(5, st.rir + autoreg.rirShift));
+          if (autoreg.rirShift !== 0 || typeof st.rir === 'number') {
+            const baseRir = typeof st.rir === 'number' ? st.rir : 2;
+            st.rir = Math.max(0, Math.min(5, baseRir + autoreg.rirShift));
           }
         }
         // Помечаем причину в comment
@@ -195,20 +197,49 @@ export function applyDiaryFeedbackToProgram(
       for (const b of s.blocks) {
         const adj = feedback.perExercise.get(b.exerciseName);
         if (!adj || adj.source === 'fallback') continue;
-        // Корректируем веса
-        for (const st of b.sets) {
-          if (typeof st.weight === 'number') st.weight = adj.adjustedWeight;
-          if (typeof st.rir === 'number') st.rir = adj.adjustedRir;
-        }
-        // Подходы
-        if (adj.adjustedSets !== b.sets.length) {
-          if (adj.adjustedSets < b.sets.length) b.sets = b.sets.slice(0, adj.adjustedSets);
-          else {
-            const tmpl = b.sets[b.sets.length - 1];
-            while (b.sets.length < adj.adjustedSets) b.sets.push({ ...tmpl });
+        // Корректируем веса: bodyweight (0 кг), %1RM-подходы без пересчёта процента
+        // и пустые наборы не получают выдуманный внешний вес / пустой блок.
+        if (b.sets.length > 0) {
+          const adjustedWeight =
+            typeof adj.adjustedWeight === 'number' && Number.isFinite(adj.adjustedWeight) ? adj.adjustedWeight : NaN;
+          const hasWeight = Number.isFinite(adjustedWeight) && adjustedWeight > 0;
+          const adjustedRir =
+            typeof adj.adjustedRir === 'number' && Number.isFinite(adj.adjustedRir) ? adj.adjustedRir : NaN;
+          for (const st of b.sets) {
+            const oldWeight = typeof st.weight === 'number' ? st.weight : 0;
+            if (hasWeight && oldWeight > 0 && !b.isBodyweight) {
+              // %-режим: weightMode 'pct' или legacy-сет с pctOf1RM без weightMode.
+              const isPctSet =
+                st.weightMode === 'pct' ||
+                (st.weightMode == null && typeof st.pctOf1RM === 'number' && st.pctOf1RM > 0);
+              if (isPctSet && typeof st.pctOf1RM === 'number' && st.pctOf1RM > 0) {
+                // %-режим: масштабируем процент и обновляем производный вес — иначе
+                // повторное применение того же фидбэка компаундило бы % (0.8→0.88→0.968).
+                const scaled = (st.pctOf1RM * adjustedWeight) / oldWeight;
+                st.pctOf1RM = Math.min(1.5, Math.round(scaled * 10000) / 10000);
+                st.weight = adjustedWeight;
+              } else if (st.weightMode !== 'pct') {
+                st.weight = adjustedWeight;
+              }
+            }
+            if (Number.isFinite(adjustedRir)) {
+              st.rir = Math.max(0, Math.min(5, adjustedRir));
+            }
+          }
+          const requestedSets =
+            typeof adj.adjustedSets === 'number' && Number.isFinite(adj.adjustedSets) ? adj.adjustedSets : NaN;
+          const targetSets = Number.isFinite(requestedSets) ? Math.max(1, Math.round(requestedSets)) : b.sets.length;
+          if (targetSets !== b.sets.length) {
+            if (targetSets < b.sets.length) b.sets = b.sets.slice(0, targetSets);
+            else {
+              const tmpl = b.sets[b.sets.length - 1];
+              while (b.sets.length < targetSets) b.sets.push({ ...tmpl });
+            }
           }
         }
-        if (adj.note && !b.comment?.includes('Diary'))
+        // Маркер заметки — 📓 (ранее писали слово Diary): повторный вызов не дублирует её.
+        const noteText = String(b.comment || '');
+        if (adj.note && !noteText.includes('📓') && !noteText.includes('Diary'))
           b.comment = b.comment ? `${b.comment} · 📓 ${adj.note}` : `📓 ${adj.note}`;
       }
     }
@@ -268,22 +299,46 @@ export function insertDeloadWeek(program: UserProgram, afterWeek: number): UserP
   const clonedWeeks = JSON.parse(JSON.stringify(weeks)) as UserWeek[];
   const idx = clonedWeeks.findIndex((w) => w.week === afterWeek);
   if (idx < 0) return program;
+  // 53-я неделя ломает валидатор (BAD_WEEKS: максимум 52) — не вставляем.
+  if (clonedWeeks.length >= 52) return program;
   const src = clonedWeeks[idx];
   const deloadWeek: UserWeek = JSON.parse(JSON.stringify(src));
   deloadWeek.week = afterWeek + 1;
   deloadWeek.phase = 'deload';
   deloadWeek.deload = true;
   deloadWeek.deloadApplied = true;
+  // Deload-неделя не должна наследовать taper-флаг исходной недели.
+  delete (deloadWeek as unknown as { taperApplied?: boolean }).taperApplied;
   deloadWeek.note = 'Deload (авто-рекомендация)';
-  for (const s of deloadWeek.sessions) {
-    for (const b of s.blocks) {
+  // Новые id сессий/блоков: копия недели не должна делить id с исходной
+  // (isUserProgramShape требует уникальные id, allBlockIdsUnique — инвариант).
+  const oldBlockIds = new Set<string>();
+  for (const s of src.sessions ?? []) for (const b of s.blocks ?? []) oldBlockIds.add(b.id);
+  const blockIdMap = new Map<string, string>();
+  for (const id of oldBlockIds) blockIdMap.set(id, newId('blk'));
+  for (const s of deloadWeek.sessions ?? []) {
+    s.id = newId('ses');
+    for (const b of s.blocks ?? []) {
+      const oldId = b.id;
+      b.id = blockIdMap.get(oldId) ?? newId('blk');
+      if (b.supersetWith) {
+        const mapped = blockIdMap.get(b.supersetWith);
+        if (mapped) b.supersetWith = mapped;
+        else {
+          delete b.supersetWith;
+          delete b.supersetKind;
+        }
+      }
       const origLen = b.sets.length;
+      if (origLen === 0) continue; // пустой черновой блок не превращаем в {} подход
       const newLen = Math.max(1, Math.round(origLen * 0.5));
       b.sets = b.sets.slice(0, newLen);
-      while (b.sets.length < newLen) b.sets.push({ ...b.sets[0] });
       for (const st of b.sets) {
-        if (typeof st.rir === 'number') st.rir = Math.min(5, st.rir + 2);
+        st.rir = Math.min(5, (typeof st.rir === 'number' ? st.rir : 2) + 2);
         if (typeof st.weight === 'number') st.weight = Math.round(st.weight * 0.6 * 10) / 10;
+        if (typeof st.pctOf1RM === 'number' && st.pctOf1RM > 0) {
+          st.pctOf1RM = Math.min(1.5, Math.round(st.pctOf1RM * 0.6 * 10000) / 10000);
+        }
       }
       b.comment = b.comment ? `${b.comment} · Deload` : 'Deload';
     }

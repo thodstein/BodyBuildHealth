@@ -22,7 +22,7 @@ import {
   getStrengthLmsCycles,
   pickStrengthLmsCycle,
 } from '../auto-fill-draft';
-import { hybridDaySplit, isSplitPatternCompatible } from '../manual-plan-params';
+import { hybridDaySplit, isSplitPatternCompatible, trainingDayForIndex } from '../manual-plan-params';
 import { lmsLevelsForUiLevel, pickPlCycleForAutoFill } from '../manual-library-sources';
 import { DEFAULT_PROFILE } from '../training-profile';
 import { createBlank, validateProgram } from '../../../../engines/user-program/program-store';
@@ -177,6 +177,10 @@ describe('(б) QUICK_TEMPLATES — единый список и валидные
         true,
       );
     }
+    // Профильные сплиты возвращены (кап 10 упр./день теперь режется генерацией).
+    expect(QUICK_TEMPLATES.find((tpl) => tpl.id === 'glutes4')?.splitPattern).toBe('glute_focus_4');
+    expect(QUICK_TEMPLATES.find((tpl) => tpl.id === 'back4')?.splitPattern).toBe('upper_lower_4');
+    expect(QUICK_TEMPLATES.find((tpl) => tpl.id === 'chest4')?.splitPattern).toBe('upper_lower_4');
   });
 
   it('quick-template ARM собирается в редактируемый каркас (недели/дни из buildArmSkeleton)', async () => {
@@ -341,6 +345,10 @@ describe('(в) ПЛ-шаблоны используют только powerliftin
       expect(program.pl?.schedule.map((s) => s.sessionIdx)).toEqual(
         Array.from({ length: cycle!.meta.sessionsPerWeek }, (_, i) => i),
       );
+      // Канон дней по умолчанию (Пн·Ср·Пт·Вт…), а не подряд Пн/Вт/Ср.
+      expect(program.pl?.schedule.map((s) => s.dayOfWeek)).toEqual(
+        Array.from({ length: cycle!.meta.sessionsPerWeek }, (_, i) => trainingDayForIndex(i)),
+      );
     }
   });
 
@@ -373,6 +381,9 @@ describe('(в) ПЛ-шаблоны используют только powerliftin
     expect(patch.pl.schedule).toHaveLength(cycle.meta.sessionsPerWeek);
     expect(patch.pl.schedule.map((s: any) => s.sessionIdx)).toEqual(
       Array.from({ length: cycle.meta.sessionsPerWeek }, (_, i) => i),
+    );
+    expect(patch.pl.schedule.map((s: any) => s.dayOfWeek)).toEqual(
+      Array.from({ length: cycle.meta.sessionsPerWeek }, (_, i) => trainingDayForIndex(i)),
     );
   });
 

@@ -12,14 +12,14 @@
 import React, { useMemo } from 'react';
 import type { UserProgram, UserWeek, PLWeek } from '../../../engines/user-program/user-program.types';
 import { CARD, DIM, DIM_STRONG, ACCENT } from './training-ui';
-import { loadUserPrograms } from '../../../engines/user-program/program-store';
+import { getReferencedCycle, loadUserPrograms } from '../../../engines/user-program/program-store';
 
 export interface ProgramRevisionEntry {
   ts: string;
   note: string;
 }
 
-export type ExerciseChangeField = 'sets' | 'reps' | 'rir' | 'weight' | 'pattern';
+export type ExerciseChangeField = 'sets' | 'reps' | 'rir' | 'weight' | 'pct' | 'pattern';
 
 export interface ExerciseChangeDetail {
   field: ExerciseChangeField;
@@ -107,7 +107,9 @@ interface ExerciseSummary {
   reps: string[];
   rir: string[];
   weight: string[];
-  /** Мультимножество сигнатур `${reps}|${rir}|${weight}` по всем подходам. */
+  /** %1RM в процентах (0.725 → «72.5»). */
+  pct: string[];
+  /** Мультимножество сигнатур `${reps}|${rir}|${weight}|${pct}` по всем подходам. */
   signatures: Map<string, number>;
 }
 
@@ -116,6 +118,7 @@ interface ExerciseAggregate {
   reps: Set<string>;
   rir: Set<string>;
   weight: Set<string>;
+  pct: Set<string>;
   signatures: Map<string, number>;
 }
 
@@ -128,15 +131,29 @@ function exerciseAttrText(value: unknown): string {
   return '—';
 }
 
+/** %1RM из доли (0.725) → строка процентов (72.5), без потери десятых. */
+function exercisePctText(value: unknown): string {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return String(Math.round(value * 10000) / 100);
+  }
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (text) return text;
+  }
+  return '—';
+}
+
 function collectSetIntoAggregate(agg: ExerciseAggregate, set: unknown): void {
-  const s = (set ?? {}) as { reps?: unknown; rir?: unknown; weight?: unknown };
+  const s = (set ?? {}) as { reps?: unknown; rir?: unknown; weight?: unknown; pctOf1RM?: unknown; pct?: unknown };
   const reps = exerciseAttrText(s.reps);
   const rir = exerciseAttrText(s.rir);
   const weight = exerciseAttrText(s.weight);
+  const pct = exercisePctText(s.pctOf1RM ?? s.pct);
   if (reps !== '—') agg.reps.add(reps);
   if (rir !== '—') agg.rir.add(rir);
   if (weight !== '—') agg.weight.add(weight);
-  const signature = `${reps}|${rir}|${weight}`;
+  if (pct !== '—') agg.pct.add(pct);
+  const signature = `${reps}|${rir}|${weight}|${pct}`;
   agg.signatures.set(signature, (agg.signatures.get(signature) ?? 0) + 1);
 }
 
@@ -150,12 +167,20 @@ function finalizeAggregate(agg: ExerciseAggregate): ExerciseSummary {
     reps: sortExerciseValues(agg.reps),
     rir: sortExerciseValues(agg.rir),
     weight: sortExerciseValues(agg.weight),
+    pct: sortExerciseValues(agg.pct),
     signatures: agg.signatures,
   };
 }
 
 function emptyAggregate(): ExerciseAggregate {
-  return { sets: 0, reps: new Set(), rir: new Set(), weight: new Set(), signatures: new Map() };
+  return {
+    sets: 0,
+    reps: new Set(),
+    rir: new Set(),
+    weight: new Set(),
+    pct: new Set(),
+    signatures: new Map(),
+  };
 }
 
 function summarizeUserWeeks(weeks: UserWeek[]): { days: number; exercises: Map<string, ExerciseSummary> } {
@@ -199,6 +224,15 @@ function summarizePlWeeks(weeks: PLWeek[]): { days: number; exercises: Map<strin
           aggregates.set(name, agg);
         }
         agg.sets += sets;
+        // В custom-ПЛ меняются проценты/повторы/RIR при том же числе подходов —
+        // собираем атрибуты подходов, иначе diff показывал «Изменений нет».
+        for (const set of exercise?.sets ?? []) {
+          collectSetIntoAggregate(agg, {
+            reps: set?.reps,
+            rir: set?.rir,
+            pctOf1RM: set?.pct,
+          });
+        }
       }
     }
   }
@@ -209,7 +243,7 @@ function summarizePlWeeks(weeks: PLWeek[]): { days: number; exercises: Map<strin
 
 /** Сигнатура упражнения за неделю — для «в каких неделях изменилось». */
 function summarySignature(summary: ExerciseSummary): string {
-  return `${summary.sets}|${summary.reps.join(',')}|${summary.rir.join(',')}|${summary.weight.join(',')}|${signaturesKey(summary.signatures)}`;
+  return `${summary.sets}|${summary.reps.join(',')}|${summary.rir.join(',')}|${summary.weight.join(',')}|${summary.pct.join(',')}|${signaturesKey(summary.signatures)}`;
 }
 
 /** Текстовые/флаговые изменения вне подходов (заметки, техника, разминка, фазы, день недели). */
@@ -465,7 +499,8 @@ function summarizeProgram(program: UserProgram): ProgramSummary {
 
   let kind: ProgramBodyKind = 'empty';
   if (dir === 'hybrid' && program.hybrid) kind = 'hybrid';
-  else if (dir === 'pl' && program.pl) kind = program.pl.sourceCycleId ? 'pl-lms' : 'pl-custom';
+  else if (dir === 'pl' && program.pl)
+    kind = program.pl.sourceCycleId && getReferencedCycle(program) ? 'pl-lms' : 'pl-custom';
   else if (dir === 'arm' && program.arm) kind = 'arm';
   else if (dir === 'combat' && program.combat) kind = 'combat';
   else if (dir === 'bb' && program.bb) kind = 'bb';
@@ -473,7 +508,7 @@ function summarizeProgram(program: UserProgram): ProgramSummary {
   else if (program.arm) kind = 'arm';
   else if (program.combat) kind = 'combat';
   else if (program.hybrid) kind = 'hybrid';
-  else if (program.pl) kind = program.pl.sourceCycleId ? 'pl-lms' : 'pl-custom';
+  else if (program.pl) kind = program.pl.sourceCycleId && getReferencedCycle(program) ? 'pl-lms' : 'pl-custom';
 
   const fields = new Map<string, SummaryField>();
   const addField = (key: string, label: string, value: string | number | null | undefined) => {
@@ -612,6 +647,16 @@ function buildExerciseDetails(
   const rirTo = formatExerciseAttr(nextStats?.rir);
   if (rirFrom !== rirTo) {
     details.push({ field: 'rir', text: `RIR: ${rirFrom} → ${rirTo}`, from: rirFrom, to: rirTo });
+  }
+  const pctFrom = formatExerciseAttr(prevStats?.pct);
+  const pctTo = formatExerciseAttr(nextStats?.pct);
+  if (pctFrom !== pctTo) {
+    details.push({
+      field: 'pct',
+      text: `%1RM: ${pctFrom} → ${pctTo}${pctTo !== '—' ? '%' : ''}`,
+      from: pctFrom,
+      to: pctTo,
+    });
   }
   // Редкий случай: сочетание reps/RIR/веса между подходами изменилось, а
   // уникальные значения по отдельности те же — не теряем изменение молча.

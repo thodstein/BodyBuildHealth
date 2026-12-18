@@ -120,12 +120,12 @@ describe('buildBBSkeleton: явный splitPattern', () => {
 });
 
 describe('buildArmSkeleton: дни недели без повторов', () => {
-  it('6 дней получают dayOfWeek 0..5 по кругу, а не повторяющуюся «Пн»', () => {
+  it('6 дней получают канон тренировочных дней Пн·Ср·Пт·Вт·Чт·Сб (без повторов)', () => {
     const weeks = buildArmSkeleton(6, 1);
     const dows = weeks[0].sessions.map((s) => s.dayOfWeek);
-    expect(dows).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(dows).toEqual([0, 2, 4, 1, 3, 5]);
     expect(new Set(dows).size).toBe(6);
-    expect(buildArmSkeleton(3, 1)[0].sessions.map((s) => s.dayOfWeek)).toEqual([0, 1, 2]);
+    expect(buildArmSkeleton(3, 1)[0].sessions.map((s) => s.dayOfWeek)).toEqual([0, 2, 4]);
   });
 });
 

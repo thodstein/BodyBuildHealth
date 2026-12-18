@@ -1012,10 +1012,13 @@ function cellText(value: unknown): string {
   return String(value);
 }
 
-/** trim + снятие защитного апострофа экспорта от формул Excel (`'=`, `'+`, `'-`, `'@`). */
+/** trim + снятие одного защитного апострофа экспорта от формул Excel.
+ *  Обратимо к escCsv: он добавляет один `'` к значениям, начинающимся с серии
+ *  апострофов + формульный символ (`=+-@`), поэтому легитимный текст «'+2.5…»
+ *  переживает round-trip без потери апострофа. */
 function cleanCell(value: string): string {
   const trimmed = String(value ?? '').trim();
-  return /^'[=+\-@]/.test(trimmed) ? trimmed.slice(1).trim() : trimmed;
+  return /^'+[=+\-@]/.test(trimmed) ? trimmed.slice(1).trim() : trimmed;
 }
 
 /** Текст ячейки к виду числа: RU-запятая как десятичный разделитель, пробелы-разряды убраны. */

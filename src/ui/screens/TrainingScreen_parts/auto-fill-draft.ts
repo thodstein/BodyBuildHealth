@@ -13,7 +13,12 @@ import type { SRCycleTemplate } from '../../../data/lms-cycles/lms-types';
 import { localIsoDate } from '../../../core/local-date';
 import type { TrainingProfile } from './training-profile';
 import { getStrengthLmsCycles, pickPlCycleForAutoFill, pickStrengthLmsCycle } from './manual-library-sources';
-import { hybridDaySplit, isValidIntensityTechnique, resolveSplitPatternForPlan } from './manual-plan-params';
+import {
+  hybridDaySplit,
+  isValidIntensityTechnique,
+  resolveSplitPatternForPlan,
+  trainingDayForIndex,
+} from './manual-plan-params';
 
 export { getStrengthLmsCycles, pickPlCycleForAutoFill, pickStrengthLmsCycle };
 
@@ -143,6 +148,44 @@ function bbDraftOptions(options: BBUserProgramOptions) {
   } as any;
 }
 
+/**
+ * Страховка ручного планировщика: сгенерированная неделя не должна превышать
+ * дневной кап validateProgram (10 упражнений) — иначе план нельзя сохранить
+ * (DAY_CAP_EXCEEDED). Сначала отбрасываем optional-упражнения, затем хвост.
+ */
+function capWeekSessionsToDayLimit(weeks: UserWeek[], max = 10): UserWeek[] {
+  let changed = false;
+  const out = weeks.map((week) => {
+    let weekChanged = false;
+    const sessions = (week.sessions ?? []).map((session) => {
+      const blocks = Array.isArray(session.blocks) ? session.blocks : [];
+      if (blocks.length <= max) return session;
+      const keep = new Set<unknown>();
+      let count = 0;
+      for (const b of blocks) {
+        if ((b as unknown as { optional?: boolean }).optional) continue;
+        if (count < max) {
+          keep.add(b);
+          count++;
+        }
+      }
+      for (const b of blocks) {
+        if (!(b as unknown as { optional?: boolean }).optional) continue;
+        if (count < max) {
+          keep.add(b);
+          count++;
+        }
+      }
+      weekChanged = true;
+      return { ...session, blocks: blocks.filter((b) => keep.has(b)) };
+    });
+    if (!weekChanged) return week;
+    changed = true;
+    return { ...week, sessions };
+  });
+  return changed ? out : weeks;
+}
+
 /** Пост-обработка готового BB-плана → UserProgram (одинакова для sync и worker). */
 function finishBBUserProgram(bbPlan: any, options: BBUserProgramOptions): UserProgram {
   const {
@@ -192,6 +235,9 @@ function finishBBUserProgram(bbPlan: any, options: BBUserProgramOptions): UserPr
       weeksTotal: weeks,
       ...(trainingFocus ? { trainingFocus } : {}),
     });
+  }
+  if (userProgram.bb) {
+    userProgram.bb.weeks = capWeekSessionsToDayLimit(userProgram.bb.weeks);
   }
   return userProgram;
 }
@@ -379,7 +425,7 @@ export function autoFillPLDraft(ctx: AutoFillCtx): boolean {
     pl: {
       ...program.pl,
       sourceCycleId: foundCycle ? foundCycle.meta.id : program.pl.sourceCycleId,
-      schedule: Array.from({ length: cycleDays }, (_, i) => ({ sessionIdx: i, dayOfWeek: i })),
+      schedule: Array.from({ length: cycleDays }, (_, i) => ({ sessionIdx: i, dayOfWeek: trainingDayForIndex(i) })),
       workMax: { squat: prof.pmSquat, bench: prof.pmBench, dead: prof.pmDead },
       weakPoints: (prof.weakPoints ?? []) as string[],
       notes: foundCycle

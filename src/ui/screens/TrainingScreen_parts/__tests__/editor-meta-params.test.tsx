@@ -148,6 +148,22 @@ describe('ProgramEditor: ББ-параметры в шаге «Параметр�
     expect(getProgram().meta.loadStrategy).toBe('wave');
   });
 
+  it('поле «Дней/нед»: пустой ввод не режет недели до 1 дня, валидное значение применяется', async () => {
+    const program = makeProgram('bb');
+    program.meta.daysPerWeek = 3;
+    setStep(program, 'params');
+    const { getProgram } = renderEditor(program);
+
+    fireEvent.change(screen.getByLabelText('Дней тренировок в неделю'), { target: { value: '' } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(getProgram().meta.daysPerWeek).toBe(3);
+    expect(getProgram().bb!.weeks[0].sessions).toHaveLength(1);
+
+    fireEvent.change(screen.getByLabelText('Дней тренировок в неделю'), { target: { value: '2' } });
+    await waitFor(() => expect(getProgram().meta.daysPerWeek).toBe(2));
+    expect(getProgram().bb!.weeks[0].sessions).toHaveLength(2);
+  });
+
   it('шапка показывает выбранный сплит и фокус', async () => {
     const program = makeProgram('bb');
     program.meta.splitPattern = 'upper_lower_4';

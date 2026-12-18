@@ -372,6 +372,16 @@ describe('SetEditor: AMRAP, диапазоны, шаблон и пустые ч�
     fireEvent.change(screen.getByLabelText('Отдых в секундах'), { target: { value: '9999' } });
     expect(onChange).toHaveBeenLastCalledWith([{ reps: 8, rir: 2, restSec: 3600 }]);
   });
+
+  it('отрицательный вес на blur клампится к 0 (не сохраняется -5)', () => {
+    const onChange = vi.fn();
+    render(<SetEditor sets={[{ reps: 8, rir: 2, weight: 80 }]} onChange={onChange} />);
+    const weightInput = screen.getByLabelText('Вес подхода 1 в килограммах');
+    fireEvent.change(weightInput, { target: { value: '-5' } });
+    fireEvent.blur(weightInput);
+    const sets = onChange.mock.calls.at(-1)?.[0] as UserSet[];
+    expect(sets[0].weight).toBe(0);
+  });
 });
 
 describe('лимит 7 тренировочных дней', () => {
@@ -475,6 +485,96 @@ describe('custom-ПЛ schedule', () => {
     expect(next.customWeeks).toHaveLength(2);
     expect(next.schedule.map((s) => s.sessionIdx)).toEqual([0, 1, 2, 3]);
     expect(next.schedule.map((s) => s.dayOfWeek)).toEqual([0, 2, 0, 2]);
+  });
+
+  it('переход с LMS-цикла на свой custom-цикл пересобирает schedule под новый день', async () => {
+    const body: PLProgramBody = {
+      direction: 'pl',
+      sourceCycleId: 'cycle-01',
+      schedule: [
+        { sessionIdx: 0, dayOfWeek: 0 },
+        { sessionIdx: 1, dayOfWeek: 2 },
+        { sessionIdx: 2, dayOfWeek: 4 },
+      ],
+      weakPoints: [],
+      notes: '',
+      workMax: {},
+      customWeeks: [],
+    };
+    const onChange = vi.fn();
+    render(
+      <ConfirmDialogProvider>
+        <PLEditor body={body} onChange={onChange} />
+      </ConfirmDialogProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Переключить на свой цикл/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Переключить' }));
+
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    const next = onChange.mock.calls.at(-1)?.[0] as PLProgramBody;
+    expect(next.sourceCycleId).toBeNull();
+    expect(next.customWeeks).toHaveLength(1);
+    expect(next.customWeeks![0].days).toHaveLength(1);
+    // Старое LMS-расписание из 3 сессий не остаётся у custom-цикла с одним днём.
+    expect(next.schedule).toEqual([{ sessionIdx: 0, dayOfWeek: 0 }]);
+  });
+
+  it('PL с протухшим sourceCycleId и customWeeks открывается как свой цикл (не «пустая программа»)', () => {
+    const body: PLProgramBody = {
+      ...bodyWithDays(),
+      sourceCycleId: 'no-such-cycle',
+    };
+    const onChange = vi.fn();
+    render(
+      <ConfirmDialogProvider>
+        <PLEditor body={body} onChange={onChange} />
+      </ConfirmDialogProvider>,
+    );
+    expect(screen.getByText(/Свой ПЛ-цикл — полное редактирование/)).toBeInTheDocument();
+    expect(screen.queryByText(/ПЛ-программа пустая/)).toBeNull();
+  });
+
+  it('невалидный legacy dayOfWeek (9) показывается по канону, а не «—»/пусто', () => {
+    const body = bodyWithDays();
+    (body.customWeeks![0].days[0] as { dayOfWeek?: number }).dayOfWeek = 9;
+    render(
+      <ConfirmDialogProvider>
+        <PLEditor body={body} onChange={vi.fn()} />
+      </ConfirmDialogProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Неделя 1/ }));
+    // День 0 с битым dayOfWeek=9 → канон индекса 0 = Пн; день 1 без дня → канон индекса 1 = Ср.
+    expect(screen.getByText(/0 упр\. · Пн/)).toBeInTheDocument();
+    expect(screen.getByText(/0 упр\. · Ср/)).toBeInTheDocument();
+  });
+
+  it('оверлей LMS-цикла с пустым schedule показывает селекторы дней и материализует расписание', () => {
+    const body: PLProgramBody = {
+      direction: 'pl',
+      sourceCycleId: 'cycle-01',
+      schedule: [],
+      weakPoints: [],
+      notes: '',
+      workMax: {},
+      customWeeks: [],
+    };
+    const onChange = vi.fn();
+    render(
+      <ConfirmDialogProvider>
+        <PLEditor body={body} onChange={onChange} />
+      </ConfirmDialogProvider>,
+    );
+
+    const firstPicker = screen.getByLabelText('День недели сессии 1');
+    expect(firstPicker).toBeInTheDocument();
+    fireEvent.click(firstPicker);
+    fireEvent.click(screen.getByRole('option', { name: /Ср/ }));
+
+    const next = onChange.mock.calls.at(-1)?.[0] as PLProgramBody;
+    expect(next.schedule.length).toBeGreaterThan(1);
+    expect(next.schedule[0]).toEqual({ sessionIdx: 0, dayOfWeek: 2 });
+    expect(next.schedule.map((s) => s.sessionIdx)).toEqual(next.schedule.map((_, i) => i));
   });
 });
 

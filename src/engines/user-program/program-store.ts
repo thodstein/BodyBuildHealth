@@ -128,7 +128,9 @@ function migrateUserProgram(value: any): UserProgram | null {
       ? rawMeta.source
       : 'custom',
   } as ProgramMeta;
-  // Миграция спец-полей: weightMode по умолчанию
+  // Миграция спец-полей: weightMode по умолчанию.
+  // RIR НЕ подставляем: ручной импорт честно оставляет пустой RIR (потребители
+  // читают `rir ?? 2`), а миграция при каждой загрузке превращала «нет данных» в 2.
   const migrateSets = (sets: any) => {
     if (!Array.isArray(sets)) return sets;
     for (const s of sets) {
@@ -137,9 +139,6 @@ function migrateUserProgram(value: any): UserProgram | null {
         if (typeof s.pctOf1RM === 'number') s.weightMode = 'pct';
         else if (typeof s.velocityMs === 'number') s.weightMode = 'velocity';
         else s.weightMode = 'kg';
-      }
-      if (typeof s.rir !== 'number' || !Number.isFinite(s.rir)) {
-        s.rir = Number.isFinite(Number(s.rir)) ? Number(s.rir) : 2;
       }
     }
     return sets;
@@ -164,7 +163,11 @@ function migrateUserProgram(value: any): UserProgram | null {
           }
           sessions.push({
             ...ses,
-            dayOfWeek: Number.isFinite(ses.dayOfWeek) ? ses.dayOfWeek : ses.dayOfWeek,
+            // Невалидный день недели (9 из битого JSON) не сохраняем: иначе он
+            // уезжал в экспорт и отклонялся импортом.
+            ...(Number.isInteger(ses.dayOfWeek) && ses.dayOfWeek >= 0 && ses.dayOfWeek <= 6
+              ? { dayOfWeek: ses.dayOfWeek }
+              : { dayOfWeek: undefined }),
             phaseOverride: ses.phaseOverride,
             blocks,
           } as UserSession);
@@ -849,12 +852,15 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
 
   // 3. Проверка ПЛ
   if (dir === 'pl' && program.pl) {
-    if (!program.pl.sourceCycleId && (!program.pl.customWeeks || program.pl.customWeeks.length === 0)) {
+    // Реальная ссылка на LMS-цикл; протухший sourceCycleId (цикл не найден) — custom-фолбэк,
+    // его содержимое проверяем как свой цикл.
+    const hasReferencedCycle = !!program.pl.sourceCycleId && !!getReferencedCycle(program);
+    if (!hasReferencedCycle && (!program.pl.customWeeks || program.pl.customWeeks.length === 0)) {
       issues.push({ level: 'error', code: 'NO_CYCLE', message: 'Не выбран ПЛ-цикл и нет своего custom-цикла' });
     }
     // Проверки содержимого — только для своего цикла: у LMS-ссылки customWeeks лишь
     // оверлей/скелет и на публикацию не влияет.
-    const customWeeks = !program.pl.sourceCycleId ? program.pl.customWeeks : undefined;
+    const customWeeks = !hasReferencedCycle ? program.pl.customWeeks : undefined;
     if (Array.isArray(customWeeks) && customWeeks.length > 0) {
       pushWeekSequenceIssues(issues, customWeeks, 'ПЛ-программа');
       let totalPLEx = 0;
@@ -922,8 +928,16 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
         pushWeekSessionLimitIssues(issues, program.hybrid.bbWeeks, 'Hybrid ББ-недели');
         for (const week of program.hybrid.bbWeeks) {
           for (const session of week.sessions ?? []) {
+            if ((session.blocks ?? []).length > 10) {
+              issues.push({
+                level: 'error',
+                code: 'DAY_CAP_EXCEEDED',
+                message: `Нед ${week.week} ${session.name}: ${(session.blocks ?? []).length} упражнений (лимит 10) — уберите лишние`,
+              });
+            }
             for (const block of session.blocks ?? []) {
               pushExerciseContentIssues(issues, block, week.week, session.name);
+              pushSetValueIssues(issues, block.exerciseName, block.sets);
             }
           }
         }
@@ -1447,6 +1461,9 @@ function microcycleFromLibrary(program: FullProgram): MicrocycleTemplate {
   };
 }
 
+/** Канон учебных дней по умолчанию (как TRAINING_DAY_ORDER в редакторе): Пн·Ср·Пт·Вт·Чт·Сб·Вс. */
+const PL_DEFAULT_SCHEDULE_DAYS = [0, 2, 4, 1, 3, 5, 6] as const;
+
 /** Клонировать ПЛ-цикл (LMS) → ссылка + пустой оверлей. Цикл immutable.
  *  ББ-цикл LMS — редактируемая ББ-программа (как в библиотеке ББ-авто). */
 export function cloneFromCycle(cycleId: string): UserProgram | null {
@@ -1475,7 +1492,10 @@ export function cloneFromCycle(cycleId: string): UserProgram | null {
   const body: PLProgramBody = {
     direction: 'pl',
     sourceCycleId: cycle.meta.id,
-    schedule: Array.from({ length: cycle.meta.sessionsPerWeek }, (_, i) => ({ sessionIdx: i, dayOfWeek: i })),
+    schedule: Array.from({ length: cycle.meta.sessionsPerWeek }, (_, i) => ({
+      sessionIdx: i,
+      dayOfWeek: PL_DEFAULT_SCHEDULE_DAYS[i % PL_DEFAULT_SCHEDULE_DAYS.length],
+    })),
     weakPoints: [],
     notes: '',
     workMax: {},

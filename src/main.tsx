@@ -9,7 +9,12 @@ installDataSpaceStorage(typeof window !== 'undefined' ? window : null);
 
 // Unregister stale service workers in development
 if ('serviceWorker' in navigator && import.meta.env.DEV) {
-  navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => { console.log('Unregistering stale SW:', r.scope); r.unregister(); }));
+  navigator.serviceWorker.getRegistrations().then((regs) =>
+    regs.forEach((r) => {
+      console.log('Unregistering stale SW:', r.scope);
+      r.unregister();
+    }),
+  );
 }
 
 // ПЕРВЫЙ импорт приложения: шов пространств данных («кто сейчас тренируется»)
@@ -52,7 +57,7 @@ function initTelegramWebApp() {
     // Apply Telegram theme colors as CSS variables
     const root = document.documentElement;
     const params = tg.themeParams || {};
-    
+
     if (params.bg_color) root.style.setProperty('--tg-bg', params.bg_color);
     if (params.secondary_bg_color) root.style.setProperty('--tg-secondary-bg', params.secondary_bg_color);
     if (params.text_color) root.style.setProperty('--tg-text', params.text_color);
@@ -98,7 +103,11 @@ function fixMobileViewport() {
   });
   // AGENTS.md: после закрытия клавиатуры Android-WebView не возвращает полную высоту —
   // нижняя зона экрана мертва для тапов; пере-расширяем по focusout/resize.
-  try { onKeyboardClose(() => {}); } catch (e) { console.warn('onKeyboardClose failed:', e); }
+  try {
+    onKeyboardClose(() => {});
+  } catch (e) {
+    console.warn('onKeyboardClose failed:', e);
+  }
 }
 
 function bootStamp(msg: string) {
@@ -119,7 +128,9 @@ function bootStamp(msg: string) {
 function describeErr(e: unknown): string {
   if (e instanceof Error) {
     const code = (e as Error & { code?: unknown }).code;
-    return (e.name || 'Error') + (e.message ? ': ' + e.message : '') + (code != null ? ' (код ' + String(code) + ')' : '');
+    return (
+      (e.name || 'Error') + (e.message ? ': ' + e.message : '') + (code != null ? ' (код ' + String(code) + ')' : '')
+    );
   }
   if (e && typeof e === 'object') {
     const anyE = e as { name?: unknown; message?: unknown; code?: unknown };
@@ -159,11 +170,20 @@ function diagnosticsText(): string {
   const log = (w.__bootLog || []).join(' | ') || '-';
   const errs = (w.__bootErrors || []).slice(-6).join(' ;; ') || 'none';
   return (
-    'UA: ' + (navigator.userAgent || '?') + '\n' +
-    'Chromium: ' + chromiumVersion() + '\n' +
-    'online: ' + (navigator.onLine ? 'yes' : 'no') + '\n' +
-    'bootLog: ' + log + '\n' +
-    'errors: ' + errs
+    'UA: ' +
+    (navigator.userAgent || '?') +
+    '\n' +
+    'Chromium: ' +
+    chromiumVersion() +
+    '\n' +
+    'online: ' +
+    (navigator.onLine ? 'yes' : 'no') +
+    '\n' +
+    'bootLog: ' +
+    log +
+    '\n' +
+    'errors: ' +
+    errs
   );
 }
 
@@ -202,7 +222,8 @@ function showStartupBanner(title: string, detail: string) {
   try {
     const box = document.createElement('div');
     box.setAttribute('role', 'status');
-    box.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:10001;background:#2a1b12;' +
+    box.style.cssText =
+      'position:fixed;left:8px;right:8px;top:8px;z-index:13000;background:#2a1b12;' +
       'color:#fff;border:1px solid #f59e0b;border-radius:12px;padding:12px;' +
       'font-family:system-ui,sans-serif;font-size:13px;line-height:1.4;';
     const head = document.createElement('div');
@@ -213,7 +234,8 @@ function showStartupBanner(title: string, detail: string) {
     msg.textContent = detail;
     const btn = document.createElement('button');
     btn.textContent = '📋 Скопировать диагностику';
-    btn.style.cssText = 'margin-top:8px;min-height:44px;padding:10px 14px;border-radius:10px;' +
+    btn.style.cssText =
+      'margin-top:8px;min-height:44px;padding:10px 14px;border-radius:10px;' +
       'border:1px solid #f59e0b;background:#3a2a18;color:#fff;font-size:13px;';
     btn.onclick = () => {
       try {
@@ -250,8 +272,16 @@ function showBootstrapError(msg: string) {
     const wipe = document.getElementById('he-boot-wipe');
     if (wipe) {
       wipe.onclick = () => {
-        try { clearAllDeviceStorage(); } catch { /* ignore */ }
-        try { deleteAllDatabasesSync(); } catch { /* ignore */ }
+        try {
+          clearAllDeviceStorage();
+        } catch {
+          /* ignore */
+        }
+        try {
+          deleteAllDatabasesSync();
+        } catch {
+          /* ignore */
+        }
         location.reload();
       };
     }
@@ -267,25 +297,43 @@ async function bootstrap() {
     return;
   }
 
-  try { fixMobileViewport(); } catch (e) { console.warn('fixMobileViewport failed:', e); }
+  try {
+    fixMobileViewport();
+  } catch (e) {
+    console.warn('fixMobileViewport failed:', e);
+  }
 
   // Платформа запуска: native (APK) | telegram (Mini App) | web.
   // Telegram-ветка ниже не меняется: в Mini App всё как раньше.
   let platform: 'telegram' | 'native' | 'web' = 'web';
-  try { platform = applyPlatformAttributes(); } catch (e) { console.warn('applyPlatformAttributes failed:', e); }
+  try {
+    platform = applyPlatformAttributes();
+  } catch (e) {
+    console.warn('applyPlatformAttributes failed:', e);
+  }
   // Native-CSS — до первого рендера (FOUC нет: createRoot вызывается позже).
   // В TG/web ветка не выполняется — Mini App грузит только styles.css.
   if (platform === 'native') {
     try {
       await Promise.all([import('./styles-native.css'), import('./styles-native-pro.css')]);
-    } catch (e) { console.warn('native CSS load failed:', e); }
+    } catch (e) {
+      console.warn('native CSS load failed:', e);
+    }
   }
   // Тема APK (dark/amoled/light): внутри — гейт на native, в TG/web no-op.
-  try { initApkAppearance(); } catch (e) { console.warn('initApkAppearance failed:', e); }
+  try {
+    initApkAppearance();
+  } catch (e) {
+    console.warn('initApkAppearance failed:', e);
+  }
   if (platform === 'native') {
     // Нативный хром (статус-бар/сплэш) никогда не должен стопить старт:
     // зависший вызов плагина = вечный спиннер только в APK.
-    try { await withTimeout(initNativeChrome(), 8000, 'native-chrome'); } catch (e) { console.warn('initNativeChrome failed:', e); }
+    try {
+      await withTimeout(initNativeChrome(), 8000, 'native-chrome');
+    } catch (e) {
+      console.warn('initNativeChrome failed:', e);
+    }
     // Новая встроенная сборка APK важнее ранее скачанного OTA-бандла:
     // без сброса устаревший бандл перекрывает свежий dist и правки не видны.
     // Свежий OTA (новее APK) не трогаем — иначе «быстрое обновление» откатывалось.
@@ -297,38 +345,55 @@ async function bootstrap() {
         const reloaded = await reloadToLiveBundle();
         if (reloaded) return;
       }
-    } catch (e) { console.warn('OTA reset check failed:', e); }
+    } catch (e) {
+      console.warn('OTA reset check failed:', e);
+    }
   }
 
   let isTg = false;
-  try { isTg = initTelegramWebApp(); } catch (e) { console.warn('initTelegramWebApp failed:', e); }
+  try {
+    isTg = initTelegramWebApp();
+  } catch (e) {
+    console.warn('initTelegramWebApp failed:', e);
+  }
 
   // PWA-баннер и ServiceWorker — только чистый web: в Telegram свой хром,
   // в Capacitor WebView SW ненадёжен (там свои сплэш/статус-бар/пуши).
   if (!isTg && platform !== 'native') {
-    try { initPWA(); } catch (e) { console.warn('initPWA failed:', e); }
+    try {
+      initPWA();
+    } catch (e) {
+      console.warn('initPWA failed:', e);
+    }
   }
 
   // APK: чистим SW от старых сборок (авто-регистрация VitePWA вшивалась
   // в dist и вешала зелёный баннер поверх hero; новые сборки её не содержат).
   if (platform === 'native') {
     try {
-      navigator.serviceWorker?.getRegistrations().then((rs) => {
-        rs.forEach((r) => {
-          try {
-            void r.unregister();
-          } catch {
-            /* ignore */
-          }
-        });
-      }).catch(() => {});
+      navigator.serviceWorker
+        ?.getRegistrations()
+        .then((rs) => {
+          rs.forEach((r) => {
+            try {
+              void r.unregister();
+            } catch {
+              /* ignore */
+            }
+          });
+        })
+        .catch(() => {});
     } catch {
       /* ignore */
     }
   }
 
   bootStamp('bootstrap-start');
-  try { runStorageMigrations(); } catch (e) { console.warn('runStorageMigrations failed:', e); }
+  try {
+    runStorageMigrations();
+  } catch (e) {
+    console.warn('runStorageMigrations failed:', e);
+  }
   let dbOk = true;
   try {
     // db.init() сам ретраит (3 попытки, blocked/таймаут не убивают запуск),
@@ -346,8 +411,11 @@ async function bootstrap() {
     console.warn('[bootstrap] db.init failed:', e, diag);
     showStartupBanner(
       '⚠️ Локальное хранилище недоступно',
-      'Приложение открыто, но данные не сохраняются: ' + (diag.error || 'IndexedDB init failed') +
-        '. Попыток: ' + diag.attempts + '. Обычно лечится перезапуском телефона или обновлением Android System WebView.',
+      'Приложение открыто, но данные не сохраняются: ' +
+        (diag.error || 'IndexedDB init failed') +
+        '. Попыток: ' +
+        diag.attempts +
+        '. Обычно лечится перезапуском телефона или обновлением Android System WebView.',
     );
   }
 
@@ -380,19 +448,43 @@ async function bootstrap() {
     console.warn('Crypto/Registry init failed:', e);
   }
 
-  try { initErrorHandler('app'); } catch (e) { console.warn('initErrorHandler failed:', e); }
-  try { optimizeDBSpace(db, 50); } catch (e) { console.warn('optimizeDBSpace failed:', e); }
-
-  if (!isTg && platform !== 'native') {
-    try { registerSW(); } catch (e) { console.warn('registerSW failed:', e); }
+  try {
+    initErrorHandler('app');
+  } catch (e) {
+    console.warn('initErrorHandler failed:', e);
+  }
+  try {
+    optimizeDBSpace(db, 50);
+  } catch (e) {
+    console.warn('optimizeDBSpace failed:', e);
   }
 
-  try { initCloudSync(); } catch (e) { console.warn('initCloudSync failed:', e); }
-  try { processQueue(); } catch (e) { console.warn('processQueue failed:', e); }
+  if (!isTg && platform !== 'native') {
+    try {
+      registerSW();
+    } catch (e) {
+      console.warn('registerSW failed:', e);
+    }
+  }
+
+  try {
+    initCloudSync();
+  } catch (e) {
+    console.warn('initCloudSync failed:', e);
+  }
+  try {
+    processQueue();
+  } catch (e) {
+    console.warn('processQueue failed:', e);
+  }
 
   const renderApp = (profile: any) => {
     try {
-      try { initRealtime(profile.id || 'user_default'); } catch (e) { console.warn('initRealtime failed:', e); }
+      try {
+        initRealtime(profile.id || 'user_default');
+      } catch (e) {
+        console.warn('initRealtime failed:', e);
+      }
       const root = createRoot(app);
       // AppUpdateBanner — только native (в TG/web возвращает null);
       // отдельный lazy-чанк не нужен: модуль крошечный, Capacitor-импорты внутри динамические.
@@ -462,7 +554,9 @@ if (document.readyState === 'loading') {
 }
 
 window.addEventListener('beforeunload', () => {
-  try { localStorage.setItem('he_last_active', new Date().toISOString()); } catch {}
+  try {
+    localStorage.setItem('he_last_active', new Date().toISOString());
+  } catch {}
 });
 
 // Re-init Telegram WebApp viewport on resume (fix: buttons unresponsive after minimize/restore)
@@ -473,13 +567,17 @@ function resumeTelegramViewport() {
       tg.ready?.();
       tg.expand?.();
     }
-  } catch (e) { /* no-op */ }
+  } catch (e) {
+    /* no-op */
+  }
   // Recalc viewport CSS vars so layout/tap-zones realign after resume
   try {
-    const h = (tg && tg.viewportHeight) ? tg.viewportHeight : window.innerHeight;
+    const h = tg && tg.viewportHeight ? tg.viewportHeight : window.innerHeight;
     document.documentElement.style.setProperty('--vh', `${h * 0.01}px`);
     document.documentElement.style.setProperty('--app-height', `${h}px`);
-  } catch (e) { /* no-op */ }
+  } catch (e) {
+    /* no-op */
+  }
 }
 
 document.addEventListener('visibilitychange', () => {

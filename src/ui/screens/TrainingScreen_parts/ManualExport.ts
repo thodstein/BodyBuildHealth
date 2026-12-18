@@ -3,7 +3,7 @@
  */
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
 import { getReferencedCycle } from '../../../engines/user-program/program-store';
-import { expandCycleWeeks, lmsCycleToSchedule } from '../../../engines/lms/lms-to-pl';
+import { expandCycleWeeks, lmsCycleToSchedule, lmsDefaultDayOfWeek } from '../../../engines/lms/lms-to-pl';
 import type { SRCycleTemplate } from '../../../data/lms-cycles/lms-types';
 import {
   hybridPlDowBySession,
@@ -12,6 +12,7 @@ import {
 import { getCycleById } from '../../../data/lms-cycles/lms-cycle-index';
 import { isNativeApp } from '../../../core/app-platform';
 import { saveTextFileApk, type ApkShareOutcome } from '../../../core/apk-share';
+import { trainingDayForIndex } from './manual-plan-params';
 
 function pad(n: number): string {
   return String(n).padStart(2, '0');
@@ -137,7 +138,7 @@ export function buildProgramIcs(
       blocks: Array<{
         exerciseName: string;
         muscle?: string;
-        sets: Array<{ reps: string | number; rir: number; weight?: number; tempo?: string; restSec?: number }>;
+        sets: Array<{ reps: string | number; rir?: number; weight?: number; tempo?: string; restSec?: number }>;
         supersetWith?: string;
         tempoSpec?: string;
       }>;
@@ -150,7 +151,9 @@ export function buildProgramIcs(
       // в следующую неделю и сталкивался с обычным днём (два события на дату).
       const rawDow = s.dayOfWeek;
       const dow =
-        typeof rawDow === 'number' && Number.isInteger(rawDow) && rawDow >= 0 && rawDow <= 6 ? rawDow : si % 7;
+        typeof rawDow === 'number' && Number.isInteger(rawDow) && rawDow >= 0 && rawDow <= 6
+          ? rawDow
+          : trainingDayForIndex(si);
       const sessionDate = new Date(startRef);
       sessionDate.setDate(startRef.getDate() + (weekNum - 1) * 7 + dow);
       const endDate = new Date(sessionDate);
@@ -160,8 +163,11 @@ export function buildProgramIcs(
         .filter((b) => b.exerciseName)
         .slice(0, 8)
         .map((b) => {
+          const first = b.sets?.[0];
+          // RIR печатаем только если он реально задан в плане (не выдумываем «RIR2»).
+          const rirText = typeof first?.rir === 'number' && Number.isFinite(first.rir) ? ` RIR${first.rir}` : '';
           const sets = b.sets?.length
-            ? `${b.sets.length}×${b.sets[0]?.reps ?? ''} RIR${b.sets[0]?.rir ?? ''}${b.sets[0]?.weight ? ` @${b.sets[0].weight}кг` : ''}${(b as any).tempoSpec ? ` ${(b as any).tempoSpec}` : ''}`
+            ? `${b.sets.length}×${first?.reps ?? ''}${rirText}${first?.weight ? ` @${first.weight}кг` : ''}${(b as any).tempoSpec ? ` ${(b as any).tempoSpec}` : ''}`
             : '';
           const sup = (b as any).supersetWith ? ' ⊕' : '';
           return `${b.exerciseName}${sets ? ` (${sets})` : ''}${sup}`;
@@ -206,22 +212,26 @@ export function buildProgramIcs(
       const dow = typeof dowBySession === 'function' ? dowBySession(weekNumber) : dowBySession;
       const days = lmsCycleToSchedule(cycleId, workMax, dow, cycleWeek);
       if (days.length === 0) break;
-      const sessions = days.map((day, di) => ({
-        name: day.dowLabel ? `${day.label} (${day.dowLabel})` : day.label,
-        dayOfWeek: dow[di] ?? di,
-        focus: '',
-        blocks: day.exercises.map((e) => ({
-          exerciseName: e.name,
-          muscle: e.muscleGroup,
-          sets: e.sets.flatMap((set) =>
-            Array.from({ length: Math.max(1, set.sets) }, () => ({
-              reps: set.reps,
-              rir: set.rir,
-              weight: set.weight > 0 ? set.weight : undefined,
-            })),
-          ),
-        })),
-      }));
+      const sessions = days.map((day, di) => {
+        const rawDow = dow[di];
+        const validDow = Number.isInteger(rawDow) && rawDow >= 0 && rawDow <= 6;
+        return {
+          name: day.dowLabel ? `${day.label} (${day.dowLabel})` : day.label,
+          dayOfWeek: validDow ? rawDow : lmsDefaultDayOfWeek(di),
+          focus: '',
+          blocks: day.exercises.map((e) => ({
+            exerciseName: e.name,
+            muscle: e.muscleGroup,
+            sets: e.sets.flatMap((set) =>
+              Array.from({ length: Math.max(1, set.sets) }, () => ({
+                reps: set.reps,
+                rir: set.rir,
+                weight: set.weight > 0 ? set.weight : undefined,
+              })),
+            ),
+          })),
+        };
+      });
       // Фаза/делод — по фактической неделе цикла (cycleWeek), а не общим периодом.
       const ph = cycle ? lmsIcsWeekPhase(cycle, cycleWeek) : { phase: phaseLabel, deload: false };
       addWeek(weekNumber, sessions as any, ph.deload ? 'deload' : ph.phase, uidPrefix);
@@ -251,23 +261,34 @@ export function buildProgramIcs(
         plDowBySession.set(s.sessionIdx, s.dayOfWeek);
       }
     }
+    // `schedule` custom-ПЛ — плоский список сессий всех недель (sessionIdx 0..N-1):
+    // fallback дня считаем по сквозному индексу, а не по позиции внутри недели,
+    // иначе недели 2+ брали бы дни расписания первой недели.
+    let flatSessionIdx = 0;
     for (const w of program.pl.customWeeks) {
-      const sess = w.days.map((d, di) => ({
-        name: d.name,
-        dayOfWeek: (d as any).dayOfWeek ?? plDowBySession.get(di) ?? di,
-        focus: '',
-        blocks: d.exercises.map((e) => ({
-          exerciseName: e.name,
-          // `sets: 3` — это 3 подхода; одним элементом массив давал в календаре «1×5».
-          sets: (e.sets ?? []).flatMap((s) =>
-            Array.from({ length: Math.max(1, Math.trunc(Number(s.sets)) || 1) }, () => ({
-              reps: s.reps,
-              rir: s.rir ?? 2,
-              weight: undefined,
-            })),
-          ),
-        })),
-      }));
+      const weekBase = flatSessionIdx;
+      const sess = w.days.map((d, di) => {
+        const ownDow = (d as any).dayOfWeek;
+        const validOwnDow = typeof ownDow === 'number' && Number.isInteger(ownDow) && ownDow >= 0 && ownDow <= 6;
+        return {
+          name: d.name,
+          dayOfWeek: validOwnDow ? ownDow : (plDowBySession.get(weekBase + di) ?? trainingDayForIndex(di)),
+          focus: '',
+          blocks: d.exercises.map((e) => ({
+            exerciseName: e.name,
+            // `sets: 3` — это 3 подхода; одним элементом массив давал в календаре «1×5».
+            sets: (e.sets ?? []).flatMap((s) =>
+              Array.from({ length: Math.max(1, Math.trunc(Number(s.sets)) || 1) }, () => ({
+                reps: s.reps,
+                // RIR не выдумываем: если в плане его нет — в описании его тоже нет.
+                rir: typeof s.rir === 'number' && Number.isFinite(s.rir) ? s.rir : undefined,
+                weight: undefined,
+              })),
+            ),
+          })),
+        };
+      });
+      flatSessionIdx += w.days.length;
       addWeek(w.week, sess as any, w.phase);
     }
   } else if (program.arm?.weeks?.length) {

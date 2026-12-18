@@ -451,6 +451,32 @@ describe('applyDupToManualProgram — пропуски, beginner, отсутст
     expect(again.program.bb!.weeks).toEqual(r1.program.bb!.weeks);
   });
 
+  it('DUP-метка пишется в note-заметку редактора, а пустой блок получает её в note и comment', () => {
+    const program = bbProgram([
+      mkWeek(1, [
+        mkSession('s1', [
+          mkBlock('with-note', 'chest', [{ reps: 10, rir: 2, weight: 80 }], {
+            note: 'Старая заметка тренера',
+          }),
+          mkBlock('empty', 'back', [{ reps: 10, rir: 2, weight: 80 }]),
+        ]),
+      ]),
+    ]);
+    const res = applyDupToManualProgram(program, { mode: 'full_dup', cycleDays: 3 });
+    const [withNote, empty] = res.program.bb!.weeks[0].sessions[0].blocks;
+    expect(withNote.note).toContain('[DUP: Силовой день');
+    expect(withNote.note).toContain('Старая заметка тренера');
+    expect(withNote.comment).toBeUndefined();
+    expect(empty.note).toContain('[DUP:');
+    expect(empty.comment).toContain('[DUP:');
+
+    // Повторное применение идемпотентно, метка не дублируется в note.
+    const again = applyDupToManualProgram(res.program, { mode: 'full_dup', cycleDays: 3 });
+    expect(again.changedBlocks).toBe(0);
+    const againNote = again.program.bb!.weeks[0].sessions[0].blocks[0].note!;
+    expect(againNote.match(/\[DUP:/g)).toHaveLength(1);
+  });
+
   it('hybrid: работает с hybrid.bbWeeks и сохраняет остальные поля', () => {
     const p = createBlank('hybrid');
     p.meta.id = 'dup-hybrid';

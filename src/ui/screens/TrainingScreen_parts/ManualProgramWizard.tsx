@@ -6,8 +6,10 @@ import { buildBBUserProgramFromProfileAsync } from './auto-fill-draft';
 import { loadTrainingProfile } from './training-profile';
 import { pickPlCycleForAutoFill } from './manual-library-sources';
 import { periodLabelRu } from '../../../data/lms-cycles/period-labels';
+import { localIsoDate } from '../../../core/local-date';
 import { computePlanQualityFor } from '../../../engines/manual-constructor';
 import { SPLIT_PATTERNS } from '../../../engines/bb/bb-split-patterns';
+import { MUSCLE_LABEL_RU } from '../../../engines/volume-landmarks.engine';
 import { ProgressBar, InfoBanner } from './ManualUI';
 import {
   FOCUS_GROUP_OPTIONS,
@@ -147,8 +149,11 @@ export const ManualProgramWizard: React.FC<Props> = ({
   // Сплит: только совместимые с днями/уровнем паттерны. Несовместимый
   // splitPattern (например, после смены дней) сбрасываем через onSplitPattern('')
   // и не показываем выбранным, чтобы он не ушёл в сборку.
-  const splitOptions = useMemo(() => splitOptionsFor(days, level), [days, level]);
-  const splitCompatible = !splitPattern || isSplitPatternCompatible(splitPattern, days, level);
+  // Сплит ББ-части hybrid выбирается под реальные ББ-дни (hybridDaySplit), а не под
+  // общее число дней — иначе PHUL/4-дневный сплит молча отбрасывался при сборке.
+  const basisDays = direction === 'hybrid' ? hybridDaySplit(days).bbDays : days;
+  const splitOptions = useMemo(() => splitOptionsFor(basisDays, level), [basisDays, level]);
+  const splitCompatible = !splitPattern || isSplitPatternCompatible(splitPattern, basisDays, level);
   const effectiveSplitPattern = splitCompatible ? splitPattern : '';
   const trimmedIntensity = intensityTechnique.trim();
   const effectiveIntensityTechnique = isValidIntensityTechnique(trimmedIntensity) ? trimmedIntensity : '';
@@ -160,11 +165,11 @@ export const ManualProgramWizard: React.FC<Props> = ({
       lastSplitResetRef.current = '';
       return;
     }
-    const resetKey = `${splitPattern}|${days}|${level}`;
+    const resetKey = `${splitPattern}|${basisDays}|${level}`;
     if (lastSplitResetRef.current === resetKey) return;
     lastSplitResetRef.current = resetKey;
     onSplitPattern?.('');
-  }, [open, splitPattern, days, level, splitCompatible, onSplitPattern]);
+  }, [open, splitPattern, basisDays, level, splitCompatible, onSplitPattern]);
 
   // ARM/ПЛ — превью без сборки плана (миллисекунды): считаем синхронно.
   // ПЛ-превью — единый селектор pickPlCycleForAutoFill: тот же цикл (и те же
@@ -238,6 +243,20 @@ export const ManualProgramWizard: React.FC<Props> = ({
         if (direction === 'bb') {
           if (effectiveFocusGroup) bbExtras.focusGroup = effectiveFocusGroup;
           if (specializationMode) bbExtras.specialization = true;
+          // Паритет с реальной авто-сборкой редактора (bbDraftOptionsFromCtx):
+          // стратегия профиля, PED-контекст и дата старта при травмах влияют на план.
+          if (!loadStrategy && typeof prof.loadStrategy === 'string') {
+            const profStrategy = prof.loadStrategy.trim();
+            if (['double_progression', 'linear', 'wave', 'rpe_based'].includes(profStrategy)) {
+              bbExtras.loadStrategy = profStrategy;
+            }
+          }
+          if (Array.isArray(prof.bbPeds) && prof.bbPeds.length > 0) bbExtras.peds = prof.bbPeds;
+          if (prof.pedDoses && Object.keys(prof.pedDoses).length > 0) bbExtras.pedDoses = prof.pedDoses;
+          if (typeof prof.courseIntensity === 'string' && prof.courseIntensity) {
+            bbExtras.courseIntensity = prof.courseIntensity;
+          }
+          if (Array.isArray(prof.injuries) && prof.injuries.length > 0) bbExtras.planStartWeek = localIsoDate();
           const prog = await buildBBUserProgramFromProfileAsync({
             title: 'Превью',
             goal,
@@ -710,7 +729,7 @@ export const ManualProgramWizard: React.FC<Props> = ({
                             padding: '2px 6px',
                           }}
                         >
-                          {pm.muscle} {pm.peakSets}/{pm.mrv}
+                          {MUSCLE_LABEL_RU[pm.muscle] ?? pm.muscle} {pm.peakSets}/{pm.mrv}
                         </span>
                       );
                     })}
@@ -720,7 +739,9 @@ export const ManualProgramWizard: React.FC<Props> = ({
                   trainingFocus ||
                   loadStrategy ||
                   volumeGoal ||
-                  effectiveIntensityTechnique) && (
+                  effectiveIntensityTechnique ||
+                  effectiveFocusGroup ||
+                  specializationMode) && (
                   <div
                     className="manual-wiz-preview-bb-params"
                     style={{ fontSize: 10, color: '#a78bfa', display: 'flex', flexWrap: 'wrap', gap: 4 }}
@@ -737,6 +758,8 @@ export const ManualProgramWizard: React.FC<Props> = ({
                     {effectiveIntensityTechnique && (
                       <span>⚡ Интенсивность: {bbIntensityRu(effectiveIntensityTechnique)}</span>
                     )}
+                    {effectiveFocusGroup && <span>⭐ Специализация: {focusGroupLabelRu(effectiveFocusGroup)}</span>}
+                    {specializationMode && <span>♻ Режим специализации</span>}
                   </div>
                 )}
                 <div style={{ fontSize: 10, color: DIM }}>

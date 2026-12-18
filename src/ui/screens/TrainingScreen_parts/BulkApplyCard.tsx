@@ -5,7 +5,7 @@
  * специализация/tradeoff, taper/peak. Использует engines manual-progression/autoreg/periodization-pro.
  */
 import React, { useState } from 'react';
-import type { UserProgram } from '../../../engines/user-program/user-program.types';
+import { newId, type UserProgram, type UserWeek } from '../../../engines/user-program/user-program.types';
 import { INTENSITY_TECHNIQUES, type IntensityTechnique } from '../../../engines/bb/bb-autocoach.engine';
 import { tempoFor } from '../../../engines/bb/bb-tempo-rest';
 import { ACCENT, CARD, DIM, BTN_GHOST } from './training-ui';
@@ -18,8 +18,9 @@ import {
   DUP_PRESETS,
   applySpecializationToProgram,
   applyTaperToProgram,
-  inheritWeekBlocks,
 } from '../../../engines/manual-constructor/manual-periodization-pro.engine';
+import { applyDeloadProtocol } from './program-editor-logic';
+import { cloneBlocksWithNewIds } from './program-block-ops';
 import { ruAdjCount, ruCount, RU_ADJ_EMPTY_F, RU_BLOCKS, RU_WEEKS } from '../../../engines/ru-plural';
 
 interface Props {
@@ -109,11 +110,11 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
               ...s,
               blocks: s.blocks.map((b) => ({
                 ...b,
-                sets: (b.sets ?? []).map((st, i) =>
-                  i === 0
-                    ? { ...st, restSec: restByChar[char], tempo: tempo.notation }
-                    : { ...st, tempo: st.tempo || tempo.notation },
-                ),
+                sets: (b.sets ?? []).map((st, i) => ({
+                  ...st,
+                  restSec: restByChar[char],
+                  tempo: i === 0 ? tempo.notation : st.tempo || tempo.notation,
+                })),
               })),
             })),
           };
@@ -175,6 +176,13 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
       showToast('⚠ Нет недели 1 для наследования');
       return;
     }
+    const baseIsDeload = baseWeek.deload || baseWeek.phase === 'deload';
+    const {
+      note: _baseNote,
+      deloadApplied: _baseDeloadApplied,
+      taperApplied: _baseTaperApplied,
+      ...baseRest
+    } = baseWeek;
     let nextWeeks = [...program.bb!.weeks];
     let inherited = 0;
     for (let wi = toStart; wi <= toEnd; wi++) {
@@ -183,15 +191,31 @@ export const BulkApplyCard: React.FC<Props> = ({ program, onChange, showToast })
       const target = nextWeeks[idx];
       const isEmpty = target.sessions.every((s) => s.blocks.length === 0);
       if (!isEmpty) continue;
-      const merged = inheritWeekBlocks(baseWeek, { week: wi, sessions: target.sessions } as any);
-      // если target пустой — наследовать полностью базу, иначе мержить
-      const finalWeek = isEmpty
-        ? ({
-            ...baseWeek,
-            week: wi,
-            sessions: baseWeek.sessions.map((s) => ({ ...s, id: s.id + `_inh_${wi}` })),
-          } as any)
-        : merged;
+      // Пустая неделя наследует упражнения недели 1, но со своими id (иначе дубли
+      // id между неделями и общие ссылки), сохраняя phase/deload/делод-протокол цели.
+      const targetIsDeload = target.deload || target.phase === 'deload';
+      const sessions = baseWeek.sessions.map((s) => {
+        const blocks = cloneBlocksWithNewIds(s.blocks ?? []);
+        return {
+          ...s,
+          id: newId('ses'),
+          blocks: targetIsDeload && !baseIsDeload ? applyDeloadProtocol(blocks) : blocks,
+        };
+      });
+      const finalWeek: UserWeek = {
+        ...baseRest,
+        week: target.week,
+        phase: target.phase,
+        deload: target.deload,
+        sessions,
+        ...(target.note !== undefined ? { note: target.note } : {}),
+        ...(target.taperApplied !== undefined ? { taperApplied: target.taperApplied } : {}),
+        ...(targetIsDeload
+          ? { deloadApplied: true }
+          : target.deloadApplied !== undefined
+            ? { deloadApplied: target.deloadApplied }
+            : {}),
+      };
       nextWeeks[idx] = finalWeek;
       inherited++;
     }

@@ -51,6 +51,7 @@ import {
   computePlanQualityFor,
 } from '../../../engines/manual-constructor';
 import { loadTrainingProfile } from './training-profile';
+import { quickAddExercisesForGroup, type QuickAddExercise } from './manual-quick-groups';
 import {
   MAX_BLOCKS_PER_DAY,
   addWeakToWeekLogic,
@@ -146,6 +147,10 @@ export { MAX_BLOCKS_PER_DAY };
  *  `program-editor-logic.ts`; реэкспорт сохраняет импорт из этого модуля. */
 export { resizeTrainingSessionsTail };
 const DAY_COLORS = ['#f59e0b', '#3b82f6', '#22c55e', '#a78bfa', '#ef4444', '#06b6d4', '#ec4899'];
+/** Размер порции в «Быстром добавлении» (у «Общего» ~600 упражнений — не монтируем всё). */
+const QUICK_ADD_PAGE = 48;
+/** Широкие группы каталога (совпадают с EXERCISE_CATALOG.group). */
+const QUICK_BROAD_GROUPS = new Set(['chest', 'back', 'legs', 'shoulders', 'arms', 'core']);
 
 /** Delete/Enter-хоткеи не должны перехватывать ввод в полях и contentEditable. */
 function isEditableKeyboardTarget(target: EventTarget | null): boolean {
@@ -610,9 +615,8 @@ export function isUserBlockClipboardShape(value: unknown): value is UserBlock {
       (set) =>
         !!set &&
         (typeof set.reps === 'number' || typeof set.reps === 'string') &&
-        Number.isFinite(set.rir) &&
-        set.rir >= 0 &&
-        set.rir <= 5 &&
+        (set.rir == null ||
+          (typeof set.rir === 'number' && Number.isFinite(set.rir) && set.rir >= 0 && set.rir <= 5)) &&
         (set.weight == null || (Number.isFinite(set.weight) && set.weight >= 0)),
     )
   );
@@ -3539,62 +3543,25 @@ const BlockList: React.FC<{
   // P0-3: быстрый старт — группа мышц → упражнения из движка подбора + поиск
   const [quickGroup, setQuickGroup] = useState<string | null>(null);
   const [quickSearch, setQuickSearch] = useState('');
-  const quickExercises = useMemo(() => {
-    if (!quickGroup)
-      return [] as Array<{
-        id: string;
-        name: string;
-        group?: string;
-        type?: string;
-        equipment?: string;
-        isFavorite?: boolean;
-        isWeak?: boolean;
-      }>;
+  // Пагинация показа: у «Общего» ~600 упражнений, нельзя монтировать все разом.
+  const [quickLimit, setQuickLimit] = useState(QUICK_ADD_PAGE);
+  // Базовый пул считается один раз на группу (не на каждый символ поиска).
+  const quickBase = useMemo<QuickAddExercise[]>(() => {
+    if (!quickGroup) return [];
     try {
-      const prof = loadTrainingProfile();
-      const favSet = new Set(prof.favoriteExercises ?? []);
-      const weakSet = new Set(prof.weakPoints ?? []);
-      const list = suggestExercisesForGroup(
-        quickGroup,
-        prof.level || 'intermediate',
-        12,
-        prof.equipment ?? [],
-        prof.weakPoints ?? [],
-        (prof.injuries ?? []).filter((i) => i.exclude).map((i) => i.muscle),
-        prof.avoidAxialLoad ?? false,
-        prof.favoriteExercises ?? [],
-        prof.excludedExercises ?? [],
-      ).map((ex) => {
-        const cat = (
-          EXERCISE_CATALOG as unknown as Array<{
-            id: string;
-            name: string;
-            equipment?: string;
-            type?: string;
-            group?: string;
-          }>
-        ).find((c) => c.id === ex.id || c.name === ex.name);
-        return {
-          id: ex.id,
-          name: ex.name,
-          group: ex.group || cat?.group,
-          type: ex.type || cat?.type,
-          equipment: (cat as any)?.equipment || '—',
-          isFavorite: favSet.has(ex.id),
-          isWeak: weakSet.has(ex.group || cat?.group || quickGroup),
-        };
-      });
-      // Сортировка: избранное → слабые → остальные, уже отсортировано движком, но усиливаем
-      const sorted = [...list].sort(
-        (a, b) => Number(b.isFavorite) - Number(a.isFavorite) || Number(b.isWeak) - Number(a.isWeak),
-      );
-      if (!quickSearch.trim()) return sorted.slice(0, 6);
-      const q = quickSearch.toLowerCase().trim();
-      return sorted.filter((e) => e.name.toLowerCase().includes(q)).slice(0, 6);
+      // Пул — ВСЯ группа каталога (chest ~80, biceps и т.д.), а не 6-12 подсказок:
+      // гранулярные карточки (biceps/quads/delt_*/abs/traps/forearms/full) раньше
+      // уходили в getExercisesByGroup по несуществующей группе → 0 упражнений.
+      return quickAddExercisesForGroup(quickGroup, loadTrainingProfile());
     } catch {
       return [];
     }
-  }, [quickGroup, quickSearch]);
+  }, [quickGroup]);
+  const quickExercises = useMemo<QuickAddExercise[]>(() => {
+    const q = quickSearch.toLowerCase().trim();
+    return q ? quickBase.filter((e) => e.name.toLowerCase().includes(q)) : quickBase;
+  }, [quickBase, quickSearch]);
+  const quickVisible = useMemo(() => quickExercises.slice(0, quickLimit), [quickExercises, quickLimit]);
   const addQuickBlock = (ex: { name: string; group?: string; type?: string }) => {
     if (blocks.length >= MAX_BLOCKS_PER_DAY) return;
     const prof = (() => {
@@ -3604,7 +3571,10 @@ const BlockList: React.FC<{
         return { level: 'intermediate', workMax: {} } as any;
       }
     })();
-    const muscle = ex.group || quickGroup || '';
+    // Гранулярную карточку («Бицепс», «Квадрицепсы», «Задняя дельта»…) сохраняем
+    // как её ключ мышцы, а не broad-группу каталога (arms/legs/shoulders).
+    const granular = !!quickGroup && !QUICK_BROAD_GROUPS.has(quickGroup) && quickGroup !== 'full';
+    const muscle = (granular ? quickGroup : ex.group || quickGroup || '') as string;
     const tmpl = muscleAwareSets(muscle, prof.level || 'intermediate');
     const w = (prof.workMax ?? {})[muscle] ?? (prof.workMax ?? {})[muscle.toLowerCase()] ?? 40;
     const sets = makeSetsFromTemplate(tmpl as any, w);
@@ -3963,7 +3933,7 @@ const BlockList: React.FC<{
             className="editor-empty-exercises__text"
             style={{ fontSize: 10, color: 'rgba(255,255,255,0.60)', lineHeight: 1.5, marginTop: 6 }}
           >
-            Выберите карточку — покажем 6 упражнений под ваш зал, уровень и травмы.{' '}
+            Выберите карточку — покажем упражнения под ваш зал, уровень и травмы.{' '}
             <span style={{ color: '#a78bfa', fontWeight: 700 }}>Фиолетовые — слабые (+10%).</span> Далее:{' '}
             <span style={{ color: '#fff', fontWeight: 700 }}>Шаг 2</span> — выберите упражнение,{' '}
             <span style={{ color: '#fff', fontWeight: 700 }}>Шаг 3</span> — настройте подходы. Или «⚡ Заполнить пустые»
@@ -4011,10 +3981,12 @@ const BlockList: React.FC<{
                 return (
                   <button
                     key={key}
+                    data-quick-group={key}
                     onClick={() => {
                       const nxt = quickGroup === key ? null : key;
                       setQuickGroup(nxt);
                       setQuickSearch('');
+                      setQuickLimit(QUICK_ADD_PAGE);
                     }}
                     aria-label={`Быстрое добавление: ${label}`}
                     aria-pressed={active}
@@ -4091,6 +4063,9 @@ const BlockList: React.FC<{
                 <span style={{ fontSize: 11, fontWeight: 800, color: '#00e68a' }}>
                   {GROUP_RU[quickGroup] ?? quickGroup}
                 </span>
+                <span style={{ fontSize: 10, color: DIM, fontWeight: 600, whiteSpace: 'nowrap' }}>
+                  · {quickExercises.length} упр.
+                </span>
                 {(() => {
                   try {
                     const p = loadTrainingProfile();
@@ -4114,7 +4089,10 @@ const BlockList: React.FC<{
                 })()}
                 <input
                   value={quickSearch}
-                  onChange={(e) => setQuickSearch(e.target.value)}
+                  onChange={(e) => {
+                    setQuickSearch(e.target.value);
+                    setQuickLimit(QUICK_ADD_PAGE);
+                  }}
                   placeholder="🔍 Фильтр по названию…"
                   style={{
                     flex: 1,
@@ -4145,15 +4123,26 @@ const BlockList: React.FC<{
                   ✕
                 </button>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 6 }}>
+              <div
+                data-quick-list={quickGroup}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
+                  gap: 6,
+                  maxHeight: 340,
+                  overflowY: 'auto',
+                  paddingRight: 2,
+                }}
+              >
                 {quickExercises.length === 0 && (
                   <span style={{ gridColumn: '1/-1', fontSize: 10, color: DIM, textAlign: 'center', padding: 6 }}>
                     Не нашлось — попробуйте другой фильтр или добавьте вручную через каталог
                   </span>
                 )}
-                {quickExercises.map((ex) => (
+                {quickVisible.map((ex) => (
                   <button
                     key={ex.id}
+                    data-quick-ex={ex.id}
                     onClick={() => addQuickBlock(ex)}
                     title={`Добавить «${ex.name}» · ${ex.type ?? ''} · ${ex.equipment ?? ''}${ex.isFavorite ? ' · ★ избранное' : ''}${ex.isWeak ? ' · слабая группа' : ''}`}
                     style={{
@@ -4228,6 +4217,27 @@ const BlockList: React.FC<{
                     </span>
                   </button>
                 ))}
+                {quickExercises.length > quickVisible.length && (
+                  <button
+                    type="button"
+                    data-quick-more="1"
+                    onClick={() => setQuickLimit((v) => v + QUICK_ADD_PAGE)}
+                    style={{
+                      gridColumn: '1/-1',
+                      padding: '8px 10px',
+                      borderRadius: 8,
+                      border: '1px solid rgba(0,230,138,0.25)',
+                      background: 'rgba(0,230,138,0.06)',
+                      color: '#00e68a',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      minHeight: 44,
+                    }}
+                  >
+                    ▼ Показать ещё ({quickExercises.length - quickVisible.length})
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -4500,10 +4510,12 @@ const BlockList: React.FC<{
                   return (
                     <button
                       key={key}
+                      data-quick-group={key}
                       onClick={() => {
                         const nxt = quickGroup === key ? null : key;
                         setQuickGroup(nxt);
                         setQuickSearch('');
+                        setQuickLimit(QUICK_ADD_PAGE);
                       }}
                       aria-label={`Быстрое добавление: ${label}`}
                       aria-pressed={active}
@@ -4560,9 +4572,15 @@ const BlockList: React.FC<{
                 <span style={{ fontSize: 11, fontWeight: 800, color: '#00e68a' }}>
                   {GROUP_RU[quickGroup] ?? quickGroup}
                 </span>
+                <span style={{ fontSize: 10, color: DIM, fontWeight: 600, whiteSpace: 'nowrap' }}>
+                  · {quickExercises.length} упр.
+                </span>
                 <input
                   value={quickSearch}
-                  onChange={(e) => setQuickSearch(e.target.value)}
+                  onChange={(e) => {
+                    setQuickSearch(e.target.value);
+                    setQuickLimit(QUICK_ADD_PAGE);
+                  }}
                   placeholder="🔍 Фильтр…"
                   style={{
                     flex: 1,
@@ -4593,15 +4611,26 @@ const BlockList: React.FC<{
                   ✕
                 </button>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 6 }}>
+              <div
+                data-quick-list={quickGroup}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
+                  gap: 6,
+                  maxHeight: 340,
+                  overflowY: 'auto',
+                  paddingRight: 2,
+                }}
+              >
                 {quickExercises.length === 0 && (
                   <span style={{ gridColumn: '1/-1', fontSize: 10, color: DIM, textAlign: 'center', padding: 4 }}>
                     нет — попробуйте другой фильтр
                   </span>
                 )}
-                {quickExercises.map((ex) => (
+                {quickVisible.map((ex) => (
                   <button
                     key={ex.id}
+                    data-quick-ex={ex.id}
                     onClick={() => addQuickBlock(ex)}
                     title={`Добавить «${ex.name}» · ${ex.type ?? ''} · ${ex.equipment ?? ''}`}
                     style={{
@@ -4612,6 +4641,7 @@ const BlockList: React.FC<{
                       padding: '6px 8px',
                       borderRadius: 8,
                       cursor: 'pointer',
+                      minHeight: 44,
                       textAlign: 'left',
                       background: 'rgba(59,130,246,0.08)',
                       border: '1px solid rgba(59,130,246,0.22)',
@@ -4629,6 +4659,27 @@ const BlockList: React.FC<{
                     </span>
                   </button>
                 ))}
+                {quickExercises.length > quickVisible.length && (
+                  <button
+                    type="button"
+                    data-quick-more="1"
+                    onClick={() => setQuickLimit((v) => v + QUICK_ADD_PAGE)}
+                    style={{
+                      gridColumn: '1/-1',
+                      padding: '8px 10px',
+                      borderRadius: 8,
+                      border: '1px solid rgba(0,230,138,0.25)',
+                      background: 'rgba(0,230,138,0.06)',
+                      color: '#00e68a',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      minHeight: 44,
+                    }}
+                  >
+                    ▼ Показать ещё ({quickExercises.length - quickVisible.length})
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -5340,8 +5391,11 @@ const DecimalInput: React.FC<{
       setDraft(value != null ? String(value) : '');
       return;
     }
-    onChange(n);
-    setDraft(String(n));
+    // Вес/рабочие максимумы не бывают отрицательными: ручной ввод «-5» в number-поле
+    // (минус не проходит посимвольную маску) не должен сохранять отрицательный вес.
+    const clamped = Math.max(0, n);
+    onChange(clamped);
+    setDraft(String(clamped));
   };
   return (
     <input
@@ -5394,6 +5448,15 @@ const SetEditor: React.FC<{
       delete next[i];
       return next;
     });
+  // Черновик %1RM: позволяет вводить 72.5 без округления к целому на каждом символе.
+  const [pctDraft, setPctDraft] = useState<Record<number, string>>({});
+  const clearPctDraft = (i: number) =>
+    setPctDraft((prev) => {
+      if (!(i in prev)) return prev;
+      const next = { ...prev };
+      delete next[i];
+      return next;
+    });
   const add = () => onChange([...sets, { reps: 10, rir: 2, weight: 0, restSec: 90 }]);
   const upd = (i: number, patch: Partial<UserSet>) => onChange(sets.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   const del = (i: number) => onChange(sets.filter((_, j) => j !== i));
@@ -5412,15 +5475,24 @@ const SetEditor: React.FC<{
   // Режим веса берём из первого подхода: блок мог быть сохранён в %1RM или VBT,
   // а локальное 'kg' по умолчанию показывало килограммы и прятало поле процентов.
   // Если `weightMode` не записан (старые/импортированные блоки) — выводим из полей.
-  const [weightMode, setWeightMode] = useState<'kg' | 'pct' | 'velocity'>(() => {
-    const first = sets[0];
+  const deriveWeightMode = (first: UserSet | undefined): 'kg' | 'pct' | 'velocity' => {
     const stored = first?.weightMode;
     if (stored === 'pct' || stored === 'velocity') return stored;
     if (stored === 'kg') return 'kg';
     if (first && typeof first.pctOf1RM === 'number') return 'pct';
     if (first && typeof (first as { velocityMs?: number }).velocityMs === 'number') return 'velocity';
     return 'kg';
-  });
+  };
+  const [weightMode, setWeightMode] = useState<'kg' | 'pct' | 'velocity'>(() => deriveWeightMode(sets[0]));
+  // Внешнее изменение первого сета (🧮 autoCalcWeight, undo, шаблон сета, удаление сета)
+  // должно переключать и видимый инпут, включая legacy-сеты без weightMode.
+  const firstSetMode = sets[0]?.weightMode;
+  const firstSetPct = sets[0]?.pctOf1RM;
+  const firstSetVelocity = (sets[0] as { velocityMs?: number } | undefined)?.velocityMs;
+  useEffect(() => {
+    setWeightMode(deriveWeightMode(sets[0]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firstSetMode, firstSetPct, firstSetVelocity]);
   const wmKey = (muscle || '').toLowerCase();
   const wm = workMax?.[wmKey] ?? workMax?.[muscle || ''] ?? 0;
   const autoCalcWeight = (setIdx: number, rir: number, reps: number) => {
@@ -5431,6 +5503,8 @@ const SetEditor: React.FC<{
     const pct = pctForRir * (typeof reps === 'number' && reps <= 1 ? 1.0 : repFactor);
     const wt = Math.round((wm * pct) / 2.5) * 2.5;
     upd(setIdx, { weight: wt, weightMode: 'kg' });
+    // 🧮 пишет в модель kg — синхронизируем видимый режим (иначе UI оставался в %1RM/м/с).
+    setWeightMode('kg');
   };
   const autoCalcFromVelocity = (setIdx: number, velocityMs: number, weight: number) => {
     const s = sets[setIdx];
@@ -5438,7 +5512,11 @@ const SetEditor: React.FC<{
     const reps = typeof s.reps === 'number' ? s.reps : 8;
     const rir = typeof s.rir === 'number' ? s.rir : 2;
     const res = suggestWeightFromVelocity(muscle || 'squat', velocityMs, weight, { reps, rir });
-    if (res) upd(setIdx, { weight: res.suggested, weightMode: 'velocity' });
+    if (res) {
+      upd(setIdx, { weight: res.suggested, weightMode: 'velocity' });
+      // Модель переведена в м/с — переключаем и видимый инпут.
+      setWeightMode('velocity');
+    }
   };
   const toggleTechnique = (i: number, tech: IntensityTechnique) => {
     const s = sets[i];
@@ -5761,7 +5839,7 @@ const SetEditor: React.FC<{
               <input
                 type="number"
                 style={{ ...IN, padding: '4px 6px', fontSize: 11, width: 38, minHeight: 44, textAlign: 'center' }}
-                value={s.rir}
+                value={s.rir ?? ''}
                 min={0}
                 max={5}
                 onChange={(e) => {
@@ -5826,10 +5904,12 @@ const SetEditor: React.FC<{
                 <input
                   type="number"
                   style={{ ...IN, padding: '3px 4px', fontSize: 11, width: 38, minHeight: 44, textAlign: 'center' }}
-                  value={s.pctOf1RM != null ? Math.round(s.pctOf1RM * 100) : ''}
+                  value={pctDraft[i] ?? (s.pctOf1RM != null ? String(Math.round(s.pctOf1RM * 10000) / 100) : '')}
                   onChange={(e) => {
-                    const v = parseFloat(e.target.value);
-                    if (!isNaN(v))
+                    const raw = e.target.value;
+                    setPctDraft((prev) => ({ ...prev, [i]: raw }));
+                    const v = parseFloat(raw.replace(',', '.'));
+                    if (!isNaN(v) && v >= 0 && v <= 200)
                       upd(i, {
                         pctOf1RM: v / 100,
                         weightMode: 'pct',
@@ -5838,6 +5918,7 @@ const SetEditor: React.FC<{
                         ...(wm > 0 ? { weight: Math.round((wm * v) / 100 / 2.5) * 2.5 } : {}),
                       });
                   }}
+                  onBlur={() => clearPctDraft(i)}
                   title="% от 1ПМ"
                   placeholder="%"
                   aria-label={`Процент от 1ПМ подхода ${i + 1}`}
@@ -6017,6 +6098,8 @@ const SetEditor: React.FC<{
                   min={3}
                   max={120}
                   onChange={(e) => {
+                    // Пустое поле (backspace) — не 0/3: ждём ввод, прежнее значение сохраняется.
+                    if (e.target.value.trim() === '') return;
                     const v = Number(e.target.value);
                     if (Number.isFinite(v)) upd(i, { holdSeconds: Math.max(3, Math.min(120, Math.round(v))) });
                   }}
@@ -6142,6 +6225,7 @@ const SetEditor: React.FC<{
                 style={{ ...IN, padding: '3px 4px', fontSize: 11, width: 34, minHeight: 44 }}
                 value={s.dropReps ?? 0}
                 onChange={(e) => {
+                  if (e.target.value.trim() === '') return;
                   const v = Number(e.target.value);
                   if (Number.isFinite(v)) upd(i, { dropReps: Math.max(0, Math.round(v)) });
                 }}
@@ -6168,6 +6252,7 @@ const SetEditor: React.FC<{
                 style={{ ...IN, padding: '3px 4px', fontSize: 11, width: 34, minHeight: 44 }}
                 value={s.miniReps ?? 0}
                 onChange={(e) => {
+                  if (e.target.value.trim() === '') return;
                   const v = Number(e.target.value);
                   if (Number.isFinite(v)) upd(i, { miniReps: Math.max(0, Math.round(v)) });
                 }}
@@ -6184,6 +6269,7 @@ const SetEditor: React.FC<{
                 max={120}
                 step={5}
                 onChange={(e) => {
+                  if (e.target.value.trim() === '') return;
                   const v = Number(e.target.value);
                   if (Number.isFinite(v)) upd(i, { miniRestSec: Math.max(0, Math.min(120, Math.round(v))) });
                 }}
@@ -6211,6 +6297,7 @@ const SetEditor: React.FC<{
                 style={{ ...IN, padding: '3px 4px', fontSize: 11, width: 36, minHeight: 44 }}
                 value={s.pauseSec ?? 2}
                 onChange={(e) => {
+                  if (e.target.value.trim() === '') return;
                   const v = Number(e.target.value);
                   if (Number.isFinite(v)) upd(i, { pauseSec: Math.max(0, Math.round(v)) });
                 }}
@@ -6270,16 +6357,18 @@ const SetEditor: React.FC<{
                   const base = sets[0];
                   const weightMode = base?.weightMode;
                   const pctOf1RM = base?.pctOf1RM;
-                  onChange(
-                    Array.from({ length: tmpl.sets }, () => ({
-                      reps: tmpl.reps,
-                      rir: tmpl.rir,
-                      restSec: tmpl.rest,
-                      weight: base?.weight ?? 0,
-                      ...(weightMode ? { weightMode } : {}),
-                      ...(typeof pctOf1RM === 'number' ? { pctOf1RM } : {}),
-                    })),
-                  );
+                  const nextSets = Array.from({ length: tmpl.sets }, () => ({
+                    reps: tmpl.reps,
+                    rir: tmpl.rir,
+                    restSec: tmpl.rest,
+                    weight: base?.weight ?? 0,
+                    ...(weightMode ? { weightMode } : {}),
+                    ...(typeof pctOf1RM === 'number' ? { pctOf1RM } : {}),
+                  }));
+                  onChange(nextSets);
+                  // Видимый режим пересчитываем по созданным сетам: ручное переключение
+                  // (kg→%1RM, не записанное в модель) не должно остаться после шаблона.
+                  setWeightMode(deriveWeightMode(nextSets[0]));
                 }}
               >
                 <span style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa' }}>{key}</span>
@@ -6317,23 +6406,24 @@ const PLPctInput: React.FC<{
   style?: React.CSSProperties;
   onCommit: (pct: number) => void;
 }> = ({ value, label, style, onCommit }) => {
-  const [draft, setDraft] = useState(String(Math.round(value * 100)));
+  const fmt = (v: number) => String(Math.round(v * 10000) / 100);
+  const [draft, setDraft] = useState(fmt(value));
   useEffect(() => {
-    setDraft(String(Math.round(value * 100)));
+    setDraft(fmt(value));
   }, [value]);
   const commit = () => {
     const trimmed = draft.trim();
     if (!/^\d+(?:[.,]\d+)?$/.test(trimmed)) {
-      setDraft(String(Math.round(value * 100)));
+      setDraft(fmt(value));
       return;
     }
     const num = Number(trimmed.replace(',', '.'));
     if (!Number.isFinite(num)) {
-      setDraft(String(Math.round(value * 100)));
+      setDraft(fmt(value));
       return;
     }
     const pct = Math.max(0.3, Math.min(1.1, num / 100));
-    setDraft(String(Math.round(pct * 100)));
+    setDraft(fmt(pct));
     if (Math.abs(pct - value) > 1e-9) onCommit(pct);
   };
   return (
@@ -6488,22 +6578,66 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
   bodyRef.current = body;
   const weekDays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
   const cycle = useMemo(() => getReferencedCycle({ ...createBlank('pl'), pl: body }), [body.sourceCycleId]);
+  // Невалидный legacy dayOfWeek (9/NaN) показываем как канон по индексу, а не «—»/пусто:
+  // расписание и ICS уже нормализуют его в канон, UI не должен расходиться с данными.
+  const validDowOr = (value: unknown, index: number): number =>
+    typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 6
+      ? value
+      : trainingDayForIndex(index);
   const set = (patch: Partial<PLProgramBody>) => onChange({ ...bodyRef.current, ...patch });
-  const isCustom = !body.sourceCycleId;
+  // «Свой цикл» = нет ссылки на LMS-цикл ИЛИ ссылка протухла (цикл не найден):
+  // в этом случае редактируем customWeeks-фолбэк, а не показываем «пустую программу».
+  const hasReferencedCycle = !!body.sourceCycleId && !!cycle;
+  const isCustom = !hasReferencedCycle;
+
+  /** Перейти на свой custom-ПЛ с нуля: неделя/день-стартер + расписание под них. */
+  const startCustomCycle = () => {
+    const customWeeks: PLWeek[] = [
+      {
+        week: 1,
+        phase: 'accumulation',
+        deload: false,
+        days: [
+          {
+            name: 'День 1',
+            dayOfWeek: 0,
+            exercises: [
+              {
+                name: 'Присед',
+                lift: 'squat',
+                muscle: 'legs',
+                sets: [{ pct: 0.7, reps: 5, sets: 3, rir: 2 }],
+              },
+            ],
+          },
+        ],
+      },
+    ];
+    // Расписание пересобираем под новый custom-цикл: старый LMS-график (или пустой)
+    // не соответствует одному дню новой недели.
+    set({ sourceCycleId: null, customWeeks, schedule: buildPlSchedule(customWeeks) });
+  };
 
   // ── Custom PL: fully editable weeks/days/exercises ──
   const [expandedWeek, setExpandedWeek] = useState<number | null>(null);
 
   const addWeek = () => {
-    const weeks = [...(bodyRef.current.customWeeks ?? [])];
+    const current = bodyRef.current;
+    const weeks = [...(current.customWeeks ?? [])];
     // Та же граница, что в валидаторе: 53-я неделя делает программу несохраняемой.
     if (weeks.length >= MAX_WEEKS_PER_PROGRAM) return;
     const n = weeks.length + 1;
+    // Структура дней (имена/день недели) — как в первой неделе, чтобы новая
+    // неделя не выбивалась из meta.daysPerWeek одним пустым днём.
+    const templateDays = weeks[0]?.days ?? [];
+    const days: PLDay[] = templateDays.length
+      ? templateDays.map((d) => ({ name: d.name, dayOfWeek: d.dayOfWeek, exercises: [] }))
+      : [{ name: 'День 1', dayOfWeek: 0, exercises: [] }];
     weeks.push({
       week: n,
       phase: 'accumulation',
       deload: false,
-      days: [{ name: 'День 1', dayOfWeek: 0, exercises: [] }],
+      days,
     });
     set({
       customWeeks: weeks,
@@ -6577,7 +6711,11 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
       };
     }
     const weeks = (bodyRef.current.customWeeks ?? []).map((w, i) => (i === wi ? nextWeek : w));
-    set({ customWeeks: weeks });
+    // Если патч затронул дни недели (структуру), плоское расписание пересобираем.
+    set({
+      customWeeks: weeks,
+      ...('days' in patch ? { schedule: buildPlSchedule(weeks) } : {}),
+    });
   };
   const updateDay = (wi: number, di: number, patch: Partial<PLDay>) => {
     const weeks = (bodyRef.current.customWeeks ?? []).map((w, i) =>
@@ -6740,30 +6878,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                     danger: true,
                   });
                   if (!ok) return;
-                  set({
-                    sourceCycleId: null,
-                    customWeeks: [
-                      {
-                        week: 1,
-                        phase: 'accumulation',
-                        deload: false,
-                        days: [
-                          {
-                            name: 'День 1',
-                            dayOfWeek: 0,
-                            exercises: [
-                              {
-                                name: 'Присед',
-                                lift: 'squat',
-                                muscle: 'legs',
-                                sets: [{ pct: 0.7, reps: 5, sets: 3, rir: 2 }],
-                              },
-                            ],
-                          },
-                        ],
-                      },
-                    ],
-                  });
+                  startCustomCycle();
                 }}
               >
                 ✏ Переключить на свой цикл
@@ -6783,32 +6898,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                     color: '#a78bfa',
                     borderColor: 'rgba(167,139,250,0.3)',
                   }}
-                  onClick={() => {
-                    set({
-                      sourceCycleId: null,
-                      customWeeks: [
-                        {
-                          week: 1,
-                          phase: 'accumulation',
-                          deload: false,
-                          days: [
-                            {
-                              name: 'День 1',
-                              dayOfWeek: 0,
-                              exercises: [
-                                {
-                                  name: 'Присед',
-                                  lift: 'squat',
-                                  muscle: 'legs',
-                                  sets: [{ pct: 0.7, reps: 5, sets: 3, rir: 2 }],
-                                },
-                              ],
-                            },
-                          ],
-                        },
-                      ],
-                    });
-                  }}
+                  onClick={startCustomCycle}
                 >
                   ✏ Создать свой цикл с нуля
                 </button>
@@ -6860,13 +6950,21 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
           <div>
             <div style={{ fontSize: 10, color: DIM, marginBottom: 4 }}>Расписание: сессия → день недели</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {body.schedule.map((s, i) => (
+              {(body.schedule.length > 0
+                ? body.schedule
+                : Array.from({ length: cycle?.meta.sessionsPerWeek ?? 0 }, (_, i) => ({
+                    sessionIdx: i,
+                    dayOfWeek: trainingDayForIndex(i),
+                  }))
+              ).map((s, i, list) => (
                 <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
                   <span style={{ color: DIM, minWidth: 70 }}>Сессия {s.sessionIdx + 1}</span>
                   <DayOfWeekPicker
                     value={s.dayOfWeek}
                     onChange={(d) => {
-                      const sc = [...body.schedule];
+                      // Пустой legacy-график материализуем целиком, иначе выбор одного дня
+                      // потерял бы остальные сессии цикла.
+                      const sc = list.map((entry) => ({ ...entry }));
                       sc[i] = { ...sc[i], dayOfWeek: normalizeProgramDayOfWeek(d, s.dayOfWeek) };
                       set({ schedule: sc });
                     }}
@@ -7254,9 +7352,9 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                         placeholder="Название дня"
                       />
                       <DayOfWeekPicker
-                        value={d.dayOfWeek ?? trainingDayForIndex(di)}
+                        value={validDowOr(d.dayOfWeek, di)}
                         occupied={w.days.flatMap((other, otherIndex) =>
-                          otherIndex === di ? [] : [other.dayOfWeek ?? trainingDayForIndex(otherIndex)],
+                          otherIndex === di ? [] : [validDowOr(other.dayOfWeek, otherIndex)],
                         )}
                         onChange={(nd) =>
                           updateDay(wi, di, { dayOfWeek: normalizeProgramDayOfWeek(nd, trainingDayForIndex(di)) })
@@ -7285,7 +7383,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                         buttonStyle={{ minHeight: 44, padding: '4px 8px', fontSize: 10 }}
                       />
                       <span style={{ fontSize: 10, color: DIM }}>
-                        {d.exercises.length} упр. · {TRAINING_DAY_NAMES[d.dayOfWeek ?? di % 7]}
+                        {d.exercises.length} упр. · {TRAINING_DAY_NAMES[validDowOr(d.dayOfWeek, di)]}
                       </span>
                       <button
                         aria-label={`Удалить день ${d.name || di + 1}`}
@@ -7595,7 +7693,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
           <div className="editor-schedule-summary">
             {body.customWeeks?.[0]?.days.map((day, index) => (
               <span key={index} className="editor-schedule-chip">
-                {TRAINING_DAY_NAMES[day.dayOfWeek ?? trainingDayForIndex(index)]} · {day.name || `День ${index + 1}`}
+                {TRAINING_DAY_NAMES[validDowOr(day.dayOfWeek, index)]} · {day.name || `День ${index + 1}`}
               </span>
             ))}
             {(body.customWeeks?.[0]?.days.length ?? 0) === 0 && (

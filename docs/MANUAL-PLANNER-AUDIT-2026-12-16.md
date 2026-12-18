@@ -447,8 +447,144 @@
   правки заметок/техники/характера/темпа как `content:*`, удаление заметки и смена дня недели без шума новой
   недели, custom-PL заметка/название дня).
 
-## 12. Что осталось (бэклог)
+## 12. Одиннадцатая волна: глубокий аудит и починка багов (2026-12-18)
 
+- **Редактор/визард/автозаполнение:**
+  - авто-заполнение больше не теряет `meta`-патч сборки: для PL-LMS `meta.weeks`/`daysPerWeek` синхронизируются с
+    выбранным циклом (раньше в шапке оставалось «1 нед × 3 дн» при цикле на 12 недель), при этом поля, изменённые
+    пользователем во время работы воркера, не перетираются (`ProgramEditorView.tsx`);
+  - превью визарда ББ паритетно реальной сборке: учитывает `loadStrategy`/`bbPeds`/`pedDoses`/`courseIntensity`/
+    травмы (`planStartWeek`) профиля; в превью шага 3 добавлены специализация/режим специализации и RU-подписи мышц
+    (`ManualProgramWizard.tsx`);
+  - `programHasContent` видит PL-LMS-цикл и hybrid `plRef` (подтверждение перезаписи при «Заполнить автоматически»
+    больше не пропускается); поле «Дней/нед» игнорирует пустой ввод (раньше `Number('')=0 → 1` резало все недели до
+    1 дня); лимит 7 дней соблюдается при добавлении дня из библиотеки (`ProgramEditorView.tsx`);
+  - PL-расписание из `cloneFromCycle`/`autoFillPLDraft`/шаблона/визарда строится по канону дней (Пн·Ср·Пт·Вт…)
+    вместо подряд Пн/Вт/Ср (`program-store.ts`, `auto-fill-draft.ts`, `ProgramManagerPanel.tsx`);
+  - PL-редактор: переключение LMS→свой цикл пересобирает `schedule`; пустой legacy-`schedule` в оверлее показывает
+    селекторы дней и материализуется при выборе; новая неделя наследует структуру дней первой; `updateWeek` с
+    `days` пересобирает расписание (`ProgramEditorComponents.tsx`);
+  - `SetEditor`: %1RM вводится/показывается с десятыми (72.5 не округляется до 73), режим веса синхронизируется с
+    моделью (🧮/undo/шаблон), пустой ввод холда/drop/mini/pause не становится 0/3, отрицательный вес на blur
+    клампится к 0; `PLPctInput` хранит 2 знака процентов (`ProgramEditorComponents.tsx`);
+  - `BulkApplyCard`: наследование недели 1 в пустую неделю клонирует сессии/блоки с новыми id, сохраняет
+    phase/deload/делод-флаги цели и применяет делод-протокол; «характер дня» ставит отдых всем подходам; вызов
+    идёт через `onChangeWithUndo` без склейки с соседней скалярной правкой (`BulkApplyCard.tsx`, `ProgramEditorView.tsx`);
+  - `resizeProgramWeeks` не тиражирует note/делод/тапер-флаги шаблона на авто-недели (`program-editor-logic.ts`).
+- **Движки и данные:**
+  - миграция `loadUserPrograms` больше не подставляет выдуманный RIR=2 в подходы без RIR и очищает невалидный
+    `dayOfWeek` (9 из битого JSON); hybrid-валидация получила лимит дня/проверки подходов; автогенерация ББ
+    обрезает дневной кап до 10 (сначала optional), чтобы гибридные шаблоны сохранялись без `DAY_CAP_EXCEEDED`
+    (`program-store.ts`, `auto-fill-draft.ts`);
+  - `safeSetJSON` при квоте больше не режет `he_user_programs` до 20 (потеря данных) и сохраняет НОВЫЕ годовые
+    сценарии (`slice(0,6)` — они хранятся новыми-первыми) (`manual-storage.ts`);
+  - `hybridDaySplit` не превышает 7 тренировок в неделю (d=6 давало 4+4=8);
+  - `applySpecializationToProgram` считает недельный объём: доноры режутся до MEV, цели добираются до MAV (кап 5
+    на упражнение) вместо сравнения одного блока с недельными ориентирами;
+  - `applyPhaseModulation` применяет делод-протокол один раз (`deloadApplied: true`, −30% подходов, RIR+2) и не
+    режет повторно при повторном «Фазы»;
+  - `insertDeloadWeek` клонирует сессии/блоки с новыми id, переназначает `supersetWith`, не превращает пустой блок
+    в `{}`-подход и не вставляет 53-ю неделю;
+  - `applyDiaryFeedbackToProgram` не назначает вес bodyweight-сетам, не обнуляет блок (минимум 1 подход) и
+    масштабирует `%1RM` в %-режиме вместо перезаписи веса;
+  - DUP-метка пишется в заметку редактора (`note`), для пустого блока — в `note` и `comment`, идемпотентна;
+  - `escCsv` цитирует одиночный `\r` (CSV не рвётся на две строки); PL-шаблоны/гибридные шаблоны валидны.
+- **История правок:** diff видит изменение `%1RM` (деталь `pct: «%1RM: 75 → 80%»`), в custom-ПЛ также сравнивает
+  повторы/RIR/%1RM при том же числе подходов (`ProgramRevisions.tsx`);
+- **Печать/ICS:** custom-ПЛ ICS берёт fallback дня по сквозному `sessionIdx` плоского schedule (недели 2+ не
+  наследуют дни первой), не выдумывает «RIR2» при отсутствующем RIR; PL-кнопки экспорта разблокированы при
+  рабочем `customWeeks`-фолбэке для «протухшего» `sourceCycleId` (`ManualExport.ts`, `ProgramEditorView.tsx`);
+- **Тесты:** новые `manual-bugfix-wave11.test.ts` (insertDeloadWeek/diary/specialization/phase-deload),
+  `manual-bugfix-wave11-ui.test.tsx` (BulkApplyCard, programHasContent, hybridDaySplit, safeSetJSON, escCsv),
+  `editor-pl-stale-cycle-export.test.tsx`; расширены `manual-dup`, `program-migration`, `editor-meta-params`,
+  `program-revisions`, `manual-wizard-params`, `manual-bb-content-parity`, `set-editor-weight-mode`,
+  `manual-export-ics`, `program-editor-logic`, `program-editor-components`, `editor-audit-autofill`,
+  `editor-integrity`.
+- **По ревью волны 11 (второй проход):**
+  - PL-редактор/ревизии: «протухший» `sourceCycleId` (цикл не найден) с `customWeeks`-фолбэком открывается как
+    свой цикл, а не «пустая программа»; `schedule`, заголовок дня custom-ПЛ и fallback дней ICS строятся по канону
+    дней (`trainingDayForIndex` — Пн/Ср/Пт…), а не подряд; в diff ревизий такая программа классифицируется как
+    `pl-custom` (видны правки упражнений); кнопки экспорта разблокированы при рабочем фолбэке
+    (`ProgramEditorComponents.tsx`, `ProgramEditorView.tsx`, `ProgramRevisions.tsx`, `ManualExport.ts`);
+  - авто-заполнение: `meta`-патч (weeks/daysPerWeek PL-цикла) применяется только вместе с применённым телом того
+    же патча; заголовок `[Черновик]` не дублируется и ставится только при реально применённом теле; пустой
+    `createBlank('hybrid')` (заглушка `sourceCycleId` с пустым `sessionIndices`) не считается контентом в
+    `programHasContent` (`ProgramEditorView.tsx`);
+  - фазы (`applyPhaseModulation`): делод-неделя всегда получает RIR протокола (`min(5, rir+2)`) — повторный вызов
+    «Фазы» больше не откатывает RIR 5→3; слайс подходов без повторного +2; `deloadApplied` сбрасывается при
+    переходе из делода (`manual-phase.engine.ts`);
+  - дневник (`applyDiaryFeedbackToProgram`): в %-режиме масштабируются и `pctOf1RM`, и производный `weight`
+    (повторный вызов идемпотентен: 0.88→0.88, не 0.968); маркер заметки `📓` не дублируется; RIR пишется при
+    конечном `adjustedRir` (в т.ч. в подходах без RIR); авторегуляция и `insertDeloadWeek` пишут RIR с fallback 2;
+    deload-неделя не наследует `taperApplied` и масштабирует `pctOf1RM` ×0.6 (`manual-autoreg.engine.ts`);
+  - периодизация PRO: `DONOR_MAP.back` → `delt_rear` (валидный ключ мышцы), цели/доноры нормализуются
+    (trim/lowercase); DUP и специализация не трогают недели deload/peaking/taperApplied; taper RIR — с fallback 2
+    (`manual-periodization-pro.engine.ts`);
+  - визард: сплит гибрида выбирается под число ББ-дней (`hybridDaySplit(days).bbDays`), а не общее число дней
+    (4-дневный PHUL больше не отбрасывается при 4 днях гибрида) (`ManualProgramWizard.tsx`);
+  - `SetEditor`: видимый режим веса пересчитывается при внешней смене первого сета (undo/🧮/шаблон/удаление),
+    включая legacy-сеты без `weightMode`; RIR-инпут не показывает выдуманную двойку (`ProgramEditorComponents.tsx`);
+  - PL-каркас визарда: `dayOfWeek` по канону и `schedule = buildPlSchedule(customWeeks)`
+    (`ProgramManagerPanel.tsx`);
+  - тесты: `manual-bugfix-wave11.test.ts` (+идемпотентность делода/дневника, `taperApplied`),
+    `manual-bugfix-wave11-ui.test.tsx` (пустой hybrid, апостроф round-trip), `manual-wizard-params.test.tsx`
+    (сплит гибрида по ББ-дням), `program-revisions.test.tsx` (stale-cycle custom diff), `manual-export-ics.test.ts`
+    (канон дней), `set-editor-weight-mode.test.tsx` (undo legacy-режима), `editor-integrity.test.tsx`
+    (stale-PL как свой цикл).
+- **По ревью волны 11 (третий проход):**
+  - PL со stale `sourceCycleId` (цикл не найден): везде, где решается «LMS-цикл или свой», проверяется реальная
+    ссылка (`getReferencedCycle`/`getCycleById`): `validateProgram` проверяет customWeeks-фолбэк (не `NO_CYCLE`),
+    `syncProgramMetaWithBody`/`resizeProgramWeeks`/`weeksBodyKind` работают с customWeeks,
+    `availableWeeks`/`buildManualRuntimePayload`/`runtimeDaysFromLmsCycle` публикуют программу,
+    `computePlanQualityFor` оценивает customWeeks при наличии фолбэка (без него — прежнее «не оценено» без штрафа)
+    (`program-store.ts`, `program-editor-logic.ts`, `program-runtime.ts`, `manual-quality.engine.ts`);
+  - канон дней LMS: `lmsCycleToSchedule` для сессии без своего дня берёт `LMS_DEFAULT_DAY_ORDER`
+    (Пн·Ср·Пт·Вт·Чт·Сб·Вс) вместо индекса подряд; так же маппят `dayOfWeek` ICS, CSV/XLSX-экспорт, развёртка
+    объёма и рантайм (`lms-to-pl.ts`, `ManualExport.ts`, `manual-export-pro.engine.ts`, `manual-volume.engine.ts`,
+    `program-runtime.ts`);
+  - фазы: `deloadApplied` — постоянный маркер «протокол уже применялся к неделе» (как при выключении тумблера
+    делода в редакторе), поэтому цикл deload → accumulation → deload не режет подходы второй раз и держит RIR
+    протокола (`manual-phase.engine.ts`);
+  - авторегуляция: любая (не только делодная) ветка пропускает делод-недели; diary-feedback масштабирует legacy
+    `%1RM` без `weightMode`, а `null/undefined` в `adjustedWeight/adjustedSets/adjustedRir` больше не становятся 0
+    (`Number(null)`); маркер `📓` не дублирует и legacy `Diary` (`manual-autoreg.engine.ts`);
+  - DUP/специализация: неизвестный или prototype-ключ пресета (`toString`) — no-op без TypeError;
+    `suggestDonorsForTargets` нормализует регистр/пробелы; сравнение мышц блока — trim/lowercase
+    (`manual-periodization-pro.engine.ts`);
+  - `SetEditor`: видимый режим веса синхронизирован с моделью после шаблона сета и 🧮 (ручное переключение режима
+    больше не остаётся на экране при kg-сетах); `PLEditor` показывает невалидный legacy `dayOfWeek` (9) по канону
+    дня, а не «—» (`ProgramEditorComponents.tsx`);
+  - авто-заполнение: ошибка воркера/диспетчера ловится и показывает тост вместо unhandled rejection
+    (`ProgramEditorView.tsx`);
+  - тесты: `manual-bugfix-wave11.test.ts` (+делод→накопление→делод, авторегуляция мимо делода, legacy-%1RM/null
+    в diary, DUP prototype-ключ/нормализация), `program-validation-gaps.test.ts` (stale-cycle validate),
+    `program-runtime.test.ts` (stale-cycle публикация), `program-editor-logic.test.ts` (stale-cycle resize/meta),
+    `manual-export-ics.test.ts` (канон дней LMS без schedule), `set-editor-weight-mode.test.tsx` (шаблон/🧮 после
+    ручного переключения), `editor-integrity.test.tsx` (битый dayOfWeek=9 в PLEditor).
+
+## 13. Двенадцатая волна: закрытие бэклога аудита (2026-12-18)
+
+- **CSV-апостроф обратим** (`manual-export-pro.engine.ts`, `manual-import.ts`): `escCsv` добавляет защитный `'` к
+  значениям, начинающимся с серии апострофов + формульный символ (`=+-@`), а `cleanCell` снимает ровно один
+  защитный апостроф по тому же правилу. Легитимная заметка вида `'+2.5 кг каждую неделю` переживает round-trip,
+  формулы (`=SUM(A1)+1`) по-прежнему защищены от Excel и восстанавливаются без потерь.
+- **Бэкап сохраняет `droppedPrograms`** (`manual-backup.ts`): `parseManualBackup` переносит счётчик битых записей,
+  отброшенных при экспорте, в результат повторного разбора (превью/статус восстановления больше не показывают 0).
+- **ARM-каркас — единый канон дней** (`ProgramManagerPanel.tsx`): `buildArmSkeleton` ставит тренировки на
+  Пн·Ср·Пт·Вт·Чт·Сб (`trainingDayForIndex`), как ББ/ПЛ, а не подряд; тест обновлён.
+- **FocusGroup-шаблоны на профильных сплитах** (`ProgramQuickTemplates.tsx`): после появления
+  `capWeekSessionsToDayLimit` (≤10 упр./день) `glutes4` снова собирается на `glute_focus_4`, `back4`/`chest4` — на
+  `upper_lower_4`; валидация шаблонов чистая.
+- **Тесты:** `manual-bugfix-wave11-ui.test.tsx` (+1 round-trip апострофа/формулы), `manual-backup.test.ts`
+  (+проверка `droppedPrograms`), `manual-quick-templates-wizard.test.tsx` (канон дней ARM),
+  `manual-bb-content-parity.test.ts` (+профильные сплиты focusGroup-шаблонов).
+
+## 14. Что осталось (бэклог)
+
+- **Закрыто волной 12:** обратимый CSV-апостроф, `droppedPrograms` в разборе бэкапа, канон дней ARM-каркаса,
+  profile-сплиты focusGroup-шаблонов (`glute_focus_4`/`upper_lower_4`) при рабочем капе 10 упр./день.
+- **Закрыто волной 11:** авто-заполнение/визард/PL-редактор/`BulkApplyCard`/`SetEditor`/миграция/квота/движки
+  (см. раздел 12) — флаги делода, уникальные id, недельный tradeoff специализации, `%1RM` до десятых, канон дней PL.
 - **Закрыто волной 10:** паритет печатной шапки PDF/HTML с ББ-параметрами и специализацией; сводка объёма в PDF и
   RU-подписи мышц в HTML/PDF; `phaseOverride`/`character`/техника блока в печати сессий; diff ревизий видит
   правки заметок, техники, разминки/заминки, флагов и дня недели.
@@ -466,9 +602,6 @@
   PDF-печать (ПЛ-часть hybrid формы 2, детали сессии, заметка/техника блока), колонка CSV/XLSX `taperApplied`,
   DUP для hybrid-ББ-части. Новые колонки опциональны — схема файла вариативна по составу (импорт читает по
   заголовку).
-- **FocusGroup-шаблоны** (`glutes4`/`back4`/`chest4`/`glutes3`) используют `push_pull_legs_4`/`female_glute_3`:
-  на более профильных 4-дневных сплитах движок с `focusGroup` даёт 11 упражнений в дне (кап 10) — при желании
-  вернуть профильные сплиты после смягчения капа в BB-движке.
 - **Гибрид:** ПР-группа цикла в hybrid-объёме маппится в `quads` (как у embedded), тогда как чистый PL LMS
   считает `legs` (композит) — осознанно для совместимости ключей; ОФП/СФП цикла не оцениваются.
 - **`QualityChecklistCard.tsx`** содержит и чужие правки параллельной сессии (они вошли в коммит волны 2), и нашу
@@ -478,10 +611,66 @@
   specializationMode, PED-профиль, BB-циклы), добавлены DUP-оверлей (bb + hybrid ББ-часть) и недельная динамика.
   Вне ручного планировщика остаются специфичные PRO-инструменты ББ-авто, требующие своих экранов/данных
   (MEV-калибровка, prep-season, travel-адаптация, execution-corrections, калибровка весов).
+- **Числовые поля без строкового черновика:** числовые инпуты редактора/сетов контролируемые (parse→clamp→write),
+  поэтому очистка поля backspace до пустого значения сразу возвращает число (пустое значение принимается только
+  при потере фокуса/не считается 0); для полноценного ввода с пустым промежуточным состоянием нужен локальный
+  строковый draft на каждый инпут — отложено осознанно (объём правок в `SetEditor`/`ProgramEditorComponents`).
+  Сюда же: RIR-инпут (`s.rir ?? ''`) нельзя очистить до «не задано» — пустой ввод игнорируется.
+- **Специализация (`applySpecializationToProgram`):** блоки с `muscle:'shoulders'` и упражнением «задняя дельта»
+  не отождествляются с `delt_rear` (сравнение по сырому `b.muscle`, тогда как объёмный движок умеет относить их к
+  `delt_rear`); донор/цель `delt_rear` такие блоки не находит.
+- **Авторегуляция (`applyAutoregToManualProgram`):** повторное применение одного и того же не-делодного
+  `AutoRegOutput` не идемпотентно (веса/подходы/RIR сдвигаются повторно) — функция рассчитана на одноразовое
+  применение недельного вывода; делод-ветка идемпотентна и делод-недели (в любой ветке) пропускаются.
 - **PDF-печать PL LMS:** фазы берутся из `sourcePhases`/`phases`/`deloadWeeks`/`period` — как в HTML-экспорте;
   общая сводка объёма (effective, пик/нед) есть в PDF с волны 10, без разбивки по фазам цикла.
 
-## 13. Как проверять
+## 15. Правки 2026-12-19: липкая шапка планировщика и выбор упражнений по группам
+
+- **Шапка окна «Планирование»** (`TrainingScreen.tsx`): `.tp-head` («← На главную / Планирование / Шаг 2/3»)
+  был `position: static` внутри прокручиваемого `.training-planning` и уезжал вместе с контентом (замер:
+  `top 0 → -300` при `scrollTop 300`). Теперь `position: sticky; top: 0` — шапка остаётся на месте (замер:
+  `top 0 → 0`), липкость `.manual-sticky-top` и `.editor-compactbar` в хабе/редакторе ручного планировщика
+  сохранена (`top 86/286` не меняются при прокрутке).
+- **«Быстрое добавление» в ББ-редакторе (`ProgramEditorComponents.tsx`, новый `manual-quick-groups.ts`):**
+  карточки групп мышц (`GROUP_RU`, 18 ключей) передавали ключ в `suggestExercisesForGroup` →
+  `getExercisesByGroup(key)`. Для гранулярных групп (`biceps`, `quads`, `hamstrings`, `glutes`, `calves`,
+  `delt_front/mid/rear`, `abs`, `traps`, `forearms`, `full`) в каталоге нет такой группы → **0 упражнений**
+  («Не нашлось»), а для broad-групп список резался до **6**. Теперь ключ разворачивается в реальный пул
+  каталога (`QUICK_GROUP_BUCKETS`: группы + regex по `targetMuscle`/названию, fallback на группу/каталог),
+  сортировка под профиль (избранное → слабые → база → доступный инвентарь; `excludedExercises`/`avoidAxialLoad`
+  учитываются), в шапке счётчик `· N упр.`, сетка скроллится (maxHeight 340), поиск фильтрует по всей группе.
+  В браузере: «Бицепс» → 32 упр., «Грудь» → 79 упр. (было 6/пусто).
+- **Фильтры «Лаборатории упражнений» в модалке выбора упражнения** (`SRCBBScreen_parts/TrainingPopups.tsx`):
+  `PopupSelect/PopupNumber` портал-оверлей имел `zIndex: 250`, а модалка `ExerciseLabPicker` — `10000`:
+  поповер «Группа/Регион/Упражнение» открывался **под** модалкой и был недоступен (клик перехватывал список
+  каталога). Оверлей поднят до `12000` (> модалок/ConfirmDialog 10000). Замер: `POPINFO` inOverlay=true.
+- **Каталог упражнений** (`ExerciseLabCatalog.tsx`): при выбранной группе список показывается целиком (79 у
+  «Груди», 183 у «Ног» — раньше всегда 40 + «Показать ещё» внизу длинного скролла); в опциях селекта группы
+  счётчики (`Грудь (79)`, `Все группы (весь каталог)`); кнопка «Показать ещё» только когда реально есть скрытые
+  (сравнение с `visibleList.length`, а не с `visible`).
+- **Регионы «Подбора»** (`ExerciseLabShared.tsx`, `ExerciseCalcTab.tsx`): `MUSCLE_KEY_TO_REGION` обновлён под
+  фактические ключи `target-muscle-db` (`pec_inner`, `lat_upper/lat_lower`, `rhomboid`, `trap_upper`, `erector`,
+  `delt_anterior/medial/posterior`, `triceps_long/lateral/medial`, `abs_upper/lower`, `obliques`, `calves`…);
+  убраны общие fallback'и `_lower/_upper/_mid`, которые возвращали несуществующие id регионов и давали 0
+  упражнений при фильтре «Регион» (например «Внутренний край» груди, дельты, широчайшие).
+- **Тесты:** новые `manual-quick-add-groups.test.tsx` (все 19 ключей GROUP_RU → непустой пул; «Грудь» ≥ 70;
+  бицепс/квадрицепсы/дельты/предплечья не пусты; сортировка/исключения профиля; регионы по ключам БД; UI BBEditor:
+  «Бицепс» > 3 кнопок, «Грудь» — порция 48 + «Показать ещё» до полной группы, поиск; вторая ветка: minHeight 44,
+  добавление блока с гранулярной мышцей), `exercise-lab-catalog-groups.test.tsx` (выбор «Грудь» в каталоге = все
+  упражнения группы, «Показать ещё» скрыта; z-index поповера > 10000 в модалке пикера), `manual-sticky-modal.test.tsx`
+  (+source-проверка `position: 'sticky'` у `.tp-head`).
+- **По ревью (follow-up):** порционная выдача «Быстрого добавления» по 48 с кнопкой «Показать ещё» (у «Общего» —
+  весь каталог; базовый пул считается один раз на группу, поиск фильтрует без пересортировки), minHeight 44 у
+  кнопок второй ветки, регион-осведомлённый `getExerciseRegion` с keyword-fallback в рамках группы (закрыты
+  чужой `upper_back` у плеч, `biceps` у спины, пустые «Предплечье» и core-«Поясница»; карта muscleKey теперь
+  одна — `ExerciseLabShared`, `ExerciseCalcTab` импортирует её), `visibleList`/`labMap` мемоизированы и
+  кэшируют `bio` (меньше пересчётов на 183+ карточках), каталог поддерживает `equipment: string[]` после
+  дедупликации, стартовый диагностический баннер `main.tsx` поднят до z-index 13000 (выше поповеров 12000),
+  уточнены regex гранулярных групп (дельтовидные головки, `triceps` в «Руках», `calves` в «Ногах», «Предплечья»
+  без ложного «хват»).
+
+## 16. Как проверять
 
 ```
 node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run <файлы> \
@@ -491,6 +680,33 @@ npm run type-check   # полный tsc; при нехватке памяти �
 ```
 
 **Результаты проверок (2026-12-17):**
+- правки 2026-12-19 (липкая шапка «Планирование», «Быстрое добавление» по группам, поповеры фильтров в модалке
+  пикера, каталог целиком по группе, регионы target-muscle-db): Playwright (dev, 412×915): `.training-planning
+  .tp-head` `pos=sticky`, `top 0→0` при `scrollTop 0→300` (было `0→-300`); хаб/редактор `.manual-sticky-top`
+  `top 86→86`, `.editor-compactbar` `286→286`; «Бицепс» → 32 упр., «Грудь» → 79 упр.; в модалке пикера
+  поповер `zIndex 12000` (> модалки 10000, `inOverlay=true`), выбор «Грудь» → 79 карточек, `79 упр.`, без
+  «Показать ещё»; `pageerror` — 0; vitest 9 целевых файлов + 214 файлов UI-планировщика/SRCBB popup (повтор
+  после follow-up ревью) — `Test Files 214 passed`, `TEST_EXIT=0`; scoped `tsc --noEmit` по изменённым
+  прод-файлам — финальный прогон **exit 0, 0 ошибок** (в промежуточном прогоне были 2 чужих WIP-ошибки:
+  `src/engines/arm/arm-waf.engine.ts(385,68)` и `src/ui/screens/TrainingScreen_parts/WLDiagnosticsHub.tsx(633,29)`,
+  к финалу их закрыла параллельная сессия); `verify:apk-design` — OK; `prettier --check` — чисто; `git diff --check`
+  — exit 0. Внимание: `src/core/exercise-catalog.ts` в это же время активно меняет параллельная сессия (каталог
+  вырос 576 → 661 упражнений) — наши тесты считают размеры динамически; после follow-up: «Грудь» в быстром
+  добавлении — порция 48 из 79 с «Показать ещё» (проверено юнит-тестом).
+- правки по ревью волны 11 (второй-третий проход, 2026-12-18): точечный набор 21 файл (движки/рантайм/UI
+  планировщика + новые тесты) — `21 passed`, `TEST_EXIT=0`; широкий прогон **329 файлов** (движки
+  manual-constructor/user-program/lms, все не-arm/bb тесты планировщика, bb quality/critical, SRCBB
+  session-player/cooldown/pl-phase4) — **328 passed / 1 failed**, тесты **4352 passed / 1 failed**; единственное
+  падение — предсуществующее вне зоны: `src/engines/lms/__tests__/pl-effective-plan.test.ts` › `plVolumeLandmarks
+  пересчитывается после оверлея` (строка 154, `expected false to be true`), воспроизводится одиночным прогоном,
+  его модули (`lms-builder.engine.ts`, `lms-effective-plan.ts`, `lms-metrics.engine.ts`) не изменены в рабочем
+  дереве; scoped `tsc --noEmit` по всем изменённым прод-файлам (`.tmp-tsconfig-scope.json`, удалён) — 1 ошибка,
+  только в чужом WIP `src/engines/arm/arm-waf.engine.ts(385,68): error TS2339: Property 'trim' does not exist on
+  type 'never'` (файл изменён параллельной сессией), в наших файлах 0; полный `tsc --noEmit` после правок ревью
+  не завершился из-за нехватки памяти/рестартов сервера (последний успешный полный — после волны 11, exit 0);
+  `prettier --check` по всем нашим изменённым файлам и докам — `All matched files use Prettier code style!`;
+  `npm run verify:apk-design` — `[check-apk-markers] OK: all APK design markers in place.`; `git diff --check` —
+  exit 0 (только чужое CRLF-предупреждение по `NutritionReference.tsx`);
 - первая волна: целевой vitest 110 файлов / 1265 тестов — зелёный; замеры липкой шапки web 412×915 и APK (CDP):
   `.manual-sticky-top` `top` не меняется при прокрутке (86→86 web, 134→134 APK), `.editor-compactbar` под шапкой;
 - вторая волна: целевой vitest 128 файлов / 1429 тестов — `EXIT=0` (`Test Files 128 passed`, `Tests 1429 passed`);
@@ -502,6 +718,14 @@ npm run type-check   # полный tsc; при нехватке памяти �
 - web Playwright (412×915, dev server, 2026-12-17): главная → Тренинг → Планировщик → Ручной открывается за 0.8 с;
   `.manual-sticky-top` `top 86→86` при `scrollTop 0→248`; «новый ПЛ» → редактор: `.editor-compactbar` `top 304`
   под шапкой, `scrollHeight 1443 > 841`; `pageerror` — 0;
+- двенадцатая волна (закрытие бэклога: обратимый CSV-апостроф, `droppedPrograms` бэкапа, канон дней ARM-каркаса,
+  profile-сплиты focusGroup-шаблонов): целевой vitest **150 файлов / 1674 теста — `EXIT=0`**; полный
+  `npm run type-check` (`tsc --noEmit`) — exit 0, 0 ошибок; `prettier --check` — чисто; `verify:apk-design` — OK;
+  `git diff --check` — чисто;
+- одиннадцатая волна (аудит багов: авто-заполнение/визард/PL-редактор/BulkApplyCard/SetEditor/миграция/квота/движки/
+  диффа/ICS/экспорт): целевой vitest **150 файлов / 1673 теста — `EXIT=0`**; **полный `npm run type-check`**
+  (`tsc --noEmit`) — exit 0, 0 ошибок; `prettier --check` — чисто; `verify:apk-design` — OK;
+  `git diff --check` — чисто;
 - десятая волна (паритет печати PDF/HTML: ББ-параметры/специализация, сводка объёма в PDF и RU-подписи, бейджи
   сессии/техника блока; diff ревизий видит заметки/технику/флаги/день недели): целевой vitest **147 файлов /
   1645 тестов — `EXIT=0`**; scoped `tsc --noEmit` по изменённым файлам и их импортам (включая тесты) — exit 0,

@@ -155,6 +155,19 @@ describe('ManualExport ICS', () => {
     expect(ics).toContain(`Нед ${cycle!.meta.weeks} ·`);
   });
 
+  it('LMS-цикл без своего schedule ставит дни по канону (Пн·Ср·Пт), а не подряд', () => {
+    const program = createBlank('pl');
+    program.meta.id = 'pl-cycle-canon';
+    program.pl!.sourceCycleId = 'cycle-01';
+    program.pl!.schedule = [];
+    program.pl!.customWeeks = [];
+
+    const starts = startsOf(buildProgramIcs(program, '2026-01-05'));
+    expect(starts.length).toBeGreaterThanOrEqual(3);
+    // 2026-01-05 — понедельник; первые 3 дня недели цикла по канону: Пн 5, Ср 7, Пт 9.
+    expect(starts.slice(0, 3).map((d) => d.getDate())).toEqual([5, 7, 9]);
+  });
+
   it('выгружает программу единоборств (ветка combat, без BB-оверлея)', () => {
     const program = createBlank('bb');
     program.meta.id = 'combat-program';
@@ -251,6 +264,74 @@ describe('ManualExport ICS', () => {
 
     expect(unfoldIcs(ics)).toContain('Тяга штанги в наклоне');
     expect(uidsOf(ics).every((uid) => uid.includes('-bb-w'))).toBe(true);
+  });
+
+  it('custom-ПЛ: RIR не выдумывается — без RIR в ICS нет «RIR», с RIR — есть', () => {
+    const program = createBlank('pl');
+    program.meta.id = 'pl-custom-rir';
+    program.pl!.sourceCycleId = null;
+    program.pl!.customWeeks = [
+      {
+        week: 1,
+        phase: 'accumulation',
+        deload: false,
+        days: [
+          {
+            name: 'День A',
+            exercises: [{ name: 'Присед', lift: 'squat', sets: [{ pct: 0.75, reps: 5, sets: 1 }] }],
+          },
+        ],
+      },
+    ];
+    program.pl!.schedule = [{ sessionIdx: 0, dayOfWeek: 0 }];
+
+    const noRir = unfoldIcs(buildProgramIcs(program, '2026-01-05'));
+    expect(noRir).toContain('Присед');
+    expect(noRir).not.toContain('RIR');
+
+    program.pl!.customWeeks[0].days[0].exercises[0].sets[0].rir = 2;
+    const withRir = unfoldIcs(buildProgramIcs(program, '2026-01-05'));
+    expect(withRir).toContain('RIR2');
+  });
+
+  it('custom-ПЛ: fallback дня во 2-й неделе берётся по сквозному sessionIdx плоского schedule', () => {
+    const program = createBlank('pl');
+    program.meta.id = 'pl-custom-flat-schedule';
+    program.pl!.sourceCycleId = null;
+    const mkDay = (name: string) => ({
+      name,
+      exercises: [{ name: 'Присед', lift: 'squat' as const, sets: [{ pct: 0.75, reps: 5, sets: 1, rir: 2 }] }],
+    });
+    program.pl!.customWeeks = [
+      { week: 1, phase: 'accumulation', deload: false, days: [mkDay('A'), mkDay('B'), mkDay('C')] },
+      { week: 2, phase: 'accumulation', deload: false, days: [mkDay('D'), mkDay('E'), mkDay('F')] },
+    ];
+    program.pl!.schedule = [
+      { sessionIdx: 0, dayOfWeek: 0 },
+      { sessionIdx: 1, dayOfWeek: 2 },
+      { sessionIdx: 2, dayOfWeek: 4 },
+      { sessionIdx: 3, dayOfWeek: 1 },
+      { sessionIdx: 4, dayOfWeek: 3 },
+      { sessionIdx: 5, dayOfWeek: 5 },
+    ];
+    const starts = startsOf(buildProgramIcs(program, '2026-01-05'));
+    // Нед 1: Пн/Ср/Пт (5,7,9), нед 2: Вт/Чт/Сб (13,15,17) — второй неделе не достаются дни первой.
+    expect(starts.map((d) => d.getDate())).toEqual([5, 7, 9, 13, 15, 17]);
+  });
+
+  it('BB: сессии без dayOfWeek ставятся по канону тренировочных дней (Пн/Ср/Пт), а не подряд', () => {
+    const program = createBlank('bb');
+    program.meta.id = 'bb-no-dow-canon';
+    program.bb!.weeks = [program.bb!.weeks[0]];
+    program.bb!.weeks[0].sessions = [0, 1, 2].map((i) => ({
+      id: 's' + i,
+      name: 'День ' + (i + 1),
+      focus: '',
+      blocks: [],
+    }));
+    const starts = startsOf(buildProgramIcs(program, '2026-01-05'));
+    // 2026-01-05 — понедельник; сиды канона 0,2,4 → 5,7,9.
+    expect(starts.map((d) => d.getDate())).toEqual([5, 7, 9]);
   });
 
   it('custom-ПЛ: дни без своего dayOfWeek ставятся по расписанию schedule (Пн/Ср/Пт), а не подряд', () => {

@@ -58,6 +58,49 @@ function isProtocolBlock(block: UserBlock): boolean {
   });
 }
 
+/** Снять все метки `[DUP: ...]` из строки. */
+function stripDupLabels(raw: string): string {
+  return String(raw || '')
+    .replace(/\[DUP:[^\]]*\]\s*/g, '')
+    .trim();
+}
+
+/**
+ * Записать/снять DUP-метку в заметке блока. Редактор ручного планировщика
+ * хранит комментарий в `note`, старые BB-планы — в `comment`; поэтому метку
+ * пишем в тот текст, который реально заполнен и виден пользователю, а для
+ * пустого блока — в оба поля (совместимость со старыми потребителями).
+ */
+function applyDupLabelToBlock(block: UserBlock, label: string | null): void {
+  const b = block as unknown as { note?: string; comment?: string };
+  const note = typeof b.note === 'string' ? b.note : '';
+  const comment = typeof b.comment === 'string' ? b.comment : '';
+  if (label) {
+    if (note.trim()) {
+      b.note = `${label} ${stripDupLabels(note)}`.trim();
+      // Если в comment тоже была DUP-метка (например, блок из старого BB-плана
+      // или пустой блок, которому метку писали в оба поля) — обновляем её, а не
+      // удаляем: иначе повторное применение перестаёт быть идемпотентным.
+      if (comment.includes('[DUP:')) {
+        b.comment = `${label} ${stripDupLabels(comment)}`.trim();
+      }
+    } else if (comment.trim()) {
+      b.comment = `${label} ${stripDupLabels(comment)}`.trim();
+    } else {
+      b.note = label;
+      b.comment = label;
+    }
+    return;
+  }
+  for (const key of ['note', 'comment'] as const) {
+    const raw = b[key];
+    if (typeof raw !== 'string' || !/\[DUP:/.test(raw)) continue;
+    const cleaned = stripDupLabels(raw);
+    if (cleaned) b[key] = cleaned;
+    else delete b[key];
+  }
+}
+
 /** Первое целое из reps (число или строка/диапазон). Пустые/0/без цифр → null. */
 function parseSetReps(reps: UserSet['reps']): number | null {
   if (typeof reps === 'number') {
@@ -234,23 +277,14 @@ export function applyDupToManualProgram(
         (block as unknown as { rir?: number }).rir = targetRir;
         if (convertedReps) {
           block.repsRange = [repMin, repMax];
-          // DUP-метка в комментарии (идемпотентно, заменяя прежнюю). Если репы не
+          // DUP-метка в заметке (идемпотентно, заменяя прежнюю). Если репы не
           // преобразованы — диапазон не обещаем и метку с диапазоном не ставим.
-          const dupLabel = `[DUP: ${dupDay.label}]`;
-          const cleaned = String(block.comment || '')
-            .replace(/\[DUP:[^\]]*\]\s*/g, '')
-            .trim();
-          block.comment = `${dupLabel} ${cleaned}`.trim();
+          applyDupLabelToBlock(block, `[DUP: ${dupDay.label}]`);
         } else {
           // Непарсимые повторы: убираем устаревшие диапазон/метку прежнего DUP, чтобы
           // метаданные блока не противоречили сетам.
-          const rawComment = String(block.comment || '');
-          const cleaned = rawComment.replace(/\[DUP:[^\]]*\]\s*/g, '').trim();
-          if (cleaned !== rawComment) {
-            if (cleaned) block.comment = cleaned;
-            else delete block.comment;
-          }
           if (block.repsRange !== undefined) delete block.repsRange;
+          applyDupLabelToBlock(block, null);
         }
 
         if (JSON.stringify(block) !== blockBefore) changedBlocks++;

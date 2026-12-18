@@ -12,7 +12,11 @@ import { getCycleById } from '../../data/lms-cycles/lms-cycle-index';
 export interface PLScheduledDay {
   label: string;
   dowLabel: string;
-  exercises: Array<{ name: string; muscleGroup: string; sets: Array<{ sets: number; reps: number; pct: number; weight: number; rir: number }> }>;
+  exercises: Array<{
+    name: string;
+    muscleGroup: string;
+    sets: Array<{ sets: number; reps: number; pct: number; weight: number; rir: number }>;
+  }>;
 }
 
 /** Поднимает week1 + weeks[1..N] (если есть), иначе повторяет week1 N раз.
@@ -45,7 +49,11 @@ export function expandCycleWeeks(cycle: SRCycleTemplate): SRDaySpec[][] {
 export function detectLift(name: string, group: string): 'squat' | 'bench' | 'dead' | null {
   const haystack = (name || '') + ' ' + (group || '');
   // Bench: "жим" but NOT overhead/leg-press/arnold/push-press variants.
-  if (/жим/i.test(haystack) && !/стоя|сидя|армейск|над голов|ногами|гантел|швунг|push.?press|армолд|арнолд/i.test(haystack)) return 'bench';
+  if (
+    /жим/i.test(haystack) &&
+    !/стоя|сидя|армейск|над голов|ногами|гантел|швунг|push.?press|армолд|арнолд/i.test(haystack)
+  )
+    return 'bench';
   // Deadlift: explicit deadlift keywords (становая/румынская/сумо/с плинтов/на прямых ногах).
   // Аудит P1-7: «из ямы» само по себе НЕ специфично («Приседания из ямы» уезжали в тягу
   // с весом от ПМ становой) — требуем тяговый контекст рядом.
@@ -55,9 +63,25 @@ export function detectLift(name: string, group: string): 'squat' | 'bench' | 'de
   // это варианты ТЯГИ К СЕБЕ (горизонтальные/вертикальные тяги, тяга к
   // подбородку, Т-гриф, узким хватом): раньше они получали ПМ становой
   // (аудит 2026-11, P1-12).
-  if (/тяг/i.test(haystack) && !/верхнего|нижнего|горизонтального|блока|в наклон|к поясу|гантел|штанг|к груди|подбородк|узким|т-?гриф|к лицу|сидя|одной рукой|рывков|протяжк|шраги/i.test(haystack)) return 'dead';
+  if (
+    /тяг/i.test(haystack) &&
+    !/верхнего|нижнего|горизонтального|блока|в наклон|к поясу|гантел|штанг|к груди|подбородк|узким|т-?гриф|к лицу|сидя|одной рукой|рывков|протяжк|шраги/i.test(
+      haystack,
+    )
+  )
+    return 'dead';
   if (/прис|скв/i.test(haystack)) return 'squat';
   return null;
+}
+
+/** Канон тренировочных дней по умолчанию: Пн·Ср·Пт·Вт·Чт·Сб·Вс (как в ручном планировщике).
+ *  Сессия без своего dayOfWeek в расписании LMS-цикла не должна вставать подряд Пн/Вт/Ср. */
+export const LMS_DEFAULT_DAY_ORDER = [0, 2, 4, 1, 3, 5, 6] as const;
+
+export function lmsDefaultDayOfWeek(index: number): number {
+  const n = LMS_DEFAULT_DAY_ORDER.length;
+  const i = Math.trunc(Number.isFinite(index) ? index : 0);
+  return LMS_DEFAULT_DAY_ORDER[((i % n) + n) % n];
 }
 
 /** Раскладывает LMS-цикл в расписание дней с расчётом весов из workMax. */
@@ -74,7 +98,8 @@ export function lmsCycleToSchedule(
   // Берём week1 как основной шаблон (anchor)
   const week1Days = weeks[Math.max(0, Math.min(weeks.length - 1, Math.round(weekNumber) - 1))] ?? [];
   return week1Days.map((day, idx) => {
-    const dow = dayOfWeekBySession[idx] ?? idx;
+    const rawDow = dayOfWeekBySession[idx];
+    const dow = Number.isInteger(rawDow) && rawDow >= 0 && rawDow <= 6 ? rawDow : lmsDefaultDayOfWeek(idx);
     const dowLabels = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
     return {
       label: `День ${idx + 1}`,

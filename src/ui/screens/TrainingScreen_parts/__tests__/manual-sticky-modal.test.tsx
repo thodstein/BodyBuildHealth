@@ -44,6 +44,15 @@ describe('закреплённая шапка ручного планировщ�
     expect(compact![1]).toMatch(/position:\s*sticky/);
   });
 
+  it('планировщик: шапка окна выбора конструктора (.training-planning .tp-head) липкая', () => {
+    const src = readFileSync('src/ui/screens/TrainingScreen.tsx', 'utf8');
+    const idx = src.indexOf('className="tp-head"');
+    expect(idx, 'нет .tp-head в TrainingScreen.tsx').toBeGreaterThan(0);
+    const block = src.slice(idx, idx + 600);
+    expect(block).toMatch(/position:\s*'sticky'/);
+    expect(block).toMatch(/top:\s*0/);
+  });
+
   it('пустой хаб: шапка .manual-head внутри .manual-sticky-top', () => {
     const { container } = render(<ProgramManagerPanelWithProvider />);
     const sticky = container.querySelector('.manual-sticky-top');

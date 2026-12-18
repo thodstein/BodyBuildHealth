@@ -17,6 +17,18 @@ vi.mock('../auto-fill-draft', async (importOriginal) => {
     ...actual,
     autoFillDraftDispatchAsync: vi.fn(async (ctx: any) => {
       await new Promise((resolve) => setTimeout(resolve, 40));
+      if (ctx.program?.meta?.direction === 'pl') {
+        // PL-авто-сборка пишет выбранный цикл и синхронизирует meta (weeks/daysPerWeek).
+        ctx.update({
+          meta: { ...ctx.program.meta, daysPerWeek: 4, weeks: 12 },
+          pl: {
+            ...ctx.program.pl,
+            sourceCycleId: 'mock-pl-cycle',
+            schedule: Array.from({ length: 4 }, (_, i) => ({ sessionIdx: i, dayOfWeek: i })),
+          },
+        });
+        return;
+      }
       ctx.update({
         bb: {
           ...ctx.program.bb,
@@ -134,5 +146,47 @@ describe('5. Авто-заполнение: актуальное состоян�
     await waitFor(() => expect(onAutoFillDone).toHaveBeenCalledTimes(1), { timeout: 5000 });
     expect(current.meta.title).toBe('Правка во время сборки');
     expect(current.bb?.weeks[0]?.sessions[0]?.name).toBe('MOCK ДЕНЬ');
+  });
+
+  it('PL: мета-патч авто-сборки (weeks/daysPerWeek цикла) применяется, а не теряется', async () => {
+    const program = createBlank('pl');
+    program.meta.id = 'bug5-autofill-pl-meta';
+    program.meta.weeks = 10;
+    program.meta.daysPerWeek = 3;
+    program.pl!.sourceCycleId = null;
+    program.pl!.customWeeks = [];
+    program.pl!.schedule = [];
+    sessionStorage.setItem(MANUAL_STORAGE_KEYS.EDITOR_STEP, JSON.stringify({ id: program.meta.id, step: 'params' }));
+    let current = program;
+    const onAutoFillDone = vi.fn();
+    function Harness() {
+      const [p, setP] = useState(program);
+      return (
+        <ConfirmDialogProvider>
+          <ProgramEditor
+            program={p}
+            onChange={(next) => {
+              current = next;
+              setP(next);
+            }}
+            onReplace={(next) => {
+              current = next;
+              setP(next);
+            }}
+            onSave={() => true}
+            onBack={() => undefined}
+            mode="standard"
+            onMode={() => undefined}
+            autoFillOnMount
+            onAutoFillDone={onAutoFillDone}
+          />
+        </ConfirmDialogProvider>
+      );
+    }
+    render(<Harness />);
+    await waitFor(() => expect(onAutoFillDone).toHaveBeenCalledTimes(1), { timeout: 5000 });
+    expect(current.pl?.sourceCycleId).toBe('mock-pl-cycle');
+    expect(current.meta.weeks).toBe(12);
+    expect(current.meta.daysPerWeek).toBe(4);
   });
 });

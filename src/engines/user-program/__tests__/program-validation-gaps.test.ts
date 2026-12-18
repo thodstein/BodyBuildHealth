@@ -114,3 +114,20 @@ describe('validateProgram: нумерация недель и лимит сес�
     }
   });
 });
+
+describe('validateProgram: протухший sourceCycleId у ПЛ', () => {
+  it('stale-цикл + customWeeks → проверяется содержимое customWeeks (BLOCK_ZERO_REPS), а не NO_CYCLE', () => {
+    const program = plProgram([{ name: 'Присед', lift: 'squat', sets: [{ pct: 0.75, reps: 0, sets: 3, rir: 2 }] }]);
+    program.pl!.sourceCycleId = 'no-such-cycle';
+    const list = codes(program);
+    expect(list).not.toContain('NO_CYCLE');
+    expect(list).toContain('BLOCK_ZERO_REPS');
+  });
+
+  it('stale-цикл без customWeeks → NO_CYCLE', () => {
+    const program = createBlank('pl');
+    program.pl!.sourceCycleId = 'no-such-cycle';
+    program.pl!.customWeeks = [];
+    expect(codes(program)).toContain('NO_CYCLE');
+  });
+});

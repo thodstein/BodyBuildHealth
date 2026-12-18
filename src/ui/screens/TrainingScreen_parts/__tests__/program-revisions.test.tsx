@@ -308,6 +308,18 @@ describe('ProgramRevisionsDiff — diff с последней сохранённ
     expect(changes2.some((c) => c.kind === 'weeks')).toBe(true);
   });
 
+  it('изменение %1RM при том же числе подходов → деталь pct (BB)', () => {
+    const saved = makeBB('rev-pct-bb', [makeBlock('b1', 'Жим лёжа', 2)]);
+    saved.bb!.weeks[0].sessions[0].blocks[0].sets[0].pctOf1RM = 0.75;
+    const live = clone(saved);
+    live.bb!.weeks[0].sessions[0].blocks[0].sets[0].pctOf1RM = 0.8;
+
+    const changes = diffPrograms(saved, live);
+    const bench = changes.find((c) => c.kind === 'exercise' && c.label === 'Жим лёжа');
+    const details = bench && 'details' in bench ? (bench.details ?? []) : [];
+    expect(details.find((d) => d.field === 'pct')?.text).toBe('%1RM: 75 → 80%');
+  });
+
   it('сохранённая совпадает с текущей → «Изменений нет»', () => {
     const program = makeBB('rev-same', [makeBlock('b1', 'Жим лёжа', 3)]);
     saveUserProgram(program, 'seed');
@@ -413,6 +425,50 @@ describe('diffPrograms — PL custom и Hybrid', () => {
     expect(note).toMatchObject({ kind: 'field', from: 'старая', to: 'новая' });
     const day = changes.find((c) => c.key === 'content:pl-day:1:0:name');
     expect(day).toMatchObject({ kind: 'field', to: 'День Б' });
+  });
+
+  it('PL custom: смена %1RM при том же числе подходов видна в diff и неделях', () => {
+    const a = createBlank('pl');
+    a.meta.id = 'pl-pct-diff';
+    a.pl!.customWeeks![0].days[0].exercises = [
+      { name: 'Присед', lift: 'squat', sets: [{ pct: 0.75, reps: 5, sets: 3, rir: 2 }] },
+    ];
+    const b = clone(a);
+    b.pl!.customWeeks![0].days[0].exercises[0].sets[0].pct = 0.8;
+
+    const changes = diffPrograms(a, b);
+    const squat = changes.find((c) => c.kind === 'exercise' && c.label === 'Присед');
+    expect(squat).toBeTruthy();
+    const details = squat && 'details' in squat ? (squat.details ?? []) : [];
+    expect(details.find((d) => d.field === 'pct')?.text).toBe('%1RM: 75 → 80%');
+    expect(squat && 'weeks' in squat ? squat.weeks : undefined).toEqual([1]);
+  });
+
+  it('PL с протухшим sourceCycleId и customWeeks-фолбэком считается custom (diff видит упражнения)', () => {
+    const a = createBlank('pl');
+    a.meta.id = 'pl-stale-diff';
+    a.pl!.sourceCycleId = 'no-such-cycle';
+    a.pl!.customWeeks = [
+      {
+        week: 1,
+        phase: 'accumulation',
+        deload: false,
+        days: [
+          {
+            name: 'День A',
+            dayOfWeek: 0,
+            exercises: [{ name: 'Присед', lift: 'squat', sets: [{ pct: 0.75, reps: 5, sets: 3, rir: 2 }] }],
+          },
+        ],
+      },
+    ];
+    const b = clone(a);
+    b.pl!.customWeeks![0].days[0].exercises[0].sets[0].pct = 0.8;
+    const changes = diffPrograms(a, b);
+    const squat = changes.find((c) => c.kind === 'exercise' && c.label === 'Присед');
+    expect(squat).toBeTruthy();
+    const details = squat && 'details' in squat ? (squat.details ?? []) : [];
+    expect(details.find((d) => d.field === 'pct')?.text).toBe('%1RM: 75 → 80%');
   });
 
   it('Hybrid: считает подходы из hybrid.bbWeeks и число недель', () => {

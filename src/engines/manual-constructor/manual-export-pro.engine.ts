@@ -8,7 +8,7 @@
 import type { Phase, PLWeek, UserProgram, UserWeek } from '../user-program/user-program.types';
 import { getReferencedCycle } from '../user-program/program-store';
 import { getCycleById } from '../../data/lms-cycles/lms-cycle-index';
-import { lmsCycleToSchedule, expandCycleWeeks } from '../lms/lms-to-pl';
+import { lmsCycleToSchedule, expandCycleWeeks, lmsDefaultDayOfWeek } from '../lms/lms-to-pl';
 import type { SRCycleTemplate } from '../../data/lms-cycles/lms-types';
 import { hybridPlDowBySession, hybridPlEmbeddedInBbWeeks } from './hybrid-export.shared';
 import { analyzeManualVolume } from './manual-volume.engine';
@@ -33,9 +33,13 @@ async function getQRCode() {
 
 function escCsv(v: unknown): string {
   const s = String(v ?? '');
-  // Защита от формул-инъекций Excel: префикс ' для = + - @
-  const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
-  if (/[",\n]/.test(safe)) return `"${safe.replace(/"/g, '""')}"`;
+  // Защита от формул-инъекций Excel + обратимость: префикс ' для = + - @, а также
+  // для значений, уже начинающихся с апострофов перед формульным символом (иначе
+  // легитимная заметка «'+2.5…» теряла апостроф при импорте).
+  const safe = /^'*[=+\-@]/.test(s) ? `'${s}` : s;
+  // Одиночный \r тоже обязан попасть в кавычки: иначе после нормализации
+  // CRLF/CR→LF на импорте запись рвётся на две строки.
+  if (/[",\n\r]/.test(safe)) return `"${safe.replace(/"/g, '""')}"`;
   return safe;
 }
 
@@ -172,27 +176,31 @@ function lmsCycleUserWeeks(
       week: weekNumber,
       phase,
       deload,
-      sessions: days.map((day, di) => ({
-        id: `lms-w${weekNumber}-d${di}`,
-        name: day.dowLabel ? `${day.label} (${day.dowLabel})` : day.label,
-        dayOfWeek: dow[di] ?? di,
-        focus: '',
-        blocks: day.exercises.map((e, ei) => ({
-          id: `lms-w${weekNumber}-d${di}-b${ei}`,
-          type: 'compound' as const,
-          exerciseName: e.name,
-          muscle: e.muscleGroup,
-          role: 'primary' as const,
-          sets: e.sets.flatMap((set) =>
-            Array.from({ length: Math.max(1, set.sets) }, () => ({
-              reps: set.reps,
-              rir: set.rir,
-              weight: set.weight > 0 ? set.weight : undefined,
-              pctOf1RM: set.pct > 0 ? set.pct : undefined,
-            })),
-          ),
-        })),
-      })),
+      sessions: days.map((day, di) => {
+        const rawDow = dow[di];
+        const validDow = Number.isInteger(rawDow) && rawDow >= 0 && rawDow <= 6;
+        return {
+          id: `lms-w${weekNumber}-d${di}`,
+          name: day.dowLabel ? `${day.label} (${day.dowLabel})` : day.label,
+          dayOfWeek: validDow ? rawDow : lmsDefaultDayOfWeek(di),
+          focus: '',
+          blocks: day.exercises.map((e, ei) => ({
+            id: `lms-w${weekNumber}-d${di}-b${ei}`,
+            type: 'compound' as const,
+            exerciseName: e.name,
+            muscle: e.muscleGroup,
+            role: 'primary' as const,
+            sets: e.sets.flatMap((set) =>
+              Array.from({ length: Math.max(1, set.sets) }, () => ({
+                reps: set.reps,
+                rir: set.rir,
+                weight: set.weight > 0 ? set.weight : undefined,
+                pctOf1RM: set.pct > 0 ? set.pct : undefined,
+              })),
+            ),
+          })),
+        };
+      }),
     });
   }
   return weeks;

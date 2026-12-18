@@ -18,7 +18,7 @@ import {
 import type { UserProgram, UserWeek, UserSession, UserBlock, UserSet, Phase } from '../user-program/user-program.types';
 import type { SRCycleTemplate } from '../../data/lms-cycles/lms-types';
 import { getCycleById } from '../../data/lms-cycles/lms-cycle-index';
-import { lmsCycleToSchedule } from '../lms/lms-to-pl';
+import { lmsCycleToSchedule, lmsDefaultDayOfWeek } from '../lms/lms-to-pl';
 import { hybridPlDowBySession, hybridPlEmbeddedInBbWeeks } from './hybrid-export.shared';
 
 /** Какие мышцы считаем per-head (не агрегатом). */
@@ -338,10 +338,12 @@ function lmsCycleToVolumeWeeks(
         });
       }
       if (blocks.length === 0) continue;
+      const rawDow = dow[di];
+      const validDow = Number.isInteger(rawDow) && rawDow >= 0 && rawDow <= 6;
       sessions.push({
         id: `lms-w${weekNumber}-d${di}`,
         name: day.dowLabel ? `${day.label} (${day.dowLabel})` : day.label,
-        dayOfWeek: dow[di] ?? di,
+        dayOfWeek: validDow ? rawDow : lmsDefaultDayOfWeek(di),
         focus: '',
         blocks,
       });

@@ -255,8 +255,10 @@ describe('collectManualBackup — состав бэкапа', () => {
     const kept = JSON.parse(backup!.keys[USER_PROGRAMS_KEY]);
     expect(kept).toHaveLength(1);
     expect(kept[0].meta.id).toBe(valid.meta.id);
-    // Файл с отфильтрованным подмножеством принимается обратно.
-    expect(parseManualBackup(JSON.stringify(backup)).error).toBeNull();
+    // Файл с отфильтрованным подмножеством принимается обратно; счётчик не теряется.
+    const reparsed = parseManualBackup(JSON.stringify(backup));
+    expect(reparsed.error).toBeNull();
+    expect(reparsed.backup?.droppedPrograms).toBe(2);
   });
 
   it('только битые программы: null — экспортировать нечего', () => {

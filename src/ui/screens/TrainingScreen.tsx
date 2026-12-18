@@ -1256,7 +1256,7 @@ export const TrainingScreen: React.FC<{
             <div
               className="tp-head"
               style={{
-                position: 'static',
+                position: 'sticky',
                 top: 0,
                 zIndex: 2,
                 flexShrink: 0,

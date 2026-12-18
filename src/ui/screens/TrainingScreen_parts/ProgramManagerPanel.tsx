@@ -161,7 +161,7 @@ import { detectLift } from '../../../engines/lms/lms-to-pl';
 import { ManualProgramWizard, type WizardStep, type WizardDirection } from './ManualProgramWizard';
 import { buildBBUserProgramFromProfileAsync, getStrengthLmsCycles, pickStrengthLmsCycle } from './auto-fill-draft';
 import { pickPlCycleForAutoFill } from './manual-library-sources';
-import { applyPlDeloadProtocol, sessionDayOfWeek } from './program-editor-logic';
+import { applyPlDeloadProtocol, buildPlSchedule, sessionDayOfWeek, trainingDayForIndex } from './program-editor-logic';
 import { periodLabelRu } from '../../../data/lms-cycles/period-labels';
 import { MANUAL_STORAGE_KEYS } from '../../../engines/manual-constructor/manual-storage';
 
@@ -990,7 +990,8 @@ export function buildArmSkeleton(days: number, weeks: number): UserWeek[] {
       id: newId('ses'),
       name: `Арм День ${si + 1}`,
       focus: tags[si % tags.length],
-      dayOfWeek: si % 7,
+      // Тот же канон тренировочных дней, что у ББ/ПЛ (Пн·Ср·Пт·Вт…), а не подряд.
+      dayOfWeek: trainingDayForIndex(si),
       blocks: [],
     })),
   }));
@@ -1053,7 +1054,10 @@ export async function buildQuickTemplateProgram(tpl: QuickTemplate, prof: Traini
     p.meta.weeks = foundCycle ? foundCycle.meta.weeks : tpl.weeks;
     if (p.pl && foundCycle) {
       p.pl.sourceCycleId = foundCycle.meta.id;
-      p.pl.schedule = Array.from({ length: cycleDays }, (_, i) => ({ sessionIdx: i, dayOfWeek: i }));
+      p.pl.schedule = Array.from({ length: cycleDays }, (_, i) => ({
+        sessionIdx: i,
+        dayOfWeek: trainingDayForIndex(i),
+      }));
       p.pl.workMax = { squat: prof.pmSquat, bench: prof.pmBench, dead: prof.pmDead };
       p.pl.notes =
         'Цикл: ' +
@@ -1659,7 +1663,7 @@ export const ProgramManagerPanel: React.FC = () => {
           deload: wi % 4 === 3,
           days: Array.from({ length: wizardDays }, (_, di) => ({
             name: dayNames[di % dayNames.length] + (wizardDays > 3 && di >= 3 ? ` ${di + 1}` : ''),
-            dayOfWeek: di % 7,
+            dayOfWeek: trainingDayForIndex(di),
             exercises: [
               {
                 name: '',
@@ -1686,7 +1690,7 @@ export const ProgramManagerPanel: React.FC = () => {
               }
             : week,
         );
-        p.pl.schedule = Array.from({ length: wizardDays }, (_, i) => ({ sessionIdx: i, dayOfWeek: i % 7 }));
+        p.pl.schedule = buildPlSchedule(p.pl.customWeeks);
       } else if (wizardDir === 'hybrid' && p.hybrid) {
         p.hybrid.bbWeeks = buildBBSkeleton(hybridDaySplit(wizardDays).bbDays, wizardWeeks, wizardSplitPattern);
         p.hybrid.weeksOverride = wizardWeeks;

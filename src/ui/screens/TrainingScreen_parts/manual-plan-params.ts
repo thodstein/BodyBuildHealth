@@ -7,6 +7,15 @@ import { INTENSITY_TECHNIQUES, type IntensityTechnique } from '../../../engines/
 
 const INTENSITY_TECHNIQUE_IDS = Object.keys(INTENSITY_TECHNIQUES) as IntensityTechnique[];
 
+/** Канон тренировочных дней по умолчанию: Пн·Ср·Пт·Вт·Чт·Сб·Вс. */
+export const TRAINING_DAY_ORDER = [0, 2, 4, 1, 3, 5, 6] as const;
+
+export function trainingDayForIndex(index: number): number {
+  return TRAINING_DAY_ORDER[
+    ((index % TRAINING_DAY_ORDER.length) + TRAINING_DAY_ORDER.length) % TRAINING_DAY_ORDER.length
+  ];
+}
+
 /**
  * Дни гибрида (powerbuilder): ПЛ-дни цикла + отдельные ББ-дни.
  * Одна формула для визарда (превью), авто-заполнения и быстрых шаблонов.
@@ -14,7 +23,8 @@ const INTENSITY_TECHNIQUE_IDS = Object.keys(INTENSITY_TECHNIQUES) as IntensityTe
 export function hybridDaySplit(days: number): { plDays: number; bbDays: number } {
   const d = Math.max(2, Math.min(6, Math.round(days) || 4));
   const plDays = Math.max(2, Math.min(4, d));
-  const bbDays = Math.max(1, d - 2);
+  // Сумма ПЛ- и ББ-дней не должна превышать 7 тренировок в неделю (d=6 давало 4+4=8).
+  const bbDays = Math.max(1, Math.min(d - 2, 7 - plDays));
   return { plDays, bbDays };
 }
 

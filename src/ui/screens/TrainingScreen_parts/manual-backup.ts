@@ -425,6 +425,12 @@ export function parseManualBackup(text: string): ManualBackupParseResult {
   if (programsCheck.error) return { backup: null, error: programsCheck.error };
   // Легаси-записи в файле нормализованы как при загрузке: превью и restore видят один состав.
   keys[USER_PROGRAMS_KEY] = programsCheck.value;
+  // Сохраняем счётчик битых записей, отброшенных при экспорте (collectManualBackup):
+  // превью/статус восстановления должны показывать реальное число, а не 0.
+  const reportedDroppedRaw = (obj as { droppedPrograms?: unknown }).droppedPrograms;
+  const reportedDropped = Number.isFinite(Number(reportedDroppedRaw))
+    ? Math.max(0, Math.trunc(Number(reportedDroppedRaw)))
+    : 0;
 
   return {
     backup: {
@@ -433,7 +439,7 @@ export function parseManualBackup(text: string): ManualBackupParseResult {
       version: MANUAL_BACKUP_VERSION,
       createdAt: typeof obj.createdAt === 'string' ? obj.createdAt : '',
       keys,
-      droppedPrograms: 0,
+      droppedPrograms: reportedDropped,
       ...(droppedCheckpoints > 0 ? { droppedCheckpoints } : {}),
     },
     error: null,

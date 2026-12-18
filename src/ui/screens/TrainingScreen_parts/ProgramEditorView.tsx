@@ -184,6 +184,7 @@ import {
 } from './program-editor-logic';
 import { DAY_TEMPLATES } from './ProgramEditorComponents';
 import { BulkApplyCard } from './BulkApplyCard';
+import { MAX_SESSIONS_PER_WEEK } from './program-block-ops';
 import { useEditorToast } from './EditorToast';
 import { TrainingModal } from './TrainingModal';
 import { useProgramUndo } from './hooks/useProgramUndo';
@@ -523,12 +524,26 @@ export function programHasContent(program: UserProgram): boolean {
     )
   )
     return true;
-  if (program.pl?.customWeeks?.some((w) => w.days.some((d) => d.exercises.some((e) => e.name && e.name.trim()))))
+  // PL-LMS: содержимое живёт в иммутабельном цикле, а не в customWeeks-стартере.
+  if (program.pl?.sourceCycleId && getReferencedCycle(program)) return true;
+  if (
+    program.pl?.customWeeks?.some((w) =>
+      (w.days ?? []).some((d) => (d.exercises ?? []).some((e) => e.name && e.name.trim())),
+    )
+  )
     return true;
   if (
     program.hybrid?.bbWeeks?.some((w) =>
       w.sessions?.some((s) => (s.blocks ?? []).some((b) => b.exerciseName && b.exerciseName.trim())),
     )
+  )
+    return true;
+  // Hybrid форма 2: сила в plRef-цикле при пустых bbWeeks (только если выбраны
+  // сессии цикла — createBlank('hybrid') держит sourceCycleId-заглушку с пустым sessionIndices).
+  if (
+    program.hybrid?.plRef?.sourceCycleId &&
+    (program.hybrid.plRef.sessionIndices?.length ?? 0) > 0 &&
+    getCycleById(program.hybrid.plRef.sourceCycleId)
   )
     return true;
   return false;
@@ -1193,7 +1208,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
 }) => {
   const dir = program.meta.direction;
   /** PL-программа, привязанная к LMS-циклу: недели задаёт цикл, а не пользователь. */
-  const plCycleLocked = dir === 'pl' && !!program.pl?.sourceCycleId;
+  const plCycleLocked = dir === 'pl' && !!program.pl?.sourceCycleId && !!getReferencedCycle(program);
   /** Дни у ПЛ задаются днями недель, у Hybrid = ПЛ + ББ: числовое поле
    *  «Дней/нед» их тело не каскадирует, поэтому поле только показывает значение. */
   const daysPerWeekLocked = dir === 'pl' || dir === 'hybrid';
@@ -2111,7 +2126,8 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     }
     const prof = tprofile;
     const days = Math.max(2, Math.min(7, baseProgram.meta.daysPerWeek || 4));
-    const draftTitle = '[Черновик] ' + (baseProgram.meta.title || 'Моя программа');
+    const baseTitle = baseProgram.meta.title || 'Моя программа';
+    const draftTitle = baseTitle.startsWith('[Черновик]') ? baseTitle : '[Черновик] ' + baseTitle;
     const profData = linked.profile?.settings?.personal;
     const lifeData = linked.profile?.settings?.lifestyle;
     // Патчи из авто-сборки копим и применяем ОДИН раз к актуальному состоянию:
@@ -2147,30 +2163,59 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       const latest = programRef.current;
       if (latest.meta.id !== baseId) return;
       // Не затираем правки, сделанные пользователем, пока крутился воркер:
-      // заголовок и тело применяем, только если они не менялись с момента старта.
+      // тело, meta и заголовок применяем, только если соответствующий патч реально
+      // применён к актуальному состоянию (а не отброшен из-за конфликта).
       const titleUnchanged = latest.meta.title === baseProgram.meta.title;
-      let next: UserProgram = {
-        ...latest,
-        meta: { ...latest.meta, ...(titleUnchanged ? { title: draftTitle } : {}) },
-      };
+      let next: UserProgram = { ...latest, meta: { ...latest.meta } };
       let bodyChanged = false;
+      let anyPatchApplied = false;
+      // Служебные поля meta, которые авто-сборка не должна переносить из воркера.
+      const volatileMetaKeys = new Set(['id', 'title', 'createdAt', 'updatedAt', 'revisions', 'source']);
+      const bodyKeys = new Set(['bb', 'arm', 'combat', 'pl', 'hybrid']);
       for (const patch of patches) {
         const applied: Record<string, unknown> = {};
+        let patchBodyApplied = false;
         for (const [key, value] of Object.entries(patch)) {
           if (key === 'meta') continue;
           const latestVal = (latest as unknown as Record<string, unknown>)[key];
           const baseVal = (baseProgram as unknown as Record<string, unknown>)[key];
           if (latestVal === baseVal) {
             applied[key] = value;
-            if (key === 'bb' || key === 'arm' || key === 'combat' || key === 'pl' || key === 'hybrid') {
-              bodyChanged = true;
-            }
+            patchBodyApplied = true;
+            anyPatchApplied = true;
+            if (bodyKeys.has(key)) bodyChanged = true;
+          }
+        }
+        // meta-патч (например, weeks/daysPerWeek выбранного PL-цикла) имеет смысл только
+        // вместе с применённым телом этого же патча.
+        if (patchBodyApplied && patch.meta && typeof patch.meta === 'object') {
+          const metaPatch = patch.meta as unknown as Record<string, unknown>;
+          const baseMeta = baseProgram.meta as unknown as Record<string, unknown>;
+          const latestMeta = latest.meta as unknown as Record<string, unknown>;
+          const metaApplied: Record<string, unknown> = {};
+          for (const [mk, mv] of Object.entries(metaPatch)) {
+            if (volatileMetaKeys.has(mk)) continue;
+            // Поле, которое сборка не меняла относительно базы, не переносим.
+            if (JSON.stringify(mv) === JSON.stringify(baseMeta[mk])) continue;
+            // Пользователь успел изменить поле, пока считал воркер, — его правка важнее.
+            if (JSON.stringify(latestMeta[mk]) !== JSON.stringify(baseMeta[mk])) continue;
+            metaApplied[mk] = mv;
+          }
+          if (Object.keys(metaApplied).length > 0) {
+            applied.meta = { ...next.meta, ...metaApplied };
           }
         }
         next = { ...next, ...(applied as Partial<UserProgram>) };
       }
+      // Заголовок [Черновик] — только если тело авто-сборки реально применилось.
+      if (anyPatchApplied && titleUnchanged) {
+        next = { ...next, meta: { ...next.meta, title: draftTitle } };
+      }
       if (!isAlive()) return;
       onChangeWithUndo(bodyChanged ? syncProgramMetaWithBody(next) : next);
+    } catch (err) {
+      // Ошибка сборки/диспетчера не должна быть unhandled rejection: сообщаем и снимаем спиннер.
+      if (isAlive()) showToast('⚠ Авто-сборка не удалась: ' + ((err as Error)?.message || 'ошибка'), 'error');
     } finally {
       if (mountedRef.current && programSessionRef.current === baseSession) setIsAutoFilling(false);
     }
@@ -2351,12 +2396,14 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     [showToast],
   );
   const exportBaseName = (program.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '').trim() || 'program';
-  // ПЛ-ссылка на LMS-цикл: если шаблон не найден, недель для CSV/XLSX/HTML/ICS нет —
-  // кнопки не должны обещать файл (экспорт остался бы с одним заголовком).
-  const plCycleMissing = useMemo(
-    () => dir === 'pl' && !!program.pl?.sourceCycleId && !getReferencedCycle(program),
-    [dir, program],
-  );
+  // ПЛ-ссылка на LMS-цикл: если шаблон не найден И нет customWeeks-фолбэка, недель для
+  // CSV/XLSX/HTML/ICS нет — кнопки не должны обещать файл (экспорт остался бы с одним
+  // заголовком). Если customWeeks с днями есть, экспорт/печать берут их (fallback).
+  const plCycleMissing = useMemo(() => {
+    if (dir !== 'pl' || !program.pl?.sourceCycleId || getReferencedCycle(program)) return false;
+    const fallbackWeeks = program.pl.customWeeks ?? [];
+    return !fallbackWeeks.some((w) => (w.days ?? []).length > 0);
+  }, [dir, program]);
   const printProgram = useCallback(async () => {
     if (!beginExport('print')) return;
     try {
@@ -2838,7 +2885,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             value={icsHour}
             min={6}
             max={22}
-            onChange={(e) => setIcsHour(Math.max(6, Math.min(22, Number(e.target.value) || 9)))}
+            onChange={(e) => {
+              if (e.target.value.trim() === '') return;
+              setIcsHour(Math.max(6, Math.min(22, Math.round(Number(e.target.value)) || 9)));
+            }}
             title="Час начала"
             aria-label="Час начала тренировки"
             style={{
@@ -2859,7 +2909,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             min={30}
             max={180}
             step={15}
-            onChange={(e) => setIcsDur(Math.max(30, Math.min(180, Number(e.target.value) || 75)))}
+            onChange={(e) => {
+              if (e.target.value.trim() === '') return;
+              setIcsDur(Math.max(30, Math.min(180, Math.round(Number(e.target.value)) || 75)));
+            }}
             title="Длительность мин"
             aria-label="Длительность мин"
             style={{
@@ -4384,7 +4437,11 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                     }
                     const updated = w.map((week) => ({
                       ...week,
-                      sessions: resizeTrainingSessionsTail(week.sessions, expected, week.deload),
+                      sessions: resizeTrainingSessionsTail(
+                        week.sessions,
+                        expected,
+                        week.deload || week.phase === 'deload',
+                      ),
                     }));
                     update({ bb: { ...program.bb!, weeks: updated as any } });
                     showToast('✓ Выровнено: ' + expected + 'д/нед');
@@ -4744,7 +4801,16 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>🛠 Методики для всей программы</span>
             <span style={{ fontSize: 10, color: DIM }}>Интенсивные техники и схемы объёма — на диапазон недель</span>
           </div>
-          <BulkApplyCard program={program} onChange={onChange} showToast={showToast} />
+          <BulkApplyCard
+            program={program}
+            onChange={(next) => {
+              // Массовая операция не должна склеиваться с соседней скалярной правкой
+              // в один undo-шаг (коалесцирование 500 мс в onChangeWithUndo).
+              lastEditKindRef.current = null;
+              onChangeWithUndo(next);
+            }}
+            showToast={showToast}
+          />
         </>
       )}
       {/* 📚 Похожие из библиотеки — умный скор: цель×3 + уровень×2 + дни×1 + оборудование×1 + слабые×1 */}
@@ -5568,9 +5634,13 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                         : 'Число тренировочных дней в неделю'
                   }
                   onChange={async (e) => {
-                    const parsed = Number(e.target.value);
+                    const raw = e.target.value;
+                    // Пустая строка (backspace) — не 0/1: не режем недели, ждём ввод.
+                    if (raw.trim() === '') return;
+                    const parsed = Number(raw);
                     if (!Number.isFinite(parsed)) return;
                     const v = Math.max(1, Math.min(7, Math.round(parsed)));
+                    if (v === program.meta.daysPerWeek) return;
                     // Тело ББ/АРМ/combat каскадируется: сессии добавляются/удаляются
                     // во всех неделях. При уменьшении с упражнениями — подтверждение.
                     const bodies = [program.bb?.weeks, program.arm?.weeks, program.combat?.weeks].filter(
@@ -5599,19 +5669,19 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                     }
                     const newMeta = { ...program.meta, daysPerWeek: v };
                     let newProgram: UserProgram = { ...program, meta: newMeta };
-                    const resize = (weeks: UserWeek[]) =>
+                    const size = (weeks: UserWeek[]) =>
                       weeks.map((w) => ({
                         ...w,
-                        sessions: resizeTrainingSessionsTail(w.sessions, v, w.deload),
+                        sessions: resizeTrainingSessionsTail(w.sessions, v, w.deload || w.phase === 'deload'),
                       }));
                     if (program.bb)
-                      newProgram = { ...newProgram, bb: { ...program.bb, weeks: resize(program.bb.weeks) } };
+                      newProgram = { ...newProgram, bb: { ...program.bb, weeks: size(program.bb.weeks) } };
                     if (program.arm)
-                      newProgram = { ...newProgram, arm: { ...program.arm, weeks: resize(program.arm.weeks) } };
+                      newProgram = { ...newProgram, arm: { ...program.arm, weeks: size(program.arm.weeks) } };
                     if (program.combat)
                       newProgram = {
                         ...newProgram,
-                        combat: { ...program.combat, weeks: resize(program.combat.weeks) },
+                        combat: { ...program.combat, weeks: size(program.combat.weeks) },
                       };
                     onChangeWithUndo(newProgram);
                   }}
@@ -6032,6 +6102,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   const weeks = [...program.bb.weeks];
                   if (weeks.length === 0) weeks.push({ week: 1, phase: 'accumulation', deload: false, sessions: [] });
                   const w0 = weeks[0];
+                  if ((w0.sessions ?? []).length >= MAX_SESSIONS_PER_WEEK) {
+                    showToast('⚠ В неделе уже 7 тренировочных дней — 8-й не добавить');
+                    return;
+                  }
                   const newSession = {
                     id: newId('ses'),
                     name: tmpl.name,

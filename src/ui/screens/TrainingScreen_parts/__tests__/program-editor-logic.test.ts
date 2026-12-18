@@ -22,6 +22,7 @@ import {
   moveWeekScheduleDay,
   resetScheduleToRecommended,
   sessionUsesRecommendedDay,
+  syncProgramMetaWithBody,
   withPhaseFlags,
 } from '../program-editor-logic';
 import type { PLWeek, UserWeek, TrainingProfile } from '../../../../engines/user-program/user-program.types';
@@ -720,6 +721,44 @@ describe('buildPlSchedule и resizeProgramWeeks', () => {
     expect(allBlockIdsUnique(resized.bb!.weeks)).toBe(true);
   });
 
+  it('resizeProgramWeeks: новые недели не наследуют note/taperApplied/deloadApplied шаблона', () => {
+    const base = createBlank('bb');
+    const template: UserWeek = {
+      week: 1,
+      phase: 'accumulation',
+      deload: false,
+      note: 'Заметка шаблона',
+      taperApplied: true,
+      sessions: [
+        {
+          id: 's1',
+          name: 'День 1',
+          focus: '',
+          blocks: [
+            {
+              id: 'b1',
+              type: 'compound',
+              exerciseName: 'Жим',
+              muscle: 'chest',
+              role: 'primary',
+              sets: [{ reps: 8, rir: 2, weight: 100 }],
+            },
+          ],
+        },
+      ],
+    };
+    const program = { ...base, meta: { ...base.meta, weeks: 1 }, bb: { ...base.bb!, weeks: [template] } };
+    const resized = resizeProgramWeeks(program, 4);
+
+    for (const idx of [1, 2, 3]) {
+      const week = resized.bb!.weeks[idx];
+      expect(week.note).toBeUndefined();
+      expect(week.taperApplied).toBeUndefined();
+    }
+    expect(resized.bb!.weeks[1].deloadApplied).toBeUndefined();
+    expect(resized.bb!.weeks[3].deloadApplied).toBe(true);
+  });
+
   it('resizeProgramWeeks (custom ПЛ): schedule заполнен, делод-неделя — phase=deload', () => {
     const program = createBlank('pl');
     const resized = resizeProgramWeeks(program, 4);
@@ -831,5 +870,30 @@ describe('buildPlSchedule и resizeProgramWeeks', () => {
     // 3 сета уже делода; повторный протокол дал бы 2.
     expect(resized.bb!.weeks[3].sessions[0].blocks[0].sets).toHaveLength(3);
     expect(resized.bb!.weeks[3].sessions[0].blocks[0].sets[0].rir).toBe(4);
+  });
+});
+
+describe('stale sourceCycleId: ПЛ считается custom при протухшем цикле', () => {
+  it('resizeProgramWeeks растит stale-cycle ПЛ по customWeeks, а не возвращает как есть', () => {
+    const program = createBlank('pl');
+    program.pl!.sourceCycleId = 'no-such-cycle';
+    expect(program.pl!.customWeeks).toHaveLength(1);
+
+    const resized = resizeProgramWeeks(program, 3);
+    expect(resized.pl!.customWeeks).toHaveLength(3);
+    expect(resized.meta.weeks).toBe(3);
+  });
+
+  it('syncProgramMetaWithBody синхронизирует meta.weeks с customWeeks у stale-cycle ПЛ', () => {
+    const program = createBlank('pl');
+    program.pl!.sourceCycleId = 'no-such-cycle';
+    program.meta.weeks = 5;
+    program.pl!.customWeeks = Array.from({ length: 3 }, (_, i) => ({
+      week: i + 1,
+      phase: 'accumulation' as const,
+      deload: false,
+      days: [{ name: 'День', exercises: [] }],
+    }));
+    expect(syncProgramMetaWithBody(program).meta.weeks).toBe(3);
   });
 });

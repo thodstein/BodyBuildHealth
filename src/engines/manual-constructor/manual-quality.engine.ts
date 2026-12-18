@@ -216,9 +216,12 @@ export function computePlanQualityFor(
   // Раньше avgSetsByMuscle для PL не заполнялся (0) → каждая мышца получала ложный
   // «критический недогруз», а LMS-цикл вообще оценивался по пустым нулям.
   const isPlWithoutBb = !hasPro && !directWeeks;
-  // PLProgramBody: sourceCycleId !== null = LMS-цикл (customWeeks там лишь оверлей/скелет);
-  // custom-ПЛ — только когда sourceCycleId === null.
-  const isLmsPl = isPlWithoutBb && !!program.pl?.sourceCycleId;
+  // PLProgramBody: реальная LMS-ссылка (цикл найден) = LMS-цикл (customWeeks там лишь оверлей/скелет);
+  // протухшая ссылка с рабочим customWeeks-фолбэком оценивается как custom-ПЛ, а без фолбэка —
+  // по-прежнему «LMS с ненайденным циклом» → нейтральное «не оценено» (без ложных low).
+  const hasCustomFallback = (program.pl?.customWeeks?.length ?? 0) > 0;
+  const isLmsPl =
+    isPlWithoutBb && !!program.pl?.sourceCycleId && (!!getCycleById(program.pl.sourceCycleId) || !hasCustomFallback);
   let plMuscles: Record<string, number[]> | null = null;
   if (isPlWithoutBb && !isLmsPl && program.pl?.customWeeks?.length) {
     plMuscles = plWeeklySetsByMuscle(program.pl.customWeeks);

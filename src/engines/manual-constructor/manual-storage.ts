@@ -26,7 +26,7 @@ export const MANUAL_STORAGE_KEYS = {
   CHECKIN_LATEST: 'he_checkin_latest',
 } as const;
 
-export type ManualStorageKey = typeof MANUAL_STORAGE_KEYS[keyof typeof MANUAL_STORAGE_KEYS];
+export type ManualStorageKey = (typeof MANUAL_STORAGE_KEYS)[keyof typeof MANUAL_STORAGE_KEYS];
 
 /** Безопасное чтение JSON из localStorage с fallback. */
 export function safeGetJSON<T>(key: string, fallback: T): T {
@@ -51,16 +51,11 @@ export function safeSetJSON(key: string, value: unknown): boolean {
     if (isQuota || e instanceof Error) {
       try {
         let freed = false;
-        // 1) he_user_programs: cap 20 (MRU)
-        const raw = localStorage.getItem(MANUAL_STORAGE_KEYS.USER_PROGRAMS);
-        if (raw) {
-          const arr = JSON.parse(raw);
-          if (Array.isArray(arr) && arr.length > 20) {
-            localStorage.setItem(MANUAL_STORAGE_KEYS.USER_PROGRAMS, JSON.stringify(arr.slice(0, 20)));
-            freed = true;
-          }
-        }
-        // 2) he_macrocycle_designs: cap 10 (LRU — оставляем новые)
+        // he_user_programs здесь не режем: молчаливое удаление 21–30-й программы без
+        // evictedIds/очистки истории — потеря данных. Квоту для программ разруливает
+        // trySaveUserProgram (лимит 30 + честный отказ), а этот фолбэк чистит только
+        // второстепенные ключи.
+        // 1) he_macrocycle_designs: cap 10 (новые в конце списка — saveDesign пушит в хвост)
         const rawDesigns = localStorage.getItem(MANUAL_STORAGE_KEYS.MACROCYCLE_DESIGNS);
         if (rawDesigns) {
           const arr = JSON.parse(rawDesigns);
@@ -69,12 +64,12 @@ export function safeSetJSON(key: string, value: unknown): boolean {
             freed = true;
           }
         }
-        // 3) he_annual_scenarios: cap 6
+        // 2) he_annual_scenarios: cap 6 (новые в НАЧАЛЕ списка — saveAnnualScenario prepend)
         const rawScen = localStorage.getItem('he_annual_scenarios');
         if (rawScen) {
           const arr = JSON.parse(rawScen);
           if (Array.isArray(arr) && arr.length > 6) {
-            localStorage.setItem('he_annual_scenarios', JSON.stringify(arr.slice(-6)));
+            localStorage.setItem('he_annual_scenarios', JSON.stringify(arr.slice(0, 6)));
             freed = true;
           }
         }
@@ -88,15 +83,21 @@ export function safeSetJSON(key: string, value: unknown): boolean {
               localStorage.setItem(MANUAL_STORAGE_KEYS.EDITOR_HISTORY, JSON.stringify(hist));
               freed = true;
             }
-          } catch { /* ignore hist parse */ }
+          } catch {
+            /* ignore hist parse */
+          }
         }
         if (freed) {
           try {
             localStorage.setItem(key, JSON.stringify(value));
             return true;
-          } catch { /* still full */ }
+          } catch {
+            /* still full */
+          }
         }
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
       if (isQuota) return false;
     }
     return false;
@@ -105,7 +106,11 @@ export function safeSetJSON(key: string, value: unknown): boolean {
 
 /** Удалить ключ. */
 export function safeRemove(key: string): void {
-  try { localStorage.removeItem(key); } catch { /* ignore */ }
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* ignore */
+  }
 }
 
 /** Размер занятого storage (для диагностики). */
@@ -115,7 +120,9 @@ export function storageBytesFor(keys: string[]): number {
     try {
       const v = localStorage.getItem(k);
       if (v) total += v.length * 2; // utf16 approx
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
   return total;
 }
@@ -125,8 +132,16 @@ export function subscribeStorage(keys: string[], cb: (key: string) => void): () 
   const handler = (e: StorageEvent) => {
     if (e.key && keys.includes(e.key)) cb(e.key);
   };
-  try { window.addEventListener('storage', handler); } catch { /* ignore */ }
+  try {
+    window.addEventListener('storage', handler);
+  } catch {
+    /* ignore */
+  }
   return () => {
-    try { window.removeEventListener('storage', handler); } catch { /* ignore */ }
+    try {
+      window.removeEventListener('storage', handler);
+    } catch {
+      /* ignore */
+    }
   };
 }

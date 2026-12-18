@@ -56,6 +56,10 @@ export function applyPhaseModulation(
     })();
     const baseTempo = cfg.tempo;
     const deloadFlag = pd.phase === 'deload';
+    // Протокол делода (объём −30%, RIR +2) применяем один раз: если неделя уже
+    // помечена deloadApplied, повторный вызов «Фазы» не режет подходы снова.
+    const deloadAlreadyApplied = deloadFlag && w.deloadApplied === true;
+    const DELOAD_VOLUME_FACTOR = 0.7;
 
     const sessions = (w.sessions ?? []).map((s) => {
       // session phaseOverride (DUP внутри недели) — если задано, переопределяет rir/tempo для этой сессии
@@ -76,6 +80,9 @@ export function applyPhaseModulation(
               : rir,
           ),
         );
+        // Делод-неделя всегда несёт RIR протокола (+2) — и при первом применении, и
+        // при повторном вызове «Фазы» (иначе второй вызов откатывал RIR 5 → 3).
+        const setRir = deloadFlag ? Math.min(5, rirAdj + 2) : rirAdj;
         // per-exercise tempo override (из bb-tempo-rest) / существующий tempoSpec блока.
         const blockTempo = typeof b.tempoSpec === 'string' && b.tempoSpec.trim() ? b.tempoSpec : phaseTempo;
         // warmup пирамида для compound тяж
@@ -96,13 +103,18 @@ export function applyPhaseModulation(
           const restSec = explicitRest ?? (isCompound ? Math.max(90, compoundDefaultRest) : 90);
           return {
             ...st,
-            rir: rirAdj,
+            rir: setRir,
             tempo: setTempo,
             reps: nextReps,
             restSec,
           };
         });
-        const firstReps = sets[0]?.reps;
+        let finalSets = sets;
+        if (deloadFlag && !deloadAlreadyApplied && sets.length > 0) {
+          const keep = Math.max(1, Math.round(sets.length * DELOAD_VOLUME_FACTOR));
+          finalSets = sets.slice(0, keep);
+        }
+        const firstReps = finalSets[0]?.reps;
         const repsRange: [number, number] =
           typeof firstReps === 'number' && firstReps > 0
             ? [firstReps, firstReps]
@@ -120,16 +132,20 @@ export function applyPhaseModulation(
           repsRange,
           tempoSpec: blockTempo,
           warmupSets,
-          sets,
+          sets: finalSets,
         };
       });
       return { ...s, blocks };
     });
 
+    // `deloadApplied` — «протокол делода уже применялся к этой неделе», а не «неделя сейчас
+    // делод»: при выходе из делода маркер сохраняется (как в редакторе при выключении
+    // тумблера), иначе цикл deload → accumulation → deload резал бы подходы каждый раз.
     return {
       ...w,
       phase: pd.phase as 'accumulation' | 'intensification' | 'deload' | 'peaking',
       deload: deloadFlag,
+      ...(deloadFlag || w.deloadApplied === true ? { deloadApplied: true } : {}),
       sessions,
     };
   });

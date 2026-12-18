@@ -33,6 +33,11 @@ export const DUP_PRESETS: Record<
   none: { label: 'Без DUP', description: 'Все сессии по фазе недели', characters: [] },
 };
 
+/** Недели, которые DUP/специализация не трогают (делод/пик/тейпер). */
+function isPreservedWeek(w: UserWeek): boolean {
+  return w.deload || w.phase === 'deload' || w.phase === 'peaking' || !!w.taperApplied;
+}
+
 /** Применить DUP к программе: проставить session.character + phaseOverride + RIR по preset. */
 export function applyDUPToProgram(
   program: UserProgram,
@@ -41,14 +46,15 @@ export function applyDUPToProgram(
   toWeek: number,
 ): UserProgram {
   if (preset === 'none') return program;
-  const cfg = DUP_PRESETS[preset];
-  if (!cfg || cfg.characters.length === 0) return program;
+  // hasOwnProperty: неизвестный ключ (в т.ч. prototype-имя вроде 'toString') — no-op, не TypeError.
+  const cfg = Object.prototype.hasOwnProperty.call(DUP_PRESETS, preset) ? DUP_PRESETS[preset] : undefined;
+  if (!cfg || !Array.isArray(cfg.characters) || cfg.characters.length === 0) return program;
   const weeks = program.bb?.weeks ?? (program.hybrid?.bbWeeks as UserWeek[] | undefined);
   if (!weeks) return program;
   const cloned = JSON.parse(JSON.stringify(weeks)) as UserWeek[];
   for (const w of cloned) {
     if (w.week < fromWeek || w.week > toWeek) continue;
-    if (w.deload || w.phase === 'deload') continue; // deload не трогаем
+    if (isPreservedWeek(w)) continue; // deload/peaking/taper не трогаем
     w.sessions.forEach((s, si) => {
       const ch = cfg.characters[si % cfg.characters.length];
       (s as any).character = ch;
@@ -85,7 +91,7 @@ export interface SpecializationConfig {
 const DONOR_MAP: Record<string, string[]> = {
   chest: ['triceps', 'shoulders'],
   chest_upper: ['triceps', 'shoulders'],
-  back: ['biceps', 'rear_delt'],
+  back: ['biceps', 'delt_rear'],
   back_width: ['biceps'],
   quads: ['hamstrings', 'glutes'],
   hamstrings: ['quads'],
@@ -98,13 +104,14 @@ const DONOR_MAP: Record<string, string[]> = {
 };
 
 export function suggestDonorsForTargets(targets: string[]): string[] {
+  const normTargets = (targets || []).map((t) => String(t).trim().toLowerCase()).filter(Boolean);
   const set = new Set<string>();
-  for (const t of targets) {
+  for (const t of normTargets) {
     const donors = DONOR_MAP[t] || [];
     donors.forEach((d) => set.add(d));
   }
   // Убираем сами таргеты из доноров
-  targets.forEach((t) => set.delete(t));
+  normTargets.forEach((t) => set.delete(t));
   return Array.from(set).slice(0, 2);
 }
 
@@ -116,51 +123,61 @@ export function applySpecializationToProgram(
   toWeek: number,
   level: string,
 ): UserProgram {
-  const targets = (spec.targets || []).map((s) => s.toLowerCase());
+  const targets = (spec.targets || []).map((s) => String(s).trim().toLowerCase()).filter(Boolean);
   if (targets.length === 0) return program;
-  const donors = spec.donorMuscles ?? suggestDonorsForTargets(targets);
+  const donors = (spec.donorMuscles ?? suggestDonorsForTargets(targets))
+    .map((s) => String(s).trim().toLowerCase())
+    .filter(Boolean);
   const floorMult = spec.floorMult ?? 1.0;
   const weeks = program.bb?.weeks ?? (program.hybrid?.bbWeeks as UserWeek[] | undefined);
   if (!weeks) return program;
   const cloned = JSON.parse(JSON.stringify(weeks)) as UserWeek[];
   for (const w of cloned) {
     if (w.week < fromWeek || w.week > toWeek) continue;
-    if (w.deload) continue;
-    // Для каждой сессии корректируем блоки
-    for (const s of w.sessions) {
-      // Сначала доноры: срезать direct до floor (MEV)
-      for (const b of s.blocks) {
-        const m = (b.muscle || '').toLowerCase();
-        if (donors.includes(m)) {
-          const lm = getVolumeLandmarks(level, m);
-          if (!lm) continue;
-          const floor = Math.round(lm.mev * floorMult);
-          // Если в сессии есть несколько блоков одной мышце — оцениваем суммарно per muscle per week примерно
-          // Упростим: если у блока > floor — режем до floor (но минимум 1 сет оставляем)
-          if (b.sets.length > floor) {
-            b.sets = b.sets.slice(0, Math.max(1, floor));
-            b.comment = b.comment ? `${b.comment} · 🔻 Спец-донор` : '🔻 Спец-донор';
-          }
+    if (isPreservedWeek(w)) continue;
+    // Доноры: сравниваем НЕДЕЛЬНЫЙ объём мышцы с MEV-полом (раньше с MEV сравнивалось
+    // число подходов одного блока — доноры никогда не урезались).
+    for (const donor of donors) {
+      const lm = getVolumeLandmarks(level, donor);
+      if (!lm) continue;
+      const floor = Math.max(1, Math.round(lm.mev * floorMult));
+      const donorBlocks = w.sessions.flatMap((s) =>
+        s.blocks.filter((b) => (b.muscle || '').trim().toLowerCase() === donor),
+      );
+      let total = donorBlocks.reduce((sum, b) => sum + b.sets.length, 0);
+      if (total <= floor) continue;
+      for (let i = donorBlocks.length - 1; i >= 0 && total > floor; i--) {
+        const b = donorBlocks[i];
+        while (b.sets.length > 1 && total > floor) {
+          b.sets.pop();
+          total--;
+          b.comment = b.comment ? `${b.comment} · 🔻 Спец-донор` : '🔻 Спец-донор';
         }
       }
-      // Затем цели: добавить объём если ниже MAV
-      for (const target of targets) {
-        const hasTarget = s.blocks.some((b) => (b.muscle || '').toLowerCase() === target);
-        // Если мышца-цель уже в сессии — добавим 1 сет к каждому её блоку (до +2 per session)
-        if (hasTarget) {
-          for (const b of s.blocks) {
-            if ((b.muscle || '').toLowerCase() !== target) continue;
-            const lm = getVolumeLandmarks(level, target);
-            if (!lm) continue;
-            // Не добавлять если уже на MRV
-            if (b.sets.length >= 5) continue; // per-exercise cap 5 (натурал)
-            if (b.sets.length < lm.mav) {
-              const tmpl = b.sets[b.sets.length - 1] ?? ({ reps: 10, rir: 1, weight: 0 } as any);
-              b.sets.push({ ...tmpl });
-              b.comment = b.comment ? `${b.comment} · 🔥 Спец-объём` : '🔥 Спец-объём';
-            }
-          }
+    }
+    // Цели: добавляем подходы, пока недельный объём мышцы ниже MAV (кап 5 подходов
+    // на упражнение), а не «+1 сет каждому блоку в каждой сессии».
+    for (const target of targets) {
+      const lm = getVolumeLandmarks(level, target);
+      if (!lm) continue;
+      const targetBlocks = w.sessions.flatMap((s) =>
+        s.blocks.filter((b) => (b.muscle || '').trim().toLowerCase() === target),
+      );
+      if (targetBlocks.length === 0) continue;
+      let total = targetBlocks.reduce((sum, b) => sum + b.sets.length, 0);
+      const targetWeekly = Math.max(1, Math.round(lm.mav));
+      while (total < targetWeekly) {
+        let progressed = false;
+        for (const b of targetBlocks) {
+          if (total >= targetWeekly) break;
+          if (b.sets.length >= 5) continue; // per-exercise cap 5 (натурал)
+          const tmpl = b.sets[b.sets.length - 1] ?? ({ reps: 10, rir: 1, weight: 0 } as any);
+          b.sets.push({ ...tmpl });
+          b.comment = b.comment ? `${b.comment} · 🔥 Спец-объём` : '🔥 Спец-объём';
+          total++;
+          progressed = true;
         }
+        if (!progressed) break;
       }
     }
   }
@@ -224,7 +241,10 @@ export function applyTaperToProgram(program: UserProgram, opts: TaperOpts): User
           b.sets.push({ ...template });
         }
         for (const st of b.sets) {
-          if (typeof st.rir === 'number') st.rir = Math.min(5, st.rir + rirAdd);
+          if (typeof st.rir === 'number' || rirAdd !== 0) {
+            const baseRir = typeof st.rir === 'number' ? st.rir : 2;
+            st.rir = Math.min(5, baseRir + rirAdd);
+          }
         }
         b.comment = b.comment ? `${b.comment} · 📉 Taper` : '📉 Taper';
       }

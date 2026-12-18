@@ -33,9 +33,9 @@ import type {
   UserSet,
   UserWeek,
 } from './user-program.types';
-import { getProgramBlockingIssue, isCatalogBodyweightExerciseName } from './program-store';
+import { getProgramBlockingIssue, getReferencedCycle, isCatalogBodyweightExerciseName } from './program-store';
 import { isBodyweightExercise } from '../movement-pattern';
-import { expandCycleWeeks, lmsCycleToSchedule } from '../lms/lms-to-pl';
+import { expandCycleWeeks, lmsCycleToSchedule, lmsDefaultDayOfWeek } from '../lms/lms-to-pl';
 import { getCycleById } from '../../data/lms-cycles/lms-cycle-index';
 import { isIsoDate, localIsoDate } from '../../core/local-date';
 
@@ -576,7 +576,7 @@ function runtimeDaysFromPlWeek(
 
 function runtimeDaysFromLmsCycle(program: UserProgram, weekNumber: number): RuntimeDay[] {
   const pl = program.pl;
-  if (!pl?.sourceCycleId) return [];
+  if (!pl?.sourceCycleId || !getReferencedCycle(program)) return [];
 
   const dayOfWeekBySession: Record<number, number> = {};
   for (const entry of pl.schedule ?? []) {
@@ -587,9 +587,10 @@ function runtimeDaysFromLmsCycle(program: UserProgram, weekNumber: number): Runt
 
   const scheduled = lmsCycleToSchedule(pl.sourceCycleId, pl.workMax ?? {}, dayOfWeekBySession, weekNumber);
   return scheduled.map((day, index) => {
-    // `lmsCycleToSchedule` считает dow как `map[idx] ?? idx` — повторяем ту же логику,
-    // иначе дата дня разойдётся с подписью/расписанием цикла.
-    const dow = validDayOfWeek(dayOfWeekBySession[index] ?? index);
+    // `lmsCycleToSchedule` для сессий без своего дня берёт канон тренировочных дней
+    // (Пн·Ср·Пт…), а не индекс подряд — повторяем ту же логику, чтобы дата дня
+    // не разошлась с подписью/расписанием цикла.
+    const dow = validDayOfWeek(dayOfWeekBySession[index]) ?? lmsDefaultDayOfWeek(index);
     const runtimeDay: RuntimeDay = {
       label: dayLabel(weekNumber, day.label, index),
       weekNumber,
@@ -698,7 +699,7 @@ export function availableWeeks(program: UserProgram): number {
   if (direction === 'pl') {
     const pl = program.pl;
     if (!pl) return 0;
-    if (pl.sourceCycleId) return lmsWeeksCount(pl.sourceCycleId);
+    if (pl.sourceCycleId && getReferencedCycle(program)) return lmsWeeksCount(pl.sourceCycleId);
     return pl.customWeeks?.length ?? 0;
   }
   return userWeeksOf(program).length;
@@ -730,7 +731,7 @@ export function buildManualRuntimePayload(
   if (direction === 'pl') {
     const pl = program.pl;
     if (!pl) return { ok: false, reason: NO_WEEKS_REASON };
-    if (pl.sourceCycleId) {
+    if (pl.sourceCycleId && getReferencedCycle(program)) {
       // Неделя цикла — ровно выбранная, а не `activeWeek`: иначе кнопка «неделя N» врёт.
       days = runtimeDaysFromLmsCycle(program, week);
     } else {

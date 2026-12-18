@@ -432,6 +432,16 @@ describe('buildManualRuntimePayload — ПЛ', () => {
     expect(third.payload.days[0].exercises[0].targetSets[0].weight).toBe(expected[0].exercises[0].sets[0].weight);
     expect(third.payload.days.every((day) => day.weekNumber === 3)).toBe(true);
   });
+
+  it('PL с протухшим sourceCycleId и customWeeks публикуется по customWeeks (fallback)', () => {
+    const program = createBlank('pl');
+    program.pl!.sourceCycleId = 'no-such-cycle';
+    program.pl!.customWeeks![0].days[0].exercises[0].sets = [{ pct: 0.75, reps: 5, sets: 3, rir: 2 }];
+    expect(availableWeeks(program)).toBe(program.pl!.customWeeks!.length);
+
+    const result = expectOk(buildManualRuntimePayload(program, { startDate: '2026-01-05' }));
+    expect(result.payload.days.length).toBeGreaterThan(0);
+  });
 });
 
 describe('buildManualRuntimePayload — гейты', () => {

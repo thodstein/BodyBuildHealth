@@ -18,19 +18,15 @@ import type {
 } from '../../../engines/user-program/user-program.types';
 import type { TrainingProfile } from './training-profile';
 import { newId } from '../../../engines/user-program/user-program.types';
+import { getReferencedCycle } from '../../../engines/user-program/program-store';
 import { muscleAwareSets, makeSetsFromTemplate, suggestExercisesForGroup } from '../../../engines/manual-constructor';
+import { TRAINING_DAY_ORDER, trainingDayForIndex } from './manual-plan-params';
 
-export const TRAINING_DAY_ORDER = [0, 2, 4, 1, 3, 5, 6] as const;
+export { TRAINING_DAY_ORDER, trainingDayForIndex } from './manual-plan-params';
 
 /** Лимит упражнений в одном дне — тот же, что в validateProgram (DAY_CAP_EXCEEDED).
  *  Сверх лимита программа не сохраняется, поэтому добавление ограничиваем и здесь. */
 export const MAX_BLOCKS_PER_DAY = 10;
-
-export function trainingDayForIndex(index: number): number {
-  return TRAINING_DAY_ORDER[
-    ((index % TRAINING_DAY_ORDER.length) + TRAINING_DAY_ORDER.length) % TRAINING_DAY_ORDER.length
-  ];
-}
 
 export function sessionDayOfWeek(session: Pick<UserSession, 'dayOfWeek'>, index: number): number {
   return Number.isInteger(session.dayOfWeek) && session.dayOfWeek! >= 0 && session.dayOfWeek! <= 6
@@ -517,8 +513,10 @@ export function syncProgramMetaWithBody(program: UserProgram): UserProgram {
     if (weeks.length > 0) weekCount = weeks.length;
     weekWidths = weeks.map((w) => w.sessions.length);
   } else if (dir === 'pl') {
-    // LMS-цикл (sourceCycleId) задаёт длину сам — customWeeks в этом режиме не опора для meta.weeks.
-    const customWeeks = program.pl && program.pl.sourceCycleId == null ? program.pl.customWeeks : undefined;
+    // Реальная LMS-ссылка (цикл найден) задаёт длину сам — customWeeks в этом режиме не
+    // опора для meta.weeks. Протухший sourceCycleId → customWeeks-фолбэк.
+    const hasCycle = !!program.pl?.sourceCycleId && !!getReferencedCycle(program);
+    const customWeeks = program.pl && !hasCycle ? program.pl.customWeeks : undefined;
     if (customWeeks && customWeeks.length > 0) {
       weekCount = customWeeks.length;
       weekWidths = customWeeks.map((w) => w.days.length);
@@ -564,7 +562,7 @@ export const MAX_PROGRAM_WEEKS = 52;
  *  задаются ссылкой на LMS-цикл, сюда не попадает (для него вернётся 'cycle'). */
 function weeksBodyKind(program: UserProgram): 'bb' | 'arm' | 'combat' | 'pl' | 'hybrid' | 'cycle' {
   const dir = program.meta.direction;
-  if (dir === 'pl') return program.pl?.sourceCycleId ? 'cycle' : 'pl';
+  if (dir === 'pl') return program.pl?.sourceCycleId && getReferencedCycle(program) ? 'cycle' : 'pl';
   return dir;
 }
 
@@ -683,8 +681,16 @@ export function resizeProgramWeeks(program: UserProgram, target: number): UserPr
         continue;
       }
       const cloned = cloneWeekForResize(template, weekNumber, deload ? 1 : progressionFactorForWeek(weekNumber));
+      // Недельные note/делод/тапер-флаги относятся к конкретной неделе шаблона и
+      // не должны тиражироваться на автоматически добавленные недели.
+      const {
+        note: _templateNote,
+        deloadApplied: _templateDeloadApplied,
+        taperApplied: _templateTaperApplied,
+        ...weekBase
+      } = cloned;
       weeks.push({
-        ...cloned,
+        ...weekBase,
         phase: deload ? 'deload' : 'accumulation',
         deload,
         // Делод-неделя уже несёт урезанный объём (применили сейчас или взяли делод-шаблон) —

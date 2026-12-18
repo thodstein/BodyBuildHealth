@@ -332,6 +332,9 @@ describe('ManualProgramWizard: ББ-параметры на шаге 2', () => {
     );
     expect(await screen.findByText(/💪 ББ · 4д\/нед × 8 нед/)).toBeInTheDocument();
     expect(buildMock.mock.calls[0][0]).toMatchObject({ focusGroup: 'glutes', specialization: true });
+    const previewParams = document.querySelector('.manual-wiz-preview-bb-params');
+    expect(previewParams?.textContent).toContain('Специализация: Ягодицы');
+    expect(previewParams?.textContent).toContain('Режим специализации');
     unmount();
     buildMock.mockClear();
     render(
@@ -348,6 +351,75 @@ describe('ManualProgramWizard: ББ-параметры на шаге 2', () => {
     expect(await screen.findByText(/💪 ББ · 4д\/нед × 8 нед/)).toBeInTheDocument();
     expect(buildMock.mock.calls[0][0].focusGroup).toBeUndefined();
     expect(buildMock.mock.calls[0][0].specialization).toBeUndefined();
+  });
+
+  it('превью ББ передаёт PED/стратегию/травмы профиля как реальная авто-сборка', async () => {
+    localStorage.setItem(
+      'he_training_profile',
+      JSON.stringify({
+        bbPeds: ['AAS'],
+        pedDoses: { AAS: 500 },
+        courseIntensity: 'heavy',
+        loadStrategy: 'linear',
+        injuries: [{ muscle: 'chest', from: '2026-01-01' }],
+      }),
+    );
+    render(<ManualProgramWizard {...baseProps} step={3} direction="bb" days={4} weeks={8} />);
+    expect(await screen.findByText(/💪 ББ · 4д\/нед × 8 нед/)).toBeInTheDocument();
+    await waitFor(() => expect(buildMock).toHaveBeenCalled());
+    expect(buildMock.mock.calls[0][0]).toMatchObject({
+      peds: ['AAS'],
+      pedDoses: { AAS: 500 },
+      courseIntensity: 'heavy',
+      loadStrategy: 'linear',
+    });
+    expect(buildMock.mock.calls[0][0].planStartWeek).toBeTruthy();
+  });
+
+  it('превью ББ: мышцы в чипах качества подписаны по-русски (не сырой EN-ключ)', async () => {
+    buildMock.mockImplementation(async (opts: any) => {
+      const p = createBlank('bb');
+      p.meta.title = opts.title;
+      p.meta.daysPerWeek = opts.days;
+      p.meta.weeks = opts.weeks;
+      p.bb!.weeks = [
+        {
+          week: 1,
+          phase: 'accumulation',
+          deload: false,
+          sessions: [
+            {
+              id: 's1',
+              name: 'День 1',
+              focus: '',
+              blocks: [
+                {
+                  id: 'b1',
+                  type: 'compound',
+                  exerciseName: 'Жим штанги лёжа',
+                  muscle: 'chest',
+                  role: 'primary',
+                  sets: [{ reps: 8, rir: 2, weight: 60 }],
+                },
+              ],
+            },
+          ],
+        },
+      ];
+      return p;
+    });
+    render(<ManualProgramWizard {...baseProps} step={3} direction="bb" days={3} weeks={8} />);
+    expect(await screen.findByText(/💪 ББ · 3д\/нед × 8 нед/)).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector('.manual-wiz-preview')?.textContent ?? '').toContain('Грудь'));
+    expect(document.querySelector('.manual-wiz-preview')?.textContent ?? '').not.toContain('chest');
+  });
+
+  it('превью гибрида: селект сплита строится под ББ-дни (hybridDaySplit), а не под общее число дней', () => {
+    // days=4 → ББ-дней 2: опции должны быть 2-дневными, без 4-дневного PHUL.
+    render(<ManualProgramWizard {...baseProps} step={2} direction="hybrid" goal="powerbuilding" days={4} />);
+    fireEvent.click(screen.getByLabelText('Сплит программы'));
+    expect(screen.queryByRole('option', { name: /PHUL/ })).toBeNull();
+    expect(screen.getByRole('option', { name: /Фулбоди 2×\/нед/ })).toBeInTheDocument();
   });
 
   it('превью гибрида не передаёт focusGroup/specialization (они только для ББ)', async () => {
